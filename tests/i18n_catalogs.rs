@@ -1,9 +1,9 @@
-//! The translation catalogs agree with the source: the template `filemar.pot` holds exactly the texts of the code,
-//! every language catalog exactly the template's texts, German translates every one of them (project rule), and
-//! all catalogs have sound headers, plural forms and placeholders.
+//! The translation catalogs agree with the source: the template `filemar.pot` holds exactly the message ids of the
+//! code, every language catalog exactly the template's ids, English and German give every id its text (project
+//! rule), every `tf!` / `tn!` fills as many placeholders as its English text has, and all catalogs have sound
+//! headers, plural forms and placeholders (the same as English).
 
 use filemar_i18n::workspace::{self, CATALOGS};
-use std::path::Path;
 
 const UPDATE: &str = "cargo run -p filemar-i18n -- update";
 
@@ -20,36 +20,46 @@ fn catalogs_match_the_source() {
 }
 
 #[test]
-fn german_translates_every_text() {
+fn english_and_german_have_every_text() {
     let root = workspace::repo_root();
-    let catalog = workspace::read(&root.join(CATALOGS).join("de.po")).unwrap_or_else(|e| panic!("{e}"));
-    let missing: Vec<&str> = catalog.entries.iter().filter(|e| !e.translated()).map(|e| e.id.as_str()).collect();
-    assert!(
-        missing.is_empty(),
-        "{} text(s) without German in {CATALOGS}/de.po (after `{UPDATE}`): {:?}",
-        missing.len(),
-        &missing[..missing.len().min(20)]
-    );
+    for code in ["en", "de"] {
+        let path = root.join(CATALOGS).join(format!("{code}.po"));
+        let catalog = workspace::read(&path).unwrap_or_else(|e| panic!("{e}"));
+        let missing: Vec<&str> = catalog.entries.iter().filter(|e| !e.translated()).map(|e| e.id.as_str()).collect();
+        assert!(
+            missing.is_empty(),
+            "{} id(s) without a text in {CATALOGS}/{code}.po (after `{UPDATE}`): {:?}",
+            missing.len(),
+            &missing[..missing.len().min(20)]
+        );
+    }
+}
+
+#[test]
+fn calls_fill_every_placeholder() {
+    let root = workspace::repo_root();
+    let english = workspace::english(&root).unwrap_or_else(|e| panic!("{e}"));
+    let problems = workspace::call_problems(&workspace::uses(&root).unwrap_or_else(|e| panic!("{e}")), &english);
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
 }
 
 #[test]
 fn catalogs_are_sound() {
     let root = workspace::repo_root();
+    let english = workspace::english(&root).unwrap_or_else(|e| panic!("{e}"));
     let mut problems = Vec::new();
-    let mut check = |dir: &Path| {
-        for (code, path) in workspace::catalogs_in(dir) {
-            let shown = path.strip_prefix(&root).unwrap_or(&path).display().to_string();
-            match workspace::read(&path) {
-                Ok(catalog) => {
-                    if catalog.field("X-Native-Name").is_none_or(str::is_empty) {
-                        problems.push(format!("{shown}: no X-Native-Name in the header"));
-                    }
-                    problems.extend(workspace::problems(&catalog, &code).into_iter().map(|p| format!("{shown}: {p}")));
+    for (code, path) in workspace::languages(&root) {
+        let shown = path.strip_prefix(&root).unwrap_or(&path).display().to_string();
+        match workspace::read(&path) {
+            Ok(catalog) => {
+                if catalog.field("X-Native-Name").is_none_or(str::is_empty) {
+                    problems.push(format!("{shown}: no X-Native-Name in the header"));
                 }
-                Err(e) => problems.push(e),
+                let found = workspace::problems(&catalog, &code, &english);
+                problems.extend(found.into_iter().map(|p| format!("{shown}: {p}")));
             }
+            Err(e) => problems.push(e),
         }
-    };
-    check(&root.join(CATALOGS));
+    }
     assert!(problems.is_empty(), "{}", problems.join("\n"));
 }

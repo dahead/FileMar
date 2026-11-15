@@ -23,9 +23,10 @@ lists what the app must do.
 - **Palette:** `crate::theme::palette(Shared::get(cx).settings.theme, window)` → `&'static Palette` (`window`,
   `layer`, `content`, `popup`, `text`, `text_secondary`, `text_tertiary`, `divider`, `accent`, `dark`).
   `theme::mix(a, b, t)` blends. Sizes and durations only from `theme::metrics` (`m::LIST_ROW_HEIGHT`, …).
-- **Texts:** `filemar_core::i18n::t("US English")` / `filemar_core::tf!("{} of {}", a, b)`, counts with
-  `filemar_core::tn!("{} item", "{} items", n)`, labels in tables with `tr_mark!("…")` (translated where shown).
-  New texts: `cargo run -p filemar-i18n -- update`, then their German in `crates/filemar-core/i18n/de.po`.
+- **Texts:** the code holds message ids (`area.name`), the texts are in the catalogs (English too):
+  `filemar_core::i18n::t("common.cancel")` / `filemar_core::tf!("common.x_of_y", a, b)`, counts with
+  `filemar_core::tn!("common.items", n)`, labels in tables with `tr_mark!("…")` (translated where shown).
+  New ids: `cargo run -p filemar-i18n -- update`, then their texts in `crates/filemar-core/i18n/en.po` and `de.po`.
 - **Commands:** `crate::commands` is the egui registry ported 1:1 (`Cmd`, `Command::get(cmd).text()`,
   `.shortcut_label()`, `keymap`). Shortcuts are handled by `app/keyboard.rs` (keys that bubble up to the window);
   what a command does is `Root::run_command` in `app/commands.rs` – add arms there.

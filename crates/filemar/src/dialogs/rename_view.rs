@@ -41,13 +41,12 @@ impl Render for BatchRename {
                     .items_center()
                     .gap(px(12.0))
                     .child(controls::busy_indicator(120.0, p))
-                    .child(t("Renaming …")),
+                    .child(t("rename.renaming")),
             );
         }
         frame
             .child(
-                controls::heading(filemar_core::tf!("Rename {} items", self.sources.len()), m::FONT_HEADING)
-                    .mb(px(10.0)),
+                controls::heading(filemar_core::tf!("rename.title", self.sources.len()), m::FONT_HEADING).mb(px(10.0)),
             )
             .child(self.fields(p, window, cx))
             .child(self.preview_table(p, cx))
@@ -67,21 +66,21 @@ impl BatchRename {
                 entity.update(cx, |d, cx| d.change(|o| f(o, value), cx));
             }
         };
-        let regex = checkbox("regex", o.use_regex, t("Regular expression"), p)
-            .tooltip(Tooltip::text(t("Replace may use $1, ${name} for groups")))
+        let regex = checkbox("regex", o.use_regex, t("rename.regular_expression"), p)
+            .tooltip(Tooltip::text(t("rename.replace_groups_hint")))
             .on_click(set(|o, v| o.use_regex = v, !o.use_regex));
-        let case =
-            checkbox("case", o.match_case, t("Match case"), p).on_click(set(|o, v| o.match_case = v, !o.match_case));
-        let all = checkbox("all", o.replace_all, t("Replace all matches"), p)
+        let case = checkbox("case", o.match_case, t("rename.match_case"), p)
+            .on_click(set(|o, v| o.match_case = v, !o.match_case));
+        let all = checkbox("all", o.replace_all, t("rename.replace_all_matches"), p)
             .on_click(set(|o, v| o.replace_all = v, !o.replace_all));
         let entity = cx.entity();
         let scope = chip_group(
             "scope",
             o.scope,
             &[
-                (Scope::NameOnly, t("Name")),
-                (Scope::ExtensionOnly, t("Extension")),
-                (Scope::NameAndExtension, t("Name and extension")),
+                (Scope::NameOnly, t("common.name")),
+                (Scope::ExtensionOnly, t("common.extension")),
+                (Scope::NameAndExtension, t("rename.name_extension")),
             ],
             p,
             move |v, _, cx| entity.update(cx, |d, cx| d.change(|o| o.scope = v, cx)),
@@ -91,10 +90,10 @@ impl BatchRename {
             "casechange",
             o.case,
             &[
-                (CaseChange::Unchanged, t("Unchanged")),
-                (CaseChange::Lower, t("lowercase")),
-                (CaseChange::Upper, t("UPPERCASE")),
-                (CaseChange::Title, t("Title Case")),
+                (CaseChange::Unchanged, t("rename.unchanged")),
+                (CaseChange::Lower, t("rename.lowercase")),
+                (CaseChange::Upper, t("rename.uppercase")),
+                (CaseChange::Title, t("rename.title_case")),
             ],
             p,
             move |v, _, cx| entity.update(cx, |d, cx| d.change(|o| o.case = v, cx)),
@@ -104,24 +103,24 @@ impl BatchRename {
             .flex_col()
             .gap(px(8.0))
             .child(
-                line(t("Find"))
+                line(t("rename.find"))
                     .child(text_field(&self.search, p, window, cx).w(px(220.0)))
-                    .child(t("Replace with"))
+                    .child(t("rename.replace_with"))
                     .child(text_field(&self.replace, p, window, cx).flex_1()),
             )
             .child(line("").child(regex).child(case).child(all))
-            .child(line(t("Apply to")).child(scope))
-            .child(line(t("New name")).child(text_field(&self.pattern, p, window, cx).w(px(220.0))).child(
+            .child(line(t("rename.apply_to")).child(scope))
+            .child(line(t("rename.new_name")).child(text_field(&self.pattern, p, window, cx).w(px(220.0))).child(
                 div().text_size(px(m::FONT_MONO)).text_color(p.text_tertiary).child("{name} {n} {date} {today}"),
             ))
             .child(
-                line(t("Counter"))
-                    .child(t("start at"))
+                line(t("rename.counter"))
+                    .child(t("rename.start_at"))
                     .child(self.start.clone())
-                    .child(t("digits"))
+                    .child(t("rename.digits"))
                     .child(self.digits.clone()),
             )
-            .child(line(t("Case")).child(cases))
+            .child(line(t("rename.case")).child(cases))
     }
 
     fn preview_table(&self, p: &Palette, cx: &mut Context<Self>) -> Div {
@@ -137,7 +136,14 @@ impl BatchRename {
             .p(px(6.0))
             .rounded(px(m::RADIUS_CONTROL as f32))
             .bg(p.content)
-            .child(div().flex().gap(px(12.0)).h(px(18.0)).child(head(t("Current name"))).child(head(t("New name"))))
+            .child(
+                div()
+                    .flex()
+                    .gap(px(12.0))
+                    .h(px(18.0))
+                    .child(head(t("rename.current_name")))
+                    .child(head(t("rename.new_name"))),
+            )
             .child(
                 uniform_list(
                     "rename-preview",
@@ -177,21 +183,21 @@ impl BatchRename {
     fn footer(&self, p: &Palette, cx: &mut Context<Self>) -> Div {
         let changes = self.changes();
         let problems = self.previews.iter().filter(|r| r.problem.is_some()).count();
-        let mut summary = filemar_core::tf!("{} of {} will be renamed", changes, self.sources.len());
+        let mut summary = filemar_core::tf!("rename.will_renamed", changes, self.sources.len());
         if problems > 0 {
-            summary.push_str(&filemar_core::tf!(" · {} with problems (skipped)", problems));
+            summary.push_str(&filemar_core::tf!("rename.problems_skipped", problems));
         }
-        let label = filemar_core::tn!("Rename {} item", "Rename {} items", changes);
+        let label = filemar_core::tn!("rename.button", changes);
         let rename = if changes > 0 {
             primary_button("rename", label, p).on_click(cx.listener(|this, _, _, cx| this.start(cx))).into_any_element()
         } else {
             crate::widgets::controls::disabled_button("rename", label, p)
                 .font_weight(FontWeight::MEDIUM)
-                .tooltip(Tooltip::text(t("No name changes yet")))
+                .tooltip(Tooltip::text(t("rename.no_name_changes_yet")))
                 .into_any_element()
         };
-        let cancel =
-            button("cancel", t("Cancel"), p).on_click(cx.listener(|_, _, _, cx| cx.emit(RenameOutcome::Cancelled)));
+        let cancel = button("cancel", t("common.cancel"), p)
+            .on_click(cx.listener(|_, _, _, cx| cx.emit(RenameOutcome::Cancelled)));
         div()
             .flex()
             .items_center()

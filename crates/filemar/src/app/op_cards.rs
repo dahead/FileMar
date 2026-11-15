@@ -136,7 +136,7 @@ impl Root {
         let ops = Operations::get(cx);
         let open = self.fops.stack_open;
         let (icon, tip) =
-            if open { (Icon::FoldIn, t("Hide the operations")) } else { (Icon::FoldOut, t("Show the operations")) };
+            if open { (Icon::FoldIn, t("ops.hide_operations")) } else { (Icon::FoldOut, t("ops.show_operations")) };
         let fold = div()
             .id("ops-fold")
             .flex()
@@ -157,22 +157,22 @@ impl Root {
                     .flex_col()
                     .flex_1()
                     .min_w_0()
-                    .child(div().truncate().child(tf!("{} file operations", count)))
+                    .child(div().truncate().child(tf!("ops.file_operations", count)))
                     .child(look::sub(p).child(card::summary_line(ops))),
             );
         let active = ops.active_count() > 0;
         let pause = ops.any_pausable().then(|| {
-            let label = if ops.all_paused() { t("Resume all") } else { t("Pause all") };
+            let label = if ops.all_paused() { t("ops.resume_all") } else { t("ops.pause_all") };
             look::button("ops-pause-all", label, false, p).on_click(|_, _, cx| {
                 cx.update_global::<Operations, _>(|ops, _| ops.pause_or_resume_all());
             })
         });
-        let more = look::icon_button("ops-more", Icon::More, p).tooltip(Tooltip::text(t("More"))).on_click(
+        let more = look::icon_button("ops-more", Icon::More, p).tooltip(Tooltip::text(t("ops.more"))).on_click(
             cx.listener(|root, e: &gpui::ClickEvent, window, cx| root.open_ops_menu(e.position(), window, cx)),
         );
         let id = self.id.clone();
         let hide = look::icon_button("ops-hide-all", Icon::Close, p)
-            .tooltip(Tooltip::text(t("Hide; the operations go on")))
+            .tooltip(Tooltip::text(t("ops.hide_operations_go")))
             .on_click(move |_, _, cx| cx.update_global::<Operations, _>(|ops, _| ops.hide_all(&id)));
         let header = div().flex().items_center().gap(px(10.0)).child(fold).children(pause).child(more).child(hide);
         look::card(p)
@@ -190,16 +190,16 @@ impl Root {
         let (active, errors, finished) =
             (ops.active_count() > 0, ops.error_count() > 0, ops.tasks.iter().any(|t| t.is_finished()));
         let entries = vec![
-            MenuEntry::item(t("Cancel all"), |_, cx| {
+            MenuEntry::item(t("ops.cancel_all"), |_, cx| {
                 cx.update_global::<Operations, _>(|ops, _| ops.cancel_all());
             })
             .enabled(active),
-            MenuEntry::item(t("Copy all errors"), |_, cx| {
+            MenuEntry::item(t("ops.copy_all_errors"), |_, cx| {
                 let text = Operations::get(cx).all_errors_text();
                 cx.write_to_clipboard(ClipboardItem::new_string(text));
             })
             .enabled(errors),
-            MenuEntry::item(t("Remove finished"), |_, cx| {
+            MenuEntry::item(t("ops.remove_finished"), |_, cx| {
                 cx.update_global::<Operations, _>(|ops, _| ops.remove_finished());
             })
             .enabled(finished),

@@ -46,10 +46,10 @@ impl Root {
         if !entries.is_empty() {
             entries.push(MenuEntry::Separator);
         }
-        entries.push(MenuEntry::item(t("Choose programs …"), move |window, cx| {
+        entries.push(MenuEntry::item(t("app.choose_programs"), move |window, cx| {
             entity.update(cx, |root, cx| root.open_settings(Page::Files, window, cx));
         }));
-        MenuEntry::Submenu { label: t("Open with").into(), entries }
+        MenuEntry::Submenu { label: t("app.open_with").into(), entries }
     }
 
     /// File → "Open with …" on a folder: the programs as a popup menu under the cursor row.
@@ -71,7 +71,7 @@ impl Root {
         super::external::on_worker("open-folder-with", cx, move || {
             let dir = Path::new(&launch.working_dir);
             let result = platform.launch(&launch.program, &launch.args, dir, false);
-            result.err().map(|e| tf!("Cannot run “{}”: {}", name, e))
+            result.err().map(|e| tf!("app.cannot_run", name, e))
         });
     }
 }

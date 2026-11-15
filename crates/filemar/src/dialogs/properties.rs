@@ -253,7 +253,7 @@ impl Properties {
             let result = platform
                 .set_permissions(&path, mode)
                 .map(|()| mode)
-                .map_err(|e| filemar_core::tf!("Cannot change the permissions: {}", e));
+                .map_err(|e| filemar_core::tf!("props.cannot_change_permissions", e));
             let _ = tx.unbounded_send(Msg::Page(generation, PageMsg::Mode(result)));
         });
     }
@@ -279,7 +279,7 @@ impl Properties {
                 if e.kind() == std::io::ErrorKind::Interrupted {
                     String::new()
                 } else {
-                    filemar_core::tf!("Cannot read the file: {}", e)
+                    filemar_core::tf!("common.cannot_read_file", e)
                 }
             });
             send(PageMsg::Hash(result));
@@ -318,7 +318,7 @@ impl Properties {
         if let Some((field, _)) = &page.compare {
             return Some(field.clone());
         }
-        let placeholder = filemar_core::i18n::t("Paste a hash to compare");
+        let placeholder = filemar_core::i18n::t("props.paste_hash_compare");
         let field = cx.new(|cx| TextInput::new(window, cx).with_placeholder(placeholder));
         let sub = cx.subscribe(&field, |_, _, e: &InputEvent, cx| match e {
             InputEvent::Cancel | InputEvent::Submit => cx.emit(DialogEvent::Close),

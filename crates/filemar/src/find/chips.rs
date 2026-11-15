@@ -5,20 +5,23 @@ use filemar_core::i18n::t;
 use filemar_core::listing::filter::{Age, Kind, MinSize, QuickFilter};
 use filemar_core::tr_mark;
 
-pub const KINDS: [(Kind, &str); 3] =
-    [(Kind::Any, tr_mark!("Any")), (Kind::Files, tr_mark!("Files only")), (Kind::Folders, tr_mark!("Folders only"))];
+pub const KINDS: [(Kind, &str); 3] = [
+    (Kind::Any, tr_mark!("find.any")),
+    (Kind::Files, tr_mark!("find.files_only")),
+    (Kind::Folders, tr_mark!("find.folders_only")),
+];
 pub const SIZES: [(MinSize, &str); 4] = [
-    (MinSize::Any, tr_mark!("Any size")),
-    (MinSize::OneMb, tr_mark!("At least 1 MB")),
-    (MinSize::HundredMb, tr_mark!("At least 100 MB")),
-    (MinSize::OneGb, tr_mark!("At least 1 GB")),
+    (MinSize::Any, tr_mark!("find.any_size")),
+    (MinSize::OneMb, tr_mark!("find.at_least_1_mb")),
+    (MinSize::HundredMb, tr_mark!("find.at_least_100_mb")),
+    (MinSize::OneGb, tr_mark!("find.at_least_1_gb")),
 ];
 pub const AGES: [(Age, &str); 5] = [
-    (Age::Any, tr_mark!("Any time")),
-    (Age::Today, tr_mark!("Today")),
-    (Age::ThisWeek, tr_mark!("This week")),
-    (Age::ThisMonth, tr_mark!("This month")),
-    (Age::ThisYear, tr_mark!("This year")),
+    (Age::Any, tr_mark!("find.any_time")),
+    (Age::Today, tr_mark!("common.today")),
+    (Age::ThisWeek, tr_mark!("find.this_week")),
+    (Age::ThisMonth, tr_mark!("find.this_month")),
+    (Age::ThisYear, tr_mark!("find.this_year")),
 ];
 
 /// The four chips, left to right.
@@ -36,10 +39,10 @@ impl Chip {
     /// Name of the inactive chip.
     pub fn name(self) -> &'static str {
         t(match self {
-            Chip::Kind => tr_mark!("Kind"),
-            Chip::Size => tr_mark!("Size"),
-            Chip::Age => tr_mark!("Date modified"),
-            Chip::Type => tr_mark!("Type"),
+            Chip::Kind => tr_mark!("find.kind"),
+            Chip::Size => tr_mark!("common.size"),
+            Chip::Age => tr_mark!("common.date_modified"),
+            Chip::Type => tr_mark!("common.type"),
         })
     }
 
@@ -55,10 +58,10 @@ impl Chip {
     /// Text of the active chip.
     pub fn value(self, q: &QuickFilter) -> String {
         match self {
-            Chip::Kind => filemar_core::tf!("Kind: {}", label_of(&KINDS, q.kind)),
-            Chip::Size => label_of(&SIZES, q.min_size).replace(t("At least"), "≥"),
+            Chip::Kind => filemar_core::tf!("find.kind_value", label_of(&KINDS, q.kind)),
+            Chip::Size => label_of(&SIZES, q.min_size).replace(t("find.at_least"), "≥"),
             Chip::Age => age_chip(q.age).to_owned(),
-            Chip::Type => q.extension.as_ref().map(|e| filemar_core::tf!("Type: .{}", e)).unwrap_or_default(),
+            Chip::Type => q.extension.as_ref().map(|e| filemar_core::tf!("find.type_value", e)).unwrap_or_default(),
         }
     }
 
@@ -75,10 +78,10 @@ impl Chip {
     /// Tooltip of the remove button.
     pub fn remove_tip(self) -> &'static str {
         t(match self {
-            Chip::Kind => tr_mark!("Remove the kind filter"),
-            Chip::Size => tr_mark!("Remove the size filter"),
-            Chip::Age => tr_mark!("Remove the date modified filter"),
-            Chip::Type => tr_mark!("Remove the type filter"),
+            Chip::Kind => tr_mark!("find.remove_kind_filter"),
+            Chip::Size => tr_mark!("find.remove_size_filter"),
+            Chip::Age => tr_mark!("find.remove_date_modified_filter"),
+            Chip::Type => tr_mark!("find.remove_type_filter"),
         })
     }
 }
@@ -91,9 +94,9 @@ pub fn label_of<T: PartialEq + Copy>(table: &[(T, &'static str)], value: T) -> &
 fn age_chip(age: Age) -> &'static str {
     match age {
         Age::Any => "",
-        Age::Today => t("Modified: today"),
-        Age::ThisWeek => t("Modified: this week"),
-        Age::ThisMonth => t("Modified: this month"),
-        Age::ThisYear => t("Modified: this year"),
+        Age::Today => t("find.modified_today"),
+        Age::ThisWeek => t("find.modified_week"),
+        Age::ThisMonth => t("find.modified_month"),
+        Age::ThisYear => t("find.modified_year"),
     }
 }

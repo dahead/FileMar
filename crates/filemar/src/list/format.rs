@@ -35,7 +35,7 @@ pub fn size_human(bytes: u64, out: &mut String) {
     out.clear();
     const UNITS: [&str; 6] = ["bytes", "KB", "MB", "GB", "TB", "PB"];
     if bytes < 1024 {
-        let _ = write!(out, "{bytes} {}", t("bytes"));
+        let _ = write!(out, "{bytes} {}", t("list.bytes"));
         return;
     }
     let mut v = bytes as f64;

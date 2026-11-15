@@ -74,24 +74,23 @@ pub fn rows(
     cx: &mut Context<SettingsDialog>,
 ) {
     let p = r.p;
-    r.section(t("New versions"));
+    r.section(t("prefs.new_versions"));
     r.toggle(
-        t("Check for updates automatically"),
-        t("20 seconds after the start and every 4 hours. Nothing is downloaded without asking."),
+        t("prefs.check_updates_automatically"),
+        t("prefs.update_check_times_help"),
         s.check_for_updates,
         |s, v| s.check_for_updates = v,
     );
-    if r.visible(&[t("Check now"), t("Update now"), t("Version"), t("Skip this version")]) {
+    if r.visible(&[t("prefs.check_now"), t("prefs.update_now"), t("prefs.version"), t("prefs.skip_version")]) {
         r.add(state(&host, p, cx));
         r.end_row();
     }
 
-    r.section(t("Update sources"));
-    let help = t("filemar looks for new versions on Codeberg. Network folders or web addresses that hold a \
-                  filemar-update-….json can be added, separated by semicolons; the newest version of all sources wins.");
-    if r.visible(&[t("Update sources"), help]) {
+    r.section(t("prefs.update_sources"));
+    let help = t("prefs.filemar_looks_new_versions");
+    if r.visible(&[t("prefs.update_sources"), help]) {
         let field = sources_field(d, s, window, cx);
-        r.setting_below(t("Update sources"), help, text_field(&field, p, window, cx).w_full());
+        r.setting_below(t("prefs.update_sources"), help, text_field(&field, p, window, cx).w_full());
     }
 }
 
@@ -133,7 +132,7 @@ fn state(host: &Rc<dyn UpdateHost>, p: &crate::theme::Palette, cx: &mut Context<
     let mut out = div().flex().flex_col().gap(px(m::SETTINGS_SPACE_M));
     let mut can_check = true;
     let line: AnyElement = match &phase {
-        UpdatePhase::Idle => div().child(tf!("filemar {} – not checked for updates yet.", current)).into_any_element(),
+        UpdatePhase::Idle => div().child(tf!("prefs.filemar_not_checked_updates", current)).into_any_element(),
         UpdatePhase::Checking => {
             can_check = false;
             div()
@@ -141,35 +140,33 @@ fn state(host: &Rc<dyn UpdateHost>, p: &crate::theme::Palette, cx: &mut Context<
                 .items_center()
                 .gap(px(m::SETTINGS_SPACE_M + m::SETTINGS_SPACE_S))
                 .child(busy_indicator(80.0, p))
-                .child(t("Looking for updates …"))
+                .child(t("prefs.looking_updates"))
                 .into_any_element()
         }
-        UpdatePhase::UpToDate => div().child(tf!("filemar {} is up to date.", current)).into_any_element(),
+        UpdatePhase::UpToDate => div().child(tf!("prefs.filemar_up_date", current)).into_any_element(),
         UpdatePhase::Available(release) => {
             let mut block = release_view(release, p);
             if managed {
                 let platform = Shared::get(cx).platform;
-                block = block
-                    .child(help_text(
-                        t("This copy of filemar was installed by a package manager, which also updates it."),
-                        p,
-                    ))
-                    .child(div().flex().child(button("download-page", t("Open download page"), p).on_click(
-                        move |_, _, _| {
-                            crate::dialogs::spawn_worker("open-releases", move || {
-                                if let Err(e) = platform.open(std::path::Path::new(RELEASES_PAGE), ParentWindow(0)) {
-                                    crate::notice::error(filemar_core::tf!("Cannot open “{}”: {}", RELEASES_PAGE, e));
-                                }
-                            });
-                        },
-                    )));
+                block = block.child(help_text(t("prefs.copy_filemar_was_installed"), p)).child(div().flex().child(
+                    button("download-page", t("prefs.open_download_page"), p).on_click(move |_, _, _| {
+                        crate::dialogs::spawn_worker("open-releases", move || {
+                            if let Err(e) = platform.open(std::path::Path::new(RELEASES_PAGE), ParentWindow(0)) {
+                                crate::notice::error(filemar_core::tf!("common.cannot_open", RELEASES_PAGE, e));
+                            }
+                        });
+                    }),
+                ));
             } else {
                 block = block.child(
                     div()
                         .flex()
                         .gap(px(m::SETTINGS_SPACE_M))
-                        .child(primary_button("update-now", t("Update now"), p).on_click(act(|h, cx| h.download(cx))))
-                        .child(button("skip", t("Skip this version"), p).on_click(act(|h, cx| h.skip(cx)))),
+                        .child(
+                            primary_button("update-now", t("prefs.update_now"), p)
+                                .on_click(act(|h, cx| h.download(cx))),
+                        )
+                        .child(button("skip", t("prefs.skip_version"), p).on_click(act(|h, cx| h.skip(cx)))),
                 );
             }
             block.into_any_element()
@@ -181,28 +178,24 @@ fn state(host: &Rc<dyn UpdateHost>, p: &crate::theme::Palette, cx: &mut Context<
                 .flex()
                 .flex_col()
                 .gap(px(m::SETTINGS_SPACE_M))
-                .child(tf!("Downloading filemar {} …", release.version))
+                .child(tf!("prefs.downloading_filemar", release.version))
                 .child(
                     div()
                         .flex()
                         .items_center()
                         .gap(px(m::SETTINGS_SPACE_M + m::SETTINGS_SPACE_S))
                         .child(progress_bar(fraction, m::SETTINGS_CHOICE_WIDTH * 1.5, p))
-                        .child(help_text(tf!("{} of {} MB", mb(*done), mb(*total)), p))
-                        .child(button("cancel-download", t("Cancel"), p).on_click(act(|h, cx| h.cancel(cx)))),
+                        .child(help_text(tf!("prefs.download_progress_mb", mb(*done), mb(*total)), p))
+                        .child(button("cancel-download", t("common.cancel"), p).on_click(act(|h, cx| h.cancel(cx)))),
                 )
                 .into_any_element()
         }
         UpdatePhase::Ready { release } => {
             can_check = false;
             let busy = host.busy(cx);
-            let restart = primary_button("restart", t("Restart filemar now"), p);
+            let restart = primary_button("restart", t("prefs.restart_filemar_now"), p);
             let restart = if busy { restart.opacity(0.5) } else { restart.on_click(act(|h, cx| h.install(cx))) };
-            let note = if busy {
-                t("Waiting for the file operations to finish.")
-            } else {
-                t("Windows and tabs come back after the restart.")
-            };
+            let note = if busy { t("prefs.waiting_file_operations_finish") } else { t("prefs.windows_tabs_come_back") };
             div()
                 .flex()
                 .flex_col()
@@ -210,7 +203,7 @@ fn state(host: &Rc<dyn UpdateHost>, p: &crate::theme::Palette, cx: &mut Context<
                 .child(
                     div()
                         .font_weight(FontWeight::SEMIBOLD)
-                        .child(tf!("filemar {} is ready to be installed.", release.version)),
+                        .child(tf!("prefs.filemar_ready_installed", release.version)),
                 )
                 .child(
                     div()
@@ -230,18 +223,18 @@ fn state(host: &Rc<dyn UpdateHost>, p: &crate::theme::Palette, cx: &mut Context<
                 .child(div().text_color(error_color(p)).child(message.clone()));
             if release.is_some() && !managed {
                 block = block.child(
-                    div().flex().child(button("retry", t("Try again"), p).on_click(act(|h, cx| h.download(cx)))),
+                    div().flex().child(button("retry", t("prefs.try_again"), p).on_click(act(|h, cx| h.download(cx)))),
                 );
             }
             block.into_any_element()
         }
     };
     out = out.child(line);
-    let check = button("check-now", t("Check now"), p);
+    let check = button("check-now", t("prefs.check_now"), p);
     let check = if can_check {
         check.on_click(act(|h, cx| h.check_now(cx)))
     } else {
-        crate::widgets::controls::disabled_button("check-now", t("Check now"), p)
+        crate::widgets::controls::disabled_button("check-now", t("prefs.check_now"), p)
     };
     let mut row = div()
         .flex()
@@ -250,22 +243,22 @@ fn state(host: &Rc<dyn UpdateHost>, p: &crate::theme::Palette, cx: &mut Context<
         .pt(px(m::SETTINGS_SPACE_S))
         .child(check);
     if let Some(at) = checked_at {
-        row = row.child(help_text(tf!("Last checked at {}", at), p));
+        row = row.child(help_text(tf!("prefs.last_checked", at), p));
     }
     out.child(row)
 }
 
 fn release_view(release: &Release, p: &crate::theme::Palette) -> Div {
-    let mut details = tf!("Installed: {}", filemar_core::VERSION);
+    let mut details = tf!("prefs.installed", filemar_core::VERSION);
     if !release.date.is_empty() {
         details.push_str(" · ");
-        details.push_str(&tf!("released {}", release.date));
+        details.push_str(&tf!("prefs.released", release.date));
     }
     let mut block = div()
         .flex()
         .flex_col()
         .gap(px(m::SETTINGS_SPACE_S))
-        .child(div().font_weight(FontWeight::SEMIBOLD).child(tf!("filemar {} is available", release.version)))
+        .child(div().font_weight(FontWeight::SEMIBOLD).child(tf!("prefs.filemar_available", release.version)))
         .child(help_text(details, p));
     if !release.notes.trim().is_empty() {
         block = block.child(div().child(release.notes.trim().to_owned()));

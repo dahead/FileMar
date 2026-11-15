@@ -126,7 +126,7 @@ impl Root {
             .rounded(px(m::RADIUS_CONTROL as f32))
             .hover(move |s| s.bg(hover))
             .active(move |s| s.bg(pressed))
-            .tooltip(Tooltip::text(filemar_core::tf!("Search in: {}", scope.label())))
+            .tooltip(Tooltip::text(filemar_core::tf!("find.search_in_value", scope.label())))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_click(cx.listener(move |root, e: &ClickEvent, window, cx| root.open_scope_menu(scope, e, window, cx)))
             .child(find::magnifier(p.text_secondary))
@@ -144,7 +144,7 @@ impl Root {
                 .rounded(px(m::RADIUS_CONTROL as f32))
                 .hover(move |s| s.bg(hover))
                 .active(move |s| s.bg(pressed))
-                .tooltip(Tooltip::text(format!("{}  Esc", t("Clear"))))
+                .tooltip(Tooltip::text(format!("{}  Esc", t("find.clear"))))
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                 .on_click(cx.listener(move |_, _, _, cx| {
                     list.update(cx, |l, cx| l.clear_find(cx));
@@ -175,7 +175,7 @@ impl Root {
     /// The scope menu of the magnifier button: "Search in" this folder, subfolders or file contents.
     fn open_scope_menu(&mut self, scope: Scope, e: &ClickEvent, window: &mut Window, cx: &mut Context<Self>) {
         let weak = cx.weak_entity();
-        let mut entries = vec![MenuEntry::item(t("Search in"), |_, _| {}).enabled(false)];
+        let mut entries = vec![MenuEntry::item(t("find.search_in"), |_, _| {}).enabled(false)];
         for s in [Scope::Folder, Scope::Subfolders, Scope::Contents] {
             let weak = weak.clone();
             entries.push(

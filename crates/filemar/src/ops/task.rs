@@ -301,7 +301,7 @@ impl PendingConflict {
         if let Compare::Running(_, rx) = &self.compare {
             match rx.try_recv() {
                 Ok(result) => self.compare = Compare::Done(result),
-                Err(TryRecvError::Disconnected) => self.compare = Compare::Done(Err(t("Comparison failed").into())),
+                Err(TryRecvError::Disconnected) => self.compare = Compare::Done(Err(t("ops.comparison_failed").into())),
                 Err(TryRecvError::Empty) => {}
             }
         }

@@ -220,8 +220,8 @@ fn location_rows(
 ) -> Vec<Row> {
     let drives = group == LocationGroup::Drives;
     // "This PC" leads the drives: all drives and mounted volumes as one folder.
-    let this_pc =
-        drives.then(|| plain_row(section, t("This PC").into(), PathBuf::from(filemar_core::virtual_folder::THIS_PC)));
+    let this_pc = drives
+        .then(|| plain_row(section, t("common.this_pc").into(), PathBuf::from(filemar_core::virtual_folder::THIS_PC)));
     // The trash follows This PC (Nautilus and Dolphin list it with the places; Explorer's is on the desktop).
     let trash = drives.then(|| {
         let name = t(filemar_platform::current().capabilities().trash_name).into();

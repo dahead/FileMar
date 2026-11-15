@@ -45,9 +45,9 @@ impl FindUi {
 
 pub fn placeholder(scope: Scope) -> &'static str {
     match scope {
-        Scope::Folder => t("Filter, e.g. *.jpg"),
-        Scope::Subfolders => t("Search subfolders"),
-        Scope::Contents => t("Search file contents"),
+        Scope::Folder => t("find.filter_placeholder"),
+        Scope::Subfolders => t("common.search_subfolders"),
+        Scope::Contents => t("common.search_file_contents"),
     }
 }
 
@@ -105,25 +105,25 @@ pub fn summary(list: &FileList, out: &mut String) {
         Some(scope) => {
             if list.is_search_running() {
                 out.push_str(t(if scope == Scope::Contents {
-                    tr_mark!("Searching file contents … ")
+                    tr_mark!("find.searching_file_contents")
                 } else {
-                    tr_mark!("Searching … ")
+                    tr_mark!("find.searching")
                 }));
             }
             let mut number = String::new();
             thousands(shown as u64, &mut number);
-            out.push_str(&filemar_core::tn!("{} result", "{} results", shown, number));
+            out.push_str(&filemar_core::tn!("find.results", shown, number));
             if let Some(elapsed) = list.search_elapsed() {
                 let mut secs = String::new();
                 decimal(elapsed.as_secs_f64(), 1, &mut secs);
-                out.push_str(&filemar_core::tf!(" in {} s", secs));
+                out.push_str(&filemar_core::tf!("find.in_seconds", secs));
             }
         }
         None if list.find().is_active() => {
             let (mut shown_text, mut total) = (String::new(), String::new());
             thousands(shown as u64, &mut shown_text);
             thousands(list.unfiltered_count() as u64, &mut total);
-            out.push_str(&filemar_core::tf!("{} of {} items", shown_text, total));
+            out.push_str(&filemar_core::tf!("find.shown_of_items", shown_text, total));
         }
         None => {}
     }

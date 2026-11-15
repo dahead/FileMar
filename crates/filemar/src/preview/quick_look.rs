@@ -118,8 +118,8 @@ impl QuickLook {
             .rounded(px(m::RADIUS_CONTROL as f32))
             .bg(mix(p.popup, p.text, 0.06))
             .hover(|s| s.bg(mix(p.popup, p.text, 0.12)))
-            .child(t("Open"))
-            .tooltip(Tooltip::text(with_shortcut(t("Open"), Cmd::Open)))
+            .child(t("common.open"))
+            .tooltip(Tooltip::text(with_shortcut(t("common.open"), Cmd::Open)))
             .on_click(cx.listener(|_, _, _, cx| cx.emit(QuickLookEvent::Open)));
         let close = div()
             .id("ql_close")
@@ -130,7 +130,7 @@ impl QuickLook {
             .rounded(px(m::RADIUS_CONTROL as f32))
             .hover(|s| s.bg(mix(p.popup, p.text, 0.08)))
             .child("✕")
-            .tooltip(Tooltip::text(with_shortcut(t("Close"), Cmd::QuickLook)))
+            .tooltip(Tooltip::text(with_shortcut(t("common.close"), Cmd::QuickLook)))
             .on_click(cx.listener(|_, _, _, cx| cx.emit(QuickLookEvent::Close)));
         div()
             .flex()
@@ -169,7 +169,7 @@ impl Render for QuickLook {
         let panel_size =
             size(screen.width * (m::QUICK_LOOK_SHARE * grow), screen.height * (m::QUICK_LOOK_SHARE * grow));
         let header = self.header(p, cx);
-        let body = self.preview.body(t("Nothing selected"), p, window, cx);
+        let body = self.preview.body(t("preview.nothing_selected"), p, window, cx);
         // The native preview follows the area the body reserved.
         self.place_native(window);
         let panel = div()

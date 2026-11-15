@@ -48,7 +48,10 @@ impl Read for Source<'_> {
         let max = buf.len().min(usize::try_from(self.left).unwrap_or(usize::MAX));
         match self.file.read(&mut buf[..max]) {
             Ok(0) if self.fill => {
-                self.failed.set(Some(io::Error::new(io::ErrorKind::UnexpectedEof, crate::i18n::t("File got shorter"))));
+                self.failed.set(Some(io::Error::new(
+                    io::ErrorKind::UnexpectedEof,
+                    crate::i18n::t("archive.file_got_shorter"),
+                )));
                 Ok(self.zeros(buf))
             }
             Ok(n) => {
@@ -63,7 +66,7 @@ impl Read for Source<'_> {
             Err(e) => {
                 let kind = e.kind();
                 self.failed.set(Some(e));
-                Err(io::Error::new(kind, crate::i18n::t("Read error")))
+                Err(io::Error::new(kind, crate::i18n::t("archive.read_error")))
             }
         }
     }

@@ -22,19 +22,19 @@ impl Root {
         let title = t(section.title());
         let shown = |s| self.chrome.sidebar.has_section(s);
         let mut entries = vec![
-            MenuEntry::item(t("Move up"), run(SideAction::MoveSection(section, -1)))
+            MenuEntry::item(t("common.move_up"), run(SideAction::MoveSection(section, -1)))
                 .enabled(layout.can_move_among(section, -1, &shown)),
-            MenuEntry::item(t("Move down"), run(SideAction::MoveSection(section, 1)))
+            MenuEntry::item(t("common.move_down"), run(SideAction::MoveSection(section, 1)))
                 .enabled(layout.can_move_among(section, 1, &shown)),
             MenuEntry::Separator,
-            MenuEntry::item(filemar_core::tf!("Hide “{}”", title), run(SideAction::HideSection(section, true))),
+            MenuEntry::item(filemar_core::tf!("sidebar.hide", title), run(SideAction::HideSection(section, true))),
         ];
         entries.push(MenuEntry::Separator);
         entries.push(self.sections_submenu(cx));
         // The favorites are a list the user keeps: its settings page manages it.
         if crate::prefs::Page::managing(section).is_some() {
             entries.push(MenuEntry::Separator);
-            entries.push(MenuEntry::item(t("Manage …"), run(SideAction::Manage(section))));
+            entries.push(MenuEntry::item(t("sidebar.manage"), run(SideAction::Manage(section))));
         }
         entries
     }
@@ -57,6 +57,6 @@ impl Root {
                 .checked(!hidden)
             })
             .collect();
-        MenuEntry::Submenu { label: t("Sections").into(), entries: sections }
+        MenuEntry::Submenu { label: t("sidebar.sections").into(), entries: sections }
     }
 }

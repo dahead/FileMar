@@ -51,7 +51,7 @@ impl Root {
 
     /// "Browse …": the system's folder dialog; the chosen folder replaces the field's text.
     pub(super) fn browse_folder(input: Entity<TextInput>, window: &mut Window, cx: &mut Context<Self>) {
-        let prompt = Some(t("Choose folder").into());
+        let prompt = Some(t("ops.choose_folder").into());
         let options = PathPromptOptions { files: false, directories: true, multiple: false, prompt };
         let chosen = cx.prompt_for_paths(options);
         cx.spawn_in(window, async move |_, cx| {

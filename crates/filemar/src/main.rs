@@ -127,12 +127,8 @@ fn settings_problem(report: &filemar_core::store::Report) -> Option<String> {
     }
     let copy = report.copy.as_ref().map(|p| p.display().to_string()).unwrap_or_default();
     Some(match report.unreadable {
-        true => tf!("The settings file could not be read; the defaults are in use. The file is kept as {}.", copy),
-        false => tf!(
-            "Some settings could not be read and have their defaults: {}. The file is kept as {}.",
-            report.dropped.join(", "),
-            copy
-        ),
+        true => tf!("app.settings_file_could_not", copy),
+        false => tf!("app.some_settings_could_not", report.dropped.join(", "), copy),
     })
 }
 

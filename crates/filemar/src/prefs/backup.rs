@@ -56,10 +56,9 @@ impl Backup {
         window: &mut Window,
         cx: &mut Context<SettingsDialog>,
     ) {
-        r.section(t("Back up settings"));
-        let help =
-            t("Exports theme, shortcuts, favorites and all other settings to a file, or replaces them with one.");
-        if !r.visible(&[t("Back up settings"), t("Export"), t("Import"), help]) {
+        r.section(t("prefs.back_up_settings"));
+        let help = t("prefs.exports_theme_shortcuts_favorites");
+        if !r.visible(&[t("prefs.back_up_settings"), t("prefs.export"), t("prefs.import"), help]) {
             return;
         }
         let p = r.p;
@@ -67,12 +66,12 @@ impl Backup {
         r.add(help_text(help, p));
         let (export_tx, import_tx) = (tx.clone(), tx.clone());
         let (export_field, import_field) = (field.clone(), field.clone());
-        let export = button("export", t("Export"), p);
-        let import = button("import", t("Import"), p);
+        let export = button("export", t("prefs.export"), p);
+        let import = button("import", t("prefs.import"), p);
         let (export, import) = if self.running || self.question.is_some() {
             (
-                crate::widgets::controls::disabled_button("export", t("Export"), p),
-                crate::widgets::controls::disabled_button("import", t("Import"), p),
+                crate::widgets::controls::disabled_button("export", t("prefs.export"), p),
+                crate::widgets::controls::disabled_button("import", t("prefs.import"), p),
             )
         } else {
             let settings = settings.clone();
@@ -110,19 +109,17 @@ impl Backup {
         );
         if let Some(question) = &self.question {
             let (text, action) = match question {
-                Question::Overwrite(path) => (tf!("{} exists already. Replace it?", path.display()), t("Replace file")),
+                Question::Overwrite(path) => {
+                    (tf!("prefs.exists_already_replace", path.display()), t("prefs.replace_file"))
+                }
                 Question::Replace(_, path, dropped) => {
                     let copy = Shared::get(cx).config_dir.join(BEFORE_IMPORT);
-                    let mut text = tf!(
-                        "Replace all current settings with the ones from {}? The current settings are kept as {}.",
-                        path.display(),
-                        copy.display()
-                    );
+                    let mut text = tf!("prefs.replace_all_current_settings", path.display(), copy.display());
                     if !dropped.is_empty() {
                         text.push(' ');
-                        text.push_str(&tf!("This version cannot read: {}.", dropped.join(", ")));
+                        text.push_str(&tf!("prefs.version_cannot_read", dropped.join(", ")));
                     }
-                    (text, t("Replace settings"))
+                    (text, t("prefs.replace_settings"))
                 }
             };
             let current = settings.clone();
@@ -135,7 +132,7 @@ impl Backup {
                         this.backup.answer(current.clone(), tx.clone(), cx);
                         cx.notify();
                     })))
-                    .child(button("backup-no", t("Cancel"), p).on_click(cx.listener(|this, _, _, cx| {
+                    .child(button("backup-no", t("common.cancel"), p).on_click(cx.listener(|this, _, _, cx| {
                         this.backup.question = None;
                         cx.notify();
                     }))),
@@ -204,7 +201,7 @@ impl Backup {
     pub fn done(&mut self, done: Done, cx: &mut Context<SettingsDialog>) {
         self.running = false;
         self.message = match done {
-            Done::Exported(path) => Some((tf!("Saved to {}", path.display()), false)),
+            Done::Exported(path) => Some((tf!("prefs.saved", path.display()), false)),
             Done::Exists(path) => {
                 self.question = Some(Question::Overwrite(path));
                 None
@@ -219,16 +216,9 @@ impl Backup {
                     s.save_settings();
                 });
                 cx.refresh_windows();
-                Some((
-                    tf!(
-                        "Settings from {} are in use now. The previous ones are in {}.",
-                        path.display(),
-                        copy.display()
-                    ),
-                    false,
-                ))
+                Some((tf!("prefs.settings_use_now_previous", path.display(), copy.display()), false))
             }
-            Done::Failed(e) => Some((tf!("That did not work: {}", e), true)),
+            Done::Failed(e) => Some((tf!("common.did_not_work", e), true)),
         };
     }
 }

@@ -75,10 +75,10 @@ impl fmt::Display for SignatureError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         use crate::i18n::t;
         f.write_str(match self {
-            SignatureError::NoKey => t("There is no key to check the update's signature with – update rejected."),
-            SignatureError::Malformed => t("The update's signature cannot be read – update rejected."),
-            SignatureError::UnknownKey => t("The update is not signed by its publisher – update rejected."),
-            SignatureError::Mismatch => t("The update was changed after it was signed – update rejected."),
+            SignatureError::NoKey => t("update.no_signing_key"),
+            SignatureError::Malformed => t("update.updates_signature_cannot_read"),
+            SignatureError::UnknownKey => t("update.update_not_signed_publisher"),
+            SignatureError::Mismatch => t("update.update_was_changed_after"),
         })
     }
 }

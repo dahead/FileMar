@@ -147,7 +147,7 @@ pub fn paint(
         text.clear();
         let n = &tree.nodes[cell.node as usize];
         match n.kind {
-            NodeKind::SmallerFiles => text.push_str(&tf!("{} smaller files", n.files)),
+            NodeKind::SmallerFiles => text.push_str(&tf!("disk.smaller_files", n.files)),
             _ => text.push_str(&n.name),
         }
         text.push_str("  ");

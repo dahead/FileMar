@@ -356,7 +356,7 @@ impl Settings {
         }
         let (s, report) = crate::store::parse::<Settings>(&text, crate::store::Format::Toml);
         if report.unreadable {
-            return Err(crate::i18n::t("This is not a settings file of filemar.").to_owned());
+            return Err(crate::i18n::t("prefs.not_settings_file_filemar").to_owned());
         }
         Ok((s.normalized(case), report.dropped))
     }

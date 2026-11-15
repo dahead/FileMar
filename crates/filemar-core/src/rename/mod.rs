@@ -89,12 +89,12 @@ pub enum RenameProblem {
 impl RenameProblem {
     pub fn message(self) -> &'static str {
         match self {
-            RenameProblem::InvalidRegex => crate::i18n::t("Invalid regular expression"),
-            RenameProblem::EmptyName => crate::i18n::t("Empty name"),
-            RenameProblem::InvalidCharacters => crate::i18n::t("Invalid characters"),
-            RenameProblem::ReservedName => crate::i18n::t("Reserved name"),
-            RenameProblem::Duplicate => crate::i18n::t("Duplicate name"),
-            RenameProblem::AlreadyExists => crate::i18n::t("Already exists"),
+            RenameProblem::InvalidRegex => crate::i18n::t("rename.invalid_regular_expression"),
+            RenameProblem::EmptyName => crate::i18n::t("rename.empty_name"),
+            RenameProblem::InvalidCharacters => crate::i18n::t("rename.invalid_characters"),
+            RenameProblem::ReservedName => crate::i18n::t("rename.reserved_name"),
+            RenameProblem::Duplicate => crate::i18n::t("rename.duplicate_name"),
+            RenameProblem::AlreadyExists => crate::i18n::t("common.already_exists"),
         }
     }
 }

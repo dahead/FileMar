@@ -97,7 +97,7 @@ fn answer_questions(child: &mut Child, user: &str, password: &str) -> io::Result
             Err(mpsc::RecvTimeoutError::Timeout) => {
                 return Err(io::Error::new(
                     io::ErrorKind::TimedOut,
-                    filemar_core::i18n::t("The server does not answer"),
+                    filemar_core::i18n::t("platform.server_does_not_answer"),
                 ));
             }
         }
@@ -113,7 +113,7 @@ fn answer_questions(child: &mut Child, user: &str, password: &str) -> io::Result
             Some(Question::Password) if asked_password => {
                 return Err(io::Error::new(
                     io::ErrorKind::PermissionDenied,
-                    filemar_core::i18n::t("Wrong user name or password"),
+                    filemar_core::i18n::t("platform.wrong_user_name_password"),
                 ));
             }
             Some(Question::Password) => {
@@ -147,7 +147,7 @@ fn local_path(address: &str) -> io::Result<PathBuf> {
         .lines()
         .find_map(|l| l.strip_prefix("local path: "))
         .map(|p| PathBuf::from(p.trim()))
-        .ok_or_else(|| io::Error::other(filemar_core::i18n::t("The share has no local folder")))
+        .ok_or_else(|| io::Error::other(filemar_core::i18n::t("platform.share_has_no_local")))
 }
 
 #[cfg(test)]

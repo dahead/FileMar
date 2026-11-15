@@ -102,8 +102,8 @@ impl BatchRename {
             }));
             input
         };
-        let search = input(&options.search, t("e.g. IMG_"), Field::Search, cx);
-        let replace = input(&options.replace, t("e.g. Holiday "), Field::Replace, cx);
+        let search = input(&options.search, t("rename.e_g_img"), Field::Search, cx);
+        let replace = input(&options.replace, t("rename.e_g_holiday"), Field::Replace, cx);
         let pattern = input(&options.pattern, "{name}_{n}", Field::Pattern, cx);
         let start = cx.new(|cx| NumberField::new(i64::from(options.start), 0, 1_000_000, window, cx));
         let digits = cx.new(|cx| NumberField::new(i64::from(options.digits), 1, 10, window, cx));

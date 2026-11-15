@@ -7,7 +7,7 @@ use std::io::{self, Read};
 
 /// The error a cancelled read returns. Not `ErrorKind::Interrupted`: `io::copy` would retry that forever.
 pub fn cancelled() -> io::Error {
-    io::Error::other(crate::i18n::t("Cancelled"))
+    io::Error::other(crate::i18n::t("common.cancelled"))
 }
 
 #[derive(Clone, Copy)]

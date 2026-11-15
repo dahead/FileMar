@@ -85,8 +85,8 @@ impl NetworkMonitor {
             if let Err(e) = result {
                 let name = path.to_string_lossy();
                 *lock(&message) = Some(match remote {
-                    Some(_) => filemar_core::tf!("Cannot connect {}: {}", name, e),
-                    None => filemar_core::tf!("Cannot disconnect {}: {}", name, e),
+                    Some(_) => filemar_core::tf!("network.cannot_connect", name, e),
+                    None => filemar_core::tf!("network.cannot_disconnect", name, e),
                 });
                 repaint();
             }
@@ -99,7 +99,7 @@ impl NetworkMonitor {
         let wake = self.wake.clone();
         let _ = std::thread::Builder::new().name("network-dialog".into()).spawn(move || {
             if let Err(e) = platform.network_dialog(map) {
-                crate::notice::error(filemar_core::tf!("The network drive dialog cannot be shown: {}", e));
+                crate::notice::error(filemar_core::tf!("network.network_drive_dialog_cannot", e));
             }
             let _ = wake.send(());
         });

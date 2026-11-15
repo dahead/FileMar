@@ -71,7 +71,7 @@ fn read(folder: &Path, hidden: bool, reader: &dyn DirReader) -> Subfolders {
 }
 
 fn failed(e: &dyn std::fmt::Display) -> Subfolders {
-    Subfolders::Failed(filemar_core::tf!("Cannot read this folder: {}", e))
+    Subfolders::Failed(filemar_core::tf!("nav.cannot_read_folder", e))
 }
 
 #[cfg(test)]

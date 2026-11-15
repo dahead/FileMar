@@ -70,7 +70,7 @@ pub fn show(paths: &[PathBuf], parent: ParentWindow, at: (i32, i32)) -> io::Resu
     let paths = paths.to_vec();
     std::thread::Builder::new().name("context-menu".into()).spawn(move || {
         if let Err(e) = run(&paths, parent, at, keys) {
-            crate::failure::report(filemar_core::tf!("The system menu cannot be shown: {}", e));
+            crate::failure::report(filemar_core::tf!("platform.system_menu_cannot_shown", e));
         }
     })?;
     Ok(())

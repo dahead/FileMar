@@ -18,26 +18,26 @@ use gpui::{
 pub type PatternField = Option<(Entity<TextInput>, Subscription)>;
 
 pub fn rows(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, window: &mut Window, cx: &mut Context<SettingsDialog>) {
-    r.section(t("Dates and times"));
+    r.section(t("prefs.dates_times"));
     let styles = DateStyle::ALL.map(|style| (style, t(style.label())));
-    r.choice(t("Date format"), "", s.dates.style, &styles, |s, v| s.dates.style = v, cx);
+    r.choice(t("prefs.date_format"), "", s.dates.style, &styles, |s, v| s.dates.style = v, cx);
     let p = r.p;
     if s.dates.style == DateStyle::Custom {
-        let label = t("Pattern");
-        let help = t("chrono / strftime codes: %Y year, %m month, %d day, %H hour, %M minute, %S second, %a weekday.");
+        let label = t("prefs.pattern");
+        let help = t("prefs.chrono_strftime_codes_y");
         if r.visible(&[label, help]) {
             let field = pattern_field(&mut d.date_pattern, s, window, cx);
             let mut notes = Vec::new();
             if !s.dates.pattern.is_empty() && !datetime::pattern_valid(&s.dates.pattern) {
-                let error = t("This pattern is not valid; ISO dates are shown.");
+                let error = t("prefs.pattern_not_valid_iso");
                 notes.push(help_text(error, p).text_color(error_color(p)).into_any_element());
             }
             notes.push(help_text(help, p).into_any_element());
             r.setting_notes(label, notes, text_field(&field, p, window, cx).w(px(m::SETTINGS_CHOICE_WIDTH)));
         }
     }
-    r.toggle(t("Show seconds"), "", s.dates.seconds, |s, v| s.dates.seconds = v);
-    let label = t("Example");
+    r.toggle(t("prefs.show_seconds"), "", s.dates.seconds, |s, v| s.dates.seconds = v);
+    let label = t("prefs.example");
     if r.visible(&[label]) {
         // A fixed moment a little earlier today shows what the list will look like.
         let now = datetime::now();

@@ -125,7 +125,7 @@ impl Render for PreviewPane {
             .target()
             .map(|path| path.file_name().map_or_else(|| path.to_string_lossy(), |n| n.to_string_lossy()).into_owned());
         let caption = self.preview.caption();
-        let body = self.preview.body(t("Select a file to preview it."), p, window, cx);
+        let body = self.preview.body(t("preview.select_file_preview"), p, window, cx);
         if let Some(native) = self.native.as_mut() {
             native.place(&mut self.preview, !self.covered, window);
         }

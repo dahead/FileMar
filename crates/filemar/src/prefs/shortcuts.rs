@@ -60,14 +60,14 @@ pub fn capture(editor: &mut Editor, ks: &Keystroke, cx: &mut App) -> bool {
     editor.recording = None;
     let mods = shortcut.modifiers;
     if !mods.ctrl && !mods.alt && is_typing_key(shortcut.key) {
-        editor.refused = Some((cmd, t("Letters, digits and Shift alone are for typing: add Ctrl or Alt.").into()));
+        editor.refused = Some((cmd, t("prefs.letters_digits_shift_alone").into()));
         return true;
     }
     // Keys the window handles before the keymap would never run the command.
     let zoom_in = Cmd::Zoom(true);
     let zoom_default = keymap::shortcut(zoom_in) == Command::get(zoom_in).default_shortcut;
     if let Some(why) = crate::app::fixed_use(shortcut, zoom_default && cmd != zoom_in) {
-        editor.refused = Some((cmd, tf!("filemar keeps {} for itself: {}", keymap::label(shortcut), why)));
+        editor.refused = Some((cmd, tf!("prefs.filemar_keeps_itself", keymap::label(shortcut), why)));
         return true;
     }
     match keymap::rival(cmd, shortcut) {
@@ -106,14 +106,14 @@ pub fn rows(
     let p = r.p;
     if !r.searching() {
         let intro = tf!(
-            "Click a shortcut to change it, then press the new keys (Esc cancels). Every function is also in the menu bar (Alt) and in the command list ({}).",
+            "prefs.click_shortcut_change_then",
             Command::get(Cmd::CommandPalette).shortcut_label().unwrap_or_default()
         );
         r.add(div().text_color(p.text_secondary).child(intro));
         // Always there (disabled without changes), so the rows below never move when it becomes useful.
-        let reset = button("reset-all", t("Reset all shortcuts"), p);
+        let reset = button("reset-all", t("prefs.reset_all_shortcuts"), p);
         let reset = if s.shortcuts.is_empty() {
-            crate::widgets::controls::disabled_button("reset-all", t("Reset all shortcuts"), p)
+            crate::widgets::controls::disabled_button("reset-all", t("prefs.reset_all_shortcuts"), p)
         } else {
             reset.on_click(cx.listener(|this, _, _, cx| {
                 this.shortcuts.conflict = None;
@@ -169,14 +169,14 @@ fn row(
     if current.is_some() {
         line = line.child(
             small_button(SharedString::from(format!("remove-{key}")), "✕", true, p)
-                .tooltip(Tooltip::text(t("Remove shortcut")))
+                .tooltip(Tooltip::text(t("prefs.remove_shortcut")))
                 .on_click(move |_, _, cx| assign(cx, cmd, None)),
         );
     }
     if current != command.default_shortcut {
         let tip = match command.default_shortcut {
-            Some(s) => tf!("Reset to {}", keymap::label(s)),
-            None => t("Reset (no shortcut)").to_owned(),
+            Some(s) => tf!("prefs.reset_to", keymap::label(s)),
+            None => t("prefs.reset_no_shortcut").to_owned(),
         };
         let id = key.clone();
         line = line.child(
@@ -192,15 +192,14 @@ fn row(
         r.add(div().text_size(px(m::FONT_SMALL)).text_color(warn_color(p)).child(why.clone()));
     }
     if let Some(conflict) = editor.conflict.filter(|c| c.cmd == cmd) {
-        let text =
-            tf!("{} is already used by “{}”.", keymap::label(conflict.shortcut), Command::get(conflict.other).text());
+        let text = tf!("prefs.already_used", keymap::label(conflict.shortcut), Command::get(conflict.other).text());
         r.add(
             div()
                 .flex()
                 .items_center()
                 .gap(px(m::SETTINGS_SPACE_M))
                 .child(div().text_size(px(m::FONT_SMALL)).text_color(warn_color(p)).child(text))
-                .child(small_button("take-over", t("Use it here instead"), true, p).on_click(cx.listener(
+                .child(small_button("take-over", t("prefs.use_here_instead"), true, p).on_click(cx.listener(
                     move |this, _, _, cx| {
                         assign(cx, conflict.other, None);
                         assign(cx, conflict.cmd, Some(conflict.shortcut));
@@ -208,7 +207,7 @@ fn row(
                         cx.notify();
                     },
                 )))
-                .child(small_button("keep", t("Cancel"), true, p).on_click(cx.listener(|this, _, _, cx| {
+                .child(small_button("keep", t("common.cancel"), true, p).on_click(cx.listener(|this, _, _, cx| {
                     this.shortcuts.conflict = None;
                     cx.notify();
                 }))),
@@ -219,7 +218,7 @@ fn row(
 /// The shortcut as a key cap (a Tab stop: Enter or Space starts recording); while recording it asks for the keys.
 fn keycap(key: &str, label: Option<&str>, recording: bool, p: &Palette) -> crate::widgets::Control {
     let (text, color) = match (recording, label) {
-        (true, _) => (t("Press keys …").to_owned(), p.accent),
+        (true, _) => (t("prefs.press_keys").to_owned(), p.accent),
         (false, Some(l)) => (l.to_owned(), p.text),
         (false, None) => ("—".to_owned(), p.text_tertiary),
     };
@@ -240,21 +239,21 @@ fn keycap(key: &str, label: Option<&str>, recording: bool, p: &Palette) -> crate
         .hover(|s| s.bg(mix(p.layer, p.text, 0.08)))
         .text_color(color)
         .child(text)
-        .tooltip(Tooltip::text(t("Click and press the new keys")));
+        .tooltip(Tooltip::text(t("prefs.click_press_new_keys")));
     crate::widgets::focus::control(id, cap, crate::widgets::Kind::Button, p)
 }
 
 /// Keys that are not commands (fixed).
 fn other_keys(r: &mut Rows) {
-    r.section(t("Other keys"));
+    r.section(t("prefs.other_keys"));
     let rows: [(&str, &str); 7] = [
-        ("Alt | F10", t("Use the menu bar with the keyboard (shows it when hidden)")),
-        ("Shift+F10", t("Open the context menu")),
-        ("Tab", t("Move between the panes; in dialogs between their fields and buttons")),
-        ("A … Z", t("Type a name: jumps to the matching item")),
-        (t("Middle click"), t("Close a tab or shell; open a folder in a new tab")),
-        ("Esc", t("Close dialogs, menus and the search")),
-        (t("Ctrl+C in a shell"), t("Copy the selection, without one: interrupt the program")),
+        ("Alt | F10", t("prefs.use_menu_bar_keyboard")),
+        ("Shift+F10", t("prefs.open_context_menu")),
+        ("Tab", t("prefs.move_between_panes_dialogs")),
+        ("A … Z", t("prefs.type_name_jumps_matching")),
+        (t("prefs.middle_click"), t("prefs.close_tab_shell_open")),
+        ("Esc", t("prefs.close_dialogs_menus_search")),
+        (t("prefs.ctrl_c_shell"), t("prefs.copy_selection_without_one")),
     ];
     for (keys, text) in rows {
         if r.visible(&[keys, text]) {

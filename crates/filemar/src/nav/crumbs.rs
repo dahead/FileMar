@@ -45,7 +45,7 @@ impl Crumbs {
             return;
         }
         // Like Explorer, every path starts at "This PC" (its chevron lists the drives).
-        let this_pc = filemar_core::i18n::t("This PC").to_owned();
+        let this_pc = filemar_core::i18n::t("common.this_pc").to_owned();
         let width = measure(&this_pc);
         self.list.push(Crumb { path: PathBuf::from(virtual_folder::THIS_PC), label: this_pc, width });
         if virtual_folder::is_this_pc(folder) {

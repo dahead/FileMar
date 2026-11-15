@@ -19,12 +19,12 @@ use gpui::{
 
 /// Placeholders of the arguments, each with what it stands for (shown as chips with a tooltip).
 const PLACEHOLDERS: [(&str, &str); 6] = [
-    ("{path}", tr_mark!("The first selected item (the folder if nothing is selected)")),
-    ("{paths}", tr_mark!("All selected items")),
-    ("{name}", tr_mark!("Name of the first selected item")),
-    ("{nameNoExt}", tr_mark!("Name without extension")),
-    ("{ext}", tr_mark!("Extension")),
-    ("{folder}", tr_mark!("The current folder")),
+    ("{path}", tr_mark!("prefs.first_selected_item_folder")),
+    ("{paths}", tr_mark!("prefs.all_selected_items")),
+    ("{name}", tr_mark!("prefs.name_first_selected_item")),
+    ("{nameNoExt}", tr_mark!("prefs.name_without_extension")),
+    ("{ext}", tr_mark!("common.extension")),
+    ("{folder}", tr_mark!("prefs.current_folder")),
 ];
 
 /// The text fields of a command, in the order of [`FIELDS`].
@@ -35,11 +35,11 @@ type Fields = (usize, Vec<Entity<TextInput>>, Vec<Subscription>);
 type FieldAccess = fn(&mut CustomCommand) -> &mut String;
 
 const FIELDS: [(&str, &str, FieldAccess); 5] = [
-    (tr_mark!("Name"), tr_mark!("e.g. Open in VS Code"), |c| &mut c.name),
-    (tr_mark!("Program"), tr_mark!("e.g. code, or the full path of a program or script"), |c| &mut c.program),
-    (tr_mark!("Arguments"), "{paths}", |c| &mut c.arguments),
-    (tr_mark!("Working folder"), tr_mark!("The current folder"), |c| &mut c.working_dir),
-    (tr_mark!("File types"), tr_mark!("e.g. .jpg; .png (empty: all)"), |c| &mut c.extensions),
+    (tr_mark!("common.name"), tr_mark!("prefs.e_g_open_vs"), |c| &mut c.name),
+    (tr_mark!("prefs.program"), tr_mark!("prefs.e_g_code_full"), |c| &mut c.program),
+    (tr_mark!("prefs.arguments"), "{paths}", |c| &mut c.arguments),
+    (tr_mark!("prefs.working_folder"), tr_mark!("prefs.current_folder"), |c| &mut c.working_dir),
+    (tr_mark!("prefs.file_types"), tr_mark!("prefs.e_g_jpg_png"), |c| &mut c.extensions),
 ];
 
 #[derive(Default)]
@@ -92,16 +92,17 @@ impl CustomPage {
 
 pub fn rows(d: &mut SettingsDialog, r: &mut Rows, s: &Settings, window: &mut Window, cx: &mut Context<SettingsDialog>) {
     let p = r.p;
-    r.section(t("Custom commands"));
+    r.section(t("common.custom_commands"));
     let run_as_admin = Shared::get(cx).platform.capabilities().run_as_admin;
     let commands = &s.custom_commands;
     let page = &mut d.custom;
     if !r.searching() {
-        let add = primary_button("add-command", format!("+  {}", t("Add command")), p).on_click(cx.listener(
+        let add = primary_button("add-command", format!("+  {}", t("prefs.add_command")), p).on_click(cx.listener(
             |this, _, _, cx| {
                 let mut at = 0;
                 update_settings(cx, |s| {
-                    s.custom_commands.push(CustomCommand { name: t("New command").to_owned(), ..Default::default() });
+                    s.custom_commands
+                        .push(CustomCommand { name: t("prefs.new_command").to_owned(), ..Default::default() });
                     at = s.custom_commands.len() - 1;
                 });
                 this.custom.expanded = Some(at);
@@ -111,8 +112,8 @@ pub fn rows(d: &mut SettingsDialog, r: &mut Rows, s: &Settings, window: &mut Win
         let mut line = div().flex().items_center().gap(px(m::SETTINGS_SPACE_M + m::SETTINGS_SPACE_S)).child(add);
         if let Some((_, deleted)) = &page.deleted {
             line = line
-                .child(div().text_color(p.text_secondary).child(filemar_core::tf!("“{}” deleted.", deleted.name)))
-                .child(link("undo-command", t("Undo"), p).on_click(cx.listener(|this, _, _, cx| {
+                .child(div().text_color(p.text_secondary).child(filemar_core::tf!("common.deleted", deleted.name)))
+                .child(link("undo-command", t("common.undo"), p).on_click(cx.listener(|this, _, _, cx| {
                     if let Some((at, command)) = this.custom.deleted.take() {
                         // Typed changes name commands by position: they land before positions shift.
                         this.flush_typed(cx);
@@ -122,12 +123,12 @@ pub fn rows(d: &mut SettingsDialog, r: &mut Rows, s: &Settings, window: &mut Win
         }
         r.add(line);
         if commands.is_empty() {
-            r.add(div().text_color(p.text_secondary).child(t("No custom commands yet.")));
+            r.add(div().text_color(p.text_secondary).child(t("prefs.no_custom_commands_yet")));
         }
     }
     let count = commands.len();
     for (i, command) in commands.iter().enumerate() {
-        if !r.visible(&[&command.name, &command.program, t("Custom commands")]) {
+        if !r.visible(&[&command.name, &command.program, t("common.custom_commands")]) {
             continue;
         }
         let open = page.expanded == Some(i);
@@ -137,10 +138,17 @@ pub fn rows(d: &mut SettingsDialog, r: &mut Rows, s: &Settings, window: &mut Win
             r.add(details(command, i, &fields, run_as_admin, p, window, cx));
         }
     }
-    if r.visible(&[t("Custom commands"), t("Placeholders")]) {
-        r.add(help_text(t("Programs and scripts for the selection or the current folder: in Tools, the context menu and the command palette."), p).pt(px(m::SETTINGS_SPACE_M + m::SETTINGS_SPACE_S)));
-        let mut chips =
-            div().flex().flex_wrap().items_center().gap(px(m::SETTINGS_SPACE_M)).child(help_text(t("Placeholders"), p));
+    if r.visible(&[t("common.custom_commands"), t("prefs.placeholders")]) {
+        r.add(
+            help_text(t("prefs.programs_scripts_selection_current"), p)
+                .pt(px(m::SETTINGS_SPACE_M + m::SETTINGS_SPACE_S)),
+        );
+        let mut chips = div()
+            .flex()
+            .flex_wrap()
+            .items_center()
+            .gap(px(m::SETTINGS_SPACE_M))
+            .child(help_text(t("prefs.placeholders"), p));
         for (k, (code, meaning)) in PLACEHOLDERS.into_iter().enumerate() {
             chips = chips.child(
                 div()
@@ -154,7 +162,7 @@ pub fn rows(d: &mut SettingsDialog, r: &mut Rows, s: &Settings, window: &mut Win
             );
         }
         r.add(chips);
-        r.add(help_text(t("Paths need no quotes; environment variables are expanded."), p));
+        r.add(help_text(t("prefs.paths_need_no_quotes"), p));
     }
 }
 
@@ -167,8 +175,8 @@ fn row(
     p: &Palette,
     cx: &mut Context<SettingsDialog>,
 ) -> impl gpui::IntoElement {
-    let name = if c.name.trim().is_empty() { t("New command").to_owned() } else { c.name.clone() };
-    let program = if c.program.is_empty() { t("No program yet").to_owned() } else { c.program.clone() };
+    let name = if c.name.trim().is_empty() { t("prefs.new_command").to_owned() } else { c.name.clone() };
+    let program = if c.program.is_empty() { t("prefs.no_program_yet").to_owned() } else { c.program.clone() };
     let swap = |a: usize, b: usize| {
         cx.listener(move |this: &mut SettingsDialog, _: &gpui::ClickEvent, _, cx| {
             cx.stop_propagation();
@@ -187,23 +195,24 @@ fn row(
             page.fields = None;
         })
     };
-    let up = small_button(("cmd-up", i), "↑", i > 0, p).tooltip(Tooltip::text(t("Move up")));
+    let up = small_button(("cmd-up", i), "↑", i > 0, p).tooltip(Tooltip::text(t("common.move_up")));
     let up = if i > 0 { up.on_click(swap(i - 1, i)) } else { up };
-    let down = small_button(("cmd-down", i), "↓", i + 1 < count, p).tooltip(Tooltip::text(t("Move down")));
+    let down = small_button(("cmd-down", i), "↓", i + 1 < count, p).tooltip(Tooltip::text(t("common.move_down")));
     let down = if i + 1 < count { down.on_click(swap(i, i + 1)) } else { down };
-    let delete = small_button(("cmd-delete", i), t("Delete"), true, p).on_click(cx.listener(move |this, _, _, cx| {
-        cx.stop_propagation();
-        this.flush_typed(cx);
-        let mut removed = None;
-        update_settings(cx, |s| {
-            if i < s.custom_commands.len() {
-                removed = Some(s.custom_commands.remove(i));
-            }
-        });
-        this.custom.deleted = removed.map(|c| (i, c));
-        this.custom.expanded = None;
-        this.custom.fields = None;
-    }));
+    let delete =
+        small_button(("cmd-delete", i), t("common.delete"), true, p).on_click(cx.listener(move |this, _, _, cx| {
+            cx.stop_propagation();
+            this.flush_typed(cx);
+            let mut removed = None;
+            update_settings(cx, |s| {
+                if i < s.custom_commands.len() {
+                    removed = Some(s.custom_commands.remove(i));
+                }
+            });
+            this.custom.deleted = removed.map(|c| (i, c));
+            this.custom.expanded = None;
+            this.custom.fields = None;
+        }));
     div()
         .id(("command", i))
         .flex()
@@ -264,9 +273,9 @@ fn details(
         );
     }
     let targets = [
-        (CommandTarget::FilesAndFolders, t("Files and folders")),
-        (CommandTarget::Files, t("Files")),
-        (CommandTarget::Folders, t("Folders")),
+        (CommandTarget::FilesAndFolders, t("prefs.files_folders")),
+        (CommandTarget::Files, t("prefs.files")),
+        (CommandTarget::Folders, t("common.folders")),
     ];
     let set = move |f: fn(&mut CustomCommand, bool), on: bool| {
         move |_: &gpui::ClickEvent, _: &mut Window, cx: &mut gpui::App| {
@@ -278,7 +287,7 @@ fn details(
         }
     };
     out = out
-        .child(div().flex().items_center().child(label_column(t("Applies to"), m::SETTINGS_LABEL_WIDTH)).child(
+        .child(div().flex().items_center().child(label_column(t("prefs.applies_to"), m::SETTINGS_LABEL_WIDTH)).child(
             radio_group("target", c.target, &targets, p, move |v, _, cx| {
                 update_settings(cx, |s| {
                     if let Some(c) = s.custom_commands.get_mut(i) {
@@ -288,20 +297,20 @@ fn details(
             }),
         ))
         .child(
-            checkbox("ctx", c.in_context_menu, t("Show in the context menu"), p)
+            checkbox("ctx", c.in_context_menu, t("prefs.show_context_menu"), p)
                 .on_click(set(|c, v| c.in_context_menu = v, !c.in_context_menu)),
         )
         .child(
-            checkbox("bar", c.on_toolbar, t("Show as a button in the command bar"), p)
+            checkbox("bar", c.on_toolbar, t("prefs.show_button_command_bar"), p)
                 .on_click(set(|c, v| c.on_toolbar = v, !c.on_toolbar)),
         )
         .child(
-            checkbox("per", c.per_item, t("Start once per selected item"), p)
+            checkbox("per", c.per_item, t("prefs.start_once_per_selected"), p)
                 .on_click(set(|c, v| c.per_item = v, !c.per_item)),
         );
     if run_as_admin {
         out = out.child(
-            checkbox("admin", c.run_as_admin, t("Run as administrator"), p)
+            checkbox("admin", c.run_as_admin, t("common.run_administrator"), p)
                 .on_click(set(|c, v| c.run_as_admin = v, !c.run_as_admin)),
         );
     }

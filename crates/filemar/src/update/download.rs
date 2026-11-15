@@ -42,7 +42,7 @@ fn fetch(inner: &Inner, id: u64, release: &Release, download: &Path, control: &C
     let file = File::create(download).map_err(|e| {
         if e.kind() == io::ErrorKind::PermissionDenied || e.kind() == io::ErrorKind::ReadOnlyFilesystem {
             let folder = download.parent().unwrap_or(download);
-            tf!("No write permission in the program folder: {}", folder.display())
+            tf!("update.no_write_permission_program", folder.display())
         } else {
             e.to_string()
         }
@@ -60,8 +60,8 @@ fn fetch(inner: &Inner, id: u64, release: &Release, download: &Path, control: &C
     let result = result.and_then(|()| out.flush());
     match result {
         Ok(()) => Ok(()),
-        Err(_) if control.is_cancelled() => Err(t("The update was cancelled.").to_owned()),
-        Err(e) => Err(tf!("The download failed: {}", e)),
+        Err(_) if control.is_cancelled() => Err(t("update.update_was_cancelled").to_owned()),
+        Err(e) => Err(tf!("update.download_failed", e)),
     }
 }
 

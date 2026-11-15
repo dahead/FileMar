@@ -289,7 +289,7 @@ pub fn drop_into(drag: &Drag, folder: PathBuf, window: &mut Window, cx: &mut App
             let Ok(result) = rx.await else { return };
             let _ = root.update(cx, |root, cx| match result {
                 Ok(paths) => crate::ops::start(OpKind::Copy, paths, Some(folder), &origin, cx),
-                Err(e) => root.show_message(filemar_core::tf!("Cannot extract from the archive: {}", e), true, cx),
+                Err(e) => root.show_message(filemar_core::tf!("common.cannot_extract_archive", e), true, cx),
             });
         })
         .detach();
@@ -310,7 +310,7 @@ impl Render for DragBadge {
         let n = self.drag.as_ref().map_or(0, |d| d.paths.len());
         let label = target.and_then(|t| effect_label(t.effect, &t.folder));
         let Some(label) = label else { return div() };
-        let text = if n == 1 { label } else { filemar_core::tn!("{}  ·  {} item", "{}  ·  {} items", n, label, n) };
+        let text = if n == 1 { label } else { filemar_core::tn!("ops.items", n, label, n) };
         let p = crate::theme::palette(crate::shared::Shared::get(cx).settings.theme, window);
         use crate::theme::metrics as m;
         div().pl(self.offset.x + px(16.0)).pt(self.offset.y + px(20.0)).child(
@@ -335,9 +335,9 @@ impl Render for DragBadge {
 pub fn effect_label(effect: DropEffect, folder: &Path) -> Option<String> {
     let name = folder.file_name().map_or_else(|| folder.to_string_lossy(), |n| n.to_string_lossy());
     match effect {
-        DropEffect::Copy => Some(filemar_core::tf!("Copy to {}", name)),
-        DropEffect::Move => Some(filemar_core::tf!("Move to {}", name)),
-        DropEffect::Link => Some(filemar_core::tf!("Create link in {}", name)),
+        DropEffect::Copy => Some(filemar_core::tf!("ops.copy_to_x", name)),
+        DropEffect::Move => Some(filemar_core::tf!("ops.move_to_x", name)),
+        DropEffect::Link => Some(filemar_core::tf!("ops.create_link", name)),
         DropEffect::None => None,
     }
 }

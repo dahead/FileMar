@@ -32,37 +32,29 @@ pub const THEMES: [Theme; 11] = [
 ];
 
 pub fn general(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, cx: &mut Context<SettingsDialog>) {
-    r.section(t("Startup and background"));
-    r.toggle(t("Restore open windows and tabs"), "", s.restore_tabs, |s, v| s.restore_tabs = v);
-    let label = t("Start filemar when you sign in");
-    os_switch(r, &d.autostart, label, "", t("Could not change the autostart entry: {}"), |d| &mut d.autostart, cx);
+    r.section(t("prefs.startup_background"));
+    r.toggle(t("prefs.restore_open_windows_tabs"), "", s.restore_tabs, |s, v| s.restore_tabs = v);
+    let label = t("prefs.start_filemar_when_sign");
+    os_switch(r, &d.autostart, label, "", t("prefs.could_not_change_autostart"), |d| &mut d.autostart, cx);
     background(r, s);
-    let label = t("Open folders with filemar");
-    let help = t("Folders and drives open in filemar instead of the system's file manager. Can be undone at any time.");
-    os_switch(
-        r,
-        &d.default_fm,
-        label,
-        help,
-        t("Could not change the folder association: {}"),
-        |d| &mut d.default_fm,
-        cx,
-    );
+    let label = t("prefs.open_folders_filemar");
+    let help = t("prefs.folders_drives_open_filemar");
+    os_switch(r, &d.default_fm, label, help, t("prefs.could_not_change_folder"), |d| &mut d.default_fm, cx);
 
-    r.section(t("Language"));
+    r.section(t("prefs.language"));
     let system = Language::from_code(&Shared::get(cx).system_language).native_name();
-    let follow = filemar_core::tf!("Use system setting ({})", system);
+    let follow = filemar_core::tf!("prefs.use_system_setting", system);
     let code = Language::all().map(Language::code).find(|&c| c == s.language).unwrap_or("");
     let options: Vec<(&str, &str)> =
         std::iter::once(("", follow.as_str())).chain(Language::all().map(|l| (l.code(), l.native_name()))).collect();
-    r.choice(t("Language of filemar"), "", code, &options, |s, code| s.language = code.to_owned(), cx);
+    r.choice(t("prefs.language_filemar"), "", code, &options, |s, code| s.language = code.to_owned(), cx);
 }
 
 pub fn appearance(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
-    r.section(t("Theme"));
+    r.section(t("common.theme"));
     let names: Vec<&str> = THEMES.iter().map(|&th| Command::get(Cmd::Theme(th)).text()).collect();
     let mut texts = names.clone();
-    texts.extend([t("Theme"), t("Colors")]);
+    texts.extend([t("common.theme"), t("prefs.colors")]);
     if r.visible(&texts) {
         let p = r.p;
         let mut cards = div().flex().flex_wrap().gap(px(m::SETTINGS_SPACE_M + m::SETTINGS_SPACE_S));
@@ -74,23 +66,23 @@ pub fn appearance(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) 
         r.add(cards);
     }
 
-    r.section(t("Menu bar"));
+    r.section(t("prefs.menu_bar"));
     r.toggle(
         Command::get(Cmd::AlwaysShowMenuBar).text(),
-        t("Otherwise Alt or F10 shows it. Every function of filemar is in the menu bar."),
+        t("prefs.otherwise_alt_f10_shows"),
         s.always_show_menu,
         |s, v| s.always_show_menu = v,
     );
 
-    r.section(t("Motion and rendering"));
+    r.section(t("prefs.motion_rendering"));
     let motion = [
-        (ReduceMotion::Automatic, t("Automatic (fewer frames without a graphics card)")),
-        (ReduceMotion::On, t("On")),
-        (ReduceMotion::Off, t("Off")),
+        (ReduceMotion::Automatic, t("prefs.automatic_fewer_frames_without")),
+        (ReduceMotion::On, t("common.on")),
+        (ReduceMotion::Off, t("common.off")),
     ];
     r.choice(
-        t("Reduce motion"),
-        t("On skips animations such as tabs sliding aside and groups collapsing. Automatic keeps them without a graphics card, at 20 frames per second, and turns off menu effects."),
+        t("prefs.reduce_motion"),
+        t("prefs.skips_animations_such_tabs"),
         s.reduce_motion,
         &motion,
         |s, v| s.reduce_motion = v,
@@ -109,7 +101,7 @@ fn os_switch(
     field: fn(&mut SettingsDialog) -> &mut OsSwitch,
     cx: &mut Context<SettingsDialog>,
 ) {
-    if !r.visible(&[label, help, tr_mark!("autostart")]) {
+    if !r.visible(&[label, help, tr_mark!("prefs.autostart")]) {
         return;
     }
     let on = state.enabled.unwrap_or(false);
@@ -124,7 +116,7 @@ fn os_switch(
     let note = match &state.error {
         Some(e) => error.replacen("{}", e, 1),
         None if known => help.to_owned(),
-        None => t("Checking …").to_owned(),
+        None => t("prefs.checking").to_owned(),
     };
     r.setting(label, &note, control);
 }
@@ -133,10 +125,9 @@ fn os_switch(
 /// icon: it is there while filemar runs in the background (`Settings::tray_icon`).
 fn background(r: &mut Rows, s: &Settings) {
     r.toggle_found_by(
-        t("Keep running in the background"),
-        t("Closing the last window leaves filemar running with its icon in the notification area; started at sign-in, \
-           it waits there. Folders opened from outside then appear at once."),
-        t("tray icon notification area background close minimized"),
+        t("prefs.keep_running_background"),
+        t("prefs.closing_last_window_leaves"),
+        t("prefs.keywords_background"),
         s.run_in_background,
         true,
         |s, v| s.run_in_background = v,
@@ -144,43 +135,34 @@ fn background(r: &mut Rows, s: &Settings) {
 }
 
 pub fn windows(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
-    r.section(t("Tabs"));
+    r.section(t("common.tabs"));
     let positions = [
-        (NewTabPosition::NextToCurrent, t("Next to the current tab")),
-        (NewTabPosition::Left, t("At the left end")),
-        (NewTabPosition::Right, t("At the right end")),
+        (NewTabPosition::NextToCurrent, t("prefs.next_current_tab")),
+        (NewTabPosition::Left, t("prefs.at_left_end")),
+        (NewTabPosition::Right, t("prefs.at_right_end")),
     ];
     r.choice(
-        t("Open new tabs"),
-        t("New tab, “Open in new tab” and middle click. Pinned tabs stay in front; a reopened tab returns to where it was."),
+        t("prefs.open_new_tabs"),
+        t("prefs.new_tab_open_new"),
         s.new_tab_position,
         &positions,
         |s, v| s.new_tab_position = v,
         cx,
     );
-    r.toggle(
-        t("Ask before closing three or more tabs at once"),
-        t("Close other tabs, close tabs to the right and close group."),
-        s.confirm_close_tabs,
-        |s, v| s.confirm_close_tabs = v,
-    );
-    r.toggle(
-        t("Show the tab bar in full screen"),
-        t("Full screen with F11. Shift+F11 also offers full screen with the current tab only."),
-        s.fullscreen_show_tabs,
-        |s, v| s.fullscreen_show_tabs = v,
-    );
-    r.toggle(
-        t("Show the full path in tab titles"),
-        t("Long paths are shortened in the middle; the folder name stays visible."),
-        s.tab_title_full_path,
-        |s, v| s.tab_title_full_path = v,
-    );
+    r.toggle(t("prefs.ask_before_closing_three"), t("prefs.close_other_tabs_close"), s.confirm_close_tabs, |s, v| {
+        s.confirm_close_tabs = v
+    });
+    r.toggle(t("prefs.show_tab_bar_full"), t("prefs.full_screen_f11_shift"), s.fullscreen_show_tabs, |s, v| {
+        s.fullscreen_show_tabs = v
+    });
+    r.toggle(t("prefs.show_full_path_tab"), t("prefs.long_paths_shortened_middle"), s.tab_title_full_path, |s, v| {
+        s.tab_title_full_path = v
+    });
 
-    r.section(t("Instances"));
+    r.section(t("prefs.instances"));
     r.toggle(
-        t("Single instance – further starts open in the running filemar"),
-        t("Otherwise every start runs its own filemar. Takes effect after restarting filemar."),
+        t("prefs.single_instance_further_starts"),
+        t("prefs.otherwise_every_start_runs"),
         s.single_instance,
         |s, v| s.single_instance = v,
     );

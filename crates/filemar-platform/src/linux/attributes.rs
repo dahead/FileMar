@@ -62,7 +62,7 @@ fn unix_seconds(time: SystemTime) -> Option<i64> {
 }
 
 fn unsupported() -> io::Error {
-    io::Error::new(io::ErrorKind::Unsupported, filemar_core::i18n::t("Not supported on this system"))
+    io::Error::new(io::ErrorKind::Unsupported, filemar_core::i18n::t("common.not_supported_system"))
 }
 
 #[cfg(test)]

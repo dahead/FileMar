@@ -127,15 +127,15 @@ pub fn label(s: KeyboardShortcut) -> String {
     use filemar_core::i18n::t;
     let mut out = String::new();
     if s.modifiers.ctrl {
-        out.push_str(t("Ctrl"));
+        out.push_str(t("cmd.ctrl"));
         out.push('+');
     }
     if s.modifiers.alt {
-        out.push_str(t("Alt"));
+        out.push_str(t("cmd.alt"));
         out.push('+');
     }
     if s.modifiers.shift {
-        out.push_str(t("Shift"));
+        out.push_str(t("cmd.shift"));
         out.push('+');
     }
     out.push_str(key_label(s.key));
@@ -146,15 +146,15 @@ pub fn label(s: KeyboardShortcut) -> String {
 pub fn key_label(key: Key) -> &'static str {
     use filemar_core::i18n::t;
     match key {
-        Key::Delete => t("Del"),
-        Key::Insert => t("Ins"),
-        Key::Space => t("Space"),
-        Key::Enter => t("Enter"),
-        Key::Backspace => t("Backspace"),
-        Key::PageUp => t("Page Up"),
-        Key::PageDown => t("Page Down"),
-        Key::Home => t("Home"),
-        Key::End => t("End"),
+        Key::Delete => t("cmd.del"),
+        Key::Insert => t("cmd.ins"),
+        Key::Space => t("cmd.space"),
+        Key::Enter => t("cmd.enter"),
+        Key::Backspace => t("cmd.backspace"),
+        Key::PageUp => t("cmd.page_up"),
+        Key::PageDown => t("cmd.page_down"),
+        Key::Home => t("cmd.home"),
+        Key::End => t("cmd.end"),
         other => other.label(),
     }
 }

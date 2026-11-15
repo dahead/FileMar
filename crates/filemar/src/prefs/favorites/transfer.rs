@@ -22,7 +22,7 @@ pub enum Done {
 }
 
 fn dialog_failed(e: impl std::fmt::Display) -> Done {
-    Done::Failed(tf!("The file dialog could not open: {}", e))
+    Done::Failed(tf!("prefs.file_dialog_could_not", e))
 }
 
 /// Asks where to save `paths` and writes them there.
@@ -60,7 +60,7 @@ pub fn export(d: &mut SettingsDialog, paths: Vec<String>, cx: &mut Context<Setti
 pub fn import(d: &mut SettingsDialog, cx: &mut Context<SettingsDialog>) {
     d.favorites.start();
     let options =
-        PathPromptOptions { files: true, directories: false, multiple: false, prompt: Some(t("Import").into()) };
+        PathPromptOptions { files: true, directories: false, multiple: false, prompt: Some(t("prefs.import").into()) };
     let chosen = cx.prompt_for_paths(options);
     let tx = d.tx.clone();
     cx.spawn(async move |_, _| {

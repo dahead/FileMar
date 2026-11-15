@@ -31,12 +31,12 @@ impl Root {
         let folder = self.side_folder(second, cx);
         // "This PC" as its name (typed back, it is the virtual folder again), other paths as they are.
         let path = if filemar_core::virtual_folder::is_this_pc(&folder) {
-            t("This PC").to_owned()
+            t("common.this_pc").to_owned()
         } else {
             folder.to_string_lossy().into_owned()
         };
         let input = cx.new(|cx| {
-            let mut input = TextInput::new(window, cx).with_placeholder(t("Type a path, e.g. ~/Documents"));
+            let mut input = TextInput::new(window, cx).with_placeholder(t("nav.type_path_e_g"));
             input.forward_keys = true;
             input.set_text(path, cx);
             input.select_all(cx);
@@ -224,7 +224,7 @@ impl Root {
         match &cached {
             Some(result) => self.show_picker(index, &folder, result.clone(), at, window, cx),
             None => {
-                let loading = MenuEntry::item(t("Reading subfolders …"), |_, _| {}).enabled(false);
+                let loading = MenuEntry::item(t("nav.reading_subfolders"), |_, _| {}).enabled(false);
                 self.open_menu(vec![loading], at, window, cx);
             }
         }
@@ -257,7 +257,7 @@ impl Root {
         let entries: Vec<MenuEntry> = match result {
             Subfolders::Failed(e) => vec![MenuEntry::item(e, |_, _| {}).enabled(false)],
             Subfolders::Ready(names) if names.is_empty() => {
-                vec![MenuEntry::item(t("No subfolders"), |_, _| {}).enabled(false)]
+                vec![MenuEntry::item(t("nav.no_subfolders"), |_, _| {}).enabled(false)]
             }
             Subfolders::Ready(names) => {
                 let weak = cx.weak_entity();

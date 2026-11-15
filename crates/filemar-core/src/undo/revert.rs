@@ -58,7 +58,7 @@ impl Env<'_> {
             UndoEntry::Trashed { paths } => {
                 let (taken, free): (Vec<&PathBuf>, Vec<&PathBuf>) =
                     paths.iter().partition(|p| p.symlink_metadata().is_ok());
-                let already = crate::i18n::t("Already exists");
+                let already = crate::i18n::t("common.already_exists");
                 self.errors.extend(taken.into_iter().map(|p| (p.clone(), already.to_owned())));
                 let free: Vec<PathBuf> = free.into_iter().cloned().collect();
                 let failed = self.trash.restore(&free);
@@ -134,10 +134,10 @@ fn move_back(
     files: &Arc<dyn Files>,
 ) -> io::Result<()> {
     if original.symlink_metadata().is_ok() {
-        return Err(io::Error::new(io::ErrorKind::AlreadyExists, crate::i18n::t("The original name is taken")));
+        return Err(io::Error::new(io::ErrorKind::AlreadyExists, crate::i18n::t("ops.original_name_taken")));
     }
     if current.symlink_metadata().is_err() {
-        return Err(io::Error::new(io::ErrorKind::NotFound, crate::i18n::t("Not found")));
+        return Err(io::Error::new(io::ErrorKind::NotFound, crate::i18n::t("common.not_found")));
     }
     let parent = original.parent().ok_or_else(|| io::Error::other("no parent folder"))?;
     std::fs::create_dir_all(parent)?;

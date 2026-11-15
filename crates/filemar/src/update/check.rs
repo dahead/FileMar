@@ -56,7 +56,7 @@ pub fn run(platform: &'static dyn Platform, user_sources: &str, kind: PackageKin
         }
     }
     if reached == 0 {
-        let mut text = t("No update source could be reached.").to_owned();
+        let mut text = t("update.no_update_source_could").to_owned();
         for e in errors {
             text.push('\n');
             text.push_str(&e);

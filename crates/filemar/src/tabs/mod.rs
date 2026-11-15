@@ -114,7 +114,7 @@ impl Tab {
 /// Display name of a folder: its last component, or the path itself for roots.
 pub fn folder_title(path: &Path) -> Cow<'_, str> {
     if filemar_core::virtual_folder::is_this_pc(path) {
-        return Cow::Borrowed(filemar_core::i18n::t("This PC"));
+        return Cow::Borrowed(filemar_core::i18n::t("common.this_pc"));
     }
     if filemar_core::virtual_folder::is_trash(path) {
         return Cow::Borrowed(filemar_core::i18n::t(filemar_platform::current().capabilities().trash_name));

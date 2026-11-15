@@ -104,7 +104,7 @@ impl Root {
             root.update(cx, |root, cx| root.area_action(action, window, cx));
         });
         let hide_tip = filemar_core::tf!(
-            "Hide shells  {}",
+            "terminal.hide_shells",
             crate::commands::keymap::shortcut(crate::commands::Cmd::ToggleShell)
                 .map(crate::commands::keymap::label)
                 .unwrap_or_default()

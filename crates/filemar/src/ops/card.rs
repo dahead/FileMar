@@ -86,35 +86,35 @@ fn buttons(task: &Task, ctx: &CardCtx) -> Vec<AnyElement> {
         let undo = ctx.undo.as_ref().filter(|(of, _)| *of == id && task.error_count() == 0 && !task.is_cancelled());
         if let Some((_, undo)) = undo {
             let undo = undo.clone();
-            let button = look::button(("op-undo", id), t("Undo"), false, p)
-                .tooltip(Tooltip::text(t("Undo this operation")))
+            let button = look::button(("op-undo", id), t("common.undo"), false, p)
+                .tooltip(Tooltip::text(t("ops.undo_operation")))
                 .on_click(move |_, window, cx| undo(window, cx));
             out.push(button.into_any_element());
         }
         let remove = look::icon_button(("op-remove", id), Icon::Close, p)
-            .tooltip(Tooltip::text(t("Remove from the list")))
+            .tooltip(Tooltip::text(t("ops.remove_list")))
             .on_click(move |_, _, cx| cx.update_global::<Operations, _>(|ops, _| ops.hide(id)));
         out.push(remove.into_any_element());
         return out;
     }
     if task.conflict.is_none() {
         let pause = if task.is_paused() {
-            look::button(("op-resume", id), t("Resume"), false, p)
+            look::button(("op-resume", id), t("ops.resume"), false, p)
                 .on_click(move |_, _, cx| with_task(id, cx, Task::toggle_pause))
                 .into_any_element()
         } else {
             look::icon_button(("op-pause", id), Icon::Pause, p)
-                .tooltip(Tooltip::text(t("Pause")))
+                .tooltip(Tooltip::text(t("ops.pause")))
                 .on_click(move |_, _, cx| with_task(id, cx, Task::toggle_pause))
                 .into_any_element()
         };
         out.push(pause);
     }
-    let cancel = look::button(("op-cancel", id), t("Cancel"), false, p)
-        .tooltip(Tooltip::text(t("Stop this operation; what is done stays done")))
+    let cancel = look::button(("op-cancel", id), t("common.cancel"), false, p)
+        .tooltip(Tooltip::text(t("ops.stop_operation_what_done")))
         .on_click(move |_, _, cx| with_task(id, cx, Task::cancel));
     let hide = look::icon_button(("op-hide", id), Icon::Close, p)
-        .tooltip(Tooltip::text(t("Hide; the operation goes on")))
+        .tooltip(Tooltip::text(t("ops.hide_operation_goes")))
         .on_click(move |_, _, cx| cx.update_global::<Operations, _>(|ops, _| ops.hide(id)));
     out.push(cancel.into_any_element());
     out.push(hide.into_any_element());
@@ -128,24 +128,27 @@ fn sub_line(task: &Task, p: &Palette) -> gpui::Div {
     if let Some(outcome) = &task.outcome {
         if outcome.cancelled {
             let counts = counts(task, false);
-            let text =
-                if counts.is_empty() { t("Cancelled").to_owned() } else { format!("{} · {counts}", t("Cancelled")) };
+            let text = if counts.is_empty() {
+                t("common.cancelled").to_owned()
+            } else {
+                format!("{} · {counts}", t("common.cancelled"))
+            };
             return line.child(text);
         }
         let errors = outcome.errors.len();
         if errors == 0 {
             let took = duration(task.elapsed().as_secs_f64().max(1.0));
             let text =
-                if s.done_bytes > 0 { tf!("{} in {}", size(s.done_bytes), took) } else { tf!("Done in {}", took) };
+                if s.done_bytes > 0 { tf!("ops.in", size(s.done_bytes), took) } else { tf!("ops.done_in", took) };
             return line.child(text);
         }
-        let failed = filemar_core::tn!("{} item failed", "{} items failed", errors);
-        let list = if task.errors_open { t("Hide list") } else { t("Show list") };
+        let failed = filemar_core::tn!("ops.items_failed", errors);
+        let list = if task.errors_open { t("ops.hide_list") } else { t("ops.show_list") };
         let toggle = look::link(("op-errors", id), list, p)
             .on_click(move |_, _, cx| with_task(id, cx, |t| t.errors_open = !t.errors_open));
         // The text is put together on the click, not copied into the link on every frame.
-        let copy = look::link(("op-copy", id), t("Copy"), p)
-            .tooltip(Tooltip::text(t("Copy the errors to the clipboard")))
+        let copy = look::link(("op-copy", id), t("common.copy"), p)
+            .tooltip(Tooltip::text(t("ops.copy_errors_clipboard")))
             .on_click(move |_, _, cx| {
                 let text = Operations::get(cx)
                     .tasks
@@ -159,20 +162,20 @@ fn sub_line(task: &Task, p: &Palette) -> gpui::Div {
         return line.child(failed).child("·").child(toggle).child("·").child(copy);
     }
     if task.conflict.is_some() {
-        return line.child(look::dot(look::warn(p))).child(t("Waiting for your decision"));
+        return line.child(look::dot(look::warn(p))).child(t("ops.waiting_decision"));
     }
     if s.indeterminate() {
-        return line.child(t("Counting items …"));
+        return line.child(t("ops.counting_items"));
     }
     if task.is_paused() {
-        return line.child(format!("{} · {}", t("Paused"), counts(task, true)));
+        return line.child(format!("{} · {}", t("ops.paused"), counts(task, true)));
     }
     let mut text = counts(task, task.rate().is_none());
     if let Some(rate) = task.rate() {
         text.push_str(&format!(" · {}/s", size(rate as u64)));
         if let Some(left) = time_left(task) {
             text.push_str(" · ");
-            text.push_str(&tf!("about {} left", duration(left)));
+            text.push_str(&tf!("ops.about_left", duration(left)));
         }
     }
     line.child(text)
@@ -183,10 +186,10 @@ fn counts(task: &Task, bytes: bool) -> String {
     let s = &task.snapshot;
     let mut parts: Vec<String> = Vec::with_capacity(2);
     if s.total_items > 0 {
-        parts.push(tf!("{} of {}", number(s.done_items.min(s.total_items)), number(s.total_items)));
+        parts.push(tf!("common.x_of_y", number(s.done_items.min(s.total_items)), number(s.total_items)));
     }
     if bytes && s.total_bytes > 0 {
-        parts.push(tf!("{} of {}", size(s.done_bytes.min(s.total_bytes)), size(s.total_bytes)));
+        parts.push(tf!("common.x_of_y", size(s.done_bytes.min(s.total_bytes)), size(s.total_bytes)));
     }
     parts.join(" · ")
 }
@@ -204,11 +207,11 @@ pub fn summary_line(ops: &Operations) -> String {
     let mut parts = vec![format!("{} %", (ops.fraction() * 100.0).floor() as u32)];
     match ops.tasks.iter().filter(|t| t.conflict.is_some()).count() {
         0 => {}
-        n => parts.push(filemar_core::tn!("{} waits for a decision", "{} wait for a decision", n)),
+        n => parts.push(filemar_core::tn!("ops.wait_decision", n)),
     }
     // Operations run side by side: the slowest decides.
     if let Some(left) = ops.active().filter_map(time_left).reduce(f64::max) {
-        parts.push(tf!("about {} left", duration(left)));
+        parts.push(tf!("ops.about_left", duration(left)));
     }
     if ops.active_count() == 0 {
         parts.clear();
@@ -231,7 +234,7 @@ fn error_list(task: &Task, p: &Palette, selection: &Entity<Selectable>, cx: &App
         .text_size(px(m::FONT_SMALL))
         .child(selectable::label(selection, format!("op-errors-{id}"), task.errors_shown.clone(), p, cx))
         .when(task.error_count() > MAX_ERROR_LINES, |d| {
-            let more = tf!("… {} more (Copy shows all)", task.error_count() - MAX_ERROR_LINES);
+            let more = tf!("ops.more_copy_shows_all", task.error_count() - MAX_ERROR_LINES);
             d.child(div().text_color(p.text_secondary).child(more))
         })
 }

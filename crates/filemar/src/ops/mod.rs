@@ -145,7 +145,7 @@ impl Operations {
         // A folder into itself is refused before anything happens (the job would only collect errors).
         if let Some(source) = spec.folder_into_itself(self.case) {
             let name = source.file_name().map_or_else(|| source.to_string_lossy(), |n| n.to_string_lossy());
-            let text = tf!("“{}” cannot be copied or moved into itself", name);
+            let text = tf!("common.cannot_copied_moved_into", name);
             self.refused.push((origin.to_owned(), text));
             let _ = self.wake.unbounded_send(());
             return;
@@ -300,23 +300,19 @@ impl Operations {
         let active = self.active_count();
         let percent = (self.fraction() * 100.0).floor() as u32;
         if self.any_conflict() {
-            return t("Waiting for your decision").to_owned();
+            return t("ops.waiting_decision").to_owned();
         }
         match active {
             0 => match self.error_count() {
-                0 if self.tasks.is_empty() => t("No file operations").to_owned(),
-                0 => t("All file operations are done").to_owned(),
-                n => filemar_core::tn!(
-                    "File operations finished with {} error",
-                    "File operations finished with {} errors",
-                    n
-                ),
+                0 if self.tasks.is_empty() => t("ops.no_file_operations").to_owned(),
+                0 => t("ops.all_file_operations_done").to_owned(),
+                n => filemar_core::tn!("ops.file_operations_finished_errors", n),
             },
             1 => {
                 let task = self.active().next().map_or("", Task::title);
                 format!("{task} · {percent} %")
             }
-            n => tf!("{} operations · {} %", n, percent),
+            n => tf!("ops.operations_percent", n, percent),
         }
     }
 

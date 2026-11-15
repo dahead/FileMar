@@ -73,10 +73,10 @@ over again (instructions in the file header). Before implementing a feature, che
 - `crates/filemar-core`: pure logic, no UI, no platform code. The repository-root `tests/loc_limit.rs` is registered
   as an integration test of this crate (`[[test]]` with `path = "../../tests/loc_limit.rs"` in its `Cargo.toml`)
   because a virtual workspace root cannot own tests; so is `tests/i18n_catalogs.rs` (catalogs agree with the
-  source, German complete).
-- `crates/filemar-i18n` (no dependencies): gettext catalogs (`po`), plural rules, the text extractor for `t` / `tf!` /
-  `tn!` / `tr_mark!`, and the `filemar-i18n` tool (`update`, `check`, `status`, `new`). Core's build script uses it
-  to check and embed `crates/filemar-core/i18n/*.po`.
+  source, English and German complete, placeholder counts match).
+- `crates/filemar-i18n` (no dependencies): gettext catalogs (`po`), plural rules, the message id extractor for
+  `t` / `tf!` / `tn!` / `tr_mark!`, and the `filemar-i18n` tool (`update`, `check`, `status`, `new`). Core's build
+  script uses it to check and embed `crates/filemar-core/i18n/*.po`.
 - Core conventions: no `#[cfg(target_os)]` – platform differences come in as values/traits: `paths::PathCase`
   (case-insensitive paths on Windows), `naming::NameRules`, `dir_reader::DirReader` (fast native enumeration),
   `file_ops::Trash`. Background work takes a `control::Control` (cancel/pause checkpoints). The file list works on
@@ -119,13 +119,18 @@ over again (instructions in the file header). Before implementing a feature, che
   budget), `trace.rs` start/exit diagnostics (`FILEMAR_TRACE`), `allocator.rs` the global allocator (mimalloc, purge
   delay, own-memory figure, optional dhat heap profile), `theme/` palettes, metrics (all sizes/durations),
   monospace font. `machine.toml` (core `machine`) caches the UI font family; no migration code for any file format.
-- UI texts go through core `i18n` (gettext catalogs, the US English text is the key): `t("US English text")`,
-  `filemar_core::tf!("{} of {}", a, b)`, counts with `filemar_core::tn!("{} item", "{} items", n)` (never
-  `if n == 1`), labels in tables with `tr_mark!("…")` (translated where shown with `t(label)`; the platform crate has
-  its own `tr_mark!`). Languages are `crates/filemar-core/i18n/<code>.po`, built in (a new file is a new language,
-  `cargo run -p filemar-i18n -- new <code> <name> "<plural forms>"`); dates and number marks come from them too.
-  After adding texts run `cargo run -p filemar-i18n -- update` (rewrites `filemar.pot` and every `.po`), then give
-  every new text its German in `de.po` – `cargo test` (`i18n_catalogs`) fails until both are done.
+- UI texts go through core `i18n` (gettext catalogs). The code holds only short message ids – `area.name`, lowercase
+  words with dots, e.g. `cmd.copy_path`, `common.cancel` (`common.` for texts used in several areas) – never the
+  text; every text, US English included, lives in the catalogs. `t("prefs.language")`,
+  `filemar_core::tf!("common.x_of_y", a, b)`, counts with `filemar_core::tn!("common.items", n)` (one plural id, its
+  forms in the catalogs; never `if n == 1`), labels in tables with `tr_mark!("…")` (translated where shown with
+  `t(label)`; the platform crate has its own `tr_mark!`). Placeholders are `{}`, filled in order; a `tf!` / `tn!`
+  must fill exactly as many as the English text has. Languages are `crates/filemar-core/i18n/<code>.po`, English is
+  `en.po` (the fallback for missing texts); built in as sorted static tables (a new file is a new language,
+  `cargo run -p filemar-i18n -- new <code> <name> "<plural forms>"` starts it from English marked fuzzy); dates and
+  number marks come from them too. After adding ids run `cargo run -p filemar-i18n -- update` (rewrites
+  `filemar.pot` and every `.po`), then give every new id its text in `en.po` and `de.po` – `cargo test`
+  (`i18n_catalogs`) fails until all is done.
 - GPUI: background threads never touch GPUI state – they send a message and wake a foreground task (`cx.spawn`);
   `window.request_animation_frame()` only while painting (from event handlers use `window.refresh()`); a plain-key
   shortcut never fires while a text field has the focus (`app/keyboard.rs` `typing`).

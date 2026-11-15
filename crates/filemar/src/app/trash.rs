@@ -57,12 +57,12 @@ impl Root {
     pub(super) fn confirm_purge(&mut self, n: Option<usize>, window: &mut Window, cx: &mut Context<Self>) {
         let trash = t(Shared::get(cx).platform.capabilities().trash_name);
         let (title, button) = match n {
-            Some(1) => (t("Delete this item permanently?").to_owned(), t("Delete").to_owned()),
-            Some(n) => (tf!("Delete these {} items permanently?", n), tf!("Delete {} items", n)),
-            None => (tf!("Empty the {}?", trash), tf!("Empty the {}", trash)),
+            Some(1) => (t("ops.delete_item_permanently").to_owned(), t("common.delete").to_owned()),
+            Some(n) => (tf!("ops.delete_these_items_permanently", n), tf!("ops.delete_items", n)),
+            None => (tf!("ops.empty_confirm", trash), tf!("ops.empty", trash)),
         };
-        let text = t("This cannot be undone.");
-        let confirm = cx.new(|cx| Confirm::new(title, text, vec![button.into(), t("Cancel").into()], cx));
+        let text = t("ops.cannot_undone");
+        let confirm = cx.new(|cx| Confirm::new(title, text, vec![button.into(), t("common.cancel").into()], cx));
         self.open_confirm(
             confirm,
             move |root, answer, _, cx| {

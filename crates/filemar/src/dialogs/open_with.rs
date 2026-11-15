@@ -62,7 +62,7 @@ impl OpenWith {
         let (platform, path) = (self.platform, self.path.clone());
         spawn_worker("open-with", move || {
             if let Err(e) = platform.open_with(&path, Some(&app), ParentWindow(0)) {
-                crate::notice::error(filemar_core::tf!("Cannot open “{}” with {}: {}", path.display(), app.name, e));
+                crate::notice::error(filemar_core::tf!("openwith.cannot_open", path.display(), app.name, e));
             }
         });
         cx.emit(DialogEvent::Close);
@@ -93,16 +93,16 @@ impl Render for OpenWith {
                 .items_center()
                 .gap(px(12.0))
                 .child(controls::busy_indicator(80.0, p))
-                .child(div().text_color(p.text_secondary).child(t("Looking for applications …"))),
+                .child(div().text_color(p.text_secondary).child(t("openwith.looking_applications"))),
             Some(apps) if apps.is_empty() => {
-                div().text_color(p.text_secondary).child(t("No application for this file type was found."))
+                div().text_color(p.text_secondary).child(t("common.no_application_file_type"))
             }
             Some(apps) => {
                 let mut list =
                     div().id("apps").flex().flex_col().max_h(px(320.0)).overflow_y_scroll().track_scroll(&self.scroll);
                 for (i, app) in apps.iter().enumerate() {
                     let selected = i == self.selected;
-                    let label = if app.is_default { tf!("{} (default)", app.name) } else { app.name.clone() };
+                    let label = if app.is_default { tf!("common.default", app.name) } else { app.name.clone() };
                     list = list.child(
                         div()
                             .id(("app", i))
@@ -129,19 +129,20 @@ impl Render for OpenWith {
         };
         let ready = self.apps.as_ref().is_some_and(|a| !a.is_empty());
         let open = if ready {
-            primary_button("open", t("Open"), p).on_click(cx.listener(|this, _, _, cx| this.open(this.selected, cx)))
+            primary_button("open", t("common.open"), p)
+                .on_click(cx.listener(|this, _, _, cx| this.open(this.selected, cx)))
         } else {
-            crate::widgets::controls::disabled_button("open", t("Open"), p)
+            crate::widgets::controls::disabled_button("open", t("common.open"), p)
         };
         modal::dialog_frame(m::DIALOG_WIDTH, p)
             .id("open-with")
             .track_focus(&self.focus)
             .on_key_down(cx.listener(Self::key_down))
-            .child(controls::heading(tf!("Open “{}” with", name), m::FONT_HEADING).mb(px(8.0)))
+            .child(controls::heading(tf!("openwith.title", name), m::FONT_HEADING).mb(px(8.0)))
             .child(body)
             .child(modal::button_row([
                 open.into_any_element(),
-                button("cancel", t("Cancel"), p)
+                button("cancel", t("common.cancel"), p)
                     .on_click(cx.listener(|_, _, _, cx| cx.emit(DialogEvent::Close)))
                     .into_any_element(),
             ]))

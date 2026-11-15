@@ -80,7 +80,7 @@ impl Attributes for NoAttributes {
 }
 
 fn unsupported() -> io::Error {
-    io::Error::new(io::ErrorKind::Unsupported, crate::i18n::t("Not supported on this system"))
+    io::Error::new(io::ErrorKind::Unsupported, crate::i18n::t("common.not_supported_system"))
 }
 
 /// Applies `change` to every path; the undo entry restores the previous state of the items that changed.

@@ -80,9 +80,9 @@ impl PatternSelect {
 
     fn status(&self) -> String {
         match self.matches {
-            None => t("Separate several patterns with “;”. * stands for any text, ? for one character.").into(),
-            Some(0) => t("No item in this folder matches.").into(),
-            Some(n) => filemar_core::tn!("{} item matches.", "{} items match.", n),
+            None => t("select.separate_several_patterns_stands").into(),
+            Some(0) => t("select.no_item_folder_matches").into(),
+            Some(n) => filemar_core::tn!("select.items_match", n),
         }
     }
 }
@@ -90,7 +90,7 @@ impl PatternSelect {
 impl Render for PatternSelect {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = crate::theme::palette(Shared::get(cx).settings.theme, window);
-        let action = if self.select { t("Select") } else { t("Deselect") };
+        let action = if self.select { t("select.select") } else { t("select.deselect") };
         let label = match self.matches {
             Some(n) if n > 0 => format!("{action} ({n})"),
             _ => action.to_owned(),
@@ -100,13 +100,13 @@ impl Render for PatternSelect {
         } else {
             controls::disabled_button("pattern_ok", label, p)
         };
-        let cancel = widgets::button("pattern_cancel", t("Cancel"), p)
+        let cancel = widgets::button("pattern_cancel", t("common.cancel"), p)
             .on_click(cx.listener(|_, _, _, cx| cx.emit(PatternEvent::Cancel)));
         let this = cx.entity().downgrade();
         let mode = controls::radio_group(
             "pattern_mode",
             self.select,
-            &[(true, t("Select")), (false, t("Deselect"))],
+            &[(true, t("select.select")), (false, t("select.deselect"))],
             p,
             move |select, _, cx| {
                 let _ = this.update(cx, |d, cx| {
@@ -124,8 +124,8 @@ impl Render for PatternSelect {
                     cx.emit(PatternEvent::Cancel);
                 }
             }))
-            .child(controls::heading(t("Select by pattern"), m::FONT_HEADING))
-            .child(div().mt(px(12.0)).mb(px(4.0)).child(t("Names matching")))
+            .child(controls::heading(t("select.select_pattern"), m::FONT_HEADING))
+            .child(div().mt(px(12.0)).mb(px(4.0)).child(t("select.names_matching")))
             .child(widgets::text_field(&self.input, p, window, cx))
             .child(div().mt(px(6.0)).text_size(px(m::FONT_SMALL)).text_color(status_color).child(self.status()))
             .child(div().mt(px(10.0)).child(mode))

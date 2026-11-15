@@ -118,7 +118,7 @@ impl TermSession {
         }
         let Some(shells) = shells else { return };
         let Some(info) = shell::find(shells, &self.shell_id).cloned() else {
-            io::fail(&self.term, &self.shared, filemar_core::i18n::t("No shell found."));
+            io::fail(&self.term, &self.shared, filemar_core::i18n::t("terminal.no_shell_found"));
             return;
         };
         self.shell_id = info.id.clone();

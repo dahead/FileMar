@@ -176,10 +176,10 @@ impl FileList {
         }
         let text = match &self.error {
             Some(e) => e.as_str(),
-            None if self.is_search_running() => t("Searching …"),
-            None if self.search.is_some() => t("No results. Try a shorter text or another scope."),
-            None if self.is_filtered() => t("No items match the filter."),
-            None => t("This folder is empty."),
+            None if self.is_search_running() => t("list.searching"),
+            None if self.search.is_some() => t("list.no_results_try_shorter"),
+            None if self.is_filtered() => t("list.no_items_match_filter"),
+            None => t("common.folder_empty"),
         };
         let p = self.palette;
         let color = if self.error.is_some() { super::paint::ERROR } else { p.text_tertiary };

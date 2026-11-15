@@ -78,7 +78,7 @@ pub struct NoTrash;
 
 impl Trash for NoTrash {
     fn trash(&self, paths: &[PathBuf]) -> Vec<(PathBuf, String)> {
-        paths.iter().map(|p| (p.clone(), crate::i18n::t("No trash available").to_owned())).collect()
+        paths.iter().map(|p| (p.clone(), crate::i18n::t("ops.no_trash_available").to_owned())).collect()
     }
 
     fn restore(&self, originals: &[PathBuf]) -> Vec<(PathBuf, String)> {
@@ -154,7 +154,7 @@ pub fn run(request: &OpRequest, ctx: &OpContext, control: &Control, progress: &P
     match request.kind {
         OpKind::Copy | OpKind::Move => match &request.target {
             Some(target) => transfer::run(request, target, ctx, control, progress, &mut outcome),
-            None => outcome.error(Path::new(""), crate::i18n::t("No target folder")),
+            None => outcome.error(Path::new(""), crate::i18n::t("ops.no_target_folder")),
         },
         OpKind::Delete => remove::delete(&request.sources, &*ctx.files, control, progress, &mut outcome),
         OpKind::Trash => remove::trash(&request.sources, ctx, control, progress, &mut outcome),

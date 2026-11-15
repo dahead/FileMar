@@ -160,7 +160,7 @@ impl Sidebar {
             self.push_tree(child, out);
         }
         if names.len() > MAX_CHILDREN {
-            let more = filemar_core::tf!("… {} more", names.len() - MAX_CHILDREN);
+            let more = filemar_core::tf!("sidebar.more", names.len() - MAX_CHILDREN);
             let row = Row {
                 section,
                 name: more.into(),

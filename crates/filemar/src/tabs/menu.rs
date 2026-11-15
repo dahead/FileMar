@@ -253,19 +253,19 @@ pub fn tab_menu(tabs: &Tabs, i: usize, others: &OtherWindows, send: &Send) -> Ve
     let n = tabs.tabs.len();
     let (id, pinned) = (tabs.tabs[i].id, tabs.tabs[i].pinned);
     let mut entries = vec![
-        item(send, tr_mark!("New tab"), Some(Cmd::NewTab), true, TabCmd::NewTab),
-        item(send, tr_mark!("Duplicate tab"), None, true, TabCmd::Duplicate(id)),
-        item(send, tr_mark!("Refresh"), Some(Cmd::Refresh), true, TabCmd::Refresh(id)),
+        item(send, tr_mark!("common.new_tab"), Some(Cmd::NewTab), true, TabCmd::NewTab),
+        item(send, tr_mark!("common.duplicate_tab"), None, true, TabCmd::Duplicate(id)),
+        item(send, tr_mark!("common.refresh"), Some(Cmd::Refresh), true, TabCmd::Refresh(id)),
         item(
             send,
-            if pinned { tr_mark!("Unpin tab") } else { tr_mark!("Pin tab") },
+            if pinned { tr_mark!("tabs.unpin_tab") } else { tr_mark!("common.pin_tab") },
             Some(Cmd::PinTab),
             true,
             TabCmd::Pin(id, !pinned),
         ),
         folder_color_menu(id, send),
         MenuEntry::Separator,
-        item(send, tr_mark!("Add tab to new group"), None, true, TabCmd::AddToNewGroup(id)),
+        item(send, tr_mark!("common.add_tab_new_group"), None, true, TabCmd::AddToNewGroup(id)),
     ];
     let own = tabs.tabs[i].group.clone();
     let others_groups: Vec<MenuEntry> = tabs
@@ -282,26 +282,32 @@ pub fn tab_menu(tabs: &Tabs, i: usize, others: &OtherWindows, send: &Send) -> Ve
         })
         .collect();
     if !others_groups.is_empty() {
-        entries.push(MenuEntry::Submenu { label: t("Add tab to group").into(), entries: others_groups });
+        entries.push(MenuEntry::Submenu { label: t("tabs.add_tab_group").into(), entries: others_groups });
     }
     if let Some(group) = own {
-        entries.push(item(send, tr_mark!("Rename group …"), None, true, TabCmd::StartRename(group)));
-        entries.push(item(send, tr_mark!("Remove from group"), None, true, TabCmd::RemoveFromGroup(id)));
+        entries.push(item(send, tr_mark!("common.rename_group"), None, true, TabCmd::StartRename(group)));
+        entries.push(item(send, tr_mark!("tabs.remove_group"), None, true, TabCmd::RemoveFromGroup(id)));
     }
     entries.push(MenuEntry::Separator);
     if others.is_empty() {
-        entries.push(item(send, tr_mark!("Move tab to new window"), None, n > 1, TabCmd::MoveToNewWindow(id)));
+        entries.push(item(send, tr_mark!("common.move_tab_new_window"), None, n > 1, TabCmd::MoveToNewWindow(id)));
     } else {
-        let mut sub = vec![item(send, tr_mark!("New window"), None, n > 1, TabCmd::MoveToNewWindow(id))];
+        let mut sub = vec![item(send, tr_mark!("common.new_window"), None, n > 1, TabCmd::MoveToNewWindow(id))];
         other_windows(&mut sub, others, send, move |w| TabCmd::MoveToWindow(id, w));
-        entries.push(MenuEntry::Submenu { label: t("Move tab to window").into(), entries: sub });
+        entries.push(MenuEntry::Submenu { label: t("tabs.move_tab_window").into(), entries: sub });
     }
     entries.extend([
         MenuEntry::Separator,
-        item(send, tr_mark!("Close tab"), Some(Cmd::CloseTab), true, TabCmd::Close(id)),
-        item(send, tr_mark!("Close other tabs"), None, n > 1, TabCmd::CloseOthers(id)),
-        item(send, tr_mark!("Close tabs to the right"), None, i + 1 < n, TabCmd::CloseRight(id)),
-        item(send, tr_mark!("Reopen closed tab"), Some(Cmd::ReopenClosedTab), tabs.can_reopen(), TabCmd::ReopenClosed),
+        item(send, tr_mark!("common.close_tab"), Some(Cmd::CloseTab), true, TabCmd::Close(id)),
+        item(send, tr_mark!("common.close_other_tabs"), None, n > 1, TabCmd::CloseOthers(id)),
+        item(send, tr_mark!("common.close_tabs_right"), None, i + 1 < n, TabCmd::CloseRight(id)),
+        item(
+            send,
+            tr_mark!("common.reopen_closed_tab"),
+            Some(Cmd::ReopenClosedTab),
+            tabs.can_reopen(),
+            TabCmd::ReopenClosed,
+        ),
     ]);
     entries
 }
@@ -335,24 +341,35 @@ pub fn group_menu(tabs: &Tabs, id: &str, others: &OtherWindows, send: &Send) -> 
         .collect();
     // Only a group with tabs has a chip, so this menu always has tabs to fold, move and close.
     let span = tabs.group_span(id);
-    let collapse = if group.collapsed { tr_mark!("Expand group") } else { tr_mark!("Collapse group") };
-    let mut move_to =
-        vec![item(send, tr_mark!("New window"), None, members < tabs.tabs.len(), TabCmd::MoveGroupToNewWindow(gid()))];
+    let collapse = if group.collapsed { tr_mark!("tabs.expand_group") } else { tr_mark!("tabs.collapse_group") };
+    let mut move_to = vec![item(
+        send,
+        tr_mark!("common.new_window"),
+        None,
+        members < tabs.tabs.len(),
+        TabCmd::MoveGroupToNewWindow(gid()),
+    )];
     other_windows(&mut move_to, others, send, |w| TabCmd::MoveGroupToWindow(gid(), w));
     let (start, end) = (span.start, span.end);
     vec![
-        item(send, tr_mark!("Rename group …"), None, true, TabCmd::StartRename(gid())),
-        MenuEntry::Submenu { label: t("Color").into(), entries: colors },
+        item(send, tr_mark!("common.rename_group"), None, true, TabCmd::StartRename(gid())),
+        MenuEntry::Submenu { label: t("tabs.color").into(), entries: colors },
         item(send, collapse, None, true, TabCmd::ToggleGroup(gid())),
         MenuEntry::Separator,
-        item(send, tr_mark!("Move group left"), None, start > tabs.pinned_count(), TabCmd::MoveGroup(gid(), false)),
-        item(send, tr_mark!("Move group right"), None, end < tabs.tabs.len(), TabCmd::MoveGroup(gid(), true)),
+        item(
+            send,
+            tr_mark!("tabs.move_group_left"),
+            None,
+            start > tabs.pinned_count(),
+            TabCmd::MoveGroup(gid(), false),
+        ),
+        item(send, tr_mark!("tabs.move_group_right"), None, end < tabs.tabs.len(), TabCmd::MoveGroup(gid(), true)),
         MenuEntry::Separator,
-        item(send, tr_mark!("New tab in group"), None, true, TabCmd::NewTabInGroup(gid())),
-        MenuEntry::Submenu { label: t("Move group to window").into(), entries: move_to },
+        item(send, tr_mark!("tabs.new_tab_group"), None, true, TabCmd::NewTabInGroup(gid())),
+        MenuEntry::Submenu { label: t("tabs.move_group_window").into(), entries: move_to },
         MenuEntry::Separator,
-        item(send, tr_mark!("Ungroup"), None, true, TabCmd::Ungroup(gid())),
-        item(send, tr_mark!("Close group"), None, true, TabCmd::CloseGroup(gid())),
+        item(send, tr_mark!("common.ungroup"), None, true, TabCmd::Ungroup(gid())),
+        item(send, tr_mark!("common.close_group"), None, true, TabCmd::CloseGroup(gid())),
     ]
 }
 
@@ -367,8 +384,8 @@ fn folder_color_menu(id: TabId, send: &Send) -> MenuEntry {
         })
         .collect();
     entries.push(MenuEntry::Separator);
-    entries.push(item(send, tr_mark!("No color"), None, true, TabCmd::FolderColor(id, None)));
-    MenuEntry::Submenu { label: t("Folder color").into(), entries }
+    entries.push(item(send, tr_mark!("common.no_color"), None, true, TabCmd::FolderColor(id, None)));
+    MenuEntry::Submenu { label: t("common.folder_color").into(), entries }
 }
 
 /// "Tabs ▸" of a folder's context menu: `entries` (the menu's own "Open in new tab", "Open in new tab group"), then
@@ -389,14 +406,14 @@ pub fn folder_tabs_menu(
         })
         .collect();
     if !groups.is_empty() {
-        entries.push(MenuEntry::Submenu { label: t("Open in tab group").into(), entries: groups });
+        entries.push(MenuEntry::Submenu { label: t("tabs.open_tab_group").into(), entries: groups });
     }
-    MenuEntry::Submenu { label: t("Tabs").into(), entries }
+    MenuEntry::Submenu { label: t("common.tabs").into(), entries }
 }
 
 /// "Work", or "Unnamed group" for a group without a name.
 pub fn group_label(name: &str) -> String {
-    if name.is_empty() { t("Unnamed group").to_owned() } else { name.to_owned() }
+    if name.is_empty() { t("tabs.unnamed_group").to_owned() } else { name.to_owned() }
 }
 
 pub fn rgb(c: Rgb) -> Rgba {

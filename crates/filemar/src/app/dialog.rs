@@ -219,7 +219,7 @@ impl Root {
             return;
         }
         let Some((folder, sources, existing)) = list.read(cx).rename_sources() else {
-            let text = filemar_core::i18n::t("Items from several folders cannot be renamed together.").to_string();
+            let text = filemar_core::i18n::t("app.items_several_folders_cannot").to_string();
             list.update(cx, |l, cx| l.show_message(text, true, cx));
             return;
         };
@@ -264,8 +264,8 @@ impl Root {
             self.record_undo(entry, cx);
         }
         let message = match result.errors.first() {
-            Some((name, e)) => (filemar_core::tf!("{} not renamed – “{}”: {}", result.errors.len(), name, e), true),
-            None => (filemar_core::tf!("{} items renamed", result.done.len()), false),
+            Some((name, e)) => (filemar_core::tf!("app.not_renamed", result.errors.len(), name, e), true),
+            None => (filemar_core::tf!("app.items_renamed", result.done.len()), false),
         };
         if let Some(list) = self.active_list() {
             list.update(cx, |l, cx| {
@@ -435,5 +435,5 @@ fn renderer_name(window: &Window) -> String {
         .collect::<Vec<_>>()
         .join(", ");
     let name = if device.is_empty() { String::from("GPUI") } else { format!("GPUI, {device}") };
-    if gpu.is_software_emulated { filemar_core::tf!("{} (software, no graphics card)", name) } else { name }
+    if gpu.is_software_emulated { filemar_core::tf!("app.software_no_graphics_card", name) } else { name }
 }

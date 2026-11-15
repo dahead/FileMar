@@ -91,10 +91,10 @@ pub fn fixed_use(shortcut: KeyboardShortcut, zoom_default: bool) -> Option<&'sta
     use filemar_core::i18n::t;
     let m = shortcut.modifiers;
     match shortcut.key {
-        Key::F10 if !m.ctrl && !m.alt && !m.shift => Some(t("F10 gives the menu bar the keyboard.")),
-        Key::F10 if !m.ctrl && !m.alt => Some(t("Shift+F10 opens the context menu.")),
-        Key::Tab if !m.ctrl && !m.alt => Some(t("Tab moves between the panes.")),
-        Key::Equals if m.ctrl && !m.alt && !m.shift && zoom_default => Some(t("Ctrl+= zooms in.")),
+        Key::F10 if !m.ctrl && !m.alt && !m.shift => Some(t("app.f10_gives_menu_bar")),
+        Key::F10 if !m.ctrl && !m.alt => Some(t("app.shift_f10_opens_context")),
+        Key::Tab if !m.ctrl && !m.alt => Some(t("app.tab_moves_between_panes")),
+        Key::Equals if m.ctrl && !m.alt && !m.shift && zoom_default => Some(t("app.ctrl_zooms")),
         _ => None,
     }
 }

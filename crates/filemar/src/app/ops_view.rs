@@ -59,7 +59,7 @@ impl Root {
             .gap(px(8.0))
             .max_w(px(m::OPS_STATUS_MAX_WIDTH + m::OPS_STATUS_BAR_WIDTH))
             .cursor_pointer()
-            .tooltip(Tooltip::text(t("Show file operations")))
+            .tooltip(Tooltip::text(t("ops.show_file_operations")))
             .on_click(cx.listener(|root, _, _, cx| root.show_op_cards(cx)))
             .child(div().min_w_0().truncate().text_color(color).child(ops.summary()));
         let summary = if active > 0 {
@@ -87,31 +87,31 @@ impl Root {
                 let question = match &paths[..] {
                     [one] => {
                         let name = one.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                        tf!("Permanently delete “{}”?", name)
+                        tf!("ops.permanently_delete", name)
                     }
-                    _ => tf!("Permanently delete {} items?", paths.len()),
+                    _ => tf!("ops.permanently_delete_items", paths.len()),
                 };
                 let body = div()
                     .flex()
                     .flex_col()
                     .gap(px(4.0))
                     .child(question)
-                    .child(div().text_color(p.text_secondary).child(t("This cannot be undone.")));
-                (t("Delete permanently"), body.into_any_element(), t("Delete"), t("Cancel"))
+                    .child(div().text_color(p.text_secondary).child(t("ops.cannot_undone")));
+                (t("common.delete_permanently"), body.into_any_element(), t("common.delete"), t("common.cancel"))
             }
             OpsDialog::ExtractTo(_, input, _) => {
                 let body = div()
                     .flex()
                     .flex_col()
                     .gap(px(8.0))
-                    .child(t("Target folder (created if needed; existing files are kept):"))
+                    .child(t("ops.target_folder_created_if"))
                     .child(text_field(input, p, window, cx));
-                (t("Extract to"), body.into_any_element(), t("Extract"), t("Cancel"))
+                (t("ops.extract_to"), body.into_any_element(), t("ops.extract"), t("common.cancel"))
             }
             OpsDialog::TransferTo(kind, input, _) => {
                 let browse = {
                     let input = input.clone();
-                    button("ops-dialog-browse", t("Browse …"), p)
+                    button("ops-dialog-browse", t("ops.browse"), p)
                         .on_click(cx.listener(move |_, _, window, cx| Root::browse_folder(input.clone(), window, cx)))
                 };
                 let field = div()
@@ -120,12 +120,12 @@ impl Root {
                     .gap(px(8.0))
                     .child(div().flex_1().min_w_0().child(text_field(input, p, window, cx)))
                     .child(browse);
-                let body = div().flex().flex_col().gap(px(8.0)).child(t("Target folder:")).child(field);
+                let body = div().flex().flex_col().gap(px(8.0)).child(t("ops.target_folder")).child(field);
                 let (title, action) = match kind {
-                    OpKind::Move => (t("Move to"), t("Move")),
-                    _ => (t("Copy to"), t("Copy")),
+                    OpKind::Move => (t("ops.move_to"), t("ops.move")),
+                    _ => (t("ops.copy_to"), t("common.copy")),
                 };
-                (title, body.into_any_element(), action, t("Cancel"))
+                (title, body.into_any_element(), action, t("common.cancel"))
             }
         };
         let primary = primary_button("ops-dialog-ok", primary, p)

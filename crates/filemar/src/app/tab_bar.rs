@@ -123,7 +123,10 @@ impl Root {
             .absolute()
             .left(px(new_x))
             .top(px(button_top))
-            .tooltip(Tooltip::text(crate::nav::tooltip(filemar_core::i18n::t("New tab"), crate::commands::Cmd::NewTab)))
+            .tooltip(Tooltip::text(crate::nav::tooltip(
+                filemar_core::i18n::t("common.new_tab"),
+                crate::commands::Cmd::NewTab,
+            )))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_click(cx.listener(|root, _, window, cx| root.tab_cmd(TabCmd::NewTab, window, cx)))
             .child(glyphs::glyph(Glyph::Plus, 14.0, p.text_secondary));
@@ -277,7 +280,7 @@ impl Root {
         let key = item.key;
         let hovered = !dragging && self.tabs.bar.hovered == Some(key);
         let name = group_label(&group.name);
-        let tip = filemar_core::tn!("{} – {} tab", "{} – {} tabs", count, name, count);
+        let tip = filemar_core::tn!("tabs.group_tab_count", count, name, count);
         let width = item.w + if group.collapsed { 0.0 } else { count as f32 * self.tabs.bar.tab_width };
         let grab_x = item.x;
         let (toggle_id, menu_id, drag_id) = (gid.clone(), gid.clone(), gid);

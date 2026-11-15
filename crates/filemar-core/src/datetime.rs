@@ -30,14 +30,14 @@ impl DateStyle {
     pub const ALL: [DateStyle; 5] =
         [DateStyle::Iso, DateStyle::Short, DateStyle::Long, DateStyle::Relative, DateStyle::Custom];
 
-    /// The name shown in the settings (US English key).
+    /// The name shown in the settings (message id, translated with `t`).
     pub fn label(self) -> &'static str {
         match self {
-            DateStyle::Iso => tr_mark!("ISO (2026-11-06 14:33)"),
-            DateStyle::Short => tr_mark!("Short (language format)"),
-            DateStyle::Long => tr_mark!("Long (language format)"),
-            DateStyle::Relative => tr_mark!("Relative (5 min ago, Yesterday)"),
-            DateStyle::Custom => tr_mark!("Custom pattern"),
+            DateStyle::Iso => tr_mark!("date.style_iso"),
+            DateStyle::Short => tr_mark!("date.style_short"),
+            DateStyle::Long => tr_mark!("date.style_long"),
+            DateStyle::Relative => tr_mark!("date.style_relative"),
+            DateStyle::Custom => tr_mark!("date.custom_pattern"),
         }
     }
 }
@@ -62,26 +62,26 @@ pub fn pattern_valid(pattern: &str) -> bool {
 
 // The language's formats are strftime patterns in the translation catalogs.
 // TRANSLATORS: strftime pattern of a short date: %d day, %m month, %Y year, %-d / %-m without a leading zero.
-const SHORT_DATE: &str = tr_mark!("%-m/%-d/%Y");
+const SHORT_DATE: &str = tr_mark!("date.pattern_short");
 // TRANSLATORS: strftime pattern of a long date: %B is the month's name (translated with the month names).
-const LONG_DATE: &str = tr_mark!("%B %-d, %Y");
+const LONG_DATE: &str = tr_mark!("date.pattern_long");
 // TRANSLATORS: strftime pattern of a time: %H hour 00-23, %I hour 01-12, %M minute, %p AM/PM, %-H without zero.
-const TIME: &str = tr_mark!("%-I:%M %p");
+const TIME: &str = tr_mark!("date.pattern_time");
 // TRANSLATORS: the time pattern with seconds (%S).
-const TIME_SECONDS: &str = tr_mark!("%-I:%M:%S %p");
+const TIME_SECONDS: &str = tr_mark!("date.pattern_time_seconds");
 const MONTHS: [&str; 12] = [
-    tr_mark!("January"),
-    tr_mark!("February"),
-    tr_mark!("March"),
-    tr_mark!("April"),
-    tr_mark!("May"),
-    tr_mark!("June"),
-    tr_mark!("July"),
-    tr_mark!("August"),
-    tr_mark!("September"),
-    tr_mark!("October"),
-    tr_mark!("November"),
-    tr_mark!("December"),
+    tr_mark!("date.january"),
+    tr_mark!("date.february"),
+    tr_mark!("date.march"),
+    tr_mark!("date.april"),
+    tr_mark!("date.may"),
+    tr_mark!("date.june"),
+    tr_mark!("date.july"),
+    tr_mark!("date.august"),
+    tr_mark!("date.september"),
+    tr_mark!("date.october"),
+    tr_mark!("date.november"),
+    tr_mark!("date.december"),
 ];
 
 /// A compiled date format.
@@ -110,10 +110,10 @@ fn items(pattern: &str) -> Vec<Item<'static>> {
     pattern_valid(pattern).then(|| StrftimeItems::new(pattern).parse_to_owned().ok()).flatten().unwrap_or_default()
 }
 
-/// The items of the language's translation of `english`, or of `english` when the translation is not valid.
-fn language_items(lang: Language, english: &'static str) -> Vec<Item<'static>> {
-    let translated = items(lang.text(english));
-    if translated.is_empty() { items(english) } else { translated }
+/// The items of the pattern `id` in the language, or in English when the language's pattern is not valid.
+fn language_items(lang: Language, id: &'static str) -> Vec<Item<'static>> {
+    let translated = items(lang.text(id));
+    if translated.is_empty() { items(Language::ENGLISH.text(id)) } else { translated }
 }
 
 impl DateFormat {
@@ -208,21 +208,21 @@ impl DateFormat {
     fn relative(&self, at: &DateTime<Local>, unix: i64, now: i64, out: &mut String) {
         let ago = now - unix;
         if (0..60).contains(&ago) {
-            out.push_str(t("Just now"));
+            out.push_str(t("date.just_now"));
             return;
         }
         if (60..3600).contains(&ago) {
             // The translated template filled in place (no allocation per row).
-            let (before, after) = t("{} min ago").split_once("{}").unwrap_or(("", " min ago"));
+            let (before, after) = t("date.min_ago").split_once("{}").unwrap_or(("", " min ago"));
             let _ = write!(out, "{before}{}{after}", ago / 60);
             return;
         }
         let today = local(now).map(|n| n.date_naive());
         let day = at.date_naive();
         if today == Some(day) {
-            out.push_str(t("Today"));
+            out.push_str(t("common.today"));
         } else if today.and_then(|d| d.pred_opt()) == Some(day) {
-            out.push_str(t("Yesterday"));
+            out.push_str(t("common.yesterday"));
         } else {
             return self.short(at, out);
         }
@@ -293,9 +293,9 @@ mod tests {
     fn relative_dates() {
         let now = at(2026, 11, 6, 14, 33, 0);
         let f = fmt(DateStyle::Relative, false, true);
-        assert_eq!(show(&f, now - 5 * 60, now), crate::tf!("{} min ago", 5));
-        assert_eq!(show(&f, at(2026, 11, 6, 9, 5, 0), now), format!("{} 09:05", t("Today")));
-        assert_eq!(show(&f, at(2026, 11, 5, 9, 5, 0), now), format!("{} 09:05", t("Yesterday")));
+        assert_eq!(show(&f, now - 5 * 60, now), crate::tf!("date.min_ago", 5));
+        assert_eq!(show(&f, at(2026, 11, 6, 9, 5, 0), now), format!("{} 09:05", t("common.today")));
+        assert_eq!(show(&f, at(2026, 11, 5, 9, 5, 0), now), format!("{} 09:05", t("common.yesterday")));
         assert_eq!(show(&f, at(2026, 10, 1, 9, 5, 0), now), "01.10.2026 09:05");
     }
 

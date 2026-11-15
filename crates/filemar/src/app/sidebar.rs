@@ -197,10 +197,10 @@ impl Root {
         }
         if row.unreachable {
             tip.push('\n');
-            tip.push_str(t("Not reachable"));
+            tip.push_str(t("sidebar.not_reachable"));
         } else if row.network.as_ref().is_some_and(|(connected, _)| !connected) {
             tip.push('\n');
-            tip.push_str(t("Disconnected"));
+            tip.push_str(t("sidebar.disconnected"));
         }
         let (go, tab, menu_row) = (row.path.clone(), row.path.clone(), row.clone());
         let fill = if current { Some(mix(p.content, p.accent, 0.18)) } else { None };

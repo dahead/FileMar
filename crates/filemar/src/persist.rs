@@ -24,8 +24,8 @@ impl<T: Send + 'static> Saver<T> {
                 if let Err(e) = save(&value, &dir) {
                     // The user goes on working with settings that are gone at the next start: say so.
                     let text = match what.as_str() {
-                        "settings" => filemar_core::tf!("The settings cannot be saved: {}", e),
-                        _ => filemar_core::tf!("The open tabs and windows cannot be saved: {}", e),
+                        "settings" => filemar_core::tf!("app.settings_cannot_saved", e),
+                        _ => filemar_core::tf!("app.open_tabs_windows_cannot", e),
                     };
                     crate::notice::error(text);
                 }

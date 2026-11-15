@@ -49,7 +49,7 @@ fn open_with_tool(tool: &str, args: &[String], path: &Path) -> io::Result<()> {
     std::thread::Builder::new().name("reap-child".into()).spawn(move || {
         let Ok(status) = child.wait() else { return };
         if let Some(reason) = open_failure(status.code()).filter(|_| started.elapsed() < OPEN_FAILURE_TIME) {
-            crate::failure::report(filemar_core::tf!("Cannot open “{}”: {}", path.display(), reason));
+            crate::failure::report(filemar_core::tf!("common.cannot_open", path.display(), reason));
         }
     })?;
     Ok(())
@@ -61,9 +61,9 @@ fn open_failure(code: Option<i32>) -> Option<String> {
     use filemar_core::i18n::t;
     match code {
         Some(0) | None => None,
-        Some(2) => Some(t("the file does not exist").to_owned()),
-        Some(3 | 4) => Some(t("no application opens this type of file").to_owned()),
-        Some(code) => Some(filemar_core::tf!("the system's opener ended with error {}", code)),
+        Some(2) => Some(t("platform.file_does_not_exist").to_owned()),
+        Some(3 | 4) => Some(t("platform.no_application_opens_type").to_owned()),
+        Some(code) => Some(filemar_core::tf!("platform.systems_opener_ended_error", code)),
     }
 }
 

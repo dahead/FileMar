@@ -151,7 +151,7 @@ pub fn switch(id: impl Into<ElementId>, on: bool, enabled: bool, p: &Palette) ->
         })
         .child(knob);
     let id = id.into();
-    let state = if on { filemar_core::i18n::t("On") } else { filemar_core::i18n::t("Off") };
+    let state = if on { filemar_core::i18n::t("common.on") } else { filemar_core::i18n::t("common.off") };
     let inner = div()
         .id(id.clone())
         .flex()

@@ -85,12 +85,12 @@ impl Root {
         });
         self.refresh_folders(&entry.folders(), cx);
         let text = match (redo, &errors[..]) {
-            (false, []) => tf!("Undone: {}", undo_what(&entry)),
-            (false, [(path, e)]) => tf!("Could not undo {} for “{}”: {}", undo_what(&entry), path.display(), e),
-            (false, [(_, e), ..]) => tf!("Could not undo {} for {} items: {}", undo_what(&entry), errors.len(), e),
-            (true, []) => tf!("Redone: {}", redo_what(&entry)),
-            (true, [(path, e)]) => tf!("Could not redo {} for “{}”: {}", redo_what(&entry), path.display(), e),
-            (true, [(_, e), ..]) => tf!("Could not redo {} for {} items: {}", redo_what(&entry), errors.len(), e),
+            (false, []) => tf!("ops.undone", undo_what(&entry)),
+            (false, [(path, e)]) => tf!("ops.could_not_undo", undo_what(&entry), path.display(), e),
+            (false, [(_, e), ..]) => tf!("ops.could_not_undo_items", undo_what(&entry), errors.len(), e),
+            (true, []) => tf!("ops.redone", redo_what(&entry)),
+            (true, [(path, e)]) => tf!("ops.could_not_redo", redo_what(&entry), path.display(), e),
+            (true, [(_, e), ..]) => tf!("ops.could_not_redo_items", redo_what(&entry), errors.len(), e),
         };
         self.show_message(text, !errors.is_empty(), cx);
     }
@@ -130,12 +130,12 @@ fn colors_back(
 /// "rename", "move", … for the undo message: what the step `entry` reverts did.
 fn undo_what(entry: &UndoEntry) -> &'static str {
     match entry {
-        UndoEntry::Rename { .. } => t("rename"),
-        UndoEntry::Move { .. } => t("move"),
-        UndoEntry::Created { .. } => t("copy"),
-        UndoEntry::Trashed { .. } => t("delete"),
-        UndoEntry::Batch(entries) => entries.first().map_or(t("rename"), undo_what),
-        UndoEntry::Attributes { .. } => t("attribute change"),
+        UndoEntry::Rename { .. } => t("ops.kind_rename"),
+        UndoEntry::Move { .. } => t("ops.kind_move"),
+        UndoEntry::Created { .. } => t("ops.kind_copy"),
+        UndoEntry::Trashed { .. } => t("ops.kind_delete"),
+        UndoEntry::Batch(entries) => entries.first().map_or(t("ops.kind_rename"), undo_what),
+        UndoEntry::Attributes { .. } => t("ops.kind_attribute_change"),
     }
 }
 
@@ -143,9 +143,9 @@ fn undo_what(entry: &UndoEntry) -> &'static str {
 /// what an undone copy had created, redoing `Created` deletes again.
 fn redo_what(entry: &UndoEntry) -> &'static str {
     match entry {
-        UndoEntry::Created { .. } => t("delete"),
-        UndoEntry::Trashed { .. } => t("copy"),
-        UndoEntry::Batch(entries) => entries.first().map_or(t("rename"), redo_what),
+        UndoEntry::Created { .. } => t("ops.kind_delete"),
+        UndoEntry::Trashed { .. } => t("ops.kind_copy"),
+        UndoEntry::Batch(entries) => entries.first().map_or(t("ops.kind_rename"), redo_what),
         other => undo_what(other),
     }
 }

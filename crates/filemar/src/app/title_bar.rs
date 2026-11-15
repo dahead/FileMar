@@ -92,10 +92,14 @@ impl Root {
         };
         let glyph_color = if close && hovered { gpui::white().into() } else { p.text };
         let (glyph, area, tip) = match caption {
-            Caption::Minimize => (Glyph::Minimize, WindowControlArea::Min, t("Minimize").to_owned()),
-            Caption::Maximize if maximized => (Glyph::Restore, WindowControlArea::Max, t("Restore down").to_owned()),
-            Caption::Maximize => (Glyph::Maximize, WindowControlArea::Max, t("Maximize").to_owned()),
-            Caption::Close => (Glyph::Close, WindowControlArea::Close, with_shortcut(t("Close"), Cmd::CloseWindow)),
+            Caption::Minimize => (Glyph::Minimize, WindowControlArea::Min, t("window.minimize").to_owned()),
+            Caption::Maximize if maximized => {
+                (Glyph::Restore, WindowControlArea::Max, t("window.restore_down").to_owned())
+            }
+            Caption::Maximize => (Glyph::Maximize, WindowControlArea::Max, t("window.maximize").to_owned()),
+            Caption::Close => {
+                (Glyph::Close, WindowControlArea::Close, with_shortcut(t("common.close"), Cmd::CloseWindow))
+            }
         };
         div()
             .id(("caption", caption as usize))

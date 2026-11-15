@@ -238,7 +238,8 @@ pub struct FileDetails {
     pub mode: Option<u32>,
     /// Access control entries (Windows), in the order of the list.
     pub access: Vec<AccessEntry>,
-    /// Version resource of a program or library: (US English label, value), e.g. ("File version", "1.2.3.4").
+    /// Version resource of a program or library: (label as a message id, value), e.g.
+    /// ("platform.file_version", "1.2.3.4").
     pub version: Vec<(&'static str, String)>,
     /// Authenticode signature, for file types that can carry one (Windows).
     pub signature: Option<Signature>,
@@ -247,7 +248,7 @@ pub struct FileDetails {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AccessEntry {
     pub account: String,
-    /// US English name of the rights ("Full control", "Read", "Special").
+    /// Name of the rights as a message id ("platform.full_control", "common.read", "platform.special").
     pub rights: &'static str,
     /// Allows (else denies) the rights.
     pub allow: bool,

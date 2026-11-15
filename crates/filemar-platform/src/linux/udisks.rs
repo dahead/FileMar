@@ -92,9 +92,9 @@ pub fn mountable() -> Vec<Volume> {
 fn size_name(bytes: u64) -> String {
     let gb = bytes as f64 / 1e9;
     if gb >= 1.0 {
-        filemar_core::tf!("{} GB volume", format!("{gb:.0}"))
+        filemar_core::tf!("platform.gb_volume", format!("{gb:.0}"))
     } else {
-        filemar_core::tf!("{} MB volume", format!("{:.0}", bytes as f64 / 1e6))
+        filemar_core::tf!("platform.mb_volume", format!("{:.0}", bytes as f64 / 1e6))
     }
 }
 

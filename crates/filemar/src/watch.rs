@@ -93,14 +93,8 @@ impl FolderWatch {
             }
             let _ = wake_tx.unbounded_send(());
         });
-        let watcher = watcher
-            .map_err(|e| {
-                crate::notice::error(filemar_core::tf!(
-                    "Changes in folders do not show by themselves: the system's watcher is not available ({})",
-                    e
-                ))
-            })
-            .ok();
+        let watcher =
+            watcher.map_err(|e| crate::notice::error(filemar_core::tf!("list.changes_folders_do_not", e))).ok();
         cx.set_global(FolderWatch {
             watcher,
             rx,
@@ -187,11 +181,7 @@ impl FolderWatch {
                 // A folder of the navigation pane may be gone; a list shows its own error for that.
                 Err(e) if self.lists.iter().any(|(_, folder)| *folder == new) && new.is_dir() => {
                     if !std::mem::replace(&mut self.failure_told, true) {
-                        crate::notice::error(filemar_core::tf!(
-                            "Changes in {} do not show by themselves ({}). Refresh the folder to see them.",
-                            new.display(),
-                            e
-                        ));
+                        crate::notice::error(filemar_core::tf!("list.changes_do_not_show", new.display(), e));
                     }
                 }
                 Err(_) => {}

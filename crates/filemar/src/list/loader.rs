@@ -114,7 +114,7 @@ impl Loader {
         });
         if let Err(e) = spawned {
             let (tx, rx2) = channel();
-            let _ = tx.send(Msg::Done(Err(filemar_core::tf!("Cannot start reading the folder: {}", e))));
+            let _ = tx.send(Msg::Done(Err(filemar_core::tf!("list.cannot_start_reading_folder", e))));
             return Loader { rx: rx2, cancel };
         }
         Loader { rx, cancel }
@@ -126,7 +126,7 @@ impl Loader {
             Ok(msg) => Some(msg),
             Err(TryRecvError::Empty) => None,
             Err(TryRecvError::Disconnected) => {
-                Some(Msg::Done(Err(t("Reading the folder stopped unexpectedly").into())))
+                Some(Msg::Done(Err(t("list.reading_folder_stopped_unexpectedly").into())))
             }
         }
     }
@@ -166,7 +166,7 @@ fn read_zip(
             let _ = tx.send(Msg::Done(Ok(())));
         }
         Err(e) => {
-            let _ = tx.send(Msg::Done(Err(filemar_core::tf!("The archive cannot be read: {}", e))));
+            let _ = tx.send(Msg::Done(Err(filemar_core::tf!("list.archive_cannot_read", e))));
         }
     }
 }
@@ -176,7 +176,7 @@ fn read_trash(sorted: Option<SortOrder>, tx: &std::sync::mpsc::Sender<Msg>) {
     let entries = match filemar_platform::current().trash_items() {
         Ok(entries) => entries,
         Err(e) => {
-            let _ = tx.send(Msg::Done(Err(filemar_core::tf!("The trash cannot be read: {}", e))));
+            let _ = tx.send(Msg::Done(Err(filemar_core::tf!("list.trash_cannot_read", e))));
             return;
         }
     };
@@ -204,8 +204,8 @@ fn read_trash(sorted: Option<SortOrder>, tx: &std::sync::mpsc::Sender<Msg>) {
 /// A user-facing message for a failed folder read: what happened, in plain words.
 fn describe(e: &std::io::Error) -> String {
     match e.kind() {
-        std::io::ErrorKind::NotFound => t("This folder does not exist (any more).").into(),
-        std::io::ErrorKind::PermissionDenied => t("You do not have permission to open this folder.").into(),
-        _ => filemar_core::tf!("The folder cannot be read: {}", e),
+        std::io::ErrorKind::NotFound => t("list.folder_does_not_exist").into(),
+        std::io::ErrorKind::PermissionDenied => t("list.do_not_have_permission").into(),
+        _ => filemar_core::tf!("list.folder_cannot_read", e),
     }
 }

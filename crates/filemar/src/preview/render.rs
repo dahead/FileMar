@@ -104,7 +104,7 @@ fn text_view(view: &TextView, p: &'static Palette, window: &Window) -> AnyElemen
                 .pt(px(8.0))
                 .text_size(px(m::FONT_SMALL))
                 .text_color(p.text_tertiary)
-                .child(t("Only the beginning of the file is shown."))
+                .child(t("preview.only_beginning_file_shown"))
                 .into_any_element();
         }
         let _ = window;
@@ -182,7 +182,7 @@ impl Preview {
             Content::Native => {
                 let area = self.native_area.clone();
                 let below = match self.native_state {
-                    HostState::Failed => message(t("No preview available"), p),
+                    HostState::Failed => message(t("preview.no_preview_available"), p),
                     HostState::Shown => div().into_any_element(),
                     HostState::Hidden | HostState::Loading => spinner(p),
                 };

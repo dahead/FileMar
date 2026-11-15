@@ -99,12 +99,19 @@ impl Root {
             .pl(px(8.0))
             .pr(px(8.0))
             .capture_any_mouse_down(cx.listener(move |root, _, _, cx| root.set_second_focused(second, cx)))
-            .child(nav_button("nav_back", Glyph::Back, can_back, tooltip(t("Back"), Cmd::Back), NavAction::Back, cx))
+            .child(nav_button(
+                "nav_back",
+                Glyph::Back,
+                can_back,
+                tooltip(t("common.back"), Cmd::Back),
+                NavAction::Back,
+                cx,
+            ))
             .child(nav_button(
                 "nav_forward",
                 Glyph::Forward,
                 can_forward,
-                tooltip(t("Forward"), Cmd::Forward),
+                tooltip(t("common.forward"), Cmd::Forward),
                 NavAction::Forward,
                 cx,
             ))
@@ -112,7 +119,7 @@ impl Root {
                 "nav_up",
                 Glyph::Up,
                 can_up,
-                tooltip(t("Up to the parent folder"), Cmd::ParentFolder),
+                tooltip(t("nav.up_parent_folder"), Cmd::ParentFolder),
                 NavAction::Up,
                 cx,
             ))
@@ -170,7 +177,7 @@ impl Root {
             .h_full()
             .rounded(px(m::RADIUS_CONTROL as f32))
             .hover(|s| s.bg(mix(p.content, p.text, 0.09)))
-            .tooltip(Tooltip::text(tooltip(t("Recent folders"), Cmd::RecentFolders)))
+            .tooltip(Tooltip::text(tooltip(t("common.recent_folders"), Cmd::RecentFolders)))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_click(cx.listener(|root, e: &gpui::ClickEvent, window, cx| {
                 let at = point(e.position().x - px(300.0), px(m::TITLE_BAR_HEIGHT + m::NAV_BAR_HEIGHT - 4.0));
@@ -189,7 +196,7 @@ impl Root {
             .cursor(CursorStyle::Arrow)
             .hover(|s| s.bg(mix(p.content, p.text, 0.09)))
             .active(|s| s.bg(mix(p.content, p.text, 0.05)))
-            .tooltip(Tooltip::text(crate::nav::tooltip(t("Refresh"), Cmd::Refresh)))
+            .tooltip(Tooltip::text(crate::nav::tooltip(t("common.refresh"), Cmd::Refresh)))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_click(cx.listener(move |root, _, window, cx| root.side_nav(second, NavAction::Refresh, window, cx)))
             .child(glyphs::glyph(Glyph::Refresh, 14.0, p.text));

@@ -122,12 +122,13 @@ pub enum NameProblem {
 }
 
 impl NameProblem {
+    /// The problem in the UI language.
     pub fn message(self) -> &'static str {
-        match self {
-            NameProblem::Empty => "Empty name",
-            NameProblem::InvalidCharacters => "Invalid characters",
-            NameProblem::Reserved => "Reserved name",
-        }
+        crate::i18n::t(match self {
+            NameProblem::Empty => crate::tr_mark!("rename.empty_name"),
+            NameProblem::InvalidCharacters => crate::tr_mark!("rename.invalid_characters"),
+            NameProblem::Reserved => crate::tr_mark!("rename.reserved_name"),
+        })
     }
 }
 

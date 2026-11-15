@@ -1,20 +1,21 @@
-//! Finds the translatable texts in Rust source: the string literal arguments of
-//! - `t("…")` and `tf!("…", …)`: a text,
-//! - `tn("…", "…", n)` and `tn!("…", "…", n, …)`: a text with its plural,
-//! - `tc("context", "…")`: a text with a context (the same English text with another meaning),
-//! - `tr_mark!("…")`: a text translated later through a variable (tables of labels).
+//! Finds the message ids in Rust source: the string literal arguments of
+//! - `t("area.name")` and `tf!("area.name", …)`: a text,
+//! - `tn!("area.name", n, …)` (and the function `tn("area.name", n)`): a text with one form per plural form,
+//! - `tr_mark!("area.name")`: a text translated later through a variable (tables of labels).
 //!
-//! A comment containing `TRANSLATORS:` on the line of the call or the lines just above it goes along to the
-//! translators. Test code (`#[cfg(test)] mod …`) is skipped.
+//! The texts themselves are in the catalogs, English too. A comment containing `TRANSLATORS:` on the line of the
+//! call or the lines just above it goes along to the translators. Test code (`#[cfg(test)] mod …`) is skipped.
 
-/// One translatable text found in the source.
+/// One message id found in the source.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Found {
-    pub context: Option<String>,
     pub id: String,
-    pub plural: Option<String>,
+    /// A text with one form per plural form (`tn!`).
+    pub plural: bool,
+    /// For `tf!` and `tn!`: how many values fill the text's `{}` placeholders.
+    pub args: Option<usize>,
     pub comment: Option<String>,
-    /// 1-based line of the text.
+    /// 1-based line of the id.
     pub line: usize,
 }
 
@@ -47,36 +48,50 @@ pub fn extract(source: &str) -> Result<Vec<Found>, String> {
     Ok(out)
 }
 
-/// The text of a translation call at the start of `rest` (the tokens after the function name).
+/// The id of a translation call at the start of `rest` (the tokens after the function name).
 fn call(name: &str, rest: &[(Token, usize)], comments: &[(usize, String)]) -> Option<Found> {
-    let (is_macro, args_needed) = match name {
-        "t" => (false, 1),
-        "tf" | "tr_mark" => (true, 1),
-        "tn" | "tc" => (rest.first().is_some_and(|(t, _)| *t == Token::Punct('!')), 2),
+    let bang = rest.first().is_some_and(|(t, _)| *t == Token::Punct('!'));
+    let is_macro = match name {
+        "t" => false,
+        "tf" | "tr_mark" => true,
+        "tn" => bang,
         _ => return None,
     };
-    let rest = if is_macro {
-        match rest.first() {
-            Some((Token::Punct('!'), _)) => &rest[1..],
-            _ => return None,
-        }
-    } else {
-        rest
+    let rest = match (is_macro, bang) {
+        (true, true) => &rest[1..],
+        (true, false) => return None,
+        (false, _) => rest,
     };
     let (Token::Punct('('), _) = rest.first()? else { return None };
-    let (Token::Str(first), line) = rest.get(1)? else { return None };
-    let mut found =
-        Found { context: None, id: first.clone(), plural: None, comment: comment_for(*line, comments), line: *line };
-    if args_needed == 2 {
-        let (Token::Punct(','), _) = rest.get(2)? else { return None };
-        let (Token::Str(second), _) = rest.get(3)? else { return None };
-        if name == "tc" {
-            found.context = Some(std::mem::replace(&mut found.id, second.clone()));
-        } else {
-            found.plural = Some(second.clone());
+    let (Token::Str(id), line) = rest.get(1)? else { return None };
+    let args = match (name, is_macro) {
+        ("tf", _) => Some(arguments(&rest[2..])),
+        // `tn!(id, n)` fills in `n`, `tn!(id, n, a, b)` fills in `a` and `b`.
+        ("tn", true) => Some(arguments(&rest[2..])).map(|n| if n > 1 { n - 1 } else { n }),
+        _ => None,
+    };
+    Some(Found { id: id.clone(), plural: name == "tn", args, comment: comment_for(*line, comments), line: *line })
+}
+
+/// The number of comma-separated arguments in `rest` (the tokens after the id), up to the call's closing parenthesis.
+fn arguments(rest: &[(Token, usize)]) -> usize {
+    let (mut depth, mut count, mut pending) = (0usize, 0, false);
+    for (token, _) in rest {
+        match token {
+            Token::Punct('(' | '[' | '{') => {
+                depth += 1;
+                pending = true;
+            }
+            Token::Punct(')' | ']' | '}') if depth == 0 => break,
+            Token::Punct(')' | ']' | '}') => depth -= 1,
+            Token::Punct(',') if depth == 0 => {
+                count += usize::from(pending);
+                pending = false;
+            }
+            _ => pending = true,
         }
     }
-    Some(found)
+    count + usize::from(pending)
 }
 
 /// A `TRANSLATORS:` comment on `line` or ending on the line above.

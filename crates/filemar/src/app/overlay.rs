@@ -35,8 +35,8 @@ impl Root {
     fn confirm_close_card(&self, count: usize, p: &'static Palette, cx: &mut Context<Self>) -> AnyElement {
         let reopen = crate::commands::Command::get(crate::commands::Cmd::ReopenClosedTab).shortcut_label();
         let hint = match reopen {
-            Some(keys) => tf!("Closed tabs can be reopened with {}.", keys),
-            None => t("Closed tabs can be reopened with “Reopen closed tab”.").to_owned(),
+            Some(keys) => tf!("app.closed_tabs_reopen_hint_key", keys),
+            None => t("app.closed_tabs_reopen_hint").to_owned(),
         };
         dialog_card(p)
             .id("confirm_close")
@@ -50,7 +50,7 @@ impl Root {
                 div()
                     .text_size(px(m::FONT_HEADING))
                     .font_weight(FontWeight::SEMIBOLD)
-                    .child(tf!("Close {} tabs?", count)),
+                    .child(tf!("app.close_tabs_confirm", count)),
             )
             .child(div().mt(px(6.0)).text_color(p.text_secondary).child(hint))
             .child(
@@ -60,11 +60,11 @@ impl Root {
                     .gap(px(8.0))
                     .mt(px(16.0))
                     .child(
-                        widgets::primary_button("confirm_close_yes", tf!("Close {} tabs", count), p)
+                        widgets::primary_button("confirm_close_yes", tf!("app.close_tabs", count), p)
                             .on_click(cx.listener(|root, _, window, cx| root.confirm_close(true, window, cx))),
                     )
                     .child(
-                        widgets::button("confirm_close_no", t("Cancel"), p)
+                        widgets::button("confirm_close_no", t("common.cancel"), p)
                             .on_click(cx.listener(|root, _, window, cx| root.confirm_close(false, window, cx))),
                     ),
             )

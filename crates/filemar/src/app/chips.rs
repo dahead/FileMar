@@ -73,14 +73,14 @@ impl Root {
                     .w(px(56.0))
                     .justify_center()
                     .ml(px(4.0))
-                    .tooltip(Tooltip::text(t("Stop searching (the results found so far stay)")))
+                    .tooltip(Tooltip::text(t("find.stop_searching_results_found")))
                     .on_click(cx.listener(move |_, _, _, cx| {
                         stop_list.update(cx, |l, cx| {
                             l.stop_search();
                             cx.notify();
                         });
                     }))
-                    .child(t("Stop")),
+                    .child(t("find.stop")),
             );
         }
         let bar = div()
@@ -190,10 +190,13 @@ impl Root {
             }
             Chip::Type => {
                 let top = list.read(cx).top_extensions();
-                let mut entries =
-                    vec![choice(t("Any type").to_owned(), q.extension.is_none(), Box::new(|q| q.extension = None))];
+                let mut entries = vec![choice(
+                    t("find.any_type").to_owned(),
+                    q.extension.is_none(),
+                    Box::new(|q| q.extension = None),
+                )];
                 if top.is_empty() {
-                    entries.push(MenuEntry::item(t("No files here"), |_, _| {}).enabled(false));
+                    entries.push(MenuEntry::item(t("find.no_files_here"), |_, _| {}).enabled(false));
                 }
                 for (ext, count) in top {
                     let checked = q.extension.as_deref() == Some(ext.as_str());

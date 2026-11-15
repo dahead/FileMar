@@ -54,12 +54,12 @@ impl UndoEntry {
     /// Short description for the Edit menu ("Undo rename", ...).
     pub fn label(&self) -> &'static str {
         match self {
-            UndoEntry::Rename { .. } => crate::i18n::t("Undo rename"),
-            UndoEntry::Move { .. } => crate::i18n::t("Undo move"),
-            UndoEntry::Created { .. } => crate::i18n::t("Undo copy"),
-            UndoEntry::Trashed { .. } => crate::i18n::t("Undo delete"),
-            UndoEntry::Batch(entries) => entries.first().map_or(crate::i18n::t("Undo rename"), UndoEntry::label),
-            UndoEntry::Attributes { .. } => crate::i18n::t("Undo attribute change"),
+            UndoEntry::Rename { .. } => crate::i18n::t("ops.undo_rename"),
+            UndoEntry::Move { .. } => crate::i18n::t("ops.undo_move"),
+            UndoEntry::Created { .. } => crate::i18n::t("ops.undo_copy"),
+            UndoEntry::Trashed { .. } => crate::i18n::t("ops.undo_delete"),
+            UndoEntry::Batch(entries) => entries.first().map_or(crate::i18n::t("ops.undo_rename"), UndoEntry::label),
+            UndoEntry::Attributes { .. } => crate::i18n::t("ops.undo_attribute_change"),
         }
     }
 

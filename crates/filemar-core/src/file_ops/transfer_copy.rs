@@ -62,12 +62,12 @@ impl Transfer<'_> {
         let files = &self.ctx.files;
         let result = if is_link(meta) {
             files.copy_link(src, dest, meta).map_err(|e| match e.kind() {
-                io::ErrorKind::Unsupported => CopyError::Io(io::Error::other(t("Link (symlink/junction) – skipped"))),
+                io::ErrorKind::Unsupported => CopyError::Io(io::Error::other(t("ops.link_symlink_junction_skipped"))),
                 _ => CopyError::Io(e),
             })
         } else if !meta.is_file() {
             self.progress.add_items(1);
-            Err(CopyError::Io(io::Error::other(t("Special file (pipe, socket or device) – skipped"))))
+            Err(CopyError::Io(io::Error::other(t("ops.special_file_pipe_socket"))))
         } else {
             let (control, progress) = (self.control, self.progress);
             files.copy_file(src, dest, meta, self.moving, &mut |bytes| {
@@ -132,7 +132,7 @@ impl Transfer<'_> {
         let mut errors = OpOutcome::default();
         if !remove_tree(src, &*self.ctx.files, self.control, None, &mut errors) {
             let detail = errors.errors.first().map_or_else(String::new, |e| e.message.clone());
-            self.outcome.error(src, crate::tf!("Copied, but source not deleted: {}", detail));
+            self.outcome.error(src, crate::tf!("ops.copied_but_source_not", detail));
         }
         if src.symlink_metadata().is_err() {
             self.outcome.moved.push((src.to_path_buf(), dest.to_path_buf()));

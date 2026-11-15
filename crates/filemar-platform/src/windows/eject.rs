@@ -50,7 +50,7 @@ pub fn eject(path: &Path) -> io::Result<()> {
         }
         std::thread::sleep(Duration::from_millis(300));
     }
-    locked.map_err(|_| io::Error::other(filemar_core::i18n::t("The drive is in use – close the files on it first")))?;
+    locked.map_err(|_| io::Error::other(filemar_core::i18n::t("platform.drive_use_close_files")))?;
     control(&handle, FSCTL_DISMOUNT_VOLUME, None)?;
     // PREVENT_MEDIA_REMOVAL { PreventMediaRemoval: FALSE }.
     let allow = [0u8];

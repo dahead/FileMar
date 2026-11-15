@@ -95,7 +95,7 @@ impl MenuBuilder<'_> {
             })
             .collect();
         if !entries.is_empty() {
-            self.push(group, MenuEntry::Submenu { label: t("Custom commands").into(), entries });
+            self.push(group, MenuEntry::Submenu { label: t("common.custom_commands").into(), entries });
         }
     }
 }
@@ -253,7 +253,7 @@ impl MenuBuilder<'_> {
         } else {
             self.entry(4, Cmd::AddToFavorites);
         }
-        self.submenu(4, tr_mark!("Folder color"));
+        self.submenu(4, tr_mark!("common.folder_color"));
         self.custom_submenu(5);
         self.network_entry(6);
         if Shared::get(self.cx).platform.capabilities().native_menu {
@@ -282,12 +282,12 @@ impl MenuBuilder<'_> {
         let disconnected = loc.kind == filemar_platform::LocationKind::NetworkDrive { connected: false };
         let (path, remote) = (loc.path.clone(), loc.remote.clone());
         let entry = match remote {
-            Some(remote) if disconnected => MenuEntry::item(t("Reconnect"), move |_, cx| {
+            Some(remote) if disconnected => MenuEntry::item(t("common.reconnect"), move |_, cx| {
                 let shared = Shared::get(cx);
                 shared.network.connect(shared.platform, path.clone(), Some(remote.clone()));
             }),
             _ if disconnected => return,
-            _ => MenuEntry::item(t("Disconnect"), move |_, cx| {
+            _ => MenuEntry::item(t("common.disconnect"), move |_, cx| {
                 let shared = Shared::get(cx);
                 shared.network.connect(shared.platform, path.clone(), None);
             }),
@@ -312,9 +312,9 @@ impl MenuBuilder<'_> {
     /// clipboard, organize, marks, custom commands, properties.
     fn background_menu(&mut self, open_with: Option<MenuEntry>) {
         let in_trash = self.root.active_list().is_some_and(|l| l.read(self.cx).in_trash());
-        self.submenu_of(0, tr_mark!("View"), |c| matches!(c.id, Cmd::View(_)));
-        self.submenu(0, tr_mark!("Sort by"));
-        self.submenu(0, tr_mark!("Group by"));
+        self.submenu_of(0, tr_mark!("common.view"), |c| matches!(c.id, Cmd::View(_)));
+        self.submenu(0, tr_mark!("common.sort_by"));
+        self.submenu(0, tr_mark!("common.group_by"));
         self.entry(0, Cmd::Refresh);
         if in_trash {
             self.entry(1, Cmd::EmptyTrash);
@@ -329,7 +329,7 @@ impl MenuBuilder<'_> {
         self.entry(2, Cmd::Paste);
         self.entry(2, Cmd::CopyPath);
         self.entry(2, Cmd::CopyName);
-        self.submenu_of(3, tr_mark!("New"), |c| matches!(c.id, Cmd::NewFolder | Cmd::NewTextDocument));
+        self.submenu_of(3, tr_mark!("common.new"), |c| matches!(c.id, Cmd::NewFolder | Cmd::NewTextDocument));
         self.entry(3, Cmd::SelectAll);
         self.entry(4, Cmd::ToggleFavorite);
         self.custom_submenu(5);

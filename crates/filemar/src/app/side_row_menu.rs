@@ -68,8 +68,10 @@ impl Root {
         }
         // Network locations: reconnect a remembered drive, or disconnect.
         match &row.network {
-            Some((false, Some(remote))) => m.action(6, t("Reconnect"), SideAction::Reconnect(path, remote.clone())),
-            Some((true, _)) => m.action(6, t("Disconnect"), SideAction::Disconnect(path.clone())),
+            Some((false, Some(remote))) => {
+                m.action(6, t("common.reconnect"), SideAction::Reconnect(path, remote.clone()))
+            }
+            Some((true, _)) => m.action(6, t("common.disconnect"), SideAction::Disconnect(path.clone())),
             _ => {}
         }
         for entry in volume {
@@ -99,10 +101,10 @@ impl Root {
         })
         .bold();
         m.push(0, open);
-        m.action(0, t("Open file location"), SideAction::ShowInFolder(path.to_path_buf()));
+        m.action(0, t("common.open_file_location"), SideAction::ShowInFolder(path.to_path_buf()));
         clipboard_entries(m, path, false, true);
         delete_entry(m, path);
-        m.action(4, t("Remove from favorites"), SideAction::RemoveFavorite(path.to_path_buf()));
+        m.action(4, t("common.remove_favorites"), SideAction::RemoveFavorite(path.to_path_buf()));
     }
 
     /// A folder, drive or location.
@@ -122,7 +124,7 @@ impl Root {
         if self.expandable(row) {
             let open = self.chrome.sidebar.tree.is_expanded(row.section, path);
             let (section, tree_path) = (row.section, path.clone());
-            m.label(0, if open { t("Collapse") } else { t("Expand") }, move |root, _, cx| {
+            m.label(0, if open { t("sidebar.collapse") } else { t("sidebar.expand") }, move |root, _, cx| {
                 root.chrome.sidebar.tree.toggle(section, &tree_path);
                 cx.notify();
             });
@@ -146,7 +148,7 @@ impl Root {
         let favorite =
             filemar_core::places::Favorites::contains_path(&shared.settings.favorites, &path.to_string_lossy(), case);
         if favorite {
-            m.action(4, t("Remove from favorites"), SideAction::RemoveFavorite(path.clone()));
+            m.action(4, t("common.remove_favorites"), SideAction::RemoveFavorite(path.clone()));
         } else {
             m.action(4, Command::get(Cmd::AddToFavorites).text(), SideAction::AddFavorite(path.clone()));
         }
@@ -219,7 +221,7 @@ fn copy_path(path: &Path, format: PathFormat, cx: &mut App) {
 
 /// Folder color ▸ with the palette and "No color".
 fn color_submenu(root: &WeakEntity<Root>, path: &Path) -> MenuEntry {
-    let colors = PALETTE.iter().map(|(name, rgb)| (t(name), Some(*rgb))).chain([(t("No color"), None)]);
+    let colors = PALETTE.iter().map(|(name, rgb)| (t(name), Some(*rgb))).chain([(t("common.no_color"), None)]);
     let entries = colors
         .map(|(label, color)| {
             let path: PathBuf = path.to_path_buf();
@@ -237,5 +239,5 @@ fn color_submenu(root: &WeakEntity<Root>, path: &Path) -> MenuEntry {
             }
         })
         .collect();
-    MenuEntry::Submenu { label: t("Folder color").into(), entries }
+    MenuEntry::Submenu { label: t("common.folder_color").into(), entries }
 }

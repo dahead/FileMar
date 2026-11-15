@@ -37,7 +37,9 @@ pub fn new_item_job(path: &Path, folder: bool, conflict: ConflictPolicy, progres
     let mut outcome = OpOutcome::default();
     match create_item(path, folder, &[], conflict) {
         Ok(created) => outcome.created.push(created),
-        Err(e) if e.kind() == io::ErrorKind::AlreadyExists => outcome.error(path, crate::i18n::t("Already exists")),
+        Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {
+            outcome.error(path, crate::i18n::t("common.already_exists"))
+        }
         Err(e) => outcome.error(path, e.to_string()),
     }
     progress.add_items(1);

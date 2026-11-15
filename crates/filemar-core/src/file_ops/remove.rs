@@ -20,7 +20,7 @@ pub fn delete(sources: &[PathBuf], files: &dyn Files, control: &Control, progres
             break;
         }
         if src.symlink_metadata().is_err() {
-            outcome.error(src, crate::i18n::t("Not found"));
+            outcome.error(src, crate::i18n::t("common.not_found"));
             continue;
         }
         if remove_tree(src, files, control, Some(progress), outcome) {
@@ -44,7 +44,7 @@ pub fn trash(sources: &[PathBuf], ctx: &OpContext, control: &Control, progress: 
             match failed.iter().find(|(p, _)| p == path) {
                 Some((_, message)) => outcome.error(path, message.clone()),
                 None if path.symlink_metadata().is_ok() => {
-                    outcome.error(path, crate::i18n::t("Still exists after moving to the trash"))
+                    outcome.error(path, crate::i18n::t("ops.still_exists_after_moving"))
                 }
                 None => outcome.trashed.push(path.clone()),
             }

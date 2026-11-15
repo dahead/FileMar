@@ -6,6 +6,7 @@ use crate::theme::{Palette, metrics as m};
 use crate::widgets::{self, InputEvent, TextInput};
 use filemar_core::folder_colors::{PALETTE, Rgb};
 use filemar_core::i18n::t;
+use filemar_core::tr_mark;
 use gpui::{
     AppContext as _, Context, Entity, EventEmitter, FontWeight, IntoElement, ParentElement as _, Render,
     StatefulInteractiveElement as _, Styled as _, Window, div, px,
@@ -36,7 +37,7 @@ impl GroupName {
         cx: &mut Context<Self>,
     ) -> Self {
         let input = cx.new(|cx| {
-            let mut input = TextInput::new(window, cx).with_placeholder(t("e.g. Work"));
+            let mut input = TextInput::new(window, cx).with_placeholder(t("tabs.e_g_work"));
             input.set_text(name, cx);
             input.select_all(cx);
             input
@@ -79,16 +80,16 @@ impl Render for GroupName {
         let theme = cx.try_global::<crate::shared::Shared>().map(|s| s.settings.theme).unwrap_or_default();
         let p = crate::theme::palette(theme, window);
         let label = |text: &'static str| div().mt(px(12.0)).mb(px(4.0)).child(t(text));
-        let save = if self.new { t("Create group") } else { t("Save") };
+        let save = if self.new { t("tabs.create_group") } else { t("common.save") };
         dialog_card(p)
             .child(div().text_size(px(m::FONT_HEADING)).font_weight(FontWeight::SEMIBOLD).child(if self.new {
-                t("Name the new group")
+                t("tabs.name_new_group")
             } else {
-                t("Rename group")
+                t("tabs.rename_group")
             }))
-            .child(label("Name"))
+            .child(label(tr_mark!("common.name")))
             .child(widgets::text_field(&self.input, p, window, cx))
-            .child(label("Color"))
+            .child(label(tr_mark!("tabs.color")))
             .child(self.swatches(p, cx))
             .child(
                 div()
@@ -101,7 +102,7 @@ impl Render for GroupName {
                             .on_click(cx.listener(|this, _, _, cx| this.done(cx))),
                     )
                     .child(
-                        widgets::button("group_cancel", t("Cancel"), p)
+                        widgets::button("group_cancel", t("common.cancel"), p)
                             .on_click(cx.listener(|_, _, _, cx| cx.emit(GroupNameEvent::Cancel))),
                     ),
             )

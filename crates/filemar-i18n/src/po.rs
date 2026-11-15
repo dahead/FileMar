@@ -9,9 +9,9 @@ use std::fmt::Write;
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Entry {
     pub context: Option<String>,
-    /// The US English text (the key).
+    /// The message id (the key, e.g. `cmd.copy_path`).
     pub id: String,
-    /// The English plural text; `Some` makes this a plural entry with one string per plural form.
+    /// `Some` makes this a plural entry with one string per plural form (filemar repeats the id here).
     pub plural: Option<String>,
     /// The translations: one for a plain entry, one per plural form for a plural entry. Empty strings are missing.
     pub strings: Vec<String>,

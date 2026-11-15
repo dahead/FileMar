@@ -61,7 +61,7 @@ impl FileList {
             };
             if std::fs::symlink_metadata(&target).is_err() {
                 let shown = target.to_string_lossy().into_owned();
-                return send(Async::Error(filemar_core::tf!("The link target “{}” does not exist.", shown)));
+                return send(Async::Error(filemar_core::tf!("list.link_target_does_not", shown)));
             }
             send(Async::ShowItem(folder.to_path_buf(), name.to_string_lossy().into_owned()));
         });
@@ -80,12 +80,12 @@ impl FileList {
             for target in targets {
                 let name = target.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
                 let link: PathBuf = if lnk {
-                    unique_name(&dir, &filemar_core::tf!("{} - Shortcut.lnk", name), false, "")
+                    unique_name(&dir, &filemar_core::tf!("common.shortcut_lnk", name), false, "")
                 } else {
-                    unique_name(&dir, &filemar_core::tf!("Link to {}", name), target.is_dir(), "")
+                    unique_name(&dir, &filemar_core::tf!("common.link_to", name), target.is_dir(), "")
                 };
                 if let Err(e) = platform.create_link(&target, &link) {
-                    return send(Async::Error(filemar_core::tf!("Cannot create a shortcut to “{}”: {}", name, e)));
+                    return send(Async::Error(filemar_core::tf!("common.cannot_create_shortcut", name, e)));
                 }
             }
         });
@@ -109,7 +109,7 @@ impl FileList {
         let (platform, send) = (self.platform, self.sender());
         let _ = std::thread::Builder::new().name("open-terminal".into()).spawn(move || {
             if let Err(e) = platform.open_terminal(&dir) {
-                send(Async::Error(filemar_core::tf!("Cannot open a terminal: {}", e)));
+                send(Async::Error(filemar_core::tf!("common.cannot_open_terminal", e)));
             }
         });
     }

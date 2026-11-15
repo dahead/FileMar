@@ -18,12 +18,12 @@ impl Root {
     /// The entry, or `None` while there is nothing to tell.
     pub(super) fn update_status(&self, p: &Palette, cx: &mut Context<Self>) -> Option<AnyElement> {
         let text = match &Shared::get(cx).update.state().phase {
-            Phase::Available(release) => tf!("Update to {} available", release.version),
+            Phase::Available(release) => tf!("update.update_available", release.version),
             Phase::Downloading { done, total, .. } if *total > 0 => {
-                tf!("Downloading update {} %", (*done * 100 / *total).min(100))
+                tf!("update.downloading_percent", (*done * 100 / *total).min(100))
             }
-            Phase::Downloading { .. } => t("Downloading update …").to_owned(),
-            Phase::Ready { .. } => t("Restart to update").to_owned(),
+            Phase::Downloading { .. } => t("update.downloading").to_owned(),
+            Phase::Ready { .. } => t("update.restart_update").to_owned(),
             _ => return None,
         };
         let entry = div()
@@ -34,7 +34,7 @@ impl Root {
             .text_color(p.accent)
             .cursor_pointer()
             .hover(|s| s.underline())
-            .tooltip(Tooltip::text(t("Show the update in the settings")))
+            .tooltip(Tooltip::text(t("update.show_update_settings")))
             .on_click(cx.listener(|root, _, window, cx| root.open_settings(Page::Updates, window, cx)))
             .child(text);
         Some(entry.into_any_element())

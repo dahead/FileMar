@@ -119,8 +119,8 @@ impl DiskUsage {
                     .items_center()
                     .gap(px(12.0))
                     .child(controls::busy_indicator(120.0, p))
-                    .child(tf!("Scanning … {} in {} files", size, files))
-                    .child(button("cancel-scan", t("Cancel"), p).on_click(cx.listener(|this, _, _, cx| {
+                    .child(tf!("disk.scanning_files", size, files))
+                    .child(button("cancel-scan", t("common.cancel"), p).on_click(cx.listener(|this, _, _, cx| {
                         this.control.cancel();
                         cx.emit(UsageAction::Close);
                     }))),
@@ -163,7 +163,7 @@ impl DiskUsage {
             .gap(px(2.0))
             .mb(px(6.0))
             .child(path)
-            .child(div().text_color(p.text_secondary).child(tf!("{} in {} files", size, files)))
+            .child(div().text_color(p.text_secondary).child(tf!("disk.size_in_files", size, files)))
     }
 
     fn map(
@@ -179,7 +179,7 @@ impl DiskUsage {
             let mut size = String::new();
             format::size_human(n.size, &mut size);
             let name = match n.kind {
-                NodeKind::SmallerFiles => tf!("{} smaller files", n.files),
+                NodeKind::SmallerFiles => tf!("disk.smaller_files", n.files),
                 _ => tree.path(node).to_string_lossy().into_owned(),
             };
             let origin = self.layout.borrow().bounds.origin;
@@ -268,7 +268,7 @@ impl Render for DiskUsage {
                     cx.emit(UsageAction::Close);
                 }
             }))
-            .child(controls::heading(t("Disk usage"), m::FONT_HEADING).mb(px(4.0)));
+            .child(controls::heading(t("disk.disk_usage"), m::FONT_HEADING).mb(px(4.0)));
         let mut buttons = Vec::new();
         match self.tree.clone() {
             None => frame = frame.child(self.scanning(p, cx).h(px(height - 60.0))),
@@ -276,14 +276,14 @@ impl Render for DiskUsage {
                 frame = frame.child(self.header(&tree, p, cx)).child(self.map(tree.clone(), height - 120.0, p, cx));
                 let path = tree.path(self.current);
                 buttons.push(
-                    primary_button("show", t("Show in list"), p)
+                    primary_button("show", t("disk.show_list"), p)
                         .on_click(cx.listener(move |_, _, _, cx| cx.emit(UsageAction::Go(path.clone()))))
                         .into_any_element(),
                 );
             }
         }
         buttons.push(
-            button("close", t("Close"), p)
+            button("close", t("common.close"), p)
                 .on_click(cx.listener(|_, _, _, cx| cx.emit(UsageAction::Close)))
                 .into_any_element(),
         );

@@ -12,8 +12,8 @@ use gpui::{ParentElement as _, StatefulInteractiveElement as _, Styled as _, div
 
 /// The sections of the navigation pane: a check box each (shown) with up / down to reorder them.
 pub fn sections(r: &mut Rows, s: &Settings) {
-    r.section(t("Navigation pane sections"));
-    let help = t("Right-click a section header in the navigation pane for the same choices.");
+    r.section(t("prefs.navigation_pane_sections"));
+    let help = t("prefs.right_click_section_header");
     let layout = &s.sidebar_sections;
     let sections: Vec<Section> = layout.ordered();
     let titles: Vec<&str> = sections.iter().map(|x| t(x.title())).collect();
@@ -28,13 +28,14 @@ pub fn sections(r: &mut Rows, s: &Settings) {
     for (i, (&section, title)) in sections.iter().zip(titles).enumerate() {
         let shown = !layout.is_hidden(section);
         let (can_up, can_down) = (layout.can_move(section, -1), layout.can_move(section, 1));
-        let up = small_button(("section-up", i), "↑", shown && can_up, p).tooltip(Tooltip::text(t("Move up")));
+        let up = small_button(("section-up", i), "↑", shown && can_up, p).tooltip(Tooltip::text(t("common.move_up")));
         let up = if shown && can_up {
             up.on_click(move |_, _, cx| update_settings(cx, |s| _ = s.sidebar_sections.move_section(section, -1)))
         } else {
             up
         };
-        let down = small_button(("section-down", i), "↓", shown && can_down, p).tooltip(Tooltip::text(t("Move down")));
+        let down =
+            small_button(("section-down", i), "↓", shown && can_down, p).tooltip(Tooltip::text(t("common.move_down")));
         let down = if shown && can_down {
             down.on_click(move |_, _, cx| update_settings(cx, |s| _ = s.sidebar_sections.move_section(section, 1)))
         } else {

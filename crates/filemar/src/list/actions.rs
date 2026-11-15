@@ -87,7 +87,7 @@ impl FileList {
         let _ = std::thread::Builder::new().name("open".into()).spawn(move || {
             let files = match crate::archive::materialize(&files) {
                 Ok(files) => files,
-                Err(e) => return send(Async::Error(filemar_core::tf!("Cannot extract from the archive: {}", e))),
+                Err(e) => return send(Async::Error(filemar_core::tf!("common.cannot_extract_archive", e))),
             };
             let single = files.len() == 1;
             for path in files {
@@ -98,7 +98,7 @@ impl FileList {
                 }
                 if let Err(e) = platform.open(&path, ParentWindow::default()) {
                     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                    send(Async::Error(filemar_core::tf!("Cannot open “{}”: {}", name, e)));
+                    send(Async::Error(filemar_core::tf!("common.cannot_open", name, e)));
                 }
             }
         });
@@ -164,14 +164,17 @@ impl FileList {
     pub fn create_new(&mut self, folder: bool) {
         let (dir, send) = (self.folder.clone(), self.sender());
         let _ = std::thread::Builder::new().name("create".into()).spawn(move || {
-            let name =
-                filemar_core::i18n::t(if folder { tr_mark!("New folder") } else { tr_mark!("New text document.txt") });
+            let name = filemar_core::i18n::t(if folder {
+                tr_mark!("common.new_folder")
+            } else {
+                tr_mark!("list.new_text_document_txt")
+            });
             let path = unique_name(&dir, name, folder, "");
             let result = if folder { std::fs::create_dir(&path) } else { std::fs::File::create_new(&path).map(drop) };
             let created = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
             send(match result {
                 Ok(()) => Async::Created(created),
-                Err(e) => Async::Error(filemar_core::tf!("Cannot create “{}”: {}", created, e)),
+                Err(e) => Async::Error(filemar_core::tf!("list.cannot_create", created, e)),
             });
         });
     }
@@ -187,7 +190,7 @@ impl FileList {
             let created = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
             send(match result {
                 Ok(()) => Async::Created(created),
-                Err(e) => Async::Error(filemar_core::tf!("Cannot create “{}”: {}", created, e)),
+                Err(e) => Async::Error(filemar_core::tf!("list.cannot_create", created, e)),
             });
         });
     }

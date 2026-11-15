@@ -115,7 +115,7 @@ fn strip_bar(
                 .when(!active, |d| d.invisible().group_hover(group.clone(), |s| s.visible()))
                 .text_size(px(m::FONT_SMALL))
                 .child("✕")
-                .tooltip(Tooltip::text(t("Close shell")))
+                .tooltip(Tooltip::text(t("common.close_shell")))
                 .on_click(move |_, w, cx| {
                     cx.stop_propagation();
                     on(AreaAction::Close(i), w, cx)
@@ -156,7 +156,7 @@ fn strip_bar(
     pills = pills.child(
         icon_button("terminal_new", p, h)
             .child("+")
-            .tooltip(Tooltip::text(t("New shell (right-click: choose)")))
+            .tooltip(Tooltip::text(t("terminal.new_shell_right_click")))
             .on_click(move |_, w, cx| on_new(AreaAction::New(None), w, cx))
             .on_mouse_down(MouseButton::Right, move |e: &MouseDownEvent, w, cx| {
                 on_shells(AreaAction::Menu(MenuKind::Shells, e.position), w, cx)
@@ -164,7 +164,8 @@ fn strip_bar(
     );
     let mut right = div().flex().flex_none().items_center().gap(px(2.0));
     if !terms.shell_tab {
-        let tip = if terms.below { t("Show shells beside the list") } else { t("Show shells below the list") };
+        let tip =
+            if terms.below { t("terminal.show_shells_beside_list") } else { t("terminal.show_shells_below_list") };
         let (on_below, on_hide) = (on.clone(), on.clone());
         right = right
             .child(

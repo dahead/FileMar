@@ -71,7 +71,7 @@ impl Focusable for TabSessions {
 impl TabSessions {
     /// `tab_count`: tabs of the window (the save line names it).
     pub fn new(tab_count: usize, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let name = cx.new(|cx| TextInput::new(window, cx).with_placeholder(t("e.g. Project X")));
+        let name = cx.new(|cx| TextInput::new(window, cx).with_placeholder(t("sessions.e_g_project_x")));
         let sub = cx.subscribe(&name, |this, _, e: &InputEvent, cx| match e {
             InputEvent::Submit => this.save(cx),
             InputEvent::Cancel => cx.emit(SessionAction::Close),
@@ -149,7 +149,7 @@ impl TabSessions {
         let mut date = String::new();
         crate::list::format::date(session.saved, &mut date);
         let n = session.tabs.len();
-        let tabs = filemar_core::tn!("{} tab", "{} tabs", n);
+        let tabs = filemar_core::tn!("common.x_tabs", n);
         let entity = cx.entity();
         let name = session.name.clone();
         let more = menu_button(
@@ -161,13 +161,15 @@ impl TabSessions {
             move |_| {
                 let (e1, e2, e3, name) = (entity.clone(), entity.clone(), entity.clone(), name.clone());
                 vec![
-                    MenuEntry::item(t("Save current tabs here"), move |_, cx| {
+                    MenuEntry::item(t("sessions.save_current_tabs_here"), move |_, cx| {
                         e1.update(cx, |_, cx| cx.emit(SessionAction::Update(i)))
                     }),
-                    MenuEntry::item(t("Rename"), move |window, cx| {
+                    MenuEntry::item(t("common.rename"), move |window, cx| {
                         e2.update(cx, |this, cx| this.start_rename(i, name.clone(), window, cx))
                     }),
-                    MenuEntry::item(t("Delete"), move |_, cx| e3.update(cx, |_, cx| cx.emit(SessionAction::Delete(i)))),
+                    MenuEntry::item(t("common.delete"), move |_, cx| {
+                        e3.update(cx, |_, cx| cx.emit(SessionAction::Delete(i)))
+                    }),
                 ]
             },
             cx,
@@ -193,7 +195,7 @@ impl TabSessions {
                     .gap(px(10.0))
                     .child(div().font_weight(FontWeight::SEMIBOLD).child(session.name.clone()))
                     .child(div().text_size(px(m::FONT_SMALL)).text_color(p.text_secondary).child(tf!(
-                        "{} · saved {}",
+                        "sessions.saved",
                         tabs,
                         date
                     ))),
@@ -204,16 +206,16 @@ impl TabSessions {
                     .items_center()
                     .gap(px(8.0))
                     .child(
-                        primary_button(("open", i), t("Open in new window"), p)
+                        primary_button(("open", i), t("common.open_new_window"), p)
                             .on_click(emit(|i| SessionAction::Open(i, OpenMode::NewWindow))),
                     )
                     .child(
-                        button(("add", i), t("Add to window"), p)
+                        button(("add", i), t("sessions.add_window"), p)
                             .on_click(emit(|i| SessionAction::Open(i, OpenMode::Add))),
                     )
                     .child(
-                        button(("replace", i), t("Replace tabs"), p)
-                            .tooltip(Tooltip::text(t("Closes this window's tabs; they can be reopened")))
+                        button(("replace", i), t("sessions.replace_tabs"), p)
+                            .tooltip(Tooltip::text(t("sessions.closes_windows_tabs_they")))
                             .on_click(emit(|i| SessionAction::Open(i, OpenMode::Replace))),
                     )
                     .child(more),
@@ -226,10 +228,10 @@ impl TabSessions {
                 .gap(px(8.0))
                 .child(div().flex_1().text_color(warn_color(p)).child(question))
                 .child(
-                    primary_button(("replace-yes", i), t("Replace tabs"), p)
+                    primary_button(("replace-yes", i), t("sessions.replace_tabs"), p)
                         .on_click(emit(|i| SessionAction::Open(i, OpenMode::ReplaceConfirmed))),
                 )
-                .child(button(("replace-no", i), t("Cancel"), p).on_click(cx.listener(|this, _, _, cx| {
+                .child(button(("replace-no", i), t("common.cancel"), p).on_click(cx.listener(|this, _, _, cx| {
                     this.confirm_replace = None;
                     cx.notify();
                 }))),
@@ -244,9 +246,9 @@ impl Render for TabSessions {
         let typed = self.name.read(cx).text().trim().to_lowercase();
         let can_save = !typed.is_empty();
         let save = if can_save {
-            primary_button("save", t("Save"), p).on_click(cx.listener(|this, _, _, cx| this.save(cx)))
+            primary_button("save", t("common.save"), p).on_click(cx.listener(|this, _, _, cx| this.save(cx)))
         } else {
-            crate::widgets::controls::disabled_button("save", t("Save"), p)
+            crate::widgets::controls::disabled_button("save", t("common.save"), p)
         };
         let mut frame = modal::dialog_frame(m::DIALOG_WIDTH + 160.0, p)
             .id("tab-sessions")
@@ -257,8 +259,8 @@ impl Render for TabSessions {
                     cx.emit(SessionAction::Close);
                 }
             }))
-            .child(controls::heading(t("Tab sessions"), m::FONT_HEADING).mb(px(8.0)))
-            .child(div().mb(px(4.0)).child(tf!("Save the {} tabs of this window as", self.tab_count)))
+            .child(controls::heading(t("sessions.tab_sessions"), m::FONT_HEADING).mb(px(8.0)))
+            .child(div().mb(px(4.0)).child(tf!("sessions.save_tabs_window", self.tab_count)))
             .child(
                 div()
                     .flex()
@@ -272,12 +274,12 @@ impl Render for TabSessions {
                 div()
                     .text_size(px(m::FONT_SMALL))
                     .text_color(warn_color(p))
-                    .child(t("A session with this name exists and will be replaced.")),
+                    .child(t("sessions.session_name_exists_will")),
             );
         }
         let mut list = div().id("sessions").flex().flex_col().mt(px(12.0)).max_h(px(360.0)).overflow_y_scroll();
         if sessions.is_empty() {
-            list = list.child(div().text_color(p.text_secondary).child(t("No saved tab sessions yet.")));
+            list = list.child(div().text_color(p.text_secondary).child(t("sessions.no_saved_tab_sessions")));
         }
         for (i, session) in sessions.iter().enumerate() {
             list = list.child(self.row(i, session, p, window, cx));
@@ -290,14 +292,14 @@ impl Render for TabSessions {
                     .flex()
                     .gap(px(8.0))
                     .mt(px(6.0))
-                    .child(div().text_color(p.text_secondary).child(tf!("“{}” deleted.", deleted.name)))
-                    .child(link("undo", t("Undo"), p).on_click(cx.listener(move |this, _, _, cx| {
+                    .child(div().text_color(p.text_secondary).child(tf!("common.deleted", deleted.name)))
+                    .child(link("undo", t("common.undo"), p).on_click(cx.listener(move |this, _, _, cx| {
                         this.deleted = None;
                         cx.emit(SessionAction::Restore(session.clone()));
                     }))),
             );
         }
-        frame.child(modal::button_row([button("close", t("Close"), p)
+        frame.child(modal::button_row([button("close", t("common.close"), p)
             .on_click(cx.listener(|_, _, _, cx| cx.emit(SessionAction::Close)))
             .into_any_element()]))
     }

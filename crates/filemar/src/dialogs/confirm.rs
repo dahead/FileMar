@@ -52,9 +52,9 @@ impl Confirm {
     /// "Open 42 files?" – 0 opens, 1 cancels.
     pub fn open_files(count: usize, cx: &mut Context<Self>) -> Self {
         Self::new(
-            tf!("Open {} files?", count),
-            t("Each file opens in its default application."),
-            vec![tf!("Open {} files", count).into(), t("Cancel").into()],
+            tf!("dialog.open_files_confirm", count),
+            t("dialog.each_file_opens_default"),
+            vec![tf!("dialog.open_files", count).into(), t("common.cancel").into()],
             cx,
         )
     }
@@ -62,14 +62,18 @@ impl Confirm {
     /// Quitting while file operations run – 0 quits when they are done, 1 cancels them and quits, 2 stays.
     pub fn exit_while_busy(running: usize, cx: &mut Context<Self>) -> Self {
         let title = if running == 1 {
-            t("A file operation is still running").to_owned()
+            t("dialog.file_operation_still_running").to_owned()
         } else {
-            tf!("{} file operations are still running", running)
+            tf!("dialog.file_operations_still_running", running)
         };
         let mut this = Self::new(
             title,
-            t("filemar can quit when they are done, or cancel them now. Files already copied or moved stay."),
-            vec![t("Quit when finished").into(), t("Cancel and quit").into(), t("Keep filemar open").into()],
+            t("dialog.filemar_can_quit_when"),
+            vec![
+                t("dialog.quit_when_finished").into(),
+                t("dialog.cancel_quit").into(),
+                t("dialog.keep_filemar_open").into(),
+            ],
             cx,
         );
         this.width += 80.0;

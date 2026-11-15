@@ -118,14 +118,14 @@ pub fn restart_elevated(cx: &mut App) {
 
 fn restart_elevated_now(cx: &mut App) {
     if let Err(e) = save_session_now(cx) {
-        crate::notice::error(filemar_core::tf!("Not restarted: the open tabs cannot be saved ({})", e));
+        crate::notice::error(filemar_core::tf!("app.not_restarted_open_tabs", e));
         return;
     }
     let Ok(exe) = std::env::current_exe() else { return };
     match Shared::get(cx).platform.run_elevated(&exe, filemar_platform::RESTART_SWITCH) {
         Ok(true) => quit(cx),
         Ok(false) => {} // the user declined
-        Err(e) => crate::notice::error(filemar_core::tf!("Cannot restart with administrator rights: {}", e)),
+        Err(e) => crate::notice::error(filemar_core::tf!("app.cannot_restart_administrator_rights", e)),
     }
 }
 
@@ -140,18 +140,18 @@ fn install_update_now(cx: &mut App) {
     use filemar_core::update;
     let Some((exe, new_exe)) = Shared::get(cx).update.ready() else { return };
     if let Err(e) = save_session_now(cx) {
-        Shared::get(cx).update.install_failed(filemar_core::tf!("Cannot save the open tabs: {}", e));
+        Shared::get(cx).update.install_failed(filemar_core::tf!("app.cannot_save_open_tabs", e));
         return;
     }
     if let Err(e) = update::swap(&exe, &new_exe) {
-        Shared::get(cx).update.install_failed(filemar_core::tf!("Cannot replace the program: {}", e));
+        Shared::get(cx).update.install_failed(filemar_core::tf!("app.cannot_replace_program", e));
         return;
     }
     match std::process::Command::new(&exe).arg(filemar_platform::RESTART_SWITCH).spawn() {
         Ok(_) => quit(cx),
         Err(e) => {
             let _ = update::rollback(&exe, &new_exe);
-            Shared::get(cx).update.install_failed(filemar_core::tf!("Cannot start the new version: {}", e));
+            Shared::get(cx).update.install_failed(filemar_core::tf!("app.cannot_start_new_version", e));
         }
     }
 }

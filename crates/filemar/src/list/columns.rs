@@ -72,27 +72,27 @@ impl HeaderState {
 
 pub(super) fn label(c: Column) -> &'static str {
     match c {
-        Column::Name => t("Name"),
-        Column::Modified => t("Date modified"),
-        Column::Type => t("Type"),
-        Column::Size => t("Size"),
-        Column::Created => t("Date created"),
-        Column::Accessed => t("Date accessed"),
-        Column::Changed => t("Date changed"),
-        Column::Attributes => t("Attributes"),
-        Column::Status => t("Status"),
-        Column::Folder => t("Folder"),
-        Column::Match => t("Match"),
-        Column::Dimensions => t("Dimensions"),
-        Column::Duration => t("Duration"),
+        Column::Name => t("common.name"),
+        Column::Modified => t("common.date_modified"),
+        Column::Type => t("common.type"),
+        Column::Size => t("common.size"),
+        Column::Created => t("common.date_created"),
+        Column::Accessed => t("common.date_accessed"),
+        Column::Changed => t("common.date_changed"),
+        Column::Attributes => t("common.attributes"),
+        Column::Status => t("list.status"),
+        Column::Folder => t("list.folder"),
+        Column::Match => t("list.match"),
+        Column::Dimensions => t("list.dimensions"),
+        Column::Duration => t("list.duration"),
     }
 }
 
 /// The header of column `c`; in the trash the folder and date columns say what they hold there.
 fn header_label(c: Column, trash: bool) -> &'static str {
     match c {
-        Column::Folder if trash => t("Original location"),
-        Column::Modified if trash => t("Date deleted"),
+        Column::Folder if trash => t("list.original_location"),
+        Column::Modified if trash => t("list.date_deleted"),
         _ => label(c),
     }
 }
@@ -289,7 +289,7 @@ impl FileList {
             .map(|&c| {
                 let on = settings.columns.contains(&c);
                 let text = match c {
-                    Column::Status => t("Status (cloud folders)"),
+                    Column::Status => t("list.status_cloud_folders"),
                     _ => label(c),
                 };
                 MenuEntry::item(text, move |_, cx| {

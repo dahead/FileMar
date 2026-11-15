@@ -25,23 +25,23 @@ pub fn view(id: u64, pending: &PendingConflict, p: &Palette) -> AnyElement {
     let name = c.target.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     let folder = c.target.parent().and_then(Path::file_name).map(|n| n.to_string_lossy().into_owned());
     let sentence = match &folder {
-        Some(f) => tf!("“{}” already exists in “{}”", name, f),
-        None => tf!("“{}” already exists", name),
+        Some(f) => tf!("ops.already_exists", name, f),
+        None => tf!("common.x_already_exists", name),
     };
     let (src, dst) = (c.source_meta, c.target_meta);
     let sides = div()
         .flex()
         .gap(px(12.0))
         .text_size(px(m::FONT_SMALL))
-        .child(side(("conflict-new", id), t("New"), &c.source, src, dst, p))
-        .child(side(("conflict-existing", id), t("Existing"), &c.target, dst, src, p));
+        .child(side(("conflict-new", id), t("common.new"), &c.source, src, dst, p))
+        .child(side(("conflict-existing", id), t("ops.existing"), &c.target, dst, src, p));
     let decide = move |resolution: Resolution| {
         move |_: &gpui::ClickEvent, _: &mut gpui::Window, cx: &mut gpui::App| {
             with_task(id, cx, |task: &mut Task| task.decide(resolution))
         }
     };
-    let both = t("Keep the existing file and save the new one with a number added, like “name (2).ext”");
-    let all = checkbox(("conflict-all", id), pending.for_all, t("For all remaining conflicts"), p).passive().on_click(
+    let both = t("ops.keep_existing_file_save");
+    let all = checkbox(("conflict-all", id), pending.for_all, t("ops.all_remaining_conflicts"), p).passive().on_click(
         move |_, _, cx| {
             with_task(id, cx, |task| {
                 if let Some(c) = &mut task.conflict {
@@ -56,17 +56,17 @@ pub fn view(id: u64, pending: &PendingConflict, p: &Palette) -> AnyElement {
         .items_center()
         .gap(px(6.0))
         .child(
-            look::button(("conflict-replace", id), t("Replace"), true, p)
-                .tooltip(Tooltip::text(t("Overwrite the existing file")))
+            look::button(("conflict-replace", id), t("ops.replace"), true, p)
+                .tooltip(Tooltip::text(t("ops.overwrite_existing_file")))
                 .on_click(decide(Resolution::Replace)),
         )
         .child(
-            look::button(("conflict-skip", id), t("Skip"), false, p)
-                .tooltip(Tooltip::text(t("Keep the existing file, do not copy this one")))
+            look::button(("conflict-skip", id), t("ops.skip"), false, p)
+                .tooltip(Tooltip::text(t("ops.keep_existing_file_do")))
                 .on_click(decide(Resolution::Skip)),
         )
         .child(
-            look::button(("conflict-both", id), t("Keep both"), false, p)
+            look::button(("conflict-both", id), t("ops.keep_both"), false, p)
                 .tooltip(Tooltip::text(both))
                 .on_click(decide(Resolution::KeepBoth)),
         )
@@ -95,7 +95,7 @@ fn side(
     format::size_human(meta.size, &mut size);
     format::thousands(meta.size, &mut bytes);
     format::date(meta.modified, &mut date);
-    let tip = format!("{}\n{}", path.display(), tf!("{} bytes", bytes));
+    let tip = format!("{}\n{}", path.display(), tf!("ops.bytes", bytes));
     div()
         .id(id)
         .flex_1()
@@ -114,14 +114,14 @@ fn side(
                 .flex()
                 .items_center()
                 .child(size)
-                .when(meta.size > other.size, |d| d.child(look::tag(t("larger"), p))),
+                .when(meta.size > other.size, |d| d.child(look::tag(t("ops.larger"), p))),
         )
         .child(
             div()
                 .flex()
                 .items_center()
                 .child(date)
-                .when(meta.modified > other.modified, |d| d.child(look::tag(t("newer"), p))),
+                .when(meta.modified > other.modified, |d| d.child(look::tag(t("ops.newer"), p))),
         )
 }
 
@@ -129,11 +129,11 @@ fn side(
 fn same_size(id: u64, pending: &PendingConflict, p: &Palette) -> impl IntoElement {
     let mut size = String::new();
     format::size_human(pending.conflict.source_meta.size, &mut size);
-    let row = look::sub(p).child(tf!("Both {}", size)).child("·");
+    let row = look::sub(p).child(tf!("ops.both", size)).child("·");
     match &pending.compare {
         Compare::None => row.child(
-            look::link(("conflict-compare", id), t("Compare contents"), p)
-                .tooltip(Tooltip::text(t("Compare both files byte by byte")))
+            look::link(("conflict-compare", id), t("ops.compare_contents"), p)
+                .tooltip(Tooltip::text(t("ops.compare_both_files_byte")))
                 .on_click(move |_, _, cx| {
                     cx.update_global::<Operations, _>(|ops, _| {
                         let wake = ops.wake().clone();
@@ -145,9 +145,9 @@ fn same_size(id: u64, pending: &PendingConflict, p: &Palette) -> impl IntoElemen
                     })
                 }),
         ),
-        Compare::Running(..) => row.child(t("Comparing …")),
-        Compare::Done(Ok(true)) => row.child(div().text_color(p.text).child(t("Identical content"))),
-        Compare::Done(Ok(false)) => row.child(div().text_color(p.text).child(t("Different content"))),
-        Compare::Done(Err(e)) => row.child(tf!("Cannot compare: {}", e)),
+        Compare::Running(..) => row.child(t("ops.comparing")),
+        Compare::Done(Ok(true)) => row.child(div().text_color(p.text).child(t("ops.identical_content"))),
+        Compare::Done(Ok(false)) => row.child(div().text_color(p.text).child(t("ops.different_content"))),
+        Compare::Done(Err(e)) => row.child(tf!("ops.cannot_compare", e)),
     }
 }

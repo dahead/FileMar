@@ -41,7 +41,7 @@ pub fn verify_signed(
     if keys.is_empty() {
         return Err(signature::SignatureError::NoKey.to_string());
     }
-    let unsigned = || t("The update has no signature – update rejected.").to_owned();
+    let unsigned = || t("update.update_has_no_signature").to_owned();
     let signature = read_text(platform, signature_location.ok_or_else(unsigned)?, MAX_SIGNATURE).map_err(|e| {
         // Unreachable is not the same as unsigned, but the update is refused either way: say why.
         format!("{} ({e})", unsigned())
@@ -58,7 +58,7 @@ pub fn signature_location(location: &str) -> String {
 }
 
 fn too_large() -> io::Error {
-    io::Error::other(t("The download is larger than announced."))
+    io::Error::other(t("update.download_larger_than_announced"))
 }
 
 /// Passes at most `limit` bytes on: a server cannot fill the disk or the memory.

@@ -93,16 +93,16 @@ impl FileList {
     pub fn status_text(&self) -> StatusText {
         let mut number = String::new();
         super::format::thousands(self.view.len() as u64, &mut number);
-        let mut text = filemar_core::tn!("{} item", "{} items", self.view.len(), number);
+        let mut text = filemar_core::tn!("common.items", self.view.len(), number);
         if self.is_loading() {
-            text.push_str(t("  ·  loading …"));
+            text.push_str(t("list.loading_suffix"));
         }
         let count = self.sel.count();
         if count > 0 {
             number.clear();
             super::format::thousands(count as u64, &mut number);
             text.push_str("  ·  ");
-            text.push_str(&tf!("{} selected", number));
+            text.push_str(&tf!("list.selected", number));
             let summary = self.selection_summary();
             if summary.files > 0 {
                 let mut size = String::new();
@@ -115,7 +115,7 @@ impl FileList {
             let mut free = String::new();
             super::format::size_human(disk.free, &mut free);
             text.push_str("  ·  ");
-            text.push_str(&tf!("{} free", free));
+            text.push_str(&tf!("list.free", free));
         }
         self.compare_summary(&mut text);
         StatusText { main: text, message: self.message.clone() }

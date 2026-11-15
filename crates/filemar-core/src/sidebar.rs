@@ -25,14 +25,14 @@ impl SidebarSection {
         SidebarSection::Network,
     ];
 
-    /// The header text (US English key).
+    /// The header text (message id, translated with `t`).
     pub fn title(self) -> &'static str {
         match self {
-            SidebarSection::Favorites => tr_mark!("Favorites"),
-            SidebarSection::QuickAccess => tr_mark!("Quick access"),
-            SidebarSection::Cloud => tr_mark!("Cloud"),
-            SidebarSection::Drives => tr_mark!("Drives"),
-            SidebarSection::Network => tr_mark!("Network"),
+            SidebarSection::Favorites => tr_mark!("common.favorites"),
+            SidebarSection::QuickAccess => tr_mark!("sidebar.quick_access"),
+            SidebarSection::Cloud => tr_mark!("sidebar.cloud"),
+            SidebarSection::Drives => tr_mark!("sidebar.drives"),
+            SidebarSection::Network => tr_mark!("sidebar.network"),
         }
     }
 }

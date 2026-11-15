@@ -62,7 +62,7 @@ impl Root {
                 .checked(default.as_deref() == Some(shell.id.as_str()))
             })
             .collect();
-        vec![MenuEntry::Separator, MenuEntry::Submenu { label: t("Default shell").into(), entries }]
+        vec![MenuEntry::Separator, MenuEntry::Submenu { label: t("common.default_shell").into(), entries }]
     }
 
     fn custom_entries(&self, cx: &mut Context<Self>) -> Vec<MenuEntry> {

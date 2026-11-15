@@ -122,7 +122,7 @@ impl Root {
             .bottom_0()
             .size(px(m::RESIZE_GRIP))
             .cursor(CursorStyle::ResizeUpLeftDownRight)
-            .tooltip(Tooltip::text(filemar_core::i18n::t("Resize window")))
+            .tooltip(Tooltip::text(filemar_core::i18n::t("window.resize_window")))
             .on_mouse_down(MouseButton::Left, |_, window, cx| {
                 cx.stop_propagation();
                 window.start_window_resize(ResizeEdge::BottomRight);

@@ -122,8 +122,10 @@ pub fn load(platform: &dyn Platform, path: &Path, is_dir: bool, native: bool) ->
     if !is_dir {
         // A named pipe or a device would block every reader (thumbnailers too) until something writes.
         match std::fs::metadata(path) {
-            Ok(meta) if !meta.is_file() => return Loaded::Message(filemar_core::i18n::t("Not a regular file").into()),
-            Err(e) => return Loaded::Message(filemar_core::tf!("Cannot read the file: {}", e)),
+            Ok(meta) if !meta.is_file() => {
+                return Loaded::Message(filemar_core::i18n::t("common.not_regular_file").into());
+            }
+            Err(e) => return Loaded::Message(filemar_core::tf!("common.cannot_read_file", e)),
             Ok(_) => {}
         }
     }
@@ -159,7 +161,7 @@ pub fn load(platform: &dyn Platform, path: &Path, is_dir: bool, native: bool) ->
             Some(image) => image_loaded(image, None),
             None => super::formats::hex(path),
         },
-        Err(e) => Loaded::Message(filemar_core::tf!("Cannot read the file: {}", e)),
+        Err(e) => Loaded::Message(filemar_core::tf!("common.cannot_read_file", e)),
     }
 }
 
@@ -183,7 +185,7 @@ fn image_loaded(image: Image, original: Option<(u32, u32)>) -> Loaded {
         px.swap(0, 2);
     }
     let Some(buffer) = image::RgbaImage::from_raw(width, height, rgba) else {
-        return Loaded::Message(filemar_core::i18n::t("No preview available").into());
+        return Loaded::Message(filemar_core::i18n::t("preview.no_preview_available").into());
     };
     let frame = image::Frame::new(buffer);
     let image = Arc::new(RenderImage::new(smallvec::smallvec![frame]));

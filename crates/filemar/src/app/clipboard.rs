@@ -44,12 +44,12 @@ impl Root {
         let names = paths.iter().filter_map(|p| p.file_name()).map(|n| n.to_string_lossy().into_owned()).collect();
         let folder = paths[0].parent().map_or(shown, |p| p.to_path_buf());
         CutMark::set(cut.then_some((folder, names)), cx);
-        let what = filemar_core::tn!("{} item", "{} items", count);
+        let what = filemar_core::tn!("common.items", count);
         let message = match (cut, Command::get(Cmd::Paste).shortcut_label()) {
-            (true, Some(keys)) => tf!("Cut {} – paste with {}", what, keys),
-            (false, Some(keys)) => tf!("Copied {} – paste with {}", what, keys),
-            (true, None) => tf!("Cut {}", what),
-            (false, None) => tf!("Copied {}", what),
+            (true, Some(keys)) => tf!("clipboard.cut_paste", what, keys),
+            (false, Some(keys)) => tf!("clipboard.copied_paste", what, keys),
+            (true, None) => tf!("clipboard.cut", what),
+            (false, None) => tf!("clipboard.copied", what),
         };
         self.show_message(message, false, cx);
         let platform = Shared::get(cx).platform;
@@ -58,12 +58,12 @@ impl Root {
             let paths = match crate::archive::materialize(&paths) {
                 Ok(paths) => paths,
                 Err(e) => {
-                    let _ = tx.send(tf!("Cannot extract from the archive: {}", e));
+                    let _ = tx.send(tf!("common.cannot_extract_archive", e));
                     return;
                 }
             };
             if let Err(e) = platform.set_clipboard_files(&paths, cut) {
-                let _ = tx.send(tf!("Could not use the clipboard: {}", e));
+                let _ = tx.send(tf!("clipboard.could_not_use_clipboard", e));
             }
         });
         cx.spawn_in(window, async move |root, cx| {
@@ -94,14 +94,14 @@ impl Root {
             let _ = tx.send(platform.clipboard_files().map_err(|e| e.to_string()));
         });
         cx.spawn_in(window, async move |root, cx| {
-            let files = rx.await.unwrap_or_else(|_| Err(t("The clipboard could not be read").to_owned()));
+            let files = rx.await.unwrap_or_else(|_| Err(t("clipboard.read_failed").to_owned()));
             let _ = root.update(cx, |root, cx| {
                 root.fops.clip_reading = false;
                 match files {
                     Ok(Some(files)) if !files.paths.is_empty() => root.paste_files(files, target, cx),
                     Ok(_) if !paste_into && root.paste_content(cx) => {}
-                    Ok(_) => root.show_message(t("There are no files on the clipboard").to_owned(), true, cx),
-                    Err(e) => root.show_message(tf!("Could not read the clipboard: {}", e), true, cx),
+                    Ok(_) => root.show_message(t("clipboard.there_no_files_clipboard").to_owned(), true, cx),
+                    Err(e) => root.show_message(tf!("clipboard.read_failed_error", e), true, cx),
                 }
             });
         })
@@ -129,7 +129,7 @@ impl Root {
         });
         let (name, bytes) = match (image, item.text()) {
             (Some(image), _) => (pasted_image_name(image.format), image.bytes.clone()),
-            (None, Some(text)) if !text.is_empty() => (t("Pasted text.txt"), text.into_bytes()),
+            (None, Some(text)) if !text.is_empty() => (t("clipboard.pasted_text_txt"), text.into_bytes()),
             _ => return false,
         };
         list.update(cx, |l, _| l.create_file_with(name, bytes));
@@ -161,14 +161,14 @@ impl Root {
 fn pasted_image_name(format: gpui::ImageFormat) -> &'static str {
     use gpui::ImageFormat as F;
     t(match format {
-        F::Png => tr_mark!("Pasted image.png"),
-        F::Jpeg => tr_mark!("Pasted image.jpg"),
-        F::Webp => tr_mark!("Pasted image.webp"),
-        F::Gif => tr_mark!("Pasted image.gif"),
-        F::Svg => tr_mark!("Pasted image.svg"),
-        F::Bmp => tr_mark!("Pasted image.bmp"),
-        F::Tiff => tr_mark!("Pasted image.tiff"),
-        F::Ico => tr_mark!("Pasted image.ico"),
-        F::Pnm => tr_mark!("Pasted image.pnm"),
+        F::Png => tr_mark!("clipboard.pasted_image_png"),
+        F::Jpeg => tr_mark!("clipboard.pasted_image_jpg"),
+        F::Webp => tr_mark!("clipboard.pasted_image_webp"),
+        F::Gif => tr_mark!("clipboard.pasted_image_gif"),
+        F::Svg => tr_mark!("clipboard.pasted_image_svg"),
+        F::Bmp => tr_mark!("clipboard.pasted_image_bmp"),
+        F::Tiff => tr_mark!("clipboard.pasted_image_tiff"),
+        F::Ico => tr_mark!("clipboard.pasted_image_ico"),
+        F::Pnm => tr_mark!("clipboard.pasted_image_pnm"),
     })
 }

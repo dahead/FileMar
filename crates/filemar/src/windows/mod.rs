@@ -82,7 +82,7 @@ impl Windows {
     /// The windows other than `own` for "Move … to window" menus: "Window n" with the active tab's title.
     pub fn others(&self, own: &str) -> OtherWindows {
         let list = self.list.iter().enumerate().filter(|(_, w)| w.id != own);
-        list.map(|(n, w)| (filemar_core::tf!("Window {}", n + 1), w.id.clone(), w.title.clone())).collect()
+        list.map(|(n, w)| (filemar_core::tf!("common.window", n + 1), w.id.clone(), w.title.clone())).collect()
     }
 
     /// [`Self::others`] followed by the windows of other filemar processes, numbered after this process' ones.
@@ -94,7 +94,7 @@ impl Windows {
             crate::runner::peer_windows(cx)
                 .iter()
                 .enumerate()
-                .map(|(n, w)| (filemar_core::tf!("Window {}", base + n + 1), w.id.clone(), w.title.clone())),
+                .map(|(n, w)| (filemar_core::tf!("common.window", base + n + 1), w.id.clone(), w.title.clone())),
         );
         others
     }

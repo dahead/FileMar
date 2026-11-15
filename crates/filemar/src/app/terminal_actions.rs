@@ -290,14 +290,14 @@ impl Root {
         let shell_tab = terms.shell_tab;
         let session_entries = |index: usize| {
             let mut entries =
-                vec![MenuEntry::item(t("Restart shell"), run(|r, i, _, cx| r.restart_shell(i, cx), index))];
+                vec![MenuEntry::item(t("common.restart_shell"), run(|r, i, _, cx| r.restart_shell(i, cx), index))];
             if shell_tab {
-                entries.push(MenuEntry::item(t("Move shell to folder tab"), run(Root::shell_to_folder_tab, index)));
+                entries.push(MenuEntry::item(t("common.move_shell_folder_tab"), run(Root::shell_to_folder_tab, index)));
             } else {
-                entries.push(MenuEntry::item(t("Move shell to new tab"), run(Root::shell_to_tab, index)));
+                entries.push(MenuEntry::item(t("common.move_shell_new_tab"), run(Root::shell_to_tab, index)));
             }
             entries.push(MenuEntry::item(
-                t("Close shell"),
+                t("common.close_shell"),
                 run(|r, i, w, cx| r.area_action(AreaAction::Close(i), w, cx), index),
             ));
             entries
@@ -306,16 +306,24 @@ impl Root {
             MenuKind::View(index) => {
                 let has_selection = terms.sessions.get(index).is_some_and(|s| s.read(cx).view.selection.is_some());
                 let mut entries = vec![
-                    MenuEntry::item(t("Copy"), run(|r, i, _, cx| r.with_session(i, cx, |s, cx| s.copy(cx)), index))
-                        .shortcut(Some("Ctrl+Shift+C".into()))
-                        .enabled(has_selection),
-                    MenuEntry::item(t("Paste"), run(|r, i, _, cx| r.with_session(i, cx, |s, cx| s.paste(cx)), index))
-                        .shortcut(Some("Ctrl+V".into())),
+                    MenuEntry::item(
+                        t("common.copy"),
+                        run(|r, i, _, cx| r.with_session(i, cx, |s, cx| s.copy(cx)), index),
+                    )
+                    .shortcut(Some("Ctrl+Shift+C".into()))
+                    .enabled(has_selection),
+                    MenuEntry::item(
+                        t("common.paste"),
+                        run(|r, i, _, cx| r.with_session(i, cx, |s, cx| s.paste(cx)), index),
+                    )
+                    .shortcut(Some("Ctrl+V".into())),
                     MenuEntry::Separator,
                 ];
                 entries.extend(session_entries(index));
-                entries
-                    .push(MenuEntry::item(t("Clear scrollback"), run(|r, i, _, cx| r.clear_scrollback(i, cx), index)));
+                entries.push(MenuEntry::item(
+                    t("common.clear_scrollback"),
+                    run(|r, i, _, cx| r.clear_scrollback(i, cx), index),
+                ));
                 entries
             }
             MenuKind::Pill(index) => session_entries(index),
@@ -349,7 +357,7 @@ impl Root {
         let (platform, exe) = (shared.platform, shell.program.clone());
         let _ = std::thread::Builder::new().name("run-as-user".into()).spawn(move || {
             if let Err(e) = platform.run_as_user(&exe) {
-                crate::notice::error(filemar_core::tf!("Cannot start {} as another user: {}", exe.display(), e));
+                crate::notice::error(filemar_core::tf!("terminal.cannot_start_another_user", exe.display(), e));
             }
         });
     }

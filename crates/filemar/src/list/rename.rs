@@ -156,12 +156,12 @@ impl FileList {
                 if filemar_core::rename::is_case_alias(&folder, &original, &new) {
                     // A file system that ignores case, mounted on Linux: the "existing" item is this one.
                     filemar_core::rename::rename_case(&folder, &original, &new)
-                        .map_err(|e| filemar_core::tf!("Cannot rename “{}”: {}", original, e))
+                        .map_err(|e| filemar_core::tf!("list.cannot_rename", original, e))
                 } else {
-                    Err(filemar_core::tf!("Cannot rename: “{}” already exists in this folder.", new))
+                    Err(filemar_core::tf!("list.cannot_rename_already_exists", new))
                 }
             } else {
-                std::fs::rename(&from, &to).map_err(|e| filemar_core::tf!("Cannot rename “{}”: {}", original, e))
+                std::fs::rename(&from, &to).map_err(|e| filemar_core::tf!("list.cannot_rename", original, e))
             };
             send(match result {
                 Ok(()) => Async::Renamed { folder, old: original, new },

@@ -252,22 +252,22 @@ impl Menu {
     /// The menu's name in the UI language.
     pub fn label(self) -> &'static str {
         filemar_core::i18n::t(match self {
-            Menu::File => tr_mark!("File"),
-            Menu::Edit => tr_mark!("Edit"),
-            Menu::View => tr_mark!("View"),
-            Menu::Go => tr_mark!("Go"),
-            Menu::Tabs => tr_mark!("Tabs"),
-            Menu::Shell => tr_mark!("Shell"),
-            Menu::Favorites => tr_mark!("Favorites"),
-            Menu::Tools => tr_mark!("Tools"),
-            Menu::Help => tr_mark!("Help"),
+            Menu::File => tr_mark!("common.file"),
+            Menu::Edit => tr_mark!("cmd.edit"),
+            Menu::View => tr_mark!("common.view"),
+            Menu::Go => tr_mark!("cmd.go"),
+            Menu::Tabs => tr_mark!("common.tabs"),
+            Menu::Shell => tr_mark!("common.shell"),
+            Menu::Favorites => tr_mark!("common.favorites"),
+            Menu::Tools => tr_mark!("cmd.tools"),
+            Menu::Help => tr_mark!("cmd.help"),
         })
     }
 }
 
 pub struct Command {
     pub id: Cmd,
-    /// US English label (the translation key, see [`Command::text`]).
+    /// Label as a message id (translated by [`Command::text`]).
     pub label: &'static str,
     /// Shortcut unless the user changed it ([`keymap`]).
     pub default_shortcut: Option<KeyboardShortcut>,
@@ -307,10 +307,10 @@ impl Command {
 
     /// The label in the UI language (the trash commands use the platform's name of the trash).
     pub fn text(&self) -> &'static str {
-        let recycle_bin = TRASH_NAME.get() == Some(&"Recycle Bin");
+        let recycle_bin = TRASH_NAME.get() == Some(&"common.recycle_bin");
         filemar_core::i18n::t(match self.id {
-            Cmd::OpenTrash if recycle_bin => tr_mark!("Recycle Bin"),
-            Cmd::EmptyTrash if recycle_bin => tr_mark!("Empty Recycle Bin"),
+            Cmd::OpenTrash if recycle_bin => tr_mark!("common.recycle_bin"),
+            Cmd::EmptyTrash if recycle_bin => tr_mark!("cmd.empty_recycle_bin"),
             _ => self.label,
         })
     }

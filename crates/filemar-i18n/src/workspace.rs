@@ -1,6 +1,7 @@
-//! filemar's catalogs in the repository: the texts of all crates under `crates/` go into the template
+//! filemar's catalogs in the repository: the message ids of all crates under `crates/` go into the template
 //! `crates/filemar-core/i18n/filemar.pot`; every `<code>.po` next to it holds one language with exactly the
-//! template's texts.
+//! template's ids. English (`en.po`) is a catalog like the others and the reference of every check: its texts
+//! decide the placeholders, and a text missing in a language falls back to it.
 
 use crate::extract::{Found, extract};
 use crate::{Catalog, Entry, PluralRule, placeholders};
@@ -12,6 +13,8 @@ use std::path::{Path, PathBuf};
 pub const CATALOGS: &str = "crates/filemar-core/i18n";
 /// File name of the template.
 pub const TEMPLATE: &str = "filemar.pot";
+/// Language code of the English catalog.
+pub const ENGLISH: &str = "en";
 
 /// Crates whose texts are not filemar's (the extractor itself).
 const SKIPPED: &[&str] = &["filemar-i18n", "target"];
@@ -39,62 +42,108 @@ fn collect(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-/// A text of the template while it is collected: its plural, comments and first place in the source.
+/// One translation call in the source: what the extractor found and where (`crates/…/file.rs:line`).
+pub struct Use {
+    pub found: Found,
+    pub at: String,
+}
+
+/// Every translation call in the source below `root`, in file order.
+pub fn uses(root: &Path) -> Result<Vec<Use>, String> {
+    let mut out = Vec::new();
+    for file in source_files(root) {
+        let source = fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
+        let shown = file.strip_prefix(root).unwrap_or(&file).display().to_string();
+        for found in extract(&source).map_err(|e| format!("{shown}: {e}"))? {
+            let at = format!("{shown}:{}", found.line);
+            out.push(Use { found, at });
+        }
+    }
+    Ok(out)
+}
+
+/// Whether `id` is a message id: lowercase words (`a-z`, digits, `_`) joined by dots, at least two (`area.name`).
+pub fn valid_id(id: &str) -> bool {
+    let word = |w: &str| !w.is_empty() && w.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_');
+    id.contains('.') && id.split('.').all(word)
+}
+
+/// A message id of the template while it is collected: plural or not, comments and first place in the source.
 struct Collected {
-    plural: Option<String>,
+    plural: bool,
     comments: Vec<String>,
     first: String,
 }
 
 /// The template made from the source below `root`.
 pub fn template(root: &Path) -> Result<Catalog, String> {
-    let mut texts: BTreeMap<(String, Option<String>), Collected> = BTreeMap::new();
-    for file in source_files(root) {
-        let source = fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
-        let shown = file.strip_prefix(root).unwrap_or(&file).display().to_string();
-        for Found { context, id, plural, comment, line } in extract(&source).map_err(|e| format!("{shown}: {e}"))? {
-            if id.is_empty() {
-                continue;
-            }
-            let at = format!("{shown}:{line}");
-            if let Some(p) = &plural
-                && placeholders(p) != placeholders(&id)
-            {
-                // Some languages use the singular form for many counts, so it must show the count too.
-                return Err(format!("{at}: \"{id}\" and \"{p}\" need the same placeholders"));
-            }
-            let known = texts.entry((id.clone(), context)).or_insert_with(|| Collected {
-                plural: plural.clone(),
-                comments: Vec::new(),
-                first: at.clone(),
-            });
-            if known.plural != plural {
-                return Err(format!("\"{id}\" is used with two different plurals ({} and {at})", known.first));
-            }
-            if let Some(comment) = comment
-                && !known.comments.contains(&comment)
-            {
-                known.comments.push(comment);
-            }
+    template_of(&uses(root)?)
+}
+
+/// The template of the calls `uses`.
+pub fn template_of(uses: &[Use]) -> Result<Catalog, String> {
+    let mut ids: BTreeMap<&str, Collected> = BTreeMap::new();
+    for Use { found, at } in uses {
+        if !valid_id(&found.id) {
+            return Err(format!("{at}: \"{}\" is not a message id (lowercase words with dots: area.name)", found.id));
+        }
+        let known = ids.entry(&found.id).or_insert_with(|| Collected {
+            plural: found.plural,
+            comments: Vec::new(),
+            first: at.clone(),
+        });
+        if known.plural != found.plural {
+            return Err(format!("\"{}\" is used with and without plural forms ({} and {at})", found.id, known.first));
+        }
+        if let Some(comment) = &found.comment
+            && !known.comments.contains(comment)
+        {
+            known.comments.push(comment.clone());
         }
     }
     let mut catalog = Catalog {
         notes: vec![
-            "Every text of filemar, taken from the source by `cargo run -p filemar-i18n -- update`.".to_owned(),
+            "Every message id of filemar, taken from the source by `cargo run -p filemar-i18n -- update`.".to_owned(),
             "A new language starts as a copy: `cargo run -p filemar-i18n -- new <code> <name> <plural forms>`."
                 .to_owned(),
         ],
         header: Vec::new(),
-        entries: Vec::with_capacity(texts.len()),
+        entries: Vec::with_capacity(ids.len()),
     };
     catalog.set_field("Project-Id-Version", "filemar");
     catalog.set_field("Content-Type", "text/plain; charset=UTF-8");
     catalog.set_field("Plural-Forms", "nplurals=2; plural=(n != 1);");
-    for ((id, context), Collected { plural, comments, .. }) in texts {
-        let strings = vec![String::new(); if plural.is_some() { 2 } else { 1 }];
-        catalog.entries.push(Entry { context, id, plural, strings, comments, ..Entry::default() });
+    for (id, Collected { plural, comments, .. }) in ids {
+        let strings = vec![String::new(); if plural { 2 } else { 1 }];
+        // A plural entry repeats its id as `msgid_plural`.
+        let plural = plural.then(|| id.to_owned());
+        catalog.entries.push(Entry { id: id.to_owned(), plural, strings, comments, ..Entry::default() });
     }
     Ok(catalog)
+}
+
+/// What is wrong with the calls `uses`: a `tf!` / `tn!` that fills another number of placeholders than its English
+/// text has.
+pub fn call_problems(uses: &[Use], english: &Catalog) -> Vec<String> {
+    let texts = first_texts(english);
+    let mut out = Vec::new();
+    for Use { found, at } in uses {
+        if let (Some(args), Some(text)) = (found.args, texts.get(found.id.as_str())) {
+            let wanted = placeholders(text);
+            if args != wanted {
+                out.push(format!("{at}: \"{}\" gets {args} value(s), its English text has {wanted} {{}}", found.id));
+            }
+        }
+    }
+    out
+}
+
+/// The first non-empty text of every entry of `c`, by id.
+fn first_texts(c: &Catalog) -> BTreeMap<&str, &str> {
+    c.entries
+        .iter()
+        .filter_map(|e| Some((e.id.as_str(), e.strings.first().filter(|s| !s.is_empty())?.as_str())))
+        .collect()
 }
 
 /// `old` with exactly the template's texts: translations of texts still in the template are kept, texts the
@@ -159,9 +208,11 @@ pub fn read(path: &Path) -> Result<Catalog, String> {
     Catalog::parse(&text).map_err(|e| format!("{}: {e}", path.display()))
 }
 
-/// What is wrong with catalog `c` of language `code`: header fields, plural forms, placeholders. (filemar's
-/// catalogs also need `X-Native-Name`, the language's name in itself, which the catalog test checks.)
-pub fn problems(c: &Catalog, code: &str) -> Vec<String> {
+/// What is wrong with catalog `c` of language `code`: header fields, plural forms, and placeholders that differ from
+/// the text of the same id in `english` (the English catalog; for English itself, `c` again, which compares every
+/// plural form with the first). (filemar's catalogs also need `X-Native-Name`, the language's name in itself, which
+/// the catalog test checks.)
+pub fn problems(c: &Catalog, code: &str, english: &Catalog) -> Vec<String> {
     let mut out = Vec::new();
     if c.field("Language") != Some(code) {
         out.push(format!("the header's Language is not {code}"));
@@ -177,18 +228,24 @@ pub fn problems(c: &Catalog, code: &str) -> Vec<String> {
             2
         }
     };
+    let reference = first_texts(english);
     for e in &c.entries {
         if e.plural.is_some() && e.strings.len() != forms {
             out.push(format!("\"{}\" has {} plural forms instead of {forms}", e.id, e.strings.len()));
         }
-        let wanted = placeholders(e.plural.as_deref().unwrap_or(&e.id));
+        let Some(wanted) = reference.get(e.id.as_str()).map(|s| placeholders(s)) else { continue };
         for s in e.strings.iter().filter(|s| !s.is_empty()) {
             if placeholders(s) != wanted {
-                out.push(format!("\"{s}\" has not the {wanted} placeholder(s) {{}} of \"{}\"", e.id));
+                out.push(format!("{}: \"{s}\" has not the {wanted} placeholder(s) {{}} of the English text", e.id));
             }
         }
     }
     out
+}
+
+/// The English catalog of the repository.
+pub fn english(root: &Path) -> Result<Catalog, String> {
+    read(&root.join(CATALOGS).join(format!("{ENGLISH}.po")))
 }
 
 /// Number of translated entries and of all entries.

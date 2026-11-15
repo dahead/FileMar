@@ -70,7 +70,7 @@ pub fn restore_each(ids: &[OsString], each: &mut dyn FnMut(usize, TrashRestored)
             Some(item) => {
                 let original = item.original_path();
                 if original.symlink_metadata().is_ok() {
-                    TrashRestored::Failed(original, filemar_core::i18n::t("Already exists").into())
+                    TrashRestored::Failed(original, filemar_core::i18n::t("common.already_exists").into())
                 } else {
                     match trash::os_limited::restore_all([item]) {
                         Ok(()) => TrashRestored::Done(original),
@@ -100,7 +100,7 @@ fn message(e: &trash::Error) -> String {
     match e {
         trash::Error::Os { description, .. } => description.clone(),
         trash::Error::RestoreCollision { path, .. } => {
-            filemar_core::tf!("“{}” already exists – move it away first", path.display())
+            filemar_core::tf!("platform.already_exists_move_away", path.display())
         }
         other => other.to_string(),
     }
@@ -139,7 +139,7 @@ mod tests {
             seen.push((i, what));
             i < 2
         });
-        let taken = filemar_core::i18n::t("Already exists").to_owned();
+        let taken = filemar_core::i18n::t("common.already_exists").to_owned();
         let expected = vec![
             (0, TrashRestored::NotFound),
             (1, TrashRestored::Done(files[0].clone())),

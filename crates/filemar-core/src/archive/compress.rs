@@ -63,7 +63,7 @@ pub fn compress(
     files: &dyn Files,
 ) -> io::Result<Skipped> {
     if format == ArchiveFormat::SevenZ {
-        return Err(io::Error::new(io::ErrorKind::Unsupported, crate::i18n::t("7z archives cannot be created")));
+        return Err(io::Error::new(io::ErrorKind::Unsupported, crate::i18n::t("archive.7z_archives_cannot_created")));
     }
     let (bytes, items) = sources.iter().map(|s| totals(s, control)).fold((0, 0), |a, t| (a.0 + t.bytes, a.1 + t.items));
     progress.set_totals(bytes, items);
@@ -181,7 +181,7 @@ impl Walk<'_> {
                 visit(Item::Link(path, name, meta))?;
             } else {
                 // A pipe, a socket, a device: reading one would never end.
-                self.skip(&path, crate::i18n::t("Not a file or folder – not stored"));
+                self.skip(&path, crate::i18n::t("archive.not_file_folder_not"));
             }
         }
         Ok(())

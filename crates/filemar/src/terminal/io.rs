@@ -64,7 +64,7 @@ pub fn start(
         let SpawnedPty { reader, writer, control } = match platform.spawn_shell(&shell, &dir, size) {
             Ok(pty) => pty,
             Err(e) => {
-                fail(&term, &shared, &filemar_core::tf!("Could not start {}: {}", shell.name, e));
+                fail(&term, &shared, &filemar_core::tf!("terminal.could_not_start", shell.name, e));
                 return;
             }
         };
@@ -73,7 +73,7 @@ pub fn start(
             .name("terminal-read".into())
             .spawn(move || read_output(reader, out_term, out_shared, replies));
         if read.is_err() {
-            fail(&term, &shared, filemar_core::i18n::t("Could not read the shell's output."));
+            fail(&term, &shared, filemar_core::i18n::t("terminal.could_not_read_shells"));
             return;
         }
         serve(rx, writer, control.as_ref());

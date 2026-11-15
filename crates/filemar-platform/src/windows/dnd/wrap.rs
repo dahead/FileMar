@@ -124,7 +124,7 @@ impl IDropTarget_Impl for Wrapper_Impl {
             Err(e) => vec![e.to_string()],
         };
         if !failed.is_empty() {
-            crate::failure::report(filemar_core::tf!("The dropped files cannot be written: {}", failed.join(", ")));
+            crate::failure::report(filemar_core::tf!("platform.dropped_files_cannot_written", failed.join(", ")));
         }
         // What was written still drops (one item the source cannot deliver does not cancel the others).
         let paths: Vec<_> = drag.files.paths.iter().filter(|p| p.symlink_metadata().is_ok()).cloned().collect();

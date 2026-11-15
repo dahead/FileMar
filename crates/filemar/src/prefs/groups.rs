@@ -82,12 +82,12 @@ impl GroupsPage {
         cx: &mut Context<SettingsDialog>,
     ) {
         let p = r.p;
-        r.section(t("Groups of all windows"));
+        r.section(t("prefs.groups_all_windows"));
         let windows = host.windows(cx);
         let several = windows.len() > 1;
-        let label = |n: usize| if several { tf!("Window {}", n + 1) } else { String::new() };
-        if windows.iter().all(|w| w.groups.is_empty()) && r.visible(&[t("No tab groups yet.")]) {
-            r.add(div().text_color(p.text_secondary).child(t("No tab groups yet.")));
+        let label = |n: usize| if several { tf!("common.window", n + 1) } else { String::new() };
+        if windows.iter().all(|w| w.groups.is_empty()) && r.visible(&[t("prefs.no_tab_groups_yet")]) {
+            r.add(div().text_color(p.text_secondary).child(t("prefs.no_tab_groups_yet")));
         }
         for (n, w) in windows.iter().enumerate() {
             if w.groups.is_empty() {
@@ -96,12 +96,12 @@ impl GroupsPage {
             if several && r.visible(&[&label(n), &w.title]) {
                 let mut head = format!("{}  ·  {}", label(n), w.title);
                 if w.own {
-                    head.push_str(&format!("  ({})", t("this window")));
+                    head.push_str(&format!("  ({})", t("prefs.this_window")));
                 }
                 r.add(div().pt(px(m::SETTINGS_SPACE_S)).font_weight(FontWeight::SEMIBOLD).child(head));
             }
             for (k, group) in w.groups.iter().enumerate() {
-                if !r.visible(&[&group.name, t("Group")]) {
+                if !r.visible(&[&group.name, t("common.group")]) {
                     continue;
                 }
                 let name = self.name_field(group, &w.id, host.clone(), window, cx);
@@ -137,27 +137,27 @@ impl GroupsPage {
                 );
                 let gid = group.id.clone();
                 let tabs_text = match group.tabs {
-                    0 => t("No tabs").to_owned(),
-                    n => filemar_core::tn!("{} tab", "{} tabs", n),
+                    0 => t("prefs.no_tabs").to_owned(),
+                    n => filemar_core::tn!("common.x_tabs", n),
                 };
                 let (first, last) = (k == 0, k + 1 == w.groups.len());
                 let up = small_button(gpui::SharedString::from(format!("{gid}-up")), "↑", !first, p)
-                    .tooltip(Tooltip::text(t("Move up")));
+                    .tooltip(Tooltip::text(t("common.move_up")));
                 let down = small_button(gpui::SharedString::from(format!("{gid}-down")), "↓", !last, p)
-                    .tooltip(Tooltip::text(t("Move down")));
+                    .tooltip(Tooltip::text(t("common.move_down")));
                 let up = if first { up } else { up.on_click(cmd(GroupCmd::Reorder(gid.clone(), true))) };
                 let down = if last { down } else { down.on_click(cmd(GroupCmd::Reorder(gid.clone(), false))) };
                 // A group without tabs has nothing to move to a window or to close: it can only be deleted.
                 let empty = group.tabs == 0;
                 let move_menu = (!empty).then(|| self.move_menu(r, group, w, &windows, host.clone(), cx));
                 let (ungroup, ungroup_tip) = if empty {
-                    (t("Delete group"), t("Removes the group"))
+                    (t("prefs.delete_group"), t("prefs.removes_group"))
                 } else {
-                    (t("Ungroup"), t("The tabs stay open"))
+                    (t("common.ungroup"), t("prefs.tabs_stay_open"))
                 };
                 let close = (!empty).then(|| {
-                    small_button(gpui::SharedString::from(format!("{gid}-close")), t("Close group"), true, p)
-                        .tooltip(Tooltip::text(t("Closes its tabs as well")))
+                    small_button(gpui::SharedString::from(format!("{gid}-close")), t("common.close_group"), true, p)
+                        .tooltip(Tooltip::text(t("prefs.closes_tabs_well")))
                         .on_click(cmd(GroupCmd::Close(gid.clone())))
                 });
                 r.add(
@@ -186,13 +186,13 @@ impl GroupsPage {
                 );
             }
         }
-        if r.visible(&[t("New group"), t("Tab groups")]) {
+        if r.visible(&[t("prefs.new_group"), t("prefs.tab_groups")]) {
             let own = windows.iter().find(|w| w.own).map(|w| w.id.clone()).unwrap_or_default();
             let host = host.clone();
             r.add(
                 div().flex().pt(px(m::SETTINGS_SPACE_S)).child(
-                    button("new-group", t("New group"), p)
-                        .tooltip(Tooltip::text(t("A new group without tabs; the tab bar shows it once it has a tab")))
+                    button("new-group", t("prefs.new_group"), p)
+                        .tooltip(Tooltip::text(t("prefs.new_group_without_tabs")))
                         .on_click(move |_, _, cx| {
                             host.apply(&own, GroupCmd::NewGroup, cx);
                             cx.refresh_windows();
@@ -216,7 +216,7 @@ impl GroupsPage {
         if let Some((field, _)) = self.names.get(&group.id) {
             return field.clone();
         }
-        let field = cx.new(|cx| TextInput::new(window, cx).with_placeholder(t("Name")));
+        let field = cx.new(|cx| TextInput::new(window, cx).with_placeholder(t("common.name")));
         field.update(cx, |f, cx| f.set_text(group.name.clone(), cx));
         let (gid, wid) = (group.id.clone(), window_id.to_owned());
         let sub = cx.subscribe(&field, move |_, field, e: &InputEvent, cx| match e {
@@ -248,12 +248,12 @@ impl GroupsPage {
             .iter()
             .enumerate()
             .filter(|(_, o)| o.id != w.id)
-            .map(|(n, o)| (o.id.clone(), tf!("Window {}", n + 1), o.title.clone()))
+            .map(|(n, o)| (o.id.clone(), tf!("common.window", n + 1), o.title.clone()))
             .collect();
         menu_button(
             &r.menus,
             format!("move-{gid}"),
-            small_button(gpui::SharedString::from(format!("{gid}-move")), t("Move to window"), true, r.p),
+            small_button(gpui::SharedString::from(format!("{gid}-move")), t("prefs.move_to_window"), true, r.p),
             24.0,
             |d: &mut SettingsDialog| &mut d.menus,
             move |_| {
@@ -265,7 +265,8 @@ impl GroupsPage {
                     }
                 };
                 let mut entries = vec![
-                    MenuEntry::item(t("New window"), apply(GroupCmd::MoveToNewWindow(gid.clone()))).enabled(can_new),
+                    MenuEntry::item(t("common.new_window"), apply(GroupCmd::MoveToNewWindow(gid.clone())))
+                        .enabled(can_new),
                 ];
                 for (id, label, title) in &others {
                     entries.push(

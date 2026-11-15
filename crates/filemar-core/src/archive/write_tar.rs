@@ -58,7 +58,7 @@ fn tar_into<W: Write>(walk: &Walk, out: W) -> io::Result<W> {
             let data = walk.meter.reader(Source::new(file, meta.len(), true, &failed));
             tar.append_data(&mut header, name, data)?;
             if let Some(e) = failed.take() {
-                walk.skip(&path, crate::tf!("Stored incomplete, the rest filled with zeros: {}", e));
+                walk.skip(&path, crate::tf!("archive.stored_incomplete_rest_filled", e));
             }
             Ok(())
         }

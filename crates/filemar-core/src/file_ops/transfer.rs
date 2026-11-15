@@ -89,12 +89,12 @@ impl<'a> Transfer<'a> {
     }
 
     fn top_level(&mut self, src: &Path, target: &Path, i: usize) {
-        let Ok(meta) = src.symlink_metadata() else { return self.outcome.error(src, t("Not found")) };
+        let Ok(meta) = src.symlink_metadata() else { return self.outcome.error(src, t("common.not_found")) };
         let Some(name) = src.file_name() else {
-            return self.outcome.error(src, t("Cannot copy or move a root folder"));
+            return self.outcome.error(src, t("ops.cannot_copy_move_root"));
         };
         if self.inside_itself(src, &meta, target) {
-            return self.outcome.error(src, t("Cannot copy or move a folder into itself"));
+            return self.outcome.error(src, t("ops.cannot_copy_move_folder"));
         }
         if self.same_folder(src, target) {
             if self.moving {
@@ -111,11 +111,11 @@ impl<'a> Transfer<'a> {
     }
 
     fn top_level_as(&mut self, src: &Path, dest: &Path, i: usize) {
-        let Ok(meta) = src.symlink_metadata() else { return self.outcome.error(src, t("Not found")) };
+        let Ok(meta) = src.symlink_metadata() else { return self.outcome.error(src, t("common.not_found")) };
         let case = self.ctx.case;
         let (Some(folder), Some(name)) = (dest.parent().filter(|p| p.is_dir()), dest.file_name()) else {
             self.done_uncopied(Some(i), Totals::default);
-            return self.outcome.error(src, t("Target folder not found"));
+            return self.outcome.error(src, t("ops.target_folder_not_found"));
         };
         if case.path_key(src) == case.path_key(dest) {
             let dest = unique_os_name(folder, &name.to_owned(), meta.is_dir(), " - Copy");
@@ -126,7 +126,7 @@ impl<'a> Transfer<'a> {
         }
         if self.inside_itself(src, &meta, folder) {
             self.done_uncopied(Some(i), Totals::default);
-            return self.outcome.error(src, t("Cannot copy or move a folder into itself"));
+            return self.outcome.error(src, t("ops.cannot_copy_move_folder"));
         }
         self.item(src, dest, &meta, Some(i));
     }
@@ -202,14 +202,14 @@ impl<'a> Transfer<'a> {
         if self.same_item(src, dest) {
             // Replacing would destroy the only copy; merging would walk the folder into itself.
             self.done_uncopied(top, || totals(src, self.control));
-            return self.outcome.error(src, t("Source and target are the same item"));
+            return self.outcome.error(src, t("ops.source_target_same_item"));
         }
         if meta.is_dir() && !is_link(meta) && dest_meta.is_dir() && !is_link(&dest_meta) {
             return self.merge(src, dest);
         }
         if meta.is_dir() != dest_meta.is_dir() {
             self.done_uncopied(top, || totals(src, self.control));
-            return self.outcome.error(src, t("A file and a folder have the same name"));
+            return self.outcome.error(src, t("ops.file_folder_have_same"));
         }
         let conflict = Conflict {
             source: src.to_path_buf(),

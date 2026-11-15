@@ -124,7 +124,7 @@ impl ArchiveIndex {
         let folder = match folder.as_str() {
             "" => "",
             typed => self.spelled(typed, true).ok_or_else(|| {
-                io::Error::new(io::ErrorKind::NotFound, crate::tf!("{} not found in the archive", typed))
+                io::Error::new(io::ErrorKind::NotFound, crate::tf!("archive.not_found_archive", typed))
             })?,
         };
         Ok(self.entries.iter().filter(|e| below(&e.path, folder).is_some_and(|rest| !rest.contains('/'))).collect())

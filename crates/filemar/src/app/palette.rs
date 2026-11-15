@@ -6,7 +6,7 @@ use crate::commands::{COMMANDS, Cmd, Command};
 use crate::shared::Shared;
 use crate::theme::{self, metrics as m, mix};
 use crate::widgets::{InputEvent, TextInput, text_field};
-use filemar_core::i18n::t;
+use filemar_core::i18n::{Language, t};
 use filemar_core::tr_mark;
 use gpui::{
     AppContext as _, Context, Entity, EventEmitter, InteractiveElement as _, IntoElement, ParentElement as _, Render,
@@ -77,9 +77,9 @@ impl EventEmitter<PaletteEvent> for CommandPalette {}
 impl CommandPalette {
     pub fn new(mode: PaletteMode, sources: JumpSources, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let hint = match mode {
-            PaletteMode::Commands => t("Type a command, e.g. theme dark"),
-            PaletteMode::Files => t("Recently opened files – type to filter"),
-            PaletteMode::Jump => t("Go to a tab, folder or command – or type a path"),
+            PaletteMode::Commands => t("palette.type_command_e_g"),
+            PaletteMode::Files => t("palette.recently_opened_files_type"),
+            PaletteMode::Jump => t("palette.go_tab_folder_command"),
         };
         let input = cx.new(|cx| {
             let mut input = TextInput::new(window, cx).with_placeholder(hint);
@@ -101,15 +101,15 @@ impl CommandPalette {
             self.haystack.push((text, Entry::Tab { index, title, path }));
         }
         for (path, kind) in sources.folders {
-            let text = format!("{} {} {path}", kind, t(kind)).to_lowercase();
+            let text = format!("{} {} {path}", Language::ENGLISH.text(kind), t(kind)).to_lowercase();
             self.haystack.push((text, Entry::Folder { path, kind }));
         }
-        let kind = t("Recent file");
+        let kind = t("palette.recent_file");
         for path in sources.files {
             let text = format!("recent file {kind} {path}").to_lowercase();
             self.haystack.push((text, Entry::File { path }));
         }
-        let kind = t("Custom command");
+        let kind = t("palette.custom_command");
         for (index, name) in sources.custom {
             let text = format!("tools custom command {kind} {name}").to_lowercase();
             self.haystack.push((text, Entry::Custom { index, name }));
@@ -195,15 +195,15 @@ impl CommandPalette {
                 };
                 (path, cmd.text().to_owned(), cmd.shortcut_label())
             }
-            Entry::Tab { title, path, .. } => (format!("{} › ", t("Tab")), title.clone(), Some(path.clone())),
+            Entry::Tab { title, path, .. } => (format!("{} › ", t("palette.tab")), title.clone(), Some(path.clone())),
             Entry::Folder { path, kind } => (format!("{} › ", t(kind)), path.clone(), None),
-            Entry::Custom { name, .. } => (format!("{} › ", t("Custom command")), name.clone(), None),
+            Entry::Custom { name, .. } => (format!("{} › ", t("palette.custom_command")), name.clone(), None),
             Entry::File { path } => {
                 let (folder, name) = match path.rfind(['/', '\\']) {
                     Some(i) => (&path[..i], &path[i + 1..]),
                     None => ("", path.as_str()),
                 };
-                (format!("{} › ", t("Recent file")), name.to_owned(), Some(folder.to_owned()))
+                (format!("{} › ", t("palette.recent_file")), name.to_owned(), Some(folder.to_owned()))
             }
         }
     }
@@ -215,8 +215,8 @@ impl Render for CommandPalette {
         let mut list = div().flex().flex_col().mt(px(4.0));
         if self.matches.is_empty() {
             let text = match self.typed_path(cx) {
-                Some(path) => filemar_core::tf!("Enter opens {}", path.display()),
-                None => t("Nothing found").to_owned(),
+                Some(path) => filemar_core::tf!("palette.enter_opens", path.display()),
+                None => t("palette.nothing_found").to_owned(),
             };
             list = list.child(div().px(px(8.0)).py(px(6.0)).text_color(p.text_secondary).child(text));
         }
@@ -311,12 +311,12 @@ impl super::Root {
         let s = &shared.settings;
         // Favorite files are jumped to through Recent files and their folder.
         let folders = s.favorites.iter().filter(|f| !f.is_file());
-        sources.folders.extend(folders.map(|f| (f.path().to_owned(), tr_mark!("Favorite"))));
+        sources.folders.extend(folders.map(|f| (f.path().to_owned(), tr_mark!("common.favorite"))));
         let current = self.tabs.active_tab().path.to_string_lossy();
         let case = shared.platform.path_case();
-        sources
-            .folders
-            .extend(shared.session.recent_folders.menu(&current, 30, case).map(|f| (f.to_owned(), tr_mark!("Recent"))));
+        sources.folders.extend(
+            shared.session.recent_folders.menu(&current, 30, case).map(|f| (f.to_owned(), tr_mark!("palette.recent"))),
+        );
         sources.files.extend(shared.session.recent_files.0.iter().take(30).cloned());
         sources.custom = custom_names(cx);
         sources
@@ -336,7 +336,7 @@ impl super::Root {
                 // Opening may block (file associations); never on the UI thread.
                 std::thread::spawn(move || {
                     if let Err(e) = platform.open(&path, filemar_platform::ParentWindow(0)) {
-                        crate::notice::error(filemar_core::tf!("Cannot open “{}”: {}", path.display(), e));
+                        crate::notice::error(filemar_core::tf!("common.cannot_open", path.display(), e));
                     }
                 });
             }

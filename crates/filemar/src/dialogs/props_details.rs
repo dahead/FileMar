@@ -28,46 +28,50 @@ pub(super) fn view(
     if has_rows {
         out = out.child(controls::separator(p).my(px(4.0)));
         if let Some(owner) = &details.owner {
-            out = out.child(row(t("Owner"), sel("owner".into(), owner.clone()), p));
+            out = out.child(row(t("props.owner"), sel("owner".into(), owner.clone()), p));
         }
         if let Some(group) = &details.group {
-            out = out.child(row(t("Group"), sel("group".into(), group.clone()), p));
+            out = out.child(row(t("common.group"), sel("group".into(), group.clone()), p));
         }
         for (label, value) in &details.version {
             out = out.child(row(t(label), sel(format!("v:{label}").into(), value.clone()), p));
         }
         let signature = match &details.signature {
-            Some(Signature::Valid(signer)) if signer.is_empty() => Some((t("Valid").to_owned(), good_color(p))),
-            Some(Signature::Valid(signer)) => Some((filemar_core::tf!("Valid – signed by {}", signer), good_color(p))),
-            Some(Signature::Unsigned) => Some((t("Not signed").to_owned(), p.text_secondary)),
+            Some(Signature::Valid(signer)) if signer.is_empty() => Some((t("props.valid").to_owned(), good_color(p))),
+            Some(Signature::Valid(signer)) => Some((filemar_core::tf!("props.valid_signed", signer), good_color(p))),
+            Some(Signature::Unsigned) => Some((t("props.not_signed").to_owned(), p.text_secondary)),
             Some(Signature::Invalid(reason)) => {
-                Some((filemar_core::tf!("Not valid: {}", reason.trim()), error_color(p)))
+                Some((filemar_core::tf!("props.not_valid", reason.trim()), error_color(p)))
             }
             None => None,
         };
         if let Some((text, color)) = signature {
-            out = out.child(row(t("Signature"), div().text_color(color).child(sel("signature".into(), text)), p));
+            out = out.child(row(t("props.signature"), div().text_color(color).child(sel("signature".into(), text)), p));
         }
     }
     if let Some(mode) = details.mode {
-        out = out.child(row(t("Permissions"), permissions(mode, p, Rc::new(on_mode)), p).mt(px(4.0)));
+        out = out.child(row(t("props.permissions"), permissions(mode, p, Rc::new(on_mode)), p).mt(px(4.0)));
         if let Some(e) = error {
             out = out.child(div().text_color(error_color(p)).child(e.to_owned()));
         }
     }
     if !details.access.is_empty() {
-        out = out.child(div().mt(px(4.0)).text_color(p.text_secondary).child(t("Access")));
+        out = out.child(div().mt(px(4.0)).text_color(p.text_secondary).child(t("props.access")));
         let mut list = div().id("access").flex().flex_col().gap(px(4.0)).max_h(px(140.0)).overflow_y_scroll();
         for (i, entry) in details.access.iter().enumerate() {
             let rights = div().w(px(130.0)).flex_none().child(t(entry.rights));
             let rights = if entry.allow {
                 rights.into_any_element()
             } else {
-                rights.id(("deny", i)).text_color(error_color(p)).tooltip(Tooltip::text(t("Denied"))).into_any_element()
+                rights
+                    .id(("deny", i))
+                    .text_color(error_color(p))
+                    .tooltip(Tooltip::text(t("props.denied")))
+                    .into_any_element()
             };
             let note = match (entry.allow, entry.inherited) {
-                (false, _) => t("deny"),
-                (true, true) => t("inherited"),
+                (false, _) => t("props.deny"),
+                (true, true) => t("props.inherited"),
                 (true, false) => "",
             };
             list = list.child(
@@ -100,11 +104,11 @@ fn permissions(mode: u32, p: &Palette, on_mode: OnMode) -> Div {
     // A compact grid beside the "Permissions" label: one narrow column for the class, one per right.
     let cell = |d: Div| d.w(px(m::PERMISSION_CELL)).flex_none();
     let mut head = div().flex().text_size(px(m::FONT_SMALL)).child(cell(div()));
-    for title in [t("Read"), t("Write"), t("Execute")] {
+    for title in [t("common.read"), t("common.write"), t("props.execute")] {
         head = head.child(cell(div()).text_color(p.text_secondary).child(title));
     }
     let mut grid = div().flex().flex_col().child(head);
-    for (who, shift) in [(t("Owner"), 6u32), (t("Group"), 3), (t("Others"), 0)] {
+    for (who, shift) in [(t("props.owner"), 6u32), (t("common.group"), 3), (t("props.others"), 0)] {
         let mut line = div().flex().items_center().h(px(m::PROPERTIES_ROW + 2.0)).child(cell(div()).child(who));
         for bit in [4u32, 2, 1] {
             let mask = bit << shift;

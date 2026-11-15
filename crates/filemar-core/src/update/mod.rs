@@ -140,10 +140,9 @@ pub fn parse_manifest(
     current: Version,
 ) -> Result<Option<Release>, String> {
     use crate::i18n::t;
-    let manifest: Manifest =
-        serde_json::from_str(text).map_err(|e| crate::tf!("The release notes are damaged: {}", e))?;
+    let manifest: Manifest = serde_json::from_str(text).map_err(|e| crate::tf!("update.release_notes_damaged", e))?;
     let version = Version::parse(&manifest.version)
-        .ok_or_else(|| crate::tf!("Invalid version in the release notes: “{}”", manifest.version))?;
+        .ok_or_else(|| crate::tf!("update.invalid_version_release_notes", manifest.version))?;
     if version <= current {
         return Ok(None);
     }
@@ -151,12 +150,12 @@ pub fn parse_manifest(
         .packages
         .get(kind.key())
         .cloned()
-        .ok_or_else(|| crate::tf!("Version {} has no package for this kind of installation.", version))?;
+        .ok_or_else(|| crate::tf!("update.version_has_no_package", version))?;
     if package.url.trim().is_empty() || package.sha256.trim().is_empty() || package.exe_sha256.trim().is_empty() {
-        return Err(t("The release notes contain no download address or checksums – update rejected.").to_owned());
+        return Err(t("update.release_notes_contain_no").to_owned());
     }
     if kind != PackageKind::AppImage && package.exe.trim().is_empty() {
-        return Err(t("The release notes do not name the program file in the package.").to_owned());
+        return Err(t("update.release_notes_do_not").to_owned());
     }
     package.url = resolve(location, package.url.trim());
     check_package_address(location, &package.url)?;
@@ -181,7 +180,7 @@ pub fn is_https(location: &str) -> bool {
 /// Refuses web addresses that are not `https://` (file paths pass).
 pub fn check_address(location: &str) -> Result<(), String> {
     if is_web(location) && !is_https(location) {
-        return Err(crate::tf!("Updates are only downloaded over https: {}", location));
+        return Err(crate::tf!("update.updates_only_downloaded_over", location));
     }
     Ok(())
 }
@@ -191,7 +190,7 @@ pub fn check_address(location: &str) -> Result<(), String> {
 /// path like `\\server\share` would send the user's login to that server).
 pub fn check_package_address(location: &str, package: &str) -> Result<(), String> {
     if is_web(location) && !is_web(package) {
-        return Err(crate::tf!("Updates are only downloaded over https: {}", package));
+        return Err(crate::tf!("update.updates_only_downloaded_over", package));
     }
     check_address(package)
 }

@@ -17,12 +17,12 @@ pub fn execute_many(pairs: &[(PathBuf, PathBuf)], case: PathCase) -> (Option<Und
     let mut groups: Vec<(PathBuf, Vec<(String, String)>)> = Vec::new();
     for (source, target) in pairs {
         let (Some(folder), Some(old)) = (source.parent(), source.file_name()) else {
-            errors.push((source.clone(), crate::i18n::t("Not found").into()));
+            errors.push((source.clone(), crate::i18n::t("common.not_found").into()));
             continue;
         };
         let same_folder = target.parent().is_none_or(|p| p.as_os_str().is_empty() || same(p, folder));
         let Some(new) = target.file_name().filter(|_| same_folder) else {
-            errors.push((source.clone(), crate::i18n::t("A rename must stay in the item's folder").into()));
+            errors.push((source.clone(), crate::i18n::t("rename.rename_must_stay_items").into()));
             continue;
         };
         let pair = (old.to_string_lossy().into_owned(), new.to_string_lossy().into_owned());

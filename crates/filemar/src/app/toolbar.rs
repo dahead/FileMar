@@ -52,14 +52,14 @@ const VIEW_MENU: &[Option<Cmd>] = &[
 
 /// The toggle buttons on the right (`None`: a divider): id, glyph, command, tooltip.
 const TOGGLES: &[Option<(&str, Glyph, Cmd, &str)>] = &[
-    Some(("favorite", Glyph::Star, Cmd::ToggleFavorite, tr_mark!("Add to favorites"))),
-    Some(("hidden", Glyph::Eye, Cmd::HiddenItems, tr_mark!("Show hidden items"))),
+    Some(("favorite", Glyph::Star, Cmd::ToggleFavorite, tr_mark!("common.add_favorites"))),
+    Some(("hidden", Glyph::Eye, Cmd::HiddenItems, tr_mark!("toolbar.show_hidden_items"))),
     None,
-    Some(("nav_pane", Glyph::NavPane, Cmd::Sidebar, tr_mark!("Navigation pane"))),
-    Some(("preview_pane", Glyph::PreviewPane, Cmd::PreviewPane, tr_mark!("Preview pane"))),
-    Some(("command_bar", Glyph::CommandBar, Cmd::CommandBar, tr_mark!("Command bar"))),
+    Some(("nav_pane", Glyph::NavPane, Cmd::Sidebar, tr_mark!("common.navigation_pane"))),
+    Some(("preview_pane", Glyph::PreviewPane, Cmd::PreviewPane, tr_mark!("common.preview_pane"))),
+    Some(("command_bar", Glyph::CommandBar, Cmd::CommandBar, tr_mark!("common.command_bar"))),
     None,
-    Some(("shell", Glyph::Terminal, Cmd::ToggleShell, tr_mark!("Show or hide the shell"))),
+    Some(("shell", Glyph::Terminal, Cmd::ToggleShell, tr_mark!("toolbar.show_hide_shell"))),
 ];
 
 /// The drop-down menu open under a command bar button.
@@ -77,10 +77,10 @@ impl Root {
         let compact = window.viewport_size().width < px(m::COMMAND_BAR_COMPACT);
         let label = |text: &'static str| (!compact).then(|| t(text));
         let mut left = div().flex().flex_1().min_w_0().overflow_hidden().items_center().gap(px(2.0));
-        let new = Item::icon("new", Glyph::New).dropdown().label(label(tr_mark!("New")));
+        let new = Item::icon("new", Glyph::New).dropdown().label(label(tr_mark!("common.new")));
         left = left.child(self.drop_down(
             "new",
-            new.tooltip(t("New: folder, text document, tab, window")),
+            new.tooltip(t("toolbar.new_folder_text_document")),
             DropDown::Commands(NEW_MENU),
             p,
             cx,
@@ -99,12 +99,15 @@ impl Root {
             left = left.child(self.run_button(item, cmd, p, cx));
         }
         left = left.child(toolbar::divider(p));
-        let sort = Item::icon("sort", Glyph::Sort).dropdown().label(label(tr_mark!("Sort"))).tooltip(t("Sort"));
+        let sort = Item::icon("sort", Glyph::Sort)
+            .dropdown()
+            .label(label(tr_mark!("toolbar.sort")))
+            .tooltip(t("toolbar.sort"));
         left = left.child(self.drop_down("sort", sort, DropDown::Commands(SORT_MENU), p, cx));
         let view = Item::icon("view", Glyph::View)
             .dropdown()
-            .label(label(tr_mark!("View")))
-            .tooltip(t("View (Ctrl+mouse wheel)"));
+            .label(label(tr_mark!("common.view")))
+            .tooltip(t("toolbar.view_ctrl_mouse_wheel"));
         left = left.child(self.drop_down("view", view, DropDown::Commands(VIEW_MENU), p, cx));
         for (i, name, program, enabled) in self.custom_buttons(cx) {
             let mut item = Item::icon(("custom", i), Glyph::New).tooltip(name.clone()).enabled(enabled);
@@ -130,7 +133,7 @@ impl Root {
         let quick = Item::icon("quick_filters", Glyph::Filter)
             .dropdown()
             .checked(self.find.bar_pinned || filtered)
-            .tooltip(t("Quick filters: size, date, type"));
+            .tooltip(t("toolbar.quick_filters_size_date"));
         right = right.child(toolbar::button(quick, p).on_click(cx.listener(|root, _, window, cx| {
             root.toggle_quick_filters(window, cx);
         })));
@@ -154,15 +157,15 @@ impl Root {
                 right = right.child(self.run_button(item, cmd, p, cx));
             }
         }
-        let mut shell_menu =
-            Item::icon("shell_menu", Glyph::Chevron).tooltip(t("Shell menu: new shell, new shell tab, default shell"));
+        let mut shell_menu = Item::icon("shell_menu", Glyph::Chevron).tooltip(t("toolbar.shell_menu_new_shell"));
         shell_menu.glyph = None;
         shell_menu.dropdown = true;
         right = right.child(
             self.drop_down("shell_menu", shell_menu, DropDown::Menu(Menu::Shell), p, cx)
                 .min_w(px(m::TOOL_CHEVRON + 8.0)),
         );
-        let gear = Item::icon("settings", Glyph::Gear).tooltip(toolbar::tooltip(t("Settings"), Some(Cmd::Settings)));
+        let gear =
+            Item::icon("settings", Glyph::Gear).tooltip(toolbar::tooltip(t("toolbar.settings"), Some(Cmd::Settings)));
         right = right.child(self.run_button(gear, Cmd::Settings, p, cx));
 
         div()

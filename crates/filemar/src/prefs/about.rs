@@ -14,34 +14,36 @@ pub fn rows(r: &mut Rows, renderer: &str, cx: &mut Context<SettingsDialog>) {
     let p = r.p;
     let name = filemar_core::APP_NAME;
     let version = filemar_core::VERSION;
-    if r.visible(&[name, version, t("Fast, lightweight file manager")]) {
+    if r.visible(&[name, version, t("prefs.fast_lightweight_file_manager")]) {
         r.add(
             div()
                 .flex()
                 .flex_col()
                 .pb(px(m::SETTINGS_SPACE_M))
                 .child(heading(name, m::FONT_HEADING + 6.0))
-                .child(div().text_color(p.text_secondary).child(t("Fast, lightweight file manager"))),
+                .child(div().text_color(p.text_secondary).child(t("prefs.fast_lightweight_file_manager"))),
         );
     }
     let shared = Shared::get(cx);
     let (platform, config_dir) = (shared.platform, shared.config_dir.clone());
-    r.section(t("Version"));
-    for (label, value) in [(t("Version"), version), (t("Platform"), platform.name()), (t("Renderer"), renderer)] {
+    r.section(t("prefs.version"));
+    for (label, value) in
+        [(t("prefs.version"), version), (t("prefs.platform"), platform.name()), (t("prefs.renderer"), renderer)]
+    {
         if r.visible(&[label, value]) {
             r.setting(label, "", div().font_weight(FontWeight::SEMIBOLD).child(value.to_owned()));
         }
     }
-    r.section(t("Settings folder"));
+    r.section(t("prefs.settings_folder"));
     let folder = config_dir.to_string_lossy().into_owned();
-    let label = t("Open settings folder");
+    let label = t("prefs.open_settings_folder");
     if r.visible(&[label, &folder]) {
         let open = button("open-config", label, p).on_click(move |_, _, _| {
             let dir = config_dir.clone();
             // Opening may start another program: keep it off the UI thread.
             crate::dialogs::spawn_worker("open-config", move || {
                 if let Err(e) = platform.open(&dir, ParentWindow(0)) {
-                    crate::notice::error(filemar_core::tf!("Cannot open “{}”: {}", dir.display(), e));
+                    crate::notice::error(filemar_core::tf!("common.cannot_open", dir.display(), e));
                 }
             });
         });

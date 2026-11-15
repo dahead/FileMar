@@ -89,17 +89,17 @@ pub fn rows(r: &mut Rows, spec: ListSpec, apply: Apply, cx: &mut Context<Setting
         };
         let shown = !entry.hidden;
         let check = checkbox((id, i), shown, entry.name.clone(), p)
-            .tooltip(Tooltip::text(t("Show in the navigation pane")))
+            .tooltip(Tooltip::text(t("prefs.show_navigation_pane")))
             .on_click(act(Op::Show(i, !shown)));
         let text = div().flex().flex_col().flex_1().min_w_0().child(check).child(
             help_text(entry.path.clone(), p).pl(px(m::SETTINGS_HELP_INDENT)).whitespace_nowrap().text_ellipsis_middle(),
         );
         let (can_up, can_down) = (spec.reorder && i > 0, spec.reorder && i + 1 < count);
         let up = small_button((SharedString::from(format!("{id}-up")), i), "↑", can_up, p)
-            .tooltip(Tooltip::text(t("Move up")))
+            .tooltip(Tooltip::text(t("common.move_up")))
             .when(can_up, |b| b.on_click(act(Op::Move(i, i - 1))));
         let down = small_button((SharedString::from(format!("{id}-down")), i), "↓", can_down, p)
-            .tooltip(Tooltip::text(t("Move down")))
+            .tooltip(Tooltip::text(t("common.move_down")))
             .when(can_down, |b| b.on_click(act(Op::Move(i, i + 1))));
         let remove = small_button((SharedString::from(format!("{id}-remove")), i), "✕", true, p)
             .tooltip(Tooltip::text(spec.remove_tip))

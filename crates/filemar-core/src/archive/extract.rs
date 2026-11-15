@@ -180,7 +180,7 @@ fn make_link(files: &dyn Files, target: &Path, dest: &Path, overwrite: bool) -> 
         return Ok(false);
     }
     files.make_link(target, dest).map(|()| true).map_err(|e| match e.kind() {
-        io::ErrorKind::Unsupported => io::Error::new(e.kind(), crate::i18n::t("Links cannot be created here")),
+        io::ErrorKind::Unsupported => io::Error::new(e.kind(), crate::i18n::t("archive.links_cannot_created_here")),
         _ => e,
     })
 }

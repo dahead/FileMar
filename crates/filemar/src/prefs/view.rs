@@ -23,7 +23,7 @@ impl Render for SettingsDialog {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = crate::theme::palette(Shared::get(cx).settings.theme, window);
         // The language may have changed since the field was made.
-        self.search.update(cx, |s, _| s.set_placeholder(t("Find in settings")));
+        self.search.update(cx, |s, _| s.set_placeholder(t("prefs.find_settings")));
         let screen = window.viewport_size();
         let width = m::SETTINGS_WIDTH.min(f32::from(screen.width) - 96.0);
         let height = m::SETTINGS_HEIGHT.min(f32::from(screen.height) - 96.0);
@@ -137,8 +137,11 @@ impl SettingsDialog {
             .justify_end()
             .gap(px(m::SETTINGS_SPACE_M + m::SETTINGS_SPACE_S))
             .pt(px(m::SETTINGS_SPACE_M + m::SETTINGS_SPACE_S))
-            .child(help_text(t("Changes take effect immediately."), p))
-            .child(button("close", t("Close"), p).on_click(cx.listener(|_, _, _, cx| cx.emit(SettingsEvent::Close))))
+            .child(help_text(t("prefs.changes_take_effect_immediately"), p))
+            .child(
+                button("close", t("common.close"), p)
+                    .on_click(cx.listener(|_, _, _, cx| cx.emit(SettingsEvent::Close))),
+            )
     }
 
     /// The shown page, or every page through the search filter.
@@ -153,7 +156,7 @@ impl SettingsDialog {
                 self.page_rows(page, &settings, &mut rows, window, cx);
             }
             if rows.shown == 0 {
-                let text = filemar_core::tf!("No settings match “{}”.", search);
+                let text = filemar_core::tf!("prefs.no_settings_match", search);
                 rows.add(div().pt(px(m::SETTINGS_SPACE_XL)).text_color(p.text_secondary).child(text));
             }
         } else {

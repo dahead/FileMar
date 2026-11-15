@@ -65,7 +65,7 @@ impl Root {
         if platform.capabilities().open_with_dialog {
             on_worker("open-with", cx, move || {
                 let result = platform.open_with(&path, None, ParentWindow(0));
-                result.err().map(|e| tf!("Cannot open “{}”: {}", path.display(), e))
+                result.err().map(|e| tf!("common.cannot_open", path.display(), e))
             });
             return;
         }
@@ -100,7 +100,7 @@ impl Root {
         let apps = self.fops.open_with.get(&extension(&path))?;
         let platform = Shared::get(cx).platform;
         let entries = app_entries(&path, apps, platform, cx.entity());
-        Some(MenuEntry::Submenu { label: t("Open with").into(), entries })
+        Some(MenuEntry::Submenu { label: t("app.open_with").into(), entries })
     }
 
     /// Run as administrator / Open in the system file manager.
@@ -109,7 +109,7 @@ impl Root {
         let platform = Shared::get(cx).platform;
         on_worker("open-external", cx, move || {
             let result = platform.run_as_admin(&path, ParentWindow(0));
-            result.err().map(|e| tf!("Cannot open “{}”: {}", path.display(), e))
+            result.err().map(|e| tf!("common.cannot_open", path.display(), e))
         });
     }
 
@@ -128,7 +128,7 @@ impl Root {
         let platform = Shared::get(cx).platform;
         on_worker("open-external", cx, move || {
             let result = platform.open(&folder, ParentWindow(0));
-            result.err().map(|e| tf!("Cannot open “{}”: {}", folder.display(), e))
+            result.err().map(|e| tf!("common.cannot_open", folder.display(), e))
         });
     }
 
@@ -150,7 +150,7 @@ impl Root {
     pub(super) fn terminal_at(&mut self, dir: PathBuf, cx: &mut Context<Self>) {
         let platform = Shared::get(cx).platform;
         on_worker("open-terminal", cx, move || {
-            platform.open_terminal(&dir).err().map(|e| tf!("Cannot open a terminal: {}", e))
+            platform.open_terminal(&dir).err().map(|e| tf!("common.cannot_open_terminal", e))
         });
     }
 
@@ -173,14 +173,14 @@ impl Root {
             for (target, is_dir) in targets {
                 let name = target.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
                 let link = if lnk {
-                    unique_name(&dir, &tf!("{} - Shortcut.lnk", name), false, "")
+                    unique_name(&dir, &tf!("common.shortcut_lnk", name), false, "")
                 } else {
-                    unique_name(&dir, &tf!("Link to {}", name), is_dir, "")
+                    unique_name(&dir, &tf!("common.link_to", name), is_dir, "")
                 };
                 match platform.create_link(&target, &link) {
                     Ok(()) => created.push(link),
                     Err(e) => {
-                        error = Some(tf!("Cannot create a shortcut to “{}”: {}", name, e));
+                        error = Some(tf!("common.cannot_create_shortcut", name, e));
                         break;
                     }
                 }
@@ -218,7 +218,7 @@ impl Root {
         let at = ((f32::from(at.x) * scale).round() as i32, (f32::from(at.y) * scale).round() as i32);
         let platform = Shared::get(cx).platform;
         if let Err(e) = platform.show_native_menu(paths, ParentWindow::default(), at) {
-            self.show_message(tf!("Cannot show the system menu: {}", e), true, cx);
+            self.show_message(tf!("app.cannot_show_system_menu", e), true, cx);
         }
     }
 
@@ -247,7 +247,7 @@ impl Root {
     pub fn run_custom_command(&mut self, index: usize, cx: &mut Context<Self>) {
         let Some(command) = Shared::get(cx).settings.custom_commands.get(index).cloned() else { return };
         if !self.custom_applies(&command, cx) {
-            self.show_message(tf!("“{}” does not apply to the selection.", command.name), true, cx);
+            self.show_message(tf!("app.does_not_apply_selection", command.name), true, cx);
             return;
         }
         let (targets, folder, _) = self.custom_targets(cx);
@@ -260,7 +260,7 @@ impl Root {
             for launch in launches {
                 let dir = Path::new(&launch.working_dir);
                 if let Err(e) = platform.launch(&launch.program, &launch.args, dir, elevated) {
-                    return Some(tf!("Cannot run “{}”: {}", name, e));
+                    return Some(tf!("app.cannot_run", name, e));
                 }
             }
             None
@@ -288,14 +288,14 @@ impl Root {
                     let Ok(result) = rx.await else { return };
                     let _ = root.update(cx, |root, cx| match result {
                         Ok(paths) => ops::start(OpKind::Copy, paths, Some(target), &root.id, cx),
-                        Err(e) => root.show_message(tf!("Cannot extract from the archive: {}", e), true, cx),
+                        Err(e) => root.show_message(tf!("common.cannot_extract_archive", e), true, cx),
                     });
                 })
                 .detach();
             } else {
                 let text = match crate::commands::Command::get(crate::commands::Cmd::Copy).shortcut_label() {
-                    Some(keys) => tf!("Items in an archive: copy them ({}) or use Extract.", keys),
-                    None => t("Items in an archive: copy them or use Extract.").to_owned(),
+                    Some(keys) => tf!("app.archive_items_copy_key", keys),
+                    None => t("app.archive_items_copy").to_owned(),
                 };
                 self.show_message(text, false, cx);
             }
@@ -320,18 +320,18 @@ fn app_entries(
     root: gpui::Entity<Root>,
 ) -> Vec<MenuEntry> {
     if apps.is_empty() {
-        return vec![MenuEntry::item(t("No application for this file type was found."), |_, _| {}).enabled(false)];
+        return vec![MenuEntry::item(t("common.no_application_file_type"), |_, _| {}).enabled(false)];
     }
     apps.iter()
         .map(|app| {
-            let label = if app.is_default { tf!("{} (default)", app.name) } else { app.name.clone() };
+            let label = if app.is_default { tf!("common.default", app.name) } else { app.name.clone() };
             let (path, app, root) = (path.to_path_buf(), app.clone(), root.clone());
             MenuEntry::item(label, move |_, cx| {
                 let (path, app) = (path.clone(), app.clone());
                 root.update(cx, |_, cx| {
                     on_worker("open-with", cx, move || {
                         let result = platform.open_with(&path, Some(&app), ParentWindow(0));
-                        result.err().map(|e| tf!("Cannot open “{}”: {}", path.display(), e))
+                        result.err().map(|e| tf!("common.cannot_open", path.display(), e))
                     })
                 });
             })

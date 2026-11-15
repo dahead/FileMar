@@ -51,16 +51,16 @@ impl FileList {
         let Some(c) = self.compare_counts() else { return };
         out.push_str("  ·  ");
         let parts = [
-            (c.only_here, filemar_core::tf!("{} only here", c.only_here)),
-            (c.newer, filemar_core::tf!("{} newer", c.newer)),
-            (c.older, filemar_core::tf!("{} older", c.older)),
-            (c.different, filemar_core::tf!("{} different", c.different)),
+            (c.only_here, filemar_core::tf!("list.only_here", c.only_here)),
+            (c.newer, filemar_core::tf!("list.newer", c.newer)),
+            (c.older, filemar_core::tf!("list.older", c.older)),
+            (c.different, filemar_core::tf!("list.different", c.different)),
         ];
         let shown: Vec<&str> = parts.iter().filter(|(n, _)| *n > 0).map(|(_, s)| s.as_str()).collect();
         if shown.is_empty() {
-            out.push_str(filemar_core::i18n::t("Compare: same contents"));
+            out.push_str(filemar_core::i18n::t("list.compare_same_contents"));
         } else {
-            out.push_str(&filemar_core::tf!("Compare: {}", shown.join(" · ")));
+            out.push_str(&filemar_core::tf!("list.compare", shown.join(" · ")));
         }
     }
 }

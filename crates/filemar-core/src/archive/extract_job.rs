@@ -71,7 +71,7 @@ fn add(outcome: &mut OpOutcome, archive: &Path, result: ExtractResult) {
         outcome.error(&archive.join(path), message);
     }
     for path in result.skipped {
-        let message = crate::i18n::t("Not extracted: it exists or would land outside the target folder");
+        let message = crate::i18n::t("archive.not_extracted_exists_would");
         outcome.error(&archive.join(path), message);
     }
 }

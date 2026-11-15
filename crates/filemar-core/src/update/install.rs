@@ -41,14 +41,11 @@ fn prepare_inner(
     new_exe: &Path,
     control: &Control,
 ) -> Result<(), String> {
-    let cancelled = || t("The update was cancelled.").to_owned();
+    let cancelled = || t("update.update_was_cancelled").to_owned();
     let hash = |path: &Path| sha256_file(path, control, &mut |_| {});
     let got = hash(download).map_err(|e| io_text(&e, control))?;
     if !got.eq_ignore_ascii_case(package.sha256.trim()) {
-        return Err(t(
-            "The downloaded package is damaged or has been modified (its checksum does not match the release notes).",
-        )
-        .to_owned());
+        return Err(t("update.downloaded_package_damaged_has").to_owned());
     }
     let _ = fs::remove_file(new_exe);
     match kind {
@@ -61,17 +58,17 @@ fn prepare_inner(
     }
     let got = hash(new_exe).map_err(|e| io_text(&e, control))?;
     if !got.eq_ignore_ascii_case(package.exe_sha256.trim()) {
-        return Err(t("The program in the package does not match the checksum in the release notes.").to_owned());
+        return Err(t("update.program_package_does_not").to_owned());
     }
     Ok(())
 }
 
 fn io_text(e: &io::Error, control: &Control) -> String {
-    if control.is_cancelled() { t("The update was cancelled.").to_owned() } else { e.to_string() }
+    if control.is_cancelled() { t("update.update_was_cancelled").to_owned() } else { e.to_string() }
 }
 
 fn missing(exe: &str) -> String {
-    tf!("The package does not contain {}.", exe)
+    tf!("update.package_does_not_contain", exe)
 }
 
 fn extract_zip(download: &Path, exe: &str, new_exe: &Path) -> Result<(), String> {

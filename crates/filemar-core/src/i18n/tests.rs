@@ -45,20 +45,41 @@ fn setting_wins_over_system_language() {
 
 #[test]
 fn texts_come_from_the_catalog() {
-    assert_eq!(german().text("Cancel"), "Abbrechen");
-    assert_eq!(Language::ENGLISH.text("Cancel"), "Cancel");
-    assert_eq!(german().text("No such text in any catalog"), "No such text in any catalog");
+    assert_eq!(german().text("common.cancel"), "Abbrechen");
+    assert_eq!(Language::ENGLISH.text("common.cancel"), "Cancel");
+}
+
+#[test]
+fn unknown_ids_show_themselves() {
+    assert_eq!(german().text("no.such_id"), "no.such_id");
+    assert_eq!(german().plural("no.such_id", 2), "no.such_id");
 }
 
 #[test]
 fn plural_forms_follow_the_count() {
-    assert_eq!(Language::ENGLISH.plural("{} item", "{} items", 1), "{} item");
-    assert_eq!(Language::ENGLISH.plural("{} item", "{} items", 0), "{} items");
-    assert_eq!(german().plural("Untranslated {} thing", "Untranslated {} things", 2), "Untranslated {} things");
+    assert_eq!(Language::ENGLISH.plural("common.items", 1), "{} item");
+    assert_eq!(Language::ENGLISH.plural("common.items", 0), "{} items");
+    assert_eq!(german().plural("common.items", 2), "{} Elemente");
+}
+
+#[test]
+fn catalogs_are_sorted_for_binary_search() {
+    for file in &FILES {
+        assert!(file.texts.windows(2).all(|w| w[0].0 < w[1].0), "{}", file.code);
+    }
 }
 
 #[test]
 fn number_marks_follow_the_language() {
     assert_eq!(Language::ENGLISH.number_marks(), (",", '.'));
     assert_eq!(german().number_marks(), (".", ','));
+}
+
+#[test]
+fn number_marks_from_the_translated_number() {
+    assert_eq!(number_marks("1,234.5"), (",", '.'));
+    assert_eq!(number_marks("1.234,5"), (".", ','));
+    assert_eq!(number_marks("1\u{202f}234,5"), ("\u{202f}", ','));
+    assert_eq!(number_marks("1234,5"), ("", ','));
+    assert_eq!(number_marks("nonsense"), (",", '.'));
 }

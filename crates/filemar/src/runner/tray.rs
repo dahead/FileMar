@@ -22,9 +22,9 @@ pub(super) fn create(cx: &mut App) {
         tooltip: filemar_core::APP_NAME.to_owned(),
         icon,
         menu: vec![
-            (TRAY_NEW_WINDOW, filemar_core::i18n::t("New window").into()),
+            (TRAY_NEW_WINDOW, filemar_core::i18n::t("common.new_window").into()),
             (0, String::new()),
-            (TRAY_EXIT, filemar_core::i18n::t("Exit").into()),
+            (TRAY_EXIT, filemar_core::i18n::t("common.exit").into()),
         ],
     };
     let inbox = cx.global::<Runner>().inbox.clone();
@@ -36,7 +36,7 @@ pub(super) fn create(cx: &mut App) {
             cx.global_mut::<Runner>().tray = Some(tray);
             cx.update_global::<Shared, _>(|s, _| s.tray = true);
         }
-        Err(e) => crate::notice::error(filemar_core::tf!("The tray icon cannot be shown: {}", e)),
+        Err(e) => crate::notice::error(filemar_core::tf!("app.tray_icon_cannot_shown", e)),
     }
 }
 

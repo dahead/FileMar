@@ -74,7 +74,7 @@ impl JobSpec {
             }
             JobSpec::Extract { archives, target } => {
                 let files = ctx.files;
-                Job::spawn(tr_mark!("Extract"), move |c, p| {
+                Job::spawn(tr_mark!("ops.extract"), move |c, p| {
                     archive::extract_job(&archives, target.as_deref(), c, p, files.as_ref())
                 })
             }
@@ -83,10 +83,10 @@ impl JobSpec {
                 links_job(&sources, &target, &names, &symlink, p)
             }),
             JobSpec::Restore { ids } => {
-                Job::spawn(tr_mark!("Restore"), move |c, p| super::trash_jobs::restore(&ids, platform, c, p))
+                Job::spawn(tr_mark!("common.restore"), move |c, p| super::trash_jobs::restore(&ids, platform, c, p))
             }
             JobSpec::EmptyTrash => {
-                Job::spawn(tr_mark!("Empty trash"), move |_, p| super::trash_jobs::empty(platform, p))
+                Job::spawn(tr_mark!("common.empty_trash"), move |_, p| super::trash_jobs::empty(platform, p))
             }
         }
     }
@@ -106,8 +106,8 @@ impl JobSpec {
             }
             JobSpec::Compress { sources, target, .. } => {
                 let (what, name) = (what(sources), file_name(target));
-                let running = tf!("Compressing {} into “{}”", what, name);
-                let done = tf!("Compressed {} into “{}”", what, name);
+                let running = tf!("ops.compressing_into", what, name);
+                let done = tf!("ops.compressed_into", what, name);
                 (
                     running,
                     done,
@@ -121,21 +121,21 @@ impl JobSpec {
                     Some(target) => vec![target.clone()],
                     None => archives.iter().filter_map(parent).collect(),
                 };
-                (tf!("Extracting {}", what), tf!("Extracted {}", what), detail(archives, target.as_deref()), folders)
+                (tf!("ops.extracting", what), tf!("ops.extracted", what), detail(archives, target.as_deref()), folders)
             }
             JobSpec::Links { sources, target, .. } => {
                 let (what, to) = (what(sources), file_name(target));
-                let running = tf!("Creating links to {} in “{}”", what, to);
-                let done = tf!("Created links to {} in “{}”", what, to);
+                let running = tf!("ops.creating_links", what, to);
+                let done = tf!("ops.created_links", what, to);
                 (running, done, detail(sources, Some(target)), vec![target.clone()])
             }
             JobSpec::Restore { ids } => {
                 let n = ids.len();
-                let (running, done) = (tf!("Restoring {} items", n), tf!("Restored {} items", n));
+                let (running, done) = (tf!("ops.restoring_items", n), tf!("ops.restored_items", n));
                 (running, done, String::new(), vec![PathBuf::from(filemar_core::virtual_folder::TRASH)])
             }
             JobSpec::EmptyTrash => {
-                let (running, done) = (tf!("Emptying the {}", t(trash)), tf!("Emptied the {}", t(trash)));
+                let (running, done) = (tf!("ops.emptying", t(trash)), tf!("ops.emptied", t(trash)));
                 (running, done, String::new(), vec![PathBuf::from(filemar_core::virtual_folder::TRASH)])
             }
         };
@@ -166,7 +166,7 @@ fn file_name(path: &Path) -> String {
 fn what(sources: &[PathBuf]) -> String {
     match sources {
         [one] => format!("“{}”", file_name(one)),
-        _ => tf!("{} items", sources.len()),
+        _ => tf!("common.x_items", sources.len()),
     }
 }
 
@@ -174,10 +174,10 @@ fn transfer_titles(kind: OpKind, sources: &[PathBuf], target: Option<&Path>, tra
     let what = what(sources);
     let to = target.map(file_name).unwrap_or_default();
     match kind {
-        OpKind::Copy => (tf!("Copying {} to “{}”", what, to), tf!("Copied {} to “{}”", what, to)),
-        OpKind::Move => (tf!("Moving {} to “{}”", what, to), tf!("Moved {} to “{}”", what, to)),
-        OpKind::Trash => (tf!("Moving {} to the {}", what, t(trash)), tf!("Moved {} to the {}", what, t(trash))),
-        OpKind::Delete => (tf!("Deleting {}", what), tf!("Deleted {}", what)),
+        OpKind::Copy => (tf!("ops.copying", what, to), tf!("ops.copied", what, to)),
+        OpKind::Move => (tf!("ops.moving", what, to), tf!("ops.moved", what, to)),
+        OpKind::Trash => (tf!("ops.moving_trash", what, t(trash)), tf!("ops.moved_trash", what, t(trash))),
+        OpKind::Delete => (tf!("ops.deleting", what), tf!("ops.deleted", what)),
     }
 }
 
@@ -185,7 +185,7 @@ fn transfer_titles(kind: OpKind, sources: &[PathBuf], target: Option<&Path>, tra
 fn detail(sources: &[PathBuf], target: Option<&Path>) -> String {
     let from = sources.first().and_then(|s| s.parent()).map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
     match target {
-        Some(target) => tf!("From {} to {}", from, target.display()),
-        None => tf!("In {}", from),
+        Some(target) => tf!("ops.from_to", from, target.display()),
+        None => tf!("ops.in_x", from),
     }
 }

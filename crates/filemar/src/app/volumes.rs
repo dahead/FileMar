@@ -50,7 +50,7 @@ impl Root {
                 self.go(folder, cx);
                 return;
             }
-            (VolumeOp::Mount(device), Err(e)) => (tf!("Cannot mount {}: {}", device, e), true),
+            (VolumeOp::Mount(device), Err(e)) => (tf!("drive.cannot_mount", device, e), true),
             (VolumeOp::Unmount(path) | VolumeOp::Eject(path), Ok(_)) => {
                 self.leave_volume(path, cx);
                 // The other windows show it too.
@@ -66,12 +66,12 @@ impl Root {
                 }
                 let name = path.to_string_lossy().into_owned();
                 match op {
-                    VolumeOp::Eject(_) => (tf!("{} can be removed safely now.", name), false),
-                    _ => (tf!("{} was unmounted.", name), false),
+                    VolumeOp::Eject(_) => (tf!("drive.can_removed_safely_now", name), false),
+                    _ => (tf!("drive.was_unmounted", name), false),
                 }
             }
             (VolumeOp::Unmount(path) | VolumeOp::Eject(path), Err(e)) => {
-                (tf!("Cannot remove {}: {}", path.to_string_lossy(), e), true)
+                (tf!("drive.cannot_remove", path.to_string_lossy(), e), true)
             }
             (VolumeOp::Mount(_), Ok(None)) => return,
         };
@@ -116,16 +116,16 @@ impl Root {
         let snapshot = shared.network.snapshot();
         let mut entries = Vec::new();
         if let Some(device) = filemar_core::virtual_folder::mount_device(path) {
-            entries.push(volume_entry(tr_mark!("Mount"), VolumeOp::Mount(device.to_owned()), root));
+            entries.push(volume_entry(tr_mark!("drive.mount"), VolumeOp::Mount(device.to_owned()), root));
             return entries;
         }
         let Some(loc) = snapshot.drives.iter().find(|l| l.path == path) else { return entries };
         if matches!(loc.kind, LocationKind::RemovableDrive | LocationKind::OpticalDrive) {
-            entries.push(volume_entry(tr_mark!("Eject"), VolumeOp::Eject(path.to_path_buf()), root));
+            entries.push(volume_entry(tr_mark!("drive.eject"), VolumeOp::Eject(path.to_path_buf()), root));
         }
         // The system's root cannot be unmounted; other volumes can (Linux).
         if shared.platform.capabilities().mount_volumes && path != Path::new("/") {
-            entries.push(volume_entry(tr_mark!("Unmount"), VolumeOp::Unmount(path.to_path_buf()), root));
+            entries.push(volume_entry(tr_mark!("drive.unmount"), VolumeOp::Unmount(path.to_path_buf()), root));
         }
         entries
     }

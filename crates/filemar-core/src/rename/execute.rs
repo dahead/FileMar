@@ -37,7 +37,7 @@ pub fn execute(folder: &Path, pairs: &[(String, String)], case: PathCase) -> Ren
             Err(e) => {
                 // Put it back under its old name if that is still free.
                 if let Err(back) = rename(folder, &temp, &old) {
-                    result.errors.push((old.clone(), crate::tf!("{}; left as {}: {}", e, temp, back)));
+                    result.errors.push((old.clone(), crate::tf!("rename.left_as", e, temp, back)));
                 } else {
                     result.errors.push((old, e));
                 }
@@ -54,7 +54,7 @@ fn rename(folder: &Path, from: &str, to: &str) -> Result<(), String> {
         if is_case_alias(folder, from, to) {
             return rename_case(folder, from, to).map_err(|e| e.to_string());
         }
-        return Err(crate::i18n::t("Already exists").into());
+        return Err(crate::i18n::t("common.already_exists").into());
     }
     std::fs::rename(&src, &dst).map_err(|e| e.to_string())
 }

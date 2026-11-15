@@ -65,17 +65,17 @@ impl Page {
 
     fn title(self) -> &'static str {
         t(match self {
-            Page::General => tr_mark!("General"),
-            Page::Appearance => tr_mark!("Appearance"),
-            Page::Files => tr_mark!("Files and folders"),
-            Page::Favorites => tr_mark!("Favorites"),
-            Page::Shell => tr_mark!("Shell"),
-            Page::Windows => tr_mark!("Windows and tabs"),
-            Page::Groups => tr_mark!("Tab groups"),
-            Page::Commands => tr_mark!("Custom commands"),
-            Page::Shortcuts => tr_mark!("Keyboard shortcuts"),
-            Page::Updates => tr_mark!("Updates"),
-            Page::About => tr_mark!("About filemar"),
+            Page::General => tr_mark!("prefs.general"),
+            Page::Appearance => tr_mark!("prefs.appearance"),
+            Page::Files => tr_mark!("prefs.files_folders"),
+            Page::Favorites => tr_mark!("common.favorites"),
+            Page::Shell => tr_mark!("common.shell"),
+            Page::Windows => tr_mark!("prefs.windows_tabs"),
+            Page::Groups => tr_mark!("prefs.tab_groups"),
+            Page::Commands => tr_mark!("common.custom_commands"),
+            Page::Shortcuts => tr_mark!("common.keyboard_shortcuts"),
+            Page::Updates => tr_mark!("prefs.updates"),
+            Page::About => tr_mark!("common.about_filemar"),
         })
     }
 
@@ -174,7 +174,7 @@ impl SettingsDialog {
         cx: &mut Context<Self>,
     ) -> Self {
         let (tx, task) = crate::dialogs::pump(cx, Self::apply);
-        let search = cx.new(|cx| TextInput::new(window, cx).with_placeholder(t("Find in settings")));
+        let search = cx.new(|cx| TextInput::new(window, cx).with_placeholder(t("prefs.find_settings")));
         let sub = cx.subscribe(&search, |this, search, e: &InputEvent, cx| match e {
             InputEvent::Cancel => {
                 if search.read(cx).text().is_empty() {

@@ -57,7 +57,7 @@ impl NavBar {
 pub fn expand(text: &str, folder: &Path) -> PathBuf {
     use filemar_core::virtual_folder::{THIS_PC, is_virtual};
     let text = text.trim().trim_matches('"');
-    let this_pc = filemar_core::i18n::t("This PC");
+    let this_pc = filemar_core::i18n::t("common.this_pc");
     if text.eq_ignore_ascii_case("This PC") || text.to_lowercase() == this_pc.to_lowercase() {
         return PathBuf::from(THIS_PC);
     }

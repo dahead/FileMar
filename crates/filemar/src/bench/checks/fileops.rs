@@ -307,7 +307,7 @@ pub fn steps() -> Vec<super::super::check::StepFn<State>> {
             let message = e.read(|r, cx| r.bench_message(cx)).unwrap_or_default();
             let copied = s.src.join("Folder 0").join("source").exists();
             // In the language of the window, like the status bar shows it.
-            let expected = filemar_core::tf!("“{}” cannot be copied or moved into itself", "source");
+            let expected = filemar_core::tf!("common.cannot_copied_moved_into", "source");
             let ok = message == expected && !copied;
             e.check("Copy a folder into itself: refused with a message, nothing copied", ok, message);
         }),

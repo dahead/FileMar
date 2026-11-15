@@ -31,7 +31,7 @@ pub fn restore(ids: &[OsString], platform: &dyn Platform, control: &Control, pro
                 progress.set_current(&path);
                 error(&mut outcome, path, message);
             }
-            TrashRestored::NotFound => error(&mut outcome, PathBuf::from(&ids[i]), t("Not in the trash")),
+            TrashRestored::NotFound => error(&mut outcome, PathBuf::from(&ids[i]), t("ops.not_trash")),
         }
         progress.add_items(1);
         control.checkpoint().is_ok()

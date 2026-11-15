@@ -22,8 +22,11 @@ use gpui::{
 type FieldAccess = fn(&mut FolderApp) -> &mut String;
 
 /// Placeholder and the field of [`FolderApp`] of each text field.
-const FIELDS: [(&str, FieldAccess); 3] =
-    [(tr_mark!("Name"), |a| &mut a.name), (tr_mark!("Program"), |a| &mut a.program), ("{path}", |a| &mut a.arguments)];
+const FIELDS: [(&str, FieldAccess); 3] = [
+    (tr_mark!("common.name"), |a| &mut a.name),
+    (tr_mark!("prefs.program"), |a| &mut a.program),
+    ("{path}", |a| &mut a.arguments),
+];
 
 /// The text fields of every program (made for this many programs) and their subscriptions.
 type Fields = (usize, Vec<[Entity<TextInput>; 3]>, Vec<Subscription>);
@@ -78,11 +81,11 @@ impl FolderAppsPage {
 
 pub fn rows(d: &mut SettingsDialog, r: &mut Rows, s: &Settings, window: &mut Window, cx: &mut Context<SettingsDialog>) {
     let p = r.p;
-    r.section(t("Open with for folders"));
-    if !r.visible(&[t("Open with for folders"), t("file manager terminal editor")]) {
+    r.section(t("prefs.open_with_folders"));
+    if !r.visible(&[t("prefs.open_with_folders"), t("prefs.keywords_folder_apps")]) {
         return;
     }
-    r.add(help_text(t("“Open with” in a folder's context menu offers these programs. {path} is the folder."), p));
+    r.add(help_text(t("prefs.open_with_folders_help"), p));
     if d.folder_apps.found.is_none() && !d.folder_apps.looking {
         d.folder_apps.looking = true;
         let (platform, tx) = (Shared::get(cx).platform, d.tx.clone());
@@ -94,7 +97,7 @@ pub fn rows(d: &mut SettingsDialog, r: &mut Rows, s: &Settings, window: &mut Win
     d.folder_apps.fields(apps, window, cx);
     if let Some((_, fields, _)) = &d.folder_apps.fields {
         for (i, [name, program, arguments]) in fields.iter().enumerate() {
-            let remove = small_button(("folder-app-remove", i), t("Remove"), true, p).on_click(cx.listener(
+            let remove = small_button(("folder-app-remove", i), t("prefs.remove"), true, p).on_click(cx.listener(
                 move |this, _, _, cx| {
                     this.flush_typed(cx);
                     update_settings(cx, |s| {
@@ -117,7 +120,8 @@ pub fn rows(d: &mut SettingsDialog, r: &mut Rows, s: &Settings, window: &mut Win
             );
         }
     }
-    let mut add = div().flex().flex_wrap().items_center().gap(px(m::SETTINGS_SPACE_M)).child(help_text(t("Add:"), p));
+    let mut add =
+        div().flex().flex_wrap().items_center().gap(px(m::SETTINGS_SPACE_M)).child(help_text(t("prefs.add_label"), p));
     let found = d.folder_apps.found.as_deref().unwrap_or_default();
     for (k, program) in found.iter().enumerate() {
         if apps.iter().any(|a| a.program == program.program) {
@@ -138,9 +142,9 @@ pub fn rows(d: &mut SettingsDialog, r: &mut Rows, s: &Settings, window: &mut Win
         ));
     }
     if d.folder_apps.looking {
-        add = add.child(help_text(t("Looking for programs …"), p));
+        add = add.child(help_text(t("prefs.looking_programs"), p));
     }
-    add = add.child(small_button("folder-app-other", format!("+ {}", t("Other program")), true, p).on_click(
+    add = add.child(small_button("folder-app-other", format!("+ {}", t("prefs.other_program")), true, p).on_click(
         cx.listener(|this, _, _, cx| {
             this.flush_typed(cx);
             update_settings(cx, |s| s.folder_apps.push(FolderApp::default()));

@@ -1,7 +1,8 @@
-//! filemar's translations in gettext form. Every language is a catalog (`<code>.po`): the US English text is the key
-//! (`msgid`), the language's text is the value (`msgstr`); plural texts have one value per plural form of the
-//! language (`Plural-Forms` in the catalog's header). `filemar.pot` is the template of all texts, extracted from the
-//! source by [`extract`]; [`workspace`] keeps the template and the catalogs in step with the code.
+//! filemar's translations in gettext form. The source names every text by a short message id (`msgid`, e.g.
+//! `cmd.copy_path`: area, dot, name); every language is a catalog (`<code>.po`) with the language's text as the value
+//! (`msgstr`), US English (`en.po`) included. Plural texts have one value per plural form of the language
+//! (`Plural-Forms` in the catalog's header). `filemar.pot` is the template of all ids, extracted from the source by
+//! [`extract`]; [`workspace`] keeps the template and the catalogs in step with the code.
 
 pub mod extract;
 pub mod plural;

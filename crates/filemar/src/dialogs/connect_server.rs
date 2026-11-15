@@ -63,8 +63,8 @@ impl ConnectServer {
             a.set_text(last, cx);
             a.select_all(cx);
         });
-        let user = field(t("Optional"), false, window, cx);
-        let password = field(t("Optional"), true, window, cx);
+        let user = field(t("connect.optional"), false, window, cx);
+        let password = field(t("connect.optional"), true, window, cx);
         Self { address, user, password, busy: false, error: None }
     }
 
@@ -115,20 +115,18 @@ impl Render for ConnectServer {
         let label = |text: &'static str| div().mt(px(12.0)).mb(px(4.0)).child(t(text));
         let valid = self.valid(cx);
         let ok = if self.busy {
-            controls::disabled_button("connect_ok", t("Connecting …"), p)
+            controls::disabled_button("connect_ok", t("connect.connecting"), p)
         } else if valid {
-            widgets::primary_button("connect_ok", t("Connect"), p)
+            widgets::primary_button("connect_ok", t("connect.connect"), p)
                 .on_click(cx.listener(|this, _, _, cx| this.connect(cx)))
         } else {
-            controls::disabled_button("connect_ok", t("Connect"), p)
+            controls::disabled_button("connect_ok", t("connect.connect"), p)
         };
-        let cancel = widgets::button("connect_cancel", t("Cancel"), p)
+        let cancel = widgets::button("connect_cancel", t("common.cancel"), p)
             .on_click(cx.listener(|_, _, _, cx| cx.emit(ConnectEvent::Cancel)));
         let (status, color) = match (&self.error, valid) {
             (Some(e), _) => (e.clone(), controls::error_color(p)),
-            (None, false) => {
-                (t("Enter an address like smb://server/share or sftp://host/folder.").into(), p.text_secondary)
-            }
+            (None, false) => (t("connect.enter_address_like_smb").into(), p.text_secondary),
             (None, true) => (String::new(), p.text_secondary),
         };
         modal::dialog_frame(m::CONFIRM_WIDTH + 60.0, p)
@@ -139,12 +137,12 @@ impl Render for ConnectServer {
                     cx.emit(ConnectEvent::Cancel);
                 }
             }))
-            .child(controls::heading(t("Connect to server"), m::FONT_HEADING))
-            .child(label(tr_mark!("Server address")))
+            .child(controls::heading(t("connect.connect_server"), m::FONT_HEADING))
+            .child(label(tr_mark!("connect.server_address")))
             .child(widgets::text_field(&self.address, p, window, cx))
-            .child(label(tr_mark!("User name")))
+            .child(label(tr_mark!("connect.user_name")))
             .child(widgets::text_field(&self.user, p, window, cx))
-            .child(label(tr_mark!("Password")))
+            .child(label(tr_mark!("connect.password")))
             .child(widgets::text_field(&self.password, p, window, cx))
             .child(div().mt(px(8.0)).min_h(px(16.0)).text_size(px(m::FONT_SMALL)).text_color(color).child(status))
             .child(modal::button_row([ok.into_any_element(), cancel.into_any_element()]))
