@@ -166,7 +166,7 @@ fn delete_and_trash() {
     assert_eq!(out.errors[0].message, "No trash available");
 }
 
-/// A folder goes to the trash as one item with everything in it (`OP_TRASH` of the plugin API).
+/// A folder goes to the trash as one item with everything in it.
 #[test]
 fn trash_takes_folders_whole() {
     let (_d, src, _dst) = setup();
