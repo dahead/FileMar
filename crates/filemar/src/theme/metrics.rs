@@ -96,6 +96,8 @@ pub const TAB_MIN_WIDTH: f32 = 100.0;
 /// Below this width only the active tab shows its close button.
 pub const TAB_CLOSE_MIN_WIDTH: f32 = 96.0;
 pub const TAB_RADIUS: u8 = 8;
+/// Width of the bright bar along the left edge of the active tab.
+pub const TAB_ACTIVE_BAR: f32 = 3.0;
 /// Opacity of the group color behind an inactive member tab.
 pub const TAB_GROUP_TINT: f32 = 0.10;
 /// Opacity of the folder color behind an inactive tab outside groups.
