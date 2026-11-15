@@ -1,7 +1,12 @@
-//! Shells: what the platform layer detects ([`ShellInfo`]) and the command that changes a shell's folder
-//! (used when the shell follows the tab's folder).
+//! Shells: what the platform layer detects ([`ShellInfo`]), the user's own shells from the settings
+//! ([`CustomShell`]) and the command that changes a shell's folder (used when the shell follows the tab's folder).
 
-use std::path::PathBuf;
+use crate::copy_path::PathStyle;
+use serde::{Deserialize, Serialize};
+use std::path::{Path, PathBuf};
+
+/// Id prefix of the user's own shells (settings and session): `custom:` and the shell's name.
+pub const CUSTOM_ID: &str = "custom:";
 
 /// How a shell expects a `cd` command to be written.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -27,6 +32,58 @@ pub struct ShellInfo {
     pub program: PathBuf,
     pub args: Vec<String>,
     pub family: ShellFamily,
+}
+
+/// A shell the user added (Settings › Shell): any program with its arguments, e.g. `nu`, `ssh server`,
+/// `wsl -d Debian`.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct CustomShell {
+    pub name: String,
+    /// A full path or a program on the `PATH`.
+    pub program: String,
+    pub arguments: String,
+}
+
+impl CustomShell {
+    /// The shell to start (its name falls back to the program's); `None` without a program.
+    pub fn info(&self, style: PathStyle) -> Option<ShellInfo> {
+        let program = self.program.trim();
+        if program.is_empty() {
+            return None;
+        }
+        let name = match self.name.trim() {
+            "" => Path::new(program).file_stem().map_or(program, |s| s.to_str().unwrap_or(program)),
+            name => name,
+        };
+        Some(ShellInfo {
+            id: format!("{CUSTOM_ID}{name}"),
+            name: name.to_owned(),
+            program: PathBuf::from(program),
+            args: crate::custom_commands::split_args(&self.arguments, style),
+            family: family_of(program),
+        })
+    }
+}
+
+/// How filemar talks to a shell, from its program's name (`/usr/bin/fish`, `pwsh.exe`); `Other` when unknown.
+pub fn family_of(program: &str) -> ShellFamily {
+    let stem = Path::new(program).file_stem().and_then(|s| s.to_str()).unwrap_or_default().to_ascii_lowercase();
+    match stem.as_str() {
+        "fish" => ShellFamily::Fish,
+        "sh" | "bash" | "zsh" | "dash" | "ksh" | "mksh" | "oksh" | "yash" | "ash" | "busybox" => ShellFamily::Posix,
+        "pwsh" | "powershell" => ShellFamily::PowerShell,
+        "cmd" => ShellFamily::Cmd,
+        _ => ShellFamily::Other,
+    }
+}
+
+/// The detected shells followed by the user's own ones (those without a program are left out).
+pub fn with_custom(detected: &[ShellInfo], custom: &[CustomShell], style: PathStyle) -> Vec<ShellInfo> {
+    let mut all = Vec::with_capacity(detected.len() + custom.len());
+    all.extend_from_slice(detected);
+    all.extend(custom.iter().filter_map(|c| c.info(style)));
+    all
 }
 
 /// The input that makes a shell of `family` change to `path` (ending with Enter), or `None` for shells filemar
@@ -70,7 +127,23 @@ pub fn find<'a>(shells: &'a [ShellInfo], id: &str) -> Option<&'a ShellInfo> {
 
 #[cfg(test)]
 mod tests {
-    use super::{ShellFamily, cd_command};
+    use super::{CustomShell, PathStyle, ShellFamily, cd_command};
+
+    #[test]
+    fn a_custom_shell_gets_its_arguments_and_family() {
+        let custom = CustomShell { name: "".into(), program: "/usr/bin/fish".into(), arguments: "-l \"a b\"".into() };
+        let info = custom.info(PathStyle::Unix).unwrap();
+        assert_eq!(
+            (info.id.as_str(), info.name.as_str(), info.args, info.family),
+            ("custom:fish", "fish", vec!["-l".to_owned(), "a b".to_owned()], ShellFamily::Fish)
+        );
+    }
+
+    #[test]
+    fn a_custom_shell_without_program_is_left_out() {
+        let custom = CustomShell { name: "x".into(), program: " ".into(), arguments: String::new() };
+        assert!(super::with_custom(&[], &[custom], PathStyle::Unix).is_empty());
+    }
 
     const DRIVEN: [ShellFamily; 4] = [ShellFamily::Posix, ShellFamily::Fish, ShellFamily::PowerShell, ShellFamily::Cmd];
 

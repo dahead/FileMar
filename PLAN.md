@@ -232,7 +232,6 @@ one commit.
   everything it needs – navigation bar, command bar, filter box with chips, refresh button, list. The split view is
   reworked to use the same code as a tab (a tab's view without its tab in the tab bar), so the second list is a
   second tab view in code.
-- **x. Custom shell**: the settings have no way to add a custom shell (name, program, arguments); add it.
 - **y. Shell position from the main window**: a button in the shell pane's header (next to the shell tabs) switches
   the pane's position (click cycles, right click opens a menu), not only the settings.
 - **z. Search options**: Settings › Files and folders › Search box shows "recursive" (search subfolders too, the

@@ -1900,6 +1900,9 @@ msgstr ""
 msgid "prefs.add_label"
 msgstr ""
 
+msgid "prefs.add_shell"
+msgstr ""
+
 msgid "prefs.address_bar"
 msgstr ""
 
@@ -2291,6 +2294,12 @@ msgid "prefs.otherwise_alt_f10_shows"
 msgstr ""
 
 msgid "prefs.otherwise_every_start_runs"
+msgstr ""
+
+msgid "prefs.own_shells"
+msgstr ""
+
+msgid "prefs.own_shells_help"
 msgstr ""
 
 msgid "prefs.panes"

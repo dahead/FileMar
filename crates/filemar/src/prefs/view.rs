@@ -177,7 +177,10 @@ impl SettingsDialog {
                 sections::sections(r, s);
             }
             Page::Favorites => favorites::favorites(self, r, s, cx),
-            Page::Shell => files::shell(r, s, cx),
+            Page::Shell => {
+                files::shell(r, s, cx);
+                super::custom_shells::rows(self, r, s, window, cx);
+            }
             Page::Windows => pages::windows(r, s, cx),
             Page::Shortcuts => shortcuts::rows(self, r, s, window, cx),
             Page::Updates => updates::rows(r, s, self.update_host.clone(), self, window, cx),

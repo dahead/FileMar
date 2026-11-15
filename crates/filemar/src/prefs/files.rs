@@ -209,7 +209,7 @@ fn column_label(c: Column) -> &'static str {
 
 pub fn shell(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
     r.section(t("common.default_shell"));
-    let shells = Shared::get(cx).shells.get().cloned().unwrap_or_default();
+    let shells = Shared::get(cx).shell_list().unwrap_or_default();
     if shells.is_empty() {
         if r.visible(&[t("common.default_shell")]) {
             let p = r.p;

@@ -258,6 +258,8 @@ pub struct Settings {
     pub default_shell: String,
     pub terminal_below: bool,
     pub terminal_follows_folder: bool,
+    /// The user's own shells, offered after the detected ones.
+    pub custom_shells: Vec<crate::terminal::shell::CustomShell>,
 
     /// The user's own commands (Tools → Custom commands).
     pub custom_commands: Vec<crate::custom_commands::CustomCommand>,
@@ -320,6 +322,7 @@ impl Default for Settings {
             default_shell: String::new(),
             terminal_below: true,
             terminal_follows_folder: false,
+            custom_shells: Vec::new(),
             custom_commands: Vec::new(),
             folder_apps: Vec::new(),
             shortcuts: BTreeMap::new(),

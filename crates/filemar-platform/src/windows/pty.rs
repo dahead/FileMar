@@ -60,14 +60,45 @@ pub fn shells() -> Vec<ShellInfo> {
     candidates.into_iter().flatten().filter(|s| s.program.is_file()).collect()
 }
 
-/// Command line: the program quoted, then the arguments (none of ours need quoting).
+/// Command line: the program quoted, then the arguments, each quoted when it needs it (the user's own shells).
 fn command_line(shell: &ShellInfo) -> Vec<u16> {
     let mut line = format!("\"{}\"", shell.program.display());
     for arg in &shell.args {
         line.push(' ');
-        line.push_str(arg);
+        push_arg(&mut line, arg);
     }
     wide(line)
+}
+
+/// `arg` as the C runtime reads it back: as it is without spaces or quotes, else in quotes, with the backslashes
+/// before a quote (and before the closing quote) doubled and the quote escaped.
+fn push_arg(line: &mut String, arg: &str) {
+    if !arg.is_empty() && !arg.contains([' ', '\t', '"']) {
+        line.push_str(arg);
+        return;
+    }
+    let backslashes = |line: &mut String, n: usize| line.extend(std::iter::repeat_n('\\', n));
+    line.push('"');
+    let mut run = 0;
+    for c in arg.chars() {
+        match c {
+            '\\' => {
+                run += 1;
+                continue;
+            }
+            '"' => {
+                backslashes(line, run * 2 + 1);
+                line.push('"');
+            }
+            _ => {
+                backslashes(line, run);
+                line.push(c);
+            }
+        }
+        run = 0;
+    }
+    backslashes(line, run * 2);
+    line.push('"');
 }
 
 fn coord(size: PtySize) -> COORD {
@@ -215,5 +246,22 @@ impl PtyControl for ConPty {
 impl Drop for ConPty {
     fn drop(&mut self) {
         self.kill();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    fn quoted(arg: &str) -> String {
+        let mut line = String::new();
+        super::push_arg(&mut line, arg);
+        line
+    }
+
+    #[test]
+    fn arguments_are_quoted_only_when_needed() {
+        assert_eq!(
+            [quoted("-l"), quoted("a b"), quoted(r#"x"y"#), quoted(r"C:\a b\"), quoted("")],
+            ["-l", r#""a b""#, r#""x\"y""#, r#""C:\a b\\""#, r#""""#]
+        );
     }
 }

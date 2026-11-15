@@ -1900,6 +1900,9 @@ msgstr "Add folders and files with “Add to favorites” in their context menu.
 msgid "prefs.add_label"
 msgstr "Add:"
 
+msgid "prefs.add_shell"
+msgstr "Add shell"
+
 msgid "prefs.address_bar"
 msgstr "Address bar"
 
@@ -2292,6 +2295,12 @@ msgstr "Otherwise Alt or F10 shows it. Every function of filemar is in the menu 
 
 msgid "prefs.otherwise_every_start_runs"
 msgstr "Otherwise every start runs its own filemar. Takes effect after restarting filemar."
+
+msgid "prefs.own_shells"
+msgstr "Own shells"
+
+msgid "prefs.own_shells_help"
+msgstr "Any program as a shell, e.g. nu, ssh server or wsl -d Debian. They are offered after the installed shells."
 
 msgid "prefs.panes"
 msgstr "Panes"

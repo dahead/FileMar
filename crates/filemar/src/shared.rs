@@ -123,6 +123,14 @@ impl Shared {
         self.settings_saver.finish();
     }
 
+    /// The shells to choose from: the installed ones (default first) and the user's own from the settings; `None`
+    /// while the installed ones are still being looked for.
+    pub fn shell_list(&self) -> Option<Vec<ShellInfo>> {
+        let detected = self.shells.get()?;
+        let style = filemar_core::copy_path::PathStyle::native();
+        Some(filemar_core::terminal::shell::with_custom(detected, &self.settings.custom_shells, style))
+    }
+
     /// Records a visited folder for the recent folders list.
     pub fn visited(&mut self, folder: &std::path::Path) {
         let case = self.platform.path_case();

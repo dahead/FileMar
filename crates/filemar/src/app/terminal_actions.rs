@@ -328,7 +328,7 @@ impl Root {
             }
             MenuKind::Pill(index) => session_entries(index),
             MenuKind::Shells => {
-                let shells = Shared::get(cx).shells.get().cloned().unwrap_or_default();
+                let shells = Shared::get(cx).shell_list().unwrap_or_default();
                 let entity = cx.entity();
                 shells
                     .into_iter()
@@ -352,8 +352,8 @@ impl Root {
     /// The default shell as another user (Windows asks for the account; it opens in a console of its own).
     fn shell_as_other_user(&self, cx: &Context<Self>) {
         let shared = Shared::get(cx);
-        let Some(shells) = shared.shells.get() else { return };
-        let Some(shell) = filemar_core::terminal::shell::find(shells, &shared.settings.default_shell) else { return };
+        let Some(shells) = shared.shell_list() else { return };
+        let Some(shell) = filemar_core::terminal::shell::find(&shells, &shared.settings.default_shell) else { return };
         let (platform, exe) = (shared.platform, shell.program.clone());
         let _ = std::thread::Builder::new().name("run-as-user".into()).spawn(move || {
             if let Err(e) = platform.run_as_user(&exe) {

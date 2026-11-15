@@ -23,8 +23,9 @@ impl Root {
     /// other detected shells. `None` while the shells are not known yet.
     pub(super) fn new_shell_submenu(&self, as_tab: bool, cx: &mut Context<Self>) -> Option<MenuEntry> {
         let shared = Shared::get(cx);
-        let shells = shared.shells.get().filter(|s| !s.is_empty())?;
-        let default = filemar_core::terminal::shell::find(shells, &shared.settings.default_shell).map(|s| s.id.clone());
+        let shells = shared.shell_list().filter(|s| !s.is_empty())?;
+        let default =
+            filemar_core::terminal::shell::find(&shells, &shared.settings.default_shell).map(|s| s.id.clone());
         let command = Command::get(if as_tab { Cmd::NewShellTab } else { Cmd::NewShell });
         let entity = cx.entity();
         let entry = |shell: &filemar_core::terminal::shell::ShellInfo| {
@@ -47,8 +48,9 @@ impl Root {
     /// "Default shell ▸": the shell "New shell" starts.
     fn default_shell_menu(&self, cx: &mut Context<Self>) -> Vec<MenuEntry> {
         let shared = Shared::get(cx);
-        let Some(shells) = shared.shells.get().filter(|s| !s.is_empty()) else { return Vec::new() };
-        let default = filemar_core::terminal::shell::find(shells, &shared.settings.default_shell).map(|s| s.id.clone());
+        let Some(shells) = shared.shell_list().filter(|s| !s.is_empty()) else { return Vec::new() };
+        let default =
+            filemar_core::terminal::shell::find(&shells, &shared.settings.default_shell).map(|s| s.id.clone());
         let entries = shells
             .iter()
             .map(|shell| {

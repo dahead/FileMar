@@ -7,6 +7,7 @@ mod about;
 mod autostart;
 mod backup;
 mod custom;
+mod custom_shells;
 mod dates;
 mod favorites;
 mod files;
@@ -115,6 +116,7 @@ pub struct SettingsDialog {
     groups: groups::GroupsPage,
     custom: custom::CustomPage,
     folder_apps: folder_apps::FolderAppsPage,
+    custom_shells: custom_shells::CustomShellsPage,
     backup: backup::Backup,
     favorites: favorites::FavoritesPage,
     /// The pattern field of a custom date format (created when first shown).
@@ -206,6 +208,7 @@ impl SettingsDialog {
             groups: Default::default(),
             custom: Default::default(),
             folder_apps: Default::default(),
+            custom_shells: Default::default(),
             backup: Default::default(),
             favorites: Default::default(),
             date_pattern: None,
