@@ -1,0 +1,12 @@
+//! The 3D landscape view (`ViewMode::Landscape`), UI-free: in the spirit of SGI's File System Navigator, the
+//! shown folder is a platform with its files as blocks on it and its subfolders as platforms behind it.
+//! [`scene`] lays the landscape out, [`scan`] reads the subfolders on a worker, [`camera`] and [`project`] turn it
+//! into screen polygons (no matrices, no allocation), [`view`] picks what one frame paints.
+
+pub mod camera;
+pub mod class;
+pub mod math;
+pub mod project;
+pub mod scan;
+pub mod scene;
+pub mod view;

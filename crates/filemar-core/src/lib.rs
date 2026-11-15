@@ -26,6 +26,7 @@ pub mod naming;
 pub mod paths;
 pub mod places;
 pub mod rename;
+pub mod scape;
 pub mod search;
 pub mod session;
 pub mod settings;
