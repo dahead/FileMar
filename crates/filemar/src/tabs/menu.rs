@@ -25,7 +25,7 @@ pub enum TabCmd {
     /// Pin (`true`) or unpin tab `TabId`.
     Pin(TabId, bool),
     Refresh(TabId),
-    /// New tab at the end, showing the active tab's folder; the address bar gets the focus.
+    /// New tab showing the active tab's folder in the default view; the address bar gets the focus.
     NewTab,
     ReopenClosed,
     MoveToNewWindow(TabId),
@@ -130,7 +130,8 @@ pub fn apply(tabs: &mut Tabs, cmd: TabCmd, out: &mut Vec<BarAction>) {
             // Where the setting says; next to the current tab it joins the current tab's group.
             let active = tabs.active_tab();
             let (path, group) = (active.path.clone(), active.group.clone());
-            tabs.open(path, None, group, true);
+            let new = tabs.open(path, None, group, true);
+            tabs.tabs[new].default_view = true;
             out.push(BarAction::FocusAddress);
         }
         TabCmd::ReopenClosed => tabs.reopen_closed(),
@@ -171,7 +172,8 @@ pub fn apply(tabs: &mut Tabs, cmd: TabCmd, out: &mut Vec<BarAction>) {
         TabCmd::Recolor(g, color) => tabs.recolor_group(&g, color),
         TabCmd::NewTabInGroup(g) => {
             let path = tabs.active_tab().path.clone();
-            tabs.new_tab_in_group(&g, path);
+            let new = tabs.new_tab_in_group(&g, path);
+            tabs.tabs[new].default_view = true;
             out.push(BarAction::FocusAddress);
         }
         TabCmd::Ungroup(g) => tabs.ungroup(&g),

@@ -295,6 +295,12 @@ impl FileList {
         cx.notify();
     }
 
+    /// A new tab starts in the default view from the settings, also in a folder with a view of its own.
+    pub fn use_default_view(&mut self, cx: &mut Context<Self>) {
+        self.mode = Shared::get(cx).settings.default_view;
+        cx.notify();
+    }
+
     /// One zoom step of the current view (`true` = larger icons and rows); saved in the settings. In the landscape
     /// the camera moves forward or back instead.
     pub fn zoom(&mut self, larger: bool, cx: &mut Context<Self>) {

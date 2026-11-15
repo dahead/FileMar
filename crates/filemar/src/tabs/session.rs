@@ -26,6 +26,7 @@ pub fn tab_from_state(state: TabState) -> Tab {
         group: state.group_id.clone(),
         pinned: state.pinned,
         view: state.view,
+        default_view: false,
         list: None,
         pending_select: None,
         saved: TabState { history: Default::default(), ..state },

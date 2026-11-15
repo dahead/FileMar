@@ -237,9 +237,9 @@ impl Tabs {
         self.normalize();
     }
 
-    /// Opens a new tab for `path` at the end of group `id` and shows it.
-    pub fn new_tab_in_group(&mut self, id: &str, path: std::path::PathBuf) {
+    /// Opens a new tab for `path` at the end of group `id` and shows it; returns its index.
+    pub fn new_tab_in_group(&mut self, id: &str, path: std::path::PathBuf) -> usize {
         let at = self.group_end(id);
-        self.open(path, Some(at), Some(id.to_owned()), true);
+        self.open(path, Some(at), Some(id.to_owned()), true)
     }
 }

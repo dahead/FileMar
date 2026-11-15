@@ -244,3 +244,12 @@ fn a_given_place_wins_over_the_setting() {
     let mut tabs = with_pinned(filemar_core::settings::NewTabPosition::Right);
     assert_eq!(tabs.open(PathBuf::from("/new"), Some(3), None, false), 3);
 }
+
+#[test]
+fn new_tab_starts_in_the_default_view_but_a_duplicate_does_not() {
+    let mut tabs = with_pinned(filemar_core::settings::NewTabPosition::Right);
+    super::menu::apply(&mut tabs, super::menu::TabCmd::NewTab, &mut Vec::new());
+    let id = tabs.tabs[1].id;
+    super::menu::apply(&mut tabs, super::menu::TabCmd::Duplicate(id), &mut Vec::new());
+    assert_eq!((tabs.tabs[5].default_view, tabs.tabs[2].default_view), (true, false));
+}

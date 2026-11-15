@@ -242,8 +242,6 @@ one commit.
 - **z. Search options**: Settings › Files and folders › Search box shows "recursive" (search subfolders too, the
   default) as a checkbox, not a combo box; the search box itself gets a toggle button inside its edit field for it.
   New option: show search results in the current tab (default) or in a new tab.
-- **aa. Default view not respected (bug)**: a new tab opens in the current tab's view instead of the default view
-  from the settings.
 - **ab. Address bar style**: new Appearance option – breadcrumbs with folder drop-downs (default, as today) or a
   classic address bar with the path as text.
 - **ac. Confirm before deleting permanently**: deleting to the recycle bin / trash never asks (no option). Deleting

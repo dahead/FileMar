@@ -51,6 +51,8 @@ pub struct Tab {
     pub pinned: bool,
     /// View from the restored session, used when the list is created.
     pub view: Option<ViewMode>,
+    /// Opened by New tab: starts in the default view from the settings, also in a folder with a view of its own.
+    pub default_view: bool,
     pub list: Option<Entity<FileList>>,
     /// Embedded shells of the tab (`terminal::tab`).
     pub terms: crate::terminal::tab::TabTerminals,
@@ -70,6 +72,7 @@ impl Tab {
             group: None,
             pinned: false,
             view: None,
+            default_view: false,
             list: None,
             pending_select: None,
             saved: TabState::default(),
