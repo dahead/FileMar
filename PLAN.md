@@ -289,7 +289,7 @@ needs it.
   tar.gz, tar.xz, tar.zst with levels 0–9 and byte progress; Compress, Extract and links as tasks with undo; undo of
   attribute changes (`Platform::attributes`); restore from and empty the trash as tasks.
 - [ ] `75c2719` tar.xz caps its dictionary at the input size; German entry of the folder tree's "… {} more".
-- [ ] `9f4ebe7` Linux reports mounted discs (udf / iso9660, `/dev/sr*`) as optical drives.
+- [x] `9f4ebe7` Linux reports mounted discs (udf / iso9660, `/dev/sr*`) as optical drives.
 - [ ] `fa8fd47` Files dragged in from other programs are copied unless Shift is held.
 - [ ] `6aabd12` Real folders with an archive ending (`backup.zip/`) are writable, take drops and are watched.
 - [ ] `a6ac9f1` Preview, hashes and thumbnails refuse named pipes and devices.
