@@ -211,6 +211,8 @@ pub struct FileList {
 struct FolderColorMap {
     inherited: Option<Rgb>,
     items: HashMap<u32, Rgb>,
+    /// [`filemar_core::folder_colors::FolderColors::version`] these colors were taken from.
+    version: u64,
 }
 
 impl FileList {
@@ -343,7 +345,7 @@ impl FileList {
         self.loader.is_some() || self.unloaded.is_some()
     }
 
-    /// Follows settings changed elsewhere (menu, other windows): hidden items. The sort order is the list's own
+    /// Follows settings changed elsewhere (menu, other windows): hidden items, grouping, folder colors. The sort order is the list's own
     /// (per tab, like FileMan); the settings only hold the order new tabs start with.
     fn sync_settings(&mut self, cx: &mut Context<Self>) {
         let s = &Shared::get(cx).settings;
@@ -352,6 +354,11 @@ impl FileList {
             self.show_hidden = show_hidden;
             self.group_by = group_by;
             self.rebuild_view();
+        }
+        // A folder was colored (here, in the navigation pane, a tab or another window): its subfolders shown here
+        // take the color at once.
+        if s.folder_colors.version() != self.colors.version {
+            self.update_colors(cx);
         }
     }
 
@@ -423,7 +430,7 @@ impl FileList {
 
     fn update_colors(&mut self, cx: &Context<Self>) {
         let colors = &Shared::get(cx).settings.folder_colors;
-        self.colors = FolderColorMap::default();
+        self.colors = FolderColorMap { version: colors.version(), ..FolderColorMap::default() };
         if colors.is_empty() {
             return;
         }
@@ -458,12 +465,5 @@ impl FileList {
         let cloud = locations.iter().any(|l| l.group == LocationGroup::Cloud && case.is_under(&self.folder, &l.path));
         self.cloud = Some(cloud);
         cloud
-    }
-
-    /// Number of shown items and the first `n` of them (name, is folder) in display order, for the tab preview.
-    pub fn preview_items(&self, n: usize) -> (usize, impl Iterator<Item = (&str, bool)>) {
-        let items =
-            self.view.iter().take(n).map(|&i| (self.listing.name(i as usize), self.listing.item(i as usize).is_dir()));
-        (self.view.len(), items)
     }
 }

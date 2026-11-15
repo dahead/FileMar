@@ -258,6 +258,9 @@ impl Root {
         if let Some(on) = self.command_checked(cmd, window, cx) {
             entry = entry.checked(on);
         }
+        if let Some(color) = cmd.folder_color() {
+            entry = entry.dot(crate::tabs::menu::rgb(color));
+        }
         entry
     }
 }

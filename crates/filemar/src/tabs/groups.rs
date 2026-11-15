@@ -1,5 +1,6 @@
 //! Tab group operations: create, add, remove, ungroup, close, collapse, rename, recolor. Members of a group always
-//! stand together; adding a tab moves it to the end of its new group, removing moves it right behind the group.
+//! stand together; a tab added to a group moves as little as that allows (not at all for a group without tabs),
+//! removing moves it right behind the group.
 //! A group outlives its tabs; only "Ungroup" (for a group without tabs: "Delete group") and "Close group" end it.
 
 use super::{Group, Tabs};
@@ -90,25 +91,62 @@ impl Tabs {
         Some(id)
     }
 
-    /// Moves tab `index` to the end of group `id`.
+    /// Puts tab `index` into group `id`. The tab stays where it is when the group has no tabs (the group comes to
+    /// it); next to a group with tabs it joins at the group's nearer end, since members stand together. A tab
+    /// leaving another group first steps right behind that group, a pinned tab right behind the pinned tabs.
     pub fn add_to_group(&mut self, index: usize, id: &str) {
-        if index >= self.tabs.len() || self.group(id).is_none() {
+        let Some(tab) = self.tabs.get(index) else { return };
+        if self.group(id).is_none() || tab.group.as_deref() == Some(id) {
             return;
         }
-        let tab_id = self.tabs[index].id;
-        self.tabs[index].group = None;
-        self.tabs[index].pinned = false;
+        let tab_id = tab.id;
+        self.set_pinned(index, false);
+        if let Some(i) = self.position_of(tab_id) {
+            self.remove_from_group(i);
+        }
+        let Some(index) = self.position_of(tab_id) else { return };
         let span = self.group_span(id);
-        let end = match self.group(id) {
-            Some(group) if span.is_empty() => self.empty_slot(group),
-            _ => span.end,
-        };
-        self.move_tabs(&[tab_id], if end > index { end - 1 } else { end });
+        if !span.is_empty() {
+            // `move_tabs` counts without the moved tab: in front of the group is one less when coming from the left.
+            self.move_tabs(&[tab_id], if index < span.start { span.start - 1 } else { span.end });
+        }
         if let Some(i) = self.position_of(tab_id) {
             self.tabs[i].group = Some(id.to_owned());
         }
         self.normalize();
         self.changed = true;
+    }
+
+    /// Opens `paths` as new tabs in the background at the end of group `id`, or (`None`) in a new group right
+    /// behind the active tab (behind its group, if it has one). Returns the group's id.
+    pub fn open_in_group(&mut self, paths: &[std::path::PathBuf], id: Option<&str>) -> Option<String> {
+        if paths.is_empty() {
+            return None;
+        }
+        let id = match id {
+            Some(id) => self.group(id)?.id.clone(),
+            None => {
+                let id = self.push_group();
+                let active = self.active_tab();
+                let behind = active.group.as_deref().map_or(self.active + 1, |g| self.group_span(g).end);
+                self.set_empty_slot(&id, behind);
+                id
+            }
+        };
+        for path in paths {
+            let at = self.group_end(&id);
+            self.open(path.clone(), Some(at), Some(id.clone()), false);
+        }
+        Some(id)
+    }
+
+    /// Where a new tab of group `id` opens: behind its last tab, or where a group without tabs stands.
+    fn group_end(&self, id: &str) -> usize {
+        let span = self.group_span(id);
+        match self.group(id) {
+            Some(group) if span.is_empty() => self.empty_slot(group),
+            _ => span.end,
+        }
     }
 
     /// Takes tab `index` out of its group and puts it right behind the group.
@@ -201,11 +239,7 @@ impl Tabs {
 
     /// Opens a new tab for `path` at the end of group `id` and shows it.
     pub fn new_tab_in_group(&mut self, id: &str, path: std::path::PathBuf) {
-        let span = self.group_span(id);
-        let at = match self.group(id) {
-            Some(group) if span.is_empty() => self.empty_slot(group),
-            _ => span.end,
-        };
+        let at = self.group_end(id);
         self.open(path, Some(at), Some(id.to_owned()), true);
     }
 }

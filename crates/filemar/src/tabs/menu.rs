@@ -52,6 +52,9 @@ pub enum TabCmd {
     MoveGroup(String, bool),
     /// Folder color of tab `TabId`'s folder (`None` removes it).
     FolderColor(TabId, Option<Rgb>),
+    /// Open these folders as new tabs in the background in group `Some(id)`, or in a new group whose name is asked
+    /// for (folder context menus).
+    OpenInGroup(Vec<std::path::PathBuf>, Option<String>),
 }
 
 /// What the tab bar asks of its window.
@@ -192,6 +195,14 @@ pub fn apply(tabs: &mut Tabs, cmd: TabCmd, out: &mut Vec<BarAction>) {
         TabCmd::NewGroup => {
             tabs.new_empty_group();
         }
+        TabCmd::OpenInGroup(paths, group) => {
+            let new = group.is_none();
+            if let Some(group) = tabs.open_in_group(&paths, group.as_deref())
+                && new
+            {
+                out.push(BarAction::NameGroup { group, new: true });
+            }
+        }
     }
 }
 
@@ -280,7 +291,8 @@ pub fn tab_menu(tabs: &Tabs, i: usize, others: &OtherWindows, send: &Send, secon
     if !others_groups.is_empty() {
         entries.push(MenuEntry::Submenu { label: t("Add tab to group").into(), entries: others_groups });
     }
-    if own.is_some() {
+    if let Some(group) = own {
+        entries.push(item(send, tr_mark!("Rename group …"), None, true, TabCmd::StartRename(group)));
         entries.push(item(send, tr_mark!("Remove from group"), None, true, TabCmd::RemoveFromGroup(id)));
     }
     entries.push(MenuEntry::Separator);
@@ -364,6 +376,27 @@ fn folder_color_menu(id: TabId, send: &Send) -> MenuEntry {
     entries.push(MenuEntry::Separator);
     entries.push(item(send, tr_mark!("No color"), None, true, TabCmd::FolderColor(id, None)));
     MenuEntry::Submenu { label: t("Folder color").into(), entries }
+}
+
+/// "Tabs ▸" of a folder's context menu: `entries` (the menu's own "Open in new tab", "Open in new tab group"), then
+/// "Open in tab group ▸" with every group of the window, in bar order, that opens `paths` in it.
+pub fn folder_tabs_menu(
+    tabs: &Tabs,
+    paths: &[std::path::PathBuf],
+    mut entries: Vec<MenuEntry>,
+    send: &Send,
+) -> MenuEntry {
+    let groups: Vec<MenuEntry> = (tabs.group_order().iter().filter_map(|id| tabs.group(id)))
+        .map(|g| {
+            let cmd = TabCmd::OpenInGroup(paths.to_vec(), Some(g.id.clone()));
+            let send = send.clone();
+            MenuEntry::item(group_label(&g.name), move |window, cx| send(cmd.clone(), window, cx)).dot(rgb(g.color))
+        })
+        .collect();
+    if !groups.is_empty() {
+        entries.push(MenuEntry::Submenu { label: t("Open in tab group").into(), entries: groups });
+    }
+    MenuEntry::Submenu { label: t("Tabs").into(), entries }
 }
 
 /// "Work", or "Unnamed group" for a group without a name.

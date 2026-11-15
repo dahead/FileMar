@@ -1207,9 +1207,6 @@ msgstr "Liste"
 msgid "List all tabs"
 msgstr "Alle Tabs auflisten"
 
-msgid "Loading …"
-msgstr "Wird geladen …"
-
 msgid "Location"
 msgstr "Ort"
 
@@ -1543,9 +1540,6 @@ msgstr "Nicht im Papierkorb gefunden"
 msgid "Not in the trash"
 msgstr "Nicht im Papierkorb"
 
-msgid "Not opened yet"
-msgstr "Noch nicht geöffnet"
-
 msgid "Not reachable"
 msgstr "Nicht erreichbar"
 
@@ -1606,11 +1600,17 @@ msgstr "In filemar öffnen"
 msgid "Open in new tab"
 msgstr "In neuem Tab öffnen"
 
+msgid "Open in new tab group"
+msgstr "In neuer Tab-Gruppe öffnen"
+
 msgid "Open in new window"
 msgstr "In neuem Fenster öffnen"
 
 msgid "Open in system file manager"
 msgstr "Im Dateimanager des Systems öffnen"
+
+msgid "Open in tab group"
+msgstr "In Tab-Gruppe öffnen"
 
 msgid "Open in terminal"
 msgstr "Im Terminal öffnen"
@@ -1797,9 +1797,6 @@ msgstr "Angeheftet"
 
 msgid "Pinned folders"
 msgstr "Angeheftete Ordner"
-
-msgid "Pinned tab"
-msgstr "Angehefteter Tab"
 
 msgid "Place"
 msgstr "Position"
@@ -3079,9 +3076,6 @@ msgstr "„{}“ gelöscht."
 
 msgid "“{}” does not apply to the selection."
 msgstr "„{}“ passt nicht zur Auswahl."
-
-msgid "… and {} more"
-msgstr "… und {} weitere"
 
 msgid "… {} more"
 msgstr "… {} weitere"

@@ -11,7 +11,7 @@ use crate::shared::Shared;
 use crate::tabs::bar::{self, Item, Kind, Strip};
 use crate::tabs::drag::Pending;
 use crate::tabs::menu::{TabCmd, group_label};
-use crate::tabs::{hover, list_menu, paint};
+use crate::tabs::{list_menu, paint};
 use crate::theme::{Palette, metrics as m};
 use crate::widgets::Tooltip;
 use crate::windows::Windows;
@@ -241,17 +241,16 @@ impl Root {
                 }),
             )
             .children(close);
-        // No preview card over a drag or an open menu.
+        // The tooltip is the tab's full path; none over a drag or an open menu.
         if !dragging && self.menu.is_none() && !cx.has_active_drag() {
-            // Built when shown: a card for every tab on every render cost a dozen strings per tab.
+            // Built when shown, not on every render of every tab.
             let root = cx.weak_entity();
-            el = el.tooltip(move |_, cx| {
-                let card = root.upgrade().and_then(|root| {
-                    let root = root.read(cx);
-                    let tab = root.tabs.tabs.iter().find(|t| t.id == id)?;
-                    Some(hover::card(&root.tabs, tab, cx))
+            el = el.tooltip(move |window, cx| {
+                let path = root.upgrade().and_then(|root| {
+                    let tab = root.read(cx).tabs.tabs.iter().find(|t| t.id == id)?;
+                    Some(tab.path.to_string_lossy().into_owned())
                 });
-                card.unwrap_or_default().into_view(cx)
+                Tooltip::text(path.unwrap_or_default())(window, cx)
             });
         }
         // Files dropped on a tab go into its folder; hovering it a moment during a file drag shows it.

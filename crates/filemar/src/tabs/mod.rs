@@ -9,10 +9,11 @@ pub mod bar;
 pub mod drag;
 #[cfg(test)]
 mod empty_group_tests;
+#[cfg(test)]
+mod group_add_tests;
 pub mod group_name;
 mod group_place;
 pub mod groups;
-pub mod hover;
 pub mod list_menu;
 pub mod menu;
 pub mod paint;
@@ -94,7 +95,7 @@ impl Tab {
             && !filemar_core::virtual_folder::is_trash(&self.path)
     }
 
-    /// The title next to the full path (hover card, command palette): [`Self::title`] but the folder name where
+    /// The title next to the full path (command palette): [`Self::title`] but the folder name where
     /// that is the path.
     pub fn short_title(&self, cx: &App) -> Cow<'_, str> {
         if self.shows_full_path(cx) { self.folder_title() } else { self.title(cx) }

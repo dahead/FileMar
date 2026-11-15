@@ -51,14 +51,6 @@ fn a_new_tab_in_an_empty_group_opens_where_its_chip_stands() {
 }
 
 #[test]
-fn a_tab_added_to_an_empty_group_moves_to_its_chip() {
-    let mut tabs = with_empty_b();
-    tabs.add_to_group(0, "b");
-    let order: Vec<_> = tabs.tabs.iter().map(|t| t.group.clone().unwrap_or_default()).collect();
-    assert_eq!(order, ["a", "b", ""]);
-}
-
-#[test]
 fn deleting_an_empty_group_removes_it() {
     let mut tabs = with_empty_b();
     apply(&mut tabs, TabCmd::Ungroup("b".into()), &mut Vec::new());

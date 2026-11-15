@@ -7,6 +7,7 @@ use super::Root;
 use crate::commands::{Cmd, Command};
 use crate::shared::Shared;
 use crate::sidebar::{Row, Section, SideAction};
+use crate::tabs::menu::TabCmd;
 use crate::widgets::menu::MenuEntry;
 use filemar_core::copy_path::{PathFormat, PathStyle, format_paths};
 use filemar_core::file_ops::OpKind;
@@ -116,8 +117,8 @@ impl Root {
             .bold()
         };
         m.push(0, open);
-        m.action(0, Command::get(Cmd::OpenInNewTab).text(), SideAction::GoNewTab(path.clone()));
         m.action(0, Command::get(Cmd::OpenInNewWindow).text(), SideAction::NewWindow(path.clone()));
+        m.push(0, self.tabs_submenu(&m.root, path));
         if self.expandable(row) {
             let open = self.chrome.sidebar.tree.is_expanded(row.section, path);
             let (section, tree_path) = (row.section, path.clone());
@@ -175,6 +176,32 @@ impl Root {
     }
 }
 
+impl Root {
+    /// "Tabs ▸" for the row's folder: new tab, new tab group, one of the window's groups.
+    fn tabs_submenu(&self, root: &WeakEntity<Root>, path: &Path) -> MenuEntry {
+        let paths = vec![path.to_path_buf()];
+        let send: crate::tabs::menu::Send = {
+            let root = root.clone();
+            std::rc::Rc::new(move |cmd, window, cx| {
+                let _ = root.update(cx, |root, cx| root.tab_cmd(cmd, window, cx));
+            })
+        };
+        let new_tab = {
+            let (root, path) = (root.clone(), path.to_path_buf());
+            MenuEntry::item(Command::get(Cmd::OpenInNewTab).text(), move |window, cx| {
+                let _ = root.update(cx, |root, cx| root.side_action(SideAction::GoNewTab(path.clone()), window, cx));
+            })
+        };
+        let new_group = {
+            let (send, cmd) = (send.clone(), TabCmd::OpenInGroup(paths.clone(), None));
+            MenuEntry::item(Command::get(Cmd::OpenInNewTabGroup).text(), move |window, cx| {
+                send(cmd.clone(), window, cx)
+            })
+        };
+        crate::tabs::menu::folder_tabs_menu(&self.tabs, &paths, vec![new_tab, new_group], &send)
+    }
+}
+
 /// Cut (when `movable`), Copy, Paste into (folders), Copy path and Copy path as.
 fn clipboard_entries(m: &mut Entries, path: &Path, folder: bool, movable: bool) {
     let paths = vec![path.to_path_buf()];
@@ -226,13 +253,17 @@ fn color_submenu(root: &WeakEntity<Root>, path: &Path) -> MenuEntry {
         .map(|(label, color)| {
             let path: PathBuf = path.to_path_buf();
             let root = root.clone();
-            MenuEntry::item(label, move |_, cx| {
+            let entry = MenuEntry::item(label, move |_, cx| {
                 cx.update_global::<Shared, _>(|s, _| {
                     s.settings.folder_colors.set(&path, color);
                     s.save_settings();
                 });
                 let _ = root.update(cx, |_, cx| cx.notify());
-            })
+            });
+            match color {
+                Some(c) => entry.dot(crate::tabs::menu::rgb(c)),
+                None => entry,
+            }
         })
         .collect();
     MenuEntry::Submenu { label: t("Folder color").into(), entries }

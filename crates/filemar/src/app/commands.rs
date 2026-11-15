@@ -56,6 +56,10 @@ impl Root {
                 let path = self.tabs.active_tab().path.clone();
                 self.open_new_window(&path, cx);
             }
+            Cmd::OpenInNewTabGroup => {
+                let folders = list.map(|l| l.read(cx).selected_folder_paths()).unwrap_or_default();
+                self.tab_cmd(TabCmd::OpenInGroup(folders, None), window, cx);
+            }
             Cmd::OpenInNewWindow => {
                 // The selected folders each in a new window, else the shown folder.
                 let mut folders = list.map(|l| l.read(cx).selected_folder_paths()).unwrap_or_default();
@@ -212,6 +216,7 @@ impl Root {
             Cmd::CloseTabsToRight => TabCmd::CloseRight(active_id),
             Cmd::AddTabToNewGroup => TabCmd::AddToNewGroup(active_id),
             Cmd::RemoveTabFromGroup => TabCmd::RemoveFromGroup(active_id),
+            Cmd::RenameTabGroup => TabCmd::StartRename(self.tabs.active_tab().group.clone()?),
             _ => return None,
         })
     }

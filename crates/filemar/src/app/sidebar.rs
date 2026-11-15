@@ -175,7 +175,9 @@ impl Root {
         window: &Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let color = if row.file { None } else { Shared::get(cx).settings.folder_colors.get(&row.path) };
+        // Like the list and the tabs: a subfolder shows the color of its nearest colored ancestor.
+        let colors = &Shared::get(cx).settings.folder_colors;
+        let color = if row.file || colors.is_empty() { None } else { colors.inherited(&row.path) };
         let cached =
             if row.file { cached_file_icon(&row.path, window, cx) } else { cached_folder_icon(color, window, cx) };
         let folder = color.map(crate::tabs::menu::rgb);

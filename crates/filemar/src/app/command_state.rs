@@ -33,7 +33,7 @@ impl Root {
             Cmd::Forward => !tab.history.forward.is_empty(),
             Cmd::ParentFolder => filemar_core::virtual_folder::parent(&tab.path, true).is_some(),
             Cmd::ReopenClosedTab => self.tabs.can_reopen(),
-            Cmd::RemoveTabFromGroup => tab.group.is_some(),
+            Cmd::RemoveTabFromGroup | Cmd::RenameTabGroup => tab.group.is_some(),
             Cmd::ReopenClosedWindow => !Shared::get(cx).session.closed_windows.is_empty(),
             Cmd::MoveTabToNewWindow | Cmd::CloseOtherTabs => n > 1,
             Cmd::CloseTabsToRight => self.tabs.active + 1 < n,

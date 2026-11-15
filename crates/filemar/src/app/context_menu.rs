@@ -43,6 +43,9 @@ impl MenuBuilder<'_> {
         {
             entry = entry.checked(true);
         }
+        if let Some(color) = cmd.folder_color() {
+            entry = entry.dot(crate::tabs::menu::rgb(color));
+        }
         entry
     }
 
@@ -177,7 +180,7 @@ impl Root {
             Cmd::CopyToSecondList => self.second_list_folder(cx).is_some() && list.has_selection(),
             Cmd::MoveToSecondList => self.second_list_folder(cx).is_some() && list.has_selection() && !read_only,
             Cmd::PasteIntoFolder => self.selected_single_folder(cx).is_some(),
-            Cmd::OpenInNewTab => list.selected_folders() > 0,
+            Cmd::OpenInNewTab | Cmd::OpenInNewTabGroup => list.selected_folders() > 0,
             Cmd::FolderColor(_) => list.selected_folders() > 0,
             _ => true,
         }
@@ -205,8 +208,8 @@ impl MenuBuilder<'_> {
             self.entries.push(entry);
         }
         if folders > 0 {
-            self.entry(0, Cmd::OpenInNewTab);
             self.entry(0, Cmd::OpenInNewWindow);
+            self.tabs_submenu(0);
         }
         match open_with {
             Some(submenu) if Command::get(Cmd::OpenWith).shown() => self.push(0, submenu),
@@ -286,6 +289,19 @@ impl MenuBuilder<'_> {
                 shared.network.connect(shared.platform, path.clone(), None);
             }),
         };
+        self.push(group, entry);
+    }
+
+    /// "Tabs ▸" for the selected folders: new tab, new tab group, one of the window's groups.
+    fn tabs_submenu(&mut self, group: u8) {
+        let Some(list) = self.root.active_list() else { return };
+        let paths = list.read(self.cx).selected_folder_paths();
+        let own = [Cmd::OpenInNewTab, Cmd::OpenInNewTabGroup].map(Command::get);
+        let entries = own.iter().filter(|c| c.shown()).map(|c| self.command_entry(c)).collect();
+        let entity = self.entity.clone();
+        let send: crate::tabs::menu::Send =
+            std::rc::Rc::new(move |cmd, window, cx| entity.update(cx, |root, cx| root.tab_cmd(cmd, window, cx)));
+        let entry = crate::tabs::menu::folder_tabs_menu(&self.root.tabs, &paths, entries, &send);
         self.push(group, entry);
     }
 

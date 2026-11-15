@@ -24,6 +24,8 @@ pub enum Cmd {
     NewTextDocument,
     Open,
     OpenInNewTab,
+    /// The selected folders as new tabs in a new tab group (its name is asked for).
+    OpenInNewTabGroup,
     /// The selected folders (or the shown one) in new windows.
     OpenInNewWindow,
     /// A search result's folder with the item selected.
@@ -143,6 +145,8 @@ pub enum Cmd {
     CloseTabsToRight,
     AddTabToNewGroup,
     RemoveTabFromGroup,
+    /// Name and color of the active tab's group.
+    RenameTabGroup,
     // Shell
     ToggleShell,
     NewShell,
@@ -210,6 +214,18 @@ pub fn set_platform(platform: &dyn filemar_platform::Platform) {
 
 /// [`Cmd::FolderColor`] value that removes the color.
 pub const NO_FOLDER_COLOR: u8 = u8::MAX;
+
+impl Cmd {
+    /// The color a [`Cmd::FolderColor`] command gives (menus show it as a dot); `None` for every other command.
+    pub fn folder_color(self) -> Option<filemar_core::folder_colors::Rgb> {
+        match self {
+            Cmd::FolderColor(i) if i != NO_FOLDER_COLOR => {
+                filemar_core::folder_colors::PALETTE.get(i as usize).map(|(_, c)| *c)
+            }
+            _ => None,
+        }
+    }
+}
 
 /// Top-level menus of the menu bar, in order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

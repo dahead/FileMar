@@ -157,7 +157,7 @@ impl Root {
             Cmd::Open | Cmd::Copy => l.has_selection(),
             Cmd::SelectDifferences => l.is_comparing(),
             Cmd::CopyHash => l.selected_files() > 0 && !ro,
-            Cmd::OpenInNewTab => l.selected_folders() > 0,
+            Cmd::OpenInNewTab | Cmd::OpenInNewTabGroup => l.selected_folders() > 0,
             Cmd::OpenFileLocation => l.can_open_location(),
             Cmd::OpenLinkTarget => l.selected_link(),
             Cmd::AddToFavorites | Cmd::RemoveFromFavorites => {

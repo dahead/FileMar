@@ -93,8 +93,8 @@ impl Root {
         cx.notify();
     }
 
-    /// Goes to a typed path; a file's folder is shown with the file selected. Whether it is a file is found out on a
-    /// worker (the path may be on a slow drive).
+    /// Goes to a typed (or pasted) path; for a file its folder is shown with the file selected, and the file opens,
+    /// like in Explorer. Whether it is a file is found out on a worker (the path may be on a slow drive).
     fn go_typed(&mut self, second: bool, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
         let (tx, rx) = futures::channel::oneshot::channel();
         let probe = path.clone();
@@ -111,7 +111,13 @@ impl Root {
                         _ => root.active_list(),
                     };
                     if let Some(list) = list {
-                        list.update(cx, |l, _| l.reselect_names(vec![name]));
+                        list.update(cx, |l, cx| {
+                            l.reselect_names(vec![name]);
+                            if !l.is_read_only() {
+                                cx.emit(crate::list::ListEvent::Opened(vec![path.clone()]));
+                            }
+                            l.open_files(vec![path.clone()]);
+                        });
                     }
                 }
                 None => root.side_nav(second, NavAction::Go(path), window, cx),

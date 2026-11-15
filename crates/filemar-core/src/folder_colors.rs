@@ -51,17 +51,33 @@ pub const PALETTE: [(&str, Rgb); 9] = [
 ];
 
 /// Path -> color. Keys are path keys ([`PathCase::path_key`]); set `case` after loading.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct FolderColors {
     colors: BTreeMap<String, Rgb>,
     #[serde(skip)]
     case: PathCase,
+    /// Counts changes, so views showing colors know when to look again (not saved, not compared).
+    #[serde(skip)]
+    version: u64,
 }
+
+impl PartialEq for FolderColors {
+    fn eq(&self, other: &Self) -> bool {
+        self.colors == other.colors && self.case == other.case
+    }
+}
+
+impl Eq for FolderColors {}
 
 impl FolderColors {
     pub fn new(case: PathCase) -> Self {
-        Self { colors: BTreeMap::new(), case }
+        Self { colors: BTreeMap::new(), case, version: 0 }
+    }
+
+    /// Changes with every change of a color (and with the path case rule).
+    pub fn version(&self) -> u64 {
+        self.version
     }
 
     /// Sets the comparison rule and re-keys entries loaded from disk.
@@ -69,6 +85,7 @@ impl FolderColors {
         self.case = case;
         let old = std::mem::take(&mut self.colors);
         self.colors = old.into_iter().map(|(k, v)| (case.path_key(Path::new(&k)), v)).collect();
+        self.version += 1;
     }
 
     pub fn len(&self) -> usize {
@@ -117,6 +134,7 @@ impl FolderColors {
             Some(c) => self.colors.insert(key, c),
             None => self.colors.remove(&key),
         };
+        self.version += 1;
     }
 
     /// A folder was renamed or moved: its color and the colors of its subfolders move along.
@@ -132,6 +150,7 @@ impl FolderColors {
                 if rest.is_empty() { to_key.clone() } else { self.case.path_key(&Path::new(&to_key).join(rest)) };
             self.colors.insert(new_key, color);
         }
+        self.version += 1;
     }
 }
 

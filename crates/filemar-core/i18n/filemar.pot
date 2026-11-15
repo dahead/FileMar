@@ -1207,9 +1207,6 @@ msgstr ""
 msgid "List all tabs"
 msgstr ""
 
-msgid "Loading …"
-msgstr ""
-
 msgid "Location"
 msgstr ""
 
@@ -1543,9 +1540,6 @@ msgstr ""
 msgid "Not in the trash"
 msgstr ""
 
-msgid "Not opened yet"
-msgstr ""
-
 msgid "Not reachable"
 msgstr ""
 
@@ -1606,10 +1600,16 @@ msgstr ""
 msgid "Open in new tab"
 msgstr ""
 
+msgid "Open in new tab group"
+msgstr ""
+
 msgid "Open in new window"
 msgstr ""
 
 msgid "Open in system file manager"
+msgstr ""
+
+msgid "Open in tab group"
 msgstr ""
 
 msgid "Open in terminal"
@@ -1796,9 +1796,6 @@ msgid "Pinned"
 msgstr ""
 
 msgid "Pinned folders"
-msgstr ""
-
-msgid "Pinned tab"
 msgstr ""
 
 msgid "Place"
@@ -3078,9 +3075,6 @@ msgid "“{}” deleted."
 msgstr ""
 
 msgid "“{}” does not apply to the selection."
-msgstr ""
-
-msgid "… and {} more"
 msgstr ""
 
 msgid "… {} more"
