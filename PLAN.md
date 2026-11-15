@@ -294,7 +294,7 @@ needs it.
 - [x] `6aabd12` Real folders with an archive ending (`backup.zip/`) are writable, take drops and are watched.
 - [x] `a6ac9f1` Preview, hashes and thumbnails refuse named pipes and devices.
 - [x] `491f22e` A terminal's input is written on its own thread (a paste no longer blocks).
-- [ ] `dd94d4e` Calculated folder sizes and an inline rename survive reloads.
+- [x] `dd94d4e` Calculated folder sizes and an inline rename survive reloads.
 - [ ] `ff283bc` The address bar takes "This PC" and keeps virtual folder paths such as `::Trash`.
 - [ ] `d2d0a8a` A file's path typed into the address bar shows its folder with the file selected.
 - [ ] `9ff30a2` Subfolder picker and address completion read only subfolder names on their own thread.

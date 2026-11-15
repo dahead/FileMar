@@ -233,9 +233,10 @@ impl FileList {
         self.reloading = keep;
         self.error = None;
         self.message = None;
-        self.rename = None;
-        self.pointer = Default::default();
         if !keep {
+            // A reload keeps a rename and a press or rubber band in progress (`follow_items` when it is done).
+            self.rename = None;
+            self.pointer = Default::default();
             self.colors = FolderColorMap::default();
         }
         let reader = self.platform.dir_reader();

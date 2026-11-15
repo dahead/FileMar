@@ -135,11 +135,14 @@ impl FileList {
                     changed = true;
                 }
                 Msg::Complete { listing, order, sort } => {
-                    self.listing = listing;
+                    let old = std::mem::replace(&mut self.listing, listing);
+                    // The worker sorted without the calculated folder sizes.
+                    let sizes = self.carry_folder_sizes(&old);
+                    self.follow_items(&old);
                     self.reset_names();
                     self.order = order;
                     self.sel.reset(self.listing.len());
-                    if sort != self.sort {
+                    if sort != self.sort || (sizes && self.sort.key == sort::SortKey::Size) {
                         sort::sort_indices(&self.listing, &mut self.order, self.sort);
                     }
                     self.rebuild_view();
