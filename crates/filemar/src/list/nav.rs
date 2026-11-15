@@ -185,6 +185,9 @@ impl FileList {
         }
         let applied = changes::apply(&mut self.listing, &mut self.order, self.sort, &mut self.names, changes);
         self.sel.resize(self.listing.len());
+        for &i in applied.added.iter().filter(|&&i| self.listing.item(i as usize).is_dir()) {
+            crate::archive::note_folder(&self.folder, self.listing.os_name(i as usize));
+        }
         for &i in &applied.removed {
             self.sel.set(i, false);
             if self.sel.cursor == Some(i) {

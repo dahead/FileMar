@@ -157,6 +157,10 @@ impl FileList {
             self.loader = None;
             super::budget::check(cx);
             self.error = result.err();
+            if crate::archive::looks_archived(&self.folder) && self.search.is_none() {
+                // The read found out whether `backup.zip` is an archive or a real folder (watched then).
+                self.watch_folder(cx);
+            }
             if !std::mem::take(&mut self.reloading) || self.error.is_some() {
                 self.resort();
             }

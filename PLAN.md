@@ -291,7 +291,7 @@ needs it.
 - [x] `75c2719` tar.xz caps its dictionary at the input size; German entry of the folder tree's "… {} more".
 - [x] `9f4ebe7` Linux reports mounted discs (udf / iso9660, `/dev/sr*`) as optical drives.
 - [x] `fa8fd47` Files dragged in from other programs are copied unless Shift is held.
-- [ ] `6aabd12` Real folders with an archive ending (`backup.zip/`) are writable, take drops and are watched.
+- [x] `6aabd12` Real folders with an archive ending (`backup.zip/`) are writable, take drops and are watched.
 - [ ] `a6ac9f1` Preview, hashes and thumbnails refuse named pipes and devices.
 - [ ] `491f22e` A terminal's input is written on its own thread (a paste no longer blocks).
 - [ ] `dd94d4e` Calculated folder sizes and an inline rename survive reloads.

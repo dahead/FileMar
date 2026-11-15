@@ -1,12 +1,21 @@
-//! Archives (ZIP, tar, tar.gz/xz/zst) as read-only folders: recognizing paths that lead into an archive (lexically,
-//! so the UI thread does no I/O; the loader checks for real on its worker), and extracting items to a temporary folder
-//! when they leave the archive (open, copy).
+//! Archives (ZIP, tar, tar.gz/xz/zst) as read-only folders: recognizing paths that lead into an archive (by name, so
+//! the UI thread does no I/O, corrected by the real folders with an archive ending the folder readers have seen), and
+//! extracting items to a temporary folder when they leave the archive (open, copy).
 
 use filemar_core::archive::{self, ArchiveFormat, split_archive_path};
 use filemar_core::control::Control;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
+use std::ffi::OsStr;
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
+use std::sync::{LazyLock, Mutex};
+
+/// Real folders whose name has an archive ending (`backup.zip/`), as the folder readers found them.
+static REAL_FOLDERS: LazyLock<Mutex<HashSet<PathBuf>>> = LazyLock::new(Default::default);
+
+fn real_folders() -> std::sync::MutexGuard<'static, HashSet<PathBuf>> {
+    REAL_FOLDERS.lock().unwrap_or_else(|e| e.into_inner())
+}
 
 /// An archive that opens as a folder (ZIP, tar, tar.gz/xz/zst).
 pub fn is_archive_name(name: &str) -> bool {
@@ -18,9 +27,56 @@ pub fn is_extractable(name: &str) -> bool {
     ArchiveFormat::from_name(name).is_some()
 }
 
-/// The path has a `.zip` component: it is (or leads into) an archive.
+fn archive_named(c: Component) -> bool {
+    c.as_os_str().to_str().is_some_and(is_archive_name)
+}
+
+/// The path has a component with an archive ending (`.zip`): it may be (or lead into) an archive. No I/O.
+pub fn looks_archived(path: &Path) -> bool {
+    path.components().any(archive_named)
+}
+
+/// The path is (or leads into) an archive: a component has an archive ending and is not a folder the folder
+/// readers found to be real ([`learn`], [`note_folder`]). No I/O.
 pub fn in_archive(path: &Path) -> bool {
-    path.components().any(|c| c.as_os_str().to_str().is_some_and(is_archive_name))
+    if !looks_archived(path) {
+        return false;
+    }
+    let real = real_folders();
+    let mut prefix = PathBuf::with_capacity(path.as_os_str().len());
+    for c in path.components() {
+        prefix.push(c);
+        if archive_named(c) && !real.contains(&prefix) {
+            return true;
+        }
+    }
+    false
+}
+
+/// Checks the components of `path` with an archive ending on disk: real folders are remembered, an archive file ends
+/// the check (and is forgotten as a folder). Blocking; the folder loader calls it on its worker.
+pub fn learn(path: &Path) {
+    let mut prefix = PathBuf::with_capacity(path.as_os_str().len());
+    for c in path.components() {
+        prefix.push(c);
+        if !archive_named(c) {
+            continue;
+        }
+        let is_dir = std::fs::metadata(&prefix).is_ok_and(|m| m.is_dir());
+        if is_dir {
+            real_folders().insert(prefix.clone());
+        } else {
+            real_folders().remove(&prefix);
+            return;
+        }
+    }
+}
+
+/// A folder reader listed the folder `name` in `folder`: if it has an archive ending, it is a real folder.
+pub fn note_folder(folder: &Path, name: &OsStr) {
+    if name.to_str().is_some_and(is_archive_name) {
+        real_folders().insert(folder.join(name));
+    }
 }
 
 /// Extracts `paths` that lie inside archives into a new temporary folder and returns the real paths (others are
@@ -90,4 +146,37 @@ fn nested_cache(archive: &Path, inner: &str) -> io::Result<PathBuf> {
         meta.modified().ok().hash(&mut h);
     }
     Ok(filemar_platform::temp::dir()?.join("nested").join(format!("{:016x}", h.finish())))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_real_folder_with_an_archive_ending_is_no_archive_once_learned() {
+        let dir = tempfile::tempdir().unwrap();
+        let folder = dir.path().join("backup.zip");
+        std::fs::create_dir_all(folder.join("sub")).unwrap();
+        learn(&folder.join("sub"));
+        assert!(!in_archive(&folder));
+        assert!(!in_archive(&folder.join("sub")));
+    }
+
+    #[test]
+    fn an_archive_file_stays_an_archive() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("data.zip");
+        std::fs::write(&file, b"PK").unwrap();
+        learn(&file.join("docs"));
+        assert!(in_archive(&file));
+        assert!(in_archive(&file.join("docs")));
+    }
+
+    #[test]
+    fn a_folder_seen_in_a_listing_is_no_archive() {
+        let dir = tempfile::tempdir().unwrap();
+        note_folder(dir.path(), OsStr::new("photos.tar.gz"));
+        note_folder(dir.path(), OsStr::new("notes"));
+        assert!(!in_archive(&dir.path().join("photos.tar.gz").join("2024")));
+    }
 }

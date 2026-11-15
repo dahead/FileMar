@@ -1,5 +1,6 @@
 //! `FILEMAR_BENCH_ONLY=zip`: ZIP folders through the window – compress the selection, browse inside the archive
-//! (read-only, Up leaves it), a missing folder inside it, extract here twice ("(2)").
+//! (read-only, Up leaves it), a missing folder inside it, extract here twice ("(2)"), a real folder named
+//! `backup.zip` (writable).
 //! Zip slip and "never overwrite" are covered by the core tests (`archive::tests`). Test files in
 //! `filemar-ziptest` in filemar's temporary folder.
 
@@ -114,6 +115,15 @@ pub fn steps() -> Vec<StepFn<State>> {
             let listed = names(&s.source());
             let ok = listed.contains(&"source (2)".to_owned());
             e.check("Extract here again: \"source (2)\"", ok, format!("{listed:?}"));
+            // A real folder named like an archive, opened directly (not seen in its parent's listing first).
+            let _ = std::fs::create_dir_all(s.root.join("backup.zip").join("inner"));
+            e.open_tab(s.root.join("backup.zip"));
+        }),
+        loaded(),
+        act(|s: &mut State, e| {
+            let shown = e.list_names().0.join(",");
+            let read_only = e.read(|r, cx| r.active_list().is_some_and(|l| l.read(cx).is_read_only()));
+            e.check("A real folder named backup.zip is a writable folder", shown == "inner" && !read_only, shown);
             fs_util::remove_tree(&s.root);
         }),
     ]
