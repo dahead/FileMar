@@ -67,6 +67,7 @@ impl Platform for WindowsPlatform {
             mount_volumes: false,
             connect_server: false,
             system_pins: true,
+            bookmarks: false,
         }
     }
 
@@ -245,6 +246,14 @@ impl Platform for WindowsPlatform {
 
     fn set_system_pinned(&self, path: &Path, pin: bool) -> io::Result<()> {
         pins::set_pinned(path, pin)
+    }
+
+    fn bookmarks(&self) -> Vec<Location> {
+        Vec::new()
+    }
+
+    fn edit_bookmarks(&self, _edit: &crate::BookmarkEdit) -> io::Result<()> {
+        Err(io::ErrorKind::Unsupported.into())
     }
 
     fn locations(&self) -> Vec<Location> {

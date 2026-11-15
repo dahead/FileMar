@@ -34,7 +34,15 @@ impl Root {
         let shared = Shared::get(cx);
         let locations = shared.locations.get().map(Vec::as_slice);
         let net = shared.network.snapshot();
-        self.chrome.sidebar.sync(&shared.settings, shared.settings_version, locations, &net, &pins);
+        let marks = shared.bookmarks.active().then(|| shared.bookmarks.snapshot());
+        let sources = crate::sidebar::Sources {
+            locations,
+            net: &net,
+            pins: &pins,
+            bookmarks: marks.as_deref(),
+            case: shared.platform.path_case(),
+        };
+        self.chrome.sidebar.sync(&shared.settings, shared.settings_version, &sources);
         if locations.is_none() && !self.chrome.sidebar.waiting {
             // The locations are read in the background: look again shortly.
             self.chrome.sidebar.waiting = true;

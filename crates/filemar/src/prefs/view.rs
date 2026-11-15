@@ -3,7 +3,9 @@
 //! moves between the search box and the page, a recorded shortcut takes every key first.
 
 use super::rows::Rows;
-use super::{Page, SettingsDialog, SettingsEvent, about, custom, dates, files, pages, shortcuts, updates};
+use super::{
+    Page, SettingsDialog, SettingsEvent, about, custom, dates, files, pages, places, sections, shortcuts, updates,
+};
 use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m};
 use crate::widgets::controls::{help_text, nav_item};
@@ -85,7 +87,8 @@ impl SettingsDialog {
             .w(px(m::SETTINGS_NAV_WIDTH))
             .gap(px(2.0))
             .child(text_field(&self.search, p, window, cx).mb(px(8.0)));
-        for page in Page::ALL {
+        let caps = Shared::get(cx).platform.capabilities();
+        for page in Page::ALL.into_iter().filter(|page| page.available(caps)) {
             let selected = !searching && page == self.page;
             nav = nav.child(
                 nav_item(("page", page as usize), page.title(), selected, p)
@@ -112,8 +115,9 @@ impl SettingsDialog {
         let search = self.search.read(cx).text().trim().to_owned();
         let filter = search.to_lowercase();
         let mut rows = Rows::new(&filter, p, self.menus.view());
+        let caps = Shared::get(cx).platform.capabilities();
         if rows.searching() {
-            for page in Page::ALL {
+            for page in Page::ALL.into_iter().filter(|page| page.available(caps)) {
                 self.page_rows(page, &mut rows, window, cx);
             }
             if rows.shown == 0 {
@@ -135,8 +139,11 @@ impl SettingsDialog {
             Page::Files => {
                 files::files(r, &settings, self, window, cx);
                 dates::rows(r, &settings, self, window, cx);
-                self.pinned.rows(r, &settings, self.tx.clone(), cx);
+                sections::sections(r, &settings, cx);
             }
+            Page::Pinned => places::pinned(self, r, &settings, cx),
+            Page::Favorites => places::favorites(self, r, &settings, cx),
+            Page::Bookmarks => places::bookmarks(self, r, &settings, cx),
             Page::Shell => files::shell(r, &settings, cx),
             Page::Windows => pages::windows(r, &settings, cx),
             Page::Shortcuts => shortcuts::rows(self, r, &settings, window, cx),

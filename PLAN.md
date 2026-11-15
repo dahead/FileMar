@@ -284,7 +284,7 @@ needs it.
   folder views, panic-free commands.
 
 **Further fixes and features**
-- [ ] `fbd7eb5` Manage Pinned, Favorites and Bookmarks from their header menu (closes the backlog entry).
+- [x] `fbd7eb5` Manage Pinned, Favorites and Bookmarks from their header menu (closes the backlog entry).
 - [ ] `f87297b` + `ea0172a` + `8dfacb8` Redo (Ctrl+Y, Ctrl+Shift+Z); file operations as jobs; archive writers tar,
   tar.gz, tar.xz, tar.zst with levels 0–9 and byte progress; Compress, Extract and links as tasks with undo; undo of
   attribute changes (`Platform::attributes`); restore from and empty the trash as tasks.
@@ -327,18 +327,6 @@ needs it.
   subscriptions and tasks that outlive their entity, worker threads that never end, handles not closed
   (Windows COM/handles, PTYs), `unwrap`/`expect` reachable from user input, and races between workers and the UI.
   Long-running check: the self-test (`FILEMAR_BENCH`) in a loop, own memory must stay flat; dhat heap profile.
-- [ ] "Manage …" in the header menu of the Pinned, Favorites and Bookmarks sections (today: Move up / down, Hide,
-  Sections ▸): opens the settings on that list's page – Settings → Pinned, → Favorites, → Bookmarks (one page or
-  section per list; today only Linux has a Pinned list under Files and folders). Each page lists the entries with
-  show/hide per entry (shown in the navigation pane or not, kept in the list), delete, move up / down (drag to
-  reorder as well), and import / export (a plain text file, one path per line; import adds what is missing and
-  skips duplicates).
-  - Favorites: filemar's own list, folders and files.
-  - Pinned: Linux – filemar's own list (import from the GTK bookmarks stays); Windows – Explorer's Quick access
-    pins: delete = unpin; the order is Explorer's (reordering only if Explorer allows it from outside, else the
-    buttons are not shown); export works, import pins each folder.
-  - Bookmarks (Linux): the GTK bookmarks file (`~/.config/gtk-3.0/bookmarks`), edited in place so Nautilus and the
-    GTK file dialog see the same list; show/hide is filemar's own (the file has no such flag).
 - [ ] File tags: tag (label) files and folders from the context menu (assign, remove, new tag with name and color); a
   view of all tagged files and folders (virtual folder, also a navigation pane entry per tag), in which they can be
   opened, shown in their folder and untagged; filter and sort by tag in the command bar (Sort ▾, quick filters); tags

@@ -28,7 +28,7 @@ impl SystemPins {
     pub fn start(platform: &'static dyn Platform, repaint: Repaint) -> Self {
         let pins = Self { platform, state: Arc::default(), repaint };
         if platform.capabilities().system_pins {
-            pins.read(None);
+            pins.read(Vec::new(), true);
         }
         pins
     }
@@ -50,23 +50,29 @@ impl SystemPins {
 
     /// Pins or unpins `path` in the system's file manager, then reads the list again.
     pub fn set(&self, path: PathBuf, pin: bool) {
-        self.read(Some((path, pin)));
+        self.read(vec![path], pin);
     }
 
-    /// Reads the pinned folders on a worker (after pinning / unpinning `change`).
-    fn read(&self, change: Option<(PathBuf, bool)>) {
+    /// Pins or unpins every folder of `paths` (an import), then reads the list again.
+    pub fn set_many(&self, paths: Vec<PathBuf>, pin: bool) {
+        self.read(paths, pin);
+    }
+
+    /// Reads the pinned folders on a worker (after pinning / unpinning `change`; the first error is kept).
+    fn read(&self, change: Vec<PathBuf>, pin: bool) {
         let (platform, state, repaint) = (self.platform, self.state.clone(), self.repaint.clone());
         let job = move || {
-            let error = change.and_then(|(path, pin)| {
-                platform.set_system_pinned(&path, pin).err().map(|e| {
+            let mut error = None;
+            for path in change {
+                if let Err(e) = platform.set_system_pinned(&path, pin) {
                     let name = path.to_string_lossy().into_owned();
-                    if pin {
+                    error.get_or_insert(if pin {
                         filemar_core::tf!("Cannot pin {}: {}", name, e)
                     } else {
                         filemar_core::tf!("Cannot unpin {}: {}", name, e)
-                    }
-                })
-            });
+                    });
+                }
+            }
             let folders = platform.system_pinned_folders();
             if let Ok(mut s) = state.lock() {
                 let version = s.version + 1;

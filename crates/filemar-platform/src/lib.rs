@@ -250,6 +250,12 @@ pub trait Platform: Send + Sync {
     /// Pins `path` in the system's file manager or unpins it (only with `Capabilities::system_pins`). Blocking:
     /// call it from a worker.
     fn set_system_pinned(&self, path: &Path, pin: bool) -> io::Result<()>;
+    /// The system's bookmarks in their order (only with `Capabilities::bookmarks`, else empty). Blocking: call it
+    /// from a worker.
+    fn bookmarks(&self) -> Vec<Location>;
+    /// Changes the system's bookmarks in place, keeping what filemar does not show (labels, other schemes).
+    /// Blocking: call it from a worker.
+    fn edit_bookmarks(&self, edit: &BookmarkEdit) -> io::Result<()>;
     /// Size and free space of the volume holding `path`. May block on network paths.
     fn disk_space(&self, path: &Path) -> Option<DiskSpace>;
 

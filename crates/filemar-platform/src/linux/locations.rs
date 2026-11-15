@@ -60,8 +60,7 @@ pub fn parse_bookmarks(text: &str) -> Vec<Location> {
 }
 
 pub fn bookmarks() -> Vec<Location> {
-    let file = xdg::config_home().join("gtk-3.0/bookmarks");
-    parse_bookmarks(&std::fs::read_to_string(file).unwrap_or_default())
+    parse_bookmarks(&std::fs::read_to_string(super::bookmarks::file()).unwrap_or_default())
 }
 
 /// `\040` style escapes in mountinfo paths.
