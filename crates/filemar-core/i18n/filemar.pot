@@ -988,15 +988,6 @@ msgstr ""
 msgid "Gigantic (> 4 GB)"
 msgstr ""
 
-msgid "Git"
-msgstr ""
-
-msgid "Git (repositories)"
-msgstr ""
-
-msgid "Git: {}"
-msgstr ""
-
 msgid "Go"
 msgstr ""
 
@@ -1082,9 +1073,6 @@ msgid "Import bookmarks"
 msgstr ""
 
 msgid "Import …"
-msgstr ""
-
-msgid "In Git repositories names are colored by their state, with the Git column and the branch. Off: git never runs."
 msgstr ""
 
 msgid "In {}"
@@ -2199,9 +2187,6 @@ msgstr ""
 msgid "Short (language format)"
 msgstr ""
 
-msgid "Show Git status"
-msgstr ""
-
 msgid "Show as a button in the command bar"
 msgstr ""
 
@@ -2257,9 +2242,6 @@ msgid "Show thumbnails"
 msgstr ""
 
 msgid "Shown at the top of the navigation pane. Drag an entry or use the arrows to change the order."
-msgstr ""
-
-msgid "Shown only in Git repositories, with Show Git status on (needs git)."
 msgstr ""
 
 msgid "Shown only in cloud folders (OneDrive)."

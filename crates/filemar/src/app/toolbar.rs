@@ -41,7 +41,6 @@ const VIEW_MENU: &[Option<Cmd>] = &[
     None,
     Some(Cmd::HiddenItems),
     Some(Cmd::ShowThumbnails),
-    Some(Cmd::GitStatus),
     None,
     Some(Cmd::Sidebar),
     Some(Cmd::CommandBar),

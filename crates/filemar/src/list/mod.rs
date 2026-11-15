@@ -17,7 +17,6 @@ mod filtering;
 mod folder_sizes;
 pub mod format;
 mod geom;
-mod git;
 mod grid;
 mod groups;
 mod keys;
@@ -142,7 +141,6 @@ pub struct FileList {
     colors: FolderColorMap,
     locations: Arc<OnceLock<Vec<Location>>>,
     cloud: Option<bool>,
-    git: git::GitView,
     /// Marks of "Compare the two lists", indexed like the listing.
     compare: Option<Vec<filemar_core::compare::CompareMark>>,
     /// Bumped whenever the shown items change (compare marks follow it).
@@ -278,7 +276,6 @@ impl FileList {
             colors: FolderColorMap::default(),
             locations: Shared::get(cx).locations.clone(),
             cloud: None,
-            git: Default::default(),
             compare: None,
             view_version: 0,
             compare_version: 0,

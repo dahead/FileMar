@@ -42,24 +42,12 @@ pub(super) fn paint(list: &mut FileList, painter: &mut Painter, frame: &Frame, i
                     let x0 = icon.right() + m::ICON_GAP;
                     let max = cell.right() - m::CELL_PAD - x0;
                     let name = list.display_name(item as usize);
-                    let color = list.name_color(item, p).unwrap_or(p.text);
-                    let (line, short) = painter.name_line(name, faded(color, fade), max);
+                    let (line, short) = painter.name_line(name, faded(p.text, fade), max);
                     if short && st.hovered {
                         let size = v2(f32::from(line.width()), rect.height());
                         list.pointer.tip = Some((Rect::from_min_size(v2(x0, rect.top()), size), item));
                     }
                     painter.clipped(clip, |pt| pt.line(&line, x0, cy, Size::Body));
-                }
-                Column::Git => {
-                    if let Some(state) = list.git_state(item) {
-                        let color = super::git::color(state, p, paint::ERROR);
-                        painter.clipped(clip, |pt| {
-                            pt.text(cell.center(), Align::Center, state.letter(), Size::Body, color)
-                        });
-                        if st.hovered && cell.contains(list.pointer.pos) {
-                            list.pointer.git_tip = Some((cell, filemar_core::i18n::t(state.label())));
-                        }
-                    }
                 }
                 Column::Status => {
                     if cloud {
@@ -146,7 +134,7 @@ fn cell_text(
             }
             return true;
         }
-        Column::Name | Column::Status | Column::Git => buf.clear(),
+        Column::Name | Column::Status => buf.clear(),
     }
     false
 }

@@ -15,7 +15,7 @@ use gpui::{
 
 /// What the window's status bar shows for the list.
 pub struct StatusText {
-    /// "1,234 items  ·  3 selected  ·  2.1 MB  ·  12 GB free  ·  Git: main".
+    /// "1,234 items  ·  3 selected  ·  2.1 MB  ·  12 GB free".
     pub main: String,
     /// The last message (an error in the error color).
     pub message: Option<(String, bool)>,
@@ -43,9 +43,6 @@ impl Render for FileList {
         if let Some((rect, item)) = self.pointer.tip {
             let name = SharedString::from(self.display_name(item as usize).to_owned());
             root = root.child(overlay(rect, origin).id(("name_tip", item as usize)).tooltip(Tooltip::text(name)));
-        }
-        if let Some((rect, label)) = self.pointer.git_tip {
-            root = root.child(overlay(rect, origin).id("git_tip").tooltip(Tooltip::text(label)));
         }
         if let Some(rect) = self.rename_rect(cx)
             && let Some(r) = &self.rename
@@ -91,8 +88,8 @@ impl FileList {
         (self.body.left(), self.body.top() - top)
     }
 
-    /// Status bar text: item count, selection with total size, loading state, free space, compare and Git state,
-    /// and the last message.
+    /// Status bar text: item count, selection with total size, loading state, free space, compare state and the
+    /// last message.
     pub fn status_text(&self) -> StatusText {
         let mut number = String::new();
         super::format::thousands(self.view.len() as u64, &mut number);
@@ -121,15 +118,6 @@ impl FileList {
             text.push_str(&tf!("{} free", free));
         }
         self.compare_summary(&mut text);
-        if let Some(status) = self.git_status().filter(|g| !g.branch.is_empty()) {
-            text.push_str("  ·  ");
-            text.push_str(&filemar_core::tf!("Git: {}", status.branch));
-            if !status.tracking.is_empty() {
-                text.push_str(" (");
-                text.push_str(&status.tracking);
-                text.push(')');
-            }
-        }
         StatusText { main: text, message: self.message.clone() }
     }
 }

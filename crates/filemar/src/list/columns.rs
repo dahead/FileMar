@@ -67,16 +67,15 @@ impl HeaderState {
 /// What decides which columns are shown besides the settings.
 pub(super) struct Shown {
     pub cloud: bool,
-    pub git: bool,
     pub search: Option<Scope>,
     pub trash: bool,
 }
 
-/// Lays out the visible columns into `avail` points (the status column only in cloud folders, Git only in
-/// repositories; search results get "Folder" and, for a full-text search, "Match" right after the name; the trash
+/// Lays out the visible columns into `avail` points (the status column only in cloud folders; search
+/// results get "Folder" and, for a full-text search, "Match" right after the name; the trash
 /// gets the original location).
 pub(super) fn arrange(h: &mut HeaderState, settings: &Settings, shown: Shown, avail: f32) {
-    let Shown { cloud, git, search, trash } = shown;
+    let Shown { cloud, search, trash } = shown;
     h.cols.clear();
     h.trash = trash;
     h.avail = avail;
@@ -91,7 +90,6 @@ pub(super) fn arrange(h: &mut HeaderState, settings: &Settings, shown: Shown, av
     for &c in &settings.columns {
         match c {
             Column::Status if !cloud => continue,
-            Column::Git if !git => continue,
             Column::Folder | Column::Match => continue,
             _ => push(c, h),
         }
@@ -116,7 +114,7 @@ fn comfortable_width(c: Column) -> f32 {
         Column::Folder | Column::Match => 120.0,
         Column::Type | Column::Dimensions => 80.0,
         Column::Size | Column::Attributes | Column::Duration => 60.0,
-        Column::Status | Column::Git => 44.0,
+        Column::Status => 44.0,
     }
 }
 
@@ -167,7 +165,6 @@ fn default_width(c: Column) -> f32 {
         Column::Status => 64.0,
         Column::Folder => 260.0,
         Column::Match => 360.0,
-        Column::Git => 44.0,
         Column::Dimensions => 110.0,
         Column::Duration => 80.0,
     }
@@ -186,7 +183,6 @@ pub(super) fn label(c: Column) -> &'static str {
         Column::Status => t("Status"),
         Column::Folder => t("Folder"),
         Column::Match => t("Match"),
-        Column::Git => t("Git"),
         Column::Dimensions => t("Dimensions"),
         Column::Duration => t("Duration"),
     }
@@ -214,7 +210,6 @@ fn sort_key(c: Column) -> Option<SortKey> {
         | Column::Status
         | Column::Folder
         | Column::Match
-        | Column::Git
         | Column::Dimensions
         | Column::Duration => None,
     }
@@ -388,7 +383,6 @@ impl FileList {
                 let on = settings.columns.contains(&c);
                 let text = match c {
                     Column::Status => t("Status (cloud folders)"),
-                    Column::Git => t("Git (repositories)"),
                     _ => label(c),
                 };
                 MenuEntry::item(text, move |_, cx| {
@@ -439,10 +433,10 @@ mod tests {
     #[test]
     fn wide_columns_shrink_until_the_last_one_is_visible() {
         let mut h = header(&[(Column::Name, 750.0), (Column::Modified, 390.0), (Column::Size, 100.0)], 600.0);
-        h.cols.push((Column::Git, 1240.0, 44.0));
+        h.cols.push((Column::Status, 1240.0, 44.0));
         fit(&mut h);
         assert!((h.total_width() - 600.0).abs() < 0.01, "{}", h.total_width());
-        assert_eq!(h.cols[3].2, 44.0, "Git is already at its comfortable width");
+        assert_eq!(h.cols[3].2, 44.0, "Status is already at its comfortable width");
         assert!(h.cols[0].2 >= comfortable_width(Column::Name) - 0.01);
     }
 

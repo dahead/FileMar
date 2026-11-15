@@ -74,7 +74,6 @@ a version bump: `scripts/build.sh` (Linux) or `.\scripts\build.ps1` (Windows); p
 | **Preview pane** | The selected file beside the list |
 | **Embedded terminals** | Your shell as a tab or split beside the files |
 | **Properties** | Sizes, dates, permissions and file hashes |
-| **Git** | The state of every file in a repository as a column |
 | **Trash** | Browse, restore and empty it |
 | **Drives** | Mount, eject, network drives with live state |
 | **Folder colors** | Mark folders; the color shows in list, tab and address bar |

@@ -23,7 +23,7 @@ pub(super) fn paint(list: &mut FileList, painter: &mut Painter, frame: &Frame, i
         super::compare::bar(painter, rect, list.compare_mark(item), p);
         let it = *list.listing.item(item as usize);
         let fade = list.fade(item, &it);
-        let text = faded(list.name_color(item, p).unwrap_or(p.text), fade);
+        let text = faded(p.text, fade);
         let cy = rect.center().y;
         match mode {
             ViewMode::List | ViewMode::Details => {

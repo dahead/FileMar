@@ -58,12 +58,6 @@ pub fn files(
         |s, v| s.show_thumbnails = v,
     );
     r.toggle(
-        Command::get(Cmd::GitStatus).text(),
-        t("In Git repositories names are colored by their state, with the Git column and the branch. Off: git never runs."),
-        s.git_status,
-        |s, v| s.git_status = v,
-    );
-    r.toggle(
         t("Hide the card of a finished file operation by itself"),
         t("5 seconds after it ends; cards with failed items stay, and none goes while the pointer is on it."),
         s.ops_panel_auto_close,
@@ -137,7 +131,6 @@ pub fn files(
         let on = s.columns.contains(&column);
         let help = match column {
             Column::Status => t("Shown only in cloud folders (OneDrive)."),
-            Column::Git => t("Shown only in Git repositories, with Show Git status on (needs git)."),
             _ => "",
         };
         let label = column_label(column);
@@ -185,7 +178,6 @@ fn column_label(c: Column) -> &'static str {
         Column::Status => "Status",
         Column::Folder => "Folder",
         Column::Match => "Match",
-        Column::Git => "Git",
         Column::Dimensions => "Dimensions",
         Column::Duration => "Duration",
     })

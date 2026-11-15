@@ -33,8 +33,6 @@ pub(super) struct PointerState {
     band_tick: Option<Instant>,
     /// The hovered item's name is shortened: its rectangle (window coordinates) and the item, for the tooltip.
     pub tip: Option<(Rect, u32)>,
-    /// The hovered Git cell and its state's label.
-    pub git_tip: Option<(Rect, &'static str)>,
     /// Ctrl+wheel movement not yet turned into a zoom step (touchpads send small deltas).
     zoom_rest: f32,
 }
@@ -194,7 +192,7 @@ impl FileList {
         if hovered != self.pointer.hovered || self.header.bar.contains(p) || self.scroll.on_bar(p) {
             self.pointer.hovered = hovered;
             cx.notify();
-        } else if self.pointer.tip.is_some() || self.pointer.git_tip.is_some() {
+        } else if self.pointer.tip.is_some() {
             // The tooltip waits for the pointer to rest.
             cx.notify();
         }

@@ -40,7 +40,7 @@ pub fn server_root(path: &Path) -> Option<&str> {
     valid.then_some(server)
 }
 
-/// Whether `path` is a virtual folder (read-only, not watched, no git status or folder sizes).
+/// Whether `path` is a virtual folder (read-only, not watched, no folder sizes).
 pub fn is_virtual(path: &Path) -> bool {
     is_this_pc(path) || is_trash(path) || mount_device(path).is_some() || server_root(path).is_some()
 }

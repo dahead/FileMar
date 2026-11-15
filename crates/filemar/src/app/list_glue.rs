@@ -64,7 +64,6 @@ impl Root {
         match cmd {
             Cmd::HiddenItems => toggle(cx, |s| &mut s.show_hidden),
             Cmd::ShowThumbnails => toggle(cx, |s| &mut s.show_thumbnails),
-            Cmd::GitStatus => toggle(cx, |s| &mut s.git_status),
             Cmd::SortBy(_) | Cmd::SortDescending(_) => {
                 let mut sort = self.active_sort(cx);
                 match cmd {
@@ -175,7 +174,6 @@ impl Root {
         match cmd {
             Cmd::HiddenItems => Some(s.show_hidden),
             Cmd::ShowThumbnails => Some(s.show_thumbnails),
-            Cmd::GitStatus => Some(s.git_status),
             Cmd::SortBy(key) => Some(self.active_sort(cx).key == key),
             Cmd::SortDescending(descending) => Some(self.active_sort(cx).descending == descending),
             Cmd::View(mode) => self.active_list().map(|l| l.read(cx).mode() == mode),

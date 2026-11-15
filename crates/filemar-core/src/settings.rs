@@ -40,8 +40,6 @@ pub enum Column {
     Folder,
     /// First matching line of a full-text search result; shown only for those results.
     Match,
-    /// Git state of the item; shown only in Git repositories.
-    Git,
     /// Width × height of images (read from their headers).
     Dimensions,
     /// Playing time of audio and video files (read from their headers).
@@ -49,7 +47,7 @@ pub enum Column {
 }
 
 impl Column {
-    pub const ALL: [Column; 12] = [
+    pub const ALL: [Column; 11] = [
         Column::Name,
         Column::Modified,
         Column::Type,
@@ -61,10 +59,8 @@ impl Column {
         Column::Dimensions,
         Column::Duration,
         Column::Status,
-        Column::Git,
     ];
-    pub const DEFAULT: [Column; 6] =
-        [Column::Name, Column::Modified, Column::Type, Column::Size, Column::Status, Column::Git];
+    pub const DEFAULT: [Column; 5] = [Column::Name, Column::Modified, Column::Type, Column::Size, Column::Status];
 
     /// Key in [`Settings::column_widths`].
     pub fn id(self) -> &'static str {
@@ -80,7 +76,6 @@ impl Column {
             Column::Status => "status",
             Column::Folder => "folder",
             Column::Match => "match",
-            Column::Git => "git",
             Column::Dimensions => "dimensions",
             Column::Duration => "duration",
         }
@@ -162,9 +157,6 @@ pub struct Settings {
     pub reduce_motion: ReduceMotion,
     pub show_hidden: bool,
     pub show_thumbnails: bool,
-    /// Git status of folders in a repository: names colored by their state, the Git column and the branch in the
-    /// status bar. Off: git is never started.
-    pub git_status: bool,
     /// Algorithm of "Copy hash" and the properties dialog.
     pub hash_algorithm: crate::hash::HashAlgorithm,
     /// How dates and times are shown.
@@ -256,7 +248,6 @@ impl Default for Settings {
             reduce_motion: ReduceMotion::Automatic,
             show_hidden: false,
             show_thumbnails: false,
-            git_status: false,
             hash_algorithm: Default::default(),
             dates: Default::default(),
             large_icon_size: 96,

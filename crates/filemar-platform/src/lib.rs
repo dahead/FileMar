@@ -175,15 +175,6 @@ pub trait Platform: Send + Sync {
     /// Runs a command-line tool in `dir` without a window and returns its standard output (blocking: workers only).
     /// Fails when the program cannot start or exits with an error.
     fn run_capture(&self, program: &str, args: &[&str], dir: &Path) -> io::Result<Vec<u8>>;
-    /// Runs `program` like [`Platform::run_capture`] with `env` added to its environment, and returns its exit code
-    /// (`None`: ended by a signal) and its standard output whatever the code. Blocking: call it from a worker.
-    fn run_output(
-        &self,
-        program: &str,
-        args: &[&str],
-        env: &[(&str, &str)],
-        dir: &Path,
-    ) -> io::Result<(Option<i32>, Vec<u8>)>;
     /// Owner, permissions, version resource and signature of `path` (blocking: call from a worker).
     fn file_details(&self, path: &Path) -> FileDetails;
     /// Sets the Unix permission bits of `path` (where [`FileDetails::mode`] is known).
@@ -376,24 +367,6 @@ pub fn current() -> &'static dyn Platform {
     return &windows::WindowsPlatform;
     #[cfg(target_os = "linux")]
     return &linux::LinuxPlatform;
-}
-
-/// Runs `command` with `args` and `env` in `dir`; its exit code and standard output (the platforms' `run_output`).
-fn output_with(
-    mut command: std::process::Command,
-    args: &[&str],
-    env: &[(&str, &str)],
-    dir: &Path,
-) -> io::Result<(Option<i32>, Vec<u8>)> {
-    use std::process::Stdio;
-    let output = command
-        .args(args)
-        .envs(env.iter().copied())
-        .current_dir(dir)
-        .stdin(Stdio::null())
-        .stderr(Stdio::null())
-        .output()?;
-    Ok((output.status.code(), output.stdout))
 }
 
 /// Runs `command` with `args` in `dir` and returns its standard output (shared by the platforms' `run_capture`).
