@@ -2,9 +2,11 @@
 //! [`execute`]). Order of operations per item: search/replace, pattern, case, cleanup, checks.
 
 mod execute;
+mod many;
 mod pattern;
 
 pub use execute::{RenameResult, execute};
+pub use many::{execute_many, rename_many_job};
 
 use crate::naming::{NameRules, split_name};
 use crate::paths::PathCase;

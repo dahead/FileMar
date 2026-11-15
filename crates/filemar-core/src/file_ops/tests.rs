@@ -37,9 +37,9 @@ fn copy_files_and_folders() {
     filetime::set_file_mtime(src.join("a.txt"), old).unwrap();
     let request =
         OpRequest { kind: OpKind::Copy, sources: vec![src.join("a.txt"), src.join("dir")], target: Some(dst.clone()) };
-    let op = Operation::start(request, ctx(Resolution::Skip));
+    let op = start(request, ctx(Resolution::Skip)).unwrap();
     let progress = op.progress.clone();
-    let out = op.wait();
+    let out = op.wait().outcome;
     assert!(out.errors.is_empty(), "{}", out.errors_text());
     assert_eq!(out.created, [dst.join("a.txt"), dst.join("dir")]);
     assert_eq!(read(&dst.join("dir/sub/c.txt")), "C");
@@ -112,12 +112,12 @@ fn conflict_dialog_through_a_channel() {
         sources: vec![src.join("a.txt"), src.join("z.txt")],
         target: Some(dst.clone()),
     };
-    let op = Operation::start(request, ctx);
+    let op = start(request, ctx).unwrap();
     let first = requests.recv().unwrap();
     assert!(!first.conflict.same_size());
     assert_eq!(op.progress.phase(), Phase::Conflict);
     first.reply.send(Decision { resolution: Resolution::Replace, for_all: true }).unwrap();
-    let out = op.wait();
+    let out = op.wait().outcome;
     assert!(requests.try_recv().is_err(), "for_all answers the second conflict");
     assert_eq!(read(&dst.join("z.txt")), "Z");
     assert!(!out.cancelled);
@@ -128,9 +128,9 @@ fn conflict_dialog_through_a_channel() {
     let request =
         OpRequest { kind: OpKind::Copy, sources: vec![src.join("dir/b.txt")], target: Some(src.join("dir/sub")) };
     fs::write(src.join("dir/sub/b.txt"), "x").unwrap();
-    let op = Operation::start(request, ctx);
+    let op = start(request, ctx).unwrap();
     drop(requests.recv().unwrap());
-    assert!(op.wait().cancelled);
+    assert!(op.wait().outcome.cancelled);
 }
 
 #[test]
@@ -188,4 +188,29 @@ fn content_comparison() {
     fs::write(&c, "diff").unwrap();
     assert!(same_content(&a, &b, &Control::new()).unwrap());
     assert!(!same_content(&a, &c, &Control::new()).unwrap());
+}
+
+#[test]
+fn copy_to_new_names() {
+    let (_d, src, dst) = setup();
+    fs::write(dst.join("taken.txt"), "old").unwrap();
+    let pairs = vec![
+        (src.join("a.txt"), src.join("a duplicate.txt")),
+        (src.join("a.txt"), dst.join("taken.txt")),
+        (src.join("dir"), dst.join("renamed dir")),
+        (src.join("a.txt"), src.join("a.txt")),
+        (src.join("dir"), src.join("dir/sub/inside")),
+        (src.join("a.txt"), dst.join("missing/x.txt")),
+    ];
+    let progress = Progress::default();
+    let out = copy_as(&pairs, &ctx(Resolution::KeepBoth), &Control::new(), &progress);
+    assert_eq!(read(&src.join("a duplicate.txt")), "A");
+    assert_eq!(read(&dst.join("taken (2).txt")), "A", "conflicts follow the policy");
+    assert_eq!(read(&dst.join("renamed dir/sub/c.txt")), "C");
+    assert_eq!(read(&src.join("a - Copy.txt")), "A", "the same path gets a free name");
+    let created =
+        [src.join("a duplicate.txt"), dst.join("taken (2).txt"), dst.join("renamed dir"), src.join("a - Copy.txt")];
+    assert_eq!(out.created, created);
+    assert_eq!(out.errors.len(), 2, "into itself, missing folder: {}", out.errors_text());
+    assert_eq!(progress.snapshot().fraction(), 1.0);
 }

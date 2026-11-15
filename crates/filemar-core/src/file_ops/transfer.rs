@@ -10,7 +10,7 @@ use crate::dir_reader::meta_from_std;
 use crate::naming::{unique_name, unique_os_name};
 use std::fs::{self, Metadata};
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 pub fn run(
     request: &OpRequest,
@@ -32,6 +32,26 @@ pub fn run(
         }
         t.top_level(src, target, size);
     }
+}
+
+/// Copies every `(source, destination)` pair: the destination is the new full path (another name, also in the
+/// source's own folder). Conflicts, folder merging and the into-itself rule are as for a copy; a destination equal to
+/// its source gets a free " - Copy" name. The destination's folder must exist.
+pub fn copy_as(pairs: &[(PathBuf, PathBuf)], ctx: &OpContext, control: &Control, progress: &Progress) -> OpOutcome {
+    let mut outcome = OpOutcome::default();
+    let sizes: Vec<Totals> = pairs.iter().map(|(s, _)| totals(s, control)).collect();
+    let total =
+        sizes.iter().fold(Totals::default(), |a, t| Totals { bytes: a.bytes + t.bytes, items: a.items + t.items });
+    progress.set_totals(total.bytes, total.items);
+    progress.set_phase(Phase::Running);
+    let mut t = Transfer { moving: false, ctx, control, progress, outcome: &mut outcome, for_all: None };
+    for ((src, dest), size) in pairs.iter().zip(sizes) {
+        if control.checkpoint().is_err() {
+            break;
+        }
+        t.top_level_as(src, dest, size);
+    }
+    outcome
 }
 
 struct Transfer<'a> {
@@ -67,6 +87,27 @@ impl Transfer<'_> {
             return;
         }
         self.item(src, &target.join(name), &meta, Some(size));
+    }
+
+    fn top_level_as(&mut self, src: &Path, dest: &Path, size: Totals) {
+        let Ok(meta) = src.symlink_metadata() else { return self.outcome.error(src, crate::i18n::t("Not found")) };
+        let case = self.ctx.case;
+        let (Some(folder), Some(name)) = (dest.parent().filter(|p| p.is_dir()), dest.file_name()) else {
+            self.done(size);
+            return self.outcome.error(src, crate::i18n::t("Target folder not found"));
+        };
+        if case.path_key(src) == case.path_key(dest) {
+            let dest = unique_os_name(folder, &name.to_owned(), meta.is_dir(), " - Copy");
+            if self.copy_tree(src, &dest, &meta) || dest.exists() {
+                self.outcome.created.push(dest);
+            }
+            return;
+        }
+        if meta.is_dir() && case.is_under(dest, src) {
+            self.done(size);
+            return self.outcome.error(src, crate::i18n::t("Cannot copy or move a folder into itself"));
+        }
+        self.item(src, dest, &meta, Some(size));
     }
 
     fn done(&self, size: Totals) {

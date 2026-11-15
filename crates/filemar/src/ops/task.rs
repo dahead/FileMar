@@ -1,16 +1,16 @@
-//! One file operation as the UI sees it: the running engine operation, its progress snapshot, transfer rate, a
-//! pending conflict with the optional content comparison, and the outcome once it has finished.
+//! One operation as the UI sees it: the running job, its progress snapshot, transfer rate, a pending conflict with
+//! the optional content comparison, and the outcome and undo step once it has finished.
 
 use super::Wake;
 use super::progress::Glide;
+use super::spec::TaskText;
 use filemar_core::control::Control;
 use filemar_core::file_ops::{
-    Conflict, ConflictRequest, Decision, OpKind, OpOutcome, Operation, Phase, Progress, ProgressSnapshot, Resolution,
-    same_content,
+    Conflict, ConflictRequest, Decision, Job, OpOutcome, Phase, Progress, ProgressSnapshot, Resolution, same_content,
 };
 use filemar_core::i18n::t;
-use filemar_core::tf;
-use std::path::{Path, PathBuf};
+use filemar_core::undo::UndoEntry;
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
 use std::time::{Duration, Instant};
@@ -22,7 +22,6 @@ pub struct Task {
     pub id: u64,
     /// Session id of the window that started the operation (its undo stack gets the result).
     pub origin: String,
-    pub kind: OpKind,
     /// "Copying 3 items to “Documents”" while running, "Copied …" afterwards.
     title_running: String,
     title_done: String,
@@ -30,12 +29,15 @@ pub struct Task {
     pub detail: String,
     pub control: Control,
     progress: Arc<Progress>,
-    op: Option<Operation>,
-    conflicts: Receiver<ConflictRequest>,
+    job: Option<Job>,
+    /// Conflicts the user decides (`None`: the operation's policy answers them).
+    conflicts: Option<Receiver<ConflictRequest>>,
     pub conflict: Option<PendingConflict>,
     /// Collapsed or expanded by the user (`None`: automatic, see [`Task::is_collapsed`]).
     pub collapsed: Option<bool>,
     pub outcome: Option<OpOutcome>,
+    /// The finished operation's undo step, until the operations hand it to the window.
+    pub(super) undo: Option<UndoEntry>,
     /// Errors as "path: message" lines (selectable and copyable), built once at the end.
     pub errors_text: String,
     pub snapshot: ProgressSnapshot,
@@ -79,41 +81,30 @@ impl Task {
     pub(super) fn new(
         id: u64,
         origin: String,
-        op: Operation,
-        conflicts: Receiver<ConflictRequest>,
-        trash: &'static str,
+        text: TaskText,
+        job: Job,
+        conflicts: Option<Receiver<ConflictRequest>>,
     ) -> Self {
-        let (title_running, title_done) =
-            titles(op.request.kind, &op.request.sources, op.request.target.as_deref(), trash);
-        let detail = detail(&op.request.sources, op.request.target.as_deref());
-        let mut folders: Vec<PathBuf> = op.request.target.iter().cloned().collect();
-        // A copy leaves its sources' folders as they are.
-        let sources = if op.request.kind == OpKind::Copy { &[][..] } else { &op.request.sources[..] };
-        for parent in sources.iter().filter_map(|s| s.parent()) {
-            if !folders.iter().any(|f| f == parent) {
-                folders.push(parent.to_path_buf());
-            }
-        }
         Self {
             id,
             origin,
-            kind: op.request.kind,
-            title_running,
-            title_done,
-            detail,
-            control: op.control.clone(),
-            progress: op.progress.clone(),
-            snapshot: op.progress.snapshot(),
-            op: Some(op),
+            title_running: text.running,
+            title_done: text.done,
+            detail: text.detail,
+            control: job.control.clone(),
+            progress: job.progress.clone(),
+            snapshot: job.progress.snapshot(),
+            job: Some(job),
             conflicts,
             conflict: None,
             collapsed: None,
             outcome: None,
+            undo: None,
             errors_text: String::new(),
             started: Instant::now(),
             rate: Rate::default(),
             errors_open: false,
-            folders,
+            folders: text.folders,
             glide: Glide::default(),
             auto_opened: false,
             wants_panel: None,
@@ -171,8 +162,8 @@ impl Task {
         self.measure_rate(now);
         if let Some(c) = &mut self.conflict {
             c.poll_compare();
-        } else {
-            match self.conflicts.try_recv() {
+        } else if let Some(conflicts) = &self.conflicts {
+            match conflicts.try_recv() {
                 Ok(request) => {
                     self.conflict = Some(PendingConflict {
                         conflict: request.conflict,
@@ -185,10 +176,12 @@ impl Task {
                 Err(TryRecvError::Empty | TryRecvError::Disconnected) => {}
             }
         }
-        if !self.op.as_ref().is_some_and(Operation::is_finished) {
+        if !self.job.as_ref().is_some_and(Job::is_finished) {
             return None;
         }
-        let outcome = self.op.take().map(Operation::wait).unwrap_or_default();
+        let result = self.job.take().map(Job::wait).unwrap_or_default();
+        let outcome = result.outcome;
+        self.undo = result.undo;
         self.snapshot = self.progress.snapshot();
         self.errors_text = outcome.errors_text();
         self.conflict = None;
@@ -281,37 +274,5 @@ impl PendingConflict {
         if let Compare::Running(control, _) = &self.compare {
             control.cancel();
         }
-    }
-}
-
-fn file_name(path: &Path) -> String {
-    path.file_name().map_or_else(|| path.to_string_lossy().into_owned(), |n| n.to_string_lossy().into_owned())
-}
-
-/// "3 items" or "“name”".
-fn what(sources: &[PathBuf]) -> String {
-    match sources {
-        [one] => format!("“{}”", file_name(one)),
-        _ => tf!("{} items", sources.len()),
-    }
-}
-
-fn titles(kind: OpKind, sources: &[PathBuf], target: Option<&Path>, trash: &'static str) -> (String, String) {
-    let what = what(sources);
-    let to = target.map(file_name).unwrap_or_default();
-    match kind {
-        OpKind::Copy => (tf!("Copying {} to “{}”", what, to), tf!("Copied {} to “{}”", what, to)),
-        OpKind::Move => (tf!("Moving {} to “{}”", what, to), tf!("Moved {} to “{}”", what, to)),
-        OpKind::Trash => (tf!("Moving {} to the {}", what, t(trash)), tf!("Moved {} to the {}", what, t(trash))),
-        OpKind::Delete => (tf!("Deleting {}", what), tf!("Deleted {}", what)),
-    }
-}
-
-/// "From C:\Users\me\Downloads to D:\Backup" (the first source's folder).
-fn detail(sources: &[PathBuf], target: Option<&Path>) -> String {
-    let from = sources.first().and_then(|s| s.parent()).map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
-    match target {
-        Some(target) => tf!("From {} to {}", from, target.display()),
-        None => tf!("In {}", from),
     }
 }

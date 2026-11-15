@@ -11,7 +11,6 @@ use filemar_core::file_ops::OpKind;
 use filemar_core::file_ops::links::LinkKind;
 use filemar_core::i18n::t;
 use filemar_core::tf;
-use filemar_core::undo::UndoEntry;
 use filemar_platform::ClipboardFiles;
 use gpui::{Context, Window};
 use std::path::PathBuf;
@@ -141,27 +140,11 @@ impl Root {
         true
     }
 
-    /// Links of `kind` to `sources` in `target` (on a worker); the new links can be undone like a copy.
+    /// Links of `kind` to `sources` in `target`, as a job of the operations panel; the new links can be undone like
+    /// a copy.
     pub fn make_links(&mut self, kind: LinkKind, sources: Vec<PathBuf>, target: PathBuf, cx: &mut Context<Self>) {
-        let platform = Shared::get(cx).platform;
-        let (tx, rx) = futures::channel::oneshot::channel();
-        let _ = std::thread::Builder::new().name("create-links".into()).spawn(move || {
-            let symlink = |source: &std::path::Path, link: &std::path::Path| platform.create_symlink(source, link);
-            let _ = tx.send(filemar_core::file_ops::links::create_links(&sources, &target, kind, &symlink));
-        });
-        cx.spawn(async move |root, cx| {
-            let Ok(outcome) = rx.await else { return };
-            let _ = root.update(cx, |root, cx| {
-                if !outcome.created.is_empty() {
-                    root.record_undo(UndoEntry::Created { paths: outcome.created.clone() }, cx);
-                }
-                if let Some((name, e)) = outcome.errors.first() {
-                    let text = tf!("{} links not created – “{}”: {}", outcome.errors.len(), name, e);
-                    root.show_message(text, true, cx);
-                }
-            });
-        })
-        .detach();
+        let spec = ops::JobSpec::Links { sources, target, names: Vec::new(), kind };
+        ops::start_job(spec, filemar_core::file_ops::ConflictPolicy::Ask, &self.id, cx);
     }
 
     fn paste_files(&mut self, files: ClipboardFiles, target: PathBuf, cx: &mut Context<Self>) {

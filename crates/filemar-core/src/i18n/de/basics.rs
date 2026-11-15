@@ -22,7 +22,6 @@ pub(super) static TEXTS: &[(&str, &str)] = &[
     ("Paste as link", "Als Verknüpfung einfügen"),
     ("Paste as hard link", "Als Hardlink einfügen"),
     ("Folders cannot be hard-linked", "Ordner können nicht hart verlinkt werden"),
-    ("{} links not created – “{}”: {}", "{} Links nicht erstellt – „{}“: {}"),
     ("Create link in {}", "Verknüpfung erstellen in {}"),
     (
         "Windows creates symbolic links only in Developer Mode or as administrator",

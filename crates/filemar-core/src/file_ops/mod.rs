@@ -1,5 +1,6 @@
 //! File operation engine: copy, move, delete and move to trash, each on its own thread with a scan
-//! phase, progress, pause / resume / cancel and conflict decisions.
+//! phase, progress, pause / resume / cancel and conflict decisions. They run as [`Job`]s, like the other
+//! operations of the panel (copy to new names, new items, links, attributes, archives).
 //!
 //! Rules:
 //! - The operation always continues after an error; errors are collected as (path, message).
@@ -9,24 +10,30 @@
 //! - Existing folders are merged; existing files are a conflict (replace, skip, keep both).
 //! - Linked folders are never entered: delete removes only the link, copy skips it.
 
+pub mod attrs;
 mod conflict;
 mod copy;
+mod job;
 pub mod links;
+mod new_item;
 mod progress;
 mod remove;
-mod scan;
+pub(crate) mod scan;
 mod transfer;
 
 pub use conflict::{
-    Conflict, ConflictHandler, ConflictRequest, Decision, FixedDecision, Resolution, channel_handler, same_content,
+    Conflict, ConflictHandler, ConflictPolicy, ConflictRequest, Decision, FixedDecision, Resolution, channel_handler,
+    same_content,
 };
+pub use job::{Job, JobResult};
+pub use new_item::{create_item, new_item_job};
 pub use progress::{Phase, Progress, ProgressSnapshot};
+pub use transfer::copy_as;
 
 use crate::control::Control;
 use crate::paths::PathCase;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::thread::JoinHandle;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum OpKind {
@@ -105,41 +112,19 @@ impl OpOutcome {
     }
 }
 
-/// A running operation.
-pub struct Operation {
-    pub request: OpRequest,
-    pub control: Control,
-    pub progress: Arc<Progress>,
-    thread: Option<JoinHandle<OpOutcome>>,
+/// Starts `request` as a job; its undo entry comes from [`UndoEntry::from_outcome`](crate::undo::UndoEntry).
+pub fn start(request: OpRequest, ctx: OpContext) -> std::io::Result<Job> {
+    let name = format!("{:?}", request.kind);
+    Job::spawn(&name, move |control, progress| {
+        let outcome = run(&request, &ctx, control, progress);
+        let undo = crate::undo::UndoEntry::from_outcome(request.kind, &outcome);
+        JobResult { outcome, undo }
+    })
 }
 
-impl Operation {
-    /// Starts `request` on a new thread.
-    pub fn start(request: OpRequest, ctx: OpContext) -> Operation {
-        let control = Control::new();
-        let progress = Arc::new(Progress::default());
-        let thread = {
-            let (request, control, progress) = (request.clone(), control.clone(), progress.clone());
-            std::thread::Builder::new()
-                .name(format!("filemar {:?}", request.kind))
-                .spawn(move || run(&request, &ctx, &control, &progress))
-                .expect("spawning the operation thread")
-        };
-        Operation { request, control, progress, thread: Some(thread) }
-    }
-
-    pub fn is_finished(&self) -> bool {
-        self.thread.as_ref().is_none_or(JoinHandle::is_finished)
-    }
-
-    /// Waits for the end of the operation.
-    pub fn wait(mut self) -> OpOutcome {
-        let thread = self.thread.take().expect("joined once");
-        thread.join().unwrap_or_else(|_| OpOutcome {
-            errors: vec![OpError { path: PathBuf::new(), message: crate::i18n::t("The operation crashed").into() }],
-            ..Default::default()
-        })
-    }
+/// Copies every `(source, destination)` pair as a job (a new name each, also in the source's own folder).
+pub fn start_copy_as(pairs: Vec<(PathBuf, PathBuf)>, ctx: OpContext) -> std::io::Result<Job> {
+    Job::spawn("CopyAs", move |control, progress| JobResult::created(copy_as(&pairs, &ctx, control, progress)))
 }
 
 /// Runs `request` on the calling thread.

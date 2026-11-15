@@ -205,7 +205,10 @@ impl Root {
         let targets: Vec<&Path> = match entry {
             UndoEntry::Created { paths } => paths.iter().map(PathBuf::as_path).collect(),
             UndoEntry::Move { pairs } => pairs.iter().map(|(_, to)| to.as_path()).collect(),
-            UndoEntry::Rename { .. } | UndoEntry::Trashed { .. } => return None,
+            UndoEntry::Rename { .. }
+            | UndoEntry::Trashed { .. }
+            | UndoEntry::Batch(_)
+            | UndoEntry::Attributes { .. } => return None,
         };
         self.reload_selecting(&targets, cx)
     }
@@ -303,56 +306,37 @@ impl Root {
         let platform = Shared::get(cx).platform;
         let (tx, rx) = futures::channel::oneshot::channel();
         let _ = std::thread::Builder::new().name("undo".into()).spawn(move || {
-            let errors = undo::undo(&entry, platform.path_case(), &platform.trash(), None);
-            let _ = tx.send((entry, errors));
+            let attrs = filemar_core::file_ops::attrs::NoAttributes;
+            let reverted = undo::undo(&entry, platform.path_case(), &platform.trash(), &attrs, None);
+            let _ = tx.send((entry, reverted));
         });
         cx.spawn_in(window, async move |root, cx| {
             let result = rx.await;
             let _ = root.update(cx, |root, cx| {
                 root.fops.undo_running = false;
-                if let Ok((entry, errors)) = result {
-                    root.undo_finished(entry, errors, cx);
+                if let Ok((entry, reverted)) = result {
+                    root.undo_finished(entry, reverted, cx);
                 }
             });
         })
         .detach();
     }
 
-    fn undo_finished(&mut self, entry: UndoEntry, errors: Vec<(PathBuf, String)>, cx: &mut Context<Self>) {
+    fn undo_finished(&mut self, entry: UndoEntry, reverted: undo::Reverted, cx: &mut Context<Self>) {
+        let errors = reverted.errors;
+        if let Some(redo) = reverted.redo {
+            self.fops.undo.push_redo(redo);
+        }
         // Folder colors go back with the renamed or moved folders that were reverted.
-        let failed = |p: &Path| errors.iter().any(|(e, _)| e == p);
         cx.update_global::<Shared, _>(|shared, _| {
-            if shared.settings.folder_colors.is_empty() {
-                return;
-            }
-            let mut moved = false;
-            match &entry {
-                UndoEntry::Rename { folder, pairs } => {
-                    for (old, new) in pairs.iter().filter(|(_, new)| !failed(&folder.join(new))) {
-                        shared.settings.folder_colors.move_path(&folder.join(new), &folder.join(old));
-                        moved = true;
-                    }
-                }
-                UndoEntry::Move { pairs } => {
-                    for (from, to) in pairs.iter().filter(|(_, to)| !failed(to)) {
-                        shared.settings.folder_colors.move_path(to, from);
-                        moved = true;
-                    }
-                }
-                UndoEntry::Created { .. } | UndoEntry::Trashed { .. } => {}
-            }
-            if moved {
+            if !shared.settings.folder_colors.is_empty()
+                && colors_back(&mut shared.settings.folder_colors, &entry, &errors)
+            {
                 shared.save_settings();
             }
         });
-        let folders = undo_folders(&entry);
-        self.refresh_folders(&folders, cx);
-        let what = match entry {
-            UndoEntry::Rename { .. } => t("rename"),
-            UndoEntry::Move { .. } => t("move"),
-            UndoEntry::Created { .. } => t("copy"),
-            UndoEntry::Trashed { .. } => t("delete"),
-        };
+        self.refresh_folders(&entry.folders(), cx);
+        let what = undo_what(&entry);
         let (text, error) = match &errors[..] {
             [] => (tf!("Undone: {}", what), false),
             [(path, e)] => (tf!("Could not undo {} for “{}”: {}", what, path.display(), e), true),
@@ -380,12 +364,45 @@ impl Root {
     }
 }
 
-/// Folders an undo changes (lists showing them reload).
-fn undo_folders(entry: &UndoEntry) -> Vec<PathBuf> {
-    let parent = |p: &Path| p.parent().map(Path::to_path_buf);
+/// Moves the colors of the folders `entry` renamed or moved back (not those in `errors`); true if any moved.
+fn colors_back(
+    colors: &mut filemar_core::folder_colors::FolderColors,
+    entry: &UndoEntry,
+    errors: &[(PathBuf, String)],
+) -> bool {
+    let failed = |p: &Path| errors.iter().any(|(e, _)| e == p);
+    let mut moved = false;
     match entry {
-        UndoEntry::Rename { folder, .. } => vec![folder.clone()],
-        UndoEntry::Move { pairs } => pairs.iter().flat_map(|(a, b)| [parent(a), parent(b)]).flatten().collect(),
-        UndoEntry::Created { paths } | UndoEntry::Trashed { paths } => paths.iter().filter_map(|p| parent(p)).collect(),
+        UndoEntry::Rename { folder, pairs } => {
+            for (old, new) in pairs.iter().filter(|(_, new)| !failed(&folder.join(new))) {
+                colors.move_path(&folder.join(new), &folder.join(old));
+                moved = true;
+            }
+        }
+        UndoEntry::Move { pairs } => {
+            for (from, to) in pairs.iter().filter(|(_, to)| !failed(to)) {
+                colors.move_path(to, from);
+                moved = true;
+            }
+        }
+        UndoEntry::Batch(entries) => {
+            for e in entries.iter().rev() {
+                moved |= colors_back(colors, e, errors);
+            }
+        }
+        UndoEntry::Created { .. } | UndoEntry::Trashed { .. } | UndoEntry::Attributes { .. } => {}
+    }
+    moved
+}
+
+/// "rename", "move", … for the undo message.
+fn undo_what(entry: &UndoEntry) -> &'static str {
+    match entry {
+        UndoEntry::Rename { .. } => t("rename"),
+        UndoEntry::Move { .. } => t("move"),
+        UndoEntry::Created { .. } => t("copy"),
+        UndoEntry::Trashed { .. } => t("delete"),
+        UndoEntry::Batch(entries) => entries.first().map_or(t("rename"), undo_what),
+        UndoEntry::Attributes { .. } => t("attribute change"),
     }
 }

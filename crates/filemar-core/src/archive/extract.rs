@@ -2,8 +2,10 @@
 //! paths) are skipped. Without `overwrite`, existing files are kept.
 
 use super::format::ArchiveFormat;
+use super::meter::Meter;
 use super::{ArchiveEntry, ArchiveIndex, normalize};
 use crate::control::Control;
+use crate::file_ops::Progress;
 use crate::naming::unique_name;
 use filetime::FileTime;
 use std::fs::{self, File, OpenOptions};
@@ -39,12 +41,25 @@ pub fn extract(
     overwrite: bool,
     control: &Control,
 ) -> io::Result<ExtractResult> {
+    extract_with(archive, items, target, overwrite, control, &Progress::default())
+}
+
+/// [`extract`], adding the bytes and files written to `progress` (the totals are the caller's).
+pub fn extract_with(
+    archive: &Path,
+    items: &[String],
+    target: &Path,
+    overwrite: bool,
+    control: &Control,
+    progress: &Progress,
+) -> io::Result<ExtractResult> {
+    let meter = Meter { control, progress };
     let name = archive.file_name().map(|n| n.to_string_lossy()).unwrap_or_default();
     let format = ArchiveFormat::from_name(&name).unwrap_or(ArchiveFormat::Zip);
     fs::create_dir_all(target)?;
     let root = fs::canonicalize(target)?;
     if format == ArchiveFormat::SevenZ {
-        return super::tar::extract_7z(archive, &root, overwrite, control);
+        return super::tar::extract_7z(archive, &root, overwrite, meter);
     }
     let index = ArchiveIndex::open_cached(archive)?;
     let mut result = ExtractResult::default();
@@ -80,9 +95,9 @@ pub fn extract(
         }
     }
     if format == ArchiveFormat::Zip {
-        extract_zip(archive, jobs, overwrite, control, &mut result)?;
+        extract_zip(archive, jobs, overwrite, meter, &mut result)?;
     } else {
-        super::tar::extract_jobs(format, archive, jobs, overwrite, control, &mut result)?;
+        super::tar::extract_jobs(format, archive, jobs, overwrite, meter, &mut result)?;
     }
     Ok(result)
 }
@@ -91,30 +106,45 @@ fn extract_zip(
     archive: &Path,
     jobs: Vec<Job>,
     overwrite: bool,
-    control: &Control,
+    meter: Meter,
     result: &mut ExtractResult,
 ) -> io::Result<()> {
     let mut zip = zip::ZipArchive::new(BufReader::new(File::open(archive)?)).map_err(io::Error::other)?;
     for job in jobs {
-        if control.checkpoint().is_err() {
+        if meter.control.checkpoint().is_err() {
             result.cancelled = true;
             break;
         }
         let written = zip
             .by_index(job.index)
             .map_err(io::Error::other)
-            .and_then(|mut entry| write_from(&mut entry, &job.dest, overwrite, job.modified));
-        match written {
-            Ok(true) => result.files += 1,
-            Ok(false) => result.skipped.push(job.path),
-            Err(e) => result.errors.push((job.path, e.to_string())),
+            .and_then(|mut entry| write_from(&mut entry, &job.dest, overwrite, job.modified, meter));
+        if !result.record(job.path, written, meter) {
+            break;
         }
     }
     Ok(())
 }
 
+impl ExtractResult {
+    /// Records how writing the file at `path` went; false once the work is cancelled.
+    pub(super) fn record(&mut self, path: String, written: io::Result<bool>, meter: Meter) -> bool {
+        meter.progress.add_items(1);
+        match written {
+            Ok(true) => self.files += 1,
+            Ok(false) => self.skipped.push(path),
+            Err(_) if meter.control.is_cancelled() => {
+                self.cancelled = true;
+                return false;
+            }
+            Err(e) => self.errors.push((path, e.to_string())),
+        }
+        true
+    }
+}
+
 /// Extracts the whole archive into a new folder next to it, named after it (`a`, `a (2)`, ...).
-pub fn extract_here(archive: &Path, control: &Control) -> io::Result<(PathBuf, ExtractResult)> {
+pub fn extract_here(archive: &Path, control: &Control, progress: &Progress) -> io::Result<(PathBuf, ExtractResult)> {
     let parent = archive.parent().ok_or_else(|| io::Error::other("archive has no parent folder"))?;
     let name = archive.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     let stem = match ArchiveFormat::stem(&name) {
@@ -122,7 +152,7 @@ pub fn extract_here(archive: &Path, control: &Control) -> io::Result<(PathBuf, E
         stem => stem,
     };
     let folder = unique_name(parent, stem, true, "");
-    let mut result = extract(archive, &[], &folder, false, control)?;
+    let mut result = extract_with(archive, &[], &folder, false, control, progress)?;
     result.created = vec![folder.clone()];
     Ok((folder, result))
 }
@@ -143,7 +173,13 @@ pub(super) fn safe_join(root: &Path, relative: &str) -> Option<PathBuf> {
 
 /// Writes `data` to `dest` (dated `modified` unless 0); `Ok(false)` if the file exists and `overwrite` is off.
 /// A partly written file is removed.
-pub(super) fn write_from(data: &mut dyn Read, dest: &Path, overwrite: bool, modified: i64) -> io::Result<bool> {
+pub(super) fn write_from(
+    data: &mut dyn Read,
+    dest: &Path,
+    overwrite: bool,
+    modified: i64,
+    meter: Meter,
+) -> io::Result<bool> {
     if let Some(dir) = dest.parent() {
         fs::create_dir_all(dir)?;
     }
@@ -159,7 +195,7 @@ pub(super) fn write_from(data: &mut dyn Read, dest: &Path, overwrite: bool, modi
         Err(e) if e.kind() == io::ErrorKind::AlreadyExists => return Ok(false),
         Err(e) => return Err(e),
     };
-    if let Err(e) = io::copy(data, &mut out) {
+    if let Err(e) = io::copy(&mut meter.reader(data), &mut out) {
         drop(out);
         let _ = fs::remove_file(dest);
         return Err(e);
