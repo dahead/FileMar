@@ -1,7 +1,7 @@
 //! Every size, radius and duration of the UI in one place (Windows 11 / Fluent proportions, logical points).
 //! Widgets read these constants instead of using numbers of their own.
 
-// Tab and control metrics are used from phase 5/6 on (file list, tabs).
+// Not every metric is in use on every platform or in every build.
 #![allow(dead_code)]
 
 /// Title bar with the tabs (FileMan: 40).
@@ -55,7 +55,7 @@ pub const BUSY_PERIOD: f32 = 1.2;
 /// Frame interval of animations on software rendering without a GPU (20 frames/s, like FileMan).
 pub const LOW_FRAME_RATE_INTERVAL: std::time::Duration = std::time::Duration::from_millis(50);
 
-// ---- File list (phase 5)
+// ---- File list
 /// Row of the details view (Windows 11 Explorer: 28–32).
 pub const LIST_ROW_HEIGHT: f32 = 28.0;
 pub const LIST_HEADER_HEIGHT: f32 = 30.0;
@@ -94,7 +94,7 @@ pub const TYPE_AHEAD_RESET: f64 = 1.0;
 /// Hidden items are drawn with this opacity.
 pub const HIDDEN_OPACITY: f32 = 0.6;
 
-// ---- Tabs, navigation, sidebar (phase 6)
+// ---- Tabs, navigation, sidebar
 /// Distance from the top of the title bar to the top of a tab.
 pub const TAB_TOP_GAP: f32 = 6.0;
 pub const TAB_MAX_WIDTH: f32 = 240.0;
@@ -143,7 +143,7 @@ pub const SIDEBAR_MIN_WIDTH: f32 = 140.0;
 pub const SIDEBAR_ROW_HEIGHT: f32 = 28.0;
 pub const SIDEBAR_INDENT: f32 = 16.0;
 
-// ---- File operations (phase 7)
+// ---- File operations
 /// Width of a card at the bottom of the file list (file operations, small jobs); narrow windows shrink it.
 pub const OPS_CARD_WIDTH: f32 = 560.0;
 /// A card's icon column (16 px icon and gap): the lines below its header start here.
@@ -170,7 +170,7 @@ pub const DIALOG_PADDING: i8 = 24;
 pub const DIALOG_CLOSE_BUTTON: f32 = 28.0;
 pub const DIALOG_CLOSE_INSET: f32 = 8.0;
 
-// ---- Search, preview, dialogs (phase 9)
+// ---- Search, preview, dialogs
 /// Search box at the right end of the navigation bar: share of the bar width and its limits.
 pub const FIND_BOX_SHARE: f32 = 0.26;
 pub const FIND_BOX_MIN_WIDTH: f32 = 180.0;
@@ -202,7 +202,7 @@ pub const PROPERTIES_GAP: f32 = 2.0;
 /// One column of the permissions grid (Read / Write / Execute check boxes).
 pub const PERMISSION_CELL: f32 = 56.0;
 
-// ---- Embedded shells (phase 10)
+// ---- Embedded shells
 /// Font size of the terminal text.
 pub const TERMINAL_FONT: f32 = 13.0;
 /// Space between the terminal's edge and its text.
@@ -234,7 +234,7 @@ pub const SURFACE_PAGES_HEIGHT: f32 = 32.0;
 /// The least height of a widget surface's text editor.
 pub const SURFACE_EDITOR_MIN_HEIGHT: f32 = 120.0;
 
-// ---- Settings window (phase 11)
+// ---- Settings window
 pub const SETTINGS_WIDTH: f32 = 940.0;
 pub const SETTINGS_HEIGHT: f32 = 660.0;
 /// Page list on the left.

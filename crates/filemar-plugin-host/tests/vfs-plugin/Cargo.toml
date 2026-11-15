@@ -1,6 +1,5 @@
-# The test fixture of plugin API 0.9 (phase 26): an in-memory file system and the rest of 0.9, grown with each
-# sub-phase. filemar's self-test (group `plugins`) installs and drives it; never shipped. Its own workspace, so it is
-# not part of filemar's.
+# The test fixture of plugin API 0.9: an in-memory file system and the rest of 0.9. filemar's self-test (group
+# `plugins`) installs and drives it; never shipped. Its own workspace, so it is not part of filemar's.
 [package]
 name = "filemar-vfs-plugin"
 version = "0.0.0"

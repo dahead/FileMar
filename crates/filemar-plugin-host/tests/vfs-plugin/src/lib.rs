@@ -1,5 +1,5 @@
 //! The test fixture of plugin API 0.9, driven by filemar's self-test (group `plugins`, `bench/checks/plugins_vfs.rs`).
-//! It grows with each sub-phase of phase 26; never shipped.
+//! Never shipped.
 //!
 //! 26.1 ([`form`]): the command `form` shows a form with every kind of field; its answer is written to
 //! `form-answer.txt` in the plugin's storage folder (the button, then one `id=value` line per field) for the

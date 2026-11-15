@@ -1,8 +1,6 @@
 # GPUI code – conventions
 
-The UI in `crates/filemar/src/` is GPUI. It was ported from the egui app (2026-11-08; the egui code is in
-the git history before the switch, e.g. `git show 3692785:crates/filemar/src/list/rename.rs`). `docs/fileman-features.md`
-lists what the app must do.
+The UI in `crates/filemar/src/` is GPUI.
 
 ## Building and checking
 
@@ -26,10 +24,10 @@ lists what the app must do.
 - **Texts:** `filemar_core::i18n::t("US English")` / `filemar_core::tf!("{} of {}", a, b)`, counts with
   `filemar_core::tn!("{} item", "{} items", n)`, labels in tables with `tr_mark!("…")` (translated where shown).
   New texts: `cargo run -p filemar-i18n -- update`, then their German in `crates/filemar-core/i18n/de.po`.
-- **Commands:** `crate::commands` is the egui registry ported 1:1 (`Cmd`, `Command::get(cmd).text()`,
+- **Commands:** `crate::commands` is the command registry (`Cmd`, `Command::get(cmd).text()`,
   `.shortcut_label()`, `keymap`). Shortcuts are handled by `app/keyboard.rs` (keys that bubble up to the window);
   what a command does is `Root::run_command` in `app/commands.rs` – add arms there.
-- **Window:** `crate::app::Root` is one window (the egui `App`): `tabs`, `active_list()`, `open_menu(entries, at,
+- **Window:** `crate::app::Root` is one window: `tabs`, `active_list()`, `open_menu(entries, at,
   window, cx)`, `focus_list`, `activate_tab`. Layout in `app/layout.rs`.
 - **Cached bars:** GPUI renders the window's root (`Root::render`) on every frame of the window, so the title bar,
   navigation bar, command bar, navigation pane and status bar are cached views (`app/parts.rs`): GPUI reuses their

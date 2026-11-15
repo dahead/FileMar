@@ -1,7 +1,6 @@
 # Development
 
-Building, testing and releasing filemar. The user-facing documentation is [`README.md`](../README.md); scope, phases
-and performance targets are in [`PLAN.md`](../PLAN.md).
+Building, testing and releasing filemar.
 
 ## Building
 

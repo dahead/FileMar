@@ -4,15 +4,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 # filemar – project rules
 
-filemar is a cross-platform (Windows + Linux) file manager in Rust. The UI is **GPUI** (Zed's UI framework; phase 17
-replaced egui with it, 2026-11-08): `gpui` + `gpui_platform` are pinned to one Zed commit in the workspace
-`Cargo.toml`, like the user's Widow project `~/RustroverProjects/widow` (GPUI has no stable API: move the pin on both
-at once, `cargo check` lists the breaks). `PLAN.md` holds only open work (status, phases in progress, todos); `review.md` the open review findings.
-FileMan (`..\fileman`, C#/WPF) is a functional reference only – no compatibility with it is required.
-**filemar implements every feature in `docs/fileman-features.md`** (FileMan's FEATURES.md, copied into this repo), on
-Windows and Linux; the name is always filemar. FileMan is still being developed: when its FEATURES.md changes, copy it
-over again (instructions in the file header). Before implementing a feature, check FileMan's **current** source
-(`git -C ../fileman log`).
+filemar is a cross-platform (Windows + Linux) file manager in Rust. The UI is **GPUI** (Zed's UI framework):
+`gpui` + `gpui_platform` are pinned to one Zed commit in the workspace `Cargo.toml`, like the user's Widow project
+`~/RustroverProjects/widow` (GPUI has no stable API: move the pin on both at once, `cargo check` lists the breaks).
+`TODO.md` holds the open work (plugins, bugs, tests). FileMan (`..\fileman`, C#/WPF) was the functional model; no
+compatibility with it is required.
 
 ## Git
 
@@ -100,10 +96,14 @@ over again (instructions in the file header). Before implementing a feature, che
   clang-cl, llvm-lib and a stand-in `<malloc.h>` for the dev-dependency `alloca`).
 - `crates/filemar-plugin-api` (public plugin API: C ABI in `abi`, Rust SDK; no dependencies) and
   `crates/filemar-plugin-host` (the `filemar-plugin-host` process that loads plugin libraries, plus filemar's side
-  `client::PluginHost` with crash / hang recovery, `manifest`, the internal postcard IPC `protocol`): phase 22, see
+  `client::PluginHost` with crash / hang recovery, `manifest`, the internal postcard IPC `protocol`), documented in
   `docs/plugins.md`. Changing the ABI means bumping `API_MINOR` (additions; plugins of older minors down to
   `API_MINOR_MIN` keep running unchanged) or `API_MAJOR`; changing the IPC messages means bumping
-  `PROTOCOL_REVISION`. `cargo test -p filemar-plugin-host` builds `tests/fault-plugin` (its own
+  `PROTOCOL_REVISION`. API design rules: one call per purpose (no two calls that do the same; one logic for real and
+  plugin entries); one type per purpose (no field that counts only for some `kind`; a request fixes the type of its
+  answer); an answer holds only what its request asked for; the general API knows nodes, node types and fields the
+  plugin defines – nothing in it presumes files (files are a definition set the SDK ships); nothing in filemar touches
+  the disk with the path of a node. `cargo test -p filemar-plugin-host` builds `tests/fault-plugin` (its own
   workspace) into `target/tmp`.
 - `plugins/<name>/`: filemar's own plugins (`git`, `bluray`, `tags`, `dupes`), workspace members built as `cdylib` against the public
   API only, each with `plugin.toml` (its version and API version – raise `api` only when the plugin uses something new) and
@@ -149,25 +149,47 @@ over again (instructions in the file header). Before implementing a feature, che
 - Windows resources (icon, version info) are embedded by `crates/filemar/build.rs` via `winresource`
   from `assets/windows/`; Linux `.desktop` file and icon are in `assets/linux/`.
 
-## Where we are
+## Open work
 
-Check the **Status** table at the top of `PLAN.md` first; it names the phase in progress (23 lean core) and what is next. PLAN.md and review.md list only open work: when something is done, delete its entry (git keeps the history) instead of marking it done. Work one phase at a time and stop
-when it is done – the user starts each phase explicitly.
+`TODO.md` lists only open work: when something is done, delete its line (git keeps the history) instead of marking
+it done. Work on what the user starts and stop when it is done.
 
 ## Hard rules
 
 - **Max 600 lines per code file** (`.rs`, `.ps1`, `.sh`, `.py`, build scripts, …), counting every line including
   comments and blank lines. No exceptions. Split by responsibility into submodules before a file reaches the limit;
   aim for ≤ 400 lines. `tests/loc_limit.rs` enforces this – `cargo test` must pass.
-- **US English only** in the project: code, identifiers, types, comments, file and folder names, commit messages,
+- **English only** in the project: code, identifiers, types, comments, file and folder names, commit messages,
   log and error texts, UI texts. Other languages only as translation catalogs (`i18n/<code>.po`).
 - The name is **filemar** (crates `filemar-*`, binary `filemar`, config folder `filemar`).
 - Platform-specific code only in `crates/filemar-platform/src/{windows,linux}/` behind the `Platform` trait.
-- **Performance is the top priority.** Meet the performance targets in `PLAN.md` (e.g. first rows of a 100k-file folder in
-  < 10 ms, cached folders < 1 ms, frames < 4 ms). Never do I/O on the UI thread, no per-item heap allocations in hot
-  paths, sort/filter on index vectors. Write code that is fast by design: few passes over the data, few
-  allocations, read and write files/disk as rarely as possible (batch, cache, avoid repeated stat/open calls). The
-  user runs the benchmarks on real hardware; a regression > 10 % there must be fixed.
+- **Performance is the top priority.** Meet the performance targets below. Never do I/O on the UI thread, no per-item
+  heap allocations in hot paths, sort/filter on index vectors. Write code that is fast by design: few passes over the
+  data, few allocations, read and write files/disk as rarely as possible (batch, cache, avoid repeated stat/open
+  calls). The user runs the benchmarks on real hardware; a regression > 10 % there must be fixed. Features that cost
+  performance are off by default (e.g. "Show thumbnails", "Shell follows folder", Windows previews in the preview
+  pane); self-test checks turn them on first.
 - UI functions are registered as commands in the command registry; menus, shortcuts and the command palette use it.
 - UI/UX rules (Explorer-like look, Chrome/Firefox-style tabs, feedback, functional animation, dialogs, UX principles)
   live in the project skill `.claude/skills/filemar-ui/SKILL.md` – load it before any UI work.
+
+## Performance targets
+
+Requirements, not wishes. 100,000 files in one folder, local SSD, warm OS cache, release build:
+
+| Operation | Target |
+|---|---|
+| First rows visible after opening the folder | **< 10 ms** |
+| Complete listing (all 100k entries with size, dates, attributes) | **< 60 ms** Windows, **< 50 ms** Linux |
+| Reopening a cached folder / switching tabs | **< 1 ms** |
+| Sorting by any column | **< 15 ms** (names: < 10 ms) |
+| Filter per keystroke | **< 5 ms** |
+| Frame time while scrolling / selecting | **< 4 ms** |
+| Applying watcher changes (e.g. 1,000 new files) | **< 5 ms**, selection and scroll position kept |
+| Memory for the 100k listing | **< 20 MB** |
+| App start to first usable window | **< 150 ms** |
+| filemar's own memory (self-test, incl. the 100k root) | **≤ 100 MB** |
+
+The listing streams (first batch after a few milliseconds, cached folders without touching the disk); cold caches and
+network shares are measured separately and never block the UI. Measured with criterion (`scripts/bench.sh` /
+`bench.ps1` against `benchmarks/baseline-<host>.json`) and the self-test (`FILEMAR_BENCH`).

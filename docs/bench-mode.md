@@ -34,7 +34,7 @@ What is measured (code: `crates/filemar/src/bench/`; frame timing and memory: se
 ## Functional self-tests
 
 Named in `FILEMAR_BENCH_ONLY` (not part of the default run), they drive the measured window frame by frame
-(commands, typed text and keys as egui input events of this window only – no system-wide input) and log `OK` /
+(commands, typed text and keys as input events of this window only – no system-wide input) and log `OK` /
 `FAILED` lines with what was seen, plus a summary per test; screenshots (CPU renderer) go next to the log. Test data
 lives in `<temp>/filemar-<name>` and is removed afterwards. Code: `crates/filemar/src/bench/check.rs` (steps,
 checks) and `bench/checks/`.
@@ -63,7 +63,7 @@ FILEMAR_BENCH=check.log FILEMAR_BENCH_ONLY=fileops,zip ./target/release/filemar
 
 **Plugins.** The self-test runs without plugins, except the group `plugins`: it installs only the fault plugin
 (`crates/filemar-plugin-host/tests/fault-plugin`) and the fixture of plugin API 0.9 (`tests/vfs-plugin`, an in-memory
-file system that grows with phase 26, in a host process of its own) into `plugintest-config` in its own temporary folder and runs the plugin host
+file system and the rest of 0.9, in a host process of its own) into `plugintest-config` in its own temporary folder and runs the plugin host
 (next to the binary, so build the workspace first); the user's plugins, their data and settings are not touched,
 plugin updates are not checked. The test drives the API through the plugin: it writes one call into the plugin's
 storage folder and runs its command `api`, the plugin makes the call through the real host process and writes the
@@ -78,8 +78,7 @@ On Linux without touching the desktop: run it inside `scripts/headless.sh` (`run
 
 ## How it works with GPUI
 
-Since phase 17 the app is GPUI; the mode keeps the egui version's variables, groups, functional self-tests and log
-format, so older logs compare line by line. What differs from the egui version:
+How the mode measures in GPUI:
 
 - **Driver:** a foreground task awaits each painted frame of the first window, runs the next step with the window's
   `Root` and the globals, and asks for the next frame (`Window::refresh`); keys go to that window through
@@ -138,24 +137,3 @@ FILEMAR_BENCH=bench.log ./target/release/filemar           # Linux
 ```powershell
 $env:FILEMAR_BENCH="bench.log"; .\target\release\filemar.exe   # Windows
 ```
-
-## Comparison with FileMan 0.17
-
-FileMan has the same kind of mode (`FILEMAN_BENCH=<log>`, `FileMan/MainWindow.Bench.cs`): start until the window
-is drawn, new tabs with large folders, navigation, sort and filter. To compare on the same Windows machine:
-
-1. Copy the 100k folder that filemar created (`%TEMP%\filemar-bench-100k`) and let FileMan open it as one of its
-   bench folders, or point both at the same large folder.
-2. Run each program 3×, release builds, same renderer conditions (FileMan: WPF hardware rendering).
-3. Compare: start until first frame, 100k folder first rows / complete, sort, filter, memory (Task Manager
-   "Memory (private working set)" for FileMan if its log has no memory line).
-
-Results so far (filemar only; the FileMan comparison has to be measured on Windows hardware):
-
-| Measurement | filemar (Linux, CPU renderer, headless sway, 2026-11-06) | FileMan 0.17 |
-|---|---|---|
-| Start until first frame | 27 ms | not measured yet |
-| 100k folder, new tab: first rows / complete | 9.8 ms / 47 ms (median) | not measured yet |
-| 100k folder from the tab cache: first rows | 2.9 ms | not measured yet |
-| Sort 100k / filter 100k (frame) | 3.4 ms / 3.6 ms | not measured yet |
-| Memory after start / with 7 tabs of 100k | 219 MB / 566 MB (phase 13: 213–219 MB / 560–594 MB; most of the start is the GPU driver) | not measured yet |
