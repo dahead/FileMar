@@ -43,6 +43,9 @@ Open work only. When something is done, delete its line (git keeps the history).
 - [ ] **Release key:** `assets/update-key.pub` is a test key without a passphrase. Before the first public signed
   release: make the real key with a passphrase, replace the line (a build only takes updates signed with its own
   key) and run a signed update end to end (`publish.py --share`, then an older build updates).
+- [ ] "Calculate folder sizes" (sizes of the shown folders in the Size column, core `folder_sizes`) is hard to
+  find: only View menu, the command bar's Sort ▾ and the command palette. Also offer it in the context menu of
+  folders (only the selected ones) and of the list's background (all shown folders).
 
 ## Tests
 
