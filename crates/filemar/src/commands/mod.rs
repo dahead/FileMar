@@ -13,7 +13,7 @@ use filemar_core::listing::sort::SortKey;
 use filemar_core::settings::{Theme, ViewMode};
 use key::{Key, KeyboardShortcut, Modifiers};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Cmd {
     // File
     NewWindow,
@@ -271,7 +271,7 @@ pub struct Command {
 impl Command {
     /// The command for `id` (the table is small; a linear scan beats any index here).
     pub fn get(id: Cmd) -> &'static Command {
-        COMMANDS.iter().find(|c| c.id == id).expect("every Cmd is in the table")
+        &COMMANDS[keymap::index(id)]
     }
 
     /// The label in the UI language (the trash commands use the platform's name of the trash).

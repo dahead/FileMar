@@ -4,7 +4,7 @@
 use std::fmt::Write;
 
 /// What "Copy path as" puts on the clipboard for each path.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum PathFormat {
     /// The full path (one per line).
     Full,

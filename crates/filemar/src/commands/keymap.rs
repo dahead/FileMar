@@ -3,38 +3,72 @@
 
 use super::key::{Key, KeyboardShortcut, Modifiers};
 use super::{COMMANDS, Cmd, Command};
-use std::collections::BTreeMap;
-use std::sync::RwLock;
+use std::collections::{BTreeMap, HashMap};
+use std::sync::{LazyLock, RwLock};
 
-/// Shortcut per entry of [`COMMANDS`] (same order); empty until [`apply`] ran, then the defaults are used.
-static KEYMAP: RwLock<Vec<Option<KeyboardShortcut>>> = RwLock::new(Vec::new());
+/// Position of every command in [`COMMANDS`].
+static INDEX: LazyLock<HashMap<Cmd, u16>> =
+    LazyLock::new(|| COMMANDS.iter().enumerate().map(|(i, c)| (c.id, i as u16)).collect());
+
+/// The shortcuts in effect both ways: per entry of [`COMMANDS`] (same order) and the commands per shortcut (in
+/// table order). Built from the defaults, rebuilt by [`apply`] when the user's shortcuts change.
+struct Table {
+    by_command: Vec<Option<KeyboardShortcut>>,
+    by_shortcut: HashMap<KeyboardShortcut, Vec<u16>>,
+    /// The overrides this table was built from.
+    overrides: BTreeMap<String, String>,
+}
+
+impl Table {
+    fn build(overrides: &BTreeMap<String, String>) -> Self {
+        let by_command: Vec<Option<KeyboardShortcut>> = COMMANDS
+            .iter()
+            .map(|c| match overrides.get(&id(c.id)) {
+                Some(text) => parse(text),
+                None => c.default_shortcut,
+            })
+            .collect();
+        let mut by_shortcut: HashMap<KeyboardShortcut, Vec<u16>> = HashMap::new();
+        for (i, s) in by_command.iter().enumerate() {
+            if let Some(s) = s
+                && COMMANDS[i].ready
+            {
+                by_shortcut.entry(*s).or_default().push(i as u16);
+            }
+        }
+        Table { by_command, by_shortcut, overrides: overrides.clone() }
+    }
+}
+
+static KEYMAP: LazyLock<RwLock<Table>> = LazyLock::new(|| RwLock::new(Table::build(&BTreeMap::new())));
+
+fn table() -> std::sync::RwLockReadGuard<'static, Table> {
+    KEYMAP.read().unwrap_or_else(|e| e.into_inner())
+}
 
 /// Stable id of a command for the settings file, e.g. `NewTab`, `View(Details)`, `SwitchTab(3)`.
 pub fn id(cmd: Cmd) -> String {
     format!("{cmd:?}")
 }
 
-fn index(cmd: Cmd) -> usize {
-    COMMANDS.iter().position(|c| c.id == cmd).expect("every Cmd is in the table")
+/// The position of `cmd` in [`COMMANDS`].
+pub(super) fn index(cmd: Cmd) -> usize {
+    INDEX.get(&cmd).copied().expect("every Cmd is in the table") as usize
 }
 
-/// Builds the keymap from the defaults and `overrides` (command id -> shortcut text, "" = none).
+/// Builds the keymap from the defaults and `overrides` (command id -> shortcut text, "" = none); nothing to do
+/// when they did not change.
 pub fn apply(overrides: &BTreeMap<String, String>) {
-    let map = COMMANDS
-        .iter()
-        .map(|c| match overrides.get(&id(c.id)) {
-            Some(text) => parse(text),
-            None => c.default_shortcut,
-        })
-        .collect();
-    *KEYMAP.write().unwrap_or_else(|e| e.into_inner()) = map;
+    if table().overrides == *overrides {
+        return;
+    }
+    let built = Table::build(overrides);
+    *KEYMAP.write().unwrap_or_else(|e| e.into_inner()) = built;
 }
 
 /// The shortcut of `cmd` in effect.
 pub fn shortcut(cmd: Cmd) -> Option<KeyboardShortcut> {
-    let map = KEYMAP.read().unwrap_or_else(|e| e.into_inner());
-    let i = index(cmd);
-    if map.is_empty() { COMMANDS[i].default_shortcut } else { map[i] }
+    table().by_command[index(cmd)]
 }
 
 /// Commands for the second list (dual pane). Their shortcuts may be those of another command – by default F5 and
@@ -43,15 +77,29 @@ pub fn for_second_list(cmd: Cmd) -> bool {
     matches!(cmd, Cmd::CopyToSecondList | Cmd::MoveToSecondList)
 }
 
+/// Runs `f` over the shown commands using `shortcut`, in table order.
+fn with_using<R>(shortcut: KeyboardShortcut, f: impl FnOnce(&mut dyn Iterator<Item = &'static Command>) -> R) -> R {
+    let table = table();
+    let found = table.by_shortcut.get(&shortcut).map_or(&[][..], Vec::as_slice);
+    f(&mut found.iter().map(|&i| &COMMANDS[i as usize]).filter(|c| c.shown()))
+}
+
 /// The ready command `shortcut` runs; `second`: the second list is shown (and no text field has the keyboard).
 /// Of two commands with these keys, the one that belongs to that state runs.
 pub fn command_in(shortcut: KeyboardShortcut, second: bool) -> Option<&'static Command> {
-    let mut using = COMMANDS.iter().filter(|c| c.shown() && self::shortcut(c.id) == Some(shortcut));
-    let first = using.next()?;
-    if for_second_list(first.id) == second {
-        return Some(first);
-    }
-    using.find(|c| for_second_list(c.id) == second).or(Some(first))
+    with_using(shortcut, |using| {
+        let first = using.next()?;
+        if for_second_list(first.id) == second {
+            return Some(first);
+        }
+        // `&mut dyn Iterator` is an iterator itself (`find` needs a sized receiver).
+        for c in using {
+            if for_second_list(c.id) == second {
+                return Some(c);
+            }
+        }
+        Some(first)
+    })
 }
 
 /// The ready command using `shortcut` without the second list, if any.
@@ -63,7 +111,7 @@ pub fn command_for(shortcut: KeyboardShortcut) -> Option<&'static Command> {
 /// shortcut of `cmd` would collide with.
 pub fn rival(cmd: Cmd, shortcut: KeyboardShortcut) -> Option<&'static Command> {
     let kind = for_second_list(cmd);
-    COMMANDS.iter().find(|c| c.shown() && for_second_list(c.id) == kind && self::shortcut(c.id) == Some(shortcut))
+    with_using(shortcut, |mut using| Iterator::find(&mut using, |c| for_second_list(c.id) == kind))
 }
 
 /// The shortcut of `cmd` when pressing it runs `cmd` in this state (`second` as for [`command_in`]): what menus
@@ -163,6 +211,26 @@ mod tests {
         // The shortcut editor: F5 for a second-list command collides with the other second-list command only.
         assert_eq!(rival(Cmd::MoveToSecondList, f5).map(|c| c.id), Some(Cmd::CopyToSecondList));
         assert_eq!(rival(Cmd::NewTab, f5).map(|c| c.id), Some(Cmd::Refresh));
+    }
+
+    /// The table by shortcut answers what a walk over every command answers (the walk was the old lookup).
+    #[test]
+    fn lookup_by_shortcut_agrees_with_a_walk_over_the_commands() {
+        let walk = |s: KeyboardShortcut, second: bool| {
+            let mut using = COMMANDS.iter().filter(|c| c.shown() && shortcut(c.id) == Some(s));
+            let first = using.next()?;
+            if for_second_list(first.id) == second {
+                return Some(first.id);
+            }
+            using.find(|c| for_second_list(c.id) == second).or(Some(first)).map(|c| c.id)
+        };
+        for c in COMMANDS.iter() {
+            assert_eq!(Command::get(c.id).id, c.id);
+            let Some(s) = shortcut(c.id) else { continue };
+            for second in [false, true] {
+                assert_eq!(command_in(s, second).map(|c| c.id), walk(s, second), "{}", format(s));
+            }
+        }
     }
 
     #[test]
