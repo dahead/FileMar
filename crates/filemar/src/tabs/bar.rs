@@ -127,8 +127,10 @@ pub fn layout(
     items.clear();
     units.clear();
     chip_widths.clear();
+    // A group without tabs has no chip in the bar, so it takes no room from the tabs.
     for group in &tabs.groups {
-        chip_widths.push(chip_width(group, tabs.group_span(&group.id).len()));
+        let count = tabs.group_span(&group.id).len();
+        chip_widths.push(if count == 0 { 0.0 } else { chip_width(group, count) });
     }
     let collapsed = |i: usize| tabs.group_of(i).is_some_and(|g| g.collapsed);
     let pinned = tabs.pinned_count();

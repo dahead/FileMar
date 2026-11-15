@@ -114,3 +114,16 @@ fn a_group_moved_to_another_window_is_gone_here() {
     tabs.take_bundle(&ids);
     assert!(tabs.group("a").is_none());
 }
+
+#[test]
+fn groups_without_tabs_take_no_room_from_the_tabs() {
+    let strip = super::bar::Strip { left: 0.0, right: 1000.0, top: 0.0, bottom: 40.0 };
+    let mut tabs = with_empty_b();
+    super::bar::layout(&mut tabs, strip, 0.0, 0.15, &mut |_, _| 30.0);
+    let before = tabs.bar.tab_width;
+    for _ in 0..8 {
+        tabs.new_empty_group();
+    }
+    super::bar::layout(&mut tabs, strip, 0.0, 0.15, &mut |_, _| 30.0);
+    assert_eq!(tabs.bar.tab_width, before);
+}
