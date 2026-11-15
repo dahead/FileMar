@@ -1,10 +1,11 @@
-//! The threads of one shell: a starter that spawns the shell and then writes input and applies resizes, and a
+//! The threads of one shell: a starter that spawns the shell and then applies resizes and ends it, a writer that
+//! writes the input (a program that does not read can block it for good, so it has a thread of its own), and a
 //! reader that feeds the shell's output into the emulator (parsing stays off the UI thread) and wakes the session.
 
 use filemar_core::terminal::Term;
 use filemar_core::terminal::shell::ShellInfo;
 use filemar_platform::Platform;
-use filemar_platform::pty::{PtySize, SpawnedPty};
+use filemar_platform::pty::{PtyControl, PtySize, SpawnedPty};
 use std::io::{Read, Write};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -60,7 +61,7 @@ pub fn start(
     let thread_shared = shared.clone();
     let spawned = std::thread::Builder::new().name("terminal".into()).spawn(move || {
         let shared = thread_shared;
-        let SpawnedPty { reader, mut writer, control } = match platform.spawn_shell(&shell, &dir, size) {
+        let SpawnedPty { reader, writer, control } = match platform.spawn_shell(&shell, &dir, size) {
             Ok(pty) => pty,
             Err(e) => {
                 fail(&term, &shared, &filemar_core::tf!("Could not start {}: {}", shell.name, e));
@@ -75,30 +76,50 @@ pub fn start(
             fail(&term, &shared, filemar_core::i18n::t("Could not read the shell's output."));
             return;
         }
-        for msg in rx {
-            match msg {
-                Ctl::Write(bytes) => {
-                    if writer.write_all(&bytes).and_then(|_| writer.flush()).is_err() {
-                        break;
-                    }
-                }
-                Ctl::Command(bytes) => {
-                    if control.shell_in_foreground() && writer.write_all(&bytes).and_then(|_| writer.flush()).is_err() {
-                        break;
-                    }
-                }
-                Ctl::Resize(size) => {
-                    let _ = control.resize(size);
-                }
-                Ctl::Kill => break,
-            }
-        }
-        control.kill();
+        serve(rx, writer, control.as_ref());
     });
     if spawned.is_err() {
         fail_now(&shared);
     }
     tx
+}
+
+/// Handles the session's messages until it ends the shell (or drops its sender), then ends the shell. Input goes to
+/// a writer thread: a large paste into a program that does not read blocks there, while resizes and the end still
+/// get through.
+fn serve(rx: mpsc::Receiver<Ctl>, mut writer: Box<dyn Write + Send>, control: &dyn PtyControl) {
+    let (input, pending) = mpsc::channel::<Vec<u8>>();
+    let spawned = std::thread::Builder::new().name("terminal-write".into()).spawn(move || {
+        for bytes in pending {
+            if writer.write_all(&bytes).and_then(|_| writer.flush()).is_err() {
+                break;
+            }
+        }
+    });
+    if spawned.is_err() {
+        control.kill();
+        return;
+    }
+    for msg in rx {
+        match msg {
+            Ctl::Write(bytes) => {
+                if input.send(bytes).is_err() {
+                    break;
+                }
+            }
+            Ctl::Command(bytes) => {
+                if control.shell_in_foreground() && input.send(bytes).is_err() {
+                    break;
+                }
+            }
+            Ctl::Resize(size) => {
+                let _ = control.resize(size);
+            }
+            Ctl::Kill => break,
+        }
+    }
+    // Ending the shell also ends a write blocked in it (the terminal goes away).
+    control.kill();
 }
 
 fn read_output(mut reader: Box<dyn Read + Send>, term: Arc<Mutex<Term>>, shared: Arc<IoShared>, tx: Sender<Ctl>) {
@@ -134,4 +155,55 @@ fn fail_now(shared: &IoShared) {
     shared.failed.store(true, Ordering::Release);
     shared.exited.store(true, Ordering::Release);
     shared.repaint();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::Duration;
+
+    /// Input of a program that never reads: every write blocks until the test ends.
+    struct Stuck(mpsc::Receiver<()>);
+
+    impl Write for Stuck {
+        fn write(&mut self, _: &[u8]) -> std::io::Result<usize> {
+            let _ = self.0.recv();
+            Err(std::io::ErrorKind::BrokenPipe.into())
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    struct Control(Mutex<Sender<&'static str>>);
+
+    impl PtyControl for Control {
+        fn resize(&self, _: PtySize) -> std::io::Result<()> {
+            let _ = self.0.lock().unwrap().send("resize");
+            Ok(())
+        }
+
+        fn shell_in_foreground(&self) -> bool {
+            true
+        }
+
+        fn kill(&self) {
+            let _ = self.0.lock().unwrap().send("kill");
+        }
+    }
+
+    #[test]
+    fn a_blocked_write_does_not_hold_up_resize_and_kill() {
+        let (_release, stuck) = mpsc::channel();
+        let (events, seen) = mpsc::channel();
+        let (tx, rx) = mpsc::channel();
+        std::thread::spawn(move || serve(rx, Box::new(Stuck(stuck)), &Control(Mutex::new(events))));
+        tx.send(Ctl::Write(vec![b'x'; 1 << 20])).unwrap();
+        tx.send(Ctl::Resize(PtySize { rows: 30, cols: 100 })).unwrap();
+        tx.send(Ctl::Kill).unwrap();
+        let wait = Duration::from_secs(5);
+        assert_eq!(seen.recv_timeout(wait), Ok("resize"));
+        assert_eq!(seen.recv_timeout(wait), Ok("kill"));
+    }
 }
