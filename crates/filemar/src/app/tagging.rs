@@ -12,7 +12,7 @@ use filemar_core::folder_colors::{PALETTE, Rgb};
 use filemar_core::i18n::t;
 use filemar_core::tags::{self, TagDef};
 use filemar_core::undo::UndoEntry;
-use gpui::{App, BorrowAppContext as _, Context, Entity};
+use gpui::{App, AppContext as _, BorrowAppContext as _, Context, Entity};
 use std::path::PathBuf;
 
 /// What a tagging worker did: (path, tags before) of the changed items, (path, tags now), (path, error).
@@ -25,7 +25,7 @@ pub(super) fn tags_menu(root: &Root, entity: &Entity<Root>, cx: &App) -> MenuEnt
         .active_list()
         .map(|l| {
             let l = l.read(cx);
-            (!l.is_read_only(), l.selection_tag_counts())
+            (l.tags_writable(), l.selection_tag_counts())
         })
         .unwrap_or_default();
     let mut entries = Vec::with_capacity(defs.len() + 2);
@@ -92,9 +92,21 @@ impl Root {
         let Some(list) = self.active_list() else { return };
         let (paths, read_only) = {
             let l = list.read(cx);
-            (l.selected_paths(), l.is_read_only())
+            (l.selected_paths(), !l.tags_writable())
         };
-        if paths.is_empty() || read_only {
+        if !read_only {
+            self.set_tag_on(paths, name, on, cx);
+        }
+    }
+
+    /// Items dropped on a tag in the navigation pane get it.
+    pub fn tag_paths(&mut self, paths: Vec<PathBuf>, name: &str, cx: &mut Context<Self>) {
+        self.set_tag_on(paths, name, true, cx);
+    }
+
+    /// Adds (`on`) or removes the tag `name` on `paths`, on a worker; an undoable step.
+    fn set_tag_on(&mut self, paths: Vec<PathBuf>, name: &str, on: bool, cx: &mut Context<Self>) {
+        if paths.is_empty() {
             return;
         }
         let store = Shared::get(cx).platform.tags();
@@ -136,9 +148,7 @@ impl Root {
         for (path, value) in now {
             index.send(crate::tag_index::Msg::Set(path, value));
         }
-        for list in self.all_lists() {
-            list.update(cx, |l, _| l.tags_written(&paths));
-        }
+        self.follow_tags(&paths, cx);
         self.record_undo(UndoEntry::Tags { previous: before }, cx);
         match &errors[..] {
             [] => {}
@@ -146,6 +156,93 @@ impl Root {
             [(_, e), ..] => self.show_message(filemar_core::tf!("tags.could_not_tag_items", errors.len(), e), true, cx),
         }
         cx.notify();
+    }
+
+    /// Tags of `paths` changed: tag views are read again (untagged items leave them), other lists read the tags of
+    /// the items they show.
+    fn follow_tags(&mut self, paths: &[PathBuf], cx: &mut Context<Self>) {
+        for list in self.all_lists() {
+            list.update(cx, |l, cx| {
+                if l.in_tag_view() {
+                    l.refresh(cx);
+                } else {
+                    l.tags_written(paths);
+                }
+            });
+        }
+    }
+
+    /// "Delete tag…": asks first (the files lose the tag; that cannot be undone), then removes it everywhere.
+    pub(super) fn ask_delete_tag(&mut self, name: &str, window: &mut gpui::Window, cx: &mut Context<Self>) {
+        let title = filemar_core::tf!("tags.delete_tag_question", name);
+        let buttons = vec![t("tags.delete_tag").into(), t("common.cancel").into()];
+        let text = t("tags.delete_tag_explained");
+        let confirm = cx.new(|cx| crate::dialogs::confirm::Confirm::new(title, text, buttons, cx).dangerous());
+        let name = name.to_owned();
+        self.open_confirm(
+            confirm,
+            move |root, answer, _, cx| {
+                if answer == 0 {
+                    cx.update_global::<Shared, _>(|s, _| {
+                        if let Some(defs) = s.settings.tags.as_mut() {
+                            defs.retain(|d| d.name != name);
+                        }
+                        s.save_settings();
+                    });
+                    cx.refresh_windows();
+                    root.rewrite_tag(&name, None, cx);
+                }
+            },
+            window,
+            cx,
+        );
+    }
+
+    /// Renames the tag `old` to `new` (`None`: removes it) in every file the tag index knows to carry it, on a
+    /// worker.
+    fn rewrite_tag(&mut self, old: &str, new: Option<String>, cx: &mut Context<Self>) {
+        let store = Shared::get(cx).platform.tags();
+        let old = old.to_owned();
+        let (tx, rx) = futures::channel::oneshot::channel::<Tagged>();
+        crate::dialogs::spawn_worker("retag", move || {
+            let (mut now, mut errors) = (Vec::new(), Vec::new());
+            for (path, _) in crate::tag_index::items_with(&old) {
+                let result = store.read(&path).and_then(|value| {
+                    let Some(value) = value.filter(|v| tags::has(v, &old)) else { return Ok(None) };
+                    let changed = match &new {
+                        Some(new) => tags::renamed(&value, &old, new).filter(|v| !v.is_empty()),
+                        None => tags::edit(Some(&value), &old, false),
+                    };
+                    store.write(&path, changed.as_deref()).map(|()| Some(changed))
+                });
+                match result {
+                    Ok(Some(value)) => now.push((path, value)),
+                    Ok(None) => {}
+                    Err(e) => errors.push((path, e.to_string())),
+                }
+            }
+            let _ = tx.send((Vec::new(), now, errors));
+        });
+        cx.spawn(async move |root, cx| {
+            if let Ok((_, now, errors)) = rx.await {
+                let _ = root.update(cx, |root, cx| {
+                    let paths: Vec<PathBuf> = now.iter().map(|(p, _)| p.clone()).collect();
+                    let index = &Shared::get(cx).tag_index;
+                    for (path, value) in now {
+                        index.send(crate::tag_index::Msg::Set(path, value));
+                    }
+                    root.follow_tags(&paths, cx);
+                    if let [(path, e), ..] = &errors[..] {
+                        let text = match errors.len() {
+                            1 => filemar_core::tf!("tags.could_not_tag", path.display(), e),
+                            n => filemar_core::tf!("tags.could_not_tag_items", n, e),
+                        };
+                        root.show_message(text, true, cx);
+                    }
+                });
+            }
+        })
+        .detach();
     }
 
     /// "New tag" / "Edit tag" was answered: the tag list takes the tag (renamed and recolored in place); a new tag
@@ -160,8 +257,11 @@ impl Root {
             s.save_settings();
         });
         cx.refresh_windows();
-        if old.is_none() {
-            self.set_tag(name, true, cx);
+        match old {
+            None => self.set_tag(name, true, cx),
+            // A new name goes into every file carrying the tag.
+            Some(old) if old != name => self.rewrite_tag(old, Some(name.to_owned()), cx),
+            Some(_) => {}
         }
     }
 }

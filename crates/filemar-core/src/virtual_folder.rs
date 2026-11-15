@@ -40,9 +40,26 @@ pub fn server_root(path: &Path) -> Option<&str> {
     valid.then_some(server)
 }
 
+/// Prefix of the view of all items carrying a tag (`::Tag:Red`), found through the tag index.
+pub const TAG_PREFIX: &str = "::Tag:";
+
+/// The tag a tag view shows (`::Tag:Red` → `Red`).
+pub fn tag_name(path: &Path) -> Option<&str> {
+    path.to_str()?.strip_prefix(TAG_PREFIX).filter(|n| !n.is_empty())
+}
+
+/// The path of the view of all items carrying the tag `name`.
+pub fn tag_path(name: &str) -> std::path::PathBuf {
+    std::path::PathBuf::from(format!("{TAG_PREFIX}{name}"))
+}
+
 /// Whether `path` is a virtual folder (read-only, not watched, no folder sizes).
 pub fn is_virtual(path: &Path) -> bool {
-    is_this_pc(path) || is_trash(path) || mount_device(path).is_some() || server_root(path).is_some()
+    is_this_pc(path)
+        || is_trash(path)
+        || mount_device(path).is_some()
+        || server_root(path).is_some()
+        || tag_name(path).is_some()
 }
 
 /// The folder "Up" leads to: the parent folder; from a share its server's share list; from a drive root or the

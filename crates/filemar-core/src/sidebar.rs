@@ -14,15 +14,18 @@ pub enum SidebarSection {
     Cloud,
     Drives,
     Network,
+    /// The tags (`crate::tags`): each one shows the items carrying it.
+    Tags,
 }
 
 impl SidebarSection {
-    pub const ALL: [SidebarSection; 5] = [
+    pub const ALL: [SidebarSection; 6] = [
         SidebarSection::Favorites,
         SidebarSection::QuickAccess,
         SidebarSection::Cloud,
         SidebarSection::Drives,
         SidebarSection::Network,
+        SidebarSection::Tags,
     ];
 
     /// The header text (message id, translated with `t`).
@@ -33,6 +36,7 @@ impl SidebarSection {
             SidebarSection::Cloud => tr_mark!("sidebar.cloud"),
             SidebarSection::Drives => tr_mark!("sidebar.drives"),
             SidebarSection::Network => tr_mark!("sidebar.network"),
+            SidebarSection::Tags => tr_mark!("common.tags"),
         }
     }
 }
@@ -140,7 +144,7 @@ mod tests {
     #[test]
     fn missing_sections_are_appended() {
         let layout = SectionLayout { order: vec![Drives, Cloud], hidden: Vec::new() };
-        assert_eq!(layout.ordered(), vec![Drives, Cloud, Favorites, QuickAccess, Network]);
+        assert_eq!(layout.ordered(), vec![Drives, Cloud, Favorites, QuickAccess, Network, Tags]);
     }
 
     #[test]

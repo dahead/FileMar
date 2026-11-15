@@ -255,6 +255,35 @@ pub fn target<E: InteractiveElement>(element: E, folder: Option<PathBuf>, highli
         })
 }
 
+/// A drop target that gives the dropped items the tag `tag` (the navigation pane's Tags section).
+pub fn tag_target<E: InteractiveElement>(element: E, tag: String, highlight: Rgba) -> E {
+    let tag: Rc<str> = tag.into();
+    let other = tag.clone();
+    element
+        .drag_over::<FileDrag>(
+            move |style, drag, _, _| if drag.current().is_some() { style.bg(highlight) } else { style },
+        )
+        .drag_over::<ExternalPaths>(
+            move |style, paths, _, _| if crate::app::carries_tabs(paths) { style } else { style.bg(highlight) },
+        )
+        .on_drop::<FileDrag>(move |drag, window, cx| {
+            if let Some(d) = drag.current() {
+                tag_dropped(d.paths.to_vec(), &tag, window, cx);
+            }
+        })
+        .on_drop::<ExternalPaths>(move |paths, window, cx| {
+            if !crate::app::drop_carried_tabs(paths, window, cx) {
+                tag_dropped(paths.paths().to_vec(), &other, window, cx);
+            }
+        })
+}
+
+fn tag_dropped(paths: Vec<PathBuf>, tag: &str, window: &mut Window, cx: &mut App) {
+    if let Some(root) = window.root::<crate::app::Root>().flatten() {
+        root.update(cx, |root, cx| root.tag_paths(paths, tag, cx));
+    }
+}
+
 fn over(
     drag: &Drag,
     folder: Option<&Path>,

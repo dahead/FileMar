@@ -165,7 +165,7 @@ impl Root {
             Cmd::FolderColor(_) => l.selected_folders() > 0 && !ro,
             Cmd::ToggleTag(n) => {
                 let tags = Shared::get(cx).settings.tags.as_ref().map_or(0, Vec::len);
-                l.has_selection() && !ro && usize::from(n) <= tags
+                l.has_selection() && l.tags_writable() && usize::from(n) <= tags
             }
             Cmd::ExtractHere | Cmd::ExtractTo => l.selected_archives() > 0,
             Cmd::RunAsAdmin => l.selected_count() == 1 && l.selected_folders() == 0 && !ro,

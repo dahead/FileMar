@@ -85,7 +85,7 @@ impl Page {
         use filemar_core::sidebar::SidebarSection as S;
         match section {
             S::Favorites => Some(Page::Favorites),
-            S::QuickAccess | S::Cloud | S::Drives | S::Network => None,
+            S::QuickAccess | S::Cloud | S::Drives | S::Network | S::Tags => None,
         }
     }
 }

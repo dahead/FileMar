@@ -37,9 +37,15 @@ impl Crumbs {
         }
         self.of = folder.to_path_buf();
         self.list.clear();
-        // The trash stands alone, like Explorer's Recycle Bin.
-        if virtual_folder::is_trash(folder) {
-            let label = filemar_core::i18n::t(filemar_platform::current().capabilities().trash_name).to_owned();
+        // The trash stands alone, like Explorer's Recycle Bin, and so does a tag's view.
+        let alone = match virtual_folder::tag_name(folder) {
+            Some(tag) => Some(tag.to_owned()),
+            None if virtual_folder::is_trash(folder) => {
+                Some(filemar_core::i18n::t(filemar_platform::current().capabilities().trash_name).to_owned())
+            }
+            None => None,
+        };
+        if let Some(label) = alone {
             let width = measure(&label);
             self.list.push(Crumb { path: folder.to_path_buf(), label, width });
             return;

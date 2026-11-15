@@ -6,9 +6,9 @@ use filemar_core::paths::PathCase;
 use filemar_core::store;
 use filemar_core::tags::index::{INDEX_FILE, TagIndex};
 use std::path::PathBuf;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{RecvTimeoutError, Sender, channel};
+use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 /// Changes are written this long after the last one.
@@ -22,11 +22,36 @@ pub enum Msg {
     /// An item or folder was moved or renamed.
     Move(PathBuf, PathBuf),
     /// An item or folder is gone.
-    #[expect(dead_code, reason = "sent by the tag view (phase 25 step d)")]
     Remove(PathBuf),
     /// The items carrying the tag (path, stored value), sent back on the channel.
-    #[expect(dead_code, reason = "asked by the tag view (phase 25 step d)")]
     With(String, Sender<Vec<(PathBuf, String)>>),
+    /// Write what is pending and end (at exit; workers may still hold a sender).
+    Stop,
+}
+
+/// A sender for workers ([`items_with`], [`forget`]); set when the service starts.
+static WORKERS: OnceLock<Sender<Msg>> = OnceLock::new();
+
+/// The items carrying `tag` as the index knows them (path, stored value). Blocking: worker threads only.
+pub fn items_with(tag: &str) -> Vec<(PathBuf, String)> {
+    let Some(tx) = WORKERS.get() else { return Vec::new() };
+    let (reply, rx) = channel();
+    if tx.send(Msg::With(tag.to_owned(), reply)).is_err() {
+        return Vec::new();
+    }
+    rx.recv().unwrap_or_default()
+}
+
+/// Tells the index from a worker that `path` is gone.
+pub fn forget(path: PathBuf) {
+    send_from_worker(Msg::Remove(path));
+}
+
+/// Sends `msg` to the index from a worker thread.
+pub fn send_from_worker(msg: Msg) {
+    if let Some(tx) = WORKERS.get() {
+        let _ = tx.send(msg);
+    }
 }
 
 pub struct TagIndexService {
@@ -38,6 +63,7 @@ pub struct TagIndexService {
 impl TagIndexService {
     pub fn start(dir: PathBuf, case: PathCase) -> Self {
         let (tx, rx) = channel::<Msg>();
+        let _ = WORKERS.set(tx.clone());
         let saving = Arc::new(AtomicBool::new(true));
         let save_ok = saving.clone();
         let spawned = std::thread::Builder::new().name("tag-index".into()).spawn(move || {
@@ -52,14 +78,14 @@ impl TagIndexService {
                     rx.recv_timeout(SAVE_DELAY)
                 };
                 match msg {
-                    Ok(msg) => handle(&mut index, msg),
-                    Err(RecvTimeoutError::Timeout) => saved = save(&index, &file, &save_ok),
-                    Err(RecvTimeoutError::Disconnected) => {
+                    Ok(Msg::Stop) | Err(RecvTimeoutError::Disconnected) => {
                         if index.version() != saved {
                             save(&index, &file, &save_ok);
                         }
                         return;
                     }
+                    Ok(msg) => handle(&mut index, msg),
+                    Err(RecvTimeoutError::Timeout) => saved = save(&index, &file, &save_ok),
                 }
             }
         });
@@ -82,7 +108,9 @@ impl TagIndexService {
 
     /// Writes pending changes and stops the thread (at exit).
     pub fn finish(&mut self) {
-        self.tx = None;
+        if let Some(tx) = self.tx.take() {
+            let _ = tx.send(Msg::Stop);
+        }
         if let Some(thread) = self.thread.take() {
             let _ = thread.join();
         }
@@ -106,6 +134,7 @@ fn handle(index: &mut TagIndex, msg: Msg) {
             });
             let _ = reply.send(found.collect());
         }
+        Msg::Stop => {}
     }
 }
 

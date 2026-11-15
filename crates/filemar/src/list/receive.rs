@@ -135,6 +135,7 @@ impl FileList {
                 }
                 Msg::Labels(labels) => self.labels = labels,
                 Msg::Trash(entries) => self.trash = entries,
+                Msg::Tagged(paths) => self.tagged = paths,
                 Msg::Done(result) => {
                     done = Some(result);
                     break;

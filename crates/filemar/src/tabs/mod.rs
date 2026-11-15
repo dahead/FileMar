@@ -131,6 +131,9 @@ pub fn folder_title(path: &Path) -> Cow<'_, str> {
     if filemar_core::virtual_folder::is_trash(path) {
         return Cow::Borrowed(filemar_core::i18n::t(filemar_platform::current().capabilities().trash_name));
     }
+    if let Some(tag) = filemar_core::virtual_folder::tag_name(path) {
+        return Cow::Borrowed(tag);
+    }
     match path.file_name() {
         Some(name) => name.to_string_lossy(),
         None => path.to_string_lossy(),

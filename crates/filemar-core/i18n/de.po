@@ -3130,11 +3130,26 @@ msgstr "{} Elemente konnten nicht getaggt werden: {}"
 msgid "tags.create_tag"
 msgstr "Tag erstellen"
 
+msgid "tags.delete_tag"
+msgstr "Tag löschen"
+
+msgid "tags.delete_tag_explained"
+msgstr "Alle Elemente, von denen filemar weiß, dass sie den Tag tragen, verlieren ihn. Das kann nicht rückgängig gemacht werden."
+
+msgid "tags.delete_tag_menu"
+msgstr "Tag löschen…"
+
+msgid "tags.delete_tag_question"
+msgstr "Den Tag „{}“ löschen?"
+
 msgid "tags.e_g_project"
 msgstr "z. B. Projekt"
 
 msgid "tags.edit_tag"
 msgstr "Tag bearbeiten"
+
+msgid "tags.edit_tag_menu"
+msgstr "Tag bearbeiten…"
 
 msgid "tags.index_cannot_saved"
 msgstr "Die Liste der Elemente mit Tags kann nicht gespeichert werden: {}"

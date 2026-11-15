@@ -258,7 +258,7 @@ impl MenuBuilder<'_> {
             self.entry(4, Cmd::AddToFavorites);
         }
         self.submenu(4, tr_mark!("common.folder_color"));
-        if !list.is_read_only() {
+        if list.tags_writable() {
             self.push(4, super::tagging::tags_menu(self.root, &self.entity, self.cx));
         }
         self.custom_submenu(5);

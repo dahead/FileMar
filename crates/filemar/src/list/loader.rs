@@ -30,6 +30,8 @@ pub enum Msg {
     Labels(Vec<(String, String)>),
     /// The items of the trash, by item index (sent before their listing).
     Trash(Vec<filemar_platform::TrashEntry>),
+    /// The real paths of a tag view's items, by item index (sent before their listing).
+    Tagged(Vec<PathBuf>),
     /// The read finished; `Err` holds a message for the user.
     Done(Result<(), String>),
 }
@@ -60,6 +62,11 @@ impl Loader {
             }
             if filemar_core::virtual_folder::is_trash(&folder) {
                 read_trash(sorted, &tx);
+                wake();
+                return;
+            }
+            if let Some(tag) = filemar_core::virtual_folder::tag_name(&folder) {
+                read_tagged(tag, sorted, &tx);
                 wake();
                 return;
             }
@@ -187,6 +194,46 @@ fn read_trash(sorted: Option<SortOrder>, tx: &std::sync::mpsc::Sender<Msg>) {
         listing.push_os(&e.name, meta);
     }
     let _ = tx.send(Msg::Trash(entries));
+    match sorted {
+        Some(order_by) => {
+            let mut order: Vec<u32> = (0..listing.len() as u32).collect();
+            sort::sort_indices(&listing, &mut order, order_by);
+            let _ = tx.send(Msg::Complete { listing, order, sort: order_by });
+        }
+        None if !listing.is_empty() => {
+            let _ = tx.send(Msg::Batch(listing));
+        }
+        None => {}
+    }
+    let _ = tx.send(Msg::Done(Ok(())));
+}
+
+/// Lists the items carrying `tag`: the index names them, each one is checked against its file (gone, or without
+/// the tag any more: the index learns it and the item is left out).
+fn read_tagged(tag: &str, sorted: Option<SortOrder>, tx: &std::sync::mpsc::Sender<Msg>) {
+    use crate::tag_index::{self, Msg as IndexMsg};
+    let store = filemar_platform::current().tags();
+    let found = tag_index::items_with(tag);
+    let mut listing = Listing::with_capacity(found.len());
+    let mut paths = Vec::with_capacity(found.len());
+    for (path, _) in found {
+        let (meta, value) = match (std::fs::symlink_metadata(&path), store.read(&path)) {
+            (Ok(meta), Ok(value)) => (meta, value),
+            (Err(e), _) if e.kind() == std::io::ErrorKind::NotFound => {
+                tag_index::forget(path);
+                continue;
+            }
+            _ => continue,
+        };
+        if !value.as_deref().is_some_and(|v| filemar_core::tags::has(v, tag)) {
+            tag_index::send_from_worker(IndexMsg::Set(path, value));
+            continue;
+        }
+        let Some(name) = path.file_name() else { continue };
+        listing.push_os(name, filemar_core::dir_reader::meta_from_std(&meta));
+        paths.push(path);
+    }
+    let _ = tx.send(Msg::Tagged(paths));
     match sorted {
         Some(order_by) => {
             let mut order: Vec<u32> = (0..listing.len() as u32).collect();

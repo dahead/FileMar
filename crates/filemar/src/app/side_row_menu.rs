@@ -55,6 +55,9 @@ impl Entries {
 
 impl Root {
     pub(super) fn side_menu(&self, row: &Row, cx: &mut Context<Self>) -> Vec<MenuEntry> {
+        if row.tag.is_some() {
+            return tag_menu(row, cx);
+        }
         let path = row.path.clone();
         let volume = Root::volume_entries(&path, &cx.weak_entity(), cx);
         if virtual_folder::mount_device(&path).is_some() {
@@ -240,4 +243,16 @@ fn color_submenu(root: &WeakEntity<Root>, path: &Path) -> MenuEntry {
         })
         .collect();
     MenuEntry::Submenu { label: t("common.folder_color").into(), entries }
+}
+
+/// A tag's row: show its items (here or in a new tab), edit its name and color, delete it.
+fn tag_menu(row: &Row, cx: &mut Context<Root>) -> Vec<MenuEntry> {
+    let mut m = Entries { root: cx.weak_entity(), out: Vec::new(), group: 0 };
+    m.action(0, Command::get(Cmd::Open).text(), SideAction::Go(row.path.clone()));
+    m.action(0, Command::get(Cmd::OpenInNewTab).text(), SideAction::GoNewTab(row.path.clone()));
+    let name = row.name.to_string();
+    let edit = name.clone();
+    m.label(1, t("tags.edit_tag_menu"), move |root, window, cx| root.open_tag_edit(Some(edit.clone()), window, cx));
+    m.label(1, t("tags.delete_tag_menu"), move |root, window, cx| root.ask_delete_tag(&name, window, cx));
+    m.out
 }

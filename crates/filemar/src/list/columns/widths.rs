@@ -15,13 +15,15 @@ pub(crate) struct Shown {
     /// Comparing the two lists: the compare column right after the name.
     pub compare: bool,
     pub trash: bool,
+    /// A tag view: its items lie in many folders (the Folder column).
+    pub tagged: bool,
 }
 
 /// Lays out the visible columns into `avail` points (the status column only in cloud folders; search
 /// results get "Folder" and, for a full-text search, "Match" right after the name; the trash
 /// gets the original location; comparing the two lists the compare mark). While a border is dragged the list shows the dragged widths.
 pub(crate) fn arrange(h: &mut HeaderState, settings: &Settings, shown: Shown, avail: f32) {
-    let Shown { cloud, search, trash, compare } = shown;
+    let Shown { cloud, search, trash, tagged, compare } = shown;
     h.cols.clear();
     h.trash = trash;
     h.avail = avail;
@@ -40,7 +42,7 @@ pub(crate) fn arrange(h: &mut HeaderState, settings: &Settings, shown: Shown, av
         if c == Column::Name && compare {
             push(Column::Compare, h);
         }
-        if c == Column::Name && trash {
+        if c == Column::Name && (trash || tagged) {
             push(Column::Folder, h);
         }
         if c == Column::Name && search.is_some() {

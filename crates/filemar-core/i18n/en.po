@@ -3130,11 +3130,26 @@ msgstr "Could not tag {} items: {}"
 msgid "tags.create_tag"
 msgstr "Create tag"
 
+msgid "tags.delete_tag"
+msgstr "Delete tag"
+
+msgid "tags.delete_tag_explained"
+msgstr "Every item filemar knows to carry the tag loses it. This cannot be undone."
+
+msgid "tags.delete_tag_menu"
+msgstr "Delete tag…"
+
+msgid "tags.delete_tag_question"
+msgstr "Delete the tag “{}”?"
+
 msgid "tags.e_g_project"
 msgstr "e.g. Project"
 
 msgid "tags.edit_tag"
 msgstr "Edit tag"
+
+msgid "tags.edit_tag_menu"
+msgstr "Edit tag…"
 
 msgid "tags.index_cannot_saved"
 msgstr "The list of tagged items cannot be saved: {}"

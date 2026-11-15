@@ -39,6 +39,7 @@ mod selection;
 mod show;
 mod stamp;
 mod summary;
+mod tag_view;
 mod tags;
 mod text;
 mod trash;
@@ -124,6 +125,8 @@ pub struct FileList {
     labels: Vec<(String, String)>,
     /// In the trash: each item's id, original place and real path, by item index (from its last read).
     trash: Vec<filemar_platform::TrashEntry>,
+    /// In a tag view: each item's real path, by item index (from its last read).
+    tagged: Vec<PathBuf>,
     /// Shown items in order (hidden and filtered items removed; grouped in details with "Group by").
     view: Vec<u32>,
     /// "Group by" (from the settings) and the groups of the view with their first rows.
@@ -274,6 +277,7 @@ impl FileList {
             order: Vec::new(),
             labels: Vec::new(),
             trash: Vec::new(),
+            tagged: Vec::new(),
             view: Vec::new(),
             sel: Selection::default(),
             sort: settings.sort,

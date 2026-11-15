@@ -73,9 +73,9 @@ impl FileList {
         (self.load_generation, self.index_epoch)
     }
 
-    /// Tags are read in real folders (not in search results, archives, This PC or the trash).
+    /// Tags are read in real folders and tag views (not in search results, archives, This PC or the trash).
     fn reads_tags(&self) -> bool {
-        self.search.is_none() && !self.is_read_only()
+        (self.search.is_none() && !self.is_read_only()) || self.in_tag_view()
     }
 
     /// The folder was read completely: reads the tags of all its items.
@@ -83,6 +83,11 @@ impl FileList {
         self.reset_tags_if_stale();
         if !self.reads_tags() || self.listing.is_empty() {
             self.sync_index(Vec::new(), cx);
+            return;
+        }
+        if self.in_tag_view() {
+            // Items of many folders: read one by one by their real paths.
+            self.read_item_tags(self.all_tagged_items());
             return;
         }
         let id = self.tags.current.fetch_add(1, Ordering::Relaxed) + 1;
@@ -224,7 +229,7 @@ impl FileList {
 
     /// Tells the tag index which items of the shown folder carry tags.
     fn sync_index(&self, tagged: Vec<(String, String)>, cx: &gpui::App) {
-        if self.reads_tags() && self.error.is_none() {
+        if self.reads_tags() && !self.in_tag_view() && self.error.is_none() {
             Shared::get(cx).tag_index.send(crate::tag_index::Msg::SyncFolder(self.folder.clone(), tagged));
         }
     }
@@ -288,6 +293,10 @@ impl FileList {
 
     /// filemar wrote the tags of `paths`: the items among them shown here are read again.
     pub fn tags_written(&mut self, paths: &[PathBuf]) {
+        if self.in_tag_view() {
+            self.read_item_tags(self.all_tagged_items());
+            return;
+        }
         let case = self.platform.path_case();
         let folder = case.path_key(&self.folder);
         let mut items = Vec::new();

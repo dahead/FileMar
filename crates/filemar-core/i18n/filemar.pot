@@ -3130,10 +3130,25 @@ msgstr ""
 msgid "tags.create_tag"
 msgstr ""
 
+msgid "tags.delete_tag"
+msgstr ""
+
+msgid "tags.delete_tag_explained"
+msgstr ""
+
+msgid "tags.delete_tag_menu"
+msgstr ""
+
+msgid "tags.delete_tag_question"
+msgstr ""
+
 msgid "tags.e_g_project"
 msgstr ""
 
 msgid "tags.edit_tag"
+msgstr ""
+
+msgid "tags.edit_tag_menu"
 msgstr ""
 
 msgid "tags.index_cannot_saved"

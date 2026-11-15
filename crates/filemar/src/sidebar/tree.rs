@@ -156,6 +156,7 @@ impl Sidebar {
                 network: None,
                 file: false,
                 sub: true,
+                tag: None,
             };
             self.push_tree(child, out);
         }
@@ -171,6 +172,7 @@ impl Sidebar {
                 network: None,
                 file: false,
                 sub: true,
+                tag: None,
             };
             out.push(row);
         }

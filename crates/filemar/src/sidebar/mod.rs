@@ -48,7 +48,7 @@ pub use filemar_core::sidebar::SidebarSection as Section;
 /// The platform's location group listed in `section` (`None` for the favorites).
 fn location_group(section: Section) -> Option<LocationGroup> {
     Some(match section {
-        Section::Favorites => return None,
+        Section::Favorites | Section::Tags => return None,
         Section::QuickAccess => LocationGroup::User,
         Section::Cloud => LocationGroup::Cloud,
         Section::Drives => LocationGroup::Drives,
@@ -72,6 +72,8 @@ pub struct Row {
     pub file: bool,
     /// A subfolder shown by expanding a row (the folder tree), not an entry of the section itself.
     pub sub: bool,
+    /// A tag (the Tags section): its color; the row shows the items carrying it.
+    pub tag: Option<filemar_core::folder_colors::Rgb>,
 }
 
 /// A header or a row of the pane.
@@ -129,6 +131,7 @@ impl Sidebar {
             }
             let rows = match (section, locations, location_group(section)) {
                 (Section::Favorites, ..) => favorite_rows(settings, case),
+                (Section::Tags, ..) => tag_rows(settings),
                 (_, Some(locations), Some(group)) => location_rows(section, group, locations, net),
                 _ => Vec::new(),
             };
@@ -188,7 +191,28 @@ impl Sidebar {
 }
 
 fn plain_row(section: Section, name: SharedString, path: PathBuf) -> Row {
-    Row { section, name, path, indent: 0, dim: false, unreachable: false, network: None, file: false, sub: false }
+    Row {
+        section,
+        name,
+        path,
+        indent: 0,
+        dim: false,
+        unreachable: false,
+        network: None,
+        file: false,
+        sub: false,
+        tag: None,
+    }
+}
+
+/// One row per tag, in tag list order.
+fn tag_rows(settings: &Settings) -> Vec<Row> {
+    let defs = settings.tags.as_deref().unwrap_or_default();
+    let row = |d: &filemar_core::tags::TagDef| {
+        let path = filemar_core::virtual_folder::tag_path(&d.name);
+        Row { tag: Some(d.color), ..plain_row(Section::Tags, d.name.clone().into(), path) }
+    };
+    defs.iter().map(row).collect()
 }
 
 fn folder_row(section: Section, path: PathBuf) -> Row {
@@ -249,6 +273,7 @@ fn location_rows(
             network: (group == LocationGroup::Network).then(|| (connected, l.remote.clone())),
             file: false,
             sub: false,
+            tag: None,
         }
     }));
     let mut rows: Vec<Row> = rows.collect();

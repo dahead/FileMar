@@ -190,6 +190,19 @@ impl Root {
         let opacity = if row.dim { 0.45 } else { 1.0 };
         let trash = filemar_core::virtual_folder::is_trash(&row.path);
         let icon = match cached {
+            // A tag: its color as a dot, like the dots in the lists and menus.
+            _ if row.tag.is_some() => div()
+                .size_full()
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(
+                    div()
+                        .size(px(10.0 * zoom))
+                        .rounded_full()
+                        .when_some(row.tag, |d, c| d.bg(crate::tabs::menu::rgb(c))),
+                )
+                .into_any_element(),
             _ if trash => crate::toolbar::glyphs::icon(crate::toolbar::glyphs::Glyph::Delete, p.text_secondary, false)
                 .into_any_element(),
             Some(icon) => gpui::img(icon.image).size(px(icon_size)).opacity(opacity).into_any_element(),
@@ -276,7 +289,12 @@ impl Root {
                     .text_color(if row.dim { p.text_tertiary } else { p.text })
                     .child(row.name.clone()),
             );
-        crate::drop::target(el, drop_folder, mix(p.content, p.accent, 0.28)).into_any_element()
+        let highlight = mix(p.content, p.accent, 0.28);
+        match filemar_core::virtual_folder::tag_name(&row.path) {
+            // Items dropped on a tag get it.
+            Some(tag) if row.tag.is_some() => crate::drop::tag_target(el, tag.to_owned(), highlight).into_any_element(),
+            _ => crate::drop::target(el, drop_folder, highlight).into_any_element(),
+        }
     }
 
     /// Whether `row` can expand into its subfolders (real folders not known to have none).

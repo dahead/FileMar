@@ -76,6 +76,7 @@ impl FileList {
                     cloud: self.is_cloud(),
                     search: self.search_scope(),
                     trash: self.in_trash(),
+                    tagged: self.in_tag_view(),
                     compare: self.is_comparing(),
                 };
                 let avail = area.width() - 2.0 * m::LIST_MARGIN - super::scroll::BAR;
