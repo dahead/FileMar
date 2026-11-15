@@ -89,7 +89,7 @@ impl FileList {
             self.scroll.reset_to = Some(V2::ZERO);
             self.start_loading(false);
             self.fetch_disk_space();
-            self.fetch_git();
+            self.fetch_git(cx);
         }
         self.watch_folder(cx);
         cx.emit(ListEvent::Shown(self.folder.clone()));
@@ -149,7 +149,7 @@ impl FileList {
             self.sel.in_order(&self.view).map(|i| self.listing.name(i as usize).to_owned()).collect();
         self.start_loading(true);
         self.reselect = Some(names);
-        self.fetch_git();
+        self.fetch_git(cx);
         cx.notify();
     }
 

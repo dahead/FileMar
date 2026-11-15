@@ -62,6 +62,7 @@ impl FileList {
         self.sync_cut(cx);
         self.sync_unreachable(cx);
         self.sync_groups();
+        self.sync_git(cx);
         let (icon, thumbnails_on, sort_key) = {
             let s = &Shared::get(cx).settings;
             (s.icon_size(self.mode) as f32, s.show_thumbnails, self.sort.key)
@@ -69,9 +70,14 @@ impl FileList {
         let area = Rect::from_bounds(bounds);
         let layout = match self.mode {
             ViewMode::Details => {
-                let (search, git, cloud) = (self.search_scope(), self.git_status().is_some(), self.is_cloud());
-                let trash = self.in_trash();
-                columns::arrange(&mut self.header, &Shared::get(cx).settings, cloud, git, search, trash);
+                let shown = columns::Shown {
+                    cloud: self.is_cloud(),
+                    git: self.git_status().is_some(),
+                    search: self.search_scope(),
+                    trash: self.in_trash(),
+                };
+                let avail = area.width() - 2.0 * m::LIST_MARGIN - super::scroll::BAR;
+                columns::arrange(&mut self.header, &Shared::get(cx).settings, shown, avail);
                 Layout::details(self.header.total_width(), icon, self.group_rows())
             }
             ViewMode::List => Layout::list(area.size(), icon),

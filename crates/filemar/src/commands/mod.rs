@@ -89,6 +89,8 @@ pub enum Cmd {
     Zoom(bool),
     HiddenItems,
     ShowThumbnails,
+    /// Git status of repository folders (setting `git_status`; off: git never runs).
+    GitStatus,
     SecondList,
     /// Mark what differs between the two lists.
     CompareLists,

@@ -61,6 +61,7 @@ impl Root {
             Cmd::Theme(theme) => Some(s.theme == theme),
             Cmd::HiddenItems => Some(s.show_hidden),
             Cmd::ShowThumbnails => Some(s.show_thumbnails),
+            Cmd::GitStatus => Some(s.git_status),
             Cmd::Sidebar => Some(s.show_sidebar),
             Cmd::StatusBar => Some(s.show_status_bar),
             Cmd::CommandBar => Some(s.show_command_bar),

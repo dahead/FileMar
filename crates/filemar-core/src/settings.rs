@@ -162,6 +162,9 @@ pub struct Settings {
     pub reduce_motion: ReduceMotion,
     pub show_hidden: bool,
     pub show_thumbnails: bool,
+    /// Git status of folders in a repository: names colored by their state, the Git column and the branch in the
+    /// status bar. Off: git is never started.
+    pub git_status: bool,
     /// Algorithm of "Copy hash" and the properties dialog.
     pub hash_algorithm: crate::hash::HashAlgorithm,
     /// How dates and times are shown.
@@ -253,6 +256,7 @@ impl Default for Settings {
             reduce_motion: ReduceMotion::Automatic,
             show_hidden: false,
             show_thumbnails: false,
+            git_status: false,
             hash_algorithm: Default::default(),
             dates: Default::default(),
             large_icon_size: 96,

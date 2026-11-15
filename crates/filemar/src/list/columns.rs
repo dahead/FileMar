@@ -33,6 +33,8 @@ pub(super) struct HeaderState {
     left: f32,
     /// The trash is shown: "Folder" is the original location, "Date modified" the date of deletion.
     trash: bool,
+    /// Width the columns fit into (last paint).
+    avail: f32,
 }
 
 impl HeaderState {
@@ -62,18 +64,22 @@ impl HeaderState {
     }
 }
 
-/// Lays out the visible columns (the status column only in cloud folders, Git only in repositories; search results
-/// get "Folder" and, for a full-text search, "Match" right after the name; the trash gets the original location).
-pub(super) fn arrange(
-    h: &mut HeaderState,
-    settings: &Settings,
-    cloud: bool,
-    git: bool,
-    search: Option<Scope>,
-    trash: bool,
-) {
+/// What decides which columns are shown besides the settings.
+pub(super) struct Shown {
+    pub cloud: bool,
+    pub git: bool,
+    pub search: Option<Scope>,
+    pub trash: bool,
+}
+
+/// Lays out the visible columns into `avail` points (the status column only in cloud folders, Git only in
+/// repositories; search results get "Folder" and, for a full-text search, "Match" right after the name; the trash
+/// gets the original location).
+pub(super) fn arrange(h: &mut HeaderState, settings: &Settings, shown: Shown, avail: f32) {
+    let Shown { cloud, git, search, trash } = shown;
     h.cols.clear();
     h.trash = trash;
+    h.avail = avail;
     let mut x = 0.0;
     let mut push = |c: Column, h: &mut HeaderState| {
         let live = h.resize.filter(|r| r.0 == c).and(h.live_width);
@@ -98,6 +104,56 @@ pub(super) fn arrange(
             }
             push(Column::Folder, h);
         }
+    }
+    fit(h);
+}
+
+/// Width the fitting first shrinks a column to (names stay readable longest).
+fn comfortable_width(c: Column) -> f32 {
+    match c {
+        Column::Name => 160.0,
+        Column::Modified | Column::Created | Column::Accessed | Column::Changed => 110.0,
+        Column::Folder | Column::Match => 120.0,
+        Column::Type | Column::Dimensions => 80.0,
+        Column::Size | Column::Attributes | Column::Duration => 60.0,
+        Column::Status | Column::Git => 44.0,
+    }
+}
+
+/// Shrinks the shown columns until they fit the width, so none lies hidden past the right edge: first the name
+/// down to its comfortable width, then every column towards its comfortable width, then towards the smallest one
+/// (only a window narrower than that scrolls). The column being resized keeps the pointer's width. The saved widths
+/// stay as they are: a wider window shows them again.
+fn fit(h: &mut HeaderState) {
+    let fixed = h.resize.map(|r| r.0);
+    let mut over = h.total_width() - h.avail;
+    let stages: [fn(Column) -> Option<f32>; 3] = [
+        |c| (c == Column::Name).then(|| comfortable_width(c)),
+        |c| Some(comfortable_width(c)),
+        |_| Some(m::COLUMN_MIN_WIDTH),
+    ];
+    for floor in stages {
+        if over <= 0.0 {
+            break;
+        }
+        let spare = |&(c, _, w): &(Column, f32, f32)| match floor(c) {
+            Some(f) if Some(c) != fixed => (w - f).max(0.0),
+            _ => 0.0,
+        };
+        let room: f32 = h.cols.iter().map(spare).sum();
+        if room <= 0.0 {
+            continue;
+        }
+        let share = (over / room).min(1.0);
+        for e in &mut h.cols {
+            e.2 -= spare(e) * share;
+        }
+        over -= room * share;
+    }
+    let mut x = 0.0;
+    for e in &mut h.cols {
+        e.1 = x;
+        x += e.2;
     }
 }
 
@@ -260,8 +316,10 @@ impl FileList {
     /// Pointer moved with the primary button down; returns whether the header has the pointer.
     pub(super) fn header_drag(&mut self, p: V2, cx: &mut Context<Self>) -> bool {
         let h = &mut self.header;
-        if let Some((_, x0, w0)) = h.resize {
-            let width = (w0 + p.x - x0).max(m::COLUMN_MIN_WIDTH);
+        if let Some((c, x0, w0)) = h.resize {
+            // The other columns still fit beside it at their smallest width.
+            let others = h.cols.iter().filter(|e| e.0 != c).count() as f32 * m::COLUMN_MIN_WIDTH;
+            let width = (w0 + p.x - x0).min(h.avail - others).max(m::COLUMN_MIN_WIDTH);
             // This list follows the pointer; the settings (and with them every other list) change on release.
             if h.live_width != Some(width) {
                 h.live_width = Some(width);
@@ -359,5 +417,43 @@ fn move_column(settings: &mut Settings, shown: &[(Column, f32, f32)], c: Column,
     match before.and_then(|b| settings.columns.iter().position(|&x| x == b)) {
         Some(pos) => settings.columns.insert(pos, c),
         None => settings.columns.push(c),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Column, HeaderState, comfortable_width, fit};
+
+    fn header(widths: &[(Column, f32)], avail: f32) -> HeaderState {
+        let mut x = 0.0;
+        let cols = widths
+            .iter()
+            .map(|&(c, w)| {
+                x += w;
+                (c, x - w, w)
+            })
+            .collect();
+        HeaderState { cols, avail, ..Default::default() }
+    }
+
+    #[test]
+    fn wide_columns_shrink_until_the_last_one_is_visible() {
+        let mut h = header(&[(Column::Name, 750.0), (Column::Modified, 390.0), (Column::Size, 100.0)], 600.0);
+        h.cols.push((Column::Git, 1240.0, 44.0));
+        fit(&mut h);
+        assert!((h.total_width() - 600.0).abs() < 0.01, "{}", h.total_width());
+        assert_eq!(h.cols[3].2, 44.0, "Git is already at its comfortable width");
+        assert!(h.cols[0].2 >= comfortable_width(Column::Name) - 0.01);
+    }
+
+    #[test]
+    fn the_name_gives_way_first_and_fitting_columns_stay() {
+        let mut h = header(&[(Column::Name, 700.0), (Column::Size, 100.0)], 600.0);
+        fit(&mut h);
+        assert_eq!((h.cols[0].2, h.cols[1].2), (500.0, 100.0));
+        assert_eq!(h.cols[1].1, 500.0);
+        let mut roomy = header(&[(Column::Name, 300.0), (Column::Size, 100.0)], 600.0);
+        fit(&mut roomy);
+        assert_eq!(roomy.total_width(), 400.0);
     }
 }

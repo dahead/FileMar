@@ -1084,6 +1084,9 @@ msgstr "Lesezeichen importieren"
 msgid "Import …"
 msgstr "Importieren …"
 
+msgid "In Git repositories names are colored by their state, with the Git column and the branch. Off: git never runs."
+msgstr "In Git-Repositorys werden Namen nach ihrem Zustand eingefärbt, mit Git-Spalte und Branch. Aus: git wird nie gestartet."
+
 msgid "In {}"
 msgstr "In {}"
 
@@ -2196,6 +2199,9 @@ msgstr "Umschalt+F10 öffnet das Kontextmenü."
 msgid "Short (language format)"
 msgstr "Kurz (Format der Sprache)"
 
+msgid "Show Git status"
+msgstr "Git-Status anzeigen"
+
 msgid "Show as a button in the command bar"
 msgstr "Als Schaltfläche in der Befehlsleiste anzeigen"
 
@@ -2253,8 +2259,8 @@ msgstr "Miniaturansichten anzeigen"
 msgid "Shown at the top of the navigation pane. Drag an entry or use the arrows to change the order."
 msgstr "Oben im Navigationsbereich. Zum Ändern der Reihenfolge einen Eintrag ziehen oder die Pfeile verwenden."
 
-msgid "Shown only in Git repositories (needs git)."
-msgstr "Nur in Git-Repositorys angezeigt (benötigt git)."
+msgid "Shown only in Git repositories, with Show Git status on (needs git)."
+msgstr "Nur in Git-Repositorys, wenn „Git-Status anzeigen“ an ist (braucht git)."
 
 msgid "Shown only in cloud folders (OneDrive)."
 msgstr "Nur in Cloud-Ordnern (OneDrive) sichtbar."

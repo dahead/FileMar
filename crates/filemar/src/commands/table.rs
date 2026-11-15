@@ -114,6 +114,7 @@ pub static COMMANDS: &[Command] = &[
     c(Cmd::Zoom(false), View, 0, tr_mark!("Zoom out"), ctrl(Key::Minus), true),
     c(Cmd::HiddenItems, View, 1, tr_mark!("Hidden items"), ctrl(Key::H), true),
     c(Cmd::ShowThumbnails, View, 1, tr_mark!("Show thumbnails"), None, true),
+    c(Cmd::GitStatus, View, 1, tr_mark!("Show Git status"), None, true),
     c(Cmd::Sidebar, View, 2, tr_mark!("Navigation pane"), ctrl(Key::B), true),
     c(Cmd::CommandBar, View, 2, tr_mark!("Command bar"), ctrl_shift(Key::B), true),
     c(Cmd::StatusBar, View, 2, tr_mark!("Status bar"), None, true),

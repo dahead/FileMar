@@ -110,10 +110,10 @@ impl FileList {
             Async::Disk(..) => {}
             Async::Changes(folder, changes) if folder == self.folder => {
                 self.apply_changes(&changes, cx);
-                self.fetch_git();
+                self.fetch_git(cx);
             }
             Async::Changes(..) => {}
-            Async::Git(folder, status) => self.receive_git(folder, status),
+            Async::Git(folder, status) => self.receive_git(folder, status, cx),
             Async::ResultsGone(generation, gone) => self.remove_results(generation, &gone),
             Async::FolderSize(generation, item, bytes) => self.set_folder_size(generation, item, bytes),
             Async::Media(generation, read) => self.set_media(generation, read),

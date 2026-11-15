@@ -142,6 +142,11 @@ pub fn parse_status(output: &[u8], prefix: &str, ignore_case: bool) -> FolderSta
         if name.is_empty() {
             continue;
         }
+        // Something ignored deeper inside a folder item ("!! tools/x/target/") says nothing about the folder: it
+        // holds tracked files too, else git would report the folder itself as ignored.
+        if state == GitState::Ignored && rest.len() > name.len() + 1 {
+            continue;
+        }
         let slot = status.items.entry(name.to_owned()).or_insert(state);
         *slot = (*slot).max(state);
     }
@@ -206,6 +211,16 @@ mod tests {
         assert_eq!(s.items["b.rs"], GitState::Renamed);
         assert!(!s.items.contains_key("a.rs"), "the original path of a rename is skipped");
         assert_eq!(s.items["target"], GitState::Ignored);
+    }
+
+    #[test]
+    fn something_ignored_deeper_inside_a_folder_leaves_the_folder_alone() {
+        let output = b"## main\0!! tools/x/target/\0!! dist/\0";
+        let root = parse_status(output, "", false);
+        assert_eq!(root.items.get("tools"), None);
+        assert_eq!(root.items["dist"], GitState::Ignored);
+        assert_eq!(parse_status(output, "tools/", false).items.get("x"), None);
+        assert_eq!(parse_status(output, "tools/x/", false).items["target"], GitState::Ignored);
     }
 
     #[test]

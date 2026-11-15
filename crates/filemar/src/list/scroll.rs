@@ -7,7 +7,7 @@ use super::text::Painter;
 use crate::theme::{Palette, mix};
 
 /// Thickness of a scroll bar (the thumb is drawn a little thinner until hovered).
-const BAR: f32 = 10.0;
+pub(super) const BAR: f32 = 10.0;
 /// Shortest thumb.
 const MIN_THUMB: f32 = 24.0;
 

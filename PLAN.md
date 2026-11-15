@@ -235,8 +235,6 @@ automatic Linux builds and the line-limit test.
   systems without attributes (FAT/exFAT, some network shares) cannot hold tags; filemar says so instead of failing
   silently. The view of all tagged items needs an index (attributes cannot be searched): filemar keeps one in its
   config folder as a cache, the attributes stay the truth.
-- [ ] Git status in every view: inside a repository item names are colored by their state (modified, new, ignored,
-  …) in every view, not only in the Git column; folders show the most important state below them.
 - [ ] Blu-ray / DVD: optical drives (`LocationKind::OpticalDrive`, navigation pane and This PC) get a disc icon and
   "Play with mpv" / "Play with VLC" in their context menu, which starts the program on the drive
   (`mpv bd:// --bluray-device=<drive>`, `vlc bluray:///<drive>`; video DVDs via `dvd://`); only installed players are
