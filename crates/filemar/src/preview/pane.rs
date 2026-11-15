@@ -1,6 +1,10 @@
 //! The preview pane right of the file list (Alt+P): name and caption of the focused item above its preview. Its
-//! left edge is dragged to resize it; the width is saved in the settings (`preview_width`).
+//! left edge is dragged to resize it; the width is saved in the settings (`preview_width`). With the setting
+//! `pane_system_previews` the system's preview handlers show the types they handle (Windows: PDF, Office, mail) in
+//! a native window over the pane; that window hides while something of filemar's covers the pane (quick look,
+//! dialogs, menus, the command palette), since a native window would stay on top of it.
 
+use super::native::NativeSlot;
 use super::{HasPreview, Preview};
 use crate::shared::Shared;
 use crate::theme::{self, metrics as m};
@@ -22,6 +26,10 @@ pub struct PreviewPane {
     /// Width while dragging (saved when the drag ends); else the settings' width.
     drag: Option<(f32, Pixels, f32)>,
     width: f32,
+    /// The system's preview host, attached while the setting `pane_system_previews` is on.
+    native: Option<NativeSlot>,
+    /// Something of filemar's lies over the pane: the native preview hides.
+    covered: bool,
 }
 
 impl HasPreview for PreviewPane {
@@ -34,7 +42,33 @@ impl PreviewPane {
     pub fn new(cx: &mut Context<Self>) -> Self {
         let shared = Shared::get(cx);
         let width = if shared.settings.preview_width > 0.0 { shared.settings.preview_width } else { m::PREVIEW_WIDTH };
-        PreviewPane { preview: Preview::new(shared.platform, false, cx), drag: None, width }
+        let native = shared.settings.pane_system_previews;
+        PreviewPane {
+            preview: Preview::new(shared.platform, native, cx),
+            drag: None,
+            width,
+            native: None,
+            covered: false,
+        }
+    }
+
+    /// Whether something of filemar's lies over the pane (the native preview hides meanwhile).
+    pub fn set_covered(&mut self, covered: bool, cx: &mut Context<Self>) {
+        if self.covered != covered {
+            self.covered = covered;
+            cx.notify();
+        }
+    }
+
+    /// Follows the setting `pane_system_previews`: attaches or drops the host and reloads the item when it changed.
+    fn sync_native(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let on = Shared::get(cx).settings.pane_system_previews;
+        self.preview.set_native(on);
+        if !on {
+            self.native = None;
+        } else if self.native.is_none() {
+            self.native = NativeSlot::attach(window, cx);
+        }
     }
 
     /// Shows `target` (path, is folder) – the list's focused item; loads it on the worker when it changed.
@@ -47,6 +81,7 @@ impl PreviewPane {
     /// Frees the shown preview (the pane is being hidden).
     pub fn clear(&mut self, window: &mut Window) {
         self.preview.clear(window);
+        self.native = None;
     }
 
     fn edge_down(&mut self, e: &MouseDownEvent, _: &mut Window, cx: &mut Context<Self>) {
@@ -83,6 +118,7 @@ impl PreviewPane {
 
 impl Render for PreviewPane {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.sync_native(window, cx);
         let p = theme::palette(Shared::get(cx).settings.theme, window);
         let name = self
             .preview
@@ -90,6 +126,9 @@ impl Render for PreviewPane {
             .map(|path| path.file_name().map_or_else(|| path.to_string_lossy(), |n| n.to_string_lossy()).into_owned());
         let caption = self.preview.caption();
         let body = self.preview.body(t("Select a file to preview it."), p, window, cx);
+        if let Some(native) = self.native.as_mut() {
+            native.place(&mut self.preview, !self.covered, window);
+        }
         let dragging = self.drag.is_some();
         let edge = div()
             .id("preview_edge")

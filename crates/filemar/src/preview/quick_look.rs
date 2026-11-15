@@ -3,16 +3,16 @@
 //! `app/preview.rs`). Opening and closing fade and grow quickly unless Reduce motion is on. Types with a system
 //! preview handler (Windows: PDF, Office, mail) are shown by it in a native window over the preview area.
 
-use super::{Content, HasPreview, Preview};
+use super::native::NativeSlot;
+use super::{HasPreview, Preview};
 use crate::commands::{Cmd, with_shortcut};
 use crate::shared::Shared;
 use crate::theme::{self, metrics as m, mix};
 use crate::widgets::Tooltip;
 use filemar_core::i18n::t;
-use filemar_platform::preview_host::{PixelRect, PreviewHost};
 use gpui::{
-    AnyElement, Bounds, Context, EventEmitter, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _,
-    Pixels, Render, StatefulInteractiveElement as _, Styled as _, Task, Window, div, hsla, px, size,
+    AnyElement, Context, EventEmitter, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _, Render,
+    StatefulInteractiveElement as _, Styled as _, Window, div, hsla, px, size,
 };
 use std::path::PathBuf;
 use std::time::Instant;
@@ -30,8 +30,7 @@ pub struct QuickLook {
     anim: Option<(Instant, f32)>,
     /// Current value of the animation.
     t: f32,
-    host: Option<Box<dyn PreviewHost>>,
-    _host_pump: Option<Task<()>>,
+    native: Option<NativeSlot>,
 }
 
 impl EventEmitter<QuickLookEvent> for QuickLook {}
@@ -45,9 +44,8 @@ impl HasPreview for QuickLook {
 impl QuickLook {
     /// Quick look of one window; attaches the system's preview host to `window` where there is one.
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let platform = Shared::get(cx).platform;
-        let (host, pump) = attach_host(platform, window, cx);
-        QuickLook { open: false, preview: Preview::new(platform, true, cx), anim: None, t: 0.0, host, _host_pump: pump }
+        let native = NativeSlot::attach(window, cx);
+        QuickLook { open: false, preview: Preview::new(Shared::get(cx).platform, true, cx), anim: None, t: 0.0, native }
     }
 
     pub fn is_open(&self) -> bool {
@@ -88,13 +86,11 @@ impl QuickLook {
         self.anim.is_some()
     }
 
-    /// Puts the native preview over `area` once quick look is fully open, else hides it.
-    fn place_native(&mut self, area: Option<Bounds<Pixels>>, scale: f32) {
-        let Some(host) = self.host.as_mut() else { return };
-        self.preview.native_state = host.state();
-        match (area.filter(|_| self.open && self.t >= 1.0), self.preview.target()) {
-            (Some(area), Some(path)) => host.show(path, pixel_rect(area, scale)),
-            _ => host.hide(),
+    /// Puts the native preview over its area once quick look is fully open, else hides it.
+    fn place_native(&mut self, window: &mut Window) {
+        let visible = self.open && self.t >= 1.0;
+        if let Some(native) = self.native.as_mut() {
+            native.place(&mut self.preview, visible, window);
         }
     }
 
@@ -163,7 +159,9 @@ impl Render for QuickLook {
         let k = self.t;
         if k <= 0.0 {
             self.preview.clear(window);
-            self.place_native(None, 1.0);
+            if let Some(native) = self.native.as_mut() {
+                native.hide();
+            }
             return div().into_any_element();
         }
         let screen = window.viewport_size();
@@ -172,14 +170,8 @@ impl Render for QuickLook {
             size(screen.width * (m::QUICK_LOOK_SHARE * grow), screen.height * (m::QUICK_LOOK_SHARE * grow));
         let header = self.header(p, cx);
         let body = self.preview.body(t("Nothing selected"), p, window, cx);
-        // After this frame's layout: the native preview follows the reserved area.
-        let area = self.preview.native_area();
-        if area.is_none() && matches!(self.preview.content, Content::Native) {
-            // The area is known after this frame's layout.
-            window.request_animation_frame();
-        }
-        let scale = window.scale_factor();
-        self.place_native(area, scale);
+        // The native preview follows the area the body reserved.
+        self.place_native(window);
         let panel = div()
             .id("quick_look")
             .flex()
@@ -210,42 +202,4 @@ impl Render for QuickLook {
             .child(panel)
             .into_any_element()
     }
-}
-
-/// The system's preview host for `window` (Windows); its state changes repaint quick look.
-fn attach_host(
-    platform: &'static dyn filemar_platform::Platform,
-    window: &mut Window,
-    cx: &mut Context<QuickLook>,
-) -> (Option<Box<dyn PreviewHost>>, Option<Task<()>>) {
-    use futures::StreamExt as _;
-    use raw_window_handle::{HasDisplayHandle as _, HasWindowHandle as _};
-    let (Ok(w), Ok(d)) = (window.window_handle(), window.display_handle()) else { return (None, None) };
-    let native = filemar_platform::NativeWindow { window: w.as_raw(), display: d.as_raw() };
-    let (tx, mut rx) = futures::channel::mpsc::unbounded::<()>();
-    let repaint: filemar_platform::Repaint = std::sync::Arc::new(move || {
-        let _ = tx.unbounded_send(());
-    });
-    let host = platform.attach_preview_host(native, repaint);
-    if host.is_none() {
-        return (None, None);
-    }
-    let pump = cx.spawn(async move |this, cx| {
-        while rx.next().await.is_some() {
-            while rx.try_recv().is_ok() {}
-            if this.update(cx, |_, cx| cx.notify()).is_err() {
-                break;
-            }
-        }
-    });
-    (host, Some(pump))
-}
-
-/// `rect` (window pixels) in physical pixels of the window's client area.
-fn pixel_rect(rect: Bounds<Pixels>, scale: f32) -> PixelRect {
-    let x0 = (f32::from(rect.origin.x) * scale).round();
-    let y0 = (f32::from(rect.origin.y) * scale).round();
-    let x1 = (f32::from(rect.origin.x + rect.size.width) * scale).round();
-    let y1 = (f32::from(rect.origin.y + rect.size.height) * scale).round();
-    PixelRect { x: x0 as i32, y: y0 as i32, width: (x1 - x0) as i32, height: (y1 - y0) as i32 }
 }

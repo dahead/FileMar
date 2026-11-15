@@ -154,6 +154,14 @@ pub fn files(
     r.section(t("Panes"));
     r.toggle(Command::get(Cmd::Sidebar).text(), "", s.show_sidebar, |s, v| s.show_sidebar = v);
     r.toggle(Command::get(Cmd::PreviewPane).text(), "", s.show_preview, |s, v| s.show_preview = v);
+    if Shared::get(cx).platform.capabilities().preview_handlers {
+        r.toggle(
+            t("Use Windows previews in the preview pane"),
+            t("PDF, Office documents and mail as in Explorer. Each preview starts a program, which costs time and memory; quick look always uses them."),
+            s.pane_system_previews,
+            |s, v| s.pane_system_previews = v,
+        );
+    }
     r.toggle(Command::get(Cmd::CommandBar).text(), "", s.show_command_bar, |s, v| s.show_command_bar = v);
     r.toggle(Command::get(Cmd::StatusBar).text(), "", s.show_status_bar, |s, v| s.show_status_bar = v);
 }

@@ -73,6 +73,7 @@ impl Platform for LinuxPlatform {
             connect_server: true,
             system_pins: false,
             bookmarks: true,
+            preview_handlers: false,
         }
     }
 
