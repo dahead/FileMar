@@ -313,7 +313,7 @@ impl MenuBuilder<'_> {
     }
 
     /// The menu of the shown folder (a click on free space), in fixed groups like the item menu: view, open,
-    /// clipboard, organize, marks, custom commands, properties.
+    /// clipboard, organize, comparing with the other list, marks, custom commands, properties.
     fn background_menu(&mut self, open_with: Option<MenuEntry>) {
         let in_trash = self.root.active_list().is_some_and(|l| l.read(self.cx).in_trash());
         self.submenu_of(0, tr_mark!("common.view"), |c| matches!(c.id, Cmd::View(_)));
@@ -335,8 +335,12 @@ impl MenuBuilder<'_> {
         self.entry(2, Cmd::CopyName);
         self.submenu_of(3, tr_mark!("common.new"), |c| matches!(c.id, Cmd::NewFolder | Cmd::NewTextDocument));
         self.entry(3, Cmd::SelectAll);
-        self.entry(4, Cmd::ToggleFavorite);
-        self.custom_submenu(5);
-        self.entry(6, Cmd::Properties);
+        // Comparing with the other list: on / off, then what it offers (grayed while not comparing).
+        self.entry(4, Cmd::CompareLists);
+        self.entry(4, Cmd::SelectDifferences);
+        self.submenu(4, tr_mark!("cmd.compare_by"));
+        self.entry(5, Cmd::ToggleFavorite);
+        self.custom_submenu(6);
+        self.entry(7, Cmd::Properties);
     }
 }
