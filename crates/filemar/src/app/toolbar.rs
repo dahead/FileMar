@@ -32,6 +32,8 @@ const SORT_MENU: &[Option<Cmd>] = &[
     None,
     Some(Cmd::CalculateFolderSizes),
 ];
+/// The View button: exactly the start of the menu bar's View menu (test below), whose further entries only the menu
+/// has.
 const VIEW_MENU: &[Option<Cmd>] = &[
     Some(Cmd::View(ViewMode::Details)),
     Some(Cmd::View(ViewMode::List)),
@@ -274,4 +276,32 @@ fn custom_icon(program: &str, window: &Window, cx: &mut Context<Root>) -> Option
         }
         icon
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::VIEW_MENU;
+    use crate::commands::{COMMANDS, Cmd, Menu};
+
+    #[test]
+    fn view_button_is_the_start_of_the_view_menu() {
+        let groups = VIEW_MENU.iter().filter(|c| c.is_none()).count() + 1;
+        let mut menu: Vec<Option<Cmd>> = Vec::new();
+        let mut last = None;
+        let mut seen = 0;
+        for c in COMMANDS.iter().filter(|c| c.menu == Menu::View) {
+            if last != Some(c.group) {
+                seen += 1;
+                if seen > groups {
+                    break;
+                }
+                if last.is_some() {
+                    menu.push(None);
+                }
+                last = Some(c.group);
+            }
+            menu.push(Some(c.id));
+        }
+        assert_eq!(menu, VIEW_MENU);
+    }
 }

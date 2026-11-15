@@ -240,10 +240,6 @@ one commit.
   instead; the tab must land in the target window at the drop position.
 - **u. Cycle with Sort and View buttons**: the mouse wheel and Ctrl+click on the command bar's Sort and View buttons
   switch directly to the next sort column (the direction stays) / view style, cycling through all of them.
-- **v. View menu = View button**: the menu bar's View menu starts with exactly the entries of the command bar's View
-  button in the same order; the entries only the menu has (zoom, sort and group, folder sizes, always show menu bar,
-  theme, full screen, refresh) follow after them. Both act the same where that makes sense functionally and
-  technically. Ask the user where it is unclear.
 - **w. Tab groups in the settings: pick the window**: the page keeps all it does (name, color, order, move to
   another window, ungroup, close), but there is no way to name another filemar window. It lists all open filemar
   windows (also those of other filemar processes) to pick the window whose groups it shows and the target of "move
