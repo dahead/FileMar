@@ -34,6 +34,7 @@ newer than this plan go into the phase whose area they belong to.
 | 19 – File manager basics | **done** (2026-11-08), Linux checked headless; Windows parts (Recycle Bin folder, eject, symbolic links, drive watch) clippy clean, not run; eject / mount not checked with a real removable drive, connect to server only with a failing login |
 | 20 – Backlog batch (dates, panes, Properties, sidebar sections, dialogs) | **done** (2026-11-08), Linux checked headless; Windows parts (Explorer pins, `ChangeTime`) clippy clean, not run |
 | 21 – File operations panel (auto-close, minimize, collapsible cards) | **done** (2026-11-08), Linux checked headless |
+| 22 – Fixes and features from the plugin-API state (tag `plugin-api-freeze`), without the plugin API | **in progress** (2026-11-15): tabs done |
 
 ## 0. Project rules (apply to the whole project, now and in the future)
 
@@ -1068,6 +1069,115 @@ list repaints.
 - [x] Properties: the Copy button next to the path is gone (the path is selectable).
 
 Linux checked headless (two parallel copies: auto-close, collapsed finished cards, expand, minimize).
+
+### Phase 22 – Fixes and features from the plugin-API state, without the plugin API
+
+On 2026-11-15 `main` went back to 61818f2 (end of phase 21): filemar is built **without a plugin API**. The state
+with the plugin API is kept as the git tag `plugin-api-freeze` (adbc210, 218 commits after 61818f2). Every bug fix
+and feature from there that does not belong to the plugin API itself is ported to `main`, commit by commit, conflicts
+resolved by hand, with no plugin hooks. Hashes below are commits of that tag (`git show <hash>`).
+
+Not ported: the plugin API itself (ABI, SDK, plugin host, `plugins/`, plugin self-tests, plugin settings page);
+features that exist there only as plugins; the commits that moved features out of filemar into plugins (Markdown
+preview, syntax highlighting, media columns, comparing lists, disk usage, connect to server – they stay built in);
+plan and review documents; the scripts (`scripts/`, Makefile): filemar keeps its own and updates them where a port
+needs it.
+
+**Tabs**
+- [x] `a172913` Tab titles can show the full path, shortened in the middle.
+- [x] `265a6e9` Tab commands address tabs by id; tab sessions bring back shells and ask before replacing pinned tabs
+  or shells; Copy hash shows a cancellable card. (The Refresh entry of the tab menu shows plain F5 until `f7021e0`.)
+- [x] `284be5e` The active tab's bright bar is on its left edge.
+- [x] `e55391c` Setting where new tabs open (next to the current tab, left end behind the pinned tabs, right end).
+- [x] `1a11038` Tab groups outlive their tabs; typing a group's name in the settings keeps the focus.
+- [x] `c34f012` No tab bar chip for a group without tabs; it stays in the settings, the session and Add tab to group.
+
+**Windows**
+- [ ] `ad7d81b` Drop filemar's own manifest: GPUI embeds one, two `RT_MANIFEST` resources fail the link (CVT1100).
+- [ ] `8583ff2` + `f9bdd47` Maximize / restore toggles with one click (filemar toggles itself, GPUI's `zoom_window`
+  only maximizes on Windows); status bar double click; self-test with real input (`windows/input.rs`, `checks/snap.rs`).
+- [ ] `2a62b93` Windows errors as their text instead of an HRESULT ("os error -2147024891"): every conversion goes
+  through `win32_error`.
+- [ ] `9032f51` A copy onto a file in the way no longer deletes that file (`CopyFileEx` HRESULT → `AlreadyExists`);
+  port together with the copy engine `941b65c`, never without it.
+- [ ] `09ba43c` Extracting hands back paths without the `\\?\` prefix (lexical zip-slip check).
+- [ ] `daa9b05` Batch file arguments double the backslashes before a quote.
+- [ ] `670294a` Restoring from the Recycle Bin picks the newest of two items deleted in the same second.
+- [ ] `9fe7905` Dragging items from several folders builds the data object from a shell item array.
+- [ ] `3adc827` The status bar spans the window again.
+- [ ] `c75173e` An open This PC reads the drives again when a drive letter comes or goes (subst).
+- [ ] `99ccf8f` Tray options move to General → Startup and background; Start minimized only with the autostart.
+- [ ] `6719f94` Long path prefix for file calls, multi-folder drags and opens, virtual drops on a worker, previews
+  out of process, drives noticed by `WM_DEVICECHANGE` (review 6.1).
+- [ ] `0245236` Windows previews in the preview pane (setting, off by default; hidden while something covers the pane).
+- [ ] `e2db685` Own memory on Windows from mimalloc's committed memory, not the process commit charge.
+
+**Review of 2026-11-12, stages 0–6**
+- [ ] `7320a66` Rubber band: the saved selection follows the item count (0.3).
+- [ ] `658f79b` Text fields: AltGr types, Ctrl+Y stays in the field, long lines scroll (0.4).
+- [ ] `f7021e0` F5 / F6 for the second list are keymap commands (0.5).
+- [ ] `5737750` Terminal cd: no injection through folder names, no cd into a running program (0.6).
+- [ ] `4b3f63e` + `164819c` Git: a repository's configuration starts no programs; items inside untracked folders are
+  marked – applied to filemar's built-in Git (core `git`, `list/git.rs`).
+- [ ] `941b65c` Copy engine: same file, replace by temporary name, permissions, links, attributes, reflink (1).
+- [ ] `a77383b` Settings: an unknown value costs its field only, atomic save, import asks and keeps a copy (2.1).
+- [ ] `c762136` One path for folder changes: tree, picker, drag volumes, thumbnails, selection, eject (2.2).
+- [ ] `0d699cc` Archives: unreadable items reported, names differing by case, links and executable bits in tar,
+  cancellable listing (2.3).
+- [ ] `600b3dc` Failures reach the status bar; xdg-open's exit code; the autostart error stays (2.4).
+- [ ] `611c373` Sizes stay on the folder's file system, skip invented sizes, enter cloud folders (2.5).
+- [ ] `e03081f` Linux single-instance sockets in the user's private runtime folder, same-user check, time limits for
+  silent clients (3.1; without the plugin host part).
+- [ ] `8bfd42d` Temporary files in a private folder per process, removed at exit (3.2).
+- [ ] `eaf5408` + `dbdaa25` Signed updates (SSH signatures, Ed25519), https only, download size limits (3.3).
+- [ ] `9c4c1ed` Batch files get safely quoted arguments; thumbnailers run in a bubblewrap sandbox (3.4).
+- [ ] `5bf5b06` The bars are cached views: a change of the list alone repaints only the list (4.1).
+- [ ] `0e7e117` Keymap: direct tables both ways (4.2).
+- [ ] `d4d0a4d` List work per change, not per frame (4.3).
+- [ ] `61cca54` Animations through the frame limiter, looping indicators honor Reduce motion (4.5).
+- [ ] `4a2bef7` I/O: trash listed once per undo/restore, cancelled loads stop, statx pool (4.6).
+- [ ] `9f25af4` Memory: shared 128 MB decode budget, icon cache counts bytes, lean scrollback, content search in
+  64 KB pieces (4.7).
+- [ ] `d77005f` Keyboard focus in dialogs and settings (5.1); then `.passive()` again on the Cancel button of
+  `app/task_cards.rs`.
+- [ ] `c650b9b` Menus by keyboard: F10 / Alt, submenus, tall menus scroll (5.2).
+- [ ] `3fb291a` Shortcuts in tooltips and status texts from the keymap; the editor refuses reserved keys (5.3).
+- [ ] `845c237` Text field undo, Alt+Left/Right stay Back/Forward, IME caret, modal overlays (5.4).
+- [ ] `7f38dd9` Linux file types by name, pattern and content, thumbnails per file time, mimeapps.list, local
+  volumes (6.2).
+- [ ] `3690000` Smaller points: translated trash texts, whole-sentence templates, draggable scroll bar, sliders,
+  folder views, panic-free commands.
+
+**Further fixes and features**
+- [ ] `fbd7eb5` Manage Pinned, Favorites and Bookmarks from their header menu (closes the backlog entry).
+- [ ] `f87297b` + `ea0172a` + `8dfacb8` Redo (Ctrl+Y, Ctrl+Shift+Z); file operations as jobs; archive writers tar,
+  tar.gz, tar.xz, tar.zst with levels 0–9 and byte progress; Compress, Extract and links as tasks with undo; undo of
+  attribute changes (`Platform::attributes`); restore from and empty the trash as tasks.
+- [ ] `75c2719` tar.xz caps its dictionary at the input size; German entry of the folder tree's "… {} more".
+- [ ] `9f4ebe7` Linux reports mounted discs (udf / iso9660, `/dev/sr*`) as optical drives.
+- [ ] `fa8fd47` Files dragged in from other programs are copied unless Shift is held.
+- [ ] `6aabd12` Real folders with an archive ending (`backup.zip/`) are writable, take drops and are watched.
+- [ ] `a6ac9f1` Preview, hashes and thumbnails refuse named pipes and devices.
+- [ ] `491f22e` A terminal's input is written on its own thread (a paste no longer blocks).
+- [ ] `dd94d4e` Calculated folder sizes and an inline rename survive reloads.
+- [ ] `ff283bc` The address bar takes "This PC" and keeps virtual folder paths such as `::Trash`.
+- [ ] `d2d0a8a` A file's path typed into the address bar shows its folder with the file selected.
+- [ ] `9ff30a2` Subfolder picker and address completion read only subfolder names on their own thread.
+- [ ] `351f8f9` Name search per folder and name, thumbnailers awaited through a pidfd, network monitor, watcher
+  counts each changed name once.
+- [ ] `751416c` Esc in an open menu of the menu bar closes it like Explorer.
+- [ ] `245cb06` Case-only renames on FAT/exFAT/NTFS under Linux, copies keep owner and set-id bits, ZIPs store links,
+  read errors skip one file, hard links counted once, the terminal keeps accents.
+- [ ] `aab3087` The command bar spans the whole window again.
+- [ ] `e23d779` + `bb89f5a` File operations as slim cards at the bottom of the list with Pause / Resume / Cancel; a
+  folder copied into itself is refused before it starts; Refresh inside the address bar.
+- [ ] `682df7c` The settings page list is one Tab stop walked with Up / Down / Home / End.
+- [ ] `c6e88f7` The terminal keeps combining marks and ZWJ emoji sequences.
+- [ ] `c6bb2eb` Freed memory goes back to the OS 300 ms after the last frame.
+- [ ] `50aa9e0` UI texts in built-in gettext catalogs (`de.po`) with plurals, dates and number marks per language.
+- [ ] `1e37cd3` Self-test: progress while creating the 100k folder, results per group.
+- [ ] `d29a8bc` Release builds with thin LTO; fat LTO only in a `dist` profile for public releases.
+- [ ] `6b32a8e` + `fd1206a` README for users.
 
 ### Backlog (ideas without a phase yet)
 
