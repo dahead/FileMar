@@ -121,9 +121,10 @@ pub fn apply(tabs: &mut Tabs, cmd: TabCmd, out: &mut Vec<BarAction>) {
             }
         }
         TabCmd::NewTab => {
-            let path = tabs.active_tab().path.clone();
-            let end = tabs.tabs.len();
-            tabs.open(path, Some(end), None, true);
+            // Where the setting says; next to the current tab it joins the current tab's group.
+            let active = tabs.active_tab();
+            let (path, group) = (active.path.clone(), active.group.clone());
+            tabs.open(path, None, group, true);
             out.push(BarAction::FocusAddress);
         }
         TabCmd::ReopenClosed => tabs.reopen_closed(),

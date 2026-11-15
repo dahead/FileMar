@@ -138,7 +138,7 @@ impl SettingsDialog {
                 self.pinned.rows(r, &settings, self.tx.clone(), cx);
             }
             Page::Shell => files::shell(r, &settings, cx),
-            Page::Windows => pages::windows(r, &settings),
+            Page::Windows => pages::windows(r, &settings, cx),
             Page::Shortcuts => shortcuts::rows(self, r, &settings, window, cx),
             Page::Updates => updates::rows(r, &settings, self.update_host.clone(), self, window, cx),
             Page::Commands => custom::rows(self, r, &settings, window, cx),

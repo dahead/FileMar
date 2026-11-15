@@ -158,6 +158,14 @@ pub(super) static TEXTS: &[(&str, &str)] = &[
         "Closed tabs can be reopened with “Reopen closed tab”.",
         "Geschlossene Tabs lassen sich mit „Geschlossenen Tab wieder öffnen“ zurückholen.",
     ),
+    ("Open new tabs", "Neue Tabs öffnen"),
+    ("Next to the current tab", "Neben dem aktuellen Tab"),
+    ("At the left end", "Ganz links"),
+    ("At the right end", "Ganz rechts"),
+    (
+        "New tab, “Open in new tab” and middle click. Pinned tabs stay in front; a reopened tab returns to where it was.",
+        "Neuer Tab, „In neuem Tab öffnen“ und Mittelklick. Angeheftete Tabs bleiben vorne; ein wieder geöffneter Tab kehrt an seinen Platz zurück.",
+    ),
     (
         "Ask before closing three or more tabs at once",
         "Nachfragen, bevor drei oder mehr Tabs auf einmal geschlossen werden",

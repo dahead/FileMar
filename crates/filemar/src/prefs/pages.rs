@@ -9,7 +9,7 @@ use crate::commands::{Cmd, Command};
 use crate::shared::Shared;
 use crate::widgets::checkbox;
 use filemar_core::i18n::{Language, t};
-use filemar_core::settings::{ReduceMotion, Settings, Theme};
+use filemar_core::settings::{NewTabPosition, ReduceMotion, Settings, Theme};
 use gpui::{
     Context, ParentElement as _, SharedString, StatefulInteractiveElement as _, Styled as _, div,
     prelude::FluentBuilder as _, px,
@@ -132,7 +132,7 @@ fn os_switch(
     }
 }
 
-pub fn windows(r: &mut Rows, s: &Settings) {
+pub fn windows(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
     r.section(t("Notification area (tray)"));
     r.toggle(t("Show an icon in the notification area"), "", s.show_tray_icon, |s, v| s.show_tray_icon = v);
     let tray = s.show_tray_icon;
@@ -151,6 +151,19 @@ pub fn windows(r: &mut Rows, s: &Settings) {
     });
 
     r.section(t("Tabs"));
+    let positions = [
+        (NewTabPosition::NextToCurrent, t("Next to the current tab")),
+        (NewTabPosition::Left, t("At the left end")),
+        (NewTabPosition::Right, t("At the right end")),
+    ];
+    r.choice(
+        t("Open new tabs"),
+        t("New tab, “Open in new tab” and middle click. Pinned tabs stay in front; a reopened tab returns to where it was."),
+        s.new_tab_position,
+        &positions,
+        |s, v| s.new_tab_position = v,
+        cx,
+    );
     r.toggle(
         t("Ask before closing three or more tabs at once"),
         t("Close other tabs, close tabs to the right and close group."),

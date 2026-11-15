@@ -52,7 +52,8 @@ impl Root {
         cx.notify();
     }
 
-    /// Opens `path` in a new tab right of the active one (in its group), in the background.
+    /// Opens `path` in a new tab where the setting `new_tab_position` says (right of the active one: in its group),
+    /// in the background.
     pub fn open_in_new_tab(&mut self, path: PathBuf, cx: &mut Context<Self>) {
         let group = self.tabs.active_tab().group.clone();
         self.tabs.open(path, None, group, false);

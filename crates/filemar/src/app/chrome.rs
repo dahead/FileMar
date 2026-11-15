@@ -164,7 +164,9 @@ impl Root {
 
     /// Bookkeeping before drawing: the active tab's list, the session, the registry and the window title.
     pub(super) fn sync_chrome(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.tabs.confirm_close = Shared::get(cx).settings.confirm_close_tabs;
+        let settings = &Shared::get(cx).settings;
+        self.tabs.confirm_close = settings.confirm_close_tabs;
+        self.tabs.new_tab_position = settings.new_tab_position;
         self.ensure_list(window, cx);
         let tabs = &self.tabs.tabs;
         self.list_subs.retain(|(id, _)| tabs.iter().any(|t| t.id == *id));
