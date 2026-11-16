@@ -4,7 +4,6 @@
 use super::Root;
 use crate::commands::Cmd;
 use crate::shared::Shared;
-use crate::tabs::Tab;
 use crate::terminal::TermSession;
 use crate::terminal::area::{AreaAction, MenuKind};
 use crate::widgets::menu::MenuEntry;
@@ -24,14 +23,15 @@ impl Root {
         }
     }
 
-    /// A new shell tab right of the active tab, showing `session`.
+    /// A new shell tab right of the active tab (in its group; behind its split view and the pinned tabs), showing
+    /// `session`.
     fn insert_shell_tab(&mut self, session: Entity<TermSession>, window: &mut Window, cx: &mut Context<Self>) {
         let dir = session.read(cx).folder();
-        let mut tab = Tab::new(dir);
-        tab.terms.shell_tab = true;
-        tab.terms.add(session.clone());
-        let at = (self.tabs.active + 1).min(self.tabs.tabs.len());
-        self.tabs.tabs.insert(at, tab);
+        let group = self.tabs.active_tab().group.clone();
+        let at = self.tabs.open(dir, Some(self.tabs.active + 1), group, false);
+        let terms = &mut self.tabs.tabs[at].terms;
+        terms.shell_tab = true;
+        terms.add(session.clone());
         self.activate_tab(at, window, cx);
         self.focus_session(Some(&session), window, cx);
     }

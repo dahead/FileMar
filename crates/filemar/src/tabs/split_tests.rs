@@ -222,3 +222,12 @@ fn an_empty_group_moves_past_a_split_view_as_one_unit() {
     tabs.move_empty_group("g", true);
     assert_eq!(tabs.chip_slot("g"), Some(2));
 }
+
+#[test]
+fn a_tab_opened_right_of_a_left_half_lands_behind_the_split_view() {
+    let mut tabs = sample();
+    tabs.split(1, PathBuf::from("/x"));
+    tabs.activate(1);
+    let at = tabs.open(PathBuf::from("/s"), Some(tabs.active + 1), tabs.active_tab().group.clone(), false);
+    assert_eq!((at, tabs.pair_of(1), tabs.tabs[at].group.as_deref()), (3, Some((1, 2)), Some("g")));
+}
