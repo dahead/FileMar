@@ -78,7 +78,8 @@ fn a_web_manifest_may_not_name_local_or_unencrypted_packages() {
     // A manifest on a share names the package next to it; one at an unencrypted address is not read at all.
     let share =
         parse_manifest(&manifest_json("0.3"), "/srv/up/m.json", PackageKind::Tarball, current).unwrap().unwrap();
-    assert_eq!(share.package.url, "/srv/up/f.tar.gz");
+    // Compared as paths: the package is joined with the platform's separator ("/srv/up\f.tar.gz" on Windows).
+    assert_eq!(std::path::Path::new(&share.package.url), std::path::Path::new("/srv/up/f.tar.gz"));
     assert!(check_address("http://h/d/m.json").is_err());
     assert!(check_address("HTTPS://h/d/m.json").is_ok() && check_address("/srv/up/m.json").is_ok());
     assert_eq!((size_limit(0), size_limit(42)), (MAX_PACKAGE_BYTES, 42));
