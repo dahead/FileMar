@@ -91,7 +91,9 @@ pub fn with_custom(detected: &[ShellInfo], custom: &[CustomShell], style: PathSt
 /// download, a share – and must never be able to end the quoted string and run something:
 /// - a control character is acted on by the terminal's line editor before the shell sees the line (Ctrl+C drops
 ///   the line typed so far, the rest runs as its own command): such a path is refused;
-/// - every character that ends the string is escaped the way that shell wants it.
+/// - every character that ends the string is escaped the way that shell wants it;
+/// - cmd expands `%VAR%` (and `!VAR!` where delayed expansion is on) even inside quotes and has no escape there: a
+///   path with `%` or `!` would lead elsewhere (a folder named `%TEMP%`), so cmd gets no command for it.
 ///
 /// The command starts with the keys that empty the input line ([`clear_line`]): text the user typed but did not run
 /// must never become part of it (`rm -r ` followed by ` cd -- '…'` would delete the folder).
@@ -106,7 +108,7 @@ pub fn cd_command(family: ShellFamily, path: &str) -> Option<String> {
         // fish: inside '…' a backslash escapes a quote or a backslash, so `\'` would not end the string there.
         ShellFamily::Fish => format!("{clear} cd -- '{}'\r", path.replace('\\', r"\\").replace('\'', r"\'")),
         ShellFamily::PowerShell => format!("{clear}Set-Location -LiteralPath '{}'\r", powershell_quoted(path)),
-        ShellFamily::Cmd if !path.contains('"') => format!("{clear}cd /d \"{path}\"\r"),
+        ShellFamily::Cmd if !path.contains(['"', '%', '!']) => format!("{clear}cd /d \"{path}\"\r"),
         ShellFamily::Cmd | ShellFamily::Other => return None,
     })
 }
@@ -217,5 +219,7 @@ mod tests {
             Some("\u{1b}Set-Location -LiteralPath 'a''b\u{201A}\u{201A}c\u{201B}\u{201B}'\r")
         );
         assert_eq!(cd_command(ShellFamily::Cmd, "a\" & calc \""), None);
+        assert_eq!(cd_command(ShellFamily::Cmd, "C:\\%TEMP%"), None);
+        assert_eq!(cd_command(ShellFamily::Cmd, "C:\\!x!"), None);
     }
 }
