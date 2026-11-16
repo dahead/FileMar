@@ -34,8 +34,8 @@ pub(super) enum Async {
     ResultsGone(u64, Vec<u32>),
     /// Media facts of items (load generation, (item, facts)).
     Media(u64, Vec<(u32, filemar_core::media::MediaInfo)>),
-    /// Total size of folder item (load generation, item, bytes).
-    FolderSize(u64, u32, u64),
+    /// Total size of a folder item.
+    FolderSize(super::folder_sizes::FolderSize),
     /// The landscape's subfolder scan (load generation, tree).
     Scape(u64, std::sync::Arc<filemar_core::scape::scan::Tree>),
     /// Tags read for items.
@@ -98,7 +98,7 @@ impl FileList {
             }
             Async::Changes(..) => {}
             Async::ResultsGone(generation, gone) => self.remove_results(generation, &gone),
-            Async::FolderSize(generation, item, bytes) => self.set_folder_size(generation, item, bytes),
+            Async::FolderSize(size) => self.set_folder_size(size),
             Async::Media(generation, read) => self.set_media(generation, read),
             Async::Scape(generation, tree) => self.set_scape_tree(generation, tree),
             Async::Tags(read) => self.receive_tags(read, cx),

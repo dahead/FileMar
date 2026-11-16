@@ -124,6 +124,7 @@ impl FileList {
         }
         let selected = self.sel.in_order(&self.view).map(|i| self.listing.name(i as usize).to_owned()).collect();
         self.unloaded = Some(Unloaded { scroll: self.scroll.offset, selected });
+        self.cancel_folder_sizes();
         self.take_listing();
         self.order = Vec::new();
         self.view = Vec::new();
