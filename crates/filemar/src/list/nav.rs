@@ -60,6 +60,10 @@ impl FileList {
         self.forget_unloaded();
         self.scroll.after_load = None;
         self.stash();
+        // A read of the folder shown so far (a first load the stash skipped, or a reload) belongs to that folder:
+        // dropping it cancels it, so none of its batches reach the next folder's items.
+        self.loader = None;
+        self.reloading = false;
         let case = self.platform.path_case();
         // Walking through the landscape stays in it; the other views follow the folder's own view.
         if self.mode != filemar_core::settings::ViewMode::Landscape {
