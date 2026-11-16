@@ -70,6 +70,9 @@ struct Inner {
     config: Mutex<Config>,
     trigger: Condvar,
     waker: OnceLock<Waker>,
+    /// Held by a download worker for its whole run: the `.download` and `.new` files next to the program belong to
+    /// one worker at a time (a cancelled one still running would otherwise break or remove the next one's files).
+    files: Mutex<()>,
 }
 
 impl Inner {
@@ -112,6 +115,7 @@ impl Updater {
             config: Mutex::new(Config::default()),
             trigger: Condvar::new(),
             waker: OnceLock::new(),
+            files: Mutex::new(()),
         });
         let updater = Self { inner };
         updater.configure(settings);
