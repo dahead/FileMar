@@ -186,6 +186,22 @@ Wrong targets, second batch (2026-11-16):
 - 9.4 (`5618095`) – a stand-in frame (none painted within 500 ms) is no sample: the line logs `FAILED` with the
   number of frames not painted, the median covers the painted ones only.
 
+Wrong targets, third batch (2026-11-16):
+
+- 8.8 (`bf48cfc`) – items on no known volume (an unmapped network share) are copied, not moved: two such paths no
+  longer count as one volume (test).
+- 7.6 (`87dc9e1`) – the "Replace" confirmation of a tab session is keyed on the session (name and save time), not on
+  its index.
+- 9.6 (`ace5d94`) – tabs that closed during a detached drag are left out; only the tabs still open decide whether the
+  whole window was dragged out (test).
+- 9.7 (`8f8f8c5`) – when tabs with an empty folder are left out on restore, the active index follows them, and a split
+  view loses its pairing with a dropped half (tests).
+- 5.9 (`797b203`) – Quick Jump offers tabs by id; a tab that closed meanwhile is not shown.
+- 8.7 (`029c5ff`) – cmd gets no `cd` command for a path with `%` or `!` (test).
+- 8.9 (`f7e7099`) – an operation that cannot start is reported in the window's status bar.
+- 6.10 (`89f6b82`) – only the newest read of a folder in the navigation pane's tree is applied, and a change while a
+  read runs reads the whole folder (test).
+
 Everything below is still open.
 
 ## Top priorities
@@ -260,8 +276,7 @@ Checked and found fine: `local_socket.rs` (0700, `SO_PEERCRED`, flock), `temp_fo
    "Strg" elsewhere). **Fix:** `keymap::label`.
 8. **low – `address.rs:50-61` (with `crates/filemar/src/widgets/text_input.rs:293`).** Tab in the address bar ignores
    modifiers: Shift+Tab moves forward, Ctrl+Tab is swallowed.
-9. **low – `palette.rs:293, 338-339, 359`.** Quick Jump stores tab indices; if tabs close or arrive while it is open,
-   the wrong tab is activated.
+<!-- 5.9 is fixed (see Status). -->
 
 Checked and found fine: no GPUI state off the UI thread, blocking work on workers, confirmations for permanent
 deletes, custom commands launched with an argument vector, keyboard `typing()` handling, undo/redo.
@@ -272,8 +287,8 @@ deletes, custom commands launched with an argument vector, keyboard `typing()` h
 
 9. **low (performance) – `list/nav.rs:366`.** `stash()` skips caching during a background reload: folders the watcher
    keeps refreshing are never cached, so Back/Up miss the < 1 ms target.
-10. **low – `sidebar/tree.rs:110-135` (applied in `app/sidebar.rs:356-368`).** Child reads are applied in arrival order;
-    an older result can win, so a deleted folder stays or a new one is missing.
+<!-- 6.10 is fixed (see Status); the comment keeps the next item numbered 11. -->
+
 11. **low (performance) – `icons/worker.rs:66-84`.** The LIFO request stack is never pruned while scrolling; workers
     decode thumbnails for every row passed. **Fix:** cap the stack.
 
@@ -282,9 +297,8 @@ debounce, no UI-thread I/O, no hard-coded texts.
 
 ## 7. Settings window, widgets, dialogs
 
-<!-- 7.2 to 7.5 are fixed (see Status); the comment keeps the next item numbered 6. -->
-6. **low – `dialogs/tab_sessions.rs:98-100, 170-171, 183`.** The "Replace" confirmation stores an index that Delete does
-   not clear → the wrong session replaces the window's tabs.
+<!-- 7.2 to 7.6 are fixed (see Status); the comment keeps the next item numbered 7. -->
+
 7. **low – i18n rule violations:** `widgets/slider.rs:83` (`value == 1`), `dialogs/confirm.rs:80` (`running == 1`);
    counts via `tf!` in `dialogs/disk_usage.rs:122, 166, 182`, `dialogs/rename_view.rs:186, 188`, `prefs/files.rs`
    (`prefs.forget_views_folders`).
@@ -304,12 +318,7 @@ overwrites.
 <!-- 8.4 and 8.5 are fixed (see Status). -->
 <!-- 8.6 is fixed (see Status); the comment keeps the next item numbered 7. -->
 
-7. **low – `crates/filemar-core/src/terminal/shell.rs:106`.** `cd /d "<path>"` in cmd expands `%VAR%` inside quotes; a
-   folder named `%TEMP%` leads elsewhere. **Fix:** refuse paths with `%`.
-8. **low – `drop.rs:166, 171-173`.** Unknown volumes compare equal (`None == None`): dragging between two different
-   network shares moves instead of copying.
-9. **low – `ops/mod.rs:165-170`.** If an operation cannot start, the only report is `eprintln!`, invisible in release
-   builds.
+<!-- 8.7 to 8.9 are fixed (see Status). -->
 
 Checked and found fine: the update signature check (exact manifest bytes, namespace, `verify_strict`, pinned key, no
 downgrade or replay), https-only downloads, size caps, single-entry extraction with hash check, atomic persistence,
@@ -320,10 +329,8 @@ bracketed paste stripping ESC, image decode limits. (The missing target binding 
 <!-- 9.2 to 9.4 are fixed (see Status); the comment keeps the next item numbered 5. -->
 5. **low – `bench/measure.rs:323-324`.** The search timer starts after `bench_search` returns, so the start cost is not
    measured.
-6. **low – `tabs/drag.rs:105`.** "All tabs dragged out" counts tabs that closed during the drag → the remaining tab is
-   moved too and the window closes.
-7. **low – `tabs/session.rs:46, 72-73, 123`.** Empty-path tabs are dropped but `bundle.active` is not adjusted → the
-   wrong tab is active after restore.
+<!-- 9.6 and 9.7 are fixed (see Status); the comment keeps the next item numbered 8. -->
+
 8. **low – `theme/metrics.rs:108-110`.** `TAB_CLOSE_MIN_WIDTH` (96) is below `TAB_MIN_WIDTH` (100), so the rule in
    `app/tab_bar.rs:245` never applies.
 
@@ -343,4 +350,6 @@ come to rest, tab close/move logic, window registry and session saving, `build.r
 1. Security: done (1.5 and 4.9 are fixed).
 2. Wrong results: done (5.2, 8.5, 9.4; before them 9.2, 9.3 and 7.2–7.5).
 3. Release process: done (10.5, low, is left).
-4. The remaining low items, including the i18n rule violations (5.6, 5.7, 7.7).
+4. Wrong targets among the low items: done (third batch).
+5. The i18n rule violations (5.6, 5.7, 7.7), then the remaining low items; the Linux items together with a test run
+   on Linux; the performance items (6.9, 6.11) with measurements on real hardware.
