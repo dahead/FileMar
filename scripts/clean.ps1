@@ -37,9 +37,12 @@ if ($targets.Count -eq 0) {
 }
 foreach ($path in $targets) {
     $relative = $path.Substring($root.Length).TrimStart('\', '/')
-    # Only ignored paths are build output; a tracked file or folder named like one is kept.
-    git -C $root ls-files --error-unmatch -- $relative 2>$null | Out-Null
-    if ($LASTEXITCODE -eq 0) {
+    # Only ignored paths are build output; a tracked file or folder named like one is kept. ls-files without
+    # --error-unmatch writes nothing to stderr: under 'Stop', Windows PowerShell 5.1 turns any native stderr line
+    # into a terminating NativeCommandError, even one redirected to $null.
+    $tracked = @(git -C $root ls-files -- $relative)
+    if ($LASTEXITCODE -ne 0) { throw "git ls-files failed ($LASTEXITCODE)." }
+    if ($tracked.Count -gt 0) {
         Write-Host "keeping tracked $relative"
         continue
     }
