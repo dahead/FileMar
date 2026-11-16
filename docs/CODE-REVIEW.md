@@ -37,21 +37,23 @@ High (each fix checked against its commit):
 - 9.1 (`741b4a8`) – "Add tab to new group" grouped another tab: it looks the tab up again after it left its old
   group; a test covers it.
 
-Medium:
+Medium (each fix checked against its commit):
 
-- 1.4: only a missing settings file means defaults; a file that cannot be read is reported as unreadable and kept as
-  `.bad`. A card at the bottom of the file list ("Default settings loaded") says so until it is closed.
-- 6.6: `release()` also removes the pending requests of the list that went away, so their thumbnails are asked for
-  again.
-- 6.7: evicted images are kept until every window that paints file lists has dropped them from its sprite atlas
-  (`icons/evicted.rs`); closed windows are forgotten, and at most 16 MB are held for windows that do not paint.
-- 8.6: a preview line keeps at most 2,000 characters (cut with an ellipsis), and a table preview shows at most 40
-  columns.
-- 5.1: the menu already ran on its own STA thread (`filemar-platform/src/windows/context_menu.rs`), so the UI did not
-  freeze; what was left is fixed: verbs get the window's real HWND as owner, and "Show more options" is disabled and
-  not shown inside archives.
+- 1.4 (`25dafd9`) – an unreadable settings file was silently replaced by the defaults: only a missing settings file
+  means defaults; a file that cannot be read is reported as unreadable and kept as `.bad` (test). A card at the bottom
+  of the file list ("Default settings loaded") says so until it is closed.
+- 6.6 (`beacaed`) – thumbnails of a closed tab never appeared again: `release()` also removes the pending requests of
+  the list that went away, so their thumbnails are asked for again.
+- 6.7 (`beacaed`) – with two windows, one sprite atlas grew without bound: evicted images are kept until every window
+  that paints file lists has dropped them from its sprite atlas (`icons/evicted.rs`, tests); closed windows are
+  forgotten, and at most 16 MB are held for windows that do not paint.
+- 8.6 (`e76c763`) – a minified script or a very wide CSV stalled the UI thread: a preview line keeps at most 2,000
+  characters (cut with an ellipsis), and a table preview shows at most 40 columns (tests).
+- 5.1 (`d604046`) – the menu already ran on its own STA thread (`filemar-platform/src/windows/context_menu.rs`), so
+  the UI did not freeze; what was left is fixed: verbs get the window's real HWND as owner, and "Show more options" is
+  disabled and not shown inside archives.
 
-Everything else below is still open.
+Everything below is still open.
 
 ## Top priorities
 
@@ -81,10 +83,8 @@ Everything else below is still open.
    (`config -> ~/.bashrc`) and writes outside the target folder. The hard-link path (`:152-153`) removes the old file
    before the link can fail. **Fix:** write to a `create_new` temp sibling and rename on success, as
    `transfer_copy::replace` does; remove a symlink at the destination instead of following it.
-4. **medium – `store.rs:68`.** Any read error on `settings.toml`/`session.json` (non-UTF-8 content, a short lock by
-   antivirus or sync software) yields the defaults with a clean report and no `.bad` copy. The next save overwrites the
-   user's file: all settings lost. **Fix:** only `NotFound` means defaults; anything else sets `report.unreadable` and
-   keeps a `.bad` copy.
+<!-- 1.4 is fixed (see Status); the comment keeps the next item numbered 5. -->
+
 5. **medium – `update/mod.rs:99-163` (used by `crates/filemar/src/update/check.rs:92-102`).** The signed manifest does
    not name its target OS/arch. Someone who can write to a user-configured update share can serve a validly signed
    manifest of another architecture; filemar installs a binary that cannot run. `install_update_now`
@@ -212,10 +212,6 @@ Checked and found fine: `local_socket.rs` (0700, `SO_PEERCRED`, flock), `temp_fo
 
 ## 5. App window (`crates/filemar/src/app`)
 
-1. **medium – `external.rs:216-224` (`native_menu_for`).** The Windows shell context menu (shell extensions,
-   `TrackPopupMenu`, the chosen verb) runs synchronously on the UI thread, with no owner window. A slow UNC share or
-   shell extension freezes every window. It is also offered inside archives, where the virtual paths fail. **Fix:** a
-   dedicated STA thread with the real HWND; disable it in read-only folders.
 2. **medium – `terminal_actions.rs:33-35`.** The new shell tab is inserted with a raw `tabs.insert(active + 1, …)`,
    bypassing `Tabs::open`/`normalize()`: it can land between the halves of a split view, inside a group, or among
    pinned tabs.
@@ -247,10 +243,8 @@ deletes, custom commands launched with an argument vector, keyboard `typing()` h
    while searching, or carry the generation.
 5. **medium – `list/media.rs:28, 38-41`.** The dimensions/duration cache is keyed by item index and survives a refresh
    that renumbers items: neighbours' values are shown. **Fix:** key on `index_epoch`.
-6. **medium – `icons/mod.rs:242-246`.** `release()` leaves `Slot::Pending` entries behind; after closing a tab while
-   thumbnails are queued, those thumbnails never appear again in this session.
-7. **medium – `icons/mod.rs:266-271` (called from `list/canvas.rs:139`).** Evicted images are drained and dropped only
-   by the first window that paints; with two windows the other window's sprite atlas grows without bound.
+<!-- 6.6 and 6.7 are fixed (see Status); the comment keeps the next item numbered 8. -->
+
 8. **low – `list/drag.rs:318`, `unreachable.rs:26`.** Caches keyed by `listing.len()` but storing indices: after a
    refresh with the same count, the wrong items are faded as cut. **Fix:** `index_epoch`.
 9. **low (performance) – `list/nav.rs:366`.** `stash()` skips caching during a background reload: folders the watcher
@@ -305,9 +299,8 @@ overwrites.
    (after an update or "Restart as administrator") does not wait: it runs as a separate process with an empty session.
    `save_session_now` (`runner/exit.rs:281-285`) also writes `session.json` from a separate process and overwrites the
    owner's session.
-6. **medium-low – `preview/load.rs:231-236`, `preview/doc.rs:102`, `preview/formats.rs:387-415`.** Line count is capped
-   but line length is not: a minified 256 KB `.js` becomes one line shaped on the UI thread at every scroll/resize; a
-   CSV with a very wide first row pads every row (> 150 MB). **Fix:** cap characters per line and table columns.
+<!-- 8.6 is fixed (see Status); the comment keeps the next item numbered 7. -->
+
 7. **low – `crates/filemar-core/src/terminal/shell.rs:106`.** `cd /d "<path>"` in cmd expands `%VAR%` inside quotes; a
    folder named `%TEMP%` leads elsewhere. **Fix:** refuse paths with `%`.
 8. **low – `drop.rs:166, 171-173`.** Unknown volumes compare equal (`None == None`): dragging between two different
