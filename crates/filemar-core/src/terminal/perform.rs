@@ -5,7 +5,8 @@ use super::{CursorShape, Saved, Term};
 use unicode_width::UnicodeWidthChar;
 use vtparse::{CsiParam, VTActor};
 
-/// The zero-width joiner of emoji sequences (👩‍💻 is 👩, ZWJ, 💻).
+/// The zero-width joiner of emoji sequences (👩‍💻 is 👩, ZWJ, 💻). Between letters (Devanagari, Arabic) it only
+/// shapes them; they keep their own cells.
 const ZWJ: char = '\u{200d}';
 
 impl Term {
@@ -196,13 +197,16 @@ impl Term {
             return;
         }
         r.add_mark(at, mark);
-        // A zero-width joiner glues the next character (the next emoji of a sequence) to this cell as well.
-        self.joining = mark == ZWJ;
+        // A zero-width joiner after an emoji glues the next character (the next emoji of a sequence) to this cell.
+        self.joining = mark == ZWJ && !r.cells[at].ch.is_alphanumeric();
     }
 
     /// The character after a zero-width joiner joins the cell the joiner was added to; false when the cursor no
-    /// longer stands behind that cell.
+    /// longer stands behind that cell, or for a letter or digit (only emoji join).
     fn join(&mut self, c: char) -> bool {
+        if c.is_alphanumeric() {
+            return false;
+        }
         let Some((row, at)) = self.before_cursor() else { return false };
         let r = &mut self.grid_mut().rows[row];
         if !r.marks(&r.cells[at]).ends_with(ZWJ) {
@@ -419,6 +423,22 @@ mod tests {
         assert_eq!(text(&term, 0), format!("{family}x\u{2764}\u{fe0f}"));
         let (_, col, _) = term.cursor();
         assert_eq!(col, 4);
+    }
+
+    #[test]
+    fn a_joiner_between_letters_keeps_both_cells() {
+        let mut term = Term::new(10, 2, 0);
+        // Devanagari ka, virama, ZWJ, ssa: the ssa takes its own cell.
+        term.feed("\u{915}\u{94d}\u{200d}\u{937}x".as_bytes());
+        let row = term.view_row(0, 0);
+        assert_eq!(row.cells[1].ch, '\u{937}');
+        assert_eq!(row.cells[2].ch, 'x');
+        // Arabic lam, ZWJ, alef.
+        term.feed("\r\n\u{644}\u{200d}\u{627}".as_bytes());
+        let row = term.view_row(0, 1);
+        assert_eq!(row.cells[1].ch, '\u{627}');
+        let (_, col, _) = term.cursor();
+        assert_eq!(col, 2);
     }
 
     #[test]
