@@ -35,7 +35,8 @@ use windows::core::{GUID, Interface, PCWSTR, w};
 const PREVIEW_HANDLER: &str = "{8895b1c6-b41f-4c1c-a562-0d564250836f}";
 const STGM_READ: u32 = 0;
 const STGM_SHARE_DENY_NONE: u32 = 0x40;
-/// Posted to the preview thread when commands are waiting in its channel.
+/// Posted to the preview thread when commands are waiting in its channel (it wakes the thread; the channel is read
+/// before every wait, so a post lost in a modal loop loses no command).
 const WM_COMMANDS: u32 = WM_APP + 1;
 
 /// The preview handler registered for `path`'s type: the extension, its ProgID, the system file associations of
@@ -255,10 +256,12 @@ fn run(
         let _ = ready.send(GetCurrentThreadId());
     }
     let mut current: Option<Loaded> = None;
-    // SAFETY: the standard message loop of this thread.
-    while unsafe { GetMessageW(&mut msg, None, 0, 0) }.as_bool() {
-        if msg.hwnd.is_invalid() && msg.message == WM_COMMANDS {
-            let cmds: Vec<Cmd> = rx.try_iter().collect();
+    loop {
+        // The channel is read before every wait, not only on `WM_COMMANDS`: a thread message is lost while the
+        // thread runs a modal loop (a handler's dialog, a COM call's wait inside `load`), but its commands were
+        // sent before it was posted and are still here.
+        let cmds: Vec<Cmd> = rx.try_iter().collect();
+        if !cmds.is_empty() {
             if cmds.iter().any(|c| matches!(c, Cmd::Quit)) {
                 break;
             }
@@ -292,6 +295,13 @@ fn run(
                     Cmd::Quit => {}
                 }
             }
+            continue; // commands sent while these ran
+        }
+        // SAFETY: the standard message loop of this thread.
+        if !unsafe { GetMessageW(&mut msg, None, 0, 0) }.as_bool() {
+            break;
+        }
+        if msg.hwnd.is_invalid() && msg.message == WM_COMMANDS {
             continue;
         }
         // SAFETY: dispatching a message this thread received (COM's own windows).

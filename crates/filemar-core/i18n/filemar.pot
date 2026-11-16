@@ -2017,6 +2017,9 @@ msgstr ""
 msgid "platform.original_location_taken"
 msgstr ""
 
+msgid "platform.pasted_files_cannot_written"
+msgstr ""
+
 msgid "platform.product"
 msgstr ""
 

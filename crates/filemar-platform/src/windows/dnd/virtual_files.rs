@@ -23,8 +23,10 @@ const FILE_ATTRIBUTE_DIRECTORY: u32 = 0x10;
 /// `FD_FILESIZE`: the descriptor's size fields are set.
 const FD_FILESIZE: u32 = 0x40;
 
-/// One item of the descriptor: its relative path, whether it is a folder, and its size when the source says.
+/// One item of the descriptor: its position there (the `lindex` of its `FileContents`, also when items before it
+/// were dropped), its relative path, whether it is a folder, and its size when the source says.
 struct Item {
+    index: i32,
     path: PathBuf,
     dir: bool,
     size: Option<u64>,
@@ -58,7 +60,7 @@ pub fn write(data: &IDataObject, dir: &Path) -> io::Result<Vec<(PathBuf, io::Err
     let format = registered(w!("FileContents")).ok_or_else(io::Error::last_os_error)?;
     std::fs::create_dir_all(dir)?;
     let mut failed = Vec::new();
-    for (index, item) in items.iter().enumerate() {
+    for item in &items {
         let target = dir.join(&item.path);
         let written = if item.dir {
             std::fs::create_dir_all(&target)
@@ -66,7 +68,7 @@ pub fn write(data: &IDataObject, dir: &Path) -> io::Result<Vec<(PathBuf, io::Err
             target
                 .parent()
                 .map_or(Ok(()), std::fs::create_dir_all)
-                .and_then(|()| write_contents(data, format, index as i32, &target, item.size))
+                .and_then(|()| write_contents(data, format, item.index, &target, item.size))
         };
         if let Err(e) = written {
             failed.push((item.path.clone(), e));
@@ -111,7 +113,7 @@ fn read_descriptor(global: HGLOBAL) -> Option<Vec<Item>> {
                     })
                     .collect();
                 let dir = attrs & FILE_ATTRIBUTE_DIRECTORY != 0;
-                (!path.as_os_str().is_empty()).then_some(Item { path, dir, size })
+                (!path.as_os_str().is_empty()).then_some(Item { index: i as i32, path, dir, size })
             })
             .collect();
         let _ = GlobalUnlock(global);

@@ -2017,6 +2017,9 @@ msgstr "In filemar öffnen"
 msgid "platform.original_location_taken"
 msgstr "Der ursprüngliche Ort ist belegt"
 
+msgid "platform.pasted_files_cannot_written"
+msgstr "Die eingefügten Dateien können nicht geschrieben werden: {}"
+
 msgid "platform.product"
 msgstr "Produkt"
 

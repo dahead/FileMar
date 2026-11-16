@@ -1,7 +1,7 @@
 //! Copying on Windows ([`Files`]): `CopyFileEx` copies a file with its named streams, attributes (hidden, system,
 //! read-only) and modification time, like Explorer does; the creation time follows for moves across volumes. Links
-//! are copied as links, folders get their attributes and times, a file is recognized by volume serial and file
-//! index, and the read-only attribute is taken off before an item is deleted or replaced.
+//! are copied as links, folders get their attributes and times, a file is recognized by volume serial and 128-bit
+//! file id, and the read-only attribute is taken off before an item is deleted or replaced.
 
 use super::attributes::SETTABLE;
 use super::util::{wide_path, win32_error};
@@ -16,8 +16,8 @@ use windows::Win32::Foundation::{ERROR_REQUEST_ABORTED, HANDLE};
 use windows::Win32::Storage::FileSystem::{
     BY_HANDLE_FILE_INFORMATION, COPY_FILE_FAIL_IF_EXISTS, COPYPROGRESSROUTINE_PROGRESS, CopyFileExW,
     FILE_ATTRIBUTE_NORMAL, FILE_ATTRIBUTE_READONLY, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAGS_AND_ATTRIBUTES,
-    FILE_WRITE_ATTRIBUTES, GetFileInformationByHandle, LPPROGRESS_ROUTINE_CALLBACK_REASON, PROGRESS_CANCEL,
-    PROGRESS_CONTINUE, SetFileAttributesW,
+    FILE_ID_INFO, FILE_WRITE_ATTRIBUTES, FileIdInfo, GetFileInformationByHandle, GetFileInformationByHandleEx,
+    LPPROGRESS_ROUTINE_CALLBACK_REASON, PROGRESS_CANCEL, PROGRESS_CONTINUE, SetFileAttributesW,
 };
 use windows::core::PCWSTR;
 
@@ -27,11 +27,7 @@ impl Files for WindowsFiles {
     fn identity(&self, path: &Path) -> Option<FileIdentity> {
         // No access rights are needed to ask; folders open only with backup semantics. Links are followed.
         let file = OpenOptions::new().access_mode(0).custom_flags(FILE_FLAG_BACKUP_SEMANTICS.0).open(path).ok()?;
-        let mut info = BY_HANDLE_FILE_INFORMATION::default();
-        // SAFETY: the handle is open for the call, `info` is a valid place to write to.
-        unsafe { GetFileInformationByHandle(HANDLE(file.as_raw_handle()), &mut info) }.ok()?;
-        let index = (u128::from(info.nFileIndexHigh) << 32) | u128::from(info.nFileIndexLow);
-        Some((u64::from(info.dwVolumeSerialNumber), index))
+        handle_identity(HANDLE(file.as_raw_handle()))
     }
 
     fn copy_file(
@@ -45,7 +41,7 @@ impl Files for WindowsFiles {
         if !tick(0) {
             return Err(CopyError::Cancelled);
         }
-        let mut state = CopyState { tick, reported: 0, len: meta.len() };
+        let mut state = CopyState { tick, reported: 0, len: meta.len(), created: None };
         let (from, to) = (wide_path(src), wide_path(dst));
         // SAFETY: both paths are NUL-terminated and live for the call; `state` outlives the call, which is the
         // only time the routine runs (on this thread).
@@ -60,9 +56,12 @@ impl Files for WindowsFiles {
             )
         };
         if let Err(e) = result {
-            // `dst` was created by this call unless it was in the way; a partial file does not stay.
+            // A partial file does not stay – but only the one this call created: the call may have failed before
+            // it made `dst` (a sharing violation on the source), and another program may have made one since.
             let error = win32_error(&e);
-            if error.kind() != io::ErrorKind::AlreadyExists {
+            if let Some(created) = state.created
+                && (created.is_none() || self.identity(dst) == created)
+            {
                 let _ = fs::remove_file(dst);
             }
             return Err(if e.code() == ERROR_REQUEST_ABORTED.to_hresult() {
@@ -135,6 +134,8 @@ struct CopyState<'a, 'b> {
     /// Bytes handed to `tick` so far; never more than `len` (named streams are not part of the operation's total).
     reported: u64,
     len: u64,
+    /// Set once the routine saw the destination this call opened: its identity (`None` inside when unknown).
+    created: Option<Option<FileIdentity>>,
 }
 
 /// `CopyFileEx` calls this after every chunk: progress, pause (the tick blocks) and cancel.
@@ -146,15 +147,40 @@ unsafe extern "system" fn copy_progress(
     _stream: u32,
     _reason: LPPROGRESS_ROUTINE_CALLBACK_REASON,
     _source: HANDLE,
-    _destination: HANDLE,
+    destination: HANDLE,
     data: *const c_void,
 ) -> COPYPROGRESSROUTINE_PROGRESS {
     // SAFETY: `data` is the `CopyState` of the `CopyFileExW` call that is running on this thread.
     let state = unsafe { &mut *data.cast_mut().cast::<CopyState>() };
+    if state.created.is_none() {
+        // The first call comes when the destination is open (stream switch), before any data is written.
+        state.created = Some(handle_identity(destination));
+    }
     let now = u64::try_from(transferred).unwrap_or(0).min(state.len);
     let step = now.saturating_sub(state.reported);
     state.reported += step;
     if (state.tick)(step) { PROGRESS_CONTINUE } else { PROGRESS_CANCEL }
+}
+
+/// The identity of an open file: volume serial and 128-bit file id (`FileIdInfo`; the 64-bit file index is not
+/// unique on ReFS and Dev Drives). Where that is not supported, the file index; an id of zero means the file system
+/// has none (some redirectors), so the identity is unknown.
+fn handle_identity(handle: HANDLE) -> Option<FileIdentity> {
+    let mut id = FILE_ID_INFO::default();
+    // SAFETY: the handle is open for the call; `id` is writable for the size passed.
+    let ex = unsafe {
+        GetFileInformationByHandleEx(handle, FileIdInfo, (&raw mut id).cast(), size_of::<FILE_ID_INFO>() as u32)
+    };
+    let (volume, file) = if ex.is_ok() {
+        (id.VolumeSerialNumber, u128::from_le_bytes(id.FileId.Identifier))
+    } else {
+        let mut info = BY_HANDLE_FILE_INFORMATION::default();
+        // SAFETY: the handle is open for the call, `info` is a valid place to write to.
+        unsafe { GetFileInformationByHandle(handle, &mut info) }.ok()?;
+        let index = (u128::from(info.nFileIndexHigh) << 32) | u128::from(info.nFileIndexLow);
+        (u64::from(info.dwVolumeSerialNumber), index)
+    };
+    (file != 0).then_some((volume, file))
 }
 
 /// Sets times on a file or folder; works on read-only items too (`FILE_WRITE_ATTRIBUTES`). Best effort.

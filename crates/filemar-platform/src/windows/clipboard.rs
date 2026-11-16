@@ -158,8 +158,19 @@ fn virtual_files() -> io::Result<Option<ClipboardFiles>> {
     // SAFETY: OLE is initialized on this thread for the lifetime of `_ole`.
     let data = unsafe { windows::Win32::System::Ole::OleGetClipboard() }.io()?;
     let Some(found) = virtual_files::describe(&data) else { return Ok(None) };
-    virtual_files::write(&data, &found.dir)?;
-    Ok(Some(ClipboardFiles { paths: found.paths, cut: false }))
+    let failed = virtual_files::write(&data, &found.dir)?;
+    // What was written still pastes (one item the source cannot deliver does not cancel the others); the user
+    // learns which items failed and why, instead of a "not found" for each of them when they are copied.
+    let paths: Vec<PathBuf> = found.paths.into_iter().filter(|p| p.symlink_metadata().is_ok()).collect();
+    if !failed.is_empty() {
+        let list: Vec<String> = failed.iter().map(|(path, e)| format!("{} ({e})", path.display())).collect();
+        let list = list.join(", ");
+        if paths.is_empty() {
+            return Err(io::Error::other(list));
+        }
+        crate::failure::report(filemar_core::tf!("platform.pasted_files_cannot_written", list));
+    }
+    Ok(Some(ClipboardFiles { paths, cut: false }))
 }
 
 /// The file list of a `CF_HDROP` block (clipboard or drag & drop data object).

@@ -131,6 +131,12 @@ impl Console {
     }
 }
 
+impl Drop for Console {
+    fn drop(&mut self) {
+        self.close();
+    }
+}
+
 pub fn spawn(shell: &ShellInfo, dir: &Path, size: PtySize) -> io::Result<SpawnedPty> {
     let (input_read, input_write) = pipe()?;
     let (output_read, output_write) = pipe()?;
@@ -145,13 +151,14 @@ pub fn spawn(shell: &ShellInfo, dir: &Path, size: PtySize) -> io::Result<Spawned
             return Err(e);
         }
     };
-    let (waited, closer) = (process.clone(), console.clone());
+    // Made before the waiter: when that thread cannot start, dropping it ends the shell and closes the console.
+    let control = ConPty { console, process };
+    let (waited, closer) = (control.process.clone(), control.console.clone());
     std::thread::Builder::new().name("conpty-wait".into()).spawn(move || {
         // SAFETY: the process handle stays open while `waited` lives.
         unsafe { WaitForSingleObject(raw(&waited), INFINITE) };
         closer.close();
     })?;
-    let control = ConPty { console, process };
     Ok(SpawnedPty {
         reader: Box::new(File::from(output_read)),
         writer: Box::new(File::from(input_write)),

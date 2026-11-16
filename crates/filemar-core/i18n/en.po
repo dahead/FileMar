@@ -2017,6 +2017,9 @@ msgstr "Open in filemar"
 msgid "platform.original_location_taken"
 msgstr "The original location is taken"
 
+msgid "platform.pasted_files_cannot_written"
+msgstr "The pasted files cannot be written: {}"
+
 msgid "platform.product"
 msgstr "Product"
 

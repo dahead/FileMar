@@ -94,7 +94,12 @@ fn icon_image(icon: HICON) -> Option<Image> {
 
 /// Creates an icon from an RGBA image (caller destroys it with `DestroyIcon`).
 pub fn create_icon(image: &Image) -> Option<HICON> {
-    let (w, h) = (image.width as i32, image.height as i32);
+    // The DIB holds exactly `w * h` pixels: a buffer of another length would be read or written out of bounds.
+    let pixels = (image.width as usize).checked_mul(image.height as usize)?;
+    if pixels == 0 || image.rgba.len() != pixels.checked_mul(4)? {
+        return None;
+    }
+    let (w, h) = (i32::try_from(image.width).ok()?, i32::try_from(image.height).ok()?);
     let header = BITMAPINFOHEADER {
         biSize: size_of::<BITMAPINFOHEADER>() as u32,
         biWidth: w,
