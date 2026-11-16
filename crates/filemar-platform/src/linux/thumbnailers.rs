@@ -9,6 +9,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::OnceLock;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant, UNIX_EPOCH};
 
 /// A thumbnailer that runs longer than this is stopped (a broken or huge file must not block a worker).
@@ -102,14 +103,14 @@ pub fn create(root: &Path, path: &Path, size: u32) -> Option<PathBuf> {
     let dir = root.join(folder);
     create_private_dir(&dir).ok()?;
     let target = dir.join(&file_name);
-    // The thumbnailer writes into a folder of its own (the only one it can write to in the sandbox); `store`
-    // reads the result and writes the cache file itself. Without that folder: next to the cache file, as before.
-    let scratch = scratch_dir().unwrap_or_else(|| dir.clone());
+    // The thumbnailer writes into a new folder of this run only (the only one it can write to in the sandbox);
+    // `store` reads the result and writes the cache file itself. Without that folder there is no thumbnail: the
+    // cache folder is never handed to a thumbnailer.
+    let scratch = run_dir()?;
     // Ends in .png: some thumbnailers pick the output format from the extension.
-    let thread = format!("{:?}", std::thread::current().id()).replace(|c: char| !c.is_ascii_digit(), "");
-    let tmp = scratch.join(format!("filemar-{}-{thread}-{file_name}", std::process::id()));
+    let tmp = scratch.join(&file_name);
     let ok = run(exec, path, &uri, &tmp, px) && store(&tmp, &target, &uri, mtime, meta.len(), px).is_some();
-    let _ = std::fs::remove_file(&tmp);
+    let _ = std::fs::remove_dir_all(&scratch);
     if ok {
         return Some(target);
     }
@@ -121,10 +122,16 @@ pub fn create(root: &Path, path: &Path, size: u32) -> Option<PathBuf> {
     None
 }
 
-/// Where thumbnailers write: a folder in filemar's own temporary folder.
-fn scratch_dir() -> Option<PathBuf> {
-    let dir = crate::temp::dir().ok()?.join("thumbnailer");
-    create_private_dir(&dir).ok()?;
+/// Where one thumbnailer run writes: a new, empty folder in filemar's own temporary folder (runs on other workers
+/// get folders of their own, so one thumbnailer never sees or changes another's output).
+fn run_dir() -> Option<PathBuf> {
+    use std::os::unix::fs::DirBuilderExt;
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    let base = crate::temp::dir().ok()?.join("thumbnailer");
+    create_private_dir(&base).ok()?;
+    let dir = base.join(NEXT.fetch_add(1, Ordering::Relaxed).to_string());
+    // Not recursive: the folder must be new.
+    std::fs::DirBuilder::new().mode(0o700).create(&dir).ok()?;
     Some(dir)
 }
 
@@ -137,14 +144,26 @@ fn run(exec: &str, path: &Path, uri: &str, out: &Path, size: u32) -> bool {
         (true, Some(out_dir)) => sandbox::command(&program, path, out_dir),
         _ => Command::new(program),
     };
+    // A group of its own: at the time limit the whole group is stopped, also the programs the thumbnailer started
+    // (a script running ffmpeg). In the sandbox that is bwrap, whose end ends everything inside it.
+    use std::os::unix::process::CommandExt as _;
+    command.process_group(0);
     let child = command.args(parts).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn();
     let Ok(mut child) = child else { return false };
     if !exits_within(&mut child, TIMEOUT) {
-        let _ = child.kill();
-        let _ = child.wait();
+        kill_group(&mut child);
         return false;
     }
     child.wait().is_ok_and(|status| status.success()) && out.is_file()
+}
+
+/// Stops `child` and every process of its group (the child leads the group, `process_group(0)`).
+fn kill_group(child: &mut Child) {
+    use rustix::process::{Pid, Signal, kill_process_group};
+    // The child is not reaped yet, so its id (and the group's) cannot belong to another process.
+    let _ = kill_process_group(Pid::from_child(child), Signal::KILL);
+    let _ = child.kill();
+    let _ = child.wait();
 }
 
 /// Waits until `child` ends or `limit` passes and returns whether it ended. The child's pidfd becomes readable
@@ -254,6 +273,34 @@ mod tests {
         assert!(!exits_within(&mut slow, Duration::from_millis(50)));
         let _ = slow.kill();
         let _ = slow.wait();
+    }
+
+    #[test]
+    fn stopping_a_thumbnailer_stops_the_programs_it_started() {
+        use std::os::unix::process::CommandExt as _;
+        let dir = tempfile::tempdir().unwrap();
+        let pid_file = dir.path().join("pid");
+        let mut child = Command::new("sh")
+            .args(["-c", "sleep 30 & echo $! > \"$0\"; wait"])
+            .arg(&pid_file)
+            .process_group(0)
+            .spawn()
+            .unwrap();
+        let start = Instant::now();
+        let grandchild = loop {
+            if let Some(pid) = std::fs::read_to_string(&pid_file).ok().and_then(|s| s.trim().parse::<i32>().ok()) {
+                break rustix::process::Pid::from_raw(pid).unwrap();
+            }
+            assert!(start.elapsed() < Duration::from_secs(5), "the script did not start its child");
+            std::thread::sleep(Duration::from_millis(10));
+        };
+        kill_group(&mut child);
+        // The grandchild goes to init, which reaps it at once.
+        let start = Instant::now();
+        while rustix::process::test_kill_process(grandchild).is_ok() {
+            assert!(start.elapsed() < Duration::from_secs(5), "the grandchild still runs");
+            std::thread::sleep(Duration::from_millis(10));
+        }
     }
 
     #[test]
