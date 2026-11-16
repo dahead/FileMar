@@ -7,7 +7,9 @@ use crate::app::Root;
 use crate::shared::Shared;
 use crate::windows::{self, Windows};
 use gpui::{App, AppContext as _, BorrowAppContext as _, Context, Window, WindowHandle};
-use std::time::Duration;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant};
 
 /// How often "Quit when finished" looks whether the file operations are done.
 const EXIT_POLL: Duration = Duration::from_millis(250);
@@ -156,6 +158,9 @@ pub fn install_update(cx: &mut App) {
 
 fn install_update_now(cx: &mut App) {
     use filemar_core::update;
+    if INSTALLING.load(Ordering::Relaxed) {
+        return;
+    }
     let Some((exe, new_exe)) = Shared::get(cx).update.ready() else { return };
     if let Err(e) = save_session_now(cx) {
         Shared::get(cx).update.install_failed(filemar_core::tf!("app.cannot_save_open_tabs", e));
@@ -165,11 +170,69 @@ fn install_update_now(cx: &mut App) {
         Shared::get(cx).update.install_failed(filemar_core::tf!("app.cannot_replace_program", e));
         return;
     }
-    match std::process::Command::new(&exe).arg(filemar_platform::RESTART_SWITCH).spawn() {
-        Ok(_) => quit(cx),
+    let marker = update::started_marker(&exe);
+    let _ = std::fs::remove_file(&marker);
+    let spawned = std::process::Command::new(&exe)
+        .arg(filemar_platform::RESTART_SWITCH)
+        .env(update::START_MARKER_ENV, &marker)
+        .spawn();
+    match spawned {
+        Ok(child) => await_start(child, exe, new_exe, cx),
         Err(e) => {
             let _ = update::rollback(&exe, &new_exe);
             Shared::get(cx).update.install_failed(filemar_core::tf!("app.cannot_start_new_version", e));
         }
     }
+}
+
+/// An update is being installed (the new program was started and has not confirmed yet).
+static INSTALLING: AtomicBool = AtomicBool::new(false);
+/// How long the new program has to confirm that it runs (it does so first thing, before it waits for this one).
+const START_WAIT: Duration = Duration::from_secs(15);
+
+/// Quits once the new program confirms that it runs. When it ends first (a library it needs is missing, it fails
+/// at once) or stays silent, the update is rolled back and this process stays, with the reason on the updates page.
+/// The waiting (file checks) runs on a worker thread.
+fn await_start(mut child: std::process::Child, exe: PathBuf, new_exe: PathBuf, cx: &mut App) {
+    use filemar_core::update;
+    INSTALLING.store(true, Ordering::Relaxed);
+    let (tx, rx) = futures::channel::oneshot::channel::<Option<String>>();
+    crate::dialogs::spawn_worker("update-start", move || {
+        let (marker, old) = (update::started_marker(&exe), update::sibling(&exe, ".old"));
+        let until = Instant::now() + START_WAIT;
+        let failure = loop {
+            // The marker, or a new program that already cleaned up after itself.
+            if marker.exists() || !old.exists() {
+                break None;
+            }
+            match child.try_wait() {
+                Ok(Some(status)) => break Some(status.to_string()),
+                Err(e) => break Some(e.to_string()),
+                Ok(None) if Instant::now() >= until => {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    break Some(filemar_core::i18n::t("app.new_version_no_answer").to_owned());
+                }
+                Ok(None) => std::thread::sleep(Duration::from_millis(50)),
+            }
+        };
+        if failure.is_some() {
+            let _ = update::rollback(&exe, &new_exe);
+            let _ = std::fs::remove_file(&marker);
+        }
+        let _ = tx.send(failure);
+    });
+    cx.spawn(async move |cx| {
+        let failure = rx.await.unwrap_or(None);
+        cx.update(|cx| match failure {
+            None => quit(cx),
+            Some(reason) => {
+                INSTALLING.store(false, Ordering::Relaxed);
+                let message = filemar_core::tf!("app.new_version_did_not_start", reason);
+                Shared::get(cx).update.install_failed(message);
+                cx.refresh_windows();
+            }
+        });
+    })
+    .detach();
 }

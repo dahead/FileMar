@@ -145,6 +145,8 @@ mod tests {
 pub mod fixture {
     use filemar_core::update::signature::{self, PublicKey};
 
+    /// The target the manifest names.
+    pub const TARGET: &str = "linux-x86_64";
     /// A release manifest of version 99.0.0 with every package kind.
     pub const MANIFEST: &str = include_str!("fixtures/manifest.json");
     pub const MANIFEST_SIGNATURE: &str = include_str!("fixtures/manifest.json.sig");

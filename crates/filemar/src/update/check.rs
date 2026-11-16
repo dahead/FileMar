@@ -37,7 +37,8 @@ pub fn run(platform: &'static dyn Platform, user_sources: &str, kind: PackageKin
     for source in &sources {
         let (tx, source, keys) = (tx.clone(), source.clone(), keys.clone());
         let _ = std::thread::Builder::new().name("update-source".into()).spawn(move || {
-            let result = fetch(platform, &source, kind, current, &keys).map_err(|e| format!("{}: {e}", source.label()));
+            let result = fetch(platform, &source, &update::target(), kind, current, &keys)
+                .map_err(|e| format!("{}: {e}", source.label()));
             let _ = tx.send(result);
         });
     }
@@ -66,14 +67,15 @@ pub fn run(platform: &'static dyn Platform, user_sources: &str, kind: PackageKin
     Ok(update::newest(releases))
 }
 
+/// The newest release at `source` for `target` (this build's [`update::target`]).
 fn fetch(
     platform: &dyn Platform,
     source: &Source,
+    target: &str,
     kind: PackageKind,
     current: Version,
     keys: &[PublicKey],
 ) -> Result<Option<Release>, String> {
-    let target = update::target();
     let (location, signed) = match source {
         Source::Codeberg => {
             let release = match fetch::read_text(platform, update::CODEBERG_LATEST, MAX_TEXT) {
@@ -82,7 +84,7 @@ fn fetch(
                 Err(e) if e.contains("404") => return Ok(None),
                 Err(e) => return Err(e),
             };
-            let name = update::manifest_name(&target);
+            let name = update::manifest_name(target);
             match update::release_asset(&release, &name)? {
                 Some(url) => (url, update::release_asset(&release, &format!("{name}{}", signature::SUFFIX))?),
                 // The latest release has no package for this platform (yet).
@@ -90,14 +92,14 @@ fn fetch(
             }
         }
         Source::User(source) => {
-            let location = update::manifest_location(source, &target);
+            let location = update::manifest_location(source, target);
             let signed = fetch::signature_location(&location);
             (location, Some(signed))
         }
     };
     let text = fetch::read_text(platform, &location, MAX_TEXT)?;
     // Reading the version needs no trust; everything else in the manifest counts only once it is verified.
-    let Some(release) = update::parse_manifest(&text, &location, kind, current)? else { return Ok(None) };
+    let Some(release) = update::parse_manifest(&text, &location, target, kind, current)? else { return Ok(None) };
     fetch::verify_signed(platform, &text, signed.as_deref(), keys)?;
     Ok(Some(release))
 }
@@ -110,7 +112,7 @@ mod tests {
     /// A folder as `publish.py --share` leaves it, used as a source.
     fn share(manifest: &str, signature: Option<&str>) -> (tempfile::TempDir, Source) {
         let dir = tempfile::tempdir().unwrap();
-        let name = update::manifest_name(&update::target());
+        let name = update::manifest_name(fixture::TARGET);
         std::fs::write(dir.path().join(&name), manifest).unwrap();
         if let Some(signature) = signature {
             std::fs::write(dir.path().join(format!("{name}.sig")), signature).unwrap();
@@ -120,7 +122,7 @@ mod tests {
     }
 
     fn check(source: &Source, current: Version, keys: &[PublicKey]) -> Result<Option<Release>, String> {
-        fetch(filemar_platform::current(), source, PackageKind::Tarball, current, keys)
+        fetch(filemar_platform::current(), source, fixture::TARGET, PackageKind::Tarball, current, keys)
     }
 
     #[test]

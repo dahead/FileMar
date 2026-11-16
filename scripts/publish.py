@@ -64,6 +64,8 @@ class Target:
         data = json.loads(manifest.read_text(encoding="utf-8"))
         self.version = data.get("version", "")
         self.notes = data.get("notes", "")
+        if data.get("target") != key:
+            sys.exit(f"{manifest.name}: target {data.get('target')!r} does not match its name ({key})")
         self.packages = []
         for kind, package in data.get("packages", {}).items():
             path = DIST / package["url"]

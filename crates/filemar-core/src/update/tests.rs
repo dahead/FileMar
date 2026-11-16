@@ -44,9 +44,12 @@ fn sources_are_split_without_duplicates() {
     assert_eq!(split_sources(" \\\\srv\\up ; https://a.org\n\\\\SRV\\UP;;"), vec!["\\\\srv\\up", "https://a.org"]);
 }
 
+/// The target of the test manifests.
+const T: &str = "linux-x86_64";
+
 fn manifest_json(version: &str) -> String {
     format!(
-        r#"{{"version":"{version}","date":"2026-11-06","notes":"New","packages":{{
+        r#"{{"version":"{version}","target":"linux-x86_64","date":"2026-11-06","notes":"New","packages":{{
             "tarball":{{"url":"f.tar.gz","size":3,"sha256":"AB","exe":"f/filemar","exe_sha256":"cd"}}}}}}"#
     )
 }
@@ -54,7 +57,7 @@ fn manifest_json(version: &str) -> String {
 #[test]
 fn newer_manifest_gives_a_release_with_resolved_url() {
     let current = Version([0, 2, 0]);
-    let release = parse_manifest(&manifest_json("0.3"), "https://h/d/m.json", PackageKind::Tarball, current)
+    let release = parse_manifest(&manifest_json("0.3"), "https://h/d/m.json", T, PackageKind::Tarball, current)
         .expect("valid")
         .expect("newer");
     assert_eq!(release.version, Version([0, 3, 0]));
@@ -73,11 +76,11 @@ fn a_web_manifest_may_not_name_local_or_unencrypted_packages() {
         "ftp://h/f.tar.gz",
     ] {
         let text = manifest_json("0.3").replace("f.tar.gz", url);
-        assert!(parse_manifest(&text, "https://h/d/m.json", PackageKind::Tarball, current).is_err(), "{url}");
+        assert!(parse_manifest(&text, "https://h/d/m.json", T, PackageKind::Tarball, current).is_err(), "{url}");
     }
     // A manifest on a share names the package next to it; one at an unencrypted address is not read at all.
     let share =
-        parse_manifest(&manifest_json("0.3"), "/srv/up/m.json", PackageKind::Tarball, current).unwrap().unwrap();
+        parse_manifest(&manifest_json("0.3"), "/srv/up/m.json", T, PackageKind::Tarball, current).unwrap().unwrap();
     // Compared as paths: the package is joined with the platform's separator ("/srv/up\f.tar.gz" on Windows).
     assert_eq!(std::path::Path::new(&share.package.url), std::path::Path::new("/srv/up/f.tar.gz"));
     assert!(check_address("http://h/d/m.json").is_err());
@@ -88,14 +91,26 @@ fn a_web_manifest_may_not_name_local_or_unencrypted_packages() {
 #[test]
 fn same_or_older_manifest_gives_none() {
     let current = Version([0, 3, 0]);
-    let got = parse_manifest(&manifest_json("0.3.0"), "m.json", PackageKind::Tarball, current);
+    let got = parse_manifest(&manifest_json("0.3.0"), "m.json", T, PackageKind::Tarball, current);
     assert_eq!(got, Ok(None));
 }
 
 #[test]
 fn manifest_without_the_package_kind_is_an_error() {
-    let got = parse_manifest(&manifest_json("9.0"), "m.json", PackageKind::AppImage, Version([0, 1, 0]));
+    let got = parse_manifest(&manifest_json("9.0"), "m.json", T, PackageKind::AppImage, Version([0, 1, 0]));
     assert!(got.is_err());
+}
+
+/// A validly signed manifest of another architecture installed a program that cannot run.
+#[test]
+fn a_manifest_of_another_target_is_refused() {
+    let current = Version([0, 2, 0]);
+    let other = manifest_json("0.3").replace("linux-x86_64", "linux-aarch64");
+    assert!(parse_manifest(&other, "m.json", T, PackageKind::Tarball, current).is_err());
+    let unnamed = manifest_json("0.3").replace(r#""target":"linux-x86_64","#, "");
+    assert!(parse_manifest(&unnamed, "m.json", T, PackageKind::Tarball, current).is_err());
+    // An older release is no update, whatever it names.
+    assert_eq!(parse_manifest(&other, "m.json", T, PackageKind::Tarball, Version([0, 3, 0])), Ok(None));
 }
 
 #[test]

@@ -53,6 +53,8 @@ use gpui::{App, BorrowAppContext as _};
 use std::path::Path;
 
 fn main() {
+    // Before anything else (single thread): a program started after an update tells the old one that it runs.
+    filemar_core::update::confirm_start();
     let launched = std::time::Instant::now();
     allocator::configure();
     trace::init(launched);

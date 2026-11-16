@@ -122,11 +122,29 @@ pub fn rollback(target: &Path, new_exe: &Path) -> io::Result<()> {
     fs::rename(sibling(target, ".old"), target)
 }
 
-/// Removes leftovers of an update next to `target` (`.old`, `.new`, `.download`). False if one is still there
-/// (Windows releases the old program file only shortly after its process ended).
+/// Environment variable that tells a program started after an update where to confirm that it runs.
+pub const START_MARKER_ENV: &str = "FILEMAR_UPDATE_STARTED";
+
+/// The file a new program creates when it runs ([`confirm_start`]); the old one quits only once it is there.
+pub fn started_marker(target: &Path) -> PathBuf {
+    sibling(target, ".started")
+}
+
+/// Run first in `main`: a program started after an update confirms that it runs (it loaded and got as far as
+/// `main`), so the old one quits instead of rolling the update back. The variable is removed, so programs started
+/// from this one (shells in the terminal) do not inherit it.
+pub fn confirm_start() {
+    let Some(marker) = std::env::var_os(START_MARKER_ENV) else { return };
+    // SAFETY: the first thing `main` does, before any other thread exists.
+    unsafe { std::env::remove_var(START_MARKER_ENV) };
+    let _ = File::create(marker);
+}
+
+/// Removes leftovers of an update next to `target` (`.old`, `.new`, `.download`, `.started`). False if one is still
+/// there (Windows releases the old program file only shortly after its process ended).
 pub fn cleanup(target: &Path) -> bool {
     let mut clean = true;
-    for suffix in [".old", ".new", ".download"] {
+    for suffix in [".old", ".new", ".download", ".started"] {
         let path = sibling(target, suffix);
         match fs::remove_file(&path) {
             Ok(()) => {}

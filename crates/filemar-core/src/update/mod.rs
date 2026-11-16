@@ -4,7 +4,9 @@
 //!
 //! Every release publishes one manifest per target (`filemar-update-<os>-<arch>.json`, written by
 //! `scripts/deploy.*`) listing its packages: `zip` (Windows), `tarball` and `appimage` (Linux), each with size and
-//! SHA-256 of the package and of the program file inside it. Package addresses are relative to the manifest.
+//! SHA-256 of the package and of the program file inside it. Package addresses are relative to the manifest. The
+//! manifest names its target too, and a manifest of another target is refused: a validly signed manifest of another
+//! architecture would install a program that cannot run here.
 
 mod install;
 pub mod signature;
@@ -12,7 +14,7 @@ mod tar;
 #[cfg(test)]
 mod tests;
 
-pub use install::{cleanup, prepare, rollback, sibling, swap};
+pub use install::{START_MARKER_ENV, cleanup, confirm_start, prepare, rollback, sibling, started_marker, swap};
 
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -99,6 +101,9 @@ pub fn manifest_name(target: &str) -> String {
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Manifest {
     pub version: String,
+    /// The target the packages are built for ([`target`]: `windows-x86_64`, `linux-aarch64` …).
+    #[serde(default)]
+    pub target: String,
     #[serde(default)]
     pub date: String,
     #[serde(default)]
@@ -132,10 +137,12 @@ pub struct Release {
     pub package: Package,
 }
 
-/// Reads a manifest found at `location`. `Ok(None)`: the release is not newer than `current`.
+/// Reads a manifest found at `location`, for this build's `target`. `Ok(None)`: the release is not newer than
+/// `current`.
 pub fn parse_manifest(
     text: &str,
     location: &str,
+    target: &str,
     kind: PackageKind,
     current: Version,
 ) -> Result<Option<Release>, String> {
@@ -145,6 +152,9 @@ pub fn parse_manifest(
         .ok_or_else(|| crate::tf!("update.invalid_version_release_notes", manifest.version))?;
     if version <= current {
         return Ok(None);
+    }
+    if manifest.target != target {
+        return Err(crate::tf!("update.manifest_other_target", manifest.target, target));
     }
     let mut package = manifest
         .packages

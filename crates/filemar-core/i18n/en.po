@@ -63,6 +63,12 @@ msgstr "{} items renamed"
 msgid "app.items_several_folders_cannot"
 msgstr "Items from several folders cannot be renamed together."
 
+msgid "app.new_version_did_not_start"
+msgstr "The new version did not start, the old one was put back: {}"
+
+msgid "app.new_version_no_answer"
+msgstr "no answer"
+
 msgid "app.not_renamed"
 msgstr "{} not renamed – “{}”: {}"
 
@@ -3258,6 +3264,9 @@ msgstr "Downloading update {} %"
 
 msgid "update.invalid_version_release_notes"
 msgstr "Invalid version in the release notes: “{}”"
+
+msgid "update.manifest_other_target"
+msgstr "The update file is for {}, not for {}."
 
 msgid "update.no_signing_key"
 msgstr "There is no key to check the update's signature with – update rejected."

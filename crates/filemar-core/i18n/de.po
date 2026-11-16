@@ -63,6 +63,12 @@ msgstr "{} Elemente umbenannt"
 msgid "app.items_several_folders_cannot"
 msgstr "Elemente aus mehreren Ordnern können nicht zusammen umbenannt werden."
 
+msgid "app.new_version_did_not_start"
+msgstr "Die neue Version ist nicht gestartet, die alte wurde wiederhergestellt: {}"
+
+msgid "app.new_version_no_answer"
+msgstr "keine Antwort"
+
 msgid "app.not_renamed"
 msgstr "{} nicht umbenannt – „{}“: {}"
 
@@ -3258,6 +3264,9 @@ msgstr "Update wird geladen: {} %"
 
 msgid "update.invalid_version_release_notes"
 msgstr "Ungültige Version in der Versionsinfo: „{}“"
+
+msgid "update.manifest_other_target"
+msgstr "Die Update-Datei ist für {}, nicht für {}."
 
 msgid "update.no_signing_key"
 msgstr "Es gibt keinen Schlüssel, um die Signatur des Updates zu prüfen – Update abgelehnt."

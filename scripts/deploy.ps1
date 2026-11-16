@@ -78,6 +78,7 @@ Write-Host ('Package:  {0} ({1:N1} MB)' -f $zip, ($zipSize / 1MB)) -ForegroundCo
 # Update manifest last: it announces the package above.
 $manifest = [ordered]@{
     version  = $version
+    target   = $target
     date     = (Get-Date -Format 'yyyy-MM-dd')
     notes    = $Notes
     packages = [ordered]@{

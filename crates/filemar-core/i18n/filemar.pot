@@ -63,6 +63,12 @@ msgstr ""
 msgid "app.items_several_folders_cannot"
 msgstr ""
 
+msgid "app.new_version_did_not_start"
+msgstr ""
+
+msgid "app.new_version_no_answer"
+msgstr ""
+
 msgid "app.not_renamed"
 msgstr ""
 
@@ -3257,6 +3263,9 @@ msgid "update.downloading_percent"
 msgstr ""
 
 msgid "update.invalid_version_release_notes"
+msgstr ""
+
+msgid "update.manifest_other_target"
 msgstr ""
 
 msgid "update.no_signing_key"

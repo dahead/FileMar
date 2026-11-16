@@ -133,6 +133,7 @@ tar_sha="$(sha "$dist/$tarball")"
 {
     printf '{\n'
     printf '  "version": "%s",\n' "$version"
+    printf '  "target": "%s",\n' "$target"
     printf '  "date": "%s",\n' "$(date +%Y-%m-%d)"
     printf '  "notes": %s,\n' "$(json_string "$notes")"
     printf '  "packages": {\n'

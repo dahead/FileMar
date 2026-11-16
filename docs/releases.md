@@ -105,6 +105,7 @@ names the missing libraries with the install command of the distribution (pacman
 ```json
 {
   "version": "0.2.0",
+  "target": "linux-x86_64",
   "date": "2026-11-06",
   "notes": "Short text shown in the update notification",
   "packages": {
@@ -115,6 +116,9 @@ names the missing libraries with the install command of the distribution (pacman
 }
 ```
 
+- `target` is the target of the manifest (`windows-x86_64`, `linux-aarch64` …, the same as in its file name).
+  It is signed with the rest, and filemar refuses a manifest of another target: a validly signed manifest of another
+  architecture would install a program that cannot run.
 - A Windows manifest holds only `zip`; a Linux manifest holds `tarball` and, if built, `appimage`.
 - `url` is relative to the manifest's own location (absolute URLs work too).
 - `sha256` is the lowercase hex SHA-256 of the package, `exe_sha256` the one of the program file `exe` inside it
@@ -131,6 +135,11 @@ names the missing libraries with the install command of the distribution (pacman
 | Linux tarball | yes, when its folder is writable | the `filemar` file is replaced, then filemar restarts |
 | AppImage | yes | the file in `$APPIMAGE` is replaced by the new AppImage |
 | `.deb` / package under `/usr` | no | the package manager updates it; filemar only tells that a new version exists |
+
+The old process quits only once the new program confirms that it runs: first thing in `main` it creates
+`<program>.started` (the path comes in `FILEMAR_UPDATE_STARTED`). When the new program ends before that (a missing
+library, a crash at once) or stays silent for 15 s, the old program is put back, the old process stays, and the
+updates page says why. The new program removes `.old` and `.started` once it is up.
 
 ## Update sources
 
