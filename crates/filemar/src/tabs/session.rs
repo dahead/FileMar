@@ -30,8 +30,10 @@ pub fn tab_states<'a>(tabs: impl IntoIterator<Item = &'a Tab>) -> Vec<TabState> 
     states
 }
 
-/// Tabs from saved states, with their split views paired again (tabs with an empty folder are left out).
-pub fn tabs_from_states(states: Vec<TabState>) -> Vec<Tab> {
+/// Tabs from saved states, with their split views paired again, and the index of the active one (`active` among
+/// `states`). Tabs with an empty folder are left out: a split view loses its pairing with such a half, and when the
+/// active tab is one of them, the next tab kept (else the one before) is active.
+pub fn tabs_from_states(states: Vec<TabState>, active: usize) -> (Vec<Tab>, usize) {
     let mut tabs: Vec<Tab> = states.into_iter().map(tab_from_state).collect();
     for i in 1..tabs.len() {
         if tabs[i - 1].saved.split {
@@ -43,8 +45,18 @@ pub fn tabs_from_states(states: Vec<TabState>) -> Vec<Tab> {
     for tab in &mut tabs {
         tab.saved.split = false;
     }
-    tabs.retain(|t| !t.path.to_string_lossy().trim().is_empty());
-    tabs
+    let empty = |t: &Tab| t.path.to_string_lossy().trim().is_empty();
+    let active = active.min(tabs.len().saturating_sub(1));
+    let kept_before = tabs.iter().take(active).filter(|t| !empty(t)).count();
+    let dropped: Vec<u64> = tabs.iter().filter(|t| empty(t)).map(|t| t.id).collect();
+    tabs.retain(|t| !empty(t));
+    for tab in &mut tabs {
+        if tab.split.is_some_and(|other| dropped.contains(&other)) {
+            tab.split = None;
+        }
+    }
+    let active = kept_before.min(tabs.len().saturating_sub(1));
+    (tabs, active)
 }
 
 /// A tab from its saved state; its folder is read when the tab is first shown.
@@ -69,8 +81,8 @@ pub fn tab_from_state(state: TabState) -> Tab {
 impl Tabs {
     /// Tabs from a saved window or a bundle moved from another window.
     pub fn from_bundle(bundle: TabBundle) -> Tabs {
-        let tabs = tabs_from_states(bundle.tabs);
-        Tabs::new(tabs, bundle.groups.into_iter().map(Group::from).collect(), bundle.active)
+        let (tabs, active) = tabs_from_states(bundle.tabs, bundle.active);
+        Tabs::new(tabs, bundle.groups.into_iter().map(Group::from).collect(), active)
     }
 
     /// All tabs as a bundle (session saving, a window merging into another one).
@@ -119,8 +131,8 @@ impl Tabs {
                 self.groups.push(group);
             }
         }
-        let tabs: Vec<Tab> = tabs_from_states(bundle.tabs);
-        let shown = tabs.get(bundle.active).or(tabs.first()).map(|t| t.id);
+        let (tabs, active) = tabs_from_states(bundle.tabs, bundle.active);
+        let shown = tabs.get(active).map(|t| t.id);
         let ids = tabs.iter().map(|t| t.id).collect();
         self.tabs.splice(at..at, tabs);
         self.normalize();
@@ -129,5 +141,41 @@ impl Tabs {
         }
         self.changed = true;
         ids
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn state(path: &str) -> TabState {
+        TabState { path: path.to_owned(), ..Default::default() }
+    }
+
+    fn paths(tabs: &[Tab]) -> Vec<String> {
+        tabs.iter().map(|t| t.path.to_string_lossy().into_owned()).collect()
+    }
+
+    #[test]
+    fn the_active_tab_stays_active_when_empty_tabs_before_it_are_left_out() {
+        let (tabs, active) = tabs_from_states(vec![state(""), state("/a"), state(" "), state("/b")], 3);
+        assert_eq!(paths(&tabs), ["/a", "/b"]);
+        assert_eq!(tabs[active].path, PathBuf::from("/b"));
+    }
+
+    #[test]
+    fn an_empty_active_tab_hands_over_to_the_next_one_kept() {
+        let (tabs, active) = tabs_from_states(vec![state("/a"), state(""), state("/b")], 1);
+        assert_eq!(tabs[active].path, PathBuf::from("/b"));
+        let (tabs, active) = tabs_from_states(vec![state("/a"), state("")], 1);
+        assert_eq!(tabs[active].path, PathBuf::from("/a"));
+    }
+
+    #[test]
+    fn a_split_view_with_an_empty_half_is_no_split_view() {
+        let left = TabState { split: true, ..state("/a") };
+        let (tabs, _) = tabs_from_states(vec![left, state("")], 0);
+        assert_eq!(tabs.len(), 1);
+        assert!(tabs[0].split.is_none());
     }
 }
