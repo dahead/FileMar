@@ -99,3 +99,16 @@ fn xz_dictionary_is_no_larger_than_the_input() {
     assert_eq!(dict(6, 1 << 40), 8 << 20, "the level's own dictionary for large inputs");
     assert_eq!(dict(0, 1 << 40), lzma_rust2::XzOptions::with_preset(0).lzma_options.dict_size);
 }
+
+/// A drive or share root has no file name: its entries got absolute paths (`/Windows/...`).
+#[test]
+fn a_root_is_stored_under_a_name() {
+    use super::compress::source_name;
+    assert_eq!(source_name(Path::new("/")), "root");
+    assert_eq!(source_name(Path::new("/home/x")), "x");
+    if cfg!(windows) {
+        assert_eq!(source_name(Path::new(r"C:\")), "C");
+        assert_eq!(source_name(Path::new(r"\\?\D:\")), "D");
+        assert_eq!(source_name(Path::new(r"\\server\share\")), "share");
+    }
+}

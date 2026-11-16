@@ -137,11 +137,7 @@ impl Walk<'_> {
     /// the walk (the archive cannot be written); an item that cannot be read is skipped.
     pub fn each(&self, mut visit: impl FnMut(Item) -> io::Result<()>) -> io::Result<()> {
         // (path on disk, name in the archive)
-        let mut stack: Vec<(PathBuf, String)> = self
-            .sources
-            .iter()
-            .map(|p| (p.clone(), p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()))
-            .collect();
+        let mut stack: Vec<(PathBuf, String)> = self.sources.iter().map(|p| (p.clone(), source_name(p))).collect();
         stack.reverse();
         while let Some((path, name)) = stack.pop() {
             self.meter.control.checkpoint().map_err(|_| cancelled())?;
@@ -186,6 +182,24 @@ impl Walk<'_> {
         }
         Ok(())
     }
+}
+
+/// The name of a source in the archive: its file name, for a drive or share root the drive letter or share name.
+/// (A root has no file name; its entries got absolute paths, `/Windows/...`.)
+pub(super) fn source_name(path: &Path) -> String {
+    use std::path::{Component, Prefix};
+    if let Some(name) = path.file_name() {
+        return name.to_string_lossy().into_owned();
+    }
+    let prefix = path.components().find_map(|c| match c {
+        Component::Prefix(p) => match p.kind() {
+            Prefix::Disk(d) | Prefix::VerbatimDisk(d) => Some(char::from(d).to_string()),
+            Prefix::UNC(_, share) | Prefix::VerbatimUNC(_, share) => Some(share.to_string_lossy().into_owned()),
+            _ => None,
+        },
+        _ => None,
+    });
+    prefix.unwrap_or_else(|| "root".to_owned())
 }
 
 fn write_zip(walk: &Walk, file: File, level: u32) -> io::Result<()> {
