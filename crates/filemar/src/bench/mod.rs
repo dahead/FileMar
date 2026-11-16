@@ -98,6 +98,7 @@ async fn next_frame(frames: &mut UnboundedReceiver<Frame>, win: WindowHandle<Roo
     got.unwrap_or_else(|| Frame {
         window: id,
         work_ms: 0.0,
+        stand_in: true,
         painted: Instant::now(),
         list: cx.update(|cx| win.read(cx).ok().and_then(|r| r.bench_list_state(cx))),
     })

@@ -6,7 +6,7 @@ use super::frame::Frame;
 use super::log::append_log;
 use super::memory::Budget;
 use super::scenarios::{self, Action, Group, SCENARIOS};
-use super::{check, checks, folder, ms_since};
+use super::{FRAME_WAIT, check, checks, folder, ms_since};
 use crate::app::Root;
 use crate::commands::Cmd;
 use crate::shared::Shared;
@@ -88,6 +88,8 @@ pub struct Bench {
     folder: PathBuf,
     out: String,
     samples: Vec<f64>,
+    /// Samples that would have been taken with a stand-in frame (none painted in time): not measured.
+    missed: usize,
     first_rows: Vec<f64>,
     complete: Vec<f64>,
     groups: Vec<Group>,
@@ -123,6 +125,7 @@ impl Bench {
             folder: PathBuf::new(),
             out,
             samples: Vec::new(),
+            missed: 0,
             first_rows: Vec::new(),
             complete: Vec::new(),
             groups,
@@ -255,7 +258,7 @@ impl Bench {
             }
             // The cost of sorting and filtering: the command plus the frame that shows its result.
             Step::Sort { index, issued: Some(ms) } => {
-                self.samples.push(ms + f.work_ms);
+                self.sample(&f, ms + f.work_ms);
                 if index + 1 < SORTS.len() * 2 {
                     Step::Sort { index: index + 1, issued: None }
                 } else {
@@ -269,7 +272,7 @@ impl Bench {
                 Step::Filter { index, issued: Some(ms) }
             }
             Step::Filter { index, issued: Some(ms) } => {
-                self.samples.push(ms + f.work_ms);
+                self.sample(&f, ms + f.work_ms);
                 if index + 1 < FILTERS.len() * 2 {
                     Step::Filter { index: index + 1, issued: None }
                 } else {
@@ -279,7 +282,7 @@ impl Bench {
             }
             Step::Frames { left } => {
                 if left < FRAMES {
-                    self.samples.push(f.work_ms);
+                    self.sample(&f, f.work_ms);
                 }
                 if left > 0 {
                     Step::Frames { left: left - 1 }
@@ -290,7 +293,7 @@ impl Bench {
             }
             Step::ListFrames { left, bars } => {
                 if left < FRAMES {
-                    self.samples.push(f.work_ms);
+                    self.sample(&f, f.work_ms);
                 }
                 if left > 0 {
                     Step::ListFrames { left: left - 1, bars }
@@ -311,7 +314,7 @@ impl Bench {
                 Step::Scenario { index, action, issued: Some(ms) }
             }
             Step::Scenario { index, action, issued: Some(ms) } => {
-                self.samples.push(ms + f.work_ms);
+                self.sample(&f, ms + f.work_ms);
                 if action + 1 < SCENARIOS[index].actions.len() {
                     Step::Scenario { index, action: action + 1, issued: None }
                 } else {
@@ -407,8 +410,23 @@ impl Bench {
         let _ = writeln!(self.out, "{verdict} {what}   ({at_once} at once, {delayed} delayed)");
     }
 
+    /// Records `ms`, measured with frame `f`; with a stand-in frame there is no frame time, so it only counts as
+    /// missed.
+    fn sample(&mut self, f: &Frame, ms: f64) {
+        if f.stand_in {
+            self.missed += 1;
+        } else {
+            self.samples.push(ms);
+        }
+    }
+
     fn line(&mut self, what: &str) {
+        let missed = std::mem::take(&mut self.missed);
         let mut v = std::mem::take(&mut self.samples);
+        if missed > 0 {
+            let (n, wait) = (missed + v.len(), FRAME_WAIT.as_millis());
+            let _ = writeln!(self.out, "FAILED {what}: {missed} of {n} frames not painted within {wait} ms");
+        }
         if v.is_empty() {
             return;
         }

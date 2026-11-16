@@ -26,6 +26,8 @@ pub struct Frame {
     pub painted: Instant,
     /// Shown items of the active list and whether it was loading, as this frame drew it.
     pub list: Option<(usize, bool)>,
+    /// No frame was painted in time: a stand-in with the list's state read directly and no frame time.
+    pub stand_in: bool,
 }
 
 /// Starts collecting frames; the driver reads them from the returned channel.
@@ -127,6 +129,7 @@ impl Element for FrameTimer {
             work_ms: (painted - self.started).as_secs_f64() * 1000.0,
             painted,
             list: self.list,
+            stand_in: false,
         };
         SINK.with(|s| {
             if let Some(tx) = s.borrow().as_ref() {
