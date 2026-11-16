@@ -92,19 +92,34 @@ pub fn with_custom(detected: &[ShellInfo], custom: &[CustomShell], style: PathSt
 /// - a control character is acted on by the terminal's line editor before the shell sees the line (Ctrl+C drops
 ///   the line typed so far, the rest runs as its own command): such a path is refused;
 /// - every character that ends the string is escaped the way that shell wants it.
+///
+/// The command starts with the keys that empty the input line ([`clear_line`]): text the user typed but did not run
+/// must never become part of it (`rm -r ` followed by ` cd -- '…'` would delete the folder).
 pub fn cd_command(family: ShellFamily, path: &str) -> Option<String> {
     if path.chars().any(char::is_control) {
         return None;
     }
+    let clear = clear_line(family);
     Some(match family {
         // The leading space keeps the command out of the history where the shell is set up for it.
-        ShellFamily::Posix => format!(" cd -- '{}'\r", path.replace('\'', r"'\''")),
+        ShellFamily::Posix => format!("{clear} cd -- '{}'\r", path.replace('\'', r"'\''")),
         // fish: inside '…' a backslash escapes a quote or a backslash, so `\'` would not end the string there.
-        ShellFamily::Fish => format!(" cd -- '{}'\r", path.replace('\\', r"\\").replace('\'', r"\'")),
-        ShellFamily::PowerShell => format!("Set-Location -LiteralPath '{}'\r", powershell_quoted(path)),
-        ShellFamily::Cmd if !path.contains('"') => format!("cd /d \"{path}\"\r"),
+        ShellFamily::Fish => format!("{clear} cd -- '{}'\r", path.replace('\\', r"\\").replace('\'', r"\'")),
+        ShellFamily::PowerShell => format!("{clear}Set-Location -LiteralPath '{}'\r", powershell_quoted(path)),
+        ShellFamily::Cmd if !path.contains('"') => format!("{clear}cd /d \"{path}\"\r"),
         ShellFamily::Cmd | ShellFamily::Other => return None,
     })
+}
+
+/// The keys that empty the input line of a shell at its prompt:
+/// - readline (bash), zle (zsh), fish: Ctrl+E goes to the end of the line, Ctrl+U deletes everything before it;
+/// - PSReadLine (in its default Windows edit mode) and cmd's line editor: Escape clears the line.
+pub fn clear_line(family: ShellFamily) -> &'static str {
+    match family {
+        ShellFamily::Posix | ShellFamily::Fish => "\u{5}\u{15}",
+        ShellFamily::PowerShell | ShellFamily::Cmd => "\u{1b}",
+        ShellFamily::Other => "",
+    }
 }
 
 /// `path` for a PowerShell `'…'` string: PowerShell takes the typographic single quotes for `'` as well, so each
@@ -149,14 +164,14 @@ mod tests {
 
     #[test]
     fn plain_paths_are_quoted() {
-        assert_eq!(cd_command(ShellFamily::Posix, "/a b/c").as_deref(), Some(" cd -- '/a b/c'\r"));
-        assert_eq!(cd_command(ShellFamily::Fish, "/a b/c").as_deref(), Some(" cd -- '/a b/c'\r"));
+        assert_eq!(cd_command(ShellFamily::Posix, "/a b/c").as_deref(), Some("\u{5}\u{15} cd -- '/a b/c'\r"));
+        assert_eq!(cd_command(ShellFamily::Fish, "/a b/c").as_deref(), Some("\u{5}\u{15} cd -- '/a b/c'\r"));
         let windows = r"C:\a b";
         assert_eq!(
             cd_command(ShellFamily::PowerShell, windows).as_deref(),
-            Some("Set-Location -LiteralPath 'C:\\a b'\r")
+            Some("\u{1b}Set-Location -LiteralPath 'C:\\a b'\r")
         );
-        assert_eq!(cd_command(ShellFamily::Cmd, windows).as_deref(), Some("cd /d \"C:\\a b\"\r"));
+        assert_eq!(cd_command(ShellFamily::Cmd, windows).as_deref(), Some("\u{1b}cd /d \"C:\\a b\"\r"));
         assert_eq!(cd_command(ShellFamily::Other, "/a"), None);
     }
 
@@ -173,24 +188,33 @@ mod tests {
         }
     }
 
+    /// Text typed at the prompt but not run must not become part of the command (`rm -r ` + `cd -- '…'`).
+    #[test]
+    fn the_input_line_is_cleared_first() {
+        for family in DRIVEN {
+            let clear = super::clear_line(family);
+            assert!(!clear.is_empty() && cd_command(family, "/a").unwrap().starts_with(clear), "{family:?}");
+        }
+    }
+
     #[test]
     fn quotes_cannot_end_the_string() {
-        assert_eq!(cd_command(ShellFamily::Posix, "it's").as_deref(), Some(" cd -- 'it'\\''s'\r"));
+        assert_eq!(cd_command(ShellFamily::Posix, "it's").as_deref(), Some("\u{5}\u{15} cd -- 'it'\\''s'\r"));
         // A backslash is nothing special for sh, bash and zsh …
-        assert_eq!(cd_command(ShellFamily::Posix, r"a\").as_deref(), Some(" cd -- 'a\\'\r"));
+        assert_eq!(cd_command(ShellFamily::Posix, r"a\").as_deref(), Some("\u{5}\u{15} cd -- 'a\\'\r"));
         // … but fish reads `\'` as a quote character: both are escaped with a backslash there.
         assert_eq!(
             cd_command(ShellFamily::Fish, r"a\'; touch p; echo '").as_deref(),
-            Some(" cd -- 'a\\\\\\'; touch p; echo \\''\r")
+            Some("\u{5}\u{15} cd -- 'a\\\\\\'; touch p; echo \\''\r")
         );
         // PowerShell: the typographic quotes end a '…' string like the plain one.
         assert_eq!(
             cd_command(ShellFamily::PowerShell, "x\u{2019}; calc; \u{2018}").as_deref(),
-            Some("Set-Location -LiteralPath 'x\u{2019}\u{2019}; calc; \u{2018}\u{2018}'\r")
+            Some("\u{1b}Set-Location -LiteralPath 'x\u{2019}\u{2019}; calc; \u{2018}\u{2018}'\r")
         );
         assert_eq!(
             cd_command(ShellFamily::PowerShell, "a'b\u{201A}c\u{201B}").as_deref(),
-            Some("Set-Location -LiteralPath 'a''b\u{201A}\u{201A}c\u{201B}\u{201B}'\r")
+            Some("\u{1b}Set-Location -LiteralPath 'a''b\u{201A}\u{201A}c\u{201B}\u{201B}'\r")
         );
         assert_eq!(cd_command(ShellFamily::Cmd, "a\" & calc \""), None);
     }

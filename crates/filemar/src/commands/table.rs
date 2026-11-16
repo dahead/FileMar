@@ -219,7 +219,6 @@ pub static COMMANDS: &[Command] = &[
     c(Cmd::NewShell, Shell, 0, tr_mark!("cmd.new_shell"), None, true),
     c(Cmd::NewShellTab, Shell, 0, tr_mark!("cmd.new_shell_tab"), ctrl_shift(Key::Backtick), true),
     c(Cmd::ShellsBelow, Shell, 2, tr_mark!("cmd.shells_below_list"), None, true),
-    c(Cmd::ShellFollowsFolder, Shell, 2, tr_mark!("cmd.shell_follows_folder"), None, true),
     c(Cmd::RestartShell, Shell, 3, tr_mark!("common.restart_shell"), None, true),
     c(Cmd::ClearScrollback, Shell, 3, tr_mark!("common.clear_scrollback"), None, true),
     c(Cmd::MoveShellToTab, Shell, 3, tr_mark!("common.move_shell_new_tab"), None, true),

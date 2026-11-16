@@ -486,9 +486,6 @@ msgstr ""
 msgid "cmd.settings"
 msgstr ""
 
-msgid "cmd.shell_follows_folder"
-msgstr ""
-
 msgid "cmd.shells_below_list"
 msgstr ""
 
@@ -2672,9 +2669,6 @@ msgid "prefs.version_cannot_read"
 msgstr ""
 
 msgid "prefs.waiting_file_operations_finish"
-msgstr ""
-
-msgid "prefs.when_tab_changes_folders"
 msgstr ""
 
 msgid "prefs.windows_tabs"

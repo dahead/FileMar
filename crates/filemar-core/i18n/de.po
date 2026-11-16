@@ -486,9 +486,6 @@ msgstr "Nach Muster auswählen …"
 msgid "cmd.settings"
 msgstr "Einstellungen …"
 
-msgid "cmd.shell_follows_folder"
-msgstr "Shell folgt dem Ordnerwechsel"
-
 msgid "cmd.shells_below_list"
 msgstr "Shells unter der Liste"
 
@@ -2673,9 +2670,6 @@ msgstr "Diese Version kann nicht lesen: {}."
 
 msgid "prefs.waiting_file_operations_finish"
 msgstr "Wartet, bis die Dateivorgänge fertig sind."
-
-msgid "prefs.when_tab_changes_folders"
-msgstr "Wechselt der Tab den Ordner, wechseln seine Shells mit (cd), außer ein Vollbildprogramm läuft."
 
 msgid "prefs.windows_tabs"
 msgstr "Fenster und Tabs"

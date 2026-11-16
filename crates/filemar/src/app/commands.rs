@@ -144,7 +144,6 @@ impl Root {
             | Cmd::NewShell
             | Cmd::NewShellTab
             | Cmd::ShellsBelow
-            | Cmd::ShellFollowsFolder
             | Cmd::RestartShell
             | Cmd::CloseShell
             | Cmd::MoveShellToTab

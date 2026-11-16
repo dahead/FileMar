@@ -486,9 +486,6 @@ msgstr "Select by pattern …"
 msgid "cmd.settings"
 msgstr "Settings …"
 
-msgid "cmd.shell_follows_folder"
-msgstr "Shell follows folder"
-
 msgid "cmd.shells_below_list"
 msgstr "Shells below the list"
 
@@ -2673,9 +2670,6 @@ msgstr "This version cannot read: {}."
 
 msgid "prefs.waiting_file_operations_finish"
 msgstr "Waiting for the file operations to finish."
-
-msgid "prefs.when_tab_changes_folders"
-msgstr "When the tab changes folders, its shells change along (cd), unless a full-screen program runs."
 
 msgid "prefs.windows_tabs"
 msgstr "Windows and tabs"

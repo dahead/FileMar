@@ -171,7 +171,6 @@ pub enum Cmd {
     NewShell,
     NewShellTab,
     ShellsBelow,
-    ShellFollowsFolder,
     RestartShell,
     CloseShell,
     MoveShellToTab,

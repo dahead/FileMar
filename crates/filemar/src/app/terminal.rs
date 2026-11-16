@@ -2,7 +2,6 @@
 //! shell tab, keyboard routing to a focused terminal, and the Shell commands (`terminal_actions.rs`).
 
 use super::Root;
-use crate::shared::Shared;
 use crate::terminal::area;
 use crate::terminal::tab::TabTerminals;
 use crate::terminal::{TermEvent, TermSession, input};
@@ -209,18 +208,6 @@ impl Root {
             }
         }
         dir
-    }
-
-    /// Shells of tab `tab_id` follow its folder when the setting is on (called after its list navigated).
-    pub(super) fn terminals_follow(&mut self, tab_id: u64, path: &std::path::Path, cx: &mut Context<Self>) {
-        if !Shared::get(cx).settings.terminal_follows_folder {
-            return;
-        }
-        let Some(tab) = self.tabs.tabs.iter().find(|t| t.id == tab_id) else { return };
-        let sessions = tab.terms.sessions.clone();
-        for s in sessions {
-            s.update(cx, |s, _| s.follow(path));
-        }
     }
 
     /// The shell of a shell tab changes folder (navigation bar, sidebar); false for folder tabs.

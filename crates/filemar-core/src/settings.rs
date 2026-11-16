@@ -278,7 +278,6 @@ pub struct Settings {
     /// Shell id as detected by the platform layer ("" = platform default).
     pub default_shell: String,
     pub terminal_below: bool,
-    pub terminal_follows_folder: bool,
     /// The user's own shells, offered after the detected ones.
     pub custom_shells: Vec<crate::terminal::shell::CustomShell>,
 
@@ -348,7 +347,6 @@ impl Default for Settings {
             ops_panel_auto_close: true,
             default_shell: String::new(),
             terminal_below: true,
-            terminal_follows_folder: false,
             custom_shells: Vec::new(),
             custom_commands: Vec::new(),
             folder_apps: Vec::new(),

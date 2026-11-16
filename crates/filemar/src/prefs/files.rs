@@ -241,10 +241,4 @@ pub fn shell(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
     r.section(t("prefs.shells_beside_list"));
     let places = [(true, t("common.below_list")), (false, t("common.right_list"))];
     r.choice(t("prefs.place"), "", s.terminal_below, &places, |s, v| s.terminal_below = v, cx);
-    r.toggle(
-        Command::get(Cmd::ShellFollowsFolder).text(),
-        t("prefs.when_tab_changes_folders"),
-        s.terminal_follows_folder,
-        |s, v| s.terminal_follows_folder = v,
-    );
 }

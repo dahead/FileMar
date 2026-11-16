@@ -179,9 +179,9 @@ impl TermSession {
         self.term().cwd().map_or_else(|| self.dir.clone(), PathBuf::from)
     }
 
-    /// Changes the shell's folder (the shell follows the tab). Skipped while a program runs in the shell (the
+    /// Changes the shell's folder (a shell tab navigated by the user). Skipped while a program runs in the shell (the
     /// writer thread asks the platform; a full-screen program is known here) and for a path that cannot be typed
-    /// safely ([`shell::cd_command`]).
+    /// safely ([`shell::cd_command`], which also empties the input line first).
     pub fn follow(&mut self, path: &std::path::Path) {
         let family = self.shell.as_ref().map_or(ShellFamily::Other, |s| s.family);
         if self.tx.is_none() || self.modes().alt_screen {

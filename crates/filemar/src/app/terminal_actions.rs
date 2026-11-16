@@ -101,10 +101,6 @@ impl Root {
             Cmd::NewShell => self.open_shell(None, false, window, cx),
             Cmd::NewShellTab => self.open_shell(None, true, window, cx),
             Cmd::ShellsBelow => self.area_action(AreaAction::ToggleBelow, window, cx),
-            Cmd::ShellFollowsFolder => cx.update_global::<Shared, _>(|s, _| {
-                s.settings.terminal_follows_folder = !s.settings.terminal_follows_folder;
-                s.save_settings();
-            }),
             Cmd::RestartShell => self.restart_shell(index, cx),
             Cmd::CloseShell => self.area_action(AreaAction::Close(index), window, cx),
             Cmd::MoveShellToTab => self.shell_to_tab(index, window, cx),
@@ -137,7 +133,6 @@ impl Root {
         match cmd {
             Cmd::ToggleShell => Some(terms.visible()),
             Cmd::ShellsBelow => Some(if terms.sessions.is_empty() { s.terminal_below } else { terms.below }),
-            Cmd::ShellFollowsFolder => Some(s.terminal_follows_folder),
             _ => None,
         }
     }
