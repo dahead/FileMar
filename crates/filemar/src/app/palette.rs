@@ -20,7 +20,7 @@ const MAX_ROWS: usize = 12;
 enum Entry {
     Command(&'static Command),
     Tab {
-        index: usize,
+        id: u64,
         title: String,
         path: String,
     },
@@ -43,7 +43,8 @@ enum Entry {
 
 pub enum PaletteAction {
     Run(Cmd),
-    Tab(usize),
+    /// Show the tab with this id (when it is still open).
+    Tab(u64),
     Folder(PathBuf),
     /// Open a recent file.
     File(PathBuf),
@@ -62,8 +63,8 @@ pub enum PaletteEvent {
 /// What quick jump offers besides the commands.
 #[derive(Default)]
 pub struct JumpSources {
-    /// (tab index, title, path)
-    pub tabs: Vec<(usize, String, String)>,
+    /// (tab id, title, path); the id, not the index, so tabs closing or arriving meanwhile do not matter.
+    pub tabs: Vec<(u64, String, String)>,
     /// (path, "Favorite" / "Recent")
     pub folders: Vec<(String, &'static str)>,
     /// Recently opened files, newest first.
@@ -116,9 +117,9 @@ impl CommandPalette {
     }
 
     fn fill(&mut self, sources: JumpSources) {
-        for (index, title, path) in sources.tabs {
+        for (id, title, path) in sources.tabs {
             let text = format!("tab {title} {path}").to_lowercase();
-            self.haystack.push((text, Entry::Tab { index, title, path }));
+            self.haystack.push((text, Entry::Tab { id, title, path }));
         }
         for (path, kind) in sources.folders {
             let text = format!("{} {} {path}", Language::ENGLISH.text(kind), t(kind)).to_lowercase();
@@ -290,7 +291,7 @@ impl Render for CommandPalette {
 fn action(entry: &Entry) -> PaletteAction {
     match entry {
         Entry::Command(c) => PaletteAction::Run(c.id),
-        Entry::Tab { index, .. } => PaletteAction::Tab(*index),
+        Entry::Tab { id, .. } => PaletteAction::Tab(*id),
         Entry::Folder { path, .. } => PaletteAction::Folder(PathBuf::from(path)),
         Entry::File { path } => PaletteAction::File(PathBuf::from(path)),
         Entry::Custom { index, .. } => PaletteAction::Custom(*index),
@@ -335,8 +336,8 @@ impl super::Root {
     fn jump_sources(&self, cx: &Context<Self>) -> JumpSources {
         let shared = Shared::get(cx);
         let mut sources = JumpSources::default();
-        for (i, tab) in self.tabs.tabs.iter().enumerate() {
-            sources.tabs.push((i, tab.short_title(cx).into_owned(), tab.path.to_string_lossy().into_owned()));
+        for tab in &self.tabs.tabs {
+            sources.tabs.push((tab.id, tab.short_title(cx).into_owned(), tab.path.to_string_lossy().into_owned()));
         }
         let s = &shared.settings;
         // Favorite files are jumped to through Recent files and their folder.
@@ -356,7 +357,11 @@ impl super::Root {
     fn palette_action(&mut self, action: &PaletteAction, window: &mut Window, cx: &mut Context<Self>) {
         match action {
             PaletteAction::Run(cmd) => self.run_command(*cmd, window, cx),
-            PaletteAction::Tab(index) => self.activate_tab(*index, window, cx),
+            PaletteAction::Tab(id) => {
+                if let Some(index) = self.tabs.position_of(*id) {
+                    self.activate_tab(index, window, cx);
+                }
+            }
             PaletteAction::Folder(path) => {
                 if let Some(list) = self.active_list() {
                     list.update(cx, |l, cx| l.navigate(path.clone(), cx));
