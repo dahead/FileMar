@@ -175,6 +175,17 @@ Release process (2026-11-16):
   there; a manifest published again is removed before its new signature goes up (clients see an unreachable source
   in between instead of an invalid signature), also for `--share`.
 
+Wrong targets, second batch (2026-11-16):
+
+- 5.2 (`0c61b12`) – a new shell tab opens through `Tabs::open`: it joins the active tab's group and lands behind its
+  split view and the pinned tabs (test).
+- 8.5 (`7768dd4`) – a restart names the process it replaces (`--from-pid=<id>`); with single instance off the new
+  process waits (up to 15 s) until that one has quit before it decides whether another process owns the session. A
+  process that does not own the session hands its windows over in `restart-<pid>.json` instead of overwriting
+  `session.json`; the new process brings them back (and removes the file). Not yet checked by hand.
+- 9.4 (`5618095`) – a stand-in frame (none painted within 500 ms) is no sample: the line logs `FAILED` with the
+  number of frames not painted, the median covers the painted ones only.
+
 Everything below is still open.
 
 ## Top priorities
@@ -238,10 +249,7 @@ Checked and found fine: `local_socket.rs` (0700, `SO_PEERCRED`, flock), `temp_fo
 
 ## 5. App window (`crates/filemar/src/app`)
 
-2. **medium – `terminal_actions.rs:33-35`.** The new shell tab is inserted with a raw `tabs.insert(active + 1, …)`,
-   bypassing `Tabs::open`/`normalize()`: it can land between the halves of a split view, inside a group, or among
-   pinned tabs.
-<!-- 5.3 is fixed (see Status); the comment keeps the next item numbered 4. -->
+<!-- 5.2 and 5.3 are fixed (see Status); the comment keeps the next item numbered 4. -->
 
 4. **low – `context_menu.rs:174`.** With no list (shell tab), every file command reports "enabled" but does nothing.
 5. **low – `list_glue.rs:170`, `context_menu.rs:186`.** "Extract here/to" is enabled for an archive inside an archive
@@ -293,12 +301,7 @@ overwrites.
 <!-- 8.2 is fixed (see Status). -->
 <!-- 8.3 is fixed (see Status); the comment keeps the next item numbered 4. -->
 
-<!-- 8.4 is fixed (see Status); the comment keeps the next item numbered 5. -->
-
-5. **medium – `main.rs:67-79`, `launch.rs:238-244`.** With `single_instance` off, a restart with `--wait-instance`
-   (after an update or "Restart as administrator") does not wait: it runs as a separate process with an empty session.
-   `save_session_now` (`runner/exit.rs:281-285`) also writes `session.json` from a separate process and overwrites the
-   owner's session.
+<!-- 8.4 and 8.5 are fixed (see Status). -->
 <!-- 8.6 is fixed (see Status); the comment keeps the next item numbered 7. -->
 
 7. **low – `crates/filemar-core/src/terminal/shell.rs:106`.** `cd /d "<path>"` in cmd expands `%VAR%` inside quotes; a
@@ -314,10 +317,7 @@ bracketed paste stripping ESC, image decode limits. (The missing target binding 
 
 ## 9. Tabs, commands, self-test, theme, window registry
 
-<!-- 9.2 and 9.3 are fixed (see Status); the comment keeps the next item numbered 4. -->
-4. **medium – `bench/mod.rs:98-103`, `bench/measure.rs:258, 282, 293, 314`.** When no frame arrives within 500 ms, a
-   stand-in frame with `work_ms: 0.0` is recorded as a real sample: a minimized window logs "Median 0.0 ms" as a pass.
-   **Fix:** mark stand-ins, exclude them, log a failure.
+<!-- 9.2 to 9.4 are fixed (see Status); the comment keeps the next item numbered 5. -->
 5. **low – `bench/measure.rs:323-324`.** The search timer starts after `bench_search` returns, so the start cost is not
    measured.
 6. **low – `tabs/drag.rs:105`.** "All tabs dragged out" counts tabs that closed during the drag → the remaining tab is
@@ -341,6 +341,6 @@ come to rest, tab close/move logic, window registry and session saving, `build.r
 ## Suggested order
 
 1. Security: done (1.5 and 4.9 are fixed).
-2. Wrong results: 5.2, 8.5 and 9.4 (9.2, 9.3 and 7.2–7.5 are fixed).
+2. Wrong results: done (5.2, 8.5, 9.4; before them 9.2, 9.3 and 7.2–7.5).
 3. Release process: done (10.5, low, is left).
 4. The remaining low items, including the i18n rule violations (5.6, 5.7, 7.7).
