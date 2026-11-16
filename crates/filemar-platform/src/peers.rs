@@ -74,17 +74,21 @@ pub fn forget(dir: &Path, pid: u32) {
 
 /// Sends `message` to peer `pid` and waits for its answer (blocking: call it from a worker).
 pub fn request(app_id: &str, pid: u32, message: &[u8]) -> io::Result<Vec<u8>> {
+    request_within(app_id, pid, message, ANSWER_TIMEOUT)
+}
+
+/// [`request`] with a time limit of its own for each read and write (e.g. a short one at exit).
+pub fn request_within(app_id: &str, pid: u32, message: &[u8], timeout: Duration) -> io::Result<Vec<u8>> {
     let stream = Stream::connect(&socket_name(app_id, pid))?;
-    stream.set_read_timeout(Some(ANSWER_TIMEOUT))?;
+    stream.set_read_timeout(Some(timeout))?;
     let mut stream = &stream;
     write_message(&mut stream, message)?;
     read_message(&mut stream)
 }
 
+/// Local sockets belong to one user ([`crate::local_socket`]), so the name needs no user in it.
 fn socket_name(app_id: &str, pid: u32) -> String {
-    let user = std::env::var("USERNAME").or_else(|_| std::env::var("USER")).unwrap_or_default();
-    let user: String = user.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_').collect();
-    format!("{app_id}-peer-{user}-{pid}.sock")
+    format!("{app_id}-peer-{pid}.sock")
 }
 
 fn write_message(stream: &mut &Stream, message: &[u8]) -> io::Result<()> {

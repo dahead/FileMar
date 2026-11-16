@@ -15,6 +15,9 @@ use std::time::Duration;
 /// How long a request waits for the UI thread of the asked process.
 const ANSWER_TIMEOUT: Duration = Duration::from_secs(3);
 
+/// How long the exit waits for each other process to take the news that this one quits.
+const LEAVE_TIMEOUT: Duration = Duration::from_millis(500);
+
 #[derive(Debug, Serialize, Deserialize)]
 pub enum PeerRequest {
     /// The visible windows, most recently focused last.
@@ -149,12 +152,13 @@ impl Peers {
         }
     }
 
-    /// This process quits: its marker goes away and the others learn it (waits briefly for each of them).
+    /// This process quits: its marker goes away and the others learn it (waits briefly for each of them: this runs
+    /// on the UI thread, and a hung peer must not hold up the exit).
     pub fn leave(self, config_dir: &std::path::Path) {
         drop(self._server);
         let message = serde_json::to_vec(&PeerRequest::Changed).unwrap_or_default();
         for pid in peers::peer_ids(&config_dir.join("peers")) {
-            let _ = peers::request(filemar_core::APP_NAME, pid, &message);
+            let _ = peers::request_within(filemar_core::APP_NAME, pid, &message, LEAVE_TIMEOUT);
         }
     }
 }

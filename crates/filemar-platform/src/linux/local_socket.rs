@@ -14,6 +14,11 @@ use std::time::Duration;
 /// Longest socket path the kernel takes (`sun_path` with its final zero).
 const MAX_PATH: usize = 107;
 
+/// Part of a name that keeps sessions apart: none on Linux (the runtime folder is the user's in every session).
+pub fn session_tag() -> String {
+    String::new()
+}
+
 /// A listening socket; its file is removed on drop.
 pub struct Listener {
     inner: UnixListener,
@@ -212,6 +217,6 @@ mod tests {
         assert!(socket_path(dir, "../x").is_err());
         assert!(socket_path(dir, ".lock").is_err());
         assert!(socket_path(dir, &"x".repeat(120)).is_err());
-        assert!(socket_path(dir, "filemar-dh.sock").is_ok());
+        assert!(socket_path(dir, "filemar.sock").is_ok());
     }
 }

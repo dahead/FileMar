@@ -1,7 +1,7 @@
 //! Single instance: the first process owns a local socket (Windows named pipe, Linux socket in the user's private
-//! runtime folder, [`crate::local_socket`]); later processes hand their command line to it and exit. The socket
-//! name contains the user name, so different users on the same machine (terminal servers) each get their own
-//! instance.
+//! runtime folder, [`crate::local_socket`]); later processes hand their command line to it and exit. Local sockets
+//! belong to one user, so different users on the same machine (terminal servers) each get their own instance; on
+//! Windows the name also contains the session, so the same user in two RDP sessions has one instance in each.
 
 use crate::local_socket::{Listener, Stream};
 use std::io::{self, Read, Write};
@@ -71,9 +71,7 @@ pub fn acquire_after_exit(app_id: &str, timeout: std::time::Duration) -> io::Res
 }
 
 fn socket_name(app_id: &str) -> String {
-    let user = std::env::var("USERNAME").or_else(|_| std::env::var("USER")).unwrap_or_default();
-    let user: String = user.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_').collect();
-    format!("{app_id}-{user}.sock")
+    format!("{app_id}{}.sock", crate::local_socket::session_tag())
 }
 
 fn send(name: &str, args: &[String]) -> io::Result<()> {

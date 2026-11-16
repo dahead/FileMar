@@ -78,7 +78,7 @@ the same `rev` on both and fixing what `cargo check` reports.
 | Full Windows context menu (`IContextMenu`) | Windows only, "Show more options" (native popup on the window handle) |
 | Windows preview handlers (Office, PDF, mail) | Windows only, later and optional; own previews (text, image, Markdown, JSON) on both platforms |
 | OneDrive/SharePoint sidebar, Explorer integration, network share list, run as admin | Windows only (behind the platform trait); Linux: XDG user dirs, GTK bookmarks, mounts |
-| Single instance via mutex + named pipe | `interprocess` local socket (named pipe / Unix socket) |
+| Single instance via mutex + named pipe | own local socket: a named pipe of this user (Windows), a Unix socket in the user's runtime folder (Linux) |
 | Tray icon | Windows: own `Shell_NotifyIconW` on a tray thread; Linux: StatusNotifierItem via `ksni` (GNOME needs the AppIndicator extension) |
 | DWM caption colors | own drawn title bar on both platforms |
 
@@ -104,7 +104,6 @@ text):
 | `notify` | folder watching |
 | `trash`, `filetime` | recycle bin / trash incl. restore, timestamps |
 | `zip`, `regex`, `sha2`, `rayon`, `memchr`, `image` | ZIP, rename/filter, hashes, parallel search, thumbnails |
-| `interprocess` | single instance |
 | `ksni` (Linux only), `drag` | tray icon, dragging files out of the app |
 | `flate2` | `.tar.gz` update packages (downloads go through the OS: WinHTTP on Windows, `curl`/`wget` on Linux – no TLS stack with C code) |
 | `windows` (Windows only) | shell icons, context menu, clipboard file lists, known folders, OneDrive |

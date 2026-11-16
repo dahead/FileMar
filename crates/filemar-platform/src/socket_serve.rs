@@ -36,12 +36,22 @@ where
             }
             let (handle, counter) = (handle.clone(), active.clone());
             let spawned = std::thread::Builder::new().name(name.into()).spawn(move || {
+                // Counted down also when `handle` panics, or the slot would stay taken for good.
+                let _slot = Slot(counter);
                 handle(&conn);
-                counter.fetch_sub(1, Ordering::AcqRel);
             });
             if spawned.is_err() {
                 active.fetch_sub(1, Ordering::AcqRel);
             }
         }
     })
+}
+
+/// A taken connection slot, given back on drop.
+struct Slot(Arc<AtomicUsize>);
+
+impl Drop for Slot {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::AcqRel);
+    }
 }

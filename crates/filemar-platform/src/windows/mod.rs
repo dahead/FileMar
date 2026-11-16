@@ -27,6 +27,7 @@ mod netwatch;
 mod network;
 mod pidl;
 mod pins;
+mod pipe_security;
 mod preview_host;
 mod pty;
 mod pty_tree;

@@ -55,8 +55,6 @@ windows = { version = "0.62.2", features = [
 ] }
 # The `#[implement]` macro (COM objects such as the virtual-file drop target wrapper) refers to `::windows_core` by name.
 windows-core = "0.62.2"
-# Named pipes as local sockets (`windows/local_socket.rs`); Linux uses std's Unix sockets.
-interprocess = "2.4.7"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 freedesktop-icons = "0.4.0"
