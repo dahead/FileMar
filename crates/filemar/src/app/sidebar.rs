@@ -342,7 +342,7 @@ impl Root {
     fn read_tree_folders(&mut self, cx: &mut Context<Self>) {
         let shared = Shared::get(cx);
         let (reader, hidden) = (shared.platform.dir_reader(), shared.settings.show_hidden);
-        let wanted = self.chrome.sidebar.tree.take_wanted(hidden);
+        let (wanted, batch) = self.chrome.sidebar.tree.take_wanted(hidden);
         // The expanded folders are watched, so their rows follow what happens in them.
         let expanded = self.chrome.sidebar.tree.expanded_version;
         if self.chrome.sidebar.watched_version != expanded {
@@ -362,7 +362,7 @@ impl Root {
             let Ok(read) = rx.await else { return };
             let _ = root.update(cx, |root, cx| {
                 for (names, folder) in read {
-                    root.chrome.sidebar.tree.set_children(folder, names);
+                    root.chrome.sidebar.tree.apply_read(folder, names, batch);
                 }
                 cx.notify();
             });

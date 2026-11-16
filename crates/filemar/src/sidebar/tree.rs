@@ -25,6 +25,11 @@ pub struct Tree {
     children: HashMap<PathBuf, Option<Vec<OsString>>>,
     /// Folders to read (taken by the window, which starts the workers).
     wanted: Vec<Wanted>,
+    /// Number of the last batch of reads taken ([`Tree::take_wanted`]).
+    batch: u64,
+    /// Folders being read, with the batch of their newest read: only that one's result is applied, so an older
+    /// read that ends last cannot bring back a deleted subfolder or drop a new one.
+    reading: HashMap<PathBuf, u64>,
     /// Bumped when the set of expanded folders changes: the window watches them.
     pub expanded_version: u64,
     /// Bumped on every change, so the pane rebuilds its rows.
@@ -86,15 +91,32 @@ impl Tree {
         true
     }
 
-    /// The folders waiting to be read; all expanded ones when hidden items were switched on or off.
-    pub fn take_wanted(&mut self, show_hidden: bool) -> Vec<Wanted> {
+    /// The folders waiting to be read, and the number of this batch (for [`Tree::apply_read`]); all expanded ones
+    /// when hidden items were switched on or off.
+    pub fn take_wanted(&mut self, show_hidden: bool) -> (Vec<Wanted>, u64) {
         if self.hidden != show_hidden {
             self.hidden = show_hidden;
             self.wanted = self.expanded.iter().map(|(_, path)| Wanted::all(path.clone())).collect();
             self.wanted.sort_unstable();
             self.wanted.dedup();
         }
-        std::mem::take(&mut self.wanted)
+        let wanted = std::mem::take(&mut self.wanted);
+        if !wanted.is_empty() {
+            self.batch += 1;
+            for w in &wanted {
+                self.reading.insert(w.folder.clone(), self.batch);
+            }
+        }
+        (wanted, self.batch)
+    }
+
+    /// The subfolders of `folder` read in `batch`; ignored when a newer read of it was started since.
+    pub fn apply_read(&mut self, folder: PathBuf, names: Vec<OsString>, batch: u64) {
+        if self.reading.get(&folder) != Some(&batch) {
+            return;
+        }
+        self.reading.remove(&folder);
+        self.set_children(folder, names);
     }
 
     /// The expanded folders, each once: the ones to watch.
@@ -111,9 +133,11 @@ impl Tree {
         if !self.expanded.iter().any(|(_, path)| path == folder) {
             // Not shown: forget what was read, so expanding it later starts from the folder itself.
             self.children.remove(folder);
+            self.reading.remove(folder);
             return false;
         }
-        let known = self.children.get(folder).and_then(|c| c.as_ref());
+        // While a read of it runs, the subfolders known here are about to be outdated: read the whole folder.
+        let known = self.children.get(folder).and_then(|c| c.as_ref()).filter(|_| !self.reading.contains_key(folder));
         let changed = match (entries, known) {
             (Some(entries), Some(known)) => Some((entries.to_vec(), known.clone())),
             _ => None,
@@ -258,7 +282,7 @@ mod tests {
     fn expanding_asks_for_the_folder() {
         let mut tree = Tree::default();
         tree.toggle(Section::Favorites, Path::new("/x"));
-        assert_eq!(tree.take_wanted(false), [Wanted::all(PathBuf::from("/x"))]);
+        assert_eq!(tree.take_wanted(false).0, [Wanted::all(PathBuf::from("/x"))]);
         assert_eq!(tree.watched(), [PathBuf::from("/x")]);
     }
 
@@ -273,8 +297,9 @@ mod tests {
         let reader = filemar_core::dir_reader::StdDirReader;
         let mut tree = Tree::default();
         tree.toggle(Section::Favorites, folder);
-        for wanted in tree.take_wanted(false) {
-            tree.set_children(wanted.folder.clone(), wanted.read(&reader, false));
+        let (wanted, batch) = tree.take_wanted(false);
+        for wanted in wanted {
+            tree.apply_read(wanted.folder.clone(), wanted.read(&reader, false), batch);
         }
         let version = tree.version;
 
@@ -286,10 +311,10 @@ mod tests {
         std::fs::write(folder.join("file"), "").unwrap();
         let changed: Vec<OsString> = ["old", "renamed", "a10", "a9", "file"].map(OsString::from).to_vec();
         assert!(tree.folder_changed(folder, Some(&changed)));
-        let wanted = tree.take_wanted(false);
+        let (wanted, batch) = tree.take_wanted(false);
         assert_eq!(wanted.len(), 1);
         assert!(wanted[0].changed.is_some(), "only the changed entries are looked at");
-        tree.set_children(folder.to_path_buf(), wanted[0].read(&reader, false));
+        tree.apply_read(folder.to_path_buf(), wanted[0].read(&reader, false), batch);
         assert_eq!(tree.children[folder].as_ref().unwrap(), &["a9", "a10", "renamed", "stays"].map(OsString::from));
         assert_ne!(tree.version, version);
 
@@ -297,15 +322,30 @@ mod tests {
         let version = tree.version;
         std::fs::write(folder.join("notes.txt"), "").unwrap();
         assert!(tree.folder_changed(folder, Some(&[OsString::from("notes.txt")])));
-        let wanted = tree.take_wanted(false);
-        tree.set_children(folder.to_path_buf(), wanted[0].read(&reader, false));
+        let (wanted, batch) = tree.take_wanted(false);
+        tree.apply_read(folder.to_path_buf(), wanted[0].read(&reader, false), batch);
         assert_eq!(tree.version, version);
 
         // Anything may have changed: the whole folder. A folder that is not expanded is only forgotten.
         assert!(tree.folder_changed(folder, None));
-        assert_eq!(tree.take_wanted(false), [Wanted::all(folder.to_path_buf())]);
+        assert_eq!(tree.take_wanted(false).0, [Wanted::all(folder.to_path_buf())]);
         tree.toggle(Section::Favorites, folder);
         assert!(!tree.folder_changed(folder, None));
         assert!(!tree.children.contains_key(folder));
+    }
+
+    #[test]
+    fn an_older_read_that_ends_last_is_not_applied() {
+        let folder = Path::new("/x");
+        let mut tree = Tree::default();
+        tree.toggle(Section::Favorites, folder);
+        let (_, first) = tree.take_wanted(false);
+        // A change while the first read runs: the whole folder is read again, not merged into what is known.
+        assert!(tree.folder_changed(folder, Some(&[OsString::from("new")])));
+        let (wanted, second) = tree.take_wanted(false);
+        assert!(wanted[0].changed.is_none());
+        tree.apply_read(folder.to_path_buf(), vec![OsString::from("new")], second);
+        tree.apply_read(folder.to_path_buf(), vec![OsString::from("deleted")], first);
+        assert_eq!(tree.children[folder].as_ref().unwrap(), &[OsString::from("new")]);
     }
 }
