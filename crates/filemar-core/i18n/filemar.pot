@@ -1547,6 +1547,9 @@ msgstr ""
 msgid "ops.cannot_copy_move_root"
 msgstr ""
 
+msgid "ops.cannot_start_operation"
+msgstr ""
+
 msgid "ops.cannot_undone"
 msgstr ""
 

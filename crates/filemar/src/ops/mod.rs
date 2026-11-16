@@ -165,7 +165,9 @@ impl Operations {
         let job = match spec.start(ctx, self.platform) {
             Ok(job) => job,
             Err(e) => {
-                eprintln!("filemar: cannot start an operation: {e}");
+                // Reported like a refused operation: in the window's status bar (a release build has no console).
+                self.refused.push((origin.to_owned(), tf!("ops.cannot_start_operation", e)));
+                let _ = self.wake.unbounded_send(());
                 return;
             }
         };

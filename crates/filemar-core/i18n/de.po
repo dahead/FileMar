@@ -1547,6 +1547,9 @@ msgstr "Ein Ordner kann nicht in sich selbst kopiert oder verschoben werden"
 msgid "ops.cannot_copy_move_root"
 msgstr "Ein Stammordner kann nicht kopiert oder verschoben werden"
 
+msgid "ops.cannot_start_operation"
+msgstr "Der Vorgang kann nicht gestartet werden: {}"
+
 msgid "ops.cannot_undone"
 msgstr "Dieser Vorgang kann nicht rückgängig gemacht werden."
 

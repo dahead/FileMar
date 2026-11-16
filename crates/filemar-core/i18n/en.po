@@ -1547,6 +1547,9 @@ msgstr "Cannot copy or move a folder into itself"
 msgid "ops.cannot_copy_move_root"
 msgstr "Cannot copy or move a root folder"
 
+msgid "ops.cannot_start_operation"
+msgstr "The operation cannot be started: {}"
+
 msgid "ops.cannot_undone"
 msgstr "This cannot be undone."
 
