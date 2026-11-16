@@ -52,6 +52,15 @@ Medium (each fix checked against its commit):
 - 5.1 (`d604046`) – the menu already ran on its own STA thread (`filemar-platform/src/windows/context_menu.rs`), so
   the UI did not freeze; what was left is fixed: verbs get the window's real HWND as owner, and "Show more options" is
   disabled and not shown inside archives.
+- 1.1 (`3aa8d04`) – on Windows an archive could write through its own symlink (`d -> …` plus `D/x` or `d./x`): the
+  links of an archive are made last, after all files and hard links, so no spelling of a link's path (case, trailing
+  dot, 8.3 short name) leads through one; a link is not made below a link on disk, and names ending in a dot or space
+  are refused on Windows (tests; the link tests run on Linux only).
+- 1.3 (`3aa8d04`) – extract with overwrite truncated the old file in place and deleted it on error, and wrote through
+  a link at the destination: files, hard links and links are made under a temporary name next to the old item and
+  then take its place (tests).
+- 1.2 (`3159f4e`) – undoing a cross-volume move after "keep both" skipped, merged or renamed an unrelated item of the
+  "keep both" name: the item is moved straight back to its original name (`file_ops::move_as`, test).
 
 Everything below is still open.
 
@@ -59,31 +68,15 @@ Everything below is still open.
 
 | # | Severity | Where | Problem |
 |---|---|---|---|
-| 1 | medium-high | `crates/filemar-core/src/archive/extract.rs:87` | On Windows an archive can write through its own symlink (case or trailing-dot bypass) |
-| 2 | medium | `crates/filemar-core/src/archive/extract.rs:283` | Extract with overwrite destroys the existing file on error, and writes through existing symlinks |
-| 3 | medium | `crates/filemar-platform/src/windows/local_socket.rs:42` | Pipe read timeouts do nothing on Windows: hangs at startup and exit, slots exhausted |
-| 4 | medium | `crates/filemar-platform/src/instance.rs:73` | Named pipe squatting by another user on a terminal server |
-| 5 | medium | `crates/filemar-platform/src/linux/desktop_entry.rs:168` | Field codes expanded inside quoted `Exec` arguments: shell injection through file names |
+| 1 | medium | `crates/filemar-platform/src/windows/local_socket.rs:42` | Pipe read timeouts do nothing on Windows: hangs at startup and exit, slots exhausted |
+| 2 | medium | `crates/filemar-platform/src/instance.rs:73` | Named pipe squatting by another user on a terminal server |
+| 3 | medium | `crates/filemar-platform/src/linux/desktop_entry.rs:168` | Field codes expanded inside quoted `Exec` arguments: shell injection through file names |
 
 ---
 
 ## 1. Core: file operations, archives, undo, settings, update (`crates/filemar-core`)
 
-1. **medium-high – `archive/extract.rs:87-101`, `safe_join` at `:260`.** The "nothing is written through a link this
-   archive brings" guard compares paths exactly (case-sensitive), and `safe_join` accepts components that end in a dot.
-   On Windows, an archive with the symlink `d -> …\Startup` plus the file `D/evil.exe` or `d./evil.exe` passes the
-   check, and the file lands in the link target. **Fix:** compare with `PathCase::path_key`; reject trailing `.` or
-   space on Windows; or refuse entries whose ancestor is a symlink on disk.
-2. **medium – `undo/revert.rs:315-325`.** Undoing a cross-volume move whose item was renamed by "keep both"
-   (`x (2).txt`), when the original folder meanwhile holds an unrelated `x (2).txt`: a file is silently skipped, a
-   folder is merged into the unrelated one. Then the unrelated item is renamed to `x.txt`, and redo records success.
-   **Fix:** require `outcome.moved` to contain the item before the final rename, or copy straight to the original name.
-3. **medium – `archive/extract.rs:283-297`.** With overwrite on, `write_from` truncates the existing file in place and
-   deletes it on any read error (cancel, CRC failure). It also opens through an existing symlink at the destination
-   (`config -> ~/.bashrc`) and writes outside the target folder. The hard-link path (`:152-153`) removes the old file
-   before the link can fail. **Fix:** write to a `create_new` temp sibling and rename on success, as
-   `transfer_copy::replace` does; remove a symlink at the destination instead of following it.
-<!-- 1.4 is fixed (see Status); the comment keeps the next item numbered 5. -->
+<!-- 1.1 to 1.4 are fixed (see Status); the comment keeps the next item numbered 5. -->
 
 5. **medium – `update/mod.rs:99-163` (used by `crates/filemar/src/update/check.rs:92-102`).** The signed manifest does
    not name its target OS/arch. Someone who can write to a user-configured update share can serve a validly signed
@@ -353,9 +346,9 @@ The working tree bumps the version from 0.1.2 to 0.1.4 in `Cargo.toml`/`Cargo.lo
 
 ## Suggested order
 
-1. Data loss and crashes: 6.4 (stale indices), 1.3 (extract overwrite), 2.2 (terminal resize), 8.2 (lost tabs).
-2. Security: 1.1 (archive link bypass), 4.1 (`Exec` injection), 3.1 and 3.2 (Windows pipes), 1.5 (update target),
+1. Data loss and crashes: 6.4 (stale indices), 2.2 (terminal resize), 8.2 (lost tabs).
+2. Security: 4.1 (`Exec` injection), 3.1 and 3.2 (Windows pipes), 1.5 (update target),
    4.9 (thumbnailer sandbox).
-3. Wrong results: 9.2 and 9.3 (tab groups), 5.2 and 5.3, 6.3–6.5, 7.2–7.5, 8.4, 8.5, 1.2.
+3. Wrong results: 9.2 and 9.3 (tab groups), 5.2 and 5.3, 6.3–6.5, 7.2–7.5, 8.4, 8.5.
 4. Release process: section 10 and 4.3, 4.6, 4.8, 4.13.
 5. The remaining low items, including the i18n rule violations (5.6, 5.7, 7.7).
