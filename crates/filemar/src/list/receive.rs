@@ -32,8 +32,8 @@ pub(super) enum Async {
     Changes(PathBuf, Vec<Change>),
     /// Search hits (of this load generation) that no longer exist.
     ResultsGone(u64, Vec<u32>),
-    /// Media facts of items (load generation, (item, facts)).
-    Media(u64, Vec<(u32, filemar_core::media::MediaInfo)>),
+    /// Media facts of items (what the indices mean, (item, facts)).
+    Media(super::media::MediaKey, Vec<(u32, filemar_core::media::MediaInfo)>),
     /// Total size of a folder item.
     FolderSize(super::folder_sizes::FolderSize),
     /// The landscape's subfolder scan (load generation, tree).
@@ -103,7 +103,7 @@ impl FileList {
             Async::Changes(..) => {}
             Async::ResultsGone(generation, gone) => self.remove_results(generation, &gone),
             Async::FolderSize(size) => self.set_folder_size(size),
-            Async::Media(generation, read) => self.set_media(generation, read),
+            Async::Media(key, read) => self.set_media(key, read),
             Async::Scape(generation, tree) => self.set_scape_tree(generation, tree),
             Async::Tags(read) => self.receive_tags(read, cx),
         }

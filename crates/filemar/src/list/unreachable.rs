@@ -10,8 +10,8 @@ use gpui::Context;
 /// The unreachable items of This PC, by item index.
 #[derive(Default)]
 pub(super) struct Unreachable {
-    /// (network snapshot version, load generation, item count) the list was built for.
-    key: (u64, u64, usize),
+    /// (network snapshot version, load generation, index epoch, item count) the list was built for.
+    key: (u64, u64, u64, usize),
     items: Vec<u32>,
 }
 
@@ -23,7 +23,7 @@ impl FileList {
             return;
         }
         let snapshot = Shared::get(cx).network.snapshot();
-        let key = (snapshot.version, self.load_generation, self.listing.len());
+        let key = (snapshot.version, self.load_generation, self.index_epoch, self.listing.len());
         if self.unreachable.key == key {
             return;
         }

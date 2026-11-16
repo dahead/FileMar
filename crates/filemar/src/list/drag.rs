@@ -15,8 +15,8 @@ use std::time::Instant;
 /// The cut items of the shown folder, by item index.
 #[derive(Default)]
 pub(super) struct CutItems {
-    /// (cut version, load generation, item count) the set was built for.
-    key: (u64, u64, usize),
+    /// (cut version, load generation, index epoch, item count) the set was built for.
+    key: (u64, u64, u64, usize),
     pub(super) items: HashSet<u32>,
 }
 
@@ -28,7 +28,7 @@ impl FileList {
     pub(super) fn sync_cut(&mut self, cx: &Context<Self>) {
         let cut = cx.try_global::<CutMark>();
         let version = cut.map_or(0, |c| c.version);
-        let key = (version, self.load_generation, self.listing.len());
+        let key = (version, self.load_generation, self.index_epoch, self.listing.len());
         if self.cut.key == key {
             return;
         }
