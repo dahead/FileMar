@@ -31,8 +31,10 @@ pub(super) enum Msg {
 pub(super) enum PageMsg {
     /// Running or final size of the shown folder's contents.
     Contents(FolderSize, bool),
-    HashProgress(u64),
-    Hash(Result<String, String>),
+    /// Bytes hashed so far by hash run `.0` of the page.
+    HashProgress(u64, u64),
+    /// The result of hash run `.0` (an empty error: cancelled).
+    Hash(u64, Result<String, String>),
     /// Owner, permissions, version and signature.
     Details(FileDetails),
     /// Where a symbolic link or junction points.
@@ -66,6 +68,8 @@ pub(super) struct Page {
     /// A drive's capacity and free space (drives are not counted file by file).
     pub space: Option<DiskSpace>,
     pub hash: Hash,
+    /// Counts the hash runs: only the newest run's messages are taken (an older, cancelled one may still report).
+    hash_run: u64,
     pub compare: Option<(Entity<TextInput>, Subscription)>,
     /// The item's tags as stored (`None`: none, or not read yet).
     pub tags: Option<String>,
@@ -167,14 +171,15 @@ impl Properties {
                 let Some(page) = self.page.as_mut().filter(|_| generation == self.generation) else { return };
                 match msg {
                     PageMsg::Contents(size, done) => page.contents = Some((size, done)),
-                    PageMsg::HashProgress(done) => {
+                    PageMsg::HashProgress(run, _) | PageMsg::Hash(run, _) if run != page.hash_run => return,
+                    PageMsg::HashProgress(_, done) => {
                         if let Hash::Running(progress, _) = &mut page.hash {
                             *progress = done;
                         }
                     }
-                    PageMsg::Hash(Ok(hex)) => page.hash = Hash::Done(hex),
-                    PageMsg::Hash(Err(e)) if e.is_empty() => page.hash = Hash::Idle,
-                    PageMsg::Hash(Err(e)) => page.hash = Hash::Failed(e),
+                    PageMsg::Hash(_, Ok(hex)) => page.hash = Hash::Done(hex),
+                    PageMsg::Hash(_, Err(e)) if e.is_empty() => page.hash = Hash::Idle,
+                    PageMsg::Hash(_, Err(e)) => page.hash = Hash::Failed(e),
                     PageMsg::Details(details) => page.details = Some(details),
                     PageMsg::LinkTarget(target) => page.link_target = Some(target),
                     PageMsg::TypeName(name) => page.type_name = Some(name),
@@ -219,6 +224,7 @@ impl Properties {
                 contents: None,
                 space: None,
                 hash: Hash::Idle,
+                hash_run: 0,
                 compare: None,
                 tags: None,
                 control,
@@ -266,10 +272,15 @@ impl Properties {
 
     pub(super) fn start_hash(&mut self, cx: &mut Context<Self>) {
         let Some(page) = &mut self.page else { return };
+        // A run still going is stopped, so it neither reads on unseen nor reports into the new one.
+        if let Hash::Running(_, control) = &page.hash {
+            control.cancel();
+        }
+        page.hash_run += 1;
         let control = Control::new();
         page.hash = Hash::Running(0, control.clone());
-        let (tx, path, algorithm, generation) =
-            (self.tx.clone(), self.paths[page.index].clone(), self.hash_algorithm, self.generation);
+        let (tx, path, algorithm, generation, run) =
+            (self.tx.clone(), self.paths[page.index].clone(), self.hash_algorithm, self.generation, page.hash_run);
         spawn_worker("file-hash", move || {
             let mut last = Instant::now();
             let send = |msg| {
@@ -278,7 +289,7 @@ impl Properties {
             let result = filemar_core::hash::file_hash(&path, algorithm, &control, &mut |done| {
                 if last.elapsed() >= Duration::from_millis(100) {
                     last = Instant::now();
-                    send(PageMsg::HashProgress(done));
+                    send(PageMsg::HashProgress(run, done));
                 }
             })
             .map_err(|e| {
@@ -288,7 +299,7 @@ impl Properties {
                     filemar_core::tf!("common.cannot_read_file", e)
                 }
             });
-            send(PageMsg::Hash(result));
+            send(PageMsg::Hash(run, result));
         });
         cx.notify();
     }
@@ -301,9 +312,6 @@ impl Properties {
         self.hash_algorithm = algorithm;
         crate::prefs::rows::update_settings(cx, |s| s.hash_algorithm = algorithm);
         let Some(page) = &mut self.page else { return };
-        if let Hash::Running(_, control) = &page.hash {
-            control.cancel();
-        }
         if !matches!(page.hash, Hash::Idle) {
             page.compare = None;
             self.start_hash(cx);
