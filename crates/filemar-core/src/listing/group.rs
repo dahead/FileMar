@@ -5,7 +5,7 @@
 
 use super::Listing;
 use crate::tr_mark;
-use chrono::{Datelike, Local, NaiveDate, TimeZone};
+use chrono::{Datelike, NaiveDate};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -65,11 +65,7 @@ const SIZE_GROUPS: [(u64, &str); 7] = [
 
 /// Start (Unix seconds, local time) of each date group but "A long time ago", newest first.
 fn date_starts(today: NaiveDate) -> [i64; 7] {
-    let midnight = |d: NaiveDate| {
-        d.and_hms_opt(0, 0, 0)
-            .and_then(|t| Local.from_local_datetime(&t).earliest())
-            .map_or(i64::MIN, |t| t.timestamp())
-    };
+    let midnight = |d: NaiveDate| crate::datetime::local_day_start(d).unwrap_or(i64::MIN);
     let monday = today - chrono::Days::new(today.weekday().num_days_from_monday().into());
     let month = today.with_day(1).unwrap_or(today);
     let last_month = (month - chrono::Days::new(1)).with_day(1).unwrap_or(month);

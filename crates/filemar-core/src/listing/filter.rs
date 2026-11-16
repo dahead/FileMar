@@ -2,7 +2,7 @@
 //! all AND-combined. The order of the input index vector is kept.
 
 use super::Listing;
-use chrono::{Datelike, Local, NaiveDate, TimeZone};
+use chrono::{Datelike, Local, NaiveDate};
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
@@ -19,7 +19,8 @@ pub enum TextFilter {
 impl TextFilter {
     /// `None` for an empty filter (everything matches).
     pub fn new(text: &str) -> Option<Self> {
-        let lower = text.trim().to_lowercase();
+        // Per character, as the listing lowercases names (`str::to_lowercase` would turn a final Σ into ς).
+        let lower: String = text.trim().chars().flat_map(char::to_lowercase).collect();
         if lower.is_empty() {
             None
         } else if lower.contains(['*', '?']) {
@@ -71,16 +72,17 @@ pub fn wildcard_match(pattern: &[u8], text: &[u8]) -> bool {
     let (mut p, mut t) = (0, 0);
     let (mut star, mut mark) = (usize::MAX, 0);
     while t < text.len() {
-        if p < pattern.len() && pattern[p] == b'?' {
+        // `*` first: a name may contain `*` itself (legal on Linux), which must not end the wildcard.
+        if p < pattern.len() && pattern[p] == b'*' {
+            star = p;
+            mark = t;
+            p += 1;
+        } else if p < pattern.len() && pattern[p] == b'?' {
             p += 1;
             t += char_len(text[t]);
         } else if p < pattern.len() && pattern[p] == text[t] {
             p += 1;
             t += 1;
-        } else if p < pattern.len() && pattern[p] == b'*' {
-            star = p;
-            mark = t;
-            p += 1;
         } else if star != usize::MAX {
             p = star + 1;
             mark += char_len(text[mark]);
@@ -138,8 +140,7 @@ impl Age {
             Age::ThisMonth => today.with_day(1)?,
             Age::ThisYear => today.with_ordinal(1)?,
         };
-        let midnight = start.and_hms_opt(0, 0, 0)?;
-        Local.from_local_datetime(&midnight).earliest().map(|t| t.timestamp())
+        crate::datetime::local_day_start(start)
     }
 }
 

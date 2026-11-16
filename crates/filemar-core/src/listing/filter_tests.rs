@@ -1,5 +1,6 @@
 use super::*;
 use crate::listing::{ATTR_DIRECTORY, ItemMeta};
+use chrono::TimeZone;
 
 #[test]
 fn wildcards() {
@@ -9,6 +10,16 @@ fn wildcards() {
     assert!(wildcard_match("gr??e.txt".as_bytes(), "grüße.txt".as_bytes()), "? matches one character");
     assert!(!wildcard_match(b"a?", b"a"));
     assert!(wildcard_match(b"*", b""));
+    assert!(wildcard_match(b"a*", b"a*b"), "a * in the name does not end the wildcard");
+    assert!(wildcard_match(b"*b", b"a*b"));
+}
+
+#[test]
+fn greek_capitals_match_names_lowercased_per_character() {
+    // The listing lowercases per character: "ΟΔΟΣ" is stored as "οδοσ", not "οδος".
+    let mut l = Listing::default();
+    l.push_str("ΟΔΟΣ.txt", ItemMeta::default());
+    assert!(TextFilter::new("ΟΔΟΣ").unwrap().matches(l.lower(0)));
 }
 
 #[test]

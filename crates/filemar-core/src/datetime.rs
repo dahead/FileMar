@@ -6,7 +6,7 @@
 use crate::i18n::{Language, t};
 use crate::tr_mark;
 use chrono::format::{Fixed, Item, StrftimeItems};
-use chrono::{DateTime, Datelike, Local, TimeZone, Timelike};
+use chrono::{DateTime, Datelike, Local, NaiveDate, TimeDelta, TimeZone, Timelike};
 use serde::{Deserialize, Serialize};
 use std::fmt::Write;
 use std::sync::{Arc, RwLock};
@@ -249,6 +249,21 @@ pub fn current() -> Arc<DateFormat> {
     CURRENT.read().ok().and_then(|c| c.clone()).unwrap_or_default()
 }
 
+/// Start of `day` in `tz` (Unix seconds): local midnight, or where the clocks jump forward at 00:00 (Chile,
+/// Paraguay, Cuba, Lebanon, Egypt) and midnight does not exist, the first valid local time after it.
+pub fn day_start<Tz: TimeZone>(tz: &Tz, day: NaiveDate) -> Option<i64> {
+    let midnight = day.and_hms_opt(0, 0, 0)?;
+    // Offsets and their changes are whole quarter hours; a gap never spans a whole day.
+    (0..24 * 4)
+        .find_map(|q| tz.from_local_datetime(&(midnight + TimeDelta::minutes(15 * q))).earliest())
+        .map(|t| t.timestamp())
+}
+
+/// [`day_start`] in the local time zone.
+pub fn local_day_start(day: NaiveDate) -> Option<i64> {
+    day_start(&Local, day)
+}
+
 /// The current Unix time in seconds.
 pub fn now() -> i64 {
     Local::now().timestamp()
@@ -257,6 +272,51 @@ pub fn now() -> i64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use chrono::{FixedOffset, LocalResult, NaiveDateTime};
+
+    /// UTC-4 until the clocks go from 00:00 to 01:00 on 2026-09-06, then UTC-3 (like Chile).
+    #[derive(Clone)]
+    struct GapAtMidnight;
+
+    const GAP_DAY: (i32, u32, u32) = (2026, 9, 6);
+
+    fn gap_day() -> NaiveDate {
+        NaiveDate::from_ymd_opt(GAP_DAY.0, GAP_DAY.1, GAP_DAY.2).unwrap()
+    }
+
+    fn west(hours: i32) -> FixedOffset {
+        FixedOffset::west_opt(hours * 3600).unwrap()
+    }
+
+    impl TimeZone for GapAtMidnight {
+        type Offset = FixedOffset;
+        fn from_offset(_: &FixedOffset) -> Self {
+            GapAtMidnight
+        }
+        fn offset_from_local_date(&self, _: &NaiveDate) -> LocalResult<FixedOffset> {
+            LocalResult::Single(west(3))
+        }
+        fn offset_from_local_datetime(&self, t: &NaiveDateTime) -> LocalResult<FixedOffset> {
+            if t.date() == gap_day() && t.hour() == 0 {
+                return LocalResult::None;
+            }
+            LocalResult::Single(if t.date() < gap_day() { west(4) } else { west(3) })
+        }
+        fn offset_from_utc_date(&self, _: &NaiveDate) -> FixedOffset {
+            west(3)
+        }
+        fn offset_from_utc_datetime(&self, _: &NaiveDateTime) -> FixedOffset {
+            west(3)
+        }
+    }
+
+    #[test]
+    fn a_day_without_midnight_starts_at_its_first_valid_time() {
+        let one_am = DateTime::parse_from_rfc3339("2026-09-06T01:00:00-03:00").unwrap().timestamp();
+        assert_eq!(day_start(&GapAtMidnight, gap_day()), Some(one_am));
+        let before = DateTime::parse_from_rfc3339("2026-09-05T00:00:00-04:00").unwrap().timestamp();
+        assert_eq!(day_start(&GapAtMidnight, gap_day().pred_opt().unwrap()), Some(before));
+    }
 
     fn at(y: i32, mo: u32, d: u32, h: u32, mi: u32, s: u32) -> i64 {
         Local.with_ymd_and_hms(y, mo, d, h, mi, s).single().map(|t| t.timestamp()).unwrap_or_default()
