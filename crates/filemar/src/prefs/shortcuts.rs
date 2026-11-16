@@ -90,6 +90,18 @@ fn assign(cx: &mut App, cmd: Cmd, shortcut: Option<KeyboardShortcut>) {
     });
 }
 
+/// Puts `cmd` back to its default shortcut. When another command uses that shortcut now, it is a conflict, as when
+/// recording it: the user takes it over or keeps it, never two commands on one shortcut.
+fn reset(editor: &mut Editor, cx: &mut App, cmd: Cmd) {
+    editor.refused = None;
+    editor.conflict = None;
+    let default = Command::get(cmd).default_shortcut;
+    match default.and_then(|shortcut| keymap::rival(cmd, shortcut).map(|other| (shortcut, other.id))) {
+        Some((shortcut, other)) => editor.conflict = Some(Conflict { cmd, shortcut, other }),
+        None => assign(cx, cmd, default),
+    }
+}
+
 /// Keys that type text when pressed without Ctrl/Alt (type-ahead in the list, text fields).
 fn is_typing_key(key: Key) -> bool {
     let name = key.name();
@@ -178,11 +190,13 @@ fn row(
             Some(s) => tf!("prefs.reset_to", keymap::label(s)),
             None => t("prefs.reset_no_shortcut").to_owned(),
         };
-        let id = key.clone();
         line = line.child(
             small_button(SharedString::from(format!("reset-{key}")), "↺", true, p)
                 .tooltip(Tooltip::text(tip))
-                .on_click(move |_, _, cx| update_settings(cx, |s| _ = s.shortcuts.remove(&id))),
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    reset(&mut this.shortcuts, cx, cmd);
+                    cx.notify();
+                })),
         );
     }
     r.add(line);
