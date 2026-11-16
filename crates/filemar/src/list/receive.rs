@@ -82,7 +82,7 @@ impl FileList {
                     self.refresh(cx);
                     self.reselect = Some(vec![new.clone()]);
                 }
-                cx.emit(ListEvent::Undo(UndoEntry::Rename { folder, pairs: vec![(old, new)] }));
+                cx.emit(ListEvent::Undo(UndoEntry::Rename { folder, pairs: vec![(old.into(), new.into())] }));
             }
             Async::Created(name) => {
                 self.refresh(cx);

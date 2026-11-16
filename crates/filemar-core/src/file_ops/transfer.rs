@@ -8,7 +8,7 @@ use super::{Conflict, FileIdentity, OpContext, OpKind, OpOutcome, OpRequest, Pha
 use crate::control::Control;
 use crate::dir_reader::meta_from_std;
 use crate::i18n::t;
-use crate::naming::{unique_name, unique_os_name};
+use crate::naming::unique_name;
 use std::fs::{self, Metadata};
 use std::io;
 use std::path::{Path, PathBuf};
@@ -117,7 +117,7 @@ impl<'a> Transfer<'a> {
                 self.done_uncopied(Some(i), Totals::default); // moving into its own folder does nothing
                 return;
             }
-            let dest = unique_os_name(target, &name.to_owned(), meta.is_dir(), " - Copy");
+            let dest = unique_name(target, name, meta.is_dir(), " - Copy");
             if self.copy_tree(src, &dest, &meta) || dest.symlink_metadata().is_ok() {
                 self.outcome.created.push(dest);
             }
@@ -134,7 +134,7 @@ impl<'a> Transfer<'a> {
             return self.outcome.error(src, t("ops.target_folder_not_found"));
         };
         if case.path_key(src) == case.path_key(dest) {
-            let dest = unique_os_name(folder, &name.to_owned(), meta.is_dir(), " - Copy");
+            let dest = unique_name(folder, name, meta.is_dir(), " - Copy");
             if self.copy_tree(src, &dest, &meta) || dest.symlink_metadata().is_ok() {
                 self.outcome.created.push(dest);
             }
@@ -238,8 +238,8 @@ impl<'a> Transfer<'a> {
             Resolution::Skip => self.done_uncopied(top, || Totals { bytes: meta.len(), items: 1 }),
             Resolution::Replace => self.file(src, dest, meta, Some(&dest_meta)),
             Resolution::KeepBoth => {
-                let name = dest.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                let free = unique_name(dest.parent().unwrap_or(dest), &name, false, "");
+                let name = dest.file_name().unwrap_or_default();
+                let free = unique_name(dest.parent().unwrap_or(dest), name, false, "");
                 self.file(src, &free, meta, None);
                 if !self.moving && free.symlink_metadata().is_ok() {
                     self.outcome.created.push(free);

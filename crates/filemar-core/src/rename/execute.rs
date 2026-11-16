@@ -2,24 +2,26 @@
 //! that is also a source name first goes to a temporary name, then to its target.
 
 use crate::paths::PathCase;
+use std::ffi::{OsStr, OsString};
 use std::path::Path;
 
+/// Names are OS names: a name that is not valid Unicode (Linux) is renamed byte for byte, never by a lossy copy.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct RenameResult {
     /// Renames that happened (old, new): the undo entry.
-    pub done: Vec<(String, String)>,
+    pub done: Vec<(OsString, OsString)>,
     /// (name, message) per failed rename.
-    pub errors: Vec<(String, String)>,
+    pub errors: Vec<(OsString, String)>,
 }
 
 /// Renames `pairs` (old name, new name) inside `folder`. Never overwrites an existing file.
-pub fn execute(folder: &Path, pairs: &[(String, String)], case: PathCase) -> RenameResult {
+pub fn execute(folder: &Path, pairs: &[(OsString, OsString)], case: PathCase) -> RenameResult {
     let mut result = RenameResult::default();
-    let is_source = |name: &str| pairs.iter().any(|(old, _)| case.eq(old, name));
-    let mut parked: Vec<(String, String, String)> = Vec::new(); // (old, temp, new)
+    let is_source = |name: &OsStr| pairs.iter().any(|(old, _)| case.os_eq(old, name));
+    let mut parked: Vec<(OsString, OsString, OsString)> = Vec::new(); // (old, temp, new)
     for (old, new) in pairs.iter().filter(|(old, new)| old != new) {
         if is_source(new) {
-            let temp = format!("~filemar-rename-{}", crate::ids::new_id());
+            let temp = OsString::from(format!("~filemar-rename-{}", crate::ids::new_id()));
             match rename(folder, old, &temp) {
                 Ok(()) => parked.push((old.clone(), temp, new.clone())),
                 Err(e) => result.errors.push((old.clone(), e)),
@@ -37,7 +39,7 @@ pub fn execute(folder: &Path, pairs: &[(String, String)], case: PathCase) -> Ren
             Err(e) => {
                 // Put it back under its old name if that is still free.
                 if let Err(back) = rename(folder, &temp, &old) {
-                    result.errors.push((old.clone(), crate::tf!("rename.left_as", e, temp, back)));
+                    result.errors.push((old.clone(), crate::tf!("rename.left_as", e, temp.to_string_lossy(), back)));
                 } else {
                     result.errors.push((old, e));
                 }
@@ -47,11 +49,14 @@ pub fn execute(folder: &Path, pairs: &[(String, String)], case: PathCase) -> Ren
     result
 }
 
-fn rename(folder: &Path, from: &str, to: &str) -> Result<(), String> {
+fn rename(folder: &Path, from: &OsStr, to: &OsStr) -> Result<(), String> {
     let (src, dst) = (folder.join(from), folder.join(to));
     // std::fs::rename replaces existing files on Linux; refuse instead.
     if dst.symlink_metadata().is_ok() {
-        if is_case_alias(folder, from, to) {
+        // Only Unicode names differ by letter case alone.
+        if let (Some(from), Some(to)) = (from.to_str(), to.to_str())
+            && is_case_alias(folder, from, to)
+        {
             return rename_case(folder, from, to).map_err(|e| e.to_string());
         }
         return Err(crate::i18n::t("common.already_exists").into());
@@ -84,7 +89,7 @@ mod tests {
     use super::*;
     use std::fs;
 
-    fn pair(a: &str, b: &str) -> (String, String) {
+    fn pair(a: &str, b: &str) -> (OsString, OsString) {
         (a.into(), b.into())
     }
 
@@ -118,7 +123,7 @@ mod tests {
         fs::write(d.join("taken"), "t").unwrap();
         let r = execute(d, &[pair("photo.JPG", "photo.jpg"), pair("x", "taken")], PathCase::Insensitive);
         assert_eq!(r.done, [pair("photo.JPG", "photo.jpg")]);
-        assert_eq!(r.errors, [("x".to_owned(), "Already exists".to_owned())]);
+        assert_eq!(r.errors, [("x".into(), "Already exists".to_owned())]);
         assert_eq!(fs::read_to_string(d.join("taken")).unwrap(), "t");
         let names: Vec<_> = fs::read_dir(d).unwrap().map(|e| e.unwrap().file_name()).collect();
         assert!(names.iter().any(|n| n == "photo.jpg"));

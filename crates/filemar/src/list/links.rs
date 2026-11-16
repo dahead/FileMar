@@ -80,9 +80,9 @@ impl FileList {
             for target in targets {
                 let name = target.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
                 let link: PathBuf = if lnk {
-                    unique_name(&dir, &filemar_core::tf!("common.shortcut_lnk", name), false, "")
+                    unique_name(&dir, filemar_core::tf!("common.shortcut_lnk", name), false, "")
                 } else {
-                    unique_name(&dir, &filemar_core::tf!("common.link_to", name), target.is_dir(), "")
+                    unique_name(&dir, filemar_core::tf!("common.link_to", name), target.is_dir(), "")
                 };
                 if let Err(e) = platform.create_link(&target, &link) {
                     return send(Async::Error(filemar_core::tf!("common.cannot_create_shortcut", name, e)));

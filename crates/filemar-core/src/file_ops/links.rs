@@ -3,6 +3,7 @@
 
 use super::{JobResult, OpOutcome, Phase, Progress};
 use crate::naming::unique_name;
+use std::ffi::OsString;
 use std::io;
 use std::path::{Path, PathBuf};
 
@@ -10,7 +11,7 @@ use std::path::{Path, PathBuf};
 #[derive(Debug, Default)]
 pub struct LinkOutcome {
     pub created: Vec<PathBuf>,
-    pub errors: Vec<(String, String)>,
+    pub errors: Vec<(OsString, String)>,
 }
 
 /// Creates a symbolic link to every source in `target`, named `names[i]` (the source's name where `names` has none);
@@ -24,8 +25,8 @@ pub fn create_links(
 ) -> LinkOutcome {
     let mut out = LinkOutcome::default();
     for (i, source) in sources.iter().enumerate() {
-        let own = source.file_name().map(|n| n.to_string_lossy().into_owned());
-        let Some(name) = names.get(i).filter(|n| !n.is_empty()).cloned().or(own) else { continue };
+        let given = names.get(i).filter(|n| !n.is_empty()).map(OsString::from);
+        let Some(name) = given.or_else(|| source.file_name().map(ToOwned::to_owned)) else { continue };
         let is_dir = source.is_dir();
         let link = unique_name(target, &name, is_dir, "");
         match symlink(source, &link) {

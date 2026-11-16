@@ -190,8 +190,12 @@ impl BatchRename {
         if self.running || self.changes() == 0 {
             return;
         }
-        let pairs: Vec<(String, String)> =
-            self.previews.iter().filter(|r| r.is_change()).map(|r| (r.old.clone(), r.new.clone())).collect();
+        let pairs: Vec<(std::ffi::OsString, std::ffi::OsString)> = self
+            .previews
+            .iter()
+            .filter(|r| r.is_change())
+            .map(|r| (r.old.clone().into(), r.new.clone().into()))
+            .collect();
         let (tx, rx) = futures::channel::oneshot::channel();
         let folder = self.folder.clone();
         let case = self.platform.path_case();

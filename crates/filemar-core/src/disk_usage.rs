@@ -5,6 +5,7 @@
 use crate::control::{Cancelled, Control};
 use crate::dir_reader::DirReader;
 use crate::listing::{ATTR_DIRECTORY, ATTR_REPARSE};
+use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -23,6 +24,8 @@ pub enum NodeKind {
 #[derive(Clone, Debug)]
 pub struct Node {
     pub name: String,
+    /// The name on disk where `name` is not it (a name that is not valid Unicode, shown with replacement characters).
+    pub raw: Option<Box<OsStr>>,
     pub kind: NodeKind,
     /// Bytes of the node and everything below it.
     pub size: u64,
@@ -46,7 +49,7 @@ impl UsageTree {
         let mut parts = Vec::new();
         while i != 0 {
             let node = &self.nodes[i as usize];
-            parts.push(node.name.as_str());
+            parts.push(node.raw.as_deref().unwrap_or(OsStr::new(&node.name)));
             i = node.parent;
         }
         let mut path = self.root.clone();
@@ -73,6 +76,7 @@ pub fn scan(
     let mut tree = UsageTree { root: root.to_path_buf(), nodes: Vec::new() };
     tree.nodes.push(Node {
         name: String::new(),
+        raw: None,
         kind: NodeKind::Folder,
         size: 0,
         files: 0,
@@ -83,7 +87,7 @@ pub fn scan(
     let mut stack: Vec<(u32, PathBuf)> = vec![(0, root.to_path_buf())];
     let mut totals = ScanProgress::default();
     let mut last = Instant::now();
-    let mut files: Vec<(String, u64)> = Vec::new();
+    let mut files: Vec<(OsString, u64)> = Vec::new();
     // Files with several names (hard links) seen so far: a later name adds no bytes.
     let mut linked: std::collections::HashSet<u64> = std::collections::HashSet::new();
     while let Some((index, dir)) = stack.pop() {
@@ -98,7 +102,7 @@ pub fn scan(
                 // Links only where the platform enters them (cloud folders), never another file system.
                 let plain = meta.attrs & ATTR_REPARSE == 0 && volumes.mount_points.is_empty();
                 if plain || volumes.enters(reader, &dir.join(name), meta.attrs) {
-                    folders.push(name.to_string_lossy().into_owned());
+                    folders.push(name.to_owned());
                 }
                 return;
             }
@@ -107,30 +111,26 @@ pub fn scan(
             totals.files += 1;
             totals.bytes += size;
             if files.len() < FILES_PER_FOLDER {
-                files.push((name.to_string_lossy().into_owned(), size));
+                files.push((name.to_owned(), size));
                 return;
             }
             let (min_at, min) = files.iter().enumerate().map(|(i, f)| (i, f.1)).min_by_key(|f| f.1).unwrap_or((0, 0));
             // The smallest of the kept files and the new one: the smaller goes to the "smaller files".
-            let dropped = if size > min {
-                std::mem::replace(&mut files[min_at], (name.to_string_lossy().into_owned(), size)).1
-            } else {
-                size
-            };
+            let dropped =
+                if size > min { std::mem::replace(&mut files[min_at], (name.to_owned(), size)).1 } else { size };
             rest_size += dropped;
             rest_files += 1;
         });
         for (name, size) in files.drain(..) {
-            let child = push(
-                &mut tree,
-                index,
-                Node { name, kind: NodeKind::File, size, files: 1, parent: index, children: Vec::new() },
-            );
+            let (name, raw) = node_name(name);
+            let node = Node { name, raw, kind: NodeKind::File, size, files: 1, parent: index, children: Vec::new() };
+            let child = push(&mut tree, index, node);
             add_up(&mut tree, child);
         }
         if rest_files > 0 {
             let node = Node {
                 name: String::new(),
+                raw: None,
                 kind: NodeKind::SmallerFiles,
                 size: rest_size,
                 files: rest_files,
@@ -142,7 +142,9 @@ pub fn scan(
         }
         for name in folders {
             let path = dir.join(&name);
-            let node = Node { name, kind: NodeKind::Folder, size: 0, files: 0, parent: index, children: Vec::new() };
+            let (name, raw) = node_name(name);
+            let node =
+                Node { name, raw, kind: NodeKind::Folder, size: 0, files: 0, parent: index, children: Vec::new() };
             let child = push(&mut tree, index, node);
             stack.push((child, path));
         }
@@ -158,6 +160,14 @@ pub fn scan(
         tree.nodes[i].children = children;
     }
     Ok(tree)
+}
+
+/// The shown name of an item and, for a name that is not valid Unicode, the name on disk (kept for its path).
+fn node_name(name: OsString) -> (String, Option<Box<OsStr>>) {
+    match name.into_string() {
+        Ok(name) => (name, None),
+        Err(raw) => (raw.to_string_lossy().into_owned(), Some(raw.into_boxed_os_str())),
+    }
 }
 
 fn push(tree: &mut UsageTree, parent: u32, node: Node) -> u32 {
@@ -292,5 +302,20 @@ mod tests {
         assert_eq!(smaller.map(|n| (n.size, n.files)), Some((small, 3)));
         let big = tree.nodes.iter().position(|n| n.name == "big").unwrap() as u32;
         assert_eq!(tree.path(big), d.join("a/b/big"));
+    }
+
+    /// A folder whose name is not valid Unicode was entered by its lossy name and counted as empty.
+    #[cfg(unix)]
+    #[test]
+    fn a_name_that_is_not_unicode_is_scanned() {
+        use std::os::unix::ffi::OsStrExt;
+        let dir = tempfile::tempdir().unwrap();
+        let odd = dir.path().join(OsStr::from_bytes(b"bad\xff"));
+        fs::create_dir(&odd).unwrap();
+        fs::write(odd.join(OsStr::from_bytes(b"f\xfe")), [0u8; 10]).unwrap();
+        let tree = scan(dir.path(), &StdDirReader, &Control::new(), &mut |_| {}).unwrap();
+        assert_eq!(tree.nodes[0].size, 10);
+        let file = tree.nodes.iter().position(|n| n.kind == NodeKind::File).unwrap() as u32;
+        assert_eq!(tree.path(file), odd.join(OsStr::from_bytes(b"f\xfe")));
     }
 }

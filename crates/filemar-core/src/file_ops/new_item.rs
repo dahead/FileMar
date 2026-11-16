@@ -11,9 +11,9 @@ use std::path::{Path, PathBuf};
 /// that was created.
 pub fn create_item(path: &Path, folder: bool, content: &[u8], conflict: ConflictPolicy) -> io::Result<PathBuf> {
     let parent = path.parent().filter(|p| !p.as_os_str().is_empty()).ok_or_else(|| io::Error::other("no folder"))?;
-    let name = path.file_name().ok_or_else(|| io::Error::other("no name"))?.to_string_lossy().into_owned();
+    let name = path.file_name().ok_or_else(|| io::Error::other("no name"))?;
     let path = match conflict {
-        ConflictPolicy::Fixed(Resolution::KeepBoth) => unique_name(parent, &name, folder, ""),
+        ConflictPolicy::Fixed(Resolution::KeepBoth) => unique_name(parent, name, folder, ""),
         _ => path.to_path_buf(),
     };
     if folder {

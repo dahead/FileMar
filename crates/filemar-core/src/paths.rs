@@ -2,6 +2,7 @@
 //! says which rule applies ([`PathCase`]), so core code stays free of `#[cfg(target_os)]`.
 
 use std::borrow::Cow;
+use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -26,6 +27,14 @@ impl PathCase {
         match self {
             PathCase::Sensitive => a == b,
             PathCase::Insensitive => a.len() == b.len() && a.eq_ignore_ascii_case(b) || self.key(a) == self.key(b),
+        }
+    }
+
+    /// [`PathCase::eq`] for OS names; a name that is not valid Unicode only equals itself.
+    pub fn os_eq(self, a: &OsStr, b: &OsStr) -> bool {
+        match (a.to_str(), b.to_str()) {
+            (Some(a), Some(b)) => self.eq(a, b),
+            _ => a == b,
         }
     }
 

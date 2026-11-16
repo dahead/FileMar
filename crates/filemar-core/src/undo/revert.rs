@@ -8,6 +8,7 @@ use crate::file_ops::{self, Files, FixedDecision, OpContext, Progress, Resolutio
 use crate::folder_colors::FolderColors;
 use crate::paths::PathCase;
 use crate::tags::TagStore;
+use std::ffi::OsString;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -107,8 +108,9 @@ impl Env<'_> {
         }
     }
 
-    fn rename(&mut self, folder: &Path, pairs: &[(String, String)]) -> UndoEntry {
-        let reversed: Vec<(String, String)> = pairs.iter().rev().map(|(old, new)| (new.clone(), old.clone())).collect();
+    fn rename(&mut self, folder: &Path, pairs: &[(OsString, OsString)]) -> UndoEntry {
+        let reversed: Vec<(OsString, OsString)> =
+            pairs.iter().rev().map(|(old, new)| (new.clone(), old.clone())).collect();
         let result = crate::rename::execute(folder, &reversed, self.case);
         self.errors.extend(result.errors.into_iter().map(|(name, e)| (folder.join(name), e)));
         if let Some(colors) = self.colors.as_deref_mut() {

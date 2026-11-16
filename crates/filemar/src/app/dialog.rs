@@ -269,7 +269,9 @@ impl Root {
             self.record_undo(entry, cx);
         }
         let message = match result.errors.first() {
-            Some((name, e)) => (filemar_core::tf!("app.not_renamed", result.errors.len(), name, e), true),
+            Some((name, e)) => {
+                (filemar_core::tf!("app.not_renamed", result.errors.len(), name.to_string_lossy(), e), true)
+            }
             None => (filemar_core::tf!("app.items_renamed", result.done.len()), false),
         };
         if let Some(list) = self.active_list() {

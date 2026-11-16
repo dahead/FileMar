@@ -6,6 +6,7 @@ use super::execute;
 use crate::file_ops::{JobResult, OpOutcome, Phase, Progress};
 use crate::paths::PathCase;
 use crate::undo::UndoEntry;
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 /// Renames every `(source, target)` pair. A target is a new name or a full path in the source's own folder.
@@ -14,7 +15,7 @@ pub fn execute_many(pairs: &[(PathBuf, PathBuf)], case: PathCase) -> (Option<Und
     let same = |a: &Path, b: &Path| case.path_key(a) == case.path_key(b);
     let mut errors = Vec::new();
     // (folder, its pairs), in the order the folders first appear.
-    let mut groups: Vec<(PathBuf, Vec<(String, String)>)> = Vec::new();
+    let mut groups: Vec<(PathBuf, Vec<(OsString, OsString)>)> = Vec::new();
     for (source, target) in pairs {
         let (Some(folder), Some(old)) = (source.parent(), source.file_name()) else {
             errors.push((source.clone(), crate::i18n::t("common.not_found").into()));
@@ -25,7 +26,7 @@ pub fn execute_many(pairs: &[(PathBuf, PathBuf)], case: PathCase) -> (Option<Und
             errors.push((source.clone(), crate::i18n::t("rename.rename_must_stay_items").into()));
             continue;
         };
-        let pair = (old.to_string_lossy().into_owned(), new.to_string_lossy().into_owned());
+        let pair = (old.to_owned(), new.to_owned());
         match groups.iter_mut().find(|(f, _)| same(f, folder)) {
             Some((_, group)) => group.push(pair),
             None => groups.push((folder.to_path_buf(), vec![pair])),
@@ -107,7 +108,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         fs::write(dir.path().join("a"), "").unwrap();
         let result = rename_many_job(&[(dir.path().join("a"), "b".into())], PathCase::Sensitive, &Progress::default());
-        let pairs = vec![("a".to_owned(), "b".to_owned())];
+        let pairs = vec![("a".into(), "b".into())];
         assert_eq!(result.undo, Some(UndoEntry::Rename { folder: dir.path().to_path_buf(), pairs }));
     }
 }

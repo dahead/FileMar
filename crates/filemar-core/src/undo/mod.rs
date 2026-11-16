@@ -8,6 +8,7 @@ pub use revert::{Reverted, Stores, undo};
 
 use crate::file_ops::attrs::AttrChange;
 use crate::file_ops::{OpKind, OpOutcome};
+use std::ffi::OsString;
 use std::path::PathBuf;
 
 pub const MAX_UNDO: usize = 50;
@@ -15,7 +16,7 @@ pub const MAX_UNDO: usize = 50;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum UndoEntry {
     /// Renames inside one folder (single or batch): (old name, new name).
-    Rename { folder: PathBuf, pairs: Vec<(String, String)> },
+    Rename { folder: PathBuf, pairs: Vec<(OsString, OsString)> },
     /// (from, to) of moved items.
     Move { pairs: Vec<(PathBuf, PathBuf)> },
     /// Items created by copy, new folder, links, extract or compress; undo moves them to the trash.

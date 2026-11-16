@@ -1,7 +1,7 @@
 //! File name rules: splitting into stem and extension, unique names ("name (2).ext", "name - Copy.ext")
 //! and validity checks. The platform layer chooses the [`NameRules`].
 
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 
 /// Splits a file name into stem and extension (with the dot). Folders and names whose only dot is the
@@ -18,27 +18,40 @@ pub fn split_name(name: &str, is_dir: bool) -> (&str, &str) {
 
 /// First free name in `dir` for `name`: the name itself, else `stem{suffix}ext`, then `stem{suffix} (2)ext`, ...
 /// With `suffix = ""` this gives "name (2).ext"; with " - Copy" it gives "name - Copy.ext", "name - Copy (2).ext".
-pub fn unique_name(dir: &Path, name: &str, is_dir: bool, suffix: &str) -> PathBuf {
+/// The name may be an OS name that is not valid Unicode (Linux); it is kept byte for byte.
+pub fn unique_name(dir: &Path, name: impl AsRef<OsStr>, is_dir: bool, suffix: &str) -> PathBuf {
+    let name = name.as_ref();
     let candidate = dir.join(name);
     if suffix.is_empty() && !exists(&candidate) {
         return candidate;
     }
-    let (stem, ext) = split_name(name, is_dir);
-    let first = dir.join(format!("{stem}{suffix}{ext}"));
+    let (stem, ext) = split_os_name(name, is_dir);
+    let join = |number: &str| {
+        let mut joined = OsString::with_capacity(name.len() + suffix.len() + number.len());
+        joined.push(stem);
+        joined.push(suffix);
+        joined.push(number);
+        joined.push(ext);
+        dir.join(joined)
+    };
+    let first = join("");
     if !suffix.is_empty() && !exists(&first) {
         return first;
     }
-    (2u32..)
-        .map(|n| dir.join(format!("{stem}{suffix} ({n}){ext}")))
-        .find(|p| !exists(p))
-        .expect("an unused name exists")
+    (2u32..).map(|n| join(&format!(" ({n})"))).find(|p| !exists(p)).expect("an unused name exists")
 }
 
-/// Like [`unique_name`] but for an OS name that may not be valid Unicode (kept lossy only then).
-pub fn unique_os_name(dir: &Path, name: &OsString, is_dir: bool, suffix: &str) -> PathBuf {
-    match name.to_str() {
-        Some(s) => unique_name(dir, s, is_dir, suffix),
-        None => unique_name(dir, &name.to_string_lossy(), is_dir, suffix),
+/// [`split_name`] for an OS name: split at its last ASCII dot, which is a dot whatever the rest of the name is.
+fn split_os_name(name: &OsStr, is_dir: bool) -> (&OsStr, &OsStr) {
+    let bytes = name.as_encoded_bytes();
+    match bytes.iter().rposition(|&b| b == b'.') {
+        Some(p) if p > 0 && !is_dir => {
+            let (stem, ext) = bytes.split_at(p);
+            // SAFETY: both halves come from `name` and are split right before an ASCII character, which the
+            // contract of `from_encoded_bytes_unchecked` allows.
+            unsafe { (OsStr::from_encoded_bytes_unchecked(stem), OsStr::from_encoded_bytes_unchecked(ext)) }
+        }
+        _ => (name, OsStr::new("")),
     }
 }
 
@@ -170,6 +183,19 @@ mod tests {
         assert_eq!(unique_name(d, "a.txt", false, " - Copy"), d.join("a - Copy.txt"));
         std::fs::write(d.join("a - Copy.txt"), "").unwrap();
         assert_eq!(unique_name(d, "a.txt", false, " - Copy"), d.join("a - Copy (2).txt"));
+    }
+
+    /// "Keep both" turned a name that is not valid Unicode into a lossy copy (another name than the source's).
+    #[cfg(unix)]
+    #[test]
+    fn a_name_that_is_not_unicode_keeps_its_bytes() {
+        use std::os::unix::ffi::OsStrExt;
+        let dir = tempfile::tempdir().unwrap();
+        let d = dir.path();
+        let name = OsStr::from_bytes(b"caf\xe9.txt");
+        std::fs::write(d.join(name), "").unwrap();
+        assert_eq!(unique_name(d, name, false, ""), d.join(OsStr::from_bytes(b"caf\xe9 (2).txt")));
+        assert_eq!(unique_name(d, name, false, " - Copy"), d.join(OsStr::from_bytes(b"caf\xe9 - Copy.txt")));
     }
 
     #[test]

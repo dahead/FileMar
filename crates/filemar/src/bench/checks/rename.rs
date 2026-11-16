@@ -138,10 +138,10 @@ pub fn steps() -> Vec<StepFn<State>> {
             for (name, text) in [("a.txt", "A"), ("b.txt", "B"), ("case.txt", "C")] {
                 let _ = std::fs::write(dir.join(name), text);
             }
-            let pairs: Vec<(String, String)> =
+            let pairs: Vec<(std::ffi::OsString, std::ffi::OsString)> =
                 [("a.txt", "b.txt"), ("b.txt", "a.txt"), ("case.txt", "CASE.txt"), ("dir1", "Dir2")]
                     .iter()
-                    .map(|(a, b)| (a.to_string(), b.to_string()))
+                    .map(|(a, b)| (a.into(), b.into()))
                     .collect();
             let case = e.shared().platform.path_case();
             let result = rename::execute(&dir, &pairs, case);
@@ -156,7 +156,7 @@ pub fn steps() -> Vec<StepFn<State>> {
             e.check("Swap a <-> b, a case-only and a folder rename", ok, format!("{listed:?} {:?}", result.errors));
             let temp = listed.iter().any(|n| n.starts_with("~filemar-rename-"));
             e.check("No temporary names left", !temp, "");
-            let back: Vec<(String, String)> = result.done.iter().map(|(a, b)| (b.clone(), a.clone())).collect();
+            let back: Vec<_> = result.done.iter().map(|(a, b)| (b.clone(), a.clone())).collect();
             let undone = rename::execute(&dir, &back, case);
             let listed = names(&dir);
             let ok = undone.errors.is_empty()
