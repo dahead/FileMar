@@ -180,9 +180,10 @@ impl Backup {
         });
     }
 
-    /// A file dialog or a worker finished.
-    pub fn done(&mut self, done: Done, cx: &mut Context<SettingsDialog>) {
+    /// A file dialog or a worker finished. Returns true when settings were imported.
+    pub fn done(&mut self, done: Done, cx: &mut Context<SettingsDialog>) -> bool {
         self.running = false;
+        let imported = matches!(done, Done::Imported(..));
         self.message = match done {
             Done::Exported(path) => Some((tf!("prefs.saved", path.display()), false)),
             Done::Read(settings, path, dropped) => {
@@ -200,6 +201,7 @@ impl Backup {
             Done::Failed(e) => Some((tf!("common.did_not_work", e), true)),
             Done::Canceled => None,
         };
+        imported
     }
 }
 

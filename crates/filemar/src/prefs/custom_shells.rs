@@ -35,6 +35,11 @@ pub struct CustomShellsPage {
 }
 
 impl CustomShellsPage {
+    /// Drops the text fields (the settings were replaced); they are made again when shown.
+    pub fn forget_fields(&mut self) {
+        self.fields = None;
+    }
+
     fn fields(&mut self, shells: &[CustomShell], window: &mut Window, cx: &mut Context<SettingsDialog>) {
         if self.fields.as_ref().is_some_and(|(n, ..)| *n == shells.len()) {
             return;

@@ -247,6 +247,19 @@ impl SettingsDialog {
         }
     }
 
+    /// Imported settings replaced the current ones: typed changes still waiting would overwrite them, and fields made
+    /// from the old values would show those; both go (the fields are made again from the imported values).
+    fn forget_edits(&mut self) {
+        self.typed.clear();
+        self.typed_flush = None;
+        self.date_pattern = None;
+        self.update_url = None;
+        self.sliders = None;
+        self.custom.forget_fields();
+        self.custom_shells.forget_fields();
+        self.folder_apps.forget_fields();
+    }
+
     /// What renames and deletes tags in the files of this window.
     pub fn set_tag_host(&mut self, host: Rc<dyn tags::TagHost>) {
         self.tag_host = Some(host);
@@ -256,7 +269,11 @@ impl SettingsDialog {
         match msg {
             Msg::Autostart(result) => self.autostart.answer(result),
             Msg::DefaultFm(result) => self.default_fm.answer(result),
-            Msg::Backup(done) => self.backup.done(done, cx),
+            Msg::Backup(done) => {
+                if self.backup.done(done, cx) {
+                    self.forget_edits();
+                }
+            }
             Msg::Favorites(done) => self.favorites.done(done, cx),
             Msg::FolderPrograms(found) => self.folder_apps.found(found),
         }

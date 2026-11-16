@@ -52,6 +52,13 @@ pub struct CustomPage {
 }
 
 impl CustomPage {
+    /// Drops the text fields and closes the details (the settings were replaced).
+    pub fn forget_fields(&mut self) {
+        self.fields = None;
+        self.expanded = None;
+        self.deleted = None;
+    }
+
     /// The text fields of command `i` (created when its details open).
     fn fields(
         &mut self,

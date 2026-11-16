@@ -40,6 +40,11 @@ pub struct FolderAppsPage {
 }
 
 impl FolderAppsPage {
+    /// Drops the text fields (the settings were replaced); they are made again when shown.
+    pub fn forget_fields(&mut self) {
+        self.fields = None;
+    }
+
     /// The worker's answer.
     pub fn found(&mut self, programs: Vec<FolderProgram>) {
         self.found = Some(programs);
