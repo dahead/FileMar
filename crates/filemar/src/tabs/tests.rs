@@ -253,3 +253,35 @@ fn new_tab_starts_in_the_default_view_but_a_duplicate_does_not() {
     super::menu::apply(&mut tabs, super::menu::TabCmd::Duplicate(id), &mut Vec::new());
     assert_eq!((tabs.tabs[5].default_view, tabs.tabs[2].default_view), (true, false));
 }
+
+/// A detached drag of `ids` released outside the window.
+fn release_detached(tabs: &mut Tabs, ids: Vec<u64>) -> Option<super::drag::DragEnd> {
+    let pending = super::drag::Pending {
+        ids,
+        group: None,
+        origin: gpui::point(0.0, 0.0),
+        grab: gpui::point(0.0, 0.0),
+        width: 100.0,
+        shown_before: None,
+    };
+    let mut drag = super::drag::Drag::start(pending, gpui::point(0.0, -500.0));
+    drag.detached = true;
+    tabs.bar.drag = Some(drag);
+    tabs.release_drag()
+}
+
+#[test]
+fn a_dragged_tab_that_closed_does_not_count_as_dragged_out() {
+    use super::drag::DragEnd;
+    let mut tabs = sample();
+    let ids: Vec<u64> = tabs.tabs.iter().map(|t| t.id).collect();
+    // a1, a2 and b1 are dragged; a1 closes during the drag: plain stays, so the window does not merge.
+    tabs.close_many(&ids[..1]);
+    match release_detached(&mut tabs, ids[..3].to_vec()) {
+        Some(DragEnd::Detach { ids: moved, .. }) => assert_eq!(moved, ids[1..3]),
+        _ => panic!("expected a detach of the tabs still open"),
+    }
+    let rest: Vec<u64> = tabs.tabs.iter().map(|t| t.id).collect();
+    assert!(matches!(release_detached(&mut tabs, rest), Some(DragEnd::MergeWindow(_))));
+    assert!(matches!(release_detached(&mut tabs, ids[..1].to_vec()), Some(DragEnd::InBar)));
+}

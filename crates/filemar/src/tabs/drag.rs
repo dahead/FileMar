@@ -102,10 +102,16 @@ impl Tabs {
     pub fn release_drag(&mut self) -> Option<DragEnd> {
         let drag = self.bar.drag.take()?;
         if drag.detached {
-            if drag.ids.len() >= self.tabs.len() {
+            // Dragged tabs that closed meanwhile (another window's command) are left out: only the tabs still here
+            // decide whether the whole window was dragged out.
+            let ids: Vec<u64> = drag.ids.iter().copied().filter(|&id| self.position_of(id).is_some()).collect();
+            if ids.is_empty() {
+                return Some(DragEnd::InBar);
+            }
+            if ids.len() >= self.tabs.len() {
                 return Some(DragEnd::MergeWindow(drag.pointer));
             }
-            return Some(DragEnd::Detach { ids: drag.ids, pointer: drag.pointer });
+            return Some(DragEnd::Detach { ids, pointer: drag.pointer });
         }
         drop_in_bar(self, &drag);
         Some(DragEnd::InBar)
