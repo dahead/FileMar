@@ -304,3 +304,19 @@ fn the_portable_copy_keeps_the_read_only_flag() {
     assert!(out.errors.is_empty(), "{}", out.errors_text());
     assert!(fs::metadata(dst.join("a.txt")).unwrap().permissions().readonly());
 }
+
+/// Undoing a move after "keep both" moves `x (2).txt` back to `x.txt`: straight to that name, so an unrelated
+/// `x (2).txt` in the original folder is neither merged nor renamed.
+#[test]
+fn move_as_goes_straight_to_the_new_name() {
+    let (_d, src, dst) = setup();
+    fs::write(dst.join("a (2).txt"), "unrelated").unwrap();
+    fs::rename(src.join("a.txt"), src.join("a (2).txt")).unwrap();
+    let pairs = [(src.join("a (2).txt"), dst.join("a.txt")), (src.join("dir"), dst.join("folder"))];
+    let out = move_as(&pairs, &ctx(Resolution::Skip), &Control::new(), &Progress::default());
+    assert!(out.errors.is_empty(), "{}", out.errors_text());
+    assert_eq!(read(&dst.join("a.txt")), "A");
+    assert_eq!(read(&dst.join("a (2).txt")), "unrelated");
+    assert_eq!(read(&dst.join("folder/sub/c.txt")), "C");
+    assert_eq!(out.moved, pairs);
+}

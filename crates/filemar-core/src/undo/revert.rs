@@ -4,7 +4,7 @@
 use super::UndoEntry;
 use crate::control::Control;
 use crate::file_ops::attrs::Attributes;
-use crate::file_ops::{self, Files, FixedDecision, OpContext, OpKind, OpRequest, Progress, Resolution, Trash};
+use crate::file_ops::{self, Files, FixedDecision, OpContext, Progress, Resolution, Trash};
 use crate::folder_colors::FolderColors;
 use crate::paths::PathCase;
 use crate::tags::TagStore;
@@ -165,15 +165,18 @@ fn move_back(
         Err(e) if e.kind() == io::ErrorKind::CrossesDevices => {}
         other => return other,
     }
+    // Straight to the original name (its current one may be a "keep both" name such as `x (2).txt`, and an
+    // unrelated item of that name may meanwhile sit in the original folder).
     let conflicts = Arc::new(FixedDecision(Resolution::Skip));
     let ctx = OpContext { case, trash: trash.clone(), files: files.clone(), conflicts };
-    let request =
-        OpRequest { kind: OpKind::Move, sources: vec![current.to_path_buf()], target: Some(parent.to_path_buf()) };
-    let outcome = file_ops::run(&request, &ctx, &Control::new(), &Progress::default());
+    let pair = [(current.to_path_buf(), original.to_path_buf())];
+    let outcome = file_ops::move_as(&pair, &ctx, &Control::new(), &Progress::default());
     if let Some(e) = outcome.errors.first() {
         return Err(io::Error::other(e.message.clone()));
     }
-    // The item kept its current name; restore the original one (e.g. after "keep both").
-    let landed = parent.join(current.file_name().unwrap_or_default());
-    if landed != original { std::fs::rename(landed, original) } else { Ok(()) }
+    // Skipped: the original name was taken meanwhile.
+    if !outcome.moved.iter().any(|(src, _)| src == current) {
+        return Err(io::Error::new(io::ErrorKind::AlreadyExists, crate::i18n::t("ops.original_name_taken")));
+    }
+    Ok(())
 }

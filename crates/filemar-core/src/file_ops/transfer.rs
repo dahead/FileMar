@@ -39,12 +39,28 @@ pub fn run(
 /// source's own folder). Conflicts, folder merging and the into-itself rule are as for a copy; a destination equal to
 /// its source gets a free " - Copy" name. The destination's folder must exist.
 pub fn copy_as(pairs: &[(PathBuf, PathBuf)], ctx: &OpContext, control: &Control, progress: &Progress) -> OpOutcome {
+    transfer_as(false, pairs, ctx, control, progress)
+}
+
+/// Moves every `(source, destination)` pair to its new full path, by the rules of [`copy_as`] (rename first, copy +
+/// delete across volumes).
+pub fn move_as(pairs: &[(PathBuf, PathBuf)], ctx: &OpContext, control: &Control, progress: &Progress) -> OpOutcome {
+    transfer_as(true, pairs, ctx, control, progress)
+}
+
+fn transfer_as(
+    moving: bool,
+    pairs: &[(PathBuf, PathBuf)],
+    ctx: &OpContext,
+    control: &Control,
+    progress: &Progress,
+) -> OpOutcome {
     let mut outcome = OpOutcome::default();
     let sources: Vec<&Path> = pairs.iter().map(|(s, _)| s.as_path()).collect();
     progress.set_totals(0, 0);
     progress.set_phase(Phase::Running);
     counted(&sources, control, progress, |counts| {
-        let mut transfer = Transfer::new(false, ctx, control, progress, &mut outcome, counts);
+        let mut transfer = Transfer::new(moving, ctx, control, progress, &mut outcome, counts);
         for (i, (src, dest)) in pairs.iter().enumerate() {
             if control.checkpoint().is_err() {
                 break;
