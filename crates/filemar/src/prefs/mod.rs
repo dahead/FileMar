@@ -38,7 +38,12 @@ use std::rc::Rc;
 pub enum Page {
     General,
     Appearance,
+    /// Items, search, the programs that open folders.
     Files,
+    /// The default view, icon size, scrolling, sorting, the details view's columns, the date format.
+    View,
+    /// The panes and the navigation pane's sections.
+    Layout,
     /// The favorites of the navigation pane ("Manage …" in the section's header menu).
     Favorites,
     /// The tag list (also "Edit tags…" and the Tags section's "Manage …").
@@ -53,10 +58,12 @@ pub enum Page {
 }
 
 impl Page {
-    const ALL: [Page; 12] = [
+    const ALL: [Page; 14] = [
         Page::General,
         Page::Appearance,
         Page::Files,
+        Page::View,
+        Page::Layout,
         Page::Favorites,
         Page::Tags,
         Page::Windows,
@@ -73,6 +80,8 @@ impl Page {
             Page::General => tr_mark!("prefs.general"),
             Page::Appearance => tr_mark!("prefs.appearance"),
             Page::Files => tr_mark!("prefs.files_folders"),
+            Page::View => tr_mark!("common.view"),
+            Page::Layout => tr_mark!("prefs.layout"),
             Page::Favorites => tr_mark!("common.favorites"),
             Page::Tags => tr_mark!("common.tags"),
             Page::Shell => tr_mark!("common.shell"),

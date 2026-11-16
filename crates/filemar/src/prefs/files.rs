@@ -1,4 +1,5 @@
-//! The Files and folders page (items, view, sliders, sort, columns, panes) and the Shell page.
+//! The Files and folders page (items, search box), the View page (view, sliders, sort, columns), the panes of the
+//! Layout page and the Shell page.
 
 use super::SettingsDialog;
 use super::rows::{Rows, update_settings};
@@ -6,14 +7,14 @@ use crate::commands::{Cmd, Command};
 use crate::shared::Shared;
 use crate::theme::metrics as m;
 use crate::widgets::slider::{Slider, SliderEvent};
-use crate::widgets::{button, checkbox};
+use crate::widgets::{Tooltip, button, checkbox};
 use filemar_core::i18n::t;
 use filemar_core::listing::sort::SortKey;
 use filemar_core::settings::{Column, Settings, ViewMode};
 use filemar_core::{tf, tr_mark};
 use gpui::{
     AppContext as _, Context, Entity, ParentElement as _, StatefulInteractiveElement as _, Styled as _, Subscription,
-    Window, div, px, relative,
+    div, px, relative,
 };
 
 /// The two sliders of the page; they save when released (not on every step of a drag).
@@ -43,21 +44,10 @@ impl Sliders {
     }
 }
 
-pub fn files(
-    r: &mut Rows,
-    s: &Settings,
-    d: &mut SettingsDialog,
-    _window: &mut Window,
-    cx: &mut Context<SettingsDialog>,
-) {
+/// The Files and folders page: deleting, the operation cards, the search box. Hidden items and thumbnails are
+/// switched where they show (View menu, command bar, shortcut, palette), not here.
+pub fn files(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
     r.section(t("prefs.items"));
-    r.toggle(Command::get(Cmd::HiddenItems).text(), "", s.show_hidden, |s, v| s.show_hidden = v);
-    r.toggle(
-        Command::get(Cmd::ShowThumbnails).text(),
-        t("prefs.pictures_videos_show_preview"),
-        s.show_thumbnails,
-        |s, v| s.show_thumbnails = v,
-    );
     r.toggle(
         t("prefs.confirm_delete_permanently"),
         t("prefs.trash_never_asks"),
@@ -74,7 +64,10 @@ pub fn files(
     });
     let places = [(false, t("prefs.current_tab")), (true, t("common.new_tab"))];
     r.choice(t("prefs.show_search_results_in"), "", s.search_new_tab, &places, |s, v| s.search_new_tab = v, cx);
+}
 
+/// The View page: the default view, icon size and scrolling, sorting, the details view's columns.
+pub fn view(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, cx: &mut Context<SettingsDialog>) {
     r.section(t("common.view"));
     let views = [
         ViewMode::Details,
@@ -118,6 +111,8 @@ pub fn files(
     if r.visible(&[label, help]) {
         r.setting(label, help, lines);
     }
+
+    r.section(t("prefs.sorting"));
     let keys = [
         SortKey::Name,
         SortKey::Modified,
@@ -136,26 +131,36 @@ pub fn files(
     ];
     r.choice(t("prefs.sort_direction"), "", s.sort.descending, &directions, |s, v| s.sort.descending = v, cx);
 
+    columns(r, s);
+}
+
+/// The details view's columns: a check box each, one block per kind (the file's own, dates, media, cloud). Name is
+/// always shown: checked and dimmed.
+fn columns(r: &mut Rows, s: &Settings) {
     r.section(t("prefs.columns_details_view"));
-    let columns: Vec<Column> = Column::ALL.into_iter().filter(|&c| c != Column::Name).collect();
-    let labels: Vec<&str> = columns.iter().map(|&c| column_label(c)).collect();
+    let labels: Vec<&str> = Column::ALL.iter().map(|&c| column_label(c)).collect();
     let status = t("prefs.status_shown_only_cloud");
     let mut texts = labels.clone();
     texts.push(status);
-    if r.visible(&texts) {
-        let p = r.p;
-        // One block per kind of column (the file's own, media, cloud), each starting on a new row.
-        let mut groups = div().flex().flex_col().gap_y(px(m::SETTINGS_SPACE_S));
-        let mut grid = div().flex().flex_wrap().gap_y(px(m::SETTINGS_SPACE_S));
-        let mut group = columns.first().map_or(0, |c| c.group());
-        for (&column, label) in columns.iter().zip(labels) {
-            if column.group() != group {
-                group = column.group();
-                groups =
-                    groups.child(std::mem::replace(&mut grid, div().flex().flex_wrap().gap_y(px(m::SETTINGS_SPACE_S))));
-            }
-            let on = s.columns.contains(&column);
-            let check = checkbox(("column", column as usize), on, label, p).on_click(move |_, _, cx| {
+    if !r.visible(&texts) {
+        return;
+    }
+    let p = r.p;
+    let new_grid = || div().flex().flex_wrap().gap_y(px(m::SETTINGS_SPACE_S));
+    let mut groups = div().flex().flex_col().gap_y(px(m::SETTINGS_SPACE_S));
+    let mut grid = new_grid();
+    let mut group = Column::ALL[0].group();
+    for (&column, label) in Column::ALL.iter().zip(labels) {
+        if column.group() != group {
+            group = column.group();
+            groups = groups.child(std::mem::replace(&mut grid, new_grid()));
+        }
+        let on = s.columns.contains(&column);
+        let check = checkbox(("column", column as usize), on || column == Column::Name, label, p);
+        let check = if column == Column::Name {
+            check.passive().opacity(0.5).tooltip(Tooltip::text(t("prefs.name_always_shown")))
+        } else {
+            check.on_click(move |_, _, cx| {
                 update_settings(cx, |s| {
                     if on {
                         s.columns.retain(|&c| c != column);
@@ -163,14 +168,17 @@ pub fn files(
                         s.columns.push(column);
                     }
                 })
-            });
-            grid = grid.child(div().w(relative(1.0 / 3.0)).child(check));
-        }
-        r.add(groups.child(grid));
-        r.help(status);
-        r.end_row();
+            })
+        };
+        grid = grid.child(div().w(relative(1.0 / 3.0)).child(check));
     }
+    r.add(groups.child(grid));
+    r.help(status);
+    r.end_row();
+}
 
+/// The Layout page's panes (the navigation pane's sections follow).
+pub fn panes(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
     r.section(t("prefs.panes"));
     r.toggle(Command::get(Cmd::Sidebar).text(), "", s.show_sidebar, |s, v| s.show_sidebar = v);
     r.toggle(Command::get(Cmd::PreviewPane).text(), "", s.show_preview, |s, v| s.show_preview = v);

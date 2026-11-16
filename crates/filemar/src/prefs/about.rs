@@ -31,7 +31,9 @@ pub fn rows(r: &mut Rows, renderer: &str, cx: &mut Context<SettingsDialog>) {
         [(t("prefs.version"), version), (t("prefs.platform"), platform.name()), (t("prefs.renderer"), renderer)]
     {
         if r.visible(&[label, value]) {
-            r.setting(label, "", div().font_weight(FontWeight::SEMIBOLD).child(value.to_owned()));
+            // Half of the row each, so a long value (the renderer) wraps instead of squeezing the label.
+            let value = div().flex_1().min_w_0().text_right().font_weight(FontWeight::SEMIBOLD).child(value.to_owned());
+            r.setting(label, "", value);
         }
     }
     r.section(t("prefs.settings_folder"));

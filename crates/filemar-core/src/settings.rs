@@ -55,14 +55,14 @@ pub enum Column {
 impl Column {
     pub const ALL: [Column; 12] = [
         Column::Name,
-        Column::Modified,
         Column::Type,
         Column::Size,
+        Column::Attributes,
+        Column::Tags,
+        Column::Modified,
         Column::Created,
         Column::Accessed,
         Column::Changed,
-        Column::Attributes,
-        Column::Tags,
         Column::Dimensions,
         Column::Duration,
         Column::Status,
@@ -70,24 +70,21 @@ impl Column {
     pub const DEFAULT: [Column; 5] = [Column::Name, Column::Modified, Column::Type, Column::Size, Column::Status];
 
     /// The kind of column, by which menus and the settings group them in [`Column::ALL`]'s order: 0 the file's own
-    /// columns (names, dates, size, attributes; the search columns too), 1 media (read from the file's contents),
-    /// 2 the cloud sync state.
+    /// columns (name, type, size, attributes, tags; the search columns too), 1 the dates, 2 media (read from the
+    /// file's contents), 3 the cloud sync state.
     pub fn group(self) -> u8 {
         match self {
             Column::Name
-            | Column::Modified
             | Column::Type
             | Column::Size
-            | Column::Created
-            | Column::Accessed
-            | Column::Changed
             | Column::Attributes
+            | Column::Tags
             | Column::Folder
             | Column::Match
-            | Column::Compare
-            | Column::Tags => 0,
-            Column::Dimensions | Column::Duration => 1,
-            Column::Status => 2,
+            | Column::Compare => 0,
+            Column::Modified | Column::Created | Column::Accessed | Column::Changed => 1,
+            Column::Dimensions | Column::Duration => 2,
+            Column::Status => 3,
         }
     }
 

@@ -31,6 +31,8 @@ fn paint(p: &mut Pen, page: Page) {
             p.outline(&[(-7.0, -5.5), (-2.5, -5.5), (-0.5, -3.5), (7.0, -3.5), (7.0, 6.0), (-7.0, 6.0)]);
             p.line((-7.0, -1.0), (7.0, -1.0));
         }
+        Page::View => glyphs::paint(p, Glyph::View, false),
+        Page::Layout => glyphs::paint(p, Glyph::NavPane, false),
         Page::Favorites => glyphs::paint(p, Glyph::Star, false),
         Page::Tags => {
             // A tag: a label pointing left with its hole.

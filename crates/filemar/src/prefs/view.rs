@@ -171,9 +171,15 @@ impl SettingsDialog {
             Page::General => pages::general(r, s, self, cx),
             Page::Appearance => pages::appearance(r, s, cx),
             Page::Files => {
-                files::files(r, s, self, window, cx);
+                files::files(r, s, cx);
                 folder_apps::rows(self, r, s, window, cx);
+            }
+            Page::View => {
+                files::view(r, s, self, cx);
                 dates::rows(r, s, self, window, cx);
+            }
+            Page::Layout => {
+                files::panes(r, s, cx);
                 sections::sections(r, s);
             }
             Page::Favorites => favorites::favorites(self, r, s, cx),
@@ -199,7 +205,7 @@ impl SettingsDialog {
             Page::About => {
                 about::rows(r, &self.renderer, cx);
                 let tx = self.tx.clone();
-                self.backup.rows(r, s, tx, window, cx);
+                self.backup.rows(r, s, tx, cx);
             }
         }
     }

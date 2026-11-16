@@ -1,48 +1,49 @@
-//! "Back up settings" (about page): export the settings to a file and replace them with an exported file. Reading
-//! and writing run on a worker; the result shows below the buttons. Nothing is replaced without a question: an
-//! existing export file, and the current settings (a copy of them is kept next to `settings.toml`).
+//! "Back up settings" (about page): export the settings to a file and replace them with an exported file. The file
+//! is chosen in the system's file dialog (which itself asks before overwriting an existing file); reading and writing
+//! run on a worker and the result shows below the buttons. The current settings are replaced only after a question,
+//! and a copy of them is kept next to `settings.toml`.
 
 use super::rows::Rows;
 use super::{Msg, SettingsDialog};
 use crate::shared::Shared;
 use crate::theme::metrics as m;
-use crate::widgets::controls::{error_color, help_text};
-use crate::widgets::{InputEvent, TextInput, button, primary_button, text_field};
+use crate::widgets::controls::{disabled_button, error_color, help_text};
+use crate::widgets::{button, primary_button};
 use filemar_core::i18n::t;
 use filemar_core::settings::Settings;
 use filemar_core::tf;
 use futures::channel::mpsc::UnboundedSender;
 use gpui::{
-    AppContext as _, BorrowAppContext as _, Context, Entity, ParentElement as _, StatefulInteractiveElement as _,
-    Styled as _, Subscription, Window, div, px,
+    BorrowAppContext as _, Context, ParentElement as _, PathPromptOptions, StatefulInteractiveElement as _,
+    Styled as _, div, px,
 };
 use std::path::PathBuf;
 
 /// The copy of the settings an import replaces, in the config folder.
 const BEFORE_IMPORT: &str = "settings.before-import.toml";
 
+/// The file name the export dialog suggests.
+const EXPORT_NAME: &str = "filemar-settings.toml";
+
 pub enum Done {
     Exported(PathBuf),
-    /// The export file exists already.
-    Exists(PathBuf),
     /// The file was read: its settings and the values this version could not read.
     Read(Box<Settings>, PathBuf, Vec<String>),
     /// The current settings are saved as the second path; the first one's settings replace them.
     Imported(Box<Settings>, PathBuf, PathBuf),
     Failed(String),
+    /// The file dialog was closed without a choice.
+    Canceled,
 }
 
-/// What waits for the user's answer.
-enum Question {
-    Overwrite(PathBuf),
-    Replace(Box<Settings>, PathBuf, Vec<String>),
-}
+/// An import that waits for the user's answer: the file's settings, the file, the values that could not be read.
+struct Replace(Box<Settings>, PathBuf, Vec<String>);
 
 #[derive(Default)]
 pub struct Backup {
-    path: Option<(Entity<TextInput>, Subscription)>,
+    /// A file dialog or a worker is busy.
     running: bool,
-    question: Option<Question>,
+    question: Option<Replace>,
     /// The last result: text and whether it is an error.
     message: Option<(String, bool)>,
 }
@@ -53,85 +54,48 @@ impl Backup {
         r: &mut Rows,
         settings: &Settings,
         tx: UnboundedSender<Msg>,
-        window: &mut Window,
         cx: &mut Context<SettingsDialog>,
     ) {
         r.section(t("prefs.back_up_settings"));
         let help = t("prefs.exports_theme_shortcuts_favorites");
-        if !r.visible(&[t("prefs.back_up_settings"), t("prefs.export"), t("prefs.import"), help]) {
+        let (export_label, import_label) = (t("prefs.export_dialog"), t("prefs.import_dialog"));
+        if !r.visible(&[t("prefs.back_up_settings"), export_label, import_label, help]) {
             return;
         }
         let p = r.p;
-        let field = self.path_field(window, cx);
         r.add(help_text(help, p));
-        let (export_tx, import_tx) = (tx.clone(), tx.clone());
-        let (export_field, import_field) = (field.clone(), field.clone());
-        let export = button("export", t("prefs.export"), p);
-        let import = button("import", t("prefs.import"), p);
-        let (export, import) = if self.running || self.question.is_some() {
-            (
-                crate::widgets::controls::disabled_button("export", t("prefs.export"), p),
-                crate::widgets::controls::disabled_button("import", t("prefs.import"), p),
-            )
+        let line = div().flex().items_center().gap(px(m::SETTINGS_SPACE_M));
+        let line = if self.running || self.question.is_some() {
+            line.child(disabled_button("export", export_label, p)).child(disabled_button("import", import_label, p))
         } else {
-            let settings = settings.clone();
-            (
-                export.on_click(cx.listener(move |this, _, _, cx| {
-                    let path = target(export_field.read(cx).text());
-                    this.backup.start_export(path, false, settings.clone(), export_tx.clone());
-                    cx.notify();
-                })),
-                import.on_click(cx.listener(move |this, _, _, cx| {
-                    let path = target(import_field.read(cx).text());
-                    let case = Shared::get(cx).platform.path_case();
-                    this.backup.running = true;
-                    this.backup.message = None;
-                    let tx = import_tx.clone();
-                    crate::dialogs::spawn_worker("settings-import", move || {
-                        let done = match Settings::import(&path, case) {
-                            Ok((settings, dropped)) => Done::Read(Box::new(settings), path, dropped),
-                            Err(e) => Done::Failed(e),
-                        };
-                        let _ = tx.unbounded_send(Msg::Backup(done));
-                    });
-                    cx.notify();
-                })),
-            )
+            let (settings, export_tx, import_tx) = (settings.clone(), tx.clone(), tx.clone());
+            line.child(button("export", export_label, p).on_click(cx.listener(move |this, _, _, cx| {
+                this.backup.export(settings.clone(), export_tx.clone(), cx);
+            })))
+            .child(button("import", import_label, p).on_click(cx.listener(move |this, _, _, cx| {
+                this.backup.import(import_tx.clone(), cx);
+            })))
         };
-        r.add(
-            div()
-                .flex()
-                .items_center()
-                .gap(px(m::SETTINGS_SPACE_M))
-                .child(text_field(&field, p, window, cx).w(px(360.0)))
-                .child(export)
-                .child(import),
-        );
-        if let Some(question) = &self.question {
-            let (text, action) = match question {
-                Question::Overwrite(path) => {
-                    (tf!("prefs.exists_already_replace", path.display()), t("prefs.replace_file"))
-                }
-                Question::Replace(_, path, dropped) => {
-                    let copy = Shared::get(cx).config_dir.join(BEFORE_IMPORT);
-                    let mut text = tf!("prefs.replace_all_current_settings", path.display(), copy.display());
-                    if !dropped.is_empty() {
-                        text.push(' ');
-                        text.push_str(&tf!("prefs.version_cannot_read", dropped.join(", ")));
-                    }
-                    (text, t("prefs.replace_settings"))
-                }
-            };
+        r.add(line);
+        if let Some(Replace(_, path, dropped)) = &self.question {
+            let copy = Shared::get(cx).config_dir.join(BEFORE_IMPORT);
+            let mut text = tf!("prefs.replace_all_current_settings", path.display(), copy.display());
+            if !dropped.is_empty() {
+                text.push(' ');
+                text.push_str(&tf!("prefs.version_cannot_read", dropped.join(", ")));
+            }
             let current = settings.clone();
             r.add(help_text(text, p).text_color(p.text));
             r.add(
                 div()
                     .flex()
                     .gap(px(m::SETTINGS_SPACE_M))
-                    .child(primary_button("backup-yes", action, p).on_click(cx.listener(move |this, _, _, cx| {
-                        this.backup.answer(current.clone(), tx.clone(), cx);
-                        cx.notify();
-                    })))
+                    .child(primary_button("backup-yes", t("prefs.replace_settings"), p).on_click(cx.listener(
+                        move |this, _, _, cx| {
+                            this.backup.replace(current.clone(), tx.clone(), cx);
+                            cx.notify();
+                        },
+                    )))
                     .child(button("backup-no", t("common.cancel"), p).on_click(cx.listener(|this, _, _, cx| {
                         this.backup.question = None;
                         cx.notify();
@@ -143,71 +107,86 @@ impl Backup {
         }
     }
 
-    /// Writes `settings` to `path`; an existing file only with `replace` (else the question comes back).
-    fn start_export(&mut self, path: PathBuf, replace: bool, settings: Settings, tx: UnboundedSender<Msg>) {
-        self.running = true;
-        self.message = None;
-        crate::dialogs::spawn_worker("settings-export", move || {
-            let done = if !replace && path.symlink_metadata().is_ok() {
-                Done::Exists(path)
-            } else {
-                match settings.export(&path) {
+    /// Asks where to save `settings` and writes them there.
+    fn export(&mut self, settings: Settings, tx: UnboundedSender<Msg>, cx: &mut Context<SettingsDialog>) {
+        self.start();
+        let home = std::env::home_dir().unwrap_or_default();
+        let chosen = cx.prompt_for_new_path(&home, Some(EXPORT_NAME));
+        cx.spawn(async move |_, _| {
+            let path = match chosen.await {
+                Ok(Ok(Some(path))) => path,
+                Ok(Err(e)) => return send(&tx, dialog_failed(e)),
+                _ => return send(&tx, Done::Canceled),
+            };
+            crate::dialogs::spawn_worker("settings-export", move || {
+                let done = match settings.export(&path) {
                     Ok(()) => Done::Exported(path),
                     Err(e) => Done::Failed(e.to_string()),
-                }
+                };
+                send(&tx, done);
+            });
+        })
+        .detach();
+        cx.notify();
+    }
+
+    /// Asks for an exported file and reads it; the question to replace the settings follows.
+    fn import(&mut self, tx: UnboundedSender<Msg>, cx: &mut Context<SettingsDialog>) {
+        self.start();
+        let case = Shared::get(cx).platform.path_case();
+        let options = PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: false,
+            prompt: Some(t("prefs.import").into()),
+        };
+        let chosen = cx.prompt_for_paths(options);
+        cx.spawn(async move |_, _| {
+            let path = match chosen.await {
+                Ok(Ok(Some(paths))) => paths.into_iter().next(),
+                Ok(Err(e)) => return send(&tx, dialog_failed(e)),
+                _ => None,
             };
-            let _ = tx.unbounded_send(Msg::Backup(done));
+            let Some(path) = path else { return send(&tx, Done::Canceled) };
+            crate::dialogs::spawn_worker("settings-import", move || {
+                let done = match Settings::import(&path, case) {
+                    Ok((settings, dropped)) => Done::Read(Box::new(settings), path, dropped),
+                    Err(e) => Done::Failed(e),
+                };
+                send(&tx, done);
+            });
+        })
+        .detach();
+        cx.notify();
+    }
+
+    fn start(&mut self) {
+        self.running = true;
+        self.message = None;
+    }
+
+    /// The user said yes to replacing the settings; `current` are the settings in use.
+    fn replace(&mut self, current: Settings, tx: UnboundedSender<Msg>, cx: &mut Context<SettingsDialog>) {
+        let Some(Replace(settings, path, _)) = self.question.take() else { return };
+        self.running = true;
+        let copy = Shared::get(cx).config_dir.join(BEFORE_IMPORT);
+        crate::dialogs::spawn_worker("settings-import", move || {
+            // No copy, no import: the current settings would be gone for good.
+            let done = match current.export(&copy) {
+                Ok(()) => Done::Imported(settings, path, copy),
+                Err(e) => Done::Failed(e.to_string()),
+            };
+            send(&tx, done);
         });
     }
 
-    /// The user said yes to the open question; `current` are the settings in use.
-    fn answer(&mut self, current: Settings, tx: UnboundedSender<Msg>, cx: &mut Context<SettingsDialog>) {
-        match self.question.take() {
-            Some(Question::Overwrite(path)) => self.start_export(path, true, current, tx),
-            Some(Question::Replace(settings, path, _)) => {
-                self.running = true;
-                let copy = Shared::get(cx).config_dir.join(BEFORE_IMPORT);
-                crate::dialogs::spawn_worker("settings-import", move || {
-                    // No copy, no import: the current settings would be gone for good.
-                    let done = match current.export(&copy) {
-                        Ok(()) => Done::Imported(settings, path, copy),
-                        Err(e) => Done::Failed(e.to_string()),
-                    };
-                    let _ = tx.unbounded_send(Msg::Backup(done));
-                });
-            }
-            None => {}
-        }
-    }
-
-    fn path_field(&mut self, window: &mut Window, cx: &mut Context<SettingsDialog>) -> Entity<TextInput> {
-        if let Some((field, _)) = &self.path {
-            return field.clone();
-        }
-        let field = cx.new(|cx| TextInput::new(window, cx).with_placeholder("~/filemar-settings.toml"));
-        let home = std::env::home_dir().unwrap_or_default();
-        let path = home.join("filemar-settings.toml").to_string_lossy().into_owned();
-        field.update(cx, |f, cx| f.set_text(path, cx));
-        let sub = cx.subscribe(&field, |_, _, e: &InputEvent, cx| {
-            if let InputEvent::Cancel = e {
-                cx.emit(super::SettingsEvent::Close);
-            }
-        });
-        self.path = Some((field.clone(), sub));
-        field
-    }
-
-    /// A worker finished.
+    /// A file dialog or a worker finished.
     pub fn done(&mut self, done: Done, cx: &mut Context<SettingsDialog>) {
         self.running = false;
         self.message = match done {
             Done::Exported(path) => Some((tf!("prefs.saved", path.display()), false)),
-            Done::Exists(path) => {
-                self.question = Some(Question::Overwrite(path));
-                None
-            }
             Done::Read(settings, path, dropped) => {
-                self.question = Some(Question::Replace(settings, path, dropped));
+                self.question = Some(Replace(settings, path, dropped));
                 None
             }
             Done::Imported(settings, path, copy) => {
@@ -219,14 +198,15 @@ impl Backup {
                 Some((tf!("prefs.settings_use_now_previous", path.display(), copy.display()), false))
             }
             Done::Failed(e) => Some((tf!("common.did_not_work", e), true)),
+            Done::Canceled => None,
         };
     }
 }
 
-fn target(text: &str) -> PathBuf {
-    let path = text.trim();
-    match path.strip_prefix("~/") {
-        Some(rest) => std::env::home_dir().unwrap_or_default().join(rest),
-        None => PathBuf::from(path),
-    }
+fn send(tx: &UnboundedSender<Msg>, done: Done) {
+    let _ = tx.unbounded_send(Msg::Backup(done));
+}
+
+fn dialog_failed(e: impl std::fmt::Display) -> Done {
+    Done::Failed(tf!("prefs.file_dialog_could_not", e))
 }

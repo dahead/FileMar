@@ -2212,12 +2212,6 @@ msgstr "{} Einträge gespeichert unter {}"
 msgid "prefs.example"
 msgstr "Beispiel"
 
-msgid "prefs.exists_already_replace"
-msgstr "{} gibt es schon. Ersetzen?"
-
-msgid "prefs.export"
-msgstr "Exportieren"
-
 msgid "prefs.export_dialog"
 msgstr "Exportieren …"
 
@@ -2326,6 +2320,9 @@ msgstr "Sprache von filemar"
 msgid "prefs.last_checked"
 msgstr "Zuletzt gesucht um {}"
 
+msgid "prefs.layout"
+msgstr "Layout"
+
 msgid "prefs.letters_digits_shift_alone"
 msgstr "Buchstaben, Ziffern und Umschalt allein dienen dem Tippen: Strg oder Alt dazunehmen."
 
@@ -2355,6 +2352,9 @@ msgstr "Zwischen den Bereichen wechseln; in Dialogen zwischen ihren Feldern und 
 
 msgid "prefs.move_to_window"
 msgstr "In Fenster verschieben"
+
+msgid "prefs.name_always_shown"
+msgstr "Der Name wird immer angezeigt."
 
 msgid "prefs.name_first_selected_item"
 msgstr "Name des ersten ausgewählten Elements"
@@ -2470,9 +2470,6 @@ msgstr "Dieses Muster ist ungültig; Datumsangaben erscheinen in ISO."
 msgid "prefs.pdf_office_documents_mail"
 msgstr "PDF, Office-Dokumente und E-Mails wie im Explorer. Jede Vorschau startet ein Programm, das kostet Zeit und Speicher; die Schnellvorschau verwendet sie immer."
 
-msgid "prefs.pictures_videos_show_preview"
-msgstr "Bilder und Videos zeigen eine Vorschau statt ihres Symbols."
-
 msgid "prefs.place"
 msgstr "Position"
 
@@ -2517,9 +2514,6 @@ msgstr "Darstellung durch"
 
 msgid "prefs.replace_all_current_settings"
 msgstr "Alle aktuellen Einstellungen durch die aus {} ersetzen? Die aktuellen Einstellungen bleiben als {} erhalten."
-
-msgid "prefs.replace_file"
-msgstr "Datei ersetzen"
 
 msgid "prefs.replace_settings"
 msgstr "Einstellungen ersetzen"
@@ -2610,6 +2604,9 @@ msgstr "An überspringt Animationen wie beiseitegleitende Tabs und sich einklapp
 
 msgid "prefs.sort_direction"
 msgstr "Sortierrichtung"
+
+msgid "prefs.sorting"
+msgstr "Sortierung"
 
 msgid "prefs.start_filemar_when_sign"
 msgstr "filemar bei der Anmeldung starten"

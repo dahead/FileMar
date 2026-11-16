@@ -45,10 +45,12 @@ fn dialog(e: &Env) -> bool {
     e.read(|r, _| r.has_dialog())
 }
 
-const PAGES: [(Page, &str); 10] = [
+const PAGES: [(Page, &str); 12] = [
     (Page::General, "settings: General"),
     (Page::Appearance, "settings: Appearance"),
     (Page::Files, "settings: Files"),
+    (Page::View, "settings: View"),
+    (Page::Layout, "settings: Layout"),
     (Page::Shell, "settings: Shell"),
     (Page::Windows, "settings: Windows"),
     (Page::Shortcuts, "settings: Shortcuts"),

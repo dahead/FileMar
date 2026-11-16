@@ -2212,12 +2212,6 @@ msgstr "{} entries saved to {}"
 msgid "prefs.example"
 msgstr "Example"
 
-msgid "prefs.exists_already_replace"
-msgstr "{} exists already. Replace it?"
-
-msgid "prefs.export"
-msgstr "Export"
-
 msgid "prefs.export_dialog"
 msgstr "Export …"
 
@@ -2326,6 +2320,9 @@ msgstr "Language of filemar"
 msgid "prefs.last_checked"
 msgstr "Last checked at {}"
 
+msgid "prefs.layout"
+msgstr "Layout"
+
 msgid "prefs.letters_digits_shift_alone"
 msgstr "Letters, digits and Shift alone are for typing: add Ctrl or Alt."
 
@@ -2355,6 +2352,9 @@ msgstr "Move between the panes; in dialogs between their fields and buttons"
 
 msgid "prefs.move_to_window"
 msgstr "Move to window"
+
+msgid "prefs.name_always_shown"
+msgstr "The name is always shown."
 
 msgid "prefs.name_first_selected_item"
 msgstr "Name of the first selected item"
@@ -2470,9 +2470,6 @@ msgstr "This pattern is not valid; ISO dates are shown."
 msgid "prefs.pdf_office_documents_mail"
 msgstr "PDF, Office documents and mail as in Explorer. Each preview starts a program, which costs time and memory; quick look always uses them."
 
-msgid "prefs.pictures_videos_show_preview"
-msgstr "Pictures and videos show a preview instead of their icon."
-
 msgid "prefs.place"
 msgstr "Place"
 
@@ -2517,9 +2514,6 @@ msgstr "Renderer"
 
 msgid "prefs.replace_all_current_settings"
 msgstr "Replace all current settings with the ones from {}? The current settings are kept as {}."
-
-msgid "prefs.replace_file"
-msgstr "Replace file"
 
 msgid "prefs.replace_settings"
 msgstr "Replace settings"
@@ -2610,6 +2604,9 @@ msgstr "On skips animations such as tabs sliding aside and groups collapsing. Au
 
 msgid "prefs.sort_direction"
 msgstr "Sort direction"
+
+msgid "prefs.sorting"
+msgstr "Sorting"
 
 msgid "prefs.start_filemar_when_sign"
 msgstr "Start filemar when you sign in"

@@ -2212,12 +2212,6 @@ msgstr ""
 msgid "prefs.example"
 msgstr ""
 
-msgid "prefs.exists_already_replace"
-msgstr ""
-
-msgid "prefs.export"
-msgstr ""
-
 msgid "prefs.export_dialog"
 msgstr ""
 
@@ -2326,6 +2320,9 @@ msgstr ""
 msgid "prefs.last_checked"
 msgstr ""
 
+msgid "prefs.layout"
+msgstr ""
+
 msgid "prefs.letters_digits_shift_alone"
 msgstr ""
 
@@ -2354,6 +2351,9 @@ msgid "prefs.move_between_panes_dialogs"
 msgstr ""
 
 msgid "prefs.move_to_window"
+msgstr ""
+
+msgid "prefs.name_always_shown"
 msgstr ""
 
 msgid "prefs.name_first_selected_item"
@@ -2470,9 +2470,6 @@ msgstr ""
 msgid "prefs.pdf_office_documents_mail"
 msgstr ""
 
-msgid "prefs.pictures_videos_show_preview"
-msgstr ""
-
 msgid "prefs.place"
 msgstr ""
 
@@ -2516,9 +2513,6 @@ msgid "prefs.renderer"
 msgstr ""
 
 msgid "prefs.replace_all_current_settings"
-msgstr ""
-
-msgid "prefs.replace_file"
 msgstr ""
 
 msgid "prefs.replace_settings"
@@ -2609,6 +2603,9 @@ msgid "prefs.skips_animations_such_tabs"
 msgstr ""
 
 msgid "prefs.sort_direction"
+msgstr ""
+
+msgid "prefs.sorting"
 msgstr ""
 
 msgid "prefs.start_filemar_when_sign"
