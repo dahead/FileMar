@@ -62,6 +62,19 @@ fn an_overwrite_replaces_the_old_file() {
     assert_eq!(r.files, 1);
 }
 
+/// An item typed in another case than the archive spells it (`ß` is two bytes, `ẞ` three) landed under a wrong
+/// name: the part to cut off was measured on the typed path.
+#[test]
+fn an_item_typed_in_another_case_keeps_its_name() {
+    let dir = tempfile::tempdir().unwrap();
+    let a = dir.path().join("a.zip");
+    make_stored_zip(&a, &[("STRAẞE/sub/a.txt", "a")]);
+    let out = dir.path().join("out");
+    let r = extract(&a, &["straße/sub".to_owned()], &out, false, &Control::new(), &PortableFiles).unwrap();
+    assert_eq!(fs::read_to_string(out.join("sub").join("a.txt")).unwrap(), "a", "{r:?}");
+    assert_eq!(r.created, [std::path::absolute(&out).unwrap().join("sub")]);
+}
+
 /// Real symbolic links (the platform's job; plain `std` here).
 #[cfg(unix)]
 struct LinkFiles;

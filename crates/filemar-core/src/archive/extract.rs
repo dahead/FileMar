@@ -80,8 +80,9 @@ pub fn extract_with(
         items
             .iter()
             .flat_map(|item| {
+                // `base` from the archive's spelling: a path typed in another case can differ in length (`ẞ`, `ß`).
                 let item = normalize(item);
-                let base = item.rfind('/').map_or(0, |p| p + 1);
+                let base = index.spelled(&item, false).map_or(0, |s| s.rfind('/').map_or(0, |p| p + 1));
                 index.subtree(&item).into_iter().map(move |e| (e, base))
             })
             .collect()
