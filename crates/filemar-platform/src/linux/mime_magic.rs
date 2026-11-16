@@ -76,7 +76,17 @@ impl Magic {
     /// The type of the file at `path` by its content; a file no rule knows is `text/plain` when its start reads
     /// as text (an empty file too: a new document), else `None`.
     pub fn type_of_file(&self, path: &Path) -> Option<&str> {
-        let file = std::fs::File::open(path).ok()?;
+        use std::os::unix::fs::OpenOptionsExt as _;
+        // Without blocking, and regular files only: a named pipe put in the file's place since it was checked must
+        // not stop the worker.
+        let file = std::fs::OpenOptions::new()
+            .read(true)
+            .custom_flags(rustix::fs::OFlags::NONBLOCK.bits() as i32)
+            .open(path)
+            .ok()?;
+        if !file.metadata().ok()?.is_file() {
+            return None;
+        }
         let mut data = Vec::with_capacity(self.extent.max(TEXT_SAMPLE));
         file.take(self.extent.max(TEXT_SAMPLE) as u64).read_to_end(&mut data).ok()?;
         self.type_of(&data).or_else(|| looks_like_text(&data[..data.len().min(TEXT_SAMPLE)]).then_some("text/plain"))

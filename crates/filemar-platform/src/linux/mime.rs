@@ -95,8 +95,19 @@ impl MimeDb {
     /// Type of a file: by its name, else by its content (read only then; a file filemar cannot read stays
     /// unknown). For single files ("Open with"), not for whole folders.
     pub fn type_for_path(&self, path: &Path) -> &str {
-        if path.is_dir() {
-            return DIRECTORY;
+        use std::os::unix::fs::FileTypeExt as _;
+        // Special files are never opened: reading a named pipe or a device blocks or has effects.
+        if let Ok(kind) = std::fs::metadata(path).map(|m| m.file_type()) {
+            let special = [
+                (kind.is_dir(), DIRECTORY),
+                (kind.is_fifo(), "inode/fifo"),
+                (kind.is_socket(), "inode/socket"),
+                (kind.is_block_device(), "inode/blockdevice"),
+                (kind.is_char_device(), "inode/chardevice"),
+            ];
+            if let Some(&(_, mime)) = special.iter().find(|(is, _)| *is) {
+                return mime;
+            }
         }
         let by_name = path.file_name().map_or(UNKNOWN, |n| self.type_for_name(&n.to_string_lossy()));
         if by_name != UNKNOWN {
@@ -312,6 +323,19 @@ mod tests {
         assert_eq!(db.type_for_path(&notes), "text/plain");
         assert_eq!(db.type_for_path(&binary), UNKNOWN);
         assert_eq!(db.type_for_path(dir.path()), DIRECTORY);
+    }
+
+    /// "Open with" on a named pipe blocked its worker for good: the content of special files is never read.
+    #[test]
+    fn a_named_pipe_is_not_read() {
+        let dir = tempfile::tempdir().unwrap();
+        let pipe = dir.path().join("pipe");
+        assert!(std::process::Command::new("mkfifo").arg(&pipe).status().unwrap().success());
+        let db = MimeDb::default();
+        db.magic.set(Magic::default()).ok().unwrap();
+        assert_eq!(db.type_for_path(&pipe), "inode/fifo");
+        // Also when the pipe takes a file's place after the check.
+        assert_eq!(db.magic().type_of_file(&pipe), None);
     }
 
     #[test]
