@@ -17,7 +17,7 @@ pub fn reflow(grid: &mut Grid, cols: usize, lines: usize, cursor: (usize, usize)
     }
 
     let mut rows: Vec<Row> = Vec::with_capacity(old.len());
-    let mut new_cursor = (0, 0);
+    let mut new_cursor = None;
     let mut line: Vec<Cell> = Vec::with_capacity(cols * 2);
     // Zero-width characters of the line's cells, indexed by their `marks` (rewritten while the rows are joined).
     let mut marks: Vec<Box<str>> = Vec::new();
@@ -54,9 +54,11 @@ pub fn reflow(grid: &mut Grid, cols: usize, lines: usize, cursor: (usize, usize)
         wrap(&line, &mut marks, cols, line_cursor, &mut rows, &mut new_cursor);
     }
 
-    // The screen ends with the last row, but always shows the cursor.
-    let start = rows.len().saturating_sub(lines).min(new_cursor.0);
-    let mut screen: Vec<Row> = rows.drain(start..).take(lines).collect();
+    // Always placed by `wrap`; should that ever fail, the cursor goes to the last row rather than to the oldest one.
+    let new_cursor = new_cursor.unwrap_or((rows.len().saturating_sub(1), 0));
+    // The screen ends with the last row; no row is dropped, so a cursor above the screen goes to its first row.
+    let start = rows.len().saturating_sub(lines);
+    let mut screen: Vec<Row> = rows.split_off(start);
     screen.resize_with(lines, || Row::new(cols, Cell::BLANK));
     for row in &mut screen {
         if row.cells.len() < cols {
@@ -76,7 +78,7 @@ pub fn reflow(grid: &mut Grid, cols: usize, lines: usize, cursor: (usize, usize)
         .collect();
     grid.rows = screen;
     grid.cols = cols;
-    (new_cursor.0 - start, new_cursor.1.min(cols - 1))
+    (new_cursor.0.saturating_sub(start), new_cursor.1.min(cols - 1))
 }
 
 /// Wraps one logical line into rows of `cols` cells; a double-width character never splits across rows. `marks`
@@ -87,7 +89,7 @@ fn wrap(
     cols: usize,
     cursor: Option<usize>,
     rows: &mut Vec<Row>,
-    new_cursor: &mut (usize, usize),
+    new_cursor: &mut Option<(usize, usize)>,
 ) {
     let mut row = Row::new(cols, Cell::BLANK);
     let mut col = 0;
@@ -101,7 +103,10 @@ fn wrap(
             col = 0;
         }
         if cursor == Some(i) {
-            *new_cursor = (rows.len(), col);
+            *new_cursor = Some((rows.len(), col));
+        } else if width == 2 && cursor == Some(i + 1) {
+            // The cursor stands on the right half of a double-width character.
+            *new_cursor = Some((rows.len(), col + 1));
         }
         row.cells[col] = Cell { marks: 0, ..cell };
         if let Some(m) = (cell.marks != 0).then(|| marks.get_mut(usize::from(cell.marks) - 1)).flatten() {
@@ -121,9 +126,9 @@ fn wrap(
         if at >= cols && col > 0 {
             row.wrapped = true;
             rows.push(std::mem::replace(&mut row, Row::new(cols, Cell::BLANK)));
-            *new_cursor = (rows.len(), (at - col).min(cols - 1));
+            *new_cursor = Some((rows.len(), (at - col).min(cols - 1)));
         } else {
-            *new_cursor = (rows.len(), at.min(cols - 1));
+            *new_cursor = Some((rows.len(), at.min(cols - 1)));
         }
     }
     rows.push(row);
@@ -196,5 +201,36 @@ mod tests {
         assert_eq!(first, Some('a'));
         assert_eq!(g.rows[0].cells[0].ch, '漢');
         assert_eq!(g.rows[0].cells[1].attrs & attrs::SPACER, attrs::SPACER);
+    }
+
+    fn term_text(term: &super::super::Term) -> Vec<String> {
+        let (first, end) = term.line_range();
+        (first..end).map(|l| term.text((l, 0), (l, term.cols() - 1))).collect()
+    }
+
+    #[test]
+    fn a_cursor_on_the_right_half_of_a_wide_character_keeps_the_history() {
+        let mut term = super::super::Term::new(6, 3, 100);
+        // Four lines, then a wide character with the cursor moved back onto its right half (column 2, 1-based).
+        term.feed("1\r\n2\r\n3\r\n4\r\n漢\x1b[2G".as_bytes());
+        term.resize(4, 3);
+        assert_eq!(term_text(&term), ["1", "2", "3", "4", "漢"]);
+        assert_eq!(term.history_len(), 2);
+        let (row, col, _) = term.cursor();
+        assert_eq!((row, col), (2, 1));
+    }
+
+    #[test]
+    fn shrinking_inside_a_full_screen_program_keeps_the_shell_output() {
+        let mut term = super::super::Term::new(10, 4, 100);
+        term.feed(b"a\r\nb\r\nc\r\n$ ");
+        // Enter the alternate screen (saving the cursor) and move to its top, as an editor does.
+        term.feed(b"\x1b[?1049h\x1b[H");
+        term.resize(10, 2);
+        term.feed(b"\x1b[?1049l");
+        assert_eq!(term_text(&term), ["a", "b", "c", "$"]);
+        assert_eq!(term.history_len(), 2);
+        let (row, col, _) = term.cursor();
+        assert_eq!((row, col), (1, 2));
     }
 }

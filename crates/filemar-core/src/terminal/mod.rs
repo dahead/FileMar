@@ -289,25 +289,24 @@ impl Term {
         Some((start, end))
     }
 
-    /// Changes the size (no reflow). The scroll region is reset; the cursor stays on its line.
+    /// Changes the size. The shell's screen is reflowed ([`reflow::reflow`]), the alternate screen only cut or padded.
+    /// The scroll region is reset; the cursor stays on its line.
     pub fn resize(&mut self, cols: usize, lines: usize) {
         let (cols, lines) = (cols.max(2), lines.max(1));
         if cols == self.cols() && lines == self.lines() {
             return;
         }
-        let cursor = (self.cursor.row, self.cursor.col);
-        for alt in [false, true] {
-            let grid = if alt { &mut self.alt } else { &mut self.primary };
-            if !alt && !self.modes.alt_screen {
-                // The shell's screen: wrapped lines follow the new width.
-                (self.cursor.row, self.cursor.col) = reflow::reflow(grid, cols, lines, cursor);
-                continue;
-            }
-            grid.set_cols(cols);
-            let shift = grid.set_lines(lines, self.cursor.row, !alt);
-            if alt == self.modes.alt_screen {
-                self.cursor.row = (self.cursor.row as isize + shift).clamp(0, lines as isize - 1) as usize;
-            }
+        // The shell's screen: wrapped lines follow the new width. While a full-screen program runs, its cursor is
+        // the one saved when the alternate screen was entered.
+        let alt_on = self.modes.alt_screen;
+        let primary_cursor = if alt_on { &mut self.saved[0].cursor } else { &mut self.cursor };
+        let at = (primary_cursor.row.min(self.primary.rows.len() - 1), primary_cursor.col);
+        (primary_cursor.row, primary_cursor.col) = reflow::reflow(&mut self.primary, cols, lines, at);
+        primary_cursor.pending_wrap = false;
+        self.alt.set_cols(cols);
+        let shift = self.alt.set_lines(lines, self.cursor.row, false);
+        if alt_on {
+            self.cursor.row = (self.cursor.row as isize + shift).clamp(0, lines as isize - 1) as usize;
         }
         self.cursor.col = self.cursor.col.min(cols - 1);
         self.cursor.pending_wrap = false;
