@@ -163,13 +163,19 @@ impl Drag {
         match (keys.ctrl, keys.shift) {
             (true, _) => DropEffect::Copy,
             (false, true) => DropEffect::Move,
-            (false, false) if !self.external && self.volume(first) == self.volume(folder) => DropEffect::Move,
+            (false, false) if !self.external && self.same_volume(first, folder) => DropEffect::Move,
             (false, false) => DropEffect::Copy,
         }
     }
 
     fn volume(&self, path: &Path) -> Option<usize> {
         self.volumes.iter().position(|v| self.case.is_under(path, v))
+    }
+
+    /// Both paths are on one known volume. Paths on no known volume (an unmapped share, a volume that came after the
+    /// drag started) may be on two different ones, so they never count as one: such a drop copies.
+    fn same_volume(&self, a: &Path, b: &Path) -> bool {
+        self.volume(a).is_some_and(|v| self.volume(b) == Some(v))
     }
 }
 
@@ -383,9 +389,23 @@ mod tests {
     use super::*;
 
     fn drag(paths: &[&str], external: bool) -> Drag {
+        drag_on(paths, external, &["/"])
+    }
+
+    fn drag_on(paths: &[&str], external: bool, volumes: &[&str]) -> Drag {
         let paths: Vec<PathBuf> = paths.iter().map(PathBuf::from).collect();
-        let volumes = Arc::new(vec![PathBuf::from("/")]);
+        let volumes = Arc::new(volumes.iter().map(PathBuf::from).collect());
         Drag { paths: paths.into(), dirs: Vec::new(), prepared: None, volumes, case: PathCase::Sensitive, external }
+    }
+
+    #[test]
+    fn items_on_no_known_volume_are_copied() {
+        // Two unmapped network shares are both on no known volume; they are not one volume.
+        let d = drag_on(&["/net/a/x.txt"], false, &["/home"]);
+        assert_eq!(d.effect_into(Path::new("/net/b"), DragKeys::default()), DropEffect::Copy);
+        assert_eq!(d.effect_into(Path::new("/home/me"), DragKeys::default()), DropEffect::Copy);
+        let home = drag_on(&["/home/a.txt"], false, &["/home"]);
+        assert_eq!(home.effect_into(Path::new("/home/b"), DragKeys::default()), DropEffect::Move);
     }
 
     #[test]
