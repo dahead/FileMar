@@ -30,12 +30,12 @@ impl FileList {
         if self.search.is_some() || self.is_read_only() {
             return;
         }
-        let tops: Vec<String> = self
+        let tops: Vec<std::ffi::OsString> = self
             .view
             .iter()
             .filter(|&&i| self.listing.item(i as usize).is_dir())
             .take(MAX_ROOT_DIRS)
-            .map(|&i| self.listing.name(i as usize).to_owned())
+            .map(|&i| self.listing.os_name(i as usize).to_owned())
             .collect();
         if tops.is_empty() {
             return;
@@ -45,8 +45,7 @@ impl FileList {
         let limits = Limits { show_hidden: self.show_hidden, ..Limits::default() };
         let (send, reader, root) = (self.sender(), self.platform.dir_reader(), self.folder.clone());
         let _ = std::thread::Builder::new().name("scape-scan".into()).spawn(move || {
-            let names: Vec<&str> = tops.iter().map(String::as_str).collect();
-            if let Ok(tree) = scan(&root, &names, reader.as_ref(), limits, &control) {
+            if let Ok(tree) = scan(&root, &tops, reader.as_ref(), limits, &control) {
                 send(Async::Scape(generation, Arc::new(tree)));
             }
         });
