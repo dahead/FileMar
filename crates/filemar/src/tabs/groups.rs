@@ -83,7 +83,10 @@ impl Tabs {
             return None;
         }
         let id = self.push_group();
+        let tab_id = self.tabs[index].id;
+        // Leaving its old group moves the tab behind that group: `index` may be another tab now.
         self.remove_from_group(index);
+        let Some(index) = self.position_of(tab_id) else { return Some(id) };
         self.tabs[index].pinned = false;
         self.tabs[index].group = Some(id.clone());
         self.normalize();

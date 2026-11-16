@@ -70,3 +70,14 @@ fn folders_open_at_the_end_of_an_existing_group() {
     tabs.open_in_group(&[PathBuf::from("/n1")], Some("a"));
     assert_eq!((names(&tabs), tabs.group_span("a")), ("a1 a2 n1 x p".to_owned(), 0..3));
 }
+
+/// Leaving its old group moves the tab behind it: the new group must still get that tab, not its old neighbor.
+#[test]
+fn a_grouped_tab_moves_into_a_new_group_of_its_own() {
+    let mut tabs = bar();
+    let id = tabs.add_to_new_group(0).expect("a new group");
+    let grouped: Vec<_> = tabs.tabs.iter().filter(|t| t.group.as_deref() == Some(id.as_str())).collect();
+    assert_eq!(grouped.len(), 1);
+    assert_eq!(grouped[0].path, PathBuf::from("/a1"));
+    assert_eq!(tabs.group_span("a").len(), 1);
+}
