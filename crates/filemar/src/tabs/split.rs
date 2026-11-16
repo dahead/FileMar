@@ -23,6 +23,24 @@ impl Tabs {
         Some((index.min(other), index.max(other)))
     }
 
+    /// The tabs that go together with tab `index` into or out of a group: it and the other half of its split view,
+    /// left half first.
+    pub(super) fn unit_ids(&self, index: usize) -> Vec<u64> {
+        match self.pair_of(index) {
+            Some((left, right)) => vec![self.tabs[left].id, self.tabs[right].id],
+            None => vec![self.tabs[index].id],
+        }
+    }
+
+    /// Index range of what a group moves past at tab `index`: the whole group the tab is in, else its split view, else
+    /// the tab alone.
+    pub(super) fn unit_span(&self, index: usize) -> std::ops::Range<usize> {
+        if let Some(g) = self.tabs[index].group.as_deref() {
+            return self.group_span(g);
+        }
+        self.pair_of(index).map_or(index..index + 1, |(left, right)| left..right + 1)
+    }
+
     /// The shown tab's other half (the tab shown beside the active one).
     pub fn active_partner(&self) -> Option<usize> {
         self.partner(self.active)

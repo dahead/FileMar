@@ -17,6 +17,10 @@ impl Tabs {
         {
             return self.group_span(g).end;
         }
+        // Not between the halves of a split view either.
+        if at > 0 && self.partner(at - 1) == Some(at) {
+            return at + 1;
+        }
         at
     }
 
@@ -71,18 +75,19 @@ impl Tabs {
         order.into_iter().map(|(_, _, k)| self.groups[k].id.clone()).collect()
     }
 
-    /// Moves the empty group `id` one place to the right (`right`) or left: past a tab or a whole group.
+    /// Moves the empty group `id` one place to the right (`right`) or left: past a tab, a split view or a whole group.
     pub(super) fn move_empty_group(&mut self, id: &str, right: bool) {
         let Some(at) = self.chip_slot(id) else { return };
         let to = if right {
-            let Some(next) = self.tabs.get(at) else { return };
-            next.group.as_deref().map_or(at + 1, |g| self.group_span(g).end)
+            if at >= self.tabs.len() {
+                return;
+            }
+            self.unit_span(at).end
         } else {
             if at <= self.pinned_count() {
                 return;
             }
-            let prev = &self.tabs[at - 1];
-            prev.group.as_deref().map_or(at - 1, |g| self.group_span(g).start)
+            self.unit_span(at - 1).start
         };
         self.set_empty_slot(id, to);
     }

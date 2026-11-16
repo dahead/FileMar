@@ -77,18 +77,21 @@ impl Tabs {
         id
     }
 
-    /// Puts tab `index` into a new group; returns the group id.
+    /// Puts tab `index` into a new group (with the other half of its split view); returns the group id.
     pub fn add_to_new_group(&mut self, index: usize) -> Option<String> {
         if index >= self.tabs.len() {
             return None;
         }
         let id = self.push_group();
-        let tab_id = self.tabs[index].id;
+        let ids = self.unit_ids(index);
         // Leaving its old group moves the tab behind that group: `index` may be another tab now.
         self.remove_from_group(index);
-        let Some(index) = self.position_of(tab_id) else { return Some(id) };
-        self.tabs[index].pinned = false;
-        self.tabs[index].group = Some(id.clone());
+        for tab_id in ids {
+            if let Some(i) = self.position_of(tab_id) {
+                self.tabs[i].pinned = false;
+                self.tabs[i].group = Some(id.clone());
+            }
+        }
         self.normalize();
         self.changed = true;
         Some(id)
@@ -96,7 +99,8 @@ impl Tabs {
 
     /// Puts tab `index` into group `id`. The tab stays where it is when the group has no tabs (the group comes to
     /// it); next to a group with tabs it joins at the group's nearer end, since members stand together. A tab
-    /// leaving another group first steps right behind that group, a pinned tab right behind the pinned tabs.
+    /// leaving another group first steps right behind that group, a pinned tab right behind the pinned tabs. A split
+    /// view joins as a whole.
     pub fn add_to_group(&mut self, index: usize, id: &str) {
         let Some(tab) = self.tabs.get(index) else { return };
         if self.group(id).is_none() || tab.group.as_deref() == Some(id) {
@@ -104,17 +108,19 @@ impl Tabs {
         }
         let tab_id = tab.id;
         self.set_pinned(index, false);
-        if let Some(i) = self.position_of(tab_id) {
-            self.remove_from_group(i);
-        }
         let Some(index) = self.position_of(tab_id) else { return };
+        let ids = self.unit_ids(index);
+        self.remove_from_group(index);
+        let Some(index) = ids.first().and_then(|&first| self.position_of(first)) else { return };
         let span = self.group_span(id);
         if !span.is_empty() {
-            // `move_tabs` counts without the moved tab: in front of the group is one less when coming from the left.
-            self.move_tabs(&[tab_id], if index < span.start { span.start - 1 } else { span.end });
+            // `move_tabs` counts without the moved tabs: in front of the group is that many less from the left.
+            self.move_tabs(&ids, if index < span.start { span.start - ids.len() } else { span.end });
         }
-        if let Some(i) = self.position_of(tab_id) {
-            self.tabs[i].group = Some(id.to_owned());
+        for &tab_id in &ids {
+            if let Some(i) = self.position_of(tab_id) {
+                self.tabs[i].group = Some(id.to_owned());
+            }
         }
         self.normalize();
         self.changed = true;
@@ -152,13 +158,17 @@ impl Tabs {
         }
     }
 
-    /// Takes tab `index` out of its group and puts it right behind the group.
+    /// Takes tab `index` (with the other half of its split view) out of its group and puts it right behind the group.
     pub fn remove_from_group(&mut self, index: usize) {
         let Some(gid) = self.tabs.get(index).and_then(|t| t.group.clone()) else { return };
-        let tab_id = self.tabs[index].id;
+        let ids = self.unit_ids(index);
         let span = self.group_span(&gid);
-        self.tabs[index].group = None;
-        self.move_tabs(&[tab_id], span.end - 1);
+        for &tab_id in &ids {
+            if let Some(i) = self.position_of(tab_id) {
+                self.tabs[i].group = None;
+            }
+        }
+        self.move_tabs(&ids, span.end - ids.len());
         self.normalize();
         self.changed = true;
     }
@@ -216,7 +226,7 @@ impl Tabs {
         }
     }
 
-    /// Moves group `id` past the neighboring unit on the right (`right`) or left: a tab, or a whole group.
+    /// Moves group `id` past the neighboring unit on the right (`right`) or left: a tab, a split view or a whole group.
     pub fn move_group(&mut self, id: &str, right: bool) {
         let span = self.group_span(id);
         if span.is_empty() {
@@ -225,16 +235,15 @@ impl Tabs {
         }
         let ids = self.group_tab_ids(id);
         let to = if right {
-            let Some(next) = self.tabs.get(span.end) else { return };
-            let len = next.group.as_deref().map_or(1, |g| self.group_span(g).len());
-            span.start + len
+            if span.end >= self.tabs.len() {
+                return;
+            }
+            span.start + self.unit_span(span.end).len()
         } else {
             if span.start <= self.pinned_count() {
                 return;
             }
-            let prev = &self.tabs[span.start - 1];
-            let len = prev.group.as_deref().map_or(1, |g| self.group_span(g).len());
-            span.start - len
+            span.start - self.unit_span(span.start - 1).len()
         };
         self.move_tabs(&ids, to);
         self.normalize();

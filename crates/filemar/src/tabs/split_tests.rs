@@ -168,3 +168,57 @@ fn pairing_a_half_ends_its_old_split_view() {
     let paired: Vec<_> = tabs.tabs.iter().filter(|t| t.split.is_some()).map(|t| t.path.clone()).collect();
     assert_eq!(paired, [PathBuf::from("/c"), PathBuf::from("/a")]);
 }
+
+/// The group of every tab, in bar order.
+fn groups(tabs: &Tabs) -> Vec<Option<&str>> {
+    tabs.tabs.iter().map(|t| t.group.as_deref()).collect()
+}
+
+#[test]
+fn the_right_half_goes_into_a_new_group_with_its_left_half() {
+    let mut tabs = sample();
+    tabs.split(2, PathBuf::from("/x"));
+    let id = tabs.add_to_new_group(3).expect("a new group");
+    let g = Some(id.as_str());
+    assert_eq!((groups(&tabs)[2..].to_vec(), tabs.pair_of(3)), (vec![g, g], Some((2, 3))));
+}
+
+#[test]
+fn the_right_half_joins_a_group_with_its_left_half() {
+    let mut tabs = sample();
+    tabs.split(2, PathBuf::from("/x"));
+    tabs.add_to_group(3, "g");
+    assert_eq!((groups(&tabs), tabs.pair_of(3)), (vec![None, Some("g"), Some("g"), Some("g")], Some((2, 3))));
+}
+
+#[test]
+fn the_right_half_leaves_its_group_with_its_left_half() {
+    let mut tabs = sample();
+    tabs.split(1, PathBuf::from("/x"));
+    tabs.remove_from_group(2);
+    assert_eq!((groups(&tabs), tabs.pair_of(1)), (vec![None; 4], Some((1, 2))));
+}
+
+#[test]
+fn a_group_moves_past_a_split_view_as_one_unit() {
+    let mut tabs = sample();
+    tabs.split(0, PathBuf::from("/x"));
+    tabs.move_group("g", false);
+    assert_eq!(
+        (paths(&tabs), tabs.pair_of(1)),
+        (vec!["/b".into(), "/a".into(), "/x".into(), "/c".into()], Some((1, 2)))
+    );
+    tabs.move_group("g", true);
+    assert_eq!(paths(&tabs), vec!["/a".to_owned(), "/x".into(), "/b".into(), "/c".into()]);
+}
+
+#[test]
+fn an_empty_group_moves_past_a_split_view_as_one_unit() {
+    let mut tabs = sample();
+    tabs.split(0, PathBuf::from("/x"));
+    tabs.remove_from_group(2);
+    tabs.move_empty_group("g", false);
+    assert_eq!(tabs.chip_slot("g"), Some(0));
+    tabs.move_empty_group("g", true);
+    assert_eq!(tabs.chip_slot("g"), Some(2));
+}
