@@ -118,13 +118,30 @@ Platform, Windows (section 3, the rest; `01bc825`):
 - 3.8 – `ConPty` is made before the waiter thread, so a failed thread start ends the shell; `Console` closes on drop.
 - 3.9 – `create_icon` refuses a buffer that is not exactly `width * height * 4` bytes.
 
+Wrong targets, first batch (2026-11-16):
+
+- 6.3 (`b47a6f2`) – a new item's result carries its full path: after navigating away, undo removes the item that was
+  made, and reselect, inline rename and the refresh after a rename apply only while its folder is shown.
+- 5.3 (`7bc727e`) – a typed path's probe and a volume mount act only on the tab they started from; when another tab
+  is shown by the time they end, nothing happens.
+- 6.5 and 6.8 (`31046ca`) – the media facts, the cut marks and the unreachable drives are keyed on the index epoch.
+- 8.4 (`c44cca7`) – a download worker holds the update files for its whole run: a restarted download waits for the
+  cancelled one, which can no longer break or remove its files.
+
+Linux thumbnailers and MIME types (tests run on Linux only; not yet run there):
+
+- 4.9 (`7f9b814`) – each thumbnailer run gets a new folder of its own; without it there is no thumbnail, the cache
+  folder is never bound into the sandbox.
+- 4.11 (`7f9b814`) – a thumbnailer runs in a process group of its own; at the time limit the whole group is killed
+  (test).
+- 4.12 (`9ce6ee7`) – named pipes, sockets and devices get their `inode/*` type without being opened; content
+  sniffing opens without blocking and reads regular files only (test).
+
 Everything below is still open.
 
 ## Top priorities
 
-| # | Severity | Where | Problem |
-|---|---|---|---|
-| 1 | low | `crates/filemar-platform/src/linux/thumbnailers.rs:107` | Live cache folder bind-mounted writable into the thumbnailer sandbox (4.9) |
+No open security item is left; see the suggested order at the end.
 
 ---
 
@@ -185,15 +202,12 @@ and cloud tags, OLE drag, STGMEDIUM release, WinHTTP https-only, the temp folder
    in `xdg-open`, "Open with" and "Open in terminal".
 8. **low – `scripts/build.sh:65`, `scripts/build.ps1:65`.** The binary is copied from `$root/target`, ignoring
    `CARGO_TARGET_DIR` → a stale binary is packaged and signed.
-9. **low – `linux/thumbnailers.rs:107` (with `thumbnailer_sandbox.rs:37`).** If `scratch_dir()` fails, the live cache
-   folder is bind-mounted writable into the sandbox; the scratch folder is shared by concurrent runs. **Fix:** a
-   per-run folder; skip thumbnailing on failure.
+<!-- 4.9 is fixed (see Status); the comment keeps the next item numbered 10. -->
+
 10. **low – `linux/thumbnailers.rs:134, 46-54`.** Thumbnailer `Exec` split on whitespace without quote handling; the
     group is ignored and `Exec = …` (with spaces) is not recognized.
-11. **low – `linux/thumbnailers.rs:142-144`.** A timeout kills only the direct child; grandchildren (ffmpeg) keep
-    running. **Fix:** `process_group(0)` and kill the group.
-12. **low – `linux/mime.rs:105` → `mime_magic.rs:79`.** Content sniffing opens FIFOs and device nodes; "Open with" on a
-    named pipe blocks the worker forever. **Fix:** sniff regular files only.
+<!-- 4.11 and 4.12 are fixed (see Status); the comment keeps the next item numbered 13. -->
+
 13. **low – `scripts/publish.py:198-209, 123-128`.** Re-publishing a version uploads the new `.sig` before the new
     manifest; in between, clients report an invalid signature.
 14. **low – `scripts/headless.sh:40, 55`.** `$XDG_RUNTIME_DIR` under `set -u` → "unbound variable" instead of a clear
@@ -210,9 +224,8 @@ Checked and found fine: `local_socket.rs` (0700, `SO_PEERCRED`, flock), `temp_fo
 2. **medium – `terminal_actions.rs:33-35`.** The new shell tab is inserted with a raw `tabs.insert(active + 1, …)`,
    bypassing `Tabs::open`/`normalize()`: it can land between the halves of a split view, inside a group, or among
    pinned tabs.
-3. **medium – `address.rs:87-111` (`go_typed`), `volumes.rs:49-51` (`volume_done`).** The result of the background path
-   probe or mount is applied to whichever tab is active when it finishes. Switching tabs meanwhile navigates (or opens a
-   file in) the wrong tab. **Fix:** remember the tab id.
+<!-- 5.3 is fixed (see Status); the comment keeps the next item numbered 4. -->
+
 4. **low – `context_menu.rs:174`.** With no list (shell tab), every file command reports "enabled" but does nothing.
 5. **low – `list_glue.rs:170`, `context_menu.rs:186`.** "Extract here/to" is enabled for an archive inside an archive
    and ends in an error card.
@@ -230,17 +243,8 @@ deletes, custom commands launched with an argument vector, keyboard `typing()` h
 
 ## 6. File list, sidebar, navigation, icons, watcher
 
-3. **medium – `list/receive.rs:87-93` (with `actions.rs:162-196`), also `:80-84`.** `Async::Created(name)` carries no
-   folder: after navigating away, the undo entry, reselect and inline rename target a same-named item in the current
-   folder; undo can delete the wrong "New folder". **Fix:** carry the folder and compare.
-<!-- 6.4 is fixed (see Status); the comment keeps the next item numbered 5. -->
+<!-- 6.3 to 6.8 are fixed (see Status); the comment keeps the next item numbered 9. -->
 
-5. **medium – `list/media.rs:28, 38-41`.** The dimensions/duration cache is keyed by item index and survives a refresh
-   that renumbers items: neighbours' values are shown. **Fix:** key on `index_epoch`.
-<!-- 6.6 and 6.7 are fixed (see Status); the comment keeps the next item numbered 8. -->
-
-8. **low – `list/drag.rs:318`, `unreachable.rs:26`.** Caches keyed by `listing.len()` but storing indices: after a
-   refresh with the same count, the wrong items are faded as cut. **Fix:** `index_epoch`.
 9. **low (performance) – `list/nav.rs:366`.** `stash()` skips caching during a background reload: folders the watcher
    keeps refreshing are never cached, so Back/Up miss the < 1 ms target.
 10. **low – `sidebar/tree.rs:110-135` (applied in `app/sidebar.rs:356-368`).** Child reads are applied in arrival order;
@@ -281,9 +285,8 @@ overwrites.
 <!-- 8.2 is fixed (see Status). -->
 <!-- 8.3 is fixed (see Status); the comment keeps the next item numbered 4. -->
 
-4. **medium – `update/mod.rs:192-200`, `update/download.rs:289-301`.** After Cancel, "Update now" can start a second
-   worker while the first still runs; both use the same `.download`/`.new` files and break each other. **Fix:**
-   per-download file names, or wait for the old worker.
+<!-- 8.4 is fixed (see Status); the comment keeps the next item numbered 5. -->
+
 5. **medium – `main.rs:67-79`, `launch.rs:238-244`.** With `single_instance` off, a restart with `--wait-instance`
    (after an update or "Restart as administrator") does not wait: it runs as a separate process with an empty session.
    `save_session_now` (`runner/exit.rs:281-285`) also writes `session.json` from a separate process and overwrites the
@@ -342,7 +345,7 @@ The working tree bumps the version from 0.1.2 to 0.1.4 in `Cargo.toml`/`Cargo.lo
 
 ## Suggested order
 
-1. Security: 1.5 (update target), 4.9 (thumbnailer sandbox).
-2. Wrong results: 9.2 and 9.3 (tab groups), 5.2 and 5.3, 6.3, 6.5, 7.2–7.5, 8.4, 8.5.
+1. Security: done (1.5 and 4.9 are fixed).
+2. Wrong results: 9.2 and 9.3 (tab groups), 5.2, 7.2–7.5, 8.5.
 3. Release process: section 10 and 4.3, 4.6, 4.8, 4.13.
 4. The remaining low items, including the i18n rule violations (5.6, 5.7, 7.7).
