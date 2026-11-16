@@ -43,6 +43,7 @@ mod overlay;
 mod palette;
 pub mod parts;
 mod preview;
+mod settings_notice;
 mod side_row_menu;
 mod sidebar;
 mod sidebar_menu;
@@ -209,7 +210,6 @@ impl Root {
                 tab.path = to.clone();
                 cx.update_global::<Shared, _>(|shared, _| shared.visited(to));
                 let (from, to) = (from.clone(), to.clone());
-                self.terminals_follow(tab_id, &to, cx);
                 self.tabs.changed = true;
                 if let Some(right) = self.half_of(tab_id) {
                     self.compare_follow(right, &from, &to, cx);

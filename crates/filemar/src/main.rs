@@ -49,7 +49,7 @@ mod windows;
 use filemar_core::machine::MachineCache;
 use filemar_core::session::Session;
 use filemar_core::settings::Settings;
-use gpui::App;
+use gpui::{App, BorrowAppContext as _};
 use std::path::Path;
 
 fn main() {
@@ -108,8 +108,9 @@ fn main() {
         windows::init(font, cx);
         notice::start(cx);
         filemar_platform::failure::on_failure(notice::error);
-        if let Some(text) = settings_problem(&settings_report) {
-            notice::error(text);
+        if let Some(problem) = settings_problem(&settings_report) {
+            eprintln!("filemar: {}", problem.text);
+            cx.update_global::<shared::Shared, _>(|s, _| s.settings_notice = Some(problem));
         }
         runner::start(runner::Startup { instance, windows, visible, target }, cx);
         cx.activate(true);
@@ -120,17 +121,20 @@ fn main() {
     bench::exited();
 }
 
-/// What to tell the user when `settings.toml` could not be read in full.
-fn settings_problem(report: &filemar_core::store::Report) -> Option<String> {
-    use filemar_core::tf;
+/// What to tell the user when `settings.toml` could not be read in full (a card in every window).
+fn settings_problem(report: &filemar_core::store::Report) -> Option<shared::SettingsNotice> {
+    use filemar_core::{i18n::t, tf};
     if report.is_clean() {
         return None;
     }
-    let copy = report.copy.as_ref().map(|p| p.display().to_string()).unwrap_or_default();
-    Some(match report.unreadable {
-        true => tf!("app.settings_file_could_not", copy),
-        false => tf!("app.some_settings_could_not", report.dropped.join(", "), copy),
-    })
+    let copy = report.copy.as_ref().map(|p| p.display().to_string());
+    let text = match (report.unreadable, copy) {
+        (true, Some(copy)) => tf!("app.settings_file_could_not", copy),
+        (true, None) => t("app.settings_file_not_kept").to_owned(),
+        (false, copy) => tf!("app.some_settings_could_not", report.dropped.join(", "), copy.unwrap_or_default()),
+    };
+    let title = if report.unreadable { t("app.default_settings_loaded") } else { t("app.some_default_settings") };
+    Some(shared::SettingsNotice { title: title.to_owned(), text })
 }
 
 /// The UI font's family from the machine cache, or looked up (~10 ms, first start only) and cached.

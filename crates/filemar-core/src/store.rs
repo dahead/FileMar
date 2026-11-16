@@ -3,7 +3,8 @@
 //! - Folder: `%APPDATA%\filemar` on Windows, `~/.config/filemar` on Linux; `FILEMAR_CONFIG_DIR` overrides it.
 //! - Writes are atomic: a temporary file next to the file is written, flushed and then renamed over it.
 //! - A missing file gives the defaults. A value that cannot be read gives the default of its field only; a file
-//!   that is no TOML / JSON at all gives the defaults. In both cases the file is kept as `<file>.bad`.
+//!   that is no TOML / JSON at all, or that cannot be read (not UTF-8, locked, no permission), gives the defaults.
+//!   In each case the file is kept as `<file>.bad` (when it can be copied) and the report says so.
 
 pub mod lenient;
 
@@ -65,8 +66,17 @@ pub fn load<T: DeserializeOwned + Default>(path: &Path) -> T {
 /// [`load`], also telling what was left out. The file is kept as `<file>.bad` then: the next save writes it
 /// without those values.
 pub fn load_reporting<T: DeserializeOwned + Default>(path: &Path) -> (T, Report) {
-    let Ok(text) = std::fs::read_to_string(path) else { return (T::default(), Report::default()) };
-    let (value, mut report) = parse(&text, Format::of(path));
+    let read = std::fs::read(path).and_then(|bytes| String::from_utf8(bytes).map_err(io::Error::other));
+    let (value, mut report) = match read {
+        Ok(text) => parse(&text, Format::of(path)),
+        // Only a missing file means "nothing saved yet". A file that is there but cannot be read (not UTF-8, locked
+        // by another program, no permission) is unreadable: the next save would replace it with the defaults.
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return (T::default(), Report::default()),
+        Err(e) => {
+            eprintln!("{}: cannot read: {e}", path.display());
+            (T::default(), Report { unreadable: true, ..Report::default() })
+        }
+    };
     if !report.is_clean() {
         eprintln!("{}: left out: {}", path.display(), report.dropped.join(", "));
         let copy = path.with_extension("bad");
@@ -183,6 +193,19 @@ mod tests {
         let partial = dir.path().join("partial.toml");
         std::fs::write(&partial, "count = 7\nunknown = 1").unwrap();
         assert_eq!(load::<Sample>(&partial), Sample { name: String::new(), count: 7 });
+    }
+
+    /// A file that is there but cannot be read is not "nothing saved yet": the next save would overwrite it.
+    #[test]
+    fn a_file_that_cannot_be_read_is_reported_and_kept() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("latin1.toml");
+        // "Müller" in Latin-1: not UTF-8.
+        std::fs::write(&path, b"name = \"M\xfcller\"").unwrap();
+        let (value, report) = load_reporting::<Sample>(&path);
+        assert_eq!((value, report.unreadable), (Sample::default(), true));
+        assert_eq!(report.copy, Some(path.with_extension("bad")));
+        assert!(path.with_extension("bad").exists());
     }
 
     #[test]

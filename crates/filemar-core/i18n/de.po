@@ -48,6 +48,9 @@ msgstr "Geschlossene Tabs lassen sich mit {} wieder öffnen."
 msgid "app.ctrl_zooms"
 msgstr "Strg+= vergrößert."
 
+msgid "app.default_settings_loaded"
+msgstr "Standardeinstellungen geladen"
+
 msgid "app.does_not_apply_selection"
 msgstr "„{}“ passt nicht zur Auswahl."
 
@@ -78,11 +81,17 @@ msgstr "Die Einstellungen können nicht gespeichert werden: {}"
 msgid "app.settings_file_could_not"
 msgstr "Die Einstellungsdatei konnte nicht gelesen werden; es gelten die Standardwerte. Die Datei bleibt als {} erhalten."
 
+msgid "app.settings_file_not_kept"
+msgstr "Die Einstellungsdatei konnte nicht gelesen werden; es gelten die Standardwerte. Es konnte keine Kopie angelegt werden: Sie wird beim nächsten Speichern der Einstellungen ersetzt."
+
 msgid "app.shift_f10_opens_context"
 msgstr "Umschalt+F10 öffnet das Kontextmenü."
 
 msgid "app.software_no_graphics_card"
 msgstr "{} (Software, keine Grafikkarte)"
+
+msgid "app.some_default_settings"
+msgstr "Einige Einstellungen auf Standardwerte zurückgesetzt"
 
 msgid "app.some_settings_could_not"
 msgstr "Einige Einstellungen konnten nicht gelesen werden und haben ihre Standardwerte: {}. Die Datei bleibt als {} erhalten."

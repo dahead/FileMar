@@ -48,6 +48,9 @@ msgstr ""
 msgid "app.ctrl_zooms"
 msgstr ""
 
+msgid "app.default_settings_loaded"
+msgstr ""
+
 msgid "app.does_not_apply_selection"
 msgstr ""
 
@@ -78,10 +81,16 @@ msgstr ""
 msgid "app.settings_file_could_not"
 msgstr ""
 
+msgid "app.settings_file_not_kept"
+msgstr ""
+
 msgid "app.shift_f10_opens_context"
 msgstr ""
 
 msgid "app.software_no_graphics_card"
+msgstr ""
+
+msgid "app.some_default_settings"
 msgstr ""
 
 msgid "app.some_settings_could_not"

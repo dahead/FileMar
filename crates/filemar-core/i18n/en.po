@@ -48,6 +48,9 @@ msgstr "Closed tabs can be reopened with {}."
 msgid "app.ctrl_zooms"
 msgstr "Ctrl+= zooms in."
 
+msgid "app.default_settings_loaded"
+msgstr "Default settings loaded"
+
 msgid "app.does_not_apply_selection"
 msgstr "“{}” does not apply to the selection."
 
@@ -78,11 +81,17 @@ msgstr "The settings cannot be saved: {}"
 msgid "app.settings_file_could_not"
 msgstr "The settings file could not be read; the defaults are in use. The file is kept as {}."
 
+msgid "app.settings_file_not_kept"
+msgstr "The settings file could not be read; the defaults are in use. No copy of it could be made: it is replaced when the settings are saved next."
+
 msgid "app.shift_f10_opens_context"
 msgstr "Shift+F10 opens the context menu."
 
 msgid "app.software_no_graphics_card"
 msgstr "{} (software, no graphics card)"
+
+msgid "app.some_default_settings"
+msgstr "Some settings reset to their defaults"
 
 msgid "app.some_settings_could_not"
 msgstr "Some settings could not be read and have their defaults: {}. The file is kept as {}."

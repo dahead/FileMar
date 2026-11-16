@@ -43,6 +43,14 @@ pub struct Shared {
     pub network: crate::network::NetworkMonitor,
     /// Which items carry tags (on its own thread).
     pub tag_index: crate::tag_index::TagIndexService,
+    /// The settings file could not be read (in full) at the start: a card in every window says so until closed.
+    pub settings_notice: Option<SettingsNotice>,
+}
+
+/// What the settings card says: that defaults are in use, and why and where the old file is kept.
+pub struct SettingsNotice {
+    pub title: String,
+    pub text: String,
 }
 
 impl Global for Shared {}
@@ -88,6 +96,7 @@ impl Shared {
             update,
             network: crate::network::NetworkMonitor::start(platform, repaint),
             tag_index: crate::tag_index::TagIndexService::start(config_dir, platform.path_case()),
+            settings_notice: None,
         }
     }
 
