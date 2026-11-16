@@ -244,3 +244,7 @@ mod tar_tests;
 #[cfg(test)]
 #[path = "write_tests.rs"]
 mod write_tests;
+
+#[cfg(test)]
+#[path = "extract_tests.rs"]
+mod extract_tests;

@@ -66,13 +66,13 @@ pub fn copy_data(input: &mut File, output: &mut File, len: u64, tick: &mut Tick)
 }
 
 /// A free name next to `dest` for the copy that replaces it: the new content is complete before the old file goes.
-pub(super) fn temp_sibling(dest: &Path) -> PathBuf {
+pub(crate) fn temp_sibling(dest: &Path) -> PathBuf {
     static NEXT: AtomicU32 = AtomicU32::new(0);
     let n = NEXT.fetch_add(1, Ordering::Relaxed);
     dest.with_file_name(format!(".filemar-{:x}-{n:x}.tmp", std::process::id()))
 }
 
 /// Removes a file or a link, also a link to a folder (a directory entry on Windows).
-pub(super) fn remove_entry(path: &Path) -> io::Result<()> {
+pub(crate) fn remove_entry(path: &Path) -> io::Result<()> {
     fs::remove_file(path).or_else(|e| fs::remove_dir(path).map_err(|_| e))
 }

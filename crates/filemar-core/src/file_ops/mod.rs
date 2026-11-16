@@ -34,11 +34,12 @@ pub use conflict::{
     same_content,
 };
 pub use copy::{CopyError, copy_data};
+pub(crate) use copy::{remove_entry, temp_sibling};
 pub use files::{FileIdentity, Files, PortableFiles, Tick};
 pub use job::{Job, JobResult};
 pub use new_item::{create_item, new_item_job};
 pub use progress::{Phase, Progress, ProgressSnapshot};
-pub use transfer::copy_as;
+pub use transfer::{copy_as, move_as};
 
 use crate::control::Control;
 use crate::paths::PathCase;

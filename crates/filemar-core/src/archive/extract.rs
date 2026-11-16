@@ -1,13 +1,16 @@
 //! Extracting archives. Entries that would land outside the target folder (zip slip: `../x`, absolute
 //! paths) are skipped, and so is everything that would be written through a link the archive itself brings (a link
-//! `out -> /somewhere` followed by a file `out/x`). Without `overwrite`, existing files are kept. Links of a tar
-//! come out as links, files the archive marks as executable stay so (through the platform's [`Files`]).
+//! `out -> /somewhere` followed by a file `out/x`): such entries are skipped by their path, and the links are made
+//! last, so no other spelling of a link's path (case, a trailing dot, an 8.3 short name) leads through one. Without
+//! `overwrite`, existing files are kept; with it, the new file is complete under a temporary name before it takes
+//! the old one's place, and a link there is replaced, not written through. Links of a tar come out as links, files
+//! the archive marks as executable stay so (through the platform's [`Files`]).
 
 use super::format::ArchiveFormat;
 use super::meter::Meter;
 use super::{ArchiveEntry, ArchiveIndex, Link, normalize};
 use crate::control::Control;
-use crate::file_ops::{Files, Progress};
+use crate::file_ops::{Files, Progress, remove_entry, temp_sibling};
 use crate::naming::unique_name;
 use filetime::FileTime;
 use std::collections::HashSet;
@@ -84,15 +87,17 @@ pub fn extract_with(
             .collect()
     };
     // Where the links of this archive go: nothing else of it is written at or below one of them.
-    let links: HashSet<PathBuf> = selected
+    let link_paths: HashSet<PathBuf> = selected
         .iter()
         .filter(|(entry, _)| matches!(entry.link, Some(Link::Symbolic(_))))
         .filter_map(|(entry, base)| safe_join(&root, &entry.path[*base..]))
         .collect();
-    let through_link = |path: &Path| !links.is_empty() && path.ancestors().any(|p| p != root && links.contains(p));
+    let through_link =
+        |path: &Path| !link_paths.is_empty() && path.ancestors().any(|p| p != root && link_paths.contains(p));
     let mut tops: HashSet<PathBuf> = HashSet::new();
     let mut jobs = Vec::new();
     let mut hard_links = Vec::new();
+    let mut symlinks = Vec::new();
     for (entry, base) in selected {
         let relative = &entry.path[base..];
         let dest = safe_join(&root, relative).filter(|dest| match entry.link {
@@ -109,14 +114,7 @@ pub fn extract_with(
         }
         tops.insert(top);
         match &entry.link {
-            Some(Link::Symbolic(target)) => {
-                match make_link(files, Path::new(target), &dest, overwrite) {
-                    Ok(true) => result.files += 1,
-                    Ok(false) => result.skipped.push(entry.path.clone()),
-                    Err(e) => result.errors.push((entry.path.clone(), e.to_string())),
-                }
-                continue;
-            }
+            Some(Link::Symbolic(target)) => symlinks.push((PathBuf::from(target), dest, entry.path.clone())),
             // The file it names is written first.
             // (Only one that is extracted too: it lies below the same folder of the archive.)
             Some(Link::Hard(target)) => {
@@ -149,39 +147,79 @@ pub fn extract_with(
             break;
         }
         // Where the file system has no second names, a copy has the same content.
-        let made = prepare(&dest, overwrite).and_then(|free| match free {
-            true => fs::hard_link(&source, &dest).or_else(|_| fs::copy(&source, &dest).map(drop)).map(|()| true),
-            false => Ok(false),
+        let made = place(&dest, overwrite, files, |path| {
+            fs::hard_link(&source, path).or_else(|e| match e.kind() {
+                // Taken meanwhile: a copy would overwrite it.
+                io::ErrorKind::AlreadyExists => Err(e),
+                _ => fs::copy(&source, path).map(drop).inspect_err(|_| {
+                    let _ = fs::remove_file(path);
+                }),
+            })
         });
-        match made {
-            Ok(true) => result.files += 1,
-            Ok(false) => result.skipped.push(path),
-            Err(e) => result.errors.push((path, e.to_string())),
+        result.record_one(path, made);
+    }
+    // The links last: every file is written by now, so none goes through a link of this archive, whichever
+    // spelling of the link's path it has. A link is not made below a link (one of this archive or one that was
+    // there before): it would be made where that link leads.
+    for (target, dest, path) in symlinks {
+        if result.cancelled {
+            break;
         }
+        let made = match below_link(&root, &dest) {
+            true => Ok(false),
+            false => {
+                place(&dest, overwrite, files, |path| files.make_link(&target, path)).map_err(|e| match e.kind() {
+                    io::ErrorKind::Unsupported => {
+                        io::Error::new(e.kind(), crate::i18n::t("archive.links_cannot_created_here"))
+                    }
+                    _ => e,
+                })
+            }
+        };
+        result.record_one(path, made);
     }
     Ok(result)
 }
 
-/// Makes room for a link at `dest`: its folder exists, and with `overwrite` a file or link there is removed.
-/// False: something is there and stays.
-fn prepare(dest: &Path, overwrite: bool) -> io::Result<bool> {
+/// True if a folder between `root` (excluded) and `dest` is a link on disk.
+fn below_link(root: &Path, dest: &Path) -> bool {
+    let Some(parent) = dest.parent() else { return false };
+    let is_link = |p: &Path| p.symlink_metadata().is_ok_and(|m| m.file_type().is_symlink());
+    parent.ancestors().take_while(|p| *p != root).any(is_link)
+}
+
+/// Puts a new item at `dest` through `make` (which creates the path it is given, and leaves nothing behind when it
+/// fails). A free name is made directly; an existing file or link is replaced only with `overwrite`, by an item made
+/// under a temporary name next to it that then takes its place: until then the old item stays, and a link there is
+/// replaced, never written through. False: something is there and stays (a folder always does).
+fn place(
+    dest: &Path,
+    overwrite: bool,
+    files: &dyn Files,
+    make: impl FnOnce(&Path) -> io::Result<()>,
+) -> io::Result<bool> {
     if let Some(dir) = dest.parent() {
         fs::create_dir_all(dir)?;
     }
-    match dest.symlink_metadata() {
-        Err(_) => Ok(true),
-        Ok(meta) if overwrite && !meta.is_dir() => fs::remove_file(dest).map(|()| true),
-        Ok(_) => Ok(false),
+    let old = match dest.symlink_metadata() {
+        Err(_) => {
+            return match make(dest) {
+                Ok(()) => Ok(true),
+                Err(e) if e.kind() == io::ErrorKind::AlreadyExists => Ok(false),
+                Err(e) => Err(e),
+            };
+        }
+        Ok(meta) if overwrite && !meta.is_dir() => meta,
+        Ok(_) => return Ok(false),
+    };
+    let temp = temp_sibling(dest);
+    if let Err(e) = make(&temp) {
+        let _ = remove_entry(&temp);
+        return Err(e);
     }
-}
-
-fn make_link(files: &dyn Files, target: &Path, dest: &Path, overwrite: bool) -> io::Result<bool> {
-    if !prepare(dest, overwrite)? {
-        return Ok(false);
-    }
-    files.make_link(target, dest).map(|()| true).map_err(|e| match e.kind() {
-        io::ErrorKind::Unsupported => io::Error::new(e.kind(), crate::i18n::t("archive.links_cannot_created_here")),
-        _ => e,
+    files.unlock(dest, &old);
+    fs::rename(&temp, dest).map(|()| true).inspect_err(|_| {
+        let _ = remove_entry(&temp);
     })
 }
 
@@ -210,6 +248,15 @@ fn extract_zip(
 }
 
 impl ExtractResult {
+    /// Records how making the link at `path` went.
+    fn record_one(&mut self, path: String, made: io::Result<bool>) {
+        match made {
+            Ok(true) => self.files += 1,
+            Ok(false) => self.skipped.push(path),
+            Err(e) => self.errors.push((path, e.to_string())),
+        }
+    }
+
     /// Records how writing the file at `path` went; false once the work is cancelled.
     pub(super) fn record(&mut self, path: String, written: io::Result<bool>, meter: Meter) -> bool {
         meter.progress.add_items(1);
@@ -264,7 +311,9 @@ pub(super) fn safe_join(root: &Path, relative: &str) -> Option<PathBuf> {
             "" | "." => {}
             ".." => return None,
             // Windows: a drive (`C:`) or a named stream (`file:stream`). Elsewhere `:` is a character like others.
-            p if Path::new(p).is_absolute() || (WINDOWS_PATHS && p.contains(':')) || p.contains('\\') => return None,
+            p if Path::new(p).is_absolute() || p.contains('\\') => return None,
+            // Windows drops a trailing dot or space: `d.` would be the folder `d`.
+            p if WINDOWS_PATHS && (p.contains(':') || p.ends_with(['.', ' '])) => return None,
             p => out.push(p),
         }
     }
@@ -272,35 +321,23 @@ pub(super) fn safe_join(root: &Path, relative: &str) -> Option<PathBuf> {
 }
 
 /// Writes `data` to the file of `job` (dated unless its time is 0, executable if the archive says so);
-/// `Ok(false)` if the file exists and `overwrite` is off. A partly written file is removed.
+/// `Ok(false)` if something is there and `overwrite` is off (or it is a folder). A partly written file is removed,
+/// and a file it replaces stays until the new one is complete (see [`place`]).
 pub(super) fn write_from(data: &mut dyn Read, job: &Job, overwrite: bool, meter: Meter) -> io::Result<bool> {
-    let dest = job.dest.as_path();
-    if let Some(dir) = dest.parent() {
-        fs::create_dir_all(dir)?;
-    }
-    let mut options = OpenOptions::new();
-    options.write(true);
-    if overwrite {
-        options.create(true).truncate(true);
-    } else {
-        options.create_new(true);
-    }
-    let mut out = match options.open(dest) {
-        Ok(f) => f,
-        Err(e) if e.kind() == io::ErrorKind::AlreadyExists => return Ok(false),
-        Err(e) => return Err(e),
-    };
-    if let Err(e) = io::copy(&mut meter.reader(data), &mut out) {
+    place(&job.dest, overwrite, meter.files, |path| {
+        let mut out = OpenOptions::new().write(true).create_new(true).open(path)?;
+        if let Err(e) = io::copy(&mut meter.reader(data), &mut out) {
+            drop(out);
+            let _ = fs::remove_file(path);
+            return Err(e);
+        }
         drop(out);
-        let _ = fs::remove_file(dest);
-        return Err(e);
-    }
-    drop(out);
-    if job.executable {
-        meter.files.set_executable(dest);
-    }
-    if job.modified != 0 {
-        let _ = filetime::set_file_mtime(dest, FileTime::from_unix_time(job.modified, 0));
-    }
-    Ok(true)
+        if job.executable {
+            meter.files.set_executable(path);
+        }
+        if job.modified != 0 {
+            let _ = filetime::set_file_mtime(path, FileTime::from_unix_time(job.modified, 0));
+        }
+        Ok(())
+    })
 }
