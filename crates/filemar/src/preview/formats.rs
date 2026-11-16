@@ -14,6 +14,8 @@ const MAX_ENTRIES: usize = 1000;
 /// Rows and column width of a table preview.
 const MAX_ROWS: usize = 300;
 const MAX_CELL: usize = 32;
+/// Columns shown; a wide first row would otherwise pad every row out to its width.
+const MAX_COLUMNS: usize = 40;
 /// Bytes shown in a hex dump.
 const HEX_BYTES: usize = 4096;
 
@@ -87,7 +89,7 @@ pub fn zip(path: &Path) -> Loaded {
 pub fn table(content: &str, separator: char, truncated: bool) -> Loaded {
     let rows: Vec<Vec<String>> = content.lines().take(MAX_ROWS).map(|line| split_row(line, separator)).collect();
     let columns = rows.iter().map(Vec::len).max().unwrap_or(0);
-    let mut widths = vec![0usize; columns];
+    let mut widths = vec![0usize; columns.min(MAX_COLUMNS)];
     for row in &rows {
         for (w, cell) in widths.iter_mut().zip(row) {
             *w = (*w).max(cell.chars().count().min(MAX_CELL));
@@ -112,7 +114,7 @@ pub fn table(content: &str, separator: char, truncated: bool) -> Loaded {
     }
     let total = content.lines().count();
     let caption = filemar_core::tf!("preview.rows_columns", total.saturating_sub(1), columns);
-    text(out, Syntax::Table, truncated || total > MAX_ROWS, caption)
+    text(out, Syntax::Table, truncated || total > MAX_ROWS || columns > MAX_COLUMNS, caption)
 }
 
 /// One CSV row: separator-split, double quotes group (with `""` for a quote inside).
@@ -186,5 +188,13 @@ mod tests {
         let Loaded::Text { doc, .. } = table("name,size\nlonger name,1\n", ',', false) else { panic!() };
         let lines: Vec<&str> = doc.lines.iter().map(|l| l.text.as_ref()).collect();
         assert_eq!(lines, ["name         size", "longer name  1"]);
+    }
+
+    #[test]
+    fn wide_tables_show_the_first_columns() {
+        let wide = format!("{}\n1,2\n", vec!["c"; 5000].join(","));
+        let Loaded::Text { doc, truncated, .. } = table(&wide, ',', false) else { panic!() };
+        assert!(truncated);
+        assert!(doc.lines.iter().all(|l| l.text.chars().count() < MAX_COLUMNS * 3));
     }
 }

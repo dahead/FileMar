@@ -4,6 +4,10 @@
 
 use gpui::SharedString;
 
+/// Characters kept of one line; the rest is cut and marked with an ellipsis. A minified script is one line, and the
+/// UI thread shapes a whole line whenever it draws it.
+const MAX_LINE_CHARS: usize = 2000;
+
 /// What a run of text is; [`super::render`] maps it to a color and font.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tok {
@@ -60,11 +64,22 @@ pub struct DocBuilder {
     spans: Vec<(u32, Tok)>,
     style: LineStyle,
     max_chars: usize,
+    /// Characters of the current line; it is full at [`MAX_LINE_CHARS`].
+    chars: usize,
+    cut: bool,
 }
 
 impl DocBuilder {
     pub fn new(style: LineStyle) -> Self {
-        DocBuilder { lines: Vec::new(), text: String::new(), spans: Vec::new(), style, max_chars: 0 }
+        DocBuilder {
+            lines: Vec::new(),
+            text: String::new(),
+            spans: Vec::new(),
+            style,
+            max_chars: 0,
+            chars: 0,
+            cut: false,
+        }
     }
 
     /// Style of the current line.
@@ -86,6 +101,32 @@ impl DocBuilder {
 
     fn run(&mut self, s: &str, tok: Tok) {
         let s = s.strip_suffix('\r').unwrap_or(s);
+        if s.is_empty() || self.cut {
+            return;
+        }
+        match s.char_indices().nth(MAX_LINE_CHARS - self.chars) {
+            None => {
+                self.chars += s.chars().count();
+                self.append(s, tok);
+            }
+            Some((end, _)) => {
+                // The line is full: the ellipsis takes the place of the last character kept.
+                self.append(&s[..end], tok);
+                if let Some(last) = self.text.pop()
+                    && let Some((len, _)) = self.spans.last_mut()
+                {
+                    *len -= last.len_utf8() as u32;
+                    if *len == 0 {
+                        self.spans.pop();
+                    }
+                }
+                self.append("…", tok);
+                (self.chars, self.cut) = (MAX_LINE_CHARS, true);
+            }
+        }
+    }
+
+    fn append(&mut self, s: &str, tok: Tok) {
         if s.is_empty() {
             return;
         }
@@ -99,7 +140,8 @@ impl DocBuilder {
     /// Ends the current line (keeps the style for the next one unless changed).
     pub fn end_line(&mut self) {
         let text = std::mem::take(&mut self.text);
-        self.max_chars = self.max_chars.max(text.chars().count());
+        self.max_chars = self.max_chars.max(self.chars);
+        (self.chars, self.cut) = (0, false);
         let spans = std::mem::take(&mut self.spans);
         self.lines.push(DocLine { text: text.into(), spans, style: self.style });
     }
@@ -284,6 +326,25 @@ mod tests {
         assert_eq!(doc.lines[0].spans, [(3, Tok::Text)]);
         assert_eq!(doc.lines[1].spans, [(1, Tok::Text), (1, Tok::Str)]);
         assert_eq!(doc.max_chars, 3);
+    }
+
+    #[test]
+    fn long_lines_are_cut() {
+        let doc = plain(&format!("{}\nok", "é".repeat(MAX_LINE_CHARS * 3)));
+        let line = &doc.lines[0];
+        assert_eq!(line.text.chars().count(), MAX_LINE_CHARS);
+        assert!(line.text.ends_with('…'));
+        assert_eq!(line.spans, [(line.text.len() as u32, Tok::Text)]);
+        assert_eq!(doc.lines[1].text.as_ref(), "ok");
+        assert_eq!(doc.max_chars, MAX_LINE_CHARS);
+        let exact = plain(&"a".repeat(MAX_LINE_CHARS));
+        assert!(!exact.lines[0].text.ends_with('…'));
+        let mut b = DocBuilder::new(LineStyle::Mono);
+        b.push(&"a".repeat(MAX_LINE_CHARS), Tok::Text);
+        b.push("bc", Tok::Str);
+        let full = b.finish(true);
+        assert_eq!(full.lines[0].text.chars().count(), MAX_LINE_CHARS);
+        assert_eq!(full.lines[0].spans, [(MAX_LINE_CHARS as u32 - 1, Tok::Text), (3, Tok::Str)]);
     }
 
     #[test]
