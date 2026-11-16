@@ -114,8 +114,8 @@ impl Root {
 
     fn list_menu(&mut self, at: Point<Pixels>, native: bool, window: &mut Window, cx: &mut Context<Self>) {
         let Some(list) = self.active_list() else { return };
-        let has_selection = list.read(cx).has_selection();
-        if has_selection && native && Shared::get(cx).platform.capabilities().native_menu {
+        let (has_selection, read_only) = (list.read(cx).has_selection(), list.read(cx).is_read_only());
+        if has_selection && native && !read_only && Shared::get(cx).platform.capabilities().native_menu {
             self.show_native_menu(window, cx);
             return;
         }
@@ -186,7 +186,7 @@ impl Root {
             Cmd::ExtractHere | Cmd::ExtractTo => list.selected_archives() > 0,
             Cmd::RunAsAdmin => list.selected_count() == 1 && list.selected_folders() == 0 && !read_only,
             Cmd::OpenWith => list.selected_count() <= 1 && !read_only,
-            Cmd::OpenInSystemFileManager | Cmd::OpenInTerminal => !read_only,
+            Cmd::OpenInSystemFileManager | Cmd::OpenInTerminal | Cmd::ShowMoreOptions => !read_only,
             Cmd::CompressToZip | Cmd::CreateShortcut => list.has_selection() && !read_only,
             Cmd::Copy | Cmd::Open => list.has_selection(),
             Cmd::CopyToOtherHalf => self.other_half_folder().is_some() && list.has_selection(),

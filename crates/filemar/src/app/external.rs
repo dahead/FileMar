@@ -202,9 +202,12 @@ impl Root {
     }
 
     /// The system's context menu for the selection (or the shown folder) at the pointer ("Show more options",
-    /// Shift+right click; Windows only).
+    /// Shift+right click; Windows only). Not inside archives: the system knows nothing of their items.
     pub(super) fn show_native_menu(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(list) = self.active_list() else { return };
+        if list.read(cx).is_read_only() {
+            return;
+        }
         let mut paths = list.read(cx).selected_paths();
         if paths.is_empty() {
             paths.push(list.read(cx).folder().to_path_buf());
@@ -212,13 +215,18 @@ impl Root {
         self.native_menu_for(&paths, window, cx);
     }
 
-    /// The system's context menu for `paths` at the pointer (Windows only).
+    /// The system's context menu for `paths` at the pointer (Windows only). It runs on a thread of its own; the
+    /// window is the owner of what a chosen verb shows (Properties, confirmations).
     pub(super) fn native_menu_for(&mut self, paths: &[PathBuf], window: &mut Window, cx: &mut Context<Self>) {
         let scale = window.scale_factor();
         let at = window.bounds().origin + window.mouse_position();
         let at = ((f32::from(at.x) * scale).round() as i32, (f32::from(at.y) * scale).round() as i32);
         let platform = Shared::get(cx).platform;
-        if let Err(e) = platform.show_native_menu(paths, ParentWindow::default(), at) {
+        let parent = match super::frame::native_window(window).map(|native| native.window) {
+            Some(raw_window_handle::RawWindowHandle::Win32(handle)) => ParentWindow(handle.hwnd.get()),
+            _ => ParentWindow::default(),
+        };
+        if let Err(e) = platform.show_native_menu(paths, parent, at) {
             self.show_message(tf!("app.cannot_show_system_menu", e), true, cx);
         }
     }
