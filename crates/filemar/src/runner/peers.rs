@@ -77,6 +77,8 @@ pub enum PeerEvent {
     Request(PeerRequest, SyncSender<PeerAnswer>),
     /// The other processes' windows.
     Windows(Vec<PeerWindow>),
+    /// Tabs given to another process arrived there.
+    Delivered,
     /// Tabs could not be given to another process: they open here in a new window (nothing is lost).
     Undelivered(TabBundle),
 }
@@ -99,6 +101,8 @@ pub struct Peers {
     pub windows: Vec<PeerWindow>,
     /// The peer that shows the gap for a tab drag of this process.
     pub hover: Option<u32>,
+    /// Tabs given to other processes that have not arrived or come back yet: the process does not quit before.
+    pub giving: usize,
 }
 
 impl Peers {
@@ -121,7 +125,7 @@ impl Peers {
         });
         let (jobs, rx) = channel();
         std::thread::Builder::new().name("peer-requests".into()).spawn(move || work(dir, rx, inbox)).ok()?;
-        Some(Peers { _server: server, jobs, windows: Vec::new(), hover: None })
+        Some(Peers { _server: server, jobs, windows: Vec::new(), hover: None, giving: 0 })
     }
 
     pub fn refresh(&self) {
@@ -135,6 +139,14 @@ impl Peers {
 
     pub fn send(&self, pid: u32, request: PeerRequest) {
         let _ = self.jobs.send(Job::Send { pid, request });
+    }
+
+    /// Gives tabs to process `pid` (a [`PeerRequest::Give`]); the worker reports [`PeerEvent::Delivered`] or
+    /// [`PeerEvent::Undelivered`].
+    pub fn give(&mut self, pid: u32, request: PeerRequest) {
+        if self.jobs.send(Job::Send { pid, request }).is_ok() {
+            self.giving += 1;
+        }
     }
 
     /// This process quits: its marker goes away and the others learn it (waits briefly for each of them).
@@ -193,9 +205,9 @@ fn work(dir: PathBuf, rx: Receiver<Job>, inbox: Inbox) {
                     }
                 }
                 Job::Send { pid, request: request @ PeerRequest::Give { .. } } => {
-                    if ask(pid, &request).is_none()
-                        && let PeerRequest::Give { bundle, .. } = request
-                    {
+                    if ask(pid, &request).is_some() {
+                        event(PeerEvent::Delivered);
+                    } else if let PeerRequest::Give { bundle, .. } = request {
                         event(PeerEvent::Undelivered(bundle));
                     }
                 }

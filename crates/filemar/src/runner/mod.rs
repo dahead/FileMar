@@ -88,21 +88,9 @@ pub fn start(startup: Startup, cx: &mut App) {
         tray_setting,
         peer_hover: None,
     });
-    // GPUI would quit with the last window, also when it only goes into the tray: filemar decides itself. The
-    // process ends when its last window is gone (merged into another process' window) and none waits in the tray –
-    // after its file operations: a copy cut off by the exit would leave a truncated file under its final name.
+    // GPUI would quit with the last window, also when it only goes into the tray: filemar decides itself.
     cx.set_quit_mode(gpui::QuitMode::Explicit);
-    cx.on_window_closed(|cx, _| {
-        let hidden = Runner::try_get(cx).is_some_and(|r| !r.hidden.is_empty());
-        if cx.windows().is_empty() && !hidden {
-            if crate::ops::Operations::get(cx).active_count() > 0 {
-                exit::exit_when_done(cx);
-            } else {
-                exit::quit(cx);
-            }
-        }
-    })
-    .detach();
+    cx.on_window_closed(|cx, _| last_window_gone(cx)).detach();
     if startup.visible {
         for window in startup.windows {
             crate::windows::open_window(window, cx);
@@ -145,6 +133,22 @@ pub fn start(startup: Startup, cx: &mut App) {
         }
     })
     .detach();
+}
+
+/// The process ends when its last window is gone (merged into another process' window) and none waits in the tray –
+/// once the other process has the tabs (if they come back, they open here again), and after the file operations:
+/// a copy cut off by the exit would leave a truncated file under its final name.
+fn last_window_gone(cx: &mut App) {
+    let waiting =
+        Runner::try_get(cx).is_some_and(|r| !r.hidden.is_empty() || r.peers.as_ref().is_some_and(|p| p.giving > 0));
+    if !cx.windows().is_empty() || waiting {
+        return;
+    }
+    if crate::ops::Operations::get(cx).active_count() > 0 {
+        exit::exit_when_done(cx);
+    } else {
+        exit::quit(cx);
+    }
 }
 
 fn handle(message: Inbound, cx: &mut App) {

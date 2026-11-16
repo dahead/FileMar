@@ -19,7 +19,22 @@ pub(super) fn on_peer(event: PeerEvent, cx: &mut App) {
                 cx.refresh_windows();
             }
         }
-        PeerEvent::Undelivered(bundle) => windows::open_bundle(bundle, None, None, cx),
+        PeerEvent::Delivered => {
+            given(cx);
+            // The tabs of the last window arrived: the process may end now.
+            super::last_window_gone(cx);
+        }
+        PeerEvent::Undelivered(bundle) => {
+            windows::open_bundle(bundle, None, None, cx);
+            given(cx);
+        }
+    }
+}
+
+/// One of the tab bundles given to another process arrived or came back.
+fn given(cx: &mut App) {
+    if let Some(peers) = cx.global_mut::<Runner>().peers.as_mut() {
+        peers.giving = peers.giving.saturating_sub(1);
     }
 }
 
@@ -133,7 +148,7 @@ pub fn drop_on_peer(p: Option<(f32, f32)>, bundle: TabBundle, cx: &mut App) -> O
     let Some((pid, p)) = p.and_then(|p| Some((peer_at(p, cx)?, p))) else { return Some(bundle) };
     let Some(peers) = cx.global_mut::<Runner>().peers.as_mut() else { return Some(bundle) };
     peers.hover = None;
-    peers.send(pid, PeerRequest::Give { bundle, window: None, at: Some(p), x: None });
+    peers.give(pid, PeerRequest::Give { bundle, window: None, at: Some(p), x: None });
     None
 }
 
@@ -141,8 +156,8 @@ pub fn drop_on_peer(p: Option<(f32, f32)>, bundle: TabBundle, cx: &mut App) -> O
 /// `x`). Returns them when no process has it.
 pub fn give_to_peer(window: &str, bundle: TabBundle, x: Option<f32>, cx: &mut App) -> Option<TabBundle> {
     let Some(pid) = peer_of(window, cx) else { return Some(bundle) };
-    let Some(peers) = cx.global::<Runner>().peers.as_ref() else { return Some(bundle) };
-    peers.send(pid, PeerRequest::Give { bundle, window: Some(window.to_owned()), at: None, x });
+    let Some(peers) = cx.global_mut::<Runner>().peers.as_mut() else { return Some(bundle) };
+    peers.give(pid, PeerRequest::Give { bundle, window: Some(window.to_owned()), at: None, x });
     None
 }
 
