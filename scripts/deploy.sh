@@ -36,6 +36,7 @@ while [[ $# -gt 0 ]]; do
     esac
     shift
 done
+[[ "$build" == 1 || ${#build_args[@]} -eq 0 ]] || { echo "--minor and --no-bump apply only to --build" >&2; exit 2; }
 
 exe="$root/publish/filemar"
 if [[ "$build" == 1 ]]; then
@@ -48,8 +49,14 @@ fi
 [[ "$(cat "$root/publish/.profile" 2> /dev/null)" == dist ]] ||
     { echo "publish/ is not a public build: run scripts/build.sh --dist (or deploy.sh --build) first" >&2; exit 1; }
 
-version="$(awk '/^\[workspace\.package\]/{p=1; next} /^\[/{p=0} p && /^version *=/{gsub(/[^0-9.]/, ""); print; exit}' "$root/Cargo.toml")"
-[[ -n "$version" ]] || { echo "no version found in [workspace.package] of Cargo.toml" >&2; exit 1; }
+# The package carries the version of the program it holds (build.sh records it), not the one in Cargo.toml.
+version="$(cat "$root/publish/.version" 2> /dev/null || true)"
+[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] ||
+    { echo "publish/ names no version: run scripts/build.sh --dist (or deploy.sh --build) first" >&2; exit 1; }
+declared="$(awk '/^\[workspace\.package\]/{p=1; next} /^\[/{p=0} p && /^version *=/{gsub(/[^0-9.]/, ""); print; exit}' "$root/Cargo.toml")"
+# publish.py publishes the version in Cargo.toml: both must agree.
+[[ "$declared" == "$version" ]] ||
+    { echo "publish/filemar is version $version, Cargo.toml says $declared: build again (--dist --no-bump)" >&2; exit 1; }
 arch="$(uname -m)"
 case "$arch" in
     amd64) arch=x86_64 ;;

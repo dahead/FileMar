@@ -38,12 +38,13 @@ over again (instructions in the file header). Before implementing a feature, che
   cargo clippy --all-targets; cargo fmt --all      # rustfmt.toml: max_width 120
   cargo run -p filemar-i18n -- update              # new UI texts into filemar.pot and every <code>.po
   cargo run --release                              # release build (no console window)
-  .\scripts\build.ps1 [-Minor|-NoBump] [-Dist]     # tests, patch version bump (+0.0.1), release build into publish\
+  .\scripts\build.ps1 [-Dist [-Minor|-NoBump]]     # tests, release build into publish\; -Dist: public build with a
+                                                   # patch version bump (+0.0.1), put back when the build fails
   .\scripts\bench.ps1 [-SaveBaseline|-AddNew]      # criterion benchmarks vs benchmarks\baseline-<host>.json
   .\scripts\deploy.ps1 [-Build] -Notes "..."         # dist\: ZIP + update manifest; then python scripts\publish.py
   $env:FILEMAR_BENCH="bench.log"; .\target\release\filemar.exe   # self-test, docs/bench-mode.md
   ```
-  Linux: same cargo commands, `scripts/build.sh [--minor|--no-bump] [--dist]`, `scripts/bench.sh [--save-baseline|--add-new]`,
+  Linux: same cargo commands, `scripts/build.sh [--dist [--minor|--no-bump]]`, `scripts/bench.sh [--save-baseline|--add-new]`,
   `scripts/deploy.sh [--build] [--notes ..] [--appimage] [--deb]`, `scripts/release.sh [<tag>] [--tag]` (ZIPs from a git commit;
   users install with `install.sh`). Releases and the update manifest: `docs/releases.md`;
   Claude may run `publish.py --dry-run` but never publishes. Updates are signed with the release key

@@ -8,17 +8,20 @@ carry SHA-256 checksums for the package and for the program file inside it.
 
 Windows and Linux are built on their own machines; both publish into the same Codeberg release `v<version>`.
 
-1. **Build** with a version bump on one machine and commit the bumped `Cargo.toml` (the user pushes):
-   `.\scripts\build.ps1` or `./scripts/build.sh` (patch bump; `-Minor`/`--minor`, `-NoBump`/`--no-bump`).
-2. **Package** on each OS from the same commit (the other machine builds with `-NoBump`/`--no-bump`, or
-   `deploy` builds without a bump itself when `publish/` is empty). Packages are made only from a build with the
-   profile `dist` (fat LTO; `build -Dist` / `--dist`, which `deploy -Build` / `--build` runs); a plain `build` uses
-   the faster-to-build profile `release` (thin LTO) for our own tests:
+1. **Build** with a version bump on one machine, commit the bumped `Cargo.toml` and `Cargo.lock`, tag that commit
+   `v<version>` and push both (the user pushes): `.\scripts\build.ps1 -Dist` or `./scripts/build.sh --dist` (patch
+   bump; `-Minor`/`--minor`, `-NoBump`/`--no-bump`). Only a `dist` build bumps, and a failed build puts the version
+   back, so no number is used up; a plain `build` (profile `release`, thin LTO, for our own tests) never bumps.
+2. **Package** on each OS from the same commit (the other machine builds with `-Dist -NoBump`/`--dist --no-bump`,
+   or `deploy` builds without a bump itself when `publish/` is empty). Packages are made only from a build with the
+   profile `dist` (fat LTO; `build -Dist` / `--dist`, which `deploy -Build` / `--build` runs), under the version of
+   the program in `publish/`; `deploy` refuses it when that is not the version in `Cargo.toml`:
    - Windows (PowerShell): `.\scripts\deploy.ps1 [-Build [-Minor|-NoBump]] -Notes "What is new"`
    - Linux: `./scripts/deploy.sh [--build [--minor|--no-bump]] --notes "What is new" [--appimage] [--deb]`
 3. **Publish** each machine's `dist/`:
    - `python scripts/publish.py --codeberg` – signs the manifest (see "Signing"), creates the release `v<version>`
-     if needed (body = notes) and uploads the packages, then the signature and the manifest. Needs `CODEBERG_TOKEN` (a Codeberg access token with `write:repository`).
+     on the tag of step 1 if needed (body = notes; without the tag on Codeberg it stops) and uploads the packages,
+     then the signature and the manifest (a manifest published again is removed before its new signature goes up). Needs `CODEBERG_TOKEN` (a Codeberg access token with `write:repository`).
      Assets of other targets in the release are left alone; an asset of the same name is replaced.
    - `python scripts/publish.py --share <folder>` – signs the manifest, copies the packages into a folder (network
      share, web server directory), verifies their checksums there, copies the signature and the manifest last and

@@ -46,8 +46,9 @@ cargo build --release    # target/release/filemar(.exe)
 cargo test               # unit tests and the 600-line limit per code file
 ```
 
-The first build fetches Zed's repository for GPUI, the UI framework, and takes several minutes. Release builds with
-a version bump: `scripts/build.sh` (Linux) or `.\scripts\build.ps1` (Windows); packages: `scripts/deploy.sh` or
+The first build fetches Zed's repository for GPUI, the UI framework, and takes several minutes. Release builds:
+`scripts/build.sh` (Linux) or `.\scripts\build.ps1` (Windows), a public build with a version bump with
+`--dist`/`-Dist`; packages: `scripts/deploy.sh` or
 `.\scripts\deploy.ps1`.
 
 ## Features

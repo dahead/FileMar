@@ -22,6 +22,7 @@ param(
     [string]$Notes = ''
 )
 $ErrorActionPreference = 'Stop'
+if (($Minor -or $NoBump) -and -not $Build) { throw '-Minor and -NoBump apply only to -Build.' }
 $root = Split-Path $PSScriptRoot -Parent
 $exe = Join-Path $root 'publish\filemar.exe'
 
@@ -37,10 +38,17 @@ if (-not (Test-Path $builtWith) -or ([IO.File]::ReadAllText($builtWith).Trim() -
     throw 'publish\ is not a public build: run scripts\build.ps1 -Dist (or deploy.ps1 -Build) first.'
 }
 
+# The package carries the version of the program it holds (its version resource), not the one in Cargo.toml.
+$version = (Get-Item $exe).VersionInfo.ProductVersion
+if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "$exe names no version ($version)." }
 $content = [IO.File]::ReadAllText((Join-Path $root 'Cargo.toml'))
 $match = [regex]::Match($content, '(?ms)^\[workspace\.package\][ \t]*$(?:(?!^\[).)*?^version\s*=\s*"(\d+\.\d+\.\d+)"')
 if (-not $match.Success) { throw 'No version found in [workspace.package] of Cargo.toml.' }
-$version = $match.Groups[1].Value
+# publish.py publishes the version in Cargo.toml: both must agree.
+if ($match.Groups[1].Value -ne $version) {
+    $declared = $match.Groups[1].Value
+    throw "publish\filemar.exe is version $version, Cargo.toml says ${declared}: build again (build.ps1 -Dist -NoBump)."
+}
 
 $arch = switch ($env:PROCESSOR_ARCHITECTURE) {
     'ARM64' { 'aarch64' }
