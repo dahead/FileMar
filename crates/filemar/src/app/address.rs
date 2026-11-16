@@ -90,9 +90,12 @@ impl Root {
         let _ = std::thread::Builder::new().name("address".into()).spawn(move || {
             let _ = tx.send(crate::nav::file_target(&probe));
         });
+        // The path was typed for this tab: when another tab is shown by the time the probe ends, nothing happens.
+        let tab = self.tabs.active_tab().id;
         cx.spawn_in(window, async move |root, cx| {
             let target = rx.await.ok().flatten();
             let _ = root.update_in(cx, |root, window, cx| match target {
+                _ if root.tabs.active_tab().id != tab => {}
                 Some((folder, name)) => {
                     root.nav_action(NavAction::Go(folder), window, cx);
                     if let Some(list) = root.active_list() {

@@ -36,18 +36,30 @@ impl Root {
             };
             let _ = tx.send(result);
         });
+        let tab = self.tabs.active_tab().id;
         cx.spawn(async move |root, cx| {
             let Ok(result) = rx.await else { return };
-            let _ = root.update(cx, |root, cx| root.volume_done(op, result, cx));
+            let _ = root.update(cx, |root, cx| root.volume_done(op, tab, result, cx));
         })
         .detach();
     }
 
-    fn volume_done(&mut self, op: VolumeOp, result: std::io::Result<Option<PathBuf>>, cx: &mut Context<Self>) {
+    /// `tab`: the tab that was active when the operation started.
+    fn volume_done(
+        &mut self,
+        op: VolumeOp,
+        tab: u64,
+        result: std::io::Result<Option<PathBuf>>,
+        cx: &mut Context<Self>,
+    ) {
         Shared::get(cx).network.check_now();
         let message = match (&op, result) {
             (VolumeOp::Mount(_), Ok(Some(folder))) => {
-                self.go(folder, cx);
+                // The mounted volume is shown in the tab it was mounted from; when another tab is shown by now, it
+                // stays where it is (the volume is in the navigation pane).
+                if self.tabs.active_tab().id == tab {
+                    self.go(folder, cx);
+                }
                 return;
             }
             (VolumeOp::Mount(device), Err(e)) => (tf!("drive.cannot_mount", device, e), true),
