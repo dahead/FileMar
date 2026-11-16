@@ -87,35 +87,35 @@ Security (the first items of the suggested order):
   session); user names are no longer part of socket names. A panicking handler gives its slot back, and the exit waits
   at most 0.5 s for each other process.
 
+Core (section 1, the rest):
+
+- 1.5 (`f22126f`) – a validly signed manifest of another architecture installed a program that cannot run, and the
+  update was not rolled back when the new program died at start: the manifest names its `target` (signed with the
+  rest; `deploy.*` write it, `publish.py` checks it against the file name) and one of another target is refused
+  (test). The old process quits only once the new program confirms that it runs (first thing in `main` it creates
+  `<program>.started`, named in `FILEMAR_UPDATE_STARTED`); when it ends first or stays silent for 15 s, the old
+  program is put back and the updates page says why. The test fixture is signed again with a new test key.
+- 1.6 (`e9c9b55`) – an item typed in another case than the archive spells it (`ß`, `ẞ`) got a wrong name or panicked
+  on extract: the part to cut off is measured on the archive's spelling (test).
+- 1.7 (`ebfda5c`) – names that are not valid Unicode were converted lossily: `unique_name` works on OS strings
+  ("keep both", links, new items; test), renames and their undo entries carry `OsString` pairs, and disk usage
+  enters such folders by their real name (test; it keeps the name on disk for the path).
+- 1.8 (`89c6318`) – compressing a drive root stored absolute paths: a root is stored under its drive letter or share
+  name (`root` for `/`; test).
+
 Everything below is still open.
 
 ## Top priorities
 
 | # | Severity | Where | Problem |
 |---|---|---|---|
-| 1 | medium | `crates/filemar-core/src/update/mod.rs:99` | Signed update manifest names no target OS/arch; no rollback when the new program dies at start (1.5) |
-| 2 | low | `crates/filemar-platform/src/linux/thumbnailers.rs:107` | Live cache folder bind-mounted writable into the thumbnailer sandbox (4.9) |
+| 1 | low | `crates/filemar-platform/src/linux/thumbnailers.rs:107` | Live cache folder bind-mounted writable into the thumbnailer sandbox (4.9) |
 
 ---
 
 ## 1. Core: file operations, archives, undo, settings, update (`crates/filemar-core`)
 
-<!-- 1.1 to 1.4 are fixed (see Status); the comment keeps the next item numbered 5. -->
-
-5. **medium – `update/mod.rs:99-163` (used by `crates/filemar/src/update/check.rs:92-102`).** The signed manifest does
-   not name its target OS/arch. Someone who can write to a user-configured update share can serve a validly signed
-   manifest of another architecture; filemar installs a binary that cannot run. `install_update_now`
-   (`crates/filemar/src/runner/exit.rs:325-331`) rolls back only when `spawn()` fails, not when the new program dies at
-   start. **Fix:** add a signed `target` field and require it to match; let the new process confirm its start before
-   `.old` is removed.
-6. **low – `archive/extract.rs:80-82, 97`.** `base` is computed from the path as typed, but the subtree is resolved
-   case-insensitively to the archive's own spelling, whose byte length can differ (`ẞ` vs `ß`). The result is a wrong
-   destination name or a char-boundary panic. **Fix:** compute `base` from the resolved spelling.
-7. **low – `naming.rs:38-43`, `file_ops/transfer.rs:394-395`, `file_ops/links.rs:27`, `rename/many.rs:177`,
-   `disk_usage.rs:101, 136`.** Non-UTF-8 names (Linux) are converted lossily: "keep both" copies get mangled names,
-   renames fail or hit another file, and disk usage counts such folders as empty. **Fix:** work on `OsString`.
-8. **low – `archive/compress.rs:143`.** Compressing a drive root (no `file_name()`) produces entries with absolute
-   paths (`/Windows/...`). **Fix:** fall back to a name such as the drive letter.
+All items of this section are fixed (see Status).
 
 Checked and found fine: replace-via-temp, `remove_tree`, cross-volume moves, rename swaps and case-only renames,
 `write_atomic`, SSHSIG verification, update tar extraction, media parsers, `launch` parsing.
