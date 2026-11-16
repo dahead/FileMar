@@ -161,6 +161,20 @@ Core, section 2 (2026-11-16):
   not yet run there).
 - 2.8 (`c8add52`) – `has_skipped_extension` compares with `eq_ignore_ascii_case`, no allocation per file.
 
+Release process (2026-11-16):
+
+- 10.1 (`24c91b0`) – the version is committed as 0.1.6 (0.1.3 to 0.1.5 were used up by failed, uncommitted runs).
+- 10.2, 10.3, 10.6 and 4.8 (`5513dbd`) – only a `dist` build bumps the version; when the build fails (or is
+  stopped), `Cargo.toml` and `Cargo.lock` are put back, so no number is used up (checked with a failing build in
+  PowerShell 5.1). `-Minor`/`-NoBump` apply only to `-Dist` and exclude each other. The binary is copied from
+  cargo's target directory (`cargo metadata`), so `CARGO_TARGET_DIR` is honored.
+- 10.4 (`5513dbd`) – `deploy` packs under the version of the program in `publish/` (Windows: its version resource;
+  Linux: `publish/.version`, written by `build.sh`) and refuses it when that is not the version in `Cargo.toml`.
+- 4.3 (`c1bfb7e`) – `clean.ps1` checks tracked paths without writing to stderr; it runs in PowerShell 5.1.
+- 4.6 and 4.13 (`9099293`) – `publish.py` makes a Codeberg release only on the tag `v<version>` already pushed
+  there; a manifest published again is removed before its new signature goes up (clients see an unreachable source
+  in between instead of an invalid signature), also for `--share`.
+
 Everything below is still open.
 
 ## Top priorities
@@ -197,27 +211,22 @@ and cloud tags, OLE drag, STGMEDIUM release, WinHTTP https-only, the temp folder
 2. **medium – `linux/xdg.rs:49` (`URI_PATH`, used by `thumbnails.rs:14`).** Sub-delims (`!$&'()*+,=:@`) are
    percent-encoded, unlike GLib/KDE. For names like `photo (1).jpg` the MD5 differs from Nautilus/Dolphin: the shared
    thumbnail cache is never hit and duplicates are written. **Fix:** GLib's safe set; adjust the `uris` test.
-3. **medium – `scripts/clean.ps1:41`.** `git ls-files … 2>$null` under `$ErrorActionPreference = 'Stop'` throws a
-   `NativeCommandError` in Windows PowerShell 5.1: the script stops at the first target and deletes nothing
-   (reproduced with `powershell.exe -NoProfile`).
+<!-- 4.3 is fixed (see Status); the comment keeps the next item numbered 4. -->
+
 4. **medium – `scripts/install.sh:162`.** `Exec=$exe %U` is unquoted: a home folder with a space or `%` breaks the
    menu entry and the default folder handler.
 5. **low-medium – `linux/autostart.rs:27-34` (`exec_arg`, also `default_fm.rs:46`), `desktop_entry.rs:39`.** No `%%`
    escape and no second-level backslash escape when writing; `parse` does not undo `\s`, `\\`, `\n`.
-6. **low-medium – `scripts/publish.py:192`.** `target_commitish: "main"`: if `v<version>` is not on Codeberg yet, the
-   tag is created at the tip of `main`, not at the built commit. **Fix:** require the remote tag or pass the SHA.
+<!-- 4.6 is fixed (see Status); the comment keeps the next item numbered 7. -->
+
 7. **low – `linux/shell.rs:32`, `desktop_entry.rs:169`, `terminal.rs:57`.** Lossy path conversion: non-UTF-8 names fail
    in `xdg-open`, "Open with" and "Open in terminal".
-8. **low – `scripts/build.sh:65`, `scripts/build.ps1:65`.** The binary is copied from `$root/target`, ignoring
-   `CARGO_TARGET_DIR` → a stale binary is packaged and signed.
-<!-- 4.9 is fixed (see Status); the comment keeps the next item numbered 10. -->
+<!-- 4.8 and 4.9 are fixed (see Status); the comment keeps the next item numbered 10. -->
 
 10. **low – `linux/thumbnailers.rs:134, 46-54`.** Thumbnailer `Exec` split on whitespace without quote handling; the
     group is ignored and `Exec = …` (with spaces) is not recognized.
-<!-- 4.11 and 4.12 are fixed (see Status); the comment keeps the next item numbered 13. -->
+<!-- 4.11 to 4.13 are fixed (see Status); the comment keeps the next item numbered 14. -->
 
-13. **low – `scripts/publish.py:198-209, 123-128`.** Re-publishing a version uploads the new `.sig` before the new
-    manifest; in between, clients report an invalid signature.
 14. **low – `scripts/headless.sh:40, 55`.** `$XDG_RUNTIME_DIR` under `set -u` → "unbound variable" instead of a clear
     message.
 15. **low – `linux/desktop_entry.rs:78`.** Desktop file IDs are only looked up flat; `kde4-okular.desktop` in a
@@ -321,26 +330,17 @@ bracketed paste stripping ESC, image decode limits. (The missing target binding 
 Checked and found fine: no duplicate default shortcuts, keymap round-trip, overrides applied everywhere, animations
 come to rest, tab close/move logic, window registry and session saving, `build.rs`.
 
-## 10. Build and release process (uncommitted version bump)
+## 10. Build and release process
 
-The working tree bumps the version from 0.1.2 to 0.1.4 in `Cargo.toml`/`Cargo.lock` (uncommitted).
+<!-- 10.1 to 10.4 are fixed (see Status); the comment keeps the next item numbered 5. -->
 
-1. **medium – `Cargo.toml:6`.** 0.1.3 is skipped; the bump is not committed while `publish\filemar.exe` already
-   reports 0.1.4. A Linux build from `HEAD` would be 0.1.2 → the platforms publish into different releases.
-2. **medium – `scripts/build.ps1:56-60`, `scripts/build.sh:50-60`.** The version is written before `cargo build` and
-   never rolled back on failure; each failed run uses up a number (the likely cause of 1). **Fix:** write after a
-   successful build, or restore in `finally`.
-3. **medium – `scripts/build.ps1:41`.** Internal `release` builds also bump; `publish\.profile` is `release`, so
-   `deploy.ps1` refuses 0.1.4, and `deploy.ps1 -Build` bumps again to 0.1.5.
-4. **medium – `scripts/deploy.ps1:40`.** The package version comes from `Cargo.toml`, not from the exe → a package can
-   carry the wrong version and clients are offered the same update again.
 5. **low – `crates/filemar-platform/src/linux/thumbnailers.rs:96`.** The thumbnail failure cache path contains
    `CARGO_PKG_VERSION`: every bump discards it and leaves old folders behind.
-6. **low – `scripts/build.ps1:42`.** `-NoBump` silently overrides `-Minor`.
+<!-- 10.6 is fixed (see Status). -->
 
 ## Suggested order
 
 1. Security: done (1.5 and 4.9 are fixed).
-2. Wrong results: 9.2 and 9.3 (tab groups), 5.2, 7.2–7.5, 8.5.
-3. Release process: section 10 and 4.3, 4.6, 4.8, 4.13.
+2. Wrong results: 5.2, 8.5 and 9.4 (9.2, 9.3 and 7.2–7.5 are fixed).
+3. Release process: done (10.5, low, is left).
 4. The remaining low items, including the i18n rule violations (5.6, 5.7, 7.7).
