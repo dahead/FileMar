@@ -35,13 +35,13 @@ $content = [IO.File]::ReadAllText($manifest)
 $pattern = '(?ms)(^\[workspace\.package\]\s*?^version\s*=\s*")(\d+)\.(\d+)\.(\d+)(")'
 $match = [regex]::Match($content, $pattern)
 if (-not $match.Success) { throw "No version found in [workspace.package] of $manifest." }
-$major = [int]$match.Groups[2].Value
-$minor = [int]$match.Groups[3].Value
+$majorNo = [int]$match.Groups[2].Value
+$minorNo = [int]$match.Groups[3].Value
 $patchNo = [int]$match.Groups[4].Value
 if (-not $NoBump) {
-    if ($Minor) { $minor++; $patchNo = 0 } else { $patchNo++ }
+    if ($Minor) { $minorNo++; $patchNo = 0 } else { $patchNo++ }
 }
-$version = "$major.$minor.$patchNo"
+$version = "$majorNo.$minorNo.$patchNo"
 
 Push-Location $root
 try {
