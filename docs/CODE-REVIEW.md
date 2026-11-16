@@ -137,6 +137,17 @@ Linux thumbnailers and MIME types (tests run on Linux only; not yet run there):
 - 4.12 (`9ce6ee7`) – named pipes, sockets and devices get their `inode/*` type without being opened; content
   sniffing opens without blocking and reads regular files only (test).
 
+Tab groups and the settings window (2026-11-16):
+
+- 9.2 and 9.3 (`58c1e3b`) – a split view goes into, out of and past a group as one unit: the group commands on the
+  right half take the left half along, and a group (also an empty one) moves past an ungrouped split view as a whole
+  (tests).
+- 7.2 (`ba72a92`) – each hash run has its own number and a new run stops the one still going.
+- 7.3 (`0720cf7`) – resetting a shortcut to a default another command uses now shows the conflict.
+- 7.4 (`fc590d8`) – a new name equal to the name of a skipped item is flagged; the check repeats until nothing
+  changes (test).
+- 7.5 (`2cbb5c4`) – an import drops the typed changes still waiting and the fields made from the old values.
+
 Everything below is still open.
 
 ## Top priorities
@@ -257,16 +268,7 @@ debounce, no UI-thread I/O, no hard-coded texts.
 
 ## 7. Settings window, widgets, dialogs
 
-2. **medium – `dialogs/properties.rs:176, 267-310`.** Switching the hash algorithm restarts with the same generation;
-   the old worker's "interrupted" result resets the state to idle while the new worker runs, and a new "Calculate"
-   orphans it (it reads the whole file even after the dialog closes). **Fix:** a per-run token; cancel the previous run.
-3. **medium – `prefs/shortcuts.rs:176-186` (vs `capture` at `:73`).** "Reset" (↺) skips the `keymap::rival` check, so
-   two commands end up with the same shortcut and one never fires.
-4. **medium – `crates/filemar-core/src/rename/mod.rs:227-243` (`mark_collisions`, used by `dialogs/batch_rename.rs`).**
-   A target equal to a source that is itself skipped is not flagged: the preview promises A→B, execution fails with
-   "Already exists" (no data loss). **Fix:** iterate until nothing changes.
-5. **medium – `prefs/backup.rs:192-197`, `dates.rs:56-58`, `updates.rs:104-119`, `custom.rs:63-66`.** After Import,
-   pending typed edits (300 ms flush) and cached text fields are not reset; they overwrite the imported values.
+<!-- 7.2 to 7.5 are fixed (see Status); the comment keeps the next item numbered 6. -->
 6. **low – `dialogs/tab_sessions.rs:98-100, 170-171, 183`.** The "Replace" confirmation stores an index that Delete does
    not clear → the wrong session replaces the window's tabs.
 7. **low – i18n rule violations:** `widgets/slider.rs:83` (`value == 1`), `dialogs/confirm.rs:80` (`running == 1`);
@@ -306,11 +308,7 @@ bracketed paste stripping ESC, image decode limits. (The missing target binding 
 
 ## 9. Tabs, commands, self-test, theme, window registry
 
-2. **medium – `tabs/split.rs:137-138`.** `normalize_splits` copies the left half's group to the right half, so "Remove
-   from group", "Add to group" and "Add tab to new group" on the right half are undone (the last one leaves an empty
-   group with a name dialog).
-3. **medium-low – `tabs/groups.rs:229-234`.** "Move group left" past an ungrouped split pair counts one tab; normalize
-   undoes it. The command is enabled (`menu.rs:411`) but does nothing.
+<!-- 9.2 and 9.3 are fixed (see Status); the comment keeps the next item numbered 4. -->
 4. **medium – `bench/mod.rs:98-103`, `bench/measure.rs:258, 282, 293, 314`.** When no frame arrives within 500 ms, a
    stand-in frame with `work_ms: 0.0` is recorded as a real sample: a minimized window logs "Median 0.0 ms" as a pass.
    **Fix:** mark stand-ins, exclude them, log a failure.
