@@ -148,6 +148,19 @@ Tab groups and the settings window (2026-11-16):
   changes (test).
 - 7.5 (`2cbb5c4`) – an import drops the typed changes still waiting and the fields made from the old values.
 
+Core, section 2 (2026-11-16):
+
+- 2.3 to 2.5 (`d4acf50`) – a day whose midnight does not exist (DST starting at 00:00) starts at its first valid local
+  time (`datetime::day_start`, test with a time zone that skips 00:00); the filter text is lowercased per character
+  like the stored names (Greek capitals with a final sigma match; test); a `*` in the pattern is a wildcard before it
+  is compared as a literal (test).
+- 2.6 (`e51597e`) – a zero-width joiner joins the next character into the cell only when neither side is a letter or
+  digit (emoji); Devanagari and Arabic letters keep their cells (test).
+- 2.7 (`f444a67`) – the landscape scan takes the top folders as OS strings and keeps names that are not valid Unicode
+  as on disk (`Tree::os_name`), so such folders are read and `Tree::path` leads to the real item (test on Unix only;
+  not yet run there).
+- 2.8 (`c8add52`) – `has_skipped_extension` compares with `eq_ignore_ascii_case`, no allocation per file.
+
 Everything below is still open.
 
 ## Top priorities
@@ -165,23 +178,7 @@ Checked and found fine: replace-via-temp, `remove_tree`, cross-volume moves, ren
 
 ## 2. Core: terminal emulator, listing, search, scape, i18n
 
-<!-- 2.1 and 2.2 are fixed (see Status); the comment keeps the next item numbered 3. -->
-
-3. **low-medium – `listing/group.rs:68-72`, `listing/filter.rs:141-142`.** `Local.from_local_datetime(midnight)
-   .earliest()` is `None` where DST starts at 00:00 (Chile, Paraguay, Cuba, Lebanon, Egypt). On that day every item is
-   grouped as "Today", and the age filter chips filter nothing. **Fix:** fall back to the first valid local time after
-   midnight.
-4. **low – `listing/filter.rs:22` (also `search/mod.rs:93`, `NamePatterns`).** The filter text uses
-   `str::to_lowercase` (final `Σ` → `ς`), stored names are lowercased per char (`σ`): Greek uppercase filters never
-   match. **Fix:** lowercase per char on both sides.
-5. **low – `listing/filter.rs:77-83`.** `wildcard_match` compares `*` as a literal before treating it as a wildcard; on
-   names containing `*` (legal on Linux) `a*` does not match `a*b`. **Fix:** test for `*` first.
-6. **low – `terminal/perform.rs:460, 543-551`.** After a ZWJ, any next character is joined into the previous cell
-   without advancing. Devanagari/Arabic text with ZWJ misaligns line editing. **Fix:** join only emoji.
-7. **low – `scape/scan.rs:156-179`, `Tree::path` at `:86-98`.** Lossy names: non-UTF-8 folders show as unread and
-   navigate to non-existent paths.
-8. **low (performance) – `search/content.rs:140, 151-157`.** `has_skipped_extension` allocates a lowercase `String`
-   per visited file. **Fix:** `eq_ignore_ascii_case` on the slice.
+All items of this section are fixed (see Status).
 
 Checked and found fine: CSI parsing, cursor/scroll-region math, grid edits, `natural_key` vs `natural_cmp`, sort
 total order, name arena, content scanner, 3D projection, plural rules, `.po` parser, `datetime.rs`, `build.rs`.
