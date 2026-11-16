@@ -7,6 +7,7 @@ use crate::glyphs::{self, Glyph};
 use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m};
 use crate::widgets::Tooltip;
+use filemar_platform::WindowDrag;
 use gpui::{
     AnyElement, App, ClickEvent, Context, CursorStyle, InteractiveElement as _, IntoElement, MouseButton,
     ParentElement as _, ResizeEdge, Stateful, StatefulInteractiveElement as _, Styled as _, Window, div, px,
@@ -27,7 +28,7 @@ impl Root {
         let edge = |id: &'static str, e: ResizeEdge, cursor: CursorStyle| {
             div().id(id).absolute().cursor(cursor).on_mouse_down(MouseButton::Left, move |_, window, cx| {
                 cx.stop_propagation();
-                window.start_window_resize(e);
+                resize(window, cx, e);
             })
         };
         let layer = div()
@@ -93,9 +94,9 @@ impl Root {
         }
         bar.on_mouse_down(MouseButton::Left, cx.listener(|root, _, _, _| root.chrome.title_move = true))
             .on_mouse_up(MouseButton::Left, cx.listener(|root, _, _, _| root.chrome.title_move = false))
-            .on_mouse_move(cx.listener(|root, _, window, _| {
+            .on_mouse_move(cx.listener(|root, _, window, cx| {
                 if std::mem::take(&mut root.chrome.title_move) {
-                    window.start_window_move();
+                    drag(window, cx, WindowDrag::Move, |window| window.start_window_move());
                 }
             }))
             .on_click(|e: &ClickEvent, window, cx| {
@@ -125,10 +126,34 @@ impl Root {
             .tooltip(Tooltip::text(filemar_core::i18n::t("window.resize_window")))
             .on_mouse_down(MouseButton::Left, |_, window, cx| {
                 cx.stop_propagation();
-                window.start_window_resize(ResizeEdge::BottomRight);
+                resize(window, cx, ResizeEdge::BottomRight);
             })
             .child(glyphs::glyph(Glyph::Grip, m::RESIZE_GRIP, p.text_secondary));
         Some(grip.into_any_element())
+    }
+}
+
+/// Resizes the window at `edge` with the pressed left button.
+fn resize(window: &mut Window, cx: &App, edge: ResizeEdge) {
+    let to = match edge {
+        ResizeEdge::Top => WindowDrag::Top,
+        ResizeEdge::Bottom => WindowDrag::Bottom,
+        ResizeEdge::Left => WindowDrag::Left,
+        ResizeEdge::Right => WindowDrag::Right,
+        ResizeEdge::TopLeft => WindowDrag::TopLeft,
+        ResizeEdge::TopRight => WindowDrag::TopRight,
+        ResizeEdge::BottomLeft => WindowDrag::BottomLeft,
+        ResizeEdge::BottomRight => WindowDrag::BottomRight,
+    };
+    drag(window, cx, to, |window| window.start_window_resize(edge));
+}
+
+/// Moves or resizes the window with the pressed left button: through the platform where GPUI's own call does
+/// nothing (Windows), else with `toolkit`.
+fn drag(window: &mut Window, cx: &App, to: WindowDrag, toolkit: impl FnOnce(&mut Window)) {
+    let native = native_window(window);
+    if !native.is_some_and(|native| Shared::get(cx).platform.begin_window_drag(native, to)) {
+        toolkit(window);
     }
 }
 

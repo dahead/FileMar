@@ -65,6 +65,20 @@ pub struct NativeWindow {
     pub display: raw_window_handle::RawDisplayHandle,
 }
 
+/// What a pointer drag on filemar's own window frame does: move the window or resize it at an edge or corner.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WindowDrag {
+    Move,
+    Top,
+    Bottom,
+    Left,
+    Right,
+    TopLeft,
+    TopRight,
+    BottomLeft,
+    BottomRight,
+}
+
 /// Called (on any thread) when the app should draw the window again.
 pub type Repaint = Arc<dyn Fn() + Send + Sync>;
 
@@ -247,6 +261,12 @@ pub trait Platform: Send + Sync {
     /// Maximizes `window`, or restores it when it is maximized. Returns `false` where the UI toolkit's own call
     /// already toggles (X11, Wayland), so the caller uses that.
     fn toggle_maximized(&self, _window: NativeWindow) -> bool {
+        false
+    }
+
+    /// Starts moving or resizing `window` with the pressed left button, from a mouse-down handler on the UI
+    /// thread. Returns `false` where the UI toolkit's own call does it (X11, Wayland), so the caller uses that.
+    fn begin_window_drag(&self, _window: NativeWindow, _drag: WindowDrag) -> bool {
         false
     }
 

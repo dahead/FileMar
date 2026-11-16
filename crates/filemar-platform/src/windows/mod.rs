@@ -362,6 +362,10 @@ impl Platform for WindowsPlatform {
         border::toggle_maximized(window)
     }
 
+    fn begin_window_drag(&self, window: NativeWindow, drag: crate::WindowDrag) -> bool {
+        border::begin_window_drag(window, drag)
+    }
+
     fn accept_virtual_files(&self, window: NativeWindow) -> bool {
         dnd::accept_virtual_files(window)
     }
