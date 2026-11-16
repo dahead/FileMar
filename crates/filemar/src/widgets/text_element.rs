@@ -102,7 +102,7 @@ impl EntityInputHandler for TextInput {
     ) -> Option<usize> {
         let local = self.last_bounds?.localize(&p)?;
         let index = self.last_layout.as_ref()?.index_for_x(local.x + self.scroll_x)?;
-        Some(self.offset_to_utf16(index))
+        Some(self.offset_to_utf16(self.char_floor(index)))
     }
 }
 

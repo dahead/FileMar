@@ -110,14 +110,7 @@ impl TextInput {
 
     /// Selects `range` (byte offsets, clamped to character boundaries), e.g. the name without the extension.
     pub fn select(&mut self, range: Range<usize>, cx: &mut Context<Self>) {
-        let fix = |i: usize| {
-            let mut i = i.min(self.content.len());
-            while !self.content.is_char_boundary(i) {
-                i -= 1;
-            }
-            i
-        };
-        self.selected = fix(range.start)..fix(range.end);
+        self.selected = self.char_floor(range.start)..self.char_floor(range.end);
         self.reversed = false;
         cx.notify();
     }
@@ -280,7 +273,8 @@ impl TextInput {
             "delete" => self.delete_to(if word { self.word_end(c) } else { self.next_boundary(c) }, Edit::Deleting, cx),
             "a" if ctrl => self.select_all(cx),
             "c" | "insert" if ctrl => self.copy(cx),
-            "x" if ctrl => {
+            // A masked field is not copied, so it is not cut either (the text would be lost).
+            "x" if ctrl && !self.masked => {
                 self.copy(cx);
                 self.delete_to(c, Edit::Other, cx);
             }
@@ -326,7 +320,17 @@ impl TextInput {
         if position.y > bounds.bottom() {
             return self.content.len();
         }
-        line.closest_index_for_x(position.x - bounds.left() + self.scroll_x)
+        // A masked field shows one star per byte: a position between the stars of one character is moved to its start.
+        self.char_floor(line.closest_index_for_x(position.x - bounds.left() + self.scroll_x))
+    }
+
+    /// `i` clamped to the text and moved back to the start of the character it falls into.
+    pub(super) fn char_floor(&self, i: usize) -> usize {
+        let mut i = i.min(self.content.len());
+        while !self.content.is_char_boundary(i) {
+            i -= 1;
+        }
+        i
     }
 
     pub(super) fn mouse_down(&mut self, e: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
