@@ -223,21 +223,37 @@ pub fn change_case(s: &str, case: CaseChange) -> String {
     }
 }
 
-/// Marks duplicates among the new names, then names taken by files that are not being renamed.
+/// Marks duplicates among the new names, then names taken by files that are not being renamed. An item with a
+/// problem keeps its name, so a target equal to its name is taken too; that can stop further items, so this repeats
+/// until nothing changes (the folder is asked about a name once).
 fn mark_collisions(previews: &mut [RenamePreview], ctx: &FolderContext) {
     let sources: std::collections::HashSet<String> =
         previews.iter().map(|p| ctx.case.key(&p.old).into_owned()).collect();
-    let mut counts: HashMap<String, usize> = HashMap::new();
-    for p in previews.iter().filter(|p| p.problem.is_none()) {
-        *counts.entry(ctx.case.key(&p.new).into_owned()).or_default() += 1;
-    }
-    for p in previews.iter_mut().filter(|p| p.problem.is_none() && p.new != p.old) {
-        let key = ctx.case.key(&p.new).into_owned();
-        if counts[&key] > 1 {
-            p.problem = Some(RenameProblem::Duplicate);
-        } else if !sources.contains(&key) && (ctx.exists)(&p.new) {
-            p.problem = Some(RenameProblem::AlreadyExists);
+    let mut first = true;
+    loop {
+        // The names that stay: of items that are skipped.
+        let staying: std::collections::HashSet<String> =
+            previews.iter().filter(|p| p.problem.is_some()).map(|p| ctx.case.key(&p.old).into_owned()).collect();
+        let mut counts: HashMap<String, usize> = HashMap::new();
+        for p in previews.iter().filter(|p| p.problem.is_none()) {
+            *counts.entry(ctx.case.key(&p.new).into_owned()).or_default() += 1;
         }
+        let mut changed = false;
+        for p in previews.iter_mut().filter(|p| p.problem.is_none() && p.new != p.old) {
+            let key = ctx.case.key(&p.new).into_owned();
+            p.problem = if counts[&key] > 1 {
+                Some(RenameProblem::Duplicate)
+            } else if staying.contains(&key) || (first && !sources.contains(&key) && (ctx.exists)(&p.new)) {
+                Some(RenameProblem::AlreadyExists)
+            } else {
+                continue;
+            };
+            changed = true;
+        }
+        if !changed {
+            return;
+        }
+        first = false;
     }
 }
 

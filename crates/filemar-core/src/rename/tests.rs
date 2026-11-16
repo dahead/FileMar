@@ -109,3 +109,11 @@ fn cleanup_trims_spaces_and_trailing_dots() {
     let o = RenameOptions { pattern: " {name}. ".into(), ..Default::default() };
     assert_eq!(new_names(&run(&[src("x")], &o, &[])), ["x"]);
 }
+
+#[test]
+fn a_skipped_item_keeps_its_name_and_stops_the_items_renamed_to_it() {
+    // 2 -> 1 is taken by another file, so 2 stays; then 3 -> 2 cannot work, so 3 stays; then 9 -> 3 cannot either.
+    let o = RenameOptions { pattern: "{n}".into(), ..Default::default() };
+    let p = run(&[src("2.txt"), src("3.txt"), src("9.txt")], &o, &["1.txt"]);
+    assert!(p.iter().all(|p| p.problem == Some(RenameProblem::AlreadyExists)), "{p:?}");
+}
