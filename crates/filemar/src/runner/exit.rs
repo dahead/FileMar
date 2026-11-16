@@ -122,11 +122,27 @@ pub fn exiting(cx: &mut App) {
 
 /// Writes the session with every window (open and in the tray) right now, for a new process that reads it as
 /// soon as this one has quit. Runs deferred (see [`restart_elevated`]), so no window is in the middle of an update
-/// and every one can be read.
+/// and every one can be read. A process that does not own the session writes its windows to a file of its own
+/// instead, so the owner's `session.json` stays.
 fn save_session_now(cx: &mut App) -> std::io::Result<()> {
     windows::session::collect(cx);
     let shared = Shared::get(cx);
+    if shared.separate {
+        let path = filemar_core::session::Session::handoff_path(&shared.config_dir, std::process::id());
+        return filemar_core::store::save(&path, &shared.session.windows);
+    }
     shared.session.save(&shared.config_dir)
+}
+
+/// Removes the windows handed to a restart that did not happen (no file: nothing to do).
+fn remove_handoff(config_dir: &std::path::Path) {
+    let _ = std::fs::remove_file(filemar_core::session::Session::handoff_path(config_dir, std::process::id()));
+}
+
+/// The switches of the restarted process: it waits for this one (named by its process id) to quit.
+fn restart_args() -> [String; 2] {
+    let pid = format!("{}={}", filemar_core::launch::FROM_PID_SWITCH, std::process::id());
+    [filemar_platform::RESTART_SWITCH.to_owned(), pid]
 }
 
 /// Starts filemar again with administrator rights (the new process waits for this one to quit, then restores the
@@ -142,10 +158,14 @@ fn restart_elevated_now(cx: &mut App) {
         return;
     }
     let Ok(exe) = std::env::current_exe() else { return };
-    match Shared::get(cx).platform.run_elevated(&exe, filemar_platform::RESTART_SWITCH) {
+    let shared = Shared::get(cx);
+    match shared.platform.run_elevated(&exe, &restart_args().join(" ")) {
         Ok(true) => quit(cx),
-        Ok(false) => {} // the user declined
-        Err(e) => crate::notice::error(filemar_core::tf!("app.cannot_restart_administrator_rights", e)),
+        Ok(false) => remove_handoff(&shared.config_dir), // the user declined
+        Err(e) => {
+            remove_handoff(&shared.config_dir);
+            crate::notice::error(filemar_core::tf!("app.cannot_restart_administrator_rights", e));
+        }
     }
 }
 
@@ -167,19 +187,18 @@ fn install_update_now(cx: &mut App) {
         return;
     }
     if let Err(e) = update::swap(&exe, &new_exe) {
+        remove_handoff(&Shared::get(cx).config_dir);
         Shared::get(cx).update.install_failed(filemar_core::tf!("app.cannot_replace_program", e));
         return;
     }
     let marker = update::started_marker(&exe);
     let _ = std::fs::remove_file(&marker);
-    let spawned = std::process::Command::new(&exe)
-        .arg(filemar_platform::RESTART_SWITCH)
-        .env(update::START_MARKER_ENV, &marker)
-        .spawn();
+    let spawned = std::process::Command::new(&exe).args(restart_args()).env(update::START_MARKER_ENV, &marker).spawn();
     match spawned {
         Ok(child) => await_start(child, exe, new_exe, cx),
         Err(e) => {
             let _ = update::rollback(&exe, &new_exe);
+            remove_handoff(&Shared::get(cx).config_dir);
             Shared::get(cx).update.install_failed(filemar_core::tf!("app.cannot_start_new_version", e));
         }
     }
@@ -228,6 +247,7 @@ fn await_start(mut child: std::process::Child, exe: PathBuf, new_exe: PathBuf, c
             None => quit(cx),
             Some(reason) => {
                 INSTALLING.store(false, Ordering::Relaxed);
+                remove_handoff(&Shared::get(cx).config_dir);
                 let message = filemar_core::tf!("app.new_version_did_not_start", reason);
                 Shared::get(cx).update.install_failed(message);
                 cx.refresh_windows();

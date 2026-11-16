@@ -53,6 +53,13 @@ fn filemar_switches_are_collected() {
 }
 
 #[test]
+fn a_restart_names_the_process_it_replaces() {
+    assert_eq!(argv(&["--wait-instance", "--from-pid=4711"]).from_pid(), Some(4711));
+    assert_eq!(argv(&["--from-pid"]).from_pid(), None);
+    assert_eq!(argv(&["--from-pidx=1"]).from_pid(), None);
+}
+
+#[test]
 fn argv_splits_glued_switch_only() {
     let args = argv(&["/select,/home/me/a,b.txt"]);
     assert_eq!(args.select.as_deref(), Some("/home/me/a,b.txt"));

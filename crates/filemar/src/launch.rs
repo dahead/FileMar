@@ -123,6 +123,29 @@ pub fn another_process_runs(config_dir: &Path) -> bool {
         .any(|pid| filemar_platform::peers::alive(filemar_core::APP_NAME, &dir, pid))
 }
 
+/// A restart with single instance off: waits (up to [`RESTART_WAIT`]) until the process being replaced has quit, so
+/// it has written its session and is not taken for another running process.
+pub fn wait_for_replaced(command_line: &CommandLine, config_dir: &Path) {
+    let Some(pid) = command_line.args.from_pid().filter(|_| command_line.restart()) else { return };
+    let dir = config_dir.join("peers");
+    let until = std::time::Instant::now() + RESTART_WAIT;
+    while filemar_platform::peers::alive(filemar_core::APP_NAME, &dir, pid) && std::time::Instant::now() < until {
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+}
+
+/// The windows the replaced process handed over because it did not own the session (read once, then removed).
+pub fn handed_windows(command_line: &CommandLine, config_dir: &Path) -> Vec<WindowSession> {
+    let Some(pid) = command_line.args.from_pid().filter(|_| command_line.restart()) else { return Vec::new() };
+    let path = Session::handoff_path(config_dir, pid);
+    if !path.exists() {
+        return Vec::new();
+    }
+    let windows = filemar_core::store::load(&path);
+    let _ = std::fs::remove_file(&path);
+    windows
+}
+
 /// The windows to open: the saved ones (with `folder` as a new tab in the most recent one), or one window. A
 /// restart brings back the tabs even when they are not restored otherwise.
 pub fn start_windows(

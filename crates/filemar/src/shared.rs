@@ -31,6 +31,8 @@ pub struct Shared {
     pub shells: Arc<OnceLock<Vec<ShellInfo>>>,
     /// Self-test or theme screenshots: nothing is saved and no other process sees this one.
     pub isolated: bool,
+    /// Another filemar process owns the session (single instance off): this one never writes `session.json`.
+    pub separate: bool,
     /// A tray icon exists (minimize to tray, keep running in the tray).
     pub tray: bool,
     /// The OS UI language ("de-DE"), used while the language setting follows the system.
@@ -90,6 +92,7 @@ impl Shared {
             locations,
             shells,
             isolated: false,
+            separate: false,
             tray: false,
             system_language,
             config_dir: config_dir.clone(),
@@ -122,6 +125,7 @@ impl Shared {
 
     /// Another filemar process owns the session (single instance off): this one neither restores nor saves it.
     pub fn separate(&mut self) {
+        self.separate = true;
         self.session_saver.disable();
     }
 

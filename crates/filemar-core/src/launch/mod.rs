@@ -23,6 +23,9 @@ use std::path::{Path, PathBuf};
 /// filemar's own switch: a new window instead of a tab in the running instance's window.
 pub const NEW_WINDOW_SWITCH: &str = "--new-window";
 
+/// filemar's switch for a restart: `--from-pid=<id>`, the process being replaced (it waits for that one to quit).
+pub const FROM_PID_SWITCH: &str = "--from-pid";
+
 /// Explorer's name for "This PC".
 pub const THIS_PC_CLSID: &str = "::{20D04FE0-3AEA-1069-A2D8-08002B30309D}";
 
@@ -46,6 +49,11 @@ pub struct Args {
 impl Args {
     pub fn has_switch(&self, switch: &str) -> bool {
         self.switches.iter().any(|s| s == switch)
+    }
+
+    /// The process id of [`FROM_PID_SWITCH`].
+    pub fn from_pid(&self) -> Option<u32> {
+        self.switches.iter().find_map(|s| s.strip_prefix(FROM_PID_SWITCH)?.strip_prefix('=')?.parse().ok())
     }
 }
 

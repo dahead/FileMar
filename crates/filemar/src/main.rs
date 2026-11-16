@@ -76,9 +76,14 @@ fn main() {
         launch::Instance::Alone => None,
     };
     trace::mark("settings loaded");
+    if instance.is_none() && bench.is_none() {
+        launch::wait_for_replaced(&command_line, &config_dir);
+    }
     // Single instance off: a process started while another one runs is not part of the session (like FileMan).
     let separate = instance.is_none() && bench.is_none() && launch::another_process_runs(&config_dir);
-    let session = if separate { Session::default() } else { Session::load(&config_dir) };
+    let mut session = if separate { Session::default() } else { Session::load(&config_dir) };
+    // A restarted process that did not own the session brings back its own windows.
+    session.windows.extend(launch::handed_windows(&command_line, &config_dir));
     let font = ui_font_family(platform, &config_dir);
     trace::mark("session and fonts loaded");
     // Started at sign-in while filemar runs in the background: the windows wait in the tray.

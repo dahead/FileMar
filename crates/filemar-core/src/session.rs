@@ -148,6 +148,12 @@ impl Session {
         crate::store::save(&dir.join(crate::store::SESSION_FILE), self)
     }
 
+    /// The file in which process `pid`, which does not own the session (single instance off), hands its windows to
+    /// the process restarting it.
+    pub fn handoff_path(dir: &Path, pid: u32) -> std::path::PathBuf {
+        dir.join(format!("restart-{pid}.json"))
+    }
+
     /// Moves window `index` to the closed windows (newest last, at most [`MAX_CLOSED_WINDOWS`]).
     pub fn close_window(&mut self, index: usize, now: i64) {
         let mut w = self.windows.remove(index);
