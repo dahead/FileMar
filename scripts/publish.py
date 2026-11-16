@@ -4,7 +4,8 @@
 Every target found in dist/ for the current version is published: its packages first, then the signature of its
 update manifest and the manifest (filemar-update-<target>.json) last, so a client never sees a manifest whose
 packages are not complete yet. The manifest is signed with the release key (scripts/signing.py, FILEMAR_SIGN_KEY):
-filemar refuses an update without that signature.
+filemar refuses an update without that signature. A Codeberg release is made only on a tag v<version> that is
+already pushed there (the built commit).
 
   python scripts/publish.py --codeberg          release v<version> on Codeberg (token in CODEBERG_TOKEN)
   python scripts/publish.py --share <folder>    a folder (share, web server directory) used as update source
@@ -124,6 +125,9 @@ def publish_share(folder: Path, targets, version: str, dry: bool):
                 sys.exit(f"the copy {dest} is corrupt (SHA-256 does not match)")
         print(f"copy {target.signature().name}, {target.manifest.name} -> {folder} (last)")
         if not dry:
+            # A manifest that is published again goes first: until the new one is there, clients find no manifest
+            # (an unreachable source) instead of the old manifest beside the new signature (an invalid signature).
+            (folder / target.manifest.name).unlink(missing_ok=True)
             for path in (target.signature(), target.manifest):
                 tmp = folder / (path.name + ".tmp")
                 shutil.copyfile(path, tmp)
@@ -150,7 +154,9 @@ class Forgejo:
         self.token = token
 
     def request(self, method: str, path: str, body=None, content_type=None):
-        headers = {"Authorization": f"token {self.token}", "Accept": "application/json"}
+        headers = {"Accept": "application/json"}
+        if self.token:  # without one (--dry-run): anonymous reads of a public repository
+            headers["Authorization"] = f"token {self.token}"
         if isinstance(body, dict):
             body = json.dumps(body).encode("utf-8")
             content_type = "application/json"
@@ -186,29 +192,45 @@ def publish_codeberg(repo: str, targets, version: str, dry: bool):
     if not token and not dry:
         sys.exit("set CODEBERG_TOKEN to a Codeberg access token (scope: write:repository)")
     api = Forgejo(repo, token)
-    release = None if dry else api.request("GET", f"/releases/tags/{tag}")
+    release = api.request("GET", f"/releases/tags/{tag}")
     if release is None:
+        # The release is made on the tag of the built commit: without it, Forgejo would tag the tip of main,
+        # which need not be what was built.
+        if api.request("GET", f"/tags/{urllib.parse.quote(tag)}") is None:
+            sys.exit(f"the tag {tag} is not in {repo}: tag the built commit and push it first "
+                     f"(git tag {tag} <commit>; git push origin {tag})")
         notes = next((t.notes for t in targets if t.notes), "")
-        print(f"create release {tag} in {repo}")
+        print(f"create release {tag} in {repo} (on the tag {tag})")
         if not dry:
-            body = {"tag_name": tag, "target_commitish": "main", "name": f"filemar {version}", "body": notes}
+            body = {"tag_name": tag, "name": f"filemar {version}", "body": notes}
             release = api.request("POST", "/releases", body)
     else:
         print(f"release {tag} exists (id {release['id']})")
     existing = {a["name"]: a["id"] for a in (release or {}).get("assets", [])}
-    # Signed before anything is uploaded: without the release key nothing is published half.
-    signatures = [signing.sign(t.manifest, dry) for t in targets]
-    files = [p for t in targets for p, _ in t.packages] + signatures + [t.manifest for t in targets]
-    for path in files:
-        size = f" ({path.stat().st_size:,} bytes)" if path.is_file() else ""
-        if path.name in existing:
-            print(f"replace asset {path.name}")
+
+    def delete(name: str):
+        if name in existing:
+            print(f"remove asset {name}")
             if not dry:
-                api.request("DELETE", f"/releases/{release['id']}/assets/{existing[path.name]}")
-        else:
-            print(f"upload asset {path.name}{size}")
+                api.request("DELETE", f"/releases/{release['id']}/assets/{existing.pop(name)}")
+
+    def upload(path: Path):
+        size = f" ({path.stat().st_size:,} bytes)" if path.is_file() else ""
+        delete(path.name)
+        print(f"upload asset {path.name}{size}")
         if not dry:
             api.upload(release["id"], path)
+
+    # Signed before anything is uploaded: without the release key nothing is published half.
+    signatures = [signing.sign(t.manifest, dry) for t in targets]
+    for path in (p for t in targets for p, _ in t.packages):
+        upload(path)
+    for target, signature in zip(targets, signatures):
+        # A manifest that is published again goes first: until the new one is there, clients find no manifest (the
+        # source counts as unreachable) instead of the old manifest beside the new signature (an invalid signature).
+        delete(target.manifest.name)
+        upload(signature)
+        upload(target.manifest)
     if release:
         print(f"done: {release.get('html_url', '')}")
 
