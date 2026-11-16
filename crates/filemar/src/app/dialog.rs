@@ -436,7 +436,7 @@ impl Root {
             && let Some(Slot { kind: Kind::TabSessions(d), .. }) = &self.dialogs.slot
         {
             d.update(cx, |d, cx| {
-                d.ask_replace(*i, question);
+                d.ask_replace(*i, question, cx);
                 cx.notify();
             });
             return;

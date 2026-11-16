@@ -53,11 +53,19 @@ pub struct TabSessions {
     /// The last deleted session (offered for undo).
     pub deleted: Option<SavedTabSession>,
     tab_count: usize,
-    /// "Replace tabs" of session `usize` waits for confirmation: the question.
-    confirm_replace: Option<(usize, String)>,
+    /// "Replace tabs" of a session waits for confirmation: the session (by name and save time, not by its index,
+    /// which a delete or a save shifts) and the question.
+    confirm_replace: Option<(SessionKey, String)>,
     menus: DropdownSlot,
     focus: FocusHandle,
     _sub: Subscription,
+}
+
+/// A saved session's identity while the dialog is open: its name and when it was saved.
+type SessionKey = (String, i64);
+
+fn key(session: &SavedTabSession) -> SessionKey {
+    (session.name.clone(), session.saved)
 }
 
 impl EventEmitter<SessionAction> for TabSessions {}
@@ -95,8 +103,8 @@ impl TabSessions {
     }
 
     /// "Replace tabs" of session `i` would close pinned tabs or end shells: the row asks `question` first.
-    pub fn ask_replace(&mut self, i: usize, question: String) {
-        self.confirm_replace = Some((i, question));
+    pub fn ask_replace(&mut self, i: usize, question: String, cx: &App) {
+        self.confirm_replace = Shared::get(cx).session.tab_sessions.get(i).map(|s| (key(s), question));
     }
 
     fn save(&mut self, cx: &mut Context<Self>) {
@@ -180,7 +188,7 @@ impl TabSessions {
                 cx.emit(action(i))
             })
         };
-        let question = self.confirm_replace.as_ref().filter(|(r, _)| *r == i).map(|(_, q)| q.clone());
+        let question = self.confirm_replace.as_ref().filter(|(k, _)| *k == key(session)).map(|(_, q)| q.clone());
         let row = div()
             .flex()
             .flex_col()
