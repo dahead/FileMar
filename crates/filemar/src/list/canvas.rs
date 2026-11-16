@@ -136,7 +136,7 @@ impl FileList {
             if self.icon_generation.1 != self.load_generation {
                 self.icon_generation = (icons.new_folder(self.icon_generation.0), self.load_generation);
             }
-            icons.drop_evicted(window);
+            icons.drop_evicted(window, cx);
             let mut painter = Painter::new(window, cx);
             let thumbnails = thumbnails_on
                 && (!matches!(self.mode, ViewMode::Details | ViewMode::List) || icon >= details::THUMBNAIL_MIN);

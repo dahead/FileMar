@@ -9,13 +9,14 @@
 //! left folder are dropped ([`Icons::new_folder`]). The least recently used ones go beyond [`MAX_THUMBNAIL_BYTES`]
 //! and [`MAX_ITEM_ICON_BYTES`] of pixels (images drawn in the last batch always stay).
 
+mod evicted;
 mod worker;
 
 use crate::list::FileList;
 use filemar_core::folder_colors::Rgb;
 use filemar_platform::Platform;
 use futures::StreamExt as _;
-use gpui::{App, Global, RenderImage, WeakEntity, Window};
+use gpui::{App, Global, RenderImage, WeakEntity, Window, WindowId};
 use std::collections::HashMap;
 use std::collections::hash_map::Entry;
 use std::ffi::OsStr;
@@ -78,8 +79,8 @@ pub struct Icons {
     missed: bool,
     /// Entries that say "no image" ([`MAX_MISSING`]).
     missing: usize,
-    /// Evicted images still in a window's sprite atlas (dropped by the next list that paints).
-    evicted: Vec<Arc<RenderImage>>,
+    /// Evicted images still in the windows' sprite atlases (each window drops them when its lists paint).
+    evicted: evicted::Evicted<WindowId>,
 }
 
 impl Global for Icons {}
@@ -140,7 +141,7 @@ impl Icons {
             waiting_windows: Vec::new(),
             missed: false,
             missing: 0,
-            evicted: Vec::new(),
+            evicted: evicted::Evicted::new(),
         }
     }
 
@@ -205,7 +206,7 @@ impl Icons {
             } else if per_folder {
                 self.item_icons -= cost;
             }
-            self.evicted.push(icon.image);
+            self.evicted.push(icon.image, cost);
         }
     }
 
@@ -243,6 +244,8 @@ impl Icons {
         self.live.lock().unwrap_or_else(|e| e.into_inner()).remove(&generation);
         self.queue.drop_generation(generation);
         self.thumbs.drop_generation(generation);
+        // Requests dropped from the queues would otherwise stay pending for good, and the files never asked for again.
+        self.slots.retain(|_, slot| !matches!(slot, Slot::Pending(g) if *g == generation));
     }
 
     /// Whether a lookup since the last call found nothing ready (the caller registers with [`Self::wait`]).
@@ -263,11 +266,13 @@ impl Icons {
         }
     }
 
-    /// Frees the sprite atlas space of evicted images in `window`.
-    pub fn drop_evicted(&mut self, window: &mut Window) {
-        for image in self.evicted.drain(..) {
+    /// Frees the sprite atlas space of the images evicted since `window` last did so.
+    pub fn drop_evicted(&mut self, window: &mut Window, cx: &App) {
+        let id = window.window_handle().window_id();
+        let alive = |w: WindowId| cx.windows().iter().any(|h| h.window_id() == w);
+        self.evicted.drop_in(id, alive, |image| {
             let _ = window.drop_image(image);
-        }
+        });
     }
 
     pub fn type_icon(&mut self, ext: &str, dir: bool, px: u32) -> Option<Icon> {
@@ -379,7 +384,7 @@ impl Icons {
                 break;
             }
             if let Some(Slot::Ready { icon, .. }) = self.slots.remove(&key) {
-                self.evicted.push(icon.image);
+                self.evicted.push(icon.image, cost);
             }
             removed += cost;
         }
@@ -438,5 +443,18 @@ mod tests {
         thumbnail(&mut icons, 1, 64);
         assert_eq!(icons.thumbnails, 64 * 64 * 4);
         assert_eq!(icons.evicted.len(), 1);
+    }
+
+    #[test]
+    fn released_requests_are_asked_for_again() {
+        let mut icons = Icons::new(filemar_platform::current(), Arc::new(|| {}));
+        let generation = icons.new_folder(0);
+        let (folder, name) = (Path::new("/nowhere"), OsStr::new("a.png"));
+        assert!(icons.thumbnail(folder, name, (0, 0), 64, generation).is_none());
+        icons.release(generation);
+        icons.take_missed();
+        assert!(icons.thumbnail(folder, name, (0, 0), 64, 0).is_none());
+        assert!(icons.take_missed(), "requested again, not left pending");
+        assert!(matches!(icons.slots.values().next(), Some(Slot::Pending(0))));
     }
 }
