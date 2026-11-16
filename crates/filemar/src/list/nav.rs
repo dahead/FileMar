@@ -179,6 +179,11 @@ impl FileList {
 
     /// Merges watcher changes into the shown items: no re-read, no full sort; selection and scroll stay.
     pub(super) fn apply_changes(&mut self, changes: &[Change], cx: &mut Context<Self>) {
+        if self.search.is_some() {
+            // Read before a search started: the shown items are search hits now, which need a folder per item and
+            // are kept up to date by the search itself.
+            return;
+        }
         if self.loader.is_some() {
             // A read in progress may or may not contain the changes: read once more afterwards.
             self.stale = true;
