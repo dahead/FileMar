@@ -171,11 +171,7 @@ impl FileList {
             });
             let path = unique_name(&dir, name, folder, "");
             let result = if folder { std::fs::create_dir(&path) } else { std::fs::File::create_new(&path).map(drop) };
-            let created = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-            send(match result {
-                Ok(()) => Async::Created(created),
-                Err(e) => Async::Error(filemar_core::tf!("list.cannot_create", created, e)),
-            });
+            send(created_result(path, result));
         });
     }
 
@@ -187,11 +183,7 @@ impl FileList {
             use std::io::Write as _;
             let path = unique_name(&dir, name, false, "");
             let result = std::fs::File::create_new(&path).and_then(|mut f| f.write_all(&bytes));
-            let created = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-            send(match result {
-                Ok(()) => Async::Created(created),
-                Err(e) => Async::Error(filemar_core::tf!("list.cannot_create", created, e)),
-            });
+            send(created_result(path, result));
         });
     }
 
@@ -331,5 +323,16 @@ impl FileList {
         });
         self.update_colors(cx);
         cx.notify();
+    }
+}
+
+/// The result of making the new item `path`: [`Async::Created`] or the error with the item's name.
+fn created_result(path: PathBuf, result: std::io::Result<()>) -> Async {
+    match result {
+        Ok(()) => Async::Created(path),
+        Err(e) => {
+            let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+            Async::Error(filemar_core::tf!("list.cannot_create", name, e))
+        }
     }
 }

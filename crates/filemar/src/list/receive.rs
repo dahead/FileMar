@@ -25,8 +25,8 @@ pub(super) enum Async {
         old: String,
         new: String,
     },
-    /// A new folder or file was created (it is selected and renamed next).
-    Created(String),
+    /// A new folder or file was created at this path (it is selected and renamed next, while its folder is shown).
+    Created(PathBuf),
     Disk(PathBuf, Option<DiskSpace>),
     /// Watcher changes of the folder, with the entries' metadata read on a worker.
     Changes(PathBuf, Vec<Change>),
@@ -78,17 +78,21 @@ impl FileList {
                 self.reselect = Some(vec![name]);
             }
             Async::Renamed { folder, old, new } => {
-                if !self.rename_in_results(&folder, &old, &new) {
+                // The list may show another folder by now: reselect only in the folder of the rename.
+                if !self.rename_in_results(&folder, &old, &new) && folder == self.folder {
                     self.refresh(cx);
                     self.reselect = Some(vec![new.clone()]);
                 }
                 cx.emit(ListEvent::Undo(UndoEntry::Rename { folder, pairs: vec![(old.into(), new.into())] }));
             }
-            Async::Created(name) => {
-                self.refresh(cx);
-                let path = self.folder.join(&name);
-                self.reselect = Some(vec![name]);
-                self.rename_after_reselect = true;
+            Async::Created(path) => {
+                // The undo entry names the item that was made; select and rename it only while its folder is shown.
+                if path.parent() == Some(self.folder.as_path()) {
+                    self.refresh(cx);
+                    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                    self.reselect = Some(vec![name]);
+                    self.rename_after_reselect = true;
+                }
                 cx.emit(ListEvent::Undo(UndoEntry::Created { paths: vec![path] }));
             }
             Async::Disk(folder, space) if folder == self.folder => self.disk = space,
