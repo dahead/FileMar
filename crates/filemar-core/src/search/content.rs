@@ -151,8 +151,8 @@ pub fn content_search(
 fn has_skipped_extension(name: &str) -> bool {
     match name.rfind('.') {
         Some(p) if p > 0 => {
-            let ext = name[p + 1..].to_ascii_lowercase();
-            SKIPPED_EXTENSIONS.contains(&ext.as_str())
+            let ext = &name[p + 1..];
+            SKIPPED_EXTENSIONS.iter().any(|s| s.eq_ignore_ascii_case(ext))
         }
         _ => false,
     }
