@@ -11,6 +11,8 @@ use std::time::Duration;
 
 /// How often "Quit when finished" looks whether the file operations are done.
 const EXIT_POLL: Duration = Duration::from_millis(250);
+/// How long "Cancel and quit" waits for the cancelled operations to clean up (remove a partly written target).
+const CANCEL_WAIT: Duration = Duration::from_secs(3);
 
 /// Quits – unless file operations run: then window `from` (or the most recent one) asks what to do.
 pub(super) fn try_exit(from: Option<WindowHandle<Root>>, cx: &mut App) {
@@ -43,10 +45,7 @@ pub fn ask_exit(root: &mut Root, running: usize, window: &mut Window, cx: &mut C
         confirm,
         |_, answer, _, cx| match answer {
             0 => exit_when_done(cx),
-            1 => {
-                cx.update_global::<crate::ops::Operations, _>(|ops, _| ops.cancel_all());
-                quit(cx);
-            }
+            1 => cancel_and_quit(cx),
             _ => {}
         },
         window,
@@ -54,8 +53,27 @@ pub fn ask_exit(root: &mut Root, running: usize, window: &mut Window, cx: &mut C
     );
 }
 
+/// Cancels every file operation and quits once they have stopped: a cancelled copy removes its partly written
+/// target on its own thread, which must not be cut off by the end of the process. Waits at most [`CANCEL_WAIT`]
+/// (an operation stuck in a network call must not keep the process alive).
+fn cancel_and_quit(cx: &mut App) {
+    cx.update_global::<crate::ops::Operations, _>(|ops, _| ops.cancel_all());
+    let until = std::time::Instant::now() + CANCEL_WAIT;
+    cx.spawn(async move |cx| {
+        loop {
+            let done = cx.update(|cx| crate::ops::Operations::get(cx).active_count() == 0);
+            if done || std::time::Instant::now() >= until {
+                cx.update(quit);
+                return;
+            }
+            cx.background_executor().timer(EXIT_POLL / 5).await;
+        }
+    })
+    .detach();
+}
+
 /// Quits as soon as no file operation runs any more.
-fn exit_when_done(cx: &mut App) {
+pub(super) fn exit_when_done(cx: &mut App) {
     let Some(runner) = cx.try_global::<Runner>().is_some().then(|| cx.global_mut::<Runner>()) else {
         return quit(cx);
     };
