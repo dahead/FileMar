@@ -15,19 +15,30 @@ a security weakness under specific conditions. **low** = an edge case, a rule vi
 
 ## Status
 
-Fixed after the review (2026-11-16):
+Fixed after the review (2026-11-16). Every high-severity finding is fixed; the fixed items are removed from the
+sections below (their numbers are kept, so the remaining items keep theirs).
 
-- 8.1: the "Shell follows folder" setting and command are removed. A shell tab navigated by the user still types
-  `cd`, and `cd_command` now empties the input line first (Ctrl+E Ctrl+U for bash/zsh/fish, Escape for PowerShell
-  and cmd).
-- 6.1: showing another folder drops the loader of the folder shown so far.
-- 7.1 (and 7.8): pointer positions in text fields snap to character boundaries; Ctrl+X does nothing in a masked
-  field.
-- 6.2: folder size results carry the listing stamp and are matched by name after a reload; an unload cancels the
-  calculation.
-- 8.2 and 8.3: the process no longer quits while file operations run when its last window goes away; "Cancel and
-  quit" waits up to 3 s for the cancelled operations to clean up.
-- 9.1: "Add tab to new group" looks the tab up again after it left its old group.
+High (each fix checked against its commit):
+
+- 8.1 (`df15e81`) – the terminal typed `cd` behind text the user had typed at the prompt (`rm -r ` + `cd -- '…'`):
+  the "Shell follows folder" setting and command are removed. A shell tab navigated by the user still types `cd`,
+  and `cd_command` now empties the input line first (Ctrl+E Ctrl+U for bash/zsh/fish, Escape for PowerShell and
+  cmd); a test checks this for every shell family.
+- 6.1 (`8771a40`) – going to a cached folder while another one was still on its first load mixed both listings:
+  `show_folder` drops the loader of the folder shown so far and resets `reloading`.
+- 7.1 (`e693fda`) – a click between the stars of a non-ASCII password character panicked the UI thread: pointer
+  positions in text fields (also the IME path) snap to character boundaries (`char_floor`). Also fixes 7.8: Ctrl+X
+  does nothing in a masked field.
+- 6.2 (`1341b8f`) – folder sizes were set through stale item indices (panic or wrong items): results carry the
+  listing stamp and are matched by name after a reload; an unload cancels the calculation.
+- 8.2 (`08774ab`) – the process quit during a copy when its last window was merged into another process: it now
+  waits for running file operations (`exit_when_done`). Also fixes 8.3: "Cancel and quit" waits up to 3 s for the
+  cancelled operations to clean up. Still open: the undelivered tab bundle (see 8.2 below).
+- 9.1 (`741b4a8`) – "Add tab to new group" grouped another tab: it looks the tab up again after it left its old
+  group; a test covers it.
+
+Medium:
+
 - 1.4: only a missing settings file means defaults; a file that cannot be read is reported as unreadable and kept as
   `.bad`. A card at the bottom of the file list ("Default settings loaded") says so until it is closed.
 - 6.6: `release()` also removes the pending requests of the list that went away, so their thumbnails are asked for
@@ -228,14 +239,6 @@ deletes, custom commands launched with an argument vector, keyboard `typing()` h
 
 ## 6. File list, sidebar, navigation, icons, watcher
 
-1. **high – `list/nav.rs:331-346` with `:480-483`.** Going to a cached folder A while folder B is still on its first
-   load: `stash()` and `start_loading(true)` both return early, so B's loader stays alive and `receive.rs:114-121`
-   appends B's batches to A's listing. No correcting reload follows; actions then resolve `A/<name>` to wrong or
-   missing files. **Fix:** drop the loader (and reset `reloading`) at the start of `show_folder`.
-2. **high – `list/folder_sizes.rs:53-64`.** `set_folder_size` checks only `load_generation` and indexes the listing
-   with the worker's item index. Neither a memory-budget unload (`budget.rs:354-367`, empties the listing) nor a
-   refresh (`receive.rs:122`, renumbers) changes the generation → panic, or sizes on the wrong items. **Fix:** check
-   `listing_stamp()`/`same_indices`; cancel the job in `unload()`.
 3. **medium – `list/receive.rs:87-93` (with `actions.rs:162-196`), also `:80-84`.** `Async::Created(name)` carries no
    folder: after navigating away, the undo entry, reselect and inline rename target a same-named item in the current
    folder; undo can delete the wrong "New folder". **Fix:** carry the folder and compare.
@@ -262,11 +265,6 @@ debounce, no UI-thread I/O, no hard-coded texts.
 
 ## 7. Settings window, widgets, dialogs
 
-1. **high – `widgets/text_element.rs:181-183`, `text_input.rs:321-343`, `text_element.rs:97-106`.** Masked fields show
-   one `*` per **byte**, and pointer positions are used as byte offsets without snapping to a char boundary. In
-   "Connect to server" (`dialogs/connect_server.rs:46`), a password like `pässwort` plus a click between the stars of
-   `ä` panics the UI thread on the next key (also via IME `offset_to_utf16`). **Fix:** snap to char boundaries; better,
-   one star per char.
 2. **medium – `dialogs/properties.rs:176, 267-310`.** Switching the hash algorithm restarts with the same generation;
    the old worker's "interrupted" result resets the state to idle while the new worker runs, and a new "Calculate"
    orphans it (it reads the whole file even after the dialog closes). **Fix:** a per-run token; cancel the previous run.
@@ -282,7 +280,8 @@ debounce, no UI-thread I/O, no hard-coded texts.
 7. **low – i18n rule violations:** `widgets/slider.rs:83` (`value == 1`), `dialogs/confirm.rs:80` (`running == 1`);
    counts via `tf!` in `dialogs/disk_usage.rs:122, 166, 182`, `dialogs/rename_view.rs:186, 188`, `prefs/files.rs`
    (`prefs.forget_views_folders`).
-8. **low – `widgets/text_input.rs:283-286`.** Ctrl+X in a masked field deletes the selection without copying it.
+<!-- 7.8 is fixed (see Status); the comment keeps the next item numbered 9. -->
+
 9. **low – `widgets/number_field.rs:45` vs `:73`.** Shows the unclamped value but uses the clamped one; batch rename
    keeps `digits = 0`.
 
@@ -291,17 +290,14 @@ overwrites.
 
 ## 8. Background operations, preview, terminal UI, update, runner
 
-1. **high – `terminal/mod.rs:183-193` (with `crates/filemar-core/src/terminal/shell.rs:95-108`).** "Terminal follows
-   folder" sends ` cd -- '<path>'\r` without clearing the prompt line. If the user has typed `rm -r ` without Enter
-   and then clicks a folder, bash runs `rm -r  cd -- '/home/u/Projects'`. **Fix:** clear the line first (`\x05\x15`
-   for readline/zle/fish, ESC for PSReadLine/cmd); better, follow only when OSC 133 marks show an empty input line.
-2. **high – `runner/mod.rs:94-99`.** When the last window closes because its tabs were merged into another process
-   (`app/window_ops.rs:141-145, 195-199`), the process quits without checking `Operations::active_count()`. A running
-   copy stops, and `copy_portable` (`crates/filemar-core/src/file_ops/copy.rs:27-33`) leaves a truncated file under its
-   final name. An undelivered peer bundle (`runner/peers.rs:258-263`) is lost too. **Fix:** go to the tray and use
-   `exit_when_done`, or ask.
-3. **medium – `runner/exit.rs:221-224`.** "Cancel and quit" quits right after `cancel_all()` without waiting for the
-   jobs, so their cleanup of partial targets races the process exit. **Fix:** wait, bounded by the 4 s watchdog.
+2. **low (rest of a fixed high item) – `runner/mod.rs:94-104`, `runner/peers.rs:195-199`.** The quit during file
+   operations is fixed (see Status). Left: when the last window is merged into another process and no operation runs,
+   the process quits at once; if the other process does not take the tabs, the `PeerEvent::Undelivered` bundle
+   arrives after the quit and the tabs are lost. **Fix:** quit only after the peer has acknowledged the bundle (or it
+   came back and was reopened).
+
+<!-- 8.3 is fixed (see Status); the comment keeps the next item numbered 4. -->
+
 4. **medium – `update/mod.rs:192-200`, `update/download.rs:289-301`.** After Cancel, "Update now" can start a second
    worker while the first still runs; both use the same `.download`/`.new` files and break each other. **Fix:**
    per-download file names, or wait for the old worker.
@@ -325,9 +321,6 @@ bracketed paste stripping ESC, image decode limits. (The missing target binding 
 
 ## 9. Tabs, commands, self-test, theme, window registry
 
-1. **high – `tabs/groups.rs:86-88`.** `add_to_new_group` calls `remove_from_group(index)`, which moves the tab, then
-   writes `pinned`/`group` through the old index: another tab is grouped and the name dialog opens for it. **Fix:**
-   look the tab up again by id, as `add_to_group` does.
 2. **medium – `tabs/split.rs:137-138`.** `normalize_splits` copies the left half's group to the right half, so "Remove
    from group", "Add to group" and "Add tab to new group" on the right half are undone (the last one leaves an empty
    group with a name dialog).
@@ -367,10 +360,9 @@ The working tree bumps the version from 0.1.2 to 0.1.4 in `Cargo.toml`/`Cargo.lo
 
 ## Suggested order
 
-1. Data loss and crashes: 8.1 (terminal `cd`), 6.1 (mixed folder contents), 7.1 (password panic), 6.2 and 6.4 (stale
-   indices), 8.2 and 8.3 (quit during copy), 1.3 (extract overwrite), 1.4 (settings loss), 2.2 (terminal resize).
+1. Data loss and crashes: 6.4 (stale indices), 1.3 (extract overwrite), 2.2 (terminal resize), 8.2 (lost tabs).
 2. Security: 1.1 (archive link bypass), 4.1 (`Exec` injection), 3.1 and 3.2 (Windows pipes), 1.5 (update target),
    4.9 (thumbnailer sandbox).
-3. Wrong results: 9.1–9.3 (tab groups), 5.2 and 5.3, 6.3–6.7, 7.2–7.5, 8.4, 8.5, 1.2.
+3. Wrong results: 9.2 and 9.3 (tab groups), 5.2 and 5.3, 6.3–6.5, 7.2–7.5, 8.4, 8.5, 1.2.
 4. Release process: section 10 and 4.3, 4.6, 4.8, 4.13.
 5. The remaining low items, including the i18n rule violations (5.6, 5.7, 7.7).
