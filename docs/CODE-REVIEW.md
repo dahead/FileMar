@@ -103,6 +103,21 @@ Core (section 1, the rest):
 - 1.8 (`89c6318`) – compressing a drive root stored absolute paths: a root is stored under its drive letter or share
   name (`root` for `/`; test).
 
+Platform, Windows (section 3, the rest; `01bc825`):
+
+- 3.3 – each virtual file asks for its contents by its position in the descriptor, so a dropped entry (`..`, `C:`) no
+  longer shifts the later items onto their neighbour's contents.
+- 3.4 – pasting virtual files reports the items that could not be written (when all failed, as the paste error)
+  instead of a "file not found" per item.
+- 3.5 – a failed `CopyFileEx` removes the destination only when this call created it: the progress routine records the
+  destination's identity, which must still match.
+- 3.6 – file identity uses the 128-bit `FileIdInfo` (the file index where that is not supported); an id of zero is
+  unknown.
+- 3.7 – the preview thread reads its command channel before every wait, so a thread message lost in a modal loop loses
+  no command (no message-only window needed).
+- 3.8 – `ConPty` is made before the waiter thread, so a failed thread start ends the shell; `Console` closes on drop.
+- 3.9 – `create_icon` refuses a buffer that is not exactly `width * height * 4` bytes.
+
 Everything below is still open.
 
 ## Top priorities
@@ -145,24 +160,7 @@ total order, name arena, content scanner, 3D projection, plural rules, `.po` par
 
 ## 3. Platform: Windows and shared code (`crates/filemar-platform`)
 
-<!-- 3.1 and 3.2 are fixed (see Status); the comment keeps the next item numbered 3. -->
-
-3. **low – `windows/dnd/virtual_files.rs:114` vs `:61, :69`.** The index into the filtered descriptor list is used as
-   `lindex`; one dropped entry (`..`, `C:`) shifts all later items, and each file gets its neighbour's content.
-4. **low – `windows/clipboard.rs:161-162`.** The failure list of `virtual_files::write` is discarded; the user sees a
-   confusing "file not found" instead of the real error.
-5. **low – `windows/files.rs:62-67`.** After any `CopyFileExW` error (also errors before `dst` exists, e.g. a sharing
-   violation on the source) `dst` is removed – possibly a file another program just created. **Fix:** remove only what
-   this call created.
-6. **low – `windows/files.rs:27-35`.** `identity` uses the 64-bit `nFileIndex`, which is not unique on ReFS/Dev Drives
-   and 0 on some redirectors → false "same item / into itself". **Fix:** `FileIdInfo` (128-bit), all-zero = unknown.
-7. **low – `windows/preview_host.rs:114, 259-296`.** `PostThreadMessageW` messages are lost while the thread is in a
-   modal loop → stale preview or endless "Loading" (from the documented caveat, not reproduced). **Fix:** a
-   message-only window.
-8. **low – `windows/pty.rs:149-153`.** If the `conpty-wait` thread cannot start, the shell process and the `HPCON` leak
-   (`Console` has no `Drop`).
-9. **low – `windows/gdi.rs:111`.** `create_icon` copies `rgba.len()` bytes into a `w*h*4` DIB → heap overflow if the
-   buffer is larger (only tray icons today). **Fix:** check the length.
+All items of this section are fixed (see Status).
 
 Checked and found fine: FFI buffer lengths, NUL terminators and ownership, ConPTY draining, `\\?\` prefixes, reparse
 and cloud tags, OLE drag, STGMEDIUM release, WinHTTP https-only, the temp folder.
