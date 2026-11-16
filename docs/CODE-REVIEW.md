@@ -33,7 +33,8 @@ High (each fix checked against its commit):
   listing stamp and are matched by name after a reload; an unload cancels the calculation.
 - 8.2 (`08774ab`) – the process quit during a copy when its last window was merged into another process: it now
   waits for running file operations (`exit_when_done`). Also fixes 8.3: "Cancel and quit" waits up to 3 s for the
-  cancelled operations to clean up. Still open: the undelivered tab bundle (see 8.2 below).
+  cancelled operations to clean up. The rest (tabs lost when the other process does not take them) is fixed in
+  `df6328b` (see below).
 - 9.1 (`741b4a8`) – "Add tab to new group" grouped another tab: it looks the tab up again after it left its old
   group; a test covers it.
 
@@ -61,6 +62,18 @@ Medium (each fix checked against its commit):
   then take its place (tests).
 - 1.2 (`3159f4e`) – undoing a cross-volume move after "keep both" skipped, merged or renamed an unrelated item of the
   "keep both" name: the item is moved straight back to its original name (`file_ops::move_as`, test).
+
+Data loss and crashes (after the high items):
+
+- 6.4 (`3d3141d`) – watcher changes read before a search started were merged into the search results (names without
+  a folder, an out-of-bounds panic on paint): `apply_changes` drops them while a search is shown.
+- 2.1 and 2.2 (`8b5a593`) – a resize with the cursor on the right half of a wide character dropped the scrollback and
+  the screen, and shrinking inside a full-screen program cut off the shell's latest output: the cursor is also found
+  on a spacer cell (else it goes to the last row), the screen choice never drops rows, and the shell's screen is
+  reflowed with the cursor saved on entering the alternate screen (tests).
+- 8.2, the rest (`df6328b`) – a process whose last window went to another process quit before that process had the
+  tabs, so a bundle that came back was lost: given bundles are counted (`Peers::giving`), and the process quits only
+  when each one arrived or came back and opened in a window.
 
 Everything below is still open.
 
@@ -98,15 +111,8 @@ Checked and found fine: replace-via-temp, `remove_tree`, cross-volume moves, ren
 
 ## 2. Core: terminal emulator, listing, search, scape, i18n
 
-1. **medium – `terminal/reflow.rs:103` (with `:58-59`).** If the cursor stands on the spacer half of a double-width
-   character when the window is resized, `new_cursor` stays `(0, 0)`. The oldest history lines become the screen and
-   everything else (scrollback and current screen) is dropped. **Fix:** also match `cursor == Some(i + 1)` for wide
-   chars; fall back to the last row if the cursor was not placed.
-2. **medium – `terminal/mod.rs:424-428` with `grid.rs:291-296`.** Resizing while the alternate screen is active trims
-   the primary grid at the *alt* screen's cursor row, and `set_lines` drops rows without checking they are empty.
-   Shrinking the window inside vim deletes the latest shell output and prompt. The saved primary cursor is not shifted
-   either. **Fix:** use `saved[0].cursor.row` (shifted) for the primary grid; only drop empty trailing rows, move the
-   rest into history.
+<!-- 2.1 and 2.2 are fixed (see Status); the comment keeps the next item numbered 3. -->
+
 3. **low-medium – `listing/group.rs:68-72`, `listing/filter.rs:141-142`.** `Local.from_local_datetime(midnight)
    .earliest()` is `None` where DST starts at 00:00 (Chile, Paraguay, Cuba, Lebanon, Egypt). On that day every item is
    grouped as "Today", and the age filter chips filter nothing. **Fix:** fall back to the first valid local time after
@@ -231,9 +237,8 @@ deletes, custom commands launched with an argument vector, keyboard `typing()` h
 3. **medium – `list/receive.rs:87-93` (with `actions.rs:162-196`), also `:80-84`.** `Async::Created(name)` carries no
    folder: after navigating away, the undo entry, reselect and inline rename target a same-named item in the current
    folder; undo can delete the wrong "New folder". **Fix:** carry the folder and compare.
-4. **medium – `list/receive.rs:96-98` with `nav.rs:426-431`.** Watcher changes can be merged into search results
-   (same root folder) → new names without `item_dir` entries → out-of-bounds panic on paint. **Fix:** ignore changes
-   while searching, or carry the generation.
+<!-- 6.4 is fixed (see Status); the comment keeps the next item numbered 5. -->
+
 5. **medium – `list/media.rs:28, 38-41`.** The dimensions/duration cache is keyed by item index and survives a refresh
    that renumbers items: neighbours' values are shown. **Fix:** key on `index_epoch`.
 <!-- 6.6 and 6.7 are fixed (see Status); the comment keeps the next item numbered 8. -->
@@ -277,12 +282,7 @@ overwrites.
 
 ## 8. Background operations, preview, terminal UI, update, runner
 
-2. **low (rest of a fixed high item) – `runner/mod.rs:94-104`, `runner/peers.rs:195-199`.** The quit during file
-   operations is fixed (see Status). Left: when the last window is merged into another process and no operation runs,
-   the process quits at once; if the other process does not take the tabs, the `PeerEvent::Undelivered` bundle
-   arrives after the quit and the tabs are lost. **Fix:** quit only after the peer has acknowledged the bundle (or it
-   came back and was reopened).
-
+<!-- 8.2 is fixed (see Status). -->
 <!-- 8.3 is fixed (see Status); the comment keeps the next item numbered 4. -->
 
 4. **medium – `update/mod.rs:192-200`, `update/download.rs:289-301`.** After Cancel, "Update now" can start a second
@@ -346,9 +346,8 @@ The working tree bumps the version from 0.1.2 to 0.1.4 in `Cargo.toml`/`Cargo.lo
 
 ## Suggested order
 
-1. Data loss and crashes: 6.4 (stale indices), 2.2 (terminal resize), 8.2 (lost tabs).
-2. Security: 4.1 (`Exec` injection), 3.1 and 3.2 (Windows pipes), 1.5 (update target),
+1. Security: 4.1 (`Exec` injection), 3.1 and 3.2 (Windows pipes), 1.5 (update target),
    4.9 (thumbnailer sandbox).
-3. Wrong results: 9.2 and 9.3 (tab groups), 5.2 and 5.3, 6.3–6.5, 7.2–7.5, 8.4, 8.5.
-4. Release process: section 10 and 4.3, 4.6, 4.8, 4.13.
-5. The remaining low items, including the i18n rule violations (5.6, 5.7, 7.7).
+2. Wrong results: 9.2 and 9.3 (tab groups), 5.2 and 5.3, 6.3, 6.5, 7.2–7.5, 8.4, 8.5.
+3. Release process: section 10 and 4.3, 4.6, 4.8, 4.13.
+4. The remaining low items, including the i18n rule violations (5.6, 5.7, 7.7).
