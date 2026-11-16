@@ -30,6 +30,15 @@ Fixed after the review (2026-11-16):
 - 9.1: "Add tab to new group" looks the tab up again after it left its old group.
 - 1.4: only a missing settings file means defaults; a file that cannot be read is reported as unreadable and kept as
   `.bad`. A card at the bottom of the file list ("Default settings loaded") says so until it is closed.
+- 6.6: `release()` also removes the pending requests of the list that went away, so their thumbnails are asked for
+  again.
+- 6.7: evicted images are kept until every window that paints file lists has dropped them from its sprite atlas
+  (`icons/evicted.rs`); closed windows are forgotten, and at most 16 MB are held for windows that do not paint.
+- 8.6: a preview line keeps at most 2,000 characters (cut with an ellipsis), and a table preview shows at most 40
+  columns.
+- 5.1: the menu already ran on its own STA thread (`filemar-platform/src/windows/context_menu.rs`), so the UI did not
+  freeze; what was left is fixed: verbs get the window's real HWND as owner, and "Show more options" is disabled and
+  not shown inside archives.
 
 Everything else below is still open.
 
@@ -37,18 +46,11 @@ Everything else below is still open.
 
 | # | Severity | Where | Problem |
 |---|---|---|---|
-| 1 | high | `crates/filemar/src/terminal/mod.rs:183` | "Terminal follows folder" types `cd` behind text the user already typed, e.g. `rm -r ` |
-| 2 | high | `crates/filemar/src/list/nav.rs:331` | Going back to a cached folder while another folder still loads mixes both folders' items |
-| 3 | high | `crates/filemar/src/widgets/text_element.rs:181` | UI-thread panic in password fields with non-ASCII characters |
-| 4 | high | `crates/filemar/src/list/folder_sizes.rs:53` | Folder-size results use stale item indices: panic after unload, wrong items after refresh |
-| 5 | high | `crates/filemar/src/runner/mod.rs:94` | The process quits mid-copy when its last tab is merged into another process |
-| 6 | high | `crates/filemar/src/tabs/groups.rs:86` | "Add tab to new group" groups the wrong tab |
-| 7 | medium-high | `crates/filemar-core/src/archive/extract.rs:87` | On Windows an archive can write through its own symlink (case or trailing-dot bypass) |
-| 8 | medium | `crates/filemar-core/src/archive/extract.rs:283` | Extract with overwrite destroys the existing file on error, and writes through existing symlinks |
-| 9 | medium | `crates/filemar-core/src/store.rs:68` | An unreadable settings file silently becomes the defaults and is then overwritten |
-| 10 | medium | `crates/filemar-platform/src/windows/local_socket.rs:42` | Pipe read timeouts do nothing on Windows: hangs at startup and exit, slots exhausted |
-| 11 | medium | `crates/filemar-platform/src/instance.rs:73` | Named pipe squatting by another user on a terminal server |
-| 12 | medium | `crates/filemar-platform/src/linux/desktop_entry.rs:168` | Field codes expanded inside quoted `Exec` arguments: shell injection through file names |
+| 1 | medium-high | `crates/filemar-core/src/archive/extract.rs:87` | On Windows an archive can write through its own symlink (case or trailing-dot bypass) |
+| 2 | medium | `crates/filemar-core/src/archive/extract.rs:283` | Extract with overwrite destroys the existing file on error, and writes through existing symlinks |
+| 3 | medium | `crates/filemar-platform/src/windows/local_socket.rs:42` | Pipe read timeouts do nothing on Windows: hangs at startup and exit, slots exhausted |
+| 4 | medium | `crates/filemar-platform/src/instance.rs:73` | Named pipe squatting by another user on a terminal server |
+| 5 | medium | `crates/filemar-platform/src/linux/desktop_entry.rs:168` | Field codes expanded inside quoted `Exec` arguments: shell injection through file names |
 
 ---
 
