@@ -14,7 +14,10 @@ use filemar_core::scape::math::{Vec3, vec3};
 use filemar_core::scape::project::{P2, Poly, Projector, Side, faces};
 use filemar_core::scape::scene::{Look, Owner};
 use filemar_core::scape::view;
-use gpui::{Bounds, Context, Hitbox, Path, Pixels, Rgba, Window, linear_color_stop, linear_gradient, point, px};
+use gpui::{
+    BorderStyle, Bounds, Context, Edges, Hitbox, Path, Pixels, Rgba, Window, linear_color_stop, linear_gradient, point,
+    px,
+};
 
 const WHITE: Rgba = Rgba { r: 1.0, g: 1.0, b: 1.0, a: 1.0 };
 /// Labels wider than this are shortened in the middle.
@@ -115,14 +118,20 @@ impl FileList {
                 && pr.outline(&block.aabb, &mut poly)
             {
                 let side = sm::fog(sm::shade(base, sm::side_light(Side::Front)), c.horizon, dist);
-                window.paint_quad(gpui::fill(bounding(poly.points()).bounds(), side));
+                let body = bounding(poly.points());
                 let (lo, hi) = (block.aabb.min, block.aabb.max);
                 let top =
                     [vec3(lo.x, hi.y, lo.z), vec3(hi.x, hi.y, lo.z), vec3(hi.x, hi.y, hi.z), vec3(lo.x, hi.y, hi.z)];
-                if eye.y > hi.y && pr.polygon(&top, &mut poly) {
-                    let color = sm::fog(base, c.horizon, dist);
-                    window.paint_quad(gpui::fill(bounding(poly.points()).bounds(), color));
-                }
+                // The top is the body's upper border: one primitive per block instead of two (the overview of a
+                // large folder is thousands of them, and GPUI's cost is per primitive).
+                let top_h = if eye.y > hi.y && pr.polygon(&top, &mut poly) {
+                    (bounding(poly.points()).bottom() - body.top()).clamp(0.0, body.height())
+                } else {
+                    0.0
+                };
+                let edges = Edges { top: px(top_h), ..Edges::default() };
+                let top_color = sm::fog(base, c.horizon, dist);
+                window.paint_quad(gpui::quad(body.bounds(), px(0.0), side, edges, top_color, BorderStyle::Solid));
                 continue;
             }
             faces(&block.aabb, eye, |quad, side| {

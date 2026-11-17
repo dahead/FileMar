@@ -79,6 +79,27 @@ pub struct RootEntry<'a> {
     pub folder: bool,
 }
 
+/// The shown items, read on demand: building a scene looks at every item's kind but reads names and sizes only
+/// of the items it places (a 100k folder places at most 4,096 files and 256 folders).
+pub trait RootEntries {
+    /// Number of shown items.
+    fn count(&self) -> usize;
+    fn is_folder(&self, row: usize) -> bool;
+    fn entry(&self, row: usize) -> RootEntry<'_>;
+}
+
+impl RootEntries for [RootEntry<'_>] {
+    fn count(&self) -> usize {
+        self.len()
+    }
+    fn is_folder(&self, row: usize) -> bool {
+        self[row].folder
+    }
+    fn entry(&self, row: usize) -> RootEntry<'_> {
+        self[row]
+    }
+}
+
 #[derive(Default, Debug)]
 pub struct Scene {
     pub blocks: Vec<Block>,
@@ -103,8 +124,10 @@ struct Measure {
     per_row: usize,
 }
 
-struct Ctx<'a> {
-    entries: &'a [RootEntry<'a>],
+struct Ctx<'a, E: ?Sized> {
+    entries: &'a E,
+    /// Files among the shown items (all of them, placed or not).
+    root_files: usize,
     tree: Option<&'a Tree>,
     /// Scan node of each of the shown folder's subfolders (by name).
     tops: HashMap<&'a str, u32>,
@@ -112,9 +135,10 @@ struct Ctx<'a> {
 
 impl Scene {
     /// The landscape of the shown items `entries`, with the subfolder scan `tree` where it is ready.
-    pub fn build(entries: &[RootEntry], tree: Option<&Tree>) -> Scene {
+    pub fn build<E: RootEntries + ?Sized>(entries: &E, tree: Option<&Tree>) -> Scene {
         let tops = tree.map_or_else(HashMap::new, |t| (0..t.tops).map(|n| (t.name(n), n)).collect());
-        let ctx = Ctx { entries, tree, tops };
+        let root_files = (0..entries.count()).filter(|&row| !entries.is_folder(row)).count();
+        let ctx = Ctx { entries, root_files, tree, tops };
         let root = Dir { owner: Owner::Root, node: None };
         let m = ctx.measure(root);
         let mut scene = Scene::default();
@@ -151,7 +175,7 @@ impl Scene {
         self.groups.get(i).filter(|g| g.first <= block)
     }
 
-    fn place(&mut self, ctx: &Ctx, dir: Dir, m: &Measure, cx: f32, near: f32) {
+    fn place<E: RootEntries + ?Sized>(&mut self, ctx: &Ctx<E>, dir: Dir, m: &Measure, cx: f32, near: f32) {
         let min = vec3(cx - m.w / 2.0, 0.0, near - m.d);
         let max = vec3(cx + m.w / 2.0, PLATFORM_HEIGHT, near);
         let read = dir.owner == Owner::Root
@@ -203,13 +227,14 @@ impl Scene {
     }
 }
 
-impl Ctx<'_> {
+impl<E: RootEntries + ?Sized> Ctx<'_, E> {
     /// Calls `f` with each file of `dir` placed on its platform: owner, size, class.
     fn files(&self, dir: Dir, mut f: impl FnMut(Owner, u64, FileClass)) {
         match (dir.owner, dir.node, self.tree) {
             (Owner::Root, _, _) => {
-                let files = self.entries.iter().enumerate().filter(|(_, e)| !e.folder).take(MAX_ROOT_FILES);
-                for (row, e) in files {
+                let rows = (0..self.entries.count()).filter(|&row| !self.entries.is_folder(row)).take(MAX_ROOT_FILES);
+                for row in rows {
+                    let e = self.entries.entry(row);
                     f(Owner::Row(row as u32), e.size, FileClass::of_name(e.name));
                 }
             }
@@ -228,7 +253,7 @@ impl Ctx<'_> {
 
     fn file_count(&self, dir: Dir) -> usize {
         match (dir.owner, dir.node, self.tree) {
-            (Owner::Root, _, _) => self.entries.iter().filter(|e| !e.folder).count().min(MAX_ROOT_FILES),
+            (Owner::Root, _, _) => self.root_files.min(MAX_ROOT_FILES),
             (_, Some(node), Some(t)) => t.nodes[node as usize].files as usize,
             _ => 0,
         }
@@ -237,8 +262,8 @@ impl Ctx<'_> {
     fn more(&self, dir: Dir) -> u32 {
         match (dir.owner, dir.node, self.tree) {
             (Owner::Root, _, _) => {
-                let files = self.entries.iter().filter(|e| !e.folder).count();
-                let dirs = self.entries.len() - files;
+                let files = self.root_files;
+                let dirs = self.entries.count() - files;
                 (files.saturating_sub(MAX_ROOT_FILES) + dirs.saturating_sub(MAX_ROOT_DIRS)) as u32
             }
             (_, Some(node), Some(t)) => {
@@ -251,13 +276,13 @@ impl Ctx<'_> {
 
     fn subdirs(&self, dir: Dir) -> Vec<Dir> {
         match (dir.owner, dir.node, self.tree) {
-            (Owner::Root, _, _) => self
-                .entries
-                .iter()
-                .enumerate()
-                .filter(|(_, e)| e.folder)
+            (Owner::Root, _, _) => (0..self.entries.count())
+                .filter(|&row| self.entries.is_folder(row))
                 .take(MAX_ROOT_DIRS)
-                .map(|(row, e)| Dir { owner: Owner::Row(row as u32), node: self.tops.get(e.name).copied() })
+                .map(|row| {
+                    let node = self.tops.get(self.entries.entry(row).name).copied();
+                    Dir { owner: Owner::Row(row as u32), node }
+                })
                 .collect(),
             (_, Some(node), Some(t)) => {
                 let n = &t.nodes[node as usize];

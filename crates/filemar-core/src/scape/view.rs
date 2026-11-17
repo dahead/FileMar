@@ -77,7 +77,7 @@ mod tests {
             RootEntry { name: "a.rs", size: 1000, folder: false },
             RootEntry { name: "b.txt", size: 10, folder: false },
         ];
-        Scene::build(&entries, None)
+        Scene::build(&entries[..], None)
     }
 
     fn painted(s: &Scene, cam: &Camera) -> Vec<(u32, f32)> {

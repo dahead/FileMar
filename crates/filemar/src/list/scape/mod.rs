@@ -13,10 +13,11 @@ use super::geom::{Rect, V2, v2};
 use super::layout::Layout;
 use crate::shared::Shared;
 use crate::theme::scape as sm;
+use filemar_core::listing::Listing;
 use filemar_core::scape::camera::{Camera, Flight};
 use filemar_core::scape::project::Projector;
 use filemar_core::scape::scan::Tree;
-use filemar_core::scape::scene::{Owner, RootEntry, Scene};
+use filemar_core::scape::scene::{Owner, RootEntries, RootEntry, Scene};
 use filemar_core::scape::view;
 use filemar_core::settings::ViewMode;
 use gpui::Context;
@@ -84,6 +85,28 @@ impl Scape {
     }
 }
 
+/// The shown items as the scene reads them: names only of the items it places.
+struct Shown<'a> {
+    view: &'a [u32],
+    listing: &'a Listing,
+}
+
+impl RootEntries for Shown<'_> {
+    fn count(&self) -> usize {
+        self.view.len()
+    }
+
+    fn is_folder(&self, row: usize) -> bool {
+        self.listing.item(self.view[row] as usize).is_dir()
+    }
+
+    fn entry(&self, row: usize) -> RootEntry<'_> {
+        let i = self.view[row] as usize;
+        let it = self.listing.item(i);
+        RootEntry { name: self.listing.name(i), size: it.size, folder: it.is_dir() }
+    }
+}
+
 impl FileList {
     /// Brings the scene and the camera up to date before a frame: rebuilds the scene when the shown items or the
     /// scan changed, places the camera for a new folder, and flies to the cursor item when it moved out of sight.
@@ -97,15 +120,8 @@ impl FileList {
         let key = (self.view_version, self.load_generation, self.scape.tree_version);
         if self.scape.built != Some(key) {
             self.scape.built = Some(key);
-            let entries: Vec<RootEntry> = self
-                .view
-                .iter()
-                .map(|&i| {
-                    let it = self.listing.item(i as usize);
-                    RootEntry { name: self.listing.name(i as usize), size: it.size, folder: it.is_dir() }
-                })
-                .collect();
-            self.scape.scene = Scene::build(&entries, self.scape.tree.as_deref());
+            let shown = Shown { view: &self.view, listing: &self.listing };
+            self.scape.scene = Scene::build(&shown, self.scape.tree.as_deref());
             self.scape.hovered = None;
             if !self.scape.moved {
                 self.scape.camera = view::overview(&self.scape.scene);
