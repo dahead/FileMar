@@ -8,7 +8,7 @@
 //! Images are converted to GPUI's [`RenderImage`] (BGRA) here, so the UI thread only stores the result.
 
 use filemar_core::folder_colors::Rgb;
-use filemar_platform::{Image, Platform};
+use filemar_platform::{Image, PlaceIcon, Platform};
 use gpui::RenderImage;
 use std::collections::HashSet;
 use std::path::PathBuf;
@@ -32,6 +32,7 @@ pub enum Job {
     Program { program: String, px: u32 },
     Thumb { path: PathBuf, px: u32 },
     Folder { color: Rgb, px: u32 },
+    Place { place: PlaceIcon, path: PathBuf, px: u32 },
     TypeName { ext: String, dir: bool },
 }
 
@@ -131,6 +132,7 @@ fn run(platform: &dyn Platform, job: Job) -> Output {
         Job::Program { program, px } => platform.program_icon(&program, px),
         Job::Thumb { path, px } => platform.thumbnail(&path, px),
         Job::Folder { color, px } => platform.type_icon("", true, px).map(|i| recolor(i, color)),
+        Job::Place { place, path, px } => platform.place_icon(place, &path, px),
         Job::TypeName { ext, dir } => return Output::Name(platform.type_name(&ext, dir)),
     };
     Output::Image(image.and_then(render_image))

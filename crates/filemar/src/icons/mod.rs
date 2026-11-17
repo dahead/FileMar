@@ -10,11 +10,12 @@
 //! and [`MAX_ITEM_ICON_BYTES`] of pixels (images drawn in the last batch always stay).
 
 mod evicted;
+pub mod place_glyph;
 mod worker;
 
 use crate::list::FileList;
 use filemar_core::folder_colors::Rgb;
-use filemar_platform::Platform;
+use filemar_platform::{PlaceIcon, Platform};
 use futures::StreamExt as _;
 use gpui::{App, Global, RenderImage, WeakEntity, Window, WindowId};
 use std::collections::HashMap;
@@ -311,6 +312,14 @@ impl Icons {
         self.lookup(key, 0, || Job::Folder { color, px })
     }
 
+    /// The icon of a place (drive, user folder, This PC, …); valid for the whole session like type icons. `path`
+    /// only counts where the platform's icon depends on it ([`PlaceIcon::per_path`]).
+    pub fn place_icon(&mut self, place: PlaceIcon, path: &Path, px: u32) -> Option<Icon> {
+        let path = if place.per_path() { path } else { Path::new("") };
+        let key = hash_key(KIND_PLACE, |h| (place, path, px).hash(h));
+        self.lookup(key, 0, || Job::Place { place, path: path.to_path_buf(), px })
+    }
+
     /// The folder icon (painted in `color`, else the plain one) if it is ready – without asking for it.
     pub fn ready_folder_icon(&self, color: Option<Rgb>, px: u32) -> Option<Icon> {
         let key = match color {
@@ -398,6 +407,7 @@ const KIND_ITEM: u64 = 2;
 const KIND_THUMB: u64 = 3;
 const KIND_FOLDER: u64 = 4;
 const KIND_NAME: u64 = 5;
+const KIND_PLACE: u64 = 6;
 
 fn is_per_folder(key: u64) -> bool {
     matches!(key & 0xF, KIND_ITEM | KIND_THUMB)

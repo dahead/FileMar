@@ -13,7 +13,7 @@ pub use tree::Tree;
 use filemar_core::i18n::t;
 use filemar_core::paths::PathCase;
 use filemar_core::settings::Settings;
-use filemar_platform::{Location, LocationGroup, LocationKind};
+use filemar_platform::{Location, LocationGroup, LocationKind, PlaceIcon};
 use gpui::SharedString;
 use std::collections::HashSet;
 use std::path::PathBuf;
@@ -74,6 +74,8 @@ pub struct Row {
     pub sub: bool,
     /// A tag (the Tags section): its color; the row shows the items carrying it.
     pub tag: Option<filemar_core::folder_colors::Rgb>,
+    /// The kind of place, which picks the icon (`None`: a plain folder or a file).
+    pub place: Option<PlaceIcon>,
 }
 
 /// A header or a row of the pane.
@@ -202,6 +204,7 @@ fn plain_row(section: Section, name: SharedString, path: PathBuf) -> Row {
         file: false,
         sub: false,
         tag: None,
+        place: None,
     }
 }
 
@@ -244,12 +247,17 @@ fn location_rows(
 ) -> Vec<Row> {
     let drives = group == LocationGroup::Drives;
     // "This PC" leads the drives: all drives and mounted volumes as one folder.
-    let this_pc = drives
-        .then(|| plain_row(section, t("common.this_pc").into(), PathBuf::from(filemar_core::virtual_folder::THIS_PC)));
+    let this_pc = drives.then(|| Row {
+        place: Some(PlaceIcon::ThisPc),
+        ..plain_row(section, t("common.this_pc").into(), PathBuf::from(filemar_core::virtual_folder::THIS_PC))
+    });
     // The trash follows This PC (Nautilus and Dolphin list it with the places; Explorer's is on the desktop).
     let trash = drives.then(|| {
         let name = t(filemar_platform::current().capabilities().trash_name).into();
-        plain_row(section, name, PathBuf::from(filemar_core::virtual_folder::TRASH))
+        Row {
+            place: Some(PlaceIcon::Trash),
+            ..plain_row(section, name, PathBuf::from(filemar_core::virtual_folder::TRASH))
+        }
     });
     // Network locations and drives come from the monitor once it has looked (drives mapped or plugged in later
     // included).
@@ -274,6 +282,11 @@ fn location_rows(
             file: false,
             sub: false,
             tag: None,
+            // A remembered drive the monitor found connected shows as connected.
+            place: PlaceIcon::of(match l.kind {
+                LocationKind::NetworkDrive { .. } => LocationKind::NetworkDrive { connected },
+                kind => kind,
+            }),
         }
     }));
     let mut rows: Vec<Row> = rows.collect();
@@ -281,7 +294,7 @@ fn location_rows(
     if drives {
         rows.extend(net.volumes.iter().map(|v| {
             let path = PathBuf::from(format!("{}{}", filemar_core::virtual_folder::MOUNT_PREFIX, v.device));
-            Row { dim: true, ..plain_row(section, v.name.clone().into(), path) }
+            Row { dim: true, place: Some(PlaceIcon::FixedDrive), ..plain_row(section, v.name.clone().into(), path) }
         }));
     }
     rows

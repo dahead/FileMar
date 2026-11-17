@@ -177,8 +177,12 @@ impl Root {
         // Like the list and the tabs: a subfolder shows the color of its nearest colored ancestor.
         let colors = &Shared::get(cx).settings.folder_colors;
         let color = if row.file || colors.is_empty() { None } else { colors.inherited(&row.path) };
+        // A folder color the user chose paints over a folder-shaped place (the red Downloads stays red).
+        let place = row.place.filter(|place| !(place.is_folder() && color.is_some()));
         let cached = if row.file {
             cached_file_icon(&row.path, icon_size, window, cx)
+        } else if let Some(place) = place {
+            cached_place_icon(place, &row.path, icon_size, window, cx)
         } else {
             cached_folder_icon(color, icon_size, window, cx)
         };
@@ -188,7 +192,6 @@ impl Root {
             icon_color.a = 0.45;
         }
         let opacity = if row.dim { 0.45 } else { 1.0 };
-        let trash = filemar_core::virtual_folder::is_trash(&row.path);
         let icon = match cached {
             // A tag: its color as a dot, like the dots in the lists and menus.
             _ if row.tag.is_some() => div()
@@ -203,10 +206,12 @@ impl Root {
                         .when_some(row.tag, |d, c| d.bg(crate::tabs::menu::rgb(c))),
                 )
                 .into_any_element(),
-            _ if trash => crate::toolbar::glyphs::icon(crate::toolbar::glyphs::Glyph::Delete, p.text_secondary, false)
-                .into_any_element(),
             Some(icon) => gpui::img(icon.image).size(px(icon_size)).opacity(opacity).into_any_element(),
             None if row.file => div().size(px(icon_size)).into_any_element(),
+            None if let Some(place) = place => {
+                let line = gpui::Rgba { a: p.text_secondary.a * opacity, ..p.text_secondary };
+                crate::icons::place_glyph::glyph(place, icon_size, icon_color, line)
+            }
             None => glyphs::folder(icon_size, icon_color).into_any_element(),
         };
         let icon = div()
@@ -446,6 +451,27 @@ pub(super) fn cached_folder_icon(
             Some(color) => icons.folder_icon(color, px),
             None => icons.type_icon("", true, px),
         };
+        if icon.is_none() {
+            icons.wait_window(weak);
+        }
+        icon
+    })
+}
+
+/// The system's icon of a place (drive, user folder, This PC, trash) from the icon cache; `None` while it is being
+/// made (the own glyph stands in) or when the system has none.
+pub(super) fn cached_place_icon(
+    place: filemar_platform::PlaceIcon,
+    path: &std::path::Path,
+    size: f32,
+    window: &Window,
+    cx: &mut Context<Root>,
+) -> Option<crate::icons::Icon> {
+    crate::icons::Icons::ensure(cx);
+    let px = (size * window.scale_factor()).round() as u32;
+    let weak = cx.weak_entity();
+    gpui::BorrowAppContext::update_global::<crate::icons::Icons, _>(cx, |icons, _| {
+        let icon = icons.place_icon(place, path, px);
         if icon.is_none() {
             icons.wait_window(weak);
         }

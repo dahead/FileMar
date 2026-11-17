@@ -181,6 +181,7 @@ impl Sidebar {
                 file: false,
                 sub: true,
                 tag: None,
+                place: None,
             };
             self.push_tree(child, out);
         }
@@ -197,6 +198,7 @@ impl Sidebar {
                 file: false,
                 sub: true,
                 tag: None,
+                place: None,
             };
             out.push(row);
         }
