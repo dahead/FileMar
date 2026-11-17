@@ -134,6 +134,9 @@ pub trait Platform: Send + Sync {
     /// Icon of a program given as a custom command's program: an absolute path or a name found on `PATH`
     /// (Windows: the executable's icon; Linux: the icon theme's icon of the program's name).
     fn program_icon(&self, program: &str, size: u32) -> Option<Image>;
+    /// Icon of a place (drive, user folder, This PC, trash, …) at `path`, about `size` px square; `None` when the
+    /// system has none (the caller draws its own glyph). Never touches a network or removable drive.
+    fn place_icon(&self, place: PlaceIcon, path: &Path, size: u32) -> Option<Image>;
     /// Display name of a file type, e.g. "Text Document".
     fn type_name(&self, ext: &str, is_dir: bool) -> Option<String>;
     /// Thumbnail at most `size` px on the longer side; `None` if the file has no preview image.

@@ -39,7 +39,7 @@ mod xdg;
 
 use crate::trash::SystemTrash;
 use crate::{
-    AppInfo, Capabilities, ClipboardFiles, DiskSpace, Image, Location, ParentWindow, Platform, TrayCallback,
+    AppInfo, Capabilities, ClipboardFiles, DiskSpace, Image, Location, ParentWindow, PlaceIcon, Platform, TrayCallback,
     TrayHandle, TraySpec,
 };
 use filemar_core::dir_reader::DirReader;
@@ -126,6 +126,10 @@ impl Platform for LinuxPlatform {
 
     fn program_icon(&self, program: &str, size: u32) -> Option<Image> {
         icons::program_icon(program, size)
+    }
+
+    fn place_icon(&self, place: PlaceIcon, _path: &Path, size: u32) -> Option<Image> {
+        icons::place_icon(place, size)
     }
 
     fn type_name(&self, ext: &str, is_dir: bool) -> Option<String> {

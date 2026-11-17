@@ -28,6 +28,7 @@ mod network;
 mod pidl;
 mod pins;
 mod pipe_security;
+mod place_icons;
 mod preview_host;
 mod pty;
 mod pty_tree;
@@ -43,7 +44,7 @@ mod util;
 use crate::dnd::DragEnded;
 use crate::trash::SystemTrash;
 use crate::{
-    AppInfo, Capabilities, ClipboardFiles, DiskSpace, Image, Location, NativeWindow, ParentWindow, Platform,
+    AppInfo, Capabilities, ClipboardFiles, DiskSpace, Image, Location, NativeWindow, ParentWindow, PlaceIcon, Platform,
     TrayCallback, TrayHandle, TraySpec,
 };
 use filemar_core::dir_reader::DirReader;
@@ -130,6 +131,10 @@ impl Platform for WindowsPlatform {
 
     fn program_icon(&self, program: &str, size: u32) -> Option<Image> {
         icons::program_icon(program, size)
+    }
+
+    fn place_icon(&self, place: PlaceIcon, path: &Path, size: u32) -> Option<Image> {
+        place_icons::place_icon(place, path, size)
     }
 
     fn type_name(&self, ext: &str, is_dir: bool) -> Option<String> {

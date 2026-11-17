@@ -2,8 +2,8 @@
 
 use super::desktop_entry::DesktopEntry;
 use super::mime::{DIRECTORY, MimeDb};
-use crate::Image;
 use crate::image_util::decode;
+use crate::{Image, PlaceIcon};
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
@@ -97,6 +97,33 @@ pub fn type_icon(ext: &str, is_dir: bool, size: u32) -> Option<Image> {
     first_icon(names.iter().map(String::as_str), size)
 }
 
+/// Icon theme names of a place, the most specific first; the plain folder ends every chain of a folder-shaped place.
+pub(super) fn place_icon_names(place: PlaceIcon) -> &'static [&'static str] {
+    match place {
+        PlaceIcon::ThisPc => &["computer", "user-desktop"],
+        PlaceIcon::Trash => &["user-trash", "user-trash-full"],
+        PlaceIcon::Home => &["user-home", "folder"],
+        PlaceIcon::Desktop => &["user-desktop", "folder"],
+        PlaceIcon::Documents => &["folder-documents", "folder"],
+        PlaceIcon::Downloads => &["folder-download", "folder-downloads", "folder"],
+        PlaceIcon::Pictures => &["folder-pictures", "folder-images", "folder"],
+        PlaceIcon::Music => &["folder-music", "folder-sound", "folder"],
+        PlaceIcon::Videos => &["folder-videos", "folder-video", "folder"],
+        PlaceIcon::Cloud => &["folder-cloud", "folder-remote", "folder"],
+        PlaceIcon::FixedDrive => &["drive-harddisk", "drive-harddisk-system"],
+        PlaceIcon::RemovableDrive => &["drive-removable-media-usb", "drive-removable-media", "drive-harddisk"],
+        PlaceIcon::OpticalDrive => &["drive-optical", "media-optical", "drive-removable-media"],
+        PlaceIcon::NetworkDrive | PlaceIcon::NetworkDriveOff => {
+            &["folder-remote", "network-server", "network-workgroup"]
+        }
+    }
+}
+
+/// The theme's icon of a place (the kind decides; Linux icons do not depend on the path).
+pub fn place_icon(place: PlaceIcon, size: u32) -> Option<Image> {
+    first_icon(place_icon_names(place).iter().copied(), size)
+}
+
 /// Desktop entries show the icon of the application they start.
 pub fn needs_item_icon(ext: &str) -> bool {
     ext == "desktop"
@@ -133,6 +160,33 @@ mod tests {
         let img = render_svg(svg, 32).unwrap();
         assert_eq!((img.width, img.height), (32, 32));
         assert_eq!(&img.rgba[..4], &[255, 0, 0, 255]);
+    }
+
+    #[test]
+    fn every_place_has_names_and_folders_end_in_the_folder() {
+        use PlaceIcon::*;
+        let all = [
+            ThisPc,
+            Trash,
+            Home,
+            Desktop,
+            Documents,
+            Downloads,
+            Pictures,
+            Music,
+            Videos,
+            Cloud,
+            FixedDrive,
+            RemovableDrive,
+            OpticalDrive,
+            NetworkDrive,
+            NetworkDriveOff,
+        ];
+        for place in all {
+            let names = place_icon_names(place);
+            assert!(!names.is_empty(), "{place:?}");
+            assert_eq!(place.is_folder(), names.last() == Some(&"folder"), "{place:?}");
+        }
     }
 
     #[test]

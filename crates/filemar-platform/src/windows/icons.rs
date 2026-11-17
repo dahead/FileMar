@@ -54,7 +54,7 @@ pub fn type_name(ext: &str, is_dir: bool) -> Option<String> {
 
 /// The shell builds its icon cache and system image lists on first use; concurrent first calls from several
 /// threads then return no icon. One thread initializes them while the others wait.
-fn init_shell_icons() {
+pub(super) fn init_shell_icons() {
     static INIT: std::sync::Once = std::sync::Once::new();
     INIT.call_once(|| {
         ensure_com();
@@ -105,7 +105,7 @@ fn find_on_path(program: &str) -> Option<std::path::PathBuf> {
 }
 
 /// 16 and 32 px come directly from `SHGetFileInfo`; larger sizes from the system image lists (48 / 256 px).
-fn icon(name: &[u16], attrs: FILE_FLAGS_AND_ATTRIBUTES, flags: SHGFI_FLAGS, size: u32) -> Option<Image> {
+pub(super) fn icon(name: &[u16], attrs: FILE_FLAGS_AND_ATTRIBUTES, flags: SHGFI_FLAGS, size: u32) -> Option<Image> {
     init_shell_icons();
     if size <= 32 {
         let small = if size <= 16 { SHGFI_SMALLICON } else { SHGFI_LARGEICON };
@@ -113,9 +113,14 @@ fn icon(name: &[u16], attrs: FILE_FLAGS_AND_ATTRIBUTES, flags: SHGFI_FLAGS, size
         return take_icon(info.hIcon);
     }
     let info = file_info(name, attrs, flags | SHGFI_SYSICONINDEX)?;
+    from_image_lists(info.iIcon, size)
+}
+
+/// An icon of the system image lists (48 / 256 px) by its index, for sizes above 32 px.
+pub(super) fn from_image_lists(index: i32, size: u32) -> Option<Image> {
     let from_list = |list: u32| -> Option<Image> {
         let list: IImageList = unsafe { SHGetImageList(list as i32) }.ok()?;
-        take_icon(unsafe { list.GetIcon(info.iIcon, ILD_TRANSPARENT.0) }.ok()?)
+        take_icon(unsafe { list.GetIcon(index, ILD_TRANSPARENT.0) }.ok()?)
     };
     if size > 48 {
         // Types without a real 256 px icon get their 48 px icon centered in the jumbo list: use the 48 px one.

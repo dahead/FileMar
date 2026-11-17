@@ -132,6 +132,72 @@ pub enum LocationKind {
     },
 }
 
+/// The kind of a place, which picks its icon (navigation pane, This PC, tabs, address bar): Explorer's and the
+/// freedesktop icon theme's icons for drives, user folders and the like instead of the plain folder.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum PlaceIcon {
+    ThisPc,
+    Trash,
+    Home,
+    Desktop,
+    Documents,
+    Downloads,
+    Pictures,
+    Music,
+    Videos,
+    Cloud,
+    FixedDrive,
+    RemovableDrive,
+    OpticalDrive,
+    NetworkDrive,
+    /// A remembered network drive that is not connected.
+    NetworkDriveOff,
+}
+
+impl PlaceIcon {
+    /// The icon of a location; `None` for a plain folder (bookmarks), which keeps the folder icon.
+    pub fn of(kind: LocationKind) -> Option<Self> {
+        Some(match kind {
+            LocationKind::Home => Self::Home,
+            LocationKind::Desktop => Self::Desktop,
+            LocationKind::Documents => Self::Documents,
+            LocationKind::Downloads => Self::Downloads,
+            LocationKind::Pictures => Self::Pictures,
+            LocationKind::Music => Self::Music,
+            LocationKind::Videos => Self::Videos,
+            LocationKind::Folder => return None,
+            LocationKind::Cloud => Self::Cloud,
+            LocationKind::FixedDrive => Self::FixedDrive,
+            LocationKind::RemovableDrive => Self::RemovableDrive,
+            LocationKind::OpticalDrive => Self::OpticalDrive,
+            LocationKind::NetworkDrive { connected: true } => Self::NetworkDrive,
+            LocationKind::NetworkDrive { connected: false } => Self::NetworkDriveOff,
+        })
+    }
+
+    /// Folder-shaped places, which a folder color the user chose paints over (user folders, cloud roots); drives,
+    /// This PC and the trash always show their own icon.
+    pub fn is_folder(self) -> bool {
+        matches!(
+            self,
+            Self::Home
+                | Self::Desktop
+                | Self::Documents
+                | Self::Downloads
+                | Self::Pictures
+                | Self::Music
+                | Self::Videos
+                | Self::Cloud
+        )
+    }
+
+    /// The icon may depend on the path, not only on the kind (Windows: a local drive's or a user / OneDrive
+    /// folder's own icon). Network, removable and optical drives are never asked: they may sleep or be empty.
+    pub fn per_path(self) -> bool {
+        self == Self::FixedDrive || self.is_folder()
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Location {
     /// Display name (already in the user's language where the system provides it).
