@@ -21,8 +21,8 @@ Phase 22 (2026-11-15) ported the fixes and features of the git tag `plugin-api-f
 API; its Windows-only parts are checked with clippy for the Windows target only (no Windows build, see below).
 
 Still open from phases 0–22 and 24–26:
-- Windows: filemar has not been built on Windows since the GPUI port (phase 17); the Windows memory numbers are
-  missing. The Windows-only parts of phases 3–21 build and pass clippy but were never run by hand (among them DWM
+- Windows: since 2026-11-17 filemar builds on Windows again after the GPUI port (phase 17), `build.ps1` with all
+  tests passing (profile release, 28.9 MB); not run by hand yet, the Windows memory numbers are missing. The Windows-only parts of phases 3–21 build and pass clippy but were never run by hand (among them DWM
   border, virtual file drops, restart after a Windows restart, `.lnk` targets, `NotifyAddrChange`, Recycle Bin
   folder, eject, symbolic links, drive watch, Explorer pins, `ChangeTime`, signature, version, ACL and network
   dialogs, shares, shell thumbnails, ConPTY terminals, WinHTTP / ZIP updates).
