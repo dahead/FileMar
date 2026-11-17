@@ -10,15 +10,17 @@ newer than this plan go into the phase whose area they belong to.
 
 ## Status
 
-Phases 0–22, 24 and 25 are done (Linux checked, mostly headless); their descriptions were removed from this plan
+Phases 0–22 and 24–26 are done (Linux checked, mostly headless); their descriptions were removed from this plan
 once done. Phase 24 (2026-11-15) added the 3D landscape view (`ViewMode::Landscape`, core `scape`, `list/scape/`).
 Phase 25 (2026-11-15) added file tags like Finder's (core `tags`: stored in the files as `user.xdg.tags`, Windows an
 NTFS stream of that name; the tag index `tags.json` in the config folder; `list/tags.rs`, `list/tag_view.rs`,
 `app/tagging.rs`, `prefs/tags.rs`; the tag view is the virtual folder `::Tag:<name>`).
+Phase 26 (2026-11-17) gave places their own icons (`PlaceIcon`, `Platform::place_icon`, `places.rs`, `icons/place_glyph.rs`):
+navigation pane, the drives in This PC, places inside a folder, tabs and the address bar.
 Phase 22 (2026-11-15) ported the fixes and features of the git tag `plugin-api-freeze` to `main`, without the plugin
 API; its Windows-only parts are checked with clippy for the Windows target only (no Windows build, see below).
 
-Still open from phases 0–22, 24 and 25:
+Still open from phases 0–22 and 24–26:
 - Windows: filemar has not been built on Windows since the GPUI port (phase 17); the Windows memory numbers are
   missing. The Windows-only parts of phases 3–21 build and pass clippy but were never run by hand (among them DWM
   border, virtual file drops, restart after a Windows restart, `.lnk` targets, `NotifyAddrChange`, Recycle Bin
@@ -32,6 +34,9 @@ Still open from phases 0–22, 24 and 25:
 - File tags: the Windows stream (reading, writing, copies of folders) was never run; renaming and deleting items in
   a tag view are not offered (open their folder); tags written by other tools reach the tag index only when filemar
   shows their folder.
+- Place icons: the Windows side (shell icons of drives and known folders, stock icons) was never run; Linux was
+  checked headless with Adwaita only (no other icon theme installed, so the own glyphs were not seen); a dragged tab
+  still shows the plain folder icon.
 - Known gaps: no drag out on X11 (GPUI's X11 backend has no drag source); no drag image under the pointer while the
   system carries a tab drag on Wayland; external changes in searched subfolders are not followed (only filemar's own
   operations are).
@@ -237,40 +242,6 @@ one commit.
 - **o. Consistency audit** (the very last step, after all others; read-only): a table of every command and where it
   is reachable (menu bar, context menu, command bar, shortcut, palette), the gaps, and functions that seem pointless or badly integrated, each with
   a suggestion. Shown to the user; the gaps are closed after the user has seen it.
-
-### Phase 26: icons for places
-
-Goal (user, 2026-11-17, screenshot from Windows): apart from the Recycle Bin every row of the navigation pane shows
-the same folder icon – This PC, local disks, DVD drives, network drives and shares, cloud roots (OneDrive,
-SharePoint), user folders – so orientation is hard. Each kind of place gets its own icon, the same one everywhere it
-is shown: navigation pane, the items of This PC, tabs, the address bar's first crumb. Today the sidebar's `Row`
-drops `LocationKind`, and all these places call `cached_folder_icon` (the plain or colored folder).
-
-- **a. Place kinds and the platform's icon.** `filemar_platform::PlaceIcon` (This PC, home, desktop, documents,
-  downloads, pictures, music, videos, fixed / system / removable / optical drive, network drive (connected or not),
-  network share or server, cloud root, trash), made from `LocationKind` plus the virtual folders. New trait method
-  `Platform::place_icon(kind, path, size)`, on a worker like the other icons. Windows: the shell's icon of the path
-  (`SHGetFileInfo` without `SHGFI_USEFILEATTRIBUTES`: drive letters, known folders, OneDrive / SharePoint roots and
-  network drives get exactly Explorer's icons; This PC through its CLSID). Linux: freedesktop names by kind
-  (`computer`, `user-home`, `user-desktop`, `folder-documents`, `folder-download`, `folder-pictures`,
-  `folder-music`, `folder-videos`, `drive-harddisk`, `drive-removable-media`, `drive-optical`, `folder-remote` /
-  `network-server`, `folder-cloud` → `folder-remote`, `user-trash` / `user-trash-full`), each with a fallback
-  chain ending in the plain folder. Tests: the Linux name chain per kind, the Windows mapping (clippy only here).
-- **b. Icon cache.** `Icons::place_icon(kind, path, px)`: session-long like type icons, keyed by kind and px (Linux)
-  or kind, path and px (Windows: two OneDrive roots can differ); few entries, no eviction needed. Own pen glyphs
-  (computer, drive, disc, network, cloud) are drawn while the image loads or when the system has none, so a row
-  never flashes a folder first.
-- **c. Navigation pane.** `Row` carries its `PlaceIcon` (`None` for favorites, tree subfolders, tags); `side_row`
-  draws it, the dimmed / unreachable marks stay on top. A folder color the user chose still wins on folder-shaped
-  places (user folders, cloud roots) – the screenshot's red Downloads stays red; drives, This PC, network and trash
-  always show their kind icon.
-- **d. One lookup "path → place".** `Shared` keeps a small map from the locations and the network monitor's drives
-  (rebuilt when they change, not per frame). The file list asks it once per folder load: only items of This PC, the
-  network root and folders that hold a place (the home folder holding Documents, …) get a per-list table
-  `name → PlaceIcon`; painting compares names only when that table is not empty (no allocation per item, nothing
-  extra for ordinary folders). Tabs and the address bar's root crumb use the same map for their folder.
-- **e. Check.** Linux headless screenshots (sway, Adwaita and Breeze themes) of the pane, This PC and tabs; frame
-  time unchanged in the self-test; a Windows run by hand stays open like the other Windows items.
 
 ### Backlog (ideas without a phase yet)
 
