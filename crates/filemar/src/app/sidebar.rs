@@ -491,12 +491,21 @@ pub(super) fn cached_path_icon(
     window: &Window,
     cx: &mut Context<Root>,
 ) -> (Option<filemar_platform::PlaceIcon>, Option<crate::icons::Icon>) {
-    let place = Shared::get(cx).places().0.of(path).filter(|p| !(p.is_folder() && color.is_some()));
+    let place = path_place(path, color, cx);
     let icon = match place {
         Some(place) => cached_place_icon(place, path, size, window, cx),
         None => cached_folder_icon(color, size, window, cx),
     };
     (place, icon)
+}
+
+/// The place whose own icon a folder shown by its path gets; none for a folder-shaped place painted in `color`.
+pub(super) fn path_place(
+    path: &std::path::Path,
+    color: Option<filemar_core::folder_colors::Rgb>,
+    cx: &gpui::App,
+) -> Option<filemar_platform::PlaceIcon> {
+    Shared::get(cx).places().0.of(path).filter(|p| !(p.is_folder() && color.is_some()))
 }
 
 /// The icon of a favorite file (its type's icon) from the icon cache; `None` while it is being made.

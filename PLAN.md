@@ -35,8 +35,10 @@ Still open from phases 0–22 and 24–26:
   a tag view are not offered (open their folder); tags written by other tools reach the tag index only when filemar
   shows their folder.
 - Place icons: the Windows side (shell icons of drives and known folders, stock icons) was never run; Linux was
-  checked headless with Adwaita only (no other icon theme installed, so the own glyphs were not seen); a dragged tab
-  still shows the plain folder icon.
+  checked headless with Adwaita only (no other icon theme installed, so the own glyphs were not seen).
+- Tab drags on Windows: the title bar stops being the system's caption area while a tab, chip or split handle is
+  hovered or pressed (Windows sent presses there as non-client messages, so a drag ended at once); not run on
+  Windows yet.
 - Known gaps: no drag out on X11 (GPUI's X11 backend has no drag source); no drag image under the pointer while the
   system carries a tab drag on Wayland; external changes in searched subfolders are not followed (only filemar's own
   operations are).

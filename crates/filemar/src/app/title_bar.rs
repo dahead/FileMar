@@ -12,7 +12,7 @@ use crate::widgets::Tooltip;
 use filemar_core::i18n::t;
 use gpui::{
     ClickEvent, Context, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent, ParentElement as _, Rgba,
-    StatefulInteractiveElement as _, Styled as _, Window, WindowControlArea, div, px,
+    StatefulInteractiveElement as _, Styled as _, Window, WindowControlArea, div, prelude::FluentBuilder as _, px,
 };
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -41,6 +41,11 @@ impl Root {
         let tabs = self.tab_bar(area, p, window, cx);
         let maximized = window.is_maximized();
         let system_caption = system_caption(cx);
+        // The title bar is the system's caption area only where no tab, chip or split handle is under the pointer and
+        // no tab is pressed: Windows sends presses in a caption area as non-client messages, without capturing the
+        // pointer and without the held button in later moves, so a tab drag ended at once there.
+        let bar_state = &self.tabs.bar;
+        let caption_area = bar_state.hovered.is_none() && bar_state.pending.is_none() && bar_state.drag.is_none();
         let mut bar = div()
             .id("title_bar")
             .relative()
@@ -50,7 +55,7 @@ impl Root {
             .w_full()
             .h(px(m::TITLE_BAR_HEIGHT))
             .bg(p.window)
-            .window_control_area(WindowControlArea::Drag)
+            .when(caption_area, |d| d.window_control_area(WindowControlArea::Drag))
             .on_mouse_down(MouseButton::Left, cx.listener(|root, _, _, _| root.chrome.title_move = true))
             .on_mouse_up(MouseButton::Left, cx.listener(|root, _, _, _| root.chrome.title_move = false))
             .on_mouse_move(cx.listener(|root, _, window, _| {

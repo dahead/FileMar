@@ -320,11 +320,16 @@ impl Icons {
         self.lookup(key, 0, || Job::Place { place, path: path.to_path_buf(), px })
     }
 
-    /// The folder icon (painted in `color`, else the plain one) if it is ready – without asking for it.
-    pub fn ready_folder_icon(&self, color: Option<Rgb>, px: u32) -> Option<Icon> {
-        let key = match color {
-            Some(color) => hash_key(KIND_FOLDER, |h| (color, px).hash(h)),
-            None => hash_key(KIND_TYPE, |h| ("", true, px).hash(h)),
+    /// The icon of a folder shown by its path if it is ready – without asking for it: the icon of `place` (as
+    /// [`Icons::place_icon`]), else the folder icon painted in `color`, else the plain one.
+    pub fn ready_path_icon(&self, place: Option<PlaceIcon>, path: &Path, color: Option<Rgb>, px: u32) -> Option<Icon> {
+        let key = match (place, color) {
+            (Some(place), _) => {
+                let path = if place.per_path() { path } else { Path::new("") };
+                hash_key(KIND_PLACE, |h| (place, path, px).hash(h))
+            }
+            (None, Some(color)) => hash_key(KIND_FOLDER, |h| (color, px).hash(h)),
+            (None, None) => hash_key(KIND_TYPE, |h| ("", true, px).hash(h)),
         };
         match self.slots.get(&key) {
             Some(Slot::Ready { icon, .. }) => Some(icon.clone()),
