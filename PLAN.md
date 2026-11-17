@@ -267,6 +267,12 @@ one commit.
   (`drive-harddisk`, `drive-removable-media`, `drive-optical`, `folder-remote`, `folder-download`, `user-home`,
   `computer`, …), with own glyphs as fallback. The sidebar's `Row` drops `LocationKind` today; it has to carry it
   (or an icon key) so the row can pick the icon. Ties in with the Blu-ray / DVD item above (disc icon).
+- [ ] More cloud and remote locations in the navigation pane's Cloud section (user, 2026-11-17): Google Drive
+  (Windows: Drive for desktop's virtual drive / `My Drive` folder; Linux: GNOME Online Accounts `google-drive://`
+  via GVfs, rclone mounts), Nextcloud (the desktop client's sync folders from its `nextcloud.cfg`, Windows and
+  Linux) and rsync remote folders (assumed meaning of "R=Sync": remote folders kept in sync with rsync, e.g. a
+  configured list of `user@host:/path` targets – to be clarified with the user). Each with its own icon (see the
+  item above).
 - [ ] Duplicate finder: search the selection or the shown folder for duplicate files (size, then XXH3 of the first
   64 KiB and of the whole file, then a byte comparison; hard links count once), cancellable progress; the result is a
   virtual folder grouped by duplicate group, with "Select duplicates" by a keep rule. In the plugin-API state it was
