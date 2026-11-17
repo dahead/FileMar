@@ -259,6 +259,14 @@ one commit.
   (`mpv bd:// --bluray-device=<drive>`, `vlc bluray:///<drive>`; video DVDs via `dvd://`); only installed players are
   offered.
 
+- [ ] Distinct icons for kinds of folders and drives (user, 2026-11-17, screenshot from Windows): apart from the
+  Recycle Bin, every row in the navigation pane shows the same folder icon – This PC, local disks, DVD drives,
+  network drives and shares, cloud roots (OneDrive, SharePoint), user folders – which makes orientation hard. Each
+  kind gets its own icon in the navigation pane, in This PC and in the file list / breadcrumbs: Windows the shell's
+  icon for the path (`SHGetFileInfo`, drives and known folders included), Linux the freedesktop names
+  (`drive-harddisk`, `drive-removable-media`, `drive-optical`, `folder-remote`, `folder-download`, `user-home`,
+  `computer`, …), with own glyphs as fallback. The sidebar's `Row` drops `LocationKind` today; it has to carry it
+  (or an icon key) so the row can pick the icon. Ties in with the Blu-ray / DVD item above (disc icon).
 - [ ] Duplicate finder: search the selection or the shown folder for duplicate files (size, then XXH3 of the first
   64 KiB and of the whole file, then a byte comparison; hard links count once), cancellable progress; the result is a
   virtual folder grouped by duplicate group, with "Select duplicates" by a keep rule. In the plugin-API state it was
