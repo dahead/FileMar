@@ -245,6 +245,38 @@ one commit.
   is reachable (menu bar, context menu, command bar, shortcut, palette), the gaps, and functions that seem pointless or badly integrated, each with
   a suggestion. Shown to the user; the gaps are closed after the user has seen it.
 
+### Phase 27: cloud and remote locations
+
+Goal (user, 2026-11-17): Google Drive, Nextcloud, rclone and rsync folders show in the navigation pane's Cloud
+section, each with its provider's icon. filemar speaks no cloud protocol itself: it finds the folders that sync
+clients and mounts already put on the disk (as with OneDrive today), so file operations, watching and thumbnails
+work unchanged and no login lives in filemar. Only rsync is a feature of its own (step d).
+
+- **Groundwork**: `LocationKind::Cloud` carries a `CloudProvider` (OneDrive, GoogleDrive, Nextcloud, Dropbox,
+  ICloud, Rclone with its backend type, Rsync, Other), which picks the `PlaceIcon` (phase 26; own glyphs where the
+  theme has none). Detection stays in `filemar-platform/src/{windows,linux}/locations.rs`; parsing config files
+  (INI, rclone.conf) is pure logic in core. Everything runs on the worker that loads the locations today and is read
+  again only when locations or drives change – no I/O on the UI thread.
+- **a. Windows sync roots**: read the sync roots that clients register with the Cloud Files API
+  (`HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\SyncRootManager`: path, display name, icon), which
+  covers OneDrive, Nextcloud, Dropbox, iCloud, Box and Google Drive in mirror mode at once; check the key's layout
+  on real Windows first. Google Drive for desktop's streaming drive (volume label "Google Drive", usually `G:`) is
+  recognized as Google Drive. The existing OneDrive reading stays for its account grouping; no entry twice.
+- **b. Nextcloud / ownCloud client**: the desktop client's `nextcloud.cfg` (Linux `~/.config/Nextcloud/`, Windows
+  `%APPDATA%\Nextcloud\`; ownCloud the same format): one entry "Nextcloud – user@server" per account with its
+  sync folders (`localPath`) indented below, grouped like OneDrive. On Windows merged with step a.
+- **c. Linux cloud mounts**: GVfs `google-drive:` mounts (GNOME Online Accounts) and `fuse.rclone` mounts move from
+  the network section to Cloud; an rclone mount's backend (`type = drive`, `onedrive`, `webdav`, …) comes from
+  `rclone.conf` (`$RCLONE_CONFIG` or `~/.config/rclone/rclone.conf`) and picks the icon. Known limit: GVfs shows
+  Google Drive files by ID in its FUSE path (names only through GIO attributes); decide in this step whether to
+  map the names or recommend rclone. Optional: unmounted rclone remotes offered with "Connect"
+  (`rclone mount --daemon`).
+- **d. rsync sync pairs**: the user defines pairs (local folder ↔ `user@host:/path`, direction upload or download,
+  `--delete` and excludes) in the settings; each pair shows in Cloud with a sync icon and the time of its last run,
+  and "Sync now" (registry command, context menu) runs rsync as a background operation in the operations panel
+  (`--info=progress2` for progress, cancel through `Control`). No two-way sync (rsync cannot do it safely). Linux
+  first; Windows only when an `rsync.exe` is found (cwRsync, MSYS2).
+
 ### Backlog (ideas without a phase yet)
 
 - [ ] Compare folders recursively in the two-list comparison (left out when comparing was improved, the costliest part): a
@@ -266,11 +298,6 @@ one commit.
   (`mpv bd:// --bluray-device=<drive>`, `vlc bluray:///<drive>`; video DVDs via `dvd://`); only installed players are
   offered.
 
-- [ ] More cloud and remote locations in the navigation pane's Cloud section (user, 2026-11-17): Google Drive
-  (Windows: Drive for desktop's virtual drive / `My Drive` folder; Linux: GNOME Online Accounts `google-drive://`
-  via GVfs, rclone mounts), Nextcloud (the desktop client's sync folders from its `nextcloud.cfg`, Windows and
-  Linux) and rsync remote folders (folders kept in sync with a remote `user@host:/path` by rsync). Each with its
-  own icon (phase 26).
 - [ ] Duplicate finder: search the selection or the shown folder for duplicate files (size, then XXH3 of the first
   64 KiB and of the whole file, then a byte comparison; hard links count once), cancellable progress; the result is a
   virtual folder grouped by duplicate group, with "Select duplicates" by a keep rule. In the plugin-API state it was
