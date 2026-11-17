@@ -29,8 +29,9 @@ Still open from phases 0–22 and 24–26:
 - Linux by hand: clipboard with GNOME / KDE, tray, mouse interaction with tabs, drags with Nautilus / Dolphin on
   Hyprland, eject / mount with a real removable drive, connect to server with a working login, network drives in
   This PC, AppImage and .deb packages, the Codeberg upload; the user's visual check of the UI.
-- The 3D landscape: frame times on real hardware (self-test group `landscape`; headless on llvmpipe the median is
-  2.7 ms), walking and turning with a real mouse and keyboard (headless only with virtual devices).
+- The 3D landscape: walking and turning with a real mouse and keyboard (headless only with virtual devices). Frame
+  times on real hardware (2026-11-17, Linux, AMD Radeon 860M, radv): median 2.9 ms, max 6.0 ms (n=8, group
+  `landscape`); the maximum is over the 4 ms target.
 - File tags: the Windows stream (reading, writing, copies of folders) was never run; renaming and deleting items in
   a tag view are not offered (open their folder); tags written by other tools reach the tag index only when filemar
   shows their folder.
