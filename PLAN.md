@@ -238,6 +238,40 @@ one commit.
   is reachable (menu bar, context menu, command bar, shortcut, palette), the gaps, and functions that seem pointless or badly integrated, each with
   a suggestion. Shown to the user; the gaps are closed after the user has seen it.
 
+### Phase 26: icons for places
+
+Goal (user, 2026-11-17, screenshot from Windows): apart from the Recycle Bin every row of the navigation pane shows
+the same folder icon – This PC, local disks, DVD drives, network drives and shares, cloud roots (OneDrive,
+SharePoint), user folders – so orientation is hard. Each kind of place gets its own icon, the same one everywhere it
+is shown: navigation pane, the items of This PC, tabs, the address bar's first crumb. Today the sidebar's `Row`
+drops `LocationKind`, and all these places call `cached_folder_icon` (the plain or colored folder).
+
+- **a. Place kinds and the platform's icon.** `filemar_platform::PlaceIcon` (This PC, home, desktop, documents,
+  downloads, pictures, music, videos, fixed / system / removable / optical drive, network drive (connected or not),
+  network share or server, cloud root, trash), made from `LocationKind` plus the virtual folders. New trait method
+  `Platform::place_icon(kind, path, size)`, on a worker like the other icons. Windows: the shell's icon of the path
+  (`SHGetFileInfo` without `SHGFI_USEFILEATTRIBUTES`: drive letters, known folders, OneDrive / SharePoint roots and
+  network drives get exactly Explorer's icons; This PC through its CLSID). Linux: freedesktop names by kind
+  (`computer`, `user-home`, `user-desktop`, `folder-documents`, `folder-download`, `folder-pictures`,
+  `folder-music`, `folder-videos`, `drive-harddisk`, `drive-removable-media`, `drive-optical`, `folder-remote` /
+  `network-server`, `folder-cloud` → `folder-remote`, `user-trash` / `user-trash-full`), each with a fallback
+  chain ending in the plain folder. Tests: the Linux name chain per kind, the Windows mapping (clippy only here).
+- **b. Icon cache.** `Icons::place_icon(kind, path, px)`: session-long like type icons, keyed by kind and px (Linux)
+  or kind, path and px (Windows: two OneDrive roots can differ); few entries, no eviction needed. Own pen glyphs
+  (computer, drive, disc, network, cloud) are drawn while the image loads or when the system has none, so a row
+  never flashes a folder first.
+- **c. Navigation pane.** `Row` carries its `PlaceIcon` (`None` for favorites, tree subfolders, tags); `side_row`
+  draws it, the dimmed / unreachable marks stay on top. A folder color the user chose still wins on folder-shaped
+  places (user folders, cloud roots) – the screenshot's red Downloads stays red; drives, This PC, network and trash
+  always show their kind icon.
+- **d. One lookup "path → place".** `Shared` keeps a small map from the locations and the network monitor's drives
+  (rebuilt when they change, not per frame). The file list asks it once per folder load: only items of This PC, the
+  network root and folders that hold a place (the home folder holding Documents, …) get a per-list table
+  `name → PlaceIcon`; painting compares names only when that table is not empty (no allocation per item, nothing
+  extra for ordinary folders). Tabs and the address bar's root crumb use the same map for their folder.
+- **e. Check.** Linux headless screenshots (sway, Adwaita and Breeze themes) of the pane, This PC and tabs; frame
+  time unchanged in the self-test; a Windows run by hand stays open like the other Windows items.
+
 ### Backlog (ideas without a phase yet)
 
 - [ ] Compare folders recursively in the two-list comparison (left out when comparing was improved, the costliest part): a
@@ -259,20 +293,11 @@ one commit.
   (`mpv bd:// --bluray-device=<drive>`, `vlc bluray:///<drive>`; video DVDs via `dvd://`); only installed players are
   offered.
 
-- [ ] Distinct icons for kinds of folders and drives (user, 2026-11-17, screenshot from Windows): apart from the
-  Recycle Bin, every row in the navigation pane shows the same folder icon – This PC, local disks, DVD drives,
-  network drives and shares, cloud roots (OneDrive, SharePoint), user folders – which makes orientation hard. Each
-  kind gets its own icon in the navigation pane, in This PC and in the file list / breadcrumbs: Windows the shell's
-  icon for the path (`SHGetFileInfo`, drives and known folders included), Linux the freedesktop names
-  (`drive-harddisk`, `drive-removable-media`, `drive-optical`, `folder-remote`, `folder-download`, `user-home`,
-  `computer`, …), with own glyphs as fallback. The sidebar's `Row` drops `LocationKind` today; it has to carry it
-  (or an icon key) so the row can pick the icon. Ties in with the Blu-ray / DVD item above (disc icon).
 - [ ] More cloud and remote locations in the navigation pane's Cloud section (user, 2026-11-17): Google Drive
   (Windows: Drive for desktop's virtual drive / `My Drive` folder; Linux: GNOME Online Accounts `google-drive://`
   via GVfs, rclone mounts), Nextcloud (the desktop client's sync folders from its `nextcloud.cfg`, Windows and
-  Linux) and rsync remote folders (assumed meaning of "R=Sync": remote folders kept in sync with rsync, e.g. a
-  configured list of `user@host:/path` targets – to be clarified with the user). Each with its own icon (see the
-  item above).
+  Linux) and rsync remote folders (folders kept in sync with a remote `user@host:/path` by rsync). Each with its
+  own icon (phase 26).
 - [ ] Duplicate finder: search the selection or the shown folder for duplicate files (size, then XXH3 of the first
   64 KiB and of the whole file, then a byte comparison; hard links count once), cancellable progress; the result is a
   virtual folder grouped by duplicate group, with "Select duplicates" by a keep rule. In the plugin-API state it was
