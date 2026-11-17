@@ -42,6 +42,7 @@ over again (instructions in the file header). Before implementing a feature, che
                                                    # patch version bump (+0.0.1), put back when the build fails
   .\scripts\bench.ps1 [-SaveBaseline|-AddNew]      # criterion benchmarks vs benchmarks\baseline-<host>.json
   .\scripts\deploy.ps1 [-Build] -Notes "..."         # dist\: ZIP + update manifest; then python scripts\publish.py
+  .\scripts\release.ps1 [-Ref <tag>] [-Tag]          # dist\: program + source ZIP from a git commit (clean export)
   $env:FILEMAR_BENCH="bench.log"; .\target\release\filemar.exe   # self-test, docs/bench-mode.md
   ```
   Linux: same cargo commands, `scripts/build.sh [--dist [--minor|--no-bump]]`, `scripts/bench.sh [--save-baseline|--add-new]`,

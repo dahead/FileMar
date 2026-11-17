@@ -75,17 +75,22 @@ none). A share or folder the user enters as a source is read directly; its manif
 | all | `filemar-update-<os>-<arch>.json` | the update manifest |
 | all | `filemar-update-<os>-<arch>.json.sig` | its signature, written by `publish.py` |
 
-## Release ZIPs from git (`scripts/release.sh`)
+## Release ZIPs from git (`scripts/release.sh`, `scripts/release.ps1`)
 
-`./scripts/release.sh [<tag or commit>] [--tag] [--skip-tests] [--src-only]` builds from a clean `git archive`
-export of the commit (default `HEAD`, which needs a clean working tree), so a release never contains uncommitted
-changes. The version is the one in that commit's `Cargo.toml`. It writes into `dist/`:
+- Linux: `./scripts/release.sh [<tag or commit>] [--tag] [--skip-tests] [--src-only]`
+- Windows (PowerShell): `.\scripts\release.ps1 [-Ref <tag or commit>] [-Tag] [-SkipTests] [-SrcOnly]`
 
-- `filemar-<v>-linux-<arch>.zip`: folder `filemar-<v>/` with `filemar`, `install.sh`, `filemar.desktop`,
+Both build from a clean `git archive` export of the commit (default `HEAD`, which needs a clean working tree), so a
+release never contains uncommitted changes. The version is the one in that commit's `Cargo.toml`. They write into
+`dist/`:
+
+- Linux `filemar-<v>-linux-<arch>.zip`: folder `filemar-<v>/` with `filemar`, `install.sh`, `filemar.desktop`,
   `filemar.png`, `README.md`, `SHA256SUMS.txt`;
+- Windows `filemar-<v>-windows-<arch>.zip`: `filemar.exe`, `README.md`, `SHA256SUMS.txt` at the root (the same
+  file name and layout as `deploy.ps1`'s package, which replaces it when run afterwards);
 - `filemar-<v>-src.zip`: the source of the commit.
 
-`--tag` creates the local annotated tag `v<version>` (Claude never pushes it). The build uses its own cache folder
+`--tag` / `-Tag` creates the local annotated tag `v<version>` (Claude never pushes it). The build uses its own cache folder
 `target/release-export`. The update manifest and the Codeberg upload stay with `deploy.sh` and `publish.py`.
 
 ## Installing on Linux (`install.sh`)
