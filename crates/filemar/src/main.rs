@@ -30,6 +30,7 @@ mod network;
 mod notice;
 mod ops;
 mod persist;
+mod places;
 mod prefs;
 mod preview;
 mod runner;

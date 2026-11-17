@@ -234,7 +234,8 @@ impl Root {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let folder = paint::folder_color(&self.tabs.tabs[i], &Shared::get(cx).settings);
-        let icon = super::sidebar::cached_folder_icon(folder, m::ICON_SMALL, window, cx);
+        let path = self.tabs.tabs[i].path.clone();
+        let (_, icon) = super::sidebar::cached_path_icon(&path, folder, m::ICON_SMALL, window, cx);
         let tab = &self.tabs.tabs[i];
         let id = tab.id;
         let active = i == self.tabs.active;

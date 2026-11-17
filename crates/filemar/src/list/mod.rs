@@ -223,13 +223,17 @@ pub struct FileList {
     buf: String,
 }
 
-/// Folder colors of the shown folder's subfolders: the inherited color plus colors set on single subfolders.
+/// Folder colors of the shown folder's subfolders: the inherited color plus colors set on single subfolders; and
+/// the subfolders that are places with their own icon (drives in This PC, Documents in the home folder).
 #[derive(Default)]
 struct FolderColorMap {
     inherited: Option<Rgb>,
     items: HashMap<u32, Rgb>,
     /// [`filemar_core::folder_colors::FolderColors::version`] these colors were taken from.
     version: u64,
+    places: HashMap<u32, filemar_platform::PlaceIcon>,
+    /// The version of [`Shared::places`] the places were taken from.
+    places_version: u64,
 }
 
 impl FileList {
@@ -378,7 +382,8 @@ impl FileList {
         }
         // A folder was colored (here, in the navigation pane, a tab or another window): its subfolders shown here
         // take the color at once.
-        if s.folder_colors.version() != self.colors.version {
+        if s.folder_colors.version() != self.colors.version || Shared::get(cx).places().1 != self.colors.places_version
+        {
             self.update_colors(cx);
         }
         self.sync_tag_list(cx);
@@ -457,8 +462,22 @@ impl FileList {
     }
 
     fn update_colors(&mut self, cx: &Context<Self>) {
-        let colors = &Shared::get(cx).settings.folder_colors;
-        self.colors = FolderColorMap { version: colors.version(), ..FolderColorMap::default() };
+        let shared = Shared::get(cx);
+        let colors = &shared.settings.folder_colors;
+        let (places, places_version) = shared.places();
+        self.colors = FolderColorMap { version: colors.version(), places_version, ..FolderColorMap::default() };
+        let here = places.children(&self.folder);
+        if !here.is_empty() {
+            let case = self.platform.path_case();
+            for i in 0..self.listing.len() {
+                let name = self.listing.os_name(i);
+                if self.listing.item(i).is_dir()
+                    && let Some((_, place)) = here.iter().find(|(n, _)| case.os_eq(n, name))
+                {
+                    self.colors.places.insert(i as u32, *place);
+                }
+            }
+        }
         if colors.is_empty() {
             return;
         }
@@ -477,6 +496,11 @@ impl FileList {
                 self.colors.items.insert(i as u32, *color);
             }
         }
+    }
+
+    /// The place an item is (drive in This PC, Documents in the home folder), which picks its icon.
+    fn place(&self, item: u32) -> Option<filemar_platform::PlaceIcon> {
+        self.colors.places.get(&item).copied()
     }
 
     fn folder_color(&self, item: u32) -> Option<Rgb> {

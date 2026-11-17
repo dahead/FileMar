@@ -178,7 +178,10 @@ impl Root {
         let colors = &Shared::get(cx).settings.folder_colors;
         let color = if row.file || colors.is_empty() { None } else { colors.inherited(&row.path) };
         // A folder color the user chose paints over a folder-shaped place (the red Downloads stays red).
-        let place = row.place.filter(|place| !(place.is_folder() && color.is_some()));
+        // A favorite or an expanded subfolder that is a place (a drive, Downloads) shows that place's icon too.
+        let by_path = !row.file && (row.sub || row.section == crate::sidebar::Section::Favorites);
+        let place = row.place.or_else(|| by_path.then(|| Shared::get(cx).places().0.of(&row.path)).flatten());
+        let place = place.filter(|place| !(place.is_folder() && color.is_some()));
         let cached = if row.file {
             cached_file_icon(&row.path, icon_size, window, cx)
         } else if let Some(place) = place {
@@ -477,6 +480,23 @@ pub(super) fn cached_place_icon(
         }
         icon
     })
+}
+
+/// The icon of a folder shown by its path (tab, address bar): a place's own icon (a drive, Downloads), else the
+/// folder icon in `color`; with the place, whose glyph stands in while the image is made.
+pub(super) fn cached_path_icon(
+    path: &std::path::Path,
+    color: Option<filemar_core::folder_colors::Rgb>,
+    size: f32,
+    window: &Window,
+    cx: &mut Context<Root>,
+) -> (Option<filemar_platform::PlaceIcon>, Option<crate::icons::Icon>) {
+    let place = Shared::get(cx).places().0.of(path).filter(|p| !(p.is_folder() && color.is_some()));
+    let icon = match place {
+        Some(place) => cached_place_icon(place, path, size, window, cx),
+        None => cached_folder_icon(color, size, window, cx),
+    };
+    (place, icon)
 }
 
 /// The icon of a favorite file (its type's icon) from the icon cache; `None` while it is being made.

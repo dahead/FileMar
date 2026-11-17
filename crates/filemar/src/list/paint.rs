@@ -107,6 +107,12 @@ pub(super) fn icon(
         found = c.icons.item_icon(&folder, name, px, generation);
     }
     let color = if it.is_dir() { list.folder_color(item) } else { None };
+    // A drive or user folder: its own icon, unless a color the user chose paints a folder-shaped one.
+    if found.is_none()
+        && let Some(place) = list.place(item).filter(|p| !(p.is_folder() && color.is_some()))
+    {
+        found = c.icons.place_icon(place, &folder.join(name), px);
+    }
     if found.is_none()
         && let Some(col) = color
     {

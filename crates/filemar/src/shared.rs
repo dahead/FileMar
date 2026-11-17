@@ -47,6 +47,16 @@ pub struct Shared {
     pub tag_index: crate::tag_index::TagIndexService,
     /// The settings file could not be read (in full) at the start: a card in every window says so until closed.
     pub settings_notice: Option<SettingsNotice>,
+    /// Which paths are places with their own icon ([`Shared::places`]).
+    places: std::cell::RefCell<PlacesCache>,
+}
+
+/// [`crate::places::Places`] and what they were built from: whether the locations were read, the network snapshot.
+#[derive(Default)]
+struct PlacesCache {
+    built: Option<(bool, u64)>,
+    places: Arc<crate::places::Places>,
+    version: u64,
 }
 
 /// What the settings card says: that defaults are in use, and why and where the old file is kept.
@@ -100,11 +110,31 @@ impl Shared {
             network: crate::network::NetworkMonitor::start(platform, repaint),
             tag_index: crate::tag_index::TagIndexService::start(config_dir, platform.path_case()),
             settings_notice: None,
+            places: Default::default(),
         }
     }
 
     pub fn get(cx: &App) -> &Shared {
         cx.global::<Shared>()
+    }
+
+    /// Which paths are places with their own icon, and a version that changes only when they do (views compare it
+    /// to mark their items again). Built again when the locations were read or the network monitor looked again.
+    pub fn places(&self) -> (Arc<crate::places::Places>, u64) {
+        let net = self.network.snapshot();
+        let locations = self.locations.get();
+        let key = (locations.is_some(), net.version);
+        let mut cache = self.places.borrow_mut();
+        if cache.built != Some(key) {
+            cache.built = Some(key);
+            let case = self.platform.path_case();
+            let places = crate::places::Places::build(locations.map_or(&[][..], Vec::as_slice), &net, case);
+            if places != *cache.places {
+                cache.places = Arc::new(places);
+                cache.version += 1;
+            }
+        }
+        (cache.places.clone(), cache.version)
     }
 
     /// Saves the settings in the background; call `cx.refresh_windows()` afterwards so every window follows.

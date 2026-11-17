@@ -161,10 +161,13 @@ impl Root {
             let colors = &Shared::get(cx).settings.folder_colors;
             if colors.is_empty() { None } else { colors.inherited(folder) }
         };
-        let icon = match super::sidebar::cached_folder_icon(color, m::ICON_SMALL, window, cx) {
-            Some(icon) => gpui::img(icon.image).size(px(m::ICON_SMALL)).into_any_element(),
-            None => glyphs::folder(m::ICON_SMALL, color.map_or_else(glyphs::folder_color, crate::tabs::menu::rgb))
-                .into_any_element(),
+        let folder_color = color.map_or_else(glyphs::folder_color, crate::tabs::menu::rgb);
+        let icon = match super::sidebar::cached_path_icon(folder, color, m::ICON_SMALL, window, cx) {
+            (_, Some(icon)) => gpui::img(icon.image).size(px(m::ICON_SMALL)).into_any_element(),
+            (Some(place), None) => {
+                crate::icons::place_glyph::glyph(place, m::ICON_SMALL, folder_color, p.text_secondary)
+            }
+            (None, None) => glyphs::folder(m::ICON_SMALL, folder_color).into_any_element(),
         };
         let icon = div().flex_none().flex().items_center().justify_center().w(px(ADDRESS_ICON)).pl(px(6.0)).child(icon);
         let recent = div()
