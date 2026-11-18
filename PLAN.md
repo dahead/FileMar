@@ -320,8 +320,8 @@ followed by the network monitor.
   dialog everywhere (address, user, password, "Remember", on Windows an optional drive letter), for the protocols
   both systems can mount without extra software: SMB (`smb://server/share`, `\\server\share`) and WebDAV
   (`dav(s)://`). Linux as today through GVfs, Windows with `WNetAddConnection2` and the WebDAV client
-  (`\\host@SSL\path`). SFTP and FTP, which GVfs mounts on Linux today, cannot be mounted on Windows without extra
-  software: decide in step d whether the dialog keeps them on Linux or offers SMB and WebDAV only. "Remember":
+  (`\\host@SSL\path`). SFTP and FTP cannot be mounted on Windows without extra software: until phase 28 builds
+  them in on both systems, the dialog keeps them on Linux through GVfs (user, 2026-11-18). "Remember":
   Windows a persistent connection, Linux the address (no password) in the settings, shown dimmed in Network with
   "Reconnect". One "Disconnect…" dialog on both systems. The own dialogs take the place of Windows' "Map /
   Disconnect network drive" system dialogs (same function, same on both systems).
@@ -334,6 +334,29 @@ followed by the network monitor.
 - e. rsync: pairs, dialog with preview, the job, commands and menus, rows with state, settings part.
 - f. Texts (`en`, `de`), docs, headless check on Linux with an rsync pair to a local path; `FILEMAR_BENCH` stays
   within its budgets.
+
+### Phase 28: SFTP and FTP built in
+
+Goal (user, 2026-11-18): SFTP and FTP servers on Linux and Windows alike, without GVfs, drivers or other extra
+software, as Total Commander, Directory Opus, Double Commander and Midnight Commander do it: filemar speaks the
+protocols itself and shows a server as a virtual folder (like archives today, `archive.rs`), not as a mounted path.
+Afterwards "Connect to server" offers SFTP and FTP on both systems and the GVfs way for them (Linux) is removed.
+
+- Libraries in pure Rust (Linux dependency rule): `russh` / `russh-sftp` for SFTP, `suppaftp` (rustls) for FTP and
+  FTPS. A backend trait in core for remote folders (list, stat, read, write, rename, delete, make folder) with
+  `Control` checkpoints; connections per server kept open and shared by the tabs, closed when idle.
+- Virtual folders `sftp://user@host/path`, `ftp://…` in the address bar, tabs, history, favorites and the session;
+  listing on a worker into the same `Listing` as local folders (no per-item allocation), cached like local folders,
+  refreshed on demand and after filemar's own operations (servers have no change notification).
+- Writable, unlike archives: copy and move between local and remote folders and within one server, rename,
+  delete (no trash: confirm), new folder, in the operations panel with progress, cancel and conflicts. Preview and
+  "Open with" work on a temporary copy (`temp::dir()`); a saved change is uploaded again after asking.
+- Logins: SSH keys and the SSH agent (Linux `SSH_AUTH_SOCK`, Windows the OpenSSH agent pipe), `~/.ssh/config` host
+  entries, known hosts checked like `ssh` (an unknown host key is shown and must be accepted); passwords asked when
+  connecting and never stored by filemar (optional: the system keyring, decided in this phase).
+- UI: the "Connect to server" dialog, remembered servers in the navigation pane's Network section (dimmed until
+  connected, "Reconnect" / "Disconnect"), Properties of remote items (permissions, owner); all through the command
+  registry on both systems.
 
 ### Backlog (ideas without a phase yet)
 
