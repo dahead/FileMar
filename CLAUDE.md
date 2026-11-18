@@ -96,6 +96,12 @@ over again (instructions in the file header). Before implementing a feature, che
   dev-dependency `criterion`, which needs a Linux C compiler). The other way round, Windows code of the platform crate
   is checked on Linux with `cargo clippy --target x86_64-pc-windows-msvc -p filemar-platform` (not `-p filemar`:
   GPUI's Windows build script needs the Windows SDK).
+- `crates/filemar-remote`: SFTP (`russh`, `russh-sftp` on a two-thread tokio runtime), FTP / FTPS (`suppaftp`,
+  rustls) as core `remote::RemoteFs`; `hub()` is the process-wide pool (one connection per server, logins, host
+  keys, passwords in memory only). Its tests start a user-mode `sshd` (skipped without one); FTP runs with
+  `FILEMAR_TEST_FTP=host:port`. It cannot be cross-checked for Windows from Linux (`ring` needs the Windows C
+  toolchain). Paths of server folders (`sftp://user@host:port/path`) travel through filemar as `PathBuf`s; core
+  `remote::is_remote` tells them apart: local-only features check it (`FileList::has_local_items`).
 - `crates/filemar`: the binary, a GPUI application (`gpui_platform::application()`). Conventions of the GPUI code are
   in `docs/gpui-port.md` (shared state, palette, texts, widgets, workers waking the UI). `shared.rs` is the
   `Shared` global (settings, session, locations, shells, updater, network monitor); `windows/` the registry of open
@@ -143,7 +149,7 @@ over again (instructions in the file header). Before implementing a feature, che
 
 ## Where we are
 
-Check the **Status** section at the top of `PLAN.md` first. Phases 0–22 and 24–27 are done and their descriptions
+Check the **Status** section at the top of `PLAN.md` first. Phases 0–22 and 24–28 are done and their descriptions
 are removed from the plan. Phase 22 (done) ported the fixes and features of the git tag `plugin-api-freeze` (a discarded state
 with a plugin API) to `main`, never the plugin API itself; there is no plugin API and none is to be rebuilt. The
 Status section also lists what is still open (no Windows build since the GPUI port, Windows memory numbers, checks by

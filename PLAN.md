@@ -10,7 +10,7 @@ newer than this plan go into the phase whose area they belong to.
 
 ## Status
 
-Phases 0–22 and 24–27 are done (Linux checked, mostly headless); their descriptions were removed from this plan
+Phases 0–22 and 24–28 are done (Linux checked, mostly headless); their descriptions were removed from this plan
 once done. Phase 24 (2026-11-15) added the 3D landscape view (`ViewMode::Landscape`, core `scape`, `list/scape/`).
 Phase 25 (2026-11-15) added file tags like Finder's (core `tags`: stored in the files as `user.xdg.tags`, Windows an
 NTFS stream of that name; the tag index `tags.json` in the config folder; `list/tags.rs`, `list/tag_view.rs`,
@@ -23,10 +23,16 @@ the clients' config parsers, rsync pairs and output parsers, server addresses; `
 (`prefs/cloud.rs`, `prefs/cloud_rsync.rs`); "Connect to server" and "Disconnect" on both systems
 (`dialogs/connect_server.rs`, `dialogs/disconnect.rs`, Windows WNet by UNC path); rsync pairs as operations-panel jobs
 (`sync/`, `dialogs/sync_pair.rs`, `app/sync.rs`)). filemar speaks no cloud protocol and stores no password.
+Phase 28 (2026-11-18) built SFTP, FTP and FTPS in on both systems (core `remote/`: paths `sftp://user@host:port/path`,
+`RemoteFs` / `RemoteHub`, transfers with a server involved, `~/.ssh/config`; crate `filemar-remote`: `russh` /
+`russh-sftp`, `suppaftp` with rustls, the SSH agent through `Platform::ssh_agent`, `known_hosts`, one shared
+connection per server closed after 5 idle minutes; app `remote_files.rs` (preview and open through local copies,
+saved changes uploaded after asking), `app/remote_*.rs`, `sidebar/servers.rs`). No system keyring (user decision):
+a password stays in memory while filemar runs. GVfs is no longer used for sftp / ftp.
 Phase 22 (2026-11-15) ported the fixes and features of the git tag `plugin-api-freeze` to `main`, without the plugin
 API; its Windows-only parts are checked with clippy for the Windows target only (no Windows build, see below).
 
-Still open from phases 0–22 and 24–27:
+Still open from phases 0–22 and 24–28:
 - Windows: since 2026-11-17 filemar builds on Windows again after the GPUI port (phase 17), `build.ps1` with all
   tests passing (profile release, 28.9 MB); not run by hand yet, the Windows memory numbers are missing. The Windows-only parts of phases 3–21 build and pass clippy but were never run by hand (among them DWM
   border, virtual file drops, restart after a Windows restart, `.lnk` targets, `NotifyAddrChange`, Recycle Bin
@@ -53,6 +59,14 @@ Still open from phases 0–22 and 24–27:
   provider icons of other icon themes (Papirus, Breeze) were not. The pair dialog takes the excludes one per line in a
   multi-line text field (`TextInput::multiline`, `widgets/text_area.rs`; typing into it not checked headless,
   no `wtype` installed).
+- Servers (phase 28): checked headless on Linux against a user-mode OpenSSH `sshd` (key login, host key prompt,
+  chmod, disconnect) and pyftpdlib (anonymous and with a password; listing, copy both ways, new folder, delete,
+  preview, open and upload after saving). Not checked: Windows at all (the OpenSSH agent pipe, `known_hosts` under
+  the user profile), a real SSH agent, password and keyboard-interactive logins against a real server, FTPS with a
+  real certificate (a self-signed one is refused, there is no "accept certificate"), servers without MLSD (`LIST`
+  parsing is unit-tested only). Server folders are not searched, compared, sized or tagged; their items cannot be
+  dragged out to other programs; nothing done on a server can be undone; recursive search and folder totals in
+  Properties are left out on servers.
 - Known gaps: no drag out on X11 (GPUI's X11 backend has no drag source; user decision 2026-11-18: not planned for
   now, no GPUI fork); no drag image under the pointer while the
   system carries a tab drag on Wayland; external changes in searched subfolders are not followed (only filemar's own
@@ -256,48 +270,6 @@ one commit.
 - **ah. Job queue**: copy / move jobs can be sent to a queue, where they run one after another instead of at the same
   time; queued jobs can be reordered, paused and cancelled. A view opened as a tab shows all jobs (running, waiting,
   done); it opens by a click on the jobs in the status bar, by a shortcut and by a menu entry.
-
-### Phase 28: SFTP and FTP built in
-
-Goal (user, 2026-11-18): SFTP and FTP servers on Linux and Windows alike, without GVfs, drivers or other extra
-software, as Total Commander, Directory Opus, Double Commander and Midnight Commander do it: filemar speaks the
-protocols itself and shows a server as a virtual folder (like archives today, `archive.rs`), not as a mounted path.
-Afterwards "Connect to server" offers SFTP and FTP on both systems and the GVfs way for them (Linux) is removed.
-
-- Libraries in pure Rust (Linux dependency rule): `russh` / `russh-sftp` for SFTP, `suppaftp` (rustls) for FTP and
-  FTPS. A backend trait in core for remote folders (list, stat, read, write, rename, delete, make folder) with
-  `Control` checkpoints; connections per server kept open and shared by the tabs, closed when idle.
-- Virtual folders `sftp://user@host/path`, `ftp://…` in the address bar, tabs, history, favorites and the session;
-  listing on a worker into the same `Listing` as local folders (no per-item allocation), cached like local folders,
-  refreshed on demand and after filemar's own operations (servers have no change notification).
-- Writable, unlike archives: copy and move between local and remote folders and within one server, rename,
-  delete (no trash: confirm), new folder, in the operations panel with progress, cancel and conflicts. Preview and
-  "Open with" work on a temporary copy (`temp::dir()`); a saved change is uploaded again after asking.
-- Logins: SSH keys and the SSH agent (Linux `SSH_AUTH_SOCK`, Windows the OpenSSH agent pipe), `~/.ssh/config` host
-  entries, known hosts checked like `ssh` (an unknown host key is shown and must be accepted); passwords asked when
-  connecting and never stored by filemar (optional: the system keyring, decided in this phase).
-- UI: the "Connect to server" dialog, remembered servers in the navigation pane's Network section (dimmed until
-  connected, "Reconnect" / "Disconnect"), Properties of remote items (permissions, owner); all through the command
-  registry on both systems.
-
-Decided (user, 2026-11-18): no system keyring; a password is kept in memory while filemar runs (reconnecting after
-an idle close) and never written to disk. Steps (one commit each):
-
-- **a.** Core `remote`: paths (`sftp://user@host:port/path`, `ftp://`, `ftps://`), `RemoteFs` / `RemoteHub`, copy,
-  move and delete with a server involved (`remote::transfer`, tested against a server in memory). Done.
-- **b.** Crate `filemar-remote`: SFTP (`russh`, `russh-sftp`), FTP / FTPS (`suppaftp`, rustls), SSH agent through the
-  platform, `~/.ssh/config`, known hosts, the connection pool (shared, closed when idle). Done (tested against a
-  user-mode `sshd`; FTP with `FILEMAR_TEST_FTP`).
-- **c.** The app: remote folders in the list (loader, cache, refresh), address bar, tabs, history, session; local-only
-  features (watcher, folder sizes, thumbnails, tags, terminal, search, compare) stay off there. Done (also the
-  subfolder picker, the command line and the preview through a cached local copy).
-- **d.** File operations: copy / move / delete jobs, rename, new folder, drag & drop, clipboard; open, preview and
-  "Open with" on a temporary copy, a saved change uploaded after asking. Done (server items on the clipboard as
-  their addresses plus filemar's own list; no drag out to other programs; nothing on a server can be undone).
-- **e.** UI: "Connect to server" with SFTP / FTP / FTPS on both systems (password and host key prompts), remembered
-  servers in Network (dimmed, Reconnect / Disconnect), Properties of remote items; GVfs for sftp / ftp removed.
-  Done (a tab that needs a login opens the dialog; Tools → Disconnect lists the servers too).
-- **f.** Docs, status; phase done.
 
 ### Backlog (ideas without a phase yet)
 
