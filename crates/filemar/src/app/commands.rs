@@ -76,11 +76,8 @@ impl Root {
             Cmd::FullScreenCycle => self.cycle_full_screen(window),
             Cmd::FocusNextPane => self.cycle_focus(true, window, cx),
             Cmd::FocusPreviousPane => self.cycle_focus(false, window, cx),
-            Cmd::ConnectToServer => self.open_connect_server(window, cx),
-            Cmd::MapNetworkDrive | Cmd::DisconnectNetworkDrive => {
-                let shared = Shared::get(cx);
-                shared.network.dialog(shared.platform, cmd == Cmd::MapNetworkDrive);
-            }
+            Cmd::ConnectToServer => self.open_connect_server(None, window, cx),
+            Cmd::DisconnectServer => self.open_disconnect(window, cx),
             Cmd::Sidebar => toggle(cx, |s| &mut s.show_sidebar),
             Cmd::StatusBar => toggle(cx, |s| &mut s.show_status_bar),
             Cmd::CommandBar => toggle(cx, |s| &mut s.show_command_bar),

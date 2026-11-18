@@ -103,17 +103,6 @@ impl NetworkMonitor {
         });
     }
 
-    /// The system dialog to map or disconnect a network drive (Windows), on a worker; checks again afterwards.
-    pub fn dialog(&self, platform: &'static dyn Platform, map: bool) {
-        let wake = self.wake.clone();
-        let _ = std::thread::Builder::new().name("network-dialog".into()).spawn(move || {
-            if let Err(e) = platform.network_dialog(map) {
-                crate::notice::error(filemar_core::tf!("network.network_drive_dialog_cannot", e));
-            }
-            let _ = wake.send(());
-        });
-    }
-
     /// A message for the status bar, once.
     pub fn take_message(&self) -> Option<String> {
         lock(&self.message).take()

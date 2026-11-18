@@ -327,7 +327,7 @@ msgstr ""
 msgid "cmd.details"
 msgstr ""
 
-msgid "cmd.disconnect_network_drive"
+msgid "cmd.disconnect_server"
 msgstr ""
 
 msgid "cmd.disk_usage"
@@ -406,9 +406,6 @@ msgid "cmd.light"
 msgstr ""
 
 msgid "cmd.list"
-msgstr ""
-
-msgid "cmd.map_network_drive"
 msgstr ""
 
 msgid "cmd.medium_icons"
@@ -1033,6 +1030,12 @@ msgstr ""
 msgid "common.yesterday"
 msgstr ""
 
+msgid "connect.address_needs_scheme"
+msgstr ""
+
+msgid "connect.address_needs_server"
+msgstr ""
+
 msgid "connect.connect"
 msgstr ""
 
@@ -1042,7 +1045,19 @@ msgstr ""
 msgid "connect.connecting"
 msgstr ""
 
-msgid "connect.enter_address_like_smb"
+msgid "connect.disconnect_title"
+msgstr ""
+
+msgid "connect.drive_letter"
+msgstr ""
+
+msgid "connect.forget"
+msgstr ""
+
+msgid "connect.no_drive_letter"
+msgstr ""
+
+msgid "connect.nothing_connected"
 msgstr ""
 
 msgid "connect.optional"
@@ -1051,7 +1066,28 @@ msgstr ""
 msgid "connect.password"
 msgstr ""
 
+msgid "connect.protocols"
+msgstr ""
+
+msgid "connect.remember"
+msgstr ""
+
+msgid "connect.remembered"
+msgstr ""
+
+msgid "connect.scheme_not_here"
+msgstr ""
+
 msgid "connect.server_address"
+msgstr ""
+
+msgid "connect.share_on_server"
+msgstr ""
+
+msgid "connect.smb_needs_share"
+msgstr ""
+
+msgid "connect.unknown_scheme"
 msgstr ""
 
 msgid "connect.user_name"
@@ -1538,9 +1574,6 @@ msgid "network.cannot_connect"
 msgstr ""
 
 msgid "network.cannot_disconnect"
-msgstr ""
-
-msgid "network.network_drive_dialog_cannot"
 msgstr ""
 
 #. TRANSLATORS: the number 1234.5 written with your language's thousands separator and decimal mark (German: 1.234,5).
@@ -2039,9 +2072,6 @@ msgid "platform.no_curl_wget"
 msgstr ""
 
 msgid "platform.no_file_manager_hand_off"
-msgstr ""
-
-msgid "platform.no_network_drive_dialogs"
 msgstr ""
 
 msgid "platform.no_open_with_dialog"

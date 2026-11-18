@@ -92,6 +92,17 @@ impl Root {
                 let device = filemar_core::virtual_folder::mount_device(&path).unwrap_or_default().to_owned();
                 self.volume_op(super::volumes::VolumeOp::Mount(device), cx);
             }
+            // A remembered server that is not connected: "Connect to server" with its address and user.
+            SideAction::Go(path) if filemar_core::virtual_folder::remembered_server(&path).is_some() => {
+                let address = filemar_core::virtual_folder::remembered_server(&path).unwrap_or_default().to_owned();
+                let servers = &Shared::get(cx).settings.cloud.servers;
+                let user = servers.iter().find(|s| s.address == address).map(|s| s.user.clone()).unwrap_or_default();
+                self.open_connect_server(Some((address, user)), window, cx);
+            }
+            SideAction::ConnectServer(address, user) => {
+                self.open_connect_server(Some((address, user)), window, cx);
+            }
+            SideAction::ForgetServer(address) => settings(cx, &|s| s.cloud.forget_server(&address)),
             // A location the network monitor knows to be unreachable shows a message instead of waiting for it.
             SideAction::Go(path) if Shared::get(cx).network.unreachable(&path) => {
                 let name = path.to_string_lossy().into_owned();

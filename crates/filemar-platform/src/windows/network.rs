@@ -1,14 +1,15 @@
-//! Network drives: the system's "Map network drive" and "Disconnect network drive" dialogs, reconnecting a
-//! remembered drive and disconnecting one.
+//! Network drives and shares: "Connect to server" (SMB and WebDAV shares by UNC path, with or without a drive
+//! letter, persistent on request), reconnecting a remembered drive and disconnecting a drive or share.
 
 use super::util::wide;
 use std::io;
-use std::path::Path;
-use windows::Win32::Foundation::{ERROR_CANCELLED, HWND, NO_ERROR, WIN32_ERROR};
+use std::path::{Path, PathBuf};
+use windows::Win32::Foundation::{ERROR_CANCELLED, NO_ERROR, WIN32_ERROR};
 use windows::Win32::NetworkManagement::WNet::{
-    CONNECT_INTERACTIVE, CONNECT_UPDATE_PROFILE, NET_CONNECT_FLAGS, NETRESOURCEW, RESOURCETYPE_DISK,
-    WNetAddConnection2W, WNetCancelConnection2W, WNetConnectionDialog, WNetDisconnectDialog,
+    CONNECT_INTERACTIVE, CONNECT_TEMPORARY, CONNECT_UPDATE_PROFILE, NET_CONNECT_FLAGS, NETRESOURCEW, RESOURCETYPE_DISK,
+    WNetAddConnection2W, WNetCancelConnection2W,
 };
+use windows::Win32::Storage::FileSystem::GetLogicalDrives;
 use windows::core::{PCWSTR, PWSTR};
 
 fn check(rc: WIN32_ERROR) -> io::Result<()> {
@@ -26,18 +27,34 @@ fn device(path: &Path) -> io::Result<Vec<u16>> {
     Ok(wide(format!("{letter}:")))
 }
 
-/// The system dialog to map (`true`) or disconnect (`false`) a network drive; blocks until it closes.
-pub fn dialog(map: bool) -> io::Result<()> {
-    // SAFETY: plain calls; the dialogs run their own message loop.
-    let rc = unsafe {
-        if map {
-            WNetConnectionDialog(HWND::default(), RESOURCETYPE_DISK.0)
-        } else {
-            WNetDisconnectDialog(None, RESOURCETYPE_DISK.0)
-        }
+/// Connects the share of `request` (SMB or WebDAV) and returns its folder: the drive root or the UNC path.
+pub fn connect(request: &crate::ConnectRequest) -> io::Result<PathBuf> {
+    let unc = request.address.unc().ok_or_else(|| io::Error::from(io::ErrorKind::Unsupported))?;
+    let mut remote = wide(&unc);
+    let mut local = request.drive.map(|d| wide(format!("{d}:")));
+    let resource = NETRESOURCEW {
+        dwType: RESOURCETYPE_DISK,
+        lpLocalName: local.as_mut().map_or(PWSTR::null(), |l| PWSTR(l.as_mut_ptr())),
+        lpRemoteName: PWSTR(remote.as_mut_ptr()),
+        ..Default::default()
     };
-    // The dialogs return 0xFFFFFFFF when the user cancels.
-    if rc.0 == u32::MAX { Ok(()) } else { check(rc) }
+    let (user, password) = (wide(&request.user), wide(&request.password));
+    let user = if request.user.is_empty() { PCWSTR::null() } else { PCWSTR(user.as_ptr()) };
+    let password = if request.password.is_empty() { PCWSTR::null() } else { PCWSTR(password.as_ptr()) };
+    let flags = if request.remember && request.drive.is_some() { CONNECT_UPDATE_PROFILE } else { CONNECT_TEMPORARY };
+    // SAFETY: the strings outlive the call.
+    check(unsafe { WNetAddConnection2W(&resource, password, user, flags) })?;
+    Ok(match request.drive {
+        Some(d) => PathBuf::from(format!("{d}:\\")),
+        None => PathBuf::from(unc),
+    })
+}
+
+/// Letters no drive uses, D to Z (A and B are the floppy drives', C the system's).
+pub fn free_drive_letters() -> Vec<char> {
+    // SAFETY: plain call.
+    let used = unsafe { GetLogicalDrives() };
+    ('D'..='Z').filter(|&l| used & (1 << (l as u8 - b'A')) == 0).collect()
 }
 
 /// Connects the remembered drive `path` (`S:\`) to `remote` again; `interactive` lets the system ask for a
@@ -56,9 +73,9 @@ pub fn reconnect(path: &Path, remote: &str, interactive: bool) -> io::Result<()>
     check(unsafe { WNetAddConnection2W(&resource, PCWSTR::null(), PCWSTR::null(), flags) })
 }
 
-/// Disconnects the drive `path` (`S:\`) and forgets it.
+/// Disconnects the drive `path` (`S:\`) or the share `\\server\share` and forgets it.
 pub fn disconnect(path: &Path) -> io::Result<()> {
-    let local = device(path)?;
+    let local = if path.to_string_lossy().starts_with(r"\\") { wide(path.as_os_str()) } else { device(path)? };
     // SAFETY: NUL-terminated name.
     check(unsafe { WNetCancelConnection2W(PCWSTR(local.as_ptr()), CONNECT_UPDATE_PROFILE, false) })
 }

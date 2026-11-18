@@ -18,8 +18,8 @@ use crate::theme::Palette;
 use filemar_core::listing::filter::NamePatterns;
 use filemar_core::rename::{RenameOptions, RenameResult, RenameSource};
 use gpui::{
-    AnyView, App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, Render,
-    Subscription, Window,
+    AnyView, App, AppContext as _, BorrowAppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable,
+    IntoElement, Render, Subscription, Window,
 };
 use std::collections::HashSet;
 use std::path::PathBuf;
@@ -366,10 +366,16 @@ impl Root {
         );
     }
 
-    /// Tools → Connect to server (Linux): the share is shown once it is connected.
-    pub(super) fn open_connect_server(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let last = self.dialogs.server.clone();
-        let dialog = cx.new(|cx| ConnectServer::new(&last, window, cx));
+    /// Tools → Connect to server (both systems), also a remembered server's entry: filled with `server` (address
+    /// and user; `None`: the address connected last). The share is shown once it is connected.
+    pub(super) fn open_connect_server(
+        &mut self,
+        server: Option<(String, String)>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let (address, user) = server.unwrap_or_else(|| (self.dialogs.server.clone(), String::new()));
+        let dialog = cx.new(|cx| ConnectServer::new(&address, &user, window, cx));
         let entity = dialog.clone();
         self.show_dialog(
             dialog,
@@ -378,11 +384,42 @@ impl Root {
             |_| Some(ConnectEvent::Cancel),
             move |root, e: &ConnectEvent, window, cx| {
                 root.dialogs.server = entity.read(cx).address(cx);
-                if let ConnectEvent::Connected(folder) = e {
+                if let ConnectEvent::Connected { folder, remember } = e {
+                    if let Some((address, user)) = remember {
+                        cx.update_global::<Shared, _>(|s, _| {
+                            s.settings.cloud.remember_server(address, user);
+                            s.save_settings();
+                        });
+                    }
                     Shared::get(cx).network.check_now();
                     root.go(folder.clone(), cx);
                 }
                 root.close_dialog(window, cx);
+            },
+            window,
+            cx,
+        );
+    }
+
+    /// Tools → Disconnect (both systems): network drives, mounts and remembered servers.
+    pub(super) fn open_disconnect(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        use crate::dialogs::disconnect::{Disconnect, DisconnectEvent};
+        let dialog = cx.new(Disconnect::new);
+        self.show_dialog(
+            dialog,
+            Kind::Other,
+            false,
+            |_| Some(DisconnectEvent::Close),
+            |root, e: &DisconnectEvent, window, cx| match e {
+                DisconnectEvent::Close => root.close_dialog(window, cx),
+                DisconnectEvent::Disconnect(path) => {
+                    let shared = Shared::get(cx);
+                    shared.network.connect(shared.platform, path.clone(), None);
+                }
+                DisconnectEvent::Forget(address) => cx.update_global::<Shared, _>(|s, _| {
+                    s.settings.cloud.forget_server(address);
+                    s.save_settings();
+                }),
             },
             window,
             cx,

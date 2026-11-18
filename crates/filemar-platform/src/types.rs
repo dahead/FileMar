@@ -39,8 +39,6 @@ pub struct Capabilities {
     /// The system has its own file context menu ([`crate::Platform::show_native_menu`], Windows "Show more
     /// options").
     pub native_menu: bool,
-    /// The system has "Map network drive" / "Disconnect network drive" dialogs (Windows).
-    pub network_dialogs: bool,
     /// "Create shortcut" writes shell links (`.lnk`, Windows); otherwise symbolic links.
     pub shell_links: bool,
     /// The system draws a thin border around the window whose color can be set (Windows 11,
@@ -52,8 +50,10 @@ pub struct Capabilities {
     pub system_caption: bool,
     /// Volumes can be mounted and unmounted by the user ([`crate::Platform::mount`], Linux UDisks2).
     pub mount_volumes: bool,
-    /// Servers can be connected by address ([`crate::Platform::connect_server`], Linux GVFS).
+    /// Servers can be connected by address ([`crate::Platform::connect_server`]: Linux GVfs, Windows WNet).
     pub connect_server: bool,
+    /// "Connect to server" can give the share a drive letter (Windows).
+    pub drive_letters: bool,
     /// The system's preview handlers can show files in a native window ([`crate::Platform::attach_preview_host`],
     /// Windows: PDF, Office, mail as in Explorer's preview pane).
     pub preview_handlers: bool,
@@ -96,6 +96,19 @@ pub struct ClipboardFiles {
     pub paths: Vec<PathBuf>,
     /// Cut rather than copied: pasting moves the files.
     pub cut: bool,
+}
+
+/// What "Connect to server" connects.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ConnectRequest {
+    pub address: filemar_core::cloud::server::ServerAddress,
+    /// Both empty: anonymously (Linux) or with the signed-in user's credentials (Windows).
+    pub user: String,
+    pub password: String,
+    /// Windows: the drive letter the share gets (`None`: none, the UNC path is shown).
+    pub drive: Option<char>,
+    /// Windows with a drive letter: a persistent connection, restored at sign-in.
+    pub remember: bool,
 }
 
 /// Sidebar group a location belongs to.

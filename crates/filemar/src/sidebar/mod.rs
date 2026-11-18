@@ -46,6 +46,10 @@ pub enum SideAction {
     HideCloud(filemar_core::cloud::CloudId),
     /// Read the sync clients' folders again.
     RefreshCloud,
+    /// Open "Connect to server" for a remembered server (address, user).
+    ConnectServer(String, String),
+    /// Forget a remembered server (its address).
+    ForgetServer(String),
 }
 
 /// A section of the pane (order and visibility are settings).
@@ -145,6 +149,11 @@ impl Sidebar {
                 (Section::Tags, ..) => tag_rows(settings),
                 (Section::Cloud, Some(locations), Some(group)) => {
                     cloud::arrange(location_rows(section, group, locations, net), settings, home.as_deref())
+                }
+                (Section::Network, Some(locations), Some(group)) => {
+                    let mut rows = location_rows(section, group, locations, net);
+                    rows.extend(server_rows(settings, net));
+                    rows
                 }
                 (_, Some(locations), Some(group)) => location_rows(section, group, locations, net),
                 _ => Vec::new(),
@@ -249,6 +258,28 @@ fn favorite_rows(settings: &Settings, case: PathCase) -> Vec<Row> {
         Row { file: true, ..plain_row(Section::Favorites, name.into(), path) }
     };
     settings.favorites.iter().filter(shown).map(row).collect()
+}
+
+/// Servers "Connect to server" remembers that are not connected: dimmed; a click connects them.
+fn server_rows(settings: &Settings, net: &crate::network::NetSnapshot) -> Vec<Row> {
+    use filemar_core::cloud::server::ServerAddress;
+    let connected = |a: &ServerAddress| {
+        let (key, unc) = (a.mount_key(), a.unc().map(|u| u.to_lowercase()));
+        net.locations.iter().filter_map(|l| l.remote.as_deref()).any(|r| {
+            let r = r.to_lowercase();
+            r == key || Some(&r) == unc.as_ref()
+        })
+    };
+    let rows = settings.cloud.servers.iter().filter_map(|server| {
+        let address = ServerAddress::parse(&server.address).ok()?;
+        if connected(&address) {
+            return None;
+        }
+        let path = PathBuf::from(format!("{}{}", filemar_core::virtual_folder::SERVER_PREFIX, server.address));
+        let row = plain_row(Section::Network, address.title().into(), path);
+        Some(Row { dim: true, place: Some(PlaceIcon::NetworkDriveOff), ..row })
+    });
+    rows.collect()
 }
 
 /// The platform's locations of `group`.

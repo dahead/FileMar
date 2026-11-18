@@ -191,12 +191,10 @@ pub enum Cmd {
     EditCustomCommands,
     /// Treemap of the folder's disk usage.
     DiskUsage,
-    /// Linux: connect a server share by address (GVFS).
+    /// Connect a server share by address (Windows WNet, Linux GVfs).
     ConnectToServer,
-    /// Windows: the system's "Map network drive" dialog.
-    MapNetworkDrive,
-    /// Windows: the system's "Disconnect network drive" dialog.
-    DisconnectNetworkDrive,
+    /// Disconnect network drives and mounts, forget remembered servers.
+    DisconnectServer,
     /// Settings → Cloud.
     CloudSettings,
     KeyboardShortcuts,
@@ -222,9 +220,6 @@ pub fn set_platform(platform: &dyn filemar_platform::Platform) {
     }
     if !caps.connect_server {
         unavailable.push(Cmd::ConnectToServer);
-    }
-    if !caps.network_dialogs {
-        unavailable.extend([Cmd::MapNetworkDrive, Cmd::DisconnectNetworkDrive]);
     }
     let _ = UNAVAILABLE.set(unavailable);
 }

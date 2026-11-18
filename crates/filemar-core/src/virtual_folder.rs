@@ -26,6 +26,15 @@ pub fn mount_device(path: &Path) -> Option<&str> {
     path.to_str()?.strip_prefix(MOUNT_PREFIX)
 }
 
+/// Prefix of a remembered server that is not connected (`::Server:smb://nas/data`): a navigation pane entry that
+/// connects it.
+pub const SERVER_PREFIX: &str = "::Server:";
+
+/// The address of a remembered server's entry ([`SERVER_PREFIX`]).
+pub fn remembered_server(path: &Path) -> Option<&str> {
+    path.to_str()?.strip_prefix(SERVER_PREFIX)
+}
+
 /// Whether `path` is "This PC".
 pub fn is_this_pc(path: &Path) -> bool {
     path.as_os_str() == THIS_PC
@@ -58,6 +67,7 @@ pub fn is_virtual(path: &Path) -> bool {
     is_this_pc(path)
         || is_trash(path)
         || mount_device(path).is_some()
+        || remembered_server(path).is_some()
         || server_root(path).is_some()
         || tag_name(path).is_some()
 }

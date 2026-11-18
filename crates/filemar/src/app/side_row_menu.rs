@@ -63,6 +63,9 @@ impl Root {
         if virtual_folder::mount_device(&path).is_some() {
             return volume;
         }
+        if let Some(address) = virtual_folder::remembered_server(&path) {
+            return server_menu(address, cx);
+        }
         let mut m = Entries { root: cx.weak_entity(), out: Vec::new(), group: 0 };
         if row.file {
             self.file_entries(&mut m, &path);
@@ -247,6 +250,16 @@ fn color_submenu(root: &WeakEntity<Root>, path: &Path) -> MenuEntry {
         })
         .collect();
     MenuEntry::Submenu { label: t("common.folder_color").into(), entries }
+}
+
+/// A remembered server that is not connected: connect it, forget it.
+fn server_menu(address: &str, cx: &mut Context<Root>) -> Vec<MenuEntry> {
+    let mut m = Entries { root: cx.weak_entity(), out: Vec::new(), group: 0 };
+    let servers = &Shared::get(cx).settings.cloud.servers;
+    let user = servers.iter().find(|s| s.address == address).map(|s| s.user.clone()).unwrap_or_default();
+    m.action(0, t("common.reconnect"), SideAction::ConnectServer(address.to_owned(), user));
+    m.action(1, t("connect.forget"), SideAction::ForgetServer(address.to_owned()));
+    m.out
 }
 
 /// A tag's row: show its items (here or in a new tab), edit its name and color, delete it.

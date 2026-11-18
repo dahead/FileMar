@@ -5,6 +5,7 @@
 
 pub mod clients;
 pub mod rsync;
+pub mod server;
 
 use crate::paths::PathCase;
 use crate::tr_mark;
@@ -146,6 +147,8 @@ pub struct CloudSettings {
     /// Accounts and entries ([`CloudId`]) the navigation pane leaves out.
     pub hidden_accounts: Vec<CloudId>,
     pub rsync: RsyncSettings,
+    /// Servers "Connect to server" remembers (address and user, no password).
+    pub servers: Vec<server::RememberedServer>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -178,6 +181,19 @@ impl CloudSettings {
             self.hidden_accounts.push(id.clone());
             self.hidden_accounts.sort();
         }
+    }
+
+    /// Remembers a server (once per address).
+    pub fn remember_server(&mut self, address: &str, user: &str) {
+        let entry = server::RememberedServer { address: address.trim().to_owned(), user: user.trim().to_owned() };
+        match self.servers.iter_mut().find(|s| s.address == entry.address) {
+            Some(old) => *old = entry,
+            None => self.servers.push(entry),
+        }
+    }
+
+    pub fn forget_server(&mut self, address: &str) {
+        self.servers.retain(|s| s.address != address);
     }
 
     pub fn pair(&self, id: &str) -> Option<&SyncPair> {

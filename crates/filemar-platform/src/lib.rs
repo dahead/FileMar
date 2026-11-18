@@ -159,9 +159,6 @@ pub trait Platform: Send + Sync {
     /// Starts program `exe` with `args` and administrator rights; `Ok(false)` when the user declined
     /// ([`Capabilities::run_as_admin`]).
     fn run_elevated(&self, exe: &Path, args: &str) -> io::Result<bool>;
-    /// The system dialog to map (`true`) or disconnect (`false`) a network drive ([`Capabilities::network_dialogs`]);
-    /// blocks until it closes (call from a worker).
-    fn network_dialog(&self, map: bool) -> io::Result<()>;
     /// Connects a remembered network drive again (`interactive`: the system may ask for credentials).
     fn reconnect_network(&self, path: &Path, remote: &str, interactive: bool) -> io::Result<()>;
     /// Disconnects a network drive or unmounts a network mount (blocking: workers only).
@@ -183,10 +180,13 @@ pub trait Platform: Send + Sync {
     fn mount(&self, _device: &str) -> io::Result<PathBuf> {
         Err(io::ErrorKind::Unsupported.into())
     }
-    /// Connects the server share at `address` (`smb://server/share`, `sftp://host/path`) with `user` and
-    /// `password` (both empty: anonymously) and returns the folder it appears in. Blocking: workers only.
-    fn connect_server(&self, _address: &str, _user: &str, _password: &str) -> io::Result<PathBuf> {
-        Err(io::ErrorKind::Unsupported.into())
+    /// Connects the server share of `request` and returns the folder it appears in. Blocking: workers only.
+    fn connect_server(&self, request: &ConnectRequest) -> io::Result<PathBuf>;
+    /// The protocols [`Platform::connect_server`] connects here (SMB and WebDAV everywhere).
+    fn server_schemes(&self) -> &'static [filemar_core::cloud::server::Scheme];
+    /// Drive letters free for a new connection ([`Capabilities::drive_letters`]).
+    fn free_drive_letters(&self) -> Vec<char> {
+        Vec::new()
     }
     /// Calls `changed` (from a background thread) when volumes come or go: a stick plugged in, a volume mounted.
     fn watch_volumes(&self, _changed: Box<dyn Fn() + Send>) {}

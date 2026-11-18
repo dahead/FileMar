@@ -327,8 +327,8 @@ msgstr "Absteigend"
 msgid "cmd.details"
 msgstr "Details"
 
-msgid "cmd.disconnect_network_drive"
-msgstr "Netzlaufwerk trennen …"
+msgid "cmd.disconnect_server"
+msgstr "Trennen …"
 
 msgid "cmd.disk_usage"
 msgstr "Speicherbelegung …"
@@ -407,9 +407,6 @@ msgstr "Hell"
 
 msgid "cmd.list"
 msgstr "Liste"
-
-msgid "cmd.map_network_drive"
-msgstr "Netzlaufwerk verbinden …"
 
 msgid "cmd.medium_icons"
 msgstr "Mittelgroße Symbole"
@@ -1033,6 +1030,12 @@ msgstr "Gelb"
 msgid "common.yesterday"
 msgstr "Gestern"
 
+msgid "connect.address_needs_scheme"
+msgstr "Beginnen Sie die Adresse mit dem Protokoll, z. B. smb://server/freigabe oder \\\\server\\freigabe."
+
+msgid "connect.address_needs_server"
+msgstr "Der Adresse fehlt der Servername."
+
 msgid "connect.connect"
 msgstr "Verbinden"
 
@@ -1042,8 +1045,20 @@ msgstr "Mit Server verbinden"
 msgid "connect.connecting"
 msgstr "Verbinde …"
 
-msgid "connect.enter_address_like_smb"
-msgstr "Eine Adresse wie smb://server/freigabe oder sftp://host/ordner eingeben."
+msgid "connect.disconnect_title"
+msgstr "Netzlaufwerke und Server trennen"
+
+msgid "connect.drive_letter"
+msgstr "Laufwerksbuchstabe"
+
+msgid "connect.forget"
+msgstr "Vergessen"
+
+msgid "connect.no_drive_letter"
+msgstr "Kein Laufwerksbuchstabe"
+
+msgid "connect.nothing_connected"
+msgstr "Kein Netzlaufwerk und kein Server ist verbunden oder gemerkt."
 
 msgid "connect.optional"
 msgstr "Optional"
@@ -1051,8 +1066,29 @@ msgstr "Optional"
 msgid "connect.password"
 msgstr "Passwort"
 
+msgid "connect.protocols"
+msgstr "Protokolle: {}. Das Passwort geht an das System und wird von filemar nie gespeichert."
+
+msgid "connect.remember"
+msgstr "Diesen Server merken"
+
+msgid "connect.remembered"
+msgstr "Gemerkt"
+
+msgid "connect.scheme_not_here"
+msgstr "{}:// lässt sich auf diesem System nicht verbinden. Unterstützt: {}."
+
 msgid "connect.server_address"
 msgstr "Serveradresse"
+
+msgid "connect.share_on_server"
+msgstr "{} auf {}"
+
+msgid "connect.smb_needs_share"
+msgstr "Ergänzen Sie die Freigabe in der Adresse: smb://server/freigabe."
+
+msgid "connect.unknown_scheme"
+msgstr "filemar kennt dieses Protokoll nicht. Verwenden Sie smb://, dav://, davs://, sftp:// oder ftp://."
 
 msgid "connect.user_name"
 msgstr "Benutzername"
@@ -1539,9 +1575,6 @@ msgstr "{} kann nicht verbunden werden: {}"
 
 msgid "network.cannot_disconnect"
 msgstr "{} kann nicht getrennt werden: {}"
-
-msgid "network.network_drive_dialog_cannot"
-msgstr "Der Netzlaufwerk-Dialog kann nicht angezeigt werden: {}"
 
 #. TRANSLATORS: the number 1234.5 written with your language's thousands separator and decimal mark (German: 1.234,5).
 msgid "number.marks"
@@ -2040,9 +2073,6 @@ msgstr "Weder curl noch wget ist installiert"
 
 msgid "platform.no_file_manager_hand_off"
 msgstr "Kein System-Dateimanager, an den dies übergeben werden kann"
-
-msgid "platform.no_network_drive_dialogs"
-msgstr "Linux hat keine Dialoge für Netzlaufwerke"
 
 msgid "platform.no_open_with_dialog"
 msgstr "Linux hat keinen systemeigenen „Öffnen mit“-Dialog"

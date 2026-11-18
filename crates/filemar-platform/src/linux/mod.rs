@@ -66,12 +66,12 @@ impl Platform for LinuxPlatform {
             open_with_dialog: false,
             trash_name: tr_mark!("common.trash"),
             native_menu: false,
-            network_dialogs: false,
             shell_links: false,
             system_border: false,
             system_caption: false,
             mount_volumes: true,
             connect_server: true,
+            drive_letters: false,
             preview_handlers: false,
         }
     }
@@ -167,10 +167,6 @@ impl Platform for LinuxPlatform {
         Err(unsupported(tr_mark!("common.not_supported_system")))
     }
 
-    fn network_dialog(&self, _map: bool) -> io::Result<()> {
-        Err(unsupported(tr_mark!("platform.no_network_drive_dialogs")))
-    }
-
     fn reconnect_network(&self, _path: &Path, _remote: &str, _interactive: bool) -> io::Result<()> {
         Err(unsupported(tr_mark!("platform.system_reconnects_network")))
     }
@@ -195,8 +191,19 @@ impl Platform for LinuxPlatform {
         udisks::mount(device)
     }
 
-    fn connect_server(&self, address: &str, user: &str, password: &str) -> io::Result<PathBuf> {
-        connect::connect(address, user, password)
+    fn connect_server(&self, request: &crate::ConnectRequest) -> io::Result<PathBuf> {
+        // A user typed into the address (`sftp://alice@host`) counts when the user field is empty.
+        let user = match (&request.user, &request.address.user) {
+            (u, Some(from_address)) if u.is_empty() => from_address.clone(),
+            (u, _) => u.clone(),
+        };
+        connect::connect(&request.address.uri(), &user, &request.password)
+    }
+
+    fn server_schemes(&self) -> &'static [filemar_core::cloud::server::Scheme] {
+        use filemar_core::cloud::server::Scheme;
+        // SFTP and FTP through GVfs until phase 28 builds them in on both systems.
+        &[Scheme::Smb, Scheme::Dav, Scheme::Davs, Scheme::Sftp, Scheme::Ftp]
     }
 
     fn watch_volumes(&self, changed: Box<dyn Fn() + Send>) {

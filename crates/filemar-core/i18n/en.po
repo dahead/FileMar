@@ -327,8 +327,8 @@ msgstr "Descending"
 msgid "cmd.details"
 msgstr "Details"
 
-msgid "cmd.disconnect_network_drive"
-msgstr "Disconnect network drive …"
+msgid "cmd.disconnect_server"
+msgstr "Disconnect …"
 
 msgid "cmd.disk_usage"
 msgstr "Disk usage …"
@@ -407,9 +407,6 @@ msgstr "Light"
 
 msgid "cmd.list"
 msgstr "List"
-
-msgid "cmd.map_network_drive"
-msgstr "Map network drive …"
 
 msgid "cmd.medium_icons"
 msgstr "Medium icons"
@@ -1033,6 +1030,12 @@ msgstr "Yellow"
 msgid "common.yesterday"
 msgstr "Yesterday"
 
+msgid "connect.address_needs_scheme"
+msgstr "Start the address with its protocol, e.g. smb://server/share or \\\\server\\share."
+
+msgid "connect.address_needs_server"
+msgstr "The address needs a server name."
+
 msgid "connect.connect"
 msgstr "Connect"
 
@@ -1042,8 +1045,20 @@ msgstr "Connect to server"
 msgid "connect.connecting"
 msgstr "Connecting …"
 
-msgid "connect.enter_address_like_smb"
-msgstr "Enter an address like smb://server/share or sftp://host/folder."
+msgid "connect.disconnect_title"
+msgstr "Disconnect network drives and servers"
+
+msgid "connect.drive_letter"
+msgstr "Drive letter"
+
+msgid "connect.forget"
+msgstr "Forget"
+
+msgid "connect.no_drive_letter"
+msgstr "No drive letter"
+
+msgid "connect.nothing_connected"
+msgstr "No network drive or server is connected or remembered."
 
 msgid "connect.optional"
 msgstr "Optional"
@@ -1051,8 +1066,29 @@ msgstr "Optional"
 msgid "connect.password"
 msgstr "Password"
 
+msgid "connect.protocols"
+msgstr "Protocols: {}. The password is passed to the system and never stored by filemar."
+
+msgid "connect.remember"
+msgstr "Remember this server"
+
+msgid "connect.remembered"
+msgstr "Remembered"
+
+msgid "connect.scheme_not_here"
+msgstr "{}:// cannot be connected on this system. Supported: {}."
+
 msgid "connect.server_address"
 msgstr "Server address"
+
+msgid "connect.share_on_server"
+msgstr "{} on {}"
+
+msgid "connect.smb_needs_share"
+msgstr "Add the share to the address: smb://server/share."
+
+msgid "connect.unknown_scheme"
+msgstr "filemar does not know this protocol. Use smb://, dav://, davs://, sftp:// or ftp://."
 
 msgid "connect.user_name"
 msgstr "User name"
@@ -1539,9 +1575,6 @@ msgstr "Cannot connect {}: {}"
 
 msgid "network.cannot_disconnect"
 msgstr "Cannot disconnect {}: {}"
-
-msgid "network.network_drive_dialog_cannot"
-msgstr "The network drive dialog cannot be shown: {}"
 
 #. TRANSLATORS: the number 1234.5 written with your language's thousands separator and decimal mark (German: 1.234,5).
 msgid "number.marks"
@@ -2040,9 +2073,6 @@ msgstr "Neither curl nor wget is installed"
 
 msgid "platform.no_file_manager_hand_off"
 msgstr "No system file manager to hand this over to"
-
-msgid "platform.no_network_drive_dialogs"
-msgstr "Linux has no network drive dialogs"
 
 msgid "platform.no_open_with_dialog"
 msgstr "Linux has no system \"Open with\" dialog"

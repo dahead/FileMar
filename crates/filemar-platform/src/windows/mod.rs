@@ -72,12 +72,12 @@ impl Platform for WindowsPlatform {
             open_with_dialog: true,
             trash_name: tr_mark!("common.recycle_bin"),
             native_menu: true,
-            network_dialogs: true,
             shell_links: true,
             system_border: true,
             system_caption: true,
             mount_volumes: false,
-            connect_server: false,
+            connect_server: true,
+            drive_letters: true,
             preview_handlers: true,
         }
     }
@@ -170,8 +170,17 @@ impl Platform for WindowsPlatform {
         shell::run_elevated(exe, args)
     }
 
-    fn network_dialog(&self, map: bool) -> io::Result<()> {
-        network::dialog(map)
+    fn connect_server(&self, request: &crate::ConnectRequest) -> io::Result<PathBuf> {
+        network::connect(request)
+    }
+
+    fn server_schemes(&self) -> &'static [filemar_core::cloud::server::Scheme] {
+        use filemar_core::cloud::server::Scheme;
+        &[Scheme::Smb, Scheme::Dav, Scheme::Davs]
+    }
+
+    fn free_drive_letters(&self) -> Vec<char> {
+        network::free_drive_letters()
     }
 
     fn reconnect_network(&self, path: &Path, remote: &str, interactive: bool) -> io::Result<()> {
