@@ -103,6 +103,10 @@ impl Root {
                 self.open_connect_server(Some((address, user)), window, cx);
             }
             SideAction::ForgetServer(address) => settings(cx, &|s| s.cloud.forget_server(&address)),
+            SideAction::SyncPair(id) => self.sync_pair_now(&id, cx),
+            SideAction::EditPair(id) => self.open_sync_pair(Some(&id), None, window, cx),
+            SideAction::RemovePair(id) => self.confirm_remove_pair(&id, window, cx),
+            SideAction::NewPair => self.open_sync_pair(None, None, window, cx),
             // A location the network monitor knows to be unreachable shows a message instead of waiting for it.
             SideAction::Go(path) if Shared::get(cx).network.unreachable(&path) => {
                 let name = path.to_string_lossy().into_owned();

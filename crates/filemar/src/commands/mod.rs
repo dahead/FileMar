@@ -195,6 +195,10 @@ pub enum Cmd {
     ConnectToServer,
     /// Disconnect network drives and mounts, forget remembered servers.
     DisconnectServer,
+    /// A new rsync sync pair (the selected folder, else the shown one, as its local folder).
+    NewSyncPair,
+    /// Runs the sync pair whose folder the list shows.
+    SyncNow,
     /// Settings → Cloud.
     CloudSettings,
     KeyboardShortcuts,

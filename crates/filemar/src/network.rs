@@ -41,6 +41,8 @@ pub struct NetSnapshot {
     pub cloud: Vec<Location>,
     /// Counts the rounds that found other cloud folders.
     pub cloud_version: u64,
+    /// The rsync pairs' local folders that are not there.
+    pub missing_folders: Vec<PathBuf>,
     /// Counts the rounds that found other drives or network locations (lists of "This PC" read again).
     pub drives_changed: u64,
     /// Counts the snapshots: views compare it to see a new one (never the address, which a new snapshot can reuse).
@@ -57,6 +59,8 @@ pub struct NetworkMonitor {
     offline: Arc<Mutex<HashSet<PathBuf>>>,
     /// The next round reads the cloud folders even when their configuration did not change.
     cloud_wanted: Arc<std::sync::atomic::AtomicBool>,
+    /// The rsync pairs' local folders, looked at each round.
+    pair_folders: Arc<Mutex<Vec<PathBuf>>>,
 }
 
 impl NetworkMonitor {
@@ -76,11 +80,12 @@ impl NetworkMonitor {
         }));
         let (shared, ctxs, off) = (snapshot.clone(), repaint.clone(), offline.clone());
         let cloud_wanted: Arc<std::sync::atomic::AtomicBool> = Arc::default();
-        let wanted = cloud_wanted.clone();
+        let pair_folders: Arc<Mutex<Vec<PathBuf>>> = Arc::default();
+        let (wanted, folders) = (cloud_wanted.clone(), pair_folders.clone());
         let _ = std::thread::Builder::new()
             .name("network-monitor".into())
-            .spawn(move || run(platform, &shared, &ctxs, &off, &wanted, &rx));
-        Self { snapshot, wake, repaint, message: Arc::default(), offline, cloud_wanted }
+            .spawn(move || run(platform, &shared, &ctxs, &off, (&wanted, &folders), &rx));
+        Self { snapshot, wake, repaint, message: Arc::default(), offline, cloud_wanted, pair_folders }
     }
 
     /// Reconnects (`Some(remote)`) or disconnects the drive or mount at `path` on a worker, then checks again.
@@ -112,9 +117,24 @@ impl NetworkMonitor {
         lock(&self.snapshot).clone()
     }
 
+    /// Repaints every window (for workers that publish new state).
+    pub fn repaint(&self) -> crate::shared::Repaint {
+        self.repaint.clone()
+    }
+
     /// A handle that reads the newest snapshot without the monitor (for views that keep it).
     pub fn handle(&self) -> NetHandle {
         NetHandle(self.snapshot.clone())
+    }
+
+    /// The rsync pairs' local folders to look at; checks again now when they changed.
+    pub fn set_pair_folders(&self, folders: Vec<PathBuf>) {
+        let mut current = lock(&self.pair_folders);
+        if *current != folders {
+            *current = folders;
+            drop(current);
+            self.check_now();
+        }
     }
 
     /// Reads the cloud folders again now (the Cloud section's "Refresh").
@@ -165,7 +185,7 @@ fn run(
     snapshot: &Mutex<Arc<NetSnapshot>>,
     repaint: &crate::shared::Repaint,
     offline: &Mutex<HashSet<PathBuf>>,
-    cloud_wanted: &std::sync::atomic::AtomicBool,
+    (cloud_wanted, pair_folders): (&std::sync::atomic::AtomicBool, &Mutex<Vec<PathBuf>>),
     wake: &Receiver<()>,
 ) {
     // Probes that did not answer in time keep running; a location is not probed again until its probe returns.
@@ -182,6 +202,8 @@ fn run(
             .filter(|l| matches!(l.group, LocationGroup::Network | LocationGroup::Drives))
             .partition(|l| l.group == LocationGroup::Network);
         let volumes = platform.mountable_volumes();
+        let folders = lock(pair_folders).clone();
+        let missing_folders: Vec<PathBuf> = folders.into_iter().filter(|f| !f.is_dir()).collect();
         let mut states = probe_all(platform, &locations, &in_flight);
         for path in lock(offline).iter() {
             if let Some(state) = states.get_mut(path) {
@@ -193,7 +215,11 @@ fn run(
             let other_drives = current.locations != locations || current.drives != drives;
             let cloud = cloud.unwrap_or_else(|| current.cloud.clone());
             let other_cloud = !current.ready || current.cloud != cloud;
-            let changed = other_drives || other_cloud || current.states != states || current.volumes != volumes;
+            let changed = other_drives
+                || other_cloud
+                || current.states != states
+                || current.volumes != volumes
+                || current.missing_folders != missing_folders;
             *current = Arc::new(NetSnapshot {
                 ready: true,
                 locations,
@@ -202,6 +228,7 @@ fn run(
                 volumes,
                 cloud,
                 cloud_version: current.cloud_version + u64::from(other_cloud),
+                missing_folders,
                 drives_changed: current.drives_changed + u64::from(other_drives),
                 version: current.version + 1,
             });

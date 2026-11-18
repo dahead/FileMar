@@ -16,6 +16,46 @@ pub struct CloudTag {
     pub id: CloudId,
     /// The account (`alice@cloud.example.com`) or, for an rsync pair, the remote side.
     pub account: Option<String>,
+    /// An rsync pair: whether it runs, and its last run.
+    pub pair: Option<PairState>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PairState {
+    pub id: String,
+    pub busy: bool,
+    pub last: Option<filemar_core::cloud::SyncRun>,
+    /// Both sides, as the tooltip shows them (`/home/me/site → me@web:/srv/site`).
+    pub sides: String,
+}
+
+/// One row per rsync pair (local folder missing: dimmed).
+pub fn pair_rows(settings: &Settings, sources: &super::Sources) -> Vec<Row> {
+    let missing = &sources.net.missing_folders;
+    let row = |pair: &filemar_core::cloud::SyncPair| {
+        let path = PathBuf::from(&pair.local);
+        let (from, to) = match pair.direction {
+            filemar_core::cloud::Direction::Upload => (&pair.local, &pair.remote),
+            filemar_core::cloud::Direction::Download => (&pair.remote, &pair.local),
+        };
+        let state = PairState {
+            id: pair.id.clone(),
+            busy: crate::sync::is_running(&pair.id),
+            last: sources.runs.get(&pair.id).cloned(),
+            sides: format!("{from} → {to}"),
+        };
+        let mut row = super::plain_row(super::Section::Cloud, pair.title().into(), path);
+        row.dim = missing.contains(&row.path);
+        row.place = Some(filemar_platform::PlaceIcon::Cloud(CloudProvider::Rsync));
+        row.cloud = Some(Box::new(CloudTag {
+            provider: CloudProvider::Rsync,
+            id: CloudId::rsync(&pair.id),
+            account: Some(pair.remote.clone()),
+            pair: Some(state),
+        }));
+        row
+    };
+    settings.cloud.rsync.pairs.iter().map(row).collect()
 }
 
 /// The shown cloud rows, grouped and sorted.
@@ -106,8 +146,12 @@ mod tests {
 
     fn row(name: &str, path: &str, provider: CloudProvider, account: &str) -> Row {
         let mut r = super::super::plain_row(super::super::Section::Cloud, name.to_owned().into(), path.into());
-        r.cloud =
-            Some(CloudTag { provider, id: CloudId::new(provider.key(), account), account: Some(account.to_owned()) });
+        r.cloud = Some(Box::new(CloudTag {
+            provider,
+            id: CloudId::new(provider.key(), account),
+            account: Some(account.to_owned()),
+            pair: None,
+        }));
         r
     }
 

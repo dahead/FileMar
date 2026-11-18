@@ -36,6 +36,7 @@ mod preview;
 mod runner;
 mod shared;
 mod sidebar;
+mod sync;
 mod tabs;
 mod tag_index;
 mod terminal;

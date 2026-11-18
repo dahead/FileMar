@@ -32,6 +32,10 @@ impl Root {
             Cmd::CloseTabsToRight => self.tabs.active + 1 < n,
             Cmd::NextTab | Cmd::PreviousTab => n > 1,
             Cmd::SwitchTab(k) => k == 9 || (k as usize) <= n,
+            Cmd::NewSyncPair => self.rsync_found(cx),
+            Cmd::SyncNow => {
+                self.rsync_found(cx) && self.shown_sync_pair(cx).is_some_and(|id| !crate::sync::is_running(&id))
+            }
             _ => self.ops_command_enabled(cmd, cx),
         }
     }

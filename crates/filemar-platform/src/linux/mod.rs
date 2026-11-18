@@ -224,6 +224,10 @@ impl Platform for LinuxPlatform {
         crate::capture(command, args, dir)
     }
 
+    fn find_program(&self, name: &str) -> Option<PathBuf> {
+        crate::programs::find(name, "", &[])
+    }
+
     fn file_details(&self, path: &Path) -> crate::FileDetails {
         details::file_details(path)
     }

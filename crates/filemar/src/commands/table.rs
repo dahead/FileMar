@@ -234,6 +234,8 @@ pub static COMMANDS: &[Command] = &[
     c(Cmd::EditCustomCommands, Tools, 1, tr_mark!("cmd.custom_commands"), None, true),
     c(Cmd::ConnectToServer, Tools, 2, tr_mark!("cmd.connect_server"), None, true),
     c(Cmd::DisconnectServer, Tools, 2, tr_mark!("cmd.disconnect_server"), None, true),
+    c(Cmd::NewSyncPair, Tools, 3, tr_mark!("cmd.new_sync_pair"), None, true),
+    c(Cmd::SyncNow, Tools, 3, tr_mark!("cmd.sync_now"), None, true),
     c(Cmd::CloudSettings, Tools, 3, tr_mark!("cmd.cloud_settings"), None, true),
     c(Cmd::KeyboardShortcuts, Help, 0, tr_mark!("common.keyboard_shortcuts"), key(Key::F1), true),
     c(Cmd::CheckForUpdates, Help, 0, tr_mark!("cmd.check_updates"), None, true),

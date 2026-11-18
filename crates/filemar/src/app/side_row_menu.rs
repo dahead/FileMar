@@ -83,8 +83,24 @@ impl Root {
         for entry in volume {
             m.push(6, entry);
         }
-        // Cloud folders: leave the account out of the pane (per provider in the settings).
+        // Cloud folders: leave the account out of the pane (per provider in the settings); rsync pairs: run, edit,
+        // remove.
         if let Some(tag) = row.cloud.as_ref().filter(|_| !row.sub) {
+            if let Some(state) = &tag.pair {
+                let sync = Command::get(Cmd::SyncNow).text();
+                let can = !state.busy && self.rsync_found(cx);
+                let action = SideAction::SyncPair(state.id.clone());
+                let root = m.root.clone();
+                m.push(
+                    6,
+                    MenuEntry::item(sync, move |window, cx| {
+                        let _ = root.update(cx, |root, cx| root.side_action(action.clone(), window, cx));
+                    })
+                    .enabled(can),
+                );
+                m.action(6, t("cloud.edit_pair"), SideAction::EditPair(state.id.clone()));
+                m.action(6, t("cloud.remove_pair"), SideAction::RemovePair(state.id.clone()));
+            }
             m.action(6, t("cloud.hide_in_pane"), SideAction::HideCloud(tag.id.clone()));
         }
         if !virtual_folder::is_virtual(&row.path) && !row.dim {

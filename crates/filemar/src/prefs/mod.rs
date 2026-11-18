@@ -7,6 +7,7 @@ mod about;
 mod autostart;
 mod backup;
 mod cloud;
+pub mod cloud_rsync;
 mod custom;
 mod custom_shells;
 mod dates;
@@ -142,6 +143,10 @@ pub struct SettingsDialog {
     tags: tags::TagsPage,
     /// Renames and deletes tags in the files (set by the window).
     tag_host: Option<Rc<dyn tags::TagHost>>,
+    /// Opens the window's rsync pair dialogs (set by the window).
+    sync_host: Option<Rc<dyn cloud_rsync::SyncHost>>,
+    /// The rsync program field (created when first shown).
+    rsync_program: cloud_rsync::ProgramField,
     /// The pattern field of a custom date format (created when first shown).
     date_pattern: dates::PatternField,
     autostart: autostart::OsSwitch,
@@ -236,6 +241,8 @@ impl SettingsDialog {
             favorites: Default::default(),
             tags: Default::default(),
             tag_host: None,
+            sync_host: None,
+            rsync_program: None,
             date_pattern: None,
             autostart: autostart::OsSwitch::autostart(platform, tx.clone()),
             default_fm: autostart::OsSwitch::default_file_manager(platform, tx.clone()),
@@ -259,6 +266,7 @@ impl SettingsDialog {
         self.typed_flush = None;
         self.date_pattern = None;
         self.update_url = None;
+        self.rsync_program = None;
         self.sliders = None;
         self.custom.forget_fields();
         self.custom_shells.forget_fields();
@@ -268,6 +276,11 @@ impl SettingsDialog {
     /// What renames and deletes tags in the files of this window.
     pub fn set_tag_host(&mut self, host: Rc<dyn tags::TagHost>) {
         self.tag_host = Some(host);
+    }
+
+    /// What opens the rsync pair dialogs of this window.
+    pub fn set_sync_host(&mut self, host: Rc<dyn cloud_rsync::SyncHost>) {
+        self.sync_host = Some(host);
     }
 
     fn apply(&mut self, msg: Msg, cx: &mut Context<Self>) {

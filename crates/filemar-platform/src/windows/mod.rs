@@ -213,6 +213,33 @@ impl Platform for WindowsPlatform {
         crate::capture(command, args, dir)
     }
 
+    fn find_program(&self, name: &str) -> Option<PathBuf> {
+        // cwRsync, MSYS2 and Git for Windows put rsync (and their ssh) here.
+        let mut extra: Vec<PathBuf> = Vec::new();
+        for var in ["ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"] {
+            if let Some(base) = std::env::var_os(var).map(PathBuf::from) {
+                extra.push(base.join(r"cwRsync\bin"));
+                extra.push(base.join(r"Git\usr\bin"));
+            }
+        }
+        extra.extend([r"C:\cwRsync\bin", r"C:\msys64\usr\bin", r"C:\tools\msys64\usr\bin"].map(PathBuf::from));
+        crate::programs::find(name, ".exe", &extra)
+    }
+
+    fn hide_console(&self, command: &mut std::process::Command) {
+        use std::os::windows::process::CommandExt;
+        // CREATE_NO_WINDOW.
+        command.creation_flags(0x0800_0000);
+    }
+
+    fn rsync_path_style(&self, program: &Path) -> filemar_core::cloud::rsync::PathStyle {
+        use filemar_core::cloud::rsync::PathStyle;
+        // MSYS2 (and Git for Windows, an MSYS2 build) take `/c/…`; cwRsync and other Cygwin builds `/cygdrive/c/…`.
+        let text = program.to_string_lossy().to_lowercase();
+        let msys = text.contains("msys") || text.contains(r"\git\") || program.with_file_name("msys-2.0.dll").exists();
+        if msys { PathStyle::Msys } else { PathStyle::Cygwin }
+    }
+
     fn file_details(&self, path: &Path) -> crate::FileDetails {
         details::file_details(path)
     }

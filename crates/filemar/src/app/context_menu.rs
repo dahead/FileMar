@@ -250,6 +250,10 @@ impl MenuBuilder<'_> {
         self.entry(3, Cmd::ExtractHere);
         self.entry(3, Cmd::ExtractTo);
         self.entry(3, Cmd::CompressToZip);
+        // A folder can become an rsync pair's local folder.
+        if self.root.selected_single_folder(self.cx).is_some() {
+            self.entry(3, Cmd::NewSyncPair);
+        }
         // Marks. Like FileMan: one favorite item offers its removal, anything else is added.
         let (selected, favorites) = self.root.selected_favorites(self.cx);
         if selected == 1 && favorites == 1 {
@@ -338,6 +342,10 @@ impl MenuBuilder<'_> {
         self.entry(2, Cmd::CopyName);
         self.submenu_of(3, tr_mark!("common.new"), |c| matches!(c.id, Cmd::NewFolder | Cmd::NewTextDocument));
         self.entry(3, Cmd::SelectAll);
+        // Inside an rsync pair's folder.
+        if self.root.shown_sync_pair(self.cx).is_some() {
+            self.entry(3, Cmd::SyncNow);
+        }
         // Comparing with the other list: on / off, then what it offers (grayed while not comparing).
         self.entry(4, Cmd::CompareLists);
         self.entry(4, Cmd::SelectDifferences);

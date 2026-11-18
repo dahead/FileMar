@@ -25,7 +25,8 @@ impl Root {
         let shared = Shared::get(cx);
         let locations = shared.locations.get().map(Vec::as_slice);
         let net = shared.network.snapshot();
-        let sources = crate::sidebar::Sources { locations, net: &net, case: shared.platform.path_case() };
+        let runs = &shared.session.sync_runs;
+        let sources = crate::sidebar::Sources { locations, net: &net, case: shared.platform.path_case(), runs };
         self.chrome.sidebar.sync(&shared.settings, shared.settings_version, &sources);
         if locations.is_none() && !self.chrome.sidebar.waiting {
             // The locations are read in the background: look again shortly.
@@ -222,7 +223,8 @@ impl Root {
             .flex_none()
             .size(px(icon_size))
             .child(icon)
-            .when(row.unreachable, |d| d.child(unreachable_mark()));
+            .when(row.unreachable, |d| d.child(super::side_marks::unreachable()))
+            .children(super::side_marks::pair_mark(row, p));
         let expander = self.expander(row, index, zoom, p, cx);
         // Virtual folders have no path worth showing: their name says it.
         let mut tip = if filemar_core::virtual_folder::is_virtual(&row.path) {
@@ -235,12 +237,7 @@ impl Root {
             tip.push_str(remote);
         }
         if let Some(tag) = row.cloud.as_ref().filter(|_| !row.sub) {
-            tip.push('\n');
-            tip.push_str(t(tag.provider.title()));
-            if let Some(account) = &tag.account {
-                tip.push_str(" – ");
-                tip.push_str(account);
-            }
+            super::side_marks::cloud_tip(&mut tip, tag, row.dim);
         }
         if row.unreachable {
             tip.push('\n');
@@ -534,16 +531,4 @@ fn cached_file_icon(
         }
         icon
     })
-}
-
-/// A small red cross at the icon's corner (an unreachable network location, like Explorer's disconnected drives).
-fn unreachable_mark() -> impl IntoElement {
-    let red = gpui::rgb(0xC42B1C);
-    div().absolute().right(px(-2.5)).bottom(px(-2.5)).size(px(9.0)).rounded_full().bg(red).child(
-        crate::widgets::pen::icon(9.0, gpui::white(), |p| {
-            p.width = 1.2;
-            p.line((-2.0, -2.0), (2.0, 2.0));
-            p.line((-2.0, 2.0), (2.0, -2.0));
-        }),
-    )
 }

@@ -56,7 +56,7 @@ struct Slot {
     _sub: Subscription,
 }
 
-enum Kind {
+pub(super) enum Kind {
     Settings(Entity<SettingsDialog>),
     TabSessions(Entity<TabSessions>),
     Other,
@@ -77,7 +77,7 @@ impl Root {
     /// cancel answer before it is replaced (the exit question waits for it); one that cannot be cancelled
     /// now stays, and the new one is answered with its own cancel answer instead.
     #[expect(clippy::too_many_arguments, reason = "one generic entry point for every dialog")]
-    fn show_dialog<V, E>(
+    pub(super) fn show_dialog<V, E>(
         &mut self,
         dialog: Entity<V>,
         kind: Kind,
@@ -180,9 +180,11 @@ impl Root {
         let updates = super::update_host::SharedUpdates::shared();
         let renderer = renderer_name(window);
         let tag_host = super::tagging::window_tags(cx.weak_entity());
+        let sync_host = super::sync::window_sync(cx.weak_entity());
         let dialog = cx.new(|cx| {
             let mut d = SettingsDialog::new(page, renderer, groups, updates, window, cx);
             d.set_tag_host(tag_host);
+            d.set_sync_host(sync_host);
             d
         });
         let kind = Kind::Settings(dialog.clone());

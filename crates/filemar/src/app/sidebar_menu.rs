@@ -33,6 +33,8 @@ impl Root {
         entries.push(self.sections_submenu(cx));
         if section == Section::Cloud {
             entries.push(MenuEntry::Separator);
+            let new_pair = crate::commands::Command::get(crate::commands::Cmd::NewSyncPair).text();
+            entries.push(MenuEntry::item(new_pair, run(SideAction::NewPair)).enabled(self.rsync_found(cx)));
             entries.push(MenuEntry::item(t("cloud.refresh"), run(SideAction::RefreshCloud)));
             let weak = weak.clone();
             let text = crate::commands::Command::get(crate::commands::Cmd::CloudSettings).text();

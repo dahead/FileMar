@@ -146,8 +146,10 @@ pub struct Progress {
 /// Parses a progress line; `None` for other output (file names, errors). rsync separates the lines with `\r`.
 pub fn parse_progress(line: &str) -> Option<Progress> {
     let mut words = line.split_whitespace();
+    // rsync 3.4+ ends the plain number with "B".
     let bytes = words.next()?;
-    if !bytes.bytes().all(|b| b.is_ascii_digit() || b == b',' || b == b'.') {
+    let bytes = bytes.strip_suffix('B').unwrap_or(bytes);
+    if bytes.is_empty() || !bytes.bytes().all(|b| b.is_ascii_digit() || b == b',' || b == b'.') {
         return None;
     }
     let bytes = bytes.bytes().filter(u8::is_ascii_digit).fold(0u64, |n, d| n * 10 + u64::from(d - b'0'));
@@ -194,6 +196,9 @@ mod tests {
         assert_eq!(p, Progress { bytes: 1_234_567, percent: 45, files: 3 });
         let p = parse_progress("         32768 100%    0.00kB/s    0:00:00 (xfr#0, ir-chk=1000/1001)").unwrap();
         assert_eq!((p.bytes, p.percent, p.files), (32768, 100, 0));
+        let p = parse_progress("        3000000B  99% 2967232000B/s    0:00:00 (xfr#1, to-chk=2/4)").unwrap();
+        assert_eq!(p, Progress { bytes: 3_000_000, percent: 99, files: 1 });
+        assert_eq!(parse_progress("B 5%"), None);
         assert_eq!(parse_progress("sending incremental file list"), None);
         assert_eq!(parse_progress("docs/readme.txt"), None);
         assert_eq!(parse_progress(""), None);

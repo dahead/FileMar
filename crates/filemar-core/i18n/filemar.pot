@@ -189,13 +189,79 @@ msgstr ""
 msgid "clipboard.there_no_files_clipboard"
 msgstr ""
 
+msgid "cloud.add_pair"
+msgstr ""
+
+msgid "cloud.browse"
+msgstr ""
+
+msgid "cloud.delete_on_target"
+msgstr ""
+
+msgid "cloud.delete_warning"
+msgstr ""
+
+msgid "cloud.direction"
+msgstr ""
+
+msgid "cloud.download"
+msgstr ""
+
+msgid "cloud.edit"
+msgstr ""
+
+msgid "cloud.edit_pair"
+msgstr ""
+
+msgid "cloud.edit_pair_title"
+msgstr ""
+
+msgid "cloud.excludes"
+msgstr ""
+
 msgid "cloud.hide_in_pane"
+msgstr ""
+
+msgid "cloud.last_sync_failed"
+msgstr ""
+
+msgid "cloud.last_sync_ok"
+msgstr ""
+
+msgid "cloud.local_folder"
+msgstr ""
+
+msgid "cloud.local_folder_missing"
+msgstr ""
+
+msgid "cloud.needs_ssh_key"
+msgstr ""
+
+msgid "cloud.never_synced"
+msgstr ""
+
+msgid "cloud.new_pair_title"
+msgstr ""
+
+msgid "cloud.pair_name"
+msgstr ""
+
+msgid "cloud.pair_name_placeholder"
 msgstr ""
 
 msgid "cloud.pair_needs_local"
 msgstr ""
 
 msgid "cloud.pair_needs_remote"
+msgstr ""
+
+msgid "cloud.preview"
+msgstr ""
+
+msgid "cloud.preview_counts"
+msgstr ""
+
+msgid "cloud.preview_running"
 msgstr ""
 
 msgid "cloud.provider_box"
@@ -226,6 +292,48 @@ msgid "cloud.provider_rsync"
 msgstr ""
 
 msgid "cloud.refresh"
+msgstr ""
+
+msgid "cloud.remote_folder"
+msgstr ""
+
+msgid "cloud.remove"
+msgstr ""
+
+msgid "cloud.remove_pair"
+msgstr ""
+
+msgid "cloud.remove_pair_button"
+msgstr ""
+
+msgid "cloud.remove_pair_question"
+msgstr ""
+
+msgid "cloud.remove_pair_text"
+msgstr ""
+
+msgid "cloud.rsync_exit_code"
+msgstr ""
+
+msgid "cloud.rsync_looking"
+msgstr ""
+
+msgid "cloud.rsync_missing"
+msgstr ""
+
+msgid "cloud.sync_cancelled"
+msgstr ""
+
+msgid "cloud.sync_running"
+msgstr ""
+
+msgid "cloud.synced"
+msgstr ""
+
+msgid "cloud.syncing"
+msgstr ""
+
+msgid "cloud.upload"
 msgstr ""
 
 msgid "cmd.alt"
@@ -432,6 +540,9 @@ msgstr ""
 msgid "cmd.new_shell_tab"
 msgstr ""
 
+msgid "cmd.new_sync_pair"
+msgstr ""
+
 msgid "cmd.new_tag"
 msgstr ""
 
@@ -571,6 +682,9 @@ msgid "cmd.split_view"
 msgstr ""
 
 msgid "cmd.status_bar"
+msgstr ""
+
+msgid "cmd.sync_now"
 msgstr ""
 
 msgid "cmd.tab_1"
@@ -2648,6 +2762,30 @@ msgid "prefs.rows_per_mouse_wheel"
 msgstr ""
 
 msgid "prefs.rows_suffix"
+msgstr ""
+
+msgid "prefs.rsync"
+msgstr ""
+
+msgid "prefs.rsync_get_linux"
+msgstr ""
+
+msgid "prefs.rsync_get_windows"
+msgstr ""
+
+msgid "prefs.rsync_no_pairs"
+msgstr ""
+
+msgid "prefs.rsync_pairs"
+msgstr ""
+
+msgid "prefs.rsync_program"
+msgstr ""
+
+msgid "prefs.rsync_program_help"
+msgstr ""
+
+msgid "prefs.rsync_program_placeholder"
 msgstr ""
 
 msgid "prefs.saved"

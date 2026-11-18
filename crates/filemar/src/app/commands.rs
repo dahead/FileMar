@@ -151,6 +151,18 @@ impl Root {
             Cmd::Settings => self.open_settings(Page::General, window, cx),
             Cmd::EditCustomCommands => self.open_settings(Page::Commands, window, cx),
             Cmd::CloudSettings => self.open_settings(Page::Cloud, window, cx),
+            Cmd::NewSyncPair => {
+                let local = self
+                    .selected_single_folder(cx)
+                    .or_else(|| self.active_list().map(|l| l.read(cx).folder().to_path_buf()));
+                let local = local.filter(|l| !filemar_core::virtual_folder::is_virtual(l));
+                self.open_sync_pair(None, local, window, cx);
+            }
+            Cmd::SyncNow => {
+                if let Some(id) = self.shown_sync_pair(cx) {
+                    self.sync_pair_now(&id, cx);
+                }
+            }
             Cmd::KeyboardShortcuts => self.open_settings(Page::Shortcuts, window, cx),
             Cmd::About => self.open_settings(Page::About, window, cx),
             Cmd::CheckForUpdates => {

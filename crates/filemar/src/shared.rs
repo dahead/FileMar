@@ -91,6 +91,8 @@ impl Shared {
         // The first start names Finder's color tags in the UI language; they are saved with the next change.
         settings.tags.get_or_insert_with(filemar_core::tags::defaults);
         let update = crate::update::Updater::new(platform, &settings);
+        let network = crate::network::NetworkMonitor::start(platform, repaint);
+        network.set_pair_folders(pair_folders(&settings));
         Self {
             platform,
             settings,
@@ -107,7 +109,7 @@ impl Shared {
             system_language,
             config_dir: config_dir.clone(),
             update,
-            network: crate::network::NetworkMonitor::start(platform, repaint),
+            network,
             tag_index: crate::tag_index::TagIndexService::start(config_dir, platform.path_case()),
             settings_notice: None,
             places: Default::default(),
@@ -140,6 +142,7 @@ impl Shared {
     /// Saves the settings in the background; call `cx.refresh_windows()` afterwards so every window follows.
     pub fn save_settings(&mut self) {
         apply_global(&self.settings, &self.system_language);
+        self.network.set_pair_folders(pair_folders(&self.settings));
         self.update.configure(&self.settings);
         self.settings_saver.send(self.settings.clone());
         self.settings_version += 1;
@@ -203,6 +206,12 @@ pub fn repaint_waker(cx: &mut App) -> Repaint {
     Arc::new(move || {
         let _ = tx.unbounded_send(());
     })
+}
+
+/// The rsync pairs' local folders (the network monitor tells which are missing).
+fn pair_folders(settings: &Settings) -> Vec<PathBuf> {
+    let pairs = &settings.cloud.rsync.pairs;
+    pairs.iter().filter(|p| !p.local.is_empty()).map(|p| PathBuf::from(&p.local)).collect()
 }
 
 /// Settings that live in process-wide state: the UI language and the keymap.

@@ -50,6 +50,11 @@ pub enum SideAction {
     ConnectServer(String, String),
     /// Forget a remembered server (its address).
     ForgetServer(String),
+    /// rsync pairs (by id): run, edit, remove (asks first); a new one.
+    SyncPair(String),
+    EditPair(String),
+    RemovePair(String),
+    NewPair,
 }
 
 /// A section of the pane (order and visibility are settings).
@@ -87,7 +92,7 @@ pub struct Row {
     /// The kind of place, which picks the icon (`None`: a plain folder or a file).
     pub place: Option<PlaceIcon>,
     /// A cloud folder or rsync pair: provider, account.
-    pub cloud: Option<CloudTag>,
+    pub cloud: Option<Box<CloudTag>>,
 }
 
 /// A header or a row of the pane.
@@ -98,7 +103,7 @@ pub enum Entry {
 }
 
 /// See [`Sidebar::built`].
-type BuiltFrom = (u64, bool, u64, u64);
+type BuiltFrom = (u64, bool, u64, u64, u64);
 
 /// What the pane's rows are built from besides the settings.
 #[derive(Clone, Copy)]
@@ -107,6 +112,8 @@ pub struct Sources<'a> {
     pub locations: Option<&'a [Location]>,
     pub net: &'a std::sync::Arc<crate::network::NetSnapshot>,
     pub case: PathCase,
+    /// The rsync pairs' last runs (session).
+    pub runs: &'a std::collections::BTreeMap<String, filemar_core::cloud::SyncRun>,
 }
 
 #[derive(Default)]
@@ -115,7 +122,7 @@ pub struct Sidebar {
     /// Keyboard focus (F6): index of the highlighted row among the visible rows.
     pub focus: Option<usize>,
     /// What the entries were built from: settings version, whether the locations were known, the network
-    /// snapshot's version and the tree's version.
+    /// snapshot's version, the tree's version and the rsync pairs' state (`sync::version`).
     built: Option<BuiltFrom>,
     pub entries: Vec<Entry>,
     /// The pane's width is being dragged.
@@ -131,8 +138,8 @@ pub struct Sidebar {
 impl Sidebar {
     /// Rebuilds the entries when the settings, the locations or the network changed.
     pub fn sync(&mut self, settings: &Settings, version: u64, sources: &Sources) {
-        let Sources { locations, net, case } = *sources;
-        let key = (version, locations.is_some(), net.version, self.tree.version);
+        let Sources { locations, net, case, .. } = *sources;
+        let key = (version, locations.is_some(), net.version, self.tree.version, crate::sync::version());
         if self.built == Some(key) {
             return;
         }
@@ -148,7 +155,9 @@ impl Sidebar {
                 (Section::Favorites, ..) => favorite_rows(settings, case),
                 (Section::Tags, ..) => tag_rows(settings),
                 (Section::Cloud, Some(locations), Some(group)) => {
-                    cloud::arrange(location_rows(section, group, locations, net), settings, home.as_deref())
+                    let mut rows = location_rows(section, group, locations, net);
+                    rows.extend(cloud::pair_rows(settings, sources));
+                    cloud::arrange(rows, settings, home.as_deref())
                 }
                 (Section::Network, Some(locations), Some(group)) => {
                     let mut rows = location_rows(section, group, locations, net);
@@ -334,7 +343,7 @@ fn location_rows(
             }),
             cloud: match (l.kind, &l.cloud) {
                 (LocationKind::Cloud(provider), Some(id)) => {
-                    Some(CloudTag { provider, id: id.clone(), account: l.remote.clone() })
+                    Some(Box::new(CloudTag { provider, id: id.clone(), account: l.remote.clone(), pair: None }))
                 }
                 _ => None,
             },
@@ -365,8 +374,13 @@ mod tests {
         };
         let mut side = Sidebar::default();
         let net = Default::default();
-        let sources =
-            super::Sources { locations: Some(&[]), net: &net, case: filemar_core::paths::PathCase::Sensitive };
+        let runs = Default::default();
+        let sources = super::Sources {
+            locations: Some(&[]),
+            net: &net,
+            case: filemar_core::paths::PathCase::Sensitive,
+            runs: &runs,
+        };
         side.sync(&settings, 0, &sources);
         // A favorite folder and a favorite file, and "This PC" and the trash leading the drives.
         assert_eq!(side.visible_rows().count(), 4);
@@ -380,8 +394,13 @@ mod tests {
         let settings = Settings { favorites: vec![Favorite::new("/a", false)], ..Default::default() };
         let mut side = Sidebar::default();
         let net = Default::default();
-        let sources =
-            super::Sources { locations: Some(&[]), net: &net, case: filemar_core::paths::PathCase::Sensitive };
+        let runs = Default::default();
+        let sources = super::Sources {
+            locations: Some(&[]),
+            net: &net,
+            case: filemar_core::paths::PathCase::Sensitive,
+            runs: &runs,
+        };
         side.sync(&settings, 0, &sources);
         side.move_focus(Some(5), false);
         assert_eq!(side.focus, Some(2));

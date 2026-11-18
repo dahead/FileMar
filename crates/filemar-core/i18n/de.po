@@ -189,14 +189,80 @@ msgstr "Die Zwischenablage konnte nicht gelesen werden: {}"
 msgid "clipboard.there_no_files_clipboard"
 msgstr "In der Zwischenablage befinden sich keine Dateien"
 
+msgid "cloud.add_pair"
+msgstr "Sync-Paar hinzufügen"
+
+msgid "cloud.browse"
+msgstr "Durchsuchen …"
+
+msgid "cloud.delete_on_target"
+msgstr "Am Ziel löschen, was an der Quelle fehlt (--delete)"
+
+msgid "cloud.delete_warning"
+msgstr "Dateien und Ordner am Ziel, die an der Quelle fehlen, werden endgültig gelöscht. Prüfen Sie es vorher mit der Vorschau."
+
+msgid "cloud.direction"
+msgstr "Richtung"
+
+msgid "cloud.download"
+msgstr "Herunterladen (entfernt → lokal)"
+
+msgid "cloud.edit"
+msgstr "Bearbeiten"
+
+msgid "cloud.edit_pair"
+msgstr "Sync-Paar bearbeiten …"
+
+msgid "cloud.edit_pair_title"
+msgstr "Sync-Paar bearbeiten"
+
+msgid "cloud.excludes"
+msgstr "Auslassen (Muster, durch Semikolons getrennt)"
+
 msgid "cloud.hide_in_pane"
 msgstr "Im Navigationsbereich ausblenden"
+
+msgid "cloud.last_sync_failed"
+msgstr "Letzte Synchronisierung {} fehlgeschlagen: {}"
+
+msgid "cloud.last_sync_ok"
+msgstr "Zuletzt synchronisiert {}"
+
+msgid "cloud.local_folder"
+msgstr "Lokaler Ordner"
+
+msgid "cloud.local_folder_missing"
+msgstr "Der lokale Ordner ist nicht vorhanden."
+
+msgid "cloud.needs_ssh_key"
+msgstr "{} hat die Anmeldung abgelehnt. filemar fragt nach keinem Passwort: Richten Sie einen SSH-Schlüssel für diesen Server ein (ssh-copy-id) und versuchen Sie es erneut."
+
+msgid "cloud.never_synced"
+msgstr "Noch nicht synchronisiert"
+
+msgid "cloud.new_pair_title"
+msgstr "Neues Sync-Paar"
+
+msgid "cloud.pair_name"
+msgstr "Name"
+
+msgid "cloud.pair_name_placeholder"
+msgstr "Webseite"
 
 msgid "cloud.pair_needs_local"
 msgstr "Wählen Sie den lokalen Ordner."
 
 msgid "cloud.pair_needs_remote"
 msgstr "Geben Sie den entfernten Ordner ein, z. B. user@host:/pfad."
+
+msgid "cloud.preview"
+msgstr "Vorschau"
+
+msgid "cloud.preview_counts"
+msgstr "Zu sendende Dateien: {} · am Ziel zu löschende Einträge: {}"
+
+msgid "cloud.preview_running"
+msgstr "Beide Seiten werden verglichen …"
 
 msgid "cloud.provider_box"
 msgstr "Box"
@@ -227,6 +293,48 @@ msgstr "rsync-Sync-Paare"
 
 msgid "cloud.refresh"
 msgstr "Aktualisieren"
+
+msgid "cloud.remote_folder"
+msgstr "Entfernter Ordner (user@host:/pfad oder ein lokaler Ordner)"
+
+msgid "cloud.remove"
+msgstr "Entfernen"
+
+msgid "cloud.remove_pair"
+msgstr "Sync-Paar entfernen …"
+
+msgid "cloud.remove_pair_button"
+msgstr "Entfernen"
+
+msgid "cloud.remove_pair_question"
+msgstr "Sync-Paar „{}“ entfernen?"
+
+msgid "cloud.remove_pair_text"
+msgstr "Nur das Paar wird entfernt; die Dateien auf beiden Seiten bleiben, wie sie sind."
+
+msgid "cloud.rsync_exit_code"
+msgstr "rsync wurde mit Fehler {} beendet."
+
+msgid "cloud.rsync_looking"
+msgstr "rsync wird gesucht …"
+
+msgid "cloud.rsync_missing"
+msgstr "rsync wurde nicht gefunden."
+
+msgid "cloud.sync_cancelled"
+msgstr "Abgebrochen"
+
+msgid "cloud.sync_running"
+msgstr "Wird gerade synchronisiert …"
+
+msgid "cloud.synced"
+msgstr "„{}“ synchronisiert"
+
+msgid "cloud.syncing"
+msgstr "„{}“ wird synchronisiert"
+
+msgid "cloud.upload"
+msgstr "Hochladen (lokal → entfernt)"
 
 msgid "cmd.alt"
 msgstr "Alt"
@@ -432,6 +540,9 @@ msgstr "Neue Shell"
 msgid "cmd.new_shell_tab"
 msgstr "Neuer Shell-Tab"
 
+msgid "cmd.new_sync_pair"
+msgstr "Neues Sync-Paar …"
+
 msgid "cmd.new_tag"
 msgstr "Neuer Tag…"
 
@@ -572,6 +683,9 @@ msgstr "Geteilte Ansicht"
 
 msgid "cmd.status_bar"
 msgstr "Statusleiste"
+
+msgid "cmd.sync_now"
+msgstr "Jetzt synchronisieren"
 
 msgid "cmd.tab_1"
 msgstr "Tab 1"
@@ -2649,6 +2763,30 @@ msgstr "Zeilen pro Mausrad-Raste"
 
 msgid "prefs.rows_suffix"
 msgstr " Zeilen"
+
+msgid "prefs.rsync"
+msgstr "rsync"
+
+msgid "prefs.rsync_get_linux"
+msgstr "Installieren Sie es mit der Paketverwaltung Ihrer Distribution (Paket rsync)."
+
+msgid "prefs.rsync_get_windows"
+msgstr "Installieren Sie cwRsync (itefix.net/cwrsync) oder rsync aus MSYS2 (pacman -S rsync); filemar findet beide in ihren üblichen Ordnern, oder geben Sie den Pfad von rsync.exe ein."
+
+msgid "prefs.rsync_no_pairs"
+msgstr "Noch keine Sync-Paare. Ein Paar kopiert einen lokalen Ordner mit rsync auf einen Server (oder zurück)."
+
+msgid "prefs.rsync_pairs"
+msgstr "Sync-Paare"
+
+msgid "prefs.rsync_program"
+msgstr "rsync-Programm"
+
+msgid "prefs.rsync_program_help"
+msgstr "Leer: filemar sucht rsync selbst."
+
+msgid "prefs.rsync_program_placeholder"
+msgstr "Automatisch gefunden"
 
 msgid "prefs.saved"
 msgstr "Gespeichert unter {}"

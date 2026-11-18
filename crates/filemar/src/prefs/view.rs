@@ -194,7 +194,10 @@ impl SettingsDialog {
                 files::shell(r, s, cx);
                 super::custom_shells::rows(self, r, s, window, cx);
             }
-            Page::Cloud => super::cloud::rows(r, s, cx),
+            Page::Cloud => {
+                super::cloud::rows(r, s, cx);
+                super::cloud_rsync::rows(self, r, s, window, cx);
+            }
             Page::Windows => pages::windows(r, s, cx),
             Page::Shortcuts => shortcuts::rows(self, r, s, window, cx),
             Page::Updates => updates::rows(r, s, self.update_host.clone(), self, window, cx),

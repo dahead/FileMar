@@ -153,6 +153,8 @@ pub enum Icon {
     Trash,
     /// Any other job (archives, links, new items, renames, attributes): a sheet.
     Other,
+    /// An rsync run: two arrows chasing each other.
+    Sync,
     Done,
     Warning,
     Pause,
@@ -194,6 +196,12 @@ impl Icon {
             Icon::Other => {
                 pen.outline(&[(-4.0, -6.0), (1.5, -6.0), (4.5, -3.0), (4.5, 6.0), (-4.0, 6.0)]);
                 pen.polyline(&[(1.5, -6.0), (1.5, -3.0), (4.5, -3.0)]);
+            }
+            Icon::Sync => {
+                pen.polyline(&[(-5.5, -1.0), (-4.0, -5.0), (4.0, -5.0)]);
+                pen.polyline(&[(2.0, -7.0), (4.5, -5.0), (2.0, -3.0)]);
+                pen.polyline(&[(5.5, 1.0), (4.0, 5.0), (-4.0, 5.0)]);
+                pen.polyline(&[(-2.0, 7.0), (-4.5, 5.0), (-2.0, 3.0)]);
             }
             Icon::Done => pen.polyline(&[(-5.0, 0.5), (-1.8, 3.5), (5.0, -3.5)]),
             Icon::Warning => {

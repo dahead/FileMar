@@ -189,14 +189,80 @@ msgstr "Could not read the clipboard: {}"
 msgid "clipboard.there_no_files_clipboard"
 msgstr "There are no files on the clipboard"
 
+msgid "cloud.add_pair"
+msgstr "Add sync pair"
+
+msgid "cloud.browse"
+msgstr "Browse …"
+
+msgid "cloud.delete_on_target"
+msgstr "Delete on the target what is gone on the source (--delete)"
+
+msgid "cloud.delete_warning"
+msgstr "Files and folders on the target that are not on the source are deleted for good. Check with Preview first."
+
+msgid "cloud.direction"
+msgstr "Direction"
+
+msgid "cloud.download"
+msgstr "Download (remote → local)"
+
+msgid "cloud.edit"
+msgstr "Edit"
+
+msgid "cloud.edit_pair"
+msgstr "Edit sync pair …"
+
+msgid "cloud.edit_pair_title"
+msgstr "Edit sync pair"
+
+msgid "cloud.excludes"
+msgstr "Leave out (patterns, separated by semicolons)"
+
 msgid "cloud.hide_in_pane"
 msgstr "Hide in navigation pane"
+
+msgid "cloud.last_sync_failed"
+msgstr "Last sync {} failed: {}"
+
+msgid "cloud.last_sync_ok"
+msgstr "Last synced {}"
+
+msgid "cloud.local_folder"
+msgstr "Local folder"
+
+msgid "cloud.local_folder_missing"
+msgstr "The local folder is not there."
+
+msgid "cloud.needs_ssh_key"
+msgstr "{} refused the login. filemar asks for no password: set up an SSH key for this server (ssh-copy-id) and try again."
+
+msgid "cloud.never_synced"
+msgstr "Not synced yet"
+
+msgid "cloud.new_pair_title"
+msgstr "New sync pair"
+
+msgid "cloud.pair_name"
+msgstr "Name"
+
+msgid "cloud.pair_name_placeholder"
+msgstr "Website"
 
 msgid "cloud.pair_needs_local"
 msgstr "Choose the local folder."
 
 msgid "cloud.pair_needs_remote"
 msgstr "Enter the remote folder, e.g. user@host:/path."
+
+msgid "cloud.preview"
+msgstr "Preview"
+
+msgid "cloud.preview_counts"
+msgstr "Files to send: {} · items to delete on the target: {}"
+
+msgid "cloud.preview_running"
+msgstr "Comparing the two sides …"
 
 msgid "cloud.provider_box"
 msgstr "Box"
@@ -227,6 +293,48 @@ msgstr "rsync sync pairs"
 
 msgid "cloud.refresh"
 msgstr "Refresh"
+
+msgid "cloud.remote_folder"
+msgstr "Remote folder (user@host:/path or a local folder)"
+
+msgid "cloud.remove"
+msgstr "Remove"
+
+msgid "cloud.remove_pair"
+msgstr "Remove sync pair …"
+
+msgid "cloud.remove_pair_button"
+msgstr "Remove"
+
+msgid "cloud.remove_pair_question"
+msgstr "Remove the sync pair “{}”?"
+
+msgid "cloud.remove_pair_text"
+msgstr "Only the pair is removed; the files on both sides stay as they are."
+
+msgid "cloud.rsync_exit_code"
+msgstr "rsync ended with error {}."
+
+msgid "cloud.rsync_looking"
+msgstr "Looking for rsync …"
+
+msgid "cloud.rsync_missing"
+msgstr "rsync was not found."
+
+msgid "cloud.sync_cancelled"
+msgstr "Cancelled"
+
+msgid "cloud.sync_running"
+msgstr "Syncing now …"
+
+msgid "cloud.synced"
+msgstr "Synced “{}”"
+
+msgid "cloud.syncing"
+msgstr "Syncing “{}”"
+
+msgid "cloud.upload"
+msgstr "Upload (local → remote)"
 
 msgid "cmd.alt"
 msgstr "Alt"
@@ -432,6 +540,9 @@ msgstr "New shell"
 msgid "cmd.new_shell_tab"
 msgstr "New shell tab"
 
+msgid "cmd.new_sync_pair"
+msgstr "New sync pair …"
+
 msgid "cmd.new_tag"
 msgstr "New tag…"
 
@@ -572,6 +683,9 @@ msgstr "Split view"
 
 msgid "cmd.status_bar"
 msgstr "Status bar"
+
+msgid "cmd.sync_now"
+msgstr "Sync now"
 
 msgid "cmd.tab_1"
 msgstr "Tab 1"
@@ -2649,6 +2763,30 @@ msgstr "Rows per mouse wheel notch"
 
 msgid "prefs.rows_suffix"
 msgstr " rows"
+
+msgid "prefs.rsync"
+msgstr "rsync"
+
+msgid "prefs.rsync_get_linux"
+msgstr "Install it with your distribution's package manager (package rsync)."
+
+msgid "prefs.rsync_get_windows"
+msgstr "Install cwRsync (itefix.net/cwrsync) or MSYS2's rsync (pacman -S rsync); filemar finds both in their usual folders, or enter the path of rsync.exe."
+
+msgid "prefs.rsync_no_pairs"
+msgstr "No sync pairs yet. A pair copies a local folder to a server (or back) with rsync."
+
+msgid "prefs.rsync_pairs"
+msgstr "Sync pairs"
+
+msgid "prefs.rsync_program"
+msgstr "rsync program"
+
+msgid "prefs.rsync_program_help"
+msgstr "Empty: filemar looks for rsync itself."
+
+msgid "prefs.rsync_program_placeholder"
+msgstr "Found automatically"
 
 msgid "prefs.saved"
 msgstr "Saved to {}"

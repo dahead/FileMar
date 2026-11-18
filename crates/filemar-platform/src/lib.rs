@@ -19,6 +19,7 @@ pub mod image_util;
 pub mod instance;
 pub mod peers;
 pub mod preview_host;
+mod programs;
 pub mod pty;
 mod socket_serve;
 pub mod temp;
@@ -199,6 +200,14 @@ pub trait Platform: Send + Sync {
     /// Runs a command-line tool in `dir` without a window and returns its standard output (blocking: workers only).
     /// Fails when the program cannot start or exits with an error.
     fn run_capture(&self, program: &str, args: &[&str], dir: &Path) -> io::Result<Vec<u8>>;
+    /// A command-line program (`rsync`) in the `PATH` or, on Windows, where its usual builds install it.
+    fn find_program(&self, name: &str) -> Option<PathBuf>;
+    /// Makes `command` start without a console window (Windows); nothing elsewhere.
+    fn hide_console(&self, _command: &mut std::process::Command) {}
+    /// How the rsync build at `program` writes local paths (Cygwin's `/cygdrive/c/…`, MSYS2's `/c/…` on Windows).
+    fn rsync_path_style(&self, _program: &Path) -> filemar_core::cloud::rsync::PathStyle {
+        filemar_core::cloud::rsync::PathStyle::Native
+    }
     /// Owner, permissions, version resource and signature of `path` (blocking: call from a worker).
     fn file_details(&self, path: &Path) -> FileDetails;
     /// Sets the Unix permission bits of `path` (where [`FileDetails::mode`] is known).

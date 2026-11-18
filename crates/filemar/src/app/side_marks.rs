@@ -1,0 +1,83 @@
+//! Small marks on navigation pane icons and the cloud rows' tooltips: an unreachable network location (red cross),
+//! an rsync pair that runs (sync arrows in the accent color) or whose last run failed (amber "!").
+
+use crate::sidebar::{CloudTag, Row};
+use crate::theme::Palette;
+use filemar_core::cloud::CloudProvider;
+use filemar_core::i18n::t;
+use gpui::{AnyElement, IntoElement, ParentElement as _, Styled as _, div, px};
+
+/// The red cross of a network location that did not answer.
+pub fn unreachable() -> impl IntoElement {
+    let red = gpui::rgb(0xC42B1C);
+    div().absolute().right(px(-2.5)).bottom(px(-2.5)).size(px(9.0)).rounded_full().bg(red).child(
+        crate::widgets::pen::icon(9.0, gpui::white(), |p| {
+            p.width = 1.2;
+            p.line((-2.0, -2.0), (2.0, 2.0));
+            p.line((-2.0, 2.0), (2.0, -2.0));
+        }),
+    )
+}
+
+/// An rsync pair's mark: running, or its last run failed.
+pub fn pair_mark(row: &Row, p: &Palette) -> Option<AnyElement> {
+    let state = row.cloud.as_ref()?.pair.as_ref()?;
+    let dot = |color| div().absolute().right(px(-2.5)).bottom(px(-2.5)).size(px(9.0)).rounded_full().bg(color);
+    if state.busy {
+        let mark = crate::widgets::pen::icon(9.0, gpui::white(), |p| {
+            p.width = 1.1;
+            p.polyline(&[(-2.5, 0.5), (-1.5, -2.0), (2.5, -2.0)]);
+            p.polyline(&[(2.5, -0.5), (1.5, 2.0), (-2.5, 2.0)]);
+        });
+        return Some(dot(p.accent).child(mark).into_any_element());
+    }
+    if state.last.as_ref().is_some_and(|r| !r.ok) {
+        let amber = crate::widgets::controls::warn_color(p);
+        let mark = crate::widgets::pen::icon(9.0, gpui::black(), |p| {
+            p.width = 1.3;
+            p.line((0.0, -2.5), (0.0, 0.8));
+            p.fill_circle(0.0, 2.4, 0.7);
+        });
+        return Some(dot(amber).child(mark).into_any_element());
+    }
+    None
+}
+
+/// The tooltip lines of a cloud row: the provider and account; an rsync pair's two sides, its last run and result.
+pub fn cloud_tip(tip: &mut String, tag: &CloudTag, dim: bool) {
+    tip.push('\n');
+    match &tag.pair {
+        Some(state) => {
+            tip.push_str(&state.sides);
+            if dim {
+                tip.push('\n');
+                tip.push_str(t("cloud.local_folder_missing"));
+            }
+            tip.push('\n');
+            if state.busy {
+                tip.push_str(t("cloud.sync_running"));
+            } else {
+                match &state.last {
+                    None => tip.push_str(t("cloud.never_synced")),
+                    Some(run) => {
+                        let mut when = String::new();
+                        filemar_core::datetime::current().write(run.at, filemar_core::datetime::now(), &mut when);
+                        let line = if run.ok {
+                            filemar_core::tf!("cloud.last_sync_ok", when)
+                        } else {
+                            filemar_core::tf!("cloud.last_sync_failed", when, run.message)
+                        };
+                        tip.push_str(&line);
+                    }
+                }
+            }
+        }
+        None => {
+            tip.push_str(t(tag.provider.title()));
+            if let Some(account) = tag.account.as_ref().filter(|_| tag.provider != CloudProvider::Rsync) {
+                tip.push_str(" – ");
+                tip.push_str(account);
+            }
+        }
+    }
+}

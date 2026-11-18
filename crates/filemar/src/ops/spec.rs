@@ -27,6 +27,8 @@ pub enum JobSpec {
     Restore { ids: Vec<std::ffi::OsString> },
     /// Deletes everything in the trash for good.
     EmptyTrash,
+    /// Runs an rsync sync pair with `program`.
+    Rsync { pair: filemar_core::cloud::SyncPair, program: PathBuf, style: filemar_core::cloud::rsync::PathStyle },
 }
 
 /// The texts of a task's card.
@@ -48,7 +50,7 @@ impl JobSpec {
             }
             JobSpec::Extract { archives, .. } => archives.is_empty(),
             JobSpec::Restore { ids } => ids.is_empty(),
-            JobSpec::EmptyTrash => false,
+            JobSpec::EmptyTrash | JobSpec::Rsync { .. } => false,
         }
     }
 
@@ -87,6 +89,9 @@ impl JobSpec {
             }
             JobSpec::EmptyTrash => {
                 Job::spawn(tr_mark!("common.empty_trash"), move |_, p| super::trash_jobs::empty(platform, p))
+            }
+            JobSpec::Rsync { pair, program, style } => {
+                Job::spawn("rsync", move |c, p| crate::sync::job::run(platform, &program, &pair, style, c, p))
             }
         }
     }
@@ -138,6 +143,22 @@ impl JobSpec {
                 let (running, done) = (tf!("ops.emptying", t(trash)), tf!("ops.emptied", t(trash)));
                 (running, done, String::new(), vec![PathBuf::from(filemar_core::virtual_folder::TRASH)])
             }
+            JobSpec::Rsync { pair, .. } => {
+                let title = pair.title();
+                let (from, to) = match pair.direction {
+                    filemar_core::cloud::Direction::Upload => (&pair.local, &pair.remote),
+                    filemar_core::cloud::Direction::Download => (&pair.remote, &pair.local),
+                };
+                // A download changes the local folder: lists showing it reload.
+                let folders = match pair.direction {
+                    filemar_core::cloud::Direction::Download => vec![PathBuf::from(&pair.local)],
+                    filemar_core::cloud::Direction::Upload if !filemar_core::cloud::rsync::is_remote(&pair.remote) => {
+                        vec![PathBuf::from(&pair.remote)]
+                    }
+                    filemar_core::cloud::Direction::Upload => Vec::new(),
+                };
+                (tf!("cloud.syncing", title), tf!("cloud.synced", title), tf!("ops.from_to", from, to), folders)
+            }
         };
         let mut unique: Vec<PathBuf> = Vec::with_capacity(folders.len());
         for folder in folders {
@@ -152,6 +173,7 @@ impl JobSpec {
             JobSpec::Transfer { kind: OpKind::Trash, .. } | JobSpec::Restore { .. } | JobSpec::EmptyTrash => {
                 Icon::Trash
             }
+            JobSpec::Rsync { .. } => Icon::Sync,
             _ => Icon::Other,
         };
         TaskText { running, done, detail, icon, folders: unique }

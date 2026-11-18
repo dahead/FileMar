@@ -17,6 +17,7 @@ pub mod properties;
 mod props_details;
 mod props_view;
 mod rename_view;
+pub mod sync_pair;
 pub mod tab_sessions;
 pub mod tag_edit;
 mod treemap;
