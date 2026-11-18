@@ -256,9 +256,6 @@ one commit.
 - **ah. Job queue**: copy / move jobs can be sent to a queue, where they run one after another instead of at the same
   time; queued jobs can be reordered, paused and cancelled. A view opened as a tab shows all jobs (running, waiting,
   done); it opens by a click on the jobs in the status bar, by a shortcut and by a menu entry.
-- **o. Consistency audit** (the very last step, after all others; read-only): a table of every command and where it
-  is reachable (menu bar, context menu, command bar, shortcut, palette), the gaps, and functions that seem pointless or badly integrated, each with
-  a suggestion. Shown to the user; the gaps are closed after the user has seen it.
 
 ### Phase 28: SFTP and FTP built in
 
