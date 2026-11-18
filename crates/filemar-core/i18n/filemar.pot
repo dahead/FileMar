@@ -3089,6 +3089,18 @@ msgstr ""
 msgid "props.valid_signed"
 msgstr ""
 
+msgid "remote.folder_link_skipped"
+msgstr ""
+
+msgid "remote.item_not_found"
+msgstr ""
+
+msgid "remote.no_trash"
+msgstr ""
+
+msgid "remote.target_exists"
+msgstr ""
+
 msgid "rename.apply_to"
 msgstr ""
 

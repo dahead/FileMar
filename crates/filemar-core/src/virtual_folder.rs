@@ -72,9 +72,12 @@ pub fn is_virtual(path: &Path) -> bool {
         || tag_name(path).is_some()
 }
 
-/// The folder "Up" leads to: the parent folder; from a share its server's share list; from a drive root or the
+/// The folder "Up" leads to: the parent folder (on a server up to its root); from a share its server's share list; from a drive root or the
 /// file system root "This PC" (with `drives_in_this_pc`); none from "This PC" itself or a share list.
 pub fn parent(path: &Path, drives_in_this_pc: bool) -> Option<std::path::PathBuf> {
+    if crate::remote::is_remote(path) {
+        return crate::remote::RemotePath::parse(path)?.parent().map(|p| p.to_path());
+    }
     if is_virtual(path) {
         return None;
     }
@@ -141,6 +144,12 @@ mod tests {
     #[test]
     fn the_trash_is_virtual_without_parent() {
         assert_eq!(parent(Path::new(TRASH), true), None);
+    }
+
+    #[test]
+    fn a_server_folder_goes_up_to_the_server_root() {
+        assert_eq!(parent(Path::new("sftp://h/a"), true), Some(PathBuf::from("sftp://h/")));
+        assert_eq!(parent(Path::new("sftp://h/"), true), None);
     }
 
     #[test]

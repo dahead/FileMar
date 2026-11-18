@@ -3089,6 +3089,18 @@ msgstr "Gültig"
 msgid "props.valid_signed"
 msgstr "Gültig – signiert von {}"
 
+msgid "remote.folder_link_skipped"
+msgstr "Eine Verknüpfung auf einen Ordner wird nicht zu oder von einem Server kopiert"
+
+msgid "remote.item_not_found"
+msgstr "Das Element existiert nicht"
+
+msgid "remote.no_trash"
+msgstr "Server haben keinen Papierkorb: Element stattdessen löschen"
+
+msgid "remote.target_exists"
+msgstr "Im Zielordner gibt es bereits ein Element mit diesem Namen"
+
 msgid "rename.apply_to"
 msgstr "Anwenden auf"
 

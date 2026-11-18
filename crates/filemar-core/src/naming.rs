@@ -41,6 +41,19 @@ pub fn unique_name(dir: &Path, name: impl AsRef<OsStr>, is_dir: bool, suffix: &s
     (2u32..).map(|n| join(&format!(" ({n})"))).find(|p| !exists(p)).expect("an unused name exists")
 }
 
+/// [`unique_name`] for a folder that is not on this computer (a server): `exists` tells whether a name is taken.
+pub fn free_name(name: &str, is_dir: bool, suffix: &str, mut exists: impl FnMut(&str) -> bool) -> String {
+    if suffix.is_empty() && !exists(name) {
+        return name.to_owned();
+    }
+    let (stem, ext) = split_name(name, is_dir);
+    let first = format!("{stem}{suffix}{ext}");
+    if !suffix.is_empty() && !exists(&first) {
+        return first;
+    }
+    (2u32..).map(|n| format!("{stem}{suffix} ({n}){ext}")).find(|n| !exists(n)).expect("an unused name exists")
+}
+
 /// [`split_name`] for an OS name: split at its last ASCII dot, which is a dot whatever the rest of the name is.
 fn split_os_name(name: &OsStr, is_dir: bool) -> (&OsStr, &OsStr) {
     let bytes = name.as_encoded_bytes();

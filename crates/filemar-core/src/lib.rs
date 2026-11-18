@@ -26,6 +26,7 @@ pub mod media;
 pub mod naming;
 pub mod paths;
 pub mod places;
+pub mod remote;
 pub mod rename;
 pub mod scape;
 pub mod search;

@@ -3089,6 +3089,18 @@ msgstr "Valid"
 msgid "props.valid_signed"
 msgstr "Valid – signed by {}"
 
+msgid "remote.folder_link_skipped"
+msgstr "A link to a folder is not copied to or from a server"
+
+msgid "remote.item_not_found"
+msgstr "The item does not exist"
+
+msgid "remote.no_trash"
+msgstr "Servers have no trash: delete the item instead"
+
+msgid "remote.target_exists"
+msgstr "An item with this name already exists in the target folder"
+
 msgid "rename.apply_to"
 msgstr "Apply to"
 

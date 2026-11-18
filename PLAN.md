@@ -280,6 +280,21 @@ Afterwards "Connect to server" offers SFTP and FTP on both systems and the GVfs 
   connected, "Reconnect" / "Disconnect"), Properties of remote items (permissions, owner); all through the command
   registry on both systems.
 
+Decided (user, 2026-11-18): no system keyring; a password is kept in memory while filemar runs (reconnecting after
+an idle close) and never written to disk. Steps (one commit each):
+
+- **a.** Core `remote`: paths (`sftp://user@host:port/path`, `ftp://`, `ftps://`), `RemoteFs` / `RemoteHub`, copy,
+  move and delete with a server involved (`remote::transfer`, tested against a server in memory). Done.
+- **b.** Crate `filemar-remote`: SFTP (`russh`, `russh-sftp`), FTP / FTPS (`suppaftp`, rustls), SSH agent through the
+  platform, `~/.ssh/config`, known hosts, the connection pool (shared, closed when idle).
+- **c.** The app: remote folders in the list (loader, cache, refresh), address bar, tabs, history, session; local-only
+  features (watcher, folder sizes, thumbnails, tags, terminal, search, compare) stay off there.
+- **d.** File operations: copy / move / delete jobs, rename, new folder, drag & drop, clipboard; open, preview and
+  "Open with" on a temporary copy, a saved change uploaded after asking.
+- **e.** UI: "Connect to server" with SFTP / FTP / FTPS on both systems (password and host key prompts), remembered
+  servers in Network (dimmed, Reconnect / Disconnect), Properties of remote items; GVfs for sftp / ftp removed.
+- **f.** Docs, status; phase done.
+
 ### Backlog (ideas without a phase yet)
 
 - [ ] Compare folders recursively in the two-list comparison (left out when comparing was improved, the costliest part): a
