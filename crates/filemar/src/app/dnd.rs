@@ -20,6 +20,11 @@ impl Root {
         if inside || self.fops.drag_out_tried == key {
             return;
         }
+        // Items on a server stay inside filemar: other programs could not read their paths.
+        if drag.paths.iter().any(|p| filemar_core::remote::is_remote(p)) {
+            self.fops.drag_out_tried = key;
+            return;
+        }
         // ZIP items leave as their extracted copies, once these are ready (copy only).
         let (paths, allowed) = match drag.prepared.as_ref().map(|p| p.get()) {
             None => (drag.paths.to_vec(), DropEffects::COPY_MOVE),

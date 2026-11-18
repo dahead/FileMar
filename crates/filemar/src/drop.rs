@@ -148,8 +148,9 @@ impl Drag {
         if self.paths.iter().any(|p| case.is_under(folder, p)) {
             return DropEffect::None;
         }
-        // Alt or Ctrl+Shift links (Explorer); not to items inside an archive.
-        if (keys.alt || (keys.ctrl && keys.shift)) && self.prepared.is_none() {
+        let remote = filemar_core::remote::is_remote(first) || filemar_core::remote::is_remote(folder);
+        // Alt or Ctrl+Shift links (Explorer); not to items inside an archive, nor to or from a server.
+        if (keys.alt || (keys.ctrl && keys.shift)) && self.prepared.is_none() && !remote {
             return DropEffect::Link;
         }
         if self.prepared.is_some() {
@@ -163,7 +164,9 @@ impl Drag {
         match (keys.ctrl, keys.shift) {
             (true, _) => DropEffect::Copy,
             (false, true) => DropEffect::Move,
-            (false, false) if !self.external && self.same_volume(first, folder) => DropEffect::Move,
+            (false, false) if !self.external && (self.same_volume(first, folder) || same_server(first, folder)) => {
+                DropEffect::Move
+            }
             (false, false) => DropEffect::Copy,
         }
     }
@@ -177,6 +180,12 @@ impl Drag {
     fn same_volume(&self, a: &Path, b: &Path) -> bool {
         self.volume(a).is_some_and(|v| self.volume(b) == Some(v))
     }
+}
+
+/// Both paths are on one server (a move there is a rename, like on one volume).
+fn same_server(a: &Path, b: &Path) -> bool {
+    use filemar_core::remote::RemotePath;
+    matches!((RemotePath::parse(a), RemotePath::parse(b)), (Some(a), Some(b)) if a.server == b.server)
 }
 
 fn keys(window: &Window) -> DragKeys {

@@ -52,6 +52,10 @@ impl Root {
             (false, None) => tf!("clipboard.copied", what),
         };
         self.show_message(message, false, cx);
+        if paths.iter().any(|p| filemar_core::remote::is_remote(p)) {
+            super::remote_clip::put(paths, cut, cx);
+            return;
+        }
         let platform = Shared::get(cx).platform;
         let (tx, rx) = futures::channel::oneshot::channel::<String>();
         let _ = std::thread::Builder::new().name("clipboard".into()).spawn(move || {
@@ -87,6 +91,13 @@ impl Root {
         }
         let paste_into = into.is_some();
         let Some(target) = into.or_else(|| Some(list.read(cx).folder().to_path_buf())) else { return };
+        if let Some((paths, cut)) = super::remote_clip::current(cx) {
+            if cut {
+                super::remote_clip::clear(cx);
+            }
+            self.paste_files(ClipboardFiles { paths, cut }, target, cx);
+            return;
+        }
         self.fops.clip_reading = true;
         let platform = Shared::get(cx).platform;
         let (tx, rx) = futures::channel::oneshot::channel();

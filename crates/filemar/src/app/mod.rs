@@ -43,6 +43,8 @@ mod overlay;
 mod palette;
 pub mod parts;
 mod preview;
+mod remote_clip;
+mod remote_edit;
 mod settings_notice;
 mod side_marks;
 mod side_row_menu;

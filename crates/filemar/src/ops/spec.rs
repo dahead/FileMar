@@ -67,7 +67,18 @@ impl JobSpec {
     /// Starts the job on its own thread. `ctx` answers the conflicts of copies and moves.
     pub fn start(self, ctx: OpContext, platform: &'static dyn Platform) -> std::io::Result<Job> {
         match self {
-            JobSpec::Transfer { kind, sources, target } => file_ops::start(OpRequest { kind, sources, target }, ctx),
+            JobSpec::Transfer { kind, sources, target } => {
+                let request = OpRequest { kind, sources, target };
+                if !filemar_core::remote::transfer::involves_server(&request) {
+                    return file_ops::start(request, ctx);
+                }
+                // A server is involved: its own engine, without undo (nothing on a server can be restored).
+                Job::spawn("Remote", move |c, p| {
+                    let hub = filemar_remote::hub();
+                    let outcome = filemar_core::remote::transfer::run(&request, hub, ctx.conflicts.as_ref(), c, p);
+                    filemar_core::file_ops::JobResult { outcome, undo: None }
+                })
+            }
             JobSpec::Compress { sources, target, format, level } => {
                 let files = ctx.files;
                 Job::spawn("Compress", move |c, p| {
@@ -98,7 +109,11 @@ impl JobSpec {
 
     /// The card's texts; `trash` is the platform's name of the trash.
     pub fn text(&self, trash: &'static str) -> TaskText {
-        let parent = |p: &PathBuf| p.parent().map(Path::to_path_buf);
+        // A server path's folder as the lists show it (the server's root is `sftp://host/`).
+        let parent = |p: &PathBuf| match filemar_core::remote::is_remote(p) {
+            true => filemar_core::virtual_folder::parent(p, false),
+            false => p.parent().map(Path::to_path_buf),
+        };
         let (running, done, detail, folders) = match self {
             JobSpec::Transfer { kind, sources, target } => {
                 let (running, done) = transfer_titles(*kind, sources, target.as_deref(), trash);

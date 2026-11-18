@@ -20,6 +20,8 @@ use std::path::PathBuf;
 pub struct OpenWith {
     platform: &'static dyn Platform,
     path: PathBuf,
+    /// For a file on a server: hears saved changes of the opened copy.
+    notify: Option<crate::remote_files::Notify>,
     apps: Option<Vec<AppInfo>>,
     selected: usize,
     /// The list's scroll position: Up / Down keep the selected application in view.
@@ -37,7 +39,12 @@ impl Focusable for OpenWith {
 }
 
 impl OpenWith {
-    pub fn new(platform: &'static dyn Platform, path: PathBuf, cx: &mut Context<Self>) -> Self {
+    pub fn new(
+        platform: &'static dyn Platform,
+        path: PathBuf,
+        notify: Option<crate::remote_files::Notify>,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let (tx, rx) = futures::channel::oneshot::channel();
         let file = path.clone();
         spawn_worker("open-with", move || {
@@ -53,15 +60,17 @@ impl OpenWith {
             });
         });
         let scroll = ScrollHandle::new();
-        OpenWith { platform, path, apps: None, selected: 0, scroll, focus: cx.focus_handle(), _task: task }
+        OpenWith { platform, path, notify, apps: None, selected: 0, scroll, focus: cx.focus_handle(), _task: task }
     }
 
     /// Opens the file with application `index` (on a worker) and closes the dialog.
     fn open(&mut self, index: usize, cx: &mut Context<Self>) {
         let Some(app) = self.apps.as_ref().and_then(|a| a.get(index)).cloned() else { return };
-        let (platform, path) = (self.platform, self.path.clone());
+        let (platform, path, notify) = (self.platform, self.path.clone(), self.notify.clone());
         spawn_worker("open-with", move || {
-            if let Err(e) = platform.open_with(&path, Some(&app), ParentWindow(0)) {
+            let opened = crate::remote_files::open_path(&path, notify.as_ref())
+                .and_then(|local| platform.open_with(&local, Some(&app), ParentWindow(0)));
+            if let Err(e) = opened {
                 crate::notice::error(filemar_core::tf!("openwith.cannot_open", path.display(), app.name, e));
             }
         });

@@ -95,8 +95,14 @@ impl FileList {
     /// errors show in the status bar.
     pub fn open_files(&self, files: Vec<PathBuf>) {
         let (platform, send) = (self.platform, self.sender());
+        // Files on a server open as local copies; saving one offers to upload it again.
+        let notify = self.is_remote().then(|| self.remote_edit_notify());
         let _ = std::thread::Builder::new().name("open".into()).spawn(move || {
-            let files = match crate::archive::materialize(&files) {
+            let copies = match &notify {
+                Some(notify) => files.iter().map(|f| crate::remote_files::open_path(f, Some(notify))).collect(),
+                None => crate::archive::materialize(&files),
+            };
+            let files = match copies {
                 Ok(files) => files,
                 Err(e) => return send(Async::Error(filemar_core::tf!("common.cannot_extract_archive", e))),
             };
@@ -180,6 +186,10 @@ impl FileList {
             } else {
                 tr_mark!("list.new_text_document_txt")
             });
+            if filemar_core::remote::is_remote(&dir) {
+                let created = filemar_core::remote::items::create(filemar_remote::hub(), &dir, name, folder, &[]);
+                return send(remote_created(&dir, name, created));
+            }
             let path = unique_name(&dir, name, folder, "");
             let result = if folder { std::fs::create_dir(&path) } else { std::fs::File::create_new(&path).map(drop) };
             send(created_result(path, result));
@@ -192,6 +202,10 @@ impl FileList {
         let (dir, send) = (self.folder.clone(), self.sender());
         let _ = std::thread::Builder::new().name("create".into()).spawn(move || {
             use std::io::Write as _;
+            if filemar_core::remote::is_remote(&dir) {
+                let created = filemar_core::remote::items::create(filemar_remote::hub(), &dir, name, false, &bytes);
+                return send(remote_created(&dir, name, created));
+            }
             let path = unique_name(&dir, name, false, "");
             let result = std::fs::File::create_new(&path).and_then(|mut f| f.write_all(&bytes));
             send(created_result(path, result));
@@ -338,6 +352,14 @@ impl FileList {
 }
 
 /// The result of making the new item `path`: [`Async::Created`] or the error with the item's name.
+/// [`created_result`] for an item made on a server (named by the free name found there).
+fn remote_created(dir: &std::path::Path, name: &str, created: std::io::Result<PathBuf>) -> Async {
+    match created {
+        Ok(path) => Async::Created(path),
+        Err(e) => created_result(dir.join(name), Err(e)),
+    }
+}
+
 fn created_result(path: PathBuf, result: std::io::Result<()>) -> Async {
     match result {
         Ok(()) => Async::Created(path),

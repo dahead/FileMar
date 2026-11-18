@@ -3098,6 +3098,9 @@ msgstr "Gültig"
 msgid "props.valid_signed"
 msgstr "Gültig – signiert von {}"
 
+msgid "remote.delete_no_trash"
+msgstr "Server haben keinen Papierkorb: Die Elemente werden endgültig gelöscht. Das lässt sich nicht rückgängig machen."
+
 msgid "remote.folder_link_skipped"
 msgstr "Eine Verknüpfung auf einen Ordner wird nicht zu oder von einem Server kopiert"
 
@@ -3113,11 +3116,23 @@ msgstr "Der Server verlangt ein Passwort"
 msgid "remote.no_trash"
 msgstr "Server haben keinen Papierkorb: Element stattdessen löschen"
 
+msgid "remote.not_now"
+msgstr "Nicht jetzt"
+
 msgid "remote.target_exists"
 msgstr "Im Zielordner gibt es bereits ein Element mit diesem Namen"
 
 msgid "remote.unknown_host_key"
 msgstr "Dieser Server ist noch unbekannt: vor dem Verbinden seinen Hostschlüssel prüfen"
+
+msgid "remote.upload"
+msgstr "Hochladen"
+
+msgid "remote.upload_changed"
+msgstr "Geändertes „{}“ hochladen?"
+
+msgid "remote.upload_changed_text"
+msgstr "Die Datei wurde aus {} geöffnet und mit Änderungen gespeichert. Hochladen ersetzt sie auf dem Server."
 
 msgid "remote.wrong_password"
 msgstr "Der Server hat Benutzername oder Passwort nicht akzeptiert"

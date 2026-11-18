@@ -18,7 +18,7 @@ impl Root {
     pub(super) fn open_with_folder(&self, cx: &gpui::App) -> Option<PathBuf> {
         let list = self.active_list()?;
         let list = list.read(cx);
-        if list.is_read_only() {
+        if !list.has_local_items() {
             return None;
         }
         match &list.selected_items()[..] {

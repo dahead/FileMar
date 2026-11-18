@@ -66,6 +66,7 @@ impl Root {
                     cx,
                 );
             }
+            ListEvent::RemoteEdited { local, remote } => self.ask_upload(local.clone(), remote.clone(), window, cx),
             // The drag is GPUI's own (`crate::drop`): rows start it themselves.
             ListEvent::Navigated { .. } | ListEvent::Shown(_) | ListEvent::ContextMenu(_) => {}
         }
@@ -172,6 +173,7 @@ impl Root {
             Cmd::ExtractHere | Cmd::ExtractTo => l.selected_archives() > 0 && !l.is_remote(),
             Cmd::RunAsAdmin => l.selected_count() == 1 && l.selected_folders() == 0 && local,
             // A file, or a folder: the selected one or the shown one.
+            Cmd::OpenWith if !local && !ro => l.selected_count() == 1 && l.selected_folders() == 0,
             Cmd::OpenWith => l.selected_count() <= 1 && !ro,
             // Gray while every column already has its auto width.
             Cmd::SizeColumnsToFit => {

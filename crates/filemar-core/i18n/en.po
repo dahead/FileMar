@@ -3098,6 +3098,9 @@ msgstr "Valid"
 msgid "props.valid_signed"
 msgstr "Valid – signed by {}"
 
+msgid "remote.delete_no_trash"
+msgstr "Servers have no trash: the items are deleted for good. This cannot be undone."
+
 msgid "remote.folder_link_skipped"
 msgstr "A link to a folder is not copied to or from a server"
 
@@ -3113,11 +3116,23 @@ msgstr "The server asks for a password"
 msgid "remote.no_trash"
 msgstr "Servers have no trash: delete the item instead"
 
+msgid "remote.not_now"
+msgstr "Not now"
+
 msgid "remote.target_exists"
 msgstr "An item with this name already exists in the target folder"
 
 msgid "remote.unknown_host_key"
 msgstr "This server is not known yet: check its host key before connecting"
+
+msgid "remote.upload"
+msgstr "Upload"
+
+msgid "remote.upload_changed"
+msgstr "Upload the changed “{}”?"
+
+msgid "remote.upload_changed_text"
+msgstr "The file was opened from {} and saved with changes. Uploading replaces it on the server."
 
 msgid "remote.wrong_password"
 msgstr "The server did not accept the user name or password"

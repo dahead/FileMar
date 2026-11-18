@@ -292,7 +292,8 @@ an idle close) and never written to disk. Steps (one commit each):
   features (watcher, folder sizes, thumbnails, tags, terminal, search, compare) stay off there. Done (also the
   subfolder picker, the command line and the preview through a cached local copy).
 - **d.** File operations: copy / move / delete jobs, rename, new folder, drag & drop, clipboard; open, preview and
-  "Open with" on a temporary copy, a saved change uploaded after asking.
+  "Open with" on a temporary copy, a saved change uploaded after asking. Done (server items on the clipboard as
+  their addresses plus filemar's own list; no drag out to other programs; nothing on a server can be undone).
 - **e.** UI: "Connect to server" with SFTP / FTP / FTPS on both systems (password and host key prompts), remembered
   servers in Network (dimmed, Reconnect / Disconnect), Properties of remote items; GVfs for sftp / ftp removed.
 - **f.** Docs, status; phase done.

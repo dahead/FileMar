@@ -77,7 +77,11 @@ pub fn view(id: u64, pending: &PendingConflict, p: &Palette) -> AnyElement {
         .gap(px(10.0))
         .child(div().truncate().child(sentence))
         .child(sides)
-        .when(c.same_size(), |d| d.child(same_size(id, pending, p)))
+        // Comparing contents reads both files byte by byte: only on this computer.
+        .when(
+            c.same_size() && !filemar_core::remote::is_remote(&c.source) && !filemar_core::remote::is_remote(&c.target),
+            |d| d.child(same_size(id, pending, p)),
+        )
         .child(actions)
         .into_any_element()
 }

@@ -307,7 +307,8 @@ impl Root {
     /// "Open with …" for `file` where the system has no dialog of its own (`!capabilities().open_with_dialog`).
     pub fn open_open_with(&mut self, file: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
         let platform = Shared::get(cx).platform;
-        let dialog = cx.new(|cx| OpenWith::new(platform, file, cx));
+        let notify = self.edit_notify(cx);
+        let dialog = cx.new(|cx| OpenWith::new(platform, file, notify, cx));
         self.show_dialog(
             dialog,
             Kind::Other,

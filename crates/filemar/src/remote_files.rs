@@ -1,6 +1,6 @@
 //! Local copies of files on servers, for what needs a file on this computer: the preview (kept and reused while
-//! the file on the server stays the same) and opening a file (a fresh copy per open, watched for changes,
-//! `app/remote_edit.rs`). They live in filemar's own temporary folder, closed to other users and removed at exit;
+//! the file on the server stays the same) and opening a file (a fresh copy per open, watched for saved changes,
+//! which the window offers to upload: `app/remote_edit.rs`). They live in filemar's own temporary folder, closed to other users and removed at exit;
 //! a copy keeps the file's name, so applications see the right type.
 
 use filemar_core::control::Control;
@@ -56,5 +56,80 @@ fn download(paths: &[PathBuf], folder: &Path) -> io::Result<()> {
     match outcome.errors.first() {
         Some(e) => Err(io::Error::other(format!("{}: {}", e.path.display(), e.message))),
         None => Ok(()),
+    }
+}
+
+/// Hears that the local copy (first path) of a server file (second path) was saved with changes. Called on the
+/// watch thread.
+pub type Notify = std::sync::Arc<dyn Fn(PathBuf, PathBuf) + Send + Sync>;
+
+/// How often the opened copies are checked.
+const POLL: std::time::Duration = std::time::Duration::from_secs(2);
+
+struct Watched {
+    local: PathBuf,
+    remote: PathBuf,
+    /// Size and time of the copy as last uploaded or downloaded.
+    stamp: Option<(u64, std::time::SystemTime)>,
+    /// A change seen at the last check: reported once it has not changed for one more check (editors write in
+    /// several steps).
+    pending: Option<(u64, std::time::SystemTime)>,
+    notify: Notify,
+}
+
+static WATCHED: std::sync::Mutex<Vec<Watched>> = std::sync::Mutex::new(Vec::new());
+
+fn stamp(path: &Path) -> Option<(u64, std::time::SystemTime)> {
+    let meta = std::fs::metadata(path).ok()?;
+    Some((meta.len(), meta.modified().ok()?))
+}
+
+/// The local path to open for `path`: a fresh copy of a server file, watched for saved changes (`notify`), or
+/// `path` itself. Blocking.
+pub fn open_path(path: &Path, notify: Option<&Notify>) -> io::Result<PathBuf> {
+    if !filemar_core::remote::is_remote(path) {
+        return Ok(path.to_path_buf());
+    }
+    let copy = open_copies(&[path.to_path_buf()])?.pop().ok_or(io::ErrorKind::NotFound)?;
+    if let Some(notify) = notify {
+        watch(copy.clone(), path.to_path_buf(), notify.clone());
+    }
+    Ok(copy)
+}
+
+fn watch(local: PathBuf, remote: PathBuf, notify: Notify) {
+    static POLLER: std::sync::Once = std::sync::Once::new();
+    let stamp = stamp(&local);
+    WATCHED.lock().unwrap_or_else(|e| e.into_inner()).push(Watched { local, remote, stamp, pending: None, notify });
+    POLLER.call_once(|| {
+        let _ = std::thread::Builder::new().name("remote-edits".into()).spawn(poll);
+    });
+}
+
+/// Checks the opened copies forever (one thread; nothing to do while none is open).
+fn poll() {
+    loop {
+        std::thread::sleep(POLL);
+        let mut changed = Vec::new();
+        {
+            let mut watched = WATCHED.lock().unwrap_or_else(|e| e.into_inner());
+            // A copy that is gone (filemar's temporary folder is removed at exit) is not watched any more.
+            watched.retain(|w| w.local.exists());
+            for w in watched.iter_mut() {
+                let now = stamp(&w.local);
+                if now == w.stamp {
+                    w.pending = None;
+                } else if now == w.pending {
+                    w.stamp = now;
+                    w.pending = None;
+                    changed.push((w.local.clone(), w.remote.clone(), w.notify.clone()));
+                } else {
+                    w.pending = now;
+                }
+            }
+        }
+        for (local, remote, notify) in changed {
+            notify(local, remote);
+        }
     }
 }

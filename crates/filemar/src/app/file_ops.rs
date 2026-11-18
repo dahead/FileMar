@@ -109,14 +109,19 @@ impl Root {
             !ops.moved.is_empty(),
             ops.has_refused_for(&id),
         );
-        // The folder watcher brings the changes into the lists; search results check on a worker which hits are
-        // gone (results are not watched).
+        // The folder watcher brings the changes into the lists (server folders are read again); search results
+        // check on a worker which hits are gone (results are not watched).
         if finished != self.fops.finished_seen {
             let seen = std::mem::replace(&mut self.fops.finished_seen, finished);
             let changed: Vec<PathBuf> =
                 Operations::get(cx).changed.iter().filter(|(seq, _)| *seq > seen).map(|(_, f)| f.clone()).collect();
             for list in self.all_lists() {
                 list.update(cx, |l, _| l.recheck_results(&changed));
+            }
+            // Servers have no watcher: their changed folders are read again.
+            let remote: Vec<PathBuf> = changed.into_iter().filter(|f| filemar_core::remote::is_remote(f)).collect();
+            if !remote.is_empty() {
+                self.refresh_folders(&remote, cx);
             }
         }
         if has_undo {
@@ -201,7 +206,8 @@ impl Root {
     }
 
     /// Delete: to the trash (undoable). Permanently (Shift+Del): after a confirmation, unless the setting
-    /// "Confirm before deleting permanently" is off.
+    /// "Confirm before deleting permanently" is off. On a server, which has no trash, always permanently and
+    /// always after a confirmation.
     pub(super) fn delete_selected(&mut self, permanent: bool, window: &mut Window, cx: &mut Context<Self>) {
         let Some(list) = self.active_list() else { return };
         let list = list.read(cx);
@@ -212,9 +218,10 @@ impl Root {
         if paths.is_empty() {
             return;
         }
-        if !permanent {
+        let remote = list.is_remote();
+        if !permanent && !remote {
             ops::start(OpKind::Trash, paths, None, &self.id, cx);
-        } else if !Shared::get(cx).settings.confirm_delete_permanently {
+        } else if !Shared::get(cx).settings.confirm_delete_permanently && !remote {
             ops::start(OpKind::Delete, paths, None, &self.id, cx);
         } else {
             let question = match &paths[..] {
@@ -225,7 +232,11 @@ impl Root {
                 _ => filemar_core::tf!("ops.permanently_delete_items", paths.len()),
             };
             let buttons = vec![t("common.delete").into(), t("common.cancel").into()];
-            let text = t("ops.cannot_undone");
+            let text = t(if remote {
+                filemar_core::tr_mark!("remote.delete_no_trash")
+            } else {
+                filemar_core::tr_mark!("ops.cannot_undone")
+            });
             let confirm = cx.new(|cx| Confirm::new(question, text, buttons, cx).dangerous());
             let paths = std::cell::RefCell::new(paths);
             let answer = move |root: &mut Root, answer, _: &mut Window, cx: &mut Context<Root>| {

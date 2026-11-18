@@ -40,10 +40,20 @@ pub(super) enum Async {
     Scape(u64, std::sync::Arc<filemar_core::scape::scan::Tree>),
     /// Tags read for items.
     Tags(super::tags::TagRead),
+    /// The local copy (first) of an opened server file (second) was saved with changes.
+    RemoteEdited(PathBuf, PathBuf),
 }
 
 impl FileList {
     /// Sends `result` to the list from a worker thread.
+    /// Tells the window (through the list) about saved changes of opened server files.
+    pub fn remote_edit_notify(&self) -> crate::remote_files::Notify {
+        let send = std::sync::Mutex::new(self.sender());
+        std::sync::Arc::new(move |local, remote| {
+            (send.lock().unwrap_or_else(|e| e.into_inner()))(Async::RemoteEdited(local, remote));
+        })
+    }
+
     pub(super) fn sender(&self) -> impl Fn(Async) + Send + 'static {
         let (tx, wake) = (self.async_tx.clone(), self.wake.clone());
         move |result| {
@@ -83,8 +93,12 @@ impl FileList {
                     self.refresh(cx);
                     self.reselect = Some(vec![new.clone()]);
                 }
-                cx.emit(ListEvent::Undo(UndoEntry::Rename { folder, pairs: vec![(old.into(), new.into())] }));
+                // Nothing on a server can be undone (the undo steps work on this computer's files).
+                if !filemar_core::remote::is_remote(&folder) {
+                    cx.emit(ListEvent::Undo(UndoEntry::Rename { folder, pairs: vec![(old.into(), new.into())] }));
+                }
             }
+            Async::RemoteEdited(local, remote) => cx.emit(ListEvent::RemoteEdited { local, remote }),
             Async::Created(path) => {
                 // The undo entry names the item that was made; select and rename it only while its folder is shown.
                 if path.parent() == Some(self.folder.as_path()) {
@@ -93,7 +107,9 @@ impl FileList {
                     self.reselect = Some(vec![name]);
                     self.rename_after_reselect = true;
                 }
-                cx.emit(ListEvent::Undo(UndoEntry::Created { paths: vec![path] }));
+                if !filemar_core::remote::is_remote(&path) {
+                    cx.emit(ListEvent::Undo(UndoEntry::Created { paths: vec![path] }));
+                }
             }
             Async::Disk(folder, space) if folder == self.folder => self.disk = space,
             Async::Disk(..) => {}

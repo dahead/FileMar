@@ -3098,6 +3098,9 @@ msgstr ""
 msgid "props.valid_signed"
 msgstr ""
 
+msgid "remote.delete_no_trash"
+msgstr ""
+
 msgid "remote.folder_link_skipped"
 msgstr ""
 
@@ -3113,10 +3116,22 @@ msgstr ""
 msgid "remote.no_trash"
 msgstr ""
 
+msgid "remote.not_now"
+msgstr ""
+
 msgid "remote.target_exists"
 msgstr ""
 
 msgid "remote.unknown_host_key"
+msgstr ""
+
+msgid "remote.upload"
+msgstr ""
+
+msgid "remote.upload_changed"
+msgstr ""
+
+msgid "remote.upload_changed_text"
 msgstr ""
 
 msgid "remote.wrong_password"

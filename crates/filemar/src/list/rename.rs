@@ -152,7 +152,15 @@ impl FileList {
         let case_only = self.platform.path_case().eq(&new, &original);
         let send = self.sender();
         let _ = std::thread::Builder::new().name("rename".into()).spawn(move || {
-            let result = if !case_only && to.symlink_metadata().is_ok() {
+            let result = if filemar_core::remote::is_remote(&from) {
+                filemar_core::remote::items::rename(filemar_remote::hub(), &from, &new).map_err(|e| {
+                    if e.kind() == std::io::ErrorKind::AlreadyExists {
+                        filemar_core::tf!("list.cannot_rename_already_exists", new)
+                    } else {
+                        filemar_core::tf!("list.cannot_rename", original, e)
+                    }
+                })
+            } else if !case_only && to.symlink_metadata().is_ok() {
                 if filemar_core::rename::is_case_alias(&folder, &original, &new) {
                     // A file system that ignores case, mounted on Linux: the "existing" item is this one.
                     filemar_core::rename::rename_case(&folder, &original, &new)

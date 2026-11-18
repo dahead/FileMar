@@ -52,6 +52,13 @@ impl Root {
         }
     }
 
+    /// Hears saved changes of server files opened from the active list (`None` for local folders).
+    pub(super) fn edit_notify(&self, cx: &gpui::App) -> Option<crate::remote_files::Notify> {
+        let list = self.active_list()?;
+        let list = list.read(cx);
+        list.is_remote().then(|| list.remote_edit_notify())
+    }
+
     /// Open with …: the system's dialog where there is one; otherwise a menu of the applications for the file
     /// type at `at` (default: the pointer), read on a worker the first time.
     pub(super) fn open_with(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -64,8 +71,10 @@ impl Root {
         };
         let platform = Shared::get(cx).platform;
         if platform.capabilities().open_with_dialog {
+            let notify = self.edit_notify(cx);
             on_worker("open-with", cx, move || {
-                let result = platform.open_with(&path, None, ParentWindow(0));
+                let result = crate::remote_files::open_path(&path, notify.as_ref())
+                    .and_then(|local| platform.open_with(&local, None, ParentWindow(0)));
                 result.err().map(|e| tf!("common.cannot_open", path.display(), e))
             });
             return;
@@ -100,7 +109,7 @@ impl Root {
         let path = self.single_selected_file(cx)?;
         let apps = self.fops.open_with.get(&extension(&path))?;
         let platform = Shared::get(cx).platform;
-        let entries = app_entries(&path, apps, platform, cx.entity());
+        let entries = app_entries(&path, apps, platform, self.edit_notify(cx), cx.entity());
         Some(MenuEntry::Submenu { label: t("app.open_with").into(), entries })
     }
 
@@ -339,6 +348,7 @@ fn app_entries(
     path: &Path,
     apps: &[AppInfo],
     platform: &'static dyn filemar_platform::Platform,
+    notify: Option<crate::remote_files::Notify>,
     root: gpui::Entity<Root>,
 ) -> Vec<MenuEntry> {
     if apps.is_empty() {
@@ -347,12 +357,13 @@ fn app_entries(
     apps.iter()
         .map(|app| {
             let label = if app.is_default { tf!("common.default", app.name) } else { app.name.clone() };
-            let (path, app, root) = (path.to_path_buf(), app.clone(), root.clone());
+            let (path, app, root, notify) = (path.to_path_buf(), app.clone(), root.clone(), notify.clone());
             MenuEntry::item(label, move |_, cx| {
-                let (path, app) = (path.clone(), app.clone());
+                let (path, app, notify) = (path.clone(), app.clone(), notify.clone());
                 root.update(cx, |_, cx| {
                     on_worker("open-with", cx, move || {
-                        let result = platform.open_with(&path, Some(&app), ParentWindow(0));
+                        let result = crate::remote_files::open_path(&path, notify.as_ref())
+                            .and_then(|local| platform.open_with(&local, Some(&app), ParentWindow(0)));
                         result.err().map(|e| tf!("common.cannot_open", path.display(), e))
                     })
                 });
