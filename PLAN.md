@@ -286,7 +286,8 @@ an idle close) and never written to disk. Steps (one commit each):
 - **a.** Core `remote`: paths (`sftp://user@host:port/path`, `ftp://`, `ftps://`), `RemoteFs` / `RemoteHub`, copy,
   move and delete with a server involved (`remote::transfer`, tested against a server in memory). Done.
 - **b.** Crate `filemar-remote`: SFTP (`russh`, `russh-sftp`), FTP / FTPS (`suppaftp`, rustls), SSH agent through the
-  platform, `~/.ssh/config`, known hosts, the connection pool (shared, closed when idle).
+  platform, `~/.ssh/config`, known hosts, the connection pool (shared, closed when idle). Done (tested against a
+  user-mode `sshd`; FTP with `FILEMAR_TEST_FTP`).
 - **c.** The app: remote folders in the list (loader, cache, refresh), address bar, tabs, history, session; local-only
   features (watcher, folder sizes, thumbnails, tags, terminal, search, compare) stay off there.
 - **d.** File operations: copy / move / delete jobs, rename, new folder, drag & drop, clipboard; open, preview and

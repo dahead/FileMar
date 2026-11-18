@@ -3092,14 +3092,26 @@ msgstr "Gültig – signiert von {}"
 msgid "remote.folder_link_skipped"
 msgstr "Eine Verknüpfung auf einen Ordner wird nicht zu oder von einem Server kopiert"
 
+msgid "remote.host_key_changed"
+msgstr "Der Hostschlüssel des Servers hat sich seit der letzten Verbindung geändert (Zeile {} von {} passt nicht). Das kann ein Angriff sein: filemar verbindet nicht. Wurde der Server neu eingerichtet, diese Zeile entfernen."
+
 msgid "remote.item_not_found"
 msgstr "Das Element existiert nicht"
+
+msgid "remote.needs_password"
+msgstr "Der Server verlangt ein Passwort"
 
 msgid "remote.no_trash"
 msgstr "Server haben keinen Papierkorb: Element stattdessen löschen"
 
 msgid "remote.target_exists"
 msgstr "Im Zielordner gibt es bereits ein Element mit diesem Namen"
+
+msgid "remote.unknown_host_key"
+msgstr "Dieser Server ist noch unbekannt: vor dem Verbinden seinen Hostschlüssel prüfen"
+
+msgid "remote.wrong_password"
+msgstr "Der Server hat Benutzername oder Passwort nicht akzeptiert"
 
 msgid "rename.apply_to"
 msgstr "Anwenden auf"

@@ -174,6 +174,12 @@ impl Platform for WindowsPlatform {
         network::connect(request)
     }
 
+    fn ssh_agent(&self) -> io::Result<Box<dyn crate::Duplex>> {
+        // The agent of Windows' own OpenSSH (service "ssh-agent").
+        let pipe = std::fs::OpenOptions::new().read(true).write(true).open(r"\\.\pipe\openssh-ssh-agent")?;
+        Ok(Box::new(pipe))
+    }
+
     fn server_schemes(&self) -> &'static [filemar_core::cloud::server::Scheme] {
         use filemar_core::cloud::server::Scheme;
         &[Scheme::Smb, Scheme::Dav, Scheme::Davs]

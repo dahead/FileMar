@@ -200,6 +200,11 @@ impl Platform for LinuxPlatform {
         connect::connect(&request.address.uri(), &user, &request.password)
     }
 
+    fn ssh_agent(&self) -> io::Result<Box<dyn crate::Duplex>> {
+        let socket = std::env::var_os("SSH_AUTH_SOCK").filter(|s| !s.is_empty()).ok_or(io::ErrorKind::NotFound)?;
+        Ok(Box::new(std::os::unix::net::UnixStream::connect(socket)?))
+    }
+
     fn server_schemes(&self) -> &'static [filemar_core::cloud::server::Scheme] {
         use filemar_core::cloud::server::Scheme;
         // SFTP and FTP through GVfs until phase 28 builds them in on both systems.

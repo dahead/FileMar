@@ -84,6 +84,11 @@ pub enum WindowDrag {
 /// Called (on any thread) when the app should draw the window again.
 pub type Repaint = Arc<dyn Fn() + Send + Sync>;
 
+/// A stream to read from and write to (a local socket or pipe).
+pub trait Duplex: io::Read + io::Write + Send {}
+
+impl<T: io::Read + io::Write + Send> Duplex for T {}
+
 /// Operating-system services used by the app.
 pub trait Platform: Send + Sync {
     /// Short name of the platform, e.g. for logs and the about dialog.
@@ -185,6 +190,11 @@ pub trait Platform: Send + Sync {
     fn connect_server(&self, request: &ConnectRequest) -> io::Result<PathBuf>;
     /// The protocols [`Platform::connect_server`] connects here (SMB and WebDAV everywhere).
     fn server_schemes(&self) -> &'static [filemar_core::cloud::server::Scheme];
+    /// A connection to the user's SSH agent (Linux `SSH_AUTH_SOCK`, Windows the OpenSSH agent's pipe);
+    /// `NotFound` when none runs. The agent answers each request before the next one is sent. Blocking.
+    fn ssh_agent(&self) -> io::Result<Box<dyn Duplex>> {
+        Err(io::ErrorKind::Unsupported.into())
+    }
     /// Drive letters free for a new connection ([`Capabilities::drive_letters`]).
     fn free_drive_letters(&self) -> Vec<char> {
         Vec::new()

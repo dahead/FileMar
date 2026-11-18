@@ -4,6 +4,7 @@
 //! [`transfer`]. Paths on the server are absolute and `/` separated (`RemotePath::path`).
 
 mod place;
+pub mod ssh_config;
 pub mod transfer;
 mod url;
 

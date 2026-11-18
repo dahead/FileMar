@@ -3092,14 +3092,26 @@ msgstr "Valid – signed by {}"
 msgid "remote.folder_link_skipped"
 msgstr "A link to a folder is not copied to or from a server"
 
+msgid "remote.host_key_changed"
+msgstr "The server's host key has changed since the last connect (line {} of {} does not match). This can be an attack: filemar does not connect. If the server was set up again, remove that line."
+
 msgid "remote.item_not_found"
 msgstr "The item does not exist"
+
+msgid "remote.needs_password"
+msgstr "The server asks for a password"
 
 msgid "remote.no_trash"
 msgstr "Servers have no trash: delete the item instead"
 
 msgid "remote.target_exists"
 msgstr "An item with this name already exists in the target folder"
+
+msgid "remote.unknown_host_key"
+msgstr "This server is not known yet: check its host key before connecting"
+
+msgid "remote.wrong_password"
+msgstr "The server did not accept the user name or password"
 
 msgid "rename.apply_to"
 msgstr "Apply to"
