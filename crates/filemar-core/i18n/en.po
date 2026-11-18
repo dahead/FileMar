@@ -189,6 +189,39 @@ msgstr "Could not read the clipboard: {}"
 msgid "clipboard.there_no_files_clipboard"
 msgstr "There are no files on the clipboard"
 
+msgid "cloud.pair_needs_local"
+msgstr "Choose the local folder."
+
+msgid "cloud.pair_needs_remote"
+msgstr "Enter the remote folder, e.g. user@host:/path."
+
+msgid "cloud.provider_box"
+msgstr "Box"
+
+msgid "cloud.provider_dropbox"
+msgstr "Dropbox"
+
+msgid "cloud.provider_google_drive"
+msgstr "Google Drive"
+
+msgid "cloud.provider_icloud"
+msgstr "iCloud Drive"
+
+msgid "cloud.provider_nextcloud"
+msgstr "Nextcloud"
+
+msgid "cloud.provider_onedrive"
+msgstr "OneDrive"
+
+msgid "cloud.provider_other"
+msgstr "Other sync clients"
+
+msgid "cloud.provider_owncloud"
+msgstr "ownCloud"
+
+msgid "cloud.provider_rsync"
+msgstr "rsync sync pairs"
+
 msgid "cmd.alt"
 msgstr "Alt"
 

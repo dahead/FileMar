@@ -21,6 +21,8 @@ pub struct Session {
     pub recent_folders: RecentFolders,
     /// Files opened from filemar, newest first.
     pub recent_files: RecentFolders,
+    /// The last run of each rsync pair, by pair id.
+    pub sync_runs: std::collections::BTreeMap<String, crate::cloud::SyncRun>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]

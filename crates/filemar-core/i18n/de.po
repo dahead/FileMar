@@ -189,6 +189,39 @@ msgstr "Die Zwischenablage konnte nicht gelesen werden: {}"
 msgid "clipboard.there_no_files_clipboard"
 msgstr "In der Zwischenablage befinden sich keine Dateien"
 
+msgid "cloud.pair_needs_local"
+msgstr "Wählen Sie den lokalen Ordner."
+
+msgid "cloud.pair_needs_remote"
+msgstr "Geben Sie den entfernten Ordner ein, z. B. user@host:/pfad."
+
+msgid "cloud.provider_box"
+msgstr "Box"
+
+msgid "cloud.provider_dropbox"
+msgstr "Dropbox"
+
+msgid "cloud.provider_google_drive"
+msgstr "Google Drive"
+
+msgid "cloud.provider_icloud"
+msgstr "iCloud Drive"
+
+msgid "cloud.provider_nextcloud"
+msgstr "Nextcloud"
+
+msgid "cloud.provider_onedrive"
+msgstr "OneDrive"
+
+msgid "cloud.provider_other"
+msgstr "Andere Sync-Clients"
+
+msgid "cloud.provider_owncloud"
+msgstr "ownCloud"
+
+msgid "cloud.provider_rsync"
+msgstr "rsync-Sync-Paare"
+
 msgid "cmd.alt"
 msgstr "Alt"
 

@@ -1,5 +1,6 @@
 //! Data types exchanged between the platform layer and the app.
 
+pub use filemar_core::cloud::{CloudId, CloudProvider};
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -122,7 +123,8 @@ pub enum LocationKind {
     Music,
     Videos,
     Folder,
-    Cloud,
+    /// A folder a sync client keeps (or an rsync pair's local folder).
+    Cloud(CloudProvider),
     FixedDrive,
     RemovableDrive,
     OpticalDrive,
@@ -145,7 +147,7 @@ pub enum PlaceIcon {
     Pictures,
     Music,
     Videos,
-    Cloud,
+    Cloud(CloudProvider),
     FixedDrive,
     RemovableDrive,
     OpticalDrive,
@@ -166,7 +168,7 @@ impl PlaceIcon {
             LocationKind::Music => Self::Music,
             LocationKind::Videos => Self::Videos,
             LocationKind::Folder => return None,
-            LocationKind::Cloud => Self::Cloud,
+            LocationKind::Cloud(p) => Self::Cloud(p),
             LocationKind::FixedDrive => Self::FixedDrive,
             LocationKind::RemovableDrive => Self::RemovableDrive,
             LocationKind::OpticalDrive => Self::OpticalDrive,
@@ -187,14 +189,19 @@ impl PlaceIcon {
                 | Self::Pictures
                 | Self::Music
                 | Self::Videos
-                | Self::Cloud
+                | Self::Cloud(_)
         )
     }
 
     /// The icon may depend on the path, not only on the kind (Windows: a local drive's or a user / OneDrive
     /// folder's own icon). Network, removable and optical drives are never asked: they may sleep or be empty.
     pub fn per_path(self) -> bool {
-        self == Self::FixedDrive || self.is_folder()
+        self == Self::FixedDrive || self.is_folder() && !self.own_glyph()
+    }
+
+    /// The system has no icon of this place: filemar always draws its own (an rsync pair's folder).
+    pub fn own_glyph(self) -> bool {
+        self == Self::Cloud(CloudProvider::Rsync)
     }
 }
 
@@ -211,11 +218,25 @@ pub struct Location {
     pub remote: Option<String>,
     /// Block device of a local volume where the system names one (`/dev/sda1`), shown in This PC.
     pub device: Option<String>,
+    /// Cloud folders: the account or entry (hiding, actions).
+    pub cloud: Option<CloudId>,
+    /// The folder carries sync attributes (Cloud Files API): the Status column is shown in it.
+    pub sync_state: bool,
 }
 
 impl Location {
     pub fn new(name: impl Into<String>, path: impl Into<PathBuf>, group: LocationGroup, kind: LocationKind) -> Self {
-        Self { name: name.into(), path: path.into(), group, kind, indent: 0, remote: None, device: None }
+        Self {
+            name: name.into(),
+            path: path.into(),
+            group,
+            kind,
+            indent: 0,
+            remote: None,
+            device: None,
+            cloud: None,
+            sync_state: false,
+        }
     }
 }
 

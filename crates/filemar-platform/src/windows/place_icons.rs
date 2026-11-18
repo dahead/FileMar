@@ -16,6 +16,9 @@ use windows::Win32::UI::Shell::{
 };
 
 pub fn place_icon(place: PlaceIcon, path: &Path, size: u32) -> Option<Image> {
+    if place.own_glyph() {
+        return None;
+    }
     ensure_com();
     let stock = stock_id(place);
     if place.per_path()
@@ -43,7 +46,7 @@ fn stock_id(place: PlaceIcon) -> SHSTOCKICONID {
         | PlaceIcon::Pictures
         | PlaceIcon::Music
         | PlaceIcon::Videos
-        | PlaceIcon::Cloud => SIID_FOLDER,
+        | PlaceIcon::Cloud(_) => SIID_FOLDER,
     }
 }
 

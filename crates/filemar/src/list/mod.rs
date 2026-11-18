@@ -65,7 +65,7 @@ use filemar_core::listing::changes::NameIndex;
 use filemar_core::listing::sort::SortOrder;
 use filemar_core::settings::ViewMode;
 use filemar_core::undo::UndoEntry;
-use filemar_platform::{DiskSpace, Location, LocationGroup, Platform};
+use filemar_platform::{DiskSpace, Location, Platform};
 use futures::StreamExt as _;
 use geom::V2;
 use gpui::{Context, EventEmitter, FocusHandle, Pixels, Point, Task};
@@ -507,14 +507,15 @@ impl FileList {
         self.colors.items.get(&item).copied().or(self.colors.inherited)
     }
 
-    /// Whether the folder lies in a cloud folder (OneDrive): the status column is shown there.
+    /// Whether the folder lies in a cloud folder with sync attributes (Cloud Files API): the status column is shown
+    /// there (not in a Nextcloud folder on Linux, whose files carry no sync state).
     fn is_cloud(&mut self) -> bool {
         if let Some(cloud) = self.cloud {
             return cloud;
         }
         let Some(locations) = self.locations.get() else { return false };
         let case = self.platform.path_case();
-        let cloud = locations.iter().any(|l| l.group == LocationGroup::Cloud && case.is_under(&self.folder, &l.path));
+        let cloud = locations.iter().any(|l| l.sync_state && case.is_under(&self.folder, &l.path));
         self.cloud = Some(cloud);
         cloud
     }

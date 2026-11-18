@@ -189,6 +189,39 @@ msgstr ""
 msgid "clipboard.there_no_files_clipboard"
 msgstr ""
 
+msgid "cloud.pair_needs_local"
+msgstr ""
+
+msgid "cloud.pair_needs_remote"
+msgstr ""
+
+msgid "cloud.provider_box"
+msgstr ""
+
+msgid "cloud.provider_dropbox"
+msgstr ""
+
+msgid "cloud.provider_google_drive"
+msgstr ""
+
+msgid "cloud.provider_icloud"
+msgstr ""
+
+msgid "cloud.provider_nextcloud"
+msgstr ""
+
+msgid "cloud.provider_onedrive"
+msgstr ""
+
+msgid "cloud.provider_other"
+msgstr ""
+
+msgid "cloud.provider_owncloud"
+msgstr ""
+
+msgid "cloud.provider_rsync"
+msgstr ""
+
 msgid "cmd.alt"
 msgstr ""
 

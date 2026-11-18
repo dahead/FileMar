@@ -3,7 +3,7 @@
 
 use super::registry::Key;
 use super::util::{from_wide_string, wide, wide_shell};
-use crate::{Location, LocationGroup, LocationKind};
+use crate::{CloudId, CloudProvider, Location, LocationGroup, LocationKind};
 use filemar_core::paths::PathCase;
 use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -95,8 +95,15 @@ fn file_name(path: &Path, fallback: &str) -> String {
     }
 }
 
-fn cloud(name: String, path: &Path, indent: u8) -> Location {
-    Location { indent, ..Location::new(name, path, LocationGroup::Cloud, LocationKind::Cloud) }
+/// A OneDrive folder: the Cloud Files API keeps its sync state (Status column).
+fn cloud(name: String, path: &Path, indent: u8, id: &CloudId) -> Location {
+    let kind = LocationKind::Cloud(CloudProvider::OneDrive);
+    Location {
+        indent,
+        cloud: Some(id.clone()),
+        sync_state: true,
+        ..Location::new(name, path, LocationGroup::Cloud, kind)
+    }
 }
 
 /// OneDrive (personal and business) and synced SharePoint/Teams libraries, grouped by organization folder.
@@ -104,10 +111,11 @@ pub fn cloud_folders() -> Vec<Location> {
     let case = PathCase::Insensitive;
     let mut result = Vec::new();
     let mut seen = HashSet::new();
-    let mut libraries: Vec<PathBuf> = Vec::new();
+    let mut libraries: Vec<(PathBuf, CloudId)> = Vec::new();
     if let Ok(accounts) = Key::open_user(r"Software\Microsoft\OneDrive\Accounts") {
         for account_name in accounts.subkeys() {
             let Ok(account) = accounts.open_sub(&account_name) else { continue };
+            let id = CloudId::new("onedrive", &account_name);
             let user_folder = account.string("UserFolder").map(PathBuf::from).filter(|p| p.is_dir());
             if let Some(folder) = &user_folder
                 && seen.insert(case.path_key(folder))
@@ -117,7 +125,7 @@ pub fn cloud_folders() -> Vec<Location> {
                 } else {
                     file_name(folder, "")
                 };
-                result.push(cloud(name, folder, 0));
+                result.push(cloud(name, folder, 0, &id));
             }
             let Ok(tenants) = account.open_sub("Tenants") else { continue };
             for tenant_name in tenants.subkeys() {
@@ -127,7 +135,7 @@ pub fn cloud_folders() -> Vec<Location> {
                     let folder = filemar_core::paths::trim_trailing_separator(Path::new(&folder));
                     let inside_user = user_folder.as_ref().is_some_and(|u| case.is_under(&folder, u));
                     if folder.as_os_str().len() >= 3 && !inside_user && folder.is_dir() {
-                        libraries.push(folder);
+                        libraries.push((folder, id.clone()));
                     }
                 }
             }
@@ -138,7 +146,8 @@ pub fn cloud_folders() -> Vec<Location> {
         if let Some(path) = std::env::var_os(var).map(PathBuf::from).filter(|p| p.is_dir())
             && seen.insert(case.path_key(&path))
         {
-            result.push(cloud(file_name(&path, "OneDrive"), &path, 0));
+            let id = CloudId::new("onedrive", var);
+            result.push(cloud(file_name(&path, "OneDrive"), &path, 0, &id));
         }
     }
     result
@@ -146,17 +155,19 @@ pub fn cloud_folders() -> Vec<Location> {
 
 /// Libraries in the same organization folder ("C:\Users\x\Contoso Ltd\Team - Documents") are listed below that
 /// folder, together with libraries that exist only on disk.
-fn group_libraries(libraries: &[PathBuf], seen: &mut HashSet<String>, result: &mut Vec<Location>) {
+fn group_libraries(libraries: &[(PathBuf, CloudId)], seen: &mut HashSet<String>, result: &mut Vec<Location>) {
     let case = PathCase::Insensitive;
     let mut groups: BTreeMap<String, (PathBuf, Vec<&PathBuf>)> = BTreeMap::new();
-    for lib in libraries {
+    let id_of = |lib: &Path| libraries.iter().find(|(l, _)| l == lib).map(|(_, id)| id.clone());
+    for (lib, _) in libraries {
         let parent = lib.parent().map_or_else(|| lib.clone(), Path::to_path_buf);
         groups.entry(case.path_key(&parent)).or_insert_with(|| (parent, Vec::new())).1.push(lib);
     }
     for (parent_key, (parent, libs)) in groups {
         let parent_is_container = !libs.iter().any(|l| case.path_key(l) == parent_key);
+        let id = id_of(libs[0]).unwrap_or_else(|| CloudId::new("onedrive", ""));
         if parent_is_container && seen.insert(parent_key) {
-            result.push(cloud(file_name(&parent, ""), &parent, 0));
+            result.push(cloud(file_name(&parent, ""), &parent, 0, &id));
             let mut all: BTreeMap<String, PathBuf> = libs.iter().map(|l| (case.path_key(l), (*l).clone())).collect();
             if let Ok(entries) = std::fs::read_dir(&parent) {
                 for entry in entries.flatten().filter(|e| e.file_type().is_ok_and(|t| t.is_dir())) {
@@ -165,13 +176,13 @@ fn group_libraries(libraries: &[PathBuf], seen: &mut HashSet<String>, result: &m
             }
             for (key, lib) in all {
                 if seen.insert(key) {
-                    result.push(cloud(file_name(&lib, ""), &lib, 1));
+                    result.push(cloud(file_name(&lib, ""), &lib, 1, &id));
                 }
             }
         } else {
             for lib in libs {
                 if seen.insert(case.path_key(lib)) {
-                    result.push(cloud(file_name(lib, ""), lib, 0));
+                    result.push(cloud(file_name(lib, ""), lib, 0, &id));
                 }
             }
         }
@@ -210,7 +221,9 @@ mod tests {
         }
         let single = dir.path().join("Other Org").join("Single");
         std::fs::create_dir_all(&single).unwrap();
-        let libs = vec![org.join("Team - Documents"), org.join("Sales - Files"), single.clone()];
+        let id = CloudId::new("onedrive", "Business1");
+        let libs: Vec<(PathBuf, CloudId)> =
+            [org.join("Team - Documents"), org.join("Sales - Files"), single.clone()].map(|l| (l, id.clone())).into();
         let mut result = Vec::new();
         group_libraries(&libs, &mut HashSet::new(), &mut result);
         let names: Vec<(&str, u8)> = result.iter().map(|l| (l.name.as_str(), l.indent)).collect();

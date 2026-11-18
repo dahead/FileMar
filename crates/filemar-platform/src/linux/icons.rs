@@ -3,7 +3,7 @@
 use super::desktop_entry::DesktopEntry;
 use super::mime::{DIRECTORY, MimeDb};
 use crate::image_util::decode;
-use crate::{Image, PlaceIcon};
+use crate::{CloudProvider, Image, PlaceIcon};
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
@@ -109,13 +109,29 @@ pub(super) fn place_icon_names(place: PlaceIcon) -> &'static [&'static str] {
         PlaceIcon::Pictures => &["folder-pictures", "folder-images", "folder"],
         PlaceIcon::Music => &["folder-music", "folder-sound", "folder"],
         PlaceIcon::Videos => &["folder-videos", "folder-video", "folder"],
-        PlaceIcon::Cloud => &["folder-cloud", "folder-remote", "folder"],
+        PlaceIcon::Cloud(provider) => cloud_icon_names(provider),
         PlaceIcon::FixedDrive => &["drive-harddisk", "drive-harddisk-system"],
         PlaceIcon::RemovableDrive => &["drive-removable-media-usb", "drive-removable-media", "drive-harddisk"],
         PlaceIcon::OpticalDrive => &["drive-optical", "media-optical", "drive-removable-media"],
         PlaceIcon::NetworkDrive | PlaceIcon::NetworkDriveOff => {
             &["folder-remote", "network-server", "network-workgroup"]
         }
+    }
+}
+
+/// Icon theme names of a cloud folder: the provider's own folder (Papirus, Breeze and others ship them), then the
+/// generic cloud folder. An rsync pair has none (filemar draws its own).
+fn cloud_icon_names(provider: CloudProvider) -> &'static [&'static str] {
+    match provider {
+        CloudProvider::OneDrive => &["folder-onedrive", "folder-cloud", "folder-remote", "folder"],
+        CloudProvider::GoogleDrive => &["folder-gdrive", "folder-google-drive", "folder-cloud", "folder"],
+        CloudProvider::Nextcloud => &["folder-nextcloud", "folder-cloud", "folder-remote", "folder"],
+        CloudProvider::OwnCloud => &["folder-owncloud", "folder-cloud", "folder-remote", "folder"],
+        CloudProvider::Dropbox => &["folder-dropbox", "folder-cloud", "folder-remote", "folder"],
+        CloudProvider::ICloud => &["folder-icloud", "folder-cloud", "folder-remote", "folder"],
+        CloudProvider::Box => &["folder-box", "folder-cloud", "folder-remote", "folder"],
+        CloudProvider::Rsync => &[],
+        CloudProvider::Other => &["folder-cloud", "folder-remote", "folder"],
     }
 }
 
@@ -175,18 +191,19 @@ mod tests {
             Pictures,
             Music,
             Videos,
-            Cloud,
             FixedDrive,
             RemovableDrive,
             OpticalDrive,
             NetworkDrive,
             NetworkDriveOff,
         ];
-        for place in all {
+        let clouds = CloudProvider::ALL.into_iter().filter(|p| *p != CloudProvider::Rsync).map(Cloud);
+        for place in all.into_iter().chain(clouds) {
             let names = place_icon_names(place);
             assert!(!names.is_empty(), "{place:?}");
             assert_eq!(place.is_folder(), names.last() == Some(&"folder"), "{place:?}");
         }
+        assert!(place_icon_names(Cloud(CloudProvider::Rsync)).is_empty(), "filemar draws the rsync folder");
     }
 
     #[test]

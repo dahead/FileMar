@@ -285,6 +285,8 @@ pub struct Settings {
     pub custom_commands: Vec<crate::custom_commands::CustomCommand>,
     /// The programs "Open with ▸" offers for folders (other file managers, terminals, editors).
     pub folder_apps: Vec<crate::folder_apps::FolderApp>,
+    /// Cloud section and rsync pairs (phase 27).
+    pub cloud: crate::cloud::CloudSettings,
 
     // Keyboard
     /// Changed shortcuts: command id -> shortcut in GPUI's keystroke notation ("ctrl-shift-t"; "" = none). Others keep
@@ -350,6 +352,7 @@ impl Default for Settings {
             custom_shells: Vec::new(),
             custom_commands: Vec::new(),
             folder_apps: Vec::new(),
+            cloud: Default::default(),
             shortcuts: BTreeMap::new(),
             check_for_updates: true,
             update_url: String::new(),
