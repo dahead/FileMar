@@ -50,8 +50,9 @@ Still open from phases 0–22 and 24–27:
   Windows, "Connect to server" with WNet (SMB, WebDAV `\\host@SSL\path`, drive letters, persistent connections),
   rsync with cwRsync / MSYS2 (path style, their ssh). Linux checked headless with a fake Nextcloud and Dropbox
   configuration and an rsync pair to a local folder; a real ssh server, a real SMB / WebDAV login and the
-  provider icons of other icon themes (Papirus, Breeze) were not. The pair dialog takes the excludes as one line
-  separated by semicolons (no multi-line text field yet).
+  provider icons of other icon themes (Papirus, Breeze) were not. The pair dialog takes the excludes one per line in a
+  multi-line text field (`TextInput::multiline`, `widgets/text_area.rs`; typing into it not checked headless,
+  no `wtype` installed).
 - Known gaps: no drag out on X11 (GPUI's X11 backend has no drag source; user decision 2026-11-18: not planned for
   now, no GPUI fork); no drag image under the pointer while the
   system carries a tab drag on Wayland; external changes in searched subfolders are not followed (only filemar's own

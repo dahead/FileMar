@@ -1,4 +1,5 @@
-//! A one-line text field (address bar, search box, rename, dialogs, palette): typing through the platform's input
+//! A text field (address bar, search box, rename, dialogs, palette), one line or several
+//! ([`super::text_area`]): typing through the platform's input
 //! handler (IME, dead keys), selection by mouse and keyboard, clipboard, word moves (Ctrl+Left / Right), undo and
 //! redo ([`super::text_history`]). Editing keys are handled here and stop propagating; Alt+Left / Right are left to
 //! the window (Back / Forward, as in Explorer's address bar); Enter and Esc are reported as [`InputEvent`]s to the
@@ -47,6 +48,8 @@ pub struct TextInput {
     pub forward_keys: bool,
     /// A password: shown as stars, never copied.
     pub masked: bool,
+    /// Several lines ([`TextInput::multiline`]).
+    pub(super) area: Option<super::text_area::Area>,
 }
 
 /// Ctrl for select all / copy / cut / paste: not together with Alt, which is AltGr on Windows.
@@ -82,6 +85,7 @@ impl TextInput {
             history: History::default(),
             forward_keys: false,
             masked: false,
+            area: None,
         }
     }
 
@@ -133,15 +137,17 @@ impl TextInput {
         if self.reversed { self.selected.start } else { self.selected.end }
     }
 
-    fn move_to(&mut self, offset: usize, cx: &mut Context<Self>) {
+    pub(super) fn move_to(&mut self, offset: usize, cx: &mut Context<Self>) {
         self.history.end_step();
+        self.forget_goal();
         self.selected = offset..offset;
         self.reversed = false;
         cx.notify();
     }
 
-    fn select_to(&mut self, offset: usize, cx: &mut Context<Self>) {
+    pub(super) fn select_to(&mut self, offset: usize, cx: &mut Context<Self>) {
         self.history.end_step();
+        self.forget_goal();
         if self.reversed {
             self.selected.start = offset;
         } else {
@@ -152,6 +158,13 @@ impl TextInput {
             self.selected = self.selected.end..self.selected.start;
         }
         cx.notify();
+    }
+
+    /// The caret moved or the text changed: Up / Down in a multi-line field aim at the new column.
+    fn forget_goal(&mut self) {
+        if let Some(area) = self.area.as_mut() {
+            area.goal_x = None;
+        }
     }
 
     fn previous_boundary(&self, offset: usize) -> usize {
@@ -179,7 +192,6 @@ impl TextInput {
         offset + skip + rest.find(|c: char| !c.is_alphanumeric()).unwrap_or(rest.len())
     }
 
-    /// Replaces the selection with `text` and reports the change.
     /// The text and selection now (for the history).
     pub(super) fn snapshot(&self) -> Snapshot {
         Snapshot { text: self.content.clone(), selected: self.selected.clone() }
@@ -211,6 +223,7 @@ impl TextInput {
         self.selected = end..end;
         self.reversed = false;
         self.marked = None;
+        self.forget_goal();
         cx.emit(InputEvent::Changed);
         cx.notify();
     }
@@ -229,7 +242,7 @@ impl TextInput {
         }
     }
 
-    pub(super) fn key_down(&mut self, e: &KeyDownEvent, _window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn key_down(&mut self, e: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         // A key that types a character with its modifiers (AltGr, a dead key): the text comes through the input
         // handler. AltGr arrives as Ctrl+Alt on Windows – AltGr+A / C / X / V are letters on several layouts.
         if e.prefer_character_input {
@@ -239,6 +252,10 @@ impl TextInput {
         let key = e.keystroke.key.as_str();
         // Alt+Left / Right are Back / Forward of the window, also from a text field.
         if m.alt && !m.control && matches!(key, "left" | "right") {
+            return;
+        }
+        if self.area_key(e, window, cx) {
+            cx.stop_propagation();
             return;
         }
         let word = m.control;
@@ -307,12 +324,18 @@ impl TextInput {
 
     fn paste(&mut self, cx: &mut Context<Self>) {
         if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
-            let line = text.replace(['\r', '\n'], " ");
+            let line = match self.area {
+                Some(_) => text.replace("\r\n", "\n").replace('\r', "\n"),
+                None => text.replace(['\r', '\n'], " "),
+            };
             self.edit(Edit::Other, self.selected.clone(), &line, cx);
         }
     }
 
-    fn index_at(&self, position: Point<Pixels>) -> usize {
+    fn index_at(&self, position: Point<Pixels>, window: &Window) -> usize {
+        if self.area.is_some() {
+            return self.area_index_at(position, window);
+        }
         let (Some(bounds), Some(line)) = (self.last_bounds.as_ref(), self.last_layout.as_ref()) else { return 0 };
         if self.content.is_empty() || position.y < bounds.top() {
             return 0;
@@ -335,7 +358,7 @@ impl TextInput {
 
     pub(super) fn mouse_down(&mut self, e: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         window.focus(&self.focus, cx);
-        let at = self.index_at(e.position);
+        let at = self.index_at(e.position, window);
         if e.click_count >= 2 {
             let start = self.word_start(self.next_boundary(at).min(self.content.len()));
             let end = self.word_end(start);
@@ -350,9 +373,9 @@ impl TextInput {
         self.selecting = false;
     }
 
-    pub(super) fn mouse_move(&mut self, e: &MouseMoveEvent, _: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn mouse_move(&mut self, e: &MouseMoveEvent, window: &mut Window, cx: &mut Context<Self>) {
         if self.selecting && e.pressed_button == Some(MouseButton::Left) {
-            self.select_to(self.index_at(e.position), cx);
+            self.select_to(self.index_at(e.position, window), cx);
         }
     }
 

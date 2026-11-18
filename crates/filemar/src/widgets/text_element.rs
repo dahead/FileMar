@@ -1,14 +1,15 @@
 //! Painting of [`TextInput`]: the shaped line, selection, caret and IME marking, plus the platform input handler
 //! ([`EntityInputHandler`]) through which typed text arrives. Colors come from the theme palette.
 
+use super::text_area::AreaElement;
 use super::text_history::Edit;
 use super::text_input::{TextInput, utf16_range_in};
 use crate::theme::Palette;
 use gpui::{
     App, Bounds, ContentMask, Context, CursorStyle, Element, ElementId, ElementInputHandler, Entity,
     EntityInputHandler, GlobalElementId, InteractiveElement as _, IntoElement, LayoutId, MouseButton, PaintQuad,
-    ParentElement as _, Pixels, Render, ShapedLine, Style, Styled as _, TextRun, UTF16Selection, UnderlineStyle,
-    Window, div, fill, point, px, relative, size,
+    ParentElement as _, Pixels, Render, ShapedLine, StatefulInteractiveElement as _, Style, Styled as _, TextRun,
+    UTF16Selection, UnderlineStyle, Window, div, fill, point, px, relative, size,
 };
 use std::ops::Range;
 
@@ -82,9 +83,12 @@ impl EntityInputHandler for TextInput {
         &mut self,
         range: Range<usize>,
         bounds: Bounds<Pixels>,
-        _: &mut Window,
+        window: &mut Window,
         _: &mut Context<Self>,
     ) -> Option<Bounds<Pixels>> {
+        if self.area.is_some() {
+            return self.area_bounds_for(self.range_from_utf16(&range), window);
+        }
         let layout = self.last_layout.as_ref()?;
         let range = self.range_from_utf16(&range);
         let left = bounds.left() - self.scroll_x;
@@ -97,9 +101,13 @@ impl EntityInputHandler for TextInput {
     fn character_index_for_point(
         &mut self,
         p: gpui::Point<Pixels>,
-        _: &mut Window,
+        window: &mut Window,
         _: &mut Context<Self>,
     ) -> Option<usize> {
+        if self.area.is_some() {
+            self.last_bounds?.localize(&p)?;
+            return Some(self.offset_to_utf16(self.area_index_at(p, window)));
+        }
         let local = self.last_bounds?.localize(&p)?;
         let index = self.last_layout.as_ref()?.index_for_x(local.x + self.scroll_x)?;
         Some(self.offset_to_utf16(self.char_floor(index)))
@@ -113,12 +121,12 @@ pub struct TextElement {
 }
 
 /// Width of the caret.
-const CARET: f32 = 1.5;
+pub(super) const CARET: f32 = 1.5;
 
 /// How far a line of `line` width is moved to the left in a field of `field` width, so the caret at `caret` (from
 /// the line's start) is inside the field: the smallest move away from `scroll`, the move before. A line that fits
 /// is not moved, and no room is left empty after the line's end (but for the caret).
-fn scroll_for(scroll: f32, caret: f32, line: f32, field: f32) -> f32 {
+pub(super) fn scroll_for(scroll: f32, caret: f32, line: f32, field: f32) -> f32 {
     let scroll = scroll.min(caret).max(caret + CARET - field);
     scroll.min(line + CARET - field).max(0.0)
 }
@@ -276,12 +284,29 @@ impl Render for TextInput {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.try_global::<crate::shared::Shared>().map(|s| s.settings.theme).unwrap_or_default();
         let palette = crate::theme::palette(theme, window);
-        div()
+        let field = match &self.area {
+            // Several lines: a scroll container with the overlay bar, as tall as the frame around it.
+            Some(area) => div().h_full().child(
+                div()
+                    .relative()
+                    .size_full()
+                    .child(
+                        div()
+                            .id(ElementId::View(cx.entity_id()))
+                            .size_full()
+                            .overflow_y_scroll()
+                            .track_scroll(&area.scroll)
+                            .child(AreaElement { input: cx.entity(), palette }),
+                    )
+                    .children(super::scroll::scrollbar(&area.scroll, palette)),
+            ),
+            None => div().items_center().child(TextElement { input: cx.entity(), palette }),
+        };
+        field
             .flex()
             .flex_1()
             .min_w_0()
             .overflow_hidden()
-            .items_center()
             .key_context("TextInput")
             .track_focus(&self.focus)
             .cursor(CursorStyle::IBeam)
@@ -290,7 +315,6 @@ impl Render for TextInput {
             .on_mouse_up(MouseButton::Left, cx.listener(Self::mouse_up))
             .on_mouse_up_out(MouseButton::Left, cx.listener(Self::mouse_up))
             .on_mouse_move(cx.listener(Self::mouse_move))
-            .child(TextElement { input: cx.entity(), palette })
     }
 }
 

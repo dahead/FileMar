@@ -240,7 +240,7 @@ pub fn reveal_listener(handle: ScrollHandle) -> impl Fn(Vec<Bounds<Pixels>>, &mu
 /// The scroll offset (0 or below, as GPUI counts it) that shows a target `top` below the area's top edge (at the
 /// current `offset`) and `height` tall in an area `view` tall: the smallest move, with a margin; a target taller
 /// than the area shows its top.
-fn scrolled_into_view(offset: f32, top: f32, height: f32, view: f32, max: f32) -> f32 {
+pub(super) fn scrolled_into_view(offset: f32, top: f32, height: f32, view: f32, max: f32) -> f32 {
     let margin = REVEAL_MARGIN.min((view - height).max(0.0) / 2.0);
     let moved = if top < margin || height > view {
         offset - top + margin

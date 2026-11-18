@@ -43,7 +43,8 @@ lists what the app must do.
   menu) that `Root` subscribes to. Loader messages wake it through a channel (`list/loader.rs` `Wake`): background
   threads never touch GPUI state directly – send a message and wake a foreground task (`cx.spawn`).
 - **Widgets (`crate::widgets`):** `TextInput` (entity: `cx.new(|cx| TextInput::new(window, cx))`, emits
-  `InputEvent::{Changed, Submit, Cancel, Blur, Key}`; `text_field(&input, p, window, cx)` draws its frame),
+  `InputEvent::{Changed, Submit, Cancel, Blur, Key}`; `text_field(&input, p, window, cx)` draws its frame; `.multiline(rows)` makes it a field of several lines without
+  wrapping, Enter starts a line and Ctrl+Enter submits, framed by `text_area_field`),
   `button`, `primary_button`, `checkbox`, `Tooltip::text("New tab  Ctrl+T")` for `.tooltip(..)`,
   `menu::{PopupMenu, MenuEntry, overlay}` for every popup menu. Add new shared controls here instead of styling
   them inline in several places.

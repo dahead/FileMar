@@ -217,7 +217,7 @@ msgid "cloud.edit_pair_title"
 msgstr "Sync-Paar bearbeiten"
 
 msgid "cloud.excludes"
-msgstr "Auslassen (Muster, durch Semikolons getrennt)"
+msgstr "Auslassen (Muster, eines pro Zeile)"
 
 msgid "cloud.hide_in_pane"
 msgstr "Im Navigationsbereich ausblenden"

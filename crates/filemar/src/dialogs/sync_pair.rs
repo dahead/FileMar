@@ -1,6 +1,6 @@
 //! The "Sync pair" dialog (new or edited rsync pair): name, local folder (with the system's folder picker), remote
 //! (`user@host:/path` over ssh, or another local folder), direction, `--delete` with a warning of what it deletes
-//! on the target, exclude patterns, and "Preview": a dry run on a worker that counts the files to send and to
+//! on the target, exclude patterns (one per line), and "Preview": a dry run on a worker that counts the files to send and to
 //! delete. Save stores the pair; the dialog checks the input while typing and names what is missing.
 
 use super::spawn_worker;
@@ -15,6 +15,9 @@ use gpui::{
     KeyDownEvent, ParentElement as _, PathPromptOptions, Render, StatefulInteractiveElement as _, Styled as _, Window,
     div, px,
 };
+
+/// Lines of the exclude field shown without scrolling.
+const EXCLUDE_ROWS: usize = 4;
 
 pub enum SyncPairEvent {
     Cancel,
@@ -53,9 +56,13 @@ impl Focusable for SyncPairDialog {
 impl SyncPairDialog {
     /// Filled with `pair`; `editing` says whether it is stored already (the title and Save's text follow).
     pub fn new(pair: SyncPair, editing: bool, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let field = |text: &str, placeholder: &str, window: &mut Window, cx: &mut Context<Self>| {
+        // `rows` above 1: a multi-line field, where Enter starts a line and Ctrl+Enter saves.
+        let field = |text: &str, placeholder: &str, rows: usize, window: &mut Window, cx: &mut Context<Self>| {
             let placeholder = placeholder.to_owned();
-            let input = cx.new(|cx| TextInput::new(window, cx).with_placeholder(placeholder));
+            let input = cx.new(|cx| {
+                let input = TextInput::new(window, cx).with_placeholder(placeholder);
+                if rows > 1 { input.multiline(rows) } else { input }
+            });
             input.update(cx, |i, cx| i.set_text(text, cx));
             cx.subscribe(&input, |this, _, e: &InputEvent, cx| match e {
                 InputEvent::Submit => this.save(cx),
@@ -69,15 +76,15 @@ impl SyncPairDialog {
             .detach();
             input
         };
-        let excludes = pair.excludes.join("; ");
+        let excludes = pair.excludes.join("\n");
         let example_local =
             if Shared::get(cx).platform.capabilities().drive_letters { r"C:\Users\me\site" } else { "/home/me/site" };
         Self {
             id: if pair.id.is_empty() { filemar_core::ids::new_id() } else { pair.id.clone() },
-            name: field(&pair.name, t("cloud.pair_name_placeholder"), window, cx),
-            local: field(&pair.local, example_local, window, cx),
-            remote: field(&pair.remote, "user@host:/srv/site", window, cx),
-            excludes: field(&excludes, "*.tmp; node_modules/; .git/", window, cx),
+            name: field(&pair.name, t("cloud.pair_name_placeholder"), 1, window, cx),
+            local: field(&pair.local, example_local, 1, window, cx),
+            remote: field(&pair.remote, "user@host:/srv/site", 1, window, cx),
+            excludes: field(&excludes, "*.tmp\nnode_modules/\n.git/", EXCLUDE_ROWS, window, cx),
             direction: pair.direction,
             delete: pair.delete,
             preview: Preview::None,
@@ -96,7 +103,7 @@ impl SyncPairDialog {
             direction: self.direction,
             delete: self.delete,
             excludes: text(&self.excludes)
-                .split(';')
+                .lines()
                 .map(str::trim)
                 .filter(|e| !e.is_empty())
                 .map(str::to_owned)
@@ -242,7 +249,7 @@ impl Render for SyncPairDialog {
             .child(direction)
             .child(div().mt(px(8.0)).child(delete))
             .child(label(tr_mark!("cloud.excludes")))
-            .child(widgets::text_field(&self.excludes, p, window, cx))
+            .child(widgets::text_area_field(&self.excludes, p, window, cx))
             .child(div().mt(px(10.0)).min_h(px(16.0)).children(status))
             .child(modal::button_row([preview.into_any_element(), save.into_any_element(), cancel.into_any_element()]))
     }

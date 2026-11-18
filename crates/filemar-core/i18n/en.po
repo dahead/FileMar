@@ -217,7 +217,7 @@ msgid "cloud.edit_pair_title"
 msgstr "Edit sync pair"
 
 msgid "cloud.excludes"
-msgstr "Leave out (patterns, separated by semicolons)"
+msgstr "Leave out (patterns, one per line)"
 
 msgid "cloud.hide_in_pane"
 msgstr "Hide in navigation pane"

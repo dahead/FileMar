@@ -17,6 +17,8 @@ pub const MENU_BAR_HEIGHT: f32 = 28.0;
 pub const STATUS_BAR_HEIGHT: f32 = 26.0;
 /// Text fields, buttons, combo boxes.
 pub const CONTROL_HEIGHT: f32 = 32.0;
+/// Space above and below the lines of a multi-line text field.
+pub const TEXT_AREA_PADDING: f32 = 6.0;
 /// Menu entries.
 pub const MENU_ITEM_HEIGHT: f32 = 28.0;
 /// How far an indented menu entry (below a header) starts in.

@@ -14,6 +14,7 @@ pub mod pen;
 pub mod scroll;
 pub mod selectable;
 pub mod slider;
+pub mod text_area;
 pub mod text_element;
 pub mod text_history;
 pub mod text_input;
@@ -42,6 +43,16 @@ pub fn text_field(input: &Entity<TextInput>, p: &Palette, window: &Window, cx: &
         .border_color(mix(p.divider, p.text, 0.15))
         .when(focused, |d| d.border_b_2().border_color(p.accent))
         .child(input.clone())
+}
+
+/// The frame of a multi-line text field ([`TextInput::multiline`]): [`text_field`] as tall as its rows.
+pub fn text_area_field(input: &Entity<TextInput>, p: &Palette, window: &Window, cx: &App) -> Div {
+    let rows = input.read(cx).rows() as f32;
+    text_field(input, p, window, cx)
+        .items_start()
+        .h(window.line_height() * rows + px(2.0 * m::TEXT_AREA_PADDING))
+        .py(px(m::TEXT_AREA_PADDING))
+        .pr(px(2.0))
 }
 
 /// A standard push button (secondary); a Tab stop that Enter and Space click.
