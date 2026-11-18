@@ -77,6 +77,9 @@ pub fn expand(text: &str, folder: &Path) -> PathBuf {
     if is_virtual(Path::new(text)) {
         return PathBuf::from(text);
     }
+    if let Some(remote) = filemar_core::remote::RemotePath::parse_str(text) {
+        return remote.to_path();
+    }
     let path = match text.strip_prefix('~') {
         Some(rest) if rest.is_empty() || rest.starts_with(['/', '\\']) => {
             let home = std::env::home_dir().unwrap_or_default();
@@ -91,6 +94,12 @@ pub fn expand(text: &str, folder: &Path) -> PathBuf {
 /// folders, virtual folders and paths that do not exist. Blocking (the path may be on a slow drive): call it from a
 /// worker.
 pub fn file_target(path: &Path) -> Option<(PathBuf, String)> {
+    if let Some(remote) = filemar_core::remote::RemotePath::parse(path) {
+        use filemar_core::remote::RemoteHub as _;
+        let fs = filemar_remote::hub().connect(&remote.server).ok()?;
+        let parent = remote.parent().filter(|_| fs.stat(&remote.path).is_ok_and(|m| !m.is_dir()))?;
+        return Some((parent.to_path(), remote.name().to_owned()));
+    }
     if filemar_core::virtual_folder::is_virtual(path) || !std::fs::metadata(path).ok()?.is_file() {
         return None;
     }

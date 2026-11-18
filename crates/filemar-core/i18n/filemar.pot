@@ -1630,6 +1630,9 @@ msgstr ""
 msgid "list.reading_folder_stopped_unexpectedly"
 msgstr ""
 
+msgid "list.search_not_on_server"
+msgstr ""
+
 msgid "list.searching"
 msgstr ""
 
@@ -2954,6 +2957,12 @@ msgid "preview.rows_columns"
 msgstr ""
 
 msgid "preview.select_file_preview"
+msgstr ""
+
+msgid "preview.server_file_too_large"
+msgstr ""
+
+msgid "preview.server_folder"
 msgstr ""
 
 msgid "preview.zip_file_files_unpacked"

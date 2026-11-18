@@ -138,6 +138,7 @@ impl FileList {
         let plain = !f.as_os_str().is_empty()
             && !crate::archive::in_archive(f)
             && !filemar_core::virtual_folder::is_virtual(f)
+            && !filemar_core::remote::is_remote(f)
             && self.search.is_none();
         plain.then_some(f.as_path())
     }

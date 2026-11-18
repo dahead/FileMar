@@ -82,7 +82,7 @@ impl FileList {
 
     /// Tags are read in real folders and tag views (not in search results, archives, This PC or the trash).
     fn reads_tags(&self) -> bool {
-        (self.search.is_none() && !self.is_read_only()) || self.in_tag_view()
+        (self.search.is_none() && self.has_local_items()) || self.in_tag_view()
     }
 
     /// The folder was read completely: reads the tags of all its items.

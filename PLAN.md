@@ -289,7 +289,8 @@ an idle close) and never written to disk. Steps (one commit each):
   platform, `~/.ssh/config`, known hosts, the connection pool (shared, closed when idle). Done (tested against a
   user-mode `sshd`; FTP with `FILEMAR_TEST_FTP`).
 - **c.** The app: remote folders in the list (loader, cache, refresh), address bar, tabs, history, session; local-only
-  features (watcher, folder sizes, thumbnails, tags, terminal, search, compare) stay off there.
+  features (watcher, folder sizes, thumbnails, tags, terminal, search, compare) stay off there. Done (also the
+  subfolder picker, the command line and the preview through a cached local copy).
 - **d.** File operations: copy / move / delete jobs, rename, new folder, drag & drop, clipboard; open, preview and
   "Open with" on a temporary copy, a saved change uploaded after asking.
 - **e.** UI: "Connect to server" with SFTP / FTP / FTPS on both systems (password and host key prompts), remembered

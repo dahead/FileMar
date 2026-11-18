@@ -87,7 +87,7 @@ pub fn resolve(args: &Args, lookup: &Lookup) -> Target {
     }
     let Some(path) = &args.path else { return Target::None };
     let Some(path) = resolve_path(path, lookup) else { return Target::HandOff };
-    if !virtual_folder::is_virtual(&path) && (lookup.is_file)(&path) {
+    if !virtual_folder::is_virtual(&path) && !crate::remote::is_remote(&path) && (lookup.is_file)(&path) {
         Target::File(path)
     } else {
         Target::Folder { folder: path, select: None }
@@ -115,6 +115,9 @@ fn select_target(item: &Path) -> Target {
 fn resolve_path(input: &str, lookup: &Lookup) -> Option<PathBuf> {
     if input.eq_ignore_ascii_case(THIS_PC_CLSID) || input.eq_ignore_ascii_case("shell:MyComputerFolder") {
         return Some(THIS_PC.into());
+    }
+    if let Some(remote) = crate::remote::RemotePath::parse_str(input) {
+        return Some(remote.to_path());
     }
     if let Some(path) = file_url_to_path(input, lookup.style) {
         return Some(absolute(Path::new(&path)));

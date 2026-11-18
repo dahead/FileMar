@@ -33,6 +33,7 @@ mod persist;
 mod places;
 mod prefs;
 mod preview;
+mod remote_files;
 mod runner;
 mod shared;
 mod sidebar;

@@ -117,7 +117,7 @@ impl Root {
     pub(super) fn open_in_system_file_manager(&mut self, cx: &mut Context<Self>) {
         let Some(list) = self.active_list() else { return };
         let list = list.read(cx);
-        if list.is_read_only() {
+        if !list.has_local_items() {
             return;
         }
         let folder = list.folder().to_path_buf();
@@ -137,7 +137,7 @@ impl Root {
     pub(super) fn open_in_terminal(&mut self, cx: &mut Context<Self>) {
         let Some(list) = self.active_list() else { return };
         let list = list.read(cx);
-        if list.is_read_only() {
+        if !list.has_local_items() {
             return;
         }
         let dir = match &list.selected_items()[..] {
@@ -205,7 +205,7 @@ impl Root {
     /// Shift+right click; Windows only). Not inside archives: the system knows nothing of their items.
     pub(super) fn show_native_menu(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(list) = self.active_list() else { return };
-        if list.read(cx).is_read_only() {
+        if !list.read(cx).has_local_items() {
             return;
         }
         let mut paths = list.read(cx).selected_paths();
@@ -245,7 +245,7 @@ impl Root {
     pub(super) fn custom_applies(&self, command: &CustomCommand, cx: &gpui::App) -> bool {
         let Some(list) = self.active_list() else { return false };
         let list = list.read(cx);
-        if list.is_read_only() {
+        if !list.has_local_items() {
             return false;
         }
         let items: Vec<(&str, bool)> = list.selected_names().collect();

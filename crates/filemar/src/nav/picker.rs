@@ -5,6 +5,7 @@
 
 use filemar_core::dir_reader::DirReader;
 use filemar_core::listing::sort::natural_cmp;
+use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -55,12 +56,16 @@ pub fn read_in_thread(
 /// Reads the subfolder names of `folder` (blocking), names only: no metadata of every entry.
 fn read(folder: &Path, hidden: bool, reader: &dyn DirReader) -> Subfolders {
     let mut dirs: Vec<(String, String)> = Vec::new();
-    let read = reader.read_subfolders(folder, &mut |name, is_hidden| {
+    let mut add = |name: &OsStr, is_hidden: bool| {
         if hidden || !is_hidden {
             let name = name.to_string_lossy().into_owned();
             dirs.push((name.to_lowercase(), name));
         }
-    });
+    };
+    let read = match filemar_core::remote::RemotePath::parse(folder) {
+        Some(remote) => remote_subfolders(&remote, &mut add),
+        None => reader.read_subfolders(folder, &mut add),
+    };
     match read {
         Ok(()) => {
             dirs.sort_by(|a, b| natural_cmp(&a.0, &b.0));
@@ -68,6 +73,25 @@ fn read(folder: &Path, hidden: bool, reader: &dyn DirReader) -> Subfolders {
         }
         Err(e) => failed(&e),
     }
+}
+
+/// The subfolders of a folder on a server (through the shared connection).
+fn remote_subfolders(
+    remote: &filemar_core::remote::RemotePath,
+    add: &mut dyn FnMut(&OsStr, bool),
+) -> std::io::Result<()> {
+    use filemar_core::listing::{ATTR_DIRECTORY, ATTR_HIDDEN};
+    use filemar_core::remote::RemoteHub as _;
+    let fs = filemar_remote::hub().connect(&remote.server)?;
+    fs.list(
+        &remote.path,
+        &mut |name, meta| {
+            if meta.attrs & ATTR_DIRECTORY != 0 {
+                add(OsStr::new(name), meta.attrs & ATTR_HIDDEN != 0);
+            }
+        },
+        &|| false,
+    )
 }
 
 fn failed(e: &dyn std::fmt::Display) -> Subfolders {

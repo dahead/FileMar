@@ -35,6 +35,17 @@ impl FileList {
         crate::archive::in_archive(&self.folder) || filemar_core::virtual_folder::is_virtual(&self.folder)
     }
 
+    /// The folder is on a server: writable, but its items are not on this computer (no tags, media facts, folder
+    /// sizes, links or thumbnails; opened through a temporary copy).
+    pub fn is_remote(&self) -> bool {
+        filemar_core::remote::is_remote(&self.folder)
+    }
+
+    /// The items are files on this computer that can be read and changed in place.
+    pub fn has_local_items(&self) -> bool {
+        !self.is_read_only() && !self.is_remote()
+    }
+
     /// Number of selected folders (folder colors apply to folders only).
     pub fn selected_folders(&self) -> usize {
         self.selection_summary().folders
@@ -55,7 +66,7 @@ impl FileList {
         let items: Vec<u32> = self.sel.in_order(&self.view).collect();
         if let [item] = items[..]
             && (self.listing.item(item as usize).is_dir()
-                || crate::archive::is_archive_name(self.listing.name(item as usize)))
+                || (crate::archive::is_archive_name(self.listing.name(item as usize)) && !self.is_remote()))
         {
             let path = self.item_path(item as usize);
             self.navigate(path, cx);
@@ -73,8 +84,8 @@ impl FileList {
             cx.emit(ListEvent::ConfirmOpen(files.len()));
             return;
         }
-        if !self.is_read_only() {
-            // Files inside a ZIP file have no lasting path: they are not remembered.
+        if self.has_local_items() {
+            // Files inside a ZIP file or on a server have no lasting local path: they are not remembered.
             cx.emit(ListEvent::Opened(files.clone()));
         }
         self.open_files(files);

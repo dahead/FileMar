@@ -256,6 +256,9 @@ impl FileList {
 
     /// Free space of the folder's volume for the status bar (may block on network paths: worker thread).
     fn fetch_disk_space(&self) {
+        if self.is_remote() {
+            return; // servers do not tell (SFTP's statvfs is an OpenSSH extension; not worth a round trip)
+        }
         let (platform, folder, send) = (self.platform, self.folder.clone(), self.sender());
         let _ = std::thread::Builder::new().name("disk-space".into()).spawn(move || {
             let space = platform.disk_space(&folder);

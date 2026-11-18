@@ -31,9 +31,11 @@ fn archive_named(c: Component) -> bool {
     c.as_os_str().to_str().is_some_and(is_archive_name)
 }
 
-/// The path has a component with an archive ending (`.zip`): it may be (or lead into) an archive. No I/O.
+/// The path has a component with an archive ending (`.zip`): it may be (or lead into) an archive; never on a
+/// server. No I/O.
 pub fn looks_archived(path: &Path) -> bool {
-    path.components().any(archive_named)
+    // An archive on a server is a file there (opened through a temporary copy).
+    !filemar_core::remote::is_remote(path) && path.components().any(archive_named)
 }
 
 /// The path is (or leads into) an archive: a component has an archive ending and is not a folder the folder
@@ -80,8 +82,12 @@ pub fn note_folder(folder: &Path, name: &OsStr) {
 }
 
 /// Extracts `paths` that lie inside archives into a new temporary folder and returns the real paths (others are
-/// returned unchanged). Blocking; call it from a worker.
+/// returned unchanged); files on a server are downloaded there. Blocking; call it from a worker.
 pub fn materialize(paths: &[PathBuf]) -> io::Result<Vec<PathBuf>> {
+    if paths.iter().any(|p| filemar_core::remote::is_remote(p)) {
+        // Files on a server (one folder's selection): fresh local copies.
+        return crate::remote_files::open_copies(paths);
+    }
     let mut by_archive: BTreeMap<PathBuf, Vec<String>> = BTreeMap::new();
     let mut out = Vec::with_capacity(paths.len());
     for path in paths {

@@ -1630,6 +1630,9 @@ msgstr "Original location"
 msgid "list.reading_folder_stopped_unexpectedly"
 msgstr "Reading the folder stopped unexpectedly"
 
+msgid "list.search_not_on_server"
+msgstr "Search does not run on a server; the filter works on the shown folder."
+
 msgid "list.searching"
 msgstr "Searching …"
 
@@ -2955,6 +2958,12 @@ msgstr "{} rows, {} columns"
 
 msgid "preview.select_file_preview"
 msgstr "Select a file to preview it."
+
+msgid "preview.server_file_too_large"
+msgstr "This file on the server is too large to preview (more than 32 MB)."
+
+msgid "preview.server_folder"
+msgstr "Folders on a server are not previewed."
 
 msgid "preview.zip_file_files_unpacked"
 msgstr "ZIP file: {} files, {} unpacked"

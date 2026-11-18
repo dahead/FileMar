@@ -98,6 +98,8 @@ impl Loader {
                 let result = reader.read_dir_labeled(&folder, &mut visit, &mut label);
                 let _ = tx.send(Msg::Labels(labels));
                 result
+            } else if let Some(remote) = filemar_core::remote::RemotePath::parse(&folder) {
+                read_remote(&remote, &mut visit, &stop)
             } else {
                 // Leaving the folder stops the read itself (no `statx` for the rest of a slow folder).
                 reader.read_dir_until(&folder, &mut visit, &|| stop.load(Ordering::Relaxed))
@@ -249,7 +251,21 @@ fn read_tagged(tag: &str, sorted: Option<SortOrder>, tx: &std::sync::mpsc::Sende
 }
 
 /// A user-facing message for a failed folder read: what happened, in plain words.
+/// Lists a folder on a server (connected through the shared connection; a login the user must give fails).
+fn read_remote(
+    remote: &filemar_core::remote::RemotePath,
+    visit: &mut dyn FnMut(&std::ffi::OsStr, filemar_core::listing::ItemMeta),
+    stop: &AtomicBool,
+) -> std::io::Result<()> {
+    use filemar_core::remote::RemoteHub as _;
+    let fs = filemar_remote::hub().connect(&remote.server)?;
+    fs.list(&remote.path, &mut |name, meta| visit(std::ffi::OsStr::new(name), meta), &|| stop.load(Ordering::Relaxed))
+}
+
 fn describe(e: &std::io::Error) -> String {
+    if filemar_remote::problem(e).is_some() {
+        return e.to_string();
+    }
     match e.kind() {
         std::io::ErrorKind::NotFound => t("list.folder_does_not_exist").into(),
         std::io::ErrorKind::PermissionDenied => t("list.do_not_have_permission").into(),

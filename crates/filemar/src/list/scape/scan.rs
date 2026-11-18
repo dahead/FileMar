@@ -27,7 +27,7 @@ impl FileList {
             old.cancel();
         }
         self.scape.scan.generation = Some(generation);
-        if self.search.is_some() || self.is_read_only() {
+        if self.search.is_some() || !self.has_local_items() {
             return;
         }
         let tops: Vec<std::ffi::OsString> = self

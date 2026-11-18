@@ -1630,6 +1630,9 @@ msgstr "Ursprünglicher Ort"
 msgid "list.reading_folder_stopped_unexpectedly"
 msgstr "Das Lesen des Ordners wurde unerwartet abgebrochen"
 
+msgid "list.search_not_on_server"
+msgstr "Die Suche läuft nicht auf einem Server; der Filter wirkt auf den angezeigten Ordner."
+
 msgid "list.searching"
 msgstr "Suche läuft …"
 
@@ -2955,6 +2958,12 @@ msgstr "{} Zeilen, {} Spalten"
 
 msgid "preview.select_file_preview"
 msgstr "Wählen Sie eine Datei aus, um eine Vorschau anzuzeigen."
+
+msgid "preview.server_file_too_large"
+msgstr "Diese Datei auf dem Server ist für die Vorschau zu groß (über 32 MB)."
+
+msgid "preview.server_folder"
+msgstr "Ordner auf einem Server werden nicht in der Vorschau gezeigt."
 
 msgid "preview.zip_file_files_unpacked"
 msgstr "ZIP-Datei: {} Dateien, {} entpackt"

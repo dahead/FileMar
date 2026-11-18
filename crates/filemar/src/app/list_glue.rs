@@ -158,17 +158,19 @@ impl Root {
         let list = self.active_list()?;
         let l = list.read(cx);
         let ro = l.is_read_only();
+        // On a server: no tools that need the files on this computer.
+        let local = l.has_local_items();
         Some(match cmd {
             Cmd::Rename | Cmd::Delete | Cmd::DeletePermanently | Cmd::Cut => l.has_selection() && !ro,
-            Cmd::RenameMultiple => l.selected_count() > 1 && !ro,
+            Cmd::RenameMultiple => l.selected_count() > 1 && local,
             Cmd::Paste | Cmd::NewFolder | Cmd::NewTextDocument | Cmd::PasteIntoFolder if ro => false,
-            Cmd::FolderColor(_) => l.selected_folders() > 0 && !ro,
+            Cmd::FolderColor(_) => l.selected_folders() > 0 && local,
             Cmd::ToggleTag(n) => {
                 let tags = Shared::get(cx).settings.tags.as_ref().map_or(0, Vec::len);
                 l.has_selection() && l.tags_writable() && usize::from(n) <= tags
             }
-            Cmd::ExtractHere | Cmd::ExtractTo => l.selected_archives() > 0,
-            Cmd::RunAsAdmin => l.selected_count() == 1 && l.selected_folders() == 0 && !ro,
+            Cmd::ExtractHere | Cmd::ExtractTo => l.selected_archives() > 0 && !l.is_remote(),
+            Cmd::RunAsAdmin => l.selected_count() == 1 && l.selected_folders() == 0 && local,
             // A file, or a folder: the selected one or the shown one.
             Cmd::OpenWith => l.selected_count() <= 1 && !ro,
             // Gray while every column already has its auto width.
@@ -176,8 +178,8 @@ impl Root {
                 l.mode() == filemar_core::settings::ViewMode::Details
                     && !Shared::get(cx).settings.column_widths.is_empty()
             }
-            Cmd::OpenInSystemFileManager | Cmd::CalculateFolderSizes | Cmd::DiskUsage | Cmd::OpenInTerminal => !ro,
-            Cmd::CompressToZip | Cmd::CreateShortcut => l.has_selection() && !ro,
+            Cmd::OpenInSystemFileManager | Cmd::CalculateFolderSizes | Cmd::DiskUsage | Cmd::OpenInTerminal => local,
+            Cmd::CompressToZip | Cmd::CreateShortcut => l.has_selection() && local,
             Cmd::Open | Cmd::Copy => l.has_selection(),
             Cmd::SelectDifferences
             | Cmd::GoToDifference(_)

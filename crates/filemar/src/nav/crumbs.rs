@@ -50,6 +50,17 @@ impl Crumbs {
             self.list.push(Crumb { path: folder.to_path_buf(), label, width });
             return;
         }
+        // A server: its address, then its folders.
+        if let Some(remote) = filemar_core::remote::RemotePath::parse(folder) {
+            let mut at = filemar_core::remote::RemotePath { server: remote.server.clone(), path: "/".into() };
+            let label = remote.server.key();
+            self.list.push(Crumb { path: at.to_path(), width: measure(&label), label });
+            for part in remote.path.split('/').filter(|p| !p.is_empty()) {
+                at = at.join(part);
+                self.list.push(Crumb { path: at.to_path(), label: part.to_owned(), width: measure(part) });
+            }
+            return;
+        }
         // Like Explorer, every path starts at "This PC" (its chevron lists the drives).
         let this_pc = filemar_core::i18n::t("common.this_pc").to_owned();
         let width = measure(&this_pc);

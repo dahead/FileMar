@@ -30,7 +30,7 @@ impl FileList {
             .filter(|&&i| self.listing.item(i as usize).is_dir())
             .map(|&i| (i, self.listing.os_name(i as usize).to_owned(), self.item_path(i as usize)))
             .collect();
-        if dirs.is_empty() || self.is_read_only() {
+        if dirs.is_empty() || !self.has_local_items() {
             return;
         }
         if let Some(old) = self.sized.job.take() {

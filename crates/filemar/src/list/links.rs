@@ -71,7 +71,7 @@ impl FileList {
     /// symbolic link "Link to name") on a worker; the watcher shows them.
     pub fn create_shortcuts(&mut self) {
         let targets = self.selected_paths();
-        if targets.is_empty() || self.is_read_only() {
+        if targets.is_empty() || !self.has_local_items() {
             return;
         }
         let (platform, dir, send) = (self.platform, self.folder.clone(), self.sender());

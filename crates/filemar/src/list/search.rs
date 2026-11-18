@@ -112,6 +112,11 @@ impl FileList {
 
     /// Starts a search for a non-empty query (hidden items as shown in the list).
     pub(super) fn run_search(&mut self, scope: Scope, query: &str) {
+        if self.is_remote() {
+            // Searching reads every folder and file below: not over a server connection (the filter works there).
+            self.message = Some((filemar_core::i18n::t("list.search_not_on_server").into(), true));
+            return;
+        }
         if self.search.is_none() {
             // Keep the folder's items in the cache, so leaving the search shows them at once.
             let folder = self.folder.clone();

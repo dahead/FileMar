@@ -100,10 +100,12 @@ pub(super) fn icon(
         Some(_) => std::borrow::Cow::Owned(list.item_folder(i)),
         None => std::borrow::Cow::Borrowed(list.folder.as_path()),
     };
-    if c.thumbnails && !it.is_dir() && !it.is_cloud_only() {
+    // Items on a server are not on this computer: their type's icon (no file is read for it).
+    let local = !filemar_core::remote::is_remote(&folder);
+    if local && c.thumbnails && !it.is_dir() && !it.is_cloud_only() {
         found = c.icons.thumbnail(&folder, name, (it.modified, it.size), px, generation);
     }
-    if found.is_none() && list.platform.needs_item_icon(ext, it.attrs) {
+    if found.is_none() && local && list.platform.needs_item_icon(ext, it.attrs) {
         found = c.icons.item_icon(&folder, name, px, generation);
     }
     let color = if it.is_dir() { list.folder_color(item) } else { None };

@@ -119,6 +119,17 @@ fn syntax_of(ext: &str) -> Syntax {
 /// Loads the preview of `path` (blocking). `native`: a type with a system preview handler is left to it (after
 /// images and known text types, like FileMan's quick look).
 pub fn load(platform: &dyn Platform, path: &Path, is_dir: bool, native: bool) -> Loaded {
+    if filemar_core::remote::is_remote(path) {
+        // A server's file through a local copy (kept while the file stays the same); its folders are not read.
+        if is_dir {
+            return Loaded::Message(filemar_core::i18n::t("preview.server_folder").into());
+        }
+        return match crate::remote_files::preview_copy(path, crate::remote_files::PREVIEW_MAX) {
+            Ok(Some(copy)) => load(platform, &copy, false, native),
+            Ok(None) => Loaded::Message(filemar_core::i18n::t("preview.server_file_too_large").into()),
+            Err(e) => Loaded::Message(filemar_core::tf!("common.cannot_read_file", e)),
+        };
+    }
     if !is_dir {
         // A named pipe or a device would block every reader (thumbnailers too) until something writes.
         match std::fs::metadata(path) {

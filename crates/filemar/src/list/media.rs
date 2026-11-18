@@ -40,7 +40,7 @@ impl FileList {
     /// Dimensions or Duration column is shown).
     pub(super) fn request_media(&mut self, rows: Range<usize>) {
         let wanted = self.header.cols.iter().any(|&(c, ..)| matches!(c, Column::Dimensions | Column::Duration));
-        if !wanted || self.is_read_only() {
+        if !wanted || !self.has_local_items() {
             return;
         }
         let key = self.media_key();

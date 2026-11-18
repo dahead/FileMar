@@ -17,6 +17,7 @@ dhat-heap = ["dep:dhat"]
 [dependencies]
 filemar-core.workspace = true
 filemar-platform.workspace = true
+filemar-remote = { path = "../filemar-remote" }
 gpui.workspace = true
 gpui_platform.workspace = true
 mimalloc = { workspace = true, optional = true }

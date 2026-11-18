@@ -2202,6 +2202,7 @@ dependencies = [
  "dhat",
  "filemar-core",
  "filemar-platform",
+ "filemar-remote",
  "futures",
  "gpui",
  "gpui_platform",
