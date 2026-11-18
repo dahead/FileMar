@@ -39,7 +39,8 @@ Still open from phases 0–22 and 24–26:
   shows their folder.
 - Place icons: Windows checked by hand (2026-11-17); Linux was checked headless with Adwaita only (no other icon
   theme installed, so the own glyphs were not seen).
-- Known gaps: no drag out on X11 (GPUI's X11 backend has no drag source); no drag image under the pointer while the
+- Known gaps: no drag out on X11 (GPUI's X11 backend has no drag source; user decision 2026-11-18: not planned for
+  now, no GPUI fork); no drag image under the pointer while the
   system carries a tab drag on Wayland; external changes in searched subfolders are not followed (only filemar's own
   operations are).
 
