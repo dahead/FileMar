@@ -3,7 +3,8 @@
 //! when the network changes (`Platform::watch_network`), when volumes come or go (`Platform::watch_volumes`) and
 //! on request (after mapping, disconnecting, mounting or ejecting); remembered drives whose server answers again
 //! are reconnected. The sidebar and This PC show unreachable entries grayed out with a red mark. Each round also
-//! re-reads the local drives and the volumes that can be mounted, so plugged-in sticks appear in the sidebar.
+//! re-reads the local drives and the volumes that can be mounted, so plugged-in sticks appear in the sidebar, and
+//! the cloud folders when the sync clients' configuration changed (`Platform::cloud_stamp`).
 
 use filemar_platform::{Location, LocationGroup, LocationKind, Platform};
 use std::collections::{HashMap, HashSet};
@@ -36,6 +37,10 @@ pub struct NetSnapshot {
     pub drives: Vec<Location>,
     /// Volumes that are present but not mounted (Linux).
     pub volumes: Vec<filemar_platform::Volume>,
+    /// The sync clients' folders, as last read (read again only when their configuration changed).
+    pub cloud: Vec<Location>,
+    /// Counts the rounds that found other cloud folders.
+    pub cloud_version: u64,
     /// Counts the rounds that found other drives or network locations (lists of "This PC" read again).
     pub drives_changed: u64,
     /// Counts the snapshots: views compare it to see a new one (never the address, which a new snapshot can reuse).
@@ -114,6 +119,11 @@ impl NetworkMonitor {
         lock(&self.snapshot).clone()
     }
 
+    /// A handle that reads the newest snapshot without the monitor (for views that keep it).
+    pub fn handle(&self) -> NetHandle {
+        NetHandle(self.snapshot.clone())
+    }
+
     /// Checks again now (after mapping, reconnecting or disconnecting a drive).
     pub fn check_now(&self) {
         let _ = self.wake.send(());
@@ -137,6 +147,16 @@ impl NetworkMonitor {
     }
 }
 
+/// See [`NetworkMonitor::handle`].
+#[derive(Clone)]
+pub struct NetHandle(Arc<Mutex<Arc<NetSnapshot>>>);
+
+impl NetHandle {
+    pub fn snapshot(&self) -> Arc<NetSnapshot> {
+        lock(&self.0).clone()
+    }
+}
+
 fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
 }
@@ -150,7 +170,11 @@ fn run(
 ) {
     // Probes that did not answer in time keep running; a location is not probed again until its probe returns.
     let in_flight: Arc<Mutex<HashSet<PathBuf>>> = Arc::default();
+    let mut cloud_stamp = None;
     loop {
+        let stamp = platform.cloud_stamp();
+        let cloud = (cloud_stamp != Some(stamp)).then(|| platform.cloud_locations());
+        cloud_stamp = Some(stamp);
         let (locations, drives): (Vec<Location>, Vec<Location>) = platform
             .drive_locations()
             .into_iter()
@@ -166,11 +190,20 @@ fn run(
         let changed = {
             let mut current = lock(snapshot);
             let other_drives = current.locations != locations || current.drives != drives;
-            let changed = other_drives || current.states != states || current.volumes != volumes;
-            let drives_changed = current.drives_changed + u64::from(other_drives);
-            let version = current.version + 1;
-            *current =
-                Arc::new(NetSnapshot { ready: true, locations, states, drives, volumes, drives_changed, version });
+            let cloud = cloud.unwrap_or_else(|| current.cloud.clone());
+            let other_cloud = !current.ready || current.cloud != cloud;
+            let changed = other_drives || other_cloud || current.states != states || current.volumes != volumes;
+            *current = Arc::new(NetSnapshot {
+                ready: true,
+                locations,
+                states,
+                drives,
+                volumes,
+                cloud,
+                cloud_version: current.cloud_version + u64::from(other_cloud),
+                drives_changed: current.drives_changed + u64::from(other_drives),
+                version: current.version + 1,
+            });
             changed
         };
         if changed {

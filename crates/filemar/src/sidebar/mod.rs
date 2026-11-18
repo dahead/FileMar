@@ -264,6 +264,7 @@ fn location_rows(
     let source = match group {
         LocationGroup::Network if net.ready => &net.locations[..],
         LocationGroup::Drives if net.ready => &net.drives[..],
+        LocationGroup::Cloud if net.ready => &net.cloud[..],
         _ => locations,
     };
     let rows = this_pc.into_iter().chain(trash).chain(source.iter().filter(|l| l.group == group).map(|l| {

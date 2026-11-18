@@ -1943,6 +1943,7 @@ name = "filemar-platform"
 version = "0.1.7"
 dependencies = [
  "criterion",
+ "dirs 7.0.0",
  "filemar-core",
  "freedesktop-icons",
  "image",

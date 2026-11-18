@@ -64,6 +64,11 @@ pub fn pipe_name(name: &str) -> io::Result<Vec<u16>> {
     Ok(wide(format!(r"\\.\pipe\{}-{}-{name}", filemar_core::APP_NAME, identity()?.text)))
 }
 
+/// The SID of this process's user as text (`S-1-5-21-…`).
+pub fn user_sid() -> Option<String> {
+    identity().ok().map(|id| id.text.clone())
+}
+
 /// The Windows session (an RDP session or the console) of this process.
 pub fn session() -> u32 {
     identity().map_or(0, |id| id.session)

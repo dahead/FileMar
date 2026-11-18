@@ -278,8 +278,18 @@ impl Platform for LinuxPlatform {
 
     fn locations(&self) -> Vec<Location> {
         let mut all = locations::user_folders();
+        all.extend(self.cloud_locations());
         all.extend(locations::mounts());
         all
+    }
+
+    fn cloud_locations(&self) -> Vec<Location> {
+        let folders = filemar_core::cloud::merge(crate::cloud_clients::folders(), self.path_case());
+        folders.into_iter().map(crate::cloud_clients::location).collect()
+    }
+
+    fn cloud_stamp(&self) -> u64 {
+        crate::cloud_clients::stamp()
     }
 
     fn drive_locations(&self) -> Vec<Location> {

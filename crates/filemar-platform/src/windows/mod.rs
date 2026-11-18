@@ -35,6 +35,7 @@ mod pty_tree;
 mod recycle;
 mod registry;
 mod shell;
+mod sync_roots;
 mod tags;
 pub mod temp_folder;
 mod tray;
@@ -278,9 +279,26 @@ impl Platform for WindowsPlatform {
 
     fn locations(&self) -> Vec<Location> {
         let mut all = locations::user_folders();
-        all.extend(locations::cloud_folders());
+        all.extend(self.cloud_locations());
         all.extend(drives::drives());
         all
+    }
+
+    fn cloud_locations(&self) -> Vec<Location> {
+        // OneDrive's own reading first (grouped by organization), then the other sync roots, then the clients'
+        // configuration files; a folder found twice keeps its first entry.
+        let onedrive = locations::cloud_folders();
+        let case = filemar_core::paths::PathCase::Insensitive;
+        let mut others = sync_roots::sync_roots();
+        others.extend(sync_roots::google_drive());
+        others.extend(crate::cloud_clients::folders());
+        let known = |f: &filemar_core::cloud::CloudFolder| onedrive.iter().any(|l| case.is_under(&f.path, &l.path));
+        let others = filemar_core::cloud::merge(others.into_iter().filter(|f| !known(f)).collect(), case);
+        onedrive.into_iter().chain(others.into_iter().map(crate::cloud_clients::location)).collect()
+    }
+
+    fn cloud_stamp(&self) -> u64 {
+        crate::cloud_clients::stamp() ^ sync_roots::stamp().rotate_left(1)
     }
 
     fn drive_locations(&self) -> Vec<Location> {

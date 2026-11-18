@@ -7,7 +7,7 @@ use windows::Win32::System::Environment::ExpandEnvironmentStringsW;
 use windows::Win32::System::Registry::{
     HKEY, HKEY_CLASSES_ROOT, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, REG_EXPAND_SZ, REG_SZ, REG_VALUE_TYPE,
     RRF_NOEXPAND, RRF_RT_REG_BINARY, RRF_RT_REG_EXPAND_SZ, RRF_RT_REG_SZ, RegCloseKey, RegDeleteKeyValueW,
-    RegDeleteTreeW, RegEnumKeyExW, RegEnumValueW, RegGetValueW, RegOpenKeyExW, RegSetKeyValueW,
+    RegDeleteTreeW, RegEnumKeyExW, RegEnumValueW, RegGetValueW, RegOpenKeyExW, RegQueryInfoKeyW, RegSetKeyValueW,
 };
 use windows::core::{PCWSTR, PWSTR};
 
@@ -68,6 +68,16 @@ impl Key {
             names.push(from_wide_string(&buf[..len as usize]));
         }
         names
+    }
+
+    /// When the key (its values or subkeys) was last written.
+    pub fn last_write(&self) -> Option<windows::Win32::Foundation::FILETIME> {
+        let mut time = windows::Win32::Foundation::FILETIME::default();
+        // SAFETY: only the last-write time is asked for.
+        let err = unsafe {
+            RegQueryInfoKeyW(self.0, None, None, None, None, None, None, None, None, None, None, Some(&mut time))
+        };
+        (err == ERROR_SUCCESS).then_some(time)
     }
 
     pub fn value_names(&self) -> Vec<String> {

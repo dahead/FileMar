@@ -155,7 +155,9 @@ pub struct FileList {
     rename_after_reselect: bool,
     colors: FolderColorMap,
     locations: Arc<OnceLock<Vec<Location>>>,
-    cloud: Option<bool>,
+    net: crate::network::NetHandle,
+    /// Whether the folder shows the Status column, and the cloud folders' version that was decided with.
+    cloud: Option<(bool, u64)>,
     /// Marks of "Compare the two lists" (`compare.rs`).
     compare: compare::Marks,
     /// Tags of the shown items (`tags.rs`).
@@ -301,6 +303,7 @@ impl FileList {
             rename_after_reselect: false,
             colors: FolderColorMap::default(),
             locations: Shared::get(cx).locations.clone(),
+            net: Shared::get(cx).network.handle(),
             cloud: None,
             compare: compare::Marks::default(),
             tags: tags::ItemTags::default(),
@@ -510,13 +513,19 @@ impl FileList {
     /// Whether the folder lies in a cloud folder with sync attributes (Cloud Files API): the status column is shown
     /// there (not in a Nextcloud folder on Linux, whose files carry no sync state).
     fn is_cloud(&mut self) -> bool {
-        if let Some(cloud) = self.cloud {
+        // The monitor's cloud folders once it has looked (sync clients set up later included), else the ones read
+        // at start.
+        let net = self.net.snapshot();
+        let version = if net.ready { net.cloud_version } else { 0 };
+        if let Some((cloud, v)) = self.cloud
+            && v == version
+        {
             return cloud;
         }
-        let Some(locations) = self.locations.get() else { return false };
+        let Some(locations) = (if net.ready { Some(&net.cloud) } else { self.locations.get() }) else { return false };
         let case = self.platform.path_case();
         let cloud = locations.iter().any(|l| l.sync_state && case.is_under(&self.folder, &l.path));
-        self.cloud = Some(cloud);
+        self.cloud = Some((cloud, version));
         cloud
     }
 }

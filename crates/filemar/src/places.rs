@@ -33,12 +33,14 @@ impl Places {
             }
         };
         let drives = |l: &&Location| matches!(l.group, LocationGroup::Drives | LocationGroup::Network);
+        // The monitor's cloud folders once it has looked (sync clients set up later included).
+        let cloud = |l: &&Location| l.group == LocationGroup::Cloud;
         if net.ready {
-            net.drives.iter().chain(&net.locations).for_each(&mut add);
+            net.drives.iter().chain(&net.locations).chain(&net.cloud).for_each(&mut add);
         } else {
-            locations.iter().filter(drives).for_each(&mut add);
+            locations.iter().filter(|l| drives(l) || cloud(l)).for_each(&mut add);
         }
-        locations.iter().filter(|l| !drives(l)).for_each(&mut add);
+        locations.iter().filter(|l| !drives(l) && !cloud(l)).for_each(&mut add);
         Places { entries, case }
     }
 

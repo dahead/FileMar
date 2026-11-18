@@ -12,6 +12,7 @@ macro_rules! tr_mark {
     };
 }
 
+mod cloud_clients;
 pub mod dnd;
 pub mod failure;
 pub mod image_util;
@@ -314,6 +315,12 @@ pub trait Platform: Send + Sync {
     /// Only the drives / mounts and the network locations of [`Platform::locations`]: what the network monitor
     /// reads every round, without reading the user folders, cloud folders and bookmarks again. Fast as well.
     fn drive_locations(&self) -> Vec<Location>;
+    /// The cloud folders of [`Platform::locations`] (sync clients: OneDrive, Nextcloud, Dropbox, the Cloud Files
+    /// API's sync roots, …), read anew: what the network monitor reads when [`Platform::cloud_stamp`] changed.
+    fn cloud_locations(&self) -> Vec<Location>;
+    /// A number that changes when the sync clients' configuration changed; cheap (one `stat` per configuration
+    /// file, on Windows the sync root registry key's last-write time).
+    fn cloud_stamp(&self) -> u64;
     /// Folders pinned in the system's file manager (Explorer's Quick access; GTK bookmarks on Linux), for
     /// "Import from the system" in Settings → Favorites. Blocking: call it from a worker.
     fn system_pinned_folders(&self) -> Vec<PathBuf>;
