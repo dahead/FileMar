@@ -189,6 +189,9 @@ msgstr ""
 msgid "clipboard.there_no_files_clipboard"
 msgstr ""
 
+msgid "cloud.hide_in_pane"
+msgstr ""
+
 msgid "cloud.pair_needs_local"
 msgstr ""
 
@@ -222,6 +225,9 @@ msgstr ""
 msgid "cloud.provider_rsync"
 msgstr ""
 
+msgid "cloud.refresh"
+msgstr ""
+
 msgid "cmd.alt"
 msgstr ""
 
@@ -241,6 +247,9 @@ msgid "cmd.check_updates"
 msgstr ""
 
 msgid "cmd.close_window"
+msgstr ""
+
+msgid "cmd.cloud_settings"
 msgstr ""
 
 msgid "cmd.commands"
@@ -2192,6 +2201,21 @@ msgid "prefs.closes_tabs_well"
 msgstr ""
 
 msgid "prefs.closing_last_window_leaves"
+msgstr ""
+
+msgid "prefs.cloud"
+msgstr ""
+
+msgid "prefs.cloud_navigation_pane"
+msgstr ""
+
+msgid "prefs.cloud_nothing_found"
+msgstr ""
+
+msgid "prefs.cloud_show_in_pane"
+msgstr ""
+
+msgid "prefs.cloud_supported_clients"
 msgstr ""
 
 msgid "prefs.colors"

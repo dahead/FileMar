@@ -151,6 +151,8 @@ impl Root {
                 let shared = Shared::get(cx);
                 shared.network.connect(shared.platform, path, None);
             }
+            SideAction::HideCloud(id) => settings(cx, &|s| s.cloud.set_account_hidden(&id, true)),
+            SideAction::RefreshCloud => Shared::get(cx).network.refresh_cloud(),
         }
         cx.notify();
     }

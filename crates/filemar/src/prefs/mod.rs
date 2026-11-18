@@ -6,6 +6,7 @@
 mod about;
 mod autostart;
 mod backup;
+mod cloud;
 mod custom;
 mod custom_shells;
 mod dates;
@@ -48,6 +49,8 @@ pub enum Page {
     Favorites,
     /// The tag list (also "Edit tags…" and the Tags section's "Manage …").
     Tags,
+    /// The Cloud section's providers and accounts, rsync.
+    Cloud,
     Shell,
     Windows,
     Shortcuts,
@@ -58,7 +61,7 @@ pub enum Page {
 }
 
 impl Page {
-    const ALL: [Page; 14] = [
+    const ALL: [Page; 15] = [
         Page::General,
         Page::Appearance,
         Page::Files,
@@ -66,6 +69,7 @@ impl Page {
         Page::Layout,
         Page::Favorites,
         Page::Tags,
+        Page::Cloud,
         Page::Windows,
         Page::Groups,
         Page::Shell,
@@ -84,6 +88,7 @@ impl Page {
             Page::Layout => tr_mark!("prefs.layout"),
             Page::Favorites => tr_mark!("common.favorites"),
             Page::Tags => tr_mark!("common.tags"),
+            Page::Cloud => tr_mark!("prefs.cloud"),
             Page::Shell => tr_mark!("common.shell"),
             Page::Windows => tr_mark!("prefs.windows_tabs"),
             Page::Groups => tr_mark!("prefs.tab_groups"),

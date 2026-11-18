@@ -197,6 +197,8 @@ pub enum Cmd {
     MapNetworkDrive,
     /// Windows: the system's "Disconnect network drive" dialog.
     DisconnectNetworkDrive,
+    /// Settings → Cloud.
+    CloudSettings,
     KeyboardShortcuts,
     CheckForUpdates,
     About,

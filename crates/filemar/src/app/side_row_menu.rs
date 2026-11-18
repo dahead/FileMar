@@ -80,6 +80,10 @@ impl Root {
         for entry in volume {
             m.push(6, entry);
         }
+        // Cloud folders: leave the account out of the pane (per provider in the settings).
+        if let Some(tag) = row.cloud.as_ref().filter(|_| !row.sub) {
+            m.action(6, t("cloud.hide_in_pane"), SideAction::HideCloud(tag.id.clone()));
+        }
         if !virtual_folder::is_virtual(&row.path) && !row.dim {
             let paths = vec![row.path.clone()];
             if Shared::get(cx).platform.capabilities().native_menu {

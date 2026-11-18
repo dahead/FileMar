@@ -182,6 +182,7 @@ impl Sidebar {
                 sub: true,
                 tag: None,
                 place: None,
+                cloud: None,
             };
             self.push_tree(child, out);
         }
@@ -199,6 +200,7 @@ impl Sidebar {
                 sub: true,
                 tag: None,
                 place: None,
+                cloud: None,
             };
             out.push(row);
         }

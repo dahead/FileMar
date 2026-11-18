@@ -6,8 +6,10 @@
 //! resizable and saved with the window's session. The rows are built once per change (settings, locations), the
 //! window draws them (`app/sidebar.rs`).
 
+mod cloud;
 mod tree;
 
+pub use cloud::CloudTag;
 pub use tree::Tree;
 
 use filemar_core::i18n::t;
@@ -40,6 +42,10 @@ pub enum SideAction {
     Reconnect(PathBuf, String),
     /// Disconnect a network drive or unmount a network mount.
     Disconnect(PathBuf),
+    /// Leave a cloud account or entry out of the navigation pane.
+    HideCloud(filemar_core::cloud::CloudId),
+    /// Read the sync clients' folders again.
+    RefreshCloud,
 }
 
 /// A section of the pane (order and visibility are settings).
@@ -76,6 +82,8 @@ pub struct Row {
     pub tag: Option<filemar_core::folder_colors::Rgb>,
     /// The kind of place, which picks the icon (`None`: a plain folder or a file).
     pub place: Option<PlaceIcon>,
+    /// A cloud folder or rsync pair: provider, account.
+    pub cloud: Option<CloudTag>,
 }
 
 /// A header or a row of the pane.
@@ -127,6 +135,7 @@ impl Sidebar {
         self.built = Some(key);
         self.entries.clear();
         let layout = &settings.sidebar_sections;
+        let home = std::env::home_dir();
         for section in layout.ordered() {
             if layout.is_hidden(section) {
                 continue;
@@ -134,6 +143,9 @@ impl Sidebar {
             let rows = match (section, locations, location_group(section)) {
                 (Section::Favorites, ..) => favorite_rows(settings, case),
                 (Section::Tags, ..) => tag_rows(settings),
+                (Section::Cloud, Some(locations), Some(group)) => {
+                    cloud::arrange(location_rows(section, group, locations, net), settings, home.as_deref())
+                }
                 (_, Some(locations), Some(group)) => location_rows(section, group, locations, net),
                 _ => Vec::new(),
             };
@@ -205,6 +217,7 @@ fn plain_row(section: Section, name: SharedString, path: PathBuf) -> Row {
         sub: false,
         tag: None,
         place: None,
+        cloud: None,
     }
 }
 
@@ -288,6 +301,12 @@ fn location_rows(
                 LocationKind::NetworkDrive { .. } => LocationKind::NetworkDrive { connected },
                 kind => kind,
             }),
+            cloud: match (l.kind, &l.cloud) {
+                (LocationKind::Cloud(provider), Some(id)) => {
+                    Some(CloudTag { provider, id: id.clone(), account: l.remote.clone() })
+                }
+                _ => None,
+            },
         }
     }));
     let mut rows: Vec<Row> = rows.collect();

@@ -234,6 +234,14 @@ impl Root {
             tip.push('\n');
             tip.push_str(remote);
         }
+        if let Some(tag) = row.cloud.as_ref().filter(|_| !row.sub) {
+            tip.push('\n');
+            tip.push_str(t(tag.provider.title()));
+            if let Some(account) = &tag.account {
+                tip.push_str(" – ");
+                tip.push_str(account);
+            }
+        }
         if row.unreachable {
             tip.push('\n');
             tip.push_str(t("sidebar.not_reachable"));

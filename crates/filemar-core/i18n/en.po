@@ -189,6 +189,9 @@ msgstr "Could not read the clipboard: {}"
 msgid "clipboard.there_no_files_clipboard"
 msgstr "There are no files on the clipboard"
 
+msgid "cloud.hide_in_pane"
+msgstr "Hide in navigation pane"
+
 msgid "cloud.pair_needs_local"
 msgstr "Choose the local folder."
 
@@ -222,6 +225,9 @@ msgstr "ownCloud"
 msgid "cloud.provider_rsync"
 msgstr "rsync sync pairs"
 
+msgid "cloud.refresh"
+msgstr "Refresh"
+
 msgid "cmd.alt"
 msgstr "Alt"
 
@@ -242,6 +248,9 @@ msgstr "Check for updates"
 
 msgid "cmd.close_window"
 msgstr "Close window"
+
+msgid "cmd.cloud_settings"
+msgstr "Cloud settings …"
 
 msgid "cmd.commands"
 msgstr "Commands …"
@@ -2193,6 +2202,21 @@ msgstr "Closes its tabs as well"
 
 msgid "prefs.closing_last_window_leaves"
 msgstr "Closing the last window leaves filemar running with its icon in the notification area; started at sign-in, it waits there. Folders opened from outside then appear at once."
+
+msgid "prefs.cloud"
+msgstr "Cloud"
+
+msgid "prefs.cloud_navigation_pane"
+msgstr "Navigation pane"
+
+msgid "prefs.cloud_nothing_found"
+msgstr "No sync client found."
+
+msgid "prefs.cloud_show_in_pane"
+msgstr "Show its folders in the Cloud section"
+
+msgid "prefs.cloud_supported_clients"
+msgstr "filemar shows the folders that sync clients keep on this computer: Nextcloud, ownCloud and Dropbox; on Windows also OneDrive, Google Drive for desktop, iCloud Drive, Box and every client that uses the Windows sync API."
 
 msgid "prefs.colors"
 msgstr "Colors"

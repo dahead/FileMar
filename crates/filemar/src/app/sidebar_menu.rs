@@ -31,6 +31,15 @@ impl Root {
         ];
         entries.push(MenuEntry::Separator);
         entries.push(self.sections_submenu(cx));
+        if section == Section::Cloud {
+            entries.push(MenuEntry::Separator);
+            entries.push(MenuEntry::item(t("cloud.refresh"), run(SideAction::RefreshCloud)));
+            let weak = weak.clone();
+            let text = crate::commands::Command::get(crate::commands::Cmd::CloudSettings).text();
+            entries.push(MenuEntry::item(text, move |window, cx| {
+                let _ = weak.update(cx, |root, cx| root.open_settings(crate::prefs::Page::Cloud, window, cx));
+            }));
+        }
         // The favorites are a list the user keeps: its settings page manages it.
         if crate::prefs::Page::managing(section).is_some() {
             entries.push(MenuEntry::Separator);

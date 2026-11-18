@@ -39,6 +39,12 @@ fn paint(p: &mut Pen, page: Page) {
             p.outline(&[(-7.5, 0.0), (-3.0, -5.0), (7.0, -5.0), (7.0, 5.0), (-3.0, 5.0)]);
             p.circle(-2.5, 0.0, 1.3);
         }
+        Page::Cloud => {
+            // A cloud: a flat base and two bumps.
+            p.line((-7.0, 4.0), (7.0, 4.0));
+            p.circle(-3.0, 1.0, 3.0);
+            p.circle(2.0, -0.5, 4.5);
+        }
         Page::Windows => {
             // A window whose title bar holds a tab.
             p.rect(0.0, 0.0, 15.0, 12.0);

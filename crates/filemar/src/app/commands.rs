@@ -153,6 +153,7 @@ impl Root {
             | Cmd::ShellAsOtherUser => self.run_shell_command(cmd, window, cx),
             Cmd::Settings => self.open_settings(Page::General, window, cx),
             Cmd::EditCustomCommands => self.open_settings(Page::Commands, window, cx),
+            Cmd::CloudSettings => self.open_settings(Page::Cloud, window, cx),
             Cmd::KeyboardShortcuts => self.open_settings(Page::Shortcuts, window, cx),
             Cmd::About => self.open_settings(Page::About, window, cx),
             Cmd::CheckForUpdates => {

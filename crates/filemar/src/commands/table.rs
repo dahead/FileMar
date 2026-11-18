@@ -235,6 +235,7 @@ pub static COMMANDS: &[Command] = &[
     c(Cmd::ConnectToServer, Tools, 2, tr_mark!("cmd.connect_server"), None, true),
     c(Cmd::MapNetworkDrive, Tools, 2, tr_mark!("cmd.map_network_drive"), None, true),
     c(Cmd::DisconnectNetworkDrive, Tools, 2, tr_mark!("cmd.disconnect_network_drive"), None, true),
+    c(Cmd::CloudSettings, Tools, 3, tr_mark!("cmd.cloud_settings"), None, true),
     c(Cmd::KeyboardShortcuts, Help, 0, tr_mark!("common.keyboard_shortcuts"), key(Key::F1), true),
     c(Cmd::CheckForUpdates, Help, 0, tr_mark!("cmd.check_updates"), None, true),
     c(Cmd::About, Help, 0, tr_mark!("common.about_filemar"), None, true),

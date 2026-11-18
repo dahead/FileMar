@@ -189,6 +189,9 @@ msgstr "Die Zwischenablage konnte nicht gelesen werden: {}"
 msgid "clipboard.there_no_files_clipboard"
 msgstr "In der Zwischenablage befinden sich keine Dateien"
 
+msgid "cloud.hide_in_pane"
+msgstr "Im Navigationsbereich ausblenden"
+
 msgid "cloud.pair_needs_local"
 msgstr "Wählen Sie den lokalen Ordner."
 
@@ -222,6 +225,9 @@ msgstr "ownCloud"
 msgid "cloud.provider_rsync"
 msgstr "rsync-Sync-Paare"
 
+msgid "cloud.refresh"
+msgstr "Aktualisieren"
+
 msgid "cmd.alt"
 msgstr "Alt"
 
@@ -242,6 +248,9 @@ msgstr "Nach Updates suchen"
 
 msgid "cmd.close_window"
 msgstr "Fenster schließen"
+
+msgid "cmd.cloud_settings"
+msgstr "Cloud-Einstellungen …"
 
 msgid "cmd.commands"
 msgstr "Befehle …"
@@ -2193,6 +2202,21 @@ msgstr "Schließt auch ihre Tabs"
 
 msgid "prefs.closing_last_window_leaves"
 msgstr "Wenn das letzte Fenster geschlossen wird, läuft filemar mit seinem Symbol im Infobereich weiter; beim Start mit der Anmeldung wartet es dort. Von außen geöffnete Ordner erscheinen dann sofort."
+
+msgid "prefs.cloud"
+msgstr "Cloud"
+
+msgid "prefs.cloud_navigation_pane"
+msgstr "Navigationsbereich"
+
+msgid "prefs.cloud_nothing_found"
+msgstr "Kein Sync-Client gefunden."
+
+msgid "prefs.cloud_show_in_pane"
+msgstr "Seine Ordner im Abschnitt Cloud zeigen"
+
+msgid "prefs.cloud_supported_clients"
+msgstr "filemar zeigt die Ordner, die Sync-Clients auf diesem Computer ablegen: Nextcloud, ownCloud und Dropbox; unter Windows auch OneDrive, Google Drive für den Desktop, iCloud Drive, Box und jeder Client, der die Sync-Schnittstelle von Windows nutzt."
 
 msgid "prefs.colors"
 msgstr "Farben"

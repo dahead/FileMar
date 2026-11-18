@@ -55,6 +55,8 @@ pub struct NetworkMonitor {
     message: Arc<Mutex<Option<String>>>,
     /// Locations the self-test reports as unreachable whatever their probe says.
     offline: Arc<Mutex<HashSet<PathBuf>>>,
+    /// The next round reads the cloud folders even when their configuration did not change.
+    cloud_wanted: Arc<std::sync::atomic::AtomicBool>,
 }
 
 impl NetworkMonitor {
@@ -73,10 +75,12 @@ impl NetworkMonitor {
             let _ = volumes.send(());
         }));
         let (shared, ctxs, off) = (snapshot.clone(), repaint.clone(), offline.clone());
+        let cloud_wanted: Arc<std::sync::atomic::AtomicBool> = Arc::default();
+        let wanted = cloud_wanted.clone();
         let _ = std::thread::Builder::new()
             .name("network-monitor".into())
-            .spawn(move || run(platform, &shared, &ctxs, &off, &rx));
-        Self { snapshot, wake, repaint, message: Arc::default(), offline }
+            .spawn(move || run(platform, &shared, &ctxs, &off, &wanted, &rx));
+        Self { snapshot, wake, repaint, message: Arc::default(), offline, cloud_wanted }
     }
 
     /// Reconnects (`Some(remote)`) or disconnects the drive or mount at `path` on a worker, then checks again.
@@ -124,6 +128,12 @@ impl NetworkMonitor {
         NetHandle(self.snapshot.clone())
     }
 
+    /// Reads the cloud folders again now (the Cloud section's "Refresh").
+    pub fn refresh_cloud(&self) {
+        self.cloud_wanted.store(true, std::sync::atomic::Ordering::Relaxed);
+        self.check_now();
+    }
+
     /// Checks again now (after mapping, reconnecting or disconnecting a drive).
     pub fn check_now(&self) {
         let _ = self.wake.send(());
@@ -166,6 +176,7 @@ fn run(
     snapshot: &Mutex<Arc<NetSnapshot>>,
     repaint: &crate::shared::Repaint,
     offline: &Mutex<HashSet<PathBuf>>,
+    cloud_wanted: &std::sync::atomic::AtomicBool,
     wake: &Receiver<()>,
 ) {
     // Probes that did not answer in time keep running; a location is not probed again until its probe returns.
@@ -173,7 +184,8 @@ fn run(
     let mut cloud_stamp = None;
     loop {
         let stamp = platform.cloud_stamp();
-        let cloud = (cloud_stamp != Some(stamp)).then(|| platform.cloud_locations());
+        let forced = cloud_wanted.swap(false, std::sync::atomic::Ordering::Relaxed);
+        let cloud = (forced || cloud_stamp != Some(stamp)).then(|| platform.cloud_locations());
         cloud_stamp = Some(stamp);
         let (locations, drives): (Vec<Location>, Vec<Location>) = platform
             .drive_locations()
