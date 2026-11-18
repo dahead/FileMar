@@ -248,35 +248,110 @@ one commit.
 
 ### Phase 27: cloud and remote locations
 
-Goal (user, 2026-11-17): Google Drive, Nextcloud, rclone and rsync folders show in the navigation pane's Cloud
-section, each with its provider's icon. filemar speaks no cloud protocol itself: it finds the folders that sync
-clients and mounts already put on the disk (as with OneDrive today), so file operations, watching and thumbnails
-work unchanged and no login lives in filemar. Only rsync is a feature of its own (step d).
+Goal (user, 2026-11-17; scope 2026-11-18): the complete integration of cloud providers and remote locations, in
+code and UI, on Linux **and** Windows. filemar speaks no cloud protocol itself: it shows the folders that sync
+clients and mounts put on the disk (as with OneDrive today), so file operations, watching and thumbnails work
+unchanged; rclone and rsync are run as external programs. filemar stores no login (passwords are only handed on to
+the system or to rclone for one call). Every function exists on both systems; where it needs a program that is not
+installed (rclone, WinFsp, rsync) its commands stay visible and grayed out, and the settings say what is missing.
 
-- **Groundwork**: `LocationKind::Cloud` carries a `CloudProvider` (OneDrive, GoogleDrive, Nextcloud, Dropbox,
-  ICloud, Rclone with its backend type, Rsync, Other), which picks the `PlaceIcon` (phase 26; own glyphs where the
-  theme has none). Detection stays in `filemar-platform/src/{windows,linux}/locations.rs`; parsing config files
-  (INI, rclone.conf) is pure logic in core. Everything runs on the worker that loads the locations today and is read
-  again only when locations or drives change – no I/O on the UI thread.
-- **a. Windows sync roots**: read the sync roots that clients register with the Cloud Files API
-  (`HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\SyncRootManager`: path, display name, icon), which
-  covers OneDrive, Nextcloud, Dropbox, iCloud, Box and Google Drive in mirror mode at once; check the key's layout
-  on real Windows first. Google Drive for desktop's streaming drive (volume label "Google Drive", usually `G:`) is
-  recognized as Google Drive. The existing OneDrive reading stays for its account grouping; no entry twice.
-- **b. Nextcloud / ownCloud client**: the desktop client's `nextcloud.cfg` (Linux `~/.config/Nextcloud/`, Windows
-  `%APPDATA%\Nextcloud\`; ownCloud the same format): one entry "Nextcloud – user@server" per account with its
-  sync folders (`localPath`) indented below, grouped like OneDrive. On Windows merged with step a.
-- **c. Linux cloud mounts**: GVfs `google-drive:` mounts (GNOME Online Accounts) and `fuse.rclone` mounts move from
-  the network section to Cloud; an rclone mount's backend (`type = drive`, `onedrive`, `webdav`, …) comes from
-  `rclone.conf` (`$RCLONE_CONFIG` or `~/.config/rclone/rclone.conf`) and picks the icon. Known limit: GVfs shows
-  Google Drive files by ID in its FUSE path (names only through GIO attributes); decide in this step whether to
-  map the names or recommend rclone. Optional: unmounted rclone remotes offered with "Connect"
-  (`rclone mount --daemon`).
-- **d. rsync sync pairs**: the user defines pairs (local folder ↔ `user@host:/path`, direction upload or download,
-  `--delete` and excludes) in the settings; each pair shows in Cloud with a sync icon and the time of its last run,
-  and "Sync now" (registry command, context menu) runs rsync as a background operation in the operations panel
-  (`--info=progress2` for progress, cancel through `Control`). No two-way sync (rsync cannot do it safely). Linux
-  first; Windows only when an `rsync.exe` is found (cwRsync, MSYS2).
+Decisions (user, 2026-11-18): no GIO for now (GNOME Online Accounts' Google Drive mount shows file IDs as names;
+it stays in the network section as today, and the Cloud settings page recommends rclone for Google Drive); mounting
+rclone remotes is part of this phase; rsync on Windows too; entries can be hidden per provider and per account.
+
+Today: OneDrive and SharePoint/Teams libraries on Windows (registry, grouped by organization), the Status column
+(Cloud Files API attributes), one `PlaceIcon::Cloud`; on Linux the Cloud section is empty and rclone mounts are in
+Network. All locations are read once at start (`shared.rs`, `OnceLock`); only drives and network locations are
+followed by the network monitor.
+
+**Model (core, no I/O; new module `cloud/`, split by responsibility).**
+- `CloudProvider` (Copy): OneDrive, GoogleDrive, Nextcloud, OwnCloud, Dropbox, ICloud, Box, Rclone, Rsync, Other.
+  An rclone remote is mapped to a provider when it is read (`drive` → GoogleDrive, `onedrive` → OneDrive, `webdav`
+  with `vendor = nextcloud` / `owncloud` → Nextcloud / OwnCloud, `dropbox`, `box`; else Rclone); "via rclone" shows
+  in its tooltip.
+- `CloudId`: a stable id per account/entry for hiding and actions (`onedrive:<account>`, `syncroot:<id>`,
+  `nextcloud:<user>@<server>`, `dropbox:<personal|business>`, `rclone:<remote>`, `rsync:<pair id>`).
+- `CloudSettings` (`Settings.cloud`; the struct lives in `cloud/`, `settings.rs` is at 589 lines): hidden providers,
+  hidden accounts; rclone: program path (empty: found in PATH), mount folder, show remotes that are not connected,
+  remotes connected at start; rsync: program path, the sync pairs (id, name, local folder, remote `user@host:/path`,
+  direction upload/download, `--delete`, excludes). The last run of each pair (time, result) is state: session.
+- Parsers with tests: `nextcloud.cfg` / `owncloud.cfg` (accounts and their `localPath`s), Dropbox `info.json`,
+  `rclone.conf` (remotes and types; an encrypted file falls back to `rclone listremotes` on the worker), rsync
+  `--info=progress2` lines, rsync `--itemize-changes` (dry-run counts), merging entries without duplicates by path.
+
+**Platform.**
+- `LocationKind::Cloud(CloudProvider)`, `PlaceIcon::Cloud(CloudProvider)`; `Location` gets `cloud: Option<CloudId>`
+  and `sync_state: bool` (the Status column shows only where this is set: Cloud Files API folders, not rclone or
+  Linux Nextcloud, which have no such attributes).
+- Icons: Windows asks the folder's shell icon as today (clients set their own), stock folder icon as fallback;
+  Linux theme names per provider (`folder-gdrive`, `folder-nextcloud`, `folder-dropbox`, `folder-onedrive`, …, then
+  `folder-cloud`); own glyphs per provider in `icons/place_glyph.rs` where neither has one; rsync a folder with
+  sync arrows.
+- Sync clients, shared cfg-free code (`cloud_clients.rs`, config folders from `dirs`): Nextcloud / ownCloud, Dropbox.
+  Windows also (`windows/sync_roots.rs`): the Cloud Files API sync roots
+  (`HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\SyncRootManager`: path, display name, provider from
+  the id; layout to be checked on real Windows), Google Drive for desktop's streaming drive (volume label "Google
+  Drive"); the OneDrive reading stays for its account grouping.
+- rclone: remotes (`$RCLONE_CONFIG`, else Linux `~/.config/rclone/rclone.conf`, Windows
+  `%APPDATA%\rclone\rclone.conf`); mounted state: Linux `fuse.rclone` in mountinfo (moves from Network to Cloud),
+  Windows the mount points filemar uses plus drives whose file system is rclone's (check on real Windows).
+  `Platform::mount_rclone(remote, at)`: Linux `rclone mount <remote>: <at> --daemon --vfs-cache-mode writes`, Windows
+  the same as a detached process without a window (needs WinFsp; found by its registry key), its process id kept
+  in the session to end it; `unmount_rclone`: Linux `fusermount3 -u` / `fusermount -u`, Windows ending the process.
+- rsync: `Platform::find_program`; Windows paths for cwRsync / MSYS2 (`C:\x` → `/cygdrive/c/x` or `/c/x`, from the
+  rsync build found), processes without a console window. ssh runs with `BatchMode=yes`: no password prompts, a
+  failed login is reported as "needs an SSH key".
+- Refreshing: the network monitor also returns the Cloud mounts (rclone) each round and probes them like network
+  locations (a hanging FUSE mount must never block; unreachable rows are dimmed). The configured sources are
+  re-read only when they changed: one stat per config file per round, on Windows the SyncRootManager key's
+  last-write time. No I/O on the UI thread; the sidebar gets the list as today.
+
+**UI.**
+- Navigation pane, Cloud section: per provider and account a row (indent 0) with its folders below (indent 1), as
+  OneDrive organizations today; order: sync clients, rclone remotes, rsync pairs, each by name. Dimmed: an rclone
+  remote not connected, a pair whose local folder is missing, an unreachable mount. A pair shows a busy mark while it
+  runs and a warning mark when its last run failed. Tooltips: rclone remote and type; pair: both sides, last run
+  and result. A click on a remote that is not connected connects it and then opens it (like a remembered network
+  drive).
+- Row context menus (besides the folder entries of today):
+  - every cloud row: "Hide in navigation pane" (this account; per provider in the settings);
+  - rclone remote: "Connect" / "Disconnect", "Connect at start" (check);
+  - rsync pair: "Sync now", "Edit sync pair…", "Remove sync pair…" (confirm).
+- Cloud section header menu: "New sync pair…", "Connect cloud remote…", "Cloud settings…", "Refresh".
+- File list context menu: on a folder "New sync pair…" (local folder filled in); on the background inside a
+  pair's folder "Sync now"; inside an rclone mount "Disconnect".
+- Menu bar, Tools: group Server – "Connect to server…", "Disconnect…" (both systems, see below); group Cloud –
+  "Connect cloud remote…", "New sync pair…", "Sync now" (grayed outside a pair's folder), "Cloud settings…". All of
+  them registry commands, in the palette; no default shortcuts.
+- Dialog "Cloud remotes" (`dialogs/cloud_remotes.rs`): the remotes of `rclone.conf` with type and state,
+  Connect / Disconnect, "Connect at start", "Configure rclone…" (runs `rclone config` in an embedded terminal tab:
+  new remotes and their logins stay in rclone's own config).
+- Dialog "Sync pair" (`dialogs/sync_pair.rs`): name, local folder (picker), remote, direction, `--delete` (with a
+  warning what it deletes on the target), excludes (one per line), "Preview" (dry run: counts of files to send and
+  delete), Save. Sync runs a `JobSpec::Rsync` in the operations panel: progress from `--info=progress2`, Cancel ends
+  the process, rsync's error text in the card; later also in the job queue (phase 23 ah).
+- Settings page "Cloud" (`prefs/cloud.rs`, `prefs/cloud_rsync.rs`): Navigation pane (providers with their accounts,
+  a switch each; "nothing found" with the supported clients; hint: Google Drive through rclone); rclone (program,
+  version or "not found", WinFsp state on Windows, mount folder, show remotes not connected, "Configure rclone…");
+  rsync (program, version or "not found" with where to get it on Windows, the pairs: add, edit, remove).
+- Connect to server on both systems (today Linux only; "Map / Disconnect network drive" are Windows only): one
+  dialog everywhere (address, user, password, "Remember", on Windows an optional drive letter).
+  Linux as today through GVfs (smb, sftp, ftp, dav); Windows `smb://` / `\\server\share` with `WNetAddConnection2`,
+  `dav(s)://` through the WebDAV client (`\\host@SSL\path`), `sftp://` / `ftp://` through rclone when it is installed
+  (an on-the-fly remote, the password only in the process environment). "Remember": Windows a persistent
+  connection, Linux the address (no password) in the settings, shown dimmed in Network with "Reconnect". One
+  "Disconnect…" dialog on both systems (network and cloud mounts). The own dialogs take the place of Windows'
+  "Map / Disconnect network drive" system dialogs (same function, same on both systems).
+
+**Steps** (each a commit; Linux first, Windows parts built and clippy-checked, run by hand later):
+- a. Model, parsers, provider kinds and icons, `sync_state` for the Status column.
+- b. Sync clients on both systems and refreshing through the monitor.
+- c. Cloud section grouping, hiding per provider / account, header menu, settings page (navigation pane part).
+- d. rclone: remotes, mounted state, connect / disconnect, connect at start, the remotes dialog, settings part.
+- e. Connect to server and Disconnect on both systems, remembered servers on Linux.
+- f. rsync: pairs, dialog with preview, the job, commands and menus, rows with state, settings part.
+- g. Texts (`en`, `de`), docs, headless check on Linux with a real rclone remote (type `local`) and an rsync pair
+  to a local path; `FILEMAR_BENCH` stays within its budgets.
 
 ### Backlog (ideas without a phase yet)
 
