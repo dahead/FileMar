@@ -1144,6 +1144,9 @@ msgstr "Gelb"
 msgid "common.yesterday"
 msgstr "Gestern"
 
+msgid "connect.accept_and_connect"
+msgstr "Akzeptieren und verbinden"
+
 msgid "connect.address_needs_scheme"
 msgstr "Beginnen Sie die Adresse mit dem Protokoll, z. B. smb://server/freigabe oder \\\\server\\freigabe."
 
@@ -1155,6 +1158,9 @@ msgstr "Verbinden"
 
 msgid "connect.connect_server"
 msgstr "Mit Server verbinden"
+
+msgid "connect.connected_by_filemar"
+msgstr "Von filemar verbunden (SFTP / FTP)"
 
 msgid "connect.connecting"
 msgstr "Verbinde …"
@@ -1181,7 +1187,7 @@ msgid "connect.password"
 msgstr "Passwort"
 
 msgid "connect.protocols"
-msgstr "Protokolle: {}. Das Passwort geht an das System und wird von filemar nie gespeichert."
+msgstr "Protokolle: {}. filemar schreibt das Passwort nie auf die Platte; für SFTP und FTP behält es es bis zum Beenden im Speicher."
 
 msgid "connect.remember"
 msgstr "Diesen Server merken"
@@ -1200,6 +1206,9 @@ msgstr "{} auf {}"
 
 msgid "connect.smb_needs_share"
 msgstr "Ergänzen Sie die Freigabe in der Adresse: smb://server/freigabe."
+
+msgid "connect.unknown_host_key"
+msgstr "Erste Verbindung zu diesem Server. Sein Hostschlüssel ({}) ist {} – nur verbinden, wenn er zum Schlüssel des Servers passt."
 
 msgid "connect.unknown_scheme"
 msgstr "filemar kennt dieses Protokoll nicht. Verwenden Sie smb://, dav://, davs://, sftp:// oder ftp://."

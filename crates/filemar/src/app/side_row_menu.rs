@@ -110,8 +110,9 @@ impl Root {
                 m.cmd(7, Cmd::ShowMoreOptions, move |root, window, cx| root.native_menu_for(&native, window, cx));
             }
             // Drives (and network locations) show their capacity and free space.
-            let volume =
-                !row.sub && (row.section == Section::Drives || row.network.is_some() || row.path.parent().is_none());
+            let volume = !row.sub
+                && !filemar_core::remote::is_remote(&row.path)
+                && (row.section == Section::Drives || row.network.is_some() || row.path.parent().is_none());
             m.cmd(7, Cmd::Properties, move |root, window, cx| root.open_properties(paths.clone(), volume, window, cx));
         }
         m.out
@@ -177,6 +178,9 @@ impl Root {
             m.action(4, t("common.remove_favorites"), SideAction::RemoveFavorite(path.clone()));
         } else {
             m.action(4, Command::get(Cmd::AddToFavorites).text(), SideAction::AddFavorite(path.clone()));
+        }
+        if filemar_core::remote::is_remote(path) {
+            return; // no folder colors, file manager or terminal for a server's folders
         }
         m.push(4, color_submenu(&m.root, path));
         let (fm, terminal) = (path.clone(), path.clone());

@@ -91,6 +91,9 @@ impl Shared {
         // The first start names Finder's color tags in the UI language; they are saved with the next change.
         settings.tags.get_or_insert_with(filemar_core::tags::defaults);
         let update = crate::update::Updater::new(platform, &settings);
+        // Servers coming and going redraw the windows (the navigation pane's Network section).
+        let redraw = repaint.clone();
+        filemar_remote::hub().on_change(move || redraw());
         let network = crate::network::NetworkMonitor::start(platform, repaint);
         network.set_pair_folders(pair_folders(&settings));
         Self {

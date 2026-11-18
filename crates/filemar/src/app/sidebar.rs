@@ -316,6 +316,7 @@ impl Root {
             && !row.dim
             && !row.unreachable
             && !filemar_core::virtual_folder::is_virtual(&row.path)
+            && !filemar_core::remote::is_remote(&row.path)
             && !self.chrome.sidebar.tree.is_leaf(&row.path)
     }
 

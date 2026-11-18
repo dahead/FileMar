@@ -70,11 +70,13 @@ pub struct Hub {
     env: Env,
     state: Mutex<State>,
     listeners: Mutex<Vec<Listener>>,
+    /// Counts the changes of the connected servers.
+    version: std::sync::atomic::AtomicU64,
 }
 
 impl Hub {
     pub fn new(env: Env) -> Hub {
-        Hub { env, state: Mutex::default(), listeners: Mutex::default() }
+        Hub { env, state: Mutex::default(), listeners: Mutex::default(), version: Default::default() }
     }
 
     fn state(&self) -> MutexGuard<'_, State> {
@@ -145,7 +147,19 @@ impl Hub {
         self.listeners.lock().unwrap_or_else(|e| e.into_inner()).push(Box::new(listener));
     }
 
+    /// Grows whenever a connection comes or goes.
+    pub fn version(&self) -> u64 {
+        self.version.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
+    /// The folder the login of a connected server starts in (no I/O: `None` when it is not connected).
+    pub fn home(&self, server: &Server) -> Option<String> {
+        let fs = self.state().conns.get(server)?.conn.fs();
+        fs.home().ok()
+    }
+
     fn changed(&self) {
+        self.version.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         for listener in self.listeners.lock().unwrap_or_else(|e| e.into_inner()).iter() {
             listener();
         }

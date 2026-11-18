@@ -1144,6 +1144,9 @@ msgstr "Yellow"
 msgid "common.yesterday"
 msgstr "Yesterday"
 
+msgid "connect.accept_and_connect"
+msgstr "Accept and connect"
+
 msgid "connect.address_needs_scheme"
 msgstr "Start the address with its protocol, e.g. smb://server/share or \\\\server\\share."
 
@@ -1155,6 +1158,9 @@ msgstr "Connect"
 
 msgid "connect.connect_server"
 msgstr "Connect to server"
+
+msgid "connect.connected_by_filemar"
+msgstr "Connected by filemar (SFTP / FTP)"
 
 msgid "connect.connecting"
 msgstr "Connecting …"
@@ -1181,7 +1187,7 @@ msgid "connect.password"
 msgstr "Password"
 
 msgid "connect.protocols"
-msgstr "Protocols: {}. The password is passed to the system and never stored by filemar."
+msgstr "Protocols: {}. filemar never writes the password to disk; for SFTP and FTP it keeps it in memory until it quits."
 
 msgid "connect.remember"
 msgstr "Remember this server"
@@ -1200,6 +1206,9 @@ msgstr "{} on {}"
 
 msgid "connect.smb_needs_share"
 msgstr "Add the share to the address: smb://server/share."
+
+msgid "connect.unknown_host_key"
+msgstr "First connect to this server. Its host key ({}) is {} – connect only if it matches the server's key."
 
 msgid "connect.unknown_scheme"
 msgstr "filemar does not know this protocol. Use smb://, dav://, davs://, sftp:// or ftp://."

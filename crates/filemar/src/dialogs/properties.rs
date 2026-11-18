@@ -251,9 +251,11 @@ impl Properties {
         self.metas.as_ref().and_then(|m| m.get(index).copied().flatten())
     }
 
-    /// True when the shown page is a file (the hash section is shown).
+    /// True when the shown page is a file on this computer (the hash section is shown).
     pub(super) fn page_is_file(&self) -> bool {
-        self.page.as_ref().and_then(|p| self.meta(p.index)).is_some_and(|m| m.attrs & ATTR_DIRECTORY == 0)
+        let Some(page) = &self.page else { return false };
+        !filemar_core::remote::is_remote(&self.paths[page.index])
+            && self.meta(page.index).is_some_and(|m| m.attrs & ATTR_DIRECTORY == 0)
     }
 
     /// Changes the permission bits on a worker (the check boxes follow when it is done).
@@ -262,10 +264,11 @@ impl Properties {
         let (platform, tx, path, generation) =
             (self.platform, self.tx.clone(), self.paths[page.index].clone(), self.generation);
         spawn_worker("chmod", move || {
-            let result = platform
-                .set_permissions(&path, mode)
-                .map(|()| mode)
-                .map_err(|e| filemar_core::tf!("props.cannot_change_permissions", e));
+            let result = match filemar_core::remote::RemotePath::parse(&path) {
+                Some(remote) => remote_fs(&remote).and_then(|fs| fs.set_mode(&remote.path, mode)),
+                None => platform.set_permissions(&path, mode),
+            };
+            let result = result.map(|()| mode).map_err(|e| filemar_core::tf!("props.cannot_change_permissions", e));
             let _ = tx.unbounded_send(Msg::Page(generation, PageMsg::Mode(result)));
         });
     }
@@ -346,6 +349,9 @@ impl Properties {
 /// Metadata of one item (`None`: it does not exist). A drive root (`/`, `C:\`) has no parent folder to read it
 /// from and is read directly.
 fn stat(platform: &'static dyn Platform, path: &Path) -> Option<ItemMeta> {
+    if let Some(remote) = filemar_core::remote::RemotePath::parse(path) {
+        return remote_fs(&remote).and_then(|fs| fs.stat(&remote.path)).ok().map(|m| m.meta);
+    }
     let (Some(dir), Some(name)) = (path.parent(), path.file_name()) else {
         return filemar_core::dir_reader::stat_std(path);
     };
@@ -364,6 +370,11 @@ fn read_all(
     tx: UnboundedSender<Msg>,
 ) {
     let metas: Vec<Option<ItemMeta>> = paths.iter().map(|p| stat(platform, p)).collect();
+    if paths.iter().any(|p| filemar_core::remote::is_remote(p)) {
+        // A server's folders are not walked for their totals (one listing per folder over the network).
+        let _ = tx.unbounded_send(Msg::Meta(metas));
+        return;
+    }
     if volumes {
         let _ = tx.unbounded_send(Msg::Meta(metas));
         if paths.len() > 1 {
@@ -411,6 +422,9 @@ fn read_page(
     let send = |msg| {
         let _ = tx.unbounded_send(Msg::Page(generation, msg));
     };
+    if let Some(remote) = filemar_core::remote::RemotePath::parse(path) {
+        return read_remote_page(platform, &remote, send);
+    }
     let Some(meta) = stat(platform, path) else { return };
     let is_dir = meta.attrs & ATTR_DIRECTORY != 0;
     let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
@@ -446,6 +460,30 @@ fn read_page(
     if let Ok(size) = result {
         send(PageMsg::Contents(size, true));
     }
+}
+
+/// The shared connection of a server.
+fn remote_fs(
+    remote: &filemar_core::remote::RemotePath,
+) -> std::io::Result<std::sync::Arc<dyn filemar_core::remote::RemoteFs>> {
+    use filemar_core::remote::RemoteHub as _;
+    filemar_remote::hub().connect(&remote.server)
+}
+
+/// The page of an item on a server: its type, owner, group and permissions as the server reports them.
+fn read_remote_page(
+    platform: &'static dyn Platform,
+    remote: &filemar_core::remote::RemotePath,
+    send: impl Fn(PageMsg),
+) {
+    let Ok(meta) = remote_fs(remote).and_then(|fs| fs.stat(&remote.path)) else { return };
+    let ext = remote.name().rsplit_once('.').map(|(_, e)| e.to_lowercase()).unwrap_or_default();
+    if let Some(name) = platform.type_name(if meta.is_dir() { "" } else { &ext }, meta.is_dir()) {
+        send(PageMsg::TypeName(name));
+    }
+    let details =
+        filemar_platform::FileDetails { owner: meta.owner, group: meta.group, mode: meta.mode, ..Default::default() };
+    send(PageMsg::Details(details));
 }
 
 fn add(a: FolderSize, b: FolderSize) -> FolderSize {

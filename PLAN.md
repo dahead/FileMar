@@ -296,6 +296,7 @@ an idle close) and never written to disk. Steps (one commit each):
   their addresses plus filemar's own list; no drag out to other programs; nothing on a server can be undone).
 - **e.** UI: "Connect to server" with SFTP / FTP / FTPS on both systems (password and host key prompts), remembered
   servers in Network (dimmed, Reconnect / Disconnect), Properties of remote items; GVfs for sftp / ftp removed.
+  Done (a tab that needs a login opens the dialog; Tools → Disconnect lists the servers too).
 - **f.** Docs, status; phase done.
 
 ### Backlog (ideas without a phase yet)

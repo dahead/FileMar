@@ -97,10 +97,14 @@ impl Root {
                 let address = filemar_core::virtual_folder::remembered_server(&path).unwrap_or_default().to_owned();
                 let servers = &Shared::get(cx).settings.cloud.servers;
                 let user = servers.iter().find(|s| s.address == address).map(|s| s.user.clone()).unwrap_or_default();
-                self.open_connect_server(Some((address, user)), window, cx);
+                if !self.connect_remembered(&address, &user, window, cx) {
+                    self.open_connect_server(Some((address, user)), window, cx);
+                }
             }
             SideAction::ConnectServer(address, user) => {
-                self.open_connect_server(Some((address, user)), window, cx);
+                if !self.connect_remembered(&address, &user, window, cx) {
+                    self.open_connect_server(Some((address, user)), window, cx);
+                }
             }
             SideAction::ForgetServer(address) => settings(cx, &|s| s.cloud.forget_server(&address)),
             SideAction::SyncPair(id) => self.sync_pair_now(&id, cx),
@@ -162,6 +166,7 @@ impl Root {
                 let shared = Shared::get(cx);
                 shared.network.connect(shared.platform, path, Some(remote));
             }
+            SideAction::Disconnect(path) if super::remote_connect::disconnect(&path) => {}
             SideAction::Disconnect(path) => {
                 let shared = Shared::get(cx);
                 shared.network.connect(shared.platform, path, None);

@@ -156,6 +156,7 @@ impl FileList {
                 Msg::Labels(labels) => self.labels = labels,
                 Msg::Trash(entries) => self.trash = entries,
                 Msg::Tagged(paths) => self.tagged = paths,
+                Msg::NeedsLogin => cx.emit(ListEvent::NeedsLogin(self.folder.clone())),
                 Msg::Done(result) => {
                     done = Some(result);
                     break;

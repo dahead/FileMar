@@ -1,7 +1,9 @@
-//! "Connect to server …" on both systems: an address (`smb://server/share`, `\\server\share`, `davs://host/path`;
-//! on Linux also `sftp://` and `ftp://` through GVfs), optionally a user name and password, "Remember" and on
-//! Windows a drive letter. The address is checked while typing; connecting runs on a worker
-//! (`Platform::connect_server`); the dialog shows that it is busy and stays open with the reason when it fails.
+//! "Connect to server …" on both systems: an address (`smb://server/share`, `\\server\share`, `davs://host/path`,
+//! `sftp://`, `ftp://`, `ftps://`), optionally a user name and password, "Remember" and on Windows a drive letter.
+//! The address is checked while typing; connecting runs on a worker (SMB and WebDAV: `Platform::connect_server`;
+//! SFTP and FTP: filemar's own connection, `filemar_remote`); the dialog shows that it is busy and stays open with
+//! the reason when it fails. An SSH server not known yet shows its host key, which the user accepts by connecting
+//! again.
 //! On success the window shows the share. filemar never stores the password: it goes to the system for this one
 //! call; "Remember" keeps the address and user (Windows with a drive letter: a persistent connection).
 
@@ -41,6 +43,8 @@ pub struct ConnectServer {
     menus: DropdownSlot,
     busy: bool,
     error: Option<String>,
+    /// An SSH server's unknown host key (algorithm, fingerprint): connecting again accepts it.
+    host_key: Option<(String, String)>,
 }
 
 impl EventEmitter<ConnectEvent> for ConnectServer {}
@@ -68,6 +72,7 @@ impl ConnectServer {
                 InputEvent::Cancel => cx.emit(ConnectEvent::Cancel),
                 InputEvent::Changed => {
                     this.error = None;
+                    this.host_key = None;
                     cx.notify();
                 }
                 _ => {}
@@ -99,6 +104,7 @@ impl ConnectServer {
             menus: DropdownSlot::default(),
             busy: false,
             error: None,
+            host_key: None,
         }
     }
 
@@ -106,7 +112,7 @@ impl ConnectServer {
     fn parsed(&self, cx: &App) -> Result<ServerAddress, String> {
         let address = ServerAddress::parse(self.address.read(cx).text()).map_err(|id| t(id).to_owned())?;
         let schemes = Shared::get(cx).platform.server_schemes();
-        if !schemes.contains(&address.scheme) {
+        if address.remote("").is_none() && !schemes.contains(&address.scheme) {
             return Err(filemar_core::tf!("connect.scheme_not_here", address.scheme.name(), supported(schemes)));
         }
         Ok(address)
@@ -119,6 +125,10 @@ impl ConnectServer {
         let Ok(address) = self.parsed(cx) else { return };
         self.busy = true;
         self.error = None;
+        if let Some(remote) = address.remote(self.user.read(cx).text().trim()) {
+            self.connect_remote(remote, cx);
+            return;
+        }
         let platform = Shared::get(cx).platform;
         let typed = self.address.read(cx).text().trim().to_owned();
         let request = ConnectRequest {
@@ -141,6 +151,42 @@ impl ConnectServer {
                 match result {
                     Ok(folder) => cx.emit(ConnectEvent::Connected { folder, remember: remember.clone() }),
                     Err(e) => this.error = Some(e.to_string()),
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+        cx.notify();
+    }
+
+    /// SFTP / FTP: logs in with filemar's own connection and shows the address's folder (or where the login
+    /// starts).
+    fn connect_remote(&mut self, remote: filemar_core::remote::RemotePath, cx: &mut Context<Self>) {
+        let password = self.password.read(cx).text().to_owned();
+        let login = filemar_remote::Login {
+            password: (!password.is_empty()).then_some(password),
+            accept_host_key: self.host_key.take().map(|(_, fingerprint)| fingerprint),
+        };
+        let typed = self.address.read(cx).text().trim().to_owned();
+        let remember = self.remember.then(|| (typed, self.user.read(cx).text().trim().to_owned()));
+        let (tx, rx) = futures::channel::oneshot::channel();
+        spawn_worker("connect-server", move || {
+            let result =
+                filemar_remote::hub().login(&remote.server, &login).and_then(|_| crate::app::start_folder(remote));
+            let _ = tx.send(result);
+        });
+        cx.spawn(async move |this, cx| {
+            let Ok(result) = rx.await else { return };
+            let _ = this.update(cx, |this, cx| {
+                this.busy = false;
+                match result {
+                    Ok(folder) => cx.emit(ConnectEvent::Connected { folder, remember: remember.clone() }),
+                    Err(e) => match filemar_remote::problem(&e) {
+                        Some(filemar_remote::Problem::UnknownHostKey { algorithm, fingerprint }) => {
+                            this.host_key = Some((algorithm.clone(), fingerprint.clone()));
+                        }
+                        _ => this.error = Some(e.to_string()),
+                    },
                 }
                 cx.notify();
             });
@@ -191,6 +237,7 @@ fn supported(schemes: &[filemar_core::cloud::server::Scheme]) -> String {
             Scheme::Dav | Scheme::Davs => "WebDAV",
             Scheme::Sftp => "SFTP",
             Scheme::Ftp => "FTP",
+            Scheme::Ftps => "FTPS",
         };
         if !names.contains(&name) {
             names.push(name);
@@ -204,19 +251,28 @@ impl Render for ConnectServer {
         let p = crate::theme::palette(Shared::get(cx).settings.theme, window);
         let label = |text: &'static str| div().mt(px(12.0)).mb(px(4.0)).child(t(text));
         let parsed = self.parsed(cx);
+        let connect = if self.host_key.is_some() { t("connect.accept_and_connect") } else { t("connect.connect") };
         let ok = if self.busy {
             controls::disabled_button("connect_ok", t("connect.connecting"), p)
         } else if parsed.is_ok() {
-            widgets::primary_button("connect_ok", t("connect.connect"), p)
-                .on_click(cx.listener(|this, _, _, cx| this.connect(cx)))
+            widgets::primary_button("connect_ok", connect, p).on_click(cx.listener(|this, _, _, cx| this.connect(cx)))
         } else {
             controls::disabled_button("connect_ok", t("connect.connect"), p)
         };
         let cancel = widgets::button("connect_cancel", t("common.cancel"), p)
             .on_click(cx.listener(|_, _, _, cx| cx.emit(ConnectEvent::Cancel)));
-        let schemes = supported(Shared::get(cx).platform.server_schemes());
+        let mut schemes = Shared::get(cx).platform.server_schemes().to_vec();
+        {
+            use filemar_core::cloud::server::Scheme;
+            schemes.extend([Scheme::Sftp, Scheme::Ftp, Scheme::Ftps]);
+        }
+        let schemes = supported(&schemes);
         let empty = self.address.read(cx).text().trim().is_empty();
         let (status, color) = match (&self.error, parsed) {
+            (_, _) if self.host_key.is_some() => {
+                let (algorithm, fingerprint) = self.host_key.clone().unwrap_or_default();
+                (filemar_core::tf!("connect.unknown_host_key", algorithm, fingerprint), p.text)
+            }
             (Some(e), _) => (e.clone(), controls::error_color(p)),
             (None, Err(_)) if empty => (filemar_core::tf!("connect.protocols", schemes), p.text_secondary),
             (None, Err(why)) => (why, p.text_secondary),

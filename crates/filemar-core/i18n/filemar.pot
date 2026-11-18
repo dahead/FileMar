@@ -1144,6 +1144,9 @@ msgstr ""
 msgid "common.yesterday"
 msgstr ""
 
+msgid "connect.accept_and_connect"
+msgstr ""
+
 msgid "connect.address_needs_scheme"
 msgstr ""
 
@@ -1154,6 +1157,9 @@ msgid "connect.connect"
 msgstr ""
 
 msgid "connect.connect_server"
+msgstr ""
+
+msgid "connect.connected_by_filemar"
 msgstr ""
 
 msgid "connect.connecting"
@@ -1199,6 +1205,9 @@ msgid "connect.share_on_server"
 msgstr ""
 
 msgid "connect.smb_needs_share"
+msgstr ""
+
+msgid "connect.unknown_host_key"
 msgstr ""
 
 msgid "connect.unknown_scheme"

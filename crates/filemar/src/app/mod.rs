@@ -44,6 +44,7 @@ mod palette;
 pub mod parts;
 mod preview;
 mod remote_clip;
+mod remote_connect;
 mod remote_edit;
 mod settings_notice;
 mod side_marks;
@@ -74,6 +75,7 @@ mod window_ops;
 
 pub use dnd::external_payload;
 pub(crate) use frame::native_window;
+pub(crate) use remote_connect::start_folder;
 pub use tab_drag_out::{carries_tabs, drop_carried_tabs};
 
 use crate::list::{FileList, ListEvent};

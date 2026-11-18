@@ -7,6 +7,7 @@
 //! window draws them (`app/sidebar.rs`).
 
 mod cloud;
+mod servers;
 mod tree;
 
 pub use cloud::CloudTag;
@@ -103,7 +104,7 @@ pub enum Entry {
 }
 
 /// See [`Sidebar::built`].
-type BuiltFrom = (u64, bool, u64, u64, u64);
+type BuiltFrom = (u64, bool, u64, u64, u64, u64);
 
 /// What the pane's rows are built from besides the settings.
 #[derive(Clone, Copy)]
@@ -139,7 +140,8 @@ impl Sidebar {
     /// Rebuilds the entries when the settings, the locations or the network changed.
     pub fn sync(&mut self, settings: &Settings, version: u64, sources: &Sources) {
         let Sources { locations, net, case, .. } = *sources;
-        let key = (version, locations.is_some(), net.version, self.tree.version, crate::sync::version());
+        let servers = filemar_remote::hub().version();
+        let key = (version, locations.is_some(), net.version, self.tree.version, crate::sync::version(), servers);
         if self.built == Some(key) {
             return;
         }
@@ -161,7 +163,7 @@ impl Sidebar {
                 }
                 (Section::Network, Some(locations), Some(group)) => {
                     let mut rows = location_rows(section, group, locations, net);
-                    rows.extend(server_rows(settings, net));
+                    rows.extend(servers::rows(settings, net));
                     rows
                 }
                 (_, Some(locations), Some(group)) => location_rows(section, group, locations, net),
@@ -267,28 +269,6 @@ fn favorite_rows(settings: &Settings, case: PathCase) -> Vec<Row> {
         Row { file: true, ..plain_row(Section::Favorites, name.into(), path) }
     };
     settings.favorites.iter().filter(shown).map(row).collect()
-}
-
-/// Servers "Connect to server" remembers that are not connected: dimmed; a click connects them.
-fn server_rows(settings: &Settings, net: &crate::network::NetSnapshot) -> Vec<Row> {
-    use filemar_core::cloud::server::ServerAddress;
-    let connected = |a: &ServerAddress| {
-        let (key, unc) = (a.mount_key(), a.unc().map(|u| u.to_lowercase()));
-        net.locations.iter().filter_map(|l| l.remote.as_deref()).any(|r| {
-            let r = r.to_lowercase();
-            r == key || Some(&r) == unc.as_ref()
-        })
-    };
-    let rows = settings.cloud.servers.iter().filter_map(|server| {
-        let address = ServerAddress::parse(&server.address).ok()?;
-        if connected(&address) {
-            return None;
-        }
-        let path = PathBuf::from(format!("{}{}", filemar_core::virtual_folder::SERVER_PREFIX, server.address));
-        let row = plain_row(Section::Network, address.title().into(), path);
-        Some(Row { dim: true, place: Some(PlaceIcon::NetworkDriveOff), ..row })
-    });
-    rows.collect()
 }
 
 /// The platform's locations of `group`.

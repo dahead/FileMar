@@ -102,6 +102,8 @@ pub enum ListEvent {
     /// Opening this many files at once waits for confirmation: ask, then call
     /// [`FileList::open_selected_confirmed`].
     ConfirmOpen(usize),
+    /// The shown server folder needs a login the user gives (a password, a host key to accept).
+    NeedsLogin(PathBuf),
     /// The local copy of an opened server file was saved with changes: offer to upload it.
     RemoteEdited { local: PathBuf, remote: PathBuf },
     /// A search should show its results in a new tab of this folder (setting "Search results in a new tab").

@@ -415,6 +415,7 @@ impl Root {
             |_| Some(DisconnectEvent::Close),
             |root, e: &DisconnectEvent, window, cx| match e {
                 DisconnectEvent::Close => root.close_dialog(window, cx),
+                DisconnectEvent::Disconnect(path) if super::remote_connect::disconnect(path) => {}
                 DisconnectEvent::Disconnect(path) => {
                     let shared = Shared::get(cx);
                     shared.network.connect(shared.platform, path.clone(), None);

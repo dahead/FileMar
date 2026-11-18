@@ -207,8 +207,8 @@ impl Platform for LinuxPlatform {
 
     fn server_schemes(&self) -> &'static [filemar_core::cloud::server::Scheme] {
         use filemar_core::cloud::server::Scheme;
-        // SFTP and FTP through GVfs until phase 28 builds them in on both systems.
-        &[Scheme::Smb, Scheme::Dav, Scheme::Davs, Scheme::Sftp, Scheme::Ftp]
+        // SFTP and FTP are not mounted: filemar speaks them itself on both systems (`filemar-remote`).
+        &[Scheme::Smb, Scheme::Dav, Scheme::Davs]
     }
 
     fn watch_volumes(&self, changed: Box<dyn Fn() + Send>) {

@@ -32,6 +32,8 @@ pub enum Msg {
     Trash(Vec<filemar_platform::TrashEntry>),
     /// The real paths of a tag view's items, by item index (sent before their listing).
     Tagged(Vec<PathBuf>),
+    /// The folder is on a server that needs the user (a password, a host key to accept); `Done` follows.
+    NeedsLogin,
     /// The read finished; `Err` holds a message for the user.
     Done(Result<(), String>),
 }
@@ -117,6 +119,9 @@ impl Loader {
                     let _ = tx.send(Msg::Batch(batch));
                 }
                 _ => {}
+            }
+            if result.as_ref().is_err_and(|e| filemar_remote::problem(e).is_some()) {
+                let _ = tx.send(Msg::NeedsLogin);
             }
             let _ = tx.send(Msg::Done(result.map_err(|e| describe(&e))));
             wake();

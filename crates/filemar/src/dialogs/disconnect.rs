@@ -1,6 +1,6 @@
 //! "Disconnect …" on both systems: the network drives and mounts the network monitor knows (Windows also the
-//! remembered drives that are not connected) with a "Disconnect" button each, and the servers "Connect to server"
-//! remembers with "Forget". The list follows the monitor and the settings while the dialog is open; nothing is
+//! remembered drives that are not connected) and the SFTP / FTP servers filemar is connected to, with a
+//! "Disconnect" button each, and the servers "Connect to server" remembers with "Forget". The list follows the monitor and the settings while the dialog is open; nothing is
 //! asked again (a share disconnected by mistake is connected again from Network or "Connect to server").
 
 use crate::shared::Shared;
@@ -62,6 +62,13 @@ impl Disconnect {
                 action: DisconnectEvent::Disconnect(l.path.clone()),
             })
             .collect();
+        entries.extend(filemar_remote::hub().connected().into_iter().map(|server| Entry {
+            name: server.key(),
+            detail: t("connect.connected_by_filemar").to_owned(),
+            action: DisconnectEvent::Disconnect(
+                filemar_core::remote::RemotePath { server, path: "/".into() }.to_path(),
+            ),
+        }));
         entries.extend(shared.settings.cloud.servers.iter().map(|s| Entry {
             name: s.address.clone(),
             detail: if s.user.is_empty() { t("connect.remembered").to_owned() } else { s.user.clone() },

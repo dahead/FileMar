@@ -66,6 +66,12 @@ impl Root {
                     cx,
                 );
             }
+            // Only for the list in front, and not over another dialog (several restored tabs on one server).
+            ListEvent::NeedsLogin(folder) if !self.has_dialog() && self.active_list().as_ref() == Some(&list) => {
+                let address = folder.to_string_lossy().into_owned();
+                self.open_connect_server(Some((address, String::new())), window, cx);
+            }
+            ListEvent::NeedsLogin(_) => {}
             ListEvent::RemoteEdited { local, remote } => self.ask_upload(local.clone(), remote.clone(), window, cx),
             // The drag is GPUI's own (`crate::drop`): rows start it themselves.
             ListEvent::Navigated { .. } | ListEvent::Shown(_) | ListEvent::ContextMenu(_) => {}

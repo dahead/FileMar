@@ -1,7 +1,7 @@
 //! Server addresses of "Connect to server": `smb://server/share`, `\\server\share`, `dav(s)://host/path`,
-//! `sftp://user@host/path`, `ftp://host/path`. Windows connects SMB and WebDAV shares by UNC path
+//! `sftp://user@host/path`, `ftp(s)://host/path`. Windows connects SMB and WebDAV shares by UNC path
 //! (`\\server\share`, `\\host@SSL@443\path`), Linux mounts the URI through GVfs; both come from the parsed
-//! [`ServerAddress`]. Remembered servers keep the address and the user, never a password.
+//! [`ServerAddress`]. SFTP, FTP and FTPS filemar speaks itself on both systems ([`ServerAddress::remote`]). Remembered servers keep the address and the user, never a password.
 
 use serde::{Deserialize, Serialize};
 
@@ -12,6 +12,7 @@ pub enum Scheme {
     Davs,
     Sftp,
     Ftp,
+    Ftps,
 }
 
 impl Scheme {
@@ -22,6 +23,7 @@ impl Scheme {
             Scheme::Davs => "davs",
             Scheme::Sftp => "sftp",
             Scheme::Ftp => "ftp",
+            Scheme::Ftps => "ftps",
         }
     }
 
@@ -32,6 +34,7 @@ impl Scheme {
             "davs" | "webdavs" | "https" => Scheme::Davs,
             "sftp" | "ssh" => Scheme::Sftp,
             "ftp" => Scheme::Ftp,
+            "ftps" | "ftpes" => Scheme::Ftps,
             _ => return None,
         })
     }
@@ -102,10 +105,25 @@ impl ServerAddress {
             (Scheme::Dav, Some(p)) => format!("{}@{p}", self.host),
             (Scheme::Davs, None | Some(443)) => self.host.clone() + "@SSL",
             (Scheme::Davs, Some(p)) => format!("{}@SSL@{p}", self.host),
-            (Scheme::Sftp | Scheme::Ftp, _) => return None,
+            (Scheme::Sftp | Scheme::Ftp | Scheme::Ftps, _) => return None,
         };
         let path = if self.path.is_empty() { "DavWWWRoot".to_owned() } else { self.path.replace('/', "\\") };
         Some(format!(r"\\{host}\{path}"))
+    }
+
+    /// The folder filemar opens itself for an SFTP, FTP or FTPS address (`user` replaces the address's user when
+    /// not empty); `None` for the protocols the system connects.
+    pub fn remote(&self, user: &str) -> Option<crate::remote::RemotePath> {
+        use crate::remote::{Protocol, RemotePath, Server};
+        let protocol = match self.scheme {
+            Scheme::Sftp => Protocol::Sftp,
+            Scheme::Ftp => Protocol::Ftp,
+            Scheme::Ftps => Protocol::Ftps,
+            _ => return None,
+        };
+        let user = if user.is_empty() { self.user.clone().unwrap_or_default() } else { user.to_owned() };
+        let server = Server { protocol, user, host: self.host.to_ascii_lowercase(), port: self.port };
+        Some(RemotePath { server, path: format!("/{}", self.path) })
     }
 
     /// `server` or `share on server`, for lists.
@@ -166,5 +184,10 @@ mod tests {
         assert_eq!(ServerAddress::parse("srv/share"), Err(NEEDS_SCHEME));
         assert_eq!(ServerAddress::parse("gopher://x"), Err(UNKNOWN_SCHEME));
         assert_eq!(ServerAddress::parse("ftp://"), Err(NEEDS_HOST));
+        let r = ServerAddress::parse("sftp://bob@Srv:2222/home/bob").unwrap().remote("").unwrap();
+        assert_eq!(r.to_path(), std::path::PathBuf::from("sftp://bob@srv:2222/home/bob"));
+        let r = ServerAddress::parse("ftps://h").unwrap().remote("eve").unwrap();
+        assert_eq!((r.server.user.as_str(), r.path.as_str()), ("eve", "/"));
+        assert!(ServerAddress::parse("smb://nas/x").unwrap().remote("").is_none());
     }
 }
