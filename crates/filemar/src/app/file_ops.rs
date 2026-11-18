@@ -92,6 +92,7 @@ impl Root {
     /// Connects the window to the operations and the cut mark (once, when the window opens).
     pub fn init_file_ops(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         ops::init(cx);
+        crate::sync::init(cx);
         self.fops.finished_seen = Operations::get(cx).finished;
         cx.observe_global_in::<Operations>(window, |root, window, cx| root.ops_changed(window, cx)).detach();
         cx.observe_global::<ops::clip::CutMark>(|_, cx| cx.notify()).detach();

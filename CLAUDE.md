@@ -118,7 +118,8 @@ over again (instructions in the file header). Before implementing a feature, che
   glyphs, `commands/` the command registry (`Cmd` + table; `keymap.rs` = shortcuts in effect, user overrides from the
   settings – read shortcuts through it, never `Command::default_shortcut`; `key.rs` keys and shortcuts with GPUI's
   key names; the settings store shortcuts in GPUI's keystroke notation, "ctrl-shift-t"), `anim.rs` the interruptible ease-out animation, `network.rs` the
-  network monitor, `update/` the self-update, `bench/` the self-test (`FILEMAR_BENCH`, incl. the 100 MB own-memory
+  network monitor (also re-reads the cloud folders when the sync clients' configuration changed), `sync/` rsync sync
+  pairs at run time (core `cloud` holds the model, parsers and server addresses), `update/` the self-update, `bench/` the self-test (`FILEMAR_BENCH`, incl. the 100 MB own-memory
   budget), `trace.rs` start/exit diagnostics (`FILEMAR_TRACE`), `allocator.rs` the global allocator (mimalloc, purge
   delay, own-memory figure, optional dhat heap profile), `theme/` palettes, metrics (all sizes/durations),
   monospace font. `machine.toml` (core `machine`) caches the UI font family; no migration code for any file format.
@@ -142,7 +143,7 @@ over again (instructions in the file header). Before implementing a feature, che
 
 ## Where we are
 
-Check the **Status** section at the top of `PLAN.md` first. Phases 0–22 and 24–26 are done and their descriptions
+Check the **Status** section at the top of `PLAN.md` first. Phases 0–22 and 24–27 are done and their descriptions
 are removed from the plan. Phase 22 (done) ported the fixes and features of the git tag `plugin-api-freeze` (a discarded state
 with a plugin API) to `main`, never the plugin API itself; there is no plugin API and none is to be rebuilt. The
 Status section also lists what is still open (no Windows build since the GPUI port, Windows memory numbers, checks by

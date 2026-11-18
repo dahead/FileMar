@@ -78,6 +78,9 @@ The first build fetches Zed's repository for GPUI, the UI framework, and takes s
 | **Properties** | Sizes, dates, permissions and file hashes |
 | **Trash** | Browse, restore and empty it |
 | **Drives** | Mount, eject, network drives with live state |
+| **Cloud** | The folders of OneDrive, Google Drive, Nextcloud, ownCloud, Dropbox, iCloud Drive and Box in the navigation pane, grouped by account, each one can be hidden; the sync state of Windows' cloud files |
+| **Connect to server** | SMB and WebDAV shares on both systems (on Windows with an optional drive letter), remembered servers; passwords are never stored |
+| **rsync sync pairs** | A local folder synced to a server or another folder with rsync over ssh: preview, progress, cancel, last run in the navigation pane |
 | **File tags** | Colored tags like Finder's, stored in the files themselves (`user.xdg.tags`, shared with other tools); dots in every view, a Tags column, Ctrl+Alt+1…9, a filter chip, and the tags in the navigation pane show all their items |
 | **Folder colors** | Mark folders; the color shows in list, tab and address bar |
 | **Themes** | Light, dark and eight color schemes; Ctrl+mouse wheel zooms the navigation pane and the preview text |

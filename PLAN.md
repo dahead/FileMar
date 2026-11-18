@@ -10,17 +10,23 @@ newer than this plan go into the phase whose area they belong to.
 
 ## Status
 
-Phases 0–22 and 24–26 are done (Linux checked, mostly headless); their descriptions were removed from this plan
+Phases 0–22 and 24–27 are done (Linux checked, mostly headless); their descriptions were removed from this plan
 once done. Phase 24 (2026-11-15) added the 3D landscape view (`ViewMode::Landscape`, core `scape`, `list/scape/`).
 Phase 25 (2026-11-15) added file tags like Finder's (core `tags`: stored in the files as `user.xdg.tags`, Windows an
 NTFS stream of that name; the tag index `tags.json` in the config folder; `list/tags.rs`, `list/tag_view.rs`,
 `app/tagging.rs`, `prefs/tags.rs`; the tag view is the virtual folder `::Tag:<name>`).
 Phase 26 (2026-11-17) gave places their own icons (`PlaceIcon`, `Platform::place_icon`, `places.rs`, `icons/place_glyph.rs`):
 navigation pane, the drives in This PC, places inside a folder, tabs and the address bar.
+Phase 27 (2026-11-18) integrated cloud and remote locations on both systems (core `cloud/`: providers, account ids,
+the clients' config parsers, rsync pairs and output parsers, server addresses; `cloud_clients.rs` and
+`windows/sync_roots.rs`; the Cloud section grouped per account with hiding (`sidebar/cloud.rs`), Settings → Cloud
+(`prefs/cloud.rs`, `prefs/cloud_rsync.rs`); "Connect to server" and "Disconnect" on both systems
+(`dialogs/connect_server.rs`, `dialogs/disconnect.rs`, Windows WNet by UNC path); rsync pairs as operations-panel jobs
+(`sync/`, `dialogs/sync_pair.rs`, `app/sync.rs`)). filemar speaks no cloud protocol and stores no password.
 Phase 22 (2026-11-15) ported the fixes and features of the git tag `plugin-api-freeze` to `main`, without the plugin
 API; its Windows-only parts are checked with clippy for the Windows target only (no Windows build, see below).
 
-Still open from phases 0–22 and 24–26:
+Still open from phases 0–22 and 24–27:
 - Windows: since 2026-11-17 filemar builds on Windows again after the GPUI port (phase 17), `build.ps1` with all
   tests passing (profile release, 28.9 MB); not run by hand yet, the Windows memory numbers are missing. The Windows-only parts of phases 3–21 build and pass clippy but were never run by hand (among them DWM
   border, virtual file drops, restart after a Windows restart, `.lnk` targets, `NotifyAddrChange`, Recycle Bin
@@ -39,6 +45,13 @@ Still open from phases 0–22 and 24–26:
   shows their folder.
 - Place icons: Windows checked by hand (2026-11-17); Linux was checked headless with Adwaita only (no other icon
   theme installed, so the own glyphs were not seen).
+- Cloud (phase 27), never run on real Windows: the Cloud Files API sync roots (registry layout of
+  `SyncRootManager` taken from the documentation), Google Drive's streaming drive, Nextcloud / ownCloud / Dropbox on
+  Windows, "Connect to server" with WNet (SMB, WebDAV `\\host@SSL\path`, drive letters, persistent connections),
+  rsync with cwRsync / MSYS2 (path style, their ssh). Linux checked headless with a fake Nextcloud and Dropbox
+  configuration and an rsync pair to a local folder; a real ssh server, a real SMB / WebDAV login and the
+  provider icons of other icon themes (Papirus, Breeze) were not. The pair dialog takes the excludes as one line
+  separated by semicolons (no multi-line text field yet).
 - Known gaps: no drag out on X11 (GPUI's X11 backend has no drag source; user decision 2026-11-18: not planned for
   now, no GPUI fork); no drag image under the pointer while the
   system carries a tab drag on Wayland; external changes in searched subfolders are not followed (only filemar's own
@@ -245,95 +258,6 @@ one commit.
 - **o. Consistency audit** (the very last step, after all others; read-only): a table of every command and where it
   is reachable (menu bar, context menu, command bar, shortcut, palette), the gaps, and functions that seem pointless or badly integrated, each with
   a suggestion. Shown to the user; the gaps are closed after the user has seen it.
-
-### Phase 27: cloud and remote locations
-
-Goal (user, 2026-11-17; scope 2026-11-18): the complete integration of cloud providers and remote locations, in
-code and UI, on Linux **and** Windows. filemar speaks no cloud protocol itself: it shows the folders that sync
-clients and mounts put on the disk (as with OneDrive today), so file operations, watching and thumbnails work
-unchanged; rsync is run as an external program. filemar stores no login (passwords are only handed on to the
-system for one call). Every function exists on both systems (user, 2026-11-18: a feature that needs an extra driver
-or works on one system only is left out); where it needs a program that is not installed (rsync) its commands stay
-visible and grayed out, and the settings say what is missing.
-
-Decisions (user, 2026-11-18): no GIO for now (GNOME Online Accounts' Google Drive mount shows file IDs as names;
-it stays in the network section as today); no rclone at all (mounting needs WinFsp, a driver, on Windows; rclone
-mounts a user made on Linux stay in the network section as today); rsync on Windows too; entries can be hidden per
-provider and per account.
-
-Today: OneDrive and SharePoint/Teams libraries on Windows (registry, grouped by organization), the Status column
-(Cloud Files API attributes), one `PlaceIcon::Cloud`; on Linux the Cloud section is empty. All locations are read once at start (`shared.rs`, `OnceLock`); only drives and network locations are
-followed by the network monitor.
-
-**Model (core, no I/O; new module `cloud/`, split by responsibility).**
-- `CloudProvider` (Copy): OneDrive, GoogleDrive, Nextcloud, OwnCloud, Dropbox, ICloud, Box, Rsync, Other.
-- `CloudId`: a stable id per account/entry for hiding and actions (`onedrive:<account>`, `syncroot:<id>`,
-  `nextcloud:<user>@<server>`, `dropbox:<personal|business>`, `rsync:<pair id>`).
-- `CloudSettings` (`Settings.cloud`; the struct lives in `cloud/`, `settings.rs` is at 589 lines): hidden providers,
-  hidden accounts; rsync: program path (empty: found in PATH), the sync pairs (id, name, local folder, remote `user@host:/path`,
-  direction upload/download, `--delete`, excludes). The last run of each pair (time, result) is state: session.
-- Parsers with tests: `nextcloud.cfg` / `owncloud.cfg` (accounts and their `localPath`s), Dropbox `info.json`,
-  rsync `--info=progress2` lines, rsync `--itemize-changes` (dry-run counts), merging entries without duplicates by path.
-
-**Platform.**
-- `LocationKind::Cloud(CloudProvider)`, `PlaceIcon::Cloud(CloudProvider)`; `Location` gets `cloud: Option<CloudId>`
-  and `sync_state: bool` (the Status column shows only where this is set: Cloud Files API folders, not
-  Linux Nextcloud, which have no such attributes).
-- Icons: Windows asks the folder's shell icon as today (clients set their own), stock folder icon as fallback;
-  Linux theme names per provider (`folder-gdrive`, `folder-nextcloud`, `folder-dropbox`, `folder-onedrive`, …, then
-  `folder-cloud`); own glyphs per provider in `icons/place_glyph.rs` where neither has one; rsync a folder with
-  sync arrows.
-- Sync clients, shared cfg-free code (`cloud_clients.rs`, config folders from `dirs`): Nextcloud / ownCloud, Dropbox.
-  Windows also (`windows/sync_roots.rs`): the Cloud Files API sync roots
-  (`HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\SyncRootManager`: path, display name, provider from
-  the id; layout to be checked on real Windows), Google Drive for desktop's streaming drive (volume label "Google
-  Drive"); the OneDrive reading stays for its account grouping.
-- rsync: `Platform::find_program`; Windows paths for cwRsync / MSYS2 (`C:\x` → `/cygdrive/c/x` or `/c/x`, from the
-  rsync build found), processes without a console window. ssh runs with `BatchMode=yes`: no password prompts, a
-  failed login is reported as "needs an SSH key".
-- Refreshing: the configured sources are re-read only when they changed, checked by the network monitor each
-  round: one stat per config file, on Windows the SyncRootManager key's last-write time. No I/O on the UI thread;
-  the sidebar gets the list as today.
-
-**UI.**
-- Navigation pane, Cloud section: per provider and account a row (indent 0) with its folders below (indent 1), as
-  OneDrive organizations today; order: sync clients, then rsync pairs, each by name. A pair whose local folder is
-  missing is dimmed; a pair shows a busy mark while it runs and a warning mark when its last run failed; its tooltip
-  shows both sides, the last run and its result.
-- Row context menus (besides the folder entries of today):
-  - every cloud row: "Hide in navigation pane" (this account; per provider in the settings);
-  - rsync pair: "Sync now", "Edit sync pair…", "Remove sync pair…" (confirm).
-- Cloud section header menu: "New sync pair…", "Cloud settings…", "Refresh".
-- File list context menu: on a folder "New sync pair…" (local folder filled in); on the background inside a
-  pair's folder "Sync now".
-- Menu bar, Tools: group Server – "Connect to server…", "Disconnect…" (both systems, see below); group Cloud –
-  "New sync pair…", "Sync now" (grayed outside a pair's folder), "Cloud settings…". All of them registry commands,
-  in the palette; no default shortcuts.
-- Dialog "Sync pair" (`dialogs/sync_pair.rs`): name, local folder (picker), remote, direction, `--delete` (with a
-  warning what it deletes on the target), excludes (one per line), "Preview" (dry run: counts of files to send and
-  delete), Save. Sync runs a `JobSpec::Rsync` in the operations panel: progress from `--info=progress2`, Cancel ends
-  the process, rsync's error text in the card; later also in the job queue (phase 23 ah).
-- Settings page "Cloud" (`prefs/cloud.rs`, `prefs/cloud_rsync.rs`): Navigation pane (providers with their accounts,
-  a switch each; "nothing found" with the supported clients); rsync (program, version or "not found" with where to
-  get it on Windows, the pairs: add, edit, remove).
-- Connect to server on both systems (today Linux only; "Map / Disconnect network drive" are Windows only): one
-  dialog everywhere (address, user, password, "Remember", on Windows an optional drive letter), for the protocols
-  both systems can mount without extra software: SMB (`smb://server/share`, `\\server\share`) and WebDAV
-  (`dav(s)://`). Linux as today through GVfs, Windows with `WNetAddConnection2` and the WebDAV client
-  (`\\host@SSL\path`). SFTP and FTP cannot be mounted on Windows without extra software: until phase 28 builds
-  them in on both systems, the dialog keeps them on Linux through GVfs (user, 2026-11-18). "Remember":
-  Windows a persistent connection, Linux the address (no password) in the settings, shown dimmed in Network with
-  "Reconnect". One "Disconnect…" dialog on both systems. The own dialogs take the place of Windows' "Map /
-  Disconnect network drive" system dialogs (same function, same on both systems).
-
-**Steps** (each a commit; Linux first, Windows parts built and clippy-checked, run by hand later):
-- a. Model, parsers, provider kinds and icons, `sync_state` for the Status column.
-- b. Sync clients on both systems and refreshing through the monitor.
-- c. Cloud section grouping, hiding per provider / account, header menu, settings page (navigation pane part).
-- d. Connect to server and Disconnect on both systems, remembered servers on Linux.
-- e. rsync: pairs, dialog with preview, the job, commands and menus, rows with state, settings part.
-- f. Texts (`en`, `de`), docs, headless check on Linux with an rsync pair to a local path; `FILEMAR_BENCH` stays
-  within its budgets.
 
 ### Phase 28: SFTP and FTP built in
 

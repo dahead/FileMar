@@ -78,8 +78,12 @@ fn failure(pair: &SyncPair, code: Option<i32>, stderr: &str) -> String {
         let host = pair.remote.split(':').next().unwrap_or_default();
         return filemar_core::tf!("cloud.needs_ssh_key", host);
     }
-    let lines: Vec<&str> =
-        stderr.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with("rsync error: some files")).collect();
+    // rsync's own follow-up lines ("connection unexpectedly closed", "rsync error: … (code 255)") only repeat that
+    // something failed; the lines before them say what.
+    let all: Vec<&str> = stderr.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
+    let noise = |l: &&str| l.starts_with("rsync error:") || l.starts_with("rsync: connection unexpectedly closed");
+    let telling: Vec<&str> = all.iter().copied().filter(|l| !noise(l)).collect();
+    let lines = if telling.is_empty() { all } else { telling };
     match lines.as_slice() {
         [] => filemar_core::tf!("cloud.rsync_exit_code", code.unwrap_or(-1)),
         all => all[all.len().saturating_sub(3)..].join("\n"),
@@ -181,5 +185,9 @@ mod tests {
             "rsync: [Receiver] mkdir \"/mnt/x\" failed: No such file or directory (2)\nrsync error: error in file IO";
         assert!(failure(&local, Some(11), text).contains("mkdir"));
         assert!(!failure(&local, Some(11), "").is_empty());
+        let dns = "ssh: Could not resolve hostname web: Name or service not known\n\
+                   rsync: connection unexpectedly closed (0 bytes received so far) [sender]\n\
+                   rsync error: unexplained error (code 255) at io.c(232) [sender=3.2.7]";
+        assert_eq!(failure(&local, Some(255), dns), "ssh: Could not resolve hostname web: Name or service not known");
     }
 }

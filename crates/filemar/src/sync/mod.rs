@@ -55,11 +55,13 @@ fn changed(repaint: Option<&crate::shared::Repaint>) {
     }
 }
 
-/// Starts the task that keeps finished runs in the session (once per process).
+/// Starts the task that keeps finished runs in the session and looks for rsync (once per process).
 pub fn init(cx: &mut App) {
     if DONE.get().is_some() {
         return;
     }
+    let shared = Shared::get(cx);
+    let _ = rsync(shared.platform, &shared.settings.cloud.rsync.program, &shared.network.repaint());
     let (tx, mut rx) = futures::channel::mpsc::unbounded::<(String, SyncRun)>();
     let _ = DONE.set(tx);
     cx.spawn(async move |cx| {
