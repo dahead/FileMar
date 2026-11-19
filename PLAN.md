@@ -269,10 +269,10 @@ automatic Linux builds and the line-limit test.
     tab; view, zoom, sort, grouping and columns of a folder are kept together in one entry. Hidden items and
     thumbnails stay global: they decide what filemar shows at all, not how a folder looks.
     Settings: "Remember view per folder" (on by default; off: one view, zoom, sort, grouping and columns for all
-    folders, the
-    remembered entries are kept for turning it on again) and on the Expert page the most folders remembered
-    (default 2000, replaces the constant `MAX_FOLDER_VIEWS`; lowering it drops the surplus at once). When full, the
-    entry used longest ago goes (today `pop_first` drops the alphabetically first path, not the oldest).
+    folders, the remembered entries are kept for turning it on again) and on the Expert page the most folders
+    remembered (default 2000, replaces the constant `MAX_FOLDER_VIEWS`; lowering it drops the surplus at once).
+    When full, the entry used longest ago goes (today `pop_first` drops the alphabetically first path, not the
+    oldest).
     The compare result tab always starts with its own fixed preset (details view, grouped by duplicate group, its
     columns with Hash), used only for that tab and never stored, neither per folder nor as a setting.
   - Command "Compare files" (registry; context menu, Tools menu, command palette with "duplicates" as a search
