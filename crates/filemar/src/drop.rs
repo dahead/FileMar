@@ -28,7 +28,83 @@ use std::rc::Rc;
 use std::sync::{Arc, OnceLock};
 
 /// Real files for items that only exist inside an archive (extracted to a temporary folder), or the error.
-pub type Prepared = Arc<OnceLock<Result<Vec<PathBuf>, String>>>;
+pub type Prepared = Arc<Extraction>;
+
+/// The extracted copies of a drag out of an archive, made by a worker started with the drag. Every drag start
+/// makes one: a drag that ends without using them (released on the list it came from, Esc) stops the worker and
+/// removes its folder, instead of leaving a full copy in the temporary folder until exit.
+#[derive(Default)]
+pub struct Extraction {
+    copies: Arc<Copies>,
+    control: filemar_core::control::Control,
+    used: std::sync::atomic::AtomicBool,
+}
+
+/// What the worker fills in.
+#[derive(Default)]
+struct Copies {
+    result: OnceLock<Result<Vec<PathBuf>, String>>,
+    temp: std::sync::Mutex<Option<PathBuf>>,
+}
+
+impl Copies {
+    fn remove_temp(&self) {
+        if let Some(temp) = self.temp.lock().unwrap_or_else(|e| e.into_inner()).take() {
+            let _ = std::fs::remove_dir_all(temp);
+        }
+    }
+}
+
+impl Extraction {
+    /// Starts the worker that extracts `items`.
+    fn start(items: Vec<PathBuf>) -> Arc<Extraction> {
+        let extraction = Arc::new(Extraction::default());
+        let (copies, control) = (extraction.copies.clone(), extraction.control.clone());
+        let spawned = std::thread::Builder::new().name("zip-drag".into()).spawn(move || {
+            let mut made = |temp: &Path| *copies.temp.lock().unwrap_or_else(|e| e.into_inner()) = Some(temp.into());
+            let result = crate::archive::materialize_with(&items, &control, &mut made);
+            let _ = copies.result.set(result.map_err(|e| e.to_string()));
+            // The drag ended unused while this ran (see `Drop`): the copies go.
+            if control.is_cancelled() {
+                copies.remove_temp();
+            }
+        });
+        if let Err(e) = spawned {
+            let _ = extraction.copies.result.set(Err(e.to_string()));
+        }
+        extraction
+    }
+
+    /// The copies once they are ready.
+    pub fn get(&self) -> Option<&Result<Vec<PathBuf>, String>> {
+        self.copies.result.get()
+    }
+
+    /// Waits for the copies (blocking; from a worker) and keeps them: a copy job reads them.
+    pub fn take(&self) -> Result<Vec<PathBuf>, String> {
+        self.keep();
+        self.copies.result.wait().clone()
+    }
+
+    /// The copies are handed on (a drop, a drag out of the window): they stay until filemar exits.
+    pub fn keep(&self) {
+        self.used.store(true, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
+impl Drop for Extraction {
+    fn drop(&mut self) {
+        if self.used.load(std::sync::atomic::Ordering::SeqCst) {
+            return;
+        }
+        // A worker still running sees the cancel and removes its folder itself; one that is done is cleaned here.
+        self.control.cancel();
+        if self.copies.result.get().is_some() {
+            let copies = self.copies.clone();
+            let _ = std::thread::Builder::new().name("zip-drag-clean".into()).spawn(move || copies.remove_temp());
+        }
+    }
+}
 
 /// What a list puts on its rows with `.on_drag(list.file_drag().clone(), drop::start_drag)`: one per list,
 /// cloned per row (a reference count), filled with the selection when a drag starts.
@@ -54,20 +130,10 @@ impl FileDrag {
     /// Fills the drag with the items being dragged (call from the `on_drag` constructor, see [`start_drag`]).
     pub fn fill(&self, items: Vec<(PathBuf, bool)>, in_archive: bool, cx: &App) -> Arc<Drag> {
         let (paths, dirs): (Vec<PathBuf>, Vec<bool>) = items.into_iter().unzip();
-        let prepared = in_archive.then(|| {
-            let prepared: Prepared = Default::default();
-            let (cell, items) = (prepared.clone(), paths.clone());
-            let spawned = std::thread::Builder::new().name("zip-drag".into()).spawn(move || {
-                let _ = cell.set(crate::archive::materialize(&items).map_err(|e| e.to_string()));
-            });
-            if let Err(e) = spawned {
-                let _ = prepared.set(Err(e.to_string()));
-            }
-            prepared
-        });
+        let extraction = in_archive.then(|| Extraction::start(paths.clone()));
         let mut drag = Drag::new(paths.into(), cx);
         drag.dirs = dirs;
-        drag.prepared = prepared;
+        drag.prepared = extraction;
         let drag = Arc::new(drag);
         *self.0.borrow_mut() = Some(drag.clone());
         drag
@@ -332,8 +398,9 @@ pub fn drop_into(drag: &Drag, folder: PathBuf, window: &mut Window, cx: &mut App
         return;
     };
     let (tx, rx) = futures::channel::oneshot::channel();
+    prepared.keep();
     let _ = std::thread::Builder::new().name("zip-drop".into()).spawn(move || {
-        let _ = tx.send(prepared.wait().clone());
+        let _ = tx.send(prepared.take());
     });
     root.update(cx, |_, cx| {
         cx.spawn(async move |root, cx| {

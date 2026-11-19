@@ -490,6 +490,10 @@ impl FileList {
         let colors = &shared.settings.folder_colors;
         let (places, places_version) = shared.places();
         self.colors = FolderColorMap { version: colors.version(), places_version, ..FolderColorMap::default() };
+        // Colors and place icons are those of the shown folder's subfolders: search hits come from anywhere below.
+        if self.search.is_some() {
+            return;
+        }
         let here = places.children(&self.folder);
         if !here.is_empty() {
             let case = self.platform.path_case();

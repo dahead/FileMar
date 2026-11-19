@@ -28,7 +28,12 @@ impl Root {
         // ZIP items leave as their extracted copies, once these are ready (copy only).
         let (paths, allowed) = match drag.prepared.as_ref().map(|p| p.get()) {
             None => (drag.paths.to_vec(), DropEffects::COPY_MOVE),
-            Some(Some(Ok(paths))) => (paths.clone(), DropEffects { copy: true, move_: false, link: false }),
+            Some(Some(Ok(paths))) => {
+                if let Some(p) = &drag.prepared {
+                    p.keep();
+                }
+                (paths.clone(), DropEffects { copy: true, move_: false, link: false })
+            }
             Some(Some(Err(_))) => {
                 self.fops.drag_out_tried = key;
                 return;
@@ -68,7 +73,12 @@ pub fn external_payload(drag: &FileDrag, _: &mut Window, _: &mut App) -> Option<
     let drag = drag.current()?;
     let entries: Vec<(std::path::PathBuf, bool)> = match drag.prepared.as_ref().map(|p| p.get()) {
         None => drag.paths.iter().cloned().zip(drag.dirs.iter().copied().chain(std::iter::repeat(false))).collect(),
-        Some(Some(Ok(paths))) => paths.iter().map(|p| (p.clone(), p.is_dir())).collect(),
+        Some(Some(Ok(paths))) => {
+            if let Some(p) = &drag.prepared {
+                p.keep();
+            }
+            paths.iter().map(|p| (p.clone(), p.is_dir())).collect()
+        }
         Some(_) => return None,
     };
     Some(ExternalDragPayload::Files(FileDragPaths::new(entries)))

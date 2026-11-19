@@ -84,6 +84,12 @@ pub fn note_folder(folder: &Path, name: &OsStr) {
 /// Extracts `paths` that lie inside archives into a new temporary folder and returns the real paths (others are
 /// returned unchanged); files on a server are downloaded there. Blocking; call it from a worker.
 pub fn materialize(paths: &[PathBuf]) -> io::Result<Vec<PathBuf>> {
+    materialize_with(paths, &Control::new(), &mut |_| {})
+}
+
+/// [`materialize`], stopped by `control`; `made` hears of the temporary folder as soon as it exists (whoever
+/// started it removes it when the copies are not needed after all).
+pub fn materialize_with(paths: &[PathBuf], control: &Control, made: &mut dyn FnMut(&Path)) -> io::Result<Vec<PathBuf>> {
     if paths.iter().any(|p| filemar_core::remote::is_remote(p)) {
         // Files on a server (one folder's selection): fresh local copies.
         return crate::remote_files::open_copies(paths);
@@ -102,10 +108,10 @@ pub fn materialize(paths: &[PathBuf]) -> io::Result<Vec<PathBuf>> {
     }
     // In filemar's own temporary folder: closed to other users, removed when filemar exits.
     let temp = filemar_platform::temp::subfolder("zip")?;
-    let control = Control::new();
+    made(&temp);
     for (archive, items) in by_archive {
         let files = filemar_platform::current().files();
-        let result = archive::extract(&archive, &items, &temp, false, &control, files.as_ref())?;
+        let result = archive::extract(&archive, &items, &temp, false, control, files.as_ref())?;
         if let Some((name, e)) = result.errors.first() {
             return Err(io::Error::other(format!("{name}: {e}")));
         }

@@ -132,6 +132,8 @@ impl FileList {
         self.error = None;
         self.message = None;
         self.rename = None;
+        // Keyed by the indices of the folder's items, not of the hits.
+        self.colors = Default::default();
         self.load_generation += 1;
         self.scroll.reset_to = Some(super::geom::V2::ZERO);
         let control = Control::new();

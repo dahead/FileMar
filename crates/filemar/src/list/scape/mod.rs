@@ -179,12 +179,13 @@ impl FileList {
 
     /// The row of the shown item whose block is under the window point `p` (drop targets, middle click).
     pub(super) fn scape_row_at(&self, p: V2) -> Option<usize> {
-        if !self.scape.area.contains(p) {
+        // A scene older than the view would name another item.
+        if !self.scape.area.contains(p) || self.scape.built != Some(self.scape_key()) {
             return None;
         }
         let b = self.scape_pick(p)?;
         match self.scape.scene.blocks[b as usize].owner {
-            Owner::Row(row) => Some(row as usize),
+            Owner::Row(row) => Some(row as usize).filter(|&r| r < self.view.len()),
             _ => None,
         }
     }

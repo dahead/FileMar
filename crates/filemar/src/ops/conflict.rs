@@ -35,9 +35,20 @@ pub fn view(id: u64, pending: &PendingConflict, p: &Palette) -> AnyElement {
         .text_size(px(m::FONT_SMALL))
         .child(side(("conflict-new", id), t("common.new"), &c.source, src, dst, p))
         .child(side(("conflict-existing", id), t("ops.existing"), &c.target, dst, src, p));
+    // A decision is for the conflict these buttons show. The next one appears at the same place at once: the
+    // second click of a double click, or a click arriving after it, must not answer it unseen.
+    let shown = std::sync::Arc::new(c.target.clone());
     let decide = move |resolution: Resolution| {
-        move |_: &gpui::ClickEvent, _: &mut gpui::Window, cx: &mut gpui::App| {
-            with_task(id, cx, |task: &mut Task| task.decide(resolution))
+        let shown = shown.clone();
+        move |e: &gpui::ClickEvent, _: &mut gpui::Window, cx: &mut gpui::App| {
+            if e.click_count() > 1 {
+                return;
+            }
+            with_task(id, cx, |task: &mut Task| {
+                if task.conflict.as_ref().is_some_and(|c| c.conflict.target == *shown) {
+                    task.decide(resolution);
+                }
+            })
         }
     };
     let both = t("ops.keep_existing_file_save");
