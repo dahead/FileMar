@@ -19,7 +19,9 @@ pub struct DesktopEntry {
 
 impl DesktopEntry {
     pub fn load(path: &Path) -> Option<DesktopEntry> {
-        Some(parse(&std::fs::read_to_string(path).ok()?, &xdg::languages()))
+        // Any listed `*.desktop` item gets here: a regular file of sensible size only.
+        let data = super::icons::read_regular(path, 256 * 1024)?;
+        Some(parse(&String::from_utf8_lossy(&data), &xdg::languages()))
     }
 }
 

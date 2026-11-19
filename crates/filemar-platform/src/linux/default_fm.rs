@@ -22,7 +22,13 @@ pub fn is_default() -> bool {
 
 pub fn set(exe: Option<&Path>) -> io::Result<()> {
     let path = mimeapps();
-    let text = std::fs::read_to_string(&path).unwrap_or_default();
+    // Only a missing file starts empty: one that cannot be read (not UTF-8, no permission) would be replaced with
+    // filemar's line alone, and every other association of the user would be gone.
+    let text = match std::fs::read_to_string(&path) {
+        Ok(text) => text,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => String::new(),
+        Err(e) => return Err(e),
+    };
     if let Some(exe) = exe {
         ensure_desktop_entry(exe)?;
     } else if !is_default() {

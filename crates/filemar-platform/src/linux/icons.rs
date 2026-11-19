@@ -2,7 +2,7 @@
 
 use super::desktop_entry::DesktopEntry;
 use super::mime::{DIRECTORY, MimeDb};
-use crate::image_util::decode;
+use crate::image_util::from_dynamic;
 use crate::{CloudProvider, Image, PlaceIcon};
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
@@ -60,11 +60,45 @@ pub fn find_icon(name: &str, size: u32) -> Option<PathBuf> {
     freedesktop_icons::lookup(name).with_size(size).with_theme(theme()).with_cache().find()
 }
 
+/// Largest icon file read (an SVG of a theme is far below it).
+const ICON_FILE_LIMIT: u64 = 4 * 1024 * 1024;
+/// Largest side of a raster icon decoded; an `Icon=` line may name any picture.
+const ICON_SIDE_LIMIT: u32 = 2048;
+
+/// At most `limit` bytes of the regular file `path`, opened without blocking: a named pipe or a device in an icon's
+/// or a desktop entry's place (a link to `/dev/zero`) must neither stop the icon workers nor fill the memory.
+pub(crate) fn read_regular(path: &Path, limit: u64) -> Option<Vec<u8>> {
+    use std::io::Read as _;
+    use std::os::unix::fs::OpenOptionsExt as _;
+    let file = std::fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(rustix::fs::OFlags::NONBLOCK.bits() as i32)
+        .open(path)
+        .ok()?;
+    let len = file.metadata().ok().filter(std::fs::Metadata::is_file)?.len();
+    if len > limit {
+        return None;
+    }
+    let mut data = Vec::with_capacity(len as usize);
+    file.take(limit).read_to_end(&mut data).ok()?;
+    Some(data)
+}
+
 /// Loads a PNG/SVG/XPM-free icon file at about `size` px.
 pub fn load_icon(path: &Path, size: u32) -> Option<Image> {
-    let data = std::fs::read(path).ok()?;
+    let data = read_regular(path, ICON_FILE_LIMIT)?;
     let is_svg = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("svg") || e.eq_ignore_ascii_case("svgz"));
-    if is_svg { render_svg(&data, size) } else { decode(&data, size) }
+    if is_svg { render_svg(&data, size) } else { decode_icon(&data, size) }
+}
+
+/// Decodes a raster icon of at most [`ICON_SIDE_LIMIT`] px a side.
+fn decode_icon(data: &[u8], size: u32) -> Option<Image> {
+    let mut reader = image::ImageReader::new(std::io::Cursor::new(data)).with_guessed_format().ok()?;
+    let mut limits = image::Limits::default();
+    limits.max_image_width = Some(ICON_SIDE_LIMIT);
+    limits.max_image_height = Some(ICON_SIDE_LIMIT);
+    reader.limits(limits);
+    reader.decode().ok().map(|img| from_dynamic(img, size))
 }
 
 fn render_svg(data: &[u8], size: u32) -> Option<Image> {

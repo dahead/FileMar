@@ -10,7 +10,7 @@ use super::util::{from_wide_string, wide};
 use filemar_core::cloud::{CloudFolder, CloudId, CloudProvider};
 use std::path::{Path, PathBuf};
 use windows::Win32::Foundation::FILETIME;
-use windows::Win32::Storage::FileSystem::{GetLogicalDrives, GetVolumeInformationW};
+use windows::Win32::Storage::FileSystem::{GetDriveTypeW, GetLogicalDrives, GetVolumeInformationW};
 use windows::Win32::UI::Shell::SHLoadIndirectString;
 use windows::core::PCWSTR;
 
@@ -59,6 +59,8 @@ fn resolve(name: &str) -> Option<String> {
 
 /// Google Drive for desktop's streaming drive (`G:\`, labeled "Google Drive").
 pub fn google_drive() -> Vec<CloudFolder> {
+    /// `GetDriveTypeW`'s value for a fixed disk.
+    const DRIVE_FIXED: u32 = 3;
     // SAFETY: plain call.
     let mask = unsafe { GetLogicalDrives() };
     let mut result = Vec::new();
@@ -67,6 +69,12 @@ pub fn google_drive() -> Vec<CloudFolder> {
             continue;
         }
         let root = wide(format!("{letter}:\\"));
+        // Google Drive's streaming drive is a fixed disk. Others are not asked: a mapped drive's label is a round
+        // trip to its server (an SMB timeout when it is unreachable), an optical drive may spin up.
+        // SAFETY: NUL-terminated root.
+        if unsafe { GetDriveTypeW(PCWSTR(root.as_ptr())) } != DRIVE_FIXED {
+            continue;
+        }
         let mut label = [0u16; 261];
         // SAFETY: NUL-terminated root, the buffer is written within its length.
         let ok = unsafe { GetVolumeInformationW(PCWSTR(root.as_ptr()), Some(&mut label), None, None, None, None) };
