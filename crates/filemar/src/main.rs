@@ -121,7 +121,6 @@ fn main() {
         notice::start(cx);
         filemar_platform::failure::on_failure(notice::error);
         if let Some(problem) = settings_problem(&settings_report) {
-            eprintln!("filemar: {}", problem.text);
             cx.update_global::<shared::Shared, _>(|s, _| s.settings_notice = Some(problem));
         }
         runner::start(runner::Startup { instance, windows, visible, target }, cx);

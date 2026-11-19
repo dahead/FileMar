@@ -59,12 +59,19 @@ impl Report {
 }
 
 /// Reads `path`; a missing file gives `T::default()`, values that cannot be read give their field's default.
+/// What was left out goes to stderr, since no caller shows it.
 pub fn load<T: DeserializeOwned + Default>(path: &Path) -> T {
-    load_reporting(path).0
+    let (value, report) = load_reporting(path);
+    if report.unreadable {
+        eprintln!("{}: cannot read, defaults in use", path.display());
+    } else if !report.is_clean() {
+        eprintln!("{}: left out: {}", path.display(), report.dropped.join(", "));
+    }
+    value
 }
 
-/// [`load`], also telling what was left out. The file is kept as `<file>.bad` then: the next save writes it
-/// without those values.
+/// [`load`], telling what was left out instead of printing it (the caller shows it). The file is kept as
+/// `<file>.bad` then: the next save writes it without those values.
 pub fn load_reporting<T: DeserializeOwned + Default>(path: &Path) -> (T, Report) {
     let read = std::fs::read(path).and_then(|bytes| String::from_utf8(bytes).map_err(io::Error::other));
     let (value, mut report) = match read {
@@ -72,13 +79,9 @@ pub fn load_reporting<T: DeserializeOwned + Default>(path: &Path) -> (T, Report)
         // Only a missing file means "nothing saved yet". A file that is there but cannot be read (not UTF-8, locked
         // by another program, no permission) is unreadable: the next save would replace it with the defaults.
         Err(e) if e.kind() == io::ErrorKind::NotFound => return (T::default(), Report::default()),
-        Err(e) => {
-            eprintln!("{}: cannot read: {e}", path.display());
-            (T::default(), Report { unreadable: true, ..Report::default() })
-        }
+        Err(_) => (T::default(), Report { unreadable: true, ..Report::default() }),
     };
     if !report.is_clean() {
-        eprintln!("{}: left out: {}", path.display(), report.dropped.join(", "));
         let copy = path.with_extension("bad");
         report.copy = std::fs::copy(path, &copy).is_ok().then_some(copy);
     }
