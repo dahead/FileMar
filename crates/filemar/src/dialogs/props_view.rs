@@ -51,7 +51,7 @@ impl Render for Properties {
             && let Some(details) = &page.details
         {
             let entity = cx.entity();
-            let on_mode = move |mode, cx: &mut gpui::App| entity.update(cx, |d, _| d.set_mode(mode));
+            let on_mode = move |mask, cx: &mut gpui::App| entity.update(cx, |d, cx| d.toggle_mode(mask, cx));
             body = body.child(super::props_details::view(
                 details,
                 page.mode_error.as_deref(),

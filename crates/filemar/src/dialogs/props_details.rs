@@ -14,7 +14,8 @@ use gpui::{
 };
 use std::rc::Rc;
 
-/// The details; `on_mode` gets new permission bits when the user changes one.
+/// The details; `on_mode` gets the permission bit the user flips (applied to the bits the item has by then, not to
+/// the drawn ones: a second click before the first change is done keeps both).
 pub(super) fn view(
     details: &FileDetails,
     error: Option<&str>,
@@ -97,7 +98,7 @@ pub(super) fn view(
 }
 
 /// Read / write / execute check boxes for owner, group and others, with `rwxr-xr-x (755)` below.
-/// Called with new permission bits.
+/// Called with the bit to flip.
 type OnMode = Rc<dyn Fn(u32, &mut App)>;
 
 fn permissions(mode: u32, p: &Palette, on_mode: OnMode) -> Div {
@@ -115,12 +116,7 @@ fn permissions(mode: u32, p: &Palette, on_mode: OnMode) -> Div {
             let on = mode & mask != 0;
             let on_mode = on_mode.clone();
             let id = SharedString::from(format!("mode-{mask:o}"));
-            line = line.child(
-                cell(div()).child(
-                    checkbox(id, on, "", p)
-                        .on_click(move |_, _, cx| on_mode(if on { mode & !mask } else { mode | mask }, cx)),
-                ),
-            );
+            line = line.child(cell(div()).child(checkbox(id, on, "", p).on_click(move |_, _, cx| on_mode(mask, cx))));
         }
         grid = grid.child(line);
     }

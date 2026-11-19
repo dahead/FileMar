@@ -5,6 +5,8 @@
 //! item with everything above – Previous / Next or PgUp / PgDn page through them. Everything is read on workers;
 //! the drawing is in `props_view`.
 
+mod mode;
+
 use super::{DialogEvent, pump, spawn_worker};
 use crate::widgets::{InputEvent, TextInput};
 use filemar_core::control::Control;
@@ -64,6 +66,8 @@ pub(super) struct Page {
     pub details: Option<FileDetails>,
     pub link_target: Option<PathBuf>,
     pub mode_error: Option<String>,
+    /// Permission changes on their way to the item.
+    mode_change: mode::ModeChange,
     pub contents: Option<(FolderSize, bool)>,
     /// A drive's capacity and free space (drives are not counted file by file).
     pub space: Option<DiskSpace>,
@@ -167,6 +171,7 @@ impl Properties {
             Msg::Meta(metas) => self.metas = Some(metas),
             Msg::Total(size, done) => self.total = Some((size, done)),
             Msg::TotalSpace(space) => self.total_space = Some(space),
+            Msg::Page(generation, PageMsg::Mode(result)) if generation == self.generation => self.mode_answered(result),
             Msg::Page(generation, msg) => {
                 let Some(page) = self.page.as_mut().filter(|_| generation == self.generation) else { return };
                 match msg {
@@ -180,18 +185,16 @@ impl Properties {
                     PageMsg::Hash(_, Ok(hex)) => page.hash = Hash::Done(hex),
                     PageMsg::Hash(_, Err(e)) if e.is_empty() => page.hash = Hash::Idle,
                     PageMsg::Hash(_, Err(e)) => page.hash = Hash::Failed(e),
-                    PageMsg::Details(details) => page.details = Some(details),
+                    PageMsg::Details(details) => {
+                        page.mode_change.read(details.mode);
+                        page.details = Some(details);
+                    }
                     PageMsg::LinkTarget(target) => page.link_target = Some(target),
                     PageMsg::TypeName(name) => page.type_name = Some(name),
                     PageMsg::Space(space) => page.space = Some(space),
                     PageMsg::Tags(value) => page.tags = Some(value),
-                    PageMsg::Mode(Ok(mode)) => {
-                        page.mode_error = None;
-                        if let Some(d) = &mut page.details {
-                            d.mode = Some(mode);
-                        }
-                    }
-                    PageMsg::Mode(Err(e)) => page.mode_error = Some(e),
+                    // An older page's answer.
+                    PageMsg::Mode(_) => return,
                 }
             }
         }
@@ -221,6 +224,7 @@ impl Properties {
                 details: None,
                 link_target: None,
                 mode_error: None,
+                mode_change: Default::default(),
                 contents: None,
                 space: None,
                 hash: Hash::Idle,
@@ -256,21 +260,6 @@ impl Properties {
         let Some(page) = &self.page else { return false };
         !filemar_core::remote::is_remote(&self.paths[page.index])
             && self.meta(page.index).is_some_and(|m| m.attrs & ATTR_DIRECTORY == 0)
-    }
-
-    /// Changes the permission bits on a worker (the check boxes follow when it is done).
-    pub(super) fn set_mode(&mut self, mode: u32) {
-        let Some(page) = &self.page else { return };
-        let (platform, tx, path, generation) =
-            (self.platform, self.tx.clone(), self.paths[page.index].clone(), self.generation);
-        spawn_worker("chmod", move || {
-            let result = match filemar_core::remote::RemotePath::parse(&path) {
-                Some(remote) => remote_fs(&remote).and_then(|fs| fs.set_mode(&remote.path, mode)),
-                None => platform.set_permissions(&path, mode),
-            };
-            let result = result.map(|()| mode).map_err(|e| filemar_core::tf!("props.cannot_change_permissions", e));
-            let _ = tx.unbounded_send(Msg::Page(generation, PageMsg::Mode(result)));
-        });
     }
 
     pub(super) fn start_hash(&mut self, cx: &mut Context<Self>) {
