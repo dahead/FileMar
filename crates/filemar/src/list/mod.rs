@@ -10,6 +10,7 @@ pub mod budget;
 mod canvas;
 mod columns;
 mod compare;
+mod compare_view;
 mod content;
 mod details;
 mod drag;
@@ -130,8 +131,10 @@ pub struct FileList {
     labels: Vec<(String, String)>,
     /// In the trash: each item's id, original place and real path, by item index (from its last read).
     trash: Vec<filemar_platform::TrashEntry>,
-    /// In a tag view: each item's real path, by item index (from its last read).
+    /// In a tag view or a compare view: each item's real path, by item index (from its last read).
     tagged: Vec<PathBuf>,
+    /// The result a compare view shows (`compare_view.rs`).
+    compared: compare_view::Compared,
     /// Shown items in order (hidden and filtered items removed; grouped in details with "Group by").
     view: Vec<u32>,
     /// "Group by" (the folder's look) and the groups of the view with their first rows.
@@ -292,6 +295,7 @@ impl FileList {
             labels: Vec::new(),
             trash: Vec::new(),
             tagged: Vec::new(),
+            compared: Default::default(),
             view: Vec::new(),
             sel: Selection::default(),
             sort: defaults.sort,

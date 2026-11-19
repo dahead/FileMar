@@ -145,8 +145,18 @@ impl CommandPalette {
         }
         // The tag entries above name the tags; "Tag 1" … "Tag 9" would only repeat them.
         for c in COMMANDS.iter().filter(|c| c.shown() && !matches!(c.id, Cmd::ToggleTag(_))) {
+            // Other words people look for it by, in English and the UI language.
+            let words = match c.id {
+                Cmd::CompareFiles => tr_mark!("palette.words_compare_files"),
+                _ => "",
+            };
+            let words = if words.is_empty() {
+                String::new()
+            } else {
+                format!("{} {}", Language::ENGLISH.text(words), t(words))
+            };
             let text = format!(
-                "{} {} {} {} {}",
+                "{} {} {} {} {} {words}",
                 c.menu.label(),
                 c.submenu_text().unwrap_or(""),
                 c.text(),

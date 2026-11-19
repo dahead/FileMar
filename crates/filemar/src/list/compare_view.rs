@@ -1,0 +1,171 @@
+//! The result of "Compare files" as a folder (`::Compare:12`, opened by "Details…"): the compared files themselves
+//! in the normal list, item `i` being file `i` of the result, with their real paths (Folder column), grouped by
+//! duplicate group with "Group by" (the view's own grouping: each header names the group's hash, count and size,
+//! the unique files form the last group) and a Hash column. The view has a fixed look of its own that is never
+//! stored. Checksums for checking published values are computed on demand (the algorithm of "Copy hash") and
+//! shown in a Checksum column. Nothing can be created or pasted in the view.
+
+use super::FileList;
+use super::receive::Async;
+use crate::compared::SharedResult;
+use filemar_core::compare_files::CompareResult;
+use filemar_core::control::Control;
+use filemar_core::folder_view::Look;
+use filemar_core::hash::HashAlgorithm;
+use filemar_core::listing::group::GroupBy;
+use filemar_core::listing::sort::{SortKey, SortOrder};
+use filemar_core::settings::{Column, ViewMode};
+use gpui::Context;
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+/// What the list keeps of the shown result.
+#[derive(Default)]
+pub(super) struct Compared {
+    result: Option<SharedResult>,
+    /// Computed checksums by file index, their algorithm, and the running computation.
+    checksums: Vec<Option<String>>,
+    algorithm: Option<HashAlgorithm>,
+    running: Option<(Control, Arc<AtomicUsize>)>,
+}
+
+/// The look of every compare view: details grouped by duplicate group, sorted by name, with the hash.
+pub(super) fn preset() -> Look {
+    Look {
+        view: ViewMode::Details,
+        zoom: crate::theme::metrics::ICON_SMALL as u32,
+        sort: SortOrder { key: SortKey::Name, descending: false },
+        group_by: GroupBy::Duplicates,
+        columns: vec![Column::Name, Column::Size, Column::Modified, Column::Hash],
+        widths: Default::default(),
+    }
+}
+
+impl FileList {
+    /// The list shows the result of a comparison.
+    pub fn in_compare_view(&self) -> bool {
+        filemar_core::virtual_folder::compare_job(&self.folder).is_some()
+    }
+
+    /// "Compare files" can run: only files are selected, and they lie on this computer (also in a tag view or a
+    /// compare result, whose items have real paths).
+    pub fn can_compare_files(&self) -> bool {
+        let real = self.has_local_items() || self.in_tag_view() || self.in_compare_view();
+        real && self.has_selection() && self.selected_folders() == 0
+    }
+
+    /// The shown comparison's result.
+    pub fn compare_result(&self) -> Option<&CompareResult> {
+        if !self.in_compare_view() {
+            return None;
+        }
+        self.compared.result.as_ref()?.get()
+    }
+
+    /// The loader found the result (it stays alive while the view shows it).
+    pub(super) fn set_compared(&mut self, result: SharedResult) {
+        let same = self.compared.result.as_ref().is_some_and(|r| Arc::ptr_eq(r, &result));
+        if !same {
+            self.stop_checksums();
+            self.compared = Compared { result: Some(result), ..Default::default() };
+        }
+    }
+
+    /// Per item: its duplicate group's index + 1, 0 for unique files (for "Group by").
+    pub(super) fn duplicate_marks(&self) -> Vec<u64> {
+        let Some(r) = self.compare_result() else { return Vec::new() };
+        let mut marks = vec![0u64; r.files.len()];
+        for (g, group) in r.groups.iter().enumerate() {
+            for &i in &group.files {
+                marks[i as usize] = g as u64 + 1;
+            }
+        }
+        marks
+    }
+
+    /// The header of duplicate group `g`.
+    pub(super) fn duplicate_group_title(&self, g: u32, out: &mut String) {
+        if let Some(group) = self.compare_result().and_then(|r| r.groups.get(g as usize)) {
+            out.push_str(&crate::compared::group_title(&group.hash, group.files.len(), group.size));
+        }
+    }
+
+    /// The Hash column of item `i`: the start of its BLAKE3 hash (the group header names it whole).
+    pub(super) fn compared_hash(&self, i: usize, out: &mut String) {
+        out.clear();
+        if let Some(hash) = self.compare_result().and_then(|r| r.files.get(i)).and_then(|f| f.hash) {
+            out.push_str(&filemar_core::hash::to_hex(&hash[..8]));
+            out.push('…');
+        }
+    }
+
+    /// The Checksum column of item `i`.
+    pub(super) fn compared_checksum(&self, i: usize, out: &mut String) {
+        out.clear();
+        if let Some(Some(value)) = self.compared.checksums.get(i) {
+            out.push_str(value);
+        }
+    }
+
+    /// Checksums were computed (or are being computed): the Checksum column is shown.
+    pub(super) fn has_checksums(&self) -> bool {
+        self.in_compare_view() && self.compared.algorithm.is_some()
+    }
+
+    /// While checksums are computed: how many are done of how many.
+    pub fn checksum_progress(&self) -> Option<(usize, usize)> {
+        let (_, done) = self.compared.running.as_ref()?;
+        Some((done.load(Ordering::Relaxed), self.compared.checksums.len()))
+    }
+
+    /// The result as plain text (Copy, "Export as .txt…"), with the computed checksums.
+    pub fn compare_text(&self) -> Option<String> {
+        let result = self.compare_result()?;
+        let checksums = self.compared.algorithm.map(|a| (a.name(), &self.compared.checksums[..]));
+        Some(crate::compared::export_text(result, checksums))
+    }
+
+    /// Computes the checksums of every compared file with `algorithm` on a worker; they appear as they come.
+    pub fn compute_checksums(&mut self, algorithm: HashAlgorithm, cx: &mut Context<Self>) {
+        let Some(result) = self.compare_result() else { return };
+        let paths: Vec<PathBuf> = result.files.iter().map(|f| f.path.clone()).collect();
+        self.stop_checksums();
+        self.compared.checksums = vec![None; paths.len()];
+        self.compared.algorithm = Some(algorithm);
+        let (control, done) = (Control::new(), Arc::new(AtomicUsize::new(0)));
+        self.compared.running = Some((control.clone(), done.clone()));
+        let (send, folder) = (self.sender(), self.folder.clone());
+        let _ = std::thread::Builder::new().name("checksums".into()).spawn(move || {
+            for (i, path) in paths.iter().enumerate() {
+                let value = filemar_core::hash::file_hash(path, algorithm, &control, &mut |_| {});
+                if control.is_cancelled() {
+                    return;
+                }
+                done.fetch_add(1, Ordering::Relaxed);
+                let value = value.unwrap_or_else(|e| filemar_core::tf!("compare.checksum_failed", e));
+                send(Async::Checksum(folder.clone(), i, value));
+            }
+        });
+        cx.notify();
+    }
+
+    /// A checksum arrived from the worker.
+    pub(super) fn set_checksum(&mut self, folder: &std::path::Path, i: usize, value: String) {
+        if folder != self.folder {
+            return;
+        }
+        if let Some(slot) = self.compared.checksums.get_mut(i) {
+            *slot = Some(value);
+        }
+        if self.compared.checksums.iter().all(Option::is_some) {
+            self.compared.running = None;
+        }
+    }
+
+    fn stop_checksums(&mut self) {
+        if let Some((control, _)) = self.compared.running.take() {
+            control.cancel();
+        }
+    }
+}

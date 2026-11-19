@@ -172,6 +172,8 @@ impl Root {
         Some(match cmd {
             Cmd::Rename | Cmd::Delete | Cmd::DeletePermanently | Cmd::Cut => l.has_selection() && !ro,
             Cmd::RenameMultiple => l.selected_count() > 1 && local,
+            // Files only: folders and server items gray it out.
+            Cmd::CompareFiles => l.can_compare_files(),
             Cmd::Paste | Cmd::NewFolder | Cmd::NewTextDocument | Cmd::PasteIntoFolder if ro => false,
             Cmd::FolderColor(_) => l.selected_folders() > 0 && local,
             Cmd::ToggleTag(n) => {

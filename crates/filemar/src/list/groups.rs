@@ -33,7 +33,11 @@ impl FileList {
         self.grouped = self.wants_groups();
         if self.grouped {
             let today = chrono::Local::now().date_naive();
-            let masks = if self.group_by == GroupBy::Tags { self.tag_masks() } else { Vec::new() };
+            let masks = match self.group_by {
+                GroupBy::Tags => self.tag_masks(),
+                GroupBy::Duplicates => self.duplicate_marks(),
+                _ => Vec::new(),
+            };
             self.groups = group::group_tagged(&self.listing, &mut self.view, self.group_by, today, &masks);
         }
         self.group_rows = self.groups.iter().map(|g| g.first_row).collect::<Vec<_>>().into();
@@ -61,6 +65,7 @@ impl FileList {
             match head.label {
                 GroupLabel::Text(label) => text.push_str(t(label)),
                 GroupLabel::Tag(pos) => text.push_str(self.tag_name(pos.into())),
+                GroupLabel::Duplicate(g) => self.duplicate_group_title(g, &mut text),
                 GroupLabel::Extension(id) => {
                     let ext = self.listing.extensions().name(id);
                     match icons.type_name(ext, false) {
@@ -69,7 +74,9 @@ impl FileList {
                     }
                 }
             }
-            let _ = write!(text, " ({})", head.rows);
+            if !matches!(head.label, GroupLabel::Duplicate(_)) {
+                let _ = write!(text, " ({})", head.rows);
+            }
             let y = rect.bottom() - 12.0;
             let x = rect.left() + m::CELL_PAD;
             let end = x + painter.text(v2(x, y), Align::Left, &text, Size::Body, p.accent);

@@ -20,6 +20,8 @@ pub enum GroupBy {
     Changed,
     /// By the item's first tag in tag list order (`crate::tags`), items without tags last.
     Tags,
+    /// By duplicate group of a compare result (`crate::compare_files`), unique files last; only that view uses it.
+    Duplicates,
 }
 
 /// One group of the view: its first row and what its header says.
@@ -38,6 +40,8 @@ pub enum GroupLabel {
     Extension(u16),
     /// The tag at this position of the tag list.
     Tag(u8),
+    /// The duplicate group with this index of a compare result.
+    Duplicate(u32),
 }
 
 /// Date group names, newest first.
@@ -87,7 +91,8 @@ pub fn group(l: &Listing, view: &mut [u32], by: GroupBy, today: NaiveDate) -> Ve
     group_tagged(l, view, by, today, &[])
 }
 
-/// [`group`] with the items' tag masks (bits by tag list position, by item index) for [`GroupBy::Tags`].
+/// [`group`] with a mark per item index: for [`GroupBy::Tags`] the tag masks (bits by tag list position), for
+/// [`GroupBy::Duplicates`] the duplicate group's index + 1 (0: unique).
 pub fn group_tagged(l: &Listing, view: &mut [u32], by: GroupBy, today: NaiveDate, tags: &[u64]) -> Vec<GroupHead> {
     let starts = date_starts(today);
     let ranks = if by == GroupBy::Type { l.extensions().ranks() } else { Vec::new() };
@@ -112,6 +117,10 @@ pub fn group_tagged(l: &Listing, view: &mut [u32], by: GroupBy, today: NaiveDate
             GroupBy::Tags => match tags.get(i as usize).copied().unwrap_or(0) {
                 0 => (u64::BITS, GroupLabel::Text(tr_mark!("list.no_tags"))),
                 mask => (mask.trailing_zeros(), GroupLabel::Tag(mask.trailing_zeros() as u8)),
+            },
+            GroupBy::Duplicates => match tags.get(i as usize).copied().unwrap_or(0) {
+                0 => (u32::MAX - 1, GroupLabel::Text(tr_mark!("compare.unique_files"))),
+                g => (g as u32 - 1, GroupLabel::Duplicate(g as u32 - 1)),
             },
             GroupBy::Size => {
                 let g = SIZE_GROUPS.iter().position(|&(max, _)| it.size <= max).unwrap_or(SIZE_GROUPS.len() - 1);
@@ -199,6 +208,19 @@ mod tests {
         assert_eq!(
             labels,
             [GroupLabel::Tag(0), GroupLabel::Tag(1), GroupLabel::Tag(2), GroupLabel::Text("list.no_tags")]
+        );
+    }
+
+    #[test]
+    fn duplicate_groups_come_in_their_order_with_unique_files_last() {
+        let l = sample();
+        let mut view = vec![0, 1, 2, 3];
+        let heads = group_tagged(&l, &mut view, GroupBy::Duplicates, today(), &[0, 2, 1, 2]);
+        assert_eq!(view, [2, 1, 3, 0]);
+        let labels: Vec<GroupLabel> = heads.iter().map(|h| h.label).collect();
+        assert_eq!(
+            labels,
+            [GroupLabel::Duplicate(0), GroupLabel::Duplicate(1), GroupLabel::Text("compare.unique_files")]
         );
     }
 

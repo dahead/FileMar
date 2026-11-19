@@ -16,8 +16,10 @@ pub(crate) struct Shown {
     /// Comparing the two lists: the compare column right after the name.
     pub compare: bool,
     pub trash: bool,
-    /// A tag view: its items lie in many folders (the Folder column).
+    /// A tag view or a compare result: its items lie in many folders (the Folder column).
     pub tagged: bool,
+    /// Checksums were computed in a compare result (the Checksum column after the hash).
+    pub checksums: bool,
 }
 
 /// Lays out the visible columns into `avail` points (the status column only in cloud folders; search
@@ -30,7 +32,7 @@ pub(crate) fn arrange(
     shown: Shown,
     avail: f32,
 ) {
-    let Shown { cloud, search, trash, tagged, compare } = shown;
+    let Shown { cloud, search, trash, tagged, compare, checksums } = shown;
     h.cols.clear();
     h.trash = trash;
     h.avail = avail;
@@ -43,8 +45,11 @@ pub(crate) fn arrange(
     for &c in columns {
         match c {
             Column::Status if !cloud => continue,
-            Column::Folder | Column::Match | Column::Compare => continue,
+            Column::Folder | Column::Match | Column::Compare | Column::Checksum => continue,
             _ => push(c, h),
+        }
+        if c == Column::Hash && checksums {
+            push(Column::Checksum, h);
         }
         if c == Column::Name && compare {
             push(Column::Compare, h);
@@ -109,7 +114,8 @@ fn comfortable_width(c: Column) -> f32 {
         Column::Size | Column::Attributes | Column::Duration => 60.0,
         Column::Status => 44.0,
         Column::Compare => 90.0,
-        Column::Tags => 90.0,
+        Column::Tags | Column::Hash => 90.0,
+        Column::Checksum => 120.0,
     }
 }
 
@@ -169,6 +175,8 @@ fn default_width(c: Column) -> f32 {
         Column::Duration => 80.0,
         Column::Compare => 120.0,
         Column::Tags => 140.0,
+        Column::Hash => 150.0,
+        Column::Checksum => 300.0,
     }
 }
 

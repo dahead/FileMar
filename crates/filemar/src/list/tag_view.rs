@@ -12,9 +12,10 @@ impl FileList {
         filemar_core::virtual_folder::tag_name(&self.folder).is_some()
     }
 
-    /// The real path of item `i` of a tag view.
+    /// The real path of item `i` of a tag view or a compare view.
     pub(super) fn tagged_path(&self, i: usize) -> Option<&Path> {
-        if self.tagged.is_empty() || !self.in_tag_view() { None } else { self.tagged.get(i).map(PathBuf::as_path) }
+        let many_folders = self.in_tag_view() || self.in_compare_view();
+        if self.tagged.is_empty() || !many_folders { None } else { self.tagged.get(i).map(PathBuf::as_path) }
     }
 
     /// The selected items' tags can be changed: in a real folder, and in a tag view (its items' paths are real).

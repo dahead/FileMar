@@ -68,6 +68,8 @@ pub struct Task {
     pub(super) wants_card: Option<Instant>,
     /// Session id of the window that shows the card (`None`: hidden, the status bar still counts the task).
     pub card: Option<String>,
+    /// A comparison's result (set when it ends; "Details…" shows it).
+    pub compare: Option<crate::compared::SharedResult>,
 }
 
 /// A conflict waiting for the user's decision.
@@ -102,6 +104,9 @@ impl Task {
         conflicts: Option<Receiver<ConflictRequest>>,
     ) -> Self {
         let progress = Arc::new(Progress::default());
+        if let Some(result) = &text.compare {
+            crate::compared::register(id, result);
+        }
         Self {
             id,
             origin,
@@ -131,6 +136,7 @@ impl Task {
             auto_shown: false,
             wants_card: None,
             card: None,
+            compare: text.compare,
         }
     }
 
@@ -189,6 +195,11 @@ impl Task {
     /// The progress right now (the snapshot is only taken when the operations are polled).
     pub fn progress_now(&self) -> ProgressSnapshot {
         self.progress.snapshot()
+    }
+
+    /// The result of a finished comparison.
+    pub fn compare_result(&self) -> Option<&filemar_core::compare_files::CompareResult> {
+        self.compare.as_ref().and_then(|r| r.get()).filter(|_| !self.is_cancelled())
     }
 
     /// Ended by Cancel.
@@ -273,8 +284,10 @@ impl Task {
         self.errors_shown = shown_errors(&outcome);
         self.conflict = None;
         self.finished_at = Some(now);
-        // Failed items are shown even when the operation was quick or its card was hidden.
-        self.wants_card = (!outcome.cancelled && !outcome.errors.is_empty()).then_some(now);
+        // Failed items are shown even when the operation was quick or its card was hidden, and so is the answer of
+        // a comparison.
+        let show = !outcome.errors.is_empty() || self.kind == JobKind::Compare;
+        self.wants_card = (!outcome.cancelled && show).then_some(now);
         self.outcome = Some(outcome);
     }
 

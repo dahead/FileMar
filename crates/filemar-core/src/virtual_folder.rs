@@ -62,6 +62,19 @@ pub fn tag_path(name: &str) -> std::path::PathBuf {
     std::path::PathBuf::from(format!("{TAG_PREFIX}{name}"))
 }
 
+/// Prefix of the result of a comparison of files (`::Compare:12`, the job's id), kept in memory with the job.
+pub const COMPARE_PREFIX: &str = "::Compare:";
+
+/// The job whose result a compare view shows (`::Compare:12` → 12).
+pub fn compare_job(path: &Path) -> Option<u64> {
+    path.to_str()?.strip_prefix(COMPARE_PREFIX)?.parse().ok()
+}
+
+/// The path of the result of compare job `id`.
+pub fn compare_path(id: u64) -> std::path::PathBuf {
+    std::path::PathBuf::from(format!("{COMPARE_PREFIX}{id}"))
+}
+
 /// The path of the jobs view: every file operation of the process (a tab without a file list).
 pub const JOBS: &str = "::Jobs";
 
@@ -79,6 +92,7 @@ pub fn is_virtual(path: &Path) -> bool {
         || remembered_server(path).is_some()
         || server_root(path).is_some()
         || tag_name(path).is_some()
+        || compare_job(path).is_some()
 }
 
 /// The folder "Up" leads to: the parent folder (on a server up to its root); from a share its server's share list; from a drive root or the

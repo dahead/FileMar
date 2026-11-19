@@ -235,7 +235,7 @@ impl Root {
     ) -> AnyElement {
         let folder = paint::folder_color(&self.tabs.tabs[i], &Shared::get(cx).settings);
         let path = self.tabs.tabs[i].path.clone();
-        let icon = match self.tabs.tabs[i].is_jobs() {
+        let icon = match self.tabs.tabs[i].glyph().is_some() {
             true => None,
             false => super::sidebar::cached_path_icon(&path, folder, m::ICON_SMALL, window, cx).1,
         };
@@ -264,7 +264,7 @@ impl Root {
             loading: tab.is_loading(cx),
             icon,
             shell: tab.terms.shell_tab,
-            jobs: tab.is_jobs(),
+            glyph: tab.glyph(),
             title: title.into_owned().into(),
         };
         let settings = &Shared::get(cx).settings;

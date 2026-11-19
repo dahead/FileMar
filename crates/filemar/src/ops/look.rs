@@ -159,6 +159,8 @@ pub enum Icon {
     Other,
     /// An rsync run: two arrows chasing each other.
     Sync,
+    /// Compare files: two sheets side by side.
+    Compare,
     /// The jobs view: a list of bars of different lengths, like jobs at different progress.
     Jobs,
     Done,
@@ -217,6 +219,14 @@ impl Icon {
                 pen.polyline(&[(2.0, -7.0), (4.5, -5.0), (2.0, -3.0)]);
                 pen.polyline(&[(5.5, 1.0), (4.0, 5.0), (-4.0, 5.0)]);
                 pen.polyline(&[(-2.0, 7.0), (-4.5, 5.0), (-2.0, 3.0)]);
+            }
+            Icon::Compare => {
+                pen.outline(&[(-6.5, -5.5), (-1.5, -5.5), (-1.5, 5.5), (-6.5, 5.5)]);
+                pen.outline(&[(1.5, -5.5), (6.5, -5.5), (6.5, 5.5), (1.5, 5.5)]);
+                pen.line((-5.0, -2.0), (-3.0, -2.0));
+                pen.line((3.0, -2.0), (5.0, -2.0));
+                pen.line((-5.0, 1.5), (-3.0, 1.5));
+                pen.line((3.0, 1.5), (5.0, 1.5));
             }
             Icon::Jobs => {
                 pen.line((-5.5, -4.0), (5.5, -4.0));

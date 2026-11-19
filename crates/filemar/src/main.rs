@@ -18,6 +18,7 @@ mod app;
 mod archive;
 mod bench;
 mod commands;
+mod compared;
 mod dialogs;
 mod drop;
 mod find;

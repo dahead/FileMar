@@ -30,8 +30,10 @@ pub enum Msg {
     Labels(Vec<(String, String)>),
     /// The items of the trash, by item index (sent before their listing).
     Trash(Vec<filemar_platform::TrashEntry>),
-    /// The real paths of a tag view's items, by item index (sent before their listing).
+    /// The real paths of a tag view's or compare view's items, by item index (sent before their listing).
     Tagged(Vec<PathBuf>),
+    /// The result a compare view shows (sent before its listing).
+    Compared(crate::compared::SharedResult),
     /// The folder is on a server that needs the user (a password, a host key to accept); `Done` follows.
     NeedsLogin,
     /// The read finished; `Err` holds a message for the user.
@@ -69,6 +71,11 @@ impl Loader {
             }
             if let Some(tag) = filemar_core::virtual_folder::tag_name(&folder) {
                 read_tagged(tag, sorted, &tx);
+                wake();
+                return;
+            }
+            if let Some(id) = filemar_core::virtual_folder::compare_job(&folder) {
+                read_compared(id, sorted, &tx);
                 wake();
                 return;
             }
@@ -241,6 +248,41 @@ fn read_tagged(tag: &str, sorted: Option<SortOrder>, tx: &std::sync::mpsc::Sende
         paths.push(path);
     }
     let _ = tx.send(Msg::Tagged(paths));
+    match sorted {
+        Some(order_by) => {
+            let mut order: Vec<u32> = (0..listing.len() as u32).collect();
+            sort::sort_indices(&listing, &mut order, order_by);
+            let _ = tx.send(Msg::Complete { listing, order, sort: order_by });
+        }
+        None if !listing.is_empty() => {
+            let _ = tx.send(Msg::Batch(listing));
+        }
+        None => {}
+    }
+    let _ = tx.send(Msg::Done(Ok(())));
+}
+
+/// Lists the files of the result of compare job `id`: item `i` is file `i` (one that is gone keeps its row with
+/// the size it had).
+fn read_compared(id: u64, sorted: Option<SortOrder>, tx: &std::sync::mpsc::Sender<Msg>) {
+    let Some(result) = crate::compared::get(id).filter(|r| r.get().is_some()) else {
+        let _ = tx.send(Msg::Done(Err(t("compare.result_gone").to_owned())));
+        return;
+    };
+    let files = result.get().map(|r| &r.files[..]).unwrap_or_default();
+    let mut listing = Listing::with_capacity(files.len());
+    let mut paths = Vec::with_capacity(files.len());
+    for file in files {
+        let meta = match std::fs::symlink_metadata(&file.path) {
+            Ok(meta) => filemar_core::dir_reader::meta_from_std(&meta),
+            Err(_) => filemar_core::listing::ItemMeta { size: file.size, ..Default::default() },
+        };
+        let name = file.path.file_name().unwrap_or(file.path.as_os_str());
+        listing.push_os(name, meta);
+        paths.push(file.path.clone());
+    }
+    let _ = tx.send(Msg::Tagged(paths));
+    let _ = tx.send(Msg::Compared(result.clone()));
     match sorted {
         Some(order_by) => {
             let mut order: Vec<u32> = (0..listing.len() as u32).collect();

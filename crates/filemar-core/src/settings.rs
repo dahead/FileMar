@@ -47,6 +47,10 @@ pub enum Column {
     Compare,
     /// The item's tags (`crate::tags`) as color dots and names.
     Tags,
+    /// The BLAKE3 hash of a compared file (`crate::compare_files`); shown only in a compare result.
+    Hash,
+    /// A checksum of a compared file computed on demand (the algorithm of "Copy hash"); shown only once computed.
+    Checksum,
 }
 
 impl Column {
@@ -78,7 +82,9 @@ impl Column {
             | Column::Tags
             | Column::Folder
             | Column::Match
-            | Column::Compare => 0,
+            | Column::Compare
+            | Column::Hash
+            | Column::Checksum => 0,
             Column::Modified | Column::Created | Column::Accessed | Column::Changed => 1,
             Column::Dimensions | Column::Duration => 2,
             Column::Status => 3,
@@ -103,6 +109,8 @@ impl Column {
             Column::Duration => "duration",
             Column::Compare => "compare",
             Column::Tags => "tags",
+            Column::Hash => "hash",
+            Column::Checksum => "checksum",
         }
     }
 }

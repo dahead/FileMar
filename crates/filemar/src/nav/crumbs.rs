@@ -44,7 +44,7 @@ impl Crumbs {
                 Some(filemar_core::i18n::t(filemar_platform::current().capabilities().trash_name).to_owned())
             }
             None if virtual_folder::is_jobs(folder) => Some(filemar_core::i18n::t("jobs.title").to_owned()),
-            None => None,
+            None => virtual_folder::compare_job(folder).map(|id| filemar_core::tf!("compare.tab_title", id)),
         };
         if let Some(label) = alone {
             let width = measure(&label);

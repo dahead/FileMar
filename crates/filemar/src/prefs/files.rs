@@ -227,6 +227,8 @@ fn column_label(c: Column) -> &'static str {
         Column::Duration => tr_mark!("list.duration"),
         Column::Compare => tr_mark!("list.compare_column"),
         Column::Tags => tr_mark!("common.tags"),
+        Column::Hash => tr_mark!("compare.hash_column"),
+        Column::Checksum => tr_mark!("compare.checksum_column"),
     })
 }
 

@@ -119,6 +119,17 @@ impl Tab {
         !self.terms.shell_tab && filemar_core::virtual_folder::is_jobs(&self.path)
     }
 
+    /// The line icon the tab shows instead of a folder icon (the jobs view, a compare result).
+    pub fn glyph(&self) -> Option<crate::ops::look::Icon> {
+        if self.terms.shell_tab {
+            None
+        } else if self.is_jobs() {
+            Some(crate::ops::look::Icon::Jobs)
+        } else {
+            filemar_core::virtual_folder::compare_job(&self.path).map(|_| crate::ops::look::Icon::Compare)
+        }
+    }
+
     /// The folder files can be dropped or pasted into (`None`: a shell tab or the jobs view).
     pub fn drop_folder(&self) -> Option<PathBuf> {
         (!self.terms.shell_tab && !self.is_jobs()).then(|| self.path.clone())
@@ -142,6 +153,9 @@ pub fn folder_title(path: &Path) -> Cow<'_, str> {
     }
     if let Some(tag) = filemar_core::virtual_folder::tag_name(path) {
         return Cow::Borrowed(tag);
+    }
+    if let Some(id) = filemar_core::virtual_folder::compare_job(path) {
+        return Cow::Owned(filemar_core::tf!("compare.tab_title", id));
     }
     match path.file_name() {
         Some(name) => name.to_string_lossy(),

@@ -250,6 +250,7 @@ impl MenuBuilder<'_> {
         self.entry(3, Cmd::ExtractHere);
         self.entry(3, Cmd::ExtractTo);
         self.entry(3, Cmd::CompressToZip);
+        self.entry(3, Cmd::CompareFiles);
         // A folder can become an rsync pair's local folder.
         if self.root.selected_single_folder(self.cx).is_some() {
             self.entry(3, Cmd::NewSyncPair);

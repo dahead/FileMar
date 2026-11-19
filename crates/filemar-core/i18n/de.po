@@ -369,6 +369,9 @@ msgstr "Vergleichsoptionen"
 msgid "cmd.compare_content"
 msgstr "Inhalt"
 
+msgid "cmd.compare_files"
+msgstr "Dateien vergleichen"
+
 msgid "cmd.compare_ignore_hour"
 msgstr "Eine Stunde Unterschied ignorieren"
 
@@ -1146,6 +1149,105 @@ msgstr "Gelb"
 
 msgid "common.yesterday"
 msgstr "Gestern"
+
+msgid "compare.checksum_column"
+msgstr "Prüfsumme"
+
+msgid "compare.checksum_failed"
+msgstr "Nicht lesbar: {}"
+
+msgid "compare.checksums_progress"
+msgstr "{}-Prüfsummen {} von {}"
+
+msgid "compare.checksums_tip"
+msgstr "Berechnet für jede Datei eine Prüfsumme mit dem zuletzt in den Eigenschaften gewählten Verfahren, um veröffentlichte Werte zu prüfen"
+
+msgid "compare.compare_button"
+msgstr "Vergleichen"
+
+msgid "compare.compared_files"
+msgstr "{} Dateien verglichen"
+
+msgid "compare.compared_two"
+msgstr "„{}“ und „{}“ verglichen"
+
+msgid "compare.comparing_files"
+msgstr "{} Dateien werden verglichen"
+
+msgid "compare.comparing_two"
+msgstr "„{}“ und „{}“ werden verglichen"
+
+msgid "compare.compute_checksums"
+msgstr "{}-Prüfsummen"
+
+msgid "compare.copied"
+msgstr "Das Ergebnis des Vergleichs ist in der Zwischenablage."
+
+msgid "compare.copy_tip"
+msgstr "Kopiert das Ergebnis als Text"
+
+msgid "compare.details"
+msgstr "Details…"
+
+msgid "compare.details_tip"
+msgstr "Zeigt die verglichenen Dateien in einem Tab"
+
+msgid "compare.different_from_byte"
+msgstr "Verschieden ab Byte {}"
+
+msgid "compare.different_sizes"
+msgstr "Verschieden (die Größen unterscheiden sich)"
+
+msgid "compare.export"
+msgstr "Als .txt exportieren…"
+
+msgid "compare.export_failed"
+msgstr "Das Ergebnis konnte nicht gespeichert werden: {}"
+
+msgid "compare.export_name"
+msgstr "vergleich.txt"
+
+msgid "compare.export_tip"
+msgstr "Speichert das Ergebnis als Textdatei"
+
+msgid "compare.exported"
+msgstr "Das Ergebnis wurde als {} gespeichert."
+
+msgid "compare.group_title"
+msgstr "BLAKE3 {} · {} · {}"
+
+msgid "compare.hash_column"
+msgstr "Hash"
+
+msgid "compare.identical"
+msgstr "Identisch"
+
+msgid "compare.n_duplicate_groups"
+msgid_plural "compare.n_duplicate_groups"
+msgstr[0] "{} Duplikatgruppe ({} Dateien)"
+msgstr[1] "{} Duplikatgruppen ({} Dateien)"
+
+msgid "compare.n_files"
+msgid_plural "compare.n_files"
+msgstr[0] "{} Datei"
+msgstr[1] "{} Dateien"
+
+msgid "compare.n_unique"
+msgid_plural "compare.n_unique"
+msgstr[0] "{} ohne Duplikat"
+msgstr[1] "{} ohne Duplikat"
+
+msgid "compare.result_gone"
+msgstr "Das Ergebnis dieses Vergleichs wird nicht mehr aufbewahrt. Die Dateien bitte erneut vergleichen."
+
+msgid "compare.summary"
+msgstr "{}: {}, {}"
+
+msgid "compare.tab_title"
+msgstr "Vergleich #{}"
+
+msgid "compare.unique_files"
+msgstr "Ohne Duplikat"
 
 msgid "connect.accept_and_connect"
 msgstr "Akzeptieren und verbinden"
@@ -2194,6 +2296,9 @@ msgstr "Tab"
 
 msgid "palette.type_command_e_g"
 msgstr "Befehl eingeben, z. B. design dunkel"
+
+msgid "palette.words_compare_files"
+msgstr "duplikate doppelt doppelte identisch gleich unterschied"
 
 msgid "platform.already_exists_move_away"
 msgstr "„{}“ existiert bereits – zuerst verschieben"

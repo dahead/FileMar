@@ -94,6 +94,8 @@ pub(super) fn label(c: Column) -> &'static str {
         Column::Duration => t("list.duration"),
         Column::Compare => t("list.compare_column"),
         Column::Tags => t("common.tags"),
+        Column::Hash => t("compare.hash_column"),
+        Column::Checksum => t("compare.checksum_column"),
     }
 }
 
@@ -122,7 +124,9 @@ fn sort_key(c: Column) -> Option<SortKey> {
         | Column::Folder
         | Column::Match
         | Column::Dimensions
-        | Column::Duration => None,
+        | Column::Duration
+        | Column::Hash
+        | Column::Checksum => None,
     }
 }
 

@@ -44,7 +44,10 @@ pub fn tabs_from_states(states: Vec<TabState>, active: usize) -> (Vec<Tab>, usiz
     for tab in &mut tabs {
         tab.saved.split = false;
     }
-    let empty = |t: &Tab| t.path.to_string_lossy().trim().is_empty();
+    // A compare view is not restored: its result lived in memory with its job.
+    let empty = |t: &Tab| {
+        t.path.to_string_lossy().trim().is_empty() || filemar_core::virtual_folder::compare_job(&t.path).is_some()
+    };
     let active = active.min(tabs.len().saturating_sub(1));
     let kept_before = tabs.iter().take(active).filter(|t| !empty(t)).count();
     let dropped: Vec<u64> = tabs.iter().filter(|t| empty(t)).map(|t| t.id).collect();

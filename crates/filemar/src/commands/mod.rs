@@ -193,6 +193,8 @@ pub enum Cmd {
     EditCustomCommands,
     /// Treemap of the folder's disk usage.
     DiskUsage,
+    /// Compare the selected files (two: identical or where they differ; more: duplicate groups).
+    CompareFiles,
     /// Connect a server share by address (Windows WNet, Linux GVfs).
     ConnectToServer,
     /// Disconnect network drives and mounts, forget remembered servers.

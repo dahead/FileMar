@@ -164,6 +164,8 @@ impl Root {
         let folder_color = color.map_or_else(glyphs::folder_color, crate::tabs::menu::rgb);
         let icon = if filemar_core::virtual_folder::is_jobs(folder) {
             crate::ops::look::Icon::Jobs.element(m::ICON_SMALL, p.text_secondary).into_any_element()
+        } else if filemar_core::virtual_folder::compare_job(folder).is_some() {
+            crate::ops::look::Icon::Compare.element(m::ICON_SMALL, p.text_secondary).into_any_element()
         } else {
             match super::sidebar::cached_path_icon(folder, color, m::ICON_SMALL, window, cx) {
                 (_, Some(icon)) => gpui::img(icon.image).size(px(m::ICON_SMALL)).into_any_element(),

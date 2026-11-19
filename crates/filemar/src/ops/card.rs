@@ -151,6 +151,9 @@ pub fn notice_hidden(running: usize, cx: &App) {
 pub fn sub_line(task: &Task, p: &Palette, cx: &App) -> gpui::Div {
     let (id, s) = (task.id, &task.snapshot);
     let line = look::sub(p);
+    if let Some(result) = task.compare_result() {
+        return compare_line(task, result, line, p);
+    }
     if let Some(outcome) = &task.outcome {
         if outcome.cancelled {
             let counts = counts(task, false);
@@ -208,6 +211,32 @@ pub fn sub_line(task: &Task, p: &Palette, cx: &App) -> gpui::Div {
         }
     }
     line.child(text)
+}
+
+/// A finished comparison: its answer and "Details…" (the result as a tab), then failed files like other jobs.
+fn compare_line(
+    task: &Task,
+    result: &filemar_core::compare_files::CompareResult,
+    line: gpui::Div,
+    p: &Palette,
+) -> gpui::Div {
+    let id = task.id;
+    let mut line = line.child(crate::compared::summary(result)).child("·").child(details_link(id, p));
+    if !result.errors.is_empty() {
+        let list = if task.errors_open { t("ops.hide_list") } else { t("ops.show_list") };
+        let toggle = look::link(("op-errors", id), list, p)
+            .on_click(move |_, _, cx| with_task(id, cx, |t| t.errors_open = !t.errors_open));
+        line =
+            line.child("·").child(filemar_core::tn!("ops.items_failed", result.errors.len())).child("·").child(toggle);
+    }
+    line
+}
+
+/// "Details…": the result of comparison `id` as a tab of the window the link is in.
+pub fn details_link(id: u64, p: &Palette) -> gpui::Stateful<gpui::Div> {
+    look::link(("op-details", id), t("compare.details"), p)
+        .tooltip(Tooltip::text(t("compare.details_tip")))
+        .on_click(move |_, window, cx| crate::app::show_compare_result(id, window, cx))
 }
 
 /// "Waiting for “Copying 3 items to …”", "Held".

@@ -15,6 +15,8 @@ mod command_state;
 mod commands;
 mod compare;
 mod compare_bar;
+mod compare_files;
+mod compare_result_bar;
 mod compare_work;
 mod context_menu;
 mod dialog;
@@ -73,6 +75,7 @@ mod update_status;
 mod volumes;
 mod window_ops;
 
+pub use compare_files::show_compare_result;
 pub use dnd::external_payload;
 pub(crate) use frame::native_window;
 pub(crate) use remote_connect::start_folder;

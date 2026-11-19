@@ -232,6 +232,7 @@ pub static COMMANDS: &[Command] = &[
     c(Cmd::RemoveFromFavorites, Favorites, 1, tr_mark!("common.remove_favorites"), None, true),
     c(Cmd::Settings, Tools, 0, tr_mark!("cmd.settings"), ctrl(Key::Comma), true),
     c(Cmd::DiskUsage, Tools, 0, tr_mark!("cmd.disk_usage"), None, true),
+    c(Cmd::CompareFiles, Tools, 0, tr_mark!("cmd.compare_files"), ctrl_shift(Key::M), true),
     c(Cmd::EditCustomCommands, Tools, 1, tr_mark!("cmd.custom_commands"), None, true),
     c(Cmd::ConnectToServer, Tools, 2, tr_mark!("cmd.connect_server"), None, true),
     c(Cmd::DisconnectServer, Tools, 2, tr_mark!("cmd.disconnect_server"), None, true),

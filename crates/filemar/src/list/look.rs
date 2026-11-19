@@ -48,7 +48,13 @@ impl FileList {
     /// Takes the shown folder's look from the settings (on navigation); the items are sorted and the view built by
     /// the caller. Walking through the landscape stays in it.
     pub(super) fn load_look(&mut self, cx: &Context<Self>) {
+        // A compare view has its own look, never stored; leaving it takes the folders' looks again.
+        self.look.fixed = self.in_compare_view();
         if self.look.fixed {
+            let look = super::compare_view::preset();
+            (self.mode, self.sort, self.group_by) = (look.view, look.sort, look.group_by);
+            (self.look.zoom, self.look.columns, self.look.widths) = (look.zoom, look.columns, look.widths);
+            self.look.resolved = None;
             return;
         }
         let shared = Shared::get(cx);

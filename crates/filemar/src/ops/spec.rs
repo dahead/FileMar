@@ -30,6 +30,8 @@ pub enum JobSpec {
     EmptyTrash,
     /// Runs an rsync sync pair with `program`.
     Rsync { pair: filemar_core::cloud::SyncPair, program: PathBuf, style: filemar_core::cloud::rsync::PathStyle },
+    /// Compares `files` (core `compare_files`); the result is set into `result` when it ends.
+    Compare { files: Vec<PathBuf>, result: crate::compared::SharedResult },
 }
 
 /// The texts of a task's card.
@@ -41,6 +43,8 @@ pub struct TaskText {
     pub kind: JobKind,
     /// Folders the operation changes: lists showing them reload when it ends.
     pub folders: Vec<PathBuf>,
+    /// A comparison's result (set when it ends).
+    pub compare: Option<crate::compared::SharedResult>,
 }
 
 impl JobSpec {
@@ -50,7 +54,7 @@ impl JobSpec {
             JobSpec::Transfer { sources, .. } | JobSpec::Compress { sources, .. } | JobSpec::Links { sources, .. } => {
                 sources.is_empty()
             }
-            JobSpec::Extract { archives, .. } => archives.is_empty(),
+            JobSpec::Extract { archives, .. } | JobSpec::Compare { files: archives, .. } => archives.is_empty(),
             JobSpec::Restore { ids } => ids.is_empty(),
             JobSpec::EmptyTrash | JobSpec::Rsync { .. } => false,
         }
@@ -77,6 +81,7 @@ impl JobSpec {
             JobSpec::Extract { .. } => JobKind::Unpack,
             JobSpec::EmptyTrash => JobKind::EmptyTrash,
             JobSpec::Rsync { .. } => JobKind::Sync,
+            JobSpec::Compare { .. } => JobKind::Compare,
             JobSpec::Links { .. } | JobSpec::Restore { .. } => JobKind::Other,
         }
     }
@@ -87,7 +92,7 @@ impl JobSpec {
             JobSpec::Transfer { sources, .. } | JobSpec::Compress { sources, .. } | JobSpec::Links { sources, .. } => {
                 sources.clone()
             }
-            JobSpec::Extract { archives, .. } => archives.clone(),
+            JobSpec::Extract { archives, .. } | JobSpec::Compare { files: archives, .. } => archives.clone(),
             // The trash of the home folder's drive (other drives keep their own, emptied in the same pass).
             JobSpec::EmptyTrash => std::env::home_dir().into_iter().collect(),
             JobSpec::Rsync { pair, .. } => vec![PathBuf::from(&pair.local), PathBuf::from(&pair.remote)],
@@ -108,7 +113,7 @@ impl JobSpec {
     pub fn counted_paths(&self) -> Option<Vec<PathBuf>> {
         let sources = match self {
             JobSpec::Transfer { sources, .. } | JobSpec::Compress { sources, .. } => sources,
-            JobSpec::Extract { archives, .. } => archives,
+            JobSpec::Extract { archives, .. } | JobSpec::Compare { files: archives, .. } => archives,
             _ => return None,
         };
         let local = !sources.is_empty() && !sources.iter().any(|s| filemar_core::remote::is_remote(s));
@@ -154,6 +159,19 @@ impl JobSpec {
             }
             JobSpec::Rsync { pair, program, style } => {
                 Job::spawn("rsync", move |c, p| crate::sync::job::run(platform, &program, &pair, style, c, p))
+            }
+            JobSpec::Compare { files, result } => {
+                let identity = ctx.files;
+                Job::spawn(tr_mark!("cmd.compare_files"), move |c, p| {
+                    let compared = filemar_core::compare_files::compare(&files, identity.as_ref(), c, p);
+                    let outcome = file_ops::OpOutcome {
+                        errors: compared.errors.clone(),
+                        cancelled: compared.cancelled,
+                        ..Default::default()
+                    };
+                    let _ = result.set(compared);
+                    file_ops::JobResult { outcome, undo: None }
+                })
             }
         }
     }
@@ -225,6 +243,19 @@ impl JobSpec {
                 };
                 (tf!("cloud.syncing", title), tf!("cloud.synced", title), tf!("ops.from_to", from, to), folders)
             }
+            JobSpec::Compare { files, .. } => {
+                let (running, done) = match &files[..] {
+                    [a, b] => {
+                        let (a, b) = (file_name(a), file_name(b));
+                        (tf!("compare.comparing_two", a, b), tf!("compare.compared_two", a, b))
+                    }
+                    _ => {
+                        let n = files.len();
+                        (tf!("compare.comparing_files", n), tf!("compare.compared_files", n))
+                    }
+                };
+                (running, done, detail(files, None), Vec::new())
+            }
         };
         let mut unique: Vec<PathBuf> = Vec::with_capacity(folders.len());
         for folder in folders {
@@ -243,8 +274,13 @@ impl JobSpec {
             JobSpec::Compress { .. } => Icon::Pack,
             JobSpec::Extract { .. } => Icon::Unpack,
             JobSpec::Links { .. } => Icon::Other,
+            JobSpec::Compare { .. } => Icon::Compare,
         };
-        TaskText { running, done, detail, icon, kind: self.kind(), folders: unique }
+        let compare = match self {
+            JobSpec::Compare { result, .. } => Some(result.clone()),
+            _ => None,
+        };
+        TaskText { running, done, detail, icon, kind: self.kind(), folders: unique, compare }
     }
 }
 

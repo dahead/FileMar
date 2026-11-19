@@ -96,6 +96,7 @@ impl Render for Root {
                 root = root.children(self.chips_bar(p, window, cx));
             }
             root = root.children(self.compare_bar(p, window, cx));
+            root = root.children(self.compare_result_bar(p, cx));
         }
         let mut row = div().flex().flex_row().flex_1().min_h_0();
         if bars && show_sidebar {

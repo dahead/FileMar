@@ -160,6 +160,16 @@ fn cell_text(
             list.buf.clear();
             list.buf.extend(text);
         }
+        Column::Hash => {
+            let mut text = std::mem::take(&mut list.buf);
+            list.compared_hash(item as usize, &mut text);
+            list.buf = text;
+        }
+        Column::Checksum => {
+            let mut text = std::mem::take(&mut list.buf);
+            list.compared_checksum(item as usize, &mut text);
+            list.buf = text;
+        }
         Column::Name | Column::Status | Column::Tags => buf.clear(),
     }
     false

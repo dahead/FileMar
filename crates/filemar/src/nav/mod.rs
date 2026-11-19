@@ -62,6 +62,8 @@ pub fn address_text(folder: &Path, typed: bool) -> std::borrow::Cow<'_, str> {
         filemar_core::i18n::t(filemar_platform::current().capabilities().trash_name).into()
     } else if !typed && virtual_folder::is_jobs(folder) {
         filemar_core::i18n::t("jobs.title").into()
+    } else if let Some(id) = virtual_folder::compare_job(folder).filter(|_| !typed) {
+        filemar_core::tf!("compare.tab_title", id).into()
     } else {
         folder.to_string_lossy()
     }

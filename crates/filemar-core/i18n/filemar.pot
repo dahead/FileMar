@@ -369,6 +369,9 @@ msgstr ""
 msgid "cmd.compare_content"
 msgstr ""
 
+msgid "cmd.compare_files"
+msgstr ""
+
 msgid "cmd.compare_ignore_hour"
 msgstr ""
 
@@ -1145,6 +1148,105 @@ msgid "common.yellow"
 msgstr ""
 
 msgid "common.yesterday"
+msgstr ""
+
+msgid "compare.checksum_column"
+msgstr ""
+
+msgid "compare.checksum_failed"
+msgstr ""
+
+msgid "compare.checksums_progress"
+msgstr ""
+
+msgid "compare.checksums_tip"
+msgstr ""
+
+msgid "compare.compare_button"
+msgstr ""
+
+msgid "compare.compared_files"
+msgstr ""
+
+msgid "compare.compared_two"
+msgstr ""
+
+msgid "compare.comparing_files"
+msgstr ""
+
+msgid "compare.comparing_two"
+msgstr ""
+
+msgid "compare.compute_checksums"
+msgstr ""
+
+msgid "compare.copied"
+msgstr ""
+
+msgid "compare.copy_tip"
+msgstr ""
+
+msgid "compare.details"
+msgstr ""
+
+msgid "compare.details_tip"
+msgstr ""
+
+msgid "compare.different_from_byte"
+msgstr ""
+
+msgid "compare.different_sizes"
+msgstr ""
+
+msgid "compare.export"
+msgstr ""
+
+msgid "compare.export_failed"
+msgstr ""
+
+msgid "compare.export_name"
+msgstr ""
+
+msgid "compare.export_tip"
+msgstr ""
+
+msgid "compare.exported"
+msgstr ""
+
+msgid "compare.group_title"
+msgstr ""
+
+msgid "compare.hash_column"
+msgstr ""
+
+msgid "compare.identical"
+msgstr ""
+
+msgid "compare.n_duplicate_groups"
+msgid_plural "compare.n_duplicate_groups"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "compare.n_files"
+msgid_plural "compare.n_files"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "compare.n_unique"
+msgid_plural "compare.n_unique"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "compare.result_gone"
+msgstr ""
+
+msgid "compare.summary"
+msgstr ""
+
+msgid "compare.tab_title"
+msgstr ""
+
+msgid "compare.unique_files"
 msgstr ""
 
 msgid "connect.accept_and_connect"
@@ -2193,6 +2295,9 @@ msgid "palette.tab"
 msgstr ""
 
 msgid "palette.type_command_e_g"
+msgstr ""
+
+msgid "palette.words_compare_files"
 msgstr ""
 
 msgid "platform.already_exists_move_away"

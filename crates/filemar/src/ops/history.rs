@@ -35,6 +35,8 @@ pub struct JobRecord {
     pub bytes: u64,
     /// Its errors as "path: message" lines.
     pub errors_text: String,
+    /// A comparison's result ("Details…" shows it).
+    pub compare: Option<crate::compared::SharedResult>,
 }
 
 impl JobRecord {
@@ -56,6 +58,7 @@ impl JobRecord {
             took: task.elapsed(),
             bytes: task.snapshot.done_bytes,
             errors_text: task.errors_text.clone(),
+            compare: task.compare_result().and(task.compare.clone()),
         }
     }
 

@@ -1,0 +1,76 @@
+//! "Compare files" (Tools menu, context menu, palette): two or more selected files are compared at once (three or
+//! more with each other, finding duplicate groups); one selected file is compared with the one file selected in the
+//! other half of a split view, else with a file the system's file dialog asks for. Every comparison is a job of
+//! the operations (card, jobs view, queue per drive); "Details…" shows its result as a tab (`::Compare:<id>`) of
+//! this window, an open one brought to the front.
+
+use super::Root;
+use crate::ops::{self, JobSpec};
+use filemar_core::file_ops::{ConflictPolicy, Resolution};
+use filemar_core::i18n::t;
+use gpui::{App, Context, PathPromptOptions, Window};
+use std::path::PathBuf;
+
+/// "Details…" of comparison `id`: its result as a tab of `window`.
+pub fn show_compare_result(id: u64, window: &mut Window, cx: &mut App) {
+    if let Some(root) = window.root::<Root>().flatten() {
+        root.update(cx, |root, cx| root.open_compare_result(id, window, cx));
+    }
+}
+
+impl Root {
+    /// Starts comparing the selection of the active list (see the module).
+    pub(super) fn compare_files(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(list) = self.active_list() else { return };
+        let list = list.read(cx);
+        if !list.can_compare_files() {
+            return;
+        }
+        let files = list.selected_paths();
+        if files.len() > 1 {
+            return self.start_compare(files, cx);
+        }
+        let Some(first) = files.into_iter().next() else { return };
+        if let Some(second) = self.other_half_file(cx) {
+            return self.start_compare(vec![first, second], cx);
+        }
+        let prompt = Some(t("compare.compare_button").into());
+        let chosen =
+            cx.prompt_for_paths(PathPromptOptions { files: true, directories: false, multiple: false, prompt });
+        cx.spawn_in(window, async move |root, cx| {
+            let Ok(Ok(Some(paths))) = chosen.await else { return };
+            let Some(second) = paths.into_iter().next() else { return };
+            let _ = root.update(cx, |root, cx| root.start_compare(vec![first, second], cx));
+        })
+        .detach();
+    }
+
+    /// The one file selected in the other half of the split view, if it can be compared.
+    fn other_half_file(&self, cx: &App) -> Option<PathBuf> {
+        let other = self.tabs.active_partner()?;
+        let list = self.tabs.tabs[other].list.as_ref()?.read(cx);
+        (list.selected_count() == 1 && list.can_compare_files())
+            .then(|| list.selected_paths())
+            .and_then(|mut p| p.pop())
+    }
+
+    fn start_compare(&mut self, files: Vec<PathBuf>, cx: &mut Context<Self>) {
+        let spec = JobSpec::Compare { files, result: Default::default() };
+        // A comparison has no conflicts to decide.
+        ops::start_job(spec, ConflictPolicy::Fixed(Resolution::Skip), &self.id, cx);
+    }
+
+    /// Shows the result of comparison `id`: the tab that shows it, else a new one next to the current tab.
+    pub fn open_compare_result(&mut self, id: u64, window: &mut Window, cx: &mut Context<Self>) {
+        let path = filemar_core::virtual_folder::compare_path(id);
+        let index = match self.tabs.tabs.iter().position(|t| t.path == path && !t.terms.shell_tab) {
+            Some(index) => index,
+            None => {
+                let group = self.tabs.active_tab().group.clone();
+                self.tabs.open(path, None, group, true)
+            }
+        };
+        self.activate_tab(index, window, cx);
+        cx.notify();
+    }
+}
