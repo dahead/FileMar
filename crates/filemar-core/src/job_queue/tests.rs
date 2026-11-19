@@ -10,28 +10,33 @@ fn key(path: &str) -> String {
     drive_key(Path::new(path), &mounts(), CASE)
 }
 
+/// The drive key of the mount point `path` as this system writes it (`\mnt\usb` on Windows).
+fn k(path: &str) -> String {
+    CASE.path_key(Path::new(path))
+}
+
 fn d(keys: &[&str]) -> Vec<String> {
     keys.iter().map(|k| (*k).to_owned()).collect()
 }
 
 #[test]
 fn drive_key_takes_the_longest_mount_point() {
-    assert_eq!(key("/mnt/usb/photos/a.jpg"), "/mnt/usb");
+    assert_eq!(key("/mnt/usb/photos/a.jpg"), k("/mnt/usb"));
 }
 
 #[test]
 fn drive_key_of_a_path_under_the_root_mount_is_the_root() {
-    assert_eq!(key("/var/tmp"), "/");
+    assert_eq!(key("/var/tmp"), k("/"));
 }
 
 #[test]
 fn drive_key_without_a_known_mount_is_the_root() {
-    assert_eq!(drive_key(Path::new("/data/x"), &[], CASE), "/");
+    assert_eq!(drive_key(Path::new("/data/x"), &[], CASE), k("/"));
 }
 
 #[test]
 fn drive_key_does_not_match_a_mount_point_by_name_prefix() {
-    assert_eq!(key("/mnt/usb2/x"), "/");
+    assert_eq!(key("/mnt/usb2/x"), k("/"));
 }
 
 #[test]
@@ -42,13 +47,14 @@ fn drive_key_of_a_server_path_is_the_server() {
 #[test]
 fn drive_key_ignores_case_where_paths_do() {
     let mounts = vec![PathBuf::from("/Media/Disk")];
-    assert_eq!(drive_key(Path::new("/media/disk/a"), &mounts, PathCase::Insensitive), "/media/disk");
+    let want = PathCase::Insensitive.path_key(Path::new("/media/disk"));
+    assert_eq!(drive_key(Path::new("/media/disk/a"), &mounts, PathCase::Insensitive), want);
 }
 
 #[test]
 fn drives_lists_each_drive_once_in_order() {
     let paths = [Path::new("/home/a"), Path::new("/mnt/usb/b"), Path::new("/home/c")];
-    assert_eq!(drives(paths, &mounts(), CASE), d(&["/home", "/mnt/usb"]));
+    assert_eq!(drives(paths, &mounts(), CASE), vec![k("/home"), k("/mnt/usb")]);
 }
 
 #[test]
