@@ -68,17 +68,13 @@ fn paint(p: &mut Pen, page: Page) {
             }
             p.line((-3.0, 3.0), (3.0, 3.0));
         }
-        Page::Updates => {
-            // A circular arrow.
-            let arc: Vec<(f32, f32)> = (0..=18)
-                .map(|i| {
-                    let a = -TAU / 6.0 + i as f32 * TAU * 0.8 / 18.0;
-                    (a.cos() * 6.0, a.sin() * 6.0)
-                })
-                .collect();
-            p.polyline(&arc);
-            let (ex, ey) = ((-TAU / 6.0).cos() * 6.0, (-TAU / 6.0).sin() * 6.0);
-            p.polyline(&[(ex - 3.5, ey - 0.5), (ex, ey), (ex + 0.5, ey + 3.5)]);
+        Page::Backup => {
+            // A tray with one arrow going in and one coming out.
+            p.polyline(&[(-7.0, 1.0), (-7.0, 6.0), (7.0, 6.0), (7.0, 1.0)]);
+            p.line((-3.0, -7.0), (-3.0, 2.5));
+            p.polyline(&[(-5.5, 0.0), (-3.0, 2.5), (-0.5, 0.0)]);
+            p.line((3.0, 2.5), (3.0, -7.0));
+            p.polyline(&[(0.5, -4.5), (3.0, -7.0), (5.5, -4.5)]);
         }
         Page::About => {
             p.circle(0.0, 0.0, 7.0);

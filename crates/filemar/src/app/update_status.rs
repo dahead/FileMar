@@ -1,5 +1,5 @@
 //! The update's entry in the status bar: shown only while an update is available, downloading or ready; a click
-//! opens the updates page of the settings.
+//! opens the about page of the settings, which shows the update.
 
 use super::Root;
 use crate::prefs::Page;
@@ -35,7 +35,7 @@ impl Root {
             .cursor_pointer()
             .hover(|s| s.underline())
             .tooltip(Tooltip::text(t("update.show_update_settings")))
-            .on_click(cx.listener(|root, _, window, cx| root.open_settings(Page::Updates, window, cx)))
+            .on_click(cx.listener(|root, _, window, cx| root.open_settings(Page::About, window, cx)))
             .child(text);
         Some(entry.into_any_element())
     }

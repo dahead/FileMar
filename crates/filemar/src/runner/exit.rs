@@ -170,7 +170,7 @@ fn restart_elevated_now(cx: &mut App) {
 }
 
 /// Puts the downloaded update in place of the program, starts it (it waits for this process to quit, then restores
-/// the saved windows and tabs) and quits. On failure the old program stays and the updates page says why. Runs
+/// the saved windows and tabs) and quits. On failure the old program stays and the settings' about page says why. Runs
 /// deferred like [`restart_elevated`].
 pub fn install_update(cx: &mut App) {
     cx.defer(install_update_now);
@@ -210,7 +210,7 @@ static INSTALLING: AtomicBool = AtomicBool::new(false);
 const START_WAIT: Duration = Duration::from_secs(15);
 
 /// Quits once the new program confirms that it runs. When it ends first (a library it needs is missing, it fails
-/// at once) or stays silent, the update is rolled back and this process stays, with the reason on the updates page.
+/// at once) or stays silent, the update is rolled back and this process stays, with the reason on the settings' about page.
 /// The waiting (file checks) runs on a worker thread.
 fn await_start(mut child: std::process::Child, exe: PathBuf, new_exe: PathBuf, cx: &mut App) {
     use filemar_core::update;

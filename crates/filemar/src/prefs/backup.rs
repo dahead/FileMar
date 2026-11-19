@@ -1,7 +1,7 @@
-//! "Back up settings" (about page): export the settings to a file and replace them with an exported file. The file
-//! is chosen in the system's file dialog (which itself asks before overwriting an existing file); reading and writing
-//! run on a worker and the result shows below the buttons. The current settings are replaced only after a question,
-//! and a copy of them is kept next to `settings.toml`.
+//! The "Import & export" settings page: export the settings to a file and replace them with an exported file, and
+//! open the settings folder. The file is chosen in the system's file dialog (which itself asks before overwriting an
+//! existing file); reading and writing run on a worker and the result shows below the buttons. The current settings
+//! are replaced only after a question, and a copy of them is kept next to `settings.toml`.
 
 use super::rows::Rows;
 use super::{Msg, SettingsDialog};
@@ -12,6 +12,7 @@ use crate::widgets::{button, primary_button};
 use filemar_core::i18n::t;
 use filemar_core::settings::Settings;
 use filemar_core::tf;
+use filemar_platform::ParentWindow;
 use futures::channel::mpsc::UnboundedSender;
 use gpui::{
     BorrowAppContext as _, Context, ParentElement as _, PathPromptOptions, StatefulInteractiveElement as _,
@@ -211,4 +212,26 @@ fn send(tx: &UnboundedSender<Msg>, done: Done) {
 
 fn dialog_failed(e: impl std::fmt::Display) -> Done {
     Done::Failed(tf!("prefs.file_dialog_could_not", e))
+}
+
+/// Where the settings live, with a button that opens the folder.
+pub fn folder_rows(r: &mut Rows, cx: &mut Context<SettingsDialog>) {
+    let p = r.p;
+    let shared = Shared::get(cx);
+    let (platform, config_dir) = (shared.platform, shared.config_dir.clone());
+    r.section(t("prefs.settings_folder"));
+    let folder = config_dir.to_string_lossy().into_owned();
+    let label = t("prefs.open_settings_folder");
+    if r.visible(&[label, &folder]) {
+        let open = button("open-config", label, p).on_click(move |_, _, _| {
+            let dir = config_dir.clone();
+            // Opening may start another program: keep it off the UI thread.
+            crate::dialogs::spawn_worker("open-config", move || {
+                if let Err(e) = platform.open(&dir, ParentWindow(0)) {
+                    crate::notice::error(tf!("common.cannot_open", dir.display(), e));
+                }
+            });
+        });
+        r.setting(&folder, "", open);
+    }
 }

@@ -2957,9 +2957,6 @@ msgstr "Update now"
 msgid "prefs.update_sources"
 msgstr "Update sources"
 
-msgid "prefs.updates"
-msgstr "Updates"
-
 msgid "prefs.use_here_instead"
 msgstr "Use it here instead"
 

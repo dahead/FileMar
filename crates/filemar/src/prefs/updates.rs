@@ -1,5 +1,5 @@
-//! Updates page: automatic checks, the state of the update (check, download with progress, restart) and extra
-//! update sources. The work runs in the self-update (`crate::update`); this page shows it through an
+//! The updates on the about page: automatic checks, the state of the update (check, download with progress,
+//! restart) and extra update sources. The work runs in the self-update (`crate::update`); the page shows it through an
 //! [`UpdateHost`] (`app/update_host.rs`) and starts the next step.
 
 use super::SettingsDialog;
@@ -48,7 +48,7 @@ pub struct UpdateState {
     pub checked_at: Option<String>,
 }
 
-/// What the updates page needs from the self-update. The host refreshes the windows when its state changes
+/// What the about page's updates need from the self-update. The host refreshes the windows when its state changes
 /// (download progress), so the page follows.
 pub trait UpdateHost {
     fn state(&self, cx: &App) -> UpdateState;

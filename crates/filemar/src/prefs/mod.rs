@@ -1,6 +1,6 @@
 //! The settings window (Tools → Settings, Ctrl+,): pages on the left, a search box across all pages, changes take
 //! effect at once (no OK/Cancel – every setting shows its state and can be switched back). F1 opens it on the
-//! keyboard shortcuts page, Help → About on the about page. A modal dialog of the window; changes
+//! keyboard shortcuts page, Help → About and Help → Check for updates on the about page. A modal dialog of the window; changes
 //! go through the [`Shared`] global, so every window (theme, language, keymap) follows at once.
 
 mod about;
@@ -57,7 +57,9 @@ pub enum Page {
     Shortcuts,
     Groups,
     Commands,
-    Updates,
+    /// Exporting and importing the settings, the settings folder.
+    Backup,
+    /// Version, platform, renderer and the updates.
     About,
 }
 
@@ -76,7 +78,7 @@ impl Page {
         Page::Shell,
         Page::Commands,
         Page::Shortcuts,
-        Page::Updates,
+        Page::Backup,
         Page::About,
     ];
 
@@ -95,7 +97,7 @@ impl Page {
             Page::Groups => tr_mark!("prefs.tab_groups"),
             Page::Commands => tr_mark!("common.custom_commands"),
             Page::Shortcuts => tr_mark!("common.keyboard_shortcuts"),
-            Page::Updates => tr_mark!("prefs.updates"),
+            Page::Backup => tr_mark!("prefs.import_export"),
             Page::About => tr_mark!("common.about_filemar"),
         })
     }

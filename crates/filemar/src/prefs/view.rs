@@ -200,16 +200,19 @@ impl SettingsDialog {
             }
             Page::Windows => pages::windows(r, s, cx),
             Page::Shortcuts => shortcuts::rows(self, r, s, window, cx),
-            Page::Updates => updates::rows(r, s, self.update_host.clone(), self, window, cx),
             Page::Commands => custom::rows(self, r, s, window, cx),
             Page::Groups => {
                 let host = self.group_host.clone();
                 self.groups.rows(r, host, window, cx);
             }
-            Page::About => {
-                about::rows(r, &self.renderer, cx);
+            Page::Backup => {
                 let tx = self.tx.clone();
                 self.backup.rows(r, s, tx, cx);
+                super::backup::folder_rows(r, cx);
+            }
+            Page::About => {
+                about::rows(r, &self.renderer, cx);
+                updates::rows(r, s, self.update_host.clone(), self, window, cx);
             }
         }
     }

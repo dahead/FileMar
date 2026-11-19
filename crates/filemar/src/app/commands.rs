@@ -168,7 +168,7 @@ impl Root {
             Cmd::About => self.open_settings(Page::About, window, cx),
             Cmd::CheckForUpdates => {
                 Shared::get(cx).update.check_now();
-                self.open_settings(Page::Updates, window, cx);
+                self.open_settings(Page::About, window, cx);
             }
             // The selected items; the shown folder while nothing is selected.
             Cmd::Properties => {

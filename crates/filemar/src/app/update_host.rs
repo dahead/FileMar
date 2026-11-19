@@ -1,4 +1,4 @@
-//! The real [`UpdateHost`] of the settings' updates page: the process-wide self-update in `Shared::update`.
+//! The real [`UpdateHost`] of the settings' about page: the process-wide self-update in `Shared::update`.
 
 use crate::prefs::updates::{UpdateHost, UpdatePhase, UpdateState};
 use crate::shared::Shared;

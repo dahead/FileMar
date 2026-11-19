@@ -56,7 +56,7 @@ const PAGES: [(Page, &str); 12] = [
     (Page::Shortcuts, "settings: Shortcuts"),
     (Page::Groups, "settings: Tab groups"),
     (Page::Commands, "settings: Commands"),
-    (Page::Updates, "settings: Updates"),
+    (Page::Backup, "settings: Import and export"),
     (Page::About, "settings: About"),
 ];
 
