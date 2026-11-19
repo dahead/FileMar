@@ -284,16 +284,15 @@ automatic Linux builds and the line-limit test.
   selection without the actions (user decision 2026-11-19).
 - [ ] Errors, bugs and memory leaks, the rest of the review of 2026-11-19 (every high and medium finding is fixed; the
   self-test runs in rounds with `FILEMAR_BENCH_ROUNDS=<n>` and checks that own memory and the number of file lists stay
-  flat). Open are 22 low findings, edge cases each: server paths with `\` on Windows and case-only renames on
+  flat). Open are 20 low findings, edge cases each: server paths with `\` on Windows and case-only renames on
   case-insensitive servers, a 7z extract that decodes on after cancel, the Windows update marker race, extracting below
-  a link already on disk, quick look of server files on Windows, compare view checksums (run id, cancel, completeness
-  check), a list unloaded for the memory budget stashed empty, cached tag views restored with the other view's data, a
-  closed window's tasks and undo entries, `exit_when_done` with held jobs, the jobs view copying error texts per render,
-  same-named virtual files of one Windows drop, the Wayland clipboard read without a time limit, the server preview
-  cache never trimmed, `known_hosts` read errors shown as an unknown host key, a remembered server's connect navigating
-  whatever tab is active, a tab drag's hover gap left in another process, update files of another running process
-  deleted at start, update source threads abandoned on a dead share, permission check boxes racing, and compare tabs
-  dropped when dragged to another window.
+  a link already on disk, quick look of server files on Windows, a list unloaded for the memory budget stashed empty,
+  cached tag views restored with the other view's data, a closed window's tasks and undo entries, `exit_when_done` with
+  held jobs, same-named virtual files of one Windows drop, the Wayland clipboard read without a time limit, the server
+  preview cache never trimmed, `known_hosts` read errors shown as an unknown host key, a remembered server's connect
+  navigating whatever tab is active, a tab drag's hover gap left in another process, update files of another running
+  process deleted at start, update source threads abandoned on a dead share, permission check boxes racing, and compare
+  tabs dropped when dragged to another window.
 - [ ] Blu-ray / DVD: optical drives (`LocationKind::OpticalDrive`, navigation pane and This PC) get a disc icon and
   "Play with mpv" / "Play with VLC" in their context menu, which starts the program on the drive
   (`mpv bd:// --bluray-device=<drive>`, `vlc bluray:///<drive>`; video DVDs via `dvd://`); only installed players are

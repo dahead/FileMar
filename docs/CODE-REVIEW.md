@@ -99,18 +99,13 @@ Low:
   The last window merged into another process while a job is held, paused or waiting for a conflict decision: the
   process lives on without window or tray, the job never ends. Fix: in the no-window path treat those as blocking and
   hand them to a window, or cancel / ask.
-- L11 the jobs view copies the error text of every record on every render (`jobs/row.rs:184`).
-  About 5 renders a second while jobs run, each copies `title + errors_text` (can be megabytes) per record with
-  errors. Fix: store the copy text once as a `SharedString` in `JobRecord`.
+- L11 (`345fb07`) the jobs view copied the error text of every record on every render (`jobs/row.rs:184`); Copy
+  builds it on the click.
 - L12 (`06f279f`) the Sort button's wheel cycle sticks at the disabled "Compare" (`app/tool_cycle.rs:34`).
 - L13 (`06f279f`) Quick Jump to a folder does nothing in a shell or jobs tab (`app/palette.rs:374`).
 - L14 (`c092d30`) the compare content cache stayed after comparing was off (`app/compare.rs:34`).
-- L15 compare view checksums: no run id, not cancelled on leaving, O(n²) completeness check
-  (`list/compare_view.rs:240`).
-  `Async::Checksum` has no run id (SHA-256 values shown as MD5 after switching mid-run); the thread is cancelled only
-  by `stop_checksums`, never on leaving the view or closing the tab; `checksums.iter().all(Option::is_some)` per
-  arriving checksum is O(n²) on the UI thread (`:247`, `:254`). Fix: run counter in the message, cancel in
-  `show_folder` and on release, count the remaining ones.
+- L15 (`345fb07`) compare view checksums: no run id, not cancelled on leaving, O(n²) completeness check
+  (`list/compare_view.rs:240`); self-test `comparefiles`.
 - L16 a list unloaded for the memory budget is stashed with an empty listing (`list/nav.rs:60`).
   `forget_unloaded()` runs before `stash()`, so a list unloaded for the budget (`list/budget.rs:372`) is stashed
   empty: Back shows a blank list read without streaming, selection and scroll lost. Fix: skip `stash` when the list
