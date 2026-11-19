@@ -42,8 +42,8 @@ pub(super) enum Async {
     Tags(super::tags::TagRead),
     /// The local copy (first) of an opened server file (second) was saved with changes.
     RemoteEdited(PathBuf, PathBuf),
-    /// A checksum of file `.1` of the compare view `.0`.
-    Checksum(PathBuf, usize, String),
+    /// A checksum of file `.1` from the compare view's checksum computation `.0`.
+    Checksum(u64, usize, String),
 }
 
 impl FileList {
@@ -128,7 +128,7 @@ impl FileList {
             Async::Media(key, read) => self.set_media(key, read),
             Async::Scape(generation, tree) => self.set_scape_tree(generation, tree),
             Async::Tags(read) => self.receive_tags(read, cx),
-            Async::Checksum(folder, i, value) => self.set_checksum(&folder, i, value),
+            Async::Checksum(run, i, value) => self.set_checksum(run, i, value),
         }
     }
 

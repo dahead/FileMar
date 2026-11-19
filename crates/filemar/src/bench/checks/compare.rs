@@ -1,0 +1,115 @@
+//! `FILEMAR_BENCH_ONLY=comparefiles`: "Compare files" – three selected files (two equal) become one job whose result
+//! has one duplicate group; "Details…" shows it as a tab, checksums are computed there (a second computation started
+//! at once wins, none of the first one's values stay), and a folder opened in that tab and Back bring the result and
+//! its checksums back from the folder cache. Test folder `<temp>/filemar-comparetest`.
+
+use super::super::check::{Env, StepFn, act, loaded, wait_until};
+use super::fs_util;
+use crate::commands::Cmd;
+use crate::ops::Operations;
+use filemar_core::hash::HashAlgorithm;
+use std::fs;
+use std::path::PathBuf;
+use std::time::Duration;
+
+#[derive(Default)]
+pub struct State {
+    root: PathBuf,
+    /// The jobs there were before the comparison (its job is a newer one).
+    before: u64,
+    /// The comparison's job.
+    job: u64,
+}
+
+/// The newest comparison job with a result, newer than `before`: (its id, its duplicate groups' sizes).
+fn compared(e: &Env, before: u64) -> Option<(u64, Vec<usize>)> {
+    e.read(|_, cx| {
+        let ops = Operations::get(cx);
+        let task = ops.tasks.iter().filter(|t| t.id > before).find(|t| t.compare_result().is_some())?;
+        let groups = task.compare_result()?.groups.iter().map(|g| g.files.len()).collect();
+        Some((task.id, groups))
+    })
+}
+
+/// The shown compare view's text (with its checksums), and whether checksums are still computed.
+fn view(e: &Env) -> (Option<String>, bool) {
+    e.read(|r, cx| {
+        let Some(list) = r.active_list() else { return (None, false) };
+        let list = list.read(cx);
+        (list.compare_text(), list.checksum_progress().is_some())
+    })
+}
+
+fn checksums(e: &mut Env, algorithm: HashAlgorithm) {
+    e.root(|r, _, cx| {
+        if let Some(list) = r.active_list() {
+            list.update(cx, |l, cx| l.compute_checksums(algorithm, cx));
+        }
+    });
+}
+
+/// How many lines of `text` carry a checksum of `algorithm`.
+fn count(text: &str, algorithm: HashAlgorithm) -> usize {
+    let mark = format!("  {} ", algorithm.name());
+    text.lines().filter(|l| l.contains(&mark)).count()
+}
+
+pub fn steps() -> Vec<StepFn<State>> {
+    vec![
+        act(|s: &mut State, e| {
+            s.root = fs_util::fresh_root("comparetest");
+            for (name, text) in [("a.txt", "same"), ("b.txt", "same"), ("c.txt", "other")] {
+                let _ = fs::write(s.root.join(name), text);
+            }
+            s.before = e.read(|_, cx| Operations::get(cx).tasks.iter().map(|t| t.id).max().unwrap_or(0));
+            e.sort_by_name();
+            e.open_tab(s.root.clone());
+        }),
+        loaded(),
+        act(|_: &mut State, e| {
+            e.select(&["a.txt", "b.txt", "c.txt"]);
+            e.run(Cmd::CompareFiles);
+        }),
+        wait_until(Duration::from_secs(10), |s: &mut State, e| compared(e, s.before).is_some()),
+        act(|s: &mut State, e| {
+            let found = compared(e, s.before);
+            let ok = found.as_ref().is_some_and(|(_, groups)| groups == &[2]);
+            e.check("Three files, two equal: one duplicate group of two", ok, format!("{found:?}"));
+            s.job = found.map_or(0, |(id, _)| id);
+            e.open_tab(filemar_core::virtual_folder::compare_path(s.job));
+        }),
+        loaded(),
+        act(|_: &mut State, e| {
+            let (shown, ..) = e.list_names();
+            e.check("The result tab lists the compared files", shown.len() == 3, format!("{shown:?}"));
+            // The second computation replaces the first at once: none of the first one's values may arrive.
+            checksums(e, HashAlgorithm::Sha256);
+            checksums(e, HashAlgorithm::Md5);
+        }),
+        wait_until(Duration::from_secs(10), |_: &mut State, e| !view(e).1),
+        act(|s: &mut State, e| {
+            let text = view(e).0.unwrap_or_default();
+            let (md5, sha) = (count(&text, HashAlgorithm::Md5), count(&text, HashAlgorithm::Sha256));
+            e.check("The newer checksum computation wins", md5 == 3 && sha == 0, format!("MD5 {md5}, SHA-256 {sha}"));
+            let root = s.root.clone();
+            e.root(|r, _, cx| {
+                if let Some(list) = r.active_list() {
+                    list.update(cx, |l, cx| l.navigate(root, cx));
+                }
+            });
+        }),
+        loaded(),
+        act(|_: &mut State, e| {
+            let (text, _) = view(e);
+            e.check("A list that left the compare view shows no result", text.is_none(), format!("{text:?}"));
+            e.run(Cmd::Back);
+        }),
+        loaded(),
+        act(|s: &mut State, e| {
+            let text = view(e).0.unwrap_or_default();
+            let md5 = count(&text, HashAlgorithm::Md5);
+            e.check("Back shows the result with its checksums again", md5 == 3, format!("MD5 {md5}"));
+            fs_util::remove_tree(&s.root);
+        }),
+    ]
+}

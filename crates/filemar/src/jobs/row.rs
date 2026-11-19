@@ -13,7 +13,7 @@ use crate::widgets::selectable::Selectable;
 use filemar_core::i18n::t;
 use gpui::{
     AnyElement, App, BorrowAppContext as _, ClipboardItem, Div, Entity, InteractiveElement as _, IntoElement,
-    MouseButton, ParentElement as _, SharedString, Stateful, StatefulInteractiveElement as _, Styled as _, div,
+    MouseButton, ParentElement as _, Stateful, StatefulInteractiveElement as _, Styled as _, div,
     prelude::FluentBuilder as _, px,
 };
 
@@ -187,10 +187,16 @@ pub fn record_row(record: &JobRecord, ctx: &RowCtx) -> AnyElement {
         }
     }
     if !record.errors_text.is_empty() {
-        let text: SharedString = format!("{}\n{}", record.title, record.errors_text).into();
+        // The text (can be megabytes) is put together on the click, not copied into the link on every render.
         let copy = look::link(("job-copy-errors", id), t("common.copy"), p)
             .tooltip(Tooltip::text(t("ops.copy_errors_clipboard")))
-            .on_click(move |_, _, cx| cx.write_to_clipboard(ClipboardItem::new_string(text.to_string())));
+            .on_click(move |_, _, cx| {
+                let history = &Operations::get(cx).history;
+                let text = history.iter().find(|r| r.id == id).map(|r| format!("{}\n{}", r.title, r.errors_text));
+                if let Some(text) = text {
+                    cx.write_to_clipboard(ClipboardItem::new_string(text));
+                }
+            });
         line = line.child("·").child(copy);
     }
     let header = look::header(look::icon_cell(icon, color), title(id, &record.title, &record.detail, p), line);

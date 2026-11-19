@@ -1,6 +1,7 @@
 //! The functional self-tests (`FILEMAR_BENCH_ONLY=<name>`), in the order of `super::scenarios::NAMES`. Each
 //! constructor gets whether its test is the last one selected (only then may "windows" and "exit" end the process).
 
+mod compare;
 mod exit;
 mod fileops;
 mod fileops_engine;
@@ -45,6 +46,7 @@ pub static ALL: &[MakeCheck] = &[
     |_| Script::boxed("Reloads", reload::State::default(), reload::steps()),
     |_| Script::boxed("File tags", tags::State::default(), tags::steps()),
     |_| Script::boxed("Job queue", queue::State::default(), queue::steps()),
+    |_| Script::boxed("Compare files", compare::State::default(), compare::steps()),
     |ends| Script::boxed("Windows", windows::State::new(ends), windows::steps()),
     |ends| Script::boxed("Exit", exit::State::new(ends), exit::steps()),
 ];

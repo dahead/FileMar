@@ -18,7 +18,10 @@ use filemar_core::settings::{Column, ViewMode};
 use gpui::Context;
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+
+/// Numbers every checksum computation of the process, so a value of an earlier one is never taken for a newer one.
+static RUNS: AtomicU64 = AtomicU64::new(0);
 
 /// What the list keeps of the shown result.
 #[derive(Default)]
@@ -27,7 +30,23 @@ pub(super) struct Compared {
     /// Computed checksums by file index, their algorithm, and the running computation.
     checksums: Vec<Option<String>>,
     algorithm: Option<HashAlgorithm>,
-    running: Option<(Control, Arc<AtomicUsize>)>,
+    running: Option<Running>,
+}
+
+/// A checksum computation on its worker; it stops when this goes (the view left, the tab closed, a new run).
+struct Running {
+    run: u64,
+    control: Control,
+    /// Done so far (counted by the worker, for the progress).
+    done: Arc<AtomicUsize>,
+    /// Values not arrived yet: at 0 the computation is over.
+    left: usize,
+}
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        self.control.cancel();
+    }
 }
 
 /// The look of every compare view: details grouped by duplicate group, sorted by name, with the hash.
@@ -115,8 +134,8 @@ impl FileList {
 
     /// While checksums are computed: how many are done of how many.
     pub fn checksum_progress(&self) -> Option<(usize, usize)> {
-        let (_, done) = self.compared.running.as_ref()?;
-        Some((done.load(Ordering::Relaxed), self.compared.checksums.len()))
+        let running = self.compared.running.as_ref()?;
+        Some((running.done.load(Ordering::Relaxed), self.compared.checksums.len()))
     }
 
     /// The result as plain text (Copy, "Export as .txt…"), with the computed checksums.
@@ -134,9 +153,11 @@ impl FileList {
         self.compared.checksums = vec![None; paths.len()];
         self.compared.algorithm = Some(algorithm);
         let (control, done) = (Control::new(), Arc::new(AtomicUsize::new(0)));
-        self.compared.running = Some((control.clone(), done.clone()));
-        let (send, folder) = (self.sender(), self.folder.clone());
-        let _ = std::thread::Builder::new().name("checksums".into()).spawn(move || {
+        let run = RUNS.fetch_add(1, Ordering::Relaxed) + 1;
+        let left = paths.len();
+        self.compared.running = Some(Running { run, control: control.clone(), done: done.clone(), left });
+        let send = self.sender();
+        let spawned = std::thread::Builder::new().name("checksums".into()).spawn(move || {
             for (i, path) in paths.iter().enumerate() {
                 let value = filemar_core::hash::file_hash(path, algorithm, &control, &mut |_| {});
                 if control.is_cancelled() {
@@ -144,21 +165,24 @@ impl FileList {
                 }
                 done.fetch_add(1, Ordering::Relaxed);
                 let value = value.unwrap_or_else(|e| filemar_core::tf!("compare.checksum_failed", e));
-                send(Async::Checksum(folder.clone(), i, value));
+                send(Async::Checksum(run, i, value));
             }
         });
+        if spawned.is_err() {
+            // No values will come: no progress that never ends.
+            self.stop_checksums();
+        }
         cx.notify();
     }
 
     /// A checksum arrived from the worker.
-    pub(super) fn set_checksum(&mut self, folder: &std::path::Path, i: usize, value: String) {
-        if folder != self.folder {
-            return;
+    pub(super) fn set_checksum(&mut self, run: u64, i: usize, value: String) {
+        let Some(running) = self.compared.running.as_mut().filter(|r| r.run == run) else { return };
+        let Some(slot) = self.compared.checksums.get_mut(i) else { return };
+        if slot.replace(value).is_none() {
+            running.left -= 1;
         }
-        if let Some(slot) = self.compared.checksums.get_mut(i) {
-            *slot = Some(value);
-        }
-        if self.compared.checksums.iter().all(Option::is_some) {
+        if running.left == 0 {
             self.compared.running = None;
         }
     }
@@ -171,8 +195,6 @@ impl FileList {
     }
 
     fn stop_checksums(&mut self) {
-        if let Some((control, _)) = self.compared.running.take() {
-            control.cancel();
-        }
+        self.compared.running = None;
     }
 }
