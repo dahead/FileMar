@@ -50,9 +50,13 @@ impl FileList {
     /// Sends `result` to the list from a worker thread.
     /// Tells the window (through the list) about saved changes of opened server files.
     pub fn remote_edit_notify(&self) -> crate::remote_files::Notify {
-        let send = std::sync::Mutex::new(self.sender());
+        let (tx, wake) = (std::sync::Mutex::new(self.async_tx.clone()), self.wake.clone());
         std::sync::Arc::new(move |local, remote| {
-            (send.lock().unwrap_or_else(|e| e.into_inner()))(Async::RemoteEdited(local, remote));
+            let sent = tx.lock().unwrap_or_else(|e| e.into_inner()).send(Async::RemoteEdited(local, remote)).is_ok();
+            if sent {
+                wake();
+            }
+            sent
         })
     }
 

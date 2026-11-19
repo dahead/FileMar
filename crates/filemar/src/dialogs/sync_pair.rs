@@ -27,7 +27,8 @@ pub enum SyncPairEvent {
 /// The preview's state.
 enum Preview {
     None,
-    Running,
+    /// The dry run with this number runs (a newer one replaces it: its result is not shown).
+    Running(u64),
     Done(Result<DryRun, String>),
 }
 
@@ -41,6 +42,8 @@ pub struct SyncPairDialog {
     direction: Direction,
     delete: bool,
     preview: Preview,
+    /// Number of the last dry run started.
+    runs: u64,
     editing: bool,
 }
 
@@ -88,6 +91,7 @@ impl SyncPairDialog {
             direction: pair.direction,
             delete: pair.delete,
             preview: Preview::None,
+            runs: 0,
             editing,
         }
     }
@@ -130,7 +134,9 @@ impl SyncPairDialog {
             cx.notify();
             return;
         };
-        self.preview = Preview::Running;
+        self.runs += 1;
+        let run = self.runs;
+        self.preview = Preview::Running(run);
         let (tx, rx) = futures::channel::oneshot::channel();
         spawn_worker("rsync-preview", move || {
             let _ = tx.send(crate::sync::job::dry_run(platform, &program, &pair, rsync.style));
@@ -138,7 +144,8 @@ impl SyncPairDialog {
         cx.spawn(async move |this, cx| {
             let Ok(result) = rx.await else { return };
             let _ = this.update(cx, |this, cx| {
-                if matches!(this.preview, Preview::Running) {
+                // Only the newest run's result: an older one counted with other options (`--delete` off).
+                if matches!(this.preview, Preview::Running(r) if r == run) {
                     this.preview = Preview::Done(result);
                 }
                 cx.notify();
@@ -165,7 +172,7 @@ impl SyncPairDialog {
     fn preview_text(&self) -> Option<(String, bool)> {
         match &self.preview {
             Preview::None => None,
-            Preview::Running => Some((t("cloud.preview_running").to_owned(), false)),
+            Preview::Running(_) => Some((t("cloud.preview_running").to_owned(), false)),
             Preview::Done(Ok(run)) => Some((filemar_core::tf!("cloud.preview_counts", run.send, run.delete), false)),
             Preview::Done(Err(e)) => Some((e.clone(), true)),
         }
@@ -188,7 +195,9 @@ impl Render for SyncPairDialog {
         let cancel = widgets::button("pair_cancel", t("common.cancel"), p)
             .on_click(cx.listener(|_, _, _, cx| cx.emit(SyncPairEvent::Cancel)));
         let preview = match (problem, &self.preview) {
-            (None, Preview::Running) | (Some(_), _) => controls::disabled_button("pair_preview", t("cloud.preview"), p),
+            (None, Preview::Running(_)) | (Some(_), _) => {
+                controls::disabled_button("pair_preview", t("cloud.preview"), p)
+            }
             (None, _) => widgets::button("pair_preview", t("cloud.preview"), p)
                 .on_click(cx.listener(|this, _, _, cx| this.preview(cx))),
         };

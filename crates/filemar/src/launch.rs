@@ -134,16 +134,26 @@ pub fn wait_for_replaced(command_line: &CommandLine, config_dir: &Path) {
     }
 }
 
-/// The windows the replaced process handed over because it did not own the session (read once, then removed).
-pub fn handed_windows(command_line: &CommandLine, config_dir: &Path) -> Vec<WindowSession> {
-    let Some(pid) = command_line.args.from_pid().filter(|_| command_line.restart()) else { return Vec::new() };
+/// What a restart takes over from the process it replaces.
+pub enum Replaced {
+    /// No restart.
+    Nothing,
+    /// That process owned the session (it saved `session.json`): this one owns it now, whatever else runs.
+    Owner,
+    /// That process did not own the session and handed over its windows (read once, then removed).
+    Windows(Vec<WindowSession>),
+}
+
+/// What the process this one replaces (`--restart --from-pid=<id>`) left for it.
+pub fn replaced(command_line: &CommandLine, config_dir: &Path) -> Replaced {
+    let Some(pid) = command_line.args.from_pid().filter(|_| command_line.restart()) else { return Replaced::Nothing };
     let path = Session::handoff_path(config_dir, pid);
     if !path.exists() {
-        return Vec::new();
+        return Replaced::Owner;
     }
     let windows = filemar_core::store::load(&path);
     let _ = std::fs::remove_file(&path);
-    windows
+    Replaced::Windows(windows)
 }
 
 /// The windows to open: the saved ones (with `folder` as a new tab in the most recent one), or one window. A

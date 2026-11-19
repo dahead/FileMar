@@ -11,7 +11,7 @@ use std::path::PathBuf;
 
 impl Root {
     /// Asks whether to upload the saved copy `local` over the server file `remote`.
-    pub(super) fn ask_upload(&mut self, local: PathBuf, remote: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn ask_upload(&mut self, local: PathBuf, remote: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
         let Some(folder) = filemar_core::virtual_folder::parent(&remote, false) else { return };
         let name = remote.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         let title = filemar_core::tf!("remote.upload_changed", name);

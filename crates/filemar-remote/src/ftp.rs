@@ -17,6 +17,8 @@ use suppaftp::{FtpError, RustlsConnector, RustlsFtpStream, Status};
 type Stream = RustlsFtpStream;
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(20);
+/// A control or data connection that sends nothing for this long is dead.
+const DATA_TIMEOUT: Duration = Duration::from_secs(60);
 /// Idle connections kept per server.
 const KEEP: usize = 3;
 
@@ -92,10 +94,30 @@ fn give(idle: &Mutex<Vec<Stream>>, stream: Stream) {
 
 /// A new logged-in connection in binary mode. `has_password`: a refused login is a wrong password, not a missing one.
 fn open(login: &Login, has_password: bool) -> io::Result<Stream> {
-    let address = (login.host.as_str(), login.port).to_socket_addrs()?.next().ok_or(io::ErrorKind::NotFound)?;
-    let tcp = TcpStream::connect_timeout(&address, CONNECT_TIMEOUT)?;
-    let _ = tcp.set_read_timeout(Some(Duration::from_secs(60)));
-    let mut stream = Stream::connect_with_stream(tcp).map_err(ftp_error)?;
+    // Every address the name has, in turn (`localhost` is `::1` first, a server may listen on IPv4 alone).
+    let mut last = io::Error::from(io::ErrorKind::NotFound);
+    let mut tcp = None;
+    for address in (login.host.as_str(), login.port).to_socket_addrs()? {
+        match TcpStream::connect_timeout(&address, CONNECT_TIMEOUT) {
+            Ok(connected) => {
+                tcp = Some(connected);
+                break;
+            }
+            Err(e) => last = e,
+        }
+    }
+    let tcp = tcp.ok_or(last)?;
+    let _ = tcp.set_read_timeout(Some(DATA_TIMEOUT));
+    // Data connections go to the control connection's server whatever address PASV names (a server behind NAT
+    // names its private one, a hostile one any machine on the network), with time limits like the control
+    // connection: a stalled transfer ends instead of holding its job for good.
+    let mut stream = Stream::connect_with_stream(tcp).map_err(ftp_error)?.passive_stream_builder(|address| {
+        let data = TcpStream::connect_timeout(&address, CONNECT_TIMEOUT).map_err(FtpError::ConnectionError)?;
+        let _ = data.set_read_timeout(Some(DATA_TIMEOUT));
+        let _ = data.set_write_timeout(Some(DATA_TIMEOUT));
+        Ok(data)
+    });
+    stream.set_passive_nat_workaround(true);
     if login.tls {
         stream = stream.into_secure(tls_connector()?, &login.host).map_err(ftp_error)?;
     }

@@ -84,11 +84,18 @@ fn main() {
     if instance.is_none() && bench.is_none() {
         launch::wait_for_replaced(&command_line, &config_dir);
     }
-    // Single instance off: a process started while another one runs is not part of the session.
-    let separate = instance.is_none() && bench.is_none() && launch::another_process_runs(&config_dir);
+    // Single instance off: a process started while another one runs is not part of the session, except the
+    // restart of the process that owned it.
+    let replaced = launch::replaced(&command_line, &config_dir);
+    let separate = instance.is_none()
+        && bench.is_none()
+        && !matches!(replaced, launch::Replaced::Owner)
+        && launch::another_process_runs(&config_dir);
     let mut session = if separate { Session::default() } else { Session::load(&config_dir) };
     // A restarted process that did not own the session brings back its own windows.
-    session.windows.extend(launch::handed_windows(&command_line, &config_dir));
+    if let launch::Replaced::Windows(windows) = replaced {
+        session.windows.extend(windows);
+    }
     let font = ui_font_family(platform, &config_dir);
     trace::mark("session and fonts loaded");
     // Started at sign-in while filemar runs in the background: the windows wait in the tray.
@@ -119,6 +126,7 @@ fn main() {
         theme::set_ui_font(font.clone());
         windows::init(font, cx);
         notice::start(cx);
+        remote_files::start(cx);
         filemar_platform::failure::on_failure(notice::error);
         if let Some(problem) = settings_problem(&settings_report) {
             cx.update_global::<shared::Shared, _>(|s, _| s.settings_notice = Some(problem));

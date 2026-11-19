@@ -61,7 +61,34 @@ fn download(paths: &[PathBuf], folder: &Path) -> io::Result<()> {
 
 /// Hears that the local copy (first path) of a server file (second path) was saved with changes. Called on the
 /// watch thread.
-pub type Notify = std::sync::Arc<dyn Fn(PathBuf, PathBuf) + Send + Sync>;
+/// Tells the list a file was opened from that its copy changed; false when that list is gone (its tab closed).
+pub type Notify = std::sync::Arc<dyn Fn(PathBuf, PathBuf) -> bool + Send + Sync>;
+
+/// Saved changes whose list is gone, for the window focused last ([`start`]): an edit is never left unasked.
+static ORPHANS: std::sync::OnceLock<futures::channel::mpsc::UnboundedSender<(PathBuf, PathBuf)>> =
+    std::sync::OnceLock::new();
+
+/// Starts the foreground task that asks in the window focused last about saved changes no list took.
+pub fn start(cx: &mut gpui::App) {
+    use futures::StreamExt as _;
+    let (tx, mut rx) = futures::channel::mpsc::unbounded();
+    if ORPHANS.set(tx).is_err() {
+        return;
+    }
+    cx.spawn(async move |cx| {
+        while let Some((local, remote)) = rx.next().await {
+            let handle = cx.update(|cx| {
+                let windows = crate::windows::Windows::get(cx);
+                let focused = windows.focus_order.last().and_then(|id| windows.handle_of(id));
+                focused.or(windows.list.last().map(|w| w.handle))
+            });
+            if let Some(handle) = handle {
+                let _ = handle.update(cx, |root, window, cx| root.ask_upload(local, remote, window, cx));
+            }
+        }
+    })
+    .detach();
+}
 
 /// How often the opened copies are checked.
 const POLL: std::time::Duration = std::time::Duration::from_secs(2);
@@ -129,7 +156,11 @@ fn poll() {
             }
         }
         for (local, remote, notify) in changed {
-            notify(local, remote);
+            if !notify(local.clone(), remote.clone())
+                && let Some(orphans) = ORPHANS.get()
+            {
+                let _ = orphans.unbounded_send((local, remote));
+            }
         }
     }
 }

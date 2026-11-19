@@ -104,7 +104,9 @@ impl SyncPair {
             args.push(format!("--exclude={pattern}"));
         }
         if is_remote(&self.remote) {
-            args.extend(["-e".into(), "ssh -o BatchMode=yes -o ConnectTimeout=15".into()]);
+            // A connection that stalls ends after 45 s: rsync's ssh holds the job (and a cancel) until then.
+            let ssh = "ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=3";
+            args.extend(["-e".into(), ssh.into()]);
         }
         let local = with_slash(&style.local(&self.local));
         let remote = if is_remote(&self.remote) { self.remote.clone() } else { style.local(&self.remote) };

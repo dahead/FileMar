@@ -154,8 +154,13 @@ fn run_process(
         }
     }
     let status = child.wait().map_err(|e| e.to_string())?;
+    // After a cancel the ssh that rsync started may still hold the error pipe (a stalled server): its reader is
+    // left to end with it instead of holding the job.
+    if control.is_cancelled() {
+        return Ok(());
+    }
     let errors = stderr.join().unwrap_or_default();
-    if control.is_cancelled() || status.success() {
+    if status.success() {
         return Ok(());
     }
     Err(failure(pair, status.code(), &errors))
