@@ -89,10 +89,8 @@ Low:
   `load` recurses on the local copy and may return `Loaded::Native`; `NativeSlot::place` then hands `preview.target()`
   (the `sftp://` path) to the preview host (`preview/load.rs:127`). Fix: never `Native` for remote paths, or carry the
   local path in `Loaded::Native(path)`.
-- L8 the job history keeps up to 200 full compare results (`ops/history.rs:15`).
-  Up to 200 records each keep a full `CompareResult` (every path and hash); comparing a 100k-file tree a few times
-  keeps hundreds of MB until "Remove finished". Fix: keep results only in the newest few records (or cap by size),
-  older ones keep the summary text.
+- L8 (`c092d30`) the job history kept up to 200 full compare results (`ops/history.rs:15`); only the newest
+  three records keep theirs, older ones the summary.
 - L9 a closed window leaves its tasks' cards and undo entries behind (`ops/visible.rs:112`).
   With "auto close" off a closed window's task keeps `card = Some(closed window)`: its finished operation never
   expires or reaches the history, its undo entries stay in `Operations::undo` (`ops/mod.rs:64,268`). Fix: on window
@@ -106,10 +104,7 @@ Low:
   errors. Fix: store the copy text once as a `SharedString` in `JobRecord`.
 - L12 (`06f279f`) the Sort button's wheel cycle sticks at the disabled "Compare" (`app/tool_cycle.rs:34`).
 - L13 (`06f279f`) Quick Jump to a folder does nothing in a shell or jobs tab (`app/palette.rs:374`).
-- L14 the compare content cache stays after comparing is off (`app/compare.rs:34`).
-  `ContentCache` holds an entry per equal-size file pair (with "Compare subfolders" every pair below), kept for the
-  window's life after comparing is off (`app/compare_work.rs:39`). Fix: reset `compare.contents` when `sync_compare`
-  clears the pair.
+- L14 (`c092d30`) the compare content cache stayed after comparing was off (`app/compare.rs:34`).
 - L15 compare view checksums: no run id, not cancelled on leaving, O(n²) completeness check
   (`list/compare_view.rs:240`).
   `Async::Checksum` has no run id (SHA-256 values shown as MD5 after switching mid-run); the thread is cancelled only
@@ -123,11 +118,11 @@ Low:
 - L17 a cached tag or compare view comes back with the other view's `tagged` / `compared` (`list/nav.rs:73`).
   Tag view A, tag view B, Back: until A is read again its items open, copy and show the Folder column of B's paths at
   the same indices; a compare view groups by the other result. Fix: keep `tagged` and `compared` in the `Snapshot` and
-  restore them with the listing.
+  restore them with the listing. The compare half is fixed in `c092d30` (the snapshot keeps the result and the
+  checksums); `tagged` is open.
 - L18 (`6092f23`) a closed window's expanded folders stay watched (`watch.rs:138`).
-- L19 a list keeps its compare result after leaving the compare view (`list/compare_view.rs:160`).
-  `Compared.result` keeps the `SharedResult` alive for the tab's life after it navigated away. Fix: drop `compared`
-  when `load_look` finds the list is no longer in a compare view.
+- L19 (`c092d30`) a list kept its compare result after leaving the compare view (`list/compare_view.rs:160`); the
+  folder cache keeps it with the view's snapshot.
 - L20 Windows: virtual files of one drop with the same name overwrite each other (`windows/dnd/virtual_files.rs:63`).
   Several Outlook mails with the same subject dragged in at once: only the last arrives, no error (also `:148`,
   `:155`, `:176`). Fix: unique names for later duplicates (core `unique_name`) when building `items`.
