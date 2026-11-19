@@ -276,12 +276,32 @@ one commit.
 - [ ] Compare folders recursively in the two-list comparison (left out when comparing was improved, the costliest part): a
   folder is marked different when its contents differ; on a worker, cancellable, results cached per path; without
   it folders compare by existence only.
-- [ ] Compare two selected files: with exactly two files selected (in one list, or one in each of the two lists),
-  a command "Compare files" (registry, context menu, Edit or Tools menu) opens a dialog that compares them by
-  checksum (algorithm as in Properties, core `hash`; both hashes shown side by side) and, if the user asks for
-  it, byte by byte (core `file_ops::same_content`, stops at the first difference; could also report its offset).
-  Runs on a worker with progress and Cancel; different sizes are reported at once without reading. Open
-  question: always show the dialog, or compare right away and show only the result (setting or a checkbox).
+- [ ] Compare files (user design, 2026-11-19): one feature and one engine for comparing files and finding
+  duplicates, not two. Goal: a lean, fast comparison without much UI, with a way to dig deeper.
+  - Command "Compare files" (registry; context menu, Tools menu, command palette with "duplicates" as a search
+    word, a shortcut; not in the Edit menu). Files only: with folders or server items selected it is grayed out
+    and the tooltip says why.
+  - Start: one file selected → if the other half of a split view has exactly one file selected, compare with it
+    at once; otherwise the system file dialog (as in "Copy to…") asks for the second file, opening in the other
+    half's folder, else in the shown folder. Two or more files selected → compare at once; three or more are
+    compared with each other.
+  - Engine (core, worker, cancellable with Pause / Cancel): group by size (a file with a unique size is unique
+    without being read; hard links count once). Size groups of exactly two: direct byte comparison in large
+    blocks, stops at the first difference and keeps its offset (never slower than hashing: no more reading, no
+    hash CPU). Groups of three or more: hash the first 64 KiB, then the whole file with BLAKE3 (cryptographic, so
+    no byte confirmation; several GB/s). The BLAKE3 hash of identical files comes from the same pass. No random
+    block checks: they prove nothing and cost seeks.
+  - Display: the operations card at the bottom of the list (as for copying) with progress; when done it shows the
+    result ("Identical", "Different from byte 1,234,567", "12 files: 2 duplicate groups (5 files), 7 unique")
+    and a "Details…" link. Compare cards stay until closed (they do not expire like other finished cards) and
+    later appear in the jobs view of the job queue as well.
+  - "Details…": one view for every case, two files included: duplicate groups first, then unique files, each
+    with size and hash; two different files show "different from byte X". A click on a path opens a new tab in
+    its folder with the file selected; "Export as .txt…" and "Copy". Checksums for checking published values
+    (algorithm last chosen in Properties, core `hash`) are computed on demand by a button.
+  - Later, the same engine searches folders (the selection or the shown folder, recursively), and the details
+    get "Select duplicates" by a keep rule (from the earlier duplicate finder idea). The old Duplicates
+    plugin (`50aea0c`, `d987658`, `74b0564` in tag `plugin-api-freeze`) is a reference only.
 - [ ] Review the whole app for errors, bugs and memory leaks: all crates, both platforms. Look especially at
   growing caches and maps (icons, thumbnails, folder cache, compare marks, closed tabs/windows), GPUI
   subscriptions and tasks that outlive their entity, worker threads that never end, handles not closed
@@ -291,11 +311,6 @@ one commit.
   "Play with mpv" / "Play with VLC" in their context menu, which starts the program on the drive
   (`mpv bd:// --bluray-device=<drive>`, `vlc bluray:///<drive>`; video DVDs via `dvd://`); only installed players are
   offered.
-
-- [ ] Duplicate finder: search the selection or the shown folder for duplicate files (size, then XXH3 of the first
-  64 KiB and of the whole file, then a byte comparison; hard links count once), cancellable progress; the result is a
-  virtual folder grouped by duplicate group, with "Select duplicates" by a keep rule. In the plugin-API state it was
-  the Duplicates plugin (`50aea0c`, `d987658`, `74b0564` in tag `plugin-api-freeze`).
 - [ ] Text files and Markdown in a tab of their own: a `.txt` / `.md` path typed into the address bar (or "Open in new
   tab" on such a file) opens a tab with a text editor (editable after "Allow editing", Ctrl+S saves) or the Markdown
   view; a file already open is not opened twice; file tabs hide the side panes (`2c2133c`, `32cab2f`, `7d096a1`).
