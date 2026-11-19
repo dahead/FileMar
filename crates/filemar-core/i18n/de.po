@@ -381,6 +381,9 @@ msgstr "Gemeinsam navigieren"
 msgid "cmd.compare_size"
 msgstr "Nur Größe"
 
+msgid "cmd.compare_subfolders"
+msgstr "Unterordner vergleichen"
+
 msgid "cmd.compare_time_size"
 msgstr "Zeit und Größe"
 

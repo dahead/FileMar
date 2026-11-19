@@ -118,7 +118,9 @@ impl Root {
             for list in self.all_lists() {
                 list.update(cx, |l, _| l.recheck_results(&changed));
             }
-            // Servers have no watcher: their changed folders are read again.
+            // Servers have no watcher: their changed folders are read again; folders compared with subfolders
+            // are compared again.
+            self.compare_files_changed(&changed, cx);
             let remote: Vec<PathBuf> = changed.into_iter().filter(|f| filemar_core::remote::is_remote(f)).collect();
             if !remote.is_empty() {
                 self.refresh_folders(&remote, cx);
@@ -165,7 +167,8 @@ impl Root {
     }
 
     /// Lists of this window showing one of `folders` read it again (a drag out of the window moved files: the
-    /// target may be on a file system the watcher does not see).
+    /// target may be on a file system the watcher does not see), and subfolders compared below them are compared
+    /// again (undo and redo may change files deep inside).
     pub(super) fn refresh_folders(&mut self, folders: &[PathBuf], cx: &mut Context<Self>) {
         let case = Shared::get(cx).platform.path_case();
         for list in self.all_lists() {
@@ -174,6 +177,7 @@ impl Root {
                 list.update(cx, |l, cx| l.refresh_selecting(None, cx));
             }
         }
+        self.compare_files_changed(folders, cx);
     }
 
     /// Selects what a finished copy or move (paste, drop) created, in the lists showing the target folder.

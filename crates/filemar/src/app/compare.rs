@@ -30,8 +30,11 @@ pub(super) struct CompareState {
     running: Option<Running>,
     /// The split view whose lists have marks: (left, right) tab ids.
     pair: Option<(u64, u64)>,
-    /// Byte comparison results, kept between comparisons of the same two folders.
+    /// Byte and subfolder comparison results, kept between comparisons of the same two folders.
     contents: Arc<Mutex<ContentCache>>,
+    /// Files below the compared folders changed (a file operation of this window): compare again even if the
+    /// lists look the same.
+    stale: bool,
     /// How far the compare bar is open (0 … 1, animated).
     pub bar: crate::anim::Anim,
     /// Where navigating together just sent the other list (its navigation event is not followed back).
@@ -89,6 +92,7 @@ impl Root {
             self.compare.pair = None;
             self.compare.done = None;
             self.compare.running = None;
+            self.compare.stale = false;
         }
         let Some((left, right)) = pair.filter(|_| wanted) else {
             self.compare.on &= pair.is_some();
@@ -109,17 +113,21 @@ impl Root {
             return;
         }
         let key = (tab_id, a.read(cx).listing_stamp(), b.read(cx).listing_stamp(), options);
-        if self.compare.done == Some(key) {
+        if self.compare.done == Some(key) && !self.compare.stale {
             return;
         }
+        self.compare.stale = false;
         let folders = match (a.read(cx).plain_folder(), b.read(cx).plain_folder()) {
             (Some(fa), Some(fb)) => Some((fa.to_path_buf(), fb.to_path_buf())),
             _ => None,
         };
+        let reads_files = options.mode == filemar_core::compare::CompareMode::Content || options.subfolders;
         let job = Job {
             a: a.read(cx).listing_handle().0,
             b: b.read(cx).listing_handle().0,
-            folders: folders.filter(|_| options.mode == filemar_core::compare::CompareMode::Content),
+            folders: folders.filter(|_| reads_files),
+            loads: (key.1.load, key.2.load),
+            reader: Shared::get(cx).platform.dir_reader(),
             case: Shared::get(cx).platform.path_case(),
             options,
         };
@@ -152,6 +160,24 @@ impl Root {
             }
         });
         self.compare.running = Some(Running { key, control, progress, _task: task });
+    }
+
+    /// File operations of this window changed `folders`: the subfolder results below the compared folders are
+    /// dropped and the lists compared again (a running comparison may already have read the old state).
+    pub(super) fn compare_files_changed(&mut self, folders: &[std::path::PathBuf], cx: &mut Context<Self>) {
+        if !Shared::get(cx).settings.compare.subfolders {
+            return;
+        }
+        let Some((a, b)) = self.compared_lists() else { return };
+        let (a, b) = (a.read(cx).folder().to_path_buf(), b.read(cx).folder().to_path_buf());
+        if !folders.iter().any(|f| super::compare_work::inside(f, (&a, &b))) {
+            return;
+        }
+        self.compare.contents.lock().unwrap_or_else(|e| e.into_inner()).forget_trees();
+        self.compare.running = None;
+        self.compare.stale = true;
+        self.compare_progress(None, cx);
+        cx.notify();
     }
 
     /// Shows the byte comparison's progress in the status bar of both lists.

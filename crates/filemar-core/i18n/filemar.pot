@@ -381,6 +381,9 @@ msgstr ""
 msgid "cmd.compare_size"
 msgstr ""
 
+msgid "cmd.compare_subfolders"
+msgstr ""
+
 msgid "cmd.compare_time_size"
 msgstr ""
 

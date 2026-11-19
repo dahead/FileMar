@@ -77,6 +77,7 @@ pub(super) const VIEW_MENU: &[Option<Cmd>] = &[
     Some(Cmd::CompareMode(CompareMode::Content)),
     Some(Cmd::CompareMode(CompareMode::Size)),
     Some(Cmd::CompareIgnoreHour),
+    Some(Cmd::CompareSubfolders),
     Some(Cmd::CompareNavigateTogether),
 ];
 

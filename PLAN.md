@@ -40,6 +40,11 @@ saved changes uploaded after asking), `app/remote_*.rs`, `sidebar/servers.rs`). 
 a password stays in memory while filemar runs. GVfs is no longer used for sftp / ftp.
 Phase 22 (2026-11-15) ported the fixes and features of the git tag `plugin-api-freeze` to `main`, without the plugin
 API.
+Backlog item done 2026-11-19: "Compare subfolders" (View → Compare options, the compare bar's options menu) compares
+folders of the same name in the two lists by everything below them (core `compare::tree`: names, kinds, files by the
+compare mode, ends at the first difference, bytes last; links and other file systems by existence); on the compare
+worker with the progress chip, results kept per folder with both folders' times (`app/compare_work.rs`), dropped
+by F5, a new read and file operations or undo below the compared folders.
 
 Still open from phases 0–29:
 - Linux by hand: clipboard with GNOME / KDE, tray, mouse interaction with tabs, drags with Nautilus / Dolphin on
@@ -72,6 +77,8 @@ Still open from phases 0–29:
   dialog itself not (no portal in the headless sway). Folders remembered before phase 29 (views only, an older
   format) are dropped once with the "settings reset" notice. A compare view, like a tag view, offers no rename or
   delete.
+- Compare subfolders: changes made by other programs deep inside a compared subfolder (its own times unchanged) show
+  after F5.
 - Job queue: drives are told apart by their mount points, so two partitions of one disk
   count as two drives (their jobs run side by side).
 - Known gaps: no drag out on X11 (GPUI's X11 backend has no drag source; user decision 2026-11-18: not planned for
@@ -271,9 +278,6 @@ automatic Linux builds and the line-limit test.
 
 ### Backlog (ideas without a phase yet)
 
-- [ ] Compare folders recursively in the two-list comparison (left out when comparing was improved, the costliest part): a
-  folder is marked different when its contents differ; on a worker, cancellable, results cached per path; without
-  it folders compare by existence only.
 - [ ] Compare files, next steps (user design, 2026-11-19; phase 29 built the start, the engine and the display): first
   the same engine searches folders (the selection or the shown folder, recursively); then "Select duplicates" in the
   result tab: all but one file per group selected by a keep rule, together with the actions on them. Never the

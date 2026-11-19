@@ -1,8 +1,11 @@
 //! Comparing two folders (the two lists): every item is marked as only in its folder, newer, older, of another
-//! size, or the same. Items are matched by name (case-insensitively where the platform's paths are); folders are
-//! compared by existence only. How files are told apart is [`CompareOptions`]: by time and size (fast), by size
-//! alone, or by content, where pairs of equal size are left to a byte comparison ([`Comparison::pending`],
-//! settled with [`Comparison::settle`]).
+//! size, or the same. Items are matched by name (case-insensitively where the platform's paths are). How files are
+//! told apart is [`CompareOptions`]: by time and size (fast), by size alone, or by content, where pairs of equal size
+//! are left to a byte comparison ([`Comparison::pending`], settled with [`Comparison::settle`]). Folders compare by
+//! existence, or with [`CompareOptions::subfolders`] by everything below them ([`tree`]; the pairs wait in
+//! [`Comparison::pending_folders`]).
+
+pub mod tree;
 
 use crate::listing::Listing;
 use crate::paths::PathCase;
@@ -63,6 +66,9 @@ pub struct CompareOptions {
     pub mode: CompareMode,
     /// Times exactly one hour apart count as equal (daylight saving offset between FAT / exFAT and NTFS).
     pub ignore_hour: bool,
+    /// Folders of the same name compare by everything below them (else by existence): one that differs anywhere
+    /// is [`CompareMark::Different`].
+    pub subfolders: bool,
 }
 
 impl CompareOptions {
@@ -95,12 +101,16 @@ pub struct Comparison {
     /// Content mode: pairs of files of equal size (index in `a`, index in `b`) whose bytes decide; their marks say
     /// what the times say until [`Comparison::settle`] is called with the result.
     pub pending: Vec<(u32, u32)>,
+    /// With [`CompareOptions::subfolders`]: pairs of folders whose contents decide ([`tree::TreeCompare`]); they are
+    /// the same until [`Comparison::settle`] says otherwise.
+    pub pending_folders: Vec<(u32, u32)>,
     options: CompareOptions,
 }
 
 impl Comparison {
     /// The byte comparison of the pending pair `(i, j)` is done: equal files are the same whatever their times;
-    /// different ones keep their newer / older marks, or are different when their times are equal.
+    /// different ones keep their newer / older marks, or are different when their times are equal. For a pair of
+    /// [`Comparison::pending_folders`]: whether everything below them is the same.
     pub fn settle(&mut self, (i, j): (u32, u32), same: bool) {
         let (i, j) = (i as usize, j as usize);
         let (here, there) = if same {
@@ -120,15 +130,16 @@ impl Comparison {
     }
 }
 
+/// The name of item `i` as names are matched: borrowed from the listing's string arena, no allocation per item.
+fn key(l: &Listing, i: usize, case: PathCase) -> &str {
+    match case {
+        PathCase::Sensitive => l.name(i),
+        PathCase::Insensitive => l.lower(i),
+    }
+}
+
 /// Compares the items of `a` with the items of `b`.
 pub fn compare(a: &Listing, b: &Listing, case: PathCase, options: CompareOptions) -> Comparison {
-    // Keys borrow from the listings' string arenas: no allocation per item.
-    fn key(l: &Listing, i: usize, case: PathCase) -> &str {
-        match case {
-            PathCase::Sensitive => l.name(i),
-            PathCase::Insensitive => l.lower(i),
-        }
-    }
     use std::cmp::Ordering;
     let mut by_name: HashMap<&str, usize> = HashMap::with_capacity(b.len());
     for i in 0..b.len() {
@@ -138,7 +149,7 @@ pub fn compare(a: &Listing, b: &Listing, case: PathCase, options: CompareOptions
     }
     let mut marks_a = vec![CompareMark::Same; a.len()];
     let mut marks_b = vec![CompareMark::OnlyHere; b.len()];
-    let mut pending = Vec::new();
+    let (mut pending, mut pending_folders) = (Vec::new(), Vec::new());
     for (i, mark) in marks_a.iter_mut().enumerate() {
         let item = a.item(i);
         if item.is_removed() {
@@ -151,6 +162,9 @@ pub fn compare(a: &Listing, b: &Listing, case: PathCase, options: CompareOptions
         let other = b.item(j);
         let (here, there) = if item.is_dir() || other.is_dir() {
             if item.is_dir() == other.is_dir() {
+                if options.subfolders {
+                    pending_folders.push((i as u32, j as u32));
+                }
                 (CompareMark::Same, CompareMark::Same)
             } else {
                 // A file and a folder of the same name: different things.
@@ -181,7 +195,7 @@ pub fn compare(a: &Listing, b: &Listing, case: PathCase, options: CompareOptions
             *mark = CompareMark::Same;
         }
     }
-    Comparison { a: marks_a, b: marks_b, pending, options }
+    Comparison { a: marks_a, b: marks_b, pending, pending_folders, options }
 }
 
 /// Totals of `marks`, counting only the items in `shown`.
@@ -201,88 +215,4 @@ pub fn counts(marks: &[CompareMark], shown: &[u32]) -> CompareCounts {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::listing::{ATTR_DIRECTORY, ItemMeta};
-
-    fn listing(items: &[(&str, u64, i64, bool)]) -> Listing {
-        let mut l = Listing::with_capacity(items.len());
-        for &(name, size, modified, dir) in items {
-            let attrs = if dir { ATTR_DIRECTORY } else { 0 };
-            l.push_str(name, ItemMeta { size, modified, attrs, ..Default::default() });
-        }
-        l
-    }
-
-    #[test]
-    fn marks_both_sides() {
-        let a =
-            listing(&[("same", 1, 100, false), ("new", 1, 200, false), ("only", 1, 1, false), ("size", 5, 50, false)]);
-        let b = listing(&[
-            ("same", 1, 101, false),
-            ("new", 1, 100, false),
-            ("size", 6, 50, false),
-            ("theirs", 1, 1, false),
-        ]);
-        let Comparison { a: ma, b: mb, .. } = compare(&a, &b, PathCase::Sensitive, CompareOptions::default());
-        use CompareMark::*;
-        assert_eq!(ma, [Same, Newer, OnlyHere, Different]);
-        assert_eq!(mb, [Same, Older, Different, OnlyHere]);
-        let totals = CompareCounts { same: 1, only_here: 1, newer: 1, older: 0, different: 1 };
-        assert_eq!(counts(&ma, &[0, 1, 2, 3]), totals);
-    }
-
-    #[test]
-    fn names_match_case_insensitively_on_windows() {
-        let a = listing(&[("Readme.TXT", 1, 1, false)]);
-        let b = listing(&[("readme.txt", 1, 1, false)]);
-        let opts = CompareOptions::default();
-        assert_eq!(compare(&a, &b, PathCase::Insensitive, opts).a, [CompareMark::Same]);
-        assert_eq!(compare(&a, &b, PathCase::Sensitive, opts).a, [CompareMark::OnlyHere]);
-    }
-
-    #[test]
-    fn folders_compare_by_existence() {
-        let a = listing(&[("dir", 0, 1, true), ("x", 0, 1, true)]);
-        let b = listing(&[("dir", 0, 999, true), ("x", 3, 1, false)]);
-        let ma = compare(&a, &b, PathCase::Sensitive, CompareOptions::default()).a;
-        assert_eq!(ma, [CompareMark::Same, CompareMark::Different]);
-    }
-
-    #[test]
-    fn one_hour_apart_is_equal_only_when_asked() {
-        let a = listing(&[("f", 1, 10_000, false)]);
-        let b = listing(&[("f", 1, 10_000 + 3601, false)]);
-        let plain = CompareOptions::default();
-        assert_eq!(compare(&a, &b, PathCase::Sensitive, plain).a, [CompareMark::Older]);
-        let hour = CompareOptions { ignore_hour: true, ..plain };
-        assert_eq!(compare(&a, &b, PathCase::Sensitive, hour).a, [CompareMark::Same]);
-    }
-
-    #[test]
-    fn size_mode_ignores_times() {
-        let a = listing(&[("same", 4, 1, false), ("other", 4, 1, false)]);
-        let b = listing(&[("same", 4, 9_999, false), ("other", 5, 1, false)]);
-        let opts = CompareOptions { mode: CompareMode::Size, ..Default::default() };
-        let c = compare(&a, &b, PathCase::Sensitive, opts);
-        assert_eq!(c.a, [CompareMark::Same, CompareMark::Different]);
-        assert!(c.pending.is_empty());
-    }
-
-    #[test]
-    fn content_mode_leaves_equal_sizes_to_the_bytes() {
-        let a =
-            listing(&[("copy", 4, 1, false), ("edit", 4, 500, false), ("tweak", 4, 7, false), ("big", 4, 1, false)]);
-        let b =
-            listing(&[("copy", 4, 900, false), ("edit", 4, 1, false), ("tweak", 4, 7, false), ("big", 6, 1, false)]);
-        let opts = CompareOptions { mode: CompareMode::Content, ..Default::default() };
-        let mut c = compare(&a, &b, PathCase::Sensitive, opts);
-        assert_eq!(c.pending, [(0, 0), (1, 1), (2, 2)], "only pairs of equal size wait for their bytes");
-        c.settle((0, 0), true);
-        c.settle((1, 1), false);
-        c.settle((2, 2), false);
-        use CompareMark::*;
-        assert_eq!(c.a, [Same, Newer, Different, Different]);
-        assert_eq!(c.b, [Same, Older, Different, Different]);
-    }
-}
+mod tests;

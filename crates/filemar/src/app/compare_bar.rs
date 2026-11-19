@@ -113,15 +113,17 @@ impl Root {
     fn compare_mode_chip(&self, p: &'static Palette, cx: &mut Context<Self>) -> impl IntoElement {
         let options = Shared::get(cx).settings.compare;
         let mode = crate::commands::Command::get(Cmd::CompareMode(options.mode)).text();
-        super::chips::chip_frame("compare_mode", options.mode != CompareMode::Fast || options.ignore_hour, p)
-            .pl(px(10.0))
-            .tooltip(Tooltip::text(t("cmd.compare_by")))
-            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-            .on_click(cx.listener(|root, e: &ClickEvent, window, cx| root.open_compare_mode_menu(e, window, cx)))
-            .child(div().whitespace_nowrap().child(mode))
-            .child(
-                div().flex().items_center().justify_center().w(px(22.0)).child(crate::find::chevron(p.text_secondary)),
-            )
+        super::chips::chip_frame(
+            "compare_mode",
+            options.mode != CompareMode::Fast || options.ignore_hour || options.subfolders,
+            p,
+        )
+        .pl(px(10.0))
+        .tooltip(Tooltip::text(t("cmd.compare_by")))
+        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+        .on_click(cx.listener(|root, e: &ClickEvent, window, cx| root.open_compare_mode_menu(e, window, cx)))
+        .child(div().whitespace_nowrap().child(mode))
+        .child(div().flex().items_center().justify_center().w(px(22.0)).child(crate::find::chevron(p.text_secondary)))
     }
 
     fn open_compare_mode_menu(&mut self, e: &ClickEvent, window: &mut Window, cx: &mut Context<Self>) {
@@ -130,11 +132,12 @@ impl Root {
             Cmd::CompareMode(CompareMode::Content),
             Cmd::CompareMode(CompareMode::Size),
             Cmd::CompareIgnoreHour,
+            Cmd::CompareSubfolders,
             Cmd::CompareNavigateTogether,
         ];
         let mut entries: Vec<_> = cmds.iter().map(|&c| self.command_entry(c, window, cx)).collect();
         entries.insert(3, crate::widgets::menu::MenuEntry::Separator);
-        entries.insert(5, crate::widgets::menu::MenuEntry::Separator);
+        entries.insert(6, crate::widgets::menu::MenuEntry::Separator);
         let at = point(e.position().x - px(16.0), e.position().y + px(16.0));
         self.open_menu(entries, at, window, cx);
     }
