@@ -179,8 +179,12 @@ pub fn record_row(record: &JobRecord, ctx: &RowCtx) -> AnyElement {
         Ending::Cancelled => (record.icon, p.text_secondary),
     };
     let mut line = look::sub(p).child(record_line(record));
-    if let Some(result) = record.compare.as_ref().and_then(|r| r.get()) {
-        line = line.child("·").child(crate::compared::summary(result)).child("·").child(card::details_link(id, p));
+    if let Some(summary) = &record.compare_summary {
+        line = line.child("·").child(summary.clone());
+        // Older records keep only the summary, not the result: no details to show.
+        if record.compare.is_some() {
+            line = line.child("·").child(card::details_link(id, p));
+        }
     }
     if !record.errors_text.is_empty() {
         let text: SharedString = format!("{}\n{}", record.title, record.errors_text).into();

@@ -28,6 +28,8 @@ pub(super) struct Snapshot {
     sel: Selection,
     scroll: V2,
     disk: Option<DiskSpace>,
+    /// A compare view's result and checksums (the loader finds the same result again on the re-read).
+    compared: super::compare_view::Compared,
     /// When it was stashed (the memory budget drops the oldest first, `budget.rs`).
     pub(super) stashed: std::time::Instant,
 }
@@ -60,6 +62,8 @@ impl FileList {
         self.forget_unloaded();
         self.scroll.after_load = None;
         self.stash();
+        // Not stashed (still loading, an error): the result goes now.
+        drop(self.take_compared());
         // A read of the folder shown so far (a first load the stash skipped, or a reload) belongs to that folder:
         // dropping it cancels it, so none of its batches reach the next folder's items.
         self.loader = None;
@@ -78,6 +82,7 @@ impl FileList {
             self.order = snapshot.order;
             self.sel = snapshot.sel;
             self.disk = snapshot.disk;
+            self.compared = snapshot.compared;
             self.scroll.reset_to = Some(snapshot.scroll);
             if snapshot.sort != self.sort {
                 self.resort();
@@ -114,6 +119,7 @@ impl FileList {
             self.cache.pop_front();
         }
         let listing = self.take_listing();
+        let compared = self.take_compared();
         self.cache.push_back(Snapshot {
             folder: std::mem::take(&mut self.folder),
             listing,
@@ -122,6 +128,7 @@ impl FileList {
             sel: std::mem::take(&mut self.sel),
             scroll: self.scroll.offset,
             disk: self.disk,
+            compared,
             stashed: std::time::Instant::now(),
         });
         self.view.clear();

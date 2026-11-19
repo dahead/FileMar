@@ -11,6 +11,10 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 /// Finished operations kept for the jobs view.
 pub const MAX_HISTORY: usize = 200;
 
+/// Records that keep their comparison's result: one of a 100k-file tree holds every path and hash, so older
+/// records keep only its summary.
+const KEPT_RESULTS: usize = 3;
+
 /// How a finished operation ended.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Ending {
@@ -35,8 +39,10 @@ pub struct JobRecord {
     pub bytes: u64,
     /// Its errors as "path: message" lines.
     pub errors_text: String,
-    /// A comparison's result ("Details…" shows it).
+    /// A comparison's result ("Details…" shows it); only the newest [`KEPT_RESULTS`] records keep it.
     pub compare: Option<crate::compared::SharedResult>,
+    /// The comparison's one-line summary, kept after the result went.
+    pub compare_summary: Option<gpui::SharedString>,
 }
 
 impl JobRecord {
@@ -59,6 +65,7 @@ impl JobRecord {
             bytes: task.snapshot.done_bytes,
             errors_text: task.errors_text.clone(),
             compare: task.compare_result().and(task.compare.clone()),
+            compare_summary: task.compare_result().map(|r| crate::compared::summary(r).into()),
         }
     }
 
@@ -107,4 +114,38 @@ fn push(history: &mut VecDeque<JobRecord>, record: JobRecord) {
         history.pop_back();
     }
     history.push_front(record);
+    history.iter_mut().filter(|r| r.compare.is_some()).skip(KEPT_RESULTS).for_each(|r| r.compare = None);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::{Arc, OnceLock};
+
+    fn record(id: u64, compare: bool) -> JobRecord {
+        JobRecord {
+            id,
+            icon: Icon::Copy,
+            title: String::new(),
+            detail: String::new(),
+            ending: Ending::Done,
+            ended: 0,
+            took: Duration::ZERO,
+            bytes: 0,
+            errors_text: String::new(),
+            compare: compare.then(|| Arc::new(OnceLock::new())),
+            compare_summary: compare.then(|| "summary".into()),
+        }
+    }
+
+    #[test]
+    fn only_the_newest_records_keep_their_compare_result() {
+        let mut history = VecDeque::new();
+        for id in 0..10 {
+            push(&mut history, record(id, id % 2 == 0));
+        }
+        let kept: Vec<u64> = history.iter().filter(|r| r.compare.is_some()).map(|r| r.id).collect();
+        assert_eq!(kept, [8, 6, 4]);
+        assert!(history.iter().filter(|r| r.id % 2 == 0).all(|r| r.compare_summary.is_some()));
+    }
 }

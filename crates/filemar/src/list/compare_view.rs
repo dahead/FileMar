@@ -163,6 +163,13 @@ impl FileList {
         }
     }
 
+    /// Leaving the shown folder: a compare view's result and checksums go with it (into the folder cache, or away),
+    /// so a list that shows something else keeps no result alive.
+    pub(super) fn take_compared(&mut self) -> Compared {
+        self.stop_checksums();
+        std::mem::take(&mut self.compared)
+    }
+
     fn stop_checksums(&mut self) {
         if let Some((control, _)) = self.compared.running.take() {
             control.cancel();

@@ -93,6 +93,9 @@ impl Root {
             self.compare.done = None;
             self.compare.running = None;
             self.compare.stale = false;
+            // Byte and subfolder results can be one per file pair below both folders: not kept while unused. A
+            // worker still running writes into its own copy, which goes when it ends.
+            self.compare.contents = Arc::default();
         }
         let Some((left, right)) = pair.filter(|_| wanted) else {
             self.compare.on &= pair.is_some();
