@@ -5,7 +5,16 @@ systems; new features go into the phase whose area they belong to.
 
 ## Status
 
-Phases 0–28 are done (Linux checked, mostly headless); their descriptions were removed from this plan once done.
+Phases 0–29 are done (Linux checked, mostly headless); their descriptions were removed from this plan once done.
+Phase 29 (2026-11-19) added "Compare files" (Tools menu, context menu, palette with "duplicates", Ctrl+Shift+M):
+folders remember view, zoom, sort order, grouping and columns with their widths in one entry (core `folder_view`,
+`list/look.rs`; "Remember view per folder" on the View page, the most folders remembered on the Expert page, the
+entry changed longest ago goes first; tabs no longer keep a view or sort order of their own); core `compare_files`
+(size groups, hard links once, byte comparison for pairs, BLAKE3 with a 64 KiB first pass for larger groups) runs as
+a job of the kind "compare" (`ops::JobSpec::Compare`, its card stays until closed, "Details…" on the card and in the
+jobs view); the result is the tab `::Compare:<id>` (`compared.rs` keeps results with their jobs, `list/compare_view.rs`,
+`app/compare_result_bar.rs`: grouped by duplicate group with a fixed look never stored, Hash column, Copy, "Export as
+.txt…", checksums on demand in a Checksum column).
 Phase 23 (2026-11-19) put the UI in order (menus, context menus, shortcuts and the palette reach every function the
 same way) and added the automatic job queue: long jobs on the same drive run one after another, others side by side
 (core `job_queue`: drive keys without I/O, which kinds queue, which waiting job may start; `ops/queue.rs`: waiting
@@ -32,7 +41,7 @@ a password stays in memory while filemar runs. GVfs is no longer used for sftp /
 Phase 22 (2026-11-15) ported the fixes and features of the git tag `plugin-api-freeze` to `main`, without the plugin
 API.
 
-Still open from phases 0–28:
+Still open from phases 0–29:
 - Linux by hand: clipboard with GNOME / KDE, tray, mouse interaction with tabs, drags with Nautilus / Dolphin on
   Hyprland, eject / mount with a real removable drive, connect to server with a working login, network drives in
   This PC, AppImage and .deb packages, the Codeberg upload; the user's visual check of the UI.
@@ -58,6 +67,11 @@ Still open from phases 0–28:
   parsing is unit-tested only). Server folders are not searched, compared, sized or tagged; their items cannot be
   dragged out to other programs; nothing done on a server can be undone; recursive search and folder totals in
   Properties are left out on servers.
+- Compare files: the second file's dialog opens where the system decides (GPUI's file dialog takes no start folder,
+  so not in the other half's or the shown folder); checked headless on Linux with the split view and many files, the
+  dialog itself not (no portal in the headless sway). Folders remembered before phase 29 (views only, an older
+  format) are dropped once with the "settings reset" notice. A compare view, like a tag view, offers no rename or
+  delete.
 - Job queue: drives are told apart by their mount points, so two partitions of one disk
   count as two drives (their jobs run side by side).
 - Known gaps: no drag out on X11 (GPUI's X11 backend has no drag source; user decision 2026-11-18: not planned for
@@ -260,53 +274,10 @@ automatic Linux builds and the line-limit test.
 - [ ] Compare folders recursively in the two-list comparison (left out when comparing was improved, the costliest part): a
   folder is marked different when its contents differ; on a worker, cancellable, results cached per path; without
   it folders compare by existence only.
-- [ ] Compare files (user design, 2026-11-19): one feature and one engine for comparing files and finding
-  duplicates, not two. Goal: a lean, fast comparison without much UI, with a way to dig deeper.
-  Next phase: start, engine and display; the follow-up phases are listed at the end.
-  - First step: sort order (key and direction), "Group by", zoom (icon size of the view) and the details view's
-    visible columns with their widths are remembered per folder like the view (`settings.folder_views`,
-    `MAX_FOLDER_VIEWS`, no entry for the defaults), instead of one setting for all folders and a sort order per
-    tab; view, zoom, sort, grouping and columns of a folder are kept together in one entry. Hidden items and
-    thumbnails stay global: they decide what filemar shows at all, not how a folder looks.
-    Settings: "Remember view per folder" (on by default; off: one view, zoom, sort, grouping and columns for all
-    folders, the remembered entries are kept for turning it on again) and on the Expert page the most folders
-    remembered (default 2000, replaces the constant `MAX_FOLDER_VIEWS`; lowering it drops the surplus at once).
-    When full, the entry used longest ago goes (today `pop_first` drops the alphabetically first path, not the
-    oldest).
-    The compare result tab always starts with its own fixed preset (details view, grouped by duplicate group, its
-    columns with Hash), used only for that tab and never stored, neither per folder nor as a setting.
-  - Command "Compare files" (registry; context menu, Tools menu, command palette with "duplicates" as a search
-    word, a shortcut; not in the Edit menu). Files only: with folders or server items selected it is grayed out
-    (no tooltip with a reason: folders come with the next phase).
-  - Start: one file selected → if the other half of a split view has exactly one file selected, compare with it
-    at once; otherwise the system file dialog (as in "Copy to…") asks for the second file, opening in the other
-    half's folder, else in the shown folder. Two or more files selected → compare at once; three or more are
-    compared with each other.
-  - Engine (core, worker, cancellable with Pause / Cancel): group by size (a file with a unique size is unique
-    without being read; hard links count once). Size groups of exactly two: direct byte comparison in large
-    blocks, stops at the first difference and keeps its offset (never slower than hashing: no more reading, no
-    hash CPU). Groups of three or more: hash the first 64 KiB, then the whole file with BLAKE3 (cryptographic, so
-    no byte confirmation; several GB/s). The BLAKE3 hash of identical files comes from the same pass. No random
-    block checks: they prove nothing and cost seeks.
-  - Job: every comparison is a job of the kind "compare" (core `job_queue::JobKind::Compare`) with an icon of its
-    own, so it shows up in the jobs view like copying (state, progress, Pause / Cancel, finished jobs in the
-    history) and queues per drive like other long reads.
-  - Display: the operations card at the bottom of the list (as for copying) with progress; when done it shows the
-    result ("Identical", "Different from byte 1,234,567", "12 files: 2 duplicate groups (5 files), 7 unique")
-    and a "Details…" link. Compare cards stay until closed (they do not expire like other finished cards). The
-    finished job's row in the jobs view offers "Details…" as well.
-  - "Details…" opens the result as a tab (a virtual folder like the tag view, `::Compare:<job id>`; never a
-    dialog): the normal file list in the details view with the compared files themselves, grouped by duplicate
-    group with the existing "Group by" (a new grouping that only this view uses and sets itself, without changing
-    the user's grouping elsewhere): each group header names the BLAKE3 hash (with count and size), the unique files
-    form the last group; a Hash column. Two different files show "different from byte X" in a bar above the
-    list. Selection, preview, context menu and the usual file commands work as in every folder. "Copy" and
-    "Export as .txt…" put out the result. Checksums for checking published values (algorithm last chosen in
-    Properties, core `hash`) are computed on demand by a button. The result lives in memory with the job; the
-    tab is not saved in the session; "Details…" again brings an open result tab to the front.
-  - Following phases: first the same engine searches folders (the selection or the shown folder, recursively);
-    then "Select duplicates" in the result tab: all but one file per group selected by a keep rule, together with
-    the actions on them. Never the selection without the actions (user decision 2026-11-19).
+- [ ] Compare files, next steps (user design, 2026-11-19; phase 29 built the start, the engine and the display): first
+  the same engine searches folders (the selection or the shown folder, recursively); then "Select duplicates" in the
+  result tab: all but one file per group selected by a keep rule, together with the actions on them. Never the
+  selection without the actions (user decision 2026-11-19).
 - [ ] Review the whole app for errors, bugs and memory leaks: all crates, both platforms. Look especially at
   growing caches and maps (icons, thumbnails, folder cache, compare marks, closed tabs/windows), GPUI
   subscriptions and tasks that outlive their entity, worker threads that never end, handles not closed

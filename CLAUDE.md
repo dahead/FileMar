@@ -109,7 +109,8 @@ filemar stands on its own: there is no reference program; every feature works on
   drop, `nav/` the navigation bar (breadcrumbs, subfolder picker, address completion), `sidebar/` the navigation
   pane, `find/` the search box and quick filter chips, `list/` the file list of one tab (an entity painted on one
   GPUI canvas: loader, `nav.rs` navigation and the folder cache, selection, `layout.rs` geometry of all views,
-  pointer, keys, rename, drag, `scape/` the 3D landscape view – its geometry, camera and subfolder scan are core
+  pointer, keys, rename, drag, `look.rs` the folder's look remembered per folder (core `folder_view`: view, zoom, sort,
+  grouping, columns), `scape/` the 3D landscape view – its geometry, camera and subfolder scan are core
   `scape`), `icons/` the icon/thumbnail/type-name cache (GPUI images, worker threads),
   `watch.rs` the folder watcher, `persist.rs` saving settings and session on background threads (only the newest
   state is written), `archive.rs` archives (ZIP, tar.*) as read-only folders, `ops/` the process-wide background file operations (panel, conflicts, undo; `queue.rs` the automatic job queue per drive, rules in core `job_queue`), `jobs/` the jobs view (a tab
@@ -125,7 +126,8 @@ filemar stands on its own: there is no reference program; every feature works on
   network monitor (also re-reads the cloud folders when the sync clients' configuration changed), `sync/` rsync sync
   pairs at run time (core `cloud` holds the model, parsers and server addresses), `update/` the self-update, `bench/` the self-test (`FILEMAR_BENCH`, incl. the 100 MB own-memory
   budget), `trace.rs` start/exit diagnostics (`FILEMAR_TRACE`), `allocator.rs` the global allocator (mimalloc, purge
-  delay, own-memory figure, optional dhat heap profile), `theme/` palettes, metrics (all sizes/durations),
+  delay, own-memory figure, optional dhat heap profile), `compared.rs` the results of "Compare files" (core
+  `compare_files`; kept with their job, shown as the tab `::Compare:<id>` by `list/compare_view.rs`), `theme/` palettes, metrics (all sizes/durations),
   monospace font. `machine.toml` (core `machine`) caches the UI font family; no migration code for any file format.
 - UI texts go through core `i18n` (gettext catalogs). The code holds only short message ids – `area.name`, lowercase
   words with dots, e.g. `cmd.copy_path`, `common.cancel` (`common.` for texts used in several areas) – never the
@@ -147,7 +149,7 @@ filemar stands on its own: there is no reference program; every feature works on
 
 ## Where we are
 
-Check the **Status** section at the top of `PLAN.md` first. Phases 0–28 are done and their descriptions are removed
+Check the **Status** section at the top of `PLAN.md` first. Phases 0–29 are done and their descriptions are removed
 from the plan. Phase 22 (done) ported the fixes and features of the git tag `plugin-api-freeze` (a discarded state
 with a plugin API) to `main`, never the plugin API itself; there is no plugin API and none is to be rebuilt. The
 Status section also lists what is still open (checks by hand on Linux).
