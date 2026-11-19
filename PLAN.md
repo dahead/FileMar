@@ -262,10 +262,10 @@ automatic Linux builds and the line-limit test.
   it folders compare by existence only.
 - [ ] Compare files (user design, 2026-11-19): one feature and one engine for comparing files and finding
   duplicates, not two. Goal: a lean, fast comparison without much UI, with a way to dig deeper.
-  Its operations are jobs of the kind "compare" (core `job_queue::JobKind::Compare`) with an icon of their own.
+  Next phase: start, engine and display; the follow-up phases are listed at the end.
   - Command "Compare files" (registry; context menu, Tools menu, command palette with "duplicates" as a search
     word, a shortcut; not in the Edit menu). Files only: with folders or server items selected it is grayed out
-    and the tooltip says why.
+    (no tooltip with a reason: folders come with the next phase).
   - Start: one file selected → if the other half of a split view has exactly one file selected, compare with it
     at once; otherwise the system file dialog (as in "Copy to…") asks for the second file, opening in the other
     half's folder, else in the shown folder. Two or more files selected → compare at once; three or more are
@@ -276,19 +276,22 @@ automatic Linux builds and the line-limit test.
     hash CPU). Groups of three or more: hash the first 64 KiB, then the whole file with BLAKE3 (cryptographic, so
     no byte confirmation; several GB/s). The BLAKE3 hash of identical files comes from the same pass. No random
     block checks: they prove nothing and cost seeks.
+  - Job: every comparison is a job of the kind "compare" (core `job_queue::JobKind::Compare`) with an icon of its
+    own, so it shows up in the jobs view like copying (state, progress, Pause / Cancel, finished jobs in the
+    history) and queues per drive like other long reads.
   - Display: the operations card at the bottom of the list (as for copying) with progress; when done it shows the
     result ("Identical", "Different from byte 1,234,567", "12 files: 2 duplicate groups (5 files), 7 unique")
-    and a "Details…" link. Compare cards stay until closed (they do not expire like other finished cards) and
-    later appear in the jobs view of the job queue as well.
-  - "Details…": one view for every case, two files included: duplicate groups first, then unique files, each
-    with size and hash; two different files show "different from byte X". A click on a path opens a new tab in
-    its folder with the file selected; "Export as .txt…" and "Copy". Checksums for checking published values
-    (algorithm last chosen in Properties, core `hash`) are computed on demand by a button.
-  - Later, the same engine searches folders (the selection or the shown folder, recursively). After that, the
-    details get actions on selected files (delete, recycle bin, open path, export the result) together with
-    "Select duplicates": all but one file per group selected by a keep rule. Never the selection without the
-    actions (user decision 2026-11-19). The old Duplicates
-    plugin (`50aea0c`, `d987658`, `74b0564` in tag `plugin-api-freeze`) is a reference only.
+    and a "Details…" link. Compare cards stay until closed (they do not expire like other finished cards). The
+    finished job's row in the jobs view offers "Details…" as well.
+  - "Details…" opens a modal dialog of the window (like Properties or Disk usage, never a tab: tabs show folders),
+    one dialog for every case, two files included: duplicate groups first, then unique files, each with path,
+    size and hash; two different files show "different from byte X". Read-only in this phase: "Copy" and
+    "Export as .txt…". Checksums for checking published values (algorithm last chosen in Properties, core `hash`)
+    are computed on demand by a button.
+  - Following phases: first the same engine searches folders (the selection or the shown folder, recursively);
+    then the details dialog gets actions on selected files (delete, recycle bin, open the path in a tab, export
+    the result) together with "Select duplicates": all but one file per group selected by a keep rule. Never the
+    selection without the actions (user decision 2026-11-19).
 - [ ] Review the whole app for errors, bugs and memory leaks: all crates, both platforms. Look especially at
   growing caches and maps (icons, thumbnails, folder cache, compare marks, closed tabs/windows), GPUI
   subscriptions and tasks that outlive their entity, worker threads that never end, handles not closed
