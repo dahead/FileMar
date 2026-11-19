@@ -10,6 +10,9 @@ Fixed: marked with the commit (every high and medium item). Open: the low items 
 was checked on the Windows VM (clippy, all tests, a test for M14); the FTP changes (M18) were not run against an FTP
 server (none available here).
 
+Line numbers refer to `898654e` and may have moved by a few lines in the files fixed since then. Each open item
+names the failure and the suggested fix as the reviews traced them; check it against the code before fixing.
+
 High:
 - H1 (`e6fc8fa`) SFTP `stat` followed a link: deleting or moving a link to a folder on a server emptied its target.
 - H2 (`e6fc8fa`) server names with `/`, `\` or `..` became path parts: a hostile server could make a download
@@ -62,40 +65,109 @@ Medium:
 
 Low:
 - L1 a case-only rename on a case-insensitive server always fails (`remote/items.rs:396`).
+  Fix: when `to` equals `from` ignoring case, rename directly or through a temporary name.
 - L2 Windows maps every `\` of a server path to `/` (`remote/url.rs:115`).
+  A Unix server's file `a\b` next to a folder `a` with `b`: deleting `a\b` deletes `a/b`. Since H2 such names are
+  not listed any more; left: paths typed by the user. Fix: convert `\` only in typed text, never in paths filemar
+  built.
 - L3 a 7z extract keeps decoding blocks after cancel (`archive/tar.rs:84`).
+  sevenz-rust2 0.25 turns `Ok(false)` from `for_each_entries` into `SkipBlock`, not Stop: every remaining block is set
+  up (LZMA dictionary) after a cancel. Fix: `for_each_entries_with_decision`, return `EntryDecision::Stop` when
+  cancelled (also `:110`, `extract_7z`).
 - L4 Windows update: the new program's cleanup can delete `.started` before the old process sees it
   (`update/install.rs:147`).
+  The new program creates `<exe>.started` first in `main`; its `Updater::start` cleanup deletes it again. On Windows
+  `.old` stays locked, so the old process (`runner/exit.rs`, polls every 50 ms) has only the marker: missed, it kills
+  the new version after 15 s and rolls back. Fix: the old process deletes the marker after seeing it; drop `.started`
+  from `cleanup`.
 - L5 extracting below a link already on disk writes through it (`archive/extract.rs:196`).
+  Archive 1 holds `out -> ~/.config`, archive 2 `out/autostart/x.desktop`, both extracted into one folder: the second
+  writes outside it. Fix: run `below_link(&root, &dest)` for file and hard-link jobs too, skip with a report like
+  links.
 - L6 (`a5e3d80`) drags from tag and compare views count as "inside an archive" (`list/ops_api.rs:83`).
 - L7 Windows quick look of a server file passes the `sftp://` path to the preview host (`preview/native.rs:48`).
+  `load` recurses on the local copy and may return `Loaded::Native`; `NativeSlot::place` then hands `preview.target()`
+  (the `sftp://` path) to the preview host (`preview/load.rs:127`). Fix: never `Native` for remote paths, or carry the
+  local path in `Loaded::Native(path)`.
 - L8 the job history keeps up to 200 full compare results (`ops/history.rs:15`).
+  Up to 200 records each keep a full `CompareResult` (every path and hash); comparing a 100k-file tree a few times
+  keeps hundreds of MB until "Remove finished". Fix: keep results only in the newest few records (or cap by size),
+  older ones keep the summary text.
 - L9 a closed window leaves its tasks' cards and undo entries behind (`ops/visible.rs:112`).
+  With "auto close" off a closed window's task keeps `card = Some(closed window)`: its finished operation never
+  expires or reaches the history, its undo entries stay in `Operations::undo` (`ops/mod.rs:64,268`). Fix: on window
+  close set `card = None` for its tasks, drop its undo and refused entries.
 - L10 `exit_when_done` waits forever for held, paused or conflict-waiting jobs without a window (`runner/exit.rs:79`).
+  The last window merged into another process while a job is held, paused or waiting for a conflict decision: the
+  process lives on without window or tray, the job never ends. Fix: in the no-window path treat those as blocking and
+  hand them to a window, or cancel / ask.
 - L11 the jobs view copies the error text of every record on every render (`jobs/row.rs:184`).
+  About 5 renders a second while jobs run, each copies `title + errors_text` (can be megabytes) per record with
+  errors. Fix: store the copy text once as a `SharedString` in `JobRecord`.
 - L12 (`06f279f`) the Sort button's wheel cycle sticks at the disabled "Compare" (`app/tool_cycle.rs:34`).
 - L13 (`06f279f`) Quick Jump to a folder does nothing in a shell or jobs tab (`app/palette.rs:374`).
 - L14 the compare content cache stays after comparing is off (`app/compare.rs:34`).
+  `ContentCache` holds an entry per equal-size file pair (with "Compare subfolders" every pair below), kept for the
+  window's life after comparing is off (`app/compare_work.rs:39`). Fix: reset `compare.contents` when `sync_compare`
+  clears the pair.
 - L15 compare view checksums: no run id, not cancelled on leaving, O(n²) completeness check
   (`list/compare_view.rs:240`).
+  `Async::Checksum` has no run id (SHA-256 values shown as MD5 after switching mid-run); the thread is cancelled only
+  by `stop_checksums`, never on leaving the view or closing the tab; `checksums.iter().all(Option::is_some)` per
+  arriving checksum is O(n²) on the UI thread (`:247`, `:254`). Fix: run counter in the message, cancel in
+  `show_folder` and on release, count the remaining ones.
 - L16 a list unloaded for the memory budget is stashed with an empty listing (`list/nav.rs:60`).
+  `forget_unloaded()` runs before `stash()`, so a list unloaded for the budget (`list/budget.rs:372`) is stashed
+  empty: Back shows a blank list read without streaming, selection and scroll lost. Fix: skip `stash` when the list
+  was unloaded.
 - L17 a cached tag or compare view comes back with the other view's `tagged` / `compared` (`list/nav.rs:73`).
+  Tag view A, tag view B, Back: until A is read again its items open, copy and show the Folder column of B's paths at
+  the same indices; a compare view groups by the other result. Fix: keep `tagged` and `compared` in the `Snapshot` and
+  restore them with the listing.
 - L18 (`6092f23`) a closed window's expanded folders stay watched (`watch.rs:138`).
 - L19 a list keeps its compare result after leaving the compare view (`list/compare_view.rs:160`).
+  `Compared.result` keeps the `SharedResult` alive for the tab's life after it navigated away. Fix: drop `compared`
+  when `load_look` finds the list is no longer in a compare view.
 - L20 Windows: virtual files of one drop with the same name overwrite each other (`windows/dnd/virtual_files.rs:63`).
+  Several Outlook mails with the same subject dragged in at once: only the last arrives, no error (also `:148`,
+  `:155`, `:176`). Fix: unique names for later duplicates (core `unique_name`) when building `items`.
 - L21 (`06f279f`) Linux netlink watch ends for good on `ENOBUFS` / `EINTR` (`linux/netwatch.rs:22`).
 - L22 Wayland clipboard read has no time limit (`linux/clipboard/wayland.rs:35`).
+  `pipe.read_to_end` without a deadline: a hung clipboard owner blocks the paste worker for good. Fix: poll the pipe
+  with a deadline like `x11::fetch` (1.5 s).
 - L23 the server preview cache is never trimmed and a half-written copy can be shown (`remote_files.rs:28`).
+  The `remote-preview` cache (up to 32 MB per file and version) is never trimmed; `copy.is_file()` is true while a
+  download still writes it, so quick look can show a truncated file (preview pane and quick look have their own
+  workers). Fix: download under a temporary name and rename when complete; cap the cache.
 - L24 a `known_hosts` read error is shown as an unknown host key forever (`filemar-remote/src/sftp_auth.rs:46`).
+  Any `check_known_hosts_path` error becomes `UnknownHostKey`, but an accept is honored only on `Ok(false)` (`:34`): a
+  `known_hosts` with a non-UTF-8 byte means no SFTP server can be connected. Fix: report a read or parse error as its
+  own problem naming the file, or honor the accept there too.
 - L25 a remembered server's connect navigates whatever tab is active when it ends (`app/remote_connect.rs:30`).
+  Clicking a slow remembered server, then switching tabs: the other tab jumps to the server up to 20 s later, without
+  feedback meanwhile. Fix: remember the tab id at the click and navigate only that tab if it still exists.
 - L26 a tab drag's hover gap can stay open in another process' window (`runner/peers.rs:183`, `app/tab_drag.rs:112`).
+  The worker keeps only the last `Hover` of a batch whatever pid it goes to, so the old peer misses its `Hover{at:
+  None}`; `cancel_drag` (Esc) never calls `hover_peer(None, ..)`. Fix: deduplicate hovers per pid keeping any `at:
+  None`; call `crate::runner::hover_peer(None, 0, cx)` wherever a drag ends without a drop on a peer.
 - L27 every start deletes `.new` / `.download` / `.old` of another running process (`update/mod.rs:130`).
+  Single instance off: a second filemar's start deletes the first one's downloaded `<exe>.new` ("Restart to update"
+  then fails), its `.download` (Linux), its `.old` (`await_start` then takes any program for a good start). Fix: clean
+  up only in the restarted process (`from_pid`) or when no peer is alive; per-process names for `.download` / `.new`.
 - L28 update source threads blocked on a dead share are abandoned, one per check (`update/check.rs:39`).
+  One `update-source` thread per source and check, abandoned after the 40 s `SOURCE_TIMEOUT`: on a hard-mounted dead
+  share every check (4 h) and "Check now" adds a blocked thread. Fix: an in-flight flag per source; skip and report
+  unreachable while the previous probe has not returned.
 - L29 permission check boxes compute from the drawn mode, several chmod threads race (`dialogs/props_details.rs:115`).
+  On a slow SFTP server: "Group: write" (644 → 664), then "Others: read" before the first answer sends 646 and undoes
+  the first change; two chmod threads race (`properties.rs:262`). Fix: update `details.mode` at once (put it back on
+  error) and run changes one after another on one worker.
 - L30 (`06f279f`) the autostart switch re-reads in a loop when `current_exe` fails (`prefs/autostart.rs:75`).
 - L31 (`d7e8170`) Properties' metadata loop does not check cancel (slow on servers; `dialogs/properties.rs:372`).
 - L32 a compare result tab dragged to another window is dropped like one restored from disk (`tabs/session.rs:47`;
   job ids restart with every process, so keeping it needs a check that the result is this process's).
+  Fix: keep a compare tab on a move within the process when `crate::compared::get(id)` has its result; drop it when
+  restored from disk.
 
 ## Review 2026-11-16
 
