@@ -283,15 +283,18 @@ automatic Linux builds and the line-limit test.
     result ("Identical", "Different from byte 1,234,567", "12 files: 2 duplicate groups (5 files), 7 unique")
     and a "Details…" link. Compare cards stay until closed (they do not expire like other finished cards). The
     finished job's row in the jobs view offers "Details…" as well.
-  - "Details…" opens a modal dialog of the window (like Properties or Disk usage, never a tab: tabs show folders),
-    one dialog for every case, two files included: duplicate groups first, then unique files, each with path,
-    size and hash; two different files show "different from byte X". Read-only in this phase: "Copy" and
-    "Export as .txt…". Checksums for checking published values (algorithm last chosen in Properties, core `hash`)
-    are computed on demand by a button.
+  - "Details…" opens the result as a tab (a virtual folder like the tag view, `::Compare:<job id>`; never a
+    dialog): the normal file list in the details view with the compared files themselves, grouped by duplicate
+    group with the existing "Group by" (a new grouping that only this view uses and sets itself, without changing
+    the user's grouping elsewhere): each group header names the BLAKE3 hash (with count and size), the unique files
+    form the last group; a Hash column. Two different files show "different from byte X" in a bar above the
+    list. Selection, preview, context menu and the usual file commands work as in every folder. "Copy" and
+    "Export as .txt…" put out the result. Checksums for checking published values (algorithm last chosen in
+    Properties, core `hash`) are computed on demand by a button. The result lives in memory with the job; the
+    tab is not saved in the session; "Details…" again brings an open result tab to the front.
   - Following phases: first the same engine searches folders (the selection or the shown folder, recursively);
-    then the details dialog gets actions on selected files (delete, recycle bin, open the path in a tab, export
-    the result) together with "Select duplicates": all but one file per group selected by a keep rule. Never the
-    selection without the actions (user decision 2026-11-19).
+    then "Select duplicates" in the result tab: all but one file per group selected by a keep rule, together with
+    the actions on them. Never the selection without the actions (user decision 2026-11-19).
 - [ ] Review the whole app for errors, bugs and memory leaks: all crates, both platforms. Look especially at
   growing caches and maps (icons, thumbnails, folder cache, compare marks, closed tabs/windows), GPUI
   subscriptions and tasks that outlive their entity, worker threads that never end, handles not closed
