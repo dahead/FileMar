@@ -2,7 +2,7 @@
 //! start, so listing reads every header once (the list caches the index) and extracting streams through the
 //! archive again, writing the selected entries. Devices and pipes inside a tar are not shown or extracted.
 
-use super::extract::{ExtractResult, Job, safe_join, write_from};
+use super::extract::{DiskLinks, ExtractResult, Job, safe_join, write_from};
 use super::format::ArchiveFormat;
 use super::meter::Meter;
 use super::{ArchiveEntry, Link, normalize};
@@ -80,13 +80,14 @@ pub(super) fn extract_7z(archive: &Path, root: &Path, overwrite: bool, meter: Me
     let mut reader = sevenz_rust2::ArchiveReader::new(fs::File::open(archive)?, sevenz_rust2::Password::empty())
         .map_err(io::Error::other)?;
     let mut result = ExtractResult::default();
+    let mut on_disk = DiskLinks::new(root);
     let outcome = reader.for_each_entries(|entry, data| {
         if meter.control.checkpoint().is_err() {
             result.cancelled = true;
             return Ok(false);
         }
         let path = normalize(entry.name());
-        let Some(dest) = safe_join(root, &path).filter(|_| !path.is_empty()) else {
+        let Some(dest) = safe_join(root, &path).filter(|dest| !path.is_empty() && !on_disk.below(dest)) else {
             result.skipped.push(path);
             return Ok(true);
         };

@@ -1,7 +1,8 @@
 //! Extracting archives. Entries that would land outside the target folder (zip slip: `../x`, absolute
 //! paths) are skipped, and so is everything that would be written through a link the archive itself brings (a link
 //! `out -> /somewhere` followed by a file `out/x`): such entries are skipped by their path, and the links are made
-//! last, so no other spelling of a link's path (case, a trailing dot, an 8.3 short name) leads through one. Without
+//! last, so no other spelling of a link's path (case, a trailing dot, an 8.3 short name) leads through one. Nothing
+//! is written below a link that was on disk before either (an earlier archive's `out -> ~/.config`). Without
 //! `overwrite`, existing files are kept; with it, the new file is complete under a temporary name before it takes
 //! the old one's place, and a link there is replaced, not written through. Links of a tar come out as links, files
 //! the archive marks as executable stay so (through the platform's [`Files`]).
@@ -13,7 +14,7 @@ use crate::control::Control;
 use crate::file_ops::{Files, Progress, remove_entry, temp_sibling};
 use crate::naming::unique_name;
 use filetime::FileTime;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, BufReader, Read};
 use std::path::{Path, PathBuf};
@@ -95,6 +96,7 @@ pub fn extract_with(
         .collect();
     let through_link =
         |path: &Path| !link_paths.is_empty() && path.ancestors().any(|p| p != root && link_paths.contains(p));
+    let mut on_disk = DiskLinks::new(&root);
     let mut tops: HashSet<PathBuf> = HashSet::new();
     let mut jobs = Vec::new();
     let mut hard_links = Vec::new();
@@ -103,7 +105,7 @@ pub fn extract_with(
         let relative = &entry.path[base..];
         let dest = safe_join(&root, relative).filter(|dest| match entry.link {
             Some(Link::Symbolic(_)) => !dest.parent().is_some_and(through_link),
-            _ => !through_link(dest),
+            _ => !through_link(dest) && !on_disk.below(dest),
         });
         let Some(dest) = dest else {
             result.skipped.push(entry.path.clone());
@@ -120,7 +122,8 @@ pub fn extract_with(
             // (Only one that is extracted too: it lies below the same folder of the archive.)
             Some(Link::Hard(target)) => {
                 let source = target.strip_prefix(&entry.path[..base]).and_then(|inner| safe_join(&root, inner));
-                match source.filter(|source| *source != root && !through_link(source)) {
+                let inside = |source: &PathBuf| *source != root && !through_link(source) && !on_disk.below(source);
+                match source.filter(inside) {
                     Some(source) => hard_links.push((source, dest, entry.path.clone())),
                     None => result.skipped.push(entry.path.clone()),
                 }
@@ -187,6 +190,37 @@ fn below_link(root: &Path, dest: &Path) -> bool {
     let Some(parent) = dest.parent() else { return false };
     let is_link = |p: &Path| p.symlink_metadata().is_ok_and(|m| m.file_type().is_symlink());
     parent.ancestors().take_while(|p| *p != root).any(is_link)
+}
+
+/// Which folders below the target are links on disk, each folder looked at once (one `lstat`, not one per file).
+/// Only for items written before the archive's own links are made: a folder found to be no link stays one.
+pub(super) struct DiskLinks<'a> {
+    root: &'a Path,
+    known: HashMap<PathBuf, bool>,
+}
+
+impl<'a> DiskLinks<'a> {
+    pub(super) fn new(root: &'a Path) -> Self {
+        Self { root, known: HashMap::new() }
+    }
+
+    /// True if a folder between the root (excluded) and `dest` is a link on disk: writing `dest` would go through it.
+    pub(super) fn below(&mut self, dest: &Path) -> bool {
+        dest.parent().is_some_and(|dir| self.is_or_below_link(dir))
+    }
+
+    fn is_or_below_link(&mut self, dir: &Path) -> bool {
+        if dir == self.root || !dir.starts_with(self.root) {
+            return false;
+        }
+        if let Some(&known) = self.known.get(dir) {
+            return known;
+        }
+        let link = dir.symlink_metadata().is_ok_and(|m| m.file_type().is_symlink())
+            || dir.parent().is_some_and(|parent| self.is_or_below_link(parent));
+        self.known.insert(dir.to_path_buf(), link);
+        link
+    }
 }
 
 /// Puts a new item at `dest` through `make` (which creates the path it is given, and leaves nothing behind when it

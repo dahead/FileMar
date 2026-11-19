@@ -141,3 +141,44 @@ fn nothing_is_written_through_a_link() {
     skipped.sort_unstable();
     assert_eq!(skipped, ["d/l", "pre/l"]);
 }
+
+/// A link already on disk (`pre -> outside`, say from an earlier archive) was followed by files, folders and hard
+/// links of the next archive: only links were checked against it.
+#[cfg(unix)]
+#[test]
+fn nothing_is_written_below_a_link_that_was_there_before() {
+    let dir = tempfile::tempdir().unwrap();
+    let outside = dir.path().join("outside");
+    fs::create_dir(&outside).unwrap();
+    fs::write(outside.join("secret"), "s").unwrap();
+    let a = dir.path().join("a.tar");
+    let mut tar = ::tar::Builder::new(File::create(&a).unwrap());
+    let mut header = ::tar::Header::new_gnu();
+    header.set_entry_type(::tar::EntryType::Directory);
+    header.set_size(0);
+    header.set_mode(0o755);
+    header.set_cksum();
+    tar.append_data(&mut header, "pre/made/", std::io::empty()).unwrap();
+    for name in ["pre/autostart/x.desktop", "ok/y.txt"] {
+        let mut header = ::tar::Header::new_gnu();
+        header.set_size(1);
+        header.set_mode(0o644);
+        header.set_cksum();
+        tar.append_data(&mut header, name, &b"x"[..]).unwrap();
+    }
+    let mut header = ::tar::Header::new_gnu();
+    header.set_entry_type(::tar::EntryType::Link);
+    header.set_size(0);
+    tar.append_link(&mut header, "ok/hard", "pre/secret").unwrap();
+    tar.into_inner().unwrap();
+    let out = dir.path().join("out");
+    fs::create_dir(&out).unwrap();
+    std::os::unix::fs::symlink(&outside, out.join("pre")).unwrap();
+    let r = extract(&a, &[], &out, true, &Control::new(), &LinkFiles).unwrap();
+    assert_eq!(fs::read_dir(&outside).unwrap().count(), 1, "{r:?}");
+    assert_eq!(fs::read_to_string(out.join("ok/y.txt")).unwrap(), "x");
+    assert!(!out.join("ok/hard").exists());
+    let mut skipped = r.skipped.clone();
+    skipped.sort_unstable();
+    assert_eq!(skipped, ["ok/hard", "pre/autostart", "pre/autostart/x.desktop", "pre/made"]);
+}
