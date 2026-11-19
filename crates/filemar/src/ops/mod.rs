@@ -5,14 +5,16 @@
 //! foreground task polls their progress while something runs and sleeps otherwise (workers wake it through
 //! [`Wake`], and every job when it ends, so a finished job is reported at once and not with the next poll). Windows
 //! observe the global; finished operations hand their undo entry to the window that started them
-//! ([`Operations::take_undo`]). A card appears once its operation runs longer than 1.5 s, waits for a decision or
-//! ends with failed items; a finished card without errors goes away by itself after 5 s.
+//! ([`Operations::take_undo`]). A card appears once its operation runs longer than 1.5 s, waits in the queue,
+//! waits for a decision or ends with failed items; a finished card without errors goes away by itself after 5 s.
+//! Long jobs on the same drive run one after another ([`queue`]).
 
 pub mod card;
 pub mod clip;
 mod conflict;
 pub mod look;
 pub mod progress;
+mod queue;
 mod spec;
 mod task;
 mod trash_jobs;
@@ -24,6 +26,7 @@ pub use visible::expire;
 
 use filemar_core::file_ops::{self, ConflictPolicy, FixedDecision, OpContext, OpKind};
 use filemar_core::i18n::t;
+use filemar_core::job_queue;
 use filemar_core::paths::PathCase;
 use filemar_core::tf;
 use filemar_core::undo::UndoEntry;
@@ -130,7 +133,8 @@ pub fn start(kind: OpKind, sources: Vec<PathBuf>, target: Option<PathBuf>, origi
 /// Starts `spec` on the undo stack of window `origin`; `conflict` answers its conflicts.
 pub fn start_job(spec: JobSpec, conflict: ConflictPolicy, origin: &str, cx: &mut App) {
     init(cx);
-    cx.update_global::<Operations, _>(|ops, _| ops.start(spec, conflict, origin));
+    let mounts = crate::drop::current_volumes(cx);
+    cx.update_global::<Operations, _>(|ops, _| ops.start(spec, conflict, origin, &mounts));
 }
 
 impl Operations {
@@ -138,7 +142,8 @@ impl Operations {
         cx.global::<Operations>()
     }
 
-    fn start(&mut self, spec: JobSpec, conflict: ConflictPolicy, origin: &str) {
+    /// `mounts`: mount points of the drives, longest first (the job's drives are found among them).
+    fn start(&mut self, spec: JobSpec, conflict: ConflictPolicy, origin: &str, mounts: &[PathBuf]) {
         if spec.is_empty() {
             return;
         }
@@ -162,39 +167,61 @@ impl Operations {
         let (trash, files) = (self.platform.trash(), self.platform.files());
         let ctx = OpContext { case: self.case, trash, files, conflicts };
         let text = spec.text(self.platform.capabilities().trash_name);
-        let job = match spec.start(ctx, self.platform) {
-            Ok(job) => job,
-            Err(e) => {
-                // Reported like a refused operation: in the window's status bar (a release build has no console).
-                self.refused.push((origin.to_owned(), tf!("ops.cannot_start_operation", e)));
-                let _ = self.wake.unbounded_send(());
-                return;
+        let paths = spec.drive_paths();
+        let drives = job_queue::drives(paths.iter().map(PathBuf::as_path), mounts, self.case);
+        let mut task = Task::new(self.next_id, origin.to_owned(), text, drives, receiver);
+        if task.kind.queues(&task.drives) {
+            task.waiting = Some(queue::Waiting::new(spec, ctx));
+        } else {
+            match self.spawn(spec, ctx) {
+                Ok(job) => task.launch(job),
+                Err(e) => {
+                    // Reported like a refused operation: in the window's status bar (a release build has no console).
+                    self.refused.push((origin.to_owned(), tf!("ops.cannot_start_operation", e)));
+                    let _ = self.wake.unbounded_send(());
+                    return;
+                }
             }
-        };
+        }
+        if self.active_count() == 0 {
+            self.total_glide.reset();
+        }
+        self.tasks.push(task);
+        self.next_id += 1;
+        self.schedule();
+        let _ = self.wake.unbounded_send(());
+    }
+
+    /// Starts `spec`'s worker; its end wakes the poll task.
+    fn spawn(&self, spec: JobSpec, ctx: OpContext) -> std::io::Result<file_ops::Job> {
+        let job = spec.start(ctx, self.platform)?;
         let wake = self.wake.clone();
         job.on_end(move || {
             let _ = wake.unbounded_send(());
         });
-        if self.active_count() == 0 {
-            self.total_glide.reset();
-        }
-        self.tasks.push(Task::new(self.next_id, origin.to_owned(), text, job, receiver));
-        self.next_id += 1;
-        let _ = self.wake.unbounded_send(());
+        Ok(job)
     }
 
     pub fn wake(&self) -> &Wake {
         &self.wake
     }
 
-    /// Something to poll: an operation runs or a content comparison is pending.
+    /// Something to poll: an operation runs, a content comparison is pending, or a waiting one needs it.
     fn busy(&self) -> bool {
-        self.tasks.iter().any(|t| !t.is_finished() || t.conflict.as_ref().is_some_and(|c| c.is_comparing()))
+        self.tasks.iter().any(|t| {
+            let running = !t.is_finished() && !t.is_waiting();
+            running || Self::waiting_needs_poll(t) || t.conflict.as_ref().is_some_and(|c| c.is_comparing())
+        })
     }
 
-    /// Operations still running.
+    /// Operations not finished yet: running, paused or waiting in the queue.
     pub fn active(&self) -> impl Iterator<Item = &Task> {
         self.tasks.iter().filter(|t| !t.is_finished())
+    }
+
+    /// Operations whose worker runs (also paused ones), not the waiting ones.
+    pub fn running(&self) -> impl Iterator<Item = &Task> {
+        self.active().filter(|t| !t.is_waiting())
     }
 
     /// How many operations were started so far (refused ones do not count).
@@ -218,7 +245,9 @@ impl Operations {
     fn poll(&mut self) -> bool {
         let now = Instant::now();
         let mut ended = false;
+        let queued = self.tasks.iter().any(Task::is_waiting);
         for task in &mut self.tasks {
+            Self::show_waiting(task, now);
             if task.poll(now).is_some()
                 && let Some(outcome) = &task.outcome
             {
@@ -235,12 +264,17 @@ impl Operations {
                 }
                 continue;
             }
-            if !task.is_finished() && !task.auto_shown && now.duration_since(task.started) >= AUTO_SHOW_AFTER {
+            let running = !task.is_finished() && !task.is_waiting();
+            if running && !task.auto_shown && now.duration_since(task.started) >= AUTO_SHOW_AFTER {
                 task.auto_shown = true;
                 if task.card.is_none() {
                     task.wants_card.get_or_insert(now);
                 }
             }
+        }
+        // A job ended or a count came back: the queue decides again.
+        if queued {
+            self.schedule();
         }
         let fraction = self.fraction();
         self.total_glide.set(fraction, now);
@@ -287,7 +321,7 @@ impl Operations {
     /// Overall progress of the running operations (0..=1), by bytes where known.
     pub fn fraction(&self) -> f32 {
         let (mut done, mut total, mut items_done, mut items_total) = (0u64, 0u64, 0u64, 0u64);
-        for t in self.active() {
+        for t in self.running() {
             done += t.snapshot.done_bytes;
             total += t.snapshot.total_bytes;
             items_done += t.snapshot.done_items;
@@ -299,27 +333,32 @@ impl Operations {
 
     /// Still counting what to do (no totals yet).
     pub fn is_indeterminate(&self) -> bool {
-        self.active().all(|t| t.snapshot.phase == file_ops::Phase::Scanning)
+        self.running().all(|t| t.snapshot.phase == file_ops::Phase::Scanning)
     }
 
     /// One line for the status bar.
     pub fn summary(&self) -> String {
-        let active = self.active_count();
+        let (running, waiting) = (self.running().count(), self.waiting_count());
         let percent = (self.fraction() * 100.0).floor() as u32;
         if self.any_conflict() {
             return t("ops.waiting_decision").to_owned();
         }
-        match active {
+        let line = match running {
+            0 if waiting > 0 => return filemar_core::tn!("ops.jobs_waiting", waiting),
             0 => match self.error_count() {
                 0 if self.tasks.is_empty() => t("ops.no_file_operations").to_owned(),
                 0 => t("ops.all_file_operations_done").to_owned(),
                 n => filemar_core::tn!("ops.file_operations_finished_errors", n),
             },
             1 => {
-                let task = self.active().next().map_or("", Task::title);
+                let task = self.running().next().map_or("", Task::title);
                 format!("{task} · {percent} %")
             }
             n => tf!("ops.operations_percent", n, percent),
+        };
+        match waiting {
+            0 => line,
+            n => format!("{line} · {}", filemar_core::tn!("ops.n_waiting", n)),
         }
     }
 
@@ -352,21 +391,23 @@ impl Operations {
         self.pausable().all(Task::is_paused)
     }
 
+    /// Pause all / Resume all (waiting jobs are held / let go as well).
     pub fn pause_or_resume_all(&mut self) {
         let all_paused = self.all_paused();
         for t in self.tasks.iter_mut().filter(|t| !t.is_finished()) {
-            if all_paused {
-                t.control.resume();
-            } else if t.conflict.is_none() {
-                t.control.pause();
+            if t.is_paused() == all_paused && (all_paused || t.conflict.is_none()) {
+                t.toggle_pause();
             }
         }
+        self.schedule();
+        let _ = self.wake.unbounded_send(());
     }
 
     pub fn cancel_all(&mut self) {
         for t in self.tasks.iter_mut().filter(|t| !t.is_finished()) {
             t.cancel();
         }
+        let _ = self.wake.unbounded_send(());
     }
 
     pub fn remove_finished(&mut self) {

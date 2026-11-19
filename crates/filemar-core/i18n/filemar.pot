@@ -1882,6 +1882,9 @@ msgstr[1] ""
 msgid "ops.from_to"
 msgstr ""
 
+msgid "ops.held"
+msgstr ""
+
 msgid "ops.hidden_go_on_menu"
 msgstr ""
 
@@ -1906,6 +1909,9 @@ msgstr ""
 msgid "ops.hide_operations_go"
 msgstr ""
 
+msgid "ops.hold_tip"
+msgstr ""
+
 msgid "ops.identical_content"
 msgstr ""
 
@@ -1922,6 +1928,11 @@ msgstr[1] ""
 
 msgid "ops.items_failed"
 msgid_plural "ops.items_failed"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "ops.jobs_waiting"
+msgid_plural "ops.jobs_waiting"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -1984,6 +1995,11 @@ msgstr ""
 
 msgid "ops.moving_trash"
 msgstr ""
+
+msgid "ops.n_waiting"
+msgid_plural "ops.n_waiting"
+msgstr[0] ""
+msgstr[1] ""
 
 msgid "ops.newer"
 msgstr ""
@@ -2069,6 +2085,12 @@ msgstr ""
 msgid "ops.special_file_pipe_socket"
 msgstr ""
 
+msgid "ops.start_now"
+msgstr ""
+
+msgid "ops.start_now_tip"
+msgstr ""
+
 msgid "ops.still_exists_after_moving"
 msgstr ""
 
@@ -2113,7 +2135,13 @@ msgid_plural "ops.wait_decision"
 msgstr[0] ""
 msgstr[1] ""
 
+msgid "ops.waiting"
+msgstr ""
+
 msgid "ops.waiting_decision"
+msgstr ""
+
+msgid "ops.waiting_for"
 msgstr ""
 
 msgid "palette.custom_command"

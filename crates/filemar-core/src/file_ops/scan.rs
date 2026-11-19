@@ -18,9 +18,16 @@ pub fn totals(path: &Path, control: &Control) -> Totals {
 /// [`totals`] that ends early (with what it counted so far) once `stop` says so.
 pub fn totals_until(path: &Path, stop: &dyn Fn() -> bool) -> Totals {
     let mut t = Totals::default();
+    add_totals(path, &mut t, &|_| stop());
+    t
+}
+
+/// Adds the totals of `path` and everything below it to `t`; ends early once `stop` says so (it sees the totals
+/// counted so far).
+pub(crate) fn add_totals(path: &Path, t: &mut Totals, stop: &dyn Fn(&Totals) -> bool) {
     let mut stack: Vec<PathBuf> = vec![path.to_path_buf()];
     while let Some(p) = stack.pop() {
-        if stop() {
+        if stop(t) {
             break;
         }
         let Ok(meta) = p.symlink_metadata() else { continue };
@@ -33,7 +40,6 @@ pub fn totals_until(path: &Path, stop: &dyn Fn() -> bool) -> Totals {
             t.bytes += meta.len();
         }
     }
-    t
 }
 
 /// True for symbolic links and (on Windows) junctions, also when they point to folders.

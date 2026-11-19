@@ -58,9 +58,10 @@ pub fn card(task: &Task, ctx: &CardCtx, cx: &App) -> AnyElement {
         .truncate()
         .child(title_text.to_owned())
         .when(!task.detail.is_empty(), |d| d.tooltip(Tooltip::text(task.detail.clone())));
-    let header = look::header(look::icon_cell(icon, icon_color), title, sub_line(task, p)).children(buttons(task, ctx));
+    let header =
+        look::header(look::icon_cell(icon, icon_color), title, sub_line(task, p, cx)).children(buttons(task, ctx));
     let mut card = look::card(p).child(header);
-    if !finished && task.conflict.is_none() {
+    if !finished && task.conflict.is_none() && !task.is_waiting() {
         let fill = if task.is_paused() { p.text_tertiary } else { p.accent };
         let bar = progress::bar_in(&task.glide, task.snapshot.indeterminate(), 4.0, fill, p, ctx.reduced);
         card = card.child(look::indented().child(bar));
@@ -97,22 +98,30 @@ fn buttons(task: &Task, ctx: &CardCtx) -> Vec<AnyElement> {
         out.push(remove.into_any_element());
         return out;
     }
+    if task.is_waiting() {
+        let now = look::button(("op-start-now", id), t("ops.start_now"), false, p)
+            .tooltip(Tooltip::text(t("ops.start_now_tip")))
+            .on_click(move |_, _, cx| cx.update_global::<Operations, _>(|ops, _| ops.start_now(id)));
+        out.push(now.into_any_element());
+    }
     if task.conflict.is_none() {
+        let toggle = move |_: &gpui::ClickEvent, _: &mut Window, cx: &mut App| {
+            cx.update_global::<Operations, _>(|ops, _| ops.toggle_pause(id));
+        };
         let pause = if task.is_paused() {
-            look::button(("op-resume", id), t("ops.resume"), false, p)
-                .on_click(move |_, _, cx| with_task(id, cx, Task::toggle_pause))
-                .into_any_element()
+            look::button(("op-resume", id), t("ops.resume"), false, p).on_click(toggle).into_any_element()
         } else {
+            let tip = if task.is_waiting() { t("ops.hold_tip") } else { t("ops.pause") };
             look::icon_button(("op-pause", id), Icon::Pause, p)
-                .tooltip(Tooltip::text(t("ops.pause")))
-                .on_click(move |_, _, cx| with_task(id, cx, Task::toggle_pause))
+                .tooltip(Tooltip::text(tip))
+                .on_click(toggle)
                 .into_any_element()
         };
         out.push(pause);
     }
     let cancel = look::button(("op-cancel", id), t("common.cancel"), false, p)
         .tooltip(Tooltip::text(t("ops.stop_operation_what_done")))
-        .on_click(move |_, _, cx| with_task(id, cx, Task::cancel));
+        .on_click(move |_, _, cx| cx.update_global::<Operations, _>(|ops, _| ops.cancel(id)));
     let hide = look::icon_button(("op-hide", id), Icon::Close, p)
         .tooltip(Tooltip::text(t("ops.hide_operation_goes")))
         .on_click(move |_, _, cx| {
@@ -138,8 +147,8 @@ pub fn notice_hidden(running: usize, cx: &App) {
     crate::notice::post(text.to_owned(), false);
 }
 
-/// The secondary line: progress in numbers, the waiting decision, or how it ended.
-fn sub_line(task: &Task, p: &Palette) -> gpui::Div {
+/// The secondary line: progress in numbers, the waiting decision, its place in the queue, or how it ended.
+fn sub_line(task: &Task, p: &Palette, cx: &App) -> gpui::Div {
     let (id, s) = (task.id, &task.snapshot);
     let line = look::sub(p);
     if let Some(outcome) = &task.outcome {
@@ -181,6 +190,9 @@ fn sub_line(task: &Task, p: &Palette) -> gpui::Div {
     if task.conflict.is_some() {
         return line.child(look::dot(look::warn(p))).child(t("ops.waiting_decision"));
     }
+    if task.is_waiting() {
+        return line.child(waiting_text(task, cx));
+    }
     if s.indeterminate() {
         return line.child(t("ops.counting_items"));
     }
@@ -196,6 +208,18 @@ fn sub_line(task: &Task, p: &Palette) -> gpui::Div {
         }
     }
     line.child(text)
+}
+
+/// "Waiting for “Copying 3 items to …”", "Held".
+pub fn waiting_text(task: &Task, cx: &App) -> String {
+    match task.waits_for() {
+        _ if task.is_paused() => t("ops.held").to_owned(),
+        Some(behind) => match Operations::get(cx).tasks.iter().find(|t| t.id == behind) {
+            Some(other) => tf!("ops.waiting_for", other.title()),
+            None => t("ops.waiting").to_owned(),
+        },
+        None => t("ops.waiting").to_owned(),
+    }
 }
 
 /// "11,186 of 40,000", with `bytes` also " · 1.1 GB of 2.4 GB".
@@ -227,10 +251,10 @@ pub fn summary_line(ops: &Operations) -> String {
         n => parts.push(filemar_core::tn!("ops.wait_decision", n)),
     }
     // Operations run side by side: the slowest decides.
-    if let Some(left) = ops.active().filter_map(time_left).reduce(f64::max) {
+    if let Some(left) = ops.running().filter_map(time_left).reduce(f64::max) {
         parts.push(tf!("ops.about_left", duration(left)));
     }
-    if ops.active_count() == 0 {
+    if ops.running().next().is_none() {
         parts.clear();
         parts.push(ops.summary());
     }

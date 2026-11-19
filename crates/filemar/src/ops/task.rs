@@ -1,15 +1,18 @@
-//! One operation as the UI sees it: the running job, its progress snapshot, transfer rate, a pending conflict with
-//! the optional content comparison, the outcome and undo step once it has finished, and which window shows its card.
+//! One operation as the UI sees it: its kind and drives, the job once it runs (until then it waits in the queue,
+//! `queue.rs`), its progress snapshot, transfer rate, a pending conflict with the optional content comparison, the
+//! outcome and undo step once it has finished, and which window shows its card.
 
 use super::Wake;
 use super::look::Icon;
 use super::progress::Glide;
+use super::queue::Waiting;
 use super::spec::TaskText;
 use filemar_core::control::Control;
 use filemar_core::file_ops::{
     Conflict, ConflictRequest, Decision, Job, OpOutcome, Phase, Progress, ProgressSnapshot, Resolution, same_content,
 };
 use filemar_core::i18n::t;
+use filemar_core::job_queue::{JobKind, QueueState};
 use filemar_core::undo::UndoEntry;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -30,6 +33,11 @@ pub struct Task {
     pub detail: String,
     /// The line icon of its card.
     pub icon: Icon,
+    pub kind: JobKind,
+    /// The drives it uses (`filemar_core::job_queue::drive_key`).
+    pub drives: Vec<String>,
+    /// Not started yet: what starts it, and what it waits for.
+    pub(super) waiting: Option<Waiting>,
     pub control: Control,
     progress: Arc<Progress>,
     job: Option<Job>,
@@ -85,13 +93,15 @@ struct Rate {
 }
 
 impl Task {
+    /// A task without its job yet: [`Task::launch`] gives it one, or it waits in the queue first.
     pub(super) fn new(
         id: u64,
         origin: String,
         text: TaskText,
-        job: Job,
+        drives: Vec<String>,
         conflicts: Option<Receiver<ConflictRequest>>,
     ) -> Self {
+        let progress = Arc::new(Progress::default());
         Self {
             id,
             origin,
@@ -99,10 +109,13 @@ impl Task {
             title_done: text.done,
             detail: text.detail,
             icon: text.icon,
-            control: job.control.clone(),
-            progress: job.progress.clone(),
-            snapshot: job.progress.snapshot(),
-            job: Some(job),
+            kind: text.kind,
+            drives,
+            waiting: None,
+            control: Control::new(),
+            snapshot: progress.snapshot(),
+            progress,
+            job: None,
             conflicts,
             conflict: None,
             outcome: None,
@@ -119,6 +132,45 @@ impl Task {
             wants_card: None,
             card: None,
         }
+    }
+
+    /// The job runs from now on (it was just created, or its turn in the queue came).
+    pub(super) fn launch(&mut self, job: Job) {
+        self.waiting = None;
+        self.control = job.control.clone();
+        self.progress = job.progress.clone();
+        self.snapshot = job.progress.snapshot();
+        self.job = Some(job);
+        self.started = Instant::now();
+        self.rate = Rate::default();
+    }
+
+    /// Its job could not start: it ends with `message` as its one error.
+    pub(super) fn fail(&mut self, message: String) {
+        self.waiting = None;
+        let error = filemar_core::file_ops::OpError { path: PathBuf::new(), message };
+        self.end(OpOutcome { errors: vec![error], ..OpOutcome::default() }, Instant::now());
+    }
+
+    /// Still in the queue: no worker yet.
+    pub fn is_waiting(&self) -> bool {
+        self.waiting.is_some()
+    }
+
+    /// The task as the queue sees it.
+    pub fn queue_state(&self) -> QueueState {
+        match &self.waiting {
+            _ if self.is_finished() => QueueState::Finished,
+            Some(w) if w.held => QueueState::Held,
+            Some(_) => QueueState::Waiting,
+            None if self.control.is_paused() => QueueState::Paused,
+            None => QueueState::Running,
+        }
+    }
+
+    /// The id of the job it waits for (`None`: it does not wait, or it is held).
+    pub fn waits_for(&self) -> Option<u64> {
+        self.waiting.as_ref().filter(|w| !w.held).and_then(|w| w.behind)
     }
 
     pub fn title(&self) -> &str {
@@ -149,8 +201,12 @@ impl Task {
         self.finished_at.unwrap_or_else(Instant::now).saturating_duration_since(self.started)
     }
 
+    /// Paused by the user; a waiting task is held (it neither starts nor blocks others).
     pub fn is_paused(&self) -> bool {
-        self.control.is_paused()
+        match &self.waiting {
+            Some(w) => w.held,
+            None => self.control.is_paused(),
+        }
     }
 
     pub fn error_count(&self) -> usize {
@@ -167,6 +223,17 @@ impl Task {
     pub(super) fn poll(&mut self, now: Instant) -> Option<&OpOutcome> {
         if self.is_finished() {
             return None;
+        }
+        if let Some(waiting) = &mut self.waiting {
+            if !self.control.is_cancelled() {
+                waiting.poll_count();
+                return None;
+            }
+            // Cancelled before it started: it ends without having done anything.
+            waiting.stop_count();
+            self.waiting = None;
+            self.end(OpOutcome { cancelled: true, ..OpOutcome::default() }, now);
+            return self.outcome.as_ref();
         }
         self.snapshot = self.progress.snapshot();
         // While the totals are still counted the fraction means nothing yet (and the bar never moves back).
@@ -194,9 +261,14 @@ impl Task {
             return None;
         }
         let result = self.job.take().map(Job::wait).unwrap_or_default();
-        let outcome = result.outcome;
         self.undo = result.undo;
         self.snapshot = self.progress.snapshot();
+        self.end(result.outcome, now);
+        self.outcome.as_ref()
+    }
+
+    /// Takes `outcome` as the end of the task.
+    fn end(&mut self, outcome: OpOutcome, now: Instant) {
         self.errors_text = outcome.errors_text();
         self.errors_shown = shown_errors(&outcome);
         self.conflict = None;
@@ -204,7 +276,6 @@ impl Task {
         // Failed items are shown even when the operation was quick or its card was hidden.
         self.wants_card = (!outcome.cancelled && !outcome.errors.is_empty()).then_some(now);
         self.outcome = Some(outcome);
-        self.outcome.as_ref()
     }
 
     fn measure_rate(&mut self, now: Instant) {
@@ -226,7 +297,12 @@ impl Task {
         }
     }
 
+    /// Pauses or resumes it; a waiting task is held or let go (the queue decides again, `Operations::toggle_pause`).
     pub fn toggle_pause(&mut self) {
+        if let Some(w) = &mut self.waiting {
+            w.held = !w.held;
+            return;
+        }
         if self.is_paused() {
             self.control.resume();
         } else {
@@ -236,6 +312,7 @@ impl Task {
         self.rate.at = None;
     }
 
+    /// Cancels it; a waiting task ends with the next poll.
     pub fn cancel(&mut self) {
         // Cancelling while a conflict waits: the dropped reply channel cancels the operation.
         if let Some(c) = self.conflict.take() {

@@ -44,8 +44,9 @@ pub const NAMES: &[(&str, Group)] = &[
     ("keyboard", Group::Check(10)),
     ("reload", Group::Check(11)),
     ("tags", Group::Check(12)),
-    ("windows", Group::Check(13)),
-    ("exit", Group::Check(14)),
+    ("queue", Group::Check(13)),
+    ("windows", Group::Check(14)),
+    ("exit", Group::Check(15)),
 ];
 
 #[derive(Clone, Copy)]

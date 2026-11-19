@@ -113,7 +113,7 @@ thread_local! {
 /// The volumes as they are now, read when a drag starts: a stick mounted a minute ago is a volume of its own
 /// (a drop there copies), one that is gone is none any more. The drives come from the network monitor, which
 /// follows mounts; the locations read at the start only add what it does not list.
-fn current_volumes(cx: &App) -> Arc<Vec<PathBuf>> {
+pub(crate) fn current_volumes(cx: &App) -> Arc<Vec<PathBuf>> {
     let shared = crate::shared::Shared::get(cx);
     let net = shared.network.snapshot();
     let mut found = volumes(&net.drives);

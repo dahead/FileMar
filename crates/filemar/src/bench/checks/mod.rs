@@ -13,6 +13,7 @@ mod keyboard_keys;
 mod keyboard_menus;
 mod memory;
 mod network;
+mod queue;
 mod reload;
 mod rename;
 mod sessions;
@@ -43,6 +44,7 @@ pub static ALL: &[MakeCheck] = &[
     |_| Script::boxed("Keyboard", keyboard::State::default(), keyboard::steps()),
     |_| Script::boxed("Reloads", reload::State::default(), reload::steps()),
     |_| Script::boxed("File tags", tags::State::default(), tags::steps()),
+    |_| Script::boxed("Job queue", queue::State::default(), queue::steps()),
     |ends| Script::boxed("Windows", windows::State::new(ends), windows::steps()),
     |ends| Script::boxed("Exit", exit::State::new(ends), exit::steps()),
 ];

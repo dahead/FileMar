@@ -15,6 +15,7 @@
 #[cfg(test)]
 mod tests;
 
+use crate::file_ops::scan::{Totals, add_totals};
 use crate::paths::PathCase;
 use crate::remote::RemotePath;
 use std::path::{Component, Path, PathBuf};
@@ -68,6 +69,20 @@ impl JobKind {
 /// Whether counted sources are small enough to start at once although their drive is busy.
 pub fn is_small(bytes: u64, items: u64) -> bool {
     bytes <= SMALL_BYTES && items <= SMALL_ITEMS
+}
+
+/// Counts `paths` with everything below them, but only as far as it takes to know whether they are small: the
+/// (bytes, items) when they are, `None` when they are not or `stop` ended the count.
+pub fn small_totals(paths: &[PathBuf], stop: &dyn Fn() -> bool) -> Option<(u64, u64)> {
+    let mut t = Totals::default();
+    let over = |t: &Totals| !is_small(t.bytes, t.items);
+    for path in paths {
+        add_totals(path, &mut t, &|t| stop() || over(t));
+        if stop() || over(&t) {
+            return None;
+        }
+    }
+    Some((t.bytes, t.items))
 }
 
 /// The drive `path` is on: the server's key for a server path, the longest of `mounts` (mount points of drives and

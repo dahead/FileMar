@@ -1882,6 +1882,9 @@ msgstr[1] "Dateivorgänge mit {} Fehlern beendet"
 msgid "ops.from_to"
 msgstr "Von {} nach {}"
 
+msgid "ops.held"
+msgstr "Zurückgestellt"
+
 msgid "ops.hidden_go_on_menu"
 msgstr "Die Vorgänge laufen im Hintergrund weiter. Bearbeiten › Dateivorgänge anzeigen zeigt sie wieder an, dort lassen sie sich auch abbrechen."
 
@@ -1906,6 +1909,9 @@ msgstr "Vorgänge ausblenden"
 msgid "ops.hide_operations_go"
 msgstr "Ausblenden; die Vorgänge laufen weiter"
 
+msgid "ops.hold_tip"
+msgstr "Zurückstellen: startet erst nach Fortsetzen"
+
 msgid "ops.identical_content"
 msgstr "Identischer Inhalt"
 
@@ -1924,6 +1930,11 @@ msgid "ops.items_failed"
 msgid_plural "ops.items_failed"
 msgstr[0] "{} Element fehlgeschlagen"
 msgstr[1] "{} Elemente fehlgeschlagen"
+
+msgid "ops.jobs_waiting"
+msgid_plural "ops.jobs_waiting"
+msgstr[0] "{} Vorgang wartet"
+msgstr[1] "{} Vorgänge warten"
 
 msgid "ops.keep_both"
 msgstr "Beide behalten"
@@ -1984,6 +1995,11 @@ msgstr "{} wird nach „{}“ verschoben"
 
 msgid "ops.moving_trash"
 msgstr "{} wird in den {} verschoben"
+
+msgid "ops.n_waiting"
+msgid_plural "ops.n_waiting"
+msgstr[0] "{} wartet"
+msgstr[1] "{} warten"
 
 msgid "ops.newer"
 msgstr "neuer"
@@ -2069,6 +2085,12 @@ msgstr "Quelle und Ziel sind dasselbe Element"
 msgid "ops.special_file_pipe_socket"
 msgstr "Spezialdatei (Pipe, Socket oder Gerät) – übersprungen"
 
+msgid "ops.start_now"
+msgstr "Jetzt starten"
+
+msgid "ops.start_now_tip"
+msgstr "Sofort starten, neben den Vorgängen auf demselben Laufwerk"
+
 msgid "ops.still_exists_after_moving"
 msgstr "Existiert nach dem Verschieben in den Papierkorb noch"
 
@@ -2113,8 +2135,14 @@ msgid_plural "ops.wait_decision"
 msgstr[0] "{} wartet auf eine Entscheidung"
 msgstr[1] "{} warten auf eine Entscheidung"
 
+msgid "ops.waiting"
+msgstr "Wartet"
+
 msgid "ops.waiting_decision"
 msgstr "Wartet auf Ihre Entscheidung"
+
+msgid "ops.waiting_for"
+msgstr "Wartet auf „{}“"
 
 msgid "palette.custom_command"
 msgstr "Eigener Befehl"

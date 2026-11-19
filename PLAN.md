@@ -265,9 +265,6 @@ one commit.
   drive run one after another by themselves (two big copies on one disk slow each other down, an HDD badly), jobs on
   different drives run side by side as before. Every job has an id, a kind with its icon (copy / move, delete,
   pack / unpack, compare, sync; quick ones: other) and is managed in the jobs list.
-  - ah2. Operations: a waiting job has no thread yet (its card says "Waiting for …" with "Start now"); a small one
-    slips through: while it waits its sources are counted on a worker, and with at most 64 MB and 1,000 items it
-    starts at once. Waiting jobs can be held, cancelled and moved up / down; the status bar counts waiting jobs.
   - ah3. Kinds and icons on cards and in the jobs list (new: pack / unpack, compare).
   - ah4. The jobs view as a tab (`::Jobs`): every job of the process with icon, id, title, state (running with
     progress, paused, waiting with the job it waits for, held, done, failed, cancelled), Pause / Resume, Cancel,

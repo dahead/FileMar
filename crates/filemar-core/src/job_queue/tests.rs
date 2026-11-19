@@ -137,3 +137,23 @@ fn a_job_without_drives_starts() {
     let v = plan(&[entry(QueueState::Running, &a), entry(QueueState::Waiting, &none)]);
     assert_eq!(v[1], Some(Verdict::Start));
 }
+
+#[test]
+fn small_totals_counts_a_small_folder() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().join("small");
+    std::fs::create_dir(&dir).unwrap();
+    std::fs::write(dir.join("a"), [0u8; 10]).unwrap();
+    let totals = small_totals(&[dir], &|| false);
+    assert_eq!(totals, Some((10, 2)));
+}
+
+#[test]
+fn small_totals_gives_up_on_too_many_items() {
+    let tmp = tempfile::tempdir().unwrap();
+    for i in 0..=SMALL_ITEMS {
+        std::fs::write(tmp.path().join(i.to_string()), []).unwrap();
+    }
+    let totals = small_totals(&[tmp.path().to_path_buf()], &|| false);
+    assert_eq!(totals, None);
+}

@@ -1882,6 +1882,9 @@ msgstr[1] "File operations finished with {} errors"
 msgid "ops.from_to"
 msgstr "From {} to {}"
 
+msgid "ops.held"
+msgstr "Held"
+
 msgid "ops.hidden_go_on_menu"
 msgstr "The operations go on in the background. Edit › Show file operations shows them again, where they can be cancelled."
 
@@ -1906,6 +1909,9 @@ msgstr "Hide the operations"
 msgid "ops.hide_operations_go"
 msgstr "Hide; the operations go on"
 
+msgid "ops.hold_tip"
+msgstr "Hold: it does not start until resumed"
+
 msgid "ops.identical_content"
 msgstr "Identical content"
 
@@ -1924,6 +1930,11 @@ msgid "ops.items_failed"
 msgid_plural "ops.items_failed"
 msgstr[0] "{} item failed"
 msgstr[1] "{} items failed"
+
+msgid "ops.jobs_waiting"
+msgid_plural "ops.jobs_waiting"
+msgstr[0] "{} operation waiting"
+msgstr[1] "{} operations waiting"
 
 msgid "ops.keep_both"
 msgstr "Keep both"
@@ -1984,6 +1995,11 @@ msgstr "Moving {} to “{}”"
 
 msgid "ops.moving_trash"
 msgstr "Moving {} to the {}"
+
+msgid "ops.n_waiting"
+msgid_plural "ops.n_waiting"
+msgstr[0] "{} waiting"
+msgstr[1] "{} waiting"
 
 msgid "ops.newer"
 msgstr "newer"
@@ -2069,6 +2085,12 @@ msgstr "Source and target are the same item"
 msgid "ops.special_file_pipe_socket"
 msgstr "Special file (pipe, socket or device) – skipped"
 
+msgid "ops.start_now"
+msgstr "Start now"
+
+msgid "ops.start_now_tip"
+msgstr "Start at once, next to the operations on the same drive"
+
 msgid "ops.still_exists_after_moving"
 msgstr "Still exists after moving to the trash"
 
@@ -2113,8 +2135,14 @@ msgid_plural "ops.wait_decision"
 msgstr[0] "{} waits for a decision"
 msgstr[1] "{} wait for a decision"
 
+msgid "ops.waiting"
+msgstr "Waiting"
+
 msgid "ops.waiting_decision"
 msgstr "Waiting for your decision"
+
+msgid "ops.waiting_for"
+msgstr "Waiting for “{}”"
 
 msgid "palette.custom_command"
 msgstr "Custom command"

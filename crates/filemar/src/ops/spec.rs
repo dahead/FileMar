@@ -6,6 +6,7 @@ use filemar_core::archive::{self, ArchiveFormat};
 use filemar_core::file_ops::links::links_job;
 use filemar_core::file_ops::{self, Job, OpContext, OpKind, OpRequest};
 use filemar_core::i18n::t;
+use filemar_core::job_queue::JobKind;
 use filemar_core::paths::PathCase;
 use filemar_core::tf;
 use filemar_core::tr_mark;
@@ -37,6 +38,7 @@ pub struct TaskText {
     pub done: String,
     pub detail: String,
     pub icon: Icon,
+    pub kind: JobKind,
     /// Folders the operation changes: lists showing them reload when it ends.
     pub folders: Vec<PathBuf>,
 }
@@ -62,6 +64,55 @@ impl JobSpec {
             }
             _ => None,
         }
+    }
+
+    /// What the job does (its icon, whether it waits for other jobs on its drives).
+    pub fn kind(&self) -> JobKind {
+        match self {
+            JobSpec::Transfer { kind: OpKind::Copy, .. } => JobKind::Copy,
+            JobSpec::Transfer { kind: OpKind::Move, .. } => JobKind::Move,
+            JobSpec::Transfer { kind: OpKind::Delete, .. } => JobKind::Delete,
+            JobSpec::Transfer { kind: OpKind::Trash, .. } => JobKind::Trash,
+            JobSpec::Compress { .. } => JobKind::Pack,
+            JobSpec::Extract { .. } => JobKind::Unpack,
+            JobSpec::EmptyTrash => JobKind::EmptyTrash,
+            JobSpec::Rsync { .. } => JobKind::Sync,
+            JobSpec::Links { .. } | JobSpec::Restore { .. } => JobKind::Other,
+        }
+    }
+
+    /// The paths whose drives the job reads or writes.
+    pub fn drive_paths(&self) -> Vec<PathBuf> {
+        let mut paths = match self {
+            JobSpec::Transfer { sources, .. } | JobSpec::Compress { sources, .. } | JobSpec::Links { sources, .. } => {
+                sources.clone()
+            }
+            JobSpec::Extract { archives, .. } => archives.clone(),
+            // The trash of the home folder's drive (other drives keep their own, emptied in the same pass).
+            JobSpec::EmptyTrash => std::env::home_dir().into_iter().collect(),
+            JobSpec::Rsync { pair, .. } => vec![PathBuf::from(&pair.local), PathBuf::from(&pair.remote)],
+            JobSpec::Restore { .. } => Vec::new(),
+        };
+        match self {
+            JobSpec::Transfer { target: Some(target), .. }
+            | JobSpec::Extract { target: Some(target), .. }
+            | JobSpec::Compress { target, .. }
+            | JobSpec::Links { target, .. } => paths.push(target.clone()),
+            _ => {}
+        }
+        paths
+    }
+
+    /// The local items to count while the job waits, so a small one can start at once (`None`: nothing to count
+    /// here, e.g. a server is involved or the job has no sources).
+    pub fn counted_paths(&self) -> Option<Vec<PathBuf>> {
+        let sources = match self {
+            JobSpec::Transfer { sources, .. } | JobSpec::Compress { sources, .. } => sources,
+            JobSpec::Extract { archives, .. } => archives,
+            _ => return None,
+        };
+        let local = !sources.is_empty() && !sources.iter().any(|s| filemar_core::remote::is_remote(s));
+        local.then(|| sources.clone())
     }
 
     /// Starts the job on its own thread. `ctx` answers the conflicts of copies and moves.
@@ -191,7 +242,7 @@ impl JobSpec {
             JobSpec::Rsync { .. } => Icon::Sync,
             _ => Icon::Other,
         };
-        TaskText { running, done, detail, icon, folders: unique }
+        TaskText { running, done, detail, icon, kind: self.kind(), folders: unique }
     }
 }
 
