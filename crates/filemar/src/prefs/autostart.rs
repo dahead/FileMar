@@ -72,6 +72,9 @@ impl OsSwitch {
                     self.error = None;
                 }
             }
+            // After a failed change the state is read again; a failed read is not repeated (it would fail the same
+            // way, in a loop: the program's own path not found).
+            Err(e) if self.failed => self.error = Some(e),
             Err(e) => {
                 self.error = Some(e);
                 self.failed = true;

@@ -372,11 +372,8 @@ impl super::Root {
                     self.activate_tab(index, window, cx);
                 }
             }
-            PaletteAction::Folder(path) => {
-                if let Some(list) = self.active_list() {
-                    list.update(cx, |l, cx| l.navigate(path.clone(), cx));
-                }
-            }
+            // Also from a shell tab or the jobs view, which have no list.
+            PaletteAction::Folder(path) => self.go(path.clone(), cx),
             PaletteAction::File(path) => {
                 let (platform, path) = (Shared::get(cx).platform, path.clone());
                 // Opening may block (file associations); never on the UI thread.

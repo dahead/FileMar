@@ -19,8 +19,12 @@ pub fn watch(changed: Box<dyn Fn() + Send>) {
         }
         let mut buf = vec![0u8; 8192];
         loop {
-            if recv(&fd, &mut buf[..], RecvFlags::empty()).is_err() {
-                return;
+            match recv(&fd, &mut buf[..], RecvFlags::empty()) {
+                Ok(_) => {}
+                // A burst overran the receive buffer (ENOBUFS), or a signal came: messages were lost, so the
+                // network changed in some way; only other errors end the watch.
+                Err(rustix::io::Errno::NOBUFS | rustix::io::Errno::INTR) => {}
+                Err(_) => return,
             }
             // One change sends several messages: read what is already there, then report once.
             while recv(&fd, &mut buf[..], RecvFlags::DONTWAIT).is_ok() {}

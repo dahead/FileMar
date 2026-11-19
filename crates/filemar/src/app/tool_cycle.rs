@@ -31,11 +31,15 @@ impl Root {
             Cycle::Group => super::toolbar::GROUP_MENU,
             Cycle::View => super::toolbar::VIEW_MENU,
         };
-        let choices = menu.iter().flatten().copied().filter(|&c| same_kind(c, current) && Command::get(c).shown());
-        let Some(next) = step(choices, current, forward) else { return };
-        if self.command_enabled(next, cx) {
-            self.run_command(next, window, cx);
-        }
+        // Disabled choices ("Compare" while not comparing) are stepped over: the cycle would stop at them.
+        let enabled: Vec<Cmd> = menu
+            .iter()
+            .flatten()
+            .copied()
+            .filter(|&c| same_kind(c, current) && Command::get(c).shown() && self.command_enabled(c, cx))
+            .collect();
+        let Some(next) = step(enabled.into_iter(), current, forward) else { return };
+        self.run_command(next, window, cx);
     }
 
     /// The mouse wheel over the button of `what`: one step per notch (touchpads: per row height scrolled).
