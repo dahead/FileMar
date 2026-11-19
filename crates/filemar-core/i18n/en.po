@@ -2495,6 +2495,9 @@ msgstr "{} entries saved to {}"
 msgid "prefs.example"
 msgstr "Example"
 
+msgid "prefs.expert"
+msgstr "Expert"
+
 msgid "prefs.export_dialog"
 msgstr "Export …"
 
@@ -2659,9 +2662,6 @@ msgstr "A new group without tabs; the tab bar shows it once it has a tab"
 
 msgid "prefs.new_tab_open_new"
 msgstr "New tab, “Open in new tab” and middle click. Pinned tabs stay in front; a reopened tab returns to where it was."
-
-msgid "prefs.new_versions"
-msgstr "New versions"
 
 msgid "prefs.next_current_tab"
 msgstr "Next to the current tab"
@@ -2863,6 +2863,9 @@ msgstr "Search box"
 
 msgid "prefs.search_subfolders_too"
 msgstr "Search subfolders too"
+
+msgid "prefs.settings"
+msgstr "Settings"
 
 msgid "prefs.settings_folder"
 msgstr "Settings folder"

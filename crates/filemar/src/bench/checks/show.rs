@@ -54,9 +54,9 @@ const PAGES: [(Page, &str); 12] = [
     (Page::Shell, "settings: Shell"),
     (Page::Windows, "settings: Windows"),
     (Page::Shortcuts, "settings: Shortcuts"),
-    (Page::Groups, "settings: Tab groups"),
     (Page::Commands, "settings: Commands"),
-    (Page::Backup, "settings: Import and export"),
+    (Page::Expert, "settings: Expert"),
+    (Page::Settings, "settings: Settings"),
     (Page::About, "settings: About"),
 ];
 

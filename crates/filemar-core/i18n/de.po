@@ -2495,6 +2495,9 @@ msgstr "{} Einträge gespeichert unter {}"
 msgid "prefs.example"
 msgstr "Beispiel"
 
+msgid "prefs.expert"
+msgstr "Experten"
+
 msgid "prefs.export_dialog"
 msgstr "Exportieren …"
 
@@ -2659,9 +2662,6 @@ msgstr "Eine neue Gruppe ohne Tabs; die Tableiste zeigt sie, sobald sie einen Ta
 
 msgid "prefs.new_tab_open_new"
 msgstr "Neuer Tab, „In neuem Tab öffnen“ und Mittelklick. Angeheftete Tabs bleiben vorne; ein wieder geöffneter Tab kehrt an seinen Platz zurück."
-
-msgid "prefs.new_versions"
-msgstr "Neue Versionen"
 
 msgid "prefs.next_current_tab"
 msgstr "Neben dem aktuellen Tab"
@@ -2863,6 +2863,9 @@ msgstr "Suchfeld"
 
 msgid "prefs.search_subfolders_too"
 msgstr "Unterordner mit durchsuchen"
+
+msgid "prefs.settings"
+msgstr "Einstellungen"
 
 msgid "prefs.settings_folder"
 msgstr "Einstellungsordner"

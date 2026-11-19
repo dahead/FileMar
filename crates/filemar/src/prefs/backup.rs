@@ -1,4 +1,4 @@
-//! The "Import & export" settings page: export the settings to a file and replace them with an exported file, and
+//! The "Settings" page of the settings window: export the settings to a file and replace them with an exported file, and
 //! open the settings folder. The file is chosen in the system's file dialog (which itself asks before overwriting an
 //! existing file); reading and writing run on a worker and the result shows below the buttons. The current settings
 //! are replaced only after a question, and a copy of them is kept next to `settings.toml`.

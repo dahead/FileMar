@@ -174,12 +174,12 @@ pub fn steps() -> Vec<StepFn<State>> {
                 format!("{open} windows: {}", strip(e)),
             );
             e.note_no_capture();
-            e.root(|r, window, cx| r.bench_open_settings(crate::prefs::Page::Groups, window, cx));
+            e.root(|r, window, cx| r.bench_open_settings(crate::prefs::Page::Windows, window, cx));
         }),
         frames(4),
         act(|s: &mut State, e| {
             let open = e.read(|r, _| r.has_dialog());
-            e.check("The settings page \"Tab groups\" opens", open, "");
+            e.check("The settings page \"Windows and tabs\" with the tab groups opens", open, "");
             e.root(|r, window, cx| r.bench_close_dialog(window, cx));
             fs_util::remove_tree(&s.root);
         }),

@@ -1,4 +1,4 @@
-//! Tab groups page: a window picked from all open filemar windows (also of other filemar processes; the own one
+//! Tab groups (on the Windows and tabs page): a window picked from all open filemar windows (also of other filemar processes; the own one
 //! first) and its groups in tab bar order – name, color, order, move to another or a new window, ungroup (delete a
 //! group without tabs), close – and a new group without tabs in that window. The page works through a
 //! [`GroupHost`] the window provides (`app/group_host.rs`), so every change

@@ -51,12 +51,6 @@ fn paint(p: &mut Pen, page: Page) {
             p.line((-7.5, -2.5), (7.5, -2.5));
             p.fill_rect(-3.5, -4.25, 5.0, 3.5);
         }
-        Page::Groups => {
-            // Two tabs on one colored line.
-            p.polyline(&[(-7.0, 3.0), (-7.0, -4.0), (-1.0, -4.0), (-1.0, 3.0)]);
-            p.polyline(&[(1.0, 3.0), (1.0, -4.0), (7.0, -4.0), (7.0, 3.0)]);
-            p.thick_line((-7.5, 5.5), (7.5, 5.5), 2.2);
-        }
         Page::Commands => p.outline(&[(1.5, -7.0), (-5.0, 1.0), (-0.5, 1.0), (-1.5, 7.0), (5.0, -1.0), (0.5, -1.0)]),
         Page::Shell => glyphs::paint(p, Glyph::Terminal, false),
         Page::Shortcuts => {
@@ -68,7 +62,14 @@ fn paint(p: &mut Pen, page: Page) {
             }
             p.line((-3.0, 3.0), (3.0, 3.0));
         }
-        Page::Backup => {
+        Page::Expert => {
+            // Three sliders with their knobs.
+            for (y, x) in [(-5.0, 2.5), (0.0, -3.0), (5.0, 1.0)] {
+                p.line((-7.0, y), (7.0, y));
+                p.fill_circle(x, y, 1.8);
+            }
+        }
+        Page::Settings => {
             // A tray with one arrow going in and one coming out.
             p.polyline(&[(-7.0, 1.0), (-7.0, 6.0), (7.0, 6.0), (7.0, 1.0)]);
             p.line((-3.0, -7.0), (-3.0, 2.5));

@@ -198,21 +198,25 @@ impl SettingsDialog {
                 super::cloud::rows(r, s, cx);
                 super::cloud_rsync::rows(self, r, s, window, cx);
             }
-            Page::Windows => pages::windows(r, s, cx),
-            Page::Shortcuts => shortcuts::rows(self, r, s, window, cx),
-            Page::Commands => custom::rows(self, r, s, window, cx),
-            Page::Groups => {
+            Page::Windows => {
+                pages::windows(r, s, cx);
                 let host = self.group_host.clone();
                 self.groups.rows(r, host, window, cx);
+                pages::instances(r, s);
             }
-            Page::Backup => {
+            Page::Shortcuts => shortcuts::rows(self, r, s, window, cx),
+            Page::Commands => custom::rows(self, r, s, window, cx),
+            Page::Expert => {
+                pages::motion(r, s, cx);
+                updates::sources_rows(r, s, self, window, cx);
+            }
+            Page::Settings => {
                 let tx = self.tx.clone();
                 self.backup.rows(r, s, tx, cx);
                 super::backup::folder_rows(r, cx);
             }
             Page::About => {
-                about::rows(r, &self.renderer, cx);
-                updates::rows(r, s, self.update_host.clone(), self, window, cx);
+                about::rows(r, s, &self.renderer, self.update_host.clone(), cx);
             }
         }
     }

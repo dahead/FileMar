@@ -1,5 +1,6 @@
-//! The General (with startup and background), Appearance and Windows pages. Labels of choices that are also commands (themes, menu bar) come from
-//! the command registry, so menus and settings always use the same words.
+//! The General (with startup and background), Appearance and Windows pages and the Expert page's motion. Labels of
+//! choices that are also commands (themes, menu bar) come from the command registry, so menus and settings always
+//! use the same words.
 
 use super::SettingsDialog;
 use super::autostart::OsSwitch;
@@ -85,7 +86,10 @@ pub fn appearance(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) 
         |s, v| s.address_bar = v,
         cx,
     );
+}
 
+/// Motion and rendering (Expert page).
+pub fn motion(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
     r.section(t("prefs.motion_rendering"));
     let motion = [
         (ReduceMotion::Automatic, t("prefs.automatic_fewer_frames_without")),
@@ -170,7 +174,10 @@ pub fn windows(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
     r.toggle(t("prefs.show_full_path_tab"), t("prefs.long_paths_shortened_middle"), s.tab_title_full_path, |s, v| {
         s.tab_title_full_path = v
     });
+}
 
+/// One filemar for every start or one per start (Windows page, below the tab groups).
+pub fn instances(r: &mut Rows, s: &Settings) {
     r.section(t("prefs.instances"));
     r.toggle(
         t("prefs.single_instance_further_starts"),

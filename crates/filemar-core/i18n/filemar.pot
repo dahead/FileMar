@@ -2495,6 +2495,9 @@ msgstr ""
 msgid "prefs.example"
 msgstr ""
 
+msgid "prefs.expert"
+msgstr ""
+
 msgid "prefs.export_dialog"
 msgstr ""
 
@@ -2658,9 +2661,6 @@ msgid "prefs.new_group_without_tabs"
 msgstr ""
 
 msgid "prefs.new_tab_open_new"
-msgstr ""
-
-msgid "prefs.new_versions"
 msgstr ""
 
 msgid "prefs.next_current_tab"
@@ -2862,6 +2862,9 @@ msgid "prefs.search_box"
 msgstr ""
 
 msgid "prefs.search_subfolders_too"
+msgstr ""
+
+msgid "prefs.settings"
 msgstr ""
 
 msgid "prefs.settings_folder"

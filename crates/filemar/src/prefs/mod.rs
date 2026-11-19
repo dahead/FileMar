@@ -53,12 +53,14 @@ pub enum Page {
     /// The Cloud section's providers and accounts, rsync.
     Cloud,
     Shell,
+    /// Tabs, tab groups, instances.
     Windows,
     Shortcuts,
-    Groups,
     Commands,
+    /// Settings for experts: update sources, motion and rendering.
+    Expert,
     /// Exporting and importing the settings, the settings folder.
-    Backup,
+    Settings,
     /// Version, platform, renderer and the updates.
     About,
 }
@@ -74,11 +76,11 @@ impl Page {
         Page::Tags,
         Page::Cloud,
         Page::Windows,
-        Page::Groups,
         Page::Shell,
         Page::Commands,
         Page::Shortcuts,
-        Page::Backup,
+        Page::Expert,
+        Page::Settings,
         Page::About,
     ];
 
@@ -94,10 +96,10 @@ impl Page {
             Page::Cloud => tr_mark!("prefs.cloud"),
             Page::Shell => tr_mark!("common.shell"),
             Page::Windows => tr_mark!("prefs.windows_tabs"),
-            Page::Groups => tr_mark!("prefs.tab_groups"),
             Page::Commands => tr_mark!("common.custom_commands"),
             Page::Shortcuts => tr_mark!("common.keyboard_shortcuts"),
-            Page::Backup => tr_mark!("prefs.import_export"),
+            Page::Expert => tr_mark!("prefs.expert"),
+            Page::Settings => tr_mark!("prefs.settings"),
             Page::About => tr_mark!("common.about_filemar"),
         })
     }

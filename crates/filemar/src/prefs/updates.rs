@@ -1,5 +1,6 @@
-//! The updates on the about page: automatic checks, the state of the update (check, download with progress,
-//! restart) and extra update sources. The work runs in the self-update (`crate::update`); the page shows it through an
+//! The updates: on the about page below the version the state of the update (check, download with progress,
+//! restart) and the automatic checks, on the Expert page the extra update sources. The work runs in the self-update
+//! (`crate::update`); the about page shows it through an
 //! [`UpdateHost`] (`app/update_host.rs`) and starts the next step.
 
 use super::SettingsDialog;
@@ -65,27 +66,30 @@ pub trait UpdateHost {
     fn install(&self, cx: &mut App);
 }
 
-pub fn rows(
-    r: &mut Rows,
-    s: &Settings,
-    host: Rc<dyn UpdateHost>,
-    d: &mut SettingsDialog,
-    window: &mut Window,
-    cx: &mut Context<SettingsDialog>,
-) {
-    let p = r.p;
-    r.section(t("prefs.new_versions"));
+/// The state of the update with the buttons for the next step, then the automatic checks (inside the about page's
+/// Version section).
+pub fn version_rows(r: &mut Rows, s: &Settings, host: &Rc<dyn UpdateHost>, cx: &mut Context<SettingsDialog>) {
+    if r.visible(&[t("prefs.check_now"), t("prefs.update_now"), t("prefs.version"), t("prefs.skip_version")]) {
+        r.add(state(host, r.p, cx));
+        r.end_row();
+    }
     r.toggle(
         t("prefs.check_updates_automatically"),
         t("prefs.update_check_times_help"),
         s.check_for_updates,
         |s, v| s.check_for_updates = v,
     );
-    if r.visible(&[t("prefs.check_now"), t("prefs.update_now"), t("prefs.version"), t("prefs.skip_version")]) {
-        r.add(state(&host, p, cx));
-        r.end_row();
-    }
+}
 
+/// Where else filemar looks for new versions (Expert page).
+pub fn sources_rows(
+    r: &mut Rows,
+    s: &Settings,
+    d: &mut SettingsDialog,
+    window: &mut Window,
+    cx: &mut Context<SettingsDialog>,
+) {
+    let p = r.p;
     r.section(t("prefs.update_sources"));
     let help = t("prefs.filemar_looks_new_versions");
     if r.visible(&[t("prefs.update_sources"), help]) {
