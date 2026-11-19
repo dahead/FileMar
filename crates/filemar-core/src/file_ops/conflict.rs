@@ -86,9 +86,10 @@ pub fn channel_handler() -> (std::sync::Arc<dyn ConflictHandler>, mpsc::Receiver
     (std::sync::Arc::new(ChannelHandler { requests }), receiver)
 }
 
-/// Byte-by-byte comparison of two files (stops at the first difference; cancellable).
+/// Byte-by-byte comparison of two files (stops at the first difference; cancellable). Regular files only: opening
+/// a named pipe blocks for good, and a device reads without end.
 pub fn same_content(a: &Path, b: &Path, control: &Control) -> io::Result<bool> {
-    let (mut fa, mut fb) = (File::open(a)?, File::open(b)?);
+    let (mut fa, mut fb) = (crate::hash::open_regular(a)?, crate::hash::open_regular(b)?);
     if fa.metadata()?.len() != fb.metadata()?.len() {
         return Ok(false);
     }

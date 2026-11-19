@@ -90,6 +90,9 @@ pub(super) struct Transfer<'a> {
     for_all: Option<Resolution>,
     /// Of the target folder asked about last (one per operation, except for copies to new names).
     folder_ids: Option<FolderIds>,
+    /// What a move across volumes copied of the current item (files before their folders): all that
+    /// [`Transfer::delete_source`] may remove, so items that appeared in the source meanwhile stay.
+    pub(super) copied: Vec<PathBuf>,
 }
 
 impl<'a> Transfer<'a> {
@@ -101,7 +104,17 @@ impl<'a> Transfer<'a> {
         outcome: &'a mut OpOutcome,
         counts: &'a Counts,
     ) -> Self {
-        Transfer { moving, ctx, control, progress, outcome, counts, for_all: None, folder_ids: None }
+        Transfer {
+            moving,
+            ctx,
+            control,
+            progress,
+            outcome,
+            counts,
+            for_all: None,
+            folder_ids: None,
+            copied: Vec::new(),
+        }
     }
 
     fn top_level(&mut self, src: &Path, target: &Path, i: usize) {
@@ -282,6 +295,7 @@ impl<'a> Transfer<'a> {
                 Err(_) => {} // other volume: copy, then delete
             }
         }
+        self.copied.clear();
         let copied = self.copy_tree(src, dest, meta);
         if !self.moving {
             if copied || dest.symlink_metadata().is_ok() {

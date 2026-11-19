@@ -2,9 +2,7 @@
 //! (under a temporary name first, so the old file stays until the new one is complete), and the source's removal
 //! after a move across volumes.
 
-use super::OpOutcome;
 use super::copy::{CopyError, remove_entry, temp_sibling};
-use super::remove::remove_tree;
 use super::scan::{Totals, is_link};
 use super::transfer::Transfer;
 use crate::i18n::t;
@@ -29,6 +27,7 @@ impl Transfer<'_> {
                 Err(_) => {}
             }
         }
+        self.copied.clear();
         let copied = match replace {
             Some(old) => self.replace(src, dest, meta, old),
             None => self.copy_one(src, dest, meta),
@@ -78,6 +77,9 @@ impl Transfer<'_> {
         match result {
             Ok(()) => {
                 self.progress.add_items(1);
+                if self.moving {
+                    self.copied.push(src.to_path_buf());
+                }
                 true
             }
             Err(CopyError::Cancelled) => false,
@@ -124,14 +126,32 @@ impl Transfer<'_> {
         };
         all &= !self.control.is_cancelled();
         self.ctx.files.finish_folder(src, dest, meta);
+        if self.moving {
+            self.copied.push(src.to_path_buf());
+        }
         all
     }
 
-    /// After a move by copying: removes `src` and records the move when it is gone.
+    /// After a move by copying: removes what was copied of `src` (never what appeared in it meanwhile; a folder
+    /// that is not empty then stays) and records the move when `src` is gone.
     pub(super) fn delete_source(&mut self, src: &Path, dest: &Path) {
-        let mut errors = OpOutcome::default();
-        if !remove_tree(src, &*self.ctx.files, self.control, None, &mut errors) {
-            let detail = errors.errors.first().map_or_else(String::new, |e| e.message.clone());
+        let mut first_error = None;
+        for path in std::mem::take(&mut self.copied) {
+            let Ok(meta) = path.symlink_metadata() else { continue };
+            self.ctx.files.unlock(&path, &meta);
+            let removed = if meta.is_dir() && !is_link(&meta) {
+                fs::remove_dir(&path)
+            } else if is_link(&meta) {
+                // A link to a folder is a directory entry on Windows and a file on Linux.
+                remove_entry(&path)
+            } else {
+                fs::remove_file(&path)
+            };
+            if let Err(e) = removed {
+                first_error.get_or_insert(e.to_string());
+            }
+        }
+        if let Some(detail) = first_error {
             self.outcome.error(src, crate::tf!("ops.copied_but_source_not", detail));
         }
         if src.symlink_metadata().is_err() {
