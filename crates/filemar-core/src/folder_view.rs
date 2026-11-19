@@ -216,10 +216,13 @@ mod tests {
         }
         s.edit_look(Path::new("/c"), CASE, |l| l.view = ViewMode::Tiles);
         s.edit_look(Path::new("/d"), CASE, |l| l.view = ViewMode::List);
-        let keys: Vec<&str> = s.folder_views.keys().map(String::as_str).collect();
-        assert_eq!(keys, ["/b", "/c", "/d"]);
+        // Keys are spelled the platform's way (Windows: backslashes).
+        let key = |name: &str| CASE.path_key(Path::new(name));
+        let mut keys: Vec<&String> = s.folder_views.keys().collect();
+        keys.sort();
+        assert_eq!(keys, [&key("/b"), &key("/c"), &key("/d")]);
         s.max_folder_views = 1;
         s.trim_folder_views();
-        assert_eq!(s.folder_views.keys().collect::<Vec<_>>(), ["/d"]);
+        assert_eq!(s.folder_views.keys().collect::<Vec<_>>(), [&key("/d")]);
     }
 }
