@@ -4,7 +4,7 @@
 
 use super::Root;
 use crate::windows::TabBundle;
-use filemar_core::session::{TabState, WindowSession};
+use filemar_core::session::WindowSession;
 use gpui::{Context, Window};
 use std::path::PathBuf;
 
@@ -86,25 +86,8 @@ impl Root {
         self.tabs.bundle()
     }
 
-    /// Takes over the parked shells of tabs that arrived from another window (`states` in the order of `ids`).
-    pub(super) fn adopt_shells(
-        &mut self,
-        ids: &[u64],
-        states: &[TabState],
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        for (id, state) in ids.iter().zip(states) {
-            if state.terminals.is_empty() {
-                continue;
-            }
-            let terms = crate::terminal::tab::TabTerminals::restore(state, cx);
-            for s in &terms.sessions {
-                self.watch_session(s, window, cx);
-            }
-            if let Some(tab) = self.tabs.tabs.iter_mut().find(|t| t.id == *id) {
-                tab.terms = terms;
-            }
-        }
+    /// Takes over the parked shells of the tabs `ids` that arrived from another window.
+    pub(super) fn adopt_shells(&mut self, ids: &[u64], window: &mut Window, cx: &mut Context<Self>) {
+        self.restore_terminals(Some(ids), window, cx);
     }
 }

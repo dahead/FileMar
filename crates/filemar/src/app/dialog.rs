@@ -37,6 +37,13 @@ pub struct Dialogs {
     server: String,
 }
 
+impl Dialogs {
+    /// Drops the open dialog without its close handling (the window is gone).
+    pub fn clear(&mut self) {
+        self.slot = None;
+    }
+}
+
 /// What the close button (X) of the open dialog does.
 type Dismiss = Rc<dyn Fn(&mut Window, &mut App)>;
 

@@ -128,12 +128,13 @@ pub struct Root {
     compare: compare::CompareState,
     /// The bars as cached views, made at the first render (`parts.rs`).
     parts: Option<parts::Parts>,
+    /// Drops the popups when the window closes ([`Root::window_closed`]).
+    closed: Option<Subscription>,
 }
 
 impl Root {
     pub fn new(session: WindowSession, font: Option<String>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let chrome = chrome::Chrome::new(&session, cx);
-        let saved_tabs = session.tabs.clone();
         let bundle =
             crate::windows::TabBundle { tabs: session.tabs, groups: session.groups, active: session.active_tab };
         let find = Self::new_find(window, cx);
@@ -157,15 +158,32 @@ impl Root {
             split: Default::default(),
             compare: Default::default(),
             parts: None,
+            closed: None,
         };
         root.init_file_ops(window, cx);
-        root.restore_terminals(&saved_tabs, window, cx);
+        root.restore_terminals(None, window, cx);
         root.ensure_list(window, cx);
         root.init_chrome(window, cx);
         root.focus_list(window, cx);
         // Settings changes (theme, language, keymap) re-render every window.
         cx.observe_global::<Shared>(|_, cx| cx.notify()).detach();
+        let (own, weak) = (window.window_handle().window_id(), cx.weak_entity());
+        root.closed = Some(cx.on_window_closed(move |cx, id| {
+            if id == own
+                && let Some(root) = weak.upgrade()
+            {
+                root.update(cx, |root, _| root.window_closed());
+            }
+        }));
         root
+    }
+
+    /// The window is gone. Menu entries, the palette and dialogs hold this root in their closures while it holds
+    /// them: dropped here, or a window closed with a menu open would never be freed (nor its shells end).
+    fn window_closed(&mut self) {
+        (self.menu, self.tool_menu, self.palette, self.menu_bar.menu) = (None, None, None, None);
+        self.dialogs.clear();
+        self.closed = None;
     }
 
     /// Creates the file lists of the active tab and its other half when they are shown for the first time

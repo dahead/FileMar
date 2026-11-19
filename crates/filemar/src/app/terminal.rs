@@ -7,7 +7,6 @@ use crate::terminal::tab::TabTerminals;
 use crate::terminal::{TermEvent, TermSession, input};
 use crate::theme::{Palette, metrics as m};
 use crate::widgets::drag;
-use filemar_core::session::TabState;
 use gpui::{
     AnyElement, Bounds, Context, Entity, InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton,
     MouseDownEvent, ParentElement as _, Pixels, Point, Styled as _, Window, canvas, div, prelude::FluentBuilder as _,
@@ -75,13 +74,16 @@ impl Root {
         cx.notify();
     }
 
-    /// Terminals of the tabs restored from the session (same order as the window's tabs).
-    pub(super) fn restore_terminals(&mut self, states: &[TabState], window: &mut Window, cx: &mut Context<Self>) {
-        for (i, state) in states.iter().enumerate().take(self.tabs.tabs.len()) {
-            if state.terminals.is_empty() {
+    /// Terminals of the tabs `ids` (all when `None`), from each tab's own saved state: restored from the session,
+    /// or arrived from another window, which parked their running shells. Never by position: tabs that are not
+    /// restored (compare views, empty paths) would shift the shells onto other tabs.
+    pub(super) fn restore_terminals(&mut self, ids: Option<&[u64]>, window: &mut Window, cx: &mut Context<Self>) {
+        for i in 0..self.tabs.tabs.len() {
+            let tab = &self.tabs.tabs[i];
+            if tab.saved.terminals.is_empty() || ids.is_some_and(|ids| !ids.contains(&tab.id)) {
                 continue;
             }
-            let terms = TabTerminals::restore(state, cx);
+            let terms = TabTerminals::restore(&tab.saved, cx);
             for s in &terms.sessions {
                 self.watch_session(s, window, cx);
             }

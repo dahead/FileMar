@@ -16,7 +16,7 @@ use notify::{EventKind, RecommendedWatcher, RecursiveMode, Watcher};
 use std::collections::HashSet;
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::{Receiver, channel};
+use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::{Duration, Instant};
 
 const DEBOUNCE: Duration = Duration::from_millis(30);
@@ -49,17 +49,23 @@ struct Dirty {
     last: Instant,
 }
 
+/// The folders to watch, for the watcher thread; `of_lists` are those a list shows (a failure there is told).
+struct Wanted {
+    folders: Vec<PathBuf>,
+    of_lists: Vec<PathBuf>,
+}
+
 pub struct FolderWatch {
-    watcher: Option<RecommendedWatcher>,
+    /// To the thread that owns the OS watcher: adding a watch is I/O (an unreachable share blocks for its
+    /// timeout), never done on the UI thread. `None` when the watcher could not be made.
+    requests: Option<Sender<Wanted>>,
     rx: Receiver<Event>,
     /// The lists and the folder each shows (empty: nothing to watch).
     lists: Vec<(WeakEntity<FileList>, PathBuf)>,
     /// The windows and the folders expanded in the navigation pane of each.
     windows: Vec<(WeakEntity<Root>, Vec<PathBuf>)>,
-    /// Folders watched by the OS watcher.
+    /// Folders asked of the watcher thread (the events of others are ignored).
     watched: Vec<PathBuf>,
-    /// A folder a list shows could not be watched, and the user was told (once: the reason is one for all).
-    failure_told: bool,
     dirty: Vec<Dirty>,
 }
 
@@ -95,13 +101,17 @@ impl FolderWatch {
         });
         let watcher =
             watcher.map_err(|e| crate::notice::error(filemar_core::tf!("list.changes_folders_do_not", e))).ok();
+        let requests = watcher.and_then(|watcher| {
+            let (requests, wanted) = channel();
+            let thread = std::thread::Builder::new().name("watch".into()).spawn(move || keep_watching(watcher, wanted));
+            thread.ok().map(|_| requests)
+        });
         cx.set_global(FolderWatch {
-            watcher,
+            requests,
             rx,
             lists: Vec::new(),
             windows: Vec::new(),
             watched: Vec::new(),
-            failure_told: false,
             dirty: Vec::new(),
         });
         cx.spawn(async move |cx| {
@@ -153,11 +163,11 @@ impl FolderWatch {
         }
     }
 
-    /// Watches exactly the folders of the registered lists and windows. A folder that could not be watched is not
-    /// counted as watched: the next change of the registrations tries it again (the limit of watches may have
-    /// room by then).
+    /// Asks the watcher thread to watch exactly the folders of the registered lists and windows (closed windows
+    /// and lists that went away are dropped here).
     fn sync(&mut self) {
-        let Some(watcher) = &mut self.watcher else { return };
+        let Some(requests) = &self.requests else { return };
+        self.windows.retain(|(w, _)| w.upgrade().is_some());
         let mut wanted: Vec<PathBuf> = Vec::with_capacity(self.lists.len());
         let of_lists = self.lists.iter().map(|(_, folder)| folder);
         for folder in of_lists.chain(self.windows.iter().flat_map(|(_, folders)| folders)) {
@@ -165,29 +175,10 @@ impl FolderWatch {
                 wanted.push(folder.clone());
             }
         }
-        for old in &self.watched {
-            if !wanted.contains(old) {
-                let _ = watcher.unwatch(old);
-            }
-        }
-        let mut watched = Vec::with_capacity(wanted.len());
-        for new in wanted {
-            if self.watched.contains(&new) {
-                watched.push(new);
-                continue;
-            }
-            match watcher.watch(&new, RecursiveMode::NonRecursive) {
-                Ok(()) => watched.push(new),
-                // A folder of the navigation pane may be gone; a list shows its own error for that.
-                Err(e) if self.lists.iter().any(|(_, folder)| *folder == new) && new.is_dir() => {
-                    if !std::mem::replace(&mut self.failure_told, true) {
-                        crate::notice::error(filemar_core::tf!("list.changes_do_not_show", new.display(), e));
-                    }
-                }
-                Err(_) => {}
-            }
-        }
-        self.watched = watched;
+        // Sent even when nothing changed: the thread tries the folders again that could not be watched before.
+        self.watched = wanted.clone();
+        let of_lists = self.lists.iter().map(|(_, folder)| folder.clone()).collect();
+        let _ = requests.send(Wanted { folders: wanted, of_lists });
     }
 
     fn mark(&mut self, folder: &Path, entry: Option<&OsStr>, now: Instant) {
@@ -262,6 +253,42 @@ impl FolderWatch {
             out.push((d.folder, lists, changed));
         }
         (out, wait)
+    }
+}
+
+/// The watcher thread: watches the newest wanted folders. A folder that could not be watched is not counted as
+/// watched, so the next request tries it again (the limit of watches may have room by then).
+fn keep_watching(mut watcher: RecommendedWatcher, requests: Receiver<Wanted>) {
+    let mut watched: Vec<PathBuf> = Vec::new();
+    // A folder a list shows could not be watched, and the user was told (once: the reason is one for all).
+    let mut failure_told = false;
+    while let Ok(mut wanted) = requests.recv() {
+        while let Ok(newer) = requests.try_recv() {
+            wanted = newer;
+        }
+        for old in &watched {
+            if !wanted.folders.contains(old) {
+                let _ = watcher.unwatch(old);
+            }
+        }
+        let mut now = Vec::with_capacity(wanted.folders.len());
+        for new in wanted.folders {
+            if watched.contains(&new) {
+                now.push(new);
+                continue;
+            }
+            match watcher.watch(&new, RecursiveMode::NonRecursive) {
+                Ok(()) => now.push(new),
+                // A folder of the navigation pane may be gone; a list shows its own error for that.
+                Err(e) if wanted.of_lists.contains(&new) && new.is_dir() => {
+                    if !std::mem::replace(&mut failure_told, true) {
+                        crate::notice::error(filemar_core::tf!("list.changes_do_not_show", new.display(), e));
+                    }
+                }
+                Err(_) => {}
+            }
+        }
+        watched = now;
     }
 }
 

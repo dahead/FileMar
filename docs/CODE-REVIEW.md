@@ -1,5 +1,99 @@
 # Code review
 
+## Review 2026-11-19 (base `898654e`, backlog item "errors, bugs and memory leaks")
+
+Nine read-only reviews by area (core ×2, platform, remote/network, app window, file list, operations/preview/terminal,
+tabs/windows/runner/update, settings/dialogs/widgets), each finding traced through its callers and checked again
+before fixing. Plus the self-test in rounds (`FILEMAR_BENCH_ROUNDS`, new): own memory must stay flat.
+
+Fixed: marked with the commit. Open: everything else in this list.
+
+High:
+- H1 (`e6fc8fa`) SFTP `stat` followed a link: deleting or moving a link to a folder on a server emptied its target.
+- H2 (`e6fc8fa`) server names with `/`, `\` or `..` became path parts: a hostile server could make a download
+  write outside its target.
+- H3 (`90431d6`) a successful unmount or eject updated its own window a second time (GPUI double lease panic).
+- H4 (`90431d6`) the landscape view used a pressed row after the view changed (panic, or the wrong item selected and
+  its context menu opened).
+- H5 Linux `item_icon` reads any `*.desktop` item whole without a regular-file check (a link to `/dev/zero` eats
+  all memory, a FIFO blocks the icon workers), and an absolute `Icon=` path is decoded without the decode budget
+  (`filemar-platform/src/linux/icons.rs:148`, `desktop_entry.rs:22`).
+- H6 (self-test rounds) own memory grows ~4 MB per round of the `load` group (five tabs on the 100k folder opened
+  and closed): closed tabs' lists are kept somewhere.
+
+Medium:
+- M1 copy/move Replace on a server: when the old file was removed but the rename failed, the new copy was removed
+  too (`e6fc8fa`).
+- M2 a cross-volume folder move deletes the source with `remove_tree`, including items created during the copy
+  that were never copied (`file_ops/transfer_copy.rs:131`).
+- M3 `same_content` opens FIFOs and devices: a content compare of two folders with a same-named FIFO hangs its
+  worker for good (`file_ops/conflict.rs:90`).
+- M4 menu entries hold a strong `Entity<Root>` while the menu lives in `Root.menu`: a window closed with a menu
+  open is never freed, with its shells (`app/context_menu.rs:133`, `menu_bar.rs:262`, `menu_extras.rs`,
+  `folder_open_with.rs`, `external.rs`, `tagging.rs`).
+- M5 restored shells are paired with tabs by position, but `tabs_from_states` drops compare tabs and empty paths:
+  shells land in the wrong tab or are lost, parked shells leak (`app/terminal.rs:80`, `app/outside.rs:97`).
+- M6 a shell parked for a tab handed to another process is never unparked (`terminal/mod.rs:258`).
+- M7 conflict buttons answer whatever conflict is pending at the click: a double click replaces the next file
+  unseen (`ops/conflict.rs:38`).
+- M8 a drag out of an archive extracts the whole selection to temp on every drag start, uncancellable, kept until
+  exit (`drop.rs:57`, `archive.rs:104`).
+- M9 `FolderWatch::sync` calls `watcher.watch()` on the UI thread: an unreachable share freezes the UI
+  (`watch.rs:179`).
+- M10 a search keeps the folder colors and place icons keyed by the old indices (`list/search.rs:126`).
+- M11 drops in the landscape view hit the fake 1×1 grid instead of the scene (`list/drag.rs:90`).
+- M12 Linux "Open folders with filemar" replaces `mimeapps.list` with one line when it cannot be read
+  (`linux/default_fm.rs:25`).
+- M13 Windows `google_drive()` asks every drive letter for its volume label, network drives included (SMB
+  timeouts on the monitor thread; `windows/sync_roots.rs:150`).
+- M14 Windows: a case-only rename leaves a ghost duplicate row (`listing/changes.rs:80`).
+- M15 rsync cancel waits on the stderr pipe ssh still holds; the dry run cannot be cancelled (`sync/job.rs:152`).
+- M16 the sync pair preview applies a stale run's result (`dialogs/sync_pair.rs:141`).
+- M17 the "server file saved" notice goes through the list it was opened from; with that tab closed the edit is
+  never uploaded (`list/receive.rs:52`, `remote_files.rs:131`).
+- M18 FTP data connections: PASV address trusted, no connect or read timeout, only the first resolved address
+  (`filemar-remote/src/ftp.rs:94`).
+- M19 restarting the session owner while another process runs gives a process without the session (one home
+  window, nothing saved; `main.rs:88`, `launch.rs:128`).
+- M20 Properties of a server folder shows "counting …" forever (`dialogs/props_view.rs:144`, `properties.rs:373`).
+
+Low:
+- L1 a case-only rename on a case-insensitive server always fails (`remote/items.rs:396`).
+- L2 Windows maps every `\` of a server path to `/` (`remote/url.rs:115`).
+- L3 a 7z extract keeps decoding blocks after cancel (`archive/tar.rs:84`).
+- L4 Windows update: the new program's cleanup can delete `.started` before the old process sees it
+  (`update/install.rs:147`).
+- L5 extracting below a link already on disk writes through it (`archive/extract.rs:196`).
+- L6 drags from tag and compare views count as "inside an archive" (`list/ops_api.rs:83`).
+- L7 Windows quick look of a server file passes the `sftp://` path to the preview host (`preview/native.rs:48`).
+- L8 the job history keeps up to 200 full compare results (`ops/history.rs:15`).
+- L9 a closed window leaves its tasks' cards and undo entries behind (`ops/visible.rs:112`).
+- L10 `exit_when_done` waits forever for held, paused or conflict-waiting jobs without a window (`runner/exit.rs:79`).
+- L11 the jobs view copies the error text of every record on every render (`jobs/row.rs:184`).
+- L12 the Sort button's wheel cycle sticks at the disabled "Compare" (`app/tool_cycle.rs:34`).
+- L13 Quick Jump to a folder does nothing in a shell or jobs tab (`app/palette.rs:374`).
+- L14 the compare content cache stays after comparing is off (`app/compare.rs:34`).
+- L15 compare view checksums: no run id, not cancelled on leaving, O(n²) completeness check
+  (`list/compare_view.rs:240`).
+- L16 a list unloaded for the memory budget is stashed with an empty listing (`list/nav.rs:60`).
+- L17 a cached tag or compare view comes back with the other view's `tagged` / `compared` (`list/nav.rs:73`).
+- L18 a closed window's expanded folders stay watched (`watch.rs:138`).
+- L19 a list keeps its compare result after leaving the compare view (`list/compare_view.rs:160`).
+- L20 Windows: virtual files of one drop with the same name overwrite each other (`windows/dnd/virtual_files.rs:63`).
+- L21 Linux netlink watch ends for good on `ENOBUFS` / `EINTR` (`linux/netwatch.rs:22`).
+- L22 Wayland clipboard read has no time limit (`linux/clipboard/wayland.rs:35`).
+- L23 the server preview cache is never trimmed and a half-written copy can be shown (`remote_files.rs:28`).
+- L24 a `known_hosts` read error is shown as an unknown host key forever (`filemar-remote/src/sftp_auth.rs:46`).
+- L25 a remembered server's connect navigates whatever tab is active when it ends (`app/remote_connect.rs:30`).
+- L26 a tab drag's hover gap can stay open in another process' window (`runner/peers.rs:183`, `app/tab_drag.rs:112`).
+- L27 every start deletes `.new` / `.download` / `.old` of another running process (`update/mod.rs:130`).
+- L28 update source threads blocked on a dead share are abandoned, one per check (`update/check.rs:39`).
+- L29 permission check boxes compute from the drawn mode, several chmod threads race (`dialogs/props_details.rs:115`).
+- L30 the autostart switch re-reads in a loop when `current_exe` fails (`prefs/autostart.rs:75`).
+- L31 Properties' metadata loop does not check cancel (slow on servers; `dialogs/properties.rs:372`).
+
+## Review 2026-11-16
+
 Date: 2026-11-16 · Base: `66a26b7` (main) · Scope: the whole repository (~89k lines: all crates, scripts, tests,
 tools) plus the uncommitted version bump
 

@@ -146,6 +146,10 @@ pub fn hover_peer(screen: Option<(f32, f32)>, count: usize, cx: &mut App) {
 /// Tabs dropped at screen point `p`: given to the other process' window there. Returns them when there is none.
 pub fn drop_on_peer(p: Option<(f32, f32)>, bundle: TabBundle, cx: &mut App) -> Option<TabBundle> {
     let Some((pid, p)) = p.and_then(|p| Some((peer_at(p, cx)?, p))) else { return Some(bundle) };
+    if cx.global::<Runner>().peers.is_none() {
+        return Some(bundle);
+    }
+    crate::terminal::end_parked(&bundle.tabs, cx);
     let Some(peers) = cx.global_mut::<Runner>().peers.as_mut() else { return Some(bundle) };
     peers.hover = None;
     peers.give(pid, PeerRequest::Give { bundle, window: None, at: Some(p), x: None });
@@ -156,6 +160,10 @@ pub fn drop_on_peer(p: Option<(f32, f32)>, bundle: TabBundle, cx: &mut App) -> O
 /// `x`). Returns them when no process has it.
 pub fn give_to_peer(window: &str, bundle: TabBundle, x: Option<f32>, cx: &mut App) -> Option<TabBundle> {
     let Some(pid) = peer_of(window, cx) else { return Some(bundle) };
+    if cx.global::<Runner>().peers.is_none() {
+        return Some(bundle);
+    }
+    crate::terminal::end_parked(&bundle.tabs, cx);
     let Some(peers) = cx.global_mut::<Runner>().peers.as_mut() else { return Some(bundle) };
     peers.give(pid, PeerRequest::Give { bundle, window: Some(window.to_owned()), at: None, x });
     None

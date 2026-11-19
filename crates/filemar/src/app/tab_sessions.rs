@@ -46,7 +46,6 @@ impl Root {
                 for tab in &mut tabs {
                     tab.terminals.iter_mut().for_each(|t| t.live = 0);
                 }
-                let states = tabs.clone();
                 let bundle = TabBundle { tabs, groups, active };
                 match mode {
                     OpenMode::NewWindow => {
@@ -56,7 +55,7 @@ impl Root {
                     OpenMode::Add => {
                         let end = self.tabs.tabs.len();
                         let ids = self.tabs.insert_bundle(bundle, end);
-                        self.adopt_shells(&ids, &states, window, cx);
+                        self.adopt_shells(&ids, window, cx);
                     }
                     OpenMode::Replace | OpenMode::ReplaceConfirmed => {
                         let old: Vec<u64> = self.tabs.tabs.iter().map(|t| t.id).collect();
@@ -64,7 +63,7 @@ impl Root {
                         // The window's groups go with its tabs (groups without tabs too).
                         let keep: Vec<String> = bundle.groups.iter().map(|g| g.id.clone()).collect();
                         let ids = self.tabs.insert_bundle(bundle, end);
-                        self.adopt_shells(&ids, &states, window, cx);
+                        self.adopt_shells(&ids, window, cx);
                         self.tabs.close_many(&old);
                         self.tabs.keep_groups(&keep);
                     }

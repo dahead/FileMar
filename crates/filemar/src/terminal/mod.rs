@@ -261,6 +261,14 @@ pub fn park(session: Entity<TermSession>, cx: &mut App) -> u64 {
     id
 }
 
+/// Ends the parked shells of `tabs`, which leave for another process: it cannot take a running shell over and
+/// starts its own (a parked id does not survive serialization), so these would run on unseen until exit.
+pub fn end_parked(tabs: &[filemar_core::session::TabState], cx: &mut App) {
+    for live in tabs.iter().flat_map(|t| &t.terminals).map(|t| t.live).filter(|&l| l != 0) {
+        drop(unpark(live, cx));
+    }
+}
+
 /// Takes a parked session back (in the window that received its tab).
 pub fn unpark(id: u64, cx: &mut App) -> Option<Entity<TermSession>> {
     let i = cx.try_global::<Parked>()?.0.iter().position(|s| s.read(cx).id == id)?;
