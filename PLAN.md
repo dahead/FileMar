@@ -30,14 +30,11 @@ connection per server closed after 5 idle minutes; app `remote_files.rs` (previe
 saved changes uploaded after asking), `app/remote_*.rs`, `sidebar/servers.rs`). No system keyring (user decision):
 a password stays in memory while filemar runs. GVfs is no longer used for sftp / ftp.
 Phase 22 (2026-11-15) ported the fixes and features of the git tag `plugin-api-freeze` to `main`, without the plugin
-API; its Windows-only parts are checked with clippy for the Windows target only (no Windows build, see below).
+API.
 
 Still open from phases 0–28:
-- Windows: since 2026-11-17 filemar builds on Windows again after the GPUI port (phase 17), `build.ps1` with all
-  tests passing (profile release, 28.9 MB); not run by hand yet, the Windows memory numbers are missing. The Windows-only parts of phases 3–21 build and pass clippy but were never run by hand (among them DWM
-  border, virtual file drops, restart after a Windows restart, `.lnk` targets, `NotifyAddrChange`, Recycle Bin
-  folder, eject, symbolic links, drive watch, Explorer pins, `ChangeTime`, signature, version, ACL and network
-  dialogs, shares, shell thumbnails, ConPTY terminals, WinHTTP / ZIP updates).
+- Windows: the memory numbers are missing (all tests pass there and the user checked everything by hand,
+  2026-11-19).
 - Linux by hand: clipboard with GNOME / KDE, tray, mouse interaction with tabs, drags with Nautilus / Dolphin on
   Hyprland, eject / mount with a real removable drive, connect to server with a working login, network drives in
   This PC, AppImage and .deb packages, the Codeberg upload; the user's visual check of the UI.
@@ -46,28 +43,24 @@ Still open from phases 0–28:
   4.5–5.1 ms (was 6.6–9.0 ms before small blocks became one primitive and the scene stopped copying every item).
   The maximum is the switch frame, still over the 4 ms target: GPUI's two scene buffers grow in the first two
   frames with 4,096 blocks, and text is shaped for the first time.
-- File tags: the Windows stream (reading, writing, copies of folders) was never run; renaming and deleting items in
+- File tags: renaming and deleting items in
   a tag view are not offered (open their folder); tags written by other tools reach the tag index only when filemar
   shows their folder.
-- Place icons: Windows checked by hand (2026-11-17); Linux was checked headless with Adwaita only (no other icon
+- Place icons: Linux was checked headless with Adwaita only (no other icon
   theme installed, so the own glyphs were not seen).
-- Cloud (phase 27), never run on real Windows: the Cloud Files API sync roots (registry layout of
-  `SyncRootManager` taken from the documentation), Google Drive's streaming drive, Nextcloud / ownCloud / Dropbox on
-  Windows, "Connect to server" with WNet (SMB, WebDAV `\\host@SSL\path`, drive letters, persistent connections),
-  rsync with cwRsync / MSYS2 (path style, their ssh). Linux checked headless with a fake Nextcloud and Dropbox
+- Cloud (phase 27): Linux checked headless with a fake Nextcloud and Dropbox
   configuration and an rsync pair to a local folder; a real ssh server, a real SMB / WebDAV login and the
   provider icons of other icon themes (Papirus, Breeze) were not. The pair dialog takes the excludes one per line in a
   multi-line text field (`TextInput::multiline`, `widgets/text_area.rs`; typing into it not checked headless,
   no `wtype` installed).
 - Servers (phase 28): checked headless on Linux against a user-mode OpenSSH `sshd` (key login, host key prompt,
   chmod, disconnect) and pyftpdlib (anonymous and with a password; listing, copy both ways, new folder, delete,
-  preview, open and upload after saving). Not checked: Windows at all (the OpenSSH agent pipe, `known_hosts` under
-  the user profile), a real SSH agent, password and keyboard-interactive logins against a real server, FTPS with a
+  preview, open and upload after saving). Not checked: a real SSH agent, password and keyboard-interactive logins against a real server, FTPS with a
   real certificate (a self-signed one is refused, there is no "accept certificate"), servers without MLSD (`LIST`
   parsing is unit-tested only). Server folders are not searched, compared, sized or tagged; their items cannot be
   dragged out to other programs; nothing done on a server can be undone; recursive search and folder totals in
   Properties are left out on servers.
-- Job queue: never run on Windows; drives are told apart by their mount points, so two partitions of one disk
+- Job queue: drives are told apart by their mount points, so two partitions of one disk
   count as two drives (their jobs run side by side).
 - Known gaps: no drag out on X11 (GPUI's X11 backend has no drag source; user decision 2026-11-18: not planned for
   now, no GPUI fork); no drag image under the pointer while the

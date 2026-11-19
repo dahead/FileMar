@@ -149,8 +149,7 @@ filemar stands on its own: there is no reference program; every feature works on
 Check the **Status** section at the top of `PLAN.md` first. Phases 0–28 are done and their descriptions are removed
 from the plan. Phase 22 (done) ported the fixes and features of the git tag `plugin-api-freeze` (a discarded state
 with a plugin API) to `main`, never the plugin API itself; there is no plugin API and none is to be rebuilt. The
-Status section also lists what is still open (no Windows build since the GPUI port, Windows memory numbers, checks by
-hand per platform).
+Status section also lists what is still open (Windows memory numbers, checks by hand on Linux).
 Work one phase at a time and stop when it is done – the user starts each phase explicitly.
 
 ## Hard rules
