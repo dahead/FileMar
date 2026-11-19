@@ -65,16 +65,17 @@ impl Root {
             (VolumeOp::Mount(device), Err(e)) => (tf!("drive.cannot_mount", device, e), true),
             (VolumeOp::Unmount(path) | VolumeOp::Eject(path), Ok(_)) => {
                 self.leave_volume(path, cx);
-                // The other windows show it too.
-                let own = cx.entity().entity_id();
-                let others: Vec<_> = crate::windows::Windows::get(cx).list.iter().map(|w| w.handle).collect();
+                // The other windows show it too. This window is left out before `update`: it is being updated
+                // already, and a second lease of its root panics.
+                let others: Vec<_> = crate::windows::Windows::get(cx)
+                    .list
+                    .iter()
+                    .filter(|w| w.id != self.id)
+                    .map(|w| w.handle)
+                    .collect();
                 for handle in others {
                     let volume = path.clone();
-                    let _ = handle.update(cx, |root, _, cx| {
-                        if cx.entity().entity_id() != own {
-                            root.leave_volume(&volume, cx);
-                        }
-                    });
+                    let _ = handle.update(cx, |root, _, cx| root.leave_volume(&volume, cx));
                 }
                 let name = path.to_string_lossy().into_owned();
                 match op {

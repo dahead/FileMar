@@ -52,6 +52,8 @@ struct Press {
     command: bool,
     /// Pressed on an already selected item without modifiers: on release without dragging only it stays selected.
     pending_single: Option<u32>,
+    /// The scene the press was made on: its rows are positions in that view, of no use once it changed.
+    scene: (u64, u64, u64),
 }
 
 #[derive(Default)]
@@ -111,8 +113,11 @@ impl FileList {
         self.type_ahead.reset();
         let mods = e.modifiers;
         let command = mods.control || mods.platform;
-        let owner = self.scape_pick(p).map(|b| self.scape.scene.blocks[b as usize].owner);
-        let mut press = Press { button: e.button, last: p, moved: 0.0, owner, command, pending_single: None };
+        // The scene is rebuilt on paint: a row of a scene older than the view would name another item (or none).
+        let scene = self.scape_key();
+        let current = self.scape.built == Some(scene);
+        let owner = self.scape_pick(p).filter(|_| current).map(|b| self.scape.scene.blocks[b as usize].owner);
+        let mut press = Press { button: e.button, last: p, moved: 0.0, owner, command, pending_single: None, scene };
         match e.button {
             MouseButton::Left if e.click_count == 2 && !mods.shift && !command && !mods.alt => {
                 self.scape.input.press = None;
@@ -192,6 +197,12 @@ impl FileList {
         self.pointer.drag_armed = false;
         let Some(press) = self.scape.input.press.filter(|pr| pr.button == button) else { return };
         self.scape.input.press = None;
+        if press.scene != self.scape_key() {
+            // The items changed while the button was held: what was pressed is not where it was, so the release
+            // selects nothing and opens no menu.
+            self.scape.input.keys = KeysHeld::default();
+            return cx.notify();
+        }
         let click = press.moved < sm::DRAG_THRESHOLD;
         match button {
             MouseButton::Left if click => match press.owner {

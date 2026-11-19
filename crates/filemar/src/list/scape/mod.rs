@@ -117,7 +117,7 @@ impl FileList {
             self.scape_forget_scan();
         }
         self.scape_scan();
-        let key = (self.view_version, self.load_generation, self.scape.tree_version);
+        let key = self.scape_key();
         if self.scape.built != Some(key) {
             self.scape.built = Some(key);
             let shown = Shown { view: &self.view, listing: &self.listing };
@@ -187,6 +187,11 @@ impl FileList {
             Owner::Row(row) => Some(row as usize),
             _ => None,
         }
+    }
+
+    /// What the scene is built from: (view version, load generation, scan version).
+    fn scape_key(&self) -> (u64, u64, u64) {
+        (self.view_version, self.load_generation, self.scape.tree_version)
     }
 
     fn scape_pick(&self, p: V2) -> Option<u32> {
