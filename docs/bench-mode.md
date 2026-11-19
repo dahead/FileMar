@@ -124,23 +124,12 @@ FILEMAR_BENCH=bench.log ./target/release/filemar           # Linux
 $env:FILEMAR_BENCH="bench.log"; .\target\release\filemar.exe   # Windows
 ```
 
-## Comparison with FileMan 0.17
+## Results so far
 
-FileMan has the same kind of mode (`FILEMAN_BENCH=<log>`, `FileMan/MainWindow.Bench.cs`): start until the window
-is drawn, new tabs with large folders, navigation, sort and filter. To compare on the same Windows machine:
-
-1. Copy the 100k folder that filemar created (`%TEMP%\filemar-bench-100k`) and let FileMan open it as one of its
-   bench folders, or point both at the same large folder.
-2. Run each program 3×, release builds, same renderer conditions (FileMan: WPF hardware rendering).
-3. Compare: start until first frame, 100k folder first rows / complete, sort, filter, memory (Task Manager
-   "Memory (private working set)" for FileMan if its log has no memory line).
-
-Results so far (filemar only; the FileMan comparison has to be measured on Windows hardware):
-
-| Measurement | filemar (Linux, CPU renderer, headless sway, 2026-11-06) | FileMan 0.17 |
-|---|---|---|
-| Start until first frame | 27 ms | not measured yet |
-| 100k folder, new tab: first rows / complete | 9.8 ms / 47 ms (median) | not measured yet |
-| 100k folder from the tab cache: first rows | 2.9 ms | not measured yet |
-| Sort 100k / filter 100k (frame) | 3.4 ms / 3.6 ms | not measured yet |
-| Memory after start / with 7 tabs of 100k | 219 MB / 566 MB (phase 13: 213–219 MB / 560–594 MB; most of the start is the GPU driver) | not measured yet |
+| Measurement | filemar (Linux, CPU renderer, headless sway, 2026-11-06) |
+|---|---|
+| Start until first frame | 27 ms |
+| 100k folder, new tab: first rows / complete | 9.8 ms / 47 ms (median) |
+| 100k folder from the tab cache: first rows | 2.9 ms |
+| Sort 100k / filter 100k (frame) | 3.4 ms / 3.6 ms |
+| Memory after start / with 7 tabs of 100k | 219 MB / 566 MB (phase 13: 213–219 MB / 560–594 MB; most of the start is the GPU driver) |

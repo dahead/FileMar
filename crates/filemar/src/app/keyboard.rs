@@ -61,7 +61,7 @@ impl Root {
         if self.context_menu_key(e, window, cx) {
             return;
         }
-        // Tab / Shift+Tab move between the panes like F6 (FileMan); not while renaming (the shell keeps its Tab).
+        // Tab / Shift+Tab move between the panes like F6; not while renaming (the shell keeps its Tab).
         if ks.key == "tab" && !m.control && !m.alt && !m.platform && !self.renaming(cx) {
             cx.stop_propagation();
             self.cycle_focus(!m.shift, window, cx);

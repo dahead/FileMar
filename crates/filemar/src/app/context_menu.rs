@@ -254,7 +254,7 @@ impl MenuBuilder<'_> {
         if self.root.selected_single_folder(self.cx).is_some() {
             self.entry(3, Cmd::NewSyncPair);
         }
-        // Marks. Like FileMan: one favorite item offers its removal, anything else is added.
+        // Marks. One favorite item offers its removal, anything else is added.
         let (selected, favorites) = self.root.selected_favorites(self.cx);
         if selected == 1 && favorites == 1 {
             self.entry(4, Cmd::RemoveFromFavorites);

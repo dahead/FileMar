@@ -4,7 +4,7 @@
 // Tab and control metrics are used from phase 5/6 on (file list, tabs).
 #![allow(dead_code)]
 
-/// Title bar with the tabs (FileMan: 40).
+/// Title bar with the tabs.
 pub const TITLE_BAR_HEIGHT: f32 = 40.0;
 /// Width of one caption button (minimize, maximize, close) – Windows 11 uses 46.
 pub const CAPTION_BUTTON_WIDTH: f32 = 46.0;
@@ -56,7 +56,7 @@ pub const MOTION_COLLAPSE: f32 = 0.2;
 pub const SPINNER_PERIOD: f32 = 0.9;
 /// One pass of the busy bar's segment (work of unknown length).
 pub const BUSY_PERIOD: f32 = 1.2;
-/// Frame interval of animations on software rendering without a GPU (20 frames/s, like FileMan).
+/// Frame interval of animations on software rendering without a GPU (20 frames/s).
 pub const LOW_FRAME_RATE_INTERVAL: std::time::Duration = std::time::Duration::from_millis(50);
 
 // ---- File list (phase 5)
@@ -134,7 +134,7 @@ pub const TAB_DETACH_DISTANCE: f32 = 40.0;
 /// Navigation bar below the title bar (back, forward, up, address).
 pub const NAV_BAR_HEIGHT: f32 = 44.0;
 pub const NAV_BUTTON: f32 = 32.0;
-/// Command bar below the address row (FileMan's toolbar): height, button size, inner padding, drop-down arrow.
+/// Command bar below the address row: height, button size, inner padding, drop-down arrow.
 /// Resize grip at the right end of the status bar.
 pub const RESIZE_GRIP: f32 = 16.0;
 pub const COMMAND_BAR_HEIGHT: f32 = 38.0;

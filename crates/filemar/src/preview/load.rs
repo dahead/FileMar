@@ -117,7 +117,7 @@ fn syntax_of(ext: &str) -> Syntax {
 }
 
 /// Loads the preview of `path` (blocking). `native`: a type with a system preview handler is left to it (after
-/// images and known text types, like FileMan's quick look).
+/// images and known text types).
 pub fn load(platform: &dyn Platform, path: &Path, is_dir: bool, native: bool) -> Loaded {
     if filemar_core::remote::is_remote(path) {
         // A server's file through a local copy (kept while the file stays the same); its folders are not read.

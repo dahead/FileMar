@@ -3,7 +3,7 @@
 //! files (Outlook attachments, files from a remote desktop session) reach the toolkit as a data object that offers
 //! `CF_HDROP` with the files' future paths in a temporary folder; on the drop the files are written there first
 //! (on a worker thread, the window keeps working), then the toolkit gets the drop with the files that were written
-//! and handles them like files from Explorer (FileMan does the same with its own target). Every other drag goes to
+//! and handles them like files from Explorer. Every other drag goes to
 //! the toolkit's target unchanged.
 
 use super::virtual_files::{self, Virtual};

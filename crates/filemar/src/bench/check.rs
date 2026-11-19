@@ -1,5 +1,5 @@
 //! Functional self-tests (`FILEMAR_BENCH_ONLY=fileops,zip,…`): scripts of steps that drive the measured window
-//! frame by frame and log `OK` / `FAILED` lines like FileMan's self-tests. A step runs after a painted frame of the
+//! frame by frame and log `OK` / `FAILED` lines. A step runs after a painted frame of the
 //! window; it either moves on ([`Flow::Next`]) or wants to run again after the next frame ([`Flow::Wait`]) – e.g.
 //! until a folder has loaded or an operation has finished. A step that waits longer than [`STEP_TIMEOUT`] fails and
 //! the script goes on with the next step. What a step can do with the app is in [`Env`] (`env.rs`).

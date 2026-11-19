@@ -6,7 +6,7 @@ description: filemar UI and UX rules – Explorer-like look, Chrome/Firefox-styl
 # filemar UI / UX rules
 
 filemar is a modern file manager whose look stays close to **Windows Explorer**: that layout has been the baseline for
-decades and users know it (FileMan uses the same baseline). Colors and fonts are **not** defined here – they come from
+decades and users know it. Colors and fonts are **not** defined here – they come from
 the theme system (System/Light/Dark + named themes) and the OS (Linux: Iosevka, Windows 11: Segoe UI Variable).
 Dialog and control conventions follow **Fluent 2 / Windows 11**.
 
@@ -73,7 +73,7 @@ Humans are lazy, impatient and creatures of habit. Design for that.
   insertion marker shows the target; drops onto a group, out of a group, into another window and out into a new window
   are all supported with a clear preview of the result. On release the tab glides into its slot.
 - Middle click closes a tab; double click on free space of the title bar maximizes / restores the window (like
-  Explorer and FileMan); the tab context menu holds all tab commands.
+  Explorer); the tab context menu holds all tab commands.
 - Too many tabs: the bar scrolls (mouse wheel, follows the active tab) and a "List all tabs" button at its right end
   (Ctrl+Shift+A) lists every tab as a menu item, like Firefox/Chrome.
 

@@ -45,7 +45,7 @@ fn with_alpha(c: Rgba, a: f32) -> Rgba {
 /// child (it sits at the right end).
 pub fn tab(tab: &Tab, look: &TabLook, w: f32, h: f32, p: &Palette, settings: &Settings) -> Div {
     let folder = folder_color(tab, settings).map(super::menu::rgb);
-    // Inactive tabs are tinted in their group's color, else in their folder's color (like FileMan).
+    // Inactive tabs are tinted in their group's color, else in their folder's color.
     let tint = match (look.group, folder) {
         (Some(group), _) => Some(with_alpha(group, m::TAB_GROUP_TINT)),
         (None, Some(c)) => Some(with_alpha(c, m::TAB_FOLDER_TINT)),

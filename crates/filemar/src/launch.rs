@@ -115,7 +115,7 @@ fn instance_name(config_dir: &Path) -> String {
 }
 
 /// Whether another filemar process with this config folder runs (single instance off): then this one is not part
-/// of the session (like FileMan).
+/// of the session.
 pub fn another_process_runs(config_dir: &Path) -> bool {
     let dir = config_dir.join("peers");
     filemar_platform::peers::peer_ids(&dir)

@@ -1,4 +1,4 @@
-//! The command bar below the address row (like FileMan's): icon buttons with an optional label and drop-down arrow,
+//! The command bar below the address row: icon buttons with an optional label and drop-down arrow,
 //! toggles that show their state, and thin dividers. This module only draws; `app::toolbar` decides what the
 //! buttons do.
 

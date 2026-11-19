@@ -1,4 +1,4 @@
-//! The command bar below the address row, laid out like FileMan's toolbar. Left: New ▾, cut, copy, paste, rename,
+//! The command bar below the address row. Left: New ▾, cut, copy, paste, rename,
 //! delete, Sort ▾, View ▾ and the custom commands marked "Show as a button". Then the filter, which opens in place
 //! into a field with the quick filter chips (`filter_field.rs`). Right: favorite and hidden-items toggles, the shell button with its menu, and the settings. Every button runs a registry command, so
 //! enabled and checked states are the same as in the menus.

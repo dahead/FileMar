@@ -378,7 +378,7 @@ impl FileList {
     }
 
     /// Follows settings changed elsewhere (menu, other windows): hidden items, grouping, folder colors. The sort order is the list's own
-    /// (per tab, like FileMan); the settings only hold the order new tabs start with.
+    /// (per tab); the settings only hold the order new tabs start with.
     fn sync_settings(&mut self, cx: &mut Context<Self>) {
         let s = &Shared::get(cx).settings;
         let (show_hidden, group_by) = (s.show_hidden, s.group_by);

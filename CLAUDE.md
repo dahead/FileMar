@@ -7,12 +7,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 filemar is a cross-platform (Windows + Linux) file manager in Rust. The UI is **GPUI** (Zed's UI framework; phase 17
 replaced egui with it, 2026-11-08): `gpui` + `gpui_platform` are pinned to one Zed commit in the workspace
 `Cargo.toml`, like the user's Widow project `~/RustroverProjects/widow` (GPUI has no stable API: move the pin on both
-at once, `cargo check` lists the breaks). See `PLAN.md` for scope and phases.
-FileMan (`..\fileman`, C#/WPF) is a functional reference only – no compatibility with it is required.
-**filemar implements every feature in `docs/fileman-features.md`** (FileMan's FEATURES.md, copied into this repo), on
-Windows and Linux; the name is always filemar. FileMan is still being developed: when its FEATURES.md changes, copy it
-over again (instructions in the file header). Before implementing a feature, check FileMan's **current** source
-(`git -C ../fileman log`) instead of relying on the older feature lists in `PLAN.md`.
+at once, `cargo check` lists the breaks). `PLAN.md` holds the open phases and the backlog.
+filemar stands on its own: there is no reference program; every feature works on Windows and Linux.
 
 ## Git
 

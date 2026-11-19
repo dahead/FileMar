@@ -1,4 +1,4 @@
-//! Color palettes of all themes. Light/Dark follow Windows 11 (Fluent); the named schemes are FileMan's.
+//! Color palettes of all themes. Light/Dark follow Windows 11 (Fluent); the named schemes are filemar's own.
 
 use filemar_core::settings::Theme;
 use gpui::Rgba;

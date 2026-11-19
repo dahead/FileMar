@@ -35,7 +35,7 @@ use progress::Glide;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-/// A running operation shows its card in its window after this long (FileMan: 1.5 s).
+/// A running operation shows its card in its window after this long.
 const AUTO_SHOW_AFTER: Duration = Duration::from_millis(1500);
 /// A finished card without errors goes away after this long.
 const DONE_SHOWN: Duration = crate::theme::metrics::OPS_DONE_SHOWN;

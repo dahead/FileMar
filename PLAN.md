@@ -1,12 +1,7 @@
 # filemar – Plan
 
-filemar is a fast, lightweight file manager written in Rust for **Windows and Linux**. Its feature set is modeled on
-FileMan 0.17 (`..\fileman`, C#/WPF, ~17,700 lines), used as a functional reference only: **no compatibility** with
-FileMan (settings, update channel, command line, names) is required or intended.
-
-**Scope: every feature in [`docs/fileman-features.md`](docs/fileman-features.md)** (FileMan's feature list, FileMan
-0.22, copied into this repo) is implemented in filemar, on Windows and Linux. The phases below assign them; features
-newer than this plan go into the phase whose area they belong to.
+filemar is a fast, lightweight file manager written in Rust for **Windows and Linux**. Every feature works on both
+systems; new features go into the phase whose area they belong to.
 
 ## Status
 
@@ -102,31 +97,30 @@ the same `rev` on both and fixing what `cargo check` reports.
 - The file list of a tab is one entity painted on one GPUI canvas; the terminal is a custom element with a row cache.
 - Background threads never touch GPUI state: they send a message and wake a foreground task.
 
-### 1.2 What changes compared to FileMan because of Linux
+### 1.2 How features are built on both systems
 
-| FileMan feature | filemar |
+| Feature | filemar |
 |---|---|
-| Embedded conhost windows (HWND reparenting) | real terminal emulator in the app (own emulator on `vtparse`, ConPTY on Windows, PTY on Linux); shells: pwsh/powershell/cmd or `$SHELL`/bash/zsh/fish |
-| `CopyFileEx` file operations | own chunked copy loop (cross-platform, pause/cancel between chunks), timestamps via `filetime` |
-| `FileSystemWatcher` | `notify` crate |
-| Recycle bin via `SHFileOperation` | `trash` crate (Windows recycle bin, freedesktop trash) |
+| Embedded shells | real terminal emulator in the app (own emulator on `vtparse`, ConPTY on Windows, PTY on Linux); shells: pwsh/powershell/cmd or `$SHELL`/bash/zsh/fish |
+| File operations | own chunked copy loop (cross-platform, pause/cancel between chunks), timestamps via `filetime` |
+| Folder watching | `notify` crate |
+| Recycle bin / trash | `trash` crate (Windows recycle bin, freedesktop trash) |
 | Shell icons / thumbnails | Windows: `SHGetFileInfo` / `IShellItemImageFactory`; Linux: freedesktop icon theme + thumbnail cache; fallback: own thumbnails via `image` |
-| Full Windows context menu (`IContextMenu`) | Windows only, "Show more options" (native popup on the window handle) |
-| Windows preview handlers (Office, PDF, mail) | Windows only, later and optional; own previews (text, image, Markdown, JSON) on both platforms |
-| OneDrive/SharePoint sidebar, Explorer integration, network share list, run as admin | Windows only (behind the platform trait); Linux: XDG user dirs, GTK bookmarks, mounts |
-| Single instance via mutex + named pipe | own local socket: a named pipe of this user (Windows), a Unix socket in the user's runtime folder (Linux) |
+| Full Windows context menu | Windows only, "Show more options" (native popup on the window handle) |
+| Previews | Windows only, later and optional; own previews (text, image, Markdown, JSON) on both platforms |
+| System places, network shares, run as admin | Windows only (behind the platform trait); Linux: XDG user dirs, GTK bookmarks, mounts |
+| Single instance | own local socket: a named pipe of this user (Windows), a Unix socket in the user's runtime folder (Linux) |
 | Tray icon | Windows: own `Shell_NotifyIconW` on a tray thread; Linux: StatusNotifierItem via `ksni` (GNOME needs the AppIndicator extension) |
-| DWM caption colors | own drawn title bar on both platforms |
+| Title bar | own drawn title bar on both platforms |
 
-Deliberate differences from FileMan's behavior (not caused by Linux; `docs/fileman-features.md` stays FileMan's
-text):
+Deliberate decisions:
 
-| FileMan | filemar | Why |
-|---|---|---|
-| Zoom (Ctrl+wheel, Ctrl+Plus/Minus) cycles the views List – Details – Tiles – medium – large icons | Zoom changes the icon size of the current view (details/list 16–96 px, tiles up to 256, medium up to 128, large up to 512 px); the view is chosen in View | the user's decision (2026-11-07): zooming should not switch the layout |
-| Settings page "System" | its contents are on the other pages (Replace Explorer and autostart under General, export/import under About filemar) | fewer pages, each setting where it is looked for |
-| Git, compare two lists, paste as link / hard link | not in filemar | the user's decision (2026-11-15): core features only, no featureitis |
-| Sidebar sections Pinned, Favorites, Quick access, OneDrive, This PC | one Favorites list (folders and files; Explorer pins and GTK bookmarks can be imported), Quick access, Cloud, Drives, Network (mounts and network drives) | one list the user keeps instead of three |
+| filemar | Why |
+|---|---|
+| Zoom (Ctrl+wheel, Ctrl+Plus/Minus) changes the icon size of the current view (details/list 16–96 px, tiles up to 256, medium up to 128, large up to 512 px); the view is chosen in View | the user's decision (2026-11-07): zooming should not switch the layout |
+| No settings page "System": its contents are on the other pages (Replace Explorer and autostart under General, export/import under About filemar) | fewer pages, each setting where it is looked for |
+| No Git, no comparison of two lists, no paste as link / hard link | the user's decision (2026-11-15): core features only, no featureitis |
+| One Favorites list (folders and files; Explorer pins and GTK bookmarks can be imported), Quick access, Cloud, Drives, Network (mounts and network drives) | one list the user keeps instead of three |
 
 ### 1.3 Crates
 

@@ -156,7 +156,7 @@ impl Root {
                 .rebuild(folder, &mut |s| super::tab_bar::text_width(window, font.as_ref(), s, m::FONT_BODY));
             self.crumbs(area, p, cx)
         };
-        // The folder's icon in its folder color (inherited from a colored parent), like FileMan's address bar.
+        // The folder's icon in its folder color (inherited from a colored parent).
         let color = {
             let colors = &Shared::get(cx).settings.folder_colors;
             if colors.is_empty() { None } else { colors.inherited(folder) }

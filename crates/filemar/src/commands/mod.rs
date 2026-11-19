@@ -94,7 +94,7 @@ pub enum Cmd {
     EditTags,
     // View
     View(ViewMode),
-    /// One zoom step (`true` = larger): the icon size of the current view (FileMan cycles the views, PLAN.md §1.2).
+    /// One zoom step (`true` = larger): the icon size of the current view.
     Zoom(bool),
     HiddenItems,
     ShowThumbnails,

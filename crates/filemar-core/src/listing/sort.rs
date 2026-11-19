@@ -1,6 +1,6 @@
 //! Sorting on index vectors – items are never moved.
 //!
-//! Rules (as in FileMan / Explorer): folders always come before files, also when sorting descending;
+//! Rules (as in Explorer): folders always come before files, also when sorting descending;
 //! within a group the key decides, ties are broken by the natural name order; descending reverses
 //! key and tie-breaker. Folder sizes count once computed (the caller stores them in `FileItem::size`).
 

@@ -82,7 +82,7 @@ fn main() {
     if instance.is_none() && bench.is_none() {
         launch::wait_for_replaced(&command_line, &config_dir);
     }
-    // Single instance off: a process started while another one runs is not part of the session (like FileMan).
+    // Single instance off: a process started while another one runs is not part of the session.
     let separate = instance.is_none() && bench.is_none() && launch::another_process_runs(&config_dir);
     let mut session = if separate { Session::default() } else { Session::load(&config_dir) };
     // A restarted process that did not own the session brings back its own windows.

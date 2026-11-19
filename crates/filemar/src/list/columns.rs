@@ -287,7 +287,7 @@ impl FileList {
         }
         if let Some((c, ..)) = h.press.take() {
             if let Some(key) = sort_key(c) {
-                // This list sorts; new tabs start with the same order (like FileMan).
+                // This list sorts; new tabs start with the same order.
                 let sort = self.sort.clicked(key);
                 self.set_sort(sort, cx);
                 // Sorting by compare marks belongs to this comparison, not to new tabs.

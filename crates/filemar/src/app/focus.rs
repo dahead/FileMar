@@ -1,4 +1,4 @@
-//! Keyboard focus between the panes (F6 / Shift+F6 like Explorer, Tab / Shift+Tab like FileMan): address bar →
+//! Keyboard focus between the panes (F6 / Shift+F6 like Explorer, Tab / Shift+Tab as well): address bar →
 //! filter → navigation pane → file list (the left half of a split view) → the right half → shell, skipping what is not
 //! shown.
 

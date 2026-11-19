@@ -230,7 +230,7 @@ pub fn apply(tabs: &mut Tabs, cmd: TabCmd, out: &mut Vec<BarAction>) {
     }
 }
 
-/// Closing this many tabs at once asks first (when the setting is on), like FileMan.
+/// Closing this many tabs at once asks first (when the setting is on).
 pub const CONFIRM_CLOSE_FROM: usize = 3;
 
 /// Closes the tabs `ids` – or asks first when they are many and the user wants to be asked.

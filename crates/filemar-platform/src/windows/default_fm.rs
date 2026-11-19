@@ -1,4 +1,4 @@
-//! "Open folders with filemar" (FileMan's "Replace Explorer"): folders, drives and This PC (e.g. its desktop icon)
+//! "Open folders with filemar": folders, drives and This PC (e.g. its desktop icon)
 //! open in filemar on double-click. Only below `HKCU\Software\Classes` (no administrator rights, undone at any
 //! time); the previous default verb is kept and restored. Other virtual folders (Control Panel, Recycle Bin) stay with
 //! Explorer.

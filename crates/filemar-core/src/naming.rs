@@ -133,7 +133,7 @@ impl NameRules {
         out
     }
 
-    /// Cleans a typed name like FileMan does: trims spaces and (on Windows) trailing dots.
+    /// Cleans a typed name: trims spaces and (on Windows) trailing dots.
     pub fn clean<'a>(&self, name: &'a str) -> &'a str {
         let trimmed = name.trim();
         if self.windows_rules { trimmed.trim_end_matches(['.', ' ']) } else { trimmed }

@@ -104,7 +104,7 @@ impl Root {
                     Cmd::SortDescending(descending) => sort.descending = descending,
                     _ => {}
                 }
-                // The active tab sorts; new tabs start with the same order (like FileMan).
+                // The active tab sorts; new tabs start with the same order.
                 if let Some(list) = self.active_list() {
                     list.update(cx, |l, cx| l.set_sort(sort, cx));
                 }
@@ -142,7 +142,7 @@ impl Root {
         (items.len(), items.iter().filter(|i| favorite(i)).count())
     }
 
-    /// Adds the selected files and folders to the favorites (`add`) or removes them (FileMan's item menu).
+    /// Adds the selected files and folders to the favorites (`add`) or removes them.
     pub(super) fn favorite_selection(&mut self, add: bool, cx: &mut Context<Self>) {
         let Some(list) = self.active_list() else { return };
         let items = list.read(cx).selected_items();
