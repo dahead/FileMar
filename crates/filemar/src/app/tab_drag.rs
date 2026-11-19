@@ -186,6 +186,7 @@ impl Root {
                         loading: false,
                         icon,
                         shell: tab.terms.shell_tab,
+                        jobs: tab.is_jobs(),
                         title: tab.title(cx).into_owned().into(),
                     };
                     paint::tab(&self.tabs.tabs[i], &look, g.w, height, p, settings)

@@ -65,6 +65,10 @@ impl Render for Root {
                 cx.listener(|root, _, window, cx| root.run_command(Cmd::Forward, window, cx)),
             )
             .capture_key_down(cx.listener(|root, e: &KeyDownEvent, window, cx| {
+                // A key with Alt is a shortcut, also when a focused view (the jobs view) takes it: no menu bar.
+                if e.keystroke.modifiers.alt {
+                    root.alt_used();
+                }
                 if e.keystroke.key == "escape" && root.cancel_drag(cx) {
                     cx.stop_propagation();
                     return;

@@ -22,7 +22,7 @@ impl Root {
         let key = folder.to_string_lossy().into_owned();
         let showing = self.tabs.tabs.iter().position(|t| {
             let shown = t.list.as_ref().map_or(t.path.clone(), |l| l.read(cx).folder().to_path_buf());
-            !t.terms.shell_tab && case.eq(&shown.to_string_lossy(), &key)
+            t.drop_folder().is_some() && case.eq(&shown.to_string_lossy(), &key)
         });
         let Some(index) = showing else {
             let end = self.tabs.tabs.len();

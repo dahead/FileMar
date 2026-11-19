@@ -58,8 +58,8 @@ impl Root {
             .gap(px(8.0))
             .max_w(px(m::OPS_STATUS_MAX_WIDTH + m::OPS_STATUS_BAR_WIDTH))
             .cursor_pointer()
-            .tooltip(Tooltip::text(t("ops.show_file_operations")))
-            .on_click(cx.listener(|root, _, _, cx| root.show_op_cards(cx)))
+            .tooltip(Tooltip::text(t("jobs.show_all_tip")))
+            .on_click(cx.listener(|root, _, window, cx| root.show_jobs(window, cx)))
             .child(div().min_w_0().truncate().text_color(color).child(ops.summary()));
         let summary = if active > 0 {
             let bar = progress::bar(&ops.total_glide, ops.is_indeterminate(), 4.0, p, Self::reduced_motion(cx));

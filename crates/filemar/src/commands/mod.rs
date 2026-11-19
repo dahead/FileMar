@@ -69,6 +69,8 @@ pub enum Cmd {
     RestoreFromTrash,
     EmptyTrash,
     ShowFileOperations,
+    /// The jobs view: every file operation in a tab.
+    ShowJobs,
     SelectAll,
     SelectNone,
     InvertSelection,

@@ -1,9 +1,11 @@
 //! `FILEMAR_BENCH_ONLY=queue`: the automatic job queue through the process' operation list. A copy that waits for
 //! a conflict decision keeps its drive busy; meanwhile a large copy on the same drive waits behind it, a small one
 //! slips through, a held one neither starts nor blocks, "Start now" runs one at once, a cancelled waiting one ends
-//! without doing anything, and the decision lets the next waiting one start. Test data in `<temp>/filemar-queue`.
+//! without doing anything, and the decision lets the next waiting one start. The jobs view: Ctrl+J shows it with the
+//! keyboard, Space holds the selected job, Enter starts it now, a folder opened from it replaces it and Back returns
+//! to it. Test data in `<temp>/filemar-queue`.
 
-use super::super::check::{Env, StepFn, act, wait_until};
+use super::super::check::{Env, StepFn, act, frames, loaded, sleep, wait_until};
 use super::fileops::OP_LIMIT;
 use super::fs_util;
 use crate::ops::{Operations, Task};
@@ -11,6 +13,10 @@ use filemar_core::file_ops::{OpKind, Resolution};
 use filemar_core::job_queue::{QueueState, SMALL_BYTES};
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+/// Time to look at the jobs view (a screenshot from outside, `scripts/headless.sh shot`).
+const LOOK: Duration = Duration::from_millis(1500);
 
 #[derive(Default)]
 pub struct State {
@@ -83,15 +89,29 @@ pub fn steps() -> Vec<StepFn<State>> {
             let copied = s.root.join("dst2").join("small.txt").exists();
             let waiting = state(e, s.large) == Some(QueueState::Waiting);
             e.check("A small copy starts at once", copied && waiting, format!("copied={copied} large waits={waiting}"));
-            // Held: it neither starts nor blocks.
-            let id = s.large;
-            with_ops(e, |ops| ops.toggle_pause(id));
+            e.key("ctrl-j");
+        }),
+        frames(2),
+        act(|_: &mut State, e| {
+            let shown = e.tabs(|t| t.active_tab().is_jobs());
+            let focus = e.focus_contexts();
+            e.check("Ctrl+J shows the jobs view with the keyboard", shown && focus.contains("JobsView"), focus);
+            e.note("Jobs view: running and waiting");
+        }),
+        sleep(LOOK),
+        // Held: it neither starts nor blocks. The second row is the waiting copy.
+        act(|s: &mut State, e| {
+            for key in ["down", "down", "space"] {
+                e.key(key);
+            }
             let held = state(e, s.large) == Some(QueueState::Held);
-            e.check("A waiting copy can be held", held, format!("{:?}", state(e, s.large)));
-            with_ops(e, |ops| ops.toggle_pause(id));
-            with_ops(e, |ops| ops.start_now(id));
+            e.check("Space holds the selected waiting copy", held, format!("{:?}", state(e, s.large)));
+            e.key("space");
+            let waits = state(e, s.large) == Some(QueueState::Waiting);
+            e.check("Space again lets it wait again", waits, format!("{:?}", state(e, s.large)));
+            e.key("enter");
             let runs = matches!(state(e, s.large), Some(QueueState::Running | QueueState::Finished));
-            e.check("Start now runs it at once", runs, format!("{:?}", state(e, s.large)));
+            e.check("Enter starts it now", runs, format!("{:?}", state(e, s.large)));
         }),
         wait_until(OP_LIMIT, |s: &mut State, e| finished(e, s.large)),
         // A cancelled waiting copy ends without doing anything.
@@ -123,6 +143,30 @@ pub fn steps() -> Vec<StepFn<State>> {
             let ops = Operations::get(e.cx);
             let (summary, active) = (ops.summary(), ops.active_count());
             e.check("No operation left running", active == 0, summary);
+            e.note("Jobs view: finished");
+        }),
+        sleep(LOOK),
+        // A folder opened from the jobs view replaces it; Back returns to it.
+        act(|s: &mut State, e| {
+            let folder = s.root.join("dst2");
+            e.root(|r, _, cx| r.go(folder, cx));
+        }),
+        loaded(),
+        act(|s: &mut State, e| {
+            let (path, jobs) = (e.active_path(), e.tabs(|t| t.active_tab().is_jobs()));
+            let ok = path == s.root.join("dst2") && !jobs;
+            let focus = e.focus_contexts();
+            e.check("A folder opened from the jobs view replaces it", ok, format!("{} · {focus}", path.display()));
+            e.key("alt-left");
+        }),
+        frames(2),
+        act(|s: &mut State, e| {
+            let jobs = e.tabs(|t| t.active_tab().is_jobs());
+            e.check("Back returns to the jobs view", jobs, e.active_path().display().to_string());
+            with_ops(e, Operations::clear_finished);
+            let ops = Operations::get(e.cx);
+            let cleared = ops.history.is_empty() && ops.tasks.is_empty();
+            e.check("Remove finished empties the list", cleared, format!("{} records", ops.history.len()));
             fs_util::remove_tree(&s.root);
         }),
     ]

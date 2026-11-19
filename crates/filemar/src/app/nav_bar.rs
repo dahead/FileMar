@@ -162,12 +162,16 @@ impl Root {
             if colors.is_empty() { None } else { colors.inherited(folder) }
         };
         let folder_color = color.map_or_else(glyphs::folder_color, crate::tabs::menu::rgb);
-        let icon = match super::sidebar::cached_path_icon(folder, color, m::ICON_SMALL, window, cx) {
-            (_, Some(icon)) => gpui::img(icon.image).size(px(m::ICON_SMALL)).into_any_element(),
-            (Some(place), None) => {
-                crate::icons::place_glyph::glyph(place, m::ICON_SMALL, folder_color, p.text_secondary)
+        let icon = if filemar_core::virtual_folder::is_jobs(folder) {
+            crate::ops::look::Icon::Jobs.element(m::ICON_SMALL, p.text_secondary).into_any_element()
+        } else {
+            match super::sidebar::cached_path_icon(folder, color, m::ICON_SMALL, window, cx) {
+                (_, Some(icon)) => gpui::img(icon.image).size(px(m::ICON_SMALL)).into_any_element(),
+                (Some(place), None) => {
+                    crate::icons::place_glyph::glyph(place, m::ICON_SMALL, folder_color, p.text_secondary)
+                }
+                (None, None) => glyphs::folder(m::ICON_SMALL, folder_color).into_any_element(),
             }
-            (None, None) => glyphs::folder(m::ICON_SMALL, folder_color).into_any_element(),
         };
         let icon = div().flex_none().flex().items_center().justify_center().w(px(ADDRESS_ICON)).pl(px(6.0)).child(icon);
         let recent = div()

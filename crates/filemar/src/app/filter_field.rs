@@ -30,9 +30,10 @@ impl Root {
         (input, subscription)
     }
 
-    /// Whether the command bar is shown (a shell tab and the full screen of one tab have none).
+    /// Whether the command bar is shown (a shell tab, the jobs view and the full screen of one tab have none).
     pub(super) fn command_bar_shown(&self, cx: &gpui::App) -> bool {
-        !self.chrome.tab_only && !self.tabs.active_tab().terms.shell_tab && Shared::get(cx).settings.show_command_bar
+        let tab = self.tabs.active_tab();
+        !self.chrome.tab_only && !tab.terms.shell_tab && !tab.is_jobs() && Shared::get(cx).settings.show_command_bar
     }
 
     /// The filter field has the keyboard.

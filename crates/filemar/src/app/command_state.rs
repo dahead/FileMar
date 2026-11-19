@@ -10,7 +10,8 @@ use gpui::{App, Window};
 impl Root {
     pub fn command_enabled(&self, cmd: Cmd, cx: &App) -> bool {
         if let Some(on) = self
-            .shell_command_enabled(cmd)
+            .jobs_command_enabled(cmd)
+            .or_else(|| self.shell_command_enabled(cmd))
             .or_else(|| self.trash_command_enabled(cmd, cx))
             .or_else(|| self.preview_command_enabled(cmd, cx))
             .or_else(|| self.list_command_enabled(cmd, cx))
@@ -38,6 +39,23 @@ impl Root {
             }
             _ => self.ops_command_enabled(cmd, cx),
         }
+    }
+
+    /// While the jobs view is shown: `Some(false)` for what needs a folder or items (new items, the items' commands,
+    /// clipboard, selection, views, zoom, sorting, filter and search, refresh).
+    fn jobs_command_enabled(&self, cmd: Cmd) -> Option<bool> {
+        use crate::commands::{Command, Menu};
+        if !self.tabs.active_tab().is_jobs() {
+            return None;
+        }
+        let c = Command::get(cmd);
+        let off = match (c.menu, c.group) {
+            (Menu::File, 0) => matches!(cmd, Cmd::NewFolder | Cmd::NewTextDocument | Cmd::CreateShortcut),
+            (Menu::File, 1..=3) => cmd != Cmd::RestartAsAdmin,
+            (Menu::Edit, 1..=4) | (Menu::View, 0 | 3 | 4) | (Menu::Go, 2) => true,
+            _ => matches!(cmd, Cmd::Refresh | Cmd::ParentFolder),
+        };
+        off.then_some(false)
     }
 
     /// `Some(state)` for toggles and choices, shown as a check mark.

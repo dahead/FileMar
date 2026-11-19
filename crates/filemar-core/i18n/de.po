@@ -660,6 +660,9 @@ msgstr "Umschalt"
 msgid "cmd.show_file_operations"
 msgstr "Dateivorgänge anzeigen …"
 
+msgid "cmd.show_jobs"
+msgstr "Alle Dateivorgänge"
+
 msgid "cmd.show_more_options"
 msgstr "Weitere Optionen anzeigen …"
 
@@ -1480,6 +1483,30 @@ msgstr "Dieses Jahr"
 msgid "find.type_value"
 msgstr "Typ: .{}"
 
+msgid "jobs.done"
+msgstr "Fertig"
+
+msgid "jobs.finished"
+msgstr "Beendet"
+
+msgid "jobs.move_down"
+msgstr "In der Warteschlange nach hinten (Alt+↓)"
+
+msgid "jobs.move_up"
+msgstr "In der Warteschlange nach vorn (Alt+↑)"
+
+msgid "jobs.remove_finished"
+msgstr "Beendete entfernen"
+
+msgid "jobs.running_waiting"
+msgstr "Laufend und wartend"
+
+msgid "jobs.show_all_tip"
+msgstr "Alle Dateivorgänge in einem Tab zeigen"
+
+msgid "jobs.title"
+msgstr "Dateivorgänge"
+
 msgid "list.archive_cannot_read"
 msgstr "Das Archiv kann nicht gelesen werden: {}"
 
@@ -2067,9 +2094,6 @@ msgstr "Fortsetzen"
 msgid "ops.resume_all"
 msgstr "Alle fortsetzen"
 
-msgid "ops.show_file_operations"
-msgstr "Dateivorgänge anzeigen"
-
 msgid "ops.show_list"
 msgstr "Liste zeigen"
 
@@ -2142,7 +2166,7 @@ msgid "ops.waiting_decision"
 msgstr "Wartet auf Ihre Entscheidung"
 
 msgid "ops.waiting_for"
-msgstr "Wartet auf „{}“"
+msgstr "Wartet auf: {}"
 
 msgid "palette.custom_command"
 msgstr "Eigener Befehl"

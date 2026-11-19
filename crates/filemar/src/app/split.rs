@@ -48,8 +48,7 @@ impl Root {
     /// The other half's folder (target of Copy / Move to the other half, F7 / F8).
     pub(super) fn other_half_folder(&self) -> Option<PathBuf> {
         let other = self.tabs.active_partner()?;
-        let tab = &self.tabs.tabs[other];
-        (!tab.terms.shell_tab).then(|| tab.path.clone())
+        self.tabs.tabs[other].drop_folder()
     }
 
     /// Ctrl+Shift+D: splits the active tab (the new half opens in the same folder and gets the focus) or ends its
@@ -145,9 +144,10 @@ impl Root {
         let tab = &self.tabs.tabs[index];
         let id = tab.id;
         let split = self.tabs.partner(index).is_some();
-        let list: AnyElement = match tab.list.clone() {
-            Some(list) => list.into_any_element(),
-            None => div().into_any_element(),
+        let list: AnyElement = match (tab.list.clone(), tab.jobs.clone()) {
+            (Some(list), _) => list.into_any_element(),
+            (None, Some(jobs)) => jobs.into_any_element(),
+            (None, None) => div().into_any_element(),
         };
         let marked = split && index == self.tabs.active;
         let content = self.tab_area(index, list, p, window, cx);

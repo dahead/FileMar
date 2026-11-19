@@ -37,12 +37,13 @@ impl Crumbs {
         }
         self.of = folder.to_path_buf();
         self.list.clear();
-        // The trash stands alone, like Explorer's Recycle Bin, and so does a tag's view.
+        // The trash stands alone, like Explorer's Recycle Bin, and so do a tag's view and the jobs view.
         let alone = match virtual_folder::tag_name(folder) {
             Some(tag) => Some(tag.to_owned()),
             None if virtual_folder::is_trash(folder) => {
                 Some(filemar_core::i18n::t(filemar_platform::current().capabilities().trash_name).to_owned())
             }
+            None if virtual_folder::is_jobs(folder) => Some(filemar_core::i18n::t("jobs.title").to_owned()),
             None => None,
         };
         if let Some(label) = alone {

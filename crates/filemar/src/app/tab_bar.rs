@@ -235,7 +235,10 @@ impl Root {
     ) -> AnyElement {
         let folder = paint::folder_color(&self.tabs.tabs[i], &Shared::get(cx).settings);
         let path = self.tabs.tabs[i].path.clone();
-        let (_, icon) = super::sidebar::cached_path_icon(&path, folder, m::ICON_SMALL, window, cx);
+        let icon = match self.tabs.tabs[i].is_jobs() {
+            true => None,
+            false => super::sidebar::cached_path_icon(&path, folder, m::ICON_SMALL, window, cx).1,
+        };
         let tab = &self.tabs.tabs[i];
         let id = tab.id;
         let active = i == self.tabs.active;
@@ -261,6 +264,7 @@ impl Root {
             loading: tab.is_loading(cx),
             icon,
             shell: tab.terms.shell_tab,
+            jobs: tab.is_jobs(),
             title: title.into_owned().into(),
         };
         let settings = &Shared::get(cx).settings;
@@ -342,7 +346,7 @@ impl Root {
                     root.spring_over(id, e.bounds.contains(&e.event.position), window, cx);
                 },
             ));
-        let folder = (!tab.terms.shell_tab).then(|| tab.path.clone());
+        let folder = tab.drop_folder();
         crate::drop::target(el, folder, crate::theme::mix(p.window, p.accent, 0.25)).into_any_element()
     }
 

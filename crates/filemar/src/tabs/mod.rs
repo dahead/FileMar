@@ -57,6 +57,8 @@ pub struct Tab {
     /// Opened by New tab: starts in the default view from the settings, also in a folder with a view of its own.
     pub default_view: bool,
     pub list: Option<Entity<FileList>>,
+    /// The jobs view, in place of the list while the tab shows `::Jobs`.
+    pub jobs: Option<Entity<crate::jobs::JobsView>>,
     /// The other half of the split view this tab is in (its id; [`split`]).
     pub split: Option<u64>,
     /// Share of the split view's width the left half takes (kept on the left half).
@@ -81,6 +83,7 @@ impl Tab {
             view: None,
             default_view: false,
             list: None,
+            jobs: None,
             split: None,
             split_ratio: filemar_core::session::SPLIT_RATIO,
             pending_select: None,
@@ -103,8 +106,7 @@ impl Tab {
     pub fn shows_full_path(&self, cx: &App) -> bool {
         !self.terms.shell_tab
             && cx.try_global::<crate::shared::Shared>().is_some_and(|s| s.settings.tab_title_full_path)
-            && !filemar_core::virtual_folder::is_this_pc(&self.path)
-            && !filemar_core::virtual_folder::is_trash(&self.path)
+            && !filemar_core::virtual_folder::is_virtual(&self.path)
     }
 
     /// The title next to the full path (command palette): [`Self::title`] but the folder name where
@@ -116,6 +118,16 @@ impl Tab {
     /// The folder's display name (the title of a folder tab), without the shell's title.
     pub fn folder_title(&self) -> Cow<'_, str> {
         folder_title(&self.path)
+    }
+
+    /// Shows the jobs view instead of a folder.
+    pub fn is_jobs(&self) -> bool {
+        !self.terms.shell_tab && filemar_core::virtual_folder::is_jobs(&self.path)
+    }
+
+    /// The folder files can be dropped or pasted into (`None`: a shell tab or the jobs view).
+    pub fn drop_folder(&self) -> Option<PathBuf> {
+        (!self.terms.shell_tab && !self.is_jobs()).then(|| self.path.clone())
     }
 
     pub fn is_loading(&self, cx: &App) -> bool {
@@ -130,6 +142,9 @@ pub fn folder_title(path: &Path) -> Cow<'_, str> {
     }
     if filemar_core::virtual_folder::is_trash(path) {
         return Cow::Borrowed(filemar_core::i18n::t(filemar_platform::current().capabilities().trash_name));
+    }
+    if filemar_core::virtual_folder::is_jobs(path) {
+        return Cow::Borrowed(filemar_core::i18n::t("jobs.title"));
     }
     if let Some(tag) = filemar_core::virtual_folder::tag_name(path) {
         return Cow::Borrowed(tag);

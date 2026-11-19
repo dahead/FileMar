@@ -60,6 +60,8 @@ pub fn address_text(folder: &Path, typed: bool) -> std::borrow::Cow<'_, str> {
         filemar_core::i18n::t("common.this_pc").into()
     } else if !typed && virtual_folder::is_trash(folder) {
         filemar_core::i18n::t(filemar_platform::current().capabilities().trash_name).into()
+    } else if !typed && virtual_folder::is_jobs(folder) {
+        filemar_core::i18n::t("jobs.title").into()
     } else {
         folder.to_string_lossy()
     }

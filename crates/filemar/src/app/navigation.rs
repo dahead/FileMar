@@ -20,6 +20,15 @@ impl Root {
         if self.shell_tab_go(path.clone(), cx) {
             return;
         }
+        // The jobs view becomes a folder tab (its list is made before the next frame).
+        if self.tabs.active_tab().is_jobs() {
+            let case = Shared::get(cx).platform.path_case();
+            let tab = self.tabs.active_tab_mut();
+            tab.history.navigated(&tab.path.to_string_lossy(), &path.to_string_lossy(), case);
+            self.show_in_tab(self.tabs.active, path);
+            cx.notify();
+            return;
+        }
         if let Some(list) = self.tabs.active_list().cloned() {
             list.update(cx, |l, cx| l.navigate(path, cx));
         }
@@ -43,13 +52,43 @@ impl Root {
             target = Some(next);
         }
         let Some(target) = target else { return };
-        tab.path = PathBuf::from(target);
+        let target = PathBuf::from(target);
+        // Into or out of the jobs view: the tab swaps its list for the view or back.
+        if tab.is_jobs() || filemar_core::virtual_folder::is_jobs(&target) {
+            self.show_in_tab(self.tabs.active, target);
+            self.tabs.changed = true;
+            cx.notify();
+            return;
+        }
+        tab.path = target;
         let (path, list) = (tab.path.clone(), tab.list.clone());
         if let Some(list) = list {
             list.update(cx, |l, cx| l.show_folder(path, cx));
         }
         self.tabs.changed = true;
         cx.notify();
+    }
+
+    /// Tab `index` shows `path` from scratch: its list or jobs view goes, the right one is made before the next
+    /// frame (`Root::ensure_list`).
+    fn show_in_tab(&mut self, index: usize, path: PathBuf) {
+        let tab = &mut self.tabs.tabs[index];
+        let id = tab.id;
+        (tab.path, tab.list, tab.jobs) = (path, None, None);
+        self.list_subs.retain(|(tab, _)| *tab != id);
+        self.refocus |= index == self.tabs.active;
+    }
+
+    /// Shows the jobs view: the window's tab that shows it, else a new tab.
+    pub fn show_jobs(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let index = match self.tabs.tabs.iter().position(|t| t.is_jobs()) {
+            Some(index) => index,
+            None => {
+                let path = PathBuf::from(filemar_core::virtual_folder::JOBS);
+                self.tabs.open(path, None, None, true)
+            }
+        };
+        self.activate_tab(index, window, cx);
     }
 
     /// Opens `path` in a new tab where the setting `new_tab_position` says (right of the active one: in its group),

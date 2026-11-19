@@ -54,6 +54,7 @@ pub(super) const VIEW_MENU: &[Option<Cmd>] = &[
     Some(Cmd::PreviewPane),
     Some(Cmd::SplitView),
     Some(Cmd::FocusOtherHalf),
+    Some(Cmd::ShowJobs),
     Some(Cmd::CompareLists),
     Some(Cmd::CompareMode(CompareMode::Fast)),
     Some(Cmd::CompareMode(CompareMode::Content)),

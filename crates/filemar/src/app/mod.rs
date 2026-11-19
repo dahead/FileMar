@@ -84,8 +84,8 @@ use crate::tabs::Tabs;
 use crate::widgets::menu::{MenuEntry, MenuEvent, PopupMenu};
 use filemar_core::session::WindowSession;
 use gpui::{
-    AppContext as _, BorrowAppContext as _, Context, Entity, FocusHandle, Pixels, Point, SharedString, Subscription,
-    Window,
+    AppContext as _, BorrowAppContext as _, Context, Entity, FocusHandle, Focusable as _, Pixels, Point, SharedString,
+    Subscription, Window,
 };
 
 pub struct Root {
@@ -106,6 +106,8 @@ pub struct Root {
     palette: Option<(Entity<palette::CommandPalette>, Subscription)>,
     /// Subscriptions to the tabs' lists, by tab id.
     list_subs: Vec<(u64, Subscription)>,
+    /// The active tab swapped its list for the jobs view or back: the new one takes the focus once it exists.
+    refocus: bool,
     /// File operations of this window: panel, dialogs, undo stack, status message.
     pub(crate) fops: file_ops::FileOpsState,
     /// Preview pane and quick look (`preview.rs`).
@@ -139,6 +141,7 @@ impl Root {
             focus: cx.focus_handle(),
             font: font.map(SharedString::from),
             list_subs: Vec::new(),
+            refocus: false,
             palette: None,
             menu_bar: Default::default(),
             tool_menu: None,
@@ -169,11 +172,20 @@ impl Root {
         if let Some(other) = self.tabs.active_partner() {
             self.ensure_list_at(other, window, cx);
         }
+        if std::mem::take(&mut self.refocus) {
+            self.focus_list(window, cx);
+        }
     }
 
     fn ensure_list_at(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
         let tab = &mut self.tabs.tabs[index];
-        // Shell tabs have no file list.
+        // Shell tabs have no file list; the jobs view has its own view.
+        if tab.is_jobs() {
+            if tab.jobs.is_none() {
+                tab.jobs = Some(cx.new(crate::jobs::JobsView::new));
+            }
+            return;
+        }
         if tab.list.is_some() || tab.terms.shell_tab {
             return;
         }
@@ -244,6 +256,8 @@ impl Root {
         if let Some(list) = self.active_list() {
             let focus = list.read(cx).focus_handle().clone();
             window.focus(&focus, cx);
+        } else if let Some(jobs) = self.tabs.active_tab().jobs.clone() {
+            window.focus(&jobs.focus_handle(cx), cx);
         }
     }
 

@@ -5,8 +5,13 @@ systems; new features go into the phase whose area they belong to.
 
 ## Status
 
-Phases 0–22 and 24–28 are done (Linux checked, mostly headless); their descriptions were removed from this plan
-once done. Phase 24 (2026-11-15) added the 3D landscape view (`ViewMode::Landscape`, core `scape`, `list/scape/`).
+Phases 0–28 are done (Linux checked, mostly headless); their descriptions were removed from this plan once done.
+Phase 23 (2026-11-19) put the UI in order (menus, context menus, shortcuts and the palette reach every function the
+same way) and added the automatic job queue: long jobs on the same drive run one after another, others side by side
+(core `job_queue`: drive keys without I/O, which kinds queue, which waiting job may start; `ops/queue.rs`: waiting
+jobs without a worker, small ones slip through after a count, Start now, hold, Move up / down; `ops/history.rs`:
+finished jobs after their card is gone), and the jobs view as a tab (`::Jobs`, `jobs/`, Ctrl+J, View menu, a click
+on the jobs in the status bar). Phase 24 (2026-11-15) added the 3D landscape view (`ViewMode::Landscape`, core `scape`, `list/scape/`).
 Phase 25 (2026-11-15) added file tags like Finder's (core `tags`: stored in the files as `user.xdg.tags`, Windows an
 NTFS stream of that name; the tag index `tags.json` in the config folder; `list/tags.rs`, `list/tag_view.rs`,
 `app/tagging.rs`, `prefs/tags.rs`; the tag view is the virtual folder `::Tag:<name>`).
@@ -27,7 +32,7 @@ a password stays in memory while filemar runs. GVfs is no longer used for sftp /
 Phase 22 (2026-11-15) ported the fixes and features of the git tag `plugin-api-freeze` to `main`, without the plugin
 API; its Windows-only parts are checked with clippy for the Windows target only (no Windows build, see below).
 
-Still open from phases 0–22 and 24–28:
+Still open from phases 0–28:
 - Windows: since 2026-11-17 filemar builds on Windows again after the GPUI port (phase 17), `build.ps1` with all
   tests passing (profile release, 28.9 MB); not run by hand yet, the Windows memory numbers are missing. The Windows-only parts of phases 3–21 build and pass clippy but were never run by hand (among them DWM
   border, virtual file drops, restart after a Windows restart, `.lnk` targets, `NotifyAddrChange`, Recycle Bin
@@ -62,6 +67,8 @@ Still open from phases 0–22 and 24–28:
   parsing is unit-tested only). Server folders are not searched, compared, sized or tagged; their items cannot be
   dragged out to other programs; nothing done on a server can be undone; recursive search and folder totals in
   Properties are left out on servers.
+- Job queue: never run on Windows; drives are told apart by their mount points, so two partitions of one disk
+  count as two drives (their jobs run side by side).
 - Known gaps: no drag out on X11 (GPUI's X11 backend has no drag source; user decision 2026-11-18: not planned for
   now, no GPUI fork); no drag image under the pointer while the
   system carries a tab drag on Wayland; external changes in searched subfolders are not followed (only filemar's own
@@ -78,6 +85,11 @@ Still open from phases 0–22 and 24–28:
 3. The name is **filemar** everywhere: crate, binary (`filemar.exe` / `filemar`), config folder, window title.
 4. Platform-specific code lives only in `platform/windows/` and `platform/linux/` behind a common trait; the rest of the
    code base has no `#[cfg(target_os)]`.
+5. **Order, not removal** (user, 2026-11-15): filemar is the fastest and best file manager for experts, admins and
+   programmers – every important function in the core, no featureitis. Features are put in order, never removed
+   without the user's approval. Every function is reachable the same way over the menu bar, the context menu (where
+   it concerns the item or folder), a shortcut and the command palette. Unavailable items stay visible and grayed
+   out; only a submenu that would be empty is hidden.
 
 These rules are also recorded in `CLAUDE.md`.
 
@@ -251,24 +263,6 @@ Codeberg (`ssh://git@codeberg.org/dahead/FileMar.git`); the Linux system clones 
 (`git clone https://codeberg.org/dahead/FileMar.git`) and then builds and tests each state directly
 (`git pull && cargo build --release && cargo test`). Optional later: Forgejo Actions / Woodpecker CI on Codeberg for
 automatic Linux builds and the line-limit test.
-
-### Phase 23: order in the UI
-
-Goal (user, 2026-11-15): filemar is the fastest and best file manager for experts, admins and programmers – fast,
-easy to use, every important function in the core, no featureitis. **Features are not removed but put in order**
-(only the cuts the user approved below). Every function is reachable consistently over all ways: menu bar, context
-menu (where it concerns the item or folder), shortcut and command palette. Unavailable items stay visible and grayed
-out; only a submenu that would be empty is hidden. Steps are named a, b, c, … (sub-steps a1, a2, …); each step is
-one commit.
-
-- **ah. Automatic job queue** (user design, 2026-11-19): no command to queue anything; long jobs that use the same
-  drive run one after another by themselves (two big copies on one disk slow each other down, an HDD badly), jobs on
-  different drives run side by side as before. Every job has an id, a kind with its icon (copy / move, delete,
-  pack / unpack, compare, sync; quick ones: other) and is managed in the jobs list.
-  - ah4. The jobs view as a tab (`::Jobs`): every job of the process with icon, id, title, state (running with
-    progress, paused, waiting with the job it waits for, held, done, failed, cancelled), Pause / Resume, Cancel,
-    Start now, Move up / down, Remove finished; keyboard operable. Opens by a click on the jobs in the status bar,
-    a command with a shortcut and an entry in the View menu.
 
 ### Backlog (ideas without a phase yet)
 

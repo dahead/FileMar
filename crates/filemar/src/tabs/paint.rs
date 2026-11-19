@@ -25,6 +25,8 @@ pub struct TabLook {
     pub icon: Option<crate::icons::Icon>,
     /// A shell tab (prompt icon).
     pub shell: bool,
+    /// The jobs view (the file operations' list icon).
+    pub jobs: bool,
     /// [`Tab::title`].
     pub title: gpui::SharedString,
 }
@@ -77,6 +79,9 @@ pub fn tab(tab: &Tab, look: &TabLook, w: f32, h: f32, p: &Palette, settings: &Se
         glyphs::glyph(Glyph::Refresh, m::ICON_SMALL, p.text_secondary).into_any_element()
     } else if look.shell {
         prompt_icon(if look.active { p.text } else { p.text_secondary }).into_any_element()
+    } else if look.jobs {
+        let color = if look.active { p.text } else { p.text_secondary };
+        crate::ops::look::Icon::Jobs.element(m::ICON_SMALL, color).into_any_element()
     } else if let Some(icon) = &look.icon {
         gpui::img(icon.image.clone()).flex_none().size(px(m::ICON_SMALL)).into_any_element()
     } else {

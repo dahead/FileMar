@@ -11,7 +11,8 @@
 
 pub mod card;
 pub mod clip;
-mod conflict;
+pub mod conflict;
+pub mod history;
 pub mod look;
 pub mod progress;
 mod queue;
@@ -20,6 +21,7 @@ mod task;
 mod trash_jobs;
 mod visible;
 
+pub use history::JobRecord;
 pub use spec::JobSpec;
 pub use task::{Compare, Task};
 pub use visible::expire;
@@ -55,6 +57,8 @@ pub struct Operations {
     platform: &'static dyn Platform,
     case: PathCase,
     pub tasks: Vec<Task>,
+    /// Finished operations whose card is gone, newest first (the jobs view lists them).
+    pub history: std::collections::VecDeque<JobRecord>,
     next_id: u64,
     /// Undo entries of finished operations with the window that started them and the operation's id.
     undo: Vec<(String, UndoEntry, u64)>,
@@ -88,6 +92,7 @@ pub fn init(cx: &mut App) {
         platform,
         case: platform.path_case(),
         tasks: Vec::new(),
+        history: Default::default(),
         next_id: 1,
         undo: Vec::new(),
         moved: Vec::new(),
@@ -411,11 +416,11 @@ impl Operations {
     }
 
     pub fn remove_finished(&mut self) {
-        self.tasks.retain(|t| !t.is_finished());
+        self.retire(Task::is_finished);
     }
 
     pub fn remove(&mut self, id: u64) {
-        self.tasks.retain(|t| t.id != id || !t.is_finished());
+        self.retire(|t| t.id == id && t.is_finished());
     }
 
     pub fn task_mut(&mut self, id: u64) -> Option<&mut Task> {

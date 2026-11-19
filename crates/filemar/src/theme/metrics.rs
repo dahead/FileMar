@@ -158,6 +158,8 @@ pub const OPS_CARD_WIDTH: f32 = 560.0;
 pub const OPS_CARD_INDENT: f32 = 26.0;
 /// Height of a card's compact buttons and icon buttons.
 pub const OPS_CARD_BUTTON: f32 = 28.0;
+/// Side padding of the jobs view (its bar and list).
+pub const JOBS_PAD: f32 = 16.0;
 /// From this many cards on, one summary card stands for them and the single cards fold out above it.
 pub const OPS_STACK_FROM: usize = 3;
 /// The folded-out single cards scroll beyond this share of the window's height.

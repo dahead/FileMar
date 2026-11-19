@@ -660,6 +660,9 @@ msgstr ""
 msgid "cmd.show_file_operations"
 msgstr ""
 
+msgid "cmd.show_jobs"
+msgstr ""
+
 msgid "cmd.show_more_options"
 msgstr ""
 
@@ -1480,6 +1483,30 @@ msgstr ""
 msgid "find.type_value"
 msgstr ""
 
+msgid "jobs.done"
+msgstr ""
+
+msgid "jobs.finished"
+msgstr ""
+
+msgid "jobs.move_down"
+msgstr ""
+
+msgid "jobs.move_up"
+msgstr ""
+
+msgid "jobs.remove_finished"
+msgstr ""
+
+msgid "jobs.running_waiting"
+msgstr ""
+
+msgid "jobs.show_all_tip"
+msgstr ""
+
+msgid "jobs.title"
+msgstr ""
+
 msgid "list.archive_cannot_read"
 msgstr ""
 
@@ -2065,9 +2092,6 @@ msgid "ops.resume"
 msgstr ""
 
 msgid "ops.resume_all"
-msgstr ""
-
-msgid "ops.show_file_operations"
 msgstr ""
 
 msgid "ops.show_list"

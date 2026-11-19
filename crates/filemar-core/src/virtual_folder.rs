@@ -3,7 +3,7 @@
 //! (`\\server`). The platform's [`crate::dir_reader::DirReader`] lists This PC and share lists; their items are
 //! named so that `folder.join(name)` is the item's real path (a drive root is absolute, so it replaces
 //! `::ThisPC`; a share name below `\\server` gives `\\server\share`). Nothing can be created, renamed or pasted in
-//! them.
+//! them. The jobs view (`::Jobs`) is a tab's path too, but shows the file operations instead of a folder.
 
 use std::path::Path;
 
@@ -62,10 +62,19 @@ pub fn tag_path(name: &str) -> std::path::PathBuf {
     std::path::PathBuf::from(format!("{TAG_PREFIX}{name}"))
 }
 
+/// The path of the jobs view: every file operation of the process (a tab without a file list).
+pub const JOBS: &str = "::Jobs";
+
+/// Whether `path` is the jobs view.
+pub fn is_jobs(path: &Path) -> bool {
+    path.as_os_str() == JOBS
+}
+
 /// Whether `path` is a virtual folder (read-only, not watched, no folder sizes).
 pub fn is_virtual(path: &Path) -> bool {
     is_this_pc(path)
         || is_trash(path)
+        || is_jobs(path)
         || mount_device(path).is_some()
         || remembered_server(path).is_some()
         || server_root(path).is_some()

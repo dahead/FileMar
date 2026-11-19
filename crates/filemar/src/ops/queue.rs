@@ -1,7 +1,7 @@
 //! The automatic job queue at run time (its rules are core `job_queue`): a job that queues starts only when no
 //! earlier job uses one of its drives; until then it has no worker, only what starts it. While it waits its sources
 //! are counted on a worker, and a small job starts at once. The queue decides again whenever something changes:
-//! a job starts or ends, is paused, held, resumed, cancelled or started now.
+//! a job starts or ends, is paused, held, resumed, cancelled, started now or moved.
 
 use super::{JobSpec, Operations, Task};
 use filemar_core::control::Control;
@@ -169,6 +169,30 @@ impl Operations {
             self.launch(index);
             self.schedule();
             let _ = self.wake.unbounded_send(());
+        }
+    }
+
+    /// Moves the waiting task `id` before the waiting task in front of it (`up`) or after the one behind it.
+    pub fn move_waiting(&mut self, id: u64, up: bool) {
+        let Some(at) = self.tasks.iter().position(|t| t.id == id && t.is_waiting()) else { return };
+        let other = if up {
+            self.tasks[..at].iter().rposition(Task::is_waiting)
+        } else {
+            self.tasks[at + 1..].iter().position(Task::is_waiting).map(|i| at + 1 + i)
+        };
+        if let Some(other) = other {
+            self.tasks.swap(at, other);
+            self.schedule();
+        }
+    }
+
+    /// Whether the waiting task `id` can move up (`up`) or down.
+    pub fn can_move_waiting(&self, id: u64, up: bool) -> bool {
+        let Some(at) = self.tasks.iter().position(|t| t.id == id && t.is_waiting()) else { return false };
+        if up {
+            self.tasks[..at].iter().any(Task::is_waiting)
+        } else {
+            self.tasks[at + 1..].iter().any(Task::is_waiting)
         }
     }
 

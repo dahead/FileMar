@@ -660,6 +660,9 @@ msgstr "Shift"
 msgid "cmd.show_file_operations"
 msgstr "Show file operations …"
 
+msgid "cmd.show_jobs"
+msgstr "All file operations"
+
 msgid "cmd.show_more_options"
 msgstr "Show more options …"
 
@@ -1480,6 +1483,30 @@ msgstr "This year"
 msgid "find.type_value"
 msgstr "Type: .{}"
 
+msgid "jobs.done"
+msgstr "Done"
+
+msgid "jobs.finished"
+msgstr "Finished"
+
+msgid "jobs.move_down"
+msgstr "Move down in the queue (Alt+↓)"
+
+msgid "jobs.move_up"
+msgstr "Move up in the queue (Alt+↑)"
+
+msgid "jobs.remove_finished"
+msgstr "Remove finished"
+
+msgid "jobs.running_waiting"
+msgstr "Running and waiting"
+
+msgid "jobs.show_all_tip"
+msgstr "Show all file operations in a tab"
+
+msgid "jobs.title"
+msgstr "File operations"
+
 msgid "list.archive_cannot_read"
 msgstr "The archive cannot be read: {}"
 
@@ -2067,9 +2094,6 @@ msgstr "Resume"
 msgid "ops.resume_all"
 msgstr "Resume all"
 
-msgid "ops.show_file_operations"
-msgstr "Show file operations"
-
 msgid "ops.show_list"
 msgstr "Show list"
 
@@ -2142,7 +2166,7 @@ msgid "ops.waiting_decision"
 msgstr "Waiting for your decision"
 
 msgid "ops.waiting_for"
-msgstr "Waiting for “{}”"
+msgstr "Waiting for: {}"
 
 msgid "palette.custom_command"
 msgstr "Custom command"

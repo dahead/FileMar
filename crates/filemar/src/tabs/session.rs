@@ -70,6 +70,7 @@ pub fn tab_from_state(state: TabState) -> Tab {
         view: state.view,
         default_view: false,
         list: None,
+        jobs: None,
         split: None,
         split_ratio: if state.split_ratio > 0.0 { state.split_ratio } else { filemar_core::session::SPLIT_RATIO },
         pending_select: None,

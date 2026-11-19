@@ -23,6 +23,7 @@ mod drop;
 mod find;
 mod glyphs;
 mod icons;
+mod jobs;
 mod launch;
 mod list;
 mod nav;

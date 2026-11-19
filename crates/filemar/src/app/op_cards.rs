@@ -68,7 +68,8 @@ impl Root {
     ) -> Option<AnyElement> {
         let ops = Operations::get(cx);
         let count = ops.cards(&self.id).count();
-        if count == 0 {
+        // The jobs view shows every operation itself: no cards above it.
+        if count == 0 || self.tabs.active_tab().is_jobs() {
             return None;
         }
         let undo = self.fops.undo_top.map(|op| {

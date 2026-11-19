@@ -73,7 +73,7 @@ impl Operations {
     /// ✕ on the summary card: every card of `window` goes, the operations go on. Returns how many of them still run.
     pub fn hide_all(&mut self, window: &str) -> usize {
         let shown_here = |t: &Task| t.card.as_deref() == Some(window);
-        self.tasks.retain(|t| !(shown_here(t) && t.is_finished() && t.error_count() == 0));
+        self.retire(|t| shown_here(t) && t.is_finished() && t.error_count() == 0);
         let mut running = 0;
         for task in &mut self.tasks {
             if task.card.as_deref() == Some(window) {
@@ -101,9 +101,8 @@ impl Operations {
     /// Removes the finished operations without errors that ended [`DONE_SHOWN`] ago: always when no window shows
     /// their card, else only with `auto_hide` (the setting) and not while the pointer is on that window's cards.
     pub fn expire(&mut self, auto_hide: bool, now: Instant) {
-        let keep: Vec<bool> = self.tasks.iter().map(|t| !self.expired(t, auto_hide, now)).collect();
-        let mut keep = keep.into_iter();
-        self.tasks.retain(|_| keep.next().unwrap_or(true));
+        let gone: Vec<u64> = self.tasks.iter().filter(|t| self.expired(t, auto_hide, now)).map(|t| t.id).collect();
+        self.retire(|t| gone.contains(&t.id));
     }
 
     fn expired(&self, t: &Task, auto_hide: bool, now: Instant) -> bool {

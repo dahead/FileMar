@@ -159,6 +159,8 @@ pub enum Icon {
     Other,
     /// An rsync run: two arrows chasing each other.
     Sync,
+    /// The jobs view: a list of bars of different lengths, like jobs at different progress.
+    Jobs,
     Done,
     Warning,
     Pause,
@@ -215,6 +217,11 @@ impl Icon {
                 pen.polyline(&[(2.0, -7.0), (4.5, -5.0), (2.0, -3.0)]);
                 pen.polyline(&[(5.5, 1.0), (4.0, 5.0), (-4.0, 5.0)]);
                 pen.polyline(&[(-2.0, 7.0), (-4.5, 5.0), (-2.0, 3.0)]);
+            }
+            Icon::Jobs => {
+                pen.line((-5.5, -4.0), (5.5, -4.0));
+                pen.line((-5.5, 0.0), (2.0, 0.0));
+                pen.line((-5.5, 4.0), (-1.0, 4.0));
             }
             Icon::Done => pen.polyline(&[(-5.0, 0.5), (-1.8, 3.5), (5.0, -3.5)]),
             Icon::Warning => {

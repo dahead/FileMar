@@ -111,7 +111,8 @@ filemar stands on its own: there is no reference program; every feature works on
   pointer, keys, rename, drag, `scape/` the 3D landscape view – its geometry, camera and subfolder scan are core
   `scape`), `icons/` the icon/thumbnail/type-name cache (GPUI images, worker threads),
   `watch.rs` the folder watcher, `persist.rs` saving settings and session on background threads (only the newest
-  state is written), `archive.rs` archives (ZIP, tar.*) as read-only folders, `ops/` the process-wide background file operations (panel, conflicts, undo),
+  state is written), `archive.rs` archives (ZIP, tar.*) as read-only folders, `ops/` the process-wide background file operations (panel, conflicts, undo; `queue.rs` the automatic job queue per drive, rules in core `job_queue`), `jobs/` the jobs view (a tab
+  with the path `::Jobs` and no file list, like a shell tab),
   `drop.rs` drag & drop (GPUI drags inside filemar, `ExternalPaths` from other apps, `Platform::start_file_drag`
   for drags out on Windows), `preview/` preview pane and quick look, `terminal/` embedded shells (custom element
   with a row cache; the emulator is core `terminal`, PTY/ConPTY `Platform::spawn_shell`), `dialogs/` properties,
@@ -145,8 +146,8 @@ filemar stands on its own: there is no reference program; every feature works on
 
 ## Where we are
 
-Check the **Status** section at the top of `PLAN.md` first. Phases 0–22 and 24–28 are done and their descriptions
-are removed from the plan. Phase 22 (done) ported the fixes and features of the git tag `plugin-api-freeze` (a discarded state
+Check the **Status** section at the top of `PLAN.md` first. Phases 0–28 are done and their descriptions are removed
+from the plan. Phase 22 (done) ported the fixes and features of the git tag `plugin-api-freeze` (a discarded state
 with a plugin API) to `main`, never the plugin API itself; there is no plugin API and none is to be rebuilt. The
 Status section also lists what is still open (no Windows build since the GPUI port, Windows memory numbers, checks by
 hand per platform).

@@ -148,7 +148,7 @@ pub fn notice_hidden(running: usize, cx: &App) {
 }
 
 /// The secondary line: progress in numbers, the waiting decision, its place in the queue, or how it ended.
-fn sub_line(task: &Task, p: &Palette, cx: &App) -> gpui::Div {
+pub fn sub_line(task: &Task, p: &Palette, cx: &App) -> gpui::Div {
     let (id, s) = (task.id, &task.snapshot);
     let line = look::sub(p);
     if let Some(outcome) = &task.outcome {
@@ -262,7 +262,7 @@ pub fn summary_line(ops: &Operations) -> String {
 }
 
 /// The failed items, "name · reason" per line (selectable; Copy takes them all with full paths).
-fn error_list(task: &Task, p: &Palette, selection: &Entity<Selectable>, cx: &App) -> impl IntoElement {
+pub fn error_list(task: &Task, p: &Palette, selection: &Entity<Selectable>, cx: &App) -> impl IntoElement {
     let id = task.id;
     div()
         .id(("op-error-list", id))
@@ -280,7 +280,7 @@ fn error_list(task: &Task, p: &Palette, selection: &Entity<Selectable>, cx: &App
         })
 }
 
-fn size(bytes: u64) -> String {
+pub fn size(bytes: u64) -> String {
     let mut out = String::new();
     format::size_human(bytes, &mut out);
     out
