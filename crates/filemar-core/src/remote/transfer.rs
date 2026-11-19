@@ -273,10 +273,15 @@ impl Work<'_> {
             }
         }
         if replace {
-            let swapped = dest.remove_file().and_then(|()| write_to.rename(&dest));
-            if let Err(e) = swapped {
+            if let Err(e) = dest.remove_file() {
                 let _ = write_to.remove_file();
                 return self.fail::<()>(&dest.path(), e.to_string()).is_some();
+            }
+            // The old file is gone: the new content under its temporary name is now the only copy, so it stays
+            // when the rename fails, named in the error.
+            if let Err(e) = write_to.rename(&dest) {
+                let message = format!("{e} ({})", write_to.path().display());
+                return self.fail::<()>(&dest.path(), message).is_some();
             }
         }
         dest.set_modified(meta.modified);

@@ -161,7 +161,9 @@ impl RemoteFs for FtpFs {
             if stop() {
                 break;
             }
-            if let Some((name, meta)) = ftp_list::parse(line, self.mlsd) {
+            if let Some((name, meta)) = ftp_list::parse(line, self.mlsd)
+                && filemar_core::remote::is_plain_name(&name)
+            {
                 visit(&name, meta);
             }
         }

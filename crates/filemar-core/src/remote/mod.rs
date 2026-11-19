@@ -32,6 +32,13 @@ impl RemoteMeta {
     }
 }
 
+/// Whether a name a server listed can be used as one path part: not empty, `.` or `..`, and without `/`, `\` or NUL.
+/// A hostile server could otherwise send `../../.bashrc` and a download would write outside its target; a `\` would
+/// be read as a separator on Windows.
+pub fn is_plain_name(name: &str) -> bool {
+    !matches!(name, "" | "." | "..") && !name.contains(['/', '\\', '\0'])
+}
+
 /// A file being written to a server. Dropping it without [`RemoteWriter::finish`] leaves an incomplete file,
 /// which the caller removes.
 pub trait RemoteWriter: Write + Send {
@@ -48,7 +55,8 @@ pub trait RemoteFs: Send + Sync {
     /// Lists the folder `dir` (without `.` and `..`); `stop` is asked between entries.
     fn list(&self, dir: &str, visit: &mut dyn FnMut(&str, ItemMeta), stop: &dyn Fn() -> bool) -> io::Result<()>;
 
-    /// What `path` is (links are followed); `ErrorKind::NotFound` when it does not exist.
+    /// What `path` is: links are followed but keep [`crate::listing::ATTR_LINK`] (a broken one describes itself);
+    /// `ErrorKind::NotFound` when it does not exist.
     fn stat(&self, path: &str) -> io::Result<RemoteMeta>;
 
     /// Reads the file `path` from the start.

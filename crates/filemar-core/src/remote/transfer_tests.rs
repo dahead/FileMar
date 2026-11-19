@@ -217,3 +217,15 @@ fn delete_removes_everything_below() {
     let out = op(OpKind::Trash, &["sftp://h/k"], None, &fake, Resolution::Skip);
     assert_eq!(out.errors.len(), 1);
 }
+
+/// A hostile server's names that would lead out of a download's target are not path parts.
+#[test]
+fn names_that_leave_their_folder_are_refused() {
+    use super::super::is_plain_name;
+    for bad in ["", ".", "..", "../../.bashrc", "a/b", "a\\b", "a\0b"] {
+        assert!(!is_plain_name(bad), "{bad:?}");
+    }
+    for good in ["a", ".hidden", "..x", "a b.txt", "ß"] {
+        assert!(is_plain_name(good), "{good:?}");
+    }
+}

@@ -100,7 +100,7 @@ impl RemoteFs for SftpFs {
                 break;
             }
             let name = entry.file_name();
-            if name == "." || name == ".." {
+            if !filemar_core::remote::is_plain_name(&name) {
                 continue;
             }
             let mut meta = item_meta(&name, &entry.metadata());
@@ -117,10 +117,18 @@ impl RemoteFs for SftpFs {
     }
 
     fn stat(&self, path: &str) -> io::Result<RemoteMeta> {
-        let m = runtime::block_on(self.session.metadata(path)).map_err(sftp_error)?;
+        // A link keeps ATTR_LINK, as in `list`: a link to a folder is never walked into (deleting it must not empty
+        // its target). A broken link describes itself.
+        let link = runtime::block_on(self.session.symlink_metadata(path)).map_err(sftp_error)?;
+        let is_link = link.is_symlink();
+        let m = if is_link { runtime::block_on(self.session.metadata(path)).unwrap_or(link) } else { link };
         let name = path.rsplit('/').next().unwrap_or_default();
+        let mut meta = item_meta(name, &m);
+        if is_link {
+            meta.attrs |= ATTR_LINK;
+        }
         Ok(RemoteMeta {
-            meta: item_meta(name, &m),
+            meta,
             mode: m.permissions.map(|p| p & 0o7777),
             owner: m.user.clone().or_else(|| m.uid.map(|u| u.to_string())),
             group: m.group.clone().or_else(|| m.gid.map(|g| g.to_string())),

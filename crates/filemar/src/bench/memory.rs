@@ -26,7 +26,8 @@ pub struct Budget {
 impl Budget {
     /// Logs the working set / RSS (with its peak), the private memory and filemar's own memory against the budget,
     /// as `what` ("Memory after start", …).
-    pub fn log(&mut self, out: &mut String, platform: &dyn Platform, settings: &Settings, what: &str) {
+    /// Returns the checked figure in MB.
+    pub fn log(&mut self, out: &mut String, platform: &dyn Platform, settings: &Settings, what: &str) -> Option<f64> {
         // What an idle filemar holds: the memory freed by the work just measured goes back first, as it does after
         // a pause (`allocator::activity`). The time is the UI thread's cost of that release.
         let t0 = std::time::Instant::now();
@@ -52,7 +53,8 @@ impl Budget {
                 None
             }
         };
-        if let Some((label, value)) = checked {
+        let (label, value) = checked?;
+        {
             self.max_mb = self.max_mb.max(value);
             self.measured = true;
             let verdict = if value <= BUDGET_MB { "OK" } else { "FAILED" };
@@ -62,6 +64,7 @@ impl Budget {
                 minimal(settings)
             );
         }
+        Some(value)
     }
 
     /// The summary line at the end of the run.
@@ -71,6 +74,54 @@ impl Budget {
         }
         let (mark, cmp) = if self.max_mb <= BUDGET_MB { ("OK    ", "<=") } else { ("FAILED", ">") };
         let _ = writeln!(out, "{mark} Memory budget: own memory at most {:.1} MB {cmp} {BUDGET_MB:.0} MB", self.max_mb);
+    }
+}
+
+/// Most own memory a round may add on average after the first one, in MB: more is a leak, not noise.
+const ROUND_GROWTH_MB: f64 = 1.0;
+
+/// `FILEMAR_BENCH_ROUNDS=<n>`: the selected groups run `n` times in one process, the extra tabs closed after each
+/// round, and own memory must stay flat. The first round fills the caches, so growth counts from the second.
+pub struct Rounds {
+    pub total: usize,
+    /// The checked figure after each finished round.
+    figures: Vec<f64>,
+}
+
+impl Rounds {
+    pub fn from_env() -> Self {
+        let total = std::env::var("FILEMAR_BENCH_ROUNDS").ok().and_then(|v| v.trim().parse().ok()).unwrap_or(1);
+        Self { total: total.max(1), figures: Vec::new() }
+    }
+
+    /// The round now running, from 1.
+    pub fn current(&self) -> usize {
+        self.figures.len() + 1
+    }
+
+    pub fn is_last(&self) -> bool {
+        self.current() >= self.total
+    }
+
+    pub fn finished(&mut self, figure: Option<f64>) {
+        self.figures.push(figure.unwrap_or(f64::NAN));
+    }
+
+    /// The verdict line, with at least three rounds measured.
+    pub fn summary(&self, out: &mut String) {
+        let n = self.figures.len();
+        if n < 3 || self.figures.iter().any(|f| f.is_nan()) {
+            return;
+        }
+        let per_round = (self.figures[n - 1] - self.figures[1]) / (n - 2) as f64;
+        let mark = if per_round <= ROUND_GROWTH_MB { "OK    " } else { "FAILED" };
+        let all: Vec<String> = self.figures.iter().map(|f| format!("{f:.1}")).collect();
+        let _ = writeln!(
+            out,
+            "{mark} Own memory flat over {n} rounds: {per_round:+.2} MB per round after the first (at most \
+             {ROUND_GROWTH_MB:.1}; {} MB)",
+            all.join(", ")
+        );
     }
 }
 

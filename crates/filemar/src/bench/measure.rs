@@ -4,7 +4,7 @@
 
 use super::frame::Frame;
 use super::log::append_log;
-use super::memory::Budget;
+use super::memory::{Budget, Rounds};
 use super::scenarios::{self, Action, Group, SCENARIOS};
 use super::{FRAME_WAIT, check, checks, folder, ms_since};
 use crate::app::Root;
@@ -22,6 +22,8 @@ use std::time::Instant;
 const ROUNDS: usize = 5;
 /// Frames drawn for the frame time.
 const FRAMES: usize = 30;
+/// Frames between two rounds, for the closed tabs to go (`FILEMAR_BENCH_ROUNDS`).
+const ROUND_SETTLE: usize = 20;
 
 const SORTS: [SortKey; 4] = [SortKey::Size, SortKey::Modified, SortKey::Type, SortKey::Name];
 const FILTERS: [&str; 4] = ["4", "42", "4242", ""];
@@ -78,6 +80,10 @@ enum Step {
     },
     /// Functional self-test `index` of [`checks::ALL`].
     Check(usize, Box<dyn check::Check>),
+    /// Between two rounds (`FILEMAR_BENCH_ROUNDS`): the extra tabs closed, `left` frames to settle.
+    RoundEnd {
+        left: usize,
+    },
     Done,
 }
 
@@ -94,6 +100,7 @@ pub struct Bench {
     complete: Vec<f64>,
     groups: Vec<Group>,
     budget: Budget,
+    rounds: Rounds,
 }
 
 /// Runs `f` on the window's root and returns how long it took (ms).
@@ -130,6 +137,7 @@ impl Bench {
             complete: Vec::new(),
             groups,
             budget: Budget::default(),
+            rounds: Rounds::from_env(),
         }
     }
 
@@ -153,8 +161,13 @@ impl Bench {
                     self.next_group(Some(Group::Check(index)), cx)
                 }
             },
+            None if !self.rounds.is_last() => Step::RoundEnd { left: ROUND_SETTLE },
             None => {
-                self.memory(cx, "Memory at the end");
+                let figure = self.memory(cx, "Memory at the end");
+                if self.rounds.total > 1 {
+                    self.rounds.finished(figure);
+                    self.rounds.summary(&mut self.out);
+                }
                 self.budget.summary(&mut self.out);
                 self.finish()
             }
@@ -168,7 +181,7 @@ impl Bench {
 
     /// Whether check `index` is the last selected group, so it may end the process itself ("windows", "exit").
     fn ends_process(&self, index: usize) -> bool {
-        self.groups.last() == Some(&Group::Check(index))
+        self.rounds.is_last() && self.groups.last() == Some(&Group::Check(index))
     }
 
     /// Called after every painted frame of the measured window; false once the driver should stop (the process
@@ -350,6 +363,20 @@ impl Bench {
                     Step::Check(index, script)
                 }
             }
+            Step::RoundEnd { left: ROUND_SETTLE } => {
+                for cmd in [Cmd::SwitchTab(1), Cmd::CloseOtherTabs] {
+                    let _ = win.update(cx, |r, window, cx| r.bench_run(cmd, window, cx));
+                }
+                Step::RoundEnd { left: ROUND_SETTLE - 1 }
+            }
+            Step::RoundEnd { left: 0 } => {
+                let what = format!("Memory after round {}", self.rounds.current());
+                let figure = self.memory(cx, &what);
+                self.rounds.finished(figure);
+                let _ = writeln!(self.out, "--- round {} of {}", self.rounds.current(), self.rounds.total);
+                self.next_group(None, cx)
+            }
+            Step::RoundEnd { left } => Step::RoundEnd { left: left - 1 },
             Step::Done => Step::Done,
         };
         !matches!(self.step, Step::Done)
@@ -436,9 +463,9 @@ impl Bench {
         let _ = writeln!(self.out, "{what:<44} Median {median:7.1} ms   Max {:7.1} ms   (n={n})", v[n - 1]);
     }
 
-    fn memory(&mut self, cx: &App, what: &str) {
+    fn memory(&mut self, cx: &App, what: &str) -> Option<f64> {
         let shared = Shared::get(cx);
-        self.budget.log(&mut self.out, shared.platform, &shared.settings, what);
+        self.budget.log(&mut self.out, shared.platform, &shared.settings, what)
     }
 
     fn finish(&mut self) -> ! {
