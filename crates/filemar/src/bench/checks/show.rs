@@ -50,7 +50,7 @@ const PAGES: [(Page, &str); 12] = [
     (Page::Appearance, "settings: Appearance"),
     (Page::Files, "settings: Files"),
     (Page::View, "settings: View"),
-    (Page::Layout, "settings: Layout"),
+    (Page::Navigation, "settings: Navigation pane"),
     (Page::Shell, "settings: Shell"),
     (Page::Windows, "settings: Windows"),
     (Page::Shortcuts, "settings: Shortcuts"),

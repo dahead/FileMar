@@ -177,8 +177,8 @@ impl Root {
                 s.sidebar_sections.set_hidden(section, hidden);
             }),
             SideAction::Manage(section) => {
-                if let Some(page) = crate::prefs::Page::managing(section) {
-                    self.open_settings(page, window, cx);
+                if let Some((page, heading)) = crate::prefs::Page::managing(section) {
+                    self.open_settings_at(page, Some(heading), window, cx);
                 }
             }
             SideAction::RemoveFavorite(path) => settings(cx, &|s| {

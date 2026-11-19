@@ -22,11 +22,14 @@ pub fn scroll_y(id: impl Into<ElementId>, handle: &ScrollHandle) -> Stateful<Div
         .track_scroll(handle)
 }
 
-/// `content` scrolling vertically with an overlay scroll bar on the right; fills its parent.
+/// `children` scrolling vertically with an overlay scroll bar on the right (`right` keeps space for it); fills its
+/// parent. The children sit directly in the scrolling container, so [`ScrollHandle::scroll_to_top_of_item`] finds
+/// each one by its index.
 pub fn scroll_area(
     id: impl Into<ElementId>,
     handle: &ScrollHandle,
-    content: impl gpui::IntoElement,
+    children: Vec<AnyElement>,
+    right: f32,
     p: &Palette,
 ) -> Div {
     div()
@@ -35,7 +38,7 @@ pub fn scroll_area(
         .flex_col()
         .flex_1()
         .min_h_0()
-        .child(scroll_y(id, handle).size_full().child(content))
+        .child(scroll_y(id, handle).size_full().pr(px(right)).children(children))
         .children(scrollbar(handle, p))
 }
 

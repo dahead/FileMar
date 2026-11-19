@@ -28,12 +28,7 @@ impl Render for SettingsDialog {
         let width = m::SETTINGS_WIDTH.min(f32::from(screen.width) - 96.0);
         let height = m::SETTINGS_HEIGHT.min(f32::from(screen.height) - 96.0);
         let column = self.pages(p, window, cx);
-        let content = scroll::scroll_area(
-            "settings-page",
-            &self.scroll,
-            div().flex().flex_col().pr(px(m::SETTINGS_SPACE_L)).pb(px(m::SETTINGS_SPACE_L)).children(column),
-            p,
-        );
+        let content = scroll::scroll_area("settings-page", &self.scroll, column, m::SETTINGS_SPACE_L, p);
         modal::dialog_frame(width, p)
             .id("settings")
             .h(px(height))
@@ -149,6 +144,9 @@ impl SettingsDialog {
         let search = self.search.read(cx).text().trim().to_owned();
         let filter = search.to_lowercase();
         let mut rows = Rows::new(&filter, p, self.menus.view());
+        if !rows.searching() {
+            rows.anchor = self.anchor.map(t);
+        }
         // One copy per render, not one per page (the pages need `cx` while they read the settings).
         let settings = Shared::get(cx).settings.clone();
         if rows.searching() {
@@ -161,15 +159,25 @@ impl SettingsDialog {
             }
         } else {
             self.page_rows(self.page, &settings, &mut rows, window, cx);
+            // Opened for one section: scrolled there once its heading is laid out.
+            if let Some(ix) = rows.anchor_ix.take() {
+                self.scroll.scroll_to_top_of_item(ix);
+                self.anchor = None;
+            }
         }
-        rows.finish()
+        let mut column = rows.finish();
+        column.push(div().flex_none().h(px(m::SETTINGS_SPACE_L)).into_any_element());
+        column
     }
 
     fn page_rows(&mut self, page: Page, s: &Settings, r: &mut Rows, window: &mut Window, cx: &mut Context<Self>) {
         r.page(page.title());
         match page {
             Page::General => pages::general(r, s, self, cx),
-            Page::Appearance => pages::appearance(r, s, cx),
+            Page::Appearance => {
+                pages::appearance(r, s, cx);
+                files::panes(r, s, cx);
+            }
             Page::Files => {
                 files::files(r, s, cx);
                 folder_apps::rows(self, r, s, window, cx);
@@ -178,12 +186,9 @@ impl SettingsDialog {
                 files::view(r, s, self, cx);
                 dates::rows(r, s, self, window, cx);
             }
-            Page::Layout => {
-                files::panes(r, s, cx);
+            Page::Navigation => {
                 sections::sections(r, s);
-            }
-            Page::Favorites => favorites::favorites(self, r, s, cx),
-            Page::Tags => {
+                favorites::favorites(self, r, s, cx);
                 if let Some(host) = self.tag_host.clone() {
                     let mut page = std::mem::take(&mut self.tags);
                     page.rows(r, s, host, window, cx);

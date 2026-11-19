@@ -39,17 +39,15 @@ use std::rc::Rc;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Page {
     General,
+    /// Theme, menu bar, address bar, the panes.
     Appearance,
     /// Items, search, the programs that open folders.
     Files,
     /// The default view, icon size, scrolling, sorting, the details view's columns, the date format.
     View,
-    /// The panes and the navigation pane's sections.
-    Layout,
-    /// The favorites of the navigation pane ("Manage …" in the section's header menu).
-    Favorites,
-    /// The tag list (also "Edit tags…" and the Tags section's "Manage …").
-    Tags,
+    /// The navigation pane's sections, the favorites and the tag list ("Manage …" in a section's header menu and
+    /// "Edit tags…" open it at their section).
+    Navigation,
     /// The Cloud section's providers and accounts, rsync.
     Cloud,
     Shell,
@@ -66,14 +64,12 @@ pub enum Page {
 }
 
 impl Page {
-    const ALL: [Page; 15] = [
+    const ALL: [Page; 13] = [
         Page::General,
         Page::Appearance,
         Page::Files,
         Page::View,
-        Page::Layout,
-        Page::Favorites,
-        Page::Tags,
+        Page::Navigation,
         Page::Cloud,
         Page::Windows,
         Page::Shell,
@@ -90,9 +86,7 @@ impl Page {
             Page::Appearance => tr_mark!("prefs.appearance"),
             Page::Files => tr_mark!("prefs.files_folders"),
             Page::View => tr_mark!("common.view"),
-            Page::Layout => tr_mark!("prefs.layout"),
-            Page::Favorites => tr_mark!("common.favorites"),
-            Page::Tags => tr_mark!("common.tags"),
+            Page::Navigation => tr_mark!("common.navigation_pane"),
             Page::Cloud => tr_mark!("prefs.cloud"),
             Page::Shell => tr_mark!("common.shell"),
             Page::Windows => tr_mark!("prefs.windows_tabs"),
@@ -104,16 +98,20 @@ impl Page {
         })
     }
 
-    /// The page that manages the list of a navigation pane section (Favorites).
-    pub fn managing(section: filemar_core::sidebar::SidebarSection) -> Option<Page> {
+    /// The page and its section (heading's message id) that manage the list of a navigation pane section.
+    pub fn managing(section: filemar_core::sidebar::SidebarSection) -> Option<(Page, &'static str)> {
         use filemar_core::sidebar::SidebarSection as S;
         match section {
-            S::Favorites => Some(Page::Favorites),
-            S::Tags => Some(Page::Tags),
+            S::Favorites => Some((Page::Navigation, FAVORITES_SECTION)),
+            S::Tags => Some((Page::Navigation, TAGS_SECTION)),
             S::QuickAccess | S::Cloud | S::Drives | S::Network => None,
         }
     }
 }
+
+/// Message ids of the headings of the favorites and the tag list (the settings open scrolled to them).
+pub const FAVORITES_SECTION: &str = tr_mark!("common.favorites");
+pub const TAGS_SECTION: &str = tr_mark!("common.tags");
 
 pub enum SettingsEvent {
     Close,
@@ -131,6 +129,8 @@ pub enum Msg {
 
 pub struct SettingsDialog {
     page: Page,
+    /// A section (heading's message id) of the page to scroll to at the next drawing.
+    anchor: Option<&'static str>,
     search: Entity<TextInput>,
     focus: FocusHandle,
     /// The page list's one Tab stop, on the shown page's entry (Up / Down choose the page).
@@ -231,6 +231,7 @@ impl SettingsDialog {
         let platform = Shared::get(cx).platform;
         SettingsDialog {
             page,
+            anchor: None,
             search,
             focus: cx.focus_handle(),
             nav_focus: cx.focus_handle().tab_stop(true),
@@ -302,9 +303,15 @@ impl SettingsDialog {
         cx.notify();
     }
 
+    /// Scrolls the shown page to its section headed by message id `section` at the next drawing.
+    pub fn scroll_to_section(&mut self, section: &'static str) {
+        self.anchor = Some(section);
+    }
+
     /// Shows `page` (the window is already open).
     pub fn show_page(&mut self, page: Page, window: &mut Window, cx: &mut Context<Self>) {
         self.page = page;
+        self.anchor = None;
         self.search.update(cx, |s, cx| s.set_text("", cx));
         self.scroll.set_offset(gpui::Point::default());
         if page == Page::Shortcuts {

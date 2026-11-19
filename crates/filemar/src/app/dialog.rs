@@ -172,8 +172,24 @@ impl Root {
 
     /// Opens the settings on `page`, or switches the open settings to it.
     pub fn open_settings(&mut self, page: Page, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_settings_at(page, None, window, cx);
+    }
+
+    /// [`Self::open_settings`] scrolled to the section headed by message id `section`.
+    pub fn open_settings_at(
+        &mut self,
+        page: Page,
+        section: Option<&'static str>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if let Some(Slot { kind: Kind::Settings(settings), .. }) = &self.dialogs.slot {
-            settings.update(cx, |s, cx| s.show_page(page, window, cx));
+            settings.update(cx, |s, cx| {
+                s.show_page(page, window, cx);
+                if let Some(section) = section {
+                    s.scroll_to_section(section);
+                }
+            });
             return;
         }
         let groups = super::group_host::WindowGroups::shared(&self.id);
@@ -185,6 +201,9 @@ impl Root {
             let mut d = SettingsDialog::new(page, renderer, groups, updates, window, cx);
             d.set_tag_host(tag_host);
             d.set_sync_host(sync_host);
+            if let Some(section) = section {
+                d.scroll_to_section(section);
+            }
             d
         });
         let kind = Kind::Settings(dialog.clone());

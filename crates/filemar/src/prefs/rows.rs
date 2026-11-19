@@ -73,6 +73,9 @@ pub struct Rows<'a> {
     block: Vec<AnyElement>,
     /// The open drop-down of the settings window.
     pub menus: OpenMenu,
+    /// The heading of the section to scroll to (its text), and where it landed in the page column.
+    pub anchor: Option<&'static str>,
+    pub anchor_ix: Option<usize>,
 }
 
 impl<'a> Rows<'a> {
@@ -89,6 +92,8 @@ impl<'a> Rows<'a> {
             card: None,
             block: Vec::new(),
             menus,
+            anchor: None,
+            anchor_ix: None,
         }
     }
 
@@ -166,6 +171,9 @@ impl<'a> Rows<'a> {
         self.close_card();
         let gap = if self.first_section { m::SETTINGS_SPACE_M } else { m::SETTINGS_SPACE_XL };
         self.first_section = false;
+        if self.anchor == Some(title) {
+            self.anchor_ix = Some(self.column.len());
+        }
         self.column.push(
             div()
                 .pt(px(gap))

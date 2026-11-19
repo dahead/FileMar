@@ -2606,9 +2606,6 @@ msgstr ""
 msgid "prefs.last_checked"
 msgstr ""
 
-msgid "prefs.layout"
-msgstr ""
-
 msgid "prefs.letters_digits_shift_alone"
 msgstr ""
 

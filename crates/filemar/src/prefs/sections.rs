@@ -1,5 +1,4 @@
-//! The navigation pane's sections on the files page: shown or hidden (a switch each) and their order. The favorites have a page of
-//! their own (`favorites/`).
+//! The navigation pane's sections on the Navigation pane page: shown or hidden (a switch each) and their order.
 
 use super::rows::{Rows, update_settings};
 use crate::theme::metrics as m;

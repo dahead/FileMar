@@ -1,4 +1,4 @@
-//! Tags page: the tag list in its order – name, color, order – plus a new tag and deleting one. Colors and order
+//! The tags on the Navigation pane page: the tag list in its order – name, color, order – plus a new tag and deleting one. Colors and order
 //! change only the list; a new name and deleting go into every file the tag index knows to carry the tag, through a
 //! [`TagHost`] the window provides (`app/tagging.rs`), so the lists follow at once. Deleting asks in place first: it
 //! cannot be undone.

@@ -2606,9 +2606,6 @@ msgstr "Sprache von filemar"
 msgid "prefs.last_checked"
 msgstr "Zuletzt gesucht um {}"
 
-msgid "prefs.layout"
-msgstr "Layout"
-
 msgid "prefs.letters_digits_shift_alone"
 msgstr "Buchstaben, Ziffern und Umschalt allein dienen dem Tippen: Strg oder Alt dazunehmen."
 

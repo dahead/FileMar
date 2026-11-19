@@ -32,13 +32,7 @@ fn paint(p: &mut Pen, page: Page) {
             p.line((-7.0, -1.0), (7.0, -1.0));
         }
         Page::View => glyphs::paint(p, Glyph::View, false),
-        Page::Layout => glyphs::paint(p, Glyph::NavPane, false),
-        Page::Favorites => glyphs::paint(p, Glyph::Star, false),
-        Page::Tags => {
-            // A tag: a label pointing left with its hole.
-            p.outline(&[(-7.5, 0.0), (-3.0, -5.0), (7.0, -5.0), (7.0, 5.0), (-3.0, 5.0)]);
-            p.circle(-2.5, 0.0, 1.3);
-        }
+        Page::Navigation => glyphs::paint(p, Glyph::NavPane, false),
         Page::Cloud => {
             // A cloud: a flat base and two bumps.
             p.line((-7.0, 4.0), (7.0, 4.0));

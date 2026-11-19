@@ -2606,9 +2606,6 @@ msgstr "Language of filemar"
 msgid "prefs.last_checked"
 msgstr "Last checked at {}"
 
-msgid "prefs.layout"
-msgstr "Layout"
-
 msgid "prefs.letters_digits_shift_alone"
 msgstr "Letters, digits and Shift alone are for typing: add Ctrl or Alt."
 

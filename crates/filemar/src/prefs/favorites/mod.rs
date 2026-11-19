@@ -1,4 +1,4 @@
-//! Settings → Favorites: the list of the navigation pane's Favorites section ("Manage …" in its header menu opens
+//! The favorites on the Navigation pane page: the list of the navigation pane's Favorites section ("Manage …" in its header menu opens
 //! it), folders and files in one order. Every entry can be shown or hidden in the pane (it stays in the list),
 //! removed (with Undo) and moved with the arrows or by dragging; the list is exported to and imported from a text
 //! file with one path per line, and the folders pinned in the system's file manager can be imported.
