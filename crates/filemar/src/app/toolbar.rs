@@ -1,5 +1,5 @@
 //! The command bar below the address row. Left: New ▾, cut, copy, paste, rename,
-//! delete, Sort ▾, View ▾ and the custom commands marked "Show as a button". Then the filter, which opens in place
+//! delete, Sort ▾, Group by ▾, View ▾ and the custom commands marked "Show as a button". Then the filter, which opens in place
 //! into a field with the quick filter chips (`filter_field.rs`). Right: favorite and hidden-items toggles, the shell button with its menu, and the settings. Every button runs a registry command, so
 //! enabled and checked states are the same as in the menus.
 
@@ -12,6 +12,7 @@ use crate::toolbar::{self, Glyph, Item};
 use crate::widgets::menu::{MenuEntry, MenuEvent, PopupMenu};
 use filemar_core::compare::CompareMode;
 use filemar_core::i18n::t;
+use filemar_core::listing::group::GroupBy;
 use filemar_core::listing::sort::SortKey;
 use filemar_core::settings::ViewMode;
 use filemar_core::tr_mark;
@@ -24,16 +25,32 @@ use gpui::{
 const NEW_MENU: &[Option<Cmd>] =
     &[Some(Cmd::NewFolder), Some(Cmd::NewTextDocument), None, Some(Cmd::NewTab), Some(Cmd::NewWindow)];
 pub(super) const SORT_MENU: &[Option<Cmd>] = &[
+    Some(Cmd::SortDescending(false)),
+    Some(Cmd::SortDescending(true)),
+    None,
     Some(Cmd::SortBy(SortKey::Name)),
     Some(Cmd::SortBy(SortKey::Modified)),
     Some(Cmd::SortBy(SortKey::Type)),
     Some(Cmd::SortBy(SortKey::Size)),
     Some(Cmd::SortBy(SortKey::Created)),
-    None,
-    Some(Cmd::SortDescending(false)),
-    Some(Cmd::SortDescending(true)),
+    Some(Cmd::SortBy(SortKey::Accessed)),
+    Some(Cmd::SortBy(SortKey::Changed)),
+    Some(Cmd::SortBy(SortKey::Tags)),
+    Some(Cmd::SortBy(SortKey::Compare)),
     None,
     Some(Cmd::CalculateFolderSizes),
+];
+/// The Group by button: the groupings of the menu bar's View → Group by.
+pub(super) const GROUP_MENU: &[Option<Cmd>] = &[
+    Some(Cmd::GroupBy(GroupBy::None)),
+    None,
+    Some(Cmd::GroupBy(GroupBy::Type)),
+    Some(Cmd::GroupBy(GroupBy::Modified)),
+    Some(Cmd::GroupBy(GroupBy::Created)),
+    Some(Cmd::GroupBy(GroupBy::Accessed)),
+    Some(Cmd::GroupBy(GroupBy::Changed)),
+    Some(Cmd::GroupBy(GroupBy::Size)),
+    Some(Cmd::GroupBy(GroupBy::Tags)),
 ];
 /// The View button: exactly the start of the menu bar's View menu (test below), whose further entries only the menu
 /// has.
@@ -81,7 +98,10 @@ pub type ToolMenu = Option<(&'static str, Entity<PopupMenu>, Subscription)>;
 /// Which drop-down a button opens.
 #[derive(Clone, Copy)]
 enum DropDown {
+    /// Commands; those of one registry submenu in a row become that submenu, as in the menu bar.
     Commands(&'static [Option<Cmd>]),
+    /// Commands as they are, without submenus (the button already names what they choose).
+    Flat(&'static [Option<Cmd>]),
     Menu(Menu),
 }
 
@@ -123,7 +143,12 @@ impl Root {
             .dropdown()
             .label(label(tr_mark!("toolbar.sort")))
             .tooltip(t("toolbar.sort_wheel_next"));
-        left = left.child(self.drop_down("sort", sort, DropDown::Commands(SORT_MENU), Some(Cycle::Sort), p, cx));
+        left = left.child(self.drop_down("sort", sort, DropDown::Flat(SORT_MENU), Some(Cycle::Sort), p, cx));
+        let group = Item::icon("group", Glyph::Group)
+            .dropdown()
+            .label(label(tr_mark!("common.group_by")))
+            .tooltip(t("toolbar.group_wheel_next"));
+        left = left.child(self.drop_down("group", group, DropDown::Flat(GROUP_MENU), Some(Cycle::Group), p, cx));
         let view = Item::icon("view", Glyph::View)
             .dropdown()
             .label(label(tr_mark!("common.view")))
@@ -262,11 +287,12 @@ impl Root {
             }))
     }
 
-    /// Entries of a button's command list: commands of one registry submenu in a row become that submenu, as in
-    /// the menu bar.
+    /// Entries of a button's command list: with `fold`, commands of one registry submenu in a row become that
+    /// submenu, as in the menu bar.
     fn command_list_entries(
         &self,
         cmds: &[Option<Cmd>],
+        fold: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Vec<MenuEntry> {
@@ -280,7 +306,7 @@ impl Root {
                 i += 1;
                 continue;
             };
-            let Some(submenu) = Command::get(cmd).submenu else {
+            let Some(submenu) = Command::get(cmd).submenu.filter(|_| fold) else {
                 out.push(self.command_entry(cmd, window, cx));
                 i += 1;
                 continue;
@@ -299,7 +325,8 @@ impl Root {
     fn open_tool_menu(&mut self, id: &'static str, menu: DropDown, window: &mut Window, cx: &mut Context<Self>) {
         let entries = match menu {
             DropDown::Menu(menu) => self.menu_entries(menu, window, cx),
-            DropDown::Commands(cmds) => self.command_list_entries(cmds, window, cx),
+            DropDown::Commands(cmds) => self.command_list_entries(cmds, true, window, cx),
+            DropDown::Flat(cmds) => self.command_list_entries(cmds, false, window, cx),
         };
         let popup = PopupMenu::open(entries, window, cx);
         let sub = cx.subscribe_in(&popup, window, |root, _, _: &MenuEvent, window, cx| {

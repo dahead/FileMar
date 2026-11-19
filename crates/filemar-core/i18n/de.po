@@ -3560,6 +3560,9 @@ msgstr "Keine Shell gefunden."
 msgid "toolbar.filter_folder"
 msgstr "Diesen Ordner nach Name, Größe, Datum und Typ filtern"
 
+msgid "toolbar.group_wheel_next"
+msgstr "Gruppieren nach (Mausrad oder Strg+Klick: nächste Gruppierung; nur in der Detailansicht)"
+
 msgid "toolbar.new_folder_text_document"
 msgstr "Neu: Ordner, Textdokument, Tab, Fenster"
 

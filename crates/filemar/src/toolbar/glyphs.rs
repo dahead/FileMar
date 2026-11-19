@@ -14,6 +14,8 @@ pub enum Glyph {
     Rename,
     Delete,
     Sort,
+    /// Two group headers, each with its rows (Group by).
+    Group,
     View,
     Filter,
     Star,
@@ -87,6 +89,13 @@ pub fn paint(p: &mut Pen, glyph: Glyph, filled: bool) {
                 let d = if up { 3.0 } else { -3.0 };
                 p.line((x, to), (x - 3.0, to + d));
                 p.line((x, to), (x + 3.0, to + d));
+            }
+        }
+        Glyph::Group => {
+            for top in [-6.0, 1.0] {
+                p.fill_rect(-4.5, top, 4.0, 2.0);
+                p.line((-1.0, top), (7.0, top));
+                p.line((-2.5, top + 3.5), (7.0, top + 3.5));
             }
         }
         Glyph::View => {

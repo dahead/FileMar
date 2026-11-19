@@ -1,4 +1,4 @@
-//! Stepping through the choices of the command bar's Sort and View buttons without opening their menus: the mouse
+//! Stepping through the choices of the command bar's Sort, Group by and View buttons without opening their menus: the mouse
 //! wheel over a button (down: the next choice, up: the previous one) or a Ctrl+click (with Shift: the previous one).
 //! The choices and their order are the ones of the button's menu, so both stay alike.
 
@@ -11,6 +11,7 @@ use gpui::{Context, ScrollDelta, ScrollWheelEvent, Window, px};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Cycle {
     Sort,
+    Group,
     View,
 }
 
@@ -19,6 +20,7 @@ impl Root {
     pub(super) fn cycle(&mut self, what: Cycle, forward: bool, window: &mut Window, cx: &mut Context<Self>) {
         let current = match what {
             Cycle::Sort => Cmd::SortBy(self.active_sort(cx).key),
+            Cycle::Group => Cmd::GroupBy(crate::shared::Shared::get(cx).settings.group_by),
             Cycle::View => match self.active_list() {
                 Some(list) => Cmd::View(list.read(cx).mode()),
                 None => return,
@@ -26,6 +28,7 @@ impl Root {
         };
         let menu = match what {
             Cycle::Sort => super::toolbar::SORT_MENU,
+            Cycle::Group => super::toolbar::GROUP_MENU,
             Cycle::View => super::toolbar::VIEW_MENU,
         };
         let choices = menu.iter().flatten().copied().filter(|&c| same_kind(c, current) && Command::get(c).shown());
@@ -61,9 +64,12 @@ impl Root {
     }
 }
 
-/// Both choose a sort key, or both a view.
+/// Both choose a sort key, both a grouping, or both a view.
 fn same_kind(a: Cmd, b: Cmd) -> bool {
-    matches!((a, b), (Cmd::SortBy(_), Cmd::SortBy(_)) | (Cmd::View(_), Cmd::View(_)))
+    matches!(
+        (a, b),
+        (Cmd::SortBy(_), Cmd::SortBy(_)) | (Cmd::GroupBy(_), Cmd::GroupBy(_)) | (Cmd::View(_), Cmd::View(_))
+    )
 }
 
 /// The choice after (`forward`) or before `current`, wrapping around; the first one when `current` is none of them.

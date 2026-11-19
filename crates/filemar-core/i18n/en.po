@@ -3560,6 +3560,9 @@ msgstr "No shell found."
 msgid "toolbar.filter_folder"
 msgstr "Filter this folder by name, size, date and type"
 
+msgid "toolbar.group_wheel_next"
+msgstr "Group by (mouse wheel or Ctrl+click: next grouping; details view only)"
+
 msgid "toolbar.new_folder_text_document"
 msgstr "New: folder, text document, tab, window"
 

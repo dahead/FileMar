@@ -3560,6 +3560,9 @@ msgstr ""
 msgid "toolbar.filter_folder"
 msgstr ""
 
+msgid "toolbar.group_wheel_next"
+msgstr ""
+
 msgid "toolbar.new_folder_text_document"
 msgstr ""
 
