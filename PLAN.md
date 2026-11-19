@@ -265,12 +265,6 @@ one commit.
   drive run one after another by themselves (two big copies on one disk slow each other down, an HDD badly), jobs on
   different drives run side by side as before. Every job has an id, a kind with its icon (copy / move, delete,
   pack / unpack, compare, sync; quick ones: other) and is managed in the jobs list.
-  - ah1. Core `job_queue`: the drive key of a path without I/O (the longest known mount point, else the path's
-    root; a server is its own drive: `sftp://user@host:port`), the job kinds and which of them queue (copy; move
-    across drives; delete; pack; unpack; empty trash; rsync; later compare. Not: a move within one drive and moving
-    to the trash – both are renames –, restore, links), and the rule which waiting jobs may start: a job waits
-    while an earlier running or waiting job shares one of its drives; a job paused by the user frees its drives; a
-    held job neither runs nor blocks; "Start now" runs it at once. Unit tests.
   - ah2. Operations: a waiting job has no thread yet (its card says "Waiting for …" with "Start now"); a small one
     slips through: while it waits its sources are counted on a worker, and with at most 64 MB and 1,000 items it
     starts at once. Waiting jobs can be held, cancelled and moved up / down; the status bar counts waiting jobs.
