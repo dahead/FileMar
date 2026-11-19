@@ -261,9 +261,24 @@ menu (where it concerns the item or folder), shortcut and command palette. Unava
 out; only a submenu that would be empty is hidden. Steps are named a, b, c, … (sub-steps a1, a2, …); each step is
 one commit.
 
-- **ah. Job queue**: copy / move jobs can be sent to a queue, where they run one after another instead of at the same
-  time; queued jobs can be reordered, paused and cancelled. A view opened as a tab shows all jobs (running, waiting,
-  done); it opens by a click on the jobs in the status bar, by a shortcut and by a menu entry.
+- **ah. Automatic job queue** (user design, 2026-11-19): no command to queue anything; long jobs that use the same
+  drive run one after another by themselves (two big copies on one disk slow each other down, an HDD badly), jobs on
+  different drives run side by side as before. Every job has an id, a kind with its icon (copy / move, delete,
+  pack / unpack, compare, sync; quick ones: other) and is managed in the jobs list.
+  - ah1. Core `job_queue`: the drive key of a path without I/O (the longest known mount point, else the path's
+    root; a server is its own drive: `sftp://user@host:port`), the job kinds and which of them queue (copy; move
+    across drives; delete; pack; unpack; empty trash; rsync; later compare. Not: a move within one drive and moving
+    to the trash – both are renames –, restore, links), and the rule which waiting jobs may start: a job waits
+    while an earlier running or waiting job shares one of its drives; a job paused by the user frees its drives; a
+    held job neither runs nor blocks; "Start now" runs it at once. Unit tests.
+  - ah2. Operations: a waiting job has no thread yet (its card says "Waiting for …" with "Start now"); a small one
+    slips through: while it waits its sources are counted on a worker, and with at most 64 MB and 1,000 items it
+    starts at once. Waiting jobs can be held, cancelled and moved up / down; the status bar counts waiting jobs.
+  - ah3. Kinds and icons on cards and in the jobs list (new: pack / unpack, compare).
+  - ah4. The jobs view as a tab (`::Jobs`): every job of the process with icon, id, title, state (running with
+    progress, paused, waiting with the job it waits for, held, done, failed, cancelled), Pause / Resume, Cancel,
+    Start now, Move up / down, Remove finished; keyboard operable. Opens by a click on the jobs in the status bar,
+    a command with a shortcut and an entry in the View menu.
 
 ### Backlog (ideas without a phase yet)
 
