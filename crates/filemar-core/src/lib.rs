@@ -5,6 +5,7 @@ pub mod archive;
 pub mod cloud;
 pub mod command_line;
 pub mod compare;
+pub mod compare_files;
 pub mod control;
 pub mod copy_path;
 pub mod custom_commands;
