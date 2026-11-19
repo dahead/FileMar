@@ -1,5 +1,7 @@
 //! `FILEMAR_BENCH_ONLY=tags`: file tags – Ctrl+Alt+1 gives the selected file the first tag of the list (stored in the
 //! file, read back by the list), Undo takes it off again, and the tag's view lists the file from the tag index.
+//! Then `b.txt` gets the second tag, the list goes to that tag's view and back: the first view, shown from the folder
+//! cache, gives its item its own path (it kept the second view's paths).
 //! Test folder `<temp>/filemar-tagtest`; a file system without user attributes is noted and the test ends.
 
 use super::super::check::{Env, StepFn, act, loaded, wait_until};
@@ -14,6 +16,8 @@ pub struct State {
     root: PathBuf,
     /// The first tag of the list.
     tag: String,
+    /// The second tag of the list (none: the back check is skipped).
+    second: Option<String>,
     /// The folder cannot hold tags: the remaining steps only look.
     unsupported: bool,
 }
@@ -39,7 +43,9 @@ pub fn steps() -> Vec<StepFn<State>> {
             for name in ["a.txt", "b.txt"] {
                 let _ = fs::write(s.root.join(name), name);
             }
-            s.tag = e.shared().settings.tags.iter().flatten().next().map(|d| d.name.clone()).unwrap_or_default();
+            let mut tags = e.shared().settings.tags.iter().flatten().map(|d| d.name.clone());
+            s.tag = tags.next().unwrap_or_default();
+            s.second = tags.next();
             let store = filemar_platform::current().tags();
             s.unsupported = store.write(&s.root.join("b.txt"), Some(&s.tag)).is_err();
             let _ = store.write(&s.root.join("b.txt"), None);
@@ -91,7 +97,42 @@ pub fn steps() -> Vec<StepFn<State>> {
                 let (shown, ..) = e.list_names();
                 let ok = shown.iter().any(|n| n == "a.txt") && !shown.iter().any(|n| n == "b.txt");
                 e.check("The tag's view lists the tagged file from the index", ok, format!("{shown:?}"));
-                let _ = filemar_platform::current().tags().write(&s.root.join("a.txt"), None);
+            }
+            if let Some(second) = s.second.as_ref().filter(|_| !s.unsupported) {
+                let b = s.root.join("b.txt");
+                let _ = filemar_platform::current().tags().write(&b, Some(second));
+                crate::tag_index::send_from_worker(crate::tag_index::Msg::Set(b, Some(second.clone())));
+            }
+        }),
+        wait_until(Duration::from_secs(5), |s: &mut State, _| {
+            let b = s.root.join("b.txt");
+            let indexed = |tag: &str| crate::tag_index::items_with(tag).iter().any(|(path, _)| *path == b);
+            s.unsupported || s.second.as_deref().is_none_or(indexed)
+        }),
+        act(|s: &mut State, e| {
+            if let Some(second) = s.second.clone().filter(|_| !s.unsupported) {
+                e.root(|r, _, cx| {
+                    if let Some(list) = r.active_list() {
+                        list.update(cx, |l, cx| l.navigate(filemar_core::virtual_folder::tag_path(&second), cx));
+                    }
+                });
+            }
+        }),
+        loaded(),
+        act(|s: &mut State, e| {
+            if s.second.is_some() && !s.unsupported {
+                e.run(Cmd::Back);
+            }
+        }),
+        // No wait for the re-read: the cached view must be right before it ends.
+        act(|s: &mut State, e| {
+            if s.second.is_some() && !s.unsupported {
+                let path = e.read(|r, cx| r.active_list().and_then(|l| l.read(cx).bench_item_path("a.txt")));
+                let ok = path.as_deref() == Some(s.root.join("a.txt").as_path());
+                e.check("Back to a cached tag view gives its items their own paths", ok, format!("{path:?}"));
+            }
+            for name in ["a.txt", "b.txt"] {
+                let _ = filemar_platform::current().tags().write(&s.root.join(name), None);
             }
             fs_util::remove_tree(&s.root);
         }),

@@ -148,6 +148,9 @@ impl FileList {
                 }
                 Msg::Complete { listing, order, sort } => {
                     let old = self.set_listing(std::sync::Arc::new(listing));
+                    if let Some(paths) = self.loader.as_mut().and_then(Loader::take_paths) {
+                        self.tagged = paths;
+                    }
                     // The worker sorted without the calculated folder sizes.
                     let sizes = self.carry_folder_sizes(&old);
                     self.follow_items(&old);
@@ -162,7 +165,11 @@ impl FileList {
                 }
                 Msg::Labels(labels) => self.labels = labels,
                 Msg::Trash(entries) => self.trash = entries,
-                Msg::Tagged(paths) => self.tagged = paths,
+                // A re-read keeps the old items on screen until its listing comes: the paths wait for it.
+                Msg::Tagged(paths) => match self.loader.as_mut().filter(|_| self.reloading) {
+                    Some(loader) => loader.hold_paths(paths),
+                    None => self.tagged = paths,
+                },
                 Msg::Compared(result) => self.set_compared(result),
                 Msg::NeedsLogin => cx.emit(ListEvent::NeedsLogin(self.folder.clone())),
                 Msg::Done(result) => {

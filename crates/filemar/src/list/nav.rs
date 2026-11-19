@@ -30,6 +30,8 @@ pub(super) struct Snapshot {
     disk: Option<DiskSpace>,
     /// A compare view's result and checksums (the loader finds the same result again on the re-read).
     compared: super::compare_view::Compared,
+    /// A tag or compare view's real paths by item index, kept with the listing they belong to.
+    tagged: Vec<PathBuf>,
     /// When it was stashed (the memory budget drops the oldest first, `budget.rs`).
     pub(super) stashed: std::time::Instant,
 }
@@ -37,7 +39,9 @@ pub(super) struct Snapshot {
 impl Snapshot {
     /// Heap bytes it keeps.
     pub(super) fn heap_bytes(&self) -> usize {
-        self.listing.heap_bytes() + self.order.capacity() * size_of::<u32>()
+        let paths = self.tagged.capacity() * size_of::<PathBuf>();
+        let paths = paths + self.tagged.iter().map(|p| p.as_os_str().len()).sum::<usize>();
+        self.listing.heap_bytes() + self.order.capacity() * size_of::<u32>() + paths
     }
 }
 
@@ -62,8 +66,9 @@ impl FileList {
         self.forget_unloaded();
         self.scroll.after_load = None;
         self.stash();
-        // Not stashed (still loading, an error): the result goes now.
+        // Not stashed (still loading, an error): the result and the paths go now.
         drop(self.take_compared());
+        self.tagged = Vec::new();
         // A read of the folder shown so far (a first load the stash skipped, or a reload) belongs to that folder:
         // dropping it cancels it, so none of its batches reach the next folder's items.
         self.loader = None;
@@ -83,6 +88,7 @@ impl FileList {
             self.sel = snapshot.sel;
             self.disk = snapshot.disk;
             self.compared = snapshot.compared;
+            self.tagged = snapshot.tagged;
             self.scroll.reset_to = Some(snapshot.scroll);
             if snapshot.sort != self.sort {
                 self.resort();
@@ -129,6 +135,7 @@ impl FileList {
             scroll: self.scroll.offset,
             disk: self.disk,
             compared,
+            tagged: std::mem::take(&mut self.tagged),
             stashed: std::time::Instant::now(),
         });
         self.view.clear();

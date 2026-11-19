@@ -43,6 +43,8 @@ pub enum Msg {
 pub struct Loader {
     rx: Receiver<Msg>,
     cancel: Arc<AtomicBool>,
+    /// A re-read's [`Msg::Tagged`] paths, held until its listing replaces the items on screen.
+    held_paths: Option<Vec<PathBuf>>,
 }
 
 impl Loader {
@@ -136,12 +138,21 @@ impl Loader {
         if let Err(e) = spawned {
             let (tx, rx2) = channel();
             let _ = tx.send(Msg::Done(Err(filemar_core::tf!("list.cannot_start_reading_folder", e))));
-            return Loader { rx: rx2, cancel };
+            return Loader { rx: rx2, cancel, held_paths: None };
         }
-        Loader { rx, cancel }
+        Loader { rx, cancel, held_paths: None }
     }
 
     /// The next message, `None` if nothing is waiting.
+    /// Holds a re-read's paths until its listing arrives ([`Self::take_paths`]).
+    pub fn hold_paths(&mut self, paths: Vec<PathBuf>) {
+        self.held_paths = Some(paths);
+    }
+
+    pub fn take_paths(&mut self) -> Option<Vec<PathBuf>> {
+        self.held_paths.take()
+    }
+
     pub fn poll(&self) -> Option<Msg> {
         match self.rx.try_recv() {
             Ok(msg) => Some(msg),

@@ -40,6 +40,12 @@ impl FileList {
         item.map_or(0, |i| self.tag_mask(i))
     }
 
+    /// The real path a tag or compare view gives the shown item named `name` (self-test).
+    pub fn bench_item_path(&self, name: &str) -> Option<PathBuf> {
+        let item = self.view.iter().copied().find(|&i| self.display_name(i as usize) == name)?;
+        self.tagged_path(item as usize).map(Path::to_path_buf)
+    }
+
     /// The real paths of every item of a tag view (its tags are read from them).
     pub(super) fn all_tagged_items(&self) -> Vec<u32> {
         (0..self.tagged.len().min(self.listing.len()) as u32).collect()
