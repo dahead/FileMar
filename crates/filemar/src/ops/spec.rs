@@ -240,7 +240,9 @@ impl JobSpec {
                 Icon::Trash
             }
             JobSpec::Rsync { .. } => Icon::Sync,
-            _ => Icon::Other,
+            JobSpec::Compress { .. } => Icon::Pack,
+            JobSpec::Extract { .. } => Icon::Unpack,
+            JobSpec::Links { .. } => Icon::Other,
         };
         TaskText { running, done, detail, icon, kind: self.kind(), folders: unique }
     }

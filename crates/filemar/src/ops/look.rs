@@ -151,7 +151,11 @@ pub enum Icon {
     Delete,
     /// Move to the trash: a bin.
     Trash,
-    /// Any other job (archives, links, new items, renames, attributes): a sheet.
+    /// Pack into an archive: an arrow down into a box.
+    Pack,
+    /// Unpack archives: an arrow up out of a box.
+    Unpack,
+    /// Any other job (links, new items, renames, attributes): a sheet.
     Other,
     /// An rsync run: two arrows chasing each other.
     Sync,
@@ -191,6 +195,15 @@ impl Icon {
                 } else {
                     pen.line((-1.2, -1.0), (-1.2, 3.5));
                     pen.line((1.2, -1.0), (1.2, 3.5));
+                }
+            }
+            Icon::Pack | Icon::Unpack => {
+                pen.polyline(&[(-2.5, -1.0), (-5.0, -1.0), (-5.0, 6.0), (5.0, 6.0), (5.0, -1.0), (2.5, -1.0)]);
+                pen.line((0.0, -6.5), (0.0, 3.0));
+                if self == Icon::Pack {
+                    pen.polyline(&[(-2.5, 0.5), (0.0, 3.0), (2.5, 0.5)]);
+                } else {
+                    pen.polyline(&[(-2.5, -4.0), (0.0, -6.5), (2.5, -4.0)]);
                 }
             }
             Icon::Other => {
