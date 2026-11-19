@@ -60,7 +60,8 @@ filemar stands on its own: there is no reference program; every feature works on
   `crates/filemar-platform/benches/enumerate.rs`; a single one: `cargo bench -p filemar-core --bench listing`.
   `scripts/bench_compare.py` compares results against the baseline.
 - **No benchmarks on the Windows VM** (and do not rely on numbers measured there): it is noisy and not
-  representative. Benchmarks and performance numbers come from the user's real Windows and Linux hardware.
+  representative. Benchmarks and performance numbers come from the user's real Linux hardware (there is no real Windows
+  hardware, only VMs).
 - Checking the app on Linux without touching the desktop: `scripts/headless.sh` runs filemar in a headless sway
   (own Wayland socket, copied config, single instance off; `FILEMAR_HEADLESS_BIN` picks another binary): `start`,
   `run`, `shot`, `key` (wtype), `click`/`move`/`pointer` (`tools/vpointer`, a standalone virtual-pointer helper), `stop`. Never launch it on the user's desktop.
@@ -149,7 +150,7 @@ filemar stands on its own: there is no reference program; every feature works on
 Check the **Status** section at the top of `PLAN.md` first. Phases 0–28 are done and their descriptions are removed
 from the plan. Phase 22 (done) ported the fixes and features of the git tag `plugin-api-freeze` (a discarded state
 with a plugin API) to `main`, never the plugin API itself; there is no plugin API and none is to be rebuilt. The
-Status section also lists what is still open (Windows memory numbers, checks by hand on Linux).
+Status section also lists what is still open (checks by hand on Linux).
 Work one phase at a time and stop when it is done – the user starts each phase explicitly.
 
 ## Hard rules

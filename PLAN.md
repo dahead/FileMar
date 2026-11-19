@@ -33,8 +33,6 @@ Phase 22 (2026-11-15) ported the fixes and features of the git tag `plugin-api-f
 API.
 
 Still open from phases 0–28:
-- Windows: the memory numbers are missing (all tests pass there and the user checked everything by hand,
-  2026-11-19).
 - Linux by hand: clipboard with GNOME / KDE, tray, mouse interaction with tabs, drags with Nautilus / Dolphin on
   Hyprland, eject / mount with a real removable drive, connect to server with a working login, network drives in
   This PC, AppImage and .deb packages, the Codeberg upload; the user's visual check of the UI.
