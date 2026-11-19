@@ -66,10 +66,9 @@ Medium:
 Low:
 - L1 a case-only rename on a case-insensitive server always fails (`remote/items.rs:396`).
   Fix: when `to` equals `from` ignoring case, rename directly or through a temporary name.
-- L2 Windows maps every `\` of a server path to `/` (`remote/url.rs:115`).
-  A Unix server's file `a\b` next to a folder `a` with `b`: deleting `a\b` deletes `a/b`. Since H2 such names are
-  not listed any more; left: paths typed by the user. Fix: convert `\` only in typed text, never in paths filemar
-  built.
+- L2 (no change) Windows maps every `\` of a server path to `/` (`remote/url.rs:115`). Since H2 no server name
+  with `\` is listed on any system, so no listed item can be mistaken for another; on Windows `Path::join` puts `\` into
+  the server paths filemar builds, so `\` there must stay a separator, typed or built.
 - L3 a 7z extract keeps decoding blocks after cancel (`archive/tar.rs:84`).
   sevenz-rust2 0.25 turns `Ok(false)` from `for_each_entries` into `SkipBlock`, not Stop: every remaining block is set
   up (LZMA dictionary) after a cancel. Fix: `for_each_entries_with_decision`, return `EntryDecision::Stop` when
@@ -80,10 +79,8 @@ Low:
   `.old` stays locked, so the old process (`runner/exit.rs`, polls every 50 ms) has only the marker: missed, it kills
   the new version after 15 s and rolls back. Fix: the old process deletes the marker after seeing it; drop `.started`
   from `cleanup`.
-- L5 extracting below a link already on disk writes through it (`archive/extract.rs:196`).
-  Archive 1 holds `out -> ~/.config`, archive 2 `out/autostart/x.desktop`, both extracted into one folder: the second
-  writes outside it. Fix: run `below_link(&root, &dest)` for file and hard-link jobs too, skip with a report like
-  links.
+- L5 (`33044b9`) extracting below a link already on disk wrote through it (`archive/extract.rs:196`); files,
+  folders and hard links below such a link are skipped (ZIP, tar, 7z).
 - L6 (`a5e3d80`) drags from tag and compare views count as "inside an archive" (`list/ops_api.rs:83`).
 - L7 Windows quick look of a server file passes the `sftp://` path to the preview host (`preview/native.rs:48`).
   `load` recurses on the local copy and may return `Loaded::Native`; `NativeSlot::place` then hands `preview.target()`
@@ -110,11 +107,8 @@ Low:
   `forget_unloaded()` runs before `stash()`, so a list unloaded for the budget (`list/budget.rs:372`) is stashed
   empty: Back shows a blank list read without streaming, selection and scroll lost. Fix: skip `stash` when the list
   was unloaded.
-- L17 a cached tag or compare view comes back with the other view's `tagged` / `compared` (`list/nav.rs:73`).
-  Tag view A, tag view B, Back: until A is read again its items open, copy and show the Folder column of B's paths at
-  the same indices; a compare view groups by the other result. Fix: keep `tagged` and `compared` in the `Snapshot` and
-  restore them with the listing. The compare half is fixed in `c092d30` (the snapshot keeps the result and the
-  checksums); `tagged` is open.
+- L17 (`c092d30`, `0ee4905`) a cached tag or compare view came back with the other view's `tagged` / `compared`
+  (`list/nav.rs:73`); the snapshot keeps both, a re-read applies new paths only with its listing; self-test `tags`.
 - L18 (`6092f23`) a closed window's expanded folders stay watched (`watch.rs:138`).
 - L19 (`c092d30`) a list kept its compare result after leaving the compare view (`list/compare_view.rs:160`); the
   folder cache keeps it with the view's snapshot.
@@ -148,10 +142,9 @@ Low:
   One `update-source` thread per source and check, abandoned after the 40 s `SOURCE_TIMEOUT`: on a hard-mounted dead
   share every check (4 h) and "Check now" adds a blocked thread. Fix: an in-flight flag per source; skip and report
   unreachable while the previous probe has not returned.
-- L29 permission check boxes compute from the drawn mode, several chmod threads race (`dialogs/props_details.rs:115`).
-  On a slow SFTP server: "Group: write" (644 → 664), then "Others: read" before the first answer sends 646 and undoes
-  the first change; two chmod threads race (`properties.rs:262`). Fix: update `details.mode` at once (put it back on
-  error) and run changes one after another on one worker.
+- L29 (`8a9d7e2`) permission check boxes computed from the drawn mode, several chmod threads raced
+  (`dialogs/props_details.rs:115`); a click flips one bit of the bits shown now, changes go one after another, an
+  error puts back the bits of the last answer (`dialogs/properties/mode.rs`).
 - L30 (`06f279f`) the autostart switch re-reads in a loop when `current_exe` fails (`prefs/autostart.rs:75`).
 - L31 (`d7e8170`) Properties' metadata loop does not check cancel (slow on servers; `dialogs/properties.rs:372`).
 - L32 a compare result tab dragged to another window is dropped like one restored from disk (`tabs/session.rs:47`;
