@@ -265,9 +265,13 @@ automatic Linux builds and the line-limit test.
   Next phase: start, engine and display; the follow-up phases are listed at the end.
   - First step: sort order (key and direction) and "Group by" are remembered per folder like the view
     (`settings.folder_views`, `MAX_FOLDER_VIEWS`, no entry for the defaults), instead of one setting for all
-    folders and a sort order per tab; view, sort and grouping of a folder are kept together. Virtual folders set
-    their own sort and grouping the same way (the result tab groups by duplicate group without touching any other
-    folder).
+    folders and a sort order per tab; view, sort and grouping of a folder are kept together.
+    Settings: "Remember view per folder" (on by default; off: one view, sort and grouping for all folders, the
+    remembered entries are kept for turning it on again) and on the Expert page the most folders remembered
+    (default 2000, replaces the constant `MAX_FOLDER_VIEWS`; lowering it drops the surplus at once). When full, the
+    entry used longest ago goes (today `pop_first` drops the alphabetically first path, not the oldest).
+    The compare result tab always starts with its own fixed preset (details view, grouped by duplicate group),
+    used only for that tab and never stored, neither per folder nor as a setting.
   - Command "Compare files" (registry; context menu, Tools menu, command palette with "duplicates" as a search
     word, a shortcut; not in the Edit menu). Files only: with folders or server items selected it is grayed out
     (no tooltip with a reason: folders come with the next phase).
