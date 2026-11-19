@@ -65,10 +65,8 @@ impl FileList {
         if self.mode == ViewMode::Landscape {
             return self.paint_landscape(bounds, hitbox, window, cx);
         }
-        let (icon, thumbnails_on, sort_key) = {
-            let s = &Shared::get(cx).settings;
-            (s.icon_size(self.mode) as f32, s.show_thumbnails, self.sort.key)
-        };
+        let (icon, thumbnails_on, sort_key) =
+            (self.icon_size(), Shared::get(cx).settings.show_thumbnails, self.sort.key);
         let area = Rect::from_bounds(bounds);
         let layout = match self.mode {
             ViewMode::Details => {
@@ -87,7 +85,7 @@ impl FileList {
                         self.measure_auto_widths(&mut painter, icons);
                     });
                 }
-                columns::arrange(&mut self.header, &Shared::get(cx).settings, shown, avail);
+                columns::arrange(&mut self.header, &self.look.columns, &self.look.widths, shown, avail);
                 Layout::details(self.header.total_width(), icon, self.group_rows())
             }
             ViewMode::List => Layout::list(area.size(), icon),

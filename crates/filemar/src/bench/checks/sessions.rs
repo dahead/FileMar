@@ -6,8 +6,6 @@ use super::super::check::{Env, StepFn, act, frames, wait_until};
 use super::fs_util;
 use super::groups::{replace_tabs, strip};
 use crate::dialogs::tab_sessions::{OpenMode, SessionAction};
-use filemar_core::listing::sort::{SortKey, SortOrder};
-use filemar_core::settings::ViewMode;
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -55,20 +53,7 @@ pub fn steps() -> Vec<StepFn<State>> {
         }),
         frames(2),
         act(|_, e| {
-            // The active tab's own sort order and view are saved with it.
-            let by_size = SortOrder { key: SortKey::Size, descending: true };
-            e.root(|r, _, cx| {
-                if let Some(list) = r.active_list() {
-                    list.update(cx, |l, cx| {
-                        l.set_sort(by_size, cx);
-                        l.restore_view(ViewMode::Tiles, cx);
-                    });
-                }
-            });
             session(e, SessionAction::Save(NAME.into()));
-            let saved = e.shared().session.tab_sessions.first().and_then(|x| x.tabs.get(2).cloned());
-            let kept = saved.as_ref().is_some_and(|t| t.sort == Some(by_size) && t.view == Some(ViewMode::Tiles));
-            e.check("Save: the tab's sort order and view", kept, format!("{:?}", saved.map(|t| (t.sort, t.view))));
             let ok = e.shared().session.tab_sessions.first().is_some_and(|x| {
                 let members = x
                     .groups

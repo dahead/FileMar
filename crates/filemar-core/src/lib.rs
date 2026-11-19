@@ -15,6 +15,7 @@ pub mod file_ops;
 pub mod folder_apps;
 pub mod folder_colors;
 pub mod folder_sizes;
+pub mod folder_view;
 pub mod hash;
 pub mod history;
 pub mod i18n;

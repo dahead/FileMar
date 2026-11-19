@@ -157,10 +157,6 @@ impl Root {
         let mut bundle = self.tabs.bundle();
         for (state, tab) in bundle.tabs.iter_mut().zip(&self.tabs.tabs) {
             tab.terms.save(state, cx);
-            if let Some(list) = &tab.list {
-                let list = list.read(cx);
-                (state.view, state.sort) = (Some(list.mode()), Some(list.sort()));
-            }
         }
         bundle
     }

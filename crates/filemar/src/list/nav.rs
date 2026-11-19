@@ -65,10 +65,6 @@ impl FileList {
         self.loader = None;
         self.reloading = false;
         let case = self.platform.path_case();
-        // Walking through the landscape stays in it; the other views follow the folder's own view.
-        if self.mode != filemar_core::settings::ViewMode::Landscape {
-            self.mode = Shared::get(cx).settings.view_for(&folder, case, None);
-        }
         self.reselect = None;
         self.cloud = None;
         self.stale = false;
@@ -76,6 +72,7 @@ impl FileList {
         let cached = self.cache.iter().rposition(|s| case.eq(&s.folder.to_string_lossy(), &folder.to_string_lossy()));
         if let Some(snapshot) = cached.and_then(|i| self.cache.remove(i)) {
             self.folder = snapshot.folder;
+            self.load_look(cx);
             self.set_listing(snapshot.listing);
             self.reset_names();
             self.order = snapshot.order;
@@ -92,6 +89,7 @@ impl FileList {
             self.refresh(cx);
         } else {
             self.folder = folder;
+            self.load_look(cx);
             self.disk = None;
             self.scroll.reset_to = Some(V2::ZERO);
             self.start_loading(false);

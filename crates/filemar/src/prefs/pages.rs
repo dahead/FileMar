@@ -107,6 +107,28 @@ pub fn motion(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
     // No renderer choice: GPUI picks the adapter itself and offers no way to choose one (`Settings::renderer`).
 }
 
+/// How many folders keep a view of their own (Expert page); lowering it forgets the surplus at once.
+pub fn folder_views(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
+    r.section(t("prefs.views_per_folder"));
+    let labels = filemar_core::folder_view::MAX_FOLDER_VIEWS_CHOICES.map(|n| {
+        let mut text = String::new();
+        crate::list::format::thousands(n as u64, &mut text);
+        (n, text)
+    });
+    let choices: Vec<(usize, &str)> = labels.iter().map(|(n, text)| (*n, text.as_str())).collect();
+    r.choice(
+        t("prefs.most_folders_remembered"),
+        t("prefs.most_folders_help"),
+        s.max_folder_views,
+        &choices,
+        |s, v| {
+            s.max_folder_views = v;
+            s.trim_folder_views();
+        },
+        cx,
+    );
+}
+
 /// A switch for a setting kept by the OS, disabled until its state is known.
 fn os_switch(
     r: &mut Rows,

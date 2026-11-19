@@ -2550,12 +2550,17 @@ msgid "prefs.folders_keep_view_chose"
 msgstr ""
 
 msgid "prefs.forget_views_folders"
-msgstr ""
+msgid_plural "prefs.forget_views_folders"
+msgstr[0] ""
+msgstr[1] ""
 
 msgid "prefs.full_screen_f11_shift"
 msgstr ""
 
 msgid "prefs.general"
+msgstr ""
+
+msgid "prefs.group_by_details_view"
 msgstr ""
 
 msgid "prefs.groups_of_window"
@@ -2625,6 +2630,12 @@ msgid "prefs.menu_bar"
 msgstr ""
 
 msgid "prefs.middle_click"
+msgstr ""
+
+msgid "prefs.most_folders_help"
+msgstr ""
+
+msgid "prefs.most_folders_remembered"
 msgstr ""
 
 msgid "prefs.motion_rendering"
@@ -2775,6 +2786,12 @@ msgid "prefs.reduce_motion"
 msgstr ""
 
 msgid "prefs.released"
+msgstr ""
+
+msgid "prefs.remember_view_help"
+msgstr ""
+
+msgid "prefs.remember_view_per_folder"
 msgstr ""
 
 msgid "prefs.remove"
@@ -2973,6 +2990,9 @@ msgid "prefs.version"
 msgstr ""
 
 msgid "prefs.version_cannot_read"
+msgstr ""
+
+msgid "prefs.views_per_folder"
 msgstr ""
 
 msgid "prefs.waiting_file_operations_finish"

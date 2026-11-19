@@ -9,6 +9,7 @@ use crate::theme::metrics as m;
 use crate::widgets::slider::{Slider, SliderEvent};
 use crate::widgets::{Tooltip, button, checkbox};
 use filemar_core::i18n::t;
+use filemar_core::listing::group::GroupBy;
 use filemar_core::listing::sort::SortKey;
 use filemar_core::settings::{Column, Settings, ViewMode};
 use filemar_core::{tf, tr_mark};
@@ -69,6 +70,9 @@ pub fn files(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
 /// The View page: the default view, icon size and scrolling, sorting, the details view's columns.
 pub fn view(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, cx: &mut Context<SettingsDialog>) {
     r.section(t("common.view"));
+    r.toggle(t("prefs.remember_view_per_folder"), t("prefs.remember_view_help"), s.remember_folder_views, |s, v| {
+        s.remember_folder_views = v
+    });
     let views = [
         ViewMode::Details,
         ViewMode::List,
@@ -87,7 +91,7 @@ pub fn view(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, cx: &mut Context
         cx,
     );
     if !s.folder_views.is_empty() {
-        let label = filemar_core::tf!("prefs.forget_views_folders", s.folder_views.len());
+        let label = filemar_core::tn!("prefs.forget_views_folders", s.folder_views.len());
         if r.visible(&[&label, t("prefs.default_view")]) {
             let p = r.p;
             r.add(div().flex().child(
@@ -130,6 +134,18 @@ pub fn view(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, cx: &mut Context
         (true, Command::get(Cmd::SortDescending(true)).text()),
     ];
     r.choice(t("prefs.sort_direction"), "", s.sort.descending, &directions, |s, v| s.sort.descending = v, cx);
+    let groups = [
+        GroupBy::None,
+        GroupBy::Type,
+        GroupBy::Modified,
+        GroupBy::Created,
+        GroupBy::Accessed,
+        GroupBy::Changed,
+        GroupBy::Size,
+        GroupBy::Tags,
+    ]
+    .map(|g| (g, Command::get(Cmd::GroupBy(g)).text()));
+    r.choice(t("common.group_by"), t("prefs.group_by_details_view"), s.group_by, &groups, |s, v| s.group_by = v, cx);
 
     columns(r, s);
 }

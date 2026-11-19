@@ -86,7 +86,7 @@ impl FileList {
         window.focus(&self.focus, cx);
         self.pointer.pos = p;
         if self.rename.is_some() {
-            if self.rename_rect(cx).is_some_and(|r| r.contains(p)) {
+            if self.rename_rect().is_some_and(|r| r.contains(p)) {
                 return; // the field handles its own clicks
             }
             // Clicking elsewhere ends the rename.

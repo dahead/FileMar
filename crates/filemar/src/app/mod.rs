@@ -190,7 +190,6 @@ impl Root {
             return;
         }
         let path = tab.path.clone();
-        let (view, sort, default_view) = (tab.view, tab.saved.sort, std::mem::take(&mut tab.default_view));
         let id = tab.id;
         // An item to select once the folder is read (a folder opened from outside with `/select,`).
         let select = tab.pending_select.take();
@@ -199,14 +198,6 @@ impl Root {
             let settings = Shared::get(cx).settings.clone();
             let mut list = FileList::new(platform, &settings, cx);
             list.show_folder(path, cx);
-            if default_view {
-                list.use_default_view(cx);
-            } else if let Some(view) = view {
-                list.restore_view(view, cx);
-            }
-            if let Some(sort) = sort {
-                list.set_sort(sort, cx);
-            }
             list.reselect_names(select.into_iter().collect());
             list
         });

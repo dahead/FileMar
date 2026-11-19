@@ -6,9 +6,10 @@
 use super::HeaderState;
 use crate::list::Scope;
 use crate::theme::metrics as m;
-use filemar_core::settings::{Column, Settings};
+use filemar_core::settings::Column;
+use std::collections::BTreeMap;
 
-/// What decides which columns are shown besides the settings.
+/// What decides which columns are shown besides the folder's look.
 pub(crate) struct Shown {
     pub cloud: bool,
     pub search: Option<Scope>,
@@ -22,18 +23,24 @@ pub(crate) struct Shown {
 /// Lays out the visible columns into `avail` points (the status column only in cloud folders; search
 /// results get "Folder" and, for a full-text search, "Match" right after the name; the trash
 /// gets the original location; comparing the two lists the compare mark). While a border is dragged the list shows the dragged widths.
-pub(crate) fn arrange(h: &mut HeaderState, settings: &Settings, shown: Shown, avail: f32) {
+pub(crate) fn arrange(
+    h: &mut HeaderState,
+    columns: &[Column],
+    widths: &BTreeMap<String, f32>,
+    shown: Shown,
+    avail: f32,
+) {
     let Shown { cloud, search, trash, tagged, compare } = shown;
     h.cols.clear();
     h.trash = trash;
     h.avail = avail;
     let push = |c: Column, h: &mut HeaderState| {
         let live = h.live.iter().find(|e| e.0 == c).map(|e| e.1);
-        let saved = || settings.column_widths.get(c.id()).copied();
+        let saved = || widths.get(c.id()).copied();
         let w = live.or_else(saved).unwrap_or_else(|| h.auto.width(c).unwrap_or_else(|| default_width(c)));
         h.cols.push((c, 0.0, w));
     };
-    for &c in &settings.columns {
+    for &c in columns {
         match c {
             Column::Status if !cloud => continue,
             Column::Folder | Column::Match | Column::Compare => continue,

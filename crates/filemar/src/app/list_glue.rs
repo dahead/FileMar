@@ -22,7 +22,7 @@ impl Root {
     ) {
         match event {
             ListEvent::ColumnMenu(at) => {
-                let mut entries = list.read(cx).column_menu_entries(cx);
+                let mut entries = FileList::column_menu_entries(&list, cx);
                 entries.push(crate::widgets::menu::MenuEntry::Separator);
                 entries.push(self.command_entry(Cmd::SizeColumnsToFit, window, cx));
                 self.open_menu(entries, *at, window, cx);
@@ -82,10 +82,11 @@ impl Root {
     pub(super) fn run_list_command(&mut self, cmd: Cmd, _window: &mut Window, cx: &mut Context<Self>) {
         match cmd {
             Cmd::HiddenItems => toggle(cx, |s| &mut s.show_hidden),
-            Cmd::SizeColumnsToFit => cx.update_global::<Shared, _>(|s, _| {
-                s.settings.column_widths.clear();
-                s.save_settings();
-            }),
+            Cmd::SizeColumnsToFit => {
+                if let Some(list) = self.active_list() {
+                    list.update(cx, |l, cx| l.size_columns_to_fit(cx));
+                }
+            }
             Cmd::ShowThumbnails => toggle(cx, |s| &mut s.show_thumbnails),
             Cmd::CompareIgnoreHour => toggle(cx, |s| &mut s.compare.ignore_hour),
             Cmd::CompareNavigateTogether => toggle(cx, |s| &mut s.compare_navigate_together),
@@ -104,16 +105,9 @@ impl Root {
                     Cmd::SortDescending(descending) => sort.descending = descending,
                     _ => {}
                 }
-                // The active tab sorts; new tabs start with the same order.
+                // Remembered for the active tab's folder.
                 if let Some(list) = self.active_list() {
-                    list.update(cx, |l, cx| l.set_sort(sort, cx));
-                }
-                // Sorting by compare marks belongs to this comparison, not to new tabs.
-                if sort.key != filemar_core::listing::sort::SortKey::Compare {
-                    cx.update_global::<Shared, _>(|s, _| {
-                        s.settings.sort = sort;
-                        s.save_settings();
-                    });
+                    list.update(cx, |l, cx| l.sort_by_user(sort, cx));
                 }
             }
             _ => {
@@ -123,11 +117,19 @@ impl Root {
         }
     }
 
-    /// The sort order of the active tab's list (the default for new tabs while it has none).
+    /// The sort order of the active tab's list (the default sort order while it has none).
     pub fn active_sort(&self, cx: &gpui::App) -> SortOrder {
         match self.active_list() {
             Some(list) => list.read(cx).sort(),
             None => Shared::get(cx).settings.sort,
+        }
+    }
+
+    /// "Group by" of the active tab's list (the default grouping while it has none).
+    pub fn active_group_by(&self, cx: &gpui::App) -> filemar_core::listing::group::GroupBy {
+        match self.active_list() {
+            Some(list) => list.read(cx).group_by(),
+            None => Shared::get(cx).settings.group_by,
         }
     }
 
@@ -182,10 +184,7 @@ impl Root {
             Cmd::OpenWith if !local && !ro => l.selected_count() == 1 && l.selected_folders() == 0,
             Cmd::OpenWith => l.selected_count() <= 1 && !ro,
             // Gray while every column already has its auto width.
-            Cmd::SizeColumnsToFit => {
-                l.mode() == filemar_core::settings::ViewMode::Details
-                    && !Shared::get(cx).settings.column_widths.is_empty()
-            }
+            Cmd::SizeColumnsToFit => l.mode() == filemar_core::settings::ViewMode::Details && l.has_column_widths(),
             Cmd::OpenInSystemFileManager | Cmd::CalculateFolderSizes | Cmd::DiskUsage | Cmd::OpenInTerminal => local,
             Cmd::CompressToZip | Cmd::CreateShortcut => l.has_selection() && local,
             Cmd::Open | Cmd::Copy => l.has_selection(),

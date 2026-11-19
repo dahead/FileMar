@@ -2547,16 +2547,21 @@ msgid "prefs.folders_drives_open_filemar"
 msgstr "Ordner und Laufwerke öffnen sich in filemar statt im Dateimanager des Systems. Jederzeit rückgängig zu machen."
 
 msgid "prefs.folders_keep_view_chose"
-msgstr "Ordner behalten die Ansicht, die dort zuletzt gewählt wurde."
+msgstr "Ordner ohne eigene Ansicht zeigen diese; Sortierung, Gruppierung und Spalten sind dann die Standards darunter."
 
 msgid "prefs.forget_views_folders"
-msgstr "Ansichten von {} Ordnern vergessen"
+msgid_plural "prefs.forget_views_folders"
+msgstr[0] "Ansicht von {} Ordner vergessen"
+msgstr[1] "Ansichten von {} Ordnern vergessen"
 
 msgid "prefs.full_screen_f11_shift"
 msgstr "Vollbild mit F11. Umschalt+F11 bietet zusätzlich Vollbild nur mit dem aktuellen Tab."
 
 msgid "prefs.general"
 msgstr "Allgemein"
+
+msgid "prefs.group_by_details_view"
+msgstr "Gruppiert die Elemente in der Detailansicht."
 
 msgid "prefs.groups_of_window"
 msgstr "Gruppen je Fenster"
@@ -2626,6 +2631,12 @@ msgstr "Menüleiste"
 
 msgid "prefs.middle_click"
 msgstr "Mittelklick"
+
+msgid "prefs.most_folders_help"
+msgstr "Ist die Liste voll, wird der Ordner vergessen, der am längsten nicht geändert wurde."
+
+msgid "prefs.most_folders_remembered"
+msgstr "Höchstens gemerkte Ordner"
 
 msgid "prefs.motion_rendering"
 msgstr "Bewegung und Darstellung"
@@ -2776,6 +2787,12 @@ msgstr "Animationen reduzieren"
 
 msgid "prefs.released"
 msgstr "veröffentlicht am {}"
+
+msgid "prefs.remember_view_help"
+msgstr "Ordner behalten Ansicht, Zoom, Sortierung, Gruppierung und Spalten, die dort gewählt wurden. Aus: eine Ansicht für alle Ordner."
+
+msgid "prefs.remember_view_per_folder"
+msgstr "Ansicht pro Ordner merken"
 
 msgid "prefs.remove"
 msgstr "Entfernen"
@@ -2974,6 +2991,9 @@ msgstr "Version"
 
 msgid "prefs.version_cannot_read"
 msgstr "Diese Version kann nicht lesen: {}."
+
+msgid "prefs.views_per_folder"
+msgstr "Ansichten pro Ordner"
 
 msgid "prefs.waiting_file_operations_finish"
 msgstr "Wartet, bis die Dateivorgänge fertig sind."

@@ -1,4 +1,4 @@
-//! Columns of the details view: arrangement from the settings, and the header – click sorts, dragging a border
+//! Columns of the details view: arrangement from the folder's look, and the header – click sorts, dragging a border
 //! moves width between its two columns (the name fills the rest), a double click on a border gives the column its
 //! auto width again, dragging a header reorders (the others show the insertion point), right-click shows/hides
 //! columns ([`ListEvent::ColumnMenu`] with [`FileList::column_menu_entries`]).
@@ -11,13 +11,12 @@ pub(super) use widths::{Shown, arrange};
 use super::geom::{Rect, V2, v2};
 use super::text::{Align, Painter, Size};
 use super::{FileList, ListEvent};
-use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m, mix};
 use crate::widgets::menu::MenuEntry;
 use filemar_core::i18n::t;
 use filemar_core::listing::sort::SortKey;
-use filemar_core::settings::{Column, Settings};
-use gpui::{BorrowAppContext as _, Context};
+use filemar_core::settings::Column;
+use gpui::Context;
 
 /// Pointer movement before a pressed header starts moving.
 const DRAG_THRESHOLD: f32 = 4.0;
@@ -209,11 +208,7 @@ impl FileList {
             let i = h.cols.iter().position(|e| e.0 == c).unwrap_or(0);
             let target = if c == Column::Name { h.cols.get(i + 1).map(|e| e.0) } else { Some(c) };
             if let Some(target) = target {
-                cx.update_global::<Shared, _>(|s, _| {
-                    if s.settings.column_widths.remove(target.id()).is_some() {
-                        s.save_settings();
-                    }
-                });
+                self.edit_look(cx, |l| _ = l.widths.remove(target.id()));
             }
         } else if let Some(c) = h.grip_at(p) {
             h.resize = Some((c, p.x));
@@ -272,31 +267,22 @@ impl FileList {
                 let changed = live.iter().filter(|&&(c, w)| {
                     c != Column::Name && start.iter().find(|e| e.0 == c).is_none_or(|e| (e.1 - w).abs() > 0.01)
                 });
-                cx.update_global::<Shared, _>(|s, _| {
-                    for &(c, w) in changed {
-                        match s.settings.column_widths.get_mut(c.id()) {
+                let changed: Vec<(Column, f32)> = changed.copied().collect();
+                h.live.clear();
+                self.edit_look(cx, |l| {
+                    for (c, w) in changed {
+                        match l.widths.get_mut(c.id()) {
                             Some(saved) => *saved = w,
-                            None => _ = s.settings.column_widths.insert(c.id().to_owned(), w),
+                            None => _ = l.widths.insert(c.id().to_owned(), w),
                         }
                     }
-                    s.save_settings();
                 });
-                h.live.clear();
             }
             return true;
         }
         if let Some((c, ..)) = h.press.take() {
             if let Some(key) = sort_key(c) {
-                // This list sorts; new tabs start with the same order.
-                let sort = self.sort.clicked(key);
-                self.set_sort(sort, cx);
-                // Sorting by compare marks belongs to this comparison, not to new tabs.
-                if key != SortKey::Compare {
-                    cx.update_global::<Shared, _>(|s, _| {
-                        s.settings.sort = sort;
-                        s.save_settings();
-                    });
-                }
+                self.sort_by_user(self.sort.clicked(key), cx);
             }
             return true;
         }
@@ -304,42 +290,32 @@ impl FileList {
             let left = h.left;
             let slot = h.cols.iter().take_while(|&&(_, x, w)| left + x + w / 2.0 < p.x).count();
             let cols = h.cols.clone();
-            cx.update_global::<Shared, _>(|s, _| {
-                move_column(&mut s.settings, &cols, c, slot);
-                s.save_settings();
-            });
+            self.edit_look(cx, |l| move_column(&mut l.columns, &cols, c, slot));
             cx.notify();
             return true;
         }
         false
     }
 
-    /// Entries of the column menu (right click on the header): every column with a check mark, the file's own
-    /// columns first, then media, then the cloud sync state, separated by kind; Name stays.
-    pub fn column_menu_entries(&self, cx: &gpui::App) -> Vec<MenuEntry> {
-        let settings = &Shared::get(cx).settings;
+    /// Entries of the column menu (right click on the header) of `list`: every column with a check mark, the file's
+    /// own columns first, then media, then the cloud sync state, separated by kind; Name stays.
+    pub fn column_menu_entries(list: &gpui::Entity<FileList>, cx: &gpui::App) -> Vec<MenuEntry> {
+        let columns = &list.read(cx).look.columns;
         let mut entries = Vec::with_capacity(Column::ALL.len() + 2);
         for (i, &c) in Column::ALL.iter().enumerate() {
             if i > 0 && Column::ALL[i - 1].group() != c.group() {
                 entries.push(MenuEntry::Separator);
             }
-            let on = settings.columns.contains(&c);
             let text = match c {
                 Column::Status => t("list.status_cloud_folders"),
                 _ => label(c),
             };
+            let list = list.downgrade();
             entries.push(
                 MenuEntry::item(text, move |_, cx| {
-                    cx.update_global::<Shared, _>(|s, _| {
-                        if on {
-                            s.settings.columns.retain(|&x| x != c);
-                        } else {
-                            s.settings.columns.push(c);
-                        }
-                        s.save_settings();
-                    });
+                    _ = list.update(cx, |l, cx| l.toggle_column(c, cx));
                 })
-                .checked(on)
+                .checked(columns.contains(&c))
                 .enabled(c != Column::Name),
             );
         }
@@ -348,13 +324,13 @@ impl FileList {
 }
 
 /// Moves column `c` before the shown column at `slot` (or to the end).
-fn move_column(settings: &mut Settings, shown: &[(Column, f32, f32)], c: Column, slot: usize) {
+fn move_column(columns: &mut Vec<Column>, shown: &[(Column, f32, f32)], c: Column, slot: usize) {
     let from = shown.iter().position(|e| e.0 == c).unwrap_or(0);
     let target = if slot > from { slot - 1 } else { slot };
     let before = shown.iter().map(|e| e.0).filter(|&x| x != c).nth(target);
-    settings.columns.retain(|&x| x != c);
-    match before.and_then(|b| settings.columns.iter().position(|&x| x == b)) {
-        Some(pos) => settings.columns.insert(pos, c),
-        None => settings.columns.push(c),
+    columns.retain(|&x| x != c);
+    match before.and_then(|b| columns.iter().position(|&x| x == b)) {
+        Some(pos) => columns.insert(pos, c),
+        None => columns.push(c),
     }
 }

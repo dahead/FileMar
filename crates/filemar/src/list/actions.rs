@@ -6,7 +6,6 @@ use crate::shared::Shared;
 use filemar_core::folder_colors::Rgb;
 use filemar_core::naming::unique_name;
 use filemar_core::rename::RenameSource;
-use filemar_core::settings::ViewMode;
 use filemar_core::tr_mark;
 use filemar_platform::ParentWindow;
 use gpui::{BorrowAppContext as _, Context};
@@ -290,51 +289,6 @@ impl FileList {
     /// Copies the selected paths in `format` to the clipboard.
     pub fn copy_paths(&self, format: filemar_core::copy_path::PathFormat, cx: &mut Context<Self>) {
         cx.write_to_clipboard(gpui::ClipboardItem::new_string(self.selected_paths_as(format)));
-    }
-
-    /// Switches the view and remembers it for this folder (saved in the settings).
-    pub fn set_mode(&mut self, mode: ViewMode, cx: &mut Context<Self>) {
-        self.mode = mode;
-        let (folder, case) = (self.folder.clone(), self.platform.path_case());
-        cx.update_global::<Shared, _>(|s, _| {
-            s.settings.set_folder_view(&folder, case, mode);
-            s.save_settings();
-        });
-        if let Some(item) = self.sel.cursor {
-            self.scroll.to_item = Some(item);
-        }
-        cx.notify();
-    }
-
-    /// The view the tab had (restored session): applies unless the folder has a view of its own.
-    pub fn restore_view(&mut self, view: ViewMode, cx: &mut Context<Self>) {
-        self.mode = Shared::get(cx).settings.view_for(&self.folder, self.platform.path_case(), Some(view));
-        cx.notify();
-    }
-
-    /// A new tab starts in the default view from the settings, also in a folder with a view of its own.
-    pub fn use_default_view(&mut self, cx: &mut Context<Self>) {
-        self.mode = Shared::get(cx).settings.default_view;
-        cx.notify();
-    }
-
-    /// One zoom step of the current view (`true` = larger icons and rows); saved in the settings. In the landscape
-    /// the camera moves forward or back instead.
-    pub fn zoom(&mut self, larger: bool, cx: &mut Context<Self>) {
-        if self.is_landscape() {
-            return self.scape_zoom(larger, cx);
-        }
-        let mode = self.mode;
-        let size = Shared::get(cx).settings.icon_size(mode);
-        let Some(size) = filemar_core::zoom::step(mode, size, larger) else { return };
-        cx.update_global::<Shared, _>(|s, _| {
-            s.settings.set_icon_size(mode, size);
-            s.save_settings();
-        });
-        if let Some(item) = self.sel.cursor {
-            self.scroll.to_item = Some(item);
-        }
-        cx.notify();
     }
 
     /// Sets (or with `None` removes) the color of the selected folders (saved in the settings).

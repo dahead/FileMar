@@ -136,8 +136,7 @@ pub fn apply(tabs: &mut Tabs, cmd: TabCmd, out: &mut Vec<BarAction>) {
             // Where the setting says; next to the current tab it joins the current tab's group.
             let active = tabs.active_tab();
             let (path, group) = (active.path.clone(), active.group.clone());
-            let new = tabs.open(path, None, group, true);
-            tabs.tabs[new].default_view = true;
+            tabs.open(path, None, group, true);
             out.push(BarAction::FocusAddress);
         }
         TabCmd::ReopenClosed => tabs.reopen_closed(),
@@ -194,8 +193,7 @@ pub fn apply(tabs: &mut Tabs, cmd: TabCmd, out: &mut Vec<BarAction>) {
         TabCmd::Recolor(g, color) => tabs.recolor_group(&g, color),
         TabCmd::NewTabInGroup(g) => {
             let path = tabs.active_tab().path.clone();
-            let new = tabs.new_tab_in_group(&g, path);
-            tabs.tabs[new].default_view = true;
+            tabs.new_tab_in_group(&g, path);
             out.push(BarAction::FocusAddress);
         }
         TabCmd::Ungroup(g) => tabs.ungroup(&g),

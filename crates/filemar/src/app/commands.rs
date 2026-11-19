@@ -92,11 +92,12 @@ impl Root {
                     s.save_settings();
                 });
             }
-            // Every list follows the setting (details views regroup).
-            Cmd::GroupBy(by) => cx.update_global::<Shared, _>(|s, _| {
-                s.settings.group_by = by;
-                s.save_settings();
-            }),
+            // Remembered for the active tab's folder (details views regroup).
+            Cmd::GroupBy(by) => {
+                if let Some(list) = self.active_list() {
+                    list.update(cx, |l, cx| l.set_group_by(by, cx));
+                }
+            }
             Cmd::Theme(theme) => cx.update_global::<Shared, _>(|s, _| {
                 s.settings.theme = theme;
                 s.save_settings();

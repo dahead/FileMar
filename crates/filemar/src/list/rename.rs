@@ -6,7 +6,6 @@ use super::FileList;
 use super::geom::{Rect, v2};
 use super::receive::Async;
 use super::selection::row_of;
-use crate::shared::Shared;
 use crate::theme::metrics as m;
 use crate::widgets::{InputEvent, TextInput};
 use filemar_core::listing::Listing;
@@ -180,14 +179,14 @@ impl FileList {
 
     /// Where the text field goes (window coordinates): over the name of the renamed item; `None` when it is not
     /// shown (the rename ends then).
-    pub(super) fn rename_rect(&self, cx: &gpui::App) -> Option<Rect> {
+    pub(super) fn rename_rect(&self) -> Option<Rect> {
         let r = self.rename.as_ref()?;
         let row = row_of(&self.view, r.item)?;
         if self.mode == ViewMode::Landscape {
             return self.scape_rename_rect(r.item, m::LIST_ROW_HEIGHT - 4.0);
         }
         let item = self.layout.item_rect(row).translate(self.origin);
-        let icon = Shared::get(cx).settings.icon_size(self.mode) as f32;
+        let icon = self.icon_size();
         let text_left = m::CELL_PAD + icon + m::ICON_GAP - 4.0;
         let h = m::LIST_ROW_HEIGHT - 4.0;
         let cy = item.center().y;

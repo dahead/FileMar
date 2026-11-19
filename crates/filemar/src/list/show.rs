@@ -47,7 +47,7 @@ impl Render for FileList {
             let name = SharedString::from(self.display_name(item as usize).to_owned());
             root = root.child(overlay(rect, origin).id(("name_tip", item as usize)).tooltip(Tooltip::text(name)));
         }
-        if let Some(rect) = self.rename_rect(cx)
+        if let Some(rect) = self.rename_rect()
             && let Some(r) = &self.rename
             && let Some((input, _)) = &r.input
         {

@@ -5,13 +5,12 @@ use crate::windows::TabBundle;
 use filemar_core::session::{TabGroup, TabState};
 use std::path::PathBuf;
 
-/// The saved state of a tab. Fields this port does not model yet (sort, terminals) come from the restored state.
+/// The saved state of a tab. Fields this port does not model yet (terminals) come from the restored state.
 pub fn tab_state(tab: &Tab) -> TabState {
     TabState {
         path: tab.path.to_string_lossy().into_owned(),
         group_id: tab.group.clone(),
         pinned: tab.pinned,
-        view: tab.view,
         history: tab.history.clone(),
         split: false,
         split_ratio: tab.split_ratio,
@@ -67,8 +66,6 @@ pub fn tab_from_state(state: TabState) -> Tab {
         history: state.history.clone(),
         group: state.group_id.clone(),
         pinned: state.pinned,
-        view: state.view,
-        default_view: false,
         list: None,
         jobs: None,
         split: None,

@@ -102,7 +102,7 @@ impl FileList {
         let p = V2::from_point(e.position);
         self.pointer.pos = p;
         if self.rename.is_some() {
-            if self.rename_rect(cx).is_some_and(|r| r.contains(p)) {
+            if self.rename_rect().is_some_and(|r| r.contains(p)) {
                 return;
             }
             self.finish_rename(true, window, cx);

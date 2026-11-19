@@ -23,6 +23,7 @@ mod keys;
 mod layout;
 mod links;
 mod loader;
+mod look;
 mod media;
 mod nav;
 mod ops_api;
@@ -133,7 +134,7 @@ pub struct FileList {
     tagged: Vec<PathBuf>,
     /// Shown items in order (hidden and filtered items removed; grouped in details with "Group by").
     view: Vec<u32>,
-    /// "Group by" (from the settings) and the groups of the view with their first rows.
+    /// "Group by" (the folder's look) and the groups of the view with their first rows.
     group_by: filemar_core::listing::group::GroupBy,
     groups: Vec<filemar_core::listing::group::GroupHead>,
     group_rows: Arc<[u32]>,
@@ -141,6 +142,8 @@ pub struct FileList {
     grouped: bool,
     sel: Selection,
     sort: SortOrder,
+    /// Zoom and columns of the shown folder's look (`look.rs`).
+    look: look::LookState,
     show_hidden: bool,
     loader: Option<Loader>,
     /// The running load replaces the shown items only when complete (refresh, cached folder): no flicker.
@@ -277,10 +280,11 @@ impl FileList {
         })
         .detach();
         let (async_tx, async_rx) = channel();
+        let defaults = settings.default_look();
         FileList {
             platform,
             folder: PathBuf::new(),
-            mode: settings.default_view,
+            mode: defaults.view,
             listing: Arc::default(),
             content_version: 0,
             index_epoch: 0,
@@ -290,9 +294,10 @@ impl FileList {
             tagged: Vec::new(),
             view: Vec::new(),
             sel: Selection::default(),
-            sort: settings.sort,
+            sort: defaults.sort,
+            group_by: defaults.group_by,
+            look: look::LookState::new(defaults),
             show_hidden: settings.show_hidden,
-            group_by: settings.group_by,
             groups: Vec::new(),
             group_rows: Arc::from(Vec::new()),
             grouped: false,
@@ -377,14 +382,12 @@ impl FileList {
         self.loader.is_some() || self.unloaded.is_some()
     }
 
-    /// Follows settings changed elsewhere (menu, other windows): hidden items, grouping, folder colors. The sort order is the list's own
-    /// (per tab); the settings only hold the order new tabs start with.
+    /// Follows settings changed elsewhere (menu, other windows): hidden items, the folder's look, folder colors.
     fn sync_settings(&mut self, cx: &mut Context<Self>) {
+        self.sync_look(cx);
         let s = &Shared::get(cx).settings;
-        let (show_hidden, group_by) = (s.show_hidden, s.group_by);
-        if self.show_hidden != show_hidden || self.group_by != group_by {
-            self.show_hidden = show_hidden;
-            self.group_by = group_by;
+        if self.show_hidden != s.show_hidden {
+            self.show_hidden = s.show_hidden;
             self.rebuild_view();
         }
         // A folder was colored (here, in the navigation pane, a tab or another window): its subfolders shown here
@@ -401,7 +404,7 @@ impl FileList {
         self.sort
     }
 
-    /// Sorts the list by `sort` (a restored tab's order, or a sort command).
+    /// Sorts the list by `sort` for this list only ([`Self::sort_by_user`] remembers it for the folder).
     pub fn set_sort(&mut self, sort: SortOrder, cx: &mut Context<Self>) {
         if self.sort != sort {
             self.sort = sort;

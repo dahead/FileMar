@@ -8,9 +8,6 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::Path;
 
-/// Folders whose own view is remembered at most ([`Settings::set_folder_view`]).
-pub const MAX_FOLDER_VIEWS: usize = 2000;
-
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ViewMode {
     #[default]
@@ -217,8 +214,12 @@ pub struct Settings {
     pub column_widths: BTreeMap<String, f32>,
     /// Visible columns of the details view, in display order (Name is always among them).
     pub columns: Vec<Column>,
-    /// Last view chosen per folder (path key -> view).
-    pub folder_views: BTreeMap<String, ViewMode>,
+    /// How each folder looks where it differs from the defaults (path key -> entry, `crate::folder_view`).
+    pub folder_views: BTreeMap<String, crate::folder_view::FolderView>,
+    /// Folders keep their own view, zoom, sort order, grouping and columns; off: one look for all folders.
+    pub remember_folder_views: bool,
+    /// Folders remembered at most (the ones changed longest ago go first).
+    pub max_folder_views: usize,
     pub folder_colors: FolderColors,
     /// The tag list in display order (`tags`); `None` until the UI first starts, which fills in Finder's seven color
     /// tags in the UI language.
@@ -322,6 +323,8 @@ impl Default for Settings {
             column_widths: BTreeMap::new(),
             columns: Column::DEFAULT.to_vec(),
             folder_views: BTreeMap::new(),
+            remember_folder_views: true,
+            max_folder_views: crate::folder_view::DEFAULT_MAX_FOLDER_VIEWS,
             folder_colors: FolderColors::default(),
             tags: None,
             search_recursive: true,
@@ -440,6 +443,9 @@ impl Settings {
         self.folder_colors.set_case(case);
         self.large_icon_size = crate::zoom::clamp(ViewMode::LargeIcons, self.large_icon_size);
         self.scroll_lines = self.scroll_lines.clamp(1, 10);
+        // An entry left without values (all unreadable) is no entry.
+        self.folder_views.retain(|_, e| !e.is_empty());
+        self.trim_folder_views();
         self.sidebar_zoom = crate::zoom::pane_clamp(self.sidebar_zoom);
         self.preview_zoom = crate::zoom::pane_clamp(self.preview_zoom);
         for view in [ViewMode::Details, ViewMode::List, ViewMode::Tiles, ViewMode::MediumIcons] {
@@ -461,25 +467,6 @@ impl Settings {
 
     pub fn save(&self, dir: &Path) -> std::io::Result<()> {
         crate::store::save(&dir.join(crate::store::SETTINGS_FILE), self)
-    }
-
-    /// The view for `folder`: the one last chosen there, else `tab_view`, else the default view.
-    pub fn view_for(&self, folder: &Path, case: PathCase, tab_view: Option<ViewMode>) -> ViewMode {
-        self.folder_views.get(&case.path_key(folder)).copied().or(tab_view).unwrap_or(self.default_view)
-    }
-
-    /// Remembers `view` for `folder`. The default view needs no entry, and at most [`MAX_FOLDER_VIEWS`] folders are
-    /// kept (beyond that the first in key order goes), so the settings file does not grow with every folder.
-    pub fn set_folder_view(&mut self, folder: &Path, case: PathCase, view: ViewMode) {
-        let key = case.path_key(folder);
-        if view == self.default_view {
-            self.folder_views.remove(&key);
-            return;
-        }
-        if self.folder_views.len() >= MAX_FOLDER_VIEWS && !self.folder_views.contains_key(&key) {
-            self.folder_views.pop_first();
-        }
-        self.folder_views.insert(key, view);
     }
 }
 
@@ -523,8 +510,9 @@ mod tests {
         s.favorites.push(crate::places::Favorite::new("/home/me", false));
         s.column_widths.insert("name".into(), 320.0);
         s.shortcuts.insert("new_tab".into(), "ctrl-shift-t".into());
-        s.folder_views.insert("/a".into(), ViewMode::Tiles);
-        s.folder_views.insert("/b".into(), ViewMode::List);
+        let view = |view| crate::folder_view::FolderView { view: Some(view), ..Default::default() };
+        s.folder_views.insert("/a".into(), view(ViewMode::Tiles));
+        s.folder_views.insert("/b".into(), view(ViewMode::List));
         s.custom_commands.push(Default::default());
         s.save(dir.path()).unwrap();
         let file = dir.path().join(crate::store::SETTINGS_FILE);
@@ -539,7 +527,7 @@ mod tests {
         s.folder_views.remove("/b");
         s.show_hidden = false;
         assert_eq!(loaded, s);
-        assert_eq!(report.dropped, ["folder_views./b", "show_hidden", "theme"]);
+        assert_eq!(report.dropped, ["folder_views./b.view", "show_hidden", "theme"]);
         assert!(!report.unreadable && report.copy.is_some_and(|copy| copy.ends_with("settings.bad")));
     }
 
@@ -565,28 +553,5 @@ mod tests {
         let columns = vec![Column::Name, Column::Size, Column::Name, Column::Modified, Column::Size];
         let s = Settings { columns, ..Settings::default() }.normalized(PathCase::Sensitive);
         assert_eq!(s.columns, [Column::Name, Column::Size, Column::Modified]);
-    }
-
-    #[test]
-    fn folder_views_stay_bounded_and_skip_the_default() {
-        let mut s = Settings::default();
-        let case = PathCase::Sensitive;
-        s.set_folder_view(Path::new("/a"), case, ViewMode::Tiles);
-        s.set_folder_view(Path::new("/a"), case, s.default_view);
-        assert!(s.folder_views.is_empty());
-        for i in 0..MAX_FOLDER_VIEWS + 5 {
-            s.set_folder_view(Path::new(&format!("/f{i}")), case, ViewMode::List);
-        }
-        assert_eq!(s.folder_views.len(), MAX_FOLDER_VIEWS);
-    }
-
-    #[test]
-    fn folder_views() {
-        let mut s = Settings::default();
-        let case = PathCase::Insensitive;
-        assert_eq!(s.view_for(Path::new("/x"), case, None), ViewMode::Details);
-        assert_eq!(s.view_for(Path::new("/x"), case, Some(ViewMode::List)), ViewMode::List);
-        s.set_folder_view(Path::new("/X/"), case, ViewMode::Tiles);
-        assert_eq!(s.view_for(Path::new("/x"), case, Some(ViewMode::List)), ViewMode::Tiles);
     }
 }

@@ -29,7 +29,7 @@ use crate::list::FileList;
 use filemar_core::folder_colors::Rgb;
 use filemar_core::history::History;
 use filemar_core::session::{TabGroup, TabState};
-use filemar_core::settings::{NewTabPosition, ViewMode};
+use filemar_core::settings::NewTabPosition;
 use gpui::{App, Entity};
 use std::borrow::Cow;
 use std::path::{Path, PathBuf};
@@ -52,10 +52,6 @@ pub struct Tab {
     pub group: Option<String>,
     /// Pinned: first in the bar, icon only, never in a group.
     pub pinned: bool,
-    /// View from the restored session, used when the list is created.
-    pub view: Option<ViewMode>,
-    /// Opened by New tab: starts in the default view from the settings, also in a folder with a view of its own.
-    pub default_view: bool,
     pub list: Option<Entity<FileList>>,
     /// The jobs view, in place of the list while the tab shows `::Jobs`.
     pub jobs: Option<Entity<crate::jobs::JobsView>>,
@@ -80,8 +76,6 @@ impl Tab {
             history: History::default(),
             group: None,
             pinned: false,
-            view: None,
-            default_view: false,
             list: None,
             jobs: None,
             split: None,

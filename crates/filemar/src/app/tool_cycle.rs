@@ -20,7 +20,7 @@ impl Root {
     pub(super) fn cycle(&mut self, what: Cycle, forward: bool, window: &mut Window, cx: &mut Context<Self>) {
         let current = match what {
             Cycle::Sort => Cmd::SortBy(self.active_sort(cx).key),
-            Cycle::Group => Cmd::GroupBy(crate::shared::Shared::get(cx).settings.group_by),
+            Cycle::Group => Cmd::GroupBy(self.active_group_by(cx)),
             Cycle::View => match self.active_list() {
                 Some(list) => Cmd::View(list.read(cx).mode()),
                 None => return,

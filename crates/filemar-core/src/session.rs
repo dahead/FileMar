@@ -3,8 +3,6 @@
 
 use crate::folder_colors::Rgb;
 use crate::history::{History, RecentFolders};
-use crate::listing::sort::SortOrder;
-use crate::settings::ViewMode;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 
@@ -62,9 +60,6 @@ pub struct TabState {
     pub group_id: Option<String>,
     /// Pinned tabs stand first, show only their icon and are never in a group.
     pub pinned: bool,
-    /// `None` = use the default view / sort order.
-    pub view: Option<ViewMode>,
-    pub sort: Option<SortOrder>,
     pub recursive: bool,
     pub history: History,
     /// The tab shows shells only (no file list).
@@ -91,8 +86,6 @@ impl Default for TabState {
             path: String::new(),
             group_id: None,
             pinned: false,
-            view: None,
-            sort: None,
             recursive: false,
             history: History::default(),
             shell_tab: false,

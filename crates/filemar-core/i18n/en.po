@@ -2547,16 +2547,21 @@ msgid "prefs.folders_drives_open_filemar"
 msgstr "Folders and drives open in filemar instead of the system's file manager. Can be undone at any time."
 
 msgid "prefs.folders_keep_view_chose"
-msgstr "Folders keep the view you chose there last."
+msgstr "Folders without a view of their own show this one; their sort order, grouping and columns are the defaults below."
 
 msgid "prefs.forget_views_folders"
-msgstr "Forget the views of {} folders"
+msgid_plural "prefs.forget_views_folders"
+msgstr[0] "Forget the view of {} folder"
+msgstr[1] "Forget the views of {} folders"
 
 msgid "prefs.full_screen_f11_shift"
 msgstr "Full screen with F11. Shift+F11 also offers full screen with the current tab only."
 
 msgid "prefs.general"
 msgstr "General"
+
+msgid "prefs.group_by_details_view"
+msgstr "Groups the items in the details view."
 
 msgid "prefs.groups_of_window"
 msgstr "Groups by window"
@@ -2626,6 +2631,12 @@ msgstr "Menu bar"
 
 msgid "prefs.middle_click"
 msgstr "Middle click"
+
+msgid "prefs.most_folders_help"
+msgstr "When the list is full, the folder changed longest ago is forgotten."
+
+msgid "prefs.most_folders_remembered"
+msgstr "Most folders remembered"
 
 msgid "prefs.motion_rendering"
 msgstr "Motion and rendering"
@@ -2776,6 +2787,12 @@ msgstr "Reduce motion"
 
 msgid "prefs.released"
 msgstr "released {}"
+
+msgid "prefs.remember_view_help"
+msgstr "Folders keep the view, zoom, sort order, grouping and columns chosen there. Off: one view for all folders."
+
+msgid "prefs.remember_view_per_folder"
+msgstr "Remember view per folder"
 
 msgid "prefs.remove"
 msgstr "Remove"
@@ -2974,6 +2991,9 @@ msgstr "Version"
 
 msgid "prefs.version_cannot_read"
 msgstr "This version cannot read: {}."
+
+msgid "prefs.views_per_folder"
+msgstr "Views per folder"
 
 msgid "prefs.waiting_file_operations_finish"
 msgstr "Waiting for the file operations to finish."

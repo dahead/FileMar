@@ -213,6 +213,7 @@ impl SettingsDialog {
             Page::Commands => custom::rows(self, r, s, window, cx),
             Page::Expert => {
                 pages::motion(r, s, cx);
+                pages::folder_views(r, s, cx);
                 updates::sources_rows(r, s, self, window, cx);
             }
             Page::Settings => {
