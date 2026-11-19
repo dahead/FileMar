@@ -369,7 +369,14 @@ fn read_all(
     control: Control,
     tx: UnboundedSender<Msg>,
 ) {
-    let metas: Vec<Option<ItemMeta>> = paths.iter().map(|p| stat(platform, p)).collect();
+    // One round trip per item on a server: a closed dialog stops it.
+    let mut metas: Vec<Option<ItemMeta>> = Vec::with_capacity(paths.len());
+    for path in &paths {
+        if control.is_cancelled() {
+            return;
+        }
+        metas.push(stat(platform, path));
+    }
     if paths.iter().any(|p| filemar_core::remote::is_remote(p)) {
         // A server's folders are not walked for their totals (one listing per folder over the network).
         let _ = tx.unbounded_send(Msg::Meta(metas));

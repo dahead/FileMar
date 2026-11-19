@@ -110,6 +110,10 @@ impl Properties {
             }
         }
         let nfolders = counted.folders;
+        // A server's folders are not walked for their totals: no size that would stay "counting" for good.
+        if nfolders > 0 && self.paths.iter().any(|p| filemar_core::remote::is_remote(p)) {
+            return grid;
+        }
         let total = self.total.or((nfolders == 0).then_some((FolderSize::default(), true)));
         self.size_rows(grid, counted, total, true, p, cx)
     }
@@ -142,7 +146,10 @@ impl Properties {
             FolderSize { bytes: meta.size, allocated: meta.allocated, ..FolderSize::default() }
         };
         let contents = if dir { page.and_then(|p| p.contents) } else { Some((FolderSize::default(), true)) };
-        grid = self.size_rows(grid, counted, contents, dir, p, cx);
+        // A folder on a server is not walked for its total (see the summary).
+        if !(dir && filemar_core::remote::is_remote(&self.paths[index])) {
+            grid = self.size_rows(grid, counted, contents, dir, p, cx);
+        }
         grid = dates(grid, &meta, &self.selection, p, cx);
         let mut attrs = Vec::new();
         for (bit, name) in [

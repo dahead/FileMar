@@ -13,8 +13,9 @@ use windows::Win32::Foundation::ERROR_NO_MORE_FILES;
 use windows::Win32::Storage::FileSystem::{
     CreateFileW, FILE_ATTRIBUTE_TAG_INFO, FILE_BASIC_INFO, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT,
     FILE_LIST_DIRECTORY, FILE_READ_ATTRIBUTES, FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE,
-    FILE_STANDARD_INFO, FileAttributeTagInfo, FileBasicInfo, FileFullDirectoryInfo, FileStandardInfo,
-    GetFileInformationByHandleEx, OPEN_EXISTING,
+    FILE_STANDARD_INFO, FIND_FIRST_EX_FLAGS, FileAttributeTagInfo, FileBasicInfo, FileFullDirectoryInfo,
+    FileStandardInfo, FindClose, FindExInfoBasic, FindExSearchNameMatch, FindFirstFileExW,
+    GetFileInformationByHandleEx, OPEN_EXISTING, WIN32_FIND_DATAW,
 };
 use windows::core::PCWSTR;
 
@@ -193,6 +194,9 @@ impl DirReader for WindowsDirReader {
                     hard_link_id: 0,
                 }
             });
+            // A case-only rename reports the old and the new spelling, and both are found on a case-insensitive
+            // file system: the spelling that is not the one on disk is gone, or the list shows a second row.
+            let meta = meta.filter(|_| disk_name(&dir.join(name)).is_none_or(|on_disk| on_disk == *name));
             out(name, meta);
         }
     }
@@ -202,6 +206,28 @@ impl DirReader for WindowsDirReader {
     fn enter_link(&self, path: &Path) -> bool {
         reparse_tag(path).is_some_and(is_cloud_tag)
     }
+}
+
+/// The name of `path`'s item as it is spelled on disk (`None` when it cannot be found).
+fn disk_name(path: &Path) -> Option<OsString> {
+    let wide = wide_path(path);
+    let mut data = WIN32_FIND_DATAW::default();
+    // SAFETY: NUL-terminated path; `data` is a WIN32_FIND_DATAW, as FindExInfoBasic writes; the handle is closed.
+    let handle = unsafe {
+        FindFirstFileExW(
+            PCWSTR(wide.as_ptr()),
+            FindExInfoBasic,
+            (&raw mut data).cast(),
+            FindExSearchNameMatch,
+            None,
+            FIND_FIRST_EX_FLAGS(0),
+        )
+    }
+    .ok()?;
+    // SAFETY: the handle came from FindFirstFileExW and is closed once.
+    let _ = unsafe { FindClose(handle) };
+    let len = data.cFileName.iter().position(|&c| c == 0).unwrap_or(data.cFileName.len());
+    Some(OsString::from_wide(&data.cFileName[..len]))
 }
 
 /// `IO_REPARSE_TAG_SYMLINK` and `IO_REPARSE_TAG_MOUNT_POINT` (junctions): items shown with the link arrow.
