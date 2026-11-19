@@ -324,6 +324,18 @@ mod tests {
         }
     }
 
+    /// A case-only rename names both spellings, and both would be found: only the one on disk is there.
+    #[test]
+    fn a_case_only_rename_reports_the_old_spelling_gone() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("a.txt"), "x").unwrap();
+        std::fs::rename(dir.path().join("a.txt"), dir.path().join("A.txt")).unwrap();
+        let mut seen = Vec::new();
+        let names = [OsString::from("a.txt"), OsString::from("A.txt")];
+        WindowsDirReader.stat_names(dir.path(), &names, &mut |n, m| seen.push((n.to_owned(), m.is_some())));
+        assert_eq!(seen, [(OsString::from("a.txt"), false), (OsString::from("A.txt"), true)]);
+    }
+
     #[test]
     fn reports_hidden_attribute_and_errors() {
         let dir = tempfile::tempdir().unwrap();
