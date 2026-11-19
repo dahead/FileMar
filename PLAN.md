@@ -263,9 +263,11 @@ automatic Linux builds and the line-limit test.
 - [ ] Compare files (user design, 2026-11-19): one feature and one engine for comparing files and finding
   duplicates, not two. Goal: a lean, fast comparison without much UI, with a way to dig deeper.
   Next phase: start, engine and display; the follow-up phases are listed at the end.
-  - First step: "Group by" is remembered per folder like the view (`settings.folder_views`, `MAX_FOLDER_VIEWS`,
-    no entry for the default grouping), instead of one setting for all folders; virtual folders set their own
-    grouping the same way (the result tab groups by duplicate group without touching any other folder).
+  - First step: sort order (key and direction) and "Group by" are remembered per folder like the view
+    (`settings.folder_views`, `MAX_FOLDER_VIEWS`, no entry for the defaults), instead of one setting for all
+    folders and a sort order per tab; view, sort and grouping of a folder are kept together. Virtual folders set
+    their own sort and grouping the same way (the result tab groups by duplicate group without touching any other
+    folder).
   - Command "Compare files" (registry; context menu, Tools menu, command palette with "duplicates" as a search
     word, a shortcut; not in the Edit menu). Files only: with folders or server items selected it is grayed out
     (no tooltip with a reason: folders come with the next phase).
