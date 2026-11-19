@@ -265,7 +265,6 @@ one commit.
   drive run one after another by themselves (two big copies on one disk slow each other down, an HDD badly), jobs on
   different drives run side by side as before. Every job has an id, a kind with its icon (copy / move, delete,
   pack / unpack, compare, sync; quick ones: other) and is managed in the jobs list.
-  - ah3. Kinds and icons on cards and in the jobs list (new: pack / unpack, compare).
   - ah4. The jobs view as a tab (`::Jobs`): every job of the process with icon, id, title, state (running with
     progress, paused, waiting with the job it waits for, held, done, failed, cancelled), Pause / Resume, Cancel,
     Start now, Move up / down, Remove finished; keyboard operable. Opens by a click on the jobs in the status bar,
@@ -278,6 +277,7 @@ one commit.
   it folders compare by existence only.
 - [ ] Compare files (user design, 2026-11-19): one feature and one engine for comparing files and finding
   duplicates, not two. Goal: a lean, fast comparison without much UI, with a way to dig deeper.
+  Its operations are jobs of the kind "compare" (core `job_queue::JobKind::Compare`) with an icon of their own.
   - Command "Compare files" (registry; context menu, Tools menu, command palette with "duplicates" as a search
     word, a shortcut; not in the Edit menu). Files only: with folders or server items selected it is grayed out
     and the tooltip says why.
