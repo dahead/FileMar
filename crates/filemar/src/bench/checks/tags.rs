@@ -22,6 +22,12 @@ fn stored(s: &State) -> Option<String> {
     filemar_platform::current().tags().read(&s.root.join("a.txt")).ok().flatten()
 }
 
+/// Whether the tag index lists `a.txt` with the tag (a short round trip to the index thread).
+fn indexed(s: &State) -> bool {
+    let file = s.root.join("a.txt");
+    crate::tag_index::items_with(&s.tag).iter().any(|(path, _)| *path == file)
+}
+
 fn shown_mask(e: &Env, name: &str) -> u64 {
     e.read(|r, cx| r.active_list().map_or(0, |l| l.read(cx).bench_tag_mask(name)))
 }
@@ -71,7 +77,9 @@ pub fn steps() -> Vec<StepFn<State>> {
             e.check("Undo takes the tag off the file again", value.is_none(), format!("{value:?}"));
             e.run(Cmd::Redo);
         }),
-        wait_until(Duration::from_secs(5), |s: &mut State, _| s.unsupported || stored(s).is_some()),
+        // The file carries the tag as soon as the worker wrote it; the index hears of it once the window took the
+        // worker's result: the view reads the index.
+        wait_until(Duration::from_secs(5), |s: &mut State, _| s.unsupported || stored(s).is_some() && indexed(s)),
         act(|s: &mut State, e| {
             if !s.unsupported {
                 e.open_tab(filemar_core::virtual_folder::tag_path(&s.tag));
