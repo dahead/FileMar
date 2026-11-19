@@ -161,13 +161,10 @@ impl Bench {
                     self.next_group(Some(Group::Check(index)), cx)
                 }
             },
-            None if !self.rounds.is_last() => Step::RoundEnd { left: ROUND_SETTLE },
+            // Every round is measured the same way: its extra tabs closed first.
+            None if self.rounds.total > 1 => Step::RoundEnd { left: ROUND_SETTLE },
             None => {
-                let figure = self.memory(cx, "Memory at the end");
-                if self.rounds.total > 1 {
-                    self.rounds.finished(figure);
-                    self.rounds.summary(&mut self.out);
-                }
+                self.memory(cx, "Memory at the end");
                 self.budget.summary(&mut self.out);
                 self.finish()
             }
@@ -181,7 +178,8 @@ impl Bench {
 
     /// Whether check `index` is the last selected group, so it may end the process itself ("windows", "exit").
     fn ends_process(&self, index: usize) -> bool {
-        self.rounds.is_last() && self.groups.last() == Some(&Group::Check(index))
+        // In rounds every round ends with the memory check, so no check ends the process then.
+        self.rounds.total == 1 && self.groups.last() == Some(&Group::Check(index))
     }
 
     /// Called after every painted frame of the measured window; false once the driver should stop (the process
@@ -364,15 +362,22 @@ impl Bench {
                 }
             }
             Step::RoundEnd { left: ROUND_SETTLE } => {
-                for cmd in [Cmd::SwitchTab(1), Cmd::CloseOtherTabs] {
-                    let _ = win.update(cx, |r, window, cx| r.bench_run(cmd, window, cx));
-                }
+                let _ = win.update(cx, |r, window, cx| r.bench_close_other_tabs(window, cx));
                 Step::RoundEnd { left: ROUND_SETTLE - 1 }
             }
             Step::RoundEnd { left: 0 } => {
                 let what = format!("Memory after round {}", self.rounds.current());
                 let figure = self.memory(cx, &what);
+                let tabs: usize = crate::windows::Windows::get(cx).list.iter().map(|w| w.tabs).sum();
+                let lists = crate::list::FileList::live();
+                let _ = writeln!(self.out, "{:<44} {lists:7} lists alive, {tabs} tabs open", "File lists");
+                let last = self.rounds.is_last();
                 self.rounds.finished(figure);
+                if last {
+                    self.rounds.summary(&mut self.out);
+                    self.budget.summary(&mut self.out);
+                    self.finish()
+                }
                 let _ = writeln!(self.out, "--- round {} of {}", self.rounds.current(), self.rounds.total);
                 self.next_group(None, cx)
             }

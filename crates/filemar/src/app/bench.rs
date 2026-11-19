@@ -42,6 +42,13 @@ impl Root {
         self.chrome.status_width.get()
     }
 
+    /// Closes every tab but the first, without asking (between two rounds of the self-test).
+    pub fn bench_close_other_tabs(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let ids: Vec<u64> = self.tabs.tabs.iter().skip(1).map(|t| t.id).collect();
+        self.tabs.close_many(&ids);
+        self.bench_sync(window, cx);
+    }
+
     pub fn bench_run(&mut self, cmd: Cmd, window: &mut Window, cx: &mut Context<Self>) {
         self.run_command(cmd, window, cx);
     }

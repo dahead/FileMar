@@ -12,6 +12,7 @@ log meanwhile, while the window just shows the usual start.
 |---|---|
 | `FILEMAR_BENCH=<log>` | run the self-test, append the results to `<log>` (also printed to stderr) |
 | `FILEMAR_BENCH_ONLY=<groups>` | run only these groups (comma separated): `load`, `sort`, `filter`, `render`, `zoom`, `commands`, `tabs`, `palette`, `settings`, `landscape`, `compare`, `search`, and the functional self-tests below (only when named); start and the first load always run |
+| `FILEMAR_BENCH_ROUNDS=<n>` | run the selected groups `n` times in one process (after each round the tabs but the first are closed, then memory and the number of file lists alive are logged; `windows` and `exit` do not end the process then); from three rounds a line `OK` / `FAILED Own memory flat over n rounds` checks that own memory grows at most 1 MB per round after the first (the first fills the caches) |
 | `MIMALLOC_*` | mimalloc's own options (e.g. `MIMALLOC_SHOW_STATS=1` prints its statistics at the end) |
 | `FILEMAR_BENCH_SHELLS=1` | the `exit` self-test opens shells as well |
 | `FILEMAR_BENCH_DIR=<folder>` | folder with 100,000 files; created when missing (not timed), default `<temp>/filemar-bench-100k` |
