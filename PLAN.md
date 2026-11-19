@@ -299,8 +299,10 @@ one commit.
     with size and hash; two different files show "different from byte X". A click on a path opens a new tab in
     its folder with the file selected; "Export as .txt…" and "Copy". Checksums for checking published values
     (algorithm last chosen in Properties, core `hash`) are computed on demand by a button.
-  - Later, the same engine searches folders (the selection or the shown folder, recursively), and the details
-    get "Select duplicates" by a keep rule (from the earlier duplicate finder idea). The old Duplicates
+  - Later, the same engine searches folders (the selection or the shown folder, recursively). After that, the
+    details get actions on selected files (delete, recycle bin, open path, export the result) together with
+    "Select duplicates": all but one file per group selected by a keep rule. Never the selection without the
+    actions (user decision 2026-11-19). The old Duplicates
     plugin (`50aea0c`, `d987658`, `74b0564` in tag `plugin-api-freeze`) is a reference only.
 - [ ] Review the whole app for errors, bugs and memory leaks: all crates, both platforms. Look especially at
   growing caches and maps (icons, thumbnails, folder cache, compare marks, closed tabs/windows), GPUI
