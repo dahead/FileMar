@@ -10,7 +10,10 @@ decades and users know it. Colors and fonts are **not** defined here – they co
 the theme system (System/Light/Dark + named themes) and the OS (Linux: Iosevka, Windows 11: Segoe UI Variable).
 Dialog and control conventions follow **Fluent 2 / Windows 11**.
 
-Every rule here is subordinate to performance (`PLAN.md` §1.4): a beautiful UI that misses the frame budget is wrong.
+Every rule here is subordinate to performance: a beautiful UI that misses the frame budget is wrong. Targets
+(100,000 files in one folder, release build): first rows < 10 ms, cached folder or tab switch < 1 ms, sort < 15 ms,
+filter per keystroke < 5 ms, frames < 4 ms, a watcher batch of 1,000 changes < 5 ms, app start to usable window
+< 150 ms.
 
 ## 1. Principles (UX psychology)
 

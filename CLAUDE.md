@@ -1,0 +1,142 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+filemar is a fast, lightweight file manager for **Windows and Linux** in Rust (edition 2024, toolchain pinned in
+`rust-toolchain.toml`). The UI is **GPUI**, Zed's UI framework: `gpui` and `gpui_platform` are pinned to one Zed
+commit in the workspace `Cargo.toml` (GPUI has no stable API; to move the pin, change the same `rev` on both and fix
+what `cargo check` reports). Every feature works on both systems.
+
+## Git
+
+- Remote `ssh://git@codeberg.org/dahead/FileMar.git` (Codeberg). filemar is developed on Windows and Linux; each
+  system pulls the other's changes from there.
+- Repo-local commit identity `user.email = dahead@mailbox.org`, unsigned (`commit.gpgsign=false`, repo-local).
+- Commit every change and push to `origin` right after each commit.
+- Line endings are LF (`.gitattributes`), so the scripts work on Linux.
+
+## Commands
+
+Repository root; on Windows use **PowerShell**, not Git Bash (its `/usr/bin/link` shadows MSVC's `link.exe`).
+
+```sh
+cargo build                                   # debug build (keeps a console for eprintln! on Windows)
+cargo run --release                           # release build (no console window on Windows)
+cargo clippy --all-targets
+cargo fmt --all                               # rustfmt.toml: max_width 120
+cargo run -p filemar-i18n -- update           # extract new message ids into filemar.pot and every .po
+cargo run -p filemar-i18n -- status           # how many ids each language has translated
+cargo run -p filemar-i18n -- new <code> <name> "<plural forms>"   # new language, copied from English, fuzzy
+# cross checks of the platform crate
+cargo clippy --lib --target x86_64-unknown-linux-gnu -p filemar-platform   # Linux code, from Windows
+cargo clippy --target x86_64-pc-windows-msvc -p filemar-platform           # Windows code, from Linux
+```
+
+- There are no tests, benchmarks or self-test mode (all removed on 2026-11-20).
+- The first build clones Zed's repository and compiles GPUI (minutes, several GB in `target/`). `filemar` (GPUI's
+  build script needs the Windows SDK) and `filemar-remote` (`ring` needs the Windows C toolchain) cannot be
+  checked for Windows from Linux. Feature `mimalloc` (default) needs a C compiler; turn it off for cross checks.
+- Linux builds need a C toolchain and X11/Wayland headers (Debian/Ubuntu:
+  `build-essential pkg-config libx11-dev libxkbcommon-dev libwayland-dev`). Windows needs MSVC ("Desktop
+  development with C++").
+- Every folder under `crates/` must have a `Cargo.toml` (`members = ["crates/*"]`), otherwise every cargo command
+  fails.
+- Profiles: debug compiles filemar's crates at `opt-level = 1`, dependencies at 3. `release` = thin LTO (own builds);
+  `dist` = fat LTO, one codegen unit, only for public releases. `panic = "unwind"` on purpose: a panicking
+  icon/thumbnail decoder is caught on its worker thread.
+- Release scripts: `scripts/build.sh [--dist [--minor|--no-bump]]` (`build.ps1 -Dist [-Minor|-NoBump]`) builds into
+  `publish/`; only `--dist` bumps the patch version in `[workspace.package]` and puts it back if the build fails.
+  `scripts/deploy.sh [--build] --notes ".." [--appimage] [--deb]` (`deploy.ps1`) packages a `dist` build into
+  `dist/` with the update manifest; `scripts/release.sh [<tag>] [--tag]` makes program + source ZIPs from a commit.
+  `python scripts/publish.py --codeberg|--share <dir>` signs and uploads: Claude may run it only with `--dry-run`,
+  never publishes, and never creates, reads or uses the private release key (public half: `assets/update-key.pub`,
+  compiled in by core `update::signature`).
+- Environment: `FILEMAR_CONFIG_DIR` overrides the config folder (`~/.config/filemar`, `%APPDATA%\filemar`),
+  `FILEMAR_TRACE=<file>` writes start/exit and timing diagnostics.
+- Never launch filemar on the user's desktop. Performance numbers come only from the user's real Linux hardware,
+  never from the Windows VM (no GPU, GPUI runs on WARP there; it is only for building and functional checks).
+
+## Architecture
+
+Crates under `crates/`:
+
+- `filemar-core`: pure logic, no UI, no `#[cfg(target_os)]`. Platform differences come in as values/traits:
+  `paths::PathCase` (case-insensitive paths on Windows), `naming::NameRules`, `dir_reader::DirReader` (native
+  enumeration), `file_ops::Trash`. Background work takes a `control::Control` (cancel/pause checkpoints). Folders
+  are `listing::Listing` (names in string arenas, flat fixed-size items, no per-item allocation); sorting and
+  filtering work on index vectors (`listing::sort`, `listing::filter`). `FileItem::name_key` is a precomputed
+  natural-sort prefix key that must agree with `natural_cmp`. Also holds the models of compare, archives, search,
+  rename, tags, cloud/rsync, remote paths, the job queue rules, undo, the terminal emulator, the 3D landscape
+  (`scape`), settings/session stores and i18n. No migration code for any file format.
+- `filemar-i18n` (no dependencies): gettext `.po` parsing, plural rules, the message id extractor and the
+  `filemar-i18n` tool. Core's `build.rs` uses it to check and embed `crates/filemar-core/i18n/*.po`.
+- `filemar-platform`: the `Platform` trait (`filemar_platform::current()`). `src/windows/` and `src/linux/` are the
+  **only** places for OS-specific code; shared files next to them stay cfg-free. `local_socket` is the one socket
+  between filemar processes; `temp::dir()` is the process's private temp folder – never write into the shared temp
+  folder directly. Icons, thumbnails, clipboard and locations may block: call them from workers. Windows COM is
+  single-threaded per thread (`util::ensure_com`). Linux dependencies are pure Rust.
+- `filemar-remote`: SFTP (`russh`/`russh-sftp` on a two-thread tokio runtime) and FTP/FTPS (`suppaftp`, rustls)
+  as core `remote::RemoteFs`; `hub()` is the process-wide pool (one connection per server, passwords in memory
+  only). Server paths (`sftp://user@host:port/path`) travel as `PathBuf`s; core `remote::is_remote` tells them
+  apart, and local-only features must check it.
+- `filemar`: the GPUI binary.
+  - `shared.rs` – the `Shared` GPUI global (settings, session, locations, shells, updater, network): read with
+    `Shared::get(cx)`, change with `cx.update_global::<Shared, _>(..)` then `s.save_settings()`. `persist.rs`
+    saves on background threads (only the newest state is written).
+  - `app/` – one window, `Root`: layout, bars, menus, palette, keyboard, dialog host. What a command does is
+    `Root::run_command` in `app/commands.rs`; enabled/checked state is `app/command_state.rs`. GPUI renders `Root`
+    every frame, so the bars are cached views (`app/parts.rs`) rebuilt only when `Root` is notified or the window
+    refreshes; anything a bar shows about a list must be part of `FileList::chrome_stamp`.
+  - `commands/` – the command registry (`Cmd` + table). Menus, shortcuts, palette and tooltips read from it; every
+    UI function is a command there. Read shortcuts through `keymap.rs` (user overrides), never
+    `Command::default_shortcut`. Settings store shortcuts in GPUI notation (`"ctrl-shift-t"`).
+  - `list/` – `FileList`, one entity per tab painted on one canvas (loader, navigation + folder cache, selection,
+    `layout.rs` geometry, rename, drag, `look.rs` per-folder view via core `folder_view`, `scape/` 3D view). It
+    emits `ListEvent`s that `Root` subscribes to.
+  - `tabs/` tabs, groups and split pairs with the animated tab bar; `windows/` open windows and session saving;
+    `runner/` single instance, tray, peers (other filemar processes), exit/restart; `ops/` background file
+    operations, conflicts, undo and the per-drive job queue; `jobs/` the jobs tab (`::Jobs`); `terminal/` embedded
+    shells (emulator in core, PTY/ConPTY via `Platform::spawn_shell`); `icons/` icon/thumbnail cache on workers;
+    `widgets/` shared controls (`TextInput`, buttons, `menu::PopupMenu`, `Tooltip`, `focus::Control`); `theme/`
+    palettes and `theme::metrics` (all sizes and durations); `anim.rs` the interruptible ease-out animation.
+  - Virtual tabs use `::` paths: `::Jobs`, `::Compare:<id>`, `::Tag:<name>`.
+- Windows resources (icon, version info) are embedded by `crates/filemar/build.rs` from `assets/windows/`; the
+  Linux `.desktop` file and icon are in `assets/linux/`.
+
+## GPUI rules
+
+- Background threads never touch GPUI state: they send a message and wake a foreground task (`cx.spawn`).
+- Animations go through `anim::request_frame` (only while animating), looping indicators through `anim::looping`;
+  never `window.request_animation_frame()` or GPUI's `with_animation` directly. "Reduce motion" jumps to the end.
+  From event handlers use `window.refresh()`.
+- A plain-key shortcut never fires while a text field has focus (`app/keyboard.rs` `typing`).
+- Focusable controls are `widgets::focus::Control`s; modal dialogs use `focus::dialog_keys` (Tab stays inside);
+  controls in the main window's bars are `.passive()` so a click does not take the list's focus.
+- Colors from `theme::palette(..)`, sizes/durations only from `theme::metrics` – no magic numbers in widgets.
+
+## UI texts (i18n)
+
+Code holds only message ids – `area.name`, lowercase with dots (`cmd.copy_path`; `common.` for shared texts) –
+never the text; every text, English included, lives in `crates/filemar-core/i18n/<code>.po`. Use
+`t("id")`, `filemar_core::tf!("id", a, b)` (`{}` placeholders, filled in order, exactly as many as in English),
+`filemar_core::tn!("id", n)` for counts (never `if n == 1`), `tr_mark!("id")` for labels in tables (the platform
+crate has its own). After adding ids: `cargo run -p filemar-i18n -- update`, then give each new id its text in
+`en.po` (fallback) and `de.po`.
+
+## Hard rules
+
+- **Max 600 lines per code file** (`.rs`, `.sh`, `.ps1`, `.py`, build scripts), every line counted. Split by
+  responsibility before the limit; aim for ≤ 400.
+- **US English only** in code, identifiers, comments, file names, commit messages, logs and UI texts; other
+  languages only in `.po` catalogs.
+- The name is **filemar** everywhere (crates `filemar-*`, binary, config folder).
+- Platform-specific code only in `crates/filemar-platform/src/{windows,linux}/` behind `Platform`.
+- **Performance first.** Targets (100k files, release build): first rows < 10 ms, cached folder or tab switch
+  < 1 ms, sort < 15 ms, filter per keystroke < 5 ms, frames < 4 ms, watcher batch of 1,000 changes < 5 ms, start to usable window < 150 ms. No I/O on
+  the UI thread, no per-item heap allocation in hot paths, sort/filter on index vectors, few passes over the data,
+  batch and cache disk access.
+- **Order, not removal**: features are put in order, never removed without the user's approval. Every function is
+  reachable via menu bar, context menu (where it concerns an item or folder), shortcut and command palette;
+  unavailable items stay visible and grayed out.
+- UI/UX work follows the project skill `filemar-ui` (Explorer-like look, Chrome/Firefox-style tabs, functional
+  animation only, Fluent 2 dialogs); the SessionStart hook loads it.
