@@ -22,7 +22,7 @@ Repository root; on Windows use **PowerShell**, not Git Bash (its `/usr/bin/link
 ```sh
 cargo build                                   # debug build (keeps a console for eprintln! on Windows)
 cargo run --release                           # release build (no console window on Windows)
-cargo clippy --all-targets
+cargo clippy --workspace --all-targets        # --workspace: without it only filemar and its dependencies
 cargo fmt --all                               # rustfmt.toml: max_width 120
 cargo run -p filemar-i18n -- update           # extract new message ids into filemar.pot and every .po
 cargo run -p filemar-i18n -- status           # how many ids each language has translated
@@ -39,6 +39,8 @@ cargo clippy --target x86_64-pc-windows-msvc -p filemar-platform           # Win
 - Linux builds need a C toolchain and X11/Wayland headers (Debian/Ubuntu:
   `build-essential pkg-config libx11-dev libxkbcommon-dev libwayland-dev`). Windows needs MSVC ("Desktop
   development with C++").
+- `default-members = ["crates/filemar"]`: `cargo build` / `cargo run` without `-p` mean the app, never the
+  `filemar-i18n` tool.
 - Every folder under `crates/` must have a `Cargo.toml` (`members = ["crates/*"]`), otherwise every cargo command
   fails.
 - Profiles: debug compiles filemar's crates at `opt-level = 1`, dependencies at 3. `release` = thin LTO (own builds);
@@ -54,7 +56,9 @@ cargo clippy --target x86_64-pc-windows-msvc -p filemar-platform           # Win
 - Environment: `FILEMAR_CONFIG_DIR` overrides the config folder (`~/.config/filemar`, `%APPDATA%\filemar`),
   `FILEMAR_TRACE=<file>` writes start/exit and timing diagnostics.
 - Never launch filemar on the user's desktop. Performance numbers come only from the user's real Linux hardware,
-  never from the Windows VM (no GPU, GPUI runs on WARP there; it is only for building and functional checks).
+  never from the Windows VM.
+- Windows is built, debugged and tested on a Proxmox Windows VM (no GPU: GPUI runs on the WARP software adapter
+  there). It is only for building, debugging and functional tests.
 
 ## Architecture
 

@@ -1,6 +1,8 @@
 [workspace]
 resolver = "3"
 members = ["crates/*"]
+# `cargo run` / `cargo build` without `-p` mean the app, not the filemar-i18n tool; `--workspace` covers every crate.
+default-members = ["crates/filemar"]
 
 [workspace.package]
 version = "0.1.8"
