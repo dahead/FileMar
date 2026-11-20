@@ -1,5 +1,5 @@
-//! Tabs dropped onto another tab, like in Firefox: onto a member they join its group, onto a tab without a group
-//! both form a new one; near a tab's edges they only move.
+//! Tabs dropped onto another tab, like in Firefox: onto a tab without a group both form a new one; near a tab's edges
+//! they only move; a group's member just makes room (dropped next to it, the tab joins the group).
 
 use super::drag::DragEnd;
 use super::{Group, Tab, Tabs};
@@ -40,9 +40,10 @@ fn entry(path: &str, group: Option<&str>) -> (String, Option<String>) {
 }
 
 #[test]
-fn a_tab_dropped_onto_a_member_joins_its_group_behind_it() {
+fn a_tab_dropped_over_a_member_joins_its_group_without_highlighting_it() {
     let mut tabs = sample();
     let end = drop_last_at(&mut tabs, 150.0);
+    assert_eq!(tabs.bar.onto, None);
     assert!(matches!(end, Some(DragEnd::InBar)));
     let g = Some("g");
     assert_eq!(order(&tabs), [entry("/g", g), entry("/c", g), entry("/a", None), entry("/b", None)]);

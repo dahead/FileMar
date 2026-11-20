@@ -228,7 +228,8 @@ pub fn layout(
                 u.x1 = x + w;
             }
         } else {
-            let plain = (!tab.pinned).then_some(tab.id);
+            // Only a tab without a group takes dropped tabs (Firefox): over a member they move in between as usual.
+            let plain = (!tab.pinned && gi.is_none()).then_some(tab.id);
             units.push(Unit { first_tab: rest, group: gi, chip: false, tab: plain, x0: x, x1: x + w });
         }
         items.push(Item { kind: Kind::Tab(i), key: tab.id, unit: units.len() - 1, x, w });
@@ -377,9 +378,9 @@ fn ghost(tabs: &mut Tabs, strip: Strip) {
 /// The group a single tab dragged in the bar would land in (its color is shown on the ghost before the drop).
 pub fn ghost_target_group(tabs: &Tabs) -> Option<Option<&super::Group>> {
     let drag = tabs.bar.drag.as_ref().filter(|d| d.group.is_none() && !d.detached)?;
-    // Onto a tab: its group (a new group has no color yet).
-    if let Some(target) = tabs.bar.onto {
-        return Some(tabs.position_of(target).and_then(|i| tabs.group_of(i)));
+    // Onto a tab: a new group, which has no color yet.
+    if tabs.bar.onto.is_some() {
+        return Some(None);
     }
     let probe = drag.probe(tabs.bar.strip);
     let k = drag::insertion(&tabs.bar.units, probe);

@@ -78,7 +78,7 @@ pub struct Unit {
     pub group: Option<usize>,
     /// A group chip (or a whole group).
     pub chip: bool,
-    /// The one tab of a plain tab unit (not pinned, not a split view): tabs can be dropped onto it.
+    /// The one tab of a plain tab unit (not pinned, not a split view, no group): tabs can be dropped onto it.
     pub tab: Option<u64>,
     pub x0: f32,
     pub x1: f32,
@@ -89,8 +89,9 @@ pub fn insertion(units: &[Unit], center: f32) -> usize {
     units.iter().position(|u| center < (u.x0 + u.x1) / 2.0).unwrap_or(units.len())
 }
 
-/// The tab dragged tabs are dropped onto, like in Firefox: the pointer over the middle half of a plain tab. Near its
-/// edges they go before or after it instead.
+/// The tab dragged tabs are dropped onto, like in Firefox: the pointer over the middle half of a tab without a group.
+/// Near its edges they go before or after it instead; group members always just make room (dropped between them,
+/// the tabs join the group).
 pub fn onto(units: &[Unit], probe: f32) -> Option<u64> {
     let over = units.iter().find(|u| {
         let edge = (u.x1 - u.x0) / 4.0;
@@ -144,7 +145,7 @@ impl Tabs {
 /// Moves the dragged tabs to the gap under the pointer; a single tab or a split view joins or leaves groups by where
 /// it lands. A half dragged alone leaves its split view, unless it is dropped back where it was. Dragged tabs that
 /// closed meanwhile (another window's command) are left out; with none left the drop does nothing. Dropped onto a tab
-/// ([`onto`]) they join its group, or form a new group with it (returned).
+/// ([`onto`]) they form a new group with it (returned).
 fn drop_in_bar(tabs: &mut Tabs, drag: &Drag) -> Option<String> {
     let ids: Vec<u64> = drag.ids.iter().copied().filter(|&id| tabs.position_of(id).is_some()).collect();
     let &first = ids.first()?;
@@ -201,17 +202,13 @@ fn show_dropped(tabs: &mut Tabs, ids: &[u64], active_id: u64) {
     }
 }
 
-/// Tabs `ids` dropped onto tab `target` land right behind it in its group; a target without a group gets a new one
-/// with them (returned).
+/// Tabs `ids` dropped onto tab `target` (without a group) land right behind it and form a new group with it
+/// (returned).
 fn drop_onto(tabs: &mut Tabs, ids: &[u64], target: u64) -> Option<String> {
     let mut rest = tabs.tabs.iter().filter(|t| !ids.contains(&t.id));
     let behind = rest.position(|t| t.id == target)? + 1;
     tabs.move_tabs(ids, behind);
-    let at = tabs.position_of(target)?;
-    let (group, new) = match tabs.tabs[at].group.clone() {
-        Some(group) => (group, false),
-        None => (tabs.push_group(), true),
-    };
+    let group = tabs.push_group();
     for &id in ids.iter().chain([target].iter()) {
         if let Some(i) = tabs.position_of(id) {
             tabs.tabs[i].pinned = false;
@@ -220,7 +217,7 @@ fn drop_onto(tabs: &mut Tabs, ids: &[u64], target: u64) -> Option<String> {
     }
     tabs.normalize();
     tabs.changed = true;
-    new.then_some(group)
+    Some(group)
 }
 
 /// A half dropped back beside its other half, on the same side: the split view stays.
