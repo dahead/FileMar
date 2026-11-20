@@ -172,5 +172,7 @@ Each thing to remember is one sentence here, never a Claude memory file and neve
   creating the tray icon after the first frame and delay-loading 15 system DLLs (`crates/filemar/build.rs`), while what
   is left is mostly Windows' own work showing and focusing the first window (~40 ms in `SetWindowPlacement`, most of it
   `WM_ACTIVATE` setting up input methods), ~15 ms of DLL loading before `main` and WARP rendering.
+- The user decided against two further Windows startup ideas: showing the first window without activating it (and
+  activating it after the first frame), and creating it maximized instead of placing it with `SetWindowPlacement`.
 - Todo for later: the main menu and the context menus hide unavailable entries instead of graying them out, because
   the menus get too long (until then the Hard rule "unavailable items stay visible and grayed out" applies).
