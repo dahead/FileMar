@@ -119,7 +119,8 @@ impl Bench {
         let mut out = String::new();
         let now = chrono::Local::now().format("%Y-%m-%d %H:%M:%S");
         let exe = std::env::current_exe().unwrap_or_default();
-        let _ = writeln!(out, "=== filemar {} {now} ({})", filemar_core::VERSION, exe.display());
+        let (version, build) = (filemar_core::VERSION, crate::BUILD);
+        let _ = writeln!(out, "=== filemar {version} build {build} {now} ({})", exe.display());
         let (groups, unknown) = scenarios::selected();
         if !unknown.is_empty() {
             let names: Vec<&str> = scenarios::NAMES.iter().map(|(n, _)| *n).collect();

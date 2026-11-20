@@ -2477,6 +2477,9 @@ msgstr "Back up settings"
 msgid "prefs.breadcrumbs_folder_menus"
 msgstr "Breadcrumbs with folder menus"
 
+msgid "prefs.build"
+msgstr "Build"
+
 msgid "prefs.cards_disappear_help"
 msgstr "5 seconds after it ends; cards with failed items stay, and none goes while the pointer is on it."
 

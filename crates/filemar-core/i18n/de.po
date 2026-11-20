@@ -2477,6 +2477,9 @@ msgstr "Einstellungen sichern"
 msgid "prefs.breadcrumbs_folder_menus"
 msgstr "Pfadschaltflächen mit Ordnermenüs"
 
+msgid "prefs.build"
+msgstr "Build"
+
 msgid "prefs.cards_disappear_help"
 msgstr "5 Sekunden nach dem Ende; Karten mit fehlgeschlagenen Elementen bleiben, und keine verschwindet, solange der Mauszeiger darauf ist."
 

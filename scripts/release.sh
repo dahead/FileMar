@@ -78,6 +78,8 @@ echo "Building ..."
 # Public ZIPs use the fat-LTO profile `dist`; commits from before it existed have only `release`.
 profile=release
 grep -q '^\[profile\.dist\]' "$stage/src/Cargo.toml" && profile=dist
+# The export has no .git: the build number of the commit comes in from here (crates/filemar/build.rs).
+export FILEMAR_BUILD="$(git rev-list --count "$commit") ($(git rev-parse --short=7 "$commit"))"
 (cd "$stage/src" && cargo build --profile "$profile" --locked -p filemar)
 exe="$CARGO_TARGET_DIR/$profile/filemar"
 

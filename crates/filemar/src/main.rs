@@ -12,6 +12,9 @@
 // Release builds are GUI programs without a console window; debug builds keep the console for logs.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+/// Build number: commits up to the built one and its short hash, `524 (d78f699)` (empty without git; `build.rs`).
+pub const BUILD: &str = env!("FILEMAR_BUILD");
+
 mod allocator;
 mod anim;
 mod app;

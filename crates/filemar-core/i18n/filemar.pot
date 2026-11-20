@@ -2477,6 +2477,9 @@ msgstr ""
 msgid "prefs.breadcrumbs_folder_menus"
 msgstr ""
 
+msgid "prefs.build"
+msgstr ""
+
 msgid "prefs.cards_disappear_help"
 msgstr ""
 

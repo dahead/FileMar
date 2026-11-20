@@ -1,4 +1,4 @@
-//! About page: name, version with the update (`updates.rs`), platform and renderer.
+//! About page: name, version and build number with the update (`updates.rs`), platform and renderer.
 
 use super::SettingsDialog;
 use super::rows::Rows;
@@ -28,6 +28,9 @@ pub fn rows(r: &mut Rows, s: &Settings, renderer: &str, host: Rc<dyn UpdateHost>
     let platform = Shared::get(cx).platform;
     r.section(t("prefs.version"));
     fact(r, t("prefs.version"), version);
+    if !crate::BUILD.is_empty() {
+        fact(r, t("prefs.build"), crate::BUILD);
+    }
     updates::version_rows(r, s, &host, cx);
     fact(r, t("prefs.platform"), platform.name());
     fact(r, t("prefs.renderer"), renderer);

@@ -90,7 +90,16 @@ try {
         Write-Host 'Building ...' -ForegroundColor Cyan
         # Public ZIPs use the fat-LTO profile `dist`; commits from before it existed have only `release`.
         $buildProfile = if ($cargoToml -match '(?m)^\[profile\.dist\]') { 'dist' } else { 'release' }
-        Invoke-Native cargo build --profile $buildProfile --locked -p filemar
+        # The export has no .git: the build number of the commit comes in from here (crates\filemar\build.rs).
+        $count = (& git -C $root rev-list --count $commit).Trim()
+        $short = (& git -C $root rev-parse --short=7 $commit).Trim()
+        $savedBuild = $env:FILEMAR_BUILD
+        $env:FILEMAR_BUILD = "$count ($short)"
+        try {
+            Invoke-Native cargo build --profile $buildProfile --locked -p filemar
+        } finally {
+            $env:FILEMAR_BUILD = $savedBuild
+        }
     } finally {
         Pop-Location
     }
