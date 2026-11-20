@@ -164,3 +164,9 @@ Each thing to remember is one sentence here, never a Claude memory file and neve
   plain source into `3rdparty/GPUI/maynard/` (its own small workspace with Zed's licenses, used through path
   dependencies and excluded from filemar's workspace) filemar uses the fork only locally and never commits a
   `Cargo.toml` or `Cargo.lock` that points to it.
+- Next for maynard (state of 2026-11-20: its first change, a Vulkan-only start in `gpui_wgpu`, brought the first frame
+  from ~106 ms to ~78 ms and 52 MB less memory) is to turn `gpui_wgpu`'s WGSL shaders (`shaders.wgsl` with
+  `shaders_storage.wgsl`, `shaders_subpixel.wgsl` or `shaders_webgl.wgsl`, joined in `wgpu_renderer.rs` and made into
+  modules in `create_pipelines`) into SPIR-V at build time instead of parsing them with naga at every start (~11 ms
+  on the main thread), and then to copy the 24 crates filemar needs into `3rdparty/GPUI/maynard/` with a
+  `scripts/sync-maynard.sh`, point `Cargo.toml` at them by path and drop the local Cargo patch.
