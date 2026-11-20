@@ -151,7 +151,9 @@ fn window_steps() -> Vec<StepFn<State>> {
         windows(3),
         frames(3),
         act(|s: &mut State, e| {
-            let moved = others(e).iter().any(|w| w.id != s.second && w.tabs == 1 && w.title == "Beta");
+            // The title is the active tab's title: the full path by default ("Tab titles show the full path").
+            let beta = |title: &str| std::path::Path::new(title).file_name().is_some_and(|n| n == "Beta");
+            let moved = others(e).iter().any(|w| w.id != s.second && w.tabs == 1 && beta(&w.title));
             e.check("A tab moved to a new window: there, gone here", moved && strip(e) == "Alpha", summary(e));
             let second = s.second.clone();
             e.close_window(&second);
