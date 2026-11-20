@@ -89,6 +89,8 @@ pub struct BarState {
     pub hovered: Option<u64>,
     /// The pointer is over the tab strip (tabs keep their width after a close until it leaves).
     pub pointer_in: bool,
+    /// The tab the dragged tabs hover over and would be dropped onto ([`drag::onto`]).
+    pub onto: Option<u64>,
     /// A drag just ended on a chip: its click does not toggle the group.
     pub suppress_click: bool,
     /// The tab under a file drag and since when ([`crate::anim::now`]): it is shown after a moment.
@@ -194,7 +196,7 @@ pub fn layout(
         let is_collapsed = gi.is_some_and(|g| tabs.groups[g].collapsed);
         if let (true, Some(g)) = (starts_group, gi) {
             let w = chip_widths[g];
-            units.push(Unit { first_tab: rest, group: Some(g), chip: true, x0: x, x1: x + w });
+            units.push(Unit { first_tab: rest, group: Some(g), chip: true, tab: None, x0: x, x1: x + w });
             items.push(Item { kind: Kind::Chip(g), key: chip_key(&tabs.groups[g].id), unit: units.len() - 1, x, w });
             x += w;
         }
@@ -215,7 +217,7 @@ pub fn layout(
             let hw = if is_collapsed { 0.0 } else { m::PAIR_HANDLE_WIDTH };
             match units.last_mut() {
                 Some(u) if joins_chip_unit => u.x1 = x + hw,
-                _ => units.push(Unit { first_tab: rest, group: gi, chip: false, x0: x, x1: x + hw }),
+                _ => units.push(Unit { first_tab: rest, group: gi, chip: false, tab: None, x0: x, x1: x + hw }),
             }
             let key = pair_key(tab.id);
             items.push(Item { kind: Kind::Pair(left), key, unit: units.len() - 1, x, w: hw });
@@ -226,7 +228,8 @@ pub fn layout(
                 u.x1 = x + w;
             }
         } else {
-            units.push(Unit { first_tab: rest, group: gi, chip: false, x0: x, x1: x + w });
+            let plain = (!tab.pinned).then_some(tab.id);
+            units.push(Unit { first_tab: rest, group: gi, chip: false, tab: plain, x0: x, x1: x + w });
         }
         items.push(Item { kind: Kind::Tab(i), key: tab.id, unit: units.len() - 1, x, w });
         x += w;
@@ -234,11 +237,16 @@ pub fn layout(
     }
     let active = tabs.tabs[tabs.active].id;
     scroll_into_view(&mut tabs.bar.scroll, &mut tabs.bar.scrolled_to, active, &mut items, &mut units, strip);
-    // The gap for dragged tabs.
+    // The gap for dragged tabs; none while they hover over a tab they would be dropped onto (it is highlighted).
+    let mut onto = None;
     if let Some(d) = drag.filter(|d| !d.detached) {
-        let k = drag::insertion(&units, d.probe(strip));
-        open_gap(&mut items, k, d.width);
+        let probe = d.probe(strip);
+        onto = d.group.is_none().then(|| drag::onto(&units, probe)).flatten();
+        if onto.is_none() {
+            open_gap(&mut items, drag::insertion(&units, probe), d.width);
+        }
     }
+    tabs.bar.onto = onto;
     // The gap for tabs from another window hovering here.
     if let Some((x, count)) = tabs.bar.incoming {
         let k = drag::insertion(&units, x);
@@ -369,6 +377,10 @@ fn ghost(tabs: &mut Tabs, strip: Strip) {
 /// The group a single tab dragged in the bar would land in (its color is shown on the ghost before the drop).
 pub fn ghost_target_group(tabs: &Tabs) -> Option<Option<&super::Group>> {
     let drag = tabs.bar.drag.as_ref().filter(|d| d.group.is_none() && !d.detached)?;
+    // Onto a tab: its group (a new group has no color yet).
+    if let Some(target) = tabs.bar.onto {
+        return Some(tabs.position_of(target).and_then(|i| tabs.group_of(i)));
+    }
     let probe = drag.probe(tabs.bar.strip);
     let k = drag::insertion(&tabs.bar.units, probe);
     let group = drag::target_group(tabs, drag.ids[0], drag.ids.len(), &tabs.bar.units, k, probe);

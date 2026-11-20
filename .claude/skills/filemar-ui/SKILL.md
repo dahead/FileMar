@@ -71,7 +71,9 @@ Humans are lazy, impatient and creatures of habit. Design for that.
 - **Closing tabs:** after closing, the remaining tabs keep their width while the pointer stays over the tab bar, so the
   next close button lands under the pointer; they resize when the pointer leaves the tab bar.
 - **Drag & drop:** free drop space left and right of the tabs; while dragging, other tabs slide aside smoothly and an
-  insertion marker shows the target; a tab dropped onto a group's member (anywhere over it) joins that group; drops onto a group, out of a group, into another window and out into a new window
+  insertion marker shows the target; like Firefox, over the middle half of a tab nothing slides aside, the tab is
+  highlighted and a drop there joins its group (or forms a new group with it and asks for the name); near its edges
+  the tabs are reordered; drops onto a group, out of a group, into another window and out into a new window
   are all supported with a clear preview of the result. On release the tab glides into its slot.
 - Middle click closes a tab; double click on free space of the title bar maximizes / restores the window (like
   Explorer); the tab context menu holds all tab commands.

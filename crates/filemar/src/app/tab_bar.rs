@@ -270,6 +270,7 @@ impl Root {
         let look = paint::TabLook {
             active,
             hovered,
+            drop_target: self.tabs.bar.onto == Some(id),
             group: self.tabs.group_of(i).map(|g| crate::tabs::menu::rgb(g.color)),
             separator: !active && !hovered && next_plain,
             loading: tab.is_loading(cx),
@@ -483,7 +484,7 @@ impl Root {
     /// Where dragged tabs would land in the bar (window x of the gap), for the insertion marker.
     fn insertion_marker(&self) -> Option<f32> {
         let bar = &self.tabs.bar;
-        let drag = bar.drag.as_ref().filter(|d| !d.detached)?;
+        let drag = bar.drag.as_ref().filter(|d| !d.detached && bar.onto.is_none())?;
         let k = crate::tabs::drag::insertion(&bar.units, drag.probe(bar.strip));
         let end = bar.units.last().map_or(bar.strip.left, |u| u.x1);
         Some(bar.units.get(k).map_or(end, |u| u.x0))

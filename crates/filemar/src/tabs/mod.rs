@@ -8,6 +8,8 @@
 pub mod bar;
 pub mod drag;
 #[cfg(test)]
+mod drop_onto_tests;
+#[cfg(test)]
 mod empty_group_tests;
 #[cfg(test)]
 mod group_add_tests;

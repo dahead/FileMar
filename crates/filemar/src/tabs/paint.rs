@@ -15,6 +15,8 @@ use gpui::{
 pub struct TabLook {
     pub active: bool,
     pub hovered: bool,
+    /// Dragged tabs hover over it and would be dropped onto it.
+    pub drop_target: bool,
     /// Color of the tab's group.
     pub group: Option<Rgba>,
     /// Draw the separator at the right edge (between two inactive, unhovered tabs).
@@ -64,7 +66,9 @@ pub fn tab(tab: &Tab, look: &TabLook, w: f32, h: f32, p: &Palette, settings: &Se
             .bg(fill)
     };
     let mut body = div().relative().flex_none().w(px(w)).h(px(h)).overflow_hidden();
-    if look.active {
+    if look.drop_target {
+        body = body.child(inner(mix(p.window, p.accent, 0.25)).border_1().border_color(p.accent));
+    } else if look.active {
         // A lighter rounded fill with a thin edge, like Firefox; group membership shows by the chip and the line.
         body = body.child(inner(p.layer).border_1().border_color(p.divider).shadow_sm());
     } else if look.hovered {

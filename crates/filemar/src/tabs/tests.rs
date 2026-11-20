@@ -75,7 +75,7 @@ fn a_group_moved_in_the_bar_stays_together() {
 /// The units of the bar for tabs [a1 a2 a3] (group a) and a plain tab while a3 is dragged: chip (0..20), a1
 /// (20..120), a2 (120..220), plain (220..320).
 fn units_without_a3() -> Vec<super::drag::Unit> {
-    let unit = |first_tab, group, chip, x0: f32, x1| super::drag::Unit { first_tab, group, chip, x0, x1 };
+    let unit = |first_tab, group, chip, x0: f32, x1| super::drag::Unit { first_tab, group, chip, tab: None, x0, x1 };
     vec![
         unit(0, Some(0), true, 0.0, 20.0),
         unit(0, Some(0), false, 20.0, 120.0),

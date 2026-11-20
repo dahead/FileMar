@@ -78,6 +78,8 @@ pub struct Unit {
     pub group: Option<usize>,
     /// A group chip (or a whole group).
     pub chip: bool,
+    /// The one tab of a plain tab unit (not pinned, not a split view): tabs can be dropped onto it.
+    pub tab: Option<u64>,
     pub x0: f32,
     pub x1: f32,
 }
@@ -87,10 +89,22 @@ pub fn insertion(units: &[Unit], center: f32) -> usize {
     units.iter().position(|u| center < (u.x0 + u.x1) / 2.0).unwrap_or(units.len())
 }
 
+/// The tab dragged tabs are dropped onto, like in Firefox: the pointer over the middle half of a plain tab. Near its
+/// edges they go before or after it instead.
+pub fn onto(units: &[Unit], probe: f32) -> Option<u64> {
+    let over = units.iter().find(|u| {
+        let edge = (u.x1 - u.x0) / 4.0;
+        probe >= u.x0 + edge && probe <= u.x1 - edge
+    });
+    over.and_then(|u| u.tab)
+}
+
 /// How a released drag ends.
 pub enum DragEnd {
     /// Dropped in the bar (already applied).
     InBar,
+    /// Dropped onto a tab without a group: both are in this new group (already applied; it gets its name next).
+    NewGroup(String),
     /// Released outside the bar: the tabs move to the window under the pointer, or into a new window.
     Detach { ids: Vec<u64>, pointer: Point<f32> },
     /// Every tab was dragged out: the window joins the one under the pointer.
@@ -113,8 +127,7 @@ impl Tabs {
             }
             return Some(DragEnd::Detach { ids, pointer: drag.pointer });
         }
-        drop_in_bar(self, &drag);
-        Some(DragEnd::InBar)
+        Some(drop_in_bar(self, &drag).map_or(DragEnd::InBar, DragEnd::NewGroup))
     }
 
     /// Tabs from another window hover at window x `x` (`count` tabs): the bar opens a gap there. `None` ends it.
@@ -130,13 +143,15 @@ impl Tabs {
 
 /// Moves the dragged tabs to the gap under the pointer; a single tab or a split view joins or leaves groups by where
 /// it lands. A half dragged alone leaves its split view, unless it is dropped back where it was. Dragged tabs that
-/// closed meanwhile (another window's command) are left out; with none left the drop does nothing.
-fn drop_in_bar(tabs: &mut Tabs, drag: &Drag) {
+/// closed meanwhile (another window's command) are left out; with none left the drop does nothing. Dropped onto a tab
+/// ([`onto`]) they join its group, or form a new group with it (returned).
+fn drop_in_bar(tabs: &mut Tabs, drag: &Drag) -> Option<String> {
     let ids: Vec<u64> = drag.ids.iter().copied().filter(|&id| tabs.position_of(id).is_some()).collect();
-    let Some(&first) = ids.first() else { return };
+    let &first = ids.first()?;
     let active_id = tabs.active_tab().id;
     let units = std::mem::take(&mut tabs.bar.units);
     let probe = drag.probe(tabs.bar.strip);
+    let target = if drag.group.is_none() { onto(&units, probe) } else { None };
     let k = insertion(&units, probe);
     let remaining = tabs.tabs.len().saturating_sub(ids.len());
     let to = units.get(k).map_or(remaining, |u| u.first_tab);
@@ -157,6 +172,11 @@ fn drop_in_bar(tabs: &mut Tabs, drag: &Drag) {
     if let Some(i) = half.and_then(|_| tabs.position_of(first)) {
         tabs.separate(i);
     }
+    if let Some(target) = target {
+        let new_group = drop_onto(tabs, &ids, target);
+        show_dropped(tabs, &ids, active_id);
+        return new_group;
+    }
     tabs.move_tabs(&ids, to);
     if let Some((other, was_left)) = half {
         rejoin_if_back(tabs, first, other, was_left);
@@ -167,13 +187,40 @@ fn drop_in_bar(tabs: &mut Tabs, drag: &Drag) {
         tabs.tabs[i].group = group;
     }
     tabs.normalize();
-    // The dragged tab is shown; of a dragged split view, the half that was focused (else its left half).
-    let shown = if ids.contains(&active_id) { active_id } else { first };
-    if drag.group.is_none()
-        && let Some(i) = tabs.position_of(shown)
-    {
+    if drag.group.is_none() {
+        show_dropped(tabs, &ids, active_id);
+    }
+    None
+}
+
+/// The dragged tab is shown; of a dragged split view, the half that was focused (else its left half).
+fn show_dropped(tabs: &mut Tabs, ids: &[u64], active_id: u64) {
+    let shown = if ids.contains(&active_id) { active_id } else { ids[0] };
+    if let Some(i) = tabs.position_of(shown) {
         tabs.activate(i);
     }
+}
+
+/// Tabs `ids` dropped onto tab `target` land right behind it in its group; a target without a group gets a new one
+/// with them (returned).
+fn drop_onto(tabs: &mut Tabs, ids: &[u64], target: u64) -> Option<String> {
+    let mut rest = tabs.tabs.iter().filter(|t| !ids.contains(&t.id));
+    let behind = rest.position(|t| t.id == target)? + 1;
+    tabs.move_tabs(ids, behind);
+    let at = tabs.position_of(target)?;
+    let (group, new) = match tabs.tabs[at].group.clone() {
+        Some(group) => (group, false),
+        None => (tabs.push_group(), true),
+    };
+    for &id in ids.iter().chain([target].iter()) {
+        if let Some(i) = tabs.position_of(id) {
+            tabs.tabs[i].pinned = false;
+            tabs.tabs[i].group = Some(group.clone());
+        }
+    }
+    tabs.normalize();
+    tabs.changed = true;
+    new.then_some(group)
 }
 
 /// A half dropped back beside its other half, on the same side: the split view stays.

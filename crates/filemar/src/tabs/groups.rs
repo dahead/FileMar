@@ -69,7 +69,7 @@ impl Tabs {
     }
 
     /// A new unnamed group in the next free color (no tabs yet, not placed yet).
-    fn push_group(&mut self) -> String {
+    pub(super) fn push_group(&mut self) -> String {
         let used: Vec<Rgb> = self.groups.iter().map(|g| g.color).collect();
         let color = next_group_color(&used, self.tabs.len());
         let id = filemar_core::ids::new_id();

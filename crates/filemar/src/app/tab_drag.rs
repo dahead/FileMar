@@ -101,6 +101,10 @@ impl Root {
         self.tabs.bar.suppress_click = true;
         match end {
             DragEnd::InBar => self.activate_tab(self.tabs.active, window, cx),
+            DragEnd::NewGroup(group) => {
+                self.activate_tab(self.tabs.active, window, cx);
+                self.bar_action(BarAction::NameGroup { group, new: true }, window, cx);
+            }
             DragEnd::Detach { ids, pointer } => self.bar_action(BarAction::Detach { ids, pointer }, window, cx),
             DragEnd::MergeWindow(pointer) => self.bar_action(BarAction::MergeWindow(pointer), window, cx),
         }
@@ -144,7 +148,8 @@ impl Root {
         // A single tab in the bar shows the group it would land in, so joining or leaving a group is visible before
         // the drop; group members and detached tabs keep their own group.
         let target = bar::ghost_target_group(&self.tabs).map(|g| g.map(|g| rgb(g.color)));
-        let mut layer = div().absolute().inset_0().opacity(if drag.detached { 0.75 } else { 1.0 });
+        let mut layer =
+            div().absolute().inset_0().opacity(if drag.detached || bar.onto.is_some() { 0.75 } else { 1.0 });
         let left = bar.ghost.first().map_or(0.0, |g| g.x);
         let mut right = left;
         let mut line = None;
@@ -181,6 +186,7 @@ impl Root {
                     let look = paint::TabLook {
                         active: i == self.tabs.active,
                         hovered: false,
+                        drop_target: false,
                         group,
                         separator: false,
                         loading: false,
