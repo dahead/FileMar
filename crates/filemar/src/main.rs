@@ -130,7 +130,15 @@ fn main() {
         remote_files::start(cx);
         filemar_platform::failure::on_failure(notice::error);
         if let Some(problem) = settings_problem(&settings_report) {
-            cx.update_global::<shared::Shared, _>(|s, _| s.settings_notice = Some(problem));
+            cx.update_global::<shared::Shared, _>(|s, _| {
+                s.settings_notice = Some(problem);
+                // Values left out are saved away at once (the file as it was stays as `settings.bad`), so the
+                // next start reads a clean file instead of reporting them again. An unreadable file is left for the
+                // user to repair: saving would replace it with the defaults.
+                if !settings_report.unreadable {
+                    s.save_settings();
+                }
+            });
         }
         runner::start(runner::Startup { instance, windows, visible, target }, cx);
         list::prefetch::clear();
