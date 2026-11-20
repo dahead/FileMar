@@ -57,6 +57,9 @@ pub struct Tab {
     pub list: Option<Entity<FileList>>,
     /// The jobs view, in place of the list while the tab shows `::Jobs`.
     pub jobs: Option<Entity<crate::jobs::JobsView>>,
+    /// The result of a compare view moved here from another window, held while the tab lives: its list is made
+    /// only when the tab is first shown, and the result may have no other holder by then.
+    pub compared: Option<crate::compared::SharedResult>,
     /// The other half of the split view this tab is in (its id; [`split`]).
     pub split: Option<u64>,
     /// Share of the split view's width the left half takes (kept on the left half).
@@ -80,6 +83,7 @@ impl Tab {
             pinned: false,
             list: None,
             jobs: None,
+            compared: None,
             split: None,
             split_ratio: filemar_core::session::SPLIT_RATIO,
             pending_select: None,

@@ -234,7 +234,27 @@ fn swap_rollback_and_cleanup() {
     rollback(&target, &new_exe).expect("rollback");
     assert_eq!(fs::read(&target).expect("read"), b"old");
     swap(&target, &new_exe).expect("swap");
-    assert!(cleanup(&target));
+    assert!(cleanup(&target, Leftovers::All));
     assert!(!sibling(&target, ".old").exists());
     assert_eq!(fs::read(&target).expect("read"), b"new");
+}
+
+#[test]
+fn cleanup_of_one_process_keeps_the_files_of_the_others() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let target = dir.path().join("filemar");
+    for path in [sibling(&target, ".old"), new_program(&target, 7), download_file(&target, 7), new_program(&target, 8)]
+    {
+        fs::write(path, b"x").expect("write");
+    }
+    fs::write(started_marker(&target), b"").expect("write");
+    assert!(cleanup(&target, Leftovers::Of(7)));
+    assert!(!sibling(&target, ".old").exists());
+    assert!(!new_program(&target, 7).exists() && !download_file(&target, 7).exists());
+    assert!(new_program(&target, 8).exists());
+    assert!(started_marker(&target).exists());
+    fs::write(dir.path().join("filemar.new-x"), b"x").expect("write");
+    assert!(cleanup(&target, Leftovers::All));
+    assert!(!new_program(&target, 8).exists());
+    assert!(dir.path().join("filemar.new-x").exists());
 }

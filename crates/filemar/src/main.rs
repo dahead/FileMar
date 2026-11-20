@@ -90,10 +90,13 @@ fn main() {
     // Single instance off: a process started while another one runs is not part of the session, except the
     // restart of the process that owned it.
     let replaced = launch::replaced(&command_line, &config_dir);
-    let separate = instance.is_none()
-        && bench.is_none()
-        && !matches!(replaced, launch::Replaced::Owner)
-        && launch::another_process_runs(&config_dir);
+    let others_run = instance.is_none() && bench.is_none() && launch::another_process_runs(&config_dir);
+    let separate = others_run && !matches!(replaced, launch::Replaced::Owner);
+    // Leftovers of an update: all when alone, else only those of the process this one replaced.
+    let leftovers = match (others_run, command_line.args.from_pid().filter(|_| command_line.restart())) {
+        (false, _) => Some(filemar_core::update::Leftovers::All),
+        (true, pid) => pid.map(filemar_core::update::Leftovers::Of),
+    };
     let mut session = if separate { Session::default() } else { Session::load(&config_dir) };
     // A restarted process that did not own the session brings back its own windows.
     if let launch::Replaced::Windows(windows) = replaced {
@@ -123,7 +126,7 @@ fn main() {
         }
         if bench.is_none() {
             // Update checks start 20 s after the start and wake every window when their state changes.
-            cx.global::<shared::Shared>().update.start(Box::new(move || repaint()));
+            cx.global::<shared::Shared>().update.start(Box::new(move || repaint()), leftovers);
         }
         theme::load_system_accent(platform, cx);
         theme::set_ui_font(font.clone());

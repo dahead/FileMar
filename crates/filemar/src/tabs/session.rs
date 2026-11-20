@@ -14,6 +14,7 @@ pub fn tab_state(tab: &Tab) -> TabState {
         history: tab.history.clone(),
         split: false,
         split_ratio: tab.split_ratio,
+        compare_here: filemar_core::virtual_folder::compare_job(&tab.path).is_some(),
         ..tab.saved.clone()
     }
 }
@@ -44,10 +45,16 @@ pub fn tabs_from_states(states: Vec<TabState>, active: usize) -> (Vec<Tab>, usiz
     for tab in &mut tabs {
         tab.saved.split = false;
     }
-    // A compare view is not restored: its result lived in memory with its job.
-    let empty = |t: &Tab| {
-        t.path.to_string_lossy().trim().is_empty() || filemar_core::virtual_folder::compare_job(&t.path).is_some()
-    };
+    // A compare view is kept only on a move within this process while its result lives (in memory with its job, or
+    // held by the moving bundle); one read from disk or from another process is dropped.
+    use filemar_core::virtual_folder::compare_job;
+    for tab in &mut tabs {
+        if let Some(id) = compare_job(&tab.path).filter(|_| tab.saved.compare_here) {
+            tab.compared = crate::compared::get(id);
+        }
+    }
+    let gone_result = |t: &Tab| compare_job(&t.path).is_some() && t.compared.is_none();
+    let empty = |t: &Tab| t.path.to_string_lossy().trim().is_empty() || gone_result(t);
     let active = active.min(tabs.len().saturating_sub(1));
     let kept_before = tabs.iter().take(active).filter(|t| !empty(t)).count();
     let dropped: Vec<u64> = tabs.iter().filter(|t| empty(t)).map(|t| t.id).collect();
@@ -71,12 +78,20 @@ pub fn tab_from_state(state: TabState) -> Tab {
         pinned: state.pinned,
         list: None,
         jobs: None,
+        compared: None,
         split: None,
         split_ratio: if state.split_ratio > 0.0 { state.split_ratio } else { filemar_core::session::SPLIT_RATIO },
         pending_select: None,
         saved: TabState { history: Default::default(), ..state },
         terms: Default::default(),
     }
+}
+
+/// The results of the compare views among `tabs`: the bundle holds them while the tabs move (the views that held
+/// them go with the tabs they leave).
+fn compare_results(tabs: &[TabState]) -> Vec<crate::compared::SharedResult> {
+    let job = |t: &TabState| filemar_core::virtual_folder::compare_job(std::path::Path::new(&t.path));
+    tabs.iter().filter_map(job).filter_map(crate::compared::get).collect()
 }
 
 impl Tabs {
@@ -88,8 +103,10 @@ impl Tabs {
 
     /// All tabs as a bundle (session saving, a window merging into another one).
     pub fn bundle(&self) -> TabBundle {
+        let tabs = tab_states(&self.tabs);
         TabBundle {
-            tabs: tab_states(&self.tabs),
+            results: compare_results(&tabs),
+            tabs,
             groups: self.groups.iter().map(TabGroup::from).collect(),
             active: self.active,
         }
@@ -116,7 +133,7 @@ impl Tabs {
                 tab.group_id = None;
             }
         }
-        TabBundle { tabs, groups, active: 0 }
+        TabBundle { results: compare_results(&tabs), tabs, groups, active: 0 }
     }
 
     /// Inserts the tabs of `bundle` at `at` and shows the bundle's active one (a loaded tab session shows the tab
@@ -170,6 +187,20 @@ mod tests {
         assert_eq!(tabs[active].path, PathBuf::from("/b"));
         let (tabs, active) = tabs_from_states(vec![state("/a"), state("")], 1);
         assert_eq!(tabs[active].path, PathBuf::from("/a"));
+    }
+
+    #[test]
+    fn a_compare_view_is_kept_only_from_this_process_while_its_result_lives() {
+        let result: crate::compared::SharedResult = Default::default();
+        crate::compared::register(u64::MAX - 1, &result);
+        let view = filemar_core::virtual_folder::compare_path(u64::MAX - 1).to_string_lossy().into_owned();
+        let here = TabState { compare_here: true, ..state(&view) };
+        let (tabs, _) = tabs_from_states(vec![state("/a"), state(&view), here.clone()], 0);
+        assert_eq!(paths(&tabs), ["/a", view.as_str()]);
+        assert!(tabs[1].compared.is_some());
+        drop((tabs, result));
+        let (tabs, _) = tabs_from_states(vec![state("/a"), here], 0);
+        assert_eq!(paths(&tabs), ["/a"]);
     }
 
     #[test]

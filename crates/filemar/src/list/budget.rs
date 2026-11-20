@@ -153,10 +153,12 @@ impl FileList {
         true
     }
 
-    /// Navigating away from an unloaded list: there is nothing to cache.
-    pub(super) fn forget_unloaded(&mut self) {
-        if self.unloaded.take().is_some() {
+    /// Navigating away from an unloaded list: there is nothing to cache. Returns whether the list was unloaded.
+    pub(super) fn forget_unloaded(&mut self) -> bool {
+        let unloaded = self.unloaded.take().is_some();
+        if unloaded {
             self.stale = false;
         }
+        unloaded
     }
 }

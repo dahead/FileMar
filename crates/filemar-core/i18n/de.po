@@ -3833,6 +3833,9 @@ msgstr "Neu starten zum Aktualisieren"
 msgid "update.show_update_settings"
 msgstr "Das Update in den Einstellungen zeigen"
 
+msgid "update.source_still_not_answering"
+msgstr "antwortet seit einer früheren Prüfung noch nicht; übersprungen"
+
 msgid "update.update_available"
 msgstr "Update auf {} verfügbar"
 

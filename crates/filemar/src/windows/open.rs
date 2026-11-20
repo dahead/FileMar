@@ -58,10 +58,13 @@ fn window_bounds(g: &WindowGeometry, cx: &App) -> WindowBounds {
 
 /// Opens a window with `bundle`'s tabs, sized like window `near` and placed below-right of it, or at screen
 /// position `at`.
-pub fn open_bundle(bundle: TabBundle, near: Option<&str>, at: Option<Point<Pixels>>, cx: &mut App) {
+pub fn open_bundle(mut bundle: TabBundle, near: Option<&str>, at: Option<Point<Pixels>>, cx: &mut App) {
     let windows = Windows::get(cx);
     let near = near.and_then(|id| windows.list.iter().find(|w| w.id == id).map(|w| w.bounds));
+    // The compare views' results stay held until the new window's tabs have taken them.
+    let results = std::mem::take(&mut bundle.results);
     open_window(near_session(bundle, near, at, windows.positions_known), cx);
+    drop(results);
 }
 
 /// A new window's session with `bundle`'s tabs, sized like a window with bounds `near` and placed below-right of

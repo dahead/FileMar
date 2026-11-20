@@ -19,13 +19,16 @@ pub struct TabBundle {
     pub tabs: Vec<TabState>,
     pub groups: Vec<TabGroup>,
     pub active: usize,
+    /// The results of its compare views, held on the way (never sent to another process: they stay there).
+    #[serde(skip)]
+    pub results: Vec<crate::compared::SharedResult>,
 }
 
 impl TabBundle {
     /// One tab showing `path`.
     pub fn single(path: &std::path::Path) -> TabBundle {
         let tab = TabState { path: path.to_string_lossy().into_owned(), ..Default::default() };
-        TabBundle { tabs: vec![tab], groups: Vec::new(), active: 0 }
+        TabBundle { tabs: vec![tab], groups: Vec::new(), active: 0, results: Vec::new() }
     }
 }
 

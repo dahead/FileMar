@@ -46,7 +46,7 @@ impl Root {
                 for tab in &mut tabs {
                     tab.terminals.iter_mut().for_each(|t| t.live = 0);
                 }
-                let bundle = TabBundle { tabs, groups, active };
+                let bundle = TabBundle { tabs, groups, active, results: Vec::new() };
                 match mode {
                     OpenMode::NewWindow => {
                         let id = self.id.clone();

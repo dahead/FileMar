@@ -1,5 +1,5 @@
-//! Downloading an update next to the program (`<program>.download`, so the final rename stays on one file
-//! system), checking it against the manifest and taking the new program out (`<program>.new`).
+//! Downloading an update next to the program (`<program>.download-<pid>`, so the final rename stays on one file
+//! system), checking it against the manifest and taking the new program out (`<program>.new-<pid>`).
 
 use super::fetch::Limited;
 use super::{Inner, Phase};
@@ -19,8 +19,8 @@ const PROGRESS_INTERVAL: Duration = Duration::from_millis(100);
 pub fn run(inner: &Inner, id: u64, release: Release, inst: Installation, control: Control) {
     // A cancelled download may still be running: wait until it has stopped and cleaned up its files.
     let _files = inner.files.lock().unwrap_or_else(|e| e.into_inner());
-    let download = update::sibling(&inst.exe, ".download");
-    let new_exe = update::sibling(&inst.exe, ".new");
+    let pid = std::process::id();
+    let (download, new_exe) = (update::download_file(&inst.exe, pid), update::new_program(&inst.exe, pid));
     let result = fetch(inner, id, &release, &download, &control)
         .and_then(|()| update::prepare(&download, inst.kind, &release.package, &new_exe, &control));
     let _ = std::fs::remove_file(&download);

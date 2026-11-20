@@ -94,6 +94,11 @@ Still open from phases 0–30:
   reader (it gives no hard link ids, so names of one file found by a walk compare as duplicates there), hard links
   on NTFS and the recycle bin round trip of undo. A hard link to a file on another drive or on FAT / exFAT fails
   per file.
+- Low review findings fixed on 2026-11-20 (7z cancel, update marker and leftovers per process, update sources that
+  hang, a closed window's cards and undo entries, quitting with held jobs and no window, the Wayland clipboard
+  deadline, a tab drag's hover gap in another process, compare tabs moved to another window, unloaded lists not
+  stashed): checked on Linux with unit tests and the headless self-test; the Windows update round trip (marker,
+  `.old` locked) is not tested yet (test VM unreachable).
 - Job queue: drives are told apart by their mount points, so two partitions of one disk
   count as two drives (their jobs run side by side).
 - Known gaps: no drag out on X11 (GPUI's X11 backend has no drag source; user decision 2026-11-18: not planned for
@@ -295,14 +300,10 @@ automatic Linux builds and the line-limit test.
 
 - [ ] Errors, bugs and memory leaks, the rest of the review of 2026-11-19 (every high and medium finding is fixed; the
   self-test runs in rounds with `FILEMAR_BENCH_ROUNDS=<n>` and checks that own memory and the number of file lists stay
-  flat). Open are 16 low findings, edge cases each: case-only renames on case-insensitive servers, a 7z extract that
-  decodes on after cancel, the Windows update marker race, quick look of server files on Windows, a list unloaded for
-  the memory budget stashed empty, a closed window's tasks and undo entries, `exit_when_done` with
-  held jobs, same-named virtual files of one Windows drop, the Wayland clipboard read without a time limit, the server
-  preview cache never trimmed, `known_hosts` read errors shown as an unknown host key, a remembered server's connect
-  navigating whatever tab is active, a tab drag's hover gap left in another process, update files of another running
-  process deleted at start, update source threads abandoned on a dead share, and compare tabs dropped when dragged to
-  another window.
+  flat). Open are 6 low findings, edge cases each: case-only renames on case-insensitive servers, quick look of server
+  files on Windows, same-named virtual files of one Windows drop, the server preview cache never trimmed,
+  `known_hosts` read errors shown as an unknown host key, and a remembered server's connect navigating whatever tab
+  is active.
 - [ ] Blu-ray / DVD: optical drives (`LocationKind::OpticalDrive`, navigation pane and This PC) get a disc icon and
   "Play with mpv" / "Play with VLC" in their context menu, which starts the program on the drive
   (`mpv bd:// --bluray-device=<drive>`, `vlc bluray:///<drive>`; video DVDs via `dvd://`); only installed players are

@@ -74,7 +74,8 @@ fn cancel_and_quit(cx: &mut App) {
     .detach();
 }
 
-/// Quits as soon as no file operation runs any more.
+/// Quits as soon as no file operation runs any more. An operation that waits for the user (paused, held, a conflict)
+/// never ends on its own: without any window (the last one went to another process) one opens with its card.
 pub(super) fn exit_when_done(cx: &mut App) {
     let Some(runner) = cx.try_global::<Runner>().is_some().then(|| cx.global_mut::<Runner>()) else {
         return quit(cx);
@@ -84,15 +85,31 @@ pub(super) fn exit_when_done(cx: &mut App) {
     }
     cx.spawn(async move |cx| {
         loop {
-            let done = cx.update(|cx| crate::ops::Operations::get(cx).active_count() == 0);
+            let (done, stalled) = cx.update(|cx| {
+                let ops = crate::ops::Operations::get(cx);
+                (ops.active_count() == 0, ops.stalled())
+            });
             if done {
                 cx.update(quit);
                 return;
+            }
+            if stalled {
+                cx.update(ask_in_window);
             }
             cx.background_executor().timer(EXIT_POLL).await;
         }
     })
     .detach();
+}
+
+/// No window is left to decide about operations that wait for the user: a window opens with their cards.
+fn ask_in_window(cx: &mut App) {
+    let hidden = Runner::try_get(cx).is_some_and(|r| !r.hidden.is_empty());
+    if !cx.windows().is_empty() || hidden {
+        return;
+    }
+    windows::open_bundle(super::outside::home_bundle(), None, None, cx);
+    cx.defer(|cx| cx.update_global::<crate::ops::Operations, _>(|ops, _| ops.want_stalled_cards()));
 }
 
 /// Quits the process; the session is written by [`exiting`].
@@ -237,8 +254,9 @@ fn await_start(mut child: std::process::Child, exe: PathBuf, new_exe: PathBuf, c
         };
         if failure.is_some() {
             let _ = update::rollback(&exe, &new_exe);
-            let _ = std::fs::remove_file(&marker);
         }
+        // Removed here, never by the new program: its cleanup could take it away before this loop sees it.
+        let _ = std::fs::remove_file(&marker);
         let _ = tx.send(failure);
     });
     cx.spawn(async move |cx| {

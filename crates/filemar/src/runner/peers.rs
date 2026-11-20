@@ -163,6 +163,22 @@ impl Peers {
     }
 }
 
+/// The process a job sends a hover to.
+fn hover_pid(job: &Job) -> Option<u32> {
+    match job {
+        Job::Send { pid, request: PeerRequest::Hover { .. } } => Some(*pid),
+        _ => None,
+    }
+}
+
+/// A hover is outdated by a later hover to the same process only: the process the drag left must still get its
+/// `Hover { at: None }`, or its gap stays open.
+fn latest_hovers(jobs: Vec<Job>) -> Vec<Job> {
+    let pids: Vec<Option<u32>> = jobs.iter().map(hover_pid).collect();
+    let outdated = |i: usize| pids[i].is_some_and(|pid| pids[i + 1..].contains(&Some(pid)));
+    jobs.into_iter().enumerate().filter(|(i, _)| !outdated(*i)).map(|(_, j)| j).collect()
+}
+
 fn work(dir: PathBuf, rx: Receiver<Job>, inbox: Inbox) {
     let ask = |pid: u32, request: &PeerRequest| -> Option<PeerAnswer> {
         let message = serde_json::to_vec(request).ok()?;
@@ -178,15 +194,8 @@ fn work(dir: PathBuf, rx: Receiver<Job>, inbox: Inbox) {
         let _ = inbox.unbounded_send(Inbound::Peer(e));
     };
     while let Ok(first) = rx.recv() {
-        let mut jobs: Vec<Job> = std::iter::once(first).chain(rx.try_iter()).collect();
-        // A hover is outdated by any later hover.
-        let is_hover = |j: &Job| matches!(j, Job::Send { request: PeerRequest::Hover { .. }, .. });
-        let last_hover = jobs.iter().rposition(is_hover);
-        let mut index = 0;
-        jobs.retain(|j| {
-            index += 1;
-            !is_hover(j) || Some(index - 1) == last_hover
-        });
+        let jobs: Vec<Job> = std::iter::once(first).chain(rx.try_iter()).collect();
+        let jobs = latest_hovers(jobs);
         for job in jobs {
             match job {
                 Job::Refresh => {
@@ -220,5 +229,33 @@ fn work(dir: PathBuf, rx: Receiver<Job>, inbox: Inbox) {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn hover(pid: u32, at: Option<(f32, f32)>) -> Job {
+        Job::Send { pid, request: PeerRequest::Hover { at, count: 1 } }
+    }
+
+    #[test]
+    fn latest_hovers_keeps_the_leave_of_the_process_the_drag_left() {
+        let jobs = vec![
+            hover(1, Some((1.0, 1.0))),
+            hover(1, None),
+            Job::Refresh,
+            hover(2, Some((2.0, 2.0))),
+            hover(2, Some((3.0, 3.0))),
+        ];
+        let kept: Vec<(Option<u32>, bool)> = latest_hovers(jobs)
+            .iter()
+            .map(|j| match j {
+                Job::Send { pid, request: PeerRequest::Hover { at, .. } } => (Some(*pid), at.is_some()),
+                _ => (None, false),
+            })
+            .collect();
+        assert_eq!(kept, vec![(Some(1), false), (None, false), (Some(2), true)]);
     }
 }

@@ -135,8 +135,12 @@ pub struct Root {
 impl Root {
     pub fn new(session: WindowSession, font: Option<String>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let chrome = chrome::Chrome::new(&session, cx);
-        let bundle =
-            crate::windows::TabBundle { tabs: session.tabs, groups: session.groups, active: session.active_tab };
+        let bundle = crate::windows::TabBundle {
+            tabs: session.tabs,
+            groups: session.groups,
+            active: session.active_tab,
+            ..Default::default()
+        };
         let find = Self::new_find(window, cx);
         let mut root = Root {
             id: if session.id.is_empty() { filemar_core::ids::new_id() } else { session.id },
@@ -172,7 +176,7 @@ impl Root {
             if id == own
                 && let Some(root) = weak.upgrade()
             {
-                root.update(cx, |root, _| root.window_closed());
+                root.update(cx, |root, cx| root.window_closed(cx));
             }
         }));
         root
@@ -180,10 +184,13 @@ impl Root {
 
     /// The window is gone. Menu entries, the palette and dialogs hold this root in their closures while it holds
     /// them: dropped here, or a window closed with a menu open would never be freed (nor its shells end).
-    fn window_closed(&mut self) {
+    /// Its operations' cards and undo entries go too (`Operations::window_closed`).
+    fn window_closed(&mut self, cx: &mut Context<Self>) {
         (self.menu, self.tool_menu, self.palette, self.menu_bar.menu) = (None, None, None, None);
         self.dialogs.clear();
         self.closed = None;
+        let id = self.id.clone();
+        cx.update_global::<crate::ops::Operations, _>(|ops, _| ops.window_closed(&id));
     }
 
     /// Creates the file lists of the active tab and its other half when they are shown for the first time

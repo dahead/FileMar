@@ -77,19 +77,22 @@ pub(super) fn extract_jobs(
 
 /// Extracts a whole 7z archive into `root` (an existing, canonical folder).
 pub(super) fn extract_7z(archive: &Path, root: &Path, overwrite: bool, meter: Meter) -> io::Result<ExtractResult> {
+    use sevenz_rust2::EntryDecision::{Continue, Stop};
     let mut reader = sevenz_rust2::ArchiveReader::new(fs::File::open(archive)?, sevenz_rust2::Password::empty())
         .map_err(io::Error::other)?;
     let mut result = ExtractResult::default();
     let mut on_disk = DiskLinks::new(root);
-    let outcome = reader.for_each_entries(|entry, data| {
+    // `Stop`, not `Ok(false)` of `for_each_entries`: that only skips the block, so every remaining block would still
+    // be set up (dictionary and all) after a cancel.
+    let outcome = reader.for_each_entries_with_decision(|entry, data| {
         if meter.control.checkpoint().is_err() {
             result.cancelled = true;
-            return Ok(false);
+            return Ok(Stop);
         }
         let path = normalize(entry.name());
         let Some(dest) = safe_join(root, &path).filter(|dest| !path.is_empty() && !on_disk.below(dest)) else {
             result.skipped.push(path);
-            return Ok(true);
+            return Ok(Continue);
         };
         let top = root.join(path.split('/').next().unwrap_or(&path));
         if !result.created.contains(&top) && top.symlink_metadata().is_err() {
@@ -99,7 +102,7 @@ pub(super) fn extract_7z(archive: &Path, root: &Path, overwrite: bool, meter: Me
             if let Err(e) = fs::create_dir_all(&dest) {
                 result.errors.push((path, e.to_string()));
             }
-            return Ok(true);
+            return Ok(Continue);
         }
         let modified = nt_to_unix(entry.last_modified_date().into());
         let job = Job { index: 0, dest, path, modified, executable: false };
@@ -108,7 +111,7 @@ pub(super) fn extract_7z(archive: &Path, root: &Path, overwrite: bool, meter: Me
             // The entry's data must still be read for the next one (solid blocks).
             io::copy(data, &mut io::sink())?;
         }
-        Ok(result.record(job.path, written, meter))
+        Ok(if result.record(job.path, written, meter) { Continue } else { Stop })
     });
     if let Err(e) = outcome
         && !result.cancelled

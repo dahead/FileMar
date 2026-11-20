@@ -140,17 +140,63 @@ pub fn confirm_start() {
     let _ = File::create(marker);
 }
 
-/// Removes leftovers of an update next to `target` (`.old`, `.new`, `.download`, `.started`). False if one is still
-/// there (Windows releases the old program file only shortly after its process ended).
-pub fn cleanup(target: &Path) -> bool {
-    let mut clean = true;
-    for suffix in [".old", ".new", ".download", ".started"] {
-        let path = sibling(target, suffix);
-        match fs::remove_file(&path) {
-            Ok(()) => {}
-            Err(e) if e.kind() == io::ErrorKind::NotFound => {}
-            Err(_) => clean = false,
+/// The file process `pid` downloads an update into, next to `target` (`<target>.download-<pid>`, so the final rename
+/// stays on one file system). Per process: filemar processes started from one program never share one.
+pub fn download_file(target: &Path, pid: u32) -> PathBuf {
+    sibling(target, &format!("{DOWNLOAD}{pid}"))
+}
+
+/// The new program process `pid` takes out of a downloaded update (`<target>.new-<pid>`); per process like
+/// [`download_file`].
+pub fn new_program(target: &Path, pid: u32) -> PathBuf {
+    sibling(target, &format!("{NEW}{pid}"))
+}
+
+const DOWNLOAD: &str = ".download-";
+const NEW: &str = ".new-";
+
+/// Which leftovers of an update a starting process removes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Leftovers {
+    /// No other filemar process runs: `.old` and the downloads and new programs of every process.
+    All,
+    /// Others run and this process replaced process `pid` (a restart, maybe for an update): `.old` and that
+    /// process's files. The files of the others are theirs.
+    Of(u32),
+}
+
+/// Removes leftovers of an update next to `target`. False if one is still there (Windows releases the old program
+/// file only shortly after its process ended). The `.started` marker is not touched: the old process removes it
+/// once it has seen it.
+pub fn cleanup(target: &Path, which: Leftovers) -> bool {
+    let mut clean = remove(&sibling(target, ".old"));
+    match which {
+        Leftovers::Of(pid) => {
+            clean &= remove(&download_file(target, pid));
+            clean &= remove(&new_program(target, pid));
+        }
+        Leftovers::All => {
+            let (Some(folder), Some(name)) = (target.parent(), target.file_name().and_then(|n| n.to_str())) else {
+                return clean;
+            };
+            let Ok(entries) = fs::read_dir(folder) else { return clean };
+            for entry in entries.flatten() {
+                let file = entry.file_name();
+                let Some(rest) = file.to_str().and_then(|f| f.strip_prefix(name)) else { continue };
+                let pid = rest.strip_prefix(DOWNLOAD).or_else(|| rest.strip_prefix(NEW));
+                if pid.is_some_and(|pid| !pid.is_empty() && pid.bytes().all(|b| b.is_ascii_digit())) {
+                    clean &= remove(&entry.path());
+                }
+            }
         }
     }
     clean
+}
+
+/// Removes `path`; true when it is gone (also when it never was there).
+fn remove(path: &Path) -> bool {
+    match fs::remove_file(path) {
+        Ok(()) => true,
+        Err(e) => e.kind() == io::ErrorKind::NotFound,
+    }
 }

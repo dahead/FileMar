@@ -70,7 +70,7 @@ struct Inner {
     config: Mutex<Config>,
     trigger: Condvar,
     waker: OnceLock<Waker>,
-    /// Held by a download worker for its whole run: the `.download` and `.new` files next to the program belong to
+    /// Held by a download worker for its whole run: this process's `.download-<pid>` and `.new-<pid>` files belong to
     /// one worker at a time (a cancelled one still running would otherwise break or remove the next one's files).
     files: Mutex<()>,
 }
@@ -122,16 +122,17 @@ impl Updater {
         updater
     }
 
-    /// Starts the checking thread and removes leftovers of an earlier update (once, by the runner).
-    pub fn start(&self, waker: Waker) {
+    /// Starts the checking thread and removes leftovers of an earlier update (once, by the runner); `leftovers`
+    /// `None` while other filemar processes run and this one replaced none of them (their files are theirs).
+    pub fn start(&self, waker: Waker, leftovers: Option<update::Leftovers>) {
         if self.inner.waker.set(waker).is_err() {
             return;
         }
-        if let Some(inst) = self.inner.installation.clone() {
+        if let (Some(inst), Some(leftovers)) = (self.inner.installation.clone(), leftovers) {
             let _ = std::thread::Builder::new().name("update-cleanup".into()).spawn(move || {
                 // Right after an update the old program may still be locked for a moment (Windows).
                 for _ in 0..20 {
-                    if update::cleanup(&inst.exe) {
+                    if update::cleanup(&inst.exe, leftovers) {
                         break;
                     }
                     std::thread::sleep(Duration::from_millis(250));

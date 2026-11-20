@@ -75,6 +75,10 @@ pub struct TabState {
     pub split: bool,
     /// Share of the split view's width the left half takes (saved with the left half).
     pub split_ratio: f32,
+    /// A compare view made in this process (its result may still be in memory). Never saved nor sent to another
+    /// process: there job ids start again and name other results, so a compare view read back is dropped.
+    #[serde(skip)]
+    pub compare_here: bool,
 }
 
 /// The two halves of a new split view are equally wide.
@@ -96,6 +100,7 @@ impl Default for TabState {
             terminals_hidden: false,
             split: false,
             split_ratio: SPLIT_RATIO,
+            compare_here: false,
         }
     }
 }

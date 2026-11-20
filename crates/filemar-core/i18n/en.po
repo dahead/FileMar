@@ -3833,6 +3833,9 @@ msgstr "Restart to update"
 msgid "update.show_update_settings"
 msgstr "Show the update in the settings"
 
+msgid "update.source_still_not_answering"
+msgstr "still not answering since an earlier check; skipped"
+
 msgid "update.update_available"
 msgstr "Update to {} available"
 

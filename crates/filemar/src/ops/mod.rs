@@ -264,7 +264,10 @@ impl Operations {
                     self.changed.drain(..self.changed.len() - MAX_CHANGED);
                 }
                 self.moved.extend(outcome.moved.iter().cloned());
-                if let Some(entry) = task.undo.take() {
+                // An operation whose window closed (no origin) keeps no undo entry: no window would take it.
+                if let Some(entry) = task.undo.take()
+                    && !task.origin.is_empty()
+                {
                     self.undo.push((task.origin.clone(), entry, task.id));
                 }
                 continue;

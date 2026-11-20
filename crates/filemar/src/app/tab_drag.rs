@@ -124,7 +124,10 @@ impl Root {
         true
     }
 
+    /// A tab drag ended (dropped, cancelled, taken): no window shows its gap any more, also not one of another
+    /// process (a drop on that one already told it).
     pub(super) fn clear_hover_target(&mut self, cx: &mut Context<Self>) {
+        crate::runner::hover_peer(None, 0, cx);
         if let Some(old) = self.chrome.hover_target.take() {
             cx.defer(move |cx| {
                 let _ = old.update(cx, |root, _, cx| root.tab_hover(None, cx));

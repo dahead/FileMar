@@ -84,6 +84,41 @@ impl Operations {
         running
     }
 
+    /// Whether an operation waits for the user (paused, held, a conflict to decide): it never ends on its own.
+    pub fn stalled(&self) -> bool {
+        self.tasks.iter().any(|t| !t.is_finished() && (t.is_paused() || t.conflict.is_some()))
+    }
+
+    /// Every operation that waits for the user shows its card in the next window that looks (its own may be gone).
+    pub fn want_stalled_cards(&mut self) {
+        let now = Instant::now();
+        let at_once = now.checked_sub(CLAIM_GRACE).unwrap_or(now);
+        for task in &mut self.tasks {
+            if !task.is_finished() && (task.is_paused() || task.conflict.is_some()) && task.card.is_none() {
+                task.wants_card = Some(at_once);
+            }
+        }
+    }
+
+    /// `window` closed: its cards go (finished operations expire and reach the history, running ones go on without
+    /// a card), its undo entries and refused messages go with its undo stack, and the operations it started that still
+    /// run belong to no window, so their undo entries are not kept for a window that never takes them.
+    pub fn window_closed(&mut self, window: &str) {
+        for task in &mut self.tasks {
+            if task.card.as_deref() == Some(window) {
+                task.card = None;
+            }
+            if task.origin == window {
+                task.origin.clear();
+            }
+        }
+        self.undo.retain(|(origin, ..)| origin != window);
+        self.refused.retain(|(origin, _)| origin != window);
+        if self.hover.as_deref() == Some(window) {
+            self.hover = None;
+        }
+    }
+
     /// The pointer entered (`true`) or left the cards of `window`.
     pub fn set_hover(&mut self, window: &str, hovered: bool) {
         if hovered {

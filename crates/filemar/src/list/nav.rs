@@ -63,9 +63,12 @@ impl FileList {
             self.folder = PathBuf::new();
         }
         self.reset_find();
-        self.forget_unloaded();
+        let unloaded = self.forget_unloaded();
         self.scroll.after_load = None;
-        self.stash();
+        // An unloaded list has no listing to keep: stashed empty, Back would show a blank list instead of reading.
+        if !unloaded {
+            self.stash();
+        }
         // Not stashed (still loading, an error): the result and the paths go now.
         drop(self.take_compared());
         self.tagged = Vec::new();

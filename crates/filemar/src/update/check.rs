@@ -7,11 +7,37 @@ use filemar_core::i18n::t;
 use filemar_core::update::signature::{self, PublicKey};
 use filemar_core::update::{self, PackageKind, Release, Version};
 use filemar_platform::Platform;
-use std::sync::mpsc;
+use std::sync::{Mutex, mpsc};
 use std::time::{Duration, Instant};
 
 /// A source that does not answer within this time counts as unreachable (shares may hang for a long time).
 const SOURCE_TIMEOUT: Duration = Duration::from_secs(40);
+
+/// The sources whose probe has not returned yet. A probe of a dead hard-mounted share may block its thread for good:
+/// such a source is not asked again (and counts as unreachable) until it returns, so checks do not pile up threads.
+static IN_FLIGHT: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+/// Marks a source as being probed; the probe's thread drops it when the probe returns.
+struct Probe(String);
+
+impl Probe {
+    /// `None` while the previous probe of `source` still runs.
+    fn start(source: &Source) -> Option<Probe> {
+        let mut busy = IN_FLIGHT.lock().unwrap_or_else(|e| e.into_inner());
+        let label = source.label();
+        if busy.iter().any(|b| b == label) {
+            return None;
+        }
+        busy.push(label.to_owned());
+        Some(Probe(label.to_owned()))
+    }
+}
+
+impl Drop for Probe {
+    fn drop(&mut self) {
+        IN_FLIGHT.lock().unwrap_or_else(|e| e.into_inner()).retain(|b| *b != self.0);
+    }
+}
 
 #[derive(Clone)]
 enum Source {
@@ -34,18 +60,24 @@ pub fn run(platform: &'static dyn Platform, user_sources: &str, kind: PackageKin
     let current = Version::current();
     let keys = signature::release_keys();
     let (tx, rx) = mpsc::channel();
+    let (mut releases, mut errors, mut reached, mut asked) = (Vec::new(), Vec::new(), 0, 0);
     for source in &sources {
+        let Some(probe) = Probe::start(source) else {
+            errors.push(format!("{}: {}", source.label(), t("update.source_still_not_answering")));
+            continue;
+        };
         let (tx, source, keys) = (tx.clone(), source.clone(), keys.clone());
-        let _ = std::thread::Builder::new().name("update-source".into()).spawn(move || {
+        let spawned = std::thread::Builder::new().name("update-source".into()).spawn(move || {
             let result = fetch(platform, &source, &update::target(), kind, current, &keys)
                 .map_err(|e| format!("{}: {e}", source.label()));
+            drop(probe);
             let _ = tx.send(result);
         });
+        asked += usize::from(spawned.is_ok());
     }
     drop(tx);
     let deadline = Instant::now() + SOURCE_TIMEOUT;
-    let (mut releases, mut errors, mut reached) = (Vec::new(), Vec::new(), 0);
-    for _ in 0..sources.len() {
+    for _ in 0..asked {
         let left = deadline.saturating_duration_since(Instant::now());
         match rx.recv_timeout(left) {
             Ok(Ok(release)) => {

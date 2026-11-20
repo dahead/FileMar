@@ -3833,6 +3833,9 @@ msgstr ""
 msgid "update.show_update_settings"
 msgstr ""
 
+msgid "update.source_still_not_answering"
+msgstr ""
+
 msgid "update.update_available"
 msgstr ""
 
