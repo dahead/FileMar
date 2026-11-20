@@ -185,7 +185,8 @@ impl Tabs {
         self.changed = true;
     }
 
-    /// Collapses or expands group `id`. Collapsing the group of the active tab shows the nearest tab outside it.
+    /// Collapses or expands group `id`: its tabs disappear into the chip. Collapsing the group of the active tab shows the
+    /// nearest tab outside it, if there is one.
     pub fn toggle_collapsed(&mut self, id: &str) {
         let span = self.group_span(id);
         if span.is_empty() {
@@ -199,14 +200,9 @@ impl Tabs {
                 let g = self.tabs[i].group.as_deref();
                 g.is_none_or(|g| !self.group(g).is_some_and(|g| g.collapsed))
             });
-            match outside {
-                Some(i) => self.active = i,
-                // Nothing else to show: the group stays open.
-                None => {
-                    if let Some(group) = self.group_mut(id) {
-                        group.collapsed = false;
-                    }
-                }
+            // With every tab in the group the active tab stays active, hidden in the chip with the others.
+            if let Some(i) = outside {
+                self.active = i;
             }
         }
         self.changed = true;

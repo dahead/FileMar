@@ -14,7 +14,10 @@ impl Root {
     pub fn tab_cmd(&mut self, cmd: TabCmd, window: &mut Window, cx: &mut Context<Self>) {
         let mut out = Vec::new();
         menu::apply(&mut self.tabs, cmd, &mut out);
-        self.activate_tab(self.tabs.active, window, cx);
+        // The command chose the active tab; activating it again would expand a group just collapsed around it.
+        self.ensure_list(window, cx);
+        self.focus_list(window, cx);
+        cx.notify();
         self.bar_actions(out, window, cx);
     }
 

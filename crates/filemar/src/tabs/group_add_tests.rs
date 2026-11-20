@@ -81,3 +81,12 @@ fn a_grouped_tab_moves_into_a_new_group_of_its_own() {
     assert_eq!(grouped[0].path, PathBuf::from("/a1"));
     assert_eq!(tabs.group_span("a").len(), 1);
 }
+
+/// Every tab is in the group: it still collapses into its chip, and the active tab stays active.
+#[test]
+fn a_group_of_every_tab_collapses() {
+    let mut tabs = Tabs::new(vec![tab("a1", Some("a")), tab("a2", Some("a"))], vec![group("a")], 1);
+    tabs.toggle_collapsed("a");
+    let collapsed = tabs.group("a").is_some_and(|g| g.collapsed);
+    assert_eq!((names(&tabs), tabs.active, collapsed), ("a1 a2".to_owned(), 1, true));
+}
