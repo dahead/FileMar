@@ -58,11 +58,12 @@ Humans are lazy, impatient and creatures of habit. Design for that.
 
 - The **active tab** is clearly highlighted as a whole: a lighter rounded fill, like Firefox (no ambiguity).
 - **Split view** (Firefox / Chrome): the two tabs shown side by side sit in one shared rounded container in the tab
-  bar; the focused half has the lighter fill. A handle with the split icon before the halves drags the pair (like a
-  group's chip); dragging a half out ends the pair. A pair can belong to a tab group. The bars above the lists are
+  bar, together as wide as one tab; the focused half has the lighter fill. A handle with the split icon before the
+  halves drags the pair (like a group's chip), a click on it switches the focused half; dragging a half out ends the
+  pair. A pair can belong to a tab group. The bars above the lists are
   not doubled: they follow the focused half.
 - **Tab groups**: a colored chip with the group name in front of its tabs; every member tab carries a continuous
-  line/underline in the group color, so membership is visible at a glance. The selected group is highlighted as a whole.
+  line in the group color along its top (like Firefox), so membership is visible at a glance. The selected group is highlighted as a whole.
 - **Collapse / expand a group by clicking its chip** with a short animation: member tabs shrink into / grow out of
   the chip (~150–200 ms). Never a plain show/hide – the eye does not register an instant change.
 - **No jumping or jitter.** During any tab action, tabs left of the change keep their positions; only the tabs to the
@@ -70,7 +71,7 @@ Humans are lazy, impatient and creatures of habit. Design for that.
 - **Closing tabs:** after closing, the remaining tabs keep their width while the pointer stays over the tab bar, so the
   next close button lands under the pointer; they resize when the pointer leaves the tab bar.
 - **Drag & drop:** free drop space left and right of the tabs; while dragging, other tabs slide aside smoothly and an
-  insertion marker shows the target; drops onto a group, out of a group, into another window and out into a new window
+  insertion marker shows the target; a tab dropped onto a group's member (anywhere over it) joins that group; drops onto a group, out of a group, into another window and out into a new window
   are all supported with a clear preview of the result. On release the tab glides into its slot.
 - Middle click closes a tab; double click on free space of the title bar maximizes / restores the window (like
   Explorer); the tab context menu holds all tab commands.

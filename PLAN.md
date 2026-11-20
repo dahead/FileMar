@@ -299,10 +299,6 @@ automatic Linux builds and the line-limit test.
 - [ ] Text files and Markdown in a tab of their own: a `.txt` / `.md` path typed into the address bar (or "Open in new
   tab" on such a file) opens a tab with a text editor (editable after "Allow editing", Ctrl+S saves) or the Markdown
   view; a file already open is not opened twice; file tabs hide the side panes (`2c2133c`, `32cab2f`, `7d096a1`).
-- [ ] Tab bar like Firefox (user wish, 2026-11-20): the highlight color (group line, today along the bottom of the
-  bar, `tabs/paint.rs` `group_line`) sits at the top of the tabs instead. Split view: a click on the split indicator
-  in front of a pair switches the focus between the left and the right half (today it does nothing); the pair takes
-  the width of one normal tab together (each half half as wide), so its size shows that the two belong together.
 - [ ] Disk usage as a treemap view of the list area: the shown folder drawn as a treemap, scanned once on several
   threads (`401d462`).
 

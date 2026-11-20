@@ -192,14 +192,14 @@ pub fn chip(group: &Group, count: usize, hovered: bool, w: f32, h: f32) -> Div {
     )
 }
 
-/// The group line from `x0` to `x1` along the bottom of the bar.
-pub fn group_line(x0: f32, x1: f32, bottom: f32, color: Rgba) -> Option<Div> {
+/// The group line from `x0` to `x1` along the top of tabs whose slots start at `top` (like Firefox).
+pub fn group_line(x0: f32, x1: f32, top: f32, color: Rgba) -> Option<Div> {
     (x1 - x0 >= 1.0).then(|| {
         let left = x0 + m::GROUP_CHIP_MARGIN;
         div()
             .absolute()
             .left(px(left))
-            .top(px(bottom - m::GROUP_LINE))
+            .top(px(top - m::GROUP_LINE + 1.0))
             .w(px(x1 - left))
             .h(px(m::GROUP_LINE))
             .rounded(px(1.0))

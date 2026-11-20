@@ -72,10 +72,23 @@ fn a_group_moved_in_the_bar_stays_together() {
     assert_eq!(order, ["b", "", "a", "a"]);
 }
 
-/// The units of the bar for tabs [a1 a2 a3] (group a) and a plain tab while a3 is dragged: chip, a1, a2, plain.
+/// The units of the bar for tabs [a1 a2 a3] (group a) and a plain tab while a3 is dragged: chip (0..20), a1
+/// (20..120), a2 (120..220), plain (220..320).
 fn units_without_a3() -> Vec<super::drag::Unit> {
-    let unit = |first_tab, group, chip| super::drag::Unit { first_tab, group, chip, x0: 0.0, x1: 0.0 };
-    vec![unit(0, Some(0), true), unit(0, Some(0), false), unit(1, Some(0), false), unit(2, None, false)]
+    let unit = |first_tab, group, chip, x0: f32, x1| super::drag::Unit { first_tab, group, chip, x0, x1 };
+    vec![
+        unit(0, Some(0), true, 0.0, 20.0),
+        unit(0, Some(0), false, 20.0, 120.0),
+        unit(1, Some(0), false, 120.0, 220.0),
+        unit(2, None, false, 220.0, 320.0),
+    ]
+}
+
+/// Drops a3 at pointer x `probe` (the gap from [`super::drag::insertion`]): the group it lands in.
+fn a3_dropped_at(tabs: &Tabs, probe: f32) -> Option<&str> {
+    let units = units_without_a3();
+    let k = super::drag::insertion(&units, probe);
+    super::drag::target_group(tabs, tabs.tabs[2].id, 1, &units, k, probe)
 }
 
 fn three_in_a_group() -> Tabs {
@@ -86,29 +99,32 @@ fn three_in_a_group() -> Tabs {
 #[test]
 fn a_member_dropped_right_behind_its_group_leaves_it() {
     let tabs = three_in_a_group();
-    let a3 = tabs.tabs[2].id;
-    assert_eq!(super::drag::target_group(&tabs, a3, 1, &units_without_a3(), 3), None);
+    assert_eq!(a3_dropped_at(&tabs, 230.0), None);
 }
 
 #[test]
 fn a_member_dropped_between_members_stays_in_its_group() {
     let tabs = three_in_a_group();
-    let a3 = tabs.tabs[2].id;
-    assert_eq!(super::drag::target_group(&tabs, a3, 1, &units_without_a3(), 2), Some("a"));
+    assert_eq!(a3_dropped_at(&tabs, 150.0), Some("a"));
 }
 
 #[test]
 fn a_tab_dropped_right_behind_a_chip_joins_the_group() {
     let tabs = three_in_a_group();
-    let a3 = tabs.tabs[2].id;
-    assert_eq!(super::drag::target_group(&tabs, a3, 1, &units_without_a3(), 1), Some("a"));
+    assert_eq!(a3_dropped_at(&tabs, 15.0), Some("a"));
+}
+
+#[test]
+fn a_tab_dropped_onto_the_right_half_of_a_member_joins_its_group() {
+    let mut tabs = three_in_a_group();
+    tabs.tabs[2].group = None;
+    assert_eq!(a3_dropped_at(&tabs, 200.0), Some("a"));
 }
 
 #[test]
 fn a_tab_dropped_before_a_chip_stays_outside() {
     let tabs = three_in_a_group();
-    let a3 = tabs.tabs[2].id;
-    assert_eq!(super::drag::target_group(&tabs, a3, 1, &units_without_a3(), 0), None);
+    assert_eq!(a3_dropped_at(&tabs, 5.0), None);
 }
 
 #[test]

@@ -136,11 +136,15 @@ fn drop_in_bar(tabs: &mut Tabs, drag: &Drag) {
     let Some(&first) = ids.first() else { return };
     let active_id = tabs.active_tab().id;
     let units = std::mem::take(&mut tabs.bar.units);
-    let k = insertion(&units, drag.probe(tabs.bar.strip));
+    let probe = drag.probe(tabs.bar.strip);
+    let k = insertion(&units, probe);
     let remaining = tabs.tabs.len().saturating_sub(ids.len());
     let to = units.get(k).map_or(remaining, |u| u.first_tab);
-    let group =
-        if drag.group.is_some() { None } else { target_group(tabs, first, ids.len(), &units, k).map(str::to_owned) };
+    let group = if drag.group.is_some() {
+        None
+    } else {
+        target_group(tabs, first, ids.len(), &units, k, probe).map(str::to_owned)
+    };
     tabs.bar.units = units;
     // A half dragged alone: (its other half, whether it was the left one).
     let half = match ids.as_slice() {
@@ -184,15 +188,26 @@ fn rejoin_if_back(tabs: &mut Tabs, id: u64, other: u64, was_left: bool) {
 }
 
 /// The group a single dragged tab `id` (or the split view it is the left half of: `count` 2) belongs to when dropped
-/// into gap `k`: dropped between members or right behind an open group's chip it joins that group; anywhere else –
+/// into gap `k` with the pointer at x `probe`: dropped onto a member of an open group (anywhere over it, also its right
+/// half, like Firefox), between members or right behind an open group's chip it joins that group; anywhere else –
 /// also right behind its own group – it leaves its group (the only tabs of a group take the group along). So a group
-/// never holds a foreign tab, and a tab lands either inside a group as a member or before / after it, like in Chrome.
-pub fn target_group<'a>(tabs: &'a Tabs, id: u64, count: usize, units: &[Unit], k: usize) -> Option<&'a str> {
+/// never holds a foreign tab, and a tab lands either inside a group as a member or before / after it.
+pub fn target_group<'a>(
+    tabs: &'a Tabs,
+    id: u64,
+    count: usize,
+    units: &[Unit],
+    k: usize,
+    probe: f32,
+) -> Option<&'a str> {
     let own = tabs.position_of(id).and_then(|i| tabs.tabs[i].group.as_deref());
     let alone = own.is_some_and(|g| tabs.group_span(g).len() == count);
     let left = k.checked_sub(1).and_then(|i| units.get(i));
     let right = units.get(k);
     let id_of = |g: Option<usize>| g.and_then(|g| tabs.groups.get(g)).map(|g| g.id.as_str());
+    if let Some(over) = units.iter().find(|u| !u.chip && u.group.is_some() && (u.x0..u.x1).contains(&probe)) {
+        return id_of(over.group);
+    }
     match (left, right) {
         (_, Some(r)) if !r.chip && r.group.is_some() => id_of(r.group),
         (Some(l), _) if l.chip && l.group.is_some() && !is_collapsed(tabs, l.group) => id_of(l.group),

@@ -231,3 +231,15 @@ fn a_tab_opened_right_of_a_left_half_lands_behind_the_split_view() {
     let at = tabs.open(PathBuf::from("/s"), Some(tabs.active + 1), tabs.active_tab().group.clone(), false);
     assert_eq!((at, tabs.pair_of(1), tabs.tabs[at].group.as_deref()), (3, Some((1, 2)), Some("g")));
 }
+
+#[test]
+fn a_split_view_is_as_wide_as_one_tab() {
+    use super::bar::{Kind, Strip, layout};
+    let mut tabs = sample();
+    tabs.split(0, PathBuf::from("/x"));
+    let strip = Strip { left: 0.0, right: 2000.0, top: 0.0, bottom: 40.0 };
+    layout(&mut tabs, strip, 0.0, 0.0, &mut |_, _| 30.0);
+    let width = |pick: &dyn Fn(Kind) -> bool| tabs.bar.items.iter().filter(|i| pick(i.kind)).map(|i| i.w).sum::<f32>();
+    let pair = width(&|k| matches!(k, Kind::Pair(_) | Kind::Tab(0 | 1)));
+    assert_eq!(pair, width(&|k| matches!(k, Kind::Tab(3))));
+}

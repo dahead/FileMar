@@ -115,7 +115,7 @@ impl Root {
         }
         for line in self.group_lines(&items) {
             let (x0, x1, color) = line;
-            clip = clip.children(paint::group_line(x0 - strip.left, x1 - strip.left, height, color));
+            clip = clip.children(paint::group_line(x0 - strip.left, x1 - strip.left, m::TAB_TOP_GAP, color));
         }
         if let Some(x) = self.insertion_marker() {
             let marker = div().absolute().left(px(x - strip.left - 1.0)).top(px(m::TAB_TOP_GAP + 4.0));
@@ -151,7 +151,8 @@ impl Root {
         div().absolute().inset_0().child(clip).child(new_tab).child(list).into_any_element()
     }
 
-    /// The handle of the split view whose left half is tab `left`: a click shows the pair, a drag moves it (also
+    /// The handle of the split view whose left half is tab `left`: a click shows the pair (or, when it is shown,
+    /// switches the focus to its other half), a drag moves it (also
     /// into or out of a group and to another window), right click opens the menu of its focused half.
     fn pair_element(
         &self,
@@ -168,7 +169,7 @@ impl Root {
         let hovered = !dragging && self.tabs.bar.hovered == Some(key);
         let shown = [left, right].contains(&self.tabs.active).then_some(self.tabs.active == right);
         let grab_x = item.x;
-        let width = m::PAIR_HANDLE_WIDTH + 2.0 * self.tabs.bar.tab_width;
+        let width = bar::tabs_width(&self.tabs, &[left_id, right_id]);
         let tip = crate::commands::Command::get(crate::commands::Cmd::SplitView).text();
         let handle = paint::pair_handle(item.w, height - m::TAB_TOP_GAP, shown, hovered, p)
             .id(("pair", key))
@@ -188,13 +189,23 @@ impl Root {
                     let grab = point(origin.x - grab_x, origin.y - m::TAB_TOP_GAP);
                     let ids = vec![left_id, right_id];
                     root.tabs.bar.pending = Some(Pending { ids, group: None, origin, grab, width, shown_before: None });
-                    // Shows the pair; a half that was focused keeps the focus.
+                    // Shows the pair; a click on the handle of the shown pair switches the focused half.
                     let active = root.tabs.active_tab().id;
-                    if active != left_id && active != right_id {
+                    let shown = active == left_id || active == right_id;
+                    root.tabs.bar.suppress_click = !shown;
+                    if !shown {
                         root.tab_cmd(TabCmd::Activate(left_id), window, cx);
                     }
                 }),
             )
+            .on_click(cx.listener(move |root, _, window, cx| {
+                if std::mem::take(&mut root.tabs.bar.suppress_click) {
+                    return;
+                }
+                let active = root.tabs.active_tab().id;
+                let other = if active == left_id { right_id } else { left_id };
+                root.tab_cmd(TabCmd::Activate(other), window, cx);
+            }))
             .on_mouse_down(
                 MouseButton::Right,
                 cx.listener(move |root, e: &MouseDownEvent, window, cx| {
@@ -359,7 +370,8 @@ impl Root {
         let hovered = !dragging && self.tabs.bar.hovered == Some(key);
         let name = group_label(&group.name);
         let tip = filemar_core::tn!("tabs.group_tab_count", count, name, count);
-        let width = item.w + if group.collapsed { 0.0 } else { count as f32 * self.tabs.bar.tab_width };
+        let width =
+            item.w + if group.collapsed { 0.0 } else { bar::tabs_width(&self.tabs, &self.tabs.group_tab_ids(&gid)) };
         let grab_x = item.x;
         let (toggle_id, menu_id, drag_id) = (gid.clone(), gid.clone(), gid);
         let chip = paint::chip(group, count, hovered, item.w, height - m::TAB_TOP_GAP)
@@ -444,7 +456,7 @@ impl Root {
         self.tab_cmd(TabCmd::Close(id), window, cx);
     }
 
-    /// The colored line under each group's chip and members: (x0, x1, color) in window points.
+    /// The colored line over each group's chip and members: (x0, x1, color) in window points.
     fn group_lines(&self, items: &[Item]) -> Vec<(f32, f32, gpui::Rgba)> {
         let mut lines = Vec::new();
         let mut i = 0;

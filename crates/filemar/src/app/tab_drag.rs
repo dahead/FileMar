@@ -196,7 +196,7 @@ impl Root {
             layer = layer.child(div().absolute().left(px(g.x)).top(px(g.y)).child(el));
         }
         if let (Some(color), Some(first)) = (line, bar.ghost.first()) {
-            layer = layer.children(paint::group_line(left, right, first.y + height, color));
+            layer = layer.children(paint::group_line(left, right, first.y, color));
         }
         Some(gpui::deferred(layer).with_priority(3).into_any_element())
     }
