@@ -285,11 +285,10 @@ Texts keyed by their English wording: `t!("Copy")`, `tf!("{} items", n)`. German
 
 ## 3. Phases
 
-Each phase ends with a runnable build on Windows **and** Linux. Development happens on Windows; changes are pushed to
-Codeberg (`ssh://git@codeberg.org/dahead/FileMar.git`); the Linux system clones the repo once
-(`git clone https://codeberg.org/dahead/FileMar.git`) and then builds and tries each state directly
-(`git pull && cargo build --release`). Optional later: Forgejo Actions / Woodpecker CI on Codeberg for
-automatic Linux builds.
+Each phase ends with a runnable build on Windows **and** Linux. filemar is developed on both systems; changes are pushed
+to Codeberg (`ssh://git@codeberg.org/dahead/FileMar.git`), and the other system pulls and builds each state from there
+(`git pull && cargo build --release`). Optional later: Forgejo Actions / Woodpecker CI on Codeberg for automatic
+builds.
 
 ### Backlog (ideas without a phase yet)
 

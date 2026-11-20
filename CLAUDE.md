@@ -13,7 +13,8 @@ filemar stands on its own: there is no reference program; every feature works on
 ## Git
 
 - Commit identity for this repo (set repo-local, never globally): `user.email = dahead@mailbox.org`.
-- Remote: `ssh://git@codeberg.org/dahead/FileMar.git` (Codeberg). Linux is tested by pulling from there on a Linux machine.
+- Remote: `ssh://git@codeberg.org/dahead/FileMar.git` (Codeberg). filemar is developed on Windows and Linux; each system
+  pulls the other's changes from there.
 - Line endings LF (`.gitattributes`), so scripts work on Linux.
 - Claude commits every change (unsigned, `commit.gpgsign=false` repo-local) and pushes to `origin` right after each commit.
 
