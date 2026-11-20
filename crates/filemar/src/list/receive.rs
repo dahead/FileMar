@@ -170,7 +170,7 @@ impl FileList {
                     Some(loader) => loader.hold_paths(paths),
                     None => self.tagged = paths,
                 },
-                Msg::Compared(result) => self.set_compared(result),
+                Msg::Compared(result, shown) => self.set_compared(result, shown),
                 Msg::NeedsLogin => cx.emit(ListEvent::NeedsLogin(self.folder.clone())),
                 Msg::Done(result) => {
                     done = Some(result);

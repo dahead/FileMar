@@ -285,9 +285,6 @@ reachable everywhere (Edit menu, the compare tab's context menu, a menu button i
 actions are Delete, Delete permanently, Cut / Move to… and "Replace with hard links"; the result tab updates after
 them. A rule "keep the file in folder X" is not built for now.
 
-- [ ] 30b App: the compare view maps items to result files, so
-  files that are gone and groups left with one file (or one file under several names) drop out when it is read
-  again; compare views are read again after every finished job, undo and redo.
 - [ ] 30c "Select duplicates": core `compare_files::keep` picks the file kept per group (oldest, newest, shortest
   path, original name without " (2)" / " - Copy", first in the list's order; ties go to the list's order); every
   other file of the group is selected. Commands in a submenu of the Edit menu and the compare tab's context menu, a

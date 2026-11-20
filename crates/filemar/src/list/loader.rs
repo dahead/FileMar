@@ -32,8 +32,9 @@ pub enum Msg {
     Trash(Vec<filemar_platform::TrashEntry>),
     /// The real paths of a tag view's or compare view's items, by item index (sent before their listing).
     Tagged(Vec<PathBuf>),
-    /// The result a compare view shows (sent before its listing).
-    Compared(crate::compared::SharedResult),
+    /// The result a compare view shows and the result as it stands now, whose files are the items (sent before
+    /// its listing).
+    Compared(crate::compared::SharedResult, Arc<crate::compared::Shown>),
     /// The folder is on a server that needs the user (a password, a host key to accept); `Done` follows.
     NeedsLogin,
     /// The read finished; `Err` holds a message for the user.
@@ -273,27 +274,44 @@ fn read_tagged(tag: &str, sorted: Option<SortOrder>, tx: &std::sync::mpsc::Sende
     let _ = tx.send(Msg::Done(Ok(())));
 }
 
-/// Lists the files of the result of compare job `id`: item `i` is file `i` (one that is gone keeps its row with
-/// the size it had).
+/// Lists the files of the result of compare job `id` as it stands now (core `compare_files::current`: files that
+/// are gone and groups left with one file leave it): item `i` is file `i` of that result.
 fn read_compared(id: u64, sorted: Option<SortOrder>, tx: &std::sync::mpsc::Sender<Msg>) {
+    use filemar_core::compare_files::Presence;
     let Some(result) = crate::compared::get(id).filter(|r| r.get().is_some()) else {
         let _ = tx.send(Msg::Done(Err(t("compare.result_gone").to_owned())));
         return;
     };
-    let files = result.get().map(|r| &r.files[..]).unwrap_or_default();
-    let mut listing = Listing::with_capacity(files.len());
-    let mut paths = Vec::with_capacity(files.len());
-    for file in files {
-        let meta = match std::fs::symlink_metadata(&file.path) {
-            Ok(meta) => filemar_core::dir_reader::meta_from_std(&meta),
-            Err(_) => filemar_core::listing::ItemMeta { size: file.size, ..Default::default() },
-        };
+    let Some(compared) = result.get() else { return };
+    let files = filemar_platform::current().files();
+    let mut metas = Vec::with_capacity(compared.files.len());
+    let presence: Vec<Presence> = compared
+        .files
+        .iter()
+        .map(|file| match std::fs::symlink_metadata(&file.path) {
+            Ok(meta) if meta.is_file() => {
+                metas.push(Some(filemar_core::dir_reader::meta_from_std(&meta)));
+                Presence::Here(files.identity(&file.path))
+            }
+            // Gone, or no longer a file.
+            _ => {
+                metas.push(None);
+                Presence::Gone
+            }
+        })
+        .collect();
+    let (now, origin) = filemar_core::compare_files::current(compared, &presence);
+    let mut listing = Listing::with_capacity(now.files.len());
+    let mut paths = Vec::with_capacity(now.files.len());
+    for (file, &i) in now.files.iter().zip(&origin) {
+        let meta =
+            metas[i as usize].unwrap_or(filemar_core::listing::ItemMeta { size: file.size, ..Default::default() });
         let name = file.path.file_name().unwrap_or(file.path.as_os_str());
         listing.push_os(name, meta);
         paths.push(file.path.clone());
     }
     let _ = tx.send(Msg::Tagged(paths));
-    let _ = tx.send(Msg::Compared(result.clone()));
+    let _ = tx.send(Msg::Compared(result.clone(), Arc::new(crate::compared::Shown { result: now, origin })));
     match sorted {
         Some(order_by) => {
             let mut order: Vec<u32> = (0..listing.len() as u32).collect();

@@ -12,6 +12,14 @@ use std::sync::{Arc, Mutex, OnceLock, Weak};
 /// A comparison's result, set once when its job ends.
 pub type SharedResult = Arc<OnceLock<CompareResult>>;
 
+/// A result as a compare view shows it now (core `compare_files::current`): `origin[i]` is the index of its file
+/// `i` in the job's result.
+#[derive(Debug, Default)]
+pub struct Shown {
+    pub result: CompareResult,
+    pub origin: Vec<u32>,
+}
+
 static REGISTRY: Mutex<Vec<(u64, Weak<OnceLock<CompareResult>>)>> = Mutex::new(Vec::new());
 
 /// Makes the result of job `id` findable.

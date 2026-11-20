@@ -8,6 +8,7 @@
 //! checks its [`Control`] between blocks. A search of folders keeps only the duplicate groups and counts the rest.
 
 mod collect;
+mod current;
 mod read;
 #[cfg(test)]
 mod tests;
@@ -18,6 +19,7 @@ use crate::control::Control;
 use crate::dir_reader::DirReader;
 use crate::file_ops::{Files, OpError, Phase, Progress};
 use collect::Candidates;
+pub use current::{Presence, current};
 use read::{Pair, compare_pair, hash_file};
 use std::path::{Path, PathBuf};
 
@@ -78,6 +80,8 @@ pub struct CompareResult {
     pub compared: usize,
     /// Files without a duplicate (also when they are not listed).
     pub unique_count: usize,
+    /// Unique files are listed in [`CompareResult::unique`] (no folder was searched).
+    pub lists_unique: bool,
     /// Given files that could not be read (without folders only; [`CompareResult::errors`] has them all).
     pub failed: Vec<u32>,
     pub errors: Vec<OpError>,
@@ -227,6 +231,7 @@ impl CompareResult {
     /// Builds the files and groups from the entries (other names of a file stand with it) and orders the groups.
     fn finish(&mut self, c: &Candidates<'_>, search: &Search<'_>, found: Vec<(Hash, u64, Vec<u32>)>, unique: Vec<u32>) {
         let listed = search.folders.is_empty();
+        self.lists_unique = listed;
         let paths = |members: &[u32]| members.iter().map(|&e| c.with_aliases(e).count()).sum::<usize>();
         self.compared = paths(&c.distinct);
         self.unique_count = paths(&unique);

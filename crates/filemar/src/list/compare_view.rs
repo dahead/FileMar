@@ -1,5 +1,7 @@
 //! The result of "Compare files" as a folder (`::Compare:12`, opened by "Details…"): the compared files themselves
-//! in the normal list, item `i` being file `i` of the result, with their real paths (Folder column), grouped by
+//! in the normal list, item `i` being file `i` of the result as it stands now (files deleted, moved or replaced
+//! with hard links leave it when it is read again; core `compare_files::current`), with their real paths (Folder
+//! column), grouped by
 //! duplicate group with "Group by" (the view's own grouping: each header names the group's hash, count and size,
 //! the unique files form the last group) and a Hash column. The view has a fixed look of its own that is never
 //! stored. Checksums for checking published values are computed on demand (the algorithm of "Copy hash") and
@@ -7,7 +9,7 @@
 
 use super::FileList;
 use super::receive::Async;
-use crate::compared::SharedResult;
+use crate::compared::{SharedResult, Shown};
 use filemar_core::compare_files::CompareResult;
 use filemar_core::control::Control;
 use filemar_core::folder_view::Look;
@@ -26,8 +28,10 @@ static RUNS: AtomicU64 = AtomicU64::new(0);
 /// What the list keeps of the shown result.
 #[derive(Default)]
 pub(super) struct Compared {
+    /// The job's result (kept alive while the view shows it) and the result as it stands now.
     result: Option<SharedResult>,
-    /// Computed checksums by file index, their algorithm, and the running computation.
+    shown: Option<Arc<Shown>>,
+    /// Computed checksums by file index of the job's result, their algorithm, and the running computation.
     checksums: Vec<Option<String>>,
     algorithm: Option<HashAlgorithm>,
     running: Option<Running>,
@@ -41,6 +45,8 @@ struct Running {
     done: Arc<AtomicUsize>,
     /// Values not arrived yet: at 0 the computation is over.
     left: usize,
+    /// Values asked for.
+    total: usize,
 }
 
 impl Drop for Running {
@@ -87,21 +93,29 @@ impl FileList {
         (files, folders)
     }
 
-    /// The shown comparison's result.
+    /// The shown comparison's result as it stands now.
     pub fn compare_result(&self) -> Option<&CompareResult> {
         if !self.in_compare_view() {
             return None;
         }
-        self.compared.result.as_ref()?.get()
+        self.compared.shown.as_ref().map(|s| &s.result)
     }
 
-    /// The loader found the result (it stays alive while the view shows it).
-    pub(super) fn set_compared(&mut self, result: SharedResult) {
+    /// The loader read the result (the job's result stays alive while the view shows it); checksums computed for
+    /// its files stay.
+    pub(super) fn set_compared(&mut self, result: SharedResult, shown: Arc<Shown>) {
         let same = self.compared.result.as_ref().is_some_and(|r| Arc::ptr_eq(r, &result));
         if !same {
             self.stop_checksums();
             self.compared = Compared { result: Some(result), ..Default::default() };
         }
+        self.compared.shown = Some(shown);
+    }
+
+    /// The checksum of file `i` of the shown result.
+    fn checksum_of(&self, i: usize) -> Option<&String> {
+        let origin = *self.compared.shown.as_ref()?.origin.get(i)?;
+        self.compared.checksums.get(origin as usize)?.as_ref()
     }
 
     /// Per item: its duplicate group's index + 1, 0 for unique files (for "Group by").
@@ -135,7 +149,7 @@ impl FileList {
     /// The Checksum column of item `i`.
     pub(super) fn compared_checksum(&self, i: usize, out: &mut String) {
         out.clear();
-        if let Some(Some(value)) = self.compared.checksums.get(i) {
+        if let Some(value) = self.checksum_of(i) {
             out.push_str(value);
         }
     }
@@ -148,31 +162,39 @@ impl FileList {
     /// While checksums are computed: how many are done of how many.
     pub fn checksum_progress(&self) -> Option<(usize, usize)> {
         let running = self.compared.running.as_ref()?;
-        Some((running.done.load(Ordering::Relaxed), self.compared.checksums.len()))
+        Some((running.done.load(Ordering::Relaxed), running.total))
     }
 
     /// The result as plain text (Copy, "Export as .txt…"), with the computed checksums.
     pub fn compare_text(&self) -> Option<String> {
         let result = self.compare_result()?;
-        let checksums = self.compared.algorithm.map(|a| (a.name(), &self.compared.checksums[..]));
+        let values: Vec<Option<String>> = (0..result.files.len()).map(|i| self.checksum_of(i).cloned()).collect();
+        let checksums = self.compared.algorithm.map(|a| (a.name(), &values[..]));
         Some(crate::compared::export_text(result, checksums))
     }
 
-    /// Computes the checksums of every compared file with `algorithm` on a worker; they appear as they come.
+    /// Computes the checksums of every shown file with `algorithm` on a worker; they appear as they come.
     pub fn compute_checksums(&mut self, algorithm: HashAlgorithm, cx: &mut Context<Self>) {
-        let Some(result) = self.compare_result() else { return };
-        let paths: Vec<PathBuf> = result.files.iter().map(|f| f.path.clone()).collect();
+        let (Some(shown), Some(all)) =
+            (self.compared.shown.clone(), self.compared.result.as_ref().and_then(|r| r.get()))
+        else {
+            return;
+        };
+        let all = all.files.len();
+        // By file index of the job's result.
+        let paths: Vec<(usize, PathBuf)> =
+            shown.result.files.iter().zip(&shown.origin).map(|(f, &i)| (i as usize, f.path.clone())).collect();
         self.stop_checksums();
-        self.compared.checksums = vec![None; paths.len()];
+        self.compared.checksums = vec![None; all];
         self.compared.algorithm = Some(algorithm);
         let (control, done) = (Control::new(), Arc::new(AtomicUsize::new(0)));
         let run = RUNS.fetch_add(1, Ordering::Relaxed) + 1;
-        let left = paths.len();
-        self.compared.running = Some(Running { run, control: control.clone(), done: done.clone(), left });
+        let (left, total) = (paths.len(), paths.len());
+        self.compared.running = Some(Running { run, control: control.clone(), done: done.clone(), left, total });
         let send = self.sender();
         let spawned = std::thread::Builder::new().name("checksums".into()).spawn(move || {
-            for (i, path) in paths.iter().enumerate() {
-                let value = filemar_core::hash::file_hash(path, algorithm, &control, &mut |_| {});
+            for (i, path) in paths {
+                let value = filemar_core::hash::file_hash(&path, algorithm, &control, &mut |_| {});
                 if control.is_cancelled() {
                     return;
                 }
@@ -205,6 +227,14 @@ impl FileList {
     pub(super) fn take_compared(&mut self) -> Compared {
         self.stop_checksums();
         std::mem::take(&mut self.compared)
+    }
+
+    /// A job, undo or redo changed `changed`: a compare view is read again (its files are checked on the loader's
+    /// thread, no path is compared here), so what is gone leaves it.
+    pub fn recheck_compared(&mut self, changed: &[PathBuf], cx: &mut Context<Self>) {
+        if !changed.is_empty() && self.compare_result().is_some_and(|r| !r.files.is_empty()) {
+            self.refresh(cx);
+        }
     }
 
     fn stop_checksums(&mut self) {

@@ -116,7 +116,10 @@ impl Root {
             let changed: Vec<PathBuf> =
                 Operations::get(cx).changed.iter().filter(|(seq, _)| *seq > seen).map(|(_, f)| f.clone()).collect();
             for list in self.all_lists() {
-                list.update(cx, |l, _| l.recheck_results(&changed));
+                list.update(cx, |l, cx| {
+                    l.recheck_results(&changed);
+                    l.recheck_compared(&changed, cx);
+                });
             }
             // Servers have no watcher: their changed folders are read again; folders compared with subfolders
             // are compared again.
@@ -175,6 +178,8 @@ impl Root {
             let shown = list.read(cx).folder().to_path_buf();
             if folders.iter().any(|f| case.path_key(f) == case.path_key(&shown)) {
                 list.update(cx, |l, cx| l.refresh_selecting(None, cx));
+            } else {
+                list.update(cx, |l, cx| l.recheck_compared(folders, cx));
             }
         }
         self.compare_files_changed(folders, cx);

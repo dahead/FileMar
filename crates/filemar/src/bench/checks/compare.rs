@@ -1,7 +1,9 @@
 //! `FILEMAR_BENCH_ONLY=comparefiles`: "Compare files" – three selected files (two equal) become one job whose result
 //! has one duplicate group; "Details…" shows it as a tab, checksums are computed there (a second computation started
 //! at once wins, none of the first one's values stay), and a folder opened in that tab and Back bring the result and
-//! its checksums back from the folder cache. Test folder `<temp>/filemar-comparetest`.
+//! its checksums back from the folder cache. Without a selection the shown folder is searched with its subfolders,
+//! the result lists only the duplicates, and a group left with one file leaves it when it is read again. Test
+//! folder `<temp>/filemar-comparetest`.
 
 use super::super::check::{Env, StepFn, act, loaded, wait_until};
 use super::fs_util;
@@ -109,6 +111,40 @@ pub fn steps() -> Vec<StepFn<State>> {
             let text = view(e).0.unwrap_or_default();
             let md5 = count(&text, HashAlgorithm::Md5);
             e.check("Back shows the result with its checksums again", md5 == 3, format!("MD5 {md5}"));
+            // A folder search: nothing selected, the shown folder with everything below it.
+            let dup = s.root.join("dup");
+            for (path, text) in [("x.bin", "twins"), ("deep/y.bin", "twins"), ("z.bin", "alone"), ("empty", "")] {
+                let path = dup.join(path);
+                let _ = fs::create_dir_all(path.parent().unwrap_or(&dup));
+                let _ = fs::write(path, text);
+            }
+            s.before = s.job;
+            e.open_tab(dup);
+        }),
+        loaded(),
+        act(|_: &mut State, e| {
+            e.select(&[]);
+            e.run(Cmd::CompareFiles);
+        }),
+        wait_until(Duration::from_secs(10), |s: &mut State, e| compared(e, s.before).is_some()),
+        act(|s: &mut State, e| {
+            let found = compared(e, s.before);
+            let ok = found.as_ref().is_some_and(|(_, groups)| groups == &[2]);
+            e.check("The shown folder is searched with its subfolders", ok, format!("{found:?}"));
+            s.job = found.map_or(0, |(id, _)| id);
+            e.open_tab(filemar_core::virtual_folder::compare_path(s.job));
+        }),
+        loaded(),
+        act(|s: &mut State, e| {
+            let (shown, ..) = e.list_names();
+            e.check("A folder search lists only the duplicates", shown.len() == 2, format!("{shown:?}"));
+            let _ = fs::remove_file(s.root.join("dup/deep/y.bin"));
+            e.run(Cmd::Refresh);
+        }),
+        loaded(),
+        act(|s: &mut State, e| {
+            let (shown, ..) = e.list_names();
+            e.check("A group left with one file leaves the result", shown.is_empty(), format!("{shown:?}"));
             fs_util::remove_tree(&s.root);
         }),
     ]
