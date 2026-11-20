@@ -20,7 +20,7 @@ impl Render for Root {
         crate::anim::probe_renderer(window);
         self.sync_chrome(window, cx);
         crate::drop::begin_frame();
-        crate::trace::first_frame();
+        crate::trace::first_frame(window);
         let settings = &Shared::get(cx).settings;
         let p = theme::palette(settings.theme, window);
         let (show_sidebar, show_status) = (settings.show_sidebar, settings.show_status_bar);

@@ -131,6 +131,9 @@ pub struct Root {
 
 impl Root {
     pub fn new(session: WindowSession, font: Option<String>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        // Startup measurement (commented out): GPUI has made the system window and its renderer by now.
+        // static CREATED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+        // crate::trace::mark_once(&CREATED, "first window and renderer created");
         let chrome = chrome::Chrome::new(&session, cx);
         let bundle = crate::windows::TabBundle {
             tabs: session.tabs,

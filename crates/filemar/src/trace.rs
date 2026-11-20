@@ -37,12 +37,32 @@ pub fn mark(what: &str) {
     }
 }
 
-/// Records the first painted frame (later calls do nothing).
-pub fn first_frame() {
+// Startup measurement (commented out, with its marks in `main.rs`, `Root::new`, `open_window` and
+// `list/receive.rs`): uncomment these two, the marks and the `on_next_frame` line in `first_frame`.
+//
+// /// Records step `what` the first time it is reached with this `done` flag (later calls do nothing).
+// pub fn mark_once(done: &AtomicBool, what: &str) {
+//     if !done.swap(true, Ordering::Relaxed) {
+//         mark(what);
+//     }
+// }
+//
+// fn traced() -> bool {
+//     TRACE.get().is_some_and(|t| t.file.is_some())
+// }
+
+/// Called at the start of every window render: records the first render (later calls do nothing).
+pub fn first_frame(_window: &gpui::Window) {
     static DONE: AtomicBool = AtomicBool::new(false);
-    if !DONE.swap(true, Ordering::Relaxed) {
-        mark("first frame painted");
+    if DONE.swap(true, Ordering::Relaxed) {
+        return;
     }
+    mark("first render started");
+    // The moment the first frame is on screen: GPUI runs next-frame callbacks once the previous frame was drawn and
+    // presented.
+    // if traced() {
+    //     _window.on_next_frame(|_, _| mark("first frame on screen"));
+    // }
 }
 
 /// The steps of one exit; dropping it ends the watch and logs a slow exit.
