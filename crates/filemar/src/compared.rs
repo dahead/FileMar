@@ -36,9 +36,9 @@ pub fn summary(result: &CompareResult) -> String {
         Some(Pairing::DifferentAt(at)) => return tf!("compare.different_from_byte", number(at + 1)),
         None => {}
     }
-    let files = tn!("compare.n_files", result.files.len());
+    let files = tn!("compare.n_files", result.compared);
     let groups = tn!("compare.n_duplicate_groups", result.groups.len(), result.groups.len(), result.duplicate_files());
-    let unique = tn!("compare.n_unique", result.unique.len());
+    let unique = tn!("compare.n_unique", result.unique_count);
     tf!("compare.summary", files, groups, unique)
 }
 

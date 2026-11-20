@@ -1,6 +1,7 @@
 //! "Compare files" (Tools menu, context menu, palette): two or more selected files are compared at once (three or
-//! more with each other, finding duplicate groups); one selected file is compared with the one file selected in the
-//! other half of a split view, else with a file the system's file dialog asks for. Every comparison is a job of
+//! more with each other, finding duplicate groups); selected folders are searched with everything below them
+//! together with the selected files, and the shown folder while nothing is selected; one selected file is compared
+//! with the one file selected in the other half of a split view, else with a file the system's file dialog asks for. Every comparison is a job of
 //! the operations (card, jobs view, queue per drive); "Details…" shows its result as a tab (`::Compare:<id>`) of
 //! this window, an open one brought to the front.
 
@@ -26,13 +27,13 @@ impl Root {
         if !list.can_compare_files() {
             return;
         }
-        let files = list.selected_paths();
-        if files.len() > 1 {
-            return self.start_compare(files, cx);
+        let (files, folders) = list.compare_selection();
+        if files.len() > 1 || !folders.is_empty() {
+            return self.start_compare(files, folders, cx);
         }
         let Some(first) = files.into_iter().next() else { return };
         if let Some(second) = self.other_half_file(cx) {
-            return self.start_compare(vec![first, second], cx);
+            return self.start_compare(vec![first, second], Vec::new(), cx);
         }
         let prompt = Some(t("compare.compare_button").into());
         let chosen =
@@ -40,7 +41,7 @@ impl Root {
         cx.spawn_in(window, async move |root, cx| {
             let Ok(Ok(Some(paths))) = chosen.await else { return };
             let Some(second) = paths.into_iter().next() else { return };
-            let _ = root.update(cx, |root, cx| root.start_compare(vec![first, second], cx));
+            let _ = root.update(cx, |root, cx| root.start_compare(vec![first, second], Vec::new(), cx));
         })
         .detach();
     }
@@ -49,13 +50,15 @@ impl Root {
     fn other_half_file(&self, cx: &App) -> Option<PathBuf> {
         let other = self.tabs.active_partner()?;
         let list = self.tabs.tabs[other].list.as_ref()?.read(cx);
-        (list.selected_count() == 1 && list.can_compare_files())
+        (list.selected_count() == 1 && list.selected_folders() == 0 && list.can_compare_files())
             .then(|| list.selected_paths())
             .and_then(|mut p| p.pop())
     }
 
-    fn start_compare(&mut self, files: Vec<PathBuf>, cx: &mut Context<Self>) {
-        let spec = JobSpec::Compare { files, result: Default::default() };
+    fn start_compare(&mut self, files: Vec<PathBuf>, folders: Vec<PathBuf>, cx: &mut Context<Self>) {
+        // Hidden files below the folders as the lists show them.
+        let hidden = crate::shared::Shared::get(cx).settings.show_hidden;
+        let spec = JobSpec::Compare { files, folders, hidden, result: Default::default() };
         // A comparison has no conflicts to decide.
         ops::start_job(spec, ConflictPolicy::Fixed(Resolution::Skip), &self.id, cx);
     }

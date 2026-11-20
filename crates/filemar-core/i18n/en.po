@@ -1243,6 +1243,12 @@ msgstr[1] "{} unique"
 msgid "compare.result_gone"
 msgstr "The result of this comparison is no longer kept. Compare the files again."
 
+msgid "compare.searched_in"
+msgstr "Looked for duplicates in {}"
+
+msgid "compare.searching_in"
+msgstr "Looking for duplicates in {}"
+
 msgid "compare.summary"
 msgstr "{}: {}, {}"
 

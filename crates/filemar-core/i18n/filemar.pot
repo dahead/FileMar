@@ -1243,6 +1243,12 @@ msgstr[1] ""
 msgid "compare.result_gone"
 msgstr ""
 
+msgid "compare.searched_in"
+msgstr ""
+
+msgid "compare.searching_in"
+msgstr ""
+
 msgid "compare.summary"
 msgstr ""
 

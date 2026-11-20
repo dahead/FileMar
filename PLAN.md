@@ -285,14 +285,7 @@ reachable everywhere (Edit menu, the compare tab's context menu, a menu button i
 actions are Delete, Delete permanently, Cut / Move to… and "Replace with hard links"; the result tab updates after
 them. A rule "keep the file in folder X" is not built for now.
 
-- [ ] 30a Engine: core `compare_files` takes folders besides files and walks them with the `DirReader` (sizes and
-  hard link ids from the walk, no stat per file; names in one arena, paths built only for files whose size is not
-  unique); empty files, links to files and other file systems below a folder are skipped, hidden files as the list
-  shows them, hard links count once; a folder search keeps only the duplicate groups and the number of unique files;
-  every file keeps its modified time (keep rules, the hard link check). Progress: files counted while walking, then
-  bytes.
-- [ ] 30b App: "Compare files" takes the selected folders (recursively) with the selected files, and the shown
-  folder while nothing is selected; the card names the folders. The compare view maps items to result files, so
+- [ ] 30b App: the compare view maps items to result files, so
   files that are gone and groups left with one file (or one file under several names) drop out when it is read
   again; compare views are read again after every finished job, undo and redo.
 - [ ] 30c "Select duplicates": core `compare_files::keep` picks the file kept per group (oldest, newest, shortest

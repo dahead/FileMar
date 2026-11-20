@@ -67,11 +67,24 @@ impl FileList {
         filemar_core::virtual_folder::compare_job(&self.folder).is_some()
     }
 
-    /// "Compare files" can run: only files are selected, and they lie on this computer (also in a tag view or a
-    /// compare result, whose items have real paths).
+    /// "Compare files" can run: the items lie on this computer (also in a tag view or a compare result, whose
+    /// items have real paths) and something is selected, or nothing is and the list shows a folder of this computer.
     pub fn can_compare_files(&self) -> bool {
         let real = self.has_local_items() || self.in_tag_view() || self.in_compare_view();
-        real && self.has_selection() && self.selected_folders() == 0
+        real && (self.has_selection() || self.plain_folder().is_some())
+    }
+
+    /// What "Compare files" compares: the selected files and folders, or the shown folder while nothing is selected.
+    pub fn compare_selection(&self) -> (Vec<PathBuf>, Vec<PathBuf>) {
+        if !self.has_selection() {
+            return (Vec::new(), self.plain_folder().map(PathBuf::from).into_iter().collect());
+        }
+        let (mut files, mut folders) = (Vec::new(), Vec::new());
+        for i in self.sel.in_order(&self.view) {
+            let path = self.item_path(i as usize);
+            if self.listing.item(i as usize).is_dir() { folders.push(path) } else { files.push(path) }
+        }
+        (files, folders)
     }
 
     /// The shown comparison's result.

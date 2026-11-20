@@ -30,8 +30,9 @@ pub enum JobSpec {
     EmptyTrash,
     /// Runs an rsync sync pair with `program`.
     Rsync { pair: filemar_core::cloud::SyncPair, program: PathBuf, style: filemar_core::cloud::rsync::PathStyle },
-    /// Compares `files` (core `compare_files`); the result is set into `result` when it ends.
-    Compare { files: Vec<PathBuf>, result: crate::compared::SharedResult },
+    /// Compares `files` and the files below `folders` (core `compare_files`; hidden ones below the folders with
+    /// `hidden`); the result is set into `result` when it ends.
+    Compare { files: Vec<PathBuf>, folders: Vec<PathBuf>, hidden: bool, result: crate::compared::SharedResult },
 }
 
 /// The texts of a task's card.
@@ -54,7 +55,8 @@ impl JobSpec {
             JobSpec::Transfer { sources, .. } | JobSpec::Compress { sources, .. } | JobSpec::Links { sources, .. } => {
                 sources.is_empty()
             }
-            JobSpec::Extract { archives, .. } | JobSpec::Compare { files: archives, .. } => archives.is_empty(),
+            JobSpec::Extract { archives, .. } => archives.is_empty(),
+            JobSpec::Compare { files, folders, .. } => files.is_empty() && folders.is_empty(),
             JobSpec::Restore { ids } => ids.is_empty(),
             JobSpec::EmptyTrash | JobSpec::Rsync { .. } => false,
         }
@@ -92,7 +94,8 @@ impl JobSpec {
             JobSpec::Transfer { sources, .. } | JobSpec::Compress { sources, .. } | JobSpec::Links { sources, .. } => {
                 sources.clone()
             }
-            JobSpec::Extract { archives, .. } | JobSpec::Compare { files: archives, .. } => archives.clone(),
+            JobSpec::Extract { archives, .. } => archives.clone(),
+            JobSpec::Compare { files, folders, .. } => [&files[..], folders].concat(),
             // The trash of the home folder's drive (other drives keep their own, emptied in the same pass).
             JobSpec::EmptyTrash => std::env::home_dir().into_iter().collect(),
             JobSpec::Rsync { pair, .. } => vec![PathBuf::from(&pair.local), PathBuf::from(&pair.remote)],
@@ -112,12 +115,13 @@ impl JobSpec {
     /// here, e.g. a server is involved or the job has no sources).
     pub fn counted_paths(&self) -> Option<Vec<PathBuf>> {
         let sources = match self {
-            JobSpec::Transfer { sources, .. } | JobSpec::Compress { sources, .. } => sources,
-            JobSpec::Extract { archives, .. } | JobSpec::Compare { files: archives, .. } => archives,
+            JobSpec::Transfer { sources, .. } | JobSpec::Compress { sources, .. } => sources.clone(),
+            JobSpec::Extract { archives, .. } => archives.clone(),
+            JobSpec::Compare { files, folders, .. } => [&files[..], folders].concat(),
             _ => return None,
         };
         let local = !sources.is_empty() && !sources.iter().any(|s| filemar_core::remote::is_remote(s));
-        local.then(|| sources.clone())
+        local.then_some(sources)
     }
 
     /// Starts the job on its own thread. `ctx` answers the conflicts of copies and moves.
@@ -160,10 +164,17 @@ impl JobSpec {
             JobSpec::Rsync { pair, program, style } => {
                 Job::spawn("rsync", move |c, p| crate::sync::job::run(platform, &program, &pair, style, c, p))
             }
-            JobSpec::Compare { files, result } => {
+            JobSpec::Compare { files, folders, hidden, result } => {
                 let identity = ctx.files;
+                let reader = platform.dir_reader();
                 Job::spawn(tr_mark!("cmd.compare_files"), move |c, p| {
-                    let compared = filemar_core::compare_files::compare(&files, identity.as_ref(), c, p);
+                    let search = filemar_core::compare_files::Search {
+                        files: &files,
+                        folders: &folders,
+                        include_hidden: hidden,
+                    };
+                    let compared =
+                        filemar_core::compare_files::compare(&search, reader.as_ref(), identity.as_ref(), c, p);
                     let outcome = file_ops::OpOutcome {
                         errors: compared.errors.clone(),
                         cancelled: compared.cancelled,
@@ -242,6 +253,12 @@ impl JobSpec {
                     filemar_core::cloud::Direction::Upload => Vec::new(),
                 };
                 (tf!("cloud.syncing", title), tf!("cloud.synced", title), tf!("ops.from_to", from, to), folders)
+            }
+            JobSpec::Compare { files, folders, .. } if !folders.is_empty() => {
+                let all = [&folders[..], files].concat();
+                let what = what(&all);
+                let (running, done) = (tf!("compare.searching_in", what), tf!("compare.searched_in", what));
+                (running, done, detail(&all, None), Vec::new())
             }
             JobSpec::Compare { files, .. } => {
                 let (running, done) = match &files[..] {

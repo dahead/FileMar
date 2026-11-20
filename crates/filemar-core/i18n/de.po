@@ -1243,6 +1243,12 @@ msgstr[1] "{} ohne Duplikat"
 msgid "compare.result_gone"
 msgstr "Das Ergebnis dieses Vergleichs wird nicht mehr aufbewahrt. Die Dateien bitte erneut vergleichen."
 
+msgid "compare.searched_in"
+msgstr "Duplikate in {} gesucht"
+
+msgid "compare.searching_in"
+msgstr "Duplikate in {} werden gesucht"
+
 msgid "compare.summary"
 msgstr "{}: {}, {}"
 
