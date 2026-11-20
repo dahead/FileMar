@@ -166,11 +166,11 @@ Each thing to remember is one sentence here, never a Claude memory file and neve
   user's Linux machine) are a Vulkan-only start of `gpui_wgpu` (OpenGL only as fallback) and SPIR-V that
   `gpui_wgpu/build.rs` compiles from the WGSL shaders and Vulkan loads directly (`PASSTHROUGH_SHADERS`), which holds
   only while every bind group layout in `wgpu_renderer.rs` keeps its bindings 0..n without gaps.
-- On Windows (2026-11-20, measured on the VM, so only as a breakdown) the first present went from ~256 ms to ~210 ms
-  through `gpui_windows` loading the system fonts on a worker and taking them at the first font selection, creating
-  the drag image helper on first use and painting without waiting for the vsync thread, plus filemar creating the
-  tray icon after the first frame and delay-loading 15 system DLLs (`crates/filemar/build.rs`), while what is left
-  is mostly Windows' own work showing and focusing the first window (~40 ms in `SetWindowPlacement`, most of it
+- On Windows (2026-11-20, measured on the VM with its display awake, so only as a breakdown) the first present went from
+  ~266 ms to ~220 ms through `gpui_windows` loading the system fonts on a worker and taking them at the first font
+  selection, creating the drag image helper on first use and painting without waiting for the vsync thread, plus filemar
+  creating the tray icon after the first frame and delay-loading 15 system DLLs (`crates/filemar/build.rs`), while what
+  is left is mostly Windows' own work showing and focusing the first window (~40 ms in `SetWindowPlacement`, most of it
   `WM_ACTIVATE` setting up input methods), ~15 ms of DLL loading before `main` and WARP rendering.
 - Todo for later: the main menu and the context menus hide unavailable entries instead of graying them out, because
   the menus get too long (until then the Hard rule "unavailable items stay visible and grayed out" applies).
