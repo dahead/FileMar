@@ -2085,7 +2085,7 @@ dependencies = [
 
 [[package]]
 name = "filemar"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "chrono",
  "filemar-core",
@@ -2108,7 +2108,7 @@ dependencies = [
 
 [[package]]
 name = "filemar-core"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "base64 0.23.1",
  "blake3",
@@ -2140,11 +2140,11 @@ dependencies = [
 
 [[package]]
 name = "filemar-i18n"
-version = "0.1.8"
+version = "0.1.9"
 
 [[package]]
 name = "filemar-platform"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "dirs 7.0.0",
  "filemar-core",
@@ -2168,7 +2168,7 @@ dependencies = [
 
 [[package]]
 name = "filemar-remote"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "chrono",
  "filemar-core",
