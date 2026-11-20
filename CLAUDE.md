@@ -129,8 +129,8 @@ crate has its own). After adding ids: `cargo run -p filemar-i18n -- update`, the
 
 ## Hard rules
 
-- **Max 600 lines per code file** (`.rs`, `.sh`, `.ps1`, `.py`, build scripts), every line counted. Split by
-  responsibility before the limit; aim for ≤ 400.
+- **Max 600 lines (LOC) per code file** (`.rs`, `.sh`, `.ps1`, `.py`, build scripts, every line counted), so a file
+  is split by responsibility before it reaches the limit, aiming for ≤ 400.
 - **US English only** in code, identifiers, comments, file names, commit messages, logs and UI texts; other
   languages only in `.po` catalogs.
 - The name is **filemar** everywhere (crates `filemar-*`, binary, config folder).
@@ -144,3 +144,16 @@ crate has its own). After adding ids: `cargo run -p filemar-i18n -- update`, the
   unavailable items stay visible and grayed out.
 - UI/UX work follows the project skill `filemar-ui` (Explorer-like look, Chrome/Firefox-style tabs, functional
   animation only, Fluent 2 dialogs); the SessionStart hook loads it.
+
+## Remember
+
+Each thing to remember is one sentence here, never a Claude memory file and never a reference to another file.
+
+- The version in `[workspace.package]` (now 0.1.8) stays as it is until the user asks for a new one.
+- The build number in Settings → About is the commit count plus the short hash (`crates/filemar/build.rs`, from git
+  or `FILEMAR_BUILD`), so it rises with every commit and needs no manual bump.
+- The startup trace marks added on 2026-11-20 (`main.rs`: "shared state ready", "updater started", "system accent
+  read", "window services ready", "windows opened"; `Root::new`: "first window and renderer created";
+  `open_window`: "first window built"; `list/receive.rs`: "first rows received", "first folder read"; `trace.rs`:
+  `mark_once`, `traced` and the `on_next_frame` "first frame on screen" in `first_frame`) get commented out, not
+  deleted, once the startup time is improved.
