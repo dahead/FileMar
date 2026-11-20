@@ -1,7 +1,8 @@
 <#
 .SYNOPSIS
     Makes release ZIPs from a git commit or tag (exactly what is committed, never uncommitted changes):
-      dist\filemar-<v>-windows-<arch>.zip   filemar.exe, README.md, SHA256SUMS.txt at the root (the deploy.ps1 format)
+      dist\filemar-<v>-windows-<arch>.zip   filemar.exe, install.ps1, README.md, SHA256SUMS.txt at the root (the
+                                            deploy.ps1 format)
       dist\filemar-<v>-src.zip              the source code of that commit (git archive)
     The version is the one in [workspace.package] of that commit's Cargo.toml (bump it with scripts\build.ps1).
     Nothing is pushed or published; the update manifest and Codeberg upload stay with deploy.ps1 / publish.py.
@@ -103,6 +104,10 @@ try {
     $pkg = Join-Path $stage 'pkg'
     New-Item -ItemType Directory $pkg | Out-Null
     Copy-Item $exe $pkg
+    $installer = Join-Path $src 'scripts\install.ps1'
+    # Commits from before install.ps1 existed get the current one.
+    if (-not (Test-Path $installer)) { $installer = Join-Path $PSScriptRoot 'install.ps1' }
+    Copy-Item $installer $pkg
     $readme = Join-Path $src 'README.md'
     if (Test-Path $readme) { Copy-Item $readme $pkg }
     $sums = Get-ChildItem $pkg -File | Sort-Object Name |
@@ -112,7 +117,7 @@ try {
     if (Test-Path $zip) { Remove-Item $zip -Force }
     Compress-Archive -Path (Join-Path $pkg '*') -DestinationPath $zip -CompressionLevel Optimal
     Write-Host ('Program:  {0} ({1:N1} MB)' -f $zip, ((Get-Item $zip).Length / 1MB)) -ForegroundColor Green
-    Write-Host 'Users unpack it anywhere and start filemar.exe (it updates itself).'
+    Write-Host 'Users unpack it and run install.ps1, or start filemar.exe where it is (it updates itself).'
 } finally {
     $env:CARGO_TARGET_DIR = $savedTargetDir
     if ($stage -and (Test-Path $stage)) { Remove-Item $stage -Recurse -Force }

@@ -20,7 +20,15 @@ Browser-style tabs, split view, folder comparison, embedded terminals – and 10
 
 Get the package for your system from the [releases page](https://codeberg.org/dahead/FileMar/releases).
 
-**Windows** – unpack the ZIP into a folder of your choice and start `filemar.exe`.
+**Windows** – unpack the ZIP and run in PowerShell:
+
+```powershell
+.\install.ps1             # for the current user; -System (administrator) for all users
+.\install.ps1 -Uninstall  # removes it again (also under Settings > Apps > Installed apps)
+```
+
+If scripts are blocked: `powershell -ExecutionPolicy Bypass -File .\install.ps1`. Without installing, `filemar.exe`
+also runs from any folder.
 
 **Linux** – unpack the archive and run:
 

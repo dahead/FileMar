@@ -68,7 +68,7 @@ none). A share or folder the user enters as a source is read directly; its manif
 
 | Target | File | Contents |
 |---|---|---|
-| Windows | `filemar-<v>-windows-<arch>.zip` | `filemar.exe`, `README.md`, `SHA256SUMS.txt` at the root |
+| Windows | `filemar-<v>-windows-<arch>.zip` | `filemar.exe`, `install.ps1`, `README.md`, `SHA256SUMS.txt` at the root |
 | Linux | `filemar-<v>-linux-<arch>.tar.gz` | folder `filemar-<v>/` with `filemar`, `install.sh`, `filemar.desktop`, `filemar.png`, `README.md`, `SHA256SUMS.txt` |
 | Linux | `filemar-<v>-<arch>.AppImage` | built when `appimagetool` is found (`$APPIMAGETOOL` or `PATH`); `--appimage` requires it |
 | Linux | `filemar_<v>-1_<debarch>.deb` | with `--deb` (`cargo install cargo-deb`); installs to `/usr/bin`, desktop file and icon under `/usr/share` |
@@ -86,7 +86,7 @@ release never contains uncommitted changes. The version is the one in that commi
 
 - Linux `filemar-<v>-linux-<arch>.zip`: folder `filemar-<v>/` with `filemar`, `install.sh`, `filemar.desktop`,
   `filemar.png`, `README.md`, `SHA256SUMS.txt`;
-- Windows `filemar-<v>-windows-<arch>.zip`: `filemar.exe`, `README.md`, `SHA256SUMS.txt` at the root (the same
+- Windows `filemar-<v>-windows-<arch>.zip`: `filemar.exe`, `install.ps1`, `README.md`, `SHA256SUMS.txt` at the root (the same
   file name and layout as `deploy.ps1`'s package, which replaces it when run afterwards);
 - `filemar-<v>-src.zip`: the source of the commit.
 
@@ -107,6 +107,25 @@ xkbcommon, Vulkan optional). `install.sh` ships in the tarball and the ZIP:
 `--uninstall` removes it again (settings stay), `--binary FILE` installs another program file. The script checks
 `SHA256SUMS.txt`, refuses programs built for another CPU, writes the desktop file with the full program path, and
 names the missing libraries with the install command of the distribution (pacman, apt, dnf, zypper).
+
+## Installing on Windows (`install.ps1`)
+
+The counterpart of `install.sh`, in the Windows ZIP. Run from PowerShell (blocked scripts:
+`powershell -ExecutionPolicy Bypass -File .\install.ps1`); after `scripts\build.ps1` it also installs
+`publish\filemar.exe` straight from `scripts\`:
+
+| Command | Installs to | Updates |
+|---|---|---|
+| `.\install.ps1` | `%LOCALAPPDATA%\Programs\filemar` (settings stay in `%APPDATA%\filemar`) | filemar updates itself |
+| `.\install.ps1 -System` (administrator) | `%ProgramFiles%\filemar` | by running a newer `install.ps1` |
+| `.\install.ps1 -Prefix DIR` | `DIR` (no PATH change, no "Installed apps" entry) | |
+
+It adds a Start menu entry, puts the folder on the PATH (`-NoPath` skips it) and lists filemar under "Installed
+apps", whose uninstall runs the copy of `install.ps1` in the program folder. `-Uninstall` removes it again together
+with "Start with Windows" and "Open folders with filemar" (settings stay), `-Binary FILE` installs another program
+file. The script checks `SHA256SUMS.txt`, refuses programs built for another CPU, and replaces a running filemar by
+moving it aside to `filemar.exe.old` (as an update does). It is ASCII only: Windows PowerShell 5.1 reads scripts
+without BOM in the ANSI code page.
 
 ## Manifest format
 
