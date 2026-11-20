@@ -71,7 +71,10 @@ struct GPUState {
 
 struct DirectWriteState {
     gpu_state: GPUState,
-    system_font_collection: IDWriteFontCollection1,
+    /// maynard: taken at the first use (`system_fonts`) from `system_fonts_loading`, the worker
+    /// that loads it from the start of the platform, so the main thread does not wait for it.
+    system_font_collection: Option<IDWriteFontCollection1>,
+    system_fonts_loading: Option<std::thread::JoinHandle<Option<IDWriteFontCollection1>>>,
     custom_font_collection: IDWriteFontCollection1,
     fonts: Vec<FontInfo>,
     font_to_font_id: HashMap<Font, FontId>,
@@ -162,8 +165,31 @@ impl GPUState {
     }
 }
 
+/// maynard: loads the system font collection (~30 ms at start) on a worker thread; the text system
+/// takes it at its first font selection, long after the platform's setup.
+pub(crate) fn load_system_fonts_in_background()
+-> Option<std::thread::JoinHandle<Option<IDWriteFontCollection1>>> {
+    std::thread::Builder::new()
+        .name("SystemFonts".to_owned())
+        .spawn(|| {
+            let factory: IDWriteFactory5 =
+                unsafe { DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED) }.log_err()?;
+            load_system_fonts(&factory)
+        })
+        .log_err()
+}
+
+fn load_system_fonts(factory: &IDWriteFactory5) -> Option<IDWriteFontCollection1> {
+    let mut collection = None;
+    unsafe { factory.GetSystemFontCollection(false, &mut collection, true) }.log_err()?;
+    collection
+}
+
 impl DirectWriteTextSystem {
-    pub(crate) fn new(directx_devices: &DirectXDevices) -> Result<Self> {
+    pub(crate) fn new(
+        directx_devices: &DirectXDevices,
+        system_fonts_loading: Option<std::thread::JoinHandle<Option<IDWriteFontCollection1>>>,
+    ) -> Result<Self> {
         let factory: IDWriteFactory5 = unsafe { DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED)? };
         // The `IDWriteInMemoryFontFileLoader` here is supported starting from
         // Windows 10 Creators Update, which consequently requires the entire
@@ -190,13 +216,6 @@ impl DirectWriteTextSystem {
             system_subpixel_rendering,
         };
 
-        let system_font_collection = unsafe {
-            let mut result = None;
-            components
-                .factory
-                .GetSystemFontCollection(false, &mut result, true)?;
-            result.context("Failed to get system font collection")?
-        };
         let custom_font_set = unsafe { components.builder.CreateFontSet()? };
         let custom_font_collection = unsafe {
             components
@@ -208,7 +227,8 @@ impl DirectWriteTextSystem {
             components,
             state: RwLock::new(DirectWriteState {
                 gpu_state,
-                system_font_collection,
+                system_font_collection: None,
+                system_fonts_loading,
                 custom_font_collection,
                 fonts: Vec::new(),
                 font_to_font_id: HashMap::default(),
@@ -229,7 +249,7 @@ impl PlatformTextSystem for DirectWriteTextSystem {
     }
 
     fn all_font_names(&self) -> Vec<String> {
-        self.state.read().all_font_names(&self.components)
+        self.state.write().all_font_names(&self.components)
     }
 
     fn font_id(&self, font: &Font) -> Result<FontId> {
@@ -301,20 +321,37 @@ impl PlatformTextSystem for DirectWriteTextSystem {
 }
 
 impl DirectWriteState {
+    /// The system font collection: the loading worker's on the first call (joined, it is usually
+    /// done by then), loaded here if the worker failed, and the custom collection if that fails too.
+    fn system_fonts(&mut self, factory: &IDWriteFactory5) -> IDWriteFontCollection1 {
+        let loading = &mut self.system_fonts_loading;
+        let custom = &self.custom_font_collection;
+        self.system_font_collection
+            .get_or_insert_with(|| {
+                loading
+                    .take()
+                    .and_then(|worker| worker.join().ok().flatten())
+                    .or_else(|| load_system_fonts(factory))
+                    .unwrap_or_else(|| custom.clone())
+            })
+            .clone()
+    }
+
     fn select_and_cache_font(
         &mut self,
         components: &DirectWriteComponents,
         font: &Font,
     ) -> Option<FontId> {
         let select_font = |this: &mut DirectWriteState, font: &Font| -> Option<FontId> {
-            let info = [&this.custom_font_collection, &this.system_font_collection]
+            let system_font_collection = this.system_fonts(&components.factory);
+            let info = [&this.custom_font_collection, &system_font_collection]
                 .into_iter()
                 .find_map(|font_collection| unsafe {
                     DirectWriteState::make_font_from_font_collection(
                         font,
                         font_collection,
                         &components.factory,
-                        &this.system_font_collection,
+                        &system_font_collection,
                         &components.system_ui_font_name,
                     )
                 })?;
@@ -338,7 +375,8 @@ impl DirectWriteState {
             .log_err()
             .is_some();
             if font_collection_updated && let Some(collection) = collection {
-                self.system_font_collection = collection;
+                self.system_fonts_loading = None;
+                self.system_font_collection = Some(collection);
             }
             font_id = select_font(self, font);
         };
@@ -1270,9 +1308,10 @@ impl DirectWriteState {
         }
     }
 
-    fn all_font_names(&self, components: &DirectWriteComponents) -> Vec<String> {
+    fn all_font_names(&mut self, components: &DirectWriteComponents) -> Vec<String> {
+        let system_font_collection = self.system_fonts(&components.factory);
         let mut result =
-            get_font_names_from_collection(&self.system_font_collection, &components.locale);
+            get_font_names_from_collection(&system_font_collection, &components.locale);
         result.extend(get_font_names_from_collection(
             &self.custom_font_collection,
             &components.locale,
@@ -2008,7 +2047,7 @@ mod tests {
     #[test]
     fn color_emoji_rasterization_is_stable_across_batches() -> Result<()> {
         let devices = DirectXDevices::new()?;
-        let text_system = DirectWriteTextSystem::new(&devices)?;
+        let text_system = DirectWriteTextSystem::new(&devices, None)?;
 
         let font = Font {
             family: "Segoe UI Emoji".into(),

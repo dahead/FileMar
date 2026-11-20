@@ -91,9 +91,11 @@ pub fn start(startup: Startup, cx: &mut App) {
     // GPUI would quit with the last window, also when it only goes into the tray: filemar decides itself.
     cx.set_quit_mode(gpui::QuitMode::Explicit);
     cx.on_window_closed(|cx, _| last_window_gone(cx)).detach();
+    let mut first_window = None;
     if startup.visible {
         for window in startup.windows {
-            crate::windows::open_window(window, cx);
+            let opened = crate::windows::open_window(window, cx);
+            first_window = first_window.or(opened);
         }
     } else {
         cx.global_mut::<Runner>().hidden = startup.windows;
@@ -108,8 +110,12 @@ pub fn start(startup: Startup, cx: &mut App) {
         });
     }
     // Started minimized, the windows wait in the tray: its icon is there for this start whatever the settings say.
-    if tray_setting || !startup.visible {
+    // Otherwise it follows its setting once the first frame is on screen, which does not wait for it (~10 ms on
+    // Windows).
+    if !startup.visible {
         tray::create(cx);
+    } else if tray_setting {
+        after_first_frame(first_window, cx, tray::sync);
     }
     let config_dir = crate::shared::Shared::get(cx).config_dir.clone();
     let peers = peers::Peers::start(config_dir, inbox);
@@ -131,6 +137,21 @@ pub fn start(startup: Startup, cx: &mut App) {
         }
     })
     .detach();
+}
+
+/// Runs `f` once the first frame of `window` is on screen, or at once without a window. GPUI runs next-frame
+/// callbacks before it draws that frame, so `f` waits for the one after.
+fn after_first_frame(window: Option<gpui::WindowHandle<crate::app::Root>>, cx: &mut App, f: fn(&mut App)) {
+    let scheduled = window.and_then(|window| {
+        window
+            .update(cx, |_, window, _| {
+                window.on_next_frame(move |window, _| window.on_next_frame(move |_, cx| f(cx)));
+            })
+            .ok()
+    });
+    if scheduled.is_none() {
+        f(cx);
+    }
 }
 
 /// The process ends when its last window is gone (merged into another process' window) and none waits in the tray –

@@ -49,7 +49,7 @@ pub struct WindowsPlatform {
     foreground_executor: ForegroundExecutor,
     text_system: Arc<dyn PlatformTextSystem>,
     direct_write_text_system: Option<Arc<DirectWriteTextSystem>>,
-    drop_target_helper: Option<IDropTargetHelper>,
+    drop_target_helper: DropTargetHelper,
     /// Flag to instruct the `VSyncProvider` thread to invalidate the directx devices
     /// as resizing them has failed, causing us to have lost at least the render target.
     invalidate_devices: Arc<AtomicBool>,
@@ -162,26 +162,19 @@ impl Drop for PowerRequest {
 
 impl WindowsPlatform {
     pub fn new(headless: bool) -> Result<Self> {
+        // maynard: the system fonts load on a worker; the text system takes them at its first use.
+        let system_fonts = if headless {
+            None
+        } else {
+            load_system_fonts_in_background()
+        };
         unsafe {
             OleInitialize(None).context("unable to initialize Windows OLE")?;
         }
-        let (directx_devices, text_system, direct_write_text_system) = if !headless {
-            let devices = DirectXDevices::new().context("Creating DirectX devices")?;
-            let dw_text_system = Arc::new(
-                DirectWriteTextSystem::new(&devices)
-                    .context("Error creating DirectWriteTextSystem")?,
-            );
-            (
-                Some(devices),
-                dw_text_system.clone() as Arc<dyn PlatformTextSystem>,
-                Some(dw_text_system),
-            )
+        let directx_devices = if headless {
+            None
         } else {
-            (
-                None,
-                Arc::new(gpui::NoopTextSystem::new()) as Arc<dyn PlatformTextSystem>,
-                None,
-            )
+            Some(DirectXDevices::new().context("Creating DirectX devices")?)
         };
 
         let (main_sender, main_receiver) = PriorityQueueReceiver::new();
@@ -199,7 +192,7 @@ impl WindowsPlatform {
             validation_number,
             main_sender: Some(main_sender),
             main_receiver: Some(main_receiver),
-            directx_devices,
+            directx_devices: directx_devices.clone(),
             dispatcher: None,
         };
         let result = unsafe {
@@ -233,18 +226,28 @@ impl WindowsPlatform {
         let background_executor = BackgroundExecutor::new(dispatcher.clone());
         let foreground_executor = ForegroundExecutor::new(dispatcher);
 
-        let drop_target_helper: Option<IDropTargetHelper> = if !headless {
-            Some(unsafe {
-                CoCreateInstance(&CLSID_DragDropHelper, None, CLSCTX_INPROC_SERVER)
-                    .context("Error creating drop target helper.")?
-            })
-        } else {
-            None
-        };
+        let drop_target_helper = DropTargetHelper::default();
         let icon = if !headless {
             load_icon().unwrap_or_default()
         } else {
             HICON::default()
+        };
+
+        let (text_system, direct_write_text_system) = match &directx_devices {
+            Some(devices) => {
+                let dw_text_system = Arc::new(
+                    DirectWriteTextSystem::new(devices, system_fonts)
+                        .context("Error creating DirectWriteTextSystem")?,
+                );
+                (
+                    dw_text_system.clone() as Arc<dyn PlatformTextSystem>,
+                    Some(dw_text_system),
+                )
+            }
+            None => (
+                Arc::new(gpui::NoopTextSystem::new()) as Arc<dyn PlatformTextSystem>,
+                None,
+            ),
         };
 
         Ok(Self {
@@ -291,7 +294,7 @@ impl WindowsPlatform {
             executor: self.foreground_executor.clone(),
             current_cursor: self.inner.state.current_cursor.get(),
             cursor_visible: self.inner.state.cursor_visible.clone(),
-            drop_target_helper: self.drop_target_helper.clone().unwrap(),
+            drop_target_helper: self.drop_target_helper.clone(),
             validation_number: self.inner.validation_number,
             main_receiver: self.inner.main_receiver.clone(),
             platform_window_handle: self.handle,
@@ -508,6 +511,14 @@ impl Platform for WindowsPlatform {
     fn run(&self, on_finish_launching: Box<dyn 'static + FnOnce()>) {
         on_finish_launching();
         if !self.headless {
+            // maynard: the windows opened while launching paint as soon as the message loop is idle,
+            // instead of waiting for the vsync thread to start and see its first vblank (the paint
+            // sent by showing them came before GPUI could draw and was dropped).
+            for hwnd in self.raw_window_handles.read().iter() {
+                unsafe {
+                    let _ = RedrawWindow(Some(hwnd.as_raw()), None, None, RDW_INVALIDATE);
+                }
+            }
             self.begin_vsync_thread();
         }
 
@@ -1271,7 +1282,7 @@ pub(crate) struct WindowCreationInfo {
     pub(crate) executor: ForegroundExecutor,
     pub(crate) current_cursor: Option<HCURSOR>,
     pub(crate) cursor_visible: Arc<AtomicBool>,
-    pub(crate) drop_target_helper: IDropTargetHelper,
+    pub(crate) drop_target_helper: DropTargetHelper,
     pub(crate) validation_number: usize,
     pub(crate) main_receiver: PriorityQueueReceiver<RunnableVariant>,
     pub(crate) platform_window_handle: HWND,

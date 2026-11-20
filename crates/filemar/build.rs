@@ -1,4 +1,5 @@
-//! Stamps the build number into the program and embeds the icon and version info into the Windows program.
+//! Stamps the build number into the program, embeds the icon and version info into the Windows program and lets
+//! Windows load the system libraries filemar does not need at start only when they are first used.
 //!
 //! The build number is the number of commits up to the built one plus its short hash (`524 (d78f699)`), so every
 //! build shows which source it comes from (Settings → About). It comes from `FILEMAR_BUILD` when set (the release
@@ -19,6 +20,40 @@ fn main() {
     };
     println!("cargo:rustc-env=FILEMAR_BUILD={build}");
     windows_resources(number);
+    delay_load();
+}
+
+/// System libraries the Windows program loads on first use instead of before `main` (MSVC `/DELAYLOAD`): the
+/// network, update signature, accessibility and similar ones; each one loaded at start costs time before the first
+/// window. Only libraries whose functions filemar calls (no data imports) can be delay-loaded; the linker refuses
+/// the others.
+fn delay_load() {
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows")
+        || std::env::var("CARGO_CFG_TARGET_ENV").as_deref() != Ok("msvc")
+    {
+        return;
+    }
+    const LIBRARIES: &[&str] = &[
+        "comctl32.dll",
+        "crypt32.dll",
+        "icuuc.dll",
+        "iphlpapi.dll",
+        "mpr.dll",
+        "netapi32.dll",
+        "propsys.dll",
+        "psapi.dll",
+        "uiautomationcore.dll",
+        "userenv.dll",
+        "version.dll",
+        "winhttp.dll",
+        "winmm.dll",
+        "wintrust.dll",
+        "ws2_32.dll",
+    ];
+    for library in LIBRARIES {
+        println!("cargo:rustc-link-arg-bins=/DELAYLOAD:{library}");
+    }
+    println!("cargo:rustc-link-arg-bins=delayimp.lib");
 }
 
 /// (commit count, "count (hash)") of the checked-out commit; the build script runs again when it changes.

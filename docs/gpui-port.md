@@ -5,8 +5,8 @@ the git history before the switch, e.g. `git show 3692785:crates/filemar/src/lis
 
 ## Building and checking
 
-- `cargo build`, `cargo clippy --all-targets`, `cargo fmt --all` at the repository root (the first build
-  fetches Zed's repository). The GPUI crate cannot be cross-checked for Windows from Linux.
+- `cargo build`, `cargo clippy --all-targets`, `cargo fmt` (never `--all`: it would also format the GPUI copy in
+  `3rdparty/`) at the repository root. The GPUI crate cannot be cross-checked for Windows from Linux.
 
 ## Building blocks
 
