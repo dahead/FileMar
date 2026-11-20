@@ -12,3 +12,6 @@ target/
 
 # agent worktrees (Claude Code)
 .claude/worktrees/
+
+# private notes for Claude Code (never committed)
+CLAUDE.local.md
