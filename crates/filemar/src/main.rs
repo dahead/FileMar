@@ -104,6 +104,9 @@ fn main() {
     let autostart = command_line.has_switch(filemar_platform::AUTOSTART_SWITCH);
     let visible = !(autostart && settings.run_in_background);
     let windows = launch::start_windows(&settings, &session, command_line.folder(), command_line.restart());
+    if visible {
+        list::prefetch::start(&windows, platform);
+    }
     let target = command_line.target;
 
     gpui_platform::application().run(move |cx: &mut App| {
@@ -130,6 +133,7 @@ fn main() {
             cx.update_global::<shared::Shared, _>(|s, _| s.settings_notice = Some(problem));
         }
         runner::start(runner::Startup { instance, windows, visible, target }, cx);
+        list::prefetch::clear();
         cx.activate(true);
     });
 }

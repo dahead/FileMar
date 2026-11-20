@@ -32,6 +32,7 @@ mod ops_api;
 mod paint;
 pub use paint::ERROR;
 mod pointer;
+pub mod prefetch;
 mod receive;
 mod rename;
 mod scape;

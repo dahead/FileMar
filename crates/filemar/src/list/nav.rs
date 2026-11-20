@@ -106,7 +106,10 @@ impl FileList {
             self.load_look(cx);
             self.disk = None;
             self.scroll.reset_to = Some(V2::ZERO);
-            self.start_loading(false);
+            if self.start_loading(false) {
+                // Read ahead at start: what has arrived goes into the first frame.
+                self.receive(cx);
+            }
             self.fetch_disk_space();
         }
         self.watch_folder(cx);
@@ -242,10 +245,11 @@ impl FileList {
     }
 
     /// Starts reading the folder; `keep` leaves the current items on screen until the new listing is complete.
-    pub(super) fn start_loading(&mut self, keep: bool) {
+    /// Returns whether it took over a read started ahead at program start ([`super::prefetch`]).
+    pub(super) fn start_loading(&mut self, keep: bool) -> bool {
         if keep && self.loader.is_some() && !self.reloading {
             // A first load is still streaming: it will show the current state anyway.
-            return;
+            return false;
         }
         if !keep {
             self.take_listing();
@@ -264,9 +268,16 @@ impl FileList {
             self.pointer = Default::default();
             self.colors = FolderColorMap::default();
         }
-        let reader = self.platform.dir_reader();
-        let sorted = keep.then_some(self.sort);
-        self.loader = Some(Loader::start(self.folder.clone(), reader, self.wake.clone(), sorted));
+        let ahead = match keep {
+            true => None,
+            false => super::prefetch::take(&self.folder, self.platform.path_case(), self.wake.clone()),
+        };
+        let took = ahead.is_some();
+        self.loader = Some(ahead.unwrap_or_else(|| {
+            let reader = self.platform.dir_reader();
+            Loader::start(self.folder.clone(), reader, self.wake.clone(), keep.then_some(self.sort))
+        }));
+        took
     }
 
     /// Free space of the folder's volume for the status bar (may block on network paths: worker thread).
