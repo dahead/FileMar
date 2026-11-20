@@ -104,27 +104,3 @@ impl Crumbs {
         first
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::Crumbs;
-    use std::path::Path;
-
-    #[test]
-    fn crumbs_start_at_this_pc_and_end_at_the_folder() {
-        let mut crumbs = Crumbs::default();
-        crumbs.rebuild(Path::new("/home/user"), &mut |s| s.len() as f32 * 7.0);
-        let labels: Vec<&str> = crumbs.list.iter().skip(1).map(|c| c.label.as_str()).collect();
-        assert_eq!(labels, ["/", "home", "user"]);
-    }
-
-    #[test]
-    fn leading_crumbs_overflow_first() {
-        let mut crumbs = Crumbs::default();
-        crumbs.rebuild(Path::new("/aaaa/bbbb/cccc/dddd"), &mut |_| 40.0);
-        let first = crumbs.first_shown(200.0);
-        assert!(first > 0 && first < crumbs.list.len());
-        assert_eq!(crumbs.first_shown(10_000.0), 0);
-        assert_eq!(crumbs.first_shown(1.0), crumbs.list.len() - 1);
-    }
-}

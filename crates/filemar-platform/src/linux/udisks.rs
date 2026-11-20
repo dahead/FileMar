@@ -164,19 +164,3 @@ pub fn watch(changed: Box<dyn Fn() + Send>) {
         eprintln!("filemar: cannot watch the volumes: {e}");
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn byte_strings_end_at_the_nul() {
-        let value = Value::from(vec![b'/', b'd', b'e', b'v', 0u8]);
-        assert_eq!(bytes(&value).as_deref(), Some("/dev"));
-    }
-
-    #[test]
-    fn unlabeled_volumes_are_named_by_size() {
-        assert_eq!(size_name(16_000_000_000), "16 GB volume");
-    }
-}

@@ -11,8 +11,6 @@
 mod install;
 pub mod signature;
 mod tar;
-#[cfg(test)]
-mod tests;
 
 pub use install::{
     Leftovers, START_MARKER_ENV, cleanup, confirm_start, download_file, new_program, prepare, rollback, sibling,

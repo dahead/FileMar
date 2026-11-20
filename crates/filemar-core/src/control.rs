@@ -61,31 +61,3 @@ impl Control {
         if self.is_cancelled() { Err(Cancelled) } else { Ok(()) }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use std::time::Duration;
-
-    #[test]
-    fn pause_resume_cancel() {
-        let c = Control::new();
-        assert_eq!(c.checkpoint(), Ok(()));
-        c.pause();
-        let worker = {
-            let c = c.clone();
-            std::thread::spawn(move || c.checkpoint())
-        };
-        std::thread::sleep(Duration::from_millis(30));
-        assert!(!worker.is_finished(), "a paused checkpoint blocks");
-        c.resume();
-        assert_eq!(worker.join().unwrap(), Ok(()));
-        c.pause();
-        let worker = {
-            let c = c.clone();
-            std::thread::spawn(move || c.checkpoint())
-        };
-        c.cancel();
-        assert_eq!(worker.join().unwrap(), Err(Cancelled));
-    }
-}

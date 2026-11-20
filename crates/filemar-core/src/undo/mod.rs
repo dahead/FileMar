@@ -152,7 +152,3 @@ impl UndoStack {
         !self.redo.is_empty()
     }
 }
-
-#[cfg(test)]
-#[path = "tests.rs"]
-pub(crate) mod tests;

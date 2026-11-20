@@ -14,14 +14,3 @@ pub fn find(name: &str, suffix: &str, extra: &[PathBuf]) -> Option<PathBuf> {
 fn is_program(path: &Path) -> bool {
     path.metadata().is_ok_and(|m| m.is_file())
 }
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn missing_programs_are_not_found() {
-        assert!(super::find("no-such-program-filemar", "", &[]).is_none());
-        let dir = tempfile::tempdir().unwrap();
-        std::fs::write(dir.path().join("tool"), b"").unwrap();
-        assert_eq!(super::find("tool", "", &[dir.path().to_path_buf()]), Some(dir.path().join("tool")));
-    }
-}

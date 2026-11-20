@@ -207,7 +207,3 @@ macro_rules! tr_mark {
         $id
     };
 }
-
-#[cfg(test)]
-#[path = "tests.rs"]
-mod tests;

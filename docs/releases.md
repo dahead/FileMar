@@ -77,8 +77,8 @@ none). A share or folder the user enters as a source is read directly; its manif
 
 ## Release ZIPs from git (`scripts/release.sh`, `scripts/release.ps1`)
 
-- Linux: `./scripts/release.sh [<tag or commit>] [--tag] [--skip-tests] [--src-only]`
-- Windows (PowerShell): `.\scripts\release.ps1 [-Ref <tag or commit>] [-Tag] [-SkipTests] [-SrcOnly]`
+- Linux: `./scripts/release.sh [<tag or commit>] [--tag] [--src-only]`
+- Windows (PowerShell): `.\scripts\release.ps1 [-Ref <tag or commit>] [-Tag] [-SrcOnly]`
 
 Both build from a clean `git archive` export of the commit (default `HEAD`, which needs a clean working tree), so a
 release never contains uncommitted changes. The version is the one in that commit's `Cargo.toml`. They write into

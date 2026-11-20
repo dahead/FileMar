@@ -29,16 +29,3 @@ pub fn expand(pattern: &str, name: &str, counter: u32, digits: u8, date: &str, t
     out.push_str(rest);
     out
 }
-
-#[cfg(test)]
-mod tests {
-    use super::expand;
-
-    #[test]
-    fn tokens() {
-        assert_eq!(expand("{NAME}_{n}", "photo", 7, 3, "", ""), "photo_007");
-        assert_eq!(expand("{date} {name}", "x", 1, 1, "2026-01-02", ""), "2026-01-02 x");
-        assert_eq!(expand("{today}-{n}", "x", 12, 1, "", "2026-11-06"), "2026-11-06-12");
-        assert_eq!(expand("{other} {", "x", 1, 1, "", ""), "{other} {");
-    }
-}

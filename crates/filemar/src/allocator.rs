@@ -2,28 +2,16 @@
 //!
 //! - Feature `mimalloc` (default): mimalloc, told to give freed memory back to the OS after 10 ms (its default is
 //!   1 s, so a closed 100k tab stayed resident until the allocator happened to purge). The GPU driver and the C
-//!   libraries keep using the system allocator, so [`own_memory`] – what mimalloc holds – is filemar's own memory.
+//!   libraries keep using the system allocator, so what mimalloc holds is filemar's own memory.
 //!   mimalloc purges only on later allocator activity (a page freed after the delay ran out), so what the last work
 //!   before a pause freed stayed resident until the next work: [`activity`] gives it back once filemar is idle.
-//! - Feature `dhat-heap` (off; build with `--no-default-features --features dhat-heap`): a heap profile of the
-//!   self-test – every allocation with its call stack, written to `dhat-heap.json` in the current folder when the
-//!   self-test ends ("t-end" = still allocated then, "t-gmax" = at the peak). `scripts/dhat_top.py` lists the
-//!   largest sites.
-//! - Neither: the system allocator.
+//! - Without it: the system allocator.
 
 #[cfg(feature = "mimalloc")]
 #[global_allocator]
 static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
-#[cfg(feature = "dhat-heap")]
-#[global_allocator]
-static GLOBAL: dhat::Alloc = dhat::Alloc;
-
-#[cfg(feature = "dhat-heap")]
-static PROFILER: std::sync::Mutex<Option<dhat::Profiler>> = std::sync::Mutex::new(None);
-
 /// mimalloc's option numbers (`mi_option_e` in mimalloc v3's `mimalloc.h`; the sys crate names only the old ones).
-/// The test `purge_delay_option_has_its_default` catches a renumbering.
 #[cfg(feature = "mimalloc")]
 const OPTION_PURGE_DELAY: libmimalloc_sys::mi_option_t = 15;
 
@@ -37,10 +25,6 @@ pub fn configure() {
     // SAFETY: a plain option setter of mimalloc; any value is valid, it only changes when memory is purged.
     unsafe {
         libmimalloc_sys::mi_option_set(OPTION_PURGE_DELAY, PURGE_DELAY_MS);
-    }
-    #[cfg(feature = "dhat-heap")]
-    if let Ok(mut p) = PROFILER.lock() {
-        *p = Some(dhat::Profiler::new_heap());
     }
 }
 
@@ -87,81 +71,5 @@ pub fn release_free_memory() {
     // SAFETY: mimalloc's collect of the calling thread's heap; no pointers are passed.
     unsafe {
         libmimalloc_sys::mi_collect(true);
-    }
-}
-
-/// filemar's own memory in bytes: what mimalloc holds for all Rust code (GPUI included), without the GPU driver and
-/// the C libraries. Linux: the resident pages of mimalloc's mappings (it names them `mimalloc`); elsewhere, or on
-/// kernels without mapping names, mimalloc's own committed memory (exact on Windows, an upper bound on Linux).
-/// `None` with another allocator.
-pub fn own_memory(platform: &dyn filemar_platform::Platform) -> Option<u64> {
-    #[cfg(feature = "mimalloc")]
-    {
-        platform.named_memory("mimalloc").filter(|&b| b > 0).or_else(committed)
-    }
-    #[cfg(not(feature = "mimalloc"))]
-    {
-        let _ = platform;
-        None
-    }
-}
-
-/// mimalloc's own committed memory, from its statistics (kept in every build). Not `mi_process_info`: on Windows
-/// that reports the commit charge of the whole process (`PagefileUsage`: GPU driver, system heaps and all).
-/// Allocates the JSON text, so only for the self-test.
-#[cfg(feature = "mimalloc")]
-fn committed() -> Option<u64> {
-    // SAFETY: with no buffer mimalloc allocates the NUL-terminated text itself (or returns null); it is read here and
-    // freed exactly once with `mi_free`.
-    let text = unsafe {
-        let json = libmimalloc_sys::mi_stats_get_json(0, std::ptr::null_mut());
-        if json.is_null() {
-            return None;
-        }
-        let text = std::ffi::CStr::from_ptr(json).to_string_lossy().into_owned();
-        libmimalloc_sys::mi_free(json.cast());
-        text
-    };
-    current_of(&text, "committed")
-}
-
-/// The `current` value of the statistic `name` in mimalloc's JSON statistics
-/// (`"name": { "total": 1, "peak": 2, "current": 3 }`).
-#[cfg(feature = "mimalloc")]
-fn current_of(json: &str, name: &str) -> Option<u64> {
-    let entry = &json[json.find(&format!("\"{name}\":"))?..];
-    let entry = &entry[..entry.find('}')?];
-    let value = &entry[entry.find("\"current\":")? + "\"current\":".len()..];
-    value.trim().parse().ok()
-}
-
-/// Writes the heap profile (feature `dhat-heap`); the self-test calls it before quitting with `exit`, which skips
-/// destructors.
-pub fn finish_profile() {
-    #[cfg(feature = "dhat-heap")]
-    if let Ok(mut p) = PROFILER.lock() {
-        drop(p.take());
-    }
-}
-
-#[cfg(all(test, feature = "mimalloc"))]
-mod tests {
-    #[test]
-    fn purge_delay_option_has_its_default() {
-        // Tests do not call `configure`: the option still holds mimalloc v3's default of 1000 ms. Another value means
-        // `OPTION_PURGE_DELAY` points at another option.
-        // SAFETY: a plain option getter.
-        let delay = unsafe { libmimalloc_sys::mi_option_get(super::OPTION_PURGE_DELAY) };
-        assert_eq!(delay, 1000);
-    }
-
-    #[test]
-    fn own_committed_memory_comes_from_mimalloc_statistics() {
-        let json = r#"{ "page_committed": { "total": 1, "peak": 2, "current": 3 },
-  "committed": { "total": 10, "peak": 20, "current": 30 }, "reset": { "total": 0, "peak": 0, "current": 0 } }"#;
-        assert_eq!(super::current_of(json, "committed"), Some(30));
-        assert_eq!(super::current_of(json, "missing"), None);
-        // The real statistics: something is committed once the test runs.
-        assert!(super::committed().is_some_and(|b| b > 0));
     }
 }

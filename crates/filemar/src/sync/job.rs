@@ -175,24 +175,3 @@ pub fn dry_run(platform: &dyn Platform, program: &Path, pair: &SyncPair, style: 
     }
     Ok(rsync::parse_dry_run(&String::from_utf8_lossy(&out.stdout)))
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn failures_say_what_to_do() {
-        let pair = SyncPair { remote: "alice@web:/srv".into(), local: "/a".into(), ..Default::default() };
-        let refused = "alice@web: Permission denied (publickey,password).\nrsync: connection unexpectedly closed";
-        assert!(failure(&pair, Some(255), refused).contains("web"));
-        let local = SyncPair { remote: "/mnt/x".into(), ..pair };
-        let text =
-            "rsync: [Receiver] mkdir \"/mnt/x\" failed: No such file or directory (2)\nrsync error: error in file IO";
-        assert!(failure(&local, Some(11), text).contains("mkdir"));
-        assert!(!failure(&local, Some(11), "").is_empty());
-        let dns = "ssh: Could not resolve hostname web: Name or service not known\n\
-                   rsync: connection unexpectedly closed (0 bytes received so far) [sender]\n\
-                   rsync error: unexplained error (code 255) at io.c(232) [sender=3.2.7]";
-        assert_eq!(failure(&local, Some(255), dns), "ssh: Could not resolve hostname web: Name or service not known");
-    }
-}

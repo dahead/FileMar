@@ -23,7 +23,7 @@ mod visible;
 
 pub use history::JobRecord;
 pub use spec::JobSpec;
-pub use task::{Compare, Task};
+pub use task::Task;
 pub use visible::expire;
 
 use filemar_core::file_ops::{self, ConflictPolicy, FixedDecision, OpContext, OpKind};
@@ -227,11 +227,6 @@ impl Operations {
     /// Operations whose worker runs (also paused ones), not the waiting ones.
     pub fn running(&self) -> impl Iterator<Item = &Task> {
         self.active().filter(|t| !t.is_waiting())
-    }
-
-    /// How many operations were started so far (refused ones do not count).
-    pub fn started_count(&self) -> u64 {
-        self.next_id
     }
 
     pub fn active_count(&self) -> usize {

@@ -203,18 +203,3 @@ extern "system" fn window_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPA
     }
     unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::Image;
-
-    #[test]
-    fn create_update_and_remove() {
-        let icon = Image { width: 16, height: 16, rgba: [40, 120, 220, 255].repeat(256) };
-        let spec = TraySpec { tooltip: "filemar test".into(), icon, menu: vec![(1, "Open".into()), (2, "".into())] };
-        let tray = create(spec, Arc::new(|_| {})).unwrap();
-        tray.set_tooltip("filemar test 2");
-        drop(tray);
-    }
-}

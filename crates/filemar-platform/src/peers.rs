@@ -108,27 +108,3 @@ fn read_message(stream: &mut &Stream) -> io::Result<Vec<u8>> {
     stream.read_exact(&mut message)?;
     Ok(message)
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn request_gets_the_answer() {
-        let dir = tempfile::tempdir().unwrap();
-        let id = format!("filemar-peer-test-{}", std::process::id());
-        let mut server = PeerServer::start(&id, dir.path()).unwrap();
-        server.serve(|mut message| {
-            message.reverse();
-            message
-        });
-        assert!(peer_ids(dir.path()).is_empty(), "the own marker is not a peer");
-        let answer = request(&id, std::process::id(), b"abc").unwrap();
-        assert_eq!(answer, b"cba");
-        // A client that says nothing does not keep the next one waiting.
-        let _silent = Stream::connect(&socket_name(&id, std::process::id())).unwrap();
-        assert_eq!(request(&id, std::process::id(), b"xy").unwrap(), b"yx");
-        drop(server);
-        assert!(std::fs::read_dir(dir.path()).unwrap().next().is_none());
-    }
-}

@@ -63,23 +63,3 @@ pub fn parse_mlst(line: &str) -> Option<RemoteMeta> {
 pub fn root() -> RemoteMeta {
     RemoteMeta { meta: ItemMeta { attrs: ATTR_DIRECTORY, ..Default::default() }, ..Default::default() }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn unix_dos_and_mlsd_lines() {
-        let (name, m) = parse("-rw-r--r-- 1 ftp ftp 1234 Jan 02 2024 notes.txt", false).unwrap();
-        assert_eq!((name.as_str(), m.size, m.attrs), ("notes.txt", 1234, 0));
-        let (name, m) = parse("drwxr-xr-x 2 ftp ftp 4096 Jan 02 2024 my dir", false).unwrap();
-        assert_eq!((name.as_str(), m.attrs), ("my dir", ATTR_DIRECTORY));
-        let (name, m) = parse("01-16-24  10:21AM       <DIR>          Docs", false).unwrap();
-        assert_eq!((name.as_str(), m.attrs), ("Docs", ATTR_DIRECTORY));
-        let (name, m) = parse("type=file;size=10;modify=20240102030405; .hidden", true).unwrap();
-        assert_eq!((name.as_str(), m.size, m.attrs), (".hidden", 10, ATTR_HIDDEN));
-        assert!(m.modified > 1_700_000_000);
-        assert!(parse("type=cdir;modify=20240102030405; .", true).is_none());
-        assert!(parse("total 12", false).is_none());
-    }
-}

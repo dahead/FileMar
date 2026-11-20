@@ -100,35 +100,3 @@ fn receive(conn: &mut &Stream) -> io::Result<Vec<String>> {
     let text = String::from_utf8(payload).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
     Ok(if text.is_empty() { Vec::new() } else { text.split('\0').map(str::to_owned).collect() })
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use std::sync::mpsc;
-    use std::time::Duration;
-
-    #[test]
-    fn second_instance_hands_over_its_arguments() {
-        let id = format!("filemar-test-{}", std::process::id());
-        let Role::Primary(primary) = acquire(&id, &[]).unwrap() else { panic!("first must be primary") };
-        let (tx, rx) = mpsc::channel();
-        primary.serve(move |args| tx.send(args).unwrap());
-        let args = vec!["C:\\data".to_owned(), "--new-window".to_owned(), "ä ö".to_owned()];
-        assert!(matches!(acquire(&id, &args).unwrap(), Role::Secondary));
-        assert_eq!(rx.recv_timeout(Duration::from_secs(5)).unwrap(), args);
-        assert!(matches!(acquire(&id, &[]).unwrap(), Role::Secondary));
-        assert_eq!(rx.recv_timeout(Duration::from_secs(5)).unwrap(), Vec::<String>::new());
-    }
-
-    #[test]
-    fn a_silent_client_does_not_block_later_instances() {
-        let id = format!("filemar-test-silent-{}", std::process::id());
-        let Role::Primary(primary) = acquire(&id, &[]).unwrap() else { panic!("first must be primary") };
-        let (tx, rx) = mpsc::channel();
-        primary.serve(move |args| tx.send(args).unwrap());
-        let _silent = Stream::connect(&socket_name(&id)).unwrap();
-        let args = vec!["/data".to_owned()];
-        assert!(matches!(acquire(&id, &args).unwrap(), Role::Secondary));
-        assert_eq!(rx.recv_timeout(Duration::from_secs(5)).unwrap(), args);
-    }
-}

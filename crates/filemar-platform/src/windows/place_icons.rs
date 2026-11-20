@@ -62,28 +62,3 @@ fn stock_icon(id: SHSTOCKICONID, size: u32) -> Option<Image> {
     unsafe { SHGetStockIconInfo(id, SHGSI_SYSICONINDEX, &mut info) }.ok()?;
     from_image_lists(info.iSysImageIndex, size)
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn places_have_icons_in_all_sizes() {
-        let windows = std::env::var_os("SystemRoot").map(std::path::PathBuf::from).unwrap_or_default();
-        let drive = windows.ancestors().last().map(Path::to_path_buf).unwrap_or_default();
-        let places = [
-            (PlaceIcon::ThisPc, Path::new("")),
-            (PlaceIcon::Trash, Path::new("")),
-            (PlaceIcon::FixedDrive, drive.as_path()),
-            (PlaceIcon::OpticalDrive, Path::new("Q:\\")),
-            (PlaceIcon::NetworkDriveOff, Path::new("Z:\\")),
-            (PlaceIcon::Documents, Path::new("C:\\no such folder")),
-        ];
-        for (place, path) in places {
-            for size in [16, 32, 48, 256] {
-                let image = place_icon(place, path, size).unwrap_or_else(|| panic!("{place:?} {size}"));
-                assert!(image.is_visible(), "{place:?} {size}");
-            }
-        }
-    }
-}

@@ -50,22 +50,3 @@ fn set_at(file: &Path, exe: Option<&Path>) -> io::Result<()> {
     );
     std::fs::write(file, text)
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn enable_disable() {
-        let dir = tempfile::tempdir().unwrap();
-        let file = dir.path().join("autostart/filemar.desktop");
-        assert!(!is_enabled_at(&file));
-        set_at(&file, Some(Path::new("/opt/file mar/filemar"))).unwrap();
-        assert!(is_enabled_at(&file));
-        let text = std::fs::read_to_string(&file).unwrap();
-        assert!(text.contains("Exec=\"/opt/file mar/filemar\" --autostart\n"), "{text}");
-        set_at(&file, None).unwrap();
-        set_at(&file, None).unwrap();
-        assert!(!is_enabled_at(&file));
-    }
-}

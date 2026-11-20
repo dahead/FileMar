@@ -106,11 +106,6 @@ impl Root {
             })
     }
 
-    /// Maximize / restore as the status bar's double click does it (also for the self-test).
-    pub(crate) fn toggle_maximized(&self, window: &mut Window, cx: &App) {
-        toggle_maximized(window, cx);
-    }
-
     /// The resize grip at the right end of the status bar (only for a framed window).
     pub(super) fn resize_grip(&self, p: &Palette, window: &Window) -> Option<AnyElement> {
         if !framed(window) {

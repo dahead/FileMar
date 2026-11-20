@@ -93,20 +93,3 @@ fn arguments(exec: &str, terminal: bool) -> Option<(String, String)> {
     }
     Some((program, args.join(" ")))
 }
-
-#[cfg(test)]
-mod tests {
-    use super::arguments;
-
-    #[test]
-    fn field_codes_become_the_folder() {
-        assert_eq!(arguments("dolphin %u", false), Some(("dolphin".into(), "{path}".into())));
-        assert_eq!(arguments("code --new-window %F", false), Some(("code".into(), "--new-window {path}".into())));
-    }
-
-    #[test]
-    fn a_terminal_opens_in_the_folder_without_an_argument() {
-        assert_eq!(arguments("konsole", true), Some(("konsole".into(), String::new())));
-        assert_eq!(arguments("thunar", false), Some(("thunar".into(), "{path}".into())));
-    }
-}

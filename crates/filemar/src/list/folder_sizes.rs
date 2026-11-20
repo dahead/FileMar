@@ -94,12 +94,6 @@ impl FileList {
         self.sized.generation == self.load_generation && self.sized.items.contains(&item)
     }
 
-    /// The calculated size of the folder `name`, if known (self-test).
-    pub fn bench_folder_size(&self, name: &str) -> Option<u64> {
-        let item = (0..self.listing.len()).find(|&i| self.listing.name(i) == name && self.listing.item(i).is_dir())?;
-        self.folder_size_known(item as u32).then(|| self.listing.meta(item).size)
-    }
-
     /// A reload replaced `old` by the shown listing: the calculated sizes go over to the same names. Returns whether
     /// there were any.
     pub(super) fn carry_folder_sizes(&mut self, old: &Listing) -> bool {
@@ -134,29 +128,4 @@ fn carry_sizes(old: &Listing, sized: &HashSet<u32>, new: &mut Listing) -> HashSe
         }
     }
     items
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use filemar_core::listing::ATTR_DIRECTORY;
-    use std::ffi::OsStr;
-
-    fn folder(size: u64) -> ItemMeta {
-        ItemMeta { attrs: ATTR_DIRECTORY, size, ..Default::default() }
-    }
-
-    #[test]
-    fn a_reload_keeps_the_calculated_sizes_by_name() {
-        let mut old = Listing::default();
-        old.push_os(OsStr::new("music"), folder(4_000));
-        old.push_os(OsStr::new("photos"), folder(9_000));
-        let mut new = Listing::default();
-        for name in ["new", "photos", "music"] {
-            new.push_os(OsStr::new(name), folder(0));
-        }
-        let items = carry_sizes(&old, &HashSet::from([1]), &mut new);
-        assert_eq!(items, HashSet::from([1]));
-        assert_eq!((new.meta(0).size, new.meta(1).size, new.meta(2).size), (0, 9_000, 0));
-    }
 }

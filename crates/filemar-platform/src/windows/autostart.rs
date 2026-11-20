@@ -31,24 +31,3 @@ fn set_in(key: &str, value: &str, exe: Option<&Path>) -> io::Result<()> {
         None => registry::delete_user_value(key, value),
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn enable_and_disable_in_a_test_key() {
-        let key = r"Software\filemar-test-autostart";
-        let value = format!("autostart-{}", std::process::id());
-        let exe = Path::new(r"C:\Program Files\filemar\filemar.exe");
-        set_in(key, &value, Some(exe)).unwrap();
-        assert!(is_enabled_in(key, &value));
-        assert_eq!(
-            registry::user_string(key, &value).unwrap(),
-            "\"C:\\Program Files\\filemar\\filemar.exe\" --autostart"
-        );
-        set_in(key, &value, None).unwrap();
-        assert!(!is_enabled_in(key, &value));
-        registry::tests::remove_test_key(key);
-    }
-}

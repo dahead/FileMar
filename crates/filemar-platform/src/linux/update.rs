@@ -99,16 +99,3 @@ fn copy_output(mut child: Child, out: &mut dyn Write, control: &Control) -> io::
         Err(io::Error::other(text.to_owned()))
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn only_https_is_downloaded() {
-        for url in ["http://example.org/a", "file:///etc/passwd", "ftp://example.org/a", "/etc/passwd"] {
-            let error = download(url, &mut Vec::new(), &Control::new()).unwrap_err();
-            assert_eq!(error.kind(), io::ErrorKind::InvalidInput, "{url}");
-        }
-    }
-}

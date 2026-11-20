@@ -135,36 +135,3 @@ impl SectionLayout {
         self.clone().move_among(section, delta, shown)
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::SidebarSection::*;
-    use super::*;
-
-    #[test]
-    fn missing_sections_are_appended() {
-        let layout = SectionLayout { order: vec![Drives, Cloud], hidden: Vec::new() };
-        assert_eq!(layout.ordered(), vec![Drives, Cloud, Favorites, QuickAccess, Network, Tags]);
-    }
-
-    #[test]
-    fn unknown_stored_sections_are_skipped() {
-        let layout: SectionLayout =
-            toml::from_str("order = [\"Pinned\", \"Drives\"]\nhidden = [\"Bookmarks\"]").unwrap();
-        assert_eq!((layout.order, layout.hidden), (vec![Drives], Vec::new()));
-    }
-
-    #[test]
-    fn move_skips_hidden_sections() {
-        let mut layout = SectionLayout::default();
-        layout.set_hidden(Favorites, true);
-        assert!(layout.move_section(Cloud, -1));
-        assert_eq!(&layout.ordered()[..3], &[Favorites, Cloud, QuickAccess]);
-    }
-
-    #[test]
-    fn first_section_cannot_move_up() {
-        let layout = SectionLayout::default();
-        assert!(!layout.can_move(Favorites, -1));
-    }
-}

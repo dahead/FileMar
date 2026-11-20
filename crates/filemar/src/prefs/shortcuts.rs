@@ -36,16 +36,6 @@ impl Editor {
     pub fn recording(&self) -> bool {
         self.recording.is_some()
     }
-
-    /// Starts recording a new shortcut for `cmd`, like a click on its key cap (self-test).
-    pub fn bench_record(&mut self, cmd: Cmd) {
-        self.recording = Some(cmd);
-    }
-
-    /// Why the last recorded keys were refused (self-test).
-    pub fn bench_refused(&self) -> Option<String> {
-        self.refused.as_ref().map(|(_, why)| why.clone())
-    }
 }
 
 /// Takes a key press while recording; returns true when it ended the recording.

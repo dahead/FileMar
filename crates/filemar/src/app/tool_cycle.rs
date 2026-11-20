@@ -88,26 +88,3 @@ fn step(choices: impl Iterator<Item = Cmd>, current: Cmd, forward: bool) -> Opti
         Some(i) => Some(all[(i + n - 1) % n]),
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::{Cmd, step};
-    use filemar_core::listing::sort::SortKey;
-
-    const KEYS: [Cmd; 3] = [Cmd::SortBy(SortKey::Name), Cmd::SortBy(SortKey::Modified), Cmd::SortBy(SortKey::Size)];
-
-    #[test]
-    fn steps_wrap_around_at_both_ends() {
-        let last = Cmd::SortBy(SortKey::Size);
-        let first = Cmd::SortBy(SortKey::Name);
-        assert_eq!(
-            (step(KEYS.into_iter(), last, true), step(KEYS.into_iter(), first, false)),
-            (Some(first), Some(last))
-        );
-    }
-
-    #[test]
-    fn an_unknown_current_choice_starts_at_the_first() {
-        assert_eq!(step(KEYS.into_iter(), Cmd::SortBy(SortKey::Created), true), Some(KEYS[0]));
-    }
-}

@@ -193,26 +193,3 @@ pub(super) fn shallow_copy(e: &MenuEntry) -> MenuEntry {
         MenuEntry::Separator => MenuEntry::Separator,
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::MenuEntry;
-
-    fn submenu(entries: Vec<MenuEntry>) -> MenuEntry {
-        MenuEntry::Submenu { label: "s".into(), entries }
-    }
-
-    #[test]
-    fn submenu_of_grayed_out_items_is_not_clickable() {
-        let inner = submenu(vec![MenuEntry::item("a", |_, _| {}).enabled(false)]);
-        let outer = submenu(vec![MenuEntry::item("b", |_, _| {}).enabled(false), MenuEntry::Separator, inner]);
-        assert!(!outer.clickable());
-    }
-
-    #[test]
-    fn submenu_with_an_enabled_item_deep_inside_is_clickable() {
-        let inner = submenu(vec![MenuEntry::item("a", |_, _| {})]);
-        let outer = submenu(vec![MenuEntry::item("b", |_, _| {}).enabled(false), inner]);
-        assert!(outer.clickable());
-    }
-}

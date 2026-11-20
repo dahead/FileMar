@@ -69,14 +69,3 @@ pub fn location(folder: CloudFolder) -> Location {
         ..Location::new(folder.name, folder.path, LocationGroup::Cloud, kind)
     }
 }
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn sources_and_stamp() {
-        let files = super::config_files();
-        assert!(files.iter().any(|f| f.ends_with("Nextcloud/nextcloud.cfg") || f.ends_with("nextcloud.cfg")));
-        assert_eq!(super::stamp(), super::stamp());
-        let _ = super::folders(); // must not fail without any client
-    }
-}

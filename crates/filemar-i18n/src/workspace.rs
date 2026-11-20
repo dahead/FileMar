@@ -19,7 +19,7 @@ pub const ENGLISH: &str = "en";
 /// Crates whose texts are not filemar's (the extractor itself).
 const SKIPPED: &[&str] = &["filemar-i18n", "target"];
 
-/// Every Rust file under `crates/` that is not test code, sorted.
+/// Every Rust file under `crates/` but build scripts, sorted.
 pub fn source_files(root: &Path) -> Vec<PathBuf> {
     let mut out = Vec::new();
     collect(&root.join("crates"), &mut out);
@@ -33,10 +33,10 @@ fn collect(dir: &Path, out: &mut Vec<PathBuf>) {
         let path = entry.path();
         let name = entry.file_name().to_string_lossy().into_owned();
         if path.is_dir() {
-            if !SKIPPED.contains(&name.as_str()) && name != "tests" && name != "benches" {
+            if !SKIPPED.contains(&name.as_str()) {
                 collect(&path, out);
             }
-        } else if name.ends_with(".rs") && name != "tests.rs" && !name.ends_with("_tests.rs") && name != "build.rs" {
+        } else if name.ends_with(".rs") && name != "build.rs" {
             out.push(path);
         }
     }
@@ -210,8 +210,7 @@ pub fn read(path: &Path) -> Result<Catalog, String> {
 
 /// What is wrong with catalog `c` of language `code`: header fields, plural forms, and placeholders that differ from
 /// the text of the same id in `english` (the English catalog; for English itself, `c` again, which compares every
-/// plural form with the first). (filemar's catalogs also need `X-Native-Name`, the language's name in itself, which
-/// the catalog test checks.)
+/// plural form with the first).
 pub fn problems(c: &Catalog, code: &str, english: &Catalog) -> Vec<String> {
     let mut out = Vec::new();
     if c.field("Language") != Some(code) {

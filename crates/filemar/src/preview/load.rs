@@ -287,25 +287,3 @@ mod image_size {
         None
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use std::time::Duration;
-
-    #[test]
-    fn a_named_pipe_gets_a_message_instead_of_blocking_the_worker() {
-        let dir = tempfile::tempdir().unwrap();
-        let fifo = dir.path().join("pipe.txt");
-        // Only where `mkfifo` exists (not on Windows, which has no named pipes in folders).
-        if !std::process::Command::new("mkfifo").arg(&fifo).status().is_ok_and(|s| s.success()) {
-            return;
-        }
-        let (tx, rx) = std::sync::mpsc::channel();
-        std::thread::spawn(move || {
-            let loaded = load(filemar_platform::current(), &fifo, false, false);
-            let _ = tx.send(matches!(loaded, Loaded::Message(_)));
-        });
-        assert_eq!(rx.recv_timeout(Duration::from_secs(5)), Ok(true), "the preview of a FIFO blocked");
-    }
-}

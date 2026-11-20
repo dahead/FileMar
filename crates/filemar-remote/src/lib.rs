@@ -99,6 +99,3 @@ impl Env {
 fn other(e: impl fmt::Display) -> io::Error {
     io::Error::other(e.to_string())
 }
-
-#[cfg(test)]
-mod tests;

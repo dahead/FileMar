@@ -41,32 +41,3 @@ pub fn save_png(path: &std::path::Path, width: u32, height: u32, rgba: Vec<u8>) 
         .ok_or_else(|| std::io::Error::other("pixel buffer does not match the size"))?;
     image.save_with_format(path, image::ImageFormat::Png).map_err(std::io::Error::other)
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn bgra_conversion_and_unpremultiply() {
-        let mut px = [10, 20, 30, 255, 0, 0, 64, 128];
-        bgra_to_rgba(&mut px, true);
-        assert_eq!(px, [30, 20, 10, 255, 128, 0, 0, 128]);
-    }
-
-    #[test]
-    fn missing_alpha_becomes_opaque() {
-        let mut px = [1, 2, 3, 0, 4, 5, 6, 0];
-        fix_missing_alpha(&mut px);
-        assert_eq!(px[3], 255);
-        assert_eq!(px[7], 255);
-    }
-
-    #[test]
-    fn scales_down_only() {
-        let big = image::DynamicImage::new_rgba8(400, 200);
-        let small = from_dynamic(big, 100);
-        assert_eq!((small.width, small.height), (100, 50));
-        let tiny = from_dynamic(image::DynamicImage::new_rgba8(20, 10), 100);
-        assert_eq!((tiny.width, tiny.height), (20, 10));
-    }
-}

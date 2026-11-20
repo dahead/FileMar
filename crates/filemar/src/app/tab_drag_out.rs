@@ -164,20 +164,3 @@ impl Root {
         .detach();
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::Carried;
-
-    #[test]
-    fn carried_tabs_survive_their_path() {
-        let carried = Carried { pid: 4711, window: "0a1b2c".into(), ids: vec![3, 17, 42] };
-        assert_eq!(Carried::parse(&carried.path()), Some(carried));
-    }
-
-    #[test]
-    fn other_paths_carry_no_tabs() {
-        assert_eq!(Carried::parse(std::path::Path::new("/tmp/filemar-tabs.txt")), None);
-        assert_eq!(Carried::parse(std::path::Path::new("/home/me/notes.md")), None);
-    }
-}

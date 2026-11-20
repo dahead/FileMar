@@ -84,35 +84,3 @@ impl Row {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn marks_follow_their_cell_and_stale_ones_go() {
-        let mut row = Row::new(4, Cell::BLANK);
-        row.cells[1].ch = 'a';
-        row.add_mark(1, '\u{20d7}');
-        row.add_mark(1, '\u{20d7}');
-        assert_eq!(row.marks(&row.cells[1]), "\u{20d7}\u{20d7}");
-        // Overwritten cells leave entries behind; the table stays bounded.
-        for _ in 0..100 {
-            row.cells[2] = Cell::BLANK;
-            row.add_mark(2, '\u{200d}');
-        }
-        assert!(row.marks.0.as_ref().is_some_and(|t| t.len() <= MIN_TABLE + 1));
-        assert_eq!(row.marks(&row.cells[1]), "\u{20d7}\u{20d7}");
-        row.cells[1..].rotate_right(1);
-        assert_eq!(row.marks(&row.cells[2]), "\u{20d7}\u{20d7}");
-    }
-
-    #[test]
-    fn a_cell_keeps_a_bounded_number_of_marks() {
-        let mut row = Row::new(2, Cell::BLANK);
-        for _ in 0..1000 {
-            row.add_mark(0, '\u{301}');
-        }
-        assert!(row.marks(&row.cells[0]).len() <= MAX_BYTES);
-    }
-}

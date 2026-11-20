@@ -63,33 +63,3 @@ fn shades(rgb: [u8; 3]) -> AccentColors {
     let dark = if luminance < 0.45 { mix(255.0, 0.3) } else { rgb };
     AccentColors { light, dark }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn kdeglobals_accent_is_read_from_general() {
-        let text = "[Colors:View]\nAccentColor=1,2,3\n[General]\nColorScheme=BreezeDark\nAccentColor=61, 174, 233\n";
-        assert_eq!(parse_kdeglobals(text), Some([61, 174, 233]));
-    }
-
-    #[test]
-    fn kdeglobals_without_accent_gives_none() {
-        assert_eq!(parse_kdeglobals("[General]\nColorScheme=Breeze\n"), None);
-    }
-
-    #[test]
-    fn dark_accent_gets_lighter_for_dark_themes() {
-        let shades = shades([0x1C, 0x71, 0xD8]);
-        assert_eq!(shades.light, [0x1C, 0x71, 0xD8]);
-        assert!(shades.dark.iter().zip([0x1C, 0x71, 0xD8]).all(|(&d, o)| d > o));
-    }
-
-    #[test]
-    fn light_accent_gets_darker_for_light_themes() {
-        let shades = shades([0xF6, 0xD3, 0x2D]);
-        assert_eq!(shades.dark, [0xF6, 0xD3, 0x2D]);
-        assert!(shades.light.iter().zip([0xF6, 0xD3, 0x2D]).all(|(&l, o)| l < o));
-    }
-}

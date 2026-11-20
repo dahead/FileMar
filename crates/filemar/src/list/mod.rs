@@ -249,15 +249,7 @@ struct FolderColorMap {
     places_version: u64,
 }
 
-/// See [`FileList::live`].
-static LIVE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-
 impl FileList {
-    /// File lists alive in the process (the self-test checks that closed tabs free theirs).
-    pub fn live() -> usize {
-        LIVE.load(std::sync::atomic::Ordering::Relaxed)
-    }
-
     pub fn new(
         platform: &'static dyn Platform,
         settings: &filemar_core::settings::Settings,
@@ -284,9 +276,7 @@ impl FileList {
         .detach();
         budget::register(cx.entity().downgrade(), cx);
         let id = cx.entity_id();
-        LIVE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         cx.on_release(move |list: &mut FileList, cx| {
-            LIVE.fetch_sub(1, std::sync::atomic::Ordering::Relaxed);
             if list.icon_generation.0 != 0 && cx.has_global::<crate::icons::Icons>() {
                 cx.global_mut::<crate::icons::Icons>().release(list.icon_generation.0);
             }

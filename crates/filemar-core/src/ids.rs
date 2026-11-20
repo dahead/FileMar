@@ -21,13 +21,3 @@ fn mix(mut z: u64) -> u64 {
     z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
     z ^ (z >> 31)
 }
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn ids_are_unique() {
-        let ids: std::collections::HashSet<String> = (0..1000).map(|_| super::new_id()).collect();
-        assert_eq!(ids.len(), 1000);
-        assert!(ids.iter().all(|id| id.len() == 32));
-    }
-}

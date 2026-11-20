@@ -192,11 +192,6 @@ impl Task {
         self.outcome.is_some()
     }
 
-    /// The progress right now (the snapshot is only taken when the operations are polled).
-    pub fn progress_now(&self) -> ProgressSnapshot {
-        self.progress.snapshot()
-    }
-
     /// The result of a finished comparison.
     pub fn compare_result(&self) -> Option<&filemar_core::compare_files::CompareResult> {
         self.compare.as_ref().and_then(|r| r.get()).filter(|_| !self.is_cancelled())

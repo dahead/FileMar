@@ -29,8 +29,6 @@ pub struct Shared {
     pub locations: Arc<OnceLock<Vec<Location>>>,
     /// Installed shells (default first), detected once in the background.
     pub shells: Arc<OnceLock<Vec<ShellInfo>>>,
-    /// Self-test or theme screenshots: nothing is saved and no other process sees this one.
-    pub isolated: bool,
     /// Another filemar process owns the session (single instance off): this one never writes `session.json`.
     pub separate: bool,
     /// A tray icon exists (minimize to tray, keep running in the tray).
@@ -106,7 +104,6 @@ impl Shared {
             session_dirty: false,
             locations,
             shells,
-            isolated: false,
             separate: false,
             tray: false,
             system_language,
@@ -149,14 +146,6 @@ impl Shared {
         self.update.configure(&self.settings);
         self.settings_saver.send(self.settings.clone());
         self.settings_version += 1;
-    }
-
-    /// Self-test: settings and session are never written.
-    pub fn read_only(&mut self) {
-        self.isolated = true;
-        self.settings_saver.disable();
-        self.session_saver.disable();
-        self.tag_index.disable();
     }
 
     /// Another filemar process owns the session (single instance off): this one neither restores nor saves it.

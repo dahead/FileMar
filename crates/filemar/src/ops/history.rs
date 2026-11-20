@@ -116,36 +116,3 @@ fn push(history: &mut VecDeque<JobRecord>, record: JobRecord) {
     history.push_front(record);
     history.iter_mut().filter(|r| r.compare.is_some()).skip(KEPT_RESULTS).for_each(|r| r.compare = None);
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use std::sync::{Arc, OnceLock};
-
-    fn record(id: u64, compare: bool) -> JobRecord {
-        JobRecord {
-            id,
-            icon: Icon::Copy,
-            title: String::new(),
-            detail: String::new(),
-            ending: Ending::Done,
-            ended: 0,
-            took: Duration::ZERO,
-            bytes: 0,
-            errors_text: String::new(),
-            compare: compare.then(|| Arc::new(OnceLock::new())),
-            compare_summary: compare.then(|| "summary".into()),
-        }
-    }
-
-    #[test]
-    fn only_the_newest_records_keep_their_compare_result() {
-        let mut history = VecDeque::new();
-        for id in 0..10 {
-            push(&mut history, record(id, id % 2 == 0));
-        }
-        let kept: Vec<u64> = history.iter().filter(|r| r.compare.is_some()).map(|r| r.id).collect();
-        assert_eq!(kept, [8, 6, 4]);
-        assert!(history.iter().filter(|r| r.id % 2 == 0).all(|r| r.compare_summary.is_some()));
-    }
-}

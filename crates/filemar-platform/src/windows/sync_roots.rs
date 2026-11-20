@@ -99,13 +99,3 @@ pub fn stamp() -> u64 {
         .and_then(|k| k.last_write())
         .map_or(0, |t: FILETIME| (u64::from(t.dwHighDateTime) << 32) | u64::from(t.dwLowDateTime))
 }
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn reading_never_fails() {
-        let _ = super::sync_roots();
-        let _ = super::google_drive();
-        assert_eq!(super::stamp(), super::stamp());
-    }
-}

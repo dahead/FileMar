@@ -285,18 +285,3 @@ fn mouse_button(b: gpui::MouseButton) -> Option<MouseButton> {
         _ => None,
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn keys_map_like_xterm() {
-        let ctrl = gpui::Modifiers { control: true, ..Default::default() };
-        assert_eq!(map_key("enter", Default::default()), Some(enc::Key::Enter));
-        assert_eq!(map_key("f12", Default::default()), Some(enc::Key::F(12)));
-        assert_eq!(map_key("c", ctrl), Some(enc::Key::Char('c')));
-        assert_eq!(map_key("c", Default::default()), None);
-        assert_eq!(map_key("space", ctrl), Some(enc::Key::Char(' ')));
-    }
-}

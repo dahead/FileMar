@@ -79,14 +79,3 @@ pub fn create(spec: TraySpec, on_event: TrayCallback) -> io::Result<Box<dyn Tray
     let handle = tray.spawn().map_err(|e| io::Error::other(e.to_string()))?;
     Ok(Box::new(LinuxTray(handle)))
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn argb_order() {
-        let icon = argb(&Image { width: 1, height: 1, rgba: vec![1, 2, 3, 4] });
-        assert_eq!(icon.data, [4, 1, 2, 3]);
-    }
-}

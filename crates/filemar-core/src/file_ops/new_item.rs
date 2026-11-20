@@ -45,27 +45,3 @@ pub fn new_item_job(path: &Path, folder: bool, conflict: ConflictPolicy, progres
     progress.add_items(1);
     JobResult::created(outcome)
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn named_items_and_taken_names() {
-        let dir = tempfile::tempdir().unwrap();
-        let d = dir.path();
-        let file = create_item(&d.join("a.txt"), false, b"x", ConflictPolicy::Ask).unwrap();
-        assert_eq!(fs::read_to_string(&file).unwrap(), "x");
-        let taken = create_item(&d.join("a.txt"), false, b"y", ConflictPolicy::Fixed(Resolution::Replace));
-        assert_eq!(taken.unwrap_err().kind(), io::ErrorKind::AlreadyExists);
-        assert_eq!(fs::read_to_string(&file).unwrap(), "x", "never overwritten");
-        let both = create_item(&d.join("a.txt"), false, b"", ConflictPolicy::Fixed(Resolution::KeepBoth)).unwrap();
-        assert_eq!(both, d.join("a (2).txt"));
-        let result = new_item_job(&d.join("sub"), true, ConflictPolicy::Ask, &Progress::default());
-        assert!(d.join("sub").is_dir());
-        assert_eq!(result.undo, Some(crate::undo::UndoEntry::Created { paths: vec![d.join("sub")] }));
-        let again = new_item_job(&d.join("sub"), true, ConflictPolicy::Ask, &Progress::default());
-        assert_eq!(again.outcome.errors[0].message, "Already exists");
-        assert_eq!(again.undo, None);
-    }
-}

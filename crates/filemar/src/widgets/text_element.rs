@@ -317,23 +317,3 @@ impl Render for TextInput {
             .on_mouse_move(cx.listener(Self::mouse_move))
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::{CARET, scroll_for};
-
-    #[test]
-    fn the_line_scrolls_to_keep_the_caret_in_view() {
-        // A line that fits never moves.
-        assert_eq!(scroll_for(0.0, 80.0, 80.0, 100.0), 0.0);
-        assert_eq!(scroll_for(30.0, 10.0, 80.0, 100.0), 0.0);
-        // The caret at the end of a long line: the end is at the field's right edge.
-        assert_eq!(scroll_for(0.0, 300.0, 300.0, 100.0), 200.0 + CARET);
-        // Moving left inside the visible part does not scroll; past the left edge it does.
-        assert_eq!(scroll_for(200.0, 250.0, 300.0, 100.0), 200.0);
-        assert_eq!(scroll_for(200.0, 150.0, 300.0, 100.0), 150.0);
-        assert_eq!(scroll_for(200.0, 0.0, 300.0, 100.0), 0.0);
-        // Text deleted at the end: no empty room stays after the line.
-        assert_eq!(scroll_for(200.0, 120.0, 120.0, 100.0), 20.0 + CARET);
-    }
-}

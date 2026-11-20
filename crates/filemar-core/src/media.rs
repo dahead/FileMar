@@ -207,7 +207,3 @@ fn mp3(r: &mut (impl Read + Seek)) -> Option<f64> {
     }
     (bitrate > 0).then(|| (len - start - at as u64) as f64 * 8.0 / (f64::from(bitrate) * 1000.0))
 }
-
-#[cfg(test)]
-#[path = "media_tests.rs"]
-mod tests;

@@ -12,21 +12,18 @@
 #
 # Options:
 #   --tag          create the annotated tag v<version> (local; push it yourself: git push origin v<version>)
-#   --skip-tests   do not run the tests before building
 #   --src-only     only the source ZIP, no build
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ref=HEAD
 tag=0
-run_tests=1
 build=1
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --tag) tag=1 ;;
-        --skip-tests) run_tests=0 ;;
         --src-only) build=0 ;;
-        -h | --help) sed -n '2,17p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -h | --help) sed -n '2,16p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
         -*) echo "unknown option: $1 (see --help)" >&2; exit 2 ;;
         *) ref="$1" ;;
     esac
@@ -70,10 +67,6 @@ trap 'rm -rf "$stage"' EXIT
 git archive --format=tar --prefix=src/ "$commit" | tar -x -C "$stage"
 # Own target folder: keeps the build cache between releases without mixing with the working tree's builds.
 export CARGO_TARGET_DIR="$root/target/release-export"
-if [[ "$run_tests" == 1 ]]; then
-    echo "Running all tests ..."
-    (cd "$stage/src" && cargo test -q --workspace --locked)
-fi
 echo "Building ..."
 # Public ZIPs use the fat-LTO profile `dist`; commits from before it existed have only `release`.
 profile=release

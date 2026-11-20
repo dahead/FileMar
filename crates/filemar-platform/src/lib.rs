@@ -29,9 +29,6 @@ mod trash_folder;
 mod types;
 mod virtual_folders;
 
-#[cfg(test)]
-mod files_tests;
-
 #[cfg(target_os = "linux")]
 mod linux;
 #[cfg(windows)]

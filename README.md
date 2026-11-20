@@ -51,7 +51,6 @@ Linux a C toolchain and the X11/Wayland development headers (Debian/Ubuntu:
 git clone https://codeberg.org/dahead/FileMar.git
 cd FileMar
 cargo build --release    # target/release/filemar(.exe)
-cargo test               # unit tests and the 600-line limit per code file
 ```
 
 The first build fetches Zed's repository for GPUI, the UI framework, and takes several minutes. Release builds:

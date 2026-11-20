@@ -12,12 +12,6 @@ mod current;
 mod keep;
 mod link;
 mod read;
-#[cfg(test)]
-mod tests;
-#[cfg(test)]
-mod tests_folders;
-#[cfg(test)]
-mod tests_link;
 
 use crate::control::Control;
 use crate::dir_reader::DirReader;

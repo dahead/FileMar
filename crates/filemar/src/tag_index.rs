@@ -6,9 +6,8 @@ use filemar_core::paths::PathCase;
 use filemar_core::store;
 use filemar_core::tags::index::{INDEX_FILE, TagIndex};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::OnceLock;
 use std::sync::mpsc::{RecvTimeoutError, Sender, channel};
-use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 /// Changes are written this long after the last one.
@@ -57,15 +56,12 @@ pub fn send_from_worker(msg: Msg) {
 pub struct TagIndexService {
     tx: Option<Sender<Msg>>,
     thread: Option<std::thread::JoinHandle<()>>,
-    saving: Arc<AtomicBool>,
 }
 
 impl TagIndexService {
     pub fn start(dir: PathBuf, case: PathCase) -> Self {
         let (tx, rx) = channel::<Msg>();
         let _ = WORKERS.set(tx.clone());
-        let saving = Arc::new(AtomicBool::new(true));
-        let save_ok = saving.clone();
         let spawned = std::thread::Builder::new().name("tag-index".into()).spawn(move || {
             let file = dir.join(INDEX_FILE);
             let mut index: TagIndex = store::load(&file);
@@ -80,18 +76,18 @@ impl TagIndexService {
                 match msg {
                     Ok(Msg::Stop) | Err(RecvTimeoutError::Disconnected) => {
                         if index.version() != saved {
-                            save(&index, &file, &save_ok);
+                            save(&index, &file);
                         }
                         return;
                     }
                     Ok(msg) => handle(&mut index, msg),
-                    Err(RecvTimeoutError::Timeout) => saved = save(&index, &file, &save_ok),
+                    Err(RecvTimeoutError::Timeout) => saved = save(&index, &file),
                 }
             }
         });
         match spawned {
-            Ok(thread) => Self { tx: Some(tx), thread: Some(thread), saving },
-            Err(_) => Self { tx: None, thread: None, saving },
+            Ok(thread) => Self { tx: Some(tx), thread: Some(thread) },
+            Err(_) => Self { tx: None, thread: None },
         }
     }
 
@@ -99,11 +95,6 @@ impl TagIndexService {
         if let Some(tx) = &self.tx {
             let _ = tx.send(msg);
         }
-    }
-
-    /// Writes nothing any more (self-test: the user's files stay as they are).
-    pub fn disable(&self) {
-        self.saving.store(false, Ordering::Relaxed);
     }
 
     /// Writes pending changes and stops the thread (at exit).
@@ -139,10 +130,8 @@ fn handle(index: &mut TagIndex, msg: Msg) {
 }
 
 /// Writes the index (when allowed) and returns the version that is on disk now.
-fn save(index: &TagIndex, file: &std::path::Path, allowed: &AtomicBool) -> u64 {
-    if allowed.load(Ordering::Relaxed)
-        && let Err(e) = store::save(file, index)
-    {
+fn save(index: &TagIndex, file: &std::path::Path) -> u64 {
+    if let Err(e) = store::save(file, index) {
         crate::notice::error(filemar_core::tf!("tags.index_cannot_saved", e));
     }
     index.version()

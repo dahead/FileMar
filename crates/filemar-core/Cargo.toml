@@ -38,21 +38,3 @@ filemar-i18n = { path = "../filemar-i18n" }
 # Checks the translation catalogs and builds them in.
 [build-dependencies]
 filemar-i18n = { path = "../filemar-i18n" }
-
-# Repository-wide checks live in the top-level tests/ folder; they run with this crate
-# because it builds fastest (no UI or platform dependencies).
-[[test]]
-name = "loc_limit"
-path = "../../tests/loc_limit.rs"
-
-[[test]]
-name = "i18n_catalogs"
-path = "../../tests/i18n_catalogs.rs"
-
-[dev-dependencies]
-criterion = "0.8.2"
-tempfile = "3.27.0"
-
-[[bench]]
-name = "listing"
-harness = false

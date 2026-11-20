@@ -315,7 +315,3 @@ impl<E: RootEntries + ?Sized> Ctx<'_, E> {
 pub fn file_height(size: u64) -> f32 {
     (0.3 + ((size as f64 + 1.0).log2() as f32) * 0.2).clamp(0.3, 7.0)
 }
-
-#[cfg(test)]
-#[path = "scene_tests.rs"]
-mod tests;

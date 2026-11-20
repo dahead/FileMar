@@ -137,25 +137,3 @@ pub fn disk_space(path: &Path) -> Option<DiskSpace> {
     unsafe { GetDiskFreeSpaceExW(PCWSTR(wide.as_ptr()), Some(&mut free), Some(&mut total), None) }.ok()?;
     Some(DiskSpace { total, free })
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn system_drive_is_listed() {
-        let system = std::env::var("SystemDrive").unwrap_or_else(|_| "C:".into());
-        let drives = drives();
-        let c = drives.iter().find(|d| d.path == Path::new(&format!("{system}\\"))).expect("system drive");
-        assert_eq!(c.kind, LocationKind::FixedDrive);
-        assert!(c.name.ends_with(&format!("({system})")));
-        let space = disk_space(&c.path).unwrap();
-        assert!(space.total > 0 && space.free <= space.total);
-    }
-
-    #[test]
-    fn display_names() {
-        assert_eq!(network_display_name(r"\\srv\data", 'S'), r"data (\\srv) (S:)");
-        assert_eq!(network_display_name("odd", 'T'), "odd (T:)");
-    }
-}

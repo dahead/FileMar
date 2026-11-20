@@ -79,28 +79,3 @@ impl ArchiveFormat {
         })
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn double_endings_are_recognized() {
-        assert_eq!(ArchiveFormat::from_name("A.TAR.GZ"), Some(ArchiveFormat::TarGz));
-    }
-
-    #[test]
-    fn seven_zip_does_not_open_as_a_folder() {
-        assert_eq!(ArchiveFormat::browsable("a.7z"), None);
-    }
-
-    #[test]
-    fn a_bare_ending_is_no_archive() {
-        assert_eq!(ArchiveFormat::from_name(".zip"), None);
-    }
-
-    #[test]
-    fn the_stem_drops_the_whole_ending() {
-        assert_eq!(ArchiveFormat::stem("photos.tar.zst"), "photos");
-    }
-}

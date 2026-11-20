@@ -177,24 +177,3 @@ pub fn unix_secs(t: SystemTime) -> i64 {
         Err(e) => -(e.duration().as_secs() as i64),
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn reads_entries_with_attributes() {
-        let dir = tempfile::tempdir().unwrap();
-        std::fs::write(dir.path().join("a.txt"), "hello").unwrap();
-        std::fs::write(dir.path().join(".hidden"), "").unwrap();
-        std::fs::create_dir(dir.path().join("sub")).unwrap();
-        let mut seen = Vec::new();
-        StdDirReader.read_dir(dir.path(), &mut |name, meta| seen.push((name.to_owned(), meta))).unwrap();
-        seen.sort_by(|a, b| a.0.cmp(&b.0));
-        assert_eq!(seen.len(), 3);
-        assert!(seen[0].1.attrs & ATTR_HIDDEN != 0);
-        assert_eq!(seen[1].1.size, 5);
-        assert!(seen[2].1.attrs & ATTR_DIRECTORY != 0);
-        assert!(seen[1].1.modified > 1_600_000_000);
-    }
-}

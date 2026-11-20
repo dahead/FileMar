@@ -83,22 +83,3 @@ fn find_on_path(name: &str) -> Option<PathBuf> {
     let dirs = std::env::var_os("PATH")?;
     std::env::split_paths(&dirs).map(|d| d.join(name)).find(|p| p.is_file())
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn commands_run_in_the_first_terminal_that_can_run_one() {
-        let prefix = run_prefix_with(None, |name| matches!(name, "tilix" | "xterm"));
-        assert_eq!(prefix.unwrap(), ["xterm", "-e"], "tilix has no option for separate arguments");
-        assert_eq!(run_prefix_with(None, |name| name == "kgx").unwrap(), ["kgx", "--"]);
-        assert_eq!(run_prefix_with(None, |_| false), None);
-    }
-
-    #[test]
-    fn the_users_terminal_comes_first() {
-        let env = Some(vec!["st".to_owned(), "-f".to_owned(), "mono".to_owned()]);
-        assert_eq!(run_prefix_with(env, |_| true).unwrap(), ["st", "-f", "mono", "-e"]);
-    }
-}

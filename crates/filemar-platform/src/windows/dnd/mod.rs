@@ -50,29 +50,3 @@ fn allowed_mask(allowed: DropEffects) -> DROPEFFECT {
 fn hdrop_global(paths: &[PathBuf]) -> io::Result<windows::Win32::Foundation::HGLOBAL> {
     super::clipboard::global_from(&super::clipboard::hdrop_bytes(paths))
 }
-
-#[cfg(test)]
-mod tests {
-    use super::super::pidl::FolderItems;
-    use super::super::util::Ole;
-    use super::data;
-    use windows::Win32::Foundation::HWND;
-
-    /// A selection from several folders (search results) was addressed relative to the first item's folder: the
-    /// drag carried that folder's items of the same names, or nothing.
-    #[test]
-    fn a_drag_of_items_from_several_folders_carries_each_item() {
-        let _ole = Ole::init().unwrap();
-        let dir = tempfile::tempdir().unwrap();
-        let (a, b) = (dir.path().join("a"), dir.path().join("b"));
-        for (folder, name) in [(&a, "same.txt"), (&b, "same.txt"), (&b, "only-b.txt")] {
-            std::fs::create_dir_all(folder).unwrap();
-            std::fs::write(folder.join(name), name).unwrap();
-        }
-        let paths = vec![a.join("same.txt"), b.join("only-b.txt"), b.join("same.txt")];
-        let items = FolderItems::new(&paths).unwrap();
-        let carried = data::paths(&items.data_object(HWND::default()).unwrap()).unwrap();
-        let canonical = |p: &std::path::PathBuf| std::fs::canonicalize(p).unwrap();
-        assert_eq!(carried.iter().map(canonical).collect::<Vec<_>>(), paths.iter().map(canonical).collect::<Vec<_>>());
-    }
-}

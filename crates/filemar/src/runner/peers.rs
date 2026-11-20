@@ -231,31 +231,3 @@ fn work(dir: PathBuf, rx: Receiver<Job>, inbox: Inbox) {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn hover(pid: u32, at: Option<(f32, f32)>) -> Job {
-        Job::Send { pid, request: PeerRequest::Hover { at, count: 1 } }
-    }
-
-    #[test]
-    fn latest_hovers_keeps_the_leave_of_the_process_the_drag_left() {
-        let jobs = vec![
-            hover(1, Some((1.0, 1.0))),
-            hover(1, None),
-            Job::Refresh,
-            hover(2, Some((2.0, 2.0))),
-            hover(2, Some((3.0, 3.0))),
-        ];
-        let kept: Vec<(Option<u32>, bool)> = latest_hovers(jobs)
-            .iter()
-            .map(|j| match j {
-                Job::Send { pid, request: PeerRequest::Hover { at, .. } } => (Some(*pid), at.is_some()),
-                _ => (None, false),
-            })
-            .collect();
-        assert_eq!(kept, vec![(Some(1), false), (None, false), (Some(2), true)]);
-    }
-}

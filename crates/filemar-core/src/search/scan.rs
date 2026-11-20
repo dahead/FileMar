@@ -103,12 +103,6 @@ impl Scanner {
             self.lower_text.contains(&needle.folded)
         }
     }
-
-    /// Bytes the buffers hold.
-    #[cfg(test)]
-    pub fn capacity(&self) -> usize {
-        self.line.capacity() + self.lower.capacity() + self.lower_text.capacity()
-    }
 }
 
 /// Appends the rest of the current line to `out`, at most `max` bytes. Returns whether the line ended (a line

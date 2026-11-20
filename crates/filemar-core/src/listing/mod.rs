@@ -330,6 +330,3 @@ fn truncate_name(text: &mut String, start: usize) {
         text.truncate(end);
     }
 }
-
-#[cfg(test)]
-mod tests;

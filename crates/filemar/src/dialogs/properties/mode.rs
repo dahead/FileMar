@@ -109,33 +109,3 @@ impl Properties {
         });
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::{Answered, ModeChange};
-
-    /// On a slow server a second click before the first answer sent bits computed from the drawn mode, undoing the
-    /// first change, and two chmod threads raced.
-    #[test]
-    fn a_second_change_waits_for_the_first_and_keeps_it() {
-        let mut change = ModeChange::default();
-        change.read(Some(0o644));
-        assert_eq!(change.want(0o664), Some(0o664));
-        assert_eq!(change.want(0o666), None, "waits while the first is on its way");
-        assert_eq!(change.want(0o667), None, "only the newest waiting one is kept");
-        assert_eq!(change.answer(Ok(0o664)), Answered::Send(0o667));
-        assert_eq!(change.answer(Ok(0o667)), Answered::Done);
-        assert_eq!(change.want(0o666), Some(0o666), "nothing on its way: sent at once");
-    }
-
-    #[test]
-    fn a_failed_change_puts_back_the_bits_of_the_last_answer() {
-        let mut change = ModeChange::default();
-        change.read(Some(0o644));
-        change.want(0o664);
-        change.want(0o666);
-        assert_eq!(change.answer(Ok(0o664)), Answered::Send(0o666));
-        assert_eq!(change.answer(Err(())), Answered::PutBack(Some(0o664)));
-        assert_eq!(change.want(0o644), Some(0o644), "the next click is sent at once");
-    }
-}

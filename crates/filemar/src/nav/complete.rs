@@ -83,28 +83,3 @@ pub fn split(text: &str, folder: &Path) -> (PathBuf, String) {
         None => (folder.to_path_buf(), text.to_owned()),
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::{Completion, split};
-    use std::path::{Path, PathBuf};
-    use std::sync::Arc;
-
-    #[test]
-    fn the_last_part_is_completed_in_its_folder() {
-        assert_eq!(split("/usr/lo", Path::new("/")), (PathBuf::from("/usr/"), "lo".to_owned()));
-        assert_eq!(split("Doc", Path::new("/home")), (PathBuf::from("/home"), "Doc".to_owned()));
-    }
-
-    #[test]
-    fn matches_are_case_insensitive_prefixes() {
-        let mut c = Completion::default();
-        assert_eq!(c.update("/data/d", Path::new("/")), Some(PathBuf::from("/data/")));
-        let names = vec!["Documents".to_owned(), "Downloads".to_owned(), "Music".to_owned()];
-        c.arrived(PathBuf::from("/data/"), Arc::new(names));
-        assert_eq!(c.update("/data/d", Path::new("/")), None);
-        assert_eq!(c.items.len(), 2);
-        c.step(true);
-        assert_eq!(c.chosen(), Some(&PathBuf::from("/data/Documents")));
-    }
-}

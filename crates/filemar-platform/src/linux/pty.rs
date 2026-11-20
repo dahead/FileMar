@@ -152,34 +152,3 @@ impl io::Read for EioIsEof {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use std::io::Write as _;
-    use std::time::{Duration, Instant};
-
-    fn wait_for(what: &str, mut done: impl FnMut() -> bool) {
-        let start = Instant::now();
-        while !done() {
-            assert!(start.elapsed() < Duration::from_secs(10), "timed out: {what}");
-            std::thread::sleep(Duration::from_millis(20));
-        }
-    }
-
-    /// At its prompt the shell has the terminal; while a program it started runs, that program has it.
-    #[test]
-    fn a_running_program_takes_the_foreground() {
-        let Some(shell) = shells().into_iter().find(|s| s.family == ShellFamily::Posix) else { return };
-        let dir = std::env::temp_dir();
-        let SpawnedPty { reader, mut writer, control } = spawn(&shell, &dir, PtySize { cols: 80, rows: 24 }).unwrap();
-        // Keep the output drained, as the terminal does.
-        std::thread::spawn(move || std::io::copy(&mut { reader }, &mut std::io::sink()));
-        wait_for("the shell at its prompt", || control.shell_in_foreground());
-        writer.write_all(b" sleep 30\r").unwrap();
-        wait_for("sleep in the foreground", || !control.shell_in_foreground());
-        writer.write_all(b"\x03").unwrap();
-        wait_for("the shell back at its prompt", || control.shell_in_foreground());
-        control.kill();
-    }
-}

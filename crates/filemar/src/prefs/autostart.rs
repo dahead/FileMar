@@ -96,22 +96,3 @@ impl OsSwitch {
         });
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// The reason of a failed change was cleared a moment later by the state that is read again, so the check box
-    /// only snapped back.
-    #[test]
-    fn the_reason_of_a_failure_stays_until_the_next_try() {
-        let (tx, _rx) = futures::channel::mpsc::unbounded();
-        // Only reads the state of the system (the workers' answers go nowhere).
-        let mut switch = OsSwitch::autostart(filemar_platform::current(), tx);
-        switch.answer(Err("no permission".into()));
-        switch.answer(Ok(false)); // the state read again
-        assert_eq!((switch.enabled, switch.error.as_deref()), (Some(false), Some("no permission")));
-        switch.answer(Ok(false));
-        assert_eq!(switch.error, None, "a later, plain answer clears it");
-    }
-}

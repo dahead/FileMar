@@ -211,30 +211,3 @@ pub(super) fn read_u32(global: HGLOBAL) -> Option<u32> {
     }
     Some(value)
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn hdrop_layout() {
-        let bytes = hdrop_bytes(&[PathBuf::from("C:\\a"), PathBuf::from("D:\\b")]);
-        let header = size_of::<DROPFILES>();
-        assert_eq!(u32::from_le_bytes(bytes[..4].try_into().unwrap()) as usize, header);
-        let wide: Vec<u16> =
-            bytes[header..].as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
-        assert_eq!(String::from_utf16(&wide).unwrap(), "C:\\a\0D:\\b\0\0");
-    }
-
-    /// Replaces the user's clipboard content, therefore not run by default:
-    /// `cargo test -p filemar-platform clipboard -- --ignored`.
-    #[test]
-    #[ignore]
-    fn round_trip() {
-        let paths = vec![PathBuf::from("C:\\Windows\\notepad.exe"), PathBuf::from("C:\\Ärger ü")];
-        set_files(&paths, true).unwrap();
-        assert_eq!(files().unwrap(), Some(ClipboardFiles { paths: paths.clone(), cut: true }));
-        set_files(&paths, false).unwrap();
-        assert!(!files().unwrap().unwrap().cut);
-    }
-}

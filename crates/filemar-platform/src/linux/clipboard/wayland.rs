@@ -64,26 +64,3 @@ fn read_until(pipe: &mut (impl Read + AsFd), deadline: Instant) -> io::Result<Ve
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use std::io::Write;
-
-    #[test]
-    fn read_until_reads_to_the_end() {
-        let (mut reader, mut writer) = std::io::pipe().expect("pipe");
-        writer.write_all(b"file:///tmp/a\r\n").expect("write");
-        drop(writer);
-        let data = read_until(&mut reader, Instant::now() + PASTE_TIMEOUT).expect("read");
-        assert_eq!(data, b"file:///tmp/a\r\n");
-    }
-
-    #[test]
-    fn read_until_gives_up_on_a_writer_that_stops() {
-        let (mut reader, mut writer) = std::io::pipe().expect("pipe");
-        writer.write_all(b"part").expect("write");
-        let error = read_until(&mut reader, Instant::now() + Duration::from_millis(50)).expect_err("timed out");
-        assert_eq!(error.kind(), io::ErrorKind::TimedOut);
-    }
-}

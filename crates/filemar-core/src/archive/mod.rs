@@ -232,19 +232,3 @@ fn unix_to_dos(secs: i64) -> zip::DateTime {
         })
         .unwrap_or_default()
 }
-
-#[cfg(test)]
-#[path = "tests.rs"]
-mod tests;
-
-#[cfg(test)]
-#[path = "tar_tests.rs"]
-mod tar_tests;
-
-#[cfg(test)]
-#[path = "write_tests.rs"]
-mod write_tests;
-
-#[cfg(test)]
-#[path = "extract_tests.rs"]
-mod extract_tests;

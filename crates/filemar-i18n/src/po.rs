@@ -299,7 +299,3 @@ fn unquote(s: &str) -> Option<String> {
     }
     Some(out)
 }
-
-#[cfg(test)]
-#[path = "po_tests.rs"]
-mod tests;

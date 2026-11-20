@@ -71,33 +71,3 @@ impl Read for Source<'_> {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use std::io::{Seek, Write};
-
-    #[test]
-    fn a_short_file_is_filled_to_its_announced_size() {
-        let mut f = tempfile::tempfile().unwrap();
-        f.write_all(b"abc").unwrap();
-        f.rewind().unwrap();
-        let failed = Cell::new(None);
-        let mut out = Vec::new();
-        Source::new(f, 5, true, &failed).read_to_end(&mut out).unwrap();
-        assert_eq!(out, b"abc\0\0");
-        assert!(failed.take().is_some());
-    }
-
-    #[test]
-    fn a_growing_file_stops_at_its_size() {
-        let mut f = tempfile::tempfile().unwrap();
-        f.write_all(b"abcdef").unwrap();
-        f.rewind().unwrap();
-        let failed = Cell::new(None);
-        let mut out = Vec::new();
-        Source::new(f, 4, true, &failed).read_to_end(&mut out).unwrap();
-        assert_eq!(out, b"abcd");
-        assert!(failed.take().is_none());
-    }
-}

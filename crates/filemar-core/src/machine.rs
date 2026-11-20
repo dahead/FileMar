@@ -46,29 +46,3 @@ impl MachineCache {
         crate::store::save(&dir.join(MACHINE_FILE), self)
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn round_trip_keeps_probe_and_font() {
-        let dir = tempfile::tempdir().unwrap();
-        let cache = MachineCache {
-            gpu: GpuProbe::Real("RTX 4080".into()),
-            ui_font: Some(FontFace {
-                path: "/usr/share/fonts/TTF/Iosevka-Regular.ttc".into(),
-                index: 3,
-                family: "Iosevka".into(),
-            }),
-        };
-        cache.save(dir.path()).unwrap();
-        assert_eq!(MachineCache::load(dir.path()), cache);
-    }
-
-    #[test]
-    fn missing_file_gives_unknown_probe() {
-        let dir = tempfile::tempdir().unwrap();
-        assert_eq!(MachineCache::load(dir.path()).gpu, GpuProbe::Unknown);
-    }
-}

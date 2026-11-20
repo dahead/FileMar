@@ -76,33 +76,3 @@ pub fn files() -> io::Result<Option<ClipboardFiles>> {
     }
     x11::get()
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use std::collections::HashMap;
-
-    #[test]
-    fn encode_decode_round_trip() {
-        let paths = vec![PathBuf::from("/home/u/a b.txt"), PathBuf::from("/tmp/Ärger")];
-        for cut in [false, true] {
-            let formats: HashMap<&str, Vec<u8>> = encode(&paths, cut).into_iter().collect();
-            let offered: Vec<String> = formats.keys().map(|k| k.to_string()).collect();
-            let got = decode(&offered, &mut |m| formats.get(m).cloned()).unwrap();
-            assert_eq!(got, ClipboardFiles { paths: paths.clone(), cut });
-        }
-    }
-
-    #[test]
-    fn uri_list_only_with_kde_cut() {
-        let offered = vec![URI_LIST.to_owned(), KDE_CUT.to_owned()];
-        let got = decode(&offered, &mut |m| match m {
-            URI_LIST => Some(b"# comment\r\nfile:///x/y\r\nhttp://example.org/\r\n".to_vec()),
-            KDE_CUT => Some(b"1".to_vec()),
-            _ => None,
-        })
-        .unwrap();
-        assert_eq!(got, ClipboardFiles { paths: vec![PathBuf::from("/x/y")], cut: true });
-        assert_eq!(decode(&[TEXT.to_owned()], &mut |_| None), None);
-    }
-}

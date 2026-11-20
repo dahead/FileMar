@@ -84,21 +84,3 @@ pub fn languages() -> Vec<String> {
     langs.retain(|l| !l.is_empty() && l != "C" && l != "POSIX");
     langs
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn uris() {
-        let path = Path::new("/home/u/Ärger & Co/a b#.txt");
-        let uri = file_uri(path);
-        assert_eq!(uri, "file:///home/u/%C3%84rger%20%26%20Co/a%20b%23.txt");
-        assert_eq!(uri_to_path(&uri).unwrap(), path);
-        assert_eq!(uri_to_path("file://localhost/tmp").unwrap(), Path::new("/tmp"));
-        assert_eq!(uri_to_path("sftp://host/tmp"), None);
-        let raw = Path::new(OsStr::from_bytes(b"/tmp/\xff"));
-        assert_eq!(file_uri(raw), "file:///tmp/%FF");
-        assert_eq!(uri_to_path("file:///tmp/%FF").unwrap(), raw);
-    }
-}

@@ -7,7 +7,6 @@
 //! Environment:
 //!   FILEMAR_CONFIG_DIR=<folder>     config folder (settings, session, machine cache)
 //!   FILEMAR_TRACE=<log file>        time stamps of the start and exit steps (`trace`)
-//!   FILEMAR_BENCH=<log file>        self-test: measure, append the results to the log and quit (`bench`)
 
 // Release builds are GUI programs without a console window; debug builds keep the console for logs.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
@@ -19,7 +18,6 @@ mod allocator;
 mod anim;
 mod app;
 mod archive;
-mod bench;
 mod commands;
 mod compared;
 mod dialogs;
@@ -66,15 +64,13 @@ fn main() {
     let launched = std::time::Instant::now();
     allocator::configure();
     trace::init(launched);
-    // The self-test runs on its own, next to a running filemar, and writes nothing.
-    let bench = bench::log_path();
     let platform = filemar_platform::current();
     platform.limit_memory();
     let config_dir = filemar_core::store::config_dir();
     // Small files read once before the window exists; everything later stays off the UI thread.
     let (settings, settings_report) = Settings::load(&config_dir, platform.path_case());
     let Some(command_line) = launch::command_line(platform) else { return };
-    let instance = match settings.single_instance && bench.is_none() {
+    let instance = match settings.single_instance {
         true => launch::single_instance(&command_line, &config_dir),
         false => launch::Instance::Alone,
     };
@@ -84,13 +80,13 @@ fn main() {
         launch::Instance::Alone => None,
     };
     trace::mark("settings loaded");
-    if instance.is_none() && bench.is_none() {
+    if instance.is_none() {
         launch::wait_for_replaced(&command_line, &config_dir);
     }
     // Single instance off: a process started while another one runs is not part of the session, except the
     // restart of the process that owned it.
     let replaced = launch::replaced(&command_line, &config_dir);
-    let others_run = instance.is_none() && bench.is_none() && launch::another_process_runs(&config_dir);
+    let others_run = instance.is_none() && launch::another_process_runs(&config_dir);
     let separate = others_run && !matches!(replaced, launch::Replaced::Owner);
     // Leftovers of an update: all when alone, else only those of the process this one replaced.
     let leftovers = match (others_run, command_line.args.from_pid().filter(|_| command_line.restart())) {
@@ -114,20 +110,16 @@ fn main() {
         trace::mark("event loop running");
         let repaint = shared::repaint_waker(cx);
         let mut shared = shared::Shared::new(platform, settings, session, config_dir, repaint.clone());
-        if bench.is_some() {
-            shared.read_only();
-        } else if separate {
+        if separate {
             shared.separate();
         }
         cx.set_global(shared);
-        if bench.is_none() && !separate {
+        if !separate {
             // "Restart apps after signing in": the windows come back after a Windows restart or update.
             platform.register_restart();
         }
-        if bench.is_none() {
-            // Update checks start 20 s after the start and wake every window when their state changes.
-            cx.global::<shared::Shared>().update.start(Box::new(move || repaint()), leftovers);
-        }
+        // Update checks start 20 s after the start and wake every window when their state changes.
+        cx.global::<shared::Shared>().update.start(Box::new(move || repaint()), leftovers);
         theme::load_system_accent(platform, cx);
         theme::set_ui_font(font.clone());
         windows::init(font, cx);
@@ -139,11 +131,7 @@ fn main() {
         }
         runner::start(runner::Startup { instance, windows, visible, target }, cx);
         cx.activate(true);
-        if let Some(log) = bench.clone() {
-            bench::start(log, launched, cx);
-        }
     });
-    bench::exited();
 }
 
 /// What to tell the user when `settings.toml` could not be read in full (a card in every window).

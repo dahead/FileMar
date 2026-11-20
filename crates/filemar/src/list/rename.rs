@@ -44,11 +44,6 @@ impl FileList {
         cx.notify();
     }
 
-    /// The name of the item being renamed, as the listing has it now (self-test).
-    pub fn bench_rename_target(&self) -> Option<&str> {
-        self.rename.as_ref().map(|r| self.listing.name(r.item as usize))
-    }
-
     /// A reload replaced `old` by the shown listing (other item numbers): the rename in progress and a pending press
     /// follow their items by name; a renamed item that is gone ends the rename.
     pub(super) fn follow_items(&mut self, old: &Listing) {

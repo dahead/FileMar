@@ -108,18 +108,16 @@ pub fn start(startup: Startup, cx: &mut App) {
         });
     }
     // Started minimized, the windows wait in the tray: its icon is there for this start whatever the settings say.
-    if (tray_setting || !startup.visible) && !crate::shared::Shared::get(cx).isolated {
+    if tray_setting || !startup.visible {
         tray::create(cx);
     }
-    if !crate::shared::Shared::get(cx).isolated {
-        let config_dir = crate::shared::Shared::get(cx).config_dir.clone();
-        let peers = peers::Peers::start(config_dir, inbox);
-        if let Some(peers) = &peers {
-            peers.refresh();
-            peers.announce();
-        }
-        cx.global_mut::<Runner>().peers = peers;
+    let config_dir = crate::shared::Shared::get(cx).config_dir.clone();
+    let peers = peers::Peers::start(config_dir, inbox);
+    if let Some(peers) = &peers {
+        peers.refresh();
+        peers.announce();
     }
+    cx.global_mut::<Runner>().peers = peers;
     // Windows started hidden (minimized to the tray) must not stay invisible without a tray icon.
     if cx.global::<Runner>().tray.is_none() {
         tray::show_hidden(cx);

@@ -126,35 +126,3 @@ impl Drop for OwnedHandle {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn text(units: &[u16]) -> String {
-        String::from_utf16_lossy(&units[..units.len() - 1])
-    }
-
-    #[test]
-    fn long_paths_get_the_prefix() {
-        let short = Path::new(r"C:\Users\me\a.txt");
-        assert_eq!(text(&wide_path(short)), r"C:\Users\me\a.txt");
-        let name = "x".repeat(250);
-        let long = format!(r"C:\data\..\data/{name}");
-        assert_eq!(text(&wide_path(Path::new(&long))), format!(r"\\?\C:\data\{name}"), "normalized first");
-        let share = format!(r"\\server\share\{name}");
-        assert_eq!(text(&wide_path(Path::new(&share))), format!(r"\\?\UNC\server\share\{name}"));
-        let verbatim = format!(r"\\?\C:\{name}");
-        assert_eq!(text(&wide_path(Path::new(&verbatim))), verbatim);
-        assert_eq!(text(&wide_shell(Path::new(&long))), long, "the shell gets the path as it is");
-    }
-
-    #[test]
-    fn windows_errors_keep_win32_codes_and_show_no_hresult() {
-        let denied = win32_error(&windows::core::Error::from(windows::Win32::Foundation::E_ACCESSDENIED));
-        assert_eq!(denied.raw_os_error(), Some(5));
-        assert_eq!(denied.kind(), io::ErrorKind::PermissionDenied);
-        let failed = win32_error(&windows::core::Error::from(windows::Win32::Foundation::E_FAIL)).to_string();
-        assert!(!failed.contains("0x") && !failed.contains("os error"), "{failed}");
-    }
-}

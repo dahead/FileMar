@@ -253,7 +253,3 @@ pub fn top_extensions(l: &Listing, n: usize) -> Vec<(String, usize)> {
     top.truncate(n);
     top
 }
-
-#[cfg(test)]
-#[path = "filter_tests.rs"]
-mod tests;

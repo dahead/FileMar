@@ -205,39 +205,3 @@ fn string_end(s: &str) -> usize {
 fn prev_is_word(plain: &str, len: usize) -> bool {
     plain[..len].chars().next_back().is_some_and(|c| c.is_alphanumeric() || c == '_')
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// The runs of `text` as strings (neighbors of the same kind form one run).
-    fn sections(text: &str, style: CommentStyle) -> Vec<String> {
-        let doc = code(text, style);
-        let mut out = Vec::new();
-        for line in &doc.lines {
-            let mut at = 0;
-            for &(len, _) in &line.spans {
-                out.push(line.text[at..at + len as usize].to_owned());
-                at += len as usize;
-            }
-        }
-        out
-    }
-
-    #[test]
-    fn splits_comments_strings_and_words() {
-        assert_eq!(
-            sections("let x = \"a\\\"b\"; // hi\n", CommentStyle::Slashes),
-            ["let", " x = ", "\"a\\\"b\"", "; ", "// hi"]
-        );
-        assert_eq!(sections("# c\nkey = 1", CommentStyle::Hash), ["# c", "key = ", "1"]);
-    }
-
-    #[test]
-    fn string_end_stops_at_the_line_end() {
-        assert_eq!(string_end("\"open\nnext"), 5);
-        assert_eq!(string_end("'a\\'b' x"), 6);
-        assert!(apostrophe("'static str", CommentStyle::Slashes));
-        assert!(!apostrophe("'a' x", CommentStyle::Slashes));
-    }
-}

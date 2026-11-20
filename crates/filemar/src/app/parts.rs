@@ -32,19 +32,8 @@ pub(super) struct Part {
     _observe: Subscription,
 }
 
-thread_local! {
-    /// Bars built so far (the self-test checks that a change of the list alone builds none).
-    static BUILT: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
-}
-
-/// How many bars were built since the start.
-pub fn bars_built() -> u64 {
-    BUILT.get()
-}
-
 impl Render for Part {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        BUILT.set(BUILT.get() + 1);
         let kind = self.kind;
         let Some(root) = self.root.upgrade() else { return div().into_any_element() };
         root.update(cx, |root, cx| {

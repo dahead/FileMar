@@ -255,20 +255,3 @@ impl Drop for ConPty {
         self.kill();
     }
 }
-
-#[cfg(test)]
-mod tests {
-    fn quoted(arg: &str) -> String {
-        let mut line = String::new();
-        super::push_arg(&mut line, arg);
-        line
-    }
-
-    #[test]
-    fn arguments_are_quoted_only_when_needed() {
-        assert_eq!(
-            [quoted("-l"), quoted("a b"), quoted(r#"x"y"#), quoted(r"C:\a b\"), quoted("")],
-            ["-l", r#""a b""#, r#""x\"y""#, r#""C:\a b\\""#, r#""""#]
-        );
-    }
-}

@@ -16,7 +16,6 @@ use gpui::{
 
 impl Render for Root {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let bench_frame = crate::bench::frame::begin();
         crate::allocator::activity(cx);
         crate::anim::probe_renderer(window);
         self.sync_chrome(window, cx);
@@ -139,7 +138,7 @@ impl Render for Root {
         if crate::ops::progress::take_frame_request() {
             crate::anim::request_frame(window, cx);
         }
-        crate::bench::frame::timed(bench_frame, root, window, || self.bench_list_state(cx))
+        root
     }
 }
 

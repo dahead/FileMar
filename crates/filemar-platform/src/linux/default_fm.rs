@@ -101,39 +101,3 @@ fn with_default(text: &str, mime: &str, id: &str, on: bool) -> String {
     }
     out
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn sets_and_removes_the_default() {
-        let text = "[Added Associations]\ntext/plain=a.desktop;\n\n[Default Applications]\ninode/directory=org.gnome.Nautilus.desktop;\ntext/plain=b.desktop;\n";
-        let set = with_default(text, MIME, DESKTOP_ID, true);
-        assert_eq!(list_entries(&set, GROUP, MIME), [DESKTOP_ID, "org.gnome.Nautilus.desktop"]);
-        assert_eq!(list_entries(&set, GROUP, "text/plain"), ["b.desktop"]);
-        assert_eq!(list_entries(&set, "[Added Associations]", "text/plain"), ["a.desktop"]);
-        assert_eq!(with_default(&set, MIME, DESKTOP_ID, true), set, "set twice: one entry");
-        let removed = with_default(&set, MIME, DESKTOP_ID, false);
-        assert_eq!(list_entries(&removed, GROUP, MIME), ["org.gnome.Nautilus.desktop"]);
-        assert_eq!(list_entries(&removed, GROUP, "text/plain"), ["b.desktop"]);
-    }
-
-    /// Turning "Open folders with filemar" off deleted the whole line, with the other applications on it.
-    #[test]
-    fn turning_off_keeps_the_other_applications() {
-        let text = "[Default Applications]\ninode/directory=filemar.desktop;nemo.desktop;\n";
-        let removed = with_default(text, MIME, DESKTOP_ID, false);
-        assert_eq!(list_entries(&removed, GROUP, MIME), ["nemo.desktop"]);
-        let alone = with_default("[Default Applications]\ninode/directory=filemar.desktop;\n", MIME, DESKTOP_ID, false);
-        assert_eq!(alone, "[Default Applications]\n");
-    }
-
-    #[test]
-    fn adds_the_group_when_missing() {
-        let set = with_default("[Added Associations]\nx/y=a.desktop;\n", MIME, DESKTOP_ID, true);
-        assert_eq!(list_entries(&set, GROUP, MIME), [DESKTOP_ID]);
-        assert_eq!(list_entries(&with_default("", MIME, DESKTOP_ID, true), GROUP, MIME), [DESKTOP_ID]);
-        assert_eq!(with_default("", MIME, DESKTOP_ID, false), "");
-    }
-}

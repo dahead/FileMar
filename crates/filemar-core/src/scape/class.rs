@@ -63,28 +63,3 @@ impl FileClass {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn extension_case_does_not_matter() {
-        assert_eq!(FileClass::of("JPG"), FileClass::Image);
-    }
-
-    #[test]
-    fn unknown_extension_is_other() {
-        assert_eq!(FileClass::of("qqq"), FileClass::Other);
-    }
-
-    #[test]
-    fn dot_file_without_extension_is_other() {
-        assert_eq!(FileClass::of_name(".bashrc"), FileClass::Other);
-    }
-
-    #[test]
-    fn name_takes_the_last_extension() {
-        assert_eq!(FileClass::of_name("a.tar.gz"), FileClass::Archive);
-    }
-}

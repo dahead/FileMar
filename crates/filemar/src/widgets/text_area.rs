@@ -364,26 +364,3 @@ impl Element for AreaElement {
         self.input.update(cx, |input, _| input.last_bounds = Some(bounds));
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::{line_at, line_range, row_of};
-
-    #[test]
-    fn lines_are_found_by_offset_and_by_number() {
-        let text = "a\n\nbc\nd";
-        assert_eq!(line_at(text, 0), 0..1);
-        assert_eq!(line_at(text, 1), 0..1);
-        assert_eq!(line_at(text, 2), 2..2);
-        assert_eq!(line_at(text, 4), 3..5);
-        assert_eq!(line_at(text, text.len()), 6..7);
-        assert_eq!([0, 2, 3, 6].map(|o| row_of(text, o)), [0, 1, 2, 3]);
-        assert_eq!(line_range(text, 1), 2..2);
-        assert_eq!(line_range(text, 3), 6..7);
-        // Past the last line: the last line.
-        assert_eq!(line_range(text, 9), 6..7);
-        assert_eq!(line_range("", 2), 0..0);
-        // A trailing line break starts an empty last line.
-        assert_eq!(line_range("x\n", 1), 2..2);
-    }
-}

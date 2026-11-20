@@ -4,7 +4,7 @@
 //! - `tr_mark!("area.name")`: a text translated later through a variable (tables of labels).
 //!
 //! The texts themselves are in the catalogs, English too. A comment containing `TRANSLATORS:` on the line of the
-//! call or the lines just above it goes along to the translators. Test code (`#[cfg(test)] mod …`) is skipped.
+//! call or the lines just above it goes along to the translators.
 
 /// One message id found in the source.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -32,18 +32,12 @@ enum Token {
 pub fn extract(source: &str) -> Result<Vec<Found>, String> {
     let (tokens, comments) = lex(source)?;
     let mut out = Vec::new();
-    let mut i = 0;
-    while i < tokens.len() {
-        if let Some(end) = skip_test_module(&tokens, i) {
-            i = end;
-            continue;
-        }
+    for i in 0..tokens.len() {
         if let (Token::Ident(name), _) = &tokens[i]
             && let Some(found) = call(name, &tokens[i + 1..], &comments)
         {
             out.push(found);
         }
-        i += 1;
     }
     Ok(out)
 }
@@ -101,45 +95,6 @@ fn comment_for(line: usize, comments: &[(usize, String)]) -> Option<String> {
         .rev()
         .find(|(end, text)| (*end == line || *end + 1 == line) && text.contains("TRANSLATORS:"))
         .map(|(_, text)| text.clone())
-}
-
-/// When the tokens at `i` start `#[cfg(test)]` (and more attributes) before an item (`mod tests { … }`,
-/// `mod tests;`, a function), the index after that item.
-fn skip_test_module(tokens: &[(Token, usize)], i: usize) -> Option<usize> {
-    let words = ["#", "[", "cfg", "(", "test", ")", "]"];
-    let matches = |at: usize, w: &str| match tokens.get(at).map(|(t, _)| t) {
-        Some(Token::Ident(s)) => s == w,
-        Some(Token::Punct(c)) => w.len() == 1 && w.starts_with(*c),
-        _ => false,
-    };
-    if !words.iter().enumerate().all(|(k, w)| matches(i + k, w)) {
-        return None;
-    }
-    let mut at = i + words.len();
-    // Further attributes such as #[path = "…"].
-    while matches(at, "#") && matches(at + 1, "[") {
-        at = skip_group(tokens, at + 1, '[', ']')?;
-    }
-    let end = tokens[at..].iter().position(|(t, _)| matches!(t, Token::Punct('{' | ';')))? + at;
-    if matches(end, ";") { Some(end + 1) } else { skip_group(tokens, end, '{', '}') }
-}
-
-/// The index after the group that opens with `open` at `at`.
-fn skip_group(tokens: &[(Token, usize)], at: usize, open: char, close: char) -> Option<usize> {
-    let mut depth = 0usize;
-    for (k, (token, _)) in tokens.iter().enumerate().skip(at) {
-        match token {
-            Token::Punct(c) if *c == open => depth += 1,
-            Token::Punct(c) if *c == close => {
-                depth = depth.checked_sub(1)?;
-                if depth == 0 {
-                    return Some(k + 1);
-                }
-            }
-            _ => {}
-        }
-    }
-    None
 }
 
 type Lexed = (Vec<(Token, usize)>, Vec<(usize, String)>);
@@ -305,7 +260,3 @@ fn char_or_lifetime(chars: &[char], i: usize) -> usize {
         }
     }
 }
-
-#[cfg(test)]
-#[path = "extract_tests.rs"]
-mod tests;

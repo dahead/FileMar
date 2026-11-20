@@ -55,8 +55,6 @@ pub struct NetworkMonitor {
     repaint: crate::shared::Repaint,
     /// An error of a reconnect / disconnect for the status bar.
     message: Arc<Mutex<Option<String>>>,
-    /// Locations the self-test reports as unreachable whatever their probe says.
-    offline: Arc<Mutex<HashSet<PathBuf>>>,
     /// The next round reads the cloud folders even when their configuration did not change.
     cloud_wanted: Arc<std::sync::atomic::AtomicBool>,
     /// The rsync pairs' local folders, looked at each round.
@@ -66,7 +64,6 @@ pub struct NetworkMonitor {
 impl NetworkMonitor {
     pub fn start(platform: &'static dyn Platform, repaint: crate::shared::Repaint) -> Self {
         let snapshot: Arc<Mutex<Arc<NetSnapshot>>> = Arc::default();
-        let offline: Arc<Mutex<HashSet<PathBuf>>> = Arc::default();
         let (wake, rx) = channel();
         // A network change (Wi-Fi joined, VPN up, cable plugged) checks again at once, once the addresses settled.
         let changed = wake.clone();
@@ -78,14 +75,14 @@ impl NetworkMonitor {
         platform.watch_volumes(Box::new(move || {
             let _ = volumes.send(());
         }));
-        let (shared, ctxs, off) = (snapshot.clone(), repaint.clone(), offline.clone());
+        let (shared, ctxs) = (snapshot.clone(), repaint.clone());
         let cloud_wanted: Arc<std::sync::atomic::AtomicBool> = Arc::default();
         let pair_folders: Arc<Mutex<Vec<PathBuf>>> = Arc::default();
         let (wanted, folders) = (cloud_wanted.clone(), pair_folders.clone());
         let _ = std::thread::Builder::new()
             .name("network-monitor".into())
-            .spawn(move || run(platform, &shared, &ctxs, &off, (&wanted, &folders), &rx));
-        Self { snapshot, wake, repaint, message: Arc::default(), offline, cloud_wanted, pair_folders }
+            .spawn(move || run(platform, &shared, &ctxs, (&wanted, &folders), &rx));
+        Self { snapshot, wake, repaint, message: Arc::default(), cloud_wanted, pair_folders }
     }
 
     /// Reconnects (`Some(remote)`) or disconnects the drive or mount at `path` on a worker, then checks again.
@@ -148,18 +145,6 @@ impl NetworkMonitor {
         let _ = self.wake.send(());
     }
 
-    /// Self-test: report `path` as unreachable (`true`) or check it normally again; checks again now.
-    pub fn simulate_offline(&self, path: &Path, offline: bool) {
-        let mut set = lock(&self.offline);
-        if offline {
-            set.insert(path.to_path_buf());
-        } else {
-            set.remove(path);
-        }
-        drop(set);
-        self.check_now();
-    }
-
     /// Known to be unreachable.
     pub fn unreachable(&self, path: &Path) -> bool {
         self.snapshot().states.get(path).is_some_and(|s| !s.reachable)
@@ -184,7 +169,6 @@ fn run(
     platform: &'static dyn Platform,
     snapshot: &Mutex<Arc<NetSnapshot>>,
     repaint: &crate::shared::Repaint,
-    offline: &Mutex<HashSet<PathBuf>>,
     (cloud_wanted, pair_folders): (&std::sync::atomic::AtomicBool, &Mutex<Vec<PathBuf>>),
     wake: &Receiver<()>,
 ) {
@@ -204,12 +188,7 @@ fn run(
         let volumes = platform.mountable_volumes();
         let folders = lock(pair_folders).clone();
         let missing_folders: Vec<PathBuf> = folders.into_iter().filter(|f| !f.is_dir()).collect();
-        let mut states = probe_all(platform, &locations, &in_flight);
-        for path in lock(offline).iter() {
-            if let Some(state) = states.get_mut(path) {
-                state.reachable = false;
-            }
-        }
+        let states = probe_all(platform, &locations, &in_flight);
         let changed = {
             let mut current = lock(snapshot);
             let other_drives = current.locations != locations || current.drives != drives;

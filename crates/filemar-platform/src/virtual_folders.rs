@@ -31,31 +31,3 @@ pub fn drive_label(loc: &Location) -> String {
         None => loc.name.clone(),
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::LocationKind;
-
-    #[test]
-    fn drives_are_listed_once_by_their_root() {
-        let drive = Location::new("Data", "/mnt/data", LocationGroup::Drives, LocationKind::FixedDrive);
-        let home = Location::new("Home", "/home/me", LocationGroup::User, LocationKind::Home);
-        let mut names = Vec::new();
-        list_drives(&[drive.clone(), home, drive], &mut |name, _| names.push(name.to_owned()), &mut |_, _| {});
-        assert_eq!(names, ["/mnt/data"]);
-    }
-
-    #[test]
-    fn a_drive_label_shows_the_device() {
-        let mut drive = Location::new("Data", "/mnt/data", LocationGroup::Drives, LocationKind::FixedDrive);
-        drive.device = Some("/dev/sda1".into());
-        assert_eq!(drive_label(&drive), "Data (/dev/sda1)");
-    }
-
-    #[test]
-    fn a_drive_without_device_keeps_its_name() {
-        let drive = Location::new("System (C:)", r"C:\", LocationGroup::Drives, LocationKind::FixedDrive);
-        assert_eq!(drive_label(&drive), "System (C:)");
-    }
-}

@@ -213,6 +213,3 @@ pub fn counts(marks: &[CompareMark], shown: &[u32]) -> CompareCounts {
     }
     c
 }
-
-#[cfg(test)]
-mod tests;

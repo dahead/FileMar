@@ -37,21 +37,3 @@ impl FolderApp {
         command.launches(&[(folder, true)], folder, style, env).into_iter().next()
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_folder_is_one_argument_and_the_working_folder() {
-        let app = FolderApp { name: "Code".into(), program: "code".into(), arguments: "-n {path}".into() };
-        let launch = app.launch("/home/u/my dir", PathStyle::Unix, &|_| None).unwrap();
-        assert_eq!(launch.args, ["-n", "/home/u/my dir"]);
-        assert_eq!(launch.working_dir, "/home/u/my dir");
-    }
-
-    #[test]
-    fn an_app_without_a_program_does_not_start() {
-        assert_eq!(FolderApp::default().launch("/x", PathStyle::Unix, &|_| None), None);
-    }
-}

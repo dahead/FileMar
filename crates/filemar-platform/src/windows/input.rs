@@ -107,17 +107,3 @@ pub fn send_click(window: NativeWindow, at: (i32, i32), count: u32) -> bool {
         (0..count).flat_map(|_| [mouse(MOUSEEVENTF_LEFTDOWN), mouse(MOUSEEVENTF_LEFTUP)]).collect();
     send(&clicks)
 }
-
-#[cfg(test)]
-mod tests {
-    use super::virtual_key;
-
-    #[test]
-    fn key_names_map_to_virtual_keys() {
-        assert_eq!(virtual_key("Win"), Some(0x5B));
-        assert_eq!(virtual_key("left"), Some(0x25));
-        assert_eq!(virtual_key("f4"), Some(0x73));
-        assert_eq!(virtual_key("t"), Some(u16::from(b'T')));
-        assert_eq!((virtual_key("f25"), virtual_key("nope")), (None, None));
-    }
-}

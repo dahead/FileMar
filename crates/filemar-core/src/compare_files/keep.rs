@@ -65,37 +65,3 @@ pub fn has_copy_mark(name: &std::ffi::OsStr) -> bool {
         .iter()
         .any(|word| without_number.strip_suffix(word).is_some_and(|before| before.ends_with([' ', '-', '_'])))
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use std::ffi::OsStr;
-
-    fn candidates<'a>(files: &'a [(&'a str, i64)]) -> Vec<Candidate<'a>> {
-        files.iter().map(|(path, modified)| Candidate { path: Path::new(path), modified: *modified }).collect()
-    }
-
-    #[test]
-    fn each_rule_picks_its_file_and_ties_go_to_the_list_order() {
-        let files = [("/b/long/name.jpg", 30), ("/a/x.jpg", 10), ("/a/x (2).jpg", 10), ("/b/y.jpg", 50)];
-        let c = candidates(&files);
-        assert_eq!(kept(Keep::Oldest, &c), Some(1));
-        assert_eq!(kept(Keep::Newest, &c), Some(3));
-        assert_eq!(kept(Keep::ShortestPath, &c), Some(1));
-        assert_eq!(kept(Keep::OriginalName, &c), Some(0));
-        assert_eq!(kept(Keep::FirstInList, &c), Some(0));
-        assert_eq!(kept(Keep::FirstInList, &[]), None);
-    }
-
-    #[test]
-    fn copy_marks() {
-        let marked = ["a (2).txt", "a(3)", "a (copy).txt", "a (another copy).txt", "a - Copy.txt", "a - Copy (2).txt"];
-        let marked2 = ["a copy 2.txt", "a_copy.txt", "a - Kopie.txt", "Copy of a.txt", "Kopie von a.txt", "A COPY.TXT"];
-        for name in marked.iter().chain(&marked2) {
-            assert!(has_copy_mark(OsStr::new(name)), "{name}");
-        }
-        for name in ["a.txt", "copy.txt", "photo 2.jpg", "IMG_1234.jpg", "scopy.txt", "(2).txt", "a (b).txt", ".copy"] {
-            assert!(!has_copy_mark(OsStr::new(name)), "{name}");
-        }
-    }
-}

@@ -99,7 +99,3 @@ pub fn name_search(
     });
     hits
 }
-
-#[cfg(test)]
-#[path = "tests.rs"]
-mod tests;

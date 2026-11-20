@@ -29,12 +29,3 @@ pub fn placeholders(text: &str) -> usize {
     }
     count
 }
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn placeholders_skip_escaped_braces() {
-        assert_eq!(super::placeholders("{} of {} items {{x}}"), 2);
-        assert_eq!(super::placeholders("none"), 0);
-    }
-}

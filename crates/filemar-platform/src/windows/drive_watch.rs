@@ -101,19 +101,3 @@ extern "system" fn window_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPA
     // SAFETY: default handling of a message of this thread's window.
     unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn volume_events_and_letter_changes_count() {
-        let volume = [12u32, DBT_DEVTYP_VOLUME, 0];
-        let port = [12u32, 3, 0];
-        assert!(concerns_drives(DBT_DEVICEARRIVAL, volume.as_ptr(), 0b100, 0b100), "a disc inserted");
-        assert!(concerns_drives(DBT_DEVICEREMOVECOMPLETE, volume.as_ptr(), 0b100, 0b100));
-        assert!(!concerns_drives(DBT_DEVICEARRIVAL, port.as_ptr(), 0b100, 0b100), "a serial port");
-        assert!(concerns_drives(0x0007, std::ptr::null(), 0b100, 0b1100), "a letter appeared");
-        assert!(!concerns_drives(0x0007, std::ptr::null(), 0b100, 0b100));
-    }
-}

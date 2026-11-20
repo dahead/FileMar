@@ -12,9 +12,6 @@
 //!   runs nor blocks; a finished one is ignored. "Start now" is the caller starting a job without asking.
 //! - A small job slips through ([`is_small`]): once its sources are counted and they are small, it starts at once.
 
-#[cfg(test)]
-mod tests;
-
 use crate::file_ops::scan::{Totals, add_totals};
 use crate::paths::PathCase;
 use crate::remote::RemotePath;

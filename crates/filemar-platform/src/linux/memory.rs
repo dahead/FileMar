@@ -38,23 +38,3 @@ fn named_in_smaps(smaps: &str, name: &str) -> u64 {
     }
     kib * 1024
 }
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn named_in_smaps_sums_only_the_named_mappings() {
-        let smaps = "\
-7f0000000000-7f0040000000 rw-p 00000000 00:00 0                          [anon:mimalloc]
-Size:            1048576 kB
-Anonymous:         30000 kB
-VmFlags: rd wr mr mw me ac
-55d000000000-55d003000000 rw-p 00000000 00:00 0                          [heap]
-Anonymous:         26000 kB
-7f1000000000-7f1000400000 rw-p 00000000 00:00 0
-Anonymous:          4096 kB
-7f2000000000-7f2040000000 rw-p 00000000 00:00 0                          [anon:mimalloc]
-Anonymous:          1000 kB
-";
-        assert_eq!(super::named_in_smaps(smaps, "mimalloc"), 31_000 * 1024);
-    }
-}

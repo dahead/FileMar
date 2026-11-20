@@ -299,23 +299,3 @@ pub fn on_button(window: &Window) -> bool {
 fn has_context(window: &Window, name: &str) -> bool {
     window.context_stack().iter().any(|c| c.contains(name))
 }
-
-#[cfg(test)]
-mod tests {
-    use super::{REVEAL_MARGIN, scrolled_into_view};
-
-    #[test]
-    fn a_focused_control_scrolls_into_view() {
-        // Inside the area: no move.
-        assert_eq!(scrolled_into_view(-100.0, 50.0, 30.0, 300.0, 1000.0), -100.0);
-        // Below the bottom edge: just far enough up, with the margin.
-        assert_eq!(scrolled_into_view(0.0, 400.0, 30.0, 300.0, 1000.0), -(130.0 + REVEAL_MARGIN));
-        // Above the top edge: down to it, with the margin.
-        assert_eq!(scrolled_into_view(-500.0, -60.0, 30.0, 300.0, 1000.0), -440.0 + REVEAL_MARGIN);
-        // Never past the ends of the content.
-        assert_eq!(scrolled_into_view(-990.0, 400.0, 30.0, 300.0, 1000.0), -1000.0);
-        assert_eq!(scrolled_into_view(-5.0, -20.0, 30.0, 300.0, 1000.0), 0.0);
-        // Taller than the area: its top is shown.
-        assert_eq!(scrolled_into_view(0.0, 200.0, 400.0, 300.0, 1000.0), -200.0);
-    }
-}

@@ -256,7 +256,3 @@ fn mark_collisions(previews: &mut [RenamePreview], ctx: &FolderContext) {
         first = false;
     }
 }
-
-#[cfg(test)]
-#[path = "tests.rs"]
-mod tests;

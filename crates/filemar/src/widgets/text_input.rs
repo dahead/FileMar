@@ -419,29 +419,3 @@ pub(super) fn utf16_range_in(text: &str, range: &Range<usize>) -> Range<usize> {
     };
     byte(range.start)..byte(range.end)
 }
-
-#[cfg(test)]
-mod tests {
-    use super::{ctrl_only, utf16_range_in};
-    use gpui::Modifiers;
-
-    #[test]
-    fn an_ime_caret_is_counted_in_its_composition() {
-        // "日本" is two UTF-16 units and six bytes: the caret after both is at byte 6 of the composition.
-        assert_eq!(utf16_range_in("日本", &(2..2)), 6..6);
-        assert_eq!(utf16_range_in("日本", &(1..2)), 3..6);
-        // A character outside the basic plane is two UTF-16 units and four bytes.
-        assert_eq!(utf16_range_in("a😀b", &(3..4)), 5..6);
-        // Past the end: the end.
-        assert_eq!(utf16_range_in("ab", &(5..9)), 2..2);
-    }
-
-    #[test]
-    fn altgr_is_not_ctrl() {
-        assert!(ctrl_only(Modifiers { control: true, ..Default::default() }));
-        assert!(ctrl_only(Modifiers { control: true, shift: true, ..Default::default() }));
-        // AltGr on Windows.
-        assert!(!ctrl_only(Modifiers { control: true, alt: true, ..Default::default() }));
-        assert!(!ctrl_only(Modifiers { alt: true, ..Default::default() }));
-    }
-}

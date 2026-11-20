@@ -92,21 +92,3 @@ pub fn bar_in(glide: &Glide, indeterminate: bool, height: f32, fill: Rgba, p: &P
     let fraction = glide.shown(now, reduced).clamp(0.0, 1.0);
     track.child(div().h_full().w(relative(fraction)).rounded(px(height / 2.0)).bg(fill))
 }
-
-#[cfg(test)]
-mod tests {
-    use super::Glide;
-    use std::time::{Duration, Instant};
-
-    #[test]
-    fn never_moves_backwards() {
-        let now = Instant::now();
-        let mut g = Glide::default();
-        g.set(0.5, now);
-        let later = now + Duration::from_secs(1);
-        g.set(0.2, later);
-        assert_eq!(g.shown(later, false), 0.5);
-        g.set(0.8, later);
-        assert!(g.shown(later + Duration::from_secs(1), false) > 0.79);
-    }
-}

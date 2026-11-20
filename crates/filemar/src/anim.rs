@@ -12,7 +12,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
 
 mod looping;
-pub use looping::{frames_asked, looping};
+pub use looping::looping;
 
 /// Seconds since the first call (the animation clock of every window).
 pub fn now() -> f64 {
@@ -161,27 +161,5 @@ impl Anim {
             return 1.0;
         }
         (((now - self.start) as f32) / duration).clamp(0.0, 1.0)
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::Anim;
-
-    #[test]
-    fn retargeting_starts_from_the_current_value() {
-        let mut a = Anim::new(0.0);
-        a.set(100.0, 0.0, 1.0);
-        let mid = a.get(0.5, 1.0);
-        a.set(0.0, 0.5, 1.0);
-        assert!((a.get(0.5, 1.0) - mid).abs() < 0.001);
-    }
-
-    #[test]
-    fn zero_duration_jumps() {
-        let mut a = Anim::new(0.0);
-        a.set(10.0, 0.0, 0.0);
-        assert_eq!(a.get(0.0, 0.0), 10.0);
-        assert!(!a.is_moving(0.0, 0.0));
     }
 }

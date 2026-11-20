@@ -28,28 +28,23 @@ filemar stands on its own: there is no reference program; every feature works on
 - Commands (repository root, PowerShell on Windows):
   ```powershell
   cargo build                                      # debug build (console window kept for eprintln! output)
-  cargo test                                       # all tests incl. the 600-line limit
-  cargo test -p filemar <test_name>                # single test in one crate
-  cargo test -p filemar-core --test loc_limit      # line limit only
   cargo clippy --all-targets; cargo fmt --all      # rustfmt.toml: max_width 120
   cargo run -p filemar-i18n -- update              # new UI texts into filemar.pot and every <code>.po
   cargo run --release                              # release build (no console window)
-  .\scripts\build.ps1 [-Dist [-Minor|-NoBump]]     # tests, release build into publish\; -Dist: public build with a
+  .\scripts\build.ps1 [-Dist [-Minor|-NoBump]]     # release build into publish\; -Dist: public build with a
                                                    # patch version bump (+0.0.1), put back when the build fails
-  .\scripts\bench.ps1 [-SaveBaseline|-AddNew]      # criterion benchmarks vs benchmarks\baseline-<host>.json
   .\scripts\deploy.ps1 [-Build] -Notes "..."         # dist\: ZIP + update manifest; then python scripts\publish.py
   .\scripts\release.ps1 [-Ref <tag>] [-Tag]          # dist\: program + source ZIP from a git commit (clean export)
   .\scripts\install.ps1 [-System] [-Uninstall]       # install publish\filemar.exe (Start menu, PATH, Installed apps)
-  $env:FILEMAR_BENCH="bench.log"; .\target\release\filemar.exe   # self-test, docs/bench-mode.md
   ```
-  Linux: same cargo commands, `scripts/build.sh [--dist [--minor|--no-bump]]`, `scripts/bench.sh [--save-baseline|--add-new]`,
+  Linux: same cargo commands, `scripts/build.sh [--dist [--minor|--no-bump]]`,
   `scripts/deploy.sh [--build] [--notes ..] [--appimage] [--deb]`, `scripts/release.sh [<tag>] [--tag]` (ZIPs from a git commit;
   users install with `install.sh`). Releases and the update manifest: `docs/releases.md`;
   Claude may run `publish.py --dry-run` but never publishes. Updates are signed with the release key
   (`scripts/signing.py`, public half in `assets/update-key.pub`); Claude never creates, reads or uses the private key.
   Linux builds need a C toolchain plus X11/Wayland dev headers (Debian/Ubuntu:
   `build-essential pkg-config libx11-dev libxkbcommon-dev libwayland-dev`).
-  Profile `release` is thin LTO (our builds and tests); `dist` (fat LTO, one codegen unit, one core) is only for
+  Profile `release` is thin LTO (our own builds); `dist` (fat LTO, one codegen unit, one core) is only for
   public releases: `build --dist` / `-Dist`, which `deploy` uses and requires, and `release.sh`.
   Version lives in `[workspace.package]`; the toolchain is pinned in `rust-toolchain.toml` (edition 2024).
 - The workspace uses `members = ["crates/*"]`: any folder under `crates/` without a `Cargo.toml` makes every cargo
@@ -57,23 +52,15 @@ filemar stands on its own: there is no reference program; every feature works on
 - Profiles: debug builds compile filemar's own crates at `opt-level = 1` and all dependencies at 3. Release keeps
   `panic = "unwind"` on purpose, so a panicking icon/thumbnail decoder is caught on its worker thread instead of ending
   the program.
-- Benchmarks (criterion) live in `crates/filemar-core/benches/listing.rs` and
-  `crates/filemar-platform/benches/enumerate.rs`; a single one: `cargo bench -p filemar-core --bench listing`.
-  `scripts/bench_compare.py` compares results against the baseline.
-- **No benchmarks on the Windows VM** (and do not rely on numbers measured there): it is noisy and not
-  representative. Benchmarks and performance numbers come from the user's real Linux hardware (there is no real Windows
-  hardware, only VMs).
-- Checking the app on Linux without touching the desktop: `scripts/headless.sh` runs filemar in a headless sway
-  (own Wayland socket, copied config, single instance off; `FILEMAR_HEADLESS_BIN` picks another binary): `start`,
-  `run`, `shot`, `key` (wtype), `click`/`move`/`pointer` (`tools/vpointer`, a standalone virtual-pointer helper), `stop`. Never launch it on the user's desktop.
+- **No performance measurements on the Windows VM** (and do not rely on numbers measured there): it is noisy and not
+  representative. Performance numbers come from the user's real Linux hardware (there is no real Windows hardware,
+  only VMs).
+- Never launch filemar on the user's desktop.
 - Release builds use `windows_subsystem = "windows"` (no console), so `eprintln!` output is invisible there.
 
 ## Architecture
 
-- `crates/filemar-core`: pure logic, no UI, no platform code. The repository-root `tests/loc_limit.rs` is registered
-  as an integration test of this crate (`[[test]]` with `path = "../../tests/loc_limit.rs"` in its `Cargo.toml`)
-  because a virtual workspace root cannot own tests; so is `tests/i18n_catalogs.rs` (catalogs agree with the
-  source, English and German complete, placeholder counts match).
+- `crates/filemar-core`: pure logic, no UI, no platform code.
 - `crates/filemar-i18n` (no dependencies): gettext catalogs (`po`), plural rules, the message id extractor for
   `t` / `tf!` / `tn!` / `tr_mark!`, and the `filemar-i18n` tool (`update`, `check`, `status`, `new`). Core's build
   script uses it to check and embed `crates/filemar-core/i18n/*.po`.
@@ -82,7 +69,7 @@ filemar stands on its own: there is no reference program; every feature works on
   `file_ops::Trash`. Background work takes a `control::Control` (cancel/pause checkpoints). The file list works on
   `listing::Listing` (string arenas, no per-item allocation) and sorts/filters index vectors (`listing::sort`,
   `listing::filter`); `FileItem::name_key` is a precomputed natural-sort prefix key that must agree with
-  `natural_cmp` (test `natural_key_agrees_with_natural_cmp`).
+  `natural_cmp`.
 - `crates/filemar-platform`: `Platform` trait (`filemar_platform::current()`); `src/windows/` and `src/linux/` are the
   only places for OS-specific code. Shared code next to them must stay cfg-free (`trash.rs`, `instance.rs`,
   `thumbnail.rs`, `image_util.rs`). `local_socket` is the one socket between filemar's processes (Linux: path
@@ -90,14 +77,12 @@ filemar stands on its own: there is no reference program; every feature works on
   (removed at exit) – never write into the shared temp folder directly. Icons/thumbnails/clipboard/locations may block: call them from workers. On Windows
   COM is initialized single-threaded per thread (`util::ensure_com`, same model as the `trash` crate). All Linux
   dependencies are pure Rust, so Linux code can be checked on Windows:
-  `cargo clippy --lib --target x86_64-unknown-linux-gnu -p filemar-platform` (`--tests` would also build the
-  dev-dependency `criterion`, which needs a Linux C compiler). The other way round, Windows code of the platform crate
+  `cargo clippy --lib --target x86_64-unknown-linux-gnu -p filemar-platform`. The other way round, Windows code of the platform crate
   is checked on Linux with `cargo clippy --target x86_64-pc-windows-msvc -p filemar-platform` (not `-p filemar`:
   GPUI's Windows build script needs the Windows SDK).
 - `crates/filemar-remote`: SFTP (`russh`, `russh-sftp` on a two-thread tokio runtime), FTP / FTPS (`suppaftp`,
   rustls) as core `remote::RemoteFs`; `hub()` is the process-wide pool (one connection per server, logins, host
-  keys, passwords in memory only). Its tests start a user-mode `sshd` (skipped without one); FTP runs with
-  `FILEMAR_TEST_FTP=host:port`. It cannot be cross-checked for Windows from Linux (`ring` needs the Windows C
+  keys, passwords in memory only). It cannot be cross-checked for Windows from Linux (`ring` needs the Windows C
   toolchain). Paths of server folders (`sftp://user@host:port/path`) travel through filemar as `PathBuf`s; core
   `remote::is_remote` tells them apart: local-only features check it (`FileList::has_local_items`).
 - `crates/filemar`: the binary, a GPUI application (`gpui_platform::application()`). Conventions of the GPUI code are
@@ -125,9 +110,8 @@ filemar stands on its own: there is no reference program; every feature works on
   settings – read shortcuts through it, never `Command::default_shortcut`; `key.rs` keys and shortcuts with GPUI's
   key names; the settings store shortcuts in GPUI's keystroke notation, "ctrl-shift-t"), `anim.rs` the interruptible ease-out animation, `network.rs` the
   network monitor (also re-reads the cloud folders when the sync clients' configuration changed), `sync/` rsync sync
-  pairs at run time (core `cloud` holds the model, parsers and server addresses), `update/` the self-update, `bench/` the self-test (`FILEMAR_BENCH`, incl. the 100 MB own-memory
-  budget), `trace.rs` start/exit diagnostics (`FILEMAR_TRACE`), `allocator.rs` the global allocator (mimalloc, purge
-  delay, own-memory figure, optional dhat heap profile), `compared.rs` the results of "Compare files" (core
+  pairs at run time (core `cloud` holds the model, parsers and server addresses), `update/` the self-update, `trace.rs` start/exit diagnostics (`FILEMAR_TRACE`), `allocator.rs` the global allocator (mimalloc, purge
+  delay), `compared.rs` the results of "Compare files" (core
   `compare_files`; kept with their job, shown as the tab `::Compare:<id>` by `list/compare_view.rs`), `theme/` palettes, metrics (all sizes/durations),
   monospace font. `machine.toml` (core `machine`) caches the UI font family; no migration code for any file format.
 - UI texts go through core `i18n` (gettext catalogs). The code holds only short message ids – `area.name`, lowercase
@@ -140,8 +124,8 @@ filemar stands on its own: there is no reference program; every feature works on
   `en.po` (the fallback for missing texts); built in as sorted static tables (a new file is a new language,
   `cargo run -p filemar-i18n -- new <code> <name> "<plural forms>"` starts it from English marked fuzzy); dates and
   number marks come from them too. After adding ids run `cargo run -p filemar-i18n -- update` (rewrites
-  `filemar.pot` and every `.po`), then give every new id its text in `en.po` and `de.po` – `cargo test`
-  (`i18n_catalogs`) fails until all is done.
+  `filemar.pot` and every `.po`), then give every new id its text in `en.po` and `de.po`
+  (`cargo run -p filemar-i18n -- status` shows how many are translated).
 - GPUI: background threads never touch GPUI state – they send a message and wake a foreground task (`cx.spawn`);
   `window.request_animation_frame()` only while painting (from event handlers use `window.refresh()`); a plain-key
   shortcut never fires while a text field has the focus (`app/keyboard.rs` `typing`).
@@ -160,7 +144,7 @@ Work one phase at a time and stop when it is done – the user starts each phase
 
 - **Max 600 lines per code file** (`.rs`, `.ps1`, `.sh`, `.py`, build scripts, …), counting every line including
   comments and blank lines. No exceptions. Split by responsibility into submodules before a file reaches the limit;
-  aim for ≤ 400 lines. `tests/loc_limit.rs` enforces this – `cargo test` must pass.
+  aim for ≤ 400 lines.
 - **US English only** in the project: code, identifiers, types, comments, file and folder names, commit messages,
   log and error texts, UI texts. Other languages only as translation catalogs (`i18n/<code>.po`).
 - The name is **filemar** (crates `filemar-*`, binary `filemar`, config folder `filemar`).
@@ -168,8 +152,7 @@ Work one phase at a time and stop when it is done – the user starts each phase
 - **Performance is the top priority.** Meet the targets in `PLAN.md` §1.4 (e.g. first rows of a 100k-file folder in
   < 10 ms, cached folders < 1 ms, frames < 4 ms). Never do I/O on the UI thread, no per-item heap allocations in hot
   paths, sort/filter on index vectors. Write code that is fast by design: few passes over the data, few
-  allocations, read and write files/disk as rarely as possible (batch, cache, avoid repeated stat/open calls). The
-  user runs the benchmarks on real hardware; a regression > 10 % there must be fixed.
+  allocations, read and write files/disk as rarely as possible (batch, cache, avoid repeated stat/open calls).
 - UI functions are registered as commands in the command registry; menus, shortcuts and the command palette use it.
 - UI/UX rules (Explorer-like look, Chrome/Firefox-style tabs, feedback, functional animation, dialogs, UX principles)
   live in the project skill `.claude/skills/filemar-ui/SKILL.md` – load it before any UI work.

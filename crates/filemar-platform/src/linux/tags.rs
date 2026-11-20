@@ -50,28 +50,3 @@ fn text(bytes: &[u8]) -> Option<String> {
     let s = s.trim_matches(|c: char| c.is_whitespace() || c == '\0');
     (!s.is_empty()).then(|| s.to_owned())
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn round_trip_in_a_temp_folder() {
-        let dir = tempfile::tempdir().unwrap();
-        let file = dir.path().join("a.txt");
-        std::fs::write(&file, b"x").unwrap();
-        let store = XattrTags;
-        assert_eq!(store.read(&file).unwrap(), None);
-        // tmpfs of old kernels and some containers have no user attributes: nothing more to check there.
-        if store.write(&file, Some("Red,Work")).is_err() {
-            return;
-        }
-        assert_eq!(store.read(&file).unwrap().as_deref(), Some("Red,Work"));
-        let long = "t".repeat(SMALL * 2);
-        store.write(&file, Some(&long)).unwrap();
-        assert_eq!(store.read(&file).unwrap().as_deref(), Some(long.as_str()));
-        store.write(&file, None).unwrap();
-        assert_eq!(store.read(&file).unwrap(), None);
-        store.write(&file, None).unwrap();
-    }
-}

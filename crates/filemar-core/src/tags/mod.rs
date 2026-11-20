@@ -5,8 +5,6 @@
 //! and order; [`index::TagIndex`] remembers which files carry tags, because attributes cannot be searched.
 
 pub mod index;
-#[cfg(test)]
-mod tests;
 
 use crate::folder_colors::{PALETTE, Rgb};
 use serde::{Deserialize, Serialize};

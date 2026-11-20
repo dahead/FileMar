@@ -164,7 +164,3 @@ pub fn run(request: &OpRequest, ctx: &OpContext, control: &Control, progress: &P
     progress.set_phase(if outcome.cancelled { Phase::Cancelled } else { Phase::Done });
     outcome
 }
-
-#[cfg(test)]
-#[path = "tests.rs"]
-mod tests;

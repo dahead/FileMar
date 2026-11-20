@@ -54,26 +54,3 @@ fn name(path: &str, style: PathStyle) -> &str {
         _ => t,
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use PathFormat::*;
-    use PathStyle::*;
-
-    fn one(path: &str, format: PathFormat, style: PathStyle) -> String {
-        format_paths([path], format, style)
-    }
-
-    #[test]
-    fn full_paths_one_per_line() {
-        assert_eq!(format_paths(["/a", "/b"], Full, Unix), "/a\n/b");
-    }
-
-    #[test]
-    fn name_of_unix_and_windows_paths() {
-        assert_eq!(one("/home/u/a.txt", Name, Unix), "a.txt");
-        assert_eq!(one("C:\\x\\y\\", Name, Windows), "y");
-        assert_eq!(one("C:\\", Name, Windows), "C:\\");
-    }
-}

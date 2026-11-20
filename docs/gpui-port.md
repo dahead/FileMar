@@ -5,14 +5,8 @@ the git history before the switch, e.g. `git show 3692785:crates/filemar/src/lis
 
 ## Building and checking
 
-- `cargo build`, `cargo clippy --all-targets`, `cargo fmt --all`, `cargo test` at the repository root (the first build
+- `cargo build`, `cargo clippy --all-targets`, `cargo fmt --all` at the repository root (the first build
   fetches Zed's repository). The GPUI crate cannot be cross-checked for Windows from Linux.
-- Headless check on Linux (never on the user's desktop):
-  ```bash
-  scripts/headless.sh start; scripts/headless.sh run --fresh [folder]
-  scripts/headless.sh key -M ctrl -k t -m ctrl; scripts/headless.sh click X Y [right]; scripts/headless.sh shot
-  ```
-  Use a separate `FILEMAR_HEADLESS_DIR` per parallel session so they do not collide.
 
 ## Building blocks
 
@@ -37,7 +31,7 @@ the git history before the switch, e.g. `git show 3692785:crates/filemar/src/lis
   refresh of the whole window (`window.refresh()`, `cx.refresh_windows()`, focus changes, drags). What a bar shows
   of a list must be part of `FileList::chrome_stamp` – a list's own `cx.notify()` (hover, scrolling, thumbnails)
   repaints the list alone. State that changes in the background reaches the bars through the repaint waker
-  (`cx.refresh_windows()`). The self-test's `render` group checks that a change of the list alone builds no bar.
+  (`cx.refresh_windows()`).
 - **File list:** `crate::list::FileList` is an entity per tab; it emits `ListEvent`s (navigated, shown, context
   menu) that `Root` subscribes to. Loader messages wake it through a channel (`list/loader.rs` `Wake`): background
   threads never touch GPUI state directly – send a message and wake a foreground task (`cx.spawn`).

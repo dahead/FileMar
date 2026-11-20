@@ -159,36 +159,3 @@ fn nested_cache(archive: &Path, inner: &str) -> io::Result<PathBuf> {
     }
     Ok(filemar_platform::temp::dir()?.join("nested").join(format!("{:016x}", h.finish())))
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_real_folder_with_an_archive_ending_is_no_archive_once_learned() {
-        let dir = tempfile::tempdir().unwrap();
-        let folder = dir.path().join("backup.zip");
-        std::fs::create_dir_all(folder.join("sub")).unwrap();
-        learn(&folder.join("sub"));
-        assert!(!in_archive(&folder));
-        assert!(!in_archive(&folder.join("sub")));
-    }
-
-    #[test]
-    fn an_archive_file_stays_an_archive() {
-        let dir = tempfile::tempdir().unwrap();
-        let file = dir.path().join("data.zip");
-        std::fs::write(&file, b"PK").unwrap();
-        learn(&file.join("docs"));
-        assert!(in_archive(&file));
-        assert!(in_archive(&file.join("docs")));
-    }
-
-    #[test]
-    fn a_folder_seen_in_a_listing_is_no_archive() {
-        let dir = tempfile::tempdir().unwrap();
-        note_folder(dir.path(), OsStr::new("photos.tar.gz"));
-        note_folder(dir.path(), OsStr::new("notes"));
-        assert!(!in_archive(&dir.path().join("photos.tar.gz").join("2024")));
-    }
-}

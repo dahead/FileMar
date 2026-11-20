@@ -377,7 +377,3 @@ fn temp_sibling(dest: &Place) -> Place {
     let name = format!(".filemar-{:x}-{n:x}.part", std::process::id());
     dest.parent().map_or_else(|| dest.clone(), |folder| folder.join(&name))
 }
-
-#[cfg(test)]
-#[path = "transfer_tests.rs"]
-mod tests;

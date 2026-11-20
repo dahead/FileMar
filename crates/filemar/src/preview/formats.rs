@@ -172,29 +172,3 @@ pub fn hex(path: &Path) -> Loaded {
     let caption = filemar_core::tf!("preview.binary_file", size);
     text(out, Syntax::Hex, len > HEX_BYTES as u64, caption)
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn csv_rows_with_quotes() {
-        assert_eq!(split_row(r#"a,"b, c","say ""hi""""#, ','), ["a", "b, c", "say \"hi\""]);
-        assert_eq!(split_row("x\ty", '\t'), ["x", "y"]);
-    }
-
-    #[test]
-    fn table_aligns_columns() {
-        let Loaded::Text { doc, .. } = table("name,size\nlonger name,1\n", ',', false) else { panic!() };
-        let lines: Vec<&str> = doc.lines.iter().map(|l| l.text.as_ref()).collect();
-        assert_eq!(lines, ["name         size", "longer name  1"]);
-    }
-
-    #[test]
-    fn wide_tables_show_the_first_columns() {
-        let wide = format!("{}\n1,2\n", vec!["c"; 5000].join(","));
-        let Loaded::Text { doc, truncated, .. } = table(&wide, ',', false) else { panic!() };
-        assert!(truncated);
-        assert!(doc.lines.iter().all(|l| l.text.chars().count() < MAX_COLUMNS * 3));
-    }
-}

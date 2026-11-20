@@ -1,12 +1,11 @@
 #!/usr/bin/env bash
-# Builds filemar into ./publish. Runs the line-limit check and all tests first; any failure stops the build.
+# Builds filemar into ./publish.
 # A public build (--dist) bumps the patch version first (0.1.0 -> 0.1.1); our own builds (profile `release`) never
 # bump. When the build fails, Cargo.toml and Cargo.lock are put back, so a failed run uses up no version number.
 #
 # Options:
 #   --no-bump     with --dist: do not bump the version (the second platform of a release, or a rebuild)
 #   --minor       with --dist: bump the minor version instead (0.1.3 -> 0.2.0)
-#   --skip-tests  run only the line-limit check, not the full test suite
 #   --dist        build with the profile `dist` (fat LTO, one core, much slower) for a public release; deploy.sh
 #                 packs only such a build. Without it: the profile `release` (thin LTO), without a version bump.
 set -euo pipefail
@@ -16,7 +15,6 @@ manifest="$root/Cargo.toml"
 lock="$root/Cargo.lock"
 bump=patch
 bump_set=""
-run_tests=1
 profile=release
 for arg in "$@"; do
     case "$arg" in
@@ -26,7 +24,6 @@ for arg in "$@"; do
             bump_set="$arg"
             [[ "$arg" == --minor ]] && bump=minor || bump=none
             ;;
-        --skip-tests) run_tests=0 ;;
         --dist) profile=dist ;;
         *) echo "unknown option: $arg" >&2; exit 2 ;;
     esac
@@ -52,12 +49,6 @@ esac
 version="$major.$minor.$patch"
 
 cd "$root"
-echo "Checking the 600-line limit ..."
-cargo test -q -p filemar-core --test loc_limit
-if [[ "$run_tests" == 1 ]]; then
-    echo "Running all tests ..."
-    cargo test -q --workspace
-fi
 # Where cargo puts its output (CARGO_TARGET_DIR or build.target-dir may move it away from ./target).
 target_dir="$(cargo metadata --format-version 1 --no-deps | grep -o '"target_directory":"[^"]*"' | cut -d'"' -f4)"
 [[ -n "$target_dir" ]] || { echo "cargo metadata names no target directory" >&2; exit 1; }

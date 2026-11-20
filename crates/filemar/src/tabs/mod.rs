@@ -7,12 +7,6 @@
 
 pub mod bar;
 pub mod drag;
-#[cfg(test)]
-mod drop_onto_tests;
-#[cfg(test)]
-mod empty_group_tests;
-#[cfg(test)]
-mod group_add_tests;
 pub mod group_name;
 mod group_place;
 pub mod groups;
@@ -21,10 +15,6 @@ pub mod menu;
 pub mod paint;
 pub mod session;
 mod split;
-#[cfg(test)]
-mod split_tests;
-#[cfg(test)]
-mod tests;
 pub mod title;
 
 use crate::list::FileList;

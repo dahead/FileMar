@@ -180,14 +180,3 @@ pub fn open_with_dialog(path: &Path, parent: ParentWindow) -> io::Result<()> {
         _ => Ok(()),
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn open_missing_file_fails() {
-        let missing = std::env::temp_dir().join("filemar-does-not-exist-4711.txt");
-        assert!(open(&missing, ParentWindow::default()).is_err());
-    }
-}

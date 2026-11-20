@@ -113,21 +113,6 @@ impl PopupMenu {
         menu
     }
 
-    /// The highlighted entry, the open submenu's entry and its menu (self-test).
-    pub fn bench_state(&self) -> (Option<usize>, Option<(usize, Entity<PopupMenu>)>) {
-        (self.hovered, self.sub.clone())
-    }
-
-    /// Whether the highlighted entry opens a submenu (self-test).
-    pub fn bench_on_submenu(&self) -> bool {
-        self.hovered.is_some_and(|i| matches!(self.entries.get(i), Some(MenuEntry::Submenu { .. })))
-    }
-
-    /// How far the menu is scrolled and how tall it is shown (self-test).
-    pub fn bench_scroll(&self) -> (f32, f32) {
-        (-f32::from(self.scroll.offset().y), f32::from(self.scroll.bounds().size.height))
-    }
-
     fn choose(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
         match self.entries.get(index) {
             Some(MenuEntry::Item { enabled: true, action, .. }) => {

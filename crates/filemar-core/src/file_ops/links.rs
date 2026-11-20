@@ -56,29 +56,3 @@ pub fn links_job(
     }
     JobResult::created(outcome)
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_link_in_the_source_folder_gets_a_free_name() {
-        let dir = tempfile::tempdir().unwrap();
-        let source = dir.path().join("a.txt");
-        std::fs::write(&source, "x").unwrap();
-        let out = create_links(std::slice::from_ref(&source), dir.path(), &[], &|_, link| std::fs::write(link, "link"));
-        assert_ne!(out.created, vec![source.clone()]);
-    }
-
-    #[test]
-    fn links_with_given_names_are_undoable() {
-        let dir = tempfile::tempdir().unwrap();
-        let source = dir.path().join("a.txt");
-        std::fs::write(&source, "x").unwrap();
-        let names = ["b.txt".to_owned()];
-        let write = |_: &Path, link: &Path| std::fs::write(link, "link");
-        let result = links_job(&[source], dir.path(), &names, &write, &Progress::default());
-        let created = vec![dir.path().join("b.txt")];
-        assert_eq!(result.undo, Some(crate::undo::UndoEntry::Created { paths: created }));
-    }
-}

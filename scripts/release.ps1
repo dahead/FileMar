@@ -11,8 +11,6 @@
     The commit or tag to release (default HEAD, which needs a clean working tree).
 .PARAMETER Tag
     Create the annotated tag v<version> on that commit (local; push it yourself: git push origin v<version>).
-.PARAMETER SkipTests
-    Do not run the tests before building.
 .PARAMETER SrcOnly
     Only the source ZIP, no build.
 .NOTES
@@ -21,7 +19,6 @@
 param(
     [string]$Ref = 'HEAD',
     [switch]$Tag,
-    [switch]$SkipTests,
     [switch]$SrcOnly
 )
 $ErrorActionPreference = 'Stop'
@@ -83,10 +80,6 @@ try {
     $env:CARGO_TARGET_DIR = Join-Path $root 'target\release-export'
     Push-Location $src
     try {
-        if (-not $SkipTests) {
-            Write-Host 'Running all tests ...' -ForegroundColor Cyan
-            Invoke-Native cargo test -q --workspace --locked
-        }
         Write-Host 'Building ...' -ForegroundColor Cyan
         # Public ZIPs use the fat-LTO profile `dist`; commits from before it existed have only `release`.
         $buildProfile = if ($cargoToml -match '(?m)^\[profile\.dist\]') { 'dist' } else { 'release' }

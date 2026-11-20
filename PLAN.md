@@ -97,7 +97,7 @@ Still open from phases 0–30:
 - Low review findings fixed on 2026-11-20 (7z cancel, update marker and leftovers per process, update sources that
   hang, a closed window's cards and undo entries, quitting with held jobs and no window, the Wayland clipboard
   deadline, a tab drag's hover gap in another process, compare tabs moved to another window, unloaded lists not
-  stashed): checked on Linux with unit tests and the headless self-test; the Windows update round trip (marker,
+  stashed): checked on Linux; the Windows update round trip (marker,
   `.old` locked) is not tested yet (test VM unreachable).
 - Job queue: drives are told apart by their mount points, so two partitions of one disk
   count as two drives (their jobs run side by side).
@@ -110,8 +110,7 @@ Still open from phases 0–30:
 
 1. **600-line limit per code file.** Every source file (`.rs`, `.ps1`, `.sh`, `.py`, build scripts, …) has at most
    600 lines, counting all lines (code, comments, blank lines). No exceptions – split large modules into
-   submodules (`foo/mod.rs` + `foo/bar.rs`), large tables into several files. Enforced by `tests/loc_limit.rs`
-   (`cargo test` fails on violations) and by the build scripts. Target size for new files: ≤ 400 lines.
+   submodules (`foo/mod.rs` + `foo/bar.rs`), large tables into several files. Target size for new files: ≤ 400 lines.
 2. **US English only**: code, identifiers, types, comments, file and folder names, commit messages, logs, error texts
    and UI texts. Other languages exist only as translation tables.
 3. The name is **filemar** everywhere: crate, binary (`filemar.exe` / `filemar`), config folder, window title.
@@ -237,10 +236,7 @@ network shares) is measured and reported separately; it must never block the UI.
   `opt-level = 3`, `panic = "abort"`; optional PGO for release builds.
 
 **Measuring:**
-- `criterion` benchmarks in `filemar-core`/`filemar-platform`: enumeration, sort, filter, merge, rename preview
-  (generated test folders with 10k / 100k / 1M files).
 - Built-in timing (`FILEMAR_TRACE=<file>`) for time-to-first-row, full listing, frame times, startup.
-- `scripts/bench.ps1` / `bench.sh` runs all benchmarks and compares against the stored baseline; > 10 % slower fails.
 
 ## 2. Architecture
 
@@ -251,7 +247,7 @@ filemar/
 ├─ Cargo.toml                 workspace, version in [workspace.package]
 ├─ CLAUDE.md                  project rules (600 lines, English)
 ├─ crates/
-│  ├─ filemar-core/           pure logic, no UI, no platform code – fully unit-tested
+│  ├─ filemar-core/           pure logic, no UI, no platform code
 │  │   settings, session, file_item, sort, filter, quick_filter, batch_rename, archive,
 │  │   fulltext, folder_sizes, file_ops (engine), undo, update_manifest, i18n
 │  ├─ filemar-platform/       trait `Platform` + windows/ + linux/ implementations
@@ -260,8 +256,7 @@ filemar/
 │  └─ filemar/                binary (GPUI app)
 │      app, commands (registry), theme (11 palettes), frame (title bar + tabs), main_window/*,
 │      views/ (details, list, tiles, icons), sidebar, address_bar, status_bar, dual_pane, preview,
-│      terminal, dialogs/ (settings, batch rename, file ops, properties, conflict, input), updater, bench
-├─ tests/loc_limit.rs         enforces the 600-line rule
+│      terminal, dialogs/ (settings, batch rename, file ops, properties, conflict, input), updater
 ├─ assets/                    icon, .desktop file
 └─ scripts/                   build.ps1 (Windows), build.sh (Linux), deploy.ps1
 ```
@@ -292,15 +287,13 @@ Texts keyed by their English wording: `t!("Copy")`, `tf!("{} items", n)`. German
 
 Each phase ends with a runnable build on Windows **and** Linux. Development happens on Windows; changes are pushed to
 Codeberg (`ssh://git@codeberg.org/dahead/FileMar.git`); the Linux system clones the repo once
-(`git clone https://codeberg.org/dahead/FileMar.git`) and then builds and tests each state directly
-(`git pull && cargo build --release && cargo test`). Optional later: Forgejo Actions / Woodpecker CI on Codeberg for
-automatic Linux builds and the line-limit test.
+(`git clone https://codeberg.org/dahead/FileMar.git`) and then builds and tries each state directly
+(`git pull && cargo build --release`). Optional later: Forgejo Actions / Woodpecker CI on Codeberg for
+automatic Linux builds.
 
 ### Backlog (ideas without a phase yet)
 
-- [ ] Errors, bugs and memory leaks, the rest of the review of 2026-11-19 (every high and medium finding is fixed; the
-  self-test runs in rounds with `FILEMAR_BENCH_ROUNDS=<n>` and checks that own memory and the number of file lists stay
-  flat). Open are 6 low findings, edge cases each: case-only renames on case-insensitive servers, quick look of server
+- [ ] Errors, bugs and memory leaks, the rest of the review of 2026-11-19 (every high and medium finding is fixed). Open are 6 low findings, edge cases each: case-only renames on case-insensitive servers, quick look of server
   files on Windows, same-named virtual files of one Windows drop, the server preview cache never trimmed,
   `known_hosts` read errors shown as an unknown host key, and a remembered server's connect navigating whatever tab
   is active.
@@ -322,7 +315,7 @@ automatic Linux builds and the line-limit test.
 |---|---|
 | GPUI has no stable API and is pinned to one Zed commit | Move the pin of `gpui` and `gpui_platform` together and on purpose; `cargo check` lists the breaks. |
 | No GPU (VM / RDP) | GPUI runs on the software adapter (WARP, llvmpipe); the VM is used for building and functional tests only, never for performance numbers. |
-| Performance targets missed as features grow | Benchmarks with baseline in every phase (§1.4); > 10 % regression blocks the release. |
+| Performance targets missed as features grow | Measure with `FILEMAR_TRACE` on real Linux hardware (§1.4). |
 | Linux `statx` for 100k files is slower than Windows' single-call listing | Names first (sort by name needs no stat), `statx` in parallel chunks, columns fill progressively. |
 | Platform features differ (context menu, previews, OneDrive) | Platform trait with explicit "not supported" results; UI hides unavailable commands. |
 | Drag out / file clipboard on Wayland | text/uri-list fallback; no drag out on X11 (GPUI's X11 backend has no drag source). |

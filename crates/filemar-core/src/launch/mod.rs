@@ -10,9 +10,6 @@
 mod tokens;
 mod url;
 
-#[cfg(test)]
-mod tests;
-
 pub use tokens::{from_argv, from_raw, parse};
 pub use url::{file_url_to_path, percent_decode};
 

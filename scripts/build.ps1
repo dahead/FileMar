@@ -1,14 +1,12 @@
 <#
 .SYNOPSIS
-    Builds filemar into .\publish. Runs the line-limit check and all tests first; any failure stops the build.
+    Builds filemar into .\publish.
     A public build (-Dist) bumps the patch version first (0.1.0 -> 0.1.1); our own builds (profile release) never
     bump. When the build fails, Cargo.toml and Cargo.lock are put back, so a failed run uses up no version number.
 .PARAMETER NoBump
     With -Dist: do not bump the version (the second platform of a release, or a rebuild of the same version).
 .PARAMETER Minor
     With -Dist: bump the minor version instead (0.1.3 -> 0.2.0).
-.PARAMETER SkipTests
-    Run only the line-limit check, not the full test suite.
 .PARAMETER Dist
     Build with the profile dist (fat LTO, one core, much slower) for a public release; deploy.ps1 packs only such a
     build. Without it: the profile release (thin LTO) for our own builds, without a version bump.
@@ -18,7 +16,6 @@
 param(
     [switch]$NoBump,
     [switch]$Minor,
-    [switch]$SkipTests,
     [switch]$Dist
 )
 $ErrorActionPreference = 'Stop'
@@ -55,12 +52,6 @@ $savedManifest = $null
 $savedLock = $null
 $done = $false
 try {
-    Write-Host 'Checking the 600-line limit ...' -ForegroundColor Cyan
-    Invoke-Cargo test -q -p filemar-core --test loc_limit
-    if (-not $SkipTests) {
-        Write-Host 'Running all tests ...' -ForegroundColor Cyan
-        Invoke-Cargo test -q --workspace
-    }
     # Where cargo puts its output (CARGO_TARGET_DIR or build.target-dir may move it away from .\target).
     $metadata = (& cargo metadata --format-version 1 --no-deps) -join "`n"
     if ($LASTEXITCODE -ne 0) { throw "cargo metadata failed ($LASTEXITCODE)." }

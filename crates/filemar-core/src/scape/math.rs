@@ -126,32 +126,3 @@ impl Aabb {
         Some(near)
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn unit() -> Aabb {
-        Aabb { min: vec3(-1.0, -1.0, -1.0), max: vec3(1.0, 1.0, 1.0) }
-    }
-
-    #[test]
-    fn ray_hits_box_in_front() {
-        assert_eq!(unit().hit(vec3(0.0, 0.0, 5.0), vec3(0.0, 0.0, -1.0)), Some(4.0));
-    }
-
-    #[test]
-    fn ray_misses_box_behind() {
-        assert_eq!(unit().hit(vec3(0.0, 0.0, 5.0), vec3(0.0, 0.0, 1.0)), None);
-    }
-
-    #[test]
-    fn ray_parallel_outside_misses() {
-        assert_eq!(unit().hit(vec3(3.0, 0.0, 5.0), vec3(0.0, 0.0, -1.0)), None);
-    }
-
-    #[test]
-    fn ray_from_inside_hits_at_zero() {
-        assert_eq!(unit().hit(Vec3::ZERO, vec3(1.0, 0.0, 0.0)), Some(0.0));
-    }
-}

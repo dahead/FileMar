@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Deletes every build output of the repository: all target/ folders (the workspace's and nested ones such as
-# tools/vpointer/target), publish/, dist/ and stray *.pdb files. Source files and tracked files are never touched.
+# Deletes every build output of the repository: all target/ folders (the workspace's and any nested one),
+# publish/, dist/ and stray *.pdb files. Source files and tracked files are never touched.
 # The next build starts from scratch (GPUI is compiled again: minutes, several GB).
 #
 # Options:

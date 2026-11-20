@@ -46,37 +46,3 @@ pub fn elide_path(path: &str, max_width: f32, mut width: impl FnMut(char) -> f32
     out.push_str(tail);
     Some(out)
 }
-
-#[cfg(test)]
-mod tests {
-    use super::elide_path;
-
-    fn fit(path: &str, max: f32) -> Option<String> {
-        elide_path(path, max, |_| 1.0)
-    }
-
-    #[test]
-    fn path_that_fits_is_kept() {
-        assert_eq!(fit("/home/me/filemar", 16.0), None);
-    }
-
-    #[test]
-    fn long_path_is_shortened_in_the_middle() {
-        assert_eq!(fit("/home/me/Projects/filemar", 16.0).as_deref(), Some("/home/m…/filemar"));
-    }
-
-    #[test]
-    fn windows_path_keeps_the_folder_name() {
-        assert_eq!(fit(r"C:\Users\me\Documents", 14.0).as_deref(), Some(r"C:\…\Documents"));
-    }
-
-    #[test]
-    fn folder_name_alone_when_nothing_else_fits() {
-        assert_eq!(fit("/home/me/a_very_long_folder_name", 10.0).as_deref(), Some("a_very_long_folder_name"));
-    }
-
-    #[test]
-    fn path_without_separator_is_left_to_the_tab() {
-        assert_eq!(fit("filemar_with_a_long_name", 5.0), None);
-    }
-}

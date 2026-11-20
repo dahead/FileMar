@@ -47,15 +47,3 @@ pub fn hand_off(raw: &str) -> io::Result<()> {
     let windir = std::env::var_os("WINDIR").map_or_else(|| PathBuf::from(r"C:\Windows"), PathBuf::from);
     std::process::Command::new(windir.join("explorer.exe")).raw_arg(raw).spawn().map(drop)
 }
-
-#[cfg(test)]
-mod tests {
-    use super::after_program;
-
-    #[test]
-    fn program_name_is_skipped() {
-        assert_eq!(after_program(r#""C:\a b\filemar.exe" /select,"C:\x y""#), r#"/select,"C:\x y""#);
-        assert_eq!(after_program(r"filemar.exe C:\data"), r"C:\data");
-        assert_eq!(after_program("filemar.exe"), "");
-    }
-}

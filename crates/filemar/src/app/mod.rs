@@ -5,8 +5,6 @@
 
 mod address;
 mod archive;
-mod bench;
-pub use bench::BarState;
 pub use keyboard::fixed_use;
 mod chips;
 mod chrome;
@@ -77,7 +75,6 @@ mod window_ops;
 
 pub use compare_files::show_compare_result;
 pub use dnd::external_payload;
-pub(crate) use frame::native_window;
 pub(crate) use remote_connect::start_folder;
 pub use tab_drag_out::{carries_tabs, drop_carried_tabs};
 
