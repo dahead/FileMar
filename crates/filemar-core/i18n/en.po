@@ -648,6 +648,9 @@ msgstr "Rename multiple …"
 msgid "cmd.reopen_closed_window"
 msgstr "Reopen closed window"
 
+msgid "cmd.replace_with_hard_links"
+msgstr "Replace with hard links"
+
 msgid "cmd.restart_filemar_administrator"
 msgstr "Restart filemar as administrator"
 
@@ -1171,6 +1174,9 @@ msgstr "Yellow"
 msgid "common.yesterday"
 msgstr "Yesterday"
 
+msgid "compare.changed_since"
+msgstr "Changed since the comparison, left as it is"
+
 msgid "compare.checksum_column"
 msgstr "Checksum"
 
@@ -1243,6 +1249,15 @@ msgstr "Hash"
 msgid "compare.identical"
 msgstr "Identical"
 
+msgid "compare.link_other_drive"
+msgstr "The kept file is on another drive: a hard link cannot reach it"
+
+msgid "compare.linked"
+msgstr "Replaced {} with hard links"
+
+msgid "compare.linking"
+msgstr "Replacing {} with hard links"
+
 msgid "compare.n_duplicate_groups"
 msgid_plural "compare.n_duplicate_groups"
 msgstr[0] "{} duplicate group ({} files)"
@@ -1262,6 +1277,17 @@ msgid "compare.n_unique"
 msgid_plural "compare.n_unique"
 msgstr[0] "{} unique"
 msgstr[1] "{} unique"
+
+msgid "compare.n_whole_group_selected"
+msgid_plural "compare.n_whole_group_selected"
+msgstr[0] "{} file left as it is: its whole group is selected"
+msgstr[1] "{} files left as they are: their whole group is selected"
+
+msgid "compare.no_duplicates_left"
+msgstr "No duplicates left."
+
+msgid "compare.no_longer_linked"
+msgstr "No longer a hard link to the kept file, left as it is"
 
 msgid "compare.result_gone"
 msgstr "The result of this comparison is no longer kept. Compare the files again."
@@ -2118,6 +2144,9 @@ msgstr "copy"
 msgid "ops.kind_delete"
 msgstr "delete"
 
+msgid "ops.kind_hard_links"
+msgstr "replace with hard links"
+
 msgid "ops.kind_move"
 msgstr "move"
 
@@ -2275,6 +2304,9 @@ msgstr "Undo copy"
 
 msgid "ops.undo_delete"
 msgstr "Undo delete"
+
+msgid "ops.undo_hard_links"
+msgstr "Undo replace with hard links"
 
 msgid "ops.undo_move"
 msgstr "Undo move"

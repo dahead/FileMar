@@ -2,8 +2,9 @@
 //! has one duplicate group; "Details…" shows it as a tab, checksums are computed there (a second computation started
 //! at once wins, none of the first one's values stay), and a folder opened in that tab and Back bring the result and
 //! its checksums back from the folder cache. Without a selection the shown folder is searched with its subfolders,
-//! the result lists only the duplicates, "Select duplicates" keeps the oldest or the newest of a group, and a group
-//! left with one file leaves the result when it is read again. Test
+//! the result lists only the duplicates, "Select duplicates" keeps the oldest or the newest of a group, "Replace with
+//! hard links" makes the twins one file (the group leaves the view) and undo brings the duplicate back, and after
+//! Delete of one twin its group, left with one file, leaves the result. Test
 //! folder `<temp>/filemar-comparetest`.
 
 use super::super::check::{Env, StepFn, act, loaded, wait_until};
@@ -56,6 +57,13 @@ fn checksums(e: &mut Env, algorithm: HashAlgorithm) {
 fn count(text: &str, algorithm: HashAlgorithm) -> usize {
     let mark = format!("  {} ", algorithm.name());
     text.lines().filter(|l| l.contains(&mark)).count()
+}
+
+/// Whether the two twins of the folder search are one file (`None`: unknown).
+fn twins_linked(s: &State) -> Option<bool> {
+    let files = filemar_platform::current().files();
+    let dup = s.root.join("dup");
+    Some(files.identity(&dup.join("x.bin"))? == files.identity(&dup.join("deep/y.bin"))?)
 }
 
 pub fn steps() -> Vec<StepFn<State>> {
@@ -157,15 +165,34 @@ pub fn steps() -> Vec<StepFn<State>> {
                 selected == ["y.bin"],
                 format!("{selected:?}"),
             );
+            e.run(Cmd::ReplaceWithHardLinks);
         }),
+        // The view is read again after the job: one file under two names is no duplicate.
+        wait_until(Duration::from_secs(10), |_: &mut State, e| e.list_names().0.is_empty()),
         act(|s: &mut State, e| {
-            let _ = fs::remove_file(s.root.join("dup/deep/y.bin"));
-            e.run(Cmd::Refresh);
+            let same = twins_linked(s);
+            e.check("Replace with hard links: the twins are one file", same == Some(true), format!("{same:?}"));
+            let (shown, ..) = e.list_names();
+            e.check("The linked twins leave the compare view", shown.is_empty(), format!("{shown:?}"));
+            e.run(Cmd::Undo);
         }),
-        loaded(),
+        wait_until(Duration::from_secs(10), |_: &mut State, e| e.list_names().0.len() == 2),
+        act(|s: &mut State, e| {
+            let same = twins_linked(s);
+            e.check("Undo brings the duplicate back as a file of its own", same == Some(false), format!("{same:?}"));
+            let (shown, ..) = e.list_names();
+            e.check("After undo the twins are back in the compare view", shown.len() == 2, format!("{shown:?}"));
+        }),
+        act(|_: &mut State, e| {
+            e.select(&["y.bin"]);
+            e.run(Cmd::Delete);
+        }),
+        wait_until(Duration::from_secs(10), |_: &mut State, e| e.list_names().0.is_empty()),
         act(|s: &mut State, e| {
             let (shown, ..) = e.list_names();
-            e.check("A group left with one file leaves the result", shown.is_empty(), format!("{shown:?}"));
+            let gone = !s.root.join("dup/deep/y.bin").exists();
+            let ok = shown.is_empty() && gone;
+            e.check("Delete in a compare view: the group left with one file leaves it", ok, format!("{shown:?}"));
             fs_util::remove_tree(&s.root);
         }),
     ]

@@ -230,9 +230,11 @@ impl FileList {
     }
 
     /// A job, undo or redo changed `changed`: a compare view is read again (its files are checked on the loader's
-    /// thread, no path is compared here), so what is gone leaves it.
+    /// thread, no path is compared here), so what is gone leaves it and what came back (undo) returns. Every file of
+    /// the job's result counts, also those the view no longer shows.
     pub fn recheck_compared(&mut self, changed: &[PathBuf], cx: &mut Context<Self>) {
-        if !changed.is_empty() && self.compare_result().is_some_and(|r| !r.files.is_empty()) {
+        let all = self.compared.result.as_ref().and_then(|r| r.get()).is_some_and(|r| !r.files.is_empty());
+        if !changed.is_empty() && self.in_compare_view() && all {
             self.refresh(cx);
         }
     }

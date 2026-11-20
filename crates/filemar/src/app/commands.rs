@@ -197,6 +197,7 @@ impl Root {
                 }
             }
             Cmd::CompareFiles => self.compare_files(window, cx),
+            Cmd::ReplaceWithHardLinks => self.replace_with_hard_links(cx),
             Cmd::RenameMultiple => self.batch_rename_selected(window, cx),
             Cmd::SelectByPattern => self.open_pattern_select(window, cx),
             Cmd::Rename if list.is_some_and(|l| l.read(cx).selected_count() > 1) => {

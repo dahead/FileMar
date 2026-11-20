@@ -10,11 +10,14 @@
 mod collect;
 mod current;
 mod keep;
+mod link;
 mod read;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod tests_folders;
+#[cfg(test)]
+mod tests_link;
 
 use crate::control::Control;
 use crate::dir_reader::DirReader;
@@ -22,6 +25,7 @@ use crate::file_ops::{Files, OpError, Phase, Progress};
 use collect::Candidates;
 pub use current::{Presence, current};
 pub use keep::{Candidate, Keep, has_copy_mark, kept};
+pub use link::{LinkPair, link, unlink};
 use read::{Pair, compare_pair, hash_file};
 use std::path::{Path, PathBuf};
 

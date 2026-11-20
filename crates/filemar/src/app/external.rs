@@ -290,7 +290,8 @@ impl Root {
     pub fn transfer_selection_to(&mut self, kind: OpKind, target: PathBuf, cx: &mut Context<Self>) {
         let Some(list) = self.active_list() else { return };
         let list = list.read(cx);
-        let (paths, read_only) = (list.selected_paths(), list.is_read_only());
+        // A compare view's items are real files: moved like any others.
+        let (paths, read_only) = (list.selected_paths(), !list.items_removable());
         self.transfer_paths_to(kind, paths, read_only, target, cx);
     }
 

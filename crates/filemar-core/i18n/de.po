@@ -648,6 +648,9 @@ msgstr "Mehrere umbenennen …"
 msgid "cmd.reopen_closed_window"
 msgstr "Geschlossenes Fenster wieder öffnen"
 
+msgid "cmd.replace_with_hard_links"
+msgstr "Durch Hardlinks ersetzen"
+
 msgid "cmd.restart_filemar_administrator"
 msgstr "filemar als Administrator neu starten"
 
@@ -1171,6 +1174,9 @@ msgstr "Gelb"
 msgid "common.yesterday"
 msgstr "Gestern"
 
+msgid "compare.changed_since"
+msgstr "Seit dem Vergleich geändert, unverändert gelassen"
+
 msgid "compare.checksum_column"
 msgstr "Prüfsumme"
 
@@ -1243,6 +1249,15 @@ msgstr "Hash"
 msgid "compare.identical"
 msgstr "Identisch"
 
+msgid "compare.link_other_drive"
+msgstr "Die behaltene Datei liegt auf einem anderen Laufwerk: ein Hardlink kann sie nicht erreichen"
+
+msgid "compare.linked"
+msgstr "Durch Hardlinks ersetzt: {}"
+
+msgid "compare.linking"
+msgstr "Durch Hardlinks ersetzen: {}"
+
 msgid "compare.n_duplicate_groups"
 msgid_plural "compare.n_duplicate_groups"
 msgstr[0] "{} Duplikatgruppe ({} Dateien)"
@@ -1262,6 +1277,17 @@ msgid "compare.n_unique"
 msgid_plural "compare.n_unique"
 msgstr[0] "{} ohne Duplikat"
 msgstr[1] "{} ohne Duplikat"
+
+msgid "compare.n_whole_group_selected"
+msgid_plural "compare.n_whole_group_selected"
+msgstr[0] "{} Datei unverändert: ihre ganze Gruppe ist ausgewählt"
+msgstr[1] "{} Dateien unverändert: ihre ganze Gruppe ist ausgewählt"
+
+msgid "compare.no_duplicates_left"
+msgstr "Keine Duplikate mehr."
+
+msgid "compare.no_longer_linked"
+msgstr "Kein Hardlink auf die behaltene Datei mehr, unverändert gelassen"
 
 msgid "compare.result_gone"
 msgstr "Das Ergebnis dieses Vergleichs wird nicht mehr aufbewahrt. Die Dateien bitte erneut vergleichen."
@@ -2118,6 +2144,9 @@ msgstr "Kopieren"
 msgid "ops.kind_delete"
 msgstr "Löschen"
 
+msgid "ops.kind_hard_links"
+msgstr "Ersetzen durch Hardlinks"
+
 msgid "ops.kind_move"
 msgstr "Verschieben"
 
@@ -2275,6 +2304,9 @@ msgstr "Kopieren rückgängig machen"
 
 msgid "ops.undo_delete"
 msgstr "Löschen rückgängig machen"
+
+msgid "ops.undo_hard_links"
+msgstr "Ersetzen durch Hardlinks rückgängig machen"
 
 msgid "ops.undo_move"
 msgstr "Verschieben rückgängig machen"

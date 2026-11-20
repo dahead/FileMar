@@ -33,6 +33,8 @@ pub enum JobSpec {
     /// Compares `files` and the files below `folders` (core `compare_files`; hidden ones below the folders with
     /// `hidden`); the result is set into `result` when it ends.
     Compare { files: Vec<PathBuf>, folders: Vec<PathBuf>, hidden: bool, result: crate::compared::SharedResult },
+    /// Replaces duplicates with hard links to the files kept from their groups (core `compare_files::link`).
+    HardLinks { pairs: Vec<filemar_core::compare_files::LinkPair> },
 }
 
 /// The texts of a task's card.
@@ -58,6 +60,7 @@ impl JobSpec {
             JobSpec::Extract { archives, .. } => archives.is_empty(),
             JobSpec::Compare { files, folders, .. } => files.is_empty() && folders.is_empty(),
             JobSpec::Restore { ids } => ids.is_empty(),
+            JobSpec::HardLinks { pairs } => pairs.is_empty(),
             JobSpec::EmptyTrash | JobSpec::Rsync { .. } => false,
         }
     }
@@ -84,7 +87,7 @@ impl JobSpec {
             JobSpec::EmptyTrash => JobKind::EmptyTrash,
             JobSpec::Rsync { .. } => JobKind::Sync,
             JobSpec::Compare { .. } => JobKind::Compare,
-            JobSpec::Links { .. } | JobSpec::Restore { .. } => JobKind::Other,
+            JobSpec::Links { .. } | JobSpec::Restore { .. } | JobSpec::HardLinks { .. } => JobKind::Other,
         }
     }
 
@@ -100,6 +103,7 @@ impl JobSpec {
             JobSpec::EmptyTrash => std::env::home_dir().into_iter().collect(),
             JobSpec::Rsync { pair, .. } => vec![PathBuf::from(&pair.local), PathBuf::from(&pair.remote)],
             JobSpec::Restore { .. } => Vec::new(),
+            JobSpec::HardLinks { pairs } => pairs.iter().map(|p| p.duplicate.clone()).collect(),
         };
         match self {
             JobSpec::Transfer { target: Some(target), .. }
@@ -163,6 +167,17 @@ impl JobSpec {
             }
             JobSpec::Rsync { pair, program, style } => {
                 Job::spawn("rsync", move |c, p| crate::sync::job::run(platform, &program, &pair, style, c, p))
+            }
+            JobSpec::HardLinks { pairs } => {
+                let (files, trash) = (ctx.files, ctx.trash);
+                Job::spawn(tr_mark!("cmd.replace_with_hard_links"), move |c, p| {
+                    let (done, errors) =
+                        filemar_core::compare_files::link(&pairs, files.as_ref(), trash.as_ref(), c, p);
+                    let outcome = file_ops::OpOutcome { errors, cancelled: c.is_cancelled(), ..Default::default() };
+                    // Undo restores the duplicates from the trash.
+                    let undo = (!done.is_empty()).then_some(filemar_core::undo::UndoEntry::Linked { pairs: done });
+                    file_ops::JobResult { outcome, undo }
+                })
             }
             JobSpec::Compare { files, folders, hidden, result } => {
                 let identity = ctx.files;
@@ -229,6 +244,13 @@ impl JobSpec {
                 let done = tf!("ops.created_links", what, to);
                 (running, done, detail(sources, Some(target)), vec![target.clone()])
             }
+            JobSpec::HardLinks { pairs } => {
+                let duplicates: Vec<PathBuf> = pairs.iter().map(|p| p.duplicate.clone()).collect();
+                let what = what(&duplicates);
+                let (running, done) = (tf!("compare.linking", what), tf!("compare.linked", what));
+                let folders = duplicates.iter().filter_map(parent).collect();
+                (running, done, detail(&duplicates, None), folders)
+            }
             JobSpec::Restore { ids } => {
                 let n = ids.len();
                 let (running, done) = (tf!("ops.restoring_items", n), tf!("ops.restored_items", n));
@@ -291,6 +313,7 @@ impl JobSpec {
             JobSpec::Compress { .. } => Icon::Pack,
             JobSpec::Extract { .. } => Icon::Unpack,
             JobSpec::Links { .. } => Icon::Other,
+            JobSpec::HardLinks { .. } => Icon::Compare,
             JobSpec::Compare { .. } => Icon::Compare,
         };
         let compare = match self {

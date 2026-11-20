@@ -195,6 +195,7 @@ impl FileList {
             None if self.is_search_running() => t("list.searching"),
             None if self.search.is_some() => t("list.no_results_try_shorter"),
             None if self.is_filtered() => t("list.no_items_match_filter"),
+            None if self.in_compare_view() => t("compare.no_duplicates_left"),
             None => t("common.folder_empty"),
         };
         let p = self.palette;

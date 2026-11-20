@@ -80,6 +80,8 @@ pub enum Cmd {
     SelectDifferences,
     /// In a compare view: every duplicate but the file this rule keeps per group.
     SelectDuplicates(filemar_core::compare_files::Keep),
+    /// In a compare view: the selected duplicates become hard links to the files kept from their groups.
+    ReplaceWithHardLinks,
     /// The next / previous item that differs from the other list (`true` = next).
     GoToDifference(bool),
     /// Copy what differs into the other list's folder (`true`: from the left list to the right one).

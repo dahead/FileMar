@@ -105,6 +105,18 @@ impl Env<'_> {
                 }
                 Some(UndoEntry::Tags { previous: inverse })
             }
+            UndoEntry::Linked { pairs } => {
+                let (done, errors) = crate::compare_files::unlink(pairs, self.files.as_ref(), self.trash.as_ref());
+                self.errors.extend(errors);
+                Some(UndoEntry::Unlinked { pairs: done })
+            }
+            UndoEntry::Unlinked { pairs } => {
+                let (files, trash) = (self.files.as_ref(), self.trash.as_ref());
+                let (done, errors) =
+                    crate::compare_files::link(pairs, files, trash, &Control::new(), &Progress::default());
+                self.errors.extend(errors.into_iter().map(|e| (e.path, e.message)));
+                Some(UndoEntry::Linked { pairs: done })
+            }
         }
     }
 

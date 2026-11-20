@@ -1,12 +1,19 @@
 //! "Select duplicates" in a compare view: per duplicate group, the file a rule keeps (core
 //! `compare_files::kept`, among the group's files the list shows, in its order; times as the list shows them)
-//! stays unselected and every other one is selected, ready for Delete, Cut, Move to… or "Replace with hard links".
+//! stays unselected and every other one is selected, ready for Delete, Cut, Move to… or "Replace with hard links"
+//! (each selected file becomes a name of its group's first unselected file in the list's order).
 
 use super::FileList;
-use filemar_core::compare_files::{Candidate, Keep, kept};
+use filemar_core::compare_files::{Candidate, Keep, LinkPair, kept};
 use gpui::Context;
 
 impl FileList {
+    /// The selected items can be deleted, cut and moved: they lie in a writable folder, or in a compare view (whose
+    /// items are files with real paths).
+    pub fn items_removable(&self) -> bool {
+        !self.is_read_only() || self.in_compare_view()
+    }
+
     /// The shown compare view has a duplicate group.
     pub fn has_duplicate_groups(&self) -> bool {
         self.compare_result().is_some_and(|r| !r.groups.is_empty())
@@ -15,13 +22,7 @@ impl FileList {
     /// Selects every duplicate but the one `rule` keeps per group; the cursor goes to the first selected item.
     pub fn select_duplicates(&mut self, rule: Keep, cx: &mut Context<Self>) {
         let Some(result) = self.compare_result() else { return };
-        // The list's position of each item (items the filter hides take no part).
-        let mut rank = vec![u32::MAX; self.listing.len()];
-        for (position, &item) in self.view.iter().enumerate() {
-            if let Some(slot) = rank.get_mut(item as usize) {
-                *slot = position as u32;
-            }
-        }
+        let rank = self.ranks();
         let mut selected: Vec<u32> = Vec::new();
         let mut members: Vec<u32> = Vec::new();
         for group in &result.groups {
@@ -50,5 +51,46 @@ impl FileList {
         }
         // Feedback where the user looks: how many were selected.
         self.show_message(filemar_core::tn!("compare.n_duplicates_selected", selected.len()), false, cx);
+    }
+
+    /// "Replace with hard links": each selected file the list shows, with its group's first unselected shown file
+    /// as the one it becomes a name of, and both as they were compared; and how many selected files have no such
+    /// file (their whole group is selected).
+    pub fn hard_link_pairs(&self) -> (Vec<LinkPair>, usize) {
+        let Some(result) = self.compare_result() else { return (Vec::new(), 0) };
+        let rank = self.ranks();
+        let (mut pairs, mut alone) = (Vec::new(), 0);
+        for group in &result.groups {
+            let mut members: Vec<u32> =
+                group.files.iter().copied().filter(|&i| rank.get(i as usize).is_some_and(|&r| r != u32::MAX)).collect();
+            members.sort_unstable_by_key(|&i| rank[i as usize]);
+            let (chosen, rest): (Vec<u32>, Vec<u32>) = members.iter().partition(|&&i| self.sel.is_selected(i));
+            let Some(&keep) = rest.first() else {
+                alone += chosen.len();
+                continue;
+            };
+            let kept = &result.files[keep as usize];
+            pairs.extend(chosen.iter().map(|&i| {
+                let file = &result.files[i as usize];
+                LinkPair {
+                    duplicate: file.path.clone(),
+                    kept: kept.path.clone(),
+                    size: group.size,
+                    modified: [file.modified, kept.modified],
+                }
+            }));
+        }
+        (pairs, alone)
+    }
+
+    /// The list's position of each item; items the filter hides have none (`u32::MAX`) and take no part.
+    fn ranks(&self) -> Vec<u32> {
+        let mut rank = vec![u32::MAX; self.listing.len()];
+        for (position, &item) in self.view.iter().enumerate() {
+            if let Some(slot) = rank.get_mut(item as usize) {
+                *slot = position as u32;
+            }
+        }
+        rank
     }
 }

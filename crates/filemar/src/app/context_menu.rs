@@ -177,7 +177,8 @@ impl Root {
         match cmd {
             Cmd::Undo => self.can_undo(),
             Cmd::Redo => self.can_redo(),
-            Cmd::Delete | Cmd::DeletePermanently | Cmd::Cut | Cmd::Rename => list.has_selection() && !read_only,
+            Cmd::Rename => list.has_selection() && !read_only,
+            Cmd::Delete | Cmd::DeletePermanently | Cmd::Cut => list.has_selection() && list.items_removable(),
             Cmd::Paste | Cmd::NewFolder | Cmd::NewTextDocument | Cmd::FolderColor(_) | Cmd::PasteIntoFolder
                 if read_only =>
             {
@@ -190,9 +191,11 @@ impl Root {
             Cmd::CompressToZip | Cmd::CreateShortcut => list.has_selection() && !read_only,
             Cmd::Copy | Cmd::Open => list.has_selection(),
             Cmd::CopyToOtherHalf => self.other_half_folder().is_some() && list.has_selection(),
-            Cmd::MoveToOtherHalf => self.other_half_folder().is_some() && list.has_selection() && !read_only,
+            Cmd::MoveToOtherHalf => {
+                self.other_half_folder().is_some() && list.has_selection() && list.items_removable()
+            }
             Cmd::CopyTo => list.has_selection(),
-            Cmd::MoveTo => list.has_selection() && !read_only,
+            Cmd::MoveTo => list.has_selection() && list.items_removable(),
             Cmd::PasteIntoFolder => self.selected_single_folder(cx).is_some(),
             Cmd::OpenInNewTab | Cmd::OpenInNewTabGroup => list.selected_folders() > 0,
             Cmd::FolderColor(_) => list.selected_folders() > 0,
@@ -241,6 +244,10 @@ impl MenuBuilder<'_> {
         // Organize.
         self.entry(2, Cmd::Rename);
         self.entry(2, Cmd::Delete);
+        // Duplicates of a compare view.
+        if list.in_compare_view() {
+            self.entry(2, Cmd::ReplaceWithHardLinks);
+        }
         self.entry(2, Cmd::CopyTo);
         self.entry(2, Cmd::MoveTo);
         self.entry(2, Cmd::CopyToOtherHalf);

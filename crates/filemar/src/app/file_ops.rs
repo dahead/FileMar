@@ -194,7 +194,9 @@ impl Root {
             | UndoEntry::Trashed { .. }
             | UndoEntry::Batch(_)
             | UndoEntry::Attributes { .. }
-            | UndoEntry::Tags { .. } => return None,
+            | UndoEntry::Tags { .. }
+            | UndoEntry::Linked { .. }
+            | UndoEntry::Unlinked { .. } => return None,
         };
         self.reload_selecting(&targets, cx)
     }
@@ -220,7 +222,7 @@ impl Root {
     pub(super) fn delete_selected(&mut self, permanent: bool, window: &mut Window, cx: &mut Context<Self>) {
         let Some(list) = self.active_list() else { return };
         let list = list.read(cx);
-        if list.is_read_only() {
+        if !list.items_removable() {
             return;
         }
         let paths = list.selected_paths();

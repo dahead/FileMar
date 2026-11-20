@@ -63,6 +63,20 @@ impl Root {
         ops::start_job(spec, ConflictPolicy::Fixed(Resolution::Skip), &self.id, cx);
     }
 
+    /// "Replace with hard links" in a compare view: the selected duplicates become names of the files kept from
+    /// their groups, as a job (undo restores them from the trash). Selected files whose whole group is selected
+    /// are left as they are, and the status bar says so.
+    pub(super) fn replace_with_hard_links(&mut self, cx: &mut Context<Self>) {
+        let Some(list) = self.active_list() else { return };
+        let (pairs, alone) = list.read(cx).hard_link_pairs();
+        if alone > 0 {
+            self.show_message(filemar_core::tn!("compare.n_whole_group_selected", alone), pairs.is_empty(), cx);
+        }
+        if !pairs.is_empty() {
+            ops::start_job(JobSpec::HardLinks { pairs }, ConflictPolicy::Fixed(Resolution::Skip), &self.id, cx);
+        }
+    }
+
     /// Shows the result of comparison `id`: the tab that shows it, else a new one next to the current tab.
     pub fn open_compare_result(&mut self, id: u64, window: &mut Window, cx: &mut Context<Self>) {
         let path = filemar_core::virtual_folder::compare_path(id);

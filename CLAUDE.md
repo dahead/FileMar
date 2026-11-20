@@ -150,7 +150,7 @@ filemar stands on its own: there is no reference program; every feature works on
 
 ## Where we are
 
-Check the **Status** section at the top of `PLAN.md` first. Phases 0–29 are done and their descriptions are removed
+Check the **Status** section at the top of `PLAN.md` first. Phases 0–30 are done and their descriptions are removed
 from the plan. Phase 22 (done) ported the fixes and features of the git tag `plugin-api-freeze` (a discarded state
 with a plugin API) to `main`, never the plugin API itself; there is no plugin API and none is to be rebuilt. The
 Status section also lists what is still open (checks by hand on Linux).

@@ -648,6 +648,9 @@ msgstr ""
 msgid "cmd.reopen_closed_window"
 msgstr ""
 
+msgid "cmd.replace_with_hard_links"
+msgstr ""
+
 msgid "cmd.restart_filemar_administrator"
 msgstr ""
 
@@ -1171,6 +1174,9 @@ msgstr ""
 msgid "common.yesterday"
 msgstr ""
 
+msgid "compare.changed_since"
+msgstr ""
+
 msgid "compare.checksum_column"
 msgstr ""
 
@@ -1243,6 +1249,15 @@ msgstr ""
 msgid "compare.identical"
 msgstr ""
 
+msgid "compare.link_other_drive"
+msgstr ""
+
+msgid "compare.linked"
+msgstr ""
+
+msgid "compare.linking"
+msgstr ""
+
 msgid "compare.n_duplicate_groups"
 msgid_plural "compare.n_duplicate_groups"
 msgstr[0] ""
@@ -1262,6 +1277,17 @@ msgid "compare.n_unique"
 msgid_plural "compare.n_unique"
 msgstr[0] ""
 msgstr[1] ""
+
+msgid "compare.n_whole_group_selected"
+msgid_plural "compare.n_whole_group_selected"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "compare.no_duplicates_left"
+msgstr ""
+
+msgid "compare.no_longer_linked"
+msgstr ""
 
 msgid "compare.result_gone"
 msgstr ""
@@ -2118,6 +2144,9 @@ msgstr ""
 msgid "ops.kind_delete"
 msgstr ""
 
+msgid "ops.kind_hard_links"
+msgstr ""
+
 msgid "ops.kind_move"
 msgstr ""
 
@@ -2274,6 +2303,9 @@ msgid "ops.undo_copy"
 msgstr ""
 
 msgid "ops.undo_delete"
+msgstr ""
+
+msgid "ops.undo_hard_links"
 msgstr ""
 
 msgid "ops.undo_move"

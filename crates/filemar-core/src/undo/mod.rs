@@ -6,6 +6,7 @@ mod revert;
 
 pub use revert::{Reverted, Stores, undo};
 
+use crate::compare_files::LinkPair;
 use crate::file_ops::attrs::AttrChange;
 use crate::file_ops::{OpKind, OpOutcome};
 use std::ffi::OsString;
@@ -29,6 +30,10 @@ pub enum UndoEntry {
     Attributes { previous: Vec<(PathBuf, AttrChange)> },
     /// Changed tags: per item, its stored tags before (`None`: none).
     Tags { previous: Vec<(PathBuf, Option<String>)> },
+    /// Duplicates replaced with hard links to the kept files; undo restores them from the trash.
+    Linked { pairs: Vec<LinkPair> },
+    /// Duplicates restored after their replacement with hard links; undo (that is, redo) links them again.
+    Unlinked { pairs: Vec<LinkPair> },
 }
 
 impl UndoEntry {
@@ -52,6 +57,7 @@ impl UndoEntry {
             UndoEntry::Batch(entries) => entries.iter().all(UndoEntry::is_empty),
             UndoEntry::Attributes { previous } => previous.is_empty(),
             UndoEntry::Tags { previous } => previous.is_empty(),
+            UndoEntry::Linked { pairs } | UndoEntry::Unlinked { pairs } => pairs.is_empty(),
         }
     }
 
@@ -65,6 +71,7 @@ impl UndoEntry {
             UndoEntry::Batch(entries) => entries.first().map_or(crate::i18n::t("ops.undo_rename"), UndoEntry::label),
             UndoEntry::Attributes { .. } => crate::i18n::t("ops.undo_attribute_change"),
             UndoEntry::Tags { .. } => crate::i18n::t("ops.undo_tags"),
+            UndoEntry::Linked { .. } | UndoEntry::Unlinked { .. } => crate::i18n::t("ops.undo_hard_links"),
         }
     }
 
@@ -78,6 +85,9 @@ impl UndoEntry {
             UndoEntry::Batch(entries) => entries.iter().flat_map(UndoEntry::folders).collect(),
             UndoEntry::Attributes { previous } => previous.iter().filter_map(|(p, _)| parent(p)).collect(),
             UndoEntry::Tags { previous } => previous.iter().filter_map(|(p, _)| parent(p)).collect(),
+            UndoEntry::Linked { pairs } | UndoEntry::Unlinked { pairs } => {
+                pairs.iter().filter_map(|p| parent(&p.duplicate)).collect()
+            }
         }
     }
 }
@@ -145,4 +155,4 @@ impl UndoStack {
 
 #[cfg(test)]
 #[path = "tests.rs"]
-mod tests;
+pub(crate) mod tests;

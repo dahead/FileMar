@@ -24,7 +24,7 @@ fn files() -> Arc<dyn Files> {
 }
 
 /// A trash in a folder: items are renamed into it and back (newest first per original path).
-struct DirTrash {
+pub(crate) struct DirTrash {
     dir: PathBuf,
     items: Mutex<HashMap<PathBuf, Vec<PathBuf>>>,
     /// Calls of `restore` (each would list the whole trash).
@@ -32,7 +32,7 @@ struct DirTrash {
 }
 
 impl DirTrash {
-    fn create(dir: &Path) -> Arc<dyn Trash> {
+    pub(crate) fn create(dir: &Path) -> Arc<dyn Trash> {
         Self::counted(dir)
     }
 

@@ -13,7 +13,12 @@ impl Root {
     /// Opens the dialog for the selection of the active list (`kind`: copy or move).
     pub(super) fn open_transfer_to(&mut self, kind: OpKind, window: &mut Window, cx: &mut Context<Self>) {
         let Some(list) = self.active_list() else { return };
-        let shown = list.read(cx).folder().to_path_buf();
+        let list = list.read(cx);
+        // A compare view is no folder: its first selected file's folder instead.
+        let shown = match list.plain_folder() {
+            Some(folder) => folder.to_path_buf(),
+            None => list.selected_paths().first().and_then(|p| p.parent()).unwrap_or(list.folder()).to_path_buf(),
+        };
         let target = self.other_half_folder().or_else(|| self.fops.last_target.clone()).unwrap_or(shown);
         let input = cx.new(|cx| {
             let mut input = TextInput::new(window, cx);

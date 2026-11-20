@@ -5,8 +5,18 @@ systems; new features go into the phase whose area they belong to.
 
 ## Status
 
-Phases 0–29 are done (Linux checked, mostly headless); their descriptions were removed from this plan once done.
-Phase 30 (duplicates in folders, "Select duplicates" and their actions) is in progress.
+Phases 0–30 are done (Linux checked, mostly headless); their descriptions were removed from this plan once done.
+Phase 30 (2026-11-20) made "Compare files" search folders for duplicates: the selected folders with the selected
+files, the shown folder without a selection (core `compare_files`: `Search`, the walk in `collect.rs` takes sizes
+from the `DirReader` and builds paths only for files whose size is not unique; empty files, links, cloud files
+without their content and other file systems are left out, hidden files as the lists show them; a folder search
+lists only the duplicate groups). A compare view shows its result as it stands now (core `compare_files::current`,
+read again after jobs, undo and redo). "Select duplicates ▸" (Edit menu, context menu, compare bar, palette; core
+`compare_files::kept`) keeps the first in the list, the oldest, the newest, the shortest path or a name without copy
+mark. In a compare view Delete, Delete permanently, Cut and Move to… work on its files, and "Replace with hard
+links" (core `compare_files::link`, job `HardLinks`) turns each selected duplicate into a name of its group's first
+unselected file: the duplicate goes to the trash, undo (`UndoEntry::Linked` / `Unlinked`) brings it back. A rule
+"keep the file in folder X" is not built (user decision 2026-11-20).
 Phase 29 (2026-11-19) added "Compare files" (Tools menu, context menu, palette with "duplicates", Ctrl+Shift+M):
 folders remember view, zoom, sort order, grouping and columns with their widths in one entry (core `folder_view`,
 `list/look.rs`; "Remember view per folder" on the View page, the most folders remembered on the Expert page, the
@@ -47,7 +57,7 @@ compare mode, ends at the first difference, bytes last; links and other file sys
 worker with the progress chip, results kept per folder with both folders' times (`app/compare_work.rs`), dropped
 by F5, a new read and file operations or undo below the compared folders.
 
-Still open from phases 0–29:
+Still open from phases 0–30:
 - Linux by hand: clipboard with GNOME / KDE, tray, mouse interaction with tabs, drags with Nautilus / Dolphin on
   Hyprland, eject / mount with a real removable drive, connect to server with a working login, network drives in
   This PC, AppImage and .deb packages, the Codeberg upload; the user's visual check of the UI.
@@ -80,6 +90,10 @@ Still open from phases 0–29:
   delete.
 - Compare subfolders: changes made by other programs deep inside a compared subfolder (its own times unchanged) show
   after F5.
+- Phase 30: not tested on Windows yet (the test VM was unreachable on 2026-11-20): the folder walk with the native
+  reader (it gives no hard link ids, so names of one file found by a walk compare as duplicates there), hard links
+  on NTFS and the recycle bin round trip of undo. A hard link to a file on another drive or on FAT / exFAT fails
+  per file.
 - Job queue: drives are told apart by their mount points, so two partitions of one disk
   count as two drives (their jobs run side by side).
 - Known gaps: no drag out on X11 (GPUI's X11 backend has no drag source; user decision 2026-11-18: not planned for
@@ -276,20 +290,6 @@ Codeberg (`ssh://git@codeberg.org/dahead/FileMar.git`); the Linux system clones 
 (`git clone https://codeberg.org/dahead/FileMar.git`) and then builds and tests each state directly
 (`git pull && cargo build --release && cargo test`). Optional later: Forgejo Actions / Woodpecker CI on Codeberg for
 automatic Linux builds and the line-limit test.
-
-### Phase 30 – Duplicates in folders, "Select duplicates" and their actions (started 2026-11-20)
-
-User decisions (2026-11-20): "Compare files" itself searches folders; no options dialog; a folder search lists only
-the duplicate groups (unique files are counted); "Select duplicates" keeps one file per group by a rule and is
-reachable everywhere (Edit menu, the compare tab's context menu, a menu button in the compare bar, the palette); the
-actions are Delete, Delete permanently, Cut / Move to… and "Replace with hard links"; the result tab updates after
-them. A rule "keep the file in folder X" is not built for now.
-
-- [ ] 30d Actions in the compare view: Delete, Delete permanently, Cut and Move to… on the selected files;
-  "Replace with hard links" (a job): per selected file, the group's kept file (the first unselected one in the list's
-  order) must have the size and modified time of the comparison, as must the file itself; a hard link to it is made
-  under a free name next to the file, the file goes to the trash and the link takes its name. Undo restores the
-  file (`UndoEntry::Batch` of the trashed file and the created link). Different file systems fail per file.
 
 ### Backlog (ideas without a phase yet)
 

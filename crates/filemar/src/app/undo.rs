@@ -131,7 +131,9 @@ fn colors_back(
         UndoEntry::Created { .. }
         | UndoEntry::Trashed { .. }
         | UndoEntry::Attributes { .. }
-        | UndoEntry::Tags { .. } => {}
+        | UndoEntry::Tags { .. }
+        | UndoEntry::Linked { .. }
+        | UndoEntry::Unlinked { .. } => {}
     }
     moved
 }
@@ -146,6 +148,7 @@ fn undo_what(entry: &UndoEntry) -> &'static str {
         UndoEntry::Batch(entries) => entries.first().map_or(t("ops.kind_rename"), undo_what),
         UndoEntry::Attributes { .. } => t("ops.kind_attribute_change"),
         UndoEntry::Tags { .. } => t("ops.kind_tags"),
+        UndoEntry::Linked { .. } | UndoEntry::Unlinked { .. } => t("ops.kind_hard_links"),
     }
 }
 

@@ -23,7 +23,7 @@ impl Root {
         let list = list.read(cx);
         let paths = list.selected_paths();
         // Items inside a ZIP file can only be copied (they are extracted first).
-        let cut = cut && !list.is_read_only();
+        let cut = cut && list.items_removable();
         let shown = list.folder().to_path_buf();
         self.put_on_clipboard(paths, cut, shown, window, cx);
     }

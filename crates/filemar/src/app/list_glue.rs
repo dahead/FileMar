@@ -171,7 +171,8 @@ impl Root {
         // On a server: no tools that need the files on this computer.
         let local = l.has_local_items();
         Some(match cmd {
-            Cmd::Rename | Cmd::Delete | Cmd::DeletePermanently | Cmd::Cut => l.has_selection() && !ro,
+            Cmd::Rename => l.has_selection() && !ro,
+            Cmd::Delete | Cmd::DeletePermanently | Cmd::Cut => l.has_selection() && l.items_removable(),
             Cmd::RenameMultiple => l.selected_count() > 1 && local,
             // Files only: folders and server items gray it out.
             Cmd::CompareFiles => l.can_compare_files(),
@@ -192,6 +193,7 @@ impl Root {
             Cmd::CompressToZip | Cmd::CreateShortcut => l.has_selection() && local,
             Cmd::Open | Cmd::Copy => l.has_selection(),
             Cmd::SelectDuplicates(_) => l.has_duplicate_groups(),
+            Cmd::ReplaceWithHardLinks => l.in_compare_view() && l.has_selection(),
             Cmd::SelectDifferences
             | Cmd::GoToDifference(_)
             | Cmd::SortBy(filemar_core::listing::sort::SortKey::Compare) => l.is_comparing(),

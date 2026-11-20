@@ -83,6 +83,7 @@ pub static COMMANDS: &[Command] = &[
     c(Cmd::MoveToOtherHalf, Edit, 2, tr_mark!("cmd.move_other_half"), key(Key::F8), true),
     c(Cmd::Delete, Edit, 3, tr_mark!("common.delete"), key(Key::Delete), true),
     c(Cmd::DeletePermanently, Edit, 3, tr_mark!("common.delete_permanently"), shift(Key::Delete), true),
+    c(Cmd::ReplaceWithHardLinks, Edit, 3, tr_mark!("cmd.replace_with_hard_links"), None, true),
     c(Cmd::RestoreFromTrash, Edit, 3, tr_mark!("common.restore"), None, true),
     c(Cmd::EmptyTrash, Edit, 3, tr_mark!("common.empty_trash"), None, true),
     c(Cmd::SelectAll, Edit, 4, tr_mark!("cmd.select_all"), ctrl(Key::A), true),
