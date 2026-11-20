@@ -81,3 +81,15 @@ fn a_grouped_tab_moves_into_a_new_group_of_its_own() {
     assert_eq!(grouped[0].path, PathBuf::from("/a1"));
     assert_eq!(tabs.group_span("a").len(), 1);
 }
+
+/// The only tabs are in the group: collapsing it opens a new tab right of it in the active tab's folder.
+#[test]
+fn collapsing_a_group_of_every_tab_opens_a_new_tab_right_of_it() {
+    let mut tabs = Tabs::new(vec![tab("a1", Some("a")), tab("a2", Some("a"))], vec![group("a")], 1);
+    tabs.toggle_collapsed("a");
+    let collapsed = tabs.group("a").is_some_and(|g| g.collapsed);
+    assert_eq!(
+        (names(&tabs), tabs.active, tabs.tabs[2].group.is_none(), collapsed),
+        ("a1 a2 a2".to_owned(), 2, true, true)
+    );
+}

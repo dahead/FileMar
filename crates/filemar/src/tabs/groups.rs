@@ -185,7 +185,8 @@ impl Tabs {
         self.changed = true;
     }
 
-    /// Collapses or expands group `id`. Collapsing the group of the active tab shows the nearest tab outside it.
+    /// Collapses or expands group `id`. Collapsing the group of the active tab shows the nearest tab outside it, or a new
+    /// tab right of the group when every tab is in it.
     pub fn toggle_collapsed(&mut self, id: &str) {
         let span = self.group_span(id);
         if span.is_empty() {
@@ -201,11 +202,10 @@ impl Tabs {
             });
             match outside {
                 Some(i) => self.active = i,
-                // Nothing else to show: the group stays open.
+                // Every tab is in the group (like Firefox): a new tab in the active tab's folder opens right of it.
                 None => {
-                    if let Some(group) = self.group_mut(id) {
-                        group.collapsed = false;
-                    }
+                    let path = self.tabs[self.active].path.clone();
+                    self.open(path, Some(span.end), None, true);
                 }
             }
         }

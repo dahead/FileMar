@@ -303,8 +303,6 @@ automatic Linux builds and the line-limit test.
   bar, `tabs/paint.rs` `group_line`) sits at the top of the tabs instead. Split view: a click on the split indicator
   in front of a pair switches the focus between the left and the right half (today it does nothing); the pair takes
   the width of one normal tab together (each half half as wide), so its size shows that the two belong together.
-- [ ] Bug: two new tabs made through the context menu and then added to a group: that group cannot be collapsed by
-  clicking its chip.
 - [ ] Disk usage as a treemap view of the list area: the shown folder drawn as a treemap, scanned once on several
   threads (`401d462`).
 
