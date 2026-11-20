@@ -507,6 +507,21 @@ msgstr ""
 msgid "cmd.invert_selection"
 msgstr ""
 
+msgid "cmd.keep_first_in_list"
+msgstr ""
+
+msgid "cmd.keep_newest"
+msgstr ""
+
+msgid "cmd.keep_oldest"
+msgstr ""
+
+msgid "cmd.keep_original_name"
+msgstr ""
+
+msgid "cmd.keep_shortest_path"
+msgstr ""
+
 msgid "cmd.landscape"
 msgstr ""
 
@@ -646,6 +661,9 @@ msgid "cmd.select_all"
 msgstr ""
 
 msgid "cmd.select_differences"
+msgstr ""
+
+msgid "cmd.select_duplicates"
 msgstr ""
 
 msgid "cmd.select_none"
@@ -1230,6 +1248,11 @@ msgid_plural "compare.n_duplicate_groups"
 msgstr[0] ""
 msgstr[1] ""
 
+msgid "compare.n_duplicates_selected"
+msgid_plural "compare.n_duplicates_selected"
+msgstr[0] ""
+msgstr[1] ""
+
 msgid "compare.n_files"
 msgid_plural "compare.n_files"
 msgstr[0] ""
@@ -1247,6 +1270,9 @@ msgid "compare.searched_in"
 msgstr ""
 
 msgid "compare.searching_in"
+msgstr ""
+
+msgid "compare.select_duplicates_tip"
 msgstr ""
 
 msgid "compare.summary"

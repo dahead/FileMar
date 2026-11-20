@@ -4,6 +4,7 @@
 use super::key::{Key, KeyboardShortcut, Modifiers};
 use super::{Cmd, Command, Menu, NO_FOLDER_COLOR, alt, ctrl, ctrl_alt, ctrl_shift, key, shift};
 use filemar_core::compare::CompareMode;
+use filemar_core::compare_files::Keep;
 use filemar_core::listing::group::GroupBy;
 use filemar_core::listing::sort::SortKey;
 use filemar_core::settings::{Theme, ViewMode};
@@ -89,6 +90,11 @@ pub static COMMANDS: &[Command] = &[
     c(Cmd::InvertSelection, Edit, 4, tr_mark!("cmd.invert_selection"), None, true),
     c(Cmd::SelectByPattern, Edit, 4, tr_mark!("cmd.select_pattern"), None, true),
     c(Cmd::SelectDifferences, Edit, 4, tr_mark!("cmd.select_differences"), None, true),
+    sub(Cmd::SelectDuplicates(Keep::FirstInList), Edit, 4, tr_mark!("cmd.select_duplicates"), tr_mark!("cmd.keep_first_in_list"), true),
+    sub(Cmd::SelectDuplicates(Keep::Oldest), Edit, 4, tr_mark!("cmd.select_duplicates"), tr_mark!("cmd.keep_oldest"), true),
+    sub(Cmd::SelectDuplicates(Keep::Newest), Edit, 4, tr_mark!("cmd.select_duplicates"), tr_mark!("cmd.keep_newest"), true),
+    sub(Cmd::SelectDuplicates(Keep::ShortestPath), Edit, 4, tr_mark!("cmd.select_duplicates"), tr_mark!("cmd.keep_shortest_path"), true),
+    sub(Cmd::SelectDuplicates(Keep::OriginalName), Edit, 4, tr_mark!("cmd.select_duplicates"), tr_mark!("cmd.keep_original_name"), true),
     c(Cmd::GoToDifference(true), Edit, 4, tr_mark!("cmd.next_difference"), key(Key::F9), true),
     c(Cmd::GoToDifference(false), Edit, 4, tr_mark!("cmd.previous_difference"), shift(Key::F9), true),
     c(Cmd::CopyDifferences(true), Edit, 4, tr_mark!("cmd.copy_differences_right"), None, true),

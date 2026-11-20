@@ -10,6 +10,7 @@ pub mod budget;
 mod canvas;
 mod columns;
 mod compare;
+mod compare_select;
 mod compare_view;
 mod content;
 mod details;

@@ -2,13 +2,15 @@
 //! has one duplicate group; "Details…" shows it as a tab, checksums are computed there (a second computation started
 //! at once wins, none of the first one's values stay), and a folder opened in that tab and Back bring the result and
 //! its checksums back from the folder cache. Without a selection the shown folder is searched with its subfolders,
-//! the result lists only the duplicates, and a group left with one file leaves it when it is read again. Test
+//! the result lists only the duplicates, "Select duplicates" keeps the oldest or the newest of a group, and a group
+//! left with one file leaves the result when it is read again. Test
 //! folder `<temp>/filemar-comparetest`.
 
 use super::super::check::{Env, StepFn, act, loaded, wait_until};
 use super::fs_util;
 use crate::commands::Cmd;
 use crate::ops::Operations;
+use filemar_core::compare_files::Keep;
 use filemar_core::hash::HashAlgorithm;
 use std::fs;
 use std::path::PathBuf;
@@ -118,6 +120,9 @@ pub fn steps() -> Vec<StepFn<State>> {
                 let _ = fs::create_dir_all(path.parent().unwrap_or(&dup));
                 let _ = fs::write(path, text);
             }
+            // y.bin is the older twin.
+            let old = std::time::SystemTime::now() - Duration::from_secs(86_400);
+            let _ = fs::File::options().write(true).open(dup.join("deep/y.bin")).and_then(|f| f.set_modified(old));
             s.before = s.job;
             e.open_tab(dup);
         }),
@@ -135,9 +140,25 @@ pub fn steps() -> Vec<StepFn<State>> {
             e.open_tab(filemar_core::virtual_folder::compare_path(s.job));
         }),
         loaded(),
-        act(|s: &mut State, e| {
+        act(|_: &mut State, e| {
             let (shown, ..) = e.list_names();
             e.check("A folder search lists only the duplicates", shown.len() == 2, format!("{shown:?}"));
+            e.run(Cmd::SelectDuplicates(Keep::Oldest));
+            let (_, _, selected) = e.list_names();
+            e.check(
+                "Select duplicates, keep the oldest: the newer twin",
+                selected == ["x.bin"],
+                format!("{selected:?}"),
+            );
+            e.run(Cmd::SelectDuplicates(Keep::Newest));
+            let (_, _, selected) = e.list_names();
+            e.check(
+                "Select duplicates, keep the newest: the older twin",
+                selected == ["y.bin"],
+                format!("{selected:?}"),
+            );
+        }),
+        act(|s: &mut State, e| {
             let _ = fs::remove_file(s.root.join("dup/deep/y.bin"));
             e.run(Cmd::Refresh);
         }),

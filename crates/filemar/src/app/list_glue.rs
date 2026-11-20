@@ -191,6 +191,7 @@ impl Root {
             Cmd::OpenInSystemFileManager | Cmd::CalculateFolderSizes | Cmd::DiskUsage | Cmd::OpenInTerminal => local,
             Cmd::CompressToZip | Cmd::CreateShortcut => l.has_selection() && local,
             Cmd::Open | Cmd::Copy => l.has_selection(),
+            Cmd::SelectDuplicates(_) => l.has_duplicate_groups(),
             Cmd::SelectDifferences
             | Cmd::GoToDifference(_)
             | Cmd::SortBy(filemar_core::listing::sort::SortKey::Compare) => l.is_comparing(),
@@ -249,6 +250,7 @@ fn list_command(l: &mut FileList, cmd: Cmd, cx: &mut Context<FileList>) {
         Cmd::SelectNone => l.select_none(cx),
         Cmd::InvertSelection => l.invert_selection(cx),
         Cmd::SelectDifferences => l.select_differences(cx),
+        Cmd::SelectDuplicates(rule) => l.select_duplicates(rule, cx),
         Cmd::GoToDifference(next) => l.go_to_difference(next, cx),
         Cmd::Rename if l.selected_count() <= 1 => l.begin_rename(cx),
         Cmd::NewFolder => l.create_new(true),

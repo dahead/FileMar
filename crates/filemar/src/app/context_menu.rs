@@ -251,6 +251,8 @@ impl MenuBuilder<'_> {
         self.entry(3, Cmd::ExtractTo);
         self.entry(3, Cmd::CompressToZip);
         self.entry(3, Cmd::CompareFiles);
+        // In a compare view (left out elsewhere: all grayed).
+        self.submenu(3, tr_mark!("cmd.select_duplicates"));
         // A folder can become an rsync pair's local folder.
         if self.root.selected_single_folder(self.cx).is_some() {
             self.entry(3, Cmd::NewSyncPair);
@@ -343,6 +345,7 @@ impl MenuBuilder<'_> {
         self.entry(2, Cmd::CopyName);
         self.submenu_of(3, tr_mark!("common.new"), |c| matches!(c.id, Cmd::NewFolder | Cmd::NewTextDocument));
         self.entry(3, Cmd::SelectAll);
+        self.submenu(3, tr_mark!("cmd.select_duplicates"));
         // Inside an rsync pair's folder.
         if self.root.shown_sync_pair(self.cx).is_some() {
             self.entry(3, Cmd::SyncNow);

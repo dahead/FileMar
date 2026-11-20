@@ -507,6 +507,21 @@ msgstr "Ins"
 msgid "cmd.invert_selection"
 msgstr "Invert selection"
 
+msgid "cmd.keep_first_in_list"
+msgstr "Keep the first in the list"
+
+msgid "cmd.keep_newest"
+msgstr "Keep the newest"
+
+msgid "cmd.keep_oldest"
+msgstr "Keep the oldest"
+
+msgid "cmd.keep_original_name"
+msgstr "Keep the name without a copy mark"
+
+msgid "cmd.keep_shortest_path"
+msgstr "Keep the shortest path"
+
 msgid "cmd.landscape"
 msgstr "3D landscape"
 
@@ -647,6 +662,9 @@ msgstr "Select all"
 
 msgid "cmd.select_differences"
 msgstr "Select differences"
+
+msgid "cmd.select_duplicates"
+msgstr "Select duplicates"
 
 msgid "cmd.select_none"
 msgstr "Select none"
@@ -1230,6 +1248,11 @@ msgid_plural "compare.n_duplicate_groups"
 msgstr[0] "{} duplicate group ({} files)"
 msgstr[1] "{} duplicate groups ({} files)"
 
+msgid "compare.n_duplicates_selected"
+msgid_plural "compare.n_duplicates_selected"
+msgstr[0] "{} duplicate selected"
+msgstr[1] "{} duplicates selected"
+
 msgid "compare.n_files"
 msgid_plural "compare.n_files"
 msgstr[0] "{} file"
@@ -1248,6 +1271,9 @@ msgstr "Looked for duplicates in {}"
 
 msgid "compare.searching_in"
 msgstr "Looking for duplicates in {}"
+
+msgid "compare.select_duplicates_tip"
+msgstr "Selects every duplicate but one file per group"
 
 msgid "compare.summary"
 msgstr "{}: {}, {}"

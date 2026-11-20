@@ -507,6 +507,21 @@ msgstr "Einfg"
 msgid "cmd.invert_selection"
 msgstr "Auswahl umkehren"
 
+msgid "cmd.keep_first_in_list"
+msgstr "Erste in der Liste behalten"
+
+msgid "cmd.keep_newest"
+msgstr "Neueste behalten"
+
+msgid "cmd.keep_oldest"
+msgstr "Älteste behalten"
+
+msgid "cmd.keep_original_name"
+msgstr "Namen ohne Kopie-Kennzeichen behalten"
+
+msgid "cmd.keep_shortest_path"
+msgstr "Kürzesten Pfad behalten"
+
 msgid "cmd.landscape"
 msgstr "3D-Landschaft"
 
@@ -647,6 +662,9 @@ msgstr "Alles auswählen"
 
 msgid "cmd.select_differences"
 msgstr "Unterschiede auswählen"
+
+msgid "cmd.select_duplicates"
+msgstr "Duplikate auswählen"
 
 msgid "cmd.select_none"
 msgstr "Nichts auswählen"
@@ -1230,6 +1248,11 @@ msgid_plural "compare.n_duplicate_groups"
 msgstr[0] "{} Duplikatgruppe ({} Dateien)"
 msgstr[1] "{} Duplikatgruppen ({} Dateien)"
 
+msgid "compare.n_duplicates_selected"
+msgid_plural "compare.n_duplicates_selected"
+msgstr[0] "{} Duplikat ausgewählt"
+msgstr[1] "{} Duplikate ausgewählt"
+
 msgid "compare.n_files"
 msgid_plural "compare.n_files"
 msgstr[0] "{} Datei"
@@ -1248,6 +1271,9 @@ msgstr "Duplikate in {} gesucht"
 
 msgid "compare.searching_in"
 msgstr "Duplikate in {} werden gesucht"
+
+msgid "compare.select_duplicates_tip"
+msgstr "Wählt alle Duplikate bis auf eine Datei je Gruppe aus"
 
 msgid "compare.summary"
 msgstr "{}: {}, {}"

@@ -285,10 +285,6 @@ reachable everywhere (Edit menu, the compare tab's context menu, a menu button i
 actions are Delete, Delete permanently, Cut / Move to… and "Replace with hard links"; the result tab updates after
 them. A rule "keep the file in folder X" is not built for now.
 
-- [ ] 30c "Select duplicates": core `compare_files::keep` picks the file kept per group (oldest, newest, shortest
-  path, original name without " (2)" / " - Copy", first in the list's order; ties go to the list's order); every
-  other file of the group is selected. Commands in a submenu of the Edit menu and the compare tab's context menu, a
-  menu button in the compare bar, the palette.
 - [ ] 30d Actions in the compare view: Delete, Delete permanently, Cut and Move to… on the selected files;
   "Replace with hard links" (a job): per selected file, the group's kept file (the first unselected one in the list's
   order) must have the size and modified time of the comparison, as must the file itself; a hard link to it is made

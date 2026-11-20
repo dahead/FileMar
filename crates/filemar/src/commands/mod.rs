@@ -78,6 +78,8 @@ pub enum Cmd {
     SelectByPattern,
     /// Select what differs from the other list (while comparing).
     SelectDifferences,
+    /// In a compare view: every duplicate but the file this rule keeps per group.
+    SelectDuplicates(filemar_core::compare_files::Keep),
     /// The next / previous item that differs from the other list (`true` = next).
     GoToDifference(bool),
     /// Copy what differs into the other list's folder (`true`: from the left list to the right one).

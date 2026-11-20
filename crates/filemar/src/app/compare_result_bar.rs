@@ -1,18 +1,25 @@
-//! The bar above a compare view (`::Compare:<id>`): the result in one line ("Different from byte 1,235", "12 files:
-//! 2 duplicate groups (5 files), 7 unique"), then Copy and "Export as .txt…" (the result as plain text) and the
+//! The bar above a compare view (`::Compare:<id>`): the result as it stands in one line ("Different from byte 1,235",
+//! "12 files: 2 duplicate groups (5 files), 7 unique"), then "Select duplicates" (a menu of its keep rules, as in
+//! Edit → Select duplicates ▸), Copy and "Export as .txt…" (the result as plain text) and the
 //! checksum button, which computes a checksum of every compared file with the algorithm last chosen in Properties
 //! (for checking published values; shown in a Checksum column and put out with the result).
 
 use super::Root;
+use crate::commands::Cmd;
 use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m};
 use crate::widgets::Tooltip;
+use filemar_core::compare_files::Keep;
 use filemar_core::i18n::t;
 use filemar_core::tf;
 use gpui::{
-    AnyElement, ClipboardItem, Context, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _,
-    StatefulInteractiveElement as _, Styled as _, Window, div, px,
+    AnyElement, ClickEvent, ClipboardItem, Context, InteractiveElement as _, IntoElement, MouseButton,
+    ParentElement as _, StatefulInteractiveElement as _, Styled as _, Window, div, point, prelude::FluentBuilder as _,
+    px,
 };
+
+/// The keep rules of "Select duplicates", in the menus' order.
+const KEEP_RULES: [Keep; 5] = [Keep::FirstInList, Keep::Oldest, Keep::Newest, Keep::ShortestPath, Keep::OriginalName];
 
 impl Root {
     /// The bar while the active tab shows a compare view; `None` otherwise.
@@ -59,7 +66,18 @@ impl Root {
                 }
             }))
             .child(div().whitespace_nowrap().child(checksum_text));
-        row = row.child(checksums).child(copy).child(export);
+        let duplicates = l.has_duplicate_groups();
+        let select = super::chips::chip_frame("compare_result_select", false, p)
+            .pl(px(10.0))
+            .when(!duplicates, |d| d.text_color(p.text_tertiary))
+            .tooltip(Tooltip::text(t("compare.select_duplicates_tip")))
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .on_click(cx.listener(|root, e: &ClickEvent, window, cx| root.open_select_duplicates_menu(e, window, cx)))
+            .child(div().whitespace_nowrap().child(t("cmd.select_duplicates")))
+            .child(
+                div().flex().items_center().justify_center().w(px(22.0)).child(crate::find::chevron(p.text_secondary)),
+            );
+        row = row.child(select).child(checksums).child(copy).child(export);
         let bar = div()
             .id("compare_result_bar")
             .flex_none()
@@ -69,6 +87,14 @@ impl Root {
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .child(row);
         Some(bar.into_any_element())
+    }
+
+    /// "Select duplicates ▾": the keep rules (grayed while there is no duplicate group).
+    fn open_select_duplicates_menu(&mut self, e: &ClickEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let entries =
+            KEEP_RULES.iter().map(|&rule| self.command_entry(Cmd::SelectDuplicates(rule), window, cx)).collect();
+        let at = point(e.position().x - px(16.0), e.position().y + px(16.0));
+        self.open_menu(entries, at, window, cx);
     }
 
     /// Copy: the result as plain text on the clipboard.
