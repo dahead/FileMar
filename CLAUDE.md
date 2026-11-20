@@ -3,9 +3,11 @@
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
 filemar is a fast, lightweight file manager for **Windows and Linux** in Rust (edition 2024, toolchain pinned in
-`rust-toolchain.toml`). The UI is **GPUI**, Zed's UI framework: `gpui` and `gpui_platform` are pinned to one Zed
-commit in the workspace `Cargo.toml` (GPUI has no stable API; to move the pin, change the same `rev` on both and fix
-what `cargo check` reports). Every feature works on both systems.
+`rust-toolchain.toml`). The UI is **GPUI**, Zed's UI framework, as **maynard**: filemar's fork with Zed's full
+history in its own repository, whose 23 crates `scripts/sync-maynard.sh [--maynard <dir>] [--rev <commit>]` copies
+unchanged from a maynard commit into `3rdparty/GPUI/maynard/` (its own small workspace, excluded from filemar's,
+used through path dependencies). GPUI changes are made and committed in maynard, then copied, never edited in the
+copy. Every feature works on both systems.
 
 ## Git
 
@@ -33,9 +35,9 @@ cargo clippy --target x86_64-pc-windows-msvc -p filemar-platform           # Win
 ```
 
 - There are no tests, benchmarks or self-test mode (all removed on 2026-11-20).
-- The first build clones Zed's repository and compiles GPUI (minutes, several GB in `target/`). `filemar` (GPUI's
-  build script needs the Windows SDK) and `filemar-remote` (`ring` needs the Windows C toolchain) cannot be
-  checked for Windows from Linux. Feature `mimalloc` (default) needs a C compiler; turn it off for cross checks.
+- The first build compiles GPUI (minutes, several GB in `target/`). `filemar` (GPUI's build script needs the
+  Windows SDK) and `filemar-remote` (`ring` needs the Windows C toolchain) cannot be checked for Windows from Linux.
+  Feature `mimalloc` (default) needs a C compiler; turn it off for cross checks.
 - Linux builds need a C toolchain and X11/Wayland headers (Debian/Ubuntu:
   `build-essential pkg-config libx11-dev libxkbcommon-dev libwayland-dev`). Windows needs MSVC ("Desktop
   development with C++").
@@ -160,13 +162,9 @@ Each thing to remember is one sentence here, never a Claude memory file and neve
   startup measurement, then commented out again.
 - Private information of the user (hosts, addresses, logins, paths on their machines) never goes into the repository
   but into the gitignored `CLAUDE.local.md`, while the user's email address in the repository is fine.
-- GPUI is being forked as "maynard" (full Zed history from the pinned commit on), and until its code is vendored as
-  plain source into `3rdparty/GPUI/maynard/` (its own small workspace with Zed's licenses, used through path
-  dependencies and excluded from filemar's workspace) filemar uses the fork only locally and never commits a
-  `Cargo.toml` or `Cargo.lock` that points to it.
-- Next for maynard (state of 2026-11-20: its first change, a Vulkan-only start in `gpui_wgpu`, brought the first frame
-  from ~106 ms to ~78 ms and 52 MB less memory) is to turn `gpui_wgpu`'s WGSL shaders (`shaders.wgsl` with
-  `shaders_storage.wgsl`, `shaders_subpixel.wgsl` or `shaders_webgl.wgsl`, joined in `wgpu_renderer.rs` and made into
-  modules in `create_pipelines`) into SPIR-V at build time instead of parsing them with naga at every start (~11 ms
-  on the main thread), and then to copy the 24 crates filemar needs into `3rdparty/GPUI/maynard/` with a
-  `scripts/sync-maynard.sh`, point `Cargo.toml` at them by path and drop the local Cargo patch.
+- maynard's changes so far (2026-11-20, first frame on screen from ~106 ms to ~63 ms and 52 MB less memory on the
+  user's Linux machine) are a Vulkan-only start of `gpui_wgpu` (OpenGL only as fallback) and SPIR-V that
+  `gpui_wgpu/build.rs` compiles from the WGSL shaders and Vulkan loads directly (`PASSTHROUGH_SHADERS`), which holds
+  only while every bind group layout in `wgpu_renderer.rs` keeps its bindings 0..n without gaps.
+- Todo for later: the main menu and the context menus hide unavailable entries instead of graying them out, because
+  the menus get too long (until then the Hard rule "unavailable items stay visible and grayed out" applies).
