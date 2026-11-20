@@ -69,16 +69,9 @@ Low:
 - L2 (no change) Windows maps every `\` of a server path to `/` (`remote/url.rs:115`). Since H2 no server name
   with `\` is listed on any system, so no listed item can be mistaken for another; on Windows `Path::join` puts `\` into
   the server paths filemar builds, so `\` there must stay a separator, typed or built.
-- L3 a 7z extract keeps decoding blocks after cancel (`archive/tar.rs:84`).
-  sevenz-rust2 0.25 turns `Ok(false)` from `for_each_entries` into `SkipBlock`, not Stop: every remaining block is set
-  up (LZMA dictionary) after a cancel. Fix: `for_each_entries_with_decision`, return `EntryDecision::Stop` when
-  cancelled (also `:110`, `extract_7z`).
-- L4 Windows update: the new program's cleanup can delete `.started` before the old process sees it
-  (`update/install.rs:147`).
-  The new program creates `<exe>.started` first in `main`; its `Updater::start` cleanup deletes it again. On Windows
-  `.old` stays locked, so the old process (`runner/exit.rs`, polls every 50 ms) has only the marker: missed, it kills
-  the new version after 15 s and rolls back. Fix: the old process deletes the marker after seeing it; drop `.started`
-  from `cleanup`.
+- L3 (`52ea0e3`) a 7z extract kept decoding blocks after cancel (`archive/tar.rs:84`); it stops with `EntryDecision::Stop`.
+- L4 (`52ea0e3`) Windows update: the new program's cleanup could delete `.started` before the old process saw it
+  (`update/install.rs:147`); only the old process removes the marker now.
 - L5 (`33044b9`) extracting below a link already on disk wrote through it (`archive/extract.rs:196`); files,
   folders and hard links below such a link are skipped (ZIP, tar, 7z).
 - L6 (`a5e3d80`) drags from tag and compare views count as "inside an archive" (`list/ops_api.rs:83`).
@@ -88,14 +81,10 @@ Low:
   local path in `Loaded::Native(path)`.
 - L8 (`c092d30`) the job history kept up to 200 full compare results (`ops/history.rs:15`); only the newest
   three records keep theirs, older ones the summary.
-- L9 a closed window leaves its tasks' cards and undo entries behind (`ops/visible.rs:112`).
-  With "auto close" off a closed window's task keeps `card = Some(closed window)`: its finished operation never
-  expires or reaches the history, its undo entries stay in `Operations::undo` (`ops/mod.rs:64,268`). Fix: on window
-  close set `card = None` for its tasks, drop its undo and refused entries.
-- L10 `exit_when_done` waits forever for held, paused or conflict-waiting jobs without a window (`runner/exit.rs:79`).
-  The last window merged into another process while a job is held, paused or waiting for a conflict decision: the
-  process lives on without window or tray, the job never ends. Fix: in the no-window path treat those as blocking and
-  hand them to a window, or cancel / ask.
+- L9 (`52ea0e3`) a closed window left its tasks' cards and undo entries behind (`ops/visible.rs:112`); its cards, undo
+  and refused entries go when it closes, its running operations keep no undo entry.
+- L10 (`52ea0e3`) `exit_when_done` waited forever for held, paused or conflict-waiting jobs without a window
+  (`runner/exit.rs:79`); a window opens with their cards.
 - L11 (`345fb07`) the jobs view copied the error text of every record on every render (`jobs/row.rs:184`); Copy
   builds it on the click.
 - L12 (`06f279f`) the Sort button's wheel cycle sticks at the disabled "Compare" (`app/tool_cycle.rs:34`).
@@ -103,10 +92,8 @@ Low:
 - L14 (`c092d30`) the compare content cache stayed after comparing was off (`app/compare.rs:34`).
 - L15 (`345fb07`) compare view checksums: no run id, not cancelled on leaving, O(n²) completeness check
   (`list/compare_view.rs:240`); self-test `comparefiles`.
-- L16 a list unloaded for the memory budget is stashed with an empty listing (`list/nav.rs:60`).
-  `forget_unloaded()` runs before `stash()`, so a list unloaded for the budget (`list/budget.rs:372`) is stashed
-  empty: Back shows a blank list read without streaming, selection and scroll lost. Fix: skip `stash` when the list
-  was unloaded.
+- L16 (`52ea0e3`) a list unloaded for the memory budget was stashed with an empty listing (`list/nav.rs:60`); it is not
+  stashed.
 - L17 (`c092d30`, `0ee4905`) a cached tag or compare view came back with the other view's `tagged` / `compared`
   (`list/nav.rs:73`); the snapshot keeps both, a re-read applies new paths only with its listing; self-test `tags`.
 - L18 (`6092f23`) a closed window's expanded folders stay watched (`watch.rs:138`).
@@ -116,9 +103,8 @@ Low:
   Several Outlook mails with the same subject dragged in at once: only the last arrives, no error (also `:148`,
   `:155`, `:176`). Fix: unique names for later duplicates (core `unique_name`) when building `items`.
 - L21 (`06f279f`) Linux netlink watch ends for good on `ENOBUFS` / `EINTR` (`linux/netwatch.rs:22`).
-- L22 Wayland clipboard read has no time limit (`linux/clipboard/wayland.rs:35`).
-  `pipe.read_to_end` without a deadline: a hung clipboard owner blocks the paste worker for good. Fix: poll the pipe
-  with a deadline like `x11::fetch` (1.5 s).
+- L22 (`52ea0e3`) Wayland clipboard read had no time limit (`linux/clipboard/wayland.rs:35`); the pipe is polled with a
+  1.5 s deadline.
 - L23 the server preview cache is never trimmed and a half-written copy can be shown (`remote_files.rs:28`).
   The `remote-preview` cache (up to 32 MB per file and version) is never trimmed; `copy.is_file()` is true while a
   download still writes it, so quick look can show a truncated file (preview pane and quick look have their own
@@ -130,27 +116,19 @@ Low:
 - L25 a remembered server's connect navigates whatever tab is active when it ends (`app/remote_connect.rs:30`).
   Clicking a slow remembered server, then switching tabs: the other tab jumps to the server up to 20 s later, without
   feedback meanwhile. Fix: remember the tab id at the click and navigate only that tab if it still exists.
-- L26 a tab drag's hover gap can stay open in another process' window (`runner/peers.rs:183`, `app/tab_drag.rs:112`).
-  The worker keeps only the last `Hover` of a batch whatever pid it goes to, so the old peer misses its `Hover{at:
-  None}`; `cancel_drag` (Esc) never calls `hover_peer(None, ..)`. Fix: deduplicate hovers per pid keeping any `at:
-  None`; call `crate::runner::hover_peer(None, 0, cx)` wherever a drag ends without a drop on a peer.
-- L27 every start deletes `.new` / `.download` / `.old` of another running process (`update/mod.rs:130`).
-  Single instance off: a second filemar's start deletes the first one's downloaded `<exe>.new` ("Restart to update"
-  then fails), its `.download` (Linux), its `.old` (`await_start` then takes any program for a good start). Fix: clean
-  up only in the restarted process (`from_pid`) or when no peer is alive; per-process names for `.download` / `.new`.
-- L28 update source threads blocked on a dead share are abandoned, one per check (`update/check.rs:39`).
-  One `update-source` thread per source and check, abandoned after the 40 s `SOURCE_TIMEOUT`: on a hard-mounted dead
-  share every check (4 h) and "Check now" adds a blocked thread. Fix: an in-flight flag per source; skip and report
-  unreachable while the previous probe has not returned.
+- L26 (`52ea0e3`) a tab drag's hover gap could stay open in another process' window (`runner/peers.rs:183`,
+  `app/tab_drag.rs:112`); hovers are merged per process, every drag end tells the hovered peer.
+- L27 (`52ea0e3`) every start deleted `.new` / `.download` / `.old` of another running process (`update/mod.rs:130`);
+  downloads are `.download-<pid>` / `.new-<pid>`, a start alone cleans all, a restart only the replaced process's.
+- L28 (`52ea0e3`) update source threads blocked on a dead share were abandoned, one per check (`update/check.rs:39`); a
+  source whose probe still runs is skipped and reported.
 - L29 (`8a9d7e2`) permission check boxes computed from the drawn mode, several chmod threads raced
   (`dialogs/props_details.rs:115`); a click flips one bit of the bits shown now, changes go one after another, an
   error puts back the bits of the last answer (`dialogs/properties/mode.rs`).
 - L30 (`06f279f`) the autostart switch re-reads in a loop when `current_exe` fails (`prefs/autostart.rs:75`).
 - L31 (`d7e8170`) Properties' metadata loop does not check cancel (slow on servers; `dialogs/properties.rs:372`).
-- L32 a compare result tab dragged to another window is dropped like one restored from disk (`tabs/session.rs:47`;
-  job ids restart with every process, so keeping it needs a check that the result is this process's).
-  Fix: keep a compare tab on a move within the process when `crate::compared::get(id)` has its result; drop it when
-  restored from disk.
+- L32 (`52ea0e3`) a compare result tab dragged to another window was dropped like one restored from disk
+  (`tabs/session.rs:47`); a move within the process keeps it while its result lives (bundle and tab hold it).
 
 ## Review 2026-11-16
 
