@@ -186,3 +186,6 @@ Each thing to remember is one sentence here, never a Claude memory file and neve
 - Todo: saved searches that open as a virtual tab (`::Search:<name>`, like `::Tag:<name>`) and stay up to date.
 - Todo: the Properties dialog edits permissions (Linux: mode bits and owner; Windows: file attributes).
 - The user decided against a global indexed instant search over all drives (like Everything or plocate) for good.
+- Todo: files that belong together are shown as one stack entry with a count that unfolds into its files, such as the
+  same stem with different extensions (`photo.raw`, `photo.jpg`, `photo.xmp`, a video with its subtitles) and
+  versions of one name (`report_v1`, `report_final`, `report_final2`, the newest in front).
