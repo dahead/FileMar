@@ -176,3 +176,13 @@ Each thing to remember is one sentence here, never a Claude memory file and neve
   `WM_ACTIVATE` setting up input methods), ~15 ms of DLL loading before `main` and WARP rendering.
 - The user decided against two further Windows startup ideas: showing the first window without activating it (and
   activating it after the first frame), and creating it maximized instead of placing it with `SetWindowPlacement`.
+- Todo: when a `.sha256` or `.md5` file whose name matches another file (`foo.iso.sha256` for `foo.iso`) is in the
+  folder, the context menu and the File menu offer to verify that file against it, and without such a file they
+  offer to compute its hash instead.
+- Todo: a Git display in the file list, where files in a repository show whether they are modified, new or ignored
+  (column or icon overlay) and the status bar shows the branch, with the status read on a worker and kept up to date
+  by the watcher.
+- Todo: a shelf that collects files from several folders, which are then copied or moved together in one operation.
+- Todo: saved searches that open as a virtual tab (`::Search:<name>`, like `::Tag:<name>`) and stay up to date.
+- Todo: the Properties dialog edits permissions (Linux: mode bits and owner; Windows: file attributes).
+- The user decided against a global indexed instant search over all drives (like Everything or plocate) for good.
