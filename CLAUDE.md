@@ -184,7 +184,10 @@ Each thing to remember is one sentence here, never a Claude memory file and neve
   by the watcher.
 - Todo: a shelf that collects files from several folders, which are then copied or moved together in one operation.
 - Todo: saved searches that open as a virtual tab (`::Search:<name>`, like `::Tag:<name>`) and stay up to date.
-- Todo: the Properties dialog edits permissions (Linux: mode bits and owner; Windows: file attributes).
+- Todo: the Properties dialog, which already changes the mode bits of one item (Linux, SFTP), also changes them for
+  several items (a dash where only some have a bit) and optionally for a folder's whole contents as a job, offers
+  read-only and hidden as check boxes through core `file_ops::set_attributes` (undoable), and changes the group and
+  the owner (Linux, SFTP; the owner needs root through pkexec).
 - The user decided against a global indexed instant search over all drives (like Everything or plocate) for good.
 - Todo: files that belong together are shown as one stack entry with a count that unfolds into its files, such as the
   same stem with different extensions (`photo.raw`, `photo.jpg`, `photo.xmp`, a video with its subtitles) and
