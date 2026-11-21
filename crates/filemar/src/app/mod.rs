@@ -289,6 +289,7 @@ impl Root {
     }
 
     /// Opens a popup menu at window position `at`; it closes itself when an entry is chosen or on a click outside.
+    /// What cannot be chosen now is left out (`menu::prune`), and a menu left with nothing does not open.
     pub fn open_menu(
         &mut self,
         entries: Vec<MenuEntry>,
@@ -296,6 +297,10 @@ impl Root {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let entries = crate::widgets::menu::prune(entries);
+        if entries.is_empty() {
+            return;
+        }
         let menu = PopupMenu::open(entries, window, cx);
         let sub = cx.subscribe_in(&menu, window, |root, menu, _: &MenuEvent, window, cx| {
             // The chosen entry may have given the focus elsewhere (address bar, a dialog): it keeps it.

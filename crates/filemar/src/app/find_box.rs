@@ -199,7 +199,7 @@ impl Root {
     fn open_scope_menu(&mut self, scope: Scope, e: &ClickEvent, window: &mut Window, cx: &mut Context<Self>) {
         let weak = cx.weak_entity();
         let command_bar = self.command_bar_shown(cx);
-        let mut entries = vec![MenuEntry::item(t("find.search_in"), |_, _| {}).enabled(false)];
+        let mut entries = vec![MenuEntry::note(t("find.search_in"))];
         for s in [Scope::Folder, Scope::Subfolders, Scope::Contents] {
             let weak = weak.clone();
             entries.push(

@@ -205,7 +205,7 @@ impl Root {
         match &cached {
             Some(result) => self.show_picker(index, &folder, result.clone(), at, window, cx),
             None => {
-                let loading = MenuEntry::item(t("nav.reading_subfolders"), |_, _| {}).enabled(false);
+                let loading = MenuEntry::note(t("nav.reading_subfolders"));
                 self.open_menu(vec![loading], at, window, cx);
             }
         }
@@ -235,9 +235,9 @@ impl Root {
     ) {
         let next = self.chrome.nav.crumbs.list.get(index + 1).map(|c| c.label.clone());
         let entries: Vec<MenuEntry> = match result {
-            Subfolders::Failed(e) => vec![MenuEntry::item(e, |_, _| {}).enabled(false)],
+            Subfolders::Failed(e) => vec![MenuEntry::note(e)],
             Subfolders::Ready(names) if names.is_empty() => {
-                vec![MenuEntry::item(t("nav.no_subfolders"), |_, _| {}).enabled(false)]
+                vec![MenuEntry::note(t("nav.no_subfolders"))]
             }
             Subfolders::Ready(names) => {
                 let weak = cx.weak_entity();

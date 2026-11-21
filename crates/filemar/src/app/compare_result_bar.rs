@@ -89,7 +89,7 @@ impl Root {
         Some(bar.into_any_element())
     }
 
-    /// "Select duplicates ▾": the keep rules (grayed while there is no duplicate group).
+    /// "Select duplicates ▾": the keep rules (the chip is grayed and opens nothing while there is no duplicate group).
     fn open_select_duplicates_menu(&mut self, e: &ClickEvent, window: &mut Window, cx: &mut Context<Self>) {
         let entries =
             KEEP_RULES.iter().map(|&rule| self.command_entry(Cmd::SelectDuplicates(rule), window, cx)).collect();

@@ -227,7 +227,7 @@ impl Root {
                     Box::new(|q| q.extension = None),
                 )];
                 if top.is_empty() {
-                    entries.push(MenuEntry::item(t("find.no_files_here"), |_, _| {}).enabled(false));
+                    entries.push(MenuEntry::note(t("find.no_files_here")));
                 }
                 for (ext, count) in top {
                     let checked = q.extension.as_deref() == Some(ext.as_str());

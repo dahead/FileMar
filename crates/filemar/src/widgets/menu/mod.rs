@@ -12,7 +12,7 @@
 mod entry;
 mod view;
 
-pub use entry::MenuEntry;
+pub use entry::{MenuEntry, prune};
 pub use view::overlay;
 
 use crate::theme::metrics as m;

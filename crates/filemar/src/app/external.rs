@@ -353,7 +353,7 @@ fn app_entries(
     root: gpui::Entity<Root>,
 ) -> Vec<MenuEntry> {
     if apps.is_empty() {
-        return vec![MenuEntry::item(t("common.no_application_file_type"), |_, _| {}).enabled(false)];
+        return vec![MenuEntry::note(t("common.no_application_file_type"))];
     }
     apps.iter()
         .map(|app| {

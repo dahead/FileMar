@@ -1,6 +1,6 @@
 //! Entries of the menus that are not in the command table because they are found at runtime: the detected shells
 //! (Shell menu, command bar's shell drop-down: "New shell ▸", "New shell tab ▸", "Default shell ▸") and the custom
-//! commands at the end of the Tools menu (disabled where they do not apply to the selection).
+//! commands at the end of the Tools menu (left out where they do not apply to the selection).
 
 use super::Root;
 use crate::commands::{Cmd, Command, Menu};

@@ -1,7 +1,7 @@
 //! Context menu of the file list, a classic menu in fixed groups: open – clipboard – organize – archive – marks –
 //! custom commands – properties for items, view – open – clipboard – organize – marks – custom commands – properties
-//! for free space. Entries come from the command registry (label, shortcut, enabled state); what cannot run is
-//! grayed out, commands this platform does not have are left out. Where the system has its own menu (Windows),
+//! for free space. Entries come from the command registry (label, shortcut, enabled state); what cannot run now and
+//! commands this platform does not have are left out. Where the system has its own menu (Windows),
 //! "Show more options" and Shift+right click open it.
 
 use super::Root;
@@ -60,11 +60,8 @@ impl MenuBuilder<'_> {
         self.entries.push(entry);
     }
 
-    /// Adds `entry`; a submenu in which nothing can be clicked (all grayed out) is left out like an empty one.
+    /// Adds `entry` (a submenu in which nothing can be clicked is left out when the menu opens).
     fn push(&mut self, group: u8, entry: MenuEntry) {
-        if matches!(entry, MenuEntry::Submenu { .. }) && !entry.clickable() {
-            return;
-        }
         self.separator_for(group);
         self.entries.push(entry);
     }
@@ -82,8 +79,8 @@ impl MenuBuilder<'_> {
         }
     }
 
-    /// "Custom commands ▸": the custom commands meant for the context menu, grayed out where they do not apply to
-    /// the selection (or the folder); left out while there is none.
+    /// "Custom commands ▸": the custom commands meant for the context menu that apply to the selection (or the
+    /// folder); left out while there is none.
     fn custom_submenu(&mut self, group: u8) {
         let commands = &Shared::get(self.cx).settings.custom_commands;
         let entries: Vec<MenuEntry> = commands
@@ -169,7 +166,7 @@ impl Root {
         true
     }
 
-    /// Whether `cmd` can run now (context-dependent commands are disabled, not hidden).
+    /// Whether `cmd` can run now (menus leave it out, toolbars gray it out).
     pub(super) fn ops_command_enabled(&self, cmd: Cmd, cx: &gpui::App) -> bool {
         let Some(list) = self.active_list() else { return true };
         let list = list.read(cx);
@@ -205,9 +202,8 @@ impl Root {
 }
 
 impl MenuBuilder<'_> {
-    /// The menu of the selection, always in the same groups and order, so every entry keeps its place: open,
-    /// clipboard, organize, archive, marks, custom commands, properties. What cannot run on this selection is grayed
-    /// out, not left out.
+    /// The menu of the selection, always in the same groups and order: open, clipboard, organize, archive, marks,
+    /// custom commands, properties. What cannot run on this selection is left out when the menu opens.
     fn item_menu(&mut self, open_with: Option<MenuEntry>) {
         let Some(list) = self.root.active_list() else { return };
         let list = list.read(self.cx);
@@ -258,7 +254,7 @@ impl MenuBuilder<'_> {
         self.entry(3, Cmd::ExtractTo);
         self.entry(3, Cmd::CompressToZip);
         self.entry(3, Cmd::CompareFiles);
-        // In a compare view (left out elsewhere: all grayed).
+        // In a compare view (left out elsewhere: nothing in it can run).
         self.submenu(3, tr_mark!("cmd.select_duplicates"));
         // A folder can become an rsync pair's local folder.
         if self.root.selected_single_folder(self.cx).is_some() {
@@ -357,7 +353,7 @@ impl MenuBuilder<'_> {
         if self.root.shown_sync_pair(self.cx).is_some() {
             self.entry(3, Cmd::SyncNow);
         }
-        // Comparing with the other list: on / off, then what it offers (grayed while not comparing).
+        // Comparing with the other list: on / off, then what it offers (left out while not comparing).
         self.entry(4, Cmd::CompareLists);
         self.entry(4, Cmd::SelectDifferences);
         self.submenu(4, tr_mark!("cmd.compare_by"));

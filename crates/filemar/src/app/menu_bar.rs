@@ -219,7 +219,8 @@ impl Root {
         cx.notify();
     }
 
-    /// The entries of `menu`: its commands in table order, separators between groups, submenus.
+    /// The entries of `menu`: its commands in table order, separators between groups, submenus; what cannot run now
+    /// is left out (`menu::prune`).
     pub fn menu_entries(&self, menu: Menu, window: &Window, cx: &mut Context<Self>) -> Vec<MenuEntry> {
         let items: Vec<&Command> = COMMANDS.iter().filter(|c| c.shown() && c.menu == menu).collect();
         let mut out = Vec::with_capacity(items.len() + 8);
@@ -254,7 +255,7 @@ impl Root {
             i += 1;
         }
         out.extend(self.menu_extras(menu, cx));
-        out
+        crate::widgets::menu::prune(out)
     }
 
     /// A menu entry that runs `cmd`, with its shortcut, check mark and enabled state.

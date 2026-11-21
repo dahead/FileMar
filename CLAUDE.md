@@ -143,8 +143,10 @@ crate has its own). After adding ids: `cargo run -p filemar-i18n -- update`, the
   the UI thread, no per-item heap allocation in hot paths, sort/filter on index vectors, few passes over the data,
   batch and cache disk access.
 - **Order, not removal**: features are put in order, never removed without the user's approval. Every function is
-  reachable via menu bar, context menu (where it concerns an item or folder), shortcut and command palette;
-  unavailable items stay visible and grayed out.
+  reachable via menu bar, context menu (where it concerns an item or folder), shortcut and command palette; the
+  menu bar's menus and the context menus leave out what cannot run right now (`widgets::menu::prune` in
+  `Root::open_menu` and `menu_entries`, with `MenuEntry::note` for lines that only inform), while toolbars gray it
+  out.
 - UI/UX work follows the project skill `filemar-ui` (Explorer-like look, Chrome/Firefox-style tabs, functional
   animation only, Fluent 2 dialogs); the SessionStart hook loads it.
 
@@ -174,5 +176,3 @@ Each thing to remember is one sentence here, never a Claude memory file and neve
   `WM_ACTIVATE` setting up input methods), ~15 ms of DLL loading before `main` and WARP rendering.
 - The user decided against two further Windows startup ideas: showing the first window without activating it (and
   activating it after the first frame), and creating it maximized instead of placing it with `SetWindowPlacement`.
-- Todo for later: the main menu and the context menus hide unavailable entries instead of graying them out, because
-  the menus get too long (until then the Hard rule "unavailable items stay visible and grayed out" applies).

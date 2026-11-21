@@ -255,11 +255,9 @@ impl Root {
         let recent: Vec<String> =
             shared.session.recent_folders.menu(&current, MENU_FOLDERS, case).map(str::to_owned).collect();
         let weak = cx.weak_entity();
-        let mut entries =
-            vec![MenuEntry::item(filemar_core::i18n::t("common.recent_folders"), |_, _| {}).enabled(false)];
+        let mut entries = vec![MenuEntry::note(filemar_core::i18n::t("common.recent_folders"))];
         if recent.is_empty() {
-            entries
-                .push(MenuEntry::item(filemar_core::i18n::t("nav.no_other_folders_visited"), |_, _| {}).enabled(false));
+            entries.push(MenuEntry::note(filemar_core::i18n::t("nav.no_other_folders_visited")));
         }
         entries.push(MenuEntry::Separator);
         for path in recent {
