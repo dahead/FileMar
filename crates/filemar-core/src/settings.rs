@@ -18,6 +18,8 @@ pub enum ViewMode {
     LargeIcons,
     /// The 3D landscape (core `scape`).
     Landscape,
+    /// The items on one time lane (core `timeline`).
+    Timeline,
 }
 
 /// A column of the details view.
@@ -403,7 +405,7 @@ impl Settings {
             ViewMode::Tiles => self.icon_sizes.tiles,
             ViewMode::MediumIcons => self.icon_sizes.medium,
             ViewMode::LargeIcons => self.large_icon_size,
-            ViewMode::Landscape => 0,
+            ViewMode::Landscape | ViewMode::Timeline => 0,
         }
     }
 
@@ -416,7 +418,7 @@ impl Settings {
             ViewMode::Tiles => self.icon_sizes.tiles = size,
             ViewMode::MediumIcons => self.icon_sizes.medium = size,
             ViewMode::LargeIcons => self.large_icon_size = size,
-            ViewMode::Landscape => {}
+            ViewMode::Landscape | ViewMode::Timeline => {}
         }
     }
 

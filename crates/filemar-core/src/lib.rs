@@ -39,6 +39,7 @@ pub mod sidebar;
 pub mod store;
 pub mod tags;
 pub mod terminal;
+pub mod timeline;
 pub mod undo;
 pub mod update;
 pub mod virtual_folder;

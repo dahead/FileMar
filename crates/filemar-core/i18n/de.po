@@ -774,6 +774,12 @@ msgstr "Tag 9"
 msgid "cmd.tiles"
 msgstr "Kacheln"
 
+msgid "cmd.time_unit"
+msgstr "Zeiteinheit"
+
+msgid "cmd.timeline"
+msgstr "Zeitleiste"
+
 msgid "cmd.tools"
 msgstr "Extras"
 
@@ -3751,6 +3757,21 @@ msgstr "Neue Shell (Rechtsklick: auswählen)"
 
 msgid "terminal.no_shell_found"
 msgstr "Keine Shell gefunden."
+
+msgid "timeline.days"
+msgstr "Tage"
+
+msgid "timeline.hours"
+msgstr "Stunden"
+
+msgid "timeline.months"
+msgstr "Monate"
+
+msgid "timeline.more"
+msgstr "+{} weitere"
+
+msgid "timeline.years"
+msgstr "Jahre"
 
 msgid "toolbar.filter_folder"
 msgstr "Diesen Ordner nach Name, Größe, Datum und Typ filtern"

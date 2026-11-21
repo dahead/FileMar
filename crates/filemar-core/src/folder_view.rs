@@ -1,5 +1,5 @@
-//! How a folder looks, remembered per folder: view, zoom (the view's icon size), sort order, "Group by" and the
-//! details view's columns with their widths, kept together in one entry of [`Settings::folder_views`]. An entry
+//! How a folder looks, remembered per folder: view, zoom (the view's icon size), sort order, "Group by", the
+//! details view's columns with their widths and the timeline's time unit, kept together in one entry of [`Settings::folder_views`]. An entry
 //! holds only what differs from the defaults (the settings' global view, sort order, grouping, columns and widths),
 //! so a folder follows a changed default in everything it never set itself. With "Remember view per folder" off
 //! every folder shows the defaults and a change in any folder changes them; the entries stay for turning it on
@@ -9,6 +9,7 @@ use crate::listing::group::GroupBy;
 use crate::listing::sort::SortOrder;
 use crate::paths::PathCase;
 use crate::settings::{Column, Settings, ViewMode};
+use crate::timeline::TimeUnit;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -30,6 +31,9 @@ pub struct Look {
     pub columns: Vec<Column>,
     /// Column widths the user gave (column id -> points); others have their auto width.
     pub widths: BTreeMap<String, f32>,
+    /// The timeline's unit (`None`: the one fitting the folder's time span). Remembered per folder only, never a
+    /// default: another folder spans another time.
+    pub timeline_unit: Option<TimeUnit>,
 }
 
 /// A remembered folder's own values (`None` = the default).
@@ -48,6 +52,8 @@ pub struct FolderView {
     pub columns: Option<Vec<Column>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub widths: Option<BTreeMap<String, f32>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub timeline_unit: Option<TimeUnit>,
     /// When the entry was last changed, counted up per change: when the list is full, the lowest goes.
     pub used: u64,
 }
@@ -60,6 +66,7 @@ impl FolderView {
             && self.group_by.is_none()
             && self.columns.is_none()
             && self.widths.is_none()
+            && self.timeline_unit.is_none()
     }
 }
 
@@ -73,6 +80,7 @@ impl Settings {
             group_by: self.group_by,
             columns: self.columns.clone(),
             widths: self.column_widths.clone(),
+            timeline_unit: None,
         }
     }
 
@@ -88,6 +96,7 @@ impl Settings {
             group_by: own.group_by.unwrap_or(self.group_by),
             columns: own.columns.clone().unwrap_or_else(|| self.columns.clone()),
             widths: own.widths.clone().unwrap_or_else(|| self.column_widths.clone()),
+            timeline_unit: own.timeline_unit,
         }
     }
 
@@ -121,6 +130,7 @@ impl Settings {
             group_by: (look.group_by != self.group_by).then_some(look.group_by),
             columns: (look.columns != self.columns).then(|| look.columns.clone()),
             widths: (look.widths != self.column_widths).then(|| look.widths.clone()),
+            timeline_unit: look.timeline_unit,
             used: self.folder_views.values().map(|e| e.used).max().unwrap_or(0) + 1,
         };
         if entry.is_empty() {

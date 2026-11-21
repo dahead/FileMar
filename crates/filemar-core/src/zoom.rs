@@ -1,6 +1,6 @@
 //! Zoom (Ctrl+mouse wheel, Ctrl+Plus / Ctrl+Minus): makes the current view larger or smaller in steps of its own
 //! icon size (rows and cells grow with the icon). The view itself never changes. The landscape has no icons: zoom
-//! moves its camera instead. The navigation pane and the preview pane zoom by a factor of their own.
+//! moves its camera instead; the timeline scales its lane and cards smoothly. The navigation pane and the preview pane zoom by a factor of their own.
 
 use crate::settings::ViewMode;
 
@@ -20,7 +20,7 @@ pub fn sizes(view: ViewMode) -> &'static [u32] {
         ViewMode::Tiles => &TILE_SIZES,
         ViewMode::MediumIcons => &MEDIUM_SIZES,
         ViewMode::LargeIcons => &LARGE_SIZES,
-        ViewMode::Landscape => &[],
+        ViewMode::Landscape | ViewMode::Timeline => &[],
     }
 }
 

@@ -32,6 +32,10 @@ impl FileList {
             cx.stop_propagation();
             return;
         }
+        if self.is_timeline() && self.timeline_key_down(ks, cx) {
+            cx.stop_propagation();
+            return;
+        }
         let mods = ks.modifiers;
         let command = mods.control || mods.platform;
         let nav = match ks.key.as_str() {

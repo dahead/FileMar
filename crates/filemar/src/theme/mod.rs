@@ -5,6 +5,7 @@ pub mod metrics;
 pub mod mono;
 pub mod palettes;
 pub mod scape;
+pub mod timeline;
 
 use filemar_core::settings::Theme;
 use gpui::{Rgba, Window, WindowAppearance};

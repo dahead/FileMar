@@ -17,6 +17,8 @@ pub(super) struct LookState {
     pub zoom: u32,
     pub columns: Vec<Column>,
     pub widths: BTreeMap<String, f32>,
+    /// The timeline's unit (`None`: the fitting one).
+    pub timeline_unit: Option<filemar_core::timeline::TimeUnit>,
     /// The look last taken from the settings and the settings version it was taken at: a change in the settings
     /// applies only the parts that changed, so what the list keeps for itself (sorting by compare marks, walking
     /// through the landscape) stays.
@@ -42,6 +44,7 @@ impl FileList {
             group_by: self.group_by,
             columns: self.look.columns.clone(),
             widths: self.look.widths.clone(),
+            timeline_unit: self.look.timeline_unit,
         }
     }
 
@@ -54,6 +57,7 @@ impl FileList {
             let look = super::compare_view::preset();
             (self.mode, self.sort, self.group_by) = (look.view, look.sort, look.group_by);
             (self.look.zoom, self.look.columns, self.look.widths) = (look.zoom, look.columns, look.widths);
+            self.look.timeline_unit = look.timeline_unit;
             self.look.resolved = None;
             return;
         }
@@ -67,6 +71,7 @@ impl FileList {
         self.look.zoom = look.zoom;
         self.look.columns.clone_from(&look.columns);
         self.look.widths.clone_from(&look.widths);
+        self.look.timeline_unit = look.timeline_unit;
         self.look.resolved = Some((look, shared.settings_version));
     }
 
@@ -109,6 +114,9 @@ impl FileList {
         }
         if look.widths != before.widths {
             self.look.widths = look.widths;
+        }
+        if look.timeline_unit != before.timeline_unit {
+            self.look.timeline_unit = look.timeline_unit;
         }
         cx.notify();
     }
@@ -164,10 +172,13 @@ impl FileList {
     }
 
     /// One zoom step of the current view (`true` = larger icons and rows), remembered for the folder. In the
-    /// landscape the camera moves forward or back instead.
+    /// landscape the camera moves forward or back instead; the timeline scales its lane and cards.
     pub fn zoom(&mut self, larger: bool, cx: &mut Context<Self>) {
         if self.is_landscape() {
             return self.scape_zoom(larger, cx);
+        }
+        if self.is_timeline() {
+            return self.timeline_zoom(larger, cx);
         }
         let mode = self.mode;
         let Some(size) = filemar_core::zoom::step(mode, self.look.zoom, larger) else { return };

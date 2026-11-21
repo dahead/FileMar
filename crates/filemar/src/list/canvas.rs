@@ -62,8 +62,10 @@ impl FileList {
         self.sync_cut(cx);
         self.sync_unreachable(cx);
         self.sync_groups();
-        if self.mode == ViewMode::Landscape {
-            return self.paint_landscape(bounds, hitbox, window, cx);
+        match self.mode {
+            ViewMode::Landscape => return self.paint_landscape(bounds, hitbox, window, cx),
+            ViewMode::Timeline => return self.paint_timeline(bounds, hitbox, window, cx),
+            _ => {}
         }
         let (icon, thumbnails_on, sort_key) =
             (self.icon_size(), Shared::get(cx).settings.show_thumbnails, self.sort.key);
@@ -91,7 +93,7 @@ impl FileList {
             }
             ViewMode::List => Layout::list(area.size(), icon),
             ViewMode::Tiles => Layout::tiles(area.size(), icon),
-            ViewMode::MediumIcons | ViewMode::LargeIcons | ViewMode::Landscape => {
+            ViewMode::MediumIcons | ViewMode::LargeIcons | ViewMode::Landscape | ViewMode::Timeline => {
                 Layout::grid(icon_cell(icon), area.size())
             }
         };
@@ -186,7 +188,7 @@ impl FileList {
         });
     }
 
-    fn empty_message(&self, painter: &mut Painter, clip: Rect) {
+    pub(super) fn empty_message(&self, painter: &mut Painter, clip: Rect) {
         if !self.view.is_empty() || self.is_loading() {
             return;
         }

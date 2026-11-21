@@ -162,6 +162,11 @@ impl DateFormat {
         }
     }
 
+    /// The name of month `m0` (0 = January) in the language.
+    pub fn month_name(&self, m0: usize) -> &'static str {
+        self.months[m0 % 12]
+    }
+
     /// The date alone (no time), for file names: "2026-11-06", "06.11.2026", "6. November 2026". Relative dates
     /// use the short form; custom patterns are used as they are. Characters not allowed in file names on any
     /// platform (`/ \ :`) become `-`.

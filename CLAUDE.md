@@ -73,7 +73,7 @@ Crates under `crates/`:
   filtering work on index vectors (`listing::sort`, `listing::filter`). `FileItem::name_key` is a precomputed
   natural-sort prefix key that must agree with `natural_cmp`. Also holds the models of compare, archives, search,
   rename, tags, cloud/rsync, remote paths, the job queue rules, undo, the terminal emulator, the 3D landscape
-  (`scape`), settings/session stores and i18n. No migration code for any file format.
+  (`scape`), the time lane (`timeline`), settings/session stores and i18n. No migration code for any file format.
 - `filemar-i18n` (no dependencies): gettext `.po` parsing, plural rules, the message id extractor and the
   `filemar-i18n` tool. Core's `build.rs` uses it to check and embed `crates/filemar-core/i18n/*.po`.
 - `filemar-platform`: the `Platform` trait (`filemar_platform::current()`). `src/windows/` and `src/linux/` are the
@@ -97,8 +97,8 @@ Crates under `crates/`:
     UI function is a command there. Read shortcuts through `keymap.rs` (user overrides), never
     `Command::default_shortcut`. Settings store shortcuts in GPUI notation (`"ctrl-shift-t"`).
   - `list/` – `FileList`, one entity per tab painted on one canvas (loader, navigation + folder cache, selection,
-    `layout.rs` geometry, rename, drag, `look.rs` per-folder view via core `folder_view`, `scape/` 3D view). It
-    emits `ListEvent`s that `Root` subscribes to.
+    `layout.rs` geometry, rename, drag, `look.rs` per-folder view via core `folder_view`, `scape/` 3D view,
+    `timeline/` time lane). It emits `ListEvent`s that `Root` subscribes to.
   - `tabs/` tabs, groups and split pairs with the animated tab bar; `windows/` open windows and session saving;
     `runner/` single instance, tray, peers (other filemar processes), exit/restart; `ops/` background file
     operations, conflicts, undo and the per-drive job queue; `jobs/` the jobs tab (`::Jobs`); `terminal/` embedded
@@ -192,10 +192,5 @@ Each thing to remember is one sentence here, never a Claude memory file and neve
 - Todo: files that belong together are shown as one stack entry with a count that unfolds into its files, such as the
   same stem with different extensions (`photo.raw`, `photo.jpg`, `photo.xmp`, a video with its subtitles) and
   versions of one name (`report_v1`, `report_final`, `report_final2`, the newest in front).
-- Todo: a new `ViewMode::Timeline` shows the items on one horizontal time lane (oldest left, newest right, the time
-  of the sorted date column or else the modified time) as image cards with thumbnails (images, videos, PDFs), document
-  cards with a large type icon, the name and an extension badge, and folder cards with their count and a small mosaic,
-  merges cards that do not fit next to each other into stacks (mosaic, count, fanned out on hover, zoomed into on
-  click), selects every item of a dragged range or a clicked axis label, offers in a switch at the top left only the
-  units that fit the folder's time span (years, months, days, hours; remembered per folder, also as commands), and
-  scales its cards smoothly with Ctrl+wheel around the pointer.
+- The timeline view (`ViewMode::Timeline`, core `timeline`, `list/timeline/`) is built from its former todo and still
+  awaits the user's first test on real hardware.

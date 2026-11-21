@@ -774,6 +774,12 @@ msgstr ""
 msgid "cmd.tiles"
 msgstr ""
 
+msgid "cmd.time_unit"
+msgstr ""
+
+msgid "cmd.timeline"
+msgstr ""
+
 msgid "cmd.tools"
 msgstr ""
 
@@ -3750,6 +3756,21 @@ msgid "terminal.new_shell_right_click"
 msgstr ""
 
 msgid "terminal.no_shell_found"
+msgstr ""
+
+msgid "timeline.days"
+msgstr ""
+
+msgid "timeline.hours"
+msgstr ""
+
+msgid "timeline.months"
+msgstr ""
+
+msgid "timeline.more"
+msgstr ""
+
+msgid "timeline.years"
 msgstr ""
 
 msgid "toolbar.filter_folder"

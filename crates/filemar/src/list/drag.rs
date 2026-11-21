@@ -88,7 +88,13 @@ impl FileList {
         self.drag_scroll(p);
         let content = p - self.origin;
         // The landscape's layout is a stand-in grid: its blocks are found in the 3D scene.
-        let row = if self.is_landscape() { self.scape_row_at(p) } else { self.layout.hit(content, self.view.len()) };
+        let row = if self.is_landscape() {
+            self.scape_row_at(p)
+        } else if self.is_timeline() {
+            self.timeline_row_at(p)
+        } else {
+            self.layout.hit(content, self.view.len())
+        };
         if let Some(row) = row {
             let item = self.view[row] as usize;
             if self.listing.item(item).is_dir() {

@@ -177,8 +177,10 @@ impl FileList {
     pub(super) fn rename_rect(&self) -> Option<Rect> {
         let r = self.rename.as_ref()?;
         let row = row_of(&self.view, r.item)?;
-        if self.mode == ViewMode::Landscape {
-            return self.scape_rename_rect(r.item, m::LIST_ROW_HEIGHT - 4.0);
+        match self.mode {
+            ViewMode::Landscape => return self.scape_rename_rect(r.item, m::LIST_ROW_HEIGHT - 4.0),
+            ViewMode::Timeline => return self.timeline_rename_rect(r.item, m::LIST_ROW_HEIGHT - 4.0),
+            _ => {}
         }
         let item = self.layout.item_rect(row).translate(self.origin);
         let icon = self.icon_size();
@@ -199,7 +201,7 @@ impl FileList {
                 let top = (cy - h * 1.5).max(item.top() + 4.0);
                 Rect::from_min_max(v2(left, top), v2(item.right() - 4.0, top + h))
             }
-            ViewMode::MediumIcons | ViewMode::LargeIcons | ViewMode::Landscape => {
+            ViewMode::MediumIcons | ViewMode::LargeIcons | ViewMode::Landscape | ViewMode::Timeline => {
                 let top = item.top() + 6.0 + icon + 2.0;
                 Rect::from_min_max(v2(item.left() + 2.0, top), v2(item.right() - 2.0, top + h))
             }
