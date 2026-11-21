@@ -189,3 +189,10 @@ Each thing to remember is one sentence here, never a Claude memory file and neve
 - Todo: files that belong together are shown as one stack entry with a count that unfolds into its files, such as the
   same stem with different extensions (`photo.raw`, `photo.jpg`, `photo.xmp`, a video with its subtitles) and
   versions of one name (`report_v1`, `report_final`, `report_final2`, the newest in front).
+- Todo: a new `ViewMode::Timeline` shows the items on one horizontal time lane (oldest left, newest right, the time
+  of the sorted date column or else the modified time) as image cards with thumbnails (images, videos, PDFs), document
+  cards with a large type icon, the name and an extension badge, and folder cards with their count and a small mosaic,
+  merges cards that do not fit next to each other into stacks (mosaic, count, fanned out on hover, zoomed into on
+  click), selects every item of a dragged range or a clicked axis label, offers in a switch at the top left only the
+  units that fit the folder's time span (years, months, days, hours; remembered per folder, also as commands), and
+  scales its cards smoothly with Ctrl+wheel around the pointer.
