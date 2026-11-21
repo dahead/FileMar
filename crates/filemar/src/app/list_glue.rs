@@ -88,6 +88,7 @@ impl Root {
                 }
             }
             Cmd::ShowThumbnails => toggle(cx, |s| &mut s.show_thumbnails),
+            Cmd::TimelineVertical => toggle(cx, |s| &mut s.timeline_vertical),
             Cmd::CompareIgnoreHour => toggle(cx, |s| &mut s.compare.ignore_hour),
             Cmd::CompareSubfolders => toggle(cx, |s| &mut s.compare.subfolders),
             Cmd::CompareNavigateTogether => toggle(cx, |s| &mut s.compare_navigate_together),
@@ -203,6 +204,7 @@ impl Root {
             Cmd::OpenFileLocation => l.can_open_location(),
             Cmd::OpenLinkTarget => l.selected_link(),
             Cmd::TimeUnit(unit) => l.timeline_units().contains(&unit),
+            Cmd::TimelineVertical => l.timeline_unit().is_some(),
             Cmd::AddToFavorites | Cmd::RemoveFromFavorites => {
                 let (selected, favorites) = self.selected_favorites(cx);
                 if cmd == Cmd::AddToFavorites { selected > favorites && !ro } else { favorites > 0 }
@@ -217,6 +219,7 @@ impl Root {
         match cmd {
             Cmd::HiddenItems => Some(s.show_hidden),
             Cmd::ShowThumbnails => Some(s.show_thumbnails),
+            Cmd::TimelineVertical => Some(s.timeline_vertical),
             Cmd::SortBy(key) => Some(self.active_sort(cx).key == key),
             Cmd::SortDescending(descending) => Some(self.active_sort(cx).descending == descending),
             Cmd::View(mode) => self.active_list().map(|l| l.read(cx).mode() == mode),

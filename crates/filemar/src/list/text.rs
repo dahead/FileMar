@@ -92,6 +92,14 @@ impl<'a> Painter<'a> {
         self.window.paint_quad(q);
     }
 
+    /// `r` filled with a linear gradient from `from` to `to` in direction `angle` (degrees, 0 up, 90 right, 180
+    /// down, 270 left).
+    pub fn gradient(&mut self, r: Rect, angle: f32, from: Rgba, to: Rgba) {
+        let fill = gpui::linear_gradient(angle, gpui::linear_color_stop(from, 0.0), gpui::linear_color_stop(to, 1.0));
+        let q = quad(r.bounds(), px(0.0), fill, px(0.0), gpui::transparent_black(), BorderStyle::Solid);
+        self.window.paint_quad(q);
+    }
+
     /// A border of `width` inside `r`.
     pub fn stroke(&mut self, r: Rect, radius: f32, width: f32, color: Rgba) {
         let q = quad(r.bounds(), px(radius), gpui::transparent_black(), px(width), color, BorderStyle::Solid);

@@ -780,6 +780,9 @@ msgstr ""
 msgid "cmd.timeline"
 msgstr ""
 
+msgid "cmd.timeline_vertical"
+msgstr ""
+
 msgid "cmd.tools"
 msgstr ""
 
@@ -3765,9 +3768,6 @@ msgid "timeline.hours"
 msgstr ""
 
 msgid "timeline.months"
-msgstr ""
-
-msgid "timeline.more"
 msgstr ""
 
 msgid "timeline.years"

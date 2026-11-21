@@ -157,6 +157,9 @@ impl FileList {
         if let Some(item) = self.sel.cursor {
             self.scroll.to_item = Some(item);
         }
+        if mode == ViewMode::Timeline {
+            self.timeline_entered();
+        }
         cx.notify();
     }
 

@@ -44,7 +44,11 @@ impl Render for FileList {
         let mut root = self.drag_and_drop(root, cx);
         let origin = self.area_origin();
         if let Some((rect, item)) = self.pointer.tip {
-            let name = SharedString::from(self.display_name(item as usize).to_owned());
+            let name = if self.is_timeline() {
+                SharedString::from(self.timeline_tip_text(item))
+            } else {
+                SharedString::from(self.display_name(item as usize).to_owned())
+            };
             root = root.child(overlay(rect, origin).id(("name_tip", item as usize)).tooltip(Tooltip::text(name)));
         }
         if let Some(rect) = self.rename_rect()

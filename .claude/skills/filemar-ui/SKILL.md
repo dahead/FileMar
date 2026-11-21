@@ -87,6 +87,9 @@ Humans are lazy, impatient and creatures of habit. Design for that.
 
 filemar has no decorative animation. Motion exists only to explain a change of position or size:
 tab drag & drop, tab/group reordering, group collapse/expand, moving items, progress bars.
+The one exception is the timeline view: its transitions (time travel when a folder, unit or the view comes in,
+hover glow, reflection ripple) may be decorative, but they never run while idle and are left out with reduced
+motion.
 
 - Durations: ~100–150 ms for small moves, ~150–250 ms for collapse/expand; ease-out (decelerate) for things arriving.
 - Animations are **time-based**, never frame-based, and are interruptible: a new target retargets from the current

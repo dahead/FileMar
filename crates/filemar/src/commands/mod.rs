@@ -104,6 +104,8 @@ pub enum Cmd {
     Zoom(bool),
     /// The timeline's unit (only units fitting the shown items' time span can run).
     TimeUnit(filemar_core::timeline::TimeUnit),
+    /// The timeline runs from top to bottom (else from left to right).
+    TimelineVertical,
     HiddenItems,
     ShowThumbnails,
     SplitView,

@@ -1,13 +1,12 @@
 //! The timeline's folder scan on a worker (core `scape::scan`, one level deep): each shown subfolder's count of
-//! entries and its largest files, from which a folder card picks the pictures of its mosaic. Started once the shown
-//! folder is read (again after a refresh), cancelled when the list moves on. Search results, server folders,
-//! archives and virtual folders are not scanned.
+//! entries, which makes its segment taller. Started once the shown folder is read (again after a refresh),
+//! cancelled when the list moves on. Search results, server folders, archives and virtual folders are not scanned.
 
 use super::super::FileList;
 use super::super::receive::Async;
 use crate::theme::timeline as tm;
 use filemar_core::control::Control;
-use filemar_core::scape::scan::{Limits, Tree, scan};
+use filemar_core::scape::scan::{Limits, NodeKind, Tree, scan};
 use std::sync::Arc;
 
 /// A running or finished scan: the load generation it is for.
@@ -28,8 +27,10 @@ impl FileList {
             old.cancel();
         }
         self.timeline.scan.generation = Some(generation);
-        self.timeline.folders = None;
-        self.timeline.folder_nodes.clear();
+        if self.timeline.folders.take().is_some() {
+            self.timeline.folder_nodes.clear();
+            self.timeline.scans += 1;
+        }
         if self.search.is_some() || !self.has_local_items() {
             return;
         }
@@ -49,9 +50,9 @@ impl FileList {
         self.timeline.scan.job = Some(control.clone());
         let limits = Limits {
             levels: 1,
-            files_per_dir: tm::SCAN_FILES,
+            files_per_dir: 0,
             dirs_per_dir: 0,
-            max_nodes: (items.len() as u32 + 1) * (tm::SCAN_FILES + 1),
+            max_nodes: items.len() as u32 + 1,
             show_hidden: self.show_hidden,
         };
         let (send, reader, root) = (self.sender(), self.platform.dir_reader(), self.folder.clone());
@@ -71,18 +72,13 @@ impl FileList {
         self.timeline.scan.job = None;
         self.timeline.folder_nodes = items.into_iter().enumerate().map(|(node, item)| (item, node as u32)).collect();
         self.timeline.folders = Some(tree);
-    }
-
-    /// The scanned contents of folder `item` and its node in them.
-    pub(super) fn timeline_folder(&self, item: u32) -> Option<(&Tree, u32)> {
-        let node = *self.timeline.folder_nodes.get(&item)?;
-        Some((self.timeline.folders.as_deref()?, node))
+        self.timeline.scans += 1;
     }
 
     /// The count of entries of folder `item`, once its scan read it.
     pub(super) fn timeline_folder_count(&self, item: u32) -> Option<u32> {
-        let (tree, node) = self.timeline_folder(item)?;
-        let n = &tree.nodes[node as usize];
-        (n.kind == filemar_core::scape::scan::NodeKind::Folder { read: true }).then_some(n.entries)
+        let node = *self.timeline.folder_nodes.get(&item)?;
+        let n = &self.timeline.folders.as_deref()?.nodes[node as usize];
+        (n.kind == NodeKind::Folder { read: true }).then_some(n.entries)
     }
 }

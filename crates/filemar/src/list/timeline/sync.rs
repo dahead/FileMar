@@ -1,0 +1,198 @@
+//! The timeline before each frame: the items' times and classes when they changed, the towers when the items or
+//! the unit changed, the weights when a folder scan arrived, the pitch of a running zoom, the setup of a new
+//! folder or unit (with its time travel), the places of the towers and the cursor item followed into view.
+
+use super::super::FileList;
+use super::super::geom::v2;
+use super::super::layout::Layout;
+use super::Frame;
+use crate::theme::timeline as tm;
+use filemar_core::listing::sort::SortKey;
+use filemar_core::scape::class::FileClass;
+use filemar_core::timeline;
+use gpui::Context;
+
+impl FileList {
+    /// The time the timeline shows for `item`: the sorted date column's, else the modified time (also where the
+    /// file system records no creation time).
+    pub(super) fn timeline_time(&self, item: usize) -> i64 {
+        let it = self.listing.item(item);
+        let t = match self.sort.key {
+            SortKey::Created => it.created,
+            SortKey::Accessed => self.listing.accessed(item),
+            SortKey::Changed => self.listing.changed(item),
+            _ => it.modified,
+        };
+        if t > 0 { t } else { it.modified }
+    }
+
+    /// The class rank of `item`: folders at the bottom, then the file classes.
+    fn timeline_class(&self, item: usize) -> u8 {
+        if self.listing.item(item).is_dir() {
+            return tm::FOLDER_RANK;
+        }
+        let class = FileClass::of(self.listing.ext(item));
+        FileClass::ALL.iter().position(|&c| c == class).map_or(FileClass::ALL.len() as u8, |i| i as u8 + 1)
+    }
+
+    /// The weight of the item in row `row`: a file one unit, a folder more the more entries it has.
+    fn timeline_weight(&self, row: u32) -> (f32, bool) {
+        let item = self.view[row as usize];
+        if !self.listing.item(item as usize).is_dir() {
+            return (1.0, false);
+        }
+        let Some(n) = self.timeline_folder_count(item) else { return (1.0, false) };
+        let units = 1.0 + n as f32 / tm::FOLDER_ENTRIES_PER_UNIT;
+        (units.min(tm::FOLDER_CAP), units > tm::FOLDER_CAP)
+    }
+
+    /// Brings the skyline up to date before a frame (`frame` holds the geometry of this paint without the scroll
+    /// and the height scale). Returns whether something keeps moving (another frame is needed).
+    pub(super) fn timeline_sync(&mut self, mut frame: Frame, cx: &mut Context<Self>) -> bool {
+        // The orientation decides which offset is the one along the axis; a turned view keeps its place.
+        let turned = self.timeline.frame.vertical != frame.vertical && self.timeline.scaled_for.is_some();
+        let offset = self.timeline_offset();
+        self.timeline.frame = Frame { zero: self.timeline.frame.zero, unit: self.timeline.frame.unit, ..frame };
+        if turned {
+            self.scroll.offset = v2(0.0, 0.0);
+            self.set_timeline_offset(offset);
+        }
+        self.timeline_scan();
+        let source = match self.sort.key {
+            k @ (SortKey::Created | SortKey::Accessed | SortKey::Changed) => k,
+            _ => SortKey::Modified,
+        };
+        let key = (self.view_version, self.load_generation, self.content_version, source);
+        if self.timeline.items_built != Some(key) {
+            self.timeline.items_built = Some(key);
+            let mut times = std::mem::take(&mut self.timeline.times);
+            let mut classes = std::mem::take(&mut self.timeline.classes);
+            times.clear();
+            times.extend(self.view.iter().map(|&i| self.timeline_time(i as usize)));
+            classes.clear();
+            classes.extend(self.view.iter().map(|&i| self.timeline_class(i as usize)));
+            let tl = &mut self.timeline;
+            tl.span = (times.iter().copied().min().unwrap_or(0), times.iter().copied().max().unwrap_or(0));
+            tl.fitting = timeline::fitting(tl.span.0, tl.span.1);
+            tl.automatic = timeline::automatic(tl.span.0, tl.span.1);
+            (tl.times, tl.classes) = (times, classes);
+            tl.built_unit = None;
+        }
+        // The folder's own unit where it fits the items (no calendar math per frame).
+        let tl = &self.timeline;
+        let unit = self.look.timeline_unit.filter(|u| tl.fitting.contains(u)).unwrap_or(tl.automatic);
+        self.timeline.unit = unit;
+        if self.timeline.built_unit != Some(unit) {
+            let tl = &mut self.timeline;
+            tl.built_unit = Some(unit);
+            tl.sky.build(&tl.times, &tl.classes, unit);
+            tl.by_pos.clear();
+            tl.by_pos.extend(tl.sky.order.iter().map(|&row| self.view[row as usize]));
+            tl.weighed = None;
+            tl.placed += 1;
+            tl.hovered = None;
+        }
+        if self.timeline.weighed != Some(self.timeline.scans) {
+            self.timeline.weighed = Some(self.timeline.scans);
+            let mut sky = std::mem::take(&mut self.timeline.sky);
+            sky.weigh(|row| self.timeline_weight(row));
+            self.timeline.sky = sky;
+        }
+        let travel = self.timeline_setup(unit).or_else(|| self.timeline_pending_travel()).or(turned.then_some(false));
+        let moving = self.timeline_step();
+        let tl = &mut self.timeline;
+        tl.sky.place(tl.pitch, tl.pitch * tm::JUMP_SHARE);
+        frame.unit = (frame.sky / tl.sky.reference.max(1.0)).min(tm::UNIT_MAX);
+        let landing = tl.pending_anchor.map(|(_, at)| at);
+        if let Some((t, at)) = tl.pending_anchor.take()
+            && let Some(i) = tl.sky.tower_near_time(t)
+        {
+            // The new unit lands with the anchor's tower where the anchor was.
+            let u = tl.sky.towers[i].u + tl.bar() / 2.0;
+            let offset = frame.start() + tm::LANE_PAD + u - at;
+            self.set_timeline_offset(offset);
+        }
+        let content = self.timeline.sky.length() + 2.0 * tm::LANE_PAD;
+        let area = frame.area;
+        let size = if frame.vertical { v2(area.width(), content) } else { v2(content, area.height()) };
+        self.scroll.update(size, area.size());
+        self.timeline.frame = Frame { zero: frame.start() + tm::LANE_PAD - self.timeline_offset(), ..frame };
+        self.timeline_follow();
+        if let Some(new_folder) = travel {
+            self.timeline_travel(new_folder, landing, cx);
+        }
+        self.layout = Layout::Grid { cell: v2(1.0, 1.0), cols: 1 };
+        self.scroll.to_item = None;
+        moving
+    }
+
+    /// Sets the view up for a new folder (or the view coming in) or a new unit. Returns the time travel to start:
+    /// `Some(true)` for a new folder (with the lightning), `Some(false)` for a new unit.
+    fn timeline_setup(&mut self, unit: timeline::TimeUnit) -> Option<bool> {
+        match &self.timeline.scaled_for {
+            Some((folder, u)) if *folder == self.folder && *u == unit => None,
+            Some((folder, _)) if *folder == self.folder && self.is_loading() => {
+                // The unit that fits changes while the items stream in: nothing to travel to.
+                self.timeline.scaled_for = Some((self.folder.clone(), unit));
+                None
+            }
+            Some((folder, _)) if *folder == self.folder => {
+                let tl = &mut self.timeline;
+                tl.scaled_for = Some((self.folder.clone(), unit));
+                tl.zoom = None;
+                tl.pitch = tm::PITCH;
+                Some(false)
+            }
+            _ => {
+                let tl = &mut self.timeline;
+                tl.scaled_for = Some((self.folder.clone(), unit));
+                tl.zoom = None;
+                tl.pitch = tm::PITCH;
+                tl.pending_anchor = None;
+                tl.followed = None;
+                // A new folder opens at its newest items unless an item is to be shown.
+                if self.sel.cursor.is_none() {
+                    self.set_timeline_offset(f32::MAX);
+                }
+                Some(true)
+            }
+        }
+    }
+
+    /// Moves a running zoom on: the pitch, and the offset that keeps its anchor in place.
+    fn timeline_step(&mut self) -> bool {
+        let Some(z) = self.timeline.zoom else { return false };
+        let (pitch, done) = z.at(crate::anim::now());
+        self.timeline.pitch = pitch;
+        if done {
+            self.timeline.zoom = None;
+        }
+        let start = self.timeline.frame.start();
+        self.set_timeline_offset(start + tm::LANE_PAD + z.anchor * pitch - z.at);
+        !done
+    }
+
+    /// Scrolls the cursor item's tower into view when the cursor moved (keys, a selection made elsewhere).
+    fn timeline_follow(&mut self) {
+        if self.sel.cursor == self.timeline.followed {
+            return;
+        }
+        self.timeline.followed = self.sel.cursor;
+        let Some(pos) = self.sel.cursor.and_then(|item| self.timeline_pos_of(item)) else { return };
+        let Some(i) = self.timeline.sky.tower_of(pos) else { return };
+        let tl = &self.timeline;
+        let u = tl.sky.towers[i].u;
+        let view = tl.frame.length() - 2.0 * tm::LANE_PAD;
+        let offset = self.timeline_offset();
+        let to = if u < offset {
+            u
+        } else if u + tl.bar() > offset + view {
+            u + tl.bar() - view
+        } else {
+            return;
+        };
+        self.set_timeline_offset(to);
+        let f = &mut self.timeline.frame;
+        f.zero = f.start() + tm::LANE_PAD - to;
+    }
+}

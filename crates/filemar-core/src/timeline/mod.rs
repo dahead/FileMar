@@ -1,15 +1,14 @@
-//! The timeline view (`ViewMode::Timeline`), UI-free: the shown items stand on one horizontal time lane, oldest
-//! left, newest right. [`TimeUnit`] is the lane's unit (years, months, days, hours), offered only where it fits the
-//! folder's time span; [`calendar`] finds the local calendar boundaries of a unit; [`lane`] places the cards on the
-//! lane and merges those that do not fit next to each other into stacks.
+//! The timeline view (`ViewMode::Timeline`), UI-free: the shown items as a skyline along one time axis, oldest
+//! first. [`TimeUnit`] is the unit of a tower (years, months, days, hours), offered only where it fits the folder's
+//! time span; [`calendar`] finds the local calendar boundaries of a unit; [`skyline`] builds the towers.
 
 pub mod calendar;
-pub mod lane;
+pub mod skyline;
 
 use crate::tr_mark;
 use serde::{Deserialize, Serialize};
 
-/// The unit of the time lane: its labels, and the scale it starts with.
+/// The unit of time one tower of the skyline holds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum TimeUnit {
     Years,
@@ -20,8 +19,8 @@ pub enum TimeUnit {
 
 /// A unit fits a time span when the span covers at least two and at most this many of its units.
 pub const MAX_UNITS: usize = 1000;
-/// The automatic unit is the fitting one whose count of units lies nearest to this.
-const PREFERRED_UNITS: f64 = 12.0;
+/// The automatic unit is the fitting one whose count of units lies nearest to this (a skyline of a few dozen towers).
+const PREFERRED_UNITS: f64 = 30.0;
 
 impl TimeUnit {
     /// Coarsest first.
@@ -37,7 +36,7 @@ impl TimeUnit {
         }
     }
 
-    /// The average length of one unit in seconds (the scale of the lane; boundaries come from [`calendar`]).
+    /// The average length of one unit in seconds (boundaries come from [`calendar`]).
     pub fn seconds(self) -> f64 {
         match self {
             TimeUnit::Years => 365.2425 * 86_400.0,
@@ -79,19 +78,11 @@ pub fn fitting(first: i64, last: i64) -> Vec<TimeUnit> {
 }
 
 /// The unit shown for the span when the folder has none of its own: the fitting unit whose count of units is
-/// nearest to a dozen (on a logarithmic scale).
+/// nearest to a few dozen (on a logarithmic scale).
 pub fn automatic(first: i64, last: i64) -> TimeUnit {
     let score = |u: TimeUnit| {
         let n = calendar::count(first, last, u, MAX_UNITS + 1).max(1) as f64;
         (n.ln() - PREFERRED_UNITS.ln()).abs()
     };
     fitting(first, last).into_iter().min_by(|a, b| score(*a).total_cmp(&score(*b))).unwrap_or(TimeUnit::Hours)
-}
-
-/// `unit` if it fits the span, else the automatic unit.
-pub fn resolve(unit: Option<TimeUnit>, first: i64, last: i64) -> TimeUnit {
-    match unit {
-        Some(u) if fitting(first, last).contains(&u) => u,
-        _ => automatic(first, last),
-    }
 }

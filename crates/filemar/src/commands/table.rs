@@ -154,6 +154,7 @@ pub static COMMANDS: &[Command] = &[
     sub(Cmd::TimeUnit(TimeUnit::Months), View, 3, tr_mark!("cmd.time_unit"), tr_mark!("timeline.months"), true),
     sub(Cmd::TimeUnit(TimeUnit::Days), View, 3, tr_mark!("cmd.time_unit"), tr_mark!("timeline.days"), true),
     sub(Cmd::TimeUnit(TimeUnit::Hours), View, 3, tr_mark!("cmd.time_unit"), tr_mark!("timeline.hours"), true),
+    c(Cmd::TimelineVertical, View, 3, tr_mark!("cmd.timeline_vertical"), None, true),
     sub(Cmd::SortBy(SortKey::Name), View, 4, tr_mark!("common.sort_by"), tr_mark!("common.name"), true),
     sub(Cmd::SortBy(SortKey::Modified), View, 4, tr_mark!("common.sort_by"), tr_mark!("common.date_modified"), true),
     sub(Cmd::SortBy(SortKey::Type), View, 4, tr_mark!("common.sort_by"), tr_mark!("common.type"), true),

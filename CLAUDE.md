@@ -73,7 +73,8 @@ Crates under `crates/`:
   filtering work on index vectors (`listing::sort`, `listing::filter`). `FileItem::name_key` is a precomputed
   natural-sort prefix key that must agree with `natural_cmp`. Also holds the models of compare, archives, search,
   rename, tags, cloud/rsync, remote paths, the job queue rules, undo, the terminal emulator, the 3D landscape
-  (`scape`), the time lane (`timeline`), settings/session stores and i18n. No migration code for any file format.
+  (`scape`), the timeline's skyline (`timeline`), settings/session stores and i18n. No migration code for any file
+  format.
 - `filemar-i18n` (no dependencies): gettext `.po` parsing, plural rules, the message id extractor and the
   `filemar-i18n` tool. Core's `build.rs` uses it to check and embed `crates/filemar-core/i18n/*.po`.
 - `filemar-platform`: the `Platform` trait (`filemar_platform::current()`). `src/windows/` and `src/linux/` are the
@@ -98,7 +99,7 @@ Crates under `crates/`:
     `Command::default_shortcut`. Settings store shortcuts in GPUI notation (`"ctrl-shift-t"`).
   - `list/` – `FileList`, one entity per tab painted on one canvas (loader, navigation + folder cache, selection,
     `layout.rs` geometry, rename, drag, `look.rs` per-folder view via core `folder_view`, `scape/` 3D view,
-    `timeline/` time lane). It emits `ListEvent`s that `Root` subscribes to.
+    `timeline/` skyline view). It emits `ListEvent`s that `Root` subscribes to.
   - `tabs/` tabs, groups and split pairs with the animated tab bar; `windows/` open windows and session saving;
     `runner/` single instance, tray, peers (other filemar processes), exit/restart; `ops/` background file
     operations, conflicts, undo and the per-drive job queue; `jobs/` the jobs tab (`::Jobs`); `terminal/` embedded
@@ -192,8 +193,14 @@ Each thing to remember is one sentence here, never a Claude memory file and neve
 - Todo: files that belong together are shown as one stack entry with a count that unfolds into its files, such as the
   same stem with different extensions (`photo.raw`, `photo.jpg`, `photo.xmp`, a video with its subtitles) and
   versions of one name (`report_v1`, `report_final`, `report_final2`, the newest in front).
-- The timeline view (`ViewMode::Timeline`, core `timeline`, `list/timeline/`) is built from its former todo and still
-  awaits the user's first test on real hardware.
+- The timeline view (`ViewMode::Timeline`, core `timeline::skyline`, `list/timeline/`) is a skyline under a clear
+  starry sky (no fog) mirrored in water, horizontal or vertical, one tower per date with items and no gaps, one muted
+  segment per item tinted by class, folders taller by their entry count with two slanted lines when cut, a tooltip
+  per segment and a double click into the folder's own timeline, and it still awaits the user's first test on real
+  hardware.
+- The timeline is the one exception to functional-only animation: its transitions (time travel with flash, light
+  streaks, lightning and towers growing from the horizon; hover glow and reflection ripple) may be decorative, but
+  never run while idle and are left out with reduced motion.
 - The user wants no fan, cover-flow or other Apple-style stack look in the timeline.
 - The user rejected the continuous zoomable timeline axis (per-region clusters, gap markers, overview strip, commit
   c0d1d37) as ugly, so it was reverted to the first time lane version.

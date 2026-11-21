@@ -780,6 +780,9 @@ msgstr "Zeiteinheit"
 msgid "cmd.timeline"
 msgstr "Zeitleiste"
 
+msgid "cmd.timeline_vertical"
+msgstr "Zeitleiste senkrecht"
+
 msgid "cmd.tools"
 msgstr "Extras"
 
@@ -3766,9 +3769,6 @@ msgstr "Stunden"
 
 msgid "timeline.months"
 msgstr "Monate"
-
-msgid "timeline.more"
-msgstr "+{} weitere"
 
 msgid "timeline.years"
 msgstr "Jahre"
