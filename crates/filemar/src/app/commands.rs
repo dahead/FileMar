@@ -28,14 +28,8 @@ impl Root {
         match cmd {
             // Zoom acts on the pane with the keyboard: the navigation pane, or the list.
             Cmd::Zoom(larger) if self.chrome.sidebar_focus.is_focused(window) => self.zoom_sidebar(larger, cx),
-            // The timeline's jumps first, like a browser's jumps within a page.
-            Cmd::Back | Cmd::Forward => {
-                let back = cmd == Cmd::Back;
-                let jumped = list.as_ref().is_some_and(|l| l.update(cx, |l, cx| l.timeline_go(back, cx)));
-                if !jumped {
-                    self.history_jump(back, 1, cx);
-                }
-            }
+            Cmd::Back => self.history_jump(true, 1, cx),
+            Cmd::Forward => self.history_jump(false, 1, cx),
             Cmd::ParentFolder => self.go_up(cx),
             Cmd::Filter => self.focus_filter(window, cx),
             Cmd::SearchSubfolders | Cmd::SearchContents => {

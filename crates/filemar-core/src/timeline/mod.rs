@@ -1,156 +1,97 @@
-//! The timeline view (`ViewMode::Timeline`), UI-free: the shown items on one continuous time axis, oldest first.
-//! There are no modes: one zoom value (pixels per second) drives everything, and each region of the axis shows the
-//! finest grouping that fits its room — single files, or clusters of a calendar unit (decade down to minute).
-//! Empty stretches never take more than a small gap marker, which names their real duration.
-//!
-//! [`calendar`] finds local calendar boundaries and writes labels, [`groups`] precomputes the calendar hierarchy of
-//! the sorted items once (aggregates per group, type counts as prefix sums), [`layout`] places clusters, file
-//! columns and gaps for one zoom value and maps time to position and back, [`goto`] reads a typed date.
+//! The timeline view (`ViewMode::Timeline`), UI-free: the shown items stand on one horizontal time lane, oldest
+//! left, newest right. [`TimeUnit`] is the lane's unit (years, months, days, hours), offered only where it fits the
+//! folder's time span; [`calendar`] finds the local calendar boundaries of a unit; [`lane`] places the cards on the
+//! lane and merges those that do not fit next to each other into stacks.
 
 pub mod calendar;
-pub mod goto;
-pub mod groups;
-pub mod layout;
+pub mod lane;
 
-use crate::scape::class::FileClass;
 use crate::tr_mark;
 use serde::{Deserialize, Serialize};
 
-/// The calendar units the items are grouped by, coarsest first. Weeks are cut at month boundaries, so every unit
-/// lies inside the next coarser one.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub enum Level {
-    Decade,
-    Year,
-    Quarter,
-    Month,
-    Week,
-    Day,
-    Hour,
-    Minute,
+/// The unit of the time lane: its labels, and the scale it starts with.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum TimeUnit {
+    Years,
+    Months,
+    Days,
+    Hours,
 }
 
-/// Number of [`Level`]s.
-pub const LEVELS: usize = 8;
+/// A unit fits a time span when the span covers at least two and at most this many of its units.
+pub const MAX_UNITS: usize = 1000;
+/// The automatic unit is the fitting one whose count of units lies nearest to this.
+const PREFERRED_UNITS: f64 = 12.0;
 
-impl Level {
-    pub const ALL: [Level; LEVELS] =
-        [Level::Decade, Level::Year, Level::Quarter, Level::Month, Level::Week, Level::Day, Level::Hour, Level::Minute];
+impl TimeUnit {
+    /// Coarsest first.
+    pub const ALL: [TimeUnit; 4] = [TimeUnit::Years, TimeUnit::Months, TimeUnit::Days, TimeUnit::Hours];
 
-    pub fn index(self) -> usize {
-        self as usize
-    }
-
-    pub fn finer(self) -> Option<Level> {
-        Level::ALL.get(self.index() + 1).copied()
-    }
-
-    pub fn coarser(self) -> Option<Level> {
-        self.index().checked_sub(1).map(|i| Level::ALL[i])
-    }
-}
-
-/// Which time of an item the timeline shows.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum DateField {
-    #[default]
-    Modified,
-    Created,
-    Accessed,
-    /// Last metadata change (Linux `ctime`, Windows `ChangeTime`).
-    Changed,
-}
-
-impl DateField {
-    pub const ALL: [DateField; 4] = [DateField::Modified, DateField::Created, DateField::Accessed, DateField::Changed];
-
-    /// The name shown in the menus and on the timeline (message id, translated with `t`).
+    /// The name shown in the switch and the menus (message id, translated with `t`).
     pub fn label(self) -> &'static str {
         match self {
-            DateField::Modified => tr_mark!("common.date_modified"),
-            DateField::Created => tr_mark!("common.date_created"),
-            DateField::Accessed => tr_mark!("common.date_accessed"),
-            DateField::Changed => tr_mark!("common.date_changed"),
-        }
-    }
-}
-
-/// Where the timeline of a folder was left: zoom (pixels per second) and the time in the middle of the view.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-pub struct Spot {
-    pub zoom: f64,
-    pub at: i64,
-}
-
-/// How a folder's timeline looks: remembered per folder like the rest of its look. The defaults hold no spot.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct TimelineLook {
-    /// Time runs top to bottom, newest on top (else left to right, newest right).
-    pub vertical: bool,
-    pub date: DateField,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub spot: Option<Spot>,
-}
-
-impl TimelineLook {
-    /// The look without its spot (what the defaults may hold).
-    pub fn without_spot(self) -> TimelineLook {
-        TimelineLook { spot: None, ..self }
-    }
-}
-
-/// The kinds of items a cluster counts: the colors of its type bar.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum Kind {
-    Folder,
-    Document,
-    Image,
-    Code,
-    Media,
-    Archive,
-    Other,
-}
-
-/// Number of [`Kind`]s.
-pub const KINDS: usize = 7;
-
-impl Kind {
-    pub const ALL: [Kind; KINDS] =
-        [Kind::Folder, Kind::Document, Kind::Image, Kind::Code, Kind::Media, Kind::Archive, Kind::Other];
-
-    /// The kind of a file of class `class`.
-    pub fn of_class(class: FileClass) -> Kind {
-        match class {
-            FileClass::Document => Kind::Document,
-            FileClass::Image => Kind::Image,
-            FileClass::Code => Kind::Code,
-            FileClass::Audio | FileClass::Video => Kind::Media,
-            FileClass::Archive => Kind::Archive,
-            FileClass::Binary | FileClass::Other => Kind::Other,
+            TimeUnit::Years => tr_mark!("timeline.years"),
+            TimeUnit::Months => tr_mark!("timeline.months"),
+            TimeUnit::Days => tr_mark!("timeline.days"),
+            TimeUnit::Hours => tr_mark!("timeline.hours"),
         }
     }
 
-    /// The name in a cluster's tooltip (message id, translated with `t`).
-    pub fn label(self) -> &'static str {
+    /// The average length of one unit in seconds (the scale of the lane; boundaries come from [`calendar`]).
+    pub fn seconds(self) -> f64 {
         match self {
-            Kind::Folder => tr_mark!("timeline.kind_folders"),
-            Kind::Document => tr_mark!("timeline.kind_documents"),
-            Kind::Image => tr_mark!("timeline.kind_images"),
-            Kind::Code => tr_mark!("timeline.kind_code"),
-            Kind::Media => tr_mark!("timeline.kind_media"),
-            Kind::Archive => tr_mark!("timeline.kind_archives"),
-            Kind::Other => tr_mark!("timeline.kind_other"),
+            TimeUnit::Years => 365.2425 * 86_400.0,
+            TimeUnit::Months => 365.2425 * 86_400.0 / 12.0,
+            TimeUnit::Days => 86_400.0,
+            TimeUnit::Hours => 3600.0,
+        }
+    }
+
+    /// The next coarser unit (the context row above this unit's labels).
+    pub fn coarser(self) -> Option<TimeUnit> {
+        match self {
+            TimeUnit::Years => None,
+            TimeUnit::Months => Some(TimeUnit::Years),
+            TimeUnit::Days => Some(TimeUnit::Months),
+            TimeUnit::Hours => Some(TimeUnit::Days),
+        }
+    }
+
+    /// The next finer unit.
+    pub fn finer(self) -> Option<TimeUnit> {
+        match self {
+            TimeUnit::Years => Some(TimeUnit::Months),
+            TimeUnit::Months => Some(TimeUnit::Days),
+            TimeUnit::Days => Some(TimeUnit::Hours),
+            TimeUnit::Hours => None,
         }
     }
 }
 
-/// Times before this (1971-01-01) are taken as unknown: a file system's zero date, a reset clock.
-pub const PLAUSIBLE_FROM: i64 = 365 * 86_400;
-/// Times further in the future than this are taken as wrong.
-pub const FUTURE_LIMIT: i64 = 366 * 86_400;
+/// The units that fit the time span `first..=last` (Unix seconds), coarsest first: those covering 2 to
+/// [`MAX_UNITS`] units. A span within one hour still gets hours, so the switch is never empty.
+pub fn fitting(first: i64, last: i64) -> Vec<TimeUnit> {
+    let fit: Vec<TimeUnit> = TimeUnit::ALL
+        .into_iter()
+        .filter(|&u| (2..=MAX_UNITS).contains(&calendar::count(first, last, u, MAX_UNITS + 1)))
+        .collect();
+    if fit.is_empty() { vec![TimeUnit::Hours] } else { fit }
+}
 
-/// Whether `t` is a believable time at `now`; the others go to the "Undated" bucket outside the axis.
-pub fn plausible(t: i64, now: i64) -> bool {
-    (PLAUSIBLE_FROM..=now + FUTURE_LIMIT).contains(&t)
+/// The unit shown for the span when the folder has none of its own: the fitting unit whose count of units is
+/// nearest to a dozen (on a logarithmic scale).
+pub fn automatic(first: i64, last: i64) -> TimeUnit {
+    let score = |u: TimeUnit| {
+        let n = calendar::count(first, last, u, MAX_UNITS + 1).max(1) as f64;
+        (n.ln() - PREFERRED_UNITS.ln()).abs()
+    };
+    fitting(first, last).into_iter().min_by(|a, b| score(*a).total_cmp(&score(*b))).unwrap_or(TimeUnit::Hours)
+}
+
+/// `unit` if it fits the span, else the automatic unit.
+pub fn resolve(unit: Option<TimeUnit>, first: i64, last: i64) -> TimeUnit {
+    match unit {
+        Some(u) if fitting(first, last).contains(&u) => u,
+        _ => automatic(first, last),
+    }
 }

@@ -204,10 +204,6 @@ pub struct Settings {
     pub reduce_motion: ReduceMotion,
     pub show_hidden: bool,
     pub show_thumbnails: bool,
-    /// The timeline's orientation and date of folders without their own (never a spot).
-    pub timeline: crate::timeline::TimelineLook,
-    /// The timeline shows its overview strip (the whole time range with the view's window).
-    pub timeline_overview: bool,
     /// Algorithm of "Copy hash" and the properties dialog.
     pub hash_algorithm: crate::hash::HashAlgorithm,
     /// How dates and times are shown.
@@ -323,8 +319,6 @@ impl Default for Settings {
             reduce_motion: ReduceMotion::Automatic,
             show_hidden: false,
             show_thumbnails: false,
-            timeline: Default::default(),
-            timeline_overview: true,
             hash_algorithm: Default::default(),
             dates: Default::default(),
             large_icon_size: 96,

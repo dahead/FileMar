@@ -102,16 +102,8 @@ pub enum Cmd {
     View(ViewMode),
     /// One zoom step (`true` = larger): the icon size of the current view.
     Zoom(bool),
-    /// Which time of the items the timeline shows (remembered per folder).
-    TimelineDate(filemar_core::timeline::DateField),
-    /// The timeline runs top to bottom, newest on top (else left to right).
-    TimelineVertical,
-    /// The timeline shows its overview strip.
-    TimelineOverview,
-    /// The timeline's "Go to date" field.
-    TimelineGoToDate,
-    /// The timeline moves to today.
-    TimelineToday,
+    /// The timeline's unit (only units fitting the shown items' time span can run).
+    TimeUnit(filemar_core::timeline::TimeUnit),
     HiddenItems,
     ShowThumbnails,
     SplitView,

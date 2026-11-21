@@ -774,20 +774,11 @@ msgstr "Tag 9"
 msgid "cmd.tiles"
 msgstr "Tiles"
 
+msgid "cmd.time_unit"
+msgstr "Time unit"
+
 msgid "cmd.timeline"
 msgstr "Timeline"
-
-msgid "cmd.timeline_go_to_date"
-msgstr "Go to date…"
-
-msgid "cmd.timeline_overview"
-msgstr "Overview strip"
-
-msgid "cmd.timeline_today"
-msgstr "Go to today"
-
-msgid "cmd.timeline_vertical"
-msgstr "Vertical, newest on top"
 
 msgid "cmd.tools"
 msgstr "Tools"
@@ -3767,106 +3758,20 @@ msgstr "New shell (right-click: choose)"
 msgid "terminal.no_shell_found"
 msgstr "No shell found."
 
-msgid "timeline.batch"
-msgid_plural "timeline.batch"
-msgstr[0] "{} item at once"
-msgstr[1] "{} items at once"
+msgid "timeline.days"
+msgstr "Days"
 
-msgid "timeline.cluster_hint"
-msgstr "Double-click to zoom in"
+msgid "timeline.hours"
+msgstr "Hours"
 
-msgid "timeline.decade"
-msgstr "{}s"
-
-msgid "timeline.gap_range"
-msgstr "From {} to {}"
-
-msgid "timeline.gap_tip"
-msgstr "{} without items"
-
-msgid "timeline.goto_placeholder"
-msgstr "2024-03-15, March 2024, 2024"
-
-msgid "timeline.goto_unknown"
-msgstr "Not a date. Try 2024, March 2024 or 2024-03-15."
-
-msgid "timeline.kind_archives"
-msgstr "Archives"
-
-msgid "timeline.kind_code"
-msgstr "Code"
-
-msgid "timeline.kind_documents"
-msgstr "Documents"
-
-msgid "timeline.kind_folders"
-msgstr "Folders"
-
-msgid "timeline.kind_images"
-msgstr "Images"
-
-msgid "timeline.kind_media"
-msgstr "Audio and video"
-
-msgid "timeline.kind_other"
-msgstr "Other"
-
-msgid "timeline.label_hint"
-msgstr "Click selects, double-click zooms in"
+msgid "timeline.months"
+msgstr "Months"
 
 msgid "timeline.more"
 msgstr "+{} more"
 
-msgid "timeline.more_hint"
-msgstr "Click to show {} more"
-
-msgid "timeline.n_days"
-msgid_plural "timeline.n_days"
-msgstr[0] "{} day"
-msgstr[1] "{} days"
-
-msgid "timeline.n_hours"
-msgid_plural "timeline.n_hours"
-msgstr[0] "{} hour"
-msgstr[1] "{} hours"
-
-msgid "timeline.n_minutes"
-msgid_plural "timeline.n_minutes"
-msgstr[0] "{} minute"
-msgstr[1] "{} minutes"
-
-msgid "timeline.n_months"
-msgid_plural "timeline.n_months"
-msgstr[0] "{} month"
-msgstr[1] "{} months"
-
-msgid "timeline.n_weeks"
-msgid_plural "timeline.n_weeks"
-msgstr[0] "{} week"
-msgstr[1] "{} weeks"
-
-msgid "timeline.n_years"
-msgid_plural "timeline.n_years"
-msgstr[0] "{} year"
-msgstr[1] "{} years"
-
-msgid "timeline.pair"
-msgstr "{} {}"
-
-msgid "timeline.quarter"
-msgstr "Q{} {}"
-
-msgid "timeline.quarter_short"
-msgstr "Q{}"
-
-msgid "timeline.today"
-msgstr "Today"
-
-msgid "timeline.undated"
-msgstr "Undated"
-
-msgid "timeline.week"
-msgstr "{}–{} {} {}"
+msgid "timeline.years"
+msgstr "Years"
 
 msgid "toolbar.filter_folder"
 msgstr "Filter this folder by name, size, date and type"

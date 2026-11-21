@@ -22,11 +22,6 @@ impl Root {
         let tab = self.tabs.active_tab();
         let n = self.tabs.tabs.len();
         match cmd {
-            Cmd::Back | Cmd::Forward
-                if self.active_list().is_some_and(|l| l.read(cx).timeline_can_go(cmd == Cmd::Back)) =>
-            {
-                true
-            }
             Cmd::Back => !tab.history.back.is_empty(),
             Cmd::Forward => !tab.history.forward.is_empty(),
             Cmd::ParentFolder => filemar_core::virtual_folder::parent(&tab.path, true).is_some(),

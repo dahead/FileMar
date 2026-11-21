@@ -88,7 +88,6 @@ impl Root {
                 }
             }
             Cmd::ShowThumbnails => toggle(cx, |s| &mut s.show_thumbnails),
-            Cmd::TimelineOverview => toggle(cx, |s| &mut s.timeline_overview),
             Cmd::CompareIgnoreHour => toggle(cx, |s| &mut s.compare.ignore_hour),
             Cmd::CompareSubfolders => toggle(cx, |s| &mut s.compare.subfolders),
             Cmd::CompareNavigateTogether => toggle(cx, |s| &mut s.compare_navigate_together),
@@ -203,11 +202,7 @@ impl Root {
             Cmd::OpenInNewWindow => !l.has_selection() || l.selected_folders() > 0,
             Cmd::OpenFileLocation => l.can_open_location(),
             Cmd::OpenLinkTarget => l.selected_link(),
-            Cmd::TimelineDate(_)
-            | Cmd::TimelineVertical
-            | Cmd::TimelineOverview
-            | Cmd::TimelineGoToDate
-            | Cmd::TimelineToday => l.mode() == filemar_core::settings::ViewMode::Timeline,
+            Cmd::TimeUnit(unit) => l.timeline_units().contains(&unit),
             Cmd::AddToFavorites | Cmd::RemoveFromFavorites => {
                 let (selected, favorites) = self.selected_favorites(cx);
                 if cmd == Cmd::AddToFavorites { selected > favorites && !ro } else { favorites > 0 }
@@ -225,9 +220,7 @@ impl Root {
             Cmd::SortBy(key) => Some(self.active_sort(cx).key == key),
             Cmd::SortDescending(descending) => Some(self.active_sort(cx).descending == descending),
             Cmd::View(mode) => self.active_list().map(|l| l.read(cx).mode() == mode),
-            Cmd::TimelineDate(date) => self.active_list().map(|l| l.read(cx).timeline_date() == Some(date)),
-            Cmd::TimelineVertical => self.active_list().map(|l| l.read(cx).timeline_vertical() == Some(true)),
-            Cmd::TimelineOverview => Some(s.timeline_overview),
+            Cmd::TimeUnit(unit) => self.active_list().map(|l| l.read(cx).timeline_unit() == Some(unit)),
             Cmd::SplitView => Some(self.tabs.active_partner().is_some()),
             Cmd::CompareLists => Some(self.compare.on && self.tabs.active_partner().is_some()),
             Cmd::CompareMode(mode) => Some(s.compare.mode == mode),
@@ -271,10 +264,7 @@ fn list_command(l: &mut FileList, cmd: Cmd, cx: &mut Context<FileList>) {
         Cmd::CalculateFolderSizes => l.calculate_folder_sizes(),
         Cmd::View(mode) => l.set_mode(mode, cx),
         Cmd::Zoom(larger) => l.zoom(larger, cx),
-        Cmd::TimelineDate(date) => l.set_timeline_date(date, cx),
-        Cmd::TimelineVertical => l.toggle_timeline_vertical(cx),
-        Cmd::TimelineGoToDate => l.timeline_open_goto(cx),
-        Cmd::TimelineToday => l.timeline_today(cx),
+        Cmd::TimeUnit(unit) => l.set_timeline_unit(unit, cx),
         Cmd::FolderColor(index) => {
             let color = (index != NO_FOLDER_COLOR).then(|| PALETTE[index as usize % PALETTE.len()].1);
             l.set_folder_color(color, cx);
