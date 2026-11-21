@@ -20,6 +20,11 @@ impl TypeAhead {
     pub fn reset(&mut self) {
         self.text.clear();
     }
+
+    /// A search is being typed (letters go on with it, not to single-key commands).
+    pub fn typing(&self) -> bool {
+        !self.text.is_empty() && self.last.is_some_and(|last| last.elapsed().as_secs_f64() <= m::TYPE_AHEAD_RESET)
+    }
 }
 
 impl FileList {

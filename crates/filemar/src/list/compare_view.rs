@@ -64,7 +64,7 @@ pub(super) fn preset() -> Look {
         group_by: GroupBy::Duplicates,
         columns: vec![Column::Name, Column::Size, Column::Modified, Column::Hash],
         widths: Default::default(),
-        timeline_unit: None,
+        timeline: Default::default(),
     }
 }
 

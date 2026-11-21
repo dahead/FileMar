@@ -1,25 +1,32 @@
-//! Mouse and keys of the timeline: a press on a card selects it (Ctrl toggles, Shift extends in time order) and
-//! dragging it drags the selection out, a double click opens it; a click on a stack zooms into it (Ctrl or Shift
-//! select its items instead), hovering fans it out and its fanned cards act like cards; dragging across the lane
-//! selects every item in the range, a click on an axis label every item of its unit; the switch changes the unit;
-//! the wheel scrolls along the lane, Ctrl+wheel zooms around the pointer. Left / Right, Home / End and Page Up /
-//! Page Down move through the items in time order. Other keys are the list's.
+//! Mouse of the timeline. A press on a card selects it (Ctrl toggles, Shift extends through time) and dragging it
+//! drags the selection out; a press on a cluster selects all its files. A double click opens a file and zooms a
+//! cluster or an axis label to fit. A click on "+N" shows the rest of its moment, a click on an axis label selects
+//! its unit's items. Dragging the empty background pans (and coasts on when released moving), with Ctrl or Shift it
+//! draws a selection band instead. The wheel scrolls along the axis, Ctrl+wheel zooms around the pointer. The
+//! overview strip has its own handling ([`super::overview`]).
 
-use super::super::geom::{V2, v2};
+use super::super::geom::{Rect, V2};
 use super::super::{FileList, ListEvent};
-use super::Hit;
-use crate::shared::Shared;
+use super::{Hit, overview::Grab};
 use crate::theme::timeline as tm;
+use filemar_core::timeline::layout::BlockKind;
 use gpui::{
-    Context, DispatchPhase, Hitbox, Keystroke, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ScrollDelta,
+    Context, DispatchPhase, Hitbox, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ScrollDelta,
     ScrollWheelEvent, WeakEntity, Window,
 };
 
 /// GPUI reports a wheel notch as 3 lines.
 const LINES_PER_NOTCH: f32 = 3.0;
-/// Edge scrolling while a range is dragged: the edge's width and the speed (pixels per second).
-const EDGE: f32 = 24.0;
-const EDGE_SPEED: f32 = 900.0;
+
+/// What a press does while the button is held.
+#[derive(Clone, Copy, PartialEq)]
+enum Action {
+    Bar,
+    Overview(Grab),
+    Pan,
+    Band,
+    Card,
+}
 
 /// A button held down on the timeline.
 #[derive(Clone, Copy)]
@@ -29,129 +36,126 @@ struct Press {
     /// Pointer travel since the press (pixels).
     moved: f32,
     hit: Option<Hit>,
-    /// Ctrl (or Cmd) and Shift were held.
     command: bool,
     shift: bool,
+    action: Action,
     /// Pressed on an already selected item without modifiers: on release without dragging only it stays selected.
     pending_single: Option<u32>,
-    /// The view and the placement of the entries the press was made on: its entries mean other items once one of
-    /// them changed.
-    view: u64,
+    /// The order and the placement the press was made on: its hit means something else once one changed.
+    generation: u64,
     placed: u64,
-    /// The press is on the scroll bar.
-    on_bar: bool,
+    /// Pan speed along the offset (pixels per second) and the time of the last move.
+    velocity: f32,
+    time: f64,
 }
 
 #[derive(Default)]
 pub(super) struct InputState {
     press: Option<Press>,
-    /// The range being dragged across the lane (lane positions: start, end).
-    pub range: Option<(f32, f32)>,
+    /// Where the selection band started (layout coordinates: along, across).
+    band: Option<(f32, f32)>,
     /// Time of the last edge-scroll step.
     edge_tick: Option<f64>,
 }
 
 impl InputState {
-    pub fn pressed_entry(&self) -> Option<usize> {
-        match self.press?.hit? {
-            Hit::Entry(e) => Some(e),
-            _ => None,
-        }
+    /// No button is held beyond a click.
+    pub fn idle(&self) -> bool {
+        self.press.is_none_or(|p| p.moved < tm::DRAG_THRESHOLD)
     }
 
-    pub fn pressed_fanned(&self) -> Option<usize> {
-        match self.press?.hit? {
-            Hit::Fanned(pos) => Some(pos),
-            _ => None,
-        }
+    pub fn pressed(&self) -> Option<Hit> {
+        self.press.filter(|p| p.action == Action::Card).and_then(|p| p.hit)
     }
 }
 
 impl FileList {
-    /// The item at position `pos` of the time order.
-    fn timeline_item(&self, pos: usize) -> u32 {
-        self.timeline.by_time[pos]
-    }
-
-    /// The single item a hit names (a card or a fanned card), with its position in the time order.
-    fn timeline_single(&self, hit: Option<Hit>) -> Option<(usize, u32)> {
-        let pos = match hit? {
-            Hit::Fanned(pos) => pos,
-            Hit::Entry(e) if !self.timeline.lane.entries[e].is_stack() => self.timeline.lane.entries[e].first as usize,
-            _ => return None,
-        };
-        Some((pos, self.timeline_item(pos)))
-    }
-
-    /// Updates what is under the pointer and which stack is fanned out (each paint).
-    pub(super) fn timeline_hover(&mut self, over: bool, pointer: V2, cx: &gpui::App) {
-        let dragging = self.timeline.input.press.is_some_and(|p| p.moved >= tm::DRAG_THRESHOLD);
-        let hit = if over && !dragging { self.timeline_hit(pointer) } else { None };
-        self.timeline.hovered = hit;
+    /// The selection band on screen.
+    pub(super) fn timeline_band_rect(&self) -> Option<Rect> {
+        let (a, c) = self.timeline.input.band?;
         let tl = &self.timeline;
-        let keep = tl.fan.entry.is_some() && over && tl.fan.region.contains(pointer);
-        let stack = |e: usize| tl.lane.entries.get(e).is_some_and(|en| en.is_stack());
-        let want = if keep {
-            tl.fan.entry
-        } else {
-            match hit {
-                Some(Hit::Entry(e)) if stack(e) => Some(e),
-                // The keyboard's item in a stack: its fan shows where it is.
-                _ if self.keyboard_focus => {
-                    self.sel.cursor.and_then(|c| self.timeline_entry_of(c)).filter(|&e| stack(e))
+        let start = tl.frame.rect((a, a), (c, c), tl.offset(&self.scroll), tl.layout.length).min;
+        Some(Rect::from_two_pos(start, self.pointer.pos))
+    }
+
+    /// The selection becomes the band's start state plus every item whose card the band touches.
+    fn timeline_update_band(&mut self) {
+        let Some((a0, c0)) = self.timeline.input.band else { return };
+        let tl = &self.timeline;
+        let (f, off, len) = (tl.frame, tl.offset(&self.scroll), tl.layout.length);
+        let (a1, c1) = (f.along_at(self.pointer.pos, off, len), f.across_at(self.pointer.pos));
+        let (amin, amax, cmin, cmax) = (a0.min(a1), a0.max(a1), c0.min(c1), c0.max(c1));
+        let lanes = tl.laid.map_or(1, |l| l.1.lanes);
+        let touches = |(a, c): ((f32, f32), (f32, f32))| a.0 < amax && a.1 > amin && c.0 < cmax && c.1 > cmin;
+        let mut items = Vec::new();
+        for i in tl.layout.visible(amin, amax) {
+            let b = tl.layout.blocks[i];
+            match b.kind {
+                BlockKind::Column { shown } => {
+                    for lane in 0..shown {
+                        if touches(tl.item_extent(b.x0, b.x1, lane)) {
+                            items.push(tl.by_time[(b.first + lane) as usize]);
+                        }
+                    }
+                    if b.hidden() > 0 && touches(tl.item_extent(b.x0, b.x1, shown)) {
+                        items.extend_from_slice(&tl.by_time[(b.first + shown) as usize..b.positions().end]);
+                    }
                 }
-                _ => None,
-            }
-        };
-        if want != self.timeline.fan.entry {
-            let duration = crate::anim::duration(tm::FAN_DURATION, &Shared::get(cx).settings);
-            let fan = &mut self.timeline.fan;
-            fan.entry = want;
-            fan.open.snap(0.0);
-            if want.is_some() {
-                fan.open.set(1.0, crate::anim::now(), duration);
-            } else {
-                fan.cards.clear();
+                BlockKind::Cluster { .. } if touches(tl.cluster_extent(b.x0, b.x1, lanes)) => {
+                    items.extend_from_slice(&tl.by_time[b.positions()]);
+                }
+                _ => {}
             }
         }
+        let toggle = self.timeline.input.press.is_some_and(|p| p.command);
+        self.sel.apply_band(items.into_iter(), toggle);
     }
 
-    /// Scrolls along while a range is dragged to an edge; returns whether it did (another frame is needed).
+    /// Scrolls along while a band is dragged to an edge; returns whether it did (another frame is needed).
     pub(super) fn timeline_drag_scroll(&mut self) -> bool {
-        if self.timeline.input.range.is_none() {
+        if self.timeline.input.band.is_none() {
             self.timeline.input.edge_tick = None;
             return false;
         }
         let now = crate::anim::now();
         let dt = self.timeline.input.edge_tick.map_or(0.0, |t| (now - t) as f32).min(0.1);
-        let (p, area) = (self.pointer.pos, self.timeline.area);
-        let dir = if p.x < area.left() + EDGE {
+        let (p, f) = (self.pointer.pos, self.timeline.frame);
+        let (at, lo, hi) =
+            if f.vertical { (p.y, f.band.top(), f.band.bottom()) } else { (p.x, f.band.left(), f.band.right()) };
+        let dir = if at < lo + tm::EDGE {
             -1.0
-        } else if p.x > area.right() - EDGE {
+        } else if at > hi - tm::EDGE {
             1.0
         } else {
             self.timeline.input.edge_tick = None;
             return false;
         };
         self.timeline.input.edge_tick = Some(now);
-        self.scroll.by(v2(-dir * EDGE_SPEED * dt, 0.0));
-        self.timeline_update_range(p);
+        self.timeline_scroll_by(dir * tm::EDGE_SPEED * dt, false);
+        self.timeline_update_band();
         true
     }
 
-    /// The dragged range follows the pointer; the selection becomes the range's start state plus every item of the
-    /// cards the range reaches.
-    fn timeline_update_range(&mut self, p: V2) {
-        let offset = self.scroll.offset.x;
-        let x = self.timeline.lane_x(p.x, offset).clamp(0.0, self.timeline.lane.width());
-        let Some(range) = self.timeline.input.range.as_mut() else { return };
-        range.1 = x;
-        let (a, b) = (range.0.min(range.1), range.0.max(range.1));
-        let toggle = self.timeline.input.press.is_some_and(|pr| pr.command);
+    /// Selects the items of `range` (positions) as a press on a cluster does.
+    pub(super) fn timeline_select_range(&mut self, range: std::ops::Range<usize>, command: bool, shift: bool) {
+        if range.is_empty() {
+            return;
+        }
         let tl = &self.timeline;
-        let entries = tl.lane.visible(a, b);
-        let items = entries.flat_map(|e| tl.by_time[tl.lane.entries[e].positions()].iter().copied());
-        self.sel.apply_band(items, toggle);
+        let items = &tl.by_time[range.clone()];
+        if shift {
+            self.sel.select_range(&tl.by_time, range.end - 1, command);
+            return;
+        }
+        let on = !(command && items.iter().all(|&i| self.sel.is_selected(i)));
+        if !command {
+            self.sel.clear();
+        }
+        for &i in items {
+            self.sel.set(i, on);
+        }
+        (self.sel.anchor, self.sel.cursor) = (items.first().copied(), items.first().copied());
+        self.timeline.followed = self.sel.cursor;
     }
 
     fn timeline_mouse_down(&mut self, e: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
@@ -166,11 +170,22 @@ impl FileList {
         }
         self.keyboard_focus = false;
         self.type_ahead.reset();
+        let tl = &mut self.timeline;
+        tl.scroll.stop();
         let mods = e.modifiers;
         let command = mods.control || mods.platform;
-        let current = self.timeline.built.is_some_and(|k| k.0 == self.view_version);
-        let on_bar = e.button == MouseButton::Left && self.scroll.press(p);
-        let hit = if current && !on_bar { self.timeline_hit(p) } else { None };
+        let current = tl.built.is_some_and(|k| k.0 == self.view_version);
+        let grab = (e.button == MouseButton::Left).then(|| self.timeline_overview_press(p, cx)).flatten();
+        let on_bar = grab.is_none() && e.button == MouseButton::Left && self.scroll.press(p);
+        let hit = if current && !on_bar && grab.is_none() { self.timeline_hit(p) } else { None };
+        let action = match (grab, hit) {
+            (Some(g), _) => Action::Overview(g),
+            _ if on_bar => Action::Bar,
+            (_, Some(Hit::Item(_) | Hit::Cluster(_))) => Action::Card,
+            (_, Some(_)) => Action::Pan,
+            (_, None) if command || mods.shift => Action::Band,
+            (_, None) => Action::Pan,
+        };
         let mut press = Press {
             button: e.button,
             last: p,
@@ -178,30 +193,40 @@ impl FileList {
             hit,
             command,
             shift: mods.shift,
+            action,
             pending_single: None,
-            view: self.view_version,
+            generation: self.timeline.generation,
             placed: self.timeline.placed,
-            on_bar,
+            velocity: 0.0,
+            time: crate::anim::now(),
         };
+        let plain = !mods.shift && !command && !mods.alt;
         match e.button {
-            MouseButton::Left if on_bar => {}
-            MouseButton::Left if e.click_count == 2 && !mods.shift && !command && !mods.alt => {
-                if let Some((_, item)) = self.timeline_single(hit) {
-                    self.timeline.input.press = None;
+            MouseButton::Left if matches!(action, Action::Bar | Action::Overview(_)) => {}
+            MouseButton::Left if e.click_count == 2 && plain => match hit {
+                Some(Hit::Item(pos)) => {
+                    let item = self.timeline_item(pos);
                     self.sel.select_only(item);
                     self.open_selected(cx);
                     return cx.notify();
                 }
-            }
-            MouseButton::Left => match hit {
-                Some(Hit::Entry(en)) if self.timeline.lane.entries[en].is_stack() => {
-                    // Dragging a stack drags its items once they are all selected.
-                    let entry = self.timeline.lane.entries[en];
-                    let tl = &self.timeline;
-                    self.pointer.drag_armed = tl.by_time[entry.positions()].iter().all(|&i| self.sel.is_selected(i));
+                Some(Hit::Cluster(b)) => {
+                    let b = self.timeline.layout.blocks[b];
+                    return self.timeline_fit_range(b.t0, b.t1, cx);
                 }
-                Some(Hit::Entry(_) | Hit::Fanned(_)) => {
-                    let Some((pos, item)) = self.timeline_single(hit) else { return };
+                Some(Hit::Label(from, to)) => {
+                    let r = self.timeline.groups.between(from, to);
+                    if !r.is_empty() {
+                        let times = &self.timeline.groups.times;
+                        let (a, z) = (times[r.start], times[r.end - 1]);
+                        return self.timeline_fit_range(a, z, cx);
+                    }
+                }
+                _ => {}
+            },
+            MouseButton::Left => match hit {
+                Some(Hit::Item(pos)) => {
+                    let item = self.timeline_item(pos);
                     self.pointer.drag_armed = true;
                     if mods.shift {
                         self.sel.select_range(&self.timeline.by_time, pos, command);
@@ -216,18 +241,28 @@ impl FileList {
                     // The view does not chase an item the user just clicked.
                     self.timeline.followed = self.sel.cursor;
                 }
-                Some(Hit::Label(..) | Hit::Switch(_)) => {}
-                None => {
-                    self.sel.begin_band(command);
+                Some(Hit::Cluster(b)) => {
+                    let range = self.timeline.layout.blocks[b].positions();
+                    self.timeline_select_range(range, command, mods.shift);
+                    self.pointer.drag_armed = true;
                 }
+                None if action == Action::Band => {
+                    self.sel.begin_band(command);
+                    let tl = &self.timeline;
+                    let (off, len) = (tl.offset(&self.scroll), tl.layout.length);
+                    self.timeline.input.band = Some((tl.frame.along_at(p, off, len), tl.frame.across_at(p)));
+                }
+                _ => {}
             },
             MouseButton::Middle => {
-                if let Some((_, item)) = self.timeline_single(hit)
-                    && self.listing.item(item as usize).is_dir()
-                {
-                    cx.emit(ListEvent::OpenInNewTab(self.item_path(item as usize)));
+                if let Some(Hit::Item(pos)) = hit {
+                    let item = self.timeline_item(pos);
+                    if self.listing.item(item as usize).is_dir() {
+                        cx.emit(ListEvent::OpenInNewTab(self.item_path(item as usize)));
+                    }
+                    return;
                 }
-                return;
+                press.action = Action::Pan;
             }
             _ => {}
         }
@@ -242,20 +277,28 @@ impl FileList {
                 let d = p - press.last;
                 press.last = p;
                 press.moved += d.x.abs() + d.y.abs();
+                let now = crate::anim::now();
+                let along = if self.timeline.frame.vertical { d.y } else { d.x };
+                let dt = ((now - press.time) as f32).max(1e-3);
+                press.velocity = press.velocity * 0.6 + (-along / dt) * 0.4;
+                press.time = now;
                 let press = *press;
-                if press.on_bar {
-                    if self.scroll.drag_to(p) {
+                match press.action {
+                    Action::Bar => {
+                        if self.scroll.drag_to(p) {
+                            cx.notify();
+                        }
+                    }
+                    Action::Overview(grab) => self.timeline_overview_drag(grab, p, cx),
+                    Action::Pan if press.moved >= tm::DRAG_THRESHOLD => {
+                        self.timeline_scroll_by(-along, false);
                         cx.notify();
                     }
-                    return;
-                }
-                if press.button == MouseButton::Left && press.hit.is_none() && press.moved >= tm::DRAG_THRESHOLD {
-                    if self.timeline.input.range.is_none() {
-                        let start = self.timeline.lane_x(p.x - d.x, self.scroll.offset.x);
-                        self.timeline.input.range = Some((start, start));
+                    Action::Band if press.moved >= tm::DRAG_THRESHOLD => {
+                        self.timeline_update_band();
+                        cx.notify();
                     }
-                    self.timeline_update_range(p);
-                    cx.notify();
+                    _ => {}
                 }
                 return;
             }
@@ -263,15 +306,14 @@ impl FileList {
             self.timeline_end_press();
         }
         let hit = if over { self.timeline_hit(p) } else { None };
-        let fan_left = self.timeline.fan.entry.is_some() && !self.timeline.fan.region.contains(p);
-        if hit != self.timeline.hovered || fan_left {
+        if hit != self.timeline.hovered || self.timeline.frame.overview.is_some_and(|r| r.contains(p)) {
             cx.notify();
         }
     }
 
     fn timeline_end_press(&mut self) {
         self.timeline.input.press = None;
-        if self.timeline.input.range.take().is_some() {
+        if self.timeline.input.band.take().is_some() {
             self.sel.end_band();
         }
         self.scroll.release();
@@ -280,32 +322,34 @@ impl FileList {
     fn timeline_mouse_up(&mut self, button: MouseButton, p: V2, cx: &mut Context<Self>) {
         self.pointer.drag_armed = false;
         let Some(press) = self.timeline.input.press.filter(|pr| pr.button == button) else { return };
-        let ranged = self.timeline.input.range.is_some();
         self.timeline_end_press();
-        if press.on_bar || ranged {
-            return cx.notify();
-        }
-        if press.view != self.view_version || press.placed != self.timeline.placed {
-            // The items or their places changed while the button was held: what was pressed is not where it was.
-            return cx.notify();
-        }
         let click = press.moved < tm::DRAG_THRESHOLD;
+        if press.action == Action::Pan && !click {
+            // Released while moving: the view coasts on.
+            let still = crate::anim::now() - press.time > 0.08;
+            self.timeline.scroll.fling(if still { 0.0 } else { press.velocity }, crate::anim::now());
+            return cx.notify();
+        }
+        if !click || press.generation != self.timeline.generation || press.placed != self.timeline.placed {
+            // Dragged, or the items or their places changed while the button was held.
+            return cx.notify();
+        }
         match button {
-            MouseButton::Left if click => self.timeline_click(press, cx),
-            MouseButton::Right if click => {
+            MouseButton::Left => self.timeline_click(press, cx),
+            MouseButton::Right => {
                 match press.hit {
-                    Some(Hit::Entry(e)) => {
-                        let entry = self.timeline.lane.entries[e];
-                        let items = &self.timeline.by_time[entry.positions()];
+                    Some(Hit::Cluster(b)) => {
+                        let range = self.timeline.layout.blocks[b].positions();
+                        let items = &self.timeline.by_time[range];
                         if !items.iter().all(|&i| self.sel.is_selected(i)) {
                             self.sel.clear();
                             for &i in items {
                                 self.sel.set(i, true);
                             }
                         }
-                        self.sel.cursor = items.last().copied();
+                        self.sel.cursor = items.first().copied();
                     }
-                    Some(Hit::Fanned(pos)) => {
+                    Some(Hit::Item(pos)) => {
                         let item = self.timeline_item(pos);
                         if self.sel.is_selected(item) {
                             self.sel.cursor = Some(item);
@@ -327,90 +371,26 @@ impl FileList {
     /// A left click (pressed and released without moving).
     fn timeline_click(&mut self, press: Press, cx: &mut Context<Self>) {
         match press.hit {
-            Some(Hit::Entry(e)) if self.timeline.lane.entries[e].is_stack() => {
-                let entry = self.timeline.lane.entries[e];
-                if press.command || press.shift {
-                    let items = &self.timeline.by_time[entry.positions()];
-                    let on = !(press.command && items.iter().all(|&i| self.sel.is_selected(i)));
-                    if !press.command {
-                        self.sel.clear();
-                    }
-                    for &i in items {
-                        self.sel.set(i, on);
-                    }
-                } else {
-                    self.timeline_open_stack(e, cx);
-                }
-            }
-            Some(Hit::Entry(_) | Hit::Fanned(_)) => {
+            Some(Hit::Item(_)) => {
                 if let Some(item) = press.pending_single {
                     self.sel.select_only(item);
                 }
             }
-            Some(Hit::Label(from, to)) => {
-                if !press.command {
-                    self.sel.clear();
-                }
-                let tl = &self.timeline;
-                for pos in tl.lane.between(from, to) {
-                    self.sel.set(tl.by_time[pos], true);
-                }
-                let range = self.timeline.lane.between(from, to);
-                if !range.is_empty() {
-                    let (first, last) = (self.timeline.by_time[range.start], self.timeline.by_time[range.end - 1]);
-                    (self.sel.anchor, self.sel.cursor) = (Some(first), Some(last));
-                    self.timeline.followed = self.sel.cursor;
-                }
+            Some(Hit::More(b)) => {
+                // The moment's other items get columns of their own.
+                let first = self.timeline.layout.blocks[b].first;
+                self.timeline.layout.unfolded.insert(first);
+                self.timeline.laid = None;
             }
-            Some(Hit::Switch(unit)) => self.set_timeline_unit(unit, cx),
-            None if !press.command => self.sel.clear(),
-            None => {}
+            Some(Hit::Label(from, to)) => {
+                let range = self.timeline.groups.between(from, to);
+                self.timeline_select_range(range, press.command, press.shift);
+            }
+            Some(Hit::Cluster(_)) => {}
+            Some(Hit::Gap(_)) | None if !press.command && press.action != Action::Band => self.sel.clear(),
+            _ => {}
         }
-    }
-
-    /// A key went down in the timeline; returns whether it was taken (moving through the items in time order).
-    pub(in crate::list) fn timeline_key_down(&mut self, ks: &Keystroke, cx: &mut Context<Self>) -> bool {
-        let m = ks.modifiers;
-        if m.alt {
-            return false;
-        }
-        let n = self.timeline.by_time.len();
-        let key = ks.key.as_str();
-        if !matches!(key, "left" | "right" | "up" | "down" | "home" | "end" | "pageup" | "pagedown") {
-            return false;
-        }
-        if n == 0 || matches!(key, "up" | "down") {
-            return true;
-        }
-        self.type_ahead.reset();
-        let page = ((self.timeline.area.width() / self.timeline.pitch()) as usize).max(1);
-        let current = self.sel.cursor.and_then(|c| super::super::selection::row_of(&self.view, c));
-        let target = match current.map(|row| self.timeline.lane.position[row] as usize) {
-            None => match key {
-                "end" | "left" | "pageup" => n - 1,
-                _ => 0,
-            },
-            Some(pos) => match key {
-                "left" => pos.saturating_sub(1),
-                "right" => (pos + 1).min(n - 1),
-                "pageup" => pos.saturating_sub(page),
-                "pagedown" => (pos + page).min(n - 1),
-                "home" => 0,
-                _ => n - 1,
-            },
-        };
-        let item = self.timeline_item(target);
-        let command = m.control || m.platform;
-        if m.shift {
-            self.sel.select_range(&self.timeline.by_time, target, command);
-        } else if command {
-            self.sel.cursor = Some(item);
-        } else {
-            self.sel.select_only(item);
-        }
-        self.keyboard_focus = true;
         cx.notify();
-        true
     }
 }
 
@@ -422,7 +402,7 @@ pub(in crate::list) fn listen(this: WeakEntity<FileList>, hitbox: Hitbox, window
             return;
         }
         let _ = list.update(cx, |l, cx| l.timeline_mouse_down(e, window, cx));
-        if matches!(e.button, MouseButton::Left | MouseButton::Right) {
+        if matches!(e.button, MouseButton::Left | MouseButton::Right | MouseButton::Middle) {
             window.capture_pointer(hb.id);
         }
     });
@@ -453,17 +433,16 @@ pub(in crate::list) fn listen(this: WeakEntity<FileList>, hitbox: Hitbox, window
                     ScrollDelta::Lines(l) => l.y / LINES_PER_NOTCH,
                     ScrollDelta::Pixels(p) => f32::from(p.y) / 50.0,
                 };
-                l.timeline_zoom_at(tm::ZOOM_STEP.powf(f64::from(notches)), p.x, cx);
+                l.timeline_zoom_at(tm::ZOOM_STEP.powf(f64::from(notches)), p, cx);
                 return;
             }
-            // A notch moves one card; touchpads keep their own distance. The lane runs sideways, so the wheel's
-            // vertical turn scrolls along it too.
-            let d = e.delta.pixel_delta(gpui::px(l.timeline.pitch() / LINES_PER_NOTCH));
+            let pitch = l.timeline.laid.map_or(tm::ITEM_W, |x| x.1.pitch) * tm::NOTCH_COLUMNS;
+            let d = e.delta.pixel_delta(gpui::px(pitch / LINES_PER_NOTCH));
             let (dx, dy) = (f32::from(d.x), f32::from(d.y));
-            let along = if dx.abs() > dy.abs() { dx } else { dy };
-            if l.scroll.by(v2(along, 0.0)) {
-                cx.notify();
-            }
+            // Along the axis: the wheel's vertical turn too when the axis runs sideways.
+            let along = if l.timeline.frame.vertical || dy.abs() >= dx.abs() { dy } else { dx };
+            l.timeline_scroll_by(-along, matches!(e.delta, ScrollDelta::Lines(_)));
+            cx.notify();
         });
         cx.stop_propagation();
     });

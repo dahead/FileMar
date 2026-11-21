@@ -1,7 +1,7 @@
 //! The subfolder scan of the landscape view: the shown folder's subfolders read a few levels deep on a worker,
 //! breadth first (near levels fill first), limited per folder and in total, links and other file systems not
 //! entered. The result is one flat tree with all names in one string: a folder's children are consecutive
-//! nodes, its files (largest first) before its folders (by name).
+//! nodes, its files (largest first, or newest first when asked) before its folders (by name).
 
 use super::class::FileClass;
 use crate::control::{Cancelled, Control};
@@ -24,11 +24,13 @@ pub struct Limits {
     /// Nodes in the whole tree.
     pub max_nodes: u32,
     pub show_hidden: bool,
+    /// The files kept per folder are the newest (else the largest).
+    pub newest: bool,
 }
 
 impl Default for Limits {
     fn default() -> Self {
-        Limits { levels: 2, files_per_dir: 100, dirs_per_dir: 24, max_nodes: 5000, show_hidden: false }
+        Limits { levels: 2, files_per_dir: 100, dirs_per_dir: 24, max_nodes: 5000, show_hidden: false, newest: false }
     }
 }
 
@@ -136,6 +138,7 @@ struct Entry {
     /// The name on disk when it is not valid Unicode (the scratch text holds a lossy copy).
     raw: Option<OsString>,
     size: u64,
+    modified: i64,
     attrs: u32,
 }
 
@@ -174,7 +177,13 @@ pub fn scan(
             }
             let raw = name.to_str().is_none().then(|| name.to_owned());
             let name = name.to_string_lossy();
-            let e = Entry { name: (text.len() as u32, name.len() as u32), raw, size: meta.size, attrs: meta.attrs };
+            let e = Entry {
+                name: (text.len() as u32, name.len() as u32),
+                raw,
+                size: meta.size,
+                modified: meta.modified,
+                attrs: meta.attrs,
+            };
             text.push_str(&name);
             if meta.attrs & ATTR_DIRECTORY != 0 { dirs.push(e) } else { files.push(e) }
         });
@@ -182,7 +191,12 @@ pub fn scan(
             continue;
         }
         let name_of = |e: &Entry| &text[e.name.0 as usize..(e.name.0 + e.name.1) as usize];
-        files.sort_unstable_by(|a, b| b.size.cmp(&a.size).then_with(|| natural_cmp(name_of(a), name_of(b))));
+        if limits.newest {
+            files
+                .sort_unstable_by(|a, b| b.modified.cmp(&a.modified).then_with(|| natural_cmp(name_of(a), name_of(b))));
+        } else {
+            files.sort_unstable_by(|a, b| b.size.cmp(&a.size).then_with(|| natural_cmp(name_of(a), name_of(b))));
+        }
         dirs.sort_unstable_by(|a, b| natural_cmp(name_of(a), name_of(b)));
         let room = limits.max_nodes.saturating_sub(tree.nodes.len() as u32);
         let file_take = (files.len() as u32).min(limits.files_per_dir).min(room);

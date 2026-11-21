@@ -774,10 +774,19 @@ msgstr ""
 msgid "cmd.tiles"
 msgstr ""
 
-msgid "cmd.time_unit"
+msgid "cmd.timeline"
 msgstr ""
 
-msgid "cmd.timeline"
+msgid "cmd.timeline_go_to_date"
+msgstr ""
+
+msgid "cmd.timeline_overview"
+msgstr ""
+
+msgid "cmd.timeline_today"
+msgstr ""
+
+msgid "cmd.timeline_vertical"
 msgstr ""
 
 msgid "cmd.tools"
@@ -3758,19 +3767,105 @@ msgstr ""
 msgid "terminal.no_shell_found"
 msgstr ""
 
-msgid "timeline.days"
+msgid "timeline.batch"
+msgid_plural "timeline.batch"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "timeline.cluster_hint"
 msgstr ""
 
-msgid "timeline.hours"
+msgid "timeline.decade"
 msgstr ""
 
-msgid "timeline.months"
+msgid "timeline.gap_range"
+msgstr ""
+
+msgid "timeline.gap_tip"
+msgstr ""
+
+msgid "timeline.goto_placeholder"
+msgstr ""
+
+msgid "timeline.goto_unknown"
+msgstr ""
+
+msgid "timeline.kind_archives"
+msgstr ""
+
+msgid "timeline.kind_code"
+msgstr ""
+
+msgid "timeline.kind_documents"
+msgstr ""
+
+msgid "timeline.kind_folders"
+msgstr ""
+
+msgid "timeline.kind_images"
+msgstr ""
+
+msgid "timeline.kind_media"
+msgstr ""
+
+msgid "timeline.kind_other"
+msgstr ""
+
+msgid "timeline.label_hint"
 msgstr ""
 
 msgid "timeline.more"
 msgstr ""
 
-msgid "timeline.years"
+msgid "timeline.more_hint"
+msgstr ""
+
+msgid "timeline.n_days"
+msgid_plural "timeline.n_days"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "timeline.n_hours"
+msgid_plural "timeline.n_hours"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "timeline.n_minutes"
+msgid_plural "timeline.n_minutes"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "timeline.n_months"
+msgid_plural "timeline.n_months"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "timeline.n_weeks"
+msgid_plural "timeline.n_weeks"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "timeline.n_years"
+msgid_plural "timeline.n_years"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "timeline.pair"
+msgstr ""
+
+msgid "timeline.quarter"
+msgstr ""
+
+msgid "timeline.quarter_short"
+msgstr ""
+
+msgid "timeline.today"
+msgstr ""
+
+msgid "timeline.undated"
+msgstr ""
+
+msgid "timeline.week"
 msgstr ""
 
 msgid "toolbar.filter_folder"

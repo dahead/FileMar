@@ -54,24 +54,36 @@ impl Render for FileList {
             let field: AnyElement = widgets::text_field(input, p, window, cx).size_full().into_any_element();
             root = root.child(overlay(rect, origin).child(field));
             if let Some(problem) = r.problem {
-                let tip = div()
-                    .absolute()
-                    .left(px(rect.left() - origin.0))
-                    .top(px(rect.bottom() - origin.1 + 2.0))
-                    .px(px(6.0))
-                    .py(px(3.0))
-                    .rounded(px(m::RADIUS_CONTROL as f32))
-                    .bg(p.popup)
-                    .border_1()
-                    .border_color(p.divider)
-                    .text_size(px(m::FONT_SMALL))
-                    .text_color(super::paint::ERROR)
-                    .child(problem);
-                root = root.child(tip);
+                root = root.child(problem_tip(rect, origin, problem, p));
+            }
+        }
+        self.ensure_timeline_goto(window, cx);
+        if let Some((input, rect, problem)) = self.timeline_goto_field() {
+            let field: AnyElement = widgets::text_field(input, p, window, cx).size_full().into_any_element();
+            root = root.child(overlay(rect, origin).child(field));
+            if let Some(problem) = problem {
+                root = root.child(problem_tip(rect, origin, t(problem), p));
             }
         }
         root
     }
+}
+
+/// Why the text of a field over `rect` is not valid, in a small box below it.
+fn problem_tip(rect: Rect, origin: (f32, f32), problem: &'static str, p: &theme::Palette) -> gpui::Div {
+    div()
+        .absolute()
+        .left(px(rect.left() - origin.0))
+        .top(px(rect.bottom() - origin.1 + 2.0))
+        .px(px(6.0))
+        .py(px(3.0))
+        .rounded(px(m::RADIUS_CONTROL as f32))
+        .bg(p.popup)
+        .border_1()
+        .border_color(p.divider)
+        .text_size(px(m::FONT_SMALL))
+        .text_color(super::paint::ERROR)
+        .child(problem)
 }
 
 /// An absolutely placed box over `rect` (window coordinates) inside the list at `origin`.

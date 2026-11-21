@@ -8,7 +8,7 @@ use filemar_core::compare_files::Keep;
 use filemar_core::listing::group::GroupBy;
 use filemar_core::listing::sort::SortKey;
 use filemar_core::settings::{Theme, ViewMode};
-use filemar_core::timeline::TimeUnit;
+use filemar_core::timeline::DateField;
 use filemar_core::tr_mark;
 
 const fn c(
@@ -150,10 +150,14 @@ pub static COMMANDS: &[Command] = &[
     sub(Cmd::CompareNavigateTogether, View, 2, tr_mark!("cmd.compare_by"), tr_mark!("cmd.compare_navigate_together"), true),
     c(Cmd::Zoom(true), View, 3, tr_mark!("cmd.zoom_in"), ctrl(Key::Plus), true),
     c(Cmd::Zoom(false), View, 3, tr_mark!("cmd.zoom_out"), ctrl(Key::Minus), true),
-    sub(Cmd::TimeUnit(TimeUnit::Years), View, 3, tr_mark!("cmd.time_unit"), tr_mark!("timeline.years"), true),
-    sub(Cmd::TimeUnit(TimeUnit::Months), View, 3, tr_mark!("cmd.time_unit"), tr_mark!("timeline.months"), true),
-    sub(Cmd::TimeUnit(TimeUnit::Days), View, 3, tr_mark!("cmd.time_unit"), tr_mark!("timeline.days"), true),
-    sub(Cmd::TimeUnit(TimeUnit::Hours), View, 3, tr_mark!("cmd.time_unit"), tr_mark!("timeline.hours"), true),
+    sub(Cmd::TimelineDate(DateField::Modified), View, 3, tr_mark!("cmd.timeline"), tr_mark!("common.date_modified"), true),
+    sub(Cmd::TimelineDate(DateField::Created), View, 3, tr_mark!("cmd.timeline"), tr_mark!("common.date_created"), true),
+    sub(Cmd::TimelineDate(DateField::Accessed), View, 3, tr_mark!("cmd.timeline"), tr_mark!("common.date_accessed"), true),
+    sub(Cmd::TimelineDate(DateField::Changed), View, 3, tr_mark!("cmd.timeline"), tr_mark!("common.date_changed"), true),
+    sub(Cmd::TimelineVertical, View, 3, tr_mark!("cmd.timeline"), tr_mark!("cmd.timeline_vertical"), true),
+    sub(Cmd::TimelineOverview, View, 3, tr_mark!("cmd.timeline"), tr_mark!("cmd.timeline_overview"), true),
+    sub_key(Cmd::TimelineGoToDate, View, 3, tr_mark!("cmd.timeline"), tr_mark!("cmd.timeline_go_to_date"), ctrl(Key::G)),
+    sub(Cmd::TimelineToday, View, 3, tr_mark!("cmd.timeline"), tr_mark!("cmd.timeline_today"), true),
     sub(Cmd::SortBy(SortKey::Name), View, 4, tr_mark!("common.sort_by"), tr_mark!("common.name"), true),
     sub(Cmd::SortBy(SortKey::Modified), View, 4, tr_mark!("common.sort_by"), tr_mark!("common.date_modified"), true),
     sub(Cmd::SortBy(SortKey::Type), View, 4, tr_mark!("common.sort_by"), tr_mark!("common.type"), true),

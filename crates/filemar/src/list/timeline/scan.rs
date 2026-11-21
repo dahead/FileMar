@@ -1,5 +1,5 @@
 //! The timeline's folder scan on a worker (core `scape::scan`, one level deep): each shown subfolder's count of
-//! entries and its largest files, from which a folder card picks the pictures of its mosaic. Started once the shown
+//! entries and its newest files, from which a folder card picks the pictures of its mosaic. Started once the shown
 //! folder is read (again after a refresh), cancelled when the list moves on. Search results, server folders,
 //! archives and virtual folders are not scanned.
 
@@ -53,6 +53,7 @@ impl FileList {
             dirs_per_dir: 0,
             max_nodes: (items.len() as u32 + 1) * (tm::SCAN_FILES + 1),
             show_hidden: self.show_hidden,
+            newest: true,
         };
         let (send, reader, root) = (self.sender(), self.platform.dir_reader(), self.folder.clone());
         let _ = std::thread::Builder::new().name("timeline-scan".into()).spawn(move || {
