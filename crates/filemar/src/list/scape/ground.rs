@@ -109,18 +109,19 @@ pub(super) fn grid(window: &mut Window, pr: &Projector, camera: &Camera, c: &Sca
     paint_bands(window, bands, c.grid, c);
 }
 
-/// The lines between the platforms, fogged like the blocks and left out beyond the draw distance; the lit
-/// `trail` over them with a soft glow, the road `hovered` lit and wider, the road `chosen` whole, widest and in
-/// front (`roads`: hovered, chosen).
+/// The lines between the platforms and the pruned folders' cut stubs, fogged like the blocks and left out beyond
+/// the draw distance; the lit `trail` over them with a soft glow, the road `hovered` (or the FSN view's wire `way`
+/// under the pointer) lit and wider, the road `chosen` whole, widest and in front (`roads`: hovered, chosen;
+/// `lit`: trail, way).
 pub(super) fn links(
     window: &mut Window,
     pr: &Projector,
     scene: &Scene,
     roads: (Option<u32>, Option<u32>),
-    trail: &[(Vec3, Vec3)],
+    lit: (&[(Vec3, Vec3)], &[Vec3]),
     c: &ScapeColors,
 ) {
-    let (hovered, chosen) = roads;
+    let ((hovered, chosen), (trail, way)) = (roads, lit);
     let eye = pr.eye();
     let mut bands = Bands::default();
     let (mut hover, mut road) = (None, None);
@@ -147,7 +148,20 @@ pub(super) fn links(
             line_quad(path, sa, sb, width);
         }
     }
+    for s in &scene.stubs {
+        let dist = eye.distance_to_segment(s.a, s.b);
+        if dist <= sm::DRAW_DISTANCE
+            && let Some((sa, sb)) = pr.segment(s.a, s.b)
+        {
+            line_quad(&mut bands[band(dist)], sa, sb, sm::LINK_WIDTH);
+        }
+    }
     paint_bands(window, bands, c.link, c);
+    for w in way.windows(2) {
+        if let Some((sa, sb)) = pr.segment(w[0], w[1]) {
+            line_quad(&mut hover, sa, sb, sm::ROAD_HOVER_WIDTH);
+        }
+    }
     let (mut glow, mut lit) = (None, None);
     for &(a, b) in trail {
         if eye.distance_to_segment(a, b) > sm::DRAW_DISTANCE {

@@ -1,6 +1,6 @@
 //! The lit trail in the landscape: every step the camera flew between a folder and one of its subfolders (down,
-//! up, or to a sibling through the parent) stays softly lit on the road between them like a breadcrumb trail, for
-//! as long as the tab lives. The steps are kept as folder pairs; each scene finds the roads between them again.
+//! up, or to a sibling through the parent; in the FSN view also every wire ridden along) stays softly lit on the
+//! road between them like a breadcrumb trail, for as long as the tab lives. The steps are kept as folder pairs; each scene finds the roads between them again.
 
 use super::super::FileList;
 use crate::theme::scape as sm;
@@ -42,11 +42,17 @@ impl FileList {
             steps.push((a.to_path_buf(), from.clone()));
             steps.push((a.to_path_buf(), to.to_path_buf()));
         }
+        for (folder, sub) in steps {
+            self.scape_note_step(folder, sub);
+        }
+    }
+
+    /// The step between `folder` and its subfolder `sub` joins the trail (the lines follow at the next rebuild).
+    pub(super) fn scape_note_step(&mut self, folder: PathBuf, sub: PathBuf) {
         let trail = &mut self.scape.trail.steps;
-        for step in steps {
-            if !trail.contains(&step) {
-                trail.push(step);
-            }
+        let step = (folder, sub);
+        if !trail.contains(&step) {
+            trail.push(step);
         }
         let over = trail.len().saturating_sub(sm::TRAIL_MAX);
         trail.drain(..over);

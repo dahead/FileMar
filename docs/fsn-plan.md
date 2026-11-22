@@ -114,14 +114,21 @@ The file type is not shown by color, as in the original.
 
 - **Click** selects and flies the object to the middle of the view without turning the view's direction (the
   original's "select and zoom in"); with Ctrl or Shift it only selects.
-- **Click on a wire** travels along it to the child (or back to the parent).
+- **Click on a wire** rides along it to the child (from the child, back to the parent), lights it on the trail and
+  selects the pedestal it arrives at; the wire under the pointer is lit.
 - **Double click** opens a file; on a pedestal it warps: the folder becomes the tab's folder and the camera flies onto
   its pedestal.
 - **Right click** opens filemar's context menu.
 - **Free flight** as in the landscape: dragging looks around, the right button with W/A/S/D walks, the wheel moves
   forward and back. The middle button keeps filemar's meaning (open in a new tab) instead of the original's flying.
-- **Keys:** ←/→ along the row, ↑ into the depth to the first child, ↓ to the parent's pedestal, Enter opens, Home
-  flies to the overview, Alt+↑ goes to the parent folder.
+- **Keys:** on a pedestal ←/→ go to its siblings, ↑ into the front row of its boxes (without boxes: to the first
+  child), ↓ to the parent's pedestal; on a box ←/→ go through its field in reading order, ↑/↓ by a row, out of the
+  back row to the pedestal's first child, out of the front row onto the pedestal. Page Up and Page Down go a whole
+  level: to the first child, to the parent. Each step selects and flies like a click. Enter opens, Home flies to the
+  overview, Alt+↑ goes to the parent folder.
+- **Prune** (Ctrl+Shift+K) hides the selected folders' subfolders behind a cut wire stub, **Unprune** (Ctrl+Shift+L)
+  shows those of the selected pruned folders again, else of all; the tree glides into its new layout, new pedestals
+  grow out of the ground. Pruned folders are kept per tab.
 - **Overview map** as in the original: a hideable panel in a corner with every pedestal from above, the camera's view
   and the search matches; a click flies there, dragging moves.
 
@@ -151,7 +158,7 @@ The file type is not shown by color, as in the original.
 
 1. **Frame (done):** the mode and command, pedestals, boxes and wires with heights and the age color, balanced
    rows, the whole scan with its budget, the overview camera. The user judges it on Linux.
-2. **Use:** click with flight, travel on wires, light cones, arrow keys, warp, prune with animation.
+2. **Use (done):** click with flight, travel on wires, light cones, arrow keys, warp, prune with animation.
 3. **Search:** fading, beams, lit wires, F3.
 4. **Overview map.**
 5. **Remaining states:** tags, cut, hidden, links, no access, more than placed, folder colors, other file systems.

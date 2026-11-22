@@ -233,6 +233,9 @@ impl MenuBuilder<'_> {
         self.entry(0, Cmd::OpenLinkTarget);
         self.entry(0, Cmd::RunAsAdmin);
         self.entry(0, Cmd::OpenInTerminal);
+        // The FSN view's tree.
+        self.entry(0, Cmd::FsnPrune);
+        self.entry(0, Cmd::FsnUnprune);
         // Clipboard.
         self.entry(1, Cmd::Cut);
         self.entry(1, Cmd::Copy);
@@ -293,6 +296,8 @@ impl MenuBuilder<'_> {
         self.entry(0, Cmd::OpenInNewTabGroup);
         self.entry(0, Cmd::OpenInNewWindow);
         self.entry(0, Cmd::OpenFileLocation);
+        self.entry(0, Cmd::FsnPrune);
+        self.entry(0, Cmd::FsnUnprune);
         self.entry(1, Cmd::CopyPath);
         self.entry(1, Cmd::CopyName);
     }
@@ -352,6 +357,7 @@ impl MenuBuilder<'_> {
         self.submenu(0, tr_mark!("common.group_by"));
         self.entry(0, Cmd::SaveFolderView);
         self.entry(0, Cmd::ForgetFolderView);
+        self.entry(0, Cmd::FsnUnprune);
         self.entry(0, Cmd::Refresh);
         if in_trash {
             self.entry(1, Cmd::EmptyTrash);

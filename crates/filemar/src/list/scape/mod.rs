@@ -7,11 +7,15 @@
 //! matches ([`beams`]). Behind the overview stand the parent folder and the siblings ([`behind`]), the roads flown
 //! along stay lit ([`trail`]), the watcher's changes grow, sink and glide ([`live`]), near blocks cast contact
 //! shadows ([`shadow`]) and the sky follows the clock. The FSN view (`ViewMode::Fsn`) is the same machinery with
-//! core `scape::fsn`'s layout, the whole tree scanned, the boxes colored by age and no hinterland.
+//! core `scape::fsn`'s layout, the whole tree scanned, the boxes colored by age and no hinterland; its clicks fly,
+//! its wires carry rides, its arrow keys step through the tree and it prunes ([`fsn`]), and light cones mark its
+//! selection ([`cones`]).
 
 mod arrive;
 mod beams;
 mod behind;
+mod cones;
+mod fsn;
 mod ground;
 mod input;
 mod live;
@@ -28,7 +32,8 @@ use super::layout::Layout;
 use crate::shared::Shared;
 use crate::theme::scape as sm;
 use filemar_core::scape::behind::Hinterland;
-use filemar_core::scape::camera::{Camera, Flight};
+use filemar_core::scape::camera::{Camera, Flight, Travel};
+use filemar_core::scape::glide::Glide;
 use filemar_core::scape::project::Projector;
 use filemar_core::scape::scan::Tree;
 use filemar_core::scape::scene::{Owner, RootEntries, RootEntry, Scene};
@@ -45,6 +50,8 @@ pub(super) struct Scape {
     built: Option<SceneKey>,
     camera: Camera,
     flight: Option<Flight>,
+    /// The FSN view's ride along a wire.
+    travel: Option<Travel>,
     /// The folder the camera was placed for and whether that was in the FSN view, and whether the user moved it
     /// since (until then it follows the overview while items stream in).
     placed_for: PathBuf,
@@ -83,10 +90,17 @@ pub(super) struct Scape {
     birds_eye: bool,
     /// The light of the hour the sky was last lit for (minute since the Unix epoch).
     daylight: Option<(i64, filemar_core::scape::sky::Daylight)>,
+    /// The FSN view's pruned folders and a counter of their changes, and the glide into the layout after one.
+    pruned: Vec<PathBuf>,
+    prune_version: u64,
+    glide: Option<Glide>,
+    /// Painting buffer of the light cones, kept across frames.
+    cones: Vec<(u32, f32)>,
 }
 
-/// What a scene is built from: view version, load generation, scan version, calculated folder sizes, FSN view.
-type SceneKey = (u64, u64, u64, usize, bool);
+/// What a scene is built from: view version, load generation, scan version, calculated folder sizes, FSN view,
+/// prune version.
+type SceneKey = (u64, u64, u64, usize, bool, u64);
 
 impl Scape {
     fn projector(&self) -> Projector {
@@ -98,12 +112,12 @@ impl Scape {
     fn fly(&mut self, to: Camera, cx: &gpui::App) {
         let duration = crate::anim::duration(sm::FLIGHT, &Shared::get(cx).settings);
         self.flight = Some(Flight::new(self.camera, to, crate::anim::now(), duration));
-        (self.moved, self.birds_eye) = (true, false);
+        (self.travel, self.moved, self.birds_eye) = (None, true, false);
     }
 
     /// The user moved the camera.
     fn user_moved(&mut self) {
-        (self.flight, self.moved, self.birds_eye) = (None, true, false);
+        (self.flight, self.travel, self.moved, self.birds_eye) = (None, None, true, false);
     }
 
     /// The light of the hour now (worked out once a minute).
@@ -185,15 +199,27 @@ impl FileList {
         let key = self.scape_key();
         let rebuilt = self.scape.built != Some(key);
         if rebuilt {
+            // Only a prune changed: the tree glides into its new layout.
+            let pruning = self
+                .scape
+                .built
+                .is_some_and(|k| k.5 != key.5 && (k.0, k.1, k.2, k.3, k.4) == (key.0, key.1, key.2, key.3, key.4));
             self.scape.built = Some(key);
+            self.scape.glide = None;
             let now = unix_now();
-            let (shown, tree) = (Shown { list: self }, self.scape.tree.as_deref());
-            let mut scene =
-                if self.is_fsn() { Scene::build_fsn(&shown, tree, now) } else { Scene::build(&shown, tree, now) };
-            if let Some(h) = self.scape.behind.as_deref().filter(|_| !self.is_fsn()) {
-                scene.add_hinterland(h, now);
+            let scene = if self.is_fsn() {
+                self.fsn_build(now)
+            } else {
+                let mut scene = Scene::build(&Shown { list: self }, self.scape.tree.as_deref(), now);
+                if let Some(h) = self.scape.behind.as_deref() {
+                    scene.add_hinterland(h, now);
+                }
+                scene
+            };
+            let old = std::mem::replace(&mut self.scape.scene, scene);
+            if pruning {
+                self.fsn_glide_from(&old, cx);
             }
-            self.scape.scene = scene;
             (self.scape.hovered, self.scape.drop_block) = (None, None);
             self.scape_roads_rebuilt();
             self.scape_trail_rebuilt();
@@ -209,7 +235,7 @@ impl FileList {
         }
         if new_folder {
             self.scape.camera = self.scape_overview_pose();
-            (self.scape.flight, self.scape.moved, self.scape.birds_eye) = (None, false, false);
+            (self.scape.flight, self.scape.travel, self.scape.moved, self.scape.birds_eye) = (None, None, false, false);
             self.scape.followed = self.sel.cursor;
         }
         if rebuilt || new_folder {
@@ -221,7 +247,11 @@ impl FileList {
             if let Some(b) = self.sel.cursor.and_then(|item| self.scape_block_of_item(item))
                 && !self.scape.shows(b)
             {
-                let to = view::focus(&self.scape.scene, b);
+                let to = if self.is_fsn() {
+                    view::fsn_focus(&self.scape.scene, b, &self.scape.camera)
+                } else {
+                    view::focus(&self.scape.scene, b)
+                };
                 self.scape.fly(to, cx);
             }
         }
@@ -240,6 +270,18 @@ impl FileList {
                 s.flight = None;
             }
         }
+        if let Some(t) = &s.travel {
+            let (camera, done) = t.at(now);
+            s.camera = camera;
+            if done {
+                s.travel = None;
+            }
+        }
+        if let Some(g) = &s.glide
+            && !g.apply(&mut s.scene, now)
+        {
+            s.glide = None;
+        }
         let dir = s.input.walk_direction(&s.camera);
         let walking = dir != filemar_core::scape::math::Vec3::ZERO;
         if walking {
@@ -251,7 +293,7 @@ impl FileList {
         } else {
             s.last_step = None;
         }
-        s.flight.is_some() || walking
+        s.flight.is_some() || s.travel.is_some() || s.glide.is_some() || walking
     }
 
     /// The block of the shown item `item`.
@@ -275,7 +317,8 @@ impl FileList {
 
     /// What the scene is built from.
     fn scape_key(&self) -> SceneKey {
-        (self.view_version, self.load_generation, self.scape.tree_version, self.sized_count(), self.is_fsn())
+        let s = &self.scape;
+        (self.view_version, self.load_generation, s.tree_version, self.sized_count(), self.is_fsn(), s.prune_version)
     }
 
     /// The overview of the shown folder: the landscape's, or the FSN view's fitted to the view's width.

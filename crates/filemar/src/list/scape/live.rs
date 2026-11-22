@@ -10,7 +10,7 @@ use super::super::FileList;
 use super::super::geom::v2;
 use crate::theme::scape as sm;
 use filemar_core::listing::changes::Applied;
-use filemar_core::scape::math::{Aabb, Vec3, vec3};
+use filemar_core::scape::math::{Aabb, Vec3, along, vec3};
 use filemar_core::scape::scan::Tree;
 use filemar_core::scape::scene::{Look, Owner};
 use std::ffi::OsString;
@@ -91,7 +91,7 @@ impl Live {
 }
 
 /// The node of `tree` that the folder names `down` lead to below the shown folder.
-fn find_node(tree: &Tree, down: &[OsString]) -> Option<u32> {
+pub(super) fn find_node(tree: &Tree, down: &[OsString]) -> Option<u32> {
     let (first, rest) = down.split_first()?;
     let mut node = (0..tree.tops).find(|&n| tree.os_name(n) == first.as_os_str())?;
     for name in rest {
@@ -99,20 +99,6 @@ fn find_node(tree: &Tree, down: &[OsString]) -> Option<u32> {
             tree.children(node).find(|&c| tree.nodes[c as usize].is_folder() && tree.os_name(c) == name.as_os_str())?;
     }
     Some(node)
-}
-
-/// The point a fraction `k` along `path`, by length.
-fn along(path: &[Vec3], k: f32) -> Vec3 {
-    let total: f32 = path.windows(2).map(|w| w[0].distance(w[1])).sum();
-    let mut left = total * k;
-    for w in path.windows(2) {
-        let d = w[0].distance(w[1]);
-        if left <= d && d > 0.0 {
-            return w[0].lerp(w[1], left / d);
-        }
-        left -= d;
-    }
-    path.last().copied().unwrap_or(Vec3::ZERO)
 }
 
 impl FileList {

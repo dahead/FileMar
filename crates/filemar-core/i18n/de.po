@@ -483,6 +483,12 @@ msgstr "Ordneransicht vergessen"
 msgid "cmd.fsn"
 msgstr "FSN"
 
+msgid "cmd.fsn_prune"
+msgstr "Unterordner zurückschneiden"
+
+msgid "cmd.fsn_unprune"
+msgstr "Zurückgeschnittene Unterordner zeigen"
+
 msgid "cmd.full_screen"
 msgstr "Vollbild"
 
@@ -3502,6 +3508,9 @@ msgstr "GROSSBUCHSTABEN"
 
 msgid "rename.will_renamed"
 msgstr "{} von {} werden umbenannt"
+
+msgid "scape.fsn_hint"
+msgstr "Klick: hinfliegen  ·  Draht anklicken: entlangfahren  ·  Pfeiltasten: durch den Baum  ·  Rechte Taste halten + W A S D: gehen  ·  Pos1: Übersicht"
 
 msgid "scape.hint"
 msgstr "Rechte Taste halten + W A S D: gehen  ·  Ziehen: umsehen  ·  Mausrad: vor/zurück  ·  Pos1: Übersicht  ·  Linie anklicken: ihre Ordner"

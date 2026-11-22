@@ -1,7 +1,8 @@
 //! The landscape view's first-person camera (a position and two angles), its moves, and flights: time-based,
-//! interruptible ease-out moves to a target pose (a new flight starts where the camera is, so it never jumps).
+//! interruptible ease-out moves to a target pose (a new flight starts where the camera is, so it never jumps), and
+//! travels that follow a way on the ground (the FSN view's ride along a wire).
 
-use super::math::{Vec3, vec3};
+use super::math::{Vec3, along, vec3};
 use std::f32::consts::{PI, TAU};
 
 /// Vertical field of view (radians).
@@ -106,5 +107,44 @@ impl Flight {
         // Ease-out (cubic): fast start, gentle arrival.
         let eased = 1.0 - (1.0 - t).powi(3);
         (self.from.lerp(&self.to, eased), false)
+    }
+}
+
+/// A ride of the camera along a way on the ground to `to`: it follows the way's bends at the height and distance
+/// from the way it ends at, starting where the camera was (that gap closes on the way), speeding up and slowing
+/// down like a ride.
+#[derive(Clone, Debug)]
+pub struct Travel {
+    way: Vec<Vec3>,
+    from: Camera,
+    to: Camera,
+    start: f64,
+    duration: f32,
+}
+
+impl Travel {
+    /// A ride from `from` along `way` (at least two points, the last where `to` looks at) lasting `duration`
+    /// seconds (0: arrives at once).
+    pub fn new(from: Camera, to: Camera, way: Vec<Vec3>, start: f64, duration: f32) -> Travel {
+        Travel { way, from, to, start, duration }
+    }
+
+    /// The pose at time `now` and whether the ride has arrived.
+    pub fn at(&self, now: f64) -> (Camera, bool) {
+        let (Some(&first), Some(&last)) = (self.way.first(), self.way.last()) else { return (self.to, true) };
+        if self.duration <= 0.0 {
+            return (self.to, true);
+        }
+        let t = ((now - self.start) as f32 / self.duration).clamp(0.0, 1.0);
+        if t >= 1.0 {
+            return (self.to, true);
+        }
+        let k = t * t * (3.0 - 2.0 * t);
+        let offset = self.to.pos - last;
+        let gap = self.from.pos - (first + offset);
+        let mut camera = self.from.lerp(&self.to, k);
+        camera.pos = along(&self.way, k) + offset + gap * (1.0 - k);
+        camera.pos.y = camera.pos.y.max(MIN_EYE_HEIGHT);
+        (camera, false)
     }
 }

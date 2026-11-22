@@ -107,6 +107,11 @@ pub enum Cmd {
     /// The landscape's camera flies high above the shown folder and looks straight down like at a map (again:
     /// back to the overview).
     LandscapeBirdsEye,
+    /// The FSN view shows none of the subfolders of the selected folders.
+    FsnPrune,
+    /// The FSN view shows the subfolders of the selected pruned folders again (of all pruned folders when none of
+    /// them is selected).
+    FsnUnprune,
     HiddenItems,
     ShowThumbnails,
     SplitView,

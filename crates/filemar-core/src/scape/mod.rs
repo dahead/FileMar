@@ -3,16 +3,19 @@
 //! [`scene`] lays the landscape out, [`scan`] reads the subfolders on a worker, [`behind`] the parent folder behind
 //! it, [`route`] finds ways along its roads, [`camera`] and [`project`] turn it into screen polygons (no matrices, no
 //! allocation), [`view`] picks what one frame paints and [`sky`] lights the sky by the clock. [`fsn`] lays out the
-//! FSN view (`ViewMode::Fsn`) as the same kind of scene, closer to the original.
+//! FSN view (`ViewMode::Fsn`) as the same kind of scene, closer to the original; [`steps`] are its arrow keys and
+//! [`glide`] moves its scene into a new layout after a prune.
 
 pub mod behind;
 pub mod camera;
 pub mod class;
 pub mod fsn;
+pub mod glide;
 pub mod math;
 pub mod project;
 pub mod route;
 pub mod scan;
 pub mod scene;
 pub mod sky;
+pub mod steps;
 pub mod view;

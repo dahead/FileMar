@@ -3,7 +3,9 @@
 //! Shift adds), and Esc lets the picked items go; dragging anywhere else turns the view; holding the right
 //! button turns the view and lets W/A/S/D (Q/E down and up, Shift faster) walk, a right click without moving opens
 //! the context menu; the wheel moves forward and back; Home flies to the overview. A click on a line chooses its
-//! road, Esc or a click on empty ground lets it go. Other keys are the list's.
+//! road, Esc or a click on empty ground lets it go. In the FSN view a plain click also flies to what it selected, a
+//! click on a wire rides along it and the arrow keys step through the tree (`super::fsn`). Other keys are the
+//! list's.
 
 use super::super::geom::V2;
 use super::super::{FileList, ListEvent};
@@ -50,8 +52,9 @@ struct Press {
     /// Pointer travel since the press (pixels).
     moved: f32,
     owner: Option<Owner>,
-    /// Ctrl (or Cmd) was held.
+    /// Ctrl (or Cmd) was held, Shift was held.
     command: bool,
+    shift: bool,
     /// Pressed on an already selected item without modifiers: on release without dragging only it stays selected.
     pending_single: Option<u32>,
     /// The scene the press was made on: its rows are positions in that view, of no use once it changed.
@@ -83,6 +86,9 @@ impl FileList {
         let plain = !(m.control || m.platform || m.alt || m.shift);
         if ks.key == "home" && plain {
             self.scape_overview(cx);
+            return true;
+        }
+        if self.is_fsn() && plain && self.fsn_key(&ks.key, cx) {
             return true;
         }
         if ks.key == "escape" && plain && self.scape.roads.chosen.is_some() {
@@ -129,7 +135,8 @@ impl FileList {
         let scene = self.scape_key();
         let current = self.scape.built == Some(scene);
         let owner = self.scape_pick(p).filter(|_| current).map(|b| self.scape.scene.blocks[b as usize].owner);
-        let mut press = Press { button: e.button, last: p, moved: 0.0, owner, command, pending_single: None, scene };
+        let (shift, pending_single) = (mods.shift, None);
+        let mut press = Press { button: e.button, last: p, moved: 0.0, owner, command, shift, pending_single, scene };
         match e.button {
             MouseButton::Left if e.click_count == 2 && !mods.shift && !command && !mods.alt => {
                 self.scape.input.press = None;
@@ -209,11 +216,21 @@ impl FileList {
             s.input.keys = KeysHeld::default();
         }
         let hovered = if over { self.scape_pick(p) } else { None };
-        // A line lies on the ground: any block under the pointer stands in front of it.
-        let road = if over && hovered.is_none() { self.scape_pick_road(p) } else { None };
-        if (hovered, road) != (self.scape.hovered, self.scape.roads.hovered) {
-            (self.scape.hovered, self.scape.roads.hovered) = (hovered, road);
+        let (road, way) = self.scape_hover_lines(p, over && hovered.is_none());
+        let roads = &self.scape.roads;
+        if (hovered, road, way) != (self.scape.hovered, roads.hovered, roads.way) {
+            (self.scape.hovered, self.scape.roads.hovered, self.scape.roads.way) = (hovered, road, way);
             cx.notify();
+        }
+    }
+
+    /// The road (landscape) or the wire (FSN view) under the window point `p` when `free` (a line lies on the
+    /// ground: any block under the pointer stands in front of it).
+    pub(super) fn scape_hover_lines(&self, p: V2, free: bool) -> (Option<u32>, Option<(u32, usize)>) {
+        match free {
+            false => (None, None),
+            true if self.is_fsn() => (None, self.scape_pick_way(p)),
+            true => (self.scape_pick_road(p), None),
         }
     }
 
@@ -228,7 +245,11 @@ impl FileList {
             return cx.notify();
         }
         let click = press.moved < sm::DRAG_THRESHOLD;
+        let plain = !(press.command || press.shift);
         match button {
+            MouseButton::Left if click && plain && self.is_fsn() => {
+                self.fsn_click(press.owner, press.pending_single, p, cx)
+            }
             MouseButton::Left if click => match press.owner {
                 Some(Owner::Row(_)) => {
                     if let Some(item) = press.pending_single {
@@ -236,7 +257,7 @@ impl FileList {
                     }
                 }
                 None if !press.command => {
-                    let road = self.scape_pick_road(p);
+                    let road = if self.is_fsn() { None } else { self.scape_pick_road(p) };
                     if road.is_none() {
                         self.sel.clear();
                         self.scape.picked.clear();
@@ -282,6 +303,27 @@ impl FileList {
             _ => {}
         }
         cx.notify();
+    }
+}
+
+impl FileList {
+    /// A plain click in the FSN view, released on `owner`'s block (pressed on the already selected item
+    /// `pending_single`): selects it and flies it to the middle of the view; on a wire, rides along it; on empty
+    /// ground, lets the selection go.
+    fn fsn_click(&mut self, owner: Option<Owner>, pending_single: Option<u32>, p: V2, cx: &mut Context<Self>) {
+        if let Some(item) = pending_single {
+            self.sel.select_only(item);
+        }
+        match owner.and_then(|o| self.scape.scene.block_of(o)) {
+            Some(b) => self.fsn_go_to(b, cx),
+            None => match self.scape_pick_way(p) {
+                Some((road, member)) => self.fsn_travel(road, member, cx),
+                None => {
+                    self.sel.clear();
+                    self.scape.picked.clear();
+                }
+            },
+        }
     }
 }
 

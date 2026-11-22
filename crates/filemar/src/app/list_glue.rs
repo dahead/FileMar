@@ -214,6 +214,8 @@ impl Root {
             Cmd::LandscapeBirdsEye => {
                 matches!(l.mode(), filemar_core::settings::ViewMode::Landscape | filemar_core::settings::ViewMode::Fsn)
             }
+            Cmd::FsnPrune => l.can_prune(),
+            Cmd::FsnUnprune => l.can_unprune(),
             // Saving again only when the list shows another look than the saved one.
             Cmd::SaveFolderView => matches!(l.folder_view_state(), FolderViewState::Unsaved | FolderViewState::Changed),
             Cmd::ForgetFolderView => matches!(l.folder_view_state(), FolderViewState::Saved | FolderViewState::Changed),
@@ -280,6 +282,8 @@ fn list_command(l: &mut FileList, cmd: Cmd, cx: &mut Context<FileList>) {
         Cmd::View(mode) => l.set_mode(mode, cx),
         Cmd::Zoom(larger) => l.zoom(larger, cx),
         Cmd::LandscapeBirdsEye => l.toggle_birds_eye(cx),
+        Cmd::FsnPrune => l.fsn_prune(cx),
+        Cmd::FsnUnprune => l.fsn_unprune(cx),
         Cmd::SaveFolderView => l.save_folder_view(cx),
         Cmd::ForgetFolderView => l.forget_folder_view(cx),
         Cmd::FolderColor(index) => {

@@ -29,7 +29,7 @@ enum Arrival {
 }
 
 /// The folder names of the relative path `rel`.
-fn names(rel: &Path) -> Vec<OsString> {
+pub(super) fn names(rel: &Path) -> Vec<OsString> {
     rel.components()
         .filter_map(|c| match c {
             Component::Normal(n) => Some(n.to_owned()),
@@ -101,6 +101,7 @@ impl FileList {
         let duration = crate::anim::duration(sm::ARRIVAL, &Shared::get(cx).settings);
         self.scape.camera = start;
         self.scape.flight = Some(Flight::new(start, to, crate::anim::now(), duration));
+        self.scape.travel = None;
         // Not moved by the user: the flight keeps heading for the overview while the items stream in.
         self.scape.moved = false;
     }

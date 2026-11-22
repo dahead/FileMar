@@ -46,6 +46,19 @@ pub const WHEEL_STEP: f32 = 3.0;
 pub const FLIGHT: f32 = 0.45;
 /// Duration of the flight into a subfolder or out to a parent folder.
 pub const ARRIVAL: f32 = 0.7;
+/// The FSN view's ride along a wire: its duration at least, per unit of the way, and at most (seconds).
+pub const TRAVEL_BASE: f32 = 0.45;
+pub const TRAVEL_PER_UNIT: f32 = 0.012;
+pub const TRAVEL_MAX: f32 = 1.4;
+/// How long the FSN view's tree glides into its new layout after a prune (seconds).
+pub const PRUNE_GLIDE: f32 = 0.25;
+/// The FSN view's light cones: how high above its object a cone starts, the radius of its spot around a box,
+/// the points of a spot's rim, how many are drawn at most, and how much brighter a lit box gets.
+pub const CONE_HEIGHT: f32 = 12.0;
+pub const CONE_RADIUS: f32 = 0.95;
+pub const CONE_SEGMENTS: usize = 16;
+pub const MAX_CONES: usize = 64;
+pub const CONE_LIT: f32 = 0.3;
 /// How far a platform rises while a drag hovers over it (world units).
 pub const DROP_RISE: f32 = 0.5;
 /// Search beams: how high they reach above their block (world units), the narrowest a beam's core gets (pixels),
@@ -117,6 +130,11 @@ pub struct ScapeColors {
     pub trail_glow: Rgba,
     /// Contact shadows on the platforms.
     pub shadow: Rgba,
+    /// The FSN view's light cones and their spots, and those of the cursor item.
+    pub cone: Rgba,
+    pub spot: Rgba,
+    pub cone_strong: Rgba,
+    pub spot_strong: Rgba,
     /// Stars, and how bright they are as a whole (0: none, by day).
     pub star: Rgba,
     pub stars: f32,
@@ -149,7 +167,14 @@ impl ScapeColors {
             horizon = mix(mix(horizon, night_horizon, 0.3 * day.night), glow, 0.3 * day.twilight);
             0.7 * day.night
         };
+        // Warm white light in the dark, a light of the accent's hue on a light ground (white would not show).
+        let light = if p.dark { mix(white, p.accent, 0.2) } else { mix(p.accent, white, 0.25) };
+        let (cone, spot) = if p.dark { (0.1, 0.32) } else { (0.14, 0.38) };
         ScapeColors {
+            cone: Rgba { a: cone, ..light },
+            spot: Rgba { a: spot, ..light },
+            cone_strong: Rgba { a: cone * 1.9, ..light },
+            spot_strong: Rgba { a: (spot * 1.7).min(0.75), ..light },
             sky_top,
             horizon,
             ground,

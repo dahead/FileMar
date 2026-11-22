@@ -37,6 +37,8 @@ pub(super) struct RoadState {
     start: Option<RoadStart>,
     /// The road under the pointer.
     pub hovered: Option<u32>,
+    /// The FSN view's wire under the pointer: road and member (a click rides along it).
+    pub way: Option<(u32, usize)>,
 }
 
 impl FileList {
@@ -44,6 +46,12 @@ impl FileList {
     pub(super) fn scape_pick_road(&self, p: V2) -> Option<u32> {
         let pr = self.scape.projector();
         view::pick_road(&self.scape.scene, &pr, [p.x, p.y], sm::ROAD_PICK_PIXELS, sm::DRAW_DISTANCE)
+    }
+
+    /// The FSN view's wire under the window point `p`: road and member.
+    pub(super) fn scape_pick_way(&self, p: V2) -> Option<(u32, usize)> {
+        let pr = self.scape.projector();
+        view::pick_way(&self.scape.scene, &pr, [p.x, p.y], sm::ROAD_PICK_PIXELS, sm::DRAW_DISTANCE)
     }
 
     /// Chooses `road` (`None`: lets the chosen one go) and flies to show it.
@@ -84,7 +92,7 @@ impl FileList {
         };
         let chosen = owner.and_then(|o| s.scene.block_of(o)).and_then(|b| s.scene.road_of(b));
         let start = chosen.and(s.roads.start);
-        self.scape.roads = RoadState { chosen, start, hovered: None };
+        self.scape.roads = RoadState { chosen, start, hovered: None, way: None };
     }
 
     /// Whether block `b` is the platform of a subfolder along the chosen road (its name stands on the road).

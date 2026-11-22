@@ -34,7 +34,7 @@ pub const MAX_ROOT_FILES: usize = 4096;
 pub const MAX_ROOT_DIRS: usize = 256;
 
 /// Whom a block stands for.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Owner {
     /// The shown folder's own platform.
     Root,
@@ -165,6 +165,16 @@ pub struct Scene {
     pub members: Vec<Member>,
     /// The points of the members' ways.
     pub(super) ways: Vec<Vec3>,
+    /// The cut wire stubs at the back of pruned folders (FSN view).
+    pub stubs: Vec<Stub>,
+}
+
+/// A short wire cut off at the back of a pruned folder's platform `platform`, from `a` to `b` on the ground.
+#[derive(Clone, Copy, Debug)]
+pub struct Stub {
+    pub platform: u32,
+    pub a: Vec3,
+    pub b: Vec3,
 }
 
 /// A folder to place: the block owner of its platform and the scan node with its contents.
@@ -268,6 +278,11 @@ impl Scene {
             bounds = bounds.with(l.a).with(l.b);
         }
         self.road_members(road).iter().fold(bounds, |acc, m| acc.union(&platform(m.block)))
+    }
+
+    /// The way of road member `m` from its folder's platform to the front of its own (points on the ground).
+    pub fn way(&self, m: &Member) -> &[Vec3] {
+        &self.ways[m.way.0 as usize..m.way.1 as usize]
     }
 
     /// Stores a member's way, returning its range in [`Scene::ways`].

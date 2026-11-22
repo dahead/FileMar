@@ -1,8 +1,8 @@
 //! What one frame of the landscape draws and where the camera goes: the visible blocks in painting order
 //! (platforms, then blocks, each back to front: the painter's algorithm, there is no depth buffer), the overview
-//! pose, the poses that look at one block or one road, and the road under the pointer.
+//! pose, the poses that look at one block or one road, and the road (or the FSN view's wire) under the pointer.
 
-use super::camera::{Camera, FOV_Y, MAX_PITCH};
+use super::camera::{Camera, FOV_Y, MAX_PITCH, MIN_EYE_HEIGHT};
 use super::math::{Aabb, vec3};
 use super::project::{P2, Projector};
 use super::scene::{Owner, PLATFORM_HEIGHT, Scene};
@@ -106,6 +106,28 @@ pub fn focus(scene: &Scene, block: u32) -> Camera {
     }
 }
 
+/// How far the FSN view's camera stays from a box it flies to, and from a platform (plus its size).
+const FSN_BOX_DISTANCE: f32 = 7.0;
+const FSN_PLATFORM_DISTANCE: f32 = 6.0;
+
+/// The FSN view's "select and zoom in" from the camera `from`: the camera looking the same way at block `block` in
+/// the middle of the view (the view does not turn), a platform's top from far enough to see all of it, a box from
+/// close by.
+pub fn fsn_focus(scene: &Scene, block: u32, from: &Camera) -> Camera {
+    let b = &scene.blocks[block as usize];
+    let (lo, hi) = (b.aabb.min, b.aabb.max);
+    let (target, dist) = if b.is_platform() {
+        let size = (hi.x - lo.x).max(hi.z - lo.z);
+        let top = vec3((lo.x + hi.x) * 0.5, hi.y, (lo.z + hi.z) * 0.5);
+        (top, (FSN_PLATFORM_DISTANCE + size * 1.1).min(MAX_OVERVIEW_DISTANCE))
+    } else {
+        (b.aabb.center(), FSN_BOX_DISTANCE)
+    };
+    let mut pos = target - from.forward() * dist;
+    pos.y = pos.y.max(MIN_EYE_HEIGHT);
+    Camera { pos, ..*from }
+}
+
 /// The camera looking down at road `road` with it and its subfolders' platforms in the middle of the view.
 pub fn road(scene: &Scene, road: u32) -> Camera {
     frame(&scene.road_bounds(road))
@@ -141,6 +163,24 @@ pub fn pick_road(scene: &Scene, pr: &Projector, p: P2, max_px: f32, max_dist: f3
         }
     }
     best.1
+}
+
+/// The FSN view's wire under the screen point `p`: of the road with a line within `max_px` pixels of it, the member
+/// whose way passes nearest `p` (as road and index among its members; on a shared stretch the first one).
+pub fn pick_way(scene: &Scene, pr: &Projector, p: P2, max_px: f32, max_dist: f32) -> Option<(u32, usize)> {
+    let road = pick_road(scene, pr, p, max_px, max_dist)?;
+    let mut best = (f32::INFINITY, None);
+    for (i, m) in scene.road_members(road).iter().enumerate() {
+        for w in scene.way(m).windows(2) {
+            if let Some((a, b)) = pr.segment(w[0], w[1]) {
+                let d = distance_to_segment_2d(p, a, b);
+                if d < best.0 {
+                    best = (d, Some(i));
+                }
+            }
+        }
+    }
+    best.1.map(|i| (road, i))
 }
 
 fn distance_to_segment_2d(p: P2, a: P2, b: P2) -> f32 {

@@ -2,7 +2,8 @@
 //! links and lit trail ([`super::ground`]) and the platforms with the contact shadows of their near blocks, then
 //! the files back to front – near ones as one path of triangles per side (no tessellation), small far ones as two
 //! rectangles, each aged by its patina, the hinterland faded, the watcher's sinking and gliding blocks among them –
-//! then the search beams, and last the labels, the chosen road's names and the information panel.
+//! then the FSN view's light cones and the search beams, and last the labels, the chosen road's names and the
+//! information panel.
 
 use super::super::FileList;
 use super::super::format;
@@ -41,12 +42,12 @@ impl FileList {
         let changing = self.scape.live.moving(now);
         let over = hitbox.is_hovered(window);
         if !over {
-            (self.scape.hovered, self.scape.roads.hovered) = (None, None);
+            (self.scape.hovered, self.scape.roads.hovered, self.scape.roads.way) = (None, None, None);
         } else if moving {
             // The landscape moves under a resting pointer.
             self.scape.hovered = self.scape_pick(self.pointer.pos);
-            self.scape.roads.hovered =
-                if self.scape.hovered.is_none() { self.scape_pick_road(self.pointer.pos) } else { None };
+            let (road, way) = self.scape_hover_lines(self.pointer.pos, self.scape.hovered.is_none());
+            (self.scape.roads.hovered, self.scape.roads.way) = (road, way);
         }
         let colors = ScapeColors::new(self.palette, self.scape.daylight());
         let pr = self.scape.projector();
@@ -67,15 +68,19 @@ impl FileList {
             }
             pt.window.paint_layer(area.bounds(), |window| {
                 ground::grid(window, &pr, &camera, &colors);
-                let roads = &self.scape.roads;
+                let (roads, scene) = (&self.scape.roads, &self.scape.scene);
                 let trail = &self.scape.trail.lines;
-                ground::links(window, &pr, &self.scape.scene, (roads.hovered, roads.chosen), trail, &colors);
+                let way = roads.way.map_or(&[][..], |(r, m)| scene.way(&scene.road_members(r)[m]));
+                ground::links(window, &pr, scene, (roads.hovered, roads.chosen), (trail, way), &colors);
                 self.paint_blocks(window, &pr, &visible[..platforms], &colors);
             });
             pt.window.paint_layer(area.bounds(), |window| {
                 self.paint_blocks(window, &pr, &visible[platforms..], &colors);
             });
-            pt.window.paint_layer(area.bounds(), |window| self.paint_beams(window, &pr, &colors));
+            pt.window.paint_layer(area.bounds(), |window| {
+                self.paint_cones(window, &pr, &visible, &colors);
+                self.paint_beams(window, &pr, &colors);
+            });
             self.paint_labels(pt, &pr, &visible, &mut labels, &colors);
             self.paint_road_labels(pt, &pr, &mut labels, &colors);
             self.paint_info(pt, area, &colors);
@@ -92,6 +97,7 @@ impl FileList {
         let mut poly = Poly::default();
         let focus = if self.keyboard_focus { self.sel.cursor } else { None };
         let now = crate::anim::now();
+        let fsn = self.is_fsn();
         for &(b, dist) in visible {
             if b >= LIVE_BASE {
                 self.paint_live_block(window, pr, b - LIVE_BASE, dist, c, now, &mut poly);
@@ -121,8 +127,9 @@ impl FileList {
                 aabb.max.y += sm::DROP_RISE;
                 base = mix(base, c.accent, 0.5);
             }
+            // In the FSN view a light cone marks the selection: the box is only lit by it.
             if selected {
-                base = mix(base, c.accent, 0.6);
+                base = if fsn { mix(base, WHITE, sm::CONE_LIT) } else { mix(base, c.accent, 0.6) };
             }
             if self.scape.hovered == Some(b) {
                 base = mix(base, WHITE, 0.2);
@@ -160,7 +167,7 @@ impl FileList {
                     return;
                 }
                 fill(window, poly.points(), sm::fog(sm::shade(base, sm::side_light(side)), c.horizon, dist));
-                if selected || focused {
+                if (selected || focused) && !fsn {
                     outline(window, poly.points(), if focused { 2.0 } else { 1.0 }, c.accent);
                 }
             });
@@ -257,7 +264,8 @@ impl FileList {
     fn paint_info(&self, pt: &mut Painter, area: Rect, c: &ScapeColors) {
         let panel = if self.is_fsn() { None } else { self.paint_item_panel(pt, area, c) };
         let panel_right = panel.unwrap_or(area.left() + 300.0);
-        let line = pt.shape(t("scape.hint"), Size::Small, c.label_text);
+        let hint = if self.is_fsn() { t("scape.fsn_hint") } else { t("scape.hint") };
+        let line = pt.shape(hint, Size::Small, c.label_text);
         let (w, h) = (f32::from(line.width()), pt.line_height(Size::Small));
         let r = Rect::from_min_size(
             v2(area.right() - w - 3.0 * PAD - 8.0, area.bottom() - h - 2.0 * PAD - 8.0),

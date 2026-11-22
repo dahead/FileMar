@@ -87,6 +87,25 @@ impl Neg for Vec3 {
     }
 }
 
+/// The point a fraction `k` (0…1) along the polyline `path`, by length.
+pub fn along(path: &[Vec3], k: f32) -> Vec3 {
+    let total: f32 = path.windows(2).map(|w| w[0].distance(w[1])).sum();
+    let mut left = total * k;
+    for w in path.windows(2) {
+        let d = w[0].distance(w[1]);
+        if left <= d && d > 0.0 {
+            return w[0].lerp(w[1], left / d);
+        }
+        left -= d;
+    }
+    path.last().copied().unwrap_or(Vec3::ZERO)
+}
+
+/// The length of the polyline `path`.
+pub fn length(path: &[Vec3]) -> f32 {
+    path.windows(2).map(|w| w[0].distance(w[1])).sum()
+}
+
 /// An axis-aligned box.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Aabb {

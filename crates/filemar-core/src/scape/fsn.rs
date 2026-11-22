@@ -3,16 +3,18 @@
 //! their age), and its subfolders stand in a row behind it, linked by wires fanning out from its back. Everything
 //! the scan read is laid out at once. A folder with many children puts them in several rows behind it, reached by a
 //! spine left of them, as many rows as make its subtree about [`ASPECT`] times as deep as wide: a subtree never runs
-//! off sideways (neighbors stay close) nor endlessly towards the horizon. The result is an ordinary [`Scene`], so
-//! picking, flights, roads and painting work as in the landscape.
+//! off sideways (neighbors stay close) nor endlessly towards the horizon. A pruned folder places none of its
+//! subfolders and has a cut wire stub at its back instead. The result is an ordinary [`Scene`], so picking, flights,
+//! roads and painting work as in the landscape.
 
 use super::math::{Aabb, vec3};
 use super::scan::Tree;
 use super::scan::{Limits, NodeKind};
 use super::scene::{
     BLOCK, Block, CELL, Ctx, Dir, Group, LINK_Y, Link, Look, MARGIN, MIN_PLATFORM, Member, Owner, Road, RootEntries,
-    Scene, file_height, patina,
+    Scene, Stub, file_height, patina,
 };
+use std::collections::HashSet;
 
 /// The scan of the FSN view: the whole tree below the shown folder, nearest levels first, up to a node budget (the
 /// original turned slow beyond about 1,500 folders; 8,000 nodes are about 2,000 folders and keep a large tree's
@@ -32,6 +34,8 @@ const UNREAD_HEIGHT: f32 = 0.2;
 const MIN_HEIGHT: f32 = 0.3;
 const HEIGHT_PER_DIGIT: f32 = 0.32;
 const MAX_HEIGHT: f32 = 4.0;
+/// Length of a pruned folder's cut wire stub.
+const STUB: f32 = 1.6;
 
 struct Measure {
     w: f32,
@@ -46,15 +50,22 @@ struct Measure {
     children: Vec<(Dir, Measure)>,
     /// The rows of children: end index into `children` of each row, and each row's width.
     rows: Vec<(usize, f32)>,
+    /// Pruned: it has subfolders, none of them placed.
+    pruned: bool,
 }
 
 impl Scene {
     /// The FSN view of the shown items `entries` with the scan `tree`, aged as of `now` (seconds since the Unix
-    /// epoch).
-    pub fn build_fsn<E: RootEntries + ?Sized>(entries: &E, tree: Option<&Tree>, now: i64) -> Scene {
+    /// epoch), without the subfolders of the folders in `pruned`.
+    pub fn build_fsn<E: RootEntries + ?Sized>(
+        entries: &E,
+        tree: Option<&Tree>,
+        now: i64,
+        pruned: &HashSet<Owner>,
+    ) -> Scene {
         let ctx = Ctx::new(entries, tree, now);
         let root = Dir { owner: Owner::Root, node: None };
-        let m = measure(&ctx, root);
+        let m = measure(&ctx, root, pruned);
         let mut scene = Scene::default();
         scene.place_fsn(&ctx, root, &m, 0.0, 0.0);
         scene
@@ -84,6 +95,10 @@ impl Scene {
         });
         let more = ctx.more(dir);
         self.groups.push(Group { bounds, first, end: self.blocks.len() as u32, more, size: m.own, exact: read });
+        if m.pruned {
+            let (a, b) = (vec3(cx, LINK_Y, back), vec3(cx, LINK_Y, back - STUB));
+            self.stubs.push(Stub { platform: first, a, b });
+        }
         if m.children.is_empty() {
             return;
         }
@@ -132,7 +147,7 @@ impl Scene {
     }
 }
 
-fn measure<E: RootEntries + ?Sized>(ctx: &Ctx<E>, dir: Dir) -> Measure {
+fn measure<E: RootEntries + ?Sized>(ctx: &Ctx<E>, dir: Dir, pruned: &HashSet<Owner>) -> Measure {
     let root = dir.owner == Owner::Root;
     let n = ctx.file_count(dir);
     // The shown folder's field is square (the arrow keys know its columns); the others are deeper than wide, so
@@ -144,11 +159,13 @@ fn measure<E: RootEntries + ?Sized>(ctx: &Ctx<E>, dir: Dir) -> Measure {
     let own = own_size(ctx, dir);
     let h = own
         .map_or(UNREAD_HEIGHT, |b| (MIN_HEIGHT + (b as f64 + 1.0).log10() as f32 * HEIGHT_PER_DIGIT).min(MAX_HEIGHT));
-    let children: Vec<(Dir, Measure)> = ctx.subdirs(dir).into_iter().map(|c| (c, measure(ctx, c))).collect();
-    let mut m = Measure { w, d, h, cols, own, sub_w: w, sub_d: d, children: Vec::new(), rows: Vec::new() };
-    if children.is_empty() {
+    let subdirs = ctx.subdirs(dir);
+    let cut = !subdirs.is_empty() && pruned.contains(&dir.owner);
+    let mut m = Measure { w, d, h, cols, own, sub_w: w, sub_d: d, children: Vec::new(), rows: Vec::new(), pruned: cut };
+    if subdirs.is_empty() || cut {
         return m;
     }
+    let children: Vec<(Dir, Measure)> = subdirs.into_iter().map(|c| (c, measure(ctx, c, pruned))).collect();
     // Every number of rows is tried; the one whose subtree comes closest to the aspect wins (fewer rows on a tie).
     let total = children.iter().map(|(_, c)| c.sub_w).sum::<f32>() + GAP * (children.len() - 1) as f32;
     let (mut rows, mut best) = (Vec::new(), f32::INFINITY);

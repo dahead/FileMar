@@ -483,6 +483,12 @@ msgstr ""
 msgid "cmd.fsn"
 msgstr ""
 
+msgid "cmd.fsn_prune"
+msgstr ""
+
+msgid "cmd.fsn_unprune"
+msgstr ""
+
 msgid "cmd.full_screen"
 msgstr ""
 
@@ -3501,6 +3507,9 @@ msgid "rename.uppercase"
 msgstr ""
 
 msgid "rename.will_renamed"
+msgstr ""
+
+msgid "scape.fsn_hint"
 msgstr ""
 
 msgid "scape.hint"

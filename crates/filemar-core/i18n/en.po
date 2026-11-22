@@ -483,6 +483,12 @@ msgstr "Forget folder view"
 msgid "cmd.fsn"
 msgstr "FSN"
 
+msgid "cmd.fsn_prune"
+msgstr "Prune subfolders"
+
+msgid "cmd.fsn_unprune"
+msgstr "Show pruned subfolders"
+
 msgid "cmd.full_screen"
 msgstr "Full screen"
 
@@ -3502,6 +3508,9 @@ msgstr "UPPERCASE"
 
 msgid "rename.will_renamed"
 msgstr "{} of {} will be renamed"
+
+msgid "scape.fsn_hint"
+msgstr "Click: fly there  ·  Click a wire: ride along it  ·  Arrow keys: through the tree  ·  Hold right button + W A S D: walk  ·  Home: overview"
 
 msgid "scape.hint"
 msgstr "Hold right button + W A S D: walk  ·  Drag: look around  ·  Wheel: forward/back  ·  Home: overview  ·  Click a line: its folders"
