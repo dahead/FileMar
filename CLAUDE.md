@@ -199,7 +199,8 @@ Each thing to remember is one sentence here, never a Claude memory file and neve
   entry count), a tower cut at the reference height fading into the sky, a tooltip per segment and a double click
   into the folder's own timeline; it has no on-screen unit switch (the user wants no controls breaking the
   immersion) but scales itself, the unit and the pitch fitted to the folder and the plain wheel zooming through the
-  units around the pointer (Shift+wheel scrolls), with the units still in the View menu and the palette.
+  units around the pointer (Shift+wheel scrolls), and at the user's wish the units have no menu or palette
+  commands either.
 - The user rejected the timeline's water reflection, its ripple animation and break marks on single segments as
   useless, and wants segment heights to show the files' sizes.
 - The timeline is the one exception to functional-only animation: its transitions (time travel with flash, light

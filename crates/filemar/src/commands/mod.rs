@@ -102,8 +102,6 @@ pub enum Cmd {
     View(ViewMode),
     /// One zoom step (`true` = larger): the icon size of the current view.
     Zoom(bool),
-    /// The timeline's unit (only units fitting the shown items' time span can run).
-    TimeUnit(filemar_core::timeline::TimeUnit),
     /// The timeline runs from top to bottom (else from left to right).
     TimelineVertical,
     HiddenItems,

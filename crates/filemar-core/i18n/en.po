@@ -774,9 +774,6 @@ msgstr "Tag 9"
 msgid "cmd.tiles"
 msgstr "Tiles"
 
-msgid "cmd.time_unit"
-msgstr "Time unit"
-
 msgid "cmd.timeline"
 msgstr "Timeline"
 
@@ -3760,18 +3757,6 @@ msgstr "New shell (right-click: choose)"
 
 msgid "terminal.no_shell_found"
 msgstr "No shell found."
-
-msgid "timeline.days"
-msgstr "Days"
-
-msgid "timeline.hours"
-msgstr "Hours"
-
-msgid "timeline.months"
-msgstr "Months"
-
-msgid "timeline.years"
-msgstr "Years"
 
 msgid "toolbar.filter_folder"
 msgstr "Filter this folder by name, size, date and type"

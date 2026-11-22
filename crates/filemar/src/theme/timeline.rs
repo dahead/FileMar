@@ -1,5 +1,5 @@
-//! Sizes, durations and colors of the timeline view (`list/timeline`): a skyline under a clear night sky, standing
-//! on the ground that holds the axis labels. The colors come from the palette (a dark theme gets a night sky with stars, a
+//! Sizes, durations and colors of the timeline view (`list/timeline`): a skyline under a clear night sky, standing on
+//! the ground that holds the axis labels. The colors come from the palette (a dark theme gets a night sky with stars, a
 //! light one a pale day sky); the classes of the segments keep their hues in soft, star-like tints.
 
 use super::{Palette, mix};

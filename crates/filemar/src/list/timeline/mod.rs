@@ -1,12 +1,12 @@
 //! The timeline view of the list (`ViewMode::Timeline`, towers in core `timeline::skyline`): the shown items as a
-//! skyline along one time axis (horizontal, oldest left, or vertical, oldest at the top, from the settings), one
-//! tower per unit of time that holds items, its segments one item each in its class's tint and as tall as the
-//! logarithm of its size (a folder: of its entry count), the axis labels on the ground below. Empty units take no
-//! room. The view scales itself: a folder comes in with the unit that tells its items apart best while the whole
-//! skyline still fits the view, its towers spread over the width; the wheel changes the pitch and goes on to the
-//! next finer or coarser unit at its ends (remembered per folder), keeping the skyline's length. Items are the list's own, so selection, commands, context menu and drags work as in every view ([`input`] for
-//! mouse and keys, [`paint`], [`axis`] and [`fx`] for a frame, [`sync`] for the towers, [`scan`] for the folders'
-//! entry counts).
+//! skyline along one time axis (horizontal, oldest left, or vertical, oldest at the top, from the settings), one tower
+//! per unit of time that holds items, its segments one item each in its class's tint and as tall as the logarithm of
+//! its size (a folder: of its entry count), the axis labels on the ground below. Empty units take no room. The view
+//! scales itself: a folder comes in with the unit that tells its items apart best while the whole skyline still fits
+//! the view, its towers spread over the width; the wheel changes the pitch and goes on to the next finer or coarser
+//! unit at its ends (remembered per folder), keeping the skyline's length. Items are the list's own, so selection,
+//! commands, context menu and drags work as in every view ([`input`] for mouse and keys, [`paint`], [`axis`] and [`fx`]
+//! for a frame, [`sync`] for the towers, [`scan`] for the folders' entry counts).
 
 mod axis;
 mod fx;
@@ -147,7 +147,7 @@ pub(super) struct Timeline {
     fitted: bool,
     /// The pitch a new unit reached by zooming starts with (the skyline keeps its length).
     pending_pitch: Option<f32>,
-    /// The unit changes because the user asked for it (zoom, menu), not because another fits the items better.
+    /// The unit changes because the user asked for it (by zooming), not because another fits the items better.
     unit_requested: bool,
     zoom: Option<Zoom>,
     frame: Frame,
@@ -408,24 +408,6 @@ impl FileList {
         let factor = if larger { tm::ZOOM_STEP } else { 1.0 / tm::ZOOM_STEP };
         let f = self.timeline.frame;
         self.timeline_zoom_at(factor, (f.start() + f.end()) / 2.0, cx);
-    }
-
-    /// The units the timeline offers for the shown items (empty outside the timeline).
-    pub fn timeline_units(&self) -> &[TimeUnit] {
-        if self.is_timeline() { &self.timeline.fitting } else { &[] }
-    }
-
-    /// The unit the timeline shows (`None` outside the timeline).
-    pub fn timeline_unit(&self) -> Option<TimeUnit> {
-        self.is_timeline().then_some(self.timeline.unit)
-    }
-
-    /// Shows the timeline in `unit` (remembered for the folder), landing on the time in the middle of the view.
-    pub fn set_timeline_unit(&mut self, unit: TimeUnit, cx: &mut Context<Self>) {
-        let f = self.timeline.frame;
-        let mid = (f.start() + f.end()) / 2.0;
-        self.timeline.pending_anchor = self.timeline.time_at(mid).map(|t| (t, mid));
-        self.set_timeline_unit_at(unit, cx);
     }
 
     fn set_timeline_unit_at(&mut self, unit: TimeUnit, cx: &mut Context<Self>) {

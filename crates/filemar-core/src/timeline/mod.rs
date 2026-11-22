@@ -6,7 +6,6 @@
 pub mod calendar;
 pub mod skyline;
 
-use crate::tr_mark;
 use serde::{Deserialize, Serialize};
 
 /// The unit of time one tower of the skyline holds.
@@ -24,16 +23,6 @@ pub const MAX_UNITS: usize = 1000;
 impl TimeUnit {
     /// Coarsest first.
     pub const ALL: [TimeUnit; 4] = [TimeUnit::Years, TimeUnit::Months, TimeUnit::Days, TimeUnit::Hours];
-
-    /// The name shown in the switch and the menus (message id, translated with `t`).
-    pub fn label(self) -> &'static str {
-        match self {
-            TimeUnit::Years => tr_mark!("timeline.years"),
-            TimeUnit::Months => tr_mark!("timeline.months"),
-            TimeUnit::Days => tr_mark!("timeline.days"),
-            TimeUnit::Hours => tr_mark!("timeline.hours"),
-        }
-    }
 
     /// The average length of one unit in seconds (boundaries come from [`calendar`]).
     pub fn seconds(self) -> f64 {

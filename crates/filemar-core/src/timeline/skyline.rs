@@ -1,7 +1,7 @@
-//! The skyline of the timeline: one tower per unit of time that holds items (empty units take no room, so the
-//! skyline has no gaps; a jump over empty units only leaves a narrow space), each tower a stack of segments, one
-//! per item, sorted by class (folders at the bottom) and then by time. A segment's height is its weight in units,
-//! which the caller derives from the item (its size, a folder's entry count). Everything is flat index vectors: one sort when the
+//! The skyline of the timeline: one tower per unit of time that holds items (empty units take no room, so the skyline
+//! has no gaps; a jump over empty units only leaves a narrow space), each tower a stack of segments, one per item,
+//! sorted by class (folders at the bottom) and then by time. A segment's height is its weight in units, which the
+//! caller derives from the item (its size, a folder's entry count). Everything is flat index vectors: one sort when the
 //! items or the unit change, one pass when the weights change, binary searches per frame.
 
 use super::{TimeUnit, calendar};
