@@ -1743,6 +1743,9 @@ msgstr "{} free"
 msgid "fps.back_to_hall"
 msgstr "Back to the hall"
 
+msgid "fps.beam_no_target"
+msgstr "Aim the beam gun at a door or a file"
+
 msgid "fps.cannot_drop_here"
 msgstr "Nothing can be dropped here"
 
@@ -1808,10 +1811,13 @@ msgid "fps.hint_click"
 msgstr "Click into the view to look around with the mouse"
 
 msgid "fps.hint_keys"
-msgstr "{} walk · {} use · {} or click tag · {} pick up / drop"
+msgstr "{} walk · {} use · {} or click fire · {} pick up / drop"
 
 msgid "fps.hint_more"
 msgstr "{} map · {} teleport to item · {} teleporters · {} back to the list"
+
+msgid "fps.hint_weapons"
+msgstr "Mouse wheel or 1–4: weapon · Shift, Ctrl or Alt with a click: its second task"
 
 msgid "fps.inventory"
 msgstr "Inventory"
@@ -1840,7 +1846,7 @@ msgid "fps.key_find"
 msgstr "Teleport to item"
 
 msgid "fps.key_fire"
-msgstr "Tag (Shift: everything around)"
+msgstr "Fire the weapon (Shift: its second task)"
 
 msgid "fps.key_forward"
 msgstr "Walk forward"
@@ -1948,6 +1954,33 @@ msgstr "Type part of a name"
 
 msgid "fps.visited"
 msgstr "Visited folders"
+
+msgid "fps.weapon_beam"
+msgstr "Beam gun"
+
+msgid "fps.weapon_beam_help"
+msgstr "click beams into the folder or to the file, from afar · Shift: out to the parent folder"
+
+msgid "fps.weapon_grabber"
+msgstr "Grabber"
+
+msgid "fps.weapon_grabber_help"
+msgstr "click picks up, at nothing drops a copy · Shift: drops as a move"
+
+msgid "fps.weapon_hand"
+msgstr "Hand"
+
+msgid "fps.weapon_hand_help"
+msgstr "click opens or goes through · Shift: folder in a new tab"
+
+msgid "fps.weapon_selector"
+msgstr "Selector"
+
+msgid "fps.weapon_selector_help"
+msgstr "click selects or deselects · Shift: everything around"
+
+msgid "fps.weapon_taken"
+msgstr "{}: {}"
 
 msgid "fps.white"
 msgstr "White"

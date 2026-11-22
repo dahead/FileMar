@@ -12,6 +12,7 @@ use crate::shared::Shared;
 use crate::theme::fps as tf;
 use filemar_core::fps::room::Opening;
 use filemar_core::fps::settings::Action;
+use filemar_core::fps::weapon::Weapon;
 use gpui::{Bounds, Context, Corners, Hitbox, Pixels, RenderImage, Window};
 use std::sync::Arc;
 
@@ -35,6 +36,8 @@ impl FileList {
         self.fps.run = window.modifiers().shift;
         self.fps_check_lock(window, focused);
         let mut moving = self.fps_step(now, cx);
+        let beam = self.fps_beam_frame(now, cx);
+        moving |= beam > 0.0;
         self.fps_sync();
         let s = &Shared::get(cx).settings;
         let reduce = crate::anim::transitions_off(s);
@@ -67,7 +70,9 @@ impl FileList {
             doors: &self.fps.doors,
             bob,
             flash,
-            tagger: !matches!(self.fps.overlay, Overlay::Automap),
+            weapon: (!matches!(self.fps.overlay, Overlay::Automap)).then(|| self.fps.weapon.index()),
+            beam,
+            reach: if self.fps.weapon == Weapon::Beam { tf::BEAM_RANGE } else { tf::AIM_RANGE },
             accent,
         };
         let aim = render::render(&mut self.fps.canvas, &scene, &mut sprites);

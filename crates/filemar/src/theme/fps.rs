@@ -11,8 +11,9 @@ pub const TURN_SPEED: f32 = 2.6;
 pub const MOUSE_TURN: f32 = 0.0022;
 /// The longest step one frame simulates (seconds), so a stall does not throw the player through a room.
 pub const STEP_MAX: f32 = 0.05;
-/// How far the crosshair picks items and doors (cells).
+/// How far the crosshair picks items and doors (cells), and with the beam gun.
 pub const AIM_RANGE: f32 = 8.0;
+pub const BEAM_RANGE: f32 = 48.0;
 /// The crosshair also picks a sprite this close to it (pixels of the world image).
 pub const AIM_SLACK: f32 = 3.0;
 /// Doors show their label up to this distance, files their name up to the second one (cells).
@@ -44,12 +45,13 @@ pub const BOB_HEIGHT: f32 = 0.012;
 pub const BOB_RATE: f32 = 2.2;
 
 /// Durations (seconds): walking into a door, walking out to the parent folder, a new file appearing, a removed
-/// file fading, the tagger's flash, a message staying.
+/// file fading, the weapon's flash, the beam on its way, a message staying.
 pub const ENTER: f32 = 0.22;
 pub const LEAVE: f32 = 0.32;
 pub const SPAWN: f32 = 0.3;
 pub const FADE: f32 = 0.4;
 pub const FLASH: f32 = 0.12;
+pub const BEAM: f32 = 0.28;
 pub const TOAST: f64 = 3.0;
 
 /// The status bar along the bottom: height, padding, gap between its fields, the free-space gauge's width.

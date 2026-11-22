@@ -1743,6 +1743,9 @@ msgstr ""
 msgid "fps.back_to_hall"
 msgstr ""
 
+msgid "fps.beam_no_target"
+msgstr ""
+
 msgid "fps.cannot_drop_here"
 msgstr ""
 
@@ -1811,6 +1814,9 @@ msgid "fps.hint_keys"
 msgstr ""
 
 msgid "fps.hint_more"
+msgstr ""
+
+msgid "fps.hint_weapons"
 msgstr ""
 
 msgid "fps.inventory"
@@ -1947,6 +1953,33 @@ msgid "fps.type_to_filter"
 msgstr ""
 
 msgid "fps.visited"
+msgstr ""
+
+msgid "fps.weapon_beam"
+msgstr ""
+
+msgid "fps.weapon_beam_help"
+msgstr ""
+
+msgid "fps.weapon_grabber"
+msgstr ""
+
+msgid "fps.weapon_grabber_help"
+msgstr ""
+
+msgid "fps.weapon_hand"
+msgstr ""
+
+msgid "fps.weapon_hand_help"
+msgstr ""
+
+msgid "fps.weapon_selector"
+msgstr ""
+
+msgid "fps.weapon_selector_help"
+msgstr ""
+
+msgid "fps.weapon_taken"
 msgstr ""
 
 msgid "fps.white"

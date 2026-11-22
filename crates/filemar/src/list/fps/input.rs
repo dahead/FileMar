@@ -1,7 +1,7 @@
 //! The mouse in the first-person view. A click into the world captures the pointer (GPUI's pointer lock): from then
-//! on moving the mouse looks around without end, the left button fires the tagger (Shift: the area tagger), the
-//! right button opens the context menu at the crosshair (and frees the pointer), the middle button opens the aimed
-//! folder in a new tab. Esc, an open panel, a menu or another window free the pointer again. Where the system cannot
+//! on moving the mouse looks around without end, the left button fires the held weapon (with Shift, Ctrl or Alt its
+//! second task), the wheel switches the weapon, the right button opens the context menu at the crosshair (and frees
+//! the pointer), the middle button opens the aimed folder in a new tab. Esc, an open panel, a menu or another window free the pointer again. Where the system cannot
 //! capture it, dragging with the left button looks around and a click without moving fires. Clicks on the status
 //! bar's breadcrumbs and on open panels work with the free pointer.
 
@@ -71,9 +71,9 @@ impl FileList {
         if !self.fps.look.locked && e.button == MouseButton::Left && self.fps_hud_click(p, cx) {
             return;
         }
-        let shift = e.modifiers.shift;
+        let second = second_task(e.modifiers);
         match e.button {
-            MouseButton::Left if self.fps.look.locked => self.fps_fire(shift, cx),
+            MouseButton::Left if self.fps.look.locked => self.fps_fire_weapon(second, cx),
             MouseButton::Left if e.click_count == 2 => self.fps_use(cx),
             MouseButton::Left => {
                 self.fps.captured_once = true;
@@ -110,14 +110,19 @@ impl FileList {
         }
     }
 
-    fn fps_mouse_up(&mut self, button: MouseButton, shift: bool, cx: &mut Context<Self>) {
+    fn fps_mouse_up(&mut self, button: MouseButton, second: bool, cx: &mut Context<Self>) {
         if button == MouseButton::Left
             && let Some((_, moved)) = self.fps.look.drag.take()
             && moved < CLICK_SLOP
         {
-            self.fps_fire(shift, cx);
+            self.fps_fire_weapon(second, cx);
         }
     }
+}
+
+/// Whether a click fires the weapon's second task: Shift, Ctrl or Alt is held.
+fn second_task(m: gpui::Modifiers) -> bool {
+    m.shift || m.control || m.alt
 }
 
 /// The window-level mouse listeners of a first-person frame.
@@ -152,7 +157,7 @@ pub(in crate::list) fn listen(this: WeakEntity<FileList>, hitbox: Hitbox, window
     let list = this.clone();
     window.on_mouse_event(move |e: &MouseUpEvent, phase, _window, cx| {
         if phase == DispatchPhase::Bubble {
-            let _ = list.update(cx, |l, cx| l.fps_mouse_up(e.button, e.modifiers.shift, cx));
+            let _ = list.update(cx, |l, cx| l.fps_mouse_up(e.button, second_task(e.modifiers), cx));
         }
     });
     window.on_mouse_event(move |e: &ScrollWheelEvent, phase, window, cx| {
@@ -163,7 +168,13 @@ pub(in crate::list) fn listen(this: WeakEntity<FileList>, hitbox: Hitbox, window
             ScrollDelta::Lines(d) => d.y,
             ScrollDelta::Pixels(d) => f32::from(d.y) / tf::LIST_ROW,
         };
-        let _ = this.update(cx, |l, cx| l.fps_panel_scroll(lines, cx));
+        let _ = this.update(cx, |l, cx| {
+            if matches!(l.fps.overlay, Overlay::None) {
+                l.fps_wheel(lines, cx);
+            } else {
+                l.fps_panel_scroll(lines, cx);
+            }
+        });
         cx.stop_propagation();
     });
 }

@@ -1,4 +1,4 @@
-//! What the player does: use (walk through the aimed door, open the aimed file), the tagger (toggle the aimed item
+//! What the player does: use (walk through the aimed door, open the aimed file), the selector (toggle the aimed item
 //! in the selection; Shift: every file around it), pick up into the inventory and drop it in another room (copy;
 //! with Shift: move – both undoable jobs), walk out to the parent folder, the context menu at the crosshair and
 //! leaving the view. Walking through a door or out of the room is a short glide, skipped with reduced motion.
@@ -33,6 +33,7 @@ impl FileList {
                 self.fps.came_from = Some(self.folder.clone());
                 self.go_up(cx);
             }
+            Then::Teleport(item) => self.fps_teleport_to(item),
             Then::Wing(w) => {
                 let from = self.fps.wing;
                 self.fps.wing = w;
@@ -57,15 +58,10 @@ impl FileList {
         match target {
             Target::Door(d) => {
                 let door = self.fps.room.doors[d as usize];
-                let then = match door.opening {
-                    Opening::Exit => return self.fps_parent(cx),
-                    Opening::Back => match self.fps.plan.wings[self.fps.wing as usize].parent {
-                        Some(w) => Then::Wing(w),
-                        None => return,
-                    },
-                    Opening::Wing(w) => Then::Wing(w),
-                    Opening::Folder(i) => Then::Enter(self.item_path(i as usize)),
-                };
+                if door.opening == Opening::Exit {
+                    return self.fps_parent(cx);
+                }
+                let Some(then) = self.fps_door_then(d as usize) else { return };
                 let (x, y) = door.front(0.05);
                 self.fps_walk_to((x, y, door.facing()), tf::ENTER, then, cx);
             }
@@ -100,7 +96,7 @@ impl FileList {
         }
     }
 
-    /// The tagger: toggles the aimed item in the selection; `area` toggles every file around it at once.
+    /// The selector: toggles the aimed item in the selection; `area` toggles every file around it at once.
     pub(super) fn fps_fire(&mut self, area: bool, cx: &mut Context<Self>) {
         self.fps.fired = Some(crate::anim::now());
         let target = self.fps.aim;

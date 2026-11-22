@@ -89,7 +89,7 @@ pub enum Action {
     TurnRight,
     /// Opens the aimed file or walks through the aimed door.
     Use,
-    /// The tagger: toggles the aimed item in the selection (Shift: every item around it).
+    /// Fires the held weapon (Shift: its second task).
     Fire,
     /// Picks the aimed item up into the inventory, or drops the inventory here (copy; Shift: move).
     PickUp,

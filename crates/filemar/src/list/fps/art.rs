@@ -1,6 +1,6 @@
 //! The world's art, all of it made here: wall, floor and ceiling textures drawn by small procedures (five themes:
 //! stone, brick, tech panels, wood, warehouse steel), the doors (a wooden folder door, the green exit, archways to
-//! wings, a portal for links, an elevator for drives) and 16-pixel sprites for the file classes, the tagger the
+//! wings, a portal for links, an elevator for drives) and 16-pixel sprites for the file classes, the weapons the
 //! player holds and the tag marker. Built once per process; pixels are `0xAARRGGBB` (alpha 0: see-through).
 
 use filemar_core::scape::class::FileClass;
@@ -63,7 +63,8 @@ pub struct Art {
     pub elevator: Tex,
     /// By [`class_index`].
     pub sprites: [Tex; 8],
-    pub tagger: Tex,
+    /// What the player holds, by `Weapon::index`.
+    pub weapons: [Tex; 4],
     pub marker: Tex,
 }
 
@@ -296,7 +297,7 @@ fn build() -> Art {
         portal,
         elevator,
         sprites: SPRITES.map(sprite),
-        tagger: pixel_art(&TAGGER, 24),
+        weapons: [&HAND, &TAGGER, &BEAM, &GRABBER].map(|rows| pixel_art(rows, 24)),
         marker: pixel_art(&MARKER, 8),
     }
 }
@@ -490,7 +491,67 @@ const SPRITES: [[&str; SPRITE]; 8] = [
     ],
 ];
 
-/// The tagger, seen from behind: a boxy label gun with a lens on top and an accent stripe.
+/// The hand, seen from behind: a glove pointing ahead with an accent cuff.
+const HAND: [&str; 16] = [
+    "..........##............",
+    ".........#ww#...........",
+    ".........#ww#...........",
+    ".........#ww#...........",
+    ".........#ww#.##........",
+    ".........#ww##ww##......",
+    "......##.#wwwwwwwww#....",
+    ".....#ww##wwwwwwwww#....",
+    ".....#wwwwwwwwwwwwk#....",
+    "......#wwwwwwwwwwwk#....",
+    "......#wwwwwwwwwwkk#....",
+    ".......#wwwwwwwwkk#.....",
+    ".......#aaaaaaaaaa#.....",
+    ".......#SSSSSSSSSS#.....",
+    ".......#SmmmmmmmmS#.....",
+    ".......#SSSSSSSSSS#.....",
+];
+
+/// The beam gun, seen from behind: a long barrel with glowing coils and an accent stripe.
+const BEAM: [&str; 16] = [
+    "...........##...........",
+    "..........#cc#..........",
+    "..........#hc#..........",
+    ".........#mccm#.........",
+    ".........#MmmM#.........",
+    "........#cMMMMc#........",
+    "........#mMMMMm#........",
+    ".......#cMMMMMMc#.......",
+    ".......#mMMMMMMm#.......",
+    "......#cMMMMMMMMc#......",
+    "......#mMMaaaaMMm#......",
+    ".....#MMMMMMMMMMMM#.....",
+    ".....#mmmmmmmmmmmm#.....",
+    "......#SSSSSSSSSS#......",
+    "......#SmmmmmmmmS#......",
+    ".......#SSSSSSSS#.......",
+];
+
+/// The grabber, seen from behind: two orange prongs around a glowing core.
+const GRABBER: [&str; 16] = [
+    "....##..........##......",
+    "...#oo#........#oo#.....",
+    "....#oo#......#oo#......",
+    ".....#oo#.##.#oo#.......",
+    "......#oo#cc#oo#........",
+    ".......#oMchMo#.........",
+    "......#MMMccMMM#........",
+    ".....#mMMMMMMMMm#.......",
+    ".....#mMMaaaaMMm#.......",
+    ".....#mMMMMMMMMm#.......",
+    "......#mmmmmmmm#........",
+    "......#SSSSSSSS#........",
+    "......#SmmmmmmS#........",
+    "......#SSSSSSSS#........",
+    ".......#SmmmmS#.........",
+    ".......#SSSSSS#.........",
+];
+
+/// The selector, seen from behind: a boxy label gun with a lens on top and an accent stripe.
 const TAGGER: [&str; 16] = [
     "..........####..........",
     ".........#cccc#.........",

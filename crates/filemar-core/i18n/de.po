@@ -1743,6 +1743,9 @@ msgstr "{} frei"
 msgid "fps.back_to_hall"
 msgstr "Zurück in die Halle"
 
+msgid "fps.beam_no_target"
+msgstr "Mit der Beam-Gun auf eine Tür oder Datei zielen"
+
 msgid "fps.cannot_drop_here"
 msgstr "Hier kann nichts abgelegt werden"
 
@@ -1808,10 +1811,13 @@ msgid "fps.hint_click"
 msgstr "In die Ansicht klicken, um sich mit der Maus umzusehen"
 
 msgid "fps.hint_keys"
-msgstr "{} gehen · {} benutzen · {} oder Klick markieren · {} aufheben / ablegen"
+msgstr "{} gehen · {} benutzen · {} oder Klick feuern · {} aufheben / ablegen"
 
 msgid "fps.hint_more"
 msgstr "{} Karte · {} zu Element teleportieren · {} Teleporter · {} zurück zur Liste"
+
+msgid "fps.hint_weapons"
+msgstr "Mausrad oder 1–4: Waffe · Umschalt, Strg oder Alt beim Klick: ihre zweite Aufgabe"
 
 msgid "fps.inventory"
 msgstr "Inventar"
@@ -1840,7 +1846,7 @@ msgid "fps.key_find"
 msgstr "Zu Element teleportieren"
 
 msgid "fps.key_fire"
-msgstr "Markieren (Umschalt: alles ringsum)"
+msgstr "Waffe abfeuern (Umschalt: ihre zweite Aufgabe)"
 
 msgid "fps.key_forward"
 msgstr "Vorwärts gehen"
@@ -1948,6 +1954,33 @@ msgstr "Teil eines Namens eingeben"
 
 msgid "fps.visited"
 msgstr "Besuchte Ordner"
+
+msgid "fps.weapon_beam"
+msgstr "Beam-Gun"
+
+msgid "fps.weapon_beam_help"
+msgstr "Klick beamt in den Ordner oder zur Datei, auch von weitem · Umschalt: hinaus zum übergeordneten Ordner"
+
+msgid "fps.weapon_grabber"
+msgstr "Greifer"
+
+msgid "fps.weapon_grabber_help"
+msgstr "Klick hebt auf, ins Leere legt eine Kopie ab · Umschalt: legt verschiebend ab"
+
+msgid "fps.weapon_hand"
+msgstr "Hand"
+
+msgid "fps.weapon_hand_help"
+msgstr "Klick öffnet oder geht hindurch · Umschalt: Ordner in neuem Tab"
+
+msgid "fps.weapon_selector"
+msgstr "Selektor"
+
+msgid "fps.weapon_selector_help"
+msgstr "Klick wählt aus oder ab · Umschalt: alles ringsum"
+
+msgid "fps.weapon_taken"
+msgstr "{}: {}"
 
 msgid "fps.white"
 msgstr "Weiß"

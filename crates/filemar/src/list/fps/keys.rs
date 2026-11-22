@@ -1,5 +1,6 @@
 //! Keys in the first-person view, from the settings' bindings (the arrow keys walk and turn as well): walking and
-//! turning last while held (Shift runs), the other actions happen once per press. Keys with Ctrl or Alt and unbound
+//! turning last while held (Shift runs), the other actions happen once per press, the number keys 1 to 4 pick a
+//! weapon unless an action is bound to them. Keys with Ctrl or Alt and unbound
 //! keys go on to the window, so its commands (Enter opens the selection, F2 renames, Delete, Ctrl+C, …) work here
 //! as in every view. An open panel takes the keys first.
 
@@ -8,6 +9,7 @@ use super::paint::keys_bit;
 use super::{Overlay, panels};
 use crate::shared::Shared;
 use filemar_core::fps::settings::Action;
+use filemar_core::fps::weapon::Weapon;
 use gpui::{Context, KeyDownEvent, Keystroke, Window};
 
 impl FileList {
@@ -26,7 +28,12 @@ impl FileList {
         if m.control || m.platform || m.alt {
             return false;
         }
-        let Some(action) = Shared::get(cx).settings.fps.keys.action(&ks.key) else { return false };
+        let Some(action) = Shared::get(cx).settings.fps.keys.action(&ks.key) else {
+            // The number keys pick a weapon unless an action is bound to them.
+            let Some(w) = Weapon::of_key(&ks.key) else { return false };
+            self.fps_take_weapon(w, cx);
+            return true;
+        };
         if action.held() {
             self.fps.held |= keys_bit(action);
             cx.notify();
@@ -37,7 +44,7 @@ impl FileList {
         }
         match action {
             Action::Use => self.fps_use(cx),
-            Action::Fire => self.fps_fire(m.shift, cx),
+            Action::Fire => self.fps_fire_weapon(m.shift, cx),
             Action::PickUp => self.fps_pick_up(m.shift, cx),
             Action::Automap => self.fps_open(Overlay::Automap, cx),
             Action::Inventory => self.fps_open(Overlay::Inventory, cx),

@@ -1,7 +1,7 @@
 //! The world drawn into a small image on the CPU, one ray per column like the games of the time: ceiling and floor
 //! row by row, the walls and doors column by column (a door's opening as high as its folder is large, the wall
 //! above it as lintel), then the file sprites from far to near behind the walls' depth, the tag markers and the
-//! tagger with its flash. Light falls off with distance in a few steps. What the crosshair is on comes out of the
+//! held weapon with its flash and the beam. Light falls off with distance in a few steps. What the crosshair is on comes out of the
 //! same pass. Nothing here allocates once the buffers have their size.
 
 use super::art::{self, ACCENT_KEY, Art, DoorKind, Tex};
@@ -80,9 +80,12 @@ pub(super) struct Scene<'a> {
     pub doors: &'a [DoorLook],
     /// Vertical offset of the view from walking (fraction of the height).
     pub bob: f32,
-    /// The tagger's flash (1 just fired, 0 none) and whether it is drawn at all.
+    /// The weapon's flash (1 just fired, 0 none), the held weapon (`None`: not drawn), the beam gun's beam (1 just
+    /// fired, 0 none) and how far the crosshair picks things (cells).
     pub flash: f32,
-    pub tagger: bool,
+    pub weapon: Option<usize>,
+    pub beam: f32,
+    pub reach: f32,
     pub accent: u32,
 }
 
@@ -152,8 +155,8 @@ pub(super) fn render(c: &mut Canvas, s: &Scene, sprites: &mut [SpriteDraw]) -> O
             aim = Some(Aim::Sprite(i));
         }
     }
-    if s.tagger {
-        draw_tagger(c, s, a);
+    if let Some(weapon) = s.weapon {
+        draw_weapon(c, s, a, weapon);
     }
     aim
 }
@@ -206,7 +209,7 @@ fn walls(c: &mut Canvas, s: &Scene, cam: &Camera, a: &Art) -> Option<Aim> {
         };
         if x == w / 2
             && let Some((d, _)) = door
-            && hit.dist <= tf::AIM_RANGE
+            && hit.dist <= s.reach
         {
             aim = Some(Aim::Door(d));
         }
@@ -295,7 +298,7 @@ fn draw_sprite(c: &mut Canvas, cam: &Camera, s: &Scene, a: &Art, sp: &SpriteDraw
     let cx = c.w as f32 / 2.0;
     let slack = tf::AIM_SLACK;
     sp.item != u32::MAX
-        && depth <= tf::AIM_RANGE
+        && depth <= s.reach
         && depth < c.z[c.w / 2]
         && (left - slack..=left + size + slack).contains(&cx)
 }
@@ -342,9 +345,9 @@ fn draw_flat(c: &mut Canvas, tex: &Tex, left: f32, top: f32, size: f32, depth: f
     }
 }
 
-/// The tagger at the bottom middle, swaying with the walk, with its flash when it fired.
-fn draw_tagger(c: &mut Canvas, s: &Scene, a: &Art) {
-    let t = &a.tagger;
+/// The held weapon at the bottom middle, swaying with the walk, with its flash when it fired and the beam.
+fn draw_weapon(c: &mut Canvas, s: &Scene, a: &Art, weapon: usize) {
+    let t = &a.weapons[weapon];
     let px = (c.h / 64).max(2);
     let (tw, th) = (t.w * px, t.h * px);
     let sway = (s.player.walked * tf::BOB_RATE * std::f32::consts::PI).sin() * s.bob.abs().min(0.02) * 400.0;
@@ -362,6 +365,9 @@ fn draw_tagger(c: &mut Canvas, s: &Scene, a: &Art) {
             }
         }
     }
+    if s.beam > 0.0 {
+        draw_beam(c, left + tw as i32 / 2, top, s.beam);
+    }
     if s.flash > 0.0 {
         let (cx, cy) = (left + tw as i32 / 2, top - px as i32);
         let r = (s.flash * px as f32 * 5.0) as i32;
@@ -373,6 +379,36 @@ fn draw_tagger(c: &mut Canvas, s: &Scene, a: &Art) {
                     c.px[i] = art::mix(c.px[i], 0xFFE8FFFF, s.flash);
                 }
             }
+        }
+    }
+}
+
+/// The beam from the gun's muzzle at `(x0, y0)` to the crosshair, thinning as it fades (`k` 1..0), and a ring
+/// where it hits.
+fn draw_beam(c: &mut Canvas, x0: i32, y0: i32, k: f32) {
+    const CORE: u32 = 0xFFE8FFFF;
+    const GLOW: u32 = 0xFF47D7E8;
+    let (x1, y1) = ((c.w / 2) as i32, (c.h / 2) as i32);
+    let half = (k * (c.h as f32 / 60.0)).max(1.0);
+    for y in y1.max(0)..y0.min(c.h as i32) {
+        let t = (y - y1) as f32 / (y0 - y1).max(1) as f32;
+        let mid = x1 as f32 + (x0 - x1) as f32 * t;
+        let r = half * (0.4 + 0.6 * t);
+        for x in ((mid - r - 1.0) as i32).max(0)..((mid + r + 2.0) as i32).min(c.w as i32) {
+            let d = (x as f32 + 0.5 - mid).abs();
+            if d > r + 1.0 || bayer(x, y) >= k {
+                continue;
+            }
+            let i = y as usize * c.w + x as usize;
+            c.px[i] = if d <= r * 0.45 { CORE } else { art::mix(c.px[i], GLOW, 0.75) };
+        }
+    }
+    let ring = ((1.0 - k) * c.h as f32 / 8.0 + 2.0) as i32;
+    for a in 0..64 {
+        let ang = a as f32 / 64.0 * std::f32::consts::TAU;
+        let (x, y) = (x1 + (ang.cos() * ring as f32) as i32, y1 + (ang.sin() * ring as f32 * 0.6) as i32);
+        if x >= 0 && y >= 0 && (x as usize) < c.w && (y as usize) < c.h {
+            c.px[y as usize * c.w + x as usize] = GLOW;
         }
     }
 }

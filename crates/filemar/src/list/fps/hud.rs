@@ -1,6 +1,6 @@
 //! The status bar along the bottom, like the games' but every number means something: the path as breadcrumbs (a
 //! click goes there) with the wing, the room's items, the folder's size, the tagged and the carried count, and the
-//! armor gauge (the drive's free space). Above it the carried files and the last message; at the top left the
+//! armor gauge (the drive's free space). Above it the carried files, the weapons and the last message; at the top left the
 //! controls until the mouse was captured once.
 
 use super::super::FileList;
@@ -90,6 +90,7 @@ impl FileList {
         self.fps_paint_crumbs(pt, bar, right);
         self.fps_paint_note(pt);
         self.fps_paint_carried(pt, bar);
+        self.fps_paint_arms(pt, bar.top());
         if let Some((msg, at)) = &self.fps.toast
             && crate::anim::now() - at < tf::TOAST
         {
@@ -192,6 +193,7 @@ impl FileList {
         let lines = [
             t("fps.hint_click").to_owned(),
             tf!("fps.hint_keys", walk, k(Action::Use), k(Action::Fire), k(Action::PickUp)),
+            t("fps.hint_weapons").to_owned(),
             tf!("fps.hint_more", k(Action::Automap), k(Action::Find), k(Action::Teleport), k(Action::Leave)),
         ];
         let (fill, color, dim) = self.fps_label_colors(pt.cx);

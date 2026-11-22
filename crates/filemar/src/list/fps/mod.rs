@@ -7,7 +7,7 @@
 //!
 //! [`paint`] draws a frame ([`render`] the world into a small image with [`art`], [`labels`] the crisp names and
 //! the aimed item's panel on top, [`hud`] the status bar, the inventory and messages), [`input`] and [`keys`] turn
-//! mouse and keys into [`act`]ions (use, tag, pick up, walk out), [`panels`] are the find, teleport and inventory
+//! mouse and keys into [`act`]ions (use, tag, pick up, walk out) and [`weapons`] (what the left button does), [`panels`] are the find, teleport and inventory
 //! lists, [`automap`] the map, [`live`] the watcher's changes and the doors' entry counts.
 
 mod act;
@@ -21,12 +21,14 @@ mod live;
 mod paint;
 mod panels;
 mod render;
+mod weapons;
 
 use super::FileList;
 use super::geom::Rect;
 use art::DoorKind;
 use filemar_core::fps::room::{self, Opening, Plan, Room};
 use filemar_core::fps::walk::{Glide, Player};
+use filemar_core::fps::weapon::Weapon;
 use filemar_core::scape::class::FileClass;
 use filemar_core::settings::ViewMode;
 use gpui::RenderImage;
@@ -48,6 +50,8 @@ enum Then {
     Enter(PathBuf),
     Wing(u16),
     Parent,
+    /// In front of a file (its item).
+    Teleport(u32),
 }
 
 /// What lies over the world.
@@ -75,6 +79,10 @@ pub(super) struct Fps {
     came_from: Option<PathBuf>,
     player: Player,
     glide: Option<(Glide, Then)>,
+    /// The held weapon, the wheel's turn not yet used for a switch, and the beam on its way (when it was fired).
+    weapon: Weapon,
+    wheel: f32,
+    beam: Option<(f64, Then)>,
     /// Bits of the held walking and turning actions, and whether Shift runs.
     held: u32,
     run: bool,
