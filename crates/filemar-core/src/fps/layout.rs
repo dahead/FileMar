@@ -11,18 +11,15 @@
 //!   view's order from left to right as seen coming in: along the left wall to the far end, across the far wall,
 //!   back along the right wall. More doors make the gallery longer.
 //!
-//! A room without subfolders has no gallery, one without files a short hall.
+//! A room without subfolders has no gallery, one without files a short hall. Its [`Style`] varies the heights and
+//! adds pillars, so rooms differ from folder to folder.
 
 use super::room::{Door, FLOOR, Opening, Room, Sign, Spot, WALL};
 
-/// One step of the stairs, the hall's and the gallery's floor below the landing, the rise of each terrace.
+/// One step of the stairs, the hall's and the gallery's floor below the landing.
 const STEP: f32 = 0.25;
 const HALL: f32 = -0.5;
 const GALLERY: f32 = -1.0;
-const TERRACE: f32 = 0.15;
-/// The ceiling over the landing, the stairs and the hall, and over the gallery.
-const CEILING: f32 = 1.3;
-const GALLERY_CEILING: f32 = GALLERY + 1.3;
 /// The most file columns on each side of the aisle.
 const COLUMNS_MAX: i32 = 4;
 /// The fewest rows of the gallery.
@@ -30,11 +27,43 @@ const GALLERY_MIN: i32 = 3;
 /// How high a zone's sign hangs over the floor.
 const SIGN_Z: f32 = 0.85;
 
+/// How a room looks besides what it holds, so rooms differ: the same folder always gets the same style.
+#[derive(Clone, Copy, Debug)]
+pub struct Style {
+    /// The ceiling over the landing, the stairs and the hall (a hall with more files is taller).
+    pub ceiling: f32,
+    /// The rise of each terrace.
+    pub terrace: f32,
+    /// The gallery's ceiling over its floor.
+    pub vault: f32,
+    /// Pillars stand along the gallery's walls between the doors.
+    pub pillars: bool,
+}
+
+impl Style {
+    /// The style of a room with `files` files whose folder gives `seed` (a hash of its path).
+    pub fn new(seed: u64, files: usize) -> Style {
+        let pick = |shift: u32, n: u64| ((seed >> shift) % n) as usize;
+        Style {
+            ceiling: (1.2 + 0.3 * ((files as f32) + 1.0).log10()).min(2.0),
+            terrace: [0.1, 0.15, 0.2][pick(0, 3)],
+            vault: [1.2, 1.5, 2.2][pick(8, 3)],
+            pillars: pick(16, 2) == 0,
+        }
+    }
+}
+
+impl Default for Style {
+    fn default() -> Self {
+        Style::new(0, 0)
+    }
+}
+
 impl Room {
     /// Lays out a room with the way out `out`, the other doors `doors` and the files `files` (item and zone, in the
-    /// view's order). `keep` places the files of an earlier room of the same size on their old spots where they
-    /// are still in their zone (live changes), the others on the zone's free spots.
-    pub fn build(out: Opening, doors: &[Opening], files: &[(u32, u8)], keep: Option<&Room>) -> Room {
+    /// view's order) in style `style`. `keep` places the files of an earlier room of the same size on their old
+    /// spots where they are still in their zone (live changes), the others on the zone's free spots.
+    pub fn build(out: Opening, doors: &[Opening], files: &[(u32, u8)], style: Style, keep: Option<&Room>) -> Room {
         let order = zone_order(files);
         let n = files.len() as i32;
         let k = ((n as f32 / 8.0).sqrt().ceil() as i32).clamp(1, COLUMNS_MAX);
@@ -59,7 +88,7 @@ impl Room {
             h,
             cells: vec![WALL; (w * h) as usize],
             floors: vec![0.0; (w * h) as usize],
-            ceilings: vec![CEILING; (w * h) as usize],
+            ceilings: vec![style.ceiling; (w * h) as usize],
             aisle: cx as f32 + 0.5,
             ..Default::default()
         };
@@ -67,17 +96,27 @@ impl Room {
             for x in 1..w - 1 {
                 room.set(x, y, FLOOR);
                 let (floor, ceiling) = if y <= g {
-                    (GALLERY, GALLERY_CEILING)
+                    (GALLERY, GALLERY + style.vault)
                 } else if g > 0 && y == g + 1 {
-                    (GALLERY + STEP, CEILING)
+                    (GALLERY + STEP, style.ceiling)
                 } else if y < entry_step {
-                    (HALL + TERRACE * ((x - cx).abs() / 2) as f32, CEILING)
+                    (HALL + style.terrace * ((x - cx).abs() / 2) as f32, style.ceiling)
                 } else if y == entry_step {
-                    (-STEP, CEILING)
+                    (-STEP, style.ceiling)
                 } else {
-                    (0.0, CEILING)
+                    (0.0, style.ceiling)
                 };
                 room.set_heights(x, y, floor, ceiling);
+            }
+        }
+        if style.pillars && g > 0 {
+            // Between the door cells along the gallery's walls, one cell into the room, so no door is blocked.
+            for y in (1..=g).filter(|y| (g - y) % 2 == 1) {
+                room.set(1, y, WALL);
+                room.set(w - 2, y, WALL);
+            }
+            for x in (3..w - 3).step_by(2) {
+                room.set(x, 1, WALL);
             }
         }
         room.add_door(Door { x: cx, y: h - 1, nx: 0, ny: -1, z: 0.0, opening: out });

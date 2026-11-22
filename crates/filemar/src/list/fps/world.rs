@@ -6,7 +6,7 @@
 //! textures repeat on taller walls. Every pixel gets its depth for the sprites.
 
 use super::art::{self, Art, DoorKind, Tex};
-use super::render::{Aim, Camera, Canvas, DoorLook, Scene, light};
+use super::render::{Aim, Camera, Canvas, DoorLook, Scene};
 use crate::theme::fps as tf;
 use filemar_core::fps::ray::{March, Side};
 use filemar_core::fps::room::Cell;
@@ -72,7 +72,7 @@ pub(super) fn world(c: &mut Canvas, s: &Scene, cam: &Camera, a: &Art) -> Option<
                     top = y;
                 }
             }
-            let mut f = light(d);
+            let mut f = cam.light(d);
             if at.side == Side::Y {
                 f *= tf::SIDE_SHADE;
             }
@@ -149,7 +149,7 @@ impl Column {
         let k = above * cam.focal;
         for y in rows(a, b, self.h) {
             let t = (k / (y as f32 + 0.5 - cam.horizon)).abs().max(1e-3);
-            let f = (light(t) * 256.0) as u32;
+            let f = (cam.light(t) * 256.0) as u32;
             let i = y * self.w + self.x;
             c.px[i] = art::shade(flat_texel(tex, self.px + self.rx * t, self.py + self.ry * t), f);
             c.zb[i] = t;

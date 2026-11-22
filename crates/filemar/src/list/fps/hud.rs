@@ -1,7 +1,7 @@
 //! The status bar along the bottom, like the games' but every number means something: the path as breadcrumbs (a
-//! click goes there) with the wing, the room's items, the folder's size, the tagged and the carried count, and the
-//! armor gauge (the drive's free space). Above it the carried files, the weapons and the last message; at the top left the
-//! controls until the mouse was captured once.
+//! click goes there) with the wing, the level (how deep the folder lies), the room's items, the folder's size, the
+//! tagged and the carried count, and the armor gauge (the drive's free space). Above it the carried files, the
+//! weapons and the last message; at the top left the controls until the mouse was captured once.
 
 use super::super::FileList;
 use super::super::geom::{Rect, V2, v2};
@@ -78,7 +78,9 @@ impl FileList {
         let mut size = String::new();
         super::super::format::size_human(bytes, &mut size);
         let n = self.view.len();
+        let depth = chain(&self.folder).len().saturating_sub(1);
         let stats = [
+            tf!("fps.level", -(depth as i64)),
             tn!("common.items", n, n),
             size,
             tf!("fps.tagged", self.sel.count()),

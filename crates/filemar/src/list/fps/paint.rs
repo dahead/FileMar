@@ -67,6 +67,7 @@ impl FileList {
             player: p,
             fov: fov.to_radians(),
             theme: self.fps.theme,
+            light: self.fps.light,
             doors: &self.fps.doors,
             bob,
             flash,

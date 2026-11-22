@@ -31,6 +31,7 @@ mod world;
 use super::FileList;
 use super::geom::Rect;
 use art::DoorKind;
+use filemar_core::fps::layout::Style;
 use filemar_core::fps::plan::{self, Plan};
 use filemar_core::fps::room::{Opening, Room};
 use filemar_core::fps::walk::{Glide, Player};
@@ -102,6 +103,8 @@ pub(super) struct Fps {
     sprites: Vec<render::SpriteDraw>,
     doors: Vec<render::DoorLook>,
     theme: usize,
+    /// How far the room's light reaches (cells).
+    light: f32,
     aim: Option<Target>,
     overlay: Overlay,
     /// The carried files (references, not copies).
@@ -216,7 +219,9 @@ impl FileList {
         } else {
             Vec::new()
         };
-        self.fps.room = Room::build(out, &doors, &files, keep);
+        let style = Style::new(self.fps_seed(), files.len());
+        self.fps.room = Room::build(out, &doors, &files, style, keep);
+        self.fps.light = self.fps_light(&w);
         let mut counts = [0usize; 8];
         for &(_, zone) in &files {
             counts[zone as usize] += 1;
@@ -224,6 +229,30 @@ impl FileList {
         let top = FileClass::ALL.into_iter().max_by_key(|&c| counts[art::class_index(c)]);
         let this_pc = filemar_core::virtual_folder::is_this_pc(&self.folder);
         self.fps.theme = if this_pc { art::TECH } else { art::theme_of(top.filter(|_| !files.is_empty())) };
+    }
+
+    /// A number that stays the same for the shown folder and wing, so its room keeps its style.
+    fn fps_seed(&self) -> u64 {
+        use std::hash::{Hash, Hasher};
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        self.folder.hash(&mut h);
+        self.fps.wing.hash(&mut h);
+        h.finish()
+    }
+
+    /// How far the light reaches in a wing: further when something in it changed lately, less when all of it is
+    /// old, so busy folders are bright and forgotten ones dim.
+    fn fps_light(&self, w: &plan::Wing) -> f32 {
+        let newest = self.view[w.range.clone()].iter().map(|&i| self.listing.item(i as usize).modified).max();
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
+        let ages = crate::theme::fps::LIGHT_AGE;
+        let factor = match newest.map(|m| now - m) {
+            Some(age) if age < ages[0].0 => ages[0].1,
+            Some(age) if age < ages[1].0 => ages[1].1,
+            Some(_) => ages[2].1,
+            None => 1.0,
+        };
+        crate::theme::fps::LIGHT_RANGE * factor
     }
 
     fn fps_visit(&mut self) {

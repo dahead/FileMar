@@ -1893,6 +1893,9 @@ msgstr "Groß"
 msgid "fps.let_go"
 msgstr "Loslassen"
 
+msgid "fps.level"
+msgstr "Ebene {}"
+
 msgid "fps.loading"
 msgstr "Ordner wird gelesen …"
 

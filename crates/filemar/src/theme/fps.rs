@@ -33,6 +33,9 @@ pub const AREA_RADIUS: f32 = 2.5;
 /// Light: full brightness near the player, falling off to `SHADE_MIN` at `LIGHT_RANGE` cells, in `SHADE_LEVELS`
 /// steps like a limited palette.
 pub const LIGHT_RANGE: f32 = 16.0;
+/// The light's reach in a room times the factor of its newest item's age (seconds): changed within the first age,
+/// within the second, or older.
+pub const LIGHT_AGE: [(i64, f32); 3] = [(7 * 24 * 3600, 1.3), (365 * 24 * 3600, 1.0), (0, 0.7)];
 pub const SHADE_MIN: f32 = 0.3;
 pub const SHADE_LEVELS: f32 = 16.0;
 /// Walls facing north or south are a little darker, so corners read.

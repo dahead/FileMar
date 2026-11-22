@@ -1893,6 +1893,9 @@ msgstr ""
 msgid "fps.let_go"
 msgstr ""
 
+msgid "fps.level"
+msgstr ""
+
 msgid "fps.loading"
 msgstr ""
 

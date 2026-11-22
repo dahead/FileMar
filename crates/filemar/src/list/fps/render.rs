@@ -80,6 +80,8 @@ pub(super) struct Scene<'a> {
     /// Horizontal field of view (radians).
     pub fov: f32,
     pub theme: usize,
+    /// How far the light reaches (cells).
+    pub light: f32,
     pub doors: &'a [DoorLook],
     /// Vertical offset of the view from walking (fraction of the height).
     pub bob: f32,
@@ -111,6 +113,8 @@ pub(super) struct Camera {
     pub w: f32,
     /// The eye's height.
     pub eye: f32,
+    /// How far the light reaches (cells).
+    pub range: f32,
 }
 
 impl Camera {
@@ -120,7 +124,7 @@ impl Camera {
         let w = w as f32;
         let focal = (w / 2.0) / k;
         let horizon = h as f32 / 2.0 + p.pitch * h as f32 / 2.0 + bob * h as f32;
-        Camera { dir, plane: (-dir.1 * k, dir.0 * k), focal, horizon, w, eye: p.eye() }
+        Camera { dir, plane: (-dir.1 * k, dir.0 * k), focal, horizon, w, eye: p.eye(), range: tf::LIGHT_RANGE }
     }
 
     /// Screen x and depth of world point `(x, y)` seen from `p` (`None`: behind).
@@ -139,16 +143,20 @@ impl Camera {
     }
 }
 
-#[inline]
-pub(super) fn light(dist: f32) -> f32 {
-    let f = (1.0 - dist / tf::LIGHT_RANGE).max(tf::SHADE_MIN);
-    (f * tf::SHADE_LEVELS).ceil() / tf::SHADE_LEVELS
+impl Camera {
+    /// The light at `dist`: full near the player, falling off in a few steps.
+    #[inline]
+    pub fn light(&self, dist: f32) -> f32 {
+        let f = (1.0 - dist / self.range).max(tf::SHADE_MIN);
+        (f * tf::SHADE_LEVELS).ceil() / tf::SHADE_LEVELS
+    }
 }
 
 /// Draws `scene` into `c` with `sprites` (sorted here, far to near); returns what the crosshair is on.
 pub(super) fn render(c: &mut Canvas, s: &Scene, sprites: &mut [SpriteDraw]) -> Option<Aim> {
     let a = art::art();
-    let cam = Camera::new(&s.player, s.fov, c.w, c.h, s.bob);
+    let mut cam = Camera::new(&s.player, s.fov, c.w, c.h, s.bob);
+    cam.range = s.light;
     let mut aim = super::world::world(c, s, &cam, a);
     for sp in sprites.iter_mut() {
         sp.depth = cam.project(&s.player, sp.x, sp.y).map_or(-1.0, |p| p.1);
@@ -176,7 +184,7 @@ fn draw_sprite(c: &mut Canvas, cam: &Camera, s: &Scene, a: &Art, sp: &SpriteDraw
     let bottom = cam.y_at(sp.z, depth);
     let (left, top) = (sx - size / 2.0, bottom - size);
     let tex = &a.sprites[sp.art as usize];
-    let f = if sp.look & RECENT != 0 { 1.0 } else { light(depth) };
+    let f = if sp.look & RECENT != 0 { 1.0 } else { cam.light(depth) };
     let (x0, x1) = ((left.floor() as i32).max(0), ((left + size).ceil() as i32).min(w));
     let (y0, y1) = ((top.floor() as i32).max(0), (bottom.ceil() as i32).min(h));
     for x in x0..x1 {
