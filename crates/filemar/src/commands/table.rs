@@ -6,7 +6,7 @@ use super::{Cmd, Command, Menu, NO_FOLDER_COLOR, alt, ctrl, ctrl_alt, ctrl_shift
 use filemar_core::compare::CompareMode;
 use filemar_core::compare_files::Keep;
 use filemar_core::listing::group::GroupBy;
-use filemar_core::listing::sort::SortKey;
+use filemar_core::listing::sort::{FolderPlacement, SortKey};
 use filemar_core::settings::{Theme, ViewMode};
 use filemar_core::tr_mark;
 
@@ -134,6 +134,7 @@ pub static COMMANDS: &[Command] = &[
     c(Cmd::View(ViewMode::Timeline), View, 0, tr_mark!("cmd.timeline"), None, true),
     c(Cmd::HiddenItems, View, 1, tr_mark!("cmd.hidden_items"), ctrl(Key::H), true),
     c(Cmd::ShowThumbnails, View, 1, tr_mark!("cmd.show_thumbnails"), None, true),
+    c(Cmd::AlternatingRows, View, 1, tr_mark!("cmd.alternating_row_colors"), None, true),
     c(Cmd::Sidebar, View, 2, tr_mark!("common.navigation_pane"), ctrl(Key::B), true),
     c(Cmd::CommandBar, View, 2, tr_mark!("common.command_bar"), ctrl_shift(Key::B), true),
     c(Cmd::StatusBar, View, 2, tr_mark!("cmd.status_bar"), None, true),
@@ -168,6 +169,8 @@ pub static COMMANDS: &[Command] = &[
     sub(Cmd::SortBy(SortKey::Compare), View, 4, tr_mark!("common.sort_by"), tr_mark!("list.compare_column"), true),
     sub(Cmd::SortDescending(false), View, 4, tr_mark!("common.sort_by"), tr_mark!("cmd.ascending"), true),
     sub(Cmd::SortDescending(true), View, 4, tr_mark!("common.sort_by"), tr_mark!("cmd.descending"), true),
+    sub(Cmd::FolderPlacement(FolderPlacement::First), View, 4, tr_mark!("common.sort_by"), tr_mark!("cmd.folders_first"), true),
+    sub(Cmd::FolderPlacement(FolderPlacement::Last), View, 4, tr_mark!("common.sort_by"), tr_mark!("cmd.files_first"), true),
     sub(Cmd::GroupBy(GroupBy::None), View, 4, tr_mark!("common.group_by"), tr_mark!("cmd.none"), true),
     sub(Cmd::GroupBy(GroupBy::Type), View, 4, tr_mark!("common.group_by"), tr_mark!("common.type"), true),
     sub(Cmd::GroupBy(GroupBy::Modified), View, 4, tr_mark!("common.group_by"), tr_mark!("common.date_modified"), true),

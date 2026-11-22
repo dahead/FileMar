@@ -2,7 +2,7 @@
 //! place, new ones appended to the arena, deleted ones marked removed; the sorted order is fixed with one pass
 //! (remove) and one merge (insert) – O(n + k log k) for k changes in a folder of n items, no full re-sort.
 
-use super::sort::{self, SortOrder};
+use super::sort::{self, FolderPlacement, SortOrder};
 use super::{ATTR_DIRECTORY, ItemMeta, Listing};
 use std::collections::HashMap;
 use std::ffi::{OsStr, OsString};
@@ -62,12 +62,13 @@ impl NameIndex {
     }
 }
 
-/// Applies `changes` to `l` and its sorted index vector `order` (sorted by `sort`). `index` must belong to `l`:
-/// reset it (`NameIndex::default()`) whenever the listing is replaced.
+/// Applies `changes` to `l` and its sorted index vector `order` (sorted by `sort`, the folders placed by `folders`).
+/// `index` must belong to `l`: reset it (`NameIndex::default()`) whenever the listing is replaced.
 pub fn apply(
     l: &mut Listing,
     order: &mut Vec<u32>,
     sort: SortOrder,
+    folders: FolderPlacement,
     index: &mut NameIndex,
     changes: &[Change],
 ) -> Applied {
@@ -109,8 +110,8 @@ pub fn apply(
         order.retain(|i| out.binary_search(i).is_err());
     }
     let mut add: Vec<u32> = applied.added.iter().chain(&applied.updated).copied().collect();
-    sort::sort_indices(l, &mut add, sort);
-    sort::merge_sorted(l, order, &add, sort);
+    sort::sort_indices(l, &mut add, sort, folders);
+    sort::merge_sorted(l, order, &add, sort, folders);
     applied
 }
 

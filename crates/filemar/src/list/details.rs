@@ -12,8 +12,17 @@ use filemar_core::settings::Column;
 /// Smallest zoomed icon of the details and list views that shows thumbnails.
 pub(super) const THUMBNAIL_MIN: f32 = 32.0;
 
-pub(super) fn paint(list: &mut FileList, painter: &mut Painter, frame: &Frame, ic: &mut IconCtx, icon_size: f32) {
+/// Paints the visible rows; `stripes`: every other row is shaded (the setting "alternating row colors").
+pub(super) fn paint(
+    list: &mut FileList,
+    painter: &mut Painter,
+    frame: &Frame,
+    ic: &mut IconCtx,
+    icon_size: f32,
+    stripes: bool,
+) {
     let p = ic.palette;
+    let stripe = paint::stripe(p);
     let cols = std::mem::take(&mut list.header.cols);
     let cloud = list.is_cloud();
     let rows = frame.layout.visible(frame.viewport, list.view.len());
@@ -21,7 +30,17 @@ pub(super) fn paint(list: &mut FileList, painter: &mut Painter, frame: &Frame, i
         let item = list.view[row];
         let rect = frame.screen_rect(frame.layout.item_rect(row));
         let st: ItemState = list.item_state(item, row);
+        // Counted from the row's group, so every group starts with a plain row.
+        let start = match list.group_rows.partition_point(|&first| first as usize <= row) {
+            0 => 0,
+            g => list.group_rows[g - 1] as usize,
+        };
+        let striped = stripes && (row - start) % 2 == 1;
+        if striped {
+            painter.rect(rect, 0.0, stripe);
+        }
         let under = paint::background(painter, rect.shrink2(v2(0.0, 1.0)), st, p);
+        let under = if striped && under == p.content { stripe } else { under };
         super::compare::bar(painter, rect, list.compare_mark(item), p);
         let it = *list.listing.item(item as usize);
         let fade = list.fade(item, &it);

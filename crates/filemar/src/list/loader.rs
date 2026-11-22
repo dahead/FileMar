@@ -5,7 +5,7 @@
 
 use filemar_core::dir_reader::DirReader;
 use filemar_core::i18n::t;
-use filemar_core::listing::sort::{self, SortOrder};
+use filemar_core::listing::sort::{self, FolderPlacement, SortOrder};
 use filemar_core::listing::{ATTR_DIRECTORY, Listing};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -18,13 +18,17 @@ pub type Wake = Arc<dyn Fn() + Send + Sync>;
 const FIRST_BATCH: usize = 512;
 const BATCH: usize = 16 * 1024;
 
+/// The order a re-read sorts its items in on the worker: sort order and folder placement.
+pub type Sorting = (SortOrder, FolderPlacement);
+
 pub enum Msg {
     Batch(Listing),
-    /// A reload finished: the whole listing with its order (sorted by the given order).
+    /// A reload finished: the whole listing with its order (sorted by the given order and folder placement).
     Complete {
         listing: Listing,
         order: Vec<u32>,
         sort: SortOrder,
+        folders: FolderPlacement,
     },
     /// Display names of the items of a virtual folder by item name (drive labels in This PC).
     Labels(Vec<(String, String)>),
@@ -50,7 +54,7 @@ pub struct Loader {
 
 impl Loader {
     /// Starts reading `folder`. With `sorted`, the result arrives as one [`Msg::Complete`] instead of batches.
-    pub fn start(folder: PathBuf, reader: Arc<dyn DirReader>, wake: Wake, sorted: Option<SortOrder>) -> Loader {
+    pub fn start(folder: PathBuf, reader: Arc<dyn DirReader>, wake: Wake, sorted: Option<Sorting>) -> Loader {
         let (tx, rx) = channel();
         let cancel = Arc::new(AtomicBool::new(false));
         let stop = cancel.clone();
@@ -120,10 +124,10 @@ impl Loader {
                 return;
             }
             match sorted {
-                Some(order_by) if result.is_ok() => {
+                Some((order_by, folders)) if result.is_ok() => {
                     let mut order: Vec<u32> = (0..batch.len() as u32).collect();
-                    sort::sort_indices(&batch, &mut order, order_by);
-                    let _ = tx.send(Msg::Complete { listing: batch, order, sort: order_by });
+                    sort::sort_indices(&batch, &mut order, order_by, folders);
+                    let _ = tx.send(Msg::Complete { listing: batch, order, sort: order_by, folders });
                 }
                 _ if !batch.is_empty() => {
                     let _ = tx.send(Msg::Batch(batch));
@@ -175,7 +179,7 @@ impl Drop for Loader {
 fn read_zip(
     archive: &std::path::Path,
     inner: &str,
-    sorted: Option<SortOrder>,
+    sorted: Option<Sorting>,
     tx: &std::sync::mpsc::Sender<Msg>,
     stop: &AtomicBool,
 ) {
@@ -186,10 +190,10 @@ fn read_zip(
     match result {
         Ok(listing) => {
             match sorted {
-                Some(order_by) => {
+                Some((order_by, folders)) => {
                     let mut order: Vec<u32> = (0..listing.len() as u32).collect();
-                    sort::sort_indices(&listing, &mut order, order_by);
-                    let _ = tx.send(Msg::Complete { listing, order, sort: order_by });
+                    sort::sort_indices(&listing, &mut order, order_by, folders);
+                    let _ = tx.send(Msg::Complete { listing, order, sort: order_by, folders });
                 }
                 None if !listing.is_empty() => {
                     let _ = tx.send(Msg::Batch(listing));
@@ -205,7 +209,7 @@ fn read_zip(
 }
 
 /// Lists the trash: items named as they were, dated when they were deleted (the "Date deleted" column).
-fn read_trash(sorted: Option<SortOrder>, tx: &std::sync::mpsc::Sender<Msg>) {
+fn read_trash(sorted: Option<Sorting>, tx: &std::sync::mpsc::Sender<Msg>) {
     let entries = match filemar_platform::current().trash_items() {
         Ok(entries) => entries,
         Err(e) => {
@@ -221,10 +225,10 @@ fn read_trash(sorted: Option<SortOrder>, tx: &std::sync::mpsc::Sender<Msg>) {
     }
     let _ = tx.send(Msg::Trash(entries));
     match sorted {
-        Some(order_by) => {
+        Some((order_by, folders)) => {
             let mut order: Vec<u32> = (0..listing.len() as u32).collect();
-            sort::sort_indices(&listing, &mut order, order_by);
-            let _ = tx.send(Msg::Complete { listing, order, sort: order_by });
+            sort::sort_indices(&listing, &mut order, order_by, folders);
+            let _ = tx.send(Msg::Complete { listing, order, sort: order_by, folders });
         }
         None if !listing.is_empty() => {
             let _ = tx.send(Msg::Batch(listing));
@@ -236,7 +240,7 @@ fn read_trash(sorted: Option<SortOrder>, tx: &std::sync::mpsc::Sender<Msg>) {
 
 /// Lists the items carrying `tag`: the index names them, each one is checked against its file (gone, or without
 /// the tag any more: the index learns it and the item is left out).
-fn read_tagged(tag: &str, sorted: Option<SortOrder>, tx: &std::sync::mpsc::Sender<Msg>) {
+fn read_tagged(tag: &str, sorted: Option<Sorting>, tx: &std::sync::mpsc::Sender<Msg>) {
     use crate::tag_index::{self, Msg as IndexMsg};
     let store = filemar_platform::current().tags();
     let found = tag_index::items_with(tag);
@@ -261,10 +265,10 @@ fn read_tagged(tag: &str, sorted: Option<SortOrder>, tx: &std::sync::mpsc::Sende
     }
     let _ = tx.send(Msg::Tagged(paths));
     match sorted {
-        Some(order_by) => {
+        Some((order_by, folders)) => {
             let mut order: Vec<u32> = (0..listing.len() as u32).collect();
-            sort::sort_indices(&listing, &mut order, order_by);
-            let _ = tx.send(Msg::Complete { listing, order, sort: order_by });
+            sort::sort_indices(&listing, &mut order, order_by, folders);
+            let _ = tx.send(Msg::Complete { listing, order, sort: order_by, folders });
         }
         None if !listing.is_empty() => {
             let _ = tx.send(Msg::Batch(listing));
@@ -276,7 +280,7 @@ fn read_tagged(tag: &str, sorted: Option<SortOrder>, tx: &std::sync::mpsc::Sende
 
 /// Lists the files of the result of compare job `id` as it stands now (core `compare_files::current`: files that
 /// are gone and groups left with one file leave it): item `i` is file `i` of that result.
-fn read_compared(id: u64, sorted: Option<SortOrder>, tx: &std::sync::mpsc::Sender<Msg>) {
+fn read_compared(id: u64, sorted: Option<Sorting>, tx: &std::sync::mpsc::Sender<Msg>) {
     use filemar_core::compare_files::Presence;
     let Some(result) = crate::compared::get(id).filter(|r| r.get().is_some()) else {
         let _ = tx.send(Msg::Done(Err(t("compare.result_gone").to_owned())));
@@ -313,10 +317,10 @@ fn read_compared(id: u64, sorted: Option<SortOrder>, tx: &std::sync::mpsc::Sende
     let _ = tx.send(Msg::Tagged(paths));
     let _ = tx.send(Msg::Compared(result.clone(), Arc::new(crate::compared::Shown { result: now, origin })));
     match sorted {
-        Some(order_by) => {
+        Some((order_by, folders)) => {
             let mut order: Vec<u32> = (0..listing.len() as u32).collect();
-            sort::sort_indices(&listing, &mut order, order_by);
-            let _ = tx.send(Msg::Complete { listing, order, sort: order_by });
+            sort::sort_indices(&listing, &mut order, order_by, folders);
+            let _ = tx.send(Msg::Complete { listing, order, sort: order_by, folders });
         }
         None if !listing.is_empty() => {
             let _ = tx.send(Msg::Batch(listing));

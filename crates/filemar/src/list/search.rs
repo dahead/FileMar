@@ -207,8 +207,9 @@ impl FileList {
             // The new hits are sorted on their own and merged in: sorting all hits again for every batch made a
             // long search quadratic on the UI thread.
             let mut new: Vec<u32> = added.collect();
-            filemar_core::listing::sort::sort_indices(&self.listing, &mut new, self.sort);
-            filemar_core::listing::sort::merge_sorted(&self.listing, &mut self.order, &new, self.sort);
+            let (sort, folders) = (self.sort, self.folders);
+            filemar_core::listing::sort::sort_indices(&self.listing, &mut new, sort, folders);
+            filemar_core::listing::sort::merge_sorted(&self.listing, &mut self.order, &new, sort, folders);
             self.rebuild_view();
         }
         changed

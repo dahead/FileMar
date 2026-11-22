@@ -46,6 +46,12 @@ impl FileList {
     }
 }
 
+/// Fill of the shaded rows of the details view's alternating row colors: a trace of the text color, like the hover
+/// fill but lighter.
+pub(super) fn stripe(p: &Palette) -> Rgba {
+    mix(p.content, p.text, 0.035)
+}
+
 /// Fill and focus ring of an item (Explorer: subtle hover, accent-tinted selection, darker while pressed); returns
 /// the color under the item (for fading its icon).
 pub(super) fn background(painter: &mut Painter, rect: Rect, st: ItemState, p: &Palette) -> Rgba {

@@ -38,7 +38,8 @@ impl FileList {
                 GroupBy::Duplicates => self.duplicate_marks(),
                 _ => Vec::new(),
             };
-            self.groups = group::group_tagged(&self.listing, &mut self.view, self.group_by, today, &masks);
+            let (by, folders) = (self.group_by, self.folders);
+            self.groups = group::group_tagged(&self.listing, &mut self.view, by, folders, today, &masks);
         }
         self.group_rows = self.groups.iter().map(|g| g.first_row).collect::<Vec<_>>().into();
     }

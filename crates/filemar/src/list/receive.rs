@@ -154,7 +154,7 @@ impl FileList {
                     self.sel.resize(self.listing.len());
                     changed = true;
                 }
-                Msg::Complete { listing, order, sort } => {
+                Msg::Complete { listing, order, sort, folders } => {
                     let old = self.set_listing(std::sync::Arc::new(listing));
                     if let Some(paths) = self.loader.as_mut().and_then(Loader::take_paths) {
                         self.tagged = paths;
@@ -165,8 +165,9 @@ impl FileList {
                     self.reset_names();
                     self.order = order;
                     self.sel.reset(self.listing.len());
-                    if sort != self.sort || (sizes && self.sort.key == sort::SortKey::Size) {
-                        sort::sort_indices(&self.listing, &mut self.order, self.sort);
+                    let resort = sort != self.sort || folders != self.folders;
+                    if resort || (sizes && self.sort.key == sort::SortKey::Size) {
+                        sort::sort_indices(&self.listing, &mut self.order, self.sort, self.folders);
                     }
                     self.rebuild_view();
                     changed = true;

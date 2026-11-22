@@ -11,7 +11,7 @@ use crate::shared::Shared;
 use crate::watch::{Changed, FolderWatch};
 use filemar_core::listing::Listing;
 use filemar_core::listing::changes::{self, Change, NameIndex};
-use filemar_core::listing::sort::SortOrder;
+use filemar_core::listing::sort::{FolderPlacement, SortOrder};
 use filemar_platform::DiskSpace;
 use gpui::Context;
 use std::path::PathBuf;
@@ -25,6 +25,7 @@ pub(super) struct Snapshot {
     listing: std::sync::Arc<Listing>,
     order: Vec<u32>,
     sort: SortOrder,
+    folders: FolderPlacement,
     sel: Selection,
     scroll: V2,
     disk: Option<DiskSpace>,
@@ -98,7 +99,7 @@ impl FileList {
             self.compared = snapshot.compared;
             self.tagged = snapshot.tagged;
             self.scroll.reset_to = Some(snapshot.scroll);
-            if snapshot.sort != self.sort {
+            if snapshot.sort != self.sort || snapshot.folders != self.folders {
                 self.resort();
             } else {
                 self.rebuild_view();
@@ -142,6 +143,7 @@ impl FileList {
             listing,
             order: std::mem::take(&mut self.order),
             sort: self.sort,
+            folders: self.folders,
             sel: std::mem::take(&mut self.sel),
             scroll: self.scroll.offset,
             disk: self.disk,
@@ -215,7 +217,7 @@ impl FileList {
         // `listing_mut` would borrow all of `self`: the same, field by field.
         self.content_version += 1;
         let listing = std::sync::Arc::make_mut(&mut self.listing);
-        let applied = changes::apply(listing, &mut self.order, self.sort, &mut self.names, changes);
+        let applied = changes::apply(listing, &mut self.order, self.sort, self.folders, &mut self.names, changes);
         self.sel.resize(self.listing.len());
         for &i in applied.added.iter().filter(|&&i| self.listing.item(i as usize).is_dir()) {
             crate::archive::note_folder(&self.folder, self.listing.os_name(i as usize));
@@ -283,7 +285,7 @@ impl FileList {
         let took = ahead.is_some();
         self.loader = Some(ahead.unwrap_or_else(|| {
             let reader = self.platform.dir_reader();
-            Loader::start(self.folder.clone(), reader, self.wake.clone(), keep.then_some(self.sort))
+            Loader::start(self.folder.clone(), reader, self.wake.clone(), keep.then_some((self.sort, self.folders)))
         }));
         took
     }

@@ -225,6 +225,10 @@ pub struct Settings {
     // File list
     pub default_view: ViewMode,
     pub sort: SortOrder,
+    /// Folders before or after the files, in every list and view (not part of a folder's saved look).
+    pub folder_placement: crate::listing::sort::FolderPlacement,
+    /// The details view shades every other row.
+    pub alternating_rows: bool,
     /// "Group by" of the details view.
     pub group_by: crate::listing::group::GroupBy,
     pub column_widths: BTreeMap<String, f32>,
@@ -336,6 +340,8 @@ impl Default for Settings {
             fullscreen_show_tabs: true,
             default_view: ViewMode::Details,
             sort: SortOrder::default(),
+            folder_placement: Default::default(),
+            alternating_rows: false,
             group_by: Default::default(),
             column_widths: BTreeMap::new(),
             columns: Column::DEFAULT.to_vec(),

@@ -1,7 +1,7 @@
 //! Sorting on index vectors – items are never moved.
 //!
-//! Rules (as in Explorer): folders always come before files, also when sorting descending;
-//! within a group the key decides, ties are broken by the natural name order; descending reverses
+//! Rules (as in Explorer): folders come before files (or after them, [`FolderPlacement::Last`]), also when sorting
+//! descending; within a group the key decides, ties are broken by the natural name order; descending reverses
 //! key and tie-breaker. Folder sizes count once computed (the caller stores them in `FileItem::size`).
 
 use super::Listing;
@@ -32,6 +32,23 @@ impl SortKey {
     /// Direction used when the user switches to this key: newest and largest first.
     pub fn starts_descending(self) -> bool {
         !matches!(self, SortKey::Name | SortKey::Type | SortKey::Compare | SortKey::Tags)
+    }
+}
+
+/// Where the folders of a list go, in every view and both sort directions (a setting of all lists).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum FolderPlacement {
+    /// Folders before the files, as in Explorer.
+    #[default]
+    First,
+    /// Files before the folders.
+    Last,
+}
+
+impl FolderPlacement {
+    /// Sort group of an item (smaller first): folders and files apart, not affected by the sort direction.
+    fn group(self, is_dir: bool) -> u8 {
+        u8::from(is_dir == (self == FolderPlacement::Last))
     }
 }
 
@@ -114,10 +131,10 @@ fn common_prefix(a: &[u8], b: &[u8]) -> usize {
     i
 }
 
-/// Returns the item indices of `l` in the given order.
-pub fn sorted_indices(l: &Listing, order: SortOrder) -> Vec<u32> {
+/// Returns the item indices of `l` in the given order, the folders placed by `folders`.
+pub fn sorted_indices(l: &Listing, order: SortOrder, folders: FolderPlacement) -> Vec<u32> {
     let mut idx: Vec<u32> = (0..l.len() as u32).collect();
-    sort_indices(l, &mut idx, order);
+    sort_indices(l, &mut idx, order, folders);
     idx
 }
 
@@ -125,13 +142,19 @@ pub fn sorted_indices(l: &Listing, order: SortOrder) -> Vec<u32> {
 ///
 /// The sort runs on compact entries (primary key, 8-byte name key, index) so most comparisons touch only
 /// these 32 bytes; equal name keys fall back to the full natural comparison.
-pub fn sort_indices(l: &Listing, idx: &mut [u32], order: SortOrder) {
-    sort_indices_ranked(l, idx, order, &[]);
+pub fn sort_indices(l: &Listing, idx: &mut [u32], order: SortOrder, folders: FolderPlacement) {
+    sort_indices_ranked(l, idx, order, folders, &[]);
 }
 
 /// [`sort_indices`] where [`SortKey::Compare`] and [`SortKey::Tags`] sort by `outer_ranks` (by item index, smaller
 /// first; items without one last): the compare marks' ranks or [`tag_rank`]s.
-pub fn sort_indices_ranked(l: &Listing, idx: &mut [u32], order: SortOrder, outer_ranks: &[u64]) {
+pub fn sort_indices_ranked(
+    l: &Listing,
+    idx: &mut [u32],
+    order: SortOrder,
+    folders: FolderPlacement,
+    outer_ranks: &[u64],
+) {
     let ranks = if order.key == SortKey::Type { l.extensions().ranks() } else { Vec::new() };
     let mut entries: Vec<SortEntry> = idx
         .iter()
@@ -148,8 +171,7 @@ pub fn sort_indices_ranked(l: &Listing, idx: &mut [u32], order: SortOrder, outer
                 SortKey::Type => u64::from(ranks[item.ext_id as usize]),
                 SortKey::Compare | SortKey::Tags => outer_ranks.get(i as usize).copied().unwrap_or(u64::MAX),
             };
-            // Folders first in both directions: the group is not affected by `descending`.
-            let group = if item.is_dir() { 0 } else { 1 };
+            let group = folders.group(item.is_dir());
             SortEntry { group, primary, name_key: item.name_key, index: i }
         })
         .collect();
@@ -229,17 +251,17 @@ pub fn natural_key(lower: &str) -> [u64; 2] {
 
 /// Position at which `item` belongs in the sorted `idx` (binary search), for incremental watcher inserts
 /// without a full re-sort.
-pub fn insert_position(l: &Listing, idx: &[u32], order: SortOrder, item: u32) -> usize {
-    let cmp = Comparer::new(l, order);
+pub fn insert_position(l: &Listing, idx: &[u32], order: SortOrder, folders: FolderPlacement, item: u32) -> usize {
+    let cmp = Comparer::new(l, order, folders);
     idx.partition_point(|&probe| cmp.cmp(probe, item) == Ordering::Less)
 }
 
 /// Merges the sorted items `add` into the sorted `idx` (watcher inserts: O(n + k) instead of a full sort).
-pub fn merge_sorted(l: &Listing, idx: &mut Vec<u32>, add: &[u32], order: SortOrder) {
+pub fn merge_sorted(l: &Listing, idx: &mut Vec<u32>, add: &[u32], order: SortOrder, folders: FolderPlacement) {
     if add.is_empty() {
         return;
     }
-    let cmp = Comparer::new(l, order);
+    let cmp = Comparer::new(l, order, folders);
     let old = std::mem::take(idx);
     idx.reserve(old.len() + add.len());
     let (mut a, mut b) = (0, 0);
@@ -260,19 +282,20 @@ pub fn merge_sorted(l: &Listing, idx: &mut Vec<u32>, add: &[u32], order: SortOrd
 struct Comparer<'a> {
     listing: &'a Listing,
     order: SortOrder,
+    folders: FolderPlacement,
     /// Extension ranks, only for sorting by type.
     ranks: Vec<u16>,
 }
 
 impl<'a> Comparer<'a> {
-    fn new(listing: &'a Listing, order: SortOrder) -> Self {
+    fn new(listing: &'a Listing, order: SortOrder, folders: FolderPlacement) -> Self {
         let ranks = if order.key == SortKey::Type { listing.extensions().ranks() } else { Vec::new() };
-        Self { listing, order, ranks }
+        Self { listing, order, folders, ranks }
     }
 
     fn cmp(&self, x: u32, y: u32) -> Ordering {
         let (ex, ey) = (self.listing.item(x as usize), self.listing.item(y as usize));
-        let by_kind = ey.is_dir().cmp(&ex.is_dir());
+        let by_kind = self.folders.group(ex.is_dir()).cmp(&self.folders.group(ey.is_dir()));
         if by_kind != Ordering::Equal {
             return by_kind;
         }

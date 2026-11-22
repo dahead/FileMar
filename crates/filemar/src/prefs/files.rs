@@ -10,7 +10,7 @@ use crate::widgets::slider::{Slider, SliderEvent};
 use crate::widgets::{Tooltip, button, checkbox};
 use filemar_core::i18n::t;
 use filemar_core::listing::group::GroupBy;
-use filemar_core::listing::sort::SortKey;
+use filemar_core::listing::sort::{FolderPlacement, SortKey};
 use filemar_core::settings::{Column, Settings, ViewMode};
 use filemar_core::{tf, tr_mark};
 use gpui::{
@@ -114,6 +114,8 @@ pub fn view(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, cx: &mut Context
     if r.visible(&[label, help]) {
         r.setting(label, help, lines);
     }
+    let label = Command::get(Cmd::AlternatingRows).text();
+    r.toggle(label, t("prefs.alternating_rows_help"), s.alternating_rows, |s, v| s.alternating_rows = v);
 
     r.section(t("prefs.sorting"));
     let keys = [
@@ -133,6 +135,16 @@ pub fn view(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, cx: &mut Context
         (true, Command::get(Cmd::SortDescending(true)).text()),
     ];
     r.choice(t("prefs.sort_direction"), "", s.sort.descending, &directions, |s, v| s.sort.descending = v, cx);
+    let placements =
+        [FolderPlacement::First, FolderPlacement::Last].map(|f| (f, Command::get(Cmd::FolderPlacement(f)).text()));
+    r.choice(
+        t("prefs.folder_placement"),
+        t("prefs.folder_placement_help"),
+        s.folder_placement,
+        &placements,
+        |s, v| s.folder_placement = v,
+        cx,
+    );
     let groups = [
         GroupBy::None,
         GroupBy::Type,

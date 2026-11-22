@@ -9,7 +9,7 @@ mod table;
 
 pub use table::{ALIASES, COMMANDS};
 
-use filemar_core::listing::sort::SortKey;
+use filemar_core::listing::sort::{FolderPlacement, SortKey};
 use filemar_core::settings::{Theme, ViewMode};
 use filemar_core::tr_mark;
 use key::{Key, KeyboardShortcut, Modifiers};
@@ -118,6 +118,8 @@ pub enum Cmd {
     FsnMatch(bool),
     HiddenItems,
     ShowThumbnails,
+    /// The details view shades every other row (a setting).
+    AlternatingRows,
     SplitView,
     /// The other half of the shown split view takes the focus.
     FocusOtherHalf,
@@ -144,6 +146,8 @@ pub enum Cmd {
     SortBy(SortKey),
     /// Sort direction: `true` = descending.
     SortDescending(bool),
+    /// Folders before or after the files, in every list and view (a setting).
+    FolderPlacement(FolderPlacement),
     /// Groups of the details view.
     GroupBy(filemar_core::listing::group::GroupBy),
     CalculateFolderSizes,

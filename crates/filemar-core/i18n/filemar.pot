@@ -339,6 +339,9 @@ msgstr ""
 msgid "cmd.alt"
 msgstr ""
 
+msgid "cmd.alternating_row_colors"
+msgstr ""
+
 msgid "cmd.always_show_menu_bar"
 msgstr ""
 
@@ -471,10 +474,16 @@ msgstr ""
 msgid "cmd.extract_to"
 msgstr ""
 
+msgid "cmd.files_first"
+msgstr ""
+
 msgid "cmd.filter"
 msgstr ""
 
 msgid "cmd.focus_other_half"
+msgstr ""
+
+msgid "cmd.folders_first"
 msgstr ""
 
 msgid "cmd.forget_folder_view"
@@ -2544,6 +2553,9 @@ msgstr ""
 msgid "prefs.already_used"
 msgstr ""
 
+msgid "prefs.alternating_rows_help"
+msgstr ""
+
 msgid "prefs.appearance"
 msgstr ""
 
@@ -2752,6 +2764,12 @@ msgid "prefs.find_settings"
 msgstr ""
 
 msgid "prefs.first_selected_item_folder"
+msgstr ""
+
+msgid "prefs.folder_placement"
+msgstr ""
+
+msgid "prefs.folder_placement_help"
 msgstr ""
 
 msgid "prefs.folders_drives_open_filemar"

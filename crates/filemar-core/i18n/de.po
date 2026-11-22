@@ -339,6 +339,9 @@ msgstr "Hochladen (lokal → entfernt)"
 msgid "cmd.alt"
 msgstr "Alt"
 
+msgid "cmd.alternating_row_colors"
+msgstr "Abwechselnde Zeilenfarben"
+
 msgid "cmd.always_show_menu_bar"
 msgstr "Menüleiste immer anzeigen"
 
@@ -471,11 +474,17 @@ msgstr "Hier entpacken"
 msgid "cmd.extract_to"
 msgstr "Entpacken nach …"
 
+msgid "cmd.files_first"
+msgstr "Dateien zuerst"
+
 msgid "cmd.filter"
 msgstr "Filtern"
 
 msgid "cmd.focus_other_half"
 msgstr "Andere Hälfte fokussieren"
+
+msgid "cmd.folders_first"
+msgstr "Ordner zuerst"
 
 msgid "cmd.forget_folder_view"
 msgstr "Ordneransicht vergessen"
@@ -2544,6 +2553,9 @@ msgstr "Alle stehen schon in der Liste."
 msgid "prefs.already_used"
 msgstr "{} wird schon von „{}“ verwendet."
 
+msgid "prefs.alternating_rows_help"
+msgstr "Die Detailansicht hinterlegt jede zweite Zeile."
+
 msgid "prefs.appearance"
 msgstr "Darstellung"
 
@@ -2753,6 +2765,12 @@ msgstr "In Einstellungen suchen"
 
 msgid "prefs.first_selected_item_folder"
 msgstr "Das erste ausgewählte Element (der Ordner, wenn nichts ausgewählt ist)"
+
+msgid "prefs.folder_placement"
+msgstr "Ordner und Dateien"
+
+msgid "prefs.folder_placement_help"
+msgstr "In jeder Ansicht und beiden Sortierrichtungen."
 
 msgid "prefs.folders_drives_open_filemar"
 msgstr "Ordner und Laufwerke öffnen sich in filemar statt im Dateimanager des Systems. Jederzeit rückgängig zu machen."

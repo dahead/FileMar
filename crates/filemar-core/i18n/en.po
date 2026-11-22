@@ -339,6 +339,9 @@ msgstr "Upload (local → remote)"
 msgid "cmd.alt"
 msgstr "Alt"
 
+msgid "cmd.alternating_row_colors"
+msgstr "Alternating row colors"
+
 msgid "cmd.always_show_menu_bar"
 msgstr "Always show menu bar"
 
@@ -471,11 +474,17 @@ msgstr "Extract here"
 msgid "cmd.extract_to"
 msgstr "Extract to …"
 
+msgid "cmd.files_first"
+msgstr "Files first"
+
 msgid "cmd.filter"
 msgstr "Filter"
 
 msgid "cmd.focus_other_half"
 msgstr "Focus other half"
+
+msgid "cmd.folders_first"
+msgstr "Folders first"
 
 msgid "cmd.forget_folder_view"
 msgstr "Forget folder view"
@@ -2544,6 +2553,9 @@ msgstr "All of them are in the list already."
 msgid "prefs.already_used"
 msgstr "{} is already used by “{}”."
 
+msgid "prefs.alternating_rows_help"
+msgstr "The details view shades every other row."
+
 msgid "prefs.appearance"
 msgstr "Appearance"
 
@@ -2753,6 +2765,12 @@ msgstr "Find in settings"
 
 msgid "prefs.first_selected_item_folder"
 msgstr "The first selected item (the folder if nothing is selected)"
+
+msgid "prefs.folder_placement"
+msgstr "Folders and files"
+
+msgid "prefs.folder_placement_help"
+msgstr "In every view and both sort directions."
 
 msgid "prefs.folders_drives_open_filemar"
 msgstr "Folders and drives open in filemar instead of the system's file manager. Can be undone at any time."

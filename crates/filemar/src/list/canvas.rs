@@ -67,8 +67,9 @@ impl FileList {
             ViewMode::Timeline => return self.paint_timeline(bounds, hitbox, window, cx),
             _ => {}
         }
-        let (icon, thumbnails_on, sort_key) =
-            (self.icon_size(), Shared::get(cx).settings.show_thumbnails, self.sort.key);
+        let s = &Shared::get(cx).settings;
+        let (icon, thumbnails_on, stripes, sort_key) =
+            (self.icon_size(), s.show_thumbnails, s.alternating_rows, self.sort.key);
         let area = Rect::from_bounds(bounds);
         let layout = match self.mode {
             ViewMode::Details => {
@@ -145,7 +146,7 @@ impl FileList {
             painter.clipped(area, |pt| {
                 pt.clipped(frame.clip, |pt| match self.mode {
                     ViewMode::Details => {
-                        details::paint(self, pt, &frame, &mut ic, icon);
+                        details::paint(self, pt, &frame, &mut ic, icon, stripes);
                         let palette = ic.palette;
                         self.paint_group_heads(pt, &frame, ic.icons, palette);
                     }

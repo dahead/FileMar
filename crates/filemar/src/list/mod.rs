@@ -68,7 +68,7 @@ use crate::theme::Palette;
 use filemar_core::folder_colors::Rgb;
 use filemar_core::listing::Listing;
 use filemar_core::listing::changes::NameIndex;
-use filemar_core::listing::sort::SortOrder;
+use filemar_core::listing::sort::{FolderPlacement, SortOrder};
 use filemar_core::settings::ViewMode;
 use filemar_core::undo::UndoEntry;
 use filemar_platform::{DiskSpace, Location, Platform};
@@ -154,6 +154,8 @@ pub struct FileList {
     grouped: bool,
     sel: Selection,
     sort: SortOrder,
+    /// Folders before or after the files (the setting, the same for every list).
+    folders: FolderPlacement,
     /// Zoom and columns of the shown folder's look (`look.rs`).
     look: look::LookState,
     show_hidden: bool,
@@ -310,6 +312,7 @@ impl FileList {
             view: Vec::new(),
             sel: Selection::default(),
             sort: defaults.sort,
+            folders: settings.folder_placement,
             group_by: defaults.group_by,
             look: look::LookState::new(defaults),
             show_hidden: settings.show_hidden,
@@ -398,13 +401,18 @@ impl FileList {
         self.loader.is_some() || self.unloaded.is_some()
     }
 
-    /// Follows settings changed elsewhere (menu, other windows): hidden items, the folder's look, folder colors.
+    /// Follows settings changed elsewhere (menu, other windows): hidden items, folder placement, the folder's look,
+    /// folder colors.
     fn sync_settings(&mut self, cx: &mut Context<Self>) {
         self.sync_look(cx);
         let s = &Shared::get(cx).settings;
         if self.show_hidden != s.show_hidden {
             self.show_hidden = s.show_hidden;
             self.rebuild_view();
+        }
+        if self.folders != s.folder_placement {
+            self.folders = s.folder_placement;
+            self.resort();
         }
         // A folder was colored (here, in the navigation pane, a tab or another window): its subfolders shown here
         // take the color at once.
@@ -434,7 +442,8 @@ impl FileList {
             filemar_core::listing::sort::SortKey::Tags => self.tag_ranks(),
             _ => self.compare_ranks(),
         };
-        filemar_core::listing::sort::sort_indices_ranked(&self.listing, &mut self.order, self.sort, &ranks);
+        let (sort, folders) = (self.sort, self.folders);
+        filemar_core::listing::sort::sort_indices_ranked(&self.listing, &mut self.order, sort, folders, &ranks);
         self.rebuild_view();
     }
 

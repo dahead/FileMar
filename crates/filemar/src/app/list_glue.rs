@@ -94,6 +94,12 @@ impl Root {
                 }
             }
             Cmd::ShowThumbnails => toggle(cx, |s| &mut s.show_thumbnails),
+            Cmd::AlternatingRows => toggle(cx, |s| &mut s.alternating_rows),
+            // Every list sorts again before the next frame (`FileList::sync_settings`).
+            Cmd::FolderPlacement(placement) => cx.update_global::<Shared, _>(|s, _| {
+                s.settings.folder_placement = placement;
+                s.save_settings();
+            }),
             Cmd::TimelineVertical => toggle(cx, |s| &mut s.timeline_vertical),
             Cmd::FsnMap => toggle(cx, |s| &mut s.fsn_map),
             Cmd::CompareIgnoreHour => toggle(cx, |s| &mut s.compare.ignore_hour),
@@ -236,6 +242,8 @@ impl Root {
         match cmd {
             Cmd::HiddenItems => Some(s.show_hidden),
             Cmd::ShowThumbnails => Some(s.show_thumbnails),
+            Cmd::AlternatingRows => Some(s.alternating_rows),
+            Cmd::FolderPlacement(placement) => Some(s.folder_placement == placement),
             Cmd::TimelineVertical => Some(s.timeline_vertical),
             Cmd::FsnMap => Some(s.fsn_map),
             Cmd::LandscapeBirdsEye => self.active_list().map(|l| l.read(cx).in_birds_eye()),

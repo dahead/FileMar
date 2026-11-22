@@ -14,7 +14,7 @@ use crate::widgets::menu::{MenuEntry, MenuEvent, PopupMenu};
 use filemar_core::compare::CompareMode;
 use filemar_core::i18n::t;
 use filemar_core::listing::group::GroupBy;
-use filemar_core::listing::sort::SortKey;
+use filemar_core::listing::sort::{FolderPlacement, SortKey};
 use filemar_core::settings::ViewMode;
 use filemar_core::tr_mark;
 use gpui::{
@@ -28,6 +28,9 @@ const NEW_MENU: &[Option<Cmd>] =
 pub(super) const SORT_MENU: &[Option<Cmd>] = &[
     Some(Cmd::SortDescending(false)),
     Some(Cmd::SortDescending(true)),
+    None,
+    Some(Cmd::FolderPlacement(FolderPlacement::First)),
+    Some(Cmd::FolderPlacement(FolderPlacement::Last)),
     None,
     Some(Cmd::SortBy(SortKey::Name)),
     Some(Cmd::SortBy(SortKey::Modified)),
@@ -67,6 +70,7 @@ pub(super) const VIEW_MENU: &[Option<Cmd>] = &[
     None,
     Some(Cmd::HiddenItems),
     Some(Cmd::ShowThumbnails),
+    Some(Cmd::AlternatingRows),
     None,
     Some(Cmd::Sidebar),
     Some(Cmd::CommandBar),
