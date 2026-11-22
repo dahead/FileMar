@@ -222,5 +222,10 @@ Each thing to remember is one sentence here, never a Claude memory file and neve
   2026-11-22: its tagger only toggles the selection (never trashes), it has no sound for now (an audio stack would
   need native platform code, as the Linux dependencies stay pure Rust), and mouse look uses maynard's pointer lock
   (`Window::lock_pointer`, `PointerMotionEvent`) with drag-to-look where the system cannot capture the pointer.
+- The FPS view's rooms (core `fps::layout`, heights per cell drawn by `list/fps/world.rs`) step down from a landing
+  through a hall with the files on terraces in zones by kind beside an aisle to a gallery of subfolder doors, so
+  deeper folders lie lower, and at the user's choice of 2026-11-22 the left button fires one of four weapons switched
+  with the wheel or 1–4 (hand, selector, beam gun, grabber; no color-tag weapon) with the second task on
+  Shift/Ctrl/Alt, while the right button stays the context menu.
 - maynard also has `Window::paint_image_pixelated` (nearest-neighbor sampling via the polychrome sprite's
   `pixelated` flag in the WGSL and HLSL shaders), which the FPS view uses for its small CPU-rendered world image.
