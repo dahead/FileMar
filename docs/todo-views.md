@@ -9,35 +9,32 @@ Already rejected and not to come back: water reflection, ripples, break marks on
 Apple-style stack looks, the continuous zoomable axis with clusters, gap markers and overview strip, on-screen unit
 switch and unit commands in menus or palette.
 
-Recommended first: 1, 2 and 7.
+Done: semantic zoom (near the largest pitch segments show icon and name, images and videos their thumbnail), the
+tower summary (a plaque on the ground for the hovered tower or axis label with date, count and size) and the
+watcher's changes (new segments grow with a spark, deleted ones crumble, ones moved into a folder fly there as a
+light point).
 
-1. **Semantic zoom**: at the largest pitch, segments tall enough show the file name and icon inside, images their
-   thumbnail from the icon cache; zoomed out the skyline stays calm.
-2. **Tower summary**: hovering a tower or its axis label shows a small plaque on the ground below it, such as
-   "March 2025 · 42 items · 1.3 GB" (the tooltip today only names one segment).
-3. **Lit windows**: recently changed files (such as the last 24 hours) get a warm, static lit window in their
+1. **Lit windows**: recently changed files (such as the last 24 hours) get a warm, static lit window in their
    segment, so "what happened today" shows at a glance and the night city looks inhabited.
-4. **Calendar on the ground**: weekends get a slightly darker ground strip in the days unit, night hours in the
+2. **Calendar on the ground**: weekends get a slightly darker ground strip in the days unit, night hours in the
    hours unit.
-5. **Jump tooltip**: the two dots where empty units are skipped name the empty span on hover ("7 months empty"),
+3. **Jump tooltip**: the two dots where empty units are skipped name the empty span on hover ("7 months empty"),
    only as a tooltip, never as a lasting text marker.
-6. **Cut tower tooltip**: hovering the fade of a cut tower says how much taller it really is ("3.8× taller, 214
+4. **Cut tower tooltip**: hovering the fade of a cut tower says how much taller it really is ("3.8× taller, 214
    items hidden").
-7. **Watcher changes**: a new file grows into its tower with a short spark, a deleted one crumbles down, a move into
-   a folder flies as a light point to the folder's segment.
-8. **Camera glide on long jumps**: Home/End, Page Up/Down or a label click far away glide there with the existing
+5. **Camera glide on long jumps**: Home/End, Page Up/Down or a label click far away glide there with the existing
    light streaks of the time travel instead of jumping.
-9. **Sky by age**: the newest side of the skyline is lit like dawn, the oldest is deep night, so "now" reads without
+6. **Sky by age**: the newest side of the skyline is lit like dawn, the oldest is deep night, so "now" reads without
    labels.
-10. **Backdrop silhouette**: behind each group of the coarser unit (a year behind its months) stands a faint tower as
-    tall as the group's total, for depth and to show which year was full.
-11. **Facade depth (2.5D)**: each tower gets a narrow darker side face and a roof edge, and a soft moon shadow falls
-    on the ground; riskiest idea, since it changes the flat look, so decide after a prototype.
-12. **Clouds in the light theme**: a few soft clouds with parallax instead of the faint stars, so there is a day and
-    a night picture.
-13. **Same kind lights up**: Alt+hover over a segment highlights every file with the same extension across the
+7. **Backdrop silhouette**: behind each group of the coarser unit (a year behind its months) stands a faint tower as
+   tall as the group's total, for depth and to show which year was full.
+8. **Facade depth (2.5D)**: each tower gets a narrow darker side face and a roof edge, and a soft moon shadow falls
+   on the ground; riskiest idea, since it changes the flat look, so decide after a prototype.
+9. **Clouds in the light theme**: a few soft clouds with parallax instead of the faint stars, so there is a day and
+   a night picture.
+10. **Same kind lights up**: Alt+hover over a segment highlights every file with the same extension across the
     skyline.
-14. **Type-ahead as light**: all type-ahead matches light up briefly and the rest dims, instead of only moving the
+11. **Type-ahead as light**: all type-ahead matches light up briefly and the rest dims, instead of only moving the
     cursor.
 
 ## 3D landscape (`ViewMode::Landscape`, `list/scape/`, core `scape/`)

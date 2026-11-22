@@ -5,14 +5,19 @@
 //! scales itself: a folder comes in with the unit that tells its items apart best while the whole skyline still fits
 //! the view, its towers spread over the width; the wheel changes the pitch and goes on to the next finer or coarser
 //! unit at its ends (kept until the tab opens another folder, saved with a folder's view), keeping the skyline's
-//! length. Items are the list's own, so selection, commands, context menu and drags work as in every view ([`input`]
-//! for mouse and keys, [`paint`], [`axis`] and [`fx`] for a frame, [`sync`] for the towers, [`scan`] for the
-//! folders' entry counts).
+//! length. Near the largest pitch the segments show their icon, name or thumbnail ([`detail`]); the hovered tower or
+//! axis label is summed up on a plaque on the ground ([`plaque`]); the watcher's changes grow, crumble and fly
+//! ([`live`]). Items are the list's own, so selection, commands, context menu and drags work as in every view
+//! ([`input`] for mouse and keys, [`paint`], [`axis`] and [`fx`] for a frame, [`sync`] for the towers, [`scan`] for
+//! the folders' entry counts).
 
 mod axis;
+mod detail;
 mod fx;
 mod input;
+mod live;
 mod paint;
+mod plaque;
 mod scan;
 mod sync;
 
@@ -139,8 +144,9 @@ impl Zoom {
 
 pub(super) struct Timeline {
     sky: Skyline,
-    /// The items in the skyline's order.
+    /// The items in the skyline's order, and each item's position in it (`u32::MAX`: not shown).
     by_pos: Vec<u32>,
+    item_pos: Vec<u32>,
     items_built: Option<ItemsKey>,
     /// The unit the towers were built for.
     built_unit: Option<TimeUnit>,
@@ -177,6 +183,10 @@ pub(super) struct Timeline {
     hovered: Option<Hit>,
     /// Axis labels of the last paint.
     labels: Vec<(Rect, i64, i64)>,
+    /// The summary of the hovered tower or label.
+    plaque: plaque::PlaqueCache,
+    /// The watcher's changes on screen.
+    live: live::Live,
     input: input::InputState,
     fx: fx::Effects,
     /// The cursor item the view last scrolled to.
@@ -192,6 +202,7 @@ impl Default for Timeline {
         Timeline {
             sky: Skyline::default(),
             by_pos: Vec::new(),
+            item_pos: Vec::new(),
             items_built: None,
             built_unit: None,
             scans: 0,
@@ -215,6 +226,8 @@ impl Default for Timeline {
             frame: Frame::default(),
             hovered: None,
             labels: Vec::new(),
+            plaque: Default::default(),
+            live: Default::default(),
             input: Default::default(),
             fx: Default::default(),
             followed: None,
@@ -369,8 +382,7 @@ impl FileList {
 
     /// The position of `item` in the skyline's order.
     fn timeline_pos_of(&self, item: u32) -> Option<usize> {
-        let row = super::selection::row_of(&self.view, item)?;
-        self.timeline.sky.position.get(row).map(|&p| p as usize)
+        self.timeline.item_pos.get(item as usize).filter(|&&p| p != u32::MAX).map(|&p| p as usize)
     }
 
     /// Where the rename field goes in the timeline: beside the item's segment.

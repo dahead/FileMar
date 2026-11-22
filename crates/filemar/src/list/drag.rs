@@ -75,6 +75,9 @@ impl FileList {
         let before = (self.drop_row, self.scape_drop_block());
         self.drop_row = None;
         let target = self.find_drop_target(p, dragged);
+        if self.is_timeline() {
+            self.timeline_note_drop(self.drop_row);
+        }
         if (self.drop_row, self.scape_drop_block()) != before {
             cx.notify();
         }

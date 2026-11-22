@@ -1,18 +1,20 @@
 //! One frame of the timeline: the sky, the towers in view with their segments (each item in its class's tint, a
 //! folder shaped like one in its folder color, the selected ones in the accent, the hovered one lit and outlined, a
 //! tower cut at the reference height fading out at its top with a mark above it where the fade hides a selected
-//! item), the ground with the axis and its labels, the range being dragged, the transitions and the
-//! scroll bar. Only what is in view is touched: the towers come from binary searches, a tower whose segments are too
+//! item, near the largest pitch the segments' content), the watcher's changes, the ground with the axis, its labels
+//! and the hovered range's plaque, the range being dragged, the transitions and the scroll bar. Only what is in view is touched: the towers come from binary searches, a tower whose segments are too
 //! thin to tell apart is drawn as its runs of one class.
 
 use super::super::FileList;
 use super::super::geom::{Rect, V2, v2};
+use super::super::paint::IconCtx;
 use super::super::text::{Painter, faded};
 use super::{Frame, Hit, Stand, fx};
+use crate::icons::Icons;
 use crate::shared::Shared;
 use crate::theme::mix;
 use crate::theme::timeline::{self as tm, SkyColors};
-use gpui::{Bounds, Context, Hitbox, Pixels, Rgba, Window};
+use gpui::{BorrowAppContext, Bounds, Context, Hitbox, Pixels, Rgba, Window};
 
 impl FileList {
     pub(in crate::list) fn paint_timeline(
@@ -47,23 +49,39 @@ impl FileList {
         let now = crate::anim::now();
         let glow = crate::anim::duration(tm::GLOW, &Shared::get(cx).settings);
         moving |= self.timeline.fx.moving(now, glow);
+        moving |= self.timeline.live.moving(now);
         let old_tip = self.pointer.tip.map(|t| t.1);
         self.pointer.tip = self.timeline_tip();
         let colors = SkyColors::new(self.palette);
         let offset = self.timeline_offset();
         let f = self.timeline.frame;
         let mut buf = std::mem::take(&mut self.buf);
-        let mut pt = Painter::new(window, cx);
-        pt.clipped(area, |pt| {
-            fx::paint_sky(pt, &f, &colors, offset);
-            fx::paint_streaks(pt, &f, &colors, &self.timeline.fx, now);
-            fx::paint_horizon(pt, &f, &colors);
-            self.paint_towers(pt, &colors, now, glow);
-            self.paint_axis(pt, &colors, &mut buf);
-            self.paint_range(pt, &colors);
-            fx::paint_flash(pt, &f, &colors, &self.timeline.fx, now);
-            self.empty_message(pt, area);
-            self.scroll.paint(pt, area, pointer, self.palette);
+        let (scale, thumbnails) = (window.scale_factor(), Shared::get(cx).settings.show_thumbnails);
+        let this = cx.entity().downgrade();
+        Icons::ensure(cx);
+        cx.update_global::<Icons, _>(|icons, cx| {
+            if self.icon_generation.1 != self.load_generation {
+                self.icon_generation = (icons.new_folder(self.icon_generation.0), self.load_generation);
+            }
+            icons.drop_evicted(window, cx);
+            let mut ic = IconCtx { icons, scale, thumbnails, palette: self.palette };
+            let mut pt = Painter::new(window, cx);
+            pt.clipped(area, |pt| {
+                fx::paint_sky(pt, &f, &colors, offset);
+                fx::paint_streaks(pt, &f, &colors, &self.timeline.fx, now);
+                fx::paint_horizon(pt, &f, &colors);
+                self.paint_towers(pt, &mut ic, &colors, now, glow);
+                self.paint_live(pt, &colors, now);
+                self.paint_axis(pt, &colors, &mut buf);
+                self.paint_plaque(pt, &colors);
+                self.paint_range(pt, &colors);
+                fx::paint_flash(pt, &f, &colors, &self.timeline.fx, now);
+                self.empty_message(pt, area);
+                self.scroll.paint(pt, area, pointer, self.palette);
+            });
+            if ic.icons.take_missed() {
+                ic.icons.wait(this);
+            }
         });
         self.buf = buf;
         if self.pointer.tip.map(|t| t.1) != old_tip {
@@ -87,12 +105,13 @@ impl FileList {
         Some((Rect::from_min_max(r.min - grow, r.max + grow), tl.by_pos[pos]))
     }
 
-    fn paint_towers(&self, pt: &mut Painter, c: &SkyColors, now: f64, glow_duration: f32) {
+    fn paint_towers(&self, pt: &mut Painter, ic: &mut IconCtx, c: &SkyColors, now: f64, glow_duration: f32) {
         let tl = &self.timeline;
         let f = tl.frame;
         let (u0, u1) = f.lane_range();
         let w = tl.bar();
         let detailed = f.unit >= tm::SEGMENT_MIN;
+        let content = detailed && self.timeline_detailed();
         let any_selected = self.has_selection();
         let selected = if self.inactive { mix(c.selected, c.label, 0.5) } else { c.selected };
         for i in tl.sky.visible(u0 - w, u1) {
@@ -129,6 +148,9 @@ impl FileList {
                         paint_folder(pt, &f, (a, b), (v0, v1 - gap), lit(color));
                     } else {
                         pt.rect(f.rect(a, b, v0, v1 - gap), 0.0, lit(color));
+                    }
+                    if content && grow >= 1.0 && v1 <= st.hidden_from() {
+                        self.paint_segment_detail(pt, ic, c, f.rect(a, b, v0, v1 - gap), (item, class), lit(color));
                     }
                 }
             } else {
@@ -185,7 +207,7 @@ impl FileList {
     }
 
     /// A folder's tint: the color the user gave it, else the folder yellow.
-    fn timeline_folder_color(&self, item: u32, c: &SkyColors) -> Rgba {
+    pub(super) fn timeline_folder_color(&self, item: u32, c: &SkyColors) -> Rgba {
         match self.folder_color(item) {
             Some(rgb) => mix(
                 Rgba { r: rgb.0 as f32 / 255.0, g: rgb.1 as f32 / 255.0, b: rgb.2 as f32 / 255.0, a: 1.0 },

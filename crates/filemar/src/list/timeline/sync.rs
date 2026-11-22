@@ -91,6 +91,11 @@ impl FileList {
             tl.sky.build(&tl.times, &tl.classes, unit);
             tl.by_pos.clear();
             tl.by_pos.extend(tl.sky.order.iter().map(|&row| self.view[row as usize]));
+            tl.item_pos.clear();
+            tl.item_pos.resize(self.listing.len(), u32::MAX);
+            for (pos, &item) in tl.by_pos.iter().enumerate() {
+                tl.item_pos[item as usize] = pos as u32;
+            }
             tl.weighed = None;
             tl.placed += 1;
             tl.hovered = None;

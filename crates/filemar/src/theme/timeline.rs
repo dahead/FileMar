@@ -75,6 +75,34 @@ pub const RENAME_WIDTH: f32 = 240.0;
 /// Folders whose entries are counted at most.
 pub const SCAN_FOLDERS: usize = 2000;
 
+/// Semantic zoom: towers at least this wide (only near the largest pitch) show the content of their segments, a
+/// segment with room for an icon of `DETAIL_ICON` inside `DETAIL_PAD` its icon and, where at least `DETAIL_NAME_MIN`
+/// is left beside or below it, its name; images and videos at least `DETAIL_THUMB_MIN` on both sides fill it with
+/// their thumbnail, asked for in the smallest of `DETAIL_THUMB_SIZES` that covers it (few sizes in the cache).
+pub const DETAIL_BAR: f32 = 34.0;
+pub const DETAIL_PAD: f32 = 3.0;
+pub const DETAIL_ICON: f32 = 16.0;
+pub const DETAIL_GAP: f32 = 4.0;
+pub const DETAIL_NAME_MIN: f32 = 24.0;
+pub const DETAIL_THUMB_MIN: f32 = 24.0;
+pub const DETAIL_THUMB_SIZES: [f32; 5] = [32.0, 48.0, 64.0, 96.0, 128.0];
+/// The plaque on the ground that sums up the hovered tower or axis label: its padding, corner radius and the space
+/// between its parts.
+pub const PLAQUE_PAD_X: f32 = 8.0;
+pub const PLAQUE_PAD_Y: f32 = 3.0;
+pub const PLAQUE_RADIUS: f32 = 4.0;
+/// Changes the watcher reports while the timeline is shown: a new segment grows into its tower with a spark, a
+/// deleted one crumbles to the ground, one moved into a folder of the shown folder flies there as a light point.
+/// Durations, the pieces a segment crumbles into (columns, rows at most) and the changes of one batch shown at most.
+pub const LIVE_GROW: f32 = 0.45;
+pub const LIVE_SPARK: f32 = 0.35;
+pub const LIVE_CRUMBLE: f32 = 0.6;
+pub const LIVE_FLIGHT: f32 = 0.55;
+pub const LIVE_PIECES: (u32, u32) = (3, 6);
+pub const LIVE_MAX: usize = 48;
+/// A drop onto a folder segment counts as the target of items leaving the folder this long (seconds).
+pub const LIVE_DROP_HINT: f64 = 5.0;
+
 /// Class rank of a folder (the bottom of a tower); files follow in the order of `FileClass::ALL`, plus one.
 pub const FOLDER_RANK: u8 = 0;
 /// A folder segment's tab: its height at most and as a share of the segment's height, its width as a share of the
@@ -153,5 +181,20 @@ impl SkyColors {
 
     pub fn is_dark(&self) -> bool {
         self.dark
+    }
+
+    /// Text on a segment of color `under`: dark ink on the light tints, white on the deep ones.
+    pub fn on_segment(&self, under: Rgba) -> Rgba {
+        let luminance = 0.2126 * under.r + 0.7152 * under.g + 0.0722 * under.b;
+        if luminance > 0.5 {
+            Rgba { r: 0.07, g: 0.08, b: 0.11, a: 1.0 }
+        } else {
+            Rgba { r: 1.0, g: 1.0, b: 1.0, a: 1.0 }
+        }
+    }
+
+    /// The plaque on the ground: its fill and its outline.
+    pub fn plaque(&self) -> (Rgba, Rgba) {
+        (mix(self.ground, self.label_major, 0.10), mix(self.ground, self.axis, 0.45))
     }
 }
