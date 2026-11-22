@@ -4,7 +4,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 filemar is a fast, lightweight file manager for **Windows and Linux** in Rust (edition 2024, toolchain pinned in
 `rust-toolchain.toml`). The UI is **GPUI**, Zed's UI framework, as **maynard**: filemar's fork with Zed's full
-history in its own repository, whose 23 crates `scripts/sync-maynard.sh [--maynard <dir>] [--rev <commit>]` copies
+history in its own repository (`ssh://git@codeberg.org/dahead/maynard.git`, pushed to `origin` (Codeberg) and
+`forgejo` (local backup) after each commit), whose 23 crates `scripts/sync-maynard.sh [--maynard <dir>] [--rev <commit>]` copies
 unchanged from a maynard commit into `3rdparty/GPUI/maynard/` (its own small workspace, excluded from filemar's,
 used through path dependencies). GPUI changes are made and committed in maynard, then copied, never edited in the
 copy. Every feature works on both systems.
