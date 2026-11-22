@@ -143,7 +143,7 @@ impl FileList {
     }
 
     /// Sets the view up for a new folder (or the view coming in) or a new unit. Returns the time travel to start:
-    /// `Some(true)` for a new folder (with the lightning), `Some(false)` for a new unit.
+    /// `Some(true)` for a new folder (with the full flash), `Some(false)` for a new unit.
     fn timeline_setup(&mut self, unit: timeline::TimeUnit) -> Option<bool> {
         match &self.timeline.scaled_for {
             Some((folder, u)) if *folder == self.folder && *u == unit => None,

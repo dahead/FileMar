@@ -1,12 +1,10 @@
 //! The timeline's sky, ground and transitions. The sky is a clear gradient with fixed stars that move slower than
 //! the skyline when it scrolls (depth); the ground below the axis is plain, behind the labels. Only transitions
 //! move on their own: the time travel when a folder, a unit or the view comes in (a flash, light streaks rushing
-//! along the axis, a lightning bolt into the tower it lands on for a new folder, the towers growing out of the
-//! horizon) and a hovered tower's glow. An idle timeline draws nothing; with reduced motion the transitions are
-//! left out.
+//! along the axis, both stronger for a new folder, the towers growing out of the horizon) and a hovered tower's
+//! glow. An idle timeline draws nothing; with reduced motion the transitions are left out.
 
 use super::super::FileList;
-use super::super::geom::V2;
 use super::super::text::{Painter, faded};
 use super::Frame;
 use crate::anim::Anim;
@@ -21,8 +19,8 @@ struct Travel {
     start: f64,
     /// Screen position along the axis where it lands.
     at: f32,
-    /// A new folder: with the lightning bolt and the full flash.
-    bolt: bool,
+    /// A new folder: with the full flash and streaks.
+    strong: bool,
 }
 
 #[derive(Default)]
@@ -66,7 +64,7 @@ impl Effects {
 }
 
 impl FileList {
-    /// Starts the time travel (`new_folder`: with the lightning), landing at screen position `landing` along the
+    /// Starts the time travel (`new_folder`: with the full flash), landing at screen position `landing` along the
     /// axis, else on the cursor item's tower or the newest one. Waits while there are no towers yet.
     pub(super) fn timeline_travel(&mut self, new_folder: bool, landing: Option<f32>, cx: &gpui::App) {
         let fx = &mut self.timeline.fx;
@@ -91,7 +89,7 @@ impl FileList {
             .or_else(|| tower.map(|i| f.zero + tl.sky.towers[i].u + tl.bar() / 2.0))
             .unwrap_or((f.start() + f.end()) / 2.0)
             .clamp(f.start(), f.end());
-        self.timeline.fx.travel = Some(Travel { start: crate::anim::now(), at, bolt: new_folder });
+        self.timeline.fx.travel = Some(Travel { start: crate::anim::now(), at, strong: new_folder });
     }
 
     /// A travel that waited for the first towers.
@@ -160,7 +158,7 @@ pub(super) fn paint_streaks(pt: &mut Painter, f: &Frame, c: &SkyColors, fx: &Eff
     if k >= 1.0 {
         return;
     }
-    let strength = if t.bolt { 1.0 } else { 0.6 };
+    let strength = if t.strong { 1.0 } else { 0.6 };
     let color = if c.is_dark() { c.flash } else { c.axis };
     for j in 0..tm::STREAK_COUNT as u32 {
         let v = hash(j, 6) * f.sky;
@@ -174,30 +172,14 @@ pub(super) fn paint_streaks(pt: &mut Painter, f: &Frame, c: &SkyColors, fx: &Eff
     }
 }
 
-/// The lightning bolt into the tower a new folder lands on, and the flash over the whole view.
+/// The flash over the whole view (stronger for a new folder).
 pub(super) fn paint_flash(pt: &mut Painter, f: &Frame, c: &SkyColors, fx: &Effects, now: f64) {
     let Some(t) = fx.travel else { return };
     let e = (now - t.start) as f32;
-    if t.bolt && e < tm::BOLT {
-        let a = (1.0 - e / tm::BOLT).powf(1.5);
-        let seed = (t.start * 1000.0) as u32;
-        let u = t.at - f.zero;
-        let top = f.sky + tm::TOP_PAD * 0.5;
-        let mut points: [V2; 9] = [V2::default(); 9];
-        for (n, p) in points.iter_mut().enumerate() {
-            let s = n as f32 / 8.0;
-            // Wide jags up in the sky, none where it strikes.
-            let jag = if n == 0 || n == 8 { 0.0 } else { (hash(seed, n as u32) - 0.5) * 34.0 * (1.0 - s * 0.7) };
-            *p = f.point(u + jag, top * (1.0 - s));
-        }
-        pt.polyline(&points, 6.0, faded(c.flash, 0.2 * a));
-        pt.polyline(&points, 1.6, faded(c.flash, 0.95 * a));
-        pt.circle_filled(f.point(u, 0.0), 4.0 + 18.0 * (e / tm::BOLT), faded(c.flash, 0.45 * a));
-    }
     if e < tm::FLASH {
         let rise = 0.05;
         let a = if e < rise { e / rise } else { (1.0 - (e - rise) / (tm::FLASH - rise)).powi(2) };
-        let peak = match (t.bolt, c.is_dark()) {
+        let peak = match (t.strong, c.is_dark()) {
             (true, true) => 0.5,
             (true, false) => 0.4,
             (false, _) => 0.22,

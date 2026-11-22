@@ -55,11 +55,9 @@ pub const MARGIN: f32 = 10.0;
 /// Zoom factor of one wheel notch or one Ctrl+Plus step, and the duration of its animation.
 pub const ZOOM_STEP: f32 = 1.18;
 pub const ZOOM_DURATION: f32 = 0.12;
-/// The time travel when a folder, a unit or the view comes in: the flash, the light streaks, the lightning bolt and
-/// the towers growing out of the horizon (each later the farther it stands from where the travel lands).
+/// The time travel when a folder, a unit or the view comes in: the flash, the light streaks and the towers growing out of the horizon (each later the farther it stands from where the travel lands).
 pub const FLASH: f32 = 0.34;
 pub const STREAKS: f32 = 0.45;
-pub const BOLT: f32 = 0.24;
 pub const GROW: f32 = 0.5;
 pub const GROW_STAGGER: f32 = 0.22;
 /// The whole time travel (frames are asked for until it is over).

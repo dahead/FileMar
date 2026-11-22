@@ -209,8 +209,8 @@ Each thing to remember is one sentence here, never a Claude memory file and neve
 - The user rejected the timeline's water reflection, its ripple animation and break marks on single segments as
   useless, and wants segment heights to show the files' sizes.
 - The timeline is the one exception to functional-only animation: its transitions (time travel with flash, light
-  streaks, lightning and towers growing from the horizon; hover glow) may be decorative, but never run while idle
-  and are left out with reduced motion.
+  streaks and towers growing from the horizon; hover glow) may be decorative, but never run while idle and are left
+  out with reduced motion, and at the user's wish no lightning bolt strikes when a folder opens.
 - The user wants no fan, cover-flow or other Apple-style stack look in the timeline.
 - The user rejected the continuous zoomable timeline axis (per-region clusters, gap markers, overview strip, commit
   c0d1d37) as ugly, so it was reverted to the first time lane version.
