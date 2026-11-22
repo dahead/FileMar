@@ -1,6 +1,7 @@
 //! Theme system: palettes ([`palettes`]) and sizes/durations ([`metrics`]). "System" follows the window's
 //! appearance (light or dark); the named themes pin their palette.
 
+pub mod fps;
 pub mod metrics;
 pub mod metro;
 pub mod mono;

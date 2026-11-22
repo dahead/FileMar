@@ -14,6 +14,7 @@ mod dates;
 mod favorites;
 mod files;
 mod folder_apps;
+mod fps;
 pub mod groups;
 mod icons;
 mod pages;

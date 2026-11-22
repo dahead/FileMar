@@ -29,8 +29,14 @@ impl TypeAhead {
 }
 
 impl FileList {
-    pub(super) fn key_down(&mut self, event: &KeyDownEvent, _window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         if self.rename.is_some() {
+            return;
+        }
+        if self.is_fps() {
+            if self.fps_key_down(event, window, cx) {
+                cx.stop_propagation();
+            }
             return;
         }
         let ks = &event.keystroke;
@@ -94,9 +100,12 @@ impl FileList {
         }
     }
 
-    pub(super) fn key_up(&mut self, event: &gpui::KeyUpEvent, _window: &mut Window, _cx: &mut Context<Self>) {
+    pub(super) fn key_up(&mut self, event: &gpui::KeyUpEvent, _window: &mut Window, cx: &mut Context<Self>) {
         if self.is_landscape() {
             self.scape_key_up(&event.keystroke);
+        }
+        if self.is_fps() {
+            self.fps_key_up(&event.keystroke, cx);
         }
     }
 

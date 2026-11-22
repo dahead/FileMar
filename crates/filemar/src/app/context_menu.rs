@@ -236,6 +236,8 @@ impl MenuBuilder<'_> {
         // The FSN view's tree.
         self.entry(0, Cmd::FsnPrune);
         self.entry(0, Cmd::FsnUnprune);
+        // The first-person view's inventory.
+        self.entry(0, Cmd::FpsPickUp);
         // Clipboard.
         self.entry(1, Cmd::Cut);
         self.entry(1, Cmd::Copy);
@@ -370,6 +372,9 @@ impl MenuBuilder<'_> {
         self.entry(1, Cmd::OpenInTerminal);
         self.entry(1, Cmd::OpenInSystemFileManager);
         self.entry(2, Cmd::Paste);
+        self.entry(2, Cmd::FpsDrop(false));
+        self.entry(2, Cmd::FpsDrop(true));
+        self.entry(2, Cmd::FpsEmptyInventory);
         self.entry(2, Cmd::CopyPath);
         self.entry(2, Cmd::CopyName);
         self.submenu_of(3, tr_mark!("common.new"), |c| matches!(c.id, Cmd::NewFolder | Cmd::NewTextDocument));

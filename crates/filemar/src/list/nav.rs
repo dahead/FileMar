@@ -237,6 +237,7 @@ impl FileList {
         self.timeline_changes(&applied, cx);
         self.scape_changes(&applied);
         self.metro_changes(&applied);
+        self.fps_changes(&applied, cx);
         self.rebuild_view();
         self.read_item_tags(applied.added.iter().chain(&applied.updated).copied());
         if !applied.added.is_empty() && !Shared::get(cx).settings.folder_colors.is_empty() {

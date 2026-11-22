@@ -489,6 +489,33 @@ msgstr ""
 msgid "cmd.forget_folder_view"
 msgstr ""
 
+msgid "cmd.fps"
+msgstr ""
+
+msgid "cmd.fps_automap"
+msgstr ""
+
+msgid "cmd.fps_drop_copy"
+msgstr ""
+
+msgid "cmd.fps_drop_move"
+msgstr ""
+
+msgid "cmd.fps_empty_inventory"
+msgstr ""
+
+msgid "cmd.fps_find"
+msgstr ""
+
+msgid "cmd.fps_inventory"
+msgstr ""
+
+msgid "cmd.fps_pick_up"
+msgstr ""
+
+msgid "cmd.fps_teleport"
+msgstr ""
+
 msgid "cmd.fsn"
 msgstr ""
 
@@ -1692,6 +1719,243 @@ msgid "find.this_year"
 msgstr ""
 
 msgid "find.type_value"
+msgstr ""
+
+msgid "fps.accent_color"
+msgstr ""
+
+msgid "fps.area_tagged"
+msgid_plural "fps.area_tagged"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "fps.area_untagged"
+msgid_plural "fps.area_untagged"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "fps.armor"
+msgstr ""
+
+msgid "fps.armor_free"
+msgstr ""
+
+msgid "fps.back_to_hall"
+msgstr ""
+
+msgid "fps.cannot_drop_here"
+msgstr ""
+
+msgid "fps.carried"
+msgstr ""
+
+msgid "fps.crosshair_color"
+msgstr ""
+
+msgid "fps.crosshair_size"
+msgstr ""
+
+msgid "fps.degrees"
+msgstr ""
+
+msgid "fps.drop_copy"
+msgstr ""
+
+msgid "fps.drop_move"
+msgstr ""
+
+msgid "fps.dropped_copy"
+msgid_plural "fps.dropped_copy"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "fps.dropped_move"
+msgid_plural "fps.dropped_move"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "fps.empty_room"
+msgstr ""
+
+msgid "fps.exit"
+msgstr ""
+
+msgid "fps.exit_hint"
+msgstr ""
+
+msgid "fps.exit_to"
+msgstr ""
+
+msgid "fps.field_of_view"
+msgstr ""
+
+msgid "fps.green"
+msgstr ""
+
+msgid "fps.head_bob"
+msgstr ""
+
+msgid "fps.head_bob_help"
+msgstr ""
+
+msgid "fps.high_contrast"
+msgstr ""
+
+msgid "fps.high_contrast_help"
+msgstr ""
+
+msgid "fps.hint_click"
+msgstr ""
+
+msgid "fps.hint_keys"
+msgstr ""
+
+msgid "fps.hint_more"
+msgstr ""
+
+msgid "fps.inventory"
+msgstr ""
+
+msgid "fps.inventory_emptied"
+msgstr ""
+
+msgid "fps.inventory_empty"
+msgstr ""
+
+msgid "fps.inventory_title"
+msgid_plural "fps.inventory_title"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "fps.invert_y"
+msgstr ""
+
+msgid "fps.key_automap"
+msgstr ""
+
+msgid "fps.key_back"
+msgstr ""
+
+msgid "fps.key_find"
+msgstr ""
+
+msgid "fps.key_fire"
+msgstr ""
+
+msgid "fps.key_forward"
+msgstr ""
+
+msgid "fps.key_inventory"
+msgstr ""
+
+msgid "fps.key_leave"
+msgstr ""
+
+msgid "fps.key_parent"
+msgstr ""
+
+msgid "fps.key_pick_up"
+msgstr ""
+
+msgid "fps.key_strafe_left"
+msgstr ""
+
+msgid "fps.key_strafe_right"
+msgstr ""
+
+msgid "fps.key_teleport"
+msgstr ""
+
+msgid "fps.key_turn_left"
+msgstr ""
+
+msgid "fps.key_turn_right"
+msgstr ""
+
+msgid "fps.key_use"
+msgstr ""
+
+msgid "fps.keys"
+msgstr ""
+
+msgid "fps.keys_help"
+msgstr ""
+
+msgid "fps.large"
+msgstr ""
+
+msgid "fps.let_go"
+msgstr ""
+
+msgid "fps.loading"
+msgstr ""
+
+msgid "fps.locked"
+msgstr ""
+
+msgid "fps.medium"
+msgstr ""
+
+msgid "fps.mouse_speed"
+msgstr ""
+
+msgid "fps.mouse_speed_help"
+msgstr ""
+
+msgid "fps.no_matches"
+msgstr ""
+
+msgid "fps.nothing_to_pick_up"
+msgstr ""
+
+msgid "fps.opening"
+msgstr ""
+
+msgid "fps.picked_up"
+msgid_plural "fps.picked_up"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "fps.pixels"
+msgstr ""
+
+msgid "fps.pixels_coarse"
+msgstr ""
+
+msgid "fps.pixels_fine"
+msgstr ""
+
+msgid "fps.pixels_help"
+msgstr ""
+
+msgid "fps.small"
+msgstr ""
+
+msgid "fps.tagged"
+msgstr ""
+
+msgid "fps.teleport_to_item"
+msgstr ""
+
+msgid "fps.teleporters"
+msgstr ""
+
+msgid "fps.top_level"
+msgstr ""
+
+msgid "fps.type_to_filter"
+msgstr ""
+
+msgid "fps.visited"
+msgstr ""
+
+msgid "fps.white"
+msgstr ""
+
+msgid "fps.wing"
+msgstr ""
+
+msgid "fps.yellow"
 msgstr ""
 
 msgid "jobs.done"

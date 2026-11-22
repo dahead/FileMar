@@ -68,6 +68,7 @@ pub(super) const VIEW_MENU: &[Option<Cmd>] = &[
     Some(Cmd::View(ViewMode::Fsn)),
     Some(Cmd::View(ViewMode::Timeline)),
     Some(Cmd::View(ViewMode::Metro)),
+    Some(Cmd::View(ViewMode::Fps)),
     None,
     Some(Cmd::HiddenItems),
     Some(Cmd::ShowThumbnails),

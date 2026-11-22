@@ -118,6 +118,18 @@ pub enum Cmd {
     FsnMap,
     /// The FSN view flies to the next / previous match of its search and selects it (`true` = next).
     FsnMatch(bool),
+    /// The first-person view's automap, inventory, "teleport to" an item and teleporters (favorite and recent
+    /// folders) panels.
+    FpsAutomap,
+    FpsInventory,
+    FpsFind,
+    FpsTeleport,
+    /// The first-person view picks the selection up into its inventory.
+    FpsPickUp,
+    /// The first-person view drops its inventory into the shown folder (`true` = move, else copy).
+    FpsDrop(bool),
+    /// The first-person view lets its inventory go (nothing happens to the files).
+    FpsEmptyInventory,
     HiddenItems,
     ShowThumbnails,
     /// The details view shades every other row (a setting).

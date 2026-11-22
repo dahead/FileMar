@@ -80,6 +80,7 @@ pub fn view(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, cx: &mut Context
         ViewMode::Fsn,
         ViewMode::Timeline,
         ViewMode::Metro,
+        ViewMode::Fps,
     ]
     .map(|v| (v, Command::get(Cmd::View(v)).text()));
     r.choice(
@@ -160,6 +161,7 @@ pub fn view(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, cx: &mut Context
     r.choice(t("common.group_by"), t("prefs.group_by_details_view"), s.group_by, &groups, |s, v| s.group_by = v, cx);
 
     columns(r, s);
+    super::fps::view(r, s, cx);
 }
 
 /// The details view's columns: a check box each, one block per kind (the file's own, dates, media, cloud). Name is

@@ -96,6 +96,10 @@ impl FileList {
         if !self.body.contains(p) {
             return None;
         }
+        // The whole room takes drops into its folder.
+        if self.is_fps() {
+            return Some(self.folder.clone());
+        }
         self.drag_scroll(p);
         let content = p - self.origin;
         // The landscape's layout is a stand-in grid: its platforms are found in the 3D scene.

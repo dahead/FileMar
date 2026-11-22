@@ -62,7 +62,11 @@ impl FileList {
         self.sync_cut(cx);
         self.sync_unreachable(cx);
         self.sync_groups();
+        if self.mode != ViewMode::Fps {
+            self.fps_release(window);
+        }
         match self.mode {
+            ViewMode::Fps => return self.paint_fps(bounds, hitbox, window, cx),
             ViewMode::Landscape | ViewMode::Fsn => return self.paint_landscape(bounds, hitbox, window, cx),
             ViewMode::Timeline => return self.paint_timeline(bounds, hitbox, window, cx),
             ViewMode::Metro => return self.paint_metro(bounds, hitbox, window, cx),
@@ -100,7 +104,8 @@ impl FileList {
             | ViewMode::Landscape
             | ViewMode::Timeline
             | ViewMode::Fsn
-            | ViewMode::Metro => Layout::grid(icon_cell(icon), area.size()),
+            | ViewMode::Metro
+            | ViewMode::Fps => Layout::grid(icon_cell(icon), area.size()),
         };
         self.layout = layout.clone();
         let details_view = self.mode == ViewMode::Details;

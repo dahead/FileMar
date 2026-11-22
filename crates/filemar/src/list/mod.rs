@@ -27,6 +27,7 @@ mod links;
 mod loader;
 mod look;
 pub use look::FolderViewState;
+mod fps;
 mod media;
 mod metro;
 mod nav;
@@ -117,6 +118,9 @@ pub enum ListEvent {
     RemoteEdited { local: PathBuf, remote: PathBuf },
     /// A search should show its results in a new tab of this folder (setting "Search results in a new tab").
     SearchInNewTab { scope: Scope, recursive: bool, query: String },
+    /// Copy or move these files into `target` (the first-person view's inventory dropped); `read_only`: some come
+    /// from a folder they cannot be moved out of (an archive).
+    Transfer { kind: filemar_core::file_ops::OpKind, paths: Vec<PathBuf>, read_only: bool, target: PathBuf },
     /// Alt was held for something in the list (the timeline's spotlight): released, it is no Alt alone that gives
     /// the menu bar the keyboard.
     AltUsed,
@@ -230,6 +234,8 @@ pub struct FileList {
     timeline: timeline::Timeline,
     /// The metro map view's map and camera.
     metro: metro::Metro,
+    /// The first-person view's room, player and overlays.
+    fps: fps::Fps,
     async_tx: Sender<Async>,
     async_rx: Receiver<Async>,
     /// Bumped whenever other items are shown (navigation, reload).
@@ -364,6 +370,7 @@ impl FileList {
             scape: Default::default(),
             timeline: Default::default(),
             metro: Default::default(),
+            fps: Default::default(),
             async_tx,
             async_rx,
             load_generation: 0,

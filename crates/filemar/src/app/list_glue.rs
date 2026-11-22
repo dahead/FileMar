@@ -53,6 +53,9 @@ impl Root {
                 });
             }
             ListEvent::Undo(entry) => self.record_undo(entry.clone(), cx),
+            ListEvent::Transfer { kind, paths, read_only, target } => {
+                self.transfer_paths_to(*kind, paths.clone(), *read_only, target.clone(), cx);
+            }
             // "Open 42 files?": the first button opens them.
             ListEvent::ConfirmOpen(n) => {
                 let n = *n;
@@ -227,6 +230,10 @@ impl Root {
             Cmd::FsnUnprune => l.can_unprune(),
             Cmd::FsnMatch(_) => l.has_fsn_matches(),
             Cmd::FsnMap => l.mode() == filemar_core::settings::ViewMode::Fsn,
+            Cmd::FpsAutomap | Cmd::FpsFind | Cmd::FpsTeleport | Cmd::FpsInventory => l.is_fps(),
+            Cmd::FpsPickUp => l.fps_can_pick_up(),
+            Cmd::FpsDrop(_) => l.fps_carries() && !ro,
+            Cmd::FpsEmptyInventory => l.fps_carries(),
             // Saving again only when the list shows another look than the saved one.
             Cmd::SaveFolderView => matches!(l.folder_view_state(), FolderViewState::Unsaved | FolderViewState::Changed),
             Cmd::ForgetFolderView => matches!(l.folder_view_state(), FolderViewState::Saved | FolderViewState::Changed),
@@ -300,6 +307,13 @@ fn list_command(l: &mut FileList, cmd: Cmd, cx: &mut Context<FileList>) {
         Cmd::FsnPrune => l.fsn_prune(cx),
         Cmd::FsnUnprune => l.fsn_unprune(cx),
         Cmd::FsnMatch(next) => l.fsn_go_to_match(next, cx),
+        Cmd::FpsAutomap => l.fps_show_automap(cx),
+        Cmd::FpsFind => l.fps_show_find(cx),
+        Cmd::FpsTeleport => l.fps_show_teleporters(cx),
+        Cmd::FpsInventory => l.fps_show_inventory(cx),
+        Cmd::FpsPickUp => l.fps_pick_up_selection(cx),
+        Cmd::FpsDrop(moving) => l.fps_drop_here(moving, cx),
+        Cmd::FpsEmptyInventory => l.fps_let_go(cx),
         Cmd::SaveFolderView => l.save_folder_view(cx),
         Cmd::ForgetFolderView => l.forget_folder_view(cx),
         Cmd::FolderColor(index) => {

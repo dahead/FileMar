@@ -489,6 +489,33 @@ msgstr "Folders first"
 msgid "cmd.forget_folder_view"
 msgstr "Forget folder view"
 
+msgid "cmd.fps"
+msgstr "3D FPS"
+
+msgid "cmd.fps_automap"
+msgstr "Automap"
+
+msgid "cmd.fps_drop_copy"
+msgstr "Drop inventory here (copy)"
+
+msgid "cmd.fps_drop_move"
+msgstr "Drop inventory here (move)"
+
+msgid "cmd.fps_empty_inventory"
+msgstr "Empty inventory"
+
+msgid "cmd.fps_find"
+msgstr "Teleport to item…"
+
+msgid "cmd.fps_inventory"
+msgstr "Inventory"
+
+msgid "cmd.fps_pick_up"
+msgstr "Pick up"
+
+msgid "cmd.fps_teleport"
+msgstr "Teleporters…"
+
 msgid "cmd.fsn"
 msgstr "FSN"
 
@@ -1693,6 +1720,243 @@ msgstr "This year"
 
 msgid "find.type_value"
 msgstr "Type: .{}"
+
+msgid "fps.accent_color"
+msgstr "Accent color"
+
+msgid "fps.area_tagged"
+msgid_plural "fps.area_tagged"
+msgstr[0] "Tagged {} item around the target"
+msgstr[1] "Tagged {} items around the target"
+
+msgid "fps.area_untagged"
+msgid_plural "fps.area_untagged"
+msgstr[0] "Untagged {} item around the target"
+msgstr[1] "Untagged {} items around the target"
+
+msgid "fps.armor"
+msgstr "Armor"
+
+msgid "fps.armor_free"
+msgstr "{} free"
+
+msgid "fps.back_to_hall"
+msgstr "Back to the hall"
+
+msgid "fps.cannot_drop_here"
+msgstr "Nothing can be dropped here"
+
+msgid "fps.carried"
+msgstr "Carried: {}"
+
+msgid "fps.crosshair_color"
+msgstr "Crosshair color"
+
+msgid "fps.crosshair_size"
+msgstr "Crosshair size"
+
+msgid "fps.degrees"
+msgstr "{}°"
+
+msgid "fps.drop_copy"
+msgstr "Drop copy"
+
+msgid "fps.drop_move"
+msgstr "Move here"
+
+msgid "fps.dropped_copy"
+msgid_plural "fps.dropped_copy"
+msgstr[0] "Copying {} item here – Ctrl+Z undoes it"
+msgstr[1] "Copying {} items here – Ctrl+Z undoes it"
+
+msgid "fps.dropped_move"
+msgid_plural "fps.dropped_move"
+msgstr[0] "Moving {} item here – Ctrl+Z undoes it"
+msgstr[1] "Moving {} items here – Ctrl+Z undoes it"
+
+msgid "fps.empty_room"
+msgstr "An empty room – this folder holds nothing"
+
+msgid "fps.exit"
+msgstr "Exit"
+
+msgid "fps.exit_hint"
+msgstr "Leads to the parent folder"
+
+msgid "fps.exit_to"
+msgstr "Exit to {}"
+
+msgid "fps.field_of_view"
+msgstr "Field of view"
+
+msgid "fps.green"
+msgstr "Green"
+
+msgid "fps.head_bob"
+msgstr "Head bob"
+
+msgid "fps.head_bob_help"
+msgstr "The view sways a little while walking (never with reduced motion)"
+
+msgid "fps.high_contrast"
+msgstr "High-contrast labels"
+
+msgid "fps.high_contrast_help"
+msgstr "Names, panels and messages in white on solid black"
+
+msgid "fps.hint_click"
+msgstr "Click into the view to look around with the mouse"
+
+msgid "fps.hint_keys"
+msgstr "{} walk · {} use · {} or click tag · {} pick up / drop"
+
+msgid "fps.hint_more"
+msgstr "{} map · {} teleport to item · {} teleporters · {} back to the list"
+
+msgid "fps.inventory"
+msgstr "Inventory"
+
+msgid "fps.inventory_emptied"
+msgstr "Inventory emptied – nothing happened to the files"
+
+msgid "fps.inventory_empty"
+msgstr "You carry nothing. Aim at a file and pick it up."
+
+msgid "fps.inventory_title"
+msgid_plural "fps.inventory_title"
+msgstr[0] "Inventory: {} item"
+msgstr[1] "Inventory: {} items"
+
+msgid "fps.invert_y"
+msgstr "Invert mouse up and down"
+
+msgid "fps.key_automap"
+msgstr "Automap"
+
+msgid "fps.key_back"
+msgstr "Walk back"
+
+msgid "fps.key_find"
+msgstr "Teleport to item"
+
+msgid "fps.key_fire"
+msgstr "Tag (Shift: everything around)"
+
+msgid "fps.key_forward"
+msgstr "Walk forward"
+
+msgid "fps.key_inventory"
+msgstr "Inventory"
+
+msgid "fps.key_leave"
+msgstr "Back to the previous view"
+
+msgid "fps.key_parent"
+msgstr "Walk out to the parent folder"
+
+msgid "fps.key_pick_up"
+msgstr "Pick up / drop (Shift: move)"
+
+msgid "fps.key_strafe_left"
+msgstr "Step left"
+
+msgid "fps.key_strafe_right"
+msgstr "Step right"
+
+msgid "fps.key_teleport"
+msgstr "Teleporters"
+
+msgid "fps.key_turn_left"
+msgstr "Turn left"
+
+msgid "fps.key_turn_right"
+msgstr "Turn right"
+
+msgid "fps.key_use"
+msgstr "Use (open, go through door)"
+
+msgid "fps.keys"
+msgstr "3D FPS keys"
+
+msgid "fps.keys_help"
+msgstr "The arrow keys always walk and turn as well. Keys with Ctrl or Alt stay the window's commands."
+
+msgid "fps.large"
+msgstr "Large"
+
+msgid "fps.let_go"
+msgstr "Let go"
+
+msgid "fps.loading"
+msgstr "Reading the folder…"
+
+msgid "fps.locked"
+msgstr "Locked: {}"
+
+msgid "fps.medium"
+msgstr "Medium"
+
+msgid "fps.mouse_speed"
+msgstr "Mouse speed"
+
+msgid "fps.mouse_speed_help"
+msgstr "How fast moving the mouse turns the view"
+
+msgid "fps.no_matches"
+msgstr "No matches"
+
+msgid "fps.nothing_to_pick_up"
+msgstr "Aim at a file or folder to pick it up"
+
+msgid "fps.opening"
+msgstr "Opening {}"
+
+msgid "fps.picked_up"
+msgid_plural "fps.picked_up"
+msgstr[0] "Picked up {} item"
+msgstr[1] "Picked up {} items"
+
+msgid "fps.pixels"
+msgstr "Pixel size"
+
+msgid "fps.pixels_coarse"
+msgstr "Coarse (200 lines)"
+
+msgid "fps.pixels_fine"
+msgstr "Fine (400 lines)"
+
+msgid "fps.pixels_help"
+msgstr "The world is drawn this many lines high; text always stays sharp"
+
+msgid "fps.small"
+msgstr "Small"
+
+msgid "fps.tagged"
+msgstr "Tagged: {}"
+
+msgid "fps.teleport_to_item"
+msgstr "Teleport to item"
+
+msgid "fps.teleporters"
+msgstr "Teleporters: favorite and recent folders"
+
+msgid "fps.top_level"
+msgstr "This is the top level – there is no way further out"
+
+msgid "fps.type_to_filter"
+msgstr "Type part of a name"
+
+msgid "fps.visited"
+msgstr "Visited folders"
+
+msgid "fps.white"
+msgstr "White"
+
+msgid "fps.wing"
+msgstr "Wing {}"
+
+msgid "fps.yellow"
+msgstr "Yellow"
 
 msgid "jobs.done"
 msgstr "Done"

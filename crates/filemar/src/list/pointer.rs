@@ -71,6 +71,9 @@ impl FileList {
         if self.is_timeline() {
             return self.timeline_row_at(p);
         }
+        if self.is_fps() {
+            return None;
+        }
         if self.is_metro() {
             return self.metro_board_row_at(p);
         }

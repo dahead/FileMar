@@ -243,6 +243,7 @@ impl FileList {
         if self.mode == mode {
             return;
         }
+        let from = self.mode;
         self.edit_look(cx, |l| l.view = mode);
         if let Some(item) = self.sel.cursor {
             self.scroll.to_item = Some(item);
@@ -252,6 +253,9 @@ impl FileList {
         }
         if mode == ViewMode::Metro {
             self.metro_entered();
+        }
+        if mode == ViewMode::Fps {
+            self.fps_entered(from);
         }
         cx.notify();
     }

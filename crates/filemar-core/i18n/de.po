@@ -489,6 +489,33 @@ msgstr "Ordner zuerst"
 msgid "cmd.forget_folder_view"
 msgstr "Ordneransicht vergessen"
 
+msgid "cmd.fps"
+msgstr "3D-FPS"
+
+msgid "cmd.fps_automap"
+msgstr "Automap"
+
+msgid "cmd.fps_drop_copy"
+msgstr "Inventar hier ablegen (kopieren)"
+
+msgid "cmd.fps_drop_move"
+msgstr "Inventar hier ablegen (verschieben)"
+
+msgid "cmd.fps_empty_inventory"
+msgstr "Inventar leeren"
+
+msgid "cmd.fps_find"
+msgstr "Zu Element teleportieren …"
+
+msgid "cmd.fps_inventory"
+msgstr "Inventar"
+
+msgid "cmd.fps_pick_up"
+msgstr "Aufheben"
+
+msgid "cmd.fps_teleport"
+msgstr "Teleporter …"
+
 msgid "cmd.fsn"
 msgstr "FSN"
 
@@ -1693,6 +1720,243 @@ msgstr "Dieses Jahr"
 
 msgid "find.type_value"
 msgstr "Typ: .{}"
+
+msgid "fps.accent_color"
+msgstr "Akzentfarbe"
+
+msgid "fps.area_tagged"
+msgid_plural "fps.area_tagged"
+msgstr[0] "{} Element um das Ziel markiert"
+msgstr[1] "{} Elemente um das Ziel markiert"
+
+msgid "fps.area_untagged"
+msgid_plural "fps.area_untagged"
+msgstr[0] "Markierung von {} Element um das Ziel entfernt"
+msgstr[1] "Markierung von {} Elementen um das Ziel entfernt"
+
+msgid "fps.armor"
+msgstr "Panzerung"
+
+msgid "fps.armor_free"
+msgstr "{} frei"
+
+msgid "fps.back_to_hall"
+msgstr "Zurück in die Halle"
+
+msgid "fps.cannot_drop_here"
+msgstr "Hier kann nichts abgelegt werden"
+
+msgid "fps.carried"
+msgstr "Getragen: {}"
+
+msgid "fps.crosshair_color"
+msgstr "Farbe des Fadenkreuzes"
+
+msgid "fps.crosshair_size"
+msgstr "Größe des Fadenkreuzes"
+
+msgid "fps.degrees"
+msgstr "{}°"
+
+msgid "fps.drop_copy"
+msgstr "Kopie ablegen"
+
+msgid "fps.drop_move"
+msgstr "Hierher verschieben"
+
+msgid "fps.dropped_copy"
+msgid_plural "fps.dropped_copy"
+msgstr[0] "{} Element wird hierher kopiert – Strg+Z macht es rückgängig"
+msgstr[1] "{} Elemente werden hierher kopiert – Strg+Z macht es rückgängig"
+
+msgid "fps.dropped_move"
+msgid_plural "fps.dropped_move"
+msgstr[0] "{} Element wird hierher verschoben – Strg+Z macht es rückgängig"
+msgstr[1] "{} Elemente werden hierher verschoben – Strg+Z macht es rückgängig"
+
+msgid "fps.empty_room"
+msgstr "Ein leerer Raum – dieser Ordner enthält nichts"
+
+msgid "fps.exit"
+msgstr "Ausgang"
+
+msgid "fps.exit_hint"
+msgstr "Führt zum übergeordneten Ordner"
+
+msgid "fps.exit_to"
+msgstr "Ausgang nach {}"
+
+msgid "fps.field_of_view"
+msgstr "Sichtfeld"
+
+msgid "fps.green"
+msgstr "Grün"
+
+msgid "fps.head_bob"
+msgstr "Kopfwippen"
+
+msgid "fps.head_bob_help"
+msgstr "Die Sicht schwankt beim Gehen leicht (nie bei reduzierter Bewegung)"
+
+msgid "fps.high_contrast"
+msgstr "Beschriftungen mit hohem Kontrast"
+
+msgid "fps.high_contrast_help"
+msgstr "Namen, Tafeln und Meldungen weiß auf vollem Schwarz"
+
+msgid "fps.hint_click"
+msgstr "In die Ansicht klicken, um sich mit der Maus umzusehen"
+
+msgid "fps.hint_keys"
+msgstr "{} gehen · {} benutzen · {} oder Klick markieren · {} aufheben / ablegen"
+
+msgid "fps.hint_more"
+msgstr "{} Karte · {} zu Element teleportieren · {} Teleporter · {} zurück zur Liste"
+
+msgid "fps.inventory"
+msgstr "Inventar"
+
+msgid "fps.inventory_emptied"
+msgstr "Inventar geleert – an den Dateien hat sich nichts geändert"
+
+msgid "fps.inventory_empty"
+msgstr "Du trägst nichts. Ziele auf eine Datei und heb sie auf."
+
+msgid "fps.inventory_title"
+msgid_plural "fps.inventory_title"
+msgstr[0] "Inventar: {} Element"
+msgstr[1] "Inventar: {} Elemente"
+
+msgid "fps.invert_y"
+msgstr "Maus nach oben und unten umkehren"
+
+msgid "fps.key_automap"
+msgstr "Automap"
+
+msgid "fps.key_back"
+msgstr "Rückwärts gehen"
+
+msgid "fps.key_find"
+msgstr "Zu Element teleportieren"
+
+msgid "fps.key_fire"
+msgstr "Markieren (Umschalt: alles ringsum)"
+
+msgid "fps.key_forward"
+msgstr "Vorwärts gehen"
+
+msgid "fps.key_inventory"
+msgstr "Inventar"
+
+msgid "fps.key_leave"
+msgstr "Zurück zur vorigen Ansicht"
+
+msgid "fps.key_parent"
+msgstr "Hinaus zum übergeordneten Ordner"
+
+msgid "fps.key_pick_up"
+msgstr "Aufheben / ablegen (Umschalt: verschieben)"
+
+msgid "fps.key_strafe_left"
+msgstr "Seitlich nach links"
+
+msgid "fps.key_strafe_right"
+msgstr "Seitlich nach rechts"
+
+msgid "fps.key_teleport"
+msgstr "Teleporter"
+
+msgid "fps.key_turn_left"
+msgstr "Nach links drehen"
+
+msgid "fps.key_turn_right"
+msgstr "Nach rechts drehen"
+
+msgid "fps.key_use"
+msgstr "Benutzen (öffnen, durch Tür gehen)"
+
+msgid "fps.keys"
+msgstr "Tasten der 3D-FPS-Ansicht"
+
+msgid "fps.keys_help"
+msgstr "Die Pfeiltasten gehen und drehen immer zusätzlich. Tasten mit Strg oder Alt bleiben Befehle des Fensters."
+
+msgid "fps.large"
+msgstr "Groß"
+
+msgid "fps.let_go"
+msgstr "Loslassen"
+
+msgid "fps.loading"
+msgstr "Ordner wird gelesen …"
+
+msgid "fps.locked"
+msgstr "Verschlossen: {}"
+
+msgid "fps.medium"
+msgstr "Mittel"
+
+msgid "fps.mouse_speed"
+msgstr "Mausgeschwindigkeit"
+
+msgid "fps.mouse_speed_help"
+msgstr "Wie schnell eine Mausbewegung die Sicht dreht"
+
+msgid "fps.no_matches"
+msgstr "Keine Treffer"
+
+msgid "fps.nothing_to_pick_up"
+msgstr "Ziele auf eine Datei oder einen Ordner, um sie aufzuheben"
+
+msgid "fps.opening"
+msgstr "{} wird geöffnet"
+
+msgid "fps.picked_up"
+msgid_plural "fps.picked_up"
+msgstr[0] "{} Element aufgehoben"
+msgstr[1] "{} Elemente aufgehoben"
+
+msgid "fps.pixels"
+msgstr "Pixelgröße"
+
+msgid "fps.pixels_coarse"
+msgstr "Grob (200 Zeilen)"
+
+msgid "fps.pixels_fine"
+msgstr "Fein (400 Zeilen)"
+
+msgid "fps.pixels_help"
+msgstr "So viele Zeilen hoch wird die Welt gezeichnet; Text bleibt immer scharf"
+
+msgid "fps.small"
+msgstr "Klein"
+
+msgid "fps.tagged"
+msgstr "Markiert: {}"
+
+msgid "fps.teleport_to_item"
+msgstr "Zu Element teleportieren"
+
+msgid "fps.teleporters"
+msgstr "Teleporter: Favoriten und zuletzt besuchte Ordner"
+
+msgid "fps.top_level"
+msgstr "Das ist die oberste Ebene – weiter hinaus geht es nicht"
+
+msgid "fps.type_to_filter"
+msgstr "Teil eines Namens eingeben"
+
+msgid "fps.visited"
+msgstr "Besuchte Ordner"
+
+msgid "fps.white"
+msgstr "Weiß"
+
+msgid "fps.wing"
+msgstr "Flügel {}"
+
+msgid "fps.yellow"
+msgstr "Gelb"
 
 msgid "jobs.done"
 msgstr "Fertig"

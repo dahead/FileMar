@@ -24,6 +24,8 @@ pub enum ViewMode {
     Fsn,
     /// The folder tree as a transit network map (core `metro`).
     Metro,
+    /// The folder as a room walked through in first person (core `fps`).
+    Fps,
 }
 
 /// A column of the details view.
@@ -216,6 +218,8 @@ pub struct Settings {
     pub metro_board_width: f32,
     /// The FSN view shows its overview map.
     pub fsn_map: bool,
+    /// The first-person view's preferences.
+    pub fps: crate::fps::settings::FpsSettings,
     /// Algorithm of "Copy hash" and the properties dialog.
     pub hash_algorithm: crate::hash::HashAlgorithm,
     /// How dates and times are shown.
@@ -338,6 +342,7 @@ impl Default for Settings {
             metro_vertical: false,
             metro_board_width: 0.0,
             fsn_map: true,
+            fps: Default::default(),
             hash_algorithm: Default::default(),
             dates: Default::default(),
             large_icon_size: 96,
@@ -425,7 +430,7 @@ impl Settings {
             ViewMode::Tiles => self.icon_sizes.tiles,
             ViewMode::MediumIcons => self.icon_sizes.medium,
             ViewMode::LargeIcons => self.large_icon_size,
-            ViewMode::Landscape | ViewMode::Timeline | ViewMode::Fsn | ViewMode::Metro => 0,
+            ViewMode::Landscape | ViewMode::Timeline | ViewMode::Fsn | ViewMode::Metro | ViewMode::Fps => 0,
         }
     }
 
@@ -438,7 +443,7 @@ impl Settings {
             ViewMode::Tiles => self.icon_sizes.tiles = size,
             ViewMode::MediumIcons => self.icon_sizes.medium = size,
             ViewMode::LargeIcons => self.large_icon_size = size,
-            ViewMode::Landscape | ViewMode::Timeline | ViewMode::Fsn | ViewMode::Metro => {}
+            ViewMode::Landscape | ViewMode::Timeline | ViewMode::Fsn | ViewMode::Metro | ViewMode::Fps => {}
         }
     }
 
