@@ -216,3 +216,9 @@ Each thing to remember is one sentence here, never a Claude memory file and neve
 - The user wants no fan, cover-flow or other Apple-style stack look in the timeline.
 - The user rejected the continuous zoomable timeline axis (per-region clusters, gap markers, overview strip, commit
   c0d1d37) as ugly, so it was reverted to the first time lane version.
+- The 3D FPS view (`ViewMode::Fps`, core `fps`, `list/fps/`) follows the user's spec with their choices of
+  2026-11-22: its tagger only toggles the selection (never trashes), it has no sound for now (an audio stack would
+  need native platform code, as the Linux dependencies stay pure Rust), and mouse look uses maynard's pointer lock
+  (`Window::lock_pointer`, `PointerMotionEvent`) with drag-to-look where the system cannot capture the pointer.
+- maynard also has `Window::paint_image_pixelated` (nearest-neighbor sampling via the polychrome sprite's
+  `pixelated` flag in the WGSL and HLSL shaders), which the FPS view uses for its small CPU-rendered world image.
