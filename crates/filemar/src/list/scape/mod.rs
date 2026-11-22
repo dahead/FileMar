@@ -8,8 +8,8 @@
 //! along stay lit ([`trail`]), the watcher's changes grow, sink and glide ([`live`]), near blocks cast contact
 //! shadows ([`shadow`]) and the sky follows the clock. The FSN view (`ViewMode::Fsn`) is the same machinery with
 //! core `scape::fsn`'s layout, the whole tree scanned, the boxes colored by age and no hinterland; its clicks fly,
-//! its wires carry rides, its arrow keys step through the tree and it prunes ([`fsn`]), and light cones mark its
-//! selection ([`cones`]).
+//! its wires carry rides, its arrow keys step through the tree and it prunes ([`fsn`]), light cones mark its
+//! selection ([`cones`]) and its search fades what does not lead to a match and lights the wires to them ([`beams`]).
 
 mod arrive;
 mod beams;
@@ -241,7 +241,7 @@ impl FileList {
         if rebuilt || new_folder {
             self.scape_arrive(cx);
         }
-        self.scape_update_beams();
+        self.scape_update_beams(cx);
         if self.sel.cursor != self.scape.followed {
             self.scape.followed = self.sel.cursor;
             if let Some(b) = self.sel.cursor.and_then(|item| self.scape_block_of_item(item))

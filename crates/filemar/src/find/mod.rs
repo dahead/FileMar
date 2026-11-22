@@ -132,6 +132,12 @@ pub fn summary(list: &FileList, out: &mut String) {
                 out.push_str(&filemar_core::tf!("find.in_seconds", secs));
             }
         }
+        // The FSN view keeps every item and counts the matches in the whole scanned tree.
+        None if let Some(found) = list.fsn_found() => {
+            let mut number = String::new();
+            thousands(found as u64, &mut number);
+            out.push_str(&filemar_core::tn!("find.results", found, number));
+        }
         None if list.find().is_active() => {
             let (mut shown_text, mut total) = (String::new(), String::new());
             thousands(shown as u64, &mut shown_text);

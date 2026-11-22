@@ -69,7 +69,8 @@ impl Root {
         }
         let Some(shortcut) = KeyboardShortcut::from_keystroke(&e.keystroke) else { return };
         let text_input = typing(window) && field_key(shortcut, e.prefer_character_input);
-        let command = keymap::command_for(shortcut).or_else(|| crate::commands::alias_command(shortcut));
+        let command = keymap::command_for(shortcut)
+            .or_else(|| crate::commands::alias_command(shortcut, |cmd| self.command_enabled(cmd, cx)));
         let Some(command) = command else {
             return;
         };

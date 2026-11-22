@@ -2,7 +2,8 @@
 //! breadth first (near levels fill first), limited per folder and in total, links and other file systems not
 //! entered. The result is one flat tree with all names in one string: a folder's children are consecutive
 //! nodes, its files (largest first) before its folders (by name). Every folder also sums the sizes and the newest
-//! change of everything read below it, so its platform can show how big and how fresh it is.
+//! change of everything read below it, so its platform can show how big and how fresh it is. Each name is stored a
+//! second time in lowercase, so searching the tree converts nothing per keystroke.
 
 use super::class::FileClass;
 use crate::control::{Cancelled, Control};
@@ -46,6 +47,8 @@ pub enum NodeKind {
 pub struct Node {
     name_start: u32,
     name_len: u32,
+    /// Length of the lowercase name, which follows the name in [`Tree::names`].
+    lower_len: u32,
     pub parent: u32,
     pub kind: NodeKind,
     /// Bytes of a file; of a folder, the sum of all files read in it and below (also those not placed).
@@ -77,6 +80,7 @@ impl Node {
 pub struct Tree {
     pub nodes: Vec<Node>,
     pub tops: u32,
+    /// Every name followed by its lowercase form.
     names: String,
     /// Original names that are not valid Unicode (rare), by node. `names` holds a lossy copy.
     raw_names: Vec<(u32, OsString)>,
@@ -86,6 +90,14 @@ impl Tree {
     pub fn name(&self, node: u32) -> &str {
         let n = &self.nodes[node as usize];
         &self.names[n.name_start as usize..(n.name_start + n.name_len) as usize]
+    }
+
+    /// The name of `node` in lowercase (per character, as the listing lowercases names, so the filter's text
+    /// matches it alike).
+    pub fn lower(&self, node: u32) -> &str {
+        let n = &self.nodes[node as usize];
+        let start = (n.name_start + n.name_len) as usize;
+        &self.names[start..start + n.lower_len as usize]
     }
 
     /// The name of `node` on disk (differs from [`Tree::name`] only for names that are not valid Unicode).
@@ -121,12 +133,19 @@ impl Tree {
     fn push(&mut self, name: &str, raw: Option<&OsStr>, parent: u32, kind: NodeKind, size: u64, modified: i64) -> u32 {
         let name_start = self.names.len() as u32;
         self.names.push_str(name);
+        if name.is_ascii() {
+            self.names.extend(name.bytes().map(|b| b.to_ascii_lowercase() as char));
+        } else {
+            self.names.extend(name.chars().flat_map(char::to_lowercase));
+        }
+        let lower_len = self.names.len() as u32 - name_start - name.len() as u32;
         if let Some(raw) = raw {
             self.raw_names.push((self.nodes.len() as u32, raw.to_owned()));
         }
         self.nodes.push(Node {
             name_start,
             name_len: name.len() as u32,
+            lower_len,
             parent,
             kind,
             size,

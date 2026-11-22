@@ -483,6 +483,12 @@ msgstr "Ordneransicht vergessen"
 msgid "cmd.fsn"
 msgstr "FSN"
 
+msgid "cmd.fsn_next_match"
+msgstr "Nächster Treffer"
+
+msgid "cmd.fsn_previous_match"
+msgstr "Vorheriger Treffer"
+
 msgid "cmd.fsn_prune"
 msgstr "Unterordner zurückschneiden"
 
@@ -3510,7 +3516,7 @@ msgid "rename.will_renamed"
 msgstr "{} von {} werden umbenannt"
 
 msgid "scape.fsn_hint"
-msgstr "Klick: hinfliegen  ·  Draht anklicken: entlangfahren  ·  Pfeiltasten: durch den Baum  ·  Rechte Taste halten + W A S D: gehen  ·  Pos1: Übersicht"
+msgstr "Klick: hinfliegen  ·  Draht anklicken: entlangfahren  ·  Pfeiltasten: durch den Baum  ·  F3: nächster Treffer  ·  Rechte Taste halten + W A S D: gehen  ·  Pos1: Übersicht"
 
 msgid "scape.hint"
 msgstr "Rechte Taste halten + W A S D: gehen  ·  Ziehen: umsehen  ·  Mausrad: vor/zurück  ·  Pos1: Übersicht  ·  Linie anklicken: ihre Ordner"

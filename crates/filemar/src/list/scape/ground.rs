@@ -110,18 +110,18 @@ pub(super) fn grid(window: &mut Window, pr: &Projector, camera: &Camera, c: &Sca
 }
 
 /// The lines between the platforms and the pruned folders' cut stubs, fogged like the blocks and left out beyond
-/// the draw distance; the lit `trail` over them with a soft glow, the road `hovered` (or the FSN view's wire `way`
-/// under the pointer) lit and wider, the road `chosen` whole, widest and in front (`roads`: hovered, chosen;
-/// `lit`: trail, way).
+/// the draw distance; the lit `trail` over them with a soft glow, the FSN view's wires to its search's matches
+/// (`found`) in the beams' light, the road `hovered` (or the FSN view's wire `way` under the pointer) lit and wider,
+/// the road `chosen` whole, widest and in front (`roads`: hovered, chosen; `lit`: trail, found, way).
 pub(super) fn links(
     window: &mut Window,
     pr: &Projector,
     scene: &Scene,
     roads: (Option<u32>, Option<u32>),
-    lit: (&[(Vec3, Vec3)], &[Vec3]),
+    lit: (Lines, Lines, &[Vec3]),
     c: &ScapeColors,
 ) {
-    let ((hovered, chosen), (trail, way)) = (roads, lit);
+    let ((hovered, chosen), (trail, found, way)) = (roads, lit);
     let eye = pr.eye();
     let mut bands = Bands::default();
     let (mut hover, mut road) = (None, None);
@@ -162,21 +162,26 @@ pub(super) fn links(
             line_quad(&mut hover, sa, sb, sm::ROAD_HOVER_WIDTH);
         }
     }
-    let (mut glow, mut lit) = (None, None);
-    for &(a, b) in trail {
-        if eye.distance_to_segment(a, b) > sm::DRAW_DISTANCE {
-            continue;
+    for (lines, color, glow_color) in [(trail, c.trail, c.trail_glow), (found, c.beam, c.beam_glow)] {
+        let (mut glow, mut lit) = (None, None);
+        for &(a, b) in lines {
+            if eye.distance_to_segment(a, b) > sm::DRAW_DISTANCE {
+                continue;
+            }
+            if let Some((sa, sb)) = pr.segment(a, b) {
+                line_quad(&mut glow, sa, sb, sm::TRAIL_WIDTH * sm::TRAIL_GLOW);
+                line_quad(&mut lit, sa, sb, sm::TRAIL_WIDTH);
+            }
         }
-        if let Some((sa, sb)) = pr.segment(a, b) {
-            line_quad(&mut glow, sa, sb, sm::TRAIL_WIDTH * sm::TRAIL_GLOW);
-            line_quad(&mut lit, sa, sb, sm::TRAIL_WIDTH);
-        }
+        paint(window, glow, glow_color);
+        paint(window, lit, color);
     }
-    paint(window, glow, c.trail_glow);
-    paint(window, lit, c.trail);
     paint(window, hover, c.road_hover);
     paint(window, road, c.road);
 }
+
+/// Straight lines on the ground.
+type Lines<'a> = &'a [(Vec3, Vec3)];
 
 fn pp(p: P2) -> gpui::Point<Pixels> {
     point(px(p[0]), px(p[1]))

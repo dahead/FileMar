@@ -216,6 +216,7 @@ impl Root {
             }
             Cmd::FsnPrune => l.can_prune(),
             Cmd::FsnUnprune => l.can_unprune(),
+            Cmd::FsnMatch(_) => l.has_fsn_matches(),
             // Saving again only when the list shows another look than the saved one.
             Cmd::SaveFolderView => matches!(l.folder_view_state(), FolderViewState::Unsaved | FolderViewState::Changed),
             Cmd::ForgetFolderView => matches!(l.folder_view_state(), FolderViewState::Saved | FolderViewState::Changed),
@@ -284,6 +285,7 @@ fn list_command(l: &mut FileList, cmd: Cmd, cx: &mut Context<FileList>) {
         Cmd::LandscapeBirdsEye => l.toggle_birds_eye(cx),
         Cmd::FsnPrune => l.fsn_prune(cx),
         Cmd::FsnUnprune => l.fsn_unprune(cx),
+        Cmd::FsnMatch(next) => l.fsn_go_to_match(next, cx),
         Cmd::SaveFolderView => l.save_folder_view(cx),
         Cmd::ForgetFolderView => l.forget_folder_view(cx),
         Cmd::FolderColor(index) => {

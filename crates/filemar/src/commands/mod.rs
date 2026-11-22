@@ -112,6 +112,8 @@ pub enum Cmd {
     /// The FSN view shows the subfolders of the selected pruned folders again (of all pruned folders when none of
     /// them is selected).
     FsnUnprune,
+    /// The FSN view flies to the next / previous match of its search and selects it (`true` = next).
+    FsnMatch(bool),
     HiddenItems,
     ShowThumbnails,
     SplitView,
@@ -387,8 +389,9 @@ pub fn with_shortcut(text: &str, cmd: Cmd) -> String {
 }
 
 /// The command a second shortcut ([`ALIASES`]: Ctrl+F4, F3, Ctrl+R …) stands for: only while that command keeps its
-/// default shortcut and no command took the keys.
-pub fn alias_command(shortcut: KeyboardShortcut) -> Option<&'static Command> {
+/// default shortcut and no command took the keys; of several, the first that is `enabled` now (F3 goes to the FSN
+/// view's next match while it has one, else to the filter).
+pub fn alias_command(shortcut: KeyboardShortcut, enabled: impl Fn(Cmd) -> bool) -> Option<&'static Command> {
     if keymap::command_for(shortcut).is_some() {
         return None;
     }
@@ -396,7 +399,7 @@ pub fn alias_command(shortcut: KeyboardShortcut) -> Option<&'static Command> {
         .iter()
         .filter(|(_, alias)| *alias == shortcut)
         .map(|(cmd, _)| Command::get(*cmd))
-        .find(|c| c.shown() && keymap::shortcut(c.id) == c.default_shortcut)
+        .find(|c| c.shown() && keymap::shortcut(c.id) == c.default_shortcut && enabled(c.id))
 }
 
 pub(crate) const fn key(k: Key) -> Option<KeyboardShortcut> {

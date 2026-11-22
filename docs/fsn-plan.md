@@ -134,9 +134,15 @@ The file type is not shown by color, as in the original.
 
 ## Search
 
-- Filter and type-ahead move nothing: non-matching objects fade, matches carry a light beam, the wires to matches
-  light up. Matching runs over the whole scanned tree, below 5 ms per keystroke.
-- F3 and Shift+F3 fly to the next and previous match and select it.
+- Filter and type-ahead move nothing: the filter's text leaves every item in the list (the quick filters still
+  narrow it), what neither matches nor stands on or leads to a match fades and loses its name, matches carry a
+  light beam, the wires from the tab's folder to the matches light up in the beams' color. Matching runs over the
+  whole scanned tree on the names stored lowercase with the scan; the ways are found in one pass over the scene
+  and one walk up per match, each platform walked once.
+- The filter's summary counts the matches ("12 results") instead of "340 of 340 items".
+- Next match (Ctrl+G, and F3 while the view has a match, as in the browsers' find bar; else F3 stays the filter)
+  and Previous match (Ctrl+Shift+G, Shift+F3) fly to the match after or before the current object in the tree's
+  order, wrapping around, and select it; they work from the filter box too.
 
 ## In filemar
 
@@ -159,7 +165,7 @@ The file type is not shown by color, as in the original.
 1. **Frame (done):** the mode and command, pedestals, boxes and wires with heights and the age color, balanced
    rows, the whole scan with its budget, the overview camera. The user judges it on Linux.
 2. **Use (done):** click with flight, travel on wires, light cones, arrow keys, warp, prune with animation.
-3. **Search:** fading, beams, lit wires, F3.
+3. **Search (done):** fading, beams, lit wires, match count, next and previous match.
 4. **Overview map.**
 5. **Remaining states:** tags, cut, hidden, links, no access, more than placed, folder colors, other file systems.
 6. **Scan database.**

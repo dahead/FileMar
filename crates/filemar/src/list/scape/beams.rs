@@ -2,7 +2,9 @@
 //! match, also over the items found in the subfolders, and reaches high above the fog unfogged, so the overview
 //! shows where in the tree something lies. Type-ahead looks for names starting with its text, the filter for names
 //! containing it (or matching its wildcards); while it filters, the landscape keeps the subfolders with a match
-//! below them. The matches are found once per text and scene; a frame only projects them.
+//! below them. In the FSN view the filter moves nothing: everything stays in its place, what neither matches nor
+//! leads to a match fades, the wires to the matches light up, and the next and previous match are a key away. The
+//! matches are found once per text and scene; a frame only projects them.
 
 use super::super::FileList;
 use super::super::search::Scope;
@@ -10,7 +12,8 @@ use super::ground::{self, line_quad};
 use crate::theme::metrics as m;
 use crate::theme::scape::{self as sm, ScapeColors};
 use filemar_core::listing::filter::TextFilter;
-use filemar_core::scape::math::vec3;
+use filemar_core::scape::found::Found;
+use filemar_core::scape::math::{Vec3, vec3};
 use filemar_core::scape::project::Projector;
 use filemar_core::scape::scan::NONE;
 use filemar_core::scape::scene::Owner;
@@ -20,8 +23,11 @@ use std::time::Duration;
 
 #[derive(Default)]
 pub(super) struct Beams {
-    /// The blocks with a match.
-    blocks: Vec<u32>,
+    /// The blocks with a match (ascending).
+    pub blocks: Vec<u32>,
+    /// The FSN view's search: which blocks stay bright (empty: no search) and the lit wires' lines.
+    found: Found,
+    pub wires: Vec<(Vec3, Vec3)>,
     /// What they were found for: the text, whether it is a prefix (type-ahead), the scene.
     query: String,
     prefix: bool,
@@ -41,8 +47,10 @@ impl FileList {
         filtering.then_some((self.find.text.as_str(), false))
     }
 
-    /// Finds the matches again when the text or the scene changed.
-    pub(super) fn scape_update_beams(&mut self) {
+    /// Finds the matches again when the text or the scene changed (the FSN view's count of them is shown in the
+    /// filter's summary, so the bars are asked to follow).
+    pub(super) fn scape_update_beams(&mut self, cx: &mut Context<Self>) {
+        let found = self.fsn_found();
         let mut beams = std::mem::take(&mut self.scape.beams);
         let key = Some(self.scape_key());
         let query = self.scape_beam_query();
@@ -53,13 +61,27 @@ impl FileList {
         if !same {
             beams.blocks.clear();
             beams.query.clear();
+            beams.found.bright.clear();
+            beams.wires.clear();
             if let Some((text, prefix)) = query {
                 (beams.prefix, beams.scene) = (prefix, key);
                 beams.query.push_str(text);
                 self.scape_find_beams(text, prefix, &mut beams);
+                if self.is_fsn() {
+                    self.fsn_find_ways(&mut beams);
+                }
             }
         }
         self.scape.beams = beams;
+        if self.fsn_found() != found {
+            cx.notify();
+        }
+    }
+
+    /// The number of the FSN view's matches of the filter's text (`None`: not filtering in the FSN view).
+    pub fn fsn_found(&self) -> Option<usize> {
+        let b = &self.scape.beams;
+        (self.is_fsn() && !b.prefix && !b.query.is_empty()).then_some(b.blocks.len())
     }
 
     fn scape_find_beams(&self, text: &str, prefix: bool, beams: &mut Beams) {
@@ -74,11 +96,7 @@ impl FileList {
                 Owner::Row(row) => {
                     self.view.get(row as usize).is_some_and(|&i| matches(self.listing.lower(i as usize)))
                 }
-                Owner::Node(n) => tree.is_some_and(|t| {
-                    beams.lower.clear();
-                    beams.lower.extend(t.name(n).chars().flat_map(char::to_lowercase));
-                    matches(&beams.lower)
-                }),
+                Owner::Node(n) => tree.is_some_and(|t| matches(t.lower(n))),
                 Owner::Behind(0) => false,
                 Owner::Behind(i) => {
                     beams.lower.clear();
@@ -88,10 +106,47 @@ impl FileList {
             };
             if hit {
                 beams.blocks.push(b as u32);
-                if beams.blocks.len() == sm::MAX_BEAMS {
-                    break;
-                }
             }
+        }
+    }
+
+    /// The FSN view's ways to the matches: what stays bright and the lines of the lit wires.
+    fn fsn_find_ways(&self, beams: &mut Beams) {
+        let scene = &self.scape.scene;
+        scene.find_ways(&beams.blocks, &mut beams.found);
+        for &m in &beams.found.wires {
+            let way = scene.way(&scene.members[m as usize]);
+            beams.wires.extend(way.windows(2).map(|w| (w[0], w[1])));
+        }
+    }
+
+    /// Whether block `b` fades in the FSN view's search: it neither matches nor leads to a match.
+    pub(super) fn scape_search_faded(&self, b: u32) -> bool {
+        self.scape.beams.found.bright.get(b as usize).is_some_and(|&bright| !bright)
+    }
+
+    /// Whether the FSN view's search has a match to go to.
+    pub fn has_fsn_matches(&self) -> bool {
+        self.is_fsn() && !self.scape.beams.blocks.is_empty()
+    }
+
+    /// Next (`forward`) or previous match after the current object in the scene's order (the tree, depth first),
+    /// wrapping around: it is selected and flies to the middle of the view.
+    pub fn fsn_go_to_match(&mut self, forward: bool, cx: &mut Context<Self>) {
+        let hits = &self.scape.beams.blocks;
+        if !self.is_fsn() || hits.is_empty() || self.scape.built != Some(self.scape_key()) {
+            return;
+        }
+        let current = self.fsn_current();
+        let target = if forward {
+            hits.get(hits.partition_point(|&b| b <= current)).or(hits.first())
+        } else {
+            let before = hits.partition_point(|&b| b < current);
+            before.checked_sub(1).and_then(|i| hits.get(i)).or(hits.last())
+        };
+        if let Some(&b) = target {
+            self.keyboard_focus = true;
+            self.fsn_go_to(b, cx);
         }
     }
 
@@ -115,7 +170,7 @@ impl FileList {
     pub(super) fn paint_beams(&self, window: &mut Window, pr: &Projector, c: &ScapeColors) {
         let (mut glow, mut core, mut upper) = (None, None, None);
         let eye = pr.eye();
-        for &b in &self.scape.beams.blocks {
+        for &b in self.scape.beams.blocks.iter().take(sm::MAX_BEAMS) {
             let aabb = &self.scape.scene.blocks[b as usize].aabb;
             let (x, z, y) = ((aabb.min.x + aabb.max.x) * 0.5, (aabb.min.z + aabb.max.z) * 0.5, aabb.max.y);
             let (base, mid, top) =
@@ -137,7 +192,9 @@ impl FileList {
     /// landscape keeps them while it filters, so the beams can show the matches in them.
     pub(in crate::list) fn scape_deep_matches(&self) -> HashSet<String> {
         let mut kept = HashSet::new();
-        let applies = self.is_landscape() && self.find.scope == Scope::Folder && self.find.quick.is_empty();
+        // The FSN view keeps every item while it filters.
+        let applies =
+            self.is_landscape() && !self.is_fsn() && self.find.scope == Scope::Folder && self.find.quick.is_empty();
         let Some(tree) = self.scape.tree.as_deref().filter(|_| applies) else { return kept };
         let Some(filter) = TextFilter::new(&self.find.text) else { return kept };
         let mut hit = vec![false; tree.tops as usize];

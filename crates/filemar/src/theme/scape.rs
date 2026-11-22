@@ -77,6 +77,8 @@ const AGE_HUE_SPAN: f32 = 0.53;
 const AGE_SATURATION: f32 = 0.75;
 /// How far the hinterland (the parent folder and the siblings) fades towards the horizon.
 pub const HINTERLAND_FADE: f32 = 0.45;
+/// How far the FSN view's search fades what neither matches nor leads to a match towards the horizon.
+pub const SEARCH_FADE: f32 = 0.75;
 /// The lit trail: its line width (pixels) and its glow around it (a factor of the width).
 pub const TRAIL_WIDTH: f32 = 2.5;
 pub const TRAIL_GLOW: f32 = 3.0;

@@ -2,7 +2,7 @@
 //! links and lit trail ([`super::ground`]) and the platforms with the contact shadows of their near blocks, then
 //! the files back to front – near ones as one path of triangles per side (no tessellation), small far ones as two
 //! rectangles, each aged by its patina, the hinterland faded, the watcher's sinking and gliding blocks among them –
-//! then the FSN view's light cones and the search beams, and last the labels, the chosen road's names and the
+//! then the FSN view's light cones and the search beams (its search fading what does not lead to a match), and last the labels, the chosen road's names and the
 //! information panel.
 
 use super::super::FileList;
@@ -69,9 +69,9 @@ impl FileList {
             pt.window.paint_layer(area.bounds(), |window| {
                 ground::grid(window, &pr, &camera, &colors);
                 let (roads, scene) = (&self.scape.roads, &self.scape.scene);
-                let trail = &self.scape.trail.lines;
+                let (trail, found) = (&self.scape.trail.lines, &self.scape.beams.wires);
                 let way = roads.way.map_or(&[][..], |(r, m)| scene.way(&scene.road_members(r)[m]));
-                ground::links(window, &pr, scene, (roads.hovered, roads.chosen), (trail, way), &colors);
+                ground::links(window, &pr, scene, (roads.hovered, roads.chosen), (trail, found, way), &colors);
                 self.paint_blocks(window, &pr, &visible[..platforms], &colors);
             });
             pt.window.paint_layer(area.bounds(), |window| {
@@ -136,6 +136,9 @@ impl FileList {
             }
             if faded_out {
                 base = mix(base, c.horizon, 0.45);
+            }
+            if self.scape_search_faded(b) {
+                base = mix(base, c.horizon, sm::SEARCH_FADE);
             }
             // A small block is two rectangles (its body and its top) instead of three sides: at a few pixels the
             // shapes look the same, and rectangles cost GPUI a fraction of a path.
@@ -240,7 +243,8 @@ impl FileList {
             } else {
                 dist < sm::FILE_LABEL_DISTANCE && files < sm::MAX_FILE_LABELS
             };
-            if near || marked {
+            // The FSN view's search leaves the faded objects unnamed.
+            if (near && !self.scape_search_faded(b)) || marked {
                 files += usize::from(!block.is_platform());
                 labels.push((b, dist));
             }

@@ -146,7 +146,12 @@ impl FileList {
     /// Applies what differs between `before` and `look`.
     fn apply_look_changes(&mut self, before: &Look, look: Look, cx: &mut Context<Self>) {
         if look.view != before.view && look.view != self.mode {
+            let fsn = self.is_fsn();
             self.mode = look.view;
+            // The FSN view filters by fading, the others by leaving items out.
+            if fsn != self.is_fsn() && self.is_filtered() {
+                self.rebuild_view();
+            }
             if let Some(item) = self.sel.cursor {
                 self.scroll.to_item = Some(item);
             }

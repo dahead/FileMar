@@ -4,11 +4,12 @@
 //! it, [`route`] finds ways along its roads, [`camera`] and [`project`] turn it into screen polygons (no matrices, no
 //! allocation), [`view`] picks what one frame paints and [`sky`] lights the sky by the clock. [`fsn`] lays out the
 //! FSN view (`ViewMode::Fsn`) as the same kind of scene, closer to the original; [`steps`] are its arrow keys and
-//! [`glide`] moves its scene into a new layout after a prune.
+//! [`glide`] moves its scene into a new layout after a prune; [`found`] lights its search's ways.
 
 pub mod behind;
 pub mod camera;
 pub mod class;
+pub mod found;
 pub mod fsn;
 pub mod glide;
 pub mod math;

@@ -78,6 +78,8 @@ impl FileList {
         self.find.text.clear();
         self.find.text.push_str(text);
         match self.find.scope {
+            // The FSN view's items stay as they are; its search beams follow the text in the next frame.
+            Scope::Folder if self.is_fsn() => {}
             Scope::Folder => self.rebuild_view(),
             _ if text.trim().is_empty() => self.leave_search(cx),
             scope => {
@@ -208,12 +210,14 @@ impl FileList {
         (self.find.scope == Scope::Folder && !self.find.text.trim().is_empty()) || !self.find.quick.is_empty()
     }
 
-    /// The compiled filter for [`FileList::rebuild_view`]; `None` passes everything.
+    /// The compiled filter for [`FileList::rebuild_view`]; `None` passes everything. The FSN view leaves the
+    /// text out.
     pub(super) fn compiled_filter(&self) -> Option<Filter> {
         if !self.is_filtered() {
             return None;
         }
-        let text = if self.find.scope == Scope::Folder { self.find.text.as_str() } else { "" };
+        // The FSN view keeps every item in its place and fades what does not match instead.
+        let text = if self.find.scope == Scope::Folder && !self.is_fsn() { self.find.text.as_str() } else { "" };
         let filter = Filter::new(&self.listing, text, &self.find.quick);
         (!filter.is_pass_all()).then_some(filter)
     }

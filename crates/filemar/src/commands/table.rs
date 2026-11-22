@@ -154,6 +154,8 @@ pub static COMMANDS: &[Command] = &[
     c(Cmd::LandscapeBirdsEye, View, 3, tr_mark!("cmd.landscape_birds_eye"), ctrl_shift(Key::E), true),
     c(Cmd::FsnPrune, View, 3, tr_mark!("cmd.fsn_prune"), ctrl_shift(Key::K), true),
     c(Cmd::FsnUnprune, View, 3, tr_mark!("cmd.fsn_unprune"), ctrl_shift(Key::L), true),
+    c(Cmd::FsnMatch(true), View, 3, tr_mark!("cmd.fsn_next_match"), ctrl(Key::G), true),
+    c(Cmd::FsnMatch(false), View, 3, tr_mark!("cmd.fsn_previous_match"), ctrl_shift(Key::G), true),
     sub(Cmd::SortBy(SortKey::Name), View, 4, tr_mark!("common.sort_by"), tr_mark!("common.name"), true),
     sub(Cmd::SortBy(SortKey::Modified), View, 4, tr_mark!("common.sort_by"), tr_mark!("common.date_modified"), true),
     sub(Cmd::SortBy(SortKey::Type), View, 4, tr_mark!("common.sort_by"), tr_mark!("common.type"), true),
@@ -270,6 +272,9 @@ const fn k(modifiers: Modifiers, key: Key) -> KeyboardShortcut {
 pub static ALIASES: &[(Cmd, KeyboardShortcut)] = &[
     (Cmd::CloseTab, k(Modifiers::CTRL, Key::F4)),
     (Cmd::Filter, k(Modifiers::CTRL, Key::E)),
+    // Before the filter: F3 goes to the FSN view's next match while it has one (as in the browsers' find bar).
+    (Cmd::FsnMatch(true), k(Modifiers::NONE, Key::F3)),
+    (Cmd::FsnMatch(false), k(Modifiers::SHIFT, Key::F3)),
     (Cmd::Filter, k(Modifiers::NONE, Key::F3)),
     (Cmd::QuickJump, k(Modifiers::CTRL, Key::K)),
     (Cmd::EnterAddress, k(Modifiers::ALT, Key::D)),

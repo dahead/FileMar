@@ -483,6 +483,12 @@ msgstr "Forget folder view"
 msgid "cmd.fsn"
 msgstr "FSN"
 
+msgid "cmd.fsn_next_match"
+msgstr "Next match"
+
+msgid "cmd.fsn_previous_match"
+msgstr "Previous match"
+
 msgid "cmd.fsn_prune"
 msgstr "Prune subfolders"
 
@@ -3510,7 +3516,7 @@ msgid "rename.will_renamed"
 msgstr "{} of {} will be renamed"
 
 msgid "scape.fsn_hint"
-msgstr "Click: fly there  ·  Click a wire: ride along it  ·  Arrow keys: through the tree  ·  Hold right button + W A S D: walk  ·  Home: overview"
+msgstr "Click: fly there  ·  Click a wire: ride along it  ·  Arrow keys: through the tree  ·  F3: next match  ·  Hold right button + W A S D: walk  ·  Home: overview"
 
 msgid "scape.hint"
 msgstr "Hold right button + W A S D: walk  ·  Drag: look around  ·  Wheel: forward/back  ·  Home: overview  ·  Click a line: its folders"
