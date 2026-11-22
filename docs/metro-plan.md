@@ -160,8 +160,8 @@ States beyond the reference image, in the same style:
 ## Search
 
 - The filter and type-ahead move nothing: stations that neither match nor lead to a match fade and lose their names,
-  matching stations get the accent ring, the lines from the top to the matches keep their full color. Matching runs on the names
-  the scan stores in lowercase.
+  matching stations get the accent ring, the lines from the top to the matches keep their full color. Matching runs
+  on the names the scan stores in lowercase.
 - Next and previous match (the FSN view's commands, Ctrl+G and Ctrl+Shift+G) jump "YOU"'s view and the selection to
   the next matching station in the tree's order.
 
@@ -184,8 +184,8 @@ States beyond the reference image, in the same style:
   (mouse, keys, camera), `travel.rs` (the marker's travel and the gliding layout through `anim`), `board.rs` (the
   departures board). Every file below 600 lines.
 - `theme::metro`: line palette and ground color per theme (light and dark), station, outline, line and cap sizes,
-  row pitch, column limits, the fold limit, the travel duration.
-- Setting `metro_horizontal` (default off) with the command `Cmd::MetroHorizontal`, like `timeline_vertical`. Colors only from the palette, sizes only from metrics.
+  row pitch, column limits, the fold limit, the travel duration. Colors only from the palette, sizes only from metrics.
+- Setting `metro_horizontal` (default off) with the command `Cmd::MetroHorizontal`, like `timeline_vertical`.
 - Painting with the list's `Painter` (`polyline` for lines, `circle_filled` and `circle_stroke` for stations, shaped
   labels); only rows inside the viewport are painted (stations bucketed by row), point buffers reused between frames.
 - Animation only for "YOU"'s travel, folding and live changes; never while idle; reduced motion jumps to the end.
@@ -199,8 +199,8 @@ States beyond the reference image, in the same style:
 2. **Use:** selection, hover tooltip, double click with the anchor rules and "YOU"'s travel, keys, context menu,
    middle click, folding with "+n".
 3. **Departures board.**
-4. **States and search:** cut, hidden, links, no access, other file systems, tags, folder colors; fading, highlighted routes,
-   next and previous match.
+4. **States and search:** cut, hidden, links, no access, other file systems, tags, folder colors; fading,
+   highlighted routes, next and previous match.
 5. **Live changes.**
 
 ## Decisions of the user (2026-11-22)
