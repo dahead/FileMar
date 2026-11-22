@@ -101,6 +101,7 @@ impl Root {
                 s.save_settings();
             }),
             Cmd::TimelineVertical => toggle(cx, |s| &mut s.timeline_vertical),
+            Cmd::MetroHorizontal => toggle(cx, |s| &mut s.metro_horizontal),
             Cmd::FsnMap => toggle(cx, |s| &mut s.fsn_map),
             Cmd::CompareIgnoreHour => toggle(cx, |s| &mut s.compare.ignore_hour),
             Cmd::CompareSubfolders => toggle(cx, |s| &mut s.compare.subfolders),
@@ -218,6 +219,7 @@ impl Root {
             Cmd::OpenFileLocation => l.can_open_location(),
             Cmd::OpenLinkTarget => l.selected_link(),
             Cmd::TimelineVertical => l.mode() == filemar_core::settings::ViewMode::Timeline,
+            Cmd::MetroHorizontal => l.mode() == filemar_core::settings::ViewMode::Metro,
             Cmd::LandscapeBirdsEye => {
                 matches!(l.mode(), filemar_core::settings::ViewMode::Landscape | filemar_core::settings::ViewMode::Fsn)
             }
@@ -245,6 +247,7 @@ impl Root {
             Cmd::AlternatingRows => Some(s.alternating_rows),
             Cmd::FolderPlacement(placement) => Some(s.folder_placement == placement),
             Cmd::TimelineVertical => Some(s.timeline_vertical),
+            Cmd::MetroHorizontal => Some(s.metro_horizontal),
             Cmd::FsnMap => Some(s.fsn_map),
             Cmd::LandscapeBirdsEye => self.active_list().map(|l| l.read(cx).in_birds_eye()),
             Cmd::SortBy(key) => Some(self.active_sort(cx).key == key),

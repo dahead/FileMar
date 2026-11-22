@@ -573,6 +573,12 @@ msgstr "List"
 msgid "cmd.medium_icons"
 msgstr "Medium icons"
 
+msgid "cmd.metro"
+msgstr "Metro map"
+
+msgid "cmd.metro_horizontal"
+msgstr "Horizontal metro map"
+
 msgid "cmd.miami_dark"
 msgstr "Miami (dark)"
 
@@ -1906,6 +1912,14 @@ msgstr "Status (cloud folders)"
 
 msgid "list.trash_cannot_read"
 msgstr "The trash cannot be read: {}"
+
+msgid "metro.more"
+msgid_plural "metro.more"
+msgstr[0] "+{}"
+msgstr[1] "+{}"
+
+msgid "metro.you"
+msgstr "YOU"
 
 msgid "nav.cannot_read_folder"
 msgstr "Cannot read this folder: {}"

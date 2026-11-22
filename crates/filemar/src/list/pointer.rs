@@ -71,6 +71,9 @@ impl FileList {
         if self.is_timeline() {
             return self.timeline_row_at(p);
         }
+        if self.is_metro() {
+            return None;
+        }
         if !self.body.contains(p) || self.scroll.on_bar(p) {
             return None;
         }

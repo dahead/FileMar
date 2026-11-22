@@ -28,6 +28,7 @@ mod loader;
 mod look;
 pub use look::FolderViewState;
 mod media;
+mod metro;
 mod nav;
 mod ops_api;
 mod paint;
@@ -227,6 +228,8 @@ pub struct FileList {
     scape: scape::Scape,
     /// The timeline view's lane and scale.
     timeline: timeline::Timeline,
+    /// The metro map view's map and camera.
+    metro: metro::Metro,
     async_tx: Sender<Async>,
     async_rx: Receiver<Async>,
     /// Bumped whenever other items are shown (navigation, reload).
@@ -360,6 +363,7 @@ impl FileList {
             rename: None,
             scape: Default::default(),
             timeline: Default::default(),
+            metro: Default::default(),
             async_tx,
             async_rx,
             load_generation: 0,

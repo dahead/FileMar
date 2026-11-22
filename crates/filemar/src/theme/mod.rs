@@ -2,6 +2,7 @@
 //! appearance (light or dark); the named themes pin their palette.
 
 pub mod metrics;
+pub mod metro;
 pub mod mono;
 pub mod palettes;
 pub mod scape;

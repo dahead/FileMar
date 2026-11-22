@@ -250,6 +250,9 @@ impl FileList {
         if mode == ViewMode::Timeline {
             self.timeline_entered();
         }
+        if mode == ViewMode::Metro {
+            self.metro_entered();
+        }
         cx.notify();
     }
 
@@ -265,13 +268,16 @@ impl FileList {
     }
 
     /// One zoom step of the current view (`true` = larger icons and rows). In the landscape the camera moves
-    /// forward or back instead; the timeline scales its lane and cards.
+    /// forward or back instead; the timeline scales its lane and cards, the metro map zooms around its middle.
     pub fn zoom(&mut self, larger: bool, cx: &mut Context<Self>) {
         if self.is_landscape() {
             return self.scape_zoom(larger, cx);
         }
         if self.is_timeline() {
             return self.timeline_zoom(larger, cx);
+        }
+        if self.is_metro() {
+            return self.metro_zoom(larger, cx);
         }
         let mode = self.mode;
         let Some(size) = filemar_core::zoom::step(mode, self.look.zoom, larger) else { return };

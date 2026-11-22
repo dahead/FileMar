@@ -573,6 +573,12 @@ msgstr "Liste"
 msgid "cmd.medium_icons"
 msgstr "Mittelgroße Symbole"
 
+msgid "cmd.metro"
+msgstr "Liniennetz"
+
+msgid "cmd.metro_horizontal"
+msgstr "Liniennetz waagerecht"
+
 msgid "cmd.miami_dark"
 msgstr "Miami (dunkel)"
 
@@ -1906,6 +1912,14 @@ msgstr "Status (Cloud-Ordner)"
 
 msgid "list.trash_cannot_read"
 msgstr "Der Papierkorb kann nicht gelesen werden: {}"
+
+msgid "metro.more"
+msgid_plural "metro.more"
+msgstr[0] "+{}"
+msgstr[1] "+{}"
+
+msgid "metro.you"
+msgstr "HIER"
 
 msgid "nav.cannot_read_folder"
 msgstr "Dieser Ordner kann nicht gelesen werden: {}"

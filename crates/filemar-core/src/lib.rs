@@ -26,6 +26,7 @@ pub mod launch;
 pub mod listing;
 pub mod machine;
 pub mod media;
+pub mod metro;
 pub mod naming;
 pub mod paths;
 pub mod places;

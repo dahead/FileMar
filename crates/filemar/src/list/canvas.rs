@@ -65,6 +65,7 @@ impl FileList {
         match self.mode {
             ViewMode::Landscape | ViewMode::Fsn => return self.paint_landscape(bounds, hitbox, window, cx),
             ViewMode::Timeline => return self.paint_timeline(bounds, hitbox, window, cx),
+            ViewMode::Metro => return self.paint_metro(bounds, hitbox, window, cx),
             _ => {}
         }
         let s = &Shared::get(cx).settings;
@@ -94,9 +95,12 @@ impl FileList {
             }
             ViewMode::List => Layout::list(area.size(), icon),
             ViewMode::Tiles => Layout::tiles(area.size(), icon),
-            ViewMode::MediumIcons | ViewMode::LargeIcons | ViewMode::Landscape | ViewMode::Timeline | ViewMode::Fsn => {
-                Layout::grid(icon_cell(icon), area.size())
-            }
+            ViewMode::MediumIcons
+            | ViewMode::LargeIcons
+            | ViewMode::Landscape
+            | ViewMode::Timeline
+            | ViewMode::Fsn
+            | ViewMode::Metro => Layout::grid(icon_cell(icon), area.size()),
         };
         self.layout = layout.clone();
         let details_view = self.mode == ViewMode::Details;

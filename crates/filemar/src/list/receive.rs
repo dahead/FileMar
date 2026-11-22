@@ -42,6 +42,8 @@ pub(super) enum Async {
     ScapeBehind(u64, std::sync::Arc<filemar_core::scape::behind::Hinterland>),
     /// The timeline's folder scan (load generation, tree, the folder items of its top nodes).
     Timeline(u64, std::sync::Arc<filemar_core::scape::scan::Tree>, Vec<std::ffi::OsString>),
+    /// The metro map's folder scan (the top folder it is for, tree).
+    Metro(PathBuf, std::sync::Arc<filemar_core::scape::scan::Tree>),
     /// Tags read for items.
     Tags(super::tags::TagRead),
     /// The local copy (first) of an opened server file (second) was saved with changes.
@@ -133,6 +135,7 @@ impl FileList {
             Async::Scape(generation, tree, tags) => self.set_scape_tree(generation, tree, tags),
             Async::ScapeBehind(generation, behind) => self.set_scape_behind(generation, behind),
             Async::Timeline(generation, tree, names) => self.set_timeline_folders(generation, tree, names),
+            Async::Metro(anchor, tree) => self.set_metro_tree(anchor, tree),
             Async::Tags(read) => self.receive_tags(read, cx),
             Async::Checksum(run, i, value) => self.set_checksum(run, i, value),
         }

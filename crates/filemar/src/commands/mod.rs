@@ -104,6 +104,8 @@ pub enum Cmd {
     Zoom(bool),
     /// The timeline runs from top to bottom (else from left to right).
     TimelineVertical,
+    /// The metro map runs from left to right (a setting, like the timeline's direction).
+    MetroHorizontal,
     /// The landscape's camera flies high above the shown folder and looks straight down like at a map (again:
     /// back to the overview).
     LandscapeBirdsEye,

@@ -79,6 +79,7 @@ pub fn view(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, cx: &mut Context
         ViewMode::Landscape,
         ViewMode::Fsn,
         ViewMode::Timeline,
+        ViewMode::Metro,
     ]
     .map(|v| (v, Command::get(Cmd::View(v)).text()));
     r.choice(

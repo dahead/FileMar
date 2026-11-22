@@ -106,6 +106,12 @@ impl<'a> Painter<'a> {
         self.window.paint_quad(q);
     }
 
+    /// `r` filled with `fill` and a border of `width` in `border` inside it, as one quad.
+    pub fn outlined(&mut self, r: Rect, radius: f32, fill: Rgba, width: f32, border: Rgba) {
+        let q = quad(r.bounds(), px(radius), fill, px(width), border, BorderStyle::Solid);
+        self.window.paint_quad(q);
+    }
+
     pub fn circle_filled(&mut self, c: V2, radius: f32, color: Rgba) {
         let r = Rect::from_center_size(c, super::geom::v2(radius * 2.0, radius * 2.0));
         self.rect(r, radius, color);

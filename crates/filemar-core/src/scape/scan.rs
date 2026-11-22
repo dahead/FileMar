@@ -171,6 +171,25 @@ impl Tree {
         found
     }
 
+    /// A tree without reading anything: folder `top` (node 0) and its subfolders `children` (none of them read), for
+    /// folders that are not scanned (server folders, search results, virtual folders).
+    pub fn flat<'a>(top: &OsStr, children: impl IntoIterator<Item = &'a OsStr>) -> Tree {
+        let mut tree = Tree::default();
+        let lossy = |name: &OsStr| (name.to_string_lossy().into_owned(), name.to_str().is_none());
+        let (name, raw) = lossy(top);
+        tree.push(&name, raw.then_some(top), NONE, NodeKind::Folder { read: true }, 0, 0);
+        tree.tops = 1;
+        for child in children {
+            let (name, raw) = lossy(child);
+            tree.push(&name, raw.then_some(child), 0, NodeKind::Folder { read: false }, 0, 0);
+        }
+        let dirs = tree.nodes.len() as u32 - 1;
+        let n = &mut tree.nodes[0];
+        (n.first, n.dirs) = (1, dirs);
+        n.entries = n.dirs;
+        tree
+    }
+
     /// Adds a node; `raw` is the name on disk when `name` is a lossy copy of it.
     fn push(&mut self, name: &str, raw: Option<&OsStr>, parent: u32, kind: NodeKind, size: u64, modified: i64) -> u32 {
         let name_start = self.names.len() as u32;

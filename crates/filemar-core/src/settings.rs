@@ -22,6 +22,8 @@ pub enum ViewMode {
     Timeline,
     /// The 3D view after SGI's File System Navigator (core `scape::fsn`).
     Fsn,
+    /// The folder tree as a transit network map (core `metro`).
+    Metro,
 }
 
 /// A column of the details view.
@@ -208,6 +210,8 @@ pub struct Settings {
     pub show_thumbnails: bool,
     /// The timeline runs from top to bottom instead of from left to right.
     pub timeline_vertical: bool,
+    /// The metro map runs from left to right instead of from top to bottom.
+    pub metro_horizontal: bool,
     /// The FSN view shows its overview map.
     pub fsn_map: bool,
     /// Algorithm of "Copy hash" and the properties dialog.
@@ -329,6 +333,7 @@ impl Default for Settings {
             show_hidden: false,
             show_thumbnails: false,
             timeline_vertical: false,
+            metro_horizontal: false,
             fsn_map: true,
             hash_algorithm: Default::default(),
             dates: Default::default(),
@@ -417,7 +422,7 @@ impl Settings {
             ViewMode::Tiles => self.icon_sizes.tiles,
             ViewMode::MediumIcons => self.icon_sizes.medium,
             ViewMode::LargeIcons => self.large_icon_size,
-            ViewMode::Landscape | ViewMode::Timeline | ViewMode::Fsn => 0,
+            ViewMode::Landscape | ViewMode::Timeline | ViewMode::Fsn | ViewMode::Metro => 0,
         }
     }
 
@@ -430,7 +435,7 @@ impl Settings {
             ViewMode::Tiles => self.icon_sizes.tiles = size,
             ViewMode::MediumIcons => self.icon_sizes.medium = size,
             ViewMode::LargeIcons => self.large_icon_size = size,
-            ViewMode::Landscape | ViewMode::Timeline | ViewMode::Fsn => {}
+            ViewMode::Landscape | ViewMode::Timeline | ViewMode::Fsn | ViewMode::Metro => {}
         }
     }
 

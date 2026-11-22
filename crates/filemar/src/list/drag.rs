@@ -94,6 +94,9 @@ impl FileList {
         if self.is_landscape() {
             return self.scape_drop_target(p, dragged);
         }
+        if self.is_metro() {
+            return None;
+        }
         let row = if self.is_timeline() { self.timeline_row_at(p) } else { self.layout.hit(content, self.view.len()) };
         if let Some(row) = row {
             let item = self.view[row] as usize;
