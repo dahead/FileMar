@@ -1,14 +1,20 @@
 //! The metro map view of the list (`ViewMode::Metro`, layout in core `metro`): the folder tree as a transit network
 //! map. The tab's folder becomes the map's top station (the anchor) when the view comes in; browsing to a folder below
 //! it (as deep as it was read) keeps the top, the map then shows the way there with the "YOU" tag, browsing anywhere
-//! else (also to the anchor's parent) makes that folder the new top. The anchor's subtree is read on a worker ([`scan`]); server folders, search results and
-//! virtual folders show only their subfolders from the list. [`paint`] draws a frame, [`input`] handles the mouse
-//! (wheel scrolls, Shift+wheel sideways, Ctrl+wheel zooms around the pointer, dragging the ground pans, a double
-//! click on a station goes there, a middle click opens it in a new tab).
+//! else (also to the anchor's parent) makes that folder the new top. The anchor's subtree is read on a worker
+//! ([`scan`]); server folders, search results and virtual folders show only their subfolders from the list.
+//! [`paint`] draws a frame, [`input`] handles the mouse
+//! (a click selects a station or unfolds a "+n", the wheel scrolls, Shift+wheel sideways, Ctrl+wheel zooms around
+//! the pointer, dragging pans, a double click on a station goes there, a middle click opens it in a new tab),
+//! [`keys`] the keyboard, [`pick`] what a station stands for (a list item or a picked scanned folder), its tooltip
+//! and folding, [`travel`] the stations gliding and "YOU" travelling when the map changes its layout.
 
 mod input;
+mod keys;
 mod paint;
+mod pick;
 mod scan;
+mod travel;
 
 use super::FileList;
 use super::geom::{Rect, V2, v2};
@@ -42,8 +48,10 @@ pub(super) struct Metro {
     scan: scan::ScanState,
     /// Counts the trees that arrived; the map is laid out for one of them, an orientation and the node of "YOU".
     trees: u64,
-    built: Option<(u64, Orientation, Option<u32>)>,
+    built: Option<(u64, Orientation, Option<u32>, u64)>,
     map: Map,
+    /// Counts the layouts made (the list items of the stations are found again for a new one).
+    layouts: u64,
     /// The width of every node's label as drawn.
     labels: Vec<f32>,
     /// The station of the tab's folder ("YOU").
@@ -55,6 +63,22 @@ pub(super) struct Metro {
     shown_here: Option<u32>,
     area: Rect,
     input: input::InputState,
+    /// The folders (tree nodes) that show all their subfolders, and a count of their changes.
+    unfolded: Vec<u32>,
+    folds: u64,
+    /// The picked stations' folders (tree nodes), and the keyboard focus's.
+    picked: Vec<u32>,
+    cursor: Option<u32>,
+    /// The station under the pointer.
+    hovered: Option<u32>,
+    /// The list item of every station (`NONE`: not one of the list's items), and what it was found for.
+    items: Vec<u32>,
+    items_key: Option<(u64, u64, u64, u64)>,
+    /// The "+n" counts on screen (the last frame's), with their stations.
+    counts: Vec<(Rect, u32)>,
+    /// The change from the last layout to this one, and its eased progress in this frame (1: done).
+    glide: Option<travel::Glide>,
+    t: f32,
 }
 
 impl Metro {
@@ -81,6 +105,18 @@ impl Metro {
     /// Screen point of layout point `(d, b)`.
     fn at(&self, d: f32, b: f32) -> V2 {
         self.screen(self.world(d, b))
+    }
+
+    /// Screen point of station `s` in this frame (gliding to its place).
+    fn station_screen(&self, s: u32) -> V2 {
+        let (d, b) = self.spot(s);
+        self.at(d, b)
+    }
+
+    /// The radius of station `s` on screen.
+    fn station_radius(&self, s: u32) -> f32 {
+        let top = self.map.stations[s as usize].kind == filemar_core::metro::StationKind::Top;
+        (if top { tm::TOP_RADIUS } else { tm::STOP_RADIUS }) * self.camera.zoom
     }
 
     /// The map's extent in world coordinates (names and the "YOU" halo included).
@@ -135,6 +171,11 @@ impl Metro {
     fn show_here(&mut self) {
         let Some(s) = self.here.filter(|&s| self.shown_here != Some(s)) else { return };
         self.shown_here = Some(s);
+        self.reveal(s);
+    }
+
+    /// Scrolls station `s` (at its new place) to the middle of the view when it is not in view.
+    fn reveal(&mut self, s: u32) {
         let st = self.map.stations[s as usize];
         let p = self.at(st.d, st.b);
         if !self.area.shrink2(v2(tm::MARGIN, tm::MARGIN)).contains(p) {
@@ -146,12 +187,22 @@ impl Metro {
 
     /// The station under screen point `p`.
     fn station_at(&self, p: V2) -> Option<u32> {
-        let m = tm::metrics(self.orientation() == Orientation::LeftRight, 0.0);
-        self.map.stations.iter().enumerate().find_map(|(i, st)| {
-            let r = st.radius(&m) * self.camera.zoom + tm::HIT_SLACK;
-            let d = self.at(st.d, st.b) - p;
-            (d.x * d.x + d.y * d.y <= r * r).then_some(i as u32)
+        (0..self.map.stations.len() as u32).find(|&s| {
+            let r = self.station_radius(s) + tm::HIT_SLACK;
+            let d = self.station_screen(s) - p;
+            d.x * d.x + d.y * d.y <= r * r
         })
+    }
+
+    /// The station whose "+n" count is under screen point `p`.
+    fn count_at(&self, p: V2) -> Option<u32> {
+        let slack = v2(-tm::COUNT_SLACK, -tm::COUNT_SLACK);
+        self.counts.iter().find(|(r, _)| r.shrink2(slack).contains(p)).map(|&(_, s)| s)
+    }
+
+    /// The station of the keyboard focus, if on the map.
+    fn cursor_station(&self) -> Option<u32> {
+        self.cursor.and_then(|n| self.map.station_of(n))
     }
 }
 
@@ -212,9 +263,13 @@ impl FileList {
             (None, _) => false,
         };
         if !keep || !self.metro.scan.fits(local, hidden, self.load_generation) {
-            self.metro.anchor = Some(self.folder.clone());
-            self.metro.tree = None;
-            self.metro.here = None;
+            let mt = &mut self.metro;
+            mt.anchor = Some(self.folder.clone());
+            mt.tree = None;
+            mt.here = None;
+            mt.unfolded.clear();
+            mt.picked.clear();
+            (mt.cursor, mt.hovered, mt.glide) = (None, None, None);
             self.metro_scan(local, hidden);
         }
     }

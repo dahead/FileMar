@@ -30,6 +30,11 @@ impl ScanState {
     pub(super) fn fits(&self, local: bool, hidden: bool, generation: u64) -> bool {
         self.source == Some(if local { Source::Disk { hidden } } else { Source::List { generation } })
     }
+
+    /// Whether the tree was read from disk (its folders have entries, sizes and dates).
+    pub(super) fn read_from_disk(&self) -> bool {
+        matches!(self.source, Some(Source::Disk { .. }))
+    }
 }
 
 impl FileList {

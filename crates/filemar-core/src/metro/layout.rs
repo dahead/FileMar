@@ -3,7 +3,8 @@
 //! long path down the tree. Besides the main child only the way to "YOU" branches off a line, and the "YOU" station
 //! shows its subfolders (where one can go next). The top and "YOU" show at most [`Metrics::fold`] subfolders (those
 //! with the most folders below them, in their order, always with the way to "YOU"), fanned out evenly to both sides
-//! of the middle one; how many they leave out is the station's [`Station::hidden`] count.
+//! of the middle one; how many they leave out is the station's [`Station::hidden`] count. An unfolded folder shows
+//! all its subfolders the same way, wherever it stands.
 //!
 //! Stations stand on levels (one per folder level below the top) and are packed side by side by their subtrees'
 //! contours (a subtree only takes room on the levels it reaches), one pass from the deepest stations up. A line runs
@@ -87,9 +88,17 @@ impl Map {
     }
 }
 
-/// Lays out the route map of the tree's folders below node 0, with "YOU" at node `here` (if read). `labels` are the
-/// label widths per node (already as short as they will be drawn).
-pub fn layout(tree: &Tree, labels: &[f32], here: Option<u32>, orientation: Orientation, m: &Metrics) -> Map {
+/// Lays out the route map of the tree's folders below node 0, with "YOU" at node `here` (if read) and the folders
+/// `unfolded` showing all their subfolders. `labels` are the label widths per node (already as short as they will
+/// be drawn).
+pub fn layout(
+    tree: &Tree,
+    labels: &[f32],
+    here: Option<u32>,
+    unfolded: &[u32],
+    orientation: Orientation,
+    m: &Metrics,
+) -> Map {
     let mut map = Map::default();
     let n = tree.nodes.len();
     if n == 0 {
@@ -110,7 +119,7 @@ pub fn layout(tree: &Tree, labels: &[f32], here: Option<u32>, orientation: Orien
         way[w as usize] = true;
         w = tree.nodes[w as usize].parent;
     }
-    let pick = Pick { tree, below: &below, way: &way, here, orientation, m };
+    let pick = Pick { tree, below: &below, way: &way, here, unfolded, orientation, m };
     pick.stations(&mut map);
     let (offsets, breadth) = pack(&map, labels, orientation, m);
     map.breadth = breadth;
@@ -133,6 +142,7 @@ struct Pick<'a> {
     below: &'a [u32],
     way: &'a [bool],
     here: Option<u32>,
+    unfolded: &'a [u32],
     orientation: Orientation,
     m: &'a Metrics,
 }
@@ -174,12 +184,13 @@ impl Pick<'_> {
             dirs.clear();
             dirs.extend(range.filter(|&c| self.tree.nodes[c as usize].is_folder()));
             let Some(&main) = dirs.iter().min_by_key(|&&c| self.bigger(c)) else { continue };
-            let open = st.level == 0 || Some(st.node) == self.here;
+            let all = self.unfolded.contains(&st.node);
+            let open = all || st.level == 0 || Some(st.node) == self.here;
             shown.clear();
             if open {
                 // All subfolders up to the fold, the biggest first, always with the way to "YOU".
                 shown.extend_from_slice(&dirs);
-                if shown.len() > self.m.fold {
+                if !all && shown.len() > self.m.fold {
                     shown.sort_unstable_by_key(|&c| (!self.way[c as usize], self.bigger(c)));
                     shown.truncate(self.m.fold);
                     shown.sort_unstable();

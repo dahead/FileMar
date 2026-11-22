@@ -42,6 +42,10 @@ impl FileList {
             cx.stop_propagation();
             return;
         }
+        if self.is_metro() && self.metro_key_down(ks, cx) {
+            cx.stop_propagation();
+            return;
+        }
         let mods = ks.modifiers;
         let command = mods.control || mods.platform;
         let nav = match ks.key.as_str() {
@@ -147,6 +151,10 @@ impl FileList {
         let repeating = lower.chars().count() == 1 && chars.clone().count() >= 1 && chars.all(|c| lower.starts_with(c));
         ta.text.push_str(&lower);
         let (prefix, skip_current) = if repeating { (lower, true) } else { (ta.text.clone(), fresh) };
+        if self.is_metro() {
+            self.metro_type_ahead(&prefix, skip_current, cx);
+            return true;
+        }
         let n = self.view.len();
         if n == 0 {
             return true;

@@ -3,6 +3,7 @@
 //! Copy name work on the picked items from their context menu, the menu bar, the palette and the shortcuts. A drag
 //! of files onto any platform, a scanned subfolder's too, drops them into its folder (onto a file: into the folder
 //! it stands in), and that platform rises while the drag hovers over it. The hinterland's platforms take drops too.
+//! The metro map's picked stations work the same way through the functions here.
 
 use super::super::geom::V2;
 use super::super::{FileList, ListEvent};
@@ -11,19 +12,28 @@ use gpui::Context;
 use std::path::PathBuf;
 
 impl FileList {
-    /// Whether scanned items are picked (and nothing of the list's own items is selected).
+    /// Whether scanned items (in the landscape) or stations (on the metro map) are picked, and nothing of the list's
+    /// own items is selected.
     pub fn has_picked(&self) -> bool {
-        self.is_landscape() && !self.scape.picked.is_empty() && !self.has_selection()
+        let picked =
+            if self.is_metro() { self.metro_has_picks() } else { self.is_landscape() && !self.scape.picked.is_empty() };
+        picked && !self.has_selection()
     }
 
     /// The picked scanned items: path and whether it is a folder.
     pub fn picked_items(&self) -> Vec<(PathBuf, bool)> {
+        if self.is_metro() {
+            return if self.has_picked() { self.metro_picked_paths() } else { Vec::new() };
+        }
         let Some(tree) = self.scape.tree.as_deref().filter(|_| self.has_picked()) else { return Vec::new() };
         self.scape.picked.iter().map(|&n| (tree.path(&self.folder, n), tree.nodes[n as usize].is_folder())).collect()
     }
 
     /// Number of picked scanned folders.
     pub fn picked_folders(&self) -> usize {
+        if self.is_metro() {
+            return self.picked_items().len();
+        }
         let Some(tree) = self.scape.tree.as_deref().filter(|_| self.has_picked()) else { return 0 };
         self.scape.picked.iter().filter(|&&n| tree.nodes[n as usize].is_folder()).count()
     }

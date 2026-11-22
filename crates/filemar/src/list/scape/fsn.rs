@@ -131,18 +131,29 @@ impl FileList {
         })
     }
 
-    /// Whether Prune can run: a selected or picked folder in the FSN view has subfolders shown.
+    /// Whether Prune can run: a selected or picked folder in the FSN view has subfolders shown (on the metro map:
+    /// a station is unfolded).
     pub fn can_prune(&self) -> bool {
+        if self.is_metro() {
+            return self.metro_can_fold();
+        }
         self.is_fsn() && self.fsn_targets().any(|b| self.scape.scene.road_of(b).is_some())
     }
 
-    /// Whether Unprune can run: some folder is pruned.
+    /// Whether Unprune can run: some folder is pruned (on the metro map: a station to unfold leaves out subfolders).
     pub fn can_unprune(&self) -> bool {
+        if self.is_metro() {
+            return self.metro_can_unfold();
+        }
         self.is_fsn() && !self.scape.pruned.is_empty()
     }
 
-    /// Prune: the selected (or picked) folders show none of their subfolders.
+    /// Prune: the selected (or picked) folders show none of their subfolders (on the metro map: unfolded stations
+    /// fold again).
     pub fn fsn_prune(&mut self, cx: &mut Context<Self>) {
+        if self.is_metro() {
+            return self.metro_fold(cx);
+        }
         let scene = &self.scape.scene;
         let paths: Vec<PathBuf> = self
             .fsn_targets()
@@ -158,9 +169,13 @@ impl FileList {
         cx.notify();
     }
 
-    /// Unprune: the selected (or picked) pruned folders show their subfolders again; without such a folder in the
+    /// Unprune: the selected (or picked) pruned folders show their subfolders again (on the metro map: stations
+    /// unfold to all their subfolders); without such a folder in the
     /// selection, every pruned folder does.
     pub fn fsn_unprune(&mut self, cx: &mut Context<Self>) {
+        if self.is_metro() {
+            return self.metro_unfold(cx);
+        }
         let targets: Vec<PathBuf> = self.fsn_targets().filter_map(|b| self.scape_block_path(b)).collect();
         let before = self.scape.pruned.len();
         self.scape.pruned.retain(|p| !targets.contains(p));

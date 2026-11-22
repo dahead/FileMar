@@ -136,10 +136,15 @@ States beyond the reference image, in the same style:
 - **Double click** goes there (the tab navigates, recorded in its history; inside the map "YOU" travels, else the
   map changes its anchor). On "+n" it unfolds.
 - **Middle click** opens the station in a new tab, **right click** opens filemar's context menu.
-- **Keys:** ↓ to the main child, ↑ to the parent station, ←/→ to the neighboring siblings, Page Down / Page Up along
-  the line to its terminus or to the top, Home to the top station, Enter goes there, Alt+↑ is the parent folder as
-  everywhere, type-ahead jumps to the next station whose name starts with the typed text. Tab moves between map and
+- **Keys:** the arrow pointing deeper (↓ top to bottom, → left to right) to the main child, the opposite one to the
+  parent station, the other two to the neighboring siblings, Page Down and End along the line to its terminus, Page
+  Up and Home to the top station; the first key starts at "YOU". Shift adds the station to the selection, Ctrl moves
+  only the focus, Ctrl+Space toggles it. Enter goes there, Alt+↑ is the parent folder as everywhere, type-ahead jumps
+  to the next station whose name starts with the typed text, Esc lets picked stations go. Tab moves between map and
   board.
+- **Folding:** besides the click on "+n", the FSN view's fold commands work on the map: "Show pruned subfolders"
+  (Ctrl+Shift+L) unfolds the selected stations (without one, the top and "YOU"), "Prune subfolders" (Ctrl+Shift+K)
+  folds the selected unfolded ones again (without one, all). The unfolded stations are forgotten with the anchor.
 - Hover shows the tooltip (name, items, size, newest change) after the usual tooltip delay.
 
 ## Scan
@@ -188,10 +193,10 @@ States beyond the reference image, in the same style:
 
 ## Steps
 
-1. **Frame:** mode and command, scan, layout with main lines, packing and routing, stations, lines, labels, colors,
-   "YOU", camera. The user judges the look on Linux.
-2. **Use:** selection, hover tooltip, double click with the anchor rules and "YOU"'s travel, keys, context menu,
-   middle click, folding with "+n".
+1. **Frame** (done): mode and command, scan, layout with main lines, packing and routing, stations, lines, labels,
+   colors, "YOU", camera. The user judges the look on Linux.
+2. **Use** (done): selection, hover tooltip, double click with the anchor rules and "YOU"'s travel, keys, context
+   menu, middle click, folding with "+n".
 3. **Departures board.**
 4. **States and search:** cut, hidden, links, no access, other file systems, tags, folder colors; fading,
    highlighted routes, next and previous match.

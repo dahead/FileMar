@@ -126,6 +126,9 @@ impl FileList {
     /// Where a context menu opened with the keyboard appears (window coordinates): below the start of the cursor
     /// item, if it is in view.
     pub fn context_anchor(&self) -> Option<gpui::Point<gpui::Pixels>> {
+        if self.is_metro() {
+            return self.metro_context_anchor();
+        }
         let cursor = self.sel.cursor?;
         let row = super::selection::row_of(&self.view, cursor)?;
         let rect = self.layout.item_rect(row).translate(self.origin);

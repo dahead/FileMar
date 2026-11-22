@@ -60,6 +60,17 @@ pub const DRAG_THRESHOLD: f32 = 4.0;
 pub const HIT_SLACK: f32 = 4.0;
 /// Pixels one wheel notch scrolls.
 pub const WHEEL_STEP: f32 = 60.0;
+/// Seconds "YOU" travels along the lines to a new station while the stations glide to their new places (also
+/// when a station unfolds).
+pub const TRAVEL: f32 = 0.25;
+/// The keyboard focus ring: its distance outside a station's circle and its width.
+pub const FOCUS_GAP: f32 = 4.0;
+pub const FOCUS_WIDTH: f32 = 2.0;
+/// The soft halo of the station under the pointer: its radius as a multiple of the station's, and its opacity.
+pub const HOVER_HALO: f32 = 1.9;
+pub const HOVER_ALPHA: f32 = 0.25;
+/// Pixels around a "+n" count that still hit it.
+pub const COUNT_SLACK: f32 = 4.0;
 /// The folder scan: levels below the top station, folders at most, subfolders read per folder.
 pub const SCAN_LEVELS: u8 = 6;
 pub const SCAN_FOLDERS: u32 = 1500;
@@ -97,6 +108,8 @@ pub struct MetroColors {
     pub count: Rgba,
     pub you: Rgba,
     pub you_text: Rgba,
+    /// The fill of a selected station.
+    pub selected: Rgba,
     lines: [Rgba; LINES.len()],
 }
 
@@ -120,6 +133,7 @@ impl MetroColors {
             count: mix(ground, ink, 0.5),
             you: rgb(YOU),
             you_text: rgb(0xFFFFFF),
+            selected: p.accent,
             lines,
         }
     }
