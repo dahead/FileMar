@@ -190,6 +190,8 @@ Each thing to remember is one sentence here, never a Claude memory file and neve
   read-only and hidden as check boxes through core `file_ops::set_attributes` (undoable), and changes the group and
   the owner (Linux, SFTP; the owner needs root through pkexec).
 - The user decided against a global indexed instant search over all drives (like Everything or plocate) for good.
+- The user rejected a saved scan database for the FSN view (commit 48cce9a, reverted) as old-fashioned: filemar scans
+  and searches live, without saved scan or index files.
 - Todo: files that belong together are shown as one stack entry with a count that unfolds into its files, such as the
   same stem with different extensions (`photo.raw`, `photo.jpg`, `photo.xmp`, a video with its subtitles) and
   versions of one name (`report_v1`, `report_final`, `report_final2`, the newest in front).

@@ -68,10 +68,10 @@ pub enum NodeKind {
 
 #[derive(Clone, Copy, Debug)]
 pub struct Node {
-    pub(super) name_start: u32,
-    pub(super) name_len: u32,
+    name_start: u32,
+    name_len: u32,
     /// Length of the lowercase name, which follows the name in [`Tree::names`].
-    pub(super) lower_len: u32,
+    lower_len: u32,
     pub parent: u32,
     pub kind: NodeKind,
     /// Bytes of a file; of a folder, the sum of all files read in it and below (also those not placed).
@@ -106,9 +106,9 @@ pub struct Tree {
     pub nodes: Vec<Node>,
     pub tops: u32,
     /// Every name followed by its lowercase form.
-    pub(super) names: String,
+    names: String,
     /// Original names that are not valid Unicode (rare), by node. `names` holds a lossy copy.
-    pub(super) raw_names: Vec<(u32, OsString)>,
+    raw_names: Vec<(u32, OsString)>,
 }
 
 impl Tree {

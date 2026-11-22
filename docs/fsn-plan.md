@@ -107,13 +107,8 @@ The file type is not shown by color, as in the original.
   takes about 20 ms, building the scene below 1 ms. What lies beyond it stays an unread pedestal. Frame times are
   measured on the user's Linux hardware.
 - Names are stored lowercase once with the scan, so search needs no per-keystroke conversion.
-- As in the original, a scan database: every whole-tree scan is saved in the local data folder (a cache, not roamed:
-  `~/.local/share/filemar/fsn`, `%LOCALAPPDATA%\filemar\fsn`), one binary file per folder and scan limits, the 32
-  most recently scanned kept. A folder entered in the FSN view shows its saved tree at once (loading 8,000 nodes
-  takes about 1 ms), the new scan runs anyway and replaces it, what it added growing and what it removed sinking,
-  and is saved. Picked objects stay picked across the swap. A file of another format version, of other limits or
-  that does not hold together is ignored; a tree with names that are not valid Unicode is not saved. Tags and cut
-  marks are not saved: they come from the tag index and the clipboard.
+- Unlike the original, no scan database: every tree is scanned live each time it is shown, nothing is saved (the user
+  rejected saved scan files as old-fashioned).
 
 ## Navigation
 
@@ -179,7 +174,7 @@ The file type is not shown by color, as in the original.
 5. **Remaining states (done):** tags, cut, hidden, links, no access, more than placed, folder colors, other file
    systems. The scanned subfolders' tags come from the tag index (no attribute is read for them), their cut items
    from the clipboard's cut mark; every mount point counts as another file system, a top folder included.
-6. **Scan database (done).**
+6. **Scan database (rejected):** the user wants every scan live, without saved scan files.
 
 ## Sources
 

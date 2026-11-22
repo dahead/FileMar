@@ -32,7 +32,7 @@ mod shadow;
 mod states;
 mod trail;
 
-pub(super) use scan::{NodeTags, ScanArrival};
+pub(super) use scan::NodeTags;
 
 use super::FileList;
 use super::geom::{Rect, V2, v2};
