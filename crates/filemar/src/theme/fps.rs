@@ -16,9 +16,18 @@ pub const AIM_RANGE: f32 = 8.0;
 pub const BEAM_RANGE: f32 = 48.0;
 /// The crosshair also picks a sprite this close to it (pixels of the world image).
 pub const AIM_SLACK: f32 = 3.0;
-/// Doors show their label up to this distance, files their name up to the second one (cells).
+/// Doors show their label up to this distance, files their name up to the second one, zones' signs up to the third
+/// (cells). Doors up to `DOOR_FAR_RANGE` show their name when they are within `FAR_LABEL_CONE` (a share of the
+/// view's width) of the crosshair.
 pub const DOOR_LABEL_RANGE: f32 = 9.0;
 pub const FILE_LABEL_RANGE: f32 = 3.5;
+pub const SIGN_LABEL_RANGE: f32 = 16.0;
+pub const DOOR_FAR_RANGE: f32 = 32.0;
+pub const FAR_LABEL_CONE: f32 = 0.18;
+/// Doors never get darker than this, so the way on shows from afar.
+pub const DOOR_LIGHT: f32 = 0.75;
+/// The most letters of a wing's guide words.
+pub const GUIDE_MAX: usize = 14;
 /// The area tagger takes every file this close to what the crosshair is on (cells).
 pub const AREA_RADIUS: f32 = 2.5;
 /// Light: full brightness near the player, falling off to `SHADE_MIN` at `LIGHT_RANGE` cells, in `SHADE_LEVELS`
@@ -83,6 +92,8 @@ pub const MAP_MARGIN: f32 = 24.0;
 pub const MAP_TREE_W: f32 = 300.0;
 pub const MAP_ROW: f32 = 22.0;
 pub const VISITED_MAX: usize = 400;
+/// The automap shows the folders' and zones' names when a cell is at least this large (pixels).
+pub const MAP_NAMES_CELL: f32 = 14.0;
 /// The subfolders whose entry counts are read for their doors at most.
 pub const SCAN_FOLDERS: usize = 2000;
 
@@ -96,6 +107,7 @@ pub const HUD_BG: Rgba = rgba(0x16181D, 0.92);
 pub const OUTLINE: Rgba = rgba(0x000000, 0.7);
 pub const EXIT_SIGN: Rgba = rgba(0x2FBF5A, 1.0);
 pub const WING_SIGN: Rgba = rgba(0x5AA0E6, 1.0);
+pub const ZONE_SIGN: Rgba = rgba(0xF2C230, 1.0);
 pub const GAUGE_LOW: Rgba = rgba(0xE0503A, 1.0);
 pub const GAUGE_OK: Rgba = rgba(0x6CCB5F, 1.0);
 pub const GREEN: Rgba = rgba(0x7CFC6A, 1.0);

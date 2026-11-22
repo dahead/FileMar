@@ -1,0 +1,184 @@
+//! How a room is laid out, from the south (where the player comes in) to the north, every part a little deeper, so
+//! going into a folder always goes down:
+//!
+//! - the **landing** at height 0 with the way out (the exit to the parent folder, or back to the hall in a wing) in
+//!   the middle of the south wall and the spawn point in front of it, looking north;
+//! - a step down into the **hall**: an aisle three cells wide runs straight through it, the files stand left and
+//!   right of it on terraces that rise away from the aisle (so the rows behind show over the front ones), sorted
+//!   into zones by kind of file (the largest zone first, each in the view's order), a sign at the aisle where each
+//!   zone begins;
+//! - another step down into the **gallery** with a lower ceiling, whose walls hold the subfolders' doors in the
+//!   view's order from left to right as seen coming in: along the left wall to the far end, across the far wall,
+//!   back along the right wall. More doors make the gallery longer.
+//!
+//! A room without subfolders has no gallery, one without files a short hall.
+
+use super::room::{Door, FLOOR, Opening, Room, Sign, Spot, WALL};
+
+/// One step of the stairs, the hall's and the gallery's floor below the landing, the rise of each terrace.
+const STEP: f32 = 0.25;
+const HALL: f32 = -0.5;
+const GALLERY: f32 = -1.0;
+const TERRACE: f32 = 0.15;
+/// The ceiling over the landing, the stairs and the hall, and over the gallery.
+const CEILING: f32 = 1.3;
+const GALLERY_CEILING: f32 = GALLERY + 1.3;
+/// The most file columns on each side of the aisle.
+const COLUMNS_MAX: i32 = 4;
+/// The fewest rows of the gallery.
+const GALLERY_MIN: i32 = 3;
+/// How high a zone's sign hangs over the floor.
+const SIGN_Z: f32 = 0.85;
+
+impl Room {
+    /// Lays out a room with the way out `out`, the other doors `doors` and the files `files` (item and zone, in the
+    /// view's order). `keep` places the files of an earlier room of the same size on their old spots where they
+    /// are still in their zone (live changes), the others on the zone's free spots.
+    pub fn build(out: Opening, doors: &[Opening], files: &[(u32, u8)], keep: Option<&Room>) -> Room {
+        let order = zone_order(files);
+        let n = files.len() as i32;
+        let k = ((n as f32 / 8.0).sqrt().ceil() as i32).clamp(1, COLUMNS_MAX);
+        let rows = ((n + 2 * k - 1) / (2 * k)).max(1);
+        let w = 4 * k + 5;
+        let cx = w / 2;
+        let north = (w - 3) / 2;
+        let mut g = 0;
+        if !doors.is_empty() {
+            g = GALLERY_MIN;
+            while (north + 2 * ((g + 1) / 2)) < doors.len() as i32 {
+                g += 2;
+            }
+        }
+        let hall_rows = 2 * rows + 1;
+        let hall_top = if g > 0 { g + 2 } else { 1 };
+        let entry_step = hall_top + hall_rows;
+        let landing = entry_step + 1;
+        let h = landing + 3;
+        let mut room = Room {
+            w,
+            h,
+            cells: vec![WALL; (w * h) as usize],
+            floors: vec![0.0; (w * h) as usize],
+            ceilings: vec![CEILING; (w * h) as usize],
+            aisle: cx as f32 + 0.5,
+            ..Default::default()
+        };
+        for y in 1..h - 1 {
+            for x in 1..w - 1 {
+                room.set(x, y, FLOOR);
+                let (floor, ceiling) = if y <= g {
+                    (GALLERY, GALLERY_CEILING)
+                } else if g > 0 && y == g + 1 {
+                    (GALLERY + STEP, CEILING)
+                } else if y < entry_step {
+                    (HALL + TERRACE * ((x - cx).abs() / 2) as f32, CEILING)
+                } else if y == entry_step {
+                    (-STEP, CEILING)
+                } else {
+                    (0.0, CEILING)
+                };
+                room.set_heights(x, y, floor, ceiling);
+            }
+        }
+        room.add_door(Door { x: cx, y: h - 1, nx: 0, ny: -1, z: 0.0, opening: out });
+        for (&(x, y, nx, ny), &opening) in gallery_slots(w, g, doors.len()).iter().zip(doors) {
+            room.add_door(Door { x, y, nx, ny, z: GALLERY, opening });
+        }
+        room.spawn = (cx as f32 + 0.5, (h - 2) as f32 + 0.5, -std::f32::consts::FRAC_PI_2);
+        let slots = file_slots(cx, k, rows, hall_top + hall_rows - 2);
+        room.place_files(&order, &slots, keep.filter(|r| r.w == w && r.h == h));
+        room
+    }
+
+    fn add_door(&mut self, d: Door) {
+        let i = self.doors.len() as u16;
+        self.set(d.x, d.y, i);
+        self.doors.push(d);
+    }
+
+    /// Puts the files (in zone order) on the slots, each zone on its own stretch of them, and a sign where a zone
+    /// begins on each side of the aisle.
+    fn place_files(&mut self, order: &[(u32, u8)], slots: &[(i32, i32)], keep: Option<&Room>) {
+        let mut start = 0;
+        while start < order.len() {
+            let zone = order[start].1;
+            let end = start + order[start..].iter().take_while(|f| f.1 == zone).count();
+            let stretch = &slots[start..end.min(slots.len())];
+            let mut taken = vec![false; stretch.len()];
+            let mut at: Vec<Option<usize>> = vec![None; end - start];
+            if let Some(old) = keep {
+                for (k, &(item, _)) in order[start..end].iter().enumerate() {
+                    let Some(s) = old.spots.iter().find(|s| s.item == item && s.zone == zone) else { continue };
+                    let cell = (s.x.floor() as i32, s.y.floor() as i32);
+                    if let Some(i) = stretch.iter().position(|&p| p == cell).filter(|&i| !taken[i]) {
+                        taken[i] = true;
+                        at[k] = Some(i);
+                    }
+                }
+            }
+            let mut free = (0..stretch.len()).filter(|&i| !taken[i]);
+            let count = (end - start) as u32;
+            let mut side = 0;
+            for (k, &(item, _)) in order[start..end].iter().enumerate() {
+                let Some(i) = at[k].or_else(|| free.next()) else { continue };
+                let (x, y) = stretch[i];
+                self.spots.push(Spot { item, x: x as f32 + 0.5, y: y as f32 + 0.5, zone });
+            }
+            // The signs go where the zone's stretch begins and where it crosses to the other side.
+            for &(x, y) in stretch {
+                let s = (x - self.aisle as i32).signum();
+                if s != side {
+                    side = s;
+                    let sx = self.aisle + s as f32 * 1.0;
+                    let z = self.floor_at(x, y) + SIGN_Z;
+                    self.signs.push(Sign { zone, count, x: sx, y: y as f32 + 0.5, z });
+                }
+            }
+            start = end;
+        }
+    }
+}
+
+/// The files in zone order: the zone with the most files first (ties: the lower zone key), the view's order within.
+fn zone_order(files: &[(u32, u8)]) -> Vec<(u32, u8)> {
+    let mut counts = [0u32; 256];
+    for &(_, z) in files {
+        counts[z as usize] += 1;
+    }
+    let mut order = files.to_vec();
+    order.sort_by_key(|&(_, z)| (std::cmp::Reverse(counts[z as usize]), z));
+    order
+}
+
+/// The file spots: left of the aisle row by row from the south (each row from the aisle outwards), then right of
+/// it; `south` is the row of the southmost files.
+fn file_slots(cx: i32, k: i32, rows: i32, south: i32) -> Vec<(i32, i32)> {
+    let mut out = Vec::with_capacity((2 * k * rows) as usize);
+    for side in [-1, 1] {
+        for r in 0..rows {
+            for j in 0..k {
+                out.push((cx + side * (2 + 2 * j), south - 2 * r));
+            }
+        }
+    }
+    out
+}
+
+/// The gallery's door cells for `n` doors in the order they fill, with the direction into the room: as many as fit
+/// in the middle of the north wall (straight ahead of the aisle); more go along the west wall from the south, the
+/// north wall from the west, the east wall from the north. `g` is the gallery's length (rows 1 to `g`).
+fn gallery_slots(w: i32, g: i32, n: usize) -> Vec<(i32, i32, i32, i32)> {
+    if g == 0 {
+        return Vec::new();
+    }
+    let north = ((w - 3) / 2) as usize;
+    if n <= north {
+        let first = (north - n) / 2;
+        return (first..first + n).map(|k| (2 * (k as i32 + 1), 0, 0, 1)).collect();
+    }
+    let sides: Vec<i32> = (1..=g).rev().step_by(2).collect();
+    let mut out: Vec<(i32, i32, i32, i32)> = sides.iter().map(|&y| (0, y, 1, 0)).collect();
+    out.extend((1..=(w - 3) / 2).map(|k| (2 * k, 0, 0, 1)));
+    out.extend(sides.iter().rev().map(|&y| (w - 1, y, -1, 0)));
+    out
+}

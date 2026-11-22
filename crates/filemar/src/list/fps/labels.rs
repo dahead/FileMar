@@ -1,6 +1,6 @@
 //! The crisp text over the world, at the screen's own resolution: door labels on their lintels (folder name and
-//! entry count, the exit sign with the parent's name, wing signs with the names they hold), names above nearby
-//! files, the crosshair, and the panel of what it is on (name, type, size, date modified, path). A label shows only
+//! entry count, the exit sign with the parent's name, wing signs with the first and last names they hold; far doors
+//! only near the crosshair), the zones' signs at the aisle, names above nearby files, the crosshair, and the panel of what it is on (name, type, size, date modified, path). A label shows only
 //! where no wall stands in front of it; text sits on a plate so it reads on any texture.
 
 use super::super::FileList;
@@ -13,8 +13,22 @@ use crate::theme::fps as tf;
 use filemar_core::fps::room::Opening;
 use filemar_core::fps::settings::{CrosshairColor, CrosshairSize};
 use filemar_core::i18n::t;
-use filemar_core::{tf, tn};
+use filemar_core::{tf, tn, tr_mark};
 use gpui::Rgba;
+
+/// The message id of a zone's name (zones are the file classes' art indices).
+pub(super) fn zone_name(zone: u8) -> &'static str {
+    match zone {
+        0 => tr_mark!("fps.zone_documents"),
+        1 => tr_mark!("fps.zone_code"),
+        2 => tr_mark!("fps.zone_images"),
+        3 => tr_mark!("fps.zone_audio"),
+        4 => tr_mark!("fps.zone_videos"),
+        5 => tr_mark!("fps.zone_archives"),
+        6 => tr_mark!("fps.zone_programs"),
+        _ => tr_mark!("fps.zone_other"),
+    }
+}
 
 /// Text on a plate centered on `at` across, its bottom (`above`) or top edge on it, lines at most `max` wide;
 /// returns the plate.
@@ -70,11 +84,17 @@ impl FileList {
         for (d, door) in self.fps.room.doors.iter().enumerate() {
             let (fx, fy) = (door.x as f32 + 0.5 + door.nx as f32 * 0.5, door.y as f32 + 0.5 + door.ny as f32 * 0.5);
             let Some((sx, depth)) = cam.project(&p, fx, fy) else { continue };
-            if depth > tf::DOOR_LABEL_RANGE || !self.fps_column_clear(sx, depth) {
+            if depth > tf::DOOR_FAR_RANGE || !self.fps_column_clear(sx, depth) {
+                continue;
+            }
+            // Far doors show their name only near the crosshair, so a look along the gallery reads it like a sign.
+            let far = depth > tf::DOOR_LABEL_RANGE;
+            let cone = self.fps.canvas.w as f32 * tf::FAR_LABEL_CONE;
+            if far && (sx - self.fps.canvas.w as f32 / 2.0).abs() > cone {
                 continue;
             }
             let height = self.fps.doors.get(d).map_or(tf::DOOR_MAX, |l| l.height);
-            let at = self.fps_to_window(sx, cam.y_at(height + 0.03, depth));
+            let at = self.fps_to_window(sx, cam.y_at(door.z + height + 0.03, depth));
             let size = if depth < 2.5 {
                 Size::Map
             } else if depth < 5.0 {
@@ -91,8 +111,9 @@ impl FileList {
                 }
                 Opening::Back => (t("fps.back_to_hall").to_owned(), tf::WING_SIGN),
                 Opening::Wing(w) => {
-                    buf.push_str(&self.fps_wing_range(w));
-                    (tf!("fps.wing", w), tf::WING_SIGN)
+                    let n = self.fps.plan.wings[w as usize].range.len();
+                    buf.push_str(&tn!("common.items", n, n));
+                    (self.fps_wing_range(w), tf::WING_SIGN)
                 }
                 Opening::Folder(i) => {
                     match self.fps_count(i) {
@@ -110,6 +131,16 @@ impl FileList {
             }
             plate(pt, at, &lines, fill, true, tf::LABEL_MAX);
         }
+        for sign in &self.fps.room.signs {
+            let Some((sx, depth)) = cam.project(&p, sign.x, sign.y) else { continue };
+            if depth > tf::SIGN_LABEL_RANGE || !self.fps_column_clear(sx, depth) {
+                continue;
+            }
+            let label = tf!("fps.zone_sign", t(zone_name(sign.zone)), sign.count);
+            let at = self.fps_to_window(sx, cam.y_at(sign.z, depth));
+            let size = if depth < 4.0 { Size::Body } else { Size::Small };
+            plate(pt, at, &[(label.as_str(), size, tf::ZONE_SIGN)], fill, true, tf::LABEL_MAX);
+        }
         for s in &self.fps.sprites {
             if s.item == u32::MAX || s.depth <= 0.0 || s.depth > tf::FILE_LABEL_RANGE {
                 continue;
@@ -119,7 +150,7 @@ impl FileList {
                 continue;
             }
             let lift = if s.look & super::render::TAGGED != 0 { 0.32 } else { 0.06 };
-            let at = self.fps_to_window(sx, cam.y_at(s.scale + lift, depth));
+            let at = self.fps_to_window(sx, cam.y_at(s.z + s.scale + lift, depth));
             let name = self.display_name(s.item as usize);
             plate(pt, at, &[(name, Size::Small, text)], fill, true, tf::LABEL_MAX);
         }
@@ -201,7 +232,7 @@ impl FileList {
                 Opening::Back => (t("fps.back_to_hall").to_owned(), String::new(), String::new()),
                 Opening::Wing(w) => {
                     let n = self.fps.plan.wings[w as usize].range.len();
-                    (tf!("fps.wing", w), tn!("common.items", n, n), self.fps_wing_range(w))
+                    (self.fps_wing_range(w), tn!("common.items", n, n), String::new())
                 }
                 Opening::Folder(_) => return,
             },

@@ -1985,10 +1985,37 @@ msgstr ""
 msgid "fps.white"
 msgstr ""
 
-msgid "fps.wing"
+msgid "fps.wing_range"
 msgstr ""
 
 msgid "fps.yellow"
+msgstr ""
+
+msgid "fps.zone_archives"
+msgstr ""
+
+msgid "fps.zone_audio"
+msgstr ""
+
+msgid "fps.zone_code"
+msgstr ""
+
+msgid "fps.zone_documents"
+msgstr ""
+
+msgid "fps.zone_images"
+msgstr ""
+
+msgid "fps.zone_other"
+msgstr ""
+
+msgid "fps.zone_programs"
+msgstr ""
+
+msgid "fps.zone_sign"
+msgstr ""
+
+msgid "fps.zone_videos"
 msgstr ""
 
 msgid "jobs.done"

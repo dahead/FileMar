@@ -20,6 +20,7 @@ use std::sync::Arc;
 struct Ghost {
     x: f32,
     y: f32,
+    z: f32,
     art: u8,
     scale: f32,
     start: f64,
@@ -59,7 +60,8 @@ impl FileList {
             let Some(s) = self.fps.room.spot_of(i).map(|s| self.fps.room.spots[s]) else { continue };
             let art = super::art::class_index(self.fps_class(i)) as u8;
             let scale = self.fps.sprites.iter().find(|d| d.item == i).map_or(tf::SPRITE_MIN, |d| d.scale);
-            self.fps.live.ghosts.push(Ghost { x: s.x, y: s.y, art, scale, start: now });
+            let z = self.fps.room.ground(s.x, s.y);
+            self.fps.live.ghosts.push(Ghost { x: s.x, y: s.y, z, art, scale, start: now });
         }
         for &i in &applied.added {
             self.fps.live.spawned.push((hash_name(self.listing.os_name(i as usize)), now));
@@ -91,6 +93,7 @@ impl FileList {
             sprites.push(SpriteDraw {
                 x: g.x,
                 y: g.y,
+                z: g.z,
                 art: g.art,
                 scale: g.scale,
                 look: super::render::OLD,

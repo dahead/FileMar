@@ -1,14 +1,17 @@
 //! The first-person view of the list (`ViewMode::Fps`, rooms in core `fps`): the tab's folder is a room the player
-//! walks through in the style of the early 2.5D shooters. Subfolders are doors with their name and entry count (a
-//! larger folder has a taller door), the parent folder the exit right behind the spawn point, files stand on the
-//! floor as sprites of their class, as tall as the logarithm of their size, glowing when changed today and worn
-//! when untouched for years; a folder larger than one room is split into wings. The items are the list's own, so the
-//! folder and the selection are the same as in every other view, and the window's commands work on them.
+//! walks through in the style of the early 2.5D shooters. The player comes in on a landing, steps down into a hall
+//! where the files stand on terraces left and right of an aisle, sorted into zones by kind with a sign each, and
+//! further down into a gallery of doors to the subfolders (with their name and entry count, a larger folder has a
+//! taller door), so every folder lies deeper than its parent; the exit to the parent is right behind the spawn
+//! point. Files are sprites of their class, as tall as the logarithm of their size, glowing when changed today and
+//! worn when untouched for years; a folder larger than one room is split into wings. The items are the list's own,
+//! so the folder and the selection are the same as in every other view, and the window's commands work on them.
 //!
-//! [`paint`] draws a frame ([`render`] the world into a small image with [`art`], [`labels`] the crisp names and
-//! the aimed item's panel on top, [`hud`] the status bar, the inventory and messages), [`input`] and [`keys`] turn
-//! mouse and keys into [`act`]ions (use, tag, pick up, walk out) and [`weapons`] (what the left button does), [`panels`] are the find, teleport and inventory
-//! lists, [`automap`] the map, [`live`] the watcher's changes and the doors' entry counts.
+//! [`paint`] draws a frame ([`render`] and [`world`] the world into a small image with [`art`] and [`pixels`],
+//! [`labels`] the crisp names and the aimed item's panel on top, [`hud`] the status bar, the inventory and
+//! messages), [`input`] and [`keys`] turn mouse and keys into [`act`]ions (use, tag, pick up, walk out) and
+//! [`weapons`] (what the left button does), [`panels`] are the find, teleport and inventory lists, [`automap`] the
+//! map, [`live`] the watcher's changes and the doors' entry counts.
 
 mod act;
 mod art;
@@ -20,13 +23,16 @@ mod labels;
 mod live;
 mod paint;
 mod panels;
+mod pixels;
 mod render;
 mod weapons;
+mod world;
 
 use super::FileList;
 use super::geom::Rect;
 use art::DoorKind;
-use filemar_core::fps::room::{self, Opening, Plan, Room};
+use filemar_core::fps::plan::{self, Plan};
+use filemar_core::fps::room::{Opening, Room};
 use filemar_core::fps::walk::{Glide, Player};
 use filemar_core::fps::weapon::Weapon;
 use filemar_core::scape::class::FileClass;
@@ -141,7 +147,7 @@ impl FileList {
         }
         let new_folder = self.fps.folder != self.folder;
         let same_wing = self.fps.built.is_some_and(|b| b.3 == self.fps.wing) && !new_folder;
-        self.fps.plan = room::plan(self.view.len());
+        self.fps.plan = plan::plan(self.view.len());
         if new_folder {
             self.fps.folder = self.folder.clone();
             self.fps_visit();
@@ -163,10 +169,13 @@ impl FileList {
             Some((_, door)) => {
                 let d = r.doors[door];
                 let (x, y) = d.front(0.7);
-                self.fps.player = Player::at(x, y, d.facing() + std::f32::consts::PI);
+                self.fps.player = Player::at(r, x, y, d.facing() + std::f32::consts::PI);
             }
-            None if new_folder || !same_wing => self.fps.player = Player::at(r.spawn.0, r.spawn.1, r.spawn.2),
-            None => self.fps.player.keep_inside(r),
+            None if new_folder || !same_wing => self.fps.player = Player::at(r, r.spawn.0, r.spawn.1, r.spawn.2),
+            None => {
+                self.fps.player.keep_inside(r);
+                self.fps.player.settle(r, 0.0);
+            }
         }
     }
 
@@ -188,7 +197,7 @@ impl FileList {
     }
 
     /// The doors of a wing besides its way out: its own wings, or its folders.
-    fn fps_door_openings(&self, w: &room::Wing) -> Vec<Opening> {
+    fn fps_door_openings(&self, w: &plan::Wing) -> Vec<Opening> {
         if !w.children.is_empty() {
             return w.children.iter().map(|&c| Opening::Wing(c)).collect();
         }
@@ -200,15 +209,17 @@ impl FileList {
         let w = self.fps.plan.wings[self.fps.wing as usize].clone();
         let out = if self.fps.wing == 0 { Opening::Exit } else { Opening::Back };
         let doors = self.fps_door_openings(&w);
-        let files: Vec<u32> = if w.children.is_empty() {
-            self.view[w.range.clone()].iter().copied().filter(|&i| !self.listing.item(i as usize).is_dir()).collect()
+        let files: Vec<(u32, u8)> = if w.children.is_empty() {
+            let range = self.view[w.range.clone()].iter().copied();
+            let files = range.filter(|&i| !self.listing.item(i as usize).is_dir());
+            files.map(|i| (i, art::class_index(self.fps_class(i)) as u8)).collect()
         } else {
             Vec::new()
         };
         self.fps.room = Room::build(out, &doors, &files, keep);
         let mut counts = [0usize; 8];
-        for &i in &files {
-            counts[art::class_index(self.fps_class(i))] += 1;
+        for &(_, zone) in &files {
+            counts[zone as usize] += 1;
         }
         let top = FileClass::ALL.into_iter().max_by_key(|&c| counts[art::class_index(c)]);
         let this_pc = filemar_core::virtual_folder::is_this_pc(&self.folder);
@@ -260,15 +271,19 @@ impl FileList {
         }
     }
 
-    /// "first … last": the names a wing holds.
+    /// "first – last": the names a wing holds, each cut to as few letters as tell it apart from the neighboring
+    /// wings (like a dictionary's guide words).
     fn fps_wing_range(&self, wing: u16) -> String {
         let r = self.fps.plan.wings[wing as usize].range.clone();
         if r.is_empty() {
             return String::new();
         }
-        let first = self.display_name(self.view[r.start] as usize);
-        let last = self.display_name(self.view[r.end - 1] as usize);
-        format!("{first} … {last}")
+        let name = |pos: usize| self.display_name(self.view[pos] as usize);
+        let before = (r.start > 0).then(|| name(r.start - 1));
+        let after = (r.end < self.view.len()).then(|| name(r.end));
+        let first = plan::guide_word(name(r.start), before, crate::theme::fps::GUIDE_MAX);
+        let last = plan::guide_word(name(r.end - 1), after, crate::theme::fps::GUIDE_MAX);
+        filemar_core::tf!("fps.wing_range", first, last)
     }
 
     /// Shows a short message above the status bar; one frame after its time takes it away again.
@@ -295,10 +310,11 @@ impl FileList {
         self.fps.glide = None;
         let r = &self.fps.room;
         if let Some(s) = r.spot_of(item).map(|s| r.spots[s]) {
-            self.fps.player = Player::at(s.x, s.y + 1.4, -std::f32::consts::FRAC_PI_2);
+            let (x, y, angle) = r.view_of(&s);
+            self.fps.player = Player::at(r, x, y, angle);
         } else if let Some(d) = r.door_of(Opening::Folder(item)).map(|d| r.doors[d]) {
             let (x, y) = d.front(1.3);
-            self.fps.player = Player::at(x, y, d.facing());
+            self.fps.player = Player::at(r, x, y, d.facing());
         }
         self.sel.cursor = Some(item);
     }

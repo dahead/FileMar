@@ -132,7 +132,7 @@ impl FileList {
         }
         if self.fps.plan.wings.len() > 1 && self.fps.wing > 0 {
             x += pt.text(v2(x, y), Align::Left, sep, Size::Body, tf::PLATE_DIM);
-            pt.text(v2(x, y), Align::Left, &tf!("fps.wing", self.fps.wing), Size::Body, tf::WING_SIGN);
+            pt.text(v2(x, y), Align::Left, &self.fps_wing_range(self.fps.wing), Size::Body, tf::WING_SIGN);
         }
     }
 

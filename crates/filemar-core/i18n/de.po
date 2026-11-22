@@ -1985,11 +1985,38 @@ msgstr "{}: {}"
 msgid "fps.white"
 msgstr "Weiß"
 
-msgid "fps.wing"
-msgstr "Flügel {}"
+msgid "fps.wing_range"
+msgstr "{} – {}"
 
 msgid "fps.yellow"
 msgstr "Gelb"
+
+msgid "fps.zone_archives"
+msgstr "Archive"
+
+msgid "fps.zone_audio"
+msgstr "Audio"
+
+msgid "fps.zone_code"
+msgstr "Code"
+
+msgid "fps.zone_documents"
+msgstr "Dokumente"
+
+msgid "fps.zone_images"
+msgstr "Bilder"
+
+msgid "fps.zone_other"
+msgstr "Sonstige Dateien"
+
+msgid "fps.zone_programs"
+msgstr "Programme"
+
+msgid "fps.zone_sign"
+msgstr "{} · {}"
+
+msgid "fps.zone_videos"
+msgstr "Videos"
 
 msgid "jobs.done"
 msgstr "Fertig"

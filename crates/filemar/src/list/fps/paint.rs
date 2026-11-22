@@ -135,6 +135,7 @@ impl FileList {
             let p = &mut self.fps.player;
             let d = ((x - p.x).powi(2) + (y - p.y).powi(2)).sqrt();
             (p.x, p.y, p.angle, p.walked) = (x, y, angle, p.walked + d);
+            p.settle(&self.fps.room, dt);
             if done && let Some((_, then)) = self.fps.glide.take() {
                 self.fps_then(then, cx);
             }
@@ -145,7 +146,8 @@ impl FileList {
         let forward = held(Action::Forward) - held(Action::Back);
         let right = held(Action::StrafeRight) - held(Action::StrafeLeft);
         let turn = held(Action::TurnRight) - held(Action::TurnLeft);
-        if forward == 0.0 && right == 0.0 && turn == 0.0 {
+        let ground = self.fps.room.ground(self.fps.player.x, self.fps.player.y);
+        if forward == 0.0 && right == 0.0 && turn == 0.0 && self.fps.player.z == ground {
             self.fps.last = None;
             return false;
         }
@@ -154,6 +156,7 @@ impl FileList {
         let room = &self.fps.room;
         self.fps.player.walk(room, forward * speed * norm, right * speed * norm);
         self.fps.player.turn(turn * tf::TURN_SPEED * dt);
+        self.fps.player.settle(room, dt);
         self.fps.last = Some(now);
         true
     }
@@ -208,6 +211,7 @@ impl FileList {
             sprites.push(SpriteDraw {
                 x: s.x,
                 y: s.y,
+                z: self.fps.room.ground(s.x, s.y),
                 art: super::art::class_index(self.fps_class(s.item)) as u8,
                 scale: sprite_scale(it.size) * grow,
                 look,

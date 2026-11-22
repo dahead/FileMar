@@ -1,22 +1,22 @@
-//! The world drawn into a small image on the CPU, one ray per column like the games of the time: ceiling and floor
-//! row by row, the walls and doors column by column (a door's opening as high as its folder is large, the wall
-//! above it as lintel), then the file sprites from far to near behind the walls' depth, the tag markers and the
-//! held weapon with its flash and the beam. Light falls off with distance in a few steps. What the crosshair is on comes out of the
-//! same pass. Nothing here allocates once the buffers have their size.
+//! The world drawn into a small image on the CPU, one ray per column like the games of the time: [`super::world`]
+//! draws the floors, steps, ceilings, walls and doors, then come the file sprites from far to near behind what is
+//! nearer (a depth per pixel), the tag markers and the held weapon with its flash and the beam. Light falls off with
+//! distance in a few steps. What the crosshair is on comes out of the same pass. Nothing here allocates once the
+//! buffers have their size.
 
 use super::art::{self, ACCENT_KEY, Art, DoorKind, Tex};
 use crate::theme::fps as tf;
-use filemar_core::fps::ray::{self, Side};
-use filemar_core::fps::room::{Cell, Room};
+use filemar_core::fps::room::Room;
 use filemar_core::fps::walk::Player;
 
-/// The image and the depth of every column's wall.
+/// The image, the depth of every column's wall and the depth of every pixel.
 #[derive(Default)]
 pub(super) struct Canvas {
     pub w: usize,
     pub h: usize,
     pub px: Vec<u32>,
     pub z: Vec<f32>,
+    pub zb: Vec<f32>,
 }
 
 impl Canvas {
@@ -25,6 +25,7 @@ impl Canvas {
             (self.w, self.h) = (w, h);
             self.px = vec![0; w * h];
             self.z = vec![0.0; w];
+            self.zb = vec![0.0; w * h];
         }
     }
 
@@ -60,6 +61,8 @@ pub(super) const OLD: u8 = 16;
 pub(super) struct SpriteDraw {
     pub x: f32,
     pub y: f32,
+    /// The floor it stands on.
+    pub z: f32,
     pub art: u8,
     /// Height (fraction of a wall).
     pub scale: f32,
@@ -106,6 +109,8 @@ pub(super) struct Camera {
     pub focal: f32,
     pub horizon: f32,
     pub w: f32,
+    /// The eye's height.
+    pub eye: f32,
 }
 
 impl Camera {
@@ -115,7 +120,7 @@ impl Camera {
         let w = w as f32;
         let focal = (w / 2.0) / k;
         let horizon = h as f32 / 2.0 + p.pitch * h as f32 / 2.0 + bob * h as f32;
-        Camera { dir, plane: (-dir.1 * k, dir.0 * k), focal, horizon, w }
+        Camera { dir, plane: (-dir.1 * k, dir.0 * k), focal, horizon, w, eye: p.eye() }
     }
 
     /// Screen x and depth of world point `(x, y)` seen from `p` (`None`: behind).
@@ -128,14 +133,14 @@ impl Camera {
         (depth > 0.05).then(|| (self.w / 2.0 * (1.0 + tx / depth), depth))
     }
 
-    /// Screen y of height `z` (0 floor, 1 ceiling) at `depth`.
+    /// Screen y of height `z` at `depth`.
     pub fn y_at(&self, z: f32, depth: f32) -> f32 {
-        self.horizon + (0.5 - z) * self.focal / depth
+        self.horizon + (self.eye - z) * self.focal / depth
     }
 }
 
 #[inline]
-fn light(dist: f32) -> f32 {
+pub(super) fn light(dist: f32) -> f32 {
     let f = (1.0 - dist / tf::LIGHT_RANGE).max(tf::SHADE_MIN);
     (f * tf::SHADE_LEVELS).ceil() / tf::SHADE_LEVELS
 }
@@ -144,8 +149,7 @@ fn light(dist: f32) -> f32 {
 pub(super) fn render(c: &mut Canvas, s: &Scene, sprites: &mut [SpriteDraw]) -> Option<Aim> {
     let a = art::art();
     let cam = Camera::new(&s.player, s.fov, c.w, c.h, s.bob);
-    flats(c, s, &cam, a);
-    let mut aim = walls(c, s, &cam, a);
+    let mut aim = super::world::world(c, s, &cam, a);
     for sp in sprites.iter_mut() {
         sp.depth = cam.project(&s.player, sp.x, sp.y).map_or(-1.0, |p| p.1);
     }
@@ -161,101 +165,6 @@ pub(super) fn render(c: &mut Canvas, s: &Scene, sprites: &mut [SpriteDraw]) -> O
     aim
 }
 
-/// Ceiling and floor, one row at a time.
-fn flats(c: &mut Canvas, s: &Scene, cam: &Camera, a: &Art) {
-    let (p, (dx, dy), (qx, qy)) = (&s.player, cam.dir, cam.plane);
-    let (floor, ceiling) = (&a.floors[s.theme], &a.ceilings[s.theme]);
-    let (r0x, r0y, r1x, r1y) = (dx - qx, dy - qy, dx + qx, dy + qy);
-    let w = c.w;
-    for y in 0..c.h {
-        let row = y as f32 + 0.5 - cam.horizon;
-        let (tex, off) = if row > 0.0 { (floor, row) } else { (ceiling, -row) };
-        let dist = 0.5 * cam.focal / off.max(0.5);
-        let f = (light(dist) * 256.0) as u32;
-        // Texture coordinates in 16.16 fixed point; the texture side is a power of two, so wrapping is a mask.
-        let unit = (art::TEX as f32) * 65536.0;
-        let (sx, sy) = ((dist * (r1x - r0x) / w as f32 * unit) as i64, (dist * (r1y - r0y) / w as f32 * unit) as i64);
-        let (mut fx, mut fy) = (((p.x + dist * r0x) * unit) as i64, ((p.y + dist * r0y) * unit) as i64);
-        let mask = art::TEX as i64 - 1;
-        let line = &mut c.px[y * w..(y + 1) * w];
-        for px in line.iter_mut() {
-            let (tx, ty) = ((fx >> 16) & mask, (fy >> 16) & mask);
-            *px = art::shade(tex.px[(ty * art::TEX as i64 + tx) as usize], f);
-            fx += sx;
-            fy += sy;
-        }
-    }
-}
-
-/// The walls and doors; returns the door under the crosshair.
-fn walls(c: &mut Canvas, s: &Scene, cam: &Camera, a: &Art) -> Option<Aim> {
-    let (p, (dx, dy), (qx, qy)) = (&s.player, cam.dir, cam.plane);
-    let (w, h) = (c.w, c.h);
-    let wall = &a.walls[s.theme];
-    let mut aim = None;
-    for x in 0..w {
-        let k = 2.0 * (x as f32 + 0.5) / w as f32 - 1.0;
-        let hit = ray::cast(s.room, p.x, p.y, dx + qx * k, dy + qy * k, 64.0);
-        c.z[x] = hit.dist;
-        let top = cam.y_at(1.0, hit.dist);
-        let bottom = cam.y_at(0.0, hit.dist);
-        let mut f = light(hit.dist);
-        if hit.side == Side::Y {
-            f *= tf::SIDE_SHADE;
-        }
-        let door = match hit.cell {
-            Cell::Door(d) => s.doors.get(d as usize).map(|l| (d, *l)),
-            _ => None,
-        };
-        if x == w / 2
-            && let Some((d, _)) = door
-            && hit.dist <= s.reach
-        {
-            aim = Some(Aim::Door(d));
-        }
-        let (y0, y1) = (top.max(0.0) as usize, (bottom.ceil().max(0.0) as usize).min(h));
-        let span = (bottom - top).max(1e-3);
-        let fi = (f * 256.0) as u32;
-        let tx = ((hit.u * art::TEX as f32) as usize).min(art::TEX - 1);
-        for y in y0..y1 {
-            let v = ((y as f32 + 0.5 - top) / span).clamp(0.0, 0.999);
-            let color = match door {
-                Some((_, look)) => door_texel(a, wall, look, (hit.u, v), f, s.accent),
-                None => art::shade(wall.px[(v * art::TEX as f32) as usize * art::TEX + tx], fi),
-            };
-            c.px[y * w + x] = color;
-        }
-    }
-    aim
-}
-
-/// A door's pixel at `(u, v)` of its wall cell: the lintel above the opening is wall.
-fn door_texel(a: &Art, wall: &Tex, look: DoorLook, (u, v): (f32, f32), f: f32, accent: u32) -> u32 {
-    let lintel = 1.0 - look.height;
-    if v < lintel || look.kind == DoorKind::Secret {
-        let c = wall.at(u, v);
-        // A secret door shows only faint seams.
-        let seam = look.kind == DoorKind::Secret && v >= lintel && (u < 0.06 || u > 0.94 || (v - lintel) < 0.02);
-        return art::scale(c, if seam { f * 0.7 } else { f });
-    }
-    let dv = (v - lintel) / look.height;
-    let tex = match look.kind {
-        DoorKind::Folder | DoorKind::Secret => &a.door,
-        DoorKind::Exit => &a.exit,
-        DoorKind::Wing | DoorKind::Back => &a.arch,
-        DoorKind::Portal => &a.portal,
-        DoorKind::Elevator => &a.elevator,
-    };
-    let mut c = tex.at(u, dv);
-    if look.kind == DoorKind::Wing && (u < 0.07 || u > 0.93 || dv < 0.06) {
-        c = 0xFF5AA0E6;
-    }
-    let lit = if look.aimed { 1.25 } else { 1.0 };
-    let c = art::scale(c, f * lit);
-    // A tagged door gets a bright frame, so the selection reads from afar.
-    if look.tagged && (u < 0.12 || u > 0.88 || dv < 0.08) { accent } else { c }
-}
-
 /// Draws one sprite; returns whether it lies under the crosshair (in front of what was found so far).
 fn draw_sprite(c: &mut Canvas, cam: &Camera, s: &Scene, a: &Art, sp: &SpriteDraw) -> bool {
     if sp.depth <= 0.05 || sp.alpha <= 0.0 {
@@ -264,19 +173,16 @@ fn draw_sprite(c: &mut Canvas, cam: &Camera, s: &Scene, a: &Art, sp: &SpriteDraw
     let Some((sx, depth)) = cam.project(&s.player, sp.x, sp.y) else { return false };
     let size = cam.focal / depth * sp.scale;
     let (w, h) = (c.w as i32, c.h as i32);
-    let bottom = cam.y_at(0.0, depth);
+    let bottom = cam.y_at(sp.z, depth);
     let (left, top) = (sx - size / 2.0, bottom - size);
     let tex = &a.sprites[sp.art as usize];
     let f = if sp.look & RECENT != 0 { 1.0 } else { light(depth) };
     let (x0, x1) = ((left.floor() as i32).max(0), ((left + size).ceil() as i32).min(w));
     let (y0, y1) = ((top.floor() as i32).max(0), (bottom.ceil() as i32).min(h));
     for x in x0..x1 {
-        if depth >= c.z[x as usize] {
-            continue;
-        }
         let u = ((x as f32 + 0.5 - left) / size).clamp(0.0, 0.999);
         for y in y0..y1 {
-            if sp.look & HIDDEN != 0 && (x + y) % 2 == 0 {
+            if depth >= c.zb[(y * w + x) as usize] || (sp.look & HIDDEN != 0 && (x + y) % 2 == 0) {
                 continue;
             }
             if sp.alpha < 1.0 && bayer(x, y) >= sp.alpha {
@@ -332,13 +238,10 @@ fn draw_flat(c: &mut Canvas, tex: &Tex, left: f32, top: f32, size: f32, depth: f
     let (x0, x1) = ((left.floor() as i32).max(0), ((left + size).ceil() as i32).min(w));
     let (y0, y1) = ((top.floor() as i32).max(0), ((top + size).ceil() as i32).min(h));
     for x in x0..x1 {
-        if depth >= c.z[x as usize] {
-            continue;
-        }
         let u = ((x as f32 + 0.5 - left) / size).clamp(0.0, 0.999);
         for y in y0..y1 {
             let t = tex.at(u, ((y as f32 + 0.5 - top) / size).clamp(0.0, 0.999));
-            if t >> 24 != 0 {
+            if t >> 24 != 0 && depth < c.zb[(y * w + x) as usize] {
                 c.px[(y * w + x) as usize] = if t == ACCENT_KEY { accent } else { t };
             }
         }

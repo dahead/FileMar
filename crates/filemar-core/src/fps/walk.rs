@@ -1,5 +1,6 @@
-//! The player: position, heading and vertical look, moved with collision against walls and doors (sliding along
-//! them like the classic games), and the glide that walks the player somewhere by itself (out of the room).
+//! The player: position, height, heading and vertical look, moved with collision against walls, doors and ledges
+//! too high to step up (sliding along them like the classic games); the feet follow the floor, climbing a step or
+//! dropping down a ledge smoothly. The glide walks the player somewhere by itself (out of the room).
 
 use super::room::Room;
 use std::f32::consts::{PI, TAU};
@@ -8,11 +9,20 @@ use std::f32::consts::{PI, TAU};
 const RADIUS: f32 = 0.24;
 /// How far up or down the view can look (fraction of half the screen height).
 pub const PITCH_MAX: f32 = 0.6;
+/// The eye over the feet (wall heights).
+pub const EYE: f32 = 0.5;
+/// The highest step the player climbs, and the least room between floor and ceiling to walk through.
+const STEP_UP: f32 = 0.3;
+const HEADROOM: f32 = 0.7;
+/// How fast the feet follow the floor (per second; higher is quicker).
+const SETTLE: f32 = 14.0;
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Player {
     pub x: f32,
     pub y: f32,
+    /// The height of the feet.
+    pub z: f32,
     /// Heading in radians: 0 east, increasing clockwise (towards south).
     pub angle: f32,
     /// Vertical look, -[`PITCH_MAX`]..[`PITCH_MAX`] (positive: up).
@@ -22,8 +32,24 @@ pub struct Player {
 }
 
 impl Player {
-    pub fn at(x: f32, y: f32, angle: f32) -> Self {
-        Player { x, y, angle, ..Default::default() }
+    /// A player standing on the floor of `room` at `(x, y)`.
+    pub fn at(room: &Room, x: f32, y: f32, angle: f32) -> Self {
+        Player { x, y, z: room.ground(x, y), angle, ..Default::default() }
+    }
+
+    /// The height of the eye.
+    pub fn eye(&self) -> f32 {
+        self.z + EYE
+    }
+
+    /// Lets the feet follow the floor for `dt` seconds (all at once when `dt` is 0).
+    pub fn settle(&mut self, room: &Room, dt: f32) {
+        let ground = room.ground(self.x, self.y);
+        let k = if dt <= 0.0 { 1.0 } else { 1.0 - (-SETTLE * dt).exp() };
+        self.z += (ground - self.z) * k;
+        if (ground - self.z).abs() < 0.002 {
+            self.z = ground;
+        }
     }
 
     pub fn dir(&self) -> (f32, f32) {
@@ -44,11 +70,11 @@ impl Player {
         let (mx, my) = (dx * forward - dy * right, dy * forward + dx * right);
         let (x0, y0) = (self.x, self.y);
         let nx = self.x + mx;
-        if !blocked(room, nx, self.y) {
+        if !blocked(room, nx, self.y, self.z) {
             self.x = nx;
         }
         let ny = self.y + my;
-        if !blocked(room, self.x, ny) {
+        if !blocked(room, self.x, ny, self.z) {
             self.y = ny;
         }
         self.walked += ((self.x - x0).powi(2) + (self.y - y0).powi(2)).sqrt();
@@ -66,11 +92,17 @@ impl Player {
     }
 }
 
-/// Whether a player standing at `(x, y)` would overlap a solid cell.
-fn blocked(room: &Room, x: f32, y: f32) -> bool {
+/// Whether a player with the feet at `z` standing at `(x, y)` would overlap a solid cell, a floor too high to step
+/// up to or a ceiling too low.
+fn blocked(room: &Room, x: f32, y: f32, z: f32) -> bool {
     let (x0, x1) = ((x - RADIUS).floor() as i32, (x + RADIUS).floor() as i32);
     let (y0, y1) = ((y - RADIUS).floor() as i32, (y + RADIUS).floor() as i32);
-    (y0..=y1).any(|cy| (x0..=x1).any(|cx| room.solid(cx, cy)))
+    (y0..=y1).any(|cy| {
+        (x0..=x1).any(|cx| {
+            let floor = room.floor_at(cx, cy);
+            room.solid(cx, cy) || floor > z + STEP_UP || room.ceiling_at(cx, cy) - floor.max(z) < HEADROOM
+        })
+    })
 }
 
 /// The shortest signed turn from angle `a` to angle `b`.

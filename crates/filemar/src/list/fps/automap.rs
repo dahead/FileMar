@@ -1,20 +1,38 @@
-//! The automap: the room from above (walls, the doors in their kinds' colors, the files as dots, tagged ones in the
-//! accent, the player as an arrow) and beside it the folders walked through as a tree, the shown one marked. A
-//! click on a door walks through it, a click on a folder of the tree travels there.
+//! The automap: the room from above (walls, the floor lighter where it lies higher, the doors in their kinds' colors
+//! with their folders' names, the files as dots in their kind's color, tagged ones in the accent with a ring, the
+//! zones' names, the player as an arrow with the field of view) and beside it the folders walked through as a tree,
+//! the shown one marked. A click on a door walks through it, a click on a folder of the tree travels there.
 
 use super::super::FileList;
 use super::super::geom::{Rect, V2, v2};
 use super::super::text::{Align, Painter, Size};
 use super::art::DoorKind;
 use super::{Overlay, Target};
+use crate::shared::Shared;
 use crate::theme::fps as tf;
-use filemar_core::fps::room::Cell;
+use filemar_core::fps::room::{Cell, Opening};
 use filemar_core::i18n::t;
 use gpui::Rgba;
 
 const WALL: Rgba = Rgba { r: 0.55, g: 0.57, b: 0.6, a: 1.0 };
-const FLOOR: Rgba = Rgba { r: 0.12, g: 0.13, b: 0.15, a: 1.0 };
-const FILE: Rgba = Rgba { r: 0.85, g: 0.86, b: 0.88, a: 1.0 };
+/// The floor at the gallery's depth and at the landing's height.
+const FLOOR_LOW: Rgba = Rgba { r: 0.08, g: 0.09, b: 0.1, a: 1.0 };
+const FLOOR_HIGH: Rgba = Rgba { r: 0.24, g: 0.25, b: 0.28, a: 1.0 };
+
+/// The dot color of a file of zone `zone` (the file classes' art indices).
+fn zone_color(zone: u8) -> Rgba {
+    let c = |r: f32, g: f32, b: f32| Rgba { r, g, b, a: 1.0 };
+    match zone {
+        0 => c(0.9, 0.9, 0.86),
+        1 => c(0.4, 0.75, 1.0),
+        2 => c(0.45, 0.85, 0.45),
+        3 => c(0.75, 0.55, 0.95),
+        4 => c(0.3, 0.85, 0.9),
+        5 => c(0.9, 0.6, 0.3),
+        6 => c(0.95, 0.45, 0.4),
+        _ => c(0.6, 0.62, 0.66),
+    }
+}
 
 fn door_color(kind: DoorKind) -> Rgba {
     let c = |r: f32, g: f32, b: f32| Rgba { r, g, b, a: 1.0 };
@@ -44,14 +62,16 @@ impl FileList {
         pt.rect(self.fps.area, 0.0, Rgba { a: 0.85, ..tf::PLATE_SOLID });
         let (plan, cell) = self.fps_map_geometry();
         let r = &self.fps.room;
-        pt.rect(plan, 0.0, FLOOR);
         let at = |x: f32, y: f32| v2(plan.left() + x * cell, plan.top() + y * cell);
         let mut rows = Vec::new();
         for y in 0..r.h {
             for x in 0..r.w {
                 let sq = Rect::from_min_size(at(x as f32, y as f32), v2(cell, cell));
                 match r.cell(x, y) {
-                    Cell::Floor => {}
+                    Cell::Floor => {
+                        let k = ((r.floor_at(x, y) + 1.0) / 1.6).clamp(0.0, 1.0);
+                        pt.rect(sq, 0.0, crate::theme::mix(FLOOR_HIGH, FLOOR_LOW, k));
+                    }
                     Cell::Wall => pt.rect(sq, 0.0, WALL),
                     Cell::Door(d) => {
                         pt.rect(sq, 0.0, door_color(self.fps_door_kind(d as usize)));
@@ -60,13 +80,23 @@ impl FileList {
                 }
             }
         }
+        let dot = (cell * 0.22).max(2.0);
         for s in &r.spots {
-            let color = if self.sel.is_selected(s.item) { self.palette.accent } else { FILE };
-            pt.circle_filled(at(s.x, s.y), (cell * 0.22).max(2.0), color);
+            let c = at(s.x, s.y);
+            if self.sel.is_selected(s.item) {
+                pt.circle_filled(c, dot * 1.7, self.palette.accent);
+            }
+            pt.circle_filled(c, dot, zone_color(s.zone));
         }
+        self.fps_paint_map_names(pt, plan, cell);
         let p = self.fps.player;
         let (dx, dy) = p.dir();
         let c = at(p.x, p.y);
+        let half = (Shared::get(pt.cx).settings.fps.fov as f32).to_radians() / 2.0;
+        let reach = cell * 6.0;
+        let ray = |a: f32| c + v2((p.angle + a).cos() * reach, (p.angle + a).sin() * reach);
+        let cone = [c, ray(-half), ray(-half / 3.0), ray(half / 3.0), ray(half)];
+        pt.polygon(&cone, Rgba { a: 0.18, ..self.palette.accent });
         let k = (cell * 0.6).max(6.0);
         let arrow = [
             c + v2(dx * k, dy * k),
@@ -76,6 +106,39 @@ impl FileList {
         pt.polygon(&arrow, self.palette.accent);
         self.fps.hud.rows = rows;
         self.fps_paint_visited(pt);
+    }
+
+    /// The folders' names at their doors (inside the room, staggered on the far wall) and the zones' names.
+    fn fps_paint_map_names(&self, pt: &mut Painter, plan: Rect, cell: f32) {
+        if cell < tf::MAP_NAMES_CELL {
+            return;
+        }
+        let (_, text, _) = self.fps_label_colors(pt.cx);
+        let r = &self.fps.room;
+        let at = |x: f32, y: f32| v2(plan.left() + x * cell, plan.top() + y * cell);
+        for (k, d) in r.doors.iter().enumerate() {
+            let name = match d.opening {
+                Opening::Folder(i) => self.display_name(i as usize).to_owned(),
+                Opening::Wing(w) => self.fps_wing_range(w),
+                Opening::Exit | Opening::Back => continue,
+            };
+            let (line, _) = pt.name_line_in(&name, Size::Small, text, if d.ny != 0 { 4.0 * cell } else { 7.0 * cell });
+            let width = f32::from(line.width());
+            let c = at(d.x as f32 + 0.5, d.y as f32 + 0.5);
+            let (x, y) = match (d.nx, d.ny) {
+                (1, _) => (c.x + cell * 0.8, c.y),
+                (-1, _) => (c.x - cell * 0.8 - width, c.y),
+                _ => (c.x - width / 2.0, c.y + cell * if k % 2 == 0 { 0.9 } else { 1.6 }),
+            };
+            let bg = Rect::from_min_size(v2(x - 3.0, y - tf::MAP_ROW / 2.0 + 3.0), v2(width + 6.0, tf::MAP_ROW - 6.0));
+            pt.rect(bg, tf::PLATE_RADIUS, tf::PLATE);
+            pt.line(&line, x, y, Size::Small);
+        }
+        for sign in &r.signs {
+            let label = t(super::labels::zone_name(sign.zone));
+            let c = at(sign.x, sign.y);
+            pt.text(c, Align::Center, label, Size::Small, tf::ZONE_SIGN);
+        }
     }
 
     /// The visited folders as an indented tree on the right.

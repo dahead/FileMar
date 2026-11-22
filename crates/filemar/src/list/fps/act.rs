@@ -43,9 +43,9 @@ impl FileList {
                 self.fps.player = match r.door_of(Opening::Wing(from)).map(|d| r.doors[d]) {
                     Some(d) => {
                         let (x, y) = d.front(0.7);
-                        Player::at(x, y, d.facing() + std::f32::consts::PI)
+                        Player::at(r, x, y, d.facing() + std::f32::consts::PI)
                     }
-                    None => Player::at(r.spawn.0, r.spawn.1, r.spawn.2),
+                    None => Player::at(r, r.spawn.0, r.spawn.1, r.spawn.2),
                 };
             }
         }
