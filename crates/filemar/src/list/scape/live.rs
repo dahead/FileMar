@@ -3,7 +3,8 @@
 //! folder a drop went to shortly before, else the one folder the same batch of changes touched). A rename (gone
 //! and new with the same time, size and kind) does neither. An operation that changed a folder below the shown one
 //! scans the subfolders again, so a drop into a scanned subfolder shows up there, growing too. None of it runs
-//! with reduced motion, and nothing is drawn once it is over. Sinking and gliding blocks join the frame's painting
+//! with reduced motion, and nothing is drawn once it is over. When a new scan replaces the FSN view's saved one,
+//! what it added grows and what it removed sinks. Sinking and gliding blocks join the frame's painting
 //! order as entries numbered from [`LIVE_BASE`], so nearer blocks still cover them.
 
 use super::super::FileList;
@@ -11,6 +12,7 @@ use super::super::geom::v2;
 use crate::theme::scape as sm;
 use filemar_core::listing::changes::Applied;
 use filemar_core::scape::math::{Aabb, Vec3, along, vec3};
+use filemar_core::scape::saved::Changes;
 use filemar_core::scape::scan::Tree;
 use filemar_core::scape::scene::{Look, Owner};
 use std::ffi::OsString;
@@ -200,6 +202,25 @@ impl FileList {
             }
         }
         self.scape.live.trim();
+    }
+
+    /// A new scan replaces the FSN view's saved one (`self.scape.tree` is still the saved one): what it added
+    /// grows, what it removed sinks.
+    pub(super) fn scape_live_refresh(&mut self, changes: &Changes) {
+        if !self.scape.live.on || self.scape.built != Some(self.scape_key()) {
+            return;
+        }
+        let (now, version) = (crate::anim::now(), self.scape.tree_version + 1);
+        let s = &mut self.scape;
+        s.live.grown.extend(changes.came.iter().take(sm::LIVE_MAX).map(|&n| (Grown::Node(n, version), now)));
+        for &o in changes.gone.iter().take(sm::LIVE_MAX) {
+            if let Some(b) = s.scene.block_of(Owner::Node(o)) {
+                let block = s.scene.blocks[b as usize];
+                let (aabb, look, patina) = (block.aabb, block.look, block.patina);
+                s.live.sinks.push(Moving { start: now, aabb, look, patina, path: Vec::new() });
+            }
+        }
+        s.live.trim();
     }
 
     /// Finds the growing items and nodes in the rebuilt scene.
