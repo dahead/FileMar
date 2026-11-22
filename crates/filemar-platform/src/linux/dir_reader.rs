@@ -1,7 +1,8 @@
 //! Fast folder enumeration: `getdents64` with a large buffer delivers names and types; size, times and mode come
 //! from `statx`, run in parallel for each chunk on a pool of their own (a hanging network mount blocks those
-//! threads, not rayon's shared pool that sorts and filters). The first chunk is small so the first rows appear
-//! early. The getdents buffer is kept per thread, so recursive walks do not allocate it per folder.
+//! threads, not rayon's shared pool that sorts and filters), a small folder's on the reading thread. The first chunk
+//! is small so the first rows appear early. The getdents buffer is kept per thread, so recursive walks do not
+//! allocate it per folder.
 
 use filemar_core::dir_reader::DirReader;
 use filemar_core::listing::{ATTR_DIRECTORY, ATTR_HIDDEN, ATTR_LINK, ATTR_READONLY, ATTR_REPARSE, ItemMeta};
@@ -24,6 +25,8 @@ const FIRST_CHUNK: usize = 1024;
 const CHUNK: usize = 16 * 1024;
 /// Most threads of the `statx` pool.
 const MAX_STAT_THREADS: usize = 16;
+/// Entries per pool task, and the fewest a chunk needs to go to the pool at all.
+const PARALLEL_STAT_MIN: usize = 128;
 
 thread_local! {
     /// The getdents buffer of this thread (taken while a read runs, so a nested read gets a new one).
@@ -215,19 +218,26 @@ fn deliver(
     stop: &(dyn Fn() -> bool + Sync),
 ) -> bool {
     let Chunk { names, items } = chunk;
-    let stat_all = |items: &mut Vec<Pending>| {
-        items.par_iter_mut().with_min_len(128).for_each(|p| {
-            if stop() {
-                return;
-            }
-            let end = (p.name_off + p.name_len) as usize;
-            let name = CStr::from_bytes_with_nul(&names[p.name_off as usize..=end]).unwrap();
-            stat_into(dir, name, &mut p.meta);
-        });
+    let stat_one = |p: &mut Pending| {
+        if stop() {
+            return;
+        }
+        let end = (p.name_off + p.name_len) as usize;
+        let name = CStr::from_bytes_with_nul(&names[p.name_off as usize..=end]).unwrap();
+        stat_into(dir, name, &mut p.meta);
     };
-    match stat_pool() {
-        Some(pool) => pool.install(|| stat_all(items)),
-        None => stat_all(items),
+    // A small folder is stat'ed on this thread: handing it to the pool costs more than its statx calls (a walk
+    // over hundreds of small folders spent more time waking pool threads than reading).
+    if items.len() < PARALLEL_STAT_MIN {
+        items.iter_mut().for_each(stat_one);
+    } else {
+        let stat_all = |items: &mut Vec<Pending>| {
+            items.par_iter_mut().with_min_len(PARALLEL_STAT_MIN).for_each(stat_one);
+        };
+        match stat_pool() {
+            Some(pool) => pool.install(|| stat_all(items)),
+            None => stat_all(items),
+        }
     }
     if stop() {
         return false;
