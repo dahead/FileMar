@@ -1,8 +1,8 @@
-//! The navigation bar below the tabs: back, forward and up buttons (a right click lists the history), the address
-//! bar and refresh. The address bar shows the folder as breadcrumbs ([`crumbs`]) with a subfolder picker behind
-//! every chevron ([`picker`]); a click on its free space (or Ctrl+L) turns it into a text field that completes
-//! folder names ([`complete`]). The drop-down at its right end lists recent folders. The window draws it
-//! (`app/nav_bar.rs`); this module holds its state and logic.
+//! The navigation bar below the tabs: back, forward and up buttons (a right click or holding back / forward lists the
+//! history), the address bar and refresh. The address bar shows the folder as breadcrumbs ([`crumbs`]) with a
+//! subfolder picker behind every chevron ([`picker`]); a click on its free space (or Ctrl+L) turns it into a text
+//! field that completes folder names ([`complete`]). The drop-down at its right end lists recent folders. The window
+//! draws it (`app/nav_bar.rs`); this module holds its state and logic.
 
 pub mod complete;
 pub mod crumbs;
@@ -38,6 +38,10 @@ pub struct NavBar {
     pub edit: Option<Edit>,
     pub crumbs: crumbs::Crumbs,
     pub picker: picker::Picker,
+    /// Back or forward held down: opens its history menu once the press lasts `metrics::LONG_PRESS`.
+    pub hold: Option<gpui::Task<()>>,
+    /// The held button opened its history menu: the release is no click on it.
+    pub held: bool,
 }
 
 impl NavBar {

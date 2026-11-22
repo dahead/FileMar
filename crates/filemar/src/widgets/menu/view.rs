@@ -44,6 +44,7 @@ impl Render for PopupMenu {
             .text_color(p.text)
             .text_size(px(m::FONT_BODY))
             .on_hover(cx.listener(|this, over: &bool, _, _| this.pointer_inside = *over))
+            .on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, _| this.release_chooses = false))
             .max_h(self.max_height.map_or(limit, |h| h.min(limit)))
             .overflow_y_scroll()
             .track_scroll(&self.scroll);
@@ -133,6 +134,15 @@ impl PopupMenu {
                         }
                     }))
                     .on_click(cx.listener(move |this, _, window, cx| this.choose(i, window, cx)))
+                    // The press that opened the menu held down: its release here chooses (it is no click here).
+                    .on_mouse_up(
+                        MouseButton::Left,
+                        cx.listener(move |this, _, window, cx| {
+                            if std::mem::take(&mut this.release_chooses) {
+                                this.choose(i, window, cx);
+                            }
+                        }),
+                    )
                     .when_some(tooltip, |d, tip| d.tooltip(crate::widgets::Tooltip::text(tip)))
                     .when_some(middle, |d, middle| {
                         d.on_mouse_up(

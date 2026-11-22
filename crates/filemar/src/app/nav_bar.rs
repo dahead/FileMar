@@ -1,5 +1,5 @@
-//! The navigation bar of the window (state and logic in `crate::nav`): back, forward and up (right click: history
-//! menu), the address bar with breadcrumbs or the typed address and, inside it at its right end, recent folders and
+//! The navigation bar of the window (state and logic in `crate::nav`): back, forward and up (right click or holding
+//! back / forward: history menu), the address bar with breadcrumbs or the typed address and, inside it at its right end, recent folders and
 //! refresh (like Explorer and the browsers), and the slot for the search box at the bar's right end.
 
 use super::Root;
@@ -68,20 +68,39 @@ impl Root {
         let address = self.address_bar(&folder, address_width, p, window, cx);
         let nav_button =
             |id: &'static str, g: Glyph, enabled: bool, tip: String, action: NavAction, cx: &mut Context<Self>| {
-                let action2 = action.clone();
+                // Back (`Some(true)`) and forward have a history menu: right click, or hold the button like a browser.
+                let history = match action {
+                    NavAction::Back => Some(true),
+                    NavAction::Forward => Some(false),
+                    _ => None,
+                };
                 icon_button(id, g, enabled, p)
                     .tooltip(Tooltip::text(tip))
                     .when(enabled, |d| {
-                        d.on_click(cx.listener(move |root, _, window, cx| root.nav_action(action2.clone(), window, cx)))
+                        d.on_click(cx.listener(move |root, _, window, cx| {
+                            if !root.hold_consumed() {
+                                root.nav_action(action.clone(), window, cx);
+                            }
+                        }))
                     })
-                    .on_mouse_down(
-                        MouseButton::Right,
-                        cx.listener(move |root, e: &MouseDownEvent, window, cx| match action {
-                            NavAction::Back => root.open_history_menu(true, e.position, window, cx),
-                            NavAction::Forward => root.open_history_menu(false, e.position, window, cx),
-                            _ => {}
-                        }),
-                    )
+                    .when_some(history.filter(|_| enabled), |d, back| {
+                        d.on_mouse_down(
+                            MouseButton::Left,
+                            cx.listener(move |root, e: &MouseDownEvent, window, cx| {
+                                root.hold_start(back, e.position.x, window, cx)
+                            }),
+                        )
+                        .on_mouse_up(MouseButton::Left, cx.listener(|root, _, _, _| root.hold_end()))
+                        .on_mouse_up_out(MouseButton::Left, cx.listener(|root, _, _, _| root.hold_end()))
+                    })
+                    .when_some(history, |d, back| {
+                        d.on_mouse_down(
+                            MouseButton::Right,
+                            cx.listener(move |root, e: &MouseDownEvent, window, cx| {
+                                root.open_history_menu(back, e.position, false, window, cx)
+                            }),
+                        )
+                    })
             };
         div()
             .id("nav_main")

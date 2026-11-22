@@ -55,6 +55,8 @@ pub struct PopupMenu {
     pointer_inside: bool,
     /// A submenu waiting to open or close until the pointer rests.
     hover_task: Option<Task<()>>,
+    /// Opened by holding a button down: releasing that press over an item chooses it (until the next press).
+    release_chooses: bool,
 }
 
 impl EventEmitter<MenuEvent> for PopupMenu {}
@@ -79,6 +81,7 @@ impl PopupMenu {
             neighbors: false,
             pointer_inside: false,
             hover_task: None,
+            release_chooses: false,
         }
     }
 
@@ -91,6 +94,11 @@ impl PopupMenu {
     /// A menu of the menu bar: Left / Right report [`MenuEvent::Neighbor`], Esc [`MenuEvent::Escape`].
     pub fn set_neighbors(&mut self) {
         self.neighbors = true;
+    }
+
+    /// Opened while a button is held down: releasing over an item chooses it, like a browser's history menu.
+    pub fn choose_on_release(&mut self) {
+        self.release_chooses = true;
     }
 
     /// Highlights entry `index` (the current item of a picker).

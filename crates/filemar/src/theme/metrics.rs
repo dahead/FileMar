@@ -44,6 +44,8 @@ pub const TOOLTIP_GRACE: f32 = 0.5;
 /// A submenu opens (or closes for another entry) once the pointer rests this long (seconds, Windows' default), so a
 /// diagonal move towards a submenu's entries does not close it.
 pub const MENU_HOVER_DELAY: f32 = 0.4;
+/// Holding the back or forward button this long (seconds) opens its history menu, like the browsers.
+pub const LONG_PRESS: f32 = 0.5;
 
 // Durations of the functional animations (seconds, ease-out), `filemar-ui` §4.
 /// Hover/press fades.

@@ -1,5 +1,6 @@
-//! Navigation of the active tab: back, forward (one step or several from the history menus), up, go to a folder,
-//! open in a new tab or window, and the actions of the navigation bar and pane.
+//! Navigation of the active tab: back, forward (one step or several from the history menus, opened by a right click
+//! or by holding the button), up, go to a folder, open in a new tab or window, and the actions of the navigation bar
+//! and pane.
 
 use super::Root;
 use crate::nav::NavAction;
@@ -216,11 +217,39 @@ impl Root {
         cx.notify();
     }
 
-    /// The history menu of the back (`true`) or forward button: the nearest folder first.
+    /// The back (`true`) or forward button is pressed: held for `metrics::LONG_PRESS`, it opens its history menu
+    /// below the bar at `x` (the release then is no click, and releasing over an entry chooses it).
+    pub(super) fn hold_start(&mut self, back: bool, x: Pixels, window: &mut Window, cx: &mut Context<Self>) {
+        use crate::theme::metrics as m;
+        self.chrome.nav.held = false;
+        let at = gpui::point(x - gpui::px(8.0), gpui::px(m::TITLE_BAR_HEIGHT + m::NAV_BAR_HEIGHT - 4.0));
+        self.chrome.nav.hold = Some(cx.spawn_in(window, async move |root, cx| {
+            cx.background_executor().timer(std::time::Duration::from_secs_f32(m::LONG_PRESS)).await;
+            let _ = root.update_in(cx, |root, window, cx| {
+                root.chrome.nav.hold = None;
+                root.chrome.nav.held = true;
+                root.open_history_menu(back, at, true, window, cx);
+            });
+        }));
+    }
+
+    /// The press on back or forward ended before its history menu opened.
+    pub(super) fn hold_end(&mut self) {
+        self.chrome.nav.hold = None;
+    }
+
+    /// The press on back or forward opened its history menu: its click is swallowed (once).
+    pub(super) fn hold_consumed(&mut self) -> bool {
+        std::mem::take(&mut self.chrome.nav.held)
+    }
+
+    /// The history menu of the back (`true`) or forward button: the nearest folder first; `held`: opened by holding
+    /// the button, so releasing over an entry chooses it.
     pub(super) fn open_history_menu(
         &mut self,
         back: bool,
         at: Point<Pixels>,
+        held: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -242,8 +271,12 @@ impl Root {
                 .shortcut(Some(path.clone()))
             })
             .collect();
-        if !entries.is_empty() {
-            self.open_menu(entries, at, window, cx);
+        if entries.is_empty() {
+            return;
+        }
+        self.open_menu(entries, at, window, cx);
+        if let (true, Some((menu, _, _))) = (held, &self.menu) {
+            menu.update(cx, |menu, _| menu.choose_on_release());
         }
     }
 
