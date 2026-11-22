@@ -1,10 +1,11 @@
-//! The subfolder scan of the landscape view: the shown folder's subfolders read a few levels deep on a worker,
-//! breadth first (near levels fill first; a batch of folders read in parallel, taken in in order), limited per folder
-//! and in total, links and other file systems not entered. The result is one flat tree with all names in one string: a folder's children are consecutive
-//! nodes, its files (largest first) before its folders (by name). Every folder also sums the sizes and the newest
-//! change of everything read below it, so its platform can show how big and how fresh it is. Each name is stored a
-//! second time in lowercase, so searching the tree converts nothing per keystroke. Every node keeps [`flags`] for
-//! what the FSN view shows beyond size and age: hidden, a link, a folder without access, another file system.
+//! The subfolder scan of the landscape view: the shown folder's subfolders read a few levels deep on a worker, breadth
+//! first (near levels fill first; a batch of folders read in parallel, taken in in order), limited per folder and in
+//! total, links and other file systems not entered. The result is one flat tree with all names in one string: a
+//! folder's children are consecutive nodes, its files (largest first) before its folders (by name). Every folder also
+//! sums the sizes and the newest change of everything read below it, so its platform can show how big and how fresh it
+//! is. Each name is stored a second time in lowercase, so searching the tree converts nothing per keystroke. Every node
+//! keeps [`flags`] for what the FSN view shows beyond size and age: hidden, a link, a folder without access, another
+//! file system.
 
 use super::class::FileClass;
 use crate::control::{Cancelled, Control};
