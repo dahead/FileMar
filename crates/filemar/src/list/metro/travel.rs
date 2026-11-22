@@ -1,8 +1,9 @@
-//! The map moving between two layouts of one tree: when "YOU" moves (the map then shows another way) or a station
-//! unfolds or folds, every station glides from where it stood to its new place (a new one out of the nearest folder
-//! above it that stood on the old map), and "YOU" travels along the lines from its old station to the new one,
-//! up to the folder both lie below and down again. Ease-out over `theme::metro::TRAVEL`; reduced motion jumps to
-//! the end. Nothing moves while idle.
+//! The map moving between two layouts of one tree: when "YOU" moves (the map then shows another way), a station
+//! unfolds or folds or the tree changes under the map, every station glides from where it stood to its new place (a
+//! new one grows out of the nearest folder above it that stood on the old map), a station the new map leaves out
+//! shrinks away where it stood, and "YOU" travels along the lines from its old station to the new one, up to the
+//! folder both lie below and down again. Ease-out over `theme::metro::TRAVEL`; reduced motion jumps to the end.
+//! Nothing moves while idle.
 
 use super::super::geom::V2;
 use super::Metro;
@@ -17,9 +18,20 @@ enum Waypoint {
     Gone(f32, f32),
 }
 
+/// A station of the old map the new one leaves out, shrinking away where it stood: its place, line and the station
+/// its line comes from.
+pub(super) struct Ghost {
+    pub d: f32,
+    pub b: f32,
+    pub line: u32,
+    from: Waypoint,
+}
+
 pub(super) struct Glide {
-    /// Where each station of the new map starts (layout coordinates).
+    /// Where each station of the new map starts (layout coordinates), and whether it is new (it grows).
     from: Vec<(f32, f32)>,
+    grows: Vec<bool>,
+    pub ghosts: Vec<Ghost>,
     /// The way of "YOU" from its old station to the new one (empty: it did not move).
     way: Vec<Waypoint>,
     start: f64,
@@ -56,6 +68,23 @@ impl Glide {
             None
         };
         let from = new.stations.iter().map(|st| place(st.node).unwrap_or((st.d, st.b))).collect();
+        let grows = new.stations.iter().map(|st| was.get(st.node as usize).is_none_or(Option::is_none)).collect();
+        // The station of each node on the new map.
+        let mut now = vec![NONE; n];
+        for (s, st) in new.stations.iter().enumerate().filter(|(_, st)| (st.node as usize) < n) {
+            now[st.node as usize] = s as u32;
+        }
+        let on_new = |node: u32| now.get(node as usize).copied().filter(|&s| s != NONE);
+        let ghosts = old
+            .stations
+            .iter()
+            .filter(|st| st.parent != NONE && on_new(st.node).is_none())
+            .map(|st| {
+                let p = old.stations[st.parent as usize];
+                let from = on_new(p.node).map_or(Waypoint::Gone(p.d, p.b), Waypoint::Station);
+                Ghost { d: st.d, b: st.b, line: st.line, from }
+            })
+            .collect();
         let mut way = Vec::new();
         if let (Some(a), Some(b)) = here
             && a != b
@@ -76,7 +105,7 @@ impl Glide {
                 up.iter().enumerate().find_map(|(i, x)| down.iter().position(|y| y == x).map(|k| (i, k)))
             {
                 for &node in up[..=i].iter().chain(down[..k].iter().rev()) {
-                    match (new.station_of(node), was[node as usize]) {
+                    match (on_new(node), was[node as usize]) {
                         (Some(s), _) => way.push(Waypoint::Station(s)),
                         (None, Some((d, b))) => way.push(Waypoint::Gone(d, b)),
                         (None, None) => {}
@@ -84,7 +113,7 @@ impl Glide {
                 }
             }
         }
-        Some(Glide { from, way, start, duration })
+        Some(Glide { from, grows, ghosts, way, start, duration })
     }
 
     /// The eased progress at `now` (1: done).
@@ -125,14 +154,36 @@ impl Metro {
         }
     }
 
+    /// The size of station `s` in this frame as a share of its full size (a new one grows).
+    pub(super) fn growth(&self, s: u32) -> f32 {
+        match &self.glide {
+            Some(g) if self.t < 1.0 && g.grows.get(s as usize).copied().unwrap_or(false) => self.t,
+            _ => 1.0,
+        }
+    }
+
+    /// The shrinking stations of this frame, with the screen point their line comes from and their share of their
+    /// full size.
+    pub(super) fn ghosts(&self) -> impl Iterator<Item = (&Ghost, V2, f32)> + '_ {
+        let ghosts = match &self.glide {
+            Some(g) if self.t < 1.0 => g.ghosts.as_slice(),
+            _ => &[],
+        };
+        ghosts.iter().map(|g| (g, self.waypoint(&g.from), 1.0 - self.t))
+    }
+
+    fn waypoint(&self, w: &Waypoint) -> V2 {
+        match *w {
+            Waypoint::Station(s) => self.station_screen(s),
+            Waypoint::Gone(d, b) => self.at(d, b),
+        }
+    }
+
     /// Where "YOU" stands on screen in this frame: on its way, else at its station.
     pub(super) fn you_screen(&self) -> Option<V2> {
         let here = self.here?;
         let Some(g) = self.glide.as_ref().filter(|_| self.travelling()) else { return Some(self.station_screen(here)) };
-        let point = |w: &Waypoint| match *w {
-            Waypoint::Station(s) => self.station_screen(s),
-            Waypoint::Gone(d, b) => self.at(d, b),
-        };
+        let point = |w: &Waypoint| self.waypoint(w);
         let length = |a: V2, b: V2| ((b.x - a.x).powi(2) + (b.y - a.y).powi(2)).sqrt();
         let total: f32 = g.way.windows(2).map(|w| length(point(&w[0]), point(&w[1]))).sum();
         let mut left = total * self.t;

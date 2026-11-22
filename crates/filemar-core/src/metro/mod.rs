@@ -2,12 +2,14 @@
 //! folder) laid out as a route map in the style of a transit network map. Every shown folder is a station; each
 //! subfolder of the top station starts a line of its own color that runs on down its biggest subfolders, and the
 //! way to "YOU" (the tab's folder) branches off it. Going down a line (deeper levels) reads a path, sideways are
-//! siblings. [`layout`] picks the stations, places them on levels and packs them side by side.
+//! siblings. [`layout`] picks the stations, places them on levels and packs them side by side; [`live`] grafts the
+//! watcher's changes onto the tree and finds an old tree's nodes again in a new one.
 //!
 //! Coordinates are `(d, b)`: `d` the depth (grows with the folder level), `b` the breadth across it. The view maps
 //! them to the screen per [`Orientation`].
 
 pub mod layout;
+pub mod live;
 
 pub use layout::{Map, NO_LINE, Side, Station, StationKind, layout};
 

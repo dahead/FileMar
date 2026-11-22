@@ -1,7 +1,8 @@
 //! Sizes and colors of the metro map view (`list/metro`), drawn like a flat transit map: a plain paper ground with a
 //! faint dot grid (a deep navy night in dark themes), thick lines in flat colors running straight from station to
 //! station, white stations ringed in their line's color, the top station ringed in ink, bold names, and the tab's
-//! folder filled orange with a soft halo under an orange "YOU" tag.
+//! folder filled orange with a soft halo under an orange "YOU" tag. The departures board beside the map lists the
+//! tab's items under a dark title band with warm yellow letters, like a station's board.
 
 use super::{Palette, mix};
 use filemar_core::metro::Metrics;
@@ -76,6 +77,26 @@ pub const SCAN_LEVELS: u8 = 6;
 pub const SCAN_FOLDERS: u32 = 1500;
 pub const SCAN_PER_FOLDER: u32 = 100;
 
+/// The states of a station: dashes of a dashed ring or segment (cut, link, another file system), the width of the
+/// bar crossing out a folder without access and how far it reaches as a multiple of the station's radius, the
+/// opacity of what the search leaves out and the width of a match's ring.
+pub const DASH: f32 = 7.0;
+pub const DASH_GAP: f32 = 5.0;
+pub const CROSS: f32 = 2.5;
+pub const CROSS_REACH: f32 = 1.4;
+pub const SEARCH_FADE: f32 = 0.22;
+pub const MATCH_RING: f32 = 3.0;
+/// The departures board: its default and least width, the least view width that still shows it beside the map, the
+/// height of its title band, the width of its size column and the pixels beside its divider that grab it.
+pub const BOARD_WIDTH: f32 = 320.0;
+pub const BOARD_MIN: f32 = 200.0;
+pub const BOARD_VIEW_MIN: f32 = 560.0;
+pub const BOARD_TITLE: f32 = 54.0;
+pub const BOARD_SIZE_COLUMN: f32 = 84.0;
+pub const BOARD_GRIP: f32 = 4.0;
+/// The share of the view the board takes at the most.
+pub const BOARD_SHARE_MAX: f32 = 0.6;
+
 /// The layout's sizes; left to right, names stand below their station.
 pub fn metrics(horizontal: bool, label_height: f32) -> Metrics {
     let pick = |h: f32, v: f32| if horizontal { h } else { v };
@@ -96,6 +117,13 @@ const LINES: [u32; 8] = [0xFF7A2F, 0x1F9E9A, 0x1F2A48, 0xE2413B, 0x3D7BD9, 0x8E4
 const INK: u32 = 0x1F2A48;
 const INK_LIGHT: u32 = 0xD5DCEB;
 const YOU: u32 = 0xFF7A2F;
+/// The departures board's title band and letters, the rim of a folder without access, the dashes of another file
+/// system.
+const BOARD: u32 = 0x1F2A48;
+const BOARD_NIGHT: u32 = 0x0B1020;
+const BOARD_TEXT: u32 = 0xFFC93C;
+const DENIED: u32 = 0xD93A2B;
+const FOREIGN: u32 = 0x9AA0AC;
 
 pub struct MetroColors {
     pub ground: Rgba,
@@ -108,8 +136,17 @@ pub struct MetroColors {
     pub count: Rgba,
     pub you: Rgba,
     pub you_text: Rgba,
-    /// The fill of a selected station.
+    /// The fill of a selected station, and the ring of a search match.
     pub selected: Rgba,
+    pub matched: Rgba,
+    /// A folder without access (gray fill, red rim), the segment to another file system.
+    pub denied_fill: Rgba,
+    pub denied: Rgba,
+    pub foreign: Rgba,
+    /// The departures board's title band, its letters and the divider beside the board.
+    pub board: Rgba,
+    pub board_text: Rgba,
+    pub divider: Rgba,
     lines: [Rgba; LINES.len()],
 }
 
@@ -134,6 +171,13 @@ impl MetroColors {
             you: rgb(YOU),
             you_text: rgb(0xFFFFFF),
             selected: p.accent,
+            matched: p.accent,
+            denied_fill: mix(ground, rgb(FOREIGN), 0.6),
+            denied: rgb(DENIED),
+            foreign: rgb(FOREIGN),
+            board: rgb(if p.dark { BOARD_NIGHT } else { BOARD }),
+            board_text: rgb(BOARD_TEXT),
+            divider: p.divider,
             lines,
         }
     }
@@ -141,5 +185,13 @@ impl MetroColors {
     /// The color of line `line` (repeating after the palette's end; the ink without a line).
     pub fn line(&self, line: u32) -> Rgba {
         if line == filemar_core::metro::NO_LINE { self.ink } else { self.lines[line as usize % LINES.len()] }
+    }
+
+    /// The color of a line in the folder color `color` (the user's choice) or else in its own.
+    pub fn line_in(&self, line: u32, color: Option<filemar_core::folder_colors::Rgb>) -> Rgba {
+        match color {
+            Some(c) => crate::widgets::controls::rgb(c),
+            None => self.line(line),
+        }
     }
 }

@@ -3,7 +3,8 @@
 //! along the line to its terminus, Page Up and Home to the top station. The first key starts at "YOU". Shift adds
 //! the station to the selection, Ctrl moves only the focus and Ctrl+Space toggles the focused station. Type-ahead
 //! jumps to the next station whose name starts with the typed text; Esc lets the picked stations go. Enter (Open),
-//! Alt+Up and the other commands are the window's.
+//! Alt+Up and the other commands are the window's. Tab moves the keyboard to the departures board, where the list's
+//! own keys work on its rows, and Shift+Tab back to the map.
 
 use super::super::FileList;
 use filemar_core::metro::Orientation;
@@ -28,6 +29,22 @@ impl FileList {
             return false;
         }
         let command = m.control || m.platform;
+        if ks.key == "tab" && !command {
+            let board = !m.shift;
+            if self.metro.board.rect.is_none() || self.metro.board.focus == board {
+                return false; // on to the window's next pane
+            }
+            self.metro.board.focus = board;
+            self.keyboard_focus = true;
+            if let Some(item) = self.sel.cursor.filter(|_| board) {
+                self.scroll.to_item = Some(item);
+            }
+            cx.notify();
+            return true;
+        }
+        if self.metro.board.has_keys() {
+            return false;
+        }
         if ks.key == "escape" && !command && !m.shift {
             if self.metro_drop_picks() {
                 cx.notify();
@@ -88,7 +105,7 @@ impl FileList {
     }
 
     /// Moves the focus to station `s` from the keyboard: it alone is selected, Shift adds it, Ctrl only focuses it.
-    fn metro_key_go(&mut self, s: u32, m: Modifiers, cx: &mut Context<Self>) {
+    pub(super) fn metro_key_go(&mut self, s: u32, m: Modifiers, cx: &mut Context<Self>) {
         if m.control || m.platform {
             self.metro.cursor = Some(self.metro.map.stations[s as usize].node);
         } else {

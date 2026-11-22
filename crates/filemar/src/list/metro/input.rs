@@ -2,7 +2,7 @@
 //! unfolds its station, a click on the free ground lets the selection go; the wheel scrolls (Shift+wheel sideways,
 //! Ctrl+wheel zooms around the pointer), dragging pans the map, a double click on a station goes to its folder, a
 //! middle click opens it in a new tab, a right click opens the context menu of the station (selected first) or of
-//! the shown folder.
+//! the shown folder. What happens over the departures board and its divider goes to the board first.
 
 use super::super::geom::{V2, v2};
 use super::super::{FileList, ListEvent};
@@ -41,7 +41,14 @@ impl InputState {
 
 impl FileList {
     fn metro_mouse_down(&mut self, e: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        if self.metro_board_down(e, window, cx) {
+            return cx.notify();
+        }
         window.focus(&self.focus, cx);
+        if self.rename.is_some() {
+            self.finish_rename(true, window, cx);
+        }
+        self.metro.board.focus = false;
         let p = V2::from_point(e.position);
         self.pointer.pos = p;
         self.keyboard_focus = false;
@@ -92,6 +99,9 @@ impl FileList {
     }
 
     fn metro_mouse_move(&mut self, e: &MouseMoveEvent, over: bool, cx: &mut Context<Self>) {
+        if self.metro_board_move(e, over, cx) {
+            return;
+        }
         let p = V2::from_point(e.position);
         self.pointer.pos = p;
         let Some(press) = self.metro.input.press.as_mut() else {
@@ -120,8 +130,11 @@ impl FileList {
         }
     }
 
-    /// The left button went up: a click on the free ground lets the selection go.
-    fn metro_mouse_up(&mut self, cx: &mut Context<Self>) {
+    /// The left button went up at `p`: a click on the free ground lets the selection go.
+    fn metro_mouse_up(&mut self, p: V2, cx: &mut Context<Self>) {
+        if self.metro_board_up(p, cx) {
+            return;
+        }
         let Some(press) = self.metro.input.press.take() else { return };
         if press.clears && press.moved < tm::DRAG_THRESHOLD {
             self.metro_clear_selection();
@@ -130,6 +143,9 @@ impl FileList {
     }
 
     fn metro_wheel(&mut self, e: &ScrollWheelEvent, cx: &mut Context<Self>) {
+        if self.metro_board_wheel(e, cx) {
+            return;
+        }
         let p = V2::from_point(e.position);
         let (wx, wy) = match e.delta {
             ScrollDelta::Lines(d) => (d.x * tm::WHEEL_STEP / LINES_PER_NOTCH, d.y * tm::WHEEL_STEP / LINES_PER_NOTCH),
@@ -176,7 +192,8 @@ pub(in crate::list) fn listen(this: WeakEntity<FileList>, hitbox: Hitbox, window
     let list = this.clone();
     window.on_mouse_event(move |e: &MouseUpEvent, phase, _window, cx| {
         if phase == DispatchPhase::Bubble && e.button == MouseButton::Left {
-            let _ = list.update(cx, |l, cx| l.metro_mouse_up(cx));
+            let p = V2::from_point(e.position);
+            let _ = list.update(cx, |l, cx| l.metro_mouse_up(p, cx));
         }
     });
     window.on_mouse_event(move |e: &ScrollWheelEvent, phase, window, cx| {

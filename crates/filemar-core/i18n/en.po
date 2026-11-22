@@ -1913,6 +1913,18 @@ msgstr "Status (cloud folders)"
 msgid "list.trash_cannot_read"
 msgstr "The trash cannot be read: {}"
 
+msgid "metro.denied"
+msgstr "No access"
+
+msgid "metro.departures"
+msgstr "Departures"
+
+msgid "metro.foreign"
+msgstr "Another file system"
+
+msgid "metro.link"
+msgstr "Link"
+
 msgid "metro.more"
 msgid_plural "metro.more"
 msgstr[0] "+{}"

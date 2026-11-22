@@ -39,7 +39,7 @@ pub(super) struct Beams {
 impl FileList {
     /// The text the beams look for and whether it is a prefix: what type-ahead collects while it is typed, else
     /// the filter's text.
-    fn scape_beam_query(&self) -> Option<(&str, bool)> {
+    pub(in crate::list) fn scape_beam_query(&self) -> Option<(&str, bool)> {
         if let Some(text) = self.type_ahead.active() {
             return Some((text, true));
         }
@@ -127,12 +127,15 @@ impl FileList {
 
     /// Whether the FSN view's search has a match to go to.
     pub fn has_fsn_matches(&self) -> bool {
-        self.is_fsn() && !self.scape.beams.blocks.is_empty()
+        (self.is_fsn() && !self.scape.beams.blocks.is_empty()) || self.metro_has_matches()
     }
 
     /// Next (`forward`) or previous match after the current object in the scene's order (the tree, depth first),
     /// wrapping around: it is selected and flies to the middle of the view.
     pub fn fsn_go_to_match(&mut self, forward: bool, cx: &mut Context<Self>) {
+        if self.is_metro() {
+            return self.metro_go_to_match(forward, cx);
+        }
         let hits = &self.scape.beams.blocks;
         if !self.is_fsn() || hits.is_empty() || self.scape.built != Some(self.scape_key()) {
             return;
@@ -150,10 +153,10 @@ impl FileList {
         }
     }
 
-    /// Type-ahead took a key in the landscape or the timeline: its beams or its light go out with it, so a frame is
-    /// asked for when it expires.
+    /// Type-ahead took a key in the landscape, the timeline or the metro map: its beams, its light or the map's
+    /// faded stations go out with it, so a frame is asked for when it expires.
     pub(in crate::list) fn scape_type_ahead_typed(&self, cx: &mut Context<Self>) {
-        if !self.is_landscape() && !self.is_timeline() {
+        if !self.is_landscape() && !self.is_timeline() && !self.is_metro() {
             return;
         }
         cx.notify();

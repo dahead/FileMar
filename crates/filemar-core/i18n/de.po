@@ -1913,6 +1913,18 @@ msgstr "Status (Cloud-Ordner)"
 msgid "list.trash_cannot_read"
 msgstr "Der Papierkorb kann nicht gelesen werden: {}"
 
+msgid "metro.denied"
+msgstr "Kein Zugriff"
+
+msgid "metro.departures"
+msgstr "Abfahrten"
+
+msgid "metro.foreign"
+msgstr "Anderes Dateisystem"
+
+msgid "metro.link"
+msgstr "Verknüpfung"
+
 msgid "metro.more"
 msgid_plural "metro.more"
 msgstr[0] "+{}"

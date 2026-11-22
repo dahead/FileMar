@@ -46,11 +46,9 @@ impl Render for FileList {
             .child(canvas::element(cx.entity()));
         let mut root = self.drag_and_drop(root, cx);
         let origin = self.area_origin();
-        if self.is_metro() {
-            if let Some((rect, node)) = self.pointer.tip {
-                let text = SharedString::from(self.metro_tip_text(node));
-                root = root.child(overlay(rect, origin).id(("metro_tip", node as usize)).tooltip(Tooltip::text(text)));
-            }
+        if let Some((rect, node)) = self.metro_tip() {
+            let text = SharedString::from(self.metro_tip_text(node));
+            root = root.child(overlay(rect, origin).id(("metro_tip", node as usize)).tooltip(Tooltip::text(text)));
         } else if let Some((rect, item)) = self.pointer.tip.filter(|t| (t.1 as usize) < self.listing.len()) {
             let name = if self.is_timeline() {
                 SharedString::from(self.timeline_tip_text(item))
@@ -99,6 +97,9 @@ fn overlay(rect: Rect, origin: (f32, f32)) -> gpui::Div {
 impl FileList {
     /// Window position of the list's top left corner in the last paint.
     fn area_origin(&self) -> (f32, f32) {
+        if self.is_metro() {
+            return self.metro_origin();
+        }
         let top = if self.mode == filemar_core::settings::ViewMode::Details { m::LIST_HEADER_HEIGHT } else { 0.0 };
         (self.body.left(), self.body.top() - top)
     }

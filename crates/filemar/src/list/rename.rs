@@ -180,7 +180,7 @@ impl FileList {
         match self.mode {
             ViewMode::Landscape | ViewMode::Fsn => return self.scape_rename_rect(r.item, m::LIST_ROW_HEIGHT - 4.0),
             ViewMode::Timeline => return self.timeline_rename_rect(r.item, m::LIST_ROW_HEIGHT - 4.0),
-            ViewMode::Metro => return None,
+            ViewMode::Metro => return self.metro_rename_rect(row),
             _ => {}
         }
         let item = self.layout.item_rect(row).translate(self.origin);

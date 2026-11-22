@@ -180,7 +180,7 @@ impl FileList {
         listen(this, hitbox, window);
     }
 
-    fn paint_band(&self, painter: &mut Painter, frame: &Frame) {
+    pub(super) fn paint_band(&self, painter: &mut Painter, frame: &Frame) {
         let Some(band) = &self.pointer.band else { return };
         let rect = frame.screen_rect(band.rect());
         if rect.width() < 1.0 && rect.height() < 1.0 {

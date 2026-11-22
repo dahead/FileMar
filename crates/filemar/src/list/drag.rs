@@ -72,20 +72,28 @@ impl FileList {
         cx: &mut Context<Self>,
     ) -> Option<PathBuf> {
         let p = V2::from_point(pos);
-        let before = (self.drop_row, self.scape_drop_block());
+        let before = (self.drop_row, self.scape_drop_block(), self.metro_drop_station());
         self.drop_row = None;
+        self.metro_forget_drop();
         let target = self.find_drop_target(p, dragged);
         if self.is_timeline() {
             self.timeline_note_drop(self.drop_row);
         }
-        if (self.drop_row, self.scape_drop_block()) != before {
+        if (self.drop_row, self.scape_drop_block(), self.metro_drop_station()) != before {
             cx.notify();
         }
         target
     }
 
     fn find_drop_target(&mut self, p: V2, dragged: &[PathBuf]) -> Option<PathBuf> {
-        if !self.body.contains(p) || self.is_read_only() {
+        if self.is_read_only() {
+            return None;
+        }
+        // The metro map's stations take drops; its board's rows are the list's own.
+        if self.is_metro() && !self.metro_board_holds(p) {
+            return self.metro_drop_target(p, dragged);
+        }
+        if !self.body.contains(p) {
             return None;
         }
         self.drag_scroll(p);
@@ -93,9 +101,6 @@ impl FileList {
         // The landscape's layout is a stand-in grid: its platforms are found in the 3D scene.
         if self.is_landscape() {
             return self.scape_drop_target(p, dragged);
-        }
-        if self.is_metro() {
-            return None;
         }
         let row = if self.is_timeline() { self.timeline_row_at(p) } else { self.layout.hit(content, self.view.len()) };
         if let Some(row) = row {
@@ -114,7 +119,7 @@ impl FileList {
 
     /// The drag left the list or ended: no drop highlight.
     pub fn drag_left(&mut self, cx: &mut Context<Self>) {
-        if self.drop_row.take().is_some() | self.scape_forget_drop() {
+        if self.drop_row.take().is_some() | self.scape_forget_drop() | self.metro_forget_drop() {
             cx.notify();
         }
     }

@@ -7,13 +7,19 @@
 //! (a click selects a station or unfolds a "+n", the wheel scrolls, Shift+wheel sideways, Ctrl+wheel zooms around
 //! the pointer, dragging pans, a double click on a station goes there, a middle click opens it in a new tab),
 //! [`keys`] the keyboard, [`pick`] what a station stands for (a list item or a picked scanned folder), its tooltip
-//! and folding, [`travel`] the stations gliding and "YOU" travelling when the map changes its layout.
+//! and folding, [`travel`] the stations gliding and "YOU" travelling when the map changes its layout, [`board`] the
+//! departures board with the tab's items beside the map, [`states`] the stations' states (cut, folder colors, tags)
+//! and the search, [`live`] the watcher's changes and new scans of the same map.
 
+mod board;
 mod input;
 mod keys;
+mod live;
 mod paint;
 mod pick;
 mod scan;
+mod states;
+mod stations;
 mod travel;
 
 use super::FileList;
@@ -79,6 +85,20 @@ pub(super) struct Metro {
     /// The change from the last layout to this one, and its eased progress in this frame (1: done).
     glide: Option<travel::Glide>,
     t: f32,
+    /// The tree changed under the map (the same anchor read again or changed by the watcher): the next layout glides
+    /// from the old one instead of fitting a new map.
+    carried: bool,
+    /// Counts the refreshes (a refresh reads the tree again).
+    refreshes: u64,
+    /// The whole view (map and board) in window coordinates.
+    whole: Rect,
+    board: board::Board,
+    states: states::States,
+    search: states::Search,
+    /// The station a drag is over (a drop goes into its folder).
+    drop: Option<u32>,
+    /// The station under the pointer whose tooltip shows: its circle on screen and its node.
+    tip: Option<(Rect, u32)>,
 }
 
 impl Metro {
@@ -214,6 +234,22 @@ impl FileList {
     /// The view was switched to the metro map: the tab's folder becomes its top.
     pub(super) fn metro_entered(&mut self) {
         self.metro.anchor = None;
+        self.metro.board.focus = false;
+    }
+
+    /// The list was refreshed: the map's tree is read again.
+    pub(in crate::list) fn metro_refreshed(&mut self) {
+        self.metro.refreshes += 1;
+    }
+
+    /// The station tooltip to show: its station's circle on screen and its node.
+    pub(in crate::list) fn metro_tip(&self) -> Option<(Rect, u32)> {
+        if self.is_metro() { self.metro.tip } else { None }
+    }
+
+    /// Window position of the view's top left corner (map and board).
+    pub(in crate::list) fn metro_origin(&self) -> (f32, f32) {
+        (self.metro.whole.left(), self.metro.whole.top())
     }
 
     /// One zoom step around the middle of the view (Ctrl+Plus, Ctrl+Minus).
@@ -241,7 +277,7 @@ impl FileList {
     }
 
     /// The tree node of `path` (the anchor or a folder below it), if read.
-    fn metro_node_of(tree: &Tree, anchor: &Path, path: &Path) -> Option<u32> {
+    pub(super) fn metro_node_of(tree: &Tree, anchor: &Path, path: &Path) -> Option<u32> {
         let mut node = 0;
         for part in path.strip_prefix(anchor).ok()?.iter() {
             let n = &tree.nodes[node as usize];
@@ -252,7 +288,8 @@ impl FileList {
     }
 
     /// Keeps the anchor fitting the tab's folder (each paint): a folder on the map keeps it, any other becomes the
-    /// new top; the tree of a folder that is not scanned follows the list.
+    /// new top; the tree of a folder that is not scanned follows the list. Showing or hiding hidden items and a
+    /// refresh read the same anchor's tree again, which keeps the map until the new tree arrives.
     fn metro_sync_anchor(&mut self, cx: &gpui::App) {
         let local = self.search.is_none() && self.has_local_items();
         let hidden = Shared::get(cx).settings.show_hidden;
@@ -262,14 +299,17 @@ impl FileList {
             (Some(a), Some(tree)) => Self::metro_node_of(tree, a, &self.folder).is_some(),
             (None, _) => false,
         };
-        if !keep || !self.metro.scan.fits(local, hidden, self.load_generation) {
+        let fits = self.metro.scan.fits(local, hidden, self.load_generation, self.metro.refreshes);
+        if !keep {
             let mt = &mut self.metro;
             mt.anchor = Some(self.folder.clone());
             mt.tree = None;
             mt.here = None;
             mt.unfolded.clear();
             mt.picked.clear();
-            (mt.cursor, mt.hovered, mt.glide) = (None, None, None);
+            (mt.cursor, mt.hovered, mt.glide, mt.carried) = (None, None, None, false);
+            self.metro_scan(local, hidden);
+        } else if !fits {
             self.metro_scan(local, hidden);
         }
     }

@@ -1,25 +1,24 @@
-//! One frame of the metro map: the plain ground with its faint dot grid, the lines running straight from station to
-//! station, the stations (white, ringed in their line's color; the top ringed in ink), their bold names (with the
-//! count of subfolders not shown after the top's and the tab's), and the tab's station filled orange with a soft
-//! halo under the "YOU" tag. A selected station is filled with the accent color, the one under the pointer gets a
-//! soft halo in its line's color, the focused one a focus ring. Only what is in view is drawn; the map is laid out
-//! again only when a new tree arrives, the orientation changes, "YOU" moves (the map shows the way to it) or a
-//! station unfolds or folds, and then glides into its new layout.
+//! One frame of the metro map: the departures board beside it ([`super::board`]), the plain ground with its faint dot
+//! grid, the lines running straight from station to station and the stations ([`super::stations`]). A line takes its
+//! folder's color where the user gave one; the line to a link is dashed, the one to another file system dashed in
+//! gray, the one to a hidden folder or to one the search leaves out faded. Only what is in view is drawn; the map is
+//! laid out again only when a new tree arrives, the orientation changes, "YOU" moves (the map shows the way to it)
+//! or a station unfolds or folds, and then glides into its new layout.
 
 use super::super::FileList;
 use super::super::geom::{Rect, V2, v2};
+use super::super::paint::IconCtx;
 use super::super::text::{Painter, Size, faded};
+use crate::icons::Icons;
 use crate::shared::Shared;
 use crate::theme::metro::{self as tm, MetroColors};
-use crate::theme::mix;
-use filemar_core::i18n::t;
-use filemar_core::metro::{Orientation, Side, StationKind, layout};
-use gpui::{Bounds, Context, Hitbox, Pixels, Window};
+use crate::theme::{metrics as m, mix};
+use filemar_core::metro::{Orientation, layout};
+use filemar_core::scape::scan::flags;
+use gpui::{BorrowAppContext as _, Bounds, Context, CursorStyle, Hitbox, Pixels, Window};
 
 /// Screen room around the view in which stations and lines are still drawn (names reach out).
-const CULL: f32 = 240.0;
-/// Opacity of the halo around "YOU".
-const HALO: f32 = 0.22;
+pub(super) const CULL: f32 = 240.0;
 
 impl FileList {
     pub(in crate::list) fn paint_metro(
@@ -29,12 +28,15 @@ impl FileList {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let area = Rect::from_bounds(bounds);
+        let whole = Rect::from_bounds(bounds);
+        self.metro.whole = whole;
+        let s = &Shared::get(cx).settings;
+        let (horizontal, stripes, board_width) = (!s.metro_vertical, s.alternating_rows, s.metro_board_width);
+        let area = self.metro_split(whole, board_width);
         (self.body, self.origin) = (area, area.min);
         let resized = self.metro.area.size() != area.size();
         self.metro.area = area;
         self.metro_sync_anchor(cx);
-        let horizontal = !Shared::get(cx).settings.metro_vertical;
         let orientation = if horizontal { Orientation::LeftRight } else { Orientation::TopDown };
         let mut colors = MetroColors::new(self.palette);
         if self.inactive {
@@ -45,51 +47,72 @@ impl FileList {
         let now = crate::anim::now();
         let travel = crate::anim::duration(tm::TRAVEL, &Shared::get(cx).settings);
         let over = hitbox.is_hovered(window);
-        let mut pt = Painter::new(window, cx);
-        self.metro_build(&mut pt, orientation, now, travel);
-        let moving = self.metro.glide_to(now);
-        self.metro_sync_items();
-        if !self.metro.map.stations.is_empty() {
-            if !self.metro.placed {
-                self.metro.fit();
-                self.metro.placed = true;
-            } else if resized {
-                self.metro.clamp_pan();
+        let (scale, this) = (window.scale_factor(), cx.entity().downgrade());
+        let mut moving = false;
+        // The station's tooltip, or (on the board) that of a shortened name.
+        let old_tips = (self.metro.tip.map(|t| t.1), self.pointer.tip.map(|t| t.1));
+        self.pointer.tip = None;
+        Icons::ensure(cx);
+        cx.update_global::<Icons, _>(|icons, cx| {
+            if self.icon_generation.1 != self.load_generation {
+                self.icon_generation = (icons.new_folder(self.icon_generation.0), self.load_generation);
             }
-            self.metro.show_here();
-        }
-        let free = over && self.metro.input.pressed().is_none();
-        self.metro.hovered = if free { self.metro.station_at(pointer) } else { None };
-        let old_tip = self.pointer.tip.map(|t| t.1);
-        self.pointer.tip = self.metro.hovered.filter(|_| !moving).map(|s| {
-            let r = self.metro.station_radius(s);
-            let shape = Rect::from_center_size(self.metro.station_screen(s), v2(2.0 * r, 2.0 * r));
-            (shape, self.metro.map.stations[s as usize].node)
-        });
-        let mut counts = std::mem::take(&mut self.metro.counts);
-        counts.clear();
-        pt.clipped(area, |pt| {
-            pt.rect(area, 0.0, colors.ground);
-            self.paint_metro_grid(pt, &colors);
-            self.paint_metro_lines(pt, &colors);
-            self.paint_metro_stations(pt, &colors, &mut counts);
-            if self.error.is_some() {
-                self.empty_message(pt, area);
+            icons.drop_evicted(window, cx);
+            let mut pt = Painter::new(window, cx);
+            self.metro_build(&mut pt, orientation, now, travel);
+            moving = self.metro.glide_to(now);
+            self.metro_sync_items();
+            self.metro_sync_states(pt.cx);
+            if !self.metro.map.stations.is_empty() {
+                if !self.metro.placed {
+                    self.metro.fit();
+                    self.metro.placed = true;
+                } else if resized {
+                    self.metro.clamp_pan();
+                }
+                self.metro.show_here();
+            }
+            let free = over && self.metro.input.pressed().is_none() && !self.metro.board.busy();
+            self.metro.hovered = if free && area.contains(pointer) { self.metro.station_at(pointer) } else { None };
+            self.metro.tip = self.metro.hovered.filter(|_| !moving).map(|s| {
+                let r = self.metro.station_radius(s);
+                let shape = Rect::from_center_size(self.metro.station_screen(s), v2(2.0 * r, 2.0 * r));
+                (shape, self.metro.map.stations[s as usize].node)
+            });
+            let mut counts = std::mem::take(&mut self.metro.counts);
+            counts.clear();
+            pt.clipped(area, |pt| {
+                pt.rect(area, 0.0, colors.ground);
+                self.paint_metro_grid(pt, &colors);
+                self.paint_metro_lines(pt, &colors);
+                self.paint_metro_stations(pt, &colors, &mut counts);
+                if self.error.is_some() {
+                    self.empty_message(pt, area);
+                }
+            });
+            self.metro.counts = counts;
+            let mut ic = IconCtx { icons, scale, thumbnails: false, palette: self.palette };
+            self.paint_metro_board(&mut pt, &mut ic, &colors, pointer, over, stripes);
+            if ic.icons.take_missed() {
+                ic.icons.wait(this.clone());
             }
         });
-        self.metro.counts = counts;
-        if self.pointer.tip.map(|t| t.1) != old_tip {
+        if (self.metro.tip.map(|t| t.1), self.pointer.tip.map(|t| t.1)) != old_tips {
             cx.notify(); // the tooltip target moved (render places it)
         }
-        if moving {
+        if self.metro_on_divider(pointer) {
+            window.set_cursor_style(CursorStyle::ResizeLeftRight, &hitbox);
+        }
+        if moving || (self.metro.board.pressed && self.band_autoscroll()) {
             crate::anim::request_frame(window, cx);
         }
         super::input::listen(cx.entity().downgrade(), hitbox, window);
     }
 
     /// Lays the map out when a new tree arrived, the orientation changed, "YOU" moved or a station unfolded or
-    /// folded; a new tree or orientation is fitted to the view anew, the other changes keep the camera and glide
-    /// (over `travel` seconds from `now`). "YOU" moving lets the picked stations and the focus go.
+    /// folded; a new map or orientation is fitted to the view anew, the other changes (also a tree changed under
+    /// the map) keep the camera and glide (over `travel` seconds from `now`). "YOU" moving lets the picked stations
+    /// and the focus go.
     fn metro_build(&mut self, pt: &mut Painter, orientation: Orientation, now: f64, travel: f32) {
         let mt = &self.metro;
         let (Some(anchor), Some(tree)) = (mt.anchor.as_deref(), mt.tree.clone()) else { return };
@@ -98,10 +121,12 @@ impl FileList {
         if mt.built == Some(key) {
             return;
         }
-        let fresh = mt.built.is_none_or(|b| (b.0, b.1) != (key.0, key.1));
+        let carried = std::mem::take(&mut self.metro.carried);
+        let mt = &self.metro;
+        let fresh = mt.built.is_none_or(|b| b.1 != key.1 || (b.0 != key.0 && !carried));
         let was_here = mt.built.and_then(|b| b.2);
         let horizontal = orientation == Orientation::LeftRight;
-        if fresh {
+        if mt.built.is_none_or(|b| (b.0, b.1) != (key.0, key.1)) {
             let max = if horizontal { tm::LABEL_MAX_HORIZONTAL } else { tm::LABEL_MAX };
             self.metro.labels.clear();
             self.metro.labels.extend(
@@ -154,126 +179,54 @@ impl FileList {
         }
     }
 
-    /// Every line straight from a station to its child.
+    /// The opacity of station `s`'s node and of the line to it: a hidden folder and one the search leaves out fade.
+    pub(super) fn metro_alpha(&self, node: u32) -> f32 {
+        let hidden = if self.metro_hidden(node) { m::HIDDEN_OPACITY } else { 1.0 };
+        hidden * if self.metro_search_faded(node) { tm::SEARCH_FADE } else { 1.0 }
+    }
+
+    /// Every line straight from a station to its child, then the lines of the stations shrinking away.
     fn paint_metro_lines(&self, pt: &mut Painter, c: &MetroColors) {
         let mt = &self.metro;
-        let width = (tm::LINE * mt.camera.zoom).max(1.5);
+        let z = mt.camera.zoom;
+        let width = (tm::LINE * z).max(1.5);
         let view = mt.area.shrink2(v2(-CULL, -CULL));
         for (s, st) in mt.map.stations.iter().enumerate().skip(1) {
             let (a, b) = (mt.station_screen(st.parent), mt.station_screen(s as u32));
-            if view.intersects(Rect::from_two_pos(a, b)) {
-                pt.polyline(&[a, b], width, c.line(st.line));
-            }
-        }
-    }
-
-    /// The stations with their names and "+n" counts (whose rectangles go into `counts`), then "YOU".
-    fn paint_metro_stations(&self, pt: &mut Painter, c: &MetroColors, counts: &mut Vec<(Rect, u32)>) {
-        let mt = &self.metro;
-        let z = mt.camera.zoom;
-        let view = mt.area.shrink2(v2(-CULL, -CULL));
-        let names = z >= tm::LABEL_ZOOM_MIN;
-        let horizontal = mt.orientation() == Orientation::LeftRight;
-        let max = if horizontal { tm::LABEL_MAX_HORIZONTAL } else { tm::LABEL_MAX };
-        let tree = mt.tree.as_deref();
-        let travelling = mt.travelling();
-        let focus = mt.cursor_station().filter(|_| self.keyboard_focus);
-        for (s, st) in mt.map.stations.iter().enumerate() {
-            let s = s as u32;
-            let p = mt.station_screen(s);
-            if !view.contains(p) {
+            if !view.intersects(Rect::from_two_pos(a, b)) {
                 continue;
             }
-            let top = st.kind == StationKind::Top;
-            // While "YOU" travels, its station waits as a plain one.
-            let here = mt.here == Some(s) && !travelling;
-            let r = mt.station_radius(s);
-            let shape = Rect::from_center_size(p, v2(2.0 * r, 2.0 * r));
-            let ring = if top { c.ink } else { c.line(st.line) };
-            if mt.hovered == Some(s) && !here {
-                pt.circle_filled(p, r * tm::HOVER_HALO, faded(ring, tm::HOVER_ALPHA));
-            }
-            let fill = if self.metro_selected(s) { c.selected } else { c.station };
-            if here {
-                self.paint_metro_you(pt, c, p, r, fill != c.station);
+            let foreign = self.metro_flag(st.node, flags::FOREIGN);
+            let color = if foreign { c.foreign } else { c.line_in(st.line, self.metro_color(st.node)) };
+            let color = faded(color, self.metro_alpha(st.node));
+            if foreign || self.metro_flag(st.node, flags::LINK) {
+                dashed(pt, a, b, width, color, z);
             } else {
-                let width = if top { tm::TOP_RING } else { tm::STOP_RING } * z;
-                pt.outlined(shape, r, fill, width, ring);
-            }
-            if focus == Some(s) {
-                pt.circle_stroke(p, r + tm::FOCUS_GAP, tm::FOCUS_WIDTH, c.ink);
-            }
-            if !names {
-                continue;
-            }
-            let size = if top { Size::MapTitle } else { Size::Map };
-            let name = if top { self.metro_top_name() } else { tree.map_or("", |t| t.name(st.node)) };
-            let (shaped, _) = pt.name_line_in(name, size, c.label, max);
-            let w = f32::from(shaped.width());
-            let (gap, h) = (tm::LABEL_GAP, pt.line_height(size));
-            // Above the top stands its name, above the "YOU" tag when the tab is there.
-            let above = if here { self.metro_tag_top(pt, p, r) } else { shape.top() };
-            let (x, y) = match (top, horizontal, st.side) {
-                (true, false, _) => (p.x - w / 2.0, above - gap - h / 2.0),
-                (true, true, _) => (shape.left() - gap - w, p.y),
-                (false, true, _) => (p.x - r, shape.bottom() + gap + h / 2.0),
-                (false, false, Side::Before) => (shape.left() - gap - w, p.y),
-                (false, false, Side::After) => (shape.right() + gap, p.y),
-            };
-            pt.line(&shaped, x, y, size);
-            if (top || here) && st.hidden > 0 {
-                let count = filemar_core::tn!("metro.more", st.hidden as usize, st.hidden);
-                let counted = pt.shape(&count, Size::Small, c.count);
-                let cw = f32::from(counted.width());
-                let before = !horizontal && !top && st.side == Side::Before;
-                let cx = if before { x - tm::COUNT_GAP - cw } else { x + w + tm::COUNT_GAP };
-                pt.line(&counted, cx, y, Size::Small);
-                let ch = pt.line_height(Size::Small);
-                counts.push((Rect::from_min_size(v2(cx, y - ch / 2.0), v2(cw, ch)), s));
+                pt.polyline(&[a, b], width, color);
             }
         }
-        if travelling && let Some(p) = mt.you_screen() {
-            let r = mt.here.map_or(0.0, |s| mt.station_radius(s));
-            self.paint_metro_you(pt, c, p, r, false);
+        for (g, from, share) in mt.ghosts() {
+            let p = mt.at(g.d, g.b);
+            if view.intersects(Rect::from_two_pos(from, p)) {
+                pt.polyline(&[from, p], width * share, faded(c.line(g.line), share));
+            }
         }
-        self.paint_metro_tag(pt, c);
     }
+}
 
-    /// The station of "YOU" at `p` with radius `r`: filled orange with a white ring (an accent ring when selected)
-    /// inside a soft halo.
-    fn paint_metro_you(&self, pt: &mut Painter, c: &MetroColors, p: V2, r: f32, selected: bool) {
-        let shape = Rect::from_center_size(p, v2(2.0 * r, 2.0 * r));
-        pt.circle_filled(p, r * tm::YOU_HALO, faded(c.you, HALO));
-        let ring = if selected { c.selected } else { c.station };
-        pt.outlined(shape, r, c.you, tm::YOU_RING * self.metro.camera.zoom, ring);
+/// A dashed line from `a` to `b` at zoom `z`.
+pub(super) fn dashed(pt: &mut Painter, a: V2, b: V2, width: f32, color: gpui::Rgba, z: f32) {
+    let d = b - a;
+    let len = (d.x * d.x + d.y * d.y).sqrt();
+    if len <= 0.0 {
+        return;
     }
-
-    /// The top station's name: the anchor's folder name, a drive's root as its path.
-    pub(super) fn metro_top_name(&self) -> &str {
-        let Some(anchor) = self.metro.anchor.as_deref() else { return "" };
-        anchor.file_name().unwrap_or(anchor.as_os_str()).to_str().unwrap_or("")
-    }
-
-    /// The top edge of the "YOU" tag above a station of radius `r` (on screen) at `p`.
-    fn metro_tag_top(&self, pt: &Painter, p: V2, r: f32) -> f32 {
-        let height = pt.line_height(Size::Map) + tm::YOU_PAD;
-        p.y - r * tm::YOU_HALO - tm::YOU_GAP - tm::YOU_POINTER_HEIGHT - height
-    }
-
-    /// The "YOU" tag above the tab's station, pointing down at it.
-    fn paint_metro_tag(&self, pt: &mut Painter, c: &MetroColors) {
-        let mt = &self.metro;
-        let (Some(s), Some(p)) = (mt.here, mt.you_screen()) else { return };
-        let r = mt.station_radius(s);
-        let line = pt.shape(t("metro.you"), Size::Map, c.you_text);
-        let size = v2(f32::from(line.width()) + 2.0 * tm::YOU_PAD, pt.line_height(Size::Map) + tm::YOU_PAD);
-        let tip = p.y - r * tm::YOU_HALO - tm::YOU_GAP;
-        let bottom = tip - tm::YOU_POINTER_HEIGHT;
-        let tag = Rect::from_min_size(v2(p.x - size.x / 2.0, self.metro_tag_top(pt, p, r)), size);
-        pt.rect(tag, tm::YOU_RADIUS, c.you);
-        let w = tm::YOU_POINTER;
-        // The pointer overlaps the tag a little, so no seam shows between them.
-        pt.polygon(&[v2(p.x - w, bottom - 1.0), v2(p.x + w, bottom - 1.0), v2(p.x, tip)], c.you);
-        pt.line(&line, tag.left() + tm::YOU_PAD, tag.center().y, Size::Map);
+    let dir = d * (1.0 / len);
+    let (dash, step) = (tm::DASH * z, (tm::DASH + tm::DASH_GAP) * z);
+    let mut t = 0.0;
+    while t < len {
+        let e = (t + dash).min(len);
+        pt.polyline(&[a + dir * t, a + dir * e], width, color);
+        t += step.max(1.0);
     }
 }

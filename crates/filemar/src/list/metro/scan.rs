@@ -1,22 +1,35 @@
 //! The metro map's folder scan on a worker (core `scape::scan`): the anchor's subfolders a few levels deep, breadth
-//! first, links and other file systems not entered, no files kept. Started when the anchor changes or hidden items
-//! are shown or hidden, cancelled when another starts. A folder that is not scanned (server folder, search
-//! results, virtual folder) gets a tree of its subfolders from the list once it is read.
+//! first, links and other file systems not entered, no files kept, with the tags the tag index knows below the anchor.
+//! Started when the anchor changes, hidden items are shown or hidden or the list is refreshed, cancelled when another
+//! starts. A folder that is not scanned (server folder, search results, virtual folder) gets a tree of its subfolders
+//! from the list once it is read.
 
 use super::super::FileList;
 use super::super::receive::Async;
+use super::super::scape::NodeTags;
 use crate::theme::metro as tm;
 use filemar_core::control::Control;
 use filemar_core::scape::scan::{Limits, Tree, scan};
 use std::ffi::OsStr;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-/// What the tree is for: read from disk with or without hidden items, or taken from the list of a load.
+/// What the tree is for: read from disk with or without hidden items (and for which refresh), or taken from the
+/// list of a load.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Source {
-    Disk { hidden: bool },
+    Disk { hidden: bool, refreshes: u64 },
     List { generation: u64 },
+}
+
+/// The tags of `tree`'s folders below `anchor` as the tag index knows them (blocking: on the worker).
+fn node_tags(tree: &Tree, anchor: &Path) -> NodeTags {
+    let mut found: NodeTags = crate::tag_index::items_under(anchor.to_path_buf())
+        .into_iter()
+        .filter_map(|(path, value)| Some((FileList::metro_node_of(tree, anchor, &path)?, value.into_boxed_str())))
+        .collect();
+    found.sort_unstable_by_key(|(n, _)| *n);
+    found
 }
 
 #[derive(Default)]
@@ -27,8 +40,8 @@ pub(in crate::list) struct ScanState {
 
 impl ScanState {
     /// Whether the tree (being) made fits the list's state.
-    pub(super) fn fits(&self, local: bool, hidden: bool, generation: u64) -> bool {
-        self.source == Some(if local { Source::Disk { hidden } } else { Source::List { generation } })
+    pub(super) fn fits(&self, local: bool, hidden: bool, generation: u64, refreshes: u64) -> bool {
+        self.source == Some(if local { Source::Disk { hidden, refreshes } } else { Source::List { generation } })
     }
 
     /// Whether the tree was read from disk (its folders have entries, sizes and dates).
@@ -54,9 +67,9 @@ impl FileList {
             let names: Vec<&OsStr> = dirs.map(|i| self.listing.os_name(i)).collect();
             self.metro.scan.source = Some(Source::List { generation: self.load_generation });
             let tree = Arc::new(Tree::flat(name, names));
-            return self.set_metro_tree(anchor.clone(), tree);
+            return self.set_metro_tree(anchor.clone(), tree, Vec::new());
         }
-        self.metro.scan.source = Some(Source::Disk { hidden });
+        self.metro.scan.source = Some(Source::Disk { hidden, refreshes: self.metro.refreshes });
         let control = Control::new();
         self.metro.scan.job = Some(control.clone());
         let limits = Limits {
@@ -75,18 +88,19 @@ impl FileList {
         let (send, reader) = (self.sender(), self.platform.dir_reader());
         let _ = std::thread::Builder::new().name("metro-scan".into()).spawn(move || {
             if let Ok(tree) = scan(&root, &[top], reader.as_ref(), limits, &control) {
-                send(Async::Metro(anchor, Arc::new(tree)));
+                let tags = node_tags(&tree, &anchor);
+                send(Async::Metro(anchor, Arc::new(tree), tags));
             }
         });
     }
 
-    /// A tree arrived; one for another anchor is dropped.
-    pub(in crate::list) fn set_metro_tree(&mut self, anchor: PathBuf, tree: Arc<Tree>) {
+    /// A tree arrived with the tags of its folders; one for another anchor is dropped. It replaces the anchor's
+    /// tree read before, if any, under the same map.
+    pub(in crate::list) fn set_metro_tree(&mut self, anchor: PathBuf, tree: Arc<Tree>, tags: NodeTags) {
         if self.metro.anchor.as_ref() != Some(&anchor) {
             return;
         }
         self.metro.scan.job = None;
-        self.metro.tree = Some(tree);
-        self.metro.trees += 1;
+        self.metro_swap_tree(tree, Some(tags));
     }
 }

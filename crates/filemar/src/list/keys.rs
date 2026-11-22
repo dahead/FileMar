@@ -151,8 +151,9 @@ impl FileList {
         let repeating = lower.chars().count() == 1 && chars.clone().count() >= 1 && chars.all(|c| lower.starts_with(c));
         ta.text.push_str(&lower);
         let (prefix, skip_current) = if repeating { (lower, true) } else { (ta.text.clone(), fresh) };
-        if self.is_metro() {
+        if self.is_metro() && !self.metro_board_keys() {
             self.metro_type_ahead(&prefix, skip_current, cx);
+            self.scape_type_ahead_typed(cx);
             return true;
         }
         let n = self.view.len();

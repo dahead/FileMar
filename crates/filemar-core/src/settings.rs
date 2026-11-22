@@ -212,6 +212,8 @@ pub struct Settings {
     pub timeline_vertical: bool,
     /// The metro map hangs from top to bottom instead of running from left to right.
     pub metro_vertical: bool,
+    /// Width of the metro map's departures board (0 = default).
+    pub metro_board_width: f32,
     /// The FSN view shows its overview map.
     pub fsn_map: bool,
     /// Algorithm of "Copy hash" and the properties dialog.
@@ -334,6 +336,7 @@ impl Default for Settings {
             show_thumbnails: false,
             timeline_vertical: false,
             metro_vertical: false,
+            metro_board_width: 0.0,
             fsn_map: true,
             hash_algorithm: Default::default(),
             dates: Default::default(),

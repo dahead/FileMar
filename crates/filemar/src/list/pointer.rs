@@ -72,7 +72,7 @@ impl FileList {
             return self.timeline_row_at(p);
         }
         if self.is_metro() {
-            return None;
+            return self.metro_board_row_at(p);
         }
         if !self.body.contains(p) || self.scroll.on_bar(p) {
             return None;

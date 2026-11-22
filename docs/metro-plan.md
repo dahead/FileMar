@@ -125,7 +125,7 @@ States beyond the reference image, in the same style:
   details view.
 - The tab's subfolders are both stations below "YOU" and rows on the board: they are the same list items, so
   selecting one selects both.
-- Its width comes from `theme::metrics`; the divider can be dragged and the width is a setting. A view narrower than a
+- Its width comes from `theme::metro`; the divider can be dragged and the width is a setting. A view narrower than a
   minimum leaves the board out (the list's files stay reachable by switching the view).
 
 ## Interaction
@@ -197,10 +197,12 @@ States beyond the reference image, in the same style:
    colors, "YOU", camera. The user judges the look on Linux.
 2. **Use** (done): selection, hover tooltip, double click with the anchor rules and "YOU"'s travel, keys, context
    menu, middle click, folding with "+n".
-3. **Departures board.**
-4. **States and search:** cut, hidden, links, no access, other file systems, tags, folder colors; fading,
+3. **Departures board** (done): the list's rows in two columns under a dark title band, divider with a saved width,
+   Tab between map and board, drops onto stations.
+4. **States and search** (done): cut, hidden, links, no access, other file systems, tags, folder colors; fading,
    highlighted routes, next and previous match.
-5. **Live changes.**
+5. **Live changes** (done): the watcher's changes of the tab's folder grafted onto the tree, a refresh or showing
+   hidden items reading the same map again; new stations grow, gone ones shrink, the layout glides.
 
 ## Decisions of the user (2026-11-22)
 

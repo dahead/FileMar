@@ -175,6 +175,7 @@ impl FileList {
         let names: Vec<String> =
             self.sel.in_order(&self.view).map(|i| self.listing.name(i as usize).to_owned()).collect();
         self.start_loading(true);
+        self.metro_refreshed();
         self.reselect = Some(names);
         cx.notify();
     }
@@ -235,6 +236,7 @@ impl FileList {
         // Before the view changes: the timeline and the landscape still know where the gone items stood.
         self.timeline_changes(&applied, cx);
         self.scape_changes(&applied);
+        self.metro_changes(&applied);
         self.rebuild_view();
         self.read_item_tags(applied.added.iter().chain(&applied.updated).copied());
         if !applied.added.is_empty() && !Shared::get(cx).settings.folder_colors.is_empty() {

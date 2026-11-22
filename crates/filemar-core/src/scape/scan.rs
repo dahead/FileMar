@@ -191,7 +191,15 @@ impl Tree {
     }
 
     /// Adds a node; `raw` is the name on disk when `name` is a lossy copy of it.
-    fn push(&mut self, name: &str, raw: Option<&OsStr>, parent: u32, kind: NodeKind, size: u64, modified: i64) -> u32 {
+    pub(crate) fn push(
+        &mut self,
+        name: &str,
+        raw: Option<&OsStr>,
+        parent: u32,
+        kind: NodeKind,
+        size: u64,
+        modified: i64,
+    ) -> u32 {
         let name_start = self.names.len() as u32;
         self.names.push_str(name);
         if name.is_ascii() {

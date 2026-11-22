@@ -7,7 +7,7 @@
 
 use super::super::FileList;
 use super::super::format::{size_human, thousands};
-use filemar_core::scape::scan::{NONE, NodeKind};
+use filemar_core::scape::scan::{NONE, NodeKind, flags};
 use gpui::Context;
 use std::collections::HashMap;
 use std::ffi::OsStr;
@@ -60,6 +60,7 @@ impl FileList {
         self.metro.cursor = Some(node);
         if let Some(item) = self.metro_item(s) {
             self.metro.picked.clear();
+            self.scroll.to_item = Some(item);
             if toggle {
                 self.sel.toggle(item);
             } else if add {
@@ -117,14 +118,25 @@ impl FileList {
         mt.area.contains(at).then(|| at.to_point())
     }
 
-    /// The tooltip of the station of tree node `node`: its name, and of a read folder its entries, size and newest
-    /// change.
+    /// The tooltip of the station of tree node `node`: its name, whether it is a link, without access or another file
+    /// system, and of a read folder its entries, size and newest change.
     pub(in crate::list) fn metro_tip_text(&self, node: u32) -> String {
         let Some(tree) = self.metro.tree.as_deref().filter(|t| (node as usize) < t.nodes.len()) else {
             return String::new();
         };
         let mut text = if node == 0 { self.metro_top_name().to_owned() } else { tree.name(node).to_owned() };
         let n = tree.nodes[node as usize];
+        let states = [
+            (flags::LINK, filemar_core::tr_mark!("metro.link")),
+            (flags::DENIED, filemar_core::tr_mark!("metro.denied")),
+            (flags::FOREIGN, filemar_core::tr_mark!("metro.foreign")),
+        ];
+        for (flag, id) in states {
+            if n.flags & flag != 0 {
+                text.push_str("  ·  ");
+                text.push_str(filemar_core::i18n::t(id));
+            }
+        }
         if !self.metro.scan.read_from_disk() || !matches!(n.kind, NodeKind::Folder { read: true }) {
             return text;
         }
