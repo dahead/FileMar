@@ -3508,6 +3508,12 @@ msgstr[1] "{} more entries not shown"
 msgid "scape.not_read"
 msgstr "Not read – double-click to open"
 
+msgid "scape.size_at_least"
+msgstr "at least {} in all"
+
+msgid "scape.size_in_all"
+msgstr "{} in all"
+
 msgid "select.deselect"
 msgstr "Deselect"
 

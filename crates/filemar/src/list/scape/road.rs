@@ -118,8 +118,7 @@ impl FileList {
             let m = members[i as usize];
             let Some(p) = pr.point(m.sign).filter(|p| self.scape.area.contains(v2(p[0], p[1]))) else { continue };
             let owner = self.scape.scene.blocks[m.block as usize].owner;
-            let marked = self.scape.hovered == Some(m.block)
-                || matches!(owner, Owner::Row(row) if self.sel.is_selected(self.view[row as usize]));
+            let marked = self.scape.hovered == Some(m.block) || self.scape_is_selected(owner);
             let text = if marked { c.accent } else { c.label_text };
             super::paint::label(pt, self.scape_name(owner), v2(p[0], p[1]), text, c.label_bg, Some(c.road));
         }

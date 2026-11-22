@@ -58,6 +58,8 @@ impl FileList {
 
     /// Shows `folder` without recording it in the history (back / forward, first show).
     pub fn show_folder(&mut self, folder: PathBuf, cx: &mut Context<Self>) {
+        // While the landscape still shows the folder being left: where its camera flies from.
+        self.scape_leaving(&folder);
         if self.search.take().is_some() {
             // Search results are not cached (the folder's own items already are).
             self.folder = PathBuf::new();

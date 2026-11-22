@@ -194,13 +194,14 @@ impl Root {
             Cmd::SizeColumnsToFit => l.mode() == filemar_core::settings::ViewMode::Details && l.has_column_widths(),
             Cmd::OpenInSystemFileManager | Cmd::CalculateFolderSizes | Cmd::DiskUsage | Cmd::OpenInTerminal => local,
             Cmd::CompressToZip | Cmd::CreateShortcut => l.has_selection() && local,
-            Cmd::Open | Cmd::Copy => l.has_selection(),
+            Cmd::Open => l.has_selection() || l.has_picked(),
+            Cmd::Copy => l.has_selection(),
             Cmd::SelectDuplicates(_) => l.has_duplicate_groups(),
             Cmd::ReplaceWithHardLinks => l.in_compare_view() && l.has_selection(),
             Cmd::SelectDifferences
             | Cmd::GoToDifference(_)
             | Cmd::SortBy(filemar_core::listing::sort::SortKey::Compare) => l.is_comparing(),
-            Cmd::OpenInNewTab | Cmd::OpenInNewTabGroup => l.selected_folders() > 0,
+            Cmd::OpenInNewTab | Cmd::OpenInNewTabGroup => l.selected_folders() > 0 || l.picked_folders() > 0,
             // The selected folders, or the shown one while nothing is selected.
             Cmd::OpenInNewWindow => !l.has_selection() || l.selected_folders() > 0,
             Cmd::OpenFileLocation => l.can_open_location(),

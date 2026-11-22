@@ -72,10 +72,10 @@ impl FileList {
         cx: &mut Context<Self>,
     ) -> Option<PathBuf> {
         let p = V2::from_point(pos);
-        let before = self.drop_row;
+        let before = (self.drop_row, self.scape_drop_block());
         self.drop_row = None;
         let target = self.find_drop_target(p, dragged);
-        if self.drop_row != before {
+        if (self.drop_row, self.scape_drop_block()) != before {
             cx.notify();
         }
         target
@@ -87,14 +87,11 @@ impl FileList {
         }
         self.drag_scroll(p);
         let content = p - self.origin;
-        // The landscape's layout is a stand-in grid: its blocks are found in the 3D scene.
-        let row = if self.is_landscape() {
-            self.scape_row_at(p)
-        } else if self.is_timeline() {
-            self.timeline_row_at(p)
-        } else {
-            self.layout.hit(content, self.view.len())
-        };
+        // The landscape's layout is a stand-in grid: its platforms are found in the 3D scene.
+        if self.is_landscape() {
+            return self.scape_drop_target(p, dragged);
+        }
+        let row = if self.is_timeline() { self.timeline_row_at(p) } else { self.layout.hit(content, self.view.len()) };
         if let Some(row) = row {
             let item = self.view[row] as usize;
             if self.listing.item(item).is_dir() {
@@ -111,7 +108,7 @@ impl FileList {
 
     /// The drag left the list or ended: no drop highlight.
     pub fn drag_left(&mut self, cx: &mut Context<Self>) {
-        if self.drop_row.take().is_some() {
+        if self.drop_row.take().is_some() | self.scape_forget_drop() {
             cx.notify();
         }
     }

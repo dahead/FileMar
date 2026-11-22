@@ -80,7 +80,7 @@ use loader::{Loader, Wake};
 use nav::Snapshot;
 use receive::Async;
 use selection::Selection;
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, OnceLock};
@@ -439,14 +439,20 @@ impl FileList {
         self.view_version += 1;
         self.view.clear();
         let filter = self.compiled_filter();
+        // The landscape keeps subfolders with matches below them (their search beams).
+        let deep = if filter.is_some() { self.scape_deep_matches() } else { HashSet::new() };
         let (listing, show_hidden) = (&self.listing, self.show_hidden);
         let visible = |&i: &u32| show_hidden || !listing.item(i as usize).is_hidden();
+        let kept = |i: usize| !deep.is_empty() && listing.item(i).is_dir() && deep.contains(listing.name(i));
         match &filter {
             None if show_hidden => self.view.extend_from_slice(&self.order),
             None => self.view.extend(self.order.iter().copied().filter(visible)),
-            Some(f) => {
-                self.view.extend(self.order.iter().copied().filter(|i| visible(i) && f.matches(listing, *i as usize)))
-            }
+            Some(f) => self.view.extend(
+                self.order
+                    .iter()
+                    .copied()
+                    .filter(|&i| visible(&i) && (f.matches(listing, i as usize) || kept(i as usize))),
+            ),
         }
         self.apply_compare_filter();
         self.apply_tag_filter();

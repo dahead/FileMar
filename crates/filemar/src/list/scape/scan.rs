@@ -59,6 +59,11 @@ impl FileList {
         self.scape.scan.job = None;
         self.scape.tree = Some(tree);
         self.scape.tree_version += 1;
+        self.scape.picked.clear();
+        // The filter keeps the subfolders with matches below them, which only the scan knows.
+        if self.is_filtered() {
+            self.rebuild_view();
+        }
     }
 
     /// The list shows another folder: the old scan stops and its contents go.
@@ -70,5 +75,6 @@ impl FileList {
         if self.scape.tree.take().is_some() {
             self.scape.tree_version += 1;
         }
+        self.scape.picked.clear();
     }
 }

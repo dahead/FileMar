@@ -42,39 +42,24 @@ Recommended first: 1, 2 and 7.
 
 ## 3D landscape (`ViewMode::Landscape`, `list/scape/`, core `scape/`)
 
-Gaps found in the code: a new folder (double click on a platform, Back, Up) puts the camera at the overview without
-a flight; only the shown folder's own items (`Owner::Row`) can be selected, marked or dropped on, while scanned items
-in subfolders (`Owner::Node`) can only be opened; platforms have one fixed height and tell nothing about size or age.
+Done: flights into and out of folders, search beams, age as patina, folder size as platform thickness (a lower
+bound shown as "at least"), scanned items that can be picked (open, open in new tab or window, open file location,
+copy path and name) and drops onto every platform, which rises under the drag.
 
-Recommended first: 1, 5 and 6.
-
-1. **Fly into a folder**: a double click on a subfolder platform flies the camera to it, the new scene is built with
-   that platform as its root and the camera lands seamlessly in front of it; Back (Alt+←) and Up (Alt+↑) fly
-   backwards out and up; with reduced motion it jumps as today.
-2. **Parent as hinterland**: behind the camera stands the parent folder's platform with the siblings, faint in the
+1. **Parent as hinterland**: behind the camera stands the parent folder's platform with the siblings, faint in the
    fog, so turning around shows where one came from; a double click on it goes up.
-3. **Lit trail**: the roads the camera flew in on stay softly lit like a breadcrumb trail, for the tab's session.
-4. **Bird's-eye view**: besides Home (overview) a command for a top-down map view, in menu, palette and shortcut,
+2. **Lit trail**: the roads the camera flew in on stay softly lit like a breadcrumb trail, for the tab's session.
+3. **Bird's-eye view**: besides Home (overview) a command for a top-down map view, in menu, palette and shortcut,
    without a new on-screen control.
-5. **Search beacons**: type-ahead or the filter puts a vertical light beam over every match, also over matches in
-   scanned subfolders (the scan tree has their names); the beams pierce the fog, so the overview shows where in the
-   tree something lies.
-6. **Age as patina**: new files are fully saturated, older ones increasingly desaturated and dusty while their class
-   color stays recognizable, so one look shows where work happened lately.
-7. **Folder size**: the platform's thickness or a narrow base shows the sum of the scanned sizes; the scan is
-   limited (levels, files per folder), so the sum is often a lower bound and is shown as one ("≥ 3.2 GB").
-8. **Thumbnails on the roofs**: near image and video blocks (within the file label distance) show their thumbnail
+4. **Thumbnails on the roofs**: near image and video blocks (within the file label distance) show their thumbnail
    from the icon cache on their top face, so a photo folder becomes a walkable contact sheet.
-9. **"More not shown" at the edge**: a platform with entries left out by the limits gets a hinted row of fading
+5. **"More not shown" at the edge**: a platform with entries left out by the limits gets a hinted row of fading
    blocks at its edge, not only a line in the info panel.
-10. **Drop onto every platform**: dragging a file onto a scanned subfolder platform, even two levels deep, moves or
-    copies it there; the platform rises visibly while a drag hovers over it.
-11. **Scanned items selectable**: selection and context menu also for items of the subfolder scan, at least open,
-    copy path and show in folder.
-12. **Watcher changes**: a new block grows out of its platform, a deleted one sinks in, a moved one glides along the
-    road to its new folder when both are in view.
-13. **Contact shadows**: a dark rectangle under each near block on its platform for grounding and depth, left out
-    for far blocks like the existing detail level; measure on real Linux hardware that frames stay below 4 ms with
-    100k items.
-14. **Sky by time of day**: the sky follows the clock, in the dark theme a night with stars like the timeline's, so
-    both views feel like one world.
+6. **Scanned items further**: dragging picked scanned items out, and cut, copy, delete and rename on them.
+7. **Watcher changes**: a new block grows out of its platform, a deleted one sinks in, a moved one glides along the
+   road to its new folder when both are in view; a drop into a scanned subfolder shows up there.
+8. **Contact shadows**: a dark rectangle under each near block on its platform for grounding and depth, left out
+   for far blocks like the existing detail level; measure on real Linux hardware that frames stay below 4 ms with
+   100k items.
+9. **Sky by time of day**: the sky follows the clock, in the dark theme a night with stars like the timeline's, so
+   both views feel like one world.

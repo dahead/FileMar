@@ -1,5 +1,6 @@
 //! Mouse and keys of the landscape: a press on an item selects it (Ctrl toggles, Shift extends) and dragging it
-//! drags the selection out, a double click opens it; dragging anywhere else turns the view; holding the right
+//! drags the selection out, a double click opens it; an item found in the subfolders is picked instead (Ctrl or
+//! Shift adds), and Esc lets the picked items go; dragging anywhere else turns the view; holding the right
 //! button turns the view and lets W/A/S/D (Q/E down and up, Shift faster) walk, a right click without moving opens
 //! the context menu; the wheel moves forward and back; Home flies to the overview. A click on a line chooses its
 //! road, Esc or a click on empty ground lets it go. Other keys are the list's.
@@ -54,7 +55,7 @@ struct Press {
     /// Pressed on an already selected item without modifiers: on release without dragging only it stays selected.
     pending_single: Option<u32>,
     /// The scene the press was made on: its rows are positions in that view, of no use once it changed.
-    scene: (u64, u64, u64),
+    scene: super::SceneKey,
 }
 
 #[derive(Default)]
@@ -86,6 +87,11 @@ impl FileList {
         }
         if ks.key == "escape" && plain && self.scape.roads.chosen.is_some() {
             self.scape_choose_road(None, cx);
+            return true;
+        }
+        if ks.key == "escape" && plain && !self.scape.picked.is_empty() {
+            self.scape.picked.clear();
+            cx.notify();
             return true;
         }
         let walking = self.scape.input.press.is_some_and(|p| p.button == MouseButton::Right);
@@ -132,13 +138,19 @@ impl FileList {
                         self.sel.select_only(self.view[row as usize]);
                         self.open_selected(cx);
                     }
-                    Some(Owner::Node(node)) => self.scape_open_node(node, cx),
+                    Some(Owner::Node(node)) => {
+                        self.scape_pick_node(node, false);
+                        self.scape_open_picked(false, cx);
+                    }
                     _ => {}
                 }
                 return cx.notify();
             }
             MouseButton::Left => {
-                if let Some(Owner::Row(row)) = owner {
+                if let Some(Owner::Node(node)) = owner {
+                    self.scape_pick_node(node, command || mods.shift);
+                } else if let Some(Owner::Row(row)) = owner {
+                    self.scape.picked.clear();
                     let item = self.view[row as usize];
                     self.pointer.drag_armed = true;
                     if mods.shift {
@@ -223,19 +235,29 @@ impl FileList {
                     let road = self.scape_pick_road(p);
                     if road.is_none() {
                         self.sel.clear();
+                        self.scape.picked.clear();
                     }
                     if road.is_some() || self.scape.roads.chosen.is_some() {
                         self.scape_choose_road(road, cx);
                     }
                 }
-                Some(Owner::Root) if !press.command => self.sel.clear(),
+                Some(Owner::Root) if !press.command => {
+                    self.sel.clear();
+                    self.scape.picked.clear();
+                }
                 _ => {}
             },
             MouseButton::Right => {
                 self.scape.input.keys = KeysHeld::default();
                 if click {
                     match press.owner {
+                        Some(Owner::Node(node)) => {
+                            if !self.scape.picked.contains(&node) {
+                                self.scape_pick_node(node, false);
+                            }
+                        }
                         Some(Owner::Row(row)) => {
+                            self.scape.picked.clear();
                             let item = self.view[row as usize];
                             if self.sel.is_selected(item) {
                                 self.sel.cursor = Some(item);
@@ -244,7 +266,10 @@ impl FileList {
                             }
                             self.scape.followed = self.sel.cursor;
                         }
-                        _ if !press.command => self.sel.clear(),
+                        _ if !press.command => {
+                            self.sel.clear();
+                            self.scape.picked.clear();
+                        }
                         _ => {}
                     }
                     cx.emit(ListEvent::ContextMenu(p.to_point()));
@@ -253,20 +278,6 @@ impl FileList {
             _ => {}
         }
         cx.notify();
-    }
-
-    /// Double click on an item found by the subfolder scan: shows its folder (a folder itself, a file's folder
-    /// with the file selected).
-    fn scape_open_node(&mut self, node: u32, cx: &mut Context<Self>) {
-        let Some(tree) = self.scape.tree.clone() else { return };
-        let path = tree.path(&self.folder, node);
-        if tree.nodes[node as usize].is_folder() {
-            self.navigate(path, cx);
-        } else if let Some(parent) = path.parent() {
-            let name = tree.name(node).to_owned();
-            self.navigate(parent.to_path_buf(), cx);
-            self.reselect_names(vec![name]);
-        }
     }
 }
 

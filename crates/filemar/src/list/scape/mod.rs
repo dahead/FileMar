@@ -1,12 +1,16 @@
 //! The 3D landscape view of the list (`ViewMode::Landscape`, geometry in core `scape`): the shown items stand on
 //! one platform, subfolders behind it. The scene is rebuilt only when the shown items or the subfolder scan
 //! change; a frame projects the visible blocks ([`paint`]). Root items are the list's own items, so selection,
-//! commands, context menu and drags work as in every view; the camera follows the selection ([`input`] for the
-//! mouse and the walking keys).
+//! commands, context menu and drags work as in every view; items found in the subfolders can be picked and
+//! dropped on ([`picked`]); the camera follows the selection ([`input`] for the mouse and the walking keys) and
+//! flies between folders ([`arrive`]); search beams mark matches ([`beams`]).
 
+mod arrive;
+mod beams;
 mod ground;
 mod input;
 mod paint;
+mod picked;
 mod road;
 mod scan;
 
@@ -15,7 +19,6 @@ use super::geom::{Rect, V2, v2};
 use super::layout::Layout;
 use crate::shared::Shared;
 use crate::theme::scape as sm;
-use filemar_core::listing::Listing;
 use filemar_core::scape::camera::{Camera, Flight};
 use filemar_core::scape::project::Projector;
 use filemar_core::scape::scan::Tree;
@@ -29,8 +32,8 @@ use std::sync::Arc;
 #[derive(Default)]
 pub(super) struct Scape {
     scene: Scene,
-    /// (view version, load generation, scan version) the scene was built for.
-    built: Option<(u64, u64, u64)>,
+    /// What the scene was built for ([`FileList::scape_key`]).
+    built: Option<SceneKey>,
     camera: Camera,
     flight: Option<Flight>,
     /// The folder the camera was placed for, and whether the user moved it since (until then it follows the
@@ -55,7 +58,17 @@ pub(super) struct Scape {
     input: input::InputState,
     /// Time of the last walking step.
     last_step: Option<f64>,
+    /// The flight waiting for the next folder's scene.
+    arrival: Option<arrive::Pending>,
+    /// Picked items of the subfolder scan (scan nodes).
+    picked: Vec<u32>,
+    /// The platform a drag hovers over.
+    drop_block: Option<u32>,
+    beams: beams::Beams,
 }
+
+/// What a scene is built from: view version, load generation, scan version, calculated folder sizes.
+type SceneKey = (u64, u64, u64, usize);
 
 impl Scape {
     fn projector(&self) -> Projector {
@@ -91,24 +104,30 @@ impl Scape {
 
 /// The shown items as the scene reads them: names only of the items it places.
 struct Shown<'a> {
-    view: &'a [u32],
-    listing: &'a Listing,
+    list: &'a FileList,
 }
 
 impl RootEntries for Shown<'_> {
     fn count(&self) -> usize {
-        self.view.len()
+        self.list.view.len()
     }
 
     fn is_folder(&self, row: usize) -> bool {
-        self.listing.item(self.view[row] as usize).is_dir()
+        self.list.listing.item(self.list.view[row] as usize).is_dir()
     }
 
     fn entry(&self, row: usize) -> RootEntry<'_> {
-        let i = self.view[row] as usize;
-        let it = self.listing.item(i);
-        RootEntry { name: self.listing.name(i), size: it.size, folder: it.is_dir() }
+        let i = self.list.view[row];
+        let it = self.list.listing.item(i as usize);
+        // A folder's size is its total only once it was calculated.
+        let size = if !it.is_dir() || self.list.folder_size_known(i) { it.size } else { 0 };
+        RootEntry { name: self.list.listing.name(i as usize), size, modified: it.modified, folder: it.is_dir() }
     }
+}
+
+/// Now, seconds since the Unix epoch.
+fn unix_now() -> i64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64)
 }
 
 impl FileList {
@@ -121,16 +140,25 @@ impl FileList {
             self.scape.roads = road::RoadState::default();
             self.scape_forget_scan();
         }
+        if self.has_selection() {
+            self.scape.picked.clear();
+        }
         self.scape_scan();
         let key = self.scape_key();
-        if self.scape.built != Some(key) {
+        let rebuilt = self.scape.built != Some(key);
+        if rebuilt {
             self.scape.built = Some(key);
-            let shown = Shown { view: &self.view, listing: &self.listing };
-            self.scape.scene = Scene::build(&shown, self.scape.tree.as_deref());
-            self.scape.hovered = None;
+            let scene = Scene::build(&Shown { list: self }, self.scape.tree.as_deref(), unix_now());
+            self.scape.scene = scene;
+            (self.scape.hovered, self.scape.drop_block) = (None, None);
             self.scape_roads_rebuilt();
             if !self.scape.moved {
-                self.scape.camera = view::overview(&self.scape.scene);
+                // Unmoved, the camera keeps to the overview while items stream in (a flight heads for it).
+                let to = view::overview(&self.scape.scene);
+                match self.scape.flight {
+                    Some(f) => self.scape.flight = Some(f.retarget(to, crate::anim::now())),
+                    None => self.scape.camera = to,
+                }
             }
         }
         if new_folder {
@@ -138,6 +166,10 @@ impl FileList {
             (self.scape.flight, self.scape.moved) = (None, false);
             self.scape.followed = self.sel.cursor;
         }
+        if rebuilt || new_folder {
+            self.scape_arrive(cx);
+        }
+        self.scape_update_beams();
         if self.sel.cursor != self.scape.followed {
             self.scape.followed = self.sel.cursor;
             if let Some(b) = self.sel.cursor.and_then(|item| self.scape_block_of_item(item))
@@ -196,9 +228,9 @@ impl FileList {
         }
     }
 
-    /// What the scene is built from: (view version, load generation, scan version).
-    fn scape_key(&self) -> (u64, u64, u64) {
-        (self.view_version, self.load_generation, self.scape.tree_version)
+    /// What the scene is built from.
+    fn scape_key(&self) -> SceneKey {
+        (self.view_version, self.load_generation, self.scape.tree_version, self.sized_count())
     }
 
     fn scape_pick(&self, p: V2) -> Option<u32> {

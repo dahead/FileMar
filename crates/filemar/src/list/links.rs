@@ -11,11 +11,14 @@ use std::path::PathBuf;
 impl FileList {
     /// One search result is selected: its folder can be shown with it selected.
     pub fn can_open_location(&self) -> bool {
-        self.search_scope().is_some() && self.selected_count() == 1
+        (self.search_scope().is_some() && self.selected_count() == 1) || self.picked_items().len() == 1
     }
 
     /// Shows the folder of the selected search result with the item selected.
     pub fn open_file_location(&mut self, cx: &mut Context<Self>) {
+        if self.has_picked() {
+            return self.scape_open_picked_location(cx);
+        }
         let Some(i) = self.sel.in_order(&self.view).next() else { return };
         let (folder, name) = (self.item_folder(i as usize), self.listing.name(i as usize).to_owned());
         self.navigate(folder, cx);
@@ -91,8 +94,11 @@ impl FileList {
         });
     }
 
-    /// Full paths of the selected folders, in view order.
+    /// Full paths of the selected folders in view order (in the landscape, else of the picked scanned folders).
     pub fn selected_folder_paths(&self) -> Vec<PathBuf> {
+        if self.has_picked() {
+            return self.picked_items().into_iter().filter(|(_, folder)| *folder).map(|(path, _)| path).collect();
+        }
         self.sel
             .in_order(&self.view)
             .filter(|&i| self.listing.item(i as usize).is_dir())

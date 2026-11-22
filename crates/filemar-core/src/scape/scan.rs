@@ -1,7 +1,8 @@
 //! The subfolder scan of the landscape view: the shown folder's subfolders read a few levels deep on a worker,
 //! breadth first (near levels fill first), limited per folder and in total, links and other file systems not
 //! entered. The result is one flat tree with all names in one string: a folder's children are consecutive
-//! nodes, its files (largest first) before its folders (by name).
+//! nodes, its files (largest first) before its folders (by name). Every folder also sums the sizes and the newest
+//! change of everything read below it, so its platform can show how big and how fresh it is.
 
 use super::class::FileClass;
 use crate::control::{Cancelled, Control};
@@ -47,8 +48,14 @@ pub struct Node {
     name_len: u32,
     pub parent: u32,
     pub kind: NodeKind,
-    /// Bytes of a file.
+    /// Bytes of a file; of a folder, the sum of all files read in it and below (also those not placed).
     pub size: u64,
+    /// Last write time of a file (seconds since the Unix epoch, 0 = unknown); of a folder, the newest of its own
+    /// and of everything read below it.
+    pub modified: i64,
+    /// A folder's `size` is exact: it and every folder below were read whole, nothing hidden left out. Otherwise
+    /// the size is a lower bound.
+    pub complete: bool,
     /// First child; then `files` files and `dirs` folders.
     pub first: u32,
     pub files: u32,
@@ -109,7 +116,7 @@ impl Tree {
     }
 
     /// Adds a node; `raw` is the name on disk when `name` is a lossy copy of it.
-    fn push(&mut self, name: &str, raw: Option<&OsStr>, parent: u32, kind: NodeKind, size: u64) -> u32 {
+    fn push(&mut self, name: &str, raw: Option<&OsStr>, parent: u32, kind: NodeKind, size: u64, modified: i64) -> u32 {
         let name_start = self.names.len() as u32;
         self.names.push_str(name);
         if let Some(raw) = raw {
@@ -121,6 +128,8 @@ impl Tree {
             parent,
             kind,
             size,
+            modified,
+            complete: false,
             first: 0,
             files: 0,
             dirs: 0,
@@ -136,6 +145,7 @@ struct Entry {
     /// The name on disk when it is not valid Unicode (the scratch text holds a lossy copy).
     raw: Option<OsString>,
     size: u64,
+    modified: i64,
     attrs: u32,
 }
 
@@ -152,7 +162,7 @@ pub fn scan(
     for name in tops {
         let name = name.as_ref();
         let raw = name.to_str().is_none().then_some(name);
-        tree.push(&name.to_string_lossy(), raw, NONE, NodeKind::Folder { read: false }, 0);
+        tree.push(&name.to_string_lossy(), raw, NONE, NodeKind::Folder { read: false }, 0, 0);
     }
     tree.tops = tops.len() as u32;
     let mut queue: VecDeque<(u32, PathBuf, u8)> =
@@ -166,15 +176,17 @@ pub fn scan(
         text.clear();
         files.clear();
         dirs.clear();
-        let mut entries = 0u32;
+        let (mut entries, mut hidden) = (0u32, false);
         let read = reader.read_dir(&path, &mut |name, meta| {
             entries += 1;
             if !limits.show_hidden && meta.attrs & ATTR_HIDDEN != 0 {
+                hidden = true;
                 return;
             }
             let raw = name.to_str().is_none().then(|| name.to_owned());
             let name = name.to_string_lossy();
-            let e = Entry { name: (text.len() as u32, name.len() as u32), raw, size: meta.size, attrs: meta.attrs };
+            let (size, modified, attrs) = (meta.size, meta.modified, meta.attrs);
+            let e = Entry { name: (text.len() as u32, name.len() as u32), raw, size, modified, attrs };
             text.push_str(&name);
             if meta.attrs & ATTR_DIRECTORY != 0 { dirs.push(e) } else { files.push(e) }
         });
@@ -190,11 +202,12 @@ pub fn scan(
         let first = tree.nodes.len() as u32;
         for e in &files[..file_take as usize] {
             let name = name_of(e);
-            tree.push(name, e.raw.as_deref(), node, NodeKind::File(FileClass::of_name(name)), e.size);
+            let kind = NodeKind::File(FileClass::of_name(name));
+            tree.push(name, e.raw.as_deref(), node, kind, e.size, e.modified);
         }
         for e in &dirs[..dir_take as usize] {
             let name = name_of(e);
-            let child = tree.push(name, e.raw.as_deref(), node, NodeKind::Folder { read: false }, 0);
+            let child = tree.push(name, e.raw.as_deref(), node, NodeKind::Folder { read: false }, 0, e.modified);
             if level < limits.levels {
                 let child_path = path.join(e.raw.as_deref().unwrap_or(OsStr::new(name)));
                 if e.attrs & ATTR_REPARSE == 0 && volumes.enters(reader, &child_path, e.attrs) {
@@ -202,9 +215,32 @@ pub fn scan(
                 }
             }
         }
+        // Every file counts towards the folder's size, also those not placed.
+        let bytes = files.iter().map(|e| e.size).sum::<u64>();
+        let newest = files.iter().chain(&dirs).map(|e| e.modified).max().unwrap_or(0);
         let n = &mut tree.nodes[node as usize];
         n.kind = NodeKind::Folder { read: true };
         (n.first, n.files, n.dirs, n.entries) = (first, file_take, dir_take, entries);
+        (n.size, n.modified) = (bytes, n.modified.max(newest));
+        n.complete = !hidden && dir_take as usize == dirs.len();
     }
+    tree.sum_up();
     Ok(tree)
+}
+
+impl Tree {
+    /// Adds each folder's size and newest change to its parent's, deepest first (a child always comes after its
+    /// parent), so a folder holds the totals of everything read below it.
+    fn sum_up(&mut self) {
+        for i in (0..self.nodes.len()).rev() {
+            let n = self.nodes[i];
+            if !n.is_folder() || n.parent == NONE {
+                continue;
+            }
+            let p = &mut self.nodes[n.parent as usize];
+            p.size += n.size;
+            p.modified = p.modified.max(n.modified);
+            p.complete &= n.complete;
+        }
+    }
 }

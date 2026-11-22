@@ -3508,6 +3508,12 @@ msgstr[1] "{} weitere Einträge nicht gezeigt"
 msgid "scape.not_read"
 msgstr "Nicht gelesen – Doppelklick öffnet"
 
+msgid "scape.size_at_least"
+msgstr "mindestens {} insgesamt"
+
+msgid "scape.size_in_all"
+msgstr "{} insgesamt"
+
 msgid "select.deselect"
 msgstr "Abwählen"
 

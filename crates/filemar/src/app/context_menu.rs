@@ -135,6 +135,8 @@ impl Root {
         };
         if has_selection {
             menu.item_menu(open_with);
+        } else if self.active_list().is_some_and(|l| l.read(cx).has_picked()) {
+            menu.picked_menu();
         } else {
             menu.background_menu(open_with);
         }
@@ -277,6 +279,22 @@ impl MenuBuilder<'_> {
             self.entry(6, Cmd::ShowMoreOptions);
         }
         self.entry(6, Cmd::Properties);
+    }
+
+    /// The menu of items picked in the landscape's subfolders (not items of the shown folder): open them, show
+    /// where they are, copy their paths.
+    fn picked_menu(&mut self) {
+        if Command::get(Cmd::Open).shown() {
+            self.separator_for(0);
+            let entry = self.command_entry(Command::get(Cmd::Open)).bold();
+            self.entries.push(entry);
+        }
+        self.entry(0, Cmd::OpenInNewTab);
+        self.entry(0, Cmd::OpenInNewTabGroup);
+        self.entry(0, Cmd::OpenInNewWindow);
+        self.entry(0, Cmd::OpenFileLocation);
+        self.entry(1, Cmd::CopyPath);
+        self.entry(1, Cmd::CopyName);
     }
 
     /// A network drive or mount selected in This PC: Disconnect, or Reconnect for a remembered drive (like the

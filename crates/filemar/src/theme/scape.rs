@@ -43,6 +43,20 @@ pub const LOOK_PER_PIXEL: f32 = 0.004;
 pub const WHEEL_STEP: f32 = 3.0;
 /// Duration of a camera flight (seconds; zero with reduced motion).
 pub const FLIGHT: f32 = 0.45;
+/// Duration of the flight into a subfolder or out to a parent folder.
+pub const ARRIVAL: f32 = 0.7;
+/// How far a platform rises while a drag hovers over it (world units).
+pub const DROP_RISE: f32 = 0.5;
+/// Search beams: how high they reach above their block (world units), the narrowest a beam's core gets (pixels),
+/// its width in the world, the glow around it, and how many are drawn at most.
+pub const BEAM_HEIGHT: f32 = 70.0;
+pub const BEAM_MIN_PIXELS: f32 = 1.5;
+pub const BEAM_WIDTH: f32 = 0.3;
+pub const BEAM_GLOW: f32 = 3.0;
+pub const MAX_BEAMS: usize = 3000;
+/// How much of its color an item loses with a full patina, and how much dust it takes on.
+const PATINA_GRAY: f32 = 0.75;
+const PATINA_DUST: f32 = 0.3;
 /// Pointer movement (pixels) after which a press turns the view (or drags the items) instead of clicking.
 pub const DRAG_THRESHOLD: f32 = 4.0;
 /// Width of the rename field over a label.
@@ -64,6 +78,12 @@ pub struct ScapeColors {
     pub label_bg: Rgba,
     pub label_text: Rgba,
     pub accent: Rgba,
+    /// What old items fade towards.
+    pub dust: Rgba,
+    /// A search beam's core, its upper part and its glow.
+    pub beam: Rgba,
+    pub beam_upper: Rgba,
+    pub beam_glow: Rgba,
     dark: bool,
 }
 
@@ -86,6 +106,14 @@ impl ScapeColors {
             label_bg: Rgba { a: 0.72, ..mix(p.content, deep, 0.4) },
             label_text: p.text,
             accent: p.accent,
+            dust: if p.dark {
+                Rgba { r: 0.42, g: 0.39, b: 0.35, a: 1.0 }
+            } else {
+                Rgba { r: 0.66, g: 0.62, b: 0.56, a: 1.0 }
+            },
+            beam: mix(p.accent, white, 0.55),
+            beam_upper: Rgba { a: 0.45, ..mix(p.accent, white, 0.4) },
+            beam_glow: Rgba { a: 0.16, ..mix(p.accent, white, 0.3) },
             dark: p.dark,
         }
     }
@@ -112,6 +140,16 @@ impl ScapeColors {
         };
         gpui::Rgba::from(gpui::hsla(hue, sat, light, 1.0))
     }
+}
+
+/// `c` aged by `patina` (0…1): grayer and dustier, keeping enough of its hue to stay recognizable.
+pub fn patina(c: Rgba, patina: f32, dust: Rgba) -> Rgba {
+    if patina <= 0.0 {
+        return c;
+    }
+    let gray = c.r * 0.3 + c.g * 0.59 + c.b * 0.11;
+    let grayed = mix(c, Rgba { r: gray, g: gray, b: gray, a: c.a }, patina * PATINA_GRAY);
+    mix(grayed, dust, patina * PATINA_DUST)
 }
 
 /// How bright a side of a block is (light from above, front right).

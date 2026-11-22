@@ -20,6 +20,12 @@ impl TypeAhead {
     pub fn reset(&mut self) {
         self.text.clear();
     }
+
+    /// The text collected so far, while it is still being typed.
+    pub fn active(&self) -> Option<&str> {
+        let fresh = self.last.is_some_and(|last| last.elapsed().as_secs_f64() <= m::TYPE_AHEAD_RESET);
+        (fresh && !self.text.is_empty()).then_some(self.text.as_str())
+    }
 }
 
 impl FileList {
@@ -145,6 +151,7 @@ impl FileList {
         if n == 0 {
             return true;
         }
+        self.scape_type_ahead_typed(cx);
         let start = self.sel.cursor.and_then(|c| row_of(&self.view, c)).unwrap_or(0) + skip_current as usize;
         let found = (0..n)
             .map(|k| (start + k) % n)

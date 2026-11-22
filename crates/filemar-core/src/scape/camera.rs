@@ -86,6 +86,13 @@ impl Flight {
         &self.to
     }
 
+    /// The same flight heading for `to` instead: from where it is at `now`, arriving when it would have.
+    pub fn retarget(&self, to: Camera, now: f64) -> Flight {
+        let (from, _) = self.at(now);
+        let left = (self.start + f64::from(self.duration) - now).max(0.0) as f32;
+        Flight { from, to, start: now, duration: left }
+    }
+
     /// The pose at time `now` and whether the flight has arrived.
     pub fn at(&self, now: f64) -> (Camera, bool) {
         if self.duration <= 0.0 {

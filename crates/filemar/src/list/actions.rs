@@ -13,7 +13,7 @@ use std::collections::HashSet;
 use std::path::PathBuf;
 
 /// Opening more files at once than this asks first.
-const MAX_OPEN_AT_ONCE: usize = 16;
+pub(super) const MAX_OPEN_AT_ONCE: usize = 16;
 
 impl FileList {
     pub fn has_selection(&self) -> bool {
@@ -62,6 +62,9 @@ impl FileList {
     }
 
     fn open_items(&mut self, confirmed: bool, cx: &mut Context<Self>) {
+        if self.has_picked() {
+            return self.scape_open_picked(confirmed, cx);
+        }
         let items: Vec<u32> = self.sel.in_order(&self.view).collect();
         if let [item] = items[..]
             && (self.listing.item(item as usize).is_dir()
@@ -279,6 +282,9 @@ impl FileList {
     pub fn selected_paths_as(&self, format: filemar_core::copy_path::PathFormat) -> String {
         let mut paths: Vec<String> =
             self.sel.in_order(&self.view).map(|i| self.item_path(i as usize).to_string_lossy().into_owned()).collect();
+        if paths.is_empty() {
+            paths.extend(self.picked_items().into_iter().map(|(p, _)| p.to_string_lossy().into_owned()));
+        }
         if paths.is_empty() {
             paths.push(self.folder.to_string_lossy().into_owned());
         }

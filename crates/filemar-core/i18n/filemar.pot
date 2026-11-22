@@ -3508,6 +3508,12 @@ msgstr[1] ""
 msgid "scape.not_read"
 msgstr ""
 
+msgid "scape.size_at_least"
+msgstr ""
+
+msgid "scape.size_in_all"
+msgstr ""
+
 msgid "select.deselect"
 msgstr ""
 
