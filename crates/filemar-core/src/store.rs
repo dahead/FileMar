@@ -44,7 +44,7 @@ impl Format {
 /// What [`load_reporting`] had to leave out.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Report {
-    /// Values that could not be read; their fields have the defaults ("theme", "folder_views./data").
+    /// Values that could not be read; their fields have the defaults ("theme", "saved_views./data").
     pub dropped: Vec<String>,
     /// The file could not be read at all (not TOML / JSON): everything has the defaults.
     pub unreadable: bool,

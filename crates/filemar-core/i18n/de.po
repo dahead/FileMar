@@ -477,6 +477,9 @@ msgstr "Filtern"
 msgid "cmd.focus_other_half"
 msgstr "Andere Hälfte fokussieren"
 
+msgid "cmd.forget_folder_view"
+msgstr "Ordneransicht vergessen"
+
 msgid "cmd.full_screen"
 msgstr "Vollbild"
 
@@ -659,6 +662,9 @@ msgstr "Salbei (hell)"
 
 msgid "cmd.sand_light"
 msgstr "Sand (hell)"
+
+msgid "cmd.save_folder_view"
+msgstr "Ansicht für diesen Ordner speichern"
 
 msgid "cmd.select_all"
 msgstr "Alles auswählen"
@@ -2646,6 +2652,9 @@ msgstr "Datum und Uhrzeit"
 msgid "prefs.default_view"
 msgstr "Standardansicht"
 
+msgid "prefs.default_view_help"
+msgstr "Neue Tabs beginnen mit dieser Ansicht, Sortierung, Gruppierung und den Spalten unten. Ein Tab behält seine Ansicht beim Browsen; nur Ordner mit gespeicherter Ansicht (Speichern-Knopf neben dem Favoritenstern) öffnen mit ihrer eigenen."
+
 msgid "prefs.delete_group"
 msgstr "Gruppe löschen"
 
@@ -2727,13 +2736,10 @@ msgstr "Das erste ausgewählte Element (der Ordner, wenn nichts ausgewählt ist)
 msgid "prefs.folders_drives_open_filemar"
 msgstr "Ordner und Laufwerke öffnen sich in filemar statt im Dateimanager des Systems. Jederzeit rückgängig zu machen."
 
-msgid "prefs.folders_keep_view_chose"
-msgstr "Ordner ohne eigene Ansicht zeigen diese; Sortierung, Gruppierung und Spalten sind dann die Standards darunter."
-
 msgid "prefs.forget_views_folders"
 msgid_plural "prefs.forget_views_folders"
-msgstr[0] "Ansicht von {} Ordner vergessen"
-msgstr[1] "Ansichten von {} Ordnern vergessen"
+msgstr[0] "Gespeicherte Ansicht von {} Ordner vergessen"
+msgstr[1] "Gespeicherte Ansichten von {} Ordnern vergessen"
 
 msgid "prefs.full_screen_f11_shift"
 msgstr "Vollbild mit F11. Umschalt+F11 bietet zusätzlich Vollbild nur mit dem aktuellen Tab."
@@ -2814,10 +2820,10 @@ msgid "prefs.middle_click"
 msgstr "Mittelklick"
 
 msgid "prefs.most_folders_help"
-msgstr "Ist die Liste voll, wird der Ordner vergessen, der am längsten nicht geändert wurde."
+msgstr "Ist die Liste voll, wird der Ordner vergessen, dessen Ansicht am längsten gespeichert ist."
 
 msgid "prefs.most_folders_remembered"
-msgstr "Höchstens gemerkte Ordner"
+msgstr "Höchstens Ordner mit gespeicherter Ansicht"
 
 msgid "prefs.motion_rendering"
 msgstr "Bewegung und Darstellung"
@@ -2968,12 +2974,6 @@ msgstr "Animationen reduzieren"
 
 msgid "prefs.released"
 msgstr "veröffentlicht am {}"
-
-msgid "prefs.remember_view_help"
-msgstr "Ordner behalten Ansicht, Zoom, Sortierung, Gruppierung und Spalten, die dort gewählt wurden. Aus: eine Ansicht für alle Ordner."
-
-msgid "prefs.remember_view_per_folder"
-msgstr "Ansicht pro Ordner merken"
 
 msgid "prefs.remove"
 msgstr "Entfernen"
@@ -3174,7 +3174,7 @@ msgid "prefs.version_cannot_read"
 msgstr "Diese Version kann nicht lesen: {}."
 
 msgid "prefs.views_per_folder"
-msgstr "Ansichten pro Ordner"
+msgstr "Gespeicherte Ordneransichten"
 
 msgid "prefs.waiting_file_operations_finish"
 msgstr "Wartet, bis die Dateivorgänge fertig sind."
@@ -3761,11 +3761,17 @@ msgstr "Keine Shell gefunden."
 msgid "toolbar.filter_folder"
 msgstr "Diesen Ordner nach Name, Größe, Datum und Typ filtern"
 
+msgid "toolbar.forget_folder_view"
+msgstr "Dieser Ordner öffnet mit seiner gespeicherten Ansicht (Klick vergisst sie)"
+
 msgid "toolbar.group_wheel_next"
 msgstr "Gruppieren nach (Mausrad oder Strg+Klick: nächste Gruppierung; nur in der Detailansicht)"
 
 msgid "toolbar.new_folder_text_document"
 msgstr "Neu: Ordner, Textdokument, Tab, Fenster"
+
+msgid "toolbar.save_folder_view_changes"
+msgstr "Geänderte Ansicht für diesen Ordner speichern"
 
 msgid "toolbar.settings"
 msgstr "Einstellungen"

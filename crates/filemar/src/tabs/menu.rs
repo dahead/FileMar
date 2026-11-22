@@ -119,8 +119,10 @@ pub fn apply(tabs: &mut Tabs, cmd: TabCmd, out: &mut Vec<BarAction>) {
             let Some(i) = at(tabs, id) else { return };
             let tab = &tabs.tabs[i];
             let (path, history, group) = (tab.path.clone(), tab.history.clone(), tab.group.clone());
+            let look = tab.saved.look.clone();
             let new = tabs.open(path, Some(i + 1), group, true);
             tabs.tabs[new].history = history;
+            tabs.tabs[new].saved.look = look;
         }
         TabCmd::Pin(id, pinned) => {
             if let Some(i) = at(tabs, id) {

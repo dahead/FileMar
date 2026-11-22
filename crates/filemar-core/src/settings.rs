@@ -226,11 +226,10 @@ pub struct Settings {
     pub column_widths: BTreeMap<String, f32>,
     /// Visible columns of the details view, in display order (Name is always among them).
     pub columns: Vec<Column>,
-    /// How each folder looks where it differs from the defaults (path key -> entry, `crate::folder_view`).
-    pub folder_views: BTreeMap<String, crate::folder_view::FolderView>,
-    /// Folders keep their own view, zoom, sort order, grouping and columns; off: one look for all folders.
-    pub remember_folder_views: bool,
-    /// Folders remembered at most (the ones changed longest ago go first).
+    /// The looks the user saved for folders (path key -> entry, `crate::folder_view`); every other folder shows the
+    /// look of the tab browsing into it.
+    pub saved_views: BTreeMap<String, crate::folder_view::SavedView>,
+    /// Folders with a saved look at most (the ones saved longest ago go first).
     pub max_folder_views: usize,
     pub folder_colors: FolderColors,
     /// The tag list in display order (`tags`); `None` until the UI first starts, which fills in Finder's seven color
@@ -335,8 +334,7 @@ impl Default for Settings {
             group_by: Default::default(),
             column_widths: BTreeMap::new(),
             columns: Column::DEFAULT.to_vec(),
-            folder_views: BTreeMap::new(),
-            remember_folder_views: true,
+            saved_views: BTreeMap::new(),
             max_folder_views: crate::folder_view::DEFAULT_MAX_FOLDER_VIEWS,
             folder_colors: FolderColors::default(),
             tags: None,
@@ -456,8 +454,6 @@ impl Settings {
         self.folder_colors.set_case(case);
         self.large_icon_size = crate::zoom::clamp(ViewMode::LargeIcons, self.large_icon_size);
         self.scroll_lines = self.scroll_lines.clamp(1, 10);
-        // An entry left without values (all unreadable) is no entry.
-        self.folder_views.retain(|_, e| !e.is_empty());
         self.trim_folder_views();
         self.sidebar_zoom = crate::zoom::pane_clamp(self.sidebar_zoom);
         self.preview_zoom = crate::zoom::pane_clamp(self.preview_zoom);

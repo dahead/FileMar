@@ -137,6 +137,11 @@ pub enum Cmd {
     CalculateFolderSizes,
     /// Every column of the details view gets its auto width again (forgets the sizes the user gave them).
     SizeColumnsToFit,
+    /// The shown folder opens with the list's current look from now on (else it shows the look of the tab
+    /// browsing into it); the button left of the favorite star.
+    SaveFolderView,
+    /// The shown folder forgets its saved look.
+    ForgetFolderView,
     Refresh,
     // Go
     Back,

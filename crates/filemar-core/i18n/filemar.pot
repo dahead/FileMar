@@ -477,6 +477,9 @@ msgstr ""
 msgid "cmd.focus_other_half"
 msgstr ""
 
+msgid "cmd.forget_folder_view"
+msgstr ""
+
 msgid "cmd.full_screen"
 msgstr ""
 
@@ -658,6 +661,9 @@ msgid "cmd.sage_light"
 msgstr ""
 
 msgid "cmd.sand_light"
+msgstr ""
+
+msgid "cmd.save_folder_view"
 msgstr ""
 
 msgid "cmd.select_all"
@@ -2646,6 +2652,9 @@ msgstr ""
 msgid "prefs.default_view"
 msgstr ""
 
+msgid "prefs.default_view_help"
+msgstr ""
+
 msgid "prefs.delete_group"
 msgstr ""
 
@@ -2725,9 +2734,6 @@ msgid "prefs.first_selected_item_folder"
 msgstr ""
 
 msgid "prefs.folders_drives_open_filemar"
-msgstr ""
-
-msgid "prefs.folders_keep_view_chose"
 msgstr ""
 
 msgid "prefs.forget_views_folders"
@@ -2967,12 +2973,6 @@ msgid "prefs.reduce_motion"
 msgstr ""
 
 msgid "prefs.released"
-msgstr ""
-
-msgid "prefs.remember_view_help"
-msgstr ""
-
-msgid "prefs.remember_view_per_folder"
 msgstr ""
 
 msgid "prefs.remove"
@@ -3761,10 +3761,16 @@ msgstr ""
 msgid "toolbar.filter_folder"
 msgstr ""
 
+msgid "toolbar.forget_folder_view"
+msgstr ""
+
 msgid "toolbar.group_wheel_next"
 msgstr ""
 
 msgid "toolbar.new_folder_text_document"
+msgstr ""
+
+msgid "toolbar.save_folder_view_changes"
 msgstr ""
 
 msgid "toolbar.settings"

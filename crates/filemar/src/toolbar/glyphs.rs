@@ -19,6 +19,9 @@ pub enum Glyph {
     View,
     Filter,
     Star,
+    /// A floppy disk (save the folder's view); `SaveChanged` adds a dot for a saved view the list no longer shows.
+    Save,
+    SaveChanged,
     Eye,
     Terminal,
     Gear,
@@ -116,6 +119,18 @@ pub fn paint(p: &mut Pen, glyph: Glyph, filled: bool) {
                 p.fill(&points);
             }
             p.outline(&points);
+        }
+        Glyph::Save | Glyph::SaveChanged => {
+            p.outline(&[(-6.5, -6.5), (3.5, -6.5), (6.5, -3.5), (6.5, 6.5), (-6.5, 6.5)]);
+            p.rect(-0.5, -4.25, 6.0, 4.5);
+            if filled {
+                p.fill_rect(0.0, 3.25, 9.0, 4.5);
+            } else {
+                p.rect(0.0, 3.25, 9.0, 4.5);
+            }
+            if glyph == Glyph::SaveChanged {
+                p.fill_circle(5.5, -5.5, 2.5);
+            }
         }
         Glyph::Eye => {
             let upper: Vec<(f32, f32)> = (0..=12)

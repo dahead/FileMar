@@ -4,9 +4,10 @@
 //! its size (a folder: of its entry count), the axis labels on the ground below. Empty units take no room. The view
 //! scales itself: a folder comes in with the unit that tells its items apart best while the whole skyline still fits
 //! the view, its towers spread over the width; the wheel changes the pitch and goes on to the next finer or coarser
-//! unit at its ends (remembered per folder), keeping the skyline's length. Items are the list's own, so selection,
-//! commands, context menu and drags work as in every view ([`input`] for mouse and keys, [`paint`], [`axis`] and [`fx`]
-//! for a frame, [`sync`] for the towers, [`scan`] for the folders' entry counts).
+//! unit at its ends (kept until the tab opens another folder, saved with a folder's view), keeping the skyline's
+//! length. Items are the list's own, so selection, commands, context menu and drags work as in every view ([`input`]
+//! for mouse and keys, [`paint`], [`axis`] and [`fx`] for a frame, [`sync`] for the towers, [`scan`] for the
+//! folders' entry counts).
 
 mod axis;
 mod fx;
@@ -412,7 +413,6 @@ impl FileList {
 
     fn set_timeline_unit_at(&mut self, unit: TimeUnit, cx: &mut Context<Self>) {
         self.timeline.unit_requested = unit != self.timeline.unit;
-        self.look.timeline_unit = Some(unit);
         self.edit_look(cx, |l| l.timeline_unit = Some(unit));
         cx.notify();
     }

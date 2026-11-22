@@ -70,9 +70,6 @@ pub fn files(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
 /// The View page: the default view, icon size and scrolling, sorting, the details view's columns.
 pub fn view(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, cx: &mut Context<SettingsDialog>) {
     r.section(t("common.view"));
-    r.toggle(t("prefs.remember_view_per_folder"), t("prefs.remember_view_help"), s.remember_folder_views, |s, v| {
-        s.remember_folder_views = v
-    });
     let views = [
         ViewMode::Details,
         ViewMode::List,
@@ -85,18 +82,18 @@ pub fn view(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, cx: &mut Context
     .map(|v| (v, Command::get(Cmd::View(v)).text()));
     r.choice(
         t("prefs.default_view"),
-        t("prefs.folders_keep_view_chose"),
+        t("prefs.default_view_help"),
         s.default_view,
         &views,
         |s, v| s.default_view = v,
         cx,
     );
-    if !s.folder_views.is_empty() {
-        let label = filemar_core::tn!("prefs.forget_views_folders", s.folder_views.len());
+    if !s.saved_views.is_empty() {
+        let label = filemar_core::tn!("prefs.forget_views_folders", s.saved_views.len());
         if r.visible(&[&label, t("prefs.default_view")]) {
             let p = r.p;
             r.add(div().flex().child(
-                button("forget-views", label, p).on_click(|_, _, cx| update_settings(cx, |s| s.folder_views.clear())),
+                button("forget-views", label, p).on_click(|_, _, cx| update_settings(cx, |s| s.saved_views.clear())),
             ));
             r.end_row();
         }

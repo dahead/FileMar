@@ -92,7 +92,7 @@ impl Root {
                     s.save_settings();
                 });
             }
-            // Remembered for the active tab's folder (details views regroup).
+            // For the active tab, kept while it browses (details views regroup).
             Cmd::GroupBy(by) => {
                 if let Some(list) = self.active_list() {
                     list.update(cx, |l, cx| l.set_group_by(by, cx));

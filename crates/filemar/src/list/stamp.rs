@@ -22,6 +22,7 @@ impl FileList {
             .hash(&mut h);
         (self.is_loading(), self.reloading, self.stale, self.rename.is_some(), self.show_hidden).hash(&mut h);
         (self.mode, self.sort, self.group_by, &self.error, &self.message).hash(&mut h);
+        self.folder_view_state().hash(&mut h);
         self.disk.map(|d| (d.total, d.free)).hash(&mut h);
         (&self.find.text, self.find.scope, &self.find.quick, self.find.focus_request).hash(&mut h);
         self.search.as_ref().map(|s| (s.is_running(), s.elapsed, s.dirs.len())).hash(&mut h);

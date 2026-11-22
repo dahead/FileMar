@@ -79,6 +79,9 @@ pub struct TabState {
     /// process: there job ids start again and name other results, so a compare view read back is dropped.
     #[serde(skip)]
     pub compare_here: bool,
+    /// How the tab looks while it browses (`None`: the defaults); a folder with a saved look shows that instead.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub look: Option<crate::folder_view::Look>,
 }
 
 /// The two halves of a new split view are equally wide.
@@ -101,6 +104,7 @@ impl Default for TabState {
             split: false,
             split_ratio: SPLIT_RATIO,
             compare_here: false,
+            look: None,
         }
     }
 }

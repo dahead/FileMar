@@ -26,6 +26,7 @@ mod layout;
 mod links;
 mod loader;
 mod look;
+pub use look::FolderViewState;
 mod media;
 mod nav;
 mod ops_api;
@@ -94,6 +95,8 @@ pub enum ListEvent {
     Navigated { from: PathBuf, to: PathBuf },
     /// The list shows this folder (any reason).
     Shown(PathBuf),
+    /// The list's look changed (view, zoom, sort order, grouping, columns): its tab keeps it.
+    LookChanged,
     /// Right click (or the Menu key) at this window position: the window shows the item context menu.
     ContextMenu(Point<Pixels>),
     /// Right click on the column header at this window position: show [`FileList::column_menu_entries`].

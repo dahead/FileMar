@@ -477,6 +477,9 @@ msgstr "Filter"
 msgid "cmd.focus_other_half"
 msgstr "Focus other half"
 
+msgid "cmd.forget_folder_view"
+msgstr "Forget folder view"
+
 msgid "cmd.full_screen"
 msgstr "Full screen"
 
@@ -659,6 +662,9 @@ msgstr "Sage (light)"
 
 msgid "cmd.sand_light"
 msgstr "Sand (light)"
+
+msgid "cmd.save_folder_view"
+msgstr "Save view for this folder"
 
 msgid "cmd.select_all"
 msgstr "Select all"
@@ -2646,6 +2652,9 @@ msgstr "Dates and times"
 msgid "prefs.default_view"
 msgstr "Default view"
 
+msgid "prefs.default_view_help"
+msgstr "New tabs start with this view, sort order, grouping and the columns below. A tab keeps its view while it browses; only folders with a saved view (the save button next to the favorite star) open with their own."
+
 msgid "prefs.delete_group"
 msgstr "Delete group"
 
@@ -2727,13 +2736,10 @@ msgstr "The first selected item (the folder if nothing is selected)"
 msgid "prefs.folders_drives_open_filemar"
 msgstr "Folders and drives open in filemar instead of the system's file manager. Can be undone at any time."
 
-msgid "prefs.folders_keep_view_chose"
-msgstr "Folders without a view of their own show this one; their sort order, grouping and columns are the defaults below."
-
 msgid "prefs.forget_views_folders"
 msgid_plural "prefs.forget_views_folders"
-msgstr[0] "Forget the view of {} folder"
-msgstr[1] "Forget the views of {} folders"
+msgstr[0] "Forget the saved view of {} folder"
+msgstr[1] "Forget the saved views of {} folders"
 
 msgid "prefs.full_screen_f11_shift"
 msgstr "Full screen with F11. Shift+F11 also offers full screen with the current tab only."
@@ -2814,10 +2820,10 @@ msgid "prefs.middle_click"
 msgstr "Middle click"
 
 msgid "prefs.most_folders_help"
-msgstr "When the list is full, the folder changed longest ago is forgotten."
+msgstr "When the list is full, the folder saved longest ago is forgotten."
 
 msgid "prefs.most_folders_remembered"
-msgstr "Most folders remembered"
+msgstr "Most folders with a saved view"
 
 msgid "prefs.motion_rendering"
 msgstr "Motion and rendering"
@@ -2968,12 +2974,6 @@ msgstr "Reduce motion"
 
 msgid "prefs.released"
 msgstr "released {}"
-
-msgid "prefs.remember_view_help"
-msgstr "Folders keep the view, zoom, sort order, grouping and columns chosen there. Off: one view for all folders."
-
-msgid "prefs.remember_view_per_folder"
-msgstr "Remember view per folder"
 
 msgid "prefs.remove"
 msgstr "Remove"
@@ -3174,7 +3174,7 @@ msgid "prefs.version_cannot_read"
 msgstr "This version cannot read: {}."
 
 msgid "prefs.views_per_folder"
-msgstr "Views per folder"
+msgstr "Saved folder views"
 
 msgid "prefs.waiting_file_operations_finish"
 msgstr "Waiting for the file operations to finish."
@@ -3761,11 +3761,17 @@ msgstr "No shell found."
 msgid "toolbar.filter_folder"
 msgstr "Filter this folder by name, size, date and type"
 
+msgid "toolbar.forget_folder_view"
+msgstr "This folder opens with its saved view (click to forget it)"
+
 msgid "toolbar.group_wheel_next"
 msgstr "Group by (mouse wheel or Ctrl+click: next grouping; details view only)"
 
 msgid "toolbar.new_folder_text_document"
 msgstr "New: folder, text document, tab, window"
+
+msgid "toolbar.save_folder_view_changes"
+msgstr "Save view changes for this folder"
 
 msgid "toolbar.settings"
 msgstr "Settings"

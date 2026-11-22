@@ -107,7 +107,7 @@ pub fn motion(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
     // No renderer choice: GPUI picks the adapter itself and offers no way to choose one (`Settings::renderer`).
 }
 
-/// How many folders keep a view of their own (Expert page); lowering it forgets the surplus at once.
+/// How many folders keep a saved view (Expert page); lowering it forgets the surplus at once.
 pub fn folder_views(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
     r.section(t("prefs.views_per_folder"));
     let labels = filemar_core::folder_view::MAX_FOLDER_VIEWS_CHOICES.map(|n| {

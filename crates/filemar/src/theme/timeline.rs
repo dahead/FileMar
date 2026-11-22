@@ -1,6 +1,7 @@
 //! Sizes, durations and colors of the timeline view (`list/timeline`): a skyline under a clear night sky, standing on
 //! the ground that holds the axis labels. The colors come from the palette (a dark theme gets a night sky with stars, a
-//! light one a pale day sky); the classes of the segments keep their hues in soft, star-like tints.
+//! light one a pale day sky); the classes of the segments keep their hues in soft, star-like tints, while folders have
+//! Explorer's folder yellow.
 
 use super::{Palette, mix};
 use gpui::{Rgba, hsla};
@@ -69,6 +70,12 @@ pub const SCAN_FOLDERS: usize = 2000;
 
 /// Class rank of a folder (the bottom of a tower); files follow in the order of `FileClass::ALL`, plus one.
 pub const FOLDER_RANK: u8 = 0;
+/// A folder segment's tab: its height at most and as a share of the segment's height, its width as a share of the
+/// tower's, and the least tower width that shows it.
+pub const FOLDER_TAB: f32 = 4.0;
+pub const FOLDER_TAB_SHARE: f32 = 0.3;
+pub const FOLDER_TAB_WIDTH: f32 = 0.45;
+pub const FOLDER_MIN_WIDTH: f32 = 6.0;
 
 /// The timeline's colors for one palette.
 pub struct SkyColors {
@@ -117,14 +124,18 @@ impl SkyColors {
     /// The color of a segment of class rank `rank` ([`FOLDER_RANK`], else a `FileClass` plus one).
     pub fn segment(&self, rank: u8) -> Rgba {
         // (hue, saturation): soft tints, like the colors of stars.
+        if rank == FOLDER_RANK {
+            // Explorer's folder yellow, which no file class comes near.
+            let light = if self.dark { 0.62 } else { 0.5 };
+            return Rgba::from(hsla(0.115, 0.78, light, 1.0));
+        }
         let (hue, sat): (f32, f32) = match rank {
-            FOLDER_RANK => (0.6, 0.16),
             1 => (0.57, 0.5),  // code: ice blue
-            2 => (0.12, 0.42), // documents: warm white
+            2 => (0.14, 0.14), // documents: paper white
             3 => (0.46, 0.38), // images: pale teal
             4 => (0.95, 0.38), // audio: pale rose
             5 => (0.74, 0.36), // video: lavender
-            6 => (0.09, 0.55), // archives: amber
+            6 => (0.03, 0.42), // archives: copper
             7 => (0.64, 0.12), // binaries: steel
             _ => (0.0, 0.0),   // others: silver
         };

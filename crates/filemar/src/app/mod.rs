@@ -221,10 +221,15 @@ impl Root {
         let id = tab.id;
         // An item to select once the folder is read (a folder opened from outside with `/select,`).
         let select = tab.pending_select.take();
+        // The look the tab had (restored, duplicated); a new tab starts with the defaults.
+        let look = tab.saved.look.clone();
         let platform = Shared::get(cx).platform;
         let list = cx.new(|cx| {
             let settings = Shared::get(cx).settings.clone();
             let mut list = FileList::new(platform, &settings, cx);
+            if let Some(look) = look {
+                list.set_tab_look(look);
+            }
             list.show_folder(path, cx);
             list.reselect_names(select.into_iter().collect());
             list
@@ -254,6 +259,15 @@ impl Root {
             }
             ListEvent::Shown(folder) => {
                 tab.path = folder.clone();
+                if let Some(list) = &tab.list {
+                    tab.saved.look = Some(list.read(cx).own_look());
+                }
+                self.tabs.changed = true;
+            }
+            ListEvent::LookChanged => {
+                if let Some(list) = &tab.list {
+                    tab.saved.look = Some(list.read(cx).own_look());
+                }
                 self.tabs.changed = true;
             }
             ListEvent::ContextMenu(at) => self.show_list_context_menu(*at, window, cx),

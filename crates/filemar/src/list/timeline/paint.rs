@@ -1,8 +1,8 @@
-//! One frame of the timeline: the sky, the towers in view with their segments (each item in its class's tint, the
-//! selected ones in the accent, a tower cut at the reference height fading out at its top), the ground with the
-//! axis and its labels, the range being dragged, the transitions and the scroll bar.
-//! Only what is in view is touched: the towers come from binary searches, a tower whose segments are too thin to
-//! tell apart is drawn as its runs of one class.
+//! One frame of the timeline: the sky, the towers in view with their segments (each item in its class's tint, a
+//! folder shaped like one in its folder color, the selected ones in the accent, a tower cut at the reference height
+//! fading out at its top), the ground with the axis and its labels, the range being dragged, the transitions and the
+//! scroll bar. Only what is in view is touched: the towers come from binary searches, a tower whose segments are too
+//! thin to tell apart is drawn as its runs of one class.
 
 use super::super::FileList;
 use super::super::geom::{Rect, V2, v2};
@@ -124,8 +124,18 @@ impl FileList {
                     let v1 = ((tl.sky.base[pos] + tl.sky.weight[pos]) * s).min(h);
                     let gap = if v1 - v0 >= tm::SEGMENT_MIN && v1 < h { 1.0 } else { 0.0 };
                     let item = tl.by_pos[pos];
-                    let color = if self.sel.is_selected(item) { selected } else { c.segment(tl.sky.classes[pos]) };
-                    pt.rect(f.rect(a, b, v0, v1 - gap), 0.0, lit(color));
+                    let class = tl.sky.classes[pos];
+                    let folder = class == tm::FOLDER_RANK;
+                    let color = match () {
+                        _ if self.sel.is_selected(item) => selected,
+                        _ if folder => self.timeline_folder_color(item, c),
+                        _ => c.segment(class),
+                    };
+                    if folder {
+                        paint_folder(pt, &f, (a, b), (v0, v1 - gap), lit(color));
+                    } else {
+                        pt.rect(f.rect(a, b, v0, v1 - gap), 0.0, lit(color));
+                    }
                 }
             } else {
                 for run in &tl.sky.runs[tower.run_range()] {
@@ -162,6 +172,18 @@ impl FileList {
         }
     }
 
+    /// A folder's tint: the color the user gave it, else the folder yellow.
+    fn timeline_folder_color(&self, item: u32, c: &SkyColors) -> Rgba {
+        match self.folder_color(item) {
+            Some(rgb) => mix(
+                Rgba { r: rgb.0 as f32 / 255.0, g: rgb.1 as f32 / 255.0, b: rgb.2 as f32 / 255.0, a: 1.0 },
+                c.label_major,
+                0.12,
+            ),
+            None => c.segment(tm::FOLDER_RANK),
+        }
+    }
+
     /// The keyboard's item and a folder a drag would drop into: a ring around their segment.
     fn paint_marks(&self, pt: &mut Painter, f: &Frame, i: usize, s: f32, h: f32, c: &SkyColors) {
         let tl = &self.timeline;
@@ -185,4 +207,17 @@ impl FileList {
             ring(pt, pos as usize, c.selected);
         }
     }
+}
+
+/// A folder segment from `v0` to `v1` up the tower spanning `a..b` along the axis, shaped like a folder seen from the
+/// side: its body, and its tab over the first part of its top with a notch beside it, so folders stand apart from
+/// the files' plain blocks. A segment too small for the shape is a plain block.
+fn paint_folder(pt: &mut Painter, f: &Frame, (a, b): (f32, f32), (v0, v1): (f32, f32), color: Rgba) {
+    let tab = ((v1 - v0) * tm::FOLDER_TAB_SHARE).min(tm::FOLDER_TAB);
+    if tab < 1.0 || b - a < tm::FOLDER_MIN_WIDTH {
+        pt.rect(f.rect(a, b, v0, v1), 0.0, color);
+        return;
+    }
+    pt.rect(f.rect(a, b, v0, v1 - tab), 0.0, color);
+    pt.rect(f.rect(a, a + (b - a) * tm::FOLDER_TAB_WIDTH, v1 - tab - 0.5, v1), 1.0, color);
 }

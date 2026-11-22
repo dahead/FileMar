@@ -3,7 +3,7 @@
 
 use super::Root;
 use crate::commands::{Cmd, NO_FOLDER_COLOR};
-use crate::list::{FileList, ListEvent};
+use crate::list::{FileList, FolderViewState, ListEvent};
 use crate::shared::Shared;
 use filemar_core::copy_path::PathFormat;
 use filemar_core::folder_colors::PALETTE;
@@ -38,8 +38,10 @@ impl Root {
                 crate::widgets::TextInput::focus(&self.find.input, window, cx);
             }
             ListEvent::OpenInNewTab(path) => {
-                // Like a browser's middle click: the new tab opens behind the current one.
-                self.tabs.open(path.clone(), None, None, false);
+                // Like a browser's middle click: the new tab opens behind the current one, browsing on in the look
+                // of this list.
+                let index = self.tabs.open(path.clone(), None, None, false);
+                self.tabs.tabs[index].saved.look = Some(list.read(cx).own_look());
             }
             ListEvent::Opened(files) => {
                 cx.update_global::<Shared, _>(|s, _| {
@@ -74,7 +76,7 @@ impl Root {
             ListEvent::NeedsLogin(_) => {}
             ListEvent::RemoteEdited { local, remote } => self.ask_upload(local.clone(), remote.clone(), window, cx),
             // The drag is GPUI's own (`crate::drop`): rows start it themselves.
-            ListEvent::Navigated { .. } | ListEvent::Shown(_) | ListEvent::ContextMenu(_) => {}
+            ListEvent::Navigated { .. } | ListEvent::Shown(_) | ListEvent::LookChanged | ListEvent::ContextMenu(_) => {}
         }
     }
 
@@ -107,7 +109,7 @@ impl Root {
                     Cmd::SortDescending(descending) => sort.descending = descending,
                     _ => {}
                 }
-                // Remembered for the active tab's folder.
+                // For the active tab (kept while it browses).
                 if let Some(list) = self.active_list() {
                     list.update(cx, |l, cx| l.sort_by_user(sort, cx));
                 }
@@ -204,6 +206,9 @@ impl Root {
             Cmd::OpenFileLocation => l.can_open_location(),
             Cmd::OpenLinkTarget => l.selected_link(),
             Cmd::TimelineVertical => l.mode() == filemar_core::settings::ViewMode::Timeline,
+            // Saving again only when the list shows another look than the saved one.
+            Cmd::SaveFolderView => matches!(l.folder_view_state(), FolderViewState::Unsaved | FolderViewState::Changed),
+            Cmd::ForgetFolderView => matches!(l.folder_view_state(), FolderViewState::Saved | FolderViewState::Changed),
             Cmd::AddToFavorites | Cmd::RemoveFromFavorites => {
                 let (selected, favorites) = self.selected_favorites(cx);
                 if cmd == Cmd::AddToFavorites { selected > favorites && !ro } else { favorites > 0 }
@@ -265,6 +270,8 @@ fn list_command(l: &mut FileList, cmd: Cmd, cx: &mut Context<FileList>) {
         Cmd::CalculateFolderSizes => l.calculate_folder_sizes(),
         Cmd::View(mode) => l.set_mode(mode, cx),
         Cmd::Zoom(larger) => l.zoom(larger, cx),
+        Cmd::SaveFolderView => l.save_folder_view(cx),
+        Cmd::ForgetFolderView => l.forget_folder_view(cx),
         Cmd::FolderColor(index) => {
             let color = (index != NO_FOLDER_COLOR).then(|| PALETTE[index as usize % PALETTE.len()].1);
             l.set_folder_color(color, cx);

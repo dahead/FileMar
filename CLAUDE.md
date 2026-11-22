@@ -98,8 +98,8 @@ Crates under `crates/`:
     UI function is a command there. Read shortcuts through `keymap.rs` (user overrides), never
     `Command::default_shortcut`. Settings store shortcuts in GPUI notation (`"ctrl-shift-t"`).
   - `list/` – `FileList`, one entity per tab painted on one canvas (loader, navigation + folder cache, selection,
-    `layout.rs` geometry, rename, drag, `look.rs` per-folder view via core `folder_view`, `scape/` 3D view,
-    `timeline/` skyline view). It emits `ListEvent`s that `Root` subscribes to.
+    `layout.rs` geometry, rename, drag, `look.rs` the tab's look and saved folder views via core `folder_view`,
+    `scape/` 3D view, `timeline/` skyline view). It emits `ListEvent`s that `Root` subscribes to.
   - `tabs/` tabs, groups and split pairs with the animated tab bar; `windows/` open windows and session saving;
     `runner/` single instance, tray, peers (other filemar processes), exit/restart; `ops/` background file
     operations, conflicts, undo and the per-drive job queue; `jobs/` the jobs tab (`::Jobs`); `terminal/` embedded
@@ -193,6 +193,11 @@ Each thing to remember is one sentence here, never a Claude memory file and neve
 - Todo: files that belong together are shown as one stack entry with a count that unfolds into its files, such as the
   same stem with different extensions (`photo.raw`, `photo.jpg`, `photo.xmp`, a video with its subtitles) and
   versions of one name (`report_v1`, `report_final`, `report_final2`, the newest in front).
+- A tab keeps its look (view, zoom, sort, grouping, columns) while it browses, even on a double click into a folder,
+  and only a folder whose look the user saved with the save button left of the favorite star opens with its own (the
+  old automatic per-folder remembering is gone at the user's wish).
+- Timeline folders are drawn as folder silhouettes (body plus tab) in Explorer's folder yellow or the user's folder
+  color, so they stand apart from the files' plain blocks.
 - The timeline view (`ViewMode::Timeline`, core `timeline::skyline`, `list/timeline/`) is a skyline under a clear
   starry sky (no fog) on a plain ground holding the axis labels, horizontal or vertical, one tower per date with items
   and no gaps, one muted segment per item tinted by class and as tall as the logarithm of its size (a folder: of its

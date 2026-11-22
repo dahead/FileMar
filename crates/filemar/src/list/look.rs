@@ -1,9 +1,10 @@
-//! How the shown folder looks (core `folder_view`): view, zoom, sort order, grouping and the details view's columns
-//! with their widths come from the folder's remembered entry over the defaults, and a change the user makes here
-//! goes back there (or into the defaults while remembering is off), so every list showing the folder follows. A
-//! list with a preset of its own (the compare result) never reads or writes the settings.
+//! How the list looks (core `folder_view`): view, zoom, sort order, grouping and the details view's columns with
+//! their widths belong to the list (its tab) and stay while it browses from folder to folder. Only a folder whose
+//! look the user saved shows that look when it is opened (walking through the landscape stays in it); a change made
+//! here changes the list until it is saved for the folder. A list with a preset of its own (the compare result)
+//! keeps the list's look aside and takes it back when it leaves the preset.
 
-use super::FileList;
+use super::{FileList, ListEvent};
 use crate::shared::Shared;
 use filemar_core::folder_view::Look;
 use filemar_core::listing::sort::{SortKey, SortOrder};
@@ -19,12 +20,13 @@ pub(super) struct LookState {
     pub widths: BTreeMap<String, f32>,
     /// The timeline's unit (`None`: the fitting one).
     pub timeline_unit: Option<filemar_core::timeline::TimeUnit>,
-    /// The look last taken from the settings and the settings version it was taken at: a change in the settings
-    /// applies only the parts that changed, so what the list keeps for itself (sorting by compare marks, walking
-    /// through the landscape) stays.
-    resolved: Option<(Look, u64)>,
+    /// The saved look of the shown folder as last read, and the settings version it was read at.
+    saved: Option<Look>,
+    seen_version: u64,
     /// A preset of its own: the settings are neither read nor written.
     pub fixed: bool,
+    /// The list's own look while a preset is shown.
+    aside: Option<Look>,
 }
 
 impl LookState {
@@ -34,9 +36,20 @@ impl LookState {
     }
 }
 
+/// Whether the shown folder has a saved look, and whether the list still shows it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum FolderViewState {
+    /// A preset of its own (the compare result): nothing can be saved.
+    Unavailable,
+    Unsaved,
+    Saved,
+    /// Saved, but the list shows another look now.
+    Changed,
+}
+
 impl FileList {
     /// The look the list shows now.
-    pub(super) fn current_look(&self) -> Look {
+    pub fn current_look(&self) -> Look {
         Look {
             view: self.mode,
             zoom: self.look.zoom,
@@ -48,44 +61,85 @@ impl FileList {
         }
     }
 
-    /// Takes the shown folder's look from the settings (on navigation); the items are sorted and the view built by
-    /// the caller. Walking through the landscape stays in it.
-    pub(super) fn load_look(&mut self, cx: &Context<Self>) {
-        // A compare view has its own look, never stored; leaving it takes the folders' looks again.
-        self.look.fixed = self.in_compare_view();
-        if self.look.fixed {
-            let look = super::compare_view::preset();
-            (self.mode, self.sort, self.group_by) = (look.view, look.sort, look.group_by);
-            (self.look.zoom, self.look.columns, self.look.widths) = (look.zoom, look.columns, look.widths);
-            self.look.timeline_unit = look.timeline_unit;
-            self.look.resolved = None;
-            return;
-        }
-        let shared = Shared::get(cx);
-        let look = shared.settings.look_for(&self.folder, self.platform.path_case());
-        if self.mode != ViewMode::Landscape {
-            self.mode = look.view;
-        }
-        self.sort = look.sort;
-        self.group_by = look.group_by;
-        self.look.zoom = look.zoom;
-        self.look.columns.clone_from(&look.columns);
-        self.look.widths.clone_from(&look.widths);
-        self.look.timeline_unit = look.timeline_unit;
-        self.look.resolved = Some((look, shared.settings_version));
+    /// The list's own look (a preset of its own aside), as its tab keeps it.
+    pub fn own_look(&self) -> Look {
+        self.look.aside.clone().filter(|_| self.look.fixed).unwrap_or_else(|| self.current_look())
     }
 
-    /// Follows the settings after a change (here, in another list, in the settings window): the parts of the
-    /// folder's look that changed there.
-    pub(super) fn sync_look(&mut self, cx: &mut Context<Self>) {
-        let shared = Shared::get(cx);
-        if self.look.fixed || self.look.resolved.as_ref().is_some_and(|r| r.1 == shared.settings_version) {
+    /// Whether `look` is the one shown now (without copying the current one).
+    fn shows(&self, look: &Look) -> bool {
+        look.view == self.mode
+            && look.zoom == self.look.zoom
+            && look.sort == self.sort
+            && look.group_by == self.group_by
+            && look.columns == self.look.columns
+            && look.widths == self.look.widths
+            && look.timeline_unit == self.look.timeline_unit
+    }
+
+    /// Takes `look` as it is; the caller sorts and builds the view.
+    fn take_look(&mut self, look: Look) {
+        (self.mode, self.sort, self.group_by) = (look.view, look.sort, look.group_by);
+        (self.look.zoom, self.look.columns, self.look.widths) = (look.zoom, look.columns, look.widths);
+        self.look.timeline_unit = look.timeline_unit;
+    }
+
+    /// The look the tab had when it was saved (a restored tab, before it shows a folder).
+    pub fn set_tab_look(&mut self, look: Look) {
+        self.take_look(look);
+    }
+
+    /// Takes the shown folder's saved look, if it has one (on navigation); else the list keeps its own, only the
+    /// timeline's unit goes, since another folder spans another time. The items are sorted and the view built by
+    /// the caller. Walking through the landscape stays in it.
+    pub(super) fn load_look(&mut self, cx: &Context<Self>) {
+        // A compare view has its own look, never stored; leaving it takes the list's own look back.
+        self.look.fixed = self.in_compare_view();
+        if self.look.fixed {
+            if self.look.aside.is_none() {
+                self.look.aside = Some(self.current_look());
+            }
+            self.take_look(super::compare_view::preset());
+            self.look.saved = None;
             return;
         }
-        let look = shared.settings.look_for(&self.folder, self.platform.path_case());
-        let version = shared.settings_version;
-        let Some((before, _)) = self.look.resolved.replace((look.clone(), version)) else { return };
-        self.apply_look_changes(&before, look, cx);
+        if let Some(own) = self.look.aside.take() {
+            self.take_look(own);
+        }
+        let shared = Shared::get(cx);
+        self.look.seen_version = shared.settings_version;
+        self.look.saved = shared.settings.saved_look(&self.folder, self.platform.path_case()).cloned();
+        match self.look.saved.clone() {
+            Some(look) => {
+                let landscape = self.mode == ViewMode::Landscape;
+                self.take_look(look);
+                if landscape {
+                    self.mode = ViewMode::Landscape;
+                }
+            }
+            None => self.look.timeline_unit = None,
+        }
+    }
+
+    /// Follows the settings after a change (here, in another list, in the settings window): a look saved for the
+    /// shown folder elsewhere is taken; a forgotten one leaves the list as it is.
+    pub(super) fn sync_look(&mut self, cx: &mut Context<Self>) {
+        let shared = Shared::get(cx);
+        if self.look.fixed || self.look.seen_version == shared.settings_version {
+            return;
+        }
+        self.look.seen_version = shared.settings_version;
+        let saved = shared.settings.saved_look(&self.folder, self.platform.path_case());
+        if saved == self.look.saved.as_ref() {
+            return;
+        }
+        self.look.saved = saved.cloned();
+        if let Some(look) = self.look.saved.clone().filter(|l| !self.shows(l)) {
+            let before = self.current_look();
+            self.apply_look_changes(&before, look, cx);
+            cx.emit(ListEvent::LookChanged);
+        }
+        cx.notify();
     }
 
     /// Applies what differs between `before` and `look`.
@@ -121,39 +175,69 @@ impl FileList {
         cx.notify();
     }
 
-    /// Changes the shown folder's look with `change`: remembered for the folder (or the defaults), so every list
-    /// showing it follows; a preset of its own changes this list only.
+    /// Changes the list's look with `change` (the folder's saved look stays until it is saved again). A new view
+    /// without a zoom of its own takes that view's default zoom.
     pub(super) fn edit_look(&mut self, cx: &mut Context<Self>, change: impl FnOnce(&mut Look)) {
-        if self.look.fixed {
-            let before = self.current_look();
-            let mut look = before.clone();
-            change(&mut look);
-            return self.apply_look_changes(&before, look, cx);
+        let before = self.current_look();
+        let mut look = before.clone();
+        change(&mut look);
+        if look.view != before.view && look.zoom == before.zoom {
+            look.zoom = Shared::get(cx).settings.icon_size(look.view);
         }
-        let (folder, case) = (self.folder.clone(), self.platform.path_case());
-        let changed = cx.update_global::<Shared, _>(|s, _| {
-            let changed = s.settings.edit_look(&folder, case, change).is_some();
-            if changed {
-                s.save_settings();
-            }
-            changed
-        });
-        if changed {
-            self.sync_look(cx);
+        if look == before {
+            return;
+        }
+        self.apply_look_changes(&before, look, cx);
+        if !self.look.fixed {
+            cx.emit(ListEvent::LookChanged);
         }
     }
 
-    /// Switches the view (remembered for the folder).
+    /// Whether the shown folder has a saved look and whether the list shows it.
+    pub fn folder_view_state(&self) -> FolderViewState {
+        match &self.look.saved {
+            _ if self.look.fixed => FolderViewState::Unavailable,
+            None => FolderViewState::Unsaved,
+            Some(look) if self.shows(look) => FolderViewState::Saved,
+            Some(_) => FolderViewState::Changed,
+        }
+    }
+
+    /// Saves the list's look for the shown folder: from now on the folder opens with it.
+    pub fn save_folder_view(&mut self, cx: &mut Context<Self>) {
+        if self.look.fixed {
+            return;
+        }
+        let (folder, case, look) = (self.folder.clone(), self.platform.path_case(), self.current_look());
+        self.look.saved = Some(look.clone());
+        cx.update_global::<Shared, _>(|s, _| {
+            s.settings.save_look(&folder, case, look);
+            s.save_settings();
+        });
+        cx.notify();
+    }
+
+    /// Forgets the shown folder's saved look: it shows the look of the tab browsing into it again.
+    pub fn forget_folder_view(&mut self, cx: &mut Context<Self>) {
+        if self.look.fixed {
+            return;
+        }
+        let (folder, case) = (self.folder.clone(), self.platform.path_case());
+        self.look.saved = None;
+        cx.update_global::<Shared, _>(|s, _| {
+            if s.settings.forget_look(&folder, case) {
+                s.save_settings();
+            }
+        });
+        cx.notify();
+    }
+
+    /// Switches the view.
     pub fn set_mode(&mut self, mode: ViewMode, cx: &mut Context<Self>) {
         if self.mode == mode {
             return;
         }
-        // Walking out of the landscape into the view the folder already has: nothing to remember.
-        let stored = self.look.resolved.as_ref().map(|r| r.0.view);
         self.edit_look(cx, |l| l.view = mode);
-        if self.mode != mode && stored == Some(mode) {
-            self.mode = mode;
-        }
         if let Some(item) = self.sel.cursor {
             self.scroll.to_item = Some(item);
         }
@@ -163,19 +247,19 @@ impl FileList {
         cx.notify();
     }
 
-    /// The sort order the user chose (header click, sort command): remembered for the folder, except sorting by
-    /// compare marks, which belongs to this comparison.
+    /// The sort order the user chose (header click, sort command); sorting by compare marks belongs to this
+    /// comparison.
     pub fn sort_by_user(&mut self, sort: SortOrder, cx: &mut Context<Self>) {
         if sort.key == SortKey::Compare {
             return self.set_sort(sort, cx);
         }
         self.edit_look(cx, |l| l.sort = sort);
-        // The folder may have had this order stored while the list sorted by compare marks.
+        // The list may have had this order while it sorted by compare marks.
         self.set_sort(sort, cx);
     }
 
-    /// One zoom step of the current view (`true` = larger icons and rows), remembered for the folder. In the
-    /// landscape the camera moves forward or back instead; the timeline scales its lane and cards.
+    /// One zoom step of the current view (`true` = larger icons and rows). In the landscape the camera moves
+    /// forward or back instead; the timeline scales its lane and cards.
     pub fn zoom(&mut self, larger: bool, cx: &mut Context<Self>) {
         if self.is_landscape() {
             return self.scape_zoom(larger, cx);
@@ -201,12 +285,12 @@ impl FileList {
         self.group_by
     }
 
-    /// Groups the details view by `by` (remembered for the folder).
+    /// Groups the details view by `by`.
     pub fn set_group_by(&mut self, by: filemar_core::listing::group::GroupBy, cx: &mut Context<Self>) {
         self.edit_look(cx, |l| l.group_by = by);
     }
 
-    /// Shows or hides column `c` of the details view (remembered for the folder; Name stays).
+    /// Shows or hides column `c` of the details view (Name stays).
     pub fn toggle_column(&mut self, c: Column, cx: &mut Context<Self>) {
         if c == Column::Name {
             return;

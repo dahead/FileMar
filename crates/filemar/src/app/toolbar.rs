@@ -1,7 +1,8 @@
-//! The command bar below the address row. Left: New ▾, cut, copy, paste, rename,
-//! delete, Sort ▾, Group by ▾, View ▾ and the custom commands marked "Show as a button". Then the filter, which opens in place
-//! into a field with the quick filter chips (`filter_field.rs`). Right: favorite and hidden-items toggles, the shell button with its menu, and the settings. Every button runs a registry command, so
-//! enabled and checked states are the same as in the menus.
+//! The command bar below the address row. Left: New ▾, cut, copy, paste, rename, delete, Sort ▾, Group by ▾, View ▾
+//! and the custom commands marked "Show as a button". Then the filter, which opens in place into a field with the
+//! quick filter chips (`filter_field.rs`). Right: the folder view's save button, favorite and hidden-items toggles,
+//! the shell button with its menu, and the settings. Every button runs a registry command, so enabled and checked
+//! states are the same as in the menus.
 
 use super::Root;
 use super::tool_cycle::Cycle;
@@ -182,6 +183,9 @@ impl Root {
                 right = right.child(toolbar::divider(p));
                 continue;
             };
+            if cmd == Cmd::ToggleFavorite {
+                right = right.child(self.folder_view_button(p, cx));
+            }
             let checked = self.command_checked(cmd, window, cx) == Some(true);
             let item = Item::icon(id, glyph)
                 .checked(checked)
@@ -221,6 +225,24 @@ impl Root {
             .child(left)
             .child(filter)
             .child(right)
+    }
+
+    /// The save button left of the favorite star: saves the list's look for the shown folder, which then opens with
+    /// it (filled: saved and shown; with a dot: saved, but the list shows another look now); a click on a saved
+    /// view that is shown forgets it.
+    fn folder_view_button(&self, p: &Palette, cx: &mut Context<Self>) -> AnyElement {
+        use crate::list::FolderViewState as State;
+        let state = self.active_list().map_or(State::Unavailable, |l| l.read(cx).folder_view_state());
+        let (glyph, cmd, tip) = match state {
+            State::Saved => (Glyph::Save, Cmd::ForgetFolderView, tr_mark!("toolbar.forget_folder_view")),
+            State::Changed => (Glyph::SaveChanged, Cmd::SaveFolderView, tr_mark!("toolbar.save_folder_view_changes")),
+            State::Unsaved | State::Unavailable => (Glyph::Save, Cmd::SaveFolderView, tr_mark!("cmd.save_folder_view")),
+        };
+        let item = Item::icon("folder_view", glyph)
+            .checked(state == State::Saved)
+            .enabled(state != State::Unavailable)
+            .tooltip(toolbar::tooltip(t(tip), Some(cmd)));
+        self.run_button(item, cmd, p, cx)
     }
 
     /// Custom commands shown as buttons: index, name, program and whether the command applies to the selection.

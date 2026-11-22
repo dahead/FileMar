@@ -332,6 +332,8 @@ impl MenuBuilder<'_> {
         self.submenu_of(0, tr_mark!("common.view"), |c| matches!(c.id, Cmd::View(_)));
         self.submenu(0, tr_mark!("common.sort_by"));
         self.submenu(0, tr_mark!("common.group_by"));
+        self.entry(0, Cmd::SaveFolderView);
+        self.entry(0, Cmd::ForgetFolderView);
         self.entry(0, Cmd::Refresh);
         if in_trash {
             self.entry(1, Cmd::EmptyTrash);
