@@ -192,7 +192,7 @@ impl FileList {
                 if new.children(is).any(|c| new.os_name(c) == old.os_name(o)) {
                     continue;
                 }
-                if let Some(b) = self.scape.scene.block_of(Owner::Node(o)) {
+                if let Some(b) = self.scape.block_of_node(o) {
                     let block = self.scape.scene.blocks[b as usize];
                     let (aabb, look, patina) = (block.aabb, block.look, block.patina);
                     self.scape.live.sinks.push(Moving { start: now, aabb, look, patina, path: Vec::new() });
@@ -209,9 +209,7 @@ impl FileList {
         for &(g, start) in &self.scape.live.grown {
             let b = match g {
                 Grown::Item(item) => self.scape_block_of_item(item),
-                Grown::Node(n, version) if version == self.scape.tree_version => {
-                    self.scape.scene.block_of(Owner::Node(n))
-                }
+                Grown::Node(n, version) if version == self.scape.tree_version => self.scape.block_of_node(n),
                 Grown::Node(..) => None,
             };
             grows.extend(b.map(|b| (b, start)));
@@ -226,7 +224,7 @@ impl FileList {
         let scene = &self.scape.scene;
         match hint {
             DropHint::Item(item) => self.scape_block_of_item(item).filter(|&b| scene.blocks[b as usize].is_platform()),
-            DropHint::Node(n, version) if version == self.scape.tree_version => scene.block_of(Owner::Node(n)),
+            DropHint::Node(n, version) if version == self.scape.tree_version => self.scape.block_of_node(n),
             DropHint::Node(..) => None,
             DropHint::Behind(i) => scene.block_of(Owner::Behind(i)).filter(|&b| scene.blocks[b as usize].is_platform()),
         }

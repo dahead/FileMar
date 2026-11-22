@@ -48,6 +48,7 @@ use filemar_core::scape::scene::{Owner, RootEntries, RootEntry, Scene};
 use filemar_core::scape::view;
 use filemar_core::settings::ViewMode;
 use gpui::Context;
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -108,7 +109,15 @@ pub(super) struct Scape {
     map: map::MapState,
     /// The FSN view's cut items, folder colors and tags of the scanned subfolders.
     states: states::States,
+    /// The block of each shown item (by listing item) and of each scan node ([`NO_BLOCK`]: none), and the columns of
+    /// the shown folder's file field, as of the scene's build (looked up every frame, so not searched for).
+    item_blocks: HashMap<u32, u32>,
+    node_blocks: Vec<u32>,
+    root_cols: usize,
 }
+
+/// No block (in [`Scape`]'s node index).
+const NO_BLOCK: u32 = u32::MAX;
 
 /// What a scene is built from: view version, load generation, scan version, calculated folder sizes, FSN view,
 /// prune version.
@@ -158,10 +167,38 @@ impl Scape {
         self.projector().point(center).is_some_and(|p| inner.contains(v2(p[0], p[1])))
     }
 
-    /// Columns of the shown folder's file field (the arrow keys move through it).
-    fn root_cols(&self) -> usize {
-        let files = self.scene.blocks.iter().filter(|b| matches!(b.owner, Owner::Row(_)) && !b.is_platform());
-        (files.count() as f32).sqrt().ceil().max(1.0) as usize
+    /// Indexes a new scene's blocks by item (`view`: the shown items it was built from) and by scan node, and
+    /// counts the columns of the shown folder's file field (the arrow keys move through it).
+    fn index_blocks(&mut self, view: &[u32]) {
+        self.item_blocks.clear();
+        self.node_blocks.clear();
+        let mut files = 0usize;
+        for (b, block) in self.scene.blocks.iter().enumerate() {
+            match block.owner {
+                Owner::Row(row) => {
+                    files += usize::from(!block.is_platform());
+                    if let Some(&item) = view.get(row as usize) {
+                        self.item_blocks.entry(item).or_insert(b as u32);
+                    }
+                }
+                Owner::Node(n) => {
+                    let n = n as usize;
+                    if self.node_blocks.len() <= n {
+                        self.node_blocks.resize(n + 1, NO_BLOCK);
+                    }
+                    if self.node_blocks[n] == NO_BLOCK {
+                        self.node_blocks[n] = b as u32;
+                    }
+                }
+                Owner::Root | Owner::Behind(_) => {}
+            }
+        }
+        self.root_cols = (files as f32).sqrt().ceil().max(1.0) as usize;
+    }
+
+    /// The block of scan node `node`.
+    fn block_of_node(&self, node: u32) -> Option<u32> {
+        self.node_blocks.get(node as usize).copied().filter(|&b| b != NO_BLOCK)
     }
 }
 
@@ -232,6 +269,7 @@ impl FileList {
                 scene
             };
             let old = std::mem::replace(&mut self.scape.scene, scene);
+            self.scape.index_blocks(&self.view);
             if pruning {
                 self.fsn_glide_from(&old, cx);
             }
@@ -273,7 +311,7 @@ impl FileList {
                 self.scape.fly(to, cx);
             }
         }
-        self.layout = Layout::Grid { cell: v2(1.0, 1.0), cols: self.scape.root_cols() };
+        self.layout = Layout::Grid { cell: v2(1.0, 1.0), cols: self.scape.root_cols.max(1) };
         self.scroll.to_item = None;
     }
 
@@ -316,8 +354,7 @@ impl FileList {
 
     /// The block of the shown item `item`.
     fn scape_block_of_item(&self, item: u32) -> Option<u32> {
-        let row = super::selection::row_of(&self.view, item)?;
-        self.scape.scene.block_of(Owner::Row(row as u32))
+        self.scape.item_blocks.get(&item).copied()
     }
 
     /// The row of the shown item whose block is under the window point `p` (drop targets, middle click).

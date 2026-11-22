@@ -29,7 +29,7 @@ impl FileList {
         {
             return b;
         }
-        let picked = self.scape.picked.last().and_then(|&n| self.scape.scene.block_of(Owner::Node(n)));
+        let picked = self.scape.picked.last().and_then(|&n| self.scape.block_of_node(n));
         picked.unwrap_or(0)
     }
 
