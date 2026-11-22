@@ -130,6 +130,7 @@ pub static COMMANDS: &[Command] = &[
     c(Cmd::View(ViewMode::MediumIcons), View, 0, tr_mark!("cmd.medium_icons"), None, true),
     c(Cmd::View(ViewMode::LargeIcons), View, 0, tr_mark!("cmd.large_icons"), None, true),
     c(Cmd::View(ViewMode::Landscape), View, 0, tr_mark!("cmd.landscape"), None, true),
+    c(Cmd::View(ViewMode::Fsn), View, 0, tr_mark!("cmd.fsn"), None, true),
     c(Cmd::View(ViewMode::Timeline), View, 0, tr_mark!("cmd.timeline"), None, true),
     c(Cmd::HiddenItems, View, 1, tr_mark!("cmd.hidden_items"), ctrl(Key::H), true),
     c(Cmd::ShowThumbnails, View, 1, tr_mark!("cmd.show_thumbnails"), None, true),

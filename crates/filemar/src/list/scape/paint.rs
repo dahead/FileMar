@@ -107,12 +107,7 @@ impl FileList {
                 Owner::Node(n) => (self.scape.picked.contains(&n), false, false),
                 Owner::Root | Owner::Behind(_) => (false, false, false),
             };
-            let base = match block.look {
-                Look::Platform { read: true } => c.platform,
-                Look::Platform { read: false } => c.platform_unread,
-                Look::File(class) => c.file(class),
-            };
-            let mut base = sm::patina(base, block.patina, c.dust);
+            let mut base = self.scape_color(block.look, block.patina, c);
             if matches!(block.owner, Owner::Behind(_)) {
                 base = mix(base, c.horizon, sm::HINTERLAND_FADE);
             }
@@ -188,17 +183,24 @@ impl FileList {
         poly: &mut Poly,
     ) {
         let Some((aabb, look, patina, fade)) = self.scape_live_block(k, now) else { return };
-        let base = match look {
-            Look::Platform { read: true } => c.platform,
-            Look::Platform { read: false } => c.platform_unread,
-            Look::File(class) => c.file(class),
-        };
-        let base = mix(sm::patina(base, patina, c.dust), c.horizon, fade * 0.8);
+        let base = mix(self.scape_color(look, patina, c), c.horizon, fade * 0.8);
         faces(&aabb, pr.eye(), |quad, side| {
             if pr.polygon(&quad, poly) {
                 fill(window, poly.points(), sm::fog(sm::shade(base, sm::side_light(side)), c.horizon, dist));
             }
         });
+    }
+
+    /// The color of a block of `look` aged `patina`: in the FSN view a file's color is its age, as in the original;
+    /// everything else takes on its patina.
+    fn scape_color(&self, look: Look, patina: f32, c: &ScapeColors) -> Rgba {
+        let base = match look {
+            Look::File(_) if self.is_fsn() => return c.age(patina),
+            Look::Platform { read: true } => c.platform,
+            Look::Platform { read: false } => c.platform_unread,
+            Look::File(class) => c.file(class),
+        };
+        sm::patina(base, patina, c.dust)
     }
 
     /// Labels of the nearest platforms and files (and always of the hovered, selected and focused items and of the
@@ -251,9 +253,10 @@ impl FileList {
     }
 
     /// The panel about the hovered item (else the focused one) at the bottom left, and the controls at the bottom
-    /// right.
+    /// right. The FSN view shows everything about its items by their shapes and colors and has no panel.
     fn paint_info(&self, pt: &mut Painter, area: Rect, c: &ScapeColors) {
-        let panel_right = self.paint_item_panel(pt, area, c).unwrap_or(area.left() + 300.0);
+        let panel = if self.is_fsn() { None } else { self.paint_item_panel(pt, area, c) };
+        let panel_right = panel.unwrap_or(area.left() + 300.0);
         let line = pt.shape(t("scape.hint"), Size::Small, c.label_text);
         let (w, h) = (f32::from(line.width()), pt.line_height(Size::Small));
         let r = Rect::from_min_size(

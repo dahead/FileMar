@@ -480,6 +480,9 @@ msgstr "Focus other half"
 msgid "cmd.forget_folder_view"
 msgstr "Forget folder view"
 
+msgid "cmd.fsn"
+msgstr "FSN"
+
 msgid "cmd.full_screen"
 msgstr "Full screen"
 

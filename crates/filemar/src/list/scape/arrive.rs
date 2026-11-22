@@ -11,7 +11,6 @@ use crate::theme::scape as sm;
 use filemar_core::scape::camera::{Camera, Flight};
 use filemar_core::scape::math::Vec3;
 use filemar_core::scape::scene::Owner;
-use filemar_core::scape::view;
 use std::ffi::OsString;
 use std::path::{Component, Path, PathBuf};
 
@@ -98,7 +97,7 @@ impl FileList {
                 }
             },
         };
-        let to = view::overview(&self.scape.scene);
+        let to = self.scape_overview_pose();
         let duration = crate::anim::duration(sm::ARRIVAL, &Shared::get(cx).settings);
         self.scape.camera = start;
         self.scape.flight = Some(Flight::new(start, to, crate::anim::now(), duration));

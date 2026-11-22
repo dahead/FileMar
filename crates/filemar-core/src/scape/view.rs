@@ -2,7 +2,7 @@
 //! (platforms, then blocks, each back to front: the painter's algorithm, there is no depth buffer), the overview
 //! pose, the poses that look at one block or one road, and the road under the pointer.
 
-use super::camera::{Camera, MAX_PITCH};
+use super::camera::{Camera, FOV_Y, MAX_PITCH};
 use super::math::{Aabb, vec3};
 use super::project::{P2, Projector};
 use super::scene::{Owner, PLATFORM_HEIGHT, Scene};
@@ -51,6 +51,28 @@ pub fn overview(scene: &Scene) -> Camera {
     let pos = vec3((root.aabb.min.x + root.aabb.max.x) * 0.5, height, near + dist * 0.55);
     let pitch = -(height / (pos.z - center_z)).atan();
     Camera { pos, yaw: 0.0, pitch }
+}
+
+/// How far the FSN overview looks down (radians).
+const FSN_PITCH: f32 = 0.45;
+
+/// The FSN view's overview in a view `aspect` times as wide as high: the camera above and in front of the shown
+/// folder, looking down the tree towards the horizon, from high enough that the shown folder and its children's
+/// rows fit the view's width, with the shown folder's front edge at the bottom of the view.
+pub fn fsn_overview(scene: &Scene, aspect: f32) -> Camera {
+    let Some(root) = scene.blocks.first() else { return overview(scene) };
+    let first_level = scene.blocks.iter().filter(|b| b.is_platform() && matches!(b.owner, Owner::Row(_)));
+    let bounds = first_level.fold(root.aabb, |acc, b| acc.union(&b.aabb));
+    let (lo, hi) = (root.aabb.min, root.aabb.max);
+    let (sp, cp) = FSN_PITCH.sin_cos();
+    // The lowest ray of the view leaves the camera this steeply.
+    let bottom = (FSN_PITCH + FOV_Y / 2.0).tan();
+    let half_x = (FOV_Y / 2.0).tan() * aspect.max(0.5);
+    // At the root's back edge the view is as wide as twice `half_x` times the depth there (along the view).
+    let width = (bounds.max.x - bounds.min.x).max(hi.x - lo.x) * 1.1;
+    let height = ((width / (2.0 * half_x) - (hi.z - lo.z) * cp) / (cp / bottom + sp)).clamp(8.0, MAX_OVERVIEW_DISTANCE);
+    let pos = vec3((bounds.min.x + bounds.max.x) * 0.5, height, hi.z + height / bottom);
+    Camera { pos, yaw: 0.0, pitch: -FSN_PITCH }
 }
 
 /// The camera high above the shown folder, looking straight down at it and its subfolders with their contents

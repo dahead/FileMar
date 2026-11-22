@@ -2,11 +2,13 @@
 //! shown folder is a platform with its files as blocks on it and its subfolders as platforms behind it.
 //! [`scene`] lays the landscape out, [`scan`] reads the subfolders on a worker, [`behind`] the parent folder behind
 //! it, [`route`] finds ways along its roads, [`camera`] and [`project`] turn it into screen polygons (no matrices, no
-//! allocation), [`view`] picks what one frame paints and [`sky`] lights the sky by the clock.
+//! allocation), [`view`] picks what one frame paints and [`sky`] lights the sky by the clock. [`fsn`] lays out the
+//! FSN view (`ViewMode::Fsn`) as the same kind of scene, closer to the original.
 
 pub mod behind;
 pub mod camera;
 pub mod class;
+pub mod fsn;
 pub mod math;
 pub mod project;
 pub mod route;

@@ -25,7 +25,7 @@ pub(super) struct Beams {
     /// What they were found for: the text, whether it is a prefix (type-ahead), the scene.
     query: String,
     prefix: bool,
-    scene: Option<(u64, u64, u64, usize)>,
+    scene: Option<super::SceneKey>,
     /// Buffer for a lowercase name.
     lower: String,
 }

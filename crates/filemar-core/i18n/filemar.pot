@@ -480,6 +480,9 @@ msgstr ""
 msgid "cmd.forget_folder_view"
 msgstr ""
 
+msgid "cmd.fsn"
+msgstr ""
+
 msgid "cmd.full_screen"
 msgstr ""
 

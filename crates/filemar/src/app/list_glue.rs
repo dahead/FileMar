@@ -211,7 +211,9 @@ impl Root {
             Cmd::OpenFileLocation => l.can_open_location(),
             Cmd::OpenLinkTarget => l.selected_link(),
             Cmd::TimelineVertical => l.mode() == filemar_core::settings::ViewMode::Timeline,
-            Cmd::LandscapeBirdsEye => l.mode() == filemar_core::settings::ViewMode::Landscape,
+            Cmd::LandscapeBirdsEye => {
+                matches!(l.mode(), filemar_core::settings::ViewMode::Landscape | filemar_core::settings::ViewMode::Fsn)
+            }
             // Saving again only when the list shows another look than the saved one.
             Cmd::SaveFolderView => matches!(l.folder_view_state(), FolderViewState::Unsaved | FolderViewState::Changed),
             Cmd::ForgetFolderView => matches!(l.folder_view_state(), FolderViewState::Saved | FolderViewState::Changed),

@@ -50,6 +50,8 @@ pub struct Node {
     pub kind: NodeKind,
     /// Bytes of a file; of a folder, the sum of all files read in it and below (also those not placed).
     pub size: u64,
+    /// Bytes of all of a read folder's own files (also those not placed); 0 for a file.
+    pub own: u64,
     /// Last write time of a file (seconds since the Unix epoch, 0 = unknown); of a folder, the newest of its own
     /// and of everything read below it.
     pub modified: i64,
@@ -128,6 +130,7 @@ impl Tree {
             parent,
             kind,
             size,
+            own: 0,
             modified,
             complete: false,
             first: 0,
@@ -221,7 +224,7 @@ pub fn scan(
         let n = &mut tree.nodes[node as usize];
         n.kind = NodeKind::Folder { read: true };
         (n.first, n.files, n.dirs, n.entries) = (first, file_take, dir_take, entries);
-        (n.size, n.modified) = (bytes, n.modified.max(newest));
+        (n.size, n.own, n.modified) = (bytes, bytes, n.modified.max(newest));
         n.complete = !hidden && dir_take as usize == dirs.len();
     }
     tree.sum_up();

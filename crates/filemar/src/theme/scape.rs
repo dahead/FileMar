@@ -58,6 +58,10 @@ pub const MAX_BEAMS: usize = 3000;
 /// How much of its color an item loses with a full patina, and how much dust it takes on.
 const PATINA_GRAY: f32 = 0.75;
 const PATINA_DUST: f32 = 0.3;
+/// The FSN view's age colors: the hue of the newest, how far the hue turns down to the oldest, the saturation.
+const AGE_HUE_NEW: f32 = 0.15;
+const AGE_HUE_SPAN: f32 = 0.53;
+const AGE_SATURATION: f32 = 0.75;
 /// How far the hinterland (the parent folder and the siblings) fades towards the horizon.
 pub const HINTERLAND_FADE: f32 = 0.45;
 /// The lit trail: its line width (pixels) and its glow around it (a factor of the width).
@@ -173,6 +177,15 @@ impl ScapeColors {
             stars,
             dark: p.dark,
         }
+    }
+
+    /// The color of a file box in the FSN view by its age (its patina, 0 = now … 1 = years ago), as in the original:
+    /// the newest bright yellow, then orange, red, magenta and violet down to a deep blue for the oldest.
+    pub fn age(&self, patina: f32) -> Rgba {
+        let t = patina.clamp(0.0, 1.0);
+        let hue = (AGE_HUE_NEW - t * AGE_HUE_SPAN).rem_euclid(1.0);
+        let (new, old) = if self.dark { (0.62, 0.42) } else { (0.56, 0.4) };
+        gpui::Rgba::from(gpui::hsla(hue, AGE_SATURATION, new + (old - new) * t, 1.0))
     }
 
     /// The color of a file block of `class`.

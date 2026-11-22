@@ -111,10 +111,11 @@ impl FileList {
         self.look.saved = shared.settings.saved_look(&self.folder, self.platform.path_case()).cloned();
         match self.look.saved.clone() {
             Some(look) => {
-                let landscape = self.mode == ViewMode::Landscape;
+                // A 3D view stays itself.
+                let view = self.mode;
                 self.take_look(look);
-                if landscape {
-                    self.mode = ViewMode::Landscape;
+                if matches!(view, ViewMode::Landscape | ViewMode::Fsn) {
+                    self.mode = view;
                 }
             }
             None => self.look.timeline_unit = None,

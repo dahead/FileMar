@@ -1,20 +1,22 @@
 //! The landscape's subfolder scan on a worker (core `scape::scan`): started once the shown folder is read
 //! (again after a refresh, and after an operation changed a folder below it), cancelled when the list moves on;
 //! the result replaces the scene's subfolder contents. The same worker first reads the parent folder for the
-//! hinterland (core `scape::behind`). Search results, archives and virtual folders are not scanned.
+//! hinterland (core `scape::behind`). The FSN view scans the whole tree up to its budget (core `scape::fsn::LIMITS`)
+//! and has no hinterland. Search results, archives and virtual folders are not scanned.
 
 use super::super::FileList;
 use super::super::receive::Async;
 use filemar_core::control::Control;
 use filemar_core::scape::behind::{self, Hinterland};
+use filemar_core::scape::fsn;
 use filemar_core::scape::scan::{Limits, Tree, scan};
 use filemar_core::scape::scene::MAX_ROOT_DIRS;
 use std::sync::Arc;
 
-/// A running or finished scan: the load generation it is for.
+/// A running or finished scan: the load generation it is for and whether for the FSN view.
 #[derive(Default)]
 pub(in crate::list) struct ScanState {
-    generation: Option<u64>,
+    generation: Option<(u64, bool)>,
     job: Option<Control>,
     /// The next scan is only for the subfolders (after an operation): the parent folder stays as read.
     keep_behind: bool,
@@ -23,14 +25,14 @@ pub(in crate::list) struct ScanState {
 impl FileList {
     /// Starts the scan of the shown folder's subfolders when it is due.
     pub(super) fn scape_scan(&mut self) {
-        let generation = self.load_generation;
-        if self.is_loading() || self.scape.scan.generation == Some(generation) {
+        let (generation, fsn) = (self.load_generation, self.is_fsn());
+        if self.is_loading() || self.scape.scan.generation == Some((generation, fsn)) {
             return;
         }
         if let Some(old) = self.scape.scan.job.take() {
             old.cancel();
         }
-        self.scape.scan.generation = Some(generation);
+        self.scape.scan.generation = Some((generation, fsn));
         if self.search.is_some() || !self.has_local_items() {
             return;
         }
@@ -42,13 +44,13 @@ impl FileList {
             .map(|&i| self.listing.os_name(i as usize).to_owned())
             .collect();
         // A rescan after an operation keeps the hinterland.
-        let parent = !std::mem::take(&mut self.scape.scan.keep_behind) && self.folder.parent().is_some();
+        let parent = !std::mem::take(&mut self.scape.scan.keep_behind) && self.folder.parent().is_some() && !fsn;
         if tops.is_empty() && !parent {
             return;
         }
         let control = Control::new();
         self.scape.scan.job = Some(control.clone());
-        let limits = Limits { show_hidden: self.show_hidden, ..Limits::default() };
+        let limits = Limits { show_hidden: self.show_hidden, ..if fsn { fsn::LIMITS } else { Limits::default() } };
         let (send, reader, root) = (self.sender(), self.platform.dir_reader(), self.folder.clone());
         let _ = std::thread::Builder::new().name("scape-scan".into()).spawn(move || {
             if parent && let Ok(Some(h)) = behind::read(&root, reader.as_ref(), limits.show_hidden, &control) {

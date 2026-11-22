@@ -6,7 +6,8 @@
 //! flies between folders ([`arrive`]) and looks down from high above (the bird's-eye view); search beams mark
 //! matches ([`beams`]). Behind the overview stand the parent folder and the siblings ([`behind`]), the roads flown
 //! along stay lit ([`trail`]), the watcher's changes grow, sink and glide ([`live`]), near blocks cast contact
-//! shadows ([`shadow`]) and the sky follows the clock.
+//! shadows ([`shadow`]) and the sky follows the clock. The FSN view (`ViewMode::Fsn`) is the same machinery with
+//! core `scape::fsn`'s layout, the whole tree scanned, the boxes colored by age and no hinterland.
 
 mod arrive;
 mod beams;
@@ -44,9 +45,10 @@ pub(super) struct Scape {
     built: Option<SceneKey>,
     camera: Camera,
     flight: Option<Flight>,
-    /// The folder the camera was placed for, and whether the user moved it since (until then it follows the
-    /// overview while items stream in).
+    /// The folder the camera was placed for and whether that was in the FSN view, and whether the user moved it
+    /// since (until then it follows the overview while items stream in).
     placed_for: PathBuf,
+    placed_fsn: bool,
     moved: bool,
     /// The subfolder scan of the shown folder and a counter of its changes.
     tree: Option<Arc<Tree>>,
@@ -83,8 +85,8 @@ pub(super) struct Scape {
     daylight: Option<(i64, filemar_core::scape::sky::Daylight)>,
 }
 
-/// What a scene is built from: view version, load generation, scan version, calculated folder sizes.
-type SceneKey = (u64, u64, u64, usize);
+/// What a scene is built from: view version, load generation, scan version, calculated folder sizes, FSN view.
+type SceneKey = (u64, u64, u64, usize, bool);
 
 impl Scape {
     fn projector(&self) -> Projector {
@@ -169,9 +171,10 @@ impl FileList {
     /// Brings the scene and the camera up to date before a frame: rebuilds the scene when the shown items or the
     /// scan changed, places the camera for a new folder, and flies to the cursor item when it moved out of sight.
     fn scape_sync(&mut self, cx: &mut Context<Self>) {
-        let new_folder = self.scape.placed_for != self.folder;
+        let new_folder = self.scape.placed_for != self.folder || self.scape.placed_fsn != self.is_fsn();
         if new_folder {
             self.scape.placed_for = self.folder.clone();
+            self.scape.placed_fsn = self.is_fsn();
             self.scape.roads = road::RoadState::default();
             self.scape_forget_scan();
         }
@@ -184,8 +187,10 @@ impl FileList {
         if rebuilt {
             self.scape.built = Some(key);
             let now = unix_now();
-            let mut scene = Scene::build(&Shown { list: self }, self.scape.tree.as_deref(), now);
-            if let Some(h) = self.scape.behind.as_deref() {
+            let (shown, tree) = (Shown { list: self }, self.scape.tree.as_deref());
+            let mut scene =
+                if self.is_fsn() { Scene::build_fsn(&shown, tree, now) } else { Scene::build(&shown, tree, now) };
+            if let Some(h) = self.scape.behind.as_deref().filter(|_| !self.is_fsn()) {
                 scene.add_hinterland(h, now);
             }
             self.scape.scene = scene;
@@ -195,7 +200,7 @@ impl FileList {
             self.scape_live_rebuilt();
             if !self.scape.moved {
                 // Unmoved, the camera keeps to the overview while items stream in (a flight heads for it).
-                let to = view::overview(&self.scape.scene);
+                let to = self.scape_overview_pose();
                 match self.scape.flight {
                     Some(f) => self.scape.flight = Some(f.retarget(to, crate::anim::now())),
                     None => self.scape.camera = to,
@@ -203,7 +208,7 @@ impl FileList {
             }
         }
         if new_folder {
-            self.scape.camera = view::overview(&self.scape.scene);
+            self.scape.camera = self.scape_overview_pose();
             (self.scape.flight, self.scape.moved, self.scape.birds_eye) = (None, false, false);
             self.scape.followed = self.sel.cursor;
         }
@@ -270,7 +275,17 @@ impl FileList {
 
     /// What the scene is built from.
     fn scape_key(&self) -> SceneKey {
-        (self.view_version, self.load_generation, self.scape.tree_version, self.sized_count())
+        (self.view_version, self.load_generation, self.scape.tree_version, self.sized_count(), self.is_fsn())
+    }
+
+    /// The overview of the shown folder: the landscape's, or the FSN view's fitted to the view's width.
+    fn scape_overview_pose(&self) -> Camera {
+        if !self.is_fsn() {
+            return view::overview(&self.scape.scene);
+        }
+        let a = self.scape.area;
+        let aspect = if a.height() > 0.0 { a.width() / a.height() } else { 1.6 };
+        view::fsn_overview(&self.scape.scene, aspect)
     }
 
     fn scape_pick(&self, p: V2) -> Option<u32> {
@@ -313,7 +328,7 @@ impl FileList {
 
     /// Flies back to the overview of the shown folder (Home).
     pub(super) fn scape_overview(&mut self, cx: &mut Context<Self>) {
-        let to = view::overview(&self.scape.scene);
+        let to = self.scape_overview_pose();
         self.scape.fly(to, cx);
         cx.notify();
     }
@@ -338,7 +353,12 @@ impl FileList {
         self.is_landscape() && self.scape.birds_eye
     }
 
+    /// Whether a 3D view shows the list: the landscape or the FSN view, which share this machinery.
     pub(super) fn is_landscape(&self) -> bool {
-        self.mode == ViewMode::Landscape
+        matches!(self.mode, ViewMode::Landscape | ViewMode::Fsn)
+    }
+
+    pub(super) fn is_fsn(&self) -> bool {
+        self.mode == ViewMode::Fsn
     }
 }

@@ -20,6 +20,8 @@ pub enum ViewMode {
     Landscape,
     /// The items on one time lane (core `timeline`).
     Timeline,
+    /// The 3D view after SGI's File System Navigator (core `scape::fsn`).
+    Fsn,
 }
 
 /// A column of the details view.
@@ -406,7 +408,7 @@ impl Settings {
             ViewMode::Tiles => self.icon_sizes.tiles,
             ViewMode::MediumIcons => self.icon_sizes.medium,
             ViewMode::LargeIcons => self.large_icon_size,
-            ViewMode::Landscape | ViewMode::Timeline => 0,
+            ViewMode::Landscape | ViewMode::Timeline | ViewMode::Fsn => 0,
         }
     }
 
@@ -419,7 +421,7 @@ impl Settings {
             ViewMode::Tiles => self.icon_sizes.tiles = size,
             ViewMode::MediumIcons => self.icon_sizes.medium = size,
             ViewMode::LargeIcons => self.large_icon_size = size,
-            ViewMode::Landscape | ViewMode::Timeline => {}
+            ViewMode::Landscape | ViewMode::Timeline | ViewMode::Fsn => {}
         }
     }
 

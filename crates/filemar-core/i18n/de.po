@@ -480,6 +480,9 @@ msgstr "Andere Hälfte fokussieren"
 msgid "cmd.forget_folder_view"
 msgstr "Ordneransicht vergessen"
 
+msgid "cmd.fsn"
+msgstr "FSN"
+
 msgid "cmd.full_screen"
 msgstr "Vollbild"
 

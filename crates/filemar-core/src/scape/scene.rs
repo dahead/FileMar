@@ -145,15 +145,15 @@ pub struct Road {
     pub parent: u32,
     pub(super) links: (u32, u32),
     pub(super) members: (u32, u32),
-    /// Where the spine joining several rows' lanes runs (x; NaN: one row, no spine).
-    pub(super) spine: f32,
 }
 
-/// A subfolder along a road: its platform block and where its name stands on the road (on its stub).
+/// A subfolder along a road: its platform block, where its name stands on the road (on its stub) and its way from
+/// the folder's platform (points on the ground in [`Scene::ways`], the last at the front of its platform).
 #[derive(Clone, Copy, Debug)]
 pub struct Member {
     pub block: u32,
     pub sign: Vec3,
+    pub(super) way: (u32, u32),
 }
 
 #[derive(Default, Debug)]
@@ -163,21 +163,23 @@ pub struct Scene {
     pub links: Vec<Link>,
     pub roads: Vec<Road>,
     pub members: Vec<Member>,
+    /// The points of the members' ways.
+    pub(super) ways: Vec<Vec3>,
 }
 
 /// A folder to place: the block owner of its platform and the scan node with its contents.
 #[derive(Clone, Copy)]
-struct Dir {
-    owner: Owner,
-    node: Option<u32>,
+pub(super) struct Dir {
+    pub(super) owner: Owner,
+    pub(super) node: Option<u32>,
 }
 
 /// What a folder's platform shows: its size as far as read and its newest change.
 #[derive(Clone, Copy, Default)]
-struct Facts {
-    size: Option<u64>,
-    exact: bool,
-    modified: i64,
+pub(super) struct Facts {
+    pub(super) size: Option<u64>,
+    pub(super) exact: bool,
+    pub(super) modified: i64,
 }
 
 struct Measure {
@@ -195,24 +197,22 @@ struct Measure {
     per_row: usize,
 }
 
-struct Ctx<'a, E: ?Sized> {
-    entries: &'a E,
+pub(super) struct Ctx<'a, E: ?Sized> {
+    pub(super) entries: &'a E,
     /// Files among the shown items (all of them, placed or not).
     root_files: usize,
-    tree: Option<&'a Tree>,
+    pub(super) tree: Option<&'a Tree>,
     /// Scan node of each of the shown folder's subfolders (by name).
     tops: HashMap<&'a str, u32>,
     /// Now, seconds since the Unix epoch (for the patina).
-    now: i64,
+    pub(super) now: i64,
 }
 
 impl Scene {
     /// The landscape of the shown items `entries`, with the subfolder scan `tree` where it is ready, aged as of
     /// `now` (seconds since the Unix epoch).
     pub fn build<E: RootEntries + ?Sized>(entries: &E, tree: Option<&Tree>, now: i64) -> Scene {
-        let tops = tree.map_or_else(HashMap::new, |t| (0..t.tops).map(|n| (t.name(n), n)).collect());
-        let root_files = (0..entries.count()).filter(|&row| !entries.is_folder(row)).count();
-        let ctx = Ctx { entries, root_files, tree, tops, now };
+        let ctx = Ctx::new(entries, tree, now);
         let root = Dir { owner: Owner::Root, node: None };
         let m = ctx.measure(root);
         let mut scene = Scene::default();
@@ -270,6 +270,13 @@ impl Scene {
         self.road_members(road).iter().fold(bounds, |acc, m| acc.union(&platform(m.block)))
     }
 
+    /// Stores a member's way, returning its range in [`Scene::ways`].
+    pub(super) fn add_way(&mut self, points: &[Vec3]) -> (u32, u32) {
+        let start = self.ways.len() as u32;
+        self.ways.extend_from_slice(points);
+        (start, self.ways.len() as u32)
+    }
+
     /// The group whose platform is block `block`'s platform.
     pub fn group_of(&self, block: u32) -> Option<&Group> {
         let i = self.groups.partition_point(|g| g.end <= block);
@@ -318,6 +325,7 @@ impl Scene {
         let spine = (m.children.len() > m.per_row).then(|| cx - m.rows_w / 2.0 - SPINE_GAP);
         let mut lanes: Option<(f32, f32)> = None;
         let mut far = min.z;
+        let (start, lane0) = (vec3(cx, LINK_Y, min.z), min.z - LEVEL_GAP / 2.0);
         for (k, row) in m.children.chunks(m.per_row.max(1)).enumerate() {
             let row_near = far - LEVEL_GAP;
             let lane = row_near + LEVEL_GAP / 2.0;
@@ -337,7 +345,13 @@ impl Scene {
                 let child_cx = x + cm.sub_w / 2.0;
                 lines.push([vec3(child_cx, LINK_Y, lane), vec3(child_cx, LINK_Y, row_near)]);
                 let sign = vec3(child_cx, LINK_Y, (lane + row_near) * 0.5);
-                members.push(Member { block: self.blocks.len() as u32, sign });
+                let mut way = vec![start, vec3(cx, LINK_Y, lane0)];
+                if let Some(s) = spine.filter(|_| k > 0) {
+                    way.extend([vec3(s, LINK_Y, lane0), vec3(s, LINK_Y, lane)]);
+                }
+                way.extend([vec3(child_cx, LINK_Y, lane), vec3(child_cx, LINK_Y, row_near)]);
+                let way = self.add_way(&way);
+                members.push(Member { block: self.blocks.len() as u32, sign, way });
                 (lo, hi) = (lo.min(child_cx), hi.max(child_cx));
                 let before = self.blocks.len();
                 self.place(ctx, *child, cm, child_cx, row_near);
@@ -356,14 +370,19 @@ impl Scene {
         self.links.extend(lines.into_iter().map(|[a, b]| Link { a, b, road }));
         let member_range = (self.members.len() as u32, (self.members.len() + members.len()) as u32);
         self.members.extend(members);
-        let spine = spine.unwrap_or(f32::NAN);
-        self.roads.push(Road { parent: first, links, members: member_range, spine });
+        self.roads.push(Road { parent: first, links, members: member_range });
     }
 }
 
-impl<E: RootEntries + ?Sized> Ctx<'_, E> {
+impl<'a, E: RootEntries + ?Sized> Ctx<'a, E> {
+    pub(super) fn new(entries: &'a E, tree: Option<&'a Tree>, now: i64) -> Self {
+        let tops = tree.map_or_else(HashMap::new, |t| (0..t.tops).map(|n| (t.name(n), n)).collect());
+        let root_files = (0..entries.count()).filter(|&row| !entries.is_folder(row)).count();
+        Ctx { entries, root_files, tree, tops, now }
+    }
+
     /// Calls `f` with each file of `dir` placed on its platform: owner, size, last write time, class.
-    fn files(&self, dir: Dir, mut f: impl FnMut(Owner, u64, i64, FileClass)) {
+    pub(super) fn files(&self, dir: Dir, mut f: impl FnMut(Owner, u64, i64, FileClass)) {
         match (dir.owner, dir.node, self.tree) {
             (Owner::Root, _, _) => {
                 let rows = (0..self.entries.count()).filter(|&row| !self.entries.is_folder(row)).take(MAX_ROOT_FILES);
@@ -387,7 +406,7 @@ impl<E: RootEntries + ?Sized> Ctx<'_, E> {
 
     /// The size and newest change of `dir` as far as known: the root sums its items (a folder by its calculated
     /// total, else by the scan), a subfolder takes its calculated total or the scan's sum.
-    fn facts(&self, dir: Dir) -> Facts {
+    pub(super) fn facts(&self, dir: Dir) -> Facts {
         let scanned =
             |n: u32| self.tree.map(|t| &t.nodes[n as usize]).filter(|n| n.kind != NodeKind::Folder { read: false });
         match dir.owner {
@@ -434,7 +453,7 @@ impl<E: RootEntries + ?Sized> Ctx<'_, E> {
         }
     }
 
-    fn file_count(&self, dir: Dir) -> usize {
+    pub(super) fn file_count(&self, dir: Dir) -> usize {
         match (dir.owner, dir.node, self.tree) {
             (Owner::Root, _, _) => self.root_files.min(MAX_ROOT_FILES),
             (_, Some(node), Some(t)) => t.nodes[node as usize].files as usize,
@@ -442,7 +461,7 @@ impl<E: RootEntries + ?Sized> Ctx<'_, E> {
         }
     }
 
-    fn more(&self, dir: Dir) -> u32 {
+    pub(super) fn more(&self, dir: Dir) -> u32 {
         match (dir.owner, dir.node, self.tree) {
             (Owner::Root, _, _) => {
                 let files = self.root_files;
@@ -457,7 +476,7 @@ impl<E: RootEntries + ?Sized> Ctx<'_, E> {
         }
     }
 
-    fn subdirs(&self, dir: Dir) -> Vec<Dir> {
+    pub(super) fn subdirs(&self, dir: Dir) -> Vec<Dir> {
         match (dir.owner, dir.node, self.tree) {
             (Owner::Root, _, _) => (0..self.entries.count())
                 .filter(|&row| self.entries.is_folder(row))

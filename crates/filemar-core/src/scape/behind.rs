@@ -183,7 +183,10 @@ impl Scene {
         // The siblings before the shown folder stand left of everything (the nearest closest), those after it right.
         let lane = (front + back) * 0.5;
         let sign_z = (lane + front) * 0.5;
-        let mut members = vec![Member { block: 0, sign: vec3(cx, LINK_Y, sign_z) }];
+        let (start, lane_at) = (vec3(cx, LINK_Y, back), |x: f32| vec3(x, LINK_Y, lane));
+        let way = |scene: &mut Scene, x: f32| scene.add_way(&[start, lane_at(cx), lane_at(x), vec3(x, LINK_Y, front)]);
+        let way0 = way(self, cx);
+        let mut members = vec![Member { block: 0, sign: vec3(cx, LINK_Y, sign_z), way: way0 }];
         let (mut lo, mut hi) = (cx.min(x0), cx.max(x1));
         let step = MIN_PLATFORM + SIBLING_GAP;
         let left = (1..1 + h.before)
@@ -203,7 +206,8 @@ impl Scene {
             let look = Look::Platform { read: false };
             self.blocks.push(Block { aabb, owner: Owner::Behind(i as u32), look, patina: aged(i) });
             self.groups.push(Group { bounds: aabb, first: b, end: b + 1, more: 0, size: None, exact: false });
-            members.push(Member { block: b, sign: vec3(x, LINK_Y, sign_z) });
+            let way = way(self, x);
+            members.push(Member { block: b, sign: vec3(x, LINK_Y, sign_z), way });
             (lo, hi) = (lo.min(x), hi.max(x));
         }
         let mut lines = vec![[vec3(cx, LINK_Y, back), vec3(cx, LINK_Y, lane)]];
@@ -214,6 +218,6 @@ impl Scene {
         self.links.extend(lines.into_iter().map(|[a, b]| Link { a, b, road }));
         let member_range = (self.members.len() as u32, (self.members.len() + members.len()) as u32);
         self.members.extend(members);
-        self.roads.push(Road { parent, links, members: member_range, spine: f32::NAN });
+        self.roads.push(Road { parent, links, members: member_range });
     }
 }

@@ -57,7 +57,7 @@ The file type is not shown by color, as in the original.
 | File, pedestal | hidden | glass, translucent |
 | File, pedestal | link | edges without fill; a linked folder's wire is dashed |
 | File | tags | a ring per tag in its color around the foot |
-| File | place on the pedestal | the tab's sort order, rows from front left, as in the list |
+| File | place on the pedestal | the tab's sort order, rows from the back left, read like a page from the camera |
 | Pedestal | amount of own files | footprint (the boxes stand on it) |
 | Pedestal | filemar folder color | color of its sides |
 | Pedestal | more entries than placed | a ragged last row at the back |
@@ -71,8 +71,8 @@ The file type is not shown by color, as in the original.
 
 ```
               horizon (fog)
-     ┌─┐┌─┐┌─┐   ┌─┐┌─┐   ┌─┐      deeper levels: more rows behind,
-     └┬┘└┬┘└┬┘   └┬┘└┬┘   └┬┘      never wider than their slot
+     ┌─┐┌─┐┌─┐   ┌─┐┌─┐   ┌─┐      deeper levels: many children wrap
+     └┬┘└┬┘└┬┘   └┬┘└┬┘   └┬┘      into further rows behind
      ┌┴──┴──┴┐   ┌┴──┴┐   ┌┴┐
      │ C ▪▪▪ │   │D ▪▪│   │E│      level 1: pedestals with their boxes,
      └───┬───┘   └─┬──┘   └┬┘      close side by side
@@ -85,8 +85,13 @@ The file type is not shown by color, as in the original.
 
 - As in the original: the tab's folder in front, each level further back, a folder's children in a row behind it,
   linked by wires. Everything scanned is shown from the start; Prune hides a subtree.
-- **Width rule:** no subtree gets wider than a fixed slot (about twice its pedestal, at least a minimum width);
-  children that do not fit wrap into further rows behind. Neighbors stay close, depth grows instead.
+- **Balanced rows:** a folder with many children puts them in several rows behind it, reached by a spine left of
+  them, choosing the number of rows that makes its subtree about twice as deep as wide. A fixed width limit was
+  tried first and measured: it kept a home folder 69 units wide but made it 28,000 deep. With balanced rows a large
+  tree (8,000 nodes) is about 600 wide and 1,200–1,600 deep, where the landscape spreads the same tree about 2,000
+  wide; neighbors on the first level stand about 40 units apart on average instead of 125–200.
+- The wires fan out straight from the back of the pedestal to the front of each child; rows behind the first fan
+  out from the spine.
 - File fields on pedestals below the tab's folder are deeper than wide.
 - The overview camera fits the width; the front edge of the tab's folder lies at the bottom of the view, so no part
   of the view stays empty.
@@ -97,8 +102,10 @@ The file type is not shown by color, as in the original.
 
 - As in the original, the whole tree below the tab's folder is scanned, on a worker, breadth first (near levels
   first), links and other file system types not entered, mount points of the same type entered.
-- A node budget keeps frames below 4 ms (the original turned chunky above about 1,500 directories); what lies beyond
-  it is marked like a pruned pedestal. The budget is a constant, measured on the user's Linux hardware.
+- A node budget keeps the frames and the layout's size in bounds (the original turned chunky above about 1,500
+  directories): 8,000 nodes, 100 files and 100 folders per folder, about 2,000 folders; scanning a home folder to it
+  takes about 20 ms, building the scene below 1 ms. What lies beyond it stays an unread pedestal. Frame times are
+  measured on the user's Linux hardware.
 - Names are stored lowercase once with the scan, so search needs no per-keystroke conversion.
 - Later step, as in the original: a scan database in the config folder, so a revisited tree appears at once and is
   refreshed in the background.
@@ -128,10 +135,12 @@ The file type is not shown by color, as in the original.
 
 - `ViewMode::Fsn` with a command in the View menu, the palette and a shortcut; commands for prune, unprune, overview,
   overview map, next and previous match. Texts as i18n ids with `en.po` and `de.po`.
-- Core `fsn/`: layout and encoding, reusing `scape`'s math, projection, camera and flights, scan and sky. The scan
-  learns the node budget, the lowercase names and the file system boundaries.
-- Binary `list/fsn/`: the drawing parts the landscape shares (ground, faces, lines, painter's order) move out of
-  `list/scape/` into one shared module that both views use.
+- Core `scape::fsn`: the layout, building the same kind of scene as the landscape, so `scape`'s math, projection,
+  camera, flights, roads, picking and scan serve both views. Each road member stores its own way, so routes, the lit
+  trail and gliding work with either layout. The scan learns the node budget, each folder's own size, the lowercase
+  names and the file system boundaries.
+- Binary: the FSN view runs on the landscape's machinery in `list/scape/` (the landscape and FSN are both 3D views
+  there), switching layout, scan limits, colors, the overview and the hinterland by the mode.
 - Colors from `theme`: the age ramp per palette; sky and ground in the dark theme in the original's deep blue, the
   light theme its own landscape.
 - Animation only for flights, prune and the watcher's changes; never while idle; reduced motion jumps to the end.
@@ -140,8 +149,8 @@ The file type is not shown by color, as in the original.
 
 ## Steps
 
-1. **Frame:** the mode and command, pedestals, boxes and wires with heights and the age color, the width rule, the
-   whole scan with its budget, the overview camera. The user judges it on Linux.
+1. **Frame (done):** the mode and command, pedestals, boxes and wires with heights and the age color, balanced
+   rows, the whole scan with its budget, the overview camera. The user judges it on Linux.
 2. **Use:** click with flight, travel on wires, light cones, arrow keys, warp, prune with animation.
 3. **Search:** fading, beams, lit wires, F3.
 4. **Overview map.**
