@@ -73,9 +73,14 @@ impl FileList {
             classes.clear();
             classes.extend(self.view.iter().map(|&i| self.timeline_class(i as usize)));
             let tl = &mut self.timeline;
-            tl.span = (times.iter().copied().min().unwrap_or(0), times.iter().copied().max().unwrap_or(0));
+            tl.sorted.clear();
+            tl.sorted.extend_from_slice(&times);
+            tl.sorted.sort_unstable();
+            tl.span = (tl.sorted.first().copied().unwrap_or(0), tl.sorted.last().copied().unwrap_or(0));
             tl.fitting = timeline::fitting(tl.span.0, tl.span.1);
-            tl.automatic = timeline::automatic(tl.span.0, tl.span.1);
+            let shapes = tl.fitting.iter().map(|&u| (u, timeline::shape(&tl.sorted, u)));
+            tl.shapes = shapes.collect();
+            tl.automatic = tl.pick_automatic();
             (tl.times, tl.classes) = (times, classes);
             tl.built_unit = None;
         }
@@ -102,6 +107,10 @@ impl FileList {
         let travel = self.timeline_setup(unit).or_else(|| self.timeline_pending_travel()).or(turned.then_some(false));
         let moving = self.timeline_step();
         let tl = &mut self.timeline;
+        if tl.fitted && tl.zoom.is_none() {
+            // Spread over the view, also when it grows or shrinks or more items stream in.
+            tl.pitch = tl.fit_pitch(unit);
+        }
         tl.sky.place(tl.pitch, tl.pitch * tm::JUMP_SHARE);
         frame.unit = (frame.sky / tl.sky.reference.max(1.0)).min(tm::UNIT_MAX);
         let landing = tl.pending_anchor.map(|(_, at)| at);
@@ -110,14 +119,15 @@ impl FileList {
         {
             // The new unit lands with the anchor's tower where the anchor was.
             let u = tl.sky.towers[i].u + tl.bar() / 2.0;
-            let offset = frame.start() + tm::LANE_PAD + u - at;
+            let offset = frame.start() + tl.lead() + u - at;
             self.set_timeline_offset(offset);
         }
         let content = self.timeline.sky.length() + 2.0 * tm::LANE_PAD;
         let area = frame.area;
         let size = if frame.vertical { v2(area.width(), content) } else { v2(content, area.height()) };
         self.scroll.update(size, area.size());
-        self.timeline.frame = Frame { zero: frame.start() + tm::LANE_PAD - self.timeline_offset(), ..frame };
+        let lead = self.timeline.lead();
+        self.timeline.frame = Frame { zero: frame.start() + lead - self.timeline_offset(), ..frame };
         self.timeline_follow();
         if let Some(new_folder) = travel {
             self.timeline_travel(new_folder, landing, cx);
@@ -141,14 +151,20 @@ impl FileList {
                 let tl = &mut self.timeline;
                 tl.scaled_for = Some((self.folder.clone(), unit));
                 tl.zoom = None;
-                tl.pitch = tm::PITCH;
-                Some(false)
+                // Reached by zooming: the skyline keeps its length; else it is spread over the view.
+                match tl.pending_pitch.take() {
+                    Some(pitch) => (tl.pitch, tl.fitted) = (pitch, false),
+                    None => tl.fitted = true,
+                }
+                // Only a unit the user asked for travels; one that fits better after a change in the folder
+                // comes in quietly.
+                std::mem::take(&mut tl.unit_requested).then_some(false)
             }
             _ => {
                 let tl = &mut self.timeline;
                 tl.scaled_for = Some((self.folder.clone(), unit));
                 tl.zoom = None;
-                tl.pitch = tm::PITCH;
+                (tl.fitted, tl.pending_pitch, tl.unit_requested) = (true, None, false);
                 tl.pending_anchor = None;
                 tl.followed = None;
                 // A new folder opens at its newest items unless an item is to be shown.
@@ -169,7 +185,8 @@ impl FileList {
             self.timeline.zoom = None;
         }
         let start = self.timeline.frame.start();
-        self.set_timeline_offset(start + tm::LANE_PAD + z.anchor * pitch - z.at);
+        let lead = self.timeline.lead();
+        self.set_timeline_offset(start + lead + z.anchor * pitch - z.at);
         !done
     }
 
@@ -193,7 +210,8 @@ impl FileList {
             return;
         };
         self.set_timeline_offset(to);
+        let lead = self.timeline.lead();
         let f = &mut self.timeline.frame;
-        f.zero = f.start() + tm::LANE_PAD - to;
+        f.zero = f.start() + lead - to;
     }
 }

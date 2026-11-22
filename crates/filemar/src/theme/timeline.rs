@@ -5,11 +5,13 @@
 use super::{Palette, mix};
 use gpui::{Rgba, hsla};
 
-/// Distance between two towers along the axis a folder starts with, and the range Ctrl+wheel zooms it in (beyond
-/// it the next finer or coarser unit takes over).
+/// Distance between two towers along the axis where nothing else decides it, and the range the wheel zooms it in
+/// (beyond it the next finer or coarser unit takes over).
 pub const PITCH: f32 = 22.0;
 pub const PITCH_MIN: f32 = 5.0;
 pub const PITCH_MAX: f32 = 90.0;
+/// The least pitch the automatic unit spreads its towers at: a finer unit needing less does not fit the view.
+pub const PITCH_COMFORT: f32 = 14.0;
 /// A tower's width as a share of the pitch, and its least width.
 pub const BAR_SHARE: f32 = 0.58;
 pub const BAR_MIN: f32 = 2.0;
@@ -20,8 +22,8 @@ pub const LANE_PAD: f32 = 48.0;
 /// Room for the axis labels below the axis (horizontal view, without the scroll bar) and left of it (vertical).
 pub const LABEL_ROOM: f32 = 56.0;
 pub const LABEL_ROOM_VERTICAL: f32 = 170.0;
-/// Space above the tallest tower (the unit switch lives there).
-pub const TOP_PAD: f32 = 56.0;
+/// Space above the tallest tower.
+pub const TOP_PAD: f32 = 32.0;
 /// Height of one unit (a file) at most, and of a tower with items at least.
 pub const UNIT_MAX: f32 = 16.0;
 pub const TOWER_MIN: f32 = 3.0;
@@ -40,10 +42,8 @@ pub const STAR_PARALLAX: f32 = 0.12;
 /// Axis labels: least space between two, and the distance of the first row from the axis.
 pub const LABEL_GAP: f32 = 12.0;
 pub const LABEL_OFFSET: f32 = 8.0;
-/// The unit switch: height, padding of a segment, distance from the edges.
-pub const SWITCH_HEIGHT: f32 = 28.0;
-pub const SWITCH_PAD: f32 = 12.0;
-pub const SWITCH_MARGIN: f32 = 10.0;
+/// Distance of the coarser unit's labels (vertical view) and of the tallest tower (vertical view) from the edges.
+pub const MARGIN: f32 = 10.0;
 /// Zoom factor of one wheel notch or one Ctrl+Plus step, and the duration of its animation.
 pub const ZOOM_STEP: f32 = 1.18;
 pub const ZOOM_DURATION: f32 = 0.12;

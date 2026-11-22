@@ -2,9 +2,9 @@
 //! skyline along one time axis (horizontal, oldest left, or vertical, oldest at the top, from the settings), one
 //! tower per unit of time that holds items, its segments one item each in its class's tint and as tall as the
 //! logarithm of its size (a folder: of its entry count), the axis labels on the ground below. Empty units take no
-//! room. The unit switch offers the units that fit the folder's time span
-//! (remembered per folder); Ctrl+wheel changes the pitch and goes on to the next finer or coarser unit at its ends.
-//! Items are the list's own, so selection, commands, context menu and drags work as in every view ([`input`] for
+//! room. The view scales itself: a folder comes in with the unit that tells its items apart best while the whole
+//! skyline still fits the view, its towers spread over the width; the wheel changes the pitch and goes on to the
+//! next finer or coarser unit at its ends (remembered per folder), keeping the skyline's length. Items are the list's own, so selection, commands, context menu and drags work as in every view ([`input`] for
 //! mouse and keys, [`paint`], [`axis`] and [`fx`] for a frame, [`sync`] for the towers, [`scan`] for the folders'
 //! entry counts).
 
@@ -21,8 +21,8 @@ use crate::theme::timeline as tm;
 use filemar_core::listing::sort::SortKey;
 use filemar_core::scape::scan::Tree;
 use filemar_core::settings::ViewMode;
-use filemar_core::timeline::TimeUnit;
 use filemar_core::timeline::skyline::Skyline;
+use filemar_core::timeline::{self, Shape, TimeUnit};
 use gpui::Context;
 use std::collections::HashMap;
 use std::ffi::OsString;
@@ -39,7 +39,6 @@ enum Hit {
     Segment(usize),
     /// A label of the axis: the time range it names.
     Label(i64, i64),
-    Switch(TimeUnit),
 }
 
 /// Where the skyline lies in the view: `u` runs along the axis (lane positions, 0 at the first tower), `v` away
@@ -131,8 +130,12 @@ pub(super) struct Timeline {
     times: Vec<i64>,
     classes: Vec<u8>,
     span: (i64, i64),
+    /// Scratch: the items' times ascending.
+    sorted: Vec<i64>,
     unit: TimeUnit,
     fitting: Vec<TimeUnit>,
+    /// What each fitting unit makes of the items, coarsest first.
+    shapes: Vec<(TimeUnit, Shape)>,
     /// The unit that fits the items best.
     automatic: TimeUnit,
     /// The folder and the unit the view was set up for.
@@ -140,12 +143,17 @@ pub(super) struct Timeline {
     /// A new unit lands with this time at this screen position along the axis.
     pending_anchor: Option<(i64, f32)>,
     pitch: f32,
+    /// The pitch spreads the towers over the view (until the user zooms).
+    fitted: bool,
+    /// The pitch a new unit reached by zooming starts with (the skyline keeps its length).
+    pending_pitch: Option<f32>,
+    /// The unit changes because the user asked for it (zoom, menu), not because another fits the items better.
+    unit_requested: bool,
     zoom: Option<Zoom>,
     frame: Frame,
     hovered: Option<Hit>,
-    /// Axis labels and switch segments of the last paint.
+    /// Axis labels of the last paint.
     labels: Vec<(Rect, i64, i64)>,
-    switch: Vec<(Rect, TimeUnit)>,
     input: input::InputState,
     fx: fx::Effects,
     /// The cursor item the view last scrolled to.
@@ -169,17 +177,21 @@ impl Default for Timeline {
             times: Vec::new(),
             classes: Vec::new(),
             span: (0, 0),
+            sorted: Vec::new(),
             unit: TimeUnit::Months,
             fitting: Vec::new(),
+            shapes: Vec::new(),
             automatic: TimeUnit::Months,
             scaled_for: None,
             pending_anchor: None,
             pitch: tm::PITCH,
+            fitted: true,
+            pending_pitch: None,
+            unit_requested: false,
             zoom: None,
             frame: Frame::default(),
             hovered: None,
             labels: Vec::new(),
-            switch: Vec::new(),
             input: Default::default(),
             fx: Default::default(),
             followed: None,
@@ -190,7 +202,39 @@ impl Default for Timeline {
     }
 }
 
+/// Pitches a skyline of `shape` takes along the axis: one per tower, a little more per jump.
+fn slots(shape: &Shape) -> f32 {
+    (shape.towers as f32 + shape.jumps as f32 * tm::JUMP_SHARE).max(1.0)
+}
+
 impl Timeline {
+    fn slots(&self, unit: TimeUnit) -> Option<f32> {
+        self.shapes.iter().find(|s| s.0 == unit).map(|s| slots(&s.1))
+    }
+
+    /// Room for the towers along the axis.
+    fn room(&self) -> f32 {
+        (self.frame.length() - 2.0 * tm::LANE_PAD).max(1.0)
+    }
+
+    /// Room before the first tower: the padding, and half the room left where the skyline is shorter than the view
+    /// (it stands in the middle).
+    fn lead(&self) -> f32 {
+        tm::LANE_PAD + ((self.room() - self.sky.length()) / 2.0).max(0.0)
+    }
+
+    /// The pitch that spreads the towers of `unit` over the view.
+    fn fit_pitch(&self, unit: TimeUnit) -> f32 {
+        self.slots(unit).map_or(tm::PITCH, |n| (self.room() / n).clamp(tm::PITCH_MIN, tm::PITCH_MAX))
+    }
+
+    /// The unit that tells the items apart best in stacks while its whole skyline fits the view at a readable
+    /// pitch.
+    fn pick_automatic(&self) -> TimeUnit {
+        let room = self.room();
+        timeline::automatic(&self.shapes, self.sorted.len(), |s| room / slots(s) >= tm::PITCH_COMFORT)
+    }
+
     /// A tower's width.
     fn bar(&self) -> f32 {
         (self.sky.pitch() * tm::BAR_SHARE).max(tm::BAR_MIN)
@@ -252,9 +296,6 @@ impl FileList {
         let tl = &self.timeline;
         if !tl.frame.area.contains(p) {
             return None;
-        }
-        if let Some(&(_, u)) = tl.switch.iter().find(|(r, _)| r.contains(p)) {
-            return Some(Hit::Switch(u));
         }
         if let Some(&(_, from, to)) = tl.labels.iter().find(|(r, ..)| r.contains(p)) {
             return Some(Hit::Label(from, to));
@@ -329,7 +370,7 @@ impl FileList {
         text
     }
 
-    /// Ctrl+wheel and the zoom commands: the pitch grows (`factor` > 1) or shrinks around screen position `at`
+    /// The wheel and the zoom commands: the pitch grows (`factor` > 1) or shrinks around screen position `at`
     /// along the axis; past its ends the next finer or coarser unit takes over.
     fn timeline_zoom_at(&mut self, factor: f32, at: f32, cx: &mut Context<Self>) {
         let tl = &self.timeline;
@@ -342,9 +383,17 @@ impl FileList {
             None
         };
         if let Some(unit) = next.filter(|u| tl.fitting.contains(u)) {
+            // The new unit starts with the skyline as long as the zoom would have made it.
+            let pitch = match (tl.slots(tl.unit), tl.slots(unit)) {
+                (Some(old), Some(new)) => target * old / new,
+                _ => tm::PITCH,
+            };
             self.timeline.pending_anchor = tl.time_at(at).map(|t| (t, at));
+            self.timeline.pending_pitch = Some(pitch.clamp(tm::PITCH_MIN, tm::PITCH_MAX));
             return self.set_timeline_unit_at(unit, cx);
         }
+        self.timeline.fitted = false;
+        let tl = &self.timeline;
         let to = target.clamp(tm::PITCH_MIN, tm::PITCH_MAX);
         let pitch = tl.sky.pitch().max(1.0);
         let anchor = (at - tl.frame.zero) / pitch;
@@ -380,6 +429,7 @@ impl FileList {
     }
 
     fn set_timeline_unit_at(&mut self, unit: TimeUnit, cx: &mut Context<Self>) {
+        self.timeline.unit_requested = unit != self.timeline.unit;
         self.look.timeline_unit = Some(unit);
         self.edit_look(cx, |l| l.timeline_unit = Some(unit));
         cx.notify();

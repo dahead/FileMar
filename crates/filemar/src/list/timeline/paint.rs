@@ -1,6 +1,6 @@
 //! One frame of the timeline: the sky, the towers in view with their segments (each item in its class's tint, the
 //! selected ones in the accent, a tower cut at the reference height fading out at its top), the ground with the
-//! axis and its labels, the range being dragged, the transitions, the unit switch and the scroll bar.
+//! axis and its labels, the range being dragged, the transitions and the scroll bar.
 //! Only what is in view is touched: the towers come from binary searches, a tower whose segments are too thin to
 //! tell apart is drawn as its runs of one class.
 
@@ -31,7 +31,7 @@ impl FileList {
         // The labels keep their room; a view too small for it gives up some of it rather than all of the sky.
         let frame = if vertical {
             let axis = area.left() + tm::LABEL_ROOM_VERTICAL.min(area.width() * 0.5);
-            let sky = (area.right() - bar - tm::SWITCH_MARGIN - axis).max(1.0);
+            let sky = (area.right() - bar - tm::MARGIN - axis).max(1.0);
             Frame { area, vertical, axis, zero: 0.0, sky, unit: 1.0 }
         } else {
             let axis = area.bottom() - (tm::LABEL_ROOM + bar).min(area.height() * 0.5);
@@ -61,7 +61,6 @@ impl FileList {
             self.paint_axis(pt, &colors, &mut buf);
             self.paint_range(pt, &colors);
             fx::paint_flash(pt, &f, &colors, &self.timeline.fx, now);
-            self.paint_switch(pt, pointer);
             self.empty_message(pt, area);
             self.scroll.paint(pt, area, pointer, self.palette);
         });

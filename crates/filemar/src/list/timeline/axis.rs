@@ -1,15 +1,13 @@
 //! The axis of the timeline: a label under (or, vertical, beside) each tower where there is room, the coarser
 //! unit's labels in a second row whose first label stays at the edge until the next one pushes it away, two small
-//! dots where empty units are skipped; the unit switch at the top left and the range being dragged. A click on a
+//! dots where empty units are skipped, and the range being dragged. A click on a
 //! label selects every item of its time range.
 
 use super::super::FileList;
-use super::super::geom::{Rect, V2, v2};
-use super::super::text::{Align, Painter, Size, faded};
+use super::super::geom::{Rect, v2};
+use super::super::text::{Painter, Size, faded};
 use super::Hit;
-use crate::theme::mix;
 use crate::theme::timeline::{self as tm, SkyColors};
-use filemar_core::i18n::t;
 use filemar_core::timeline::calendar;
 
 impl FileList {
@@ -92,7 +90,7 @@ impl FileList {
                 }
                 let hot = if f.vertical {
                     let y = (a + body / 2.0).max(f.start() + body / 2.0 + 6.0).min(next - body / 2.0 - 4.0).max(a);
-                    let x = f.area.left() + tm::SWITCH_MARGIN;
+                    let x = f.area.left() + tm::MARGIN;
                     pt.line(&line, x, y, Size::Body);
                     Rect::from_min_max(v2(x - 3.0, y - body / 2.0), v2(x + lw + 3.0, y + body / 2.0))
                 } else {
@@ -116,41 +114,5 @@ impl FileList {
         pt.rect(f.rect(lo, hi, 0.0, f.sky), 0.0, faded(c.accent, 0.12));
         pt.rect(f.rect(lo, lo + 1.0, 0.0, f.sky), 0.0, c.accent);
         pt.rect(f.rect(hi - 1.0, hi, 0.0, f.sky), 0.0, c.accent);
-    }
-
-    /// The unit switch at the top left: one segment per fitting unit, the shown one highlighted.
-    pub(super) fn paint_switch(&mut self, pt: &mut Painter, pointer: V2) {
-        let mut segments = std::mem::take(&mut self.timeline.switch);
-        segments.clear();
-        let tl = &self.timeline;
-        if tl.sky.is_empty() {
-            self.timeline.switch = segments;
-            return;
-        }
-        let p = self.palette;
-        let origin = tl.frame.area.min + v2(tm::SWITCH_MARGIN, tm::SWITCH_MARGIN);
-        let mut x = origin.x;
-        for &unit in &tl.fitting {
-            let line = pt.shape(t(unit.label()), Size::Body, p.text);
-            let w = f32::from(line.width()) + 2.0 * tm::SWITCH_PAD;
-            segments.push((Rect::from_min_size(v2(x, origin.y), v2(w, tm::SWITCH_HEIGHT)), unit));
-            x += w;
-        }
-        let whole = Rect::from_min_max(origin, v2(x, origin.y + tm::SWITCH_HEIGHT));
-        let radius = crate::theme::metrics::RADIUS_CONTROL as f32;
-        pt.rect(whole, radius, faded(p.popup, 0.72));
-        pt.stroke(whole, radius, 1.0, faded(p.text, 0.14));
-        for &(r, unit) in &segments {
-            let shown = unit == tl.unit;
-            let inner = r.shrink2(v2(2.0, 2.0));
-            if shown {
-                pt.rect(inner, radius, mix(p.popup, p.accent, 0.3));
-            } else if r.contains(pointer) {
-                pt.rect(inner, radius, faded(p.text, 0.08));
-            }
-            let color = if shown { p.text } else { p.text_secondary };
-            pt.text(r.center(), Align::Center, t(unit.label()), Size::Body, color);
-        }
-        self.timeline.switch = segments;
     }
 }

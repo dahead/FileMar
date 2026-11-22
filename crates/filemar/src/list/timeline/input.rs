@@ -1,9 +1,10 @@
 //! Mouse and keys of the timeline: a press on a segment selects its item (Ctrl toggles, Shift extends in the
 //! skyline's order) and dragging it drags the selection out, a double click opens it (a folder shows its own
 //! timeline); dragging across empty sky selects every item of the towers in the range, a click on an axis label
-//! every item of its time range; the switch changes the unit; the wheel scrolls along the axis, Ctrl+wheel zooms
-//! around the pointer. The arrows along the axis go to the neighboring tower at the same height, the arrows across
-//! it up and down a tower; Home / End and Page Up / Page Down go by towers. Other keys are the list's.
+//! every item of its time range; the wheel (also with Ctrl) zooms around the pointer, through the units at the
+//! ends of the pitch, Shift+wheel and sideways turns scroll along the axis. The arrows along the axis go to the
+//! neighboring tower at the same height, the arrows across it up and down a tower; Home / End and Page Up / Page
+//! Down go by towers. Other keys are the list's.
 
 use super::super::geom::{V2, v2};
 use super::super::{FileList, ListEvent};
@@ -17,6 +18,8 @@ use gpui::{
 
 /// GPUI reports a wheel notch as 3 lines.
 const LINES_PER_NOTCH: f32 = 3.0;
+/// Touchpad travel (pixels) that zooms as much as one wheel notch.
+const PIXELS_PER_NOTCH: f32 = 50.0;
 /// Edge scrolling while a range is dragged: the edge's width and the speed (pixels per second).
 const EDGE: f32 = 24.0;
 const EDGE_SPEED: f32 = 900.0;
@@ -93,7 +96,7 @@ impl FileList {
     fn timeline_update_range(&mut self, p: V2) {
         let f = self.timeline.frame;
         // The offset may have moved since the last paint (edge scrolling).
-        let zero = f.start() + tm::LANE_PAD - self.timeline_offset();
+        let zero = f.start() + self.timeline.lead() - self.timeline_offset();
         let u = (f.along(p) - zero).clamp(0.0, self.timeline.sky.length());
         let Some(range) = self.timeline.input.range.as_mut() else { return };
         range.1 = u;
@@ -233,7 +236,7 @@ impl FileList {
         }
         let click = press.moved < tm::DRAG_THRESHOLD;
         match button {
-            MouseButton::Left if click => self.timeline_click(press, cx),
+            MouseButton::Left if click => self.timeline_click(press),
             MouseButton::Right if click => {
                 match press.hit {
                     Some(Hit::Segment(pos)) => {
@@ -256,7 +259,7 @@ impl FileList {
     }
 
     /// A left click (pressed and released without moving).
-    fn timeline_click(&mut self, press: Press, cx: &mut Context<Self>) {
+    fn timeline_click(&mut self, press: Press) {
         match press.hit {
             Some(Hit::Segment(_)) => {
                 if let Some(item) = press.pending_single {
@@ -277,7 +280,6 @@ impl FileList {
                     self.timeline.followed = self.sel.cursor;
                 }
             }
-            Some(Hit::Switch(unit)) => self.set_timeline_unit(unit, cx),
             None if !press.command => self.sel.clear(),
             None => {}
         }
@@ -384,15 +386,23 @@ pub(in crate::list) fn listen(this: WeakEntity<FileList>, hitbox: Hitbox, window
         let p = V2::from_point(e.position);
         let _ = this.update(cx, |l, cx| {
             let f = l.timeline.frame;
-            if e.modifiers.control || e.modifiers.platform {
+            let (wx, wy) = match e.delta {
+                ScrollDelta::Lines(d) => (d.x, d.y),
+                ScrollDelta::Pixels(d) => (f32::from(d.x), f32::from(d.y)),
+            };
+            // The wheel zooms like a map; Shift+wheel and sideways turns (tilt wheel, touchpad) scroll along.
+            let command = e.modifiers.control || e.modifiers.platform;
+            if command || (!e.modifiers.shift && wy.abs() >= wx.abs()) {
                 let notches = match e.delta {
-                    ScrollDelta::Lines(l) => l.y / LINES_PER_NOTCH,
-                    ScrollDelta::Pixels(p) => f32::from(p.y) / 50.0,
+                    ScrollDelta::Lines(_) => wy / LINES_PER_NOTCH,
+                    ScrollDelta::Pixels(_) => wy / PIXELS_PER_NOTCH,
                 };
-                l.timeline_zoom_at(tm::ZOOM_STEP.powf(notches), f.along(p), cx);
+                if notches != 0.0 {
+                    l.timeline_zoom_at(tm::ZOOM_STEP.powf(notches), f.along(p), cx);
+                }
                 return;
             }
-            // A notch moves one tower; touchpads keep their own distance. Both turns of the wheel scroll along.
+            // A notch moves one tower; touchpads keep their own distance.
             let d = e.delta.pixel_delta(gpui::px(l.timeline.sky.pitch().max(8.0) / LINES_PER_NOTCH * 3.0));
             let (dx, dy) = (f32::from(d.x), f32::from(d.y));
             let along = if dx.abs() > dy.abs() { dx } else { dy };
