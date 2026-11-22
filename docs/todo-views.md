@@ -7,7 +7,7 @@ real changes or transitions, never while idle, and none with reduced motion; fra
 
 Already rejected and not to come back: water reflection, ripples, break marks on segments, fan, cover-flow or other
 Apple-style stack looks, the continuous zoomable axis with clusters, gap markers and overview strip, on-screen unit
-switch and unit commands in menus or palette.
+switch and unit commands in menus or palette, and the lightning bolt striking a tower when its folder opens.
 
 Done: semantic zoom (near the largest pitch segments show icon and name, images and videos their thumbnail), the
 tower summary (a plaque on the ground for the hovered tower or axis label with date, count and size), the
