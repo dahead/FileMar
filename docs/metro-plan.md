@@ -79,10 +79,11 @@ States beyond the reference image, in the same style:
      projects  ●        ●  log                    a line read downwards is a path
 ```
 
-- **Orientation:** top-down as in the image (default), or left to right as a setting ("Horizontal metro map" in the
-  View menu and the palette, enabled in this view, like the timeline's "Vertical timeline"). The layout is computed
-  once in level/sibling coordinates and only mapped to the screen per orientation; the keys follow it (in left to
-  right, → goes deeper and ↑/↓ are siblings), labels stand below the stations in left to right.
+- **Orientation:** left to right (default: siblings stack like rows, so real folder trees stay compact), or top-down
+  as in the image as a setting ("Vertical metro map" in the View menu and the palette, enabled in this view, like
+  the timeline's "Vertical timeline"). The layout is computed once in level/sibling coordinates and only mapped to
+  the screen per orientation; the keys follow it (in left to right, → goes deeper and ↑/↓ are siblings), labels
+  stand below the stations in left to right.
 - **Grid:** stations stand on rows (one per folder level) and columns. Rows have a fixed pitch from
   `theme::metrics`; a column is as wide as the labels standing in it need (up to a maximum, longer names are
   shortened in the middle, keeping the extension, as everywhere in filemar).
@@ -185,7 +186,7 @@ States beyond the reference image, in the same style:
   departures board). Every file below 600 lines.
 - `theme::metro`: line palette and ground color per theme (light and dark), station, outline, line and cap sizes,
   row pitch, column limits, the fold limit, the travel duration. Colors only from the palette, sizes only from metrics.
-- Setting `metro_horizontal` (default off) with the command `Cmd::MetroHorizontal`, like `timeline_vertical`.
+- Setting `metro_vertical` (default off) with the command `Cmd::MetroVertical`, like `timeline_vertical`.
 - Painting with the list's `Painter` (`polyline` for lines, `circle_filled` and `circle_stroke` for stations, shaped
   labels); only rows inside the viewport are painted (stations bucketed by row), point buffers reused between frames.
 - Animation only for "YOU"'s travel, folding and live changes; never while idle; reduced motion jumps to the end.
@@ -208,6 +209,7 @@ States beyond the reference image, in the same style:
 1. **Anchor:** the map stays while the tab browses inside it and "YOU" travels.
 2. **Files:** the departures board.
 3. **Above the anchor:** nothing.
-4. **Orientation:** top-down by default, left to right as a setting.
+4. **Orientation:** left to right by default (top-down is about four times as wide for real folder trees), top-down
+   as a setting.
 5. **Line colors:** one color per subfolder of the top station, a folder color winning.
 6. **Look:** flat and calm like Mini Metro (only the look, no game elements).

@@ -153,7 +153,7 @@ pub static COMMANDS: &[Command] = &[
     c(Cmd::Zoom(true), View, 3, tr_mark!("cmd.zoom_in"), ctrl(Key::Plus), true),
     c(Cmd::Zoom(false), View, 3, tr_mark!("cmd.zoom_out"), ctrl(Key::Minus), true),
     c(Cmd::TimelineVertical, View, 3, tr_mark!("cmd.timeline_vertical"), None, true),
-    c(Cmd::MetroHorizontal, View, 3, tr_mark!("cmd.metro_horizontal"), None, true),
+    c(Cmd::MetroVertical, View, 3, tr_mark!("cmd.metro_vertical"), None, true),
     c(Cmd::LandscapeBirdsEye, View, 3, tr_mark!("cmd.landscape_birds_eye"), ctrl_shift(Key::E), true),
     c(Cmd::FsnPrune, View, 3, tr_mark!("cmd.fsn_prune"), ctrl_shift(Key::K), true),
     c(Cmd::FsnUnprune, View, 3, tr_mark!("cmd.fsn_unprune"), ctrl_shift(Key::L), true),

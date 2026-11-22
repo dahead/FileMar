@@ -576,8 +576,8 @@ msgstr "Mittelgroße Symbole"
 msgid "cmd.metro"
 msgstr "Liniennetz"
 
-msgid "cmd.metro_horizontal"
-msgstr "Liniennetz waagerecht"
+msgid "cmd.metro_vertical"
+msgstr "Liniennetz senkrecht"
 
 msgid "cmd.miami_dark"
 msgstr "Miami (dunkel)"

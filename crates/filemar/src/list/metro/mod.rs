@@ -62,7 +62,7 @@ pub(super) struct Metro {
 
 impl Metro {
     fn orientation(&self) -> Orientation {
-        self.built.map_or(Orientation::TopDown, |b| b.1)
+        self.built.map_or(Orientation::LeftRight, |b| b.1)
     }
 
     /// World point of layout point `(d, b)`.

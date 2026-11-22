@@ -32,7 +32,7 @@ impl FileList {
         let resized = self.metro.area.size() != area.size();
         self.metro.area = area;
         self.metro_sync_anchor(cx);
-        let horizontal = Shared::get(cx).settings.metro_horizontal;
+        let horizontal = !Shared::get(cx).settings.metro_vertical;
         let orientation = if horizontal { Orientation::LeftRight } else { Orientation::TopDown };
         let colors = MetroColors::new(self.palette);
         let pointer = V2::from_point(window.mouse_position());

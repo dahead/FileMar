@@ -576,8 +576,8 @@ msgstr "Medium icons"
 msgid "cmd.metro"
 msgstr "Metro map"
 
-msgid "cmd.metro_horizontal"
-msgstr "Horizontal metro map"
+msgid "cmd.metro_vertical"
+msgstr "Vertical metro map"
 
 msgid "cmd.miami_dark"
 msgstr "Miami (dark)"

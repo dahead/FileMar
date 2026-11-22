@@ -210,8 +210,8 @@ pub struct Settings {
     pub show_thumbnails: bool,
     /// The timeline runs from top to bottom instead of from left to right.
     pub timeline_vertical: bool,
-    /// The metro map runs from left to right instead of from top to bottom.
-    pub metro_horizontal: bool,
+    /// The metro map hangs from top to bottom instead of running from left to right.
+    pub metro_vertical: bool,
     /// The FSN view shows its overview map.
     pub fsn_map: bool,
     /// Algorithm of "Copy hash" and the properties dialog.
@@ -333,7 +333,7 @@ impl Default for Settings {
             show_hidden: false,
             show_thumbnails: false,
             timeline_vertical: false,
-            metro_horizontal: false,
+            metro_vertical: false,
             fsn_map: true,
             hash_algorithm: Default::default(),
             dates: Default::default(),

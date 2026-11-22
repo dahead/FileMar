@@ -12,12 +12,13 @@ pub mod route;
 
 pub use layout::{Map, NO_LINE, Side, Station, StationKind, layout};
 
-/// How the map lies on screen: depth downwards (like a metro map hanging from its top station), or to the right.
+/// How the map lies on screen: depth to the right (the default: siblings stack like rows), or downwards (like a
+/// metro map hanging from its top station).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Orientation {
     #[default]
-    TopDown,
     LeftRight,
+    TopDown,
 }
 
 /// Sizes the layout works with (pixels at zoom 1).

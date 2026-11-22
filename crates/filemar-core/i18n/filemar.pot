@@ -576,7 +576,7 @@ msgstr ""
 msgid "cmd.metro"
 msgstr ""
 
-msgid "cmd.metro_horizontal"
+msgid "cmd.metro_vertical"
 msgstr ""
 
 msgid "cmd.miami_dark"
