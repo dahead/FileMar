@@ -1,13 +1,14 @@
 //! One frame of the timeline: the sky, the towers in view with their segments (each item in its class's tint, a
-//! folder shaped like one in its folder color, the selected ones in the accent, a tower cut at the reference height
-//! fading out at its top), the ground with the axis and its labels, the range being dragged, the transitions and the
+//! folder shaped like one in its folder color, the selected ones in the accent, the hovered one lit and outlined, a
+//! tower cut at the reference height fading out at its top with a mark above it where the fade hides a selected
+//! item), the ground with the axis and its labels, the range being dragged, the transitions and the
 //! scroll bar. Only what is in view is touched: the towers come from binary searches, a tower whose segments are too
 //! thin to tell apart is drawn as its runs of one class.
 
 use super::super::FileList;
 use super::super::geom::{Rect, V2, v2};
 use super::super::text::{Painter, faded};
-use super::{Frame, Hit, fx};
+use super::{Frame, Hit, Stand, fx};
 use crate::shared::Shared;
 use crate::theme::mix;
 use crate::theme::timeline::{self as tm, SkyColors};
@@ -86,13 +87,6 @@ impl FileList {
         Some((Rect::from_min_max(r.min - grow, r.max + grow), tl.by_pos[pos]))
     }
 
-    /// Pixels per unit of tower `i` at height `h` (a tower raised to the least height spreads its segments).
-    fn timeline_scale(&self, i: usize, h: f32, grow: f32) -> f32 {
-        let tl = &self.timeline;
-        let units = tl.sky.towers[i].units;
-        if units * tl.frame.unit < tm::TOWER_MIN { h / units.max(1e-3) } else { tl.frame.unit * grow }
-    }
-
     fn paint_towers(&self, pt: &mut Painter, c: &SkyColors, now: f64, glow_duration: f32) {
         let tl = &self.timeline;
         let f = tl.frame;
@@ -104,11 +98,11 @@ impl FileList {
         for i in tl.sky.visible(u0 - w, u1) {
             let tower = tl.sky.towers[i];
             let grow = tl.fx.grow(f.zero + tower.u + w / 2.0, &f, now);
-            let (h, cut) = tl.tower_height(i, grow);
+            let st = tl.stand(i, grow);
+            let (h, cut, s) = (st.h, st.cut, st.scale);
             if h < 0.5 {
                 continue;
             }
-            let s = self.timeline_scale(i, h, grow);
             let glow = if tl.fx.glow_tower == Some(i) { tl.fx.glow.get(now, glow_duration) } else { 0.0 };
             let lit = |col: Rgba| if glow > 0.0 { mix(col, c.flash, 0.28 * glow) } else { col };
             if glow > 0.0 {
@@ -164,11 +158,29 @@ impl FileList {
                 let sky = fx::sky_at(&f, c, h);
                 let angle = if f.vertical { 270.0 } else { 180.0 };
                 pt.gradient(f.rect(a, b, h - fade, h), angle, sky, faded(sky, 0.0));
+                // A selected item the fade hides shows as a mark above the tower.
+                if any_selected
+                    && (tl.first_hidden(i, st)..tower.positions().end).any(|pos| self.sel.is_selected(tl.by_pos[pos]))
+                {
+                    let (m0, m1) = st.mark();
+                    pt.rect(f.rect(a, b, m0, m1), 1.0, selected);
+                }
             } else {
                 // A glint on top, like light catching a roof.
                 pt.rect(f.rect(a, b, (h - 1.0).max(0.0), h), 0.0, faded(c.flash, 0.35 + 0.4 * glow));
             }
-            self.paint_marks(pt, &f, i, s, h, c);
+            if glow > 0.0
+                && let Some(Hit::Segment(pos)) = tl.hovered
+                && tower.positions().contains(&pos)
+            {
+                // The hovered segment (its tooltip's), lit and outlined; a thin one at least two pixels.
+                let (v0, v1) = tl.span(pos, st);
+                let r = f.rect(a, b, v0, v1.max(v0 + 2.0));
+                pt.rect(r, 0.0, faded(c.flash, tm::HOVER_LIGHT * glow));
+                let line = v2(tm::HOVER_LINE, tm::HOVER_LINE);
+                pt.stroke(Rect::from_min_max(r.min - line, r.max + line), 1.0, tm::HOVER_LINE, faded(c.axis, glow));
+            }
+            self.paint_marks(pt, &f, i, st, c);
         }
     }
 
@@ -184,14 +196,14 @@ impl FileList {
         }
     }
 
-    /// The keyboard's item and a folder a drag would drop into: a ring around their segment.
-    fn paint_marks(&self, pt: &mut Painter, f: &Frame, i: usize, s: f32, h: f32, c: &SkyColors) {
+    /// The keyboard's item and a folder a drag would drop into: a ring around their segment, or around the tower's
+    /// mark where the fade of a cut tower hides it.
+    fn paint_marks(&self, pt: &mut Painter, f: &Frame, i: usize, st: Stand, c: &SkyColors) {
         let tl = &self.timeline;
         let tower = tl.sky.towers[i];
         let ring = |pt: &mut Painter, pos: usize, color: Rgba| {
-            let v0 = tl.sky.base[pos] * s;
-            let v1 = ((tl.sky.base[pos] + tl.sky.weight[pos]) * s).min(h).max(v0 + 2.0);
-            let r = f.rect(tower.u, tower.u + tl.bar(), v0, v1);
+            let (v0, v1) = tl.span(pos, st);
+            let r = f.rect(tower.u, tower.u + tl.bar(), v0, v1.max(v0 + 2.0));
             pt.stroke(Rect::from_min_max(r.min - v2(2.0, 2.0), r.max + v2(2.0, 2.0)), 2.0, 1.5, color);
         };
         if self.keyboard_focus

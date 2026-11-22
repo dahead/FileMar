@@ -94,6 +94,28 @@ impl Frame {
     }
 }
 
+/// How a tower stands on screen: its height, whether it is cut at the reference height, and pixels per unit of its
+/// segments.
+#[derive(Clone, Copy)]
+struct Stand {
+    h: f32,
+    cut: bool,
+    scale: f32,
+}
+
+impl Stand {
+    /// A segment starting this high is hidden by the fade of a cut tower (none in a tower that is not cut).
+    fn hidden_from(&self) -> f32 {
+        if self.cut { self.h - tm::CUT_FADE.min(self.h / 2.0) / 2.0 } else { f32::INFINITY }
+    }
+
+    /// The mark above a cut tower that stands for its hidden segments (selected ones, the keyboard's item).
+    fn mark(&self) -> (f32, f32) {
+        let v0 = self.h + tm::HIDDEN_GAP;
+        (v0, v0 + tm::HIDDEN_MARK)
+    }
+}
+
 /// A change of the pitch (zoom): from and to, keeping lane coordinate `anchor` (in pitches) at screen position
 /// `at` along the axis.
 #[derive(Clone, Copy)]
@@ -241,24 +263,37 @@ impl Timeline {
         (self.sky.pitch() * tm::BAR_SHARE).max(tm::BAR_MIN)
     }
 
-    /// Tower `i`'s height on screen (grown by `grow`), and whether it is cut at the reference height.
-    fn tower_height(&self, i: usize, grow: f32) -> (f32, bool) {
+    /// How tower `i` stands on screen, grown by `grow`.
+    fn stand(&self, i: usize, grow: f32) -> Stand {
         let units = self.sky.towers[i].units;
         let cut = units > self.sky.reference;
-        let h = (units.min(self.sky.reference) * self.frame.unit).max(tm::TOWER_MIN).min(self.frame.sky);
-        (h * grow, cut)
+        let h = (units.min(self.sky.reference) * self.frame.unit).max(tm::TOWER_MIN).min(self.frame.sky) * grow;
+        // A tower raised to the least height spreads its segments over it.
+        let scale = if units * self.frame.unit < tm::TOWER_MIN { h / units.max(1e-3) } else { self.frame.unit * grow };
+        Stand { h, cut, scale }
     }
 
-    /// The segment at position `pos` on screen (at full height), if it is shown.
+    /// Where the segment at position `pos` of a tower standing as `st` lies across the axis (at least a pixel); one
+    /// the fade of a cut tower hides is the tower's mark above it.
+    fn span(&self, pos: usize, st: Stand) -> (f32, f32) {
+        let v0 = self.sky.base[pos] * st.scale;
+        if v0 >= st.hidden_from() {
+            return st.mark();
+        }
+        let v1 = ((self.sky.base[pos] + self.sky.weight[pos]) * st.scale).min(st.h);
+        (v0, v1.max(v0 + 1.0))
+    }
+
+    /// The first position of tower `i` the fade hides (the end of the tower's positions where it hides none).
+    fn first_hidden(&self, i: usize, st: Stand) -> usize {
+        let r = self.sky.towers[i].positions();
+        r.start + self.sky.base[r.clone()].partition_point(|&b| b * st.scale < st.hidden_from())
+    }
+
+    /// The segment at position `pos` on screen (at full height); a hidden one is its tower's mark.
     fn segment_rect(&self, pos: usize) -> Option<Rect> {
         let i = self.sky.tower_of(pos)?;
-        let (h, _) = self.tower_height(i, 1.0);
-        let unit = self.frame.unit;
-        let v0 = self.sky.base[pos] * unit;
-        if v0 >= h {
-            return None;
-        }
-        let v1 = ((self.sky.base[pos] + self.sky.weight[pos]) * unit).min(h).max(v0 + 1.0);
+        let (v0, v1) = self.span(pos, self.stand(i, 1.0));
         let u = self.sky.towers[i].u;
         Some(self.frame.rect(u, u + self.bar(), v0, v1))
     }
@@ -306,11 +341,13 @@ impl FileList {
         // The bar with a little room around a thin one.
         let slack = ((tm::BAR_MIN * 3.0 - tl.bar()) / 2.0).max(0.0);
         let du = u - tl.sky.towers[i].u;
-        let (h, _) = tl.tower_height(i, 1.0);
-        if du > tl.bar() + slack || v < 0.0 || v > h + 1.0 {
+        let st = tl.stand(i, 1.0);
+        if du > tl.bar() + slack || v < 0.0 || v > st.h + 1.0 {
             return None;
         }
-        let units = (v / tl.frame.unit).min(tl.sky.towers[i].units);
+        // In the fade of a cut tower: its highest segment still seen, not one the fade hides.
+        let v = v.min(st.hidden_from() - 0.5);
+        let units = (v / st.scale).min(tl.sky.towers[i].units);
         tl.sky.segment_at(i, units).map(Hit::Segment)
     }
 

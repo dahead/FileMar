@@ -35,6 +35,13 @@ pub const SIZE_STEP: f64 = 4096.0;
 pub const FOLDER_UNITS: f32 = 1.5;
 /// A tower cut at the reference height fades out over this many pixels at its top.
 pub const CUT_FADE: f32 = 28.0;
+/// The mark above a cut tower whose fade hides a selected item or the keyboard's item: its distance from the tower
+/// and its height.
+pub const HIDDEN_GAP: f32 = 2.0;
+pub const HIDDEN_MARK: f32 = 3.0;
+/// The hovered segment: the strength of the light over it and the width of its outline.
+pub const HOVER_LIGHT: f32 = 0.4;
+pub const HOVER_LINE: f32 = 1.0;
 /// Segments at least this tall show the gap between them; smaller ones melt into their class's run.
 pub const SEGMENT_MIN: f32 = 3.0;
 /// Stars per million square pixels of sky, and how much slower than the skyline they move (depth).
