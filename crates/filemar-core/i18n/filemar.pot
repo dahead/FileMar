@@ -681,6 +681,39 @@ msgstr ""
 msgid "cmd.paste_into_folder"
 msgstr ""
 
+msgid "cmd.plat_backpack"
+msgstr ""
+
+msgid "cmd.plat_cleanup"
+msgstr ""
+
+msgid "cmd.plat_drop_copy"
+msgstr ""
+
+msgid "cmd.plat_drop_move"
+msgstr ""
+
+msgid "cmd.plat_empty_backpack"
+msgstr ""
+
+msgid "cmd.plat_find"
+msgstr ""
+
+msgid "cmd.plat_map"
+msgstr ""
+
+msgid "cmd.plat_overview"
+msgstr ""
+
+msgid "cmd.plat_pick_up"
+msgstr ""
+
+msgid "cmd.plat_travel"
+msgstr ""
+
+msgid "cmd.platformer"
+msgstr ""
+
 msgid "cmd.previous_difference"
 msgstr ""
 
@@ -2760,6 +2793,233 @@ msgid "palette.type_command_e_g"
 msgstr ""
 
 msgid "palette.words_compare_files"
+msgstr ""
+
+msgid "plat.back_to_part"
+msgstr ""
+
+msgid "plat.backpack_emptied"
+msgstr ""
+
+msgid "plat.backpack_empty"
+msgstr ""
+
+msgid "plat.backpack_title"
+msgid_plural "plat.backpack_title"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "plat.cannot_drop_here"
+msgstr ""
+
+msgid "plat.carried"
+msgstr ""
+
+msgid "plat.cleanup_help"
+msgstr ""
+
+msgid "plat.critter_hint"
+msgstr ""
+
+msgid "plat.door_hint"
+msgstr ""
+
+msgid "plat.drop_copy"
+msgstr ""
+
+msgid "plat.drop_move"
+msgstr ""
+
+msgid "plat.dropped_copy"
+msgid_plural "plat.dropped_copy"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "plat.dropped_move"
+msgid_plural "plat.dropped_move"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "plat.empty_level"
+msgstr ""
+
+msgid "plat.end_of_level"
+msgstr ""
+
+msgid "plat.fast_travel"
+msgstr ""
+
+msgid "plat.file_hint"
+msgstr ""
+
+msgid "plat.free"
+msgstr ""
+
+msgid "plat.gate_hint"
+msgstr ""
+
+msgid "plat.high_contrast"
+msgstr ""
+
+msgid "plat.high_contrast_help"
+msgstr ""
+
+msgid "plat.hint_act"
+msgstr ""
+
+msgid "plat.hint_click"
+msgstr ""
+
+msgid "plat.hint_more"
+msgstr ""
+
+msgid "plat.hint_move"
+msgstr ""
+
+msgid "plat.key_backpack"
+msgstr ""
+
+msgid "plat.key_down"
+msgstr ""
+
+msgid "plat.key_find"
+msgstr ""
+
+msgid "plat.key_interact"
+msgstr ""
+
+msgid "plat.key_jump"
+msgstr ""
+
+msgid "plat.key_leave"
+msgstr ""
+
+msgid "plat.key_left"
+msgstr ""
+
+msgid "plat.key_map"
+msgstr ""
+
+msgid "plat.key_overview"
+msgstr ""
+
+msgid "plat.key_parent"
+msgstr ""
+
+msgid "plat.key_pick_up"
+msgstr ""
+
+msgid "plat.key_right"
+msgstr ""
+
+msgid "plat.key_tag"
+msgstr ""
+
+msgid "plat.key_travel"
+msgstr ""
+
+msgid "plat.keys"
+msgstr ""
+
+msgid "plat.keys_help"
+msgstr ""
+
+msgid "plat.let_go"
+msgstr ""
+
+msgid "plat.loading"
+msgstr ""
+
+msgid "plat.locked_gate"
+msgstr ""
+
+msgid "plat.locked_level"
+msgstr ""
+
+msgid "plat.loop_portal"
+msgstr ""
+
+msgid "plat.no_matches"
+msgstr ""
+
+msgid "plat.nothing_here"
+msgstr ""
+
+msgid "plat.nothing_to_pick_up"
+msgstr ""
+
+msgid "plat.nothing_to_tag"
+msgstr ""
+
+msgid "plat.on_to"
+msgstr ""
+
+msgid "plat.opening"
+msgstr ""
+
+msgid "plat.overview"
+msgstr ""
+
+msgid "plat.overview_part"
+msgstr ""
+
+msgid "plat.part_of"
+msgstr ""
+
+msgid "plat.picked_up"
+msgid_plural "plat.picked_up"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "plat.pixels"
+msgstr ""
+
+msgid "plat.pixels_help"
+msgstr ""
+
+msgid "plat.pixels_large"
+msgstr ""
+
+msgid "plat.pixels_medium"
+msgstr ""
+
+msgid "plat.pixels_small"
+msgstr ""
+
+msgid "plat.sign_no_date"
+msgstr ""
+
+msgid "plat.sign_no_extension"
+msgstr ""
+
+msgid "plat.tagged"
+msgstr ""
+
+msgid "plat.top_level"
+msgstr ""
+
+msgid "plat.top_level_short"
+msgstr ""
+
+msgid "plat.type_to_filter"
+msgstr ""
+
+msgid "plat.typed"
+msgstr ""
+
+msgid "plat.typed_none"
+msgstr ""
+
+msgid "plat.up_to"
+msgstr ""
+
+msgid "plat.warp_to"
+msgstr ""
+
+msgid "plat.way_hint"
+msgstr ""
+
+msgid "plat.world_map"
 msgstr ""
 
 msgid "platform.already_exists_move_away"

@@ -6,6 +6,7 @@ pub mod metrics;
 pub mod metro;
 pub mod mono;
 pub mod palettes;
+pub mod plat;
 pub mod scape;
 pub mod timeline;
 

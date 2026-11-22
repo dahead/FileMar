@@ -26,6 +26,8 @@ pub enum ViewMode {
     Metro,
     /// The folder as a room walked through in first person (core `fps`).
     Fps,
+    /// The folder as a side-scrolling level a character runs and jumps through (core `plat`).
+    Platformer,
 }
 
 /// A column of the details view.
@@ -220,6 +222,8 @@ pub struct Settings {
     pub fsn_map: bool,
     /// The first-person view's preferences.
     pub fps: crate::fps::settings::FpsSettings,
+    /// The platformer view's preferences.
+    pub plat: crate::plat::settings::PlatSettings,
     /// Algorithm of "Copy hash" and the properties dialog.
     pub hash_algorithm: crate::hash::HashAlgorithm,
     /// How dates and times are shown.
@@ -343,6 +347,7 @@ impl Default for Settings {
             metro_board_width: 0.0,
             fsn_map: true,
             fps: Default::default(),
+            plat: Default::default(),
             hash_algorithm: Default::default(),
             dates: Default::default(),
             large_icon_size: 96,
@@ -430,7 +435,12 @@ impl Settings {
             ViewMode::Tiles => self.icon_sizes.tiles,
             ViewMode::MediumIcons => self.icon_sizes.medium,
             ViewMode::LargeIcons => self.large_icon_size,
-            ViewMode::Landscape | ViewMode::Timeline | ViewMode::Fsn | ViewMode::Metro | ViewMode::Fps => 0,
+            ViewMode::Landscape
+            | ViewMode::Timeline
+            | ViewMode::Fsn
+            | ViewMode::Metro
+            | ViewMode::Fps
+            | ViewMode::Platformer => 0,
         }
     }
 
@@ -443,7 +453,12 @@ impl Settings {
             ViewMode::Tiles => self.icon_sizes.tiles = size,
             ViewMode::MediumIcons => self.icon_sizes.medium = size,
             ViewMode::LargeIcons => self.large_icon_size = size,
-            ViewMode::Landscape | ViewMode::Timeline | ViewMode::Fsn | ViewMode::Metro | ViewMode::Fps => {}
+            ViewMode::Landscape
+            | ViewMode::Timeline
+            | ViewMode::Fsn
+            | ViewMode::Metro
+            | ViewMode::Fps
+            | ViewMode::Platformer => {}
         }
     }
 

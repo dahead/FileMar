@@ -132,6 +132,9 @@ impl FileList {
         if self.is_fps() {
             return Some(self.fps_context_anchor());
         }
+        if self.is_plat() {
+            return Some(self.plat_context_anchor());
+        }
         let cursor = self.sel.cursor?;
         let row = super::selection::row_of(&self.view, cursor)?;
         let rect = self.layout.item_rect(row).translate(self.origin);

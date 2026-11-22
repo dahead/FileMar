@@ -257,6 +257,9 @@ impl FileList {
         if mode == ViewMode::Fps {
             self.fps_entered(from);
         }
+        if mode == ViewMode::Platformer {
+            self.plat_entered(from);
+        }
         cx.notify();
     }
 

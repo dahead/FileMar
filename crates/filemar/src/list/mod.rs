@@ -33,6 +33,7 @@ mod metro;
 mod nav;
 mod ops_api;
 mod paint;
+mod plat;
 pub use paint::ERROR;
 mod pointer;
 pub mod prefetch;
@@ -236,6 +237,8 @@ pub struct FileList {
     metro: metro::Metro,
     /// The first-person view's room, player and overlays.
     fps: fps::Fps,
+    /// The platformer view's level, character and overlays.
+    plat: plat::Plat,
     async_tx: Sender<Async>,
     async_rx: Receiver<Async>,
     /// Bumped whenever other items are shown (navigation, reload).
@@ -371,6 +374,7 @@ impl FileList {
             timeline: Default::default(),
             metro: Default::default(),
             fps: Default::default(),
+            plat: Default::default(),
             async_tx,
             async_rx,
             load_generation: 0,

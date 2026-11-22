@@ -20,7 +20,12 @@ pub fn sizes(view: ViewMode) -> &'static [u32] {
         ViewMode::Tiles => &TILE_SIZES,
         ViewMode::MediumIcons => &MEDIUM_SIZES,
         ViewMode::LargeIcons => &LARGE_SIZES,
-        ViewMode::Landscape | ViewMode::Timeline | ViewMode::Fsn | ViewMode::Metro | ViewMode::Fps => &[],
+        ViewMode::Landscape
+        | ViewMode::Timeline
+        | ViewMode::Fsn
+        | ViewMode::Metro
+        | ViewMode::Fps
+        | ViewMode::Platformer => &[],
     }
 }
 

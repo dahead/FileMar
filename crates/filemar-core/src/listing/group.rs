@@ -58,7 +58,7 @@ const DATE_GROUPS: [&str; 8] = [
 ];
 
 /// Size groups (upper bound inclusive, name), smallest first; folders come last.
-const SIZE_GROUPS: [(u64, &str); 7] = [
+pub const SIZE_GROUPS: [(u64, &str); 7] = [
     (0, tr_mark!("list.empty")),
     (16 << 10, tr_mark!("list.size_tiny")),
     (1 << 20, tr_mark!("list.size_small")),
@@ -67,6 +67,11 @@ const SIZE_GROUPS: [(u64, &str); 7] = [
     (4 << 30, tr_mark!("list.size_huge")),
     (u64::MAX, tr_mark!("list.size_gigantic")),
 ];
+
+/// The index of the size group of `size` in [`SIZE_GROUPS`].
+pub fn size_group(size: u64) -> usize {
+    SIZE_GROUPS.iter().position(|&(max, _)| size <= max).unwrap_or(SIZE_GROUPS.len() - 1)
+}
 
 /// Start (Unix seconds, local time) of each date group but "A long time ago", newest first.
 fn date_starts(today: NaiveDate) -> [i64; 7] {
@@ -135,7 +140,7 @@ pub fn group_tagged(
                 g => (g as u32 - 1, GroupLabel::Duplicate(g as u32 - 1)),
             },
             GroupBy::Size => {
-                let g = SIZE_GROUPS.iter().position(|&(max, _)| it.size <= max).unwrap_or(SIZE_GROUPS.len() - 1);
+                let g = size_group(it.size);
                 (g as u32, GroupLabel::Text(SIZE_GROUPS[g].1))
             }
         }

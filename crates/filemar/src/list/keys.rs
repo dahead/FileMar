@@ -39,6 +39,12 @@ impl FileList {
             }
             return;
         }
+        if self.is_plat() {
+            if self.plat_key_down(event, cx) {
+                cx.stop_propagation();
+            }
+            return;
+        }
         let ks = &event.keystroke;
         if self.is_landscape() && self.scape_key_down(ks, cx) {
             cx.stop_propagation();
@@ -106,6 +112,9 @@ impl FileList {
         }
         if self.is_fps() {
             self.fps_key_up(&event.keystroke, cx);
+        }
+        if self.is_plat() {
+            self.plat_key_up(&event.keystroke, cx);
         }
     }
 

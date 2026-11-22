@@ -97,7 +97,7 @@ impl FileList {
             return None;
         }
         // The whole room takes drops into its folder.
-        if self.is_fps() {
+        if self.is_fps() || self.is_plat() {
             return Some(self.folder.clone());
         }
         self.drag_scroll(p);

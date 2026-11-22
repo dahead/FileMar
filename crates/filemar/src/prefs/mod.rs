@@ -18,6 +18,7 @@ mod fps;
 pub mod groups;
 mod icons;
 mod pages;
+mod plat;
 pub(crate) mod rows;
 mod sections;
 pub mod shortcuts;

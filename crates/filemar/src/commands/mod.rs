@@ -130,6 +130,20 @@ pub enum Cmd {
     FpsDrop(bool),
     /// The first-person view lets its inventory go (nothing happens to the files).
     FpsEmptyInventory,
+    /// The platformer view's world map, overview, "warp to" an item, fast travel and backpack panels.
+    PlatMap,
+    PlatOverview,
+    PlatFind,
+    PlatTravel,
+    PlatBackpack,
+    /// The platformer view puts the selection into its backpack.
+    PlatPickUp,
+    /// The platformer view empties its backpack into the shown folder (`true` = move, else copy).
+    PlatDrop(bool),
+    /// The platformer view lets its backpack go (nothing happens to the files).
+    PlatEmptyBackpack,
+    /// The platformer view shows problem files as critters (a setting).
+    PlatCleanup,
     HiddenItems,
     ShowThumbnails,
     /// The details view shades every other row (a setting).

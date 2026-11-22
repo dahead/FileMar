@@ -1,0 +1,152 @@
+//! Keys in the platformer view, from the settings' bindings (the arrow keys move as well, Up interacts, Down drops
+//! through a ledge, Shift runs): moving and jumping last while held, the other actions happen once per press. A
+//! letter no action is bound to starts type-ahead: the character warps to the first item whose name starts with
+//! what was typed, and further letters within a second continue the name. Keys with Ctrl or Alt and unbound keys
+//! go on to the window, so its commands (Enter opens the selection, F2 renames, Delete, Ctrl+C, …) work here as in
+//! every view. An open panel takes the keys first.
+
+use super::super::FileList;
+use super::act::keys_bit;
+use super::{Overlay, panels};
+use crate::shared::Shared;
+use crate::theme::plat as tp;
+use filemar_core::plat::settings::Action;
+use filemar_core::tf;
+use gpui::{Context, KeyDownEvent, Keystroke};
+
+impl FileList {
+    /// A key went down; returns whether the view took it.
+    pub(in crate::list) fn plat_key_down(&mut self, e: &KeyDownEvent, cx: &mut Context<Self>) -> bool {
+        let ks = &e.keystroke;
+        if !matches!(self.plat.overlay, Overlay::None) {
+            return self.plat_panel_key(ks, cx);
+        }
+        let m = ks.modifiers;
+        if m.control || m.platform || m.alt {
+            return false;
+        }
+        let text = ks.key_char.as_deref().filter(|t| !t.is_empty() && !t.chars().any(char::is_control));
+        let now = crate::anim::now();
+        let typing = !self.plat.typed.0.is_empty() && now - self.plat.typed.1 < tp::TYPE_AHEAD;
+        if typing && let Some(text) = text {
+            self.plat_type(text, cx);
+            return true;
+        }
+        let Some(action) = Shared::get(cx).settings.plat.keys.action(&ks.key) else {
+            let Some(text) = text.filter(|t| t.chars().all(|c| c.is_alphanumeric())) else { return false };
+            self.plat_type(text, cx);
+            return true;
+        };
+        if action.held() {
+            self.plat.held |= keys_bit(action);
+            if !e.is_held {
+                self.plat.pressed |= keys_bit(action);
+            }
+            self.plat.moved_once = true;
+            self.plat.last = None;
+            cx.notify();
+            return true;
+        }
+        if e.is_held || self.plat.transition.is_some() {
+            return true;
+        }
+        match action {
+            Action::Interact => self.plat_interact(cx),
+            Action::Tag => self.plat_tag(cx),
+            Action::PickUp => self.plat_pick_up(m.shift, cx),
+            Action::Map => self.plat_open(Overlay::Map, cx),
+            Action::Overview => self.plat_open(Overlay::Overview, cx),
+            Action::Backpack => self.plat_open(Overlay::Backpack, cx),
+            Action::Find => self.plat_open(Overlay::List(panels::Finder::new(panels::Kind::Find)), cx),
+            Action::Travel => self.plat_open(Overlay::List(panels::Finder::new(panels::Kind::Travel)), cx),
+            Action::Parent => self.plat_parent(cx),
+            Action::Leave => self.plat_leave(cx),
+            Action::Left | Action::Right | Action::Jump | Action::Down => {}
+        }
+        true
+    }
+
+    pub(in crate::list) fn plat_key_up(&mut self, ks: &Keystroke, cx: &mut Context<Self>) {
+        if let Some(action) = Shared::get(cx).settings.plat.keys.action(&ks.key)
+            && action.held()
+        {
+            self.plat.held &= !keys_bit(action);
+        }
+    }
+
+    /// Type-ahead: adds `text` to the typed name and warps to the first item starting with it (else containing it).
+    fn plat_type(&mut self, text: &str, cx: &mut Context<Self>) {
+        let now = crate::anim::now();
+        if now - self.plat.typed.1 >= tp::TYPE_AHEAD {
+            self.plat.typed.0.clear();
+        }
+        self.plat.typed.0.push_str(&text.to_lowercase());
+        self.plat.typed.1 = now;
+        let typed = self.plat.typed.0.clone();
+        let lower = |i: u32| self.listing.lower(i as usize);
+        let hit = self.view.iter().copied().find(|&i| lower(i).starts_with(&typed));
+        let hit = hit.or_else(|| self.view.iter().copied().find(|&i| lower(i).contains(&typed)));
+        match hit {
+            Some(item) => {
+                self.plat_warp_to(item, cx);
+                self.plat_toast(tf!("plat.typed", typed), cx);
+            }
+            None => self.plat_toast(tf!("plat.typed_none", typed), cx),
+        }
+        cx.notify();
+    }
+
+    /// Opens a panel over the level; the same panel again closes it.
+    pub(super) fn plat_open(&mut self, overlay: Overlay, cx: &mut Context<Self>) {
+        let same = std::mem::discriminant(&overlay) == std::mem::discriminant(&self.plat.overlay)
+            && !matches!(overlay, Overlay::List(_));
+        (self.plat.held, self.plat.pressed) = (0, 0);
+        self.plat.overlay = if same { Overlay::None } else { overlay };
+        self.plat_refresh_list(cx);
+        cx.notify();
+    }
+
+    /// The commands of the view (menu bar, palette, context menu).
+    pub fn plat_show_map(&mut self, cx: &mut Context<Self>) {
+        self.plat_open(Overlay::Map, cx);
+    }
+
+    pub fn plat_show_overview(&mut self, cx: &mut Context<Self>) {
+        self.plat_open(Overlay::Overview, cx);
+    }
+
+    pub fn plat_show_backpack(&mut self, cx: &mut Context<Self>) {
+        self.plat_open(Overlay::Backpack, cx);
+    }
+
+    pub fn plat_show_find(&mut self, cx: &mut Context<Self>) {
+        self.plat_open(Overlay::List(panels::Finder::new(panels::Kind::Find)), cx);
+    }
+
+    pub fn plat_show_travel(&mut self, cx: &mut Context<Self>) {
+        self.plat_open(Overlay::List(panels::Finder::new(panels::Kind::Travel)), cx);
+    }
+
+    pub fn plat_pick_up_selection(&mut self, cx: &mut Context<Self>) {
+        self.plat_take_selection(cx);
+        cx.notify();
+    }
+
+    pub fn plat_drop_here(&mut self, moving: bool, cx: &mut Context<Self>) {
+        self.plat_drop(moving, cx);
+    }
+
+    pub fn plat_let_go(&mut self, cx: &mut Context<Self>) {
+        self.plat_empty_backpack(cx);
+    }
+
+    /// Whether the view carries files (the backpack is not empty).
+    pub fn plat_carries(&self) -> bool {
+        self.is_plat() && !self.plat.backpack.is_empty()
+    }
+
+    /// Whether the view has something to pick up (a selection or the item the character stands at).
+    pub fn plat_can_pick_up(&self) -> bool {
+        self.is_plat() && (self.sel.count() > 0 || self.plat_at_item().is_some())
+    }
+}

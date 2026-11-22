@@ -46,6 +46,8 @@ pub(super) enum Async {
     Metro(PathBuf, std::sync::Arc<filemar_core::scape::scan::Tree>, super::scape::NodeTags),
     /// The first-person view's entry counts of the folder's subfolders (load generation, tree, folder names).
     Fps(u64, std::sync::Arc<filemar_core::scape::scan::Tree>, Vec<std::ffi::OsString>),
+    /// What the platformer view's worker found out about the folder (load generation, findings).
+    Plat(u64, Box<super::plat::PlatFound>),
     /// Tags read for items.
     Tags(super::tags::TagRead),
     /// The local copy (first) of an opened server file (second) was saved with changes.
@@ -139,6 +141,7 @@ impl FileList {
             Async::Timeline(generation, tree, names) => self.set_timeline_folders(generation, tree, names),
             Async::Metro(anchor, tree, tags) => self.set_metro_tree(anchor, tree, tags),
             Async::Fps(generation, tree, names) => self.set_fps_counts(generation, tree, names),
+            Async::Plat(generation, found) => self.set_plat_found(generation, *found),
             Async::Tags(read) => self.receive_tags(read, cx),
             Async::Checksum(run, i, value) => self.set_checksum(run, i, value),
         }

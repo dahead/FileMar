@@ -181,6 +181,7 @@ impl FileList {
             ViewMode::Landscape | ViewMode::Fsn => return self.scape_rename_rect(r.item, m::LIST_ROW_HEIGHT - 4.0),
             ViewMode::Timeline => return self.timeline_rename_rect(r.item, m::LIST_ROW_HEIGHT - 4.0),
             ViewMode::Fps => return Some(self.fps_rename_rect(m::LIST_ROW_HEIGHT)),
+            ViewMode::Platformer => return Some(self.plat_rename_rect(m::LIST_ROW_HEIGHT)),
             ViewMode::Metro => return self.metro_rename_rect(row),
             _ => {}
         }
@@ -209,7 +210,8 @@ impl FileList {
             | ViewMode::Timeline
             | ViewMode::Fsn
             | ViewMode::Metro
-            | ViewMode::Fps => {
+            | ViewMode::Fps
+            | ViewMode::Platformer => {
                 let top = item.top() + 6.0 + icon + 2.0;
                 Rect::from_min_max(v2(item.left() + 2.0, top), v2(item.right() - 2.0, top + h))
             }

@@ -681,6 +681,39 @@ msgstr "Übergeordneter Ordner"
 msgid "cmd.paste_into_folder"
 msgstr "In Ordner einfügen"
 
+msgid "cmd.plat_backpack"
+msgstr "Rucksack"
+
+msgid "cmd.plat_cleanup"
+msgstr "Problemdateien als Wesen"
+
+msgid "cmd.plat_drop_copy"
+msgstr "Rucksack hier auspacken (kopieren)"
+
+msgid "cmd.plat_drop_move"
+msgstr "Rucksack hier auspacken (verschieben)"
+
+msgid "cmd.plat_empty_backpack"
+msgstr "Rucksack leeren"
+
+msgid "cmd.plat_find"
+msgstr "Zu Element springen …"
+
+msgid "cmd.plat_map"
+msgstr "Weltkarte"
+
+msgid "cmd.plat_overview"
+msgstr "Levelübersicht"
+
+msgid "cmd.plat_pick_up"
+msgstr "In den Rucksack packen"
+
+msgid "cmd.plat_travel"
+msgstr "Schnellreise …"
+
+msgid "cmd.platformer"
+msgstr "2D-Jump’n’Run"
+
 msgid "cmd.previous_difference"
 msgstr "Voriger Unterschied"
 
@@ -2761,6 +2794,233 @@ msgstr "Befehl eingeben, z. B. design dunkel"
 
 msgid "palette.words_compare_files"
 msgstr "duplikate doppelt doppelte identisch gleich unterschied"
+
+msgid "plat.back_to_part"
+msgstr "Zurück zu Teil {}"
+
+msgid "plat.backpack_emptied"
+msgstr "Rucksack geleert – die Dateien bleiben, wo sie sind"
+
+msgid "plat.backpack_empty"
+msgstr "Der Rucksack ist leer"
+
+msgid "plat.backpack_title"
+msgid_plural "plat.backpack_title"
+msgstr[0] "Rucksack: {} Datei"
+msgstr[1] "Rucksack: {} Dateien"
+
+msgid "plat.cannot_drop_here"
+msgstr "Hier können keine Dateien ausgepackt werden"
+
+msgid "plat.carried"
+msgstr "Rucksack {}"
+
+msgid "plat.cleanup_help"
+msgstr "Leere Dateien, kaputte Verknüpfungen und Duplikate eines Vergleichs erscheinen als harmlose Wesen; nichts wird von selbst entfernt"
+
+msgid "plat.critter_hint"
+msgstr "Eine Problemdatei: {} markiert sie zur Durchsicht"
+
+msgid "plat.door_hint"
+msgstr "{} betreten · {} markieren · {} aufheben"
+
+msgid "plat.drop_copy"
+msgstr "Hier auspacken (kopieren)"
+
+msgid "plat.drop_move"
+msgstr "Hier auspacken (verschieben)"
+
+msgid "plat.dropped_copy"
+msgid_plural "plat.dropped_copy"
+msgstr[0] "{} Datei wird hierher kopiert"
+msgstr[1] "{} Dateien werden hierher kopiert"
+
+msgid "plat.dropped_move"
+msgid_plural "plat.dropped_move"
+msgstr[0] "{} Datei wird hierher verschoben"
+msgstr[1] "{} Dateien werden hierher verschoben"
+
+msgid "plat.empty_level"
+msgstr "Dieser Ordner ist leer – hier gibt es nichts zu finden"
+
+msgid "plat.end_of_level"
+msgstr "Hier endet der Ordner"
+
+msgid "plat.fast_travel"
+msgstr "Schnellreise"
+
+msgid "plat.file_hint"
+msgstr "{} öffnen · {} markieren · {} aufheben"
+
+msgid "plat.free"
+msgstr "{} frei"
+
+msgid "plat.gate_hint"
+msgstr "Verschlossen: kein Zugriff auf diesen Ordner"
+
+msgid "plat.high_contrast"
+msgstr "Beschriftungen mit hohem Kontrast"
+
+msgid "plat.high_contrast_help"
+msgstr "Namen, Leisten und Meldungen weiß auf vollem Schwarz"
+
+msgid "plat.hint_act"
+msgstr "↑ oder {} öffnen oder betreten · {} markieren · {} aufheben oder auspacken"
+
+msgid "plat.hint_click"
+msgstr "Element anklicken läuft hin, Doppelklick öffnet · einen Namen tippen springt hin"
+
+msgid "plat.hint_more"
+msgstr "{} Weltkarte · {} springen zu · {} Übersicht · {} zurück zur klassischen Ansicht"
+
+msgid "plat.hint_move"
+msgstr "← → oder {} {} laufen (Umschalt: schneller) · {} springen"
+
+msgid "plat.key_backpack"
+msgstr "Rucksack"
+
+msgid "plat.key_down"
+msgstr "Durch einen Sims fallen"
+
+msgid "plat.key_find"
+msgstr "Zu Element springen"
+
+msgid "plat.key_interact"
+msgstr "Öffnen oder betreten"
+
+msgid "plat.key_jump"
+msgstr "Springen"
+
+msgid "plat.key_leave"
+msgstr "Zurück zur klassischen Ansicht"
+
+msgid "plat.key_left"
+msgstr "Nach links laufen"
+
+msgid "plat.key_map"
+msgstr "Weltkarte"
+
+msgid "plat.key_overview"
+msgstr "Levelübersicht"
+
+msgid "plat.key_parent"
+msgstr "Hinauf zum übergeordneten Ordner"
+
+msgid "plat.key_pick_up"
+msgstr "Aufheben oder auspacken"
+
+msgid "plat.key_right"
+msgstr "Nach rechts laufen"
+
+msgid "plat.key_tag"
+msgstr "Markieren (auswählen)"
+
+msgid "plat.key_travel"
+msgstr "Schnellreise"
+
+msgid "plat.keys"
+msgstr "Jump’n’Run-Tasten"
+
+msgid "plat.keys_help"
+msgstr "Die Pfeiltasten bewegen immer zusätzlich (Oben öffnet, Unten fällt durch einen Sims), Umschalt läuft schneller. Tasten mit Strg oder Alt bleiben Befehle des Fensters."
+
+msgid "plat.let_go"
+msgstr "Rucksack leeren"
+
+msgid "plat.loading"
+msgstr "Wird geladen …"
+
+msgid "plat.locked_gate"
+msgstr "„{}“ ist verschlossen: kein Zugriff auf diesen Ordner"
+
+msgid "plat.locked_level"
+msgstr "Verschlossen: {}"
+
+msgid "plat.loop_portal"
+msgstr "„{}“ führt zurück zu einem Ordner über diesem"
+
+msgid "plat.no_matches"
+msgstr "Keine Treffer"
+
+msgid "plat.nothing_here"
+msgstr "Hier gibt es nichts zu öffnen"
+
+msgid "plat.nothing_to_pick_up"
+msgstr "Hier gibt es nichts aufzuheben"
+
+msgid "plat.nothing_to_tag"
+msgstr "Hier gibt es nichts zu markieren"
+
+msgid "plat.on_to"
+msgstr "Weiter zu {}"
+
+msgid "plat.opening"
+msgstr "{} wird geöffnet"
+
+msgid "plat.overview"
+msgstr "Übersicht · {}"
+
+msgid "plat.overview_part"
+msgstr "Übersicht · Teil {} von {} · {}"
+
+msgid "plat.part_of"
+msgstr "Teil {} von {}"
+
+msgid "plat.picked_up"
+msgid_plural "plat.picked_up"
+msgstr[0] "{} Element in den Rucksack gepackt"
+msgstr[1] "{} Elemente in den Rucksack gepackt"
+
+msgid "plat.pixels"
+msgstr "Pixelgröße"
+
+msgid "plat.pixels_help"
+msgstr "So viele Zeilen hoch wird das Level etwa gezeichnet und ganzzahlig vergrößert; Text bleibt immer scharf"
+
+msgid "plat.pixels_large"
+msgstr "Groß (180 Zeilen)"
+
+msgid "plat.pixels_medium"
+msgstr "Mittel (216 Zeilen)"
+
+msgid "plat.pixels_small"
+msgstr "Klein (288 Zeilen)"
+
+msgid "plat.sign_no_date"
+msgstr "Ohne Datum"
+
+msgid "plat.sign_no_extension"
+msgstr "Ohne Endung"
+
+msgid "plat.tagged"
+msgstr "Markiert {}"
+
+msgid "plat.top_level"
+msgstr "Das ist die oberste Ebene – weiter hinauf geht es nicht"
+
+msgid "plat.top_level_short"
+msgstr "Oberste Ebene"
+
+msgid "plat.type_to_filter"
+msgstr "Tippen zum Filtern"
+
+msgid "plat.typed"
+msgstr "Sprung: {}"
+
+msgid "plat.typed_none"
+msgstr "Kein Name enthält „{}“"
+
+msgid "plat.up_to"
+msgstr "Hinauf zu {}"
+
+msgid "plat.warp_to"
+msgstr "Zu Element springen"
+
+msgid "plat.way_hint"
+msgstr "{} oder ↑ zum Gehen"
+
+msgid "plat.world_map"
+msgstr "Weltkarte"
 
 msgid "platform.already_exists_move_away"
 msgstr "„{}“ existiert bereits – zuerst verschieben"

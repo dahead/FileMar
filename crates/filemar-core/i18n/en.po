@@ -681,6 +681,39 @@ msgstr "Parent folder"
 msgid "cmd.paste_into_folder"
 msgstr "Paste into folder"
 
+msgid "cmd.plat_backpack"
+msgstr "Backpack"
+
+msgid "cmd.plat_cleanup"
+msgstr "Problem files as critters"
+
+msgid "cmd.plat_drop_copy"
+msgstr "Unpack backpack here (copy)"
+
+msgid "cmd.plat_drop_move"
+msgstr "Unpack backpack here (move)"
+
+msgid "cmd.plat_empty_backpack"
+msgstr "Clear backpack"
+
+msgid "cmd.plat_find"
+msgstr "Warp to item…"
+
+msgid "cmd.plat_map"
+msgstr "World map"
+
+msgid "cmd.plat_overview"
+msgstr "Level overview"
+
+msgid "cmd.plat_pick_up"
+msgstr "Put into backpack"
+
+msgid "cmd.plat_travel"
+msgstr "Fast travel…"
+
+msgid "cmd.platformer"
+msgstr "2D platformer"
+
 msgid "cmd.previous_difference"
 msgstr "Previous difference"
 
@@ -2761,6 +2794,233 @@ msgstr "Type a command, e.g. theme dark"
 
 msgid "palette.words_compare_files"
 msgstr "duplicates duplicate identical same equal difference"
+
+msgid "plat.back_to_part"
+msgstr "Back to part {}"
+
+msgid "plat.backpack_emptied"
+msgstr "Backpack cleared – the files stay where they are"
+
+msgid "plat.backpack_empty"
+msgstr "The backpack is empty"
+
+msgid "plat.backpack_title"
+msgid_plural "plat.backpack_title"
+msgstr[0] "Backpack: {} file"
+msgstr[1] "Backpack: {} files"
+
+msgid "plat.cannot_drop_here"
+msgstr "Files cannot be unpacked here"
+
+msgid "plat.carried"
+msgstr "Backpack {}"
+
+msgid "plat.cleanup_help"
+msgstr "Empty files, broken links and duplicates of a comparison show as harmless critters; nothing is ever removed by itself"
+
+msgid "plat.critter_hint"
+msgstr "A problem file: {} tags it for review"
+
+msgid "plat.door_hint"
+msgstr "{} enter · {} tag · {} pick up"
+
+msgid "plat.drop_copy"
+msgstr "Unpack here (copy)"
+
+msgid "plat.drop_move"
+msgstr "Unpack here (move)"
+
+msgid "plat.dropped_copy"
+msgid_plural "plat.dropped_copy"
+msgstr[0] "Copying {} file here"
+msgstr[1] "Copying {} files here"
+
+msgid "plat.dropped_move"
+msgid_plural "plat.dropped_move"
+msgstr[0] "Moving {} file here"
+msgstr[1] "Moving {} files here"
+
+msgid "plat.empty_level"
+msgstr "This folder is empty – nothing to find here"
+
+msgid "plat.end_of_level"
+msgstr "This is the end of the folder"
+
+msgid "plat.fast_travel"
+msgstr "Fast travel"
+
+msgid "plat.file_hint"
+msgstr "{} open · {} tag · {} pick up"
+
+msgid "plat.free"
+msgstr "{} free"
+
+msgid "plat.gate_hint"
+msgstr "Locked: no access to this folder"
+
+msgid "plat.high_contrast"
+msgstr "High-contrast labels"
+
+msgid "plat.high_contrast_help"
+msgstr "Names, bars and messages in white on solid black"
+
+msgid "plat.hint_act"
+msgstr "↑ or {} open or enter · {} tag · {} pick up or unpack"
+
+msgid "plat.hint_click"
+msgstr "Click an item to run there, double-click opens it · typing a name warps there"
+
+msgid "plat.hint_more"
+msgstr "{} world map · {} warp to · {} overview · {} back to the classic view"
+
+msgid "plat.hint_move"
+msgstr "← → or {} {} run (Shift: faster) · {} jump"
+
+msgid "plat.key_backpack"
+msgstr "Backpack"
+
+msgid "plat.key_down"
+msgstr "Drop through a ledge"
+
+msgid "plat.key_find"
+msgstr "Warp to item"
+
+msgid "plat.key_interact"
+msgstr "Open or enter"
+
+msgid "plat.key_jump"
+msgstr "Jump"
+
+msgid "plat.key_leave"
+msgstr "Back to the classic view"
+
+msgid "plat.key_left"
+msgstr "Run left"
+
+msgid "plat.key_map"
+msgstr "World map"
+
+msgid "plat.key_overview"
+msgstr "Level overview"
+
+msgid "plat.key_parent"
+msgstr "Up to the parent folder"
+
+msgid "plat.key_pick_up"
+msgstr "Pick up or unpack"
+
+msgid "plat.key_right"
+msgstr "Run right"
+
+msgid "plat.key_tag"
+msgstr "Tag (select)"
+
+msgid "plat.key_travel"
+msgstr "Fast travel"
+
+msgid "plat.keys"
+msgstr "Platformer keys"
+
+msgid "plat.keys_help"
+msgstr "The arrow keys always move as well (Up opens, Down drops through a ledge) and Shift runs faster. Keys with Ctrl or Alt stay the window's commands."
+
+msgid "plat.let_go"
+msgstr "Clear backpack"
+
+msgid "plat.loading"
+msgstr "Loading…"
+
+msgid "plat.locked_gate"
+msgstr "“{}” is locked: no access to this folder"
+
+msgid "plat.locked_level"
+msgstr "Locked: {}"
+
+msgid "plat.loop_portal"
+msgstr "“{}” leads back to a folder above this one"
+
+msgid "plat.no_matches"
+msgstr "No matches"
+
+msgid "plat.nothing_here"
+msgstr "Nothing here to open"
+
+msgid "plat.nothing_to_pick_up"
+msgstr "Nothing here to pick up"
+
+msgid "plat.nothing_to_tag"
+msgstr "Nothing here to tag"
+
+msgid "plat.on_to"
+msgstr "On to {}"
+
+msgid "plat.opening"
+msgstr "Opening {}"
+
+msgid "plat.overview"
+msgstr "Overview · {}"
+
+msgid "plat.overview_part"
+msgstr "Overview · part {} of {} · {}"
+
+msgid "plat.part_of"
+msgstr "Part {} of {}"
+
+msgid "plat.picked_up"
+msgid_plural "plat.picked_up"
+msgstr[0] "Put {} item into the backpack"
+msgstr[1] "Put {} items into the backpack"
+
+msgid "plat.pixels"
+msgstr "Pixel size"
+
+msgid "plat.pixels_help"
+msgstr "The level is drawn about this many lines high, shown at a whole multiple; text always stays sharp"
+
+msgid "plat.pixels_large"
+msgstr "Large (180 lines)"
+
+msgid "plat.pixels_medium"
+msgstr "Medium (216 lines)"
+
+msgid "plat.pixels_small"
+msgstr "Small (288 lines)"
+
+msgid "plat.sign_no_date"
+msgstr "No date"
+
+msgid "plat.sign_no_extension"
+msgstr "No extension"
+
+msgid "plat.tagged"
+msgstr "Tagged {}"
+
+msgid "plat.top_level"
+msgstr "This is the top level – there is no way further up"
+
+msgid "plat.top_level_short"
+msgstr "Top level"
+
+msgid "plat.type_to_filter"
+msgstr "Type to filter"
+
+msgid "plat.typed"
+msgstr "Warp: {}"
+
+msgid "plat.typed_none"
+msgstr "No name contains “{}”"
+
+msgid "plat.up_to"
+msgstr "Up to {}"
+
+msgid "plat.warp_to"
+msgstr "Warp to item"
+
+msgid "plat.way_hint"
+msgstr "{} or ↑ to go"
+
+msgid "plat.world_map"
+msgstr "World map"
 
 msgid "platform.already_exists_move_away"
 msgstr "“{}” already exists – move it away first"

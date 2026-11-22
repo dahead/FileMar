@@ -238,6 +238,8 @@ impl MenuBuilder<'_> {
         self.entry(0, Cmd::FsnUnprune);
         // The first-person view's inventory.
         self.entry(0, Cmd::FpsPickUp);
+        // The platformer view's backpack.
+        self.entry(0, Cmd::PlatPickUp);
         // Clipboard.
         self.entry(1, Cmd::Cut);
         self.entry(1, Cmd::Copy);
@@ -375,6 +377,9 @@ impl MenuBuilder<'_> {
         self.entry(2, Cmd::FpsDrop(false));
         self.entry(2, Cmd::FpsDrop(true));
         self.entry(2, Cmd::FpsEmptyInventory);
+        self.entry(2, Cmd::PlatDrop(false));
+        self.entry(2, Cmd::PlatDrop(true));
+        self.entry(2, Cmd::PlatEmptyBackpack);
         self.entry(2, Cmd::CopyPath);
         self.entry(2, Cmd::CopyName);
         self.submenu_of(3, tr_mark!("common.new"), |c| matches!(c.id, Cmd::NewFolder | Cmd::NewTextDocument));

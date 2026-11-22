@@ -31,6 +31,7 @@ pub mod metro;
 pub mod naming;
 pub mod paths;
 pub mod places;
+pub mod plat;
 pub mod remote;
 pub mod rename;
 pub mod scape;

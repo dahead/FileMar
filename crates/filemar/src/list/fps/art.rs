@@ -100,7 +100,7 @@ pub fn class_index(c: FileClass) -> usize {
 }
 
 /// A value 0..1 that looks random but is the same for the same arguments.
-fn noise(x: usize, y: usize, seed: u32) -> f32 {
+pub fn noise(x: usize, y: usize, seed: u32) -> f32 {
     let mut h =
         (x as u32).wrapping_mul(0x9E37_79B1) ^ (y as u32).wrapping_mul(0x85EB_CA77) ^ seed.wrapping_mul(0xC2B2_AE3D);
     h ^= h >> 15;
@@ -332,7 +332,7 @@ fn color(c: u8) -> u32 {
     }
 }
 
-fn pixel_art(rows: &[&str], w: usize) -> Tex {
+pub fn pixel_art(rows: &[&str], w: usize) -> Tex {
     let mut px = Vec::with_capacity(w * rows.len());
     for row in rows {
         let bytes = row.as_bytes();

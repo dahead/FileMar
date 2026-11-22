@@ -14,7 +14,7 @@
 //! map, [`live`] the watcher's changes and the doors' entry counts.
 
 mod act;
-mod art;
+pub(in crate::list) mod art;
 mod automap;
 mod hud;
 mod input;

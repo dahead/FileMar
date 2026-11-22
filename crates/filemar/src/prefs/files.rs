@@ -81,6 +81,7 @@ pub fn view(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, cx: &mut Context
         ViewMode::Timeline,
         ViewMode::Metro,
         ViewMode::Fps,
+        ViewMode::Platformer,
     ]
     .map(|v| (v, Command::get(Cmd::View(v)).text()));
     r.choice(
@@ -162,6 +163,7 @@ pub fn view(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, cx: &mut Context
 
     columns(r, s);
     super::fps::view(r, s, cx);
+    super::plat::view(r, s, cx);
 }
 
 /// The details view's columns: a check box each, one block per kind (the file's own, dates, media, cloud). Name is
