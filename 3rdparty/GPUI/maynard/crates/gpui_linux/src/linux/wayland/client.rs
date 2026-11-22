@@ -37,6 +37,9 @@ use wayland_client::{
         wl_shm_pool, wl_surface,
     },
 };
+use wayland_protocols::wp::pointer_constraints::zv1::client::{
+    zwp_locked_pointer_v1, zwp_pointer_constraints_v1,
+};
 use wayland_protocols::wp::pointer_gestures::zv1::client::{
     zwp_pointer_gesture_pinch_v1, zwp_pointer_gestures_v1,
 };
@@ -46,6 +49,9 @@ use wayland_protocols::wp::primary_selection::zv1::client::zwp_primary_selection
 use wayland_protocols::wp::primary_selection::zv1::client::{
     zwp_primary_selection_device_manager_v1, zwp_primary_selection_device_v1,
     zwp_primary_selection_source_v1,
+};
+use wayland_protocols::wp::relative_pointer::zv1::client::{
+    zwp_relative_pointer_manager_v1, zwp_relative_pointer_v1,
 };
 use wayland_protocols::wp::text_input::zv3::client::zwp_text_input_v3::{
     ContentHint, ContentPurpose,
@@ -100,8 +106,9 @@ use gpui::{
     FileDragPaths, FileDropEvent, ForegroundExecutor, KeyDownEvent, KeyUpEvent, Keystroke,
     Modifiers, ModifiersChangedEvent, MouseButton, MouseDownEvent, MouseExitEvent, MouseMoveEvent,
     MouseUpEvent, NavigationDirection, Pixels, PlatformDisplay, PlatformInput,
-    PlatformKeyboardLayout, PlatformWindow, Point, ScrollDelta, ScrollWheelEvent, SharedString,
-    Size, TouchPhase, WindowButtonLayout, WindowKind, WindowParams, point, profiler, px, size,
+    PlatformKeyboardLayout, PlatformWindow, Point, PointerMotionEvent, ScrollDelta,
+    ScrollWheelEvent, SharedString, Size, TouchPhase, WindowButtonLayout, WindowKind, WindowParams,
+    point, profiler, px, size,
 };
 use gpui_wgpu::{CompositorGpuHint, GpuContext};
 use wayland_protocols::wp::linux_dmabuf::zv1::client::{
@@ -224,6 +231,9 @@ pub struct Globals {
     pub blur_manager: Option<org_kde_kwin_blur_manager::OrgKdeKwinBlurManager>,
     pub text_input_manager: Option<zwp_text_input_manager_v3::ZwpTextInputManagerV3>,
     pub gesture_manager: Option<zwp_pointer_gestures_v1::ZwpPointerGesturesV1>,
+    pub pointer_constraints: Option<zwp_pointer_constraints_v1::ZwpPointerConstraintsV1>,
+    pub relative_pointer_manager:
+        Option<zwp_relative_pointer_manager_v1::ZwpRelativePointerManagerV1>,
     pub dialog: Option<xdg_wm_dialog_v1::XdgWmDialogV1>,
     pub system_bell: Option<xdg_system_bell_v1::XdgSystemBellV1>,
     pub executor: ForegroundExecutor,
@@ -270,6 +280,8 @@ impl Globals {
             blur_manager: globals.bind(&qh, 1..=1, ()).ok(),
             text_input_manager: globals.bind(&qh, 1..=1, ()).ok(),
             gesture_manager: globals.bind(&qh, 1..=3, ()).ok(),
+            pointer_constraints: globals.bind(&qh, 1..=1, ()).ok(),
+            relative_pointer_manager: globals.bind(&qh, 1..=1, ()).ok(),
             dialog: globals.bind(&qh, dialog_v..=dialog_v, ()).ok(),
             system_bell: globals.bind(&qh, 1..=1, ()).ok(),
             executor,
@@ -359,6 +371,7 @@ pub(crate) struct WaylandClientState {
     loop_handle: LoopHandle<'static, WaylandClientStatePtr>,
     cursor_style: Option<CursorStyle>,
     cursor_hidden_window: Option<WaylandWindowStatePtr>,
+    pointer_lock: Option<PointerLock>,
     clipboard: Clipboard,
     data_offers: Vec<DataOffer<WlDataOffer>>,
     primary_data_offer: Option<DataOffer<ZwpPrimarySelectionOfferV1>>,
@@ -483,6 +496,15 @@ fn file_uri_list(paths: &FileDragPaths) -> String {
             list.push_str("\r\n");
             list
         })
+}
+
+/// A pointer lock of one window: requested until the compositor sends `locked`, then active
+/// until `unlocked`, `unlock_pointer` or the window losing the keyboard focus.
+struct PointerLock {
+    window: WaylandWindowStatePtr,
+    locked_pointer: zwp_locked_pointer_v1::ZwpLockedPointerV1,
+    relative_pointer: zwp_relative_pointer_v1::ZwpRelativePointerV1,
+    active: bool,
 }
 
 pub struct ClickState {
@@ -722,10 +744,82 @@ impl WaylandClientStatePtr {
         {
             state.cursor_hidden_window = Some(window);
         }
+        state.unlock_pointer(&closed_window);
+    }
+
+    /// Locks the pointer to `window`, which must have the keyboard focus. The compositor
+    /// activates the lock once the pointer is over the window (`locked` event).
+    pub fn lock_pointer(&self, window: &WaylandWindowStatePtr) -> bool {
+        let client = self.get_client();
+        let mut state = client.borrow_mut();
+        if let Some(lock) = &state.pointer_lock {
+            return lock.window.ptr_eq(window);
+        }
+        if !state
+            .keyboard_focused_window
+            .as_ref()
+            .is_some_and(|focused| focused.ptr_eq(window))
+        {
+            return false;
+        }
+        let (Some(constraints), Some(relative_manager), Some(wl_pointer)) = (
+            state.globals.pointer_constraints.clone(),
+            state.globals.relative_pointer_manager.clone(),
+            state.wl_pointer.clone(),
+        ) else {
+            return false;
+        };
+        let qh = state.globals.qh.clone();
+        let locked_pointer = constraints.lock_pointer(
+            &window.surface(),
+            &wl_pointer,
+            None,
+            zwp_pointer_constraints_v1::Lifetime::Oneshot,
+            &qh,
+            (),
+        );
+        let relative_pointer = relative_manager.get_relative_pointer(&wl_pointer, &qh, ());
+        state.pointer_lock = Some(PointerLock {
+            window: window.clone(),
+            locked_pointer,
+            relative_pointer,
+            active: false,
+        });
+        true
+    }
+
+    pub fn unlock_pointer(&self, window: &WaylandWindowStatePtr) {
+        self.get_client().borrow_mut().unlock_pointer(window);
+    }
+
+    pub fn is_pointer_locked(&self, window: &WaylandWindowStatePtr) -> bool {
+        self.get_client()
+            .borrow()
+            .pointer_lock
+            .as_ref()
+            .is_some_and(|lock| lock.window.ptr_eq(window))
     }
 }
 
 impl WaylandClientState {
+    /// Releases the pointer lock of `window`, if it has one, and shows the cursor again.
+    fn unlock_pointer(&mut self, window: &WaylandWindowStatePtr) {
+        if !self
+            .pointer_lock
+            .as_ref()
+            .is_some_and(|lock| lock.window.ptr_eq(window))
+        {
+            return;
+        }
+        if let Some(lock) = self.pointer_lock.take() {
+            lock.relative_pointer.destroy();
+            lock.locked_pointer.destroy();
+            if lock.active {
+                self.restore_cursor_after_hide();
+            }
+        }
+    }
+
     fn hide_cursor_until_mouse_moves(&mut self) {
         if self.cursor_hidden_window.is_some() {
             return;
@@ -744,6 +838,10 @@ impl WaylandClientState {
     }
 
     fn restore_cursor_after_hide(&mut self) {
+        // A locked pointer stays hidden until the lock ends.
+        if self.pointer_lock.as_ref().is_some_and(|lock| lock.active) {
+            return;
+        }
         if self.cursor_hidden_window.take().is_none() {
             return;
         }
@@ -1051,6 +1149,7 @@ impl WaylandClient {
             enter_token: None,
             cursor_style: None,
             cursor_hidden_window: None,
+            pointer_lock: None,
             clipboard: Clipboard::new(conn.clone(), handle.clone()),
             data_offers: Vec::new(),
             primary_data_offer: None,
@@ -1527,6 +1626,8 @@ delegate_noop!(WaylandClientStatePtr: ignore zwp_text_input_manager_v3::ZwpTextI
 delegate_noop!(WaylandClientStatePtr: ignore org_kde_kwin_blur::OrgKdeKwinBlur);
 delegate_noop!(WaylandClientStatePtr: ignore wp_viewporter::WpViewporter);
 delegate_noop!(WaylandClientStatePtr: ignore wp_viewport::WpViewport);
+delegate_noop!(WaylandClientStatePtr: ignore zwp_pointer_constraints_v1::ZwpPointerConstraintsV1);
+delegate_noop!(WaylandClientStatePtr: ignore zwp_relative_pointer_manager_v1::ZwpRelativePointerManagerV1);
 
 impl Dispatch<WlCallback, ObjectId> for WaylandClientStatePtr {
     fn event(
@@ -1897,6 +1998,10 @@ impl Dispatch<wl_keyboard::WlKeyboard, ()> for WaylandClientStatePtr {
                 state.enter_token.take();
                 // Prevent keyboard events from repeating after opening e.g. a file chooser and closing it quickly
                 state.repeat.current_id += 1;
+                // Never keep the pointer trapped in a window that lost the focus.
+                if let Some(window) = &keyboard_focused_window {
+                    state.unlock_pointer(window);
+                }
                 state.restore_cursor_after_hide();
 
                 if let Some(window) = keyboard_focused_window {
@@ -2594,6 +2699,70 @@ impl Dispatch<zwp_pointer_gesture_pinch_v1::ZwpPointerGesturePinchV1, ()>
             }
             _ => {}
         }
+    }
+}
+
+impl Dispatch<zwp_locked_pointer_v1::ZwpLockedPointerV1, ()> for WaylandClientStatePtr {
+    fn event(
+        this: &mut Self,
+        locked_pointer: &zwp_locked_pointer_v1::ZwpLockedPointerV1,
+        event: zwp_locked_pointer_v1::Event,
+        _: &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+        let client = this.get_client();
+        let mut state = client.borrow_mut();
+        let Some(lock) = state
+            .pointer_lock
+            .as_mut()
+            .filter(|lock| &lock.locked_pointer == locked_pointer)
+        else {
+            return;
+        };
+        match event {
+            zwp_locked_pointer_v1::Event::Locked => {
+                lock.active = true;
+                state.hide_cursor_until_mouse_moves();
+            }
+            zwp_locked_pointer_v1::Event::Unlocked => {
+                // A oneshot lock is over for good once the compositor ends it.
+                let window = lock.window.clone();
+                state.unlock_pointer(&window);
+            }
+            _ => {}
+        }
+    }
+}
+
+impl Dispatch<zwp_relative_pointer_v1::ZwpRelativePointerV1, ()> for WaylandClientStatePtr {
+    fn event(
+        this: &mut Self,
+        relative_pointer: &zwp_relative_pointer_v1::ZwpRelativePointerV1,
+        event: zwp_relative_pointer_v1::Event,
+        _: &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+        let zwp_relative_pointer_v1::Event::RelativeMotion { dx, dy, .. } = event else {
+            return;
+        };
+        let client = this.get_client();
+        let state = client.borrow();
+        let Some(lock) = state
+            .pointer_lock
+            .as_ref()
+            .filter(|lock| lock.active && &lock.relative_pointer == relative_pointer)
+        else {
+            return;
+        };
+        let window = lock.window.clone();
+        let input = PlatformInput::PointerMotion(PointerMotionEvent {
+            delta: point(px(dx as f32), px(dy as f32)),
+            modifiers: state.modifiers,
+        });
+        drop(state);
+        window.handle_input(input);
     }
 }
 

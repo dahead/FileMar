@@ -77,6 +77,7 @@ pub struct WindowsWindowState {
     pub current_cursor: Cell<Option<HCURSOR>>,
     /// Shared with [`WindowsPlatformState::cursor_visible`].
     pub cursor_visible: Arc<AtomicBool>,
+    pub(crate) pointer_lock: Cell<Option<PointerLock>>,
     pub nc_button_pressed: Cell<Option<u32>>,
 
     pub display: Cell<WindowsDisplay>,
@@ -179,6 +180,7 @@ impl WindowsWindowState {
             click_state,
             current_cursor: Cell::new(current_cursor),
             cursor_visible,
+            pointer_lock: Cell::new(None),
             nc_button_pressed: Cell::new(nc_button_pressed),
             display: Cell::new(display),
             fullscreen: Cell::new(fullscreen),
@@ -1029,6 +1031,18 @@ impl PlatformWindow for WindowsWindow {
 
     fn sprite_atlas(&self) -> Arc<dyn PlatformAtlas> {
         self.state.renderer.borrow().sprite_atlas()
+    }
+
+    fn lock_pointer(&self) -> bool {
+        self.0.lock_pointer(self.0.hwnd)
+    }
+
+    fn unlock_pointer(&self) {
+        self.0.unlock_pointer();
+    }
+
+    fn is_pointer_locked(&self) -> bool {
+        self.0.is_pointer_locked()
     }
 
     fn get_raw_handle(&self) -> HWND {

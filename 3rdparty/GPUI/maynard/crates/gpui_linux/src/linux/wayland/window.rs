@@ -2000,6 +2000,21 @@ impl PlatformWindow for WaylandWindow {
         }
     }
 
+    fn lock_pointer(&self) -> bool {
+        let client = self.borrow().client.clone();
+        client.lock_pointer(&self.0)
+    }
+
+    fn unlock_pointer(&self) {
+        let client = self.borrow().client.clone();
+        client.unlock_pointer(&self.0);
+    }
+
+    fn is_pointer_locked(&self) -> bool {
+        let client = self.borrow().client.clone();
+        client.is_pointer_locked(&self.0)
+    }
+
     fn start_window_move(&self) {
         let state = self.borrow();
         let serial = state.client.get_serial(SerialKind::MousePress);

@@ -41,8 +41,8 @@ use xkbc::x11::ffi::{XKB_X11_MIN_MAJOR_XKB_VERSION, XKB_X11_MIN_MINOR_XKB_VERSIO
 use xkbcommon::xkb::{self as xkbc, STATE_LAYOUT_EFFECTIVE};
 
 use super::{
-    ButtonOrScroll, ScrollDirection, X11Display, X11WindowStatePtr, XcbAtoms, XimCallbackEvent,
-    XimHandler, button_or_scroll_from_event_detail, check_reply,
+    ButtonOrScroll, PointerLock, ScrollDirection, X11Display, X11WindowStatePtr, XcbAtoms,
+    XimCallbackEvent, XimHandler, button_or_scroll_from_event_detail, check_reply,
     clipboard::{self, Clipboard},
     get_reply, get_valuator_axis_index, handle_connection_error, modifiers_from_state,
     pressed_button_from_mask, xcb_flush,
@@ -233,6 +233,7 @@ pub struct X11ClientState {
     pub(crate) clipboard: Clipboard,
     pub(crate) clipboard_item: Option<ClipboardItem>,
     pub(crate) xdnd_state: Xdnd,
+    pub(crate) pointer_lock: Option<PointerLock>,
 }
 
 #[derive(Clone)]
@@ -264,6 +265,13 @@ impl X11ClientStatePtr {
         }
         if state.cursor_hidden_window == Some(x_window) {
             state.cursor_hidden_window = None;
+        }
+        if state
+            .pointer_lock
+            .as_ref()
+            .is_some_and(|lock| lock.window == x_window)
+        {
+            state.unlock_pointer();
         }
         state.cursor_styles.remove(&x_window);
     }
@@ -577,6 +585,7 @@ impl X11Client {
             clipboard,
             clipboard_item: None,
             xdnd_state: Xdnd::default(),
+            pointer_lock: None,
         }))))
     }
 
@@ -1010,6 +1019,8 @@ impl X11Client {
                 }
                 state.pre_edit_text.take();
                 state.restore_cursor_after_hide();
+                // Never keep the pointer trapped in a window that lost the focus.
+                state.unlock_pointer();
                 drop(state);
                 self.reset_ime();
                 window.handle_ime_delete();
@@ -1165,10 +1176,10 @@ impl X11Client {
                 let modifiers = modifiers_from_xinput_info(event.mods);
                 state.modifiers = modifiers;
 
-                let position = point(
+                let position = state.locked_position(event.event).unwrap_or(point(
                     px(event.event_x as f32 / u16::MAX as f32 / state.scale_factor),
                     px(event.event_y as f32 / u16::MAX as f32 / state.scale_factor),
-                );
+                ));
 
                 if state.composing && state.ximc.is_some() {
                     drop(state);
@@ -1241,10 +1252,10 @@ impl X11Client {
                 let modifiers = modifiers_from_xinput_info(event.mods);
                 state.modifiers = modifiers;
 
-                let position = point(
+                let position = state.locked_position(event.event).unwrap_or(point(
                     px(event.event_x as f32 / u16::MAX as f32 / state.scale_factor),
                     px(event.event_y as f32 / u16::MAX as f32 / state.scale_factor),
-                );
+                ));
                 match button_or_scroll_from_event_detail(event.detail) {
                     Some(ButtonOrScroll::Button(button)) => {
                         let click_count = state.current_count;
@@ -1292,15 +1303,18 @@ impl X11Client {
                     };
                 }
                 let pressed_button = pressed_button_from_mask(event.button_mask[0]);
-                let position = point(
+                let locked_position = state.locked_position(event.event);
+                let position = locked_position.unwrap_or(point(
                     px(event.event_x as f32 / u16::MAX as f32 / state.scale_factor),
                     px(event.event_y as f32 / u16::MAX as f32 / state.scale_factor),
-                );
+                ));
                 let modifiers = modifiers_from_xinput_info(event.mods);
                 state.modifiers = modifiers;
                 drop(state);
 
-                if event.valuator_mask[0] & 3 != 0 {
+                // While the pointer is locked, its motion arrives as raw motion instead (and
+                // the motion here comes from warping it back to the lock point).
+                if event.valuator_mask[0] & 3 != 0 && locked_position.is_none() {
                     window.handle_input(PlatformInput::MouseMove(gpui::MouseMoveEvent {
                         position,
                         pressed_button,
@@ -1319,6 +1333,13 @@ impl X11Client {
                             modifiers,
                         )));
                     }
+                }
+            }
+            Event::XinputRawMotion(event) => {
+                let motion = self.0.borrow_mut().raw_pointer_motion(&event);
+                if let Some((x_window, motion)) = motion {
+                    let window = self.get_window(x_window)?;
+                    window.handle_input(PlatformInput::PointerMotion(motion));
                 }
             }
             Event::XinputEnter(event) if event.mode == xinput::NotifyMode::NORMAL => {
@@ -2096,7 +2117,7 @@ impl X11ClientState {
         cursor
     }
 
-    fn get_or_create_invisible_cursor(&mut self) -> Option<xproto::Cursor> {
+    pub(crate) fn get_or_create_invisible_cursor(&mut self) -> Option<xproto::Cursor> {
         if let Some(cursor) = self.invisible_cursor_cache {
             return Some(cursor);
         }

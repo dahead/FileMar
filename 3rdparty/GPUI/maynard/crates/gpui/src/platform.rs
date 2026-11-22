@@ -1010,6 +1010,18 @@ pub trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
         false
     }
     fn start_window_resize(&self, _edge: ResizeEdge) {}
+    /// Hides and captures the pointer and reports relative motion as
+    /// `PlatformInput::PointerMotion` instead of mouse moves, until [`Self::unlock_pointer`] or
+    /// until the window loses focus. Returns false, changing nothing, when this is not possible.
+    fn lock_pointer(&self) -> bool {
+        false
+    }
+    /// Releases the pointer lock and shows the cursor again where it was locked.
+    fn unlock_pointer(&self) {}
+    /// Whether the pointer lock still holds.
+    fn is_pointer_locked(&self) -> bool {
+        false
+    }
     fn set_exclusive_zone(&self, _zone: Pixels) {}
     #[cfg(all(target_os = "linux", feature = "wayland"))]
     fn set_exclusive_edge(&self, _edge: layer_shell::Anchor) {}

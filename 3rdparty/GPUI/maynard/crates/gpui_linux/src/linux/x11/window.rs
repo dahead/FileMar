@@ -1811,6 +1811,37 @@ impl PlatformWindow for X11Window {
         .log_err();
     }
 
+    fn lock_pointer(&self) -> bool {
+        let client = self.0.state.borrow().client.get_client();
+        client.is_some_and(|client| client.0.borrow_mut().lock_pointer(self.0.x_window))
+    }
+
+    fn unlock_pointer(&self) {
+        let client = self.0.state.borrow().client.get_client();
+        if let Some(client) = client {
+            let mut state = client.0.borrow_mut();
+            if state
+                .pointer_lock
+                .as_ref()
+                .is_some_and(|lock| lock.window == self.0.x_window)
+            {
+                state.unlock_pointer();
+            }
+        }
+    }
+
+    fn is_pointer_locked(&self) -> bool {
+        let client = self.0.state.borrow().client.get_client();
+        client.is_some_and(|client| {
+            client
+                .0
+                .borrow()
+                .pointer_lock
+                .as_ref()
+                .is_some_and(|lock| lock.window == self.0.x_window)
+        })
+    }
+
     fn start_window_move(&self) {
         const MOVERESIZE_MOVE: u32 = 8;
         self.send_moveresize(MOVERESIZE_MOVE).log_err();

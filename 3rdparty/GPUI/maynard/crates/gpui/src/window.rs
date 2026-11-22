@@ -3083,6 +3083,30 @@ impl Window {
         self.mouse_position
     }
 
+    /// Locks the pointer to this window for relative mouse input, as first-person views need:
+    /// the cursor is hidden and captured, ordinary mouse moves stop, and every physical mouse
+    /// movement arrives as a [`PointerMotionEvent`] with a relative delta, without a screen edge.
+    /// Buttons and the wheel keep working at the position where the pointer was locked.
+    ///
+    /// Works only while the window is active. Returns false when the platform cannot lock the
+    /// pointer, and then nothing changes. The platform releases the lock by itself when the
+    /// window loses focus; [`Self::is_pointer_locked`] tells whether it still holds.
+    pub fn lock_pointer(&mut self) -> bool {
+        self.platform_window.lock_pointer()
+    }
+
+    /// Releases a pointer lock taken with [`Self::lock_pointer`]; the cursor shows again where
+    /// it was locked. Does nothing when the pointer is not locked.
+    pub fn unlock_pointer(&mut self) {
+        self.platform_window.unlock_pointer();
+    }
+
+    /// Whether the pointer is locked to this window, which turns false again as soon as the
+    /// platform lost the lock (focus loss, the compositor revoking it).
+    pub fn is_pointer_locked(&self) -> bool {
+        self.platform_window.is_pointer_locked()
+    }
+
     /// Captures the pointer for the given hitbox. While captured, all mouse move and mouse up
     /// events will be routed to listeners that check this hitbox's `is_hovered` status,
     /// regardless of actual hit testing. This enables drag operations that continue
@@ -4688,7 +4712,7 @@ impl Window {
 
             self.next_frame.scene.insert_primitive(PolychromeSprite {
                 order: 0,
-                pad: 0,
+                pixelated: false.into(),
                 grayscale: false.into(),
                 bounds,
                 corner_radii: Default::default(),
@@ -4782,6 +4806,44 @@ impl Window {
         frame_index: usize,
         grayscale: bool,
     ) -> Result<()> {
+        self.paint_image_sprite(
+            bounds,
+            image_bounds,
+            corner_radii,
+            data,
+            frame_index,
+            grayscale,
+            false,
+        )
+    }
+
+    /// Paint an image stretched over `bounds` with nearest-neighbor sampling instead of the
+    /// linear filtering of [`Self::paint_image`], so an upscaled low-resolution image (a small
+    /// software framebuffer, pixel art) keeps crisp, square pixels. It draws in order with the
+    /// other primitives like any image.
+    ///
+    /// This method will panic if the frame_index is not valid. It should only be called as part
+    /// of the paint phase of element drawing.
+    pub fn paint_image_pixelated(
+        &mut self,
+        bounds: Bounds<Pixels>,
+        corner_radii: Corners<Pixels>,
+        data: Arc<RenderImage>,
+        frame_index: usize,
+    ) -> Result<()> {
+        self.paint_image_sprite(bounds, bounds, corner_radii, data, frame_index, false, true)
+    }
+
+    fn paint_image_sprite(
+        &mut self,
+        bounds: Bounds<Pixels>,
+        image_bounds: Bounds<Pixels>,
+        corner_radii: Corners<Pixels>,
+        data: Arc<RenderImage>,
+        frame_index: usize,
+        grayscale: bool,
+        pixelated: bool,
+    ) -> Result<()> {
         self.invalidator.debug_assert_paint();
 
         let visible_bounds = bounds.intersect(&image_bounds);
@@ -4860,7 +4922,7 @@ impl Window {
 
         self.next_frame.scene.insert_primitive(PolychromeSprite {
             order: 0,
-            pad: 0,
+            pixelated: pixelated.into(),
             grayscale: grayscale.into(),
             bounds: visible_bounds_snapped,
             content_mask,
@@ -5319,7 +5381,9 @@ impl Window {
         let old_modality = self.last_input_modality;
         self.last_input_modality = match &event {
             PlatformInput::KeyDown(_) => InputModality::Keyboard,
-            PlatformInput::MouseMove(_) | PlatformInput::MouseDown(_) => InputModality::Mouse,
+            PlatformInput::MouseMove(_)
+            | PlatformInput::MouseDown(_)
+            | PlatformInput::PointerMotion(_) => InputModality::Mouse,
             PlatformInput::Touch(_) => InputModality::Touch,
             _ => self.last_input_modality,
         };
@@ -5356,6 +5420,11 @@ impl Window {
             PlatformInput::MouseExited(mouse_exited) => {
                 self.modifiers = mouse_exited.modifiers;
                 PlatformInput::MouseExited(mouse_exited)
+            }
+            // Locked pointer motion has no position: the pointer stays where it was locked.
+            PlatformInput::PointerMotion(pointer_motion) => {
+                self.modifiers = pointer_motion.modifiers;
+                PlatformInput::PointerMotion(pointer_motion)
             }
             PlatformInput::ModifiersChanged(modifiers_changed) => {
                 self.modifiers = modifiers_changed.modifiers;

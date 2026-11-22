@@ -112,6 +112,12 @@ impl WindowsWindowInner {
             WM_QUERYENDSESSION => Some(1),
             WM_ENDSESSION => self.handle_end_session_msg(wparam),
             WM_MOUSEMOVE => self.handle_mouse_move_msg(handle, lparam, wparam),
+            WM_INPUT => self.handle_raw_input_msg(lparam),
+            WM_KILLFOCUS => {
+                // Never keep the pointer trapped in a window that lost the focus.
+                self.unlock_pointer();
+                None
+            }
             WM_MOUSELEAVE | WM_NCMOUSELEAVE => self.handle_mouse_leave_msg(),
             WM_NCMOUSEMOVE => self.handle_nc_mouse_move_msg(handle, lparam),
             // Treat double click as a second single click, since we track the double clicks ourselves.
@@ -341,6 +347,7 @@ impl WindowsWindowInner {
     }
 
     fn handle_destroy_msg(&self, handle: HWND) -> Option<isize> {
+        self.unlock_pointer();
         let callback = { self.state.callbacks.close.take() };
         // Re-enable parent window if this was a modal dialog
         if let Some(parent_hwnd) = self.parent_hwnd {
@@ -366,6 +373,10 @@ impl WindowsWindowInner {
     }
 
     fn handle_mouse_move_msg(&self, handle: HWND, lparam: LPARAM, wparam: WPARAM) -> Option<isize> {
+        // While the pointer is locked, its motion arrives as raw input instead.
+        if self.is_pointer_locked() {
+            return Some(0);
+        }
         self.start_tracking_mouse(handle, TME_LEAVE);
         self.restore_cursor_after_hide();
 
@@ -817,6 +828,7 @@ impl WindowsWindowInner {
 
         if !activated {
             this.state.cursor_visible.store(true, Ordering::Relaxed);
+            this.unlock_pointer();
         }
 
         // When the window is activated (gains focus), reset the modifier tracking state.
@@ -1173,7 +1185,7 @@ impl WindowsWindowInner {
             Some(HCURSOR(lparam.0 as _))
         });
 
-        if had_cursor != self.state.current_cursor.get().is_some() {
+        if had_cursor != self.state.current_cursor.get().is_some() && !self.is_pointer_locked() {
             unsafe { SetCursor(self.state.current_cursor.get()) };
         }
 
@@ -1196,11 +1208,12 @@ impl WindowsWindowInner {
         {
             return None;
         }
-        let cursor = if self.state.cursor_visible.load(Ordering::Relaxed) {
-            self.state.current_cursor.get()
-        } else {
-            None
-        };
+        let cursor =
+            if self.state.cursor_visible.load(Ordering::Relaxed) && !self.is_pointer_locked() {
+                self.state.current_cursor.get()
+            } else {
+                None
+            };
         unsafe {
             SetCursor(cursor);
         };
