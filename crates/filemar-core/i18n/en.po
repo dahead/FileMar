@@ -483,6 +483,9 @@ msgstr "Forget folder view"
 msgid "cmd.fsn"
 msgstr "FSN"
 
+msgid "cmd.fsn_map"
+msgstr "Overview map"
+
 msgid "cmd.fsn_next_match"
 msgstr "Next match"
 

@@ -208,6 +208,8 @@ pub struct Settings {
     pub show_thumbnails: bool,
     /// The timeline runs from top to bottom instead of from left to right.
     pub timeline_vertical: bool,
+    /// The FSN view shows its overview map.
+    pub fsn_map: bool,
     /// Algorithm of "Copy hash" and the properties dialog.
     pub hash_algorithm: crate::hash::HashAlgorithm,
     /// How dates and times are shown.
@@ -323,6 +325,7 @@ impl Default for Settings {
             show_hidden: false,
             show_thumbnails: false,
             timeline_vertical: false,
+            fsn_map: true,
             hash_algorithm: Default::default(),
             dates: Default::default(),
             large_icon_size: 96,

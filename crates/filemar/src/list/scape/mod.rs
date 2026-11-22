@@ -9,7 +9,7 @@
 //! shadows ([`shadow`]) and the sky follows the clock. The FSN view (`ViewMode::Fsn`) is the same machinery with
 //! core `scape::fsn`'s layout, the whole tree scanned, the boxes colored by age and no hinterland; its clicks fly,
 //! its wires carry rides, its arrow keys step through the tree and it prunes ([`fsn`]), light cones mark its
-//! selection ([`cones`]) and its search fades what does not lead to a match and lights the wires to them ([`beams`]).
+//! selection ([`cones`]), its overview map shows the whole tree from above ([`map`]) and its search fades what does not lead to a match and lights the wires to them ([`beams`]).
 
 mod arrive;
 mod beams;
@@ -19,6 +19,7 @@ mod fsn;
 mod ground;
 mod input;
 mod live;
+mod map;
 mod paint;
 mod picked;
 mod road;
@@ -96,6 +97,8 @@ pub(super) struct Scape {
     glide: Option<Glide>,
     /// Painting buffer of the light cones, kept across frames.
     cones: Vec<(u32, f32)>,
+    /// The FSN view's overview map.
+    map: map::MapState,
 }
 
 /// What a scene is built from: view version, load generation, scan version, calculated folder sizes, FSN view,
@@ -332,6 +335,10 @@ impl FileList {
     }
 
     fn scape_pick(&self, p: V2) -> Option<u32> {
+        // The overview map covers what lies behind it.
+        if self.scape_in_map(p) {
+            return None;
+        }
         let ray = self.scape.projector().ray([p.x, p.y]);
         self.scape.scene.pick(self.scape.camera.pos, ray)
     }

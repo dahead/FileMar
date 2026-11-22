@@ -95,6 +95,7 @@ impl Root {
             }
             Cmd::ShowThumbnails => toggle(cx, |s| &mut s.show_thumbnails),
             Cmd::TimelineVertical => toggle(cx, |s| &mut s.timeline_vertical),
+            Cmd::FsnMap => toggle(cx, |s| &mut s.fsn_map),
             Cmd::CompareIgnoreHour => toggle(cx, |s| &mut s.compare.ignore_hour),
             Cmd::CompareSubfolders => toggle(cx, |s| &mut s.compare.subfolders),
             Cmd::CompareNavigateTogether => toggle(cx, |s| &mut s.compare_navigate_together),
@@ -217,6 +218,7 @@ impl Root {
             Cmd::FsnPrune => l.can_prune(),
             Cmd::FsnUnprune => l.can_unprune(),
             Cmd::FsnMatch(_) => l.has_fsn_matches(),
+            Cmd::FsnMap => l.mode() == filemar_core::settings::ViewMode::Fsn,
             // Saving again only when the list shows another look than the saved one.
             Cmd::SaveFolderView => matches!(l.folder_view_state(), FolderViewState::Unsaved | FolderViewState::Changed),
             Cmd::ForgetFolderView => matches!(l.folder_view_state(), FolderViewState::Saved | FolderViewState::Changed),
@@ -235,6 +237,7 @@ impl Root {
             Cmd::HiddenItems => Some(s.show_hidden),
             Cmd::ShowThumbnails => Some(s.show_thumbnails),
             Cmd::TimelineVertical => Some(s.timeline_vertical),
+            Cmd::FsnMap => Some(s.fsn_map),
             Cmd::LandscapeBirdsEye => self.active_list().map(|l| l.read(cx).in_birds_eye()),
             Cmd::SortBy(key) => Some(self.active_sort(cx).key == key),
             Cmd::SortDescending(descending) => Some(self.active_sort(cx).descending == descending),

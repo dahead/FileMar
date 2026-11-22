@@ -483,6 +483,9 @@ msgstr "Ordneransicht vergessen"
 msgid "cmd.fsn"
 msgstr "FSN"
 
+msgid "cmd.fsn_map"
+msgstr "Übersichtskarte"
+
 msgid "cmd.fsn_next_match"
 msgstr "Nächster Treffer"
 

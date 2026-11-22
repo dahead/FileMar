@@ -4,7 +4,8 @@
 //! button turns the view and lets W/A/S/D (Q/E down and up, Shift faster) walk, a right click without moving opens
 //! the context menu; the wheel moves forward and back; Home flies to the overview. A click on a line chooses its
 //! road, Esc or a click on empty ground lets it go. In the FSN view a plain click also flies to what it selected, a
-//! click on a wire rides along it and the arrow keys step through the tree (`super::fsn`). Other keys are the
+//! click on a wire rides along it and the arrow keys step through the tree (`super::fsn`); its overview map takes
+//! the presses on it (`super::map`). Other keys are the
 //! list's.
 
 use super::super::geom::V2;
@@ -129,6 +130,9 @@ impl FileList {
         }
         self.keyboard_focus = false;
         self.type_ahead.reset();
+        if self.scape_map_down(e.button, p) {
+            return cx.notify();
+        }
         let mods = e.modifiers;
         let command = mods.control || mods.platform;
         // The scene is rebuilt on paint: a row of a scene older than the view would name another item (or none).
@@ -196,6 +200,10 @@ impl FileList {
 
     fn scape_mouse_move(&mut self, p: V2, pressed: Option<MouseButton>, over: bool, cx: &mut Context<Self>) {
         self.pointer.pos = p;
+        if self.scape_map_move(p, pressed, cx) {
+            return;
+        }
+        let over = over && !self.scape_in_map(p);
         let s = &mut self.scape;
         if let Some(press) = s.input.press.as_mut() {
             if pressed == Some(press.button) {
@@ -236,6 +244,10 @@ impl FileList {
 
     fn scape_mouse_up(&mut self, button: MouseButton, p: V2, cx: &mut Context<Self>) {
         self.pointer.drag_armed = false;
+        if self.scape_map_up(button, p, cx) {
+            self.scape.input.press = None;
+            return;
+        }
         let Some(press) = self.scape.input.press.filter(|pr| pr.button == button) else { return };
         self.scape.input.press = None;
         if press.scene != self.scape_key() {

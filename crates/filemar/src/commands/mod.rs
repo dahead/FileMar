@@ -112,6 +112,8 @@ pub enum Cmd {
     /// The FSN view shows the subfolders of the selected pruned folders again (of all pruned folders when none of
     /// them is selected).
     FsnUnprune,
+    /// The FSN view shows its overview map (a setting).
+    FsnMap,
     /// The FSN view flies to the next / previous match of its search and selects it (`true` = next).
     FsnMatch(bool),
     HiddenItems,

@@ -3,7 +3,7 @@
 //! pose, the poses that look at one block or one road, and the road (or the FSN view's wire) under the pointer.
 
 use super::camera::{Camera, FOV_Y, MAX_PITCH, MIN_EYE_HEIGHT};
-use super::math::{Aabb, vec3};
+use super::math::{Aabb, Vec3, vec3};
 use super::project::{P2, Projector};
 use super::scene::{Owner, PLATFORM_HEIGHT, Scene};
 
@@ -126,6 +126,14 @@ pub fn fsn_focus(scene: &Scene, block: u32, from: &Camera) -> Camera {
     let mut pos = target - from.forward() * dist;
     pos.y = pos.y.max(MIN_EYE_HEIGHT);
     Camera { pos, ..*from }
+}
+
+/// The camera `from` moved on its level, looking the same way, so that it looks at ground point `point` (looking
+/// level or up: standing a platform's viewing distance in front of it).
+pub fn fsn_look_at(point: Vec3, from: &Camera) -> Camera {
+    let f = from.forward();
+    let ahead = if f.y < -0.05 { f * (from.pos.y / -f.y) } else { from.flat_forward() * FSN_PLATFORM_DISTANCE };
+    Camera { pos: vec3(point.x - ahead.x, from.pos.y, point.z - ahead.z), ..*from }
 }
 
 /// The camera looking down at road `road` with it and its subfolders' platforms in the middle of the view.

@@ -483,6 +483,9 @@ msgstr ""
 msgid "cmd.fsn"
 msgstr ""
 
+msgid "cmd.fsn_map"
+msgstr ""
+
 msgid "cmd.fsn_next_match"
 msgstr ""
 

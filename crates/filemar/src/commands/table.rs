@@ -154,6 +154,7 @@ pub static COMMANDS: &[Command] = &[
     c(Cmd::LandscapeBirdsEye, View, 3, tr_mark!("cmd.landscape_birds_eye"), ctrl_shift(Key::E), true),
     c(Cmd::FsnPrune, View, 3, tr_mark!("cmd.fsn_prune"), ctrl_shift(Key::K), true),
     c(Cmd::FsnUnprune, View, 3, tr_mark!("cmd.fsn_unprune"), ctrl_shift(Key::L), true),
+    c(Cmd::FsnMap, View, 3, tr_mark!("cmd.fsn_map"), ctrl_shift(Key::U), true),
     c(Cmd::FsnMatch(true), View, 3, tr_mark!("cmd.fsn_next_match"), ctrl(Key::G), true),
     c(Cmd::FsnMatch(false), View, 3, tr_mark!("cmd.fsn_previous_match"), ctrl_shift(Key::G), true),
     sub(Cmd::SortBy(SortKey::Name), View, 4, tr_mark!("common.sort_by"), tr_mark!("common.name"), true),

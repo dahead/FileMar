@@ -100,6 +100,26 @@ pub const LIVE_DROP_HINT: f64 = 5.0;
 /// Size of a gliding block (a factor of a file block) and how high it floats over the road.
 pub const GLIDE_SIZE: f32 = 0.6;
 pub const GLIDE_LIFT: f32 = 0.6;
+/// The FSN view's overview map: its longer side at most, and at most this share of the view's shorter side, its
+/// shorter side at least, its distance from the view's corner, the padding around the tree, its corner radius, how
+/// far (pixels) a click may miss a platform, the width of its wires, the smallest mark of a platform, a match, the
+/// current object (and the width of its frame) and the camera, and the length of the camera's view cone (world
+/// units).
+pub const MAP_MAX: f32 = 200.0;
+pub const MAP_SHARE: f32 = 0.4;
+pub const MAP_MIN_SIDE: f32 = 80.0;
+pub const MAP_MARGIN: f32 = 12.0;
+pub const MAP_PAD: f32 = 8.0;
+pub const MAP_RADIUS: f32 = 6.0;
+pub const MAP_HIT_PIXELS: f32 = 4.0;
+pub const MAP_LINE: f32 = 1.0;
+pub const MAP_PLATFORM_MIN: f32 = 1.5;
+pub const MAP_MATCH: f32 = 3.0;
+pub const MAP_CURRENT: f32 = 5.0;
+pub const MAP_CURRENT_WIDTH: f32 = 1.5;
+pub const MAP_CAMERA: f32 = 5.0;
+pub const MAP_VIEW_LENGTH: f32 = 80.0;
+
 /// Pointer movement (pixels) after which a press turns the view (or drags the items) instead of clicking.
 pub const DRAG_THRESHOLD: f32 = 4.0;
 /// Width of the rename field over a label.
@@ -137,6 +157,14 @@ pub struct ScapeColors {
     pub spot: Rgba,
     pub cone_strong: Rgba,
     pub spot_strong: Rgba,
+    /// The FSN view's overview map: its panel and rim, a platform, a platform faded by the search, the wires, the
+    /// camera's view cone.
+    pub map_bg: Rgba,
+    pub map_rim: Rgba,
+    pub map_platform: Rgba,
+    pub map_faded: Rgba,
+    pub map_link: Rgba,
+    pub map_view: Rgba,
     /// Stars, and how bright they are as a whole (0: none, by day).
     pub star: Rgba,
     pub stars: f32,
@@ -187,6 +215,12 @@ impl ScapeColors {
             platform: mix(mix(p.layer, far, 0.22), p.accent, 0.12),
             platform_unread: mix(mix(p.layer, far, 0.15), Rgba { r: 0.85, g: 0.55, b: 0.2, a: 1.0 }, 0.35),
             label_bg: Rgba { a: 0.72, ..mix(p.content, deep, 0.4) },
+            map_bg: Rgba { a: 0.82, ..mix(p.content, deep, 0.45) },
+            map_rim: Rgba { a: 0.5, ..mix(p.content, far, 0.3) },
+            map_platform: mix(mix(p.layer, far, 0.45), p.accent, 0.2),
+            map_faded: Rgba { a: 0.35, ..mix(p.layer, far, 0.3) },
+            map_link: Rgba { a: 0.55, ..mix(p.accent, far, 0.15) },
+            map_view: Rgba { a: 0.22, ..p.accent },
             label_text: p.text,
             accent: p.accent,
             dust: if p.dark {

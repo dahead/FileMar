@@ -3,7 +3,7 @@
 //! the files back to front – near ones as one path of triangles per side (no tessellation), small far ones as two
 //! rectangles, each aged by its patina, the hinterland faded, the watcher's sinking and gliding blocks among them –
 //! then the FSN view's light cones and the search beams (its search fading what does not lead to a match), and last the labels, the chosen road's names and the
-//! information panel.
+//! information panel, and the FSN view's overview map over everything.
 
 use super::super::FileList;
 use super::super::format;
@@ -40,7 +40,8 @@ impl FileList {
         let now = crate::anim::now();
         self.scape.live.on = !crate::anim::transitions_off(&crate::shared::Shared::get(cx).settings);
         let changing = self.scape.live.moving(now);
-        let over = hitbox.is_hovered(window);
+        self.scape_layout_map(area, cx);
+        let over = hitbox.is_hovered(window) && !self.scape_in_map(self.pointer.pos);
         if !over {
             (self.scape.hovered, self.scape.roads.hovered, self.scape.roads.way) = (None, None, None);
         } else if moving {
@@ -83,6 +84,7 @@ impl FileList {
             });
             self.paint_labels(pt, &pr, &visible, &mut labels, &colors);
             self.paint_road_labels(pt, &pr, &mut labels, &colors);
+            self.paint_map(pt, &colors);
             self.paint_info(pt, area, &colors);
         });
         (self.scape.visible, self.scape.labels) = (visible, labels);

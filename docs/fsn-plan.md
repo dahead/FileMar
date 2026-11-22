@@ -129,8 +129,12 @@ The file type is not shown by color, as in the original.
 - **Prune** (Ctrl+Shift+K) hides the selected folders' subfolders behind a cut wire stub, **Unprune** (Ctrl+Shift+L)
   shows those of the selected pruned folders again, else of all; the tree glides into its new layout, new pedestals
   grow out of the ground. Pruned folders are kept per tab.
-- **Overview map** as in the original: a hideable panel in a corner with every pedestal from above, the camera's view
-  and the search matches; a click flies there, dragging moves.
+- **Overview map** as in the original: a panel in the view's top right corner with every pedestal from above (the far
+  end at the top) and the wires between them, the search's matches, the faded pedestals, the current object framed
+  and the camera with its view cone. A click on a pedestal selects it and flies there, a click beside one looks at
+  that spot, dragging moves the view across the map; the panel takes the pointer, so nothing behind it is hovered
+  or picked. "Overview map" (Ctrl+Shift+U, a setting kept for every tab) shows or hides it; a view too small for it
+  leaves it out.
 
 ## Search
 
@@ -166,7 +170,7 @@ The file type is not shown by color, as in the original.
    rows, the whole scan with its budget, the overview camera. The user judges it on Linux.
 2. **Use (done):** click with flight, travel on wires, light cones, arrow keys, warp, prune with animation.
 3. **Search (done):** fading, beams, lit wires, match count, next and previous match.
-4. **Overview map.**
+4. **Overview map (done).**
 5. **Remaining states:** tags, cut, hidden, links, no access, more than placed, folder colors, other file systems.
 6. **Scan database.**
 
