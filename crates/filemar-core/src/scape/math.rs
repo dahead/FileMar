@@ -42,6 +42,14 @@ impl Vec3 {
         self + (o - self) * t
     }
 
+    /// Distance to the segment `a`–`b`.
+    pub fn distance_to_segment(self, a: Vec3, b: Vec3) -> f32 {
+        let ab = b - a;
+        let len2 = ab.dot(ab);
+        let t = if len2 > 0.0 { ((self - a).dot(ab) / len2).clamp(0.0, 1.0) } else { 0.0 };
+        self.distance(a + ab * t)
+    }
+
     pub fn min(self, o: Vec3) -> Vec3 {
         vec3(self.x.min(o.x), self.y.min(o.y), self.z.min(o.z))
     }
@@ -98,6 +106,11 @@ impl Aabb {
 
     pub fn union(&self, o: &Aabb) -> Aabb {
         Aabb { min: self.min.min(o.min), max: self.max.max(o.max) }
+    }
+
+    /// The box grown to hold `p`.
+    pub fn with(&self, p: Vec3) -> Aabb {
+        Aabb { min: self.min.min(p), max: self.max.max(p) }
     }
 
     /// Slab test: the distance along the ray (`dir` normalized) to the box, if it is hit in front of `origin`.

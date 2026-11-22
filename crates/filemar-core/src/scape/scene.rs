@@ -1,7 +1,8 @@
 //! The landscape's geometry: the shown folder is a platform with its files as blocks on it (height = log of the
 //! size); its subfolders are platforms further back, in rows, linked by lines on the ground, and theirs behind
 //! them. Built once per change of the shown items or of the scan, never per frame. A group is one platform with
-//! its blocks and their bounds, so culling and picking test a whole platform first.
+//! its blocks and their bounds, so culling and picking test a whole platform first. The lines from one folder to
+//! its subfolders form a road, which the user can pick to see the subfolders' names along it.
 
 use super::class::FileClass;
 use super::math::{Aabb, Vec3, vec3};
@@ -16,6 +17,8 @@ const MIN_PLATFORM: f32 = 3.0;
 const SIBLING_GAP: f32 = 3.0;
 const LEVEL_GAP: f32 = 10.0;
 const LINK_Y: f32 = 0.05;
+/// Space between a folder's rows of subfolders and the spine left of them that joins the rows' lanes.
+const SPINE_GAP: f32 = 1.5;
 /// Files of the shown folder placed at most (a 64 × 64 field); the rest is counted as not shown.
 pub const MAX_ROOT_FILES: usize = 4096;
 /// Subfolder platforms of the shown folder at most.
@@ -100,11 +103,39 @@ impl RootEntries for [RootEntry<'_>] {
     }
 }
 
+/// A straight line on the ground, part of road `road`.
+#[derive(Clone, Copy, Debug)]
+pub struct Link {
+    pub a: Vec3,
+    pub b: Vec3,
+    pub road: u32,
+}
+
+/// The lines from a folder's platform to its subfolders' platforms: a stub back to the first row's lane, one lane
+/// per row of subfolders, a stub from the lane to each of them and, with several rows, a spine left of the rows
+/// joining their lanes. Its links and members are consecutive in [`Scene::links`] and [`Scene::members`].
+#[derive(Clone, Copy, Debug)]
+pub struct Road {
+    /// The folder's platform block.
+    pub parent: u32,
+    links: (u32, u32),
+    members: (u32, u32),
+}
+
+/// A subfolder along a road: its platform block and where its name stands on the road (on its stub).
+#[derive(Clone, Copy, Debug)]
+pub struct Member {
+    pub block: u32,
+    pub sign: Vec3,
+}
+
 #[derive(Default, Debug)]
 pub struct Scene {
     pub blocks: Vec<Block>,
     pub groups: Vec<Group>,
-    pub links: Vec<[Vec3; 2]>,
+    pub links: Vec<Link>,
+    pub roads: Vec<Road>,
+    pub members: Vec<Member>,
 }
 
 /// A folder to place: the block owner of its platform and the scan node with its contents.
@@ -119,6 +150,8 @@ struct Measure {
     d: f32,
     cols: usize,
     sub_w: f32,
+    /// Width of the widest row of children (their subtrees).
+    rows_w: f32,
     children: Vec<(Dir, Measure)>,
     /// Children per row behind the platform.
     per_row: usize,
@@ -169,6 +202,33 @@ impl Scene {
         best.1
     }
 
+    /// The road from the folder whose platform is block `parent`.
+    pub fn road_of(&self, parent: u32) -> Option<u32> {
+        self.roads.iter().position(|r| r.parent == parent).map(|i| i as u32)
+    }
+
+    pub fn road_links(&self, road: u32) -> &[Link] {
+        let (a, b) = self.roads[road as usize].links;
+        &self.links[a as usize..b as usize]
+    }
+
+    /// The subfolders along `road`, by block (ascending).
+    pub fn road_members(&self, road: u32) -> &[Member] {
+        let (a, b) = self.roads[road as usize].members;
+        &self.members[a as usize..b as usize]
+    }
+
+    /// The box around `road`: its lines, the folder's platform and its subfolders' platforms.
+    pub fn road_bounds(&self, road: u32) -> Aabb {
+        let platform = |b: u32| self.blocks[b as usize].aabb;
+        let r = &self.roads[road as usize];
+        let mut bounds = platform(r.parent);
+        for l in self.road_links(road) {
+            bounds = bounds.with(l.a).with(l.b);
+        }
+        self.road_members(road).iter().fold(bounds, |acc, m| acc.union(&platform(m.block)))
+    }
+
     /// The group whose platform is block `block`'s platform.
     pub fn group_of(&self, block: u32) -> Option<&Group> {
         let i = self.groups.partition_point(|g| g.end <= block);
@@ -203,27 +263,56 @@ impl Scene {
         let more = ctx.more(dir);
         self.groups.push(Group { bounds, first, end: self.blocks.len() as u32, more });
 
+        if m.children.is_empty() {
+            return;
+        }
+        // Lines and members are collected first, so a road's own ones stay together although its subfolders
+        // place theirs in between.
+        let mut lines = Vec::with_capacity(m.children.len() + 4);
+        let mut members = Vec::with_capacity(m.children.len());
+        // Rows behind the first are reached by the spine: a line through the first row would cross its subtrees.
+        let spine = (m.children.len() > m.per_row).then(|| cx - m.rows_w / 2.0 - SPINE_GAP);
+        let mut lanes: Option<(f32, f32)> = None;
         let mut far = min.z;
-        for row in m.children.chunks(m.per_row.max(1)) {
+        for (k, row) in m.children.chunks(m.per_row.max(1)).enumerate() {
             let row_near = far - LEVEL_GAP;
             let lane = row_near + LEVEL_GAP / 2.0;
             let width = row.iter().map(|(_, c)| c.sub_w).sum::<f32>() + SIBLING_GAP * (row.len() - 1) as f32;
             let mut x = cx - width / 2.0;
-            self.links.push([vec3(cx, LINK_Y, far), vec3(cx, LINK_Y, lane)]);
-            let (mut lo, mut hi) = (cx, cx);
+            let (mut lo, mut hi) = if k == 0 {
+                lines.push([vec3(cx, LINK_Y, far), vec3(cx, LINK_Y, lane)]);
+                (cx, cx)
+            } else {
+                (f32::INFINITY, f32::NEG_INFINITY)
+            };
+            if let Some(s) = spine {
+                lo = lo.min(s);
+            }
             let mut row_far = row_near;
             for (child, cm) in row {
                 let child_cx = x + cm.sub_w / 2.0;
-                self.links.push([vec3(child_cx, LINK_Y, lane), vec3(child_cx, LINK_Y, row_near)]);
+                lines.push([vec3(child_cx, LINK_Y, lane), vec3(child_cx, LINK_Y, row_near)]);
+                let sign = vec3(child_cx, LINK_Y, (lane + row_near) * 0.5);
+                members.push(Member { block: self.blocks.len() as u32, sign });
                 (lo, hi) = (lo.min(child_cx), hi.max(child_cx));
                 let before = self.blocks.len();
                 self.place(ctx, *child, cm, child_cx, row_near);
                 row_far = self.blocks[before..].iter().fold(row_far, |z, b| z.min(b.aabb.min.z));
                 x += cm.sub_w + SIBLING_GAP;
             }
-            self.links.push([vec3(lo, LINK_Y, lane), vec3(hi, LINK_Y, lane)]);
+            lines.push([vec3(lo, LINK_Y, lane), vec3(hi, LINK_Y, lane)]);
+            lanes = Some(lanes.map_or((lane, lane), |(first, _)| (first, lane)));
             far = row_far;
         }
+        if let (Some(s), Some((first, last))) = (spine, lanes) {
+            lines.push([vec3(s, LINK_Y, first), vec3(s, LINK_Y, last)]);
+        }
+        let road = self.roads.len() as u32;
+        let links = (self.links.len() as u32, (self.links.len() + lines.len()) as u32);
+        self.links.extend(lines.into_iter().map(|[a, b]| Link { a, b, road }));
+        let member_range = (self.members.len() as u32, (self.members.len() + members.len()) as u32);
+        self.members.extend(members);
+        self.roads.push(Road { parent: first, links, members: member_range });
     }
 }
 
@@ -307,7 +396,9 @@ impl<E: RootEntries + ?Sized> Ctx<'_, E> {
             .chunks(per_row)
             .map(|row| row.iter().map(|(_, c)| c.sub_w).sum::<f32>() + SIBLING_GAP * (row.len() - 1) as f32)
             .fold(0.0, f32::max);
-        Measure { w, d, cols, sub_w: w.max(rows_w), children, per_row }
+        // Several rows keep room on both sides for the spine (both, so the folder stays centered over them).
+        let spine = if children.len() > per_row { 2.0 * SPINE_GAP } else { 0.0 };
+        Measure { w, d, cols, sub_w: w.max(rows_w + spine), rows_w, children, per_row }
     }
 }
 

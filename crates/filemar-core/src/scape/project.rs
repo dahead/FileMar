@@ -1,6 +1,8 @@
 //! World → screen for the landscape view without matrices: a point goes into view space by three dot products
 //! with the camera basis and onto the screen by one division. Faces are clipped against the near plane
-//! (Sutherland–Hodgman) into a fixed array, so projecting allocates nothing.
+//! (Sutherland–Hodgman) into a fixed array, so projecting allocates nothing. Segments are also clipped to the
+//! viewport: a line reaching behind the eye would otherwise end hundreds of thousands of pixels away, and the GPU
+//! rasterizes such long thin triangles with gaps.
 
 use super::camera::{Camera, FOV_Y, NEAR};
 use super::math::{Aabb, Vec3};
@@ -46,7 +48,13 @@ pub struct Projector {
     /// Half the view's tangents (frustum test).
     tan_x: f32,
     tan_y: f32,
+    /// The viewport with a margin (segments are clipped to it).
+    lo: P2,
+    hi: P2,
 }
+
+/// Pixels a clipped segment may reach beyond the viewport (so its line width never ends inside).
+const SEGMENT_MARGIN: f32 = 8.0;
 
 impl Projector {
     /// The projection of `camera` onto a viewport at `origin` (pixels) of `size`.
@@ -64,6 +72,8 @@ impl Projector {
             cy: origin[1] + size[1] * 0.5,
             tan_x,
             tan_y,
+            lo: [origin[0] - SEGMENT_MARGIN, origin[1] - SEGMENT_MARGIN],
+            hi: [origin[0] + size[0] + SEGMENT_MARGIN, origin[1] + size[1] + SEGMENT_MARGIN],
         }
     }
 
@@ -108,7 +118,7 @@ impl Projector {
         out.len >= 3
     }
 
-    /// The segment `a`–`b` clipped to the near plane and projected.
+    /// The segment `a`–`b` clipped to the near plane, projected and clipped to the viewport.
     pub fn segment(&self, a: Vec3, b: Vec3) -> Option<(P2, P2)> {
         let (mut va, mut vb) = (self.view(a), self.view(b));
         match (va.z > NEAR, vb.z > NEAR) {
@@ -117,7 +127,7 @@ impl Projector {
             (false, true) => va = vb + (va - vb) * ((NEAR - vb.z) / (va.z - vb.z)),
             (true, true) => {}
         }
-        Some((self.screen(va), self.screen(vb)))
+        clip_2d(self.screen(va), self.screen(vb), self.lo, self.hi)
     }
 
     /// Whether the sphere around `b` may be in the view (a cheap test, it may say yes for a box just outside).
@@ -157,6 +167,27 @@ impl Projector {
         let y = (self.cy - p[1]) / self.focal;
         (self.fwd + self.right * x + self.up * y).normalize()
     }
+}
+
+/// The part of the segment `a`–`b` inside the rectangle `lo`..`hi` (Liang–Barsky).
+fn clip_2d(a: P2, b: P2, lo: P2, hi: P2) -> Option<(P2, P2)> {
+    let d = [b[0] - a[0], b[1] - a[1]];
+    let (mut t0, mut t1) = (0.0f32, 1.0f32);
+    for axis in 0..2 {
+        for (p, q) in [(-d[axis], a[axis] - lo[axis]), (d[axis], hi[axis] - a[axis])] {
+            if p == 0.0 {
+                if q < 0.0 {
+                    return None;
+                }
+            } else if p < 0.0 {
+                t0 = t0.max(q / p);
+            } else {
+                t1 = t1.min(q / p);
+            }
+        }
+    }
+    let at = |t: f32| [a[0] + d[0] * t, a[1] + d[1] * t];
+    (t0 < t1).then(|| (at(t0), at(t1)))
 }
 
 /// Sorts `pts` and moves their convex hull (counter-clockwise on screen) to the front; returns its length

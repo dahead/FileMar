@@ -1,10 +1,10 @@
 //! What one frame of the landscape draws and where the camera goes: the visible blocks in painting order
 //! (platforms, then blocks, each back to front: the painter's algorithm, there is no depth buffer), the overview
-//! pose and the pose that looks at one block.
+//! pose, the poses that look at one block or one road, and the road under the pointer.
 
 use super::camera::Camera;
-use super::math::vec3;
-use super::project::Projector;
+use super::math::{Aabb, vec3};
+use super::project::{P2, Projector};
 use super::scene::{Owner, PLATFORM_HEIGHT, Scene};
 
 /// The blocks of `scene` that may be visible within `max_dist`, nearest `budget` at most, in painting order, into
@@ -64,4 +64,49 @@ pub fn focus(scene: &Scene, block: u32) -> Camera {
     } else {
         Camera { pos: vec3(cx, hi.y + 2.0, hi.z + 4.5), yaw: 0.0, pitch: -0.38 }
     }
+}
+
+/// The camera looking down at road `road` with it and its subfolders' platforms in the middle of the view.
+pub fn road(scene: &Scene, road: u32) -> Camera {
+    frame(&scene.road_bounds(road))
+}
+
+/// The camera in front of `b`, looking down at its center from far enough to see all of it (up to the overview's
+/// limit).
+fn frame(b: &Aabb) -> Camera {
+    let (lo, hi) = (b.min, b.max);
+    let (w, d) = (hi.x - lo.x, hi.z - lo.z);
+    let dist = (4.0 + (w * 0.6).max(d * 0.9)).clamp(10.0, MAX_OVERVIEW_DISTANCE);
+    let height = PLATFORM_HEIGHT + dist * 0.75;
+    let center = b.center();
+    let pos = vec3(center.x, height, hi.z + dist * 0.45);
+    let pitch = -(height / (pos.z - center.z)).atan();
+    Camera { pos, yaw: 0.0, pitch }
+}
+
+/// The road with a line within `max_px` pixels of the screen point `p` (the nearest on the screen), leaving out
+/// lines farther than `max_dist` from the eye.
+pub fn pick_road(scene: &Scene, pr: &Projector, p: P2, max_px: f32, max_dist: f32) -> Option<u32> {
+    let eye = pr.eye();
+    let mut best = (max_px, None);
+    for l in &scene.links {
+        if eye.distance_to_segment(l.a, l.b) > max_dist {
+            continue;
+        }
+        if let Some((a, b)) = pr.segment(l.a, l.b) {
+            let d = distance_to_segment_2d(p, a, b);
+            if d <= best.0 {
+                best = (d, Some(l.road));
+            }
+        }
+    }
+    best.1
+}
+
+fn distance_to_segment_2d(p: P2, a: P2, b: P2) -> f32 {
+    let (abx, aby) = (b[0] - a[0], b[1] - a[1]);
+    let len2 = abx * abx + aby * aby;
+    let t = if len2 > 0.0 { (((p[0] - a[0]) * abx + (p[1] - a[1]) * aby) / len2).clamp(0.0, 1.0) } else { 0.0 };
+    let (dx, dy) = (p[0] - (a[0] + abx * t), p[1] - (a[1] + aby * t));
+    (dx * dx + dy * dy).sqrt()
 }

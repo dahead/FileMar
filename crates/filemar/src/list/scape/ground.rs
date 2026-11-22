@@ -1,0 +1,158 @@
+//! The landscape's ground: sky and ground, the grid out to the draw distance and the lines between the platforms,
+//! fogged with the distance in a few bands (one path per band: GPUI's cost is per primitive), the road under the
+//! pointer lit and the chosen road in front of the others. Every line is a quad of two triangles (no stroke
+//! tessellation), clipped to the viewport by the projector.
+
+use super::super::geom::{Rect, v2};
+use super::super::text::Painter;
+use crate::theme::mix;
+use crate::theme::scape::{self as sm, ScapeColors};
+use filemar_core::scape::camera::Camera;
+use filemar_core::scape::math::vec3;
+use filemar_core::scape::project::{P2, Projector};
+use filemar_core::scape::scene::Scene;
+use gpui::{Path, Pixels, Rgba, Window, linear_color_stop, linear_gradient, point, px};
+
+/// One path per fog band, nearest first.
+type Bands = [Option<Path<Pixels>>; sm::FOG_BANDS];
+
+/// The fog band of distance `dist`.
+fn band(dist: f32) -> usize {
+    (sm::fog_amount(dist) * (sm::FOG_BANDS - 1) as f32).round() as usize
+}
+
+/// Paints each band in `color` fogged as far as the band.
+fn paint_bands(window: &mut Window, bands: Bands, color: Rgba, c: &ScapeColors) {
+    for (k, path) in bands.into_iter().enumerate() {
+        paint(window, path, mix(color, c.horizon, k as f32 / (sm::FOG_BANDS - 1) as f32));
+    }
+}
+
+/// The ground, with the sky above the horizon and a haze where they meet.
+pub(super) fn sky_and_ground(pt: &mut Painter, pr: &Projector, camera: &Camera, area: Rect, c: &ScapeColors) {
+    pt.rect(area, 0.0, c.ground);
+    let far = camera.pos + camera.flat_forward() * 10_000.0;
+    let Some(h) = pr.point(far) else { return };
+    let y = h[1].clamp(area.top(), area.bottom());
+    let haze = Rect::from_min_max(v2(area.left(), y), v2(area.right(), (y + area.height() * 0.35).min(area.bottom())));
+    if haze.height() > 0.5 {
+        let g = linear_gradient(180.0, linear_color_stop(c.horizon, 0.0), linear_color_stop(c.ground, 1.0));
+        pt.window.paint_quad(gpui::fill(haze.bounds(), g));
+    }
+    if y > area.top() + 0.5 {
+        let sky = Rect::from_min_max(area.min, v2(area.right(), y));
+        let g = linear_gradient(180.0, linear_color_stop(c.sky_top, 0.0), linear_color_stop(c.horizon, 1.0));
+        pt.window.paint_quad(gpui::fill(sky.bounds(), g));
+    }
+}
+
+/// The grid on the ground out to the draw distance: square rings around the camera, each in the fog color of its
+/// middle and the far ones with fewer lines (chosen by their absolute index, so they do not flicker while walking).
+pub(super) fn grid(window: &mut Window, pr: &Projector, camera: &Camera, c: &ScapeColors) {
+    let s = sm::GRID_SPACING;
+    let (ix, iz) = ((camera.pos.x / s).round() as i32, (camera.pos.z / s).round() as i32);
+    let (cx, cz) = (ix as f32 * s, iz as f32 * s);
+    let h2 = camera.pos.y * camera.pos.y;
+    let mut bands = Bands::default();
+    let mut r0 = 0.0f32;
+    for (r1, stride) in sm::GRID_RINGS {
+        if (r0 * r0 + h2).sqrt() > sm::DRAW_DISTANCE {
+            break;
+        }
+        let mid = (r0 + r1) * 0.5;
+        let path = &mut bands[band((mid * mid + h2).sqrt())];
+        let steps = (r1 / s) as i32;
+        for i in -steps..=steps {
+            let o = i as f32 * s;
+            // The part of the line inside the ring: all of it outside the inner square, else its two ends.
+            let spans = if o.abs() > r0 { [(-r1, r1), (0.0, 0.0)] } else { [(-r1, -r0), (r0, r1)] };
+            for (along_x, index) in [(false, ix + i), (true, iz + i)] {
+                if index.rem_euclid(stride) != 0 {
+                    continue;
+                }
+                for (t0, t1) in spans.into_iter().filter(|(t0, t1)| t0 < t1) {
+                    let (a, b) = if along_x {
+                        (vec3(cx + t0, 0.0, cz + o), vec3(cx + t1, 0.0, cz + o))
+                    } else {
+                        (vec3(cx + o, 0.0, cz + t0), vec3(cx + o, 0.0, cz + t1))
+                    };
+                    if let Some((sa, sb)) = pr.segment(a, b) {
+                        line_quad(path, sa, sb, sm::GRID_WIDTH);
+                    }
+                }
+            }
+        }
+        r0 = r1;
+    }
+    paint_bands(window, bands, c.grid, c);
+}
+
+/// The lines between the platforms, fogged like the blocks and left out beyond the draw distance; the road
+/// `hovered` lit and wider, the road `chosen` whole, widest and in front.
+pub(super) fn links(
+    window: &mut Window,
+    pr: &Projector,
+    scene: &Scene,
+    hovered: Option<u32>,
+    chosen: Option<u32>,
+    c: &ScapeColors,
+) {
+    let eye = pr.eye();
+    let mut bands = Bands::default();
+    let (mut hover, mut road) = (None, None);
+    for l in &scene.links {
+        if Some(l.road) == chosen {
+            if let Some((a, b)) = pr.segment(l.a, l.b) {
+                line_quad(&mut road, a, b, sm::ROAD_WIDTH);
+            }
+            continue;
+        }
+        let near = eye.distance_to_segment(l.a, l.b);
+        if near > sm::DRAW_DISTANCE {
+            continue;
+        }
+        let lit = Some(l.road) == hovered;
+        let width = if lit { sm::ROAD_HOVER_WIDTH } else { sm::LINK_WIDTH };
+        let far = l.a.distance(eye).max(l.b.distance(eye));
+        // A line within one fog band is one piece; a long one is cut so each piece gets its own band.
+        let pieces = if band(near) == band(far) { 1.0 } else { (l.a.distance(l.b) / sm::LINK_PIECE).ceil().max(1.0) };
+        for i in 0..pieces as u32 {
+            let (a, b) = (l.a.lerp(l.b, i as f32 / pieces), l.a.lerp(l.b, (i + 1) as f32 / pieces));
+            let Some((sa, sb)) = pr.segment(a, b) else { continue };
+            let path = if lit { &mut hover } else { &mut bands[band(a.lerp(b, 0.5).distance(eye))] };
+            line_quad(path, sa, sb, width);
+        }
+    }
+    paint_bands(window, bands, c.link, c);
+    paint(window, hover, c.road_hover);
+    paint(window, road, c.road);
+}
+
+fn pp(p: P2) -> gpui::Point<Pixels> {
+    point(px(p[0]), px(p[1]))
+}
+
+/// Adds the line `a`–`b` of `width` pixels to `path` as two triangles (no stroke tessellation), its ends reaching
+/// half the width beyond `a` and `b` so lines meeting at a corner or a junction leave no notch.
+pub(super) fn line_quad(path: &mut Option<Path<Pixels>>, a: P2, b: P2, width: f32) {
+    let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+    let len = (dx * dx + dy * dy).sqrt();
+    if len < 0.01 {
+        return;
+    }
+    let half = width * 0.5;
+    let (ux, uy) = (dx / len * half, dy / len * half);
+    let (nx, ny) = (-uy, ux);
+    let (a, b) = ([a[0] - ux, a[1] - uy], [b[0] + ux, b[1] + uy]);
+    let c = [[a[0] + nx, a[1] + ny], [b[0] + nx, b[1] + ny], [b[0] - nx, b[1] - ny], [a[0] - nx, a[1] - ny]].map(pp);
+    let path = path.get_or_insert_with(|| Path::new(c[0]));
+    let solid = (point(0.0, 1.0), point(0.0, 1.0), point(0.0, 1.0));
+    path.push_triangle((c[0], c[1], c[2]), solid);
+    path.push_triangle((c[0], c[2], c[3]), solid);
+}
+
+pub(super) fn paint(window: &mut Window, path: Option<Path<Pixels>>, color: Rgba) {
+    if let Some(path) = path {
+        window.paint_path(path, color);
+    }
+}

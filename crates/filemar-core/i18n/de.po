@@ -3498,7 +3498,7 @@ msgid "rename.will_renamed"
 msgstr "{} von {} werden umbenannt"
 
 msgid "scape.hint"
-msgstr "Rechte Taste halten + W A S D: gehen  ·  Ziehen: umsehen  ·  Mausrad: vor/zurück  ·  Pos1: Übersicht"
+msgstr "Rechte Taste halten + W A S D: gehen  ·  Ziehen: umsehen  ·  Mausrad: vor/zurück  ·  Pos1: Übersicht  ·  Linie anklicken: ihre Ordner"
 
 msgid "scape.more_not_shown"
 msgid_plural "scape.more_not_shown"

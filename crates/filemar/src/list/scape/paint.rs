@@ -1,23 +1,21 @@
-//! One frame of the landscape: sky and ground, then in GPUI layers the ground grid and links (one path each) and
-//! the platforms, then the files back to front – near ones as one path of triangles per side (no tessellation),
-//! small far ones as two rectangles – and last the labels and the information panel.
+//! One frame of the landscape: sky and ground, then in GPUI layers the ground grid and links ([`super::ground`])
+//! and the platforms, then the files back to front – near ones as one path of triangles per side (no
+//! tessellation), small far ones as two rectangles – and last the labels, the chosen road's names and the
+//! information panel.
 
 use super::super::FileList;
 use super::super::format;
-use super::super::geom::{Rect, v2};
+use super::super::geom::{Rect, V2, v2};
 use super::super::text::{Painter, Size, faded};
+use super::ground::{self, line_quad};
 use crate::theme::mix;
 use crate::theme::scape::{self as sm, ScapeColors};
 use filemar_core::i18n::t;
-use filemar_core::scape::camera::Camera;
-use filemar_core::scape::math::{Vec3, vec3};
+use filemar_core::scape::math::vec3;
 use filemar_core::scape::project::{P2, Poly, Projector, Side, faces};
 use filemar_core::scape::scene::{Look, Owner};
 use filemar_core::scape::view;
-use gpui::{
-    BorderStyle, Bounds, Context, Edges, Hitbox, Path, Pixels, Rgba, Window, linear_color_stop, linear_gradient, point,
-    px,
-};
+use gpui::{BorderStyle, Bounds, Context, Edges, Hitbox, Path, Pixels, Rgba, Window, point, px};
 
 const WHITE: Rgba = Rgba { r: 1.0, g: 1.0, b: 1.0, a: 1.0 };
 /// Labels wider than this are shortened in the middle.
@@ -38,10 +36,12 @@ impl FileList {
         let moving = self.scape_tick(window.modifiers().shift);
         let over = hitbox.is_hovered(window);
         if !over {
-            self.scape.hovered = None;
+            (self.scape.hovered, self.scape.roads.hovered) = (None, None);
         } else if moving {
             // The landscape moves under a resting pointer.
             self.scape.hovered = self.scape_pick(self.pointer.pos);
+            self.scape.roads.hovered =
+                if self.scape.hovered.is_none() { self.scape_pick_road(self.pointer.pos) } else { None };
         }
         let colors = ScapeColors::new(self.palette);
         let pr = self.scape.projector();
@@ -52,26 +52,22 @@ impl FileList {
         let camera = self.scape.camera;
         let mut painter = Painter::new(window, cx);
         painter.clipped(area, |pt| {
-            sky_and_ground(pt, &pr, &camera, area, &colors);
+            ground::sky_and_ground(pt, &pr, &camera, area, &colors);
             // Geometry in layers: inside one, GPUI keeps the painting order without working out overlaps one by one
             // (most of a primitive's cost), but paints all its rectangles before its paths. So the ground's lines and
             // the platforms come first, then the files: small (far) ones as rectangles under the near ones' paths.
             let platforms = visible.partition_point(|v| self.scape.scene.blocks[v.0 as usize].is_platform());
             pt.window.paint_layer(area.bounds(), |window| {
-                grid(window, &pr, &camera, &colors);
-                let mut path = None;
-                for l in &self.scape.scene.links {
-                    if let Some((a, b)) = pr.segment(l[0], l[1]) {
-                        line_quad(&mut path, a, b, 2.0);
-                    }
-                }
-                paint(window, path, colors.link);
+                ground::grid(window, &pr, &camera, &colors);
+                let roads = &self.scape.roads;
+                ground::links(window, &pr, &self.scape.scene, roads.hovered, roads.chosen, &colors);
                 self.paint_blocks(window, &pr, &visible[..platforms], &colors);
             });
             pt.window.paint_layer(area.bounds(), |window| {
                 self.paint_blocks(window, &pr, &visible[platforms..], &colors);
             });
             self.paint_labels(pt, &pr, &visible, &mut labels, &colors);
+            self.paint_road_labels(pt, &pr, &mut labels, &colors);
             self.paint_info(pt, area, &colors);
         });
         (self.scape.visible, self.scape.labels) = (visible, labels);
@@ -146,8 +142,9 @@ impl FileList {
         }
     }
 
-    /// Labels of the nearest platforms and files (and always of the hovered, selected and focused items), far ones
-    /// first so near ones stay readable.
+    /// Labels of the nearest platforms and files (and always of the hovered, selected and focused items and of the
+    /// folder the chosen road starts at), far ones first so near ones stay readable. The chosen road's subfolders
+    /// have their names on the road instead.
     fn paint_labels(
         &self,
         pt: &mut Painter,
@@ -160,8 +157,12 @@ impl FileList {
         let mut files = 0;
         for &(b, dist) in visible.iter().rev() {
             let block = &self.scape.scene.blocks[b as usize];
+            if block.is_platform() && self.scape_on_road(b) {
+                continue;
+            }
             let marked = self.scape.hovered == Some(b)
                 || block.owner == Owner::Root
+                || self.scape_road_parent(b)
                 || matches!(block.owner, Owner::Row(r) if self.sel.is_selected(self.view[r as usize]));
             let near = if block.is_platform() {
                 dist < sm::PLATFORM_LABEL_DISTANCE
@@ -180,13 +181,11 @@ impl FileList {
             let marked = self.scape.hovered == Some(b)
                 || matches!(block.owner, Owner::Row(r) if self.sel.is_selected(self.view[r as usize]));
             let text = if marked { c.accent } else { c.label_text };
-            let (line, _) = pt.name_line(self.scape_name(block.owner), text, LABEL_MAX);
-            let (w, h) = (f32::from(line.width()), pt.line_height(Size::Body));
-            let rect = Rect::from_min_size(v2(anchor[0] - w / 2.0 - PAD, anchor[1] - h), v2(w + 2.0 * PAD, h));
             let alpha =
                 if block.is_platform() { (1.0 - dist / sm::PLATFORM_LABEL_DISTANCE).clamp(0.4, 1.0) } else { 1.0 };
-            pt.rect(rect, 3.0, faded(c.label_bg, alpha));
-            pt.line(&line, rect.left() + PAD, rect.center().y, Size::Body);
+            // The anchor is the label's bottom middle.
+            let center = v2(anchor[0], anchor[1] - pt.line_height(Size::Body) / 2.0);
+            label(pt, self.scape_name(block.owner), center, text, faded(c.label_bg, alpha), None);
         }
     }
 
@@ -292,65 +291,18 @@ fn outline(window: &mut Window, pts: &[P2], width: f32, color: Rgba) {
     for i in 0..pts.len() {
         line_quad(&mut path, pts[i], pts[(i + 1) % pts.len()], width);
     }
-    paint(window, path, color);
+    ground::paint(window, path, color);
 }
 
-/// Adds the line `a`–`b` of `width` pixels to `path` as two triangles (no stroke tessellation).
-fn line_quad(path: &mut Option<Path<Pixels>>, a: P2, b: P2, width: f32) {
-    let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
-    let len = (dx * dx + dy * dy).sqrt();
-    if len < 0.01 {
-        return;
+/// A name on a rounded plate centered at `center` (with a border of `border`), shortened in the middle when it is
+/// too wide.
+pub(super) fn label(pt: &mut Painter, name: &str, center: V2, text: Rgba, bg: Rgba, border: Option<Rgba>) {
+    let (line, _) = pt.name_line(name, text, LABEL_MAX);
+    let (w, h) = (f32::from(line.width()), pt.line_height(Size::Body));
+    let rect = Rect::from_center_size(center, v2(w + 2.0 * PAD, h));
+    pt.rect(rect, 3.0, bg);
+    if let Some(border) = border {
+        pt.stroke(rect, 3.0, 1.0, border);
     }
-    let (nx, ny) = (-dy / len * width * 0.5, dx / len * width * 0.5);
-    let c = [[a[0] + nx, a[1] + ny], [b[0] + nx, b[1] + ny], [b[0] - nx, b[1] - ny], [a[0] - nx, a[1] - ny]].map(pp);
-    let path = path.get_or_insert_with(|| Path::new(c[0]));
-    let solid = (point(0.0, 1.0), point(0.0, 1.0), point(0.0, 1.0));
-    path.push_triangle((c[0], c[1], c[2]), solid);
-    path.push_triangle((c[0], c[2], c[3]), solid);
-}
-
-fn paint(window: &mut Window, path: Option<Path<Pixels>>, color: Rgba) {
-    if let Some(path) = path {
-        window.paint_path(path, color);
-    }
-}
-
-/// The ground, with the sky above the horizon and a haze where they meet.
-fn sky_and_ground(pt: &mut Painter, pr: &Projector, camera: &Camera, area: Rect, c: &ScapeColors) {
-    pt.rect(area, 0.0, c.ground);
-    let far = camera.pos + camera.flat_forward() * 10_000.0;
-    let Some(h) = pr.point(far) else { return };
-    let y = h[1].clamp(area.top(), area.bottom());
-    let haze = Rect::from_min_max(v2(area.left(), y), v2(area.right(), (y + area.height() * 0.35).min(area.bottom())));
-    if haze.height() > 0.5 {
-        let g = linear_gradient(180.0, linear_color_stop(c.horizon, 0.0), linear_color_stop(c.ground, 1.0));
-        pt.window.paint_quad(gpui::fill(haze.bounds(), g));
-    }
-    if y > area.top() + 0.5 {
-        let sky = Rect::from_min_max(area.min, v2(area.right(), y));
-        let g = linear_gradient(180.0, linear_color_stop(c.sky_top, 0.0), linear_color_stop(c.horizon, 1.0));
-        pt.window.paint_quad(gpui::fill(sky.bounds(), g));
-    }
-}
-
-/// Grid lines on the ground around the camera (one path).
-fn grid(window: &mut Window, pr: &Projector, camera: &Camera, c: &ScapeColors) {
-    let snap = |v: f32| (v / sm::GRID_SPACING).round() * sm::GRID_SPACING;
-    let (cx, cz, r) = (snap(camera.pos.x), snap(camera.pos.z), sm::GRID_RADIUS);
-    let steps = (r / sm::GRID_SPACING) as i32;
-    let mut path = None;
-    for i in -steps..=steps {
-        let o = i as f32 * sm::GRID_SPACING;
-        let lines: [(Vec3, Vec3); 2] = [
-            (vec3(cx + o, 0.0, cz - r), vec3(cx + o, 0.0, cz + r)),
-            (vec3(cx - r, 0.0, cz + o), vec3(cx + r, 0.0, cz + o)),
-        ];
-        for (a, b) in lines {
-            if let Some((sa, sb)) = pr.segment(a, b) {
-                line_quad(&mut path, sa, sb, 1.0);
-            }
-        }
-    }
-    paint(window, path, c.grid);
+    pt.line(&line, rect.left() + PAD, rect.center().y, Size::Body);
 }

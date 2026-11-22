@@ -3498,7 +3498,7 @@ msgid "rename.will_renamed"
 msgstr "{} of {} will be renamed"
 
 msgid "scape.hint"
-msgstr "Hold right button + W A S D: walk  ·  Drag: look around  ·  Wheel: forward/back  ·  Home: overview"
+msgstr "Hold right button + W A S D: walk  ·  Drag: look around  ·  Wheel: forward/back  ·  Home: overview  ·  Click a line: its folders"
 
 msgid "scape.more_not_shown"
 msgid_plural "scape.more_not_shown"

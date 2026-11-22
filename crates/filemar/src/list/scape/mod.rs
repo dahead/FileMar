@@ -4,8 +4,10 @@
 //! commands, context menu and drags work as in every view; the camera follows the selection ([`input`] for the
 //! mouse and the walking keys).
 
+mod ground;
 mod input;
 mod paint;
+mod road;
 mod scan;
 
 use super::FileList;
@@ -46,6 +48,8 @@ pub(super) struct Scape {
     labels: Vec<(u32, f32)>,
     /// Block under the pointer.
     hovered: Option<u32>,
+    /// The chosen road and the one under the pointer.
+    roads: road::RoadState,
     /// The view's area in the last paint (window coordinates).
     area: Rect,
     input: input::InputState,
@@ -114,6 +118,7 @@ impl FileList {
         let new_folder = self.scape.placed_for != self.folder;
         if new_folder {
             self.scape.placed_for = self.folder.clone();
+            self.scape.roads = road::RoadState::default();
             self.scape_forget_scan();
         }
         self.scape_scan();
@@ -123,6 +128,7 @@ impl FileList {
             let shown = Shown { view: &self.view, listing: &self.listing };
             self.scape.scene = Scene::build(&shown, self.scape.tree.as_deref());
             self.scape.hovered = None;
+            self.scape_roads_rebuilt();
             if !self.scape.moved {
                 self.scape.camera = view::overview(&self.scape.scene);
             }

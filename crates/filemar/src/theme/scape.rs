@@ -20,9 +20,21 @@ pub const DETAIL_PIXELS: f32 = 14.0;
 pub const PLATFORM_LABEL_DISTANCE: f32 = 90.0;
 pub const FILE_LABEL_DISTANCE: f32 = 18.0;
 pub const MAX_FILE_LABELS: usize = 60;
-/// Ground grid: line spacing and how far around the camera it is drawn.
+/// Ground grid: line spacing, and the rings around the camera (outer distance on the ground, every how many lines
+/// are drawn there) out to the draw distance, each one path in its own fog color.
 pub const GRID_SPACING: f32 = 4.0;
-pub const GRID_RADIUS: f32 = 80.0;
+pub const GRID_RINGS: [(f32, i32); 5] = [(40.0, 1), (80.0, 1), (130.0, 1), (190.0, 2), (DRAW_DISTANCE, 4)];
+/// Lines on the ground are fogged in this many steps (one path each); a line is cut into pieces of at most this
+/// length for that.
+pub const FOG_BANDS: usize = 6;
+pub const LINK_PIECE: f32 = 12.0;
+/// Line widths (pixels): the grid, the links, the road under the pointer and the chosen road.
+pub const GRID_WIDTH: f32 = 1.0;
+pub const LINK_WIDTH: f32 = 2.0;
+pub const ROAD_HOVER_WIDTH: f32 = 3.0;
+pub const ROAD_WIDTH: f32 = 4.0;
+/// How close (pixels) the pointer must be to a line to pick its road.
+pub const ROAD_PICK_PIXELS: f32 = 6.0;
 /// Walking speed (units per second), the factor with Shift, and the turn per pixel of mouse movement (radians).
 pub const WALK_SPEED: f32 = 12.0;
 pub const SPRINT_FACTOR: f32 = 3.5;
@@ -43,6 +55,9 @@ pub struct ScapeColors {
     pub ground: Rgba,
     pub grid: Rgba,
     pub link: Rgba,
+    /// The road under the pointer and the chosen road.
+    pub road_hover: Rgba,
+    pub road: Rgba,
     pub platform: Rgba,
     /// A folder whose contents were not read.
     pub platform_unread: Rgba,
@@ -64,6 +79,8 @@ impl ScapeColors {
             ground,
             grid: mix(ground, p.accent, 0.28),
             link: mix(p.accent, far, 0.15),
+            road_hover: mix(p.accent, far, 0.35),
+            road: mix(p.accent, far, 0.6),
             platform: mix(mix(p.layer, far, 0.22), p.accent, 0.12),
             platform_unread: mix(mix(p.layer, far, 0.15), Rgba { r: 0.85, g: 0.55, b: 0.2, a: 1.0 }, 0.35),
             label_bg: Rgba { a: 0.72, ..mix(p.content, deep, 0.4) },
@@ -115,6 +132,10 @@ pub fn shade(c: Rgba, light: f32) -> Rgba {
 
 /// `c` faded towards `horizon` with the distance `dist`.
 pub fn fog(c: Rgba, horizon: Rgba, dist: f32) -> Rgba {
-    let t = ((dist - FOG_START) / (DRAW_DISTANCE - FOG_START)).clamp(0.0, 1.0);
-    mix(c, horizon, t)
+    mix(c, horizon, fog_amount(dist))
+}
+
+/// How far (0…1) the fog has faded things at distance `dist`.
+pub fn fog_amount(dist: f32) -> f32 {
+    ((dist - FOG_START) / (DRAW_DISTANCE - FOG_START)).clamp(0.0, 1.0)
 }

@@ -1,7 +1,8 @@
 //! Mouse and keys of the landscape: a press on an item selects it (Ctrl toggles, Shift extends) and dragging it
 //! drags the selection out, a double click opens it; dragging anywhere else turns the view; holding the right
 //! button turns the view and lets W/A/S/D (Q/E down and up, Shift faster) walk, a right click without moving opens
-//! the context menu; the wheel moves forward and back; Home flies to the overview. Other keys are the list's.
+//! the context menu; the wheel moves forward and back; Home flies to the overview. A click on a line chooses its
+//! road, Esc or a click on empty ground lets it go. Other keys are the list's.
 
 use super::super::geom::V2;
 use super::super::{FileList, ListEvent};
@@ -75,11 +76,16 @@ impl InputState {
 
 impl FileList {
     /// A key went down in the landscape; returns whether it was taken (walking keys while the right button is held,
-    /// Home).
+    /// Home, Esc while a road is chosen).
     pub(in crate::list) fn scape_key_down(&mut self, ks: &Keystroke, cx: &mut Context<Self>) -> bool {
         let m = ks.modifiers;
-        if ks.key == "home" && !(m.control || m.platform || m.alt || m.shift) {
+        let plain = !(m.control || m.platform || m.alt || m.shift);
+        if ks.key == "home" && plain {
             self.scape_overview(cx);
+            return true;
+        }
+        if ks.key == "escape" && plain && self.scape.roads.chosen.is_some() {
+            self.scape_choose_road(None, cx);
             return true;
         }
         let walking = self.scape.input.press.is_some_and(|p| p.button == MouseButton::Right);
@@ -187,8 +193,10 @@ impl FileList {
             s.input.keys = KeysHeld::default();
         }
         let hovered = if over { self.scape_pick(p) } else { None };
-        if hovered != self.scape.hovered {
-            self.scape.hovered = hovered;
+        // A line lies on the ground: any block under the pointer stands in front of it.
+        let road = if over && hovered.is_none() { self.scape_pick_road(p) } else { None };
+        if (hovered, road) != (self.scape.hovered, self.scape.roads.hovered) {
+            (self.scape.hovered, self.scape.roads.hovered) = (hovered, road);
             cx.notify();
         }
     }
@@ -211,7 +219,16 @@ impl FileList {
                         self.sel.select_only(item);
                     }
                 }
-                Some(Owner::Root) | None if !press.command => self.sel.clear(),
+                None if !press.command => {
+                    let road = self.scape_pick_road(p);
+                    if road.is_none() {
+                        self.sel.clear();
+                    }
+                    if road.is_some() || self.scape.roads.chosen.is_some() {
+                        self.scape_choose_road(road, cx);
+                    }
+                }
+                Some(Owner::Root) if !press.command => self.sel.clear(),
                 _ => {}
             },
             MouseButton::Right => {
