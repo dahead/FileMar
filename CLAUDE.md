@@ -14,7 +14,8 @@ copy. Every feature works on both systems.
 - Remote `ssh://git@codeberg.org/dahead/FileMar.git` (Codeberg). filemar is developed on Windows and Linux; each
   system pulls the other's changes from there.
 - Repo-local commit identity `user.email = dahead@mailbox.org`, unsigned (`commit.gpgsign=false`, repo-local).
-- Commit every change and push to `origin` right after each commit.
+- Commit every change and push to both `origin` and `forgejo` (a local backup on the user's Forgejo, where maynard
+  lives too) right after each commit.
 - Line endings are LF (`.gitattributes`), so the scripts work on Linux.
 
 ## Commands
