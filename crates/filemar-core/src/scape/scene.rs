@@ -19,13 +19,13 @@ const MAX_PLATFORM_HEIGHT: f32 = 2.0;
 const PLATFORM_HEIGHT_PER_DIGIT: f32 = 0.17;
 /// Age (days) at which the patina is complete.
 const PATINA_FULL_DAYS: f32 = 1825.0;
-const CELL: f32 = 1.6;
-const BLOCK: f32 = 1.0;
-const MARGIN: f32 = 0.8;
-const MIN_PLATFORM: f32 = 3.0;
-const SIBLING_GAP: f32 = 3.0;
-const LEVEL_GAP: f32 = 10.0;
-const LINK_Y: f32 = 0.05;
+pub(super) const CELL: f32 = 1.6;
+pub(super) const BLOCK: f32 = 1.0;
+pub(super) const MARGIN: f32 = 0.8;
+pub(super) const MIN_PLATFORM: f32 = 3.0;
+pub(super) const SIBLING_GAP: f32 = 3.0;
+pub(super) const LEVEL_GAP: f32 = 10.0;
+pub(super) const LINK_Y: f32 = 0.05;
 /// Space between a folder's rows of subfolders and the spine left of them that joins the rows' lanes.
 const SPINE_GAP: f32 = 1.5;
 /// Files of the shown folder placed at most (a 64 × 64 field); the rest is counted as not shown.
@@ -42,6 +42,8 @@ pub enum Owner {
     Row(u32),
     /// A node of the subfolder scan.
     Node(u32),
+    /// An entry of the hinterland behind the shown folder (`behind::Hinterland`): 0 is the parent folder.
+    Behind(u32),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -141,8 +143,10 @@ pub struct Link {
 pub struct Road {
     /// The folder's platform block.
     pub parent: u32,
-    links: (u32, u32),
-    members: (u32, u32),
+    pub(super) links: (u32, u32),
+    pub(super) members: (u32, u32),
+    /// Where the spine joining several rows' lanes runs (x; NaN: one row, no spine).
+    pub(super) spine: f32,
 }
 
 /// A subfolder along a road: its platform block and where its name stands on the road (on its stub).
@@ -352,7 +356,8 @@ impl Scene {
         self.links.extend(lines.into_iter().map(|[a, b]| Link { a, b, road }));
         let member_range = (self.members.len() as u32, (self.members.len() + members.len()) as u32);
         self.members.extend(members);
-        self.roads.push(Road { parent: first, links, members: member_range });
+        let spine = spine.unwrap_or(f32::NAN);
+        self.roads.push(Road { parent: first, links, members: member_range, spine });
     }
 }
 
@@ -425,6 +430,7 @@ impl<E: RootEntries + ?Sized> Ctx<'_, E> {
                     None => Facts { size: None, exact: false, modified },
                 }
             }
+            Owner::Behind(_) => Facts::default(),
         }
     }
 

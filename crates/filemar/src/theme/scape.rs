@@ -5,6 +5,7 @@ use super::Palette;
 use super::mix;
 use filemar_core::scape::class::FileClass;
 use filemar_core::scape::project::Side;
+use filemar_core::scape::sky::Daylight;
 use gpui::Rgba;
 
 /// Blocks farther away than this (world units) are not drawn; the fog reaches the horizon color there.
@@ -57,6 +58,29 @@ pub const MAX_BEAMS: usize = 3000;
 /// How much of its color an item loses with a full patina, and how much dust it takes on.
 const PATINA_GRAY: f32 = 0.75;
 const PATINA_DUST: f32 = 0.3;
+/// How far the hinterland (the parent folder and the siblings) fades towards the horizon.
+pub const HINTERLAND_FADE: f32 = 0.45;
+/// The lit trail: its line width (pixels) and its glow around it (a factor of the width).
+pub const TRAIL_WIDTH: f32 = 2.5;
+pub const TRAIL_GLOW: f32 = 3.0;
+/// Folder steps the trail of a tab remembers at most.
+pub const TRAIL_MAX: usize = 256;
+/// Contact shadows: how far a block's shadow reaches beyond it on each side, and how far it falls back and left
+/// (world units; the light comes from above front right).
+pub const SHADOW_SPREAD: f32 = 0.08;
+pub const SHADOW_FALL: f32 = 0.22;
+/// Stars in the whole sky.
+pub const STARS: u32 = 480;
+/// The watcher's changes: how long a new block grows, a deleted one sinks and a moved one glides into its folder
+/// (seconds), how many of one batch move at most, and how long a drop names the folder a move went to.
+pub const LIVE_GROW: f32 = 0.5;
+pub const LIVE_SINK: f32 = 0.55;
+pub const LIVE_GLIDE: f32 = 1.1;
+pub const LIVE_MAX: usize = 48;
+pub const LIVE_DROP_HINT: f64 = 5.0;
+/// Size of a gliding block (a factor of a file block) and how high it floats over the road.
+pub const GLIDE_SIZE: f32 = 0.6;
+pub const GLIDE_LIFT: f32 = 0.6;
 /// Pointer movement (pixels) after which a press turns the view (or drags the items) instead of clicking.
 pub const DRAG_THRESHOLD: f32 = 4.0;
 /// Width of the rename field over a label.
@@ -84,18 +108,46 @@ pub struct ScapeColors {
     pub beam: Rgba,
     pub beam_upper: Rgba,
     pub beam_glow: Rgba,
+    /// The lit trail and its glow.
+    pub trail: Rgba,
+    pub trail_glow: Rgba,
+    /// Contact shadows on the platforms.
+    pub shadow: Rgba,
+    /// Stars, and how bright they are as a whole (0: none, by day).
+    pub star: Rgba,
+    pub stars: f32,
     dark: bool,
 }
 
 impl ScapeColors {
-    pub fn new(p: &Palette) -> ScapeColors {
+    /// The colors of palette `p` in the light of `day`: the dark theme is always a starry night (with a warm
+    /// horizon at dawn and dusk), the light theme follows the clock from day to twilight to a night with faint
+    /// stars. The horizon is also the fog's color, so everything far takes on the light of the hour.
+    pub fn new(p: &Palette, day: Daylight) -> ScapeColors {
         let black = Rgba { r: 0.0, g: 0.0, b: 0.0, a: 1.0 };
         let white = Rgba { r: 1.0, g: 1.0, b: 1.0, a: 1.0 };
         let (deep, far) = if p.dark { (black, white) } else { (white, black) };
         let ground = mix(p.content, deep, 0.25);
+        let (mut sky_top, mut horizon) = (mix(p.window, deep, 0.35), mix(p.content, p.accent, 0.18));
+        let glow = Rgba { r: 1.0, g: 0.62, b: 0.38, a: 1.0 };
+        let stars = if p.dark {
+            sky_top = mix(sky_top, Rgba { r: 0.02, g: 0.03, b: 0.08, a: 1.0 }, 0.5 * day.night);
+            horizon = mix(horizon, glow, 0.14 * day.twilight);
+            1.0 - 0.5 * day.twilight * (1.0 - day.night)
+        } else {
+            let night_top = Rgba { r: 0.17, g: 0.21, b: 0.36, a: 1.0 };
+            let night_horizon = Rgba { r: 0.5, g: 0.55, b: 0.68, a: 1.0 };
+            sky_top = mix(
+                mix(sky_top, night_top, 0.6 * day.night),
+                Rgba { r: 0.55, g: 0.45, b: 0.62, a: 1.0 },
+                0.3 * day.twilight,
+            );
+            horizon = mix(mix(horizon, night_horizon, 0.3 * day.night), glow, 0.3 * day.twilight);
+            0.7 * day.night
+        };
         ScapeColors {
-            sky_top: mix(p.window, deep, 0.35),
-            horizon: mix(p.content, p.accent, 0.18),
+            sky_top,
+            horizon,
             ground,
             grid: mix(ground, p.accent, 0.28),
             link: mix(p.accent, far, 0.15),
@@ -114,6 +166,11 @@ impl ScapeColors {
             beam: mix(p.accent, white, 0.55),
             beam_upper: Rgba { a: 0.45, ..mix(p.accent, white, 0.4) },
             beam_glow: Rgba { a: 0.16, ..mix(p.accent, white, 0.3) },
+            trail: Rgba { a: 0.85, ..mix(p.accent, Rgba { r: 1.0, g: 0.85, b: 0.55, a: 1.0 }, 0.55) },
+            trail_glow: Rgba { a: 0.14, ..mix(p.accent, Rgba { r: 1.0, g: 0.85, b: 0.55, a: 1.0 }, 0.4) },
+            shadow: Rgba { a: if p.dark { 0.38 } else { 0.22 }, ..black },
+            star: if p.dark { Rgba { r: 0.92, g: 0.94, b: 1.0, a: 1.0 } } else { white },
+            stars,
             dark: p.dark,
         }
     }

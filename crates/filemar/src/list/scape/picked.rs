@@ -2,7 +2,7 @@
 //! from the list's own selection, which a pick replaces. Open, Open in new tab, Open file location, Copy path and
 //! Copy name work on the picked items from their context menu, the menu bar, the palette and the shortcuts. A drag
 //! of files onto any platform, a scanned subfolder's too, drops them into its folder (onto a file: into the folder
-//! it stands in), and that platform rises while the drag hovers over it.
+//! it stands in), and that platform rises while the drag hovers over it. The hinterland's platforms take drops too.
 
 use super::super::geom::V2;
 use super::super::{FileList, ListEvent};
@@ -100,12 +100,14 @@ impl FileList {
                 self.item_path(item as usize)
             }
             Owner::Node(n) => self.scape.tree.as_deref()?.path(&self.folder, n),
+            Owner::Behind(i) => self.scape_behind_drop(i)?,
         };
         if dragged.iter().any(|d| path.starts_with(d)) {
             self.drop_row = None;
             return None;
         }
         self.scape.drop_block = Some(platform);
+        self.scape_note_drop(Some(platform));
         Some(path)
     }
 }

@@ -38,6 +38,8 @@ pub(super) enum Async {
     FolderSize(super::folder_sizes::FolderSize),
     /// The landscape's subfolder scan (load generation, tree).
     Scape(u64, std::sync::Arc<filemar_core::scape::scan::Tree>),
+    /// The landscape's parent folder (load generation, hinterland).
+    ScapeBehind(u64, std::sync::Arc<filemar_core::scape::behind::Hinterland>),
     /// The timeline's folder scan (load generation, tree, the folder items of its top nodes).
     Timeline(u64, std::sync::Arc<filemar_core::scape::scan::Tree>, Vec<std::ffi::OsString>),
     /// Tags read for items.
@@ -129,6 +131,7 @@ impl FileList {
             Async::FolderSize(size) => self.set_folder_size(size),
             Async::Media(key, read) => self.set_media(key, read),
             Async::Scape(generation, tree) => self.set_scape_tree(generation, tree),
+            Async::ScapeBehind(generation, behind) => self.set_scape_behind(generation, behind),
             Async::Timeline(generation, tree, names) => self.set_timeline_folders(generation, tree, names),
             Async::Tags(read) => self.receive_tags(read, cx),
             Async::Checksum(run, i, value) => self.set_checksum(run, i, value),

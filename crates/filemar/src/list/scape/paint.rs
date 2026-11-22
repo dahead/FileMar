@@ -1,13 +1,15 @@
-//! One frame of the landscape: sky and ground, then in GPUI layers the ground grid and links ([`super::ground`])
-//! and the platforms, then the files back to front – near ones as one path of triangles per side (no
-//! tessellation), small far ones as two rectangles, each aged by its patina – then the search beams, and last the
-//! labels, the chosen road's names and the information panel.
+//! One frame of the landscape: sky (lit by the clock, with stars) and ground, then in GPUI layers the ground grid,
+//! links and lit trail ([`super::ground`]) and the platforms with the contact shadows of their near blocks, then
+//! the files back to front – near ones as one path of triangles per side (no tessellation), small far ones as two
+//! rectangles, each aged by its patina, the hinterland faded, the watcher's sinking and gliding blocks among them –
+//! then the search beams, and last the labels, the chosen road's names and the information panel.
 
 use super::super::FileList;
 use super::super::format;
 use super::super::geom::{Rect, V2, v2};
 use super::super::text::{Painter, Size, faded};
 use super::ground::{self, line_quad};
+use super::live::LIVE_BASE;
 use crate::theme::mix;
 use crate::theme::scape::{self as sm, ScapeColors};
 use filemar_core::i18n::t;
@@ -34,6 +36,9 @@ impl FileList {
         (self.scape.area, self.body, self.origin) = (area, area, area.min);
         self.scape_sync(cx);
         let moving = self.scape_tick(window.modifiers().shift);
+        let now = crate::anim::now();
+        self.scape.live.on = !crate::anim::transitions_off(&crate::shared::Shared::get(cx).settings);
+        let changing = self.scape.live.moving(now);
         let over = hitbox.is_hovered(window);
         if !over {
             (self.scape.hovered, self.scape.roads.hovered) = (None, None);
@@ -43,7 +48,7 @@ impl FileList {
             self.scape.roads.hovered =
                 if self.scape.hovered.is_none() { self.scape_pick_road(self.pointer.pos) } else { None };
         }
-        let colors = ScapeColors::new(self.palette);
+        let colors = ScapeColors::new(self.palette, self.scape.daylight());
         let pr = self.scape.projector();
         let budget = if crate::anim::software_rendering() { sm::BLOCK_BUDGET_SOFTWARE } else { sm::BLOCK_BUDGET };
         let mut visible = std::mem::take(&mut self.scape.visible);
@@ -57,10 +62,14 @@ impl FileList {
             // (most of a primitive's cost), but paints all its rectangles before its paths. So the ground's lines and
             // the platforms come first, then the files: small (far) ones as rectangles under the near ones' paths.
             let platforms = visible.partition_point(|v| self.scape.scene.blocks[v.0 as usize].is_platform());
+            if changing {
+                self.scape_live_entries(&mut visible, platforms, camera.pos, now);
+            }
             pt.window.paint_layer(area.bounds(), |window| {
                 ground::grid(window, &pr, &camera, &colors);
                 let roads = &self.scape.roads;
-                ground::links(window, &pr, &self.scape.scene, roads.hovered, roads.chosen, &colors);
+                let trail = &self.scape.trail.lines;
+                ground::links(window, &pr, &self.scape.scene, (roads.hovered, roads.chosen), trail, &colors);
                 self.paint_blocks(window, &pr, &visible[..platforms], &colors);
             });
             pt.window.paint_layer(area.bounds(), |window| {
@@ -72,7 +81,7 @@ impl FileList {
             self.paint_info(pt, area, &colors);
         });
         (self.scape.visible, self.scape.labels) = (visible, labels);
-        if moving {
+        if moving || changing {
             crate::anim::request_frame(window, cx);
         }
         super::input::listen(cx.entity().downgrade(), hitbox, window);
@@ -82,7 +91,12 @@ impl FileList {
         let eye = pr.eye();
         let mut poly = Poly::default();
         let focus = if self.keyboard_focus { self.sel.cursor } else { None };
+        let now = crate::anim::now();
         for &(b, dist) in visible {
+            if b >= LIVE_BASE {
+                self.paint_live_block(window, pr, b - LIVE_BASE, dist, c, now, &mut poly);
+                continue;
+            }
             let block = &self.scape.scene.blocks[b as usize];
             let (selected, focused, faded_out) = match block.owner {
                 Owner::Row(row) => {
@@ -91,7 +105,7 @@ impl FileList {
                     (self.sel.is_selected(item), focus == Some(item), self.fade(item, it) < 1.0)
                 }
                 Owner::Node(n) => (self.scape.picked.contains(&n), false, false),
-                Owner::Root => (false, false, false),
+                Owner::Root | Owner::Behind(_) => (false, false, false),
             };
             let base = match block.look {
                 Look::Platform { read: true } => c.platform,
@@ -99,8 +113,15 @@ impl FileList {
                 Look::File(class) => c.file(class),
             };
             let mut base = sm::patina(base, block.patina, c.dust);
-            // The platform a drag hovers over rises towards the pointer.
+            if matches!(block.owner, Owner::Behind(_)) {
+                base = mix(base, c.horizon, sm::HINTERLAND_FADE);
+            }
+            // The platform a drag hovers over rises towards the pointer; a new block grows out of its platform.
             let mut aabb = block.aabb;
+            let grown = self.scape.live.grown(b, now);
+            if grown < 1.0 {
+                aabb.max.y = aabb.min.y + (aabb.max.y - aabb.min.y) * grown.max(0.02);
+            }
             if self.scape.drop_block == Some(b) {
                 aabb.max.y += sm::DROP_RISE;
                 base = mix(base, c.accent, 0.5);
@@ -148,7 +169,36 @@ impl FileList {
                     outline(window, poly.points(), if focused { 2.0 } else { 1.0 }, c.accent);
                 }
             });
+            if block.is_platform() {
+                self.paint_shadows(window, pr, b, aabb.max.y, c);
+            }
         }
+    }
+
+    /// A sinking or gliding block (live entry `k`), fogged like the others; a sinking one fades as it goes.
+    #[allow(clippy::too_many_arguments)]
+    fn paint_live_block(
+        &self,
+        window: &mut Window,
+        pr: &Projector,
+        k: u32,
+        dist: f32,
+        c: &ScapeColors,
+        now: f64,
+        poly: &mut Poly,
+    ) {
+        let Some((aabb, look, patina, fade)) = self.scape_live_block(k, now) else { return };
+        let base = match look {
+            Look::Platform { read: true } => c.platform,
+            Look::Platform { read: false } => c.platform_unread,
+            Look::File(class) => c.file(class),
+        };
+        let base = mix(sm::patina(base, patina, c.dust), c.horizon, fade * 0.8);
+        faces(&aabb, pr.eye(), |quad, side| {
+            if pr.polygon(&quad, poly) {
+                fill(window, poly.points(), sm::fog(sm::shade(base, sm::side_light(side)), c.horizon, dist));
+            }
+        });
     }
 
     /// Labels of the nearest platforms and files (and always of the hovered, selected and focused items and of the
@@ -165,12 +215,15 @@ impl FileList {
         labels.clear();
         let mut files = 0;
         for &(b, dist) in visible.iter().rev() {
+            if b >= LIVE_BASE {
+                continue;
+            }
             let block = &self.scape.scene.blocks[b as usize];
             if block.is_platform() && self.scape_on_road(b) {
                 continue;
             }
             let marked = self.scape.hovered == Some(b)
-                || block.owner == Owner::Root
+                || matches!(block.owner, Owner::Root | Owner::Behind(0))
                 || self.scape_road_parent(b)
                 || self.scape_is_selected(block.owner);
             let near = if block.is_platform() {
@@ -243,7 +296,7 @@ impl FileList {
         match owner {
             Owner::Row(r) => self.sel.is_selected(self.view[r as usize]),
             Owner::Node(n) => self.scape.picked.contains(&n),
-            Owner::Root => false,
+            Owner::Root | Owner::Behind(_) => false,
         }
     }
 
@@ -287,6 +340,7 @@ impl FileList {
                 let path = tree.path(&self.folder, n);
                 out[3] = path.to_string_lossy().into_owned();
             }
+            Owner::Behind(i) => self.scape_describe_behind(i, out),
         }
         if more > 0 {
             out[2] = filemar_core::tn!("scape.more_not_shown", more as usize, more);

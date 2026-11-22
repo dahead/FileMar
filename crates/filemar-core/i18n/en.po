@@ -528,6 +528,9 @@ msgstr "Keep the shortest path"
 msgid "cmd.landscape"
 msgstr "3D landscape"
 
+msgid "cmd.landscape_birds_eye"
+msgstr "Bird's-eye view"
+
 msgid "cmd.large_icons"
 msgstr "Large icons"
 
@@ -3507,6 +3510,9 @@ msgstr[1] "{} more entries not shown"
 
 msgid "scape.not_read"
 msgstr "Not read – double-click to open"
+
+msgid "scape.parent_folder"
+msgstr "Parent folder"
 
 msgid "scape.size_at_least"
 msgstr "at least {} in all"

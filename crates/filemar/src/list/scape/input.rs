@@ -142,6 +142,7 @@ impl FileList {
                         self.scape_pick_node(node, false);
                         self.scape_open_picked(false, cx);
                     }
+                    Some(Owner::Behind(i)) => self.scape_open_behind(i, cx),
                     _ => {}
                 }
                 return cx.notify();
@@ -168,11 +169,15 @@ impl FileList {
                 }
             }
             MouseButton::Middle => {
-                if let Some(Owner::Row(row)) = owner {
-                    let item = self.view[row as usize] as usize;
-                    if self.listing.item(item).is_dir() {
-                        cx.emit(ListEvent::OpenInNewTab(self.item_path(item)));
+                match owner {
+                    Some(Owner::Row(row)) => {
+                        let item = self.view[row as usize] as usize;
+                        if self.listing.item(item).is_dir() {
+                            cx.emit(ListEvent::OpenInNewTab(self.item_path(item)));
+                        }
                     }
+                    Some(Owner::Behind(i)) => self.scape_behind_new_tab(i, cx),
+                    _ => {}
                 }
                 return;
             }
@@ -193,8 +198,7 @@ impl FileList {
                 // A press on an item drags the items (GPUI's drag); everywhere else it turns the view.
                 let dragging_items = press.button == MouseButton::Left && matches!(press.owner, Some(Owner::Row(_)));
                 if press.moved >= sm::DRAG_THRESHOLD && !dragging_items {
-                    s.flight = None;
-                    s.moved = true;
+                    s.user_moved();
                     s.camera.turn(d.x * sm::LOOK_PER_PIXEL, -d.y * sm::LOOK_PER_PIXEL);
                     cx.notify();
                 }
@@ -241,7 +245,7 @@ impl FileList {
                         self.scape_choose_road(road, cx);
                     }
                 }
-                Some(Owner::Root) if !press.command => {
+                Some(Owner::Root | Owner::Behind(_)) if !press.command => {
                     self.sel.clear();
                     self.scape.picked.clear();
                 }

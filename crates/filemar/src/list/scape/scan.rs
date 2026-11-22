@@ -1,10 +1,12 @@
 //! The landscape's subfolder scan on a worker (core `scape::scan`): started once the shown folder is read
-//! (again after a refresh), cancelled when the list moves on; the result replaces the scene's subfolder contents.
-//! Search results, archives and virtual folders are not scanned.
+//! (again after a refresh, and after an operation changed a folder below it), cancelled when the list moves on;
+//! the result replaces the scene's subfolder contents. The same worker first reads the parent folder for the
+//! hinterland (core `scape::behind`). Search results, archives and virtual folders are not scanned.
 
 use super::super::FileList;
 use super::super::receive::Async;
 use filemar_core::control::Control;
+use filemar_core::scape::behind::{self, Hinterland};
 use filemar_core::scape::scan::{Limits, Tree, scan};
 use filemar_core::scape::scene::MAX_ROOT_DIRS;
 use std::sync::Arc;
@@ -14,6 +16,8 @@ use std::sync::Arc;
 pub(in crate::list) struct ScanState {
     generation: Option<u64>,
     job: Option<Control>,
+    /// The next scan is only for the subfolders (after an operation): the parent folder stays as read.
+    keep_behind: bool,
 }
 
 impl FileList {
@@ -37,7 +41,9 @@ impl FileList {
             .take(MAX_ROOT_DIRS)
             .map(|&i| self.listing.os_name(i as usize).to_owned())
             .collect();
-        if tops.is_empty() {
+        // A rescan after an operation keeps the hinterland.
+        let parent = !std::mem::take(&mut self.scape.scan.keep_behind) && self.folder.parent().is_some();
+        if tops.is_empty() && !parent {
             return;
         }
         let control = Control::new();
@@ -45,10 +51,24 @@ impl FileList {
         let limits = Limits { show_hidden: self.show_hidden, ..Limits::default() };
         let (send, reader, root) = (self.sender(), self.platform.dir_reader(), self.folder.clone());
         let _ = std::thread::Builder::new().name("scape-scan".into()).spawn(move || {
-            if let Ok(tree) = scan(&root, &tops, reader.as_ref(), limits, &control) {
+            if parent && let Ok(Some(h)) = behind::read(&root, reader.as_ref(), limits.show_hidden, &control) {
+                send(Async::ScapeBehind(generation, Arc::new(h)));
+            }
+            if !tops.is_empty()
+                && let Ok(tree) = scan(&root, &tops, reader.as_ref(), limits, &control)
+            {
                 send(Async::Scape(generation, Arc::new(tree)));
             }
         });
+    }
+
+    /// The parent folder arrived from the worker; one for an older load is dropped.
+    pub(in crate::list) fn set_scape_behind(&mut self, generation: u64, behind: Arc<Hinterland>) {
+        if generation != self.load_generation {
+            return;
+        }
+        self.scape.behind = Some(behind);
+        self.scape.tree_version += 1;
     }
 
     /// A scan arrived from the worker; one for an older load is dropped.
@@ -57,6 +77,7 @@ impl FileList {
             return;
         }
         self.scape.scan.job = None;
+        self.scape_live_tree(&tree);
         self.scape.tree = Some(tree);
         self.scape.tree_version += 1;
         self.scape.picked.clear();
@@ -66,13 +87,19 @@ impl FileList {
         }
     }
 
+    /// Scans the subfolders again at the next frame (an operation changed a folder below the shown one).
+    pub(super) fn scape_rescan(&mut self) {
+        self.scape.scan.generation = None;
+        self.scape.scan.keep_behind = true;
+    }
+
     /// The list shows another folder: the old scan stops and its contents go.
     pub(super) fn scape_forget_scan(&mut self) {
         if let Some(job) = self.scape.scan.job.take() {
             job.cancel();
         }
-        self.scape.scan.generation = None;
-        if self.scape.tree.take().is_some() {
+        (self.scape.scan.generation, self.scape.scan.keep_behind) = (None, false);
+        if self.scape.tree.take().is_some() | self.scape.behind.take().is_some() {
             self.scape.tree_version += 1;
         }
         self.scape.picked.clear();

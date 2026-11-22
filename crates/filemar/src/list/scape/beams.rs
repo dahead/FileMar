@@ -79,6 +79,12 @@ impl FileList {
                     beams.lower.extend(t.name(n).chars().flat_map(char::to_lowercase));
                     matches(&beams.lower)
                 }),
+                Owner::Behind(0) => false,
+                Owner::Behind(i) => {
+                    beams.lower.clear();
+                    beams.lower.extend(self.scape_behind_name(i).chars().flat_map(char::to_lowercase));
+                    matches(&beams.lower)
+                }
             };
             if hit {
                 beams.blocks.push(b as u32);

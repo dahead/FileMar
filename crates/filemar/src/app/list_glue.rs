@@ -211,6 +211,7 @@ impl Root {
             Cmd::OpenFileLocation => l.can_open_location(),
             Cmd::OpenLinkTarget => l.selected_link(),
             Cmd::TimelineVertical => l.mode() == filemar_core::settings::ViewMode::Timeline,
+            Cmd::LandscapeBirdsEye => l.mode() == filemar_core::settings::ViewMode::Landscape,
             // Saving again only when the list shows another look than the saved one.
             Cmd::SaveFolderView => matches!(l.folder_view_state(), FolderViewState::Unsaved | FolderViewState::Changed),
             Cmd::ForgetFolderView => matches!(l.folder_view_state(), FolderViewState::Saved | FolderViewState::Changed),
@@ -229,6 +230,7 @@ impl Root {
             Cmd::HiddenItems => Some(s.show_hidden),
             Cmd::ShowThumbnails => Some(s.show_thumbnails),
             Cmd::TimelineVertical => Some(s.timeline_vertical),
+            Cmd::LandscapeBirdsEye => self.active_list().map(|l| l.read(cx).in_birds_eye()),
             Cmd::SortBy(key) => Some(self.active_sort(cx).key == key),
             Cmd::SortDescending(descending) => Some(self.active_sort(cx).descending == descending),
             Cmd::View(mode) => self.active_list().map(|l| l.read(cx).mode() == mode),
@@ -275,6 +277,7 @@ fn list_command(l: &mut FileList, cmd: Cmd, cx: &mut Context<FileList>) {
         Cmd::CalculateFolderSizes => l.calculate_folder_sizes(),
         Cmd::View(mode) => l.set_mode(mode, cx),
         Cmd::Zoom(larger) => l.zoom(larger, cx),
+        Cmd::LandscapeBirdsEye => l.toggle_birds_eye(cx),
         Cmd::SaveFolderView => l.save_folder_view(cx),
         Cmd::ForgetFolderView => l.forget_folder_view(cx),
         Cmd::FolderColor(index) => {

@@ -528,6 +528,9 @@ msgstr "Kürzesten Pfad behalten"
 msgid "cmd.landscape"
 msgstr "3D-Landschaft"
 
+msgid "cmd.landscape_birds_eye"
+msgstr "Vogelperspektive"
+
 msgid "cmd.large_icons"
 msgstr "Große Symbole"
 
@@ -3507,6 +3510,9 @@ msgstr[1] "{} weitere Einträge nicht gezeigt"
 
 msgid "scape.not_read"
 msgstr "Nicht gelesen – Doppelklick öffnet"
+
+msgid "scape.parent_folder"
+msgstr "Übergeordneter Ordner"
 
 msgid "scape.size_at_least"
 msgstr "mindestens {} insgesamt"

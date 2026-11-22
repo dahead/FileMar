@@ -3,22 +3,30 @@
 //! change; a frame projects the visible blocks ([`paint`]). Root items are the list's own items, so selection,
 //! commands, context menu and drags work as in every view; items found in the subfolders can be picked and
 //! dropped on ([`picked`]); the camera follows the selection ([`input`] for the mouse and the walking keys) and
-//! flies between folders ([`arrive`]); search beams mark matches ([`beams`]).
+//! flies between folders ([`arrive`]) and looks down from high above (the bird's-eye view); search beams mark
+//! matches ([`beams`]). Behind the overview stand the parent folder and the siblings ([`behind`]), the roads flown
+//! along stay lit ([`trail`]), the watcher's changes grow, sink and glide ([`live`]), near blocks cast contact
+//! shadows ([`shadow`]) and the sky follows the clock.
 
 mod arrive;
 mod beams;
+mod behind;
 mod ground;
 mod input;
+mod live;
 mod paint;
 mod picked;
 mod road;
 mod scan;
+mod shadow;
+mod trail;
 
 use super::FileList;
 use super::geom::{Rect, V2, v2};
 use super::layout::Layout;
 use crate::shared::Shared;
 use crate::theme::scape as sm;
+use filemar_core::scape::behind::Hinterland;
 use filemar_core::scape::camera::{Camera, Flight};
 use filemar_core::scape::project::Projector;
 use filemar_core::scape::scan::Tree;
@@ -65,6 +73,14 @@ pub(super) struct Scape {
     /// The platform a drag hovers over.
     drop_block: Option<u32>,
     beams: beams::Beams,
+    /// The parent folder and the siblings, read with the scan.
+    behind: Option<Arc<Hinterland>>,
+    trail: trail::Trail,
+    live: live::Live,
+    /// The camera is in (or flying to) the bird's-eye view.
+    birds_eye: bool,
+    /// The light of the hour the sky was last lit for (minute since the Unix epoch).
+    daylight: Option<(i64, filemar_core::scape::sky::Daylight)>,
 }
 
 /// What a scene is built from: view version, load generation, scan version, calculated folder sizes.
@@ -80,7 +96,26 @@ impl Scape {
     fn fly(&mut self, to: Camera, cx: &gpui::App) {
         let duration = crate::anim::duration(sm::FLIGHT, &Shared::get(cx).settings);
         self.flight = Some(Flight::new(self.camera, to, crate::anim::now(), duration));
-        self.moved = true;
+        (self.moved, self.birds_eye) = (true, false);
+    }
+
+    /// The user moved the camera.
+    fn user_moved(&mut self) {
+        (self.flight, self.moved, self.birds_eye) = (None, true, false);
+    }
+
+    /// The light of the hour now (worked out once a minute).
+    fn daylight(&mut self) -> filemar_core::scape::sky::Daylight {
+        use filemar_core::scape::sky;
+        let now = unix_now();
+        match self.daylight {
+            Some((minute, day)) if minute == now / 60 => day,
+            _ => {
+                let day = sky::daylight(sky::local_hour(now));
+                self.daylight = Some((now / 60, day));
+                day
+            }
+        }
     }
 
     /// Whether block `b` is well inside the view and not far away.
@@ -148,10 +183,16 @@ impl FileList {
         let rebuilt = self.scape.built != Some(key);
         if rebuilt {
             self.scape.built = Some(key);
-            let scene = Scene::build(&Shown { list: self }, self.scape.tree.as_deref(), unix_now());
+            let now = unix_now();
+            let mut scene = Scene::build(&Shown { list: self }, self.scape.tree.as_deref(), now);
+            if let Some(h) = self.scape.behind.as_deref() {
+                scene.add_hinterland(h, now);
+            }
             self.scape.scene = scene;
             (self.scape.hovered, self.scape.drop_block) = (None, None);
             self.scape_roads_rebuilt();
+            self.scape_trail_rebuilt();
+            self.scape_live_rebuilt();
             if !self.scape.moved {
                 // Unmoved, the camera keeps to the overview while items stream in (a flight heads for it).
                 let to = view::overview(&self.scape.scene);
@@ -163,7 +204,7 @@ impl FileList {
         }
         if new_folder {
             self.scape.camera = view::overview(&self.scape.scene);
-            (self.scape.flight, self.scape.moved) = (None, false);
+            (self.scape.flight, self.scape.moved, self.scape.birds_eye) = (None, false, false);
             self.scape.followed = self.sel.cursor;
         }
         if rebuilt || new_folder {
@@ -199,8 +240,7 @@ impl FileList {
         if walking {
             let dt = s.last_step.map_or(0.0, |t| (now - t) as f32).min(0.1);
             let speed = sm::WALK_SPEED * if shift { sm::SPRINT_FACTOR } else { 1.0 };
-            s.flight = None;
-            s.moved = true;
+            s.user_moved();
             s.camera.translate(dir * (speed * dt));
             s.last_step = Some(now);
         } else {
@@ -246,6 +286,7 @@ impl FileList {
             }
             Owner::Row(row) => self.display_name(self.view[row as usize] as usize),
             Owner::Node(n) => self.scape.tree.as_ref().map_or("", |t| t.name(n)),
+            Owner::Behind(i) => self.scape_behind_name(i),
         }
     }
 
@@ -265,8 +306,7 @@ impl FileList {
 
     fn scape_dolly(&mut self, notches: f32, cx: &mut Context<Self>) {
         let s = &mut self.scape;
-        s.flight = None;
-        s.moved = true;
+        s.user_moved();
         s.camera.translate(s.camera.forward() * (notches * sm::WHEEL_STEP));
         cx.notify();
     }
@@ -276,6 +316,26 @@ impl FileList {
         let to = view::overview(&self.scape.scene);
         self.scape.fly(to, cx);
         cx.notify();
+    }
+
+    /// Flies to the bird's-eye view, high above the shown folder looking straight down, or back to the overview
+    /// when the camera is already there.
+    pub fn toggle_birds_eye(&mut self, cx: &mut Context<Self>) {
+        if !self.is_landscape() {
+            return;
+        }
+        if self.scape.birds_eye {
+            return self.scape_overview(cx);
+        }
+        let to = view::birds_eye(&self.scape.scene);
+        self.scape.fly(to, cx);
+        self.scape.birds_eye = true;
+        cx.notify();
+    }
+
+    /// Whether the landscape's camera is in (or flying to) the bird's-eye view.
+    pub fn in_birds_eye(&self) -> bool {
+        self.is_landscape() && self.scape.birds_eye
     }
 
     pub(super) fn is_landscape(&self) -> bool {

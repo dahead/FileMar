@@ -1,8 +1,9 @@
 //! Flights between folders in the landscape. Going into a subfolder whose platform is in the scene (a double click,
 //! Enter, the address bar) builds the new scene with that platform as its root in the same place and flies the
 //! camera from where it was to the new overview; going up to a folder above (Up, Back, a breadcrumb) puts the
-//! platform of the folder left behind where the old root stood and flies back out. Other moves place the camera at
-//! the overview at once, and with reduced motion every flight arrives at once.
+//! platform of the folder left behind where the old root stood and flies back out; going to a sibling in the
+//! hinterland flies into its platform like into a subfolder's. Other moves place the camera at the overview at
+//! once, and with reduced motion every flight arrives at once. Every such move joins the lit trail.
 
 use super::super::FileList;
 use crate::shared::Shared;
@@ -53,9 +54,16 @@ impl FileList {
         if !self.is_landscape() || !current || self.search.is_some() || self.folder.as_os_str().is_empty() {
             return;
         }
+        self.scape_note_trail(to);
         let camera = self.scape.camera;
-        let arrival = if let Ok(rel) = to.strip_prefix(&self.folder) {
-            self.scape_platform_of(&names(rel)).map(|b| {
+        let sibling = self
+            .scape_block_of_path(to)
+            .filter(|&b| matches!(self.scape.scene.blocks[b as usize].owner, Owner::Behind(_)));
+        let arrival = if let Some(b) = sibling.filter(|_| to.parent() == self.folder.parent()) {
+            let front = self.scape.scene.blocks[b as usize].front();
+            Some(Arrival::Into(shifted(camera, -front)))
+        } else if let Ok(rel) = to.strip_prefix(&self.folder) {
+            self.scape_platform_of(&names(rel)).map(|(b, _)| {
                 let front = self.scape.scene.blocks[b as usize].front();
                 Arrival::Into(shifted(camera, -front))
             })
@@ -81,7 +89,7 @@ impl FileList {
                 None => return,
             },
             Arrival::Out { camera, down } => match self.scape_platform_of(down) {
-                Some(b) => shifted(*camera, self.scape.scene.blocks[b as usize].front()),
+                Some((b, _)) => shifted(*camera, self.scape.scene.blocks[b as usize].front()),
                 None => {
                     if self.is_loading() {
                         self.scape.arrival = Some(pending);
@@ -99,8 +107,8 @@ impl FileList {
     }
 
     /// The platform in the current scene of the folder `down` names below the shown one, or of the deepest folder
-    /// on the way there that the scene has.
-    fn scape_platform_of(&self, down: &[OsString]) -> Option<u32> {
+    /// on the way there that the scene has, with the number of names it got through.
+    pub(super) fn scape_platform_of(&self, down: &[OsString]) -> Option<(u32, usize)> {
         let (first, rest) = down.split_first()?;
         let scene = &self.scape.scene;
         let row_named = |row: u32| {
@@ -109,17 +117,18 @@ impl FileList {
         let mut found =
             scene.blocks.iter().position(|b| b.is_platform() && matches!(b.owner, Owner::Row(r) if row_named(r)))?
                 as u32;
-        let Some(tree) = self.scape.tree.as_deref() else { return Some(found) };
+        let mut depth = 1;
+        let Some(tree) = self.scape.tree.as_deref() else { return Some((found, depth)) };
         let mut node = (0..tree.tops).find(|&n| tree.os_name(n) == first.as_os_str());
         for name in rest {
             let child = node.and_then(|n| {
                 tree.children(n).find(|&c| tree.nodes[c as usize].is_folder() && tree.os_name(c) == name.as_os_str())
             });
             match child.and_then(|c| scene.block_of(Owner::Node(c))) {
-                Some(b) => (found, node) = (b, child),
+                Some(b) => (found, node, depth) = (b, child, depth + 1),
                 None => break,
             }
         }
-        Some(found)
+        Some((found, depth))
     }
 }

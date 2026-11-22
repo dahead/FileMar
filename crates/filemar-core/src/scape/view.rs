@@ -2,7 +2,7 @@
 //! (platforms, then blocks, each back to front: the painter's algorithm, there is no depth buffer), the overview
 //! pose, the poses that look at one block or one road, and the road under the pointer.
 
-use super::camera::Camera;
+use super::camera::{Camera, MAX_PITCH};
 use super::math::{Aabb, vec3};
 use super::project::{P2, Projector};
 use super::scene::{Owner, PLATFORM_HEIGHT, Scene};
@@ -51,6 +51,24 @@ pub fn overview(scene: &Scene) -> Camera {
     let pos = vec3((root.aabb.min.x + root.aabb.max.x) * 0.5, height, near + dist * 0.55);
     let pitch = -(height / (pos.z - center_z)).atan();
     Camera { pos, yaw: 0.0, pitch }
+}
+
+/// The camera high above the shown folder, looking straight down at it and its subfolders with their contents
+/// like at a map (the bird's-eye view), from high enough to see all of them (up to the overview's limit).
+pub fn birds_eye(scene: &Scene) -> Camera {
+    let Some(root) = scene.blocks.first() else { return overview(scene) };
+    let first_level =
+        |g: &&super::scene::Group| matches!(scene.blocks[g.first as usize].owner, Owner::Root | Owner::Row(_));
+    let bounds = scene.groups.iter().filter(first_level).fold(root.aabb, |acc, g| acc.union(&g.bounds));
+    let (lo, hi) = (bounds.min, bounds.max);
+    let (w, d) = (hi.x - lo.x, hi.z - lo.z);
+    // The view is wider than high: the depth decides more often than the width.
+    let height = (6.0 + (d * 1.0).max(w * 0.7)).clamp(20.0, MAX_OVERVIEW_DISTANCE);
+    let pitch = -MAX_PITCH;
+    let center = bounds.center();
+    // At the steepest pitch the view's middle still lies a little ahead of the camera.
+    let z = center.z + height / (-pitch).tan();
+    Camera { pos: vec3(center.x, height, z), yaw: 0.0, pitch }
 }
 
 /// The camera looking at block `block`: a platform from above its front edge, a file from close by.

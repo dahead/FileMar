@@ -38,22 +38,17 @@ its text, the rest fades towards the sky).
 
 Done: flights into and out of folders, search beams, age as patina, folder size as platform thickness (a lower
 bound shown as "at least"), scanned items that can be picked (open, open in new tab or window, open file location,
-copy path and name) and drops onto every platform, which rises under the drag.
+copy path and name) and drops onto every platform, which rises under the drag. Also done: the parent as hinterland
+(behind the overview the parent's platform with its files and the siblings beside the shown folder, faint in the
+fog, a double click goes up or into a sibling), the lit trail (every folder step flown in a tab stays softly lit on
+its road), the bird's-eye view (a View command with Ctrl+Shift+E, again back to the overview), the watcher's
+changes (new blocks grow, deleted ones sink, moved ones glide along the roads into their folder, and a finished
+operation in a scanned subfolder scans again so the drop shows up there), contact shadows under near blocks, and the
+sky by the time of day (stars in the dark theme, dawn, day, dusk and a faint starry night in the light theme).
 
-1. **Parent as hinterland**: behind the camera stands the parent folder's platform with the siblings, faint in the
-   fog, so turning around shows where one came from; a double click on it goes up.
-2. **Lit trail**: the roads the camera flew in on stay softly lit like a breadcrumb trail, for the tab's session.
-3. **Bird's-eye view**: besides Home (overview) a command for a top-down map view, in menu, palette and shortcut,
-   without a new on-screen control.
-4. **Thumbnails on the roofs**: near image and video blocks (within the file label distance) show their thumbnail
+1. **Thumbnails on the roofs**: near image and video blocks (within the file label distance) show their thumbnail
    from the icon cache on their top face, so a photo folder becomes a walkable contact sheet.
-5. **"More not shown" at the edge**: a platform with entries left out by the limits gets a hinted row of fading
+2. **"More not shown" at the edge**: a platform with entries left out by the limits gets a hinted row of fading
    blocks at its edge, not only a line in the info panel.
-6. **Scanned items further**: dragging picked scanned items out, and cut, copy, delete and rename on them.
-7. **Watcher changes**: a new block grows out of its platform, a deleted one sinks in, a moved one glides along the
-   road to its new folder when both are in view; a drop into a scanned subfolder shows up there.
-8. **Contact shadows**: a dark rectangle under each near block on its platform for grounding and depth, left out
-   for far blocks like the existing detail level; measure on real Linux hardware that frames stay below 4 ms with
-   100k items.
-9. **Sky by time of day**: the sky follows the clock, in the dark theme a night with stars like the timeline's, so
-   both views feel like one world.
+3. **Scanned items further**: dragging picked scanned items out, and cut, copy, delete and rename on them.
+4. **Measure contact shadows**: check on real Linux hardware that frames stay below 4 ms with 100k items.

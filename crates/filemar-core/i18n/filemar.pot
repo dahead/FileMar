@@ -528,6 +528,9 @@ msgstr ""
 msgid "cmd.landscape"
 msgstr ""
 
+msgid "cmd.landscape_birds_eye"
+msgstr ""
+
 msgid "cmd.large_icons"
 msgstr ""
 
@@ -3506,6 +3509,9 @@ msgstr[0] ""
 msgstr[1] ""
 
 msgid "scape.not_read"
+msgstr ""
+
+msgid "scape.parent_folder"
 msgstr ""
 
 msgid "scape.size_at_least"

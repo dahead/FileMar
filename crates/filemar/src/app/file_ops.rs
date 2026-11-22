@@ -110,7 +110,8 @@ impl Root {
             ops.has_refused_for(&id),
         );
         // The folder watcher brings the changes into the lists (server folders are read again); search results
-        // check on a worker which hits are gone (results are not watched).
+        // check on a worker which hits are gone (results are not watched); the landscape scans its subfolders again
+        // when one of them changed (the watcher sees only the shown folder).
         if finished != self.fops.finished_seen {
             let seen = std::mem::replace(&mut self.fops.finished_seen, finished);
             let changed: Vec<PathBuf> =
@@ -119,6 +120,7 @@ impl Root {
                 list.update(cx, |l, cx| {
                     l.recheck_results(&changed);
                     l.recheck_compared(&changed, cx);
+                    l.scape_folders_changed(&changed, cx);
                 });
             }
             // Servers have no watcher: their changed folders are read again; folders compared with subfolders

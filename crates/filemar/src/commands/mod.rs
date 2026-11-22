@@ -104,6 +104,9 @@ pub enum Cmd {
     Zoom(bool),
     /// The timeline runs from top to bottom (else from left to right).
     TimelineVertical,
+    /// The landscape's camera flies high above the shown folder and looks straight down like at a map (again:
+    /// back to the overview).
+    LandscapeBirdsEye,
     HiddenItems,
     ShowThumbnails,
     SplitView,

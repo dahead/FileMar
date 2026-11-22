@@ -1,16 +1,17 @@
-//! The landscape's ground: sky and ground, the grid out to the draw distance and the lines between the platforms,
-//! fogged with the distance in a few bands (one path per band: GPUI's cost is per primitive), the road under the
-//! pointer lit and the chosen road in front of the others. Every line is a quad of two triangles (no stroke
-//! tessellation), clipped to the viewport by the projector.
+//! The landscape's ground: sky (with its stars) and ground, the grid out to the draw distance and the lines between
+//! the platforms, fogged with the distance in a few bands (one path per band: GPUI's cost is per primitive), the
+//! lit trail over them, the road under the pointer lit and the chosen road in front of the others. Every line is a
+//! quad of two triangles (no stroke tessellation), clipped to the viewport by the projector.
 
 use super::super::geom::{Rect, v2};
-use super::super::text::Painter;
+use super::super::text::{Painter, faded};
 use crate::theme::mix;
 use crate::theme::scape::{self as sm, ScapeColors};
 use filemar_core::scape::camera::Camera;
-use filemar_core::scape::math::vec3;
+use filemar_core::scape::math::{Vec3, vec3};
 use filemar_core::scape::project::{P2, Projector};
 use filemar_core::scape::scene::Scene;
+use filemar_core::scape::sky;
 use gpui::{Path, Pixels, Rgba, Window, linear_color_stop, linear_gradient, point, px};
 
 /// One path per fog band, nearest first.
@@ -43,6 +44,27 @@ pub(super) fn sky_and_ground(pt: &mut Painter, pr: &Projector, camera: &Camera, 
         let sky = Rect::from_min_max(area.min, v2(area.right(), y));
         let g = linear_gradient(180.0, linear_color_stop(c.sky_top, 0.0), linear_color_stop(c.horizon, 1.0));
         pt.window.paint_quad(gpui::fill(sky.bounds(), g));
+        stars(pt, pr, camera, sky, c);
+    }
+}
+
+/// The stars in the sky rectangle `sky`: fixed directions, so they keep their place while the camera walks and
+/// turn with the view; fainter towards the horizon's haze.
+fn stars(pt: &mut Painter, pr: &Projector, camera: &Camera, sky: Rect, c: &ScapeColors) {
+    if c.stars <= 0.0 {
+        return;
+    }
+    for i in 0..sm::STARS {
+        let (dir, size, bright) = sky::star(i);
+        let Some(p) = pr.point(camera.pos + dir * 1000.0) else { continue };
+        let at = v2(p[0], p[1]);
+        if !sky.contains(at) {
+            continue;
+        }
+        let haze = ((sky.bottom() - at.y) / (sky.height() * 0.4).max(1.0)).clamp(0.0, 1.0);
+        let radius = 0.45 + size * size * size * 1.15;
+        let alpha = (0.22 + bright * 0.7) * c.stars * haze;
+        pt.circle_filled(at, radius, faded(c.star, alpha));
     }
 }
 
@@ -87,16 +109,18 @@ pub(super) fn grid(window: &mut Window, pr: &Projector, camera: &Camera, c: &Sca
     paint_bands(window, bands, c.grid, c);
 }
 
-/// The lines between the platforms, fogged like the blocks and left out beyond the draw distance; the road
-/// `hovered` lit and wider, the road `chosen` whole, widest and in front.
+/// The lines between the platforms, fogged like the blocks and left out beyond the draw distance; the lit
+/// `trail` over them with a soft glow, the road `hovered` lit and wider, the road `chosen` whole, widest and in
+/// front (`roads`: hovered, chosen).
 pub(super) fn links(
     window: &mut Window,
     pr: &Projector,
     scene: &Scene,
-    hovered: Option<u32>,
-    chosen: Option<u32>,
+    roads: (Option<u32>, Option<u32>),
+    trail: &[(Vec3, Vec3)],
     c: &ScapeColors,
 ) {
+    let (hovered, chosen) = roads;
     let eye = pr.eye();
     let mut bands = Bands::default();
     let (mut hover, mut road) = (None, None);
@@ -124,6 +148,18 @@ pub(super) fn links(
         }
     }
     paint_bands(window, bands, c.link, c);
+    let (mut glow, mut lit) = (None, None);
+    for &(a, b) in trail {
+        if eye.distance_to_segment(a, b) > sm::DRAW_DISTANCE {
+            continue;
+        }
+        if let Some((sa, sb)) = pr.segment(a, b) {
+            line_quad(&mut glow, sa, sb, sm::TRAIL_WIDTH * sm::TRAIL_GLOW);
+            line_quad(&mut lit, sa, sb, sm::TRAIL_WIDTH);
+        }
+    }
+    paint(window, glow, c.trail_glow);
+    paint(window, lit, c.trail);
     paint(window, hover, c.road_hover);
     paint(window, road, c.road);
 }

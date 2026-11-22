@@ -26,6 +26,8 @@ enum RoadStart {
         node: u32,
         tree: u64,
     },
+    /// The parent folder in the hinterland.
+    Parent,
 }
 
 #[derive(Default)]
@@ -63,6 +65,7 @@ impl FileList {
                 RoadStart::Item { item: *self.view.get(row as usize)?, generation: self.load_generation }
             }
             Owner::Node(node) => RoadStart::Node { node, tree: self.scape.tree_version },
+            Owner::Behind(_) => RoadStart::Parent,
         })
     }
 
@@ -76,6 +79,7 @@ impl FileList {
                 super::super::selection::row_of(&self.view, item).map(|row| Owner::Row(row as u32))
             }
             Some(RoadStart::Node { node, tree }) if tree == s.tree_version => Some(Owner::Node(node)),
+            Some(RoadStart::Parent) => Some(Owner::Behind(0)),
             _ => None,
         };
         let chosen = owner.and_then(|o| s.scene.block_of(o)).and_then(|b| s.scene.road_of(b));
