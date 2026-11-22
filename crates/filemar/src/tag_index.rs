@@ -24,6 +24,8 @@ pub enum Msg {
     Remove(PathBuf),
     /// The items carrying the tag (path, stored value), sent back on the channel.
     With(String, Sender<Vec<(PathBuf, String)>>),
+    /// The items below the folder (path, stored value), sent back on the channel.
+    Under(PathBuf, Sender<Vec<(PathBuf, String)>>),
     /// Write what is pending and end (at exit; workers may still hold a sender).
     Stop,
 }
@@ -36,6 +38,16 @@ pub fn items_with(tag: &str) -> Vec<(PathBuf, String)> {
     let Some(tx) = WORKERS.get() else { return Vec::new() };
     let (reply, rx) = channel();
     if tx.send(Msg::With(tag.to_owned(), reply)).is_err() {
+        return Vec::new();
+    }
+    rx.recv().unwrap_or_default()
+}
+
+/// The tagged items below `folder` as the index knows them (path, stored value). Blocking: worker threads only.
+pub fn items_under(folder: PathBuf) -> Vec<(PathBuf, String)> {
+    let Some(tx) = WORKERS.get() else { return Vec::new() };
+    let (reply, rx) = channel();
+    if tx.send(Msg::Under(folder, reply)).is_err() {
         return Vec::new();
     }
     rx.recv().unwrap_or_default()
@@ -124,6 +136,9 @@ fn handle(index: &mut TagIndex, msg: Msg) {
                 (p, value)
             });
             let _ = reply.send(found.collect());
+        }
+        Msg::Under(folder, reply) => {
+            let _ = reply.send(index.under(&folder));
         }
         Msg::Stop => {}
     }

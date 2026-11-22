@@ -11,6 +11,7 @@ use super::super::geom::{Rect, V2, v2};
 use super::super::text::{Painter, Size, faded};
 use super::ground::{self, line_quad};
 use super::live::LIVE_BASE;
+use super::looks::{self, Body, State};
 use crate::theme::mix;
 use crate::theme::scape::{self as sm, ScapeColors};
 use filemar_core::i18n::t;
@@ -18,7 +19,7 @@ use filemar_core::scape::math::vec3;
 use filemar_core::scape::project::{P2, Poly, Projector, Side, faces};
 use filemar_core::scape::scene::{Look, Owner};
 use filemar_core::scape::view;
-use gpui::{BorderStyle, Bounds, Context, Edges, Hitbox, Path, Pixels, Rgba, Window, point, px};
+use gpui::{Bounds, Context, Hitbox, Path, Pixels, Rgba, Window, point, px};
 
 const WHITE: Rgba = Rgba { r: 1.0, g: 1.0, b: 1.0, a: 1.0 };
 /// Labels wider than this are shortened in the middle.
@@ -106,6 +107,7 @@ impl FileList {
                 continue;
             }
             let block = &self.scape.scene.blocks[b as usize];
+            let state = if fsn { self.fsn_state(block, c) } else { State::PLAIN };
             let (selected, focused, faded_out) = match block.owner {
                 Owner::Row(row) => {
                     let item = self.view[row as usize];
@@ -115,9 +117,17 @@ impl FileList {
                 Owner::Node(n) => (self.scape.picked.contains(&n), false, false),
                 Owner::Root | Owner::Behind(_) => (false, false, false),
             };
-            let mut base = self.scape_color(block.look, block.patina, c);
+            let mut base = state.material.unwrap_or_else(|| self.scape_color(block.look, block.patina, c));
+            let mut sides = state.sides;
+            // Every change of the color below applies to a pedestal's colored sides alike.
+            let mut tint = |to: Rgba, amount: f32, base: &mut Rgba| {
+                *base = mix(*base, to, amount);
+                if let Some(s) = &mut sides {
+                    *s = mix(*s, to, amount);
+                }
+            };
             if matches!(block.owner, Owner::Behind(_)) {
-                base = mix(base, c.horizon, sm::HINTERLAND_FADE);
+                tint(c.horizon, sm::HINTERLAND_FADE, &mut base);
             }
             // The platform a drag hovers over rises towards the pointer; a new block grows out of its platform.
             let mut aabb = block.aabb;
@@ -127,20 +137,21 @@ impl FileList {
             }
             if self.scape.drop_block == Some(b) {
                 aabb.max.y += sm::DROP_RISE;
-                base = mix(base, c.accent, 0.5);
+                tint(c.accent, 0.5, &mut base);
             }
             // In the FSN view a light cone marks the selection: the box is only lit by it.
             if selected {
-                base = if fsn { mix(base, WHITE, sm::CONE_LIT) } else { mix(base, c.accent, 0.6) };
+                if fsn { tint(WHITE, sm::CONE_LIT, &mut base) } else { tint(c.accent, 0.6, &mut base) }
             }
             if self.scape.hovered == Some(b) {
-                base = mix(base, WHITE, 0.2);
+                tint(WHITE, 0.2, &mut base);
             }
-            if faded_out {
-                base = mix(base, c.horizon, 0.45);
+            // The FSN view shows hidden and cut items by their bodies instead.
+            if faded_out && state.body == Body::Solid {
+                tint(c.horizon, 0.45, &mut base);
             }
             if self.scape_search_faded(b) {
-                base = mix(base, c.horizon, sm::SEARCH_FADE);
+                tint(c.horizon, sm::SEARCH_FADE, &mut base);
             }
             // A small block is two rectangles (its body and its top) instead of three sides: at a few pixels the
             // shapes look the same, and rectangles cost GPUI a fraction of a path.
@@ -162,22 +173,40 @@ impl FileList {
                 } else {
                     0.0
                 };
-                let edges = Edges { top: px(top_h), ..Edges::default() };
-                let top_color = sm::fog(base, c.horizon, dist);
-                window.paint_quad(gpui::quad(body.bounds(), px(0.0), side, edges, top_color, BorderStyle::Solid));
+                looks::small(window, body.bounds(), top_h, side, sm::fog(base, c.horizon, dist), state.body);
                 continue;
             }
-            faces(&aabb, eye, |quad, side| {
-                if !pr.polygon(&quad, &mut poly) {
-                    return;
-                }
-                fill(window, poly.points(), sm::fog(sm::shade(base, sm::side_light(side)), c.horizon, dist));
-                if (selected || focused) && !fsn {
-                    outline(window, poly.points(), if focused { 2.0 } else { 1.0 }, c.accent);
-                }
-            });
+            if fsn {
+                self.paint_rings(window, pr, &aabb, block.is_platform(), state.tags, dist, c, &mut poly);
+            }
+            if state.body == Body::Wire {
+                looks::wire(window, pr, &aabb, sm::fog(base, c.horizon, dist));
+            } else {
+                faces(&aabb, eye, |quad, side| {
+                    if !pr.polygon(&quad, &mut poly) {
+                        return;
+                    }
+                    let color = match sides {
+                        Some(s) if side != Side::Top => s,
+                        _ => base,
+                    };
+                    let color = sm::fog(sm::shade(color, sm::side_light(side)), c.horizon, dist);
+                    looks::face(window, poly.points(), color, state.body);
+                    if (selected || focused) && !fsn {
+                        outline(window, poly.points(), if focused { 2.0 } else { 1.0 }, c.accent);
+                    }
+                });
+            }
+            if state.denied {
+                looks::rim(window, pr, &aabb, dist, c, &mut poly);
+            }
             if block.is_platform() {
-                self.paint_shadows(window, pr, b, aabb.max.y, c);
+                if state.body == Body::Solid {
+                    self.paint_shadows(window, pr, b, aabb.max.y, c);
+                }
+                if fsn {
+                    self.paint_ragged(window, pr, b, &aabb, dist, c, &mut poly);
+                }
             }
         }
     }
@@ -379,7 +408,7 @@ fn bounding(pts: &[P2]) -> Rect {
 }
 
 /// A convex polygon as one path (a triangle fan).
-fn fill(window: &mut Window, pts: &[P2], color: Rgba) {
+pub(super) fn fill(window: &mut Window, pts: &[P2], color: Rgba) {
     let mut path = Path::new(pp(pts[0]));
     for &p in &pts[1..] {
         path.line_to(pp(p));
@@ -387,7 +416,7 @@ fn fill(window: &mut Window, pts: &[P2], color: Rgba) {
     window.paint_path(path, color);
 }
 
-fn outline(window: &mut Window, pts: &[P2], width: f32, color: Rgba) {
+pub(super) fn outline(window: &mut Window, pts: &[P2], width: f32, color: Rgba) {
     let mut path = None;
     for i in 0..pts.len() {
         line_quad(&mut path, pts[i], pts[(i + 1) % pts.len()], width);

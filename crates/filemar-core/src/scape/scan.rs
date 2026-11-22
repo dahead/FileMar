@@ -3,19 +3,32 @@
 //! entered. The result is one flat tree with all names in one string: a folder's children are consecutive
 //! nodes, its files (largest first) before its folders (by name). Every folder also sums the sizes and the newest
 //! change of everything read below it, so its platform can show how big and how fresh it is. Each name is stored a
-//! second time in lowercase, so searching the tree converts nothing per keystroke.
+//! second time in lowercase, so searching the tree converts nothing per keystroke. Every node keeps [`flags`] for
+//! what the FSN view shows beyond size and age: hidden, a link, a folder without access, another file system.
 
 use super::class::FileClass;
 use crate::control::{Cancelled, Control};
 use crate::dir_reader::DirReader;
 use crate::listing::sort::natural_cmp;
-use crate::listing::{ATTR_DIRECTORY, ATTR_HIDDEN, ATTR_REPARSE};
+use crate::listing::{ATTR_DIRECTORY, ATTR_HIDDEN, ATTR_LINK, ATTR_REPARSE};
 use std::collections::VecDeque;
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 
 /// No node (the parent of a top folder).
 pub const NONE: u32 = u32::MAX;
+
+/// Bits of [`Node::flags`] (and of a scene block's flags, which add those of the shown items).
+pub mod flags {
+    /// A hidden item (only in the tree when hidden items are shown).
+    pub const HIDDEN: u8 = 1;
+    /// A symbolic link or junction (a folder one is not entered).
+    pub const LINK: u8 = 2;
+    /// A folder that could not be read for lack of permission.
+    pub const DENIED: u8 = 4;
+    /// A folder where another file system is mounted (another disk, a network share): not entered.
+    pub const FOREIGN: u8 = 8;
+}
 
 #[derive(Clone, Copy, Debug)]
 pub struct Limits {
@@ -26,11 +39,21 @@ pub struct Limits {
     /// Nodes in the whole tree.
     pub max_nodes: u32,
     pub show_hidden: bool,
+    /// The shown folder's subfolders are entered also where another file system is mounted (deeper folders never
+    /// are): the landscape shows them, the timeline counts their entries.
+    pub mounted_tops: bool,
 }
 
 impl Default for Limits {
     fn default() -> Self {
-        Limits { levels: 2, files_per_dir: 100, dirs_per_dir: 24, max_nodes: 5000, show_hidden: false }
+        Limits {
+            levels: 2,
+            files_per_dir: 100,
+            dirs_per_dir: 24,
+            max_nodes: 5000,
+            show_hidden: false,
+            mounted_tops: true,
+        }
     }
 }
 
@@ -67,6 +90,8 @@ pub struct Node {
     pub dirs: u32,
     /// Entries of a folder that was read (the shown ones and those left out).
     pub entries: u32,
+    /// What it is beyond its kind ([`flags`]).
+    pub flags: u8,
 }
 
 impl Node {
@@ -129,6 +154,19 @@ impl Tree {
         path
     }
 
+    /// The node at `path` (below `root`, the shown folder), found by its names.
+    pub fn find(&self, root: &Path, path: &Path) -> Option<u32> {
+        let mut found = None;
+        for part in path.strip_prefix(root).ok()?.iter() {
+            let mut among = match found {
+                None => 0..self.tops,
+                Some(n) => self.children(n),
+            };
+            found = Some(among.find(|&c| self.os_name(c) == part)?);
+        }
+        found
+    }
+
     /// Adds a node; `raw` is the name on disk when `name` is a lossy copy of it.
     fn push(&mut self, name: &str, raw: Option<&OsStr>, parent: u32, kind: NodeKind, size: u64, modified: i64) -> u32 {
         let name_start = self.names.len() as u32;
@@ -156,6 +194,7 @@ impl Tree {
             files: 0,
             dirs: 0,
             entries: 0,
+            flags: 0,
         });
         (self.nodes.len() - 1) as u32
     }
@@ -187,8 +226,15 @@ pub fn scan(
         tree.push(&name.to_string_lossy(), raw, NONE, NodeKind::Folder { read: false }, 0, 0);
     }
     tree.tops = tops.len() as u32;
-    let mut queue: VecDeque<(u32, PathBuf, u8)> =
-        tops.iter().enumerate().map(|(i, name)| (i as u32, root.join(name.as_ref()), 1)).collect();
+    let mut queue = VecDeque::<(u32, PathBuf, u8)>::new();
+    for (i, name) in tops.iter().enumerate() {
+        let path = root.join(name.as_ref());
+        if !limits.mounted_tops && volumes.mount_points.contains(&path) {
+            tree.nodes[i].flags = flags::FOREIGN;
+        } else {
+            queue.push_back((i as u32, path, 1));
+        }
+    }
     let (mut text, mut files, mut dirs) = (String::new(), Vec::<Entry>::new(), Vec::<Entry>::new());
     while let Some((node, path, level)) = queue.pop_front() {
         control.checkpoint()?;
@@ -212,7 +258,10 @@ pub fn scan(
             text.push_str(&name);
             if meta.attrs & ATTR_DIRECTORY != 0 { dirs.push(e) } else { files.push(e) }
         });
-        if read.is_err() {
+        if let Err(e) = read {
+            if e.kind() == std::io::ErrorKind::PermissionDenied {
+                tree.nodes[node as usize].flags |= flags::DENIED;
+            }
             continue;
         }
         let name_of = |e: &Entry| &text[e.name.0 as usize..(e.name.0 + e.name.1) as usize];
@@ -225,17 +274,23 @@ pub fn scan(
         for e in &files[..file_take as usize] {
             let name = name_of(e);
             let kind = NodeKind::File(FileClass::of_name(name));
-            tree.push(name, e.raw.as_deref(), node, kind, e.size, e.modified);
+            let child = tree.push(name, e.raw.as_deref(), node, kind, e.size, e.modified);
+            tree.nodes[child as usize].flags = entry_flags(e.attrs);
         }
         for e in &dirs[..dir_take as usize] {
             let name = name_of(e);
             let child = tree.push(name, e.raw.as_deref(), node, NodeKind::Folder { read: false }, 0, e.modified);
+            let mut bits = entry_flags(e.attrs);
             if level < limits.levels {
                 let child_path = path.join(e.raw.as_deref().unwrap_or(OsStr::new(name)));
                 if e.attrs & ATTR_REPARSE == 0 && volumes.enters(reader, &child_path, e.attrs) {
                     queue.push_back((child, child_path, level + 1));
+                } else if bits & flags::LINK == 0 {
+                    // Not a link, yet not entered: a mount point (or a volume mounted in a folder on Windows).
+                    bits |= flags::FOREIGN;
                 }
             }
+            tree.nodes[child as usize].flags = bits;
         }
         // Every file counts towards the folder's size, also those not placed.
         let bytes = files.iter().map(|e| e.size).sum::<u64>();
@@ -248,6 +303,12 @@ pub fn scan(
     }
     tree.sum_up();
     Ok(tree)
+}
+
+/// The [`flags`] an entry's attributes give.
+fn entry_flags(attrs: u32) -> u8 {
+    let hidden = if attrs & ATTR_HIDDEN != 0 { flags::HIDDEN } else { 0 };
+    hidden | if attrs & ATTR_LINK != 0 { flags::LINK } else { 0 }
 }
 
 impl Tree {

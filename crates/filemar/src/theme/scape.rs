@@ -119,6 +119,36 @@ pub const MAP_CURRENT: f32 = 5.0;
 pub const MAP_CURRENT_WIDTH: f32 = 1.5;
 pub const MAP_CAMERA: f32 = 5.0;
 pub const MAP_VIEW_LENGTH: f32 = 80.0;
+/// The FSN view's states: how opaque a hidden object's glass is and its edges, the width (pixels) of a link's
+/// edges, of a cut item's wireframe and of a pedestal's red rim without access.
+pub const GLASS: f32 = 0.28;
+pub const GLASS_EDGE: f32 = 0.6;
+pub const SHELL_WIDTH: f32 = 1.5;
+pub const WIRE_WIDTH: f32 = 1.0;
+pub const RIM_WIDTH: f32 = 2.0;
+/// Tag rings around a foot: the first one's distance from a box and the step to the next, the same around a
+/// pedestal, how far above the ground they lie, their width (pixels) and how many are drawn at most.
+pub const RING_GAP: f32 = 0.08;
+pub const RING_STEP: f32 = 0.08;
+pub const PEDESTAL_RING_GAP: f32 = 0.25;
+pub const PEDESTAL_RING_STEP: f32 = 0.2;
+pub const RING_LIFT: f32 = 0.02;
+pub const RING_WIDTH: f32 = 1.5;
+pub const MAX_RINGS: u32 = 3;
+/// The ragged row at the back of a pedestal with more entries than placed: the distance between its stubs, a
+/// stub's side, its distance from the pedestal's back and sides, the lowest and highest stub, how many stand at most
+/// and how wide (pixels) the pedestal must be on the screen to show them.
+pub const RAGGED_PITCH: f32 = 0.7;
+pub const RAGGED_SIZE: f32 = 0.4;
+pub const RAGGED_BACK: f32 = 0.2;
+pub const RAGGED_INSET: f32 = 0.3;
+pub const RAGGED_LOW: f32 = 0.1;
+pub const RAGGED_HIGH: f32 = 0.5;
+pub const RAGGED_MAX: usize = 16;
+pub const RAGGED_MIN_PIXELS: f32 = 40.0;
+/// A dashed wire (to a link or another file system): the length of a dash and of a dash with its gap.
+pub const DASH: f32 = 0.6;
+pub const DASH_PERIOD: f32 = 1.0;
 
 /// Pointer movement (pixels) after which a press turns the view (or drags the items) instead of clicking.
 pub const DRAG_THRESHOLD: f32 = 4.0;
@@ -165,6 +195,12 @@ pub struct ScapeColors {
     pub map_faded: Rgba,
     pub map_link: Rgba,
     pub map_view: Rgba,
+    /// The FSN view's pedestals without access and their rim, those of another file system, and the stubs of the
+    /// ragged row of a pedestal with more entries than placed.
+    pub denied: Rgba,
+    pub denied_rim: Rgba,
+    pub foreign: Rgba,
+    pub ragged: Rgba,
     /// Stars, and how bright they are as a whole (0: none, by day).
     pub star: Rgba,
     pub stars: f32,
@@ -221,6 +257,10 @@ impl ScapeColors {
             map_faded: Rgba { a: 0.35, ..mix(p.layer, far, 0.3) },
             map_link: Rgba { a: 0.55, ..mix(p.accent, far, 0.15) },
             map_view: Rgba { a: 0.22, ..p.accent },
+            denied: mix(p.layer, black, if p.dark { 0.6 } else { 0.7 }),
+            denied_rim: Rgba { r: 0.92, g: 0.22, b: 0.2, a: 1.0 },
+            foreign: mix(mix(p.layer, far, 0.2), Rgba { r: 0.3, g: 0.62, b: 0.66, a: 1.0 }, 0.5),
+            ragged: mix(p.layer, far, 0.4),
             label_text: p.text,
             accent: p.accent,
             dust: if p.dark {

@@ -133,6 +133,13 @@ impl TagIndex {
         self.items.values().filter(|(_, v)| has(v, name)).map(|(p, _)| PathBuf::from(p)).collect()
     }
 
+    /// The items below `folder` (all depths) with their stored values.
+    pub fn under(&self, folder: &Path) -> Vec<(PathBuf, String)> {
+        let key = self.case.path_key(folder);
+        let found: Vec<String> = self.children_of(&key).collect();
+        found.iter().filter_map(|k| self.items.get(k)).map(|(p, v)| (PathBuf::from(p), v.clone())).collect()
+    }
+
     /// Every indexed item with its stored value.
     pub fn iter(&self) -> impl Iterator<Item = (&Path, &str)> {
         self.items.values().map(|(p, v)| (Path::new(p.as_str()), v.as_str()))

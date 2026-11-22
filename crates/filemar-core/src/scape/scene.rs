@@ -62,6 +62,8 @@ pub struct Block {
     pub look: Look,
     /// How old it looks: 0 (changed just now) to 1 (years ago), see [`patina`].
     pub patina: f32,
+    /// Hidden, link, no access, another file system (`scan::flags`).
+    pub flags: u8,
 }
 
 impl Block {
@@ -105,6 +107,8 @@ pub struct RootEntry<'a> {
     /// Last write time, seconds since the Unix epoch (0 = unknown).
     pub modified: i64,
     pub folder: bool,
+    /// Hidden or a link (`scan::flags`).
+    pub flags: u8,
 }
 
 /// The shown items, read on demand: building a scene looks at every item's kind but reads names and sizes only
@@ -128,12 +132,13 @@ impl RootEntries for [RootEntry<'_>] {
     }
 }
 
-/// A straight line on the ground, part of road `road`.
+/// A straight line on the ground, part of road `road`; `dashed` leads to a link or another file system.
 #[derive(Clone, Copy, Debug)]
 pub struct Link {
     pub a: Vec3,
     pub b: Vec3,
     pub road: u32,
+    pub dashed: bool,
 }
 
 /// The lines from a folder's platform to its subfolders' platforms: a stub back to the first row's lane, one lane
@@ -308,10 +313,11 @@ impl Scene {
         let first = self.blocks.len() as u32;
         let platform = Aabb { min, max };
         let aged = patina(m.facts.modified, ctx.now);
-        self.blocks.push(Block { aabb: platform, owner: dir.owner, look: Look::Platform { read }, patina: aged });
+        let (look, flags) = (Look::Platform { read }, ctx.flags(dir));
+        self.blocks.push(Block { aabb: platform, owner: dir.owner, look, patina: aged, flags });
         let mut bounds = platform;
         let mut i = 0;
-        ctx.files(dir, |owner, size, modified, class| {
+        ctx.files(dir, |owner, size, modified, class, flags| {
             let (col, row) = (i % m.cols, i / m.cols);
             let x = min.x + MARGIN + CELL * (col as f32 + 0.5);
             let z = min.z + MARGIN + CELL * (row as f32 + 0.5);
@@ -322,7 +328,7 @@ impl Scene {
             };
             bounds = bounds.union(&aabb);
             let aged = patina(modified, ctx.now);
-            self.blocks.push(Block { aabb, owner, look: Look::File(class), patina: aged });
+            self.blocks.push(Block { aabb, owner, look: Look::File(class), patina: aged, flags });
             i += 1;
         });
         let more = ctx.more(dir);
@@ -382,7 +388,7 @@ impl Scene {
         }
         let road = self.roads.len() as u32;
         let links = (self.links.len() as u32, (self.links.len() + lines.len()) as u32);
-        self.links.extend(lines.into_iter().map(|[a, b]| Link { a, b, road }));
+        self.links.extend(lines.into_iter().map(|[a, b]| Link { a, b, road, dashed: false }));
         let member_range = (self.members.len() as u32, (self.members.len() + members.len()) as u32);
         self.members.extend(members);
         self.roads.push(Road { parent: first, links, members: member_range });
@@ -396,14 +402,14 @@ impl<'a, E: RootEntries + ?Sized> Ctx<'a, E> {
         Ctx { entries, root_files, tree, tops, now }
     }
 
-    /// Calls `f` with each file of `dir` placed on its platform: owner, size, last write time, class.
-    pub(super) fn files(&self, dir: Dir, mut f: impl FnMut(Owner, u64, i64, FileClass)) {
+    /// Calls `f` with each file of `dir` placed on its platform: owner, size, last write time, class, flags.
+    pub(super) fn files(&self, dir: Dir, mut f: impl FnMut(Owner, u64, i64, FileClass, u8)) {
         match (dir.owner, dir.node, self.tree) {
             (Owner::Root, _, _) => {
                 let rows = (0..self.entries.count()).filter(|&row| !self.entries.is_folder(row)).take(MAX_ROOT_FILES);
                 for row in rows {
                     let e = self.entries.entry(row);
-                    f(Owner::Row(row as u32), e.size, e.modified, FileClass::of_name(e.name));
+                    f(Owner::Row(row as u32), e.size, e.modified, FileClass::of_name(e.name), e.flags);
                 }
             }
             (_, Some(node), Some(t)) => {
@@ -411,12 +417,22 @@ impl<'a, E: RootEntries + ?Sized> Ctx<'a, E> {
                 for c in n.first..n.first + n.files {
                     let child = &t.nodes[c as usize];
                     if let NodeKind::File(class) = child.kind {
-                        f(Owner::Node(c), child.size, child.modified, class);
+                        f(Owner::Node(c), child.size, child.modified, class, child.flags);
                     }
                 }
             }
             _ => {}
         }
+    }
+
+    /// The flags of folder `dir`'s platform: the shown item's (hidden, link) and the scan's (no access, another
+    /// file system).
+    pub(super) fn flags(&self, dir: Dir) -> u8 {
+        let item = match dir.owner {
+            Owner::Row(row) => self.entries.entry(row as usize).flags,
+            _ => 0,
+        };
+        item | dir.node.zip(self.tree).map_or(0, |(n, t)| t.nodes[n as usize].flags)
     }
 
     /// The size and newest change of `dir` as far as known: the root sums its items (a folder by its calculated

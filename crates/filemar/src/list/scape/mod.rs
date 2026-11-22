@@ -9,7 +9,10 @@
 //! shadows ([`shadow`]) and the sky follows the clock. The FSN view (`ViewMode::Fsn`) is the same machinery with
 //! core `scape::fsn`'s layout, the whole tree scanned, the boxes colored by age and no hinterland; its clicks fly,
 //! its wires carry rides, its arrow keys step through the tree and it prunes ([`fsn`]), light cones mark its
-//! selection ([`cones`]), its overview map shows the whole tree from above ([`map`]) and its search fades what does not lead to a match and lights the wires to them ([`beams`]).
+//! selection ([`cones`]), its overview map shows the whole tree from above ([`map`]), its search fades what does
+//! not lead to a match and lights the wires to them ([`beams`]), and its objects show cut, hidden, link, no access,
+//! another file system, more entries than placed, folder colors and tags by shape and material ([`looks`], with
+//! the scanned subfolders' cut items, colors and tags in [`states`]).
 
 mod arrive;
 mod beams;
@@ -19,13 +22,17 @@ mod fsn;
 mod ground;
 mod input;
 mod live;
+mod looks;
 mod map;
 mod paint;
 mod picked;
 mod road;
 mod scan;
 mod shadow;
+mod states;
 mod trail;
+
+pub(super) use scan::NodeTags;
 
 use super::FileList;
 use super::geom::{Rect, V2, v2};
@@ -36,7 +43,7 @@ use filemar_core::scape::behind::Hinterland;
 use filemar_core::scape::camera::{Camera, Flight, Travel};
 use filemar_core::scape::glide::Glide;
 use filemar_core::scape::project::Projector;
-use filemar_core::scape::scan::Tree;
+use filemar_core::scape::scan::{Tree, flags};
 use filemar_core::scape::scene::{Owner, RootEntries, RootEntry, Scene};
 use filemar_core::scape::view;
 use filemar_core::settings::ViewMode;
@@ -99,6 +106,8 @@ pub(super) struct Scape {
     cones: Vec<(u32, f32)>,
     /// The FSN view's overview map.
     map: map::MapState,
+    /// The FSN view's cut items, folder colors and tags of the scanned subfolders.
+    states: states::States,
 }
 
 /// What a scene is built from: view version, load generation, scan version, calculated folder sizes, FSN view,
@@ -175,7 +184,10 @@ impl RootEntries for Shown<'_> {
         let it = self.list.listing.item(i as usize);
         // A folder's size is its total only once it was calculated.
         let size = if !it.is_dir() || self.list.folder_size_known(i) { it.size } else { 0 };
-        RootEntry { name: self.list.listing.name(i as usize), size, modified: it.modified, folder: it.is_dir() }
+        let hidden = if it.is_hidden() { flags::HIDDEN } else { 0 };
+        let flags = hidden | if it.is_link() { flags::LINK } else { 0 };
+        let name = self.list.listing.name(i as usize);
+        RootEntry { name, size, modified: it.modified, folder: it.is_dir(), flags }
     }
 }
 
@@ -245,6 +257,9 @@ impl FileList {
             self.scape_arrive(cx);
         }
         self.scape_update_beams(cx);
+        if self.is_fsn() {
+            self.scape_sync_states(cx);
+        }
         if self.sel.cursor != self.scape.followed {
             self.scape.followed = self.sel.cursor;
             if let Some(b) = self.sel.cursor.and_then(|item| self.scape_block_of_item(item))

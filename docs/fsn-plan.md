@@ -101,7 +101,7 @@ The file type is not shown by color, as in the original.
 ## Scan
 
 - As in the original, the whole tree below the tab's folder is scanned, on a worker, breadth first (near levels
-  first), links and other file system types not entered, mount points of the same type entered.
+  first), links and mount points (another file system) not entered.
 - A node budget keeps the frames and the layout's size in bounds (the original turned chunky above about 1,500
   directories): 8,000 nodes, 100 files and 100 folders per folder, about 2,000 folders; scanning a home folder to it
   takes about 20 ms, building the scene below 1 ms. What lies beyond it stays an unread pedestal. Frame times are
@@ -171,7 +171,9 @@ The file type is not shown by color, as in the original.
 2. **Use (done):** click with flight, travel on wires, light cones, arrow keys, warp, prune with animation.
 3. **Search (done):** fading, beams, lit wires, match count, next and previous match.
 4. **Overview map (done).**
-5. **Remaining states:** tags, cut, hidden, links, no access, more than placed, folder colors, other file systems.
+5. **Remaining states (done):** tags, cut, hidden, links, no access, more than placed, folder colors, other file
+   systems. The scanned subfolders' tags come from the tag index (no attribute is read for them), their cut items
+   from the clipboard's cut mark; every mount point counts as another file system, a top folder included.
 6. **Scan database.**
 
 ## Sources

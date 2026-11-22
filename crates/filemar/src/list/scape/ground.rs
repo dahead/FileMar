@@ -10,7 +10,7 @@ use crate::theme::scape::{self as sm, ScapeColors};
 use filemar_core::scape::camera::Camera;
 use filemar_core::scape::math::{Vec3, vec3};
 use filemar_core::scape::project::{P2, Projector};
-use filemar_core::scape::scene::Scene;
+use filemar_core::scape::scene::{Link, Scene};
 use filemar_core::scape::sky;
 use gpui::{Path, Pixels, Rgba, Window, linear_color_stop, linear_gradient, point, px};
 
@@ -109,8 +109,8 @@ pub(super) fn grid(window: &mut Window, pr: &Projector, camera: &Camera, c: &Sca
     paint_bands(window, bands, c.grid, c);
 }
 
-/// The lines between the platforms and the pruned folders' cut stubs, fogged like the blocks and left out beyond
-/// the draw distance; the lit `trail` over them with a soft glow, the FSN view's wires to its search's matches
+/// The lines between the platforms (dashed to a link or another file system) and the pruned folders' cut stubs,
+/// fogged like the blocks and left out beyond the draw distance; the lit `trail` over them with a soft glow, the FSN view's wires to its search's matches
 /// (`found`) in the beams' light, the road `hovered` (or the FSN view's wire `way` under the pointer) lit and wider,
 /// the road `chosen` whole, widest and in front (`roads`: hovered, chosen; `lit`: trail, found, way).
 pub(super) fn links(
@@ -127,8 +127,10 @@ pub(super) fn links(
     let (mut hover, mut road) = (None, None);
     for l in &scene.links {
         if Some(l.road) == chosen {
-            if let Some((a, b)) = pr.segment(l.a, l.b) {
-                line_quad(&mut road, a, b, sm::ROAD_WIDTH);
+            for (a, b) in dashes(l) {
+                if let Some((a, b)) = pr.segment(a, b) {
+                    line_quad(&mut road, a, b, sm::ROAD_WIDTH);
+                }
             }
             continue;
         }
@@ -138,6 +140,14 @@ pub(super) fn links(
         }
         let lit = Some(l.road) == hovered;
         let width = if lit { sm::ROAD_HOVER_WIDTH } else { sm::LINK_WIDTH };
+        if l.dashed {
+            for (a, b) in dashes(l) {
+                let Some((sa, sb)) = pr.segment(a, b) else { continue };
+                let path = if lit { &mut hover } else { &mut bands[band(a.lerp(b, 0.5).distance(eye))] };
+                line_quad(path, sa, sb, width);
+            }
+            continue;
+        }
         let far = l.a.distance(eye).max(l.b.distance(eye));
         // A line within one fog band is one piece; a long one is cut so each piece gets its own band.
         let pieces = if band(near) == band(far) { 1.0 } else { (l.a.distance(l.b) / sm::LINK_PIECE).ceil().max(1.0) };
@@ -182,6 +192,19 @@ pub(super) fn links(
 
 /// Straight lines on the ground.
 type Lines<'a> = &'a [(Vec3, Vec3)];
+
+/// The pieces of `l` to draw: its dashes when it is dashed, else all of it.
+fn dashes(l: &Link) -> impl Iterator<Item = (Vec3, Vec3)> {
+    let len = l.a.distance(l.b);
+    let n = if l.dashed && len > 0.0 { (len / sm::DASH_PERIOD).ceil() as u32 } else { 1 };
+    (0..n).map(move |i| {
+        if !l.dashed {
+            return (l.a, l.b);
+        }
+        let t = i as f32 * sm::DASH_PERIOD / len;
+        (l.a.lerp(l.b, t), l.a.lerp(l.b, (t + sm::DASH / len).min(1.0)))
+    })
+}
 
 fn pp(p: P2) -> gpui::Point<Pixels> {
     point(px(p[0]), px(p[1]))

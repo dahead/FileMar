@@ -58,6 +58,7 @@ impl FileList {
             dirs_per_dir: 0,
             max_nodes: items.len() as u32 + 1,
             show_hidden: self.show_hidden,
+            mounted_tops: true,
         };
         let (send, reader, root) = (self.sender(), self.platform.dir_reader(), self.folder.clone());
         let _ = std::thread::Builder::new().name("timeline-scan".into()).spawn(move || {

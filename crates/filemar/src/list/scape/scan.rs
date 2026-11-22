@@ -2,7 +2,8 @@
 //! (again after a refresh, and after an operation changed a folder below it), cancelled when the list moves on;
 //! the result replaces the scene's subfolder contents. The same worker first reads the parent folder for the
 //! hinterland (core `scape::behind`). The FSN view scans the whole tree up to its budget (core `scape::fsn::LIMITS`)
-//! and has no hinterland. Search results, archives and virtual folders are not scanned.
+//! and has no hinterland; it does not enter linked subfolders and takes the tags the tag index knows below the
+//! folder along. Search results, archives and virtual folders are not scanned.
 
 use super::super::FileList;
 use super::super::receive::Async;
@@ -11,7 +12,21 @@ use filemar_core::scape::behind::{self, Hinterland};
 use filemar_core::scape::fsn;
 use filemar_core::scape::scan::{Limits, Tree, scan};
 use filemar_core::scape::scene::MAX_ROOT_DIRS;
+use std::path::Path;
 use std::sync::Arc;
+
+/// Stored tag values of scan nodes (node, value).
+pub(in crate::list) type NodeTags = Vec<(u32, Box<str>)>;
+
+/// The tags of `tree`'s nodes below `root` as the tag index knows them (blocking: on the worker).
+fn node_tags(tree: &Tree, root: &Path) -> NodeTags {
+    let mut found: NodeTags = crate::tag_index::items_under(root.to_path_buf())
+        .into_iter()
+        .filter_map(|(path, value)| Some((tree.find(root, &path)?, value.into_boxed_str())))
+        .collect();
+    found.sort_unstable_by_key(|(n, _)| *n);
+    found
+}
 
 /// A running or finished scan: the load generation it is for and whether for the FSN view.
 #[derive(Default)]
@@ -36,10 +51,12 @@ impl FileList {
         if self.search.is_some() || !self.has_local_items() {
             return;
         }
+        // The FSN view enters no links (their pedestals stay empty).
+        let entered = |it: &filemar_core::listing::FileItem| it.is_dir() && !(fsn && it.is_link());
         let tops: Vec<std::ffi::OsString> = self
             .view
             .iter()
-            .filter(|&&i| self.listing.item(i as usize).is_dir())
+            .filter(|&&i| entered(self.listing.item(i as usize)))
             .take(MAX_ROOT_DIRS)
             .map(|&i| self.listing.os_name(i as usize).to_owned())
             .collect();
@@ -59,7 +76,8 @@ impl FileList {
             if !tops.is_empty()
                 && let Ok(tree) = scan(&root, &tops, reader.as_ref(), limits, &control)
             {
-                send(Async::Scape(generation, Arc::new(tree)));
+                let tags = if fsn { node_tags(&tree, &root) } else { Vec::new() };
+                send(Async::Scape(generation, Arc::new(tree), tags));
             }
         });
     }
@@ -73,11 +91,12 @@ impl FileList {
         self.scape.tree_version += 1;
     }
 
-    /// A scan arrived from the worker; one for an older load is dropped.
-    pub(in crate::list) fn set_scape_tree(&mut self, generation: u64, tree: Arc<Tree>) {
+    /// A scan arrived from the worker with the tags of its nodes; one for an older load is dropped.
+    pub(in crate::list) fn set_scape_tree(&mut self, generation: u64, tree: Arc<Tree>, tags: NodeTags) {
         if generation != self.load_generation {
             return;
         }
+        self.scape_set_node_tags(tags);
         self.scape.scan.job = None;
         self.scape_live_tree(&tree);
         self.scape.tree = Some(tree);

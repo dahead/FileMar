@@ -9,7 +9,7 @@
 
 use super::math::{Aabb, vec3};
 use super::scan::Tree;
-use super::scan::{Limits, NodeKind};
+use super::scan::{Limits, NodeKind, flags};
 use super::scene::{
     BLOCK, Block, CELL, Ctx, Dir, Group, LINK_Y, Link, Look, MARGIN, MIN_PLATFORM, Member, Owner, Road, RootEntries,
     Scene, Stub, file_height, patina,
@@ -18,9 +18,15 @@ use std::collections::HashSet;
 
 /// The scan of the FSN view: the whole tree below the shown folder, nearest levels first, up to a node budget (the
 /// original turned slow beyond about 1,500 folders; 8,000 nodes are about 2,000 folders and keep a large tree's
-/// neighbors closer than more would); what lies beyond is not read.
-pub const LIMITS: Limits =
-    Limits { levels: u8::MAX, files_per_dir: 100, dirs_per_dir: 100, max_nodes: 8_000, show_hidden: false };
+/// neighbors closer than more would); what lies beyond is not read, nor are links and other file systems.
+pub const LIMITS: Limits = Limits {
+    levels: u8::MAX,
+    files_per_dir: 100,
+    dirs_per_dir: 100,
+    max_nodes: 8_000,
+    show_hidden: false,
+    mounted_tops: false,
+};
 
 /// Space between siblings, and the band between a pedestal and its row of children where the wires fan out.
 const GAP: f32 = 2.0;
@@ -76,12 +82,13 @@ impl Scene {
         let pedestal = Aabb { min: vec3(cx - m.w / 2.0, 0.0, back), max: vec3(cx + m.w / 2.0, m.h, near) };
         let first = self.blocks.len() as u32;
         let aged = patina(ctx.facts(dir).modified, ctx.now);
-        let read = m.own.is_some();
-        self.blocks.push(Block { aabb: pedestal, owner: dir.owner, look: Look::Platform { read }, patina: aged });
+        let (read, flags) = (m.own.is_some(), ctx.flags(dir));
+        let look = Look::Platform { read };
+        self.blocks.push(Block { aabb: pedestal, owner: dir.owner, look, patina: aged, flags });
         let mut bounds = pedestal;
         let mut i = 0;
         // Rows from the back left, read like a page from the camera (the arrow keys move through them so).
-        ctx.files(dir, |owner, size, modified, class| {
+        ctx.files(dir, |owner, size, modified, class, flags| {
             let (col, row) = (i % m.cols, i / m.cols);
             let x = pedestal.min.x + MARGIN + CELL * (col as f32 + 0.5);
             let z = back + MARGIN + CELL * (row as f32 + 0.5);
@@ -90,7 +97,8 @@ impl Scene {
                 max: vec3(x + BLOCK / 2.0, m.h + file_height(size), z + BLOCK / 2.0),
             };
             bounds = bounds.union(&aabb);
-            self.blocks.push(Block { aabb, owner, look: Look::File(class), patina: patina(modified, ctx.now) });
+            let aged = patina(modified, ctx.now);
+            self.blocks.push(Block { aabb, owner, look: Look::File(class), patina: aged, flags });
             i += 1;
         });
         let more = ctx.more(dir);
@@ -117,7 +125,8 @@ impl Scene {
             for (child, cm) in &m.children[start..end] {
                 let child_cx = x + cm.sub_w / 2.0;
                 let front = vec3(child_cx, LINK_Y, row_near);
-                lines.push([fan, front]);
+                // The wire to a link or to another file system is dashed.
+                lines.push(([fan, front], ctx.flags(*child) & (flags::LINK | flags::FOREIGN) != 0));
                 let mut way = vec![origin];
                 if k > 0 {
                     way.extend([vec3(spine, LINK_Y, back), fan]);
@@ -134,13 +143,13 @@ impl Scene {
             (start, far) = (end, row_far);
             if k + 1 == m.rows.len() && k > 0 {
                 // The spine: along the pedestal's back to the left, then back to the last row's band.
-                lines.push([origin, vec3(spine, LINK_Y, back)]);
-                lines.push([vec3(spine, LINK_Y, back), fan]);
+                lines.push(([origin, vec3(spine, LINK_Y, back)], false));
+                lines.push(([vec3(spine, LINK_Y, back), fan], false));
             }
         }
         let road = self.roads.len() as u32;
         let links = (self.links.len() as u32, (self.links.len() + lines.len()) as u32);
-        self.links.extend(lines.into_iter().map(|[a, b]| Link { a, b, road }));
+        self.links.extend(lines.into_iter().map(|([a, b], dashed)| Link { a, b, road, dashed }));
         let member_range = (self.members.len() as u32, (self.members.len() + members.len()) as u32);
         self.members.extend(members);
         self.roads.push(Road { parent: first, links, members: member_range });

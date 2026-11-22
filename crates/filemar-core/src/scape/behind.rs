@@ -161,6 +161,7 @@ impl Scene {
             owner: Owner::Behind(0),
             look: Look::Platform { read: true },
             patina: aged(0),
+            flags: 0,
         });
         let mut bounds = platform;
         let first_file = 1 + h.before + h.after;
@@ -175,7 +176,8 @@ impl Scene {
                 max: vec3(x + BLOCK / 2.0, top, z + BLOCK / 2.0),
             };
             bounds = bounds.union(&aabb);
-            self.blocks.push(Block { aabb, owner: Owner::Behind(i as u32), look: Look::File(class), patina: aged(i) });
+            let (owner, look) = (Owner::Behind(i as u32), Look::File(class));
+            self.blocks.push(Block { aabb, owner, look, patina: aged(i), flags: 0 });
         }
         let (size, more) = (Some(h.files_size), h.more);
         self.groups.push(Group { bounds, first: parent, end: self.blocks.len() as u32, more, size, exact: false });
@@ -204,7 +206,7 @@ impl Scene {
             };
             let b = self.blocks.len() as u32;
             let look = Look::Platform { read: false };
-            self.blocks.push(Block { aabb, owner: Owner::Behind(i as u32), look, patina: aged(i) });
+            self.blocks.push(Block { aabb, owner: Owner::Behind(i as u32), look, patina: aged(i), flags: 0 });
             self.groups.push(Group { bounds: aabb, first: b, end: b + 1, more: 0, size: None, exact: false });
             let way = way(self, x);
             members.push(Member { block: b, sign: vec3(x, LINK_Y, sign_z), way });
@@ -215,7 +217,7 @@ impl Scene {
         lines.push([vec3(lo, LINK_Y, lane), vec3(hi, LINK_Y, lane)]);
         let road = self.roads.len() as u32;
         let links = (self.links.len() as u32, (self.links.len() + lines.len()) as u32);
-        self.links.extend(lines.into_iter().map(|[a, b]| Link { a, b, road }));
+        self.links.extend(lines.into_iter().map(|[a, b]| Link { a, b, road, dashed: false }));
         let member_range = (self.members.len() as u32, (self.members.len() + members.len()) as u32);
         self.members.extend(members);
         self.roads.push(Road { parent, links, members: member_range });
