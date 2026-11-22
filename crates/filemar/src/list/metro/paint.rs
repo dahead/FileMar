@@ -1,23 +1,22 @@
-//! One frame of the metro map: the plain ground with its faint dot grid, the lines (those off the way to "YOU" mixed
-//! into the ground, the "+n" spurs dashed), the crossbars at the line ends, the stations (a circle, or a pill where
-//! lines of several colors leave), their labels and the "YOU" tag. Only what is in view is drawn; the map is laid
-//! out again only when a new tree arrives or the orientation changes.
+//! One frame of the metro map: the plain ground with its faint dot grid, the lines running straight from station to
+//! station, the stations (white, ringed in their line's color; the top ringed in ink), their bold names (with the
+//! count of subfolders not shown after the top's and the tab's), and the tab's station filled orange with a soft
+//! halo under the "YOU" tag. Only what is in view is drawn; the map is laid out again only when a new tree arrives,
+//! the orientation changes or "YOU" moves (the map shows the way to it).
 
 use super::super::FileList;
 use super::super::geom::{Rect, V2, v2};
-use super::super::text::{Painter, Size};
+use super::super::text::{Painter, Size, faded};
 use crate::shared::Shared;
 use crate::theme::metro::{self as tm, MetroColors};
 use filemar_core::i18n::t;
 use filemar_core::metro::{Orientation, Side, StationKind, layout};
-use filemar_core::scape::scan::NONE;
-use gpui::{Bounds, Context, Hitbox, Pixels, Rgba, Window};
+use gpui::{Bounds, Context, Hitbox, Pixels, Window};
 
-/// Screen room around the view in which stations and lines are still drawn (labels and pills reach out).
+/// Screen room around the view in which stations and lines are still drawn (names reach out).
 const CULL: f32 = 240.0;
-/// Dashes of a "+n" spur: drawn and left out (pixels at zoom 1).
-const DASH: f32 = 7.0;
-const DASH_GAP: f32 = 5.0;
+/// Opacity of the halo around "YOU".
+const HALO: f32 = 0.22;
 
 impl FileList {
     pub(in crate::list) fn paint_metro(
@@ -35,27 +34,12 @@ impl FileList {
         let horizontal = !Shared::get(cx).settings.metro_vertical;
         let orientation = if horizontal { Orientation::LeftRight } else { Orientation::TopDown };
         let colors = MetroColors::new(self.palette);
-        let pointer = V2::from_point(window.mouse_position());
-        self.pointer.pos = pointer;
+        self.pointer.pos = V2::from_point(window.mouse_position());
         if self.pointer.tip.take().is_some() {
             cx.notify();
         }
         let mut pt = Painter::new(window, cx);
-        if let Some(tree) = self.metro.tree.clone()
-            && self.metro.built != Some((self.metro.trees, orientation))
-        {
-            let max = if horizontal { tm::LABEL_MAX_HORIZONTAL } else { tm::LABEL_MAX };
-            self.metro.labels.clear();
-            self.metro.labels.extend(
-                (0..tree.nodes.len() as u32)
-                    .map(|n| tree.name(n).chars().map(|c| pt.glyph_width(c, Size::Body)).sum::<f32>().min(max)),
-            );
-            let m = tm::metrics(horizontal, pt.line_height(Size::Body));
-            self.metro.map = layout(&tree, &self.metro.labels, orientation, &m);
-            self.metro.built = Some((self.metro.trees, orientation));
-            (self.metro.placed, self.metro.shown_here, self.metro.here) = (false, None, None);
-        }
-        self.metro_find_here();
+        self.metro_build(&mut pt, orientation);
         if !self.metro.map.stations.is_empty() {
             if !self.metro.placed {
                 self.metro.fit();
@@ -77,22 +61,34 @@ impl FileList {
         super::input::listen(cx.entity().downgrade(), hitbox, window);
     }
 
-    /// Finds the station of the tab's folder and the way to it from the top.
-    fn metro_find_here(&mut self) {
+    /// Lays the map out when a new tree arrived, the orientation changed or "YOU" moved; a new tree or orientation
+    /// is fitted to the view anew, a move of "YOU" keeps the camera.
+    fn metro_build(&mut self, pt: &mut Painter, orientation: Orientation) {
         let mt = &self.metro;
-        let (Some(anchor), Some(tree)) = (mt.anchor.as_deref(), mt.tree.as_deref()) else { return };
-        let here = Self::metro_node_of(tree, anchor, &self.folder).and_then(|node| mt.map.station_of(node));
-        if here == mt.here && mt.on_way.len() == mt.map.stations.len() {
+        let (Some(anchor), Some(tree)) = (mt.anchor.as_deref(), mt.tree.clone()) else { return };
+        let node = Self::metro_node_of(&tree, anchor, &self.folder);
+        let key = (mt.trees, orientation, node);
+        if mt.built == Some(key) {
             return;
         }
+        let fresh = mt.built.is_none_or(|b| (b.0, b.1) != (key.0, key.1));
+        let horizontal = orientation == Orientation::LeftRight;
+        if fresh {
+            let max = if horizontal { tm::LABEL_MAX_HORIZONTAL } else { tm::LABEL_MAX };
+            self.metro.labels.clear();
+            self.metro.labels.extend(
+                (0..tree.nodes.len() as u32)
+                    .map(|n| tree.name(n).chars().map(|c| pt.glyph_width(c, Size::Map)).sum::<f32>().min(max)),
+            );
+        }
+        let m = tm::metrics(horizontal, pt.line_height(Size::Map));
         let mt = &mut self.metro;
-        mt.here = here;
-        mt.on_way.clear();
-        mt.on_way.resize(mt.map.stations.len(), false);
-        let mut s = here.unwrap_or(NONE);
-        while s != NONE {
-            mt.on_way[s as usize] = true;
-            s = mt.map.stations[s as usize].parent;
+        mt.map = layout(&tree, &mt.labels, node, orientation, &m);
+        mt.built = Some(key);
+        mt.here = node.and_then(|n| mt.map.station_of(n));
+        mt.shown_here = None;
+        if fresh {
+            mt.placed = false;
         }
     }
 
@@ -117,55 +113,26 @@ impl FileList {
         }
     }
 
-    /// The lines: the "+n" spurs first, then the muted ones, the way to "YOU" on top; and the line ends.
-    fn paint_metro_lines(&mut self, pt: &mut Painter, c: &MetroColors) {
-        let z = self.metro.camera.zoom;
-        let width = (tm::LINE * z).max(1.5);
-        let view = self.metro.area.shrink2(v2(-CULL, -CULL));
-        let mut points = std::mem::take(&mut self.metro.points);
+    /// Every line straight from a station to its child.
+    fn paint_metro_lines(&self, pt: &mut Painter, c: &MetroColors) {
         let mt = &self.metro;
-        let way = |s: usize| mt.on_way.get(s).copied().unwrap_or(false) || mt.here.is_none();
-        for pass in 0..3 {
-            for (s, st) in mt.map.stations.iter().enumerate().skip(1) {
-                let more = matches!(st.kind, StationKind::More(_));
-                let lit = way(s);
-                if (pass == 0) != more || (pass == 2) != (lit && !more) {
-                    continue;
-                }
-                points.clear();
-                points.extend(mt.map.route(s as u32).iter().map(|p| mt.at(p[0], p[1])));
-                if !points.iter().any(|&p| view.contains(p)) {
-                    continue;
-                }
-                if more {
-                    dashed(pt, &points, width * 0.6, c.more, z);
-                    continue;
-                }
-                let color = c.line(st.line, !lit);
-                pt.polyline(&points, width, color);
-                if st.kind == StationKind::Terminus && points.len() >= 2 {
-                    let (a, b) = (points[points.len() - 2], points[points.len() - 1]);
-                    let d = b - a;
-                    let len = (d.x * d.x + d.y * d.y).sqrt().max(1e-3);
-                    let u = d * (1.0 / len);
-                    let n = v2(-u.y, u.x);
-                    let end = b + u * ((st_radius(st.kind) + tm::CAP_GAP) * z);
-                    pt.polyline(&[b, end], width, color);
-                    let half = n * (tm::CAP * z / 2.0);
-                    pt.polyline(&[end - half, end + half], width, color);
-                }
+        let width = (tm::LINE * mt.camera.zoom).max(1.5);
+        let view = mt.area.shrink2(v2(-CULL, -CULL));
+        for st in mt.map.stations.iter().skip(1) {
+            let p = &mt.map.stations[st.parent as usize];
+            let (a, b) = (mt.at(p.d, p.b), mt.at(st.d, st.b));
+            if view.intersects(Rect::from_two_pos(a, b)) {
+                pt.polyline(&[a, b], width, c.line(st.line));
             }
         }
-        self.metro.points = points;
     }
 
     fn paint_metro_stations(&self, pt: &mut Painter, c: &MetroColors) {
         let mt = &self.metro;
         let z = mt.camera.zoom;
         let view = mt.area.shrink2(v2(-CULL, -CULL));
-        let labels = z >= tm::LABEL_ZOOM_MIN;
+        let names = z >= tm::LABEL_ZOOM_MIN;
         let horizontal = mt.orientation() == Orientation::LeftRight;
-        let line_h = pt.line_height(Size::Body);
         let max = if horizontal { tm::LABEL_MAX_HORIZONTAL } else { tm::LABEL_MAX };
         let tree = mt.tree.as_deref();
         for (s, st) in mt.map.stations.iter().enumerate() {
@@ -173,46 +140,46 @@ impl FileList {
             if !view.contains(p) {
                 continue;
             }
-            let r = st_radius(st.kind) * z;
-            let shape = self.metro_station_rect(s as u32);
-            let more = matches!(st.kind, StationKind::More(_));
-            let (fill, border) = if more { (c.ground, c.more) } else { (c.station, c.outline) };
-            let outline = (tm::OUTLINE * z).max(1.5) * if more { 0.7 } else { 1.0 };
-            pt.outlined(shape, r, fill, outline, border);
-            if !labels {
+            let top = st.kind == StationKind::Top;
+            let here = mt.here == Some(s as u32);
+            let r = if top { tm::TOP_RADIUS } else { tm::STOP_RADIUS } * z;
+            let shape = Rect::from_center_size(p, v2(2.0 * r, 2.0 * r));
+            if here {
+                pt.circle_filled(p, r * tm::YOU_HALO, faded(c.you, HALO));
+                pt.outlined(shape, r, c.you, tm::YOU_RING * z, c.station);
+            } else if top {
+                pt.outlined(shape, r, c.station, tm::TOP_RING * z, c.ink);
+            } else {
+                pt.outlined(shape, r, c.station, tm::STOP_RING * z, c.line(st.line));
+            }
+            if !names {
                 continue;
             }
-            let more_text;
-            let (text, color) = match st.kind {
-                StationKind::More(n) => {
-                    more_text = filemar_core::tn!("metro.more", n as usize, n);
-                    (more_text.as_str(), c.more)
-                }
-                _ if st.node == 0 => (self.metro_top_name(), c.label),
-                _ => (tree.map_or("", |t| t.name(st.node)), c.label),
+            let size = if top { Size::MapTitle } else { Size::Map };
+            let name = if top { self.metro_top_name() } else { tree.map_or("", |t| t.name(st.node)) };
+            let (shaped, _) = pt.name_line_in(name, size, c.label, max);
+            let w = f32::from(shaped.width());
+            let (gap, h) = (tm::LABEL_GAP, pt.line_height(size));
+            // Above the top stands its name, above the "YOU" tag when the tab is there.
+            let above = if here { self.metro_tag_top(pt, p, r) } else { shape.top() };
+            let (x, y) = match (top, horizontal, st.side) {
+                (true, false, _) => (p.x - w / 2.0, above - gap - h / 2.0),
+                (true, true, _) => (shape.left() - gap - w, p.y),
+                (false, true, _) => (p.x - r, shape.bottom() + gap + h / 2.0),
+                (false, false, Side::Before) => (shape.left() - gap - w, p.y),
+                (false, false, Side::After) => (shape.right() + gap, p.y),
             };
-            let (line, _) = pt.name_line(text, color, max);
-            let w = f32::from(line.width());
-            let gap = tm::LABEL_GAP;
-            let (x, y) = match (st.kind, horizontal, st.side) {
-                (StationKind::Top, false, _) => (p.x - w / 2.0, shape.top() - gap - line_h / 2.0),
-                (StationKind::Top, true, _) => (shape.left() - gap - w, p.y),
-                (_, true, _) => (p.x - r, shape.bottom() + gap + line_h / 2.0),
-                (_, false, Side::Before) => (shape.left() - gap - w, p.y),
-                (_, false, Side::After) => (shape.right() + gap, p.y),
-            };
-            pt.line(&line, x, y, Size::Body);
+            pt.line(&shaped, x, y, size);
+            if (top || here) && st.hidden > 0 {
+                let count = filemar_core::tn!("metro.more", st.hidden as usize, st.hidden);
+                let counted = pt.shape(&count, Size::Small, c.count);
+                let cw = f32::from(counted.width());
+                let before = !horizontal && !top && st.side == Side::Before;
+                let cx = if before { x - tm::COUNT_GAP - cw } else { x + w + tm::COUNT_GAP };
+                pt.line(&counted, cx, y, Size::Small);
+            }
         }
-        self.paint_metro_here(pt, c);
-    }
-
-    /// The station's circle or pill on screen.
-    fn metro_station_rect(&self, s: u32) -> Rect {
-        let mt = &self.metro;
-        let st = &mt.map.stations[s as usize];
-        let r = st_radius(st.kind) * mt.camera.zoom;
-        let (a, b) = (mt.at(st.d, st.b + st.span.0), mt.at(st.d, st.b + st.span.1));
-        Rect::from_min_max(v2(a.x.min(b.x) - r, a.y.min(b.y) - r), v2(a.x.max(b.x) + r, a.y.max(b.y) + r))
+        self.paint_metro_tag(pt, c);
     }
 
     /// The top station's name: the anchor's folder name, a drive's root as its path.
@@ -221,58 +188,29 @@ impl FileList {
         anchor.file_name().unwrap_or(anchor.as_os_str()).to_str().unwrap_or("")
     }
 
-    /// The "YOU" tag beside the tab's station, on the side away from its label, and a ring around the station.
-    fn paint_metro_here(&self, pt: &mut Painter, c: &MetroColors) {
+    /// The top edge of the "YOU" tag above a station of radius `r` (on screen) at `p`.
+    fn metro_tag_top(&self, pt: &Painter, p: V2, r: f32) -> f32 {
+        let height = pt.line_height(Size::Map) + tm::YOU_PAD;
+        p.y - r * tm::YOU_HALO - tm::YOU_GAP - tm::YOU_POINTER_HEIGHT - height
+    }
+
+    /// The "YOU" tag above the tab's station, pointing down at it.
+    fn paint_metro_tag(&self, pt: &mut Painter, c: &MetroColors) {
         let mt = &self.metro;
         let Some(s) = mt.here else { return };
         let st = &mt.map.stations[s as usize];
-        let shape = self.metro_station_rect(s);
-        let ring = tm::YOU_RING * 2.0;
-        let grown = Rect::from_min_max(shape.min - v2(ring, ring), shape.max + v2(ring, ring));
-        pt.stroke(grown, grown.height().min(grown.width()) / 2.0, tm::YOU_RING, c.you);
-        let text = t("metro.you");
-        let line = pt.shape(text, Size::Small, c.you_text);
-        let size = v2(f32::from(line.width()) + 2.0 * tm::YOU_PAD, pt.line_height(Size::Small) + tm::YOU_PAD);
+        let z = mt.camera.zoom;
         let p = mt.at(st.d, st.b);
-        let horizontal = mt.orientation() == Orientation::LeftRight;
-        let min = match (horizontal, st.side, st.kind) {
-            (true, ..) => v2(p.x - size.x / 2.0, grown.top() - tm::YOU_GAP - size.y),
-            (false, Side::Before, k) if k != StationKind::Top => v2(grown.right() + tm::YOU_GAP, p.y - size.y / 2.0),
-            (false, ..) => v2(grown.left() - tm::YOU_GAP - size.x, p.y - size.y / 2.0),
-        };
-        let tag = Rect::from_min_size(min, size);
+        let r = if st.kind == StationKind::Top { tm::TOP_RADIUS } else { tm::STOP_RADIUS } * z;
+        let line = pt.shape(t("metro.you"), Size::Map, c.you_text);
+        let size = v2(f32::from(line.width()) + 2.0 * tm::YOU_PAD, pt.line_height(Size::Map) + tm::YOU_PAD);
+        let tip = p.y - r * tm::YOU_HALO - tm::YOU_GAP;
+        let bottom = tip - tm::YOU_POINTER_HEIGHT;
+        let tag = Rect::from_min_size(v2(p.x - size.x / 2.0, self.metro_tag_top(pt, p, r)), size);
         pt.rect(tag, tm::YOU_RADIUS, c.you);
-        pt.line(&line, tag.left() + tm::YOU_PAD, tag.center().y, Size::Small);
-    }
-}
-
-/// The radius of a station of `kind` at zoom 1.
-fn st_radius(kind: StationKind) -> f32 {
-    match kind {
-        StationKind::Top | StationKind::Interchange => tm::INTERCHANGE_RADIUS,
-        _ => tm::STOP_RADIUS,
-    }
-}
-
-/// `points` as a dashed line.
-fn dashed(pt: &mut Painter, points: &[V2], width: f32, color: Rgba, zoom: f32) {
-    let (on, off) = (DASH * zoom, DASH_GAP * zoom);
-    let mut left = on;
-    let mut drawing = true;
-    for w in points.windows(2) {
-        let (mut a, b) = (w[0], w[1]);
-        let mut len = ((b.x - a.x).powi(2) + (b.y - a.y).powi(2)).sqrt();
-        while len > 1e-3 {
-            let step = left.min(len);
-            let next = a + (b - a) * (step / len);
-            if drawing {
-                pt.polyline(&[a, next], width, color);
-            }
-            (a, len, left) = (next, len - step, left - step);
-            if left <= 1e-3 {
-                drawing = !drawing;
-                left = if drawing { on } else { off };
-            }
-        }
+        let w = tm::YOU_POINTER;
+        // The pointer overlaps the tag a little, so no seam shows between them.
+        pt.polygon(&[v2(p.x - w, bottom - 1.0), v2(p.x + w, bottom - 1.0), v2(p.x, tip)], c.you);
+        pt.line(&line, tag.left() + tm::YOU_PAD, tag.center().y, Size::Map);
     }
 }

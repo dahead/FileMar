@@ -1,7 +1,7 @@
 //! The metro map view of the list (`ViewMode::Metro`, layout in core `metro`): the folder tree as a transit network
-//! map. The tab's folder becomes the map's top station (the anchor) when the view comes in; browsing to a folder on
-//! the map keeps the map and moves the "YOU" tag there, browsing anywhere else (also to the anchor's parent) makes
-//! that folder the new top. The anchor's subtree is read on a worker ([`scan`]); server folders, search results and
+//! map. The tab's folder becomes the map's top station (the anchor) when the view comes in; browsing to a folder below
+//! it (as deep as it was read) keeps the top, the map then shows the way there with the "YOU" tag, browsing anywhere
+//! else (also to the anchor's parent) makes that folder the new top. The anchor's subtree is read on a worker ([`scan`]); server folders, search results and
 //! virtual folders show only their subfolders from the list. [`paint`] draws a frame, [`input`] handles the mouse
 //! (wheel scrolls, Shift+wheel sideways, Ctrl+wheel zooms around the pointer, dragging the ground pans, a double
 //! click on a station goes there, a middle click opens it in a new tab).
@@ -40,15 +40,14 @@ pub(super) struct Metro {
     anchor: Option<PathBuf>,
     tree: Option<Arc<Tree>>,
     scan: scan::ScanState,
-    /// Counts the trees that arrived; the map is laid out for one of them and an orientation.
+    /// Counts the trees that arrived; the map is laid out for one of them, an orientation and the node of "YOU".
     trees: u64,
-    built: Option<(u64, Orientation)>,
+    built: Option<(u64, Orientation, Option<u32>)>,
     map: Map,
     /// The width of every node's label as drawn.
     labels: Vec<f32>,
-    /// The station of the tab's folder ("YOU"), and which stations lie on the way to it from the top.
+    /// The station of the tab's folder ("YOU").
     here: Option<u32>,
-    on_way: Vec<bool>,
     camera: Camera,
     /// The camera is set for the map built last (a new map is fitted to the view).
     placed: bool,
@@ -56,8 +55,6 @@ pub(super) struct Metro {
     shown_here: Option<u32>,
     area: Rect,
     input: input::InputState,
-    /// Scratch: a line's points on screen.
-    points: Vec<V2>,
 }
 
 impl Metro {
@@ -86,13 +83,17 @@ impl Metro {
         self.screen(self.world(d, b))
     }
 
-    /// The map's extent in world coordinates (labels included).
+    /// The map's extent in world coordinates (names and the "YOU" halo included).
     fn bounds(&self) -> Rect {
         let m = &self.map;
-        let before = tm::INTERCHANGE_RADIUS + tm::LABEL_GAP + tm::LABEL_MAX;
+        let horizontal = self.orientation() == Orientation::LeftRight;
+        // Before the top: its name (left to right: beside it, else above it and the "YOU" tag); after the deepest
+        // level: the names standing below their stations (left to right) or the halo of "YOU".
+        let before = if horizontal { tm::TOP_RADIUS + tm::LABEL_GAP + tm::LABEL_MAX } else { tm::TOP_ROOM };
+        let after = if horizontal { tm::LABEL_MAX_HORIZONTAL } else { tm::STOP_RADIUS * tm::YOU_HALO };
         let (b0, b1) = m.breadth;
-        let (a, b) =
-            (self.world(-before, b0), self.world(m.depth() + tm::INTERCHANGE_RADIUS + tm::CAP_GAP + tm::CAP, b1));
+        let pad = tm::STOP_RADIUS * tm::YOU_HALO;
+        let (a, b) = (self.world(-before, b0 - pad), self.world(m.depth() + after, b1 + pad));
         Rect::from_two_pos(a, b)
     }
 
@@ -101,7 +102,7 @@ impl Metro {
     fn fit(&mut self) {
         let b = self.bounds();
         let room = self.area.size() - v2(2.0 * tm::MARGIN, 2.0 * tm::MARGIN);
-        let zoom = (room.x / b.width().max(1.0)).min(room.y / b.height().max(1.0)).clamp(tm::ZOOM_MIN, 1.0);
+        let zoom = (room.x / b.width().max(1.0)).min(room.y / b.height().max(1.0)).clamp(tm::ZOOM_FIT_MIN, 1.0);
         self.camera.zoom = zoom;
         let view = self.area.size() * (1.0 / zoom);
         let margin = tm::MARGIN / zoom;
@@ -145,18 +146,11 @@ impl Metro {
 
     /// The station under screen point `p`.
     fn station_at(&self, p: V2) -> Option<u32> {
-        let z = self.camera.zoom;
         let m = tm::metrics(self.orientation() == Orientation::LeftRight, 0.0);
         self.map.stations.iter().enumerate().find_map(|(i, st)| {
-            let r = st.radius(&m);
-            let a = self.at(st.d, st.b + st.span.0);
-            let b = self.at(st.d, st.b + st.span.1);
-            let grow = r * z + tm::HIT_SLACK;
-            let hit = Rect::from_min_max(
-                v2(a.x.min(b.x) - grow, a.y.min(b.y) - grow),
-                v2(a.x.max(b.x) + grow, a.y.max(b.y) + grow),
-            );
-            hit.contains(p).then_some(i as u32)
+            let r = st.radius(&m) * self.camera.zoom + tm::HIT_SLACK;
+            let d = self.at(st.d, st.b) - p;
+            (d.x * d.x + d.y * d.y <= r * r).then_some(i as u32)
         })
     }
 }
@@ -214,8 +208,7 @@ impl FileList {
         let keep = match (&self.metro.anchor, &self.metro.tree) {
             (Some(a), _) if !local => *a == self.folder,
             (Some(a), None) => self.folder.starts_with(a),
-            (Some(a), Some(tree)) => Self::metro_node_of(tree, a, &self.folder)
-                .is_some_and(|node| node == 0 || self.metro.map.station_of(node).is_some()),
+            (Some(a), Some(tree)) => Self::metro_node_of(tree, a, &self.folder).is_some(),
             (None, _) => false,
         };
         if !keep || !self.metro.scan.fits(local, hidden, self.load_generation) {

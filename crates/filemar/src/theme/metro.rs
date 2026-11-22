@@ -1,100 +1,100 @@
-//! Sizes, durations and colors of the metro map view (`list/metro`), in the flat, calm look of a modern transit map
-//! game: a plain paper ground (a dark slate one in dark themes), thick lines in saturated flat colors, white stations
-//! with a thick dark outline (dark stations with a light outline in dark themes), no shadows or glows.
+//! Sizes and colors of the metro map view (`list/metro`), drawn like a flat transit map: a plain paper ground with a
+//! faint dot grid (a deep navy night in dark themes), thick lines in flat colors running straight from station to
+//! station, white stations ringed in their line's color, the top station ringed in ink, bold names, and the tab's
+//! folder filled orange with a soft halo under an orange "YOU" tag.
 
 use super::{Palette, mix};
 use filemar_core::metro::Metrics;
 use gpui::Rgba;
 
-/// Line width at zoom 1, and the distance between two lines running side by side.
-pub const LINE: f32 = 6.0;
-pub const BAND: f32 = 9.0;
-/// Station radii (an interchange: two or more lines leave it) and the outline width.
-pub const STOP_RADIUS: f32 = 7.0;
-pub const INTERCHANGE_RADIUS: f32 = 10.0;
-pub const OUTLINE: f32 = 3.0;
-/// Least distance between two levels, and the least room between two neighbors' station and label.
-pub const LEVEL_GAP: f32 = 72.0;
-pub const SIBLING_GAP: f32 = 18.0;
-/// Straight runs out of and into a station around a bend (top to bottom), and the radius of a bend.
-pub const STUB: f32 = 16.0;
-pub const ENTRY: f32 = 16.0;
-pub const BEND: f32 = 12.0;
-/// Room between a station and its label; labels longer than this are shortened in the middle.
-pub const LABEL_GAP: f32 = 8.0;
-pub const LABEL_MAX: f32 = 150.0;
-/// Left to right: labels stand below their station and are at most this long (the stub keeps them clear of the
-/// bends).
-pub const LABEL_MAX_HORIZONTAL: f32 = 120.0;
-/// Width of a "+n" label.
-pub const MORE_LABEL: f32 = 28.0;
-/// Subfolders a station shows at most; the rest are one "+n" station.
-pub const FOLD: usize = 12;
-/// The line's end beyond a terminus: its distance from the station and the crossbar's length.
-pub const CAP_GAP: f32 = 6.0;
-pub const CAP: f32 = 16.0;
-/// The "YOU" tag: padding around its text, distance from the station, corner radius and its ring's width.
+/// Line width at zoom 1.
+pub const LINE: f32 = 10.0;
+/// Station radii and ring widths: the top, a stop.
+pub const TOP_RADIUS: f32 = 13.0;
+pub const TOP_RING: f32 = 5.0;
+pub const STOP_RADIUS: f32 = 9.0;
+pub const STOP_RING: f32 = 4.0;
+/// Distance between the top and the first level and between deeper levels, and the least room between two
+/// neighbors' station and name; top to bottom, and left to right (names below their station).
+pub const TOP_GAP: f32 = 150.0;
+pub const LEVEL_GAP: f32 = 100.0;
+pub const SIBLING_GAP: f32 = 30.0;
+pub const TOP_GAP_HORIZONTAL: f32 = 240.0;
+pub const LEVEL_GAP_HORIZONTAL: f32 = 200.0;
+pub const SIBLING_GAP_HORIZONTAL: f32 = 16.0;
+/// Room above the top station (top to bottom) for its halo, the "YOU" tag and its name.
+pub const TOP_ROOM: f32 = 100.0;
+/// Room between a station and its name; names longer than this are shortened in the middle.
+pub const LABEL_GAP: f32 = 10.0;
+pub const LABEL_MAX: f32 = 170.0;
+pub const LABEL_MAX_HORIZONTAL: f32 = 170.0;
+/// Room between a name and its "+n" count of subfolders not shown.
+pub const COUNT_GAP: f32 = 8.0;
+/// Subfolders the top and the "YOU" station show at most.
+pub const FOLD: usize = 8;
+/// The "YOU" tag: padding around its text, distance above the halo, corner radius, the pointer's half width and
+/// height; the halo's radius as a multiple of the station's, and the white ring inside the orange fill.
 pub const YOU_PAD: f32 = 5.0;
-pub const YOU_GAP: f32 = 6.0;
-pub const YOU_RADIUS: f32 = 4.0;
-pub const YOU_RING: f32 = 2.5;
+pub const YOU_GAP: f32 = 2.0;
+pub const YOU_RADIUS: f32 = 6.0;
+pub const YOU_POINTER: f32 = 6.0;
+pub const YOU_POINTER_HEIGHT: f32 = 6.0;
+pub const YOU_HALO: f32 = 2.4;
+pub const YOU_RING: f32 = 3.0;
 /// The faint dot grid of the ground: spacing, dot size, and the least zoom it shows at.
 pub const GRID: f32 = 32.0;
-pub const GRID_DOT: f32 = 2.0;
+pub const GRID_DOT: f32 = 2.4;
 pub const GRID_ZOOM_MIN: f32 = 0.6;
 /// Room around the map when it is fitted to the view.
-pub const MARGIN: f32 = 40.0;
-/// Zoom limits (a big map scrolls instead of shrinking to dots), one wheel notch's factor, and the least zoom at
-/// which labels are drawn.
-pub const ZOOM_MIN: f32 = 0.45;
+pub const MARGIN: f32 = 48.0;
+/// Zoom limits, the least zoom a map is fitted to (a bigger map scrolls instead of shrinking), one wheel notch's
+/// factor, and the least zoom at which names are drawn.
+pub const ZOOM_MIN: f32 = 0.4;
 pub const ZOOM_MAX: f32 = 2.0;
+pub const ZOOM_FIT_MIN: f32 = 0.75;
 pub const ZOOM_STEP: f32 = 1.15;
-pub const LABEL_ZOOM_MIN: f32 = 0.6;
+pub const LABEL_ZOOM_MIN: f32 = 0.5;
 /// Pointer movement (pixels) after which a press pans instead of clicking, and the pixels around a station that
 /// still hit it.
 pub const DRAG_THRESHOLD: f32 = 4.0;
 pub const HIT_SLACK: f32 = 4.0;
 /// Pixels one wheel notch scrolls.
 pub const WHEEL_STEP: f32 = 60.0;
-/// Lines away from the way to "YOU" are mixed this much into the ground.
-pub const MUTED: f32 = 0.45;
 /// The folder scan: levels below the top station, folders at most, subfolders read per folder.
 pub const SCAN_LEVELS: u8 = 6;
 pub const SCAN_FOLDERS: u32 = 1500;
 pub const SCAN_PER_FOLDER: u32 = 100;
 
-/// The layout's sizes; left to right, the stub holds the label below a station.
+/// The layout's sizes; left to right, names stand below their station.
 pub fn metrics(horizontal: bool, label_height: f32) -> Metrics {
-    let stub = if horizontal { INTERCHANGE_RADIUS + LABEL_GAP + LABEL_MAX_HORIZONTAL + LABEL_GAP } else { STUB };
+    let pick = |h: f32, v: f32| if horizontal { h } else { v };
     Metrics {
-        level_gap: LEVEL_GAP,
-        sibling_gap: SIBLING_GAP,
-        band: BAND,
-        stub,
-        entry: ENTRY,
-        bend: BEND,
+        top_gap: pick(TOP_GAP_HORIZONTAL, TOP_GAP),
+        level_gap: pick(LEVEL_GAP_HORIZONTAL, LEVEL_GAP),
+        sibling_gap: pick(SIBLING_GAP_HORIZONTAL, SIBLING_GAP),
+        top_radius: TOP_RADIUS,
         stop_radius: STOP_RADIUS,
-        interchange_radius: INTERCHANGE_RADIUS,
         label_gap: LABEL_GAP,
         label_height,
-        more_label: MORE_LABEL,
         fold: FOLD,
     }
 }
 
-/// The line palette: flat, saturated hues that stay apart on both grounds (orange is the "YOU" tag's).
-const LINES: [u32; 10] =
-    [0xE2413B, 0x2F6FD6, 0xF2B705, 0x2E9E5B, 0x8E4FC8, 0x18A3A8, 0xE0609E, 0x9A6B3F, 0x4FA9E8, 0x8BA33A];
-const YOU: u32 = 0xF57C00;
+/// The line palette: orange, teal and ink first, then further flat hues (ink turns light on a dark ground).
+const LINES: [u32; 8] = [0xFF7A2F, 0x1F9E9A, 0x1F2A48, 0xE2413B, 0x3D7BD9, 0x8E4FC8, 0xE0A800, 0x2E9E5B];
+const INK: u32 = 0x1F2A48;
+const INK_LIGHT: u32 = 0xD5DCEB;
+const YOU: u32 = 0xFF7A2F;
 
 pub struct MetroColors {
     pub ground: Rgba,
     pub grid: Rgba,
+    /// A station's fill, and the ring of the top station.
     pub station: Rgba,
-    pub outline: Rgba,
+    pub ink: Rgba,
+    /// Names, and the "+n" counts.
     pub label: Rgba,
-    /// The "+n" station and its spur.
-    pub more: Rgba,
+    pub count: Rgba,
     pub you: Rgba,
     pub you_text: Rgba,
     lines: [Rgba; LINES.len()],
@@ -103,29 +103,29 @@ pub struct MetroColors {
 impl MetroColors {
     pub fn new(p: &Palette) -> MetroColors {
         let rgb = super::palettes::c;
-        let white = rgb(0xFFFFFF);
-        let (ground, station, outline) = if p.dark {
-            let ground = mix(p.content, rgb(0x1B2128), 0.6);
-            (ground, ground, rgb(0xE6E6E6))
+        let paper = rgb(0xF5F0E6);
+        let (ground, station, ink) = if p.dark {
+            (mix(p.content, rgb(0x161C2C), 0.8), paper, rgb(INK_LIGHT))
         } else {
-            (mix(p.content, rgb(0xF2EDE3), 0.85), white, rgb(0x2A2A2A))
+            (paper, rgb(0xFFFFFF), rgb(INK))
         };
+        let mut lines = LINES.map(rgb);
+        lines[2] = ink;
         MetroColors {
             ground,
-            grid: mix(ground, p.text, 0.09),
+            grid: mix(ground, ink, 0.13),
             station,
-            outline,
-            label: p.text,
-            more: mix(ground, p.text, 0.4),
+            ink,
+            label: ink,
+            count: mix(ground, ink, 0.5),
             you: rgb(YOU),
-            you_text: white,
-            lines: LINES.map(rgb),
+            you_text: rgb(0xFFFFFF),
+            lines,
         }
     }
 
-    /// The color of line `line` (repeating after the palette's end), mixed into the ground when `muted`.
-    pub fn line(&self, line: u32, muted: bool) -> Rgba {
-        let c = if line == filemar_core::metro::NO_LINE { self.more } else { self.lines[line as usize % LINES.len()] };
-        if muted { mix(c, self.ground, MUTED) } else { c }
+    /// The color of line `line` (repeating after the palette's end; the ink without a line).
+    pub fn line(&self, line: u32) -> Rgba {
+        if line == filemar_core::metro::NO_LINE { self.ink } else { self.lines[line as usize % LINES.len()] }
     }
 }

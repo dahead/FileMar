@@ -1,17 +1,16 @@
-//! The metro map's layout: stations on levels (one per folder level below the top station) and packed side by side.
+//! The metro map's layout: a route map, not the whole tree. Each subfolder of the top station starts a line, and a
+//! line runs on through its folder's main child (the subfolder with the most folders below it), so a line reads one
+//! long path down the tree. Besides the main child only the way to "YOU" branches off a line, and the "YOU" station
+//! shows its subfolders (where one can go next). The top and "YOU" show at most [`Metrics::fold`] subfolders (those
+//! with the most folders below them, in their order, always with the way to "YOU"), fanned out evenly to both sides
+//! of the middle one; how many they leave out is the station's [`Station::hidden`] count.
 //!
-//! - **Main line:** of a station's shown subfolders the one with the most folders below it is its main child and
-//!   stands straight below it, so long ways run straight; the others keep their order to its left and right.
-//! - **Folding:** a station shows at most [`Metrics::fold`] subfolders (those with the most folders below them, in
-//!   their order); the rest are one "+n" station at the far end.
-//! - **Packing:** subtrees are placed side by side by their contours (a subtree only takes room on the levels it
-//!   reaches), one pass over the tree from the deepest stations up.
-//! - **Routing:** a side child's line leaves its parent with a straight stub, runs sideways on a track between the
-//!   two levels, bends 45° towards the child and enters it straight. Neighbors of one color share stub and track;
-//!   lines of another color get a stub and a track of their own (farther ones outside and higher), so nothing
-//!   crosses. A station with more than one stub is drawn as a pill over them.
+//! Stations stand on levels (one per folder level below the top) and are packed side by side by their subtrees'
+//! contours (a subtree only takes room on the levels it reaches), one pass from the deepest stations up. A line runs
+//! straight from a station to each of its children: the main child stands straight below it, the others to its
+//! sides in their order. Since subtrees keep their order on every level, no two lines cross.
 
-use super::{Metrics, Orientation, route};
+use super::{Metrics, Orientation};
 use crate::scape::scan::{NONE, Tree};
 use std::ops::Range;
 
@@ -22,14 +21,8 @@ pub const NO_LINE: u32 = u32::MAX;
 pub enum StationKind {
     /// The map's top folder.
     Top,
-    /// One shown subfolder.
+    /// A folder on a line.
     Stop,
-    /// Two or more shown subfolders.
-    Interchange,
-    /// No shown subfolders: the line ends here.
-    Terminus,
-    /// Subfolders not shown, as one station.
-    More(u32),
 }
 
 /// The side of a station its label stands on: before it (left, in left to right above) or after it.
@@ -41,7 +34,7 @@ pub enum Side {
 
 #[derive(Clone, Copy, Debug)]
 pub struct Station {
-    /// The folder's node in the tree (`NONE`: a "+n" station).
+    /// The folder's node in the tree.
     pub node: u32,
     /// The parent station (`NONE`: the top).
     pub parent: u32,
@@ -51,18 +44,13 @@ pub struct Station {
     /// The line color (index into the view's line palette, [`NO_LINE`]: none).
     pub line: u32,
     pub kind: StationKind,
-    /// The breadth a pill covers, relative to `b` (`(0, 0)`: a circle).
-    pub span: (f32, f32),
     pub side: Side,
     /// The child stations, consecutive; the main child among them (`NONE`: no children).
     pub first: u32,
     pub count: u32,
     pub main: u32,
-    /// The line from the parent: its range in [`Map::points`].
-    pub route: (u32, u32),
-    /// Its stub and track at the parent: stub index (negative before the parent, 0 the middle) and track slot.
-    stub: i32,
-    slot: u32,
+    /// Subfolders the map leaves out.
+    pub hidden: u32,
 }
 
 impl Station {
@@ -70,33 +58,25 @@ impl Station {
         self.first..self.first + self.count
     }
 
-    /// The radius of the station's circle (or of the ends of its pill).
+    /// The radius of the station's circle.
     pub fn radius(&self, m: &Metrics) -> f32 {
         match self.kind {
-            StationKind::Top | StationKind::Interchange => m.interchange_radius,
-            _ => m.stop_radius,
+            StationKind::Top => m.top_radius,
+            StationKind::Stop => m.stop_radius,
         }
     }
 }
 
-/// The laid out map: stations in breadth-first order (children after their parent, consecutive), the points of
-/// their lines, and the extent of everything (labels included, except the top's).
+/// The laid out map: stations in breadth-first order (children after their parent, consecutive), the depth of
+/// every level and the breadth of everything (labels included, except the top's).
 #[derive(Clone, Debug, Default)]
 pub struct Map {
     pub stations: Vec<Station>,
-    pub points: Vec<[f32; 2]>,
-    /// The depth of every level.
     pub levels: Vec<f32>,
     pub breadth: (f32, f32),
 }
 
 impl Map {
-    /// The line from station `s`'s parent to it, as `(d, b)` points.
-    pub fn route(&self, s: u32) -> &[[f32; 2]] {
-        let (a, b) = self.stations[s as usize].route;
-        &self.points[a as usize..b as usize]
-    }
-
     pub fn depth(&self) -> f32 {
         self.levels.last().copied().unwrap_or(0.0)
     }
@@ -107,9 +87,9 @@ impl Map {
     }
 }
 
-/// Lays out the tree's folders below node 0. `labels` are the label widths per node (already as short as they will
-/// be drawn).
-pub fn layout(tree: &Tree, labels: &[f32], orientation: Orientation, m: &Metrics) -> Map {
+/// Lays out the route map of the tree's folders below node 0, with "YOU" at node `here` (if read). `labels` are the
+/// label widths per node (already as short as they will be drawn).
+pub fn layout(tree: &Tree, labels: &[f32], here: Option<u32>, orientation: Orientation, m: &Metrics) -> Map {
     let mut map = Map::default();
     let n = tree.nodes.len();
     if n == 0 {
@@ -123,146 +103,124 @@ pub fn layout(tree: &Tree, labels: &[f32], orientation: Orientation, m: &Metrics
             below[node.parent as usize] += below[i] + 1;
         }
     }
-    stations(tree, &below, orientation, m, &mut map);
-    let gaps = bands(&mut map, m);
+    // The way from the top to "YOU".
+    let mut way = vec![false; n];
+    let mut w = here.unwrap_or(NONE);
+    while w != NONE && (w as usize) < n {
+        way[w as usize] = true;
+        w = tree.nodes[w as usize].parent;
+    }
+    let pick = Pick { tree, below: &below, way: &way, here, orientation, m };
+    pick.stations(&mut map);
     let (offsets, breadth) = pack(&map, labels, orientation, m);
     map.breadth = breadth;
-    place(&mut map, &offsets, &gaps);
-    routes(&mut map, m);
+    let levels = map.stations.iter().map(|s| s.level as usize).max().unwrap_or(0) + 1;
+    // The first level gets more room: the top's lines fan out widest.
+    map.levels = (0..levels).map(|l| if l == 0 { 0.0 } else { m.top_gap + (l - 1) as f32 * m.level_gap }).collect();
+    for (s, &off) in offsets.iter().enumerate() {
+        let st = map.stations[s];
+        let b = if st.parent == NONE { 0.0 } else { map.stations[st.parent as usize].b + off };
+        let st = &mut map.stations[s];
+        (st.d, st.b) = (map.levels[st.level as usize], b);
+    }
     map
 }
 
-/// Builds the stations breadth first: the shown subfolders of each folder, its main child, the "+n" station.
-fn stations(tree: &Tree, below: &[u32], orientation: Orientation, m: &Metrics, map: &mut Map) {
-    let station = |node, parent, level, line, side, kind| Station {
-        node,
-        parent,
-        level,
-        d: 0.0,
-        b: 0.0,
-        line,
-        kind,
-        span: (0.0, 0.0),
-        side,
-        first: 0,
-        count: 0,
-        main: NONE,
-        route: (0, 0),
-        stub: 0,
-        slot: 0,
-    };
-    map.stations.push(station(0, NONE, 0, NO_LINE, Side::After, StationKind::Top));
-    let mut shown: Vec<u32> = Vec::new();
-    let mut i = 0;
-    while i < map.stations.len() {
-        let st = map.stations[i];
-        i += 1;
-        if st.node == NONE {
-            continue;
-        }
-        let node = tree.nodes[st.node as usize];
-        let dirs = node.first + node.files..node.first + node.files + node.dirs;
-        shown.clear();
-        shown.extend(dirs.filter(|&c| tree.nodes[c as usize].is_folder()));
-        let mut more = 0;
-        if shown.len() > m.fold {
-            more = (shown.len() - m.fold) as u32;
-            shown.sort_unstable_by_key(|&c| (std::cmp::Reverse(below[c as usize]), c));
-            shown.truncate(m.fold);
-            shown.sort_unstable();
-        }
-        let Some(main) = (0..shown.len()).min_by_key(|&k| (std::cmp::Reverse(below[shown[k] as usize]), k)) else {
-            continue;
-        };
-        let first = map.stations.len() as u32;
-        for (k, &c) in shown.iter().enumerate() {
-            let line = if st.level == 0 { k as u32 } else { st.line };
-            let side = match orientation {
-                Orientation::LeftRight => Side::After,
-                Orientation::TopDown if st.level == 0 => {
-                    if k < main {
-                        Side::Before
-                    } else {
-                        Side::After
-                    }
-                }
-                Orientation::TopDown => st.side,
-            };
-            map.stations.push(station(c, i as u32 - 1, st.level + 1, line, side, StationKind::Stop));
-        }
-        if more > 0 {
-            let side = if st.level == 0 { Side::After } else { st.side };
-            map.stations.push(station(NONE, i as u32 - 1, st.level + 1, st.line, side, StationKind::More(more)));
-        }
-        let count = map.stations.len() as u32 - first;
-        let p = &mut map.stations[i - 1];
-        (p.first, p.count, p.main) = (first, count, first + main as u32);
-    }
-    for s in map.stations.iter_mut() {
-        s.kind = match s.kind {
-            StationKind::Stop if s.count >= 2 => StationKind::Interchange,
-            StationKind::Stop if s.count == 0 => StationKind::Terminus,
-            k => k,
-        };
-    }
+/// What decides which folders become stations.
+struct Pick<'a> {
+    tree: &'a Tree,
+    /// Folders below each node, and whether a node is on the way to "YOU".
+    below: &'a [u32],
+    way: &'a [bool],
+    here: Option<u32>,
+    orientation: Orientation,
+    m: &'a Metrics,
 }
 
-/// Gives every side child its stub and track at its parent and every parent its pill; returns the gap below each
-/// level.
-fn bands(map: &mut Map, m: &Metrics) -> Vec<f32> {
-    let mut gaps: Vec<f32> = Vec::new();
-    for p in 0..map.stations.len() {
-        let st = map.stations[p];
-        if st.count == 0 {
-            continue;
-        }
-        let main_line = map.stations[st.main as usize].line;
-        let mut span = (0i32, 0i32);
-        let mut deepest = 0u32;
-        for dir in [-1i32, 1] {
-            let side: Vec<u32> = if dir < 0 {
-                (st.first..st.main).rev().collect()
+impl Pick<'_> {
+    /// Sorts the bigger subtree first (ties: the first in order).
+    fn bigger(&self, c: u32) -> (std::cmp::Reverse<u32>, u32) {
+        (std::cmp::Reverse(self.below[c as usize]), c)
+    }
+
+    /// Builds the stations breadth first: of each folder the subfolders the map shows and its main child.
+    fn stations(&self, map: &mut Map) {
+        let station = |node, parent, level, line, side, kind| Station {
+            node,
+            parent,
+            level,
+            d: 0.0,
+            b: 0.0,
+            line,
+            kind,
+            side,
+            first: 0,
+            count: 0,
+            main: NONE,
+            hidden: 0,
+        };
+        map.stations.push(station(0, NONE, 0, NO_LINE, Side::After, StationKind::Top));
+        let mut dirs: Vec<u32> = Vec::new();
+        let mut shown: Vec<u32> = Vec::new();
+        let mut i = 0;
+        while i < map.stations.len() {
+            let st = map.stations[i];
+            i += 1;
+            if st.node == NONE {
+                continue;
+            }
+            let node = self.tree.nodes[st.node as usize];
+            let range = node.first + node.files..node.first + node.files + node.dirs;
+            dirs.clear();
+            dirs.extend(range.filter(|&c| self.tree.nodes[c as usize].is_folder()));
+            let Some(&main) = dirs.iter().min_by_key(|&&c| self.bigger(c)) else { continue };
+            let open = st.level == 0 || Some(st.node) == self.here;
+            shown.clear();
+            if open {
+                // All subfolders up to the fold, the biggest first, always with the way to "YOU".
+                shown.extend_from_slice(&dirs);
+                if shown.len() > self.m.fold {
+                    shown.sort_unstable_by_key(|&c| (!self.way[c as usize], self.bigger(c)));
+                    shown.truncate(self.m.fold);
+                    shown.sort_unstable();
+                }
             } else {
-                (st.main + 1..st.first + st.count).collect()
+                shown.push(main);
+                if let Some(t) = dirs.iter().copied().find(|&c| self.way[c as usize] && c != main) {
+                    shown.push(t);
+                    shown.sort_unstable();
+                }
+            }
+            let hidden = (dirs.len() - shown.len()) as u32;
+            // An open station fans out evenly; on a line the biggest subfolder goes on straight.
+            let main_pos = if open {
+                (shown.len() - 1) / 2
+            } else {
+                (0..shown.len()).min_by_key(|&k| self.bigger(shown[k])).unwrap_or(0)
             };
-            // Runs of one color, nearest first.
-            let mut runs: Vec<(u32, Range<usize>)> = Vec::new();
-            for (k, &c) in side.iter().enumerate() {
-                let line = map.stations[c as usize].line;
-                match runs.last_mut() {
-                    Some((l, r)) if *l == line => r.end = k + 1,
-                    _ => runs.push((line, k..k + 1)),
-                }
+            let first = map.stations.len() as u32;
+            for (k, &c) in shown.iter().enumerate() {
+                let line = if st.level == 0 { k as u32 } else { st.line };
+                let side = match self.orientation {
+                    Orientation::LeftRight => Side::After,
+                    Orientation::TopDown if st.level == 0 && k < main_pos => Side::Before,
+                    Orientation::TopDown if st.level == 0 => Side::After,
+                    Orientation::TopDown => st.side,
+                };
+                map.stations.push(station(c, i as u32 - 1, st.level + 1, line, side, StationKind::Stop));
             }
-            let merged = runs.first().is_some_and(|r| r.0 == main_line);
-            let count = runs.len() as u32;
-            for (k, (_, r)) in runs.iter().enumerate() {
-                let stub = if merged { k as i32 } else { k as i32 + 1 } * dir;
-                let slot = count - 1 - k as u32;
-                for &c in &side[r.clone()] {
-                    let s = &mut map.stations[c as usize];
-                    (s.stub, s.slot) = (stub, slot);
-                }
-                span = (span.0.min(stub), span.1.max(stub));
-            }
-            deepest = deepest.max(count.saturating_sub(1));
+            let count = map.stations.len() as u32 - first;
+            let p = &mut map.stations[i - 1];
+            (p.first, p.count, p.main, p.hidden) = (first, count, first + main_pos as u32, hidden);
         }
-        map.stations[p].span = (span.0 as f32 * m.band, span.1 as f32 * m.band);
-        let gap = m.stub + deepest as f32 * m.band + 2.0 * m.bend + m.entry;
-        let level = st.level as usize;
-        if gaps.len() <= level {
-            gaps.resize(level + 1, m.level_gap);
-        }
-        gaps[level] = gaps[level].max(gap);
     }
-    gaps
 }
 
-/// The breadth station `st` takes on its level: its circle or pill and its label.
+/// The breadth station `st` takes on its level: its circle and its label.
 fn extent(st: &Station, labels: &[f32], orientation: Orientation, m: &Metrics) -> (f32, f32) {
     let r = st.radius(m);
-    let (mut lo, mut hi) = (st.span.0 - r, st.span.1 + r);
-    let w = if st.node == NONE { m.more_label } else { labels.get(st.node as usize).copied().unwrap_or(0.0) };
+    let (mut lo, mut hi) = (-r, r);
+    let w = labels.get(st.node as usize).copied().unwrap_or(0.0);
     match (orientation, st.kind) {
         (_, StationKind::Top) => {}
         (Orientation::TopDown, _) if st.side == Side::Before => lo -= m.label_gap + w,
@@ -332,42 +290,4 @@ fn pack(map: &Map, labels: &[f32], orientation: Orientation, m: &Metrics) -> (Ve
     let (a, b) = ranges[0];
     let breadth = arena[a as usize..b as usize].iter().fold((0.0f32, 0.0f32), |r, e| (r.0.min(e.0), r.1.max(e.1)));
     (offsets, breadth)
-}
-
-/// Puts every station at its depth and breadth.
-fn place(map: &mut Map, offsets: &[f32], gaps: &[f32]) {
-    let levels = map.stations.iter().map(|s| s.level as usize).max().unwrap_or(0) + 1;
-    map.levels.clear();
-    let mut d = 0.0;
-    for level in 0..levels {
-        map.levels.push(d);
-        d += gaps.get(level).copied().unwrap_or(0.0);
-    }
-    for (s, &off) in offsets.iter().enumerate() {
-        let st = map.stations[s];
-        let b = if st.parent == NONE { 0.0 } else { map.stations[st.parent as usize].b + off };
-        let st = &mut map.stations[s];
-        (st.d, st.b) = (map.levels[st.level as usize], b);
-    }
-}
-
-/// The line of every station from its parent.
-fn routes(map: &mut Map, m: &Metrics) {
-    for s in 1..map.stations.len() {
-        let st = map.stations[s];
-        let p = map.stations[st.parent as usize];
-        let start = map.points.len() as u32;
-        if p.main == s as u32 {
-            map.points.extend([[p.d, p.b], [st.d, st.b]]);
-        } else {
-            let sign = if st.b < p.b { -1.0 } else { 1.0 };
-            let o = p.b + st.stub as f32 * m.band;
-            let t = p.d + m.stub + st.slot as f32 * m.band;
-            let across = (st.b - o).abs();
-            let q = (st.d - m.entry - t).max(0.0).min((across - m.bend).max(0.0));
-            let corners = [[p.d, o], [t, o], [t, st.b - sign * q], [t + q, st.b], [st.d, st.b]];
-            route::round(&corners, m.bend, &mut map.points);
-        }
-        map.stations[s].route = (start, map.points.len() as u32);
-    }
 }

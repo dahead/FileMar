@@ -5,7 +5,6 @@
 use super::super::geom::{V2, v2};
 use super::super::{FileList, ListEvent};
 use crate::theme::metro as tm;
-use filemar_core::metro::StationKind;
 use gpui::{
     Context, DispatchPhase, Hitbox, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ScrollDelta,
     ScrollWheelEvent, WeakEntity, Window,
@@ -36,10 +35,7 @@ impl FileList {
         self.pointer.pos = p;
         self.keyboard_focus = false;
         let station = self.metro.station_at(p);
-        let path = station
-            .map(|s| self.metro.map.stations[s as usize])
-            .filter(|st| !matches!(st.kind, StationKind::More(_)))
-            .and_then(|st| self.metro_path(st.node));
+        let path = station.and_then(|s| self.metro_path(self.metro.map.stations[s as usize].node));
         match e.button {
             MouseButton::Left if e.click_count == 2 => {
                 if let Some(path) = path {

@@ -35,6 +35,9 @@ pub const RESIZE_BORDER: f32 = 6.0;
 
 pub const FONT_BODY: f32 = 14.0;
 pub const FONT_SMALL: f32 = 12.0;
+/// Bold names on maps (the metro map's stations) and the name of a map's top.
+pub const FONT_MAP: f32 = 15.0;
+pub const FONT_MAP_TITLE: f32 = 19.0;
 pub const FONT_HEADING: f32 = 20.0;
 pub const FONT_MONO: f32 = 13.0;
 

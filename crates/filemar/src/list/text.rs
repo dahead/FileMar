@@ -4,8 +4,8 @@
 
 use super::geom::{Rect, V2};
 use gpui::{
-    App, BorderStyle, ContentMask, Corners, Font, Hsla, PathBuilder, Pixels, RenderImage, Rgba, ShapedLine, TextAlign,
-    TextRun, Window, point, px, quad,
+    App, BorderStyle, ContentMask, Corners, Font, FontWeight, Hsla, PathBuilder, Pixels, RenderImage, Rgba, ShapedLine,
+    TextAlign, TextRun, Window, point, px, quad,
 };
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -30,6 +30,9 @@ thread_local! {
 pub enum Size {
     Body,
     Small,
+    /// Bold names on a map, and a map's bold title.
+    Map,
+    MapTitle,
 }
 
 /// Horizontal anchor of a text position.
@@ -69,13 +72,23 @@ impl<'a> Painter<'a> {
         match size {
             Size::Body => self.body,
             Size::Small => self.small,
+            Size::Map => px(crate::theme::metrics::FONT_MAP),
+            Size::MapTitle => px(crate::theme::metrics::FONT_MAP_TITLE),
+        }
+    }
+
+    /// The font of `size`: the UI font, bold for the map sizes.
+    fn font_of(&self, size: Size) -> Font {
+        match size {
+            Size::Map | Size::MapTitle => Font { weight: FontWeight::BOLD, ..self.font.clone() },
+            Size::Body | Size::Small => self.font.clone(),
         }
     }
 
     pub fn line_height(&self, size: Size) -> f32 {
         match size {
             Size::Body => f32::from(self.line_body),
-            Size::Small => f32::from(self.small) * 1.25,
+            _ => f32::from(self.font_size(size)) * 1.25,
         }
     }
 
@@ -122,6 +135,22 @@ impl<'a> Painter<'a> {
         self.stroke(r, radius, width, color);
     }
 
+    /// The polygon through `points`, filled.
+    pub fn polygon(&mut self, points: &[V2], color: Rgba) {
+        let mut b = PathBuilder::fill();
+        for (i, p) in points.iter().enumerate() {
+            if i == 0 {
+                b.move_to(p.to_point());
+            } else {
+                b.line_to(p.to_point());
+            }
+        }
+        b.close();
+        if let Ok(path) = b.build() {
+            self.window.paint_path(path, color);
+        }
+    }
+
     /// A polyline through `points`.
     pub fn polyline(&mut self, points: &[V2], width: f32, color: Rgba) {
         let mut b = PathBuilder::stroke(px(width));
@@ -149,7 +178,7 @@ impl<'a> Painter<'a> {
         let hash = h.finish();
         let run = TextRun {
             len: text.len(),
-            font: self.font.clone(),
+            font: self.font_of(size),
             color: Hsla::from(color),
             background_color: None,
             underline: None,
@@ -164,7 +193,7 @@ impl<'a> Painter<'a> {
     /// Width of `c` at `size` (middle ellipsis).
     pub fn glyph_width(&self, c: char, size: Size) -> f32 {
         let ts = self.window.text_system();
-        let id = ts.resolve_font(&self.font);
+        let id = ts.resolve_font(&self.font_of(size));
         ts.advance(id, self.font_size(size), c).map_or(0.0, |s| f32::from(s.width))
     }
 
@@ -193,16 +222,22 @@ impl<'a> Painter<'a> {
 
     /// The name shaped for `max` width, shortened in the middle if needed; the flag says whether it was shortened.
     pub fn name_line(&mut self, name: &str, color: Rgba, max: f32) -> (ShapedLine, bool) {
-        let full = self.shape(name, Size::Body, color);
+        self.name_line_in(name, Size::Body, color, max)
+    }
+
+    /// [`Painter::name_line`] at `size`.
+    pub fn name_line_in(&mut self, name: &str, size: Size, color: Rgba, max: f32) -> (ShapedLine, bool) {
+        let full = self.shape(name, size, color);
         if f32::from(full.width()) <= max {
             return (full, false);
         }
         let mut h = std::collections::hash_map::DefaultHasher::new();
-        (name, max.to_bits(), &self.font.family, f32::from(self.body).to_bits()).hash(&mut h);
+        let font_size = self.font_size(size);
+        (name, max.to_bits(), &self.font.family, f32::from(font_size).to_bits(), size == Size::Map).hash(&mut h);
         let key = h.finish();
         let hit = ELIDED.with_borrow(|cache| match cache.get(&key) {
             Some((full_name, short)) if **full_name == *name => {
-                Some(short.as_deref().map(|short| self.shape(short, Size::Body, color)))
+                Some(short.as_deref().map(|short| self.shape(short, size, color)))
             }
             _ => None,
         });
@@ -210,11 +245,11 @@ impl<'a> Painter<'a> {
             Some(line) => line,
             None => {
                 let ts = self.window.text_system();
-                let (id, size) = (ts.resolve_font(&self.font), self.body);
+                let id = ts.resolve_font(&self.font_of(size));
                 let short = super::format::elide_middle(name, max, |c| {
-                    ts.advance(id, size, c).map_or(0.0, |s| f32::from(s.width))
+                    ts.advance(id, font_size, c).map_or(0.0, |s| f32::from(s.width))
                 });
-                let line = short.as_deref().map(|short| self.shape(short, Size::Body, color));
+                let line = short.as_deref().map(|short| self.shape(short, size, color));
                 ELIDED.with_borrow_mut(|cache| {
                     if cache.len() >= ELIDED_MAX {
                         cache.clear();
