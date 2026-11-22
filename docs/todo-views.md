@@ -10,9 +10,10 @@ Apple-style stack looks, the continuous zoomable axis with clusters, gap markers
 switch and unit commands in menus or palette.
 
 Done: semantic zoom (near the largest pitch segments show icon and name, images and videos their thumbnail), the
-tower summary (a plaque on the ground for the hovered tower or axis label with date, count and size) and the
+tower summary (a plaque on the ground for the hovered tower or axis label with date, count and size), the
 watcher's changes (new segments grow with a spark, deleted ones crumble, ones moved into a folder fly there as a
-light point).
+light point) and the spotlight (Alt+hover lights every item of the hovered kind, type-ahead every name starting with
+its text, the rest fades towards the sky).
 
 1. **Lit windows**: recently changed files (such as the last 24 hours) get a warm, static lit window in their
    segment, so "what happened today" shows at a glance and the night city looks inhabited.
@@ -32,10 +33,6 @@ light point).
    on the ground; riskiest idea, since it changes the flat look, so decide after a prototype.
 9. **Clouds in the light theme**: a few soft clouds with parallax instead of the faint stars, so there is a day and
    a night picture.
-10. **Same kind lights up**: Alt+hover over a segment highlights every file with the same extension across the
-    skyline.
-11. **Type-ahead as light**: all type-ahead matches light up briefly and the rest dims, instead of only moving the
-    cursor.
 
 ## 3D landscape (`ViewMode::Landscape`, `list/scape/`, core `scape/`)
 

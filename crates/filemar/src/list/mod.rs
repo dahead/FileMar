@@ -116,6 +116,9 @@ pub enum ListEvent {
     RemoteEdited { local: PathBuf, remote: PathBuf },
     /// A search should show its results in a new tab of this folder (setting "Search results in a new tab").
     SearchInNewTab { scope: Scope, recursive: bool, query: String },
+    /// Alt was held for something in the list (the timeline's spotlight): released, it is no Alt alone that gives
+    /// the menu bar the keyboard.
+    AltUsed,
 }
 
 impl EventEmitter<ListEvent> for FileList {}

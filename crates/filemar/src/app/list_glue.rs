@@ -76,7 +76,11 @@ impl Root {
             ListEvent::NeedsLogin(_) => {}
             ListEvent::RemoteEdited { local, remote } => self.ask_upload(local.clone(), remote.clone(), window, cx),
             // The drag is GPUI's own (`crate::drop`): rows start it themselves.
-            ListEvent::Navigated { .. } | ListEvent::Shown(_) | ListEvent::LookChanged | ListEvent::ContextMenu(_) => {}
+            ListEvent::Navigated { .. }
+            | ListEvent::Shown(_)
+            | ListEvent::LookChanged
+            | ListEvent::ContextMenu(_)
+            | ListEvent::AltUsed => {}
         }
     }
 

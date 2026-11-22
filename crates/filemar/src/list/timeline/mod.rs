@@ -7,7 +7,7 @@
 //! unit at its ends (kept until the tab opens another folder, saved with a folder's view), keeping the skyline's
 //! length. Near the largest pitch the segments show their icon, name or thumbnail ([`detail`]); the hovered tower or
 //! axis label is summed up on a plaque on the ground ([`plaque`]); the watcher's changes grow, crumble and fly
-//! ([`live`]). Items are the list's own, so selection, commands, context menu and drags work as in every view
+//! ([`live`]); Alt+hover and type-ahead light up their matches ([`spot`]). Items are the list's own, so selection, commands, context menu and drags work as in every view
 //! ([`input`] for mouse and keys, [`paint`], [`axis`] and [`fx`] for a frame, [`sync`] for the towers, [`scan`] for
 //! the folders' entry counts).
 
@@ -19,6 +19,7 @@ mod live;
 mod paint;
 mod plaque;
 mod scan;
+mod spot;
 mod sync;
 
 use super::FileList;
@@ -187,6 +188,8 @@ pub(super) struct Timeline {
     plaque: plaque::PlaqueCache,
     /// The watcher's changes on screen.
     live: live::Live,
+    /// The items lit by Alt+hover or type-ahead.
+    spot: spot::Spot,
     input: input::InputState,
     fx: fx::Effects,
     /// The cursor item the view last scrolled to.
@@ -228,6 +231,7 @@ impl Default for Timeline {
             labels: Vec::new(),
             plaque: Default::default(),
             live: Default::default(),
+            spot: Default::default(),
             input: Default::default(),
             fx: Default::default(),
             followed: None,

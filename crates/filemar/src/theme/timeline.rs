@@ -103,6 +103,13 @@ pub const LIVE_MAX: usize = 48;
 /// A drop onto a folder segment counts as the target of items leaving the folder this long (seconds).
 pub const LIVE_DROP_HINT: f64 = 5.0;
 
+/// The spotlight (Alt+hover: every item of the hovered kind; type-ahead: every name starting with the typed text):
+/// how strongly the lit segments brighten and the others fade into the sky, and how long the light takes to come
+/// and go.
+pub const SPOT_LIGHT: f32 = 0.45;
+pub const SPOT_DIM: f32 = 0.62;
+pub const SPOT_FADE: f32 = 0.2;
+
 /// Class rank of a folder (the bottom of a tower); files follow in the order of `FileClass::ALL`, plus one.
 pub const FOLDER_RANK: u8 = 0;
 /// A folder segment's tab: its height at most and as a share of the segment's height, its width as a share of the

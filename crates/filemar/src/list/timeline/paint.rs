@@ -9,6 +9,7 @@ use super::super::FileList;
 use super::super::geom::{Rect, V2, v2};
 use super::super::paint::IconCtx;
 use super::super::text::{Painter, faded};
+use super::spot::Light;
 use super::{Frame, Hit, Stand, fx};
 use crate::icons::Icons;
 use crate::shared::Shared;
@@ -46,8 +47,10 @@ impl FileList {
         self.pointer.pos = pointer;
         moving |= self.timeline_drag_scroll();
         self.timeline_hover(hitbox.is_hovered(window), pointer, cx);
+        moving |= self.timeline_spot(window.modifiers().alt, cx);
         let now = crate::anim::now();
         let glow = crate::anim::duration(tm::GLOW, &Shared::get(cx).settings);
+        let light = self.timeline_light(now, crate::anim::duration(tm::SPOT_FADE, &Shared::get(cx).settings));
         moving |= self.timeline.fx.moving(now, glow);
         moving |= self.timeline.live.moving(now);
         let old_tip = self.pointer.tip.map(|t| t.1);
@@ -70,7 +73,7 @@ impl FileList {
                 fx::paint_sky(pt, &f, &colors, offset);
                 fx::paint_streaks(pt, &f, &colors, &self.timeline.fx, now);
                 fx::paint_horizon(pt, &f, &colors);
-                self.paint_towers(pt, &mut ic, &colors, now, glow);
+                self.paint_towers(pt, &mut ic, &colors, (now, glow), light);
                 self.paint_live(pt, &colors, now);
                 self.paint_axis(pt, &colors, &mut buf);
                 self.paint_plaque(pt, &colors);
@@ -105,7 +108,14 @@ impl FileList {
         Some((Rect::from_min_max(r.min - grow, r.max + grow), tl.by_pos[pos]))
     }
 
-    fn paint_towers(&self, pt: &mut Painter, ic: &mut IconCtx, c: &SkyColors, now: f64, glow_duration: f32) {
+    fn paint_towers(
+        &self,
+        pt: &mut Painter,
+        ic: &mut IconCtx,
+        c: &SkyColors,
+        (now, glow_duration): (f64, f32),
+        light: Light,
+    ) {
         let tl = &self.timeline;
         let f = tl.frame;
         let (u0, u1) = f.lane_range();
@@ -114,6 +124,7 @@ impl FileList {
         let content = detailed && self.timeline_detailed();
         let any_selected = self.has_selection();
         let selected = if self.inactive { mix(c.selected, c.label, 0.5) } else { c.selected };
+        let spot = light.0 > 0.0;
         for i in tl.sky.visible(u0 - w, u1) {
             let tower = tl.sky.towers[i];
             let grow = tl.fx.grow(f.zero + tower.u + w / 2.0, &f, now);
@@ -128,6 +139,8 @@ impl FileList {
                 pt.rect(f.rect(tower.u - 3.0, tower.u + w + 3.0, 0.0, h + 3.0), 3.0, faded(c.selected, 0.13 * glow));
             }
             let (a, b) = (tower.u, tower.u + w);
+            // What the spotlight dims fades towards the sky behind the tower.
+            let sky = fx::sky_at(&f, c, h / 2.0);
             if detailed {
                 for pos in tower.positions() {
                     let v0 = tl.sky.base[pos] * s;
@@ -144,6 +157,7 @@ impl FileList {
                         _ if folder => self.timeline_folder_color(item, c),
                         _ => c.segment(class),
                     };
+                    let color = light.tint(color, self.timeline_lit(pos), c, sky);
                     if folder {
                         paint_folder(pt, &f, (a, b), (v0, v1 - gap), lit(color));
                     } else {
@@ -160,7 +174,21 @@ impl FileList {
                         break;
                     }
                     let v1 = ((run.base + run.units) * s).min(h);
-                    pt.rect(f.rect(a, b, v0, v1), 0.0, lit(c.segment(run.class)));
+                    pt.rect(f.rect(a, b, v0, v1), 0.0, lit(light.tint(c.segment(run.class), false, c, sky)));
+                }
+                if spot {
+                    // Too thin to tell apart: the lit ones over their dimmed runs, at least a line each.
+                    for pos in tower.positions().filter(|&pos| self.timeline_lit(pos)) {
+                        let v0 = tl.sky.base[pos] * s;
+                        let v1 = (v0 + (tl.sky.weight[pos] * s).max(1.5)).min(h);
+                        if v0 < h {
+                            pt.rect(
+                                f.rect(a, b, v0, v1),
+                                0.0,
+                                lit(light.tint(c.segment(tl.sky.classes[pos]), true, c, sky)),
+                            );
+                        }
+                    }
                 }
                 if any_selected {
                     for pos in tower.positions() {
@@ -180,7 +208,12 @@ impl FileList {
                 let sky = fx::sky_at(&f, c, h);
                 let angle = if f.vertical { 270.0 } else { 180.0 };
                 pt.gradient(f.rect(a, b, h - fade, h), angle, sky, faded(sky, 0.0));
-                // A selected item the fade hides shows as a mark above the tower.
+                // A lit item the fade hides shows as a mark above the tower, a selected one too.
+                let hidden = tl.first_hidden(i, st)..tower.positions().end;
+                if spot && hidden.clone().any(|pos| self.timeline_lit(pos)) {
+                    let (m0, m1) = st.mark();
+                    pt.rect(f.rect(a, b, m0, m1), 1.0, faded(c.flash, light.0));
+                }
                 if any_selected
                     && (tl.first_hidden(i, st)..tower.positions().end).any(|pos| self.sel.is_selected(tl.by_pos[pos]))
                 {

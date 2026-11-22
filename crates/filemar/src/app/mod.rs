@@ -244,6 +244,9 @@ impl Root {
     }
 
     fn list_event(&mut self, tab_id: u64, event: &ListEvent, window: &mut Window, cx: &mut Context<Self>) {
+        if matches!(event, ListEvent::AltUsed) {
+            return self.alt_used();
+        }
         let Some(tab) = self.tabs.tabs.iter_mut().find(|t| t.id == tab_id) else { return };
         match event {
             ListEvent::Navigated { from, to } => {

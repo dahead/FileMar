@@ -183,8 +183,10 @@ impl FileList {
         cx.notify();
     }
 
-    fn timeline_mouse_move(&mut self, p: V2, pressed: Option<MouseButton>, over: bool, cx: &mut Context<Self>) {
+    fn timeline_mouse_move(&mut self, e: &MouseMoveEvent, over: bool, cx: &mut Context<Self>) {
+        let (p, pressed) = (V2::from_point(e.position), e.pressed_button);
         self.pointer.pos = p;
+        self.timeline_alt(e.modifiers.alt, cx);
         if let Some(press) = self.timeline.input.press.as_mut() {
             if pressed == Some(press.button) {
                 let d = p - press.last;
@@ -369,8 +371,7 @@ pub(in crate::list) fn listen(this: WeakEntity<FileList>, hitbox: Hitbox, window
             return;
         }
         let over = hb.is_hovered(window);
-        let p = V2::from_point(e.position);
-        let _ = list.update(cx, |l, cx| l.timeline_mouse_move(p, e.pressed_button, over, cx));
+        let _ = list.update(cx, |l, cx| l.timeline_mouse_move(e, over, cx));
     });
     let list = this.clone();
     window.on_mouse_event(move |e: &MouseUpEvent, phase, _window, cx| {

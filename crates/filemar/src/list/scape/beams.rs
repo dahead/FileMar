@@ -89,9 +89,10 @@ impl FileList {
         }
     }
 
-    /// Type-ahead took a key in the landscape: its beams go out with it, so a frame is asked for when it expires.
+    /// Type-ahead took a key in the landscape or the timeline: its beams or its light go out with it, so a frame is
+    /// asked for when it expires.
     pub(in crate::list) fn scape_type_ahead_typed(&self, cx: &mut Context<Self>) {
-        if !self.is_landscape() {
+        if !self.is_landscape() && !self.is_timeline() {
             return;
         }
         cx.notify();
