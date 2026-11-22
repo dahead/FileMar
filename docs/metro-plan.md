@@ -4,8 +4,25 @@ A new 2D view of the list, `ViewMode::Metro` ("Metro map", German "Liniennetz"),
 transit network map: every folder is a **station**, the way from a folder to its subfolders is a **line**, each
 region of the tree has its own line color, and a **"you are here"** marker shows the tab's folder. Reading a line from
 top to bottom reads a path (`/` → `home` → `sysadmin` → `projects`); branching lines are sibling folders. The model
-is the reference image the user gave: a light dotted ground, thick colored lines with 45° bends, white stations with a
-colored ring, the top station as a larger interchange, names next to the stations, an orange "YOU" tag.
+is the reference image the user gave (a light dotted ground, thick colored lines with 45° bends, white stations with a
+colored ring, the top station as a larger interchange, names next to the stations, an orange "YOU" tag), drawn in the
+flat, calm look of the game Mini Metro, which the user named as the visual goal.
+
+## Look (like Mini Metro)
+
+- **Flat and calm:** a plain warm paper-colored ground (dark theme: a dark slate ground), no shadows, gradients, glows
+  or halos; the dots of the reference image only as a very faint grid that disappears when zoomed out.
+- **Lines:** thick, all of one width, saturated flat colors from a small palette, octilinear with generously rounded
+  bends; a line's end carries a short crossbar (a terminus cap), and where several lines would leave a station side by
+  side they run as parallel bands with a small gap.
+- **Stations:** white (dark theme: the ground color) with a thick dark outline, the same for every line; an
+  interchange is a larger rounded station with a thicker outline. No content color in the fill: the fill is free for
+  the selection's accent color.
+- **Text:** few, small, quiet labels in the UI font, no boxes behind them; the "YOU" tag is a flat orange rounded tag.
+- **Motion:** "YOU"'s travel is shown as a small carriage (a rounded rectangle in the line's color) running along the
+  lines to the new station; new stations pop in with a short scale, lines draw themselves out from their parent.
+  Never while idle, reduced motion jumps.
+- Only the look is taken from the game: no game mechanics, no assets, no passenger shapes.
 
 ## Principles
 
@@ -23,17 +40,17 @@ colored ring, the top station as a larger interchange, names next to the station
 
 | Object | Attribute | Shown as |
 |---|---|---|
-| Folder | itself | station: a circle filled with the content color, ringed in its line's color |
+| Folder | itself | station: a white circle with a thick dark outline, standing on its line |
 | Folder | parent and child | line segment from the parent station down to the child station |
 | Folder | two or more shown subfolders | interchange: a larger station with a dark ring (like `/` in the image) |
-| Folder | no shown subfolders | terminus: the line ends at its station |
+| Folder | no shown subfolders | terminus: the line ends at its station with a short crossbar |
 | Top of the map | the anchor folder | interchange with its name above it |
-| Tab's folder | where the tab is | "YOU" tag (i18n, German "HIER") with a soft halo on its station |
+| Tab's folder | where the tab is | flat orange "YOU" tag (i18n, German "HIER") next to its station |
 | Region of the tree | each subfolder of the top station | one line color; deeper branches keep it |
 | Folder | filemar folder color | that color for its line and everything below it (inherited) |
 | Folder | more subfolders than shown | a short dashed spur ending in a gray "+n" station |
-| Way | from the top to "YOU" | the route is drawn in full color, a faint glow along it |
-| Way | traveled in this tab | lit trail, as in the FSN view |
+| Way | from the top to "YOU" | full color, all other lines slightly muted (no glow) |
+| Way | traveled in this tab | the line's thin white center stripe, as on a map's highlighted route |
 
 States beyond the reference image, in the same style:
 
@@ -62,6 +79,10 @@ States beyond the reference image, in the same style:
      projects  ●        ●  log                    a line read downwards is a path
 ```
 
+- **Orientation:** top-down as in the image (default), or left to right as a setting ("Horizontal metro map" in the
+  View menu and the palette, enabled in this view, like the timeline's "Vertical timeline"). The layout is computed
+  once in level/sibling coordinates and only mapped to the screen per orientation; the keys follow it (in left to
+  right, → goes deeper and ↑/↓ are siblings), labels stand below the stations in left to right.
 - **Grid:** stations stand on rows (one per folder level) and columns. Rows have a fixed pitch from
   `theme::metrics`; a column is as wide as the labels standing in it need (up to a maximum, longer names are
   shortened in the middle, keeping the extension, as everywhere in filemar).
@@ -94,7 +115,7 @@ States beyond the reference image, in the same style:
 - When the view is switched on, the tab's folder becomes the **anchor**, the top station of the map.
 - Navigating to a folder **inside the map** (double click on a station, the address bar, back and forward, a link)
   keeps the map and moves "YOU" along the lines to the new station: up to the common ancestor, then down, about 250
-  ms, ease-out, the trail lighting behind it. Reduced motion jumps.
+  ms, ease-out, a carriage running the way and the trail stripe drawn behind it. Reduced motion jumps.
 - Navigating to the anchor's parent makes the parent the new anchor: the old map becomes one of its lines.
 - Navigating anywhere else makes that folder the new anchor (a new map).
 - The anchor is kept per tab (not saved with a folder's view).
@@ -139,7 +160,7 @@ States beyond the reference image, in the same style:
 ## Search
 
 - The filter and type-ahead move nothing: stations that neither match nor lead to a match fade and lose their names,
-  matching stations get the accent ring, the lines from the top to the matches are lit. Matching runs on the names
+  matching stations get the accent ring, the lines from the top to the matches keep their full color. Matching runs on the names
   the scan stores in lowercase.
 - Next and previous match (the FSN view's commands, Ctrl+G and Ctrl+Shift+G) jump "YOU"'s view and the selection to
   the next matching station in the tree's order.
@@ -162,8 +183,9 @@ States beyond the reference image, in the same style:
 - Binary `list/metro/`: `mod.rs`, `scan.rs`, `paint.rs` (ground dots, lines, stations, labels, "YOU"), `input.rs`
   (mouse, keys, camera), `travel.rs` (the marker's travel and the gliding layout through `anim`), `board.rs` (the
   departures board). Every file below 600 lines.
-- `theme::metro`: line palette per theme (light and dark), station and line sizes, row pitch, column limits, the
-  fold limit, the travel duration. Colors only from the palette, sizes only from metrics.
+- `theme::metro`: line palette and ground color per theme (light and dark), station, outline, line and cap sizes,
+  row pitch, column limits, the fold limit, the travel duration.
+- Setting `metro_horizontal` (default off) with the command `Cmd::MetroHorizontal`, like `timeline_vertical`. Colors only from the palette, sizes only from metrics.
 - Painting with the list's `Painter` (`polyline` for lines, `circle_filled` and `circle_stroke` for stations, shaped
   labels); only rows inside the viewport are painted (stations bucketed by row), point buffers reused between frames.
 - Animation only for "YOU"'s travel, folding and live changes; never while idle; reduced motion jumps to the end.
@@ -177,17 +199,15 @@ States beyond the reference image, in the same style:
 2. **Use:** selection, hover tooltip, double click with the anchor rules and "YOU"'s travel, keys, context menu,
    middle click, folding with "+n".
 3. **Departures board.**
-4. **States and search:** cut, hidden, links, no access, other file systems, tags, folder colors; fading, lit routes,
+4. **States and search:** cut, hidden, links, no access, other file systems, tags, folder colors; fading, highlighted routes,
    next and previous match.
 5. **Live changes.**
 
-## Open decisions for the user
+## Decisions of the user (2026-11-22)
 
-1. **Anchor:** the map stays while the tab browses inside it and "YOU" travels (planned), or the map is always drawn
-   anew from the tab's folder (simpler, but no travel and no "where am I").
-2. **Files:** the departures board (planned), or folders only (the view shows no files at all).
-3. **Above the anchor:** nothing (planned), or a gray trunk line from the drive root down to the anchor with the
-   ancestors as stations (needs each ancestor read, cheap, but a taller map).
-4. **Orientation:** top-down as in the image (planned), or also left to right as a setting like the timeline's.
-5. **Line colors:** one color per subfolder of the top station, a folder color winning (planned), or a new color for
-   every branch (more colorful, repeats sooner).
+1. **Anchor:** the map stays while the tab browses inside it and "YOU" travels.
+2. **Files:** the departures board.
+3. **Above the anchor:** nothing.
+4. **Orientation:** top-down by default, left to right as a setting.
+5. **Line colors:** one color per subfolder of the top station, a folder color winning.
+6. **Look:** flat and calm like Mini Metro (only the look, no game elements).
