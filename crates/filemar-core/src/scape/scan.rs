@@ -1,6 +1,6 @@
 //! The subfolder scan of the landscape view: the shown folder's subfolders read a few levels deep on a worker,
-//! breadth first (near levels fill first), limited per folder and in total, links and other file systems not
-//! entered. The result is one flat tree with all names in one string: a folder's children are consecutive
+//! breadth first (near levels fill first; a batch of folders read in parallel, taken in in order), limited per folder
+//! and in total, links and other file systems not entered. The result is one flat tree with all names in one string: a folder's children are consecutive
 //! nodes, its files (largest first) before its folders (by name). Every folder also sums the sizes and the newest
 //! change of everything read below it, so its platform can show how big and how fresh it is. Each name is stored a
 //! second time in lowercase, so searching the tree converts nothing per keystroke. Every node keeps [`flags`] for
@@ -11,9 +11,12 @@ use crate::control::{Cancelled, Control};
 use crate::dir_reader::DirReader;
 use crate::listing::sort::natural_cmp;
 use crate::listing::{ATTR_DIRECTORY, ATTR_HIDDEN, ATTR_LINK, ATTR_REPARSE};
+use rayon::prelude::*;
+use rayon::{ThreadPool, ThreadPoolBuilder};
 use std::collections::VecDeque;
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 
 /// No node (the parent of a top folder).
 pub const NONE: u32 = u32::MAX;
@@ -200,14 +203,90 @@ impl Tree {
     }
 }
 
-/// An entry of the folder being read: its name in the scratch text, size or attributes.
+/// Folders of the queue read at once.
+const BATCH: usize = 64;
+/// Most threads reading folders.
+const MAX_READ_THREADS: usize = 8;
+
+/// An entry of a folder read: its name in the folder's text, size or attributes.
 struct Entry {
     name: (u32, u32),
-    /// The name on disk when it is not valid Unicode (the scratch text holds a lossy copy).
+    /// The name on disk when it is not valid Unicode (the text holds a lossy copy).
     raw: Option<OsString>,
     size: u64,
     modified: i64,
     attrs: u32,
+}
+
+/// A folder read: its files (largest first) and folders (by name) with their names in one text, how many entries
+/// it has and whether hidden ones were left out.
+#[derive(Default)]
+struct Folder {
+    text: String,
+    files: Vec<Entry>,
+    dirs: Vec<Entry>,
+    entries: u32,
+    hidden: bool,
+}
+
+impl Folder {
+    fn name(&self, e: &Entry) -> &str {
+        &self.text[e.name.0 as usize..(e.name.0 + e.name.1) as usize]
+    }
+
+    fn read(reader: &dyn DirReader, path: &Path, show_hidden: bool) -> std::io::Result<Folder> {
+        let mut f = Folder::default();
+        let Folder { text, files, dirs, entries, hidden } = &mut f;
+        reader.read_dir(path, &mut |name, meta| {
+            *entries += 1;
+            if !show_hidden && meta.attrs & ATTR_HIDDEN != 0 {
+                *hidden = true;
+                return;
+            }
+            let raw = name.to_str().is_none().then(|| name.to_owned());
+            let name = name.to_string_lossy();
+            let (size, modified, attrs) = (meta.size, meta.modified, meta.attrs);
+            let e = Entry { name: (text.len() as u32, name.len() as u32), raw, size, modified, attrs };
+            text.push_str(&name);
+            if meta.attrs & ATTR_DIRECTORY != 0 { dirs.push(e) } else { files.push(e) }
+        })?;
+        let (mut files, mut dirs) = (std::mem::take(&mut f.files), std::mem::take(&mut f.dirs));
+        files.sort_unstable_by(|a, b| b.size.cmp(&a.size).then_with(|| natural_cmp(f.name(a), f.name(b))));
+        dirs.sort_unstable_by(|a, b| natural_cmp(f.name(a), f.name(b)));
+        (f.files, f.dirs) = (files, dirs);
+        Ok(f)
+    }
+}
+
+/// The threads that read the scan's folders: a pool of their own, so a hanging network mount blocks them and not
+/// rayon's shared pool that sorts and filters (`None`: it could not be made, folders are read one by one).
+fn read_pool() -> Option<&'static ThreadPool> {
+    static POOL: OnceLock<Option<ThreadPool>> = OnceLock::new();
+    POOL.get_or_init(|| {
+        let threads = std::thread::available_parallelism().map_or(4, |n| n.get().min(MAX_READ_THREADS));
+        ThreadPoolBuilder::new().num_threads(threads).thread_name(|i| format!("scan {i}")).build().ok()
+    })
+    .as_ref()
+}
+
+/// Reads the folders of `batch` (in parallel where possible), in its order; after a cancel the rest is left
+/// unread.
+fn read_batch(
+    batch: &[(u32, PathBuf, u8)],
+    reader: &dyn DirReader,
+    show_hidden: bool,
+    control: &Control,
+) -> Vec<std::io::Result<Folder>> {
+    let read = |(_, path, _): &(u32, PathBuf, u8)| {
+        if control.is_cancelled() {
+            return Ok(Folder::default());
+        }
+        Folder::read(reader, path, show_hidden)
+    };
+    match read_pool() {
+        Some(pool) if batch.len() > 1 => pool.install(|| batch.par_iter().map(read).collect()),
+        _ => batch.iter().map(read).collect(),
+    }
 }
 
 /// Reads the subfolders `tops` of `root` (names of folders in `root`, as on disk) up to `limits`.
@@ -235,71 +314,64 @@ pub fn scan(
             queue.push_back((i as u32, path, 1));
         }
     }
-    let (mut text, mut files, mut dirs) = (String::new(), Vec::<Entry>::new(), Vec::<Entry>::new());
-    while let Some((node, path, level)) = queue.pop_front() {
+    while !queue.is_empty() {
         control.checkpoint()?;
         if tree.nodes.len() as u32 >= limits.max_nodes {
             break;
         }
-        text.clear();
-        files.clear();
-        dirs.clear();
-        let (mut entries, mut hidden) = (0u32, false);
-        let read = reader.read_dir(&path, &mut |name, meta| {
-            entries += 1;
-            if !limits.show_hidden && meta.attrs & ATTR_HIDDEN != 0 {
-                hidden = true;
-                return;
+        // A batch of the queue is read in parallel, then taken in in queue order: the same tree as reading one
+        // folder after the other, and at most one batch read beyond the node budget.
+        let batch: Vec<(u32, PathBuf, u8)> = queue.drain(..queue.len().min(BATCH)).collect();
+        let reads = read_batch(&batch, reader, limits.show_hidden, control);
+        for ((node, path, level), read) in batch.into_iter().zip(reads) {
+            control.checkpoint()?;
+            if tree.nodes.len() as u32 >= limits.max_nodes {
+                break;
             }
-            let raw = name.to_str().is_none().then(|| name.to_owned());
-            let name = name.to_string_lossy();
-            let (size, modified, attrs) = (meta.size, meta.modified, meta.attrs);
-            let e = Entry { name: (text.len() as u32, name.len() as u32), raw, size, modified, attrs };
-            text.push_str(&name);
-            if meta.attrs & ATTR_DIRECTORY != 0 { dirs.push(e) } else { files.push(e) }
-        });
-        if let Err(e) = read {
-            if e.kind() == std::io::ErrorKind::PermissionDenied {
-                tree.nodes[node as usize].flags |= flags::DENIED;
-            }
-            continue;
-        }
-        let name_of = |e: &Entry| &text[e.name.0 as usize..(e.name.0 + e.name.1) as usize];
-        files.sort_unstable_by(|a, b| b.size.cmp(&a.size).then_with(|| natural_cmp(name_of(a), name_of(b))));
-        dirs.sort_unstable_by(|a, b| natural_cmp(name_of(a), name_of(b)));
-        let room = limits.max_nodes.saturating_sub(tree.nodes.len() as u32);
-        let file_take = (files.len() as u32).min(limits.files_per_dir).min(room);
-        let dir_take = (dirs.len() as u32).min(limits.dirs_per_dir).min(room - file_take);
-        let first = tree.nodes.len() as u32;
-        for e in &files[..file_take as usize] {
-            let name = name_of(e);
-            let kind = NodeKind::File(FileClass::of_name(name));
-            let child = tree.push(name, e.raw.as_deref(), node, kind, e.size, e.modified);
-            tree.nodes[child as usize].flags = entry_flags(e.attrs);
-        }
-        for e in &dirs[..dir_take as usize] {
-            let name = name_of(e);
-            let child = tree.push(name, e.raw.as_deref(), node, NodeKind::Folder { read: false }, 0, e.modified);
-            let mut bits = entry_flags(e.attrs);
-            if level < limits.levels {
-                let child_path = path.join(e.raw.as_deref().unwrap_or(OsStr::new(name)));
-                if e.attrs & ATTR_REPARSE == 0 && volumes.enters(reader, &child_path, e.attrs) {
-                    queue.push_back((child, child_path, level + 1));
-                } else if bits & flags::LINK == 0 {
-                    // Not a link, yet not entered: a mount point (or a volume mounted in a folder on Windows).
-                    bits |= flags::FOREIGN;
+            let folder = match read {
+                Ok(folder) => folder,
+                Err(e) => {
+                    if e.kind() == std::io::ErrorKind::PermissionDenied {
+                        tree.nodes[node as usize].flags |= flags::DENIED;
+                    }
+                    continue;
                 }
+            };
+            let Folder { files, dirs, entries, hidden, .. } = &folder;
+            let room = limits.max_nodes.saturating_sub(tree.nodes.len() as u32);
+            let file_take = (files.len() as u32).min(limits.files_per_dir).min(room);
+            let dir_take = (dirs.len() as u32).min(limits.dirs_per_dir).min(room - file_take);
+            let first = tree.nodes.len() as u32;
+            for e in &files[..file_take as usize] {
+                let name = folder.name(e);
+                let kind = NodeKind::File(FileClass::of_name(name));
+                let child = tree.push(name, e.raw.as_deref(), node, kind, e.size, e.modified);
+                tree.nodes[child as usize].flags = entry_flags(e.attrs);
             }
-            tree.nodes[child as usize].flags = bits;
+            for e in &dirs[..dir_take as usize] {
+                let name = folder.name(e);
+                let child = tree.push(name, e.raw.as_deref(), node, NodeKind::Folder { read: false }, 0, e.modified);
+                let mut bits = entry_flags(e.attrs);
+                if level < limits.levels {
+                    let child_path = path.join(e.raw.as_deref().unwrap_or(OsStr::new(name)));
+                    if e.attrs & ATTR_REPARSE == 0 && volumes.enters(reader, &child_path, e.attrs) {
+                        queue.push_back((child, child_path, level + 1));
+                    } else if bits & flags::LINK == 0 {
+                        // Not a link, yet not entered: a mount point (or a volume mounted in a folder on Windows).
+                        bits |= flags::FOREIGN;
+                    }
+                }
+                tree.nodes[child as usize].flags = bits;
+            }
+            // Every file counts towards the folder's size, also those not placed.
+            let bytes = files.iter().map(|e| e.size).sum::<u64>();
+            let newest = files.iter().chain(dirs).map(|e| e.modified).max().unwrap_or(0);
+            let n = &mut tree.nodes[node as usize];
+            n.kind = NodeKind::Folder { read: true };
+            (n.first, n.files, n.dirs, n.entries) = (first, file_take, dir_take, *entries);
+            (n.size, n.own, n.modified) = (bytes, bytes, n.modified.max(newest));
+            n.complete = !hidden && dir_take as usize == dirs.len();
         }
-        // Every file counts towards the folder's size, also those not placed.
-        let bytes = files.iter().map(|e| e.size).sum::<u64>();
-        let newest = files.iter().chain(&dirs).map(|e| e.modified).max().unwrap_or(0);
-        let n = &mut tree.nodes[node as usize];
-        n.kind = NodeKind::Folder { read: true };
-        (n.first, n.files, n.dirs, n.entries) = (first, file_take, dir_take, entries);
-        (n.size, n.own, n.modified) = (bytes, bytes, n.modified.max(newest));
-        n.complete = !hidden && dir_take as usize == dirs.len();
     }
     tree.sum_up();
     Ok(tree)
