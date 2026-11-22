@@ -1,7 +1,7 @@
 //! The skyline of the timeline: one tower per unit of time that holds items (empty units take no room, so the
 //! skyline has no gaps; a jump over empty units only leaves a narrow space), each tower a stack of segments, one
-//! per item, sorted by class (folders at the bottom) and then by time. A segment's height is its weight in units
-//! (a file one, a folder more the more entries it has, capped). Everything is flat index vectors: one sort when the
+//! per item, sorted by class (folders at the bottom) and then by time. A segment's height is its weight in units,
+//! which the caller derives from the item (its size, a folder's entry count). Everything is flat index vectors: one sort when the
 //! items or the unit change, one pass when the weights change, binary searches per frame.
 
 use super::{TimeUnit, calendar};
@@ -53,9 +53,8 @@ pub struct Skyline {
     pub classes: Vec<u8>,
     /// The position in `order` of each row.
     pub position: Vec<u32>,
-    /// Weight of each position (units), whether it was capped, and the units below it in its tower.
+    /// Weight of each position (units) and the units below it in its tower.
     pub weight: Vec<f32>,
-    pub capped: Vec<bool>,
     pub base: Vec<f32>,
     pub towers: Vec<Tower>,
     pub runs: Vec<Run>,
@@ -113,7 +112,6 @@ impl Skyline {
             tower.count = pos - tower.first;
         }
         self.weight.clear();
-        self.capped.clear();
         self.base.clear();
         self.runs.clear();
         self.pitch = 0.0;
@@ -123,17 +121,12 @@ impl Skyline {
         self.order.is_empty()
     }
 
-    /// Sets each segment's weight: `weigh(row)` gives its units and whether they were capped. Then the runs, the
-    /// towers' heights and the reference height.
-    pub fn weigh(&mut self, weigh: impl Fn(u32) -> (f32, bool)) {
+    /// Sets each segment's weight: `weigh(row)` gives its units. Then the runs, the towers' heights and the
+    /// reference height.
+    pub fn weigh(&mut self, weigh: impl Fn(u32) -> f32) {
         let n = self.order.len();
         self.weight.clear();
-        self.capped.clear();
-        for &row in &self.order {
-            let (w, capped) = weigh(row);
-            self.weight.push(w.max(0.0));
-            self.capped.push(capped);
-        }
+        self.weight.extend(self.order.iter().map(|&row| weigh(row).max(0.0)));
         self.base.clear();
         self.base.resize(n, 0.0);
         self.runs.clear();

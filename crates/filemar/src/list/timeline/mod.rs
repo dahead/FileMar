@@ -1,7 +1,8 @@
 //! The timeline view of the list (`ViewMode::Timeline`, towers in core `timeline::skyline`): the shown items as a
 //! skyline along one time axis (horizontal, oldest left, or vertical, oldest at the top, from the settings), one
-//! tower per unit of time that holds items, its segments one item each in its class's tint, mirrored in the water
-//! below the axis. Empty units take no room. The unit switch offers the units that fit the folder's time span
+//! tower per unit of time that holds items, its segments one item each in its class's tint and as tall as the
+//! logarithm of its size (a folder: of its entry count), the axis labels on the ground below. Empty units take no
+//! room. The unit switch offers the units that fit the folder's time span
 //! (remembered per folder); Ctrl+wheel changes the pitch and goes on to the next finer or coarser unit at its ends.
 //! Items are the list's own, so selection, commands, context menu and drags work as in every view ([`input`] for
 //! mouse and keys, [`paint`], [`axis`] and [`fx`] for a frame, [`sync`] for the towers, [`scan`] for the folders'
@@ -24,6 +25,7 @@ use filemar_core::timeline::TimeUnit;
 use filemar_core::timeline::skyline::Skyline;
 use gpui::Context;
 use std::collections::HashMap;
+use std::ffi::OsString;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -41,7 +43,7 @@ enum Hit {
 }
 
 /// Where the skyline lies in the view: `u` runs along the axis (lane positions, 0 at the first tower), `v` away
-/// from it (positive: up into the sky, or right in the vertical view; negative: into the water).
+/// from it (positive: up into the sky, or right in the vertical view; negative: the ground with the labels).
 #[derive(Clone, Copy, Default)]
 struct Frame {
     area: Rect,
@@ -50,9 +52,8 @@ struct Frame {
     axis: f32,
     /// Screen coordinate along the axis of lane position 0.
     zero: f32,
-    /// Room for the towers and for the water (pixels away from the axis).
+    /// Room for the towers (pixels away from the axis).
     sky: f32,
-    sea: f32,
     /// Pixels per unit of height.
     unit: f32,
 }
@@ -150,9 +151,9 @@ pub(super) struct Timeline {
     /// The cursor item the view last scrolled to.
     followed: Option<u32>,
     scan: scan::ScanState,
-    /// The folders' entry counts and each folder item's node in them.
+    /// The folders' entry counts and each folder's node in them, by name (a reload numbers the items anew).
     folders: Option<Arc<Tree>>,
-    folder_nodes: HashMap<u32, u32>,
+    folder_nodes: HashMap<OsString, u32>,
 }
 
 impl Default for Timeline {
@@ -271,10 +272,14 @@ impl FileList {
         tl.sky.segment_at(i, units).map(Hit::Segment)
     }
 
+    /// Whether the towers were built for the items shown now (input before the next paint may find them stale).
+    fn timeline_current(&self) -> bool {
+        self.timeline.items_built.is_some_and(|k| k.0 == self.view_version && k.1 == self.load_generation)
+    }
+
     /// The row of the item under window point `p` (drop targets).
     pub(super) fn timeline_row_at(&self, p: V2) -> Option<usize> {
-        let built = self.timeline.items_built.is_some_and(|k| k.0 == self.view_version && k.1 == self.load_generation);
-        if !built {
+        if !self.timeline_current() {
             return None;
         }
         match self.timeline_hit(p)? {

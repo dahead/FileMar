@@ -39,7 +39,7 @@ pub(super) enum Async {
     /// The landscape's subfolder scan (load generation, tree).
     Scape(u64, std::sync::Arc<filemar_core::scape::scan::Tree>),
     /// The timeline's folder scan (load generation, tree, the folder items of its top nodes).
-    Timeline(u64, std::sync::Arc<filemar_core::scape::scan::Tree>, Vec<u32>),
+    Timeline(u64, std::sync::Arc<filemar_core::scape::scan::Tree>, Vec<std::ffi::OsString>),
     /// Tags read for items.
     Tags(super::tags::TagRead),
     /// The local copy (first) of an opened server file (second) was saved with changes.
@@ -129,7 +129,7 @@ impl FileList {
             Async::FolderSize(size) => self.set_folder_size(size),
             Async::Media(key, read) => self.set_media(key, read),
             Async::Scape(generation, tree) => self.set_scape_tree(generation, tree),
-            Async::Timeline(generation, tree, items) => self.set_timeline_folders(generation, tree, items),
+            Async::Timeline(generation, tree, names) => self.set_timeline_folders(generation, tree, names),
             Async::Tags(read) => self.receive_tags(read, cx),
             Async::Checksum(run, i, value) => self.set_checksum(run, i, value),
         }

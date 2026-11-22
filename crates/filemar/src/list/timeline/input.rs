@@ -60,8 +60,7 @@ impl FileList {
         };
         let settings = &Shared::get(cx).settings;
         let glow = crate::anim::duration(tm::GLOW, settings);
-        let transitions = !crate::anim::transitions_off(settings);
-        self.timeline.fx.hover(tower, crate::anim::now(), glow, transitions);
+        self.timeline.fx.hover(tower, crate::anim::now(), glow);
     }
 
     /// Scrolls along while a range is dragged to an edge; returns whether it did (another frame is needed).
@@ -120,7 +119,7 @@ impl FileList {
         self.type_ahead.reset();
         let mods = e.modifiers;
         let command = mods.control || mods.platform;
-        let current = self.timeline.items_built.is_some_and(|k| k.0 == self.view_version);
+        let current = self.timeline_current();
         let on_bar = e.button == MouseButton::Left && self.scroll.press(p);
         let hit = if current && !on_bar { self.timeline_hit(p) } else { None };
         let mut press = Press {
@@ -305,7 +304,7 @@ impl FileList {
         };
         let sky = &self.timeline.sky;
         let n = sky.towers.len();
-        if n == 0 {
+        if n == 0 || !self.timeline_current() {
             return true;
         }
         self.type_ahead.reset();

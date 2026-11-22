@@ -81,6 +81,9 @@ impl FileList {
         self.cloud = None;
         self.stale = false;
         self.rename = None;
+        // The name tooltip and a pending press name items of the folder shown so far: a cached folder's items
+        // would be taken for them (an item number past its end panicked in the next render).
+        self.pointer.items_replaced(|_| None);
         let cached = self.cache.iter().rposition(|s| case.eq(&s.folder.to_string_lossy(), &folder.to_string_lossy()));
         if let Some(snapshot) = cached.and_then(|i| self.cache.remove(i)) {
             self.folder = snapshot.folder;

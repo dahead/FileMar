@@ -1,17 +1,19 @@
-//! The timeline's sky, water and transitions. The sky is a clear gradient with fixed stars that move slower than
-//! the skyline when it scrolls (depth); the water below the axis fades the reflection out and lays still stripes
-//! over it. Only transitions move on their own: the time travel when a folder, a unit or the view comes in (a
-//! flash, light streaks rushing along the axis, a lightning bolt into the tower it lands on for a new folder, the
-//! towers growing out of the horizon) and a hovered tower's glow with its reflection rippling for a moment. An idle
-//! timeline draws nothing; with reduced motion the transitions are left out.
+//! The timeline's sky, ground and transitions. The sky is a clear gradient with fixed stars that move slower than
+//! the skyline when it scrolls (depth); the ground below the axis is plain, behind the labels. Only transitions
+//! move on their own: the time travel when a folder, a unit or the view comes in (a flash, light streaks rushing
+//! along the axis, a lightning bolt into the tower it lands on for a new folder, the towers growing out of the
+//! horizon) and a hovered tower's glow. An idle timeline draws nothing; with reduced motion the transitions are
+//! left out.
 
 use super::super::FileList;
-use super::super::geom::{Rect, V2, v2};
+use super::super::geom::V2;
 use super::super::text::{Painter, faded};
 use super::Frame;
 use crate::anim::Anim;
 use crate::shared::Shared;
+use crate::theme::mix;
 use crate::theme::timeline::{self as tm, SkyColors};
+use gpui::Rgba;
 
 /// The time travel under way.
 #[derive(Clone, Copy)]
@@ -28,10 +30,9 @@ pub(super) struct Effects {
     travel: Option<Travel>,
     /// A travel waiting for the first towers (the folder is still being read).
     pending: Option<bool>,
-    /// The hovered tower, its glow and the start of its ripple.
+    /// The hovered tower and its glow.
     pub glow_tower: Option<usize>,
     pub glow: Anim,
-    ripple: Option<f64>,
 }
 
 impl Effects {
@@ -43,36 +44,23 @@ impl Effects {
         1.0 - (1.0 - k).powi(3)
     }
 
-    /// The ripple of the hovered tower's reflection: its progress (0…1) while it runs.
-    pub fn ripple(&self, now: f64) -> Option<f32> {
-        let k = ((now - self.ripple?) as f32) / tm::RIPPLE;
-        (k < 1.0).then_some(k.max(0.0))
-    }
-
     /// Whether something still moves (another frame is needed); a travel that is over is dropped.
     pub fn moving(&mut self, now: f64, glow_duration: f32) -> bool {
         if self.travel.is_some_and(|t| (now - t.start) as f32 > tm::TRAVEL.max(tm::FLASH)) {
             self.travel = None;
         }
-        if self.ripple(now).is_none() {
-            self.ripple = None;
-        }
-        self.travel.is_some() || self.ripple.is_some() || self.glow.is_moving(now, glow_duration)
+        self.travel.is_some() || self.glow.is_moving(now, glow_duration)
     }
 
     /// The pointer moved onto another tower (or off the towers).
-    pub fn hover(&mut self, tower: Option<usize>, now: f64, glow_duration: f32, transitions: bool) {
+    pub fn hover(&mut self, tower: Option<usize>, now: f64, glow_duration: f32) {
         if tower == self.glow_tower {
             return;
         }
         self.glow_tower = tower;
         self.glow.snap(0.0);
-        self.ripple = None;
         if tower.is_some() {
             self.glow.set(1.0, now, glow_duration);
-            if transitions {
-                self.ripple = Some(now);
-            }
         }
     }
 }
@@ -123,20 +111,27 @@ fn hash(i: u32, k: u32) -> f32 {
     (x >> 8) as f32 / (1u32 << 24) as f32
 }
 
-/// The sky above the axis and the water below it, with the stars and their faint reflection. `offset` is the
-/// scroll offset along the axis (the stars follow it slowly).
+/// How far the sky reaches from the axis (pixels).
+fn sky_depth(f: &Frame) -> f32 {
+    if f.vertical { f.area.right() - f.axis } else { f.axis - f.area.top() }
+}
+
+/// The sky's color at `v` pixels from the axis (where a cut tower fades into it).
+pub(super) fn sky_at(f: &Frame, c: &SkyColors, v: f32) -> Rgba {
+    mix(c.sky_horizon, c.sky_top, (v / sky_depth(f).max(1.0)).clamp(0.0, 1.0))
+}
+
+/// The sky above the axis with its stars, and the plain ground below it. `offset` is the scroll offset along the
+/// axis (the stars follow it slowly).
 pub(super) fn paint_sky(pt: &mut Painter, f: &Frame, c: &SkyColors, offset: f32) {
     let a = f.area;
-    let (angle, sky, sea) = if f.vertical {
-        // Towers grow to the right: the sky's top is the right edge.
-        (270.0, f.rect(-1e5, 1e5, 0.0, a.right() - f.axis), f.rect(-1e5, 1e5, -(f.axis - a.left()), 0.0))
-    } else {
-        (180.0, f.rect(-1e5, 1e5, 0.0, f.axis - a.top()), f.rect(-1e5, 1e5, -(a.bottom() - f.axis), 0.0))
-    };
-    let (sky, sea) = (sky.intersect(a), sea.intersect(a));
+    let depth = sky_depth(f);
+    // Towers grow to the right in the vertical view: the sky's top is the right edge.
+    let angle = if f.vertical { 270.0 } else { 180.0 };
+    let sky = f.rect(-1e5, 1e5, 0.0, depth).intersect(a);
+    let ground = f.rect(-1e5, 1e5, -1e5, 0.0).intersect(a);
     pt.gradient(sky, angle, c.sky_top, c.sky_horizon);
-    pt.gradient(sea, angle, c.sea_top, c.sea_bottom);
-    let depth = if f.vertical { a.right() - f.axis } else { f.axis - a.top() };
+    pt.rect(ground, 0.0, c.ground);
     let count = ((f.length() * depth * tm::STARS_PER_MPX / 1e6) as u32).min(900);
     let span = f.length() + 200.0;
     let base = if c.is_dark() { 1.0 } else { 0.3 };
@@ -146,35 +141,7 @@ pub(super) fn paint_sky(pt: &mut Painter, f: &Frame, c: &SkyColors, offset: f32)
         let size = hash(i, 3);
         let radius = 0.45 + size * size * size * 1.15;
         let alpha = (0.22 + hash(i, 4) * 0.7) * base;
-        let u = along - f.zero;
-        pt.circle_filled(f.point(u, v), radius, faded(c.star, alpha));
-        let mirrored = v * tm::REFLECTION;
-        if mirrored < f.sea {
-            pt.circle_filled(f.point(u, -mirrored), radius * 0.8, faded(c.star, alpha * 0.22));
-        }
-    }
-}
-
-/// The water over the reflection: it fades into the deep, with still stripes.
-pub(super) fn paint_water(pt: &mut Painter, f: &Frame, c: &SkyColors) {
-    let a = f.area;
-    let (angle, sea) = if f.vertical {
-        (270.0, f.rect(-1e5, 1e5, -(f.axis - a.left()), 0.0))
-    } else {
-        (180.0, f.rect(-1e5, 1e5, -(a.bottom() - f.axis), 0.0))
-    };
-    let sea = sea.intersect(a);
-    pt.gradient(sea, angle, faded(c.sea_top, 0.0), c.sea_bottom);
-    let stripe = faded(c.sea_top, 0.5);
-    let mut d = tm::STRIPE_PERIOD;
-    while d < f.sea {
-        let r = if f.vertical {
-            Rect::from_min_max(v2(f.axis - d - tm::STRIPE_WIDTH, a.top()), v2(f.axis - d, a.bottom()))
-        } else {
-            Rect::from_min_max(v2(a.left(), f.axis + d), v2(a.right(), f.axis + d + tm::STRIPE_WIDTH))
-        };
-        pt.rect(r, 0.0, stripe);
-        d += tm::STRIPE_PERIOD;
+        pt.circle_filled(f.point(along - f.zero, v), radius, faded(c.star, alpha));
     }
 }
 
@@ -196,7 +163,7 @@ pub(super) fn paint_streaks(pt: &mut Painter, f: &Frame, c: &SkyColors, fx: &Eff
     let strength = if t.bolt { 1.0 } else { 0.6 };
     let color = if c.is_dark() { c.flash } else { c.axis };
     for j in 0..tm::STREAK_COUNT as u32 {
-        let v = if hash(j, 5) < 0.75 { hash(j, 6) * f.sky } else { -hash(j, 6) * f.sea * 0.8 };
+        let v = hash(j, 6) * f.sky;
         let speed = 0.5 + hash(j, 7);
         let along = f.start() + hash(j, 8) * f.length() + k * f.length() * 0.5 * speed;
         let len = (1.0 - k) * (1.0 - k) * (60.0 + hash(j, 9) * 220.0) * strength;

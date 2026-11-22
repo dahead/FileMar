@@ -1,5 +1,5 @@
-//! Sizes, durations and colors of the timeline view (`list/timeline`): a skyline under a clear night sky that
-//! mirrors itself in still water. The colors come from the palette (a dark theme gets a night sky with stars, a
+//! Sizes, durations and colors of the timeline view (`list/timeline`): a skyline under a clear night sky, standing
+//! on the ground that holds the axis labels. The colors come from the palette (a dark theme gets a night sky with stars, a
 //! light one a pale day sky); the classes of the segments keep their hues in soft, star-like tints.
 
 use super::{Palette, mix};
@@ -17,23 +17,23 @@ pub const BAR_MIN: f32 = 2.0;
 pub const JUMP_SHARE: f32 = 0.7;
 /// Space before the first and after the last tower.
 pub const LANE_PAD: f32 = 48.0;
-/// Share of the view the skyline takes (the rest is water with the reflection and the labels).
-pub const SKY_SHARE: f32 = 0.64;
-pub const SKY_SHARE_VERTICAL: f32 = 0.62;
+/// Room for the axis labels below the axis (horizontal view, without the scroll bar) and left of it (vertical).
+pub const LABEL_ROOM: f32 = 56.0;
+pub const LABEL_ROOM_VERTICAL: f32 = 170.0;
 /// Space above the tallest tower (the unit switch lives there).
 pub const TOP_PAD: f32 = 56.0;
 /// Height of one unit (a file) at most, and of a tower with items at least.
 pub const UNIT_MAX: f32 = 16.0;
 pub const TOWER_MIN: f32 = 3.0;
-/// Units of a folder: one, plus one per this many entries, at most `FOLDER_CAP` (more gets the break mark).
-pub const FOLDER_ENTRIES_PER_UNIT: f32 = 4.0;
-pub const FOLDER_CAP: f32 = 12.0;
+/// Units of a file: one, plus one per doubling of its size in steps of `SIZE_STEP` bytes (4 KB: 2, 1 MB: 9,
+/// 1 GB: 19), so sizes from bytes to gigabytes all show. A folder: one, plus `FOLDER_UNITS` per doubling of its
+/// entry count (10 entries: 6, 100: 11).
+pub const SIZE_STEP: f64 = 4096.0;
+pub const FOLDER_UNITS: f32 = 1.5;
+/// A tower cut at the reference height fades out over this many pixels at its top.
+pub const CUT_FADE: f32 = 28.0;
 /// Segments at least this tall show the gap between them; smaller ones melt into their class's run.
 pub const SEGMENT_MIN: f32 = 3.0;
-/// The reflection's height as a share of the tower's, and the water's stripes (period and line width).
-pub const REFLECTION: f32 = 0.55;
-pub const STRIPE_PERIOD: f32 = 4.0;
-pub const STRIPE_WIDTH: f32 = 1.0;
 /// Stars per million square pixels of sky, and how much slower than the skyline they move (depth).
 pub const STARS_PER_MPX: f32 = 260.0;
 pub const STAR_PARALLAX: f32 = 0.12;
@@ -58,10 +58,8 @@ pub const GROW_STAGGER: f32 = 0.22;
 pub const TRAVEL: f32 = GROW + GROW_STAGGER;
 /// Light streaks of the travel at most.
 pub const STREAK_COUNT: usize = 48;
-/// A hovered tower: its glow fades in, its reflection ripples for a moment.
+/// A hovered tower's glow fades in.
 pub const GLOW: f32 = 0.12;
-pub const RIPPLE: f32 = 0.8;
-pub const RIPPLE_AMPLITUDE: f32 = 3.0;
 /// Pointer movement (pixels) after which a press drags instead of clicking.
 pub const DRAG_THRESHOLD: f32 = 4.0;
 /// Width of the rename field next to a segment.
@@ -76,8 +74,8 @@ pub const FOLDER_RANK: u8 = 0;
 pub struct SkyColors {
     pub sky_top: Rgba,
     pub sky_horizon: Rgba,
-    pub sea_top: Rgba,
-    pub sea_bottom: Rgba,
+    /// Below the axis, behind the labels.
+    pub ground: Rgba,
     pub star: Rgba,
     pub axis: Rgba,
     pub flash: Rgba,
@@ -92,20 +90,19 @@ impl SkyColors {
     pub fn new(p: &Palette) -> SkyColors {
         let white = Rgba { r: 1.0, g: 1.0, b: 1.0, a: 1.0 };
         let night = Rgba { r: 0.012, g: 0.02, b: 0.055, a: 1.0 };
-        let (sky_top, sky_horizon, sea_top, sea_bottom, star) = if p.dark {
+        let (sky_top, sky_horizon, ground, star) = if p.dark {
             let top = mix(p.content, night, 0.78);
             let horizon = mix(mix(p.content, night, 0.45), p.accent, 0.10);
-            (top, horizon, mix(top, p.accent, 0.05), mix(p.content, night, 0.9), white)
+            (top, horizon, mix(p.content, night, 0.85), white)
         } else {
             let top = mix(p.content, p.accent, 0.10);
             let horizon = mix(p.content, white, 0.5);
-            (top, horizon, mix(p.content, p.accent, 0.05), mix(p.content, p.accent, 0.14), mix(p.text, p.accent, 0.4))
+            (top, horizon, mix(p.content, p.accent, 0.06), mix(p.text, p.accent, 0.4))
         };
         SkyColors {
             sky_top,
             sky_horizon,
-            sea_top,
-            sea_bottom,
+            ground,
             star,
             axis: if p.dark { mix(p.accent, white, 0.55) } else { mix(p.accent, p.text, 0.25) },
             flash: if p.dark { white } else { mix(p.accent, white, 0.85) },

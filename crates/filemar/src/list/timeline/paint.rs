@@ -1,6 +1,6 @@
 //! One frame of the timeline: the sky, the towers in view with their segments (each item in its class's tint, the
-//! selected ones in the accent, a folder or tower cut short marked by two slanted lines), their reflection in the
-//! water, the axis with its labels, the range being dragged, the transitions, the unit switch and the scroll bar.
+//! selected ones in the accent, a tower cut at the reference height fading out at its top), the ground with the
+//! axis and its labels, the range being dragged, the transitions, the unit switch and the scroll bar.
 //! Only what is in view is touched: the towers come from binary searches, a tower whose segments are too thin to
 //! tell apart is drawn as its runs of one class.
 
@@ -28,14 +28,15 @@ impl FileList {
         }
         let vertical = Shared::get(cx).settings.timeline_vertical;
         let bar = super::super::scroll::BAR;
+        // The labels keep their room; a view too small for it gives up some of it rather than all of the sky.
         let frame = if vertical {
-            let axis = area.left() + area.width() * (1.0 - tm::SKY_SHARE_VERTICAL);
+            let axis = area.left() + tm::LABEL_ROOM_VERTICAL.min(area.width() * 0.5);
             let sky = (area.right() - bar - tm::SWITCH_MARGIN - axis).max(1.0);
-            Frame { area, vertical, axis, zero: 0.0, sky, sea: axis - area.left(), unit: 1.0 }
+            Frame { area, vertical, axis, zero: 0.0, sky, unit: 1.0 }
         } else {
-            let axis = area.top() + area.height() * tm::SKY_SHARE;
+            let axis = area.bottom() - (tm::LABEL_ROOM + bar).min(area.height() * 0.5);
             let sky = (axis - area.top() - tm::TOP_PAD).max(1.0);
-            Frame { area, vertical, axis, zero: 0.0, sky, sea: area.bottom() - axis, unit: 1.0 }
+            Frame { area, vertical, axis, zero: 0.0, sky, unit: 1.0 }
         };
         let mut moving = self.timeline_sync(frame, cx);
         let pointer = V2::from_point(window.mouse_position());
@@ -55,8 +56,6 @@ impl FileList {
         pt.clipped(area, |pt| {
             fx::paint_sky(pt, &f, &colors, offset);
             fx::paint_streaks(pt, &f, &colors, &self.timeline.fx, now);
-            self.paint_reflection(pt, &colors, now);
-            fx::paint_water(pt, &f, &colors);
             fx::paint_horizon(pt, &f, &colors);
             self.paint_towers(pt, &colors, now, glow);
             self.paint_axis(pt, &colors, &mut buf);
@@ -150,17 +149,15 @@ impl FileList {
                     }
                 }
             }
-            // A glint on top, like light catching a roof.
-            pt.rect(f.rect(a, b, (h - 1.0).max(0.0), h), 0.0, faded(c.flash, 0.35 + 0.4 * glow));
-            // Folders with more entries than their height shows, and a tower cut at the reference height.
-            for pos in tower.positions().take_while(|&p| tl.sky.classes[p] == tm::FOLDER_RANK) {
-                let (v0, v1) = (tl.sky.base[pos] * s, ((tl.sky.base[pos] + tl.sky.weight[pos]) * s).min(h));
-                if tl.sky.capped[pos] && v1 - v0 >= 8.0 {
-                    break_mark(pt, &f, a, b, (v0 + v1) / 2.0, c.sky_horizon);
-                }
-            }
-            if cut && h >= 16.0 {
-                break_mark(pt, &f, a, b, h - 8.0, c.sky_horizon);
+            if cut {
+                // Taller than the view fits: the tower fades into the sky, as if it went on.
+                let fade = tm::CUT_FADE.min(h / 2.0);
+                let sky = fx::sky_at(&f, c, h);
+                let angle = if f.vertical { 270.0 } else { 180.0 };
+                pt.gradient(f.rect(a, b, h - fade, h), angle, sky, faded(sky, 0.0));
+            } else {
+                // A glint on top, like light catching a roof.
+                pt.rect(f.rect(a, b, (h - 1.0).max(0.0), h), 0.0, faded(c.flash, 0.35 + 0.4 * glow));
             }
             self.paint_marks(pt, &f, i, s, h, c);
         }
@@ -188,54 +185,5 @@ impl FileList {
         {
             ring(pt, pos as usize, c.selected);
         }
-    }
-
-    /// The towers mirrored in the water: their runs, faint; the hovered tower's reflection ripples for a moment.
-    fn paint_reflection(&self, pt: &mut Painter, c: &SkyColors, now: f64) {
-        let tl = &self.timeline;
-        let f = tl.frame;
-        let (u0, u1) = f.lane_range();
-        let w = tl.bar();
-        let ripple = tl.fx.ripple(now);
-        for i in tl.sky.visible(u0 - w - tm::RIPPLE_AMPLITUDE, u1) {
-            let tower = tl.sky.towers[i];
-            let grow = tl.fx.grow(f.zero + tower.u + w / 2.0, &f, now);
-            let (h, _) = tl.tower_height(i, grow);
-            let s = self.timeline_scale(i, h, grow) * tm::REFLECTION;
-            let depth = (h * tm::REFLECTION).min(f.sea);
-            let runs = &tl.sky.runs[tower.run_range()];
-            match ripple.filter(|_| tl.fx.glow_tower == Some(i)) {
-                Some(k) => {
-                    // Slices that sway sideways, calming down.
-                    let mut d = 0.0;
-                    while d < depth {
-                        let units = d / s.max(1e-3);
-                        let Some(run) = runs.iter().rev().find(|r| r.base <= units) else { break };
-                        let du = (k * 14.0 + d * 0.35).sin() * tm::RIPPLE_AMPLITUDE * (1.0 - k);
-                        let r = f.rect(tower.u + du, tower.u + w + du, -(d + 2.0).min(depth), -d);
-                        pt.rect(r, 0.0, faded(c.segment(run.class), 0.34));
-                        d += 3.0;
-                    }
-                }
-                None => {
-                    for run in runs {
-                        let v0 = run.base * s;
-                        if v0 >= depth {
-                            break;
-                        }
-                        let v1 = ((run.base + run.units) * s).min(depth);
-                        pt.rect(f.rect(tower.u, tower.u + w, -v1, -v0), 0.0, faded(c.segment(run.class), 0.3));
-                    }
-                }
-            }
-        }
-    }
-}
-
-/// Two slanted lines across a bar at height `v`: more is there than the bar shows.
-fn break_mark(pt: &mut Painter, f: &Frame, a: f32, b: f32, v: f32, color: Rgba) {
-    for dv in [-2.0, 2.0] {
-        let points = [f.point(a - 1.0, v + dv - 2.0), f.point(b + 1.0, v + dv + 2.0)];
-        pt.polyline(&points, 1.5, color);
     }
 }

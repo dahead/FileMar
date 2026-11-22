@@ -194,13 +194,15 @@ Each thing to remember is one sentence here, never a Claude memory file and neve
   same stem with different extensions (`photo.raw`, `photo.jpg`, `photo.xmp`, a video with its subtitles) and
   versions of one name (`report_v1`, `report_final`, `report_final2`, the newest in front).
 - The timeline view (`ViewMode::Timeline`, core `timeline::skyline`, `list/timeline/`) is a skyline under a clear
-  starry sky (no fog) mirrored in water, horizontal or vertical, one tower per date with items and no gaps, one muted
-  segment per item tinted by class, folders taller by their entry count with two slanted lines when cut, a tooltip
-  per segment and a double click into the folder's own timeline, and it still awaits the user's first test on real
-  hardware.
+  starry sky (no fog) on a plain ground holding the axis labels, horizontal or vertical, one tower per date with items
+  and no gaps, one muted segment per item tinted by class and as tall as the logarithm of its size (a folder: of its
+  entry count), a tower cut at the reference height fading into the sky, a tooltip per segment and a double click
+  into the folder's own timeline.
+- The user rejected the timeline's water reflection, its ripple animation and break marks on single segments as
+  useless, and wants segment heights to show the files' sizes.
 - The timeline is the one exception to functional-only animation: its transitions (time travel with flash, light
-  streaks, lightning and towers growing from the horizon; hover glow and reflection ripple) may be decorative, but
-  never run while idle and are left out with reduced motion.
+  streaks, lightning and towers growing from the horizon; hover glow) may be decorative, but never run while idle
+  and are left out with reduced motion.
 - The user wants no fan, cover-flow or other Apple-style stack look in the timeline.
 - The user rejected the continuous zoomable timeline axis (per-region clusters, gap markers, overview strip, commit
   c0d1d37) as ugly, so it was reverted to the first time lane version.

@@ -35,15 +35,16 @@ impl FileList {
         FileClass::ALL.iter().position(|&c| c == class).map_or(FileClass::ALL.len() as u8, |i| i as u8 + 1)
     }
 
-    /// The weight of the item in row `row`: a file one unit, a folder more the more entries it has.
-    fn timeline_weight(&self, row: u32) -> (f32, bool) {
+    /// The weight of the item in row `row` (units of height), growing with the logarithm of a file's size or a
+    /// folder's entry count, so a gigabyte stands clearly above a kilobyte without hiding the small ones.
+    fn timeline_weight(&self, row: u32) -> f32 {
         let item = self.view[row as usize];
-        if !self.listing.item(item as usize).is_dir() {
-            return (1.0, false);
+        let it = self.listing.item(item as usize);
+        if !it.is_dir() {
+            return 1.0 + (1.0 + it.size as f64 / tm::SIZE_STEP).log2() as f32;
         }
-        let Some(n) = self.timeline_folder_count(item) else { return (1.0, false) };
-        let units = 1.0 + n as f32 / tm::FOLDER_ENTRIES_PER_UNIT;
-        (units.min(tm::FOLDER_CAP), units > tm::FOLDER_CAP)
+        // Not counted yet (or not countable): one unit.
+        self.timeline_folder_count(item).map_or(1.0, |n| 1.0 + tm::FOLDER_UNITS * (1.0 + n as f32).log2())
     }
 
     /// Brings the skyline up to date before a frame (`frame` holds the geometry of this paint without the scroll

@@ -43,7 +43,7 @@ impl Render for FileList {
             .child(canvas::element(cx.entity()));
         let mut root = self.drag_and_drop(root, cx);
         let origin = self.area_origin();
-        if let Some((rect, item)) = self.pointer.tip {
+        if let Some((rect, item)) = self.pointer.tip.filter(|t| (t.1 as usize) < self.listing.len()) {
             let name = if self.is_timeline() {
                 SharedString::from(self.timeline_tip_text(item))
             } else {
