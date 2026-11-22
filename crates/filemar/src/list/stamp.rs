@@ -8,7 +8,7 @@ use std::hash::{Hash, Hasher};
 impl FileList {
     /// Changes whenever something the title bar, navigation bar, command bar, chips or status bar read from this
     /// list changes: shown items, selection, loading, messages, free space, view, sort, grouping, search box,
-    /// search results, compare marks, renaming. Constant time: no walk over the items.
+    /// search results, compare marks, renaming, the timeline's unit. Constant time: no walk over the items.
     pub fn chrome_stamp(&self) -> u64 {
         let mut h = std::hash::DefaultHasher::new();
         (
@@ -24,6 +24,7 @@ impl FileList {
         (self.mode, self.sort, self.group_by, &self.error, &self.message).hash(&mut h);
         self.folder_view_state().hash(&mut h);
         self.disk.map(|d| (d.total, d.free)).hash(&mut h);
+        self.timeline_unit().hash(&mut h);
         (&self.find.text, self.find.scope, &self.find.quick, self.find.focus_request).hash(&mut h);
         self.search.as_ref().map(|s| (s.is_running(), s.elapsed, s.dirs.len())).hash(&mut h);
         h.finish()

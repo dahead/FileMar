@@ -183,13 +183,15 @@ impl Root {
             .child(text)
     }
 
-    /// What the status bar shows of tab `index`'s list: items, selection, free space, compare totals and its message.
+    /// What the status bar shows of tab `index`'s list: items, selection, free space, compare totals, the timeline's
+    /// date and unit and its message.
     fn status_section(&self, index: usize, p: &Palette, cx: &mut Context<Self>) -> Vec<gpui::AnyElement> {
         let Some(list) = self.tabs.tabs[index].list.clone() else { return Vec::new() };
         let text = list.read(cx).status_text();
         let compare = text.compare.map(|text| self.status_compare(text, list.clone(), p, cx));
         let mut parts = vec![div().flex_none().child(text.main).into_any_element()];
         parts.extend(compare.map(IntoElement::into_any_element));
+        parts.extend(text.timeline.map(|text| div().flex_none().child(text).into_any_element()));
         parts.extend(text.message.map(|(text, error)| {
             div().min_w_0().truncate().when(error, |d| d.text_color(crate::list::ERROR)).child(text).into_any_element()
         }));

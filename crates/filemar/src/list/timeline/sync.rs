@@ -17,7 +17,7 @@ impl FileList {
     /// file system records no creation time).
     pub(super) fn timeline_time(&self, item: usize) -> i64 {
         let it = self.listing.item(item);
-        let t = match self.sort.key {
+        let t = match self.timeline_source() {
             SortKey::Created => it.created,
             SortKey::Accessed => self.listing.accessed(item),
             SortKey::Changed => self.listing.changed(item),
@@ -59,11 +59,8 @@ impl FileList {
             self.set_timeline_offset(offset);
         }
         self.timeline_scan();
-        let source = match self.sort.key {
-            k @ (SortKey::Created | SortKey::Accessed | SortKey::Changed) => k,
-            _ => SortKey::Modified,
-        };
-        let key = (self.view_version, self.load_generation, self.content_version, source);
+        let shown = self.timeline_unit();
+        let key = (self.view_version, self.load_generation, self.content_version, self.timeline_source());
         if self.timeline.items_built != Some(key) {
             self.timeline.items_built = Some(key);
             let mut times = std::mem::take(&mut self.timeline.times);
@@ -134,6 +131,9 @@ impl FileList {
         }
         self.layout = Layout::Grid { cell: v2(1.0, 1.0), cols: 1 };
         self.scroll.to_item = None;
+        if self.timeline_unit() != shown {
+            cx.notify(); // the status bar names the unit
+        }
         moving
     }
 

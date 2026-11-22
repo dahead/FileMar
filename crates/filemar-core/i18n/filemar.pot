@@ -3758,6 +3758,18 @@ msgstr ""
 msgid "terminal.no_shell_found"
 msgstr ""
 
+msgid "timeline.status_days"
+msgstr ""
+
+msgid "timeline.status_hours"
+msgstr ""
+
+msgid "timeline.status_months"
+msgstr ""
+
+msgid "timeline.status_years"
+msgstr ""
+
 msgid "toolbar.filter_folder"
 msgstr ""
 

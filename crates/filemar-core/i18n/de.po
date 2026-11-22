@@ -3758,6 +3758,18 @@ msgstr "Neue Shell (Rechtsklick: auswählen)"
 msgid "terminal.no_shell_found"
 msgstr "Keine Shell gefunden."
 
+msgid "timeline.status_days"
+msgstr "Zeitleiste: {} · Tage"
+
+msgid "timeline.status_hours"
+msgstr "Zeitleiste: {} · Stunden"
+
+msgid "timeline.status_months"
+msgstr "Zeitleiste: {} · Monate"
+
+msgid "timeline.status_years"
+msgstr "Zeitleiste: {} · Jahre"
+
 msgid "toolbar.filter_folder"
 msgstr "Diesen Ordner nach Name, Größe, Datum und Typ filtern"
 

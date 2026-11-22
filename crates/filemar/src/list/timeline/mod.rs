@@ -454,6 +454,38 @@ impl FileList {
         cx.notify();
     }
 
+    /// The date the timeline shows: the sorted date column's, else the modified date.
+    fn timeline_source(&self) -> SortKey {
+        match self.sort.key {
+            k @ (SortKey::Created | SortKey::Accessed | SortKey::Changed) => k,
+            _ => SortKey::Modified,
+        }
+    }
+
+    /// The unit the timeline's towers stand in, once there are towers.
+    pub(in crate::list) fn timeline_unit(&self) -> Option<TimeUnit> {
+        self.timeline.built_unit.filter(|_| self.is_timeline() && !self.timeline.sky.is_empty())
+    }
+
+    /// What the status bar says of the timeline: the date it shows and the unit of its towers ("Timeline: Date
+    /// created · months"), since the view itself shows neither.
+    pub(in crate::list) fn timeline_status(&self) -> Option<String> {
+        use super::columns::label;
+        use filemar_core::settings::Column;
+        let date = label(match self.timeline_source() {
+            SortKey::Created => Column::Created,
+            SortKey::Accessed => Column::Accessed,
+            SortKey::Changed => Column::Changed,
+            _ => Column::Modified,
+        });
+        Some(match self.timeline_unit()? {
+            TimeUnit::Years => filemar_core::tf!("timeline.status_years", date),
+            TimeUnit::Months => filemar_core::tf!("timeline.status_months", date),
+            TimeUnit::Days => filemar_core::tf!("timeline.status_days", date),
+            TimeUnit::Hours => filemar_core::tf!("timeline.status_hours", date),
+        })
+    }
+
     /// The view was switched to the timeline: it comes in with its time travel.
     pub(super) fn timeline_entered(&mut self) {
         self.timeline.scaled_for = None;

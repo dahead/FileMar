@@ -21,6 +21,8 @@ pub struct StatusText {
     pub message: Option<(String, bool)>,
     /// "Compare: 2 only here · 1 newer" while comparing (a click selects the differences).
     pub compare: Option<String>,
+    /// "Timeline: Date created · months" in the timeline: the date and the unit it shows.
+    pub timeline: Option<String>,
 }
 
 impl Render for FileList {
@@ -95,8 +97,8 @@ impl FileList {
         (self.body.left(), self.body.top() - top)
     }
 
-    /// Status bar text: item count, selection with total size, loading state, free space, compare state and the
-    /// last message.
+    /// Status bar text: item count, selection with total size, loading state, free space, compare state, the
+    /// timeline's date and unit and the last message.
     pub fn status_text(&self) -> StatusText {
         let mut number = String::new();
         super::format::thousands(self.view.len() as u64, &mut number);
@@ -126,6 +128,11 @@ impl FileList {
         }
         let mut compare = String::new();
         self.compare_summary(&mut compare);
-        StatusText { main: text, message: self.message.clone(), compare: (!compare.is_empty()).then_some(compare) }
+        StatusText {
+            main: text,
+            message: self.message.clone(),
+            compare: (!compare.is_empty()).then_some(compare),
+            timeline: self.timeline_status(),
+        }
     }
 }
