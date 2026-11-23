@@ -1,11 +1,13 @@
-//! The world's art, all of it made here or in `pixels`: six folder themes (meadow, dusk, snow, desert, forest,
-//! night), each with a cave variant for deep folders, with their sky, background silhouettes, pedestal stone and
-//! the ground's surface and fill tiles drawn by small procedures; the arched doors of the way up to the parent and
-//! the way on; and the character's frames (the subfolders' houses are drawn in `houses`, the file objects in
+//! The world's art, all of it made here or in `pixels`: the folder themes in five families (outdoor: meadow, dusk,
+//! snow, desert, forest, night; a gallery, a stage, a warehouse, a circuit board in three colorings each), each with
+//! a cave variant for deep folders, with their sky, background silhouettes (drawn in `backdrop`), pedestal stone
+//! and the ground's surface and fill tiles drawn by small procedures; the arched doors of the way up to the parent
+//! and the way on; and the character's frames (the subfolders' houses are drawn in `houses`, the file objects in
 //! `sprites`). Built once per process; pixels are `0xAARRGGBB` (alpha 0: see-through).
 
 use super::super::fps::art::{ACCENT_KEY, Tex, mix, noise, scale};
 use super::pixels::{AIR, BLINK, BODY, CRITTER, PACK, PASS, STAND, STRIDE};
+use filemar_core::plat::kind::Family;
 use std::sync::OnceLock;
 
 /// The color a critter's body gets from its problem (replaced when drawing).
@@ -18,7 +20,10 @@ const ARCH: f32 = 16.0;
 /// A folder theme's colors.
 #[derive(Clone, Copy)]
 pub struct Theme {
-    /// Sky at the top and at the horizon.
+    /// The backdrop's family (what the background shows: hills, a gallery's walls, a stage, a warehouse, a circuit
+    /// board).
+    pub family: Family,
+    /// Sky (or wall, backdrop, board) at the top and at the horizon.
     pub sky: [u32; 2],
     /// The far and the near background silhouettes.
     pub far: u32,
@@ -32,24 +37,51 @@ pub struct Theme {
     pub cave: bool,
 }
 
-const fn theme(sky: [u32; 2], far: u32, near: u32, top: u32, fill: u32, stone: u32, stars: bool) -> Theme {
-    Theme { sky, far, near, top, fill, stone, stars, cave: false }
+const fn theme(family: Family, sky: [u32; 2], back: [u32; 2], ground: [u32; 3], stars: bool) -> Theme {
+    let [far, near] = back;
+    let [top, fill, stone] = ground;
+    Theme { family, sky, far, near, top, fill, stone, stars, cave: false }
 }
 
-pub const THEMES: [Theme; 6] = [
-    // Meadow.
-    theme([0xFF5EA8F0, 0xFFC8E8FF], 0xFF8AB0D8, 0xFF4FA05A, 0xFF5CC04A, 0xFF8A5A34, 0xFFB07A44, false),
-    // Dusk.
-    theme([0xFF3A2A6A, 0xFFF09060], 0xFF6A4A8A, 0xFF4A3060, 0xFFC86A4A, 0xFF6A3A34, 0xFFA05A4A, false),
-    // Snow.
-    theme([0xFF8EC8F0, 0xFFF0F8FF], 0xFFB8D0E8, 0xFF8AA8C8, 0xFFF4F8FF, 0xFF7A8AA0, 0xFFA8C0D8, false),
-    // Desert.
-    theme([0xFFF0A040, 0xFFFFE0A0], 0xFFE0A070, 0xFFC08048, 0xFFF0C878, 0xFFB07A44, 0xFFD8A060, false),
-    // Forest.
-    theme([0xFF3A8A8A, 0xFFB8E0C8], 0xFF3A7060, 0xFF1E4A34, 0xFF3A8A3A, 0xFF5A4028, 0xFF7A5A34, false),
-    // Night.
-    theme([0xFF0A1028, 0xFF2A3A6A], 0xFF1A2448, 0xFF141A34, 0xFF5A6A8A, 0xFF2A3044, 0xFF6A7890, true),
+use Family::{Factory, Gallery, Outdoor, Stage, Warehouse};
+
+/// The themes, by family (see [`FAMILIES`]): sky, far and near silhouettes, ground surface, fill and stone.
+pub const THEMES: [Theme; 18] = [
+    // Outdoor: meadow, dusk, snow, desert, forest, night.
+    theme(Outdoor, [0xFF5EA8F0, 0xFFC8E8FF], [0xFF8AB0D8, 0xFF4FA05A], [0xFF5CC04A, 0xFF8A5A34, 0xFFB07A44], false),
+    theme(Outdoor, [0xFF3A2A6A, 0xFFF09060], [0xFF6A4A8A, 0xFF4A3060], [0xFFC86A4A, 0xFF6A3A34, 0xFFA05A4A], false),
+    theme(Outdoor, [0xFF8EC8F0, 0xFFF0F8FF], [0xFFB8D0E8, 0xFF8AA8C8], [0xFFF4F8FF, 0xFF7A8AA0, 0xFFA8C0D8], false),
+    theme(Outdoor, [0xFFF0A040, 0xFFFFE0A0], [0xFFE0A070, 0xFFC08048], [0xFFF0C878, 0xFFB07A44, 0xFFD8A060], false),
+    theme(Outdoor, [0xFF3A8A8A, 0xFFB8E0C8], [0xFF3A7060, 0xFF1E4A34], [0xFF3A8A3A, 0xFF5A4028, 0xFF7A5A34], false),
+    theme(Outdoor, [0xFF0A1028, 0xFF2A3A6A], [0xFF1A2448, 0xFF141A34], [0xFF5A6A8A, 0xFF2A3044, 0xFF6A7890], true),
+    // Gallery: cream, velvet and slate walls with gilded frames, parquet and marble.
+    theme(Gallery, [0xFFE8DCC0, 0xFFD8C8A8], [0xFFB89868, 0xFF7A5A3A], [0xFFA0703C, 0xFF6A4A2C, 0xFFE0DCD4], false),
+    theme(Gallery, [0xFF7A2A30, 0xFF5A1E24], [0xFFD8B050, 0xFF3A1A1E], [0xFF8A5A34, 0xFF4A2E1C, 0xFFD8D4CC], false),
+    theme(Gallery, [0xFF4A5A6A, 0xFF3A4A58], [0xFFC0C8D0, 0xFF2A323C], [0xFF6A6058, 0xFF3A342E, 0xFFC8CCD0], false),
+    // Stage: red, violet and blue curtains over dark boards.
+    theme(Stage, [0xFF0A0A14, 0xFF241A30], [0xFF8A1A24, 0xFF2A1A14], [0xFF6A4A2A, 0xFF2A1E14, 0xFF4A4A52], false),
+    theme(Stage, [0xFF0C0814, 0xFF2A1438], [0xFF5A2A7A, 0xFF1E1420], [0xFF5A4030, 0xFF2A1E16, 0xFF5A5866], false),
+    theme(Stage, [0xFF080C18, 0xFF142440], [0xFF2A4A8A, 0xFF141A24], [0xFF5A4A3A, 0xFF261E18, 0xFF505A66], false),
+    // Warehouse: concrete halls with racks and crates.
+    theme(Warehouse, [0xFF8A8C90, 0xFFB8B8B4], [0xFF5A6A7A, 0xFFA07840], [0xFF9A9A96, 0xFF5A5A58, 0xFFB0A898], false),
+    theme(Warehouse, [0xFF6A7078, 0xFF9098A0], [0xFF3A4A5A, 0xFF8A6A3A], [0xFF8A8C88, 0xFF4A4C4A, 0xFFA8A8A0], false),
+    theme(Warehouse, [0xFF907A64, 0xFFC0A888], [0xFF6A4A34, 0xFF9A7040], [0xFFA09080, 0xFF5A4C40, 0xFFB8AC98], false),
+    // Factory: green, blue and black circuit boards with copper traces and chips.
+    theme(Factory, [0xFF0E3A24, 0xFF14502E], [0xFFC89040, 0xFF1A1A1E], [0xFF2A7A4A, 0xFF0E2A1A, 0xFF8A8C90], false),
+    theme(Factory, [0xFF0E2440, 0xFF163460], [0xFFD8C070, 0xFF141418], [0xFF2A5A9A, 0xFF0E1A2E, 0xFF9A9CA4], false),
+    theme(Factory, [0xFF101214, 0xFF1C2024], [0xFFD0A050, 0xFF2A2A30], [0xFF3A3E44, 0xFF141618, 0xFFA0A4AA], false),
 ];
+
+/// Where each family's themes lie in [`THEMES`]: first index and count.
+const FAMILIES: [(Family, usize, usize); 5] =
+    [(Outdoor, 0, 6), (Gallery, 6, 3), (Stage, 9, 3), (Warehouse, 12, 3), (Factory, 15, 3)];
+
+/// The theme of a folder of `family` whose path hashes to `seed`: the hash picks the variant within the family, so
+/// two folders of one kind still look apart.
+pub fn theme_for(family: Family, seed: u32) -> usize {
+    let (_, first, count) = FAMILIES.iter().copied().find(|f| f.0 == family).unwrap_or(FAMILIES[0]);
+    first + seed as usize % count
+}
 
 impl Theme {
     /// The cave variant: the same hues, deep under the ground.
@@ -64,6 +96,7 @@ impl Theme {
             stone: mix(self.stone, 0xFF707078, 0.5),
             stars: false,
             cave: true,
+            family: self.family,
         }
     }
 }
@@ -77,8 +110,8 @@ pub struct Tiles {
 
 pub struct Art {
     /// By theme, on the surface and as caves.
-    pub tiles: [Tiles; 6],
-    pub caves: [Tiles; 6],
+    pub tiles: [Tiles; THEMES.len()],
+    pub caves: [Tiles; THEMES.len()],
     /// Standing, blinking, four running frames, in the air, interacting.
     pub frames: [Tex; 8],
     pub pack: Tex,

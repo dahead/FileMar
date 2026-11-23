@@ -141,7 +141,7 @@ impl Ink {
 }
 
 pub(super) fn render(c: &mut Canvas, s: &Scene) {
-    background(c, s);
+    super::backdrop::paint(c, s);
     let cam = (s.cam.0.round(), s.cam.1.round());
     let (cx, cy) = cam;
     super::ground::terrace(c, s, cam);
@@ -175,55 +175,6 @@ pub(super) fn render(c: &mut Canvas, s: &Scene) {
     if let Some(k) = s.iris {
         iris(c, (s.player.0 - cx, s.player.1 - cy - T / 2.0), k);
     }
-}
-
-/// The sky or the cave's rock, and the two silhouette layers.
-fn background(c: &mut Canvas, s: &Scene) {
-    let t = &s.theme;
-    let (w, h) = (c.w, c.h);
-    let ground = GROUND * T - s.cam.1;
-    let far_x = s.cam.0 * art_parallax(s.parallax, crate::theme::plat::PARALLAX_FAR);
-    let near_x = s.cam.0 * art_parallax(s.parallax, crate::theme::plat::PARALLAX_NEAR);
-    let seed = (s.seed % 1000) as f32;
-    for x in 0..w {
-        let fx = x as f32 + far_x;
-        let nx = x as f32 + near_x;
-        let (far, near_top, near_bottom) = if t.cave {
-            let drip = (nx * 0.09 + seed).sin().abs().powi(3) * 26.0 + noise(nx as usize / 3, 0, 7) * 6.0;
-            let rise = (nx * 0.07 + seed * 1.3).sin().abs().powi(4) * 16.0;
-            (h as f32, 10.0 + drip, ground - rise)
-        } else {
-            let far = 62.0 + 24.0 * (fx * 0.013 + seed).sin() + 14.0 * (fx * 0.031 + seed * 2.0).sin();
-            let near = 26.0 + 12.0 * (nx * 0.045 + seed).sin() + 7.0 * (nx * 0.11 + seed * 0.7).sin();
-            (far, -1.0, ground - near)
-        };
-        for y in 0..h {
-            let yf = y as f32;
-            let i = y * w + x;
-            c.px[i] = if t.cave {
-                if yf < near_top || yf >= near_bottom {
-                    scale(t.near, 0.9 + noise(nx as usize / 2, y / 2, 9) * 0.2)
-                } else {
-                    let block = noise((fx as usize) / 12 + (y / 8) % 2, y / 8, 11);
-                    let seam = y % 8 == 0 || (fx as usize + (y / 8 % 2) * 6).is_multiple_of(12);
-                    if seam { scale(t.sky[0], 1.4) } else { mix(t.sky[0], t.far, 0.4 + block * 0.4) }
-                }
-            } else if yf >= near_bottom {
-                t.near
-            } else if yf >= ground - far {
-                t.far
-            } else {
-                // Banded sky, and stars on a night sky.
-                let k = ((yf / ground.max(1.0)).clamp(0.0, 1.0) * 8.0).floor() / 8.0;
-                let star = t.stars && noise(fx as usize, y, 3) > 0.994;
-                if star { 0xFFE8E8F0 } else { mix(t.sky[0], t.sky[1], k) }
-            };
-        }
-    }
-}
-
-fn art_parallax(on: f32, factor: f32) -> f32 {
-    if on > 0.0 { factor } else { 0.0 }
 }
 
 /// Fills the image rectangle `x0..x1`, `y0..y1` (clipped) with `f(x, y)`.

@@ -135,8 +135,7 @@ impl FileList {
             let current = p.path == self.folder;
             let visited = self.plat.visited.contains(&p.path);
             if visited {
-                let theme = super::hash_of(&p.path) as u32 as usize % super::art::THEMES.len();
-                let fill = super::art::THEMES[theme].top;
+                let fill = super::art::THEMES[self.plat_theme_of(&p.path, pt.cx)].top;
                 pt.circle_filled(c, tp::MAP_NODE, gpui::rgb(fill & 0xFF_FFFF));
             } else {
                 pt.circle_filled(c, tp::MAP_NODE, tp::PLATE_SOLID);

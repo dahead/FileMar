@@ -28,6 +28,7 @@ impl FileList {
         let area = Rect::from_bounds(bounds);
         (self.body, self.origin, self.plat.area) = (area, area.min, area);
         self.plat_sync(cx);
+        self.plat_pick_theme(cx);
         self.plat_groups();
         self.plat_scan();
         let now = crate::anim::now();

@@ -6,13 +6,14 @@
 //! ends. [`level`] lays a level out on the [`terrain`] (pedestals and steps), [`house`] sizes the houses, [`body`]
 //! moves the character (forgiving jumps: coyote time, jump buffering, variable height), [`bell`] rings the bell over
 //! a file that toggles its selection, [`reach`] checks that a level can be walked without ringing one, [`discard`]
-//! measures files thrown away into the trash, [`sign`] names the sort groups, [`settings`] holds the view's
-//! preferences and keys.
+//! measures files thrown away into the trash, [`kind`] picks a folder's theme family, [`sign`] names the sort
+//! groups, [`settings`] holds the view's preferences and keys.
 
 pub mod bell;
 pub mod body;
 pub mod discard;
 pub mod house;
+pub mod kind;
 pub mod level;
 pub mod reach;
 pub mod settings;

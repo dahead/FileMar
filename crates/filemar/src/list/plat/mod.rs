@@ -11,9 +11,9 @@
 //! means the file, ↑ (Enter) always the house. The left end leads up to the parent folder, the right end on to the
 //! next part of a large folder or to the next folder beside this one. Nothing hurts: no pits, no enemies, no timer.
 //!
-//! [`paint`] draws a frame ([`render`] the level into a small image with [`ground`], [`houses`], [`sprites`],
-//! [`bells`] and [`art`], [`thumbs`] the paintings' pictures, [`labels`] and [`bubble`] the text on top, [`hud`] the bars),
-//! [`stacks`] builds the level, [`input`] and [`keys`] turn mouse and keys into [`act`]ions and click-to-move
+//! [`paint`] draws a frame ([`render`] the level into a small image with [`backdrop`], [`ground`], [`houses`],
+//! [`sprites`], [`bells`] and [`art`], [`thumbs`] the paintings' pictures, [`labels`] and [`bubble`] the text on top, [`hud`] the bars),
+//! [`stacks`] builds the level, [`kind`] picks its theme, [`input`] and [`keys`] turn mouse and keys into [`act`]ions and click-to-move
 //! ([`auto`]), [`backpack`] carries files and drops them into a house, [`trash`] throws files away, [`panels`] are the warp, fast travel and
 //! backpack lists, [`map`] the world map and the overview, [`live`] the watcher's changes and what a worker finds
 //! out about the subfolders.
@@ -21,6 +21,7 @@
 mod act;
 mod art;
 mod auto;
+mod backdrop;
 mod backpack;
 mod bells;
 mod bubble;
@@ -29,6 +30,7 @@ mod houses;
 mod hud;
 mod input;
 mod keys;
+mod kind;
 mod labels;
 mod live;
 mod map;
@@ -151,6 +153,8 @@ pub(super) struct Plat {
     /// The paintings' pictures by item, and the load they are for.
     thumbs: std::collections::HashMap<u32, Vec<u32>>,
     thumbs_for: Option<u64>,
+    /// The load and content the theme was picked for.
+    theme_for: Option<(u64, u64)>,
     /// The worker checking files to throw away.
     discarding: Option<filemar_core::control::Control>,
     /// The bell rung last (its item) and when.
@@ -199,7 +203,7 @@ impl FileList {
             self.plat.auto = None;
             self.plat.fanned = None;
             self.plat.seed = hash_of(&self.folder) as u32;
-            self.plat.theme = self.plat.seed as usize % art::THEMES.len();
+            self.plat.theme_for = None;
             self.plat.cave = hud::chain(&self.folder).len() > crate::theme::plat::UNDERGROUND;
         }
         self.plat.part = self.plat.part.min(self.plat_parts() - 1);
