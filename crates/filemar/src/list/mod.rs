@@ -8,6 +8,7 @@
 mod actions;
 pub mod budget;
 mod canvas;
+mod colors;
 mod columns;
 mod compare;
 mod compare_select;
@@ -15,6 +16,8 @@ mod compare_view;
 mod content;
 mod details;
 mod drag;
+mod events;
+pub use events::ListEvent;
 mod filtering;
 mod folder_sizes;
 pub mod format;
@@ -69,16 +72,14 @@ pub use show::StatusText;
 
 use crate::shared::Shared;
 use crate::theme::Palette;
-use filemar_core::folder_colors::Rgb;
 use filemar_core::listing::Listing;
 use filemar_core::listing::changes::NameIndex;
 use filemar_core::listing::sort::{FolderPlacement, SortOrder};
 use filemar_core::settings::ViewMode;
-use filemar_core::undo::UndoEntry;
 use filemar_platform::{DiskSpace, Location, Platform};
 use futures::StreamExt as _;
 use geom::V2;
-use gpui::{Context, EventEmitter, FocusHandle, Pixels, Point, Task};
+use gpui::{Context, FocusHandle, Task};
 use layout::Layout;
 use loader::{Loader, Wake};
 use nav::Snapshot;
@@ -92,46 +93,6 @@ use std::sync::{Arc, OnceLock};
 /// Up to this many items the order is re-sorted with every streamed batch; larger folders show the batches in
 /// arrival order and sort once at the end (a few ms instead of one sort per batch).
 const SORT_EACH_BATCH: usize = 4096;
-
-/// What the list tells its tab or window.
-pub enum ListEvent {
-    /// The list opened another folder by itself (double click, Backspace, Enter): record it in the history.
-    Navigated { from: PathBuf, to: PathBuf },
-    /// The list shows this folder (any reason).
-    Shown(PathBuf),
-    /// The list's look changed (view, zoom, sort order, grouping, columns): its tab keeps it.
-    LookChanged,
-    /// Right click (or the Menu key) at this window position: the window shows the item context menu.
-    ContextMenu(Point<Pixels>),
-    /// Right click on the column header at this window position: show [`FileList::column_menu_entries`].
-    ColumnMenu(Point<Pixels>),
-    /// Open this folder in a new tab (middle click, Ctrl+Enter).
-    OpenInNewTab(PathBuf),
-    /// These files were opened (recent files).
-    Opened(Vec<PathBuf>),
-    /// Something the user can undo happened (rename, new folder).
-    Undo(UndoEntry),
-    /// Opening this many files at once waits for confirmation: ask, then call
-    /// [`FileList::open_selected_confirmed`].
-    ConfirmOpen(usize),
-    /// The shown server folder needs a login the user gives (a password, a host key to accept).
-    NeedsLogin(PathBuf),
-    /// The local copy of an opened server file was saved with changes: offer to upload it.
-    RemoteEdited { local: PathBuf, remote: PathBuf },
-    /// A search should show its results in a new tab of this folder (setting "Search results in a new tab").
-    SearchInNewTab { scope: Scope, recursive: bool, query: String },
-    /// Copy or move these files into `target` (the first-person view's inventory dropped); `read_only`: some come
-    /// from a folder they cannot be moved out of (an archive).
-    Transfer { kind: filemar_core::file_ops::OpKind, paths: Vec<PathBuf>, read_only: bool, target: PathBuf },
-    /// Move these files to the trash (the platformer view threw them away); `ask`: first ask, telling how many files
-    /// and bytes they are.
-    Trash { paths: Vec<PathBuf>, ask: Option<filemar_core::plat::discard::Measured> },
-    /// Alt was held for something in the list (the timeline's spotlight): released, it is no Alt alone that gives
-    /// the menu bar the keyboard.
-    AltUsed,
-}
-
-impl EventEmitter<ListEvent> for FileList {}
 
 pub struct FileList {
     platform: &'static dyn Platform,
@@ -184,7 +145,7 @@ pub struct FileList {
     reselect: Option<Vec<String>>,
     /// Start renaming the reselected item (a new folder or file).
     rename_after_reselect: bool,
-    colors: FolderColorMap,
+    colors: colors::FolderColorMap,
     locations: Arc<OnceLock<Vec<Location>>>,
     net: crate::network::NetHandle,
     /// Whether the folder shows the Status column, and the cloud folders' version that was decided with.
@@ -266,19 +227,6 @@ pub struct FileList {
     buf: String,
 }
 
-/// Folder colors of the shown folder's subfolders: the inherited color plus colors set on single subfolders; and
-/// the subfolders that are places with their own icon (drives in This PC, Documents in the home folder).
-#[derive(Default)]
-struct FolderColorMap {
-    inherited: Option<Rgb>,
-    items: HashMap<u32, Rgb>,
-    /// [`filemar_core::folder_colors::FolderColors::version`] these colors were taken from.
-    version: u64,
-    places: HashMap<u32, filemar_platform::PlaceIcon>,
-    /// The version of [`Shared::places`] the places were taken from.
-    places_version: u64,
-}
-
 impl FileList {
     pub fn new(
         platform: &'static dyn Platform,
@@ -346,7 +294,7 @@ impl FileList {
             media: Default::default(),
             reselect: None,
             rename_after_reselect: false,
-            colors: FolderColorMap::default(),
+            colors: Default::default(),
             locations: Shared::get(cx).locations.clone(),
             net: Shared::get(cx).network.handle(),
             cloud: None,
@@ -438,8 +386,7 @@ impl FileList {
         }
         // A folder was colored (here, in the navigation pane, a tab or another window): its subfolders shown here
         // take the color at once.
-        if s.folder_colors.version() != self.colors.version || Shared::get(cx).places().1 != self.colors.places_version
-        {
+        if self.colors_outdated(cx) {
             self.update_colors(cx);
         }
         self.sync_tag_list(cx);
@@ -522,74 +469,5 @@ impl FileList {
         if rename && first.is_some() {
             self.begin_rename(cx);
         }
-    }
-
-    fn update_colors(&mut self, cx: &Context<Self>) {
-        let shared = Shared::get(cx);
-        let colors = &shared.settings.folder_colors;
-        let (places, places_version) = shared.places();
-        self.colors = FolderColorMap { version: colors.version(), places_version, ..FolderColorMap::default() };
-        // Colors and place icons are those of the shown folder's subfolders: search hits come from anywhere below.
-        if self.search.is_some() {
-            return;
-        }
-        let here = places.children(&self.folder);
-        if !here.is_empty() {
-            let case = self.platform.path_case();
-            for i in 0..self.listing.len() {
-                let name = self.listing.os_name(i);
-                if self.listing.item(i).is_dir()
-                    && let Some((_, place)) = here.iter().find(|(n, _)| case.os_eq(n, name))
-                {
-                    self.colors.places.insert(i as u32, *place);
-                }
-            }
-        }
-        if colors.is_empty() {
-            return;
-        }
-        self.colors.inherited = colors.inherited(&self.folder);
-        let children = colors.children_of(&self.folder);
-        if children.is_empty() {
-            return;
-        }
-        let case = colors.case();
-        for i in 0..self.listing.len() {
-            if !self.listing.item(i).is_dir() {
-                continue;
-            }
-            let key = case.key(self.listing.name(i));
-            if let Some((_, color)) = children.iter().find(|(name, _)| *name == key) {
-                self.colors.items.insert(i as u32, *color);
-            }
-        }
-    }
-
-    /// The place an item is (drive in This PC, Documents in the home folder), which picks its icon.
-    fn place(&self, item: u32) -> Option<filemar_platform::PlaceIcon> {
-        self.colors.places.get(&item).copied()
-    }
-
-    fn folder_color(&self, item: u32) -> Option<Rgb> {
-        self.colors.items.get(&item).copied().or(self.colors.inherited)
-    }
-
-    /// Whether the folder lies in a cloud folder with sync attributes (Cloud Files API): the status column is shown
-    /// there (not in a Nextcloud folder on Linux, whose files carry no sync state).
-    fn is_cloud(&mut self) -> bool {
-        // The monitor's cloud folders once it has looked (sync clients set up later included), else the ones read
-        // at start.
-        let net = self.net.snapshot();
-        let version = if net.ready { net.cloud_version } else { 0 };
-        if let Some((cloud, v)) = self.cloud
-            && v == version
-        {
-            return cloud;
-        }
-        let Some(locations) = (if net.ready { Some(&net.cloud) } else { self.locations.get() }) else { return false };
-        let case = self.platform.path_case();
-        let cloud = locations.iter().any(|l| l.sync_state && case.is_under(&self.folder, &l.path));
-        self.cloud = Some((cloud, version));
-        cloud
     }
 }

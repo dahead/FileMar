@@ -2,11 +2,12 @@
 //! items, order, selection and scroll position; coming back (back, forward, up) shows them at once and re-reads the
 //! folder in the background, replacing the items only when the new listing is complete.
 
+use super::colors::FolderColorMap;
 use super::geom::V2;
 use super::loader::Loader;
 use super::receive::Async;
 use super::selection::Selection;
-use super::{FileList, FolderColorMap, ListEvent};
+use super::{FileList, ListEvent};
 use crate::shared::Shared;
 use crate::watch::{Changed, FolderWatch};
 use filemar_core::listing::Listing;
