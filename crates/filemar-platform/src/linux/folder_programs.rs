@@ -5,31 +5,59 @@ use super::desktop_entry::{self, DesktopEntry};
 use super::xdg;
 use crate::FolderProgram;
 use std::collections::HashSet;
+use std::path::Path;
 
 /// Categories of desktop entries that make sense for a folder.
 const CATEGORIES: [&str; 4] = ["FileManager", "TerminalEmulator", "TextEditor", "IDE"];
 
 pub fn find() -> Vec<FolderProgram> {
-    let langs = xdg::languages();
-    let mut seen = HashSet::new();
-    let mut found = Vec::new();
+    let mut scan = Scan { langs: xdg::languages(), seen: HashSet::new(), found: Vec::new() };
     // The user's own entries come first in the data folders and win over the system's of the same id.
     for dir in xdg::data_dirs().into_iter().map(|d| d.join("applications")) {
-        let Ok(read) = std::fs::read_dir(&dir) else { continue };
-        for file in read.flatten() {
-            let id = file.file_name().to_string_lossy().into_owned();
-            if !id.ends_with(".desktop") || !seen.insert(id) {
-                continue;
-            }
-            let Ok(text) = std::fs::read_to_string(file.path()) else { continue };
-            if let Some(program) = program(&text, &langs) {
-                found.push(program);
-            }
-        }
+        scan.folder(&dir, "", 0);
     }
+    let mut found = scan.found;
     found.sort_by_key(|p| p.name.to_lowercase());
     found.dedup_by(|a, b| a.name == b.name);
     found
+}
+
+/// Deepest subfolder of `applications` read: a link between folders could otherwise lead around in a circle.
+const MAX_DEPTH: u32 = 4;
+
+/// The desktop entries read so far.
+struct Scan {
+    langs: Vec<String>,
+    /// Desktop file IDs already taken (an earlier data folder wins).
+    seen: HashSet<String>,
+    found: Vec<FolderProgram>,
+}
+
+impl Scan {
+    /// The entries in `dir` and its subfolders. An entry in a subfolder has the subfolder in its desktop file ID with
+    /// `-` for `/` (`applications/kde4/okular.desktop` is `kde4-okular.desktop`), `prefix` is that part so far.
+    fn folder(&mut self, dir: &Path, prefix: &str, depth: u32) {
+        let Ok(read) = std::fs::read_dir(dir) else { return };
+        for item in read.flatten() {
+            let id = format!("{prefix}{}", item.file_name().to_string_lossy());
+            let path = item.path();
+            // Followed through links: distributions link whole folders of entries (Nix profiles).
+            if path.is_dir() {
+                if depth < MAX_DEPTH {
+                    self.folder(&path, &format!("{id}-"), depth + 1);
+                }
+                continue;
+            }
+            if !id.ends_with(".desktop") || !self.seen.insert(id) {
+                continue;
+            }
+            // A regular file of sensible size only (a link to `/dev/zero` or a named pipe must not stop the scan).
+            let Some(data) = super::icons::read_regular(&path, desktop_entry::ENTRY_LIMIT) else { continue };
+            if let Some(program) = program(&String::from_utf8_lossy(&data), &self.langs) {
+                self.found.push(program);
+            }
+        }
+    }
 }
 
 /// The program of one desktop entry, when it is meant for folders.
