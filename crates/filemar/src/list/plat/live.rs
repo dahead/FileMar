@@ -151,6 +151,12 @@ impl FileList {
         self.plat_node(item).filter(|n| n.kind == NodeKind::Folder { read: true }).map(|n| n.entries)
     }
 
+    /// The newest change in folder `item`: of everything the worker read in it, else of the folder itself.
+    pub(super) fn plat_newest(&self, item: u32) -> i64 {
+        let own = self.listing.item(item as usize).modified;
+        self.plat_node(item).map_or(own, |n| n.modified.max(own))
+    }
+
     /// Whether the worker is still looking into the shown folder.
     pub(super) fn plat_counting(&self) -> bool {
         self.plat.scan.job.is_some()

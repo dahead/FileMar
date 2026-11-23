@@ -159,22 +159,23 @@ impl FileList {
             let w = pt.text(v2(x + 2.0, y - 1.0), Align::Left, &label, Size::Small, tp::PLATE_DIM);
             free_from = x + w + tp::STRIP_GAP + 2.0;
         }
-        let here = self.plat.at.and_then(|k| self.plat.level.objects.get(k)).map_or_else(
-            || (self.plat.part * filemar_core::plat::level::PART_ITEMS) as f32 + self.plat_progress_in_part(),
-            |o| o.pos as f32,
-        );
+        let at = self.plat.at.and_then(|k| self.plat.level.objects.get(k)).map(|o| o.pos);
+        let here =
+            at.or_else(|| self.plat.house.and_then(|k| self.plat.level.houses.get(k)).map(|h| h.pos)).map_or_else(
+                || (self.plat.part * filemar_core::plat::level::PART_ITEMS) as f32 + self.plat_progress_in_part(),
+                |pos| pos as f32,
+            );
         let x = x_of(here);
         let marker = [v2(x, strip.top() + 2.0), v2(x - 5.0, strip.top() - 5.0), v2(x + 5.0, strip.top() - 5.0)];
         pt.polygon(&marker, self.palette.accent);
         pt.rect(Rect::from_min_size(v2(x - 1.0, strip.top()), v2(2.0, tp::STRIP_HEIGHT)), 0.0, self.palette.accent);
     }
 
-    /// How many items into the shown part the character is, by where it stands between them.
+    /// How many items into the shown part the character is, by the files and houses left of it.
     fn plat_progress_in_part(&self) -> f32 {
         let l = &self.plat.level;
         let x = self.plat.body.x;
-        let k = l.objects.partition_point(|o| o.x < x);
-        k as f32
+        (l.objects.partition_point(|o| o.x < x) + l.houses.partition_point(|h| h.x < x)) as f32
     }
 
     /// The controls, until the character moved once.
@@ -185,7 +186,7 @@ impl FileList {
         let k = |a| key_label(pt.cx, a);
         let lines = [
             tf!("plat.hint_move", k(Action::Left), k(Action::Right), k(Action::Jump)),
-            tf!("plat.hint_act", k(Action::Interact), k(Action::Tag), k(Action::PickUp)),
+            tf!("plat.hint_act", k(Action::Interact), k(Action::Tag), k(Action::PickUp), k(Action::Drop)),
             tf!("plat.hint_more", k(Action::Map), k(Action::Find), k(Action::Overview), k(Action::Leave)),
             t("plat.hint_click").to_owned(),
         ];

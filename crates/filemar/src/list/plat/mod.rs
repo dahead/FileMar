@@ -3,18 +3,23 @@
 //! 16-bit consoles with every text crisp on top. The items stand in the list's own sort order, so folder, sort and
 //! selection are the same as in every other view and the window's commands work on them: files as the objects of
 //! their class (larger for larger files, sparkling when changed today, weathered when untouched for years), folders
-//! as doors with their entry count, links as portals, unreadable folders as locked gates, signposts where a sort
-//! group starts, hidden items in secret alcoves. The left end leads up to the parent folder, the right end on to the
+//! as narrow houses in a row behind the files (taller for more entries, lit windows when something in them changed
+//! this week, a portal door for links, bars over the door where access is denied), signposts where a sort group of
+//! the files starts, hidden items in secret alcoves. One target is highlighted at a time: the file the character
+//! stands at, else the house in front; E (Interact) always means the file, ↑ (Enter) always the house. The left end leads up to the parent folder, the right end on to the
 //! next part of a large folder or to the next folder beside this one. Nothing hurts: no pits, no enemies, no timer.
 //!
 //! [`paint`] draws a frame ([`render`] the level into a small image with [`art`] and [`pixels`], [`labels`] the
-//! names and the info bubble on top, [`hud`] the bars), [`input`] and [`keys`] turn mouse and keys into [`act`]ions
-//! and click-to-move ([`auto`]), [`panels`] are the warp, fast travel and backpack lists, [`map`] the world map and
+//! names and the info bubble on top, [`hud`] the bars, [`houses`] the back row), [`input`] and [`keys`] turn mouse
+//! and keys into [`act`]ions and click-to-move ([`auto`]), [`backpack`] carries files and drops them into a house, [`panels`] are the warp, fast travel and backpack lists, [`map`] the world map and
 //! the overview, [`live`] the watcher's changes and what a worker finds out about the subfolders.
 
 mod act;
 mod art;
 mod auto;
+mod backpack;
+mod bubble;
+mod houses;
 mod hud;
 mod input;
 mod keys;
@@ -92,11 +97,13 @@ pub(super) struct Plat {
     /// Window pixels per image pixel.
     px: f32,
     draws: Vec<render::ObjDraw>,
+    house_draws: Vec<houses::HouseDraw>,
     theme: usize,
     cave: bool,
     seed: u32,
-    /// The object the character stands at.
+    /// The object the character stands at, and the house it stands in front of.
     at: Option<usize>,
+    house: Option<usize>,
     overlay: Overlay,
     /// The carried files (references, not copies).
     backpack: Vec<PathBuf>,
@@ -175,9 +182,9 @@ impl FileList {
         }
         self.plat_build(cleanup);
         self.plat.built = Some((key.0, key.1, key.2, self.plat.part, cleanup));
-        match arrival.and_then(|pos| self.plat.level.objects.iter().find(|o| o.pos == pos).copied()) {
-            Some(o) => {
-                self.plat.body.place(o.x, o.y);
+        match arrival.and_then(|pos| self.plat_spot(pos)) {
+            Some((x, y)) => {
+                self.plat.body.place(x, y);
                 self.plat.cam = None;
             }
             None if new_folder => {
@@ -216,16 +223,17 @@ impl FileList {
                 let it = self.listing.item(i as usize);
                 Entry {
                     item: i,
-                    door: it.is_dir(),
+                    folder: it.is_dir(),
                     hidden: it.is_hidden(),
                     key: hash_of(self.listing.os_name(i as usize)),
                     sign: signer.sign(&self.listing, i as usize),
                 }
             })
             .collect();
-        let before = start.checked_sub(1).map(|p| signer.sign(&self.listing, self.view[p] as usize));
+        let file_before = self.view[..start].iter().rev().find(|&&i| !self.listing.item(i as usize).is_dir());
+        let before = file_before.map(|&i| signer.sign(&self.listing, i as usize));
         self.plat.level = Level::build(&entries, start, before);
-        self.plat.at = None;
+        (self.plat.at, self.plat.house) = (None, None);
         self.plat.dupes.clear();
         let marks = if cleanup { self.duplicate_marks() } else { Vec::new() };
         if marks.len() == self.listing.len() {
@@ -245,6 +253,9 @@ impl FileList {
         let signer = Signer::new(self.sort.key);
         let mut last = None;
         for (pos, &i) in self.view.iter().enumerate() {
+            if self.listing.item(i as usize).is_dir() {
+                continue;
+            }
             let s = signer.sign(&self.listing, i as usize);
             if s != Sign::None && last != Some(s) {
                 self.plat.groups.push((pos, s));
@@ -289,16 +300,34 @@ impl FileList {
         }
         self.plat_sync(cx);
         self.plat.auto = None;
-        if let Some(o) = self.plat.level.objects.iter().find(|o| o.item == item).copied() {
-            self.plat.body.place(o.x, o.y);
+        if let Some((x, y)) = self.plat_spot(pos) {
+            self.plat.body.place(x, y);
             self.plat.cam = None;
         }
         self.sel.cursor = Some(item);
     }
 
+    /// Where the character stands at the item at list position `pos` of the shown part: on its file's floor, or
+    /// on the ground in front of its house.
+    fn plat_spot(&self, pos: usize) -> Option<(f32, f32)> {
+        let l = &self.plat.level;
+        let file = l.objects.iter().find(|o| o.pos == pos).map(|o| (o.x, o.y));
+        file.or_else(|| l.houses.iter().find(|h| h.pos == pos).map(|h| (h.x, GROUND)))
+    }
+
     /// The list item the character stands at.
     fn plat_at_item(&self) -> Option<u32> {
         self.plat.at.and_then(|k| self.plat.level.objects.get(k)).map(|o| o.item)
+    }
+
+    /// The folder (list item) of the house the character stands in front of.
+    fn plat_house_item(&self) -> Option<u32> {
+        self.plat.house.and_then(|k| self.plat.level.houses.get(k)).map(|h| h.item)
+    }
+
+    /// The highlighted target: the file the character stands at, else the house in front.
+    fn plat_focus_item(&self) -> Option<u32> {
+        self.plat_at_item().or_else(|| self.plat_house_item())
     }
 
     /// Shows a short message over the progress strip; one frame after its time takes it away again.

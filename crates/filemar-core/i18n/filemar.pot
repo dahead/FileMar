@@ -2813,6 +2813,9 @@ msgstr ""
 msgid "palette.words_compare_files"
 msgstr ""
 
+msgid "plat.archive_hint"
+msgstr ""
+
 msgid "plat.back_to_part"
 msgstr ""
 
@@ -2839,9 +2842,6 @@ msgstr ""
 msgid "plat.critter_hint"
 msgstr ""
 
-msgid "plat.door_hint"
-msgstr ""
-
 msgid "plat.drop_copy"
 msgstr ""
 
@@ -2850,6 +2850,16 @@ msgstr ""
 
 msgid "plat.dropped_copy"
 msgid_plural "plat.dropped_copy"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "plat.dropped_into_copy"
+msgid_plural "plat.dropped_into_copy"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "plat.dropped_into_move"
+msgid_plural "plat.dropped_into_move"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -2862,6 +2872,9 @@ msgid "plat.empty_level"
 msgstr ""
 
 msgid "plat.end_of_level"
+msgstr ""
+
+msgid "plat.enter_with"
 msgstr ""
 
 msgid "plat.fast_travel"
@@ -2894,10 +2907,25 @@ msgstr ""
 msgid "plat.hint_move"
 msgstr ""
 
+msgid "plat.house_behind"
+msgstr ""
+
+msgid "plat.house_hint"
+msgstr ""
+
+msgid "plat.house_hint_drop"
+msgstr ""
+
 msgid "plat.key_backpack"
 msgstr ""
 
 msgid "plat.key_down"
+msgstr ""
+
+msgid "plat.key_drop"
+msgstr ""
+
+msgid "plat.key_enter"
 msgstr ""
 
 msgid "plat.key_find"
@@ -2955,6 +2983,9 @@ msgid "plat.locked_level"
 msgstr ""
 
 msgid "plat.loop_portal"
+msgstr ""
+
+msgid "plat.no_house_here"
 msgstr ""
 
 msgid "plat.no_matches"
@@ -3026,6 +3057,9 @@ msgid "plat.typed"
 msgstr ""
 
 msgid "plat.typed_none"
+msgstr ""
+
+msgid "plat.undo_with"
 msgstr ""
 
 msgid "plat.up_to"

@@ -2,7 +2,7 @@
 //! shown one, the ones walked through and the shown one's subfolders, deeper ones lower down (the underground
 //! darker), walked-through levels filled in their theme's color, the shown one ringed in the accent color; a click
 //! travels there. The overview shows the whole part at a glance: every item as a mark in its kind's color and shape
-//! (colorblind-safe colors, and the shape tells the kind too), doors taller, tagged ones ringed, the signposts'
+//! (colorblind-safe colors, and the shape tells the kind too), houses as tall blocks, tagged ones ringed, the signposts'
 //! groups in between, the character's place marked; a click warps there.
 
 use super::super::FileList;
@@ -170,7 +170,11 @@ impl FileList {
 
     pub(super) fn plat_paint_overview(&mut self, pt: &mut Painter) {
         let a = self.plat.area;
-        let n = self.plat.level.objects.len();
+        let l = &self.plat.level;
+        let mut marks: Vec<(usize, u32, bool)> = l.objects.iter().map(|o| (o.pos, o.item, o.hidden)).collect();
+        marks.extend(l.houses.iter().map(|h| (h.pos, h.item, h.hidden)));
+        marks.sort_unstable_by_key(|m| m.0);
+        let n = marks.len();
         let title = if self.plat_parts() > 1 {
             tf!("plat.overview_part", self.plat.part + 1, self.plat_parts(), tn!("common.items", n, n))
         } else {
@@ -185,9 +189,11 @@ impl FileList {
         let line = cell + 10.0;
         let accent = self.palette.accent;
         let mut rows = Vec::new();
-        let mut posts = self.plat.level.posts.iter().peekable();
-        for (k, o) in self.plat.level.objects.iter().enumerate() {
-            while let Some(p) = posts.next_if(|p| p.x < o.x) {
+        let posts = self.plat.level.posts.clone();
+        let mut posts = posts.iter().peekable();
+        let focus = self.plat_focus_item();
+        for &(pos, item, hidden) in &marks {
+            while let Some(p) = posts.next_if(|p| p.pos <= pos) {
                 let label = self.plat_sign_text(p.sign);
                 let w = f32::from(pt.shape(&label, Size::Small, text).width());
                 if x + w + cell > right {
@@ -206,22 +212,21 @@ impl FileList {
                 break;
             }
             let c = v2(x + cell / 2.0, y);
-            let item = o.item;
-            if self.sel.is_selected(item) || self.plat.at == Some(k) {
+            if self.sel.is_selected(item) || focus == Some(item) {
                 pt.circle_stroke(c, cell * 0.62, 2.0, accent);
             }
-            let alpha = if o.hidden { 0.5 } else { 1.0 };
+            let alpha = if hidden { 0.5 } else { 1.0 };
             match self.plat_pic(item) {
                 Pic::File(art) => mark(pt, c, cell * 0.36, kind_look(art), alpha),
                 Pic::Critter(color) => {
                     pt.circle_filled(c, cell * 0.3, Rgba { a: alpha, ..gpui::rgb(color & 0xFF_FFFF) })
                 }
                 _ => {
-                    let door = Rect::from_center_size(c, v2(cell * 0.6, cell * 0.95));
-                    pt.rect(door, cell * 0.3, Rgba { a: alpha, ..gpui::rgb(0x8A5A2E) });
+                    let house = Rect::from_center_size(c, v2(cell * 0.7, cell * 0.95));
+                    pt.rect(house, 1.0, Rgba { a: alpha, ..gpui::rgb(0xC8B89A) });
                 }
             }
-            rows.push((Rect::from_center_size(c, v2(cell, cell)), k));
+            rows.push((Rect::from_center_size(c, v2(cell, cell)), item as usize));
             x += cell + tp::OVERVIEW_GAP;
         }
         self.plat.hud.rows = rows;
@@ -229,8 +234,8 @@ impl FileList {
 
     /// A click on the overview: an item warps the character there; anywhere else closes it.
     pub(super) fn plat_overview_click(&mut self, p: V2, cx: &mut gpui::Context<Self>) {
-        let hit = self.plat.hud.rows.iter().find(|(r, _)| r.contains(p)).map(|&(_, k)| k);
-        if let Some(item) = hit.and_then(|k| self.plat.level.objects.get(k)).map(|o| o.item) {
+        let hit = self.plat.hud.rows.iter().find(|(r, _)| r.contains(p)).map(|&(_, item)| item as u32);
+        if let Some(item) = hit {
             self.plat_warp_to(item, cx);
             self.plat.moved_once = true;
         }

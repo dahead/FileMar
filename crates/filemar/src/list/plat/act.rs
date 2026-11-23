@@ -1,20 +1,19 @@
 //! What the character does: a step of movement (keys or click-to-move, the parts of a large folder joined at their
-//! ends), interacting (enter a door, open a file, take the way up or on; a locked gate tells why), tagging (the item
-//! joins or leaves the selection, nothing else happens to it), the backpack (carried references, dropped in another
-//! level as a copy, with Shift as a move – both undoable jobs), the context menu and leaving the view. Doors close
-//! a short circle around the character before the next level, skipped with reduced motion.
+//! ends), interacting (E opens the file stood at, an archive is looked into; ↑ enters the house in front, a house
+//! with bars tells why it is locked; both take the ways at the ends), tagging (the item joins or leaves the
+//! selection, nothing else happens to it), the context menu and leaving the view. Entering closes a short circle
+//! around the character before the next level, skipped with reduced motion.
 
 use super::super::geom::V2;
 use super::super::{FileList, ListEvent};
 use super::render::Pic;
 use super::{Overlay, Then};
 use crate::theme::plat as tp;
-use filemar_core::file_ops::OpKind;
 use filemar_core::i18n::t;
 use filemar_core::plat::body::Input;
 use filemar_core::plat::level::{GROUND, WAY_REACH, WAY_UP_X};
 use filemar_core::plat::settings::Action;
-use filemar_core::{tf, tn};
+use filemar_core::tf;
 use gpui::Context;
 
 /// The bit of an action in the held and pressed masks.
@@ -65,9 +64,10 @@ impl FileList {
         }
         let b = self.plat.body;
         let at = if b.grounded { self.plat.level.object_at(b.x, b.y) } else { self.plat.at };
-        if at != self.plat.at {
-            self.plat.at = at;
-            if let Some(item) = self.plat_at_item() {
+        let house = self.plat.level.house_at(b.x);
+        if (at, house) != (self.plat.at, self.plat.house) {
+            (self.plat.at, self.plat.house) = (at, house);
+            if let Some(item) = self.plat_focus_item() {
                 self.sel.cursor = Some(item);
             }
         }
@@ -89,42 +89,71 @@ impl FileList {
         cx.notify();
     }
 
-    /// Interacts with what the character stands at: a way at either end, a door, a file.
+    /// E: takes a way at either end, else opens the file stood at; in front of a house only, says that ↑ enters.
     pub(super) fn plat_interact(&mut self, cx: &mut Context<Self>) {
         if self.plat.transition.is_some() {
             return;
         }
-        let b = self.plat.body;
         self.plat.pose = Some((crate::anim::now(), false));
-        if b.grounded && b.y >= GROUND - 0.01 {
-            let part = self.plat.part;
-            if (b.x - WAY_UP_X).abs() < WAY_REACH {
-                if part > 0 {
-                    self.plat_show_part(part - 1, true, cx);
-                } else {
-                    self.plat_parent(cx);
-                }
-                return cx.notify();
-            }
-            if (b.x - self.plat.level.way_on_x()).abs() < WAY_REACH {
-                if part + 1 < self.plat_parts() {
-                    self.plat_show_part(part + 1, false, cx);
-                } else if let Some(next) = self.plat_next_folder() {
-                    self.plat_go(Then::Enter(next), cx);
-                } else {
-                    self.plat_toast(t("plat.end_of_level").to_owned(), cx);
-                }
-                return cx.notify();
-            }
+        if self.plat_take_way(cx) {
+            return cx.notify();
         }
-        match self.plat_at_item() {
-            Some(item) => self.plat_use(item, cx),
-            None => self.plat_toast(t("plat.nothing_here").to_owned(), cx),
+        match (self.plat_at_item(), self.plat_house_item()) {
+            (Some(item), _) => self.plat_use(item, cx),
+            (None, Some(house)) => {
+                let name = self.display_name(house as usize).to_owned();
+                self.plat_toast(tf!("plat.enter_with", super::hud::key_label(cx, Action::Enter), name), cx);
+            }
+            (None, None) => self.plat_toast(t("plat.nothing_here").to_owned(), cx),
         }
         cx.notify();
     }
 
-    /// Enters item `item`'s door or opens the file (an archive opens like a folder).
+    /// ↑: takes a way at either end, else enters the house in front.
+    pub(super) fn plat_enter(&mut self, cx: &mut Context<Self>) {
+        if self.plat.transition.is_some() {
+            return;
+        }
+        self.plat.pose = Some((crate::anim::now(), false));
+        if self.plat_take_way(cx) {
+            return cx.notify();
+        }
+        match self.plat_house_item() {
+            Some(house) => self.plat_use(house, cx),
+            None => self.plat_toast(t("plat.no_house_here").to_owned(), cx),
+        }
+        cx.notify();
+    }
+
+    /// Takes the way up or on when the character stands on the ground at one; returns whether it did.
+    fn plat_take_way(&mut self, cx: &mut Context<Self>) -> bool {
+        let b = self.plat.body;
+        if !b.grounded || b.y < GROUND - 0.01 {
+            return false;
+        }
+        let part = self.plat.part;
+        if (b.x - WAY_UP_X).abs() < WAY_REACH {
+            if part > 0 {
+                self.plat_show_part(part - 1, true, cx);
+            } else {
+                self.plat_parent(cx);
+            }
+            return true;
+        }
+        if (b.x - self.plat.level.way_on_x()).abs() < WAY_REACH {
+            if part + 1 < self.plat_parts() {
+                self.plat_show_part(part + 1, false, cx);
+            } else if let Some(next) = self.plat_next_folder() {
+                self.plat_go(Then::Enter(next), cx);
+            } else {
+                self.plat_toast(t("plat.end_of_level").to_owned(), cx);
+            }
+            return true;
+        }
+        false
+    }
+
+    /// Enters folder `item`'s house or opens the file (an archive is looked into like a folder, read-only).
     pub(super) fn plat_use(&mut self, item: u32, cx: &mut Context<Self>) {
         let path = self.item_path(item as usize);
         let name = self.display_name(item as usize).to_owned();
@@ -158,9 +187,9 @@ impl FileList {
         self.plat_go(Then::Parent, cx);
     }
 
-    /// Toggles the item the character stands at in the selection.
+    /// Toggles the highlighted item in the selection.
     pub(super) fn plat_tag(&mut self, cx: &mut Context<Self>) {
-        match self.plat_at_item() {
+        match self.plat_focus_item() {
             Some(item) => {
                 self.sel.toggle(item);
                 self.sel.cursor = Some(item);
@@ -168,69 +197,6 @@ impl FileList {
             }
             None => self.plat_toast(t("plat.nothing_to_tag").to_owned(), cx),
         }
-        cx.notify();
-    }
-
-    /// Puts the item stood at into the backpack (all tagged items when it is tagged); at no item the backpack is
-    /// emptied here (copy, or move).
-    pub(super) fn plat_pick_up(&mut self, moving: bool, cx: &mut Context<Self>) {
-        match self.plat_at_item() {
-            Some(item) if self.sel.is_selected(item) => self.plat_take(self.sel.in_order(&self.view).collect(), cx),
-            Some(item) => self.plat_take(vec![item], cx),
-            None if !self.plat.backpack.is_empty() => self.plat_drop(moving, cx),
-            None => self.plat_toast(t("plat.nothing_to_pick_up").to_owned(), cx),
-        }
-        cx.notify();
-    }
-
-    /// Puts the selection into the backpack (the command, also from the context menu).
-    pub(super) fn plat_take_selection(&mut self, cx: &mut Context<Self>) {
-        let items: Vec<u32> = self.sel.in_order(&self.view).collect();
-        match self.plat_at_item() {
-            Some(item) if items.is_empty() => self.plat_take(vec![item], cx),
-            _ => self.plat_take(items, cx),
-        }
-    }
-
-    fn plat_take(&mut self, items: Vec<u32>, cx: &mut Context<Self>) {
-        let mut taken = 0;
-        for item in items {
-            let path = self.item_path(item as usize);
-            if !self.plat.backpack.contains(&path) {
-                self.plat.backpack.push(path);
-                taken += 1;
-            }
-        }
-        if !self.items_removable() {
-            self.plat.from_read_only = true;
-        }
-        self.plat.pose = Some((crate::anim::now(), false));
-        self.plat_toast(tn!("plat.picked_up", taken, taken), cx);
-    }
-
-    /// Empties the backpack into the shown folder: copies its files, or moves them.
-    pub(super) fn plat_drop(&mut self, moving: bool, cx: &mut Context<Self>) {
-        if self.plat.backpack.is_empty() {
-            return;
-        }
-        if self.is_read_only() || filemar_core::virtual_folder::is_virtual(&self.folder) {
-            self.plat_toast(t("plat.cannot_drop_here").to_owned(), cx);
-            return cx.notify();
-        }
-        let paths = std::mem::take(&mut self.plat.backpack);
-        let n = paths.len();
-        let kind = if moving { OpKind::Move } else { OpKind::Copy };
-        let read_only = std::mem::take(&mut self.plat.from_read_only);
-        cx.emit(ListEvent::Transfer { kind, paths, read_only, target: self.folder.clone() });
-        self.plat_toast(if moving { tn!("plat.dropped_move", n, n) } else { tn!("plat.dropped_copy", n, n) }, cx);
-        cx.notify();
-    }
-
-    /// Empties the backpack (nothing happens to the files).
-    pub(super) fn plat_empty_backpack(&mut self, cx: &mut Context<Self>) {
-        self.plat.backpack.clear();
-        self.plat.from_read_only = false;
-        self.plat_toast(t("plat.backpack_emptied").to_owned(), cx);
         cx.notify();
     }
 

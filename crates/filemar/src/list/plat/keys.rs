@@ -1,5 +1,5 @@
-//! Keys in the platformer view, from the settings' bindings (the arrow keys move as well, Up interacts, Down drops
-//! through a ledge, Shift runs): moving and jumping last while held, the other actions happen once per press. A
+//! Keys in the platformer view, from the settings' bindings (the arrow keys move as well, Up enters the house in
+//! front, Down drops through a ledge, Shift runs): moving and jumping last while held, the other actions happen once per press. A
 //! letter no action is bound to starts type-ahead: the character warps to the first item whose name starts with
 //! what was typed, and further letters within a second continue the name. Keys with Ctrl or Alt and unbound keys
 //! go on to the window, so its commands (Enter opens the selection, F2 renames, Delete, Ctrl+C, …) work here as in
@@ -52,8 +52,10 @@ impl FileList {
         }
         match action {
             Action::Interact => self.plat_interact(cx),
+            Action::Enter => self.plat_enter(cx),
             Action::Tag => self.plat_tag(cx),
             Action::PickUp => self.plat_pick_up(m.shift, cx),
+            Action::Drop => self.plat_drop(m.shift, cx),
             Action::Map => self.plat_open(Overlay::Map, cx),
             Action::Overview => self.plat_open(Overlay::Overview, cx),
             Action::Backpack => self.plat_open(Overlay::Backpack, cx),
@@ -147,6 +149,6 @@ impl FileList {
 
     /// Whether the view has something to pick up (a selection or the item the character stands at).
     pub fn plat_can_pick_up(&self) -> bool {
-        self.is_plat() && (self.sel.count() > 0 || self.plat_at_item().is_some())
+        self.is_plat() && (self.sel.count() > 0 || self.plat_focus_item().is_some())
     }
 }

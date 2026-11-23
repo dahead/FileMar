@@ -20,11 +20,15 @@ pub(super) struct Goal {
 }
 
 impl FileList {
-    /// Runs to the object of list item `item` (`then_use`: interacts with it there).
+    /// Runs to the file or house of list item `item` (`then_use`: opens or enters it there).
     pub(super) fn plat_run_to_item(&mut self, item: u32, then_use: bool) {
-        let Some(o) = self.plat.level.objects.iter().find(|o| o.item == item).copied() else { return };
+        let l = &self.plat.level;
+        let file = l.objects.iter().find(|o| o.item == item).map(|o| (o.x, o.y));
+        let Some((x, y)) = file.or_else(|| l.houses.iter().find(|h| h.item == item).map(|h| (h.x, GROUND))) else {
+            return;
+        };
         self.sel.cursor = Some(item);
-        self.plat_run_to(o.x, o.y, Some(item), then_use);
+        self.plat_run_to(x, y, Some(item), then_use);
     }
 
     /// Runs to `(x, y)` (tiles).

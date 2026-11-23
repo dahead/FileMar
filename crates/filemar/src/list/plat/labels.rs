@@ -1,21 +1,18 @@
-//! The crisp text over the level, at the screen's own resolution: names over the objects (doors with their entry
-//! count), the signposts' groups on their boards, the signs of the ways at both ends, notes for a folder still
-//! loading, unreadable or empty, and the info bubble of what the character stands at (name, type, size, date
-//! modified and the keys that work on it). Text sits on a plate so it reads on any background.
+//! The crisp text over the level, at the screen's own resolution: names over the files and over the houses' roofs
+//! (cut to the house's width), the signposts' groups on their boards, the signs of the ways at both ends, and notes
+//! for a folder still loading, unreadable or empty. Text sits on a plate so it reads on any background.
 
 use super::super::FileList;
 use super::super::geom::{Rect, V2, v2};
 use super::super::text::{Painter, Size};
-use super::hud::key_label;
-use super::render::Pic;
 use crate::shared::Shared;
 use crate::theme::plat as tp;
 use filemar_core::i18n::t;
 use filemar_core::listing::group::SIZE_GROUPS;
-use filemar_core::plat::level::{GROUND, TILE_PX, WAY_REACH, WAY_UP_X};
-use filemar_core::plat::settings::Action;
+use filemar_core::plat::house::HOUSE_W;
+use filemar_core::plat::level::{GROUND, TILE_PX, WAY_UP_X};
 use filemar_core::plat::sign::Sign;
-use filemar_core::{tf, tn};
+use filemar_core::tf;
 use gpui::Rgba;
 
 const T: f32 = TILE_PX as f32;
@@ -72,13 +69,13 @@ impl FileList {
     }
 
     /// The parent folder's name, for the way up.
-    fn plat_parent_name(&self) -> String {
+    pub(super) fn plat_parent_name(&self) -> String {
         let parent = filemar_core::virtual_folder::parent(&self.folder, true);
         parent.as_deref().map(|p| self.plat_folder_name(p)).unwrap_or_default()
     }
 
     /// What the way on at the right end leads to (`None`: nowhere).
-    fn plat_way_on_text(&self) -> Option<String> {
+    pub(super) fn plat_way_on_text(&self) -> Option<String> {
         let (part, parts) = (self.plat.part, self.plat_parts());
         if part + 1 < parts {
             return Some(tf!("plat.part_of", part + 2, parts));
@@ -117,37 +114,34 @@ impl FileList {
             let (line, _) = pt.name_line_in(&label, Size::Map, tp::SIGN_TEXT, 28.0 * self.plat.px - 4.0);
             pt.line(&line, c.x - f32::from(line.width()) / 2.0, c.y, Size::Map);
         }
-        let mut count = String::new();
         for (k, o) in self.plat.level.objects.iter().enumerate() {
             if !visible(o.x * T) || self.plat.at == Some(k) {
                 continue;
             }
-            let pic = self.plat_pic(o.item);
-            let name = self.display_name(o.item as usize);
-            let (top, size) = match pic {
-                Pic::File(_) | Pic::Critter(_) => {
-                    let s = super::render::object_scale(self.listing.item(o.item as usize).size);
-                    (o.y * T - 16.0 * s - 3.0, Size::Small)
-                }
-                _ => (o.y * T - super::art::DOOR_H as f32 - 2.0, Size::Body),
-            };
-            let at = self.plat_to_screen(o.x * T, top);
-            count.clear();
-            if size == Size::Body {
-                match self.plat_count(o.item) {
-                    Some(n) => count.push_str(&tn!("common.items", n as usize, n)),
-                    None if self.plat_counting() => count.push('…'),
-                    None => {}
-                }
-            }
+            let s = super::render::object_scale(self.listing.item(o.item as usize).size);
+            let at = self.plat_to_screen(o.x * T, o.y * T - 16.0 * s - 3.0);
             let color = if o.hidden { dim } else { text };
-            let mut lines = vec![(name, size, color)];
-            if !count.is_empty() {
-                lines.push((count.as_str(), Size::Small, dim));
-            }
-            plate(pt, at, &lines, fill, true, if size == Size::Body { tp::LABEL_MAX } else { slot });
+            plate(pt, at, &[(self.display_name(o.item as usize), Size::Small, color)], fill, true, slot);
         }
+        self.plat_paint_house_labels(pt);
         self.plat_paint_note(pt, a);
+    }
+
+    /// The houses' names over their roofs, cut to the house's width; the house in front shows its whole name in the
+    /// info bubble instead.
+    fn plat_paint_house_labels(&self, pt: &mut Painter) {
+        let (fill, text, dim) = self.plat_label_colors(pt.cx);
+        let (cam_x, w) = (self.plat.cam.map_or(0.0, |c| c.0), self.plat.canvas.w as f32);
+        let room = HOUSE_W * T * self.plat.px - 2.0;
+        for (k, h) in self.plat.level.houses.iter().enumerate() {
+            if h.x1 * T < cam_x || h.x0 * T > cam_x + w || self.plat.house == Some(k) {
+                continue;
+            }
+            let top = GROUND - filemar_core::plat::house::height(self.plat_count(h.item));
+            let at = self.plat_to_screen(h.x * T, top * T - 2.0);
+            let color = if h.hidden { dim } else { text };
+            plate(pt, at, &[(self.display_name(h.item as usize), Size::Small, color)], fill, true, room);
+        }
     }
 
     /// A note in the middle of the level: still loading, why the folder could not be read, or that it is empty.
@@ -164,77 +158,5 @@ impl FileList {
         let (fill, color, _) = self.plat_label_colors(pt.cx);
         let at = v2(a.center().x, a.top() + a.height() * 0.3);
         plate(pt, at, &[(note.as_str(), Size::Body, color)], fill, true, tp::LIST_W);
-    }
-
-    /// The info bubble of what the character stands at.
-    pub(super) fn plat_paint_bubble(&mut self, pt: &mut Painter) {
-        if !matches!(self.plat.overlay, super::Overlay::None) || self.plat.transition.is_some() {
-            return;
-        }
-        let (fill, text, dim) = self.plat_label_colors(pt.cx);
-        let k = |a| key_label(pt.cx, a);
-        let b = self.plat.body;
-        let on_ground = b.grounded && b.y >= GROUND - 0.01;
-        let (title, detail, hint, top) = if let Some(o) = self.plat.at.and_then(|k| self.plat.level.objects.get(k)) {
-            let it = self.listing.item(o.item as usize);
-            let pic = self.plat_pic(o.item);
-            let mut detail = String::new();
-            super::super::details::type_fallback(self.listing.ext(o.item as usize), it.is_dir(), &mut detail);
-            if it.is_dir() {
-                if let Some(n) = self.plat_count(o.item) {
-                    detail.push_str("  ·  ");
-                    detail.push_str(&tn!("common.items", n as usize, n));
-                }
-            } else {
-                let mut size = String::new();
-                super::super::format::size_human(it.size, &mut size);
-                detail.push_str("  ·  ");
-                detail.push_str(&size);
-            }
-            let mut date = String::new();
-            super::super::format::date(it.modified, &mut date);
-            if !date.is_empty() {
-                detail.push_str("  ·  ");
-                detail.push_str(&date);
-            }
-            let hint = match pic {
-                Pic::Gate => t("plat.gate_hint").to_owned(),
-                Pic::Critter(_) => tf!("plat.critter_hint", k(Action::Tag)),
-                Pic::Door | Pic::Portal | Pic::Loop => {
-                    tf!("plat.door_hint", k(Action::Interact), k(Action::Tag), k(Action::PickUp))
-                }
-                Pic::File(_) => tf!("plat.file_hint", k(Action::Interact), k(Action::Tag), k(Action::PickUp)),
-            };
-            let s = super::render::object_scale(it.size);
-            let top = if it.is_dir() { super::art::DOOR_H as f32 } else { 16.0 * s };
-            let name = self.display_name(o.item as usize).to_owned();
-            (name, detail, hint, self.plat_to_screen(o.x * T, o.y * T - top - 4.0))
-        } else if on_ground && (b.x - WAY_UP_X).abs() < WAY_REACH {
-            let title = if self.plat.part > 0 {
-                tf!("plat.back_to_part", self.plat.part)
-            } else {
-                tf!("plat.up_to", self.plat_parent_name())
-            };
-            let at = self.plat_to_screen(WAY_UP_X * T, GROUND * T - super::art::DOOR_H as f32 - 30.0);
-            (title, String::new(), tf!("plat.way_hint", k(Action::Interact)), at)
-        } else if let Some(on) =
-            self.plat_way_on_text().filter(|_| on_ground && (b.x - self.plat.level.way_on_x()).abs() < WAY_REACH)
-        {
-            let x = self.plat.level.way_on_x() * T;
-            let at = self.plat_to_screen(x, GROUND * T - super::art::DOOR_H as f32 - 30.0);
-            (tf!("plat.on_to", on), String::new(), tf!("plat.way_hint", k(Action::Interact)), at)
-        } else {
-            return;
-        };
-        let a = self.plat.area;
-        let half = tp::BUBBLE_W.min(a.width() - 16.0) / 2.0;
-        let x = top.x.clamp(a.left() + half + 8.0, (a.right() - half - 8.0).max(a.left() + half + 8.0));
-        let y = top.y.max(a.top() + tp::HUD_HEIGHT + 90.0);
-        let mut lines = vec![(title.as_str(), Size::Map, text)];
-        if !detail.is_empty() {
-            lines.push((detail.as_str(), Size::Body, dim));
-        }
-        lines.push((hint.as_str(), Size::Small, dim));
-        plate(pt, v2(x, y), &lines, fill, true, 2.0 * half - 2.0 * tp::PLATE_PAD);
     }
 }

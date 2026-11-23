@@ -1,6 +1,6 @@
 //! The view's own pixel art as letters, one per pixel (`.` is see-through, the colors are in `art::color`): the
 //! character (a small teal round courier with an antenna whose bulb takes the accent color) as a body and leg
-//! poses, its backpack, the critter of the cleanup mode and the padlock of a locked gate. Drawn facing right.
+//! poses, its backpack and the critter of the cleanup mode. Drawn facing right.
 
 /// The body, 16 wide, without legs (rows 0 to 12 of a frame).
 pub(super) const BODY: [&str; 13] = [
@@ -45,7 +45,3 @@ pub(super) const CRITTER: [&str; 11] = [
     "....#c#cc#c#....",
     "....##.##.##....",
 ];
-
-/// The padlock on a locked gate.
-pub(super) const LOCK: [&str; 8] =
-    ["..###...", ".#...#..", ".#...#..", "#######.", "#yyyyy#.", "#yy#yy#.", "#yyyyy#.", "#######."];

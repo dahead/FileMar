@@ -69,6 +69,8 @@ impl FileList {
             WayOn::None
         };
         let draws = std::mem::take(&mut self.plat.draws);
+        let mut houses = std::mem::take(&mut self.plat.house_draws);
+        self.plat_house_draws(self.plat.cam.map_or(0.0, |c| c.0), w, &mut houses);
         let scene = Scene {
             level: &self.plat.level,
             theme,
@@ -77,6 +79,7 @@ impl FileList {
             parallax: if reduce { 0.0 } else { 1.0 },
             seed: self.plat.seed,
             objects: &draws,
+            houses: &houses,
             player: (b.x * T, b.y * T),
             frame,
             facing: b.facing,
@@ -87,7 +90,7 @@ impl FileList {
             time: now as f32,
         };
         render::render(&mut self.plat.canvas, &scene);
-        self.plat.draws = draws;
+        (self.plat.draws, self.plat.house_draws) = (draws, houses);
         let image = self.plat_upload();
         if let Some(old) = self.plat.image.replace(image.clone()) {
             let _ = window.drop_image(old);

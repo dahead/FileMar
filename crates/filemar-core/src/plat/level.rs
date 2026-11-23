@@ -1,10 +1,14 @@
 //! A level: the items of (a part of) a folder laid out from left to right in the list's order. Units are tiles
-//! (16 pixels), `y` grows downwards. The ground is one flat floor without pits; a file stands on it or on a low
-//! ledge three tiles up (which ledge depends only on a hash of its name, so a new file changes the level only where
-//! it comes in); doors (subfolders) always stand on the ground. A signpost stands where a sort group starts, hidden
-//! items lie in a secret area (a darker alcove). The left end holds the way up to the parent folder (or back to the
-//! previous part), the right end the way on (the next part or the next folder beside this one).
+//! (16 pixels), `y` grows downwards. Two tracks share the x axis: the files stand in the foreground on a flat floor
+//! without pits, on the ground or on a low ledge three tiles up (which ledge depends only on a hash of the name, so
+//! a new file changes the level only where it comes in); the subfolders are narrow houses in a row behind them,
+//! each at the place its sort position has among the files (a folder sorted among the "P" files stands behind
+//! them), pushed right only by the house before it, so folders sorted first form a row of their own along the
+//! level's start while the files start there as well. A signpost stands where a sort group of the files starts,
+//! hidden files lie in a secret area (a darker alcove). The left end holds the way up to the parent folder (or back
+//! to the previous part), the right end the way on (the next part or the next folder beside this one).
 
+use super::house::{HOUSE_W, House};
 use super::sign::Sign;
 
 /// Pixels per tile.
@@ -18,9 +22,8 @@ pub const LEDGE_THICK: f32 = 0.5;
 pub const START: f32 = 7.0;
 pub const END: f32 = 7.0;
 pub const WAY_UP_X: f32 = 3.0;
-/// The width of a file's slot, a door's and a signpost's.
+/// The width of a file's slot and a signpost's.
 pub const FILE_W: f32 = 3.0;
-pub const DOOR_W: f32 = 4.0;
 pub const POST_W: f32 = 3.0;
 /// The most items in one part of a level.
 pub const PART_ITEMS: usize = 200;
@@ -31,19 +34,18 @@ pub const WAY_REACH: f32 = 1.6;
 #[derive(Clone, Copy, Debug)]
 pub struct Entry {
     pub item: u32,
-    /// A folder (or a link to one): a door on the ground.
-    pub door: bool,
+    /// A folder (or a link to one): a house in the back row.
+    pub folder: bool,
     pub hidden: bool,
     /// A hash of the name: decides ground or ledge.
     pub key: u64,
     pub sign: Sign,
 }
 
-/// A placed item.
+/// A placed file.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Object {
     pub item: u32,
-    pub door: bool,
     pub hidden: bool,
     /// The middle of its slot and the floor it stands on.
     pub x: f32,
@@ -76,6 +78,7 @@ pub struct Post {
 pub struct Level {
     pub width: f32,
     pub objects: Vec<Object>,
+    pub houses: Vec<House>,
     pub ledges: Vec<Ledge>,
     pub posts: Vec<Post>,
     /// The x ranges of the secret areas (runs of hidden items).
@@ -88,16 +91,24 @@ impl Level {
     pub fn build(entries: &[Entry], first: usize, before: Option<Sign>) -> Level {
         let mut l = Level::default();
         let mut x = START;
+        let mut houses_end = START;
         let mut last = before;
         for (k, e) in entries.iter().enumerate() {
             let pos = first + k;
+            if e.folder {
+                let x0 = x.max(houses_end);
+                houses_end = x0 + HOUSE_W;
+                let x1 = houses_end;
+                l.houses.push(House { item: e.item, hidden: e.hidden, x0, x1, x: (x0 + x1) / 2.0, pos });
+                continue;
+            }
             if e.sign != Sign::None && last != Some(e.sign) {
                 l.posts.push(Post { x: x + POST_W / 2.0, sign: e.sign, pos });
                 x += POST_W;
             }
             last = Some(e.sign);
-            let w = if e.door { DOOR_W } else { FILE_W };
-            let high = !e.door && !e.hidden && e.key % 5 < 2;
+            let w = FILE_W;
+            let high = !e.hidden && e.key % 5 < 2;
             let y = if high { LEDGE } else { GROUND };
             if high {
                 match l.ledges.last_mut() {
@@ -111,20 +122,23 @@ impl Level {
                     _ => l.secrets.push((x, x + w)),
                 }
             }
-            l.objects.push(Object {
-                item: e.item,
-                door: e.door,
-                hidden: e.hidden,
-                x: x + w / 2.0,
-                y,
-                x0: x,
-                x1: x + w,
-                pos,
-            });
+            l.objects.push(Object { item: e.item, hidden: e.hidden, x: x + w / 2.0, y, x0: x, x1: x + w, pos });
             x += w;
         }
-        l.width = x + END;
+        l.width = x.max(houses_end) + END;
         l
+    }
+
+    /// The house the character at `x` stands in front of.
+    pub fn house_at(&self, x: f32) -> Option<usize> {
+        let k = self.houses.partition_point(|h| h.x1 <= x);
+        self.houses.get(k).filter(|h| h.x0 <= x).map(|_| k)
+    }
+
+    /// The x of list position `pos` in this part: its file's or its house's middle.
+    pub fn x_of_pos(&self, pos: usize) -> Option<f32> {
+        let file = self.objects.iter().find(|o| o.pos == pos).map(|o| o.x);
+        file.or_else(|| self.houses.iter().find(|h| h.pos == pos).map(|h| h.x))
     }
 
     /// The x of the way on at the right end.

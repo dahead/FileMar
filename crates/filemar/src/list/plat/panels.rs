@@ -103,7 +103,7 @@ impl FileList {
             Overlay::Backpack => match action {
                 _ if close => self.plat.overlay = Overlay::None,
                 Some(Action::Backpack) => self.plat.overlay = Overlay::None,
-                Some(Action::PickUp) => {
+                Some(Action::PickUp | Action::Drop) => {
                     self.plat.overlay = Overlay::None;
                     self.plat_drop(m.shift, cx);
                 }
@@ -265,7 +265,7 @@ impl FileList {
         }
         let mut rows = Vec::new();
         if n > 0 {
-            let key = key_label(pt.cx, Action::PickUp);
+            let key = key_label(pt.cx, Action::Drop);
             let buttons = [
                 (format!("{}  {key}", t("plat.drop_copy")), DROP_COPY),
                 (format!("{}  Shift+{key}", t("plat.drop_move")), DROP_MOVE),

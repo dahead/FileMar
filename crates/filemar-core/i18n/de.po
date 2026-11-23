@@ -2813,6 +2813,9 @@ msgstr "Befehl eingeben, z. B. design dunkel"
 msgid "palette.words_compare_files"
 msgstr "duplikate doppelt doppelte identisch gleich unterschied"
 
+msgid "plat.archive_hint"
+msgstr "{} hineinschauen · {} markieren · {} aufheben"
+
 msgid "plat.back_to_part"
 msgstr "Zurück zu Teil {}"
 
@@ -2839,9 +2842,6 @@ msgstr "Leere Dateien, kaputte Verknüpfungen und Duplikate eines Vergleichs ers
 msgid "plat.critter_hint"
 msgstr "Eine Problemdatei: {} markiert sie zur Durchsicht"
 
-msgid "plat.door_hint"
-msgstr "{} betreten · {} markieren · {} aufheben"
-
 msgid "plat.drop_copy"
 msgstr "Hier auspacken (kopieren)"
 
@@ -2853,6 +2853,16 @@ msgid_plural "plat.dropped_copy"
 msgstr[0] "{} Datei wird hierher kopiert"
 msgstr[1] "{} Dateien werden hierher kopiert"
 
+msgid "plat.dropped_into_copy"
+msgid_plural "plat.dropped_into_copy"
+msgstr[0] "{} Datei wird nach „{}“ kopiert"
+msgstr[1] "{} Dateien werden nach „{}“ kopiert"
+
+msgid "plat.dropped_into_move"
+msgid_plural "plat.dropped_into_move"
+msgstr[0] "{} Datei wird nach „{}“ verschoben"
+msgstr[1] "{} Dateien werden nach „{}“ verschoben"
+
 msgid "plat.dropped_move"
 msgid_plural "plat.dropped_move"
 msgstr[0] "{} Datei wird hierher verschoben"
@@ -2863,6 +2873,9 @@ msgstr "Dieser Ordner ist leer – hier gibt es nichts zu finden"
 
 msgid "plat.end_of_level"
 msgstr "Hier endet der Ordner"
+
+msgid "plat.enter_with"
+msgstr "{} betritt „{}“"
 
 msgid "plat.fast_travel"
 msgstr "Schnellreise"
@@ -2883,7 +2896,7 @@ msgid "plat.high_contrast_help"
 msgstr "Namen, Leisten und Meldungen weiß auf vollem Schwarz"
 
 msgid "plat.hint_act"
-msgstr "↑ oder {} öffnen oder betreten · {} markieren · {} aufheben oder auspacken"
+msgstr "{} öffnen · ↑ betreten · {} markieren · {} aufheben · {} ablegen"
 
 msgid "plat.hint_click"
 msgstr "Element anklicken läuft hin, Doppelklick öffnet · einen Namen tippen springt hin"
@@ -2894,17 +2907,32 @@ msgstr "{} Weltkarte · {} springen zu · {} Übersicht · {} zurück zur klassi
 msgid "plat.hint_move"
 msgstr "← → oder {} {} laufen (Umschalt: schneller) · {} springen"
 
+msgid "plat.house_behind"
+msgstr "{} „{}“ betreten"
+
+msgid "plat.house_hint"
+msgstr "{} betreten · {} markieren · {} aufheben"
+
+msgid "plat.house_hint_drop"
+msgstr "{} betreten · {} Rucksack hier ablegen (Umschalt: verschieben) · {} markieren"
+
 msgid "plat.key_backpack"
 msgstr "Rucksack"
 
 msgid "plat.key_down"
 msgstr "Durch einen Sims fallen"
 
+msgid "plat.key_drop"
+msgstr "Im Haus davor ablegen"
+
+msgid "plat.key_enter"
+msgstr "Haus davor betreten"
+
 msgid "plat.key_find"
 msgstr "Zu Element springen"
 
 msgid "plat.key_interact"
-msgstr "Öffnen oder betreten"
+msgstr "Datei öffnen"
 
 msgid "plat.key_jump"
 msgstr "Springen"
@@ -2956,6 +2984,9 @@ msgstr "Verschlossen: {}"
 
 msgid "plat.loop_portal"
 msgstr "„{}“ führt zurück zu einem Ordner über diesem"
+
+msgid "plat.no_house_here"
+msgstr "Hier ist kein Haus zum Betreten"
 
 msgid "plat.no_matches"
 msgstr "Keine Treffer"
@@ -3027,6 +3058,9 @@ msgstr "Sprung: {}"
 
 msgid "plat.typed_none"
 msgstr "Kein Name enthält „{}“"
+
+msgid "plat.undo_with"
+msgstr "{} macht es rückgängig"
 
 msgid "plat.up_to"
 msgstr "Hinauf zu {}"

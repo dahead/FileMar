@@ -2813,6 +2813,9 @@ msgstr "Type a command, e.g. theme dark"
 msgid "palette.words_compare_files"
 msgstr "duplicates duplicate identical same equal difference"
 
+msgid "plat.archive_hint"
+msgstr "{} look inside · {} tag · {} pick up"
+
 msgid "plat.back_to_part"
 msgstr "Back to part {}"
 
@@ -2839,9 +2842,6 @@ msgstr "Empty files, broken links and duplicates of a comparison show as harmles
 msgid "plat.critter_hint"
 msgstr "A problem file: {} tags it for review"
 
-msgid "plat.door_hint"
-msgstr "{} enter · {} tag · {} pick up"
-
 msgid "plat.drop_copy"
 msgstr "Unpack here (copy)"
 
@@ -2853,6 +2853,16 @@ msgid_plural "plat.dropped_copy"
 msgstr[0] "Copying {} file here"
 msgstr[1] "Copying {} files here"
 
+msgid "plat.dropped_into_copy"
+msgid_plural "plat.dropped_into_copy"
+msgstr[0] "Copying {} file into “{}”"
+msgstr[1] "Copying {} files into “{}”"
+
+msgid "plat.dropped_into_move"
+msgid_plural "plat.dropped_into_move"
+msgstr[0] "Moving {} file into “{}”"
+msgstr[1] "Moving {} files into “{}”"
+
 msgid "plat.dropped_move"
 msgid_plural "plat.dropped_move"
 msgstr[0] "Moving {} file here"
@@ -2863,6 +2873,9 @@ msgstr "This folder is empty – nothing to find here"
 
 msgid "plat.end_of_level"
 msgstr "This is the end of the folder"
+
+msgid "plat.enter_with"
+msgstr "{} enters “{}”"
 
 msgid "plat.fast_travel"
 msgstr "Fast travel"
@@ -2883,7 +2896,7 @@ msgid "plat.high_contrast_help"
 msgstr "Names, bars and messages in white on solid black"
 
 msgid "plat.hint_act"
-msgstr "↑ or {} open or enter · {} tag · {} pick up or unpack"
+msgstr "{} open · ↑ enter · {} tag · {} pick up · {} drop"
 
 msgid "plat.hint_click"
 msgstr "Click an item to run there, double-click opens it · typing a name warps there"
@@ -2894,17 +2907,32 @@ msgstr "{} world map · {} warp to · {} overview · {} back to the classic view
 msgid "plat.hint_move"
 msgstr "← → or {} {} run (Shift: faster) · {} jump"
 
+msgid "plat.house_behind"
+msgstr "{} enter “{}”"
+
+msgid "plat.house_hint"
+msgstr "{} enter · {} tag · {} pick up"
+
+msgid "plat.house_hint_drop"
+msgstr "{} enter · {} drop the backpack in here (Shift: move) · {} tag"
+
 msgid "plat.key_backpack"
 msgstr "Backpack"
 
 msgid "plat.key_down"
 msgstr "Drop through a ledge"
 
+msgid "plat.key_drop"
+msgstr "Drop into the house in front"
+
+msgid "plat.key_enter"
+msgstr "Enter the house in front"
+
 msgid "plat.key_find"
 msgstr "Warp to item"
 
 msgid "plat.key_interact"
-msgstr "Open or enter"
+msgstr "Open the file"
 
 msgid "plat.key_jump"
 msgstr "Jump"
@@ -2956,6 +2984,9 @@ msgstr "Locked: {}"
 
 msgid "plat.loop_portal"
 msgstr "“{}” leads back to a folder above this one"
+
+msgid "plat.no_house_here"
+msgstr "No house here to enter"
 
 msgid "plat.no_matches"
 msgstr "No matches"
@@ -3027,6 +3058,9 @@ msgstr "Warp: {}"
 
 msgid "plat.typed_none"
 msgstr "No name contains “{}”"
+
+msgid "plat.undo_with"
+msgstr "{} undoes"
 
 msgid "plat.up_to"
 msgstr "Up to {}"

@@ -1,12 +1,11 @@
 //! The world's art, all of it made here or in `pixels`: six folder themes (meadow, dusk, snow, desert, forest,
 //! night), each with a cave variant for deep folders, with their sky, background silhouettes and ground, ledge and
-//! fill tiles drawn by small procedures; the arched doors (a wooden folder door, a barred gate, a violet portal for
-//! links and an orange one for links that lead back up, the way up to the parent and the way on); and the
-//! character's frames. The file objects are the first-person view's 16-pixel sprites of the file classes, so a kind
+//! fill tiles drawn by small procedures; the arched doors of the way up to the parent and the way on; and the
+//! character's frames (the subfolders' houses are drawn in `houses`). The file objects are the first-person view's 16-pixel sprites of the file classes, so a kind
 //! of file looks the same in both. Built once per process; pixels are `0xAARRGGBB` (alpha 0: see-through).
 
 use super::super::fps::art::{ACCENT_KEY, Tex, mix, noise, scale};
-use super::pixels::{AIR, BLINK, BODY, CRITTER, LOCK, PACK, PASS, STAND, STRIDE};
+use super::pixels::{AIR, BLINK, BODY, CRITTER, PACK, PASS, STAND, STRIDE};
 use std::sync::OnceLock;
 
 /// The color a critter's body gets from its problem (replaced when drawing).
@@ -85,11 +84,6 @@ pub struct Art {
     pub frames: [Tex; 8],
     pub pack: Tex,
     pub critter: Tex,
-    pub lock: Tex,
-    pub door: Tex,
-    pub gate: Tex,
-    pub portal: Tex,
-    pub loop_portal: Tex,
     pub way_up: Tex,
     pub way_on: Tex,
 }
@@ -202,31 +196,7 @@ fn arched(frame: u32, inside: impl Fn(usize, usize) -> u32) -> Tex {
     })
 }
 
-/// A swirl between `dark` and `light` around the opening's middle.
-fn swirl(dark: u32, light: u32) -> impl Fn(usize, usize) -> u32 {
-    move |x, y| {
-        let (dx, dy) = (x as f32 - 15.5, y as f32 - 22.0);
-        let (r, a) = ((dx * dx + dy * dy).sqrt(), dy.atan2(dx));
-        let s = ((r * 0.6 + a * 2.0).sin() * 0.5 + 0.5) * (1.0 - (r / 22.0).min(1.0));
-        mix(dark, light, s)
-    }
-}
-
 fn build() -> Art {
-    let door = arched(0xFF5A5048, |x, y| {
-        let (dx, dy) = (x as f32 - 15.5, y as f32 - 13.0);
-        if dx * dx + dy * dy <= 9.0 {
-            return 0xFFBFE6FF; // window
-        }
-        if (23..=24).contains(&x) && (25..=26).contains(&y) {
-            return 0xFFD8C060; // knob
-        }
-        let gap = if (x + 1) % 6 == 0 { 0.6 } else { 1.0 };
-        scale(0xFF8A5A2E, gap * (0.88 + noise(x, y / 3, 21) * 0.2))
-    });
-    let gate = arched(0xFF4A4A50, |x, y| {
-        if x % 5 == 2 || (18..=19).contains(&y) { scale(0xFF7A7E86, 0.9 + noise(x, y, 22) * 0.2) } else { 0xFF121418 }
-    });
     let way_up = arched(0xFF6A6A70, |x, y| {
         // Stairs climbing to the left, lit from above.
         let step = 12 + (x / 4) * 3;
@@ -255,11 +225,6 @@ fn build() -> Art {
         ],
         pack: letters(&PACK, 5),
         critter: letters(&CRITTER, 16),
-        lock: letters(&LOCK, 8),
-        door,
-        gate,
-        portal: arched(0xFF4A3A60, swirl(0xFF2A1440, 0xFFC890FF)),
-        loop_portal: arched(0xFF6A4A30, swirl(0xFF40200A, 0xFFFFB050)),
         way_up,
         way_on,
     }

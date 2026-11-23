@@ -1,5 +1,6 @@
 //! The level drawn into a small image on the CPU: the sky (or a cave's rock) in bands, two background layers moving
-//! slower than the camera (parallax, still with reduced motion), the secret areas, the ways at both ends, the
+//! slower than the camera (parallax, still with reduced motion), the back row of houses, the secret areas, the ways
+//! at both ends, the
 //! signposts, ledges and ground from tiles, the objects with their looks (a flag on tagged ones, an outline on the
 //! one the character stands at, sparkles on new ones, weathered old ones, see-through hidden ones), the character,
 //! and the closing circle of a door's transition. Nothing here allocates once the image has its size.
@@ -35,7 +36,7 @@ impl Canvas {
     }
 }
 
-/// What an object shows.
+/// What an item shows: a file object, or a house's door.
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum Pic {
     /// A file: the class sprite of this art index.
@@ -89,6 +90,7 @@ pub(super) struct Scene<'a> {
     pub parallax: f32,
     pub seed: u32,
     pub objects: &'a [ObjDraw],
+    pub houses: &'a [super::houses::HouseDraw],
     /// The character: feet (level pixels), frame, facing (-1 left), carrying.
     pub player: (f32, f32),
     pub frame: usize,
@@ -123,6 +125,9 @@ impl Ink {
 pub(super) fn render(c: &mut Canvas, s: &Scene) {
     background(c, s);
     let (cx, cy) = (s.cam.0.round(), s.cam.1.round());
+    for h in s.houses {
+        super::houses::paint(c, h, (cx, cy), s.accent);
+    }
     let ground = GROUND * T - cy;
     let dark = mix(s.theme.fill, 0xFF000000, 0.55);
     for &(x0, x1) in &s.level.secrets {
@@ -278,10 +283,7 @@ fn object(c: &mut Canvas, o: &ObjDraw, (cx, cy): (f32, f32), s: &Scene) {
     let (tex, scale_by) = match o.pic {
         Pic::File(i) => (&super::super::fps::art::art().sprites[i as usize], o.scale),
         Pic::Critter(_) => (&a.critter, o.scale),
-        Pic::Door => (&a.door, 1.0),
-        Pic::Gate => (&a.gate, 1.0),
-        Pic::Portal => (&a.portal, 1.0),
-        Pic::Loop => (&a.loop_portal, 1.0),
+        Pic::Door | Pic::Gate | Pic::Portal | Pic::Loop => return,
     };
     let (w, h) = (tex.w as f32 * scale_by, tex.h as f32 * scale_by);
     let (x, y) = (o.x - cx - w / 2.0, o.y - cy - h);
@@ -301,9 +303,6 @@ fn object(c: &mut Canvas, o: &ObjDraw, (cx, cy): (f32, f32), s: &Scene) {
     }
     ink.weathered = o.look & OLD != 0;
     blit(c, tex, x, y, scale_by, ink);
-    if o.pic == Pic::Gate {
-        blit(c, &a.lock, x + w / 2.0 - 4.0, y + h * 0.42, 1.0, Ink::new(s.accent));
-    }
     if o.look & RECENT != 0 {
         for k in 0..3u32 {
             let seed = o.seed.wrapping_add(k * 7919);

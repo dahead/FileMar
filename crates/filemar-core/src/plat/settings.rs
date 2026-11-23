@@ -1,6 +1,6 @@
 //! Preferences of the platformer view: pixel size, label contrast, the cleanup mode and the key of every action
-//! (GPUI key names: `"a"`, `"space"`, `"tab"`, `"/"`). The arrow keys always move (Up interacts, Down drops through
-//! a ledge) and Shift always runs, whatever the bindings say.
+//! (GPUI key names: `"a"`, `"space"`, `"tab"`, `"/"`). The arrow keys always move (Up enters the house in front,
+//! Down drops through a ledge) and Shift always runs, whatever the bindings say.
 
 use serde::{Deserialize, Serialize};
 
@@ -49,12 +49,16 @@ pub enum Action {
     Jump,
     /// Drops through the ledge the character stands on.
     Down,
-    /// Opens the file the character stands at, enters the door, takes the way up or on.
+    /// Opens the file the character stands at (an archive: looks into it), takes the way up or on.
     Interact,
+    /// Enters the house (subfolder) the character stands in front of, takes the way up or on.
+    Enter,
     /// Toggles the item in the selection.
     Tag,
     /// Puts the item into the backpack, or (at no item) empties the backpack here: copy, with Shift move.
     PickUp,
+    /// Empties the backpack into the house in front (else into the shown folder): copy, with Shift move.
+    Drop,
     /// The world map: the folder tree as levels.
     Map,
     /// "Warp to" an item of the folder by name.
@@ -71,14 +75,16 @@ pub enum Action {
 }
 
 impl Action {
-    pub const ALL: [Action; 14] = [
+    pub const ALL: [Action; 16] = [
         Action::Left,
         Action::Right,
         Action::Jump,
         Action::Down,
         Action::Interact,
+        Action::Enter,
         Action::Tag,
         Action::PickUp,
+        Action::Drop,
         Action::Map,
         Action::Find,
         Action::Travel,
@@ -102,8 +108,10 @@ pub struct PlatKeys {
     pub jump: String,
     pub down: String,
     pub interact: String,
+    pub enter: String,
     pub tag: String,
     pub pick_up: String,
+    pub drop: String,
     pub map: String,
     pub find: String,
     pub travel: String,
@@ -122,8 +130,10 @@ impl Default for PlatKeys {
             jump: k("space"),
             down: k("s"),
             interact: k("e"),
+            enter: k("w"),
             tag: k("f"),
             pick_up: k("q"),
+            drop: k("g"),
             map: k("tab"),
             find: k("/"),
             travel: k("t"),
@@ -143,8 +153,10 @@ impl PlatKeys {
             Action::Jump => &self.jump,
             Action::Down => &self.down,
             Action::Interact => &self.interact,
+            Action::Enter => &self.enter,
             Action::Tag => &self.tag,
             Action::PickUp => &self.pick_up,
+            Action::Drop => &self.drop,
             Action::Map => &self.map,
             Action::Find => &self.find,
             Action::Travel => &self.travel,
@@ -162,8 +174,10 @@ impl PlatKeys {
             Action::Jump => &mut self.jump,
             Action::Down => &mut self.down,
             Action::Interact => &mut self.interact,
+            Action::Enter => &mut self.enter,
             Action::Tag => &mut self.tag,
             Action::PickUp => &mut self.pick_up,
+            Action::Drop => &mut self.drop,
             Action::Map => &mut self.map,
             Action::Find => &mut self.find,
             Action::Travel => &mut self.travel,
@@ -180,7 +194,7 @@ impl PlatKeys {
         match key {
             "left" => return Some(Action::Left),
             "right" => return Some(Action::Right),
-            "up" => return Some(Action::Interact),
+            "up" => return Some(Action::Enter),
             "down" => return Some(Action::Down),
             _ => {}
         }
