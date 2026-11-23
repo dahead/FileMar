@@ -152,6 +152,20 @@ else
     echo "icon:       (no filemar.png next to install.sh – the menu entry shows a generic icon)"
 fi
 
+# $1 as one quoted argument of a desktop entry's Exec key: backslash, double quote, backtick and dollar get a
+# backslash inside the quotes, then every backslash is doubled again for the string value, and `%` becomes `%%` so
+# it is no field code (a home folder with a space or `%` would otherwise break the menu entry).
+exec_arg() {
+    local s=$1
+    s=${s//\\/\\\\}
+    s=${s//\"/\\\"}
+    s=${s//\`/\\\`}
+    s=${s//\$/\\\$}
+    s=${s//\\/\\\\}
+    s=${s//%/%%}
+    printf '"%s"' "$s"
+}
+
 # Written here (not copied) so Exec has the full path: ~/.local/bin is not on every desktop's PATH.
 cat > "$desktop.tmp" << EOF
 [Desktop Entry]
@@ -159,7 +173,7 @@ Type=Application
 Name=filemar
 GenericName=File Manager
 Comment=Fast file manager
-Exec=$exe %U
+Exec=$(exec_arg "$exe") %U
 Icon=filemar
 Terminal=false
 Categories=System;FileTools;FileManager;Utility;
