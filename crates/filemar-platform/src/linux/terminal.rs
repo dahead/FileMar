@@ -3,6 +3,7 @@
 //! Debian's `x-terminal-emulator`), then common terminals with their own options for the working folder (some,
 //! like gnome-terminal, ignore the folder they are started in) and for a command to run.
 
+use std::ffi::OsString;
 use std::io;
 use std::path::{Path, PathBuf};
 
@@ -54,7 +55,12 @@ pub fn open(dir: &Path) -> io::Result<()> {
             continue;
         }
         let args = match terminal.folder {
-            Some(option) => vec![format!("{option}{}", dir.display())],
+            Some(option) => {
+                // The folder's own bytes, so a name that is no UTF-8 still reaches the terminal.
+                let mut arg = OsString::from(option);
+                arg.push(dir);
+                vec![arg]
+            }
             None => Vec::new(),
         };
         return super::shell::spawn_detached(terminal.name, &args, Some(dir));

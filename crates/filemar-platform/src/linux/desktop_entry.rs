@@ -5,6 +5,8 @@ use super::mime::MimeDb;
 use super::xdg;
 use crate::AppInfo;
 use std::collections::HashSet;
+use std::ffi::OsString;
+use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::path::{Path, PathBuf};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -252,65 +254,75 @@ fn split_marked(exec: &str) -> Vec<ExecArg> {
 }
 
 /// `value` as one word for a POSIX shell: in single quotes, a `'` as `'\''` (GLib's `g_shell_quote`).
-fn shell_quote(value: &str) -> String {
-    format!("'{}'", value.replace('\'', r"'\''"))
+fn shell_quote(out: &mut Vec<u8>, value: &[u8]) {
+    out.push(b'\'');
+    for &b in value {
+        match b {
+            b'\'' => out.extend_from_slice(br"'\''"),
+            b => out.push(b),
+        }
+    }
+    out.push(b'\'');
 }
 
 /// Command line for starting `app` with `file`: field codes expanded (also inside an argument, `--file=%f`), the
 /// file appended if the entry has none; an entry with `Terminal=true` runs inside `terminal` (the desktop's
 /// terminal with its option for a command to run, [`super::terminal::run_prefix`]). A code inside a quoted command
 /// string (`sh -c "convert %f out.png"`) expands shell-quoted, as in GLib, so a file name cannot add commands.
-pub fn command_line(app: &AppInfo, file: &Path, terminal: Option<Vec<String>>) -> Vec<String> {
-    let path = file.to_string_lossy().into_owned();
+/// The arguments are built from bytes, so a file name that is no UTF-8 reaches the program unchanged.
+pub fn command_line(app: &AppInfo, file: &Path, terminal: Option<Vec<String>>) -> Vec<OsString> {
+    let path = file.as_os_str().as_bytes();
     let uri = xdg::file_uri(file);
     let mut used_file = false;
-    let mut result = if app.terminal { terminal.unwrap_or_default() } else { Vec::new() };
+    let mut result: Vec<OsString> =
+        if app.terminal { terminal.unwrap_or_default().into_iter().map(OsString::from).collect() } else { Vec::new() };
     for ExecArg { text: arg, quoted_codes } in split_marked(&app.exec) {
         match arg.as_str() {
             "%i" if quoted_codes.is_empty() => {
                 if let Some(icon) = &app.icon {
-                    result.extend(["--icon".to_owned(), icon.clone()]);
+                    result.extend(["--icon".into(), icon.into()]);
                 }
             }
             _ => {
-                let mut out = String::with_capacity(arg.len());
+                let mut out: Vec<u8> = Vec::with_capacity(arg.len());
                 let mut chars = arg.char_indices();
                 while let Some((at, c)) = chars.next() {
                     if c != '%' {
-                        out.push(c);
+                        let mut buf = [0; 4];
+                        out.extend_from_slice(c.encode_utf8(&mut buf).as_bytes());
                         continue;
                     }
-                    let push = |out: &mut String, value: &str| {
+                    let push = |out: &mut Vec<u8>, value: &[u8]| {
                         if quoted_codes.contains(&at) {
-                            out.push_str(&shell_quote(value));
+                            shell_quote(out, value);
                         } else {
-                            out.push_str(value);
+                            out.extend_from_slice(value);
                         }
                     };
                     match chars.next().map(|(_, code)| code) {
                         Some('f' | 'F') => {
-                            push(&mut out, &path);
+                            push(&mut out, path);
                             used_file = true;
                         }
                         Some('u' | 'U') => {
-                            push(&mut out, &uri);
+                            push(&mut out, uri.as_bytes());
                             used_file = true;
                         }
-                        Some('c') => push(&mut out, &app.name),
-                        Some('%') => out.push('%'),
+                        Some('c') => push(&mut out, app.name.as_bytes()),
+                        Some('%') => out.push(b'%'),
                         // Deprecated and unknown codes are dropped.
                         _ => {}
                     }
                 }
                 // A field code of its own that expands to nothing (`%k`) is no argument at all.
                 if !out.is_empty() || !arg.starts_with('%') {
-                    result.push(out);
+                    result.push(OsString::from_vec(out));
                 }
             }
         }
     }
     if !used_file {
-        result.push(path);
+        result.push(file.as_os_str().to_owned());
     }
     result
 }

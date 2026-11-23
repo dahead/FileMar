@@ -2,13 +2,18 @@
 
 use super::desktop_entry::command_line;
 use crate::AppInfo;
+use std::ffi::{OsStr, OsString};
 use std::io;
 use std::path::Path;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 /// Starts a program without waiting for it; a background thread reaps it when it exits.
-pub(super) fn spawn_detached(program: &str, args: &[String], dir: Option<&Path>) -> io::Result<()> {
+pub(super) fn spawn_detached<S: AsRef<OsStr>>(
+    program: impl AsRef<OsStr>,
+    args: &[S],
+    dir: Option<&Path>,
+) -> io::Result<()> {
     let mut cmd = Command::new(program);
     cmd.args(args).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
     if let Some(dir) = dir.filter(|d| d.is_dir()) {
@@ -29,16 +34,14 @@ pub fn open(path: &Path) -> io::Result<()> {
     if !address && path.symlink_metadata().is_err() {
         return Err(io::Error::new(io::ErrorKind::NotFound, format!("{} does not exist", path.display())));
     }
-    let arg = vec![path.to_string_lossy().into_owned()];
-    open_with_tool("xdg-open", &arg, path).or_else(|_| {
-        let gio = vec!["open".to_owned(), arg[0].clone()];
-        open_with_tool("gio", &gio, path)
-    })
+    // The path's own bytes, so a name that is no UTF-8 still opens.
+    open_with_tool("xdg-open", &[path.as_os_str()], path)
+        .or_else(|_| open_with_tool("gio", &[OsStr::new("open"), path.as_os_str()], path))
 }
 
 /// Starts `xdg-open` or `gio open` for `path`. Whether they found an application shows only in their exit code,
 /// after this call returned: a failure goes to [`crate::failure`].
-fn open_with_tool(tool: &str, args: &[String], path: &Path) -> io::Result<()> {
+fn open_with_tool(tool: &str, args: &[&OsStr], path: &Path) -> io::Result<()> {
     let mut cmd = Command::new(tool);
     cmd.args(args).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
     if let Some(dir) = path.parent().filter(|d| d.is_dir()) {
@@ -86,7 +89,7 @@ pub fn open_with(path: &Path, app: &AppInfo) -> io::Result<()> {
         false => None,
     };
     let args = command_line(app, path, terminal);
-    let (program, rest) = args
+    let (program, rest): (&OsString, _) = args
         .split_first()
         .ok_or_else(|| io::Error::other(filemar_core::i18n::t("platform.desktop_entry_no_command")))?;
     spawn_detached(program, rest, path.parent())
