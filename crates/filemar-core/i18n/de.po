@@ -403,6 +403,9 @@ msgstr "Cloud-Einstellungen …"
 msgid "cmd.commands"
 msgstr "Befehle …"
 
+msgid "cmd.compare"
+msgstr "Vergleichen"
+
 msgid "cmd.compare_by"
 msgstr "Vergleichsoptionen"
 
@@ -472,6 +475,9 @@ msgstr "Cyberpunk (dunkel)"
 msgid "cmd.dark"
 msgstr "Dunkel"
 
+msgid "cmd.data_views"
+msgstr "Datenansichten"
+
 msgid "cmd.del"
 msgstr "Entf"
 
@@ -504,6 +510,9 @@ msgstr "Eingabe"
 
 msgid "cmd.enter_address"
 msgstr "Adresse eingeben"
+
+msgid "cmd.explore_views"
+msgstr "Erkundungsansichten"
 
 msgid "cmd.extract_here"
 msgstr "Hier entpacken"
@@ -717,6 +726,9 @@ msgstr "Bild ab"
 
 msgid "cmd.page_up"
 msgstr "Bild auf"
+
+msgid "cmd.panes"
+msgstr "Bereiche"
 
 msgid "cmd.parent_folder"
 msgstr "Übergeordneter Ordner"

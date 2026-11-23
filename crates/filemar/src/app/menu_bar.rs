@@ -8,7 +8,7 @@
 //! the bar. A click or a switch to another window while Alt is down means Alt was not pressed alone.
 
 use super::Root;
-use crate::commands::{COMMANDS, Cmd, Command, Menu};
+use crate::commands::{COMMANDS, Cmd, Command, Menu, fold};
 use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m, mix};
 use crate::widgets::menu::{MenuEntry, MenuEvent, PopupMenu};
@@ -240,8 +240,8 @@ impl Root {
                     i = end;
                     continue;
                 }
-                let entries = items[i..end].iter().map(|c| self.command_entry(c.id, window, cx)).collect();
-                out.push(MenuEntry::Submenu { label: filemar_core::i18n::t(submenu).into(), entries });
+                let entry = fold::submenu(submenu, &items[i..end], |c| self.command_entry(c.id, window, cx));
+                out.push(entry);
                 i = end;
                 continue;
             }

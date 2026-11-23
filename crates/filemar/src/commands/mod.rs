@@ -3,6 +3,7 @@
 //!
 //! What a command *does* lives in the app (`app::commands`); this module only describes it.
 
+pub mod fold;
 pub mod key;
 pub mod keymap;
 mod table;
@@ -372,6 +373,8 @@ pub struct Command {
     pub group: u8,
     /// Shown in this submenu of [`Self::menu`] instead of directly in it.
     pub submenu: Option<&'static str>,
+    /// Commands of one part of a submenu stand together; a separator divides its parts.
+    pub part: u8,
     /// Implemented. Commands of later phases are registered (ids, shortcuts reserved) but hidden until then.
     pub ready: bool,
 }
@@ -384,6 +387,7 @@ static MISSING: Command = Command {
     menu: Menu::Help,
     group: 0,
     submenu: None,
+    part: 0,
     ready: false,
 };
 

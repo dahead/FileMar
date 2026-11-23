@@ -62,7 +62,7 @@ pub(super) fn tags_menu(root: &Root, entity: &Entity<Root>, cx: &App) -> MenuEnt
             .shortcut(command.shortcut_label()),
         );
     }
-    MenuEntry::Submenu { label: t("common.tags").into(), entries }
+    MenuEntry::submenu(t("common.tags"), entries)
 }
 
 /// The first palette color no tag has yet (the first one when all are taken).

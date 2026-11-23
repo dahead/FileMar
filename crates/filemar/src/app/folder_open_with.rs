@@ -49,7 +49,7 @@ impl Root {
         entries.push(MenuEntry::item(t("app.choose_programs"), move |window, cx| {
             entity.update(cx, |root, cx| root.open_settings(Page::Files, window, cx));
         }));
-        MenuEntry::Submenu { label: t("app.open_with").into(), entries }
+        MenuEntry::submenu(t("app.open_with"), entries)
     }
 
     /// File → "Open with …" on a folder: the programs as a popup menu under the cursor row.

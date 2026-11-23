@@ -42,7 +42,7 @@ impl Root {
             entries.push(MenuEntry::Separator);
             entries.extend(others);
         }
-        Some(MenuEntry::Submenu { label: command.text().into(), entries })
+        Some(MenuEntry::submenu(command.text(), entries))
     }
 
     /// "Default shell ▸": the shell "New shell" starts.
@@ -64,7 +64,7 @@ impl Root {
                 .checked(default.as_deref() == Some(shell.id.as_str()))
             })
             .collect();
-        vec![MenuEntry::Separator, MenuEntry::Submenu { label: t("common.default_shell").into(), entries }]
+        vec![MenuEntry::Separator, MenuEntry::submenu(t("common.default_shell"), entries)]
     }
 
     fn custom_entries(&self, cx: &mut Context<Self>) -> Vec<MenuEntry> {

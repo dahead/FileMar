@@ -269,7 +269,7 @@ fn color_submenu(root: &WeakEntity<Root>, path: &Path) -> MenuEntry {
             }
         })
         .collect();
-    MenuEntry::Submenu { label: t("common.folder_color").into(), entries }
+    MenuEntry::submenu(t("common.folder_color"), entries)
 }
 
 /// A remembered server that is not connected: connect it, forget it.

@@ -403,6 +403,9 @@ msgstr "Cloud settings …"
 msgid "cmd.commands"
 msgstr "Commands …"
 
+msgid "cmd.compare"
+msgstr "Compare"
+
 msgid "cmd.compare_by"
 msgstr "Compare options"
 
@@ -472,6 +475,9 @@ msgstr "Cyberpunk (dark)"
 msgid "cmd.dark"
 msgstr "Dark"
 
+msgid "cmd.data_views"
+msgstr "Data views"
+
 msgid "cmd.del"
 msgstr "Del"
 
@@ -504,6 +510,9 @@ msgstr "Enter"
 
 msgid "cmd.enter_address"
 msgstr "Enter address"
+
+msgid "cmd.explore_views"
+msgstr "Explore views"
 
 msgid "cmd.extract_here"
 msgstr "Extract here"
@@ -717,6 +726,9 @@ msgstr "Page Down"
 
 msgid "cmd.page_up"
 msgstr "Page Up"
+
+msgid "cmd.panes"
+msgstr "Panes"
 
 msgid "cmd.parent_folder"
 msgstr "Parent folder"

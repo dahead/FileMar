@@ -110,7 +110,7 @@ impl Root {
         let apps = self.fops.open_with.get(&extension(&path))?;
         let platform = Shared::get(cx).platform;
         let entries = app_entries(&path, apps, platform, self.edit_notify(cx), cx.entity());
-        Some(MenuEntry::Submenu { label: t("app.open_with").into(), entries })
+        Some(MenuEntry::submenu(t("app.open_with"), entries))
     }
 
     /// Run as administrator / Open in the system file manager.

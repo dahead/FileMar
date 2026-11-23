@@ -56,25 +56,24 @@ pub(super) const GROUP_MENU: &[Option<Cmd>] = &[
     Some(Cmd::GroupBy(GroupBy::Size)),
     Some(Cmd::GroupBy(GroupBy::Tags)),
 ];
-/// The View button: exactly the start of the menu bar's View menu (test below), whose further entries only the menu
-/// has.
+/// The View button: exactly the start of the menu bar's View menu, whose further entries only the menu has.
 pub(super) const VIEW_MENU: &[Option<Cmd>] = &[
     Some(Cmd::View(ViewMode::Details)),
     Some(Cmd::View(ViewMode::List)),
     Some(Cmd::View(ViewMode::Tiles)),
     Some(Cmd::View(ViewMode::MediumIcons)),
     Some(Cmd::View(ViewMode::LargeIcons)),
-    Some(Cmd::View(ViewMode::Landscape)),
-    Some(Cmd::View(ViewMode::Fsn)),
-    Some(Cmd::View(ViewMode::Timeline)),
-    Some(Cmd::View(ViewMode::Metro)),
-    Some(Cmd::View(ViewMode::Fps)),
-    Some(Cmd::View(ViewMode::Platformer)),
     Some(Cmd::View(ViewMode::Icicle)),
     Some(Cmd::View(ViewMode::Treemap)),
     Some(Cmd::View(ViewMode::Sunburst)),
+    Some(Cmd::View(ViewMode::Timeline)),
     Some(Cmd::View(ViewMode::Calendar)),
+    Some(Cmd::View(ViewMode::Metro)),
+    Some(Cmd::View(ViewMode::Fsn)),
+    Some(Cmd::View(ViewMode::Landscape)),
     Some(Cmd::View(ViewMode::Library)),
+    Some(Cmd::View(ViewMode::Fps)),
+    Some(Cmd::View(ViewMode::Platformer)),
     None,
     Some(Cmd::HiddenItems),
     Some(Cmd::ShowThumbnails),
@@ -336,30 +335,13 @@ impl Root {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Vec<MenuEntry> {
-        let cmds: Vec<Option<Cmd>> =
-            cmds.iter().copied().filter(|c| c.is_none_or(|c| Command::get(c).shown())).collect();
-        let mut out = Vec::with_capacity(cmds.len());
-        let mut i = 0;
-        while i < cmds.len() {
-            let Some(cmd) = cmds[i] else {
-                out.push(MenuEntry::Separator);
-                i += 1;
-                continue;
-            };
-            let Some(submenu) = Command::get(cmd).submenu.filter(|_| fold) else {
-                out.push(self.command_entry(cmd, window, cx));
-                i += 1;
-                continue;
-            };
-            let end = i + cmds[i..]
-                .iter()
-                .take_while(|c| c.is_some_and(|c| Command::get(c).submenu == Some(submenu)))
-                .count();
-            let entries = cmds[i..end].iter().flatten().map(|&c| self.command_entry(c, window, cx)).collect();
-            out.push(MenuEntry::Submenu { label: filemar_core::i18n::t(submenu).into(), entries });
-            i = end;
+        let cmds: Vec<Option<&Command>> =
+            cmds.iter().map(|c| c.map(Command::get)).filter(|c| c.is_none_or(Command::shown)).collect();
+        if fold {
+            return crate::commands::fold::fold(&cmds, |c| self.command_entry(c.id, window, cx));
         }
-        out
+        let entry = |c: Option<&Command>| c.map_or(MenuEntry::Separator, |c| self.command_entry(c.id, window, cx));
+        cmds.into_iter().map(entry).collect()
     }
 
     fn open_tool_menu(&mut self, id: &'static str, menu: DropDown, window: &mut Window, cx: &mut Context<Self>) {

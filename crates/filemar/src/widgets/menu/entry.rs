@@ -39,6 +39,8 @@ pub enum MenuEntry {
     Submenu {
         label: SharedString,
         entries: Vec<MenuEntry>,
+        /// A check mark: the submenu holds the current choice (the view shown).
+        checked: bool,
     },
     Separator,
 }
@@ -61,6 +63,15 @@ impl MenuEntry {
             indent: false,
             current: false,
         }
+    }
+
+    pub fn submenu(label: impl Into<SharedString>, entries: Vec<MenuEntry>) -> Self {
+        MenuEntry::Submenu { label: label.into(), entries, checked: false }
+    }
+
+    /// Whether the entry shows a check mark.
+    pub fn is_checked(&self) -> bool {
+        matches!(self, MenuEntry::Item { checked: Some(true), .. } | MenuEntry::Submenu { checked: true, .. })
     }
 
     /// A line that only informs ("No subfolders", "Reading subfolders…"), shown grayed and never hidden by [`prune`].
@@ -129,8 +140,10 @@ impl MenuEntry {
     }
 
     pub fn checked(mut self, on: bool) -> Self {
-        if let MenuEntry::Item { checked, .. } = &mut self {
-            *checked = Some(on);
+        match &mut self {
+            MenuEntry::Item { checked, .. } => *checked = Some(on),
+            MenuEntry::Submenu { checked, .. } => *checked = on,
+            MenuEntry::Header { .. } | MenuEntry::Separator => {}
         }
         self
     }
@@ -176,12 +189,12 @@ pub fn prune(entries: Vec<MenuEntry>) -> Vec<MenuEntry> {
     for entry in entries {
         let entry = match entry {
             MenuEntry::Item { enabled: false, note: false, .. } => continue,
-            MenuEntry::Submenu { label, entries } => {
+            MenuEntry::Submenu { label, entries, checked } => {
                 let entries = prune(entries);
                 if !entries.iter().any(MenuEntry::clickable) {
                     continue;
                 }
-                MenuEntry::Submenu { label, entries }
+                MenuEntry::Submenu { label, entries, checked }
             }
             other => other,
         };
@@ -233,9 +246,11 @@ pub(super) fn shallow_copy(e: &MenuEntry) -> MenuEntry {
             current: *current,
         },
         MenuEntry::Header { label, color } => MenuEntry::Header { label: label.clone(), color: *color },
-        MenuEntry::Submenu { label, entries } => {
-            MenuEntry::Submenu { label: label.clone(), entries: entries.iter().map(shallow_copy).collect() }
-        }
+        MenuEntry::Submenu { label, entries, checked } => MenuEntry::Submenu {
+            label: label.clone(),
+            entries: entries.iter().map(shallow_copy).collect(),
+            checked: *checked,
+        },
         MenuEntry::Separator => MenuEntry::Separator,
     }
 }

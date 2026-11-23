@@ -19,11 +19,11 @@ const fn c(
     shortcut: Option<KeyboardShortcut>,
     ready: bool,
 ) -> Command {
-    Command { id, label, default_shortcut: shortcut, menu, group, submenu: None, ready }
+    Command { id, label, default_shortcut: shortcut, menu, group, submenu: None, part: 0, ready }
 }
 
 const fn sub(id: Cmd, menu: Menu, group: u8, submenu: &'static str, label: &'static str, ready: bool) -> Command {
-    Command { id, label, default_shortcut: None, menu, group, submenu: Some(submenu), ready }
+    Command { id, label, default_shortcut: None, menu, group, submenu: Some(submenu), part: 0, ready }
 }
 
 const fn sub_key(
@@ -34,7 +34,13 @@ const fn sub_key(
     label: &'static str,
     shortcut: Option<KeyboardShortcut>,
 ) -> Command {
-    Command { id, label, default_shortcut: shortcut, menu, group, submenu: Some(submenu), ready: true }
+    Command { id, label, default_shortcut: shortcut, menu, group, submenu: Some(submenu), part: 0, ready: true }
+}
+
+/// `command` in part `part` of its submenu (a separator divides the parts).
+const fn part(mut command: Command, part: u8) -> Command {
+    command.part = part;
+    command
 }
 
 use Menu::*;
@@ -134,36 +140,38 @@ pub static COMMANDS: &[Command] = &[
     c(Cmd::View(ViewMode::Tiles), View, 0, tr_mark!("cmd.tiles"), None, true),
     c(Cmd::View(ViewMode::MediumIcons), View, 0, tr_mark!("cmd.medium_icons"), None, true),
     c(Cmd::View(ViewMode::LargeIcons), View, 0, tr_mark!("cmd.large_icons"), None, true),
-    c(Cmd::View(ViewMode::Landscape), View, 0, tr_mark!("cmd.landscape"), None, true),
-    c(Cmd::View(ViewMode::Fsn), View, 0, tr_mark!("cmd.fsn"), None, true),
-    c(Cmd::View(ViewMode::Timeline), View, 0, tr_mark!("cmd.timeline"), None, true),
-    c(Cmd::View(ViewMode::Metro), View, 0, tr_mark!("cmd.metro"), None, true),
-    c(Cmd::View(ViewMode::Fps), View, 0, tr_mark!("cmd.fps"), None, true),
-    c(Cmd::View(ViewMode::Platformer), View, 0, tr_mark!("cmd.platformer"), None, true),
-    c(Cmd::View(ViewMode::Icicle), View, 0, tr_mark!("cmd.icicle"), None, true),
-    c(Cmd::View(ViewMode::Treemap), View, 0, tr_mark!("cmd.treemap"), None, true),
-    c(Cmd::View(ViewMode::Sunburst), View, 0, tr_mark!("cmd.sunburst"), None, true),
-    c(Cmd::View(ViewMode::Calendar), View, 0, tr_mark!("cmd.calendar"), None, true),
-    c(Cmd::View(ViewMode::Library), View, 0, tr_mark!("cmd.library"), None, true),
+    // The data views (sizes, then time) and the views to explore a folder (maps and rooms, then games).
+    sub(Cmd::View(ViewMode::Icicle), View, 0, tr_mark!("cmd.data_views"), tr_mark!("cmd.icicle"), true),
+    sub(Cmd::View(ViewMode::Treemap), View, 0, tr_mark!("cmd.data_views"), tr_mark!("cmd.treemap"), true),
+    sub(Cmd::View(ViewMode::Sunburst), View, 0, tr_mark!("cmd.data_views"), tr_mark!("cmd.sunburst"), true),
+    part(sub(Cmd::View(ViewMode::Timeline), View, 0, tr_mark!("cmd.data_views"), tr_mark!("cmd.timeline"), true), 1),
+    part(sub(Cmd::View(ViewMode::Calendar), View, 0, tr_mark!("cmd.data_views"), tr_mark!("cmd.calendar"), true), 1),
+    sub(Cmd::View(ViewMode::Metro), View, 0, tr_mark!("cmd.explore_views"), tr_mark!("cmd.metro"), true),
+    sub(Cmd::View(ViewMode::Fsn), View, 0, tr_mark!("cmd.explore_views"), tr_mark!("cmd.fsn"), true),
+    sub(Cmd::View(ViewMode::Landscape), View, 0, tr_mark!("cmd.explore_views"), tr_mark!("cmd.landscape"), true),
+    sub(Cmd::View(ViewMode::Library), View, 0, tr_mark!("cmd.explore_views"), tr_mark!("cmd.library"), true),
+    part(sub(Cmd::View(ViewMode::Fps), View, 0, tr_mark!("cmd.explore_views"), tr_mark!("cmd.fps"), true), 1),
+    part(sub(Cmd::View(ViewMode::Platformer), View, 0, tr_mark!("cmd.explore_views"), tr_mark!("cmd.platformer"), true), 1),
     c(Cmd::HiddenItems, View, 1, tr_mark!("cmd.hidden_items"), ctrl(Key::H), true),
     c(Cmd::ShowThumbnails, View, 1, tr_mark!("cmd.show_thumbnails"), None, true),
     c(Cmd::AlternatingRows, View, 1, tr_mark!("cmd.alternating_row_colors"), None, true),
-    c(Cmd::Sidebar, View, 2, tr_mark!("common.navigation_pane"), ctrl(Key::B), true),
-    c(Cmd::CommandBar, View, 2, tr_mark!("common.command_bar"), ctrl_shift(Key::B), true),
-    c(Cmd::StatusBar, View, 2, tr_mark!("cmd.status_bar"), None, true),
-    c(Cmd::PreviewPane, View, 2, tr_mark!("common.preview_pane"), alt(Key::P), true),
-    c(Cmd::ShowShelf, View, 2, tr_mark!("cmd.show_shelf"), ctrl_shift(Key::Y), true),
-    c(Cmd::PinShelf, View, 2, tr_mark!("cmd.pin_shelf"), None, true),
+    sub_key(Cmd::Sidebar, View, 2, tr_mark!("cmd.panes"), tr_mark!("common.navigation_pane"), ctrl(Key::B)),
+    sub_key(Cmd::CommandBar, View, 2, tr_mark!("cmd.panes"), tr_mark!("common.command_bar"), ctrl_shift(Key::B)),
+    sub(Cmd::StatusBar, View, 2, tr_mark!("cmd.panes"), tr_mark!("cmd.status_bar"), true),
+    sub_key(Cmd::PreviewPane, View, 2, tr_mark!("cmd.panes"), tr_mark!("common.preview_pane"), alt(Key::P)),
+    part(sub_key(Cmd::ShowShelf, View, 2, tr_mark!("cmd.panes"), tr_mark!("cmd.show_shelf"), ctrl_shift(Key::Y)), 1),
+    part(sub(Cmd::PinShelf, View, 2, tr_mark!("cmd.panes"), tr_mark!("cmd.pin_shelf"), true), 1),
     c(Cmd::SplitView, View, 2, tr_mark!("cmd.split_view"), ctrl_shift(Key::D), true),
     c(Cmd::FocusOtherHalf, View, 2, tr_mark!("cmd.focus_other_half"), None, true),
     c(Cmd::ShowJobs, View, 2, tr_mark!("cmd.show_jobs"), ctrl(Key::J), true),
-    c(Cmd::CompareLists, View, 2, tr_mark!("cmd.compare_two_lists"), None, true),
-    sub(Cmd::CompareMode(CompareMode::Fast), View, 2, tr_mark!("cmd.compare_by"), tr_mark!("cmd.compare_time_size"), true),
-    sub(Cmd::CompareMode(CompareMode::Content), View, 2, tr_mark!("cmd.compare_by"), tr_mark!("cmd.compare_content"), true),
-    sub(Cmd::CompareMode(CompareMode::Size), View, 2, tr_mark!("cmd.compare_by"), tr_mark!("cmd.compare_size"), true),
-    sub(Cmd::CompareIgnoreHour, View, 2, tr_mark!("cmd.compare_by"), tr_mark!("cmd.compare_ignore_hour"), true),
-    sub(Cmd::CompareSubfolders, View, 2, tr_mark!("cmd.compare_by"), tr_mark!("cmd.compare_subfolders"), true),
-    sub(Cmd::CompareNavigateTogether, View, 2, tr_mark!("cmd.compare_by"), tr_mark!("cmd.compare_navigate_together"), true),
+    // Comparing on / off, then how (the context menu shows parts 1 and 2 as "Compare options").
+    sub(Cmd::CompareLists, View, 2, tr_mark!("cmd.compare"), tr_mark!("cmd.compare_two_lists"), true),
+    part(sub(Cmd::CompareMode(CompareMode::Fast), View, 2, tr_mark!("cmd.compare"), tr_mark!("cmd.compare_time_size"), true), 1),
+    part(sub(Cmd::CompareMode(CompareMode::Content), View, 2, tr_mark!("cmd.compare"), tr_mark!("cmd.compare_content"), true), 1),
+    part(sub(Cmd::CompareMode(CompareMode::Size), View, 2, tr_mark!("cmd.compare"), tr_mark!("cmd.compare_size"), true), 1),
+    part(sub(Cmd::CompareIgnoreHour, View, 2, tr_mark!("cmd.compare"), tr_mark!("cmd.compare_ignore_hour"), true), 2),
+    part(sub(Cmd::CompareSubfolders, View, 2, tr_mark!("cmd.compare"), tr_mark!("cmd.compare_subfolders"), true), 2),
+    part(sub(Cmd::CompareNavigateTogether, View, 2, tr_mark!("cmd.compare"), tr_mark!("cmd.compare_navigate_together"), true), 2),
     c(Cmd::Zoom(true), View, 3, tr_mark!("cmd.zoom_in"), ctrl(Key::Plus), true),
     c(Cmd::Zoom(false), View, 3, tr_mark!("cmd.zoom_out"), ctrl(Key::Minus), true),
     c(Cmd::TimelineVertical, View, 3, tr_mark!("cmd.timeline_vertical"), None, true),

@@ -68,6 +68,6 @@ impl Root {
                 .checked(!hidden)
             })
             .collect();
-        MenuEntry::Submenu { label: t("sidebar.sections").into(), entries: sections }
+        MenuEntry::submenu(t("sidebar.sections"), sections)
     }
 }

@@ -403,6 +403,9 @@ msgstr ""
 msgid "cmd.commands"
 msgstr ""
 
+msgid "cmd.compare"
+msgstr ""
+
 msgid "cmd.compare_by"
 msgstr ""
 
@@ -472,6 +475,9 @@ msgstr ""
 msgid "cmd.dark"
 msgstr ""
 
+msgid "cmd.data_views"
+msgstr ""
+
 msgid "cmd.del"
 msgstr ""
 
@@ -503,6 +509,9 @@ msgid "cmd.enter"
 msgstr ""
 
 msgid "cmd.enter_address"
+msgstr ""
+
+msgid "cmd.explore_views"
 msgstr ""
 
 msgid "cmd.extract_here"
@@ -716,6 +725,9 @@ msgid "cmd.page_down"
 msgstr ""
 
 msgid "cmd.page_up"
+msgstr ""
+
+msgid "cmd.panes"
 msgstr ""
 
 msgid "cmd.parent_folder"

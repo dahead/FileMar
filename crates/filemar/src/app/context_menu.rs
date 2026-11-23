@@ -5,7 +5,7 @@
 //! "Show more options" and Shift+right click open it.
 
 use super::Root;
-use crate::commands::{COMMANDS, Cmd, Command};
+use crate::commands::{COMMANDS, Cmd, Command, fold};
 use crate::list::FileList;
 use crate::shared::Shared;
 use crate::widgets::menu::MenuEntry;
@@ -73,11 +73,20 @@ impl MenuBuilder<'_> {
     }
 
     fn submenu_of(&mut self, group: u8, label: &'static str, filter: impl Fn(&Command) -> bool) {
-        let entries: Vec<MenuEntry> =
-            COMMANDS.iter().filter(|c| c.shown() && filter(c)).map(|c| self.command_entry(c)).collect();
-        if !entries.is_empty() {
-            self.push(group, MenuEntry::Submenu { label: t(label).into(), entries });
+        let cmds: Vec<&Command> = COMMANDS.iter().filter(|c| c.shown() && filter(c)).collect();
+        if !cmds.is_empty() {
+            let entry = fold::submenu(label, &cmds, |c| self.command_entry(c));
+            self.push(group, entry);
         }
+    }
+
+    /// "View ▸": the views as in the menu bar, the data views and the views to explore a folder in submenus of their
+    /// own.
+    fn view_submenu(&mut self, group: u8) {
+        let cmds: Vec<Option<&Command>> =
+            COMMANDS.iter().filter(|c| c.shown() && matches!(c.id, Cmd::View(_))).map(Some).collect();
+        let entries = fold::fold(&cmds, |c| self.command_entry(c));
+        self.push(group, MenuEntry::submenu(t("common.view"), entries));
     }
 
     /// "Custom commands ▸": the custom commands meant for the context menu that apply to the selection (or the
@@ -97,7 +106,7 @@ impl MenuBuilder<'_> {
             })
             .collect();
         if !entries.is_empty() {
-            self.push(group, MenuEntry::Submenu { label: t("common.custom_commands").into(), entries });
+            self.push(group, MenuEntry::submenu(t("common.custom_commands"), entries));
         }
     }
 }
@@ -358,7 +367,7 @@ impl MenuBuilder<'_> {
     /// clipboard, organize, comparing with the other list, marks, custom commands, properties.
     fn background_menu(&mut self, open_with: Option<MenuEntry>) {
         let in_trash = self.root.active_list().is_some_and(|l| l.read(self.cx).in_trash());
-        self.submenu_of(0, tr_mark!("common.view"), |c| matches!(c.id, Cmd::View(_)));
+        self.view_submenu(0);
         self.submenu(0, tr_mark!("common.sort_by"));
         self.submenu(0, tr_mark!("common.group_by"));
         // The calendar's date (left out in the other views: nothing in it can run).
@@ -399,7 +408,8 @@ impl MenuBuilder<'_> {
         // Comparing with the other list: on / off, then what it offers (left out while not comparing).
         self.entry(4, Cmd::CompareLists);
         self.entry(4, Cmd::SelectDifferences);
-        self.submenu(4, tr_mark!("cmd.compare_by"));
+        let options = |c: &Command| c.submenu == Some(tr_mark!("cmd.compare")) && c.part > 0;
+        self.submenu_of(4, tr_mark!("cmd.compare_by"), options);
         self.entry(5, Cmd::ToggleFavorite);
         self.custom_submenu(6);
         self.entry(7, Cmd::Properties);

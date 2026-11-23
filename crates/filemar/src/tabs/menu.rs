@@ -308,7 +308,7 @@ pub fn tab_menu(tabs: &Tabs, i: usize, others: &OtherWindows, send: &Send) -> Ve
         })
         .collect();
     if !others_groups.is_empty() {
-        entries.push(MenuEntry::Submenu { label: t("tabs.add_tab_group").into(), entries: others_groups });
+        entries.push(MenuEntry::submenu(t("tabs.add_tab_group"), others_groups));
     }
     if let Some(group) = own {
         entries.push(item(send, tr_mark!("common.rename_group"), None, true, TabCmd::StartRename(group)));
@@ -320,7 +320,7 @@ pub fn tab_menu(tabs: &Tabs, i: usize, others: &OtherWindows, send: &Send) -> Ve
     } else {
         let mut sub = vec![item(send, tr_mark!("common.new_window"), None, n > 1, TabCmd::MoveToNewWindow(id))];
         other_windows(&mut sub, others, send, move |w| TabCmd::MoveToWindow(id, w));
-        entries.push(MenuEntry::Submenu { label: t("tabs.move_tab_window").into(), entries: sub });
+        entries.push(MenuEntry::submenu(t("tabs.move_tab_window"), sub));
     }
     entries.extend([
         MenuEntry::Separator,
@@ -356,7 +356,7 @@ fn split_entries(entries: &mut Vec<MenuEntry>, tabs: &Tabs, i: usize, send: &Sen
         })
         .collect();
     if !others.is_empty() {
-        entries.push(MenuEntry::Submenu { label: t("tabs.split_with_tab").into(), entries: others });
+        entries.push(MenuEntry::submenu(t("tabs.split_with_tab"), others));
     }
 }
 
@@ -401,7 +401,7 @@ pub fn group_menu(tabs: &Tabs, id: &str, others: &OtherWindows, send: &Send) -> 
     let (start, end) = (span.start, span.end);
     vec![
         item(send, tr_mark!("common.rename_group"), None, true, TabCmd::StartRename(gid())),
-        MenuEntry::Submenu { label: t("tabs.color").into(), entries: colors },
+        MenuEntry::submenu(t("tabs.color"), colors),
         item(send, collapse, None, true, TabCmd::ToggleGroup(gid())),
         MenuEntry::Separator,
         item(
@@ -414,7 +414,7 @@ pub fn group_menu(tabs: &Tabs, id: &str, others: &OtherWindows, send: &Send) -> 
         item(send, tr_mark!("tabs.move_group_right"), None, end < tabs.tabs.len(), TabCmd::MoveGroup(gid(), true)),
         MenuEntry::Separator,
         item(send, tr_mark!("tabs.new_tab_group"), None, true, TabCmd::NewTabInGroup(gid())),
-        MenuEntry::Submenu { label: t("tabs.move_group_window").into(), entries: move_to },
+        MenuEntry::submenu(t("tabs.move_group_window"), move_to),
         MenuEntry::Separator,
         item(send, tr_mark!("common.ungroup"), None, true, TabCmd::Ungroup(gid())),
         item(send, tr_mark!("common.close_group"), None, true, TabCmd::CloseGroup(gid())),
@@ -433,7 +433,7 @@ fn folder_color_menu(id: TabId, send: &Send) -> MenuEntry {
         .collect();
     entries.push(MenuEntry::Separator);
     entries.push(item(send, tr_mark!("common.no_color"), None, true, TabCmd::FolderColor(id, None)));
-    MenuEntry::Submenu { label: t("common.folder_color").into(), entries }
+    MenuEntry::submenu(t("common.folder_color"), entries)
 }
 
 /// "Tabs ▸" of a folder's context menu: `entries` (the menu's own "Open in new tab", "Open in new tab group"), then
@@ -454,9 +454,9 @@ pub fn folder_tabs_menu(
         })
         .collect();
     if !groups.is_empty() {
-        entries.push(MenuEntry::Submenu { label: t("tabs.open_tab_group").into(), entries: groups });
+        entries.push(MenuEntry::submenu(t("tabs.open_tab_group"), groups));
     }
-    MenuEntry::Submenu { label: t("common.tabs").into(), entries }
+    MenuEntry::submenu(t("common.tabs"), entries)
 }
 
 /// "Work", or "Unnamed group" for a group without a name.

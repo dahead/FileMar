@@ -18,7 +18,10 @@ impl Render for PopupMenu {
         let theme = cx.try_global::<crate::shared::Shared>().map(|s| s.settings.theme).unwrap_or_default();
         let p = crate::theme::palette(theme, window);
         // Check mark and dot columns are reserved for every row once one row uses them, so all labels start flush.
-        let checks = self.entries.iter().any(|e| matches!(e, MenuEntry::Item { checked: Some(_), .. }));
+        let checks = self
+            .entries
+            .iter()
+            .any(|e| matches!(e, MenuEntry::Item { checked: Some(_), .. } | MenuEntry::Submenu { checked: true, .. }));
         let dots = self.entries.iter().any(|e| matches!(e, MenuEntry::Item { dot: Some(_), .. }));
         let limit = window.viewport_size().height - px(2.0 * WINDOW_MARGIN);
         let mut list = div()
@@ -155,9 +158,9 @@ impl PopupMenu {
                     })
                     .into_any_element()
             }
-            MenuEntry::Submenu { label, .. } => {
+            MenuEntry::Submenu { label, checked, .. } => {
                 let sub = self.sub.as_ref().filter(|(s, _)| *s == i).map(|(_, menu)| menu.clone());
-                row(label.clone(), Some("›".into()), None, true, None, (false, false, false, false))
+                row(label.clone(), Some("›".into()), Some(*checked), true, None, (false, false, false, false))
                     .relative()
                     .on_hover(cx.listener(move |this, over: &bool, window, cx| {
                         if *over {
