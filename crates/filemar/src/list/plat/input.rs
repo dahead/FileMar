@@ -36,8 +36,8 @@ impl FileList {
         let slack = 3.0;
         self.plat.level.objects.iter().position(|o| {
             let (x, y) = (o.x * T, o.y * T);
-            let s = tp::OBJECT_SCALE;
-            let (half, h) = (8.0 * s, 16.0 * s);
+            let h = super::render::pic_height(self.plat_pic(o.item));
+            let half = h / 2.0;
             Rect::from_min_max(v2(x - half - slack, y - h - slack), v2(x + half + slack, y + slack)).contains(q)
         })
     }

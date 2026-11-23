@@ -21,10 +21,14 @@ pub const UNDERGROUND: usize = 4;
 /// Files changed within this many seconds sparkle; files untouched for longer than the second look weathered.
 pub const RECENT_SECS: i64 = 24 * 3600;
 pub const OLD_SECS: i64 = 2 * 365 * 24 * 3600;
-/// File objects: how many times their 16-pixel sprites are drawn (the same for every file: the pedestal shows the
-/// size), and how far behind a stack's front file its other files show (pixels).
-pub const OBJECT_SCALE: f32 = 1.5;
+/// How many times the cleanup mode's 16-pixel critters are drawn (the files' own sprites are 32 pixels, the same
+/// for every file: the pedestal shows the size), and how far behind a stack's front file its other files show
+/// (pixels).
+pub const CRITTER_SCALE: f32 = 1.5;
 pub const STACK_OFFSET: f32 = 3.0;
+/// Paintings: the thumbnail size asked of the icon cache (pixels), and how many arriving ones are shrunk per frame.
+pub const THUMB_PX: u32 = 64;
+pub const THUMBS_PER_FRAME: usize = 6;
 /// A fanned-out stack gathers again once the character is this many slots away from its files.
 pub const GATHER_SLOTS: f32 = 1.0;
 /// Click-to-move: how close to its goal the character stops (tiles), how far ahead of its edge it looks for higher

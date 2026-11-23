@@ -1,0 +1,98 @@
+//! The paintings' pictures: the thumbnails of image files from the shared icon cache, shrunk to the painting's
+//! canvas in the level's own pixels. A lookup never blocks: a missing thumbnail is requested from the cache's
+//! workers and the list is woken when it comes; until then the canvas shows its placeholder. Only a few arriving
+//! thumbnails are shrunk per frame (the rest in the next ones), so a folder full of photos streams in without a
+//! slow frame.
+
+use super::super::FileList;
+use super::render::{ObjDraw, Pic};
+use super::sprites::CANVAS;
+use crate::icons::{Icon, Icons};
+use crate::shared::Shared;
+use crate::theme::plat as tp;
+use gpui::{BorrowAppContext, Context};
+
+/// The image class's art index (`fps::art::class_index`).
+const IMAGE: u8 = 2;
+
+impl FileList {
+    /// Looks up the thumbnails of the paintings in `draws` that have none yet; returns whether some wait to be
+    /// shrunk in a later frame.
+    pub(super) fn plat_thumbnails(&mut self, draws: &[ObjDraw], cx: &mut Context<Self>) -> bool {
+        if self.plat.thumbs_for != Some(self.load_generation) {
+            self.plat.thumbs.clear();
+            self.plat.thumbs_for = Some(self.load_generation);
+        }
+        let wanted = draws.iter().any(|d| d.pic == Pic::File(IMAGE) && !self.plat.thumbs.contains_key(&d.item));
+        if !wanted || !Shared::get(cx).settings.show_thumbnails || !self.has_local_items() || self.search.is_some() {
+            return false;
+        }
+        Icons::ensure(cx);
+        let this = cx.entity().downgrade();
+        let mut more = false;
+        cx.update_global::<Icons, _>(|icons, _| {
+            if self.icon_generation.1 != self.load_generation {
+                self.icon_generation = (icons.new_folder(self.icon_generation.0), self.load_generation);
+            }
+            let mut budget = tp::THUMBS_PER_FRAME;
+            for d in draws.iter().filter(|d| d.pic == Pic::File(IMAGE)) {
+                if self.plat.thumbs.contains_key(&d.item) {
+                    continue;
+                }
+                if budget == 0 {
+                    more = true;
+                    break;
+                }
+                let i = d.item as usize;
+                let it = self.listing.item(i);
+                let name = self.listing.os_name(i);
+                let stamp = (it.modified, it.size);
+                if let Some(icon) = icons.thumbnail(&self.folder, name, stamp, tp::THUMB_PX, self.icon_generation.0) {
+                    self.plat.thumbs.insert(d.item, shrink(&icon));
+                    budget -= 1;
+                }
+            }
+            if icons.take_missed() {
+                icons.wait(this);
+            }
+        });
+        more
+    }
+}
+
+/// `icon` cut to the canvas's proportions around its middle and shrunk to its pixels (each the mean of the pixels
+/// it covers).
+fn shrink(icon: &Icon) -> Vec<u32> {
+    let (cw, ch) = (CANVAS.2, CANVAS.3);
+    let mut out = vec![0xFF808080; cw * ch];
+    let Some(bytes) = icon.image.as_bytes(0) else { return out };
+    let (w, h) = (icon.width as usize, icon.height as usize);
+    if w == 0 || h == 0 || bytes.len() < w * h * 4 {
+        return out;
+    }
+    let k = (w as f32 / cw as f32).min(h as f32 / ch as f32);
+    let (ox, oy) = ((w as f32 - cw as f32 * k) / 2.0, (h as f32 - ch as f32 * k) / 2.0);
+    for y in 0..ch {
+        for x in 0..cw {
+            let (x0, y0) = ((ox + x as f32 * k) as usize, (oy + y as f32 * k) as usize);
+            let x1 = ((ox + (x + 1) as f32 * k) as usize).clamp(x0 + 1, w);
+            let y1 = ((oy + (y + 1) as f32 * k) as usize).clamp(y0 + 1, h);
+            let (mut sum, mut n) = ([0u32; 3], 0u32);
+            for sy in y0..y1 {
+                for sx in x0..x1 {
+                    // BGRA, as GPUI keeps images; see-through parts show the canvas behind them.
+                    let p = &bytes[(sy * w + sx) * 4..][..4];
+                    let a = u32::from(p[3]);
+                    let under = super::sprites::placeholder(x as i32, y as i32);
+                    for (c, (v, s)) in sum.iter_mut().zip([(p[2], 16), (p[1], 8), (p[0], 0)]) {
+                        *c += (u32::from(v) * a + ((under >> s) & 0xFF) * (255 - a)) / 255;
+                    }
+                    n += 1;
+                }
+            }
+            let n = n.max(1);
+            out[y * cw + x] = 0xFF00_0000 | (sum[0] / n) << 16 | (sum[1] / n) << 8 | (sum[2] / n);
+        }
+    }
+    out
+}

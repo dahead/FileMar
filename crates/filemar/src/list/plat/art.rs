@@ -1,9 +1,8 @@
 //! The world's art, all of it made here or in `pixels`: six folder themes (meadow, dusk, snow, desert, forest,
 //! night), each with a cave variant for deep folders, with their sky, background silhouettes, pedestal stone and
 //! the ground's surface and fill tiles drawn by small procedures; the arched doors of the way up to the parent and
-//! the way on; and the character's frames (the subfolders' houses are drawn in `houses`). The file objects are the
-//! first-person view's 16-pixel sprites of the file classes, so a kind of file looks the same in both. Built once
-//! per process; pixels are `0xAARRGGBB` (alpha 0: see-through).
+//! the way on; and the character's frames (the subfolders' houses are drawn in `houses`, the file objects in
+//! `sprites`). Built once per process; pixels are `0xAARRGGBB` (alpha 0: see-through).
 
 use super::super::fps::art::{ACCENT_KEY, Tex, mix, noise, scale};
 use super::pixels::{AIR, BLINK, BODY, CRITTER, PACK, PASS, STAND, STRIDE};

@@ -118,7 +118,8 @@ impl FileList {
             if !visible(o.x * T) || self.plat.at == Some(k) {
                 continue;
             }
-            let at = self.plat_to_screen(o.x * T, o.y * T - 16.0 * tp::OBJECT_SCALE - 3.0);
+            let top = super::render::pic_height(self.plat_pic(o.item));
+            let at = self.plat_to_screen(o.x * T, o.y * T - top - 3.0);
             let color = if o.hidden { dim } else { text };
             let r = plate(pt, at, &[(self.display_name(o.item as usize), Size::Small, color)], fill, true, slot);
             if o.count > 1 {

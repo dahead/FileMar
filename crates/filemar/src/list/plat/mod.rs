@@ -2,17 +2,21 @@
 //! side-scrolling level a small character runs and jumps through, drawn as pixel art in the style of the 8- and
 //! 16-bit consoles with every text crisp on top. The items stand in the list's own sort order, so folder, sort and
 //! selection are the same as in every other view and the window's commands work on them: files as the objects of
-//! their class (larger for larger files, sparkling when changed today, weathered when untouched for years), folders
-//! as narrow houses in a row behind the files (taller for more entries, lit windows when something in them changed
-//! this week, a portal door for links, bars over the door where access is denied), signposts where a sort group of
-//! the files starts, hidden items in secret alcoves. One target is highlighted at a time: the file the character
-//! stands at, else the house in front; E (Interact) always means the file, ↑ (Enter) always the house. The left end leads up to the parent folder, the right end on to the
+//! their kind (a painting showing an image's thumbnail, a television, a speaker, a chest, a scroll, a terminal, a
+//! crate) on pedestals as high as their size class, related files as stacks, sparkling when changed today,
+//! weathered when untouched for years; folders as narrow houses in a row behind the files (taller for more
+//! entries, lit windows when something in them changed this week, a portal door for links, bars over the door
+//! where access is denied); signposts where a sort group of the files starts; hidden items in secret alcoves. One
+//! target is highlighted at a time: the file the character stands at, else the house in front; E (Interact) always
+//! means the file, ↑ (Enter) always the house. The left end leads up to the parent folder, the right end on to the
 //! next part of a large folder or to the next folder beside this one. Nothing hurts: no pits, no enemies, no timer.
 //!
-//! [`paint`] draws a frame ([`render`] the level into a small image with [`art`] and [`pixels`], [`labels`] the
-//! names and the info bubble on top, [`hud`] the bars, [`houses`] the back row), [`input`] and [`keys`] turn mouse
-//! and keys into [`act`]ions and click-to-move ([`auto`]), [`backpack`] carries files and drops them into a house, [`panels`] are the warp, fast travel and backpack lists, [`map`] the world map and
-//! the overview, [`live`] the watcher's changes and what a worker finds out about the subfolders.
+//! [`paint`] draws a frame ([`render`] the level into a small image with [`ground`], [`houses`], [`sprites`] and
+//! [`art`], [`thumbs`] the paintings' pictures, [`labels`] and [`bubble`] the text on top, [`hud`] the bars),
+//! [`stacks`] builds the level, [`input`] and [`keys`] turn mouse and keys into [`act`]ions and click-to-move
+//! ([`auto`]), [`backpack`] carries files and drops them into a house, [`panels`] are the warp, fast travel and
+//! backpack lists, [`map`] the world map and the overview, [`live`] the watcher's changes and what a worker finds
+//! out about the subfolders.
 
 mod act;
 mod art;
@@ -31,7 +35,9 @@ mod paint;
 mod panels;
 mod pixels;
 mod render;
+mod sprites;
 mod stacks;
+mod thumbs;
 
 pub(in crate::list) use live::Found as PlatFound;
 
@@ -139,6 +145,9 @@ pub(super) struct Plat {
     stack_first: std::collections::HashMap<u32, u32>,
     stack_pos: std::collections::HashMap<u32, usize>,
     fanned: Option<u32>,
+    /// The paintings' pictures by item, and the load they are for.
+    thumbs: std::collections::HashMap<u32, Vec<u32>>,
+    thumbs_for: Option<u64>,
 }
 
 impl FileList {

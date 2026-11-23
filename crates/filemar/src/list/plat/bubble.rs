@@ -71,7 +71,7 @@ impl FileList {
             if let Some(h) = house {
                 behind = tf!("plat.house_behind", UP, self.display_name(h.item as usize));
             }
-            let top = 16.0 * tp::OBJECT_SCALE;
+            let top = super::render::pic_height(self.plat_pic(o.item));
             let name = self.display_name(o.item as usize).to_owned();
             let mut detail = self.plat_detail(o.item);
             if o.count > 1 {

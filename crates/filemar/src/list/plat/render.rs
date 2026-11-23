@@ -38,6 +38,14 @@ impl Canvas {
     }
 }
 
+/// How tall an object with picture `pic` is drawn (level pixels).
+pub(super) fn pic_height(pic: Pic) -> f32 {
+    match pic {
+        Pic::Critter(_) => 16.0 * crate::theme::plat::CRITTER_SCALE,
+        _ => super::sprites::SIZE as f32,
+    }
+}
+
 /// What an item shows: a file object, or a house's door.
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum Pic {
@@ -64,11 +72,11 @@ pub(super) const STACK: u8 = 32;
 /// An object as drawn this frame (image pixels relative to the level, not to the camera).
 #[derive(Clone, Copy)]
 pub(super) struct ObjDraw {
+    pub item: u32,
     pub pic: Pic,
     /// The middle and the floor.
     pub x: f32,
     pub y: f32,
-    pub scale: f32,
     pub look: u8,
     pub alpha: f32,
     /// A number that stays with the item (where its sparkles are).
@@ -97,6 +105,8 @@ pub(super) struct Scene<'a> {
     pub houses: &'a [super::houses::HouseDraw],
     /// The slots of the fanned-out stack's files (tiles).
     pub fanned: Option<(f32, f32)>,
+    /// The paintings' pictures by item (`thumbs`).
+    pub thumbs: &'a std::collections::HashMap<u32, Vec<u32>>,
     /// The character: feet (level pixels), frame, facing (-1 left), carrying.
     pub player: (f32, f32),
     pub frame: usize,
@@ -264,6 +274,23 @@ fn blit(c: &mut Canvas, tex: &Tex, x: f32, y: f32, scale_by: f32, ink: Ink) {
     }
 }
 
+/// Pixels `px` (rows `w` wide) with their top left at `(x, y)`, `alpha` of the way over what is there.
+fn paste(c: &mut Canvas, px: &[u32], w: usize, (x, y): (i32, i32), alpha: f32) {
+    for (row, line) in px.chunks_exact(w).enumerate() {
+        let py = y + row as i32;
+        if py < 0 || py >= c.h as i32 {
+            continue;
+        }
+        for (col, &p) in line.iter().enumerate() {
+            let qx = x + col as i32;
+            if qx >= 0 && qx < c.w as i32 {
+                let i = py as usize * c.w + qx as usize;
+                c.px[i] = if alpha >= 1.0 { p } else { mix(c.px[i], p, alpha.max(0.0)) };
+            }
+        }
+    }
+}
+
 /// A wooden signpost standing on the ground at `x` (the text is drawn over it at the screen's resolution).
 fn post(c: &mut Canvas, x: f32, ground: f32) {
     let (x, g) = (x.round() as i32, ground.round() as i32);
@@ -275,8 +302,8 @@ fn post(c: &mut Canvas, x: f32, ground: f32) {
 fn object(c: &mut Canvas, o: &ObjDraw, (cx, cy): (f32, f32), s: &Scene) {
     let a = art::art();
     let (tex, scale_by) = match o.pic {
-        Pic::File(i) => (&super::super::fps::art::art().sprites[i as usize], o.scale),
-        Pic::Critter(_) => (&a.critter, o.scale),
+        Pic::File(i) => (&super::sprites::sprites()[i as usize], 1.0),
+        Pic::Critter(_) => (&a.critter, crate::theme::plat::CRITTER_SCALE),
         Pic::Door | Pic::Gate | Pic::Portal | Pic::Loop => return,
     };
     let (w, h) = (tex.w as f32 * scale_by, tex.h as f32 * scale_by);
@@ -304,6 +331,10 @@ fn object(c: &mut Canvas, o: &ObjDraw, (cx, cy): (f32, f32), s: &Scene) {
         }
     }
     blit(c, tex, x, y, scale_by, ink);
+    if let Some(thumb) = s.thumbs.get(&o.item).filter(|_| matches!(o.pic, Pic::File(_))) {
+        let (l, t, w, _) = super::sprites::CANVAS;
+        paste(c, thumb, w, ((x + l as f32).round() as i32, (y + t as f32).round() as i32), ink.alpha);
+    }
     if o.look & RECENT != 0 {
         for k in 0..3u32 {
             let seed = o.seed.wrapping_add(k * 7919);
