@@ -99,19 +99,22 @@ impl FileList {
         }
     }
 
-    /// Shows `tree`: the picked nodes and the keyboard focus are found again in it by their paths (a new scan of
-    /// the same root), the focus is the tab's folder, shown whole.
+    /// Shows `tree`: the picked nodes, the keyboard focus and the folder of the sunburst's side list are found again
+    /// in it by their paths (a new scan of the same root), the focus is the tab's folder, shown whole.
     fn space_swap_tree(&mut self, tree: Arc<UsageTree>) {
         let old = self.space.tree.take();
         let path = |n: u32| old.as_deref().filter(|t| (n as usize) < t.nodes.len()).map(|t| t.path(n));
         let picked: Vec<_> = self.space.picked.iter().filter_map(|&n| path(n)).collect();
         let cursor = self.space.cursor.and_then(path);
+        let listed = path(self.space.listed);
         let sp = &mut self.space;
         let find = |p: &std::path::Path| filemar_core::space::node_of(&tree, p);
         sp.picked = picked.iter().filter_map(|p| find(p)).collect();
         sp.cursor = cursor.as_deref().and_then(find);
         sp.spans = filemar_core::space::Spans::new(&tree);
         sp.focus = filemar_core::space::node_of(&tree, &self.folder).unwrap_or(0);
+        let below = |n: &u32| filemar_core::space::is_below(&tree, *n, sp.focus);
+        sp.listed = listed.as_deref().and_then(find).filter(below).unwrap_or(sp.focus);
         sp.window = filemar_core::space::icicle::window_of(&sp.spans, sp.focus);
         (sp.glide.active, sp.hovered, sp.tip, sp.colors_key, sp.items_key) = (false, None, None, None, None);
         sp.hits.clear();

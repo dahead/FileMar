@@ -840,6 +840,9 @@ msgstr "Split view"
 msgid "cmd.status_bar"
 msgstr "Status bar"
 
+msgid "cmd.sunburst"
+msgstr "Sunburst"
+
 msgid "cmd.sync_now"
 msgstr "Sync now"
 

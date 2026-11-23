@@ -32,6 +32,8 @@ pub enum ViewMode {
     Icicle,
     /// The sizes below the folder as nested rectangles (core `space::treemap`).
     Treemap,
+    /// The sizes below the folder as rings around it, one per level (core `space::icicle` bent into a circle).
+    Sunburst,
 }
 
 /// A column of the details view.
@@ -453,7 +455,8 @@ impl Settings {
             | ViewMode::Fps
             | ViewMode::Platformer
             | ViewMode::Icicle
-            | ViewMode::Treemap => 0,
+            | ViewMode::Treemap
+            | ViewMode::Sunburst => 0,
         }
     }
 
@@ -473,7 +476,8 @@ impl Settings {
             | ViewMode::Fps
             | ViewMode::Platformer
             | ViewMode::Icicle
-            | ViewMode::Treemap => {}
+            | ViewMode::Treemap
+            | ViewMode::Sunburst => {}
         }
     }
 

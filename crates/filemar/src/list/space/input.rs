@@ -2,7 +2,8 @@
 //! drags the selection; a click on the free ground lets the selection go. A double click on a folder browses there
 //! (the chart glides into it), on the top row goes up, on a file opens it; a middle click opens a folder in a new
 //! tab, a right click opens the context menu of the bar (selected first) or of the shown folder. Ctrl+wheel zooms
-//! along the rows around the pointer, the wheel pans the zoomed rows. The arrows walk the bars: ←/→ the neighbors in
+//! along the icicle's rows around the pointer, the wheel pans the zoomed rows; over the sunburst's side list the
+//! wheel scrolls it, and a click on an arc shows that folder there. The arrows walk the bars: ←/→ the neighbors in
 //! a row, ↑ the folder above (not above the top row), ↓ the largest child; Shift adds to the selection.
 
 use super::super::geom::V2;
@@ -10,6 +11,7 @@ use super::super::{FileList, ListEvent};
 use super::NONE;
 use crate::theme::space as ts;
 use filemar_core::disk_usage::NodeKind;
+use filemar_core::settings::ViewMode;
 use gpui::{
     Context, DispatchPhase, Hitbox, Keystroke, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ScrollDelta,
     ScrollWheelEvent, WeakEntity, Window,
@@ -39,7 +41,12 @@ impl FileList {
         self.space_sync_items();
         let mods = e.modifiers;
         let command = mods.control || mods.platform;
-        let node = self.space.hit(p).map(|h| h.node).filter(|&n| self.space_selectable(n));
+        let hit = self.space.hit(p);
+        let node = hit.map(|h| h.node).filter(|&n| self.space_selectable(n));
+        // A click on an arc of the sunburst shows that folder (or the clicked file's) in the side list.
+        if let Some(h) = hit.filter(|h| h.arc.is_some() && e.button == MouseButton::Left) {
+            self.sun_list_follow(h.node, h.parent);
+        }
         match (e.button, node) {
             (MouseButton::Left, Some(n)) if e.click_count == 2 && !command && !mods.shift => {
                 self.space_open(n, cx);
@@ -114,10 +121,22 @@ impl FileList {
     }
 
     fn space_wheel(&mut self, e: &ScrollWheelEvent, cx: &mut Context<Self>) {
-        if self.mode != filemar_core::settings::ViewMode::Icicle {
+        let p = V2::from_point(e.position);
+        if self.mode == ViewMode::Sunburst {
+            // The user's lines per wheel notch, as rows of the side list.
+            let rows = crate::shared::Shared::get(cx).settings.scroll_lines as f32;
+            let dy = match e.delta {
+                ScrollDelta::Lines(d) => d.y / LINES_PER_NOTCH * rows * ts::LIST_ROW,
+                ScrollDelta::Pixels(d) => f32::from(d.y),
+            };
+            if self.sun_list_wheel(p, dy) {
+                cx.notify();
+            }
             return;
         }
-        let p = V2::from_point(e.position);
+        if self.mode != ViewMode::Icicle {
+            return;
+        }
         if e.modifiers.control || e.modifiers.platform {
             let notches = match e.delta {
                 ScrollDelta::Lines(d) => d.y / LINES_PER_NOTCH,
@@ -175,6 +194,9 @@ impl FileList {
         };
         if let Some(n) = next {
             self.space_select(n, false, mods.shift);
+            if self.mode == ViewMode::Sunburst {
+                self.sun_list_follow(n, tree.nodes[n as usize].parent);
+            }
             self.space_reveal(n);
             self.keyboard_focus = true;
             cx.notify();

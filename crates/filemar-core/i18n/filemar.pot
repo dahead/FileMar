@@ -840,6 +840,9 @@ msgstr ""
 msgid "cmd.status_bar"
 msgstr ""
 
+msgid "cmd.sunburst"
+msgstr ""
+
 msgid "cmd.sync_now"
 msgstr ""
 

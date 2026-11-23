@@ -119,7 +119,7 @@ impl FileList {
             let rect = Rect::from_min_size(origin + v2(x * scale.x, y * scale.y), v2(w * scale.x, h * scale.y));
             if rect.intersects(area) && rect.width() >= 0.5 && rect.height() >= 0.5 {
                 let parent = tree.nodes[c.node as usize].parent;
-                sp.hits.push(Hit { rect, node: c.node, parent, level: c.depth, opened: c.opened });
+                sp.hits.push(Hit { rect, node: c.node, parent, level: c.depth, opened: c.opened, arc: None });
             }
         }
         sp.zoom.is_some()

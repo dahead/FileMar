@@ -1,15 +1,18 @@
-//! The space views of the list (icicle and treemap; core `space`): the sizes below the tab's folder from one scan of the
+//! The space views of the list (icicle, treemap and sunburst; core `space`): the sizes below the tab's folder from one scan of the
 //! Disk usage kind ([`scan`]). The tab's folder becomes the view's root when it comes in; browsing to a folder below
 //! the root keeps it and moves the focus (the folder the chart shows whole) there with a glide, browsing anywhere
 //! else makes that folder the new root and scans it. Server folders, search results and virtual folders show a flat
 //! chart of the list's items. [`pick`] maps nodes to the list's items and keeps the picked deeper ones, [`paint`]
-//! paints a frame with [`icicle`]'s rows or [`treemap`]'s rectangles, [`input`] handles mouse and keyboard.
+//! paints a frame with [`icicle`]'s rows, [`treemap`]'s rectangles or [`sunburst`]'s rings and its side list
+//! ([`sun_list`]), [`input`] handles mouse and keyboard.
 
 mod icicle;
 mod input;
 mod paint;
 mod pick;
 mod scan;
+mod sun_list;
+mod sunburst;
 mod treemap;
 
 use super::FileList;
@@ -29,12 +32,16 @@ pub(super) use scan::SpaceMsg;
 /// children).
 #[derive(Clone, Copy)]
 struct Hit {
+    /// The node's rectangle, or (sunburst) the bounding box of its arc.
     rect: Rect,
     node: u32,
     parent: u32,
     /// Levels below the focus, and (treemap) whether its children are laid out inside it.
     level: u16,
     opened: bool,
+    /// The sunburst's arc of the node around [`Space::center`]: radii from the center and angles (radians clockwise
+    /// from 12 o'clock); the pointer is on the node where it lies inside the arc.
+    arc: Option<sunburst::Sector>,
 }
 
 /// The glide from one focus to another: where the window and the top row were when it started, and when.
@@ -91,6 +98,13 @@ pub(super) struct Space {
     cells: Vec<filemar_core::space::treemap::Cell>,
     cells_key: Option<(u64, u32, u32, u32)>,
     zoom: Option<treemap::Zoom>,
+    /// The sunburst's center, the reused points of one arc, and its side list (the folder it lists, how far it is
+    /// scrolled, where it is).
+    center: super::geom::V2,
+    ring: Vec<super::geom::V2>,
+    listed: u32,
+    list_scroll: f32,
+    list_area: Rect,
 }
 
 impl Space {
@@ -128,6 +142,7 @@ impl Space {
         };
         self.zoom = treemap::Zoom::begin(&tree, &self.hits, self.focus, node, now, duration);
         self.focus = node;
+        (self.listed, self.list_scroll) = (node, 0.0);
         self.window = space::icicle::window_of(&self.spans, node);
     }
 
@@ -174,20 +189,24 @@ impl Space {
         self.clamp_window(a - d, b - d);
     }
 
-    /// The node of the bar under screen point `p`.
+    /// The node of the bar, tile, arc or side list row under screen point `p`.
     fn hit(&self, p: super::geom::V2) -> Option<Hit> {
-        self.hits.iter().rev().find(|h| h.rect.contains(p)).copied()
+        let polar = sunburst::polar(self.center, p);
+        let on = |h: &&Hit| h.rect.contains(p) && h.arc.is_none_or(|a| a.contains(polar));
+        self.hits.iter().rev().find(on).copied()
     }
 
-    /// The bar of `node` drawn in the last frame.
+    /// The bar of `node` drawn in the last frame (in the sunburst its side list row where it has one, else the
+    /// bounding box of its arc).
     fn rect_of(&self, node: u32) -> Option<Rect> {
-        self.hits.iter().find(|h| h.node == node).map(|h| h.rect)
+        let row = self.hits.iter().find(|h| h.node == node && h.arc.is_none());
+        row.or_else(|| self.hits.iter().find(|h| h.node == node)).map(|h| h.rect)
     }
 }
 
 impl FileList {
     pub(super) fn is_space(&self) -> bool {
-        matches!(self.mode, ViewMode::Icicle | ViewMode::Treemap)
+        matches!(self.mode, ViewMode::Icicle | ViewMode::Treemap | ViewMode::Sunburst)
     }
 
     /// The tooltip to show: the hovered bar on screen and its node.
@@ -207,8 +226,12 @@ impl FileList {
         }
     }
 
-    /// One zoom step along the rows around the middle (Ctrl+Plus, Ctrl+Minus).
+    /// One zoom step along the icicle's rows around the middle (Ctrl+Plus, Ctrl+Minus; the other space views do not
+    /// zoom).
     pub(super) fn space_zoom(&mut self, larger: bool, cx: &mut gpui::Context<Self>) {
+        if self.mode != ViewMode::Icicle {
+            return;
+        }
         let factor = if larger { ts::ZOOM_STEP } else { 1.0 / ts::ZOOM_STEP };
         let x = self.space.area.center().x;
         self.space.zoom_at(factor, x);
@@ -239,6 +262,7 @@ impl FileList {
             sp.tree = None;
             sp.picked.clear();
             (sp.cursor, sp.hovered, sp.focus, sp.glide.active, sp.stale) = (None, None, 0, false, false);
+            (sp.listed, sp.list_scroll) = (0, 0.0);
             self.space_scan(local);
         } else if !self.space.scan.fits(local, self.load_generation, self.space.refreshes)
             || (self.space.stale && !self.space.scan.running() && local)

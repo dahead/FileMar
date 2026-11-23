@@ -141,28 +141,29 @@ Windows cross check, then committed and pushed on its own.
 
 ## Status (2026-11-23)
 
-Steps 1 (icicle) and 2 (treemap) are done: core `space` (`Spans`, `node_of`, `folder_colors`, `icicle`, `treemap`),
-the list's `list/space/` (shared scan, focus and glide in `mod.rs`, `pick.rs`, `input.rs`, `paint.rs` dispatching to
-`icicle.rs` and `treemap.rs`) and `theme/space.rs`. The treemap's nested layout is core's own; the Disk usage dialog
-keeps its layout for now.
+Steps 1 (icicle), 2 (treemap) and 3 (sunburst) are done: core `space` (`Spans`, `node_of`, `folder_colors`,
+`icicle`, `treemap`), the list's `list/space/` (shared scan, focus and glide in `mod.rs`, `pick.rs`, `input.rs`,
+`paint.rs` dispatching to `icicle.rs`, `treemap.rs` and `sunburst.rs` with its side list in `sun_list.rs`) and
+`theme/space.rs`. The treemap's nested layout is core's own; the Disk usage dialog keeps its layout for now.
 
-Notes for the sunburst (step 3), worked out but not built:
+How the sunburst was built:
 
 - Rings come from `space::icicle::layout` with `width = 2π` and `min` = 1° in radians: a bar's `x0..x1` is its angle
-  range (measured from 12 o'clock clockwise), its level its ring, the tail the gray rest arc. The icicle's glide
-  (window and top row) then also zooms the sunburst.
-- Ring position `q = depth(base) + level − top`; with the ring width `w` and the center disc's radius equal to `w`,
-  a ring spans `max(0, q·w) .. (q+1)·w`, so `q = 0` is the center disc and fractional `q` slides rings in a glide.
-  `w = r_max / (rings + 1)`, five rings.
-- Arcs are filled with `Painter::polygon` (outer arc, then inner arc back, about one point per 2°); hits get the arc
-  (`r0, r1, a0, a1`) beside a bounding rectangle, and `Space::hit` tests arcs in polar coordinates around the chart's
-  center. The tooltip rectangle is the hit under the pointer.
-- Names are horizontal at an arc's middle where they fit (horizontal room about `|len·cos a| + |w·sin a|`); the rest
-  only in the tooltip and the side list.
-- The side list right of the chart (fixed share of the width) lists the children of the folder whose arc was hovered
-  last (reset to the focus when the focus changes; hovering the list itself does not change it), with a color swatch,
-  name, size bar and size; its rows are hits too, so selection, context menu, drag and drop work on them.
-- Ctrl+wheel and the wheel do nothing in the sunburst and the treemap; only the icicle zooms along its rows.
+  range (clockwise from 12 o'clock), its level its ring, the tail the gray rest arc. The icicle's glide (window and
+  top row) also zooms the sunburst; the sunburst resets the window to the focus's span every frame, so it never zooms
+  along its rings (Ctrl+Plus/Minus only zoom the icicle now).
+- Ring position `q = depth(base) + level − top`, ring width `w = r_max / (rings + 1)`, a ring spans
+  `max(0, q·w) .. (q+1)·w`: `q = 0` is the center disc, fractional `q` slides rings in a glide.
+- Arcs are `Painter::polygon`s (one point per 2°); a `Hit` carries its arc (`sunburst::Sector`) beside its bounding
+  box, and `Space::hit` tests arcs in polar coordinates around `Space::center`. The tooltip goes over the hit under
+  the pointer (for every space view).
+- Names stand horizontally at an arc's middle where a line box fits the arc taken as a straight band (chord long, ring
+  thick) tilted by its angle; the center disc shows the focus's name and size.
+- The side list (30 % of the width, 220–380 px, left out below 260 px of chart) lists the children of the folder
+  **last clicked** in the chart (a file's own folder; arrow keys move it too), reset to the focus when the focus
+  changes. Not the hovered one as first planned: the pointer crosses other arcs on its way to the list. Its rows are
+  hits (head row level 0, children level 1), hovering a row lights its arc, and the wheel scrolls the list by the
+  user's lines per notch. The wheel does nothing over the chart.
 
 ## Implementation notes (from the first session)
 

@@ -840,6 +840,9 @@ msgstr "Geteilte Ansicht"
 msgid "cmd.status_bar"
 msgstr "Statusleiste"
 
+msgid "cmd.sunburst"
+msgstr "Ringdiagramm"
+
 msgid "cmd.sync_now"
 msgstr "Jetzt synchronisieren"
 

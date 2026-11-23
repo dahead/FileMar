@@ -47,9 +47,28 @@ pub const TWO_LINES: f32 = 36.0;
 /// The cushion of a treemap tile: how much lighter its top left and darker its bottom right are.
 pub const CUSHION_LIGHT: f32 = 0.22;
 pub const CUSHION_DARK: f32 = 0.14;
+/// The sunburst: rings around the center disc (which is as wide as one ring), the least angle of an arc (narrower
+/// ones are summed into a gray rest arc) and the angle one straight piece of an arc's edge spans (radians).
+pub const RINGS: u16 = 5;
+pub const ARC_MIN: f32 = std::f32::consts::TAU / 360.0;
+pub const ARC_STEP: f32 = std::f32::consts::TAU / 180.0;
+/// The sunburst's side list: its share of the view's width and its least and largest width, the least width left
+/// for the chart beside it (narrower views show no list), the gap between chart and list, a row's height, the color
+/// swatch's side and the size bar's height.
+pub const LIST_SHARE: f32 = 0.3;
+pub const LIST_MIN: f32 = 220.0;
+pub const LIST_MAX: f32 = 380.0;
+pub const CHART_MIN: f32 = 260.0;
+pub const LIST_GAP: f32 = 12.0;
+pub const LIST_ROW: f32 = 28.0;
+pub const SWATCH: f32 = 10.0;
+pub const SIZE_BAR: f32 = 3.0;
 
 pub struct SpaceColors {
     pub ground: Rgba,
+    /// The sunburst side list's dividers and its size bars' track.
+    pub divider: Rgba,
+    pub track: Rgba,
     pub folder: Rgba,
     pub smaller: Rgba,
     pub selected: Rgba,
@@ -65,6 +84,8 @@ impl SpaceColors {
         let folder_light = if p.dark { 0.5 } else { 0.62 };
         SpaceColors {
             ground: p.content,
+            divider: p.divider,
+            track: mix(p.content, p.text, 0.08),
             // Explorer's folder yellow, which no file class comes near.
             folder: Rgba::from(hsla(0.115, 0.72, folder_light, 1.0)),
             smaller: mix(p.content, p.text_tertiary, 0.45),

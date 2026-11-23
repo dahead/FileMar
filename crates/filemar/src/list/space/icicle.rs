@@ -10,10 +10,7 @@ use super::super::format::size_human;
 use super::super::geom::{Rect, v2};
 use super::super::text::{Painter, Size, faded};
 use super::{Hit, NONE};
-use crate::theme::mix;
 use crate::theme::space::{self as ts, SpaceColors};
-use filemar_core::disk_usage::NodeKind;
-use filemar_core::scape::class::FileClass;
 use filemar_core::space::icicle::{self, Frame};
 
 impl FileList {
@@ -37,7 +34,7 @@ impl FileList {
             }
             let (x0, x1) = (area.left() + b.x0, area.left() + b.x1 - ts::GAP);
             let rect = Rect::from_min_max(v2(x0, y), v2(x1.max(x0 + 1.0), y + ts::ROW - ts::GAP));
-            sp.hits.push(Hit { rect, node: b.node, parent: b.parent, level: b.level, opened: false });
+            sp.hits.push(Hit { rect, node: b.node, parent: b.parent, level: b.level, opened: false, arc: None });
         }
         gliding
     }
@@ -50,19 +47,7 @@ impl FileList {
         let mut size = String::new();
         for h in &hits {
             let node = (h.node != NONE).then(|| &tree.nodes[h.node as usize]);
-            let depth = self.space.depth(if h.node == NONE { h.parent } else { h.node });
-            let depth = depth.saturating_sub(self.space.depth(self.space.focus));
-            let mut fill = match node.map(|n| n.kind) {
-                Some(NodeKind::File) => {
-                    colors.file(filemar_core::space::class(&tree, h.node).unwrap_or(FileClass::Other))
-                }
-                Some(NodeKind::Folder) => colors.folder(depth, self.space_color(h.node)),
-                Some(NodeKind::SmallerFiles) | None => colors.smaller,
-            };
-            let selected = h.node != NONE && self.space_selected(h.node);
-            if selected {
-                fill = mix(fill, colors.selected, 0.6);
-            }
+            let (fill, selected) = self.space_fill(&tree, h.node, h.parent, colors);
             pt.rect(h.rect, ts::RADIUS, fill);
             let lit = hovered.is_some_and(|n| h.node != NONE && filemar_core::space::is_below(&tree, n, h.node));
             if lit {

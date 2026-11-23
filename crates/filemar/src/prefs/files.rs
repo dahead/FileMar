@@ -84,6 +84,7 @@ pub fn view(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, cx: &mut Context
         ViewMode::Platformer,
         ViewMode::Icicle,
         ViewMode::Treemap,
+        ViewMode::Sunburst,
     ]
     .map(|v| (v, Command::get(Cmd::View(v)).text()));
     r.choice(
