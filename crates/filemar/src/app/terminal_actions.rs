@@ -3,12 +3,18 @@
 
 use super::Root;
 use crate::commands::Cmd;
+use crate::commands::key::{Key, KeyboardShortcut, Modifiers};
+use crate::commands::keymap;
 use crate::shared::Shared;
 use crate::terminal::TermSession;
 use crate::terminal::area::{AreaAction, MenuKind};
 use crate::widgets::menu::MenuEntry;
 use filemar_core::i18n::t;
 use gpui::{BorrowAppContext as _, Context, Entity, Pixels, Point, Window};
+
+/// The terminal's own copy and paste keys (fixed, not commands), shown in its context menu in the UI language.
+const COPY_KEY: KeyboardShortcut = KeyboardShortcut::new(Modifiers::CTRL.plus(Modifiers::SHIFT), Key::C);
+const PASTE_KEY: KeyboardShortcut = KeyboardShortcut::new(Modifiers::CTRL, Key::V);
 
 impl Root {
     pub(super) fn focus_session(
@@ -308,13 +314,13 @@ impl Root {
                         t("common.copy"),
                         run(|r, i, _, cx| r.with_session(i, cx, |s, cx| s.copy(cx)), index),
                     )
-                    .shortcut(Some("Ctrl+Shift+C".into()))
+                    .shortcut(Some(keymap::label(COPY_KEY)))
                     .enabled(has_selection),
                     MenuEntry::item(
                         t("common.paste"),
                         run(|r, i, _, cx| r.with_session(i, cx, |s, cx| s.paste(cx)), index),
                     )
-                    .shortcut(Some("Ctrl+V".into())),
+                    .shortcut(Some(keymap::label(PASTE_KEY))),
                     MenuEntry::Separator,
                 ];
                 entries.extend(session_entries(index));
