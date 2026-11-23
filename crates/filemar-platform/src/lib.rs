@@ -97,6 +97,10 @@ pub trait Platform: Send + Sync {
     /// Fast native folder enumeration with full attributes.
     fn dir_reader(&self) -> Arc<dyn DirReader>;
     fn trash(&self) -> Arc<dyn Trash>;
+    /// How much the system trash takes from the volume of the local path `path`: `None` where nothing goes to the
+    /// trash there (a network or removable drive, a volume without a trash, or one set to delete at once), else the
+    /// most bytes it holds (`u64::MAX`: no limit known). Blocking: call it from a worker.
+    fn trash_room(&self, path: &Path) -> Option<u64>;
     /// What copying, moving and deleting need from the file system: file identity, a copy that keeps what the
     /// file system stores with a file, links as links (`filemar_core::file_ops::Files`).
     fn files(&self) -> Arc<dyn filemar_core::file_ops::Files>;

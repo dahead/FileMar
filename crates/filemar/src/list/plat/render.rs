@@ -81,6 +81,8 @@ pub(super) struct ObjDraw {
     pub alpha: f32,
     /// A number that stays with the item (where its sparkles are).
     pub seed: u32,
+    /// Seconds since its bell was rung (negative: it hangs still).
+    pub ring: f32,
 }
 
 /// What the right end holds.
@@ -311,6 +313,7 @@ fn object(c: &mut Canvas, o: &ObjDraw, (cx, cy): (f32, f32), s: &Scene) {
     if x + w < -8.0 || x > c.w as f32 + 8.0 {
         return;
     }
+    super::bells::paint(c, o, (cx, cy));
     let mut ink = Ink::new(s.accent);
     ink.alpha = o.alpha * if o.look & HIDDEN != 0 { 0.6 } else { 1.0 };
     if let Pic::Critter(color) = o.pic {
@@ -363,7 +366,7 @@ fn sparkle(c: &mut Canvas, x: f32, y: f32, phase: u32) {
     }
 }
 
-fn put(c: &mut Canvas, x: i32, y: i32, p: u32) {
+pub(super) fn put(c: &mut Canvas, x: i32, y: i32, p: u32) {
     if x >= 0 && y >= 0 && (x as usize) < c.w && (y as usize) < c.h {
         c.px[y as usize * c.w + x as usize] = p;
     }

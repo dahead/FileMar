@@ -71,7 +71,7 @@ impl FileList {
 
     /// Debug builds: reports what the reachability check finds wrong with the level just built.
     fn plat_check_level(&self) {
-        for problem in filemar_core::plat::reach::check(&self.plat.level, |_, _| {}) {
+        for problem in filemar_core::plat::reach::check(&self.plat.level) {
             eprintln!("platformer level of {}: {problem:?}", self.folder.display());
         }
     }

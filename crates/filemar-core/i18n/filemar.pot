@@ -717,6 +717,9 @@ msgstr ""
 msgid "cmd.plat_pick_up"
 msgstr ""
 
+msgid "cmd.plat_throw_away"
+msgstr ""
+
 msgid "cmd.plat_travel"
 msgstr ""
 
@@ -2924,6 +2927,9 @@ msgstr ""
 msgid "plat.key_backpack"
 msgstr ""
 
+msgid "plat.key_discard"
+msgstr ""
+
 msgid "plat.key_drop"
 msgstr ""
 
@@ -2993,6 +2999,9 @@ msgstr ""
 msgid "plat.no_matches"
 msgstr ""
 
+msgid "plat.no_trash_here"
+msgstr ""
+
 msgid "plat.nothing_here"
 msgstr ""
 
@@ -3000,6 +3009,9 @@ msgid "plat.nothing_to_pick_up"
 msgstr ""
 
 msgid "plat.nothing_to_tag"
+msgstr ""
+
+msgid "plat.nothing_to_throw_away"
 msgstr ""
 
 msgid "plat.on_to"
@@ -3063,10 +3075,32 @@ msgstr ""
 msgid "plat.tagged"
 msgstr ""
 
+msgid "plat.throw_away"
+msgstr ""
+
+msgid "plat.thrown_away"
+msgid_plural "plat.thrown_away"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "plat.too_large_for_trash"
+msgstr ""
+
 msgid "plat.top_level"
 msgstr ""
 
 msgid "plat.top_level_short"
+msgstr ""
+
+msgid "plat.trash_ask"
+msgid_plural "plat.trash_ask"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "plat.trash_ask_more"
+msgstr ""
+
+msgid "plat.trash_ask_text"
 msgstr ""
 
 msgid "plat.type_to_filter"

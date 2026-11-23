@@ -717,6 +717,9 @@ msgstr "Level overview"
 msgid "cmd.plat_pick_up"
 msgstr "Put into backpack"
 
+msgid "cmd.plat_throw_away"
+msgstr "Throw into the trash"
+
 msgid "cmd.plat_travel"
 msgstr "Fast travel…"
 
@@ -2886,7 +2889,7 @@ msgid "plat.fast_travel"
 msgstr "Fast travel"
 
 msgid "plat.file_hint"
-msgstr "{} open · {} tag · {} pick up"
+msgstr "{} open · jump straight up or {} tag · {} pick up"
 
 msgid "plat.free"
 msgstr "{} free"
@@ -2923,6 +2926,9 @@ msgstr "{} enter · {} drop the backpack in here (Shift: move) · {} tag"
 
 msgid "plat.key_backpack"
 msgstr "Backpack"
+
+msgid "plat.key_discard"
+msgstr "Throw into the trash"
 
 msgid "plat.key_drop"
 msgstr "Drop into the house in front"
@@ -2993,6 +2999,9 @@ msgstr "No house here to enter"
 msgid "plat.no_matches"
 msgstr "No matches"
 
+msgid "plat.no_trash_here"
+msgstr "There is no trash here, so nothing is thrown away: delete these in the classic view"
+
 msgid "plat.nothing_here"
 msgstr "Nothing here to open"
 
@@ -3001,6 +3010,9 @@ msgstr "Nothing here to pick up"
 
 msgid "plat.nothing_to_tag"
 msgstr "Nothing here to tag"
+
+msgid "plat.nothing_to_throw_away"
+msgstr "Nothing to throw away"
 
 msgid "plat.on_to"
 msgstr "On to {}"
@@ -3063,11 +3075,33 @@ msgstr "{} fan out · {} tag all · {} pick up all"
 msgid "plat.tagged"
 msgstr "Tagged {}"
 
+msgid "plat.throw_away"
+msgstr "Throw away"
+
+msgid "plat.thrown_away"
+msgid_plural "plat.thrown_away"
+msgstr[0] "Moving {} item to the trash"
+msgstr[1] "Moving {} items to the trash"
+
+msgid "plat.too_large_for_trash"
+msgstr "Too large for the trash, so nothing is thrown away: delete these in the classic view"
+
 msgid "plat.top_level"
 msgstr "This is the top level – there is no way further up"
 
 msgid "plat.top_level_short"
 msgstr "Top level"
+
+msgid "plat.trash_ask"
+msgid_plural "plat.trash_ask"
+msgstr[0] "Move {} file ({}) to the trash?"
+msgstr[1] "Move {} files ({}) to the trash?"
+
+msgid "plat.trash_ask_more"
+msgstr "Move more than {} files (over {}) to the trash?"
+
+msgid "plat.trash_ask_text"
+msgstr "Folders count with all files in them. Undo brings everything back."
 
 msgid "plat.type_to_filter"
 msgstr "Type to filter"

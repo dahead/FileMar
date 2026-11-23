@@ -223,6 +223,10 @@ impl Root {
     /// always after a confirmation.
     pub(super) fn delete_selected(&mut self, permanent: bool, window: &mut Window, cx: &mut Context<Self>) {
         let Some(list) = self.active_list() else { return };
+        // The platformer view only ever throws away into the trash, asking first for many files.
+        if list.read(cx).is_plat() {
+            return list.update(cx, |l, cx| l.plat_discard(cx));
+        }
         let list = list.read(cx);
         if !list.items_removable() {
             return;
@@ -259,6 +263,34 @@ impl Root {
             };
             self.open_confirm(confirm, answer, window, cx);
         }
+    }
+
+    /// Files the platformer view threw away go to the trash (undoable); `ask` tells how many files and bytes they
+    /// are when there are so many that the user is asked first.
+    pub(super) fn trash_thrown(
+        &mut self,
+        paths: Vec<PathBuf>,
+        ask: Option<filemar_core::plat::discard::Measured>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(m) = ask else { return ops::start(OpKind::Trash, paths, None, &self.id, cx) };
+        let mut size = String::new();
+        crate::list::format::size_human(m.bytes, &mut size);
+        let question = if m.complete {
+            filemar_core::tn!("plat.trash_ask", m.files as usize, m.files, size)
+        } else {
+            filemar_core::tf!("plat.trash_ask_more", m.files, size)
+        };
+        let buttons = vec![t("plat.throw_away").into(), t("common.cancel").into()];
+        let confirm = cx.new(|cx| Confirm::new(question, t("plat.trash_ask_text"), buttons, cx));
+        let paths = std::cell::RefCell::new(paths);
+        let answer = move |root: &mut Root, answer, _: &mut Window, cx: &mut Context<Root>| {
+            if answer == 0 {
+                ops::start(OpKind::Trash, paths.take(), None, &root.id, cx);
+            }
+        };
+        self.open_confirm(confirm, answer, window, cx);
     }
 
     /// Shows a modal dialog of the file operations with the keyboard focus.

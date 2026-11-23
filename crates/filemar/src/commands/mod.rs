@@ -152,6 +152,8 @@ pub enum Cmd {
     PlatDrop(bool),
     /// The platformer view lets its backpack go (nothing happens to the files).
     PlatEmptyBackpack,
+    /// The platformer view throws its backpack's files (else the selection) into the trash.
+    PlatThrowAway,
     /// The platformer view shows problem files as critters (a setting).
     PlatCleanup,
     HiddenItems,

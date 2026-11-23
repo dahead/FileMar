@@ -1,7 +1,7 @@
 //! What the character does: a step of movement (keys or click-to-move, the parts of a large folder joined at their
-//! ends), interacting (E opens the file stood at, an archive is looked into; ↑ enters the house in front, a house
-//! with bars tells why it is locked; both take the ways at the ends), tagging (the item joins or leaves the
-//! selection, nothing else happens to it), the context menu and leaving the view. Entering closes a short circle
+//! ends), interacting (E opens the file stood at, an archive is looked into, a stack fans out; ↑ enters the house
+//! in front, a house with bars tells why it is locked; both take the ways at the ends), tagging (a jump straight up
+//! rings the bell over a file, or the tag key: the item joins or leaves the selection, nothing else happens to it), the context menu and leaving the view. Entering closes a short circle
 //! around the character before the next level, skipped with reduced motion.
 
 use super::super::geom::V2;
@@ -51,7 +51,13 @@ impl FileList {
         } else if let Some(auto) = self.plat_auto_input(now) {
             input = auto;
         }
+        let y_before = self.plat.body.y;
         let ev = self.plat.body.step(&self.plat.level, input, dt);
+        if let Some(k) = filemar_core::plat::bell::rung(&self.plat.level, y_before, &self.plat.body) {
+            let item = self.plat.level.objects[k].item;
+            self.plat_toggle(item);
+            self.plat.rang = Some((item, now));
+        }
         if let Some(item) = self.plat.pending_use.take() {
             self.plat_use(item, cx);
         }
@@ -72,7 +78,8 @@ impl FileList {
             }
         }
         let keys = keys_bit(Action::Left) | keys_bit(Action::Right) | keys_bit(Action::Jump);
-        let moving = !b.resting() || self.plat.auto.is_some() || held & keys != 0;
+        let ringing = self.plat.rang.is_some_and(|(_, t)| ((now - t) as f32) < tp::RING);
+        let moving = !b.resting() || self.plat.auto.is_some() || held & keys != 0 || ringing;
         self.plat.last = moving.then_some(now);
         moving
     }

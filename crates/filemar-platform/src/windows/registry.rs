@@ -6,8 +6,9 @@ use windows::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_SUCCESS, WIN32_ERRO
 use windows::Win32::System::Environment::ExpandEnvironmentStringsW;
 use windows::Win32::System::Registry::{
     HKEY, HKEY_CLASSES_ROOT, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, REG_EXPAND_SZ, REG_SZ, REG_VALUE_TYPE,
-    RRF_NOEXPAND, RRF_RT_REG_BINARY, RRF_RT_REG_EXPAND_SZ, RRF_RT_REG_SZ, RegCloseKey, RegDeleteKeyValueW,
-    RegDeleteTreeW, RegEnumKeyExW, RegEnumValueW, RegGetValueW, RegOpenKeyExW, RegQueryInfoKeyW, RegSetKeyValueW,
+    RRF_NOEXPAND, RRF_RT_REG_BINARY, RRF_RT_REG_DWORD, RRF_RT_REG_EXPAND_SZ, RRF_RT_REG_SZ, RegCloseKey,
+    RegDeleteKeyValueW, RegDeleteTreeW, RegEnumKeyExW, RegEnumValueW, RegGetValueW, RegOpenKeyExW, RegQueryInfoKeyW,
+    RegSetKeyValueW,
 };
 use windows::core::{PCWSTR, PWSTR};
 
@@ -47,6 +48,20 @@ impl Key {
         let mut key = HKEY::default();
         check(unsafe { RegOpenKeyExW(self.0, PCWSTR(name.as_ptr()), None, KEY_READ, &mut key) })?;
         Ok(Key(key))
+    }
+
+    /// A `REG_DWORD` value.
+    pub fn dword(&self, value: &str) -> Option<u32> {
+        let value = wide(value);
+        let mut data = 0u32;
+        let mut bytes = 4u32;
+        let ptr = (&raw mut data).cast();
+        let flags = RRF_RT_REG_DWORD;
+        check(unsafe {
+            RegGetValueW(self.0, PCWSTR::null(), PCWSTR(value.as_ptr()), flags, None, Some(ptr), Some(&mut bytes))
+        })
+        .ok()?;
+        Some(data)
     }
 
     /// A `REG_SZ` value, or a `REG_EXPAND_SZ` one with its `%VARIABLES%` expanded.

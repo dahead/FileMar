@@ -28,6 +28,7 @@ mod terminal;
 mod thumbnailer_sandbox;
 mod thumbnailers;
 mod thumbnails;
+mod trash_room;
 mod tray;
 mod udisks;
 mod update;
@@ -89,6 +90,10 @@ impl Platform for LinuxPlatform {
         let info = Path::new(id);
         let name = info.file_stem().unwrap_or_default();
         info.parent().and_then(Path::parent).map_or_else(|| info.to_path_buf(), |t| t.join("files").join(name))
+    }
+
+    fn trash_room(&self, path: &std::path::Path) -> Option<u64> {
+        trash_room::room(path)
     }
 
     fn trash(&self) -> Arc<dyn Trash> {

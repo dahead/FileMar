@@ -48,6 +48,11 @@ pub const DROP_IN: f32 = 0.35;
 pub const FADE: f32 = 0.4;
 pub const POSE: f32 = 0.18;
 pub const TOAST: f64 = 3.0;
+/// A rung bell: how long it swings (seconds), how fast (radians per second) and how far its mouth leans at first
+/// (pixels).
+pub const RING: f32 = 0.6;
+pub const RING_SPEED: f32 = 24.0;
+pub const RING_LEAN: f32 = 3.0;
 
 /// The bar along the top: height, padding, gap between fields, the free-space gauge; the progress strip along the
 /// bottom: height and the least room between two of its labels.

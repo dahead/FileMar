@@ -56,6 +56,7 @@ impl FileList {
             Action::Tag => self.plat_tag(cx),
             Action::PickUp => self.plat_pick_up(m.shift, cx),
             Action::Drop => self.plat_drop(m.shift, cx),
+            Action::Discard => self.plat_discard(cx),
             Action::Map => self.plat_open(Overlay::Map, cx),
             Action::Overview => self.plat_open(Overlay::Overview, cx),
             Action::Backpack => self.plat_open(Overlay::Backpack, cx),

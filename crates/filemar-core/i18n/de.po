@@ -717,6 +717,9 @@ msgstr "Levelübersicht"
 msgid "cmd.plat_pick_up"
 msgstr "In den Rucksack packen"
 
+msgid "cmd.plat_throw_away"
+msgstr "In den Papierkorb werfen"
+
 msgid "cmd.plat_travel"
 msgstr "Schnellreise …"
 
@@ -2886,7 +2889,7 @@ msgid "plat.fast_travel"
 msgstr "Schnellreise"
 
 msgid "plat.file_hint"
-msgstr "{} öffnen · {} markieren · {} aufheben"
+msgstr "{} öffnen · gerade hochspringen oder {} markieren · {} aufheben"
 
 msgid "plat.free"
 msgstr "{} frei"
@@ -2923,6 +2926,9 @@ msgstr "{} betreten · {} Rucksack hier ablegen (Umschalt: verschieben) · {} ma
 
 msgid "plat.key_backpack"
 msgstr "Rucksack"
+
+msgid "plat.key_discard"
+msgstr "In den Papierkorb werfen"
 
 msgid "plat.key_drop"
 msgstr "Im Haus davor ablegen"
@@ -2993,6 +2999,9 @@ msgstr "Hier ist kein Haus zum Betreten"
 msgid "plat.no_matches"
 msgstr "Keine Treffer"
 
+msgid "plat.no_trash_here"
+msgstr "Hier gibt es keinen Papierkorb, daher wird nichts weggeworfen: in der klassischen Ansicht löschen"
+
 msgid "plat.nothing_here"
 msgstr "Hier gibt es nichts zu öffnen"
 
@@ -3001,6 +3010,9 @@ msgstr "Hier gibt es nichts aufzuheben"
 
 msgid "plat.nothing_to_tag"
 msgstr "Hier gibt es nichts zu markieren"
+
+msgid "plat.nothing_to_throw_away"
+msgstr "Nichts zum Wegwerfen"
 
 msgid "plat.on_to"
 msgstr "Weiter zu {}"
@@ -3063,11 +3075,33 @@ msgstr "{} auffächern · {} alle markieren · {} alle aufheben"
 msgid "plat.tagged"
 msgstr "Markiert {}"
 
+msgid "plat.throw_away"
+msgstr "Wegwerfen"
+
+msgid "plat.thrown_away"
+msgid_plural "plat.thrown_away"
+msgstr[0] "{} Element wird in den Papierkorb verschoben"
+msgstr[1] "{} Elemente werden in den Papierkorb verschoben"
+
+msgid "plat.too_large_for_trash"
+msgstr "Zu groß für den Papierkorb, daher wird nichts weggeworfen: in der klassischen Ansicht löschen"
+
 msgid "plat.top_level"
 msgstr "Das ist die oberste Ebene – weiter hinauf geht es nicht"
 
 msgid "plat.top_level_short"
 msgstr "Oberste Ebene"
+
+msgid "plat.trash_ask"
+msgid_plural "plat.trash_ask"
+msgstr[0] "{} Datei ({}) in den Papierkorb verschieben?"
+msgstr[1] "{} Dateien ({}) in den Papierkorb verschieben?"
+
+msgid "plat.trash_ask_more"
+msgstr "Mehr als {} Dateien (über {}) in den Papierkorb verschieben?"
+
+msgid "plat.trash_ask_text"
+msgstr "Ordner zählen mit allen Dateien darin. Rückgängig holt alles zurück."
 
 msgid "plat.type_to_filter"
 msgstr "Tippen zum Filtern"

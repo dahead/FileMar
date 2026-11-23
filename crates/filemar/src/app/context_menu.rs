@@ -383,6 +383,7 @@ impl MenuBuilder<'_> {
         self.entry(2, Cmd::PlatDrop(false));
         self.entry(2, Cmd::PlatDrop(true));
         self.entry(2, Cmd::PlatEmptyBackpack);
+        self.entry(2, Cmd::PlatThrowAway);
         self.entry(2, Cmd::CopyPath);
         self.entry(2, Cmd::CopyName);
         self.submenu_of(3, tr_mark!("common.new"), |c| matches!(c.id, Cmd::NewFolder | Cmd::NewTextDocument));

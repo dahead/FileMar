@@ -230,7 +230,12 @@ impl FileList {
             let pic = self.plat_pic(o.item);
             let (drop, alpha) = if reduce { (0.0, 1.0) } else { self.plat_drop_in(o.item, now) };
             animating |= alpha < 1.0;
+            let ring = match self.plat.rang {
+                Some((item, t)) if item == o.item && !reduce => (now - t) as f32,
+                _ => -1.0,
+            };
             draws.push(ObjDraw {
+                ring,
                 item: o.item,
                 pic,
                 x,

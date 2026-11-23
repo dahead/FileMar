@@ -58,6 +58,8 @@ pub enum Action {
     PickUp,
     /// Empties the backpack into the house in front (else into the shown folder): copy, with Shift move.
     Drop,
+    /// Throws the backpack's files (else the selection or the item stood at) into the system trash.
+    Discard,
     /// The world map: the folder tree as levels.
     Map,
     /// "Warp to" an item of the folder by name.
@@ -74,7 +76,7 @@ pub enum Action {
 }
 
 impl Action {
-    pub const ALL: [Action; 15] = [
+    pub const ALL: [Action; 16] = [
         Action::Left,
         Action::Right,
         Action::Jump,
@@ -83,6 +85,7 @@ impl Action {
         Action::Tag,
         Action::PickUp,
         Action::Drop,
+        Action::Discard,
         Action::Map,
         Action::Find,
         Action::Travel,
@@ -109,6 +112,7 @@ pub struct PlatKeys {
     pub tag: String,
     pub pick_up: String,
     pub drop: String,
+    pub discard: String,
     pub map: String,
     pub find: String,
     pub travel: String,
@@ -130,6 +134,7 @@ impl Default for PlatKeys {
             tag: k("f"),
             pick_up: k("q"),
             drop: k("g"),
+            discard: k("x"),
             map: k("tab"),
             find: k("/"),
             travel: k("t"),
@@ -152,6 +157,7 @@ impl PlatKeys {
             Action::Tag => &self.tag,
             Action::PickUp => &self.pick_up,
             Action::Drop => &self.drop,
+            Action::Discard => &self.discard,
             Action::Map => &self.map,
             Action::Find => &self.find,
             Action::Travel => &self.travel,
@@ -172,6 +178,7 @@ impl PlatKeys {
             Action::Tag => &mut self.tag,
             Action::PickUp => &mut self.pick_up,
             Action::Drop => &mut self.drop,
+            Action::Discard => &mut self.discard,
             Action::Map => &mut self.map,
             Action::Find => &mut self.find,
             Action::Travel => &mut self.travel,

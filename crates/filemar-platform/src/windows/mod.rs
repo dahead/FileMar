@@ -38,6 +38,7 @@ mod shell;
 mod sync_roots;
 mod tags;
 pub mod temp_folder;
+mod trash_room;
 mod tray;
 mod update;
 mod util;
@@ -97,6 +98,10 @@ impl Platform for WindowsPlatform {
     fn trash_content(&self, id: &std::ffi::OsStr) -> PathBuf {
         // The id is the item's parsing name: its path inside `$Recycle.Bin`.
         PathBuf::from(id)
+    }
+
+    fn trash_room(&self, path: &std::path::Path) -> Option<u64> {
+        trash_room::room(path)
     }
 
     fn trash(&self) -> Arc<dyn Trash> {

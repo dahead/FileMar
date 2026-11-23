@@ -1,7 +1,8 @@
 //! The panels over the level: "Warp to" (type part of a name, the matching items of the folder are listed and Enter
 //! puts the character next to the chosen one, in whichever part it stands), fast travel (favorite and recent
-//! folders) and the backpack (the carried files, emptied here as a copy or a move, or let go). Up/Down, Page
-//! Up/Down, Enter and a click choose, Esc closes; typing filters. The world map and the overview are in `map`.
+//! folders) and the backpack (the carried files, dropped as a copy or a move, thrown into the trash, or let go).
+//! Up/Down, Page Up/Down, Enter and a click choose, Esc closes; typing filters. The world map and the overview are
+//! in `map`.
 
 use super::super::FileList;
 use super::super::geom::{Rect, V2, v2};
@@ -43,6 +44,7 @@ impl Finder {
 }
 
 /// Backpack buttons in the hit list: empty here as a copy, as a move, let go.
+const THROW_AWAY: usize = usize::MAX - 3;
 const DROP_COPY: usize = usize::MAX - 2;
 const DROP_MOVE: usize = usize::MAX - 1;
 const LET_GO: usize = usize::MAX;
@@ -106,6 +108,10 @@ impl FileList {
                 Some(Action::PickUp | Action::Drop) => {
                     self.plat.overlay = Overlay::None;
                     self.plat_drop(m.shift, cx);
+                }
+                Some(Action::Discard) => {
+                    self.plat.overlay = Overlay::None;
+                    self.plat_discard(cx);
                 }
                 _ if key == "delete" => self.plat_empty_backpack(cx),
                 _ => {}
@@ -176,6 +182,10 @@ impl FileList {
             (Some(DROP_COPY), _) => self.plat_drop(false, cx),
             (Some(DROP_MOVE), _) => self.plat_drop(true, cx),
             (Some(LET_GO), _) => self.plat_empty_backpack(cx),
+            (Some(THROW_AWAY), _) => {
+                self.plat.overlay = Overlay::None;
+                self.plat_discard(cx);
+            }
             (Some(row), Overlay::List(_)) if button == MouseButton::Left => self.plat_choose(Some(row), cx),
             _ => {}
         }
@@ -269,10 +279,11 @@ impl FileList {
             let buttons = [
                 (format!("{}  {key}", t("plat.drop_copy")), DROP_COPY),
                 (format!("{}  Shift+{key}", t("plat.drop_move")), DROP_MOVE),
+                (format!("{}  {}", t("plat.throw_away"), key_label(pt.cx, Action::Discard)), THROW_AWAY),
                 (format!("{}  Del", t("plat.let_go")), LET_GO),
             ];
             let by = r.bottom() - tp::LIST_ROW;
-            let bw = (r.width() - 24.0 - 2.0 * 8.0) / 3.0;
+            let bw = (r.width() - 24.0 - 3.0 * 8.0) / buttons.len() as f32;
             for (k, (label, id)) in buttons.iter().enumerate() {
                 let b = Rect::from_min_size(v2(r.left() + 12.0 + k as f32 * (bw + 8.0), by - 12.0), v2(bw, 24.0));
                 pt.rect(b, tp::PLATE_RADIUS, mix(self.palette.accent, tp::PLATE_SOLID, 0.35));

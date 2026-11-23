@@ -185,6 +185,7 @@ pub static COMMANDS: &[Command] = &[
     c(Cmd::PlatDrop(false), View, 3, tr_mark!("cmd.plat_drop_copy"), None, true),
     c(Cmd::PlatDrop(true), View, 3, tr_mark!("cmd.plat_drop_move"), None, true),
     c(Cmd::PlatEmptyBackpack, View, 3, tr_mark!("cmd.plat_empty_backpack"), None, true),
+    c(Cmd::PlatThrowAway, View, 3, tr_mark!("cmd.plat_throw_away"), None, true),
     c(Cmd::PlatCleanup, View, 3, tr_mark!("cmd.plat_cleanup"), None, true),
     sub(Cmd::SortBy(SortKey::Name), View, 4, tr_mark!("common.sort_by"), tr_mark!("common.name"), true),
     sub(Cmd::SortBy(SortKey::Modified), View, 4, tr_mark!("common.sort_by"), tr_mark!("common.date_modified"), true),

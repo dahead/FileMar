@@ -22,6 +22,7 @@ fn action_label(a: Action) -> &'static str {
         Action::Tag => tr_mark!("plat.key_tag"),
         Action::PickUp => tr_mark!("plat.key_pick_up"),
         Action::Drop => tr_mark!("plat.key_drop"),
+        Action::Discard => tr_mark!("plat.key_discard"),
         Action::Map => tr_mark!("plat.key_map"),
         Action::Find => tr_mark!("plat.key_find"),
         Action::Travel => tr_mark!("plat.key_travel"),

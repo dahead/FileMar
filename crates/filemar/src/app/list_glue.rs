@@ -56,6 +56,7 @@ impl Root {
             ListEvent::Transfer { kind, paths, read_only, target } => {
                 self.transfer_paths_to(*kind, paths.clone(), *read_only, target.clone(), cx);
             }
+            ListEvent::Trash { paths, ask } => self.trash_thrown(paths.clone(), *ask, window, cx),
             // "Open 42 files?": the first button opens them.
             ListEvent::ConfirmOpen(n) => {
                 let n = *n;
@@ -240,6 +241,7 @@ impl Root {
             Cmd::PlatPickUp => l.plat_can_pick_up(),
             Cmd::PlatDrop(_) => l.plat_carries() && !ro,
             Cmd::PlatEmptyBackpack => l.plat_carries(),
+            Cmd::PlatThrowAway => l.plat_can_discard(),
             // Saving again only when the list shows another look than the saved one.
             Cmd::SaveFolderView => matches!(l.folder_view_state(), FolderViewState::Unsaved | FolderViewState::Changed),
             Cmd::ForgetFolderView => matches!(l.folder_view_state(), FolderViewState::Saved | FolderViewState::Changed),
@@ -329,6 +331,7 @@ fn list_command(l: &mut FileList, cmd: Cmd, cx: &mut Context<FileList>) {
         Cmd::PlatPickUp => l.plat_pick_up_selection(cx),
         Cmd::PlatDrop(moving) => l.plat_drop_here(moving, cx),
         Cmd::PlatEmptyBackpack => l.plat_let_go(cx),
+        Cmd::PlatThrowAway => l.plat_discard(cx),
         Cmd::SaveFolderView => l.save_folder_view(cx),
         Cmd::ForgetFolderView => l.forget_folder_view(cx),
         Cmd::FolderColor(index) => {
