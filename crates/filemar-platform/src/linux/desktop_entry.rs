@@ -64,7 +64,7 @@ pub fn parse(text: &str, langs: &[String]) -> DesktopEntry {
 
 /// A string value with its escapes undone (`\s`, `\n`, `\t`, `\r`, `\\`); any other backslash stays, so the
 /// quoting rules of an `Exec` value (`\"`, `` \` ``, `\$`) still apply to the result.
-fn unescape(value: &str) -> String {
+pub(super) fn unescape(value: &str) -> String {
     if !value.contains('\\') {
         return value.to_owned();
     }
@@ -201,12 +201,12 @@ pub fn split_exec(exec: &str) -> Vec<String> {
 /// One argument of an `Exec` value, with the byte offsets of the `%` signs that stood inside a quoted string with
 /// more in it than the field code (`sh -c "convert %f out.png"`): such a string is a command line for another
 /// program, so what the code expands to must be quoted for a shell there.
-struct ExecArg {
-    text: String,
-    quoted_codes: Vec<usize>,
+pub(super) struct ExecArg {
+    pub(super) text: String,
+    pub(super) quoted_codes: Vec<usize>,
 }
 
-fn split_marked(exec: &str) -> Vec<ExecArg> {
+pub(super) fn split_marked(exec: &str) -> Vec<ExecArg> {
     let mut args = Vec::new();
     let mut current = ExecArg { text: String::new(), quoted_codes: Vec::new() };
     let (mut quoted, mut has_arg) = (false, false);
@@ -254,7 +254,7 @@ fn split_marked(exec: &str) -> Vec<ExecArg> {
 }
 
 /// `value` as one word for a POSIX shell: in single quotes, a `'` as `'\''` (GLib's `g_shell_quote`).
-fn shell_quote(out: &mut Vec<u8>, value: &[u8]) {
+pub(super) fn shell_quote(out: &mut Vec<u8>, value: &[u8]) {
     out.push(b'\'');
     for &b in value {
         match b {
