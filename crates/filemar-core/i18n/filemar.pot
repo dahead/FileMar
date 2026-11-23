@@ -336,6 +336,9 @@ msgstr ""
 msgid "cloud.upload"
 msgstr ""
 
+msgid "cmd.add_to_shelf"
+msgstr ""
+
 msgid "cmd.alt"
 msgstr ""
 
@@ -355,6 +358,9 @@ msgid "cmd.calculate_folder_sizes"
 msgstr ""
 
 msgid "cmd.check_updates"
+msgstr ""
+
+msgid "cmd.clear_shelf"
 msgstr ""
 
 msgid "cmd.close_window"
@@ -681,6 +687,9 @@ msgstr ""
 msgid "cmd.paste_into_folder"
 msgstr ""
 
+msgid "cmd.pin_shelf"
+msgstr ""
+
 msgid "cmd.plat_backpack"
 msgstr ""
 
@@ -780,6 +789,12 @@ msgstr ""
 msgid "cmd.settings"
 msgstr ""
 
+msgid "cmd.shelf_copy_here"
+msgstr ""
+
+msgid "cmd.shelf_move_here"
+msgstr ""
+
 msgid "cmd.shells_below_list"
 msgstr ""
 
@@ -793,6 +808,9 @@ msgid "cmd.show_jobs"
 msgstr ""
 
 msgid "cmd.show_more_options"
+msgstr ""
+
+msgid "cmd.show_shelf"
 msgstr ""
 
 msgid "cmd.show_shell"
@@ -4232,6 +4250,77 @@ msgid "sessions.session_name_exists_will"
 msgstr ""
 
 msgid "sessions.tab_sessions"
+msgstr ""
+
+msgid "shelf.added_n"
+msgid_plural "shelf.added_n"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "shelf.all_here"
+msgstr ""
+
+msgid "shelf.already_n"
+msgid_plural "shelf.already_n"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "shelf.clear"
+msgstr ""
+
+msgid "shelf.copy_here_n"
+msgstr ""
+
+msgid "shelf.drag_all_tip"
+msgstr ""
+
+msgid "shelf.drop_label"
+msgstr ""
+
+msgid "shelf.empty"
+msgstr ""
+
+msgid "shelf.empty_hint"
+msgstr ""
+
+msgid "shelf.missing_n"
+msgid_plural "shelf.missing_n"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "shelf.missing_tip"
+msgstr ""
+
+msgid "shelf.move_here_n"
+msgstr ""
+
+msgid "shelf.n_items"
+msgid_plural "shelf.n_items"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "shelf.no_target"
+msgstr ""
+
+msgid "shelf.nothing"
+msgstr ""
+
+msgid "shelf.pin"
+msgstr ""
+
+msgid "shelf.remove_missing"
+msgstr ""
+
+msgid "shelf.remove_tip"
+msgstr ""
+
+msgid "shelf.target"
+msgstr ""
+
+msgid "shelf.title"
+msgstr ""
+
+msgid "shelf.unpin"
 msgstr ""
 
 msgid "sidebar.cloud"

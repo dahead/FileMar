@@ -336,6 +336,9 @@ msgstr "„{}“ wird synchronisiert"
 msgid "cloud.upload"
 msgstr "Hochladen (lokal → entfernt)"
 
+msgid "cmd.add_to_shelf"
+msgstr "Zur Ablage hinzufügen"
+
 msgid "cmd.alt"
 msgstr "Alt"
 
@@ -356,6 +359,9 @@ msgstr "Ordnergrößen berechnen"
 
 msgid "cmd.check_updates"
 msgstr "Nach Updates suchen"
+
+msgid "cmd.clear_shelf"
+msgstr "Ablage leeren"
 
 msgid "cmd.close_window"
 msgstr "Fenster schließen"
@@ -681,6 +687,9 @@ msgstr "Übergeordneter Ordner"
 msgid "cmd.paste_into_folder"
 msgstr "In Ordner einfügen"
 
+msgid "cmd.pin_shelf"
+msgstr "Ablage anheften"
+
 msgid "cmd.plat_backpack"
 msgstr "Rucksack"
 
@@ -780,6 +789,12 @@ msgstr "Nach Muster auswählen …"
 msgid "cmd.settings"
 msgstr "Einstellungen …"
 
+msgid "cmd.shelf_copy_here"
+msgstr "Ablage hierher kopieren"
+
+msgid "cmd.shelf_move_here"
+msgstr "Ablage hierher verschieben"
+
 msgid "cmd.shells_below_list"
 msgstr "Shells unter der Liste"
 
@@ -794,6 +809,9 @@ msgstr "Alle Dateivorgänge"
 
 msgid "cmd.show_more_options"
 msgstr "Weitere Optionen anzeigen …"
+
+msgid "cmd.show_shelf"
+msgstr "Ablage"
 
 msgid "cmd.show_shell"
 msgstr "Shell einblenden"
@@ -4233,6 +4251,77 @@ msgstr "Eine Sitzung mit diesem Namen existiert und wird ersetzt."
 
 msgid "sessions.tab_sessions"
 msgstr "Tab-Sitzungen"
+
+msgid "shelf.added_n"
+msgid_plural "shelf.added_n"
+msgstr[0] "{} Element zur Ablage hinzugefügt"
+msgstr[1] "{} Elemente zur Ablage hinzugefügt"
+
+msgid "shelf.all_here"
+msgstr "Alles in der Ablage liegt schon in diesem Ordner"
+
+msgid "shelf.already_n"
+msgid_plural "shelf.already_n"
+msgstr[0] "{} Element liegt schon in der Ablage"
+msgstr[1] "{} Elemente liegen schon in der Ablage"
+
+msgid "shelf.clear"
+msgstr "Leeren"
+
+msgid "shelf.copy_here_n"
+msgstr "Kopieren ({})"
+
+msgid "shelf.drag_all_tip"
+msgstr "Ziehen, um alles aus der Ablage zu kopieren oder zu verschieben"
+
+msgid "shelf.drop_label"
+msgstr "Zur Ablage hinzufügen"
+
+msgid "shelf.empty"
+msgstr "Die Ablage ist leer"
+
+msgid "shelf.empty_hint"
+msgstr "Ziehe Dateien hierher oder wähle „Zur Ablage hinzufügen“ in ihrem Kontextmenü, um sie aus mehreren Ordnern zu sammeln."
+
+msgid "shelf.missing_n"
+msgid_plural "shelf.missing_n"
+msgstr[0] "{} Element gibt es nicht mehr"
+msgstr[1] "{} Elemente gibt es nicht mehr"
+
+msgid "shelf.missing_tip"
+msgstr "Gibt es nicht mehr: {}"
+
+msgid "shelf.move_here_n"
+msgstr "Verschieben ({})"
+
+msgid "shelf.n_items"
+msgid_plural "shelf.n_items"
+msgstr[0] "{} Element"
+msgstr[1] "{} Elemente"
+
+msgid "shelf.no_target"
+msgstr "Dieser Ordner kann keine Dateien aufnehmen"
+
+msgid "shelf.nothing"
+msgstr "Nichts aus der Ablage kann in diesen Ordner"
+
+msgid "shelf.pin"
+msgstr "In der rechten Spalte anheften"
+
+msgid "shelf.remove_missing"
+msgstr "Entfernen"
+
+msgid "shelf.remove_tip"
+msgstr "Aus der Ablage nehmen"
+
+msgid "shelf.target"
+msgstr "Nach {}"
+
+msgid "shelf.title"
+msgstr "Ablage"
+
+msgid "shelf.unpin"
+msgstr "Lösen (wieder über den Button öffnen)"
 
 msgid "sidebar.cloud"
 msgstr "Cloud"

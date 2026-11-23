@@ -61,6 +61,16 @@ pub enum Cmd {
     /// The selection to a folder chosen in a dialog.
     CopyTo,
     MoveTo,
+    /// The selection goes on the shelf, collected from any folders.
+    AddToShelf,
+    /// Everything on the shelf is copied / moved into the shown folder as one operation; the shelf empties.
+    ShelfCopyHere,
+    ShelfMoveHere,
+    ClearShelf,
+    /// The shelf's flyout opens or closes (a pinned shelf is unpinned).
+    ShowShelf,
+    /// The shelf becomes a panel in the right column, below the preview pane (again: a flyout).
+    PinShelf,
     Rename,
     RenameMultiple,
     Delete,

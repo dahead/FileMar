@@ -39,6 +39,7 @@ mod preview;
 mod remote_files;
 mod runner;
 mod shared;
+mod shelf;
 mod sidebar;
 mod sync;
 mod tabs;

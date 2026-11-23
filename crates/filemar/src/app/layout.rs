@@ -32,6 +32,7 @@ impl Render for Root {
             self.show_message(message, true, cx);
         }
         self.follow_drives(cx);
+        self.sync_shelf(cx);
         self.sync_previews(window, cx);
         let content = self.content_area(p, window, cx);
         let mut root = div()
@@ -42,7 +43,11 @@ impl Render for Root {
             .on_modifiers_changed(cx.listener(Self::modifiers_changed))
             .on_drag_move(cx.listener(Self::file_drag_moved))
             // Tabs another window's drag carries (Wayland): the gap where they land, and the drop anywhere here.
-            .on_drag_move(cx.listener(|root, e: &DragMoveEvent<ExternalPaths>, _, cx| root.carried_tabs_moved(e, cx)))
+            .on_drag_move(cx.listener(|root, e: &DragMoveEvent<ExternalPaths>, _, cx| {
+                // Files from another program could go on the shelf.
+                root.shelf_drag_moved(!super::carries_tabs(e.drag(cx)), cx);
+                root.carried_tabs_moved(e, cx);
+            }))
             .on_drop(|paths: &ExternalPaths, window, cx| {
                 super::drop_carried_tabs(paths, window, cx);
             })
@@ -68,7 +73,7 @@ impl Render for Root {
                 if e.keystroke.modifiers.alt {
                     root.alt_used();
                 }
-                if e.keystroke.key == "escape" && root.cancel_drag(cx) {
+                if e.keystroke.key == "escape" && (root.cancel_drag(cx) || root.close_shelf_flyout(cx)) {
                     cx.stop_propagation();
                     return;
                 }
@@ -110,6 +115,7 @@ impl Render for Root {
             .bg(p.content)
             .child(content)
             .children(self.edge_drop_preview(p))
+            .children(self.shelf_drop_zone(p, window, cx))
             .child({
                 let area = self.split.area.clone();
                 canvas(move |b, _, _| area.set(b), |_, _, _, _| {}).absolute().inset_0()
@@ -117,13 +123,15 @@ impl Render for Root {
             .children(self.card_stack(p, window, cx));
         row = row.child(main);
         if bars {
-            row = row.children(self.preview_pane_element());
+            row = row.children(self.side_column(p, window, cx));
         }
         root = root.child(row);
         if bars && show_status {
             root = root.child(self.status_part(cx));
         }
         let root = root
+            .children(self.shelf_flyout(p, window, cx))
+            .children(self.shelf_flights(p, window, cx))
             .children(self.ops_layers(p, window, cx))
             .child(self.quick_look_element())
             .children(self.palette.as_ref().map(|(palette, _)| super::palette::overlay(palette, window)))

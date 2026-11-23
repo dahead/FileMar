@@ -16,6 +16,8 @@ impl Root {
     pub fn file_drag_moved(&mut self, e: &DragMoveEvent<FileDrag>, window: &mut Window, cx: &mut Context<Self>) {
         let inside = Bounds::new(Point::default(), window.viewport_size()).contains(&e.event.position);
         let Some(drag) = e.drag(cx).current() else { return };
+        // The shelf's drop zone shows for files it could take (not its own, nor items inside a ZIP file).
+        self.shelf_drag_moved(!drag.from_shelf && drag.prepared.is_none() && !drag.paths.is_empty(), cx);
         let key = Arc::as_ptr(&drag) as usize;
         if inside || self.fops.drag_out_tried == key {
             return;
@@ -54,8 +56,14 @@ impl Root {
                 cx.stop_active_drag(window);
                 // A target that moved the files: the lists showing their folder read it again.
                 let folders: Vec<_> = paths.iter().filter_map(|p| p.parent().map(|f| f.to_path_buf())).collect();
+                // Items dragged out of the shelf leave it once another program took them.
+                let shelf_items = drag.from_shelf.then(|| drag.paths.to_vec());
                 cx.spawn(async move |root, cx| {
-                    if rx.await == Ok(DropEffect::Move) {
+                    let effect = rx.await;
+                    if let (Some(items), Ok(DropEffect::Copy | DropEffect::Move)) = (&shelf_items, &effect) {
+                        let _ = root.update(cx, |_, cx| crate::shelf::remove(items, cx));
+                    }
+                    if effect == Ok(DropEffect::Move) {
                         let _ = root.update(cx, |root, cx| root.refresh_folders(&folders, cx));
                     }
                 })

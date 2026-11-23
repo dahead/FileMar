@@ -79,6 +79,8 @@ pub(super) const VIEW_MENU: &[Option<Cmd>] = &[
     Some(Cmd::CommandBar),
     Some(Cmd::StatusBar),
     Some(Cmd::PreviewPane),
+    Some(Cmd::ShowShelf),
+    Some(Cmd::PinShelf),
     Some(Cmd::SplitView),
     Some(Cmd::FocusOtherHalf),
     Some(Cmd::ShowJobs),
@@ -215,6 +217,7 @@ impl Root {
             self.drop_down("shell_menu", shell_menu, DropDown::Menu(Menu::Shell), None, p, cx)
                 .min_w(px(m::TOOL_CHEVRON + 8.0)),
         );
+        right = right.child(toolbar::divider(p)).child(self.shelf_button(p, window, cx));
         let gear =
             Item::icon("settings", Glyph::Gear).tooltip(toolbar::tooltip(t("toolbar.settings"), Some(Cmd::Settings)));
         right = right.child(self.run_button(gear, Cmd::Settings, p, cx));

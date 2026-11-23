@@ -14,6 +14,7 @@ impl Root {
             .or_else(|| self.shell_command_enabled(cmd))
             .or_else(|| self.trash_command_enabled(cmd, cx))
             .or_else(|| self.preview_command_enabled(cmd, cx))
+            .or_else(|| self.shelf_command_enabled(cmd, cx))
             .or_else(|| self.list_command_enabled(cmd, cx))
             .or_else(|| self.compare_command_enabled(cmd, cx))
         {
@@ -63,6 +64,7 @@ impl Root {
         if let Some(on) = self
             .shell_command_checked(cmd, cx)
             .or_else(|| self.preview_command_checked(cmd, cx))
+            .or_else(|| self.shelf_command_checked(cmd, cx))
             .or_else(|| self.list_command_checked(cmd, cx))
         {
             return Some(on);

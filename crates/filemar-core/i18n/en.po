@@ -336,6 +336,9 @@ msgstr "Syncing “{}”"
 msgid "cloud.upload"
 msgstr "Upload (local → remote)"
 
+msgid "cmd.add_to_shelf"
+msgstr "Add to shelf"
+
 msgid "cmd.alt"
 msgstr "Alt"
 
@@ -356,6 +359,9 @@ msgstr "Calculate folder sizes"
 
 msgid "cmd.check_updates"
 msgstr "Check for updates"
+
+msgid "cmd.clear_shelf"
+msgstr "Clear shelf"
 
 msgid "cmd.close_window"
 msgstr "Close window"
@@ -681,6 +687,9 @@ msgstr "Parent folder"
 msgid "cmd.paste_into_folder"
 msgstr "Paste into folder"
 
+msgid "cmd.pin_shelf"
+msgstr "Pin shelf"
+
 msgid "cmd.plat_backpack"
 msgstr "Backpack"
 
@@ -780,6 +789,12 @@ msgstr "Select by pattern …"
 msgid "cmd.settings"
 msgstr "Settings …"
 
+msgid "cmd.shelf_copy_here"
+msgstr "Copy shelf here"
+
+msgid "cmd.shelf_move_here"
+msgstr "Move shelf here"
+
 msgid "cmd.shells_below_list"
 msgstr "Shells below the list"
 
@@ -794,6 +809,9 @@ msgstr "All file operations"
 
 msgid "cmd.show_more_options"
 msgstr "Show more options …"
+
+msgid "cmd.show_shelf"
+msgstr "Shelf"
 
 msgid "cmd.show_shell"
 msgstr "Show shell"
@@ -4233,6 +4251,77 @@ msgstr "A session with this name exists and will be replaced."
 
 msgid "sessions.tab_sessions"
 msgstr "Tab sessions"
+
+msgid "shelf.added_n"
+msgid_plural "shelf.added_n"
+msgstr[0] "{} item added to the shelf"
+msgstr[1] "{} items added to the shelf"
+
+msgid "shelf.all_here"
+msgstr "Everything on the shelf is already in this folder"
+
+msgid "shelf.already_n"
+msgid_plural "shelf.already_n"
+msgstr[0] "{} item is already on the shelf"
+msgstr[1] "{} items are already on the shelf"
+
+msgid "shelf.clear"
+msgstr "Clear"
+
+msgid "shelf.copy_here_n"
+msgstr "Copy ({})"
+
+msgid "shelf.drag_all_tip"
+msgstr "Drag to copy or move everything on the shelf"
+
+msgid "shelf.drop_label"
+msgstr "Add to shelf"
+
+msgid "shelf.empty"
+msgstr "The shelf is empty"
+
+msgid "shelf.empty_hint"
+msgstr "Drag files here, or choose “Add to shelf” in their context menu, to collect them from several folders."
+
+msgid "shelf.missing_n"
+msgid_plural "shelf.missing_n"
+msgstr[0] "{} item no longer exists"
+msgstr[1] "{} items no longer exist"
+
+msgid "shelf.missing_tip"
+msgstr "No longer exists: {}"
+
+msgid "shelf.move_here_n"
+msgstr "Move ({})"
+
+msgid "shelf.n_items"
+msgid_plural "shelf.n_items"
+msgstr[0] "{} item"
+msgstr[1] "{} items"
+
+msgid "shelf.no_target"
+msgstr "This folder cannot take files"
+
+msgid "shelf.nothing"
+msgstr "Nothing on the shelf can go into this folder"
+
+msgid "shelf.pin"
+msgstr "Pin to the right column"
+
+msgid "shelf.remove_missing"
+msgstr "Remove them"
+
+msgid "shelf.remove_tip"
+msgstr "Take off the shelf"
+
+msgid "shelf.target"
+msgstr "Into {}"
+
+msgid "shelf.title"
+msgstr "Shelf"
+
+msgid "shelf.unpin"
+msgstr "Unpin (open from the button again)"
 
 msgid "sidebar.cloud"
 msgstr "Cloud"

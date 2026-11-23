@@ -136,6 +136,12 @@ impl Root {
             | Cmd::CopyTo
             | Cmd::MoveTo
             | Cmd::FolderColor(_) => self.run_ops_command(cmd, window, cx),
+            Cmd::AddToShelf
+            | Cmd::ShelfCopyHere
+            | Cmd::ShelfMoveHere
+            | Cmd::ClearShelf
+            | Cmd::ShowShelf
+            | Cmd::PinShelf => self.run_shelf_command(cmd, window, cx),
             Cmd::QuickLook | Cmd::PreviewPane => {
                 self.run_preview_command(cmd, cx);
             }

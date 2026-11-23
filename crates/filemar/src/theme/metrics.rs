@@ -205,6 +205,23 @@ pub const SPLIT_MIN_WIDTH: f32 = 240.0;
 /// Preview pane on the right of the list.
 pub const PREVIEW_WIDTH: f32 = 320.0;
 pub const PREVIEW_MIN_WIDTH: f32 = 200.0;
+/// The shelf: the flyout under its command bar button (width, tallest share of the window), its rows and folder
+/// headers, the space around its content, the pinned panel's height below the preview pane, the count on the
+/// button, the drop zone shown while files are dragged, and how long added items fly into it.
+pub const SHELF_FLYOUT_WIDTH: f32 = 340.0;
+pub const SHELF_FLYOUT_MAX_SHARE: f32 = 0.7;
+pub const SHELF_ROW_HEIGHT: f32 = 28.0;
+pub const SHELF_GROUP_HEIGHT: f32 = 24.0;
+pub const SHELF_PAD: f32 = 10.0;
+pub const SHELF_PANEL_HEIGHT: f32 = 260.0;
+pub const SHELF_PANEL_MIN_HEIGHT: f32 = 120.0;
+pub const SHELF_BADGE: f32 = 16.0;
+pub const SHELF_BADGE_FONT: f32 = 10.0;
+pub const SHELF_ZONE_WIDTH: f32 = 220.0;
+pub const SHELF_ZONE_HEIGHT: f32 = 56.0;
+pub const SHELF_FLIGHT: f32 = 0.42;
+/// The flying items shrink to this share of their size on the way into the shelf.
+pub const SHELF_FLIGHT_END_SCALE: f32 = 0.55;
 /// Text previews read at most this many bytes.
 pub const PREVIEW_MAX_TEXT: usize = 256 * 1024;
 /// Quick look window size (share of the app window).

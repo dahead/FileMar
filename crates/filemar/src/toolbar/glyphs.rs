@@ -39,6 +39,10 @@ pub enum Glyph {
     /// Arrows right and left (copy the differences to the other list).
     ArrowRight,
     ArrowLeft,
+    /// An open tray holding two sheets (the shelf).
+    Shelf,
+    /// A pushpin (pin the shelf as a panel; `filled` while pinned).
+    Pin,
 }
 
 /// The glyph as a 16 × 16 element (`filled`: the "on" state of star and eye).
@@ -191,6 +195,25 @@ pub fn paint(p: &mut Pen, glyph: Glyph, filled: bool) {
         Glyph::ArrowLeft => {
             p.line((-6.0, 0.0), (6.0, 0.0));
             p.polyline(&[(-1.5, -4.5), (-6.0, 0.0), (-1.5, 4.5)]);
+        }
+        Glyph::Shelf => {
+            // Two sheets standing in a tray with a lip on each side.
+            p.polyline(&[(-4.0, 1.0), (-4.0, -6.5), (1.0, -6.5)]);
+            p.polyline(&[(-1.0, 1.0), (-1.0, -4.0), (4.0, -4.0), (4.0, 1.0)]);
+            p.polyline(&[(-7.5, 0.5), (-6.5, 6.5), (6.5, 6.5), (7.5, 0.5)]);
+            p.line((-7.5, 0.5), (-3.0, 0.5));
+            p.line((3.0, 0.5), (7.5, 0.5));
+            p.polyline(&[(-3.0, 0.5), (-2.0, 3.0), (2.0, 3.0), (3.0, 0.5)]);
+        }
+        Glyph::Pin => {
+            // Head, body with its collar, and the needle, leaning to the lower left.
+            let head = [(1.0, -7.0), (7.0, -1.0), (5.5, 0.5), (-0.5, -5.5)];
+            if filled {
+                p.fill(&head);
+            }
+            p.outline(&head);
+            p.outline(&[(1.8, -3.8), (3.8, -1.8), (0.5, 2.5), (-2.5, 2.5), (-2.5, -0.5)]);
+            p.line((-1.5, 1.5), (-6.5, 6.5));
         }
     }
 }

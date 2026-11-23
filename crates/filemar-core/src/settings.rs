@@ -268,9 +268,14 @@ pub struct Settings {
     pub compare_navigate_together: bool,
     /// Rows scrolled per mouse wheel notch (1–10).
     pub scroll_lines: u32,
-    /// Preview pane right of the list, and its width (0 = default).
+    /// Preview pane right of the list, and the width of the right column it shares with the pinned shelf
+    /// (0 = default).
     pub show_preview: bool,
     pub preview_width: f32,
+    /// The shelf is pinned as a panel in the right column (below the preview pane), instead of opening as a flyout
+    /// from its command bar button; and the panel's height while the preview pane is shown too (0 = default).
+    pub shelf_pinned: bool,
+    pub shelf_height: f32,
     /// Zoom factor of the preview pane's text (Ctrl+mouse wheel over it; `zoom::PANE_ZOOMS`).
     pub preview_zoom: f32,
     /// The preview pane lets the system's preview handlers show the types they handle (Windows: PDF, Office, mail);
@@ -373,6 +378,8 @@ impl Default for Settings {
             compare_navigate_together: true,
             show_preview: false,
             preview_width: 0.0,
+            shelf_pinned: false,
+            shelf_height: 0.0,
             preview_zoom: 1.0,
             pane_system_previews: false,
             show_sidebar: true,

@@ -257,6 +257,7 @@ impl MenuBuilder<'_> {
         self.entry(2, Cmd::MoveTo);
         self.entry(2, Cmd::CopyToOtherHalf);
         self.entry(2, Cmd::MoveToOtherHalf);
+        self.entry(2, Cmd::AddToShelf);
         self.entry(2, Cmd::CreateShortcut);
         // Archive.
         self.entry(3, Cmd::ExtractHere);
@@ -374,6 +375,8 @@ impl MenuBuilder<'_> {
         self.entry(1, Cmd::OpenInTerminal);
         self.entry(1, Cmd::OpenInSystemFileManager);
         self.entry(2, Cmd::Paste);
+        self.entry(2, Cmd::ShelfCopyHere);
+        self.entry(2, Cmd::ShelfMoveHere);
         self.entry(2, Cmd::FpsDrop(false));
         self.entry(2, Cmd::FpsDrop(true));
         self.entry(2, Cmd::FpsEmptyInventory);

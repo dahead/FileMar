@@ -47,6 +47,9 @@ mod remote_clip;
 mod remote_connect;
 mod remote_edit;
 mod settings_notice;
+mod shelf;
+mod shelf_fly;
+mod side_column;
 mod side_marks;
 mod side_row_menu;
 mod sidebar;
@@ -125,6 +128,10 @@ pub struct Root {
     compare: compare::CompareState,
     /// The bars as cached views, made at the first render (`parts.rs`).
     parts: Option<parts::Parts>,
+    /// The shelf's button, flyout, drop zone and flights (`shelf.rs`).
+    shelf: shelf::ShelfUi,
+    /// The right column's width and splitter drags (`side_column.rs`).
+    side: side_column::SideColumn,
     /// Drops the popups when the window closes ([`Root::window_closed`]).
     closed: Option<Subscription>,
 }
@@ -162,6 +169,8 @@ impl Root {
             split: Default::default(),
             compare: Default::default(),
             parts: None,
+            shelf: shelf::ShelfUi::new(cx),
+            side: Default::default(),
             closed: None,
         };
         root.init_file_ops(window, cx);

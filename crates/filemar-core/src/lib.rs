@@ -38,6 +38,7 @@ pub mod scape;
 pub mod search;
 pub mod session;
 pub mod settings;
+pub mod shelf;
 pub mod sidebar;
 pub mod store;
 pub mod tags;

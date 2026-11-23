@@ -185,7 +185,10 @@ Each thing to remember is one sentence here, never a Claude memory file and neve
 - Todo: a Git display in the file list, where files in a repository show whether they are modified, new or ignored
   (column or icon overlay) and the status bar shows the branch, with the status read on a worker and kept up to date
   by the watcher.
-- Todo: a shelf that collects files from several folders, which are then copied or moved together in one operation.
+- The shelf (core `shelf`, `crate::shelf`, `app/shelf.rs`) collects files from several folders for one copy or move,
+  is one per process saved in the session, opens at the user's choice of 2026-11-23 as a flyout from its command bar
+  button with a count (a drop zone slides in while files are dragged) or is pinned below the preview pane in the
+  right column (`app/side_column.rs`), and empties after a copy as after a move.
 - Todo: saved searches that open as a virtual tab (`::Search:<name>`, like `::Tag:<name>`) and stay up to date.
 - Todo: the Properties dialog, which already changes the mode bits of one item (Linux, SFTP), also changes them for
   several items (a dash where only some have a bit) and optionally for a folder's whole contents as a job, offers

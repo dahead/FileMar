@@ -21,6 +21,8 @@ pub struct Session {
     pub recent_files: RecentFolders,
     /// The last run of each rsync pair, by pair id.
     pub sync_runs: std::collections::BTreeMap<String, crate::cloud::SyncRun>,
+    /// Files and folders collected on the shelf (one for all windows).
+    pub shelf: crate::shelf::Shelf,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
