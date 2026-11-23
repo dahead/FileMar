@@ -2877,6 +2877,11 @@ msgstr ""
 msgid "plat.enter_with"
 msgstr ""
 
+msgid "plat.fanned_out"
+msgid_plural "plat.fanned_out"
+msgstr[0] ""
+msgstr[1] ""
+
 msgid "plat.fast_travel"
 msgstr ""
 
@@ -2917,9 +2922,6 @@ msgid "plat.house_hint_drop"
 msgstr ""
 
 msgid "plat.key_backpack"
-msgstr ""
-
-msgid "plat.key_down"
 msgstr ""
 
 msgid "plat.key_drop"
@@ -3039,6 +3041,23 @@ msgid "plat.sign_no_date"
 msgstr ""
 
 msgid "plat.sign_no_extension"
+msgstr ""
+
+msgid "plat.size_below"
+msgstr ""
+
+msgid "plat.size_from"
+msgstr ""
+
+msgid "plat.size_legend"
+msgstr ""
+
+msgid "plat.stack_detail"
+msgid_plural "plat.stack_detail"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "plat.stack_hint"
 msgstr ""
 
 msgid "plat.tagged"

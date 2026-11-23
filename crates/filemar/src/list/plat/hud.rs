@@ -91,6 +91,7 @@ impl FileList {
         }
         self.plat_paint_crumbs(pt, bar, right);
         self.plat_paint_strip(pt);
+        self.plat_paint_legend(pt);
         if let Some((msg, at)) = &self.plat.toast
             && crate::anim::now() - at < tp::TOAST
         {
@@ -169,6 +170,43 @@ impl FileList {
         let marker = [v2(x, strip.top() + 2.0), v2(x - 5.0, strip.top() - 5.0), v2(x + 5.0, strip.top() - 5.0)];
         pt.polygon(&marker, self.palette.accent);
         pt.rect(Rect::from_min_size(v2(x - 1.0, strip.top()), v2(2.0, tp::STRIP_HEIGHT)), 0.0, self.palette.accent);
+    }
+
+    /// The legend of the size classes at the bottom left, over the strip: a bar as high as each class's pedestal
+    /// with the sizes it stands for.
+    fn plat_paint_legend(&self, pt: &mut Painter) {
+        use filemar_core::plat::terrain::{CLASS_LIMITS, TOP_CLASS};
+        let a = self.plat.area;
+        let (fill, text, dim) = self.plat_label_colors(pt.cx);
+        let mut labels: Vec<String> = Vec::with_capacity(TOP_CLASS as usize + 1);
+        let mut size = String::new();
+        for (k, &limit) in CLASS_LIMITS.iter().enumerate() {
+            super::super::format::size_human(limit, &mut size);
+            labels.push(tf!("plat.size_below", size));
+            if k + 1 == CLASS_LIMITS.len() {
+                labels.push(tf!("plat.size_from", size));
+            }
+        }
+        let title = t("plat.size_legend");
+        let gap = tp::LEGEND_GAP;
+        let widths: Vec<f32> = labels.iter().map(|l| f32::from(pt.shape(l, Size::Small, dim).width())).collect();
+        let title_w = f32::from(pt.shape(title, Size::Small, text).width());
+        let inner: f32 = title_w + widths.iter().map(|w| w + tp::LEGEND_BAR + 4.0 + gap).sum::<f32>();
+        let h = tp::LEGEND_BAR * (TOP_CLASS as f32 + 1.0) + 2.0 * tp::PLATE_PAD;
+        let r = Rect::from_min_size(
+            v2(a.left() + 8.0, a.bottom() - tp::STRIP_HEIGHT - 8.0 - h),
+            v2(inner + 2.0 * tp::PLATE_PAD, h),
+        );
+        pt.rect(r, tp::PLATE_RADIUS, fill);
+        let base = r.bottom() - tp::PLATE_PAD;
+        let mut x = r.left() + tp::PLATE_PAD;
+        x += pt.text(v2(x, base - 6.0), Align::Left, title, Size::Small, text) + gap;
+        for (k, label) in labels.iter().enumerate() {
+            let bar_h = tp::LEGEND_BAR * (k as f32 + 1.0);
+            pt.rect(Rect::from_min_size(v2(x, base - bar_h), v2(tp::LEGEND_BAR, bar_h)), 1.0, dim);
+            x += tp::LEGEND_BAR + 4.0;
+            x += pt.text(v2(x, base - 6.0), Align::Left, label, Size::Small, dim) + gap;
+        }
     }
 
     /// How many items into the shown part the character is, by the files and houses left of it.

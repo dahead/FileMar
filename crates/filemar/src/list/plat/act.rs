@@ -13,7 +13,7 @@ use filemar_core::i18n::t;
 use filemar_core::plat::body::Input;
 use filemar_core::plat::level::{GROUND, WAY_REACH, WAY_UP_X};
 use filemar_core::plat::settings::Action;
-use filemar_core::tf;
+use filemar_core::{tf, tn};
 use gpui::Context;
 
 /// The bit of an action in the held and pressed masks.
@@ -43,10 +43,9 @@ impl FileList {
             run: self.plat.run,
             jump_held: on(held, Action::Jump),
             jump_pressed: on(pressed, Action::Jump),
-            drop: on(pressed, Action::Down),
         };
         self.plat.pressed = 0;
-        if input.dir != 0.0 || input.jump_pressed || input.drop {
+        if input.dir != 0.0 || input.jump_pressed {
             self.plat.auto = None;
             self.plat.moved_once = true;
         } else if let Some(auto) = self.plat_auto_input(now) {
@@ -62,6 +61,7 @@ impl FileList {
         } else if ev.edge < 0 && part > 0 {
             self.plat_show_part(part - 1, true, cx);
         }
+        self.plat_gather(cx);
         let b = self.plat.body;
         let at = if b.grounded { self.plat.level.object_at(b.x, b.y) } else { self.plat.at };
         let house = self.plat.level.house_at(b.x);
@@ -153,8 +153,14 @@ impl FileList {
         false
     }
 
-    /// Enters folder `item`'s house or opens the file (an archive is looked into like a folder, read-only).
+    /// Enters folder `item`'s house, fans a stack out, or opens the file (an archive is looked into like a folder,
+    /// read-only).
     pub(super) fn plat_use(&mut self, item: u32, cx: &mut Context<Self>) {
+        if self.plat_is_stack(item) {
+            self.plat_fan_out(item, cx);
+            let n = self.plat.stacks.get(&item).map_or(0, Vec::len);
+            return self.plat_toast(tn!("plat.fanned_out", n, n), cx);
+        }
         let path = self.item_path(item as usize);
         let name = self.display_name(item as usize).to_owned();
         match self.plat_pic(item) {
@@ -191,8 +197,7 @@ impl FileList {
     pub(super) fn plat_tag(&mut self, cx: &mut Context<Self>) {
         match self.plat_focus_item() {
             Some(item) => {
-                self.sel.toggle(item);
-                self.sel.cursor = Some(item);
+                self.plat_toggle(item);
                 self.plat.pose = Some((crate::anim::now(), true));
             }
             None => self.plat_toast(t("plat.nothing_to_tag").to_owned(), cx),
@@ -204,7 +209,10 @@ impl FileList {
     pub(super) fn plat_context_menu(&mut self, item: Option<u32>, at: V2, cx: &mut Context<Self>) {
         match item {
             Some(item) if self.sel.is_selected(item) => self.sel.cursor = Some(item),
-            Some(item) => self.sel.select_only(item),
+            Some(item) => {
+                self.sel.clear();
+                self.plat_toggle(item);
+            }
             None => self.sel.clear(),
         }
         cx.emit(ListEvent::ContextMenu(at.to_point()));

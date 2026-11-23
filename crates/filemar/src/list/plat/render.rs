@@ -1,15 +1,17 @@
 //! The level drawn into a small image on the CPU: the sky (or a cave's rock) in bands, two background layers moving
-//! slower than the camera (parallax, still with reduced motion), the back row of houses, the secret areas, the ways
-//! at both ends, the
-//! signposts, ledges and ground from tiles, the objects with their looks (a flag on tagged ones, an outline on the
-//! one the character stands at, sparkles on new ones, weathered old ones, see-through hidden ones), the character,
-//! and the closing circle of a door's transition. Nothing here allocates once the image has its size.
+//! slower than the camera (parallax, still with reduced motion), the back row of houses on their terrace, the
+//! secret areas, the ways at both ends, the signposts, the terrain (`ground`), the objects with their looks (a flag
+//! on tagged ones, an outline on the one the character stands at, sparkles on new ones, weathered old ones,
+//! see-through hidden ones, copies behind a stack), the character, and the closing circle of a door's transition.
+//! Nothing here allocates once the image has its size.
 
 use super::super::fps::art::{ACCENT_KEY, Tex, mix, noise, scale};
 use super::art::{self, CRITTER_KEY, DOOR_H, DOOR_W, Theme, Tiles};
-use filemar_core::plat::level::{GROUND, LEDGE_THICK, Level, TILE_PX, WAY_UP_X};
+use filemar_core::plat::level::{GROUND, Level, TILE_PX, WAY_UP_X};
 
 const T: f32 = TILE_PX as f32;
+/// How high a secret alcove rises over the pedestals of its hidden files (tiles).
+const SECRET_H: f32 = 3.5;
 
 #[derive(Default)]
 pub(super) struct Canvas {
@@ -56,6 +58,8 @@ pub(super) const AT: u8 = 2;
 pub(super) const HIDDEN: u8 = 4;
 pub(super) const RECENT: u8 = 8;
 pub(super) const OLD: u8 = 16;
+/// A stack of related files: copies of the front file's look show behind it.
+pub(super) const STACK: u8 = 32;
 
 /// An object as drawn this frame (image pixels relative to the level, not to the camera).
 #[derive(Clone, Copy)]
@@ -91,6 +95,8 @@ pub(super) struct Scene<'a> {
     pub seed: u32,
     pub objects: &'a [ObjDraw],
     pub houses: &'a [super::houses::HouseDraw],
+    /// The slots of the fanned-out stack's files (tiles).
+    pub fanned: Option<(f32, f32)>,
     /// The character: feet (level pixels), frame, facing (-1 left), carrying.
     pub player: (f32, f32),
     pub frame: usize,
@@ -124,15 +130,18 @@ impl Ink {
 
 pub(super) fn render(c: &mut Canvas, s: &Scene) {
     background(c, s);
-    let (cx, cy) = (s.cam.0.round(), s.cam.1.round());
+    let cam = (s.cam.0.round(), s.cam.1.round());
+    let (cx, cy) = cam;
+    super::ground::terrace(c, s, cam);
     for h in s.houses {
-        super::houses::paint(c, h, (cx, cy), s.accent);
+        super::houses::paint(c, h, cam, s.accent);
     }
     let ground = GROUND * T - cy;
     let dark = mix(s.theme.fill, 0xFF000000, 0.55);
     for &(x0, x1) in &s.level.secrets {
         let (a, b) = (x0 * T - cx, x1 * T - cx);
-        fill(c, a as i32, (ground - 4.5 * T) as i32, b as i32, ground as i32, |x, y| {
+        let top = (s.level.top(x0, x1) - SECRET_H) * T - cy;
+        fill(c, a as i32, top as i32, b as i32, ground as i32, |x, y| {
             if noise(x, y, 41) > 0.93 { scale(dark, 1.3) } else { dark }
         });
     }
@@ -144,28 +153,13 @@ pub(super) fn render(c: &mut Canvas, s: &Scene) {
         blit(c, &a.way_on, x, ground - DOOR_H as f32, 1.0, ink);
     }
     for p in &s.level.posts {
-        post(c, p.x * T - cx, ground);
+        post(c, p.x * T - cx, s.level.floor_at(p.x) * T - cy);
     }
-    for l in &s.level.ledges {
-        let (x0, x1, y) = ((l.x0 * T - cx) as i32, (l.x1 * T - cx) as i32, (l.y * T - cy) as i32);
-        let h = (LEDGE_THICK * T) as i32;
-        let tex = &s.tiles.ledge;
-        fill(c, x0, y, x1, y + h, |x, yy| {
-            let wx = (x as i32 + cx as i32).rem_euclid(16) as usize;
-            tex.px[((yy as i32 - y).clamp(0, 7) as usize) * 16 + wx]
-        });
-    }
-    let (top, rest) = (&s.tiles.top, &s.tiles.fill);
-    let g = ground as i32;
-    fill(c, 0, g, c.w as i32, c.h as i32, |x, y| {
-        let wx = (x as i32 + cx as i32).rem_euclid(16) as usize;
-        let dy = y as i32 - g;
-        if dy < 16 { top.px[dy as usize * 16 + wx] } else { rest.px[(dy % 16) as usize * 16 + wx] }
-    });
+    super::ground::terrain(c, s, cam);
     for o in s.objects {
-        object(c, o, (cx, cy), s);
+        object(c, o, cam, s);
     }
-    player(c, s, (cx, cy));
+    player(c, s, cam);
     if let Some(k) = s.iris {
         iris(c, (s.player.0 - cx, s.player.1 - cy - T / 2.0), k);
     }
@@ -302,6 +296,13 @@ fn object(c: &mut Canvas, o: &ObjDraw, (cx, cy): (f32, f32), s: &Scene) {
         }
     }
     ink.weathered = o.look & OLD != 0;
+    if o.look & STACK != 0 {
+        let back = Ink { alpha: ink.alpha * 0.75, ..ink };
+        for k in [2.0, 1.0] {
+            let off = k * crate::theme::plat::STACK_OFFSET;
+            blit(c, tex, x - off, y - off, scale_by, Ink { weathered: true, ..back });
+        }
+    }
     blit(c, tex, x, y, scale_by, ink);
     if o.look & RECENT != 0 {
         for k in 0..3u32 {
@@ -373,11 +374,4 @@ fn iris(c: &mut Canvas, (x, y): (f32, f32), k: f32) {
             }
         }
     }
-}
-
-/// An object's scale for a file of `size` bytes: logarithmic between the smallest and the largest.
-pub(super) fn object_scale(size: u64) -> f32 {
-    use crate::theme::plat as tp;
-    let t = (((size as f64) + 1.0).log10() as f32 / tp::OBJECT_FULL_LOG).clamp(0.0, 1.0);
-    tp::OBJECT_MIN + (tp::OBJECT_MAX - tp::OBJECT_MIN) * t
 }

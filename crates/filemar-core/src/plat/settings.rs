@@ -1,6 +1,6 @@
 //! Preferences of the platformer view: pixel size, label contrast, the cleanup mode and the key of every action
-//! (GPUI key names: `"a"`, `"space"`, `"tab"`, `"/"`). The arrow keys always move (Up enters the house in front,
-//! Down drops through a ledge) and Shift always runs, whatever the bindings say.
+//! (GPUI key names: `"a"`, `"space"`, `"tab"`, `"/"`). The arrow keys always move (Up enters the house in front)
+//! and Shift always runs, whatever the bindings say.
 
 use serde::{Deserialize, Serialize};
 
@@ -22,7 +22,8 @@ impl Default for PlatSettings {
 }
 
 /// How large the world's pixels are: the height of the image the level is drawn into (the screen shows it at a
-/// whole multiple, so it may come out a little taller).
+/// whole multiple, so it may come out a little taller). The largest pixels still fit the vertical budget of the
+/// terrain (`plat::terrain`): the highest pedestal with its file and bell, the houses' terrace and the bars.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum PlatPixels {
     Large,
@@ -34,8 +35,8 @@ pub enum PlatPixels {
 impl PlatPixels {
     pub fn lines(self) -> u32 {
         match self {
-            PlatPixels::Large => 180,
-            PlatPixels::Medium => 216,
+            PlatPixels::Large => 216,
+            PlatPixels::Medium => 240,
             PlatPixels::Small => 288,
         }
     }
@@ -47,8 +48,6 @@ pub enum Action {
     Left,
     Right,
     Jump,
-    /// Drops through the ledge the character stands on.
-    Down,
     /// Opens the file the character stands at (an archive: looks into it), takes the way up or on.
     Interact,
     /// Enters the house (subfolder) the character stands in front of, takes the way up or on.
@@ -75,11 +74,10 @@ pub enum Action {
 }
 
 impl Action {
-    pub const ALL: [Action; 16] = [
+    pub const ALL: [Action; 15] = [
         Action::Left,
         Action::Right,
         Action::Jump,
-        Action::Down,
         Action::Interact,
         Action::Enter,
         Action::Tag,
@@ -96,7 +94,7 @@ impl Action {
 
     /// Whether the action lasts while its key is held instead of happening once.
     pub fn held(self) -> bool {
-        matches!(self, Action::Left | Action::Right | Action::Jump | Action::Down)
+        matches!(self, Action::Left | Action::Right | Action::Jump)
     }
 }
 
@@ -106,7 +104,6 @@ pub struct PlatKeys {
     pub left: String,
     pub right: String,
     pub jump: String,
-    pub down: String,
     pub interact: String,
     pub enter: String,
     pub tag: String,
@@ -128,7 +125,6 @@ impl Default for PlatKeys {
             left: k("a"),
             right: k("d"),
             jump: k("space"),
-            down: k("s"),
             interact: k("e"),
             enter: k("w"),
             tag: k("f"),
@@ -151,7 +147,6 @@ impl PlatKeys {
             Action::Left => &self.left,
             Action::Right => &self.right,
             Action::Jump => &self.jump,
-            Action::Down => &self.down,
             Action::Interact => &self.interact,
             Action::Enter => &self.enter,
             Action::Tag => &self.tag,
@@ -172,7 +167,6 @@ impl PlatKeys {
             Action::Left => &mut self.left,
             Action::Right => &mut self.right,
             Action::Jump => &mut self.jump,
-            Action::Down => &mut self.down,
             Action::Interact => &mut self.interact,
             Action::Enter => &mut self.enter,
             Action::Tag => &mut self.tag,
@@ -195,7 +189,6 @@ impl PlatKeys {
             "left" => return Some(Action::Left),
             "right" => return Some(Action::Right),
             "up" => return Some(Action::Enter),
-            "down" => return Some(Action::Down),
             _ => {}
         }
         Action::ALL.into_iter().find(|&a| self.get(a).eq_ignore_ascii_case(key))

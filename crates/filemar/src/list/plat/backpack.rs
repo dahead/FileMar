@@ -17,7 +17,7 @@ impl FileList {
     pub(super) fn plat_pick_up(&mut self, moving: bool, cx: &mut Context<Self>) {
         match self.plat_at_item() {
             Some(item) if self.sel.is_selected(item) => self.plat_take(self.sel.in_order(&self.view).collect(), cx),
-            Some(item) => self.plat_take(vec![item], cx),
+            Some(item) => self.plat_take(self.plat_members(item), cx),
             None if !self.plat.backpack.is_empty() => self.plat_drop(moving, cx),
             None => self.plat_toast(t("plat.nothing_to_pick_up").to_owned(), cx),
         }
@@ -28,7 +28,7 @@ impl FileList {
     pub(super) fn plat_take_selection(&mut self, cx: &mut Context<Self>) {
         let items: Vec<u32> = self.sel.in_order(&self.view).collect();
         match self.plat_focus_item() {
-            Some(item) if items.is_empty() => self.plat_take(vec![item], cx),
+            Some(item) if items.is_empty() => self.plat_take(self.plat_members(item), cx),
             _ => self.plat_take(items, cx),
         }
     }

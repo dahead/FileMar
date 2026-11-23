@@ -10,7 +10,7 @@ use super::labels::plate;
 use super::render::Pic;
 use crate::theme::plat as tp;
 use filemar_core::i18n::t;
-use filemar_core::plat::level::{GROUND, TILE_PX, WAY_REACH, WAY_UP_X};
+use filemar_core::plat::level::{GROUND, TERRACE, TILE_PX, WAY_REACH, WAY_UP_X};
 use filemar_core::plat::settings::Action;
 use filemar_core::{tf, tn};
 
@@ -61,9 +61,9 @@ impl FileList {
         // The house behind a file: its key and whole name on a line of its own.
         let mut behind = String::new();
         let (title, detail, hint, top) = if let Some(o) = self.plat.at.and_then(|k| self.plat.level.objects.get(k)) {
-            let it = self.listing.item(o.item as usize);
             let archive = crate::archive::is_archive_name(self.listing.name(o.item as usize));
             let hint = match self.plat_pic(o.item) {
+                _ if o.count > 1 => tf!("plat.stack_hint", k(Action::Interact), k(Action::Tag), k(Action::PickUp)),
                 Pic::Critter(_) => tf!("plat.critter_hint", k(Action::Tag)),
                 _ if archive => tf!("plat.archive_hint", k(Action::Interact), k(Action::Tag), k(Action::PickUp)),
                 _ => tf!("plat.file_hint", k(Action::Interact), k(Action::Tag), k(Action::PickUp)),
@@ -71,9 +71,15 @@ impl FileList {
             if let Some(h) = house {
                 behind = tf!("plat.house_behind", UP, self.display_name(h.item as usize));
             }
-            let top = 16.0 * super::render::object_scale(it.size);
+            let top = 16.0 * tp::OBJECT_SCALE;
             let name = self.display_name(o.item as usize).to_owned();
-            (name, self.plat_detail(o.item), hint, self.plat_to_screen(o.x * T, o.y * T - top - 4.0))
+            let mut detail = self.plat_detail(o.item);
+            if o.count > 1 {
+                let mut total = String::new();
+                super::super::format::size_human(self.plat_stack_bytes(o.item), &mut total);
+                detail = tn!("plat.stack_detail", o.count as usize, o.count, total);
+            }
+            (name, detail, hint, self.plat_to_screen(o.x * T, o.y * T - top - 4.0))
         } else if let Some(h) = house {
             let hint = match self.plat_pic(h.item) {
                 Pic::Gate => t("plat.gate_hint").to_owned(),
@@ -82,7 +88,7 @@ impl FileList {
                 }
                 _ => tf!("plat.house_hint", UP, k(Action::Tag), k(Action::PickUp)),
             };
-            let top = GROUND - filemar_core::plat::house::height(self.plat_count(h.item));
+            let top = GROUND - TERRACE - filemar_core::plat::house::height(self.plat_count(h.item));
             let name = self.display_name(h.item as usize).to_owned();
             (name, self.plat_detail(h.item), hint, self.plat_to_screen(h.x * T, top * T - 4.0))
         } else if on_ground && (b.x - WAY_UP_X).abs() < WAY_REACH {

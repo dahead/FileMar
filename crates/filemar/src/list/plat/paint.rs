@@ -7,7 +7,7 @@ use super::super::FileList;
 use super::super::geom::{Rect, V2, v2};
 use super::super::text::Painter;
 use super::art::{self, IN_AIR, INTERACTING, RUNNING, STANDING};
-use super::render::{self, AT, HIDDEN, OLD, ObjDraw, Pic, RECENT, Scene, TAGGED, WayOn};
+use super::render::{self, AT, HIDDEN, OLD, ObjDraw, RECENT, STACK, Scene, TAGGED, WayOn};
 use super::{Overlay, Then};
 use crate::shared::Shared;
 use crate::theme::plat as tp;
@@ -80,6 +80,7 @@ impl FileList {
             seed: self.plat.seed,
             objects: &draws,
             houses: &houses,
+            fanned: self.plat_fanned_range(),
             player: (b.x * T, b.y * T),
             frame,
             facing: b.facing,
@@ -136,6 +137,9 @@ impl FileList {
     }
 
     /// Moves the camera towards the character (a look ahead where it walks); returns whether it still moves.
+    /// Upright the camera holds the baseline a tile above the bottom bar, so the highest pedestal with its file and
+    /// bell and the houses fit above it (the vertical budget of core `plat::terrain`); only where the view is too
+    /// low for that does it follow the character up.
     fn plat_camera(&mut self, now: f64, reduce: bool) -> bool {
         let c = &self.plat.canvas;
         let (w, h) = (c.w as f32, c.h as f32);
@@ -144,7 +148,10 @@ impl FileList {
         let ahead = if b.vx.abs() > 0.5 { b.facing * tp::LOOK_AHEAD * T } else { 0.0 };
         let mut tx = b.x * T + ahead - w / 2.0;
         tx = if width <= w { (width - w) / 2.0 } else { tx.clamp(0.0, width - w) };
-        let ty = (b.y * T - h * tp::FEET_AT).min(filemar_core::plat::level::GROUND * T + 3.0 * T - h);
+        let px = self.plat.px.max(0.01);
+        let resting = filemar_core::plat::level::GROUND * T + T + tp::STRIP_HEIGHT / px - h;
+        let head_room = b.y * T - tp::HEAD_ROOM * T - tp::HUD_HEIGHT / px;
+        let ty = resting.min(head_room);
         let dt = self.plat.last.map_or(1.0 / 60.0, |t| ((now - t) as f32).clamp(0.0, tp::STEP_MAX));
         let (cx, cy) = match self.plat.cam {
             Some((cx, cy)) if !reduce => {
@@ -199,8 +206,11 @@ impl FileList {
             }
             let it = self.listing.item(o.item as usize);
             let mut look = 0;
-            if self.sel.is_selected(o.item) {
+            if self.plat_all_selected(o.item) {
                 look |= TAGGED;
+            }
+            if o.count > 1 {
+                look |= STACK;
             }
             if self.plat.at == Some(k) {
                 look |= AT;
@@ -215,10 +225,7 @@ impl FileList {
                 look |= OLD;
             }
             let pic = self.plat_pic(o.item);
-            let scale = match pic {
-                Pic::File(_) | Pic::Critter(_) => render::object_scale(it.size),
-                _ => 1.0,
-            };
+            let scale = tp::OBJECT_SCALE;
             let (drop, alpha) = if reduce { (0.0, 1.0) } else { self.plat_drop_in(o.item, now) };
             animating |= alpha < 1.0;
             draws.push(ObjDraw {

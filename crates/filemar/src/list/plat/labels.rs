@@ -10,7 +10,7 @@ use crate::theme::plat as tp;
 use filemar_core::i18n::t;
 use filemar_core::listing::group::SIZE_GROUPS;
 use filemar_core::plat::house::HOUSE_W;
-use filemar_core::plat::level::{GROUND, TILE_PX, WAY_UP_X};
+use filemar_core::plat::level::{GROUND, TERRACE, TILE_PX, WAY_UP_X};
 use filemar_core::plat::sign::Sign;
 use filemar_core::tf;
 use gpui::Rgba;
@@ -110,7 +110,7 @@ impl FileList {
                 continue;
             }
             let label = self.plat_sign_text(p.sign);
-            let c = self.plat_to_screen(p.x * T, ground - 28.0);
+            let c = self.plat_to_screen(p.x * T, self.plat.level.floor_at(p.x) * T - 28.0);
             let (line, _) = pt.name_line_in(&label, Size::Map, tp::SIGN_TEXT, 28.0 * self.plat.px - 4.0);
             pt.line(&line, c.x - f32::from(line.width()) / 2.0, c.y, Size::Map);
         }
@@ -118,10 +118,12 @@ impl FileList {
             if !visible(o.x * T) || self.plat.at == Some(k) {
                 continue;
             }
-            let s = super::render::object_scale(self.listing.item(o.item as usize).size);
-            let at = self.plat_to_screen(o.x * T, o.y * T - 16.0 * s - 3.0);
+            let at = self.plat_to_screen(o.x * T, o.y * T - 16.0 * tp::OBJECT_SCALE - 3.0);
             let color = if o.hidden { dim } else { text };
-            plate(pt, at, &[(self.display_name(o.item as usize), Size::Small, color)], fill, true, slot);
+            let r = plate(pt, at, &[(self.display_name(o.item as usize), Size::Small, color)], fill, true, slot);
+            if o.count > 1 {
+                self.plat_paint_badge(pt, r, o.count);
+            }
         }
         self.plat_paint_house_labels(pt);
         self.plat_paint_note(pt, a);
@@ -137,11 +139,22 @@ impl FileList {
             if h.x1 * T < cam_x || h.x0 * T > cam_x + w || self.plat.house == Some(k) {
                 continue;
             }
-            let top = GROUND - filemar_core::plat::house::height(self.plat_count(h.item));
+            let top = GROUND - TERRACE - filemar_core::plat::house::height(self.plat_count(h.item));
             let at = self.plat_to_screen(h.x * T, top * T - 2.0);
             let color = if h.hidden { dim } else { text };
             plate(pt, at, &[(self.display_name(h.item as usize), Size::Small, color)], fill, true, room);
         }
+    }
+
+    /// A stack's count badge at the top right of its label plate `r`.
+    pub(super) fn plat_paint_badge(&self, pt: &mut Painter, r: Rect, count: u32) {
+        let text = format!("×{count}");
+        let line = pt.shape(&text, Size::Small, tp::WHITE);
+        let w = f32::from(line.width()) + tp::PLATE_PAD * 2.0;
+        let h = pt.line_height(Size::Small);
+        let b = Rect::from_min_size(v2(r.right() - w * 0.5, r.top() - h * 0.6), v2(w, h));
+        pt.rect(b, h / 2.0, self.palette.accent);
+        pt.line(&line, b.left() + tp::PLATE_PAD, b.center().y, Size::Small);
     }
 
     /// A note in the middle of the level: still loading, why the folder could not be read, or that it is empty.

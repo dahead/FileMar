@@ -1,8 +1,9 @@
 //! The world's art, all of it made here or in `pixels`: six folder themes (meadow, dusk, snow, desert, forest,
-//! night), each with a cave variant for deep folders, with their sky, background silhouettes and ground, ledge and
-//! fill tiles drawn by small procedures; the arched doors of the way up to the parent and the way on; and the
-//! character's frames (the subfolders' houses are drawn in `houses`). The file objects are the first-person view's 16-pixel sprites of the file classes, so a kind
-//! of file looks the same in both. Built once per process; pixels are `0xAARRGGBB` (alpha 0: see-through).
+//! night), each with a cave variant for deep folders, with their sky, background silhouettes, pedestal stone and
+//! the ground's surface and fill tiles drawn by small procedures; the arched doors of the way up to the parent and
+//! the way on; and the character's frames (the subfolders' houses are drawn in `houses`). The file objects are the
+//! first-person view's 16-pixel sprites of the file classes, so a kind of file looks the same in both. Built once
+//! per process; pixels are `0xAARRGGBB` (alpha 0: see-through).
 
 use super::super::fps::art::{ACCENT_KEY, Tex, mix, noise, scale};
 use super::pixels::{AIR, BLINK, BODY, CRITTER, PACK, PASS, STAND, STRIDE};
@@ -23,17 +24,17 @@ pub struct Theme {
     /// The far and the near background silhouettes.
     pub far: u32,
     pub near: u32,
-    /// The ground's surface, its fill and the ledges.
+    /// The ground's surface, its fill and the pedestals' stone.
     pub top: u32,
     pub fill: u32,
-    pub ledge: u32,
+    pub stone: u32,
     pub stars: bool,
     /// Underground: rock walls instead of the sky, stalactites instead of hills.
     pub cave: bool,
 }
 
-const fn theme(sky: [u32; 2], far: u32, near: u32, top: u32, fill: u32, ledge: u32, stars: bool) -> Theme {
-    Theme { sky, far, near, top, fill, ledge, stars, cave: false }
+const fn theme(sky: [u32; 2], far: u32, near: u32, top: u32, fill: u32, stone: u32, stars: bool) -> Theme {
+    Theme { sky, far, near, top, fill, stone, stars, cave: false }
 }
 
 pub const THEMES: [Theme; 6] = [
@@ -61,7 +62,7 @@ impl Theme {
             near: dark(self.fill, 0.35),
             top: mix(self.fill, 0xFF8A8A90, 0.45),
             fill: dark(self.fill, 0.3),
-            ledge: mix(self.ledge, 0xFF707078, 0.5),
+            stone: mix(self.stone, 0xFF707078, 0.5),
             stars: false,
             cave: true,
         }
@@ -70,10 +71,9 @@ impl Theme {
 
 /// The tiles of a theme.
 pub struct Tiles {
-    /// The ground's top row, the ground below it, a ledge (16 by 8).
+    /// The ground's top row and the ground below it.
     pub top: Tex,
     pub fill: Tex,
-    pub ledge: Tex,
 }
 
 pub struct Art {
@@ -171,16 +171,7 @@ fn tiles(t: &Theme, seed: u32) -> Tiles {
         let base = if stone { mix(t.fill, 0xFF9A9AA0, 0.35) } else { t.fill };
         scale(base, 0.8 + noise(x / 2, y / 2, seed + 4) * 0.3)
     });
-    let ledge = tex(16, 8, |x, y| {
-        if y == 0 {
-            return scale(t.ledge, 1.3);
-        }
-        if y == 7 || x % 8 == 0 {
-            return scale(t.ledge, 0.55);
-        }
-        scale(t.ledge, 0.85 + noise(x, y, seed + 5) * 0.25)
-    });
-    Tiles { top, fill, ledge }
+    Tiles { top, fill }
 }
 
 /// An arched door texture: `inside(x, y)` paints the opening, `frame` its border (outside the arch: see-through).

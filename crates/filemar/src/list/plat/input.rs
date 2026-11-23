@@ -1,5 +1,5 @@
 //! The mouse in the platformer view: a click on a file or a house makes the character run there by itself (jumping
-//! up to a ledge on its own), a double click also opens the file or enters the house, Ctrl+click tags it, a click on
+//! up steps and pedestals on its own), a double click also opens the file or enters the house, Ctrl+click tags it, a click on
 //! free ground runs to that spot; the right button opens the context menu of the clicked item (or of the folder),
 //! the middle button opens a clicked house in a new tab. A file in front of a house is hit before the house. Clicks on the bars (breadcrumbs, progress strip) and on open panels work as
 //! well; the wheel scrolls an open list.
@@ -9,7 +9,7 @@ use super::super::ListEvent;
 use super::super::geom::{Rect, V2, v2};
 use super::Overlay;
 use crate::theme::plat as tp;
-use filemar_core::plat::level::{GROUND, LEDGE, TILE_PX, WAY_UP_X};
+use filemar_core::plat::level::{GROUND, TERRACE, TILE_PX};
 use gpui::{
     Context, DispatchPhase, Hitbox, MouseButton, MouseDownEvent, ScrollDelta, ScrollWheelEvent, WeakEntity, Window,
 };
@@ -25,8 +25,9 @@ impl FileList {
         let q = self.plat_from_screen(p);
         let x = q.x / T;
         let h = self.plat.level.houses.get(self.plat.level.house_at(x)?)?;
-        let top = GROUND - filemar_core::plat::house::height(self.plat_count(h.item));
-        (q.y >= top * T && q.y <= GROUND * T).then_some(h.item)
+        let base = GROUND - TERRACE;
+        let top = base - filemar_core::plat::house::height(self.plat_count(h.item));
+        (q.y >= top * T && q.y <= base * T).then_some(h.item)
     }
 
     /// The object (index in the level) drawn under window position `p`.
@@ -35,7 +36,7 @@ impl FileList {
         let slack = 3.0;
         self.plat.level.objects.iter().position(|o| {
             let (x, y) = (o.x * T, o.y * T);
-            let s = super::render::object_scale(self.listing.item(o.item as usize).size);
+            let s = tp::OBJECT_SCALE;
             let (half, h) = (8.0 * s, 16.0 * s);
             Rect::from_min_max(v2(x - half - slack, y - h - slack), v2(x + half + slack, y + slack)).contains(q)
         })
@@ -59,10 +60,7 @@ impl FileList {
             MouseButton::Left => {
                 self.plat.moved_once = true;
                 match hit {
-                    Some(item) if e.modifiers.control || e.modifiers.platform => {
-                        self.sel.toggle(item);
-                        self.sel.cursor = Some(item);
-                    }
+                    Some(item) if e.modifiers.control || e.modifiers.platform => self.plat_toggle(item),
                     Some(item) if e.click_count >= 2 => {
                         if self.plat_at_item() == Some(item) || self.plat_house_item() == Some(item) {
                             self.plat_use(item, cx);
@@ -74,10 +72,7 @@ impl FileList {
                     None => {
                         let q = self.plat_from_screen(p);
                         let x = (q.x / T).clamp(1.0, self.plat.level.width - 1.0);
-                        let on_ledge = q.y < (LEDGE + 0.5) * T && self.plat.level.ledge_at(x, LEDGE).is_some();
-                        let near_way = (x - WAY_UP_X).abs() < 1.5 || (x - self.plat.level.way_on_x()).abs() < 1.5;
-                        let y = if on_ledge && !near_way { LEDGE } else { GROUND };
-                        self.plat_run_to(x, y, None, false);
+                        self.plat_run_to(x, None, false);
                     }
                 }
             }

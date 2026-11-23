@@ -1,5 +1,5 @@
 //! Keys in the platformer view, from the settings' bindings (the arrow keys move as well, Up enters the house in
-//! front, Down drops through a ledge, Shift runs): moving and jumping last while held, the other actions happen once per press. A
+//! front, Shift runs): moving and jumping last while held, the other actions happen once per press. A
 //! letter no action is bound to starts type-ahead: the character warps to the first item whose name starts with
 //! what was typed, and further letters within a second continue the name. Keys with Ctrl or Alt and unbound keys
 //! go on to the window, so its commands (Enter opens the selection, F2 renames, Delete, Ctrl+C, …) work here as in
@@ -63,7 +63,7 @@ impl FileList {
             Action::Travel => self.plat_open(Overlay::List(panels::Finder::new(panels::Kind::Travel)), cx),
             Action::Parent => self.plat_parent(cx),
             Action::Leave => self.plat_leave(cx),
-            Action::Left | Action::Right | Action::Jump | Action::Down => {}
+            Action::Left | Action::Right | Action::Jump => {}
         }
         true
     }

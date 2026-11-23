@@ -1,0 +1,113 @@
+//! The ground of a level as a height map: floors side by side from the left end to the right, each flat, with
+//! nothing above or below them (no overhangs, no pits). A file's pedestal is as high as its size class, in tiles
+//! above the baseline, with the same fixed thresholds in every folder, so two files of one class always stand at
+//! one height. Neighbors more than a tile apart get steps in between, each a tile up or down and as narrow as the
+//! character can still stand on, so every floor is reached with a single small jump.
+//!
+//! The vertical budget, in tiles above the baseline: the highest pedestal (4), a file on it (up to 2), the bell
+//! above a file (its bottom 5 and its top 5.75 tiles over the file's floor, so 9.75 on the highest pedestal), the
+//! character's highest reach (9.3 there), the houses on their terrace 4 tiles up (up to 6 tall, so 10 tiles) and
+//! a label over the tallest roof: 165 pixels, and one tile of ground below the baseline. With the bars over and
+//! under the level (54 window pixels) it needs 208 image lines where the image is shown at twice its size and
+//! fewer where it is shown larger; 180 lines did not fit, so the largest pixels are 216 lines (`PlatPixels`).
+
+/// Where each class but the last ends (bytes, in the units the app shows sizes in, 1 KB = 1024 bytes): below
+/// 100 KB, 1 MB, 10 MB, 1 GB, and 1 GB or more.
+pub const CLASS_LIMITS: [u64; 4] = [100 << 10, 1 << 20, 10 << 20, 1 << 30];
+/// The highest class (its pedestal is this many tiles high).
+pub const TOP_CLASS: u8 = CLASS_LIMITS.len() as u8;
+/// The most a floor differs from its neighbor (tiles), and the width of a step between two floors.
+pub const MAX_RISE: f32 = 1.0;
+pub const STEP_W: f32 = 0.75;
+/// Heights closer than this count as the same.
+pub const EPS: f32 = 0.01;
+
+/// The size class of a file of `bytes` bytes: 0 to [`TOP_CLASS`].
+pub fn class_of(bytes: u64) -> u8 {
+    CLASS_LIMITS.iter().position(|&limit| bytes < limit).unwrap_or(CLASS_LIMITS.len()) as u8
+}
+
+/// What a floor is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FloorKind {
+    /// The plain ground at either end.
+    Ground,
+    /// A file's pedestal.
+    Pedestal,
+    /// A step between two floors.
+    Step,
+    /// The gap where a sort group starts (its signpost stands there).
+    Gap,
+}
+
+/// A flat floor: its top (`y` grows downwards) over `x0..x1`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Floor {
+    pub x0: f32,
+    pub x1: f32,
+    pub y: f32,
+    pub kind: FloorKind,
+}
+
+/// The floors of a level, built from left to right without gaps.
+#[derive(Clone, Debug, Default)]
+pub struct Terrain {
+    pub floors: Vec<Floor>,
+}
+
+impl Terrain {
+    /// Where the next floor starts.
+    pub fn end(&self) -> f32 {
+        self.floors.last().map_or(0.0, |f| f.x1)
+    }
+
+    /// The top of the last floor (`baseline` before any).
+    fn last_y(&self, baseline: f32) -> f32 {
+        self.floors.last().map_or(baseline, |f| f.y)
+    }
+
+    /// Adds a floor `w` wide at height `y`, with the steps it needs before it.
+    pub fn push(&mut self, w: f32, y: f32, kind: FloorKind, baseline: f32) {
+        let mut at = self.last_y(baseline);
+        while (y - at).abs() > MAX_RISE + EPS {
+            at += MAX_RISE * (y - at).signum();
+            self.push_flat(STEP_W, at, FloorKind::Step);
+        }
+        self.push_flat(w, y, kind);
+    }
+
+    fn push_flat(&mut self, w: f32, y: f32, kind: FloorKind) {
+        let x0 = self.end();
+        match self.floors.last_mut() {
+            Some(last) if last.kind == kind && kind != FloorKind::Pedestal && (last.y - y).abs() < EPS => {
+                last.x1 = x0 + w
+            }
+            _ => self.floors.push(Floor { x0, x1: x0 + w, y, kind }),
+        }
+    }
+
+    /// The highest top (smallest `y`) of the floors under `x0..=x1`; `fallback` outside every floor.
+    pub fn top(&self, x0: f32, x1: f32, fallback: f32) -> f32 {
+        let first = self.floors.partition_point(|f| f.x1 <= x0);
+        self.floors[first..].iter().take_while(|f| f.x0 <= x1).map(|f| f.y).fold(fallback, f32::min)
+    }
+
+    /// The floor under `x`.
+    pub fn at(&self, x: f32) -> Option<&Floor> {
+        let k = self.floors.partition_point(|f| f.x1 <= x);
+        self.floors.get(k).filter(|f| f.x0 <= x)
+    }
+
+    /// The x a body `half` wide moving from `x` by `dx` stops at when terrain higher than `feet` (by more than
+    /// [`EPS`]) stands in its way; `None` when nothing does.
+    pub fn wall(&self, x: f32, dx: f32, half: f32, feet: f32) -> Option<f32> {
+        let (lo, hi) = if dx >= 0.0 { (x - half, x + dx + half) } else { (x + dx - half, x + half) };
+        let first = self.floors.partition_point(|f| f.x1 <= lo);
+        let mut walls = self.floors[first..].iter().take_while(|f| f.x0 <= hi).filter(|f| f.y < feet - EPS);
+        if dx >= 0.0 {
+            walls.find(|f| f.x0 >= x).map(|f| f.x0 - half - 1e-4)
+        } else {
+            walls.filter(|f| f.x1 <= x).last().map(|f| f.x1 + half + 1e-4)
+        }
+    }
+}

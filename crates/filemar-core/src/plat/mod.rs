@@ -1,14 +1,16 @@
 //! The 2D platformer view (`ViewMode::Platformer`), UI-free: a folder is a side-scrolling level a small character
-//! runs and jumps through. The items stand along the level in the list's own sort order, files on the ground or on
-//! low floating ledges (every one reachable with a single jump), subfolders as narrow houses in a row behind them,
+//! runs and jumps through. The items stand along the level in the list's own sort order, files on pedestals as high
+//! as their size class (every one reachable with a single jump), subfolders as narrow houses in a row behind them,
 //! signposts where a sort group of the files starts (a letter, a year, a type, a size class); the level's left end
 //! leads up to the parent folder. A folder with more items than one level holds is cut into parts joined at their
-//! ends. [`level`] lays a level out, [`house`] sizes the houses, [`body`] moves the character (forgiving jumps:
-//! coyote time, jump buffering, variable height, ledges passable from below), [`sign`] names the sort groups,
-//! [`settings`] holds the view's preferences and keys.
+//! ends. [`level`] lays a level out on the [`terrain`] (pedestals and steps), [`house`] sizes the houses, [`body`]
+//! moves the character (forgiving jumps: coyote time, jump buffering, variable height), [`reach`] checks that a
+//! level can be walked, [`sign`] names the sort groups, [`settings`] holds the view's preferences and keys.
 
 pub mod body;
 pub mod house;
 pub mod level;
+pub mod reach;
 pub mod settings;
 pub mod sign;
+pub mod terrain;

@@ -8,8 +8,9 @@ use gpui::Rgba;
 pub const LOOK_AHEAD: f32 = 2.5;
 pub const FOLLOW_X: f32 = 6.0;
 pub const FOLLOW_Y: f32 = 4.0;
-/// Where the character's feet sit on the screen (share of its height from the top).
-pub const FEET_AT: f32 = 0.7;
+/// How much room (tiles) the camera keeps above the character's feet where the view is too low for the whole
+/// vertical budget.
+pub const HEAD_ROOM: f32 = 6.0;
 /// Parallax: how fast the far and the near background layer move with the camera.
 pub const PARALLAX_FAR: f32 = 0.2;
 pub const PARALLAX_NEAR: f32 = 0.5;
@@ -20,15 +21,17 @@ pub const UNDERGROUND: usize = 4;
 /// Files changed within this many seconds sparkle; files untouched for longer than the second look weathered.
 pub const RECENT_SECS: i64 = 24 * 3600;
 pub const OLD_SECS: i64 = 2 * 365 * 24 * 3600;
-/// File objects: scale at the smallest and the largest size, and the size (bytes, log 10) reaching the largest.
-pub const OBJECT_MIN: f32 = 1.0;
-pub const OBJECT_MAX: f32 = 2.0;
-pub const OBJECT_FULL_LOG: f32 = 9.5;
-/// Click-to-move: how close to its goal the character stops (tiles), how far before a ledge it jumps, and how long
-/// it tries at most (seconds).
+/// File objects: how many times their 16-pixel sprites are drawn (the same for every file: the pedestal shows the
+/// size), and how far behind a stack's front file its other files show (pixels).
+pub const OBJECT_SCALE: f32 = 1.5;
+pub const STACK_OFFSET: f32 = 3.0;
+/// A fanned-out stack gathers again once the character is this many slots away from its files.
+pub const GATHER_SLOTS: f32 = 1.0;
+/// Click-to-move: how close to its goal the character stops (tiles), how far ahead of its edge it looks for higher
+/// terrain to jump onto (tiles), and how long it tries at most (seconds).
 pub const AUTO_NEAR: f32 = 0.15;
-pub const AUTO_JUMP: f32 = 1.2;
-pub const AUTO_MAX: f32 = 5.0;
+pub const AUTO_JUMP: f32 = 0.35;
+pub const AUTO_MAX: f32 = 8.0;
 /// Type-ahead: letters typed within this many seconds of the last one continue the name.
 pub const TYPE_AHEAD: f64 = 1.0;
 
@@ -51,6 +54,9 @@ pub const GAUGE_W: f32 = 64.0;
 pub const GAUGE_H: f32 = 8.0;
 pub const STRIP_HEIGHT: f32 = 24.0;
 pub const STRIP_GAP: f32 = 6.0;
+/// The size legend: a bar's width and its height per class (window pixels), the gap between entries.
+pub const LEGEND_BAR: f32 = 4.0;
+pub const LEGEND_GAP: f32 = 10.0;
 /// Label plates: padding, corner radius, widest name; the info bubble's width.
 pub const PLATE_PAD: f32 = 5.0;
 pub const PLATE_RADIUS: f32 = 4.0;

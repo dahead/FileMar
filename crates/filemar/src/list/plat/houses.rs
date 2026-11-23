@@ -1,5 +1,5 @@
 //! The back row of houses (core `plat::house`): what each house in view shows this frame and its pixel art. A
-//! house stands on the ground behind the files: walls in one color (the folder's own color where the user gave it
+//! house stands on the terrace behind the files (as high as the highest pedestal, so files hide little of it): walls in one color (the folder's own color where the user gave it
 //! one), a gabled roof, windows on every floor (lit when something in the folder changed this week), the door at
 //! the bottom (wooden, a swirling portal for links, an orange one for links back up, barred when access is denied)
 //! and an outline in the accent color when it is the highlighted target.
@@ -8,7 +8,7 @@ use super::super::FileList;
 use super::super::fps::art::{mix, noise, scale};
 use super::render::{Canvas, Pic};
 use filemar_core::plat::house::{self, HOUSE_W};
-use filemar_core::plat::level::{GROUND, TILE_PX};
+use filemar_core::plat::level::{GROUND, TERRACE, TILE_PX};
 
 const T: f32 = TILE_PX as f32;
 /// The house's width inside its slot, the roof's height and overhang, the door's size, a window's size (pixels).
@@ -75,7 +75,7 @@ impl FileList {
 /// Paints house `d` with the camera at `(cx, cy)`; `accent` outlines the highlighted one.
 pub(super) fn paint(c: &mut Canvas, d: &HouseDraw, (cx, cy): (f32, f32), accent: u32) {
     let left = (d.x - cx).round() as i32;
-    let ground = (GROUND * T - cy).round() as i32;
+    let ground = ((GROUND - TERRACE) * T - cy).round() as i32;
     let body = d.h.round() as i32;
     let top = ground - body - ROOF;
     for y in (top - 1).max(0)..ground.min(c.h as i32) {

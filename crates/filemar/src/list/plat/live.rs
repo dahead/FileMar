@@ -69,10 +69,7 @@ impl FileList {
             let Some(o) = self.plat.level.objects.iter().find(|o| o.item == i).copied() else { continue };
             let t = TILE_PX as f32;
             let pic = self.plat_pic(i);
-            let scale = match pic {
-                Pic::File(_) | Pic::Critter(_) => super::render::object_scale(self.listing.item(i as usize).size),
-                _ => 1.0,
-            };
+            let scale = tp::OBJECT_SCALE;
             let draw = ObjDraw { pic, x: o.x * t, y: o.y * t, scale, look: 0, alpha: 1.0, seed: i };
             self.plat.live.ghosts.push(Ghost { draw, start: now });
         }

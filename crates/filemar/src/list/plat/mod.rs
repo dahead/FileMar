@@ -19,6 +19,7 @@ mod art;
 mod auto;
 mod backpack;
 mod bubble;
+mod ground;
 mod houses;
 mod hud;
 mod input;
@@ -30,13 +31,14 @@ mod paint;
 mod panels;
 mod pixels;
 mod render;
+mod stacks;
 
 pub(in crate::list) use live::Found as PlatFound;
 
 use super::FileList;
 use super::geom::Rect;
 use filemar_core::plat::body::Body;
-use filemar_core::plat::level::{Entry, GROUND, Level, PART_ITEMS, WAY_UP_X};
+use filemar_core::plat::level::{GROUND, Level, PART_ITEMS, WAY_UP_X};
 use filemar_core::plat::sign::{Sign, Signer};
 use filemar_core::settings::ViewMode;
 use gpui::RenderImage;
@@ -129,6 +131,14 @@ pub(super) struct Plat {
     groups_for: Option<(u64, u64, u64)>,
     /// The items of the shown part that are duplicates in a comparison (critters in the cleanup mode).
     dupes: std::collections::HashSet<u32>,
+    /// The stacks of related files of the shown part: their files by the front one (which comes first), and the
+    /// front file by each of them; the stack fanned out (its front file).
+    stacks: std::collections::HashMap<u32, Vec<u32>>,
+    stack_of: std::collections::HashMap<u32, u32>,
+    /// The first file of each stack in the list's order (by front file), and each stacked file's list position.
+    stack_first: std::collections::HashMap<u32, u32>,
+    stack_pos: std::collections::HashMap<u32, usize>,
+    fanned: Option<u32>,
 }
 
 impl FileList {
@@ -171,6 +181,7 @@ impl FileList {
             self.plat.part = 0;
             self.plat.live = Default::default();
             self.plat.auto = None;
+            self.plat.fanned = None;
             self.plat.seed = hash_of(&self.folder) as u32;
             self.plat.theme = self.plat.seed as usize % art::THEMES.len();
             self.plat.cave = hud::chain(&self.folder).len() > crate::theme::plat::UNDERGROUND;
@@ -180,21 +191,55 @@ impl FileList {
         if let Some(pos) = arrival {
             self.plat.part = pos / PART_ITEMS;
         }
+        let anchor = if new_folder { None } else { self.plat_anchor() };
         self.plat_build(cleanup);
         self.plat.built = Some((key.0, key.1, key.2, self.plat.part, cleanup));
         match arrival.and_then(|pos| self.plat_spot(pos)) {
-            Some((x, y)) => {
-                self.plat.body.place(x, y);
+            Some(x) => {
+                self.plat.body.place_on(&self.plat.level, x);
                 self.plat.cam = None;
             }
             None if new_folder => {
                 self.plat.body = Body::at(WAY_UP_X + 2.5, GROUND);
                 self.plat.cam = None;
             }
-            None => {
-                let b = &mut self.plat.body;
-                b.x = b.x.clamp(1.0, (self.plat.level.width - 1.0).max(1.0));
+            None => self.plat_keep_place(anchor),
+        }
+    }
+
+    /// Where the character stands relative to the files and houses: the list position of the nearest one at or
+    /// left of it and how far right of that one's middle (a rebuilt level puts it there again).
+    fn plat_anchor(&self) -> Option<(usize, f32)> {
+        let (l, x) = (&self.plat.level, self.plat.body.x);
+        let file = l.objects.iter().rev().find(|o| o.x <= x).map(|o| (o.pos, o.x));
+        let house = l.houses.iter().rev().find(|h| h.x <= x).map(|h| (h.pos, h.x));
+        let (pos, at) = match (file, house) {
+            (Some(f), Some(h)) => {
+                if f.1 >= h.1 {
+                    f
+                } else {
+                    h
+                }
             }
+            (f, h) => f.or(h)?,
+        };
+        Some((pos, x - at))
+    }
+
+    /// Puts the character back where `anchor` says after the level was rebuilt (the camera moves along), else
+    /// keeps it inside the level.
+    fn plat_keep_place(&mut self, anchor: Option<(usize, f32)>) {
+        let old = self.plat.body.x;
+        let x = anchor.and_then(|(pos, dx)| self.plat_spot(pos).map(|x| x + dx)).unwrap_or(old);
+        let l = &self.plat.level;
+        let x = x.clamp(1.0, (l.width - 1.0).max(1.0));
+        if self.plat.body.grounded {
+            self.plat.body.place_on(l, x);
+        } else {
+            self.plat.body.x = x;
+        }
+        if let Some(cam) = &mut self.plat.cam {
+            cam.0 += (x - old) * filemar_core::plat::level::TILE_PX as f32;
         }
     }
 
@@ -210,36 +255,6 @@ impl FileList {
         let from = self.plat.came_from.take()?;
         let name = from.file_name()?;
         self.view.iter().position(|&i| self.listing.os_name(i as usize) == name)
-    }
-
-    /// Lays out the shown part (`cleanup`: duplicates of a comparison are looked for).
-    fn plat_build(&mut self, cleanup: bool) {
-        let start = (self.plat.part * PART_ITEMS).min(self.view.len());
-        let end = (start + PART_ITEMS).min(self.view.len());
-        let signer = Signer::new(self.sort.key);
-        let entries: Vec<Entry> = self.view[start..end]
-            .iter()
-            .map(|&i| {
-                let it = self.listing.item(i as usize);
-                Entry {
-                    item: i,
-                    folder: it.is_dir(),
-                    hidden: it.is_hidden(),
-                    key: hash_of(self.listing.os_name(i as usize)),
-                    sign: signer.sign(&self.listing, i as usize),
-                }
-            })
-            .collect();
-        let file_before = self.view[..start].iter().rev().find(|&&i| !self.listing.item(i as usize).is_dir());
-        let before = file_before.map(|&i| signer.sign(&self.listing, i as usize));
-        self.plat.level = Level::build(&entries, start, before);
-        (self.plat.at, self.plat.house) = (None, None);
-        self.plat.dupes.clear();
-        let marks = if cleanup { self.duplicate_marks() } else { Vec::new() };
-        if marks.len() == self.listing.len() {
-            let dupes = self.view[start..end].iter().copied().filter(|&i| marks[i as usize] != 0);
-            self.plat.dupes.extend(dupes);
-        }
     }
 
     /// The sort groups of the whole folder, for the progress strip (worked out again only when the view changed).
@@ -281,7 +296,7 @@ impl FileList {
         self.plat_sync(cx);
         let l = &self.plat.level;
         let x = if at_end { l.width - 1.0 } else { 1.0 };
-        self.plat.body.place(x, GROUND);
+        self.plat.body.place_on(l, x);
         self.plat.cam = None;
     }
 
@@ -300,19 +315,21 @@ impl FileList {
         }
         self.plat_sync(cx);
         self.plat.auto = None;
-        if let Some((x, y)) = self.plat_spot(pos) {
-            self.plat.body.place(x, y);
+        if let Some(x) = self.plat_spot(pos) {
+            self.plat.body.place_on(&self.plat.level, x);
             self.plat.cam = None;
         }
         self.sel.cursor = Some(item);
     }
 
-    /// Where the character stands at the item at list position `pos` of the shown part: on its file's floor, or
-    /// on the ground in front of its house.
-    fn plat_spot(&self, pos: usize) -> Option<(f32, f32)> {
+    /// The x where the character stands at the item at list position `pos` of the shown part: its file's (or its
+    /// stack's) middle, or its house's.
+    fn plat_spot(&self, pos: usize) -> Option<f32> {
         let l = &self.plat.level;
-        let file = l.objects.iter().find(|o| o.pos == pos).map(|o| (o.x, o.y));
-        file.or_else(|| l.houses.iter().find(|h| h.pos == pos).map(|h| (h.x, GROUND)))
+        let item = *self.view.get(pos)?;
+        let front = self.plat.stack_of.get(&item).copied().unwrap_or(item);
+        let file = l.objects.iter().find(|o| o.pos == pos || o.item == front).map(|o| o.x);
+        file.or_else(|| l.houses.iter().find(|h| h.pos == pos).map(|h| h.x))
     }
 
     /// The list item the character stands at.

@@ -40,6 +40,7 @@ pub mod session;
 pub mod settings;
 pub mod shelf;
 pub mod sidebar;
+pub mod stack;
 pub mod store;
 pub mod tags;
 pub mod terminal;
