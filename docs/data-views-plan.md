@@ -163,3 +163,89 @@ Notes for the sunburst (step 3), worked out but not built:
   last (reset to the focus when the focus changes; hovering the list itself does not change it), with a color swatch,
   name, size bar and size; its rows are hits too, so selection, context menu, drag and drop work on them.
 - Ctrl+wheel and the wheel do nothing in the sunburst and the treemap; only the icicle zooms along its rows.
+
+## Implementation notes (from the first session)
+
+### Where a new view plugs in
+
+Every place that lists the views or dispatches on them, as done for `Icicle` and `Treemap`:
+
+- `filemar-core/src/settings.rs`: the `ViewMode` variant, and the arms of `icon_size` / `set_icon_size` (0 / nothing
+  for drawn views); `filemar-core/src/zoom.rs`: `sizes` (no zoom steps).
+- `list/canvas.rs`: the paint dispatch at the start of `paint` and the `Layout::grid` arm; `list/grid.rs` and
+  `list/rename.rs`: the grid arms; `rename.rs` also the view's own rename rectangle.
+- `app/toolbar.rs` `VIEW_MENU` and `commands/table.rs` (both lists in the same order: the View button is exactly the
+  start of the View menu), `prefs/files.rs` (Default view choices).
+- `list/look.rs`: `set_mode` (a hook when the view comes in) and `zoom` (Ctrl+Plus/Minus).
+- `list/keys.rs` `key_down` (the view's keys first; Enter and Backspace bubble to the commands and `go_up`),
+  `list/pointer.rs` `row_at` (`None` for views with their own mouse handling).
+- `list/show.rs`: the tooltip overlay (`space_tip` beside `metro_tip`), `area_origin`, and `StatusText::view` (renamed
+  from `timeline`; `app/layout.rs` shows it) for what a view says in the status bar.
+- `list/drag.rs`: `drop_target` / `find_drop_target` / `drag_left` (the view's drop node joins the "changed" tuple).
+- `list/scape/picked.rs`: `has_picked`, `picked_items`, `picked_folders` (picked items of a drawn view; a pick only
+  counts while the list has no selection). `list/ops_api.rs` `drag_items` drags the picked items when there are some.
+- `list/actions.rs` `context_anchor` (the keyboard's context menu), `list/nav.rs` (`refresh` → `space_refreshed`, the
+  watcher's `apply_changes` → `space_changes`), `list/receive.rs` (an `Async` variant and its dispatch).
+- A drawn view registers its own window mouse listeners while it paints (`list/space/input.rs` `listen`, like the
+  metro map); the classic views' listeners are only registered by their own paint.
+- i18n: `cmd.<view>` in the command table, then `cargo run -p filemar-i18n -- update` and the texts in `en.po` and
+  `de.po`. Reused ids: `disk.scanning_files`, `disk.size_in_files`, `disk.smaller_files`; new: `space.files`
+  (plural), `space.share_of`. Percentages go through `format::decimal` (locale's decimal mark).
+
+### Limits and constraints met
+
+- `list/mod.rs` has 595 of its 600 lines: the calendar and the library need room there first (one field for both,
+  or a part of `mod.rs` moved out), never a longer file.
+- The painter (`list/text.rs`) has no rotated text: names on arcs and book spines are horizontal (spines: a name
+  only where the spine is wide enough, else the tooltip), unless maynard gets rotated text first.
+- The painter offers `rect`, `gradient` (angle in degrees, 0 up), `stroke`, `outlined`, `polygon` (any shape,
+  tessellated), `polyline`, `circle_*`, `image`, `shape`, `text`, `name_line_in` (shortened in the middle, cached),
+  `clipped`. Text sizes: `Size::Body`, `Small`, `Map`, `MapTitle`.
+- filemar is never started here: core layouts were checked with a throwaway program in the session's scratchpad
+  (its own `Cargo.toml` with `filemar-core` as path dependency, a copy of `rust-toolchain.toml`, `CARGO_TARGET_DIR`
+  under `target/` and removed afterwards). The views themselves still need the user's look on real hardware.
+
+### Building blocks to reuse
+
+- Colors: `theme::scape::class_color(class, dark)` (the landscape's class hues), `theme::space::SpaceColors`
+  (folder yellow `hsla(0.115, 0.72, …)`, smaller files gray, accent selection, hover veil, text on a fill by its
+  lightness), `widgets::controls::rgb` for folder colors.
+- `list/space/`: `Space::hit` / `rect_of` over the last frame's `hits`, `space_select` / `space_selected` /
+  picks / `space_tip_text` / `node_name`, the focus glide (`Space::current`, `set_focus`), and `paint.rs` as the
+  shared frame start and end (sync, items, hover, tooltip, waiting text, listeners).
+- The metro map's departures board (`list/metro/board.rs`, about 300 lines) is the model for a side list with its
+  own scrolling, selection and divider; the sunburst's side list and the calendar's day list can start simpler.
+- File dates: `ItemMeta` (from a `DirReader`) has `modified`, `created`, `accessed` (0 = unknown). Local day
+  boundaries: core `timeline::calendar` (`floor`, `next` with `TimeUnit::Days`, labels). The timeline takes its date
+  from the sort column (`timeline_source`); the calendar gets its own setting instead, with three radio commands
+  whose checked state goes into `app/list_glue.rs` like `Cmd::MetroVertical`.
+- `FileClass::of` counts `epub` and `pdf` as documents; `mobi` and `azw3` are not classed yet (the library's
+  e-books need them).
+
+### Known gaps of steps 1 and 2
+
+- A change the watcher sees rescans the whole root (once the running scan is done), instead of updating the shown
+  level at once.
+- A focus folder of zero bytes lays out degenerate (its children have no width); only the root's children share an
+  empty root equally.
+- The gray tail of the narrowest children has no tooltip (it could name "n more items" and their size).
+- In search results the flat chart finds the list's items by name; same names from different folders could mix up.
+- The Disk usage dialog keeps its own nested treemap layout instead of core `space::treemap`.
+- The README gets the new views once all five are done.
+
+### Calendar (step 4), thought through so far
+
+- One worker scan below the folder keeps a compact file table (folder index, name in an arena, size, the three
+  dates) and day counts for each date, so switching the date recounts without a new scan; past a limit of files kept
+  (about a million) the days are still counted and a click on a day scans for that day's files.
+- Squares, weeks as columns (Monday first), months labeled, years stacked from the newest; five steps of the accent.
+
+### Library (step 5), thought through so far
+
+- The list's `Selection` is one flag per item of the shown folder, so books of subfolder shelves need a selection of
+  paths kept by the tab beside it; `selected_paths` / `selected_items` (and with them copy, cut, delete, drag) must
+  include those paths, and the status bar names how many lie in subfolders, also in the classic views. Today's
+  picks (landscape, metro map, space views) only support Open, Open in new tab, Open file location, Copy path, Copy
+  name and dragging, and a pick ends with any selection of the list's own items, which is not enough here.
+- Shelves are read lazily by workers per shelf scrolled into view (cancelled when it leaves the view or the folder
+  changes), with the item count from the list until then.
