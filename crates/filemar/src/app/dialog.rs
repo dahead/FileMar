@@ -293,9 +293,10 @@ impl Root {
         }
         let message = match result.errors.first() {
             Some((name, e)) => {
-                (filemar_core::tf!("app.not_renamed", result.errors.len(), name.to_string_lossy(), e), true)
+                let n = result.errors.len();
+                (filemar_core::tn!("app.not_renamed", n, n, name.to_string_lossy(), e), true)
             }
-            None => (filemar_core::tf!("app.items_renamed", result.done.len()), false),
+            None => (filemar_core::tn!("app.items_renamed", result.done.len()), false),
         };
         if let Some(list) = self.active_list() {
             list.update(cx, |l, cx| {

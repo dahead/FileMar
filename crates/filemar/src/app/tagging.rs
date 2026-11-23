@@ -155,7 +155,11 @@ impl Root {
         match &errors[..] {
             [] => {}
             [(path, e)] => self.show_message(filemar_core::tf!("tags.could_not_tag", path.display(), e), true, cx),
-            [(_, e), ..] => self.show_message(filemar_core::tf!("tags.could_not_tag_items", errors.len(), e), true, cx),
+            [(_, e), ..] => self.show_message(
+                filemar_core::tn!("tags.could_not_tag_items", errors.len(), errors.len(), e),
+                true,
+                cx,
+            ),
         }
         cx.notify();
     }
@@ -242,7 +246,7 @@ impl Root {
                     if let [(path, e), ..] = &errors[..] {
                         let text = match errors.len() {
                             1 => filemar_core::tf!("tags.could_not_tag", path.display(), e),
-                            n => filemar_core::tf!("tags.could_not_tag_items", n, e),
+                            n => filemar_core::tn!("tags.could_not_tag_items", n, n, e),
                         };
                         root.show_message(text, true, cx);
                     }

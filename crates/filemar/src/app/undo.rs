@@ -6,8 +6,8 @@
 use super::Root;
 use crate::shared::Shared;
 use filemar_core::i18n::t;
-use filemar_core::tf;
 use filemar_core::undo::{self, UndoEntry};
+use filemar_core::{tf, tn};
 use gpui::{BorrowAppContext as _, Context, Window};
 use std::path::{Path, PathBuf};
 
@@ -93,10 +93,10 @@ impl Root {
         let text = match (redo, &errors[..]) {
             (false, []) => tf!("ops.undone", undo_what(&entry)),
             (false, [(path, e)]) => tf!("ops.could_not_undo", undo_what(&entry), path.display(), e),
-            (false, [(_, e), ..]) => tf!("ops.could_not_undo_items", undo_what(&entry), errors.len(), e),
+            (false, [(_, e), ..]) => tn!("ops.could_not_undo_items", errors.len(), undo_what(&entry), errors.len(), e),
             (true, []) => tf!("ops.redone", redo_what(&entry)),
             (true, [(path, e)]) => tf!("ops.could_not_redo", redo_what(&entry), path.display(), e),
-            (true, [(_, e), ..]) => tf!("ops.could_not_redo_items", redo_what(&entry), errors.len(), e),
+            (true, [(_, e), ..]) => tn!("ops.could_not_redo_items", errors.len(), redo_what(&entry), errors.len(), e),
         };
         self.show_message(text, !errors.is_empty(), cx);
     }

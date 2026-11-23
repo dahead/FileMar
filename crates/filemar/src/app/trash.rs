@@ -7,7 +7,7 @@ use crate::commands::Cmd;
 use crate::dialogs::confirm::Confirm;
 use crate::shared::Shared;
 use filemar_core::i18n::t;
-use filemar_core::tf;
+use filemar_core::{tf, tn};
 use gpui::{AppContext as _, Context, Window};
 
 impl Root {
@@ -63,7 +63,7 @@ impl Root {
         let trash = t(Shared::get(cx).platform.capabilities().trash_name);
         let (title, button) = match n {
             Some(1) => (t("ops.delete_item_permanently").to_owned(), t("common.delete").to_owned()),
-            Some(n) => (tf!("ops.delete_these_items_permanently", n), tf!("ops.delete_items", n)),
+            Some(n) => (tn!("ops.delete_these_items_permanently", n), tn!("ops.delete_items", n)),
             None => (tf!("ops.empty_confirm", trash), tf!("ops.empty", trash)),
         };
         let text = t("ops.cannot_undone");

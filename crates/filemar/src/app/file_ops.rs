@@ -248,7 +248,7 @@ impl Root {
                     let name = one.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
                     filemar_core::tf!("ops.permanently_delete", name)
                 }
-                _ => filemar_core::tf!("ops.permanently_delete_items", paths.len()),
+                _ => filemar_core::tn!("ops.permanently_delete_items", paths.len()),
             };
             let buttons = vec![t("common.delete").into(), t("common.cancel").into()];
             let text = t(if remote {
@@ -282,7 +282,7 @@ impl Root {
         let question = if m.complete {
             filemar_core::tn!("plat.trash_ask", m.files as usize, m.files, size)
         } else {
-            filemar_core::tf!("plat.trash_ask_more", m.files, size)
+            filemar_core::tn!("plat.trash_ask_more", m.files as usize, m.files, size)
         };
         let buttons = vec![t("plat.throw_away").into(), t("common.cancel").into()];
         let confirm = cx.new(|cx| Confirm::new(question, t("plat.trash_ask_text"), buttons, cx));
