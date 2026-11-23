@@ -135,6 +135,27 @@ msgstr ""
 msgid "archive.stored_incomplete_rest_filled"
 msgstr ""
 
+msgid "calendar.friday"
+msgstr ""
+
+msgid "calendar.monday"
+msgstr ""
+
+msgid "calendar.no_dates"
+msgstr ""
+
+msgid "calendar.no_files"
+msgstr ""
+
+msgid "calendar.pick_day"
+msgstr ""
+
+msgid "calendar.reading"
+msgstr ""
+
+msgid "calendar.wednesday"
+msgstr ""
+
 msgid "clipboard.copied"
 msgstr ""
 
@@ -355,6 +376,12 @@ msgid "cmd.backspace"
 msgstr ""
 
 msgid "cmd.calculate_folder_sizes"
+msgstr ""
+
+msgid "cmd.calendar"
+msgstr ""
+
+msgid "cmd.calendar_date"
 msgstr ""
 
 msgid "cmd.check_updates"

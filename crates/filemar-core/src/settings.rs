@@ -34,6 +34,8 @@ pub enum ViewMode {
     Treemap,
     /// The sizes below the folder as rings around it, one per level (core `space::icicle` bent into a circle).
     Sunburst,
+    /// The days the files below the folder were changed on, as a heatmap of years (core `calendar`).
+    Calendar,
 }
 
 /// A column of the details view.
@@ -224,6 +226,8 @@ pub struct Settings {
     pub metro_vertical: bool,
     /// Width of the metro map's departures board (0 = default).
     pub metro_board_width: f32,
+    /// Which date of the files the calendar heatmap counts.
+    pub calendar_date: crate::calendar::DateKind,
     /// The FSN view shows its overview map.
     pub fsn_map: bool,
     /// The first-person view's preferences.
@@ -355,6 +359,7 @@ impl Default for Settings {
             show_thumbnails: false,
             timeline_vertical: false,
             metro_vertical: false,
+            calendar_date: Default::default(),
             metro_board_width: 0.0,
             fsn_map: true,
             fps: Default::default(),
@@ -456,7 +461,8 @@ impl Settings {
             | ViewMode::Platformer
             | ViewMode::Icicle
             | ViewMode::Treemap
-            | ViewMode::Sunburst => 0,
+            | ViewMode::Sunburst
+            | ViewMode::Calendar => 0,
         }
     }
 
@@ -477,7 +483,8 @@ impl Settings {
             | ViewMode::Platformer
             | ViewMode::Icicle
             | ViewMode::Treemap
-            | ViewMode::Sunburst => {}
+            | ViewMode::Sunburst
+            | ViewMode::Calendar => {}
         }
     }
 

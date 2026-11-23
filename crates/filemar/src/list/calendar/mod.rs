@@ -1,0 +1,222 @@
+//! The calendar heatmap view (`ViewMode::Calendar`, core `calendar`): one square per day in a GitHub-style grid
+//! per year (weeks as columns, Monday first, months labeled above), the newest year on top, each square as strong in
+//! the accent color as the number of files below the folder changed that day. The date counted (modified, created,
+//! accessed) is a setting with three radio commands; switching recounts nothing, the scan counted all three.
+//! Clicking a day (Shift: a range, a column head: its week, a month's label: the month) lists its files in the day
+//! list beside the years, where they are selected, opened, dragged and given the context menu like the list's
+//! items. [`scan`] reads the table on a worker, [`grid`] lays out and hit-tests the years, [`day_list`] the list,
+//! [`paint`] paints a frame, [`input`] handles mouse and keyboard, [`pick`] maps rows to the list's items and keeps
+//! the picked deeper files.
+
+mod day_list;
+mod grid;
+mod input;
+mod paint;
+mod pick;
+mod scan;
+
+use super::FileList;
+use super::geom::Rect;
+use crate::shared::Shared;
+use filemar_core::calendar::days::{self, Day};
+use filemar_core::calendar::{DateKind, Table};
+use filemar_core::settings::ViewMode;
+use std::path::PathBuf;
+use std::sync::Arc;
+
+pub(super) use scan::CalendarMsg;
+
+/// No list item.
+const NONE: u32 = u32::MAX;
+
+/// What the selected days' files were found for: the table (counted by arrival), the date and the days.
+pub(in crate::list) type RangeKey = (u64, DateKind, (Day, Day));
+
+/// What lies under the pointer.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Spot {
+    Day(Day),
+    /// The head of a week's column: the year and the column.
+    Week(i32, u32),
+    /// A month's label: the month's first day.
+    Month(Day),
+    /// A row of the day list (an index into `files`): its name line, or its folder line.
+    Row(usize),
+    Folder(usize),
+}
+
+/// A year's grid in the last frame: the year and where its title row starts (window coordinates).
+#[derive(Clone, Copy)]
+struct Block {
+    year: i32,
+    top: f32,
+}
+
+#[derive(Default)]
+pub(super) struct Calendar {
+    /// The scanned folder, and its table (`None` while the first scan runs).
+    root: Option<PathBuf>,
+    table: Option<Arc<Table>>,
+    scan: scan::ScanState,
+    /// Counts the tables that arrived and the refreshes (a refresh scans again).
+    tables: u64,
+    refreshes: u64,
+    /// The watcher changed the folder: scan again once the running scan is done.
+    stale: bool,
+    kind: DateKind,
+    /// The selected days (`from..=to`), the day a Shift click extends from, and the keyboard's day.
+    range: Option<(Day, Day)>,
+    anchor: Option<Day>,
+    cursor: Option<Day>,
+    /// The files of the selected days (indices into the list's table, newest first), what they were found for, and
+    /// a count of their changes.
+    files: Vec<u32>,
+    files_key: Option<RangeKey>,
+    files_version: u64,
+    /// The list item of every file in `files` (`NONE`: a file below a subfolder), and what it was found for.
+    items: Vec<u32>,
+    items_key: Option<(u64, u64, u64, u64)>,
+    /// The selected days' files read on their own, for a table that could not keep every file.
+    range_table: Option<(RangeKey, Arc<Table>)>,
+    /// Picked files that are not the list's own items (indices into the list's table), and the row Shift extends
+    /// from.
+    picked: Vec<u32>,
+    row_anchor: Option<usize>,
+    hovered: Option<Spot>,
+    tip: Option<(Rect, Spot)>,
+    /// The view's area, the years' part and the day list's part of it.
+    area: Rect,
+    chart: Rect,
+    list_area: Rect,
+    /// The squares' pitch, a year's height, the squares' left edge and the years' and the list's scroll offsets.
+    pitch: f32,
+    block_h: f32,
+    left: f32,
+    scroll: f32,
+    list_scroll: f32,
+    /// The years in view and the month labels drawn in the last frame (rectangle, first day of the month).
+    blocks: Vec<Block>,
+    months: Vec<(Rect, Day)>,
+    press: Option<input::Press>,
+}
+
+impl FileList {
+    pub(super) fn is_calendar(&self) -> bool {
+        self.mode == ViewMode::Calendar
+    }
+
+    /// The tooltip to show: the hovered square or row on screen and a key of what it shows.
+    pub(in crate::list) fn calendar_tip(&self) -> Option<(Rect, u64)> {
+        let (rect, spot) = self.calendar.tip.filter(|_| self.is_calendar())?;
+        let key = match spot {
+            Spot::Day(d) => d as u64,
+            Spot::Row(k) | Spot::Folder(k) => (1 << 40) | k as u64,
+            Spot::Week(..) | Spot::Month(_) => return None,
+        };
+        Some((rect, key))
+    }
+
+    /// The list was refreshed: the calendar scans again.
+    pub(in crate::list) fn calendar_refreshed(&mut self) {
+        self.calendar.refreshes += 1;
+    }
+
+    /// The watcher changed the shown folder: the calendar scans again once its scan is done.
+    pub(in crate::list) fn calendar_changes(&mut self, changed: bool) {
+        if changed && self.calendar.root.is_some() {
+            self.calendar.stale = true;
+        }
+    }
+
+    /// The table the day list's files come from: the whole one, or the selected days' own.
+    fn calendar_list_table(&self) -> Option<&Arc<Table>> {
+        let cal = &self.calendar;
+        let table = cal.table.as_ref()?;
+        if table.complete {
+            return Some(table);
+        }
+        cal.range_table.as_ref().filter(|(key, _)| cal.files_key == Some(*key)).map(|(_, t)| t)
+    }
+
+    /// Keeps the root fitting the tab's folder (each paint): another folder is scanned, as is the same one after a
+    /// refresh or a change the watcher saw (once the running scan is done); the years stay until the new table
+    /// arrives. Follows the date setting.
+    fn calendar_sync(&mut self, cx: &gpui::App) {
+        let kind = Shared::get(cx).settings.calendar_date;
+        if kind != self.calendar.kind {
+            self.calendar.kind = kind;
+            self.calendar.picked.clear();
+        }
+        let local = self.search.is_none() && self.has_local_items();
+        if self.calendar.root.as_deref() != Some(self.folder.as_path()) {
+            let cal = &mut self.calendar;
+            cal.root = Some(self.folder.clone());
+            cal.table = None;
+            cal.picked.clear();
+            (cal.range, cal.anchor, cal.cursor, cal.files_key, cal.range_table) = (None, None, None, None, None);
+            (cal.hovered, cal.tip, cal.stale, cal.scroll, cal.list_scroll) = (None, None, false, 0.0, 0.0);
+            cal.files.clear();
+            cal.files_version += 1;
+            self.calendar_scan(local);
+        } else if !self.calendar.scan.fits(local, self.load_generation, self.calendar.refreshes)
+            || (self.calendar.stale && !self.calendar.scan.running() && local)
+        {
+            self.calendar.stale = false;
+            self.calendar_scan(local);
+        }
+        self.calendar_sync_files();
+    }
+
+    /// Finds the selected days' files after a new table, date or selection of days; a table that could not keep
+    /// every file reads them with a scan of their own.
+    fn calendar_sync_files(&mut self) {
+        let cal = &self.calendar;
+        let (Some(range), Some(table)) = (cal.range, cal.table.clone()) else {
+            if !self.calendar.files.is_empty() {
+                self.calendar.files.clear();
+                self.calendar.files_version += 1;
+            }
+            return;
+        };
+        let key = (cal.tables, cal.kind, range);
+        if cal.files_key == Some(key) {
+            return;
+        }
+        let own = cal.range_table.as_ref().filter(|r| r.0 == key).map(|r| r.1.clone());
+        let source = if table.complete { Some(table) } else { own };
+        let cal = &mut self.calendar;
+        (cal.files_key, cal.list_scroll, cal.row_anchor) = (Some(key), 0.0, None);
+        cal.files.clear();
+        cal.picked.clear();
+        cal.files_version += 1;
+        match source {
+            Some(t) => t.files_in(cal.kind, days::start(range.0), days::start(range.1 + 1), &mut cal.files),
+            None if !cal.scan.range_for(key) => self.calendar_scan_range(key),
+            None => {}
+        }
+    }
+
+    /// Selects the days `from..=to` (in any order) and lists their files.
+    fn calendar_set_range(&mut self, from: Day, to: Day) {
+        self.calendar.range = Some((from.min(to), from.max(to)));
+        self.calendar_sync_files();
+    }
+
+    /// What the status bar says of the calendar: the running scan's totals, else the files below the folder.
+    pub(in crate::list) fn calendar_status(&self) -> Option<String> {
+        use super::format::{size_human, thousands};
+        if !self.is_calendar() {
+            return None;
+        }
+        let (mut size, mut files) = (String::new(), String::new());
+        if let Some(p) = self.calendar.scan.progress() {
+            size_human(p.bytes, &mut size);
+            thousands(p.files, &mut files);
+            return Some(filemar_core::tf!("disk.scanning_files", size, files));
+        }
+        let table = self.calendar.table.as_deref()?;
+        size_human(table.total_bytes, &mut size);
+        thousands(table.total_files, &mut files);
+        Some(filemar_core::tf!("disk.size_in_files", size, files))
+    }
+}

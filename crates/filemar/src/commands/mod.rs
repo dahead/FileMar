@@ -116,6 +116,8 @@ pub enum Cmd {
     TimelineVertical,
     /// The metro map hangs from top to bottom (a setting, like the timeline's direction).
     MetroVertical,
+    /// Which date of the files the calendar heatmap counts (a setting).
+    CalendarDate(filemar_core::calendar::DateKind),
     /// The landscape's camera flies high above the shown folder and looks straight down like at a map (again:
     /// back to the overview).
     LandscapeBirdsEye,

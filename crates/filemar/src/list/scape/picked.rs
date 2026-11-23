@@ -19,6 +19,8 @@ impl FileList {
             self.metro_has_picks()
         } else if self.is_space() {
             self.space_has_picks()
+        } else if self.is_calendar() {
+            self.calendar_has_picks()
         } else {
             self.is_landscape() && !self.scape.picked.is_empty()
         };
@@ -33,13 +35,16 @@ impl FileList {
         if self.is_space() {
             return if self.has_picked() { self.space_picked_paths() } else { Vec::new() };
         }
+        if self.is_calendar() {
+            return if self.has_picked() { self.calendar_picked_paths() } else { Vec::new() };
+        }
         let Some(tree) = self.scape.tree.as_deref().filter(|_| self.has_picked()) else { return Vec::new() };
         self.scape.picked.iter().map(|&n| (tree.path(&self.folder, n), tree.nodes[n as usize].is_folder())).collect()
     }
 
     /// Number of picked scanned folders.
     pub fn picked_folders(&self) -> usize {
-        if self.is_space() {
+        if self.is_space() || self.is_calendar() {
             return self.picked_items().iter().filter(|(_, folder)| *folder).count();
         }
         if self.is_metro() {

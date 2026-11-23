@@ -7,6 +7,7 @@
 
 mod actions;
 pub mod budget;
+mod calendar;
 mod canvas;
 mod colors;
 mod columns;
@@ -206,6 +207,8 @@ pub struct FileList {
     plat: plat::Plat,
     /// The space views' size tree, focus and bars.
     space: space::Space,
+    /// The calendar heatmap's table of files, selected days and day list.
+    calendar: calendar::Calendar,
     async_tx: Sender<Async>,
     async_rx: Receiver<Async>,
     /// Bumped whenever other items are shown (navigation, reload).
@@ -330,6 +333,7 @@ impl FileList {
             fps: Default::default(),
             plat: Default::default(),
             space: Default::default(),
+            calendar: Default::default(),
             async_tx,
             async_rx,
             load_generation: 0,

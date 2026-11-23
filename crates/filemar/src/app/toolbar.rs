@@ -73,6 +73,7 @@ pub(super) const VIEW_MENU: &[Option<Cmd>] = &[
     Some(Cmd::View(ViewMode::Icicle)),
     Some(Cmd::View(ViewMode::Treemap)),
     Some(Cmd::View(ViewMode::Sunburst)),
+    Some(Cmd::View(ViewMode::Calendar)),
     None,
     Some(Cmd::HiddenItems),
     Some(Cmd::ShowThumbnails),

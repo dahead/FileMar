@@ -141,10 +141,32 @@ Windows cross check, then committed and pushed on its own.
 
 ## Status (2026-11-23)
 
-Steps 1 (icicle), 2 (treemap) and 3 (sunburst) are done: core `space` (`Spans`, `node_of`, `folder_colors`,
-`icicle`, `treemap`), the list's `list/space/` (shared scan, focus and glide in `mod.rs`, `pick.rs`, `input.rs`,
-`paint.rs` dispatching to `icicle.rs`, `treemap.rs` and `sunburst.rs` with its side list in `sun_list.rs`) and
-`theme/space.rs`. The treemap's nested layout is core's own; the Disk usage dialog keeps its layout for now.
+Steps 1 (icicle), 2 (treemap), 3 (sunburst) and 4 (calendar) are done: core `space` (`Spans`, `node_of`,
+`folder_colors`, `icicle`, `treemap`), the list's `list/space/` (shared scan, focus and glide in `mod.rs`, `pick.rs`,
+`input.rs`, `paint.rs` dispatching to `icicle.rs`, `treemap.rs` and `sunburst.rs` with its side list in
+`sun_list.rs`) and `theme/space.rs`; core `calendar` (`days`, `scan`), `list/calendar/` and `theme/calendar.rs`.
+The treemap's nested layout is core's own; the Disk usage dialog keeps its layout for now.
+
+How the calendar was built:
+
+- Core `calendar::Table`: folders (parent, name) and files (folder, name in one string arena, size, the three dates,
+  48 bytes each) with the names on disk kept beside where they are not Unicode; `scan::KEEP` = 1,000,000 files, past
+  it the days are still counted (`complete` false) and the selected days' files are read by `scan::scan_range`.
+  Created and accessed fall back to modified where they are 0. Folders of other file systems are not entered.
+- `days::Day` is chrono's `num_days_from_ce`, Monday first (`weekday`), a year's grid `cell` / `day_at` / `weeks`
+  (53 or 54 columns). `DayCache` caches the local day per UTC quarter hour (every modern offset and clock change is
+  whole quarter hours): one hash lookup per date instead of time zone conversions.
+- `DayCounts` per date: sorted days with files and bytes, the years with files (only those are shown, newest
+  first), color steps by the fifths of the days' counts. Days after today are drawn fainter.
+- The list follows the keyboard's day at once (arrows, Shift extends, Page Up/Down a month, Home/End): Enter does
+  not show the day's files as first planned but opens the selected rows like everywhere. Moving into a year without
+  files jumps to the nearest shown year.
+- The day list's rows: class swatch (no file icons), name, date in the user's format, folder below the root, size;
+  root files are the list's items (found through the list's `NameIndex`), deeper ones picks. A drop anywhere on the
+  calendar goes into the tab's folder. Weekday labels Mon/Wed/Fri; month labels are the first three letters of the
+  language's month names.
+- Measured with a throwaway program: `/usr` (269,000 files) scanned in 3.7 s with the portable reader, a month's
+  138,000 files found and sorted in 1.3 ms.
 
 How the sunburst was built:
 
@@ -195,8 +217,8 @@ Every place that lists the views or dispatches on them, as done for `Icicle` and
 
 ### Limits and constraints met
 
-- `list/mod.rs` has 595 of its 600 lines: the calendar and the library need room there first (one field for both,
-  or a part of `mod.rs` moved out), never a longer file.
+- `list/mod.rs` gave its events (`events.rs`) and folder colors (`colors.rs`) away and has about 480 lines; the
+  library adds its field there.
 - The painter (`list/text.rs`) has no rotated text: names on arcs and book spines are horizontal (spines: a name
   only where the spine is wide enough, else the tooltip), unless maynard gets rotated text first.
 - The painter offers `rect`, `gradient` (angle in degrees, 0 up), `stroke`, `outlined`, `polygon` (any shape,
@@ -232,14 +254,9 @@ Every place that lists the views or dispatches on them, as done for `Icicle` and
 - The gray tail of the narrowest children has no tooltip (it could name "n more items" and their size).
 - In search results the flat chart finds the list's items by name; same names from different folders could mix up.
 - The Disk usage dialog keeps its own nested treemap layout instead of core `space::treemap`.
+- The calendar also scans its whole root again after a change the watcher saw, and lets its picked rows go when
+  a new table arrives.
 - The README gets the new views once all five are done.
-
-### Calendar (step 4), thought through so far
-
-- One worker scan below the folder keeps a compact file table (folder index, name in an arena, size, the three
-  dates) and day counts for each date, so switching the date recounts without a new scan; past a limit of files kept
-  (about a million) the days are still counted and a click on a day scans for that day's files.
-- Squares, weeks as columns (Monday first), months labeled, years stacked from the newest; five steps of the accent.
 
 ### Library (step 5), thought through so far
 

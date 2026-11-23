@@ -53,6 +53,9 @@ impl Render for FileList {
         } else if let Some((rect, node)) = self.space_tip() {
             let text = SharedString::from(self.space_tip_text(node));
             root = root.child(overlay(rect, origin).id(("space_tip", node as usize)).tooltip(Tooltip::text(text)));
+        } else if let Some((rect, key)) = self.calendar_tip() {
+            let text = SharedString::from(self.calendar_tip_text());
+            root = root.child(overlay(rect, origin).id(("calendar_tip", key as usize)).tooltip(Tooltip::text(text)));
         } else if let Some((rect, item)) = self.pointer.tip.filter(|t| (t.1 as usize) < self.listing.len()) {
             let name = if self.is_timeline() {
                 SharedString::from(self.timeline_tip_text(item))
@@ -104,7 +107,7 @@ impl FileList {
         if self.is_metro() {
             return self.metro_origin();
         }
-        if self.is_space() {
+        if self.is_space() || self.is_calendar() {
             return (self.body.left(), self.body.top());
         }
         let top = if self.mode == filemar_core::settings::ViewMode::Details { m::LIST_HEADER_HEIGHT } else { 0.0 };
@@ -146,7 +149,7 @@ impl FileList {
             main: text,
             message: self.message.clone(),
             compare: (!compare.is_empty()).then_some(compare),
-            view: self.timeline_status().or_else(|| self.space_status()),
+            view: self.timeline_status().or_else(|| self.space_status()).or_else(|| self.calendar_status()),
         }
     }
 }

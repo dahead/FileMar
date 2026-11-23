@@ -135,6 +135,27 @@ msgstr "Lesefehler"
 msgid "archive.stored_incomplete_rest_filled"
 msgstr "Unvollständig gespeichert, der Rest mit Nullen gefüllt: {}"
 
+msgid "calendar.friday"
+msgstr "Fr"
+
+msgid "calendar.monday"
+msgstr "Mo"
+
+msgid "calendar.no_dates"
+msgstr "Keine Dateien mit Datum in diesem Ordner"
+
+msgid "calendar.no_files"
+msgstr "An diesen Tagen wurden keine Dateien geändert"
+
+msgid "calendar.pick_day"
+msgstr "Klicken Sie auf einen Tag, um seine Dateien aufzulisten"
+
+msgid "calendar.reading"
+msgstr "Die Dateien dieser Tage werden gelesen …"
+
+msgid "calendar.wednesday"
+msgstr "Mi"
+
 msgid "clipboard.copied"
 msgstr "{} kopiert"
 
@@ -356,6 +377,12 @@ msgstr "Rücktaste"
 
 msgid "cmd.calculate_folder_sizes"
 msgstr "Ordnergrößen berechnen"
+
+msgid "cmd.calendar"
+msgstr "Kalender"
+
+msgid "cmd.calendar_date"
+msgstr "Kalenderdatum"
 
 msgid "cmd.check_updates"
 msgstr "Nach Updates suchen"

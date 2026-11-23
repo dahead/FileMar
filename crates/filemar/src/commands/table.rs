@@ -3,6 +3,7 @@
 
 use super::key::{Key, KeyboardShortcut, Modifiers};
 use super::{Cmd, Command, Menu, NO_FOLDER_COLOR, alt, ctrl, ctrl_alt, ctrl_shift, key, shift};
+use filemar_core::calendar::DateKind;
 use filemar_core::compare::CompareMode;
 use filemar_core::compare_files::Keep;
 use filemar_core::listing::group::GroupBy;
@@ -142,6 +143,7 @@ pub static COMMANDS: &[Command] = &[
     c(Cmd::View(ViewMode::Icicle), View, 0, tr_mark!("cmd.icicle"), None, true),
     c(Cmd::View(ViewMode::Treemap), View, 0, tr_mark!("cmd.treemap"), None, true),
     c(Cmd::View(ViewMode::Sunburst), View, 0, tr_mark!("cmd.sunburst"), None, true),
+    c(Cmd::View(ViewMode::Calendar), View, 0, tr_mark!("cmd.calendar"), None, true),
     c(Cmd::HiddenItems, View, 1, tr_mark!("cmd.hidden_items"), ctrl(Key::H), true),
     c(Cmd::ShowThumbnails, View, 1, tr_mark!("cmd.show_thumbnails"), None, true),
     c(Cmd::AlternatingRows, View, 1, tr_mark!("cmd.alternating_row_colors"), None, true),
@@ -165,6 +167,9 @@ pub static COMMANDS: &[Command] = &[
     c(Cmd::Zoom(false), View, 3, tr_mark!("cmd.zoom_out"), ctrl(Key::Minus), true),
     c(Cmd::TimelineVertical, View, 3, tr_mark!("cmd.timeline_vertical"), None, true),
     c(Cmd::MetroVertical, View, 3, tr_mark!("cmd.metro_vertical"), None, true),
+    sub(Cmd::CalendarDate(DateKind::Modified), View, 3, tr_mark!("cmd.calendar_date"), tr_mark!("common.date_modified"), true),
+    sub(Cmd::CalendarDate(DateKind::Created), View, 3, tr_mark!("cmd.calendar_date"), tr_mark!("common.date_created"), true),
+    sub(Cmd::CalendarDate(DateKind::Accessed), View, 3, tr_mark!("cmd.calendar_date"), tr_mark!("common.date_accessed"), true),
     c(Cmd::LandscapeBirdsEye, View, 3, tr_mark!("cmd.landscape_birds_eye"), ctrl_shift(Key::E), true),
     c(Cmd::FsnPrune, View, 3, tr_mark!("cmd.fsn_prune"), ctrl_shift(Key::K), true),
     c(Cmd::FsnUnprune, View, 3, tr_mark!("cmd.fsn_unprune"), ctrl_shift(Key::L), true),

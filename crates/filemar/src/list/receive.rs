@@ -52,6 +52,8 @@ pub(super) enum Async {
     PlatTrash(Box<super::plat::PlatTrashChecked>),
     /// A message of the space views' scan (which scan, progress or tree).
     Space(u64, super::space::SpaceMsg),
+    /// A message of the calendar's scan (which scan, progress, table or the selected days' files).
+    Calendar(u64, super::calendar::CalendarMsg),
     /// Tags read for items.
     Tags(super::tags::TagRead),
     /// The local copy (first) of an opened server file (second) was saved with changes.
@@ -148,6 +150,7 @@ impl FileList {
             Async::Plat(generation, found) => self.set_plat_found(generation, *found),
             Async::PlatTrash(checked) => self.plat_trash_checked(*checked, cx),
             Async::Space(id, msg) => self.set_space(id, msg),
+            Async::Calendar(id, msg) => self.set_calendar(id, msg),
             Async::Tags(read) => self.receive_tags(read, cx),
             Async::Checksum(run, i, value) => self.set_checksum(run, i, value),
         }

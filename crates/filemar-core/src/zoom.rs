@@ -28,7 +28,8 @@ pub fn sizes(view: ViewMode) -> &'static [u32] {
         | ViewMode::Platformer
         | ViewMode::Icicle
         | ViewMode::Treemap
-        | ViewMode::Sunburst => &[],
+        | ViewMode::Sunburst
+        | ViewMode::Calendar => &[],
     }
 }
 

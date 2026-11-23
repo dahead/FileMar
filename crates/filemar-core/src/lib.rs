@@ -2,6 +2,7 @@
 //! No UI and no platform-specific code; everything here is unit-tested.
 
 pub mod archive;
+pub mod calendar;
 pub mod cloud;
 pub mod command_line;
 pub mod compare;

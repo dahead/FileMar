@@ -135,6 +135,27 @@ msgstr "Read error"
 msgid "archive.stored_incomplete_rest_filled"
 msgstr "Stored incomplete, the rest filled with zeros: {}"
 
+msgid "calendar.friday"
+msgstr "Fri"
+
+msgid "calendar.monday"
+msgstr "Mon"
+
+msgid "calendar.no_dates"
+msgstr "No files with dates in this folder"
+
+msgid "calendar.no_files"
+msgstr "No files changed on these days"
+
+msgid "calendar.pick_day"
+msgstr "Click a day to list its files"
+
+msgid "calendar.reading"
+msgstr "Reading the files of these days …"
+
+msgid "calendar.wednesday"
+msgstr "Wed"
+
 msgid "clipboard.copied"
 msgstr "Copied {}"
 
@@ -356,6 +377,12 @@ msgstr "Backspace"
 
 msgid "cmd.calculate_folder_sizes"
 msgstr "Calculate folder sizes"
+
+msgid "cmd.calendar"
+msgstr "Calendar heatmap"
+
+msgid "cmd.calendar_date"
+msgstr "Calendar date"
 
 msgid "cmd.check_updates"
 msgstr "Check for updates"

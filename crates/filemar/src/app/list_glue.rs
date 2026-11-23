@@ -106,6 +106,11 @@ impl Root {
             }),
             Cmd::TimelineVertical => toggle(cx, |s| &mut s.timeline_vertical),
             Cmd::MetroVertical => toggle(cx, |s| &mut s.metro_vertical),
+            // Every calendar counts by the new date before the next frame (`calendar_sync`).
+            Cmd::CalendarDate(kind) => cx.update_global::<Shared, _>(|s, _| {
+                s.settings.calendar_date = kind;
+                s.save_settings();
+            }),
             Cmd::FsnMap => toggle(cx, |s| &mut s.fsn_map),
             Cmd::PlatCleanup => toggle(cx, |s| &mut s.plat.cleanup),
             Cmd::CompareIgnoreHour => toggle(cx, |s| &mut s.compare.ignore_hour),
@@ -225,6 +230,7 @@ impl Root {
             Cmd::OpenLinkTarget => l.selected_link(),
             Cmd::TimelineVertical => l.mode() == filemar_core::settings::ViewMode::Timeline,
             Cmd::MetroVertical => l.mode() == filemar_core::settings::ViewMode::Metro,
+            Cmd::CalendarDate(_) => l.mode() == filemar_core::settings::ViewMode::Calendar,
             Cmd::LandscapeBirdsEye => {
                 matches!(l.mode(), filemar_core::settings::ViewMode::Landscape | filemar_core::settings::ViewMode::Fsn)
             }
@@ -263,6 +269,7 @@ impl Root {
             Cmd::FolderPlacement(placement) => Some(s.folder_placement == placement),
             Cmd::TimelineVertical => Some(s.timeline_vertical),
             Cmd::MetroVertical => Some(s.metro_vertical),
+            Cmd::CalendarDate(kind) => Some(s.calendar_date == kind),
             Cmd::FsnMap => Some(s.fsn_map),
             Cmd::PlatCleanup => Some(s.plat.cleanup),
             Cmd::LandscapeBirdsEye => self.active_list().map(|l| l.read(cx).in_birds_eye()),

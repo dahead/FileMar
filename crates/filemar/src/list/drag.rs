@@ -100,8 +100,8 @@ impl FileList {
         if self.is_space() {
             return self.space_drop_target(p, dragged);
         }
-        // The whole room takes drops into its folder.
-        if self.is_fps() || self.is_plat() {
+        // The whole room (the whole calendar) takes drops into its folder.
+        if self.is_fps() || self.is_plat() || self.is_calendar() {
             return Some(self.folder.clone());
         }
         self.drag_scroll(p);
