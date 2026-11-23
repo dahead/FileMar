@@ -137,8 +137,23 @@ pub fn list_entries(text: &str, group: &str, mime: &str) -> Vec<String> {
     result
 }
 
+/// The file of a desktop file ID in the first data folder that has it. A file in a subfolder of `applications` has
+/// the subfolder in its ID with `-` for `/` (`kde4-okular.desktop` is `applications/kde4/okular.desktop`).
 fn find_desktop_file(id: &str) -> Option<PathBuf> {
-    xdg::data_dirs().into_iter().map(|d| d.join("applications").join(id)).find(|p| p.is_file())
+    xdg::data_dirs().into_iter().find_map(|d| find_in(&d.join("applications"), id))
+}
+
+/// `id` below `dir`: the file itself, or each `-` read as a subfolder that exists (`a-b-c.desktop` may be
+/// `a/b-c.desktop` or `a/b/c.desktop`).
+fn find_in(dir: &Path, id: &str) -> Option<PathBuf> {
+    let file = dir.join(id);
+    if file.is_file() {
+        return Some(file);
+    }
+    id.match_indices('-').find_map(|(at, _)| {
+        let sub = dir.join(&id[..at]);
+        sub.is_dir().then(|| find_in(&sub, &id[at + 1..])).flatten()
+    })
 }
 
 /// Applications for `path`: the default first, then the other associations of its type and parent types.
