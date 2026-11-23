@@ -334,6 +334,21 @@ Wrong targets, third batch (2026-11-16):
 - 6.10 (`89f6b82`) – only the newest read of a folder in the navigation pane's tree is applied, and a change while a
   read runs reads the whole folder (test).
 
+Linux batch (2026-11-23):
+
+- 4.2 (`4da17f4`) – file URIs keep GLib's path set (`!$&'()*+,=:@` unencoded, `;` encoded), so the thumbnail cache
+  key of `photo (1).jpg` matches Nautilus and Dolphin.
+- 4.4 (`5e5fd8c`) – `install.sh` writes the program path into `Exec` quoted and escaped (`%%`, doubled backslashes).
+- 4.5 (`d239263`) – `exec_arg` (now in `desktop_entry.rs`) quotes every reserved character, writes `%` as `%%` and
+  adds the string escapes; `parse` undoes `\s`, `\n`, `\t`, `\r`, `\\` in `Exec`, `Icon` and `Name`.
+- 4.7 (`e65f2d1`) – `xdg-open`, "Open with" (`command_line` returns `OsString`s built from bytes) and "Open in
+  terminal" pass paths as their own bytes.
+- 4.10 (`e484acf`) – `.thumbnailer` files are read only in `[Thumbnailer Entry]`, with spaces around `=` and string
+  escapes; `Exec` is split with quotes like a desktop entry, and codes inside a quoted command string expand
+  shell-quoted.
+- 4.14 – void: `scripts/headless.sh` was removed with the tests (`99b679c`).
+- 4.15 (`da24e13`) – desktop file IDs are also found in subfolders of `applications` (`kde4-okular.desktop`).
+
 Everything below is still open.
 
 ## Top priorities
@@ -365,31 +380,7 @@ and cloud tags, OLE drag, STGMEDIUM release, WinHTTP https-only, the temp folder
 
 ## 4. Platform: Linux; scripts, tests, tools
 
-<!-- 4.1 is fixed (see Status); the comment keeps the next item numbered 2. -->
-
-2. **medium – `linux/xdg.rs:49` (`URI_PATH`, used by `thumbnails.rs:14`).** Sub-delims (`!$&'()*+,=:@`) are
-   percent-encoded, unlike GLib/KDE. For names like `photo (1).jpg` the MD5 differs from Nautilus/Dolphin: the shared
-   thumbnail cache is never hit and duplicates are written. **Fix:** GLib's safe set; adjust the `uris` test.
-<!-- 4.3 is fixed (see Status); the comment keeps the next item numbered 4. -->
-
-4. **medium – `scripts/install.sh:162`.** `Exec=$exe %U` is unquoted: a home folder with a space or `%` breaks the
-   menu entry and the default folder handler.
-5. **low-medium – `linux/autostart.rs:27-34` (`exec_arg`, also `default_fm.rs:46`), `desktop_entry.rs:39`.** No `%%`
-   escape and no second-level backslash escape when writing; `parse` does not undo `\s`, `\\`, `\n`.
-<!-- 4.6 is fixed (see Status); the comment keeps the next item numbered 7. -->
-
-7. **low – `linux/shell.rs:32`, `desktop_entry.rs:169`, `terminal.rs:57`.** Lossy path conversion: non-UTF-8 names fail
-   in `xdg-open`, "Open with" and "Open in terminal".
-<!-- 4.8 and 4.9 are fixed (see Status); the comment keeps the next item numbered 10. -->
-
-10. **low – `linux/thumbnailers.rs:134, 46-54`.** Thumbnailer `Exec` split on whitespace without quote handling; the
-    group is ignored and `Exec = …` (with spaces) is not recognized.
-<!-- 4.11 to 4.13 are fixed (see Status); the comment keeps the next item numbered 14. -->
-
-14. **low – `scripts/headless.sh:40, 55`.** `$XDG_RUNTIME_DIR` under `set -u` → "unbound variable" instead of a clear
-    message.
-15. **low – `linux/desktop_entry.rs:78`.** Desktop file IDs are only looked up flat; `kde4-okular.desktop` in a
-    subfolder is missing from "Open with".
+All items of this section are fixed or void (see Status).
 
 Checked and found fine: `local_socket.rs` (0700, `SO_PEERCRED`, flock), `temp_folder.rs`, `pty.rs` (`CLOEXEC`,
 `setsid`), `connect.rs`, `update.rs` (https-only), `signing.py`, `release.sh`, `deploy.ps1` (PowerShell 5.1),
