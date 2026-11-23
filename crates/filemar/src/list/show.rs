@@ -62,6 +62,9 @@ impl Render for FileList {
         } else if let Some((rect, key)) = self.library_tip() {
             let text = SharedString::from(self.library_tip_text());
             root = root.child(overlay(rect, origin).id(("library_tip", key as usize)).tooltip(Tooltip::text(text)));
+        } else if let Some((rect, key)) = self.timeline_mark_tip() {
+            let text = SharedString::from(self.timeline_mark_tip_text());
+            root = root.child(overlay(rect, origin).id(("timeline_tip", key as usize)).tooltip(Tooltip::text(text)));
         } else if let Some((rect, item)) = self.pointer.tip.filter(|t| (t.1 as usize) < self.listing.len()) {
             let name = if self.is_timeline() {
                 SharedString::from(self.timeline_tip_text(item))

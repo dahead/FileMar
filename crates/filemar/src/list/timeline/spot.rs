@@ -54,8 +54,8 @@ impl FileList {
         let now = crate::anim::now();
         let duration = crate::anim::duration(tm::SPOT_FADE, &Shared::get(cx).settings);
         let placed = self.timeline.placed;
-        let hovered = match self.timeline.hovered {
-            Some(Hit::Segment(pos)) if alt => self.timeline.by_pos.get(pos).copied(),
+        let hovered = match self.timeline.hovered.and_then(Hit::segment) {
+            Some(pos) if alt => self.timeline.by_pos.get(pos).copied(),
             _ => None,
         };
         let key = match (hovered, self.type_ahead.active()) {

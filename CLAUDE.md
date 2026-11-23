@@ -208,7 +208,8 @@ Each thing to remember is one sentence here, never a Claude memory file and neve
 - Timeline folders are drawn as folder silhouettes (body plus tab) in Explorer's folder yellow or the user's folder
   color, so they stand apart from the files' plain blocks.
 - The timeline view (`ViewMode::Timeline`, core `timeline::skyline`, `list/timeline/`) is a skyline under a clear
-  starry sky (no fog) on a plain ground holding the axis labels, horizontal or vertical, one tower per date with items
+  starry sky (no fog) from deep night over the oldest towers to dawn over the newest, on a plain ground holding the
+  axis labels (darker under weekend days and night hours), horizontal or vertical, one tower per date with items
   and no gaps, one muted segment per item tinted by class and as tall as the logarithm of its size (a folder: of its
   entry count), a tower cut at the reference height fading into the sky, a tooltip per segment and a double click
   into the folder's own timeline; it has no on-screen unit switch (the user wants no controls breaking the

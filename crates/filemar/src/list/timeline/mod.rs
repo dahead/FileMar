@@ -7,20 +7,27 @@
 //! unit at its ends (kept until the tab opens another folder, saved with a folder's view), keeping the skyline's
 //! length. Near the largest pitch the segments show their icon, name or thumbnail ([`detail`]); the hovered tower or
 //! axis label is summed up on a plaque on the ground ([`plaque`]); the watcher's changes grow, crumble and fly
-//! ([`live`]); Alt+hover and type-ahead light up their matches ([`spot`]). Items are the list's own, so selection, commands, context menu and drags work as in every view
-//! ([`input`] for mouse and keys, [`paint`], [`axis`] and [`fx`] for a frame, [`sync`] for the towers, [`scan`] for
-//! the folders' entry counts).
+//! ([`live`]); Alt+hover and type-ahead light up their matches ([`spot`]). The scenery stands still ([`scenery`]):
+//! the sky goes from deep night on the oldest side to dawn on the newest, the coarser unit stands as faint
+//! silhouettes behind the towers, weekend days and night hours darken the ground, and files changed within the last
+//! day have a lit window. The dots of a jump and the fade of a cut tower have tooltips ([`tips`]); a far way to the
+//! keyboard's item or a label's range glides ([`glide`]). Items are the list's own, so selection, commands, context
+//! menu and drags work as in every view ([`input`] for mouse and keys, [`paint`], [`axis`] and [`fx`] for a frame,
+//! [`sync`] for the towers, [`scan`] for the folders' entry counts).
 
 mod axis;
 mod detail;
 mod fx;
+mod glide;
 mod input;
 mod live;
 mod paint;
 mod plaque;
 mod scan;
+mod scenery;
 mod spot;
 mod sync;
+mod tips;
 
 use super::FileList;
 use super::geom::{Rect, V2, v2};
@@ -46,6 +53,20 @@ enum Hit {
     Segment(usize),
     /// A label of the axis: the time range it names.
     Label(i64, i64),
+    /// The dots of the jump over empty units before tower `.0`.
+    Gap(usize),
+    /// The fade of a cut tower (or the mark above it), and its highest segment still seen (what a press takes).
+    Cut { tower: usize, pos: usize },
+}
+
+impl Hit {
+    /// The segment a press on it takes.
+    fn segment(self) -> Option<usize> {
+        match self {
+            Hit::Segment(pos) | Hit::Cut { pos, .. } => Some(pos),
+            Hit::Label(..) | Hit::Gap(_) => None,
+        }
+    }
 }
 
 /// Where the skyline lies in the view: `u` runs along the axis (lane positions, 0 at the first tower), `v` away
@@ -110,9 +131,14 @@ struct Stand {
 }
 
 impl Stand {
+    /// How far the fade of a cut tower reaches down from its top.
+    fn fade(&self) -> f32 {
+        tm::CUT_FADE.min(self.h / 2.0)
+    }
+
     /// A segment starting this high is hidden by the fade of a cut tower (none in a tower that is not cut).
     fn hidden_from(&self) -> f32 {
-        if self.cut { self.h - tm::CUT_FADE.min(self.h / 2.0) / 2.0 } else { f32::INFINITY }
+        if self.cut { self.h - self.fade() / 2.0 } else { f32::INFINITY }
     }
 
     /// The mark above a cut tower that stands for its hidden segments (selected ones, the keyboard's item).
@@ -180,6 +206,7 @@ pub(super) struct Timeline {
     /// The unit changes because the user asked for it (by zooming), not because another fits the items better.
     unit_requested: bool,
     zoom: Option<Zoom>,
+    glide: Option<glide::Glide>,
     frame: Frame,
     hovered: Option<Hit>,
     /// Axis labels of the last paint.
@@ -192,6 +219,8 @@ pub(super) struct Timeline {
     spot: spot::Spot,
     input: input::InputState,
     fx: fx::Effects,
+    /// The lit windows.
+    recent: scenery::Recent,
     /// The cursor item the view last scrolled to.
     followed: Option<u32>,
     scan: scan::ScanState,
@@ -226,6 +255,7 @@ impl Default for Timeline {
             pending_pitch: None,
             unit_requested: false,
             zoom: None,
+            glide: None,
             frame: Frame::default(),
             hovered: None,
             labels: Vec::new(),
@@ -234,6 +264,7 @@ impl Default for Timeline {
             spot: Default::default(),
             input: Default::default(),
             fx: Default::default(),
+            recent: Default::default(),
             followed: None,
             scan: Default::default(),
             folders: None,
@@ -354,18 +385,29 @@ impl FileList {
             return Some(Hit::Label(from, to));
         }
         let (u, v) = tl.frame.uv(p);
-        let i = tl.sky.tower_at(u)?;
         // The bar with a little room around a thin one.
         let slack = ((tm::BAR_MIN * 3.0 - tl.bar()) / 2.0).max(0.0);
+        let next = tl.sky.towers.partition_point(|t| t.u <= u);
+        if v.abs() <= tm::GAP_HOT
+            && next > 0
+            && tl.sky.towers.get(next).is_some_and(|t| t.after_jump)
+            && u > tl.sky.towers[next - 1].u + tl.bar() + slack
+        {
+            return Some(Hit::Gap(next));
+        }
+        let i = tl.sky.tower_at(u)?;
         let du = u - tl.sky.towers[i].u;
         let st = tl.stand(i, 1.0);
-        if du > tl.bar() + slack || v < 0.0 || v > st.h + 1.0 {
+        let top = if st.cut { st.mark().1 } else { st.h } + 1.0;
+        if du > tl.bar() + slack || v < 0.0 || v > top {
             return None;
         }
+        let cut = st.cut && v >= st.h - st.fade();
         // In the fade of a cut tower: its highest segment still seen, not one the fade hides.
         let v = v.min(st.hidden_from() - 0.5);
         let units = (v / st.scale).min(tl.sky.towers[i].units);
-        tl.sky.segment_at(i, units).map(Hit::Segment)
+        let pos = tl.sky.segment_at(i, units)?;
+        Some(if cut { Hit::Cut { tower: i, pos } } else { Hit::Segment(pos) })
     }
 
     /// Whether the towers were built for the items shown now (input before the next paint may find them stale).
@@ -378,10 +420,8 @@ impl FileList {
         if !self.timeline_current() {
             return None;
         }
-        match self.timeline_hit(p)? {
-            Hit::Segment(pos) => self.timeline.sky.order.get(pos).map(|&row| row as usize),
-            _ => None,
-        }
+        let pos = self.timeline_hit(p)?.segment()?;
+        self.timeline.sky.order.get(pos).map(|&row| row as usize)
     }
 
     /// The position of `item` in the skyline's order.
@@ -396,32 +436,6 @@ impl FileList {
         let x = (seg.right() + 8.0).min(area.right() - tm::RENAME_WIDTH - 4.0).max(area.left() + 4.0);
         let y = (seg.center().y - height / 2.0).clamp(area.top() + 4.0, area.bottom() - height - 4.0);
         Some(Rect::from_min_size(v2(x, y), v2(tm::RENAME_WIDTH, height)))
-    }
-
-    /// The tooltip of a segment: name, date and size (a folder: its count of entries, once counted).
-    pub(super) fn timeline_tip_text(&self, item: u32) -> String {
-        let i = item as usize;
-        let mut text = self.display_name(i).to_owned();
-        let mut buf = String::new();
-        filemar_core::datetime::current().write(self.timeline_time(i), filemar_core::datetime::now(), &mut buf);
-        if !buf.is_empty() {
-            text.push_str("  ·  ");
-            text.push_str(&buf);
-        }
-        buf.clear();
-        if self.listing.item(i).is_dir() {
-            if let Some(n) = self.timeline_folder_count(item) {
-                super::format::thousands(u64::from(n), &mut buf);
-                buf = filemar_core::tn!("common.items", n as usize, buf);
-            }
-        } else {
-            super::format::size_human(self.listing.item(i).size, &mut buf);
-        }
-        if !buf.is_empty() {
-            text.push_str("  ·  ");
-            text.push_str(&buf);
-        }
-        text
     }
 
     /// The wheel and the zoom commands: the pitch grows (`factor` > 1) or shrinks around screen position `at`
@@ -447,6 +461,7 @@ impl FileList {
             return self.set_timeline_unit_at(unit, cx);
         }
         self.timeline.fitted = false;
+        self.timeline_stop_glide();
         let tl = &self.timeline;
         let to = target.clamp(tm::PITCH_MIN, tm::PITCH_MAX);
         let pitch = tl.sky.pitch().max(1.0);

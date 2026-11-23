@@ -4663,6 +4663,34 @@ msgstr ""
 msgid "terminal.no_shell_found"
 msgstr ""
 
+msgid "timeline.cut_hidden"
+msgid_plural "timeline.cut_hidden"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "timeline.cut_taller"
+msgstr ""
+
+msgid "timeline.empty_days"
+msgid_plural "timeline.empty_days"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "timeline.empty_hours"
+msgid_plural "timeline.empty_hours"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "timeline.empty_months"
+msgid_plural "timeline.empty_months"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "timeline.empty_years"
+msgid_plural "timeline.empty_years"
+msgstr[0] ""
+msgstr[1] ""
+
 msgid "timeline.status_days"
 msgstr ""
 

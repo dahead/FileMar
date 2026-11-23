@@ -71,7 +71,7 @@ impl FileList {
         let small = pt.line_height(Size::Small);
         // The range, and where the plaque stands: the hovered label's place, or the tower's label row.
         let (from, to, hot) = match tl.hovered {
-            Some(Hit::Segment(pos)) => {
+            Some(Hit::Segment(pos) | Hit::Cut { pos, .. }) => {
                 let Some(i) = tl.sky.tower_of(pos) else { return };
                 let tower = tl.sky.towers[i];
                 let along = f.zero + tower.u + tl.bar() / 2.0;
@@ -88,7 +88,7 @@ impl FileList {
                 let Some(&(hot, ..)) = tl.labels.iter().find(|l| l.1 == from && l.2 == to) else { return };
                 (from, to, (hot, calendar::next(from, tl.unit) != to))
             }
-            None => return,
+            Some(Hit::Gap(_)) | None => return,
         };
         self.timeline_summary(from, to);
         let (hot, coarse) = hot;

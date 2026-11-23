@@ -1,10 +1,10 @@
 //! Mouse and keys of the timeline: a press on a segment selects its item (Ctrl toggles, Shift extends in the
 //! skyline's order) and dragging it drags the selection out, a double click opens it (a folder shows its own
 //! timeline); dragging across empty sky selects every item of the towers in the range, a click on an axis label
-//! every item of its time range; the wheel (also with Ctrl) zooms around the pointer, through the units at the
-//! ends of the pitch, Shift+wheel and sideways turns scroll along the axis. The arrows along the axis go to the
-//! neighboring tower at the same height, the arrows across it up and down a tower; Home / End and Page Up / Page
-//! Down go by towers. Other keys are the list's.
+//! every item of its time range (gliding to its start where that lies out of view); the wheel (also with Ctrl)
+//! zooms around the pointer, through the units at the ends of the pitch, Shift+wheel and sideways turns scroll
+//! along the axis. The arrows along the axis go to the neighboring tower at the same height, the arrows across it
+//! up and down a tower; Home / End and Page Up / Page Down go by towers. Other keys are the list's.
 
 use super::super::geom::{V2, v2};
 use super::super::{FileList, ListEvent};
@@ -57,10 +57,7 @@ impl FileList {
         let dragging = self.timeline.input.press.is_some_and(|p| p.moved >= tm::DRAG_THRESHOLD);
         let hit = if over && !dragging { self.timeline_hit(pointer) } else { None };
         self.timeline.hovered = hit;
-        let tower = match hit {
-            Some(Hit::Segment(pos)) => self.timeline.sky.tower_of(pos),
-            _ => None,
-        };
+        let tower = hit.and_then(Hit::segment).and_then(|pos| self.timeline.sky.tower_of(pos));
         let settings = &Shared::get(cx).settings;
         let glow = crate::anim::duration(tm::GLOW, settings);
         self.timeline.fx.hover(tower, crate::anim::now(), glow);
@@ -124,7 +121,12 @@ impl FileList {
         let command = mods.control || mods.platform;
         let current = self.timeline_current();
         let on_bar = e.button == MouseButton::Left && self.scroll.press(p);
+        if on_bar {
+            self.timeline_stop_glide();
+        }
+        // The dots of a jump are empty sky to a press (they only have a tooltip).
         let hit = if current && !on_bar { self.timeline_hit(p) } else { None };
+        let hit = hit.filter(|h| !matches!(h, Hit::Gap(_)));
         let mut press = Press {
             button: e.button,
             last: p,
@@ -136,10 +138,7 @@ impl FileList {
             placed: self.timeline.placed,
             on_bar,
         };
-        let segment = match hit {
-            Some(Hit::Segment(pos)) => Some((pos, self.timeline.by_pos[pos])),
-            _ => None,
-        };
+        let segment = hit.and_then(Hit::segment).map(|pos| (pos, self.timeline.by_pos[pos]));
         match e.button {
             MouseButton::Left if on_bar => {}
             MouseButton::Left if e.click_count == 2 && !mods.shift && !command && !mods.alt => {
@@ -238,10 +237,10 @@ impl FileList {
         }
         let click = press.moved < tm::DRAG_THRESHOLD;
         match button {
-            MouseButton::Left if click => self.timeline_click(press),
+            MouseButton::Left if click => self.timeline_click(press, cx),
             MouseButton::Right if click => {
-                match press.hit {
-                    Some(Hit::Segment(pos)) => {
+                match press.hit.and_then(Hit::segment) {
+                    Some(pos) => {
                         let item = self.timeline.by_pos[pos];
                         if self.sel.is_selected(item) {
                             self.sel.cursor = Some(item);
@@ -261,9 +260,9 @@ impl FileList {
     }
 
     /// A left click (pressed and released without moving).
-    fn timeline_click(&mut self, press: Press) {
+    fn timeline_click(&mut self, press: Press, cx: &gpui::App) {
         match press.hit {
-            Some(Hit::Segment(_)) => {
+            Some(Hit::Segment(_) | Hit::Cut { .. }) => {
                 if let Some(item) = press.pending_single {
                     self.sel.select_only(item);
                 }
@@ -280,10 +279,14 @@ impl FileList {
                     let (first, last) = (self.timeline.by_pos[range.start], self.timeline.by_pos[range.end - 1]);
                     (self.sel.anchor, self.sel.cursor) = (Some(first), Some(last));
                     self.timeline.followed = self.sel.cursor;
+                    // A range starting out of view (the coarser label kept at the edge) comes into view.
+                    if let Some(i) = self.timeline.sky.tower_of(range.start) {
+                        self.timeline_show_tower(i, cx);
+                    }
                 }
             }
-            None if !press.command => self.sel.clear(),
-            None => {}
+            None | Some(Hit::Gap(_)) if !press.command => self.sel.clear(),
+            None | Some(Hit::Gap(_)) => {}
         }
     }
 
@@ -407,6 +410,7 @@ pub(in crate::list) fn listen(this: WeakEntity<FileList>, hitbox: Hitbox, window
             let d = e.delta.pixel_delta(gpui::px(l.timeline.sky.pitch().max(8.0) / LINES_PER_NOTCH * 3.0));
             let (dx, dy) = (f32::from(d.x), f32::from(d.y));
             let along = if dx.abs() > dy.abs() { dx } else { dy };
+            l.timeline_stop_glide();
             let delta = if f.vertical { v2(0.0, along) } else { v2(along, 0.0) };
             if l.scroll.by(delta) {
                 cx.notify();

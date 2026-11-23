@@ -1,6 +1,7 @@
 //! The skyline of the timeline: one tower per unit of time that holds items (empty units take no room, so the skyline
 //! has no gaps; a jump over empty units only leaves a narrow space), each tower a stack of segments, one per item,
-//! sorted by class (folders at the bottom) and then by time. A segment's height is its weight in units, which the
+//! sorted by class (folders at the bottom) and then by time; the towers of one unit of the next coarser unit (a year's
+//! months) form a group. A segment's height is its weight in units, which the
 //! caller derives from the item (its size, a folder's entry count). Everything is flat index vectors: one sort when the
 //! items or the unit change, one pass when the weights change, binary searches per frame.
 
@@ -19,6 +20,8 @@ pub struct Tower {
     pub runs: (u32, u32),
     /// Empty units lie between it and the tower before.
     pub after_jump: bool,
+    /// Its unit is a time of rest (a weekend day, a night hour).
+    pub rest: bool,
     /// Its position along the axis (in pixels at the placed pitch).
     pub u: f32,
     /// Its height in units (the sum of its segments' weights).
@@ -32,6 +35,20 @@ impl Tower {
 
     pub fn run_range(&self) -> Range<usize> {
         self.runs.0 as usize..self.runs.1 as usize
+    }
+}
+
+/// The towers in one unit of the next coarser unit (a year's months): `towers` is their range in
+/// [`Skyline::towers`], `units` the sum of their heights.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Group {
+    pub towers: (u32, u32),
+    pub units: f32,
+}
+
+impl Group {
+    pub fn tower_range(&self) -> Range<usize> {
+        self.towers.0 as usize..self.towers.1 as usize
     }
 }
 
@@ -58,6 +75,9 @@ pub struct Skyline {
     pub base: Vec<f32>,
     pub towers: Vec<Tower>,
     pub runs: Vec<Run>,
+    /// The groups of the next coarser unit (none for years), and the height of the tallest in units.
+    pub groups: Vec<Group>,
+    pub group_max: f32,
     /// The height the view fits to: the tallest tower, unless a few towers stand far above the rest (those are
     /// cut at it and marked).
     pub reference: f32,
@@ -86,7 +106,8 @@ impl Skyline {
                 let start = calendar::floor(t, unit);
                 let after_jump = self.towers.last().is_some_and(|_| start != end);
                 end = calendar::next(t, unit);
-                let tower = Tower { start, first: 0, count: 0, runs: (0, 0), after_jump, u: 0.0, units: 0.0 };
+                let rest = calendar::is_rest(start, unit);
+                let tower = Tower { start, first: 0, count: 0, runs: (0, 0), after_jump, rest, u: 0.0, units: 0.0 };
                 self.towers.push(tower);
             }
             self.keys[row as usize] = (self.towers.len() as u32 - 1, classes[row as usize]);
@@ -111,6 +132,19 @@ impl Skyline {
             }
             tower.count = pos - tower.first;
         }
+        self.groups.clear();
+        if let Some(coarse) = unit.coarser() {
+            let mut last = None;
+            for (i, tower) in self.towers.iter().enumerate() {
+                let g = calendar::floor(tower.start, coarse);
+                match self.groups.last_mut() {
+                    Some(group) if last == Some(g) => group.towers.1 = i as u32 + 1,
+                    _ => self.groups.push(Group { towers: (i as u32, i as u32 + 1), units: 0.0 }),
+                }
+                last = Some(g);
+            }
+        }
+        self.group_max = 0.0;
         self.weight.clear();
         self.base.clear();
         self.runs.clear();
@@ -147,6 +181,10 @@ impl Skyline {
             tower.runs = (first_run, self.runs.len() as u32);
         }
         self.reference = reference(self.towers.iter().map(|t| t.units));
+        for group in &mut self.groups {
+            group.units = self.towers[group.tower_range()].iter().map(|t| t.units).sum();
+        }
+        self.group_max = self.groups.iter().map(|g| g.units).fold(0.0, f32::max);
     }
 
     /// Places the towers `pitch` apart, a jump over empty units `jump` farther; nothing to do for the same pitch.
@@ -177,6 +215,13 @@ impl Skyline {
     pub fn visible(&self, u0: f32, u1: f32) -> Range<usize> {
         let first = self.towers.partition_point(|t| t.u + self.pitch < u0);
         let last = self.towers.partition_point(|t| t.u <= u1);
+        first..last.max(first)
+    }
+
+    /// The groups holding a tower of `towers`.
+    pub fn groups_of(&self, towers: Range<usize>) -> Range<usize> {
+        let first = self.groups.partition_point(|g| (g.towers.1 as usize) <= towers.start);
+        let last = self.groups.partition_point(|g| (g.towers.0 as usize) < towers.end);
         first..last.max(first)
     }
 

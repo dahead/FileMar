@@ -8,7 +8,7 @@
 use super::super::FileList;
 use super::super::geom::{V2, v2};
 use super::super::text::{Painter, faded};
-use super::{Frame, fx};
+use super::Frame;
 use crate::shared::Shared;
 use crate::theme::timeline::{self as tm, SkyColors};
 use filemar_core::listing::changes::Applied;
@@ -174,7 +174,7 @@ impl FileList {
             let front = v0 + (v1 - v0) * k;
             if k < 1.0 {
                 // The part not grown yet is still sky.
-                pt.rect(f.rect(u, u + w, front, v1), 0.0, fx::sky_at(&f, c, (front + v1) / 2.0));
+                pt.rect(f.rect(u, u + w, front, v1), 0.0, tl.sky_color(c, u + w / 2.0, (front + v1) / 2.0));
             }
             let s = (e / tm::LIVE_SPARK).clamp(0.0, 1.0);
             if s < 1.0 {

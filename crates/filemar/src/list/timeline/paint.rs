@@ -1,16 +1,18 @@
-//! One frame of the timeline: the sky, the towers in view with their segments (each item in its class's tint, a
-//! folder shaped like one in its folder color, the selected ones in the accent, the hovered one lit and outlined, a
-//! tower cut at the reference height fading out at its top with a mark above it where the fade hides a selected
-//! item, near the largest pitch the segments' content), the watcher's changes, the ground with the axis, its labels
-//! and the hovered range's plaque, the range being dragged, the transitions and the scroll bar. Only what is in view is touched: the towers come from binary searches, a tower whose segments are too
-//! thin to tell apart is drawn as its runs of one class.
+//! One frame of the timeline: the sky by age with its stars, the coarser unit's silhouettes, the towers in view with
+//! their segments (each item in its class's tint, a folder shaped like one in its folder color, the selected ones in
+//! the accent, the hovered one lit and outlined, a tower cut at the reference height fading out at its top with a
+//! mark above it where the fade hides a selected item, near the largest pitch the segments' content, the lit windows
+//! of recent files), the watcher's changes, the ground with its weekend and night strips, the axis, its labels and
+//! the hovered range's plaque, the range being dragged, the transitions and the scroll bar. Only what is in view is
+//! touched: the towers come from binary searches, a tower whose segments are too thin to tell apart is drawn as its
+//! runs of one class.
 
 use super::super::FileList;
 use super::super::geom::{Rect, V2, v2};
 use super::super::paint::IconCtx;
 use super::super::text::{Painter, faded};
 use super::spot::Light;
-use super::{Frame, Hit, Stand, fx};
+use super::{Frame, Hit, Stand, fx, scenery};
 use crate::icons::Icons;
 use crate::shared::Shared;
 use crate::theme::mix;
@@ -70,8 +72,12 @@ impl FileList {
             let mut ic = IconCtx { icons, scale, thumbnails, palette: self.palette };
             let mut pt = Painter::new(window, cx);
             pt.clipped(area, |pt| {
-                fx::paint_sky(pt, &f, &colors, offset);
+                fx::paint_sky(pt, &f, &colors);
+                self.paint_age(pt, &colors);
+                self.paint_timeline_stars(pt, &colors, offset);
+                self.paint_backdrop(pt, &colors, now);
                 fx::paint_streaks(pt, &f, &colors, &self.timeline.fx, now);
+                self.paint_ground_rest(pt, &colors);
                 fx::paint_horizon(pt, &f, &colors);
                 self.paint_towers(pt, &mut ic, &colors, (now, glow), light);
                 self.paint_live(pt, &colors, now);
@@ -96,18 +102,6 @@ impl FileList {
         super::input::listen(cx.entity().downgrade(), hitbox, window);
     }
 
-    /// The hovered segment for its tooltip (a thin one gets a slightly larger target).
-    fn timeline_tip(&self) -> Option<(Rect, u32)> {
-        let tl = &self.timeline;
-        let Some(Hit::Segment(pos)) = tl.hovered else { return None };
-        if tl.input.range.is_some() {
-            return None;
-        }
-        let r = tl.segment_rect(pos)?;
-        let grow = v2(((8.0 - r.width()) / 2.0).max(0.0), ((8.0 - r.height()) / 2.0).max(0.0));
-        Some((Rect::from_min_max(r.min - grow, r.max + grow), tl.by_pos[pos]))
-    }
-
     fn paint_towers(
         &self,
         pt: &mut Painter,
@@ -125,6 +119,7 @@ impl FileList {
         let any_selected = self.has_selection();
         let selected = if self.inactive { mix(c.selected, c.label, 0.5) } else { c.selected };
         let spot = light.0 > 0.0;
+        let window = |lit: bool, sky: Rgba| light.tint(c.window, lit, c, sky);
         for i in tl.sky.visible(u0 - w, u1) {
             let tower = tl.sky.towers[i];
             let grow = tl.fx.grow(f.zero + tower.u + w / 2.0, &f, now);
@@ -140,7 +135,8 @@ impl FileList {
             }
             let (a, b) = (tower.u, tower.u + w);
             // What the spotlight dims fades towards the sky behind the tower.
-            let sky = fx::sky_at(&f, c, h / 2.0);
+            let sky = tl.sky_color(c, a + w / 2.0, h / 2.0);
+            let windows = tl.tower_lit(i);
             if detailed {
                 for pos in tower.positions() {
                     let v0 = tl.sky.base[pos] * s;
@@ -163,8 +159,13 @@ impl FileList {
                     } else {
                         pt.rect(f.rect(a, b, v0, v1 - gap), 0.0, lit(color));
                     }
-                    if content && grow >= 1.0 && v1 <= st.hidden_from() {
+                    let shown = content && grow >= 1.0 && v1 <= st.hidden_from();
+                    if shown {
                         self.paint_segment_detail(pt, ic, c, f.rect(a, b, v0, v1 - gap), (item, class), lit(color));
+                    }
+                    if windows && tl.window_at(pos) {
+                        let color = lit(window(self.timeline_lit(pos), sky));
+                        scenery::paint_window(pt, &f, (a, b), (v0, v1 - gap), color, (c.is_dark(), shown));
                     }
                 }
             } else {
@@ -175,6 +176,17 @@ impl FileList {
                     }
                     let v1 = ((run.base + run.units) * s).min(h);
                     pt.rect(f.rect(a, b, v0, v1), 0.0, lit(light.tint(c.segment(run.class), false, c, sky)));
+                }
+                if windows {
+                    // Too thin to tell apart: the lit windows over their runs, at least a line each.
+                    for pos in tower.positions().filter(|&pos| tl.window_at(pos)) {
+                        let v0 = tl.sky.base[pos] * s;
+                        let v1 = (v0 + (tl.sky.weight[pos] * s).max(1.5)).min(h);
+                        if v0 < h {
+                            let color = lit(window(self.timeline_lit(pos), sky));
+                            scenery::paint_window(pt, &f, (a, b), (v0, v1), color, (false, false));
+                        }
+                    }
                 }
                 if spot {
                     // Too thin to tell apart: the lit ones over their dimmed runs, at least a line each.
@@ -205,7 +217,7 @@ impl FileList {
             if cut {
                 // Taller than the view fits: the tower fades into the sky, as if it went on.
                 let fade = tm::CUT_FADE.min(h / 2.0);
-                let sky = fx::sky_at(&f, c, h);
+                let sky = tl.sky_color(c, a + w / 2.0, h);
                 let angle = if f.vertical { 270.0 } else { 180.0 };
                 pt.gradient(f.rect(a, b, h - fade, h), angle, sky, faded(sky, 0.0));
                 // A lit item the fade hides shows as a mark above the tower, a selected one too.

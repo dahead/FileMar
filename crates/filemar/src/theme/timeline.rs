@@ -108,6 +108,34 @@ pub const SPOT_LIGHT: f32 = 0.45;
 pub const SPOT_DIM: f32 = 0.62;
 pub const SPOT_FADE: f32 = 0.2;
 
+/// Lit windows: a file changed within this many seconds gets a warm window in its segment, as wide as this share of
+/// the tower (between the least and the most width), and in a dark theme a faint halo of this width around it.
+pub const RECENT: i64 = 86_400;
+pub const WINDOW_SHARE: f32 = 0.34;
+pub const WINDOW_MIN: f32 = 1.5;
+pub const WINDOW_MAX: f32 = 7.0;
+pub const WINDOW_HALO: f32 = 1.5;
+
+/// Pixels on either side of the axis where the dots of a jump over empty units take the pointer (its tooltip).
+pub const GAP_HOT: f32 = 7.0;
+
+/// The camera glide: a jump along the axis farther than this share of the view glides (seconds), with light
+/// streaks this strong (the time travel's are 1).
+pub const GLIDE_FAR: f32 = 0.6;
+pub const GLIDE: f32 = 0.42;
+pub const GLIDE_STREAKS: f32 = 0.5;
+
+/// The sky by age: the dawn glow on the newest side reaches this share of the sky up from the horizon, the sky is
+/// painted in this many slices along the view, and the stars fade by this share on the newest side.
+pub const DAWN_REACH: f32 = 0.65;
+pub const AGE_SLICES: usize = 48;
+pub const STAR_DAWN_FADE: f32 = 0.6;
+
+/// The backdrop of the coarser unit: the tallest group's silhouette is this share of the sky high, and it reaches
+/// this share of the space between two towers beyond its group's first and last tower.
+pub const BACKDROP_SHARE: f32 = 0.85;
+pub const BACKDROP_SIDE: f32 = 0.25;
+
 /// Class rank of a folder (the bottom of a tower); files follow in the order of `FileClass::ALL`, plus one.
 pub const FOLDER_RANK: u8 = 0;
 /// A folder segment's tab: its height at most and as a share of the segment's height, its width as a share of the
@@ -130,6 +158,16 @@ pub struct SkyColors {
     pub label_major: Rgba,
     pub accent: Rgba,
     pub selected: Rgba,
+    /// A lit window of a recently changed file.
+    pub window: Rgba,
+    /// The ground under a weekend day or a night hour.
+    pub ground_rest: Rgba,
+    /// The dawn glow at the horizon on the newest side, and the deep night laid over the sky on the oldest (each
+    /// with its full strength as alpha).
+    pub dawn: Rgba,
+    pub night: Rgba,
+    /// The coarser unit's silhouettes behind the towers.
+    pub backdrop: Rgba,
     dark: bool,
 }
 
@@ -157,6 +195,19 @@ impl SkyColors {
             label_major: p.text,
             accent: p.accent,
             selected: if p.dark { mix(p.accent, white, 0.3) } else { p.accent },
+            window: if p.dark {
+                Rgba { r: 1.0, g: 0.8, b: 0.45, a: 1.0 }
+            } else {
+                Rgba { r: 0.95, g: 0.64, b: 0.2, a: 1.0 }
+            },
+            ground_rest: if p.dark { mix(ground, night, 0.45) } else { mix(ground, p.text, 0.05) },
+            dawn: if p.dark {
+                Rgba { r: 0.98, g: 0.6, b: 0.4, a: 0.24 }
+            } else {
+                Rgba { r: 1.0, g: 0.78, b: 0.5, a: 0.2 }
+            },
+            night: if p.dark { Rgba { a: 0.35, ..night } } else { Rgba { a: 0.06, ..mix(p.accent, night, 0.5) } },
+            backdrop: Rgba { a: if p.dark { 0.055 } else { 0.05 }, ..p.text },
             dark: p.dark,
         }
     }

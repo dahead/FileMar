@@ -13,25 +13,18 @@ Done: semantic zoom (near the largest pitch segments show icon and name, images 
 tower summary (a plaque on the ground for the hovered tower or axis label with date, count and size), the
 watcher's changes (new segments grow with a spark, deleted ones crumble, ones moved into a folder fly there as a
 light point) and the spotlight (Alt+hover lights every item of the hovered kind, type-ahead every name starting with
-its text, the rest fades towards the sky).
+its text, the rest fades towards the sky). Also done: lit windows (files changed within the last 24 hours get a
+warm, static window in their segment), the calendar on the ground (weekend days in the days unit and night hours
+from 22:00 to 6:00 in the hours unit get a darker ground strip), the jump tooltip (the two dots of skipped empty
+units name the empty span, "7 months empty"), the cut tower tooltip (its fade says "3.8× taller  ·  214 items
+hidden"), the camera glide (Home/End, Page Up/Down and a label whose range starts out of view glide there with weaker
+light streaks when the way is longer than 60 % of the view), the sky by age (deep night over the oldest side, a dawn
+glow at the horizon over the newest, where the stars fade) and the backdrop silhouettes (behind each group of the
+coarser unit a faint block as tall as the group's total against the tallest group's).
 
-1. **Lit windows**: recently changed files (such as the last 24 hours) get a warm, static lit window in their
-   segment, so "what happened today" shows at a glance and the night city looks inhabited.
-2. **Calendar on the ground**: weekends get a slightly darker ground strip in the days unit, night hours in the
-   hours unit.
-3. **Jump tooltip**: the two dots where empty units are skipped name the empty span on hover ("7 months empty"),
-   only as a tooltip, never as a lasting text marker.
-4. **Cut tower tooltip**: hovering the fade of a cut tower says how much taller it really is ("3.8× taller, 214
-   items hidden").
-5. **Camera glide on long jumps**: Home/End, Page Up/Down or a label click far away glide there with the existing
-   light streaks of the time travel instead of jumping.
-6. **Sky by age**: the newest side of the skyline is lit like dawn, the oldest is deep night, so "now" reads without
-   labels.
-7. **Backdrop silhouette**: behind each group of the coarser unit (a year behind its months) stands a faint tower as
-   tall as the group's total, for depth and to show which year was full.
-8. **Facade depth (2.5D)**: each tower gets a narrow darker side face and a roof edge, and a soft moon shadow falls
+1. **Facade depth (2.5D)**: each tower gets a narrow darker side face and a roof edge, and a soft moon shadow falls
    on the ground; riskiest idea, since it changes the flat look, so decide after a prototype.
-9. **Clouds in the light theme**: a few soft clouds with parallax instead of the faint stars, so there is a day and
+2. **Clouds in the light theme**: a few soft clouds with parallax instead of the faint stars, so there is a day and
    a night picture.
 
 ## 3D landscape (`ViewMode::Landscape`, `list/scape/`, core `scape/`)

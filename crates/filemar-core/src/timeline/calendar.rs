@@ -1,10 +1,11 @@
 //! Local calendar boundaries of the time units: where the year, month, day or hour holding a time starts, where the
-//! next one starts, and what its label is. Days start at local midnight (or the first valid time after it where the
-//! clocks jump at midnight); an hour skipped by a clock change is no boundary.
+//! next one starts, what its label is, and whether it is a time of rest (a weekend day, a night hour). Days start
+//! at local midnight (or the first valid time after it where the clocks jump at midnight); an hour skipped by a
+//! clock change is no boundary.
 
 use super::TimeUnit;
 use crate::datetime::{DateFormat, day_start};
-use chrono::{DateTime, Datelike, Local, NaiveDate, TimeZone, Timelike};
+use chrono::{DateTime, Datelike, Local, NaiveDate, TimeZone, Timelike, Weekday};
 use std::fmt::Write;
 
 /// The local time of `t`.
@@ -45,6 +46,24 @@ pub fn next(t: i64, unit: TimeUnit) -> i64 {
     };
     // A boundary always moves forward, whatever the time zone does.
     start.filter(|&s| s > t).unwrap_or(t + 1)
+}
+
+/// Night hours of the clock: from this hour on, and before that one.
+const NIGHT_FROM: u32 = 22;
+const NIGHT_UNTIL: u32 = 6;
+
+/// Whether the unit starting at `start` is a time of rest: a Saturday or a Sunday among days, a night hour (22:00
+/// to 6:00) among hours; years and months never are.
+pub fn is_rest(start: i64, unit: TimeUnit) -> bool {
+    let at = match unit {
+        TimeUnit::Years | TimeUnit::Months => return false,
+        TimeUnit::Days | TimeUnit::Hours => local(start),
+    };
+    let Some(at) = at else { return false };
+    match unit {
+        TimeUnit::Days => matches!(at.weekday(), Weekday::Sat | Weekday::Sun),
+        _ => at.hour() >= NIGHT_FROM || at.hour() < NIGHT_UNTIL,
+    }
 }
 
 /// The number of units `first..=last` touches, counted up to `cap`.

@@ -4663,6 +4663,34 @@ msgstr "Neue Shell (Rechtsklick: auswählen)"
 msgid "terminal.no_shell_found"
 msgstr "Keine Shell gefunden."
 
+msgid "timeline.cut_hidden"
+msgid_plural "timeline.cut_hidden"
+msgstr[0] "{} Element verborgen"
+msgstr[1] "{} Elemente verborgen"
+
+msgid "timeline.cut_taller"
+msgstr "{}× höher"
+
+msgid "timeline.empty_days"
+msgid_plural "timeline.empty_days"
+msgstr[0] "{} Tag leer"
+msgstr[1] "{} Tage leer"
+
+msgid "timeline.empty_hours"
+msgid_plural "timeline.empty_hours"
+msgstr[0] "{} Stunde leer"
+msgstr[1] "{} Stunden leer"
+
+msgid "timeline.empty_months"
+msgid_plural "timeline.empty_months"
+msgstr[0] "{} Monat leer"
+msgstr[1] "{} Monate leer"
+
+msgid "timeline.empty_years"
+msgid_plural "timeline.empty_years"
+msgstr[0] "{} Jahr leer"
+msgstr[1] "{} Jahre leer"
+
 msgid "timeline.status_days"
 msgstr "Zeitleiste: {} · Tage"
 
