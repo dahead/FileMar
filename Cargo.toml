@@ -7,7 +7,7 @@ exclude = ["3rdparty"]
 default-members = ["crates/filemar"]
 
 [workspace.package]
-version = "0.1.9"
+version = "0.1.10"
 edition = "2024"
 rust-version = "1.98"
 repository = "https://codeberg.org/dahead/FileMar"
