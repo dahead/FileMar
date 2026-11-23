@@ -45,8 +45,27 @@ pub fn config_dirs() -> Vec<PathBuf> {
     dirs
 }
 
-/// Characters kept as they are in a file URI path (RFC 3986 unreserved plus `/`).
-const URI_PATH: &AsciiSet = &NON_ALPHANUMERIC.remove(b'/').remove(b'-').remove(b'_').remove(b'.').remove(b'~');
+/// Characters kept as they are in a file URI path: GLib's set for paths (`g_filename_to_uri`), the RFC 3986
+/// unreserved characters plus `/` and the sub-delims `!$&'()*+,=:@` (not `;`). The thumbnail cache is keyed by the
+/// MD5 of this URI, so it must match GLib's byte for byte to share thumbnails with Nautilus and Dolphin.
+const URI_PATH: &AsciiSet = &NON_ALPHANUMERIC
+    .remove(b'/')
+    .remove(b'-')
+    .remove(b'_')
+    .remove(b'.')
+    .remove(b'~')
+    .remove(b'!')
+    .remove(b'$')
+    .remove(b'&')
+    .remove(b'\'')
+    .remove(b'(')
+    .remove(b')')
+    .remove(b'*')
+    .remove(b'+')
+    .remove(b',')
+    .remove(b'=')
+    .remove(b':')
+    .remove(b'@');
 
 /// `file://` URI of an absolute path, percent-encoded byte by byte (also for non-UTF-8 names).
 pub fn file_uri(path: &Path) -> String {
