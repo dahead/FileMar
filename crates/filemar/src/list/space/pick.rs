@@ -28,6 +28,19 @@ impl FileList {
         sp.items.clear();
         let Some(tree) = sp.tree.as_deref() else { return };
         sp.items.resize(tree.nodes.len(), NONE);
+        if !sp.flat.is_empty() {
+            // A flat tree knows its items: same names from different folders of search results stay apart.
+            let mut shown = vec![false; self.listing.len()];
+            for &i in &self.view {
+                shown[i as usize] = true;
+            }
+            for (k, &i) in sp.flat.iter().enumerate() {
+                if shown.get(i as usize).copied().unwrap_or(false) && k + 1 < sp.items.len() {
+                    sp.items[k + 1] = i;
+                }
+            }
+            return;
+        }
         let children = &tree.nodes[sp.focus as usize].children;
         let names: HashMap<&OsStr, u32> = children
             .iter()
@@ -156,8 +169,13 @@ impl FileList {
         Some(Rect::from_min_size(v2(r.left(), r.center().y - h / 2.0), v2(w, h)))
     }
 
-    /// The tooltip of `node`: its name, size, share of its parent and of the focus, and a folder's file count.
-    pub(in crate::list) fn space_tip_text(&self, node: u32) -> String {
+    /// The tooltip of the hovered node: its name, size, share of its parent and of the focus, and a folder's file
+    /// count; of a tail how many items it stands for and their size.
+    pub(in crate::list) fn space_tip_text(&self) -> String {
+        let Some((_, node, parent, tail)) = self.space.tip else { return String::new() };
+        if node == NONE {
+            return self.space_tail_text(parent, tail);
+        }
         let Some(tree) = self.space.tree.as_deref().filter(|t| (node as usize) < t.nodes.len()) else {
             return String::new();
         };
@@ -185,6 +203,33 @@ impl FileList {
             thousands(n.files, &mut buf);
             text.push_str("  ·  ");
             text.push_str(&filemar_core::tn!("space.files", n.files as usize, buf));
+        }
+        text
+    }
+
+    /// The tooltip of the tail of `parent`'s children from the `tail`-th on: "37 more items  ·  1.2 MB" and their
+    /// files where they hold more.
+    fn space_tail_text(&self, parent: u32, tail: u32) -> String {
+        let Some(tree) = self.space.tree.as_deref().filter(|t| (parent as usize) < t.nodes.len()) else {
+            return String::new();
+        };
+        let rest = tree.nodes[parent as usize].children.get(tail as usize..).unwrap_or_default();
+        let (size, files) = rest.iter().fold((0, 0), |(s, f), &c| {
+            let n = &tree.nodes[c as usize];
+            (s + n.size, f + n.files)
+        });
+        let mut buf = String::new();
+        thousands(rest.len() as u64, &mut buf);
+        let mut text = filemar_core::tn!("space.more_items", rest.len(), buf);
+        buf.clear();
+        size_human(size, &mut buf);
+        text.push_str("  ·  ");
+        text.push_str(&buf);
+        if files > rest.len() as u64 {
+            buf.clear();
+            thousands(files, &mut buf);
+            text.push_str("  ·  ");
+            text.push_str(&filemar_core::tn!("space.files", files as usize, buf));
         }
         text
     }

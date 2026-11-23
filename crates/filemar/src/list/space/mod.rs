@@ -39,6 +39,8 @@ struct Hit {
     /// Levels below the focus, and (treemap) whether its children are laid out inside it.
     level: u16,
     opened: bool,
+    /// For a tail: where its children start in `parent`'s children (they run to the end); else 0.
+    tail: u32,
     /// The sunburst's arc of the node around [`Space::center`]: radii from the center and angles (radians clockwise
     /// from 12 o'clock); the pointer is on the node where it lies inside the arc.
     arc: Option<sunburst::Sector>,
@@ -65,8 +67,10 @@ pub(super) struct Space {
     /// Counts the trees that arrived and the refreshes (a refresh scans again).
     trees: u64,
     refreshes: u64,
-    /// The watcher changed the folder: scan again once the running scan is done.
+    /// The watcher changed the tab's folder: its level is patched once the running scan is done.
     stale: bool,
+    /// The list item of every node below the root of a flat tree (node `k`: `flat[k - 1]`); empty for a scanned one.
+    flat: Vec<u32>,
     /// Every node's folder color, and the tree and color version they were found for.
     colors: Vec<Option<Rgb>>,
     colors_key: Option<(u64, u64)>,
@@ -84,8 +88,8 @@ pub(super) struct Space {
     /// The list item of every node (`NONE`: none), and what it was found for.
     items: Vec<u32>,
     items_key: Option<(u64, u32, u64, u64, u64)>,
-    /// The hovered node's tooltip: its rectangle and node.
-    tip: Option<(Rect, u32)>,
+    /// The hovered node's tooltip: its rectangle and node, and (for a tail) the parent and where the tail starts.
+    tip: Option<(Rect, u32, u32, u32)>,
     /// The chart's area and what the last frame drew.
     area: Rect,
     bars: Vec<Bar>,
@@ -209,9 +213,10 @@ impl FileList {
         matches!(self.mode, ViewMode::Icicle | ViewMode::Treemap | ViewMode::Sunburst)
     }
 
-    /// The tooltip to show: the hovered bar on screen and its node.
-    pub(in crate::list) fn space_tip(&self) -> Option<(Rect, u32)> {
-        if self.is_space() { self.space.tip } else { None }
+    /// The tooltip to show: the hovered bar on screen and a key that tells it apart (a tail's from its parent).
+    pub(in crate::list) fn space_tip(&self) -> Option<(Rect, usize)> {
+        let (rect, node, parent, _) = self.space.tip.filter(|_| self.is_space())?;
+        Some((rect, if node == NONE { (1 << 32) | parent as usize } else { node as usize }))
     }
 
     /// The list was refreshed: the space views scan again.
@@ -219,7 +224,7 @@ impl FileList {
         self.space.refreshes += 1;
     }
 
-    /// The watcher changed the shown folder: the space views scan again once their scan is done.
+    /// The watcher changed the shown folder: the space views patch its level once their scan is done.
     pub(in crate::list) fn space_changes(&mut self, changed: bool) {
         if changed && self.space.root.is_some() {
             self.space.stale = true;
@@ -238,15 +243,22 @@ impl FileList {
         cx.notify();
     }
 
-    /// The path of `node`.
+    /// The path of `node` (in a flat tree its list item's, which may lie in a subfolder of search results).
     fn space_path(&self, node: u32) -> Option<PathBuf> {
         let tree = self.space.tree.as_deref()?;
-        (node != NONE && (node as usize) < tree.nodes.len()).then(|| tree.path(node))
+        if node == NONE || node as usize >= tree.nodes.len() {
+            return None;
+        }
+        match self.space.flat.get((node as usize).wrapping_sub(1)) {
+            Some(&item) if node != 0 && (item as usize) < self.listing.len() => Some(self.item_path(item as usize)),
+            _ => Some(tree.path(node)),
+        }
     }
 
     /// Keeps the root fitting the tab's folder (each paint): a folder below the root keeps it and becomes the focus,
-    /// any other becomes the new root and is scanned. A refresh scans the same root again, as does a change the
-    /// watcher saw (once the running scan is done); the chart stays until the new tree arrives.
+    /// any other becomes the new root and is scanned. A refresh scans the same root again; a change the watcher saw
+    /// patches the tab's folder's level (once the running scan is done and the list is read); the chart stays until
+    /// the new tree arrives.
     fn space_sync(&mut self, cx: &gpui::App, now: f64, duration: f32) {
         let local = self.search.is_none() && self.has_local_items();
         let sp = &self.space;
@@ -264,11 +276,12 @@ impl FileList {
             (sp.cursor, sp.hovered, sp.focus, sp.glide.active, sp.stale) = (None, None, 0, false, false);
             (sp.listed, sp.list_scroll) = (0, 0.0);
             self.space_scan(local);
-        } else if !self.space.scan.fits(local, self.load_generation, self.space.refreshes)
-            || (self.space.stale && !self.space.scan.running() && local)
-        {
+        } else if !self.space.scan.fits(local, self.load_generation, self.space.refreshes) {
             self.space.stale = false;
             self.space_scan(local);
+        } else if self.space.stale && !self.space.scan.running() && local && !self.is_loading() {
+            self.space.stale = false;
+            self.space_patch();
         }
         if let Some(tree) = self.space.tree.clone() {
             let focus = space::node_of(&tree, &self.folder).unwrap_or(0);

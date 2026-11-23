@@ -177,7 +177,7 @@ How the library was built:
   those a re-read shelf no longer holds. The status bar shows "5 selected in subfolders"; a click on it switches
   to the library.
 - Clicks: a selected piece keeps the selection for a drag and is selected alone on release without a drag; Shift
-  selects a range only on one shelf (across shelves it adds the piece). Keys: ←/→ along the pieces and onto the
+  selects a range, across shelves in the bookcase's order. Keys: ←/→ along the pieces and onto the
   next board, ↑/↓ the nearest piece on the board above or below, Page Up/Down a page of boards, Home/End, Ctrl
   moves only the keyboard, Ctrl+Space toggles; type-ahead looks through the first shelf, the plates and the books
   placed on read shelves.
@@ -280,23 +280,25 @@ Every place that lists the views or dispatches on them, as done for `Icicle` and
   whose checked state goes into `app/list_glue.rs` like `Cmd::MetroVertical`.
 - `FileClass::of` counts `epub`, `mobi`, `azw3` and `pdf` as documents.
 
-### Known gaps of steps 1 and 2
+### Fixed gaps (second session, 2026-11-23)
 
-- A change the watcher sees rescans the whole root (once the running scan is done), instead of updating the shown
-  level at once.
-- A focus folder of zero bytes lays out degenerate (its children have no width); only the root's children share an
-  empty root equally.
-- The gray tail of the narrowest children has no tooltip (it could name "n more items" and their size).
-- In search results the flat chart finds the list's items by name; same names from different folders could mix up.
-- The Disk usage dialog keeps its own nested treemap layout instead of core `space::treemap`.
-- The calendar also scans its whole root again after a change the watcher saw, and lets its picked rows go when
-  a new table arrives.
+- A change the watcher sees in the tab's folder patches that level on a worker from the list's items (core
+  `space::patch::patch_level`, `calendar::patch::patch_root`): subfolders keep their scanned contents by name, new
+  ones are scanned on their own, gone ones leave; the calendar keeps its picked rows (found again by path) and the
+  day list's scroll for the same days. A calendar table that did not keep every file is walked again instead.
+- A folder of zero bytes no longer lays out degenerate: its children share it equally, and children of zero bytes
+  in a folder with bytes get a sliver at its end (`Spans::new`); the treemap divides an empty folder equally too.
+- The gray tail of the narrowest children has a tooltip: how many items it stands for, their size and files.
+- In search results the flat chart knows the list item of each node (node `k` is the `k`-th item by size), so same
+  names from different folders stay apart, and paths and drops use the item's real folder.
+- A library shelf that arrives read in an older sort order is shown and read again in the new one.
+- Shift+click in the library selects across shelves in the bookcase's order (on the shelves between, the volumes
+  standing on their boards; an unread shelf has none yet).
+
+### Known gaps left
+
+- The Disk usage dialog keeps its own nested treemap layout instead of core `space::treemap` (the user's choice).
 - The README gets the new views once the user has seen the library.
-
-### Known gaps of step 5
-
-- A shelf's sort follows the tab's sort order, but a stale shelf being read when the order changes arrives in the
-  old order until it is read again.
-- The watcher sees only the shown folder: changes made outside filemar inside a subfolder wait for a refresh (F5).
-- Shift+click across shelves adds the piece instead of a range.
+- The watcher sees only the shown folder: changes made outside filemar inside a subfolder wait for a refresh (F5),
+  in the space views, the calendar and the library alike.
 - Covers come only where the platform's thumbnailer makes one for the e-book (else a plain cover with its title).

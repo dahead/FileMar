@@ -53,9 +53,9 @@ impl Render for FileList {
         if let Some((rect, node)) = self.metro_tip() {
             let text = SharedString::from(self.metro_tip_text(node));
             root = root.child(overlay(rect, origin).id(("metro_tip", node as usize)).tooltip(Tooltip::text(text)));
-        } else if let Some((rect, node)) = self.space_tip() {
-            let text = SharedString::from(self.space_tip_text(node));
-            root = root.child(overlay(rect, origin).id(("space_tip", node as usize)).tooltip(Tooltip::text(text)));
+        } else if let Some((rect, key)) = self.space_tip() {
+            let text = SharedString::from(self.space_tip_text());
+            root = root.child(overlay(rect, origin).id(("space_tip", key)).tooltip(Tooltip::text(text)));
         } else if let Some((rect, key)) = self.calendar_tip() {
             let text = SharedString::from(self.calendar_tip_text());
             root = root.child(overlay(rect, origin).id(("calendar_tip", key as usize)).tooltip(Tooltip::text(text)));

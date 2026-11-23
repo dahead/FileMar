@@ -3,9 +3,11 @@
 //! counts the files of each local day for each date ([`days::DayCounts`]), so switching between the date modified,
 //! created and accessed needs no new scan. Past [`scan::KEEP`] files the days are still counted but the files no
 //! longer kept; the files of a day are then read by a scan of their own ([`scan::scan_range`]). A folder that is not
-//! scanned (a server folder, search results) gets a table of the list's items ([`Table::flat`]).
+//! scanned (a server folder, search results) gets a table of the list's items ([`Table::flat`]). A change in the
+//! root folder itself is patched in without walking everything again ([`patch`]).
 
 pub mod days;
+pub mod patch;
 pub mod scan;
 
 use crate::listing::ItemMeta;
@@ -115,13 +117,17 @@ impl Table {
         &self.names[f.name as usize..(f.name + f.name_len) as usize]
     }
 
+    /// The name of `folder` on disk.
+    fn folder_os_name(&self, folder: u32) -> &OsStr {
+        self.raw_folders.get(&folder).map_or_else(|| OsStr::new(self.folder_name(folder)), |raw| raw)
+    }
+
     /// The path of `folder`.
     pub fn folder_path(&self, folder: u32) -> PathBuf {
         let mut parts = Vec::new();
         let mut i = folder;
         while i != 0 {
-            let raw = self.raw_folders.get(&i).map(|r| &**r);
-            parts.push(raw.unwrap_or_else(|| OsStr::new(self.folder_name(i))));
+            parts.push(self.folder_os_name(i));
             i = self.folders[i as usize].parent;
         }
         let mut path = self.root.clone();

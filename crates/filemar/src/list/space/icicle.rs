@@ -34,7 +34,15 @@ impl FileList {
             }
             let (x0, x1) = (area.left() + b.x0, area.left() + b.x1 - ts::GAP);
             let rect = Rect::from_min_max(v2(x0, y), v2(x1.max(x0 + 1.0), y + ts::ROW - ts::GAP));
-            sp.hits.push(Hit { rect, node: b.node, parent: b.parent, level: b.level, opened: false, arc: None });
+            sp.hits.push(Hit {
+                rect,
+                node: b.node,
+                parent: b.parent,
+                level: b.level,
+                opened: false,
+                tail: b.tail,
+                arc: None,
+            });
         }
         gliding
     }

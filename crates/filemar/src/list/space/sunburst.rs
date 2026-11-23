@@ -111,7 +111,15 @@ impl FileList {
             }
             let arc = Sector { r0, r1, a0, a1 };
             let rect = arc.bounds(sp.center);
-            sp.hits.push(Hit { rect, node: b.node, parent: b.parent, level: b.level, opened: false, arc: Some(arc) });
+            sp.hits.push(Hit {
+                rect,
+                node: b.node,
+                parent: b.parent,
+                level: b.level,
+                opened: false,
+                tail: b.tail,
+                arc: Some(arc),
+            });
         }
         self.sun_list_layout();
         gliding

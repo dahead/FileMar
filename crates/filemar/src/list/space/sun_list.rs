@@ -54,7 +54,7 @@ impl FileList {
         sp.list_scroll = sp.list_scroll.clamp(0.0, (content - body.height()).max(0.0));
         let head = Rect::from_min_size(list.min, v2(list.width(), ts::LIST_ROW));
         let parent = tree.nodes[folder as usize].parent;
-        sp.hits.push(Hit { rect: head, node: folder, parent, level: 0, opened: false, arc: None });
+        sp.hits.push(Hit { rect: head, node: folder, parent, level: 0, opened: false, tail: 0, arc: None });
         let first = (sp.list_scroll / ts::LIST_ROW).floor() as usize;
         for (k, &c) in children.iter().enumerate().skip(first) {
             let top = body.top() + k as f32 * ts::LIST_ROW - sp.list_scroll;
@@ -62,7 +62,7 @@ impl FileList {
                 break;
             }
             let rect = Rect::from_min_size(v2(body.left(), top), v2(body.width(), ts::LIST_ROW)).intersect(body);
-            sp.hits.push(Hit { rect, node: c, parent: folder, level: 1, opened: false, arc: None });
+            sp.hits.push(Hit { rect, node: c, parent: folder, level: 1, opened: false, tail: 0, arc: None });
         }
     }
 

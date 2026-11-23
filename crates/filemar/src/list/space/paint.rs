@@ -36,17 +36,17 @@ impl FileList {
         let pointer = V2::from_point(window.mouse_position());
         self.pointer.pos = pointer;
         let over = hitbox.is_hovered(window);
-        let old_tip = self.space.tip.map(|t| t.1);
+        let old_tip = self.space_tip().map(|t| t.1);
         let moving = match self.mode {
             ViewMode::Treemap => self.treemap_layout(now, duration),
             ViewMode::Sunburst => self.sunburst_layout(now, duration),
             _ => self.icicle_layout(now, duration),
         };
         let free = over && self.space.press.is_none() && area.contains(pointer);
-        let hit = if free { self.space.hit(pointer).filter(|h| h.node != NONE) } else { None };
-        self.space.hovered = hit.map(|h| h.node);
-        // The tooltip goes over the bar, tile, arc or row under the pointer.
-        self.space.tip = hit.filter(|_| !moving).map(|h| (h.rect.intersect(area), h.node));
+        let hit = if free { self.space.hit(pointer) } else { None };
+        self.space.hovered = hit.map(|h| h.node).filter(|&n| n != NONE);
+        // The tooltip goes over the bar, tile, arc or row under the pointer (a tail's names its children).
+        self.space.tip = hit.filter(|_| !moving).map(|h| (h.rect.intersect(area), h.node, h.parent, h.tail));
         let mut pt = Painter::new(window, cx);
         pt.rect(whole, 0.0, colors.ground);
         if self.space.tree.is_none() {
@@ -59,7 +59,7 @@ impl FileList {
                 _ => self.paint_icicle_bars(pt, &colors),
             });
         }
-        if self.space.tip.map(|t| t.1) != old_tip {
+        if self.space_tip().map(|t| t.1) != old_tip {
             cx.notify(); // the tooltip target moved (render places it)
         }
         if moving {

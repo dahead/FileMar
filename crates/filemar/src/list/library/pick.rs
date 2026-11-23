@@ -1,7 +1,8 @@
 //! What a piece stands for and what is selected. A volume of the first shelf and a subfolder's plate are the
 //! list's own items, selected as in every view. A volume of a subfolder's shelf (a book or a box) is selected below
 //! the folder (`list/deep.rs`), together with the list's own: every command, the clipboard and a drag take both.
-//! A click selects one piece (Ctrl toggles, Shift the volumes from the last clicked one on the same shelf). Also
+//! A click selects one piece (Ctrl toggles, Shift the volumes from the last clicked one on, across the shelves
+//! between as they stand on their boards). Also
 //! opening a piece, the tooltips, where the context menu opens from the keyboard, the rename field and the folder a
 //! drop goes into.
 
@@ -88,16 +89,22 @@ impl FileList {
     }
 
     /// Selects `spot` and puts the keyboard on it: alone, or (`toggle`, Ctrl) added or removed, or (`extend`,
-    /// Shift) the volumes from the last clicked one on the same shelf.
+    /// Shift) the volumes from the last clicked one on, in the bookcase's order (on the shelves between those
+    /// standing on their boards; an unread shelf has none yet).
     pub(super) fn library_select(&mut self, spot: Spot, toggle: bool, extend: bool) {
         self.library.cursor = Some(spot);
-        let anchor = self.library.anchor.filter(|a| extend && a.shelf() == spot.shelf());
-        if let (Some(Spot::Book(s, a)), Spot::Book(_, k)) = (anchor, spot) {
+        let anchor = self.library.anchor.filter(|_| extend);
+        if let (Some(Spot::Book(s0, k0)), Spot::Book(s1, k1)) = (anchor, spot) {
             if !toggle {
                 self.library_clear_selection();
             }
-            for j in a.min(k)..=a.max(k) {
-                self.library_set(Spot::Book(s, j), true);
+            let ((sa, ka), (sb, kb)) = if (s0, k0) <= (s1, k1) { ((s0, k0), (s1, k1)) } else { ((s1, k1), (s0, k0)) };
+            for s in sa..=sb {
+                let from = if s == sa { ka } else { 0 };
+                let to = if s == sb { kb + 1 } else { self.library_placed(s) as u32 };
+                for k in from..to {
+                    self.library_set(Spot::Book(s, k), true);
+                }
             }
             return;
         }

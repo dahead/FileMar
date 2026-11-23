@@ -61,7 +61,7 @@ pub(super) struct Calendar {
     /// Counts the tables that arrived and the refreshes (a refresh scans again).
     tables: u64,
     refreshes: u64,
-    /// The watcher changed the folder: scan again once the running scan is done.
+    /// The watcher changed the folder: patch it in once the running scan is done.
     stale: bool,
     kind: DateKind,
     /// The selected days (`from..=to`), the day a Shift click extends from, and the keyboard's day.
@@ -82,6 +82,8 @@ pub(super) struct Calendar {
     /// from.
     picked: Vec<u32>,
     row_anchor: Option<usize>,
+    /// The paths of the picked files while a new table's files are found (they are picked again there).
+    repick: Vec<PathBuf>,
     hovered: Option<Spot>,
     tip: Option<(Rect, Spot)>,
     /// The view's area, the years' part and the day list's part of it.
@@ -98,6 +100,20 @@ pub(super) struct Calendar {
     blocks: Vec<Block>,
     months: Vec<(Rect, Day)>,
     press: Option<input::Press>,
+}
+
+/// Picks the files of `files` whose paths are in `paths` (emptied): only files with one of their names get a path.
+fn repick(table: &Table, files: &[u32], paths: &mut Vec<PathBuf>, picked: &mut Vec<u32>) {
+    if paths.is_empty() {
+        return;
+    }
+    let wanted: std::collections::HashSet<PathBuf> = paths.drain(..).collect();
+    let names: std::collections::HashSet<&std::ffi::OsStr> = wanted.iter().filter_map(|p| p.file_name()).collect();
+    for &f in files {
+        if names.contains(table.os_name(f)) && wanted.contains(&table.path(f)) {
+            picked.push(f);
+        }
+    }
 }
 
 impl FileList {
@@ -121,7 +137,7 @@ impl FileList {
         self.calendar.refreshes += 1;
     }
 
-    /// The watcher changed the shown folder: the calendar scans again once its scan is done.
+    /// The watcher changed the shown folder: the calendar patches it in once its scan is done.
     pub(in crate::list) fn calendar_changes(&mut self, changed: bool) {
         if changed && self.calendar.root.is_some() {
             self.calendar.stale = true;
@@ -139,13 +155,14 @@ impl FileList {
     }
 
     /// Keeps the root fitting the tab's folder (each paint): another folder is scanned, as is the same one after a
-    /// refresh or a change the watcher saw (once the running scan is done); the years stay until the new table
-    /// arrives. Follows the date setting.
+    /// refresh; a change the watcher saw is patched in (once the running scan is done and the list is read); the
+    /// years stay until the new table arrives. Follows the date setting.
     fn calendar_sync(&mut self, cx: &gpui::App) {
         let kind = Shared::get(cx).settings.calendar_date;
         if kind != self.calendar.kind {
             self.calendar.kind = kind;
             self.calendar.picked.clear();
+            self.calendar.repick.clear();
         }
         let local = self.search.is_none() && self.has_local_items();
         if self.calendar.root.as_deref() != Some(self.folder.as_path()) {
@@ -153,22 +170,25 @@ impl FileList {
             cal.root = Some(self.folder.clone());
             cal.table = None;
             cal.picked.clear();
+            cal.repick.clear();
             (cal.range, cal.anchor, cal.cursor, cal.files_key, cal.range_table) = (None, None, None, None, None);
             (cal.hovered, cal.tip, cal.stale, cal.scroll, cal.list_scroll) = (None, None, false, 0.0, 0.0);
             cal.files.clear();
             cal.files_version += 1;
             self.calendar_scan(local);
-        } else if !self.calendar.scan.fits(local, self.load_generation, self.calendar.refreshes)
-            || (self.calendar.stale && !self.calendar.scan.running() && local)
-        {
+        } else if !self.calendar.scan.fits(local, self.load_generation, self.calendar.refreshes) {
             self.calendar.stale = false;
             self.calendar_scan(local);
+        } else if self.calendar.stale && !self.calendar.scan.running() && local && !self.is_loading() {
+            self.calendar.stale = false;
+            self.calendar_patch();
         }
         self.calendar_sync_files();
     }
 
     /// Finds the selected days' files after a new table, date or selection of days; a table that could not keep
-    /// every file reads them with a scan of their own.
+    /// every file reads them with a scan of their own. For the same days in a new table the list keeps its scroll
+    /// and the picked files are picked again.
     fn calendar_sync_files(&mut self) {
         let cal = &self.calendar;
         let (Some(range), Some(table)) = (cal.range, cal.table.clone()) else {
@@ -184,13 +204,21 @@ impl FileList {
         }
         let own = cal.range_table.as_ref().filter(|r| r.0 == key).map(|r| r.1.clone());
         let source = if table.complete { Some(table) } else { own };
+        let same_days = cal.files_key.is_some_and(|k| (k.1, k.2) == (key.1, key.2));
         let cal = &mut self.calendar;
-        (cal.files_key, cal.list_scroll, cal.row_anchor) = (Some(key), 0.0, None);
+        if !same_days {
+            cal.list_scroll = 0.0;
+            cal.repick.clear();
+        }
+        (cal.files_key, cal.row_anchor) = (Some(key), None);
         cal.files.clear();
         cal.picked.clear();
         cal.files_version += 1;
         match source {
-            Some(t) => t.files_in(cal.kind, days::start(range.0), days::start(range.1 + 1), &mut cal.files),
+            Some(t) => {
+                t.files_in(cal.kind, days::start(range.0), days::start(range.1 + 1), &mut cal.files);
+                repick(&t, &cal.files, &mut cal.repick, &mut cal.picked);
+            }
             None if !cal.scan.range_for(key) => self.calendar_scan_range(key),
             None => {}
         }

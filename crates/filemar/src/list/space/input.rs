@@ -105,9 +105,10 @@ impl FileList {
         if self.space.press.is_some() && e.pressed_button != Some(MouseButton::Left) {
             self.space.press = None;
         }
-        let hovered = if over { self.space.hit(p).map(|h| h.node).filter(|&n| n != NONE) } else { None };
-        if hovered != self.space.hovered || hovered.is_some() {
-            // A new bar lights up, or the tooltip waits for the pointer to rest.
+        let hit = if over { self.space.hit(p) } else { None };
+        let hovered = hit.map(|h| h.node).filter(|&n| n != NONE);
+        if hovered != self.space.hovered || hit.is_some() || self.space.tip.is_some() {
+            // A new bar lights up, or the tooltip (also a tail's) waits for the pointer to rest.
             cx.notify();
         }
     }

@@ -1,7 +1,9 @@
 //! The calendar's scans on workers (core `calendar::scan`): every file below the root counted by its days, with
-//! running totals about five times a second for the status bar. Started when the root changes, the list is
-//! refreshed or the watcher saw a change, cancelled when another starts. A table that could not keep every file
-//! reads the files of the selected days with a scan of their own. A folder that is not scanned (a server folder,
+//! running totals about five times a second for the status bar. Started when the root changes or the list is
+//! refreshed, cancelled when another starts. A change the watcher saw in the shown folder is patched in on a worker
+//! from the list's items (core `calendar::patch`, walking only new subfolders); deeper changes wait for a refresh.
+//! A table that could not keep every file is walked again instead, and reads the files of the selected days with a
+//! scan of their own. A folder that is not scanned (a server folder,
 //! search results, a virtual folder) gets a table of the list's items once it is read.
 
 use super::super::FileList;
@@ -10,6 +12,7 @@ use super::RangeKey;
 use filemar_core::calendar::{self, Table};
 use filemar_core::control::Control;
 use filemar_core::disk_usage::ScanProgress;
+use filemar_core::listing::ATTR_REPARSE;
 use std::sync::Arc;
 
 /// What a scan sends back.
@@ -18,6 +21,8 @@ pub(in crate::list) enum CalendarMsg {
     Done(Arc<Table>),
     /// The files of the selected days, read for a table that could not keep them.
     Range(RangeKey, Arc<Table>),
+    /// A patch could not be made (a table that did not keep every file): walk it all again.
+    Unpatched,
 }
 
 /// What the table is for: read from disk (for which refresh), or taken from the list of a load.
@@ -36,6 +41,8 @@ pub(super) struct ScanState {
     progress: Option<ScanProgress>,
     /// The running or last scan of the selected days' files.
     range: Option<(RangeKey, Control)>,
+    /// The running patch of the shown folder.
+    patch: Option<Control>,
 }
 
 impl ScanState {
@@ -75,7 +82,7 @@ impl FileList {
     pub(super) fn calendar_scan(&mut self, local: bool) {
         let loading = self.is_loading();
         let sc = &mut self.calendar.scan;
-        if let Some(old) = sc.job.take() {
+        for old in [sc.job.take(), sc.patch.take()].into_iter().flatten() {
             old.cancel();
         }
         sc.cancel_range();
@@ -109,6 +116,46 @@ impl FileList {
         });
     }
 
+    /// Brings the shown folder's files and subfolders in the table up to date with the list's items on a worker
+    /// (the watcher saw a change there), walking only subfolders that are new; a table that did not keep every file
+    /// is walked again.
+    pub(super) fn calendar_patch(&mut self) {
+        let Some(table) = self.calendar.table.clone().filter(|t| t.complete && t.root == self.folder) else {
+            return self.calendar_scan(true);
+        };
+        let sc = &mut self.calendar.scan;
+        if let Some(old) = sc.patch.take() {
+            old.cancel();
+        }
+        sc.id += 1;
+        let control = Control::new();
+        sc.patch = Some(control.clone());
+        let (id, send, listing, reader) = (sc.id, self.sender(), self.listing.clone(), self.platform.dir_reader());
+        let _ = std::thread::Builder::new().name("calendar-patch".into()).spawn(move || {
+            let volumes = reader.volumes(&table.root);
+            let items = (0..listing.len()).filter(|&i| !listing.item(i).is_removed()).map(|i| {
+                let it = listing.item(i);
+                let dates = calendar::dates_of(it.modified, it.created, listing.accessed(i));
+                (listing.os_name(i), it.size, it.attrs, dates)
+            });
+            let mut scan_new = |name: &std::ffi::OsStr, attrs: u32| {
+                let path = table.root.join(name);
+                let enters = (attrs & ATTR_REPARSE == 0 && volumes.mount_points.is_empty())
+                    || volumes.enters(reader.as_ref(), &path, attrs);
+                enters.then(|| calendar::scan::scan(&path, reader.as_ref(), &control, &mut |_| {}).ok()).flatten()
+            };
+            let patched = calendar::patch::patch_root(&table, items, &mut scan_new);
+            if control.is_cancelled() {
+                return;
+            }
+            let msg = match patched {
+                Some(table) => CalendarMsg::Done(Arc::new(table)),
+                None => CalendarMsg::Unpatched,
+            };
+            send(Async::Calendar(id, msg));
+        });
+    }
+
     /// Starts reading the files of the selected days (`key`) for a table that could not keep them.
     pub(super) fn calendar_scan_range(&mut self, key: RangeKey) {
         let Some(root) = self.calendar.root.clone() else { return };
@@ -133,9 +180,13 @@ impl FileList {
         match msg {
             CalendarMsg::Progress(p) => self.calendar.scan.progress = Some(p),
             CalendarMsg::Done(table) => {
-                self.calendar.scan.job = None;
+                (self.calendar.scan.job, self.calendar.scan.patch) = (None, None);
                 self.calendar.scan.progress = None;
                 self.calendar_swap_table(table);
+            }
+            CalendarMsg::Unpatched => {
+                self.calendar.scan.patch = None;
+                self.calendar_scan(true);
             }
             CalendarMsg::Range(key, table) => {
                 let cal = &mut self.calendar;
@@ -148,12 +199,15 @@ impl FileList {
         }
     }
 
-    /// Shows `table`: the selected days stay, their files are found again in it.
+    /// Shows `table`: the selected days stay, their files and the picked ones among them are found again in it.
     fn calendar_swap_table(&mut self, table: Arc<Table>) {
+        if let Some(old) = self.calendar_list_table().cloned() {
+            let picked = std::mem::take(&mut self.calendar.picked);
+            self.calendar.repick.extend(picked.iter().map(|&f| old.path(f)));
+        }
         let cal = &mut self.calendar;
         cal.scan.cancel_range();
-        (cal.range_table, cal.files_key, cal.hovered, cal.tip) = (None, None, None, None);
-        cal.picked.clear();
+        (cal.range_table, cal.hovered, cal.tip) = (None, None, None);
         cal.tables += 1;
         cal.table = Some(table);
     }

@@ -114,7 +114,6 @@ impl FileList {
             out.push(Hit { rect, spot: Spot::Plate(board.shelf) });
         }
         let start = left + ts::PLATE_W;
-        let room = lib.area.right() - ts::MARGIN - start;
         let mut x = start;
         let mut place = |out: &mut Vec<Hit>, k: u32, volume: Volume, width: f32, shade: f32| {
             let h = tallest * ts::height(volume, shade);
@@ -135,7 +134,7 @@ impl FileList {
         let Some(read) = self.library_shelf(board.shelf) else { return };
         let listing = &read.shelf.listing;
         let width = |i: u32| ts::width(read.shelf.volumes[i as usize], listing.item(i as usize).size);
-        let n = fill(read.shown.iter().map(|&i| width(i)), room, ts::GAP, ts::MORE_W);
+        let n = self.library_placed(board.shelf);
         for (k, &i) in read.shown[..n].iter().enumerate() {
             let shade = shade_of(listing.name(i as usize));
             place(out, k as u32, read.shelf.volumes[i as usize], width(i), shade);
@@ -145,6 +144,19 @@ impl FileList {
             let rect = Rect::from_min_size(v2(x, base - h), v2(ts::MORE_W, h));
             out.push(Hit { rect, spot: Spot::More(board.shelf) });
         }
+    }
+
+    /// How many volumes of shelf `s` stand on its boards: all of the first shelf's, as many of a read subfolder's
+    /// as fit one board beside its plate and end piece, none of an unread one's.
+    pub(super) fn library_placed(&self, s: u32) -> usize {
+        if s == 0 {
+            return self.library.files.len();
+        }
+        let Some(read) = self.library_shelf(s) else { return 0 };
+        let room = self.library.area.right() - ts::MARGIN - (self.library.area.left() + ts::MARGIN + ts::PLATE_W);
+        let listing = &read.shelf.listing;
+        let width = |i: u32| ts::width(read.shelf.volumes[i as usize], listing.item(i as usize).size);
+        fill(read.shown.iter().map(|&i| width(i)), room, ts::GAP, ts::MORE_W)
     }
 
     /// The piece at the window point `p` in the last frame.

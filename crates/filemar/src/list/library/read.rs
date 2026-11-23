@@ -1,7 +1,8 @@
 //! Reading the subfolders' shelves: only shelves in view are read, at most [`ts::READERS`] at once, each on a
 //! worker of its own with the tab's sort order; a shelf that leaves the view while it is read is cancelled (a slow
 //! or network folder is not read to its end) and read again when it comes back. A read shelf stays until the
-//! folder changes; a refresh or a change marks it stale, and it is read again once in view while still shown. Past
+//! folder changes; a refresh, a change or a new sort order marks it stale (also one that arrives read in an older
+//! order), and it is read again once in view while still shown. Past
 //! [`ts::KEPT`] read shelves, the ones seen longest ago are dropped. Books selected on a shelf that are gone when it
 //! is read again leave the selection.
 
@@ -11,13 +12,15 @@ use super::{ReadShelf, ShelfState};
 use crate::theme::library as ts;
 use filemar_core::control::Control;
 use filemar_core::library::{Shelf, read_shelf};
+use filemar_core::listing::sort::SortOrder;
 use std::ffi::OsString;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-/// What a reading sends back: the shelf of subfolder `name`, or why it could not be read.
+/// What a reading sends back: the shelf of subfolder `name` and the sort order it was read with, or why it could
+/// not be read.
 pub(in crate::list) enum LibraryMsg {
-    Shelf(OsString, Result<Arc<Shelf>, String>),
+    Shelf(OsString, SortOrder, Result<Arc<Shelf>, String>),
 }
 
 impl FileList {
@@ -90,7 +93,8 @@ impl FileList {
             if control.is_cancelled() {
                 return;
             }
-            send(Async::Library(id, LibraryMsg::Shelf(name, result.map(Arc::new).map_err(|e| e.to_string()))));
+            let result = result.map(Arc::new).map_err(|e| e.to_string());
+            send(Async::Library(id, LibraryMsg::Shelf(name, sort, result)));
         });
     }
 
@@ -99,7 +103,7 @@ impl FileList {
         if id != self.library.generation {
             return;
         }
-        let LibraryMsg::Shelf(name, result) = msg;
+        let LibraryMsg::Shelf(name, sort, result) = msg;
         // A reading cancelled after it was done was already taken off the count.
         if self.library.shelves.contains_key(&name) {
             self.library.running = self.library.running.saturating_sub(1);
@@ -119,7 +123,8 @@ impl FileList {
                     hidden,
                     colors,
                     colors_version: u64::MAX,
-                    stale: false,
+                    // Read with a sort order changed meanwhile: shown, and read again in the new one.
+                    stale: sort != self.sort,
                     seen,
                 })
             }

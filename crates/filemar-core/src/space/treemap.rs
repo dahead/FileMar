@@ -1,7 +1,8 @@
 //! The treemap layout: the focus folder fills the area, its children share it as squarified rectangles whose areas
 //! are their sizes (`disk_usage::squarify`), and every folder is divided the same way inside a frame with a name
 //! strip at its top, down to a level limit or until a folder gets too small. Children too small to see are left out
-//! (their folder's ground shows through). Rectangles are `[x, y, width, height]`.
+//! (their folder's ground shows through); an empty folder's children share it equally. Rectangles are
+//! `[x, y, width, height]`.
 
 use crate::disk_usage::{NodeKind, Rect, UsageTree, squarify};
 
@@ -53,10 +54,12 @@ pub fn layout(tree: &UsageTree, focus: u32, area: Rect, frame: Frame, out: &mut 
         if inner[2] <= 0.0 || inner[3] <= 0.0 {
             continue;
         }
+        // An empty folder's children (all of zero bytes) share it equally, so its items still show.
+        let empty = n.size == 0;
         kids.clear();
-        kids.extend(n.children.iter().copied().filter(|&c| tree.nodes[c as usize].size > 0));
+        kids.extend(n.children.iter().copied().filter(|&c| empty || tree.nodes[c as usize].size > 0));
         sizes.clear();
-        sizes.extend(kids.iter().map(|&c| tree.nodes[c as usize].size));
+        sizes.extend(kids.iter().map(|&c| if empty { 1 } else { tree.nodes[c as usize].size }));
         squarify(&sizes, inner, &mut rects);
         // Reversed, so the stack hands out the largest child first.
         for (&c, r) in kids.iter().zip(&rects).rev() {

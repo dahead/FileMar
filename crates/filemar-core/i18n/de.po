@@ -4503,6 +4503,11 @@ msgid_plural "space.files"
 msgstr[0] "{} Datei"
 msgstr[1] "{} Dateien"
 
+msgid "space.more_items"
+msgid_plural "space.more_items"
+msgstr[0] "{} weiteres Element"
+msgstr[1] "{} weitere Elemente"
+
 msgid "space.share_of"
 msgstr "{} % von {}"
 

@@ -1,11 +1,13 @@
 //! The space views (icicle, treemap, sunburst), UI-free: they draw one size tree of the tab's folder, a
 //! [`UsageTree`] from the Disk usage scan (complete sizes of every folder, the largest files of each folder and the
 //! rest summed up in one "smaller files" node, children largest first). [`Spans`] places every node along its
-//! root's size, which the icicle lays out in rows ([`icicle`]); the treemap nests rectangles ([`treemap`]); paths find their nodes ([`node_of`]); folder colors
-//! are inherited down the tree ([`folder_colors`]). A folder that is not scanned (a server folder, search results)
-//! gets a flat tree of the list's items ([`flat`]).
+//! root's size, which the icicle lays out in rows ([`icicle`]); the treemap nests rectangles ([`treemap`]); paths
+//! find their nodes ([`node_of`]); folder colors are inherited down the tree ([`folder_colors`]); one folder is
+//! brought up to date with its items without a scan ([`patch`]). A folder that is not scanned (a server folder,
+//! search results) gets a flat tree of the list's items ([`flat`]).
 
 pub mod icicle;
+pub mod patch;
 pub mod treemap;
 
 use crate::disk_usage::{Node, NodeKind, UsageTree};
@@ -13,6 +15,11 @@ use crate::folder_colors::{FolderColors, Rgb};
 use crate::scape::class::FileClass;
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
+
+/// The part of its folder's span a child of zero bytes gets, and the most all such children of one folder get
+/// together (both as shares of the folder's span; folders with bytes only).
+const ZERO_SHARE: f64 = 1e-6;
+const ZERO_SHARE_ALL: f64 = 1e-3;
 
 /// No node (the tail standing for the smallest children of a folder, the parent of the root).
 pub const NONE: u32 = u32::MAX;
@@ -31,25 +38,33 @@ impl Spans {
     pub fn new(tree: &UsageTree) -> Spans {
         let n = tree.nodes.len();
         let mut s = Spans { start: vec![0.0; n], share: vec![0.0; n], depth: vec![0; n] };
-        let Some(root) = tree.nodes.first() else { return s };
-        let total = root.size as f64;
+        if n == 0 {
+            return s;
+        }
         s.share[0] = 1.0;
         // The scan adds a folder's children after the folder, so every parent is placed before its children.
         for i in 0..n {
-            let (mut at, depth) = (s.start[i], s.depth[i].saturating_add(1));
-            let children = &tree.nodes[i].children;
-            for &c in children {
-                let share = if total > 0.0 { tree.nodes[c as usize].size as f64 / total } else { 0.0 };
+            let node = &tree.nodes[i];
+            let (mut at, depth, span) = (s.start[i], s.depth[i].saturating_add(1), s.share[i]);
+            let count = node.children.len();
+            if count == 0 {
+                continue;
+            }
+            // Children of zero bytes still get a sliver, so a zoom into an empty folder shows its items: the
+            // children of an empty folder share it equally, those of a folder with bytes a tiny part at its end.
+            let zeros = node.children.iter().filter(|&&c| tree.nodes[c as usize].size == 0).count();
+            let (sliver, rest) = if node.size == 0 {
+                (span / count as f64, 0.0)
+            } else {
+                let sliver = span * ZERO_SHARE.min(ZERO_SHARE_ALL / zeros.max(1) as f64);
+                (sliver, span - sliver * zeros as f64)
+            };
+            for &c in &node.children {
+                let size = tree.nodes[c as usize].size;
+                let share = if size == 0 { sliver } else { rest * size as f64 / node.size as f64 };
                 let c = c as usize;
                 (s.start[c], s.share[c], s.depth[c]) = (at, share, depth);
                 at += share;
-            }
-            // An empty root: its children share it equally, so the folder's items still show.
-            if total <= 0.0 && i == 0 && !children.is_empty() {
-                let each = 1.0 / children.len() as f64;
-                for (k, &c) in children.iter().enumerate() {
-                    (s.start[c as usize], s.share[c as usize]) = (k as f64 * each, each);
-                }
             }
         }
         s
@@ -144,7 +159,8 @@ pub fn folder_colors(tree: &UsageTree, colors: &FolderColors) -> Vec<Option<Rgb>
     out
 }
 
-/// A flat tree of a folder's items that is not scanned: `(name, bytes, is folder)` each, largest first.
+/// A flat tree of a folder's items that is not scanned: `(name, bytes, is folder)` each, given largest first, so
+/// node `k` is the `k`-th item (from 1).
 pub fn flat(root: PathBuf, items: impl Iterator<Item = (OsString, u64, bool)>) -> UsageTree {
     let mut tree = UsageTree { root, nodes: Vec::new() };
     let root = Node {
@@ -157,8 +173,6 @@ pub fn flat(root: PathBuf, items: impl Iterator<Item = (OsString, u64, bool)>) -
         children: Vec::new(),
     };
     tree.nodes.push(root);
-    let mut items: Vec<(OsString, u64, bool)> = items.collect();
-    items.sort_by_key(|a| std::cmp::Reverse(a.1));
     for (name, size, folder) in items {
         let (name, raw) = match name.into_string() {
             Ok(name) => (name, None),

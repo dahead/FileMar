@@ -17,6 +17,8 @@ pub struct Bar {
     /// Left and right edge (pixels from the left of the width; may lie outside it).
     pub x0: f32,
     pub x1: f32,
+    /// For a tail: where its children start in `parent`'s children (they run to the end); else 0.
+    pub tail: u32,
 }
 
 /// What to lay out: the rows below `base`, the part `window` of the root's size (shares) mapped onto `width`
@@ -42,20 +44,20 @@ pub fn layout(tree: &UsageTree, spans: &Spans, frame: Frame, out: &mut Vec<Bar>)
     let mut stack = vec![(frame.base, 0u16)];
     while let Some((node, level)) = stack.pop() {
         let (x0, x1) = (x(spans.start[node as usize]), x(spans.end(node)));
-        out.push(Bar { node, parent: tree.nodes[node as usize].parent, level, x0, x1 });
+        out.push(Bar { node, parent: tree.nodes[node as usize].parent, level, x0, x1, tail: 0 });
         if level + 1 >= frame.levels {
             continue;
         }
         // Pushed in reverse below, so the stack hands out the largest child first.
         let first = stack.len();
-        for &c in &tree.nodes[node as usize].children {
+        for (k, &c) in tree.nodes[node as usize].children.iter().enumerate() {
             let (c0, c1) = (x(spans.start[c as usize]), x(spans.end(c)));
             if c0 > frame.width {
                 break;
             }
             if c1 - c0 < frame.min {
                 if x1.min(frame.width) - c0.max(0.0) >= frame.min {
-                    out.push(Bar { node: NONE, parent: node, level: level + 1, x0: c0, x1 });
+                    out.push(Bar { node: NONE, parent: node, level: level + 1, x0: c0, x1, tail: k as u32 });
                 }
                 break;
             }
