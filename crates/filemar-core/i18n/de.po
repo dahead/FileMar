@@ -512,7 +512,7 @@ msgid "cmd.enter_address"
 msgstr "Adresse eingeben"
 
 msgid "cmd.explore_views"
-msgstr "Erkundungsansichten"
+msgstr "Erkunden"
 
 msgid "cmd.extract_here"
 msgstr "Hier entpacken"
