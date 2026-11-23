@@ -183,6 +183,7 @@ impl FileList {
             ViewMode::Fps => return Some(self.fps_rename_rect(m::LIST_ROW_HEIGHT)),
             ViewMode::Platformer => return Some(self.plat_rename_rect(m::LIST_ROW_HEIGHT)),
             ViewMode::Metro => return self.metro_rename_rect(row),
+            ViewMode::Icicle => return self.space_rename_rect(r.item),
             _ => {}
         }
         let item = self.layout.item_rect(row).translate(self.origin);
@@ -211,7 +212,8 @@ impl FileList {
             | ViewMode::Fsn
             | ViewMode::Metro
             | ViewMode::Fps
-            | ViewMode::Platformer => {
+            | ViewMode::Platformer
+            | ViewMode::Icicle => {
                 let top = item.top() + 6.0 + icon + 2.0;
                 Rect::from_min_max(v2(item.left() + 2.0, top), v2(item.right() - 2.0, top + h))
             }

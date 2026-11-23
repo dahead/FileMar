@@ -199,7 +199,7 @@ impl Root {
         let compare = text.compare.map(|text| self.status_compare(text, list.clone(), p, cx));
         let mut parts = vec![div().flex_none().child(text.main).into_any_element()];
         parts.extend(compare.map(IntoElement::into_any_element));
-        parts.extend(text.timeline.map(|text| div().flex_none().child(text).into_any_element()));
+        parts.extend(text.view.map(|text| div().flex_none().child(text).into_any_element()));
         parts.extend(text.message.map(|(text, error)| {
             div().min_w_0().truncate().when(error, |d| d.text_color(crate::list::ERROR)).child(text).into_any_element()
         }));

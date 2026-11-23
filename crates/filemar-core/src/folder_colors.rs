@@ -127,6 +127,18 @@ impl FolderColors {
         self.case
     }
 
+    /// The colored folders strictly below `folder`, as (path key, color): paths in the form of the path case rule
+    /// ([`PathCase::path_key`]), so compare their parts with [`PathCase::os_eq`].
+    pub fn below(&self, folder: &Path) -> Vec<(std::path::PathBuf, Rgb)> {
+        let top = self.case.path_key(folder);
+        self.colors
+            .iter()
+            .map(|(key, color)| (Path::new(key.as_str()), *color))
+            .filter(|(path, _)| *path != Path::new(&top) && self.case.is_under(path, Path::new(&top)))
+            .map(|(path, color)| (path.to_path_buf(), color))
+            .collect()
+    }
+
     /// Sets (`Some`) or removes (`None`) the color of a folder.
     pub fn set(&mut self, path: &Path, color: Option<Rgb>) {
         let key = self.case.path_key(path);

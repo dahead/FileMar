@@ -564,6 +564,9 @@ msgstr ""
 msgid "cmd.home"
 msgstr ""
 
+msgid "cmd.icicle"
+msgstr ""
+
 msgid "cmd.ins"
 msgstr ""
 
@@ -4444,6 +4447,14 @@ msgid "sidebar.quick_access"
 msgstr ""
 
 msgid "sidebar.sections"
+msgstr ""
+
+msgid "space.files"
+msgid_plural "space.files"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "space.share_of"
 msgstr ""
 
 msgid "split.clear_filter"

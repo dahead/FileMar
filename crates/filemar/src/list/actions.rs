@@ -129,6 +129,9 @@ impl FileList {
         if self.is_metro() {
             return self.metro_context_anchor();
         }
+        if self.is_space() {
+            return self.space_context_anchor();
+        }
         if self.is_fps() {
             return Some(self.fps_context_anchor());
         }

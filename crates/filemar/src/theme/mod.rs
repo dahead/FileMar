@@ -8,6 +8,7 @@ pub mod mono;
 pub mod palettes;
 pub mod plat;
 pub mod scape;
+pub mod space;
 pub mod timeline;
 
 use filemar_core::settings::Theme;

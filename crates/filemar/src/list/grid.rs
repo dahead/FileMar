@@ -97,7 +97,8 @@ pub(super) fn paint(list: &mut FileList, painter: &mut Painter, frame: &Frame, i
             | ViewMode::Fsn
             | ViewMode::Metro
             | ViewMode::Fps
-            | ViewMode::Platformer => {
+            | ViewMode::Platformer
+            | ViewMode::Icicle => {
                 let icon = Rect::from_min_size(
                     v2(rect.center().x - icon_size / 2.0, rect.top() + 6.0),
                     v2(icon_size, icon_size),

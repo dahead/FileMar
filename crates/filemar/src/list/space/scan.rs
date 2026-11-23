@@ -1,0 +1,121 @@
+//! The space views' scan on a worker (core `disk_usage::scan`): every folder below the root, complete sizes, the
+//! largest files per folder and the rest summed up; other file systems are counted as a folder and not entered.
+//! Running totals arrive about five times a second for the status bar. Started when the root changes, the list is
+//! refreshed or the watcher saw a change, cancelled when another starts. A folder that is not scanned (a server
+//! folder, search results, a virtual folder) gets a flat tree of the list's items once it is read.
+
+use super::super::FileList;
+use super::super::receive::Async;
+use filemar_core::control::Control;
+use filemar_core::disk_usage::{self, ScanProgress, UsageTree};
+use std::sync::Arc;
+
+/// What a scan sends back.
+pub(in crate::list) enum SpaceMsg {
+    Progress(ScanProgress),
+    Done(Arc<UsageTree>),
+}
+
+/// What the tree is for: read from disk (for which refresh), or taken from the list of a load.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Source {
+    Disk { refreshes: u64 },
+    List { generation: u64 },
+}
+
+#[derive(Default)]
+pub(super) struct ScanState {
+    source: Option<Source>,
+    job: Option<Control>,
+    /// Counts the scans started; results of an older one are dropped.
+    id: u64,
+    progress: Option<ScanProgress>,
+}
+
+impl ScanState {
+    /// Whether the tree (being) made fits the list's state.
+    pub fn fits(&self, local: bool, generation: u64, refreshes: u64) -> bool {
+        self.source == Some(if local { Source::Disk { refreshes } } else { Source::List { generation } })
+    }
+
+    pub fn running(&self) -> bool {
+        self.job.is_some()
+    }
+
+    /// The running scan's totals so far.
+    pub fn progress(&self) -> Option<ScanProgress> {
+        self.job.as_ref().map(|_| self.progress.unwrap_or_default())
+    }
+}
+
+impl FileList {
+    /// Starts reading the tree below the root.
+    pub(super) fn space_scan(&mut self, local: bool) {
+        let loading = self.is_loading();
+        let sc = &mut self.space.scan;
+        if let Some(old) = sc.job.take() {
+            old.cancel();
+        }
+        sc.id += 1;
+        sc.progress = None;
+        let Some(root) = self.space.root.clone() else { return };
+        if !local {
+            if loading {
+                sc.source = None;
+                return;
+            }
+            sc.source = Some(Source::List { generation: self.load_generation });
+            let items = self.view.iter().map(|&i| {
+                let it = self.listing.item(i as usize);
+                (self.listing.os_name(i as usize).to_owned(), it.size, it.is_dir())
+            });
+            let tree = filemar_core::space::flat(root, items);
+            return self.space_swap_tree(Arc::new(tree));
+        }
+        sc.source = Some(Source::Disk { refreshes: self.space.refreshes });
+        let control = Control::new();
+        sc.job = Some(control.clone());
+        let (id, send, reader) = (sc.id, self.sender(), self.platform.dir_reader());
+        let _ = std::thread::Builder::new().name("space-scan".into()).spawn(move || {
+            let mut progress = |p| send(Async::Space(id, SpaceMsg::Progress(p)));
+            if let Ok(tree) = disk_usage::scan(&root, reader.as_ref(), &control, &mut progress) {
+                send(Async::Space(id, SpaceMsg::Done(Arc::new(tree))));
+            }
+        });
+    }
+
+    /// A message of scan `id` arrived; one of an older scan is dropped.
+    pub(in crate::list) fn set_space(&mut self, id: u64, msg: SpaceMsg) {
+        if id != self.space.scan.id {
+            return;
+        }
+        match msg {
+            SpaceMsg::Progress(p) => self.space.scan.progress = Some(p),
+            SpaceMsg::Done(tree) => {
+                self.space.scan.job = None;
+                self.space.scan.progress = None;
+                self.space_swap_tree(tree);
+            }
+        }
+    }
+
+    /// Shows `tree`: the picked nodes and the keyboard focus are found again in it by their paths (a new scan of
+    /// the same root), the focus is the tab's folder, shown whole.
+    fn space_swap_tree(&mut self, tree: Arc<UsageTree>) {
+        let old = self.space.tree.take();
+        let path = |n: u32| old.as_deref().filter(|t| (n as usize) < t.nodes.len()).map(|t| t.path(n));
+        let picked: Vec<_> = self.space.picked.iter().filter_map(|&n| path(n)).collect();
+        let cursor = self.space.cursor.and_then(path);
+        let sp = &mut self.space;
+        let find = |p: &std::path::Path| filemar_core::space::node_of(&tree, p);
+        sp.picked = picked.iter().filter_map(|p| find(p)).collect();
+        sp.cursor = cursor.as_deref().and_then(find);
+        sp.spans = filemar_core::space::Spans::new(&tree);
+        sp.focus = filemar_core::space::node_of(&tree, &self.folder).unwrap_or(0);
+        sp.window = filemar_core::space::icicle::window_of(&sp.spans, sp.focus);
+        (sp.glide.active, sp.hovered, sp.tip, sp.colors_key, sp.items_key) = (false, None, None, None, None);
+        sp.hits.clear();
+        sp.trees += 1;
+        sp.tree = Some(tree);
+    }
+}

@@ -176,6 +176,7 @@ impl FileList {
             self.sel.in_order(&self.view).map(|i| self.listing.name(i as usize).to_owned()).collect();
         self.start_loading(true);
         self.metro_refreshed();
+        self.space_refreshed();
         self.reselect = Some(names);
         cx.notify();
     }
@@ -239,6 +240,7 @@ impl FileList {
         self.metro_changes(&applied);
         self.fps_changes(&applied, cx);
         self.plat_changes(&applied, cx);
+        self.space_changes(!applied.added.is_empty() || !applied.removed.is_empty() || !applied.updated.is_empty());
         self.rebuild_view();
         self.read_item_tags(applied.added.iter().chain(&applied.updated).copied());
         if !applied.added.is_empty() && !Shared::get(cx).settings.folder_colors.is_empty() {

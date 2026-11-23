@@ -72,14 +72,15 @@ impl FileList {
         cx: &mut Context<Self>,
     ) -> Option<PathBuf> {
         let p = V2::from_point(pos);
-        let before = (self.drop_row, self.scape_drop_block(), self.metro_drop_station());
+        let before = (self.drop_row, self.scape_drop_block(), self.metro_drop_station(), self.space_drop_node());
         self.drop_row = None;
         self.metro_forget_drop();
+        self.space_forget_drop();
         let target = self.find_drop_target(p, dragged);
         if self.is_timeline() {
             self.timeline_note_drop(self.drop_row);
         }
-        if (self.drop_row, self.scape_drop_block(), self.metro_drop_station()) != before {
+        if (self.drop_row, self.scape_drop_block(), self.metro_drop_station(), self.space_drop_node()) != before {
             cx.notify();
         }
         target
@@ -95,6 +96,9 @@ impl FileList {
         }
         if !self.body.contains(p) {
             return None;
+        }
+        if self.is_space() {
+            return self.space_drop_target(p, dragged);
         }
         // The whole room takes drops into its folder.
         if self.is_fps() || self.is_plat() {
@@ -123,7 +127,11 @@ impl FileList {
 
     /// The drag left the list or ended: no drop highlight.
     pub fn drag_left(&mut self, cx: &mut Context<Self>) {
-        if self.drop_row.take().is_some() | self.scape_forget_drop() | self.metro_forget_drop() {
+        if self.drop_row.take().is_some()
+            | self.scape_forget_drop()
+            | self.metro_forget_drop()
+            | self.space_forget_drop()
+        {
             cx.notify();
         }
     }

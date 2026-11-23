@@ -21,8 +21,9 @@ pub struct StatusText {
     pub message: Option<(String, bool)>,
     /// "Compare: 2 only here · 1 newer" while comparing (a click selects the differences).
     pub compare: Option<String>,
-    /// "Timeline: Date created · months" in the timeline: the date and the unit it shows.
-    pub timeline: Option<String>,
+    /// What a drawn view says of itself: "Timeline: Date created · months" (the date and unit the timeline
+    /// shows), the sizes a space view shows.
+    pub view: Option<String>,
 }
 
 impl Render for FileList {
@@ -49,6 +50,9 @@ impl Render for FileList {
         if let Some((rect, node)) = self.metro_tip() {
             let text = SharedString::from(self.metro_tip_text(node));
             root = root.child(overlay(rect, origin).id(("metro_tip", node as usize)).tooltip(Tooltip::text(text)));
+        } else if let Some((rect, node)) = self.space_tip() {
+            let text = SharedString::from(self.space_tip_text(node));
+            root = root.child(overlay(rect, origin).id(("space_tip", node as usize)).tooltip(Tooltip::text(text)));
         } else if let Some((rect, item)) = self.pointer.tip.filter(|t| (t.1 as usize) < self.listing.len()) {
             let name = if self.is_timeline() {
                 SharedString::from(self.timeline_tip_text(item))
@@ -100,6 +104,9 @@ impl FileList {
         if self.is_metro() {
             return self.metro_origin();
         }
+        if self.is_space() {
+            return (self.body.left(), self.body.top());
+        }
         let top = if self.mode == filemar_core::settings::ViewMode::Details { m::LIST_HEADER_HEIGHT } else { 0.0 };
         (self.body.left(), self.body.top() - top)
     }
@@ -139,7 +146,7 @@ impl FileList {
             main: text,
             message: self.message.clone(),
             compare: (!compare.is_empty()).then_some(compare),
-            timeline: self.timeline_status(),
+            view: self.timeline_status().or_else(|| self.space_status()),
         }
     }
 }

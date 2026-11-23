@@ -28,6 +28,8 @@ pub enum ViewMode {
     Fps,
     /// The folder as a side-scrolling level a character runs and jumps through (core `plat`).
     Platformer,
+    /// The sizes below the folder as rows of bars, one row per level (core `space::icicle`).
+    Icicle,
 }
 
 /// A column of the details view.
@@ -447,7 +449,8 @@ impl Settings {
             | ViewMode::Fsn
             | ViewMode::Metro
             | ViewMode::Fps
-            | ViewMode::Platformer => 0,
+            | ViewMode::Platformer
+            | ViewMode::Icicle => 0,
         }
     }
 
@@ -465,7 +468,8 @@ impl Settings {
             | ViewMode::Fsn
             | ViewMode::Metro
             | ViewMode::Fps
-            | ViewMode::Platformer => {}
+            | ViewMode::Platformer
+            | ViewMode::Icicle => {}
         }
     }
 

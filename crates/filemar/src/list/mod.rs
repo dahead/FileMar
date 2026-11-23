@@ -1,6 +1,6 @@
 //! The file list of one tab: loading (streamed from a worker), sorting and hiding on index vectors, selection,
-//! and the seven views (details, list, tiles, medium and large icons, the 3D landscape, the timeline), all virtualized –
-//! only visible items are painted. The list paints itself on one canvas ([`canvas`]), so every view, the sticky
+//! and the views (details, list, tiles, icons, and the drawn ones from the 3D landscape to the icicle), all
+//! virtualized – only visible items are painted. The list paints itself on one canvas ([`canvas`]), so every view, the sticky
 //! column header, the rubber band and the hover/press/focus states share one geometry ([`layout`]).
 //! Navigation, reloading and the cache of recently shown folders are in [`nav`]; what the commands do with the
 //! list is in [`actions`]; results of background work arrive in [`receive`].
@@ -45,6 +45,7 @@ pub mod search;
 mod search_live;
 mod selection;
 mod show;
+mod space;
 mod stamp;
 mod summary;
 mod tag_view;
@@ -242,6 +243,8 @@ pub struct FileList {
     fps: fps::Fps,
     /// The platformer view's level, character and overlays.
     plat: plat::Plat,
+    /// The space views' size tree, focus and bars.
+    space: space::Space,
     async_tx: Sender<Async>,
     async_rx: Receiver<Async>,
     /// Bumped whenever other items are shown (navigation, reload).
@@ -378,6 +381,7 @@ impl FileList {
             metro: Default::default(),
             fps: Default::default(),
             plat: Default::default(),
+            space: Default::default(),
             async_tx,
             async_rx,
             load_generation: 0,

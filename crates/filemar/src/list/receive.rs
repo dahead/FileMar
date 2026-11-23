@@ -50,6 +50,8 @@ pub(super) enum Async {
     Plat(u64, Box<super::plat::PlatFound>),
     /// The platformer view checked files to throw away (whether the trash takes them, how many and how large).
     PlatTrash(Box<super::plat::PlatTrashChecked>),
+    /// A message of the space views' scan (which scan, progress or tree).
+    Space(u64, super::space::SpaceMsg),
     /// Tags read for items.
     Tags(super::tags::TagRead),
     /// The local copy (first) of an opened server file (second) was saved with changes.
@@ -145,6 +147,7 @@ impl FileList {
             Async::Fps(generation, tree, names) => self.set_fps_counts(generation, tree, names),
             Async::Plat(generation, found) => self.set_plat_found(generation, *found),
             Async::PlatTrash(checked) => self.plat_trash_checked(*checked, cx),
+            Async::Space(id, msg) => self.set_space(id, msg),
             Async::Tags(read) => self.receive_tags(read, cx),
             Async::Checksum(run, i, value) => self.set_checksum(run, i, value),
         }

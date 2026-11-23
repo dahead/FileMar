@@ -15,8 +15,13 @@ impl FileList {
     /// Whether scanned items (in the landscape) or stations (on the metro map) are picked, and nothing of the list's
     /// own items is selected.
     pub fn has_picked(&self) -> bool {
-        let picked =
-            if self.is_metro() { self.metro_has_picks() } else { self.is_landscape() && !self.scape.picked.is_empty() };
+        let picked = if self.is_metro() {
+            self.metro_has_picks()
+        } else if self.is_space() {
+            self.space_has_picks()
+        } else {
+            self.is_landscape() && !self.scape.picked.is_empty()
+        };
         picked && !self.has_selection()
     }
 
@@ -25,12 +30,18 @@ impl FileList {
         if self.is_metro() {
             return if self.has_picked() { self.metro_picked_paths() } else { Vec::new() };
         }
+        if self.is_space() {
+            return if self.has_picked() { self.space_picked_paths() } else { Vec::new() };
+        }
         let Some(tree) = self.scape.tree.as_deref().filter(|_| self.has_picked()) else { return Vec::new() };
         self.scape.picked.iter().map(|&n| (tree.path(&self.folder, n), tree.nodes[n as usize].is_folder())).collect()
     }
 
     /// Number of picked scanned folders.
     pub fn picked_folders(&self) -> usize {
+        if self.is_space() {
+            return self.picked_items().iter().filter(|(_, folder)| *folder).count();
+        }
         if self.is_metro() {
             return self.picked_items().len();
         }

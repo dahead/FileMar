@@ -564,6 +564,9 @@ msgstr "Hidden items"
 msgid "cmd.home"
 msgstr "Home"
 
+msgid "cmd.icicle"
+msgstr "Icicle"
+
 msgid "cmd.ins"
 msgstr "Ins"
 
@@ -4445,6 +4448,14 @@ msgstr "Quick access"
 
 msgid "sidebar.sections"
 msgstr "Sections"
+
+msgid "space.files"
+msgid_plural "space.files"
+msgstr[0] "{} file"
+msgstr[1] "{} files"
+
+msgid "space.share_of"
+msgstr "{}% of {}"
 
 msgid "split.clear_filter"
 msgstr "Clear filter"

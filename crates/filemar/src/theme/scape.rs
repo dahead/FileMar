@@ -291,26 +291,31 @@ impl ScapeColors {
 
     /// The color of a file block of `class`.
     pub fn file(&self, class: FileClass) -> Rgba {
-        let (hue, sat) = match class {
-            FileClass::Code => (0.6, 0.65),
-            FileClass::Document => (0.13, 0.7),
-            FileClass::Image => (0.36, 0.55),
-            FileClass::Audio => (0.47, 0.6),
-            FileClass::Video => (0.92, 0.55),
-            FileClass::Archive => (0.02, 0.65),
-            FileClass::Binary => (0.78, 0.45),
-            FileClass::Other => (0.09, 0.18),
-        };
-        // Others are pale, so they stand apart from the bluish platforms.
-        let light = if class == FileClass::Other {
-            0.72
-        } else if self.dark {
-            0.55
-        } else {
-            0.6
-        };
-        gpui::Rgba::from(gpui::hsla(hue, sat, light, 1.0))
+        class_color(class, self.dark)
     }
+}
+
+/// The color of a file of `class` in the landscape and the space views (`dark`: on a dark ground).
+pub fn class_color(class: FileClass, dark: bool) -> Rgba {
+    let (hue, sat) = match class {
+        FileClass::Code => (0.6, 0.65),
+        FileClass::Document => (0.13, 0.7),
+        FileClass::Image => (0.36, 0.55),
+        FileClass::Audio => (0.47, 0.6),
+        FileClass::Video => (0.92, 0.55),
+        FileClass::Archive => (0.02, 0.65),
+        FileClass::Binary => (0.78, 0.45),
+        FileClass::Other => (0.09, 0.18),
+    };
+    // Others are pale, so they stand apart from the bluish platforms.
+    let light = if class == FileClass::Other {
+        0.72
+    } else if dark {
+        0.55
+    } else {
+        0.6
+    };
+    gpui::Rgba::from(gpui::hsla(hue, sat, light, 1.0))
 }
 
 /// `c` aged by `patina` (0…1): grayer and dustier, keeping enough of its hue to stay recognizable.

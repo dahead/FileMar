@@ -79,6 +79,10 @@ impl crate::drop::DragSource for FileList {
         if !self.pointer.drag_armed {
             return (Vec::new(), false);
         }
+        // Picked items of a drawn view (deeper than the shown folder) drag themselves.
+        if self.has_picked() {
+            return (self.picked_items(), false);
+        }
         // Read-only views of real files (tags, compare results) drag the files themselves.
         (self.selected_items(), crate::archive::in_archive(&self.folder))
     }

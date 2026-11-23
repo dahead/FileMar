@@ -564,6 +564,9 @@ msgstr "Ausgeblendete Elemente"
 msgid "cmd.home"
 msgstr "Pos1"
 
+msgid "cmd.icicle"
+msgstr "Eiszapfen"
+
 msgid "cmd.ins"
 msgstr "Einfg"
 
@@ -4445,6 +4448,14 @@ msgstr "Schnellzugriff"
 
 msgid "sidebar.sections"
 msgstr "Abschnitte"
+
+msgid "space.files"
+msgid_plural "space.files"
+msgstr[0] "{} Datei"
+msgstr[1] "{} Dateien"
+
+msgid "space.share_of"
+msgstr "{} % von {}"
 
 msgid "split.clear_filter"
 msgstr "Filter löschen"

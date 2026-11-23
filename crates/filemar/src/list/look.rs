@@ -286,6 +286,9 @@ impl FileList {
         if self.is_metro() {
             return self.metro_zoom(larger, cx);
         }
+        if self.is_space() {
+            return self.space_zoom(larger, cx);
+        }
         let mode = self.mode;
         let Some(size) = filemar_core::zoom::step(mode, self.look.zoom, larger) else { return };
         self.edit_look(cx, |l| {
