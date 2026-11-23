@@ -458,10 +458,8 @@ bracketed paste stripping ESC, image decode limits. (The missing target binding 
 
 ## 9. Tabs, commands, self-test, theme, window registry
 
-<!-- 9.2 to 9.4 are fixed (see Status); the comment keeps the next item numbered 5. -->
-5. **low – `bench/measure.rs:323-324`.** The search timer starts after `bench_search` returns, so the start cost is not
-   measured.
-<!-- 9.6 and 9.7 are fixed (see Status); the comment keeps the next item numbered 8. -->
+<!-- 9.2 to 9.4 are fixed (see Status), 9.5 is void (the self-test with its benchmarks was removed on 2026-11-20),
+9.6 and 9.7 are fixed; the comment keeps the next item numbered 8. -->
 
 8. **low – `theme/metrics.rs:108-110`.** `TAB_CLOSE_MIN_WIDTH` (96) is below `TAB_MIN_WIDTH` (100), so the rule in
    `app/tab_bar.rs:245` never applies.
