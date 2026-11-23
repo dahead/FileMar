@@ -232,3 +232,14 @@ Each thing to remember is one sentence here, never a Claude memory file and neve
   Shift/Ctrl/Alt, while the right button stays the context menu.
 - maynard also has `Window::paint_image_pixelated` (nearest-neighbor sampling via the polychrome sprite's
   `pixelated` flag in the WGSL and HLSL shaders), which the FPS view uses for its small CPU-rendered world image.
+- The platformer view follows the user's spec of 2026-11-23: subfolders are houses on a terrace behind the files
+  (↑ enters a house, E opens a file, one highlighted target), files stand on pedestals as high as their fixed size
+  class (below 100 KB, 1 MB, 10 MB, 1 GB, more) with one-tile steps between, related files form stacks (core
+  `stack`), a bell that only a jump straight up from the file's own pedestal rings toggles its selection (core
+  `plat::reach` checks every level in debug builds), themes follow the folder's kind with hysteresis, nothing harms
+  the player, and all art is original (no question-mark blocks, coins on hit or pipes).
+- Throwing away in the platformer view only ever moves files to the system trash (undoable), asks above 50 files or
+  1 GB counted recursively, and where the trash cannot take them it deletes nothing and points to the classic view;
+  the user declined unit tests for its reachability check on 2026-11-23.
+- Clippy cross checks of the platform crate for Windows from Linux need `CARGO_FEATURE_PURE=1`, so blake3 builds
+  without a C compiler for that target.
