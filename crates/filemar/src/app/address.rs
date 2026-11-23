@@ -59,6 +59,7 @@ impl Root {
                     self.cycle_focus(true, window, cx);
                 }
             }
+            InputEvent::Key("shift-tab") => self.cycle_focus(false, window, cx),
             InputEvent::Submit => {
                 let text = edit.input.read(cx).text().to_owned();
                 let target = edit.completion.chosen().cloned();

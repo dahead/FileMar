@@ -24,7 +24,8 @@ pub enum InputEvent {
     Cancel,
     /// The field lost the keyboard focus.
     Blur,
-    /// Up / Down / Tab while the field has the focus (lists under a field: palette, suggestions).
+    /// Up / Down / Page Up / Page Down / Tab ("tab", "shift-tab") while the field has the focus, with
+    /// `forward_keys` (lists under a field: palette, suggestions).
     Key(&'static str),
 }
 
@@ -301,10 +302,13 @@ impl TextInput {
             "insert" if m.shift => self.paste(cx),
             "enter" => cx.emit(InputEvent::Submit),
             "escape" => cx.emit(InputEvent::Cancel),
+            // Tab with Ctrl or Alt is not the field's: Ctrl+Tab goes on to the window (next tab).
+            "tab" if m.control || m.alt || m.platform => return,
             key @ ("up" | "down" | "tab" | "pageup" | "pagedown") if self.forward_keys => {
                 cx.emit(InputEvent::Key(match key {
                     "up" => "up",
                     "down" => "down",
+                    "tab" if m.shift => "shift-tab",
                     "tab" => "tab",
                     "pageup" => "pageup",
                     _ => "pagedown",
