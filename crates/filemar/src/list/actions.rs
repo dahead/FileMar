@@ -30,6 +30,12 @@ impl FileList {
         self.selection_summary().archives
     }
 
+    /// Extract here / to can run: archives are selected, on this computer and not inside another archive (an
+    /// archive in an archive is not unpacked from there; it ended in an error card).
+    pub fn can_extract(&self) -> bool {
+        self.selected_archives() > 0 && !self.is_remote() && !crate::archive::in_archive(&self.folder)
+    }
+
     /// Items inside a ZIP file (and virtual folders) cannot be changed.
     pub fn is_read_only(&self) -> bool {
         crate::archive::in_archive(&self.folder) || filemar_core::virtual_folder::is_virtual(&self.folder)

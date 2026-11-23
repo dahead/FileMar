@@ -6,6 +6,7 @@
 
 use super::Root;
 use crate::commands::{COMMANDS, Cmd, Command};
+use crate::list::FileList;
 use crate::shared::Shared;
 use crate::widgets::menu::MenuEntry;
 use filemar_core::i18n::t;
@@ -170,34 +171,34 @@ impl Root {
 
     /// Whether `cmd` can run now (menus leave it out, toolbars gray it out).
     pub(super) fn ops_command_enabled(&self, cmd: Cmd, cx: &gpui::App) -> bool {
-        let Some(list) = self.active_list() else { return true };
-        let list = list.read(cx);
-        let read_only = list.is_read_only();
+        let list = self.active_list();
+        let list = list.as_ref().map(|l| l.read(cx));
+        // A tab without a list (a shell tab) has neither items nor a folder: the file commands cannot run there.
+        let read_only = list.is_none_or(FileList::is_read_only);
+        let on = |test: fn(&FileList) -> bool| list.is_some_and(test);
+        let selected = |l: &FileList| l.has_selection();
+        let removable = |l: &FileList| l.has_selection() && l.items_removable();
         match cmd {
             Cmd::Undo => self.can_undo(),
             Cmd::Redo => self.can_redo(),
-            Cmd::Rename => list.has_selection() && !read_only && list.deep_count() == 0,
-            Cmd::Delete | Cmd::DeletePermanently | Cmd::Cut => list.has_selection() && list.items_removable(),
+            Cmd::Rename => !read_only && on(|l| l.has_selection() && l.deep_count() == 0),
+            Cmd::Delete | Cmd::DeletePermanently | Cmd::Cut => on(removable),
             Cmd::Paste | Cmd::NewFolder | Cmd::NewTextDocument | Cmd::FolderColor(_) | Cmd::PasteIntoFolder
                 if read_only =>
             {
                 false
             }
-            Cmd::ExtractHere | Cmd::ExtractTo => list.selected_archives() > 0,
-            Cmd::RunAsAdmin => list.selected_count() == 1 && list.selected_folders() == 0 && !read_only,
-            Cmd::OpenWith => list.selected_count() <= 1 && !read_only,
+            Cmd::ExtractHere | Cmd::ExtractTo => on(FileList::can_extract),
+            Cmd::RunAsAdmin => !read_only && on(|l| l.selected_count() == 1 && l.selected_folders() == 0),
+            Cmd::OpenWith => !read_only && on(|l| l.selected_count() <= 1),
             Cmd::OpenInSystemFileManager | Cmd::OpenInTerminal | Cmd::ShowMoreOptions => !read_only,
-            Cmd::CompressToZip | Cmd::CreateShortcut => list.has_selection() && !read_only,
-            Cmd::Copy | Cmd::Open => list.has_selection(),
-            Cmd::CopyToOtherHalf => self.other_half_folder().is_some() && list.has_selection(),
-            Cmd::MoveToOtherHalf => {
-                self.other_half_folder().is_some() && list.has_selection() && list.items_removable()
-            }
-            Cmd::CopyTo => list.has_selection(),
-            Cmd::MoveTo => list.has_selection() && list.items_removable(),
+            Cmd::CompressToZip | Cmd::CreateShortcut => !read_only && on(selected),
+            Cmd::Copy | Cmd::Open | Cmd::CopyTo => on(selected),
+            Cmd::CopyToOtherHalf => self.other_half_folder().is_some() && on(selected),
+            Cmd::MoveToOtherHalf => self.other_half_folder().is_some() && on(removable),
+            Cmd::MoveTo => on(removable),
             Cmd::PasteIntoFolder => self.selected_single_folder(cx).is_some(),
-            Cmd::OpenInNewTab | Cmd::OpenInNewTabGroup => list.selected_folders() > 0,
-            Cmd::FolderColor(_) => list.selected_folders() > 0,
+            Cmd::OpenInNewTab | Cmd::OpenInNewTabGroup | Cmd::FolderColor(_) => on(|l| l.selected_folders() > 0),
             _ => true,
         }
     }
