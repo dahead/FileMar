@@ -348,6 +348,19 @@ Linux batch (2026-11-23):
   shell-quoted.
 - 4.14 – void: `scripts/headless.sh` was removed with the tests (`99b679c`).
 - 4.15 (`da24e13`) – desktop file IDs are also found in subfolders of `applications` (`kde4-okular.desktop`).
+- Found later (`16781fd`) – the folder programs for "Open with ▸" on folders were read from `applications` without
+  its subfolders; they are read recursively (links followed, at most 4 levels) under their desktop file ID, each as a
+  regular file of at most 256 KB.
+
+App window batch (2026-11-23):
+
+- 5.4 and 5.5 (`62a099c`) – without a list (a shell tab) the file commands are disabled instead of enabled and
+  doing nothing; Extract here / to needs archives on this computer outside an archive (`FileList::can_extract`).
+- 5.6 (`4ba7d72`) – the counts of the rename, delete, undo/redo and tag messages and of the platformer's trash
+  question are plural ids through `tn!`.
+- 5.7 (`7b79448`) – the terminal's context menu labels Copy and Paste through `keymap::label` ("Strg+Umschalt+C").
+- 5.8 (`e7e0d90`) – a text field forwards only plain Tab and Shift+Tab (`"shift-tab"`, the address bar moves to the
+  previous pane); Tab with Ctrl or Alt goes on to the window, so Ctrl+Tab switches tabs from the address bar.
 
 Everything below is still open.
 
@@ -388,18 +401,7 @@ Checked and found fine: `local_socket.rs` (0700, `SO_PEERCRED`, flock), `temp_fo
 
 ## 5. App window (`crates/filemar/src/app`)
 
-<!-- 5.2 and 5.3 are fixed (see Status); the comment keeps the next item numbered 4. -->
-
-4. **low – `context_menu.rs:174`.** With no list (shell tab), every file command reports "enabled" but does nothing.
-5. **low – `list_glue.rs:170`, `context_menu.rs:186`.** "Extract here/to" is enabled for an archive inside an archive
-   and ends in an error card.
-6. **low – `dialog.rs:273`, `file_ops.rs:224`, `trash.rs:66`, `undo.rs:96, 99`, `tagging.rs:158, 245`.** Counts go
-   through `tf!` instead of `tn!` ("1 items renamed"), against the i18n rule.
-7. **low – `terminal_actions.rs:316, 322`.** Hard-coded shortcut labels `"Ctrl+Shift+C"`, `"Ctrl+V"` (German shows
-   "Strg" elsewhere). **Fix:** `keymap::label`.
-8. **low – `address.rs:50-61` (with `crates/filemar/src/widgets/text_input.rs:293`).** Tab in the address bar ignores
-   modifiers: Shift+Tab moves forward, Ctrl+Tab is swallowed.
-<!-- 5.9 is fixed (see Status). -->
+All items of this section are fixed (see Status).
 
 Checked and found fine: no GPUI state off the UI thread, blocking work on workers, confirmations for permanent
 deletes, custom commands launched with an argument vector, keyboard `typing()` handling, undo/redo.
@@ -472,5 +474,5 @@ come to rest, tab close/move logic, window registry and session saving, `build.r
 2. Wrong results: done (5.2, 8.5, 9.4; before them 9.2, 9.3 and 7.2–7.5).
 3. Release process: done (10.5, low, is left).
 4. Wrong targets among the low items: done (third batch).
-5. The i18n rule violations (5.6, 5.7, 7.7), then the remaining low items; the Linux items together with a test run
-   on Linux; the performance items (6.9, 6.11) with measurements on real hardware.
+5. The i18n rule violations (7.7; 5.6 and 5.7 are fixed), then the remaining low items; the performance items (6.9,
+   6.11) with measurements on real hardware.
