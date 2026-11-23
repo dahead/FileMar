@@ -30,6 +30,8 @@ pub enum ViewMode {
     Platformer,
     /// The sizes below the folder as rows of bars, one row per level (core `space::icicle`).
     Icicle,
+    /// The sizes below the folder as nested rectangles (core `space::treemap`).
+    Treemap,
 }
 
 /// A column of the details view.
@@ -450,7 +452,8 @@ impl Settings {
             | ViewMode::Metro
             | ViewMode::Fps
             | ViewMode::Platformer
-            | ViewMode::Icicle => 0,
+            | ViewMode::Icicle
+            | ViewMode::Treemap => 0,
         }
     }
 
@@ -469,7 +472,8 @@ impl Settings {
             | ViewMode::Metro
             | ViewMode::Fps
             | ViewMode::Platformer
-            | ViewMode::Icicle => {}
+            | ViewMode::Icicle
+            | ViewMode::Treemap => {}
         }
     }
 

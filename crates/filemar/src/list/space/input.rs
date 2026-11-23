@@ -114,6 +114,9 @@ impl FileList {
     }
 
     fn space_wheel(&mut self, e: &ScrollWheelEvent, cx: &mut Context<Self>) {
+        if self.mode != filemar_core::settings::ViewMode::Icicle {
+            return;
+        }
         let p = V2::from_point(e.position);
         if e.modifiers.control || e.modifiers.platform {
             let notches = match e.delta {

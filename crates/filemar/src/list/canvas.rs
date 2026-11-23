@@ -74,7 +74,7 @@ impl FileList {
             ViewMode::Landscape | ViewMode::Fsn => return self.paint_landscape(bounds, hitbox, window, cx),
             ViewMode::Timeline => return self.paint_timeline(bounds, hitbox, window, cx),
             ViewMode::Metro => return self.paint_metro(bounds, hitbox, window, cx),
-            ViewMode::Icicle => return self.paint_icicle(bounds, hitbox, window, cx),
+            ViewMode::Icicle | ViewMode::Treemap => return self.paint_space(bounds, hitbox, window, cx),
             _ => {}
         }
         let s = &Shared::get(cx).settings;
@@ -112,7 +112,8 @@ impl FileList {
             | ViewMode::Metro
             | ViewMode::Fps
             | ViewMode::Platformer
-            | ViewMode::Icicle => Layout::grid(icon_cell(icon), area.size()),
+            | ViewMode::Icicle
+            | ViewMode::Treemap => Layout::grid(icon_cell(icon), area.size()),
         };
         self.layout = layout.clone();
         let details_view = self.mode == ViewMode::Details;

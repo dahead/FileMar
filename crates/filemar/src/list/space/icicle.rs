@@ -3,68 +3,22 @@
 //! color, folders the folder yellow or their folder color, lighter the deeper they lie, the smaller files and the
 //! tails of the narrowest children gray. Names stand inside the bars, the size right-aligned where it fits. The
 //! hovered bar and its folders above it light up; selected bars are filled with the accent. Zooming into a folder
-//! and back out glides; while the first scan runs, the view shows its running totals.
+//! and back out glides.
 
 use super::super::FileList;
 use super::super::format::size_human;
-use super::super::geom::{Rect, V2, v2};
-use super::super::text::{Align, Painter, Size, faded};
+use super::super::geom::{Rect, v2};
+use super::super::text::{Painter, Size, faded};
 use super::{Hit, NONE};
-use crate::shared::Shared;
 use crate::theme::mix;
 use crate::theme::space::{self as ts, SpaceColors};
 use filemar_core::disk_usage::NodeKind;
 use filemar_core::scape::class::FileClass;
 use filemar_core::space::icicle::{self, Frame};
-use gpui::{Bounds, Context, Hitbox, Pixels, Window};
 
 impl FileList {
-    pub(in crate::list) fn paint_icicle(
-        &mut self,
-        bounds: Bounds<Pixels>,
-        hitbox: Hitbox,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let whole = Rect::from_bounds(bounds);
-        (self.body, self.origin) = (whole, whole.min);
-        let area = whole.shrink2(v2(ts::MARGIN, ts::MARGIN));
-        self.space.area = area;
-        let now = crate::anim::now();
-        let duration = crate::anim::duration(ts::GLIDE, &Shared::get(cx).settings);
-        self.space_sync(cx, now, duration);
-        self.space_sync_items();
-        self.space_follow_cursor();
-        let colors = SpaceColors::new(self.palette);
-        let pointer = V2::from_point(window.mouse_position());
-        self.pointer.pos = pointer;
-        let over = hitbox.is_hovered(window);
-        let old_tip = self.space.tip.map(|t| t.1);
-        let gliding = self.icicle_layout(now, duration);
-        let free = over && self.space.press.is_none() && area.contains(pointer);
-        self.space.hovered = if free { self.space.hit(pointer).map(|h| h.node).filter(|&n| n != NONE) } else { None };
-        self.space.tip = self.space.hovered.filter(|_| !gliding).and_then(|n| {
-            let r = self.space.rect_of(n)?.intersect(area);
-            Some((r, n))
-        });
-        let mut pt = Painter::new(window, cx);
-        pt.rect(whole, 0.0, colors.ground);
-        if self.space.tree.is_none() {
-            self.space_waiting(&mut pt, &colors);
-        } else {
-            pt.clipped(area, |pt| self.paint_icicle_bars(pt, &colors));
-        }
-        if self.space.tip.map(|t| t.1) != old_tip {
-            cx.notify(); // the tooltip target moved (render places it)
-        }
-        if gliding {
-            crate::anim::request_frame(window, cx);
-        }
-        super::input::listen(cx.entity().downgrade(), hitbox, window);
-    }
-
     /// Lays out this frame's bars into the hit list; returns whether a glide still runs.
-    fn icicle_layout(&mut self, now: f64, duration: f32) -> bool {
+    pub(super) fn icicle_layout(&mut self, now: f64, duration: f32) -> bool {
         let sp = &mut self.space;
         sp.hits.clear();
         let Some(tree) = sp.tree.clone() else { return false };
@@ -83,12 +37,12 @@ impl FileList {
             }
             let (x0, x1) = (area.left() + b.x0, area.left() + b.x1 - ts::GAP);
             let rect = Rect::from_min_max(v2(x0, y), v2(x1.max(x0 + 1.0), y + ts::ROW - ts::GAP));
-            sp.hits.push(Hit { rect, node: b.node, parent: b.parent });
+            sp.hits.push(Hit { rect, node: b.node, parent: b.parent, level: b.level, opened: false });
         }
         gliding
     }
 
-    fn paint_icicle_bars(&mut self, pt: &mut Painter, colors: &SpaceColors) {
+    pub(super) fn paint_icicle_bars(&mut self, pt: &mut Painter, colors: &SpaceColors) {
         let Some(tree) = self.space.tree.clone() else { return };
         let area = self.space.area;
         let hits = std::mem::take(&mut self.space.hits);
@@ -146,12 +100,5 @@ impl FileList {
             }
         }
         self.space.hits = hits;
-    }
-
-    /// While the first scan runs: its running totals in the middle of the view.
-    fn space_waiting(&self, pt: &mut Painter, colors: &SpaceColors) {
-        let text = self.space_status().unwrap_or_default();
-        let c = self.space.area.center();
-        pt.text(c, Align::Center, &text, Size::Body, colors.text_dim);
     }
 }

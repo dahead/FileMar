@@ -1,0 +1,228 @@
+//! One frame of the treemap (`ViewMode::Treemap`, layout in core `space::treemap`): the focus folder fills the view,
+//! areas are sizes, folders nest with a name strip at their top, files are cushioned tiles in their class's color
+//! with the name in the middle where it fits. The layout is made once per tree, focus and view size; a frame only
+//! maps it to the screen. Browsing into a folder grows it out of its place until it fills the view, going up shrinks
+//! the old focus back into its place (a glide, left out with reduced motion).
+
+use super::super::FileList;
+use super::super::format::size_human;
+use super::super::geom::{Rect, V2, v2};
+use super::super::text::{Align, Painter, Size, faded};
+use super::{Hit, NONE};
+use crate::theme::mix;
+use crate::theme::space::{self as ts, SpaceColors};
+use filemar_core::disk_usage::{NodeKind, UsageTree};
+use filemar_core::scape::class::FileClass;
+use filemar_core::space::{is_below, treemap};
+
+/// The zoom from the old focus to a new one: into a folder below it (it grows out of where it was drawn) or out to
+/// one above it (the old focus shrinks into its place in the new layout).
+#[derive(Clone, Copy)]
+pub(super) struct Zoom {
+    inward: bool,
+    /// Where the new focus (or its nearest folder drawn) was on screen (inward).
+    from: Rect,
+    old: u32,
+    start: f64,
+}
+
+impl Zoom {
+    /// The zoom from `old` to `new`, if one is below the other and there is something to glide from.
+    pub fn begin(tree: &UsageTree, hits: &[Hit], old: u32, new: u32, now: f64, duration: f32) -> Option<Zoom> {
+        if duration <= 0.0 || old == new || hits.is_empty() {
+            return None;
+        }
+        if is_below(tree, old, new) {
+            return Some(Zoom { inward: false, from: Rect::default(), old, start: now });
+        }
+        if !is_below(tree, new, old) {
+            return None;
+        }
+        // The new focus, or its nearest folder above it that was drawn.
+        let mut n = new;
+        let from = loop {
+            if let Some(h) = hits.iter().find(|h| h.node == n) {
+                break h.rect;
+            }
+            if n == old || n == 0 {
+                return None;
+            }
+            n = tree.nodes[n as usize].parent;
+        };
+        Some(Zoom { inward: true, from, old, start: now })
+    }
+}
+
+fn lerp_rect(a: Rect, b: Rect, t: f32) -> Rect {
+    let l = |x: f32, y: f32| x + (y - x) * t;
+    Rect::from_min_max(
+        v2(l(a.left(), b.left()), l(a.top(), b.top())),
+        v2(l(a.right(), b.right()), l(a.bottom(), b.bottom())),
+    )
+}
+
+impl FileList {
+    /// Lays the treemap out where the tree, focus or view size changed and maps it into the hit list for this frame;
+    /// returns whether a zoom still runs.
+    pub(super) fn treemap_layout(&mut self, now: f64, duration: f32) -> bool {
+        let sp = &mut self.space;
+        sp.hits.clear();
+        let Some(tree) = sp.tree.clone() else { return false };
+        let area = sp.area;
+        let key = (sp.trees, sp.focus, area.width().to_bits(), area.height().to_bits());
+        if sp.cells_key != Some(key) {
+            let frame = treemap::Frame {
+                levels: ts::TREEMAP_LEVELS,
+                strip: ts::STRIP,
+                pad: ts::FRAME,
+                open_min: ts::OPEN_MIN,
+                area_min: ts::AREA_MIN,
+            };
+            treemap::layout(&tree, sp.focus, [0.0, 0.0, area.width(), area.height()], frame, &mut sp.cells);
+            sp.cells_key = Some(key);
+        }
+        // Screen point of layout point p: origin + p * scale.
+        let (mut origin, mut scale) = (area.min, v2(1.0, 1.0));
+        let t =
+            sp.zoom.map_or(1.0, |z| if duration > 0.0 { ((now - z.start) as f32 / duration).min(1.0) } else { 1.0 });
+        if t >= 1.0 {
+            sp.zoom = None;
+        }
+        if let Some(z) = sp.zoom {
+            let e = 1.0 - (1.0 - t).powi(3);
+            let ratio = |a: V2, b: V2| v2(a.x / b.x.max(1e-3), a.y / b.y.max(1e-3));
+            if z.inward {
+                let r = lerp_rect(z.from, area, e);
+                (origin, scale) = (r.min, ratio(r.size(), area.size()));
+            } else {
+                // The old focus (or its nearest folder drawn) in the new layout: it fills the view at first.
+                let mut n = z.old;
+                let cell = loop {
+                    if let Some(c) = sp.cells.iter().find(|c| c.node == n) {
+                        break Some(c.rect);
+                    }
+                    if n == sp.focus || n == 0 {
+                        break None;
+                    }
+                    n = tree.nodes[n as usize].parent;
+                };
+                if let Some([x, y, w, h]) = cell {
+                    let d = Rect::from_min_size(area.min + v2(x, y), v2(w, h));
+                    let c = lerp_rect(d, area, e);
+                    scale = ratio(area.size(), c.size());
+                    origin = area.min + v2((area.left() - c.left()) * scale.x, (area.top() - c.top()) * scale.y);
+                }
+            }
+        }
+        for c in &sp.cells {
+            let [x, y, w, h] = c.rect;
+            let rect = Rect::from_min_size(origin + v2(x * scale.x, y * scale.y), v2(w * scale.x, h * scale.y));
+            if rect.intersects(area) && rect.width() >= 0.5 && rect.height() >= 0.5 {
+                let parent = tree.nodes[c.node as usize].parent;
+                sp.hits.push(Hit { rect, node: c.node, parent, level: c.depth, opened: c.opened });
+            }
+        }
+        sp.zoom.is_some()
+    }
+
+    pub(super) fn paint_treemap_cells(&mut self, pt: &mut Painter, colors: &SpaceColors) {
+        let Some(tree) = self.space.tree.clone() else { return };
+        let hits = std::mem::take(&mut self.space.hits);
+        let hovered = self.space.hovered;
+        let strip = ts::STRIP * self.treemap_scale_y(&hits);
+        let black = gpui::Rgba { r: 0.0, g: 0.0, b: 0.0, a: 1.0 };
+        let white = gpui::Rgba { r: 1.0, g: 1.0, b: 1.0, a: 1.0 };
+        let mut size = String::new();
+        for h in &hits {
+            if h.node == NONE {
+                continue;
+            }
+            let n = &tree.nodes[h.node as usize];
+            let mut fill = match n.kind {
+                NodeKind::File => colors.file(filemar_core::space::class(&tree, h.node).unwrap_or(FileClass::Other)),
+                NodeKind::Folder => colors.folder(h.level, self.space_color(h.node)),
+                NodeKind::SmallerFiles => colors.smaller,
+            };
+            let selected = self.space_selected(h.node);
+            if selected {
+                fill = mix(fill, colors.selected, 0.6);
+            }
+            let head = Rect::from_min_size(h.rect.min, v2(h.rect.width(), strip.min(h.rect.height())));
+            if n.kind == NodeKind::Folder {
+                pt.rect(h.rect, 0.0, fill);
+                if h.opened {
+                    pt.rect(head, 0.0, mix(fill, black, 0.12));
+                }
+            } else {
+                let (light, dark) = (mix(fill, white, ts::CUSHION_LIGHT), mix(fill, black, ts::CUSHION_DARK));
+                pt.gradient(h.rect, 135.0, light, dark);
+            }
+            pt.stroke(h.rect, 0.0, ts::GAP, faded(colors.ground, 0.7));
+            if hovered == Some(h.node) {
+                pt.rect(h.rect, 0.0, colors.hover);
+            } else if h.opened && hovered.is_some_and(|o| is_below(&tree, o, h.node)) {
+                pt.rect(head, 0.0, colors.hover);
+            }
+            if selected || self.space.drop == Some(h.node) {
+                pt.stroke(h.rect, 0.0, ts::OUTLINE, colors.selected);
+            }
+            if self.keyboard_focus && self.space.cursor == Some(h.node) {
+                pt.stroke(h.rect.shrink2(v2(1.0, 1.0)), 0.0, 1.0, colors.focus_ring);
+            }
+            let ink = colors.text_on(if h.opened { mix(fill, black, 0.12) } else { fill });
+            let name = super::pick::node_name(&tree, h.node);
+            size.clear();
+            size_human(n.size, &mut size);
+            if h.opened {
+                self.treemap_strip_text(pt, head, &name, &size, ink);
+            } else {
+                treemap_tile_text(pt, h.rect, &name, &size, ink);
+            }
+        }
+        self.space.hits = hits;
+    }
+
+    /// The vertical scale of the frame (zooming): the focus's drawn height over the view's.
+    fn treemap_scale_y(&self, hits: &[Hit]) -> f32 {
+        let focus = hits.iter().find(|h| h.node == self.space.focus);
+        focus.map_or(1.0, |h| h.rect.height() / self.space.area.height().max(1.0))
+    }
+
+    /// A folder's name strip: its name at the left, its size at the right where both fit.
+    fn treemap_strip_text(&self, pt: &mut Painter, head: Rect, name: &str, size: &str, ink: gpui::Rgba) {
+        let area = self.space.area;
+        let left = head.left().max(area.left()) + ts::TEXT_PAD;
+        let right = head.right().min(area.right()) - ts::TEXT_PAD;
+        if right - left < ts::TEXT_MIN || head.height() < pt.line_height(Size::Small) {
+            return;
+        }
+        let cy = head.center().y;
+        let size_line = pt.shape(size, Size::Small, faded(ink, 0.75));
+        let size_w = f32::from(size_line.width());
+        let full = f32::from(pt.shape(name, Size::Small, ink).width());
+        let with_size = full + ts::SIZE_ROOM + size_w <= right - left;
+        let room = if with_size { right - left - size_w - ts::SIZE_ROOM } else { right - left };
+        let (line, _) = pt.name_line_in(name, Size::Small, ink, room);
+        pt.line(&line, left, cy, Size::Small);
+        if with_size {
+            pt.line(&size_line, right - size_w, cy, Size::Small);
+        }
+    }
+}
+
+/// A tile's name in its middle where it fits, and its size below where the tile is tall enough.
+fn treemap_tile_text(pt: &mut Painter, r: Rect, name: &str, size: &str, ink: gpui::Rgba) {
+    let room = r.width() - 2.0 * ts::TEXT_PAD;
+    if room < ts::TEXT_MIN || r.height() < pt.line_height(Size::Small) + 2.0 {
+        return;
+    }
+    let two = r.height() >= ts::TWO_LINES;
+    let line_h = pt.line_height(Size::Small);
+    let cy = if two { r.center().y - line_h / 2.0 } else { r.center().y };
+    let (line, _) = pt.name_line_in(name, Size::Small, ink, room);
+    let w = f32::from(line.width());
+    pt.line(&line, r.center().x - w / 2.0, cy, Size::Small);
+    if two {
+        pt.text(v2(r.center().x, cy + line_h), Align::Center, size, Size::Small, faded(ink, 0.75));
+    }
+}

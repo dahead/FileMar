@@ -909,6 +909,9 @@ msgstr "Vertical timeline"
 msgid "cmd.tools"
 msgstr "Tools"
 
+msgid "cmd.treemap"
+msgstr "Treemap"
+
 msgid "cmd.use_system_setting"
 msgstr "Use system setting"
 

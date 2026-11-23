@@ -26,7 +26,8 @@ pub fn sizes(view: ViewMode) -> &'static [u32] {
         | ViewMode::Metro
         | ViewMode::Fps
         | ViewMode::Platformer
-        | ViewMode::Icicle => &[],
+        | ViewMode::Icicle
+        | ViewMode::Treemap => &[],
     }
 }
 

@@ -1,0 +1,68 @@
+//! The treemap layout: the focus folder fills the area, its children share it as squarified rectangles whose areas
+//! are their sizes (`disk_usage::squarify`), and every folder is divided the same way inside a frame with a name
+//! strip at its top, down to a level limit or until a folder gets too small. Children too small to see are left out
+//! (their folder's ground shows through). Rectangles are `[x, y, width, height]`.
+
+use crate::disk_usage::{NodeKind, Rect, UsageTree, squarify};
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Cell {
+    pub node: u32,
+    pub rect: Rect,
+    /// Levels below the focus (the focus: 0).
+    pub depth: u16,
+    /// A folder whose children are laid out inside it: it has a name strip of [`Frame::strip`] at its top.
+    pub opened: bool,
+}
+
+/// How deep and how fine to lay out.
+#[derive(Clone, Copy, Debug)]
+pub struct Frame {
+    /// Levels of folders opened below the focus (the focus itself is level 0).
+    pub levels: u16,
+    /// Height of a folder's name strip, and the frame around its children.
+    pub strip: f32,
+    pub pad: f32,
+    /// The least width and height of a folder that is opened.
+    pub open_min: f32,
+    /// The least area (square pixels) of a child that is laid out.
+    pub area_min: f32,
+}
+
+/// Lays out `focus` of `tree` into `area`, replacing `out` (a folder before its children).
+pub fn layout(tree: &UsageTree, focus: u32, area: Rect, frame: Frame, out: &mut Vec<Cell>) {
+    out.clear();
+    if tree.nodes.is_empty() || area[2] <= 0.0 || area[3] <= 0.0 {
+        return;
+    }
+    let (mut sizes, mut rects, mut kids) = (Vec::new(), Vec::new(), Vec::new());
+    let mut stack = vec![(focus, area, 0u16)];
+    while let Some((node, rect, depth)) = stack.pop() {
+        let n = &tree.nodes[node as usize];
+        let [x, y, w, h] = rect;
+        let opens = n.kind == NodeKind::Folder
+            && depth < frame.levels
+            && w >= frame.open_min
+            && h >= frame.open_min + frame.strip
+            && !n.children.is_empty();
+        out.push(Cell { node, rect, depth, opened: opens });
+        if !opens {
+            continue;
+        }
+        let inner = [x + frame.pad, y + frame.strip, w - 2.0 * frame.pad, h - frame.strip - frame.pad];
+        if inner[2] <= 0.0 || inner[3] <= 0.0 {
+            continue;
+        }
+        kids.clear();
+        kids.extend(n.children.iter().copied().filter(|&c| tree.nodes[c as usize].size > 0));
+        sizes.clear();
+        sizes.extend(kids.iter().map(|&c| tree.nodes[c as usize].size));
+        squarify(&sizes, inner, &mut rects);
+        // Reversed, so the stack hands out the largest child first.
+        for (&c, r) in kids.iter().zip(&rects).rev() {
+            if r[2] * r[3] >= frame.area_min && r[2] >= 1.0 && r[3] >= 1.0 {
+                stack.push((c, *r, depth + 1));
+            }
+        }
+    }
+}

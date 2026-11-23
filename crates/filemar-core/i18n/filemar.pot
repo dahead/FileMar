@@ -909,6 +909,9 @@ msgstr ""
 msgid "cmd.tools"
 msgstr ""
 
+msgid "cmd.treemap"
+msgstr ""
+
 msgid "cmd.use_system_setting"
 msgstr ""
 

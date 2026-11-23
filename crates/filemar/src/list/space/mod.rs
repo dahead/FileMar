@@ -1,14 +1,16 @@
-//! The space views of the list (the icicle; core `space`): the sizes below the tab's folder from one scan of the
+//! The space views of the list (icicle and treemap; core `space`): the sizes below the tab's folder from one scan of the
 //! Disk usage kind ([`scan`]). The tab's folder becomes the view's root when it comes in; browsing to a folder below
 //! the root keeps it and moves the focus (the folder the chart shows whole) there with a glide, browsing anywhere
 //! else makes that folder the new root and scans it. Server folders, search results and virtual folders show a flat
-//! chart of the list's items. [`pick`] maps nodes to the list's items and keeps the picked deeper ones, [`icicle`]
-//! draws the rows, [`input`] handles mouse and keyboard.
+//! chart of the list's items. [`pick`] maps nodes to the list's items and keeps the picked deeper ones, [`paint`]
+//! paints a frame with [`icicle`]'s rows or [`treemap`]'s rectangles, [`input`] handles mouse and keyboard.
 
 mod icicle;
 mod input;
+mod paint;
 mod pick;
 mod scan;
+mod treemap;
 
 use super::FileList;
 use super::geom::Rect;
@@ -30,6 +32,9 @@ struct Hit {
     rect: Rect,
     node: u32,
     parent: u32,
+    /// Levels below the focus, and (treemap) whether its children are laid out inside it.
+    level: u16,
+    opened: bool,
 }
 
 /// The glide from one focus to another: where the window and the top row were when it started, and when.
@@ -81,6 +86,11 @@ pub(super) struct Space {
     press: Option<input::Press>,
     /// The folder node a drag is over.
     drop: Option<u32>,
+    /// The treemap's layout (in the area's own coordinates) and what it was made for, and its zoom into a folder or
+    /// out of it.
+    cells: Vec<filemar_core::space::treemap::Cell>,
+    cells_key: Option<(u64, u32, u32, u32)>,
+    zoom: Option<treemap::Zoom>,
 }
 
 impl Space {
@@ -116,6 +126,7 @@ impl Space {
             base: space::common_ancestor(&tree, &self.spans, base, node),
             active: duration > 0.0,
         };
+        self.zoom = treemap::Zoom::begin(&tree, &self.hits, self.focus, node, now, duration);
         self.focus = node;
         self.window = space::icicle::window_of(&self.spans, node);
     }
@@ -176,7 +187,7 @@ impl Space {
 
 impl FileList {
     pub(super) fn is_space(&self) -> bool {
-        self.mode == ViewMode::Icicle
+        matches!(self.mode, ViewMode::Icicle | ViewMode::Treemap)
     }
 
     /// The tooltip to show: the hovered bar on screen and its node.

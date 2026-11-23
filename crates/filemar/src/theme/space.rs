@@ -35,6 +35,18 @@ pub const ZOOM_MAX: f64 = 1.0e6;
 pub const WHEEL_STEP: f32 = 60.0;
 /// The least width of the rename field over a bar.
 pub const RENAME_MIN: f32 = 200.0;
+/// The treemap: levels of folders opened below the focus, a folder's name strip and the frame around its children,
+/// the least side of a folder that is opened and the least area of a child that is drawn.
+pub const TREEMAP_LEVELS: u16 = 4;
+pub const STRIP: f32 = 18.0;
+pub const FRAME: f32 = 2.0;
+pub const OPEN_MIN: f32 = 40.0;
+pub const AREA_MIN: f32 = 12.0;
+/// A treemap tile shows its size below its name from this height on.
+pub const TWO_LINES: f32 = 36.0;
+/// The cushion of a treemap tile: how much lighter its top left and darker its bottom right are.
+pub const CUSHION_LIGHT: f32 = 0.22;
+pub const CUSHION_DARK: f32 = 0.14;
 
 pub struct SpaceColors {
     pub ground: Rgba,

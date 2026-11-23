@@ -1,11 +1,12 @@
 //! The space views (icicle, treemap, sunburst), UI-free: they draw one size tree of the tab's folder, a
 //! [`UsageTree`] from the Disk usage scan (complete sizes of every folder, the largest files of each folder and the
 //! rest summed up in one "smaller files" node, children largest first). [`Spans`] places every node along its
-//! root's size, which the icicle lays out in rows ([`icicle`]); paths find their nodes ([`node_of`]); folder colors
+//! root's size, which the icicle lays out in rows ([`icicle`]); the treemap nests rectangles ([`treemap`]); paths find their nodes ([`node_of`]); folder colors
 //! are inherited down the tree ([`folder_colors`]). A folder that is not scanned (a server folder, search results)
 //! gets a flat tree of the list's items ([`flat`]).
 
 pub mod icicle;
+pub mod treemap;
 
 use crate::disk_usage::{Node, NodeKind, UsageTree};
 use crate::folder_colors::{FolderColors, Rgb};
