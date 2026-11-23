@@ -23,16 +23,6 @@ fn is_enabled_at(file: &Path) -> bool {
     !text.lines().map(str::trim).any(off)
 }
 
-/// Quotes an argument for an `Exec` line if needed.
-pub(super) fn exec_arg(arg: &str) -> String {
-    if arg.chars().any(|c| " \t\"'\\$`".contains(c)) {
-        let escaped = arg.replace('\\', "\\\\").replace('"', "\\\"").replace('$', "\\$").replace('`', "\\`");
-        format!("\"{escaped}\"")
-    } else {
-        arg.to_owned()
-    }
-}
-
 fn set_at(file: &Path, exe: Option<&Path>) -> io::Result<()> {
     let Some(exe) = exe else {
         return match std::fs::remove_file(file) {
@@ -43,7 +33,7 @@ fn set_at(file: &Path, exe: Option<&Path>) -> io::Result<()> {
     if let Some(dir) = file.parent() {
         std::fs::create_dir_all(dir)?;
     }
-    let exec = format!("{} {AUTOSTART_SWITCH}", exec_arg(&exe.to_string_lossy()));
+    let exec = format!("{} {AUTOSTART_SWITCH}", super::desktop_entry::exec_arg(&exe.to_string_lossy()));
     let text = format!(
         "[Desktop Entry]\nType=Application\nName=filemar\nComment=File manager\nExec={exec}\nIcon=filemar\n\
          Terminal=false\nX-GNOME-Autostart-enabled=true\n"

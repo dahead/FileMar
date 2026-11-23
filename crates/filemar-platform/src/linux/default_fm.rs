@@ -49,7 +49,7 @@ fn ensure_desktop_entry(exe: &Path) -> io::Result<()> {
     }
     let dir = xdg::data_home().join("applications");
     std::fs::create_dir_all(&dir)?;
-    let exec = super::autostart::exec_arg(&exe.to_string_lossy());
+    let exec = super::desktop_entry::exec_arg(&exe.to_string_lossy());
     let text = format!(
         "[Desktop Entry]\nType=Application\nName=filemar\nGenericName=File Manager\nExec={exec} %U\nIcon=filemar\n\
          Terminal=false\nCategories=System;FileTools;FileManager;\nMimeType=inode/directory;\n"

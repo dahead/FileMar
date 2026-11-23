@@ -38,12 +38,12 @@ pub fn parse(text: &str, langs: &[String]) -> DesktopEntry {
         let Some((key, value)) = line.split_once('=').filter(|_| in_group) else { continue };
         let (key, value) = (key.trim(), value.trim());
         match key {
-            "Exec" => entry.exec = Some(value.to_owned()),
-            "Icon" => entry.icon = Some(value.to_owned()).filter(|v| !v.is_empty()),
+            "Exec" => entry.exec = Some(unescape(value)),
+            "Icon" => entry.icon = Some(unescape(value)).filter(|v| !v.is_empty()),
             "Hidden" => entry.hidden = value == "true",
             "Terminal" => entry.terminal = value == "true",
             "Name" if name_rank == usize::MAX => {
-                entry.name = value.to_owned();
+                entry.name = unescape(value);
                 name_rank = langs.len();
             }
             _ => {
@@ -51,13 +51,71 @@ pub fn parse(text: &str, langs: &[String]) -> DesktopEntry {
                 if let Some(rank) = lang.and_then(|l| langs.iter().position(|want| want == l))
                     && rank < name_rank
                 {
-                    entry.name = value.to_owned();
+                    entry.name = unescape(value);
                     name_rank = rank;
                 }
             }
         }
     }
     entry
+}
+
+/// A string value with its escapes undone (`\s`, `\n`, `\t`, `\r`, `\\`); any other backslash stays, so the
+/// quoting rules of an `Exec` value (`\"`, `` \` ``, `\$`) still apply to the result.
+fn unescape(value: &str) -> String {
+    if !value.contains('\\') {
+        return value.to_owned();
+    }
+    let mut out = String::with_capacity(value.len());
+    let mut chars = value.chars();
+    while let Some(c) = chars.next() {
+        if c != '\\' {
+            out.push(c);
+            continue;
+        }
+        match chars.next() {
+            Some('s') => out.push(' '),
+            Some('n') => out.push('\n'),
+            Some('t') => out.push('\t'),
+            Some('r') => out.push('\r'),
+            Some('\\') => out.push('\\'),
+            Some(other) => out.extend(['\\', other]),
+            None => out.push('\\'),
+        }
+    }
+    out
+}
+
+/// `arg` as one argument of an `Exec` value written into a desktop file: in double quotes when it holds a character
+/// the specification reserves (backslash, double quote, backtick and dollar escaped inside), every `%` as `%%` so it
+/// is no field code, and then the string escapes of the value (`\\`, `\n`, `\t`, `\r`) that [`parse`] undoes.
+pub(super) fn exec_arg(arg: &str) -> String {
+    const RESERVED: &str = " \t\n\r\"'\\><~|&;$*?#()`";
+    let mut word = String::with_capacity(arg.len() + 2);
+    if arg.is_empty() || arg.chars().any(|c| RESERVED.contains(c)) {
+        word.push('"');
+        for c in arg.chars() {
+            if matches!(c, '"' | '`' | '$' | '\\') {
+                word.push('\\');
+            }
+            word.push(c);
+        }
+        word.push('"');
+    } else {
+        word.push_str(arg);
+    }
+    let mut out = String::with_capacity(word.len() + 4);
+    for c in word.chars() {
+        match c {
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\t' => out.push_str("\\t"),
+            '\r' => out.push_str("\\r"),
+            '%' => out.push_str("%%"),
+            c => out.push(c),
+        }
+    }
+    out
 }
 
 /// Entries of one group of a `mimeapps.list` / `mimeinfo.cache` file for `mime`.
