@@ -6,7 +6,7 @@
 
 use super::super::text::{Painter, Size};
 use super::super::{FileList, details, format};
-use super::header_label;
+use super::{header_label, sort_key};
 use crate::icons::Icons;
 use crate::theme::metrics as m;
 use filemar_core::settings::Column;
@@ -113,7 +113,9 @@ impl FileList {
                 }
                 _ => STATUS_WIDTH - 2.0 * m::CELL_PAD,
             };
-            let header = measure(header_label(c, trash));
+            // Sortable columns keep room for the sort chevron at the right edge, whichever column is sorted.
+            let arrow = if sort_key(c).is_some() { 2.0 * m::SORT_ARROW_HALF + m::SORT_ARROW_GAP } else { 0.0 };
+            let header = measure(header_label(c, trash)) + arrow;
             let width = (content.max(header) + 2.0 * m::CELL_PAD + 2.0).ceil().max(m::COLUMN_MIN_WIDTH);
             widths.push((c, width));
         }

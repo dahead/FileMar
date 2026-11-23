@@ -154,7 +154,15 @@ pub(super) fn paint(list: &mut FileList, painter: &mut Painter, bar: Rect, left:
             if let Some(fill) = fill {
                 pt.rect(rect.shrink2(v2(1.0, 2.0)), m::RADIUS_CONTROL as f32, fill);
             }
-            let text_clip = rect.shrink2(v2(2.0, 0.0)).intersect(bar);
+            // The sort chevron stays at the cell's right edge while the column is resized; the label ends before it.
+            let arrow_x = rect.right() - m::CELL_PAD - m::SORT_ARROW_HALF;
+            let sorted = sort_key(c) == Some(sort);
+            let mut text_clip = rect.shrink2(v2(2.0, 0.0));
+            if sorted {
+                let end = arrow_x - m::SORT_ARROW_HALF - m::SORT_ARROW_GAP;
+                text_clip = Rect::from_min_max(text_clip.min, v2(end.max(text_clip.left()), text_clip.bottom()));
+            }
+            let text_clip = text_clip.intersect(bar);
             pt.clipped(text_clip, |pt| {
                 pt.text(
                     v2(rect.left() + m::CELL_PAD, rect.center().y),
@@ -164,8 +172,8 @@ pub(super) fn paint(list: &mut FileList, painter: &mut Painter, bar: Rect, left:
                     p.text_secondary,
                 )
             });
-            if sort_key(c) == Some(sort) {
-                sort_arrow(pt, v2(rect.center().x, rect.top() + 6.0), descending, p);
+            if sorted {
+                sort_arrow(pt, v2(arrow_x, rect.center().y), descending, p);
             }
             let line =
                 Rect::from_min_max(v2(rect.right() - 1.0, rect.top() + 7.0), v2(rect.right(), rect.bottom() - 7.0));
@@ -190,10 +198,11 @@ pub(super) fn paint(list: &mut FileList, painter: &mut Painter, bar: Rect, left:
     });
 }
 
-/// Explorer-style sort indicator: a small chevron at the top center of the header cell.
+/// Sort indicator: a small chevron centered on `center`, pointing down for descending.
 fn sort_arrow(painter: &mut Painter, center: V2, descending: bool, p: &Palette) {
-    let dy = if descending { 2.0 } else { -2.0 };
-    let points = [center + v2(-4.0, -dy), center + v2(0.0, dy), center + v2(4.0, -dy)];
+    let half = m::SORT_ARROW_HALF;
+    let dy = if descending { half / 2.0 } else { -half / 2.0 };
+    let points = [center + v2(-half, -dy), center + v2(0.0, dy), center + v2(half, -dy)];
     painter.polyline(&points, 1.2, p.text_tertiary);
 }
 

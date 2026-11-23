@@ -202,8 +202,6 @@ Each thing to remember is one sentence here, never a Claude memory file and neve
   versions of one name (`report_v1`, `report_final`, `report_final2`, the newest in front).
 - Todo: folders that unfold in place in the views, simple in the details view as a tree with an expander per folder
   row, while for every other view it still has to be worked out whether and how (icons, tiles, the data views).
-- Todo: the sort arrow in a details view column header stays at the column's right edge, as it currently slips out of
-  place while the column is made wider or narrower.
 - A tab keeps its look (view, zoom, sort, grouping, columns) while it browses, even on a double click into a folder,
   and only a folder whose look the user saved with the save button left of the favorite star opens with its own (the
   old automatic per-folder remembering is gone at the user's wish).

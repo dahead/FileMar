@@ -68,6 +68,9 @@ pub const LOW_FRAME_RATE_INTERVAL: std::time::Duration = std::time::Duration::fr
 /// Row of the details view (Windows 11 Explorer: 28–32).
 pub const LIST_ROW_HEIGHT: f32 = 28.0;
 pub const LIST_HEADER_HEIGHT: f32 = 30.0;
+/// Half the width of the sort chevron at a header cell's right edge, and the gap between it and the label.
+pub const SORT_ARROW_HALF: f32 = 4.0;
+pub const SORT_ARROW_GAP: f32 = 4.0;
 /// Small icons (details, list).
 pub const ICON_SMALL: f32 = 16.0;
 /// Horizontal padding inside a cell.
