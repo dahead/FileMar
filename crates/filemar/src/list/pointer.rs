@@ -10,7 +10,7 @@ use gpui::{Context, Modifiers, MouseButton, Window};
 use std::time::Instant;
 
 /// Pointer movement after pressing on an item before it becomes a drag of the selection.
-pub(super) const DRAG_THRESHOLD: f32 = 6.0;
+pub(in crate::list) const DRAG_THRESHOLD: f32 = 6.0;
 
 #[derive(Default)]
 pub(super) struct PointerState {
@@ -71,7 +71,7 @@ impl FileList {
         if self.is_timeline() {
             return self.timeline_row_at(p);
         }
-        if self.is_fps() || self.is_plat() || self.is_space() || self.is_calendar() {
+        if self.is_fps() || self.is_plat() || self.is_space() || self.is_calendar() || self.is_library() {
             return None;
         }
         if self.is_metro() {
@@ -113,6 +113,10 @@ impl FileList {
                 }
                 self.keyboard_focus = false;
                 self.type_ahead.reset();
+                // A plain click lets the books selected below the folder (in the library) go.
+                if !command && !mods.shift {
+                    self.deep_clear();
+                }
                 let hovered = self.row_at(p);
                 self.pointer.hovered = hovered;
                 if clicks == 2 && !mods.shift && !command && !mods.alt {

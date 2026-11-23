@@ -66,6 +66,10 @@ impl FileList {
             cx.stop_propagation();
             return;
         }
+        if self.is_library() && self.library_key_down(ks, cx) {
+            cx.stop_propagation();
+            return;
+        }
         let mods = ks.modifiers;
         let command = mods.control || mods.platform;
         let nav = match ks.key.as_str() {
@@ -180,6 +184,10 @@ impl FileList {
         if self.is_metro() && !self.metro_board_keys() {
             self.metro_type_ahead(&prefix, skip_current, cx);
             self.scape_type_ahead_typed(cx);
+            return true;
+        }
+        if self.is_library() {
+            self.library_type_ahead(&prefix, skip_current, cx);
             return true;
         }
         let n = self.view.len();

@@ -141,11 +141,48 @@ Windows cross check, then committed and pushed on its own.
 
 ## Status (2026-11-23)
 
-Steps 1 (icicle), 2 (treemap), 3 (sunburst) and 4 (calendar) are done: core `space` (`Spans`, `node_of`,
-`folder_colors`, `icicle`, `treemap`), the list's `list/space/` (shared scan, focus and glide in `mod.rs`, `pick.rs`,
+All five steps are done: core `space` (`Spans`, `node_of`, `folder_colors`, `icicle`, `treemap`), the list's `list/space/` (shared scan, focus and glide in `mod.rs`, `pick.rs`,
 `input.rs`, `paint.rs` dispatching to `icicle.rs`, `treemap.rs` and `sunburst.rs` with its side list in
-`sun_list.rs`) and `theme/space.rs`; core `calendar` (`days`, `scan`), `list/calendar/` and `theme/calendar.rs`.
+`sun_list.rs`) and `theme/space.rs`; core `calendar` (`days`, `scan`), `list/calendar/` and `theme/calendar.rs`;
+core `library`, `list/library/`, the selection below the folder in `list/deep.rs` and `theme/library.rs`.
 The treemap's nested layout is core's own; the Disk usage dialog keeps its layout for now.
+
+How the library was built:
+
+- maynard got `Window::with_rotated_text` (glyphs turned on the GPU through the mono sprites' transformation, which
+  the WGSL and HLSL shaders already clip correctly; no subpixel antialiasing for turned glyphs, and `ShapedLine`
+  no longer culls them by their upright bounds), so names run up the spines (`Painter::line_up`).
+- Core `library`: `Volume::of` (paperback, tall for images and videos, carton for archives, face-out e-book for
+  EPUB, MOBI, AZW3 and PDF, box for a folder; `FileClass` now knows `mobi` and `azw3`), `spine` (6 to 40 px from
+  1 KB to 10 GB, logarithmic), `Shelf` (a subfolder read into a core `Listing`, sorted on the worker with the tab's
+  sort order, e-books first and boxes last), `read_shelf` (stops when cancelled), `fill` (how many volumes one width
+  takes with room for the end piece) and `rows` (the first shelf's volumes broken into boards).
+- Measured with a throwaway program: `/usr/lib` (4,412 items) read and sorted as a shelf in 11 ms.
+- The bookcase is a column of boards of one height (128 px): the first shelf's boards (the folder's own files,
+  wrapped), then one board per subfolder. Only the boards in view are laid out each frame; the first shelf's row
+  breaks are cached by items and width.
+- Shelves in view are read by at most four workers at once; one that leaves the view while read is cancelled. A
+  refresh, a sort change, an operation that changed a subfolder (`library_folders_changed`) or a watcher update of
+  it marks its shelf stale: it stays shown and is read again once in view. Past 400 read shelves the ones seen
+  longest ago are dropped. A shelf being read shows a row of book outlines; one that cannot be read says so (the
+  plate's tooltip has the error).
+- The list has no item count of a subfolder, so a plate shows "…" until its shelf is read, then the count.
+- Server folders, search results and virtual folders put every item on the first shelf (folders as boxes).
+- The selection below the folder (`list/deep.rs`): folder → name → (folder flag, size), with a version for the
+  bars. `has_selection`, `selected_count`, `selected_items`, `selected_paths`, `selected_names`,
+  `selected_folder_paths`, `selected_paths_as` and the selection summary include it; Open opens it (one folder is
+  browsed into). Rename and Rename multiple are off while it holds anything. It goes with a plain click in a
+  classic view, Select none, browsing to another folder or switching to a drawn view other than the library; after
+  file operations the selected items in changed folders are looked for on a worker and the gone ones leave, as do
+  those a re-read shelf no longer holds. The status bar shows "5 selected in subfolders"; a click on it switches
+  to the library.
+- Clicks: a selected piece keeps the selection for a drag and is selected alone on release without a drag; Shift
+  selects a range only on one shelf (across shelves it adds the piece). Keys: ←/→ along the pieces and onto the
+  next board, ↑/↓ the nearest piece on the board above or below, Page Up/Down a page of boards, Home/End, Ctrl
+  moves only the keyboard, Ctrl+Space toggles; type-ahead looks through the first shelf, the plates and the books
+  placed on read shelves.
+- A drop goes into a box or a plate's folder, else the folder of the shelf under the pointer (the shelf lights
+  up), else the shown folder.
 
 How the calendar was built:
 
@@ -219,8 +256,7 @@ Every place that lists the views or dispatches on them, as done for `Icicle` and
 
 - `list/mod.rs` gave its events (`events.rs`) and folder colors (`colors.rs`) away and has about 480 lines; the
   library adds its field there.
-- The painter (`list/text.rs`) has no rotated text: names on arcs and book spines are horizontal (spines: a name
-  only where the spine is wide enough, else the tooltip), unless maynard gets rotated text first.
+- The painter (`list/text.rs`) turns text only upward (`line_up`, for book spines); names on arcs stay horizontal.
 - The painter offers `rect`, `gradient` (angle in degrees, 0 up), `stroke`, `outlined`, `polygon` (any shape,
   tessellated), `polyline`, `circle_*`, `image`, `shape`, `text`, `name_line_in` (shortened in the middle, cached),
   `clipped`. Text sizes: `Size::Body`, `Small`, `Map`, `MapTitle`.
@@ -242,8 +278,7 @@ Every place that lists the views or dispatches on them, as done for `Icicle` and
   boundaries: core `timeline::calendar` (`floor`, `next` with `TimeUnit::Days`, labels). The timeline takes its date
   from the sort column (`timeline_source`); the calendar gets its own setting instead, with three radio commands
   whose checked state goes into `app/list_glue.rs` like `Cmd::MetroVertical`.
-- `FileClass::of` counts `epub` and `pdf` as documents; `mobi` and `azw3` are not classed yet (the library's
-  e-books need them).
+- `FileClass::of` counts `epub`, `mobi`, `azw3` and `pdf` as documents.
 
 ### Known gaps of steps 1 and 2
 
@@ -256,14 +291,12 @@ Every place that lists the views or dispatches on them, as done for `Icicle` and
 - The Disk usage dialog keeps its own nested treemap layout instead of core `space::treemap`.
 - The calendar also scans its whole root again after a change the watcher saw, and lets its picked rows go when
   a new table arrives.
-- The README gets the new views once all five are done.
+- The README gets the new views once the user has seen the library.
 
-### Library (step 5), thought through so far
+### Known gaps of step 5
 
-- The list's `Selection` is one flag per item of the shown folder, so books of subfolder shelves need a selection of
-  paths kept by the tab beside it; `selected_paths` / `selected_items` (and with them copy, cut, delete, drag) must
-  include those paths, and the status bar names how many lie in subfolders, also in the classic views. Today's
-  picks (landscape, metro map, space views) only support Open, Open in new tab, Open file location, Copy path, Copy
-  name and dragging, and a pick ends with any selection of the list's own items, which is not enough here.
-- Shelves are read lazily by workers per shelf scrolled into view (cancelled when it leaves the view or the folder
-  changes), with the item count from the list until then.
+- A shelf's sort follows the tab's sort order, but a stale shelf being read when the order changes arrives in the
+  old order until it is read again.
+- The watcher sees only the shown folder: changes made outside filemar inside a subfolder wait for a refresh (F5).
+- Shift+click across shelves adds the piece instead of a range.
+- Covers come only where the platform's thumbnailer makes one for the e-book (else a plain cover with its title).

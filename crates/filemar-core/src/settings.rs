@@ -36,6 +36,8 @@ pub enum ViewMode {
     Sunburst,
     /// The days the files below the folder were changed on, as a heatmap of years (core `calendar`).
     Calendar,
+    /// The folder as a bookcase: its files as books, each subfolder a shelf of its own (core `library`).
+    Library,
 }
 
 /// A column of the details view.
@@ -462,7 +464,8 @@ impl Settings {
             | ViewMode::Icicle
             | ViewMode::Treemap
             | ViewMode::Sunburst
-            | ViewMode::Calendar => 0,
+            | ViewMode::Calendar
+            | ViewMode::Library => 0,
         }
     }
 
@@ -484,7 +487,8 @@ impl Settings {
             | ViewMode::Icicle
             | ViewMode::Treemap
             | ViewMode::Sunburst
-            | ViewMode::Calendar => {}
+            | ViewMode::Calendar
+            | ViewMode::Library => {}
         }
     }
 

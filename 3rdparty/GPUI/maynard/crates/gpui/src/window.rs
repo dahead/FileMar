@@ -14,7 +14,7 @@ use crate::{
     KeystrokeEvent, LayoutId, LineLayoutIndex, Modifiers, ModifiersChangedEvent, MonochromeSprite,
     MouseButton, MouseEvent, MouseMoveEvent, MouseUpEvent, Path, Pixels, PlatformAtlas,
     PlatformDisplay, PlatformInput, PlatformInputHandler, PlatformWindow, Point, PolychromeSprite,
-    Priority, PromptButton, PromptLevel, Quad, Render, RenderGlyphParams, RenderImage,
+    Priority, PromptButton, PromptLevel, Quad, Radians, Render, RenderGlyphParams, RenderImage,
     RenderImageParams, RenderSvgParams, Replay, ResizeEdge, SMOOTH_SVG_SCALE_FACTOR,
     SUBPIXEL_VARIANTS_X, SUBPIXEL_VARIANTS_Y, ScaledPixels, Scene, Shadow, SharedString, Size,
     StrikethroughStyle, Style, SubpixelSprite, SubscriberSet, Subscription, SystemWindowTab,
@@ -1166,6 +1166,8 @@ pub struct Window {
     pub(crate) rendered_entity_stack: Vec<EntityId>,
     pub(crate) element_offset_stack: Vec<Point<Pixels>>,
     pub(crate) element_opacity: f32,
+    /// The turn of the glyphs painted now ([`Window::with_rotated_text`]), in scaled pixels.
+    pub(crate) glyph_transformation: Option<TransformationMatrix>,
     pub(crate) content_mask_stack: Vec<ContentMask<Pixels>>,
     pub(crate) requested_autoscroll: Option<Bounds<Pixels>>,
     /// The [`TextInputConfiguration`] most recently forwarded to the platform
@@ -2032,6 +2034,7 @@ impl Window {
             element_offset_stack: Vec::new(),
             content_mask_stack: Vec::new(),
             element_opacity: 1.0,
+            glyph_transformation: None,
             requested_autoscroll: None,
             last_text_input_configuration: None,
             focused_text_input_active: false,
@@ -3945,6 +3948,34 @@ impl Window {
         result
     }
 
+    /// Paints the text that `f` paints turned clockwise by `angle` around `origin` (window coordinates), for labels
+    /// that run along a line such as a book's spine (`-π/2` runs upward). Glyphs are rasterized upright as always
+    /// and turned on the GPU, without subpixel antialiasing; emoji stay upright. Calls nest.
+    ///
+    /// This method should only be called as part of the paint phase of element drawing.
+    pub fn with_rotated_text<R>(
+        &mut self,
+        origin: Point<Pixels>,
+        angle: Radians,
+        f: impl FnOnce(&mut Self) -> R,
+    ) -> R {
+        self.invalidator.debug_assert_paint();
+        let o = origin.scale(self.scale_factor());
+        let turn = TransformationMatrix::unit()
+            .translate(o)
+            .rotate(angle)
+            .translate(point(ScaledPixels(-o.x.0), ScaledPixels(-o.y.0)));
+        let previous = self.glyph_transformation;
+        self.glyph_transformation = Some(
+            previous
+                .unwrap_or(TransformationMatrix::unit())
+                .compose(turn),
+        );
+        let result = f(self);
+        self.glyph_transformation = previous;
+        result
+    }
+
     /// Perform prepaint on child elements in a "retryable" manner, so that any side effects
     /// of prepaints can be discarded before prepainting again. This is used to support autoscroll
     /// where we need to prepaint children to detect the autoscroll bounds, then adjust the
@@ -4590,7 +4621,10 @@ impl Window {
             (quantized_origin.y.fract() * SUBPIXEL_VARIANTS_Y as f32) as u8,
         );
         let integer_origin = quantized_origin.map(|c| ScaledPixels(c.trunc()));
-        let subpixel_rendering = self.should_use_subpixel_rendering(font_id, font_size);
+        let transformation = self.glyph_transformation;
+        // A turned glyph's subpixels would not line up with the screen's.
+        let subpixel_rendering =
+            transformation.is_none() && self.should_use_subpixel_rendering(font_id, font_size);
         let dilation = self.text_system().glyph_dilation_for_color(color);
         let params = RenderGlyphParams {
             font_id,
@@ -4636,7 +4670,7 @@ impl Window {
                     content_mask,
                     color: color.opacity(element_opacity),
                     tile,
-                    transformation: TransformationMatrix::unit(),
+                    transformation: transformation.unwrap_or(TransformationMatrix::unit()),
                 });
             }
         }

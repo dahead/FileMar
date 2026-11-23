@@ -21,6 +21,9 @@ pub struct StatusText {
     pub message: Option<(String, bool)>,
     /// "Compare: 2 only here · 1 newer" while comparing (a click selects the differences).
     pub compare: Option<String>,
+    /// "5 selected in subfolders" while the library's books below the folder are selected (a click shows the
+    /// library).
+    pub below: Option<String>,
     /// What a drawn view says of itself: "Timeline: Date created · months" (the date and unit the timeline
     /// shows), the sizes a space view shows.
     pub view: Option<String>,
@@ -56,6 +59,9 @@ impl Render for FileList {
         } else if let Some((rect, key)) = self.calendar_tip() {
             let text = SharedString::from(self.calendar_tip_text());
             root = root.child(overlay(rect, origin).id(("calendar_tip", key as usize)).tooltip(Tooltip::text(text)));
+        } else if let Some((rect, key)) = self.library_tip() {
+            let text = SharedString::from(self.library_tip_text());
+            root = root.child(overlay(rect, origin).id(("library_tip", key as usize)).tooltip(Tooltip::text(text)));
         } else if let Some((rect, item)) = self.pointer.tip.filter(|t| (t.1 as usize) < self.listing.len()) {
             let name = if self.is_timeline() {
                 SharedString::from(self.timeline_tip_text(item))
@@ -107,7 +113,7 @@ impl FileList {
         if self.is_metro() {
             return self.metro_origin();
         }
-        if self.is_space() || self.is_calendar() {
+        if self.is_space() || self.is_calendar() || self.is_library() {
             return (self.body.left(), self.body.top());
         }
         let top = if self.mode == filemar_core::settings::ViewMode::Details { m::LIST_HEADER_HEIGHT } else { 0.0 };
@@ -149,6 +155,7 @@ impl FileList {
             main: text,
             message: self.message.clone(),
             compare: (!compare.is_empty()).then_some(compare),
+            below: self.deep_status(),
             view: self.timeline_status().or_else(|| self.space_status()).or_else(|| self.calendar_status()),
         }
     }

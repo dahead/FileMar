@@ -78,6 +78,7 @@ impl FileList {
                 return self.paint_space(bounds, hitbox, window, cx);
             }
             ViewMode::Calendar => return self.paint_calendar(bounds, hitbox, window, cx),
+            ViewMode::Library => return self.paint_library(bounds, hitbox, window, cx),
             _ => {}
         }
         let s = &Shared::get(cx).settings;
@@ -118,7 +119,8 @@ impl FileList {
             | ViewMode::Icicle
             | ViewMode::Treemap
             | ViewMode::Sunburst
-            | ViewMode::Calendar => Layout::grid(icon_cell(icon), area.size()),
+            | ViewMode::Calendar
+            | ViewMode::Library => Layout::grid(icon_cell(icon), area.size()),
         };
         self.layout = layout.clone();
         let details_view = self.mode == ViewMode::Details;

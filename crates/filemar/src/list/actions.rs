@@ -16,12 +16,13 @@ use std::path::PathBuf;
 pub(super) const MAX_OPEN_AT_ONCE: usize = 16;
 
 impl FileList {
+    /// Whether items are selected: the list's own, or (the library) below the shown folder.
     pub fn has_selection(&self) -> bool {
-        self.sel.count() > 0
+        self.sel.count() > 0 || !self.deep.is_empty()
     }
 
     pub fn selected_count(&self) -> usize {
-        self.sel.count()
+        self.sel.count() + self.deep.count()
     }
 
     /// Number of selected archives that can be extracted.
@@ -65,6 +66,9 @@ impl FileList {
         if self.has_picked() {
             return self.scape_open_picked(confirmed, cx);
         }
+        if !self.deep.is_empty() {
+            return self.open_with_deep(confirmed, cx);
+        }
         let items: Vec<u32> = self.sel.in_order(&self.view).collect();
         if let [item] = items[..]
             && (self.listing.item(item as usize).is_dir()
@@ -90,6 +94,24 @@ impl FileList {
             // Files inside a ZIP file or on a server have no lasting local path: they are not remembered.
             cx.emit(ListEvent::Opened(files.clone()));
         }
+        self.open_files(files);
+    }
+
+    /// Opens a selection that includes items below the shown folder: one folder in the list, else the files with
+    /// their default applications (many only after [`ListEvent::ConfirmOpen`]).
+    fn open_with_deep(&mut self, confirmed: bool, cx: &mut Context<Self>) {
+        let items = self.selected_items();
+        if let [(path, true)] = &items[..] {
+            return self.navigate(path.clone(), cx);
+        }
+        let files: Vec<PathBuf> = items.into_iter().filter(|(_, dir)| !dir).map(|(path, _)| path).collect();
+        if files.is_empty() {
+            return;
+        }
+        if files.len() > MAX_OPEN_AT_ONCE && !confirmed {
+            return cx.emit(ListEvent::ConfirmOpen(files.len()));
+        }
+        cx.emit(ListEvent::Opened(files.clone()));
         self.open_files(files);
     }
 
@@ -134,6 +156,9 @@ impl FileList {
         }
         if self.is_calendar() {
             return self.calendar_context_anchor();
+        }
+        if self.is_library() {
+            return self.library_context_anchor();
         }
         if self.is_fps() {
             return Some(self.fps_context_anchor());
@@ -184,7 +209,9 @@ impl FileList {
 
     /// Full paths of the selected items, in view order.
     pub fn selected_paths(&self) -> Vec<PathBuf> {
-        self.sel.in_order(&self.view).map(|i| self.item_path(i as usize)).collect()
+        let mut paths: Vec<PathBuf> = self.sel.in_order(&self.view).map(|i| self.item_path(i as usize)).collect();
+        paths.extend(self.deep.items().into_iter().map(|(p, _)| p));
+        paths
     }
 
     /// Shows a message in the status bar (`error`: in the error color).
@@ -258,6 +285,7 @@ impl FileList {
 
     pub fn select_none(&mut self, cx: &mut Context<Self>) {
         self.sel.clear();
+        self.deep_clear();
         cx.notify();
     }
 
@@ -297,6 +325,7 @@ impl FileList {
     pub fn selected_paths_as(&self, format: filemar_core::copy_path::PathFormat) -> String {
         let mut paths: Vec<String> =
             self.sel.in_order(&self.view).map(|i| self.item_path(i as usize).to_string_lossy().into_owned()).collect();
+        paths.extend(self.deep.items().into_iter().map(|(p, _)| p.to_string_lossy().into_owned()));
         if paths.is_empty() {
             paths.extend(self.picked_items().into_iter().map(|(p, _)| p.to_string_lossy().into_owned()));
         }

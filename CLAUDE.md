@@ -232,6 +232,8 @@ Each thing to remember is one sentence here, never a Claude memory file and neve
   Shift/Ctrl/Alt, while the right button stays the context menu.
 - maynard also has `Window::paint_image_pixelated` (nearest-neighbor sampling via the polychrome sprite's
   `pixelated` flag in the WGSL and HLSL shaders), which the FPS view uses for its small CPU-rendered world image.
+- maynard also has `Window::with_rotated_text` (glyphs turned on the GPU through the mono sprites' transformation,
+  without subpixel antialiasing), which the library view uses through `Painter::line_up` for names on book spines.
 - The platformer view follows the user's spec of 2026-11-23: subfolders are houses on a terrace behind the files
   (↑ enters a house, E opens a file, one highlighted target), files stand on pedestals as high as their fixed size
   class (below 100 KB, 1 MB, 10 MB, 1 GB, more) with one-tile steps between, related files form stacks (core

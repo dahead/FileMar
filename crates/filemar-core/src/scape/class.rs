@@ -42,7 +42,7 @@ impl FileClass {
             | b"hs" | b"ml" | b"fs" | b"ex" | b"erl" | b"nim" | b"wgsl" | b"glsl" => FileClass::Code,
             b"md" | b"txt" | b"rst" | b"pdf" | b"doc" | b"docx" | b"odt" | b"rtf" | b"xls" | b"xlsx" | b"ods"
             | b"ppt" | b"pptx" | b"odp" | b"json" | b"yaml" | b"yml" | b"toml" | b"ini" | b"cfg" | b"conf" | b"xml"
-            | b"csv" | b"log" | b"lock" | b"po" | b"pot" | b"epub" | b"tex" => FileClass::Document,
+            | b"csv" | b"log" | b"lock" | b"po" | b"pot" | b"epub" | b"mobi" | b"azw3" | b"tex" => FileClass::Document,
             b"png" | b"jpg" | b"jpeg" | b"gif" | b"svg" | b"webp" | b"bmp" | b"ico" | b"tif" | b"tiff" | b"heic"
             | b"avif" | b"psd" | b"xcf" | b"raw" | b"cr2" | b"nef" => FileClass::Image,
             b"mp3" | b"wav" | b"flac" | b"ogg" | b"opus" | b"m4a" | b"aac" | b"wma" => FileClass::Audio,

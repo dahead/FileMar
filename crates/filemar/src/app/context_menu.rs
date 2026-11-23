@@ -176,7 +176,7 @@ impl Root {
         match cmd {
             Cmd::Undo => self.can_undo(),
             Cmd::Redo => self.can_redo(),
-            Cmd::Rename => list.has_selection() && !read_only,
+            Cmd::Rename => list.has_selection() && !read_only && list.deep_count() == 0,
             Cmd::Delete | Cmd::DeletePermanently | Cmd::Cut => list.has_selection() && list.items_removable(),
             Cmd::Paste | Cmd::NewFolder | Cmd::NewTextDocument | Cmd::FolderColor(_) | Cmd::PasteIntoFolder
                 if read_only =>

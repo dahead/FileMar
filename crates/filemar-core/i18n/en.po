@@ -627,6 +627,9 @@ msgstr "Large icons"
 msgid "cmd.last_tab"
 msgstr "Last tab"
 
+msgid "cmd.library"
+msgstr "Library"
+
 msgid "cmd.light"
 msgstr "Light"
 
@@ -2134,6 +2137,19 @@ msgstr "Show all file operations in a tab"
 
 msgid "jobs.title"
 msgstr "File operations"
+
+msgid "library.more_items"
+msgid_plural "library.more_items"
+msgstr[0] "{} more item"
+msgstr[1] "{} more items"
+
+msgid "library.selected_below"
+msgid_plural "library.selected_below"
+msgstr[0] "{} selected in subfolders"
+msgstr[1] "{} selected in subfolders"
+
+msgid "library.unreadable"
+msgstr "This folder cannot be read"
 
 msgid "list.archive_cannot_read"
 msgstr "The archive cannot be read: {}"

@@ -204,6 +204,16 @@ impl<'a> Painter<'a> {
         let _ = line.paint(origin, px(h), TextAlign::Left, None, self.window, self.cx);
     }
 
+    /// Paints a shaped line running upward from `bottom`, centered on the vertical line at `x` (a book's spine).
+    pub fn line_up(&mut self, line: &ShapedLine, x: f32, bottom: f32, size: Size) {
+        let h = self.line_height(size);
+        let cx = &mut *self.cx;
+        let turn = gpui::radians(-std::f32::consts::FRAC_PI_2);
+        self.window.with_rotated_text(point(px(x), px(bottom)), turn, |window| {
+            let _ = line.paint(point(px(x), px(bottom - h / 2.0)), px(h), TextAlign::Left, None, window, cx);
+        });
+    }
+
     /// Paints `text` anchored at `pos` (vertically centered); returns its width.
     pub fn text(&mut self, pos: V2, align: Align, text: &str, size: Size, color: Rgba) -> f32 {
         if text.is_empty() {

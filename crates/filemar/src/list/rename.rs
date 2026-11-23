@@ -185,6 +185,7 @@ impl FileList {
             ViewMode::Metro => return self.metro_rename_rect(row),
             ViewMode::Icicle | ViewMode::Treemap | ViewMode::Sunburst => return self.space_rename_rect(r.item),
             ViewMode::Calendar => return self.calendar_rename_rect(r.item),
+            ViewMode::Library => return self.library_rename_rect(r.item),
             _ => {}
         }
         let item = self.layout.item_rect(row).translate(self.origin);
@@ -217,7 +218,8 @@ impl FileList {
             | ViewMode::Icicle
             | ViewMode::Treemap
             | ViewMode::Sunburst
-            | ViewMode::Calendar => {
+            | ViewMode::Calendar
+            | ViewMode::Library => {
                 let top = item.top() + 6.0 + icon + 2.0;
                 Rect::from_min_max(v2(item.left() + 2.0, top), v2(item.right() - 2.0, top + h))
             }

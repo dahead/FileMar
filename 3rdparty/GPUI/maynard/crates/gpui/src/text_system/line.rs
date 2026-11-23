@@ -680,7 +680,10 @@ fn paint_line(
                 };
 
                 let content_mask = window.content_mask();
-                if max_glyph_bounds.intersects(&content_mask.bounds) {
+                // Turned text lies elsewhere than its upright bounds: the GPU clips each glyph.
+                if window.glyph_transformation.is_some()
+                    || max_glyph_bounds.intersects(&content_mask.bounds)
+                {
                     let vertical_offset = point(px(0.0), glyph.position.y);
                     if glyph.is_emoji {
                         window.paint_emoji(

@@ -191,13 +191,39 @@ impl Root {
             .child(text)
     }
 
+    /// How many of the library's books below the folder are selected: a click shows the library again.
+    fn status_below(
+        &self,
+        text: String,
+        list: gpui::Entity<crate::list::FileList>,
+        p: &Palette,
+        cx: &mut Context<Self>,
+    ) -> gpui::Stateful<gpui::Div> {
+        use filemar_core::settings::ViewMode;
+        let hover = p.text;
+        div()
+            .id(("status_below", list.entity_id().as_u64()))
+            .flex_none()
+            .cursor_pointer()
+            .hover(move |s| s.text_color(hover).underline())
+            .tooltip(crate::widgets::Tooltip::text(crate::commands::Command::get(Cmd::View(ViewMode::Library)).text()))
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .on_click(cx.listener(move |root, _, window, cx| {
+                list.update(cx, |l, cx| l.set_mode(ViewMode::Library, cx));
+                root.focus_list(window, cx);
+            }))
+            .child(text)
+    }
+
     /// What the status bar shows of tab `index`'s list: items, selection, free space, compare totals, the timeline's
     /// date and unit and its message.
     fn status_section(&self, index: usize, p: &Palette, cx: &mut Context<Self>) -> Vec<gpui::AnyElement> {
         let Some(list) = self.tabs.tabs[index].list.clone() else { return Vec::new() };
         let text = list.read(cx).status_text();
         let compare = text.compare.map(|text| self.status_compare(text, list.clone(), p, cx));
+        let below = text.below.map(|text| self.status_below(text, list.clone(), p, cx));
         let mut parts = vec![div().flex_none().child(text.main).into_any_element()];
+        parts.extend(below.map(IntoElement::into_any_element));
         parts.extend(compare.map(IntoElement::into_any_element));
         parts.extend(text.view.map(|text| div().flex_none().child(text).into_any_element()));
         parts.extend(text.message.map(|(text, error)| {

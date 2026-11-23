@@ -627,6 +627,9 @@ msgstr "Große Symbole"
 msgid "cmd.last_tab"
 msgstr "Letzter Tab"
 
+msgid "cmd.library"
+msgstr "Bibliothek"
+
 msgid "cmd.light"
 msgstr "Hell"
 
@@ -2134,6 +2137,19 @@ msgstr "Alle Dateivorgänge in einem Tab zeigen"
 
 msgid "jobs.title"
 msgstr "Dateivorgänge"
+
+msgid "library.more_items"
+msgid_plural "library.more_items"
+msgstr[0] "{} weiteres Element"
+msgstr[1] "{} weitere Elemente"
+
+msgid "library.selected_below"
+msgid_plural "library.selected_below"
+msgstr[0] "{} ausgewählt in Unterordnern"
+msgstr[1] "{} ausgewählt in Unterordnern"
+
+msgid "library.unreadable"
+msgstr "Dieser Ordner kann nicht gelesen werden"
 
 msgid "list.archive_cannot_read"
 msgstr "Das Archiv kann nicht gelesen werden: {}"

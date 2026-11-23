@@ -260,6 +260,14 @@ impl FileList {
         if mode == ViewMode::Platformer {
             self.plat_entered(from);
         }
+        // The books selected below the folder stay in the classic views and the library only.
+        let classic = matches!(
+            mode,
+            ViewMode::Details | ViewMode::List | ViewMode::Tiles | ViewMode::MediumIcons | ViewMode::LargeIcons
+        );
+        if !classic && mode != ViewMode::Library {
+            self.deep_clear();
+        }
         cx.notify();
     }
 

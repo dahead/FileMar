@@ -144,6 +144,7 @@ pub static COMMANDS: &[Command] = &[
     c(Cmd::View(ViewMode::Treemap), View, 0, tr_mark!("cmd.treemap"), None, true),
     c(Cmd::View(ViewMode::Sunburst), View, 0, tr_mark!("cmd.sunburst"), None, true),
     c(Cmd::View(ViewMode::Calendar), View, 0, tr_mark!("cmd.calendar"), None, true),
+    c(Cmd::View(ViewMode::Library), View, 0, tr_mark!("cmd.library"), None, true),
     c(Cmd::HiddenItems, View, 1, tr_mark!("cmd.hidden_items"), ctrl(Key::H), true),
     c(Cmd::ShowThumbnails, View, 1, tr_mark!("cmd.show_thumbnails"), None, true),
     c(Cmd::AlternatingRows, View, 1, tr_mark!("cmd.alternating_row_colors"), None, true),

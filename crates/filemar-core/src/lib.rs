@@ -25,6 +25,7 @@ pub mod i18n;
 pub mod ids;
 pub mod job_queue;
 pub mod launch;
+pub mod library;
 pub mod listing;
 pub mod machine;
 pub mod media;

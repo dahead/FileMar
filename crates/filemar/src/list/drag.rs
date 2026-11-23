@@ -72,15 +72,29 @@ impl FileList {
         cx: &mut Context<Self>,
     ) -> Option<PathBuf> {
         let p = V2::from_point(pos);
-        let before = (self.drop_row, self.scape_drop_block(), self.metro_drop_station(), self.space_drop_node());
+        let before = (
+            self.drop_row,
+            self.scape_drop_block(),
+            self.metro_drop_station(),
+            self.space_drop_node(),
+            self.library_drop_spot(),
+        );
         self.drop_row = None;
         self.metro_forget_drop();
         self.space_forget_drop();
+        self.library_forget_drop();
         let target = self.find_drop_target(p, dragged);
         if self.is_timeline() {
             self.timeline_note_drop(self.drop_row);
         }
-        if (self.drop_row, self.scape_drop_block(), self.metro_drop_station(), self.space_drop_node()) != before {
+        let after = (
+            self.drop_row,
+            self.scape_drop_block(),
+            self.metro_drop_station(),
+            self.space_drop_node(),
+            self.library_drop_spot(),
+        );
+        if after != before {
             cx.notify();
         }
         target
@@ -99,6 +113,9 @@ impl FileList {
         }
         if self.is_space() {
             return self.space_drop_target(p, dragged);
+        }
+        if self.is_library() {
+            return self.library_drop_target(p, dragged);
         }
         // The whole room (the whole calendar) takes drops into its folder.
         if self.is_fps() || self.is_plat() || self.is_calendar() {
@@ -131,6 +148,7 @@ impl FileList {
             | self.scape_forget_drop()
             | self.metro_forget_drop()
             | self.space_forget_drop()
+            | self.library_forget_drop()
         {
             cx.notify();
         }

@@ -627,6 +627,9 @@ msgstr ""
 msgid "cmd.last_tab"
 msgstr ""
 
+msgid "cmd.library"
+msgstr ""
+
 msgid "cmd.light"
 msgstr ""
 
@@ -2133,6 +2136,19 @@ msgid "jobs.show_all_tip"
 msgstr ""
 
 msgid "jobs.title"
+msgstr ""
+
+msgid "library.more_items"
+msgid_plural "library.more_items"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "library.selected_below"
+msgid_plural "library.selected_below"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "library.unreadable"
 msgstr ""
 
 msgid "list.archive_cannot_read"

@@ -121,6 +121,8 @@ impl Root {
                     l.recheck_results(&changed);
                     l.recheck_compared(&changed, cx);
                     l.scape_folders_changed(&changed, cx);
+                    l.library_folders_changed(&changed, cx);
+                    l.deep_recheck(&changed);
                 });
             }
             // Servers have no watcher: their changed folders are read again; folders compared with subfolders

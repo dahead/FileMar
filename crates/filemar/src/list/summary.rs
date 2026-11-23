@@ -17,8 +17,9 @@ pub struct SelectionSummary {
     pub bytes: u64,
 }
 
-/// The versions a total was counted for: listing, shown items, selection or marks.
-type Key = (u64, u64, u64);
+/// The versions a total was counted for: listing, shown items, selection (and the selection below the folder) or
+/// marks.
+type Key = (u64, u64, u64, u64);
 /// Key of the compare totals: folder load, index epoch, shown items, marks.
 type CompareKey = (u64, u64, u64, u64);
 
@@ -32,13 +33,13 @@ pub(super) struct Summaries {
 impl FileList {
     /// Files, folders, archives and the size of the files in the selection.
     pub fn selection_summary(&self) -> SelectionSummary {
-        let key = (self.load_generation, self.view_version, self.sel.version);
+        let key = (self.load_generation, self.view_version, self.sel.version, self.deep.version);
         if let Some((k, s)) = self.summaries.selection.get()
             && k == key
         {
             return s;
         }
-        let mut s = SelectionSummary::default();
+        let mut s = self.deep.summary();
         for i in self.sel.in_order(&self.view) {
             let it = self.listing.item(i as usize);
             if it.is_dir() {

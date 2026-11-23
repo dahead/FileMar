@@ -99,11 +99,9 @@ impl FileList {
         if self.has_picked() {
             return self.picked_items().into_iter().filter(|(_, folder)| *folder).map(|(path, _)| path).collect();
         }
-        self.sel
-            .in_order(&self.view)
-            .filter(|&i| self.listing.item(i as usize).is_dir())
-            .map(|i| self.item_path(i as usize))
-            .collect()
+        let own = self.sel.in_order(&self.view).filter(|&i| self.listing.item(i as usize).is_dir());
+        let deep = self.deep.items().into_iter().filter(|(_, dir)| *dir).map(|(p, _)| p);
+        own.map(|i| self.item_path(i as usize)).chain(deep).collect()
     }
 
     /// Opens the system's terminal in the selected folder, or in the shown one.

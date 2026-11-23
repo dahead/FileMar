@@ -17,6 +17,7 @@ impl FileList {
             self.view_version,
             self.view.len(),
             self.sel.version,
+            self.deep.version,
             self.compare.version,
         )
             .hash(&mut h);

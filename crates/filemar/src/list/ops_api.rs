@@ -12,16 +12,21 @@ use std::path::PathBuf;
 
 impl FileList {
     /// The selected items with their folder flag, in view order.
+    /// The list's own come first, then those below the shown folder (the library's books on subfolder shelves).
     pub fn selected_items(&self) -> Vec<(PathBuf, bool)> {
-        self.sel
+        let mut items: Vec<(PathBuf, bool)> = self
+            .sel
             .in_order(&self.view)
             .map(|i| (self.item_path(i as usize), self.listing.item(i as usize).is_dir()))
-            .collect()
+            .collect();
+        items.extend(self.deep.items());
+        items
     }
 
     /// Names of the selected items (whether each is a folder), in view order, without building paths.
     pub fn selected_names(&self) -> impl Iterator<Item = (&str, bool)> {
-        self.sel.in_order(&self.view).map(|i| (self.listing.name(i as usize), self.listing.item(i as usize).is_dir()))
+        let own = self.sel.in_order(&self.view);
+        own.map(|i| (self.listing.name(i as usize), self.listing.item(i as usize).is_dir())).chain(self.deep.names())
     }
 
     /// Reads the folder again and puts the cursor on `select` once it is read (pasted, extracted items).

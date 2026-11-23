@@ -3,6 +3,7 @@
 
 pub mod calendar;
 pub mod fps;
+pub mod library;
 pub mod metrics;
 pub mod metro;
 pub mod mono;

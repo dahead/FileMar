@@ -67,6 +67,10 @@ impl FileList {
             self.folder = PathBuf::new();
         }
         self.reset_find();
+        // Browsing elsewhere lets the books selected below the folder go.
+        if !self.platform.path_case().eq(&self.folder.to_string_lossy(), &folder.to_string_lossy()) {
+            self.deep_clear();
+        }
         let unloaded = self.forget_unloaded();
         self.scroll.after_load = None;
         // An unloaded list has no listing to keep: stashed empty, Back would show a blank list instead of reading.
@@ -179,6 +183,7 @@ impl FileList {
         self.metro_refreshed();
         self.space_refreshed();
         self.calendar_refreshed();
+        self.library_refreshed();
         self.reselect = Some(names);
         cx.notify();
     }
@@ -245,6 +250,7 @@ impl FileList {
         let changed = !applied.added.is_empty() || !applied.removed.is_empty() || !applied.updated.is_empty();
         self.space_changes(changed);
         self.calendar_changes(changed);
+        self.library_changes(&applied.updated);
         self.rebuild_view();
         self.read_item_tags(applied.added.iter().chain(&applied.updated).copied());
         if !applied.added.is_empty() && !Shared::get(cx).settings.folder_colors.is_empty() {

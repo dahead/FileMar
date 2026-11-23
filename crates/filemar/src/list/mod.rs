@@ -15,6 +15,7 @@ mod compare;
 mod compare_select;
 mod compare_view;
 mod content;
+mod deep;
 mod details;
 mod drag;
 mod events;
@@ -27,6 +28,7 @@ mod grid;
 mod groups;
 mod keys;
 mod layout;
+mod library;
 mod links;
 mod loader;
 mod look;
@@ -125,6 +127,8 @@ pub struct FileList {
     /// The view was grouped when it was built (follows view changes).
     grouped: bool,
     sel: Selection,
+    /// Items selected below the shown folder (the library's books on subfolder shelves), beside `sel`.
+    deep: deep::DeepSelection,
     sort: SortOrder,
     /// Folders before or after the files (the setting, the same for every list).
     folders: FolderPlacement,
@@ -209,6 +213,8 @@ pub struct FileList {
     space: space::Space,
     /// The calendar heatmap's table of files, selected days and day list.
     calendar: calendar::Calendar,
+    /// The library's shelves, read lazily, and its layout.
+    library: library::Library,
     async_tx: Sender<Async>,
     async_rx: Receiver<Async>,
     /// Bumped whenever other items are shown (navigation, reload).
@@ -280,6 +286,7 @@ impl FileList {
             compared: Default::default(),
             view: Vec::new(),
             sel: Selection::default(),
+            deep: Default::default(),
             sort: defaults.sort,
             folders: settings.folder_placement,
             group_by: defaults.group_by,
@@ -334,6 +341,7 @@ impl FileList {
             plat: Default::default(),
             space: Default::default(),
             calendar: Default::default(),
+            library: Default::default(),
             async_tx,
             async_rx,
             load_generation: 0,
