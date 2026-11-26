@@ -182,9 +182,6 @@ Each thing to remember is one sentence here, never a Claude memory file and neve
 - Todo: when a `.sha256` or `.md5` file whose name matches another file (`foo.iso.sha256` for `foo.iso`) is in the
   folder, the context menu and the File menu offer to verify that file against it, and without such a file they
   offer to compute its hash instead.
-- Todo: a Git display in the file list, where files in a repository show whether they are modified, new or ignored
-  (column or icon overlay) and the status bar shows the branch, with the status read on a worker and kept up to date
-  by the watcher.
 - The shelf (core `shelf`, `crate::shelf`, `app/shelf.rs`) collects files from several folders for one copy or move,
   is one per process saved in the session, opens at the user's choice of 2026-11-23 as a flyout from its command bar
   button with a count (a drop zone slides in while files are dragged) or is pinned below the preview pane in the
