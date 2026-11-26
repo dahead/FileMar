@@ -733,6 +733,9 @@ msgstr ""
 msgid "cmd.parent_folder"
 msgstr ""
 
+msgid "cmd.paste_and_go"
+msgstr ""
+
 msgid "cmd.paste_into_folder"
 msgstr ""
 
@@ -2385,6 +2388,19 @@ msgstr ""
 msgid "nav.cannot_read_folder"
 msgstr ""
 
+msgid "nav.clipboard_holds_no_path"
+msgstr ""
+
+msgid "nav.more_paths_new_tabs"
+msgid_plural "nav.more_paths_new_tabs"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "nav.more_paths_not_found"
+msgid_plural "nav.more_paths_not_found"
+msgstr[0] ""
+msgstr[1] ""
+
 msgid "nav.no_other_folders_visited"
 msgstr ""
 
@@ -2394,13 +2410,28 @@ msgstr ""
 msgid "nav.not_reachable_right_now"
 msgstr ""
 
+msgid "nav.path_invalid"
+msgstr ""
+
+msgid "nav.path_not_found"
+msgstr ""
+
+msgid "nav.path_unusable"
+msgstr ""
+
 msgid "nav.reading_subfolders"
 msgstr ""
 
 msgid "nav.type_path_e_g"
 msgstr ""
 
+msgid "nav.undo_restores_pasted"
+msgstr ""
+
 msgid "nav.up_parent_folder"
+msgstr ""
+
+msgid "nav.variable_replaced"
 msgstr ""
 
 msgid "network.cannot_connect"

@@ -207,6 +207,8 @@ pub enum Cmd {
     Forward,
     ParentFolder,
     EnterAddress,
+    /// The address on the clipboard is gone to at once (copied files: shown in their folder).
+    PasteAndGo,
     RecentFolders,
     /// The recycle bin / trash as a folder.
     OpenTrash,

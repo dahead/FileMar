@@ -4,6 +4,7 @@
 //! global.
 
 mod address;
+mod address_go;
 mod archive;
 pub use keyboard::fixed_use;
 mod chips;

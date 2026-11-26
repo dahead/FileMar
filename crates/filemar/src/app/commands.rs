@@ -46,6 +46,7 @@ impl Root {
             Cmd::CompareLists => self.toggle_compare(window, cx),
             Cmd::CopyDifferences(to_right) => self.copy_differences(to_right, cx),
             Cmd::EnterAddress => self.begin_address_edit(window, cx),
+            Cmd::PasteAndGo => self.paste_and_go(window, cx),
             Cmd::RecentFolders => {
                 let x = f32::from(window.viewport_size().width) - 340.0;
                 self.open_recent_menu(point(px(x.max(0.0)), px(m_nav_bottom())), window, cx);

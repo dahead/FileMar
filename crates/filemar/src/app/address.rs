@@ -1,11 +1,11 @@
 //! Typing an address (Ctrl+L, a click on the address bar, a new tab): a text field with the whole path selected,
-//! folder name completion below it (read on a thread of its own), Enter goes, Esc and losing the focus go back to the
-//! breadcrumbs. Also the breadcrumbs' subfolder picker, whose folders are read the same way.
+//! folder name completion below it (read on a thread of its own) under the field's notes (what a paste replaced,
+//! why Enter went nowhere), Enter goes (`address_go`), Esc and losing the focus go back to the breadcrumbs. Also the
+//! breadcrumbs' subfolder picker, whose folders are read the same way.
 
 use super::Root;
-use crate::nav::complete::Completion;
 use crate::nav::picker::{self, Subfolders};
-use crate::nav::{Edit, NavAction, expand};
+use crate::nav::{Edit, NavAction};
 use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m, mix};
 use crate::widgets::menu::MenuEntry;
@@ -28,6 +28,7 @@ impl Root {
         let input = cx.new(|cx| {
             let mut input = TextInput::new(window, cx).with_placeholder(t("nav.type_path_e_g"));
             input.forward_keys = true;
+            input.owner_pastes = true;
             input.set_text(path, cx);
             input.select_all(cx);
             input
@@ -36,7 +37,7 @@ impl Root {
             .subscribe_in(&input, window, move |root, _, e: &InputEvent, window, cx| root.address_event(e, window, cx));
         let focus = gpui::Focusable::focus_handle(input.read(cx), cx);
         window.focus(&focus, cx);
-        self.chrome.nav.edit = Some(Edit { input, subscription, completion: Completion::default() });
+        self.chrome.nav.edit = Some(Edit::new(input, subscription));
         cx.notify();
     }
 
@@ -60,17 +61,8 @@ impl Root {
                 }
             }
             InputEvent::Key("shift-tab") => self.cycle_focus(false, window, cx),
-            InputEvent::Submit => {
-                let text = edit.input.read(cx).text().to_owned();
-                let target = edit.completion.chosen().cloned();
-                self.chrome.nav.edit = None;
-                let folder = self.tabs.active_tab().path.clone();
-                match target {
-                    Some(path) => self.nav_action(NavAction::Go(path), window, cx),
-                    None if !text.trim().is_empty() => self.go_typed(expand(&text, &folder), window, cx),
-                    None => self.focus_list(window, cx),
-                }
-            }
+            InputEvent::Key("paste") => self.address_paste(cx),
+            InputEvent::Submit => self.address_submit(window, cx),
             InputEvent::Cancel => {
                 self.chrome.nav.edit = None;
                 self.focus_list(window, cx);
@@ -81,38 +73,6 @@ impl Root {
             InputEvent::Key(_) => {}
         }
         cx.notify();
-    }
-
-    /// Goes to a typed (or pasted) path; for a file its folder is shown with the file selected, and the file opens,
-    /// like in Explorer. Whether it is a file is found out on a worker (the path may be on a slow drive).
-    fn go_typed(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
-        let (tx, rx) = futures::channel::oneshot::channel();
-        let probe = path.clone();
-        let _ = std::thread::Builder::new().name("address".into()).spawn(move || {
-            let _ = tx.send(crate::nav::file_target(&probe));
-        });
-        // The path was typed for this tab: when another tab is shown by the time the probe ends, nothing happens.
-        let tab = self.tabs.active_tab().id;
-        cx.spawn_in(window, async move |root, cx| {
-            let target = rx.await.ok().flatten();
-            let _ = root.update_in(cx, |root, window, cx| match target {
-                _ if root.tabs.active_tab().id != tab => {}
-                Some((folder, name)) => {
-                    root.nav_action(NavAction::Go(folder), window, cx);
-                    if let Some(list) = root.active_list() {
-                        list.update(cx, |l, cx| {
-                            l.reselect_names(vec![name]);
-                            if !l.is_read_only() {
-                                cx.emit(crate::list::ListEvent::Opened(vec![path.clone()]));
-                            }
-                            l.open_files(vec![path.clone()]);
-                        });
-                    }
-                }
-                None => root.nav_action(NavAction::Go(path), window, cx),
-            });
-        })
-        .detach();
     }
 
     /// Recomputes the suggestions; reads the typed folder's subfolders on a thread of their own when needed.
@@ -144,7 +104,8 @@ impl Root {
         let Some(edit) = self.chrome.nav.edit.as_ref() else { return div().into_any_element() };
         let completion = &edit.completion;
         let mut field = div().relative().flex_1().min_w_0().px(px(8.0)).child(edit.input.clone());
-        if !completion.items.is_empty() {
+        let note = edit.note_for(edit.input.read(cx).text());
+        if !completion.items.is_empty() || note.is_some() || !edit.more.is_empty() {
             let mut list = div()
                 .id("completion")
                 .occlude()
@@ -160,6 +121,18 @@ impl Root {
                 .border_1()
                 .border_color(mix(p.divider, p.text, 0.2))
                 .shadow_lg();
+            let line = |text: String, color| {
+                div().flex().items_center().min_h(px(m::MENU_ITEM_HEIGHT)).px(px(8.0)).text_color(color).child(text)
+            };
+            if let Some(note) = note {
+                let color = if note.error { crate::list::ERROR } else { p.text_secondary };
+                list = list.children(note.lines.iter().map(|l| line(l.clone(), color)));
+            }
+            if !edit.more.is_empty() {
+                list =
+                    list.child(line(filemar_core::tn!("nav.more_paths_new_tabs", edit.more.len()), p.text_secondary));
+                list = list.children(edit.more.iter().take(5).map(|m| line(m.clone(), p.text_tertiary)));
+            }
             for (i, path) in completion.items.iter().enumerate() {
                 let target = path.clone();
                 let selected = completion.selected == Some(i);

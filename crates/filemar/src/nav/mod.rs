@@ -7,6 +7,7 @@
 pub mod complete;
 pub mod crumbs;
 pub mod picker;
+pub mod typed;
 
 use crate::widgets::TextInput;
 use gpui::{Entity, Subscription};
@@ -31,6 +32,31 @@ pub struct Edit {
     #[expect(dead_code, reason = "held to keep the subscription alive")]
     pub subscription: Subscription,
     pub completion: complete::Completion,
+    /// The further paths of a paste of several lines: Enter opens them in new tabs behind the current one.
+    pub more: Vec<String>,
+    /// Lines under the field while it holds the text they were written for: what a paste replaced, or why Enter
+    /// went nowhere.
+    pub note: Option<Note>,
+    /// Enter was pressed and the addresses are being checked on a worker.
+    pub checking: bool,
+}
+
+impl Edit {
+    pub fn new(input: Entity<TextInput>, subscription: Subscription) -> Self {
+        Edit { input, subscription, completion: Default::default(), more: Vec::new(), note: None, checking: false }
+    }
+
+    /// The note to show for the field's text `text`.
+    pub fn note_for(&self, text: &str) -> Option<&Note> {
+        self.note.as_ref().filter(|n| n.text == text)
+    }
+}
+
+/// Lines under the address field, shown while the field holds `text`.
+pub struct Note {
+    pub text: String,
+    pub lines: Vec<String>,
+    pub error: bool,
 }
 
 #[derive(Default)]
@@ -96,23 +122,6 @@ pub fn expand(text: &str, folder: &Path) -> PathBuf {
         _ => PathBuf::from(text),
     };
     if path.is_absolute() { path } else { folder.join(path) }
-}
-
-/// A typed path that names a file: its folder and its name (the folder is shown with the file selected). `None` for
-/// folders, virtual folders and paths that do not exist. Blocking (the path may be on a slow drive): call it from a
-/// worker.
-pub fn file_target(path: &Path) -> Option<(PathBuf, String)> {
-    if let Some(remote) = filemar_core::remote::RemotePath::parse(path) {
-        use filemar_core::remote::RemoteHub as _;
-        let fs = filemar_remote::hub().connect(&remote.server).ok()?;
-        let parent = remote.parent().filter(|_| fs.stat(&remote.path).is_ok_and(|m| !m.is_dir()))?;
-        return Some((parent.to_path(), remote.name().to_owned()));
-    }
-    if filemar_core::virtual_folder::is_virtual(path) || !std::fs::metadata(path).ok()?.is_file() {
-        return None;
-    }
-    let name = path.file_name()?.to_string_lossy().into_owned();
-    Some((path.parent()?.to_path_buf(), name))
 }
 
 /// "Back  Alt+Left" from the command registry.

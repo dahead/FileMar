@@ -249,6 +249,7 @@ pub static COMMANDS: &[Command] = &[
     c(Cmd::Forward, Go, 0, tr_mark!("common.forward"), alt(Key::ArrowRight), true),
     c(Cmd::ParentFolder, Go, 0, tr_mark!("cmd.parent_folder"), alt(Key::ArrowUp), true),
     c(Cmd::EnterAddress, Go, 1, tr_mark!("cmd.enter_address"), ctrl(Key::L), true),
+    c(Cmd::PasteAndGo, Go, 1, tr_mark!("cmd.paste_and_go"), ctrl_shift(Key::V), true),
     c(Cmd::RecentFolders, Go, 1, tr_mark!("common.recent_folders"), alt(Key::ArrowDown), true),
     c(Cmd::RecentFiles, Go, 1, tr_mark!("cmd.recent_files"), ctrl_shift(Key::O), true),
     c(Cmd::OpenTrash, Go, 1, tr_mark!("common.trash"), None, true),

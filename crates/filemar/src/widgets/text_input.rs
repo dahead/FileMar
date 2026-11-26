@@ -25,7 +25,7 @@ pub enum InputEvent {
     /// The field lost the keyboard focus.
     Blur,
     /// Up / Down / Page Up / Page Down / Tab ("tab", "shift-tab") while the field has the focus, with
-    /// `forward_keys` (lists under a field: palette, suggestions).
+    /// `forward_keys` (lists under a field: palette, suggestions); "paste" with `owner_pastes`.
     Key(&'static str),
 }
 
@@ -49,6 +49,9 @@ pub struct TextInput {
     pub forward_keys: bool,
     /// A password: shown as stars, never copied.
     pub masked: bool,
+    /// Ctrl+V / Shift+Insert are reported as `InputEvent::Key("paste")` and the owner inserts the text
+    /// ([`TextInput::insert_pasted`]), e.g. the address bar cleaning up a pasted path.
+    pub owner_pastes: bool,
     /// Several lines ([`TextInput::multiline`]).
     pub(super) area: Option<super::text_area::Area>,
 }
@@ -86,6 +89,7 @@ impl TextInput {
             history: History::default(),
             forward_keys: false,
             masked: false,
+            owner_pastes: false,
             area: None,
         }
     }
@@ -122,6 +126,18 @@ impl TextInput {
 
     pub fn select_all(&mut self, cx: &mut Context<Self>) {
         self.select(0..self.content.len(), cx);
+    }
+
+    /// The selected bytes (empty at the caret).
+    pub fn selection(&self) -> Range<usize> {
+        self.selected.clone()
+    }
+
+    /// Puts `text` in place of `range` (byte offsets, clamped to character boundaries) as one undo step, the caret
+    /// after it; for owners that paste themselves (`owner_pastes`).
+    pub fn insert_pasted(&mut self, range: Range<usize>, text: &str, cx: &mut Context<Self>) {
+        let range = self.char_floor(range.start)..self.char_floor(range.end.max(range.start));
+        self.edit(Edit::Other, range, text, cx);
     }
 
     /// Gives `input` the keyboard focus.
@@ -327,6 +343,10 @@ impl TextInput {
     }
 
     fn paste(&mut self, cx: &mut Context<Self>) {
+        if self.owner_pastes {
+            cx.emit(InputEvent::Key("paste"));
+            return;
+        }
         if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
             let line = match self.area {
                 Some(_) => text.replace("\r\n", "\n").replace('\r', "\n"),

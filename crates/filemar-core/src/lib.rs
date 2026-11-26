@@ -1,6 +1,7 @@
 //! filemar core logic: settings, session, listing model, sorting, filtering, file operation engine.
 //! No UI and no platform-specific code; everything here is unit-tested.
 
+pub mod address;
 pub mod archive;
 pub mod calendar;
 pub mod cloud;

@@ -733,6 +733,9 @@ msgstr "Panes"
 msgid "cmd.parent_folder"
 msgstr "Parent folder"
 
+msgid "cmd.paste_and_go"
+msgstr "Paste and go"
+
 msgid "cmd.paste_into_folder"
 msgstr "Paste into folder"
 
@@ -2385,6 +2388,19 @@ msgstr "YOU"
 msgid "nav.cannot_read_folder"
 msgstr "Cannot read this folder: {}"
 
+msgid "nav.clipboard_holds_no_path"
+msgstr "The clipboard holds no path."
+
+msgid "nav.more_paths_new_tabs"
+msgid_plural "nav.more_paths_new_tabs"
+msgstr[0] "Enter also opens {} more path in a new tab:"
+msgstr[1] "Enter also opens {} more paths in new tabs:"
+
+msgid "nav.more_paths_not_found"
+msgid_plural "nav.more_paths_not_found"
+msgstr[0] "… and {} more path that leads nowhere"
+msgstr[1] "… and {} more paths that lead nowhere"
+
 msgid "nav.no_other_folders_visited"
 msgstr "No other folders visited yet"
 
@@ -2394,14 +2410,29 @@ msgstr "No subfolders"
 msgid "nav.not_reachable_right_now"
 msgstr "{} is not reachable right now."
 
+msgid "nav.path_invalid"
+msgstr "“{}” is not a valid path."
+
+msgid "nav.path_not_found"
+msgstr "Cannot find “{}”. Check the spelling and try again."
+
+msgid "nav.path_unusable"
+msgstr "Cannot open “{}”: {}"
+
 msgid "nav.reading_subfolders"
 msgstr "Reading subfolders …"
 
 msgid "nav.type_path_e_g"
 msgstr "Type a path, e.g. ~/Documents"
 
+msgid "nav.undo_restores_pasted"
+msgstr "Ctrl+Z restores the text as pasted."
+
 msgid "nav.up_parent_folder"
 msgstr "Up to the parent folder"
+
+msgid "nav.variable_replaced"
+msgstr "{} was replaced with {}."
 
 msgid "network.cannot_connect"
 msgstr "Cannot connect {}: {}"
