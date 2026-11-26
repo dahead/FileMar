@@ -106,7 +106,7 @@ impl Page {
         match section {
             S::Favorites => Some((Page::Navigation, FAVORITES_SECTION)),
             S::Tags => Some((Page::Navigation, TAGS_SECTION)),
-            S::QuickAccess | S::Cloud | S::Drives | S::Network => None,
+            S::QuickAccess | S::Cloud | S::Drives | S::Network | S::SavedSearches => None,
         }
     }
 }

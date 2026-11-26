@@ -117,6 +117,9 @@ impl Env<'_> {
                 self.errors.extend(errors.into_iter().map(|e| (e.path, e.message)));
                 Some(UndoEntry::Linked { pairs: done })
             }
+            UndoEntry::SavedSearch { before, after, index } => {
+                Some(UndoEntry::SavedSearch { before: after.clone(), after: before.clone(), index: *index })
+            }
         }
     }
 

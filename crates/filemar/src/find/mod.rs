@@ -23,6 +23,8 @@ pub struct FindUi {
     pub _subscription: Subscription,
     /// The scope whose placeholder the field shows.
     pub placeholder_scope: Option<Scope>,
+    /// The field shows the placeholder of a saved search's view (it filters the results).
+    pub saved: bool,
     /// The command bar's filter field (it filters the active tab's list in the scope "This folder").
     pub filter: Entity<TextInput>,
     pub _filter_subscription: Subscription,
@@ -126,6 +128,11 @@ pub fn summary(list: &FileList, out: &mut String) {
             let mut number = String::new();
             thousands(shown as u64, &mut number);
             out.push_str(&filemar_core::tn!("find.results", shown, number));
+            // Where the running search is, so it is plain that it goes on.
+            if let Some(location) = list.search_location() {
+                out.push_str(" · ");
+                out.push_str(&location);
+            }
             if let Some(elapsed) = list.search_elapsed() {
                 let mut secs = String::new();
                 decimal(elapsed.as_secs_f64(), 1, &mut secs);

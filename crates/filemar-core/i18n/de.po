@@ -481,6 +481,9 @@ msgstr "Datenansichten"
 msgid "cmd.del"
 msgstr "Entf"
 
+msgid "cmd.delete_saved_search"
+msgstr "Gespeicherte Suche löschen"
+
 msgid "cmd.descending"
 msgstr "Absteigend"
 
@@ -495,6 +498,9 @@ msgstr "Speicherbelegung …"
 
 msgid "cmd.edit"
 msgstr "Bearbeiten"
+
+msgid "cmd.edit_saved_search"
+msgstr "Gespeicherte Suche bearbeiten …"
 
 msgid "cmd.edit_tags"
 msgstr "Tags bearbeiten…"
@@ -672,6 +678,9 @@ msgstr "Verschieben nach …"
 
 msgid "cmd.neon_dark"
 msgstr "Neon (dunkel)"
+
+msgid "cmd.new_saved_search"
+msgstr "Neue gespeicherte Suche …"
 
 msgid "cmd.new_shell"
 msgstr "Neue Shell"
@@ -1275,6 +1284,9 @@ msgstr "Als Administrator ausführen"
 msgid "common.save"
 msgstr "Speichern"
 
+msgid "common.saved_searches"
+msgstr "Gespeicherte Suchen"
+
 msgid "common.search_file_contents"
 msgstr "Dateiinhalte durchsuchen"
 
@@ -1735,11 +1747,17 @@ msgstr "Mindestens 1 MB"
 msgid "find.clear"
 msgstr "Löschen"
 
+msgid "find.edit_search"
+msgstr "Suche bearbeiten"
+
 msgid "find.files_only"
 msgstr "Nur Dateien"
 
 msgid "find.filter_placeholder"
 msgstr "Filtern, z. B. *.jpg"
+
+msgid "find.filter_results_placeholder"
+msgstr "Ergebnisse filtern"
 
 msgid "find.folders_only"
 msgstr "Nur Ordner"
@@ -1787,6 +1805,9 @@ msgid "find.results"
 msgid_plural "find.results"
 msgstr[0] "{} Ergebnis"
 msgstr[1] "{} Ergebnisse"
+
+msgid "find.save_search"
+msgstr "Suche speichern"
 
 msgid "find.search_in"
 msgstr "Suchen in"
@@ -2709,6 +2730,9 @@ msgstr "Verschieben"
 msgid "ops.kind_rename"
 msgstr "Umbenennen"
 
+msgid "ops.kind_saved_search"
+msgstr "Änderung der gespeicherten Suche"
+
 msgid "ops.kind_tags"
 msgstr "Taggen"
 
@@ -2874,6 +2898,9 @@ msgstr "Diesen Vorgang rückgängig machen"
 
 msgid "ops.undo_rename"
 msgstr "Umbenennen rückgängig machen"
+
+msgid "ops.undo_saved_search"
+msgstr "Änderung der gespeicherten Suche rückgängig machen"
 
 msgid "ops.undo_tags"
 msgstr "Taggen rückgängig machen"
@@ -4364,6 +4391,108 @@ msgstr "GROSSBUCHSTABEN"
 
 msgid "rename.will_renamed"
 msgstr "{} von {} werden umbenannt"
+
+msgid "saved_search.and"
+msgstr "und"
+
+msgid "saved_search.any_time"
+msgstr "Beliebig"
+
+msgid "saved_search.at_least"
+msgstr "mindestens"
+
+msgid "saved_search.at_most"
+msgstr "höchstens"
+
+msgid "saved_search.between"
+msgstr "Zwischen"
+
+msgid "saved_search.content"
+msgstr "Enthält Text"
+
+msgid "saved_search.content_placeholder"
+msgstr "z. B. Rechnung (optional)"
+
+msgid "saved_search.date_invalid"
+msgstr "Daten werden als 2026-01-31 oder 31.01.2026 geschrieben; mindestens eines wird gebraucht."
+
+msgid "saved_search.days"
+msgstr "Tagen"
+
+msgid "saved_search.default_name"
+msgstr "Suche"
+
+msgid "saved_search.deleted"
+msgstr "Gespeicherte Suche „{}“ gelöscht ({} holt sie zurück)."
+
+msgid "saved_search.edit_title"
+msgstr "Gespeicherte Suche bearbeiten"
+
+msgid "saved_search.file_types"
+msgstr "Dateitypen"
+
+msgid "saved_search.folder"
+msgstr "Ordner"
+
+msgid "saved_search.folder_needed"
+msgstr "Es fehlt der Ordner, in dem gesucht wird."
+
+msgid "saved_search.folder_not_found"
+msgstr "Diesen Ordner gibt es nicht."
+
+msgid "saved_search.gone"
+msgstr "Diese gespeicherte Suche gibt es nicht mehr."
+
+msgid "saved_search.kind"
+msgstr "Art"
+
+msgid "saved_search.kind_any"
+msgstr "Dateien und Ordner"
+
+msgid "saved_search.modified"
+msgstr "Änderungsdatum"
+
+msgid "saved_search.months"
+msgstr "Monaten"
+
+msgid "saved_search.name_contains"
+msgstr "Name enthält"
+
+msgid "saved_search.name_pattern_placeholder"
+msgstr "z. B. bericht*"
+
+msgid "saved_search.name_taken"
+msgstr "Eine andere gespeicherte Suche heißt schon so."
+
+msgid "saved_search.new_title"
+msgstr "Neue gespeicherte Suche"
+
+msgid "saved_search.no_results"
+msgstr "Zu dieser Suche passt im Moment nichts."
+
+msgid "saved_search.older_than"
+msgstr "Vor mehr als"
+
+msgid "saved_search.save"
+msgstr "Suche speichern"
+
+msgid "saved_search.size"
+msgstr "Größe"
+
+msgid "saved_search.size_invalid"
+msgstr "Größen sind ganze Zahlen."
+
+msgid "saved_search.size_range"
+msgstr "Die Mindestgröße ist größer als die Höchstgröße."
+
+msgid "saved_search.weeks"
+msgstr "Wochen"
+
+msgid "saved_search.within"
+msgstr "In den letzten"
+
+msgid "saved_search.years"
+msgstr "Jahren"
 
 msgid "scape.fsn_hint"
 msgstr "Klick: hinfliegen  ·  Draht anklicken: entlangfahren  ·  Pfeiltasten: durch den Baum  ·  F3: nächster Treffer  ·  Rechte Taste halten + W A S D: gehen  ·  Pos1: Übersicht"

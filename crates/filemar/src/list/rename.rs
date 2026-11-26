@@ -32,7 +32,7 @@ impl FileList {
     }
 
     pub fn begin_rename(&mut self, cx: &mut Context<Self>) {
-        if self.is_read_only() {
+        if !self.items_editable() {
             return;
         }
         let item =

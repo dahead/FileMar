@@ -6,7 +6,7 @@
 mod content;
 mod scan;
 
-pub use content::{ContentHit, content_search, find_in_file};
+pub use content::{ContentHit, content_search, content_search_where, find_in_file};
 
 use crate::control::Control;
 use crate::dir_reader::DirReader;

@@ -47,6 +47,7 @@ mod preview;
 mod remote_clip;
 mod remote_connect;
 mod remote_edit;
+mod saved_searches;
 mod settings_notice;
 mod shelf;
 mod shelf_fly;

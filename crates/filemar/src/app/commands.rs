@@ -160,6 +160,9 @@ impl Root {
             Cmd::Settings => self.open_settings(Page::General, window, cx),
             Cmd::EditCustomCommands => self.open_settings(Page::Commands, window, cx),
             Cmd::CloudSettings => self.open_settings(Page::Cloud, window, cx),
+            Cmd::NewSavedSearch | Cmd::EditSavedSearch | Cmd::DeleteSavedSearch => {
+                self.run_saved_search_command(cmd, window, cx);
+            }
             Cmd::NewSyncPair => {
                 let local = self
                     .selected_single_folder(cx)

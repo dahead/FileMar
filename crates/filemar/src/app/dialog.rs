@@ -243,7 +243,7 @@ impl Root {
     /// F2 with several items, or Edit → Rename multiple: batch rename of the active list's selection.
     pub(super) fn batch_rename_selected(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(list) = self.active_list() else { return };
-        if list.read(cx).is_read_only() {
+        if !list.read(cx).items_editable() {
             return;
         }
         let Some((folder, sources, existing)) = list.read(cx).rename_sources() else {

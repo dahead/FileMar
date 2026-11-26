@@ -481,6 +481,9 @@ msgstr ""
 msgid "cmd.del"
 msgstr ""
 
+msgid "cmd.delete_saved_search"
+msgstr ""
+
 msgid "cmd.descending"
 msgstr ""
 
@@ -494,6 +497,9 @@ msgid "cmd.disk_usage"
 msgstr ""
 
 msgid "cmd.edit"
+msgstr ""
+
+msgid "cmd.edit_saved_search"
 msgstr ""
 
 msgid "cmd.edit_tags"
@@ -671,6 +677,9 @@ msgid "cmd.move_to"
 msgstr ""
 
 msgid "cmd.neon_dark"
+msgstr ""
+
+msgid "cmd.new_saved_search"
 msgstr ""
 
 msgid "cmd.new_shell"
@@ -1275,6 +1284,9 @@ msgstr ""
 msgid "common.save"
 msgstr ""
 
+msgid "common.saved_searches"
+msgstr ""
+
 msgid "common.search_file_contents"
 msgstr ""
 
@@ -1735,10 +1747,16 @@ msgstr ""
 msgid "find.clear"
 msgstr ""
 
+msgid "find.edit_search"
+msgstr ""
+
 msgid "find.files_only"
 msgstr ""
 
 msgid "find.filter_placeholder"
+msgstr ""
+
+msgid "find.filter_results_placeholder"
 msgstr ""
 
 msgid "find.folders_only"
@@ -1787,6 +1805,9 @@ msgid "find.results"
 msgid_plural "find.results"
 msgstr[0] ""
 msgstr[1] ""
+
+msgid "find.save_search"
+msgstr ""
 
 msgid "find.search_in"
 msgstr ""
@@ -2709,6 +2730,9 @@ msgstr ""
 msgid "ops.kind_rename"
 msgstr ""
 
+msgid "ops.kind_saved_search"
+msgstr ""
+
 msgid "ops.kind_tags"
 msgstr ""
 
@@ -2873,6 +2897,9 @@ msgid "ops.undo_operation"
 msgstr ""
 
 msgid "ops.undo_rename"
+msgstr ""
+
+msgid "ops.undo_saved_search"
 msgstr ""
 
 msgid "ops.undo_tags"
@@ -4363,6 +4390,108 @@ msgid "rename.uppercase"
 msgstr ""
 
 msgid "rename.will_renamed"
+msgstr ""
+
+msgid "saved_search.and"
+msgstr ""
+
+msgid "saved_search.any_time"
+msgstr ""
+
+msgid "saved_search.at_least"
+msgstr ""
+
+msgid "saved_search.at_most"
+msgstr ""
+
+msgid "saved_search.between"
+msgstr ""
+
+msgid "saved_search.content"
+msgstr ""
+
+msgid "saved_search.content_placeholder"
+msgstr ""
+
+msgid "saved_search.date_invalid"
+msgstr ""
+
+msgid "saved_search.days"
+msgstr ""
+
+msgid "saved_search.default_name"
+msgstr ""
+
+msgid "saved_search.deleted"
+msgstr ""
+
+msgid "saved_search.edit_title"
+msgstr ""
+
+msgid "saved_search.file_types"
+msgstr ""
+
+msgid "saved_search.folder"
+msgstr ""
+
+msgid "saved_search.folder_needed"
+msgstr ""
+
+msgid "saved_search.folder_not_found"
+msgstr ""
+
+msgid "saved_search.gone"
+msgstr ""
+
+msgid "saved_search.kind"
+msgstr ""
+
+msgid "saved_search.kind_any"
+msgstr ""
+
+msgid "saved_search.modified"
+msgstr ""
+
+msgid "saved_search.months"
+msgstr ""
+
+msgid "saved_search.name_contains"
+msgstr ""
+
+msgid "saved_search.name_pattern_placeholder"
+msgstr ""
+
+msgid "saved_search.name_taken"
+msgstr ""
+
+msgid "saved_search.new_title"
+msgstr ""
+
+msgid "saved_search.no_results"
+msgstr ""
+
+msgid "saved_search.older_than"
+msgstr ""
+
+msgid "saved_search.save"
+msgstr ""
+
+msgid "saved_search.size"
+msgstr ""
+
+msgid "saved_search.size_invalid"
+msgstr ""
+
+msgid "saved_search.size_range"
+msgstr ""
+
+msgid "saved_search.weeks"
+msgstr ""
+
+msgid "saved_search.within"
+msgstr ""
+
+msgid "saved_search.years"
 msgstr ""
 
 msgid "scape.fsn_hint"

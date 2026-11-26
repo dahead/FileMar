@@ -73,6 +73,11 @@ impl NumberField {
         NumberField { input, value: value.clamp(min, max), min, max, invalid: false, width: 120.0, _sub: sub }
     }
 
+    /// The value in effect (the last valid one typed or stepped to).
+    pub fn value(&self) -> i64 {
+        self.value
+    }
+
     fn step(&mut self, delta: i64, cx: &mut Context<Self>) {
         let v = (self.value + delta).clamp(self.min, self.max);
         self.invalid = false;

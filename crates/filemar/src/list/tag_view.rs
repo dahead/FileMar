@@ -20,7 +20,7 @@ impl FileList {
 
     /// The selected items' tags can be changed: in a real folder, and in a tag view (its items' paths are real).
     pub fn tags_writable(&self) -> bool {
-        self.has_local_items() || self.in_tag_view()
+        self.has_local_items() || self.in_tag_view() || self.in_saved_search()
     }
 
     /// The tag chip: only items carrying its tag stay in the view (items whose tags are not read yet neither).

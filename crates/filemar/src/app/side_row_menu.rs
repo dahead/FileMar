@@ -58,6 +58,9 @@ impl Root {
         if row.tag.is_some() {
             return tag_menu(row, cx);
         }
+        if row.saved_search {
+            return self.saved_search_row_menu(row, cx);
+        }
         let path = row.path.clone();
         let volume = Root::volume_entries(&path, &cx.weak_entity(), cx);
         if virtual_folder::mount_device(&path).is_some() {

@@ -16,16 +16,19 @@ pub enum SidebarSection {
     Network,
     /// The tags (`crate::tags`): each one shows the items carrying it.
     Tags,
+    /// The saved searches (`crate::saved_search`): each one shows its results.
+    SavedSearches,
 }
 
 impl SidebarSection {
-    pub const ALL: [SidebarSection; 6] = [
+    pub const ALL: [SidebarSection; 7] = [
         SidebarSection::Favorites,
         SidebarSection::QuickAccess,
         SidebarSection::Cloud,
         SidebarSection::Drives,
         SidebarSection::Network,
         SidebarSection::Tags,
+        SidebarSection::SavedSearches,
     ];
 
     /// The header text (message id, translated with `t`).
@@ -37,6 +40,7 @@ impl SidebarSection {
             SidebarSection::Drives => tr_mark!("sidebar.drives"),
             SidebarSection::Network => tr_mark!("sidebar.network"),
             SidebarSection::Tags => tr_mark!("common.tags"),
+            SidebarSection::SavedSearches => tr_mark!("common.saved_searches"),
         }
     }
 }

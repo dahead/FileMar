@@ -197,9 +197,9 @@ impl Root {
         let local = l.has_local_items();
         Some(match cmd {
             // Books selected below the folder (the library) are not renamed in place or in a batch.
-            Cmd::Rename => l.has_selection() && !ro && l.deep_count() == 0,
+            Cmd::Rename => l.has_selection() && l.items_editable() && l.deep_count() == 0,
             Cmd::Delete | Cmd::DeletePermanently | Cmd::Cut => l.has_selection() && l.items_removable(),
-            Cmd::RenameMultiple => l.selected_count() > 1 && local && l.deep_count() == 0,
+            Cmd::RenameMultiple => l.selected_count() > 1 && (local || l.in_saved_search()) && l.deep_count() == 0,
             // Files only: folders and server items gray it out.
             Cmd::CompareFiles => l.can_compare_files(),
             Cmd::Paste | Cmd::NewFolder | Cmd::NewTextDocument | Cmd::PasteIntoFolder if ro => false,

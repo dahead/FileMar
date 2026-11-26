@@ -110,6 +110,10 @@ impl Root {
                 .child(summary),
         );
         if list.read(cx).is_search_running() {
+            // A calm bar sliding along while the search goes on (its length is not known).
+            row = row.child(
+                div().flex_none().ml(px(8.0)).child(crate::widgets::controls::busy_indicator(m::SEARCH_BUSY_WIDTH, p)),
+            );
             let stop_list = list.clone();
             row = row.child(
                 chip_frame("stop_search", false, p)
@@ -124,6 +128,29 @@ impl Root {
                         });
                     }))
                     .child(t("find.stop")),
+            );
+        }
+        // A search can be kept as a saved search, a saved search's view edits its search.
+        let (saved, searching) = (list.read(cx).in_saved_search(), list.read(cx).search_scope().is_some());
+        let action = match (saved, searching) {
+            (true, true) => Some((crate::commands::Cmd::EditSavedSearch, t("find.edit_search"))),
+            (false, true) => Some((crate::commands::Cmd::NewSavedSearch, t("find.save_search"))),
+            _ => None,
+        };
+        if let Some((cmd, label)) = action {
+            let tip = crate::commands::Command::get(cmd);
+            let tip = match tip.shortcut_label() {
+                Some(keys) => format!("{}  {keys}", tip.text()),
+                None => tip.text().to_owned(),
+            };
+            row = row.child(
+                chip_frame("saved_search_action", false, p)
+                    .px(px(10.0))
+                    .ml(px(4.0))
+                    .whitespace_nowrap()
+                    .tooltip(Tooltip::text(tip))
+                    .on_click(cx.listener(move |root, _, window, cx| root.run_command(cmd, window, cx)))
+                    .child(label),
             );
         }
         row

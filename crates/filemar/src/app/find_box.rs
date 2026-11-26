@@ -36,6 +36,7 @@ impl Root {
             input,
             _subscription: subscription,
             placeholder_scope: Some(Scope::Folder),
+            saved: false,
             filter,
             _filter_subscription: filter_subscription,
             bar_hovered: false,
@@ -97,19 +98,21 @@ impl Root {
     ) -> Option<AnyElement> {
         let list = self.tabs.active_list().cloned()?;
         let p = crate::theme::palette(Shared::get(cx).settings.theme, window);
-        let (text, scope, recursive, running) = {
+        let (text, scope, recursive, running, saved) = {
             let l = list.read(cx);
-            (l.find().text.clone(), l.find().scope, l.find().recursive, l.is_search_running())
+            (l.find().text.clone(), l.find().scope, l.find().recursive, l.is_search_running(), l.in_saved_search())
         };
         // The list changes its text itself too (a new folder resets it, Esc clears it).
         let input = self.find.input.clone();
-        if input.read(cx).text() != text || self.find.placeholder_scope != Some(scope) {
+        if input.read(cx).text() != text || self.find.placeholder_scope != Some(scope) || self.find.saved != saved {
             self.find.placeholder_scope = Some(scope);
+            self.find.saved = saved;
             input.update(cx, |i, cx| {
                 if i.text() != text {
                     i.set_text(text.clone(), cx);
                 }
-                i.set_placeholder(find::placeholder(scope));
+                // A saved search's view only filters its results.
+                i.set_placeholder(if saved { t("find.filter_results_placeholder") } else { find::placeholder(scope) });
             });
         }
         let focused = input.read(cx).is_focused(window);
@@ -128,11 +131,19 @@ impl Root {
             .rounded(px(m::RADIUS_CONTROL as f32))
             .hover(move |s| s.bg(hover))
             .active(move |s| s.bg(pressed))
-            .tooltip(Tooltip::text(filemar_core::tf!("find.search_in_value", scope.label())))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-            .on_click(cx.listener(move |root, e: &ClickEvent, window, cx| root.open_scope_menu(scope, e, window, cx)))
-            .child(find::magnifier(p.text_secondary))
-            .child(find::chevron(p.text_tertiary));
+            .child(find::magnifier(p.text_secondary));
+        // In a saved search's view the box only filters: no scopes to choose from.
+        let scope_button = if saved {
+            scope_button.tooltip(Tooltip::text(t("find.filter_results_placeholder")))
+        } else {
+            scope_button
+                .tooltip(Tooltip::text(filemar_core::tf!("find.search_in_value", scope.label())))
+                .on_click(
+                    cx.listener(move |root, e: &ClickEvent, window, cx| root.open_scope_menu(scope, e, window, cx)),
+                )
+                .child(find::chevron(p.text_tertiary))
+        };
         let field = div().flex_1().min_w_0().px(px(4.0)).child(input);
         // Search the subfolders too (on: highlighted); a toggle like the options in a browser's or editor's find box.
         let toggle_list = list.clone();
@@ -191,7 +202,7 @@ impl Root {
             .child(field)
             .when(running, |d| d.child(spinner(p).mr(px(4.0))))
             .children(clear)
-            .child(subfolders);
+            .when(!saved, |d| d.child(subfolders));
         Some(frame.into_any_element())
     }
 

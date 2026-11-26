@@ -39,6 +39,10 @@ enum Entry {
     Tag {
         name: String,
     },
+    /// A saved search: shows its results.
+    Search {
+        name: String,
+    },
 }
 
 pub enum PaletteAction {
@@ -73,6 +77,8 @@ pub struct JumpSources {
     pub custom: Vec<(usize, String)>,
     /// Names of the tags.
     pub tags: Vec<String>,
+    /// Names of the saved searches.
+    pub searches: Vec<String>,
 }
 
 /// Which list the palette shows.
@@ -139,6 +145,11 @@ impl CommandPalette {
         for name in sources.tags {
             let text = format!("edit tags tag {kind} {name}").to_lowercase();
             self.haystack.push((text, Entry::Tag { name }));
+        }
+        let kind = t("common.saved_searches");
+        for name in sources.searches {
+            let text = format!("go saved searches saved search {kind} {name}").to_lowercase();
+            self.haystack.push((text, Entry::Search { name }));
         }
         if self.mode == PaletteMode::Files {
             return;
@@ -236,6 +247,9 @@ impl CommandPalette {
             Entry::Folder { path, kind } => (format!("{} › ", t(kind)), path.clone(), None),
             Entry::Custom { name, .. } => (format!("{} › ", t("palette.custom_command")), name.clone(), None),
             Entry::Tag { name } => (format!("{} › {} › ", Menu::Edit.label(), t("common.tags")), name.clone(), None),
+            Entry::Search { name } => {
+                (format!("{} › {} › ", Menu::Go.label(), t("common.saved_searches")), name.clone(), None)
+            }
             Entry::File { path } => {
                 let (folder, name) = match path.rfind(['/', '\\']) {
                     Some(i) => (&path[..i], &path[i + 1..]),
@@ -306,6 +320,7 @@ fn action(entry: &Entry) -> PaletteAction {
         Entry::File { path } => PaletteAction::File(PathBuf::from(path)),
         Entry::Custom { index, .. } => PaletteAction::Custom(*index),
         Entry::Tag { name } => PaletteAction::Tag(name.clone()),
+        Entry::Search { name } => PaletteAction::Folder(filemar_core::virtual_folder::search_path(name)),
     }
 }
 
@@ -318,7 +333,8 @@ impl super::Root {
         }
         let sources = match mode {
             PaletteMode::Commands => {
-                JumpSources { custom: custom_names(cx), tags: tag_names(cx), ..Default::default() }
+                let (custom, tags, searches) = (custom_names(cx), tag_names(cx), search_names(cx));
+                JumpSources { custom, tags, searches, ..Default::default() }
             }
             PaletteMode::Files => {
                 let files = Shared::get(cx).session.recent_files.0.iter().take(30).cloned().collect();
@@ -361,6 +377,7 @@ impl super::Root {
         sources.files.extend(shared.session.recent_files.0.iter().take(30).cloned());
         sources.custom = custom_names(cx);
         sources.tags = tag_names(cx);
+        sources.searches = search_names(cx);
         sources
     }
 
@@ -403,6 +420,11 @@ fn custom_names(cx: &gpui::App) -> Vec<(usize, String)> {
 /// Names of the tags, in tag list order.
 fn tag_names(cx: &gpui::App) -> Vec<String> {
     Shared::get(cx).settings.tags.iter().flatten().map(|d| d.name.clone()).collect()
+}
+
+/// Names of the saved searches, in their order.
+fn search_names(cx: &gpui::App) -> Vec<String> {
+    Shared::get(cx).settings.saved_searches.iter().map(|s| s.name.clone()).collect()
 }
 
 /// Shows the palette centered below the title bar.

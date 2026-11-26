@@ -1,24 +1,18 @@
 //! Search results in the list: searching the shown folder's subfolders by name (Ctrl+Shift+F) or by content
-//! (Ctrl+Shift+I) replaces the items with the hits, streamed from a worker. Every hit keeps its folder (the
-//! "Folder" column) and, for the full-text search, its first matching line (the "Match" column). Leaving the
-//! search shows the folder again (from the list's cache, at once).
+//! (Ctrl+Shift+I) replaces the items with the hits, streamed from a worker (`search_worker.rs`). Every hit keeps
+//! its folder (the "Folder" column) and, for the full-text search, its first matching line (the "Match" column).
+//! Leaving the search shows the folder again (from the list's cache, at once). A saved search's view
+//! (`saved_view.rs`) shows the same kind of results, searched below the saved search's folder.
 
 use super::FileList;
+use super::search_worker::{self, Job, Msg};
 use filemar_core::control::Control;
-use filemar_core::listing::Listing;
-use filemar_core::listing::filter::TextFilter;
-use filemar_core::search::{self, SearchOptions};
+use filemar_core::saved_search::SavedSearch;
+use filemar_core::search::SearchOptions;
 use gpui::Context;
-use std::collections::HashMap;
-use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
-use std::sync::{Arc, Mutex};
+use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::time::{Duration, Instant};
-
-/// Hits are sent to the UI in batches of this many, or at least this often.
-const BATCH_HITS: usize = 256;
-const BATCH_TIME: Duration = Duration::from_millis(60);
 
 /// What the search box does with its text.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -42,25 +36,16 @@ impl Scope {
     }
 }
 
-/// Hits found since the last batch.
-#[derive(Default)]
-struct Batch {
-    listing: Listing,
-    /// Folders first seen in this batch (relative to the searched folder), in id order.
-    new_dirs: Vec<String>,
-    item_dir: Vec<u32>,
-    matches: Vec<String>,
-}
-
-enum Msg {
-    Hits(Box<Batch>),
-    Done,
-}
-
 /// The search results shown by a list.
 pub(super) struct Results {
     pub scope: Scope,
     pub query: String,
+    /// The folder searched below (the shown folder, or a saved search's folder).
+    pub root: PathBuf,
+    /// The saved search these are the results of, as it was when the search started.
+    pub saved: Option<Box<SavedSearch>>,
+    /// The folder the running search is in.
+    pub current: Option<PathBuf>,
     /// Folders of the hits, relative to the searched folder ("" = the folder itself).
     pub dirs: Vec<String>,
     /// Folder id per item.
@@ -99,6 +84,18 @@ impl FileList {
         self.search.as_ref().is_some_and(Results::is_running)
     }
 
+    /// The folder the running search is in, for the text beside the hit count: below the searched folder relative
+    /// to it (its own name for the folder itself).
+    pub fn search_location(&self) -> Option<String> {
+        let r = self.search.as_ref()?;
+        let current = r.current.as_deref()?;
+        let shown = match current.strip_prefix(&r.root) {
+            Ok(rel) if !rel.as_os_str().is_empty() => rel.to_string_lossy(),
+            _ => current.file_name().map_or_else(|| current.to_string_lossy(), |n| n.to_string_lossy()),
+        };
+        Some(shown.into_owned())
+    }
+
     /// Starts (or restarts) a search below the shown folder; an empty query leaves the search.
     pub fn start_search(&mut self, scope: Scope, query: &str, cx: &mut Context<Self>) {
         if scope == Scope::Folder || query.trim().is_empty() {
@@ -123,6 +120,37 @@ impl FileList {
             self.stash();
             self.folder = folder;
         }
+        // Names below the folder are always searched recursively (this folder alone is filtered instead).
+        let recursive = scope != Scope::Contents || self.find.recursive;
+        let options = SearchOptions { include_hidden: self.show_hidden, recursive, ..Default::default() };
+        let job = match scope {
+            Scope::Contents => Job::Contents(query.to_owned()),
+            _ => Job::Names(query.to_owned()),
+        };
+        let root = self.folder.clone();
+        self.begin_results(scope, query, root, None, job, options);
+    }
+
+    /// Starts the search of the saved search `saved` (the list shows its view).
+    pub(super) fn run_saved(&mut self, saved: SavedSearch) {
+        let scope = if saved.content.trim().is_empty() { Scope::Subfolders } else { Scope::Contents };
+        let options = SearchOptions { include_hidden: saved.hidden, recursive: saved.subfolders, ..Default::default() };
+        let root = PathBuf::from(&saved.folder);
+        let saved = Box::new(saved);
+        let job = Job::Saved(saved.clone());
+        self.begin_results(scope, "", root, Some(saved), job, options);
+    }
+
+    /// Empties the list and starts `job` below `root` on a worker; the hits stream in ([`Self::receive_search`]).
+    fn begin_results(
+        &mut self,
+        scope: Scope,
+        query: &str,
+        root: PathBuf,
+        saved: Option<Box<SavedSearch>>,
+        job: Job,
+        options: SearchOptions,
+    ) {
         self.loader = None;
         self.take_listing();
         self.reset_names();
@@ -138,13 +166,13 @@ impl FileList {
         self.scroll.reset_to = Some(super::geom::V2::ZERO);
         let control = Control::new();
         let (tx, rx) = channel();
-        // Names below the folder are always searched recursively (this folder alone is filtered instead).
-        let recursive = scope != Scope::Contents || self.find.recursive;
-        let options = SearchOptions { include_hidden: self.show_hidden, recursive, ..Default::default() };
-        spawn(self, scope, query.to_owned(), options, control.clone(), tx);
+        search_worker::spawn(self, root.clone(), job, options, control.clone(), tx);
         self.search = Some(Results {
             scope,
             query: query.to_owned(),
+            root,
+            saved,
+            current: None,
             dirs: Vec::new(),
             item_dir: Vec::new(),
             matches: Vec::new(),
@@ -157,7 +185,8 @@ impl FileList {
 
     /// Shows the folder again instead of the search results (from the cache, at once); the search box keeps its text.
     pub fn leave_search(&mut self, cx: &mut Context<Self>) {
-        if self.search.is_none() {
+        // A saved search's view is its results: the search box only filters them.
+        if self.search.is_none() || self.in_saved_search() {
             return;
         }
         let find = std::mem::take(&mut self.find);
@@ -193,8 +222,13 @@ impl FileList {
                     self.sel.resize(self.listing.len());
                     changed = true;
                 }
+                Ok(Msg::Folder(folder)) => {
+                    r.current = Some(folder);
+                    changed = true;
+                }
                 Ok(Msg::Done) | Err(TryRecvError::Disconnected) => {
                     r.rx = None;
+                    r.current = None;
                     r.elapsed = Some(r.started.elapsed());
                     changed = true;
                     break;
@@ -228,9 +262,9 @@ impl FileList {
                 // One allocation: folder, relative folder and name pushed into a path of the right size.
                 let dir = &r.dirs[r.item_dir[i] as usize];
                 let name = self.listing.os_name(i);
-                let size = self.folder.as_os_str().len() + dir.len() + name.len() + 2;
+                let size = r.root.as_os_str().len() + dir.len() + name.len() + 2;
                 let mut path = PathBuf::with_capacity(size);
-                path.push(&self.folder);
+                path.push(&r.root);
                 if !dir.is_empty() {
                     path.push(dir);
                 }
@@ -250,7 +284,7 @@ impl FileList {
             return parent.to_path_buf();
         }
         match &self.search {
-            Some(r) => self.folder.join(&r.dirs[r.item_dir[i] as usize]),
+            Some(r) => r.root.join(&r.dirs[r.item_dir[i] as usize]),
             None => self.folder.clone(),
         }
     }
@@ -267,7 +301,7 @@ impl FileList {
             return;
         }
         let Some(r) = &self.search else { return };
-        out.push_str(&self.folder.file_name().map_or_else(|| self.folder.to_string_lossy(), |n| n.to_string_lossy()));
+        out.push_str(&r.root.file_name().map_or_else(|| r.root.to_string_lossy(), |n| n.to_string_lossy()));
         let dir = &r.dirs[r.item_dir[i] as usize];
         if !dir.is_empty() {
             out.push(std::path::MAIN_SEPARATOR);
@@ -278,86 +312,4 @@ impl FileList {
     pub(super) fn result_match(&self, i: usize) -> &str {
         self.search.as_ref().and_then(|r| r.matches.get(i)).map_or("", String::as_str)
     }
-}
-
-/// Collects hits into batches and interns their folders; shared by the content search's worker threads.
-struct Collector {
-    root: PathBuf,
-    dirs: HashMap<PathBuf, u32>,
-    batch: Batch,
-    last_send: Instant,
-    tx: Sender<Msg>,
-    wake: super::loader::Wake,
-}
-
-impl Collector {
-    /// Adds the hit `name` in folder `parent`.
-    fn add(&mut self, parent: &Path, name: &OsStr, meta: filemar_core::listing::ItemMeta, matched: Option<String>) {
-        // Looked up by reference: most hits share a folder seen before, which costs no allocation.
-        let dir = match self.dirs.get(parent) {
-            Some(&dir) => dir,
-            None => {
-                let next = self.dirs.len() as u32;
-                let rel = parent.strip_prefix(&self.root).unwrap_or(parent);
-                self.batch.new_dirs.push(rel.to_string_lossy().into_owned());
-                self.dirs.insert(parent.to_path_buf(), next);
-                next
-            }
-        };
-        self.batch.listing.push_os(name, meta);
-        self.batch.item_dir.push(dir);
-        if let Some(m) = matched {
-            self.batch.matches.push(m);
-        }
-        if self.batch.listing.len() >= BATCH_HITS || self.last_send.elapsed() >= BATCH_TIME {
-            self.flush();
-        }
-    }
-
-    fn flush(&mut self) {
-        if self.batch.listing.is_empty() && self.batch.new_dirs.is_empty() {
-            return;
-        }
-        let batch = std::mem::take(&mut self.batch);
-        if self.tx.send(Msg::Hits(Box::new(batch))).is_ok() {
-            (self.wake)();
-        }
-        self.last_send = Instant::now();
-    }
-}
-
-fn spawn(list: &FileList, scope: Scope, query: String, options: SearchOptions, control: Control, tx: Sender<Msg>) {
-    let reader = list.platform.dir_reader();
-    let root = list.folder.clone();
-    let wake = list.wake.clone();
-    let _ = std::thread::Builder::new().name("search".into()).spawn(move || {
-        let collector = Arc::new(Mutex::new(Collector {
-            root: root.clone(),
-            dirs: HashMap::new(),
-            batch: Batch::default(),
-            last_send: Instant::now(),
-            tx: tx.clone(),
-            wake: wake.clone(),
-        }));
-        let lock = || collector.lock().unwrap_or_else(|e| e.into_inner());
-        match scope {
-            Scope::Subfolders => {
-                if let Some(filter) = TextFilter::new(&query) {
-                    search::name_search(&root, &filter, reader.as_ref(), &options, &control, &mut |hit| {
-                        lock().add(hit.dir, hit.name, hit.meta, None);
-                    });
-                }
-            }
-            Scope::Contents => {
-                search::content_search(&root, &query, reader.as_ref(), &options, &control, &|hit| {
-                    let (Some(parent), Some(name)) = (hit.path.parent(), hit.path.file_name()) else { return };
-                    lock().add(parent, name, hit.meta, Some(format!("{}: {}", hit.line, hit.snippet)));
-                });
-            }
-            Scope::Folder => {}
-        }
-        lock().flush();
-        let _ = tx.send(Msg::Done);
-        wake();
-    });
 }

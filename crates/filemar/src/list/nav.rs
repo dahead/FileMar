@@ -66,6 +66,7 @@ impl FileList {
             // Search results are not cached (the folder's own items already are).
             self.folder = PathBuf::new();
         }
+        self.restore_find_scope();
         self.reset_find();
         // Browsing elsewhere lets the books selected below the folder go.
         if !self.platform.path_case().eq(&self.folder.to_string_lossy(), &folder.to_string_lossy()) {
@@ -112,6 +113,13 @@ impl FileList {
             self.update_colors(cx);
             self.load_generation += 1;
             self.refresh(cx);
+        } else if filemar_core::virtual_folder::search_name(&folder).is_some() {
+            // A saved search's view is searched again whenever it is shown.
+            self.folder = folder;
+            self.load_look(cx);
+            self.disk = None;
+            self.scroll.reset_to = Some(V2::ZERO);
+            self.open_saved_search(cx);
         } else {
             self.folder = folder;
             self.load_look(cx);
@@ -169,6 +177,11 @@ impl FileList {
     pub fn refresh(&mut self, cx: &mut Context<Self>) {
         if self.is_unloaded() {
             // Read when shown (`reload_if_stale`).
+            return;
+        }
+        if self.in_saved_search() {
+            self.open_saved_search(cx);
+            cx.notify();
             return;
         }
         if let Some(r) = &self.search {

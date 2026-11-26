@@ -3,7 +3,9 @@
 //! (`\\server`). The platform's [`crate::dir_reader::DirReader`] lists This PC and share lists; their items are
 //! named so that `folder.join(name)` is the item's real path (a drive root is absolute, so it replaces
 //! `::ThisPC`; a share name below `\\server` gives `\\server\share`). Nothing can be created, renamed or pasted in
-//! them. The jobs view (`::Jobs`) is a tab's path too, but shows the file operations instead of a folder.
+//! them. A tag's items (`::Tag:`), a saved search's results (`::Search:`) and a comparison's result (`::Compare:`)
+//! are lists of items from many folders. The jobs view (`::Jobs`) is a tab's path too, but shows the file
+//! operations instead of a folder.
 
 use std::path::Path;
 
@@ -62,6 +64,19 @@ pub fn tag_path(name: &str) -> std::path::PathBuf {
     std::path::PathBuf::from(format!("{TAG_PREFIX}{name}"))
 }
 
+/// Prefix of a saved search's results (`::Search:Photos`, by the search's name), searched again when shown.
+pub const SEARCH_PREFIX: &str = "::Search:";
+
+/// The saved search a search view shows (`::Search:Photos` → `Photos`).
+pub fn search_name(path: &Path) -> Option<&str> {
+    path.to_str()?.strip_prefix(SEARCH_PREFIX).filter(|n| !n.is_empty())
+}
+
+/// The path of the results of the saved search `name`.
+pub fn search_path(name: &str) -> std::path::PathBuf {
+    std::path::PathBuf::from(format!("{SEARCH_PREFIX}{name}"))
+}
+
 /// Prefix of the result of a comparison of files (`::Compare:12`, the job's id), kept in memory with the job.
 pub const COMPARE_PREFIX: &str = "::Compare:";
 
@@ -92,6 +107,7 @@ pub fn is_virtual(path: &Path) -> bool {
         || remembered_server(path).is_some()
         || server_root(path).is_some()
         || tag_name(path).is_some()
+        || search_name(path).is_some()
         || compare_job(path).is_some()
 }
 

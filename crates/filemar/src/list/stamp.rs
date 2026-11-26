@@ -28,7 +28,7 @@ impl FileList {
         self.timeline_unit().hash(&mut h);
         (&self.find.text, self.find.scope, &self.find.quick, self.find.focus_request).hash(&mut h);
         self.fsn_found().hash(&mut h);
-        self.search.as_ref().map(|s| (s.is_running(), s.elapsed, s.dirs.len())).hash(&mut h);
+        self.search.as_ref().map(|s| (s.is_running(), s.elapsed, s.dirs.len(), &s.current)).hash(&mut h);
         h.finish()
     }
 }

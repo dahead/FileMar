@@ -83,6 +83,9 @@ impl Root {
                 shared.save_settings();
             }
         });
+        if let UndoEntry::SavedSearch { before, after, index } = &entry {
+            self.put_back_saved_search(before.as_deref(), after.as_deref(), *index, cx);
+        }
         if let UndoEntry::Tags { previous } = &entry {
             let index = &Shared::get(cx).tag_index;
             for (path, value) in previous.iter().filter(|(p, _)| !errors.iter().any(|(e, _)| e == p)) {
@@ -133,7 +136,8 @@ fn colors_back(
         | UndoEntry::Attributes { .. }
         | UndoEntry::Tags { .. }
         | UndoEntry::Linked { .. }
-        | UndoEntry::Unlinked { .. } => {}
+        | UndoEntry::Unlinked { .. }
+        | UndoEntry::SavedSearch { .. } => {}
     }
     moved
 }
@@ -149,6 +153,7 @@ fn undo_what(entry: &UndoEntry) -> &'static str {
         UndoEntry::Attributes { .. } => t("ops.kind_attribute_change"),
         UndoEntry::Tags { .. } => t("ops.kind_tags"),
         UndoEntry::Linked { .. } | UndoEntry::Unlinked { .. } => t("ops.kind_hard_links"),
+        UndoEntry::SavedSearch { .. } => t("ops.kind_saved_search"),
     }
 }
 

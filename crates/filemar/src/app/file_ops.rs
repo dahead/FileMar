@@ -200,7 +200,8 @@ impl Root {
             | UndoEntry::Attributes { .. }
             | UndoEntry::Tags { .. }
             | UndoEntry::Linked { .. }
-            | UndoEntry::Unlinked { .. } => return None,
+            | UndoEntry::Unlinked { .. }
+            | UndoEntry::SavedSearch { .. } => return None,
         };
         self.reload_selecting(&targets, cx)
     }

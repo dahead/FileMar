@@ -64,7 +64,7 @@ pub use filemar_core::sidebar::SidebarSection as Section;
 /// The platform's location group listed in `section` (`None` for the favorites).
 fn location_group(section: Section) -> Option<LocationGroup> {
     Some(match section {
-        Section::Favorites | Section::Tags => return None,
+        Section::Favorites | Section::Tags | Section::SavedSearches => return None,
         Section::QuickAccess => LocationGroup::User,
         Section::Cloud => LocationGroup::Cloud,
         Section::Drives => LocationGroup::Drives,
@@ -90,6 +90,8 @@ pub struct Row {
     pub sub: bool,
     /// A tag (the Tags section): its color; the row shows the items carrying it.
     pub tag: Option<filemar_core::folder_colors::Rgb>,
+    /// A saved search (its section): the row shows its results.
+    pub saved_search: bool,
     /// The kind of place, which picks the icon (`None`: a plain folder or a file).
     pub place: Option<PlaceIcon>,
     /// A cloud folder or rsync pair: provider, account.
@@ -156,6 +158,7 @@ impl Sidebar {
             let rows = match (section, locations, location_group(section)) {
                 (Section::Favorites, ..) => favorite_rows(settings, case),
                 (Section::Tags, ..) => tag_rows(settings),
+                (Section::SavedSearches, ..) => saved_search_rows(settings),
                 (Section::Cloud, Some(locations), Some(group)) => {
                     let mut rows = location_rows(section, group, locations, net);
                     rows.extend(cloud::pair_rows(settings, sources));
@@ -236,6 +239,7 @@ fn plain_row(section: Section, name: SharedString, path: PathBuf) -> Row {
         file: false,
         sub: false,
         tag: None,
+        saved_search: false,
         place: None,
         cloud: None,
     }
@@ -249,6 +253,15 @@ fn tag_rows(settings: &Settings) -> Vec<Row> {
         Row { tag: Some(d.color), ..plain_row(Section::Tags, d.name.clone().into(), path) }
     };
     defs.iter().map(row).collect()
+}
+
+/// One row per saved search, in their order.
+fn saved_search_rows(settings: &Settings) -> Vec<Row> {
+    let row = |s: &filemar_core::saved_search::SavedSearch| {
+        let path = filemar_core::virtual_folder::search_path(&s.name);
+        Row { saved_search: true, ..plain_row(Section::SavedSearches, s.name.clone().into(), path) }
+    };
+    settings.saved_searches.iter().map(row).collect()
 }
 
 fn folder_row(section: Section, path: PathBuf) -> Row {
@@ -316,6 +329,7 @@ fn location_rows(
             file: false,
             sub: false,
             tag: None,
+            saved_search: false,
             // A remembered drive the monitor found connected shows as connected.
             place: PlaceIcon::of(match l.kind {
                 LocationKind::NetworkDrive { .. } => LocationKind::NetworkDrive { connected },

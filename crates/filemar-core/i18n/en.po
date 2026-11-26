@@ -481,6 +481,9 @@ msgstr "Data views"
 msgid "cmd.del"
 msgstr "Del"
 
+msgid "cmd.delete_saved_search"
+msgstr "Delete saved search"
+
 msgid "cmd.descending"
 msgstr "Descending"
 
@@ -495,6 +498,9 @@ msgstr "Disk usage …"
 
 msgid "cmd.edit"
 msgstr "Edit"
+
+msgid "cmd.edit_saved_search"
+msgstr "Edit saved search …"
 
 msgid "cmd.edit_tags"
 msgstr "Edit tags…"
@@ -672,6 +678,9 @@ msgstr "Move to …"
 
 msgid "cmd.neon_dark"
 msgstr "Neon (dark)"
+
+msgid "cmd.new_saved_search"
+msgstr "New saved search …"
 
 msgid "cmd.new_shell"
 msgstr "New shell"
@@ -1275,6 +1284,9 @@ msgstr "Run as administrator"
 msgid "common.save"
 msgstr "Save"
 
+msgid "common.saved_searches"
+msgstr "Saved searches"
+
 msgid "common.search_file_contents"
 msgstr "Search file contents"
 
@@ -1735,11 +1747,17 @@ msgstr "At least 1 MB"
 msgid "find.clear"
 msgstr "Clear"
 
+msgid "find.edit_search"
+msgstr "Edit search"
+
 msgid "find.files_only"
 msgstr "Files only"
 
 msgid "find.filter_placeholder"
 msgstr "Filter, e.g. *.jpg"
+
+msgid "find.filter_results_placeholder"
+msgstr "Filter results"
 
 msgid "find.folders_only"
 msgstr "Folders only"
@@ -1787,6 +1805,9 @@ msgid "find.results"
 msgid_plural "find.results"
 msgstr[0] "{} result"
 msgstr[1] "{} results"
+
+msgid "find.save_search"
+msgstr "Save search"
 
 msgid "find.search_in"
 msgstr "Search in"
@@ -2709,6 +2730,9 @@ msgstr "move"
 msgid "ops.kind_rename"
 msgstr "rename"
 
+msgid "ops.kind_saved_search"
+msgstr "saved search change"
+
 msgid "ops.kind_tags"
 msgstr "tagging"
 
@@ -2874,6 +2898,9 @@ msgstr "Undo this operation"
 
 msgid "ops.undo_rename"
 msgstr "Undo rename"
+
+msgid "ops.undo_saved_search"
+msgstr "Undo saved search change"
 
 msgid "ops.undo_tags"
 msgstr "Undo tagging"
@@ -4364,6 +4391,108 @@ msgstr "UPPERCASE"
 
 msgid "rename.will_renamed"
 msgstr "{} of {} will be renamed"
+
+msgid "saved_search.and"
+msgstr "and"
+
+msgid "saved_search.any_time"
+msgstr "Any time"
+
+msgid "saved_search.at_least"
+msgstr "at least"
+
+msgid "saved_search.at_most"
+msgstr "at most"
+
+msgid "saved_search.between"
+msgstr "Between"
+
+msgid "saved_search.content"
+msgstr "Containing text"
+
+msgid "saved_search.content_placeholder"
+msgstr "e.g. invoice (optional)"
+
+msgid "saved_search.date_invalid"
+msgstr "Dates are written as 2026-01-31 or 31.01.2026; at least one of them is needed."
+
+msgid "saved_search.days"
+msgstr "days"
+
+msgid "saved_search.default_name"
+msgstr "Search"
+
+msgid "saved_search.deleted"
+msgstr "Saved search “{}” deleted ({} brings it back)."
+
+msgid "saved_search.edit_title"
+msgstr "Edit saved search"
+
+msgid "saved_search.file_types"
+msgstr "File types"
+
+msgid "saved_search.folder"
+msgstr "Folder"
+
+msgid "saved_search.folder_needed"
+msgstr "The folder to search in is missing."
+
+msgid "saved_search.folder_not_found"
+msgstr "This folder does not exist."
+
+msgid "saved_search.gone"
+msgstr "This saved search no longer exists."
+
+msgid "saved_search.kind"
+msgstr "Kind"
+
+msgid "saved_search.kind_any"
+msgstr "Files and folders"
+
+msgid "saved_search.modified"
+msgstr "Date modified"
+
+msgid "saved_search.months"
+msgstr "months"
+
+msgid "saved_search.name_contains"
+msgstr "Name contains"
+
+msgid "saved_search.name_pattern_placeholder"
+msgstr "e.g. report*"
+
+msgid "saved_search.name_taken"
+msgstr "Another saved search has this name already."
+
+msgid "saved_search.new_title"
+msgstr "New saved search"
+
+msgid "saved_search.no_results"
+msgstr "Nothing matches this search at the moment."
+
+msgid "saved_search.older_than"
+msgstr "Older than"
+
+msgid "saved_search.save"
+msgstr "Save search"
+
+msgid "saved_search.size"
+msgstr "Size"
+
+msgid "saved_search.size_invalid"
+msgstr "Sizes are whole numbers."
+
+msgid "saved_search.size_range"
+msgstr "The smallest size is larger than the largest size."
+
+msgid "saved_search.weeks"
+msgstr "weeks"
+
+msgid "saved_search.within"
+msgstr "In the last"
+
+msgid "saved_search.years"
+msgstr "years"
 
 msgid "scape.fsn_hint"
 msgstr "Click: fly there  ·  Click a wire: ride along it  ·  Arrow keys: through the tree  ·  F3: next match  ·  Hold right button + W A S D: walk  ·  Home: overview"

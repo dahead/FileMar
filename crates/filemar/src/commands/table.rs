@@ -260,6 +260,9 @@ pub static COMMANDS: &[Command] = &[
     c(Cmd::Filter, Go, 2, tr_mark!("cmd.filter"), ctrl(Key::F), true),
     c(Cmd::SearchSubfolders, Go, 2, tr_mark!("common.search_subfolders"), ctrl_shift(Key::F), true),
     c(Cmd::SearchContents, Go, 2, tr_mark!("common.search_file_contents"), ctrl_shift(Key::I), true),
+    c(Cmd::NewSavedSearch, Go, 3, tr_mark!("cmd.new_saved_search"), ctrl_alt(Key::F), true),
+    c(Cmd::EditSavedSearch, Go, 3, tr_mark!("cmd.edit_saved_search"), None, true),
+    c(Cmd::DeleteSavedSearch, Go, 3, tr_mark!("cmd.delete_saved_search"), None, true),
     // ---- Tabs
     c(Cmd::CloseTab, Tabs, 0, tr_mark!("common.close_tab"), ctrl(Key::W), true),
     c(Cmd::ReopenClosedTab, Tabs, 0, tr_mark!("common.reopen_closed_tab"), ctrl_shift(Key::T), true),

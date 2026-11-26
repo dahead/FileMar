@@ -42,6 +42,14 @@ impl Root {
                 let _ = weak.update(cx, |root, cx| root.open_settings(crate::prefs::Page::Cloud, window, cx));
             }));
         }
+        if section == Section::SavedSearches {
+            entries.push(MenuEntry::Separator);
+            let weak = weak.clone();
+            let text = crate::commands::Command::get(crate::commands::Cmd::NewSavedSearch).text();
+            entries.push(MenuEntry::item(text, move |window, cx| {
+                let _ = weak.update(cx, |root, cx| root.run_command(crate::commands::Cmd::NewSavedSearch, window, cx));
+            }));
+        }
         // The favorites are a list the user keeps: its settings page manages it.
         if crate::prefs::Page::managing(section).is_some() {
             entries.push(MenuEntry::Separator);

@@ -186,7 +186,13 @@ Each thing to remember is one sentence here, never a Claude memory file and neve
   is one per process saved in the session, opens at the user's choice of 2026-11-23 as a flyout from its command bar
   button with a count (a drop zone slides in while files are dragged) or is pinned below the preview pane in the
   right column (`app/side_column.rs`), and empties after a copy as after a move.
-- Todo: saved searches that open as a virtual tab (`::Search:<name>`, like `::Tag:<name>`) and stay up to date.
+- Saved searches (core `saved_search`, `list/saved_view.rs`, `app/saved_searches.rs`, dialog
+  `dialogs/saved_search.rs`) are a folder plus criteria of their own (name, file types, content, kind, size,
+  date modified, also relative like the last 7 days) checked while walking, open as the virtual tab
+  `::Search:<name>` that searches live again whenever it is shown or refreshed, while the quick filters and the
+  search box only filter the results there; the user chose on 2026-11-26 a navigation pane section, the Go menu and
+  the palette, the folder as the one needed field with the folder's name (`-1`, `-2` …) as the default name, editing
+  through the dialog, undo for deleting and editing, and no saved view look.
 - Todo: the Properties dialog, which already changes the mode bits of one item (Linux, SFTP), also changes them for
   several items (a dash where only some have a bit) and optionally for a folder's whole contents as a job, offers
   read-only and hidden as check boxes through core `file_ops::set_attributes` (undoable), and changes the group and

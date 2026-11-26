@@ -181,6 +181,7 @@ impl Sidebar {
                 file: false,
                 sub: true,
                 tag: None,
+                saved_search: false,
                 place: None,
                 cloud: None,
             };
@@ -199,6 +200,7 @@ impl Sidebar {
                 file: false,
                 sub: true,
                 tag: None,
+                saved_search: false,
                 place: None,
                 cloud: None,
             };

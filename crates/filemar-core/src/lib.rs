@@ -37,6 +37,7 @@ pub mod places;
 pub mod plat;
 pub mod remote;
 pub mod rename;
+pub mod saved_search;
 pub mod scape;
 pub mod search;
 pub mod session;

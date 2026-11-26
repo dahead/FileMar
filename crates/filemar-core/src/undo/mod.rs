@@ -9,6 +9,7 @@ pub use revert::{Reverted, Stores, undo};
 use crate::compare_files::LinkPair;
 use crate::file_ops::attrs::AttrChange;
 use crate::file_ops::{OpKind, OpOutcome};
+use crate::saved_search::SavedSearch;
 use std::ffi::OsString;
 use std::path::PathBuf;
 
@@ -34,6 +35,9 @@ pub enum UndoEntry {
     Linked { pairs: Vec<LinkPair> },
     /// Duplicates restored after their replacement with hard links; undo (that is, redo) links them again.
     Unlinked { pairs: Vec<LinkPair> },
+    /// A saved search added (`before` none), edited or deleted (`after` none) at `index` of the list; undo puts
+    /// `before` back. No file changes: the window applies it to the settings.
+    SavedSearch { before: Option<Box<SavedSearch>>, after: Option<Box<SavedSearch>>, index: usize },
 }
 
 impl UndoEntry {
@@ -58,6 +62,7 @@ impl UndoEntry {
             UndoEntry::Attributes { previous } => previous.is_empty(),
             UndoEntry::Tags { previous } => previous.is_empty(),
             UndoEntry::Linked { pairs } | UndoEntry::Unlinked { pairs } => pairs.is_empty(),
+            UndoEntry::SavedSearch { before, after, .. } => before == after,
         }
     }
 
@@ -72,6 +77,7 @@ impl UndoEntry {
             UndoEntry::Attributes { .. } => crate::i18n::t("ops.undo_attribute_change"),
             UndoEntry::Tags { .. } => crate::i18n::t("ops.undo_tags"),
             UndoEntry::Linked { .. } | UndoEntry::Unlinked { .. } => crate::i18n::t("ops.undo_hard_links"),
+            UndoEntry::SavedSearch { .. } => crate::i18n::t("ops.undo_saved_search"),
         }
     }
 
@@ -88,6 +94,7 @@ impl UndoEntry {
             UndoEntry::Linked { pairs } | UndoEntry::Unlinked { pairs } => {
                 pairs.iter().filter_map(|p| parent(&p.duplicate)).collect()
             }
+            UndoEntry::SavedSearch { .. } => Vec::new(),
         }
     }
 }

@@ -45,10 +45,12 @@ mod pointer;
 pub mod prefetch;
 mod receive;
 mod rename;
+mod saved_view;
 mod scape;
 mod scroll;
 pub mod search;
 mod search_live;
+mod search_worker;
 mod selection;
 mod show;
 mod space;
@@ -226,6 +228,9 @@ pub struct FileList {
     find_timer: Option<Task<()>>,
     /// Search results shown instead of the folder's items.
     search: Option<search::Results>,
+    /// The search box's scope and subfolders button from before a saved search's view, which only filters (they
+    /// come back when the tab leaves the view).
+    saved_scope: Option<(Scope, bool)>,
     focus: FocusHandle,
     /// Called by worker threads; wakes the foreground task that takes their results.
     wake: Wake,
@@ -349,6 +354,7 @@ impl FileList {
             find: FindState::new(settings),
             find_timer: None,
             search: None,
+            saved_scope: None,
             focus: cx.focus_handle(),
             wake,
             _pump: pump,
@@ -380,7 +386,7 @@ impl FileList {
 
     /// The items are being read, or will be when the list is shown (dropped for the memory budget).
     pub fn is_loading(&self) -> bool {
-        self.loader.is_some() || self.unloaded.is_some()
+        self.loader.is_some() || self.unloaded.is_some() || (self.in_saved_search() && self.is_search_running())
     }
 
     /// Follows settings changed elsewhere (menu, other windows): hidden items, folder placement, the folder's look,
@@ -402,6 +408,7 @@ impl FileList {
             self.update_colors(cx);
         }
         self.sync_tag_list(cx);
+        self.sync_saved_search(cx);
     }
 
     /// The list's sort order.
@@ -434,7 +441,7 @@ impl FileList {
         let filter = self.compiled_filter();
         // The landscape keeps subfolders with matches below them (their search beams).
         let deep = if filter.is_some() { self.scape_deep_matches() } else { HashSet::new() };
-        let (listing, show_hidden) = (&self.listing, self.show_hidden);
+        let (listing, show_hidden) = (&self.listing, self.show_hidden || self.saved_shows_hidden());
         let visible = |&i: &u32| show_hidden || !listing.item(i as usize).is_hidden();
         let kept = |i: usize| !deep.is_empty() && listing.item(i).is_dir() && deep.contains(listing.name(i));
         match &filter {

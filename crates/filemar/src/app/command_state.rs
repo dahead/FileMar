@@ -17,6 +17,7 @@ impl Root {
             .or_else(|| self.shelf_command_enabled(cmd, cx))
             .or_else(|| self.list_command_enabled(cmd, cx))
             .or_else(|| self.compare_command_enabled(cmd, cx))
+            .or_else(|| self.saved_search_command_enabled(cmd, cx))
         {
             return on;
         }

@@ -115,12 +115,14 @@ impl Tab {
         !self.terms.shell_tab && filemar_core::virtual_folder::is_jobs(&self.path)
     }
 
-    /// The line icon the tab shows instead of a folder icon (the jobs view, a compare result).
+    /// The line icon the tab shows instead of a folder icon (the jobs view, a saved search, a compare result).
     pub fn glyph(&self) -> Option<crate::ops::look::Icon> {
         if self.terms.shell_tab {
             None
         } else if self.is_jobs() {
             Some(crate::ops::look::Icon::Jobs)
+        } else if filemar_core::virtual_folder::search_name(&self.path).is_some() {
+            Some(crate::ops::look::Icon::Search)
         } else {
             filemar_core::virtual_folder::compare_job(&self.path).map(|_| crate::ops::look::Icon::Compare)
         }
@@ -149,6 +151,9 @@ pub fn folder_title(path: &Path) -> Cow<'_, str> {
     }
     if let Some(tag) = filemar_core::virtual_folder::tag_name(path) {
         return Cow::Borrowed(tag);
+    }
+    if let Some(search) = filemar_core::virtual_folder::search_name(path) {
+        return Cow::Borrowed(search);
     }
     if let Some(id) = filemar_core::virtual_folder::compare_job(path) {
         return Cow::Owned(filemar_core::tf!("compare.tab_title", id));

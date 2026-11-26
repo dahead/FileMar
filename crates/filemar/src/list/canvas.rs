@@ -214,12 +214,14 @@ impl FileList {
     }
 
     pub(super) fn empty_message(&self, painter: &mut Painter, clip: Rect) {
-        if !self.view.is_empty() || self.is_loading() {
+        // A running saved search counts as loading (the tab's spinner) but says "Searching" here.
+        if !self.view.is_empty() || (self.is_loading() && !self.is_search_running()) {
             return;
         }
         let text = match &self.error {
             Some(e) => e.as_str(),
             None if self.is_search_running() => t("list.searching"),
+            None if self.shown_saved_search().is_some() && !self.is_filtered() => t("saved_search.no_results"),
             None if self.search.is_some() => t("list.no_results_try_shorter"),
             None if self.is_filtered() => t("list.no_items_match_filter"),
             None if self.in_compare_view() => t("compare.no_duplicates_left"),

@@ -8,6 +8,7 @@ use super::{SearchOptions, walk};
 use crate::control::Control;
 use crate::dir_reader::DirReader;
 use crate::listing::{ATTR_DIRECTORY, ATTR_OFFLINE, ATTR_RECALL_ON_DATA_ACCESS, ItemMeta};
+use std::ffi::OsStr;
 use std::fs::File;
 use std::io::{self, BufRead, BufReader};
 use std::path::{Path, PathBuf};
@@ -107,6 +108,20 @@ pub fn content_search(
     control: &Control,
     on_hit: &(dyn Fn(ContentHit) + Sync),
 ) -> usize {
+    content_search_where(root, term, reader, options, control, &mut |_, _, _| true, on_hit)
+}
+
+/// [`content_search`] of only the files `accept` takes (folder, name, metadata; called on the walking thread for
+/// every entry, folders included, so it can also report progress).
+pub fn content_search_where(
+    root: &Path,
+    term: &str,
+    reader: &dyn DirReader,
+    options: &SearchOptions,
+    control: &Control,
+    accept: &mut dyn FnMut(&Path, &OsStr, &ItemMeta) -> bool,
+    on_hit: &(dyn Fn(ContentHit) + Sync),
+) -> usize {
     let term = term.trim().to_lowercase();
     if term.is_empty() {
         return 0;
@@ -134,7 +149,9 @@ pub fn content_search(
             });
         }
         walk(root, reader, options, control, &mut |dir, name, meta| {
-            let candidate = meta.attrs & (ATTR_DIRECTORY | ATTR_OFFLINE | ATTR_RECALL_ON_DATA_ACCESS) == 0
+            let accepted = accept(dir, name, meta);
+            let candidate = accepted
+                && meta.attrs & (ATTR_DIRECTORY | ATTR_OFFLINE | ATTR_RECALL_ON_DATA_ACCESS) == 0
                 && meta.size > 0
                 && meta.size <= MAX_FILE_SIZE
                 && !has_skipped_extension(name.to_string_lossy().as_ref());

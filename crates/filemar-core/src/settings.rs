@@ -274,6 +274,8 @@ pub struct Settings {
     pub search_recursive: bool,
     /// A search shows its results in a new tab instead of the current one.
     pub search_new_tab: bool,
+    /// The saved searches in the navigation pane's order (`saved_search`).
+    pub saved_searches: Vec<crate::saved_search::SavedSearch>,
     /// How "Compare the two lists" tells files apart.
     pub compare: crate::compare::CompareOptions,
     /// While comparing, opening a subfolder (or the parent) in one list does the same in the other.
@@ -387,6 +389,7 @@ impl Default for Settings {
             tags: None,
             search_recursive: true,
             search_new_tab: false,
+            saved_searches: Vec::new(),
             compare: Default::default(),
             compare_navigate_together: true,
             show_preview: false,

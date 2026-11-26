@@ -222,6 +222,11 @@ pub enum Cmd {
     Filter,
     SearchSubfolders,
     SearchContents,
+    /// A new saved search, filled in from the shown folder and its search.
+    NewSavedSearch,
+    /// The saved search the tab shows: edit it, delete it.
+    EditSavedSearch,
+    DeleteSavedSearch,
     // Tabs
     CloseTab,
     ReopenClosedTab,

@@ -59,6 +59,10 @@ impl FileList {
     }
 
     pub fn set_find_scope(&mut self, scope: Scope, cx: &mut Context<Self>) {
+        // A saved search's view only filters its results.
+        if self.in_saved_search() && scope != Scope::Folder {
+            return;
+        }
         self.find.scope = scope;
         match scope {
             Scope::Folder => self.find.recursive = false,

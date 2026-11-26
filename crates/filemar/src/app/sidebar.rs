@@ -210,6 +210,9 @@ impl Root {
                         .when_some(row.tag, |d, c| d.bg(crate::tabs::menu::rgb(c))),
                 )
                 .into_any_element(),
+            _ if row.saved_search => {
+                crate::ops::look::Icon::Search.element(icon_size, p.text_secondary).into_any_element()
+            }
             Some(icon) => gpui::img(icon.image).size(px(icon_size)).opacity(opacity).into_any_element(),
             None if row.file => div().size(px(icon_size)).into_any_element(),
             None if let Some(place) = place => {

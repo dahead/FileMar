@@ -1,6 +1,7 @@
 //! Entries of the menus that are not in the command table because they are found at runtime: the detected shells
-//! (Shell menu, command bar's shell drop-down: "New shell ▸", "New shell tab ▸", "Default shell ▸") and the custom
-//! commands at the end of the Tools menu (left out where they do not apply to the selection).
+//! (Shell menu, command bar's shell drop-down: "New shell ▸", "New shell tab ▸", "Default shell ▸"), the saved
+//! searches at the end of the Go menu and the custom commands at the end of the Tools menu (left out where they do
+//! not apply to the selection).
 
 use super::Root;
 use crate::commands::{Cmd, Command, Menu};
@@ -15,6 +16,7 @@ impl Root {
         match menu {
             Menu::Shell => self.default_shell_menu(cx),
             Menu::Tools => self.custom_entries(cx),
+            Menu::Go => self.saved_search_menu(cx),
             _ => Vec::new(),
         }
     }
