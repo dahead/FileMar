@@ -5,10 +5,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 filemar is a fast, lightweight file manager for **Windows and Linux** in Rust (edition 2024, toolchain pinned in
 `rust-toolchain.toml`). The UI is **GPUI**, Zed's UI framework, as **maynard**: filemar's fork with Zed's full
 history in its own repository (`ssh://git@codeberg.org/dahead/maynard.git`, pushed to `origin` (Codeberg) and
-`forgejo` (local backup) after each commit), whose crates `scripts/sync-maynard.sh [--maynard <dir>] [--rev <commit>]` copies
-unchanged from a maynard commit into `3rdparty/GPUI/maynard/` (its own small workspace, excluded from filemar's,
-used through path dependencies). GPUI changes are made and committed in maynard, then copied, never edited in the
-copy. Every feature works on both systems.
+`forgejo` (local backup) after each commit), whose crates `scripts/sync-maynard.sh [--maynard <dir>]
+[--rev <commit>]` copies unchanged from a maynard commit into `3rdparty/GPUI/maynard/` (its own small workspace,
+excluded from filemar's, used through path dependencies). GPUI changes are made and committed in maynard, then
+copied, never edited in the copy. Every feature works on both systems.
 
 ## Git
 
@@ -16,7 +16,7 @@ copy. Every feature works on both systems.
   system pulls the other's changes from there.
 - Repo-local commit identity `user.email = dahead@mailbox.org`, unsigned (`commit.gpgsign=false`, repo-local).
 - Commit every code change and push to both `origin` and `forgejo` (a local backup on the user's Forgejo, where
-  maynard lives too) right after each commit;
+  maynard lives too) right after each commit.
 - Line endings are LF (`.gitattributes`), so the scripts work on Linux.
 
 ## Commands
@@ -36,6 +36,8 @@ cargo clippy --lib --target x86_64-unknown-linux-gnu -p filemar-platform   # Lin
 cargo clippy --target x86_64-pc-windows-msvc -p filemar-platform           # Windows code, from Linux
 ```
 
+- There are no tests or benchmarks: they, the self-test and the scripts' test steps were removed on purpose.
+  Check a change with `cargo clippy --workspace --all-targets` and a build.
 - The first build compiles GPUI (minutes, several GB in `target/`). `filemar` (GPUI's build script needs the
   Windows SDK) and `filemar-remote` (`ring` needs the Windows C toolchain) cannot be checked for Windows from Linux.
   Feature `mimalloc` (default) needs a C compiler; turn it off for cross checks.
@@ -96,7 +98,7 @@ Crates under `crates/`:
     every frame, so the bars are cached views (`app/parts.rs`) rebuilt only when `Root` is notified or the window
     refreshes; anything a bar shows about a list must be part of `FileList::chrome_stamp`.
   - `commands/` – the command registry (`Cmd` + table). Menus, shortcuts, palette and tooltips read from it; every
-    UI function is a command there. Read shortcuts through `keymap.rs` (user overrides), never
+    UI function is a command there. Read shortcuts through `commands/keymap.rs` (user overrides), never
     `Command::default_shortcut`. Settings store shortcuts in GPUI notation (`"ctrl-shift-t"`).
   - `list/` – `FileList`, one entity per tab painted on one canvas (loader, navigation + folder cache, selection,
     `layout.rs` geometry, rename, drag, `look.rs` the tab's look and saved folder views via core `folder_view`,
@@ -107,6 +109,10 @@ Crates under `crates/`:
     shells (emulator in core, PTY/ConPTY via `Platform::spawn_shell`); `icons/` icon/thumbnail cache on workers;
     `widgets/` shared controls (`TextInput`, buttons, `menu::PopupMenu`, `Tooltip`, `focus::Control`); `theme/`
     palettes and `theme::metrics` (all sizes and durations); `anim.rs` the interruptible ease-out animation.
+  - `nav/` the navigation bar (address breadcrumbs, folder picker, typed paths); `sidebar/` the navigation pane;
+    `find/` search box, filter field and quick filter chips; `prefs/` the settings window (instant-apply pages);
+    `dialogs/` modal dialogs; `preview/` preview pane and quick look; `shelf/` the session-wide shelf; `sync/`
+    rsync pairs; `update/` self-update.
   - Virtual tabs use `::` paths: `::Jobs`, `::Compare:<id>`, `::Tag:<name>`.
 - Windows resources (icon, version info) are embedded by `crates/filemar/build.rs` from `assets/windows/`; the
   Linux `.desktop` file and icon are in `assets/linux/`.
@@ -141,8 +147,8 @@ crate has its own). After adding ids: `cargo run -p filemar-i18n -- update`, the
 - The name is **filemar** everywhere (crates `filemar-*`, binary, config folder).
 - Platform-specific code only in `crates/filemar-platform/src/{windows,linux}/` behind `Platform`.
 - **Performance first.** Targets (100k files, release build): first rows < 10 ms, cached folder or tab switch
-  < 1 ms, sort < 15 ms, filter per keystroke < 5 ms, frames < 4 ms, watcher batch of 1,000 changes < 5 ms, start to usable window < 150 ms. No I/O on
-  the UI thread, no per-item heap allocation in hot paths, sort/filter on index vectors, few passes over the data,
-  batch and cache disk access.
+  < 1 ms, sort < 15 ms, filter per keystroke < 5 ms, frames < 4 ms, watcher batch of 1,000 changes < 5 ms, start
+  to usable window < 150 ms. No I/O on the UI thread, no per-item heap allocation in hot paths, sort/filter on
+  index vectors, few passes over the data, batch and cache disk access.
 - UI/UX work follows the project skill `filemar-ui` (Explorer-like look, Chrome/Firefox-style tabs, functional
   animation only, Fluent 2 dialogs); the SessionStart hook loads it.
