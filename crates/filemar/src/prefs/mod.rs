@@ -21,6 +21,7 @@ mod icons;
 mod pages;
 mod plat;
 pub(crate) mod rows;
+pub mod saved_searches;
 mod sections;
 pub mod shortcuts;
 pub mod tags;
@@ -48,6 +49,8 @@ pub enum Page {
     Files,
     /// The default view, icon size, scrolling, sorting, the details view's columns, the date format.
     View,
+    /// The settings of the special views (first-person view, platformer).
+    SpecialViews,
     /// The navigation pane's sections, the favorites and the tag list ("Manage …" in a section's header menu and
     /// "Edit tags…" open it at their section).
     Navigation,
@@ -69,11 +72,12 @@ pub enum Page {
 }
 
 impl Page {
-    const ALL: [Page; 14] = [
+    const ALL: [Page; 15] = [
         Page::General,
         Page::Appearance,
         Page::Files,
         Page::View,
+        Page::SpecialViews,
         Page::Navigation,
         Page::Cloud,
         Page::Windows,
@@ -92,6 +96,7 @@ impl Page {
             Page::Appearance => tr_mark!("prefs.appearance"),
             Page::Files => tr_mark!("prefs.files_folders"),
             Page::View => tr_mark!("common.view"),
+            Page::SpecialViews => tr_mark!("prefs.special_views"),
             Page::Navigation => tr_mark!("common.navigation_pane"),
             Page::Cloud => tr_mark!("prefs.cloud"),
             Page::Shell => tr_mark!("common.shell"),
@@ -111,7 +116,8 @@ impl Page {
         match section {
             S::Favorites => Some((Page::Navigation, FAVORITES_SECTION)),
             S::Tags => Some((Page::Navigation, TAGS_SECTION)),
-            S::QuickAccess | S::Cloud | S::Drives | S::Network | S::SavedSearches => None,
+            S::SavedSearches => Some((Page::Navigation, SAVED_SEARCHES_SECTION)),
+            S::QuickAccess | S::Cloud | S::Drives | S::Network => None,
         }
     }
 }
@@ -119,6 +125,7 @@ impl Page {
 /// Message ids of the headings of the favorites and the tag list (the settings open scrolled to them).
 pub const FAVORITES_SECTION: &str = tr_mark!("common.favorites");
 pub const TAGS_SECTION: &str = tr_mark!("common.tags");
+pub const SAVED_SEARCHES_SECTION: &str = tr_mark!("common.saved_searches");
 
 pub enum SettingsEvent {
     Close,
@@ -151,6 +158,10 @@ pub struct SettingsDialog {
     custom_shells: custom_shells::CustomShellsPage,
     backup: backup::Backup,
     favorites: favorites::FavoritesPage,
+    /// Opens the saved searches' dialog (set by the window).
+    saved_search_host: Option<Rc<dyn saved_searches::SavedSearchHost>>,
+    /// The saved search last removed on the Navigation pane page ("Undo").
+    saved_removed: Option<saved_searches::Removed>,
     tags: tags::TagsPage,
     /// Renames and deletes tags in the files (set by the window).
     tag_host: Option<Rc<dyn tags::TagHost>>,
@@ -236,6 +247,8 @@ impl SettingsDialog {
             custom_shells: Default::default(),
             backup: Default::default(),
             favorites: Default::default(),
+            saved_search_host: None,
+            saved_removed: None,
             tags: Default::default(),
             tag_host: None,
             sync_host: None,
@@ -273,6 +286,11 @@ impl SettingsDialog {
     /// What renames and deletes tags in the files of this window.
     pub fn set_tag_host(&mut self, host: Rc<dyn tags::TagHost>) {
         self.tag_host = Some(host);
+    }
+
+    /// What opens the saved search dialog of this window.
+    pub fn set_saved_search_host(&mut self, host: Rc<dyn saved_searches::SavedSearchHost>) {
+        self.saved_search_host = Some(host);
     }
 
     /// What opens the rsync pair dialogs of this window.

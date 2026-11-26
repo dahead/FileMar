@@ -53,6 +53,7 @@ mod shelf;
 mod shelf_fly;
 mod side_column;
 mod side_drag;
+mod side_empty;
 mod side_marks;
 mod side_rename;
 mod side_row_menu;

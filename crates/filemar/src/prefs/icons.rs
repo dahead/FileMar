@@ -32,6 +32,12 @@ fn paint(p: &mut Pen, page: Page) {
             p.line((-7.0, -1.0), (7.0, -1.0));
         }
         Page::View => glyphs::paint(p, Glyph::View, false),
+        Page::SpecialViews => {
+            // A cube: the front square and the back square's visible edges.
+            p.rect(-1.5, 1.5, 10.0, 10.0);
+            p.polyline(&[(-6.5, -3.5), (-3.5, -6.5), (6.5, -6.5), (6.5, 3.5), (3.5, 6.5)]);
+            p.line((3.5, -3.5), (6.5, -6.5));
+        }
         Page::Navigation => glyphs::paint(p, Glyph::NavPane, false),
         Page::Cloud => {
             // A cloud: a flat base and two bumps.

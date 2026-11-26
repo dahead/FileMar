@@ -103,6 +103,8 @@ pub struct Row {
 pub enum Entry {
     Header(Section),
     Row(Row),
+    /// The line of a list the user fills (favorites, tags, saved searches) while it is empty.
+    Empty(Section),
 }
 
 /// See [`Sidebar::built`].
@@ -178,6 +180,10 @@ impl Sidebar {
 
     fn push_section(&mut self, section: Section, rows: Vec<Row>) {
         if rows.is_empty() {
+            // The lists the user fills stay in the pane while empty, with a line that says how to fill them.
+            if matches!(section, Section::Favorites | Section::Tags | Section::SavedSearches) {
+                self.entries.extend([Entry::Header(section), Entry::Empty(section)]);
+            }
             return;
         }
         self.entries.push(Entry::Header(section));
@@ -188,7 +194,7 @@ impl Sidebar {
         self.entries.extend(all.into_iter().map(Entry::Row));
     }
 
-    /// Whether `section` is in the pane (shown and not empty).
+    /// Whether `section` is in the pane (shown, and not empty unless it is a list the user fills).
     pub fn has_section(&self, section: Section) -> bool {
         self.entries.iter().any(|e| matches!(e, Entry::Header(s) if *s == section))
     }

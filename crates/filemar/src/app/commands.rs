@@ -12,7 +12,17 @@ use gpui::{BorrowAppContext as _, Context, Window, point, px};
 
 impl Root {
     pub fn run_command(&mut self, cmd: Cmd, window: &mut Window, cx: &mut Context<Self>) {
-        if self.chrome.overlay.is_some() || !self.command_enabled(cmd, cx) {
+        if self.chrome.overlay.is_some() {
+            return;
+        }
+        // Zoom acts on the pane with the keyboard: the navigation pane zooms whatever the list could do.
+        if let Cmd::Zoom(larger) = cmd
+            && self.chrome.sidebar_focus.is_focused(window)
+        {
+            self.zoom_sidebar(larger, cx);
+            return;
+        }
+        if !self.command_enabled(cmd, cx) {
             return;
         }
         if let Some(tab_cmd) = self.tab_command(cmd) {
@@ -26,8 +36,6 @@ impl Root {
         }
         let list = self.active_list();
         match cmd {
-            // Zoom acts on the pane with the keyboard: the navigation pane, or the list.
-            Cmd::Zoom(larger) if self.chrome.sidebar_focus.is_focused(window) => self.zoom_sidebar(larger, cx),
             Cmd::Back => self.history_jump(true, 1, cx),
             Cmd::Forward => self.history_jump(false, 1, cx),
             Cmd::ParentFolder => self.go_up(cx),
@@ -99,10 +107,6 @@ impl Root {
                     list.update(cx, |l, cx| l.set_group_by(by, cx));
                 }
             }
-            Cmd::Theme(theme) => cx.update_global::<Shared, _>(|s, _| {
-                s.settings.theme = theme;
-                s.save_settings();
-            }),
             Cmd::ToggleTag(n) => self.toggle_tag_at(n, cx),
             Cmd::NewTag => self.open_tag_edit(None, window, cx),
             Cmd::EditTags => self.open_settings_at(Page::Navigation, Some(crate::prefs::TAGS_SECTION), window, cx),
@@ -118,7 +122,6 @@ impl Root {
             | Cmd::Redo
             | Cmd::Delete
             | Cmd::DeletePermanently
-            | Cmd::ShowFileOperations
             | Cmd::Cut
             | Cmd::Copy
             | Cmd::Paste

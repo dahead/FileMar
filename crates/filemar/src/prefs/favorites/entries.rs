@@ -1,5 +1,6 @@
-//! The rows of the favorites list: a check box whether the navigation pane shows the
-//! entry, its name and path, up / down and remove. Where the list can be reordered the rows are also dragged to
+//! The rows of a list of the navigation pane (favorites, saved searches): a check box whether the pane shows the
+//! entry (where entries can be hidden), its name and path, edit (where entries have more to them), up / down and
+//! remove. Where the list can be reordered the rows are also dragged to
 //! their new place: an accent line above the row under the pointer shows where the entry lands. What a change
 //! does to the list is the caller's [`Apply`].
 
@@ -11,8 +12,8 @@ use crate::widgets::drag::DragLabel;
 use crate::widgets::{Tooltip, checkbox};
 use filemar_core::i18n::t;
 use gpui::{
-    AppContext as _, ClickEvent, Context, CursorStyle, InteractiveElement as _, ParentElement as _, SharedString,
-    StatefulInteractiveElement as _, Styled as _, div, prelude::FluentBuilder as _, px,
+    AppContext as _, ClickEvent, Context, CursorStyle, InteractiveElement as _, IntoElement as _, ParentElement as _,
+    SharedString, StatefulInteractiveElement as _, Styled as _, Window, div, prelude::FluentBuilder as _, px,
 };
 use std::rc::Rc;
 
@@ -30,12 +31,14 @@ pub enum Op {
     /// Move the entry from the first index to the second.
     Move(usize, usize),
     Remove(usize),
+    /// Open the entry's editor.
+    Edit(usize),
     /// Show the entry in the navigation pane (true) or leave it out.
     Show(usize, bool),
 }
 
 /// Carries out an [`Op`] on the list.
-pub type Apply = Rc<dyn Fn(Op, &mut SettingsDialog, &mut Context<SettingsDialog>)>;
+pub type Apply = Rc<dyn Fn(Op, &mut SettingsDialog, &mut Window, &mut Context<SettingsDialog>)>;
 
 /// How a list is shown.
 pub struct ListSpec<'a> {
@@ -46,6 +49,10 @@ pub struct ListSpec<'a> {
     pub reorder: bool,
     /// Tooltip of the remove button.
     pub remove_tip: &'static str,
+    /// A check box per entry whether the navigation pane shows it.
+    pub hideable: bool,
+    /// An Edit button per entry.
+    pub editable: bool,
 }
 
 /// What a dragged entry carries.
@@ -65,14 +72,22 @@ pub fn rows(r: &mut Rows, spec: ListSpec, apply: Apply, cx: &mut Context<Setting
         }
         let act = |op: Op| {
             let apply = apply.clone();
-            cx.listener(move |this, _: &ClickEvent, _, cx| apply(op, this, cx))
+            cx.listener(move |this, _: &ClickEvent, window, cx| apply(op, this, window, cx))
         };
-        let shown = !entry.hidden;
-        let check = checkbox((id, i), shown, entry.name.clone(), p)
-            .tooltip(Tooltip::text(t("prefs.show_navigation_pane")))
-            .on_click(act(Op::Show(i, !shown)));
-        let text = div().flex().flex_col().flex_1().min_w_0().child(check).child(
-            help_text(entry.path.clone(), p).pl(px(m::SETTINGS_HELP_INDENT)).whitespace_nowrap().text_ellipsis_middle(),
+        let title = if spec.hideable {
+            let shown = !entry.hidden;
+            checkbox((id, i), shown, entry.name.clone(), p)
+                .tooltip(Tooltip::text(t("prefs.show_navigation_pane")))
+                .on_click(act(Op::Show(i, !shown)))
+                .into_any_element()
+        } else {
+            div().truncate().child(entry.name.clone()).into_any_element()
+        };
+        let text = div().flex().flex_col().flex_1().min_w_0().child(title).child(
+            help_text(entry.path.clone(), p)
+                .pl(px(if spec.hideable { m::SETTINGS_HELP_INDENT } else { 0.0 }))
+                .whitespace_nowrap()
+                .text_ellipsis_middle(),
         );
         let (can_up, can_down) = (spec.reorder && i > 0, spec.reorder && i + 1 < count);
         let up = small_button((SharedString::from(format!("{id}-up")), i), "↑", can_up, p)
@@ -98,6 +113,10 @@ pub fn rows(r: &mut Rows, spec: ListSpec, apply: Apply, cx: &mut Context<Setting
                 )
             })
             .child(text);
+        if spec.editable {
+            let edit = small_button((SharedString::from(format!("{id}-edit")), i), t("cloud.edit"), true, p);
+            row = row.child(edit.on_click(act(Op::Edit(i))));
+        }
         if spec.reorder {
             row = row.child(up).child(down);
         }
@@ -111,9 +130,9 @@ pub fn rows(r: &mut Rows, spec: ListSpec, apply: Apply, cx: &mut Context<Setting
             .drag_over::<EntryDrag>(move |style, drag, _, _| {
                 if drag.list == id && drag.index != i { style.border_color(p.accent) } else { style }
             })
-            .on_drop::<EntryDrag>(cx.listener(move |this, drag: &EntryDrag, _, cx| {
+            .on_drop::<EntryDrag>(cx.listener(move |this, drag: &EntryDrag, window, cx| {
                 if drag.list == id && drag.index != i {
-                    apply(Op::Move(drag.index, i), this, cx);
+                    apply(Op::Move(drag.index, i), this, window, cx);
                 }
             }))
         } else {

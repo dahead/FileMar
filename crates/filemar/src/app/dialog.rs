@@ -199,10 +199,12 @@ impl Root {
         let renderer = renderer_name(window);
         let tag_host = super::tagging::window_tags(cx.weak_entity());
         let sync_host = super::sync::window_sync(cx.weak_entity());
+        let saved_search_host = super::saved_searches::window_saved_searches(cx.weak_entity());
         let dialog = cx.new(|cx| {
             let mut d = SettingsDialog::new(page, renderer, groups, updates, window, cx);
             d.set_tag_host(tag_host);
             d.set_sync_host(sync_host);
+            d.set_saved_search_host(saved_search_host);
             if let Some(section) = section {
                 d.scroll_to_section(section);
             }

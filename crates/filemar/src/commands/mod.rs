@@ -11,7 +11,7 @@ mod table;
 pub use table::{ALIASES, COMMANDS};
 
 use filemar_core::listing::sort::{FolderPlacement, SortKey};
-use filemar_core::settings::{Theme, ViewMode};
+use filemar_core::settings::ViewMode;
 use filemar_core::tr_mark;
 use key::{Key, KeyboardShortcut, Modifiers};
 
@@ -79,7 +79,6 @@ pub enum Cmd {
     /// The selected items of the trash go back where they were.
     RestoreFromTrash,
     EmptyTrash,
-    ShowFileOperations,
     /// The jobs view: every file operation in a tab.
     ShowJobs,
     SelectAll,
@@ -181,7 +180,6 @@ pub enum Cmd {
     StatusBar,
     CommandBar,
     AlwaysShowMenuBar,
-    Theme(Theme),
     FullScreen,
     /// Shift+F11: window → full screen with the tab bar → full screen with the current tab only.
     FullScreenCycle,
@@ -307,6 +305,9 @@ pub fn set_platform(platform: &dyn filemar_platform::Platform) {
     }
     if !caps.connect_server {
         unavailable.push(Cmd::ConnectToServer);
+    }
+    if !caps.native_menu {
+        unavailable.push(Cmd::ShowMoreOptions);
     }
     let _ = UNAVAILABLE.set(unavailable);
 }

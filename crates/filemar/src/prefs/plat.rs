@@ -1,5 +1,5 @@
-//! The platformer view's section of the View page: pixel size, label contrast, the cleanup mode and the key of
-//! every action.
+//! The platformer view's settings: its section of the Special views page (pixel size, label contrast, the cleanup
+//! mode) and its keys on the Keyboard shortcuts page.
 
 use super::SettingsDialog;
 use super::rows::Rows;
@@ -44,6 +44,11 @@ pub fn view(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
     r.choice(t("plat.pixels"), t("plat.pixels_help"), p.pixels, &pixels, |s, v| s.plat.pixels = v, cx);
     r.toggle(t("plat.high_contrast"), t("plat.high_contrast_help"), p.high_contrast, |s, v| s.plat.high_contrast = v);
     r.toggle(Command::get(Cmd::PlatCleanup).text(), t("plat.cleanup_help"), p.cleanup, |s, v| s.plat.cleanup = v);
+}
+
+/// The key of every action (Keyboard shortcuts page).
+pub fn keys(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
+    let p = &s.plat;
     r.section(t("plat.keys"));
     r.help(t("plat.keys_help"));
     let keys: Vec<(&'static str, &'static str)> = KEYS.iter().map(|&k| (k, k)).collect();

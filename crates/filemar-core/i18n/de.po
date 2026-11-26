@@ -469,12 +469,6 @@ msgstr "Eigene Befehle …"
 msgid "cmd.cut"
 msgstr "Ausschneiden"
 
-msgid "cmd.cyberpunk_dark"
-msgstr "Cyberpunk (dunkel)"
-
-msgid "cmd.dark"
-msgstr "Dunkel"
-
 msgid "cmd.data_views"
 msgstr "Datenansichten"
 
@@ -503,7 +497,7 @@ msgid "cmd.edit_saved_search"
 msgstr "Gespeicherte Suche bearbeiten …"
 
 msgid "cmd.edit_tags"
-msgstr "Tags bearbeiten…"
+msgstr "Tags bearbeiten …"
 
 msgid "cmd.empty_recycle_bin"
 msgstr "Papierkorb leeren"
@@ -590,16 +584,13 @@ msgid "cmd.full_screen"
 msgstr "Vollbild"
 
 msgid "cmd.full_screen_current_tab"
-msgstr "Vollbild nur mit dem aktuellen Tab"
+msgstr "Vollbild ohne Tableiste"
 
 msgid "cmd.go"
 msgstr "Gehe zu"
 
 msgid "cmd.go_tab"
 msgstr "Gehe zu Tab"
-
-msgid "cmd.graphite_dark"
-msgstr "Graphit (dunkel)"
 
 msgid "cmd.help"
 msgstr "Hilfe"
@@ -649,9 +640,6 @@ msgstr "Letzter Tab"
 msgid "cmd.library"
 msgstr "Bibliothek"
 
-msgid "cmd.light"
-msgstr "Hell"
-
 msgid "cmd.list"
 msgstr "Liste"
 
@@ -664,20 +652,11 @@ msgstr "Liniennetz"
 msgid "cmd.metro_vertical"
 msgstr "Liniennetz senkrecht"
 
-msgid "cmd.miami_dark"
-msgstr "Miami (dunkel)"
-
-msgid "cmd.midnight_dark"
-msgstr "Mitternacht (dunkel)"
-
 msgid "cmd.move_other_half"
 msgstr "In die andere Hälfte verschieben"
 
 msgid "cmd.move_to"
 msgstr "Verschieben nach …"
-
-msgid "cmd.neon_dark"
-msgstr "Neon (dunkel)"
 
 msgid "cmd.new_saved_search"
 msgstr "Neue gespeicherte Suche …"
@@ -692,7 +671,7 @@ msgid "cmd.new_sync_pair"
 msgstr "Neues Sync-Paar …"
 
 msgid "cmd.new_tag"
-msgstr "Neuer Tag…"
+msgstr "Neuer Tag …"
 
 msgid "cmd.new_text_document"
 msgstr "Neues Textdokument"
@@ -826,12 +805,6 @@ msgstr "Durch Hardlinks ersetzen"
 msgid "cmd.restart_filemar_administrator"
 msgstr "filemar als Administrator neu starten"
 
-msgid "cmd.sage_light"
-msgstr "Salbei (hell)"
-
-msgid "cmd.sand_light"
-msgstr "Sand (hell)"
-
 msgid "cmd.save_folder_view"
 msgstr "Ansicht für diesen Ordner speichern"
 
@@ -865,9 +838,6 @@ msgstr "Shells unter der Liste"
 msgid "cmd.shift"
 msgstr "Umschalt"
 
-msgid "cmd.show_file_operations"
-msgstr "Dateivorgänge anzeigen …"
-
 msgid "cmd.show_jobs"
 msgstr "Alle Dateivorgänge"
 
@@ -885,9 +855,6 @@ msgstr "Miniaturansichten anzeigen"
 
 msgid "cmd.size_all_columns_to_fit"
 msgstr "Größe aller Spalten anpassen"
-
-msgid "cmd.slate_dark"
-msgstr "Schiefer (dunkel)"
 
 msgid "cmd.space"
 msgstr "Leertaste"
@@ -972,9 +939,6 @@ msgstr "Extras"
 
 msgid "cmd.treemap"
 msgstr "Kacheldiagramm"
-
-msgid "cmd.use_system_setting"
-msgstr "Systemeinstellung verwenden"
 
 msgid "cmd.zoom_in"
 msgstr "Vergrößern"
@@ -1770,6 +1734,9 @@ msgstr "Art"
 
 msgid "find.kind_value"
 msgstr "Art: {}"
+
+msgid "find.manage_saved_searches"
+msgstr "Gespeicherte Suchen verwalten …"
 
 msgid "find.modified_month"
 msgstr "Geändert: diesen Monat"
@@ -3768,6 +3735,9 @@ msgstr "Keine Pfade gefunden."
 msgid "prefs.no_program_yet"
 msgstr "Noch kein Programm"
 
+msgid "prefs.no_saved_searches"
+msgstr "Keine gespeicherten Suchen."
+
 msgid "prefs.no_settings_match"
 msgstr "Keine Einstellung passt zu „{}“."
 
@@ -3873,6 +3843,9 @@ msgstr "veröffentlicht am {}"
 msgid "prefs.remove"
 msgstr "Entfernen"
 
+msgid "prefs.remove_saved_search"
+msgstr "Gespeicherte Suche entfernen"
+
 msgid "prefs.remove_shortcut"
 msgstr "Tastenkombination entfernen"
 
@@ -3945,6 +3918,9 @@ msgstr "Automatisch gefunden"
 msgid "prefs.saved"
 msgstr "Gespeichert unter {}"
 
+msgid "prefs.saved_searches_help"
+msgstr "Eine Suche bleibt mit „Neue gespeicherte Suche …“ oder mit „Suche speichern“ neben einer laufenden Suche erhalten. Eine gespeicherte Suche öffnet sich im Navigationsbereich und sucht bei jedem Anzeigen neu."
+
 msgid "prefs.scroll_speed"
 msgstr "Scrollgeschwindigkeit"
 
@@ -4007,6 +3983,9 @@ msgstr "Sortierrichtung"
 
 msgid "prefs.sorting"
 msgstr "Sortierung"
+
+msgid "prefs.special_views"
+msgstr "Sonderansichten"
 
 msgid "prefs.start_filemar_when_sign"
 msgstr "filemar bei der Anmeldung starten"
@@ -4680,6 +4659,9 @@ msgstr "… {} weitere"
 msgid "sidebar.network"
 msgstr "Netzwerk"
 
+msgid "sidebar.no_favorites"
+msgstr "Noch keine Favoriten"
+
 msgid "sidebar.not_reachable"
 msgstr "Nicht erreichbar"
 
@@ -4855,6 +4837,39 @@ msgstr "Neue Shell (Rechtsklick: auswählen)"
 
 msgid "terminal.no_shell_found"
 msgstr "Keine Shell gefunden."
+
+msgid "theme.cyberpunk_dark"
+msgstr "Cyberpunk (dunkel)"
+
+msgid "theme.dark"
+msgstr "Dunkel"
+
+msgid "theme.graphite_dark"
+msgstr "Graphit (dunkel)"
+
+msgid "theme.light"
+msgstr "Hell"
+
+msgid "theme.miami_dark"
+msgstr "Miami (dunkel)"
+
+msgid "theme.midnight_dark"
+msgstr "Mitternacht (dunkel)"
+
+msgid "theme.neon_dark"
+msgstr "Neon (dunkel)"
+
+msgid "theme.sage_light"
+msgstr "Salbei (hell)"
+
+msgid "theme.sand_light"
+msgstr "Sand (hell)"
+
+msgid "theme.slate_dark"
+msgstr "Schiefer (dunkel)"
+
+msgid "theme.use_system_setting"
+msgstr "Systemeinstellung verwenden"
 
 msgid "timeline.cut_hidden"
 msgid_plural "timeline.cut_hidden"

@@ -78,7 +78,11 @@ impl Root {
                     visible += 1;
                     child += 1;
                 }
-                Entry::Row(_) => {}
+                Entry::Empty(section) if !self.chrome.sidebar.collapsed.contains(section) => {
+                    list = list.child(self.empty_section_row(*section, index, zoom, p, cx));
+                    child += 1;
+                }
+                Entry::Row(_) | Entry::Empty(_) => {}
             }
         }
         if std::mem::take(&mut self.chrome.sidebar_reveal)

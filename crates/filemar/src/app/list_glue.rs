@@ -215,7 +215,12 @@ impl Root {
             Cmd::OpenWith => l.selected_count() <= 1 && !ro,
             // Gray while every column already has its auto width.
             Cmd::SizeColumnsToFit => l.mode() == filemar_core::settings::ViewMode::Details && l.has_column_widths(),
-            Cmd::OpenInSystemFileManager | Cmd::CalculateFolderSizes | Cmd::DiskUsage | Cmd::OpenInTerminal => local,
+            Cmd::OpenInSystemFileManager | Cmd::DiskUsage | Cmd::OpenInTerminal => local,
+            Cmd::CalculateFolderSizes => local && l.shows_folders(),
+            Cmd::SelectNone => l.has_selection(),
+            // Groups are drawn by the details view only; a zoom step at the end of the range changes nothing.
+            Cmd::GroupBy(_) => l.mode() == filemar_core::settings::ViewMode::Details,
+            Cmd::Zoom(larger) => l.can_zoom(larger),
             Cmd::CompressToZip | Cmd::CreateShortcut => l.has_selection() && local,
             Cmd::Open => l.has_selection() || l.has_picked(),
             Cmd::Copy => l.has_selection(),

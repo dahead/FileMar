@@ -3,7 +3,7 @@
 //! removed (with Undo) and moved with the arrows or by dragging; the list is exported to and imported from a text
 //! file with one path per line, and the folders pinned in the system's file manager can be imported.
 
-mod entries;
+pub(super) mod entries;
 mod ops;
 pub mod transfer;
 
@@ -96,8 +96,14 @@ pub fn favorites(d: &mut SettingsDialog, r: &mut Rows, s: &Settings, cx: &mut Co
         }
     } else {
         let apply = ops::apply(Rc::from(paths.clone()));
-        let spec =
-            ListSpec { id: "favorites", entries: &shown, reorder: true, remove_tip: t("common.remove_favorites") };
+        let spec = ListSpec {
+            id: "favorites",
+            entries: &shown,
+            reorder: true,
+            remove_tip: t("common.remove_favorites"),
+            hideable: true,
+            editable: false,
+        };
         entries::rows(r, spec, apply, cx);
     }
     status_rows(d, r, cx);

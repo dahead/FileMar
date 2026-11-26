@@ -469,12 +469,6 @@ msgstr "Custom commands …"
 msgid "cmd.cut"
 msgstr "Cut"
 
-msgid "cmd.cyberpunk_dark"
-msgstr "Cyberpunk (dark)"
-
-msgid "cmd.dark"
-msgstr "Dark"
-
 msgid "cmd.data_views"
 msgstr "Data views"
 
@@ -503,7 +497,7 @@ msgid "cmd.edit_saved_search"
 msgstr "Edit saved search …"
 
 msgid "cmd.edit_tags"
-msgstr "Edit tags…"
+msgstr "Edit tags …"
 
 msgid "cmd.empty_recycle_bin"
 msgstr "Empty Recycle Bin"
@@ -557,7 +551,7 @@ msgid "cmd.fps_empty_inventory"
 msgstr "Empty inventory"
 
 msgid "cmd.fps_find"
-msgstr "Teleport to item…"
+msgstr "Teleport to item …"
 
 msgid "cmd.fps_inventory"
 msgstr "Inventory"
@@ -566,7 +560,7 @@ msgid "cmd.fps_pick_up"
 msgstr "Pick up"
 
 msgid "cmd.fps_teleport"
-msgstr "Teleporters…"
+msgstr "Teleporters …"
 
 msgid "cmd.fsn"
 msgstr "FSN"
@@ -590,16 +584,13 @@ msgid "cmd.full_screen"
 msgstr "Full screen"
 
 msgid "cmd.full_screen_current_tab"
-msgstr "Full screen with the current tab only"
+msgstr "Full screen without tab bar"
 
 msgid "cmd.go"
 msgstr "Go"
 
 msgid "cmd.go_tab"
 msgstr "Go to tab"
-
-msgid "cmd.graphite_dark"
-msgstr "Graphite (dark)"
 
 msgid "cmd.help"
 msgstr "Help"
@@ -649,9 +640,6 @@ msgstr "Last tab"
 msgid "cmd.library"
 msgstr "Library"
 
-msgid "cmd.light"
-msgstr "Light"
-
 msgid "cmd.list"
 msgstr "List"
 
@@ -664,20 +652,11 @@ msgstr "Metro map"
 msgid "cmd.metro_vertical"
 msgstr "Vertical metro map"
 
-msgid "cmd.miami_dark"
-msgstr "Miami (dark)"
-
-msgid "cmd.midnight_dark"
-msgstr "Midnight (dark)"
-
 msgid "cmd.move_other_half"
 msgstr "Move to other half"
 
 msgid "cmd.move_to"
 msgstr "Move to …"
-
-msgid "cmd.neon_dark"
-msgstr "Neon (dark)"
 
 msgid "cmd.new_saved_search"
 msgstr "New saved search …"
@@ -692,7 +671,7 @@ msgid "cmd.new_sync_pair"
 msgstr "New sync pair …"
 
 msgid "cmd.new_tag"
-msgstr "New tag…"
+msgstr "New tag …"
 
 msgid "cmd.new_text_document"
 msgstr "New text document"
@@ -767,7 +746,7 @@ msgid "cmd.plat_empty_backpack"
 msgstr "Clear backpack"
 
 msgid "cmd.plat_find"
-msgstr "Warp to item…"
+msgstr "Warp to item …"
 
 msgid "cmd.plat_map"
 msgstr "World map"
@@ -782,7 +761,7 @@ msgid "cmd.plat_throw_away"
 msgstr "Throw into the trash"
 
 msgid "cmd.plat_travel"
-msgstr "Fast travel…"
+msgstr "Fast travel …"
 
 msgid "cmd.platformer"
 msgstr "2D platformer"
@@ -826,12 +805,6 @@ msgstr "Replace with hard links"
 msgid "cmd.restart_filemar_administrator"
 msgstr "Restart filemar as administrator"
 
-msgid "cmd.sage_light"
-msgstr "Sage (light)"
-
-msgid "cmd.sand_light"
-msgstr "Sand (light)"
-
 msgid "cmd.save_folder_view"
 msgstr "Save view for this folder"
 
@@ -865,9 +838,6 @@ msgstr "Shells below the list"
 msgid "cmd.shift"
 msgstr "Shift"
 
-msgid "cmd.show_file_operations"
-msgstr "Show file operations …"
-
 msgid "cmd.show_jobs"
 msgstr "All file operations"
 
@@ -885,9 +855,6 @@ msgstr "Show thumbnails"
 
 msgid "cmd.size_all_columns_to_fit"
 msgstr "Size all columns to fit"
-
-msgid "cmd.slate_dark"
-msgstr "Slate (dark)"
 
 msgid "cmd.space"
 msgstr "Space"
@@ -972,9 +939,6 @@ msgstr "Tools"
 
 msgid "cmd.treemap"
 msgstr "Treemap"
-
-msgid "cmd.use_system_setting"
-msgstr "Use system setting"
 
 msgid "cmd.zoom_in"
 msgstr "Zoom in"
@@ -1770,6 +1734,9 @@ msgstr "Kind"
 
 msgid "find.kind_value"
 msgstr "Kind: {}"
+
+msgid "find.manage_saved_searches"
+msgstr "Manage saved searches …"
 
 msgid "find.modified_month"
 msgstr "Modified: this month"
@@ -3768,6 +3735,9 @@ msgstr "No paths found."
 msgid "prefs.no_program_yet"
 msgstr "No program yet"
 
+msgid "prefs.no_saved_searches"
+msgstr "No saved searches."
+
 msgid "prefs.no_settings_match"
 msgstr "No settings match “{}”."
 
@@ -3873,6 +3843,9 @@ msgstr "released {}"
 msgid "prefs.remove"
 msgstr "Remove"
 
+msgid "prefs.remove_saved_search"
+msgstr "Remove saved search"
+
 msgid "prefs.remove_shortcut"
 msgstr "Remove shortcut"
 
@@ -3945,6 +3918,9 @@ msgstr "Found automatically"
 msgid "prefs.saved"
 msgstr "Saved to {}"
 
+msgid "prefs.saved_searches_help"
+msgstr "Keep a search with “New saved search …” or with “Save search” beside a running search. A saved search opens in the navigation pane and searches again every time it is shown."
+
 msgid "prefs.scroll_speed"
 msgstr "Scroll speed"
 
@@ -4007,6 +3983,9 @@ msgstr "Sort direction"
 
 msgid "prefs.sorting"
 msgstr "Sorting"
+
+msgid "prefs.special_views"
+msgstr "Special views"
 
 msgid "prefs.start_filemar_when_sign"
 msgstr "Start filemar when you sign in"
@@ -4680,6 +4659,9 @@ msgstr "… {} more"
 msgid "sidebar.network"
 msgstr "Network"
 
+msgid "sidebar.no_favorites"
+msgstr "No favorites yet"
+
 msgid "sidebar.not_reachable"
 msgstr "Not reachable"
 
@@ -4855,6 +4837,39 @@ msgstr "New shell (right-click: choose)"
 
 msgid "terminal.no_shell_found"
 msgstr "No shell found."
+
+msgid "theme.cyberpunk_dark"
+msgstr "Cyberpunk (dark)"
+
+msgid "theme.dark"
+msgstr "Dark"
+
+msgid "theme.graphite_dark"
+msgstr "Graphite (dark)"
+
+msgid "theme.light"
+msgstr "Light"
+
+msgid "theme.miami_dark"
+msgstr "Miami (dark)"
+
+msgid "theme.midnight_dark"
+msgstr "Midnight (dark)"
+
+msgid "theme.neon_dark"
+msgstr "Neon (dark)"
+
+msgid "theme.sage_light"
+msgstr "Sage (light)"
+
+msgid "theme.sand_light"
+msgstr "Sand (light)"
+
+msgid "theme.slate_dark"
+msgstr "Slate (dark)"
+
+msgid "theme.use_system_setting"
+msgstr "Use system setting"
 
 msgid "timeline.cut_hidden"
 msgid_plural "timeline.cut_hidden"

@@ -305,6 +305,18 @@ impl FileList {
         });
     }
 
+    /// Whether [`FileList::zoom`] in that direction changes anything: not at the end of the range, not in views
+    /// without zoom (treemap, sunburst, first person, platformer, calendar, library).
+    pub fn can_zoom(&self, larger: bool) -> bool {
+        if self.is_landscape() || self.is_timeline() || self.is_metro() {
+            return true;
+        }
+        if self.is_space() {
+            return self.mode == ViewMode::Icicle;
+        }
+        filemar_core::zoom::step(self.mode, self.look.zoom, larger).is_some()
+    }
+
     /// The icon size of the current view.
     pub(super) fn icon_size(&self) -> f32 {
         self.look.zoom as f32

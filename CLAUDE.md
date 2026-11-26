@@ -5,7 +5,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 filemar is a fast, lightweight file manager for **Windows and Linux** in Rust (edition 2024, toolchain pinned in
 `rust-toolchain.toml`). The UI is **GPUI**, Zed's UI framework, as **maynard**: filemar's fork with Zed's full
 history in its own repository (`ssh://git@codeberg.org/dahead/maynard.git`, pushed to `origin` (Codeberg) and
-`forgejo` (local backup) after each commit), whose 23 crates `scripts/sync-maynard.sh [--maynard <dir>] [--rev <commit>]` copies
+`forgejo` (local backup) after each commit), whose crates `scripts/sync-maynard.sh [--maynard <dir>] [--rev <commit>]` copies
 unchanged from a maynard commit into `3rdparty/GPUI/maynard/` (its own small workspace, excluded from filemar's,
 used through path dependencies). GPUI changes are made and committed in maynard, then copied, never edited in the
 copy. Every feature works on both systems.
@@ -15,8 +15,8 @@ copy. Every feature works on both systems.
 - Remote `ssh://git@codeberg.org/dahead/FileMar.git` (Codeberg). filemar is developed on Windows and Linux; each
   system pulls the other's changes from there.
 - Repo-local commit identity `user.email = dahead@mailbox.org`, unsigned (`commit.gpgsign=false`, repo-local).
-- Commit every change and push to both `origin` and `forgejo` (a local backup on the user's Forgejo, where maynard
-  lives too) right after each commit.
+- Commit every code change and push to both `origin` and `forgejo` (a local backup on the user's Forgejo, where
+  maynard lives too) right after each commit;
 - Line endings are LF (`.gitattributes`), so the scripts work on Linux.
 
 ## Commands
@@ -36,7 +36,6 @@ cargo clippy --lib --target x86_64-unknown-linux-gnu -p filemar-platform   # Lin
 cargo clippy --target x86_64-pc-windows-msvc -p filemar-platform           # Windows code, from Linux
 ```
 
-- There are no tests, benchmarks or self-test mode (all removed on 2026-11-20).
 - The first build compiles GPUI (minutes, several GB in `target/`). `filemar` (GPUI's build script needs the
   Windows SDK) and `filemar-remote` (`ring` needs the Windows C toolchain) cannot be checked for Windows from Linux.
   Feature `mimalloc` (default) needs a C compiler; turn it off for cross checks.
@@ -145,125 +144,5 @@ crate has its own). After adding ids: `cargo run -p filemar-i18n -- update`, the
   < 1 ms, sort < 15 ms, filter per keystroke < 5 ms, frames < 4 ms, watcher batch of 1,000 changes < 5 ms, start to usable window < 150 ms. No I/O on
   the UI thread, no per-item heap allocation in hot paths, sort/filter on index vectors, few passes over the data,
   batch and cache disk access.
-- **Order, not removal**: features are put in order, never removed without the user's approval. Every function is
-  reachable via menu bar, context menu (where it concerns an item or folder), shortcut and command palette; the
-  menu bar's menus and the context menus leave out what cannot run right now (`widgets::menu::prune` in
-  `Root::open_menu` and `menu_entries`, with `MenuEntry::note` for lines that only inform), while toolbars gray it
-  out.
 - UI/UX work follows the project skill `filemar-ui` (Explorer-like look, Chrome/Firefox-style tabs, functional
   animation only, Fluent 2 dialogs); the SessionStart hook loads it.
-
-## Remember
-
-Each thing to remember is one sentence here, never a Claude memory file and never a reference to another file.
-
-- The version in `[workspace.package]` (now 0.1.12) stays as it is until the user asks for a new one.
-- The build number in Settings → About is the commit count plus the short hash (`crates/filemar/build.rs`, from git
-  or `FILEMAR_BUILD`), so it rises with every commit and needs no manual bump.
-- The startup trace marks (`main.rs`: "shared state ready", "updater started", "system accent read", "window
-  services ready", "windows opened"; `Root::new`: "first window and renderer created"; `open_window`: "first window
-  built"; `list/receive.rs`: "first rows received", "first folder read"; `trace.rs`: `mark_once`, `traced` and the
-  `on_next_frame` "first frame on screen" in `first_frame`) are commented out and get switched on again only for a
-  startup measurement, then commented out again.
-- Private information of the user (hosts, addresses, logins, paths on their machines) never goes into the repository
-  but into the gitignored `CLAUDE.local.md`, while the user's email address in the repository is fine.
-- maynard's changes so far (2026-11-20, first frame on screen from ~106 ms to ~63 ms and 52 MB less memory on the
-  user's Linux machine) are a Vulkan-only start of `gpui_wgpu` (OpenGL only as fallback) and SPIR-V that
-  `gpui_wgpu/build.rs` compiles from the WGSL shaders and Vulkan loads directly (`PASSTHROUGH_SHADERS`), which holds
-  only while every bind group layout in `wgpu_renderer.rs` keeps its bindings 0..n without gaps.
-- On Windows (2026-11-20, measured on the VM with its display awake, so only as a breakdown) the first present went from
-  ~266 ms to ~220 ms through `gpui_windows` loading the system fonts on a worker and taking them at the first font
-  selection, creating the drag image helper on first use and painting without waiting for the vsync thread, plus filemar
-  creating the tray icon after the first frame and delay-loading 15 system DLLs (`crates/filemar/build.rs`), while what
-  is left is mostly Windows' own work showing and focusing the first window (~40 ms in `SetWindowPlacement`, most of it
-  `WM_ACTIVATE` setting up input methods), ~15 ms of DLL loading before `main` and WARP rendering.
-- The user decided against two further Windows startup ideas: showing the first window without activating it (and
-  activating it after the first frame), and creating it maximized instead of placing it with `SetWindowPlacement`.
-- Todo: when a `.sha256` or `.md5` file whose name matches another file (`foo.iso.sha256` for `foo.iso`) is in the
-  folder, the context menu and the File menu offer to verify that file against it, and without such a file they
-  offer to compute its hash instead.
-- The shelf (core `shelf`, `crate::shelf`, `app/shelf.rs`) collects files from several folders for one copy or move,
-  is one per process saved in the session, opens at the user's choice of 2026-11-23 as a flyout from its command bar
-  button with a count (a drop zone slides in while files are dragged) or is pinned below the preview pane in the
-  right column (`app/side_column.rs`), and empties after a copy as after a move.
-- Saved searches (core `saved_search`, `list/saved_view.rs`, `app/saved_searches.rs`, dialog
-  `dialogs/saved_search.rs`) are a folder plus criteria of their own (name, file types, content, kind, size,
-  date modified, also relative like the last 7 days) checked while walking, open as the virtual tab
-  `::Search:<name>` that searches live again whenever it is shown or refreshed, while the quick filters and the
-  search box only filter the results there; the user chose on 2026-11-26 a navigation pane section, the Go menu and
-  the palette, the folder as the one needed field with the folder's name (`-1`, `-2` …) as the default name, editing
-  through the dialog, undo for deleting and editing, and no saved view look.
-- Todo: the Properties dialog, which already changes the mode bits of one item (Linux, SFTP), also changes them for
-  several items (a dash where only some have a bit) and optionally for a folder's whole contents as a job, offers
-  read-only and hidden as check boxes through core `file_ops::set_attributes` (undoable), and changes the group and
-  the owner (Linux, SFTP; the owner needs root through pkexec).
-- The user decided against a global indexed instant search over all drives (like Everything or plocate) for good.
-- The user rejected a saved scan database for the FSN view (commit 48cce9a, reverted) as old-fashioned: filemar scans
-  and searches live, without saved scan or index files.
-- Todo: files that belong together are shown as one stack entry with a count that unfolds into its files, such as the
-  same stem with different extensions (`photo.raw`, `photo.jpg`, `photo.xmp`, a video with its subtitles) and
-  versions of one name (`report_v1`, `report_final`, `report_final2`, the newest in front).
-- Todo: folders that unfold in place in the views, simple in the details view as a tree with an expander per folder
-  row, while for every other view it still has to be worked out whether and how (icons, tiles, the data views).
-- Todo: the new views (3D landscape, FSN, timeline, metro map, FPS, platformer, icicle, treemap, sunburst, calendar
-  heatmap, library) follow the theme (light, dark, named themes, accent through `theme::palette`) as far as their
-  look allows.
-- Todo (user, 2026-11-26): the special views' key settings (FPS and platformer key sections, now on the View
-  settings page) move to the Keyboard shortcuts page.
-- Todo (user, 2026-11-26): the Theme submenu leaves the View menu, the theme is chosen in the settings only (with the
-  user's approval as an exception to "every function in the menu bar").
-- Bug (user, 2026-11-26): Edit → Show file operations is always in the menu but shows nothing while the window has
-  no file operation, so it has to be left out of the menu (`widgets::menu::prune`) whenever there is nothing to show.
-- Todo (user, 2026-11-26): the View settings page lists the general view settings, sorting, columns and then "Dates
-  and times", and the special views (3D landscape, FSN, timeline, FPS, platformer …) come last, set apart by a
-  separator or another heading color, or on a settings page of their own.
-- Bug (user, 2026-11-26): the navigation pane's Saved searches section stays hidden while there is no saved search
-  (`Sidebar::push_section` drops empty sections), so its header menu with "New saved search" cannot be reached and
-  the user finds no saved searches anywhere besides Go → New saved search; it has to be visible while empty, with a
-  way to create one.
-- A tab keeps its look (view, zoom, sort, grouping, columns) while it browses, even on a double click into a folder,
-  and only a folder whose look the user saved with the save button left of the favorite star opens with its own (the
-  old automatic per-folder remembering is gone at the user's wish).
-- Timeline folders are drawn as folder silhouettes (body plus tab) in Explorer's folder yellow or the user's folder
-  color, so they stand apart from the files' plain blocks.
-- The timeline view (`ViewMode::Timeline`, core `timeline::skyline`, `list/timeline/`) is a skyline under a clear
-  starry sky (no fog) from deep night over the oldest towers to dawn over the newest, on a plain ground holding the
-  axis labels (darker under weekend days and night hours), horizontal or vertical, one tower per date with items
-  and no gaps, one muted segment per item tinted by class and as tall as the logarithm of its size (a folder: of its
-  entry count), a tower cut at the reference height fading into the sky, a tooltip per segment and a double click
-  into the folder's own timeline; it has no on-screen unit switch (the user wants no controls breaking the
-  immersion) but scales itself, the unit and the pitch fitted to the folder and the plain wheel zooming through the
-  units around the pointer (Shift+wheel scrolls), and at the user's wish the units have no menu or palette
-  commands either.
-- The user rejected the timeline's water reflection, its ripple animation and break marks on single segments as
-  useless, and wants segment heights to show the files' sizes.
-- The timeline is the one exception to functional-only animation: its transitions (time travel with flash, light
-  streaks and towers growing from the horizon; hover glow) may be decorative, but never run while idle and are left
-  out with reduced motion, and at the user's wish no lightning bolt strikes when a folder opens.
-- The user wants no fan, cover-flow or other Apple-style stack look in the timeline.
-- The user rejected the continuous zoomable timeline axis (per-region clusters, gap markers, overview strip, commit
-  c0d1d37) as ugly, so it was reverted to the first time lane version.
-- The 3D FPS view (`ViewMode::Fps`, core `fps`, `list/fps/`) follows the user's spec with their choices of
-  2026-11-22: its tagger only toggles the selection (never trashes), it has no sound for now (an audio stack would
-  need native platform code, as the Linux dependencies stay pure Rust), and mouse look uses maynard's pointer lock
-  (`Window::lock_pointer`, `PointerMotionEvent`) with drag-to-look where the system cannot capture the pointer.
-- The FPS view's rooms (core `fps::layout`, heights per cell drawn by `list/fps/world.rs`) step down from a landing
-  through a hall with the files on terraces in zones by kind beside an aisle to a gallery of subfolder doors, so
-  deeper folders lie lower, and at the user's choice of 2026-11-22 the left button fires one of four weapons switched
-  with the wheel or 1–4 (hand, selector, beam gun, grabber; no color-tag weapon) with the second task on
-  Shift/Ctrl/Alt, while the right button stays the context menu.
-- maynard also has `Window::paint_image_pixelated` (nearest-neighbor sampling via the polychrome sprite's
-  `pixelated` flag in the WGSL and HLSL shaders), which the FPS view uses for its small CPU-rendered world image.
-- maynard also has `Window::with_rotated_text` (glyphs turned on the GPU through the mono sprites' transformation,
-  without subpixel antialiasing), which the library view uses through `Painter::line_up` for names on book spines.
-- The platformer view follows the user's spec of 2026-11-23: subfolders are houses on a terrace behind the files
-  (↑ enters a house, E opens a file, one highlighted target), files stand on pedestals as high as their fixed size
-  class (below 100 KB, 1 MB, 10 MB, 1 GB, more) with one-tile steps between, related files form stacks (core
-  `stack`), a bell that only a jump straight up from the file's own pedestal rings toggles its selection (core
-  `plat::reach` checks every level in debug builds), themes follow the folder's kind with hysteresis, nothing harms
-  the player, and all art is original (no question-mark blocks, coins on hit or pipes).
-- Throwing away in the platformer view only ever moves files to the system trash (undoable), asks above 50 files or
-  1 GB counted recursively, and where the trash cannot take them it deletes nothing and points to the classic view;
-  the user declined unit tests for its reachability check on 2026-11-23.
-- Clippy cross checks of the platform crate for Windows from Linux need `CARGO_FEATURE_PURE=1`, so blake3 builds
-  without a C compiler for that target.

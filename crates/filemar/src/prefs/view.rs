@@ -186,6 +186,10 @@ impl SettingsDialog {
                 files::view(r, s, self, cx);
                 dates::rows(r, s, self, window, cx);
             }
+            Page::SpecialViews => {
+                super::fps::view(r, s, cx);
+                super::plat::view(r, s, cx);
+            }
             Page::Navigation => {
                 sections::sections(r, s);
                 favorites::favorites(self, r, s, cx);
@@ -194,6 +198,7 @@ impl SettingsDialog {
                     page.rows(r, s, host, window, cx);
                     self.tags = page;
                 }
+                super::saved_searches::rows(self, r, s, cx);
             }
             Page::Shell => {
                 files::shell(r, s, cx);
@@ -209,7 +214,11 @@ impl SettingsDialog {
                 self.groups.rows(r, host, window, cx);
                 pages::instances(r, s);
             }
-            Page::Shortcuts => shortcuts::rows(self, r, s, window, cx),
+            Page::Shortcuts => {
+                shortcuts::rows(self, r, s, window, cx);
+                super::fps::keys(r, s, cx);
+                super::plat::keys(r, s, cx);
+            }
             Page::Commands => custom::rows(self, r, s, window, cx),
             Page::Expert => {
                 pages::motion(r, s, cx);

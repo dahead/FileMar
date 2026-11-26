@@ -200,7 +200,9 @@ impl Root {
             Cmd::ExtractHere | Cmd::ExtractTo => on(FileList::can_extract),
             Cmd::RunAsAdmin => !read_only && on(|l| l.selected_count() == 1 && l.selected_folders() == 0),
             Cmd::OpenWith => !read_only && on(|l| l.selected_count() <= 1),
-            Cmd::OpenInSystemFileManager | Cmd::OpenInTerminal | Cmd::ShowMoreOptions => !read_only,
+            Cmd::OpenInSystemFileManager | Cmd::OpenInTerminal => !read_only,
+            // The system knows nothing of items on a server or in an archive.
+            Cmd::ShowMoreOptions => on(FileList::has_local_items),
             Cmd::CompressToZip | Cmd::CreateShortcut => !read_only && on(selected),
             Cmd::Copy | Cmd::Open | Cmd::CopyTo => on(selected),
             Cmd::CopyToOtherHalf => self.other_half_folder().is_some() && on(selected),

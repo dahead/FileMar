@@ -8,7 +8,7 @@ use filemar_core::compare::CompareMode;
 use filemar_core::compare_files::Keep;
 use filemar_core::listing::group::GroupBy;
 use filemar_core::listing::sort::{FolderPlacement, SortKey};
-use filemar_core::settings::{Theme, ViewMode};
+use filemar_core::settings::ViewMode;
 use filemar_core::tr_mark;
 
 const fn c(
@@ -132,7 +132,6 @@ pub static COMMANDS: &[Command] = &[
     sub_key(Cmd::ToggleTag(9), Edit, 5, tr_mark!("common.tags"), tr_mark!("cmd.tag_9"), ctrl_alt(Key::Num9)),
     sub(Cmd::NewTag, Edit, 5, tr_mark!("common.tags"), tr_mark!("cmd.new_tag"), true),
     sub(Cmd::EditTags, Edit, 5, tr_mark!("common.tags"), tr_mark!("cmd.edit_tags"), true),
-    c(Cmd::ShowFileOperations, Edit, 6, tr_mark!("cmd.show_file_operations"), None, true),
     // ---- View: first exactly the command bar's View button (views, content, panes), then what only the menu has
     // (zoom, sort and group, menu bar, theme, full screen, refresh).
     c(Cmd::View(ViewMode::Details), View, 0, tr_mark!("cmd.details"), None, true),
@@ -230,17 +229,6 @@ pub static COMMANDS: &[Command] = &[
     c(Cmd::SaveFolderView, View, 4, tr_mark!("cmd.save_folder_view"), ctrl_shift(Key::S), true),
     c(Cmd::ForgetFolderView, View, 4, tr_mark!("cmd.forget_folder_view"), None, true),
     c(Cmd::AlwaysShowMenuBar, View, 5, tr_mark!("cmd.always_show_menu_bar"), None, true),
-    sub(Cmd::Theme(Theme::System), View, 6, tr_mark!("common.theme"), tr_mark!("cmd.use_system_setting"), true),
-    sub(Cmd::Theme(Theme::Light), View, 6, tr_mark!("common.theme"), tr_mark!("cmd.light"), true),
-    sub(Cmd::Theme(Theme::Dark), View, 6, tr_mark!("common.theme"), tr_mark!("cmd.dark"), true),
-    sub(Cmd::Theme(Theme::Graphite), View, 6, tr_mark!("common.theme"), tr_mark!("cmd.graphite_dark"), true),
-    sub(Cmd::Theme(Theme::Midnight), View, 6, tr_mark!("common.theme"), tr_mark!("cmd.midnight_dark"), true),
-    sub(Cmd::Theme(Theme::Slate), View, 6, tr_mark!("common.theme"), tr_mark!("cmd.slate_dark"), true),
-    sub(Cmd::Theme(Theme::Sand), View, 6, tr_mark!("common.theme"), tr_mark!("cmd.sand_light"), true),
-    sub(Cmd::Theme(Theme::Sage), View, 6, tr_mark!("common.theme"), tr_mark!("cmd.sage_light"), true),
-    sub(Cmd::Theme(Theme::Cyberpunk), View, 6, tr_mark!("common.theme"), tr_mark!("cmd.cyberpunk_dark"), true),
-    sub(Cmd::Theme(Theme::Neon), View, 6, tr_mark!("common.theme"), tr_mark!("cmd.neon_dark"), true),
-    sub(Cmd::Theme(Theme::Miami), View, 6, tr_mark!("common.theme"), tr_mark!("cmd.miami_dark"), true),
     c(Cmd::FullScreen, View, 7, tr_mark!("cmd.full_screen"), key(Key::F11), true),
     c(Cmd::FullScreenCycle, View, 7, tr_mark!("cmd.full_screen_current_tab"), shift(Key::F11), true),
     c(Cmd::Refresh, View, 8, tr_mark!("common.refresh"), key(Key::F5), true),

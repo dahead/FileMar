@@ -10,7 +10,7 @@ use gpui::{App, Window};
 impl Root {
     pub fn command_enabled(&self, cmd: Cmd, cx: &App) -> bool {
         if let Some(on) = self
-            .jobs_command_enabled(cmd)
+            .listless_command_enabled(cmd)
             .or_else(|| self.shell_command_enabled(cmd))
             .or_else(|| self.trash_command_enabled(cmd, cx))
             .or_else(|| self.preview_command_enabled(cmd, cx))
@@ -43,19 +43,21 @@ impl Root {
         }
     }
 
-    /// While the jobs view is shown: `Some(false)` for what needs a folder or items (new items, the items' commands,
-    /// clipboard, selection, views, zoom, sorting, filter and search, refresh).
-    fn jobs_command_enabled(&self, cmd: Cmd) -> Option<bool> {
+    /// While the active tab shows no file list (the jobs view, a shell tab): `Some(false)` for what needs a folder
+    /// or items (new items, the items' commands, clipboard, selection, views, zoom, sorting, filter and search,
+    /// the trash, the tools working on the folder, favorites, refresh).
+    fn listless_command_enabled(&self, cmd: Cmd) -> Option<bool> {
         use crate::commands::{Command, Menu};
-        if !self.tabs.active_tab().is_jobs() {
+        if !self.tabs.active_tab().is_jobs() && self.tabs.active_list().is_some() {
             return None;
         }
         let c = Command::get(cmd);
         let off = match (c.menu, c.group) {
             (Menu::File, 0) => matches!(cmd, Cmd::NewFolder | Cmd::NewTextDocument | Cmd::CreateShortcut),
             (Menu::File, 1..=3) => cmd != Cmd::RestartAsAdmin,
-            (Menu::Edit, 1..=4) | (Menu::View, 0 | 3 | 4) | (Menu::Go, 2) => true,
-            _ => matches!(cmd, Cmd::Refresh | Cmd::ParentFolder),
+            (Menu::Edit, 1..=4) => cmd != Cmd::ClearShelf,
+            (Menu::View, 0 | 3 | 4) | (Menu::Go, 2) | (Menu::Favorites, _) => true,
+            _ => matches!(cmd, Cmd::Refresh | Cmd::ParentFolder | Cmd::OpenTrash | Cmd::DiskUsage | Cmd::CompareFiles),
         };
         off.then_some(false)
     }
@@ -76,7 +78,6 @@ impl Root {
             Cmd::FullScreen => Some(window.is_fullscreen()),
             Cmd::FullScreenCycle => Some(self.chrome.tab_only),
             Cmd::PinTab => Some(self.tabs.active_tab().pinned),
-            Cmd::Theme(theme) => Some(s.theme == theme),
             Cmd::HiddenItems => Some(s.show_hidden),
             Cmd::ShowThumbnails => Some(s.show_thumbnails),
             Cmd::Sidebar => Some(s.show_sidebar),

@@ -7,6 +7,7 @@ use super::Root;
 use super::dialog::Kind;
 use crate::commands::{Cmd, Command};
 use crate::dialogs::saved_search::{SavedSearchDialog, SavedSearchEvent};
+use crate::prefs::saved_searches::SavedSearchHost;
 use crate::shared::Shared;
 use crate::sidebar::Row;
 use crate::widgets::menu::MenuEntry;
@@ -15,7 +16,8 @@ use filemar_core::listing::filter::{Age, MinSize};
 use filemar_core::saved_search::{self, Modified, Period, SavedSearch, SizeLimit, SizeUnit};
 use filemar_core::undo::UndoEntry;
 use filemar_core::virtual_folder;
-use gpui::{App, AppContext as _, BorrowAppContext as _, Context, Window};
+use gpui::{App, AppContext as _, BorrowAppContext as _, Context, WeakEntity, Window};
+use std::rc::Rc;
 
 impl Root {
     pub(super) fn saved_search_command_enabled(&self, cmd: Cmd, cx: &App) -> Option<bool> {
@@ -30,7 +32,7 @@ impl Root {
         match cmd {
             Cmd::NewSavedSearch => {
                 let draft = self.saved_search_draft(cx);
-                self.open_saved_search_dialog(draft, false, window, cx);
+                self.open_saved_search_dialog(draft, false, false, window, cx);
             }
             Cmd::EditSavedSearch => {
                 if let Some(name) = self.shown_saved_search_name(cx) {
@@ -56,13 +58,16 @@ impl Root {
         let Some(search) = saved_search::by_name(&Shared::get(cx).settings.saved_searches, name).cloned() else {
             return;
         };
-        self.open_saved_search_dialog(search, true, window, cx);
+        self.open_saved_search_dialog(search, true, false, window, cx);
     }
 
+    /// The dialog for `search` (`editing`: a stored one); `from_settings`: the settings' list of saved searches
+    /// opened it, and it shows again when the dialog closes.
     fn open_saved_search_dialog(
         &mut self,
         search: SavedSearch,
         editing: bool,
+        from_settings: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -76,6 +81,10 @@ impl Root {
                 root.close_dialog(window, cx);
                 if let SavedSearchEvent::Save(search) = e {
                     root.store_saved_search((**search).clone(), editing, cx);
+                }
+                if from_settings {
+                    let section = Some(crate::prefs::SAVED_SEARCHES_SECTION);
+                    root.open_settings_at(crate::prefs::Page::Navigation, section, window, cx);
                 }
             },
             window,
@@ -256,5 +265,27 @@ impl Root {
             .shortcut(Command::get(Cmd::Delete).shortcut_label()),
         );
         entries
+    }
+}
+
+/// The window's [`SavedSearchHost`] for Settings → Navigation pane: the settings close for the dialog and open
+/// again afterwards.
+pub(super) fn window_saved_searches(root: WeakEntity<Root>) -> Rc<dyn SavedSearchHost> {
+    Rc::new(WindowSavedSearches(root))
+}
+
+struct WindowSavedSearches(WeakEntity<Root>);
+
+impl SavedSearchHost for WindowSavedSearches {
+    fn edit(&self, name: Option<String>, window: &mut Window, cx: &mut App) {
+        let _ = self.0.update(cx, |root, cx| {
+            let search = match &name {
+                Some(name) => saved_search::by_name(&Shared::get(cx).settings.saved_searches, name).cloned(),
+                None => Some(root.saved_search_draft(cx)),
+            };
+            let Some(search) = search else { return };
+            root.close_dialog(window, cx);
+            root.open_saved_search_dialog(search, name.is_some(), true, window, cx);
+        });
     }
 }

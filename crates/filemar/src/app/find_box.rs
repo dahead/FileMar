@@ -6,7 +6,7 @@
 
 use super::Root;
 use crate::anim::Anim;
-use crate::commands::Command;
+use crate::commands::{Cmd, Command};
 use crate::find::{self, FindUi};
 use crate::list::Scope;
 use crate::shared::Shared;
@@ -206,7 +206,7 @@ impl Root {
         Some(frame.into_any_element())
     }
 
-    /// The scope menu of the magnifier button: "Search in" this folder, subfolders or file contents.
+    /// The menu of the magnifier button: "Search in" this folder, subfolders or file contents, then the saved searches.
     fn open_scope_menu(&mut self, scope: Scope, e: &ClickEvent, window: &mut Window, cx: &mut Context<Self>) {
         let weak = cx.weak_entity();
         let command_bar = self.command_bar_shown(cx);
@@ -224,6 +224,24 @@ impl Root {
                 }),
             );
         }
+        // The saved searches live next to the search: keep this one, open one, manage them.
+        entries.push(MenuEntry::Separator);
+        let new = Command::get(Cmd::NewSavedSearch);
+        let run = weak.clone();
+        entries.push(
+            MenuEntry::item(new.text(), move |window, cx| {
+                let _ = run.update(cx, |root, cx| root.run_command(Cmd::NewSavedSearch, window, cx));
+            })
+            .shortcut(new.shortcut_label()),
+        );
+        let manage = weak.clone();
+        entries.push(MenuEntry::item(t("find.manage_saved_searches"), move |window, cx| {
+            let _ = manage.update(cx, |root, cx| {
+                let section = Some(crate::prefs::SAVED_SEARCHES_SECTION);
+                root.open_settings_at(crate::prefs::Page::Navigation, section, window, cx);
+            });
+        }));
+        entries.extend(self.saved_search_menu(cx));
         let at = point(e.position().x - px(14.0), e.position().y + px(14.0));
         self.open_menu(entries, at, window, cx);
         if let Some((menu, _, _)) = &self.menu {

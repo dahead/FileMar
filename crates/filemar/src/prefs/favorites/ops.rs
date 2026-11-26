@@ -50,7 +50,7 @@ pub fn add(new: Vec<Favorite>, cx: &mut App) -> usize {
 
 /// What the rows do: `paths` are the entries as shown (the whole list, in its order).
 pub fn apply(paths: Rc<[String]>) -> Apply {
-    Rc::new(move |op, d, cx| {
+    Rc::new(move |op, d, _, cx| {
         let case = Shared::get(cx).platform.path_case();
         match op {
             Op::Show(i, show) => {
@@ -60,6 +60,7 @@ pub fn apply(paths: Rc<[String]>) -> Apply {
                 }
             }
             Op::Move(from, to) => update_settings(cx, |s| _ = s.favorites.move_to(from, to)),
+            Op::Edit(_) => {}
             Op::Remove(i) => {
                 d.favorites.removed = remove(i, cx);
                 d.favorites.message = None;

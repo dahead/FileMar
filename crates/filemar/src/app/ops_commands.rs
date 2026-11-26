@@ -23,7 +23,6 @@ impl Root {
             }
             Cmd::Delete => self.delete_selected(false, window, cx),
             Cmd::DeletePermanently => self.delete_selected(true, window, cx),
-            Cmd::ShowFileOperations => self.show_op_cards(cx),
             Cmd::Cut => self.copy_to_clipboard(true, window, cx),
             Cmd::Copy => self.copy_to_clipboard(false, window, cx),
             Cmd::Paste => self.paste(None, window, cx),

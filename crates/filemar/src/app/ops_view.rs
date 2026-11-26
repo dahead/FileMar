@@ -12,8 +12,8 @@ use filemar_core::file_ops::OpKind;
 use filemar_core::i18n::t;
 use filemar_core::settings::ReduceMotion;
 use gpui::{
-    AnyElement, BorrowAppContext as _, Context, FontWeight, InteractiveElement as _, IntoElement, KeyDownEvent,
-    MouseButton, ParentElement as _, StatefulInteractiveElement as _, Styled as _, Window, div, px,
+    AnyElement, Context, FontWeight, InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton,
+    ParentElement as _, StatefulInteractiveElement as _, Styled as _, Window, div, px,
 };
 use std::path::Path;
 
@@ -25,14 +25,6 @@ impl Root {
 
     pub(super) fn reduced_motion(cx: &gpui::App) -> bool {
         Shared::get(cx).settings.reduce_motion == ReduceMotion::On
-    }
-
-    /// Shows the card of every operation in this window, folded out (status bar, Edit → Show file operations).
-    pub(super) fn show_op_cards(&mut self, cx: &mut Context<Self>) {
-        let id = self.id.clone();
-        cx.update_global::<Operations, _>(|ops, _| ops.show_all(&id));
-        self.fops.stack_open = true;
-        cx.notify();
     }
 
     /// The file operations' message in the status bar (left, after the list's text).

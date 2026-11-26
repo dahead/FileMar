@@ -469,12 +469,6 @@ msgstr ""
 msgid "cmd.cut"
 msgstr ""
 
-msgid "cmd.cyberpunk_dark"
-msgstr ""
-
-msgid "cmd.dark"
-msgstr ""
-
 msgid "cmd.data_views"
 msgstr ""
 
@@ -598,9 +592,6 @@ msgstr ""
 msgid "cmd.go_tab"
 msgstr ""
 
-msgid "cmd.graphite_dark"
-msgstr ""
-
 msgid "cmd.help"
 msgstr ""
 
@@ -649,9 +640,6 @@ msgstr ""
 msgid "cmd.library"
 msgstr ""
 
-msgid "cmd.light"
-msgstr ""
-
 msgid "cmd.list"
 msgstr ""
 
@@ -664,19 +652,10 @@ msgstr ""
 msgid "cmd.metro_vertical"
 msgstr ""
 
-msgid "cmd.miami_dark"
-msgstr ""
-
-msgid "cmd.midnight_dark"
-msgstr ""
-
 msgid "cmd.move_other_half"
 msgstr ""
 
 msgid "cmd.move_to"
-msgstr ""
-
-msgid "cmd.neon_dark"
 msgstr ""
 
 msgid "cmd.new_saved_search"
@@ -826,12 +805,6 @@ msgstr ""
 msgid "cmd.restart_filemar_administrator"
 msgstr ""
 
-msgid "cmd.sage_light"
-msgstr ""
-
-msgid "cmd.sand_light"
-msgstr ""
-
 msgid "cmd.save_folder_view"
 msgstr ""
 
@@ -865,9 +838,6 @@ msgstr ""
 msgid "cmd.shift"
 msgstr ""
 
-msgid "cmd.show_file_operations"
-msgstr ""
-
 msgid "cmd.show_jobs"
 msgstr ""
 
@@ -884,9 +854,6 @@ msgid "cmd.show_thumbnails"
 msgstr ""
 
 msgid "cmd.size_all_columns_to_fit"
-msgstr ""
-
-msgid "cmd.slate_dark"
 msgstr ""
 
 msgid "cmd.space"
@@ -971,9 +938,6 @@ msgid "cmd.tools"
 msgstr ""
 
 msgid "cmd.treemap"
-msgstr ""
-
-msgid "cmd.use_system_setting"
 msgstr ""
 
 msgid "cmd.zoom_in"
@@ -1769,6 +1733,9 @@ msgid "find.kind"
 msgstr ""
 
 msgid "find.kind_value"
+msgstr ""
+
+msgid "find.manage_saved_searches"
 msgstr ""
 
 msgid "find.modified_month"
@@ -3768,6 +3735,9 @@ msgstr ""
 msgid "prefs.no_program_yet"
 msgstr ""
 
+msgid "prefs.no_saved_searches"
+msgstr ""
+
 msgid "prefs.no_settings_match"
 msgstr ""
 
@@ -3873,6 +3843,9 @@ msgstr ""
 msgid "prefs.remove"
 msgstr ""
 
+msgid "prefs.remove_saved_search"
+msgstr ""
+
 msgid "prefs.remove_shortcut"
 msgstr ""
 
@@ -3945,6 +3918,9 @@ msgstr ""
 msgid "prefs.saved"
 msgstr ""
 
+msgid "prefs.saved_searches_help"
+msgstr ""
+
 msgid "prefs.scroll_speed"
 msgstr ""
 
@@ -4006,6 +3982,9 @@ msgid "prefs.sort_direction"
 msgstr ""
 
 msgid "prefs.sorting"
+msgstr ""
+
+msgid "prefs.special_views"
 msgstr ""
 
 msgid "prefs.start_filemar_when_sign"
@@ -4680,6 +4659,9 @@ msgstr ""
 msgid "sidebar.network"
 msgstr ""
 
+msgid "sidebar.no_favorites"
+msgstr ""
+
 msgid "sidebar.not_reachable"
 msgstr ""
 
@@ -4854,6 +4836,39 @@ msgid "terminal.new_shell_right_click"
 msgstr ""
 
 msgid "terminal.no_shell_found"
+msgstr ""
+
+msgid "theme.cyberpunk_dark"
+msgstr ""
+
+msgid "theme.dark"
+msgstr ""
+
+msgid "theme.graphite_dark"
+msgstr ""
+
+msgid "theme.light"
+msgstr ""
+
+msgid "theme.miami_dark"
+msgstr ""
+
+msgid "theme.midnight_dark"
+msgstr ""
+
+msgid "theme.neon_dark"
+msgstr ""
+
+msgid "theme.sage_light"
+msgstr ""
+
+msgid "theme.sand_light"
+msgstr ""
+
+msgid "theme.slate_dark"
+msgstr ""
+
+msgid "theme.use_system_setting"
 msgstr ""
 
 msgid "timeline.cut_hidden"

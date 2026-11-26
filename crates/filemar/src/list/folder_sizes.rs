@@ -22,6 +22,11 @@ pub(super) struct SizedDirs {
 }
 
 impl FileList {
+    /// Whether the view shows a folder (Calculate folder sizes has something to do).
+    pub fn shows_folders(&self) -> bool {
+        self.view.iter().any(|&i| self.listing.item(i as usize).is_dir())
+    }
+
     /// Starts computing the sizes of the shown folders.
     pub fn calculate_folder_sizes(&mut self) {
         let dirs: Vec<(u32, OsString, PathBuf)> = self

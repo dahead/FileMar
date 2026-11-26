@@ -1,5 +1,5 @@
-//! The first-person view's section of the View page: field of view, mouse, head bob, crosshair, labels, pixel size
-//! and the key of every action.
+//! The first-person view's settings: its section of the Special views page (field of view, mouse, head bob,
+//! crosshair, labels, pixel size) and its keys on the Keyboard shortcuts page.
 
 use super::SettingsDialog;
 use super::rows::Rows;
@@ -58,6 +58,11 @@ pub fn view(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
     r.toggle(t("fps.high_contrast"), t("fps.high_contrast_help"), f.high_contrast, |s, v| s.fps.high_contrast = v);
     let pixels = [(PixelSize::Coarse, t("fps.pixels_coarse")), (PixelSize::Fine, t("fps.pixels_fine"))];
     r.choice(t("fps.pixels"), t("fps.pixels_help"), f.pixels, &pixels, |s, v| s.fps.pixels = v, cx);
+}
+
+/// The key of every action (Keyboard shortcuts page).
+pub fn keys(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
+    let f = &s.fps;
     r.section(t("fps.keys"));
     r.help(t("fps.keys_help"));
     let keys: Vec<(&'static str, &'static str)> = KEYS.iter().map(|&k| (k, k)).collect();

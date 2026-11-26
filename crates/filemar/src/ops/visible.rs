@@ -1,6 +1,6 @@
 //! Which window shows which operation's card: cards are claimed by the window that started the operation (or by
-//! any window after a short grace, when that one was closed), shown again from the status bar, hidden with ✕, and
-//! finished ones without errors expire after `metrics::OPS_DONE_SHOWN` unless the pointer is on them.
+//! any window after a short grace, when that one was closed), hidden with ✕ (the jobs tab still lists the
+//! operations), and finished ones without errors expire after `metrics::OPS_DONE_SHOWN` unless the pointer is on them.
 
 use super::{DONE_SHOWN, Operations, Task};
 use gpui::{App, BorrowAppContext as _};
@@ -52,14 +52,6 @@ impl Operations {
 
     pub fn has_cards(&self, window: &str) -> bool {
         self.cards(window).next().is_some()
-    }
-
-    /// `window` shows the card of every operation (status bar click, Edit → Show file operations).
-    pub fn show_all(&mut self, window: &str) {
-        for task in &mut self.tasks {
-            task.card = Some(window.to_owned());
-            task.wants_card = None;
-        }
     }
 
     /// ✕ on a card: a running operation goes on without its card, a finished one is removed.

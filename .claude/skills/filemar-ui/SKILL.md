@@ -22,8 +22,8 @@ Humans are lazy, impatient and creatures of habit. Design for that.
 - **Jakob's law – be familiar.** Users spend most of their time in other apps. Layout, terms and shortcuts follow
   Explorer (file handling) and Chrome/Firefox (tabs). Deviate only with a clear gain.
 - **Show what is relevant, hide nothing.** The context decides what is visible (progressive disclosure): no useless
-  buttons, no disabled clutter. But every function stays reachable – menu bar, context menu, command palette and a
-  shortcut. Nothing exists only behind a hidden gesture.
+  buttons, no disabled clutter. But every function has a visible place where users look for it, and is in the
+  command palette. Nothing exists only behind a hidden gesture.
 - **Good defaults.** Every dialog opens with the most likely values filled in and the most likely action as the
   default button, so the common case is a single Enter. Remember the user's last choice where it makes sense.
 - **Placeholders show the expected format.** Empty text fields show a light-gray example of a valid input

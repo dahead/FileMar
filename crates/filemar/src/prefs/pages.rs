@@ -51,9 +51,26 @@ pub fn general(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, cx: &mut Cont
     r.choice(t("prefs.language_filemar"), "", code, &options, |s, code| s.language = code.to_owned(), cx);
 }
 
+/// The name of `theme` on its card.
+fn theme_name(theme: Theme) -> &'static str {
+    t(match theme {
+        Theme::System => tr_mark!("theme.use_system_setting"),
+        Theme::Light => tr_mark!("theme.light"),
+        Theme::Dark => tr_mark!("theme.dark"),
+        Theme::Graphite => tr_mark!("theme.graphite_dark"),
+        Theme::Midnight => tr_mark!("theme.midnight_dark"),
+        Theme::Slate => tr_mark!("theme.slate_dark"),
+        Theme::Sand => tr_mark!("theme.sand_light"),
+        Theme::Sage => tr_mark!("theme.sage_light"),
+        Theme::Cyberpunk => tr_mark!("theme.cyberpunk_dark"),
+        Theme::Neon => tr_mark!("theme.neon_dark"),
+        Theme::Miami => tr_mark!("theme.miami_dark"),
+    })
+}
+
 pub fn appearance(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
     r.section(t("common.theme"));
-    let names: Vec<&str> = THEMES.iter().map(|&th| Command::get(Cmd::Theme(th)).text()).collect();
+    let names: Vec<&str> = THEMES.iter().map(|&th| theme_name(th)).collect();
     let mut texts = names.clone();
     texts.extend([t("common.theme"), t("prefs.colors")]);
     if r.visible(&texts) {
