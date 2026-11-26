@@ -1,17 +1,14 @@
-//! About page: name, version and build number with the update (`updates.rs`), platform and renderer.
+//! About page: name, version, build number, platform and renderer.
 
 use super::SettingsDialog;
 use super::rows::Rows;
-use super::updates::{self, UpdateHost};
 use crate::shared::Shared;
 use crate::theme::metrics as m;
 use crate::widgets::controls::heading;
 use filemar_core::i18n::t;
-use filemar_core::settings::Settings;
 use gpui::{Context, FontWeight, ParentElement as _, Styled as _, div, px};
-use std::rc::Rc;
 
-pub fn rows(r: &mut Rows, s: &Settings, renderer: &str, host: Rc<dyn UpdateHost>, cx: &mut Context<SettingsDialog>) {
+pub fn rows(r: &mut Rows, renderer: &str, cx: &mut Context<SettingsDialog>) {
     let p = r.p;
     let name = filemar_core::APP_NAME;
     let version = filemar_core::VERSION;
@@ -31,7 +28,6 @@ pub fn rows(r: &mut Rows, s: &Settings, renderer: &str, host: Rc<dyn UpdateHost>
     if !crate::BUILD.is_empty() {
         fact(r, t("prefs.build"), crate::BUILD);
     }
-    updates::version_rows(r, s, &host, cx);
     fact(r, t("prefs.platform"), platform.name());
     fact(r, t("prefs.renderer"), renderer);
 }

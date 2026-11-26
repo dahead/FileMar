@@ -1,7 +1,8 @@
 //! The settings window (Tools → Settings, Ctrl+,): pages on the left, a search box across all pages, changes take
 //! effect at once (no OK/Cancel – every setting shows its state and can be switched back). F1 opens it on the
-//! keyboard shortcuts page, Help → About and Help → Check for updates on the about page. A modal dialog of the window; changes
-//! go through the [`Shared`] global, so every window (theme, language, keymap) follows at once.
+//! keyboard shortcuts page, Help → About on the about page, Help → Check for updates on the updates page. A modal
+//! dialog of the window; changes go through the [`Shared`] global, so every window (theme, language, keymap) follows
+//! at once.
 
 mod about;
 mod autostart;
@@ -57,16 +58,18 @@ pub enum Page {
     Windows,
     Shortcuts,
     Commands,
-    /// Settings for experts: update sources, motion and rendering.
+    /// The update's state, the automatic checks and the update sources.
+    Updates,
+    /// Settings for experts: motion and rendering.
     Expert,
     /// Exporting and importing the settings, the settings folder.
     Settings,
-    /// Version, platform, renderer and the updates.
+    /// Version, platform and renderer.
     About,
 }
 
 impl Page {
-    const ALL: [Page; 13] = [
+    const ALL: [Page; 14] = [
         Page::General,
         Page::Appearance,
         Page::Files,
@@ -77,6 +80,7 @@ impl Page {
         Page::Shell,
         Page::Commands,
         Page::Shortcuts,
+        Page::Updates,
         Page::Expert,
         Page::Settings,
         Page::About,
@@ -94,6 +98,7 @@ impl Page {
             Page::Windows => tr_mark!("prefs.windows_tabs"),
             Page::Commands => tr_mark!("common.custom_commands"),
             Page::Shortcuts => tr_mark!("common.keyboard_shortcuts"),
+            Page::Updates => tr_mark!("prefs.updates"),
             Page::Expert => tr_mark!("prefs.expert"),
             Page::Settings => tr_mark!("prefs.settings"),
             Page::About => tr_mark!("common.about_filemar"),

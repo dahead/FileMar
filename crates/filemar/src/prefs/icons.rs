@@ -56,6 +56,17 @@ fn paint(p: &mut Pen, page: Page) {
             }
             p.line((-3.0, 3.0), (3.0, 3.0));
         }
+        Page::Updates => {
+            // A circling arrow: a circle open at the top, its head at the left end pointing on clockwise.
+            let arc: Vec<(f32, f32)> = (0..=10)
+                .map(|i| {
+                    let a = -TAU / 4.0 + TAU / 12.0 + i as f32 * TAU * 0.8 / 10.0;
+                    (a.cos() * 6.0, a.sin() * 6.0)
+                })
+                .collect();
+            p.polyline(&arc);
+            p.polyline(&[(-3.8, -1.3), (-3.3, -5.1), (-7.2, -5.0)]);
+        }
         Page::Expert => {
             // Three sliders with their knobs.
             for (y, x) in [(-5.0, 2.5), (0.0, -3.0), (5.0, 1.0)] {

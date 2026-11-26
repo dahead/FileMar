@@ -214,15 +214,15 @@ impl SettingsDialog {
             Page::Expert => {
                 pages::motion(r, s, cx);
                 pages::folder_views(r, s, cx);
-                updates::sources_rows(r, s, self, window, cx);
             }
+            Page::Updates => updates::rows(r, s, self, window, cx),
             Page::Settings => {
                 let tx = self.tx.clone();
                 self.backup.rows(r, s, tx, cx);
                 super::backup::folder_rows(r, cx);
             }
             Page::About => {
-                about::rows(r, s, &self.renderer, self.update_host.clone(), cx);
+                about::rows(r, &self.renderer, cx);
             }
         }
     }

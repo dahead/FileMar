@@ -4050,6 +4050,9 @@ msgstr ""
 msgid "prefs.update_sources"
 msgstr ""
 
+msgid "prefs.updates"
+msgstr ""
+
 msgid "prefs.use_here_instead"
 msgstr ""
 

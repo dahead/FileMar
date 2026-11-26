@@ -1,6 +1,5 @@
-//! The updates: on the about page below the version the state of the update (check, download with progress,
-//! restart) and the automatic checks, on the Expert page the extra update sources. The work runs in the self-update
-//! (`crate::update`); the about page shows it through an
+//! The updates page: the state of the update (check, download with progress, restart), the automatic checks and the
+//! extra update sources. The work runs in the self-update (`crate::update`); the page shows it through an
 //! [`UpdateHost`] (`app/update_host.rs`) and starts the next step.
 
 use super::SettingsDialog;
@@ -49,7 +48,7 @@ pub struct UpdateState {
     pub checked_at: Option<String>,
 }
 
-/// What the about page's updates need from the self-update. The host refreshes the windows when its state changes
+/// What the updates page needs from the self-update. The host refreshes the windows when its state changes
 /// (download progress), so the page follows.
 pub trait UpdateHost {
     fn state(&self, cx: &App) -> UpdateState;
@@ -66,11 +65,13 @@ pub trait UpdateHost {
     fn install(&self, cx: &mut App);
 }
 
-/// The state of the update with the buttons for the next step, then the automatic checks (inside the about page's
-/// Version section).
-pub fn version_rows(r: &mut Rows, s: &Settings, host: &Rc<dyn UpdateHost>, cx: &mut Context<SettingsDialog>) {
+/// The state of the update with the buttons for the next step, the automatic checks, then where else filemar looks
+/// for new versions.
+pub fn rows(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, window: &mut Window, cx: &mut Context<SettingsDialog>) {
+    let host = d.update_host.clone();
+    r.section(t("prefs.updates"));
     if r.visible(&[t("prefs.check_now"), t("prefs.update_now"), t("prefs.version"), t("prefs.skip_version")]) {
-        r.add(state(host, r.p, cx));
+        r.add(state(&host, r.p, cx));
         r.end_row();
     }
     r.toggle(
@@ -79,16 +80,6 @@ pub fn version_rows(r: &mut Rows, s: &Settings, host: &Rc<dyn UpdateHost>, cx: &
         s.check_for_updates,
         |s, v| s.check_for_updates = v,
     );
-}
-
-/// Where else filemar looks for new versions (Expert page).
-pub fn sources_rows(
-    r: &mut Rows,
-    s: &Settings,
-    d: &mut SettingsDialog,
-    window: &mut Window,
-    cx: &mut Context<SettingsDialog>,
-) {
     let p = r.p;
     r.section(t("prefs.update_sources"));
     let help = t("prefs.filemar_looks_new_versions");
