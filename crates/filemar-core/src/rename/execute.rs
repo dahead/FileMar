@@ -83,3 +83,17 @@ pub fn rename_case(folder: &Path, old: &str, new: &str) -> std::io::Result<()> {
         let _ = std::fs::rename(&temp, folder.join(old));
     })
 }
+
+/// Renames the item `old` in `folder` to `new` (an inline rename: list, navigation pane), with the message the
+/// user reads when it fails. `case_only`: `new` is `old` in other letter case on a file system that ignores case.
+pub fn rename_one(folder: &Path, old: &str, new: &str, case_only: bool) -> Result<(), String> {
+    let (from, to) = (folder.join(old), folder.join(new));
+    if !case_only && to.symlink_metadata().is_ok() {
+        if !is_case_alias(folder, old, new) {
+            return Err(crate::tf!("list.cannot_rename_already_exists", new));
+        }
+        // A file system that ignores case, mounted on Linux: the "existing" item is this one.
+        return rename_case(folder, old, new).map_err(|e| crate::tf!("list.cannot_rename", old, e));
+    }
+    std::fs::rename(&from, &to).map_err(|e| crate::tf!("list.cannot_rename", old, e))
+}

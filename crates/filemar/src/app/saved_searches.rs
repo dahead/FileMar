@@ -85,7 +85,7 @@ impl Root {
 
     /// Stores a new or edited search (undoable); a new one is shown in the active tab, the views of an edited one
     /// follow by themselves.
-    fn store_saved_search(&mut self, search: SavedSearch, editing: bool, cx: &mut Context<Self>) {
+    pub(super) fn store_saved_search(&mut self, search: SavedSearch, editing: bool, cx: &mut Context<Self>) {
         let path = virtual_folder::search_path(&search.name);
         let (mut before, mut index) = (None, 0);
         cx.update_global::<Shared, _>(|s, _| {
@@ -116,19 +116,6 @@ impl Root {
         cx.refresh_windows();
         let undo = Command::get(Cmd::Undo).shortcut_label().unwrap_or_else(|| Command::get(Cmd::Undo).text().into());
         self.show_message(filemar_core::tf!("saved_search.deleted", name, undo), false, cx);
-    }
-
-    /// Moves the saved search `name` up (-1) or down (1) in the list.
-    fn move_saved_search(&mut self, name: &str, delta: isize, cx: &mut Context<Self>) {
-        cx.update_global::<Shared, _>(|s, _| {
-            let list = &mut s.settings.saved_searches;
-            if let Some(i) = list.iter().position(|x| x.name == name)
-                && saved_search::move_by(list, i, delta)
-            {
-                s.save_settings();
-            }
-        });
-        cx.refresh_windows();
     }
 
     /// Undo or redo of a saved search step: `after` leaves the list, `before` comes back where it stood.
@@ -226,12 +213,9 @@ impl Root {
         vec![MenuEntry::Separator, MenuEntry::submenu(t("common.saved_searches"), entries)]
     }
 
-    /// The menu of a saved search's row: show it (here or in a new tab), edit, move, delete.
+    /// The menu of a saved search's row: show it (here or in a new tab), rename it in place, edit, move, delete.
     pub(super) fn saved_search_row_menu(&self, row: &Row, cx: &mut Context<Self>) -> Vec<MenuEntry> {
-        let list = &Shared::get(cx).settings.saved_searches;
         let name = row.name.to_string();
-        let index = list.iter().position(|s| s.name == name);
-        let last = list.len().saturating_sub(1);
         let entity = cx.entity();
         let run = |f: fn(&mut Root, &str, &mut Window, &mut Context<Root>)| {
             let (entity, name) = (entity.clone(), name.clone());
@@ -239,8 +223,9 @@ impl Root {
         };
         let path = row.path.clone();
         let (here, tab) = (path.clone(), path);
-        let (go, new_tab) = (entity.clone(), entity.clone());
-        vec![
+        let (go, new_tab, rename) = (entity.clone(), entity.clone(), entity.clone());
+        let renamed = row.clone();
+        let mut entries = vec![
             MenuEntry::item(Command::get(Cmd::Open).text(), move |_, cx| {
                 go.update(cx, |root, cx| root.go(here.clone(), cx));
             }),
@@ -248,23 +233,28 @@ impl Root {
                 new_tab.update(cx, |root, cx| root.open_in_new_tab(tab.clone(), cx));
             }),
             MenuEntry::Separator,
+            MenuEntry::item(Command::get(Cmd::Rename).text(), move |window, cx| {
+                rename.update(cx, |root, cx| root.start_side_rename(&renamed, window, cx));
+            })
+            .shortcut(Command::get(Cmd::Rename).shortcut_label()),
             MenuEntry::item(
                 Command::get(Cmd::EditSavedSearch).text(),
                 run(|root, name, window, cx| {
                     root.edit_saved_search(name, window, cx);
                 }),
             ),
-            MenuEntry::item(t("common.move_up"), run(|root, name, _, cx| root.move_saved_search(name, -1, cx)))
-                .enabled(index.is_some_and(|i| i > 0)),
-            MenuEntry::item(t("common.move_down"), run(|root, name, _, cx| root.move_saved_search(name, 1, cx)))
-                .enabled(index.is_some_and(|i| i < last)),
-            MenuEntry::Separator,
+        ];
+        entries.extend(self.move_row_entries(row, cx));
+        entries.push(MenuEntry::Separator);
+        entries.push(
             MenuEntry::item(
                 Command::get(Cmd::DeleteSavedSearch).text(),
                 run(|root, name, _, cx| {
                     root.delete_saved_search(name, cx);
                 }),
-            ),
-        ]
+            )
+            .shortcut(Command::get(Cmd::Delete).shortcut_label()),
+        );
+        entries
     }
 }

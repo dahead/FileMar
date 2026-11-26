@@ -5,13 +5,14 @@
 
 use super::super::SettingsDialog;
 use super::super::rows::Rows;
-use crate::theme::{Palette, metrics as m};
+use crate::theme::metrics as m;
 use crate::widgets::controls::{help_text, small_button};
+use crate::widgets::drag::DragLabel;
 use crate::widgets::{Tooltip, checkbox};
 use filemar_core::i18n::t;
 use gpui::{
-    AppContext as _, ClickEvent, Context, CursorStyle, InteractiveElement as _, IntoElement, ParentElement as _,
-    Render, SharedString, StatefulInteractiveElement as _, Styled as _, Window, div, prelude::FluentBuilder as _, px,
+    AppContext as _, ClickEvent, Context, CursorStyle, InteractiveElement as _, ParentElement as _, SharedString,
+    StatefulInteractiveElement as _, Styled as _, div, prelude::FluentBuilder as _, px,
 };
 use std::rc::Rc;
 
@@ -51,27 +52,6 @@ pub struct ListSpec<'a> {
 struct EntryDrag {
     list: &'static str,
     index: usize,
-}
-
-/// The label under the pointer while an entry is dragged.
-struct DragLabel {
-    name: SharedString,
-    p: &'static Palette,
-}
-
-impl Render for DragLabel {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        let p = self.p;
-        div()
-            .px(px(m::SETTINGS_SPACE_M))
-            .py(px(m::SETTINGS_SPACE_S))
-            .rounded(px(m::RADIUS_CONTROL as f32))
-            .bg(p.popup)
-            .border_1()
-            .border_color(p.divider)
-            .text_color(p.text)
-            .child(self.name.clone())
-    }
 }
 
 /// Adds the rows of `spec` (the ones matching the search) to the page.

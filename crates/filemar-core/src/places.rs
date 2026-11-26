@@ -4,6 +4,7 @@
 
 use crate::paths::PathCase;
 use serde::{Deserialize, Serialize};
+use std::path::{Path, PathBuf};
 
 /// One favorite: a folder is stored as its path, a file as `{ file = "path" }`, so the navigation pane knows the
 /// kind without asking the file system.
@@ -83,6 +84,30 @@ pub fn set_hidden(hidden: &mut Vec<String>, path: &str, hide: bool, case: PathCa
     if hide {
         hidden.push(path.to_owned());
     }
+}
+
+/// A folder or file was renamed or moved from `from` to `to`: the favorites at or below `from` (and their entries
+/// left out of the navigation pane) follow it. Returns whether any changed.
+pub fn follow_move(favorites: &mut [Favorite], hidden: &mut [String], from: &Path, to: &Path, case: PathCase) -> bool {
+    let depth = from.components().count();
+    let moved = |path: &str| {
+        let path = Path::new(path);
+        case.is_under(path, from).then(|| to.join(path.components().skip(depth).collect::<PathBuf>()))
+    };
+    let mut changed = false;
+    for favorite in favorites.iter_mut() {
+        if let Some(new) = moved(favorite.path()) {
+            *favorite = Favorite::new(&new.to_string_lossy(), favorite.is_file());
+            changed = true;
+        }
+    }
+    for path in hidden.iter_mut() {
+        if let Some(new) = moved(path) {
+            *path = new.to_string_lossy().into_owned();
+            changed = true;
+        }
+    }
+    changed
 }
 
 /// The paths of an exported list: one per line; blank lines and lines starting with `#` are skipped, surrounding

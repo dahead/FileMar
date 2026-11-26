@@ -1,7 +1,8 @@
 //! The navigation pane of the window (state and rows in `crate::sidebar`): section headers that collapse with a
 //! click, one row per location (the shown folder highlighted, click opens, middle click opens in a new tab, right
-//! click for the menu), keyboard navigation while it has the focus (F6, arrows, Enter, Esc), and the splitter on its
-//! right edge that resizes it.
+//! click for the menu), keyboard navigation while it has the focus (F6, arrows, Enter, Esc, F2 renames, Del deletes:
+//! `side_rename.rs`), headers and the rows of the user's lists dragged to a new place (`side_drag.rs`), and the
+//! splitter on its right edge that resizes it.
 
 use super::Root;
 use crate::glyphs::{self, Glyph};
@@ -129,11 +130,11 @@ impl Root {
         section: Section,
         index: usize,
         zoom: f32,
-        p: &Palette,
+        p: &'static Palette,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let collapsed = self.chrome.sidebar.collapsed.contains(&section);
-        div()
+        let header = div()
             .id(("side_header", index))
             .flex()
             .flex_none()
@@ -158,8 +159,8 @@ impl Root {
                     let entries = root.section_menu(section, cx);
                     root.open_menu(entries, e.position, window, cx);
                 }),
-            )
-            .into_any_element()
+            );
+        self.draggable_header(header, section, p, cx).into_any_element()
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -255,6 +256,8 @@ impl Root {
         let drop_folder = (!row.unreachable && !row.file && !filemar_core::virtual_folder::is_virtual(&row.path))
             .then(|| row.path.clone());
         let file = row.file;
+        let renaming = self.side_renaming(row);
+        let label = self.side_row_label(row, zoom, p, window, cx);
         let el = div()
             .id(("side_row", index))
             .flex()
@@ -271,7 +274,7 @@ impl Root {
             .when(!current, |d| d.hover(|s| s.bg(mix(p.content, p.text, 0.08))))
             .when(focused, |d| d.border_1().border_color(p.accent))
             // No path tooltip over an open context menu.
-            .when(self.menu.is_none(), |d| d.tooltip(Tooltip::text(tip)))
+            .when(self.menu.is_none() && !renaming, |d| d.tooltip(Tooltip::text(tip)))
             .when(!current, |d| {
                 d.on_click(cx.listener(move |root, _, window, cx| {
                     let action = if file { SideAction::OpenFile(go.clone()) } else { SideAction::Go(go.clone()) };
@@ -295,16 +298,8 @@ impl Root {
             )
             .child(expander)
             .child(icon)
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .overflow_hidden()
-                    .whitespace_nowrap()
-                    .text_ellipsis()
-                    .text_color(if row.dim { p.text_tertiary } else { p.text })
-                    .child(row.name.clone()),
-            );
+            .child(label);
+        let el = self.draggable_row(el, row, p, cx);
         let highlight = mix(p.content, p.accent, 0.28);
         match filemar_core::virtual_folder::tag_name(&row.path) {
             // Items dropped on a tag get it.
@@ -411,6 +406,14 @@ impl Root {
     }
 
     fn sidebar_key(&mut self, e: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        // The rename field keeps its keys (Up and Down move nothing here meanwhile).
+        if self.chrome.side_rename.is_some() {
+            return;
+        }
+        if self.side_command_key(e, window, cx) {
+            cx.stop_propagation();
+            return;
+        }
         let side = &mut self.chrome.sidebar;
         match e.keystroke.key.as_str() {
             "down" => side.move_focus(Some(1), false),

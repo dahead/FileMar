@@ -142,7 +142,6 @@ impl FileList {
         }
         let folder = self.item_folder(item as usize);
         let from = self.item_path(item as usize);
-        let to = folder.join(&new);
         let case_only = self.platform.path_case().eq(&new, &original);
         let send = self.sender();
         let _ = std::thread::Builder::new().name("rename".into()).spawn(move || {
@@ -154,16 +153,8 @@ impl FileList {
                         filemar_core::tf!("list.cannot_rename", original, e)
                     }
                 })
-            } else if !case_only && to.symlink_metadata().is_ok() {
-                if filemar_core::rename::is_case_alias(&folder, &original, &new) {
-                    // A file system that ignores case, mounted on Linux: the "existing" item is this one.
-                    filemar_core::rename::rename_case(&folder, &original, &new)
-                        .map_err(|e| filemar_core::tf!("list.cannot_rename", original, e))
-                } else {
-                    Err(filemar_core::tf!("list.cannot_rename_already_exists", new))
-                }
             } else {
-                std::fs::rename(&from, &to).map_err(|e| filemar_core::tf!("list.cannot_rename", original, e))
+                filemar_core::rename::rename_one(&folder, &original, &new, case_only)
             };
             send(match result {
                 Ok(()) => Async::Renamed { folder, old: original, new },

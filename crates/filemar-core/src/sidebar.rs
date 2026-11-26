@@ -1,6 +1,7 @@
-//! Order and visibility of the navigation pane's sections. The user moves sections up and down and hides the ones
-//! not wanted (setting, header context menu); sections missing from a stored order (added in a later version) are
-//! appended in their default place, stored names this version does not know are skipped.
+//! Order and visibility of the navigation pane's sections. The user moves sections up and down (header context
+//! menu, dragging the header) and hides the ones not wanted (setting, header context menu); sections missing from
+//! a stored order (added in a later version) are appended in their default place, stored names this version does
+//! not know are skipped.
 
 use crate::tr_mark;
 use serde::{Deserialize, Serialize};
@@ -124,6 +125,27 @@ impl SectionLayout {
         true
     }
 
+    /// Puts `section` where `target` stands (dragged onto its header): the sections between shift by one. Returns
+    /// false when both are the same.
+    pub fn move_to(&mut self, section: SidebarSection, target: SidebarSection) -> bool {
+        let mut order = self.ordered();
+        let (Some(from), Some(to)) =
+            (order.iter().position(|&s| s == section), order.iter().position(|&s| s == target))
+        else {
+            return false;
+        };
+        if !move_entry(&mut order, from, to) {
+            return false;
+        }
+        self.order = order;
+        true
+    }
+
+    /// Where `section` stands in the display order.
+    pub fn position(&self, section: SidebarSection) -> usize {
+        self.ordered().iter().position(|&s| s == section).unwrap_or(usize::MAX)
+    }
+
     /// Whether `section` can move by `delta` (a shown section lies in that direction).
     pub fn can_move(&self, section: SidebarSection, delta: isize) -> bool {
         self.clone().move_section(section, delta)
@@ -138,4 +160,15 @@ impl SectionLayout {
     ) -> bool {
         self.clone().move_among(section, delta, shown)
     }
+}
+
+/// Moves the entry at `from` to position `to` in one of the user's lists the pane shows (favorites, tags, saved
+/// searches, sections), the entries between shifting by one; false when either is out of range or both are equal.
+pub fn move_entry<T>(list: &mut Vec<T>, from: usize, to: usize) -> bool {
+    if from >= list.len() || to >= list.len() || from == to {
+        return false;
+    }
+    let item = list.remove(from);
+    list.insert(to, item);
+    true
 }

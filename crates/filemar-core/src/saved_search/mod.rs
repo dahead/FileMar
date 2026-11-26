@@ -191,18 +191,3 @@ pub fn upsert(list: &mut Vec<SavedSearch>, search: SavedSearch) -> usize {
         }
     }
 }
-
-/// Moves the entry at `from` by `delta` places (clamped); returns whether it moved.
-pub fn move_by(list: &mut [SavedSearch], from: usize, delta: isize) -> bool {
-    let to = from as isize + delta;
-    if from >= list.len() || to < 0 || to as usize >= list.len() || delta == 0 {
-        return false;
-    }
-    let to = to as usize;
-    if from < to {
-        list[from..=to].rotate_left(1);
-    } else {
-        list[to..=from].rotate_right(1);
-    }
-    true
-}

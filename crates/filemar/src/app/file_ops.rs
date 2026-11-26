@@ -173,6 +173,17 @@ impl Root {
         self.tabs.tabs.iter().filter_map(|t| t.list.clone()).collect()
     }
 
+    /// The tabs showing a renamed or moved folder (`(from, to)`) or one below it show it under its new path.
+    pub(super) fn lists_follow(&mut self, moved: &[(PathBuf, PathBuf)], cx: &mut Context<Self>) {
+        let case = Shared::get(cx).platform.path_case();
+        for list in self.all_lists() {
+            let shown = list.read(cx).folder().to_path_buf();
+            let Some((from, to)) = moved.iter().find(|(from, _)| case.is_under(&shown, from)) else { continue };
+            let new = to.join(shown.components().skip(from.components().count()).collect::<PathBuf>());
+            list.update(cx, |l, cx| l.show_folder(new, cx));
+        }
+    }
+
     /// Lists of this window showing one of `folders` read it again (a drag out of the window moved files: the
     /// target may be on a file system the watcher does not see), and subfolders compared below them are compared
     /// again (undo and redo may change files deep inside).
@@ -320,8 +331,8 @@ impl Root {
         cx.notify();
     }
 
-    /// An undoable change made by this window (rename, new folder, extract, a finished operation). Folder colors
-    /// follow renamed folders.
+    /// An undoable change made by this window (rename, new folder, extract, a finished operation). Folder colors,
+    /// favorites and the window's tabs showing them follow renamed folders.
     pub fn record_undo(&mut self, entry: UndoEntry, cx: &mut Context<Self>) {
         fn renames(entry: &UndoEntry, out: &mut Vec<(PathBuf, PathBuf)>) {
             match entry {
@@ -342,10 +353,14 @@ impl Root {
                     }
                     shared.save_settings();
                 }
-                for (old, new) in renamed {
-                    shared.tag_index.send(crate::tag_index::Msg::Move(old, new));
+                if favorites_follow(shared, &renamed) {
+                    shared.save_settings();
+                }
+                for (old, new) in &renamed {
+                    shared.tag_index.send(crate::tag_index::Msg::Move(old.clone(), new.clone()));
                 }
             });
+            self.lists_follow(&renamed, cx);
         }
         self.fops.undo.push(entry);
         // The caller names the operation when the step is one (`ops_changed`).
@@ -369,4 +384,16 @@ impl Root {
         .detach();
         cx.notify();
     }
+}
+
+/// The favorites at or below the renamed or moved paths (`(from, to)`) follow them; returns whether any changed.
+pub(super) fn favorites_follow(shared: &mut Shared, moved: &[(PathBuf, PathBuf)]) -> bool {
+    let case = shared.platform.path_case();
+    let settings = &mut shared.settings;
+    let mut changed = false;
+    for (from, to) in moved {
+        changed |=
+            filemar_core::places::follow_move(&mut settings.favorites, &mut settings.hidden_favorites, from, to, case);
+    }
+    changed
 }

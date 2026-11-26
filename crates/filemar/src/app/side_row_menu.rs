@@ -1,7 +1,9 @@
 //! The context menu of a navigation pane row (pinned, favorite, bookmark, user folder, drive, network location,
 //! subfolder of the tree): the same file and folder commands as the list's menu, applied to the row's item instead
-//! of the list's selection – open, expand, cut / copy / paste into, copy path, delete, pin, favorites, folder color,
-//! system file manager and terminal, network and volume entries, the system's menu (Windows) and Properties.
+//! of the list's selection – open, expand, cut / copy / paste into, copy path, rename, delete, pin, favorites and
+//! their order, folder color, system file manager and terminal, network and volume entries, the system's menu
+//! (Windows) and Properties. Rename and Delete show their keys, which act on the highlighted row while the pane has
+//! the keyboard.
 
 use super::Root;
 use crate::commands::{Cmd, Command};
@@ -30,6 +32,16 @@ impl Entries {
         self.label(group, Command::get(cmd).text(), f);
     }
 
+    /// Like [`Self::cmd`] with the command's shortcut (Rename, Delete: they act on the pane's highlighted row).
+    fn keyed(&mut self, group: u8, cmd: Cmd, f: impl Fn(&mut Root, &mut Window, &mut Context<Root>) + 'static) {
+        let root = self.root.clone();
+        let entry = MenuEntry::item(Command::get(cmd).text(), move |window, cx| {
+            let _ = root.update(cx, |root, cx| f(root, window, cx));
+        })
+        .shortcut(Command::get(cmd).shortcut_label());
+        self.push(group, entry);
+    }
+
     fn label(&mut self, group: u8, label: &str, f: impl Fn(&mut Root, &mut Window, &mut Context<Root>) + 'static) {
         let root = self.root.clone();
         self.push(
@@ -56,7 +68,8 @@ impl Entries {
 impl Root {
     pub(super) fn side_menu(&self, row: &Row, cx: &mut Context<Self>) -> Vec<MenuEntry> {
         if row.tag.is_some() {
-            return tag_menu(row, cx);
+            let moves = self.move_row_entries(row, cx);
+            return tag_menu(row, moves, cx);
         }
         if row.saved_search {
             return self.saved_search_row_menu(row, cx);
@@ -70,10 +83,12 @@ impl Root {
             return server_menu(address, cx);
         }
         let mut m = Entries { root: cx.weak_entity(), out: Vec::new(), group: 0 };
+        let moves = self.move_row_entries(row, cx);
+        let rename = self.side_can_rename(row, cx).then(|| row.clone());
         if row.file {
-            self.file_entries(&mut m, &path);
+            self.file_entries(&mut m, row, rename, moves);
         } else {
-            self.folder_entries(&mut m, row, cx);
+            self.folder_entries(&mut m, row, rename, moves, cx);
         }
         // Network locations: reconnect a remembered drive, or disconnect.
         match &row.network {
@@ -121,8 +136,9 @@ impl Root {
         m.out
     }
 
-    /// A favorite file: open, show in its folder, clipboard, delete, remove from the favorites.
-    fn file_entries(&self, m: &mut Entries, path: &Path) {
+    /// A favorite file: open, show in its folder, clipboard, rename, delete, remove from the favorites, move.
+    fn file_entries(&self, m: &mut Entries, row: &Row, rename: Option<Row>, moves: Vec<MenuEntry>) {
+        let path = row.path.as_path();
         let open = MenuEntry::item(Command::get(Cmd::Open).text(), {
             let (root, path) = (m.root.clone(), path.to_path_buf());
             move |window, cx| {
@@ -133,12 +149,14 @@ impl Root {
         m.push(0, open);
         m.action(0, t("common.open_file_location"), SideAction::ShowInFolder(path.to_path_buf()));
         clipboard_entries(m, path, false, true);
+        rename_entry(m, 3, rename);
         delete_entry(m, path);
         m.action(4, t("common.remove_favorites"), SideAction::RemoveFavorite(path.to_path_buf()));
+        moves.into_iter().for_each(|e| m.push(4, e));
     }
 
-    /// A folder, drive or location.
-    fn folder_entries(&self, m: &mut Entries, row: &Row, cx: &App) {
+    /// A folder, drive or location (`rename`: the row when it can be renamed, `moves`: its Move up / Move down).
+    fn folder_entries(&self, m: &mut Entries, row: &Row, rename: Option<Row>, moves: Vec<MenuEntry>, cx: &App) {
         let path = &row.path;
         let shared = Shared::get(cx);
         let open = {
@@ -166,11 +184,11 @@ impl Root {
         if virtual_folder::is_virtual(path) || row.dim {
             return;
         }
-        // Drives, network locations, the user folders (Home, Documents, Desktop …) and cloud roots are not cut or
-        // deleted from here, like in Explorer (their subfolders are).
-        let fixed = matches!(row.section, Section::Drives | Section::QuickAccess | Section::Cloud);
-        let movable = path.parent().is_some() && (row.sub || (row.network.is_none() && !fixed));
+        // Drives, network locations, the user folders (Home, Documents, Desktop …) and cloud roots are not cut,
+        // renamed or deleted from here, like in Explorer (their subfolders are).
+        let movable = super::side_rename::side_item_movable(row);
         clipboard_entries(m, path, true, movable);
+        rename_entry(m, 3, rename);
         if movable {
             delete_entry(m, path);
         }
@@ -182,6 +200,7 @@ impl Root {
         } else {
             m.action(4, Command::get(Cmd::AddToFavorites).text(), SideAction::AddFavorite(path.clone()));
         }
+        moves.into_iter().for_each(|e| m.push(4, e));
         if filemar_core::remote::is_remote(path) {
             return; // no folder colors, file manager or terminal for a server's folders
         }
@@ -238,10 +257,17 @@ fn clipboard_entries(m: &mut Entries, path: &Path, folder: bool, movable: bool) 
     m.cmd(2, Cmd::CopyName, move |_, _, cx| copy_path(&target, PathFormat::Name, cx));
 }
 
+/// Rename: the row's name turns into a text field (`row`: the row when it can be renamed).
+fn rename_entry(m: &mut Entries, group: u8, row: Option<Row>) {
+    if let Some(row) = row {
+        m.keyed(group, Cmd::Rename, move |root, window, cx| root.start_side_rename(&row, window, cx));
+    }
+}
+
 /// Delete: moves the item to the trash (undoable, like Del in the list).
 fn delete_entry(m: &mut Entries, path: &Path) {
     let paths = vec![path.to_path_buf()];
-    m.cmd(3, Cmd::Delete, move |root, _, cx| {
+    m.keyed(3, Cmd::Delete, move |root, _, cx| {
         let id = root.id.clone();
         crate::ops::start(OpKind::Trash, paths.clone(), None, &id, cx);
     });
@@ -285,14 +311,24 @@ fn server_menu(address: &str, cx: &mut Context<Root>) -> Vec<MenuEntry> {
     m.out
 }
 
-/// A tag's row: show its items (here or in a new tab), edit its name and color, delete it.
-fn tag_menu(row: &Row, cx: &mut Context<Root>) -> Vec<MenuEntry> {
+/// A tag's row: show its items (here or in a new tab), rename it in place, edit its name and color, move it
+/// (`moves`), delete it.
+fn tag_menu(row: &Row, moves: Vec<MenuEntry>, cx: &mut Context<Root>) -> Vec<MenuEntry> {
     let mut m = Entries { root: cx.weak_entity(), out: Vec::new(), group: 0 };
     m.action(0, Command::get(Cmd::Open).text(), SideAction::Go(row.path.clone()));
     m.action(0, Command::get(Cmd::OpenInNewTab).text(), SideAction::GoNewTab(row.path.clone()));
     let name = row.name.to_string();
     let edit = name.clone();
+    rename_entry(&mut m, 1, Some(row.clone()));
     m.label(1, t("tags.edit_tag_menu"), move |root, window, cx| root.open_tag_edit(Some(edit.clone()), window, cx));
-    m.label(1, t("tags.delete_tag_menu"), move |root, window, cx| root.ask_delete_tag(&name, window, cx));
+    moves.into_iter().for_each(|e| m.push(2, e));
+    let delete = MenuEntry::item(t("tags.delete_tag_menu"), {
+        let root = m.root.clone();
+        move |window, cx| {
+            let _ = root.update(cx, |root, cx| root.ask_delete_tag(&name, window, cx));
+        }
+    })
+    .shortcut(Command::get(Cmd::Delete).shortcut_label());
+    m.push(3, delete);
     m.out
 }

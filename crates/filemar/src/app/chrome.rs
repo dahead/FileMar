@@ -28,6 +28,8 @@ pub struct Chrome {
     pub sidebar_scroll: gpui::ScrollHandle,
     /// The keyboard highlight moved: the next draw scrolls it into view.
     pub sidebar_reveal: bool,
+    /// A row of the pane being renamed in place (F2).
+    pub side_rename: Option<super::side_rename::SideRename>,
     pub sidebar_width: f32,
     /// Last known position and size, saved with the session.
     pub geometry: WindowGeometry,
@@ -61,6 +63,7 @@ impl Chrome {
             sidebar_focus: cx.focus_handle(),
             sidebar_scroll: gpui::ScrollHandle::new(),
             sidebar_reveal: false,
+            side_rename: None,
             sidebar_width: if session.sidebar_width > 0.0 { session.sidebar_width } else { m::SIDEBAR_WIDTH },
             geometry: session.geometry,
             tab_only: false,

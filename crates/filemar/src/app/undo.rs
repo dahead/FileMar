@@ -1,7 +1,7 @@
 //! Undo (Ctrl+Z) and redo (Ctrl+Y, Ctrl+Shift+Z) with the window's undo stack. Both revert a step on a worker
 //! (`filemar_core::undo::undo`): undoing hands back the step that redoes what was reverted, redoing hands back the
-//! step that undoes it again. Folder colors follow renamed and moved folders; lists showing the changed folders
-//! reload.
+//! step that undoes it again. Folder colors and favorites follow renamed and moved folders; lists showing the
+//! changed folders reload.
 
 use super::Root;
 use crate::shared::Shared;
@@ -75,14 +75,21 @@ impl Root {
                 self.fops.undo.push_redo(inverse);
             }
         }
-        // Folder colors go back with the renamed or moved folders that were reverted.
-        cx.update_global::<Shared, _>(|shared, _| {
-            if !shared.settings.folder_colors.is_empty()
-                && colors_back(&mut shared.settings.folder_colors, &entry, &errors)
-            {
-                shared.save_settings();
-            }
-        });
+        // Folder colors and favorites go back with the renamed or moved folders that were reverted.
+        let mut back = Vec::new();
+        moved_back(&entry, &errors, &mut back);
+        if !back.is_empty() {
+            cx.update_global::<Shared, _>(|shared, _| {
+                let colored = !shared.settings.folder_colors.is_empty();
+                for (from, to) in back.iter().filter(|_| colored) {
+                    shared.settings.folder_colors.move_path(from, to);
+                }
+                if super::file_ops::favorites_follow(shared, &back) || colored {
+                    shared.save_settings();
+                }
+            });
+            self.lists_follow(&back, cx);
+        }
         if let UndoEntry::SavedSearch { before, after, index } = &entry {
             self.put_back_saved_search(before.as_deref(), after.as_deref(), *index, cx);
         }
@@ -105,30 +112,20 @@ impl Root {
     }
 }
 
-/// Moves the colors of the folders `entry` renamed or moved back (not those in `errors`); true if any moved.
-fn colors_back(
-    colors: &mut filemar_core::folder_colors::FolderColors,
-    entry: &UndoEntry,
-    errors: &[(PathBuf, String)],
-) -> bool {
+/// The (from, to) moves of the items `entry` renamed or moved that were put back (not those in `errors`).
+fn moved_back(entry: &UndoEntry, errors: &[(PathBuf, String)], out: &mut Vec<(PathBuf, PathBuf)>) {
     let failed = |p: &Path| errors.iter().any(|(e, _)| e == p);
-    let mut moved = false;
     match entry {
         UndoEntry::Rename { folder, pairs } => {
-            for (old, new) in pairs.iter().filter(|(_, new)| !failed(&folder.join(new))) {
-                colors.move_path(&folder.join(new), &folder.join(old));
-                moved = true;
-            }
+            let back = pairs.iter().map(|(old, new)| (folder.join(new), folder.join(old)));
+            out.extend(back.filter(|(now, _)| !failed(now)));
         }
         UndoEntry::Move { pairs } => {
-            for (from, to) in pairs.iter().filter(|(_, to)| !failed(to)) {
-                colors.move_path(to, from);
-                moved = true;
-            }
+            out.extend(pairs.iter().filter(|(_, to)| !failed(to)).map(|(from, to)| (to.clone(), from.clone())));
         }
         UndoEntry::Batch(entries) => {
             for e in entries.iter().rev() {
-                moved |= colors_back(colors, e, errors);
+                moved_back(e, errors, out);
             }
         }
         UndoEntry::Created { .. }
@@ -139,7 +136,6 @@ fn colors_back(
         | UndoEntry::Unlinked { .. }
         | UndoEntry::SavedSearch { .. } => {}
     }
-    moved
 }
 
 /// "rename", "move", … for the undo message: what the step `entry` reverts did.

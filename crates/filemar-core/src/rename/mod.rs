@@ -5,7 +5,7 @@ mod execute;
 mod many;
 mod pattern;
 
-pub use execute::{RenameResult, execute, is_case_alias, rename_case};
+pub use execute::{RenameResult, execute, is_case_alias, rename_case, rename_one};
 pub use many::{execute_many, rename_many_job};
 
 use crate::naming::{NameRules, split_name};
