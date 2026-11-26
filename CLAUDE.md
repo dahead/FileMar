@@ -157,7 +157,7 @@ crate has its own). After adding ids: `cargo run -p filemar-i18n -- update`, the
 
 Each thing to remember is one sentence here, never a Claude memory file and never a reference to another file.
 
-- The version in `[workspace.package]` (now 0.1.9) stays as it is until the user asks for a new one.
+- The version in `[workspace.package]` (now 0.1.11) stays as it is until the user asks for a new one.
 - The build number in Settings → About is the commit count plus the short hash (`crates/filemar/build.rs`, from git
   or `FILEMAR_BUILD`), so it rises with every commit and needs no manual bump.
 - The startup trace marks (`main.rs`: "shared state ready", "updater started", "system accent read", "window
