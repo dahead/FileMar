@@ -208,6 +208,19 @@ Each thing to remember is one sentence here, never a Claude memory file and neve
 - Todo: the new views (3D landscape, FSN, timeline, metro map, FPS, platformer, icicle, treemap, sunburst, calendar
   heatmap, library) follow the theme (light, dark, named themes, accent through `theme::palette`) as far as their
   look allows.
+- Todo (user, 2026-11-26): the special views' key settings (FPS and platformer key sections, now on the View
+  settings page) move to the Keyboard shortcuts page.
+- Todo (user, 2026-11-26): the Theme submenu leaves the View menu, the theme is chosen in the settings only (with the
+  user's approval as an exception to "every function in the menu bar").
+- Bug (user, 2026-11-26): Edit → Show file operations is always in the menu but shows nothing while the window has
+  no file operation, so it has to be left out of the menu (`widgets::menu::prune`) whenever there is nothing to show.
+- Todo (user, 2026-11-26): the View settings page lists the general view settings, sorting, columns and then "Dates
+  and times", and the special views (3D landscape, FSN, timeline, FPS, platformer …) come last, set apart by a
+  separator or another heading color, or on a settings page of their own.
+- Bug (user, 2026-11-26): the navigation pane's Saved searches section stays hidden while there is no saved search
+  (`Sidebar::push_section` drops empty sections), so its header menu with "New saved search" cannot be reached and
+  the user finds no saved searches anywhere besides Go → New saved search; it has to be visible while empty, with a
+  way to create one.
 - A tab keeps its look (view, zoom, sort, grouping, columns) while it browses, even on a double click into a folder,
   and only a folder whose look the user saved with the save button left of the favorite star opens with its own (the
   old automatic per-folder remembering is gone at the user's wish).
