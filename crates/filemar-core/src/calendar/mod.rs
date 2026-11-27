@@ -34,9 +34,10 @@ impl DateKind {
     }
 }
 
-/// The three dates of a file by [`DateKind`]; a date the file system does not record is the date modified.
+/// The three dates of a file by [`DateKind`]; a date the file system does not record (0) is the date modified.
+/// Negative times are real dates before 1970.
 pub fn dates_of(modified: i64, created: i64, accessed: i64) -> [i64; 3] {
-    let or_modified = |t: i64| if t > 0 { t } else { modified };
+    let or_modified = |t: i64| if t != 0 { t } else { modified };
     [modified, or_modified(created), or_modified(accessed)]
 }
 
@@ -227,7 +228,8 @@ impl Builder {
         self.table.total_files += 1;
         self.table.total_bytes += size;
         for (&date, days) in dates.iter().zip(&mut self.days) {
-            if date > 0
+            // 0 is unknown; negative times are dates before 1970.
+            if date != 0
                 && let Some(day) = self.cache.day(date)
             {
                 let entry = days.entry(day).or_default();
