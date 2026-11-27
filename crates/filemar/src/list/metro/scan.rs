@@ -16,11 +16,11 @@ use std::sync::Arc;
 
 /// What the tree is for: read from disk with or without hidden items (and for which refresh), or taken from the
 /// list of a load.
-/// `List` holds the load and index epoch (`FileList::index_stamp`): a refresh that brings other items changes it.
+/// `List` holds `FileList::built_stamp`: a refresh that brings other items changes it, and so do a search's hits.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Source {
     Disk { hidden: bool, refreshes: u64 },
-    List { generation: (u64, u64) },
+    List { generation: (u64, u64, u32) },
 }
 
 /// The tags of `tree`'s folders below `anchor` as the tag index knows them (blocking: on the worker).
@@ -41,7 +41,7 @@ pub(in crate::list) struct ScanState {
 
 impl ScanState {
     /// Whether the tree (being) made fits the list's state.
-    pub(super) fn fits(&self, local: bool, hidden: bool, generation: (u64, u64), refreshes: u64) -> bool {
+    pub(super) fn fits(&self, local: bool, hidden: bool, generation: (u64, u64, u32), refreshes: u64) -> bool {
         self.source == Some(if local { Source::Disk { hidden, refreshes } } else { Source::List { generation } })
     }
 
@@ -66,7 +66,7 @@ impl FileList {
             let name = anchor.file_name().unwrap_or(anchor.as_os_str());
             let dirs = self.view.iter().map(|&i| i as usize).filter(|&i| self.listing.item(i).is_dir());
             let names: Vec<&OsStr> = dirs.map(|i| self.listing.os_name(i)).collect();
-            self.metro.scan.source = Some(Source::List { generation: self.index_stamp() });
+            self.metro.scan.source = Some(Source::List { generation: self.built_stamp() });
             let tree = Arc::new(Tree::flat(name, names));
             return self.set_metro_tree(anchor.clone(), tree, Vec::new());
         }

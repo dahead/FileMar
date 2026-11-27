@@ -38,6 +38,17 @@ impl FileList {
         (self.load_generation, self.index_epoch)
     }
 
+    /// What a view built once from the items (treemap, calendar or metro map of server folders and search hits)
+    /// stands for: [`Self::index_stamp`] and, while a search runs, how often its hits doubled, so such a view grows
+    /// with the hits but is built only O(log n) times; `u32::MAX` once the search is done.
+    pub(super) fn built_stamp(&self) -> (u64, u64, u32) {
+        let hits = match self.is_search_running() {
+            true => usize::BITS - self.listing.len().leading_zeros(),
+            false => u32::MAX,
+        };
+        (self.load_generation, self.index_epoch, hits)
+    }
+
     pub fn listing_stamp(&self) -> ListingStamp {
         ListingStamp { load: self.load_generation, epoch: self.index_epoch, content: self.content_version }
     }

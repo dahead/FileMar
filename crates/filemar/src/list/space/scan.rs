@@ -20,11 +20,11 @@ pub(in crate::list) enum SpaceMsg {
 }
 
 /// What the tree is for: read from disk (for which refresh), or taken from the list of a load.
-/// `List` holds the load and index epoch (`FileList::index_stamp`): a refresh that brings other items changes it.
+/// `List` holds `FileList::built_stamp`: a refresh that brings other items changes it, and so do a search's hits.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Source {
     Disk { refreshes: u64 },
-    List { generation: (u64, u64) },
+    List { generation: (u64, u64, u32) },
 }
 
 #[derive(Default)]
@@ -40,7 +40,7 @@ pub(super) struct ScanState {
 
 impl ScanState {
     /// Whether the tree (being) made fits the list's state.
-    pub fn fits(&self, local: bool, generation: (u64, u64), refreshes: u64) -> bool {
+    pub fn fits(&self, local: bool, generation: (u64, u64, u32), refreshes: u64) -> bool {
         self.source == Some(if local { Source::Disk { refreshes } } else { Source::List { generation } })
     }
 
@@ -57,7 +57,7 @@ impl ScanState {
 impl FileList {
     /// Starts reading the tree below the root.
     pub(super) fn space_scan(&mut self, local: bool) {
-        let (loading, stamp) = (self.is_loading(), self.index_stamp());
+        let (loading, stamp) = (self.is_loading(), self.built_stamp());
         let sc = &mut self.space.scan;
         for old in [sc.job.take(), sc.patch.take()].into_iter().flatten() {
             old.cancel();
