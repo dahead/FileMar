@@ -255,13 +255,28 @@ impl<'a> ListInfo<'a> {
         self.compared.shown_result()
     }
 
+    /// The item of file `f` of the shown compare result (a duplicate group's file).
+    pub fn compared_item(&self, core: &ListCore, f: u32) -> ItemIx {
+        // `read_compared` pushes one item per file of the result, in its order, so file `f` is item `f`.
+        let i = ItemIx::new(f);
+        debug_assert!(
+            self.compare_result(core).is_none_or(|r| {
+                let path = &r.files[f as usize].path;
+                // Items still loading are not there yet.
+                !core.listing.contains(i) || core.listing.os_name(i) == path.file_name().unwrap_or(path.as_os_str())
+            }),
+            "file {f} of the compare result is not item {f}"
+        );
+        i
+    }
+
     /// Per item: its duplicate group's index + 1, 0 for unique files (for "Group by").
     pub fn duplicate_marks(&self, core: &ListCore) -> ItemVec<u64> {
         let Some(r) = self.compare_result(core) else { return ItemVec::new() };
         let mut marks = ItemVec::filled(r.files.len(), 0u64);
         for (g, group) in r.groups.iter().enumerate() {
             for &f in &group.files {
-                marks[ItemIx::new(f)] = g as u64 + 1;
+                marks[self.compared_item(core, f)] = g as u64 + 1;
             }
         }
         marks

@@ -23,13 +23,13 @@ impl FileList {
     /// Selects every duplicate but the one `rule` keeps per group; the cursor goes to the first selected item.
     pub fn select_duplicates(&mut self, rule: Keep, cx: &mut Context<Self>) {
         let Some(result) = self.compare_result() else { return };
+        let info = self.info();
         let rank = self.ranks();
         let mut selected: Vec<ItemIx> = Vec::new();
         let mut members: Vec<ItemIx> = Vec::new();
         for group in &result.groups {
             members.clear();
-            // The duplicates view lists the result's files in order: file `i` is item `i`.
-            let files = group.files.iter().map(|&i| ItemIx::new(i));
+            let files = group.files.iter().map(|&f| info.compared_item(&self.core, f));
             members.extend(files.filter(|&i| rank.get(i).is_some_and(|&r| r != u32::MAX)));
             members.sort_unstable_by_key(|&i| rank[i]);
             let candidates: Vec<Candidate<'_>> = members
@@ -60,10 +60,11 @@ impl FileList {
     /// file (their whole group is selected).
     pub fn hard_link_pairs(&self) -> (Vec<LinkPair>, usize) {
         let Some(result) = self.compare_result() else { return (Vec::new(), 0) };
+        let info = self.info();
         let rank = self.ranks();
         let (mut pairs, mut alone) = (Vec::new(), 0);
         for group in &result.groups {
-            let files = group.files.iter().map(|&i| ItemIx::new(i));
+            let files = group.files.iter().map(|&f| info.compared_item(&self.core, f));
             let mut members: Vec<ItemIx> = files.filter(|&i| rank.get(i).is_some_and(|&r| r != u32::MAX)).collect();
             members.sort_unstable_by_key(|&i| rank[i]);
             let (chosen, rest): (Vec<ItemIx>, Vec<ItemIx>) =
