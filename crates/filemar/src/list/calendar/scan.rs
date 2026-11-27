@@ -71,9 +71,12 @@ impl Calendar {
     /// Starts reading the files below the root.
     pub(super) fn scan(&mut self, vcx: &mut ViewMut<'_>, local: bool) {
         let (loading, stamp) = (vcx.is_loading(), vcx.built_stamp());
+        self.scan.job.restart();
+        self.scan.cancel_range();
+        if local || loading {
+            self.forget_flat();
+        }
         let sc = &mut self.scan;
-        sc.job.restart();
-        sc.cancel_range();
         let Some(root) = self.root.clone() else { return };
         if !local {
             if loading {
@@ -189,6 +192,22 @@ impl Calendar {
                 }
             }
         }
+    }
+
+    /// Lets a table taken from the list's items go: its files stand for the items of a list that is gone or being
+    /// read again, so a click, key or drop on them until the next table would act on other items. The selected days
+    /// stay.
+    fn forget_flat(&mut self) {
+        if self.table.is_none() || self.flat.0 != self.tables {
+            return;
+        }
+        self.flat.1.clear();
+        (self.table, self.files_key, self.items_key, self.hovered, self.tip) = (None, None, None, None, None);
+        self.row_anchor = None;
+        self.picked.clear();
+        self.repick.clear();
+        self.files.clear();
+        self.files_version += 1;
     }
 
     /// Shows `table`: the selected days stay, their files and the picked ones among them are found again in it.

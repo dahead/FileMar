@@ -24,8 +24,11 @@ impl Space {
     /// Starts reading the tree below the root.
     pub(super) fn scan(&mut self, vcx: &mut ViewMut<'_>, local: bool) {
         let (loading, stamp) = (vcx.is_loading(), vcx.built_stamp());
+        self.scan.restart();
+        if local || loading {
+            self.forget_flat();
+        }
         let sc = &mut self.scan;
-        sc.restart();
         let Some(root) = self.root.clone() else { return };
         if !local {
             if loading {
@@ -103,6 +106,19 @@ impl Space {
                 self.swap_tree(vcx, tree, Vec::new());
             }
         }
+    }
+
+    /// Lets a flat tree go: its nodes stand for the items of a list that is gone or being read again, so a click,
+    /// key or drop on them until the next tree would act on other items.
+    fn forget_flat(&mut self) {
+        if self.flat.is_empty() {
+            return;
+        }
+        self.flat.clear();
+        (self.tree, self.cursor, self.hovered, self.tip, self.items_key) = (None, None, None, None, None);
+        (self.focus, self.listed, self.list_scroll, self.glide.active) = (0, 0, 0.0, false);
+        self.picked.clear();
+        self.hits.clear();
     }
 
     /// Shows `tree` (`flat`: the list item of each node below the root of a flat tree, else empty): the picked
