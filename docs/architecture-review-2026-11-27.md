@@ -184,6 +184,11 @@ Translating in core is intended (i18n lives in core), so that stays. What is nee
   new dependency needed.
 - One per-path error type (`OpError`) everywhere, also for `file_ops::Trash`.
 
+Status: partly done (2026-11-27), `f8f3a672`: the English error texts of core, platform, remote and the updater
+have message ids (19 new ids in `en.po` and `de.po`; "cancelled" uses `common.cancelled`); only the errors of the
+socket between filemar processes stay English, they only reach the log. Still open: typed errors instead of
+`Result<_, String>`, one per-path error type.
+
 ### A6 – The `Platform` trait: 92 methods, mixed concerns, mixed conventions
 
 Finding (`filemar-platform/src/lib.rs:90–408`):
@@ -207,6 +212,10 @@ Suggestion:
 - Optional features as `Option<&dyn Volumes>` instead of a flag plus default errors.
 - One `LaunchRequest { program, args: Vec<OsString>, dir, elevation, window }` for all program starts.
 - UI-thread functions (drag, native menu, window chrome) in a trait of their own, so worker code cannot reach them.
+
+Status: dead methods removed (2026-11-27), `e0011fa0`: `send_chord`, `send_click`, `window_snapping`,
+`memory_usage`, `private_memory`, `named_memory`, `trash_restore` with `windows/input.rs` and both `memory.rs`.
+Still open: the split into traits.
 
 ### A7 – Two transfer engines and three file system abstractions
 
@@ -240,6 +249,10 @@ Finding:
 
 Suggestion: `PathCase::same_path(&Path, &Path)` and `is_under` that compare component by component with `os_eq`;
 `History` with `PathBuf` (serialized as bytes where JSON needs it).
+
+Status: done (2026-11-27), `40e9ee62`: `PathCase::same_path` and a component-wise `is_under`, the seven lossy
+comparisons replaced; `History` keeps `VecDeque<PathBuf>` (saved as strings in `session.json`, lossy for names that
+are not valid Unicode, like the tab's own path). `path_key` stays lossy (map keys).
 
 ### A9 – Several ways for background work, global state, platform access and keys
 
@@ -277,9 +290,11 @@ Suggestion: when a file is split for the limit, split out a type with its own in
   (`listing/mod.rs:224`), `start_copy_as` (`file_ops/mod.rs:140`), `save_png` (`image_util.rs:39`), `take_bell`,
   `mark_all_dirty` (`terminal/mod.rs`), `undo_forward` (`history.rs:63`), `reopen_window`, `find_tab_session`
   (`session.rs`), `heading_to` (`fps/walk.rs:90`), `object_of` (`plat/level.rs:172`), `Image::is_visible`
-  (`types.rs:23`). Use `pub(crate)` where possible so the compiler finds such items.
+  (`types.rs:23`). Use `pub(crate)` where possible so the compiler finds such items. Done (2026-11-27) in `e0011fa0`,
+  with `NameHit` and `History::undo_back`, which had no callers either; `pub(crate)` not yet.
 - N2 – Commented-out code: `trace.rs:44–63`, `app/mod.rs:147–149`.
-- N3 – `History::navigated` drops the oldest entry with `Vec::remove(0)` (`history.rs:38`); `VecDeque` fits.
+- N3 – `History::navigated` drops the oldest entry with `Vec::remove(0)` (`history.rs:38`); `VecDeque` fits. Done
+  in `40e9ee62`.
 - N4 – The fps and platformer label functions return `String` per frame (`t(..).to_owned()`,
   `plat/labels.rs:56–67`, `fps/labels.rs`); `Cow<'static, str>` avoids the copies. Few labels per frame, so not
   urgent.
