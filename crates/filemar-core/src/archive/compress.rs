@@ -7,7 +7,7 @@
 //! only "store" (0) and "fastest" (every other level), because `ruzstd` implements no other encoder level.
 
 use super::format::ArchiveFormat;
-use super::meter::{Meter, cancelled};
+use super::meter::Meter;
 use super::source::Source;
 use super::unix_to_dos;
 use crate::control::Control;
@@ -140,7 +140,7 @@ impl Walk<'_> {
         let mut stack: Vec<(PathBuf, String)> = self.sources.iter().map(|p| (p.clone(), source_name(p))).collect();
         stack.reverse();
         while let Some((path, name)) = stack.pop() {
-            self.meter.control.checkpoint().map_err(|_| cancelled())?;
+            self.meter.control.checkpoint()?;
             if path == self.target {
                 continue;
             }

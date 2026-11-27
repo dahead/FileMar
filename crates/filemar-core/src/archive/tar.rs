@@ -18,7 +18,7 @@ pub(super) fn entries(format: ArchiveFormat, archive: &Path, stop: &dyn Fn() -> 
     let mut out = Vec::new();
     for (i, entry) in tar.entries()?.enumerate() {
         if stop() {
-            return Err(super::meter::cancelled());
+            return Err(crate::control::Cancelled.into());
         }
         let entry = entry?;
         let header = entry.header();

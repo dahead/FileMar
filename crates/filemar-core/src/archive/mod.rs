@@ -18,7 +18,6 @@ pub use compress::{DEFAULT_LEVEL, archive_name, compress, compress_job};
 pub use extract::{ExtractResult, extract, extract_here, extract_with};
 pub use extract_job::{extract_job, extracted_size};
 pub use format::ArchiveFormat;
-pub use meter::cancelled;
 
 use crate::listing::{ATTR_DIRECTORY, ItemMeta, Listing};
 use std::collections::HashSet;
