@@ -16,8 +16,8 @@ pub enum PlaceKind {
     Archive { archive: PathBuf },
     /// A folder on a server (`sftp://user@host/path`).
     Remote(RemotePath),
-    /// A path with a server's scheme that is no valid server address (`sftp://` without a host): treated as a
-    /// server by every check but read as a local folder.
+    /// A path with a server's scheme that is no valid server address (`sftp://` without a host): on no server and
+    /// not on this computer, so nothing can be read or created there.
     BadRemote,
     /// "This PC": the drives (`::ThisPC`).
     ThisPc,
@@ -92,7 +92,7 @@ impl PlaceKind {
 
     /// The folder can take new items (create, paste, drop, move into): a folder on this computer or a server.
     pub fn takes_items(&self) -> bool {
-        matches!(self, PlaceKind::Local | PlaceKind::Remote(_) | PlaceKind::BadRemote)
+        matches!(self, PlaceKind::Local | PlaceKind::Remote(_))
     }
 
     /// The items can be renamed (and deleted, cut): those of a folder that takes items, and a saved search's

@@ -3,6 +3,7 @@
 //! folder) collects everything and sorts it on the worker, so the UI thread only swaps the result in.
 //! Dropping the [`Loader`] cancels the read: the folder reader stops at its next chunk of entries.
 
+use filemar_core::cloud::server::NEEDS_HOST;
 use filemar_core::dir_reader::DirReader;
 use filemar_core::i18n::t;
 use filemar_core::listing::sort::{self, FolderPlacement, SortOrder};
@@ -128,9 +129,9 @@ impl Loader {
                     result
                 }
                 PlaceKind::Remote(remote) => read_remote(remote, &mut visit, &stop),
-                // A local folder or a share list (the platform's reader lists the shares); a server address that
-                // does not parse is read the same way and fails. Leaving the folder stops the read itself (no `statx`
-                // for the rest of a slow folder).
+                PlaceKind::BadRemote => Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, t(NEEDS_HOST))),
+                // A local folder or a share list (the platform's reader lists the shares). Leaving the folder stops
+                // the read itself (no `statx` for the rest of a slow folder).
                 _ => reader.read_dir_until(folder, &mut visit, &|| stop.load(Ordering::Relaxed)),
             };
             if stop.load(Ordering::Relaxed) {
