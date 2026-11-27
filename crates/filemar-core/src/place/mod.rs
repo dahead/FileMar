@@ -1,0 +1,150 @@
+//! The place a list or tab shows (not a favorite: those are [`crate::places`]): its path as text, as it travels
+//! through filemar (tabs, history, session, address bar), and its kind, parsed once from that text. Code asks the
+//! kind what it may do with the place instead of looking at the text. The text stays exactly as it came (a
+//! server's subfolder joined on Windows keeps its `\`), so [`Place::path`] gives back what was parsed.
+
+mod kind;
+
+pub use kind::PlaceKind;
+
+use crate::remote::RemotePath;
+use crate::virtual_folder;
+use std::path::{Path, PathBuf};
+
+/// The folders named like an archive (`backup.zip/`) that the folder readers found to be real folders. Core does no
+/// I/O to find out; the app keeps what its readers learned.
+pub trait RealFolders {
+    fn is_real_folder(&self, path: &Path) -> bool;
+}
+
+/// No folder named like an archive is known to be real: every such name is taken as an archive.
+pub struct NoRealFolders;
+
+impl RealFolders for NoRealFolders {
+    fn is_real_folder(&self, _path: &Path) -> bool {
+        false
+    }
+}
+
+/// A place: its text and its kind, always in step (the fields are only set together, by [`Place::parse`] or the
+/// constructors).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Place {
+    path: PathBuf,
+    kind: PlaceKind,
+}
+
+impl Default for Place {
+    /// No place yet (an empty path, a list before its first folder).
+    fn default() -> Self {
+        Place { path: PathBuf::new(), kind: PlaceKind::Local }
+    }
+}
+
+impl AsRef<Path> for Place {
+    fn as_ref(&self) -> &Path {
+        &self.path
+    }
+}
+
+impl Place {
+    /// The place `path` names. No I/O; `real` tells real folders named like archives from archives.
+    pub fn parse(path: impl Into<PathBuf>, real: &dyn RealFolders) -> Place {
+        let path = path.into();
+        let kind = PlaceKind::of(&path, real);
+        Place { path, kind }
+    }
+
+    /// The same text parsed again: an archive's kind may have changed since `real` learned more folders.
+    pub fn reparse(self, real: &dyn RealFolders) -> Place {
+        Place::parse(self.path, real)
+    }
+
+    pub fn this_pc() -> Place {
+        made(PathBuf::from(virtual_folder::THIS_PC), PlaceKind::ThisPc)
+    }
+
+    pub fn trash() -> Place {
+        made(PathBuf::from(virtual_folder::TRASH), PlaceKind::Trash)
+    }
+
+    pub fn jobs() -> Place {
+        made(PathBuf::from(virtual_folder::JOBS), PlaceKind::Jobs)
+    }
+
+    /// The items carrying the tag `name` (not empty).
+    pub fn tag(name: &str) -> Place {
+        made(virtual_folder::tag_path(name), PlaceKind::Tag)
+    }
+
+    /// The results of the saved search `name` (not empty).
+    pub fn saved_search(name: &str) -> Place {
+        made(virtual_folder::search_path(name), PlaceKind::Search)
+    }
+
+    /// The result of compare job `id`.
+    pub fn compare(id: u64) -> Place {
+        made(virtual_folder::compare_path(id), PlaceKind::Compare(id))
+    }
+
+    /// A folder on a server.
+    pub fn remote(at: RemotePath) -> Place {
+        made(at.to_path(), PlaceKind::Remote(at))
+    }
+
+    /// The text, exactly as parsed.
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
+    pub fn into_path(self) -> PathBuf {
+        self.path
+    }
+
+    pub fn kind(&self) -> &PlaceKind {
+        &self.kind
+    }
+
+    /// The folder on this computer (not empty) that the system can open and watch.
+    pub fn local_folder(&self) -> Option<&Path> {
+        (self.kind == PlaceKind::Local && !self.path.as_os_str().is_empty()).then_some(self.path.as_path())
+    }
+
+    /// The folder a shell can change into for this place: a local folder itself, for a folder inside an archive the
+    /// folder the archive lies in; `None` for every other place.
+    pub fn shell_folder(&self) -> Option<&Path> {
+        match &self.kind {
+            PlaceKind::Local => Some(&self.path),
+            PlaceKind::Archive { archive } => archive.parent(),
+            _ => None,
+        }
+    }
+
+    /// The tag a tag view shows.
+    pub fn tag_name(&self) -> Option<&str> {
+        (self.kind == PlaceKind::Tag).then(|| virtual_folder::tag_name(&self.path)).flatten()
+    }
+
+    /// The saved search a search view shows.
+    pub fn search_name(&self) -> Option<&str> {
+        (self.kind == PlaceKind::Search).then(|| virtual_folder::search_name(&self.path)).flatten()
+    }
+
+    /// The folder "Up" leads to: the parent folder (on a server up to its root); from a share its server's share
+    /// list; from a drive root or the file system root "This PC" (with `drives_in_this_pc`); none from a virtual
+    /// folder.
+    pub fn parent(&self, drives_in_this_pc: bool) -> Option<PathBuf> {
+        match &self.kind {
+            PlaceKind::Remote(at) => at.parent().map(|p| p.to_path()),
+            PlaceKind::BadRemote => None,
+            kind if kind.is_virtual() => None,
+            _ => virtual_folder::local_parent(&self.path, drives_in_this_pc),
+        }
+    }
+}
+
+/// A place made by a constructor: in debug builds, its text must parse back to its kind.
+fn made(path: PathBuf, kind: PlaceKind) -> Place {
+    debug_assert_eq!(PlaceKind::of(&path, &NoRealFolders), kind, "{path:?} does not parse back to its kind");
+    Place { path, kind }
+}
