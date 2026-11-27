@@ -3,7 +3,7 @@
 
 use super::FileList;
 use super::core::ListCore;
-use filemar_core::listing::Listing;
+use filemar_core::listing::{ItemIx, Listing};
 use std::sync::Arc;
 
 impl FileList {
@@ -57,6 +57,17 @@ impl ListCore {
         stamp == self.index_stamp()
     }
 
+    /// `ix` as it is now, to keep past this call.
+    pub(super) fn item_ref(&self, ix: ItemIx) -> ItemRef {
+        self.index_stamp().at(ix)
+    }
+
+    /// The item `r` stands for: while its stamp still fits, in range and not removed.
+    pub(super) fn resolve(&self, r: ItemRef) -> Option<ItemIx> {
+        let live = self.listing.contains(r.ix) && !self.listing[r.ix].is_removed();
+        (self.accepts(r.stamp) && live).then_some(r.ix)
+    }
+
     /// The icon cache's generation for the requests of the shown items: a new one once other items are shown.
     pub(super) fn icon_generation(&mut self, icons: &mut crate::icons::Icons) -> u64 {
         if self.icon_generation.load != self.load_generation {
@@ -99,6 +110,21 @@ impl IconGeneration {
 pub struct IndexStamp {
     pub load: u64,
     pub epoch: u64,
+}
+
+impl IndexStamp {
+    /// Item `ix` of the listing this stamp describes (an entry of a table kept with its stamp).
+    pub fn at(self, ix: ItemIx) -> ItemRef {
+        ItemRef { ix, stamp: self }
+    }
+}
+
+/// An item index kept past the current call (a frame, an animation), with what it meant then: read only through
+/// [`ListCore::resolve`], so a refresh that renumbers the items or a removed item turns it into nothing.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ItemRef {
+    ix: ItemIx,
+    stamp: IndexStamp,
 }
 
 /// What a listing handed to a worker was: results indexed like it are still valid while `index` is the same; they

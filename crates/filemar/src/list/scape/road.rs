@@ -4,12 +4,12 @@
 //! rebuilds through the folder the road starts at (blocks are numbered anew in every scene).
 
 use super::super::FileList;
+use super::super::content::ItemRef;
 use super::super::geom::{V2, v2};
 use super::super::text::Painter;
 use super::Scape;
 use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::theme::scape::{self as sm, ScapeColors};
-use filemar_core::listing::ItemIx;
 use filemar_core::scape::project::Projector;
 use filemar_core::scape::scene::Owner;
 use filemar_core::scape::view;
@@ -19,11 +19,8 @@ use gpui::Context;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum RoadStart {
     Root,
-    /// A listing item of this load generation.
-    Item {
-        item: ItemIx,
-        generation: u64,
-    },
+    /// A listing item.
+    Item(ItemRef),
     /// A scan node of this scan version.
     Node {
         node: u32,
@@ -72,9 +69,7 @@ impl Scape {
         let parent = self.scene.roads[road as usize].parent;
         Some(match self.scene.blocks[parent as usize].owner {
             Owner::Root => RoadStart::Root,
-            Owner::Row(row) => {
-                RoadStart::Item { item: *vcx.core.view().get(row as usize)?, generation: vcx.core.load_generation }
-            }
+            Owner::Row(row) => RoadStart::Item(vcx.core.item_ref(*vcx.core.view().get(row as usize)?)),
             Owner::Node(node) => RoadStart::Node { node, tree: self.tree_version },
             Owner::Behind(_) => RoadStart::Parent,
         })
@@ -85,9 +80,11 @@ impl Scape {
     pub(super) fn roads_rebuilt(&mut self, vcx: &mut ViewMut<'_>) {
         let owner = match self.roads.start {
             Some(RoadStart::Root) => Some(Owner::Root),
-            Some(RoadStart::Item { item, generation }) if generation == vcx.core.load_generation => {
-                super::super::selection::row_of(vcx.core.view(), item).map(|row| Owner::Row(row as u32))
-            }
+            Some(RoadStart::Item(r)) => vcx
+                .core
+                .resolve(r)
+                .and_then(|item| super::super::selection::row_of(vcx.core.view(), item))
+                .map(|row| Owner::Row(row as u32)),
             Some(RoadStart::Node { node, tree }) if tree == self.tree_version => Some(Owner::Node(node)),
             Some(RoadStart::Parent) => Some(Owner::Behind(0)),
             _ => None,
