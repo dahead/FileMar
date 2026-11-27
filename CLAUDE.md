@@ -82,7 +82,9 @@ Crates under `crates/`:
   natural-sort prefix key that must agree with `natural_cmp`. Also holds the models of compare, archives, search,
   rename, tags, cloud/rsync, remote paths, the job queue rules, undo, the terminal emulator, the 3D landscape
   (`scape`), the timeline's skyline (`timeline`), settings/session stores and i18n. No migration code for any file
-  format.
+  format. `place::Place`: a list's or tab's path with its kind parsed once, one setter per holder
+  (`ListCore::set_folder`, `Tab::set_path`). The `Platform` trait takes `place::LocalPath`: `LocalPath::of` for
+  outside input (typed, settings, session), `LocalPath::from_system` only where the system hands out the path.
 - `filemar-i18n` (no dependencies): gettext `.po` parsing, plural rules, the message id extractor and the
   `filemar-i18n` tool. Core's `build.rs` uses it to check and embed `crates/filemar-core/i18n/*.po`.
 - `filemar-platform`: the `Platform` trait (`filemar_platform::current()`). `src/windows/` and `src/linux/` are the
@@ -92,8 +94,8 @@ Crates under `crates/`:
   single-threaded per thread (`util::ensure_com`). Linux dependencies are pure Rust.
 - `filemar-remote`: SFTP (`russh`/`russh-sftp` on a two-thread tokio runtime) and FTP/FTPS (`suppaftp`, rustls)
   as core `remote::RemoteFs`; `hub()` is the process-wide pool (one connection per server, passwords in memory
-  only). Server paths (`sftp://user@host:port/path`) travel as `PathBuf`s; core `remote::is_remote` tells them
-  apart, and local-only features must check it.
+  only). Server paths (`sftp://user@host:port/path`) travel as `PathBuf`s; a place's kind tells them apart, and
+  local-only features take a `LocalPath`, which a server path never becomes.
 - `filemar`: the GPUI binary.
   - `shared.rs` – the `Shared` GPUI global (settings, session, locations, shells, updater, network): read with
     `Shared::get(cx)`, change with `cx.update_global::<Shared, _>(..)` then `s.save_settings()`. `persist.rs`

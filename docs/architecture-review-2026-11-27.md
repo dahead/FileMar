@@ -141,19 +141,60 @@ Suggestion: parse once at the boundary into `enum Location { Local(PathBuf), Arc
 Remote(RemotePath), Virtual(VirtualFolder) }`; local-only functions take a `LocalPath`. Strings stay only in the
 session file and the address bar.
 
-Status: in progress (2026-11-27). Steps 1–5 are done (`b45997b5` … `e67084f6`): core `place::Place` and `PlaceKind`
-(named so because the platform's `Location` already means the navigation pane's drives), kept privately by
-`ListCore` and `Tab`, the loader as one `match`, every area asking the place instead of checking prefixes, and
-`virtual_folder.rs` folded into `place/text.rs`. Bugs of this class fixed on the way: B1–B7 and B9. Still open:
-step 6 (`LocalPath` for the functions that hand a path to the OS) and step 7 (before/after counts here).
+Status: done (2026-11-27), manually tested (tags `tested-a3-1-5` for steps 1–5, `tested-a3` for all of it).
+- Step 1, core's transfer end renamed to `Endpoint`, freeing the name: `b45997b5`.
+- Steps 2–4, core `place::Place` and `PlaceKind` (named so because the platform's `Location` already means the
+  navigation pane's drives), parsed once and kept privately by `ListCore` and `Tab` with one setter each, the loader
+  as one `match`: `9523f0da`, `4d399713`, `7b28c18f`, `f1bf4fb0`, `64bce51a`.
+- Step 5, every area asking the place instead of checking prefixes, `virtual_folder.rs` folded into
+  `place/text.rs` (private to the place module): `bfe8c909`, `44fc3718`, `9415afc5`, `e98616e9`, `4897dace`,
+  `461b96d3`, `3eb96e7b`, `e67084f6`, then `4b2191df` (item icons and thumbnails by a borrowed `ItemAt`).
+- Step 6, core `LocalPath`, taken by every `Platform` function that opens, starts, shows or reads a path: lent by
+  a local place, checked by `LocalPath::of` for outside input, or `LocalPath::from_system` where the system hands
+  out the path: `c8d8ea9f`, then `c80886be` (the restored shell folder checked, not trusted).
+- Bugs of this class fixed on the way: B1 `967dd59c`, B2 `25a528e5`, B3 `d2cd167a`, B4 `5f368a2b`, B5 `1e92a8f2`,
+  B6 `cc39c1fa`, B7 `9210a6ef`, B9 `80008cbf`, B10 `8a212535` (a server file's local copy reaches the preview
+  host); `54cba3c1` (nameless tags and saved searches never reach a place constructor's assert); `1d1e3fc7`
+  (message ids instead of std's English "invalid input parameter" / "entity not found" for a path not on this
+  computer, a bad server address and an archive item's preview; a link drop only from and into this computer).
+- Numbers (lines in `crates/*.rs` without definitions, comments and `use` lines; before = `454f4875`, the base of
+  A3, after = `3e193c7b`; the finding's numbers above were counted on `224e1f03` a little differently):
+
+  | Check | before | after |
+  |---|---:|---:|
+  | `is_remote(path)` on a path's text | 46 | 27 (item paths of operations, shelf, clipboard, dialogs, not places) |
+  | `.is_remote()` on a kept place or list | 10 | 19 |
+  | `virtual_folder::*` (prefix checks of virtual places) | 121 | 0 (`place::text`, private to the place module) |
+  | archive checks (`in_archive`, `split_archive_path`, `is_archive_name`) | 22 | 12 (8 in the archive code itself) |
+  | derived checks (`has_local_items`) | 23 | 21 (all read the kept place's kind) |
+  | kind of an unkept path (`kind_of`, `PlaceKind::of`) | 0 | 22 / 19 |
+  | `LocalPath::from_system` | 0 | 11 (12 after step 6) |
+  | `require_local` / `local_path` (checked `LocalPath::of`) | 0 | 13 / 8 |
+
+Notes for later, not built:
+- A search hit's icon and thumbnail key (`ItemAt::Below`) is hashed from its root, subfolder and name, so it differs
+  from the same file's key in its folder's view and the image is asked for twice. Hashing the parts as if they were
+  joined (without building the path) would let both share one cache entry.
+- Nameless entries left out of an import are named in the import question by their field names (`tags`,
+  `saved_searches`); they could get a message id.
+- `apps_for` answers "apps for a name" for server files (by the name's extension); it could get its own signature
+  instead of a path that is not on this computer.
+- `crates/filemar-core/src/settings.rs` has 574 lines, close to the 600-line limit; split it before it grows.
+- A shell's own report of its folder (OSC 7, `terminal/mod.rs` `folder`) does not check the URL's host, so a shell
+  that went to a server by ssh can report that server's path as a local folder.
+- Platform errors still shown with std's English kind text, none reached by a path not on this computer: udisks
+  `NotFound`, Windows `eject` and `attributes` `InvalidInput`, FTP's starting `NotFound`, a missing
+  `SSH_AUTH_SOCK`.
+- A restored shell folder inside a real folder named like an archive (`x.zip/sub`) that has not been learned yet at
+  start starts the shell in the home folder.
 
 Known gap, accepted: a shown folder `x/backup.zip` that is replaced on disk by a file of that name keeps the folder
 kind until the next refresh (F5). Before A3 every check read the learned archive folders live and followed at once;
 now the kind is parsed when the folder is shown, refreshed or prefetched.
 
 Product decisions, not built:
-- B8 – The preview of a file inside an archive shows "cannot read file", while Open and Copy extract the item
-  first. Extract it for the preview too, or keep the preview off for archive items?
+- B8 – The preview of a file inside an archive says "No preview for files inside an archive", while Open and Copy
+  extract the item first. Extract it for the preview too, or keep the preview off for archive items?
 - Tag views list real files but cannot rename or delete them, while saved-search results can be renamed and
   deleted and compare results deleted. Allow rename and delete in tag views too, or keep them read-only?
 
