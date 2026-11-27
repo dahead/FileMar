@@ -4,6 +4,7 @@
 
 use filemar_core::archive::{self, ArchiveFormat, split_archive_path};
 use filemar_core::control::Control;
+use filemar_core::i18n::t;
 use filemar_core::place::LocalPath;
 use std::collections::{BTreeMap, HashSet};
 use std::ffi::OsStr;
@@ -64,9 +65,10 @@ pub fn local_path(path: &Path) -> Option<LocalPath> {
     LocalPath::of(path, &LearnedFolders)
 }
 
-/// [`local_path`], or an error for a path the system cannot open.
+/// [`local_path`], or an error saying the item is not on this computer (translated, not the system's English
+/// text for "invalid input").
 pub fn require_local(path: &Path) -> io::Result<LocalPath> {
-    local_path(path).ok_or_else(|| io::ErrorKind::InvalidInput.into())
+    local_path(path).ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, t("common.not_on_this_computer")))
 }
 
 /// The kind of place `path` names (an item's or a row's path, not kept), archives told from real folders by what the
@@ -168,7 +170,7 @@ pub fn resolve_nested(path: &Path) -> io::Result<PathBuf> {
         current = file;
         current.extend(&parts[k + 1..]);
     }
-    Err(io::Error::other(filemar_core::i18n::t("archive.nested_too_deeply")))
+    Err(io::Error::other(t("archive.nested_too_deeply")))
 }
 
 /// Cache folder of an archive inside `archive`: keyed by the outer archive's path, size and time, so a changed

@@ -5,6 +5,7 @@
 
 use filemar_core::control::Control;
 use filemar_core::file_ops::{OpKind, OpRequest, Progress};
+use filemar_core::i18n::t;
 use filemar_core::place::LocalPath;
 use filemar_core::remote::{RemoteHub as _, RemotePath};
 use std::hash::{Hash, Hasher};
@@ -17,7 +18,7 @@ pub const PREVIEW_MAX: u64 = 32 * 1024 * 1024;
 /// The cached preview copy of the server file `path` (downloaded when missing or changed); `Ok(None)` when the
 /// file is larger than `max`. Blocking: workers only.
 pub fn preview_copy(path: &Path, max: u64) -> io::Result<Option<LocalPath>> {
-    let remote = RemotePath::parse(path).ok_or(io::ErrorKind::InvalidInput)?;
+    let remote = RemotePath::parse(path).ok_or_else(filemar_core::remote::bad_address)?;
     let fs = filemar_remote::hub().connect(&remote.server)?;
     let meta = fs.stat(&remote.path)?.meta;
     if meta.size > max {
@@ -120,7 +121,9 @@ pub fn open_path(path: &Path, notify: Option<&Notify>) -> io::Result<LocalPath> 
     if !filemar_core::remote::is_remote(path) {
         return crate::archive::require_local(path);
     }
-    let copy = open_copies(&[path.to_path_buf()])?.pop().ok_or(io::ErrorKind::NotFound)?;
+    // No copy without a name: the server's root is no file.
+    let not_file = || io::Error::new(io::ErrorKind::InvalidInput, t("common.not_regular_file"));
+    let copy = open_copies(&[path.to_path_buf()])?.pop().ok_or_else(not_file)?;
     if let Some(notify) = notify {
         watch(copy.to_path_buf(), path.to_path_buf(), notify.clone());
     }

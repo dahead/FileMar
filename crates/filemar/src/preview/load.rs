@@ -138,10 +138,7 @@ pub fn load(platform: &dyn Platform, path: &Path, is_dir: bool, native: bool) ->
     match crate::archive::local_path(path) {
         Some(path) => load_file(platform, &path, native),
         // Inside an archive: no file the system can read.
-        None => {
-            let e = std::io::Error::from(std::io::ErrorKind::NotFound);
-            Loaded::Message(filemar_core::tf!("common.cannot_read_file", e))
-        }
+        None => Loaded::Message(filemar_core::i18n::t("preview.archive_item").into()),
     }
 }
 

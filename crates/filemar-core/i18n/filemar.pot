@@ -1006,6 +1006,9 @@ msgstr ""
 msgid "common.cannot_read_file"
 msgstr ""
 
+msgid "common.cannot_rename_root"
+msgstr ""
+
 msgid "common.clear_scrollback"
 msgstr ""
 
@@ -1174,6 +1177,9 @@ msgid "common.no_parent_folder"
 msgstr ""
 
 msgid "common.not_found"
+msgstr ""
+
+msgid "common.not_on_this_computer"
 msgstr ""
 
 msgid "common.not_regular_file"
@@ -4108,6 +4114,9 @@ msgid "prefs.windows_tabs_come_back"
 msgstr ""
 
 msgid "prefs.working_folder"
+msgstr ""
+
+msgid "preview.archive_item"
 msgstr ""
 
 msgid "preview.binary_file"

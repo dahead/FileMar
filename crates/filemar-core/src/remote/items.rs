@@ -6,14 +6,15 @@ use std::io::{self, Write as _};
 use std::path::{Path, PathBuf};
 
 fn parse(path: &Path) -> io::Result<RemotePath> {
-    RemotePath::parse(path).ok_or_else(|| io::ErrorKind::InvalidInput.into())
+    RemotePath::parse(path).ok_or_else(super::bad_address)
 }
 
 /// Renames the item `from` to `name` in its folder; `AlreadyExists` when that name is taken (a change of case only
 /// is a rename: servers are case-sensitive).
 pub fn rename(hub: &dyn RemoteHub, from: &Path, name: &str) -> io::Result<()> {
     let from = parse(from)?;
-    let to = from.parent().ok_or(io::ErrorKind::InvalidInput)?.join(name);
+    let root = || io::Error::new(io::ErrorKind::InvalidInput, crate::i18n::t("common.cannot_rename_root"));
+    let to = from.parent().ok_or_else(root)?.join(name);
     let fs = hub.connect(&from.server)?;
     match fs.stat(&to.path) {
         Ok(_) => Err(io::ErrorKind::AlreadyExists.into()),

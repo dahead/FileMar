@@ -1006,6 +1006,9 @@ msgstr "Cannot open a terminal: {}"
 msgid "common.cannot_read_file"
 msgstr "Cannot read the file: {}"
 
+msgid "common.cannot_rename_root"
+msgstr "A root folder cannot be renamed"
+
 msgid "common.clear_scrollback"
 msgstr "Clear scrollback"
 
@@ -1175,6 +1178,9 @@ msgstr "No parent folder"
 
 msgid "common.not_found"
 msgstr "Not found"
+
+msgid "common.not_on_this_computer"
+msgstr "Not on this computer"
 
 msgid "common.not_regular_file"
 msgstr "Not a regular file"
@@ -4109,6 +4115,9 @@ msgstr "Windows and tabs come back after the restart."
 
 msgid "prefs.working_folder"
 msgstr "Working folder"
+
+msgid "preview.archive_item"
+msgstr "No preview for files inside an archive"
 
 msgid "preview.binary_file"
 msgstr "Binary file, {}"

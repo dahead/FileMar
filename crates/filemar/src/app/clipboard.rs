@@ -1,8 +1,7 @@
 //! Cut, copy and paste of files through the system clipboard, in the formats Explorer, Nautilus and Dolphin use
 //! (platform layer). The clipboard is read and written on workers (it may block); pasting starts a copy or move
-//! operation into the shown folder (or the selected folder with "Paste into folder"), or links to the items
-//! ("Paste as link"). Without files on the clipboard Ctrl+V saves an image or text there as a new file. Cut items stay faded in
-//! every window ([`CutMark`]) until they are pasted or something else goes to the clipboard.
+//! operation into the shown folder (or the selected folder with "Paste into folder"). Without files on the clipboard
+//! Ctrl+V saves an image or text there as a new file. Cut items stay faded in every window ([`CutMark`]) until they are pasted or something else goes to the clipboard.
 
 use super::Root;
 use crate::commands::{Cmd, Command};
@@ -76,8 +75,7 @@ impl Root {
         .detach();
     }
 
-    /// Ctrl+V: pastes the files on the clipboard into `into` (default: the shown folder); with `link` as links to
-    /// them instead of copies ("Paste as link").
+    /// Ctrl+V: pastes the files on the clipboard into `into` (default: the shown folder).
     pub(super) fn paste(&mut self, into: Option<PathBuf>, window: &mut Window, cx: &mut Context<Self>) {
         if self.fops.clip_reading {
             return;
@@ -144,7 +142,7 @@ impl Root {
         true
     }
 
-    /// Symbolic links to `sources` in `target`, as a job of the operations panel; the new links can be undone like
+    /// Symbolic links to `sources` in `target` (a drop with Alt or Ctrl+Shift), as a job of the operations panel; the new links can be undone like
     /// a copy.
     pub fn make_links(&mut self, sources: Vec<PathBuf>, target: PathBuf, cx: &mut Context<Self>) {
         let spec = ops::JobSpec::Links { sources, target, names: Vec::new() };

@@ -1006,6 +1006,9 @@ msgstr "Terminal kann nicht geöffnet werden: {}"
 msgid "common.cannot_read_file"
 msgstr "Die Datei kann nicht gelesen werden: {}"
 
+msgid "common.cannot_rename_root"
+msgstr "Ein Stammordner kann nicht umbenannt werden"
+
 msgid "common.clear_scrollback"
 msgstr "Verlauf löschen"
 
@@ -1175,6 +1178,9 @@ msgstr "Kein übergeordneter Ordner"
 
 msgid "common.not_found"
 msgstr "Nicht gefunden"
+
+msgid "common.not_on_this_computer"
+msgstr "Nicht auf diesem Computer"
 
 msgid "common.not_regular_file"
 msgstr "Keine normale Datei"
@@ -4109,6 +4115,9 @@ msgstr "Fenster und Tabs sind nach dem Neustart wieder da."
 
 msgid "prefs.working_folder"
 msgstr "Arbeitsordner"
+
+msgid "preview.archive_item"
+msgstr "Keine Vorschau für Dateien in einem Archiv"
 
 msgid "preview.binary_file"
 msgstr "Binärdatei, {}"

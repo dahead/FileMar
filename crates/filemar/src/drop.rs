@@ -240,9 +240,12 @@ impl Drag {
         if self.paths.iter().any(|p| case.is_under(folder, p)) {
             return DropEffect::None;
         }
-        let remote = filemar_core::remote::is_remote(first) || filemar_core::remote::is_remote(folder);
-        // Alt or Ctrl+Shift links (Explorer); not to items inside an archive, nor to or from a server.
-        if (keys.alt || (keys.ctrl && keys.shift)) && self.prepared.is_none() && !remote {
+        // Alt or Ctrl+Shift links (Explorer), only items on this computer into a folder on it: not to items inside
+        // an archive, nor to or from a server.
+        let linkable = self.prepared.is_none()
+            && crate::archive::kind_of(folder).items_local()
+            && crate::archive::local_path(first).is_some();
+        if (keys.alt || (keys.ctrl && keys.shift)) && linkable {
             return DropEffect::Link;
         }
         if self.prepared.is_some() {

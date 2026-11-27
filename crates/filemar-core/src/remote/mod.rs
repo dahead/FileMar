@@ -39,6 +39,12 @@ pub fn is_plain_name(name: &str) -> bool {
     !matches!(name, "" | "." | "..") && !name.contains(['/', '\\', '\0'])
 }
 
+/// The error for a server address without a server name (`sftp:///x`), which does not parse: translated, not the
+/// system's English text for "invalid input".
+pub fn bad_address() -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidInput, crate::i18n::t(crate::cloud::server::NEEDS_HOST))
+}
+
 /// A file being written to a server. Dropping it without [`RemoteWriter::finish`] leaves an incomplete file,
 /// which the caller removes.
 pub trait RemoteWriter: Write + Send {
