@@ -100,7 +100,7 @@ impl Fps {
             }
             MouseButton::Right => self.context_menu(vcx, window, cx),
             MouseButton::Middle => {
-                if let Some(item) = self.aim.and_then(|t| self.target_item(t))
+                if let Some(item) = self.aimed_item(&vcx.read())
                     && vcx.core.listing.item(item as usize).is_dir()
                 {
                     cx.emit(ListEvent::OpenInNewTab(vcx.item_path(item as usize)));

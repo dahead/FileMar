@@ -160,6 +160,6 @@ impl Plat {
 
     /// Whether the view has something to pick up (a selection or the item the character stands at).
     pub(in crate::list) fn can_pick_up(&self, vcx: &ViewRead<'_>) -> bool {
-        vcx.core.mode() == ViewMode::Platformer && (vcx.core.sel.count() > 0 || self.focus_item().is_some())
+        vcx.core.mode() == ViewMode::Platformer && (vcx.core.sel.count() > 0 || self.focus_item(vcx).is_some())
     }
 }

@@ -21,7 +21,7 @@ pub(super) struct Goal {
 impl Plat {
     /// Runs to the file (or stack) or house of list item `item` (`then_use`: opens or enters it there).
     pub(super) fn run_to_item(&mut self, vcx: &mut ViewMut<'_>, item: u32, then_use: bool) {
-        let l = &self.level;
+        let Some(l) = self.level_items(&vcx.read()) else { return };
         let file = l.objects.iter().find(|o| o.item == item).map(|o| o.x);
         let Some(x) = file.or_else(|| l.houses.iter().find(|h| h.item == item).map(|h| h.x)) else { return };
         vcx.core.sel.cursor = Some(item);

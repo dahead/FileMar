@@ -192,7 +192,7 @@ impl Plat {
         let mut rows = Vec::new();
         let posts = self.level.posts.clone();
         let mut posts = posts.iter().peekable();
-        let focus = self.focus_item();
+        let focus = self.focus_item(&vcx.read());
         for &(pos, item, hidden) in &marks {
             while let Some(p) = posts.next_if(|p| p.pos <= pos) {
                 let label = self.sign_text(&vcx.read(), p.sign);
@@ -235,7 +235,9 @@ impl Plat {
 
     /// A click on the overview: an item warps the character there; anywhere else closes it.
     pub(super) fn overview_click(&mut self, vcx: &mut ViewMut<'_>, p: V2, cx: &mut gpui::Context<FileList>) {
-        let hit = self.hud.rows.iter().find(|(r, _)| r.contains(p)).map(|&(_, item)| item as u32);
+        // The rows hold the items of the last paint's level: none while the list changed since.
+        let current = self.level_items(&vcx.read()).is_some();
+        let hit = self.hud.rows.iter().find(|(r, _)| current && r.contains(p)).map(|&(_, item)| item as u32);
         if let Some(item) = hit {
             self.warp_to(vcx, item, cx);
             self.moved_once = true;

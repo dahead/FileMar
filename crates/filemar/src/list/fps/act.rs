@@ -45,7 +45,7 @@ impl Fps {
                 let from = self.wing;
                 self.wing = w;
                 self.build_room(vcx, None);
-                self.built = Some((vcx.core.load_generation, vcx.core.view_version, vcx.core.content_version, w));
+                self.built = Some((vcx.core.view_stamp(), vcx.core.content_version, w));
                 let r = &self.room;
                 self.player = match r.door_of(Opening::Wing(from)).map(|d| r.doors[d]) {
                     Some(d) => {
@@ -61,7 +61,7 @@ impl Fps {
 
     /// Walks through the aimed door or opens the aimed file (an archive opens like a folder).
     pub(super) fn use_aimed(&mut self, vcx: &mut ViewMut<'_>, cx: &mut Context<FileList>) {
-        let Some(target) = self.aim else { return };
+        let Some(target) = self.aimed(&vcx.read()) else { return };
         match target {
             Target::Door(d) => {
                 let door = self.room.doors[d as usize];
@@ -107,7 +107,7 @@ impl Fps {
     /// The selector: toggles the aimed item in the selection; `area` toggles every file around it at once.
     pub(super) fn fire(&mut self, vcx: &mut ViewMut<'_>, area: bool, cx: &mut Context<FileList>) {
         self.fired = Some(crate::anim::now());
-        let target = self.aim;
+        let target = self.aimed(&vcx.read());
         let item = target.and_then(|t| self.target_item(t));
         if area {
             let center = match target {
@@ -148,7 +148,7 @@ impl Fps {
 
     /// Picks the aimed item up (all tagged items when it is tagged); aiming at nothing drops the inventory here.
     pub(super) fn pick_up(&mut self, vcx: &mut ViewMut<'_>, moving: bool, cx: &mut Context<FileList>) {
-        match self.aim.and_then(|t| self.target_item(t)) {
+        match self.aimed_item(&vcx.read()) {
             Some(item) if vcx.core.sel.is_selected(item) => {
                 self.take(vcx, vcx.core.sel.in_order(&vcx.core.view).collect(), cx)
             }
@@ -162,7 +162,7 @@ impl Fps {
     /// Picks up the selection (the command, also from the context menu).
     pub(super) fn take_selection(&mut self, vcx: &mut ViewMut<'_>, cx: &mut Context<FileList>) {
         let items: Vec<u32> = vcx.core.sel.in_order(&vcx.core.view).collect();
-        match self.aim.and_then(|t| self.target_item(t)) {
+        match self.aimed_item(&vcx.read()) {
             Some(item) if items.is_empty() => self.take(vcx, vec![item], cx),
             _ => self.take(vcx, items, cx),
         }
@@ -212,7 +212,7 @@ impl Fps {
     /// The context menu at the crosshair: of the aimed item (selected first), or of the folder.
     pub(super) fn context_menu(&mut self, vcx: &mut ViewMut<'_>, window: &mut Window, cx: &mut Context<FileList>) {
         self.unlock(window);
-        match self.aim.and_then(|t| self.target_item(t)) {
+        match self.aimed_item(&vcx.read()) {
             Some(item) if vcx.core.sel.is_selected(item) => vcx.core.sel.cursor = Some(item),
             Some(item) => vcx.core.sel.select_only(item),
             None => vcx.core.sel.clear(),

@@ -71,7 +71,7 @@ impl Plat {
         let house = self.level.house_at(b.x);
         if (at, house) != (self.at, self.house) {
             (self.at, self.house) = (at, house);
-            if let Some(item) = self.focus_item() {
+            if let Some(item) = self.focus_item(&vcx.read()) {
                 vcx.core.sel.cursor = Some(item);
             }
         }
@@ -103,7 +103,7 @@ impl Plat {
         if self.take_way(vcx, cx) {
             return cx.notify();
         }
-        match (self.at_item(), self.house_item()) {
+        match (self.at_item(&vcx.read()), self.house_item(&vcx.read())) {
             (Some(item), _) => self.use_aimed(vcx, item, cx),
             (None, Some(house)) => {
                 let name = vcx.display_name(house as usize).to_owned();
@@ -123,7 +123,7 @@ impl Plat {
         if self.take_way(vcx, cx) {
             return cx.notify();
         }
-        match self.house_item() {
+        match self.house_item(&vcx.read()) {
             Some(house) => self.use_aimed(vcx, house, cx),
             None => self.toast(t("plat.no_house_here").to_owned(), cx),
         }
@@ -161,9 +161,9 @@ impl Plat {
     /// Enters folder `item`'s house, fans a stack out, or opens the file (an archive is looked into like a folder,
     /// read-only).
     pub(super) fn use_aimed(&mut self, vcx: &mut ViewMut<'_>, item: u32, cx: &mut Context<FileList>) {
-        if self.is_stack(item) {
+        if self.is_stack(&vcx.read(), item) {
             self.fan_out(vcx, item, cx);
-            let n = self.stacks.get(&item).map_or(0, Vec::len);
+            let n = self.stacks_now(&vcx.read()).and_then(|s| s.stacks.get(&item)).map_or(0, Vec::len);
             return self.toast(tn!("plat.fanned_out", n, n), cx);
         }
         let path = vcx.item_path(item as usize);
@@ -201,7 +201,7 @@ impl Plat {
 
     /// Toggles the highlighted item in the selection.
     pub(super) fn tag(&mut self, vcx: &mut ViewMut<'_>, cx: &mut Context<FileList>) {
-        match self.focus_item() {
+        match self.focus_item(&vcx.read()) {
             Some(item) => {
                 self.toggle(vcx, item);
                 self.pose = Some((crate::anim::now(), true));

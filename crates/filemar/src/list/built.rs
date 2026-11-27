@@ -53,6 +53,12 @@ impl<K: Copy + PartialEq, T> Built<K, T> {
         Some(&mut self.table)
     }
 
+    /// The table to build for `key`, also when it was built for it already (it depends on more than the key).
+    pub fn build(&mut self, key: K) -> &mut T {
+        self.key = Some(key);
+        &mut self.table
+    }
+
     /// Sets the table built for `key`.
     pub fn set(&mut self, key: K, table: T) {
         (self.key, self.table) = (Some(key), table);

@@ -37,7 +37,7 @@ impl Plat {
         }
         let mut items: Vec<u32> = vcx.core.sel.in_order(&vcx.core.view).collect();
         if items.is_empty() {
-            items = self.focus_item().map(|i| self.members(i)).unwrap_or_default();
+            items = self.focus_item(&vcx.read()).map(|i| self.members(&vcx.read(), i)).unwrap_or_default();
         }
         let paths = items.iter().map(|&i| vcx.item_path(i as usize)).collect();
         let from_archive = !vcx.core.items_removable();
@@ -47,7 +47,7 @@ impl Plat {
     /// Whether the view has something to throw away.
     pub(in crate::list) fn can_discard(&self, vcx: &ViewRead<'_>) -> bool {
         vcx.core.mode() == ViewMode::Platformer
-            && (!self.backpack.is_empty() || vcx.core.sel.count() > 0 || self.focus_item().is_some())
+            && (!self.backpack.is_empty() || vcx.core.sel.count() > 0 || self.focus_item(vcx).is_some())
     }
 
     /// Throws `paths` away once a worker checked them (`from_archive`: some lie in a folder nothing can be removed

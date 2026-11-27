@@ -48,6 +48,7 @@ pub(in crate::list) use live::Found as PlatFound;
 pub(in crate::list) use trash::Checked as PlatTrashChecked;
 
 use super::FileList;
+use super::built::{Built, ViewStamp};
 use super::content::IndexStamp;
 use super::geom::Rect;
 use crate::list::view_cx::{ViewMut, ViewRead};
@@ -79,7 +80,7 @@ enum Overlay {
 }
 
 /// What the level was built for: load generation, view version, content version, part, cleanup mode.
-type BuiltFor = (u64, u64, u64, usize, bool);
+type BuiltFor = (ViewStamp, u64, usize, bool);
 
 #[derive(Default)]
 pub(super) struct Plat {
@@ -146,15 +147,9 @@ pub(super) struct Plat {
     /// The sort groups of the whole folder (list position, group) for the progress strip, and what they are for.
     groups: Vec<(usize, Sign)>,
     groups_for: Option<(u64, u64, u64)>,
-    /// The items of the shown part that are duplicates in a comparison (critters in the cleanup mode).
-    dupes: std::collections::HashSet<u32>,
-    /// The stacks of related files of the shown part: their files by the front one (which comes first), and the
-    /// front file by each of them; the stack fanned out (its front file).
-    stacks: std::collections::HashMap<u32, Vec<u32>>,
-    stack_of: std::collections::HashMap<u32, u32>,
-    /// The first file of each stack in the list's order (by front file), and each stacked file's list position.
-    stack_first: std::collections::HashMap<u32, u32>,
-    stack_pos: std::collections::HashMap<u32, usize>,
+    /// The stacks and duplicates of the shown part, for the shown items they were found in; the stack fanned out
+    /// (its front file).
+    stacks: Built<ViewStamp, stacks::Stacks>,
     fanned: Option<u32>,
     /// The paintings' pictures by item, and the load and index epoch they are for.
     thumbs: std::collections::HashMap<u32, Vec<u32>>,
@@ -200,7 +195,7 @@ impl Plat {
             self.items_for = Some(stamp);
             (self.auto, self.pending_use, self.fanned, self.rang) = (None, None, None, None);
         }
-        let key = (vcx.core.load_generation, vcx.core.view_version, vcx.core.content_version, self.part, cleanup);
+        let key = (vcx.core.view_stamp(), vcx.core.content_version, self.part, cleanup);
         if self.built == Some(key) {
             return;
         }
@@ -223,7 +218,7 @@ impl Plat {
         }
         let anchor = if new_folder { None } else { self.anchor() };
         self.build(vcx, cleanup);
-        self.built = Some((key.0, key.1, key.2, self.part, cleanup));
+        self.built = Some((key.0, key.1, self.part, cleanup));
         match arrival.and_then(|pos| self.spot(&vcx.read(), pos)) {
             Some(x) => {
                 self.body.place_on(&self.level, x);
@@ -354,26 +349,37 @@ impl Plat {
     /// The x where the character stands at the item at list position `pos` of the shown part: its file's (or its
     /// stack's) middle, or its house's.
     fn spot(&self, vcx: &ViewRead<'_>, pos: usize) -> Option<f32> {
-        let l = &self.level;
+        let l = self.level_items(vcx)?;
         let item = *vcx.core.view.get(pos)?;
-        let front = self.stack_of.get(&item).copied().unwrap_or(item);
+        let front = self.stacks_now(vcx).and_then(|s| s.stack_of.get(&item)).copied().unwrap_or(item);
         let file = l.objects.iter().find(|o| o.pos == pos || o.item == front).map(|o| o.x);
         file.or_else(|| l.houses.iter().find(|h| h.pos == pos).map(|h| h.x))
     }
 
+    /// The level for what reads its files' and houses' list items: only while it was built for the items shown
+    /// now, `None` between a change of the list and the next paint (its geometry stays usable).
+    fn level_items(&self, vcx: &ViewRead<'_>) -> Option<&Level> {
+        self.built.is_some_and(|b| b.0 == vcx.core.view_stamp()).then_some(&self.level)
+    }
+
+    /// The stacks and duplicates of the shown part, while they were found for the items shown now.
+    fn stacks_now(&self, vcx: &ViewRead<'_>) -> Option<&stacks::Stacks> {
+        self.stacks.get(vcx.core.view_stamp())
+    }
+
     /// The list item the character stands at.
-    fn at_item(&self) -> Option<u32> {
-        self.at.and_then(|k| self.level.objects.get(k)).map(|o| o.item)
+    fn at_item(&self, vcx: &ViewRead<'_>) -> Option<u32> {
+        self.at.and_then(|k| self.level_items(vcx)?.objects.get(k)).map(|o| o.item)
     }
 
     /// The folder (list item) of the house the character stands in front of.
-    fn house_item(&self) -> Option<u32> {
-        self.house.and_then(|k| self.level.houses.get(k)).map(|h| h.item)
+    fn house_item(&self, vcx: &ViewRead<'_>) -> Option<u32> {
+        self.house.and_then(|k| self.level_items(vcx)?.houses.get(k)).map(|h| h.item)
     }
 
     /// The highlighted target: the file the character stands at, else the house in front.
-    fn focus_item(&self) -> Option<u32> {
-        self.at_item().or_else(|| self.house_item())
+    fn focus_item(&self, vcx: &ViewRead<'_>) -> Option<u32> {
+        self.at_item(vcx).or_else(|| self.house_item(vcx))
     }
 
     /// Shows a short message over the progress strip; one frame after its time takes it away again.

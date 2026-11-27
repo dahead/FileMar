@@ -53,7 +53,7 @@ impl Fps {
 
     /// The aimed folder in a new tab.
     fn hand_new_tab(&mut self, vcx: &mut ViewMut<'_>, cx: &mut Context<FileList>) {
-        if let Some(item) = self.aim.and_then(|t| self.target_item(t))
+        if let Some(item) = self.aimed_item(&vcx.read())
             && vcx.core.listing.item(item as usize).is_dir()
         {
             cx.emit(ListEvent::OpenInNewTab(vcx.item_path(item as usize)));
@@ -92,7 +92,7 @@ impl Fps {
             }
             return self.start_beam(vcx, Then::Parent, cx);
         }
-        let then = match self.aim {
+        let then = match self.aimed(&vcx.read()) {
             Some(Target::File(item)) => Some(Then::Teleport(item)),
             Some(Target::Door(d)) => self.door_then(&vcx.read(), d as usize),
             None => None,

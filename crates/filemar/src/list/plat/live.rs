@@ -69,7 +69,8 @@ impl Plat {
         }
         let now = crate::anim::now();
         for &i in &applied.removed {
-            let Some(o) = self.level.objects.iter().find(|o| o.item == i).copied() else { continue };
+            let level = self.level_items(&vcx.read());
+            let Some(o) = level.and_then(|l| l.objects.iter().find(|o| o.item == i)).copied() else { continue };
             let t = TILE_PX as f32;
             let pic = self.pic(&vcx.read(), i);
             let draw = ObjDraw { item: i, pic, x: o.x * t, y: o.y * t, look: 0, alpha: 1.0, seed: i, ring: -1.0 };
@@ -120,14 +121,14 @@ impl Plat {
                 _ => Pic::Door,
             };
         }
-        if self.built.is_some_and(|b| b.4) {
+        if self.built.is_some_and(|b| b.3) {
             if it.is_link() && s.broken.contains(name) {
                 return Pic::Critter(BROKEN_LINK);
             }
             if it.size == 0 && !it.is_link() {
                 return Pic::Critter(EMPTY_FILE);
             }
-            if self.dupes.contains(&item) {
+            if self.stacks_now(vcx).is_some_and(|st| st.dupes.contains(&item)) {
                 return Pic::Critter(DUPLICATE);
             }
         }

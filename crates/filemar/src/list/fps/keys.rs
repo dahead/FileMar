@@ -117,7 +117,6 @@ impl Fps {
 
     /// Whether the view has something to pick up (a selection or an aimed item).
     pub(in crate::list) fn can_pick_up(&self, vcx: &ViewRead<'_>) -> bool {
-        vcx.core.mode() == ViewMode::Fps
-            && (vcx.core.sel.count() > 0 || self.aim.and_then(|t| self.target_item(t)).is_some())
+        vcx.core.mode() == ViewMode::Fps && (vcx.core.sel.count() > 0 || self.aimed_item(vcx).is_some())
     }
 }

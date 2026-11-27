@@ -21,12 +21,13 @@ const T: f32 = TILE_PX as f32;
 impl Plat {
     /// The item drawn under window position `p`: a file in front, else a house behind.
     pub(super) fn item_under(&self, vcx: &ViewRead<'_>, p: V2) -> Option<u32> {
+        let l = self.level_items(vcx)?;
         if let Some(k) = self.object_under(vcx, p) {
-            return Some(self.level.objects[k].item);
+            return Some(l.objects[k].item);
         }
         let q = self.level_point(p);
         let x = q.x / T;
-        let h = self.level.houses.get(self.level.house_at(x)?)?;
+        let h = l.houses.get(l.house_at(x)?)?;
         let base = GROUND - TERRACE;
         let top = base - filemar_core::plat::house::height(self.count(vcx, h.item));
         (q.y >= top * T && q.y <= base * T).then_some(h.item)
@@ -72,7 +73,7 @@ impl Plat {
                 match hit {
                     Some(item) if e.modifiers.control || e.modifiers.platform => self.toggle(vcx, item),
                     Some(item) if e.click_count >= 2 => {
-                        if self.at_item() == Some(item) || self.house_item() == Some(item) {
+                        if self.at_item(&vcx.read()) == Some(item) || self.house_item(&vcx.read()) == Some(item) {
                             self.use_aimed(vcx, item, cx);
                         } else {
                             self.run_to_item(vcx, item, true);

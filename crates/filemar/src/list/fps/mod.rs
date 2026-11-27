@@ -30,6 +30,7 @@ mod weapons;
 mod world;
 
 use super::FileList;
+use super::built::ViewStamp;
 use super::geom::Rect;
 use crate::list::view_cx::{ViewMut, ViewRead};
 use art::DoorKind;
@@ -80,8 +81,8 @@ pub(super) struct Fps {
     plan: Plan,
     wing: u16,
     room: Room,
-    /// What the room was built for: load generation, view version, content version, wing.
-    built: Option<(u64, u64, u64, u16)>,
+    /// What the room was built for: the shown items, their content version, the wing.
+    built: Option<(ViewStamp, u64, u16)>,
     /// The folder the room shows: another one puts the player at its spawn point.
     folder: PathBuf,
     /// The folder just walked out of: the player arrives in front of its door once it is in the room.
@@ -142,12 +143,12 @@ impl Fps {
     /// Keeps the room fitting the list (each paint): another folder spawns the player anew, a change of the same
     /// folder rebuilds the room around them.
     fn sync(&mut self, vcx: &mut ViewMut<'_>) {
-        let key = (vcx.core.load_generation, vcx.core.view_version, vcx.core.content_version);
-        if self.built.is_some_and(|b| (b.0, b.1, b.2) == key && b.3 == self.wing) {
+        let key = (vcx.core.view_stamp(), vcx.core.content_version);
+        if self.built.is_some_and(|b| (b.0, b.1) == key && b.2 == self.wing) {
             return;
         }
         let new_folder = self.folder != vcx.core.folder;
-        let same_wing = self.built.is_some_and(|b| b.3 == self.wing) && !new_folder;
+        let same_wing = self.built.is_some_and(|b| b.2 == self.wing) && !new_folder;
         self.plan = plan::plan(vcx.core.view.len());
         if new_folder {
             self.folder = vcx.core.folder.clone();
@@ -165,7 +166,7 @@ impl Fps {
         }
         let keep = same_wing.then(|| std::mem::take(&mut self.room));
         self.build_room(vcx, keep.as_ref());
-        self.built = Some((key.0, key.1, key.2, self.wing));
+        self.built = Some((key.0, key.1, self.wing));
         let r = &self.room;
         match arrival {
             Some((_, door)) => {
@@ -288,6 +289,18 @@ impl Fps {
         }
     }
 
+    /// What the crosshair was on in the last paint, while the room was built for the items shown now; `None`
+    /// between a change of the list and the next paint.
+    fn aimed(&self, vcx: &ViewRead<'_>) -> Option<Target> {
+        let current = self.built.is_some_and(|b| b.0 == vcx.core.view_stamp() && b.2 == self.wing);
+        self.aim.filter(|_| current)
+    }
+
+    /// The list item the crosshair is on (a file, or the folder behind a door), see [`Self::aimed`].
+    fn aimed_item(&self, vcx: &ViewRead<'_>) -> Option<u32> {
+        self.aimed(vcx).and_then(|t| self.target_item(t))
+    }
+
     /// The list item a target stands for (a file, or the folder behind a door).
     fn target_item(&self, t: Target) -> Option<u32> {
         match t {
@@ -333,7 +346,7 @@ impl Fps {
         if wing != self.wing {
             self.wing = wing;
             self.build_room(vcx, None);
-            self.built = Some((vcx.core.load_generation, vcx.core.view_version, vcx.core.content_version, wing));
+            self.built = Some((vcx.core.view_stamp(), vcx.core.content_version, wing));
         }
         self.glide = None;
         let r = &self.room;

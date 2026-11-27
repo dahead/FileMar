@@ -12,12 +12,27 @@ use filemar_core::plat::level::{Entry, FILE_W, Level, PART_ITEMS};
 use filemar_core::plat::sign::Signer;
 use std::collections::HashMap;
 
+/// The stacks of related files of the shown part and its duplicates, by list item.
+#[derive(Default)]
+pub(super) struct Stacks {
+    /// The files of each stack by its front file (which comes first), and the front file by each of them.
+    pub stacks: HashMap<u32, Vec<u32>>,
+    pub stack_of: HashMap<u32, u32>,
+    /// The first file of each stack in the list's order (by front file), and each stacked file's list position.
+    stack_first: HashMap<u32, u32>,
+    stack_pos: HashMap<u32, usize>,
+    /// The items that are duplicates in a comparison (critters in the cleanup mode).
+    pub dupes: std::collections::HashSet<u32>,
+}
+
 impl Plat {
     /// Lays out the shown part (`cleanup`: duplicates of a comparison are looked for).
     pub(super) fn build(&mut self, vcx: &mut ViewMut<'_>, cleanup: bool) {
         let start = (self.part * PART_ITEMS).min(vcx.core.view.len());
         let end = (start + PART_ITEMS).min(vcx.core.view.len());
         self.find_stacks(vcx, start, end);
+        let stamp = vcx.core.view_stamp();
+        let st = self.stacks.build(stamp);
         let signer = Signer::new(vcx.core.sort.key);
         let mut entries: Vec<Entry> = Vec::with_capacity(end - start);
         for (pos, &i) in vcx.core.view[start..end].iter().enumerate().map(|(k, i)| (start + k, i)) {
@@ -32,20 +47,20 @@ impl Plat {
                 count: 1,
                 fanned: false,
             };
-            match self.stack_of.get(&i).copied() {
+            match st.stack_of.get(&i).copied() {
                 // A later file of a stack: it stands in its stack, at the place of the stack's first file.
-                Some(front) if self.stack_first.get(&front) != Some(&i) => continue,
+                Some(front) if st.stack_first.get(&front) != Some(&i) => continue,
                 Some(front) if self.fanned == Some(front) => {
-                    for &m in &self.stacks[&front] {
+                    for &m in &st.stacks[&front] {
                         let mi = vcx.core.listing.item(m as usize);
-                        let pos = self.stack_pos.get(&m).copied().unwrap_or(pos);
+                        let pos = st.stack_pos.get(&m).copied().unwrap_or(pos);
                         let (size, hidden) = (mi.size, mi.is_hidden());
                         entries.push(Entry { item: m, pos, size, hidden, fanned: true, ..e });
                     }
                     continue;
                 }
                 Some(front) => {
-                    let members = &self.stacks[&front];
+                    let members = &st.stacks[&front];
                     e.item = front;
                     e.count = members.len() as u32;
                     e.size = members.iter().map(|&m| vcx.core.listing.item(m as usize).size).sum();
@@ -62,11 +77,12 @@ impl Plat {
             self.check_level(&vcx.read());
         }
         (self.at, self.house) = (None, None);
-        self.dupes.clear();
         let marks = if cleanup { vcx.duplicate_marks() } else { Vec::new() };
+        let st = self.stacks.build(stamp);
+        st.dupes.clear();
         if marks.len() == vcx.core.listing.len() {
             let dupes = vcx.core.view[start..end].iter().copied().filter(|&i| marks[i as usize] != 0);
-            self.dupes.extend(dupes);
+            st.dupes.extend(dupes);
         }
     }
 
@@ -79,10 +95,11 @@ impl Plat {
 
     /// Finds the stacks among the files of list positions `start..end` (the newest file in front).
     fn find_stacks(&mut self, vcx: &mut ViewMut<'_>, start: usize, end: usize) {
-        self.stacks.clear();
-        self.stack_of.clear();
-        self.stack_first.clear();
-        self.stack_pos.clear();
+        let st = self.stacks.build(vcx.core.view_stamp());
+        st.stacks.clear();
+        st.stack_of.clear();
+        st.stack_first.clear();
+        st.stack_pos.clear();
         let files: Vec<(usize, u32)> = (start..end)
             .map(|pos| (pos, vcx.core.view[pos]))
             .filter(|&(_, i)| !vcx.core.listing.item(i as usize).is_dir())
@@ -99,33 +116,35 @@ impl Plat {
             members.sort_by_key(|&m| std::cmp::Reverse(vcx.core.listing.item(m as usize).modified));
             let front = members[0];
             for &(pos, m) in &group {
-                self.stack_of.insert(m, front);
-                self.stack_pos.insert(m, pos);
+                st.stack_of.insert(m, front);
+                st.stack_pos.insert(m, pos);
             }
-            self.stack_first.insert(front, first);
-            self.stacks.insert(front, members);
+            st.stack_first.insert(front, first);
+            st.stacks.insert(front, members);
         }
-        if self.fanned.is_some_and(|f| !self.stacks.contains_key(&f)) {
+        if self.fanned.is_some_and(|f| !st.stacks.contains_key(&f)) {
             self.fanned = None;
         }
     }
 
-    /// The files item `item` stands for in the level: a stack's (front file first), else itself.
-    pub(super) fn members(&self, item: u32) -> Vec<u32> {
-        match self.stack_of.get(&item) {
-            Some(front) if self.fanned != Some(*front) => self.stacks[front].clone(),
+    /// The files item `item` stands for in the level: a stack's (front file first), else itself; none between a
+    /// change of the list and the next paint.
+    pub(super) fn members(&self, vcx: &ViewRead<'_>, item: u32) -> Vec<u32> {
+        let Some(st) = self.stacks_now(vcx) else { return Vec::new() };
+        match st.stack_of.get(&item) {
+            Some(front) if self.fanned != Some(*front) => st.stacks[front].clone(),
             _ => vec![item],
         }
     }
 
     /// The bytes of all files item `item` stands for.
     pub(super) fn stack_bytes(&self, vcx: &ViewRead<'_>, item: u32) -> u64 {
-        self.members(item).iter().map(|&m| vcx.core.listing.item(m as usize).size).sum()
+        self.members(vcx, item).iter().map(|&m| vcx.core.listing.item(m as usize).size).sum()
     }
 
     /// Whether `item` is the front file of a stack that is not fanned out.
-    pub(super) fn is_stack(&self, item: u32) -> bool {
-        self.stacks.contains_key(&item) && self.fanned != Some(item)
+    pub(super) fn is_stack(&self, vcx: &ViewRead<'_>, item: u32) -> bool {
+        self.stacks_now(vcx).is_some_and(|st| st.stacks.contains_key(&item)) && self.fanned != Some(item)
     }
 
     /// Fans the stack of front file `front` out (the one fanned before gathers again).
@@ -156,7 +175,7 @@ impl Plat {
 
     /// Toggles the files of item `item` (all of a stack's) in the selection: all join unless all were in it.
     pub(super) fn toggle(&mut self, vcx: &mut ViewMut<'_>, item: u32) {
-        let members = self.members(item);
+        let members = self.members(&vcx.read(), item);
         let all = members.iter().all(|&m| vcx.core.sel.is_selected(m));
         for m in members {
             if all == vcx.core.sel.is_selected(m) {
@@ -168,7 +187,7 @@ impl Plat {
 
     /// Whether every file of item `item` is selected (a stack's flag shows then).
     pub(super) fn all_selected(&self, vcx: &ViewRead<'_>, item: u32) -> bool {
-        match self.stacks.get(&item) {
+        match self.stacks_now(vcx).and_then(|st| st.stacks.get(&item)) {
             Some(members) if self.fanned != Some(item) => members.iter().all(|&m| vcx.core.sel.is_selected(m)),
             _ => vcx.core.sel.is_selected(item),
         }

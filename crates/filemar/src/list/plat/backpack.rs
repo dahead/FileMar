@@ -17,11 +17,11 @@ impl Plat {
     /// Puts the item stood at into the backpack (all tagged items when it is tagged); at no item the backpack is
     /// dropped (copy, or move).
     pub(super) fn pick_up(&mut self, vcx: &mut ViewMut<'_>, moving: bool, cx: &mut Context<FileList>) {
-        match self.at_item() {
+        match self.at_item(&vcx.read()) {
             Some(item) if vcx.core.sel.is_selected(item) => {
                 self.take(vcx, vcx.core.sel.in_order(&vcx.core.view).collect(), cx)
             }
-            Some(item) => self.take(vcx, self.members(item), cx),
+            Some(item) => self.take(vcx, self.members(&vcx.read(), item), cx),
             None if !self.backpack.is_empty() => self.drop(vcx, moving, cx),
             None => self.toast(t("plat.nothing_to_pick_up").to_owned(), cx),
         }
@@ -31,8 +31,8 @@ impl Plat {
     /// Puts the selection into the backpack (the command, also from the context menu).
     pub(super) fn take_selection(&mut self, vcx: &mut ViewMut<'_>, cx: &mut Context<FileList>) {
         let items: Vec<u32> = vcx.core.sel.in_order(&vcx.core.view).collect();
-        match self.focus_item() {
-            Some(item) if items.is_empty() => self.take(vcx, self.members(item), cx),
+        match self.focus_item(&vcx.read()) {
+            Some(item) if items.is_empty() => self.take(vcx, self.members(&vcx.read(), item), cx),
             _ => self.take(vcx, items, cx),
         }
     }
@@ -60,7 +60,7 @@ impl Plat {
             self.toast(t("plat.backpack_empty").to_owned(), cx);
             return cx.notify();
         }
-        let house = self.house_item();
+        let house = self.house_item(&vcx.read());
         if vcx.core.is_read_only() || filemar_core::virtual_folder::is_virtual(&vcx.core.folder) {
             self.toast(t("plat.cannot_drop_here").to_owned(), cx);
             return cx.notify();
