@@ -52,6 +52,28 @@ impl ScanState {
     pub fn progress(&self) -> Option<ScanProgress> {
         self.job.as_ref().map(|_| self.progress.unwrap_or_default())
     }
+
+    /// Stops a running scan and patch, dropping their results on the way; a stopped scan starts again when the view
+    /// comes back. Returns whether a patch was stopped.
+    fn stop(&mut self) -> bool {
+        let (job, patch) = (self.job.take(), self.patch.take());
+        if job.is_none() && patch.is_none() {
+            return false;
+        }
+        (self.id, self.progress) = (self.id + 1, None);
+        if let Some(job) = job {
+            job.cancel();
+            self.source = None;
+        }
+        patch.inspect(Control::cancel).is_some()
+    }
+}
+
+/// A closed tab stops its walk of the disk.
+impl Drop for ScanState {
+    fn drop(&mut self) {
+        self.stop();
+    }
 }
 
 impl FileList {
@@ -126,6 +148,13 @@ impl FileList {
                 send(Async::Space(id, SpaceMsg::Done(Arc::new(tree))));
             }
         });
+    }
+
+    /// The view went: its walk of the disk stops (a stopped patch is made again when it comes back).
+    pub(in crate::list) fn space_leave(&mut self) {
+        if self.space.scan.stop() {
+            self.space.stale = true;
+        }
     }
 
     /// A message of scan `id` arrived; one of an older scan is dropped.
