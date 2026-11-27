@@ -70,7 +70,7 @@ impl FileList {
         self.restore_find_scope();
         self.reset_find();
         // Browsing elsewhere lets the books selected below the folder go.
-        if !self.core.platform.path_case().eq(&self.core.folder.to_string_lossy(), &folder.to_string_lossy()) {
+        if !self.core.platform.path_case().same_path(&self.core.folder, &folder) {
             self.deep_clear();
         }
         let unloaded = self.forget_unloaded();
@@ -97,7 +97,7 @@ impl FileList {
         // The name tooltip and a pending press name items of the folder shown so far: a cached folder's items
         // would be taken for them (an item number past its end panicked in the next render).
         self.core.pointer.items_replaced(|_| None);
-        let cached = self.cache.iter().rposition(|s| case.eq(&s.folder.to_string_lossy(), &folder.to_string_lossy()));
+        let cached = self.cache.iter().rposition(|s| case.same_path(&s.folder, &folder));
         if let Some(snapshot) = cached.and_then(|i| self.cache.remove(i)) {
             self.core.folder = snapshot.folder;
             self.load_look(cx);

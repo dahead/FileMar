@@ -44,7 +44,7 @@ impl Root {
         }
         let case = shared.platform.path_case();
         self.read_tree_folders(cx);
-        let current = self.tabs.active_tab().path.to_string_lossy().into_owned();
+        let current = self.tabs.active_tab().path.clone();
         let focused = self.chrome.sidebar_focus.is_focused(window);
         let zoom = Shared::get(cx).settings.sidebar_zoom;
         let root = cx.weak_entity();
@@ -68,7 +68,7 @@ impl Root {
                     child += 1;
                 }
                 Entry::Row(row) if !self.chrome.sidebar.collapsed.contains(&row.section) => {
-                    let is_current = case.eq(&row.path.to_string_lossy(), &current);
+                    let is_current = case.same_path(&row.path, &current);
                     let highlighted = self.chrome.sidebar.focus == Some(visible);
                     if highlighted {
                         reveal = Some(child);

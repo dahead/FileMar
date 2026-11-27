@@ -214,7 +214,7 @@ impl Library {
         let mut any = false;
         for f in folders {
             let Some(parent) = f.parent() else { continue };
-            if case.eq(&parent.to_string_lossy(), &root.to_string_lossy())
+            if case.same_path(parent, &root)
                 && let Some(name) = f.file_name()
             {
                 any |= self.mark_stale(&name.to_owned());

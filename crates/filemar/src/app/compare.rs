@@ -237,7 +237,7 @@ impl Root {
         let Some((left, right)) = self.compared_lists() else { return };
         let other = if second { left } else { right };
         let case = Shared::get(cx).platform.path_case();
-        let same = |a: &Path, b: &Path| case.eq(&a.to_string_lossy(), &b.to_string_lossy());
+        let same = |a: &Path, b: &Path| case.same_path(a, b);
         let target = {
             let o = other.read(cx);
             let name = |p: &Path| p.file_name().map(|n| n.to_string_lossy().into_owned());

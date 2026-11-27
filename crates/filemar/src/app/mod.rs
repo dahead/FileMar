@@ -266,7 +266,7 @@ impl Root {
         match event {
             ListEvent::Navigated { from, to } => {
                 let case = Shared::get(cx).platform.path_case();
-                tab.history.navigated(&from.to_string_lossy(), &to.to_string_lossy(), case);
+                tab.history.navigated(from, to, case);
                 tab.path = to.clone();
                 cx.update_global::<Shared, _>(|shared, _| shared.visited(to));
                 let (from, to) = (from.clone(), to.clone());

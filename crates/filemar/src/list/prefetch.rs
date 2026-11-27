@@ -59,8 +59,7 @@ fn worth_reading(folder: &Path) -> bool {
 /// The running read of `folder`, now waking the list through `wake`; `None` if it was not read ahead.
 pub fn take(folder: &Path, case: PathCase, wake: Wake) -> Option<Loader> {
     let mut prefetched = PREFETCHED.lock().ok()?;
-    let wanted = folder.to_string_lossy();
-    let index = prefetched.iter().position(|p| case.eq(&p.folder.to_string_lossy(), &wanted))?;
+    let index = prefetched.iter().position(|p| case.same_path(&p.folder, folder))?;
     let prefetch = prefetched.swap_remove(index);
     if let Ok(mut slot) = prefetch.wake.lock() {
         *slot = Some(wake.clone());

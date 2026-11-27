@@ -32,7 +32,7 @@ impl Root {
         if self.tabs.active_tab().is_jobs() {
             let case = Shared::get(cx).platform.path_case();
             let tab = self.tabs.active_tab_mut();
-            tab.history.navigated(&tab.path.to_string_lossy(), &path.to_string_lossy(), case);
+            tab.history.navigated(&tab.path, &path, case);
             self.show_in_tab(self.tabs.active, path);
             cx.notify();
             return;
@@ -51,7 +51,7 @@ impl Root {
     /// `steps` steps back (`true`) or forward in the active tab's history.
     pub fn history_jump(&mut self, back: bool, steps: usize, cx: &mut Context<Self>) {
         let tab = self.tabs.active_tab_mut();
-        let mut current = tab.path.to_string_lossy().into_owned();
+        let mut current = tab.path.clone();
         let mut target = None;
         for _ in 0..steps.max(1) {
             let next = if back { tab.history.go_back(&current) } else { tab.history.go_forward(&current) };
@@ -60,7 +60,6 @@ impl Root {
             target = Some(next);
         }
         let Some(target) = target else { return };
-        let target = PathBuf::from(target);
         // Into or out of the jobs view: the tab swaps its list for the view or back.
         if tab.is_jobs() || filemar_core::virtual_folder::is_jobs(&target) {
             self.show_in_tab(self.tabs.active, target);
@@ -262,12 +261,12 @@ impl Root {
             .enumerate()
             .map(|(k, path)| {
                 let weak = weak.clone();
-                let label = crate::tabs::folder_title(std::path::Path::new(path)).into_owned();
+                let label = crate::tabs::folder_title(path).into_owned();
                 MenuEntry::item(label, move |window, cx| {
                     let _ =
                         weak.update(cx, |root, cx| root.nav_action(NavAction::HistoryJump(back, k + 1), window, cx));
                 })
-                .shortcut(Some(path.clone()))
+                .shortcut(Some(path.to_string_lossy().into_owned()))
             })
             .collect();
         if entries.is_empty() {

@@ -43,11 +43,23 @@ impl PathCase {
         self.key(&trim_trailing_separator(path).to_string_lossy()).into_owned()
     }
 
-    /// True if `path` is `ancestor` or lies below it.
+    /// True if `a` and `b` name the same place: compared component by component with [`PathCase::os_eq`], so
+    /// trailing separators do not count and a name that is not valid Unicode only equals itself. Allocates nothing.
+    pub fn same_path(self, a: &Path, b: &Path) -> bool {
+        let (mut a, mut b) = (a.components(), b.components());
+        loop {
+            match (a.next(), b.next()) {
+                (None, None) => return true,
+                (Some(x), Some(y)) if self.os_eq(x.as_os_str(), y.as_os_str()) => {}
+                _ => return false,
+            }
+        }
+    }
+
+    /// True if `path` is `ancestor` or lies below it (component by component, like [`PathCase::same_path`]).
     pub fn is_under(self, path: &Path, ancestor: &Path) -> bool {
-        let (p, a) = (self.path_key(path), self.path_key(ancestor));
-        let mut components = Path::new(&p).components();
-        Path::new(&a).components().all(|c| components.next() == Some(c))
+        let mut components = path.components();
+        ancestor.components().all(|a| components.next().is_some_and(|c| self.os_eq(a.as_os_str(), c.as_os_str())))
     }
 
     /// Where `path` is after `from` was renamed or moved to `to`: the same place below `to`; `None` when `path` is

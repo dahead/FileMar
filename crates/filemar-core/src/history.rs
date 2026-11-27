@@ -1,68 +1,67 @@
 //! Navigation history per tab (back / forward) and recent folders.
 
 use crate::paths::PathCase;
-use serde::{Deserialize, Serialize};
-use std::path::Path;
+use serde::{Deserialize, Serialize, Serializer};
+use std::collections::VecDeque;
+use std::path::{Path, PathBuf};
 
 /// Most recent entries kept per direction.
 const MAX_HISTORY: usize = 100;
 /// Recent folders kept.
 pub const MAX_RECENT: usize = 50;
 
+/// The paths stay `PathBuf`s in memory, so Back and Forward reach a folder whose name is not valid Unicode; in
+/// `session.json` they are strings (such a name is saved lossily, like the tab's own path).
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct History {
     /// Most recent last.
-    pub back: Vec<String>,
+    #[serde(serialize_with = "lossy_paths")]
+    pub back: VecDeque<PathBuf>,
     /// Next forward step last.
-    pub forward: Vec<String>,
+    #[serde(serialize_with = "lossy_paths")]
+    pub forward: VecDeque<PathBuf>,
+}
+
+/// Serde's own `Path` serializer fails on a name that is not valid Unicode, which would lose the whole session.
+fn lossy_paths<S: Serializer>(paths: &VecDeque<PathBuf>, s: S) -> Result<S::Ok, S::Error> {
+    s.collect_seq(paths.iter().map(|p| p.to_string_lossy()))
 }
 
 impl History {
     /// `from` was renamed or moved to `to`: the entries naming it or a folder below it follow.
     pub fn moved(&mut self, from: &Path, to: &Path, case: PathCase) {
         for entry in self.back.iter_mut().chain(&mut self.forward) {
-            if let Some(new) = case.rebase(Path::new(entry.as_str()), from, to) {
-                *entry = new.to_string_lossy().into_owned();
+            if let Some(new) = case.rebase(entry, from, to) {
+                *entry = new;
             }
         }
     }
 
     /// Records leaving `from` for `to`. Navigating to the same folder records nothing.
-    pub fn navigated(&mut self, from: &str, to: &str, case: PathCase) {
-        if from.is_empty() || case.eq(from, to) {
+    pub fn navigated(&mut self, from: &Path, to: &Path, case: PathCase) {
+        if from.as_os_str().is_empty() || case.same_path(from, to) {
             return;
         }
-        self.back.push(from.to_owned());
+        self.back.push_back(from.to_path_buf());
         if self.back.len() > MAX_HISTORY {
-            self.back.remove(0);
+            self.back.pop_front();
         }
         self.forward.clear();
     }
 
-    /// Target of "Back" from `current`, or `None`. If loading the target fails, call [`History::undo_back`].
-    pub fn go_back(&mut self, current: &str) -> Option<String> {
-        let target = self.back.pop()?;
-        self.forward.push(current.to_owned());
+    /// Target of "Back" from `current`, or `None`.
+    pub fn go_back(&mut self, current: &Path) -> Option<PathBuf> {
+        let target = self.back.pop_back()?;
+        self.forward.push_back(current.to_path_buf());
         Some(target)
     }
 
-    pub fn go_forward(&mut self, current: &str) -> Option<String> {
-        let target = self.forward.pop()?;
-        self.back.push(current.to_owned());
+    /// Target of "Forward" from `current`, or `None`.
+    pub fn go_forward(&mut self, current: &Path) -> Option<PathBuf> {
+        let target = self.forward.pop_back()?;
+        self.back.push_back(current.to_path_buf());
         Some(target)
-    }
-
-    /// Reverts a `go_back` whose target could not be opened.
-    pub fn undo_back(&mut self, target: String) {
-        self.forward.pop();
-        self.back.push(target);
-    }
-
-    /// Reverts a `go_forward` whose target could not be opened.
-    pub fn undo_forward(&mut self, target: String) {
-        self.back.pop();
-        self.forward.push(target);
     }
 }
 
