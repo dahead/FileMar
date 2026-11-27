@@ -187,9 +187,9 @@ impl Root {
             }
             if tab.list.is_none()
                 && !tab.terms.shell_tab
-                && let Some(new) = rebase(&tab.path)
+                && let Some(new) = rebase(tab.path())
             {
-                tab.path = new;
+                tab.set_path(new);
             }
         }
         self.tabs.changed = true;

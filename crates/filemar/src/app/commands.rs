@@ -62,7 +62,7 @@ impl Root {
             Cmd::ListAllTabs => self.open_tab_list(window, cx),
             Cmd::TabSessions => self.open_tab_sessions(window, cx),
             Cmd::NewWindow => {
-                let path = self.tabs.active_tab().path.clone();
+                let path = self.tabs.active_tab().path().to_path_buf();
                 self.open_new_window(&path, cx);
             }
             Cmd::OpenInNewTabGroup => {
@@ -82,7 +82,7 @@ impl Root {
                 // The selected folders each in a new window, else the shown folder.
                 let mut folders = self.picked_folders(cx);
                 if folders.is_empty() && self.pane_target().is_none() {
-                    folders.push(std::path::PathBuf::from(&self.tabs.active_tab().path));
+                    folders.push(std::path::PathBuf::from(self.tabs.active_tab().path()));
                 }
                 for folder in folders {
                     self.open_new_window(&folder, cx);
@@ -101,7 +101,7 @@ impl Root {
             Cmd::CommandBar => toggle(cx, |s| &mut s.show_command_bar),
             Cmd::AddToFavorites | Cmd::RemoveFromFavorites => self.favorite_selection(cmd == Cmd::AddToFavorites, cx),
             Cmd::ToggleFavorite => {
-                let path = self.tabs.active_tab().path.to_string_lossy().into_owned();
+                let path = self.tabs.active_tab().path().to_string_lossy().into_owned();
                 cx.update_global::<Shared, _>(|s, _| {
                     let case = s.platform.path_case();
                     if !s.settings.favorites.remove_path(&path, case) {

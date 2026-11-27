@@ -200,7 +200,7 @@ impl Root {
 
     /// Folder for a new shell: the tab's folder (outside a ZIP file; home for virtual folders and servers).
     pub(super) fn shell_folder(&self) -> std::path::PathBuf {
-        let mut dir = self.tabs.active_tab().path.clone();
+        let mut dir = self.tabs.active_tab().path().to_path_buf();
         if filemar_core::virtual_folder::is_virtual(&dir) || filemar_core::remote::is_remote(&dir) {
             return std::env::home_dir().unwrap_or(dir);
         }
@@ -221,7 +221,7 @@ impl Root {
         if let Some(s) = tab.terms.active_session().cloned() {
             s.update(cx, |s, _| s.follow(&path));
         }
-        tab.path = path;
+        tab.set_path(path);
         self.tabs.changed = true;
         true
     }

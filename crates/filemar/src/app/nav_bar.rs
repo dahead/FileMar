@@ -44,7 +44,7 @@ impl Root {
         let search = self.search_box_slot(find_width, window, cx);
         let tab = self.tabs.active_tab();
         let (can_back, can_forward, folder) =
-            (!tab.history.back.is_empty(), !tab.history.forward.is_empty(), tab.path.clone());
+            (!tab.history.back.is_empty(), !tab.history.forward.is_empty(), tab.path().to_path_buf());
         let can_up = filemar_core::virtual_folder::parent(&folder, true).is_some();
         // In a split view: which half has the focus; a click focuses the other one.
         let half = self.tabs.pair_of(self.tabs.active).map(|_| {

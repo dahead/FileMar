@@ -230,8 +230,11 @@ impl FileList {
             super::budget::check(cx);
             self.error = result.err();
             if crate::archive::looks_archived(self.core.folder()) {
-                // The read found out whether `backup.zip` is an archive or a real folder (watched then).
-                self.core.reparse_folder();
+                // The read found out whether `backup.zip` is an archive or a real folder (watched then); the tab
+                // parses its path again when told.
+                if self.core.reparse_folder() {
+                    cx.emit(ListEvent::Shown(self.core.folder().to_path_buf()));
+                }
                 if self.search.is_none() {
                     self.watch_folder(cx);
                 }

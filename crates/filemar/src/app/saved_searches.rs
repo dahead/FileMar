@@ -39,8 +39,8 @@ impl Root {
         for (from, to) in renamed {
             for tab in &mut self.tabs.tabs {
                 tab.history.moved(&from, &to, case);
-                if tab.list.is_none() && tab.path == from {
-                    tab.path = to.clone();
+                if tab.list.is_none() && tab.path() == from {
+                    tab.set_path(to.clone());
                     self.tabs.changed = true;
                 }
             }
@@ -77,7 +77,7 @@ impl Root {
 
     /// The name of the saved search the active tab shows, while it exists.
     fn shown_saved_search_name(&self, cx: &App) -> Option<String> {
-        let name = virtual_folder::search_name(&self.tabs.active_tab().path)?;
+        let name = virtual_folder::search_name(self.tabs.active_tab().path())?;
         saved_search::by_name(&Shared::get(cx).settings.saved_searches, name).map(|s| s.name.clone())
     }
 
@@ -236,7 +236,7 @@ impl Root {
         if list.is_empty() {
             return Vec::new();
         }
-        let shown = virtual_folder::search_name(&self.tabs.active_tab().path).map(str::to_owned);
+        let shown = virtual_folder::search_name(self.tabs.active_tab().path()).map(str::to_owned);
         let entity = cx.entity();
         let entries = list
             .iter()

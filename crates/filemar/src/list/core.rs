@@ -164,10 +164,12 @@ impl ListCore {
     }
 
     /// Parses the folder again: the folder reader learned whether a name like `backup.zip` is an archive or a real
-    /// folder.
-    pub fn reparse_folder(&mut self) {
+    /// folder. Returns whether its kind changed.
+    pub fn reparse_folder(&mut self) -> bool {
         let folder = std::mem::take(&mut self.folder);
+        let before = folder.kind().clone();
         self.folder = folder.reparse(&crate::archive::LearnedFolders);
+        *self.folder.kind() != before
     }
 
     pub fn mode(&self) -> ViewMode {

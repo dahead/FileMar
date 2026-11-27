@@ -182,10 +182,10 @@ impl Root {
                     let px = (m::ICON_SMALL * scale).round() as u32;
                     // The icon the tab shows in the bar (a drive's, Documents'), already in the cache.
                     let color = paint::folder_color(tab, settings);
-                    let place = super::sidebar::path_place(&tab.path, color, cx);
+                    let place = super::sidebar::path_place(tab.path(), color, cx);
                     let icon = cx
                         .try_global::<crate::icons::Icons>()
-                        .and_then(|icons| icons.ready_path_icon(place, &tab.path, color, px));
+                        .and_then(|icons| icons.ready_path_icon(place, tab.path(), color, px));
                     let look = paint::TabLook {
                         active: i == self.tabs.active,
                         hovered: false,

@@ -255,7 +255,7 @@ impl Root {
         let key = case.path_key(folder);
         let tabs = &self.tabs.tabs;
         let is_folder_tab = |i: usize| !tabs[i].terms.shell_tab;
-        if let Some(i) = (0..tabs.len()).find(|&i| is_folder_tab(i) && case.path_key(&tabs[i].path) == key) {
+        if let Some(i) = (0..tabs.len()).find(|&i| is_folder_tab(i) && case.path_key(tabs[i].path()) == key) {
             return i;
         }
         let active = self.tabs.active;

@@ -32,7 +32,8 @@ impl Root {
         if self.tabs.active_tab().is_jobs() {
             let case = Shared::get(cx).platform.path_case();
             let tab = self.tabs.active_tab_mut();
-            tab.history.navigated(&tab.path, &path, case);
+            let from = tab.path().to_path_buf();
+            tab.history.navigated(&from, &path, case);
             self.show_in_tab(self.tabs.active, path);
             cx.notify();
             return;
@@ -51,7 +52,7 @@ impl Root {
     /// `steps` steps back (`true`) or forward in the active tab's history.
     pub fn history_jump(&mut self, back: bool, steps: usize, cx: &mut Context<Self>) {
         let tab = self.tabs.active_tab_mut();
-        let mut current = tab.path.clone();
+        let mut current = tab.path().to_path_buf();
         let mut target = None;
         for _ in 0..steps.max(1) {
             let next = if back { tab.history.go_back(&current) } else { tab.history.go_forward(&current) };
@@ -67,8 +68,8 @@ impl Root {
             cx.notify();
             return;
         }
-        tab.path = target;
-        let (path, list) = (tab.path.clone(), tab.list.clone());
+        tab.set_path(target);
+        let (path, list) = (tab.path().to_path_buf(), tab.list.clone());
         if let Some(list) = list {
             list.update(cx, |l, cx| l.show_folder(path, cx));
         }
@@ -81,7 +82,8 @@ impl Root {
     fn show_in_tab(&mut self, index: usize, path: PathBuf) {
         let tab = &mut self.tabs.tabs[index];
         let id = tab.id;
-        (tab.path, tab.list, tab.jobs) = (path, None, None);
+        tab.set_path(path);
+        (tab.list, tab.jobs) = (None, None);
         self.list_subs.retain(|(tab, _)| *tab != id);
         self.refocus |= index == self.tabs.active;
     }
@@ -282,7 +284,7 @@ impl Root {
     pub(super) fn open_recent_menu(&mut self, at: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
         let shared = Shared::get(cx);
         let case = shared.platform.path_case();
-        let current = self.tabs.active_tab().path.to_string_lossy().into_owned();
+        let current = self.tabs.active_tab().path().to_string_lossy().into_owned();
         let recent: Vec<String> =
             shared.session.recent_folders.menu(&current, MENU_FOLDERS, case).map(str::to_owned).collect();
         let weak = cx.weak_entity();

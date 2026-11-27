@@ -80,7 +80,7 @@ impl Root {
     /// Shows the result of comparison `id`: the tab that shows it, else a new one next to the current tab.
     pub fn open_compare_result(&mut self, id: u64, window: &mut Window, cx: &mut Context<Self>) {
         let path = filemar_core::virtual_folder::compare_path(id);
-        let index = match self.tabs.tabs.iter().position(|t| t.path == path && !t.terms.shell_tab) {
+        let index = match self.tabs.tabs.iter().position(|t| t.path() == path && !t.terms.shell_tab) {
             Some(index) => index,
             None => {
                 let group = self.tabs.active_tab().group.clone();

@@ -118,7 +118,7 @@ pub fn apply(tabs: &mut Tabs, cmd: TabCmd, out: &mut Vec<BarAction>) {
         TabCmd::Duplicate(id) => {
             let Some(i) = at(tabs, id) else { return };
             let tab = &tabs.tabs[i];
-            let (path, history, group) = (tab.path.clone(), tab.history.clone(), tab.group.clone());
+            let (path, history, group) = (tab.path().to_path_buf(), tab.history.clone(), tab.group.clone());
             let look = tab.saved.look.clone();
             let new = tabs.open(path, Some(i + 1), group, true);
             tabs.tabs[new].history = history;
@@ -137,7 +137,7 @@ pub fn apply(tabs: &mut Tabs, cmd: TabCmd, out: &mut Vec<BarAction>) {
         TabCmd::NewTab => {
             // Where the setting says; next to the current tab it joins the current tab's group.
             let active = tabs.active_tab();
-            let (path, group) = (active.path.clone(), active.group.clone());
+            let (path, group) = (active.path().to_path_buf(), active.group.clone());
             tabs.open(path, None, group, true);
             out.push(BarAction::FocusAddress);
         }
@@ -169,7 +169,7 @@ pub fn apply(tabs: &mut Tabs, cmd: TabCmd, out: &mut Vec<BarAction>) {
         }
         TabCmd::Split(id) => {
             if let Some(i) = at(tabs, id) {
-                let path = tabs.tabs[i].path.clone();
+                let path = tabs.tabs[i].path().to_path_buf();
                 tabs.split(i, path);
             }
         }
@@ -188,13 +188,13 @@ pub fn apply(tabs: &mut Tabs, cmd: TabCmd, out: &mut Vec<BarAction>) {
         TabCmd::MoveGroup(g, right) => tabs.move_group(&g, right),
         TabCmd::FolderColor(id, color) => {
             if let Some(i) = at(tabs, id) {
-                out.push(BarAction::FolderColor { path: tabs.tabs[i].path.clone(), color });
+                out.push(BarAction::FolderColor { path: tabs.tabs[i].path().to_path_buf(), color });
             }
         }
         TabCmd::Rename(g, name) => tabs.rename_group(&g, &name),
         TabCmd::Recolor(g, color) => tabs.recolor_group(&g, color),
         TabCmd::NewTabInGroup(g) => {
-            let path = tabs.active_tab().path.clone();
+            let path = tabs.active_tab().path().to_path_buf();
             tabs.new_tab_in_group(&g, path);
             out.push(BarAction::FocusAddress);
         }

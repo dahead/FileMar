@@ -8,13 +8,13 @@ use std::path::PathBuf;
 /// The saved state of a tab. Fields this port does not model yet (terminals) come from the restored state.
 pub fn tab_state(tab: &Tab) -> TabState {
     TabState {
-        path: tab.path.to_string_lossy().into_owned(),
+        path: tab.path().to_string_lossy().into_owned(),
         group_id: tab.group.clone(),
         pinned: tab.pinned,
         history: tab.history.clone(),
         split: false,
         split_ratio: tab.split_ratio,
-        compare_here: filemar_core::virtual_folder::compare_job(&tab.path).is_some(),
+        compare_here: filemar_core::virtual_folder::compare_job(tab.path()).is_some(),
         ..tab.saved.clone()
     }
 }
@@ -49,12 +49,12 @@ pub fn tabs_from_states(states: Vec<TabState>, active: usize) -> (Vec<Tab>, usiz
     // held by the moving bundle); one read from disk or from another process is dropped.
     use filemar_core::virtual_folder::compare_job;
     for tab in &mut tabs {
-        if let Some(id) = compare_job(&tab.path).filter(|_| tab.saved.compare_here) {
+        if let Some(id) = compare_job(tab.path()).filter(|_| tab.saved.compare_here) {
             tab.compared = crate::compared::get(id);
         }
     }
-    let gone_result = |t: &Tab| compare_job(&t.path).is_some() && t.compared.is_none();
-    let empty = |t: &Tab| t.path.to_string_lossy().trim().is_empty() || gone_result(t);
+    let gone_result = |t: &Tab| compare_job(t.path()).is_some() && t.compared.is_none();
+    let empty = |t: &Tab| t.path().to_string_lossy().trim().is_empty() || gone_result(t);
     let active = active.min(tabs.len().saturating_sub(1));
     let kept_before = tabs.iter().take(active).filter(|t| !empty(t)).count();
     let dropped: Vec<u64> = tabs.iter().filter(|t| empty(t)).map(|t| t.id).collect();
@@ -72,7 +72,7 @@ pub fn tabs_from_states(states: Vec<TabState>, active: usize) -> (Vec<Tab>, usiz
 pub fn tab_from_state(state: TabState) -> Tab {
     Tab {
         id: new_tab_id(),
-        path: PathBuf::from(&state.path),
+        place: crate::archive::place(PathBuf::from(&state.path)),
         history: state.history.clone(),
         group: state.group_id.clone(),
         pinned: state.pinned,

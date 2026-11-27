@@ -63,7 +63,7 @@ impl Root {
         let color = if settings.folder_colors.is_empty() {
             None
         } else {
-            settings.folder_colors.inherited(&self.tabs.active_tab().path)
+            settings.folder_colors.inherited(self.tabs.active_tab().path())
         };
         if shared.platform.capabilities().system_border {
             let wanted = if window.is_fullscreen() { None } else { color.map(|c| [c.0, c.1, c.2]) };

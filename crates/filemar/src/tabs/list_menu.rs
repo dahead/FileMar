@@ -33,7 +33,7 @@ pub fn entries(tabs: &Tabs, send: &Send, cx: &gpui::App) -> Vec<MenuEntry> {
         let entry =
             MenuEntry::item(tab.title(cx).into_owned(), move |window, cx| activate(TabCmd::Activate(id), window, cx))
                 .current(i == tabs.active)
-                .tooltip(tab.path.to_string_lossy().into_owned())
+                .tooltip(tab.path().to_string_lossy().into_owned())
                 .on_middle(move |window, cx| close(TabCmd::Close(id), window, cx));
         entries.push(if group.is_some() { entry.indented() } else { entry });
     }

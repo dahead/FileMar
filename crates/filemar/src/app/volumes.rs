@@ -98,7 +98,7 @@ impl Root {
         let this_pc = || PathBuf::from(filemar_core::virtual_folder::THIS_PC);
         let active = self.tabs.active;
         for (index, tab) in self.tabs.tabs.iter_mut().enumerate() {
-            if !case.is_under(&tab.path, volume) {
+            if !case.is_under(tab.path(), volume) {
                 continue;
             }
             match tab.list.clone() {
@@ -109,7 +109,7 @@ impl Root {
                 None => {}
             }
             if index != active {
-                tab.path = this_pc();
+                tab.set_path(this_pc());
             }
             self.tabs.changed = true;
         }

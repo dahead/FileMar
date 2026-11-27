@@ -232,7 +232,7 @@ impl Root {
         if tab.list.is_some() || tab.terms.shell_tab {
             return;
         }
-        let path = tab.path.clone();
+        let path = tab.path().to_path_buf();
         let id = tab.id;
         // An item to select once the folder is read (a folder opened from outside with `/select,`).
         let select = tab.pending_select.take();
@@ -267,7 +267,7 @@ impl Root {
             ListEvent::Navigated { from, to } => {
                 let case = Shared::get(cx).platform.path_case();
                 tab.history.navigated(from, to, case);
-                tab.path = to.clone();
+                tab.set_path(to.clone());
                 cx.update_global::<Shared, _>(|shared, _| shared.visited(to));
                 let (from, to) = (from.clone(), to.clone());
                 self.tabs.changed = true;
@@ -276,7 +276,7 @@ impl Root {
                 }
             }
             ListEvent::Shown(folder) => {
-                tab.path = folder.clone();
+                tab.set_path(folder.clone());
                 if let Some(list) = &tab.list {
                     tab.saved.look = Some(list.read(cx).own_look());
                 }

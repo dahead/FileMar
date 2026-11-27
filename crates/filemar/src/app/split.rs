@@ -66,7 +66,7 @@ impl Root {
         if self.tabs.partner(active).is_some() {
             self.tabs.separate(active);
         } else {
-            let folder = self.tabs.active_tab().path.clone();
+            let folder = self.tabs.active_tab().path().to_path_buf();
             self.tabs.split(active, folder);
         }
         self.activate_tab(self.tabs.active, window, cx);

@@ -365,13 +365,13 @@ impl super::Root {
         let shared = Shared::get(cx);
         let mut sources = JumpSources::default();
         for tab in &self.tabs.tabs {
-            sources.tabs.push((tab.id, tab.short_title(cx).into_owned(), tab.path.to_string_lossy().into_owned()));
+            sources.tabs.push((tab.id, tab.short_title(cx).into_owned(), tab.path().to_string_lossy().into_owned()));
         }
         let s = &shared.settings;
         // Favorite files are jumped to through Recent files and their folder.
         let folders = s.favorites.iter().filter(|f| !f.is_file());
         sources.folders.extend(folders.map(|f| (f.path().to_owned(), tr_mark!("common.favorite"))));
-        let current = self.tabs.active_tab().path.to_string_lossy();
+        let current = self.tabs.active_tab().path().to_string_lossy();
         let case = shared.platform.path_case();
         sources.folders.extend(
             shared.session.recent_folders.menu(&current, 30, case).map(|f| (f.to_owned(), tr_mark!("palette.recent"))),

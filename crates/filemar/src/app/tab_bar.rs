@@ -245,7 +245,7 @@ impl Root {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let folder = paint::folder_color(&self.tabs.tabs[i], &Shared::get(cx).settings);
-        let path = self.tabs.tabs[i].path.clone();
+        let path = self.tabs.tabs[i].path().to_path_buf();
         let icon = match self.tabs.tabs[i].glyph().is_some() {
             true => None,
             false => super::sidebar::cached_path_icon(&path, folder, m::ICON_SMALL, window, cx).1,
@@ -341,7 +341,7 @@ impl Root {
             el = el.tooltip(move |window, cx| {
                 let path = root.upgrade().and_then(|root| {
                     let tab = root.read(cx).tabs.tabs.iter().find(|t| t.id == id)?;
-                    Some(tab.path.to_string_lossy().into_owned())
+                    Some(tab.path().to_string_lossy().into_owned())
                 });
                 Tooltip::text(path.unwrap_or_default())(window, cx)
             });

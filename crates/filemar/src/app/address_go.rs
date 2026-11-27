@@ -67,7 +67,7 @@ impl Root {
 
     /// Enter in the address field: the chosen suggestion, else the typed address and the further pasted ones.
     pub(super) fn address_submit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let folder = self.tabs.active_tab().path.clone();
+        let folder = self.tabs.active_tab().path().to_path_buf();
         let Some(edit) = self.chrome.nav.edit.as_mut() else { return };
         if edit.checking {
             return;
@@ -221,7 +221,7 @@ impl Root {
             return;
         }
         // No address bar (full screen with the tab only): straight to the paths, problems in the status bar.
-        let folder = self.tabs.active_tab().path.clone();
+        let folder = self.tabs.active_tab().path().to_path_buf();
         let mut replaced = Vec::new();
         let typed = paths.iter().map(|p| expand(&expand_into(p, &mut replaced), &folder)).collect();
         self.go_typed(typed, window, cx);

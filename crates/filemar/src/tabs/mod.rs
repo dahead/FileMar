@@ -20,6 +20,7 @@ pub mod title;
 use crate::list::FileList;
 use filemar_core::folder_colors::Rgb;
 use filemar_core::history::History;
+use filemar_core::place::Place;
 use filemar_core::session::{TabGroup, TabState};
 use filemar_core::settings::NewTabPosition;
 use gpui::{App, Entity};
@@ -39,7 +40,9 @@ pub fn new_tab_id() -> u64 {
 
 pub struct Tab {
     pub id: u64,
-    pub path: PathBuf,
+    /// The shown place: read through [`Self::path`], set only through [`Self::set_path`], so the
+    /// path and its kind stay in step.
+    place: Place,
     pub history: History,
     pub group: Option<String>,
     /// Pinned: first in the bar, icon only, never in a group.
@@ -67,7 +70,7 @@ impl Tab {
     pub fn new(path: PathBuf) -> Self {
         Self {
             id: new_tab_id(),
-            path,
+            place: crate::archive::place(path),
             history: History::default(),
             group: None,
             pinned: false,
@@ -82,13 +85,23 @@ impl Tab {
         }
     }
 
+    /// The shown folder's path.
+    pub fn path(&self) -> &Path {
+        self.place.path()
+    }
+
+    /// Shows `path` from now on (its kind is parsed here).
+    pub fn set_path(&mut self, path: PathBuf) {
+        self.place = crate::archive::place(path);
+    }
+
     /// The tab's title: the folder name, or the whole path for a root (`/`, `C:\`) and with the setting "Show the
     /// full path in tab titles"; a shell tab shows its shell's title.
     pub fn title(&self, cx: &App) -> Cow<'_, str> {
         match self.terms.active_session() {
             Some(session) if self.terms.shell_tab => Cow::Owned(session.read(cx).title()),
-            _ if self.shows_full_path(cx) => self.path.to_string_lossy(),
-            _ => folder_title(&self.path),
+            _ if self.shows_full_path(cx) => self.path().to_string_lossy(),
+            _ => folder_title(self.path()),
         }
     }
 
@@ -96,7 +109,7 @@ impl Tab {
     pub fn shows_full_path(&self, cx: &App) -> bool {
         !self.terms.shell_tab
             && cx.try_global::<crate::shared::Shared>().is_some_and(|s| s.settings.tab_title_full_path)
-            && !filemar_core::virtual_folder::is_virtual(&self.path)
+            && !filemar_core::virtual_folder::is_virtual(self.path())
     }
 
     /// The title next to the full path (command palette): [`Self::title`] but the folder name where
@@ -107,12 +120,12 @@ impl Tab {
 
     /// The folder's display name (the title of a folder tab), without the shell's title.
     pub fn folder_title(&self) -> Cow<'_, str> {
-        folder_title(&self.path)
+        folder_title(self.path())
     }
 
     /// Shows the jobs view instead of a folder.
     pub fn is_jobs(&self) -> bool {
-        !self.terms.shell_tab && filemar_core::virtual_folder::is_jobs(&self.path)
+        !self.terms.shell_tab && filemar_core::virtual_folder::is_jobs(self.path())
     }
 
     /// The line icon the tab shows instead of a folder icon (the jobs view, a saved search, a compare result).
@@ -121,10 +134,10 @@ impl Tab {
             None
         } else if self.is_jobs() {
             Some(crate::ops::look::Icon::Jobs)
-        } else if filemar_core::virtual_folder::search_name(&self.path).is_some() {
+        } else if filemar_core::virtual_folder::search_name(self.path()).is_some() {
             Some(crate::ops::look::Icon::Search)
         } else {
-            filemar_core::virtual_folder::compare_job(&self.path).map(|_| crate::ops::look::Icon::Compare)
+            filemar_core::virtual_folder::compare_job(self.path()).map(|_| crate::ops::look::Icon::Compare)
         }
     }
 
@@ -136,7 +149,7 @@ impl Tab {
     /// The folder files can be dropped, copied or moved into (`None`: a shell tab, the jobs view, or a folder that
     /// cannot take items, [`crate::drop::takes_items`]).
     pub fn drop_folder(&self) -> Option<PathBuf> {
-        (self.shows_folder() && crate::drop::takes_items(&self.path)).then(|| self.path.clone())
+        (self.shows_folder() && crate::drop::takes_items(self.path())).then(|| self.path().to_path_buf())
     }
 
     pub fn is_loading(&self, cx: &App) -> bool {
