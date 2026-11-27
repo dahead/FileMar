@@ -217,9 +217,11 @@ impl Library {
         skip_current: bool,
         cx: &mut Context<FileList>,
     ) {
+        let Some(sh) = self.shelved(&vcx.read()) else { return };
+        let (files, dirs) = (sh.files.len() as u32, sh.dirs.len() as u32);
         let mut spots: Vec<Spot> = Vec::new();
-        spots.extend((0..self.files.len() as u32).map(|k| Spot::Book(0, k)));
-        for s in 1..=self.dirs.len() as u32 {
+        spots.extend((0..files).map(|k| Spot::Book(0, k)));
+        for s in 1..=dirs {
             spots.push(Spot::Plate(s));
             let b = self.board_of(Spot::Plate(s));
             let mut pieces = Vec::new();

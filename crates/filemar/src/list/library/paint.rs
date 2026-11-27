@@ -98,7 +98,7 @@ impl Library {
             let paint = board
                 .shelf
                 .checked_sub(1)
-                .and_then(|s| self.dirs.get(s as usize))
+                .and_then(|s| self.shelved(vcx)?.dirs.get(s as usize))
                 .and_then(|&i| vcx.folder_color(i).map(|c| mix(rgb(c), colors.board, 0.45)));
             let plank = Rect::from_min_max(v2(left, base), v2(right, base + ts::BOARD));
             pt.rect(plank, ts::RADIUS, paint.unwrap_or(colors.board));
@@ -107,7 +107,8 @@ impl Library {
                 continue;
             }
             let x = left + ts::PLATE_W;
-            let name = self.dirs.get(board.shelf as usize - 1).map(|&i| vcx.core.listing.os_name(i as usize));
+            let dir = self.shelved(vcx).and_then(|sh| sh.dirs.get(board.shelf as usize - 1));
+            let name = dir.map(|&i| vcx.core.listing.os_name(i as usize));
             match name.and_then(|n| self.shelves.get(n)) {
                 Some(ShelfState::Read(_)) => {}
                 Some(ShelfState::Failed { .. }) => {
@@ -152,7 +153,7 @@ impl Library {
                     paint_volume(pt, colors, r, &piece, icons.as_deref_mut(), scale, vcx.core.icon_generation.id);
                 }
             }
-            let selected = match (hit.spot, self.item(hit.spot)) {
+            let selected = match (hit.spot, self.item(vcx, hit.spot)) {
                 (_, Some(item)) => vcx.core.sel.is_selected(item),
                 (Spot::Book(s, k), None) if !vcx.core.deep.is_empty() => {
                     if deep.is_none_or(|(shelf, _)| shelf != s) {
@@ -184,7 +185,7 @@ impl Library {
     /// A shelf's brass plate: the folder's name and how many items its shelf holds (once known).
     fn paint_library_plate(&self, vcx: &ViewRead<'_>, pt: &mut Painter, colors: &LibraryColors, r: Rect, s: u32) {
         pt.rect(r, ts::RADIUS, colors.plate);
-        let item = s.checked_sub(1).and_then(|k| self.dirs.get(k as usize)).copied();
+        let item = s.checked_sub(1).and_then(|k| self.shelved(vcx)?.dirs.get(k as usize)).copied();
         let name = match item {
             Some(i) => vcx.display_name(i as usize),
             None => vcx
@@ -213,10 +214,11 @@ impl Library {
     fn piece<'a>(&'a self, vcx: &'a ViewRead<'_>, hit: &Hit) -> Option<Piece<'a>> {
         let Spot::Book(s, k) = hit.spot else { return None };
         if s == 0 {
-            let item = *self.files.get(k as usize)?;
+            let sh = self.shelved(vcx)?;
+            let item = *sh.files.get(k as usize)?;
             let i = item as usize;
             let it = vcx.core.listing.item(i);
-            let volume = self.volumes[k as usize];
+            let volume = sh.volumes[k as usize];
             let color = it.is_dir().then(|| vcx.folder_color(item).map(rgb)).flatten();
             let thumb = (volume == Volume::Ebook && !vcx.in_search())
                 .then(|| (vcx.core.folder.as_path().into(), vcx.core.listing.os_name(i), (it.modified, it.size)));

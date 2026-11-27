@@ -20,13 +20,9 @@ impl Metro {
     /// Finds the list item of every station again after a new layout or a change of the list (only the stations
     /// below "YOU" can be one: the subfolders of the tab's folder).
     pub(super) fn sync_items(&mut self, vcx: &mut ViewMut<'_>) {
-        let key = (self.layouts, vcx.core.load_generation, vcx.core.content_version, vcx.core.view_version);
-        if self.items_key == Some(key) {
-            return;
-        }
-        self.items_key = Some(key);
-        self.items.clear();
-        self.items.resize(self.map.stations.len(), NONE);
+        let Some(items) = self.items.rebuild((self.layouts, vcx.core.items_stamp())) else { return };
+        items.clear();
+        items.resize(self.map.stations.len(), NONE);
         let (Some(here), Some(tree)) = (self.here, self.tree.as_deref()) else { return };
         let below = self.map.stations[here as usize].children();
         if below.is_empty() {
@@ -41,19 +37,25 @@ impl Metro {
             if vcx.core.listing.item(i as usize).is_dir()
                 && let Some(&c) = names.get(vcx.core.listing.os_name(i as usize))
             {
-                self.items[c as usize] = i;
+                items[c as usize] = i;
             }
         }
     }
 
+    /// The list item of every station (`NONE`: none), while they were found for the layout and the list as they are
+    /// now; `None` between a change and the next paint.
+    fn items_now(&self, vcx: &ViewRead<'_>) -> Option<&[u32]> {
+        self.items.get((self.layouts, vcx.core.items_stamp())).map(Vec::as_slice)
+    }
+
     /// The list item station `s` stands for.
-    fn item(&self, s: u32) -> Option<u32> {
-        self.items.get(s as usize).copied().filter(|&i| i != NONE)
+    fn item(&self, vcx: &ViewRead<'_>, s: u32) -> Option<u32> {
+        self.items_now(vcx)?.get(s as usize).copied().filter(|&i| i != NONE)
     }
 
     /// Whether station `s` is selected (its list item, or picked).
     pub(super) fn selected(&self, vcx: &ViewRead<'_>, s: u32) -> bool {
-        match self.item(s) {
+        match self.item(vcx, s) {
             Some(item) => vcx.core.sel.is_selected(item),
             None => !vcx.core.has_selection() && self.picked.contains(&self.map.stations[s as usize].node),
         }
@@ -62,9 +64,11 @@ impl Metro {
     /// Selects station `s` and puts the focus on it: alone, or (`toggle`, Ctrl) added or removed, or (`add`, Shift)
     /// added.
     pub(super) fn select(&mut self, vcx: &mut ViewMut<'_>, s: u32, toggle: bool, add: bool) {
+        let Some(items) = self.items_now(&vcx.read()) else { return };
+        let item = items.get(s as usize).copied().filter(|&i| i != NONE);
         let node = self.map.stations[s as usize].node;
         self.cursor = Some(node);
-        if let Some(item) = self.item(s) {
+        if let Some(item) = item {
             self.picked.clear();
             vcx.core.scroll.to_item = Some(item);
             if toggle {

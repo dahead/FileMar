@@ -39,7 +39,7 @@ impl Library {
         let frame = self.frame;
         let in_view: Vec<OsString> = wanted
             .iter()
-            .filter_map(|&s| self.dirs.get(s as usize - 1))
+            .filter_map(|&s| self.shelved(&vcx.read())?.dirs.get(s as usize - 1))
             .map(|&i| vcx.core.listing.os_name(i as usize).to_owned())
             .collect();
         for name in &in_view {

@@ -23,19 +23,22 @@ impl Library {
     /// changed).
     pub(super) fn rows(&mut self, vcx: &mut ViewMut<'_>) {
         let room = (self.area.width() - ts::PLATE_W - 2.0 * ts::MARGIN).max(ts::BOX_W);
-        let key = (self.items_key.unwrap_or_default(), room.to_bits());
+        let key = (self.shelved.key(), room.to_bits());
         if self.rows_key == Some(key) {
             return;
         }
         self.rows_key = Some(key);
+        let vcx = vcx.read();
+        let shelved = self.shelved.get((vcx.core.items_stamp(), self.local(&vcx)));
+        let (files, volumes) = shelved.map_or((&[][..], &[][..]), |sh| (&sh.files[..], &sh.volumes[..]));
         let listing = &vcx.core.listing;
-        let widths = self.files.iter().zip(&self.volumes).map(|(&i, &v)| ts::width(v, listing.item(i as usize).size));
+        let widths = files.iter().zip(volumes).map(|(&i, &v)| ts::width(v, listing.item(i as usize).size));
         rows(widths, room, ts::GAP, &mut self.rows);
     }
 
     /// The boards: the first shelf's rows, then one per subfolder.
     pub(super) fn board_count(&self) -> u32 {
-        (self.rows.len() + self.dirs.len()) as u32
+        (self.rows.len() + self.dir_count) as u32
     }
 
     pub(super) fn board(&self, b: u32) -> Board {
@@ -120,11 +123,12 @@ impl Library {
             x += width + ts::GAP;
         };
         if board.shelf == 0 {
+            let Some(sh) = self.shelved(vcx) else { return };
             let from = self.rows[board.row as usize] as usize;
-            let to = self.rows.get(board.row as usize + 1).map_or(self.files.len(), |&t| t as usize);
-            for k in from..to {
-                let item = self.files[k] as usize;
-                let v = self.volumes[k];
+            let to = self.rows.get(board.row as usize + 1).map_or(sh.files.len(), |&t| t as usize);
+            for k in from..to.min(sh.files.len()) {
+                let item = sh.files[k] as usize;
+                let v = sh.volumes[k];
                 place(
                     out,
                     k as u32,
@@ -154,7 +158,7 @@ impl Library {
     /// as fit one board beside its plate and end piece, none of an unread one's.
     pub(super) fn placed(&self, vcx: &ViewRead<'_>, s: u32) -> usize {
         if s == 0 {
-            return self.files.len();
+            return self.shelved(vcx).map_or(0, |sh| sh.files.len());
         }
         let Some(read) = self.shelf(vcx, s) else { return 0 };
         let room = self.area.right() - ts::MARGIN - (self.area.left() + ts::MARGIN + ts::PLATE_W);

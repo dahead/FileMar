@@ -194,7 +194,7 @@ impl FileList {
                 return self.read_views(|v, vcx| v.space.rename_rect(vcx, r.item));
             }
             ViewMode::Calendar => return self.read_views(|v, vcx| v.calendar.rename_rect(vcx, r.item)),
-            ViewMode::Library => return self.read_views(|v, _| v.library.rename_rect(r.item)),
+            ViewMode::Library => return self.read_views(|v, vcx| v.library.rename_rect(vcx, r.item)),
             _ => {}
         }
         let item = self.core.layout.item_rect(row).translate(self.core.origin);

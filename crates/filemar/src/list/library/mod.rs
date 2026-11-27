@@ -17,6 +17,7 @@ mod pick;
 mod read;
 
 use super::FileList;
+use super::built::{Built, ItemsStamp};
 use super::geom::Rect;
 use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::shared::Shared;
@@ -125,15 +126,13 @@ pub(super) struct Library {
     seen_refreshes: u64,
     /// The sort order the shelves were read with (another one reads them again once in view).
     sorted: Option<filemar_core::listing::sort::SortOrder>,
-    /// The first shelf's items (list items in shelf order) and their volumes, the subfolders (one shelf each, list
-    /// items), and what they were made for.
-    files: Vec<u32>,
-    volumes: Vec<Volume>,
-    dirs: Vec<u32>,
-    items_key: Option<(u64, u64, u64, bool)>,
-    /// Where each board of the first shelf starts in `files`, and the items and width it was made for.
+    /// The first shelf's items and the subfolders, for the list's items and whether subfolders get shelves; and how
+    /// many subfolders there are (for the boards' layout).
+    shelved: Built<(ItemsStamp, bool), Shelved>,
+    dir_count: usize,
+    /// Where each board of the first shelf starts in its items, and the items and width it was made for.
     rows: Vec<u32>,
-    rows_key: Option<((u64, u64, u64, bool), u32)>,
+    rows_key: Option<(Option<(ItemsStamp, bool)>, u32)>,
     /// The view's area and how far the bookcase is scrolled down.
     area: Rect,
     scroll: f32,
@@ -154,23 +153,33 @@ pub(super) struct Library {
     press: Option<input::Press>,
 }
 
+/// The first shelf's items (list items in shelf order) and their volumes, and the subfolders (one shelf each, list
+/// items).
+#[derive(Default)]
+pub(super) struct Shelved {
+    pub files: Vec<u32>,
+    pub volumes: Vec<Volume>,
+    pub dirs: Vec<u32>,
+}
+
 impl Library {
     /// Whether subfolders get shelves of their own (a folder on this computer, not search results).
-    fn local(&self, vcx: &ViewRead<'_>) -> bool {
+    pub(super) fn local(&self, vcx: &ViewRead<'_>) -> bool {
         !vcx.in_search() && vcx.core.has_local_items()
     }
 
     /// The tooltip to show: the hovered piece on screen and a key of what it shows. None once the list changed
     /// after the last paint: the piece's indices belong to the old items.
     pub(in crate::list) fn tip_spot(&self, vcx: &ViewRead<'_>) -> Option<(Rect, u64)> {
-        let current = self.items_key == Some(self.items_key(vcx));
+        let current = self.shelved(vcx).is_some();
         let (rect, spot) = self.tip.filter(|_| vcx.core.mode() == ViewMode::Library && current)?;
         Some((rect, spot.key()))
     }
 
-    /// What the first shelf's items and the subfolders were taken from (see [`Self::sync_items`]).
-    fn items_key(&self, vcx: &ViewRead<'_>) -> (u64, u64, u64, bool) {
-        (vcx.core.load_generation, vcx.core.content_version, vcx.core.view_version, self.local(vcx))
+    /// The first shelf's items and the subfolders, while they were taken from the list as it is now; `None` between
+    /// a change and the next paint.
+    pub(super) fn shelved(&self, vcx: &ViewRead<'_>) -> Option<&Shelved> {
+        self.shelved.get((vcx.core.items_stamp(), self.local(vcx)))
     }
 
     /// The list was refreshed: every shelf is read again once in view.
@@ -290,28 +299,25 @@ impl Library {
 
     /// The first shelf's items and the subfolders, again after the list changed.
     fn sync_items(&mut self, vcx: &mut ViewMut<'_>) {
-        let key = self.items_key(&vcx.read());
-        let local = key.3;
-        if self.items_key == Some(key) {
-            return;
-        }
-        self.items_key = Some(key);
-        self.files.clear();
-        self.dirs.clear();
-        self.volumes.clear();
+        let local = self.local(&vcx.read());
+        let Some(sh) = self.shelved.rebuild((vcx.core.items_stamp(), local)) else { return };
+        sh.files.clear();
+        sh.dirs.clear();
+        sh.volumes.clear();
         for &i in &vcx.core.view {
             let it = vcx.core.listing.item(i as usize);
             if it.is_dir() && local {
-                self.dirs.push(i);
+                sh.dirs.push(i);
             } else {
-                self.files.push(i);
+                sh.files.push(i);
             }
         }
         // Stable: e-books first, the boxes last, each part in the list's order.
         let listing = &vcx.core.listing;
         let volume = |i: u32| Volume::of(listing.name(i as usize), listing.item(i as usize).is_dir());
-        self.files.sort_by_key(|&i| volume(i).rank());
-        self.volumes.extend(self.files.iter().map(|&i| volume(i)));
+        sh.files.sort_by_key(|&i| volume(i).rank());
+        sh.volumes.extend(sh.files.iter().map(|&i| volume(i)));
+        self.dir_count = sh.dirs.len();
     }
 
     /// Follows the hidden items setting and the folder colors on the read shelves.
@@ -343,7 +349,7 @@ impl Library {
 
     /// The shelf of subfolder shelf `s` (1..), read.
     fn shelf(&self, vcx: &ViewRead<'_>, s: u32) -> Option<&ReadShelf> {
-        let &item = self.dirs.get((s as usize).checked_sub(1)?)?;
+        let &item = self.shelved(vcx)?.dirs.get((s as usize).checked_sub(1)?)?;
         self.shelves.get(vcx.core.listing.os_name(item as usize))?.read()
     }
 
@@ -352,7 +358,7 @@ impl Library {
         if s == 0 {
             return Some(vcx.core.folder.clone());
         }
-        let &item = self.dirs.get(s as usize - 1)?;
+        let &item = self.shelved(vcx)?.dirs.get(s as usize - 1)?;
         Some(vcx.item_path(item as usize))
     }
 }
