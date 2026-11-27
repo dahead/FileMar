@@ -17,6 +17,7 @@ mod scan;
 
 use super::FileList;
 use super::geom::Rect;
+use super::scan_job::Source;
 use crate::shared::Shared;
 use filemar_core::calendar::days::{self, Day};
 use filemar_core::calendar::{DateKind, Table};
@@ -179,10 +180,10 @@ impl FileList {
             cal.files.clear();
             cal.files_version += 1;
             self.calendar_scan(local);
-        } else if !self.calendar.scan.fits(local, self.built_stamp(), self.calendar.refreshes) {
+        } else if !self.calendar.scan.job.fits(Source::of(local, self.built_stamp(), self.calendar.refreshes)) {
             self.calendar.stale = false;
             self.calendar_scan(local);
-        } else if self.calendar.stale && !self.calendar.scan.running() && local && !self.is_loading() {
+        } else if self.calendar.stale && !self.calendar.scan.job.running() && local && !self.is_loading() {
             self.calendar.stale = false;
             self.calendar_patch();
         }
@@ -240,7 +241,7 @@ impl FileList {
             return None;
         }
         let (mut size, mut files) = (String::new(), String::new());
-        if let Some(p) = self.calendar.scan.progress() {
+        if let Some(p) = self.calendar.scan.job.progress() {
             size_human(p.bytes, &mut size);
             thousands(p.files, &mut files);
             return Some(filemar_core::tf!("disk.scanning_files", size, files));

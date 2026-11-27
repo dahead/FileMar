@@ -46,6 +46,7 @@ pub mod prefetch;
 mod receive;
 mod rename;
 mod saved_view;
+mod scan_job;
 mod scape;
 mod scroll;
 pub mod search;

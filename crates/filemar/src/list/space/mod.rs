@@ -17,6 +17,7 @@ mod treemap;
 
 use super::FileList;
 use super::geom::Rect;
+use super::scan_job::{ScanJob, Source};
 use crate::shared::Shared;
 use crate::theme::space as ts;
 use filemar_core::disk_usage::UsageTree;
@@ -63,7 +64,7 @@ pub(super) struct Space {
     root: Option<PathBuf>,
     tree: Option<Arc<UsageTree>>,
     spans: Spans,
-    scan: scan::ScanState,
+    scan: ScanJob<Source>,
     /// Counts the trees that arrived and the refreshes (a refresh scans again).
     trees: u64,
     refreshes: u64,
@@ -276,7 +277,7 @@ impl FileList {
             (sp.cursor, sp.hovered, sp.focus, sp.glide.active, sp.stale) = (None, None, 0, false, false);
             (sp.listed, sp.list_scroll) = (0, 0.0);
             self.space_scan(local);
-        } else if !self.space.scan.fits(local, self.built_stamp(), self.space.refreshes) {
+        } else if !self.space.scan.fits(Source::of(local, self.built_stamp(), self.space.refreshes)) {
             self.space.stale = false;
             self.space_scan(local);
         } else if self.space.stale && !self.space.scan.running() && local && !self.is_loading() {

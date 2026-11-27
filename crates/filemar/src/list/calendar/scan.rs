@@ -8,6 +8,7 @@
 
 use super::super::FileList;
 use super::super::receive::Async;
+use super::super::scan_job::{ScanJob, Source};
 use super::RangeKey;
 use filemar_core::calendar::{self, Table};
 use filemar_core::control::Control;
@@ -25,42 +26,15 @@ pub(in crate::list) enum CalendarMsg {
     Unpatched,
 }
 
-/// What the table is for: read from disk (for which refresh), or taken from the list of a load.
-/// `List` holds `FileList::built_stamp`: a refresh that brings other items changes it, and so do a search's hits.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Source {
-    Disk { refreshes: u64 },
-    List { generation: (u64, u64, u32) },
-}
-
+/// The scan of the table and the reading of the selected days' files for a table that could not keep them.
 #[derive(Default)]
 pub(super) struct ScanState {
-    source: Option<Source>,
-    job: Option<Control>,
-    /// Counts the scans started; results of an older one are dropped.
-    id: u64,
-    progress: Option<ScanProgress>,
+    pub job: ScanJob<Source>,
     /// The running or last scan of the selected days' files.
     range: Option<(RangeKey, Control)>,
-    /// The running patch of the shown folder.
-    patch: Option<Control>,
 }
 
 impl ScanState {
-    /// Whether the table (being) made fits the list's state.
-    pub fn fits(&self, local: bool, generation: (u64, u64, u32), refreshes: u64) -> bool {
-        self.source == Some(if local { Source::Disk { refreshes } } else { Source::List { generation } })
-    }
-
-    pub fn running(&self) -> bool {
-        self.job.is_some()
-    }
-
-    /// The running scan's totals so far.
-    pub fn progress(&self) -> Option<ScanProgress> {
-        self.job.as_ref().map(|_| self.progress.unwrap_or_default())
-    }
-
     /// The selected days' files being read or read for `key`.
     pub fn range_for(&self, key: RangeKey) -> bool {
         self.range.as_ref().is_some_and(|r| r.0 == key)
@@ -80,24 +54,15 @@ impl ScanState {
     /// Stops a running scan, patch and reading of the selected days, dropping their results on the way; a stopped
     /// scan starts again when the view comes back. Returns whether a patch was stopped.
     fn stop(&mut self) -> bool {
-        let (job, patch) = (self.job.take(), self.patch.take());
         self.cancel_range();
-        if job.is_none() && patch.is_none() {
-            return false;
-        }
-        (self.id, self.progress) = (self.id + 1, None);
-        if let Some(job) = job {
-            job.cancel();
-            self.source = None;
-        }
-        patch.inspect(Control::cancel).is_some()
+        self.job.stop()
     }
 }
 
-/// A closed tab stops its walk of the disk.
+/// A closed tab stops its reading of the selected days.
 impl Drop for ScanState {
     fn drop(&mut self) {
-        self.stop();
+        self.cancel_range();
     }
 }
 
@@ -106,19 +71,15 @@ impl FileList {
     pub(super) fn calendar_scan(&mut self, local: bool) {
         let (loading, stamp) = (self.is_loading(), self.built_stamp());
         let sc = &mut self.calendar.scan;
-        for old in [sc.job.take(), sc.patch.take()].into_iter().flatten() {
-            old.cancel();
-        }
+        sc.job.restart();
         sc.cancel_range();
-        sc.id += 1;
-        sc.progress = None;
         let Some(root) = self.calendar.root.clone() else { return };
         if !local {
             if loading {
-                sc.source = None;
+                sc.job.set_source(None);
                 return;
             }
-            sc.source = Some(Source::List { generation: stamp });
+            sc.job.set_source(Some(Source::List { generation: stamp }));
             let listing = &self.listing;
             let files: Vec<u32> = self.view.iter().copied().filter(|&i| !listing.item(i as usize).is_dir()).collect();
             let items = files.iter().map(|&i| {
@@ -131,10 +92,9 @@ impl FileList {
             self.calendar.flat = (self.calendar.tables, files);
             return;
         }
-        sc.source = Some(Source::Disk { refreshes: self.calendar.refreshes });
-        let control = Control::new();
-        sc.job = Some(control.clone());
-        let (id, send, reader) = (sc.id, self.sender(), self.platform.dir_reader());
+        sc.job.set_source(Some(Source::Disk { refreshes: self.calendar.refreshes }));
+        let (id, control) = sc.job.start();
+        let (send, reader) = (self.sender(), self.platform.dir_reader());
         let _ = std::thread::Builder::new().name("calendar-scan".into()).spawn(move || {
             let mut progress = |p| send(Async::Calendar(id, CalendarMsg::Progress(p)));
             if let Ok(table) = calendar::scan::scan(&root, reader.as_ref(), &control, &mut progress) {
@@ -150,14 +110,8 @@ impl FileList {
         let Some(table) = self.calendar.table.clone().filter(|t| t.complete && t.root == self.folder) else {
             return self.calendar_scan(true);
         };
-        let sc = &mut self.calendar.scan;
-        if let Some(old) = sc.patch.take() {
-            old.cancel();
-        }
-        sc.id += 1;
-        let control = Control::new();
-        sc.patch = Some(control.clone());
-        let (id, send, listing, reader) = (sc.id, self.sender(), self.listing.clone(), self.platform.dir_reader());
+        let (id, control) = self.calendar.scan.job.start_patch();
+        let (send, listing, reader) = (self.sender(), self.listing.clone(), self.platform.dir_reader());
         let _ = std::thread::Builder::new().name("calendar-patch".into()).spawn(move || {
             let volumes = reader.volumes(&table.root);
             let items = (0..listing.len()).filter(|&i| !listing.item(i).is_removed()).map(|i| {
@@ -190,7 +144,7 @@ impl FileList {
         sc.cancel_range();
         let control = Control::new();
         sc.range = Some((key, control.clone()));
-        let (id, send, reader) = (sc.id, self.sender(), self.platform.dir_reader());
+        let (id, send, reader) = (sc.job.run(), self.sender(), self.platform.dir_reader());
         let _ = std::thread::Builder::new().name("calendar-days".into()).spawn(move || {
             let (_, kind, days) = key;
             if let Ok(table) = calendar::scan::scan_range(&root, reader.as_ref(), &control, kind, days) {
@@ -212,18 +166,17 @@ impl FileList {
 
     /// A message of scan `id` arrived; one of an older scan is dropped.
     pub(in crate::list) fn set_calendar(&mut self, id: u64, msg: CalendarMsg) {
-        if id != self.calendar.scan.id {
+        if id != self.calendar.scan.job.run() {
             return;
         }
         match msg {
-            CalendarMsg::Progress(p) => self.calendar.scan.progress = Some(p),
+            CalendarMsg::Progress(p) => self.calendar.scan.job.set_progress(p),
             CalendarMsg::Done(table) => {
-                (self.calendar.scan.job, self.calendar.scan.patch) = (None, None);
-                self.calendar.scan.progress = None;
+                self.calendar.scan.job.finish();
                 self.calendar_swap_table(table);
             }
             CalendarMsg::Unpatched => {
-                self.calendar.scan.patch = None;
+                self.calendar.scan.job.finish_patch();
                 self.calendar_scan(true);
             }
             CalendarMsg::Range(key, table) => {

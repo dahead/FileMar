@@ -8,7 +8,7 @@
 
 use super::super::FileList;
 use super::super::receive::Async;
-use filemar_core::control::Control;
+use super::super::scan_job::Source;
 use filemar_core::disk_usage::{self, ScanProgress, UsageTree};
 use filemar_core::listing::ATTR_REPARSE;
 use std::sync::Arc;
@@ -19,80 +19,19 @@ pub(in crate::list) enum SpaceMsg {
     Done(Arc<UsageTree>),
 }
 
-/// What the tree is for: read from disk (for which refresh), or taken from the list of a load.
-/// `List` holds `FileList::built_stamp`: a refresh that brings other items changes it, and so do a search's hits.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Source {
-    Disk { refreshes: u64 },
-    List { generation: (u64, u64, u32) },
-}
-
-#[derive(Default)]
-pub(super) struct ScanState {
-    source: Option<Source>,
-    job: Option<Control>,
-    /// Counts the scans started; results of an older one are dropped.
-    id: u64,
-    progress: Option<ScanProgress>,
-    /// The running patch of the tab's folder's level.
-    patch: Option<Control>,
-}
-
-impl ScanState {
-    /// Whether the tree (being) made fits the list's state.
-    pub fn fits(&self, local: bool, generation: (u64, u64, u32), refreshes: u64) -> bool {
-        self.source == Some(if local { Source::Disk { refreshes } } else { Source::List { generation } })
-    }
-
-    pub fn running(&self) -> bool {
-        self.job.is_some()
-    }
-
-    /// The running scan's totals so far.
-    pub fn progress(&self) -> Option<ScanProgress> {
-        self.job.as_ref().map(|_| self.progress.unwrap_or_default())
-    }
-
-    /// Stops a running scan and patch, dropping their results on the way; a stopped scan starts again when the view
-    /// comes back. Returns whether a patch was stopped.
-    fn stop(&mut self) -> bool {
-        let (job, patch) = (self.job.take(), self.patch.take());
-        if job.is_none() && patch.is_none() {
-            return false;
-        }
-        (self.id, self.progress) = (self.id + 1, None);
-        if let Some(job) = job {
-            job.cancel();
-            self.source = None;
-        }
-        patch.inspect(Control::cancel).is_some()
-    }
-}
-
-/// A closed tab stops its walk of the disk.
-impl Drop for ScanState {
-    fn drop(&mut self) {
-        self.stop();
-    }
-}
-
 impl FileList {
     /// Starts reading the tree below the root.
     pub(super) fn space_scan(&mut self, local: bool) {
         let (loading, stamp) = (self.is_loading(), self.built_stamp());
         let sc = &mut self.space.scan;
-        for old in [sc.job.take(), sc.patch.take()].into_iter().flatten() {
-            old.cancel();
-        }
-        sc.id += 1;
-        sc.progress = None;
+        sc.restart();
         let Some(root) = self.space.root.clone() else { return };
         if !local {
             if loading {
-                sc.source = None;
+                sc.set_source(None);
                 return;
             }
-            sc.source = Some(Source::List { generation: stamp });
+            sc.set_source(Some(Source::List { generation: stamp }));
             let mut order = self.view.clone();
             order.sort_by_key(|&i| std::cmp::Reverse(self.listing.item(i as usize).size));
             let items = order.iter().map(|&i| {
@@ -102,10 +41,9 @@ impl FileList {
             let tree = filemar_core::space::flat(root, items);
             return self.space_swap_tree(Arc::new(tree), order);
         }
-        sc.source = Some(Source::Disk { refreshes: self.space.refreshes });
-        let control = Control::new();
-        sc.job = Some(control.clone());
-        let (id, send, reader) = (sc.id, self.sender(), self.platform.dir_reader());
+        sc.set_source(Some(Source::Disk { refreshes: self.space.refreshes }));
+        let (id, control) = sc.start();
+        let (send, reader) = (self.sender(), self.platform.dir_reader());
         let _ = std::thread::Builder::new().name("space-scan".into()).spawn(move || {
             let mut progress = |p| send(Async::Space(id, SpaceMsg::Progress(p)));
             if let Ok(tree) = disk_usage::scan(&root, reader.as_ref(), &control, &mut progress) {
@@ -122,14 +60,8 @@ impl FileList {
         else {
             return self.space_scan(true);
         };
-        let sc = &mut self.space.scan;
-        if let Some(old) = sc.patch.take() {
-            old.cancel();
-        }
-        sc.id += 1;
-        let control = Control::new();
-        sc.patch = Some(control.clone());
-        let (id, send, listing, reader) = (sc.id, self.sender(), self.listing.clone(), self.platform.dir_reader());
+        let (id, control) = self.space.scan.start_patch();
+        let (send, listing, reader) = (self.sender(), self.listing.clone(), self.platform.dir_reader());
         let _ = std::thread::Builder::new().name("space-patch".into()).spawn(move || {
             let mut tree = UsageTree::clone(&tree);
             let (dir, volumes) = (tree.path(folder), reader.volumes(&tree.root));
@@ -159,14 +91,13 @@ impl FileList {
 
     /// A message of scan `id` arrived; one of an older scan is dropped.
     pub(in crate::list) fn set_space(&mut self, id: u64, msg: SpaceMsg) {
-        if id != self.space.scan.id {
+        if id != self.space.scan.run() {
             return;
         }
         match msg {
-            SpaceMsg::Progress(p) => self.space.scan.progress = Some(p),
+            SpaceMsg::Progress(p) => self.space.scan.set_progress(p),
             SpaceMsg::Done(tree) => {
-                (self.space.scan.job, self.space.scan.patch) = (None, None);
-                self.space.scan.progress = None;
+                self.space.scan.finish();
                 self.space_swap_tree(tree, Vec::new());
             }
         }
