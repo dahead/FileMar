@@ -156,7 +156,7 @@ impl FileList {
         let resting = filemar_core::plat::level::GROUND * T + T + tp::STRIP_HEIGHT / px - h;
         let head_room = b.y * T - tp::HEAD_ROOM * T - tp::HUD_HEIGHT / px;
         let ty = resting.min(head_room);
-        let dt = self.plat.last.map_or(1.0 / 60.0, |t| ((now - t) as f32).clamp(0.0, tp::STEP_MAX));
+        let dt = self.plat.cam_at.map_or(1.0 / 60.0, |t| ((now - t) as f32).clamp(0.0, tp::STEP_MAX));
         let (cx, cy) = match self.plat.cam {
             Some((cx, cy)) if !reduce => {
                 let kx = 1.0 - (-tp::FOLLOW_X * dt).exp();
@@ -167,6 +167,7 @@ impl FileList {
         };
         let settled = (cx - tx).abs() < 0.5 && (cy - ty).abs() < 0.5;
         self.plat.cam = Some(if settled { (tx, ty) } else { (cx, cy) });
+        self.plat.cam_at = (!settled).then_some(now);
         !settled
     }
 

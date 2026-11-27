@@ -94,6 +94,9 @@ pub(super) struct Plat {
     body: Body,
     /// The level pixel at the image's top left (`None`: jump to the character).
     cam: Option<(f32, f32)>,
+    /// When the camera last moved (`None`: it has settled); its own clock, as `last` is already this frame's time
+    /// when the camera follows.
+    cam_at: Option<f64>,
     /// Bits of the held actions, and of the ones pressed since the last step (jump, drop).
     held: u32,
     pressed: u32,
