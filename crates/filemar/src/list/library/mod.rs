@@ -140,9 +140,10 @@ pub(super) struct Library {
     boards: Vec<(u32, f32)>,
     hovered: Option<Spot>,
     tip: Option<(Rect, Spot)>,
-    /// The keyboard's volume, the volume a Shift click extends from, and the list's cursor item it last followed.
+    /// The keyboard's volume, the volume a Shift click extends from (with its path: the shelves may change before
+    /// the next click), and the list's cursor item it last followed.
     cursor: Option<Spot>,
-    anchor: Option<Spot>,
+    anchor: Option<(Spot, PathBuf)>,
     seen_cursor: Option<u32>,
     /// Scroll the cursor's board into view in the next frame.
     reveal: bool,

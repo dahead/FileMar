@@ -93,7 +93,7 @@ impl FileList {
     /// standing on their boards; an unread shelf has none yet).
     pub(super) fn library_select(&mut self, spot: Spot, toggle: bool, extend: bool) {
         self.library.cursor = Some(spot);
-        let anchor = self.library.anchor.filter(|_| extend);
+        let anchor = self.library_anchor().filter(|_| extend);
         if let (Some(Spot::Book(s0, k0)), Spot::Book(s1, k1)) = (anchor, spot) {
             if !toggle {
                 self.library_clear_selection();
@@ -108,7 +108,7 @@ impl FileList {
             }
             return;
         }
-        self.library.anchor = Some(spot);
+        self.library.anchor = self.library_path(spot).map(|(path, _)| (spot, path));
         if toggle {
             let on = !self.library_selected(spot);
             return self.library_set(spot, on);
@@ -118,6 +118,12 @@ impl FileList {
         }
         self.library_clear_selection();
         self.library_set(spot, true);
+    }
+
+    /// The volume a Shift click extends from, while it still shows what was clicked.
+    fn library_anchor(&self) -> Option<Spot> {
+        let (spot, path) = self.library.anchor.as_ref()?;
+        self.library_path(*spot).is_some_and(|(now, _)| now == *path).then_some(*spot)
     }
 
     /// Lets the list's selection and the books selected below the folder go.

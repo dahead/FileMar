@@ -15,13 +15,16 @@ use gpui::{
     Context, DispatchPhase, Hitbox, Keystroke, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ScrollDelta,
     ScrollWheelEvent, WeakEntity, Window,
 };
+use std::path::PathBuf;
 
 /// The left button held down: on the free wall without Ctrl, a click lets the selection go; on a selected piece
 /// without Ctrl or Shift, a click that does not drag selects that piece alone.
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 pub(super) struct Press {
     clears: bool,
-    single: Option<(Spot, V2)>,
+    /// A press on a selected volume: it alone is selected on release if the pointer stayed and it still shows the
+    /// same path (the shelves may change meanwhile).
+    single: Option<(Spot, V2, PathBuf)>,
 }
 
 impl FileList {
@@ -53,7 +56,8 @@ impl FileList {
                     self.library_select(s, command, mods.shift);
                 }
                 self.pointer.drag_armed = self.library_selected(s);
-                self.library.press = Some(Press { clears: false, single: keep.then_some((s, p)) });
+                let single = keep.then(|| self.library_path(s)).flatten().map(|(path, _)| (s, p, path));
+                self.library.press = Some(Press { clears: false, single });
             }
             (MouseButton::Left, None) => {
                 self.library.press = Some(Press { clears: !command && !mods.shift, single: None });
@@ -96,8 +100,9 @@ impl FileList {
             self.library_clear_selection();
             cx.notify();
         }
-        if let Some((spot, at)) = press.single
+        if let Some((spot, at, path)) = press.single
             && ((p.x - at.x).powi(2) + (p.y - at.y).powi(2)).sqrt() < super::super::pointer::DRAG_THRESHOLD
+            && self.library_path(spot).is_some_and(|(now, _)| now == path)
         {
             self.library_select(spot, false, false);
             cx.notify();
