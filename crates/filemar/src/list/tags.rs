@@ -5,6 +5,7 @@
 //! added to it (gray).
 
 use super::FileList;
+use super::content::IndexStamp;
 use super::geom::v2;
 use super::receive::Async;
 use super::text::Painter;
@@ -25,20 +26,17 @@ use std::time::{Duration, Instant};
 const BATCH_ITEMS: usize = 2048;
 const BATCH_TIME: Duration = Duration::from_millis(80);
 
-/// Which items results belong to: (load generation, index epoch).
-type Key = (u64, u64);
-
 enum Job {
     /// Every item of the folder, in `order` (sorted: the top rows first). The worker drops it once `id` is not the
     /// newest full read any more.
-    All { key: Key, id: u64, listing: Arc<Listing>, folder: PathBuf, order: Vec<u32> },
+    All { key: IndexStamp, id: u64, listing: Arc<Listing>, folder: PathBuf, order: Vec<u32> },
     /// These items (watcher changes, tagging).
-    Items { key: Key, items: Vec<(u32, PathBuf)> },
+    Items { key: IndexStamp, items: Vec<(u32, PathBuf)> },
 }
 
 /// A batch of read tags.
 pub(super) struct TagRead {
-    key: Key,
+    key: IndexStamp,
     /// Tagged items (item, stored value).
     found: Vec<(u32, String)>,
     /// Items read without tags.
@@ -66,7 +64,7 @@ impl ItemTags {
 
 #[derive(Default)]
 pub(super) struct ItemTags {
-    key: Key,
+    key: IndexStamp,
     values: HashMap<u32, Tagged>,
     /// Settings version the masks and colors follow.
     settings_version: Option<u64>,
@@ -81,10 +79,6 @@ pub(super) struct ItemTags {
 }
 
 impl FileList {
-    fn tags_key(&self) -> Key {
-        (self.core.load_generation, self.core.index_epoch)
-    }
-
     /// Tags are read in real folders and tag views (not in search results, archives, This PC or the trash).
     fn reads_tags(&self) -> bool {
         (self.search.is_none() && self.has_local_items()) || self.in_tag_view()
@@ -104,7 +98,7 @@ impl FileList {
         }
         let id = self.tags.current.fetch_add(1, Ordering::Relaxed) + 1;
         let job = Job::All {
-            key: self.tags_key(),
+            key: self.core.index_stamp(),
             id,
             listing: self.core.listing.clone(),
             folder: self.core.folder.clone(),
@@ -120,7 +114,7 @@ impl FileList {
         }
         let items: Vec<(u32, PathBuf)> = items.into_iter().map(|i| (i, self.item_path(i as usize))).collect();
         if !items.is_empty() {
-            self.send_tag_job(Job::Items { key: self.tags_key(), items });
+            self.send_tag_job(Job::Items { key: self.core.index_stamp(), items });
         }
     }
 
@@ -190,8 +184,8 @@ impl FileList {
     }
 
     fn reset_tags_if_stale(&mut self) {
-        if self.tags.key != self.tags_key() {
-            self.tags.key = self.tags_key();
+        if self.tags.key != self.core.index_stamp() {
+            self.tags.key = self.core.index_stamp();
             self.tags.values.clear();
             self.tags.version += 1;
         }
@@ -199,7 +193,7 @@ impl FileList {
 
     /// Takes a batch of read tags.
     pub(super) fn receive_tags(&mut self, read: TagRead, cx: &mut Context<Self>) {
-        if read.key != self.tags_key() {
+        if read.key != self.core.index_stamp() {
             return;
         }
         self.reset_tags_if_stale();

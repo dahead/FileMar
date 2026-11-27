@@ -129,7 +129,7 @@ impl Root {
             a: a.read(cx).listing_handle().0,
             b: b.read(cx).listing_handle().0,
             folders: folders.filter(|_| reads_files),
-            loads: (key.1.load, key.2.load),
+            loads: (key.1.index.load, key.2.index.load),
             reader: Shared::get(cx).platform.dir_reader(),
             case: Shared::get(cx).platform.path_case(),
             options,

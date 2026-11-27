@@ -39,10 +39,9 @@ impl FileList {
 }
 
 impl ListCore {
-    /// What an item index means: (folder load, index epoch). A refresh keeps the load but changes the epoch when
-    /// it brings other items, so work that keeps item indices (a flat treemap) must compare both.
-    pub(super) fn index_stamp(&self) -> (u64, u64) {
-        (self.load_generation, self.index_epoch)
+    /// What an item index means now.
+    pub(super) fn index_stamp(&self) -> IndexStamp {
+        IndexStamp { load: self.load_generation, epoch: self.index_epoch }
     }
 
     /// The icon cache's generation for the requests of the shown items: a new one once other items are shown.
@@ -55,7 +54,7 @@ impl ListCore {
     }
 
     pub(super) fn listing_stamp(&self) -> ListingStamp {
-        ListingStamp { load: self.load_generation, epoch: self.index_epoch, content: self.content_version }
+        ListingStamp { index: self.index_stamp(), content: self.content_version }
     }
 }
 
@@ -63,8 +62,7 @@ impl ListCore {
 /// mean the same items with the same indices and, during a search, about as many hits.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct BuiltStamp {
-    pub load: u64,
-    pub epoch: u64,
+    pub index: IndexStamp,
     /// How often a running search's hits doubled; `u32::MAX` without a running search.
     pub hits: u32,
 }
@@ -82,18 +80,25 @@ impl IconGeneration {
     pub const NONE: Self = Self { id: 0, load: u64::MAX };
 }
 
-/// What a listing handed to a worker was: results indexed like it are still valid while `load` and `epoch` are the
-/// same; they are up to date while `content` is too.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct ListingStamp {
+/// What an item index means: the folder load and the index epoch. A refresh keeps the load but changes the epoch
+/// when it brings other items, so work that keeps item indices must compare both.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub struct IndexStamp {
     pub load: u64,
     pub epoch: u64,
+}
+
+/// What a listing handed to a worker was: results indexed like it are still valid while `index` is the same; they
+/// are up to date while `content` is too.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ListingStamp {
+    pub index: IndexStamp,
     pub content: u64,
 }
 
 impl ListingStamp {
     /// Item indices of `self` mean the same items in `other`.
     pub fn same_indices(self, other: ListingStamp) -> bool {
-        self.load == other.load && self.epoch == other.epoch
+        self.index == other.index
     }
 }

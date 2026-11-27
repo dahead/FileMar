@@ -31,7 +31,7 @@ pub(super) enum Async {
     /// Search hits (of this load generation) that no longer exist.
     ResultsGone(u64, Vec<u32>),
     /// Media facts of items (what the indices mean, (item, facts)).
-    Media(super::media::MediaKey, Vec<(u32, filemar_core::media::MediaInfo)>),
+    Media(super::content::IndexStamp, Vec<(u32, filemar_core::media::MediaInfo)>),
     /// Total size of a folder item.
     FolderSize(super::folder_sizes::FolderSize),
     /// The landscape's subfolder scan (load generation, tree, the FSN view's tags of its nodes).

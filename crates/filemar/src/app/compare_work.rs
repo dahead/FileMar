@@ -62,7 +62,7 @@ pub(super) struct Job {
     pub a: Arc<Listing>,
     pub b: Arc<Listing>,
     pub folders: Option<(PathBuf, PathBuf)>,
-    /// The lists' reads (`ListingStamp::load`): folder results are kept while they stay.
+    /// The lists' reads (the `load` of `ListingStamp::index`): folder results are kept while they stay.
     pub loads: (u64, u64),
     pub reader: Arc<dyn DirReader>,
     pub case: PathCase,

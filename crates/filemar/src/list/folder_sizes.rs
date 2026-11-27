@@ -72,7 +72,7 @@ impl FileList {
     /// A folder size arrived from the worker. The item index is only trusted while the indices still mean the same
     /// items; after a reload (renumbered) the folder is looked up by name, after an unload (no items) it is dropped.
     pub(super) fn set_folder_size(&mut self, size: FolderSize) {
-        let generation = size.stamp.load;
+        let generation = size.stamp.index.load;
         if generation != self.core.load_generation {
             self.cancel_folder_sizes();
             return;

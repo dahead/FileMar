@@ -3,6 +3,7 @@
 //! read. The worker lives as long as the list and takes batches in order.
 
 use super::FileList;
+use super::content::IndexStamp;
 use super::receive::Async;
 use filemar_core::media::{self, MediaInfo};
 use filemar_core::settings::Column;
@@ -11,29 +12,22 @@ use std::ops::Range;
 use std::path::PathBuf;
 use std::sync::mpsc::{Sender, channel};
 
-/// What the item indices of a batch mean: (load generation, index epoch). A refresh that renumbers the items
-/// changes it, so facts read for the old numbers are dropped.
-pub(super) type MediaKey = (u64, u64);
-
-/// A batch for the worker: key and (item, path, lowercase extension).
-type Job = (MediaKey, Vec<(u32, PathBuf, String)>);
+/// A batch for the worker: what its item indices mean and (item, path, lowercase extension). A refresh that renumbers
+/// the items changes the stamp, so facts read for the old numbers are dropped.
+type Job = (IndexStamp, Vec<(u32, PathBuf, String)>);
 
 #[derive(Default)]
 pub(super) struct MediaView {
-    key: MediaKey,
+    key: IndexStamp,
     info: HashMap<u32, MediaInfo>,
     requested: HashSet<u32>,
     worker: Option<Sender<Job>>,
 }
 
 impl FileList {
-    fn media_key(&self) -> MediaKey {
-        (self.core.load_generation, self.core.index_epoch)
-    }
-
     /// What the header of `item` said, once it is read.
     pub(super) fn media_info(&self, item: u32) -> Option<&MediaInfo> {
-        (self.media.key == self.media_key()).then(|| self.media.info.get(&item)).flatten()
+        (self.media.key == self.core.index_stamp()).then(|| self.media.info.get(&item)).flatten()
     }
 
     /// Asks the worker for the media facts of the painted `rows` that have none yet (details view, while a
@@ -44,7 +38,7 @@ impl FileList {
         if !wanted || !self.has_local_items() {
             return;
         }
-        let key = self.media_key();
+        let key = self.core.index_stamp();
         if self.media.key != key {
             self.media.key = key;
             self.media.info.clear();
@@ -92,8 +86,8 @@ impl FileList {
     }
 
     /// Media facts arrived from the worker.
-    pub(super) fn set_media(&mut self, key: MediaKey, read: Vec<(u32, MediaInfo)>) {
-        if key == self.media.key && key == self.media_key() {
+    pub(super) fn set_media(&mut self, key: IndexStamp, read: Vec<(u32, MediaInfo)>) {
+        if key == self.media.key && key == self.core.index_stamp() {
             self.media.info.extend(read);
         }
     }

@@ -313,7 +313,7 @@ impl<'a> ListInfo<'a> {
             true => usize::BITS - core.listing.len().leading_zeros(),
             false => u32::MAX,
         };
-        BuiltStamp { load: core.load_generation, epoch: core.index_epoch, hits }
+        BuiltStamp { index: core.index_stamp(), hits }
     }
 
     /// The folder could not be read.

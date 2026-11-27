@@ -48,6 +48,7 @@ pub(in crate::list) use live::Found as PlatFound;
 pub(in crate::list) use trash::Checked as PlatTrashChecked;
 
 use super::FileList;
+use super::content::IndexStamp;
 use super::geom::Rect;
 use crate::list::view_cx::{ViewMut, ViewRead};
 use filemar_core::plat::body::Body;
@@ -157,9 +158,9 @@ pub(super) struct Plat {
     fanned: Option<u32>,
     /// The paintings' pictures by item, and the load and index epoch they are for.
     thumbs: std::collections::HashMap<u32, Vec<u32>>,
-    thumbs_for: Option<(u64, u64)>,
+    thumbs_for: Option<IndexStamp>,
     /// The load and index epoch the item indices held over frames (walk goal, use, fanned stack, bell) are for.
-    items_for: Option<(u64, u64)>,
+    items_for: Option<IndexStamp>,
     /// The load and content the theme was picked for.
     theme_for: Option<(u64, u64)>,
     /// The worker checking files to throw away.
