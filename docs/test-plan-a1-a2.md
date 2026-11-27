@@ -5,6 +5,9 @@ fixes in sections 1–12, A8, N1/A6, A5 and the cleanups after them in section 1
 tag `pre-a1` (`5058b4e2`, the code of `224e1f03` plus the review document). Section 14 covers A3 steps 1–5 and
 its fixes, `b45997b5` … `54cba3c1`; their base for `git bisect` is `454f4875`.
 
+Result 2026-11-27: sections 14, 15 (Windows VM) and 16 (start time) passed; the tested state is tag
+`tested-a3-1-5` (`f9a57dac`).
+
 How to use it:
 - Run a **debug build** first (`cargo build`): the debug-only checks (compare view's file = item, platformer
   level check) report there. Then repeat the marked `[R]` checks in a release build (`cargo run --release`).
