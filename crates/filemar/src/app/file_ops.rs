@@ -234,22 +234,22 @@ impl Root {
 
     /// Delete: to the trash (undoable). Permanently (Shift+Del): after a confirmation, unless the setting
     /// "Confirm before deleting permanently" is off. On a server, which has no trash, always permanently and
-    /// always after a confirmation.
+    /// always after a confirmation. The selection, or the pane's row (a tag or saved search there is deleted as
+    /// such).
     pub(super) fn delete_selected(&mut self, permanent: bool, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(list) = self.active_list() else { return };
+        if let Some(row) = self.pane_target().filter(|r| r.tag.is_some() || r.saved_search).cloned() {
+            return self.delete_side_row(&row, window, cx);
+        }
         // The platformer view only ever throws away into the trash, asking first for many files.
-        if list.read(cx).is_plat() {
+        if let Some(list) = self.picked_list().filter(|l| l.read(cx).is_plat()) {
             return list.update(cx, |l, cx| l.plat_discard(cx));
         }
-        let list = list.read(cx);
-        if !list.items_removable() {
-            return;
-        }
-        let paths = list.selected_paths();
+        let Some(picked) = self.picked(cx) else { return };
+        let paths: Vec<PathBuf> = picked.items.into_iter().map(|(path, _)| path).collect();
         if paths.is_empty() {
             return;
         }
-        let remote = list.is_remote();
+        let remote = filemar_core::remote::is_remote(&picked.folder);
         if !permanent && !remote {
             ops::start(OpKind::Trash, paths, None, &self.id, cx);
         } else if !Shared::get(cx).settings.confirm_delete_permanently && !remote {

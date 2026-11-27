@@ -2,11 +2,9 @@
 //! …) and the commands that act on the active tab's list, with their enabled and checked state.
 
 use super::Root;
-use crate::commands::{Cmd, NO_FOLDER_COLOR};
+use crate::commands::Cmd;
 use crate::list::{FileList, FolderViewState, ListEvent};
 use crate::shared::Shared;
-use filemar_core::copy_path::PathFormat;
-use filemar_core::folder_colors::PALETTE;
 use filemar_core::listing::sort::SortOrder;
 use filemar_core::places::{Favorite, Favorites as _};
 use gpui::{AppContext as _, BorrowAppContext as _, Context, Entity, Window};
@@ -159,21 +157,9 @@ impl Root {
         }
     }
 
-    /// How many items are selected in the active list and how many of them are favorites.
-    pub fn selected_favorites(&self, cx: &gpui::App) -> (usize, usize) {
-        let Some(list) = self.active_list() else { return (0, 0) };
-        let items = list.read(cx).selected_items();
-        let shared = Shared::get(cx);
-        let (s, case) = (&shared.settings, shared.platform.path_case());
-        let favorite =
-            |(path, _): &(std::path::PathBuf, bool)| s.favorites.contains_path(&path.to_string_lossy(), case);
-        (items.len(), items.iter().filter(|i| favorite(i)).count())
-    }
-
-    /// Adds the selected files and folders to the favorites (`add`) or removes them.
+    /// Adds the files and folders an item command acts on to the favorites (`add`) or removes them.
     pub(super) fn favorite_selection(&mut self, add: bool, cx: &mut Context<Self>) {
-        let Some(list) = self.active_list() else { return };
-        let items = list.read(cx).selected_items();
+        let Some(items) = self.picked(cx).map(|p| p.items) else { return };
         cx.update_global::<Shared, _>(|s, _| {
             let case = s.platform.path_case();
             for (path, dir) in &items {
@@ -196,22 +182,17 @@ impl Root {
         let ro = l.is_read_only();
         // On a server: no tools that need the files on this computer.
         let local = l.has_local_items();
+        if let Some(on) = self.list_item_rule(cmd, l, cx) {
+            return Some(on);
+        }
         Some(match cmd {
-            // Books selected below the folder (the library) are not renamed in place or in a batch.
-            Cmd::Rename => l.has_selection() && l.items_editable() && l.deep_count() == 0,
-            Cmd::Delete | Cmd::DeletePermanently | Cmd::Cut => l.has_selection() && l.items_removable(),
             Cmd::RenameMultiple => l.selected_count() > 1 && (local || l.in_saved_search()) && l.deep_count() == 0,
             // Files only: folders and server items gray it out.
             Cmd::CompareFiles => l.can_compare_files(),
-            Cmd::Paste | Cmd::NewFolder | Cmd::NewTextDocument => !ro,
-            Cmd::PasteIntoFolder => !ro && self.selected_single_folder(cx).is_some(),
-            Cmd::Copy | Cmd::CopyTo => l.has_selection(),
-            Cmd::MoveTo => l.has_selection() && l.items_removable(),
             Cmd::CopyToOtherHalf => l.has_selection() && self.other_half_folder().is_some(),
             Cmd::MoveToOtherHalf => l.has_selection() && l.items_removable() && self.other_half_folder().is_some(),
-            // The system knows nothing of items on a server or in an archive.
-            Cmd::ShowMoreOptions => local,
-            Cmd::FolderColor(_) => l.selected_folders() > 0 && local,
+            Cmd::NewFolder | Cmd::NewTextDocument => !ro,
+            Cmd::DiskUsage => local,
             Cmd::ToggleTag(n) => {
                 let tags = Shared::get(cx).settings.tags.as_ref().map_or(0, Vec::len);
                 l.has_selection() && l.tags_writable() && usize::from(n) <= tags
@@ -223,7 +204,6 @@ impl Root {
             Cmd::OpenWith => l.selected_count() <= 1 && !ro,
             // Gray while every column already has its auto width.
             Cmd::SizeColumnsToFit => l.mode() == filemar_core::settings::ViewMode::Details && l.has_column_widths(),
-            Cmd::OpenInSystemFileManager | Cmd::DiskUsage | Cmd::OpenInTerminal => local,
             Cmd::CalculateFolderSizes => local && l.shows_folders(),
             Cmd::SelectNone => l.has_selection(),
             // Groups are drawn by the details view only; a zoom step at the end of the range changes nothing.
@@ -236,9 +216,6 @@ impl Root {
             Cmd::SelectDifferences
             | Cmd::GoToDifference(_)
             | Cmd::SortBy(filemar_core::listing::sort::SortKey::Compare) => l.is_comparing(),
-            Cmd::OpenInNewTab | Cmd::OpenInNewTabGroup => l.selected_folders() > 0 || l.picked_folders() > 0,
-            // The selected folders, or the shown one while nothing is selected.
-            Cmd::OpenInNewWindow => !l.has_selection() || l.selected_folders() > 0,
             Cmd::OpenFileLocation => l.can_open_location(),
             Cmd::OpenLinkTarget => l.selected_link(),
             Cmd::TimelineVertical => l.mode() == filemar_core::settings::ViewMode::Timeline,
@@ -264,10 +241,6 @@ impl Root {
             // Saving again only when the list shows another look than the saved one.
             Cmd::SaveFolderView => matches!(l.folder_view_state(), FolderViewState::Unsaved | FolderViewState::Changed),
             Cmd::ForgetFolderView => matches!(l.folder_view_state(), FolderViewState::Saved | FolderViewState::Changed),
-            Cmd::AddToFavorites | Cmd::RemoveFromFavorites => {
-                let (selected, favorites) = self.selected_favorites(cx);
-                if cmd == Cmd::AddToFavorites { selected > favorites && !ro } else { favorites > 0 }
-            }
             _ => return None,
         })
     }
@@ -328,8 +301,6 @@ fn list_command(l: &mut FileList, cmd: Cmd, cx: &mut Context<FileList>) {
         Cmd::Rename if l.selected_count() <= 1 => l.begin_rename(cx),
         Cmd::NewFolder => l.create_new(true),
         Cmd::NewTextDocument => l.create_new(false),
-        Cmd::CopyPath => l.copy_paths(PathFormat::Full, cx),
-        Cmd::CopyName => l.copy_paths(PathFormat::Name, cx),
         Cmd::CalculateFolderSizes => l.calculate_folder_sizes(),
         Cmd::View(mode) => l.set_mode(mode, cx),
         Cmd::Zoom(larger) => l.zoom(larger, cx),
@@ -355,10 +326,6 @@ fn list_command(l: &mut FileList, cmd: Cmd, cx: &mut Context<FileList>) {
         Cmd::PlatThrowAway => l.plat_discard(cx),
         Cmd::SaveFolderView => l.save_folder_view(cx),
         Cmd::ForgetFolderView => l.forget_folder_view(cx),
-        Cmd::FolderColor(index) => {
-            let color = (index != NO_FOLDER_COLOR).then(|| PALETTE[index as usize % PALETTE.len()].1);
-            l.set_folder_color(color, cx);
-        }
         Cmd::ParentFolder => l.go_up(cx),
         _ => return,
     }

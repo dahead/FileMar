@@ -435,11 +435,10 @@ impl Root {
                 }
             }
             "end" => side.move_focus(None, true),
+            // Enter is Open's key (`side_command_key`); Space opens too.
             "enter" | "space" => {
-                if let Some(row) = side.focused_row() {
-                    let path = row.path.clone();
-                    let action = if row.file { SideAction::OpenFile(path) } else { SideAction::Go(path) };
-                    self.side_action(action, window, cx);
+                if let Some(row) = side.focused_row().cloned() {
+                    self.run_on_row(crate::commands::Cmd::Open, row, window, cx);
                 }
             }
             "escape" => {

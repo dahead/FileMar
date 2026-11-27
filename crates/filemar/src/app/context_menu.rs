@@ -246,7 +246,7 @@ impl MenuBuilder<'_> {
             self.entry(3, Cmd::NewSyncPair);
         }
         // Marks. One favorite item offers its removal, anything else is added.
-        let (selected, favorites) = self.root.selected_favorites(self.cx);
+        let (selected, favorites) = self.root.item_favorites(self.cx);
         if selected == 1 && favorites == 1 {
             self.entry(4, Cmd::RemoveFromFavorites);
         } else {

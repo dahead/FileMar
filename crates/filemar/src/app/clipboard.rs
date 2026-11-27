@@ -17,15 +17,12 @@ use gpui::{Context, Window};
 use std::path::PathBuf;
 
 impl Root {
-    /// Ctrl+C / Ctrl+X: the selected items go to the clipboard (Ctrl+X: marked for moving).
+    /// Ctrl+C / Ctrl+X: the selected items (or the pane's row) go to the clipboard (Ctrl+X: marked for moving;
+    /// Cut's rule keeps it from items inside a ZIP file, which can only be copied).
     pub(super) fn copy_to_clipboard(&mut self, cut: bool, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(list) = self.active_list() else { return };
-        let list = list.read(cx);
-        let paths = list.selected_paths();
-        // Items inside a ZIP file can only be copied (they are extracted first).
-        let cut = cut && list.items_removable();
-        let shown = list.folder().to_path_buf();
-        self.put_on_clipboard(paths, cut, shown, window, cx);
+        let Some(picked) = self.picked(cx) else { return };
+        let paths = picked.items.into_iter().map(|(path, _)| path).collect();
+        self.put_on_clipboard(paths, cut, picked.folder, window, cx);
     }
 
     /// `paths` go to the clipboard (with `cut` marked for moving; `shown` is the folder when a path has no parent).

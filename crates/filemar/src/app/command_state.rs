@@ -9,6 +9,10 @@ use gpui::{App, Window};
 
 impl Root {
     pub fn command_enabled(&self, cmd: Cmd, cx: &App) -> bool {
+        // An item command started from the navigation pane acts on its row, whatever the tab shows.
+        if let Some(on) = self.pane_target().and_then(|row| self.row_command_enabled(cmd, row, cx)) {
+            return on;
+        }
         if let Some(on) = self
             .listless_command_enabled(cmd)
             .or_else(|| self.shell_command_enabled(cmd))

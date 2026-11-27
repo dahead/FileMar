@@ -66,13 +66,22 @@ impl Root {
                 self.open_new_window(&path, cx);
             }
             Cmd::OpenInNewTabGroup => {
-                let folders = list.map(|l| l.read(cx).selected_folder_paths()).unwrap_or_default();
+                let folders = self.picked_folders(cx);
                 self.tab_cmd(TabCmd::OpenInGroup(folders, None), window, cx);
             }
+            Cmd::OpenInNewTab if self.pane_target().is_some() => {
+                for folder in self.picked_folders(cx) {
+                    self.open_in_new_tab(folder, cx);
+                }
+            }
+            Cmd::Open if self.open_row(window, cx) => {}
+            Cmd::Rename if self.rename_row(window, cx) => {}
+            Cmd::CopyPath => self.copy_item_paths(filemar_core::copy_path::PathFormat::Full, cx),
+            Cmd::CopyName => self.copy_item_paths(filemar_core::copy_path::PathFormat::Name, cx),
             Cmd::OpenInNewWindow => {
                 // The selected folders each in a new window, else the shown folder.
-                let mut folders = list.map(|l| l.read(cx).selected_folder_paths()).unwrap_or_default();
-                if folders.is_empty() {
+                let mut folders = self.picked_folders(cx);
+                if folders.is_empty() && self.pane_target().is_none() {
                     folders.push(std::path::PathBuf::from(&self.tabs.active_tab().path));
                 }
                 for folder in folders {
@@ -184,19 +193,7 @@ impl Root {
                 Shared::get(cx).update.check_now();
                 self.open_settings(Page::Updates, window, cx);
             }
-            // The selected items; the shown folder while nothing is selected.
-            Cmd::Properties => {
-                if let Some(list) = list {
-                    let list = list.read(cx);
-                    let mut paths = list.selected_paths();
-                    // The items of This PC are drives.
-                    let volumes = !paths.is_empty() && filemar_core::virtual_folder::is_this_pc(list.folder());
-                    if paths.is_empty() {
-                        paths.push(list.folder().to_path_buf());
-                    }
-                    self.open_properties(paths, volumes, window, cx);
-                }
-            }
+            Cmd::Properties => self.item_properties(window, cx),
             // A single selected folder, else the shown one.
             Cmd::DiskUsage => {
                 if let Some(list) = list {

@@ -26,9 +26,14 @@ impl Root {
             Cmd::DeletePermanently => self.delete_selected(true, window, cx),
             Cmd::Cut => self.copy_to_clipboard(true, window, cx),
             Cmd::Copy => self.copy_to_clipboard(false, window, cx),
-            Cmd::Paste => self.paste(None, window, cx),
+            // Into the shown folder, or into the pane's folder Paste acts on.
+            Cmd::Paste => self.paste(self.pane_target().map(|row| row.path.clone()), window, cx),
             Cmd::PasteIntoFolder => {
-                if let Some(folder) = self.selected_single_folder(cx) {
+                let folder = match self.pane_target() {
+                    Some(row) => Some(row.path.clone()),
+                    None => self.selected_single_folder(cx),
+                };
+                if let Some(folder) = folder {
                     self.paste(Some(folder), window, cx);
                 }
             }
@@ -55,11 +60,10 @@ impl Root {
         cx.notify();
     }
 
-    /// Sets (or with [`NO_FOLDER_COLOR`] removes) the color of the selected folders.
+    /// Sets (or with [`NO_FOLDER_COLOR`] removes) the color of the folders an item command acts on.
     fn set_folder_color(&mut self, index: u8, cx: &mut Context<Self>) {
-        let Some(list) = self.active_list() else { return };
-        let folders: Vec<_> =
-            list.read(cx).selected_items().into_iter().filter(|(_, dir)| *dir).map(|(p, _)| p).collect();
+        let Some(picked) = self.picked(cx) else { return };
+        let folders: Vec<_> = picked.items.into_iter().filter(|(_, dir)| *dir).map(|(p, _)| p).collect();
         let color = (index != NO_FOLDER_COLOR).then(|| PALETTE[index as usize % PALETTE.len()].1);
         cx.update_global::<Shared, _>(|shared, _| {
             for path in &folders {

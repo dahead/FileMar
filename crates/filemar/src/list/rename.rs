@@ -150,17 +150,7 @@ impl FileList {
         let case_only = self.platform.path_case().eq(&new, &original);
         let send = self.sender();
         let _ = std::thread::Builder::new().name("rename".into()).spawn(move || {
-            let result = if filemar_core::remote::is_remote(&from) {
-                filemar_core::remote::items::rename(filemar_remote::hub(), &from, &new).map_err(|e| {
-                    if e.kind() == std::io::ErrorKind::AlreadyExists {
-                        filemar_core::tf!("list.cannot_rename_already_exists", new)
-                    } else {
-                        filemar_core::tf!("list.cannot_rename", original, e)
-                    }
-                })
-            } else {
-                filemar_core::rename::rename_one(&folder, &original, &new, case_only)
-            };
+            let result = crate::ops::rename::rename_item(&folder, &from, &original, &new, case_only);
             send(match result {
                 Ok(()) => Async::Renamed { folder, old: original, new },
                 Err(e) => Async::Error(e),

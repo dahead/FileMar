@@ -16,6 +16,7 @@ pub mod history;
 pub mod look;
 pub mod progress;
 mod queue;
+pub mod rename;
 mod spec;
 mod task;
 mod trash_jobs;

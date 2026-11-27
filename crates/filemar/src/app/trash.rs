@@ -27,7 +27,8 @@ impl Root {
                 let policy = filemar_core::file_ops::ConflictPolicy::Ask;
                 crate::ops::start_job(crate::ops::JobSpec::Restore { ids }, policy, &self.id, cx);
             }
-            Cmd::Delete | Cmd::DeletePermanently if in_trash => {
+            // Not while Delete acts on a row of the navigation pane.
+            Cmd::Delete | Cmd::DeletePermanently if in_trash && self.pane_target().is_none() => {
                 let n = list.map_or(0, |l| l.read(cx).selected_count());
                 if n > 0 {
                     self.confirm_purge(Some(n), window, cx);

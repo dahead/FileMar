@@ -25,11 +25,6 @@ use std::path::PathBuf;
 pub enum SideAction {
     Go(PathBuf),
     GoNewTab(PathBuf),
-    NewWindow(PathBuf),
-    /// A folder becomes a favorite.
-    AddFavorite(PathBuf),
-    /// A favorite folder or file stops being one.
-    RemoveFavorite(PathBuf),
     /// A favorite file: open it, show it in its folder.
     OpenFile(PathBuf),
     ShowInFolder(PathBuf),

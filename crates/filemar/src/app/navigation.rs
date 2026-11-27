@@ -7,7 +7,6 @@ use crate::nav::NavAction;
 use crate::shared::Shared;
 use crate::sidebar::SideAction;
 use crate::widgets::menu::MenuEntry;
-use filemar_core::places::{Favorite, Favorites as _};
 use gpui::{BorrowAppContext as _, Context, Pixels, Point, Window};
 use std::path::PathBuf;
 
@@ -119,7 +118,6 @@ impl Root {
     }
 
     pub(super) fn side_action(&mut self, action: SideAction, window: &mut Window, cx: &mut Context<Self>) {
-        let case = Shared::get(cx).platform.path_case();
         let settings = |cx: &mut Context<Self>, f: &dyn Fn(&mut filemar_core::settings::Settings)| {
             cx.update_global::<Shared, _>(|s, _| {
                 f(&mut s.settings);
@@ -162,10 +160,6 @@ impl Root {
                 self.focus_list(window, cx);
             }
             SideAction::GoNewTab(path) => self.open_in_new_tab(path, cx),
-            SideAction::NewWindow(path) => self.open_new_window(&path, cx),
-            SideAction::AddFavorite(path) => settings(cx, &|s| {
-                s.favorites.add(Favorite::new(&path.to_string_lossy(), false), case);
-            }),
             // Among the sections the pane shows (empty ones are not there).
             SideAction::MoveSection(section, delta) => {
                 let present: Vec<_> =
@@ -182,9 +176,6 @@ impl Root {
                     self.open_settings_at(page, Some(heading), window, cx);
                 }
             }
-            SideAction::RemoveFavorite(path) => settings(cx, &|s| {
-                s.favorites.remove_path(&path.to_string_lossy(), case);
-            }),
             // Opened like a double click in a list (on a worker; errors in the status bar).
             SideAction::OpenFile(path) => {
                 if let Some(list) = self.active_list() {

@@ -29,6 +29,7 @@ mod folder_open_with;
 mod frame;
 pub mod group_host;
 mod half_header;
+mod items;
 mod keyboard;
 mod layout;
 mod list_glue;

@@ -2,13 +2,11 @@
 
 use super::receive::Async;
 use super::{FileList, ListEvent};
-use crate::shared::Shared;
-use filemar_core::folder_colors::Rgb;
 use filemar_core::naming::unique_name;
 use filemar_core::rename::RenameSource;
 use filemar_core::tr_mark;
 use filemar_platform::ParentWindow;
-use gpui::{BorrowAppContext as _, Context};
+use gpui::Context;
 use std::collections::HashSet;
 use std::path::PathBuf;
 
@@ -340,24 +338,6 @@ impl FileList {
         }
         let style = filemar_core::copy_path::PathStyle::native();
         filemar_core::copy_path::format_paths(paths.iter().map(String::as_str), format, style)
-    }
-
-    /// Copies the selected paths in `format` to the clipboard.
-    pub fn copy_paths(&self, format: filemar_core::copy_path::PathFormat, cx: &mut Context<Self>) {
-        cx.write_to_clipboard(gpui::ClipboardItem::new_string(self.selected_paths_as(format)));
-    }
-
-    /// Sets (or with `None` removes) the color of the selected folders (saved in the settings).
-    pub fn set_folder_color(&mut self, color: Option<Rgb>, cx: &mut Context<Self>) {
-        let paths: Vec<PathBuf> = self.selected_folder_paths();
-        cx.update_global::<Shared, _>(|s, _| {
-            for path in &paths {
-                s.settings.folder_colors.set(path, color);
-            }
-            s.save_settings();
-        });
-        self.update_colors(cx);
-        cx.notify();
     }
 }
 

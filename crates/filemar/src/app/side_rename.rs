@@ -12,7 +12,6 @@ use crate::shared::Shared;
 use crate::sidebar::{Row, Section};
 use crate::theme::{Palette, metrics as m};
 use crate::widgets::{self, InputEvent, TextInput};
-use filemar_core::file_ops::OpKind;
 use filemar_core::i18n::t;
 use filemar_core::saved_search::{self, SavedSearch};
 use filemar_core::undo::UndoEntry;
@@ -78,6 +77,13 @@ impl Root {
     /// Whether `row` can be renamed in place.
     pub(super) fn side_can_rename(&self, row: &Row, cx: &gpui::App) -> bool {
         self.side_rename_target(row, cx).is_some()
+    }
+
+    /// Rename while a row is renamed: the field selects the next part of the name. False while none is.
+    pub(super) fn next_side_name_part(&self, cx: &mut gpui::App) -> bool {
+        let Some(r) = &self.chrome.side_rename else { return false };
+        r.input.update(cx, |input, cx| input.next_name_part(cx));
+        true
     }
 
     /// `row` is being renamed.
@@ -215,9 +221,9 @@ impl Root {
         }
         let case_only = platform.path_case().eq(&new, original);
         let (tx, rx) = futures::channel::oneshot::channel();
-        let (at, old, to) = (folder.clone(), original.to_owned(), new.clone());
+        let (at, from, old, to) = (folder.clone(), path.to_path_buf(), original.to_owned(), new.clone());
         let spawned = std::thread::Builder::new().name("rename".into()).spawn(move || {
-            let _ = tx.send(filemar_core::rename::rename_one(&at, &old, &to, case_only));
+            let _ = tx.send(crate::ops::rename::rename_item(&at, &from, &old, &to, case_only));
         });
         if spawned.is_err() {
             return;
@@ -238,22 +244,20 @@ impl Root {
         .detach();
     }
 
-    /// Delete for `row`: a saved search goes (undoable), a tag asks first, a folder or file goes to the trash.
+    /// Delete for a tag's or saved search's `row`: a saved search goes (undoable), a tag asks first. A folder or
+    /// file goes like the list's items (`delete_selected`).
     pub(super) fn delete_side_row(&mut self, row: &Row, window: &mut Window, cx: &mut Context<Self>) {
         if row.saved_search {
             self.delete_saved_search(&row.name, cx);
         } else if row.tag.is_some() {
             self.ask_delete_tag(&row.name, window, cx);
-        } else if side_item_movable(row) {
-            let id = self.id.clone();
-            crate::ops::start(OpKind::Trash, vec![row.path.clone()], None, &id, cx);
         }
     }
 
-    /// Commands on items while the pane has the keyboard (`Cmd::acts_on_items`): Rename and Delete (the keymap's
-    /// keys, F2 and Del by default) act on the highlighted row, the others do nothing – none of them ever reaches
-    /// the list's selection. While a row is renamed, the field keeps its text keys, Rename selects the next part
-    /// of the name and every other such command does nothing. True when the key was one of them.
+    /// Commands on items while the pane has the keyboard (`Cmd::acts_on_items`): they act on the highlighted row
+    /// ([`Root::run_on_row`]: Rename, Delete, Cut, Copy, Paste, Copy path, Properties … what can run on it) and
+    /// never reach the list's selection. While a row is renamed, the field keeps its text keys, Rename selects the
+    /// next part of the name and every other such command does nothing. True when the key was one of them.
     pub(super) fn side_command_key(&mut self, e: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let Some(shortcut) = KeyboardShortcut::from_keystroke(&e.keystroke) else { return false };
         let renaming = self.chrome.side_rename.is_some();
@@ -265,18 +269,11 @@ impl Root {
         if !command.id.acts_on_items() {
             return false;
         }
-        if let Some(r) = self.chrome.side_rename.as_ref().filter(|_| command.id == Cmd::Rename) {
-            r.input.update(cx, |input, cx| input.next_name_part(cx));
-            return true;
-        }
-        if renaming || !matches!(command.id, Cmd::Rename | Cmd::Delete) {
+        if renaming && command.id != Cmd::Rename {
             return true;
         }
         if let Some(row) = self.chrome.sidebar.focused_row().cloned() {
-            match command.id {
-                Cmd::Rename => self.start_side_rename(&row, window, cx),
-                _ => self.delete_side_row(&row, window, cx),
-            }
+            self.run_on_row(command.id, row, window, cx);
         }
         true
     }

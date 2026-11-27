@@ -123,14 +123,11 @@ impl Root {
         });
     }
 
+    /// Opens the shown folder (or the pane's folder) with the system's file manager.
     pub(super) fn open_in_system_file_manager(&mut self, cx: &mut Context<Self>) {
-        let Some(list) = self.active_list() else { return };
-        let list = list.read(cx);
-        if !list.has_local_items() {
-            return;
+        if let Some(picked) = self.picked(cx) {
+            self.open_folder_externally(picked.folder, cx);
         }
-        let folder = list.folder().to_path_buf();
-        self.open_folder_externally(folder, cx);
     }
 
     /// Opens `folder` with the system's file manager (on a worker; errors in the status bar).
@@ -142,16 +139,12 @@ impl Root {
         });
     }
 
-    /// Opens the system's terminal in the selected folder, or in the shown one.
+    /// Opens the system's terminal in the selected folder (or the pane's), or in the shown one.
     pub(super) fn open_in_terminal(&mut self, cx: &mut Context<Self>) {
-        let Some(list) = self.active_list() else { return };
-        let list = list.read(cx);
-        if !list.has_local_items() {
-            return;
-        }
-        let dir = match &list.selected_items()[..] {
+        let Some(picked) = self.picked(cx) else { return };
+        let dir = match picked.items.as_slice() {
             [(path, true)] => path.clone(),
-            _ => list.folder().to_path_buf(),
+            _ => picked.folder,
         };
         self.terminal_at(dir, cx);
     }
@@ -210,16 +203,14 @@ impl Root {
         .detach();
     }
 
-    /// The system's context menu for the selection (or the shown folder) at the pointer ("Show more options",
-    /// Shift+right click; Windows only). Not inside archives: the system knows nothing of their items.
+    /// The system's context menu for the selection or the pane's row (or the shown folder) at the pointer ("Show
+    /// more options", Shift+right click; Windows only). Not inside archives: the system knows nothing of their
+    /// items (the command's rule).
     pub(super) fn show_native_menu(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(list) = self.active_list() else { return };
-        if !list.read(cx).has_local_items() {
-            return;
-        }
-        let mut paths = list.read(cx).selected_paths();
+        let Some(picked) = self.picked(cx) else { return };
+        let mut paths: Vec<PathBuf> = picked.items.into_iter().map(|(path, _)| path).collect();
         if paths.is_empty() {
-            paths.push(list.read(cx).folder().to_path_buf());
+            paths.push(picked.folder);
         }
         self.native_menu_for(&paths, window, cx);
     }
