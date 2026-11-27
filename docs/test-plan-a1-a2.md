@@ -4,7 +4,8 @@ Covers every commit from `434f33c8` (A1 step 1a) to `c7f76f2a` (self-test leftov
 fixes in sections 1–12, A8, N1/A6, A5 and the cleanups after them in section 13. Known-good base for `git bisect`:
 tag `pre-a1` (`5058b4e2`, the code of `224e1f03` plus the review document). Section 14 covers A3 steps 1–5 and
 its fixes, `b45997b5` … `54cba3c1`; their base for `git bisect` is `454f4875`. Section 17 covers A3 step 6 and
-the fixes after it, `c8d8ea9f` … `c80886be`.
+the fixes after it, `c8d8ea9f` … `c80886be`. Section 18 covers B11 (`194319ee`), section 19 B12, B13 and A4,
+`c79cbf92` … `b9248254`.
 
 Result 2026-11-27: sections 1–13 passed; the tested state is tag `tested-a1-a2` (`454f4875`).
 
@@ -392,6 +393,8 @@ Restored shell folder (`c80886be`):
 
 ## 18. A shell's folder on another computer (B11)
 
+Covers `194319ee`; its base for `git bisect` is `b7d138a3`.
+
 A shell reports its folder as `file://host/path` (OSC 7); filemar follows it only when the host is empty,
 `localhost` or this computer's name (Windows: DNS host name or `%COMPUTERNAME%`, compared ignoring case). Linux, and
 on Windows with a shell that reports its folder (e.g. PowerShell with oh-my-posh). Needs a server reachable by ssh
@@ -403,3 +406,51 @@ exists on both computers with different files, e.g. `/tmp/b11` (locally `local.t
 - [ ] `exit` the ssh session, then `cd /tmp/b11` – **the list follows again**.
 - [ ] Restart the shell (context menu) after an ssh session ended in a server folder – **it starts in the last local
   folder**.
+
+## 19. One way to cancel (B12, B13, A4)
+
+Covers `c79cbf92` (B12), `2aa9ac82` (B13) and A4 `121570a6` … `b9248254`; their base for `git bisect` is
+`194319ee`. Every cancel below must end the same way: the card (and the jobs tab) says **Cancelled**, no error
+line, no "Cancelled" listed as a failed item, and no file half written. A **large file** is one that takes 10 s or
+more to copy (several GB; on the VM a few hundred MB on a slow disk); cancel with the × of the card while its bar
+moves. Before each check note the size and a checksum (Properties, hash) of any file that must stay as it was.
+
+Windows VM:
+- [ ] Copy a large file into another folder, cancel midway – **Cancelled; no file (and no `.filemar-*.tmp`) at
+  the target**.
+- [ ] Move a large file to another drive (copies across volumes), cancel midway – **Cancelled; the source is
+  untouched, nothing at the target**.
+- [ ] Copy a large file onto an existing file of the same name, answer **Replace**, cancel midway – **Cancelled; the
+  old target file is still there with its size and checksum, no `.filemar-*.tmp` next to it**.
+- [ ] The same three with a folder holding a few large files – **Cancelled; files copied before the cancel are
+  whole, the one being copied is gone (copy, move) or the old one stays (Replace); a move leaves every source file
+  that was not finished where it was**.
+- [ ] Copy a folder of many small files and cancel while the card still counts (no percentage yet) – **Cancelled
+  at once, no error**. Copy it again to the end – **the percentage reaches 100**.
+
+Linux (the Windows checks above, then):
+- [ ] Extract a large `.tar.gz` and a large `.zip` (Extract here), cancel midway – **Cancelled; the file being
+  written is not left half written; no error**.
+- [ ] Compress a folder with large files into a `.zip` and into a `.tar.zst`, cancel midway – **Cancelled, no
+  error**.
+- [ ] SFTP: download a large file from the server folder into a local folder, cancel midway – **Cancelled; nothing
+  at the target**. Upload one to the server, cancel midway – **Cancelled; nothing left on the server**. Upload onto
+  an existing server file with **Replace**, cancel midway – **the old server file stays**.
+- [ ] SFTP: copy a server folder with many subfolders to a local folder and cancel while the card is still scanning
+  – **Cancelled, no error lines**.
+- [ ] Open a folder with 100,000 files (or a slow network share) and go back at once, several times – **no error,
+  the list shows the folder you are in**; open it and wait – **complete (the status bar count matches `ls | wc -l`)**.
+- [ ] Open a large `.tar.gz` like a folder and go back before it lists – **no error**; open it again and wait –
+  **it lists**. The same with a server folder of many items.
+- [ ] Library view on a large folder: switch away while a shelf loads, come back – **the shelf is complete**.
+- [ ] Properties of a large file, start a hash and close the dialog or change the algorithm while it runs – **no
+  error; with a new algorithm the hash starts again and finishes**.
+- [ ] Drag a large file out of a `.zip` onto another folder, press Esc before the copy is ready – **nothing
+  dropped, no error**; drag again and drop – **copied**.
+- [ ] Start a large copy, then a small copy on the same drive – **the small one starts at once** (queue count).
+- [ ] A copy conflict, "compare contents" in the dialog – **identical / different shown as before**.
+- [ ] B12: two folders `A` and `B`, each with a subfolder `s` holding only one large file, whose copy in `B` differs
+  in one byte but has the same size and time (`touch -r`). Compare the lists with
+  **Content** and **Compare subfolders**, press × of the progress chip while the large file is read, then compare
+  again – **`s` is shown different once the large file is read**, never "same" from the stopped run.
+- B13 (a read interrupted by a signal is retried) cannot be provoked by hand; nothing to check.

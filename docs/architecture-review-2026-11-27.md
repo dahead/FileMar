@@ -156,7 +156,8 @@ Status: done (2026-11-27), manually tested (tags `tested-a3-1-5` for steps 1–5
   B6 `cc39c1fa`, B7 `9210a6ef`, B9 `80008cbf`, B10 `8a212535` (a server file's local copy reaches the preview
   host); `54cba3c1` (nameless tags and saved searches never reach a place constructor's assert); `1d1e3fc7`
   (message ids instead of std's English "invalid input parameter" / "entity not found" for a path not on this
-  computer, a bad server address and an archive item's preview; a link drop only from and into this computer).
+  computer, a bad server address and an archive item's preview; a link drop only from and into this computer);
+  B11 `194319ee` (a shell's folder report is followed only from this computer, not from a server it went to by ssh).
 - Numbers (lines in `crates/*.rs` without definitions, comments and `use` lines; before = `454f4875`, the base of
   A3, after = `3e193c7b`; the finding's numbers above were counted on `224e1f03` a little differently):
 
@@ -180,8 +181,6 @@ Notes for later, not built:
 - `apps_for` answers "apps for a name" for server files (by the name's extension); it could get its own signature
   instead of a path that is not on this computer.
 - `crates/filemar-core/src/settings.rs` has 574 lines, close to the 600-line limit; split it before it grows.
-- A shell's own report of its folder (OSC 7, `terminal/mod.rs` `folder`) does not check the URL's host, so a shell
-  that went to a server by ssh can report that server's path as a local folder.
 - Platform errors still shown with std's English kind text, none reached by a path not on this computer: udisks
   `NotFound`, Windows `eject` and `attributes` `InvalidInput`, FTP's starting `NotFound`, a missing
   `SSH_AUTH_SOCK`.
@@ -221,6 +220,48 @@ Suggestion:
   `fn is_cancelled(e: &io::Error) -> bool` by downcast.
 - APIs take `&Control` everywhere (closures and flags go).
 - Partial results say so: `Result<Completion, io::Error>` with `Completion::{Done, Stopped}`.
+
+Status: done (2026-11-27), `121570a6` … `b9248254`; not yet tested by hand (test plan section 19).
+- Bugs found in the inventory, fixed first: B12 `c79cbf92` (a folder compare by content stopped while reading a
+  subfolder's last file decided that pair by its times and cached the verdict as if read), B13 `2aa9ac82` (hashing
+  and the conflict's content compare did not retry a read interrupted by a signal, and Properties took it as a
+  cancel).
+- Step 2, core `control`: `Cancelled` (shown "Cancelled", an `std::error::Error`, carried in `io::Error` as
+  `io::Error::other(Cancelled)`), `Cancelled::is` (also through wrapping errors and their sources), `Completion`,
+  `Control::child` (cancelled with its parent or alone, pauses with the root) and `Control::never` (one shared
+  control for reads that cannot be cancelled): `121570a6`.
+- Step 3, the sites that made or detected a cancellation: file copy (`CopyError` gone, `Tick` returns
+  `Result<(), Cancelled>`, Windows maps an aborted `CopyFileEx` to `Cancelled` only when its own tick cancelled)
+  `d88e9e15`, archives `1c2c22c8`, hash and library shelf `b547775d`, server transfer `1caf3cfb`, update download
+  (app and both platforms) `e6fdebde`, Properties' hash result `1f516ea9`.
+- Step 6 before step 4, the list loader's `AtomicBool` became a `Control`: `f254494d`.
+- Step 4, stop closures became `&Control`: `DirReader::read_dir_until` `a7ccee1a`, `RemoteFs::list` and
+  `Endpoint::list` `2b0dc099`, `ArchiveIndex::open`/`open_cached` and the tar listing `36bab5f2`, counting
+  (`totals`, `small_totals`, a copy's count thread with a child control instead of its `finished` flag) `c5de792a`.
+- Step 5, partial results typed: a stopped folder read or server listing fails with `Cancelled` instead of `Ok`
+  (`b0f1aef3`, `11faaf02`; the library's check afterwards and the transfer walk's went), counts return
+  `Completion` and `small_totals` tells a cancel from "too large" (`11b31da9`), an extraction for a drag fails with
+  `Cancelled` instead of returning partial copies, and a stopped archive listing sends no error text (`b9248254`).
+- Numbers (before = `194319ee`, after = `b9248254`):
+
+  | Check | before | after |
+  |---|---:|---:|
+  | `ErrorKind::Interrupted` made as a cancel | 7 | 0 (10 EINTR retry loops and 1 pass-through stay) |
+  | `io::Error::other(t("common.cancelled"))` | 1 (3 uses) | 0 |
+  | `CopyError` | 1 enum, 6 `Cancelled` uses | 0 |
+  | stop closures `Fn() -> bool` in signatures | 14 | 0 (one private `limit` closure in `add_totals`) |
+  | `AtomicBool` cancel flags | 1 | 0 |
+  | detection by error kind or empty text | 2 | 0 (`Cancelled::is`: 4) |
+  | stopped reads ending with `Ok` | 4 APIs | 0 |
+  | `is_cancelled()` calls outside `control.rs` | 56 | 62 (closures inlined; checks after a partial `Ok` gone) |
+
+Left as they are, on purpose: the checks "an error after a cancel is the cancel" (update, sync, archive extract and
+compress, server transfer), where a killed program or a broken stream fails as a consequence of the cancel; the
+"deliver nothing after a cancel" guards in workers; `Result<_, Cancelled>` in the nine scans; the private typed
+values `Pair::Cancelled`, `hash_file`'s `None` and `ConflictHandler::resolve`'s `None`; the trash restore and purge
+callbacks that return "go on" (`Platform::trash_restore_each`, `trash_purge_each`). The updater's
+`Result<_, String>` with "update was cancelled" goes with A5: an area error enum gets a `Cancelled` variant, and its
+`From<io::Error>` maps an error that carries `Cancelled` to it.
 
 ### A5 – Error handling is inconsistent
 

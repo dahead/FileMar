@@ -76,8 +76,10 @@ Crates under `crates/`:
 
 - `filemar-core`: pure logic, no UI, no `#[cfg(target_os)]`. Platform differences come in as values/traits:
   `paths::PathCase` (case-insensitive paths on Windows), `naming::NameRules`, `dir_reader::DirReader` (native
-  enumeration), `file_ops::Trash`. Background work takes a `control::Control` (cancel/pause checkpoints). Folders
-  are `listing::Listing` (names in string arenas, flat fixed-size items, no per-item allocation); sorting and
+  enumeration), `file_ops::Trash`. Background work takes a `control::Control` (cancel/pause checkpoints);
+  cancellation is `Control` and `control::Cancelled` (in an `io::Error` as `Cancelled.into()`, found with
+  `Cancelled::is`; partial counts say `Completion::Stopped`), never `ErrorKind::Interrupted`, which means EINTR.
+  Folders are `listing::Listing` (names in string arenas, flat fixed-size items, no per-item allocation); sorting and
   filtering work on index vectors (`listing::sort`, `listing::filter`). `FileItem::name_key` is a precomputed
   natural-sort prefix key that must agree with `natural_cmp`. Also holds the models of compare, archives, search,
   rename, tags, cloud/rsync, remote paths, the job queue rules, undo, the terminal emulator, the 3D landscape
