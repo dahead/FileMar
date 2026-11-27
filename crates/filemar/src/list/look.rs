@@ -90,7 +90,8 @@ impl FileList {
     /// The look the tab had when it was saved (a restored tab, before it shows a folder).
     pub fn set_tab_look(&mut self, look: Look) {
         let view = self.take_look(look);
-        self.switch_mode(view, false);
+        // Before the first folder: entering does not start any work yet.
+        self.switch_mode(view, true);
     }
 
     /// Takes the shown folder's saved look, if it has one (on navigation); else the list keeps its own, only the
@@ -104,7 +105,7 @@ impl FileList {
                 self.look.aside = Some(self.current_look());
             }
             let view = self.take_look(super::compare_view::preset());
-            self.switch_mode(view, false);
+            self.switch_mode(view, true);
             self.look.saved = None;
             return;
         }
@@ -125,7 +126,7 @@ impl FileList {
             }
             None => self.look.timeline_unit = None,
         }
-        self.switch_mode(view, false);
+        self.switch_mode(view, true);
     }
 
     /// Follows the settings after a change (here, in another list, in the settings window): a look saved for the
@@ -143,6 +144,8 @@ impl FileList {
         self.look.saved = saved.cloned();
         if let Some(look) = self.look.saved.clone().filter(|l| !self.shows(l)) {
             let before = self.current_look();
+            // Not entered: a view switched by a change elsewhere keeps its scan, room or level (entering the metro
+            // map would scan it again, the first-person view would build its room anew).
             self.apply_look_changes(&before, look, false, cx);
             cx.emit(ListEvent::LookChanged);
         }
@@ -199,7 +202,7 @@ impl FileList {
         if look == before {
             return;
         }
-        // Only `set_mode` changes the view here: the user switched it.
+        // Only `set_mode` changes the view here.
         self.apply_look_changes(&before, look, true, cx);
         if !self.look.fixed {
             cx.emit(ListEvent::LookChanged);

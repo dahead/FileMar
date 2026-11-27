@@ -78,6 +78,9 @@ impl FileList {
         if !unloaded {
             self.stash();
         }
+        // A selection that was not stashed (still loading, an error) names items of the folder being left: a view
+        // entered with the next folder's look must not read it.
+        self.sel = Default::default();
         // Not stashed (still loading, an error): the result and the paths go now.
         drop(self.take_compared());
         self.tagged = Vec::new();
