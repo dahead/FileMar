@@ -63,6 +63,7 @@ mod text;
 mod timeline;
 mod trash;
 mod unreachable;
+mod view;
 
 // The list's API for the window code (status bar, drag & drop, clipboard, search box).
 pub use compare::{CompareShow, FILTER_MARKS, color as mark_color};
@@ -103,7 +104,10 @@ const SORT_EACH_BATCH: usize = 4096;
 pub struct FileList {
     platform: &'static dyn Platform,
     folder: PathBuf,
+    /// Changed only through `switch_mode` (`view.rs`).
     mode: ViewMode,
+    /// The views left since the last paint, one bit each (`view.rs`).
+    left: u16,
     /// The shown folder's items; shared so a worker can read it without a copy (comparing the two lists). Change it
     /// only through `listing_mut` / `set_listing` (`content.rs`), which keep the versions below.
     listing: Arc<Listing>,
@@ -283,6 +287,7 @@ impl FileList {
             platform,
             folder: PathBuf::new(),
             mode: defaults.view,
+            left: 0,
             listing: Arc::default(),
             content_version: 0,
             index_epoch: 0,

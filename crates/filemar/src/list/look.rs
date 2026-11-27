@@ -77,16 +77,19 @@ impl FileList {
             && look.timeline_unit == self.look.timeline_unit
     }
 
-    /// Takes `look` as it is; the caller sorts and builds the view.
-    fn take_look(&mut self, look: Look) {
-        (self.mode, self.sort, self.group_by) = (look.view, look.sort, look.group_by);
+    /// Takes `look` as it is but its view, which it returns for the caller to switch to; the caller sorts and
+    /// builds the view.
+    fn take_look(&mut self, look: Look) -> ViewMode {
+        (self.sort, self.group_by) = (look.sort, look.group_by);
         (self.look.zoom, self.look.columns, self.look.widths) = (look.zoom, look.columns, look.widths);
         self.look.timeline_unit = look.timeline_unit;
+        look.view
     }
 
     /// The look the tab had when it was saved (a restored tab, before it shows a folder).
     pub fn set_tab_look(&mut self, look: Look) {
-        self.take_look(look);
+        let view = self.take_look(look);
+        self.switch_mode(view, false);
     }
 
     /// Takes the shown folder's saved look, if it has one (on navigation); else the list keeps its own, only the
@@ -99,27 +102,29 @@ impl FileList {
             if self.look.aside.is_none() {
                 self.look.aside = Some(self.current_look());
             }
-            self.take_look(super::compare_view::preset());
+            let view = self.take_look(super::compare_view::preset());
+            self.switch_mode(view, false);
             self.look.saved = None;
             return;
         }
+        let mut view = self.mode;
         if let Some(own) = self.look.aside.take() {
-            self.take_look(own);
+            view = self.take_look(own);
         }
         let shared = Shared::get(cx);
         self.look.seen_version = shared.settings_version;
         self.look.saved = shared.settings.saved_look(&self.folder, self.platform.path_case()).cloned();
         match self.look.saved.clone() {
             Some(look) => {
+                let saved = self.take_look(look);
                 // A 3D view stays itself.
-                let view = self.mode;
-                self.take_look(look);
-                if matches!(view, ViewMode::Landscape | ViewMode::Fsn) {
-                    self.mode = view;
+                if !matches!(view, ViewMode::Landscape | ViewMode::Fsn) {
+                    view = saved;
                 }
             }
             None => self.look.timeline_unit = None,
         }
+        self.switch_mode(view, false);
     }
 
     /// Follows the settings after a change (here, in another list, in the settings window): a look saved for the
@@ -137,17 +142,17 @@ impl FileList {
         self.look.saved = saved.cloned();
         if let Some(look) = self.look.saved.clone().filter(|l| !self.shows(l)) {
             let before = self.current_look();
-            self.apply_look_changes(&before, look, cx);
+            self.apply_look_changes(&before, look, false, cx);
             cx.emit(ListEvent::LookChanged);
         }
         cx.notify();
     }
 
-    /// Applies what differs between `before` and `look`.
-    fn apply_look_changes(&mut self, before: &Look, look: Look, cx: &mut Context<Self>) {
+    /// Applies what differs between `before` and `look`; a new view is entered when `enter`.
+    fn apply_look_changes(&mut self, before: &Look, look: Look, enter: bool, cx: &mut Context<Self>) {
         if look.view != before.view && look.view != self.mode {
             let fsn = self.is_fsn();
-            self.mode = look.view;
+            self.switch_mode(look.view, enter);
             // The FSN view filters by fading, the others by leaving items out.
             if fsn != self.is_fsn() && self.is_filtered() {
                 self.rebuild_view();
@@ -193,7 +198,8 @@ impl FileList {
         if look == before {
             return;
         }
-        self.apply_look_changes(&before, look, cx);
+        // Only `set_mode` changes the view here: the user switched it.
+        self.apply_look_changes(&before, look, true, cx);
         if !self.look.fixed {
             cx.emit(ListEvent::LookChanged);
         }
@@ -243,22 +249,9 @@ impl FileList {
         if self.mode == mode {
             return;
         }
-        let from = self.mode;
         self.edit_look(cx, |l| l.view = mode);
         if let Some(item) = self.sel.cursor {
             self.scroll.to_item = Some(item);
-        }
-        if mode == ViewMode::Timeline {
-            self.timeline_entered();
-        }
-        if mode == ViewMode::Metro {
-            self.metro_entered();
-        }
-        if mode == ViewMode::Fps {
-            self.fps_entered(from);
-        }
-        if mode == ViewMode::Platformer {
-            self.plat_entered(from);
         }
         // The books selected below the folder stay in the classic views and the library only.
         let classic = matches!(

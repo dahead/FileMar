@@ -21,6 +21,7 @@ mod cones;
 mod fsn;
 mod ground;
 mod input;
+mod list_view;
 mod live;
 mod looks;
 mod map;
@@ -31,6 +32,7 @@ mod scan;
 mod shadow;
 mod states;
 mod trail;
+pub(in crate::list) use list_view::ScapeView;
 
 pub(super) use scan::NodeTags;
 

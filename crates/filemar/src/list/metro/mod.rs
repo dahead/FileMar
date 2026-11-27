@@ -14,6 +14,7 @@
 mod board;
 mod input;
 mod keys;
+mod list_view;
 mod live;
 mod paint;
 mod pick;
@@ -21,6 +22,7 @@ mod scan;
 mod states;
 mod stations;
 mod travel;
+pub(in crate::list) use list_view::MetroView;
 
 use super::FileList;
 use super::geom::{Rect, V2, v2};

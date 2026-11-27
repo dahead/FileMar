@@ -32,6 +32,7 @@ mod input;
 mod keys;
 mod kind;
 mod labels;
+mod list_view;
 mod live;
 mod map;
 mod paint;
@@ -42,6 +43,7 @@ mod sprites;
 mod stacks;
 mod thumbs;
 mod trash;
+pub(in crate::list) use list_view::PlatView;
 
 pub(in crate::list) use live::Found as PlatFound;
 pub(in crate::list) use trash::Checked as PlatTrashChecked;

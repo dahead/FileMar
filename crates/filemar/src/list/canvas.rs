@@ -62,18 +62,7 @@ impl FileList {
         self.sync_cut(cx);
         self.sync_unreachable(cx);
         self.sync_groups();
-        if self.mode != ViewMode::Fps {
-            self.fps_release(window);
-        }
-        if self.mode != ViewMode::Platformer {
-            self.plat_release(window);
-        }
-        if !self.is_space() {
-            self.space_leave();
-        }
-        if !self.is_calendar() {
-            self.calendar_leave();
-        }
+        self.leave_views(window);
         match self.mode {
             ViewMode::Fps => return self.paint_fps(bounds, hitbox, window, cx),
             ViewMode::Platformer => return self.paint_plat(bounds, hitbox, window, cx),

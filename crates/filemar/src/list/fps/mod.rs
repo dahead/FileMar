@@ -20,6 +20,7 @@ mod hud;
 mod input;
 mod keys;
 mod labels;
+mod list_view;
 mod live;
 mod paint;
 mod panels;
@@ -27,6 +28,7 @@ mod pixels;
 mod render;
 mod weapons;
 mod world;
+pub(in crate::list) use list_view::FpsView;
 
 use super::FileList;
 use super::geom::Rect;

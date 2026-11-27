@@ -20,6 +20,7 @@ mod detail;
 mod fx;
 mod glide;
 mod input;
+mod list_view;
 mod live;
 mod paint;
 mod plaque;
@@ -28,6 +29,7 @@ mod scenery;
 mod spot;
 mod sync;
 mod tips;
+pub(in crate::list) use list_view::TimelineView;
 
 use super::FileList;
 use super::geom::{Rect, V2, v2};

@@ -11,9 +11,11 @@
 mod day_list;
 mod grid;
 mod input;
+mod list_view;
 mod paint;
 mod pick;
 mod scan;
+pub(in crate::list) use list_view::CalendarView;
 
 use super::FileList;
 use super::geom::Rect;

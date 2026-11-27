@@ -11,9 +11,11 @@
 
 mod input;
 mod layout;
+mod list_view;
 mod paint;
 mod pick;
 mod read;
+pub(in crate::list) use list_view::LibraryView;
 
 use super::FileList;
 use super::geom::Rect;

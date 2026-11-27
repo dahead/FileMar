@@ -8,12 +8,14 @@
 
 mod icicle;
 mod input;
+mod list_view;
 mod paint;
 mod pick;
 mod scan;
 mod sun_list;
 mod sunburst;
 mod treemap;
+pub(in crate::list) use list_view::SpaceView;
 
 use super::FileList;
 use super::geom::Rect;
