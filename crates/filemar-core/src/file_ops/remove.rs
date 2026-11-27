@@ -12,7 +12,8 @@ use std::path::{Path, PathBuf};
 const TRASH_BATCH: usize = 20;
 
 pub fn delete(sources: &[PathBuf], files: &dyn Files, control: &Control, progress: &Progress, outcome: &mut OpOutcome) {
-    let total: u64 = sources.iter().map(|s| super::scan::totals(s, control).items).sum();
+    // Cancelled while counting: the partial count only feeds the progress of an operation that stops.
+    let total: u64 = sources.iter().map(|s| super::scan::totals(s, control).0.items).sum();
     progress.set_totals(0, total);
     progress.set_phase(Phase::Running);
     for src in sources {

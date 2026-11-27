@@ -48,7 +48,9 @@ impl Counts {
                 }
                 states[i] = State::Counting;
             }
-            let t = totals(src, &self.stop);
+            // Stopped, the count is partial: the transfer's end replaces it ([`Progress::totals_from_done`] below),
+            // and after a cancel it no longer matters.
+            let (t, _) = totals(src, &self.stop);
             let mut states = self.states();
             if matches!(states[i], State::Counting) {
                 states[i] = State::Counted(t);

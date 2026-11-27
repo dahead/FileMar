@@ -230,14 +230,14 @@ impl<'a> Transfer<'a> {
         };
         if self.same_item(src, dest) {
             // Replacing would destroy the only copy; merging would walk the folder into itself.
-            self.done_uncopied(top, || totals(src, self.control));
+            self.done_uncopied(top, || totals(src, self.control).0);
             return self.outcome.error(src, t("ops.source_target_same_item"));
         }
         if meta.is_dir() && !is_link(meta) && dest_meta.is_dir() && !is_link(&dest_meta) {
             return self.merge(src, dest);
         }
         if meta.is_dir() != dest_meta.is_dir() {
-            self.done_uncopied(top, || totals(src, self.control));
+            self.done_uncopied(top, || totals(src, self.control).0);
             return self.outcome.error(src, t("ops.file_folder_have_same"));
         }
         let conflict = Conflict {
@@ -287,7 +287,7 @@ impl<'a> Transfer<'a> {
         if self.moving {
             match fs::rename(src, dest) {
                 Ok(()) => {
-                    self.done_uncopied(top, || totals(dest, self.control));
+                    self.done_uncopied(top, || totals(dest, self.control).0);
                     self.outcome.moved.push((src.to_path_buf(), dest.to_path_buf()));
                     return;
                 }

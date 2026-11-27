@@ -65,7 +65,8 @@ pub fn compress(
     if format == ArchiveFormat::SevenZ {
         return Err(io::Error::new(io::ErrorKind::Unsupported, crate::i18n::t("archive.7z_archives_cannot_created")));
     }
-    let (bytes, items) = sources.iter().map(|s| totals(s, control)).fold((0, 0), |a, t| (a.0 + t.bytes, a.1 + t.items));
+    let (bytes, items) =
+        sources.iter().map(|s| totals(s, control).0).fold((0, 0), |a, t| (a.0 + t.bytes, a.1 + t.items));
     progress.set_totals(bytes, items);
     progress.set_phase(Phase::Running);
     let file = File::options().write(true).create_new(true).open(target)?;
