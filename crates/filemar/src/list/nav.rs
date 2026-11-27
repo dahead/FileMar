@@ -197,6 +197,7 @@ impl FileList {
         self.space_refreshed();
         self.calendar_refreshed();
         self.library_refreshed();
+        self.timeline_refreshed();
         self.reselect = Some(names);
         cx.notify();
     }

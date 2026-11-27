@@ -40,8 +40,8 @@ pub(super) enum Async {
     Scape(u64, std::sync::Arc<filemar_core::scape::scan::Tree>, super::scape::NodeTags),
     /// The landscape's parent folder (load generation, hinterland).
     ScapeBehind(u64, std::sync::Arc<filemar_core::scape::behind::Hinterland>),
-    /// The timeline's folder scan (load generation, tree, the folder items of its top nodes).
-    Timeline(u64, std::sync::Arc<filemar_core::scape::scan::Tree>, Vec<std::ffi::OsString>),
+    /// The timeline's folder scan (load generation and refresh, tree, the folder items of its top nodes).
+    Timeline((u64, u64), std::sync::Arc<filemar_core::scape::scan::Tree>, Vec<std::ffi::OsString>),
     /// The metro map's folder scan (the top folder it is for, tree, the tags of its folders).
     Metro(PathBuf, std::sync::Arc<filemar_core::scape::scan::Tree>, super::scape::NodeTags),
     /// The first-person view's entry counts of the folder's subfolders (load generation, tree, folder names).
@@ -148,7 +148,7 @@ impl FileList {
             Async::Media(key, read) => self.set_media(key, read),
             Async::Scape(generation, tree, tags) => self.set_scape_tree(generation, tree, tags),
             Async::ScapeBehind(generation, behind) => self.set_scape_behind(generation, behind),
-            Async::Timeline(generation, tree, names) => self.set_timeline_folders(generation, tree, names),
+            Async::Timeline(key, tree, names) => self.set_timeline_folders(key, tree, names),
             Async::Metro(anchor, tree, tags) => self.set_metro_tree(anchor, tree, tags),
             Async::Fps(generation, tree, names) => self.set_fps_counts(generation, tree, names),
             Async::Plat(generation, found) => self.set_plat_found(generation, *found),

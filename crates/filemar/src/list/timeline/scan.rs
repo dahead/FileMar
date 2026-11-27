@@ -10,32 +10,36 @@ use filemar_core::scape::scan::{Limits, NodeKind, Tree, scan};
 use std::ffi::OsString;
 use std::sync::Arc;
 
-/// A running or finished scan: the load generation it is for.
+/// A running or finished scan: the load generation and refresh it is for.
 #[derive(Default)]
 pub(in crate::list) struct ScanState {
-    generation: Option<u64>,
+    key: Option<(u64, u64)>,
     job: Option<Control>,
+    /// Counts the refreshes (F5 counts the subfolders again).
+    refreshes: u64,
 }
 
 impl FileList {
     /// Starts the scan of the shown folder's subfolders when it is due.
     pub(super) fn timeline_scan(&mut self) {
-        let generation = self.load_generation;
-        if self.timeline.scan.generation == Some(generation) {
+        let key = (self.load_generation, self.timeline.scan.refreshes);
+        if self.timeline.scan.key == Some(key) {
             return;
         }
-        // The counts of another load name other items: they go at once, not when the new folder is read.
         if let Some(old) = self.timeline.scan.job.take() {
             old.cancel();
         }
-        if self.timeline.folders.take().is_some() {
+        // The counts of another load name other items: they go at once, not when the new folder is read. After a
+        // refresh they stay (found by name) until the new ones come.
+        let same_load = self.timeline.scan.key.is_some_and(|k| k.0 == key.0);
+        if !same_load && self.timeline.folders.take().is_some() {
             self.timeline.folder_nodes.clear();
             self.timeline.scans += 1;
         }
         if self.is_loading() {
             return;
         }
-        self.timeline.scan.generation = Some(generation);
+        self.timeline.scan.key = Some(key);
         if self.search.is_some() || !self.has_local_items() {
             return;
         }
@@ -63,15 +67,20 @@ impl FileList {
         let (send, reader, root) = (self.sender(), self.platform.dir_reader(), self.folder.clone());
         let _ = std::thread::Builder::new().name("timeline-scan".into()).spawn(move || {
             if let Ok(tree) = scan(&root, &tops, reader.as_ref(), limits, &control) {
-                send(Async::Timeline(generation, Arc::new(tree), tops));
+                send(Async::Timeline(key, Arc::new(tree), tops));
             }
         });
     }
 
-    /// A scan arrived from the worker; one for an older load is dropped. `names` are the folders' names in the
-    /// order of the tree's top nodes.
-    pub(in crate::list) fn set_timeline_folders(&mut self, generation: u64, tree: Arc<Tree>, names: Vec<OsString>) {
-        if generation != self.load_generation {
+    /// The list was refreshed: the subfolders are counted again once it is read.
+    pub(in crate::list) fn timeline_refreshed(&mut self) {
+        self.timeline.scan.refreshes += 1;
+    }
+
+    /// A scan arrived from the worker; one for an older load or refresh is dropped. `names` are the folders' names in
+    /// the order of the tree's top nodes.
+    pub(in crate::list) fn set_timeline_folders(&mut self, key: (u64, u64), tree: Arc<Tree>, names: Vec<OsString>) {
+        if Some(key) != self.timeline.scan.key || key.0 != self.load_generation {
             return;
         }
         self.timeline.scan.job = None;
