@@ -31,7 +31,7 @@ impl FileList {
     /// Extract here / to can run: archives are selected, on this computer and not inside another archive (an
     /// archive in an archive is not unpacked from there; it ended in an error card).
     pub fn can_extract(&self) -> bool {
-        self.selected_archives() > 0 && !self.is_remote() && !crate::archive::in_archive(self.core.folder())
+        self.selected_archives() > 0 && !self.is_remote() && !self.core.place().kind().in_archive()
     }
 
     /// Items inside a ZIP file (and virtual folders) cannot be changed.
@@ -183,14 +183,14 @@ impl FileList {
     /// Creates "New folder" (or "New text document.txt" with `folder = false`) with the first free name on a
     /// worker; the new item is then selected and renamed.
     pub fn create_new(&mut self, folder: bool) {
-        let (dir, send) = (self.core.folder().to_path_buf(), self.sender());
+        let (dir, remote, send) = (self.core.folder().to_path_buf(), self.is_remote(), self.sender());
         let _ = std::thread::Builder::new().name("create".into()).spawn(move || {
             let name = filemar_core::i18n::t(if folder {
                 tr_mark!("common.new_folder")
             } else {
                 tr_mark!("list.new_text_document_txt")
             });
-            if filemar_core::remote::is_remote(&dir) {
+            if remote {
                 let created = filemar_core::remote::items::create(filemar_remote::hub(), &dir, name, folder, &[]);
                 return send(remote_created(&dir, name, created));
             }
@@ -203,10 +203,10 @@ impl FileList {
     /// Writes `bytes` as a new file named like `name` (first free variant) on a worker; it is then selected and
     /// renamed like a new text document (pasted images and text).
     pub fn create_file_with(&mut self, name: &'static str, bytes: Vec<u8>) {
-        let (dir, send) = (self.core.folder().to_path_buf(), self.sender());
+        let (dir, remote, send) = (self.core.folder().to_path_buf(), self.is_remote(), self.sender());
         let _ = std::thread::Builder::new().name("create".into()).spawn(move || {
             use std::io::Write as _;
-            if filemar_core::remote::is_remote(&dir) {
+            if remote {
                 let created = filemar_core::remote::items::create(filemar_remote::hub(), &dir, name, false, &bytes);
                 return send(remote_created(&dir, name, created));
             }
@@ -225,10 +225,10 @@ impl FileList {
 
     /// Shows the parent folder with the folder we came from selected.
     pub fn go_up(&mut self, cx: &mut Context<Self>) {
-        let Some(parent) = filemar_core::virtual_folder::parent(self.core.folder(), true) else { return };
+        let Some(parent) = self.core.place().parent(true) else { return };
         // In "This PC" a drive's item is named by its whole root path.
         let child = match self.core.folder().file_name() {
-            Some(name) if !filemar_core::virtual_folder::is_this_pc(&parent) => name.to_string_lossy().into_owned(),
+            Some(name) if !crate::archive::kind_of(&parent).is_this_pc() => name.to_string_lossy().into_owned(),
             _ => self.core.folder().to_string_lossy().into_owned(),
         };
         self.navigate(parent, cx);

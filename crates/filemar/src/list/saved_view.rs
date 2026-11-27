@@ -7,9 +7,9 @@
 use super::{FileList, ListEvent, Scope};
 use crate::shared::Shared;
 use filemar_core::i18n::t;
+use filemar_core::place::Place;
 use filemar_core::saved_search::{self, SavedSearch};
 use filemar_core::tr_mark;
-use filemar_core::virtual_folder;
 use gpui::Context;
 use std::path::Path;
 
@@ -36,7 +36,7 @@ impl FileList {
 
     /// Searches the saved search the list's path names (again); a saved search that is gone leaves a note.
     pub(super) fn open_saved_search(&mut self, cx: &mut Context<Self>) {
-        let Some(name) = virtual_folder::search_name(self.core.folder()) else { return };
+        let Some(name) = self.core.place().search_name() else { return };
         let found = saved_search::by_name(&Shared::get(cx).settings.saved_searches, name).cloned();
         self.only_filter_find();
         match found {
@@ -85,7 +85,7 @@ impl FileList {
         let (renamed, changed) = (now.name != shown.name, !now.same_criteria(shown));
         let now = now.clone();
         if renamed {
-            self.core.set_folder(virtual_folder::search_path(&now.name));
+            self.core.set_folder(Place::saved_search(&now.name).into_path());
             cx.emit(ListEvent::Shown(self.core.folder().to_path_buf()));
         }
         if changed {

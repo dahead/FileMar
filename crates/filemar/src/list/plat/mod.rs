@@ -389,7 +389,7 @@ impl Plat {
 
     /// The name a folder path shows (a drive's label in "This PC").
     fn folder_name(&self, path: &Path) -> String {
-        if filemar_core::virtual_folder::is_this_pc(path) {
+        if crate::archive::kind_of(path).is_this_pc() {
             return filemar_core::i18n::t("common.this_pc").to_owned();
         }
         path.file_name().map_or_else(|| path.to_string_lossy().into_owned(), |n| n.to_string_lossy().into_owned())

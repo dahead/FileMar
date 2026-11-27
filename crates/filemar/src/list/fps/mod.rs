@@ -230,7 +230,7 @@ impl Fps {
             counts[zone as usize] += 1;
         }
         let top = FileClass::ALL.into_iter().max_by_key(|&c| counts[art::class_index(c)]);
-        let this_pc = filemar_core::virtual_folder::is_this_pc(vcx.core.folder());
+        let this_pc = vcx.core.place().kind().is_this_pc();
         self.theme = if this_pc { art::TECH } else { art::theme_of(top.filter(|_| !files.is_empty())) };
     }
 
@@ -278,7 +278,7 @@ impl Fps {
             Opening::Exit => DoorKind::Exit,
             Opening::Back => DoorKind::Back,
             Opening::Wing(_) => DoorKind::Wing,
-            Opening::Folder(_) if filemar_core::virtual_folder::is_this_pc(vcx.core.folder()) => DoorKind::Elevator,
+            Opening::Folder(_) if vcx.core.place().kind().is_this_pc() => DoorKind::Elevator,
             Opening::Folder(i) => {
                 let it = vcx.core.listing.item(i);
                 if it.is_link() {

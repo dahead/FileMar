@@ -143,13 +143,7 @@ impl FileList {
     /// The shown folder when its files can be read directly (not in an archive, a virtual folder or search
     /// results): what the folder watcher and the byte comparison work on.
     pub fn plain_folder(&self) -> Option<&std::path::Path> {
-        let f = self.core.folder();
-        let plain = !f.as_os_str().is_empty()
-            && !crate::archive::in_archive(f)
-            && !filemar_core::virtual_folder::is_virtual(f)
-            && !filemar_core::remote::is_remote(f)
-            && self.search.is_none();
-        plain.then_some(f)
+        self.core.place().local_folder().filter(|_| self.search.is_none())
     }
 
     /// The marks, while their item indices still mean the shown items (a change in place keeps them until new

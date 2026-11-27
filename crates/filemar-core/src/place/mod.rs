@@ -134,12 +134,22 @@ impl Place {
     /// list; from a drive root or the file system root "This PC" (with `drives_in_this_pc`); none from a virtual
     /// folder.
     pub fn parent(&self, drives_in_this_pc: bool) -> Option<PathBuf> {
-        match &self.kind {
-            PlaceKind::Remote(at) => at.parent().map(|p| p.to_path()),
-            PlaceKind::BadRemote => None,
-            kind if kind.is_virtual() => None,
-            _ => virtual_folder::local_parent(&self.path, drives_in_this_pc),
-        }
+        parent(&self.path, &self.kind, drives_in_this_pc)
+    }
+
+    /// [`Self::parent`] of any path, without keeping it.
+    pub fn parent_of(path: &Path, drives_in_this_pc: bool) -> Option<PathBuf> {
+        // Archives do not matter here: Up from inside one is the parent folder, as from a folder.
+        parent(path, &PlaceKind::of(path, &NoRealFolders), drives_in_this_pc)
+    }
+}
+
+fn parent(path: &Path, kind: &PlaceKind, drives_in_this_pc: bool) -> Option<PathBuf> {
+    match kind {
+        PlaceKind::Remote(at) => at.parent().map(|p| p.to_path()),
+        PlaceKind::BadRemote => None,
+        kind if kind.is_virtual() => None,
+        _ => virtual_folder::local_parent(path, drives_in_this_pc),
     }
 }
 

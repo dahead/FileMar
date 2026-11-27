@@ -50,10 +50,9 @@ pub fn start(windows: &[WindowSession], platform: &'static dyn filemar_platform:
 }
 
 fn worth_reading(folder: &Path) -> bool {
-    folder.is_absolute()
-        && !filemar_core::virtual_folder::is_virtual(folder)
-        && !filemar_core::remote::is_remote(folder)
-        && !crate::archive::looks_archived(folder)
+    // Not even a real folder named like an archive (`backup.zip/`): every such name counts as an archive here.
+    let kind = filemar_core::place::PlaceKind::of(folder, &filemar_core::place::NoRealFolders);
+    folder.is_absolute() && kind == filemar_core::place::PlaceKind::Local
 }
 
 /// The running read of `folder`, now waking the list through `wake`; `None` if it was not read ahead.

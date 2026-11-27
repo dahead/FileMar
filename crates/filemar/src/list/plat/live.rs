@@ -185,8 +185,7 @@ impl Plat {
         job.restart();
         job.set_source(Some(generation));
         self.scan = Scan { job, ..Default::default() };
-        if vcx.in_search() || !vcx.core.has_local_items() || filemar_core::virtual_folder::is_virtual(vcx.core.folder())
-        {
+        if vcx.in_search() || !vcx.core.has_local_items() {
             return;
         }
         let (mut tops, mut links) = (Vec::new(), Vec::new());

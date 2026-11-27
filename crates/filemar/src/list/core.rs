@@ -14,9 +14,8 @@ use crate::theme::metrics as m;
 use filemar_core::listing::changes::NameIndex;
 use filemar_core::listing::sort::SortOrder;
 use filemar_core::listing::{ItemIx, Listing};
-use filemar_core::place::Place;
+use filemar_core::place::{Place, PlaceKind};
 use filemar_core::settings::ViewMode;
-use filemar_core::virtual_folder;
 use filemar_platform::ParentWindow;
 use filemar_platform::Platform;
 use gpui::FocusHandle;
@@ -189,49 +188,49 @@ impl ListCore {
 
     /// Items inside a ZIP file (and virtual folders) cannot be changed.
     pub(super) fn is_read_only(&self) -> bool {
-        crate::archive::in_archive(self.folder()) || filemar_core::virtual_folder::is_virtual(self.folder())
+        !self.folder.kind().takes_items()
     }
 
     /// The folder is on a server: writable, but its items are not on this computer (no tags, media facts, folder
     /// sizes, links or thumbnails; opened through a temporary copy).
     pub(super) fn is_remote(&self) -> bool {
-        filemar_core::remote::is_remote(self.folder())
+        self.folder.kind().is_remote()
     }
 
     /// The items are files on this computer that can be read and changed in place.
     pub(super) fn has_local_items(&self) -> bool {
-        !self.is_read_only() && !self.is_remote()
+        self.folder.kind().items_local()
     }
 
     /// The list shows the trash.
     pub(super) fn in_trash(&self) -> bool {
-        virtual_folder::is_trash(self.folder())
+        self.folder.kind().is_trash()
     }
 
     /// The list shows the items carrying a tag.
     pub(super) fn in_tag_view(&self) -> bool {
-        virtual_folder::tag_name(self.folder()).is_some()
+        *self.folder.kind() == PlaceKind::Tag
     }
 
     /// The list shows the result of a comparison.
     pub(super) fn in_compare_view(&self) -> bool {
-        virtual_folder::compare_job(self.folder()).is_some()
+        self.folder.kind().compare_job().is_some()
     }
 
     /// The list shows a saved search's view.
     pub(super) fn in_saved_search(&self) -> bool {
-        virtual_folder::search_name(self.folder()).is_some()
+        *self.folder.kind() == PlaceKind::Search
     }
 
     /// The items can be renamed, deleted and cut: a writable folder, or a saved search's results (real files).
     pub(super) fn items_editable(&self) -> bool {
-        !self.is_read_only() || self.in_saved_search()
+        self.folder.kind().items_renamable()
     }
 
     /// The selected items can be deleted, cut and moved: they lie in a writable folder, or in a compare view (whose
     /// items are files with real paths).
     pub(super) fn items_removable(&self) -> bool {
-        self.items_editable() || self.in_compare_view()
+        self.folder.kind().items_removable()
     }
 
     /// Whether items are selected: the list's own, or (the library) below the shown folder.

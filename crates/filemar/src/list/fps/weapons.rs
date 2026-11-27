@@ -86,7 +86,7 @@ impl Fps {
     /// The beam gun: into the aimed folder or wing, in front of the aimed file, or (`second`) out to the parent.
     fn beam(&mut self, vcx: &mut ViewMut<'_>, second: bool, cx: &mut Context<FileList>) {
         if second {
-            if filemar_core::virtual_folder::parent(vcx.core.folder(), true).is_none() {
+            if vcx.core.place().parent(true).is_none() {
                 self.toast(t("fps.top_level").to_owned(), cx);
                 return cx.notify();
             }

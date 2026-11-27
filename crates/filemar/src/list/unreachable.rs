@@ -25,7 +25,7 @@ impl Unreachable {
 impl FileList {
     /// Follows the network monitor's last check (only in This PC; work only when the check or the items changed).
     pub(super) fn sync_unreachable(&mut self, cx: &Context<Self>) {
-        if !filemar_core::virtual_folder::is_this_pc(self.core.folder()) {
+        if !self.core.place().kind().is_this_pc() {
             self.unreachable.items.clear();
             return;
         }

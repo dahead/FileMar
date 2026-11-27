@@ -62,7 +62,7 @@ impl Plat {
             return cx.notify();
         }
         let house = self.house_item(&vcx.read());
-        if vcx.core.is_read_only() || filemar_core::virtual_folder::is_virtual(vcx.core.folder()) {
+        if !vcx.core.place().kind().takes_items() {
             self.toast(t("plat.cannot_drop_here").to_owned(), cx);
             return cx.notify();
         }

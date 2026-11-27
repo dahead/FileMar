@@ -70,6 +70,12 @@ pub fn place(path: PathBuf) -> filemar_core::place::Place {
     filemar_core::place::Place::parse(path, &LearnedFolders)
 }
 
+/// The kind of place `path` names (an item's or a row's path, not kept), archives told from real folders by what the
+/// folder readers learned. No I/O.
+pub fn kind_of(path: &Path) -> filemar_core::place::PlaceKind {
+    filemar_core::place::PlaceKind::of(path, &LearnedFolders)
+}
+
 /// Checks the components of `path` with an archive ending on disk: real folders are remembered, an archive file ends
 /// the check (and is forgotten as a folder). Blocking; the folder loader calls it on its worker.
 pub fn learn(path: &Path) {

@@ -71,7 +71,7 @@ impl Plat {
 
     /// The parent folder's name, for the way up.
     pub(super) fn parent_name(&self, vcx: &ViewRead<'_>) -> String {
-        let parent = filemar_core::virtual_folder::parent(vcx.core.folder(), true);
+        let parent = vcx.core.place().parent(true);
         parent.as_deref().map(|p| self.folder_name(p)).unwrap_or_default()
     }
 

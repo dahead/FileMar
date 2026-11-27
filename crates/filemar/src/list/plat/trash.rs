@@ -65,8 +65,11 @@ impl Plat {
             self.toast(t("plat.nothing_to_throw_away").to_owned(), cx);
             return cx.notify();
         }
-        let virtual_path = |p: &PathBuf| filemar_core::virtual_folder::is_virtual(p);
-        if from_archive || paths.iter().any(|p| filemar_core::remote::is_remote(p) || virtual_path(p)) {
+        let elsewhere = |p: &PathBuf| {
+            let kind = crate::archive::kind_of(p);
+            kind.is_remote() || kind.is_virtual()
+        };
+        if from_archive || paths.iter().any(elsewhere) {
             self.toast(t("plat.no_trash_here").to_owned(), cx);
             return cx.notify();
         }

@@ -90,6 +90,6 @@ impl crate::drop::DragSource for FileList {
             return (self.picked_items(), false);
         }
         // Read-only views of real files (tags, compare results) drag the files themselves.
-        (self.selected_items(), crate::archive::in_archive(self.core.folder()))
+        (self.selected_items(), self.core.place().kind().in_archive())
     }
 }

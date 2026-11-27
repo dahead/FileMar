@@ -192,7 +192,7 @@ impl Plat {
 
     /// Up to the parent folder.
     pub(super) fn parent(&mut self, vcx: &mut ViewMut<'_>, cx: &mut Context<FileList>) {
-        if filemar_core::virtual_folder::parent(vcx.core.folder(), true).is_none() {
+        if vcx.core.place().parent(true).is_none() {
             self.toast(t("plat.top_level").to_owned(), cx);
             return cx.notify();
         }

@@ -117,23 +117,21 @@ impl FileList {
             self.update_colors(cx);
             self.core.load_generation += 1;
             self.refresh(cx);
-        } else if filemar_core::virtual_folder::search_name(&folder).is_some() {
-            // A saved search's view is searched again whenever it is shown.
-            self.core.set_folder(folder);
-            self.load_look(cx);
-            self.disk = None;
-            self.core.scroll.reset_to = Some(V2::ZERO);
-            self.open_saved_search(cx);
         } else {
             self.core.set_folder(folder);
             self.load_look(cx);
             self.disk = None;
             self.core.scroll.reset_to = Some(V2::ZERO);
-            if self.start_loading(false) {
-                // Read ahead at start: what has arrived goes into the first frame.
-                self.receive(cx);
+            if *self.core.place().kind() == filemar_core::place::PlaceKind::Search {
+                // A saved search's view is searched again whenever it is shown.
+                self.open_saved_search(cx);
+            } else {
+                if self.start_loading(false) {
+                    // Read ahead at start: what has arrived goes into the first frame.
+                    self.receive(cx);
+                }
+                self.fetch_disk_space();
             }
-            self.fetch_disk_space();
         }
         self.watch_folder(cx);
         cx.emit(ListEvent::Shown(self.core.folder().to_path_buf()));

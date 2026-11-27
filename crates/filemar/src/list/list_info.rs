@@ -144,7 +144,7 @@ impl<'a> ListInfo<'a> {
         'a: 'b,
     {
         let name = core.listing.name(item);
-        if self.labels.is_empty() || !filemar_core::virtual_folder::is_this_pc(core.folder()) {
+        if self.labels.is_empty() || !core.place().kind().is_this_pc() {
             return name;
         }
         self.labels.iter().find(|(n, _)| n == name).map_or(name, |(_, label)| label)

@@ -94,7 +94,7 @@ impl Fps {
 
     /// Walks out through the exit to the parent folder.
     pub(super) fn parent(&mut self, vcx: &mut ViewMut<'_>, cx: &mut Context<FileList>) {
-        if filemar_core::virtual_folder::parent(vcx.core.folder(), true).is_none() {
+        if vcx.core.place().parent(true).is_none() {
             self.toast(t("fps.top_level").to_owned(), cx);
             return cx.notify();
         }
@@ -192,7 +192,7 @@ impl Fps {
         if self.inventory.is_empty() {
             return;
         }
-        if vcx.core.is_read_only() || filemar_core::virtual_folder::is_virtual(vcx.core.folder()) {
+        if !vcx.core.place().kind().takes_items() {
             self.toast(t("fps.cannot_drop_here").to_owned(), cx);
             return cx.notify();
         }
