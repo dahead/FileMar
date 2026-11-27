@@ -4,6 +4,7 @@
 
 use super::FileList;
 use super::canvas::Frame;
+use super::content::IndexStamp;
 use super::geom::{Rect, v2};
 use super::layout::GROUP_HEAD;
 use super::text::{Align, Painter, Size};
@@ -41,7 +42,7 @@ impl FileList {
             let (by, folders) = (self.group_by, self.folders);
             // Groups by type of another folder do not fit: each extension stays a group until the next paint.
             let types: &[u32] =
-                if self.type_groups.stamp.0 == self.core.load_generation { &self.type_groups.ranks } else { &[] };
+                if self.type_groups.stamp.0 == self.core.index_stamp() { &self.type_groups.ranks } else { &[] };
             let mut view = std::mem::take(self.core.view_mut());
             self.groups = group::group_tagged(&self.core.listing, &mut view, by, folders, today, &masks, types);
             *self.core.view_mut() = view;
@@ -55,7 +56,7 @@ impl FileList {
         self.grouped
             && self.group_by == GroupBy::Type
             && self.type_groups.stamp
-                != (self.core.load_generation, self.core.listing.extensions().len(), icons.names_received())
+                != (self.core.index_stamp(), self.core.listing.extensions().len(), icons.names_received())
     }
 
     /// Groups the extensions by their type name (the details view's Type column: the system's name, else
@@ -83,9 +84,10 @@ impl FileList {
             }
             ranks[*id as usize] = rank;
         }
-        // The view of a newly shown folder was grouped without them (see `apply_groups`).
-        let new_folder = self.type_groups.stamp.0 != self.core.load_generation;
-        self.type_groups.stamp = (self.core.load_generation, exts.len(), icons.names_received());
+        // The view of a newly shown or read folder was grouped without them (see `apply_groups`): its extension ids
+        // are numbered in reading order.
+        let new_folder = self.type_groups.stamp.0 != self.core.index_stamp();
+        self.type_groups.stamp = (self.core.index_stamp(), exts.len(), icons.names_received());
         if new_folder || ranks != self.type_groups.ranks {
             self.type_groups.ranks = ranks;
             self.rebuild_view();
@@ -141,6 +143,7 @@ impl FileList {
 #[derive(Default)]
 pub(super) struct TypeGroups {
     ranks: Vec<u32>,
-    /// Load generation, number of extensions and `Icons::names_received` the ranks were made from.
-    stamp: (u64, usize, u64),
+    /// What an item index means (extension ids are numbered in reading order), the number of extensions and
+    /// `Icons::names_received` the ranks were made from.
+    stamp: (IndexStamp, usize, u64),
 }
