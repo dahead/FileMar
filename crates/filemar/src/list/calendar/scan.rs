@@ -214,5 +214,8 @@ impl FileList {
         (cal.range_table, cal.hovered, cal.tip) = (None, None, None);
         cal.tables += 1;
         cal.table = Some(table);
+        // The day list's rows are indices into the shown table: find them in the new one now, not at the next
+        // paint, so a click or key in between does not read the new table with the old indices.
+        self.calendar_sync_files();
     }
 }
