@@ -48,8 +48,11 @@ impl MimeDb {
         })
     }
 
-    /// `weight:type:glob[:flags]` lines (flag `cs`: the pattern is case-sensitive).
+    /// `weight:type:glob[:flags]` lines (flag `cs`: the pattern is case-sensitive) of one `globs2` file. Within the
+    /// file the first of two lines with the same weight wins (shared-mime-info: `application/json` before
+    /// `application/schema+json` for `*.json`); a later file, from a more important folder, overwrites on equal weight.
     pub fn add_globs(&mut self, text: &str) {
+        let mut file = [HashMap::new(), HashMap::new(), HashMap::new()];
         for line in text.lines().filter(|l| !l.starts_with('#')) {
             let mut parts = line.split(':');
             let (Some(weight), Some(mime), Some(glob)) = (parts.next(), parts.next(), parts.next()) else { continue };
@@ -57,18 +60,28 @@ impl MimeDb {
             let weight = weight.parse().unwrap_or(50);
             let wild = |s: &str| s.contains(['*', '?', '[']);
             let (map, key) = match glob.strip_prefix("*.") {
-                Some(ext) if !wild(ext) => (&mut self.by_ext, ext.to_lowercase()),
+                Some(ext) if !wild(ext) => (0, ext.to_lowercase()),
                 _ if wild(glob) => {
                     let pattern = if case_sensitive { glob.to_owned() } else { glob.to_lowercase() };
                     self.patterns.push((weight, mime.to_owned(), pattern, case_sensitive));
                     continue;
                 }
-                _ if case_sensitive => (&mut self.exact_names, glob.to_owned()),
-                _ => (&mut self.names, glob.to_lowercase()),
+                _ if case_sensitive => (1, glob.to_owned()),
+                _ => (2, glob.to_lowercase()),
             };
-            let entry = map.entry(key).or_insert((0, String::new()));
-            if weight >= entry.0 {
+            let entry = file[map].entry(key).or_insert((0, String::new()));
+            if weight > entry.0 || entry.1.is_empty() {
                 *entry = (weight, mime.to_owned());
+            }
+        }
+        let [by_ext, exact_names, names] = file;
+        for (map, file) in [(&mut self.by_ext, by_ext), (&mut self.exact_names, exact_names), (&mut self.names, names)]
+        {
+            for (key, (weight, mime)) in file {
+                let entry = map.entry(key).or_insert((0, String::new()));
+                if weight >= entry.0 {
+                    *entry = (weight, mime);
+                }
             }
         }
     }
