@@ -9,8 +9,7 @@ use filemar_core::i18n::t;
 use filemar_core::listing::sort::{self, FolderPlacement, SortOrder};
 use filemar_core::listing::{ATTR_DIRECTORY, Listing};
 use filemar_core::listing::{ItemIx, ItemVec};
-use filemar_core::place::{Place, PlaceKind};
-use std::path::PathBuf;
+use filemar_core::place::{LocalPath, Place, PlaceKind};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
@@ -38,7 +37,7 @@ pub enum Msg {
     /// The items of the trash, by item index (sent before their listing).
     Trash(ItemVec<filemar_platform::TrashEntry>),
     /// The real paths of a tag view's or compare view's items, by item index (sent before their listing).
-    Tagged(ItemVec<PathBuf>),
+    Tagged(ItemVec<LocalPath>),
     /// The result a compare view shows and the result as it stands now, whose files are the items (sent before
     /// its listing).
     Compared(crate::compared::SharedResult, Arc<crate::compared::Shown>),
@@ -52,7 +51,7 @@ pub struct Loader {
     rx: Receiver<Msg>,
     cancel: Arc<AtomicBool>,
     /// A re-read's [`Msg::Tagged`] paths, held until its listing replaces the items on screen.
-    held_paths: Option<ItemVec<PathBuf>>,
+    held_paths: Option<ItemVec<LocalPath>>,
     /// A re-read's [`Msg::Trash`] entries, held like [`Self::held_paths`].
     held_trash: Option<ItemVec<filemar_platform::TrashEntry>>,
     /// A re-read's [`Msg::Compared`] result, held like [`Self::held_paths`]: its indices are the new listing's.
@@ -163,11 +162,11 @@ impl Loader {
     }
 
     /// Holds a re-read's paths until its listing arrives ([`Self::take_paths`]).
-    pub fn hold_paths(&mut self, paths: ItemVec<PathBuf>) {
+    pub fn hold_paths(&mut self, paths: ItemVec<LocalPath>) {
         self.held_paths = Some(paths);
     }
 
-    pub fn take_paths(&mut self) -> Option<ItemVec<PathBuf>> {
+    pub fn take_paths(&mut self) -> Option<ItemVec<LocalPath>> {
         self.held_paths.take()
     }
 
@@ -294,7 +293,8 @@ fn read_tagged(tag: &str, sorted: Option<Sorting>, tx: &std::sync::mpsc::Sender<
         }
         let Some(name) = path.file_name() else { continue };
         listing.push_os(name, filemar_core::dir_reader::meta_from_std(&meta));
-        paths.push(path);
+        // The tag index names files on this computer (the tags are stored with them).
+        paths.push(LocalPath::from_system(path));
     }
     let _ = tx.send(Msg::Tagged(paths));
     match sorted {
@@ -345,7 +345,8 @@ fn read_compared(id: u64, sorted: Option<Sorting>, tx: &std::sync::mpsc::Sender<
             metas[i as usize].unwrap_or(filemar_core::listing::ItemMeta { size: file.size, ..Default::default() });
         let name = file.path.file_name().unwrap_or(file.path.as_os_str());
         listing.push_os(name, meta);
-        paths.push(file.path.clone());
+        // A compare job compares files on this computer.
+        paths.push(LocalPath::from_system(file.path.clone()));
     }
     let _ = tx.send(Msg::Tagged(paths));
     // One item per file of `now`, in its order: file `k` is item `k`.

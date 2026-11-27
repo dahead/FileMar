@@ -4,6 +4,7 @@
 
 use filemar_core::archive::{self, ArchiveFormat, split_archive_path};
 use filemar_core::control::Control;
+use filemar_core::place::LocalPath;
 use std::collections::{BTreeMap, HashSet};
 use std::ffi::OsStr;
 use std::io;
@@ -57,6 +58,17 @@ pub fn place(path: PathBuf) -> filemar_core::place::Place {
     filemar_core::place::Place::parse(path, &LearnedFolders)
 }
 
+/// `path` as a path on this computer the system can open: a local folder or an item in one (also an archive file
+/// itself); `None` for a virtual place, a server path or a path inside an archive. No I/O.
+pub fn local_path(path: &Path) -> Option<LocalPath> {
+    LocalPath::of(path, &LearnedFolders)
+}
+
+/// [`local_path`], or an error for a path the system cannot open.
+pub fn require_local(path: &Path) -> io::Result<LocalPath> {
+    local_path(path).ok_or_else(|| io::ErrorKind::InvalidInput.into())
+}
+
 /// The kind of place `path` names (an item's or a row's path, not kept), archives told from real folders by what the
 /// folder readers learned. No I/O.
 pub fn kind_of(path: &Path) -> filemar_core::place::PlaceKind {
@@ -91,13 +103,17 @@ pub fn note_folder(folder: &Path, name: &OsStr) {
 
 /// Extracts `paths` that lie inside archives into a new temporary folder and returns the real paths (others are
 /// returned unchanged); files on a server are downloaded there. Blocking; call it from a worker.
-pub fn materialize(paths: &[PathBuf]) -> io::Result<Vec<PathBuf>> {
+pub fn materialize(paths: &[PathBuf]) -> io::Result<Vec<LocalPath>> {
     materialize_with(paths, &Control::new(), &mut |_| {})
 }
 
 /// [`materialize`], stopped by `control`; `made` hears of the temporary folder as soon as it exists (whoever
 /// started it removes it when the copies are not needed after all).
-pub fn materialize_with(paths: &[PathBuf], control: &Control, made: &mut dyn FnMut(&Path)) -> io::Result<Vec<PathBuf>> {
+pub fn materialize_with(
+    paths: &[PathBuf],
+    control: &Control,
+    made: &mut dyn FnMut(&Path),
+) -> io::Result<Vec<LocalPath>> {
     if paths.iter().any(|p| filemar_core::remote::is_remote(p)) {
         // Files on a server (one folder's selection): fresh local copies.
         return crate::remote_files::open_copies(paths);
@@ -108,7 +124,7 @@ pub fn materialize_with(paths: &[PathBuf], control: &Control, made: &mut dyn FnM
         let path = &resolve_nested(path)?;
         match split_archive_path(path) {
             Some((archive, inner)) if !inner.is_empty() => by_archive.entry(archive).or_default().push(inner),
-            _ => out.push(path.clone()),
+            _ => out.push(require_local(path)?),
         }
     }
     if by_archive.is_empty() {
@@ -123,7 +139,8 @@ pub fn materialize_with(paths: &[PathBuf], control: &Control, made: &mut dyn FnM
         if let Some((name, e)) = result.errors.first() {
             return Err(io::Error::other(format!("{name}: {e}")));
         }
-        out.extend(result.created);
+        // Extracted into filemar's own temporary folder.
+        out.extend(result.created.into_iter().map(LocalPath::from_system));
     }
     Ok(out)
 }

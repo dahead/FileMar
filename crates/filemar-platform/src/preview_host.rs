@@ -3,7 +3,7 @@
 //! reserves the area (quick look), tells the host where it is each frame and draws a spinner or a message below it
 //! while the host loads or after it failed.
 
-use std::path::Path;
+use filemar_core::place::LocalPath;
 
 /// An area of the window's client area in physical pixels.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -31,7 +31,7 @@ pub enum HostState {
 /// The native preview of one window. Dropping it removes the preview.
 pub trait PreviewHost {
     /// Shows `path` in `rect` (loading it when it is another file than the last one) and keeps it there.
-    fn show(&mut self, path: &Path, rect: PixelRect);
+    fn show(&mut self, path: &LocalPath, rect: PixelRect);
     /// Removes the preview (unloads the handler).
     fn hide(&mut self);
     fn state(&self) -> HostState;

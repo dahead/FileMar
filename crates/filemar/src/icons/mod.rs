@@ -19,7 +19,7 @@ use filemar_core::folder_colors::Rgb;
 use filemar_platform::{PlaceIcon, Platform};
 use futures::StreamExt as _;
 use gpui::{App, Global, RenderImage, WeakEntity, Window, WindowId};
-pub use item_at::ItemAt;
+pub use item_at::{ItemAt, LocalItem};
 use std::collections::HashMap;
 use std::collections::hash_map::Entry;
 use std::hash::{DefaultHasher, Hash, Hasher};
@@ -292,9 +292,9 @@ impl Icons {
         self.lookup(key, 0, || Job::Type { ext: ext.to_owned(), dir, px })
     }
 
-    pub fn item_icon(&mut self, at: ItemAt, px: u32, generation: u64) -> Option<Icon> {
-        let key = hash_key(KIND_ITEM, |h| (at, px).hash(h));
-        self.lookup(key, generation, || Job::Item { path: at.path(), px })
+    pub fn item_icon(&mut self, item: LocalItem, px: u32, generation: u64) -> Option<Icon> {
+        let key = hash_key(KIND_ITEM, |h| (item.at(), px).hash(h));
+        self.lookup(key, generation, || Job::Item { path: item.path(), px })
     }
 
     /// The icon of a custom command's program (valid everywhere, like type icons).
@@ -305,9 +305,9 @@ impl Icons {
 
     /// The thumbnail of a file as it is now: `stamp` is its modification time and size, so a file that was
     /// overwritten gets a new picture (the old one ages out of the cache).
-    pub fn thumbnail(&mut self, at: ItemAt, stamp: (i64, u64), px: u32, generation: u64) -> Option<Icon> {
-        let key = hash_key(KIND_THUMB, |h| (at, stamp, px).hash(h));
-        self.lookup(key, generation, || Job::Thumb { path: at.path(), px })
+    pub fn thumbnail(&mut self, item: LocalItem, stamp: (i64, u64), px: u32, generation: u64) -> Option<Icon> {
+        let key = hash_key(KIND_THUMB, |h| (item.at(), stamp, px).hash(h));
+        self.lookup(key, generation, || Job::Thumb { path: item.path(), px })
     }
 
     /// The folder icon painted in `color` (folder colors).

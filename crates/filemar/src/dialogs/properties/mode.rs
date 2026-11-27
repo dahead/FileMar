@@ -102,7 +102,7 @@ impl Properties {
         spawn_worker("chmod", move || {
             let result = match filemar_core::remote::RemotePath::parse(&path) {
                 Some(remote) => remote_fs(&remote).and_then(|fs| fs.set_mode(&remote.path, mode)),
-                None => platform.set_permissions(&path, mode),
+                None => crate::archive::require_local(&path).and_then(|local| platform.set_permissions(&local, mode)),
             };
             let result = result.map(|()| mode).map_err(|e| filemar_core::tf!("props.cannot_change_permissions", e));
             let _ = tx.unbounded_send(Msg::Page(generation, PageMsg::Mode(result)));

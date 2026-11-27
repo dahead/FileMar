@@ -4,9 +4,11 @@
 //! server's subfolder joined on Windows keeps its `\`), so [`Place::path`] gives back what was parsed.
 
 mod kind;
+mod local;
 mod text;
 
 pub use kind::PlaceKind;
+pub use local::LocalPath;
 
 use crate::remote::RemotePath;
 use std::path::{Path, PathBuf};
@@ -41,20 +43,50 @@ impl PlaceRules for Rules {
 /// constructors).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Place {
-    path: PathBuf,
+    path: Text,
     kind: PlaceKind,
+}
+
+/// A place's text: a local folder's kept as the [`LocalPath`] it is, so [`Place::local_folder`] lends it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Text {
+    Local(LocalPath),
+    Other(PathBuf),
+}
+
+impl Text {
+    fn new(path: PathBuf, kind: &PlaceKind) -> Text {
+        match kind {
+            PlaceKind::Local => Text::Local(LocalPath::parsed(path)),
+            _ => Text::Other(path),
+        }
+    }
+
+    fn path(&self) -> &Path {
+        match self {
+            Text::Local(path) => path,
+            Text::Other(path) => path,
+        }
+    }
+
+    fn into_path(self) -> PathBuf {
+        match self {
+            Text::Local(path) => path.into_path_buf(),
+            Text::Other(path) => path,
+        }
+    }
 }
 
 impl Default for Place {
     /// No place yet (an empty path, a list before its first folder).
     fn default() -> Self {
-        Place { path: PathBuf::new(), kind: PlaceKind::Local }
+        Place { path: Text::Local(LocalPath::default()), kind: PlaceKind::Local }
     }
 }
 
 impl AsRef<Path> for Place {
     fn as_ref(&self) -> &Path {
-        &self.path
+        self.path.path()
     }
 }
 
@@ -63,12 +95,12 @@ impl Place {
     pub fn parse(path: impl Into<PathBuf>, rules: &dyn PlaceRules) -> Place {
         let path = path.into();
         let kind = PlaceKind::of(&path, rules);
-        Place { path, kind }
+        Place { path: Text::new(path, &kind), kind }
     }
 
     /// The same text parsed again: an archive's kind may have changed since `rules` learned more folders.
     pub fn reparse(self, rules: &dyn PlaceRules) -> Place {
-        Place::parse(self.path, rules)
+        Place::parse(self.path.into_path(), rules)
     }
 
     pub fn this_pc() -> Place {
@@ -105,11 +137,11 @@ impl Place {
 
     /// The text, exactly as parsed.
     pub fn path(&self) -> &Path {
-        &self.path
+        self.path.path()
     }
 
     pub fn into_path(self) -> PathBuf {
-        self.path
+        self.path.into_path()
     }
 
     pub fn kind(&self) -> &PlaceKind {
@@ -117,35 +149,38 @@ impl Place {
     }
 
     /// The folder on this computer (not empty) that the system can open and watch.
-    pub fn local_folder(&self) -> Option<&Path> {
-        (self.kind == PlaceKind::Local && !self.path.as_os_str().is_empty()).then_some(self.path.as_path())
+    pub fn local_folder(&self) -> Option<&LocalPath> {
+        match &self.path {
+            Text::Local(path) if !path.as_os_str().is_empty() => Some(path),
+            _ => None,
+        }
     }
 
     /// The folder a shell can change into for this place: a local folder itself, for a folder inside an archive the
     /// folder the archive lies in; `None` for every other place.
-    pub fn shell_folder(&self) -> Option<&Path> {
-        match &self.kind {
-            PlaceKind::Local => Some(&self.path),
-            PlaceKind::Archive { archive } => archive.parent(),
+    pub fn shell_folder(&self) -> Option<LocalPath> {
+        match (&self.path, &self.kind) {
+            (Text::Local(path), _) => Some(path.clone()),
+            (_, PlaceKind::Archive { archive }) => archive.parent().map(|p| LocalPath::parsed(p.to_path_buf())),
             _ => None,
         }
     }
 
     /// The tag a tag view shows.
     pub fn tag_name(&self) -> Option<&str> {
-        (self.kind == PlaceKind::Tag).then(|| self.kind.name_in(&self.path)).flatten()
+        (self.kind == PlaceKind::Tag).then(|| self.kind.name_in(self.path())).flatten()
     }
 
     /// The saved search a search view shows.
     pub fn search_name(&self) -> Option<&str> {
-        (self.kind == PlaceKind::Search).then(|| self.kind.name_in(&self.path)).flatten()
+        (self.kind == PlaceKind::Search).then(|| self.kind.name_in(self.path())).flatten()
     }
 
     /// The folder "Up" leads to: the parent folder (on a server up to its root); from a share its server's share
     /// list; from a drive root or the file system root "This PC" (with `drives_in_this_pc`); none from a virtual
     /// folder.
     pub fn parent(&self, drives_in_this_pc: bool) -> Option<PathBuf> {
-        parent(&self.path, &self.kind, drives_in_this_pc)
+        parent(self.path(), &self.kind, drives_in_this_pc)
     }
 
     /// [`Self::parent`] of any path, without keeping it.
@@ -168,5 +203,5 @@ fn made(path: PathBuf, kind: PlaceKind) -> Place {
     // No constructor's text starts with `//`: the share list rule does not matter.
     let rules = Rules { slash_share_lists: false };
     debug_assert_eq!(PlaceKind::of(&path, &rules), kind, "{path:?} does not parse back to its kind");
-    Place { path, kind }
+    Place { path: Text::new(path, &kind), kind }
 }

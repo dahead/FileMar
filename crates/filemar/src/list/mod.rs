@@ -87,6 +87,7 @@ pub use show::StatusText;
 use crate::shared::Shared;
 use filemar_core::listing::sort::{FolderPlacement, SortOrder};
 use filemar_core::listing::{ItemIx, ItemVec};
+use filemar_core::place::LocalPath;
 use filemar_core::settings::ViewMode;
 use filemar_platform::{DiskSpace, Location, Platform};
 use futures::StreamExt as _;
@@ -115,7 +116,7 @@ pub struct FileList {
     /// In the trash: each item's id, original place and real path, by item index (from its last read).
     trash: ItemVec<filemar_platform::TrashEntry>,
     /// In a tag view or a compare view: each item's real path, by item index (from its last read).
-    tagged: ItemVec<PathBuf>,
+    tagged: ItemVec<LocalPath>,
     /// The result a compare view shows (`compare_view.rs`).
     compared: compare_view::Compared,
     /// "Group by" (the folder's look) and the groups of the view with their first rows.

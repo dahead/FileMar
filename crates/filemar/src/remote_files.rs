@@ -5,6 +5,7 @@
 
 use filemar_core::control::Control;
 use filemar_core::file_ops::{OpKind, OpRequest, Progress};
+use filemar_core::place::LocalPath;
 use filemar_core::remote::{RemoteHub as _, RemotePath};
 use std::hash::{Hash, Hasher};
 use std::io;
@@ -15,7 +16,7 @@ pub const PREVIEW_MAX: u64 = 32 * 1024 * 1024;
 
 /// The cached preview copy of the server file `path` (downloaded when missing or changed); `Ok(None)` when the
 /// file is larger than `max`. Blocking: workers only.
-pub fn preview_copy(path: &Path, max: u64) -> io::Result<Option<PathBuf>> {
+pub fn preview_copy(path: &Path, max: u64) -> io::Result<Option<LocalPath>> {
     let remote = RemotePath::parse(path).ok_or(io::ErrorKind::InvalidInput)?;
     let fs = filemar_remote::hub().connect(&remote.server)?;
     let meta = fs.stat(&remote.path)?.meta;
@@ -26,7 +27,8 @@ pub fn preview_copy(path: &Path, max: u64) -> io::Result<Option<PathBuf>> {
     path.hash(&mut h);
     (meta.size, meta.modified).hash(&mut h);
     let folder = filemar_platform::temp::dir()?.join("remote-preview").join(format!("{:016x}", h.finish()));
-    let copy = folder.join(remote.name());
+    // In filemar's own temporary folder.
+    let copy = LocalPath::from_system(folder.join(remote.name()));
     if copy.is_file() {
         return Ok(Some(copy));
     }
@@ -35,8 +37,9 @@ pub fn preview_copy(path: &Path, max: u64) -> io::Result<Option<PathBuf>> {
 }
 
 /// Fresh copies of the server files `paths` in a new temporary folder, in the order given. Blocking.
-pub fn open_copies(paths: &[PathBuf]) -> io::Result<Vec<PathBuf>> {
-    let folder = filemar_platform::temp::subfolder("remote")?;
+pub fn open_copies(paths: &[PathBuf]) -> io::Result<Vec<LocalPath>> {
+    // In filemar's own temporary folder.
+    let folder = LocalPath::from_system(filemar_platform::temp::subfolder("remote")?);
     download(paths, &folder)?;
     Ok(paths.iter().filter_map(|p| p.file_name()).map(|n| folder.join(n)).collect())
 }
@@ -112,14 +115,14 @@ fn stamp(path: &Path) -> Option<(u64, std::time::SystemTime)> {
 }
 
 /// The local path to open for `path`: a fresh copy of a server file, watched for saved changes (`notify`), or
-/// `path` itself. Blocking.
-pub fn open_path(path: &Path, notify: Option<&Notify>) -> io::Result<PathBuf> {
+/// `path` itself on this computer (an error for any other place). Blocking.
+pub fn open_path(path: &Path, notify: Option<&Notify>) -> io::Result<LocalPath> {
     if !filemar_core::remote::is_remote(path) {
-        return Ok(path.to_path_buf());
+        return crate::archive::require_local(path);
     }
     let copy = open_copies(&[path.to_path_buf()])?.pop().ok_or(io::ErrorKind::NotFound)?;
     if let Some(notify) = notify {
-        watch(copy.clone(), path.to_path_buf(), notify.clone());
+        watch(copy.to_path_buf(), path.to_path_buf(), notify.clone());
     }
     Ok(copy)
 }

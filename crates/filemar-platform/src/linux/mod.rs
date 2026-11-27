@@ -43,6 +43,7 @@ use filemar_core::file_ops::Trash;
 use filemar_core::machine::FontFace;
 use filemar_core::naming::NameRules;
 use filemar_core::paths::PathCase;
+use filemar_core::place::LocalPath;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
@@ -92,7 +93,7 @@ impl Platform for LinuxPlatform {
         info.parent().and_then(Path::parent).map_or_else(|| info.to_path_buf(), |t| t.join("files").join(name))
     }
 
-    fn trash_room(&self, path: &std::path::Path) -> Option<u64> {
+    fn trash_room(&self, path: &LocalPath) -> Option<u64> {
         trash_room::room(path)
     }
 
@@ -121,7 +122,7 @@ impl Platform for LinuxPlatform {
         icons::needs_item_icon(ext)
     }
 
-    fn item_icon(&self, path: &Path, size: u32) -> Option<Image> {
+    fn item_icon(&self, path: &LocalPath, size: u32) -> Option<Image> {
         icons::item_icon(path, size)
     }
 
@@ -137,12 +138,16 @@ impl Platform for LinuxPlatform {
         icons::type_name(ext, is_dir)
     }
 
-    fn thumbnail(&self, path: &Path, size: u32) -> Option<Image> {
+    fn thumbnail(&self, path: &LocalPath, size: u32) -> Option<Image> {
         thumbnails::thumbnail(path, size)
     }
 
-    fn open(&self, path: &Path, _parent: ParentWindow) -> io::Result<()> {
+    fn open(&self, path: &LocalPath, _parent: ParentWindow) -> io::Result<()> {
         shell::open(path)
+    }
+
+    fn open_url(&self, url: &str) -> io::Result<()> {
+        shell::open(Path::new(url))
     }
 
     fn apps_for(&self, path: &Path) -> Vec<AppInfo> {
@@ -153,14 +158,14 @@ impl Platform for LinuxPlatform {
         folder_programs::find()
     }
 
-    fn open_with(&self, path: &Path, app: Option<&AppInfo>, _parent: ParentWindow) -> io::Result<()> {
+    fn open_with(&self, path: &LocalPath, app: Option<&AppInfo>, _parent: ParentWindow) -> io::Result<()> {
         match app {
             Some(app) => shell::open_with(path, app),
             None => Err(unsupported(tr_mark!("platform.no_open_with_dialog"))),
         }
     }
 
-    fn run_as_admin(&self, _path: &Path, _parent: ParentWindow) -> io::Result<()> {
+    fn run_as_admin(&self, _path: &LocalPath, _parent: ParentWindow) -> io::Result<()> {
         Err(unsupported(tr_mark!("common.not_supported_system")))
     }
 
@@ -218,14 +223,14 @@ impl Platform for LinuxPlatform {
 
     fn disconnect_network(&self, path: &Path) -> io::Result<()> {
         // GVFS mounts (and most user mounts) unmount with gio; system mounts need umount (and rights).
-        let dir = Path::new("/");
+        let dir = &LocalPath::from_system("/");
         let arg = path.to_string_lossy();
         self.run_capture("gio", &["mount", "-u", &arg], dir)
             .or_else(|_| self.run_capture("umount", &[&arg], dir))
             .map(drop)
     }
 
-    fn run_capture(&self, program: &str, args: &[&str], dir: &Path) -> io::Result<Vec<u8>> {
+    fn run_capture(&self, program: &str, args: &[&str], dir: &LocalPath) -> io::Result<Vec<u8>> {
         let command = std::process::Command::new(program);
         crate::capture(command, args, dir)
     }
@@ -234,34 +239,34 @@ impl Platform for LinuxPlatform {
         crate::programs::find(name, "", &[])
     }
 
-    fn file_details(&self, path: &Path) -> crate::FileDetails {
+    fn file_details(&self, path: &LocalPath) -> crate::FileDetails {
         details::file_details(path)
     }
 
-    fn set_permissions(&self, path: &Path, mode: u32) -> io::Result<()> {
+    fn set_permissions(&self, path: &LocalPath, mode: u32) -> io::Result<()> {
         details::set_permissions(path, mode)
     }
 
-    fn launch(&self, program: &str, args: &[String], dir: &Path, elevated: bool) -> io::Result<()> {
+    fn launch(&self, program: &str, args: &[String], dir: &LocalPath, elevated: bool) -> io::Result<()> {
         if elevated {
             return Err(unsupported(tr_mark!("common.not_supported_system")));
         }
         shell::launch(program, args, dir)
     }
 
-    fn open_terminal(&self, dir: &Path) -> io::Result<()> {
+    fn open_terminal(&self, dir: &LocalPath) -> io::Result<()> {
         terminal::open(dir)
     }
 
-    fn create_link(&self, target: &Path, link: &Path) -> io::Result<()> {
+    fn create_link(&self, target: &Path, link: &LocalPath) -> io::Result<()> {
         std::os::unix::fs::symlink(target, link)
     }
 
-    fn create_symlink(&self, target: &Path, link: &Path) -> io::Result<()> {
+    fn create_symlink(&self, target: &Path, link: &LocalPath) -> io::Result<()> {
         std::os::unix::fs::symlink(target, link)
     }
 
-    fn run_as_user(&self, _exe: &Path) -> io::Result<()> {
+    fn run_as_user(&self, _exe: &LocalPath) -> io::Result<()> {
         Err(unsupported(tr_mark!("common.not_supported_system")))
     }
 
@@ -313,7 +318,7 @@ impl Platform for LinuxPlatform {
         locations::mounts()
     }
 
-    fn disk_space(&self, path: &Path) -> Option<DiskSpace> {
+    fn disk_space(&self, path: &LocalPath) -> Option<DiskSpace> {
         locations::disk_space(path)
     }
 
@@ -354,7 +359,7 @@ impl Platform for LinuxPlatform {
         Err(unsupported(tr_mark!("platform.no_file_manager_hand_off")))
     }
 
-    fn has_preview_handler(&self, _path: &Path) -> bool {
+    fn has_preview_handler(&self, _path: &LocalPath) -> bool {
         false
     }
 
@@ -381,7 +386,7 @@ impl Platform for LinuxPlatform {
     fn spawn_shell(
         &self,
         shell: &filemar_core::terminal::shell::ShellInfo,
-        dir: &Path,
+        dir: &LocalPath,
         size: crate::pty::PtySize,
     ) -> io::Result<crate::pty::SpawnedPty> {
         pty::spawn(shell, dir, size)

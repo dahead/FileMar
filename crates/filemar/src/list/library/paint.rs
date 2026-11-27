@@ -10,7 +10,7 @@ use super::super::text::{Align, Painter, Size, faded};
 use super::Library;
 use super::layout::shade_of;
 use super::{Hit, ShelfState, Spot};
-use crate::icons::{Icons, ItemAt};
+use crate::icons::{Icons, LocalItem};
 use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::shared::Shared;
 use crate::theme::library::{self as ts, LibraryColors};
@@ -18,6 +18,7 @@ use crate::theme::mix;
 use crate::widgets::controls::rgb;
 use filemar_core::i18n::t;
 use filemar_core::library::Volume;
+use filemar_core::place::LocalPath;
 use filemar_core::scape::class::FileClass;
 use gpui::{BorrowAppContext as _, Bounds, Context, Hitbox, Pixels, Rgba, Window};
 
@@ -29,7 +30,7 @@ struct Piece<'a> {
     color: Option<Rgba>,
     fade: f32,
     /// The thumbnail's folder, name and stamp (an e-book on this computer).
-    thumb: Option<(std::borrow::Cow<'a, std::path::Path>, &'a std::ffi::OsStr, (i64, u64))>,
+    thumb: Option<(std::borrow::Cow<'a, LocalPath>, &'a std::ffi::OsStr, (i64, u64))>,
 }
 
 impl Library {
@@ -221,7 +222,9 @@ impl Library {
             let volume = sh.volumes[k as usize];
             let color = it.is_dir().then(|| vcx.folder_color(item).map(rgb)).flatten();
             let thumb = (volume == Volume::Ebook && !vcx.in_search())
-                .then(|| (vcx.core.folder().into(), vcx.core.listing.os_name(i), (it.modified, it.size)));
+                .then(|| self.local_shelf(vcx, 0))
+                .flatten()
+                .map(|folder| (folder, vcx.core.listing.os_name(i), (it.modified, it.size)));
             let name = vcx.display_name(i);
             return Some(Piece { name, volume, color, fade: vcx.fade(item, it), thumb });
         }
@@ -233,9 +236,9 @@ impl Library {
         let color = read.colors.get(k as usize).copied().flatten().map(rgb);
         let fade = if it.is_hidden() { crate::theme::metrics::HIDDEN_OPACITY } else { 1.0 };
         let thumb = (volume == Volume::Ebook)
-            .then(|| self.shelf_path(vcx, s))
+            .then(|| self.local_shelf(vcx, s))
             .flatten()
-            .map(|folder| (folder.into(), listing.os_name(i), (it.modified, it.size)));
+            .map(|folder| (folder, listing.os_name(i), (it.modified, it.size)));
         Some(Piece { name: listing.name(i), volume, color, fade, thumb })
     }
 }
@@ -280,7 +283,7 @@ fn paint_volume(
             pt.rect(r, ts::RADIUS, fill);
             let px = (r.height() * scale).round() as u32;
             let cover = icons.zip(piece.thumb.as_ref()).and_then(|(icons, (folder, name, stamp))| {
-                icons.thumbnail(ItemAt::In(folder, name), *stamp, px, generation)
+                icons.thumbnail(LocalItem::In(folder, name), *stamp, px, generation)
             });
             match cover {
                 Some(icon) => {

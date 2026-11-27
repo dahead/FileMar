@@ -74,19 +74,18 @@ impl FileList {
     /// symbolic link "Link to name") on a worker; the watcher shows them.
     pub fn create_shortcuts(&mut self) {
         let targets = self.selected_paths();
-        if targets.is_empty() || !self.has_local_items() {
-            return;
-        }
-        let (platform, dir, send) = (self.core.platform, self.core.folder().to_path_buf(), self.sender());
+        let Some(dir) = self.core.place().local_folder().filter(|_| !targets.is_empty()).cloned() else { return };
+        let (platform, send) = (self.core.platform, self.sender());
         let lnk = platform.capabilities().shell_links;
         let _ = std::thread::Builder::new().name("create-link".into()).spawn(move || {
             for target in targets {
                 let name = target.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                let link: PathBuf = if lnk {
+                let free: PathBuf = if lnk {
                     unique_name(&dir, filemar_core::tf!("common.shortcut_lnk", name), false, "")
                 } else {
                     unique_name(&dir, filemar_core::tf!("common.link_to", name), target.is_dir(), "")
                 };
+                let link = dir.join(free.file_name().unwrap_or_default());
                 if let Err(e) = platform.create_link(&target, &link) {
                     return send(Async::Error(filemar_core::tf!("common.cannot_create_shortcut", name, e)));
                 }
@@ -112,7 +111,8 @@ impl FileList {
         };
         let (platform, send) = (self.core.platform, self.sender());
         let _ = std::thread::Builder::new().name("open-terminal".into()).spawn(move || {
-            if let Err(e) = platform.open_terminal(&dir) {
+            let opened = crate::archive::require_local(&dir).and_then(|dir| platform.open_terminal(&dir));
+            if let Err(e) = opened {
                 send(Async::Error(filemar_core::tf!("common.cannot_open_terminal", e)));
             }
         });

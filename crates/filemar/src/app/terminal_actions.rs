@@ -10,6 +10,7 @@ use crate::terminal::TermSession;
 use crate::terminal::area::{AreaAction, MenuKind};
 use crate::widgets::menu::MenuEntry;
 use filemar_core::i18n::t;
+use filemar_core::place::LocalPath;
 use gpui::{BorrowAppContext as _, Context, Entity, Pixels, Point, Window};
 
 /// The terminal's own copy and paste keys (fixed, not commands), shown in its context menu in the UI language.
@@ -32,7 +33,7 @@ impl Root {
     /// A new shell tab right of the active tab (in its group; behind its split view and the pinned tabs), showing
     /// `session`.
     fn insert_shell_tab(&mut self, session: Entity<TermSession>, window: &mut Window, cx: &mut Context<Self>) {
-        let dir = session.read(cx).folder();
+        let dir = session.read(cx).folder().into_path_buf();
         let group = self.tabs.active_tab().group.clone();
         let at = self.tabs.open(dir, Some(self.tabs.active + 1), group, false);
         let terms = &mut self.tabs.tabs[at].terms;
@@ -366,7 +367,8 @@ impl Root {
         let shared = Shared::get(cx);
         let Some(shells) = shared.shell_list() else { return };
         let Some(shell) = filemar_core::terminal::shell::find(&shells, &shared.settings.default_shell) else { return };
-        let (platform, exe) = (shared.platform, shell.program.clone());
+        // A shell program the system has installed.
+        let (platform, exe) = (shared.platform, LocalPath::from_system(shell.program.clone()));
         let _ = std::thread::Builder::new().name("run-as-user".into()).spawn(move || {
             if let Err(e) = platform.run_as_user(&exe) {
                 crate::notice::error(filemar_core::tf!("terminal.cannot_start_another_user", exe.display(), e));

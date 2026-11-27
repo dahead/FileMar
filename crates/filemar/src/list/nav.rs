@@ -14,6 +14,7 @@ use filemar_core::listing::Listing;
 use filemar_core::listing::changes::{self, Change, NameIndex};
 use filemar_core::listing::sort::{FolderPlacement, SortOrder};
 use filemar_core::listing::{ItemIx, ItemVec};
+use filemar_core::place::LocalPath;
 use filemar_platform::DiskSpace;
 use gpui::Context;
 use std::path::PathBuf;
@@ -34,7 +35,7 @@ pub(super) struct Snapshot {
     /// A compare view's result and checksums (the loader finds the same result again on the re-read).
     compared: super::compare_view::Compared,
     /// A tag or compare view's real paths by item index, kept with the listing they belong to.
-    tagged: ItemVec<PathBuf>,
+    tagged: ItemVec<LocalPath>,
     /// When it was stashed (the memory budget drops the oldest first, `budget.rs`).
     pub(super) stashed: std::time::Instant,
 }
@@ -335,8 +336,10 @@ impl FileList {
             return; // servers do not tell (SFTP's statvfs is an OpenSSH extension; not worth a round trip)
         }
         let (platform, folder, send) = (self.core.platform, self.core.folder().to_path_buf(), self.sender());
+        // Only a folder on this computer lies on a volume the system can measure.
+        let local = self.core.place().local_folder().cloned();
         let _ = std::thread::Builder::new().name("disk-space".into()).spawn(move || {
-            let space = platform.disk_space(&folder);
+            let space = local.and_then(|local| platform.disk_space(&local));
             send(Async::Disk(folder, space));
         });
     }

@@ -8,10 +8,11 @@ use super::FileList;
 use super::search_worker::{self, Job, Msg};
 use filemar_core::control::Control;
 use filemar_core::listing::{ItemIx, ItemVec};
+use filemar_core::place::Place;
 use filemar_core::saved_search::SavedSearch;
 use filemar_core::search::SearchOptions;
 use gpui::Context;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::time::{Duration, Instant};
 
@@ -41,8 +42,9 @@ impl Scope {
 pub(super) struct Results {
     pub scope: Scope,
     pub query: String,
-    /// The folder searched below (the shown folder, or a saved search's folder).
-    pub root: PathBuf,
+    /// The folder searched below (the shown folder, or a saved search's folder): a local folder lends the hits'
+    /// paths to the system.
+    pub root: Place,
     /// The saved search these are the results of, as it was when the search started.
     pub saved: Option<Box<SavedSearch>>,
     /// The folder the running search is in.
@@ -90,7 +92,7 @@ impl FileList {
     pub fn search_location(&self) -> Option<String> {
         let r = self.search.as_ref()?;
         let current = r.current.as_deref()?;
-        let shown = match current.strip_prefix(&r.root) {
+        let shown = match current.strip_prefix(r.root.path()) {
             Ok(rel) if !rel.as_os_str().is_empty() => rel.to_string_lossy(),
             _ => current.file_name().map_or_else(|| current.to_string_lossy(), |n| n.to_string_lossy()),
         };
@@ -128,7 +130,7 @@ impl FileList {
             Scope::Contents => Job::Contents(query.to_owned()),
             _ => Job::Names(query.to_owned()),
         };
-        let root = self.core.folder().to_path_buf();
+        let root = self.core.place().clone();
         self.begin_results(scope, query, root, None, job, options);
     }
 
@@ -136,7 +138,7 @@ impl FileList {
     pub(super) fn run_saved(&mut self, saved: SavedSearch) {
         let scope = if saved.content.trim().is_empty() { Scope::Subfolders } else { Scope::Contents };
         let options = SearchOptions { include_hidden: saved.hidden, recursive: saved.subfolders, ..Default::default() };
-        let root = PathBuf::from(&saved.folder);
+        let root = crate::archive::place(PathBuf::from(&saved.folder));
         let saved = Box::new(saved);
         let job = Job::Saved(saved.clone());
         self.begin_results(scope, "", root, Some(saved), job, options);
@@ -147,7 +149,7 @@ impl FileList {
         &mut self,
         scope: Scope,
         query: &str,
-        root: PathBuf,
+        root: Place,
         saved: Option<Box<SavedSearch>>,
         job: Job,
         options: SearchOptions,
@@ -167,7 +169,7 @@ impl FileList {
         self.core.scroll.reset_to = Some(super::geom::V2::ZERO);
         let control = Control::new();
         let (tx, rx) = channel();
-        search_worker::spawn(self, root.clone(), job, options, control.clone(), tx);
+        search_worker::spawn(self, root.path().to_path_buf(), job, options, control.clone(), tx);
         self.search = Some(Results {
             scope,
             query: query.to_owned(),
@@ -266,12 +268,13 @@ impl FileList {
             out.push_str(&parent.to_string_lossy());
             return;
         }
-        if let Some(parent) = self.tagged_path(i).and_then(Path::parent) {
+        if let Some(parent) = self.tagged_path(i).and_then(|p| p.as_path().parent()) {
             out.push_str(&parent.to_string_lossy());
             return;
         }
         let Some(r) = &self.search else { return };
-        out.push_str(&r.root.file_name().map_or_else(|| r.root.to_string_lossy(), |n| n.to_string_lossy()));
+        let root = r.root.path();
+        out.push_str(&root.file_name().map_or_else(|| root.to_string_lossy(), |n| n.to_string_lossy()));
         let dir = &r.dirs[r.item_dir[i] as usize];
         if !dir.is_empty() {
             out.push(std::path::MAIN_SEPARATOR);

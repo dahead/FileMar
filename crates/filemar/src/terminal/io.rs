@@ -2,12 +2,12 @@
 //! writes the input (a program that does not read can block it for good, so it has a thread of its own), and a
 //! reader that feeds the shell's output into the emulator (parsing stays off the UI thread) and wakes the session.
 
+use filemar_core::place::LocalPath;
 use filemar_core::terminal::Term;
 use filemar_core::terminal::shell::ShellInfo;
 use filemar_platform::Platform;
 use filemar_platform::pty::{PtyControl, PtySize, SpawnedPty};
 use std::io::{Read, Write};
-use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Sender};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -51,7 +51,7 @@ pub fn lock(term: &Mutex<Term>) -> MutexGuard<'_, Term> {
 pub fn start(
     platform: &'static dyn Platform,
     shell: ShellInfo,
-    dir: PathBuf,
+    dir: LocalPath,
     size: PtySize,
     term: Arc<Mutex<Term>>,
     shared: Arc<IoShared>,

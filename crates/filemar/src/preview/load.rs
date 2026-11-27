@@ -4,6 +4,7 @@
 
 use super::doc::{self, TextDoc};
 use crate::theme::metrics as m;
+use filemar_core::place::LocalPath;
 use filemar_platform::{Image, Platform};
 use gpui::RenderImage;
 use std::io::Read;
@@ -125,23 +126,33 @@ pub fn load(platform: &dyn Platform, path: &Path, is_dir: bool, native: bool) ->
             return Loaded::Message(filemar_core::i18n::t("preview.server_folder").into());
         }
         return match crate::remote_files::preview_copy(path, crate::remote_files::PREVIEW_MAX) {
-            Ok(Some(copy)) => load(platform, &copy, false, native),
+            Ok(Some(copy)) => load_file(platform, &copy, native),
             Ok(None) => Loaded::Message(filemar_core::i18n::t("preview.server_file_too_large").into()),
             Err(e) => Loaded::Message(filemar_core::tf!("common.cannot_read_file", e)),
         };
     }
-    if !is_dir {
-        // A named pipe or a device would block every reader (thumbnailers too) until something writes.
-        match std::fs::metadata(path) {
-            Ok(meta) if !meta.is_file() => {
-                return Loaded::Message(filemar_core::i18n::t("common.not_regular_file").into());
-            }
-            Err(e) => return Loaded::Message(filemar_core::tf!("common.cannot_read_file", e)),
-            Ok(_) => {}
-        }
-    }
     if is_dir {
         return super::formats::folder(platform, path);
+    }
+    match crate::archive::local_path(path) {
+        Some(path) => load_file(platform, &path, native),
+        // Inside an archive: no file the system can read.
+        None => {
+            let e = std::io::Error::from(std::io::ErrorKind::NotFound);
+            Loaded::Message(filemar_core::tf!("common.cannot_read_file", e))
+        }
+    }
+}
+
+/// [`load`] for a file on this computer.
+fn load_file(platform: &dyn Platform, path: &LocalPath, native: bool) -> Loaded {
+    // A named pipe or a device would block every reader (thumbnailers too) until something writes.
+    match std::fs::metadata(path) {
+        Ok(meta) if !meta.is_file() => {
+            return Loaded::Message(filemar_core::i18n::t("common.not_regular_file").into());
+        }
+        Err(e) => return Loaded::Message(filemar_core::tf!("common.cannot_read_file", e)),
+        Ok(_) => {}
     }
     let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
     if ext == "zip" {

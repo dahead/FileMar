@@ -215,7 +215,7 @@ impl Root {
         }
         let Some((left, right)) = self.compared_lists() else { return };
         let (from, to) = if to_right { (left, right) } else { (right, left) };
-        let Some(target) = to.read(cx).plain_folder().map(std::path::Path::to_path_buf) else { return };
+        let Some(target) = to.read(cx).plain_folder().map(|f| f.to_path_buf()) else { return };
         let (paths, read_only) = {
             let from = from.read(cx);
             (from.difference_paths(), from.is_read_only())

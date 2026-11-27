@@ -5,6 +5,7 @@
 //! a worker.
 
 use super::Root;
+use crate::archive::require_local;
 use crate::ops;
 use crate::shared::Shared;
 use crate::widgets::menu::MenuEntry;
@@ -118,7 +119,7 @@ impl Root {
         let Some(path) = self.single_selected_file(cx) else { return };
         let platform = Shared::get(cx).platform;
         on_worker("open-external", cx, move || {
-            let result = platform.run_as_admin(&path, ParentWindow(0));
+            let result = require_local(&path).and_then(|local| platform.run_as_admin(&local, ParentWindow(0)));
             result.err().map(|e| tf!("common.cannot_open", path.display(), e))
         });
     }
@@ -134,7 +135,7 @@ impl Root {
     pub(super) fn open_folder_externally(&mut self, folder: PathBuf, cx: &mut Context<Self>) {
         let platform = Shared::get(cx).platform;
         on_worker("open-external", cx, move || {
-            let result = platform.open(&folder, ParentWindow(0));
+            let result = require_local(&folder).and_then(|local| platform.open(&local, ParentWindow(0)));
             result.err().map(|e| tf!("common.cannot_open", folder.display(), e))
         });
     }
@@ -153,7 +154,8 @@ impl Root {
     pub(super) fn terminal_at(&mut self, dir: PathBuf, cx: &mut Context<Self>) {
         let platform = Shared::get(cx).platform;
         on_worker("open-terminal", cx, move || {
-            platform.open_terminal(&dir).err().map(|e| tf!("common.cannot_open_terminal", e))
+            let result = require_local(&dir).and_then(|local| platform.open_terminal(&local));
+            result.err().map(|e| tf!("common.cannot_open_terminal", e))
         });
     }
 
@@ -180,7 +182,7 @@ impl Root {
                 } else {
                     unique_name(&dir, tf!("common.link_to", name), is_dir, "")
                 };
-                match platform.create_link(&target, &link) {
+                match require_local(&link).and_then(|local| platform.create_link(&target, &local)) {
                     Ok(()) => created.push(link),
                     Err(e) => {
                         error = Some(tf!("common.cannot_create_shortcut", name, e));
@@ -267,8 +269,9 @@ impl Root {
         let (name, elevated) = (command.name.clone(), command.run_as_admin);
         on_worker("custom-command", cx, move || {
             for launch in launches {
-                let dir = Path::new(&launch.working_dir);
-                if let Err(e) = platform.launch(&launch.program, &launch.args, dir, elevated) {
+                let result = require_local(Path::new(&launch.working_dir))
+                    .and_then(|dir| platform.launch(&launch.program, &launch.args, &dir, elevated));
+                if let Err(e) = result {
                     return Some(tf!("app.cannot_run", name, e));
                 }
             }
@@ -310,7 +313,10 @@ impl Root {
                 cx.spawn(async move |root, cx| {
                     let Ok(result) = rx.await else { return };
                     let _ = root.update(cx, |root, cx| match result {
-                        Ok(paths) => ops::start(OpKind::Copy, paths, Some(target), &root.id, cx),
+                        Ok(paths) => {
+                            let paths = paths.into_iter().map(PathBuf::from).collect();
+                            ops::start(OpKind::Copy, paths, Some(target), &root.id, cx);
+                        }
                         Err(e) => root.show_message(tf!("common.cannot_extract_archive", e), true, cx),
                     });
                 })

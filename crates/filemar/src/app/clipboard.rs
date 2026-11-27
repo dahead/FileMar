@@ -56,8 +56,8 @@ impl Root {
         let platform = Shared::get(cx).platform;
         let (tx, rx) = futures::channel::oneshot::channel::<String>();
         let _ = std::thread::Builder::new().name("clipboard".into()).spawn(move || {
-            let paths = match crate::archive::materialize(&paths) {
-                Ok(paths) => paths,
+            let paths: Vec<PathBuf> = match crate::archive::materialize(&paths) {
+                Ok(paths) => paths.into_iter().map(PathBuf::from).collect(),
                 Err(e) => {
                     let _ = tx.send(tf!("common.cannot_extract_archive", e));
                     return;

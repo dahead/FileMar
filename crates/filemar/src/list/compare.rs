@@ -142,7 +142,7 @@ impl FileList {
 
     /// The shown folder when its files can be read directly (not in an archive, a virtual folder or search
     /// results): what the folder watcher and the byte comparison work on.
-    pub fn plain_folder(&self) -> Option<&std::path::Path> {
+    pub fn plain_folder(&self) -> Option<&filemar_core::place::LocalPath> {
         self.core.place().local_folder().filter(|_| self.search.is_none())
     }
 

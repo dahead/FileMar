@@ -1,6 +1,7 @@
 //! Where an item lies, borrowed from its list: the cache key is hashed from the pieces, and the item's path is built
 //! only when its icon or thumbnail is not cached yet and has to be asked for.
 
+use filemar_core::place::LocalPath;
 use std::ffi::OsStr;
 use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
@@ -51,6 +52,39 @@ impl Hash for ItemAt<'_> {
             ItemAt::In(folder, name) | ItemAt::Below(folder, "", name) => (folder, name).hash(h),
             // Keyed apart from the same file in its folder's view: that key needs the joined folder.
             ItemAt::Below(root, dir, name) => (root, dir, name).hash(h),
+        }
+    }
+}
+
+/// An item on this computer, whose own icon or thumbnail the system can read: where it lies, borrowed from a local
+/// folder (or the item's own path) of its list.
+#[derive(Clone, Copy)]
+pub enum LocalItem<'a> {
+    /// The item's own path (the trash, tag and compare views).
+    At(&'a LocalPath),
+    /// `name` in `folder`.
+    In(&'a LocalPath, &'a OsStr),
+    /// `name` in the folder `dir` below `root` (a search hit; `dir` "" is `root` itself).
+    Below(&'a LocalPath, &'a str, &'a OsStr),
+}
+
+impl<'a> LocalItem<'a> {
+    /// Where the item lies, for the cache key: the same key as the item's [`ItemAt`] in its list.
+    pub fn at(self) -> ItemAt<'a> {
+        match self {
+            LocalItem::At(path) => ItemAt::of(path),
+            LocalItem::In(folder, name) => ItemAt::In(folder, name),
+            LocalItem::Below(root, dir, name) => ItemAt::Below(root, dir, name),
+        }
+    }
+
+    /// The item's path.
+    pub fn path(self) -> LocalPath {
+        match self {
+            LocalItem::At(path) => path.clone(),
+            LocalItem::In(folder, name) => folder.join(name),
+            LocalItem::Below(root, "", name) => root.join(name),
+            LocalItem::Below(root, dir, name) => root.join(Path::new(dir).join(name)),
         }
     }
 }

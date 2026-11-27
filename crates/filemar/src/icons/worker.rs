@@ -8,6 +8,7 @@
 //! Images are converted to GPUI's [`RenderImage`] (BGRA) here, so the UI thread only stores the result.
 
 use filemar_core::folder_colors::Rgb;
+use filemar_core::place::LocalPath;
 use filemar_platform::{Image, PlaceIcon, Platform};
 use gpui::RenderImage;
 use std::collections::HashSet;
@@ -28,9 +29,9 @@ pub type Live = Arc<Mutex<HashSet<u64>>>;
 
 pub enum Job {
     Type { ext: String, dir: bool, px: u32 },
-    Item { path: PathBuf, px: u32 },
+    Item { path: LocalPath, px: u32 },
     Program { program: String, px: u32 },
-    Thumb { path: PathBuf, px: u32 },
+    Thumb { path: LocalPath, px: u32 },
     Folder { color: Rgb, px: u32 },
     Place { place: PlaceIcon, path: PathBuf, px: u32 },
     TypeName { ext: String, dir: bool },

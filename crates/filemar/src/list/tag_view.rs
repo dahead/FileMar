@@ -5,7 +5,6 @@
 
 use super::FileList;
 use filemar_core::listing::ItemIx;
-use std::path::Path;
 
 impl FileList {
     /// The list shows the items carrying a tag.
@@ -14,7 +13,7 @@ impl FileList {
     }
 
     /// The real path of item `i` of a tag view or a compare view.
-    pub(super) fn tagged_path(&self, i: ItemIx) -> Option<&Path> {
+    pub(super) fn tagged_path(&self, i: ItemIx) -> Option<&filemar_core::place::LocalPath> {
         self.info().tagged_path(&self.core, i)
     }
 

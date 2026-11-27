@@ -63,6 +63,7 @@ impl Extraction {
         let spawned = std::thread::Builder::new().name("zip-drag".into()).spawn(move || {
             let mut made = |temp: &Path| *copies.temp.lock().unwrap_or_else(|e| e.into_inner()) = Some(temp.into());
             let result = crate::archive::materialize_with(&items, &control, &mut made);
+            let result = result.map(|paths| paths.into_iter().map(PathBuf::from).collect());
             let _ = copies.result.set(result.map_err(|e| e.to_string()));
             // The drag ended unused while this ran (see `Drop`): the copies go.
             if control.is_cancelled() {

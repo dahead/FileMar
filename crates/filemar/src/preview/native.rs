@@ -45,8 +45,10 @@ impl NativeSlot {
         if area.is_none() && matches!(preview.content, Content::Native) {
             window.request_animation_frame();
         }
-        match (area.filter(|_| visible), preview.target()) {
-            (Some(area), Some(path)) => self.host.show(path, pixel_rect(area, window.scale_factor())),
+        // Only a file on this computer: the system knows nothing of a server's files.
+        let local = preview.target().and_then(crate::archive::local_path);
+        match (area.filter(|_| visible), local) {
+            (Some(area), Some(path)) => self.host.show(&path, pixel_rect(area, window.scale_factor())),
             _ => self.host.hide(),
         }
     }

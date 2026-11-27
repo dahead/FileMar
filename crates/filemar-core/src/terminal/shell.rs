@@ -2,6 +2,7 @@
 //! ([`CustomShell`]) and the command that changes a shell's folder (used when the shell follows the tab's folder).
 
 use crate::copy_path::PathStyle;
+use crate::place::LocalPath;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
@@ -97,7 +98,9 @@ pub fn with_custom(detected: &[ShellInfo], custom: &[CustomShell], style: PathSt
 ///
 /// The command starts with the keys that empty the input line ([`clear_line`]): text the user typed but did not run
 /// must never become part of it (`rm -r ` followed by ` cd -- '…'` would delete the folder).
-pub fn cd_command(family: ShellFamily, path: &str) -> Option<String> {
+pub fn cd_command(family: ShellFamily, path: &LocalPath) -> Option<String> {
+    let path = path.to_string_lossy();
+    let path = path.as_ref();
     if path.chars().any(char::is_control) {
         return None;
     }

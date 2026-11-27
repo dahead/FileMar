@@ -106,13 +106,12 @@ pub(super) fn icon(
     // views elsewhere. Its path is built only when its icon or thumbnail is asked for.
     let at = list.item_at(i);
     // Items on a server or inside an archive are not files on this computer: their type's icon (no file is read).
-    let kind = list.core.place().kind();
-    let local = !kind.is_remote() && !kind.in_archive();
-    if local && c.thumbnails && !it.is_dir() && !it.is_cloud_only() {
-        found = c.icons.thumbnail(at, (it.modified, it.size), px, generation);
+    let local = list.local_item(i);
+    if let Some(item) = local.filter(|_| c.thumbnails && !it.is_dir() && !it.is_cloud_only()) {
+        found = c.icons.thumbnail(item, (it.modified, it.size), px, generation);
     }
-    if found.is_none() && local && list.core.platform.needs_item_icon(ext, it.attrs) {
-        found = c.icons.item_icon(at, px, generation);
+    if let Some(item) = local.filter(|_| found.is_none() && list.core.platform.needs_item_icon(ext, it.attrs)) {
+        found = c.icons.item_icon(item, px, generation);
     }
     let color = if it.is_dir() { list.folder_color(item) } else { None };
     // A drive or user folder: its own icon, unless a color the user chose paints a folder-shaped one.

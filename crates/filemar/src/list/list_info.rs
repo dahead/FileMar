@@ -10,7 +10,7 @@ use super::{
     FileList, Scope, colors, compare, compare_view, drag, folder_sizes, keys, look, search, tags, unreachable,
 };
 use super::{FindState, geom::Rect, geom::v2};
-use crate::icons::ItemAt;
+use crate::icons::{ItemAt, LocalItem};
 use crate::theme::metrics as m;
 use filemar_core::compare::CompareMark;
 use filemar_core::compare_files::CompareResult;
@@ -18,18 +18,19 @@ use filemar_core::folder_colors::Rgb;
 use filemar_core::i18n::t;
 use filemar_core::listing::FileItem;
 use filemar_core::listing::{ItemIx, ItemVec};
+use filemar_core::place::LocalPath;
 use filemar_core::saved_search::SavedSearch;
 use filemar_core::tags::TagMask;
 use filemar_core::timeline::TimeUnit;
 use filemar_platform::{DiskSpace, TrashEntry};
 use gpui::Rgba;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 #[derive(Clone, Copy)]
 pub(super) struct ListInfo<'a> {
     labels: &'a [(String, String)],
     trash: &'a ItemVec<TrashEntry>,
-    tagged: &'a ItemVec<PathBuf>,
+    tagged: &'a ItemVec<LocalPath>,
     search: Option<&'a search::Results>,
     cut: &'a drag::CutItems,
     unreachable: &'a unreachable::Unreachable,
@@ -93,7 +94,7 @@ impl<'a> ListInfo<'a> {
     pub(super) fn new(
         labels: &'a [(String, String)],
         trash: &'a ItemVec<TrashEntry>,
-        tagged: &'a ItemVec<PathBuf>,
+        tagged: &'a ItemVec<LocalPath>,
         search: Option<&'a search::Results>,
         cut: &'a drag::CutItems,
         unreachable: &'a unreachable::Unreachable,
@@ -157,15 +158,15 @@ impl<'a> ListInfo<'a> {
     }
 
     /// The real path of item `i` of a tag view or a compare view.
-    pub fn tagged_path(&self, core: &ListCore, i: ItemIx) -> Option<&'a Path> {
+    pub fn tagged_path(&self, core: &ListCore, i: ItemIx) -> Option<&'a LocalPath> {
         let many_folders = core.in_tag_view() || core.in_compare_view();
-        if self.tagged.is_empty() || !many_folders { None } else { self.tagged.get(i).map(PathBuf::as_path) }
+        if self.tagged.is_empty() || !many_folders { None } else { self.tagged.get(i) }
     }
 
     /// Full path of item `i`: search hits lie in subfolders.
     pub fn item_path(&self, core: &ListCore, i: ItemIx) -> PathBuf {
         if let Some(entry) = self.trash_entry(core, i) {
-            return entry.real.clone();
+            return entry.real.to_path_buf();
         }
         if let Some(path) = self.tagged_path(core, i) {
             return path.to_path_buf();
@@ -178,11 +179,11 @@ impl<'a> ListInfo<'a> {
         if let Some(parent) = self.trash_entry(core, i).and_then(|e| e.real.parent()) {
             return parent.to_path_buf();
         }
-        if let Some(parent) = self.tagged_path(core, i).and_then(Path::parent) {
+        if let Some(parent) = self.tagged_path(core, i).and_then(|p| p.as_path().parent()) {
             return parent.to_path_buf();
         }
         match self.search {
-            Some(r) => r.root.join(&r.dirs[r.item_dir[i] as usize]),
+            Some(r) => r.root.path().join(&r.dirs[r.item_dir[i] as usize]),
             None => core.folder().to_path_buf(),
         }
     }
@@ -201,8 +202,28 @@ impl<'a> ListInfo<'a> {
         }
         let name = core.listing.os_name(i);
         match self.search {
-            Some(r) => ItemAt::Below(&r.root, &r.dirs[r.item_dir[i] as usize], name),
+            Some(r) => ItemAt::Below(r.root.path(), &r.dirs[r.item_dir[i] as usize], name),
             None => ItemAt::In(core.folder(), name),
+        }
+    }
+
+    /// Item `i` as a file on this computer, whose own icon or thumbnail the system can read: an item of a local
+    /// folder, of a search below one, of the trash and of tag and compare views; `None` on a server, inside an
+    /// archive and for the drives of This PC and a server's shares.
+    pub fn local_item<'c>(&self, core: &'c ListCore, i: ItemIx) -> Option<LocalItem<'c>>
+    where
+        'a: 'c,
+    {
+        if let Some(entry) = self.trash_entry(core, i) {
+            return Some(LocalItem::At(&entry.real));
+        }
+        if let Some(path) = self.tagged_path(core, i) {
+            return Some(LocalItem::At(path));
+        }
+        let name = core.listing.os_name(i);
+        match self.search {
+            Some(r) => Some(LocalItem::Below(r.root.local_folder()?, &r.dirs[r.item_dir[i] as usize], name)),
+            None => Some(LocalItem::In(core.place().local_folder()?, name)),
         }
     }
 

@@ -224,7 +224,8 @@ pub fn folder_rows(r: &mut Rows, cx: &mut Context<SettingsDialog>) {
     let label = t("prefs.open_settings_folder");
     if r.visible(&[label, &folder]) {
         let open = button("open-config", label, p).on_click(move |_, _, _| {
-            let dir = config_dir.clone();
+            // filemar's own settings folder.
+            let dir = filemar_core::place::LocalPath::from_system(config_dir.clone());
             // Opening may start another program: keep it off the UI thread.
             crate::dialogs::spawn_worker("open-config", move || {
                 if let Err(e) = platform.open(&dir, ParentWindow(0)) {

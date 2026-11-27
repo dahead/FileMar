@@ -69,8 +69,8 @@ impl Root {
         let platform = Shared::get(cx).platform;
         let name = app.name;
         super::external::on_worker("open-folder-with", cx, move || {
-            let dir = Path::new(&launch.working_dir);
-            let result = platform.launch(&launch.program, &launch.args, dir, false);
+            let result = crate::archive::require_local(Path::new(&launch.working_dir))
+                .and_then(|dir| platform.launch(&launch.program, &launch.args, &dir, false));
             result.err().map(|e| tf!("app.cannot_run", name, e))
         });
     }

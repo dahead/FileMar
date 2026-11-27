@@ -157,7 +157,9 @@ impl JobSpec {
                 })
             }
             JobSpec::Links { sources, target, names } => Job::spawn("Links", move |_, p| {
-                let symlink = |source: &Path, link: &Path| platform.create_symlink(source, link);
+                let symlink = |source: &Path, link: &Path| {
+                    crate::archive::require_local(link).and_then(|link| platform.create_symlink(source, &link))
+                };
                 links_job(&sources, &target, &names, &symlink, p)
             }),
             JobSpec::Restore { ids } => {

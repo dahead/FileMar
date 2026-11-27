@@ -53,6 +53,7 @@ use filemar_core::file_ops::attrs::Attributes;
 use filemar_core::machine::FontFace;
 use filemar_core::naming::NameRules;
 use filemar_core::paths::PathCase;
+use filemar_core::place::LocalPath;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -100,7 +101,7 @@ pub trait Platform: Send + Sync {
     /// How much the system trash takes from the volume of the local path `path`: `None` where nothing goes to the
     /// trash there (a network or removable drive, a volume without a trash, or one set to delete at once), else the
     /// most bytes it holds (`u64::MAX`: no limit known). Blocking: call it from a worker.
-    fn trash_room(&self, path: &Path) -> Option<u64>;
+    fn trash_room(&self, path: &LocalPath) -> Option<u64>;
     /// What copying, moving and deleting need from the file system: file identity, a copy that keeps what the
     /// file system stores with a file, links as links (`filemar_core::file_ops::Files`).
     fn files(&self) -> Arc<dyn filemar_core::file_ops::Files>;
@@ -140,7 +141,7 @@ pub trait Platform: Send + Sync {
     /// True if items of this type have their own icon (executables, shortcuts, folders with a custom icon).
     fn needs_item_icon(&self, ext: &str, attrs: u32) -> bool;
     /// Icon of one specific item, for types where [`Platform::needs_item_icon`] is true.
-    fn item_icon(&self, path: &Path, size: u32) -> Option<Image>;
+    fn item_icon(&self, path: &LocalPath, size: u32) -> Option<Image>;
     /// Icon of a program given as a custom command's program: an absolute path or a name found on `PATH`
     /// (Windows: the executable's icon; Linux: the icon theme's icon of the program's name).
     fn program_icon(&self, program: &str, size: u32) -> Option<Image>;
@@ -150,21 +151,23 @@ pub trait Platform: Send + Sync {
     /// Display name of a file type, e.g. "Text Document".
     fn type_name(&self, ext: &str, is_dir: bool) -> Option<String>;
     /// Thumbnail at most `size` px on the longer side; `None` if the file has no preview image.
-    fn thumbnail(&self, path: &Path, size: u32) -> Option<Image>;
+    fn thumbnail(&self, path: &LocalPath, size: u32) -> Option<Image>;
 
     // ---- Shell ----------------------------------------------------------------------------------------------
     /// Opens a file with its default application (or a folder in the system file manager).
-    fn open(&self, path: &Path, parent: ParentWindow) -> io::Result<()>;
-    /// Applications that can open `path`. Empty where the system offers its own chooser
-    /// ([`Capabilities::open_with_dialog`]).
+    fn open(&self, path: &LocalPath, parent: ParentWindow) -> io::Result<()>;
+    /// Opens the web address `url` (`https://…`) in the default browser.
+    fn open_url(&self, url: &str) -> io::Result<()>;
+    /// Applications that can open `path`, also of a file on a server (known by its name; it opens as a local copy).
+    /// Empty where the system offers its own chooser ([`Capabilities::open_with_dialog`]).
     fn apps_for(&self, path: &Path) -> Vec<AppInfo>;
     /// File managers, terminals and editors found on this computer that can open a folder (blocking: call from a
     /// worker).
     fn folder_programs(&self) -> Vec<FolderProgram>;
     /// Opens `path` with `app`, or shows the system's "Open with" dialog when `app` is `None`.
-    fn open_with(&self, path: &Path, app: Option<&AppInfo>, parent: ParentWindow) -> io::Result<()>;
+    fn open_with(&self, path: &LocalPath, app: Option<&AppInfo>, parent: ParentWindow) -> io::Result<()>;
     /// Starts `path` with administrator rights ([`Capabilities::run_as_admin`]).
-    fn run_as_admin(&self, path: &Path, parent: ParentWindow) -> io::Result<()>;
+    fn run_as_admin(&self, path: &LocalPath, parent: ParentWindow) -> io::Result<()>;
     /// Starts program `exe` with `args` and administrator rights; `Ok(false)` when the user declined
     /// ([`Capabilities::run_as_admin`]).
     fn run_elevated(&self, exe: &Path, args: &str) -> io::Result<bool>;
@@ -212,7 +215,7 @@ pub trait Platform: Send + Sync {
     fn watch_network(&self, changed: Box<dyn Fn() + Send>);
     /// Runs a command-line tool in `dir` without a window and returns its standard output (blocking: workers only).
     /// Fails when the program cannot start or exits with an error.
-    fn run_capture(&self, program: &str, args: &[&str], dir: &Path) -> io::Result<Vec<u8>>;
+    fn run_capture(&self, program: &str, args: &[&str], dir: &LocalPath) -> io::Result<Vec<u8>>;
     /// A command-line program (`rsync`) in the `PATH` or, on Windows, where its usual builds install it.
     fn find_program(&self, name: &str) -> Option<PathBuf>;
     /// Makes `command` start without a console window (Windows); nothing elsewhere.
@@ -222,28 +225,28 @@ pub trait Platform: Send + Sync {
         filemar_core::cloud::rsync::PathStyle::Native
     }
     /// Owner, permissions, version resource and signature of `path` (blocking: call from a worker).
-    fn file_details(&self, path: &Path) -> FileDetails;
+    fn file_details(&self, path: &LocalPath) -> FileDetails;
     /// Sets the Unix permission bits of `path` (where [`FileDetails::mode`] is known).
-    fn set_permissions(&self, path: &Path, mode: u32) -> io::Result<()>;
+    fn set_permissions(&self, path: &LocalPath, mode: u32) -> io::Result<()>;
     /// Starts `program` – a path, a program on the `PATH`, or a document / URL to open – with `args` in `dir`,
     /// without waiting for it; `elevated` asks for administrator rights ([`Capabilities::run_as_admin`]).
-    fn launch(&self, program: &str, args: &[String], dir: &Path, elevated: bool) -> io::Result<()>;
+    fn launch(&self, program: &str, args: &[String], dir: &LocalPath, elevated: bool) -> io::Result<()>;
     /// Opens the system's terminal in `dir` (Windows Terminal or PowerShell; the desktop's terminal emulator).
     /// Blocking only briefly (spawns): call it from a worker.
-    fn open_terminal(&self, dir: &Path) -> io::Result<()>;
+    fn open_terminal(&self, dir: &LocalPath) -> io::Result<()>;
     /// Creates `link` pointing to `target`: a shell link (`.lnk`) where [`Capabilities::shell_links`], else a
     /// symbolic link. Blocking: call it from a worker.
-    fn create_link(&self, target: &Path, link: &Path) -> io::Result<()>;
+    fn create_link(&self, target: &Path, link: &LocalPath) -> io::Result<()>;
     /// Creates the symbolic link `link` to `target` ("Paste as link", link drops). Windows allows them only in
     /// Developer Mode or elevated; the error then says so. Blocking: call it from a worker.
-    fn create_symlink(&self, target: &Path, link: &Path) -> io::Result<()>;
+    fn create_symlink(&self, target: &Path, link: &LocalPath) -> io::Result<()>;
     /// The target of a shortcut file (Windows `.lnk`), so a shortcut to a folder opens that folder in filemar;
     /// `None` for other files (symbolic links are followed by the file system itself). Blocking: workers only.
-    fn shortcut_target(&self, _link: &Path) -> Option<PathBuf> {
+    fn shortcut_target(&self, _link: &LocalPath) -> Option<PathBuf> {
         None
     }
     /// Starts program `exe` as another user – the system asks for the account ([`Capabilities::run_as_admin`]).
-    fn run_as_user(&self, exe: &Path) -> io::Result<()>;
+    fn run_as_user(&self, exe: &LocalPath) -> io::Result<()>;
     /// The process runs with administrator rights.
     fn is_elevated(&self) -> bool;
 
@@ -306,7 +309,7 @@ pub trait Platform: Send + Sync {
     // ---- System previews ------------------------------------------------------------------------------------
     /// The system has a preview handler for `path` (Windows: a registered `IPreviewHandler`). Reads the registry:
     /// call it from a worker.
-    fn has_preview_handler(&self, path: &Path) -> bool;
+    fn has_preview_handler(&self, path: &LocalPath) -> bool;
     /// A native preview host for `window` (on the UI thread, after the window was created); `repaint` is called
     /// when its state changes. `None` where the system has no preview handlers.
     fn attach_preview_host(&self, window: NativeWindow, repaint: Repaint)
@@ -329,7 +332,7 @@ pub trait Platform: Send + Sync {
     /// "Import from the system" in Settings → Favorites. Blocking: call it from a worker.
     fn system_pinned_folders(&self) -> Vec<PathBuf>;
     /// Size and free space of the volume holding `path`. May block on network paths.
-    fn disk_space(&self, path: &Path) -> Option<DiskSpace>;
+    fn disk_space(&self, path: &LocalPath) -> Option<DiskSpace>;
 
     // ---- Autostart and tray ---------------------------------------------------------------------------------
     /// Is filemar started at login?
@@ -371,7 +374,7 @@ pub trait Platform: Send + Sync {
     fn spawn_shell(
         &self,
         shell: &filemar_core::terminal::shell::ShellInfo,
-        dir: &Path,
+        dir: &LocalPath,
         size: pty::PtySize,
     ) -> io::Result<pty::SpawnedPty>;
 }

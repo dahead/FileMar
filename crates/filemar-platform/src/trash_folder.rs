@@ -15,7 +15,8 @@ pub fn list(content: &dyn Fn(&OsStr) -> std::path::PathBuf) -> io::Result<Vec<Tr
     Ok(items
         .into_iter()
         .map(|item| {
-            let real = content(&item.id);
+            // The system's own folder of trashed files.
+            let real = filemar_core::place::LocalPath::from_system(content(&item.id));
             let meta = real.symlink_metadata().ok();
             let is_dir = meta.as_ref().is_some_and(std::fs::Metadata::is_dir);
             TrashEntry {

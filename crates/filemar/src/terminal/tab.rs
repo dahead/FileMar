@@ -3,10 +3,10 @@
 //! the window just moves its handle.
 
 use super::TermSession;
+use filemar_core::place::LocalPath;
 use filemar_core::session::{TabState, TerminalState};
 use gpui::{App, Bounds, Entity, Pixels};
 use std::cell::Cell;
-use std::path::PathBuf;
 use std::rc::Rc;
 
 pub struct TabTerminals {
@@ -118,7 +118,9 @@ impl TabTerminals {
             .iter()
             .map(|t| {
                 let live = (t.live != 0).then(|| super::unpark(t.live, cx)).flatten();
-                live.unwrap_or_else(|| TermSession::create(&t.shell, PathBuf::from(&t.directory), cx))
+                // The folder its shell was in, as the shell reported it.
+                let dir = LocalPath::from_system(&t.directory);
+                live.unwrap_or_else(|| TermSession::create(&t.shell, dir, cx))
             })
             .collect();
         TabTerminals {

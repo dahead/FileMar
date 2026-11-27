@@ -375,7 +375,8 @@ fn read_all(
         let _ = tx.unbounded_send(Msg::Meta(metas));
         if paths.len() > 1 {
             let mut total = DiskSpace { total: 0, free: 0 };
-            for space in paths.iter().filter_map(|p| platform.disk_space(p)) {
+            let drives = paths.iter().filter_map(|p| crate::archive::local_path(p));
+            for space in drives.filter_map(|p| platform.disk_space(&p)) {
                 total.total += space.total;
                 total.free += space.free;
             }
@@ -421,27 +422,29 @@ fn read_page(
     if let Some(remote) = filemar_core::remote::RemotePath::parse(path) {
         return read_remote_page(platform, &remote, send);
     }
-    let Some(meta) = stat(platform, path) else { return };
+    // An item inside an archive has nothing the system can read.
+    let Some(path) = crate::archive::local_path(path) else { return };
+    let Some(meta) = stat(platform, &path) else { return };
     let is_dir = meta.attrs & ATTR_DIRECTORY != 0;
     let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
     if let Some(name) = platform.type_name(if is_dir { "" } else { &ext }, is_dir) {
         send(PageMsg::TypeName(name));
     }
     if meta.attrs & ATTR_LINK != 0
-        && let Ok(target) = std::fs::read_link(path)
+        && let Ok(target) = std::fs::read_link(&path)
     {
         send(PageMsg::LinkTarget(target));
     }
     if control.is_cancelled() {
         return;
     }
-    send(PageMsg::Details(platform.file_details(path)));
-    if let Ok(Some(value)) = platform.tags().read(path) {
+    send(PageMsg::Details(platform.file_details(&path)));
+    if let Ok(Some(value)) = platform.tags().read(&path) {
         send(PageMsg::Tags(value));
     }
     if volume {
         // A drive is not counted file by file: its capacity and free space say how full it is.
-        if let Some(space) = platform.disk_space(path) {
+        if let Some(space) = platform.disk_space(&path) {
             send(PageMsg::Space(space));
         }
         return;
@@ -450,7 +453,7 @@ fn read_page(
         return;
     }
     let reader = platform.dir_reader();
-    let result = folder_sizes::compute(path, reader.as_ref(), control, &mut |s| {
+    let result = folder_sizes::compute(&path, reader.as_ref(), control, &mut |s| {
         send(PageMsg::Contents(s, false));
     });
     if let Ok(size) = result {

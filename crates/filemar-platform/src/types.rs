@@ -305,7 +305,7 @@ pub struct TrashEntry {
     /// Where it was (full path).
     pub original: PathBuf,
     /// Its content inside the trash (open, preview, copy out).
-    pub real: PathBuf,
+    pub real: filemar_core::place::LocalPath,
     /// When it was deleted, Unix seconds.
     pub deleted: i64,
     /// Bytes of a file (0 for folders).

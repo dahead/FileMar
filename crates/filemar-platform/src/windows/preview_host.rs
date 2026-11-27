@@ -10,6 +10,7 @@ use super::registry;
 use super::util::{ensure_com, wide_shell};
 use crate::preview_host::{HostState, PixelRect, PreviewHost};
 use crate::{NativeWindow, Repaint};
+use filemar_core::place::LocalPath;
 use raw_window_handle::RawWindowHandle;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -163,9 +164,9 @@ impl Host {
 }
 
 impl PreviewHost for Host {
-    fn show(&mut self, path: &Path, rect: PixelRect) {
+    fn show(&mut self, path: &LocalPath, rect: PixelRect) {
         match &self.shown {
-            Some((shown, r)) if shown == path => {
+            Some((shown, r)) if shown.as_path() == path.as_path() => {
                 if *r != rect {
                     self.shown = Some((path.to_path_buf(), rect));
                     if let Some(started) = &self.started {

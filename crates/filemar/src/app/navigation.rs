@@ -18,15 +18,17 @@ impl Root {
     pub fn go(&mut self, path: PathBuf, cx: &mut Context<Self>) {
         // A shell changes only into a folder on this computer: a virtual folder, a server's folder or one inside an
         // archive opens in a new tab, the shell stays as it is.
-        let unreachable = crate::archive::place(path.clone()).local_folder().is_none();
-        if unreachable && self.tabs.active_tab().terms.shell_tab {
+        let local = crate::archive::place(path.clone()).local_folder().cloned();
+        if local.is_none() && self.tabs.active_tab().terms.shell_tab {
             let group = self.tabs.active_tab().group.clone();
             self.tabs.open(path, None, group, true);
             cx.notify();
             return;
         }
         // A shell tab has no list: its shell changes folder.
-        if self.shell_tab_go(path.clone(), cx) {
+        if let Some(local) = local
+            && self.shell_tab_go(local, cx)
+        {
             return;
         }
         // The jobs view becomes a folder tab, a folder tab the jobs view (its list or view is made before the next

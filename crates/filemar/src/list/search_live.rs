@@ -56,7 +56,7 @@ impl FileList {
             .iter()
             .map(|d| {
                 // The searched folder is `root`, not the shown folder (a saved search's tab shows `::Search:<name>`).
-                let folder = if d.is_empty() { r.root.clone() } else { r.root.join(d) };
+                let folder = if d.is_empty() { r.root.path().to_path_buf() } else { r.root.path().join(d) };
                 changed.iter().any(|c| case.is_under(&folder, c))
             })
             .collect();
@@ -104,7 +104,7 @@ impl FileList {
     pub(super) fn cut_in_results(&mut self, cut: &super::CutMark) {
         let Some(r) = &self.search else { return };
         let case = self.core.platform.path_case();
-        let (cut_key, folder_key) = (case.path_key(&cut.folder), case.path_key(&r.root));
+        let (cut_key, folder_key) = (case.path_key(&cut.folder), case.path_key(r.root.path()));
         let Ok(rel) = Path::new(&cut_key).strip_prefix(&folder_key) else { return };
         let rel = rel.to_string_lossy();
         let Some(dir) = r.dirs.iter().position(|d| case.path_key(Path::new(d)) == rel) else { return };

@@ -7,6 +7,7 @@ use crate::terminal::tab::TabTerminals;
 use crate::terminal::{TermEvent, TermSession, input};
 use crate::theme::{Palette, metrics as m};
 use crate::widgets::drag;
+use filemar_core::place::LocalPath;
 use gpui::{
     AnyElement, Bounds, Context, Entity, InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton,
     MouseDownEvent, ParentElement as _, Pixels, Point, Styled as _, Window, canvas, div, prelude::FluentBuilder as _,
@@ -200,16 +201,14 @@ impl Root {
 
     /// Folder for a new shell: the tab's folder (for a folder inside an archive the one the archive lies in; home
     /// for virtual folders and servers).
-    pub(super) fn shell_folder(&self) -> std::path::PathBuf {
+    pub(super) fn shell_folder(&self) -> LocalPath {
         let place = self.tabs.active_tab().place();
-        match place.shell_folder() {
-            Some(dir) => dir.to_path_buf(),
-            None => std::env::home_dir().unwrap_or_else(|| place.path().to_path_buf()),
-        }
+        // The system's home folder (none known: the shell cannot start and says so).
+        place.shell_folder().or_else(|| std::env::home_dir().map(LocalPath::from_system)).unwrap_or_default()
     }
 
     /// The shell of a shell tab changes folder (navigation bar, sidebar); false for folder tabs.
-    pub fn shell_tab_go(&mut self, path: std::path::PathBuf, cx: &mut Context<Self>) -> bool {
+    pub fn shell_tab_go(&mut self, path: LocalPath, cx: &mut Context<Self>) -> bool {
         let tab = self.tabs.active_tab_mut();
         if !tab.terms.shell_tab {
             return false;
@@ -217,7 +216,7 @@ impl Root {
         if let Some(s) = tab.terms.active_session().cloned() {
             s.update(cx, |s, _| s.follow(&path));
         }
-        tab.set_path(path);
+        tab.set_path(path.into_path_buf());
         self.tabs.changed = true;
         true
     }

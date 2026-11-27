@@ -107,6 +107,12 @@ impl<C: Deref<Target = ListCore>> ViewCx<'_, C> {
         self.info.item_at(&self.core, i)
     }
 
+    /// Item `i` as a file on this computer, for its own icon or thumbnail; `None` on a server, inside an archive and
+    /// in This PC.
+    pub fn local_item(&self, i: ItemIx) -> Option<crate::icons::LocalItem<'_>> {
+        self.info.local_item(&self.core, i)
+    }
+
     /// The place an item is (drive, user folder), which picks its icon.
     pub fn place(&self, item: ItemIx) -> Option<filemar_platform::PlaceIcon> {
         self.info.place(&self.core, item)

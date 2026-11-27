@@ -14,6 +14,7 @@ mod io;
 pub mod tab;
 pub mod view;
 
+use filemar_core::place::LocalPath;
 use filemar_core::terminal::shell::{self, ShellFamily, ShellInfo};
 use filemar_core::terminal::{DEFAULT_SCROLLBACK, Modes, Term};
 use filemar_platform::Platform;
@@ -23,7 +24,6 @@ use gpui::{
     IntoElement, MouseButton, ParentElement as _, Render, Styled as _, Task, Window, div,
 };
 use io::{Ctl, IoShared};
-use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex};
@@ -44,7 +44,7 @@ pub struct TermSession {
     shell_id: String,
     shell: Option<ShellInfo>,
     /// Folder the shell started in.
-    pub dir: PathBuf,
+    pub dir: LocalPath,
     term: Arc<Mutex<Term>>,
     shared: Arc<IoShared>,
     tx: Option<Sender<Ctl>>,
@@ -61,7 +61,7 @@ pub struct TermSession {
 impl EventEmitter<TermEvent> for TermSession {}
 
 impl TermSession {
-    pub fn new(shell_id: &str, dir: PathBuf, cx: &mut Context<Self>) -> TermSession {
+    pub fn new(shell_id: &str, dir: LocalPath, cx: &mut Context<Self>) -> TermSession {
         use futures::StreamExt as _;
         let (tx, mut rx) = futures::channel::mpsc::unbounded::<()>();
         let wake: Wake = Arc::new(move || {
@@ -94,7 +94,7 @@ impl TermSession {
     }
 
     /// A new session entity for `shell_id` (empty: the default shell) in `dir`.
-    pub fn create(shell_id: &str, dir: PathBuf, cx: &mut App) -> Entity<TermSession> {
+    pub fn create(shell_id: &str, dir: LocalPath, cx: &mut App) -> Entity<TermSession> {
         cx.new(|cx| TermSession::new(shell_id, dir, cx))
     }
 
@@ -175,20 +175,21 @@ impl TermSession {
     }
 
     /// The folder the shell is in, as far as known (reported by the shell, else where it started).
-    pub fn folder(&self) -> PathBuf {
-        self.term().cwd().map_or_else(|| self.dir.clone(), PathBuf::from)
+    pub fn folder(&self) -> LocalPath {
+        // The shell reports its own folder.
+        self.term().cwd().map_or_else(|| self.dir.clone(), LocalPath::from_system)
     }
 
     /// Changes the shell's folder (a shell tab navigated by the user). Skipped while a program runs in the shell (the
     /// writer thread asks the platform; a full-screen program is known here) and for a path that cannot be typed
     /// safely ([`shell::cd_command`], which also empties the input line first).
-    pub fn follow(&mut self, path: &std::path::Path) {
+    pub fn follow(&mut self, path: &LocalPath) {
         let family = self.shell.as_ref().map_or(ShellFamily::Other, |s| s.family);
         if self.tx.is_none() || self.modes().alt_screen {
-            self.dir = path.to_path_buf();
+            self.dir = path.clone();
             return;
         }
-        if let (Some(cmd), Some(tx)) = (shell::cd_command(family, &path.to_string_lossy()), &self.tx) {
+        if let (Some(cmd), Some(tx)) = (shell::cd_command(family, path), &self.tx) {
             let _ = tx.send(Ctl::Command(cmd.into_bytes()));
         }
     }

@@ -52,6 +52,7 @@ use filemar_core::file_ops::Trash;
 use filemar_core::machine::FontFace;
 use filemar_core::naming::NameRules;
 use filemar_core::paths::PathCase;
+use filemar_core::place::LocalPath;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
@@ -99,7 +100,7 @@ impl Platform for WindowsPlatform {
         PathBuf::from(id)
     }
 
-    fn trash_room(&self, path: &std::path::Path) -> Option<u64> {
+    fn trash_room(&self, path: &LocalPath) -> Option<u64> {
         trash_room::room(path)
     }
 
@@ -130,7 +131,7 @@ impl Platform for WindowsPlatform {
         icons::needs_item_icon(ext, attrs)
     }
 
-    fn item_icon(&self, path: &Path, size: u32) -> Option<Image> {
+    fn item_icon(&self, path: &LocalPath, size: u32) -> Option<Image> {
         icons::item_icon(path, size)
     }
 
@@ -146,12 +147,16 @@ impl Platform for WindowsPlatform {
         icons::type_name(ext, is_dir)
     }
 
-    fn thumbnail(&self, path: &Path, size: u32) -> Option<Image> {
+    fn thumbnail(&self, path: &LocalPath, size: u32) -> Option<Image> {
         icons::thumbnail(path, size)
     }
 
-    fn open(&self, path: &Path, parent: ParentWindow) -> io::Result<()> {
+    fn open(&self, path: &LocalPath, parent: ParentWindow) -> io::Result<()> {
         shell::open(path, parent)
+    }
+
+    fn open_url(&self, url: &str) -> io::Result<()> {
+        shell::open(Path::new(url), ParentWindow(0))
     }
 
     fn apps_for(&self, _path: &Path) -> Vec<AppInfo> {
@@ -162,11 +167,11 @@ impl Platform for WindowsPlatform {
         folder_programs::find()
     }
 
-    fn open_with(&self, path: &Path, _app: Option<&AppInfo>, parent: ParentWindow) -> io::Result<()> {
+    fn open_with(&self, path: &LocalPath, _app: Option<&AppInfo>, parent: ParentWindow) -> io::Result<()> {
         shell::open_with_dialog(path, parent)
     }
 
-    fn run_as_admin(&self, path: &Path, parent: ParentWindow) -> io::Result<()> {
+    fn run_as_admin(&self, path: &LocalPath, parent: ParentWindow) -> io::Result<()> {
         shell::run_as_admin(path, parent)
     }
 
@@ -215,7 +220,7 @@ impl Platform for WindowsPlatform {
         }
     }
 
-    fn run_capture(&self, program: &str, args: &[&str], dir: &Path) -> io::Result<Vec<u8>> {
+    fn run_capture(&self, program: &str, args: &[&str], dir: &LocalPath) -> io::Result<Vec<u8>> {
         use std::os::windows::process::CommandExt;
         // CREATE_NO_WINDOW: a console tool started from the GUI must not flash a console window.
         let mut command = std::process::Command::new(program);
@@ -250,23 +255,23 @@ impl Platform for WindowsPlatform {
         if msys { PathStyle::Msys } else { PathStyle::Cygwin }
     }
 
-    fn file_details(&self, path: &Path) -> crate::FileDetails {
+    fn file_details(&self, path: &LocalPath) -> crate::FileDetails {
         details::file_details(path)
     }
 
-    fn set_permissions(&self, _path: &Path, _mode: u32) -> io::Result<()> {
+    fn set_permissions(&self, _path: &LocalPath, _mode: u32) -> io::Result<()> {
         Err(io::Error::new(io::ErrorKind::Unsupported, filemar_core::i18n::t("platform.no_unix_permissions")))
     }
 
-    fn launch(&self, program: &str, args: &[String], dir: &Path, elevated: bool) -> io::Result<()> {
+    fn launch(&self, program: &str, args: &[String], dir: &LocalPath, elevated: bool) -> io::Result<()> {
         shell::launch(program, args, dir, elevated)
     }
 
-    fn open_terminal(&self, dir: &Path) -> io::Result<()> {
+    fn open_terminal(&self, dir: &LocalPath) -> io::Result<()> {
         links::open_terminal(dir)
     }
 
-    fn create_link(&self, target: &Path, link: &Path) -> io::Result<()> {
+    fn create_link(&self, target: &Path, link: &LocalPath) -> io::Result<()> {
         links::create_shortcut(target, link)
     }
 
@@ -278,16 +283,16 @@ impl Platform for WindowsPlatform {
         drive_watch::watch(changed);
     }
 
-    fn create_symlink(&self, target: &Path, link: &Path) -> io::Result<()> {
+    fn create_symlink(&self, target: &Path, link: &LocalPath) -> io::Result<()> {
         links::create_symlink(target, link)
     }
 
-    fn shortcut_target(&self, link: &Path) -> Option<PathBuf> {
+    fn shortcut_target(&self, link: &LocalPath) -> Option<PathBuf> {
         let is_lnk = link.extension().is_some_and(|e| e.eq_ignore_ascii_case("lnk"));
         if is_lnk { links::shortcut_target(link) } else { None }
     }
 
-    fn run_as_user(&self, exe: &Path) -> io::Result<()> {
+    fn run_as_user(&self, exe: &LocalPath) -> io::Result<()> {
         shell::run_as_user(exe)
     }
 
@@ -351,7 +356,7 @@ impl Platform for WindowsPlatform {
         drives::drives()
     }
 
-    fn disk_space(&self, path: &Path) -> Option<DiskSpace> {
+    fn disk_space(&self, path: &LocalPath) -> Option<DiskSpace> {
         drives::disk_space(path)
     }
 
@@ -392,7 +397,7 @@ impl Platform for WindowsPlatform {
         explorer_args::hand_off(raw)
     }
 
-    fn has_preview_handler(&self, path: &Path) -> bool {
+    fn has_preview_handler(&self, path: &LocalPath) -> bool {
         preview_host::handler_for(path).is_some()
     }
 
@@ -435,7 +440,7 @@ impl Platform for WindowsPlatform {
     fn spawn_shell(
         &self,
         shell: &filemar_core::terminal::shell::ShellInfo,
-        dir: &Path,
+        dir: &LocalPath,
         size: crate::pty::PtySize,
     ) -> io::Result<crate::pty::SpawnedPty> {
         pty::spawn(shell, dir, size)

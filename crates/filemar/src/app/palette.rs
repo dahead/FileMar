@@ -397,7 +397,9 @@ impl super::Root {
                 let (platform, path) = (Shared::get(cx).platform, path.clone());
                 // Opening may block (file associations); never on the UI thread.
                 std::thread::spawn(move || {
-                    if let Err(e) = platform.open(&path, filemar_platform::ParentWindow(0)) {
+                    let opened = crate::archive::require_local(&path)
+                        .and_then(|local| platform.open(&local, filemar_platform::ParentWindow(0)));
+                    if let Err(e) = opened {
                         crate::notice::error(filemar_core::tf!("common.cannot_open", path.display(), e));
                     }
                 });

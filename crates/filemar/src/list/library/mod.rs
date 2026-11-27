@@ -25,6 +25,7 @@ use filemar_core::control::Control;
 use filemar_core::folder_colors::Rgb;
 use filemar_core::library::{Shelf, Volume};
 use filemar_core::listing::ItemIx;
+use filemar_core::place::LocalPath;
 use filemar_core::settings::ViewMode;
 use std::collections::HashMap;
 use std::ffi::OsString;
@@ -362,5 +363,14 @@ impl Library {
         }
         let &item = self.shelved(vcx)?.dirs.get(s as usize - 1)?;
         Some(vcx.item_path(item))
+    }
+
+    /// The folder of shelf `s` on this computer (for the e-books' covers); `None` where the shown folder is not one.
+    fn local_shelf<'v>(&self, vcx: &'v ViewRead<'_>, s: u32) -> Option<std::borrow::Cow<'v, LocalPath>> {
+        if s == 0 {
+            return vcx.core.place().local_folder().map(std::borrow::Cow::Borrowed);
+        }
+        let &item = self.shelved(vcx)?.dirs.get(s as usize - 1)?;
+        vcx.local_item(item).map(|i| std::borrow::Cow::Owned(i.path()))
     }
 }

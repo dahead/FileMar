@@ -8,7 +8,7 @@ use super::super::FileList;
 use super::Plat;
 use super::render::{ObjDraw, Pic};
 use super::sprites::CANVAS;
-use crate::icons::{Icon, Icons, ItemAt};
+use crate::icons::{Icon, Icons, LocalItem};
 use crate::list::view_cx::ViewMut;
 use crate::shared::Shared;
 use crate::theme::plat as tp;
@@ -27,7 +27,8 @@ impl Plat {
             self.thumbs_for = Some(stamp);
         }
         let wanted = draws.iter().any(|d| d.pic == Pic::File(IMAGE) && !self.thumbs.contains_key(&d.item));
-        if !wanted || !Shared::get(cx).settings.show_thumbnails || !vcx.core.has_local_items() || vcx.in_search() {
+        let local = vcx.core.place().local_folder().is_some();
+        if !wanted || !Shared::get(cx).settings.show_thumbnails || !local || vcx.in_search() {
             return false;
         }
         Icons::ensure(cx);
@@ -35,6 +36,7 @@ impl Plat {
         let mut more = false;
         cx.update_global::<Icons, _>(|icons, _| {
             vcx.core.icon_generation(icons);
+            let Some(folder) = vcx.core.place().local_folder() else { return };
             let mut budget = tp::THUMBS_PER_FRAME;
             for d in draws.iter().filter(|d| d.pic == Pic::File(IMAGE)) {
                 if self.thumbs.contains_key(&d.item) {
@@ -48,8 +50,8 @@ impl Plat {
                 let it = &vcx.core.listing[i];
                 let name = vcx.core.listing.os_name(i);
                 let stamp = (it.modified, it.size);
-                let at = ItemAt::In(vcx.core.folder(), name);
-                if let Some(icon) = icons.thumbnail(at, stamp, tp::THUMB_PX, vcx.core.icon_generation.id) {
+                let item = LocalItem::In(folder, name);
+                if let Some(icon) = icons.thumbnail(item, stamp, tp::THUMB_PX, vcx.core.icon_generation.id) {
                     self.thumbs.insert(d.item, shrink(&icon));
                     budget -= 1;
                 }
