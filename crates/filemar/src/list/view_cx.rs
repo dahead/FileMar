@@ -85,6 +85,21 @@ impl<C: Deref<Target = ListCore>> ViewCx<'_, C> {
         self.info.tagged_path(&self.core, i)
     }
 
+    /// Folder of item `i`.
+    pub fn item_folder(&self, i: usize) -> PathBuf {
+        self.info.item_folder(&self.core, i)
+    }
+
+    /// The place an item is (drive, user folder), which picks its icon.
+    pub fn place(&self, item: u32) -> Option<filemar_platform::PlaceIcon> {
+        self.info.place(item)
+    }
+
+    /// A network drive of This PC that does not answer.
+    pub fn is_unreachable(&self, item: u32) -> bool {
+        self.info.is_unreachable(item)
+    }
+
     /// Opacity of an item: hidden, cut, unreachable and (while comparing) unchanged items are faded.
     pub fn fade(&self, item: u32, it: &FileItem) -> f32 {
         self.info.fade(&self.core, item, it)
@@ -216,8 +231,12 @@ impl FileList {
 
     /// The same for a call that only reads the list (tooltips, anchors, hit tests).
     pub(super) fn read_views<R>(&self, f: impl FnOnce(&ViewStates, &ViewRead<'_>) -> R) -> R {
-        let vcx = ViewCx { core: &self.core, info: self.info(), requests: Vec::new() };
-        f(&self.views, &vcx)
+        f(&self.views, &self.view_read())
+    }
+
+    /// The list as the views read it, for painting helpers the list shares with them (icons).
+    pub(super) fn view_read(&self) -> ViewRead<'_> {
+        ViewCx { core: &self.core, info: self.info(), requests: Vec::new() }
     }
 
     fn run_requests(&mut self, requests: Vec<ListRequest>, cx: &mut Context<Self>) {

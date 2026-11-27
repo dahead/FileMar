@@ -21,6 +21,11 @@ pub(super) struct FolderColorMap {
 }
 
 impl FolderColorMap {
+    /// The place `item` is (drive, user folder), which picks its icon.
+    pub(super) fn place_of(&self, item: u32) -> Option<filemar_platform::PlaceIcon> {
+        self.places.get(&item).copied()
+    }
+
     /// The color of `item`: its own, else the one the shown folder passes on.
     pub(super) fn color_of(&self, item: u32) -> Option<Rgb> {
         self.items.get(&item).copied().or(self.inherited)
@@ -74,11 +79,6 @@ impl FileList {
                 self.colors.items.insert(i as u32, *color);
             }
         }
-    }
-
-    /// The place an item is (drive in This PC, Documents in the home folder), which picks its icon.
-    pub(super) fn place(&self, item: u32) -> Option<filemar_platform::PlaceIcon> {
-        self.colors.places.get(&item).copied()
     }
 
     pub(super) fn folder_color(&self, item: u32) -> Option<Rgb> {

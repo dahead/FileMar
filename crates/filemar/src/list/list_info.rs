@@ -182,6 +182,30 @@ impl<'a> ListInfo<'a> {
         }
     }
 
+    /// Folder of item `i`.
+    pub fn item_folder(&self, core: &ListCore, i: usize) -> PathBuf {
+        if let Some(parent) = self.trash_entry(core, i).and_then(|e| e.real.parent()) {
+            return parent.to_path_buf();
+        }
+        if let Some(parent) = self.tagged_path(core, i).and_then(Path::parent) {
+            return parent.to_path_buf();
+        }
+        match self.search {
+            Some(r) => r.root.join(&r.dirs[r.item_dir[i] as usize]),
+            None => core.folder.clone(),
+        }
+    }
+
+    /// The place an item is (drive in This PC, Documents in the home folder), which picks its icon.
+    pub fn place(&self, item: u32) -> Option<filemar_platform::PlaceIcon> {
+        self.colors.place_of(item)
+    }
+
+    /// A network drive of This PC that does not answer.
+    pub fn is_unreachable(&self, item: u32) -> bool {
+        self.unreachable.contains(item)
+    }
+
     /// The compare marks, while their item indices still mean the shown items (a change in place keeps them until
     /// new marks arrive, so nothing flickers; another folder or a re-read with other names drops them).
     pub fn compare_marks(&self, core: &ListCore) -> Option<&'a [CompareMark]> {

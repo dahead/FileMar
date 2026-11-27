@@ -182,7 +182,9 @@ impl FileList {
         let row = row_of(&self.core.view, r.item)?;
         match self.core.mode() {
             ViewMode::Landscape | ViewMode::Fsn => return self.scape_rename_rect(r.item, m::LIST_ROW_HEIGHT - 4.0),
-            ViewMode::Timeline => return self.timeline_rename_rect(r.item, m::LIST_ROW_HEIGHT - 4.0),
+            ViewMode::Timeline => {
+                return self.read_views(|v, _| v.timeline.rename_rect(r.item, m::LIST_ROW_HEIGHT - 4.0));
+            }
             ViewMode::Fps => return Some(self.fps_rename_rect(m::LIST_ROW_HEIGHT)),
             ViewMode::Platformer => return Some(self.plat_rename_rect(m::LIST_ROW_HEIGHT)),
             ViewMode::Metro => return self.metro_rename_rect(row),

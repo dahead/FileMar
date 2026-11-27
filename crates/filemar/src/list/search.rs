@@ -256,16 +256,7 @@ impl FileList {
 
     /// Folder of item `i`.
     pub(super) fn item_folder(&self, i: usize) -> PathBuf {
-        if let Some(parent) = self.trash_entry(i).and_then(|e| e.real.parent()) {
-            return parent.to_path_buf();
-        }
-        if let Some(parent) = self.tagged_path(i).and_then(Path::parent) {
-            return parent.to_path_buf();
-        }
-        match &self.search {
-            Some(r) => r.root.join(&r.dirs[r.item_dir[i] as usize]),
-            None => self.core.folder.clone(),
-        }
+        self.info().item_folder(&self.core, i)
     }
 
     /// Text of the "Folder" column: the searched folder's name plus the relative folder.

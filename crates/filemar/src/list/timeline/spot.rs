@@ -6,10 +6,13 @@
 
 use super::super::{FileList, ListEvent};
 use super::Hit;
+use super::Timeline;
 use crate::anim::Anim;
+use crate::list::view_cx::ViewMut;
 use crate::shared::Shared;
 use crate::theme::mix;
 use crate::theme::timeline::{self as tm, SkyColors};
+use filemar_core::settings::ViewMode;
 use gpui::{Context, Rgba};
 
 /// What lights up.
@@ -47,27 +50,27 @@ impl Light {
     }
 }
 
-impl FileList {
+impl Timeline {
     /// The spotlight before a frame: what lights up now (`alt`: Alt is held), and its strength. Returns whether it
     /// still fades (another frame is needed).
-    pub(super) fn timeline_spot(&mut self, alt: bool, cx: &mut Context<Self>) -> bool {
+    pub(super) fn spot(&mut self, vcx: &mut ViewMut<'_>, alt: bool, cx: &mut Context<FileList>) -> bool {
         let now = crate::anim::now();
         let duration = crate::anim::duration(tm::SPOT_FADE, &Shared::get(cx).settings);
-        let placed = self.views.timeline.placed;
-        let hovered = match self.views.timeline.hovered.and_then(Hit::segment) {
-            Some(pos) if alt => self.views.timeline.by_pos.get(pos).copied(),
+        let placed = self.placed;
+        let hovered = match self.hovered.and_then(Hit::segment) {
+            Some(pos) if alt => self.by_pos.get(pos).copied(),
             _ => None,
         };
-        let key = match (hovered, self.type_ahead.active()) {
+        let key = match (hovered, vcx.type_ahead()) {
             (Some(item), _) => {
-                let folder = self.core.listing.item(item as usize).is_dir();
-                let ext = if folder { String::new() } else { self.core.listing.ext(item as usize).to_lowercase() };
+                let folder = vcx.core.listing.item(item as usize).is_dir();
+                let ext = if folder { String::new() } else { vcx.core.listing.ext(item as usize).to_lowercase() };
                 Some(SpotKey::Kind { folder, ext, placed })
             }
             (None, Some(text)) => Some(SpotKey::Typed { text: text.to_owned(), placed }),
             (None, None) => None,
         };
-        let spot = &mut self.views.timeline.spot;
+        let spot = &mut self.spot;
         spot.alt = alt;
         if !alt {
             spot.alt_used = false;
@@ -80,56 +83,55 @@ impl FileList {
         }
         match key {
             Some(key) => {
-                if self.views.timeline.spot.key.as_ref() != Some(&key) {
-                    self.timeline_find_spot(&key);
-                    self.views.timeline.spot.key = Some(key);
+                if self.spot.key.as_ref() != Some(&key) {
+                    self.find_spot(vcx, &key);
+                    self.spot.key = Some(key);
                 }
-                self.views.timeline.spot.light.set(1.0, now, duration);
+                self.spot.light.set(1.0, now, duration);
             }
             None => {
                 // The matches stay while the light fades out.
-                self.views.timeline.spot.light.set(0.0, now, duration);
+                self.spot.light.set(0.0, now, duration);
             }
         }
-        self.views.timeline.spot.light.is_moving(now, duration)
+        self.spot.light.is_moving(now, duration)
     }
 
     /// Marks the positions the spotlight lights for `key`.
-    fn timeline_find_spot(&mut self, key: &SpotKey) {
-        let mut lit = std::mem::take(&mut self.views.timeline.spot.lit);
+    fn find_spot(&mut self, vcx: &mut ViewMut<'_>, key: &SpotKey) {
+        let mut lit = std::mem::take(&mut self.spot.lit);
         lit.clear();
-        let items = self.views.timeline.by_pos.iter().map(|&i| i as usize);
+        let items = self.by_pos.iter().map(|&i| i as usize);
         match key {
-            SpotKey::Kind { folder: true, .. } => lit.extend(items.map(|i| self.core.listing.item(i).is_dir())),
-            SpotKey::Kind { ext, .. } => lit
-                .extend(items.map(|i| {
-                    !self.core.listing.item(i).is_dir() && self.core.listing.ext(i).eq_ignore_ascii_case(ext)
-                })),
+            SpotKey::Kind { folder: true, .. } => lit.extend(items.map(|i| vcx.core.listing.item(i).is_dir())),
+            SpotKey::Kind { ext, .. } => lit.extend(
+                items.map(|i| !vcx.core.listing.item(i).is_dir() && vcx.core.listing.ext(i).eq_ignore_ascii_case(ext)),
+            ),
             SpotKey::Typed { text, .. } => {
-                lit.extend(items.map(|i| self.core.listing.lower(i).starts_with(text.as_str())))
+                lit.extend(items.map(|i| vcx.core.listing.lower(i).starts_with(text.as_str())))
             }
         }
-        self.views.timeline.spot.lit = lit;
+        self.spot.lit = lit;
     }
 
     /// The spotlight's strength at `now` (0: off).
-    pub(super) fn timeline_light(&self, now: f64, duration: f32) -> Light {
-        let spot = &self.views.timeline.spot;
-        if spot.key.is_none() || spot.lit.len() != self.views.timeline.by_pos.len() {
+    pub(super) fn light(&self, now: f64, duration: f32) -> Light {
+        let spot = &self.spot;
+        if spot.key.is_none() || spot.lit.len() != self.by_pos.len() {
             return Light(0.0);
         }
         Light(spot.light.get(now, duration))
     }
 
     /// Whether the spotlight lights position `pos`.
-    pub(super) fn timeline_lit(&self, pos: usize) -> bool {
-        self.views.timeline.spot.lit.get(pos).copied().unwrap_or(false)
+    pub(super) fn lit(&self, pos: usize) -> bool {
+        self.spot.lit.get(pos).copied().unwrap_or(false)
     }
 
     /// Alt is held (`alt`) or not: a frame where that changes what the spotlight shows.
-    pub(super) fn timeline_alt(&mut self, alt: bool, cx: &mut Context<Self>) {
-        if self.is_timeline() && alt != self.views.timeline.spot.alt {
-            self.views.timeline.spot.alt = alt;
+    pub(super) fn alt(&mut self, vcx: &mut ViewMut<'_>, alt: bool, cx: &mut Context<FileList>) {
+        if (vcx.core.mode() == ViewMode::Timeline) && alt != self.spot.alt {
+            self.spot.alt = alt;
             cx.notify();
         }
     }

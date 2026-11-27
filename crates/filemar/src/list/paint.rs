@@ -4,6 +4,7 @@
 use super::FileList;
 use super::geom::{Rect, V2, v2};
 use super::text::{Align, Painter, Size, faded};
+use super::view_cx::ViewRead;
 use crate::icons::{Icon, Icons};
 use crate::theme::{Palette, metrics as m, mix};
 use filemar_core::listing::{ATTR_PINNED, FileItem};
@@ -86,7 +87,7 @@ pub(super) struct IconCtx<'a> {
 /// Draws the icon of `item` centered in `rect` (`size` = icon size in points); `under` is the color below it
 /// (faded items blend towards it).
 pub(super) fn icon(
-    list: &FileList,
+    list: &ViewRead<'_>,
     painter: &mut Painter,
     c: &mut IconCtx,
     rect: Rect,
@@ -102,9 +103,9 @@ pub(super) fn icon(
     let generation = list.core.icon_generation.id;
     let mut found: Option<Icon> = None;
     // Search results lie in subfolders (a path per visible item, only while results are shown).
-    let folder = match list.search {
-        Some(_) => std::borrow::Cow::Owned(list.item_folder(i)),
-        None => std::borrow::Cow::Borrowed(list.core.folder.as_path()),
+    let folder = match list.in_search() {
+        true => std::borrow::Cow::Owned(list.item_folder(i)),
+        false => std::borrow::Cow::Borrowed(list.core.folder.as_path()),
     };
     // Items on a server are not on this computer: their type's icon (no file is read for it).
     let local = !filemar_core::remote::is_remote(&folder);
@@ -146,7 +147,12 @@ pub(super) fn icon(
             if it.is_link() {
                 link_mark(painter, target, c.palette);
             }
-            super::compare::badge(painter, target, list.compare_mark(item), c.palette);
+            super::compare::badge(
+                painter,
+                target,
+                list.compare_marks().and_then(|m| m.get(item as usize).copied()),
+                c.palette,
+            );
         }
         None => {
             let folder = color.map(|c| gpui::rgb(u32::from_be_bytes([0, c.0, c.1, c.2])));
@@ -158,7 +164,12 @@ pub(super) fn icon(
             if it.is_link() {
                 link_mark(painter, target, c.palette);
             }
-            super::compare::badge(painter, target, list.compare_mark(item), c.palette);
+            super::compare::badge(
+                painter,
+                target,
+                list.compare_marks().and_then(|m| m.get(item as usize).copied()),
+                c.palette,
+            );
         }
     }
 }

@@ -4,7 +4,8 @@
 //! (and the streaks are left out). The wheel, the scroll bar, a zoom and a new folder or unit stop a glide where it
 //! is.
 
-use super::super::FileList;
+use super::Timeline;
+use crate::list::view_cx::ViewMut;
 use crate::shared::Shared;
 use crate::theme::timeline as tm;
 
@@ -17,16 +18,15 @@ pub(super) struct Glide {
     duration: f32,
 }
 
-impl FileList {
+impl Timeline {
     /// Brings tower `i` into view with the least scroll (as far as the skyline reaches), gliding where the way is
     /// long. Returns whether a glide started (another frame is needed).
-    pub(super) fn timeline_show_tower(&mut self, i: usize, cx: &gpui::App) -> bool {
-        let tl = &*self.views.timeline;
-        let Some(tower) = tl.sky.towers.get(i) else { return false };
-        let (u, bar) = (tower.u, tl.bar());
-        let view = tl.frame.length() - 2.0 * tm::LANE_PAD;
+    pub(super) fn show_tower(&mut self, vcx: &mut ViewMut<'_>, i: usize, cx: &gpui::App) -> bool {
+        let Some(tower) = self.sky.towers.get(i) else { return false };
+        let (u, bar) = (tower.u, self.bar());
+        let view = self.frame.length() - 2.0 * tm::LANE_PAD;
         // Where the view goes: a glide under way counts with its end.
-        let offset = tl.glide.map_or_else(|| self.timeline_offset(), |g| g.to);
+        let offset = self.glide.map_or_else(|| self.offset(&vcx.read()), |g| g.to);
         let to = if u < offset {
             u
         } else if u + bar > offset + view {
@@ -34,38 +34,38 @@ impl FileList {
         } else {
             return false;
         };
-        let max = if tl.frame.vertical { self.core.scroll.max().y } else { self.core.scroll.max().x };
+        let max = if self.frame.vertical { vcx.core.scroll.max().y } else { vcx.core.scroll.max().x };
         let to = to.clamp(0.0, max.max(0.0));
-        let from = self.timeline_offset();
+        let from = self.offset(&vcx.read());
         let settings = &Shared::get(cx).settings;
         let duration = crate::anim::duration(tm::GLIDE, settings);
-        if (to - from).abs() <= tl.frame.length() * tm::GLIDE_FAR || duration <= 0.0 {
-            self.views.timeline.glide = None;
-            self.set_timeline_offset(to);
+        if (to - from).abs() <= self.frame.length() * tm::GLIDE_FAR || duration <= 0.0 {
+            self.glide = None;
+            self.set_offset(vcx, to);
             return false;
         }
         let now = crate::anim::now();
-        self.views.timeline.glide = Some(Glide { from, to, start: now, duration });
+        self.glide = Some(Glide { from, to, start: now, duration });
         if !crate::anim::transitions_off(settings) {
-            self.views.timeline.fx.rush(to - from, tm::GLIDE_STREAKS, now);
+            self.fx.rush(to - from, tm::GLIDE_STREAKS, now);
         }
         true
     }
 
     /// Moves a glide on (before the frame is placed). Returns whether it goes on (another frame is needed).
-    pub(super) fn timeline_glide_step(&mut self) -> bool {
-        let Some(g) = self.views.timeline.glide else { return false };
+    pub(super) fn glide_step(&mut self, vcx: &mut ViewMut<'_>) -> bool {
+        let Some(g) = self.glide else { return false };
         let t = (((crate::anim::now() - g.start) as f32) / g.duration).clamp(0.0, 1.0);
         let k = 1.0 - (1.0 - t).powi(3);
-        self.set_timeline_offset(g.from + (g.to - g.from) * k);
+        self.set_offset(vcx, g.from + (g.to - g.from) * k);
         if t >= 1.0 {
-            self.views.timeline.glide = None;
+            self.glide = None;
         }
         t < 1.0
     }
 
     /// Stops a glide where it is (the user scrolls or zooms, another folder or unit comes in).
-    pub(super) fn timeline_stop_glide(&mut self) {
-        self.views.timeline.glide = None;
+    pub(super) fn stop_glide(&mut self) {
+        self.glide = None;
     }
 }

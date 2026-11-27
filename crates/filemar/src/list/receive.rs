@@ -133,7 +133,9 @@ impl FileList {
             Async::Media(key, read) => self.set_media(key, read),
             Async::Scape(generation, tree, tags) => self.set_scape_tree(generation, tree, tags),
             Async::ScapeBehind(generation, behind) => self.set_scape_behind(generation, behind),
-            Async::Timeline(key, tree, names) => self.set_timeline_folders(key, tree, names),
+            Async::Timeline(key, tree, names) => {
+                self.with_views(cx, |v, vcx, _| v.timeline.set_folders(vcx, key, tree, names));
+            }
             Async::Metro(anchor, tree, tags) => self.with_views(cx, |v, _, _| v.metro.receive_tree(anchor, tree, tags)),
             Async::Fps(generation, tree, names) => self.set_fps_counts(generation, tree, names),
             Async::Plat(generation, found) => self.set_plat_found(generation, *found),

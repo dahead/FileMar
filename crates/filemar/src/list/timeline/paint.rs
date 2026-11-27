@@ -11,26 +11,29 @@ use super::super::FileList;
 use super::super::geom::{Rect, V2, v2};
 use super::super::paint::IconCtx;
 use super::super::text::{Painter, faded};
+use super::Timeline;
 use super::spot::Light;
 use super::{Frame, Hit, Stand, fx, scenery};
 use crate::icons::Icons;
+use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::shared::Shared;
 use crate::theme::mix;
 use crate::theme::timeline::{self as tm, SkyColors};
 use gpui::{BorrowAppContext, Bounds, Context, Hitbox, Pixels, Rgba, Window};
 
-impl FileList {
-    pub(in crate::list) fn paint_timeline(
+impl Timeline {
+    pub(in crate::list) fn paint(
         &mut self,
+        vcx: &mut ViewMut<'_>,
         bounds: Bounds<Pixels>,
         hitbox: Hitbox,
         window: &mut Window,
-        cx: &mut Context<Self>,
+        cx: &mut Context<FileList>,
     ) {
         let area = Rect::from_bounds(bounds);
-        (self.core.body, self.core.origin) = (area, area.min);
-        if let Some(to) = self.core.scroll.reset_to.take() {
-            self.core.scroll.offset = to;
+        (vcx.core.body, vcx.core.origin) = (area, area.min);
+        if let Some(to) = vcx.core.scroll.reset_to.take() {
+            vcx.core.scroll.offset = to;
         }
         let vertical = Shared::get(cx).settings.timeline_vertical;
         let bar = super::super::scroll::BAR;
@@ -44,54 +47,54 @@ impl FileList {
             let sky = (axis - area.top() - tm::TOP_PAD).max(1.0);
             Frame { area, vertical, axis, zero: 0.0, sky, unit: 1.0 }
         };
-        let mut moving = self.timeline_sync(frame, cx);
+        let mut moving = self.sync(vcx, frame, cx);
         let pointer = V2::from_point(window.mouse_position());
-        self.core.pointer.pos = pointer;
-        moving |= self.timeline_drag_scroll();
-        self.timeline_hover(hitbox.is_hovered(window), pointer, cx);
-        moving |= self.timeline_spot(window.modifiers().alt, cx);
+        vcx.core.pointer.pos = pointer;
+        moving |= self.drag_scroll(vcx);
+        self.hover(hitbox.is_hovered(window), pointer, cx);
+        moving |= self.spot(vcx, window.modifiers().alt, cx);
         let now = crate::anim::now();
         let glow = crate::anim::duration(tm::GLOW, &Shared::get(cx).settings);
-        let light = self.timeline_light(now, crate::anim::duration(tm::SPOT_FADE, &Shared::get(cx).settings));
-        moving |= self.views.timeline.fx.moving(now, glow);
-        moving |= self.views.timeline.live.moving(now);
-        let old_tip = self.core.pointer.tip.map(|t| t.1);
-        self.core.pointer.tip = self.timeline_tip();
-        let colors = SkyColors::new(self.core.palette);
-        let offset = self.timeline_offset();
-        let f = self.views.timeline.frame;
+        let light = self.light(now, crate::anim::duration(tm::SPOT_FADE, &Shared::get(cx).settings));
+        moving |= self.fx.moving(now, glow);
+        moving |= self.live.moving(now);
+        let old_tip = vcx.core.pointer.tip.map(|t| t.1);
+        vcx.core.pointer.tip = self.tip();
+        let colors = SkyColors::new(vcx.core.palette);
+        let offset = self.offset(&vcx.read());
+        let f = self.frame;
         let mut buf = std::mem::take(&mut self.buf);
         let (scale, thumbnails) = (window.scale_factor(), Shared::get(cx).settings.show_thumbnails);
         let this = cx.entity().downgrade();
         Icons::ensure(cx);
         cx.update_global::<Icons, _>(|icons, cx| {
-            self.core.icon_generation(icons);
+            vcx.core.icon_generation(icons);
             icons.drop_evicted(window, cx);
-            let mut ic = IconCtx { icons, scale, thumbnails, palette: self.core.palette };
+            let mut ic = IconCtx { icons, scale, thumbnails, palette: vcx.core.palette };
             let mut pt = Painter::new(window, cx);
             pt.clipped(area, |pt| {
                 fx::paint_sky(pt, &f, &colors);
                 self.paint_age(pt, &colors);
-                self.paint_timeline_stars(pt, &colors, offset);
+                self.paint_stars(pt, &colors, offset);
                 self.paint_backdrop(pt, &colors, now);
-                fx::paint_streaks(pt, &f, &colors, &self.views.timeline.fx, now);
+                fx::paint_streaks(pt, &f, &colors, &self.fx, now);
                 self.paint_ground_rest(pt, &colors);
                 fx::paint_horizon(pt, &f, &colors);
-                self.paint_towers(pt, &mut ic, &colors, (now, glow), light);
+                self.paint_towers(&vcx.read(), pt, &mut ic, &colors, (now, glow), light);
                 self.paint_live(pt, &colors, now);
                 self.paint_axis(pt, &colors, &mut buf);
-                self.paint_plaque(pt, &colors);
+                self.paint_plaque(vcx, pt, &colors);
                 self.paint_range(pt, &colors);
-                fx::paint_flash(pt, &f, &colors, &self.views.timeline.fx, now);
-                self.empty_message(pt, area);
-                self.core.scroll.paint(pt, area, pointer, self.core.palette);
+                fx::paint_flash(pt, &f, &colors, &self.fx, now);
+                vcx.empty_message(pt, area);
+                vcx.core.scroll.paint(pt, area, pointer, vcx.core.palette);
             });
             if ic.icons.take_missed() {
                 ic.icons.wait(this);
             }
         });
         self.buf = buf;
-        if self.core.pointer.tip.map(|t| t.1) != old_tip {
+        if vcx.core.pointer.tip.map(|t| t.1) != old_tip {
             cx.notify(); // the tooltip target moved (render places it)
         }
         if moving {
@@ -102,56 +105,56 @@ impl FileList {
 
     fn paint_towers(
         &self,
+        vcx: &ViewRead<'_>,
         pt: &mut Painter,
         ic: &mut IconCtx,
         c: &SkyColors,
         (now, glow_duration): (f64, f32),
         light: Light,
     ) {
-        let tl = &*self.views.timeline;
-        let f = tl.frame;
+        let f = self.frame;
         let (u0, u1) = f.lane_range();
-        let w = tl.bar();
+        let w = self.bar();
         let detailed = f.unit >= tm::SEGMENT_MIN;
-        let content = detailed && self.timeline_detailed();
-        let any_selected = self.has_selection();
-        let selected = if self.core.inactive { mix(c.selected, c.label, 0.5) } else { c.selected };
+        let content = detailed && self.detailed();
+        let any_selected = vcx.core.has_selection();
+        let selected = if vcx.core.inactive { mix(c.selected, c.label, 0.5) } else { c.selected };
         let spot = light.0 > 0.0;
         let window = |lit: bool, sky: Rgba| light.tint(c.window, lit, c, sky);
-        for i in tl.sky.visible(u0 - w, u1) {
-            let tower = tl.sky.towers[i];
-            let grow = tl.fx.grow(f.zero + tower.u + w / 2.0, &f, now);
-            let st = tl.stand(i, grow);
+        for i in self.sky.visible(u0 - w, u1) {
+            let tower = self.sky.towers[i];
+            let grow = self.fx.grow(f.zero + tower.u + w / 2.0, &f, now);
+            let st = self.stand(i, grow);
             let (h, cut, s) = (st.h, st.cut, st.scale);
             if h < 0.5 {
                 continue;
             }
-            let glow = if tl.fx.glow_tower == Some(i) { tl.fx.glow.get(now, glow_duration) } else { 0.0 };
+            let glow = if self.fx.glow_tower == Some(i) { self.fx.glow.get(now, glow_duration) } else { 0.0 };
             let lit = |col: Rgba| if glow > 0.0 { mix(col, c.flash, 0.28 * glow) } else { col };
             if glow > 0.0 {
                 pt.rect(f.rect(tower.u - 3.0, tower.u + w + 3.0, 0.0, h + 3.0), 3.0, faded(c.selected, 0.13 * glow));
             }
             let (a, b) = (tower.u, tower.u + w);
             // What the spotlight dims fades towards the sky behind the tower.
-            let sky = tl.sky_color(c, a + w / 2.0, h / 2.0);
-            let windows = tl.tower_lit(i);
+            let sky = self.sky_color(c, a + w / 2.0, h / 2.0);
+            let windows = self.tower_lit(i);
             if detailed {
                 for pos in tower.positions() {
-                    let v0 = tl.sky.base[pos] * s;
+                    let v0 = self.sky.base[pos] * s;
                     if v0 >= h {
                         break;
                     }
-                    let v1 = ((tl.sky.base[pos] + tl.sky.weight[pos]) * s).min(h);
+                    let v1 = ((self.sky.base[pos] + self.sky.weight[pos]) * s).min(h);
                     let gap = if v1 - v0 >= tm::SEGMENT_MIN && v1 < h { 1.0 } else { 0.0 };
-                    let item = tl.by_pos[pos];
-                    let class = tl.sky.classes[pos];
+                    let item = self.by_pos[pos];
+                    let class = self.sky.classes[pos];
                     let folder = class == tm::FOLDER_RANK;
                     let color = match () {
-                        _ if self.core.sel.is_selected(item) => selected,
-                        _ if folder => self.timeline_folder_color(item, c),
+                        _ if vcx.core.sel.is_selected(item) => selected,
+                        _ if folder => self.folder_color(vcx, item, c),
                         _ => c.segment(class),
                     };
-                    let color = light.tint(color, self.timeline_lit(pos), c, sky);
+                    let color = light.tint(color, self.lit(pos), c, sky);
                     if folder {
                         paint_folder(pt, &f, (a, b), (v0, v1 - gap), lit(color));
                     } else {
@@ -159,15 +162,23 @@ impl FileList {
                     }
                     let shown = content && grow >= 1.0 && v1 <= st.hidden_from();
                     if shown {
-                        self.paint_segment_detail(pt, ic, c, f.rect(a, b, v0, v1 - gap), (item, class), lit(color));
+                        super::detail::paint_segment_detail(
+                            vcx,
+                            pt,
+                            ic,
+                            c,
+                            f.rect(a, b, v0, v1 - gap),
+                            (item, class),
+                            lit(color),
+                        );
                     }
-                    if windows && tl.window_at(pos) {
-                        let color = lit(window(self.timeline_lit(pos), sky));
+                    if windows && self.window_at(pos) {
+                        let color = lit(window(self.lit(pos), sky));
                         scenery::paint_window(pt, &f, (a, b), (v0, v1 - gap), color, (c.is_dark(), shown));
                     }
                 }
             } else {
-                for run in &tl.sky.runs[tower.run_range()] {
+                for run in &self.sky.runs[tower.run_range()] {
                     let v0 = run.base * s;
                     if v0 >= h {
                         break;
@@ -177,34 +188,34 @@ impl FileList {
                 }
                 if windows {
                     // Too thin to tell apart: the lit windows over their runs, at least a line each.
-                    for pos in tower.positions().filter(|&pos| tl.window_at(pos)) {
-                        let v0 = tl.sky.base[pos] * s;
-                        let v1 = (v0 + (tl.sky.weight[pos] * s).max(1.5)).min(h);
+                    for pos in tower.positions().filter(|&pos| self.window_at(pos)) {
+                        let v0 = self.sky.base[pos] * s;
+                        let v1 = (v0 + (self.sky.weight[pos] * s).max(1.5)).min(h);
                         if v0 < h {
-                            let color = lit(window(self.timeline_lit(pos), sky));
+                            let color = lit(window(self.lit(pos), sky));
                             scenery::paint_window(pt, &f, (a, b), (v0, v1), color, (false, false));
                         }
                     }
                 }
                 if spot {
                     // Too thin to tell apart: the lit ones over their dimmed runs, at least a line each.
-                    for pos in tower.positions().filter(|&pos| self.timeline_lit(pos)) {
-                        let v0 = tl.sky.base[pos] * s;
-                        let v1 = (v0 + (tl.sky.weight[pos] * s).max(1.5)).min(h);
+                    for pos in tower.positions().filter(|&pos| self.lit(pos)) {
+                        let v0 = self.sky.base[pos] * s;
+                        let v1 = (v0 + (self.sky.weight[pos] * s).max(1.5)).min(h);
                         if v0 < h {
                             pt.rect(
                                 f.rect(a, b, v0, v1),
                                 0.0,
-                                lit(light.tint(c.segment(tl.sky.classes[pos]), true, c, sky)),
+                                lit(light.tint(c.segment(self.sky.classes[pos]), true, c, sky)),
                             );
                         }
                     }
                 }
                 if any_selected {
                     for pos in tower.positions() {
-                        if self.core.sel.is_selected(tl.by_pos[pos]) {
-                            let v0 = tl.sky.base[pos] * s;
-                            let v1 = (v0 + (tl.sky.weight[pos] * s).max(1.5)).min(h);
+                        if vcx.core.sel.is_selected(self.by_pos[pos]) {
+                            let v0 = self.sky.base[pos] * s;
+                            let v1 = (v0 + (self.sky.weight[pos] * s).max(1.5)).min(h);
                             if v0 < h {
                                 pt.rect(f.rect(a, b, v0, v1), 0.0, lit(selected));
                             }
@@ -215,18 +226,18 @@ impl FileList {
             if cut {
                 // Taller than the view fits: the tower fades into the sky, as if it went on.
                 let fade = tm::CUT_FADE.min(h / 2.0);
-                let sky = tl.sky_color(c, a + w / 2.0, h);
+                let sky = self.sky_color(c, a + w / 2.0, h);
                 let angle = if f.vertical { 270.0 } else { 180.0 };
                 pt.gradient(f.rect(a, b, h - fade, h), angle, sky, faded(sky, 0.0));
                 // A lit item the fade hides shows as a mark above the tower, a selected one too.
-                let hidden = tl.first_hidden(i, st)..tower.positions().end;
-                if spot && hidden.clone().any(|pos| self.timeline_lit(pos)) {
+                let hidden = self.first_hidden(i, st)..tower.positions().end;
+                if spot && hidden.clone().any(|pos| self.lit(pos)) {
                     let (m0, m1) = st.mark();
                     pt.rect(f.rect(a, b, m0, m1), 1.0, faded(c.flash, light.0));
                 }
                 if any_selected
-                    && (tl.first_hidden(i, st)..tower.positions().end)
-                        .any(|pos| self.core.sel.is_selected(tl.by_pos[pos]))
+                    && (self.first_hidden(i, st)..tower.positions().end)
+                        .any(|pos| vcx.core.sel.is_selected(self.by_pos[pos]))
                 {
                     let (m0, m1) = st.mark();
                     pt.rect(f.rect(a, b, m0, m1), 1.0, selected);
@@ -236,23 +247,23 @@ impl FileList {
                 pt.rect(f.rect(a, b, (h - 1.0).max(0.0), h), 0.0, faded(c.flash, 0.35 + 0.4 * glow));
             }
             if glow > 0.0
-                && let Some(Hit::Segment(pos)) = tl.hovered
+                && let Some(Hit::Segment(pos)) = self.hovered
                 && tower.positions().contains(&pos)
             {
                 // The hovered segment (its tooltip's), lit and outlined; a thin one at least two pixels.
-                let (v0, v1) = tl.span(pos, st);
+                let (v0, v1) = self.span(pos, st);
                 let r = f.rect(a, b, v0, v1.max(v0 + 2.0));
                 pt.rect(r, 0.0, faded(c.flash, tm::HOVER_LIGHT * glow));
                 let line = v2(tm::HOVER_LINE, tm::HOVER_LINE);
                 pt.stroke(Rect::from_min_max(r.min - line, r.max + line), 1.0, tm::HOVER_LINE, faded(c.axis, glow));
             }
-            self.paint_marks(pt, &f, i, st, c);
+            self.paint_marks(vcx, pt, &f, i, st, c);
         }
     }
 
     /// A folder's tint: the color the user gave it, else the folder yellow.
-    pub(super) fn timeline_folder_color(&self, item: u32, c: &SkyColors) -> Rgba {
-        match self.folder_color(item) {
+    pub(super) fn folder_color(&self, vcx: &ViewRead<'_>, item: u32, c: &SkyColors) -> Rgba {
+        match vcx.folder_color(item) {
             Some(rgb) => mix(
                 Rgba { r: rgb.0 as f32 / 255.0, g: rgb.1 as f32 / 255.0, b: rgb.2 as f32 / 255.0, a: 1.0 },
                 c.label_major,
@@ -264,22 +275,21 @@ impl FileList {
 
     /// The keyboard's item and a folder a drag would drop into: a ring around their segment, or around the tower's
     /// mark where the fade of a cut tower hides it.
-    fn paint_marks(&self, pt: &mut Painter, f: &Frame, i: usize, st: Stand, c: &SkyColors) {
-        let tl = &*self.views.timeline;
-        let tower = tl.sky.towers[i];
+    fn paint_marks(&self, vcx: &ViewRead<'_>, pt: &mut Painter, f: &Frame, i: usize, st: Stand, c: &SkyColors) {
+        let tower = self.sky.towers[i];
         let ring = |pt: &mut Painter, pos: usize, color: Rgba| {
-            let (v0, v1) = tl.span(pos, st);
-            let r = f.rect(tower.u, tower.u + tl.bar(), v0, v1.max(v0 + 2.0));
+            let (v0, v1) = self.span(pos, st);
+            let r = f.rect(tower.u, tower.u + self.bar(), v0, v1.max(v0 + 2.0));
             pt.stroke(Rect::from_min_max(r.min - v2(2.0, 2.0), r.max + v2(2.0, 2.0)), 2.0, 1.5, color);
         };
-        if self.core.keyboard_focus
-            && let Some(pos) = self.core.sel.cursor.and_then(|c| self.timeline_pos_of(c))
+        if vcx.core.keyboard_focus
+            && let Some(pos) = vcx.core.sel.cursor.and_then(|c| self.pos_of(c))
             && tower.positions().contains(&pos)
         {
             ring(pt, pos, c.accent);
         }
-        if let Some(row) = self.core.drop_row
-            && let Some(&pos) = tl.sky.position.get(row)
+        if let Some(row) = vcx.core.drop_row
+            && let Some(&pos) = self.sky.position.get(row)
             && tower.positions().contains(&(pos as usize))
         {
             ring(pt, pos as usize, c.selected);

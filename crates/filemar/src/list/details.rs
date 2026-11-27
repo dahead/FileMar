@@ -57,7 +57,7 @@ pub(super) fn paint(
                         v2(cell.left() + m::CELL_PAD + icon_size / 2.0, cy),
                         v2(icon_size, icon_size),
                     );
-                    painter.clipped(clip, |pt| paint::icon(list, pt, ic, icon, item, icon_size, under));
+                    painter.clipped(clip, |pt| paint::icon(&list.view_read(), pt, ic, icon, item, icon_size, under));
                     let x0 = icon.right() + m::ICON_GAP;
                     let max = cell.right() - m::CELL_PAD - x0;
                     let mask = list.tag_mask(item);

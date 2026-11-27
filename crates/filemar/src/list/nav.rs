@@ -201,7 +201,7 @@ impl FileList {
         // A state not made yet has no scan to tell apart from a refreshed one.
         self.with_views(cx, |v, _, _| v.calendar.made_mut().map(|c| c.refreshed()));
         self.with_views(cx, |v, _, _| v.library.made_mut().map(|l| l.refreshed()));
-        self.timeline_refreshed();
+        self.with_views(cx, |v, _, _| v.timeline.made_mut().map(|t| t.refreshed()));
         self.reselect = Some(names);
         cx.notify();
     }
@@ -261,7 +261,7 @@ impl FileList {
         }
         self.removed += applied.removed.len();
         // Before the view changes: the timeline and the landscape still know where the gone items stood.
-        self.timeline_changes(&applied, cx);
+        self.with_views(cx, |v, vcx, cx| v.timeline.made_mut().map(|t| t.changes(vcx, &applied, cx)));
         self.scape_changes(&applied);
         self.with_views(cx, |v, vcx, _| v.metro.made_mut().map(|m| m.changes(vcx, &applied)));
         self.fps_changes(&applied, cx);

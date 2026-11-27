@@ -4,10 +4,10 @@
 //! ground under weekend days and night hours, and the warm lit windows of the files changed within the last day.
 //! Nothing of it moves on its own; what it shows is found once per build of the towers (the windows once a minute).
 
-use super::super::FileList;
 use super::super::geom::Rect;
 use super::super::text::{Painter, faded};
 use super::{Frame, Timeline, fx};
+use crate::list::view_cx::ViewMut;
 use crate::theme::mix;
 use crate::theme::timeline::{self as tm, SkyColors};
 use gpui::Rgba;
@@ -56,40 +56,39 @@ impl Timeline {
     }
 }
 
-impl FileList {
+impl Timeline {
     /// Finds the lit windows (files changed within [`tm::RECENT`]) when the towers were built anew or a minute
     /// passed.
-    pub(super) fn timeline_recent(&mut self) {
+    pub(super) fn recent(&mut self, vcx: &mut ViewMut<'_>) {
         // Unix seconds without the time zone's work: only the distance to the files' times counts.
         let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
-        let key = (self.views.timeline.placed, now.div_euclid(60));
-        if self.views.timeline.recent.key == Some(key) {
+        let key = (self.placed, now.div_euclid(60));
+        if self.recent.key == Some(key) {
             return;
         }
         let since = now - tm::RECENT;
-        let mut r = std::mem::take(&mut self.views.timeline.recent);
+        let mut r = std::mem::take(&mut self.recent);
         r.key = Some(key);
         r.by_pos.clear();
-        r.by_pos.extend(self.views.timeline.by_pos.iter().map(|&i| {
-            let it = self.core.listing.item(i as usize);
+        r.by_pos.extend(self.by_pos.iter().map(|&i| {
+            let it = vcx.core.listing.item(i as usize);
             !it.is_dir() && it.modified >= since
         }));
         r.towers.clear();
-        r.towers.extend(self.views.timeline.sky.towers.iter().map(|t| r.by_pos[t.positions()].contains(&true)));
-        self.views.timeline.recent = r;
+        r.towers.extend(self.sky.towers.iter().map(|t| r.by_pos[t.positions()].contains(&true)));
+        self.recent = r;
     }
 
     /// The sky by age over the plain sky, below the stars: deep night laid over the oldest side, fading out towards
     /// the newest, and the dawn glow rising from the horizon over the newest side (in slices along the view, each
     /// with the dawn of its middle).
     pub(super) fn paint_age(&self, pt: &mut Painter, c: &SkyColors) {
-        let tl = &*self.views.timeline;
-        let f = tl.frame;
-        if tl.sky.is_empty() {
+        let f = self.frame;
+        if self.sky.is_empty() {
             return;
         }
         let depth = fx::sky_depth(&f);
-        let len = tl.sky.length();
+        let len = self.sky.length();
         // Along the axis, newer to the right (down in the vertical view); across, the sky's top is away from it.
         let (along, across) = if f.vertical { (180.0, 270.0) } else { (90.0, 180.0) };
         let night = c.night;
@@ -102,7 +101,7 @@ impl FileList {
             let s0 = (f.start() + k as f32 * step).round();
             let s1 = (f.start() + (k + 1) as f32 * step).round();
             let (u0, u1) = (s0 - f.zero, s1 - f.zero);
-            let alpha = c.dawn.a * tl.dawn((u0 + u1) / 2.0);
+            let alpha = c.dawn.a * self.dawn((u0 + u1) / 2.0);
             if alpha > 0.003 {
                 let dawn = Rgba { a: 1.0, ..c.dawn };
                 pt.gradient(f.rect(u0, u1, 0.0, reach), across, faded(dawn, 0.0), faded(dawn, alpha));
@@ -111,27 +110,25 @@ impl FileList {
     }
 
     /// The stars, fading on the dawn side.
-    pub(super) fn paint_timeline_stars(&self, pt: &mut Painter, c: &SkyColors, offset: f32) {
-        let tl = &*self.views.timeline;
-        fx::paint_stars(pt, &tl.frame, c, offset, |u| tl.dawn(u));
+    pub(super) fn paint_stars(&self, pt: &mut Painter, c: &SkyColors, offset: f32) {
+        fx::paint_stars(pt, &self.frame, c, offset, |u| self.dawn(u));
     }
 
     /// The coarser unit's silhouettes behind the towers: one per group in view, as tall as its total against the
     /// tallest group's, growing with the towers in a time travel. None where there is only one group.
     pub(super) fn paint_backdrop(&self, pt: &mut Painter, c: &SkyColors, now: f64) {
-        let tl = &*self.views.timeline;
-        let sky = &tl.sky;
+        let sky = &self.sky;
         if sky.groups.len() < 2 || sky.group_max <= 0.0 {
             return;
         }
-        let f = tl.frame;
+        let f = self.frame;
         let (u0, u1) = f.lane_range();
-        let w = tl.bar();
+        let w = self.bar();
         let side = (sky.pitch() - w).max(0.0) * tm::BACKDROP_SIDE;
         for g in &sky.groups[sky.groups_of(sky.visible(u0 - w, u1))] {
             let r = g.tower_range();
             let (a, b) = (sky.towers[r.start].u - side, sky.towers[r.end - 1].u + w + side);
-            let grow = tl.fx.grow(f.zero + (a + b) / 2.0, &f, now);
+            let grow = self.fx.grow(f.zero + (a + b) / 2.0, &f, now);
             let h = g.units / sky.group_max * f.sky * tm::BACKDROP_SHARE * grow;
             if h >= 1.0 {
                 pt.rect(f.rect(a, b, 0.0, h), 2.0, c.backdrop);
@@ -141,17 +138,16 @@ impl FileList {
 
     /// The darker ground under the towers of weekend days and night hours, one strip per run of such towers.
     pub(super) fn paint_ground_rest(&self, pt: &mut Painter, c: &SkyColors) {
-        let tl = &*self.views.timeline;
-        let f = tl.frame;
+        let f = self.frame;
         let (u0, u1) = f.lane_range();
-        let (w, p) = (tl.bar(), tl.sky.pitch());
+        let (w, p) = (self.bar(), self.sky.pitch());
         let strip = |pt: &mut Painter, a: f32, b: f32| {
             pt.rect(f.rect(a - p / 2.0, b + p / 2.0, -1e5, 0.0).intersect(f.area), 0.0, c.ground_rest);
         };
         // The run under way: the middles of its first and last tower.
         let mut run: Option<(f32, f32)> = None;
-        for i in tl.sky.visible(u0 - p, u1 + p) {
-            let t = tl.sky.towers[i];
+        for i in self.sky.visible(u0 - p, u1 + p) {
+            let t = self.sky.towers[i];
             let mid = t.u + w / 2.0;
             run = match (run, t.rest) {
                 (Some((a, _)), true) if !t.after_jump => Some((a, mid)),

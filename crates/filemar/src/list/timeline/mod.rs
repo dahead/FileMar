@@ -33,6 +33,7 @@ pub(in crate::list) use list_view::TimelineView;
 
 use super::FileList;
 use super::geom::{Rect, V2, v2};
+use crate::list::view_cx::{ListRequest, ViewMut, ViewRead};
 use crate::theme::timeline as tm;
 use filemar_core::listing::sort::SortKey;
 use filemar_core::scape::scan::Tree;
@@ -172,6 +173,8 @@ impl Zoom {
 }
 
 pub(super) struct Timeline {
+    /// Scratch buffer for the axis labels.
+    buf: String,
     sky: Skyline,
     /// The items in the skyline's order, and each item's position in it (`u32::MAX`: not shown).
     by_pos: Vec<u32>,
@@ -234,6 +237,7 @@ pub(super) struct Timeline {
 impl Default for Timeline {
     fn default() -> Self {
         Timeline {
+            buf: String::new(),
             sky: Skyline::default(),
             by_pos: Vec::new(),
             item_pos: Vec::new(),
@@ -359,85 +363,77 @@ impl Timeline {
     }
 }
 
-impl FileList {
-    pub(super) fn is_timeline(&self) -> bool {
-        self.core.mode() == ViewMode::Timeline
-    }
-
+impl Timeline {
     /// The scroll offset along the axis, and setting it.
-    fn timeline_offset(&self) -> f32 {
-        if self.views.timeline.frame.vertical { self.core.scroll.offset.y } else { self.core.scroll.offset.x }
+    fn offset(&self, vcx: &ViewRead<'_>) -> f32 {
+        if self.frame.vertical { vcx.core.scroll.offset.y } else { vcx.core.scroll.offset.x }
     }
 
-    fn set_timeline_offset(&mut self, offset: f32) {
-        if self.views.timeline.frame.vertical {
-            self.core.scroll.offset.y = offset;
+    fn set_offset(&mut self, vcx: &mut ViewMut<'_>, offset: f32) {
+        if self.frame.vertical {
+            vcx.core.scroll.offset.y = offset;
         } else {
-            self.core.scroll.offset.x = offset;
+            vcx.core.scroll.offset.x = offset;
         }
     }
 
     /// What lies under window point `p` in the last paint.
-    fn timeline_hit(&self, p: V2) -> Option<Hit> {
-        let tl = &*self.views.timeline;
-        if !tl.frame.area.contains(p) {
+    fn hit(&self, p: V2) -> Option<Hit> {
+        if !self.frame.area.contains(p) {
             return None;
         }
-        if let Some(&(_, from, to)) = tl.labels.iter().find(|(r, ..)| r.contains(p)) {
+        if let Some(&(_, from, to)) = self.labels.iter().find(|(r, ..)| r.contains(p)) {
             return Some(Hit::Label(from, to));
         }
-        let (u, v) = tl.frame.uv(p);
+        let (u, v) = self.frame.uv(p);
         // The bar with a little room around a thin one.
-        let slack = ((tm::BAR_MIN * 3.0 - tl.bar()) / 2.0).max(0.0);
-        let next = tl.sky.towers.partition_point(|t| t.u <= u);
+        let slack = ((tm::BAR_MIN * 3.0 - self.bar()) / 2.0).max(0.0);
+        let next = self.sky.towers.partition_point(|t| t.u <= u);
         if v.abs() <= tm::GAP_HOT
             && next > 0
-            && tl.sky.towers.get(next).is_some_and(|t| t.after_jump)
-            && u > tl.sky.towers[next - 1].u + tl.bar() + slack
+            && self.sky.towers.get(next).is_some_and(|t| t.after_jump)
+            && u > self.sky.towers[next - 1].u + self.bar() + slack
         {
             return Some(Hit::Gap(next));
         }
-        let i = tl.sky.tower_at(u)?;
-        let du = u - tl.sky.towers[i].u;
-        let st = tl.stand(i, 1.0);
+        let i = self.sky.tower_at(u)?;
+        let du = u - self.sky.towers[i].u;
+        let st = self.stand(i, 1.0);
         let top = if st.cut { st.mark().1 } else { st.h } + 1.0;
-        if du > tl.bar() + slack || v < 0.0 || v > top {
+        if du > self.bar() + slack || v < 0.0 || v > top {
             return None;
         }
         let cut = st.cut && v >= st.h - st.fade();
         // In the fade of a cut tower: its highest segment still seen, not one the fade hides.
         let v = v.min(st.hidden_from() - 0.5);
-        let units = (v / st.scale).min(tl.sky.towers[i].units);
-        let pos = tl.sky.segment_at(i, units)?;
+        let units = (v / st.scale).min(self.sky.towers[i].units);
+        let pos = self.sky.segment_at(i, units)?;
         Some(if cut { Hit::Cut { tower: i, pos } } else { Hit::Segment(pos) })
     }
 
     /// Whether the towers were built for the items shown now (input before the next paint may find them stale).
-    fn timeline_current(&self) -> bool {
-        self.views
-            .timeline
-            .items_built
-            .is_some_and(|k| k.0 == self.core.view_version && k.1 == self.core.load_generation)
+    fn current(&self, vcx: &ViewRead<'_>) -> bool {
+        self.items_built.is_some_and(|k| k.0 == vcx.core.view_version && k.1 == vcx.core.load_generation)
     }
 
     /// The row of the item under window point `p` (drop targets).
-    pub(super) fn timeline_row_at(&self, p: V2) -> Option<usize> {
-        if !self.timeline_current() {
+    pub(super) fn row_at(&self, vcx: &ViewRead<'_>, p: V2) -> Option<usize> {
+        if !self.current(vcx) {
             return None;
         }
-        let pos = self.timeline_hit(p)?.segment()?;
-        self.views.timeline.sky.order.get(pos).map(|&row| row as usize)
+        let pos = self.hit(p)?.segment()?;
+        self.sky.order.get(pos).map(|&row| row as usize)
     }
 
     /// The position of `item` in the skyline's order.
-    fn timeline_pos_of(&self, item: u32) -> Option<usize> {
-        self.views.timeline.item_pos.get(item as usize).filter(|&&p| p != u32::MAX).map(|&p| p as usize)
+    fn pos_of(&self, item: u32) -> Option<usize> {
+        self.item_pos.get(item as usize).filter(|&&p| p != u32::MAX).map(|&p| p as usize)
     }
 
     /// Where the rename field goes in the timeline: beside the item's segment.
-    pub(super) fn timeline_rename_rect(&self, item: u32, height: f32) -> Option<Rect> {
-        let seg = self.views.timeline.segment_rect(self.timeline_pos_of(item)?)?;
-        let area = self.views.timeline.frame.area;
+    pub(super) fn rename_rect(&self, item: u32, height: f32) -> Option<Rect> {
+        let seg = self.segment_rect(self.pos_of(item)?)?;
+        let area = self.frame.area;
         let x = (seg.right() + 8.0).min(area.right() - tm::RENAME_WIDTH - 4.0).max(area.left() + 4.0);
         let y = (seg.center().y - height / 2.0).clamp(area.top() + 4.0, area.bottom() - height - 4.0);
         Some(Rect::from_min_size(v2(x, y), v2(tm::RENAME_WIDTH, height)))
@@ -445,76 +441,74 @@ impl FileList {
 
     /// The wheel and the zoom commands: the pitch grows (`factor` > 1) or shrinks around screen position `at`
     /// along the axis; past its ends the next finer or coarser unit takes over.
-    fn timeline_zoom_at(&mut self, factor: f32, at: f32, cx: &mut Context<Self>) {
-        let tl = &*self.views.timeline;
-        let target = tl.zoom.map_or(tl.pitch, |z| z.to) * factor;
+    fn zoom_at(&mut self, vcx: &mut ViewMut<'_>, factor: f32, at: f32, cx: &mut Context<FileList>) {
+        let target = self.zoom.map_or(self.pitch, |z| z.to) * factor;
         let next = if target > tm::PITCH_MAX {
-            tl.unit.finer()
+            self.unit.finer()
         } else if target < tm::PITCH_MIN {
-            tl.unit.coarser()
+            self.unit.coarser()
         } else {
             None
         };
-        if let Some(unit) = next.filter(|u| tl.fitting.contains(u)) {
+        if let Some(unit) = next.filter(|u| self.fitting.contains(u)) {
             // The new unit starts with the skyline as long as the zoom would have made it.
-            let pitch = match (tl.slots(tl.unit), tl.slots(unit)) {
+            let pitch = match (self.slots(self.unit), self.slots(unit)) {
                 (Some(old), Some(new)) => target * old / new,
                 _ => tm::PITCH,
             };
-            self.views.timeline.pending_anchor = tl.time_at(at).map(|t| (t, at));
-            self.views.timeline.pending_pitch = Some(pitch.clamp(tm::PITCH_MIN, tm::PITCH_MAX));
-            return self.set_timeline_unit_at(unit, cx);
+            self.pending_anchor = self.time_at(at).map(|t| (t, at));
+            self.pending_pitch = Some(pitch.clamp(tm::PITCH_MIN, tm::PITCH_MAX));
+            return self.set_unit_at(vcx, unit, cx);
         }
-        self.views.timeline.fitted = false;
-        self.timeline_stop_glide();
-        let tl = &*self.views.timeline;
+        self.fitted = false;
+        self.stop_glide();
         let to = target.clamp(tm::PITCH_MIN, tm::PITCH_MAX);
-        let pitch = tl.sky.pitch().max(1.0);
-        let anchor = (at - tl.frame.zero) / pitch;
+        let pitch = self.sky.pitch().max(1.0);
+        let anchor = (at - self.frame.zero) / pitch;
         let duration = crate::anim::duration(tm::ZOOM_DURATION, &crate::shared::Shared::get(cx).settings);
-        let from = tl.zoom.map_or(tl.pitch, |z| z.at(crate::anim::now()).0);
-        self.views.timeline.zoom = Some(Zoom { from, to, start: crate::anim::now(), duration, anchor, at });
+        let from = self.zoom.map_or(self.pitch, |z| z.at(crate::anim::now()).0);
+        self.zoom = Some(Zoom { from, to, start: crate::anim::now(), duration, anchor, at });
         cx.notify();
     }
 
     /// One zoom step around the middle of the view (Ctrl+Plus, Ctrl+Minus).
-    pub(super) fn timeline_zoom(&mut self, larger: bool, cx: &mut Context<Self>) {
+    pub(super) fn zoom(&mut self, vcx: &mut ViewMut<'_>, larger: bool, cx: &mut Context<FileList>) {
         let factor = if larger { tm::ZOOM_STEP } else { 1.0 / tm::ZOOM_STEP };
-        let f = self.views.timeline.frame;
-        self.timeline_zoom_at(factor, (f.start() + f.end()) / 2.0, cx);
+        let f = self.frame;
+        self.zoom_at(vcx, factor, (f.start() + f.end()) / 2.0, cx);
     }
 
-    fn set_timeline_unit_at(&mut self, unit: TimeUnit, cx: &mut Context<Self>) {
-        self.views.timeline.unit_requested = unit != self.views.timeline.unit;
-        self.edit_look(cx, |l| l.timeline_unit = Some(unit));
+    fn set_unit_at(&mut self, vcx: &mut ViewMut<'_>, unit: TimeUnit, cx: &mut Context<FileList>) {
+        self.unit_requested = unit != self.unit;
+        vcx.request(ListRequest::SetTimelineUnit(unit));
         cx.notify();
     }
 
     /// The date the timeline shows: the sorted date column's, else the modified date.
-    fn timeline_source(&self) -> SortKey {
-        match self.core.sort.key {
+    fn source(&self, vcx: &ViewRead<'_>) -> SortKey {
+        match vcx.core.sort.key {
             k @ (SortKey::Created | SortKey::Accessed | SortKey::Changed) => k,
             _ => SortKey::Modified,
         }
     }
 
     /// The unit the timeline's towers stand in, once there are towers.
-    pub(in crate::list) fn timeline_unit(&self) -> Option<TimeUnit> {
-        self.views.timeline.built_unit.filter(|_| self.is_timeline() && !self.views.timeline.sky.is_empty())
+    pub(in crate::list) fn unit(&self, vcx: &ViewRead<'_>) -> Option<TimeUnit> {
+        self.built_unit.filter(|_| vcx.core.mode() == ViewMode::Timeline && !self.sky.is_empty())
     }
 
     /// What the status bar says of the timeline: the date it shows and the unit of its towers ("Timeline: Date
     /// created · months"), since the view itself shows neither.
-    pub(in crate::list) fn timeline_status(&self) -> Option<String> {
+    pub(in crate::list) fn status(&self, vcx: &ViewRead<'_>) -> Option<String> {
         use super::columns::label;
         use filemar_core::settings::Column;
-        let date = label(match self.timeline_source() {
+        let date = label(match self.source(vcx) {
             SortKey::Created => Column::Created,
             SortKey::Accessed => Column::Accessed,
             SortKey::Changed => Column::Changed,
             _ => Column::Modified,
         });
-        Some(match self.timeline_unit()? {
+        Some(match self.unit(vcx)? {
             TimeUnit::Years => filemar_core::tf!("timeline.status_years", date),
             TimeUnit::Months => filemar_core::tf!("timeline.status_months", date),
             TimeUnit::Days => filemar_core::tf!("timeline.status_days", date),
@@ -523,7 +517,7 @@ impl FileList {
     }
 
     /// The view was switched to the timeline: it comes in with its time travel.
-    pub(super) fn timeline_entered(&mut self) {
-        self.views.timeline.scaled_for = None;
+    pub(super) fn entered(&mut self) {
+        self.scaled_for = None;
     }
 }

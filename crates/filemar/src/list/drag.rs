@@ -90,7 +90,7 @@ impl FileList {
         &mut self,
         p: V2,
         dragged: &[PathBuf],
-        row_at: fn(&Self, V2) -> Option<usize>,
+        row_at: impl FnOnce(&Self, V2) -> Option<usize>,
     ) -> Option<PathBuf> {
         if !self.core.body.contains(p) {
             return None;

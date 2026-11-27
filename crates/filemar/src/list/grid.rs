@@ -31,7 +31,7 @@ pub(super) fn paint(list: &mut FileList, painter: &mut Painter, frame: &Frame, i
                     v2(rect.left() + m::CELL_PAD + icon_size / 2.0, cy),
                     v2(icon_size, icon_size),
                 );
-                paint::icon(list, painter, ic, icon, item, icon_size, under);
+                paint::icon(&list.view_read(), painter, ic, icon, item, icon_size, under);
                 let x0 = icon.right() + m::ICON_GAP;
                 let mask = list.tag_mask(item);
                 let dots = if mask == 0 { 0.0 } else { tags::dots_width(mask) + m::TAG_GAP };
@@ -52,7 +52,7 @@ pub(super) fn paint(list: &mut FileList, painter: &mut Painter, frame: &Frame, i
                     v2(rect.left() + m::CELL_PAD + icon_size / 2.0, cy),
                     v2(icon_size, icon_size),
                 );
-                paint::icon(list, painter, ic, icon, item, icon_size, under);
+                paint::icon(&list.view_read(), painter, ic, icon, item, icon_size, under);
                 let x0 = icon.right() + m::ICON_GAP + 2.0;
                 let mask = list.tag_mask(item);
                 let dots = if mask == 0 { 0.0 } else { tags::dots_width(mask) + m::TAG_GAP };
@@ -107,7 +107,7 @@ pub(super) fn paint(list: &mut FileList, painter: &mut Painter, frame: &Frame, i
                     v2(rect.center().x - icon_size / 2.0, rect.top() + 6.0),
                     v2(icon_size, icon_size),
                 );
-                paint::icon(list, painter, ic, icon, item, icon_size, under);
+                paint::icon(&list.view_read(), painter, ic, icon, item, icon_size, under);
                 let mask = list.tag_mask(item);
                 if mask != 0 {
                     // Like a badge at the icon's top right corner: the names below keep their place.

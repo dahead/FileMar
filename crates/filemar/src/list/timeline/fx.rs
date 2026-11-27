@@ -5,10 +5,11 @@
 //! weaker streaks and a hovered tower's glow. An idle timeline draws nothing; with reduced motion the transitions
 //! are left out.
 
-use super::super::FileList;
 use super::super::text::{Painter, faded};
 use super::Frame;
+use super::Timeline;
 use crate::anim::Anim;
+use crate::list::view_cx::ViewMut;
 use crate::shared::Shared;
 use crate::theme::mix;
 use crate::theme::timeline::{self as tm, SkyColors};
@@ -83,43 +84,41 @@ impl Effects {
     }
 }
 
-impl FileList {
+impl Timeline {
     /// Starts the time travel (`new_folder`: with the full flash), landing at screen position `landing` along the
     /// axis, else on the cursor item's tower or the newest one. Waits while there are no towers yet.
-    pub(super) fn timeline_travel(&mut self, new_folder: bool, landing: Option<f32>, cx: &gpui::App) {
-        let tl = &mut *self.views.timeline;
-        let fx = &mut tl.fx;
+    pub(super) fn travel(&mut self, vcx: &mut ViewMut<'_>, new_folder: bool, landing: Option<f32>, cx: &gpui::App) {
+        let fx = &mut self.fx;
         if crate::anim::transitions_off(&Shared::get(cx).settings) {
             (fx.travel, fx.pending, fx.streaks) = (None, None, None);
             return;
         }
-        if tl.sky.is_empty() {
+        if self.sky.is_empty() {
             fx.pending = Some(new_folder || fx.pending == Some(true));
             return;
         }
         fx.pending = None;
-        let tl = &*self.views.timeline;
-        let f = tl.frame;
-        let tower = self
+        let f = self.frame;
+        let tower = vcx
             .core
             .sel
             .cursor
-            .and_then(|c| self.timeline_pos_of(c))
-            .and_then(|p| tl.sky.tower_of(p))
-            .or_else(|| tl.sky.towers.len().checked_sub(1));
+            .and_then(|c| self.pos_of(c))
+            .and_then(|p| self.sky.tower_of(p))
+            .or_else(|| self.sky.towers.len().checked_sub(1));
         let at = landing
-            .or_else(|| tower.map(|i| f.zero + tl.sky.towers[i].u + tl.bar() / 2.0))
+            .or_else(|| tower.map(|i| f.zero + self.sky.towers[i].u + self.bar() / 2.0))
             .unwrap_or((f.start() + f.end()) / 2.0)
             .clamp(f.start(), f.end());
         let now = crate::anim::now();
-        let fx = &mut self.views.timeline.fx;
+        let fx = &mut self.fx;
         fx.travel = Some(Travel { start: now, at, strong: new_folder });
         fx.rush(1.0, if new_folder { 1.0 } else { 0.6 }, now);
     }
 
     /// A travel that waited for the first towers.
-    pub(super) fn timeline_pending_travel(&self) -> Option<bool> {
-        self.views.timeline.fx.pending
+    pub(super) fn pending_travel(&self) -> Option<bool> {
+        self.fx.pending
     }
 }
 

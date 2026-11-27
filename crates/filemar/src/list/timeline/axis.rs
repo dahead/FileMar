@@ -3,37 +3,36 @@
 //! dots where empty units are skipped, and the range being dragged. A click on a
 //! label selects every item of its time range.
 
-use super::super::FileList;
 use super::super::geom::{Rect, v2};
 use super::super::text::{Painter, Size, faded};
 use super::Hit;
+use super::Timeline;
 use crate::theme::timeline::{self as tm, SkyColors};
 use filemar_core::timeline::calendar;
 
-impl FileList {
+impl Timeline {
     pub(super) fn paint_axis(&mut self, pt: &mut Painter, c: &SkyColors, buf: &mut String) {
-        let mut labels = std::mem::take(&mut self.views.timeline.labels);
+        let mut labels = std::mem::take(&mut self.labels);
         labels.clear();
-        let tl = &*self.views.timeline;
-        let f = tl.frame;
-        if tl.sky.is_empty() {
-            self.views.timeline.labels = labels;
+        let f = self.frame;
+        if self.sky.is_empty() {
+            self.labels = labels;
             return;
         }
         let format = filemar_core::datetime::current();
         let (body, small) = (pt.line_height(Size::Body), pt.line_height(Size::Small));
         let (u0, u1) = f.lane_range();
-        let w = tl.bar();
-        let unit = tl.unit;
-        let visible = tl.sky.visible(u0 - w, u1 + w);
-        let hovered = |from: i64| matches!(tl.hovered, Some(Hit::Label(a, _)) if a == from);
+        let w = self.bar();
+        let unit = self.unit;
+        let visible = self.sky.visible(u0 - w, u1 + w);
+        let hovered = |from: i64| matches!(self.hovered, Some(Hit::Label(a, _)) if a == from);
         // The unit's labels, each centered on its tower where it does not touch the one before.
         let mut last_end = f32::MIN;
         for i in visible.clone() {
-            let tower = tl.sky.towers[i];
+            let tower = self.sky.towers[i];
             let along = f.zero + tower.u + w / 2.0;
             if tower.after_jump && i > 0 {
-                let gap_mid = f.zero + (tl.sky.towers[i - 1].u + w + tower.u) / 2.0;
+                let gap_mid = f.zero + (self.sky.towers[i - 1].u + w + tower.u) / 2.0;
                 for d in [-2.0, 2.0] {
                     pt.circle_filled(f.point(gap_mid + d - f.zero, 0.0), 1.0, faded(c.axis, 0.7));
                 }
@@ -69,7 +68,7 @@ impl FileList {
         if let Some(coarse) = unit.coarser() {
             let mut groups: Vec<(i64, f32, f32)> = Vec::new();
             for i in visible {
-                let tower = tl.sky.towers[i];
+                let tower = self.sky.towers[i];
                 let g = calendar::floor(tower.start, coarse);
                 let (a, b) = (f.zero + tower.u, f.zero + tower.u + w);
                 match groups.last_mut() {
@@ -102,14 +101,13 @@ impl FileList {
                 labels.push((hot, g, calendar::next(g, coarse)));
             }
         }
-        self.views.timeline.labels = labels;
+        self.labels = labels;
     }
 
     /// The range being dragged along the axis.
     pub(super) fn paint_range(&self, pt: &mut Painter, c: &SkyColors) {
-        let tl = &*self.views.timeline;
-        let Some((a, b)) = tl.input.range else { return };
-        let f = tl.frame;
+        let Some((a, b)) = self.input.range else { return };
+        let f = self.frame;
         let (lo, hi) = (a.min(b), a.max(b));
         pt.rect(f.rect(lo, hi, 0.0, f.sky), 0.0, faded(c.accent, 0.12));
         pt.rect(f.rect(lo, lo + 1.0, 0.0, f.sky), 0.0, c.accent);

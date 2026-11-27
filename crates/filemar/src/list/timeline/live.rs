@@ -5,13 +5,15 @@
 //! skyline as it stood before the change, placed by the time of its tower (towers move when others come or go), and
 //! only for what is in view; none of it runs with reduced motion, and nothing is drawn once it is over.
 
-use super::super::FileList;
 use super::super::geom::{V2, v2};
 use super::super::text::{Painter, faded};
 use super::Frame;
+use super::Timeline;
+use crate::list::view_cx::ViewMut;
 use crate::shared::Shared;
 use crate::theme::timeline::{self as tm, SkyColors};
 use filemar_core::listing::changes::Applied;
+use filemar_core::settings::ViewMode;
 use filemar_core::timeline::skyline::Skyline;
 use gpui::Rgba;
 
@@ -84,17 +86,17 @@ fn hash(i: u32, k: u32) -> f32 {
     ((x ^ (x >> 13)) >> 8) as f32 / (1u32 << 24) as f32
 }
 
-impl FileList {
+impl Timeline {
     /// A drag is over the timeline: `row` is the folder a drop would go into (`None`: none).
-    pub(in crate::list) fn timeline_note_drop(&mut self, row: Option<usize>) {
-        let hint = row.and_then(|r| self.core.view.get(r)).map(|&item| (item, crate::anim::now()));
-        self.views.timeline.live.drop_hint = hint;
+    pub(in crate::list) fn note_drop(&mut self, vcx: &mut ViewMut<'_>, row: Option<usize>) {
+        let hint = row.and_then(|r| vcx.core.view.get(r)).map(|&item| (item, crate::anim::now()));
+        self.live.drop_hint = hint;
     }
 
     /// The watcher changed the shown folder: called after `applied` reached the listing and before the view and
     /// the towers are built anew, so the skyline still shows what was there.
-    pub(in crate::list) fn timeline_changes(&mut self, applied: &Applied, cx: &gpui::App) {
-        if !self.is_timeline() || self.views.timeline.sky.is_empty() {
+    pub(in crate::list) fn changes(&mut self, vcx: &mut ViewMut<'_>, applied: &Applied, cx: &gpui::App) {
+        if !(vcx.core.mode() == ViewMode::Timeline) || self.sky.is_empty() {
             return;
         }
         if crate::anim::transitions_off(&Shared::get(cx).settings) {
@@ -102,41 +104,40 @@ impl FileList {
         }
         let now = crate::anim::now();
         let key = |i: u32| {
-            let it = self.core.listing.item(i as usize);
-            (self.timeline_time(i as usize), it.size, it.is_dir())
+            let it = vcx.core.listing.item(i as usize);
+            (self.time(&vcx.read(), i as usize), it.size, it.is_dir())
         };
         let gone: Vec<(u32, (i64, u64, bool))> =
             applied.removed.iter().take(tm::LIVE_MAX).map(|&i| (i, key(i))).collect();
         let came: Vec<(u32, (i64, u64, bool))> =
             applied.added.iter().take(tm::LIVE_MAX).map(|&i| (i, key(i))).collect();
         let renamed = |k: &(i64, u64, bool), other: &[(u32, (i64, u64, bool))]| other.iter().any(|o| o.1 == *k);
-        let is_folder = |i: u32| self.core.listing.item(i as usize).is_dir();
-        let hint = self.views.timeline.live.drop_hint.filter(|h| now - h.1 < tm::LIVE_DROP_HINT).map(|h| h.0);
+        let is_folder = |i: u32| vcx.core.listing.item(i as usize).is_dir();
+        let hint = self.live.drop_hint.filter(|h| now - h.1 < tm::LIVE_DROP_HINT).map(|h| h.0);
         let mut touched = applied.updated.iter().copied().filter(|&i| is_folder(i));
         let single = match (touched.next(), touched.next()) {
             (Some(one), None) => Some(one),
             _ => None,
         };
-        let target = hint.or(single).filter(|&i| is_folder(i) && self.timeline_pos_of(i).is_some());
-        let colors = SkyColors::new(self.core.palette);
-        let tl = &*self.views.timeline;
-        let (u0, u1) = tl.frame.lane_range();
+        let target = hint.or(single).filter(|&i| is_folder(i) && self.pos_of(i).is_some());
+        let colors = SkyColors::new(vcx.core.palette);
+        let (u0, u1) = self.frame.lane_range();
         let mut falls = Vec::new();
         let mut flights = Vec::new();
         for (item, k) in &gone {
             if renamed(k, &came) || target == Some(*item) {
                 continue;
             }
-            let Some(pos) = self.timeline_pos_of(*item) else { continue };
-            let Some(i) = tl.sky.tower_of(pos) else { continue };
-            let tower = tl.sky.towers[i];
-            if tower.u + tl.bar() < u0 || tower.u > u1 {
+            let Some(pos) = self.pos_of(*item) else { continue };
+            let Some(i) = self.sky.tower_of(pos) else { continue };
+            let tower = self.sky.towers[i];
+            if tower.u + self.bar() < u0 || tower.u > u1 {
                 continue;
             }
-            let (v0, v1) = tl.span(pos, tl.stand(i, 1.0));
-            let class = tl.sky.classes[pos];
+            let (v0, v1) = self.span(pos, self.stand(i, 1.0));
+            let class = self.sky.classes[pos];
             let color = if class == tm::FOLDER_RANK {
-                self.timeline_folder_color(*item, &colors)
+                self.folder_color(&vcx.read(), *item, &colors)
             } else {
                 colors.segment(class)
             };
@@ -147,7 +148,7 @@ impl FileList {
                 None => falls.push(Fall { start: now, time: tower.start, v: (v0, v1), color, seed: *item }),
             }
         }
-        let live = &mut self.views.timeline.live;
+        let live = &mut self.live;
         live.falls.extend(falls);
         live.flights.extend(flights);
         live.grows.extend(came.iter().filter(|(_, k)| !renamed(k, &gone)).map(|(item, _)| (*item, now)));
@@ -156,25 +157,24 @@ impl FileList {
 
     /// The changes on screen, over the towers.
     pub(super) fn paint_live(&self, pt: &mut Painter, c: &SkyColors, now: f64) {
-        let tl = &*self.views.timeline;
-        let live = &tl.live;
-        let f = tl.frame;
-        let w = tl.bar();
+        let live = &self.live;
+        let f = self.frame;
+        let w = self.bar();
         for &(item, start) in &live.grows {
-            let Some(pos) = self.timeline_pos_of(item) else { continue };
-            let Some(i) = tl.sky.tower_of(pos) else { continue };
-            let st = tl.stand(i, 1.0);
-            let (v0, v1) = tl.span(pos, st);
+            let Some(pos) = self.pos_of(item) else { continue };
+            let Some(i) = self.sky.tower_of(pos) else { continue };
+            let st = self.stand(i, 1.0);
+            let (v0, v1) = self.span(pos, st);
             if v0 >= st.hidden_from() {
                 continue;
             }
-            let u = tl.sky.towers[i].u;
+            let u = self.sky.towers[i].u;
             let e = (now - start) as f32;
             let k = 1.0 - (1.0 - (e / tm::LIVE_GROW).clamp(0.0, 1.0)).powi(3);
             let front = v0 + (v1 - v0) * k;
             if k < 1.0 {
                 // The part not grown yet is still sky.
-                pt.rect(f.rect(u, u + w, front, v1), 0.0, tl.sky_color(c, u + w / 2.0, (front + v1) / 2.0));
+                pt.rect(f.rect(u, u + w, front, v1), 0.0, self.sky_color(c, u + w / 2.0, (front + v1) / 2.0));
             }
             let s = (e / tm::LIVE_SPARK).clamp(0.0, 1.0);
             if s < 1.0 {
@@ -188,7 +188,7 @@ impl FileList {
             }
         }
         for fall in &live.falls {
-            paint_fall(pt, &f, tl, fall, w, now);
+            paint_fall(pt, &f, self, fall, w, now);
         }
         for flight in &live.flights {
             self.paint_flight(pt, &f, c, flight, w, now);
@@ -197,14 +197,10 @@ impl FileList {
 
     /// A segment flying into its folder along an arc into the sky, with a pulse where it lands.
     fn paint_flight(&self, pt: &mut Painter, f: &Frame, c: &SkyColors, fl: &Flight, w: f32, now: f64) {
-        let tl = &*self.views.timeline;
-        let Some(u) = lane_u(&tl.sky, fl.time) else { return };
+        let Some(u) = lane_u(&self.sky, fl.time) else { return };
         let from = (u + w / 2.0, fl.v);
-        let to = self
-            .timeline_pos_of(fl.folder)
-            .and_then(|pos| tl.segment_rect(pos))
-            .map(|r| f.uv(r.center()))
-            .unwrap_or(from);
+        let to =
+            self.pos_of(fl.folder).and_then(|pos| self.segment_rect(pos)).map(|r| f.uv(r.center())).unwrap_or(from);
         let k = ((now - fl.start) as f32 / tm::LIVE_FLIGHT).clamp(0.0, 1.0);
         // Flies during the first four fifths, then pulses at the folder.
         let m = (k / 0.8).min(1.0);

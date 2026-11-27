@@ -140,7 +140,7 @@ impl FileList {
             compare: (!compare.is_empty()).then_some(compare),
             below: self.deep_status(),
             view: self
-                .timeline_status()
+                .read_views(|v, vcx| v.timeline.status(vcx))
                 .or_else(|| self.read_views(|v, vcx| v.space.status(vcx)))
                 .or_else(|| self.read_views(|v, vcx| v.calendar.status(vcx))),
         }

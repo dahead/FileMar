@@ -2,11 +2,12 @@
 //! 2025  ·  42 items  ·  1.3 GB") on a small plaque where its label stands, as if the label grew. The summary is
 //! made once per hovered range and build of the towers, not per frame.
 
-use super::super::FileList;
 use super::super::format;
 use super::super::geom::{Rect, v2};
 use super::super::text::{Painter, Size};
 use super::Hit;
+use super::Timeline;
+use crate::list::view_cx::ViewMut;
 use crate::theme::timeline::{self as tm, SkyColors};
 use filemar_core::timeline::{TimeUnit, calendar};
 
@@ -18,26 +19,25 @@ pub(super) struct PlaqueCache {
     rest: String,
 }
 
-impl FileList {
+impl Timeline {
     /// Makes the summary of the items in `from..to` (a tower's unit, or the coarser unit's for a group label).
-    fn timeline_summary(&mut self, from: i64, to: i64) {
-        let tl = &*self.views.timeline;
-        let key = (from, to, tl.placed);
-        if tl.plaque.key == Some(key) {
+    fn summary(&mut self, vcx: &mut ViewMut<'_>, from: i64, to: i64) {
+        let key = (from, to, self.placed);
+        if self.plaque.key == Some(key) {
             return;
         }
-        let unit = tl.unit;
+        let unit = self.unit;
         let shown = if calendar::next(from, unit) == to { unit } else { unit.coarser().unwrap_or(unit) };
-        let range = tl.sky.between(from, to);
+        let range = self.sky.between(from, to);
         let count = range.len();
-        let bytes: u64 = tl.by_pos[range]
+        let bytes: u64 = self.by_pos[range]
             .iter()
-            .map(|&i| self.core.listing.item(i as usize))
+            .map(|&i| vcx.core.listing.item(i as usize))
             .filter(|it| !it.is_dir())
             .map(|it| it.size)
             .sum();
         let format = filemar_core::datetime::current();
-        let mut date = std::mem::take(&mut self.views.timeline.plaque.date);
+        let mut date = std::mem::take(&mut self.plaque.date);
         let mut buf = String::new();
         if shown == TimeUnit::Hours {
             // An hour alone does not say which day.
@@ -58,23 +58,22 @@ impl FileList {
             rest.push_str("  ·  ");
             rest.push_str(&buf);
         }
-        self.views.timeline.plaque = PlaqueCache { key: Some(key), date, rest };
+        self.plaque = PlaqueCache { key: Some(key), date, rest };
     }
 
     /// The plaque of the hovered tower or label.
-    pub(super) fn paint_plaque(&mut self, pt: &mut Painter, c: &SkyColors) {
-        let tl = &*self.views.timeline;
-        if tl.input.range.is_some() || tl.sky.is_empty() {
+    pub(super) fn paint_plaque(&mut self, vcx: &mut ViewMut<'_>, pt: &mut Painter, c: &SkyColors) {
+        if self.input.range.is_some() || self.sky.is_empty() {
             return;
         }
-        let f = tl.frame;
+        let f = self.frame;
         let small = pt.line_height(Size::Small);
         // The range, and where the plaque stands: the hovered label's place, or the tower's label row.
-        let (from, to, hot) = match tl.hovered {
+        let (from, to, hot) = match self.hovered {
             Some(Hit::Segment(pos) | Hit::Cut { pos, .. }) => {
-                let Some(i) = tl.sky.tower_of(pos) else { return };
-                let tower = tl.sky.towers[i];
-                let along = f.zero + tower.u + tl.bar() / 2.0;
+                let Some(i) = self.sky.tower_of(pos) else { return };
+                let tower = self.sky.towers[i];
+                let along = f.zero + tower.u + self.bar() / 2.0;
                 let hot = if f.vertical {
                     let right = f.axis - tm::LABEL_OFFSET + 3.0;
                     Rect::from_min_max(v2(right - 1.0, along - small / 2.0), v2(right, along + small / 2.0))
@@ -82,17 +81,17 @@ impl FileList {
                     let y = f.axis + tm::LABEL_OFFSET;
                     Rect::from_min_max(v2(along - 0.5, y), v2(along + 0.5, y + small))
                 };
-                (tower.start, calendar::next(tower.start, tl.unit), (hot, false))
+                (tower.start, calendar::next(tower.start, self.unit), (hot, false))
             }
             Some(Hit::Label(from, to)) => {
-                let Some(&(hot, ..)) = tl.labels.iter().find(|l| l.1 == from && l.2 == to) else { return };
-                (from, to, (hot, calendar::next(from, tl.unit) != to))
+                let Some(&(hot, ..)) = self.labels.iter().find(|l| l.1 == from && l.2 == to) else { return };
+                (from, to, (hot, calendar::next(from, self.unit) != to))
             }
             Some(Hit::Gap(_)) | None => return,
         };
-        self.timeline_summary(from, to);
+        self.summary(vcx, from, to);
         let (hot, coarse) = hot;
-        let plaque = &self.views.timeline.plaque;
+        let plaque = &self.plaque;
         let date = pt.shape(&plaque.date, Size::Small, c.label_major);
         let rest = pt.shape(&plaque.rest, Size::Small, c.label);
         let dw = f32::from(date.width());

@@ -46,10 +46,6 @@ impl FileList {
             }
         }
     }
-
-    pub(super) fn is_unreachable(&self, item: u32) -> bool {
-        self.unreachable.contains(item)
-    }
 }
 
 /// A small red cross at the lower right corner of the icon in `icon`.
