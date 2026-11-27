@@ -129,10 +129,12 @@ pub fn file_hash(
         if control.checkpoint().is_err() {
             return Err(io::Error::new(io::ErrorKind::Interrupted, crate::i18n::t("common.cancelled")));
         }
-        let n = file.read(&mut buf)?;
-        if n == 0 {
-            break;
-        }
+        let n = match file.read(&mut buf) {
+            Ok(0) => break,
+            Ok(n) => n,
+            Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
+            Err(e) => return Err(e),
+        };
         hasher.update(&buf[..n]);
         done += n as u64;
         progress(done);
