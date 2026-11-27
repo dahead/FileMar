@@ -181,7 +181,14 @@ impl FileList {
         let cy = item.center().y;
         Some(match self.mode {
             ViewMode::Details => {
-                let (x, w) = self.header.cols.iter().find(|c| c.0 == Column::Name).map_or((0.0, 200.0), |c| (c.1, c.2));
+                let (x, w) = self
+                    .views
+                    .classic
+                    .header
+                    .cols
+                    .iter()
+                    .find(|c| c.0 == Column::Name)
+                    .map_or((0.0, 200.0), |c| (c.1, c.2));
                 let left = item.left() + x + text_left;
                 Rect::from_min_max(v2(left, cy - h / 2.0), v2(item.left() + x + w - 4.0, cy + h / 2.0))
             }

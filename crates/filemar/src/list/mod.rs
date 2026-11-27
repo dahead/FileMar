@@ -206,7 +206,6 @@ pub struct FileList {
     drag_tick: Option<std::time::Instant>,
     cut: drag::CutItems,
     unreachable: unreachable::Unreachable,
-    header: columns::HeaderState,
     type_ahead: keys::TypeAhead,
     rename: Option<rename::Rename>,
     /// The drawn views' states, made on first use.
@@ -331,7 +330,6 @@ impl FileList {
             drag_tick: None,
             cut: Default::default(),
             unreachable: Default::default(),
-            header: Default::default(),
             type_ahead: Default::default(),
             rename: None,
             views: Default::default(),

@@ -1,4 +1,4 @@
-//! The states of the drawn views, one field each, made on the first change: a tab that never showed a view holds
+//! The states of the views, one field each; the drawn views' states are made on the first change: a tab that never showed a view holds
 //! none of its state, and a view that was left keeps its state, so switching back needs no new scan.
 
 use std::ops::{Deref, DerefMut};
@@ -64,8 +64,17 @@ empty!(
     super::library::Library
 );
 
+/// The state of the details, list, tiles and icon views: always there, as they are the usual views.
+#[derive(Default)]
+pub(super) struct ClassicState {
+    /// The details view's column header (metro's departure board shows its columns too).
+    pub header: super::columns::HeaderState,
+}
+
 #[derive(Default)]
 pub(super) struct ViewStates {
+    /// The classic views' state.
+    pub classic: ClassicState,
     /// The 3D landscape view's scene and camera.
     pub scape: Lazy<super::scape::Scape>,
     /// The timeline view's lane and scale.

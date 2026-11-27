@@ -203,7 +203,7 @@ impl FileList {
             return;
         }
         let hovered = self.row_at(p);
-        if hovered != self.pointer.hovered || self.header.bar.contains(p) || self.scroll.on_bar(p) {
+        if hovered != self.pointer.hovered || self.views.classic.header.bar.contains(p) || self.scroll.on_bar(p) {
             self.pointer.hovered = hovered;
             cx.notify();
         } else if self.pointer.tip.is_some() {

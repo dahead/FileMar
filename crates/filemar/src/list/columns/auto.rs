@@ -54,7 +54,7 @@ impl AutoWidths {
 impl FileList {
     /// Whether the auto widths must be measured again (cheap: no walk over the items).
     pub(in crate::list) fn auto_widths_stale(&self) -> bool {
-        let auto = &self.header.auto;
+        let auto = &self.views.classic.header.auto;
         auto.key != self.auto_widths_key() || auto.pending.is_some_and(|at| at.elapsed() >= PENDING_RETRY)
     }
 
@@ -119,7 +119,7 @@ impl FileList {
             let width = (content.max(header) + 2.0 * m::CELL_PAD + 2.0).ceil().max(m::COLUMN_MIN_WIDTH);
             widths.push((c, width));
         }
-        let auto = &mut self.header.auto;
+        let auto = &mut self.views.classic.header.auto;
         auto.widths = widths;
         auto.key = key;
         auto.pending = pending.then(Instant::now);

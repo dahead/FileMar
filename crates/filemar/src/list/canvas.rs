@@ -97,12 +97,12 @@ impl FileList {
                         self.measure_auto_widths(&mut painter, icons);
                     });
                 }
-                columns::arrange(&mut self.header, &self.look.columns, &self.look.widths, shown, avail);
+                columns::arrange(&mut self.views.classic.header, &self.look.columns, &self.look.widths, shown, avail);
                 Icons::ensure(cx);
                 if self.type_groups_stale(cx.global::<Icons>()) {
                     cx.update_global::<Icons, _>(|icons, _| self.sync_type_groups(icons));
                 }
-                Layout::details(self.header.total_width(), icon, self.group_rows())
+                Layout::details(self.views.classic.header.total_width(), icon, self.group_rows())
             }
             ViewMode::List => Layout::list(area.size(), icon),
             ViewMode::Tiles => Layout::tiles(area.size(), icon),
@@ -139,7 +139,7 @@ impl FileList {
         let over = hitbox.is_hovered(window);
         let pointer = V2::from_point(window.mouse_position());
         self.pointer.pos = pointer;
-        if self.pointer.band.is_none() && !self.header.is_busy() {
+        if self.pointer.band.is_none() && !self.views.classic.header.is_busy() {
             self.pointer.hovered = if over { self.layout.hit(pointer - self.origin, self.view.len()) } else { None };
             if self.scroll.on_bar(pointer) || !self.body.contains(pointer) {
                 self.pointer.hovered = None;
@@ -187,7 +187,7 @@ impl FileList {
         if self.pointer.tip.map(|t| t.1) != old_tip {
             cx.notify(); // the tooltip target moved (render places it)
         }
-        if self.header.on_grip(pointer) {
+        if self.views.classic.header.on_grip(pointer) {
             window.set_cursor_style(CursorStyle::ResizeLeftRight, &hitbox);
         }
         if self.band_autoscroll() {

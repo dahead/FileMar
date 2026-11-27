@@ -98,9 +98,9 @@ impl FileList {
         let row_h = (icon + m::ZOOM_ROW_PAD).max(m::LIST_ROW_HEIGHT);
         let width = (board.width() - 2.0 * m::LIST_MARGIN - scroll::BAR).max(0.0);
         let size = tm::BOARD_SIZE_COLUMN.min(width / 2.0);
-        self.header.cols.clear();
-        self.header.cols.extend([(Column::Name, 0.0, width - size), (Column::Size, width - size, size)]);
-        self.header.bar = Rect::default();
+        self.views.classic.header.cols.clear();
+        self.views.classic.header.cols.extend([(Column::Name, 0.0, width - size), (Column::Size, width - size, size)]);
+        self.views.classic.header.bar = Rect::default();
         let layout = Layout::Details { row_h, top: tm::BOARD_TITLE, width, groups: Default::default() };
         let n = self.view.len();
         self.scroll.update(layout.content_size(n, board.size()), board.size());
@@ -278,7 +278,7 @@ impl FileList {
     pub(in crate::list) fn metro_rename_rect(&self, row: usize) -> Option<Rect> {
         self.views.metro.board.rect?;
         let item = self.layout.item_rect(row).translate(self.origin);
-        let (x, w) = self.header.cols.iter().find(|c| c.0 == Column::Name).map(|c| (c.1, c.2))?;
+        let (x, w) = self.views.classic.header.cols.iter().find(|c| c.0 == Column::Name).map(|c| (c.1, c.2))?;
         let left = item.left() + x + m::CELL_PAD + m::ICON_SMALL + m::ICON_GAP - 4.0;
         let (h, cy) = (m::LIST_ROW_HEIGHT - 4.0, item.center().y);
         Some(Rect::from_min_max(v2(left, cy - h / 2.0), v2(item.left() + x + w - 4.0, cy + h / 2.0)))

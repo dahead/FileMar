@@ -133,7 +133,7 @@ fn sort_key(c: Column) -> Option<SortKey> {
 /// Draws the sticky header above the body: `bar` in window coordinates, `left` = x of the content's left edge.
 pub(super) fn paint(list: &mut FileList, painter: &mut Painter, bar: Rect, left: f32, pointer: V2, sort: SortKey) {
     let p: &Palette = list.palette;
-    let h = &mut list.header;
+    let h = &mut list.views.classic.header;
     h.bar = bar;
     h.left = left;
     painter.rect(bar, 0.0, p.content);
@@ -210,7 +210,7 @@ impl FileList {
     /// Primary press on the header at window position `p` (`clicks`: 2 for a double click); returns whether the
     /// header took it.
     pub(super) fn header_down(&mut self, p: V2, clicks: usize, cx: &mut Context<Self>) -> bool {
-        let h = &mut self.header;
+        let h = &mut self.views.classic.header;
         if !h.bar.contains(p) {
             return false;
         }
@@ -237,7 +237,7 @@ impl FileList {
 
     /// Right press on the header: the column menu.
     pub(super) fn header_menu(&mut self, p: V2, cx: &mut Context<Self>) -> bool {
-        if !self.header.bar.contains(p) {
+        if !self.views.classic.header.bar.contains(p) {
             return false;
         }
         cx.emit(ListEvent::ColumnMenu(p.to_point()));
@@ -246,7 +246,7 @@ impl FileList {
 
     /// Pointer moved with the primary button down; returns whether the header has the pointer.
     pub(super) fn header_drag(&mut self, p: V2, cx: &mut Context<Self>) -> bool {
-        let h = &mut self.header;
+        let h = &mut self.views.classic.header;
         if let Some((c, x0)) = h.resize {
             let width = |live: &[(Column, f32)]| live.iter().find(|e| e.0 == c).map(|e| e.1);
             let before = width(&h.live);
@@ -273,7 +273,7 @@ impl FileList {
     /// Primary release: a click sorts, a moved column lands in its new place, a resize saves the widths it changed
     /// (not the name's: it fills the rest).
     pub(super) fn header_up(&mut self, p: V2, cx: &mut Context<Self>) -> bool {
-        let h = &mut self.header;
+        let h = &mut self.views.classic.header;
         if h.resize.take().is_some() {
             if !h.live.is_empty() {
                 let (live, start) = (&h.live, &h.start);

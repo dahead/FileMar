@@ -23,7 +23,7 @@ pub(super) fn paint(
 ) {
     let p = ic.palette;
     let stripe = paint::stripe(p);
-    let cols = std::mem::take(&mut list.header.cols);
+    let cols = std::mem::take(&mut list.views.classic.header.cols);
     let cloud = list.is_cloud();
     let rows = frame.layout.visible(frame.viewport, list.view.len());
     for row in rows.clone() {
@@ -112,7 +112,7 @@ pub(super) fn paint(
             }
         }
     }
-    list.header.cols = cols;
+    list.views.classic.header.cols = cols;
     list.request_media(rows);
 }
 

@@ -39,7 +39,8 @@ impl FileList {
     /// Asks the worker for the media facts of the painted `rows` that have none yet (details view, while a
     /// Dimensions or Duration column is shown).
     pub(super) fn request_media(&mut self, rows: Range<usize>) {
-        let wanted = self.header.cols.iter().any(|&(c, ..)| matches!(c, Column::Dimensions | Column::Duration));
+        let wanted =
+            self.views.classic.header.cols.iter().any(|&(c, ..)| matches!(c, Column::Dimensions | Column::Duration));
         if !wanted || !self.has_local_items() {
             return;
         }

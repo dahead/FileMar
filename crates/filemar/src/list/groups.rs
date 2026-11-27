@@ -96,7 +96,7 @@ impl FileList {
 
     /// Paints the visible group headers: name and count, with a line to the right (Explorer).
     pub(super) fn paint_group_heads(&mut self, painter: &mut Painter, frame: &Frame, icons: &mut Icons, p: &Palette) {
-        let width = self.header.total_width();
+        let width = self.views.classic.header.total_width();
         let mut text = String::new();
         for (g, head) in self.groups.iter().enumerate() {
             let top = frame.layout.group_top(g);
