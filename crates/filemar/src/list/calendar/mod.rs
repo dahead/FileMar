@@ -76,6 +76,9 @@ pub(super) struct Calendar {
     /// The list item of every file in `files` (`NONE`: a file below a subfolder), and what it was found for.
     items: Vec<u32>,
     items_key: Option<(u64, u64, u64, u64)>,
+    /// The table (counted by arrival) taken from the list's items, and the list item of each of its files: search
+    /// hits can share a name, so they are not found by name.
+    flat: (u64, Vec<u32>),
     /// The selected days' files read on their own, for a table that could not keep every file.
     range_table: Option<(RangeKey, Arc<Table>)>,
     /// Picked files that are not the list's own items (indices into the list's table), and the row Shift extends

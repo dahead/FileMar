@@ -26,6 +26,13 @@ impl FileList {
         cal.items.clear();
         cal.items.resize(cal.files.len(), NONE);
         let Some(table) = table else { return };
+        if cal.flat.0 == cal.tables && !cal.flat.1.is_empty() {
+            let len = self.listing.len();
+            for (item, &f) in cal.items.iter_mut().zip(&cal.files) {
+                *item = cal.flat.1.get(f as usize).copied().filter(|&i| (i as usize) < len).unwrap_or(NONE);
+            }
+            return;
+        }
         for (k, &f) in cal.files.iter().enumerate() {
             if table.files[f as usize].folder != 0 {
                 continue;
@@ -196,6 +203,9 @@ impl FileList {
                 text
             }
             Spot::Row(k) | Spot::Folder(k) => {
+                if let Some(item) = self.calendar_row_item(k) {
+                    return self.item_path(item as usize).to_string_lossy().into_owned();
+                }
                 let table = self.calendar_list_table();
                 let path = table.zip(cal.files.get(k)).map(|(t, &f)| t.path(f));
                 path.map(|p| p.to_string_lossy().into_owned()).unwrap_or_default()

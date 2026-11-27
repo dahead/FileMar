@@ -97,13 +97,16 @@ impl FileList {
             }
             sc.source = Some(Source::List { generation: stamp });
             let listing = &self.listing;
-            let files = self.view.iter().map(|&i| i as usize).filter(|&i| !listing.item(i).is_dir());
-            let items = files.map(|i| {
-                let it = listing.item(i);
+            let files: Vec<u32> = self.view.iter().copied().filter(|&i| !listing.item(i as usize).is_dir()).collect();
+            let items = files.iter().map(|&i| {
+                let (i, it) = (i as usize, listing.item(i as usize));
                 (listing.os_name(i), it.size, calendar::dates_of(it.modified, it.created, listing.accessed(i)))
             });
             let table = Table::flat(root, items);
-            return self.calendar_swap_table(Arc::new(table));
+            self.calendar_swap_table(Arc::new(table));
+            // A flat table keeps every file in the order given: its rows are these items, even with equal names.
+            self.calendar.flat = (self.calendar.tables, files);
+            return;
         }
         sc.source = Some(Source::Disk { refreshes: self.calendar.refreshes });
         let control = Control::new();
