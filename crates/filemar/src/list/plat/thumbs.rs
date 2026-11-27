@@ -19,9 +19,10 @@ impl FileList {
     /// Looks up the thumbnails of the paintings in `draws` that have none yet; returns whether some wait to be
     /// shrunk in a later frame.
     pub(super) fn plat_thumbnails(&mut self, draws: &[ObjDraw], cx: &mut Context<Self>) -> bool {
-        if self.plat.thumbs_for != Some(self.load_generation) {
+        let stamp = self.index_stamp();
+        if self.plat.thumbs_for != Some(stamp) {
             self.plat.thumbs.clear();
-            self.plat.thumbs_for = Some(self.load_generation);
+            self.plat.thumbs_for = Some(stamp);
         }
         let wanted = draws.iter().any(|d| d.pic == Pic::File(IMAGE) && !self.plat.thumbs.contains_key(&d.item));
         if !wanted || !Shared::get(cx).settings.show_thumbnails || !self.has_local_items() || self.search.is_some() {

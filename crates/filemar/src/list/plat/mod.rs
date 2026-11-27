@@ -153,9 +153,11 @@ pub(super) struct Plat {
     stack_first: std::collections::HashMap<u32, u32>,
     stack_pos: std::collections::HashMap<u32, usize>,
     fanned: Option<u32>,
-    /// The paintings' pictures by item, and the load they are for.
+    /// The paintings' pictures by item, and the load and index epoch they are for.
     thumbs: std::collections::HashMap<u32, Vec<u32>>,
-    thumbs_for: Option<u64>,
+    thumbs_for: Option<(u64, u64)>,
+    /// The load and index epoch the item indices held over frames (walk goal, use, fanned stack, bell) are for.
+    items_for: Option<(u64, u64)>,
     /// The load and content the theme was picked for.
     theme_for: Option<(u64, u64)>,
     /// The worker checking files to throw away.
@@ -193,6 +195,12 @@ impl FileList {
     /// same folder rebuilds the level around them.
     fn plat_sync(&mut self, cx: &gpui::App) {
         let cleanup = crate::shared::Shared::get(cx).settings.plat.cleanup;
+        // A reload (same folder, other items) moves the item indices: what was held for one is let go.
+        let stamp = self.index_stamp();
+        if self.plat.items_for != Some(stamp) {
+            self.plat.items_for = Some(stamp);
+            (self.plat.auto, self.plat.pending_use, self.plat.fanned, self.plat.rang) = (None, None, None, None);
+        }
         let key = (self.load_generation, self.view_version, self.content_version, self.plat.part, cleanup);
         if self.plat.built == Some(key) {
             return;

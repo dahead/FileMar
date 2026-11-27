@@ -18,6 +18,8 @@ impl FileList {
     /// A key went down; returns whether the view took it.
     pub(in crate::list) fn plat_key_down(&mut self, e: &KeyDownEvent, cx: &mut Context<Self>) -> bool {
         let ks = &e.keystroke;
+        // A reload since the last frame: the level is rebuilt before a key acts on an item.
+        self.plat_sync(cx);
         if !matches!(self.plat.overlay, Overlay::None) {
             return self.plat_panel_key(ks, cx);
         }

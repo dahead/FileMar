@@ -44,6 +44,8 @@ impl FileList {
 
     fn plat_mouse_down(&mut self, e: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         window.focus(&self.focus, cx);
+        // A reload since the last frame: the level is rebuilt before a hit is mapped to an item.
+        self.plat_sync(cx);
         let p = V2::from_point(e.position);
         self.pointer.pos = p;
         if !matches!(self.plat.overlay, Overlay::None) {
