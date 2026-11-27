@@ -100,9 +100,7 @@ fn changed(cx: &mut App) {
 
 /// Whether files can go into `folder` from the shelf (no virtual folder, nothing inside an archive).
 pub fn accepts(folder: &Path) -> bool {
-    !folder.as_os_str().is_empty()
-        && !filemar_core::virtual_folder::is_virtual(folder)
-        && !crate::archive::in_archive(folder)
+    crate::drop::takes_items(folder)
 }
 
 /// What [`transfer`] did.

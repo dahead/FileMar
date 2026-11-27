@@ -130,7 +130,10 @@ impl Root {
             self.compare_files_changed(&changed, cx);
             let unwatched: Vec<PathBuf> = changed
                 .into_iter()
-                .filter(|f| filemar_core::remote::is_remote(f) || filemar_core::virtual_folder::is_trash(f))
+                .filter(|f| {
+                    let kind = crate::archive::kind_of(f);
+                    kind.is_remote() || kind.is_trash()
+                })
                 .collect();
             if !unwatched.is_empty() {
                 self.refresh_folders(&unwatched, cx);
@@ -264,7 +267,7 @@ impl Root {
         if paths.is_empty() {
             return;
         }
-        let remote = filemar_core::remote::is_remote(&picked.folder);
+        let remote = crate::archive::kind_of(&picked.folder).is_remote();
         if !permanent && !remote {
             ops::start(OpKind::Trash, paths, None, &self.id, cx);
         } else if !Shared::get(cx).settings.confirm_delete_permanently && !remote {

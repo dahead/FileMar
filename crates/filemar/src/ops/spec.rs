@@ -207,7 +207,7 @@ impl JobSpec {
     pub fn text(&self, trash: &'static str) -> TaskText {
         // A server path's folder as the lists show it (the server's root is `sftp://host/`).
         let parent = |p: &PathBuf| match filemar_core::remote::is_remote(p) {
-            true => filemar_core::virtual_folder::parent(p, false),
+            true => filemar_core::place::Place::parent_of(p, false),
             false => p.parent().map(Path::to_path_buf),
         };
         let (running, done, detail, folders) = match self {
@@ -220,7 +220,7 @@ impl JobSpec {
                 }
                 // The trash has no watcher: a list showing it reads it again.
                 if *kind == OpKind::Trash {
-                    folders.push(PathBuf::from(filemar_core::virtual_folder::TRASH));
+                    folders.push(filemar_core::place::Place::trash().into_path());
                 }
                 (running, done, detail(sources, target.as_deref()), folders)
             }
@@ -259,7 +259,7 @@ impl JobSpec {
             JobSpec::Restore { ids } => {
                 let n = ids.len();
                 let (running, done) = (tf!("ops.restoring_items", n), tf!("ops.restored_items", n));
-                (running, done, String::new(), vec![PathBuf::from(filemar_core::virtual_folder::TRASH)])
+                (running, done, String::new(), vec![filemar_core::place::Place::trash().into_path()])
             }
             JobSpec::Purge { ids, names } => {
                 let (running, done) = match ids {
@@ -269,7 +269,7 @@ impl JobSpec {
                         (tf!("ops.deleting", what), tf!("ops.deleted", what))
                     }
                 };
-                (running, done, String::new(), vec![PathBuf::from(filemar_core::virtual_folder::TRASH)])
+                (running, done, String::new(), vec![filemar_core::place::Place::trash().into_path()])
             }
             JobSpec::Rsync { pair, .. } => {
                 let title = pair.title();

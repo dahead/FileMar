@@ -174,9 +174,7 @@ pub struct Target {
 /// archive; a server's folder can. A virtual folder's text is a relative path: files sent there would land in a
 /// folder of that name in the working directory.
 pub fn takes_items(folder: &Path) -> bool {
-    !folder.as_os_str().is_empty()
-        && !filemar_core::virtual_folder::is_virtual(folder)
-        && !crate::archive::in_archive(folder)
+    !folder.as_os_str().is_empty() && crate::archive::kind_of(folder).takes_items()
 }
 
 /// Mount points of drives and network locations, longest first, so the first prefix match is the volume.
