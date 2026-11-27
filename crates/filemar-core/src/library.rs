@@ -99,8 +99,9 @@ impl Shelf {
     }
 }
 
-/// Reads the shelf of the folder `dir`, sorted by `sort`; stops early (an `Interrupted` error) once `control` is
-/// cancelled, so a slow folder that left the view is not read to its end.
+/// Reads the shelf of the folder `dir`, sorted by `sort`; stops early (an error carrying
+/// [`Cancelled`](crate::control::Cancelled)) once `control` is cancelled, so a slow folder that left the view is not
+/// read to its end.
 pub fn read_shelf(dir: &Path, reader: &dyn DirReader, control: &Control, sort: SortOrder) -> io::Result<Shelf> {
     let mut listing = Listing::default();
     let stop = || control.is_cancelled();
@@ -112,7 +113,7 @@ pub fn read_shelf(dir: &Path, reader: &dyn DirReader, control: &Control, sort: S
         &stop,
     )?;
     if control.is_cancelled() {
-        return Err(io::ErrorKind::Interrupted.into());
+        return Err(crate::control::Cancelled.into());
     }
     Ok(Shelf::new(listing, sort))
 }

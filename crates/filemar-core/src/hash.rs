@@ -126,9 +126,7 @@ pub fn file_hash(
     let mut hasher = algorithm.hasher();
     let mut done = 0u64;
     loop {
-        if control.checkpoint().is_err() {
-            return Err(io::Error::new(io::ErrorKind::Interrupted, crate::i18n::t("common.cancelled")));
-        }
+        control.checkpoint()?;
         let n = match file.read(&mut buf) {
             Ok(0) => break,
             Ok(n) => n,

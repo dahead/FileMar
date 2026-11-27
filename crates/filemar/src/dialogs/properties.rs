@@ -285,7 +285,7 @@ impl Properties {
                 }
             })
             .map_err(|e| {
-                if e.kind() == std::io::ErrorKind::Interrupted {
+                if filemar_core::control::Cancelled::is(&e) {
                     String::new()
                 } else {
                     filemar_core::tf!("common.cannot_read_file", e)
