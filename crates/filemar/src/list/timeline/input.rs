@@ -101,8 +101,9 @@ impl Timeline {
         range.1 = u;
         let (a, b) = (range.0.min(range.1), range.0.max(range.1));
         let toggle = self.input.press.is_some_and(|pr| pr.command);
+        let Some(order) = self.order(&vcx.read()) else { return };
         let towers = self.sky.visible(a, b);
-        let items = towers.flat_map(|i| self.by_pos[self.sky.towers[i].positions()].iter().copied());
+        let items = towers.flat_map(|i| order.by_pos[self.sky.towers[i].positions()].iter().copied());
         vcx.core.sel.apply_band(items, toggle);
     }
 
@@ -132,7 +133,8 @@ impl Timeline {
             placed: self.placed,
             on_bar,
         };
-        let segment = hit.and_then(Hit::segment).map(|pos| (pos, self.by_pos[pos]));
+        let order = self.order(&vcx.read());
+        let segment = hit.and_then(Hit::segment).zip(order).map(|(pos, o)| (pos, o.by_pos[pos]));
         match e.button {
             MouseButton::Left if on_bar => {}
             MouseButton::Left if e.click_count == 2 && !mods.shift && !command && !mods.alt => {
@@ -146,8 +148,10 @@ impl Timeline {
             MouseButton::Left => match segment {
                 Some((pos, item)) => {
                     vcx.core.pointer.drag_armed = true;
-                    if mods.shift {
-                        vcx.core.sel.select_range(&self.by_pos, pos, command);
+                    if mods.shift
+                        && let Some(order) = order
+                    {
+                        vcx.core.sel.select_range(&order.by_pos, pos, command);
                     } else if command {
                         vcx.core.sel.toggle(item);
                     } else if vcx.core.sel.is_selected(item) {
@@ -235,7 +239,9 @@ impl Timeline {
             MouseButton::Right if click => {
                 match press.hit.and_then(Hit::segment) {
                     Some(pos) => {
-                        let item = self.by_pos[pos];
+                        let Some(item) = self.order(&vcx.read()).and_then(|o| o.by_pos.get(pos).copied()) else {
+                            return cx.notify();
+                        };
                         if vcx.core.sel.is_selected(item) {
                             vcx.core.sel.cursor = Some(item);
                         } else {
@@ -265,12 +271,13 @@ impl Timeline {
                 if !press.command {
                     vcx.core.sel.clear();
                 }
+                let Some(order) = self.order(&vcx.read()) else { return };
                 let range = self.sky.between(from, to);
                 for pos in range.clone() {
-                    vcx.core.sel.set(self.by_pos[pos], true);
+                    vcx.core.sel.set(order.by_pos[pos], true);
                 }
                 if !range.is_empty() {
-                    let (first, last) = (self.by_pos[range.start], self.by_pos[range.end - 1]);
+                    let (first, last) = (order.by_pos[range.start], order.by_pos[range.end - 1]);
                     (vcx.core.sel.anchor, vcx.core.sel.cursor) = (Some(first), Some(last));
                     self.followed = vcx.core.sel.cursor;
                     // A range starting out of view (the coarser label kept at the edge) comes into view.
@@ -310,11 +317,9 @@ impl Timeline {
         };
         let sky = &self.sky;
         let n = sky.towers.len();
-        if n == 0 || !self.current(&vcx.read()) {
-            return true;
-        }
+        let Some(order) = self.order(&vcx.read()).filter(|_| n > 0) else { return true };
         vcx.request(ListRequest::EndTypeAhead);
-        let current = vcx.core.sel.cursor.and_then(|c| self.pos_of(c));
+        let current = vcx.core.sel.cursor.and_then(|c| order.pos_of(c));
         let target = match current.and_then(|pos| Some((pos, sky.tower_of(pos)?))) {
             None => {
                 if along < 0 {
@@ -334,10 +339,10 @@ impl Timeline {
                 t.first as usize + level.min(t.count as usize - 1)
             }
         };
-        let item = self.by_pos[target];
+        let item = order.by_pos[target];
         let command = m.control || m.platform;
         if m.shift {
-            vcx.core.sel.select_range(&self.by_pos, target, command);
+            vcx.core.sel.select_range(&order.by_pos, target, command);
         } else if command {
             vcx.core.sel.cursor = Some(item);
         } else {

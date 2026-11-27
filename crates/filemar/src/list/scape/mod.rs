@@ -36,6 +36,8 @@ mod trail;
 pub(super) use scan::NodeTags;
 
 use super::FileList;
+use super::built::Built;
+use super::content::IndexStamp;
 use super::geom::{Rect, V2, v2};
 use super::layout::Layout;
 use crate::list::view_cx::{ViewMut, ViewRead};
@@ -111,9 +113,10 @@ pub(super) struct Scape {
     map: map::MapState,
     /// The FSN view's cut items, folder colors and tags of the scanned subfolders.
     states: states::States,
-    /// The block of each shown item (by listing item) and of each scan node ([`NO_BLOCK`]: none), and the columns of
-    /// the shown folder's file field, as of the scene's build (looked up every frame, so not searched for).
-    item_blocks: HashMap<u32, u32>,
+    /// The block of each shown item (by listing item, for the scene it was found in) and of each scan node
+    /// ([`NO_BLOCK`]: none), and the columns of the shown folder's file field, as of the scene's build (looked up
+    /// every frame, so not searched for).
+    item_blocks: Built<SceneKey, HashMap<u32, u32>>,
     node_blocks: Vec<u32>,
     root_cols: usize,
 }
@@ -121,9 +124,9 @@ pub(super) struct Scape {
 /// No block (in [`Scape`]'s node index).
 const NO_BLOCK: u32 = u32::MAX;
 
-/// What a scene is built from: view version, load generation, scan version, calculated folder sizes, FSN view,
-/// prune version.
-type SceneKey = (u64, u64, u64, usize, bool, u64);
+/// What a scene is built from: view version, what an item index means, scan version, calculated folder sizes, FSN
+/// view, prune version.
+type SceneKey = (u64, IndexStamp, u64, usize, bool, u64);
 
 impl Scape {
     fn projector(&self) -> Projector {
@@ -171,16 +174,19 @@ impl Scape {
 
     /// Indexes a new scene's blocks by item (`view`: the shown items it was built from) and by scan node, and
     /// counts the columns of the shown folder's file field (the arrow keys move through it).
-    fn index_blocks(&mut self, view: &[u32]) {
-        self.item_blocks.clear();
+    fn index_blocks(&mut self, key: SceneKey, view: &[u32]) {
+        let mut item_blocks = self.item_blocks.rebuild(key);
+        if let Some(blocks) = item_blocks.as_mut() {
+            blocks.clear();
+        }
         self.node_blocks.clear();
         let mut files = 0usize;
         for (b, block) in self.scene.blocks.iter().enumerate() {
             match block.owner {
                 Owner::Row(row) => {
                     files += usize::from(!block.is_platform());
-                    if let Some(&item) = view.get(row as usize) {
-                        self.item_blocks.entry(item).or_insert(b as u32);
+                    if let (Some(&item), Some(blocks)) = (view.get(row as usize), item_blocks.as_mut()) {
+                        blocks.entry(item).or_insert(b as u32);
                     }
                 }
                 Owner::Node(n) => {
@@ -270,14 +276,14 @@ impl Scape {
                 scene
             };
             let old = std::mem::replace(&mut self.scene, scene);
-            self.index_blocks(&vcx.core.view);
+            self.index_blocks(key, &vcx.core.view);
             if pruning {
                 self.glide_from(&old, cx);
             }
             (self.hovered, self.drop_block) = (None, None);
             self.roads_rebuilt(vcx);
             self.trail_rebuilt(vcx);
-            self.live_rebuilt();
+            self.live_rebuilt(&vcx.read());
             if !self.moved {
                 // Unmoved, the camera keeps to the overview while items stream in (a flight heads for it).
                 let to = self.overview_pose(&vcx.read());
@@ -301,7 +307,7 @@ impl Scape {
         }
         if vcx.core.sel.cursor != self.followed {
             self.followed = vcx.core.sel.cursor;
-            if let Some(b) = vcx.core.sel.cursor.and_then(|item| self.block_of_item(item))
+            if let Some(b) = vcx.core.sel.cursor.and_then(|item| self.block_of_item(&vcx.read(), item))
                 && !self.shows(b)
             {
                 let to = if vcx.core.mode() == ViewMode::Fsn {
@@ -352,9 +358,9 @@ impl Scape {
         self.flight.is_some() || self.travel.is_some() || self.glide.is_some() || walking
     }
 
-    /// The block of the shown item `item`.
-    fn block_of_item(&self, item: u32) -> Option<u32> {
-        self.item_blocks.get(&item).copied()
+    /// The block of the shown item `item`, while the scene is the one of the list as it is now.
+    fn block_of_item(&self, vcx: &ViewRead<'_>, item: u32) -> Option<u32> {
+        self.item_blocks.get(self.scene_key(vcx))?.get(&item).copied()
     }
 
     /// The row of the shown item whose block is under the window point `p` (drop targets, middle click).
@@ -374,7 +380,7 @@ impl Scape {
     fn scene_key(&self, vcx: &ViewRead<'_>) -> SceneKey {
         (
             vcx.core.view_version,
-            vcx.core.load_generation,
+            vcx.core.index_stamp(),
             self.tree_version,
             vcx.sized_count(),
             vcx.core.mode() == ViewMode::Fsn,
@@ -417,8 +423,8 @@ impl Scape {
     }
 
     /// Where the rename field goes in the landscape: over the label of the renamed item.
-    pub(super) fn rename_rect(&self, item: u32, height: f32) -> Option<Rect> {
-        let b = self.block_of_item(item)?;
+    pub(super) fn rename_rect(&self, vcx: &ViewRead<'_>, item: u32, height: f32) -> Option<Rect> {
+        let b = self.block_of_item(vcx, item)?;
         let anchor = self.scene.blocks[b as usize].label_anchor();
         let p = self.projector().point(anchor)?;
         let r = Rect::from_center_size(v2(p[0], p[1] - height / 2.0), v2(sm::RENAME_WIDTH, height));

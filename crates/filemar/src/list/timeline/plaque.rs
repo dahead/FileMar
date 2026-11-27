@@ -30,7 +30,8 @@ impl Timeline {
         let shown = if calendar::next(from, unit) == to { unit } else { unit.coarser().unwrap_or(unit) };
         let range = self.sky.between(from, to);
         let count = range.len();
-        let bytes: u64 = self.by_pos[range]
+        let by_pos = self.order(&vcx.read()).map_or(&[][..], |o| &o.by_pos[..]);
+        let bytes: u64 = by_pos[range]
             .iter()
             .map(|&i| vcx.core.listing.item(i as usize))
             .filter(|it| !it.is_dir())

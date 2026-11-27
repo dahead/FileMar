@@ -103,7 +103,7 @@ impl Timeline {
             .core
             .sel
             .cursor
-            .and_then(|c| self.pos_of(c))
+            .and_then(|c| self.pos_of(&vcx.read(), c))
             .and_then(|p| self.sky.tower_of(p))
             .or_else(|| self.sky.towers.len().checked_sub(1));
         let at = landing

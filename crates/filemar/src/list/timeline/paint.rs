@@ -55,11 +55,11 @@ impl Timeline {
         moving |= self.spot(vcx, window.modifiers().alt, cx);
         let now = crate::anim::now();
         let glow = crate::anim::duration(tm::GLOW, &Shared::get(cx).settings);
-        let light = self.light(now, crate::anim::duration(tm::SPOT_FADE, &Shared::get(cx).settings));
+        let light = self.light(&vcx.read(), now, crate::anim::duration(tm::SPOT_FADE, &Shared::get(cx).settings));
         moving |= self.fx.moving(now, glow);
         moving |= self.live.moving(now);
         let old_tip = vcx.core.pointer.tip.map(|t| t.1);
-        vcx.core.pointer.tip = self.tip();
+        vcx.core.pointer.tip = self.tip(&vcx.read());
         let colors = SkyColors::new(vcx.core.palette);
         let offset = self.offset(&vcx.read());
         let f = self.frame;
@@ -81,7 +81,7 @@ impl Timeline {
                 self.paint_ground_rest(pt, &colors);
                 fx::paint_horizon(pt, &f, &colors);
                 self.paint_towers(&vcx.read(), pt, &mut ic, &colors, (now, glow), light);
-                self.paint_live(pt, &colors, now);
+                self.paint_live(&vcx.read(), pt, &colors, now);
                 self.paint_axis(pt, &colors, &mut buf);
                 self.paint_plaque(vcx, pt, &colors);
                 self.paint_range(pt, &colors);
@@ -114,6 +114,7 @@ impl Timeline {
     ) {
         let f = self.frame;
         let (u0, u1) = f.lane_range();
+        let Some(order) = self.order(vcx) else { return };
         let w = self.bar();
         let detailed = f.unit >= tm::SEGMENT_MIN;
         let content = detailed && self.detailed();
@@ -146,7 +147,7 @@ impl Timeline {
                     }
                     let v1 = ((self.sky.base[pos] + self.sky.weight[pos]) * s).min(h);
                     let gap = if v1 - v0 >= tm::SEGMENT_MIN && v1 < h { 1.0 } else { 0.0 };
-                    let item = self.by_pos[pos];
+                    let item = order.by_pos[pos];
                     let class = self.sky.classes[pos];
                     let folder = class == tm::FOLDER_RANK;
                     let color = match () {
@@ -213,7 +214,7 @@ impl Timeline {
                 }
                 if any_selected {
                     for pos in tower.positions() {
-                        if vcx.core.sel.is_selected(self.by_pos[pos]) {
+                        if vcx.core.sel.is_selected(order.by_pos[pos]) {
                             let v0 = self.sky.base[pos] * s;
                             let v1 = (v0 + (self.sky.weight[pos] * s).max(1.5)).min(h);
                             if v0 < h {
@@ -237,7 +238,7 @@ impl Timeline {
                 }
                 if any_selected
                     && (self.first_hidden(i, st)..tower.positions().end)
-                        .any(|pos| vcx.core.sel.is_selected(self.by_pos[pos]))
+                        .any(|pos| vcx.core.sel.is_selected(order.by_pos[pos]))
                 {
                     let (m0, m1) = st.mark();
                     pt.rect(f.rect(a, b, m0, m1), 1.0, selected);
@@ -283,7 +284,7 @@ impl Timeline {
             pt.stroke(Rect::from_min_max(r.min - v2(2.0, 2.0), r.max + v2(2.0, 2.0)), 2.0, 1.5, color);
         };
         if vcx.core.keyboard_focus
-            && let Some(pos) = vcx.core.sel.cursor.and_then(|c| self.pos_of(c))
+            && let Some(pos) = vcx.core.sel.cursor.and_then(|c| self.pos_of(vcx, c))
             && tower.positions().contains(&pos)
         {
             ring(pt, pos, c.accent);

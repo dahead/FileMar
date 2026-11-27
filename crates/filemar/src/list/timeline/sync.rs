@@ -63,7 +63,7 @@ impl Timeline {
         }
         self.scan(vcx);
         let shown = self.unit(&vcx.read());
-        let key = (vcx.core.view_version, vcx.core.load_generation, vcx.core.content_version, self.source(&vcx.read()));
+        let key = (vcx.core.view_stamp(), vcx.core.content_version, self.source(&vcx.read()));
         if self.items_built != Some(key) {
             self.items_built = Some(key);
             let mut times = std::mem::take(&mut self.times);
@@ -89,15 +89,17 @@ impl Timeline {
         if self.built_unit != Some(unit) {
             self.built_unit = Some(unit);
             self.sky.build(&self.times, &self.classes, unit);
-            self.by_pos.clear();
-            self.by_pos.extend(self.sky.order.iter().map(|&row| vcx.core.view[row as usize]));
-            self.item_pos.clear();
-            self.item_pos.resize(vcx.core.listing.len(), u32::MAX);
-            for (pos, &item) in self.by_pos.iter().enumerate() {
-                self.item_pos[item as usize] = pos as u32;
+            self.placed += 1;
+            if let Some(order) = self.order.rebuild((self.placed, vcx.core.view_stamp())) {
+                order.by_pos.clear();
+                order.by_pos.extend(self.sky.order.iter().map(|&row| vcx.core.view[row as usize]));
+                order.item_pos.clear();
+                order.item_pos.resize(vcx.core.listing.len(), u32::MAX);
+                for (pos, &item) in order.by_pos.iter().enumerate() {
+                    order.item_pos[item as usize] = pos as u32;
+                }
             }
             self.weighed = None;
-            self.placed += 1;
             self.hovered = None;
         }
         if self.weighed != Some(self.scans) {
@@ -200,7 +202,7 @@ impl Timeline {
             return false;
         }
         self.followed = vcx.core.sel.cursor;
-        let Some(pos) = vcx.core.sel.cursor.and_then(|item| self.pos_of(item)) else { return false };
+        let Some(pos) = vcx.core.sel.cursor.and_then(|item| self.pos_of(&vcx.read(), item)) else { return false };
         let Some(i) = self.sky.tower_of(pos) else { return false };
         let glide = self.show_tower(vcx, i, cx);
         // A jump shows in this frame already.

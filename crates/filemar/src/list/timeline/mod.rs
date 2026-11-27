@@ -31,6 +31,7 @@ mod sync;
 mod tips;
 
 use super::FileList;
+use super::built::{Built, ViewStamp};
 use super::geom::{Rect, V2, v2};
 use crate::list::view_cx::{ListRequest, ViewMut, ViewRead};
 use crate::theme::timeline as tm;
@@ -45,8 +46,23 @@ use std::ffi::OsString;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-/// What the items' order and classes come from: view version, load generation, content version and the date shown.
-type ItemsKey = (u64, u64, u64, SortKey);
+/// What the items' times and classes come from: the shown items, what they hold (content version) and the date
+/// shown.
+type ItemsKey = (ViewStamp, u64, SortKey);
+
+/// The items in the skyline's order, and each item's position in it (`u32::MAX`: not shown).
+#[derive(Default)]
+pub(super) struct Order {
+    pub by_pos: Vec<u32>,
+    item_pos: Vec<u32>,
+}
+
+impl Order {
+    /// The position of `item` in the skyline's order.
+    pub fn pos_of(&self, item: u32) -> Option<usize> {
+        self.item_pos.get(item as usize).filter(|&&p| p != u32::MAX).map(|&p| p as usize)
+    }
+}
 
 /// What lies under the pointer.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -175,9 +191,9 @@ pub(super) struct Timeline {
     /// Scratch buffer for the axis labels.
     buf: String,
     sky: Skyline,
-    /// The items in the skyline's order, and each item's position in it (`u32::MAX`: not shown).
-    by_pos: Vec<u32>,
-    item_pos: Vec<u32>,
+    /// The items in the skyline's order, for the towers (counted by `placed`) and the shown items they were built
+    /// for.
+    order: Built<(u64, ViewStamp), Order>,
     items_built: Option<ItemsKey>,
     /// The unit the towers were built for.
     built_unit: Option<TimeUnit>,
@@ -238,8 +254,7 @@ impl Default for Timeline {
         Timeline {
             buf: String::new(),
             sky: Skyline::default(),
-            by_pos: Vec::new(),
-            item_pos: Vec::new(),
+            order: Built::default(),
             items_built: None,
             built_unit: None,
             scans: 0,
@@ -410,9 +425,15 @@ impl Timeline {
         Some(if cut { Hit::Cut { tower: i, pos } } else { Hit::Segment(pos) })
     }
 
+    /// The items in the skyline's order, while the towers were built for the items shown now; `None` between a
+    /// change of the list and the next paint.
+    pub(super) fn order(&self, vcx: &ViewRead<'_>) -> Option<&Order> {
+        self.order.get((self.placed, vcx.core.view_stamp()))
+    }
+
     /// Whether the towers were built for the items shown now (input before the next paint may find them stale).
     fn current(&self, vcx: &ViewRead<'_>) -> bool {
-        self.items_built.is_some_and(|k| k.0 == vcx.core.view_version && k.1 == vcx.core.load_generation)
+        self.order(vcx).is_some()
     }
 
     /// The row of the item under window point `p` (drop targets).
@@ -424,14 +445,14 @@ impl Timeline {
         self.sky.order.get(pos).map(|&row| row as usize)
     }
 
-    /// The position of `item` in the skyline's order.
-    fn pos_of(&self, item: u32) -> Option<usize> {
-        self.item_pos.get(item as usize).filter(|&&p| p != u32::MAX).map(|&p| p as usize)
+    /// The position of `item` in the skyline's order, while it is the one of the items shown now.
+    fn pos_of(&self, vcx: &ViewRead<'_>, item: u32) -> Option<usize> {
+        self.order(vcx)?.pos_of(item)
     }
 
     /// Where the rename field goes in the timeline: beside the item's segment.
-    pub(super) fn rename_rect(&self, item: u32, height: f32) -> Option<Rect> {
-        let seg = self.segment_rect(self.pos_of(item)?)?;
+    pub(super) fn rename_rect(&self, vcx: &ViewRead<'_>, item: u32, height: f32) -> Option<Rect> {
+        let seg = self.segment_rect(self.pos_of(vcx, item)?)?;
         let area = self.frame.area;
         let x = (seg.right() + 8.0).min(area.right() - tm::RENAME_WIDTH - 4.0).max(area.left() + 4.0);
         let y = (seg.center().y - height / 2.0).clamp(area.top() + 4.0, area.bottom() - height - 4.0);

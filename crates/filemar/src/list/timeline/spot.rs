@@ -8,7 +8,7 @@ use super::super::{FileList, ListEvent};
 use super::Hit;
 use super::Timeline;
 use crate::anim::Anim;
-use crate::list::view_cx::ViewMut;
+use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::shared::Shared;
 use crate::theme::mix;
 use crate::theme::timeline::{self as tm, SkyColors};
@@ -58,7 +58,7 @@ impl Timeline {
         let duration = crate::anim::duration(tm::SPOT_FADE, &Shared::get(cx).settings);
         let placed = self.placed;
         let hovered = match self.hovered.and_then(Hit::segment) {
-            Some(pos) if alt => self.by_pos.get(pos).copied(),
+            Some(pos) if alt => self.order(&vcx.read()).and_then(|o| o.by_pos.get(pos).copied()),
             _ => None,
         };
         let key = match (hovered, vcx.type_ahead()) {
@@ -101,7 +101,8 @@ impl Timeline {
     fn find_spot(&mut self, vcx: &mut ViewMut<'_>, key: &SpotKey) {
         let mut lit = std::mem::take(&mut self.spot.lit);
         lit.clear();
-        let items = self.by_pos.iter().map(|&i| i as usize);
+        let by_pos = self.order(&vcx.read()).map_or(&[][..], |o| &o.by_pos[..]);
+        let items = by_pos.iter().map(|&i| i as usize);
         match key {
             SpotKey::Kind { folder: true, .. } => lit.extend(items.map(|i| vcx.core.listing.item(i).is_dir())),
             SpotKey::Kind { ext, .. } => lit.extend(
@@ -115,9 +116,9 @@ impl Timeline {
     }
 
     /// The spotlight's strength at `now` (0: off).
-    pub(super) fn light(&self, now: f64, duration: f32) -> Light {
+    pub(super) fn light(&self, vcx: &ViewRead<'_>, now: f64, duration: f32) -> Light {
         let spot = &self.spot;
-        if spot.key.is_none() || spot.lit.len() != self.by_pos.len() {
+        if spot.key.is_none() || self.order(vcx).is_none_or(|o| spot.lit.len() != o.by_pos.len()) {
             return Light(0.0);
         }
         Light(spot.light.get(now, duration))

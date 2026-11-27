@@ -9,7 +9,7 @@
 use super::super::FileList;
 use super::super::geom::v2;
 use super::Scape;
-use crate::list::view_cx::ViewMut;
+use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::theme::scape as sm;
 use filemar_core::listing::changes::Applied;
 use filemar_core::scape::math::{Aabb, Vec3, along, vec3};
@@ -127,14 +127,14 @@ impl Scape {
             _ => None,
         };
         let hint = self.live.drop_hint.filter(|h| now - h.1 < sm::LIVE_DROP_HINT).map(|h| h.0);
-        let target = hint.or(single).and_then(|t| self.hint_block(t)).filter(|&t| self.in_view(t));
+        let target = hint.or(single).and_then(|t| self.hint_block(&vcx.read(), t)).filter(|&t| self.in_view(t));
         let mut sinks = Vec::new();
         let mut glides = Vec::new();
         for (item, k) in &gone {
             if renamed(k, &came) {
                 continue;
             }
-            let Some(b) = self.block_of_item(*item) else { continue };
+            let Some(b) = self.block_of_item(&vcx.read(), *item) else { continue };
             let block = self.scene.blocks[b as usize];
             let moving = |path| Moving { start: now, aabb: block.aabb, look: block.look, patina: block.patina, path };
             match target.filter(|_| !block.is_platform() && self.in_view(b)).and_then(|t| self.glide_path(b, t)) {
@@ -207,12 +207,12 @@ impl Scape {
     }
 
     /// Finds the growing items and nodes in the rebuilt scene.
-    pub(super) fn live_rebuilt(&mut self) {
+    pub(super) fn live_rebuilt(&mut self, vcx: &ViewRead<'_>) {
         let mut grows = std::mem::take(&mut self.live.grows);
         grows.clear();
         for &(g, start) in &self.live.grown {
             let b = match g {
-                Grown::Item(item) => self.block_of_item(item),
+                Grown::Item(item) => self.block_of_item(vcx, item),
                 Grown::Node(n, version) if version == self.tree_version => self.block_of_node(n),
                 Grown::Node(..) => None,
             };
@@ -224,10 +224,10 @@ impl Scape {
     }
 
     /// The platform a drop hint names in the current scene.
-    fn hint_block(&self, hint: DropHint) -> Option<u32> {
+    fn hint_block(&self, vcx: &ViewRead<'_>, hint: DropHint) -> Option<u32> {
         let scene = &self.scene;
         match hint {
-            DropHint::Item(item) => self.block_of_item(item).filter(|&b| scene.blocks[b as usize].is_platform()),
+            DropHint::Item(item) => self.block_of_item(vcx, item).filter(|&b| scene.blocks[b as usize].is_platform()),
             DropHint::Node(n, version) if version == self.tree_version => self.block_of_node(n),
             DropHint::Node(..) => None,
             DropHint::Behind(i) => scene.block_of(Owner::Behind(i)).filter(|&b| scene.blocks[b as usize].is_platform()),

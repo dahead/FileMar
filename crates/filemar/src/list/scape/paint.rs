@@ -327,7 +327,7 @@ impl Scape {
 
     /// The panel about the hovered item (else the focused one); returns its right edge.
     fn paint_item_panel(&self, vcx: &ViewRead<'_>, pt: &mut Painter, area: Rect, c: &ScapeColors) -> Option<f32> {
-        let b = self.hovered.or_else(|| vcx.core.sel.cursor.and_then(|i| self.block_of_item(i)))?;
+        let b = self.hovered.or_else(|| vcx.core.sel.cursor.and_then(|i| self.block_of_item(vcx, i)))?;
         let mut lines: [String; 4] = Default::default();
         self.describe(vcx, b, &mut lines);
         let (title, _) = pt.name_line(self.name(vcx, self.scene.blocks[b as usize].owner), c.label_text, 420.0);

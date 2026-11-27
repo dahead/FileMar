@@ -9,7 +9,7 @@ use super::super::geom::{V2, v2};
 use super::super::text::{Painter, faded};
 use super::Frame;
 use super::Timeline;
-use crate::list::view_cx::ViewMut;
+use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::shared::Shared;
 use crate::theme::timeline::{self as tm, SkyColors};
 use filemar_core::listing::changes::Applied;
@@ -119,7 +119,7 @@ impl Timeline {
             (Some(one), None) => Some(one),
             _ => None,
         };
-        let target = hint.or(single).filter(|&i| is_folder(i) && self.pos_of(i).is_some());
+        let target = hint.or(single).filter(|&i| is_folder(i) && self.pos_of(&vcx.read(), i).is_some());
         let colors = SkyColors::new(vcx.core.palette);
         let (u0, u1) = self.frame.lane_range();
         let mut falls = Vec::new();
@@ -128,7 +128,7 @@ impl Timeline {
             if renamed(k, &came) || target == Some(*item) {
                 continue;
             }
-            let Some(pos) = self.pos_of(*item) else { continue };
+            let Some(pos) = self.pos_of(&vcx.read(), *item) else { continue };
             let Some(i) = self.sky.tower_of(pos) else { continue };
             let tower = self.sky.towers[i];
             if tower.u + self.bar() < u0 || tower.u > u1 {
@@ -156,12 +156,12 @@ impl Timeline {
     }
 
     /// The changes on screen, over the towers.
-    pub(super) fn paint_live(&self, pt: &mut Painter, c: &SkyColors, now: f64) {
+    pub(super) fn paint_live(&self, vcx: &ViewRead<'_>, pt: &mut Painter, c: &SkyColors, now: f64) {
         let live = &self.live;
         let f = self.frame;
         let w = self.bar();
         for &(item, start) in &live.grows {
-            let Some(pos) = self.pos_of(item) else { continue };
+            let Some(pos) = self.pos_of(vcx, item) else { continue };
             let Some(i) = self.sky.tower_of(pos) else { continue };
             let st = self.stand(i, 1.0);
             let (v0, v1) = self.span(pos, st);
@@ -191,16 +191,29 @@ impl Timeline {
             paint_fall(pt, &f, self, fall, w, now);
         }
         for flight in &live.flights {
-            self.paint_flight(pt, &f, c, flight, w, now);
+            self.paint_flight(vcx, pt, &f, c, flight, w, now);
         }
     }
 
     /// A segment flying into its folder along an arc into the sky, with a pulse where it lands.
-    fn paint_flight(&self, pt: &mut Painter, f: &Frame, c: &SkyColors, fl: &Flight, w: f32, now: f64) {
+    #[allow(clippy::too_many_arguments)]
+    fn paint_flight(
+        &self,
+        vcx: &ViewRead<'_>,
+        pt: &mut Painter,
+        f: &Frame,
+        c: &SkyColors,
+        fl: &Flight,
+        w: f32,
+        now: f64,
+    ) {
         let Some(u) = lane_u(&self.sky, fl.time) else { return };
         let from = (u + w / 2.0, fl.v);
-        let to =
-            self.pos_of(fl.folder).and_then(|pos| self.segment_rect(pos)).map(|r| f.uv(r.center())).unwrap_or(from);
+        let to = self
+            .pos_of(vcx, fl.folder)
+            .and_then(|pos| self.segment_rect(pos))
+            .map(|r| f.uv(r.center()))
+            .unwrap_or(from);
         let k = ((now - fl.start) as f32 / tm::LIVE_FLIGHT).clamp(0.0, 1.0);
         // Flies during the first four fifths, then pulses at the folder.
         let m = (k / 0.8).min(1.0);

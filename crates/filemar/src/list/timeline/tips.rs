@@ -30,14 +30,15 @@ impl Timeline {
 
 impl Timeline {
     /// The hovered segment for its tooltip (a thin one gets a slightly larger target).
-    pub(super) fn tip(&self) -> Option<(Rect, u32)> {
+    pub(super) fn tip(&self, vcx: &ViewRead<'_>) -> Option<(Rect, u32)> {
         let Some(Hit::Segment(pos)) = self.hovered else { return None };
+        let &item = self.order(vcx)?.by_pos.get(pos)?;
         if self.input.range.is_some() {
             return None;
         }
         let r = self.segment_rect(pos)?;
         let grow = v2(((8.0 - r.width()) / 2.0).max(0.0), ((8.0 - r.height()) / 2.0).max(0.0));
-        Some((Rect::from_min_max(r.min - grow, r.max + grow), self.by_pos[pos]))
+        Some((Rect::from_min_max(r.min - grow, r.max + grow), item))
     }
 
     /// The tooltip of a segment: name, date and size (a folder: its count of entries, once counted).

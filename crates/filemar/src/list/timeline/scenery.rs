@@ -70,7 +70,8 @@ impl Timeline {
         let mut r = std::mem::take(&mut self.recent);
         r.key = Some(key);
         r.by_pos.clear();
-        r.by_pos.extend(self.by_pos.iter().map(|&i| {
+        let by_pos = self.order(&vcx.read()).map_or(&[][..], |o| &o.by_pos[..]);
+        r.by_pos.extend(by_pos.iter().map(|&i| {
             let it = vcx.core.listing.item(i as usize);
             !it.is_dir() && it.modified >= since
         }));
