@@ -310,13 +310,14 @@ impl Root {
         }
     }
 
-    /// Whether `row` can expand into its subfolders (real folders not known to have none).
+    /// Whether `row` can expand into its subfolders: folders on this computer (not virtual, on a server or inside an
+    /// archive, which the platform cannot list) not known to have none.
     pub(super) fn expandable(&self, row: &Row) -> bool {
         !row.file
             && !row.dim
             && !row.unreachable
-            && !row.is_virtual()
-            && !crate::archive::kind_of(&row.path).is_remote()
+            && row.action.is_none()
+            && crate::archive::kind_of(&row.path).items_local()
             && !self.chrome.sidebar.tree.is_leaf(&row.path)
     }
 
