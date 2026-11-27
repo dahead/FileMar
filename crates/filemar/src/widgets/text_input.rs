@@ -54,6 +54,8 @@ pub struct TextInput {
     pub owner_pastes: bool,
     /// Several lines ([`TextInput::multiline`]).
     pub(super) area: Option<super::text_area::Area>,
+    /// A file or folder name being renamed ([`TextInput::set_name`]): whether it is a folder (no extension).
+    name_is_dir: Option<bool>,
 }
 
 /// Ctrl for select all / copy / cut / paste: not together with Alt, which is AltGr on Windows.
@@ -91,6 +93,7 @@ impl TextInput {
             masked: false,
             owner_pastes: false,
             area: None,
+            name_is_dir: None,
         }
     }
 
@@ -122,6 +125,23 @@ impl TextInput {
         self.selected = self.char_floor(range.start)..self.char_floor(range.end);
         self.reversed = false;
         cx.notify();
+    }
+
+    /// A file or folder name to rename: sets it and selects the name without its extension; further
+    /// [`Self::next_name_part`] calls (F2) cycle the selection (`naming::rename_selection`).
+    pub fn set_name(&mut self, name: impl Into<String>, is_dir: bool, cx: &mut Context<Self>) {
+        self.set_text(name, cx);
+        self.name_is_dir = Some(is_dir);
+        let range = filemar_core::naming::rename_selection(&self.content, is_dir, None);
+        self.select(range, cx);
+    }
+
+    /// F2 while a name set by [`Self::set_name`] is edited: selects the next part of the name, the typed text
+    /// stays. Nothing for other fields.
+    pub fn next_name_part(&mut self, cx: &mut Context<Self>) {
+        let Some(is_dir) = self.name_is_dir else { return };
+        let range = filemar_core::naming::rename_selection(&self.content, is_dir, Some(self.selected.clone()));
+        self.select(range, cx);
     }
 
     pub fn select_all(&mut self, cx: &mut Context<Self>) {

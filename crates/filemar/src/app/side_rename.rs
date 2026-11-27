@@ -88,15 +88,11 @@ impl Root {
     /// Turns `row`'s name into a text field (F2, the row's menu).
     pub(super) fn start_side_rename(&mut self, row: &Row, window: &mut Window, cx: &mut Context<Self>) {
         let Some((target, original)) = self.side_rename_target(row, cx) else { return };
-        // A file's name is selected without its extension, like in the list.
-        let selected = match target {
-            Target::Item(_) => filemar_core::naming::split_name(&original, !row.file).0.len(),
-            Target::Tag(_) | Target::Search(_) => original.len(),
-        };
+        // A file's name is selected without its extension, like in the list; tags and searches have none.
+        let no_extension = !matches!(target, Target::Item(_)) || !row.file;
         let input = cx.new(|cx| {
             let mut input = TextInput::new(window, cx);
-            input.set_text(original.clone(), cx);
-            input.select(0..selected, cx);
+            input.set_name(original.clone(), no_extension, cx);
             input
         });
         let sub = cx.subscribe_in(&input, window, |root, _, e: &InputEvent, window, cx| match e {
@@ -256,8 +252,8 @@ impl Root {
 
     /// Commands on items while the pane has the keyboard (`Cmd::acts_on_items`): Rename and Delete (the keymap's
     /// keys, F2 and Del by default) act on the highlighted row, the others do nothing – none of them ever reaches
-    /// the list's selection. While a row is renamed, the field keeps its text keys and every such command does
-    /// nothing. True when the key was one of them.
+    /// the list's selection. While a row is renamed, the field keeps its text keys, Rename selects the next part
+    /// of the name and every other such command does nothing. True when the key was one of them.
     pub(super) fn side_command_key(&mut self, e: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let Some(shortcut) = KeyboardShortcut::from_keystroke(&e.keystroke) else { return false };
         let renaming = self.chrome.side_rename.is_some();
@@ -268,6 +264,10 @@ impl Root {
         let Some(command) = keymap::command_for(shortcut) else { return false };
         if !command.id.acts_on_items() {
             return false;
+        }
+        if let Some(r) = self.chrome.side_rename.as_ref().filter(|_| command.id == Cmd::Rename) {
+            r.input.update(cx, |input, cx| input.next_name_part(cx));
+            return true;
         }
         if renaming || !matches!(command.id, Cmd::Rename | Cmd::Delete) {
             return true;

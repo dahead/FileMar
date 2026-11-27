@@ -2,6 +2,7 @@
 //! and validity checks. The platform layer chooses the [`NameRules`].
 
 use std::ffi::{OsStr, OsString};
+use std::ops::Range;
 use std::path::{Path, PathBuf};
 
 /// Splits a file name into stem and extension (with the dot). Folders and names whose only dot is the
@@ -14,6 +15,18 @@ pub fn split_name(name: &str, is_dir: bool) -> (&str, &str) {
         Some(p) if p > 0 => name.split_at(p),
         _ => (name, ""),
     }
+}
+
+/// The part of `name` a rename field selects: the name without its extension first (`current` is `None`), then on
+/// each further F2 the next of: the whole name, only the caret at the end, the name without its extension again
+/// (like Explorer's first selection, cycled like Nautilus). Steps that select the same as `current` are skipped,
+/// so a folder or a name without extension switches between the whole name and the caret. Byte offsets.
+pub fn rename_selection(name: &str, is_dir: bool, current: Option<Range<usize>>) -> Range<usize> {
+    let (stem, end) = (split_name(name, is_dir).0.len(), name.len());
+    let steps = [0..stem, 0..end, end..end];
+    let Some(current) = current else { return steps[0].clone() };
+    let next = steps.iter().position(|s| *s == current).map_or(0, |i| i + 1);
+    steps.iter().cycle().skip(next).take(steps.len()).find(|s| **s != current).unwrap_or(&steps[0]).clone()
 }
 
 /// First free name in `dir` for `name`: the name itself, else `stem{suffix}ext`, then `stem{suffix} (2)ext`, ...

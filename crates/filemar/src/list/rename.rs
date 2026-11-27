@@ -9,7 +9,6 @@ use super::selection::row_of;
 use crate::theme::metrics as m;
 use crate::widgets::{InputEvent, TextInput};
 use filemar_core::listing::Listing;
-use filemar_core::naming::split_name;
 use filemar_core::settings::{Column, ViewMode};
 use gpui::{AppContext as _, Context, Entity, Focusable as _, Subscription, Window};
 
@@ -44,6 +43,14 @@ impl FileList {
         cx.notify();
     }
 
+    /// Rename again while a name is edited (F2 in the field): the next part of the name is selected, the text typed
+    /// so far stays.
+    pub fn next_rename_part(&mut self, cx: &mut Context<Self>) {
+        if let Some((input, _)) = self.rename.as_ref().and_then(|r| r.input.as_ref()) {
+            input.update(cx, |input, cx| input.next_name_part(cx));
+        }
+    }
+
     /// A reload replaced `old` by the shown listing (other item numbers): the rename in progress and a pending press
     /// follow their items by name; a renamed item that is gone ends the rename.
     pub(super) fn follow_items(&mut self, old: &Listing) {
@@ -74,11 +81,9 @@ impl FileList {
             return;
         }
         let (name, is_dir) = (r.original.clone(), self.listing.item(r.item as usize).is_dir());
-        let stem = split_name(&name, is_dir).0.len();
         let input = cx.new(|cx| {
             let mut input = TextInput::new(window, cx);
-            input.set_text(name, cx);
-            input.select(0..stem, cx);
+            input.set_name(name, is_dir, cx);
             input
         });
         let sub = cx.subscribe_in(&input, window, |list, _, event: &InputEvent, window, cx| match event {
