@@ -58,7 +58,9 @@ impl Fps {
             return;
         }
         let now = crate::anim::now();
-        for &i in &applied.removed {
+        // The spots of a room built for other item indices stand for other files.
+        let room_fits = self.built.is_some_and(|b| vcx.core.accepts(b.0.index));
+        for &i in applied.removed.iter().filter(|_| room_fits) {
             let Some(s) = self.room.spot_of(i).map(|s| self.room.spots[s]) else { continue };
             let art = super::art::class_index(self.class(&vcx.read(), i)) as u8;
             let scale = self.sprites.iter().find(|d| d.item == Some(i)).map_or(tf::SPRITE_MIN, |d| d.scale);

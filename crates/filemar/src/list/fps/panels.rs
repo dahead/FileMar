@@ -5,6 +5,7 @@
 
 use super::super::FileList;
 use super::super::content::IndexStamp;
+use super::super::core::ListCore;
 use super::super::geom::{Rect, V2, v2};
 use super::super::text::{Align, Painter, Size};
 use super::Fps;
@@ -48,12 +49,14 @@ impl Finder {
     }
 
     /// Lets the item hits go once item indices mean other items (a refresh, another folder).
-    fn drop_stale(&mut self, now: IndexStamp) {
-        if self.stamp != now {
-            self.stamp = now;
+    fn drop_stale(&mut self, core: &ListCore) {
+        if !core.accepts(self.stamp) {
+            self.stamp = core.index_stamp();
             self.hits.retain(|h| matches!(h, Hit::Place(_)));
             (self.cursor, self.top) = (0, 0);
         }
+        // In range while the stamp fits; skipped rather than painted should that ever break.
+        self.hits.retain(|h| !matches!(h, Hit::Item(i) if !core.listing.contains(*i)));
     }
 }
 
@@ -167,13 +170,18 @@ impl Fps {
     /// Chooses the list's row `row` (`None`: the cursor's); returns whether a row was chosen.
     fn choose(&mut self, vcx: &mut ViewMut<'_>, row: Option<usize>, cx: &mut Context<FileList>) -> bool {
         let Overlay::List(mut f) = std::mem::take(&mut self.overlay) else { return false };
-        f.drop_stale(vcx.core.index_stamp());
+        f.drop_stale(vcx.core);
         let Some(hit) = f.hits.get(row.unwrap_or(f.cursor)) else {
             self.overlay = Overlay::List(f);
             return false;
         };
         match hit {
-            Hit::Item(i) => self.teleport_to(vcx, *i),
+            Hit::Item(i) => {
+                // A hit removed meanwhile takes the player nowhere.
+                if let Some(i) = vcx.core.resolve(f.stamp.at(*i)) {
+                    self.teleport_to(vcx, i);
+                }
+            }
             Hit::Place(p) if *p != vcx.core.folder => {
                 vcx.request(ListRequest::Navigate { path: p.clone(), reselect: None })
             }
@@ -237,7 +245,7 @@ impl Fps {
 
     pub(super) fn paint_list(&mut self, vcx: &mut ViewMut<'_>, pt: &mut Painter) {
         if let Overlay::List(f) = &mut self.overlay {
-            f.drop_stale(vcx.core.index_stamp());
+            f.drop_stale(vcx.core);
         }
         let title = match &self.overlay {
             Overlay::List(f) if f.kind == Kind::Find => t("fps.teleport_to_item"),

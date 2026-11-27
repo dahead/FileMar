@@ -93,7 +93,7 @@ impl Fps {
             return self.start_beam(vcx, Then::Parent, cx);
         }
         let then = match self.aimed(&vcx.read()) {
-            Some(Target::File(item)) => Some(Then::Teleport(item)),
+            Some(Target::File(item)) => Some(Then::Teleport(vcx.core.item_ref(item))),
             Some(Target::Door(d)) => self.door_then(&vcx.read(), d as usize),
             None => None,
         };

@@ -31,6 +31,7 @@ mod world;
 
 use super::FileList;
 use super::built::ViewStamp;
+use super::content::ItemRef;
 use super::geom::Rect;
 use crate::list::view_cx::{ViewMut, ViewRead};
 use art::DoorKind;
@@ -62,7 +63,7 @@ enum Then {
     Wing(u16),
     Parent,
     /// In front of a file (its item).
-    Teleport(ItemIx),
+    Teleport(ItemRef),
 }
 
 /// What lies over the world.
@@ -149,7 +150,8 @@ impl Fps {
             return;
         }
         let new_folder = self.folder != vcx.core.folder;
-        let same_wing = self.built.is_some_and(|b| b.2 == self.wing) && !new_folder;
+        // Spots go to the same item indices again: only while they still mean the same files.
+        let same_wing = self.built.is_some_and(|b| b.2 == self.wing && vcx.core.accepts(b.0.index)) && !new_folder;
         self.plan = plan::plan(vcx.core.view().len());
         if new_folder {
             self.folder = vcx.core.folder.clone();

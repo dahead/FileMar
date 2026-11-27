@@ -36,7 +36,11 @@ impl Fps {
                 self.came_from = Some(vcx.core.folder.clone());
                 vcx.request(ListRequest::GoUp);
             }
-            Then::Teleport(item) => self.teleport_to(vcx, item),
+            Then::Teleport(r) => {
+                if let Some(item) = vcx.core.resolve(r) {
+                    self.teleport_to(vcx, item);
+                }
+            }
             Then::Wing(w) => {
                 // The plan may have changed during the glide or beam: follow the list first, then check the wing.
                 self.sync(vcx);
