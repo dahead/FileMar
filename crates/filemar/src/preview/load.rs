@@ -46,8 +46,9 @@ pub enum Loaded {
     },
     /// Nothing to show; the text says why.
     Message(String),
-    /// The system's preview handler shows it (quick look on Windows, [`filemar_platform::preview_host`]).
-    Native,
+    /// The system's preview handler shows the file at this path (quick look on Windows,
+    /// [`filemar_platform::preview_host`]): the item itself, or the local copy of a server's file.
+    Native(LocalPath),
 }
 
 const TEXT_EXTENSIONS: &[&str] = &[
@@ -166,7 +167,7 @@ fn load_file(platform: &dyn Platform, path: &LocalPath, native: bool) -> Loaded 
     }
     let known_text = TEXT_EXTENSIONS.contains(&ext.as_str()) || ext.is_empty();
     if native && !known_text && platform.has_preview_handler(path) {
-        return Loaded::Native;
+        return Loaded::Native(path.clone());
     }
     match read_text(path, m::PREVIEW_MAX_TEXT) {
         Ok(Some((text, truncated))) if matches!(ext.as_str(), "csv" | "tsv") => {

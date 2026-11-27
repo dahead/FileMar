@@ -87,7 +87,7 @@ impl Render for PreviewPane {
         let zoom = Shared::get(cx).settings.preview_zoom;
         self.preview.zoom = zoom;
         // Images zoom themselves (Ctrl+wheel over the image); a system preview draws itself.
-        let zoomable = !matches!(self.preview.content, Content::Image(_) | Content::Native);
+        let zoomable = !matches!(self.preview.content, Content::Image(_) | Content::Native(_));
         let name = self
             .preview
             .target()

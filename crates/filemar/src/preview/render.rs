@@ -184,7 +184,7 @@ impl Preview {
             Content::Message(text) => message(text.clone(), p),
             Content::Image(view) => div().size_full().p(px(8.0)).child(view.element(cx)).into_any_element(),
             Content::Text(view) => text_view(view, zoom, p, window),
-            Content::Native => {
+            Content::Native(_) => {
                 let area = self.native_area.clone();
                 let below = match self.native_state {
                     HostState::Failed => message(t("preview.no_preview_available"), p),

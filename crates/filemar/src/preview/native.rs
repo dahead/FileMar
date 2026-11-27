@@ -42,13 +42,13 @@ impl NativeSlot {
     pub fn place(&mut self, preview: &mut Preview, visible: bool, window: &mut Window) {
         preview.native_state = self.host.state();
         let area = preview.native_area();
-        if area.is_none() && matches!(preview.content, Content::Native) {
+        if area.is_none() && matches!(preview.content, Content::Native(_)) {
             window.request_animation_frame();
         }
-        // Only a file on this computer: the system knows nothing of a server's files.
-        let local = preview.target().and_then(crate::archive::local_path);
-        match (area.filter(|_| visible), local) {
-            (Some(area), Some(path)) => self.host.show(&path, pixel_rect(area, window.scale_factor())),
+        // The file the load handed over: the item, or a server file's local copy (the system knows nothing of a
+        // server's files).
+        match (area.filter(|_| visible), preview.native_path()) {
+            (Some(area), Some(path)) => self.host.show(path, pixel_rect(area, window.scale_factor())),
             _ => self.host.hide(),
         }
     }

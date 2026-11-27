@@ -18,6 +18,7 @@ mod render;
 pub use pane::PreviewPane;
 pub use quick_look::{QuickLook, QuickLookEvent};
 
+use filemar_core::place::LocalPath;
 use filemar_platform::Platform;
 use filemar_platform::preview_host::HostState;
 use gpui::{Bounds, Context, ListAlignment, ListState, Pixels, RenderImage, SharedString, Task, Window, px};
@@ -44,8 +45,9 @@ pub(crate) enum Content {
     Text(TextView),
     Image(image_view::ImageView),
     Message(SharedString),
-    /// Shown by the system's preview handler in a native window over the area the body reserves.
-    Native,
+    /// The file at this path (the item, or a server file's local copy) shown by the system's preview handler in a
+    /// native window over the area the body reserves.
+    Native(LocalPath),
 }
 
 struct Request {
@@ -120,7 +122,15 @@ impl Preview {
 
     /// The area for the native preview of [`Preview::target`] (window coordinates), when it shows one.
     pub fn native_area(&self) -> Option<Bounds<Pixels>> {
-        self.native_area.get().filter(|_| matches!(self.content, Content::Native))
+        self.native_area.get().filter(|_| matches!(self.content, Content::Native(_)))
+    }
+
+    /// The file the system's preview handler shows, when the loaded content is a native preview.
+    pub fn native_path(&self) -> Option<&LocalPath> {
+        match &self.content {
+            Content::Native(path) => Some(path),
+            _ => None,
+        }
     }
 
     /// Lets the system's preview handlers show the types they handle, or not; reloads the shown item when that
@@ -206,7 +216,7 @@ impl Preview {
                 Content::Image(image_view::ImageView::new(image, size, original))
             }
             Loaded::Message(text) => Content::Message(text.into()),
-            Loaded::Native => Content::Native,
+            Loaded::Native(path) => Content::Native(path),
         };
         self.set_content(content);
         cx.notify();
