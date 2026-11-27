@@ -15,3 +15,6 @@ target/
 
 # private notes for Claude Code (never committed)
 CLAUDE.local.md
+
+# the user's snapshot for reviews (never committed)
+review.zip
