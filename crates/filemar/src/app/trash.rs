@@ -1,6 +1,6 @@
 //! The recycle bin / trash in the window: opening it, restoring the selected items, deleting them for good and
-//! emptying it. Deleting from the trash cannot be undone, so it is asked first. Restoring (undoable) and emptying
-//! run as tasks of the operations panel; deleting selected items is done by the list on a worker.
+//! emptying it. Deleting from the trash cannot be undone, so it is asked first. Restoring (undoable), deleting
+//! selected items and emptying run as tasks of the operations panel.
 
 use super::Root;
 use crate::commands::Cmd;
@@ -82,17 +82,18 @@ impl Root {
         );
     }
 
+    /// Deletes the selected trash items (`Some`) or everything in the trash for good, as a task of the operations
+    /// panel (progress, Cancel); lists showing the trash read it again when it ends.
     fn purge(&mut self, n: Option<usize>, cx: &mut Context<Self>) {
-        match n {
+        let spec = match n {
             Some(_) => {
-                if let Some(list) = self.active_list() {
-                    list.update(cx, |l, cx| l.purge_selected(cx));
-                }
+                let Some(list) = self.active_list().map(|l| l.read(cx)) else { return };
+                let (ids, names) = (list.selected_trash_ids(), list.selected_trash_originals());
+                crate::ops::JobSpec::Purge { ids: Some(ids), names }
             }
-            None => {
-                let policy = filemar_core::file_ops::ConflictPolicy::Ask;
-                crate::ops::start_job(crate::ops::JobSpec::EmptyTrash, policy, &self.id, cx);
-            }
-        }
+            None => crate::ops::JobSpec::Purge { ids: None, names: Vec::new() },
+        };
+        let policy = filemar_core::file_ops::ConflictPolicy::Ask;
+        crate::ops::start_job(spec, policy, &self.id, cx);
     }
 }

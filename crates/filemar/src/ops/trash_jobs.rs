@@ -1,10 +1,10 @@
 //! Jobs on the trash that need the platform: restoring items by their ids (undoable: undo moves them to the trash
-//! again) and emptying it (not undoable; the caller asked the user).
+//! again) and deleting items or all of it for good (not undoable; the caller asked the user).
 
 use filemar_core::control::Control;
 use filemar_core::file_ops::{JobResult, OpError, OpOutcome, Phase, Progress};
 use filemar_core::i18n::t;
-use filemar_platform::{Platform, TrashRestored};
+use filemar_platform::{Platform, TrashPurged, TrashRestored};
 use std::ffi::OsString;
 use std::path::PathBuf;
 
@@ -39,14 +39,28 @@ pub fn restore(ids: &[OsString], platform: &dyn Platform, control: &Control, pro
     JobResult::created(outcome)
 }
 
-/// Deletes everything in the trash for good.
-pub fn empty(platform: &dyn Platform, progress: &Progress) -> JobResult {
-    progress.set_totals(0, 1);
-    progress.set_phase(Phase::Running);
+/// Deletes the trash items `ids` for good (`None`: everything, empties the trash), one by one, so the card shows
+/// how far it is and Cancel stops between items.
+pub fn purge(ids: Option<&[OsString]>, platform: &dyn Platform, control: &Control, progress: &Progress) -> JobResult {
     let mut outcome = OpOutcome::default();
-    if let Err(e) = platform.trash_purge(None) {
+    // Until the trash is listed the card shows it is still looking (scanning).
+    let listed = platform.trash_purge_each(ids, &mut |what| {
+        match what {
+            TrashPurged::Count(n) => {
+                progress.set_totals(0, n as u64);
+                progress.set_phase(Phase::Running);
+            }
+            TrashPurged::Started(path) => progress.set_current(&path),
+            TrashPurged::Done(_) => progress.add_items(1),
+            TrashPurged::Failed(path, message) => {
+                error(&mut outcome, path, message);
+                progress.add_items(1);
+            }
+        }
+        control.checkpoint().is_ok()
+    });
+    if let Err(e) = listed {
         error(&mut outcome, PathBuf::new(), e);
     }
-    progress.add_items(1);
     JobResult { outcome, undo: None }
 }

@@ -121,9 +121,15 @@ pub trait Platform: Send + Sync {
     fn trash_restore_each(&self, ids: &[std::ffi::OsString], each: &mut dyn FnMut(usize, TrashRestored) -> bool) {
         trash_folder::restore_each(ids, each);
     }
-    /// Deletes the trash items `ids` for good (`None`: empties the trash). Blocking.
-    fn trash_purge(&self, ids: Option<&[std::ffi::OsString]>) -> Result<(), String> {
-        trash_folder::purge(ids)
+    /// Deletes the trash items `ids` for good one by one (`None`: every item, empties the trash) with one listing of
+    /// the trash: `each` hears how many there are, then of each item as it starts and ends, and returns false to
+    /// stop. Ids no longer in the trash are skipped. Fails only when the trash cannot be listed. Blocking.
+    fn trash_purge_each(
+        &self,
+        ids: Option<&[std::ffi::OsString]>,
+        each: &mut dyn FnMut(TrashPurged) -> bool,
+    ) -> Result<(), String> {
+        trash_folder::purge_each(ids, each)
     }
     /// Reads and changes the read-only / hidden flags and the times of items (set attributes and its undo).
     /// Blocking: call it from a worker.

@@ -87,7 +87,12 @@ impl UndoEntry {
         match self {
             UndoEntry::Rename { folder, .. } => vec![folder.clone()],
             UndoEntry::Move { pairs } => pairs.iter().flat_map(|(a, b)| [parent(a), parent(b)]).flatten().collect(),
-            UndoEntry::Created { paths } | UndoEntry::Trashed { paths } => paths.iter().filter_map(parent).collect(),
+            UndoEntry::Created { paths } => paths.iter().filter_map(parent).collect(),
+            // Undo takes the items out of the trash, redo puts them back: a list showing the trash reads it again.
+            UndoEntry::Trashed { paths } => {
+                let trash = PathBuf::from(crate::virtual_folder::TRASH);
+                paths.iter().filter_map(parent).chain(std::iter::once(trash)).collect()
+            }
             UndoEntry::Batch(entries) => entries.iter().flat_map(UndoEntry::folders).collect(),
             UndoEntry::Attributes { previous } => previous.iter().filter_map(|(p, _)| parent(p)).collect(),
             UndoEntry::Tags { previous } => previous.iter().filter_map(|(p, _)| parent(p)).collect(),

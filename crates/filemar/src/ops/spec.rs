@@ -26,8 +26,9 @@ pub enum JobSpec {
     Links { sources: Vec<PathBuf>, target: PathBuf, names: Vec<String> },
     /// Restores the trash items with these ids.
     Restore { ids: Vec<std::ffi::OsString> },
-    /// Deletes everything in the trash for good.
-    EmptyTrash,
+    /// Deletes the trash items with `ids` for good (`names`: their original paths, for the card), or (`ids` `None`)
+    /// everything in the trash.
+    Purge { ids: Option<Vec<std::ffi::OsString>>, names: Vec<PathBuf> },
     /// Runs an rsync sync pair with `program`.
     Rsync { pair: filemar_core::cloud::SyncPair, program: PathBuf, style: filemar_core::cloud::rsync::PathStyle },
     /// Compares `files` and the files below `folders` (core `compare_files`; hidden ones below the folders with
@@ -59,9 +60,9 @@ impl JobSpec {
             }
             JobSpec::Extract { archives, .. } => archives.is_empty(),
             JobSpec::Compare { files, folders, .. } => files.is_empty() && folders.is_empty(),
-            JobSpec::Restore { ids } => ids.is_empty(),
+            JobSpec::Restore { ids } | JobSpec::Purge { ids: Some(ids), .. } => ids.is_empty(),
             JobSpec::HardLinks { pairs } => pairs.is_empty(),
-            JobSpec::EmptyTrash | JobSpec::Rsync { .. } => false,
+            JobSpec::Purge { ids: None, .. } | JobSpec::Rsync { .. } => false,
         }
     }
 
@@ -84,7 +85,7 @@ impl JobSpec {
             JobSpec::Transfer { kind: OpKind::Trash, .. } => JobKind::Trash,
             JobSpec::Compress { .. } => JobKind::Pack,
             JobSpec::Extract { .. } => JobKind::Unpack,
-            JobSpec::EmptyTrash => JobKind::EmptyTrash,
+            JobSpec::Purge { .. } => JobKind::EmptyTrash,
             JobSpec::Rsync { .. } => JobKind::Sync,
             JobSpec::Compare { .. } => JobKind::Compare,
             JobSpec::Links { .. } | JobSpec::Restore { .. } | JobSpec::HardLinks { .. } => JobKind::Other,
@@ -100,7 +101,7 @@ impl JobSpec {
             JobSpec::Extract { archives, .. } => archives.clone(),
             JobSpec::Compare { files, folders, .. } => [&files[..], folders].concat(),
             // The trash of the home folder's drive (other drives keep their own, emptied in the same pass).
-            JobSpec::EmptyTrash => std::env::home_dir().into_iter().collect(),
+            JobSpec::Purge { .. } => std::env::home_dir().into_iter().collect(),
             JobSpec::Rsync { pair, .. } => vec![PathBuf::from(&pair.local), PathBuf::from(&pair.remote)],
             JobSpec::Restore { .. } => Vec::new(),
             JobSpec::HardLinks { pairs } => pairs.iter().map(|p| p.duplicate.clone()).collect(),
@@ -162,9 +163,9 @@ impl JobSpec {
             JobSpec::Restore { ids } => {
                 Job::spawn(tr_mark!("common.restore"), move |c, p| super::trash_jobs::restore(&ids, platform, c, p))
             }
-            JobSpec::EmptyTrash => {
-                Job::spawn(tr_mark!("common.empty_trash"), move |_, p| super::trash_jobs::empty(platform, p))
-            }
+            JobSpec::Purge { ids, .. } => Job::spawn(tr_mark!("common.empty_trash"), move |c, p| {
+                super::trash_jobs::purge(ids.as_deref(), platform, c, p)
+            }),
             JobSpec::Rsync { pair, program, style } => {
                 Job::spawn("rsync", move |c, p| crate::sync::job::run(platform, &program, &pair, style, c, p))
             }
@@ -217,6 +218,10 @@ impl JobSpec {
                 if *kind != OpKind::Copy {
                     folders.extend(sources.iter().filter_map(parent));
                 }
+                // The trash has no watcher: a list showing it reads it again.
+                if *kind == OpKind::Trash {
+                    folders.push(PathBuf::from(filemar_core::virtual_folder::TRASH));
+                }
                 (running, done, detail(sources, target.as_deref()), folders)
             }
             JobSpec::Compress { sources, target, .. } => {
@@ -256,8 +261,14 @@ impl JobSpec {
                 let (running, done) = (tf!("ops.restoring_items", n), tf!("ops.restored_items", n));
                 (running, done, String::new(), vec![PathBuf::from(filemar_core::virtual_folder::TRASH)])
             }
-            JobSpec::EmptyTrash => {
-                let (running, done) = (tf!("ops.emptying", t(trash)), tf!("ops.emptied", t(trash)));
+            JobSpec::Purge { ids, names } => {
+                let (running, done) = match ids {
+                    None => (tf!("ops.emptying", t(trash)), tf!("ops.emptied", t(trash))),
+                    Some(_) => {
+                        let what = what(names);
+                        (tf!("ops.deleting", what), tf!("ops.deleted", what))
+                    }
+                };
                 (running, done, String::new(), vec![PathBuf::from(filemar_core::virtual_folder::TRASH)])
             }
             JobSpec::Rsync { pair, .. } => {
@@ -306,7 +317,7 @@ impl JobSpec {
             JobSpec::Transfer { kind: OpKind::Copy, .. } => Icon::Copy,
             JobSpec::Transfer { kind: OpKind::Move, .. } => Icon::Move,
             JobSpec::Transfer { kind: OpKind::Delete, .. } => Icon::Delete,
-            JobSpec::Transfer { kind: OpKind::Trash, .. } | JobSpec::Restore { .. } | JobSpec::EmptyTrash => {
+            JobSpec::Transfer { kind: OpKind::Trash, .. } | JobSpec::Restore { .. } | JobSpec::Purge { .. } => {
                 Icon::Trash
             }
             JobSpec::Rsync { .. } => Icon::Sync,

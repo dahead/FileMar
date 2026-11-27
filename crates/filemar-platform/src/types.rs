@@ -327,6 +327,19 @@ pub enum TrashRestored {
     NotFound,
 }
 
+/// What [`crate::Platform::trash_purge_each`] tells while it deletes trash items for good.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum TrashPurged {
+    /// This many items are to be deleted (told once, before the first item).
+    Count(usize),
+    /// Deleting the item that was at this path (its original path) begins.
+    Started(PathBuf),
+    /// Deleted the item that was at this path.
+    Done(PathBuf),
+    /// Not deleted: the item's original path and why.
+    Failed(PathBuf, String),
+}
+
 /// Extra facts about one file or folder for the properties dialog (read on a worker).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct FileDetails {

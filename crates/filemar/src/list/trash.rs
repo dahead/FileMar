@@ -1,11 +1,10 @@
-//! The list showing the recycle bin / trash (`::Trash`): which items are selected there, and deleting them for
-//! good on a worker; the list reads the trash again afterwards (restoring and emptying are operations' tasks).
+//! The list showing the recycle bin / trash (`::Trash`): which items are selected there (restoring and deleting
+//! them are operations' tasks; the list reads the trash again when one ends).
 
 use super::FileList;
-use super::receive::Async;
 use filemar_platform::TrashEntry;
-use gpui::Context;
 use std::ffi::OsString;
+use std::path::PathBuf;
 
 impl FileList {
     /// The list shows the trash.
@@ -23,24 +22,8 @@ impl FileList {
         self.sel.in_order(&self.view).filter_map(|i| self.trash_entry(i as usize)).map(|e| e.id.clone()).collect()
     }
 
-    /// Deletes the selected trash items for good (asked first by the window).
-    pub fn purge_selected(&mut self, cx: &mut Context<Self>) {
-        let ids = self.selected_trash_ids();
-        self.trash_job(cx, move |platform| platform.trash_purge(Some(&ids)));
-    }
-
-    fn trash_job(
-        &mut self,
-        cx: &mut Context<Self>,
-        job: impl FnOnce(&'static dyn filemar_platform::Platform) -> Result<(), String> + Send + 'static,
-    ) {
-        let (platform, send) = (self.platform, self.sender());
-        let _ = std::thread::Builder::new().name("trash".into()).spawn(move || {
-            if let Err(e) = job(platform) {
-                send(Async::Error(e));
-            }
-            send(Async::Reload);
-        });
-        cx.notify();
+    /// The original paths of the selected trash items (what the card of deleting them names).
+    pub fn selected_trash_originals(&self) -> Vec<PathBuf> {
+        self.sel.in_order(&self.view).filter_map(|i| self.trash_entry(i as usize)).map(|e| e.original.clone()).collect()
     }
 }

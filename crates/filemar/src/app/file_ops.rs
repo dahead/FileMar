@@ -125,12 +125,15 @@ impl Root {
                     l.deep_recheck(&changed);
                 });
             }
-            // Servers have no watcher: their changed folders are read again; folders compared with subfolders
-            // are compared again.
+            // Servers and the trash have no watcher: they are read again; folders compared with subfolders are
+            // compared again.
             self.compare_files_changed(&changed, cx);
-            let remote: Vec<PathBuf> = changed.into_iter().filter(|f| filemar_core::remote::is_remote(f)).collect();
-            if !remote.is_empty() {
-                self.refresh_folders(&remote, cx);
+            let unwatched: Vec<PathBuf> = changed
+                .into_iter()
+                .filter(|f| filemar_core::remote::is_remote(f) || filemar_core::virtual_folder::is_trash(f))
+                .collect();
+            if !unwatched.is_empty() {
+                self.refresh_folders(&unwatched, cx);
             }
         }
         if has_undo {

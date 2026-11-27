@@ -3,7 +3,7 @@
 //! path of its content inside the trash (from [`crate::Platform::trash_content`]), so it can be opened, previewed
 //! and copied out like any file.
 
-use crate::{TrashEntry, TrashRestored};
+use crate::{TrashEntry, TrashPurged, TrashRestored};
 use std::collections::{HashMap, HashSet};
 use std::ffi::{OsStr, OsString};
 use std::io;
@@ -37,13 +37,27 @@ pub fn restore(ids: &[OsString]) -> Result<(), String> {
     trash::os_limited::restore_all(items).map_err(|e| message(&e))
 }
 
-/// Deletes the items `ids` for good; `None` empties the trash.
-pub fn purge(ids: Option<&[OsString]>) -> Result<(), String> {
+/// Deletes the items `ids` for good one by one (`None`: every item), so the caller can show progress and stop
+/// between items (see [`crate::Platform::trash_purge_each`]).
+pub fn purge_each(ids: Option<&[OsString]>, each: &mut dyn FnMut(TrashPurged) -> bool) -> Result<(), String> {
     let items = matching(ids)?;
-    if items.is_empty() {
+    if !each(TrashPurged::Count(items.len())) {
         return Ok(());
     }
-    trash::os_limited::purge_all(items).map_err(|e| message(&e))
+    for item in items {
+        let original = item.original_path();
+        if !each(TrashPurged::Started(original.clone())) {
+            break;
+        }
+        let what = match trash::os_limited::purge_all([item]) {
+            Ok(()) => TrashPurged::Done(original),
+            Err(e) => TrashPurged::Failed(original, message(&e)),
+        };
+        if !each(what) {
+            break;
+        }
+    }
+    Ok(())
 }
 
 /// Puts the items `ids` back one by one, with one listing of the trash for all of them (see
