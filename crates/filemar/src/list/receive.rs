@@ -40,8 +40,8 @@ pub(super) enum Async {
     ScapeBehind(u64, std::sync::Arc<filemar_core::scape::behind::Hinterland>),
     /// The timeline's folder scan (load generation and refresh, tree, the folder items of its top nodes).
     Timeline((u64, u64), std::sync::Arc<filemar_core::scape::scan::Tree>, Vec<std::ffi::OsString>),
-    /// The metro map's folder scan (the top folder it is for, tree, the tags of its folders).
-    Metro(PathBuf, std::sync::Arc<filemar_core::scape::scan::Tree>, super::scape::NodeTags),
+    /// The metro map's folder scan (its run, the top folder it is for, tree, the tags of its folders).
+    Metro(u64, PathBuf, std::sync::Arc<filemar_core::scape::scan::Tree>, super::scape::NodeTags),
     /// The first-person view's entry counts of the folder's subfolders (load generation, tree, folder names).
     Fps(u64, std::sync::Arc<filemar_core::scape::scan::Tree>, Vec<std::ffi::OsString>),
     /// What the platformer view's worker found out about the folder (load generation, findings).
@@ -140,7 +140,9 @@ impl FileList {
             Async::Timeline(key, tree, names) => {
                 self.with_views(cx, |v, vcx, _| v.timeline.set_folders(vcx, key, tree, names));
             }
-            Async::Metro(anchor, tree, tags) => self.with_views(cx, |v, _, _| v.metro.receive_tree(anchor, tree, tags)),
+            Async::Metro(run, anchor, tree, tags) => {
+                self.with_views(cx, |v, _, _| v.metro.receive_tree(run, anchor, tree, tags))
+            }
             Async::Fps(generation, tree, names) => {
                 self.with_views(cx, |v, vcx, _| v.fps.set_counts(vcx, generation, tree, names));
             }

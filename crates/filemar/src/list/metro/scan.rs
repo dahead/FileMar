@@ -65,11 +65,11 @@ impl Metro {
             let generation = vcx.built_stamp();
             self.scan.set_source(Some(Source::List { generation }));
             let tree = Arc::new(Tree::flat(name, names));
-            return self.receive_tree(anchor.clone(), tree, Vec::new());
+            return self.receive_tree(self.scan.run(), anchor.clone(), tree, Vec::new());
         }
         let refreshes = self.refreshes;
         self.scan.set_source(Some(Source::Disk { hidden, refreshes }));
-        let (_, control) = self.scan.start();
+        let (run, control) = self.scan.start();
         let limits = Limits {
             levels: tm::SCAN_LEVELS,
             files_per_dir: 0,
@@ -87,15 +87,15 @@ impl Metro {
         let _ = std::thread::Builder::new().name("metro-scan".into()).spawn(move || {
             if let Ok(tree) = scan(&root, &[top], reader.as_ref(), limits, &control) {
                 let tags = node_tags(&tree, &anchor);
-                send(Async::Metro(anchor, Arc::new(tree), tags));
+                send(Async::Metro(run, anchor, Arc::new(tree), tags));
             }
         });
     }
 
-    /// A tree arrived with the tags of its folders; one for another anchor is dropped. It replaces the anchor's
-    /// tree read before, if any, under the same map.
-    pub(in crate::list) fn receive_tree(&mut self, anchor: PathBuf, tree: Arc<Tree>, tags: NodeTags) {
-        if self.anchor.as_ref() != Some(&anchor) {
+    /// A tree of scan `run` arrived with the tags of its folders; one of an older scan or for another anchor is
+    /// dropped. It replaces the anchor's tree read before, if any, under the same map.
+    pub(in crate::list) fn receive_tree(&mut self, run: u64, anchor: PathBuf, tree: Arc<Tree>, tags: NodeTags) {
+        if run != self.scan.run() || self.anchor.as_ref() != Some(&anchor) {
             return;
         }
         self.scan.finish();
