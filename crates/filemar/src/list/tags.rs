@@ -286,7 +286,7 @@ impl FileList {
     pub fn selection_tag_counts(&self) -> (usize, Vec<usize>) {
         let mut counts = vec![0; self.tags.colors.len()];
         let mut total = 0;
-        for i in self.core.sel.in_order(&self.core.view) {
+        for i in self.core.sel.in_order(self.core.view()) {
             total += 1;
             let mut rest = self.tag_mask(i);
             while rest != 0 {

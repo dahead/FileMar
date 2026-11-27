@@ -12,8 +12,8 @@ use gpui::{Rgba, px};
 pub(super) fn paint(list: &mut FileList, painter: &mut Painter, frame: &Frame, ic: &mut IconCtx, icon_size: f32) {
     let p = ic.palette;
     let mode = list.core.mode();
-    for row in frame.layout.visible(frame.viewport, list.core.view.len()) {
-        let item = list.core.view[row];
+    for row in frame.layout.visible(frame.viewport, list.core.view().len()) {
+        let item = list.core.view()[row];
         let rect = frame.screen_rect(frame.layout.item_rect(row));
         if !rect.intersects(frame.clip) {
             continue;

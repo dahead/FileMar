@@ -42,8 +42,9 @@ impl FileList {
             // Groups by type of another folder do not fit: each extension stays a group until the next paint.
             let types: &[u32] =
                 if self.type_groups.stamp.0 == self.core.load_generation { &self.type_groups.ranks } else { &[] };
-            self.groups =
-                group::group_tagged(&self.core.listing, &mut self.core.view, by, folders, today, &masks, types);
+            let mut view = std::mem::take(self.core.view_mut());
+            self.groups = group::group_tagged(&self.core.listing, &mut view, by, folders, today, &masks, types);
+            *self.core.view_mut() = view;
         }
         self.group_rows = self.groups.iter().map(|g| g.first_row).collect::<Vec<_>>().into();
     }

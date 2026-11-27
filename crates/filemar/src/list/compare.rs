@@ -111,8 +111,8 @@ impl FileList {
         let Some((_, marks)) = self.compare.marks.as_ref().filter(|(stamp, _)| stamp.same_indices(now)) else {
             return;
         };
-        self.compare.filtered = Some(compare::counts(marks, &self.core.view));
-        self.core.view.retain(|&i| show.keeps(marks.get(i as usize).copied()));
+        self.compare.filtered = Some(compare::counts(marks, self.core.view()));
+        self.core.view_mut().retain(|&i| show.keeps(marks.get(i as usize).copied()));
     }
 
     /// The totals before the compare chips hid items (they show the counts of what they hide too).
@@ -170,16 +170,16 @@ impl FileList {
     /// (from the start or end without one), and scrolls it into view; says so in the status bar when there is none.
     pub fn go_to_difference(&mut self, forward: bool, cx: &mut gpui::Context<Self>) {
         let Some(marks) = self.marks() else { return };
-        let differs = |r: &usize| marks.get(self.core.view[*r] as usize).is_some_and(|&k| k != CompareMark::Same);
-        let at = self.core.sel.cursor.and_then(|item| super::selection::row_of(&self.core.view, item));
+        let differs = |r: &usize| marks.get(self.core.view()[*r] as usize).is_some_and(|&k| k != CompareMark::Same);
+        let at = self.core.sel.cursor.and_then(|item| super::selection::row_of(self.core.view(), item));
         let found = if forward {
-            (at.map_or(0, |r| r + 1)..self.core.view.len()).find(differs)
+            (at.map_or(0, |r| r + 1)..self.core.view().len()).find(differs)
         } else {
-            (0..at.unwrap_or(self.core.view.len())).rev().find(differs)
+            (0..at.unwrap_or(self.core.view().len())).rev().find(differs)
         };
         match found {
             Some(row) => {
-                let item = self.core.view[row];
+                let item = self.core.view()[row];
                 self.core.sel.select_only(item);
                 self.core.scroll.to_item = Some(item);
                 self.core.keyboard_focus = true;
@@ -200,14 +200,14 @@ impl FileList {
     pub fn difference_paths(&self) -> Vec<std::path::PathBuf> {
         let Some(marks) = self.marks() else { return Vec::new() };
         let differs = |i: &u32| marks.get(*i as usize).is_some_and(|k| k.differs());
-        self.core.view.iter().copied().filter(differs).map(|i| self.item_path(i as usize)).collect()
+        self.core.view().iter().copied().filter(differs).map(|i| self.item_path(i as usize)).collect()
     }
 
     /// Selects the items that are only here, newer or different (the ones to copy to the other list).
     pub fn select_differences(&mut self, cx: &mut gpui::Context<Self>) {
         let Some(marks) = self.marks() else { return };
         let items: Vec<u32> =
-            self.core.view.iter().copied().filter(|&i| marks.get(i as usize).is_some_and(|k| k.differs())).collect();
+            self.core.view().iter().copied().filter(|&i| marks.get(i as usize).is_some_and(|k| k.differs())).collect();
         self.core.sel.clear();
         for item in items {
             self.core.sel.set(item, true);

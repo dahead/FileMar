@@ -19,7 +19,7 @@ impl Plat {
     pub(super) fn pick_up(&mut self, vcx: &mut ViewMut<'_>, moving: bool, cx: &mut Context<FileList>) {
         match self.at_item(&vcx.read()) {
             Some(item) if vcx.core.sel.is_selected(item) => {
-                self.take(vcx, vcx.core.sel.in_order(&vcx.core.view).collect(), cx)
+                self.take(vcx, vcx.core.sel.in_order(vcx.core.view()).collect(), cx)
             }
             Some(item) => self.take(vcx, self.members(&vcx.read(), item), cx),
             None if !self.backpack.is_empty() => self.drop(vcx, moving, cx),
@@ -30,7 +30,7 @@ impl Plat {
 
     /// Puts the selection into the backpack (the command, also from the context menu).
     pub(super) fn take_selection(&mut self, vcx: &mut ViewMut<'_>, cx: &mut Context<FileList>) {
-        let items: Vec<u32> = vcx.core.sel.in_order(&vcx.core.view).collect();
+        let items: Vec<u32> = vcx.core.sel.in_order(vcx.core.view()).collect();
         match self.focus_item(&vcx.read()) {
             Some(item) if items.is_empty() => self.take(vcx, self.members(&vcx.read(), item), cx),
             _ => self.take(vcx, items, cx),

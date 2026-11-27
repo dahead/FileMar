@@ -121,7 +121,7 @@ impl Scape {
             let state = if fsn { self.state(vcx, block, c) } else { State::PLAIN };
             let (selected, focused, faded_out) = match block.owner {
                 Owner::Row(row) => {
-                    let item = vcx.core.view[row as usize];
+                    let item = vcx.core.view()[row as usize];
                     let it = vcx.core.listing.item(item as usize);
                     (vcx.core.sel.is_selected(item), focus == Some(item), vcx.fade(item, it) < 1.0)
                 }
@@ -353,7 +353,7 @@ impl Scape {
     /// Whether the item `owner` stands for is selected (or, found in the subfolders, picked).
     pub(super) fn is_selected(&self, vcx: &ViewRead<'_>, owner: Owner) -> bool {
         match owner {
-            Owner::Row(r) => vcx.core.sel.is_selected(vcx.core.view[r as usize]),
+            Owner::Row(r) => vcx.core.sel.is_selected(vcx.core.view()[r as usize]),
             Owner::Node(n) => self.picked.contains(&n),
             Owner::Root | Owner::Behind(_) => false,
         }
@@ -377,9 +377,9 @@ impl Scape {
             };
         }
         match block.owner {
-            Owner::Root => out[0] = filemar_core::tn!("common.items", vcx.core.view.len(), vcx.core.view.len()),
+            Owner::Root => out[0] = filemar_core::tn!("common.items", vcx.core.view().len(), vcx.core.view().len()),
             Owner::Row(row) => {
-                let it = vcx.core.listing.item(vcx.core.view[row as usize] as usize);
+                let it = vcx.core.listing.item(vcx.core.view()[row as usize] as usize);
                 if it.is_dir() {
                     out[0] = t("list.core.folder").to_owned();
                 } else {

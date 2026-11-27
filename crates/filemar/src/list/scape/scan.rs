@@ -61,7 +61,7 @@ impl Scape {
         let entered = |it: &filemar_core::listing::FileItem| it.is_dir() && !(fsn && it.is_link());
         let tops: Vec<std::ffi::OsString> = vcx
             .core
-            .view
+            .view()
             .iter()
             .filter(|&&i| entered(vcx.core.listing.item(i as usize)))
             .take(MAX_ROOT_DIRS)

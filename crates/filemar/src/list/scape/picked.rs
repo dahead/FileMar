@@ -74,7 +74,7 @@ impl Scape {
         let path = match scene.blocks[platform as usize].owner {
             Owner::Root => return Some(vcx.core.folder.clone()),
             Owner::Row(row) => {
-                let item = *vcx.core.view.get(row as usize)?;
+                let item = *vcx.core.view().get(row as usize)?;
                 vcx.core.drop_row = Some(row as usize);
                 vcx.item_path(item as usize)
             }

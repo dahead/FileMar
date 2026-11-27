@@ -37,7 +37,7 @@ impl Space {
                 return;
             }
             sc.set_source(Some(Source::List { generation: stamp }));
-            let mut order = vcx.core.view.clone();
+            let mut order = vcx.core.view().to_vec();
             order.sort_by_key(|&i| std::cmp::Reverse(vcx.core.listing.item(i as usize).size));
             let items = order.iter().map(|&i| {
                 let it = vcx.core.listing.item(i as usize);

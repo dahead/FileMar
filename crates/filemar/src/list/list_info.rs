@@ -356,7 +356,7 @@ impl<'a> ListInfo<'a> {
     /// Paints why the list shows nothing (empty folder, no search results, an error) at the top of `clip`.
     pub fn empty_message(&self, core: &ListCore, painter: &mut Painter, clip: Rect) {
         // A running saved search counts as loading (the tab's spinner) but says "Searching" here.
-        if !core.view.is_empty() || (self.is_loading(core) && !self.is_search_running()) {
+        if !core.view().is_empty() || (self.is_loading(core) && !self.is_search_running()) {
             return;
         }
         let text = match self.error {

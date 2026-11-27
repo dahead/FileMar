@@ -15,7 +15,7 @@ impl FileList {
             self.core.load_generation,
             self.core.index_epoch,
             self.core.view_version,
-            self.core.view.len(),
+            self.core.view().len(),
             self.core.sel.version,
             self.core.deep.version,
             self.compare.version,

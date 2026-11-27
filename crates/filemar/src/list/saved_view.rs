@@ -47,7 +47,7 @@ impl FileList {
                 self.take_listing();
                 self.reset_names();
                 self.order.clear();
-                self.core.view.clear();
+                self.core.view_mut().clear();
                 self.core.sel.reset(0);
                 let note =
                     if other.is_some() { tr_mark!("list.search_not_on_server") } else { tr_mark!("saved_search.gone") };

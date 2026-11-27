@@ -102,7 +102,7 @@ impl FileList {
                 self.core.pointer.hovered = hovered;
                 if clicks == 2 && !mods.shift && !command && !mods.alt {
                     if let Some(row) = hovered {
-                        self.core.sel.select_only(self.core.view[row]);
+                        self.core.sel.select_only(self.core.view()[row]);
                         self.core.pointer = Default::default();
                         self.open_selected(cx);
                     }
@@ -110,12 +110,13 @@ impl FileList {
                 }
                 match hovered {
                     Some(row) => {
-                        let item = self.core.view[row];
+                        let item = self.core.view()[row];
                         self.core.pointer.pressed = Some(row);
                         self.core.pointer.drag_armed = true;
                         self.core.pointer.press_pos = Some(p);
                         if mods.shift {
-                            self.core.sel.select_range(&self.core.view, row, command);
+                            let (view, sel) = self.core.view_and_sel();
+                            sel.select_range(view, row, command);
                         } else if command {
                             self.core.sel.toggle(item);
                         } else if self.core.sel.is_selected(item) {
@@ -142,10 +143,10 @@ impl FileList {
                     return;
                 }
                 match self.row_at(p) {
-                    Some(row) if !self.core.sel.is_selected(self.core.view[row]) => {
-                        self.core.sel.select_only(self.core.view[row])
+                    Some(row) if !self.core.sel.is_selected(self.core.view()[row]) => {
+                        self.core.sel.select_only(self.core.view()[row])
                     }
-                    Some(row) => self.core.sel.cursor = Some(self.core.view[row]),
+                    Some(row) => self.core.sel.cursor = Some(self.core.view()[row]),
                     None if !command => self.core.sel.clear(),
                     None => {}
                 }
@@ -153,7 +154,7 @@ impl FileList {
             }
             MouseButton::Middle => {
                 if let Some(row) = self.row_at(p) {
-                    let item = self.core.view[row] as usize;
+                    let item = self.core.view()[row] as usize;
                     if self.core.listing.item(item).is_dir() {
                         cx.emit(ListEvent::OpenInNewTab(self.item_path(item)));
                     }
@@ -252,14 +253,14 @@ impl FileList {
     fn update_band(&mut self, p: V2) {
         // Keep the band inside the content (the pointer may be far outside the window).
         let content = self.core.to_content(p);
-        let size = self.core.layout.content_size(self.core.view.len(), self.core.scroll.viewport());
+        let size = self.core.layout.content_size(self.core.view().len(), self.core.scroll.viewport());
         let current = V2 { x: content.x.clamp(0.0, size.x), y: content.y.clamp(0.0, size.y) };
         let Some(band) = &mut self.core.pointer.band else { return };
         band.current = current;
         let (rect, toggle) = (band.rect(), band.toggle);
         let mut rows = std::mem::take(&mut self.core.pointer.rows);
         rows.clear();
-        self.core.layout.rows_in(rect, self.core.view.len(), |row| rows.push(self.core.view[row]));
+        self.core.layout.rows_in(rect, self.core.view().len(), |row| rows.push(self.core.view()[row]));
         self.core.sel.apply_band(rows.iter().copied(), toggle);
         self.core.pointer.rows = rows;
     }

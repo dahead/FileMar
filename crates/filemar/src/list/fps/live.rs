@@ -145,7 +145,7 @@ impl Fps {
         }
         let tops: Vec<OsString> = vcx
             .core
-            .view
+            .view()
             .iter()
             .filter(|&&i| vcx.core.listing.item(i as usize).is_dir())
             .take(tf::SCAN_FOLDERS)

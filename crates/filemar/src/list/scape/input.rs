@@ -147,7 +147,7 @@ impl Scape {
                 self.input.press = None;
                 match owner {
                     Some(Owner::Row(row)) => {
-                        vcx.core.sel.select_only(vcx.core.view[row as usize]);
+                        vcx.core.sel.select_only(vcx.core.view()[row as usize]);
                         vcx.request(ListRequest::OpenSelected);
                     }
                     Some(Owner::Node(node)) => {
@@ -164,10 +164,11 @@ impl Scape {
                     self.pick_node(vcx, node, command || mods.shift);
                 } else if let Some(Owner::Row(row)) = owner {
                     self.picked.clear();
-                    let item = vcx.core.view[row as usize];
+                    let item = vcx.core.view()[row as usize];
                     vcx.core.pointer.drag_armed = true;
                     if mods.shift {
-                        vcx.core.sel.select_range(&vcx.core.view, row as usize, command);
+                        let (view, sel) = vcx.core.view_and_sel();
+                        sel.select_range(view, row as usize, command);
                     } else if command {
                         vcx.core.sel.toggle(item);
                     } else if vcx.core.sel.is_selected(item) {
@@ -183,7 +184,7 @@ impl Scape {
             MouseButton::Middle => {
                 match owner {
                     Some(Owner::Row(row)) => {
-                        let item = vcx.core.view[row as usize] as usize;
+                        let item = vcx.core.view()[row as usize] as usize;
                         if vcx.core.listing.item(item).is_dir() {
                             cx.emit(ListEvent::OpenInNewTab(vcx.item_path(item)));
                         }
@@ -302,7 +303,7 @@ impl Scape {
                         }
                         Some(Owner::Row(row)) => {
                             self.picked.clear();
-                            let item = vcx.core.view[row as usize];
+                            let item = vcx.core.view()[row as usize];
                             if vcx.core.sel.is_selected(item) {
                                 vcx.core.sel.cursor = Some(item);
                             } else {

@@ -167,7 +167,7 @@ impl FileList {
             tagged: std::mem::take(&mut self.tagged),
             stashed: std::time::Instant::now(),
         });
-        self.core.view.clear();
+        self.core.view_mut().clear();
         self.reset_names();
     }
 
@@ -194,7 +194,7 @@ impl FileList {
             return;
         }
         let names: Vec<String> =
-            self.core.sel.in_order(&self.core.view).map(|i| self.core.listing.name(i as usize).to_owned()).collect();
+            self.core.sel.in_order(self.core.view()).map(|i| self.core.listing.name(i as usize).to_owned()).collect();
         self.start_loading(true);
         self.with_views(cx, |v, _, _| v.metro.made_mut().map(|m| m.refreshed()));
         self.with_views(cx, |v, _, _| v.space.made_mut().map(|s| s.refreshed()));
@@ -300,7 +300,7 @@ impl FileList {
             self.take_listing();
             self.reset_names();
             self.order.clear();
-            self.core.view.clear();
+            self.core.view_mut().clear();
             self.core.sel.reset(0);
             self.core.load_generation += 1;
         }

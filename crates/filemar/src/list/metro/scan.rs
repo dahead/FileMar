@@ -60,7 +60,7 @@ impl Metro {
                 return;
             }
             let name = anchor.file_name().unwrap_or(anchor.as_os_str());
-            let dirs = vcx.core.view.iter().map(|&i| i as usize).filter(|&i| vcx.core.listing.item(i).is_dir());
+            let dirs = vcx.core.view().iter().map(|&i| i as usize).filter(|&i| vcx.core.listing.item(i).is_dir());
             let names: Vec<&OsStr> = dirs.map(|i| vcx.core.listing.os_name(i)).collect();
             let generation = vcx.built_stamp();
             self.scan.set_source(Some(Source::List { generation }));

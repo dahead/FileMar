@@ -353,8 +353,8 @@ impl FileList {
     }
 
     pub(super) fn rebuild_view(&mut self) {
-        self.core.view_version += 1;
-        self.core.view.clear();
+        let mut view = std::mem::take(self.core.view_mut());
+        view.clear();
         let filter = self.compiled_filter();
         // The landscape keeps subfolders with matches below them (their search beams).
         let deep = if filter.is_some() { self.scape_deep_matches() } else { HashSet::new() };
@@ -362,19 +362,21 @@ impl FileList {
         let visible = |&i: &u32| show_hidden || !listing.item(i as usize).is_hidden();
         let kept = |i: usize| !deep.is_empty() && listing.item(i).is_dir() && deep.contains(listing.name(i));
         match &filter {
-            None if show_hidden => self.core.view.extend_from_slice(&self.order),
-            None => self.core.view.extend(self.order.iter().copied().filter(visible)),
-            Some(f) => self.core.view.extend(
+            None if show_hidden => view.extend_from_slice(&self.order),
+            None => view.extend(self.order.iter().copied().filter(visible)),
+            Some(f) => view.extend(
                 self.order
                     .iter()
                     .copied()
                     .filter(|&i| visible(&i) && (f.matches(listing, i as usize) || kept(i as usize))),
             ),
         }
+        *self.core.view_mut() = view;
         self.apply_compare_filter();
         self.apply_tag_filter();
         self.apply_groups();
-        self.core.sel.keep_only(&self.core.view);
+        let (view, sel) = self.core.view_and_sel();
+        sel.keep_only(view);
     }
 
     /// Selects these names once the running reload is done (new items from extract or compress).
@@ -392,7 +394,7 @@ impl FileList {
         }
         self.core.sel.clear();
         let by_name: HashMap<&str, u32> =
-            self.core.view.iter().map(|&i| (self.core.listing.name(i as usize), i)).collect();
+            self.core.view().iter().map(|&i| (self.core.listing.name(i as usize), i)).collect();
         let mut first = None;
         for name in &names {
             if let Some(&item) = by_name.get(name.as_str()) {

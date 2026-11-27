@@ -94,7 +94,7 @@ impl FileList {
             return (Vec::new(), self.plain_folder().map(PathBuf::from).into_iter().collect());
         }
         let (mut files, mut folders) = (Vec::new(), Vec::new());
-        for i in self.core.sel.in_order(&self.core.view) {
+        for i in self.core.sel.in_order(self.core.view()) {
             let path = self.item_path(i as usize);
             if self.core.listing.item(i as usize).is_dir() { folders.push(path) } else { files.push(path) }
         }

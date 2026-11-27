@@ -25,9 +25,9 @@ pub(super) fn paint(
     let stripe = paint::stripe(p);
     let cols = std::mem::take(&mut list.views.classic.header.cols);
     let cloud = list.is_cloud();
-    let rows = frame.layout.visible(frame.viewport, list.core.view.len());
+    let rows = frame.layout.visible(frame.viewport, list.core.view().len());
     for row in rows.clone() {
-        let item = list.core.view[row];
+        let item = list.core.view()[row];
         let rect = frame.screen_rect(frame.layout.item_rect(row));
         let st: ItemState = list.item_state(item, row);
         // Counted from the row's group, so every group starts with a plain row.

@@ -122,9 +122,9 @@ impl FileList {
         let details_view = self.core.mode() == ViewMode::Details;
         let top = if details_view { m::LIST_HEADER_HEIGHT } else { 0.0 };
         let before = self.core.scroll.offset;
-        self.core.scroll.update(layout.content_size(self.core.view.len(), area.size()), area.size());
+        self.core.scroll.update(layout.content_size(self.core.view().len(), area.size()), area.size());
         if let Some(item) = self.core.scroll.to_item.take()
-            && let Some(row) = super::selection::row_of(&self.core.view, item)
+            && let Some(row) = super::selection::row_of(self.core.view(), item)
         {
             self.core.scroll.show(layout.item_rect(row), top);
         }
@@ -139,7 +139,7 @@ impl FileList {
         self.core.pointer.pos = pointer;
         if self.core.pointer.band.is_none() && !self.views.classic.header.is_busy() {
             self.core.pointer.hovered =
-                if over { self.core.layout.hit(pointer - self.core.origin, self.core.view.len()) } else { None };
+                if over { self.core.layout.hit(pointer - self.core.origin, self.core.view().len()) } else { None };
             if self.core.scroll.on_bar(pointer) || !self.core.body.contains(pointer) {
                 self.core.pointer.hovered = None;
             }

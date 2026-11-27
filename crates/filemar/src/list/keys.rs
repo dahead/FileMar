@@ -117,13 +117,13 @@ impl FileList {
     }
 
     fn navigate_key(&mut self, nav: Nav, mods: Modifiers, cx: &mut Context<Self>) {
-        let n = self.core.view.len();
+        let n = self.core.view().len();
         if n == 0 {
             return;
         }
         self.type_ahead.reset();
         let page = self.core.layout.page(self.core.scroll.viewport());
-        let target = match self.core.sel.cursor.and_then(|c| row_of(&self.core.view, c)) {
+        let target = match self.core.sel.cursor.and_then(|c| row_of(self.core.view(), c)) {
             None => 0,
             Some(row) => match self.core.layout.step(row, nav, page, n) {
                 Some(t) => t,
@@ -134,10 +134,11 @@ impl FileList {
     }
 
     fn move_to(&mut self, row: usize, mods: Modifiers, cx: &mut Context<Self>) {
-        let item = self.core.view[row];
+        let item = self.core.view()[row];
         let command = mods.control || mods.platform;
         if mods.shift {
-            self.core.sel.select_range(&self.core.view, row, command);
+            let (view, sel) = self.core.view_and_sel();
+            sel.select_range(view, row, command);
         } else if command {
             self.core.sel.cursor = Some(item);
         } else {
@@ -171,15 +172,15 @@ impl FileList {
             self.type_ahead_typed(cx);
             return true;
         }
-        let n = self.core.view.len();
+        let n = self.core.view().len();
         if n == 0 {
             return true;
         }
         self.type_ahead_typed(cx);
-        let start = self.core.sel.cursor.and_then(|c| row_of(&self.core.view, c)).unwrap_or(0) + skip_current as usize;
+        let start = self.core.sel.cursor.and_then(|c| row_of(self.core.view(), c)).unwrap_or(0) + skip_current as usize;
         let found = (0..n)
             .map(|k| (start + k) % n)
-            .find(|&row| self.core.listing.lower(self.core.view[row] as usize).starts_with(&prefix));
+            .find(|&row| self.core.listing.lower(self.core.view()[row] as usize).starts_with(&prefix));
         if let Some(row) = found {
             self.move_to(row, Modifiers::none(), cx);
         }

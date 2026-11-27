@@ -72,7 +72,7 @@ impl Scape {
         Some(match self.scene.blocks[parent as usize].owner {
             Owner::Root => RoadStart::Root,
             Owner::Row(row) => {
-                RoadStart::Item { item: *vcx.core.view.get(row as usize)?, generation: vcx.core.load_generation }
+                RoadStart::Item { item: *vcx.core.view().get(row as usize)?, generation: vcx.core.load_generation }
             }
             Owner::Node(node) => RoadStart::Node { node, tree: self.tree_version },
             Owner::Behind(_) => RoadStart::Parent,
@@ -85,7 +85,7 @@ impl Scape {
         let owner = match self.roads.start {
             Some(RoadStart::Root) => Some(Owner::Root),
             Some(RoadStart::Item { item, generation }) if generation == vcx.core.load_generation => {
-                super::super::selection::row_of(&vcx.core.view, item).map(|row| Owner::Row(row as u32))
+                super::super::selection::row_of(vcx.core.view(), item).map(|row| Owner::Row(row as u32))
             }
             Some(RoadStart::Node { node, tree }) if tree == self.tree_version => Some(Owner::Node(node)),
             Some(RoadStart::Parent) => Some(Owner::Behind(0)),

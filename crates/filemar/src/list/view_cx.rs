@@ -76,7 +76,7 @@ impl<'a> ViewMut<'a> {
         }
         self.core.drag_scroll(p);
         if let Some(row) = row_at(&self.read(), p) {
-            let item = self.core.view[row] as usize;
+            let item = self.core.view()[row] as usize;
             if self.core.listing.item(item).is_dir() {
                 let path = self.item_path(item);
                 if dragged.contains(&path) {

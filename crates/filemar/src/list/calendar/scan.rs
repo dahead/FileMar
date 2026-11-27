@@ -86,7 +86,7 @@ impl Calendar {
             sc.job.set_source(Some(Source::List { generation: stamp }));
             let listing = &vcx.core.listing;
             let files: Vec<u32> =
-                vcx.core.view.iter().copied().filter(|&i| !listing.item(i as usize).is_dir()).collect();
+                vcx.core.view().iter().copied().filter(|&i| !listing.item(i as usize).is_dir()).collect();
             let items = files.iter().map(|&i| {
                 let (i, it) = (i as usize, listing.item(i as usize));
                 (listing.os_name(i), it.size, calendar::dates_of(it.modified, it.created, listing.accessed(i)))

@@ -72,7 +72,7 @@ impl FileList {
         if !self.core.deep.is_empty() {
             return self.open_with_deep(confirmed, cx);
         }
-        let items: Vec<u32> = self.core.sel.in_order(&self.core.view).collect();
+        let items: Vec<u32> = self.core.sel.in_order(self.core.view()).collect();
         if let [item] = items[..]
             && (self.core.listing.item(item as usize).is_dir()
                 || (crate::archive::is_archive_name(self.core.listing.name(item as usize)) && !self.is_remote()))
@@ -137,14 +137,14 @@ impl FileList {
             .sel
             .cursor
             .filter(|&c| self.core.sel.is_selected(c))
-            .or_else(|| self.core.sel.in_order(&self.core.view).next())?;
+            .or_else(|| self.core.sel.in_order(self.core.view()).next())?;
         Some((self.item_path(item as usize), self.core.listing.item(item as usize).is_dir()))
     }
 
     /// What batch rename needs: the folder, the selected items in view order and the name keys of the folder's
     /// items. `None` when the selection spans several folders (search results).
     pub fn rename_sources(&self) -> Option<(PathBuf, Vec<RenameSource>, HashSet<String>)> {
-        let items: Vec<u32> = self.core.sel.in_order(&self.core.view).collect();
+        let items: Vec<u32> = self.core.sel.in_order(self.core.view()).collect();
         let folder = self.item_folder(*items.first()? as usize);
         if self.search.is_some() && items.iter().any(|&i| self.item_folder(i as usize) != folder) {
             return None;
@@ -173,7 +173,7 @@ impl FileList {
     /// Full paths of the selected items, in view order.
     pub fn selected_paths(&self) -> Vec<PathBuf> {
         let mut paths: Vec<PathBuf> =
-            self.core.sel.in_order(&self.core.view).map(|i| self.item_path(i as usize)).collect();
+            self.core.sel.in_order(self.core.view()).map(|i| self.item_path(i as usize)).collect();
         paths.extend(self.core.deep.items().into_iter().map(|(p, _)| p));
         paths
     }
@@ -243,7 +243,8 @@ impl FileList {
     }
 
     pub fn select_all(&mut self, cx: &mut Context<Self>) {
-        self.core.sel.select_all(&self.core.view);
+        let (view, sel) = self.core.view_and_sel();
+        sel.select_all(view);
         cx.notify();
     }
 
@@ -254,13 +255,14 @@ impl FileList {
     }
 
     pub fn invert_selection(&mut self, cx: &mut Context<Self>) {
-        self.core.sel.invert(&self.core.view);
+        let (view, sel) = self.core.view_and_sel();
+        sel.invert(view);
         cx.notify();
     }
 
     /// How many shown items match `patterns`.
     pub fn count_pattern(&self, patterns: &filemar_core::listing::filter::NamePatterns) -> usize {
-        self.core.view.iter().filter(|&&i| patterns.matches(self.core.listing.lower(i as usize))).count()
+        self.core.view().iter().filter(|&&i| patterns.matches(self.core.listing.lower(i as usize))).count()
     }
 
     /// Selects (or with `select = false` deselects) the shown items whose names match `patterns`. The cursor moves to the first match, so it is in view.
@@ -271,9 +273,11 @@ impl FileList {
         cx: &mut Context<Self>,
     ) {
         let mut first = None;
-        for &item in &self.core.view {
-            if patterns.matches(self.core.listing.lower(item as usize)) {
-                self.core.sel.set(item, select);
+        let listing = self.core.listing.clone();
+        let (view, sel) = self.core.view_and_sel();
+        for &item in view {
+            if patterns.matches(listing.lower(item as usize)) {
+                sel.set(item, select);
                 first.get_or_insert(item);
             }
         }
@@ -290,7 +294,7 @@ impl FileList {
         let mut paths: Vec<String> = self
             .core
             .sel
-            .in_order(&self.core.view)
+            .in_order(self.core.view())
             .map(|i| self.item_path(i as usize).to_string_lossy().into_owned())
             .collect();
         paths.extend(self.core.deep.items().into_iter().map(|(p, _)| p.to_string_lossy().into_owned()));

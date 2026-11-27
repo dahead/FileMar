@@ -33,7 +33,7 @@ impl Metro {
             .filter(|&c| self.map.stations[c as usize].node != NONE)
             .map(|c| (tree.os_name(self.map.stations[c as usize].node), c))
             .collect();
-        for &i in &vcx.core.view {
+        for &i in vcx.core.view() {
             if vcx.core.listing.item(i as usize).is_dir()
                 && let Some(&c) = names.get(vcx.core.listing.os_name(i as usize))
             {

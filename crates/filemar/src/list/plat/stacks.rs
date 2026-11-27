@@ -28,14 +28,14 @@ pub(super) struct Stacks {
 impl Plat {
     /// Lays out the shown part (`cleanup`: duplicates of a comparison are looked for).
     pub(super) fn build(&mut self, vcx: &mut ViewMut<'_>, cleanup: bool) {
-        let start = (self.part * PART_ITEMS).min(vcx.core.view.len());
-        let end = (start + PART_ITEMS).min(vcx.core.view.len());
+        let start = (self.part * PART_ITEMS).min(vcx.core.view().len());
+        let end = (start + PART_ITEMS).min(vcx.core.view().len());
         self.find_stacks(vcx, start, end);
         let stamp = vcx.core.view_stamp();
         let st = self.stacks.build(stamp);
         let signer = Signer::new(vcx.core.sort.key);
         let mut entries: Vec<Entry> = Vec::with_capacity(end - start);
-        for (pos, &i) in vcx.core.view[start..end].iter().enumerate().map(|(k, i)| (start + k, i)) {
+        for (pos, &i) in vcx.core.view()[start..end].iter().enumerate().map(|(k, i)| (start + k, i)) {
             let it = vcx.core.listing.item(i as usize);
             let mut e = Entry {
                 item: i,
@@ -70,7 +70,7 @@ impl Plat {
             }
             entries.push(e);
         }
-        let file_before = vcx.core.view[..start].iter().rev().find(|&&i| !vcx.core.listing.item(i as usize).is_dir());
+        let file_before = vcx.core.view()[..start].iter().rev().find(|&&i| !vcx.core.listing.item(i as usize).is_dir());
         let before = file_before.map(|&i| signer.sign(&vcx.core.listing, i as usize));
         self.level = Level::build(&entries, before);
         if cfg!(debug_assertions) {
@@ -81,7 +81,7 @@ impl Plat {
         let st = self.stacks.build(stamp);
         st.dupes.clear();
         if marks.len() == vcx.core.listing.len() {
-            let dupes = vcx.core.view[start..end].iter().copied().filter(|&i| marks[i as usize] != 0);
+            let dupes = vcx.core.view()[start..end].iter().copied().filter(|&i| marks[i as usize] != 0);
             st.dupes.extend(dupes);
         }
     }
@@ -101,7 +101,7 @@ impl Plat {
         st.stack_first.clear();
         st.stack_pos.clear();
         let files: Vec<(usize, u32)> = (start..end)
-            .map(|pos| (pos, vcx.core.view[pos]))
+            .map(|pos| (pos, vcx.core.view()[pos]))
             .filter(|&(_, i)| !vcx.core.listing.item(i as usize).is_dir())
             .collect();
         let leaders = filemar_core::stack::leaders(files.iter().map(|&(_, i)| vcx.core.listing.name(i as usize)));

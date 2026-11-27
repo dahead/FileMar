@@ -41,8 +41,9 @@ pub(super) struct ListCore {
     pub content_version: u64,
     /// Bumped whenever item indices stop meaning the same items (a listing with other names replaced it).
     pub index_epoch: u64,
-    /// Shown items in order (hidden and filtered items removed; grouped in details with "Group by").
-    pub view: Vec<u32>,
+    /// Shown items in order (hidden and filtered items removed; grouped in details with "Group by"): read through
+    /// [`Self::view`], changed only through [`Self::view_mut`].
+    view: Vec<u32>,
     pub sel: Selection,
     /// Items selected below the shown folder (the library's books on subfolder shelves), beside `sel`.
     pub deep: deep::DeepSelection,
@@ -79,6 +80,27 @@ pub(super) struct ListCore {
 }
 
 impl ListCore {
+    /// The shown items in order.
+    pub fn view(&self) -> &[u32] {
+        &self.view
+    }
+
+    /// The shown items and the selection, to change the selection along them.
+    pub fn view_and_sel(&mut self) -> (&[u32], &mut Selection) {
+        (&self.view, &mut self.sel)
+    }
+
+    /// How many items the shown items' storage holds (the memory budget).
+    pub fn view_capacity(&self) -> usize {
+        self.view.capacity()
+    }
+
+    /// The shown items for a change: bumps `view_version`, so what was built from them is built again.
+    pub fn view_mut(&mut self) -> &mut Vec<u32> {
+        self.view_version += 1;
+        &mut self.view
+    }
+
     pub fn new(
         platform: &'static dyn Platform,
         mode: ViewMode,

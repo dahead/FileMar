@@ -43,7 +43,7 @@ impl Timeline {
         }
         let items: Vec<u32> = vcx
             .core
-            .view
+            .view()
             .iter()
             .copied()
             .filter(|&i| vcx.core.listing.item(i as usize).is_dir())

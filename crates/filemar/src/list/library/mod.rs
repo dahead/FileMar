@@ -308,7 +308,7 @@ impl Library {
         sh.files.clear();
         sh.dirs.clear();
         sh.volumes.clear();
-        for &i in &vcx.core.view {
+        for &i in vcx.core.view() {
             let it = vcx.core.listing.item(i as usize);
             if it.is_dir() && local {
                 sh.dirs.push(i);

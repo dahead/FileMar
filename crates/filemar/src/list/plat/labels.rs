@@ -165,7 +165,7 @@ impl Plat {
             t("plat.loading").to_owned()
         } else if let Some(msg) = vcx.error_message() {
             tf!("plat.locked_level", msg)
-        } else if vcx.core.view.is_empty() {
+        } else if vcx.core.view().is_empty() {
             t("plat.empty_level").to_owned()
         } else {
             return;

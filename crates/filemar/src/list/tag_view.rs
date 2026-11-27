@@ -30,7 +30,7 @@ impl FileList {
             _ => 0,
         };
         let tags = &self.tags;
-        self.core.view.retain(|&i| bit != 0 && tags.mask_of(i) & bit != 0);
+        self.core.view_mut().retain(|&i| bit != 0 && tags.mask_of(i) & bit != 0);
     }
 
     /// The real paths of every item of a tag view (its tags are read from them).

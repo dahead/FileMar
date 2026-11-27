@@ -313,7 +313,7 @@ impl Scape {
     pub(super) fn note_drop(&mut self, vcx: &mut ViewMut<'_>, b: Option<u32>) {
         let Some(b) = b else { return };
         let hint = match self.scene.blocks[b as usize].owner {
-            Owner::Row(row) => vcx.core.view.get(row as usize).map(|&i| DropHint::Item(i)),
+            Owner::Row(row) => vcx.core.view().get(row as usize).map(|&i| DropHint::Item(i)),
             Owner::Node(n) => Some(DropHint::Node(n, self.tree_version)),
             Owner::Behind(i) => Some(DropHint::Behind(i)),
             Owner::Root => None,

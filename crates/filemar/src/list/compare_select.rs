@@ -86,7 +86,7 @@ impl FileList {
     /// The list's position of each item; items the filter hides have none (`u32::MAX`) and take no part.
     fn ranks(&self) -> Vec<u32> {
         let mut rank = vec![u32::MAX; self.core.listing.len()];
-        for (position, &item) in self.core.view.iter().enumerate() {
+        for (position, &item) in self.core.view().iter().enumerate() {
             if let Some(slot) = rank.get_mut(item as usize) {
                 *slot = position as u32;
             }

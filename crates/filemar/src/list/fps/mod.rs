@@ -149,7 +149,7 @@ impl Fps {
         }
         let new_folder = self.folder != vcx.core.folder;
         let same_wing = self.built.is_some_and(|b| b.2 == self.wing) && !new_folder;
-        self.plan = plan::plan(vcx.core.view.len());
+        self.plan = plan::plan(vcx.core.view().len());
         if new_folder {
             self.folder = vcx.core.folder.clone();
             self.visit(vcx);
@@ -190,8 +190,8 @@ impl Fps {
         }
         let from = self.came_from.take()?;
         let name = from.file_name()?;
-        let pos = vcx.core.view.iter().position(|&i| vcx.core.listing.os_name(i as usize) == name)?;
-        let item = vcx.core.view[pos];
+        let pos = vcx.core.view().iter().position(|&i| vcx.core.listing.os_name(i as usize) == name)?;
+        let item = vcx.core.view()[pos];
         let wing = self.plan.leaf_of(pos);
         let w = &self.plan.wings[wing as usize];
         let doors = self.door_openings(&vcx.read(), w);
@@ -204,7 +204,7 @@ impl Fps {
         if !w.children.is_empty() {
             return w.children.iter().map(|&c| Opening::Wing(c)).collect();
         }
-        let dirs = vcx.core.view[w.range.clone()].iter().filter(|&&i| vcx.core.listing.item(i as usize).is_dir());
+        let dirs = vcx.core.view()[w.range.clone()].iter().filter(|&&i| vcx.core.listing.item(i as usize).is_dir());
         dirs.map(|&i| Opening::Folder(i)).collect()
     }
 
@@ -213,7 +213,7 @@ impl Fps {
         let out = if self.wing == 0 { Opening::Exit } else { Opening::Back };
         let doors = self.door_openings(&vcx.read(), &w);
         let files: Vec<(u32, u8)> = if w.children.is_empty() {
-            let range = vcx.core.view[w.range.clone()].iter().copied();
+            let range = vcx.core.view()[w.range.clone()].iter().copied();
             let files = range.filter(|&i| !vcx.core.listing.item(i as usize).is_dir());
             files.map(|i| (i, art::class_index(self.class(&vcx.read(), i)) as u8)).collect()
         } else {
@@ -243,7 +243,7 @@ impl Fps {
     /// How far the light reaches in a wing: further when something in it changed lately, less when all of it is
     /// old, so busy folders are bright and forgotten ones dim.
     fn light(&self, vcx: &ViewRead<'_>, w: &plan::Wing) -> f32 {
-        let newest = vcx.core.view[w.range.clone()].iter().map(|&i| vcx.core.listing.item(i as usize).modified).max();
+        let newest = vcx.core.view()[w.range.clone()].iter().map(|&i| vcx.core.listing.item(i as usize).modified).max();
         let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
         let ages = crate::theme::fps::LIGHT_AGE;
         let factor = match newest.map(|m| now - m) {
@@ -319,9 +319,9 @@ impl Fps {
         if r.is_empty() {
             return String::new();
         }
-        let name = |pos: usize| vcx.display_name(vcx.core.view[pos] as usize);
+        let name = |pos: usize| vcx.display_name(vcx.core.view()[pos] as usize);
         let before = (r.start > 0).then(|| name(r.start - 1));
-        let after = (r.end < vcx.core.view.len()).then(|| name(r.end));
+        let after = (r.end < vcx.core.view().len()).then(|| name(r.end));
         let first = plan::guide_word(name(r.start), before, crate::theme::fps::GUIDE_MAX);
         let last = plan::guide_word(name(r.end - 1), after, crate::theme::fps::GUIDE_MAX);
         filemar_core::tf!("fps.wing_range", first, last)
@@ -340,7 +340,7 @@ impl Fps {
 
     /// Puts the player in front of the item at view position `pos` (switching to its wing).
     fn teleport_to(&mut self, vcx: &mut ViewMut<'_>, item: u32) {
-        let Some(pos) = vcx.core.view.iter().position(|&i| i == item) else { return };
+        let Some(pos) = vcx.core.view().iter().position(|&i| i == item) else { return };
         self.sync(vcx);
         let wing = self.plan.leaf_of(pos);
         if wing != self.wing {

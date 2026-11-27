@@ -217,15 +217,15 @@ struct Shown<'a, 'b> {
 
 impl RootEntries for Shown<'_, '_> {
     fn count(&self) -> usize {
-        self.list.core.view.len()
+        self.list.core.view().len()
     }
 
     fn is_folder(&self, row: usize) -> bool {
-        self.list.core.listing.item(self.list.core.view[row] as usize).is_dir()
+        self.list.core.listing.item(self.list.core.view()[row] as usize).is_dir()
     }
 
     fn entry(&self, row: usize) -> RootEntry<'_> {
-        let i = self.list.core.view[row];
+        let i = self.list.core.view()[row];
         let it = self.list.core.listing.item(i as usize);
         // A folder's size is its total only once it was calculated.
         let size = if !it.is_dir() || self.list.folder_size_known(i) { it.size } else { 0 };
@@ -276,7 +276,7 @@ impl Scape {
                 scene
             };
             let old = std::mem::replace(&mut self.scene, scene);
-            self.index_blocks(key, &vcx.core.view);
+            self.index_blocks(key, vcx.core.view());
             if pruning {
                 self.glide_from(&old, cx);
             }
@@ -371,7 +371,7 @@ impl Scape {
         }
         let b = self.pick(p)?;
         match self.scene.blocks[b as usize].owner {
-            Owner::Row(row) => Some(row as usize).filter(|&r| r < vcx.core.view.len()),
+            Owner::Row(row) => Some(row as usize).filter(|&r| r < vcx.core.view().len()),
             _ => None,
         }
     }
@@ -416,7 +416,7 @@ impl Scape {
                 .file_name()
                 .and_then(|n| n.to_str())
                 .unwrap_or_else(|| vcx.core.folder.to_str().unwrap_or("")),
-            Owner::Row(row) => vcx.display_name(vcx.core.view[row as usize] as usize),
+            Owner::Row(row) => vcx.display_name(vcx.core.view()[row as usize] as usize),
             Owner::Node(n) => self.tree.as_ref().map_or("", |t| t.name(n)),
             Owner::Behind(i) => self.behind_name(i),
         }

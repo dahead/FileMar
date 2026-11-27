@@ -97,8 +97,8 @@ impl Plat {
         self.typed.1 = now;
         let typed = self.typed.0.clone();
         let lower = |i: u32| vcx.core.listing.lower(i as usize);
-        let hit = vcx.core.view.iter().copied().find(|&i| lower(i).starts_with(&typed));
-        let hit = hit.or_else(|| vcx.core.view.iter().copied().find(|&i| lower(i).contains(&typed)));
+        let hit = vcx.core.view().iter().copied().find(|&i| lower(i).starts_with(&typed));
+        let hit = hit.or_else(|| vcx.core.view().iter().copied().find(|&i| lower(i).contains(&typed)));
         match hit {
             Some(item) => {
                 self.warp_to(vcx, item, cx);

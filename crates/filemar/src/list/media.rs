@@ -45,7 +45,7 @@ impl FileList {
             self.media.requested.clear();
         }
         let mut batch = Vec::new();
-        for &item in &self.core.view[rows] {
+        for &item in &self.core.view()[rows] {
             let it = self.core.listing.item(item as usize);
             let ext = self.core.listing.ext(item as usize);
             if it.is_dir() || it.is_cloud_only() || !media::has_media_info(ext) || !self.media.requested.insert(item) {

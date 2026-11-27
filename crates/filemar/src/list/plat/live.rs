@@ -182,7 +182,7 @@ impl Plat {
             return;
         }
         let (mut tops, mut links) = (Vec::new(), Vec::new());
-        for &i in &vcx.core.view {
+        for &i in vcx.core.view() {
             let it = vcx.core.listing.item(i as usize);
             let name = vcx.core.listing.os_name(i as usize).to_owned();
             if it.is_link() {

@@ -35,7 +35,7 @@ impl Plat {
             let from_archive = self.from_read_only;
             return self.throw_away(vcx, paths, true, from_archive, cx);
         }
-        let mut items: Vec<u32> = vcx.core.sel.in_order(&vcx.core.view).collect();
+        let mut items: Vec<u32> = vcx.core.sel.in_order(vcx.core.view()).collect();
         if items.is_empty() {
             items = self.focus_item(&vcx.read()).map(|i| self.members(&vcx.read(), i)).unwrap_or_default();
         }

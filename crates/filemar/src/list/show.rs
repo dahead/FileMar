@@ -98,8 +98,8 @@ impl FileList {
     /// timeline's date and unit and the last message.
     pub fn status_text(&self) -> StatusText {
         let mut number = String::new();
-        super::format::thousands(self.core.view.len() as u64, &mut number);
-        let mut text = filemar_core::tn!("common.items", self.core.view.len(), number);
+        super::format::thousands(self.core.view().len() as u64, &mut number);
+        let mut text = filemar_core::tn!("common.items", self.core.view().len(), number);
         if self.is_loading() {
             text.push_str(t("list.loading_suffix"));
         }

@@ -113,7 +113,10 @@ impl Scape {
         let (first, rest) = down.split_first()?;
         let scene = &self.scene;
         let row_named = |row: u32| {
-            vcx.core.view.get(row as usize).is_some_and(|&i| vcx.core.listing.os_name(i as usize) == first.as_os_str())
+            vcx.core
+                .view()
+                .get(row as usize)
+                .is_some_and(|&i| vcx.core.listing.os_name(i as usize) == first.as_os_str())
         };
         let mut found =
             scene.blocks.iter().position(|b| b.is_platform() && matches!(b.owner, Owner::Row(r) if row_named(r)))?

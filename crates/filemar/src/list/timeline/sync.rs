@@ -41,7 +41,7 @@ impl Timeline {
     /// The weight of the item in row `row` (units of height), growing with the logarithm of a file's size or a
     /// folder's entry count, so a gigabyte stands clearly above a kilobyte without hiding the small ones.
     fn weight(&self, vcx: &ViewRead<'_>, row: u32) -> f32 {
-        let item = vcx.core.view[row as usize];
+        let item = vcx.core.view()[row as usize];
         let it = vcx.core.listing.item(item as usize);
         if !it.is_dir() {
             return 1.0 + (1.0 + it.size as f64 / tm::SIZE_STEP).log2() as f32;
@@ -69,9 +69,9 @@ impl Timeline {
             let mut times = std::mem::take(&mut self.times);
             let mut classes = std::mem::take(&mut self.classes);
             times.clear();
-            times.extend(vcx.core.view.iter().map(|&i| self.time(&vcx.read(), i as usize)));
+            times.extend(vcx.core.view().iter().map(|&i| self.time(&vcx.read(), i as usize)));
             classes.clear();
-            classes.extend(vcx.core.view.iter().map(|&i| self.class(&vcx.read(), i as usize)));
+            classes.extend(vcx.core.view().iter().map(|&i| self.class(&vcx.read(), i as usize)));
             self.sorted.clear();
             self.sorted.extend_from_slice(&times);
             self.sorted.sort_unstable();
@@ -92,7 +92,7 @@ impl Timeline {
             self.placed += 1;
             if let Some(order) = self.order.rebuild((self.placed, vcx.core.view_stamp())) {
                 order.by_pos.clear();
-                order.by_pos.extend(self.sky.order.iter().map(|&row| vcx.core.view[row as usize]));
+                order.by_pos.extend(self.sky.order.iter().map(|&row| vcx.core.view()[row as usize]));
                 order.item_pos.clear();
                 order.item_pos.resize(vcx.core.listing.len(), u32::MAX);
                 for (pos, &item) in order.by_pos.iter().enumerate() {

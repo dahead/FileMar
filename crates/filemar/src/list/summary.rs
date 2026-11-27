@@ -40,7 +40,7 @@ impl FileList {
             return s;
         }
         let mut s = self.core.deep.summary();
-        for i in self.core.sel.in_order(&self.core.view) {
+        for i in self.core.sel.in_order(self.core.view()) {
             let it = self.core.listing.item(i as usize);
             if it.is_dir() {
                 s.folders += 1;
@@ -68,7 +68,7 @@ impl FileList {
         {
             return Some(c);
         }
-        let c = compare::counts(marks, &self.core.view);
+        let c = compare::counts(marks, self.core.view());
         self.summaries.compare.set(Some((key, c)));
         Some(c)
     }

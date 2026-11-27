@@ -29,7 +29,7 @@ impl Space {
             // of an older list stand for nothing now.
             let Some(flat) = self.flat.get(vcx.core.index_stamp()) else { return };
             let mut shown = vec![false; vcx.core.listing.len()];
-            for &i in &vcx.core.view {
+            for &i in vcx.core.view() {
                 shown[i as usize] = true;
             }
             for (k, &i) in flat.iter().enumerate() {
@@ -45,7 +45,7 @@ impl Space {
             .filter(|&&c| tree.nodes[c as usize].kind != NodeKind::SmallerFiles)
             .map(|&c| (filemar_core::space::os_name(tree, c), c))
             .collect();
-        for &i in &vcx.core.view {
+        for &i in vcx.core.view() {
             if let Some(&c) = names.get(vcx.core.listing.os_name(i as usize)) {
                 items[c as usize] = i;
             }

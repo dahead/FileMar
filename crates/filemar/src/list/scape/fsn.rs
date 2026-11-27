@@ -49,7 +49,7 @@ impl Scape {
         match self.scene.blocks[b as usize].owner {
             Owner::Row(row) => {
                 self.picked.clear();
-                if let Some(&item) = vcx.core.view.get(row as usize) {
+                if let Some(&item) = vcx.core.view().get(row as usize) {
                     vcx.core.sel.select_only(item);
                 }
             }
@@ -117,7 +117,7 @@ impl Scape {
     pub(super) fn block_path(&self, vcx: &ViewRead<'_>, b: u32) -> Option<PathBuf> {
         match self.scene.blocks.get(b as usize)?.owner {
             Owner::Root => Some(vcx.core.folder.clone()),
-            Owner::Row(row) => vcx.core.view.get(row as usize).map(|&i| vcx.item_path(i as usize)),
+            Owner::Row(row) => vcx.core.view().get(row as usize).map(|&i| vcx.item_path(i as usize)),
             Owner::Node(n) => self.tree.as_deref().map(|t| t.path(&vcx.core.folder, n)),
             Owner::Behind(_) => None,
         }
@@ -129,7 +129,7 @@ impl Scape {
         // In the landscape, picks count only without a selection (as the commands see them).
         let picked = self.is_landscape(vcx) && self.has_picks() && !vcx.core.has_selection();
         scene.groups.iter().map(|g| g.first).filter(move |&b| match scene.blocks[b as usize].owner {
-            Owner::Row(row) => vcx.core.view.get(row as usize).is_some_and(|&i| vcx.core.sel.is_selected(i)),
+            Owner::Row(row) => vcx.core.view().get(row as usize).is_some_and(|&i| vcx.core.sel.is_selected(i)),
             Owner::Node(n) => picked && self.picked.contains(&n),
             Owner::Root | Owner::Behind(_) => false,
         })
@@ -185,7 +185,7 @@ impl Scape {
                 [] => Some(Owner::Root),
                 [name] => vcx
                     .core
-                    .view
+                    .view()
                     .iter()
                     .position(|&i| {
                         vcx.core.listing.item(i as usize).is_dir() && vcx.core.listing.os_name(i as usize) == name

@@ -104,7 +104,7 @@ impl FileList {
         }
         if !shown && self.unloaded.is_none() && !self.core.listing.is_empty() {
             let bytes =
-                self.core.listing.heap_bytes() + (self.order.capacity() + self.core.view.capacity()) * size_of::<u32>();
+                self.core.listing.heap_bytes() + (self.order.capacity() + self.core.view_capacity()) * size_of::<u32>();
             out.push(Retained { list: me.clone(), kept: Kept::Current, at: self.shown_at, bytes });
         }
     }
@@ -124,12 +124,12 @@ impl FileList {
             return false;
         }
         let selected =
-            self.core.sel.in_order(&self.core.view).map(|i| self.core.listing.name(i as usize).to_owned()).collect();
+            self.core.sel.in_order(self.core.view()).map(|i| self.core.listing.name(i as usize).to_owned()).collect();
         self.unloaded = Some(Unloaded { scroll: self.core.scroll.offset, selected });
         self.cancel_folder_sizes();
         self.take_listing();
         self.order = Vec::new();
-        self.core.view = Vec::new();
+        *self.core.view_mut() = Vec::new();
         self.core.sel.reset(0);
         self.compare = Default::default();
         self.reset_names();

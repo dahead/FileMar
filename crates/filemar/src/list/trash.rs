@@ -21,7 +21,7 @@ impl FileList {
     pub fn selected_trash_ids(&self) -> Vec<OsString> {
         self.core
             .sel
-            .in_order(&self.core.view)
+            .in_order(self.core.view())
             .filter_map(|i| self.trash_entry(i as usize))
             .map(|e| e.id.clone())
             .collect()
@@ -31,7 +31,7 @@ impl FileList {
     pub fn selected_trash_originals(&self) -> Vec<PathBuf> {
         self.core
             .sel
-            .in_order(&self.core.view)
+            .in_order(self.core.view())
             .filter_map(|i| self.trash_entry(i as usize))
             .map(|e| e.original.clone())
             .collect()

@@ -58,7 +58,7 @@ impl Fps {
         (f.cursor, f.top) = (0, 0);
         match f.kind {
             Kind::Find => {
-                for &i in &vcx.core.view {
+                for &i in vcx.core.view() {
                     if f.hits.len() >= tf::FIND_MAX {
                         break;
                     }

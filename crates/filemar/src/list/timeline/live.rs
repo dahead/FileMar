@@ -89,7 +89,7 @@ fn hash(i: u32, k: u32) -> f32 {
 impl Timeline {
     /// A drag is over the timeline: `row` is the folder a drop would go into (`None`: none).
     pub(in crate::list) fn note_drop(&mut self, vcx: &mut ViewMut<'_>, row: Option<usize>) {
-        let hint = row.and_then(|r| vcx.core.view.get(r)).map(|&item| (item, crate::anim::now()));
+        let hint = row.and_then(|r| vcx.core.view().get(r)).map(|&item| (item, crate::anim::now()));
         self.live.drop_hint = hint;
     }
 

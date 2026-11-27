@@ -76,7 +76,7 @@ impl Plat {
         }
         let bytes: u64 = vcx
             .core
-            .view
+            .view()
             .iter()
             .map(|&i| vcx.core.listing.item(i as usize))
             .filter(|it| !it.is_dir())
@@ -84,7 +84,7 @@ impl Plat {
             .sum();
         let mut size = String::new();
         super::super::format::size_human(bytes, &mut size);
-        let n = vcx.core.view.len();
+        let n = vcx.core.view().len();
         let mut stats = vec![
             tn!("common.items", n, n),
             size,
@@ -148,7 +148,7 @@ impl Plat {
         let strip = Rect::from_min_max(v2(a.left(), a.bottom() - tp::STRIP_HEIGHT), a.max);
         pt.rect(strip, 0.0, tp::BAR_BG);
         self.hud.strip = strip;
-        let n = vcx.core.view.len().max(1) as f32;
+        let n = vcx.core.view().len().max(1) as f32;
         let inner = strip.shrink2(v2(tp::HUD_PAD, 0.0));
         let x_of = |pos: f32| inner.left() + inner.width() * (pos / n).clamp(0.0, 1.0);
         let y = strip.center().y;
@@ -257,7 +257,7 @@ impl Plat {
         if strip.contains(p) {
             let inner = strip.shrink2(v2(tp::HUD_PAD, 0.0));
             let k = ((p.x - inner.left()) / inner.width().max(1.0)).clamp(0.0, 1.0);
-            let pos = ((k * vcx.core.view.len() as f32) as usize).min(vcx.core.view.len().saturating_sub(1));
+            let pos = ((k * vcx.core.view().len() as f32) as usize).min(vcx.core.view().len().saturating_sub(1));
             self.warp_to_pos(vcx, pos, cx);
             self.moved_once = true;
             cx.notify();

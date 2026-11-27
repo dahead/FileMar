@@ -76,7 +76,8 @@ impl Plat {
         for p in &self.visited {
             add(p, &mut places);
         }
-        let dirs = vcx.core.view.iter().filter(|&&i| vcx.core.listing.item(i as usize).is_dir()).take(tp::MAP_CHILDREN);
+        let dirs =
+            vcx.core.view().iter().filter(|&&i| vcx.core.listing.item(i as usize).is_dir()).take(tp::MAP_CHILDREN);
         for &i in dirs {
             add(&vcx.item_path(i as usize), &mut places);
         }

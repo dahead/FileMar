@@ -89,7 +89,7 @@ impl Board {
         if !self.holds(p) || core.scroll.on_bar(p) {
             return None;
         }
-        core.layout.hit(p - core.origin, core.view.len())
+        core.layout.hit(p - core.origin, core.view().len())
     }
 }
 
@@ -151,10 +151,10 @@ impl FileList {
         self.views.classic.header.cols.extend([(Column::Name, 0.0, width - size), (Column::Size, width - size, size)]);
         self.views.classic.header.bar = Rect::default();
         let layout = Layout::Details { row_h, top: tm::BOARD_TITLE, width, groups: Default::default() };
-        let n = self.core.view.len();
+        let n = self.core.view().len();
         self.core.scroll.update(layout.content_size(n, board.size()), board.size());
         if let Some(item) = self.core.scroll.to_item.take()
-            && let Some(row) = row_of(&self.core.view, item)
+            && let Some(row) = row_of(self.core.view(), item)
         {
             self.core.scroll.show(layout.item_rect(row), tm::BOARD_TITLE);
         }

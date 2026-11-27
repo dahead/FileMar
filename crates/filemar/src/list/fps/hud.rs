@@ -76,7 +76,7 @@ impl Fps {
         }
         let bytes: u64 = vcx
             .core
-            .view
+            .view()
             .iter()
             .map(|&i| vcx.core.listing.item(i as usize))
             .filter(|it| !it.is_dir())
@@ -84,7 +84,7 @@ impl Fps {
             .sum();
         let mut size = String::new();
         super::super::format::size_human(bytes, &mut size);
-        let n = vcx.core.view.len();
+        let n = vcx.core.view().len();
         let depth = chain(&vcx.core.folder).len().saturating_sub(1);
         let stats = [
             tf!("fps.level", -(depth as i64)),
@@ -152,7 +152,7 @@ impl Fps {
             t("fps.loading").to_owned()
         } else if let Some(msg) = vcx.error_message() {
             tf!("fps.locked", msg)
-        } else if vcx.core.view.is_empty() {
+        } else if vcx.core.view().is_empty() {
             t("fps.empty_room").to_owned()
         } else {
             return;

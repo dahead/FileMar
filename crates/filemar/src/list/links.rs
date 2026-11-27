@@ -19,7 +19,7 @@ impl FileList {
         if self.has_picked() {
             return self.open_picked_location(cx);
         }
-        let Some(i) = self.core.sel.in_order(&self.core.view).next() else { return };
+        let Some(i) = self.core.sel.in_order(self.core.view()).next() else { return };
         let (folder, name) = (self.item_folder(i as usize), self.core.listing.name(i as usize).to_owned());
         self.navigate(folder, cx);
         self.reselect = Some(vec![name]);
@@ -42,14 +42,14 @@ impl FileList {
 
     /// Exactly one item is selected and it is a symbolic link or junction.
     pub fn selected_link(&self) -> bool {
-        let mut selected = self.core.sel.in_order(&self.core.view);
+        let mut selected = self.core.sel.in_order(self.core.view());
         matches!((selected.next(), selected.next()), (Some(i), None) if self.core.listing.item(i as usize).is_link())
     }
 
     /// Shows the selected link's target in its folder, selected (resolved on a worker; a relative target is
     /// relative to the link's folder).
     pub fn open_link_target(&self) {
-        let Some(i) = self.core.sel.in_order(&self.core.view).next() else { return };
+        let Some(i) = self.core.sel.in_order(self.core.view()).next() else { return };
         let (link, send) = (self.item_path(i as usize), self.sender());
         let _ = std::thread::Builder::new().name("link-target".into()).spawn(move || {
             let target = match std::fs::read_link(&link) {
@@ -99,7 +99,7 @@ impl FileList {
         if self.has_picked() {
             return self.picked_items().into_iter().filter(|(_, folder)| *folder).map(|(path, _)| path).collect();
         }
-        let own = self.core.sel.in_order(&self.core.view).filter(|&i| self.core.listing.item(i as usize).is_dir());
+        let own = self.core.sel.in_order(self.core.view()).filter(|&i| self.core.listing.item(i as usize).is_dir());
         let deep = self.core.deep.items().into_iter().filter(|(_, dir)| *dir).map(|(p, _)| p);
         own.map(|i| self.item_path(i as usize)).chain(deep).collect()
     }

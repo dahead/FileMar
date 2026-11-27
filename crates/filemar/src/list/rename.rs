@@ -39,7 +39,7 @@ impl FileList {
             .sel
             .cursor
             .filter(|&c| self.core.sel.is_selected(c))
-            .or_else(|| self.core.sel.in_order(&self.core.view).next());
+            .or_else(|| self.core.sel.in_order(self.core.view()).next());
         let Some(item) = item else { return };
         let name = self.core.listing.name(item as usize).to_owned();
         self.rename = Some(Rename { item, original: name, input: None, problem: None, focused: false });
@@ -73,7 +73,7 @@ impl FileList {
 
     /// Ends a rename whose item is no longer shown (filtered out, deleted).
     pub(super) fn drop_lost_rename(&mut self) {
-        if self.rename.as_ref().is_some_and(|r| row_of(&self.core.view, r.item).is_none()) {
+        if self.rename.as_ref().is_some_and(|r| row_of(self.core.view(), r.item).is_none()) {
             self.rename = None;
         }
     }
@@ -179,7 +179,7 @@ impl FileList {
     /// shown (the rename ends then).
     pub(super) fn rename_rect(&self) -> Option<Rect> {
         let r = self.rename.as_ref()?;
-        let row = row_of(&self.core.view, r.item)?;
+        let row = row_of(self.core.view(), r.item)?;
         match self.core.mode() {
             ViewMode::Landscape | ViewMode::Fsn => {
                 return self.read_views(|v, vcx| v.scape.rename_rect(vcx, r.item, m::LIST_ROW_HEIGHT - 4.0));

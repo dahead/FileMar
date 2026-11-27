@@ -150,7 +150,7 @@ impl Fps {
     pub(super) fn pick_up(&mut self, vcx: &mut ViewMut<'_>, moving: bool, cx: &mut Context<FileList>) {
         match self.aimed_item(&vcx.read()) {
             Some(item) if vcx.core.sel.is_selected(item) => {
-                self.take(vcx, vcx.core.sel.in_order(&vcx.core.view).collect(), cx)
+                self.take(vcx, vcx.core.sel.in_order(vcx.core.view()).collect(), cx)
             }
             Some(item) => self.take(vcx, vec![item], cx),
             None if !self.inventory.is_empty() => self.drop(vcx, moving, cx),
@@ -161,7 +161,7 @@ impl Fps {
 
     /// Picks up the selection (the command, also from the context menu).
     pub(super) fn take_selection(&mut self, vcx: &mut ViewMut<'_>, cx: &mut Context<FileList>) {
-        let items: Vec<u32> = vcx.core.sel.in_order(&vcx.core.view).collect();
+        let items: Vec<u32> = vcx.core.sel.in_order(vcx.core.view()).collect();
         match self.aimed_item(&vcx.read()) {
             Some(item) if items.is_empty() => self.take(vcx, vec![item], cx),
             _ => self.take(vcx, items, cx),

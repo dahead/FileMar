@@ -189,13 +189,13 @@ impl FileList {
 
     /// Shown items (after hiding and filtering).
     pub fn shown_count(&self) -> usize {
-        self.core.view.len()
+        self.core.view().len()
     }
 
     /// Down arrow in the search box: the list takes over with the first item focused.
     pub fn focus_items(&mut self, window: &mut gpui::Window, cx: &mut Context<Self>) {
         if self.core.sel.cursor.is_none()
-            && let Some(&first) = self.core.view.first()
+            && let Some(&first) = self.core.view().first()
         {
             self.core.sel.select_only(first);
             self.core.scroll.to_item = Some(first);
