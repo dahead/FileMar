@@ -49,6 +49,10 @@ invites.
 
 ### A1 – `FileList` is a god object; the special views have no common interface
 
+Status: done (2026-11-27), `434f33c8` … `2ae45789` (steps 1a–5o): `ScanJob<T>`, the `ListView` trait with enter and
+leave, `ViewStates`, `ListCore` with `ViewCx` / `ListInfo`. Still open: the memory budget does not drop view states
+yet (a dropped space or calendar state would scan from disk again when shown).
+
 Finding:
 - `FileList` (`list/mod.rs:102`) has 83 fields and about 1,000 methods in 129 files.
 - Every list holds the state of all eight special views at once (`scape`, `timeline`, `metro`, `fps`, `plat`,
@@ -89,6 +93,21 @@ Suggestion:
   `self.views.active_mut(mode).key_down(&mut self.core, ..)` borrows them separately.
 
 ### A2 – Item indices are untyped; their validity is checked by hand
+
+Status: done (2026-11-27).
+- Step 1, `IndexStamp { load, epoch }` as the one stamp of item indices (`ListingStamp` and `BuiltStamp` hold it):
+  `3f0ed55a`.
+- Stale-index bugs found by the audit, fixed before step 2: `7333397a`, `c65430b5`, `a4ee0b2a`, `7113b17e`,
+  `f05f7bcf`, `72d1f476`, `56251d91`, `07370d79`, `fb415135`, `148a363b`, `84d42a3c`, `40c8271c`, `414266ea`.
+- Step 2, `ItemIx` and `ItemVec` in core, `Listing` accessors by `ItemIx`: `327a5e7f`, `aaeea337`, `8696eaec`.
+- Step 5, `ItemRef` with `ListCore::resolve` (same stamp, in range, not removed) and `ListCore::accepts` for
+  batches: `48f32898`, `46bbc4c7`, `73f10342`, `c09711fc`, `43fa4e38`, `d22a259c`, `d1c52db2`, `49e8efb8`,
+  `996c7cc4`, `5702653b`.
+- Numbers (app crate): `as usize` 800 → 499 (`list/` 736 → 449; none of them can touch an item index, `ItemIx` has
+  no `as` conversion); calls like `.item(i as usize)` 174 → 0; `.as_usize()` in `list/` 6 (compare view files,
+  an element id, the platformer map's rows), `ItemIx::new` / `from_usize` in `list/` 1 each.
+- Deviation from the suggestion: `ItemRef` holds an `IndexStamp`, not a `ListingStamp` (the content version does
+  not change what an index means), and `resolve` / `accepts` are on `ListCore`, which the views get.
 
 Finding:
 - Index vectors are `Vec<u32>`, the `Listing` accessors take `usize` (`listing/mod.rs:141–194`): 145 calls of the form

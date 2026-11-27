@@ -107,6 +107,9 @@ Crates under `crates/`:
     `FileList::with_view`/`with_views`/`read_view`, which hand it a `ViewCx` (the mutable `core::ListCore` plus the
     read-only `list_info::ListInfo`) and run the `ListRequest`s it made afterwards. View code never gets the
     `FileList`; only the classic views' rows and metro's departures board are painted by the list itself.
+    Item indices are core `listing::ItemIx` (tables by item: `ItemVec`), rows stay `usize`. An index kept past
+    the current call carries the `content::IndexStamp` it was made for: one item as an `ItemRef`, read through
+    `ListCore::resolve`; a worker's batch or a table with one stamp, applied or read only if `ListCore::accepts`.
   - `tabs/` tabs, groups and split pairs with the animated tab bar; `windows/` open windows and session saving;
     `runner/` single instance, tray, peers (other filemar processes), exit/restart; `ops/` background file
     operations, conflicts, undo and the per-drive job queue; `jobs/` the jobs tab (`::Jobs`); `terminal/` embedded
