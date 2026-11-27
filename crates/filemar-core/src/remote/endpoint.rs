@@ -89,12 +89,12 @@ impl Endpoint {
     }
 
     /// The folder's items (name, what it is; links to folders keep [`ATTR_LINK`]).
-    pub fn list(&self, stop: &dyn Fn() -> bool) -> io::Result<Vec<(String, ItemMeta)>> {
+    pub fn list(&self, control: &crate::control::Control) -> io::Result<Vec<(String, ItemMeta)>> {
         let mut out = Vec::new();
         match self {
             Endpoint::Local(p) => {
                 for entry in fs::read_dir(p)? {
-                    if stop() {
+                    if control.is_cancelled() {
                         break;
                     }
                     let entry = entry?;
@@ -104,7 +104,9 @@ impl Endpoint {
                     }
                 }
             }
-            Endpoint::Remote(fs, r) => fs.list(&r.path, &mut |name, meta| out.push((name.to_owned(), meta)), stop)?,
+            Endpoint::Remote(fs, r) => {
+                fs.list(&r.path, &mut |name, meta| out.push((name.to_owned(), meta)), control)?
+            }
         }
         Ok(out)
     }

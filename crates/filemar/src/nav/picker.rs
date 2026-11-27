@@ -90,7 +90,7 @@ fn remote_subfolders(
                 add(OsStr::new(name), meta.attrs & ATTR_HIDDEN != 0);
             }
         },
-        &|| false,
+        filemar_core::control::Control::never(),
     )
 }
 

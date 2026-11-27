@@ -5,6 +5,7 @@
 
 use crate::ftp_list;
 use crate::{Problem, other};
+use filemar_core::control::Control;
 use filemar_core::listing::ItemMeta;
 use filemar_core::remote::{Protocol, RemoteFs, RemoteMeta, RemoteWriter, Server};
 use std::io::{self, Read, Write};
@@ -169,7 +170,7 @@ impl RemoteFs for FtpFs {
         Ok(self.home.clone())
     }
 
-    fn list(&self, dir: &str, visit: &mut dyn FnMut(&str, ItemMeta), stop: &dyn Fn() -> bool) -> io::Result<()> {
+    fn list(&self, dir: &str, visit: &mut dyn FnMut(&str, ItemMeta), control: &Control) -> io::Result<()> {
         let lines = if self.mlsd {
             self.with(|s| s.mlsd(Some(dir)))?
         } else {
@@ -180,7 +181,7 @@ impl RemoteFs for FtpFs {
             })?
         };
         for line in &lines {
-            if stop() {
+            if control.is_cancelled() {
                 break;
             }
             if let Some((name, meta)) = ftp_list::parse(line, self.mlsd)
@@ -211,7 +212,7 @@ impl RemoteFs for FtpFs {
                     found = Some(meta);
                 }
             },
-            &|| false,
+            Control::never(),
         )?;
         found.map(|meta| RemoteMeta { meta, ..Default::default() }).ok_or_else(|| io::ErrorKind::NotFound.into())
     }

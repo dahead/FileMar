@@ -58,8 +58,13 @@ pub trait RemoteFs: Send + Sync {
     /// The folder the login starts in (SFTP: the home folder; FTP: the working folder after login).
     fn home(&self) -> io::Result<String>;
 
-    /// Lists the folder `dir` (without `.` and `..`); `stop` is asked between entries.
-    fn list(&self, dir: &str, visit: &mut dyn FnMut(&str, ItemMeta), stop: &dyn Fn() -> bool) -> io::Result<()>;
+    /// Lists the folder `dir` (without `.` and `..`); `control` is asked between entries.
+    fn list(
+        &self,
+        dir: &str,
+        visit: &mut dyn FnMut(&str, ItemMeta),
+        control: &crate::control::Control,
+    ) -> io::Result<()>;
 
     /// What `path` is: links are followed but keep [`crate::listing::ATTR_LINK`] (a broken one describes itself);
     /// `ErrorKind::NotFound` when it does not exist.

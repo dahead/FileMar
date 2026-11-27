@@ -123,7 +123,7 @@ impl Work<'_> {
             return;
         }
         let dir = at(source, &rel);
-        match dir.list(&|| self.control.is_cancelled()) {
+        match dir.list(self.control) {
             Ok(items) => {
                 for (name, meta) in items {
                     let child = if rel.is_empty() { name } else { format!("{rel}/{name}") };

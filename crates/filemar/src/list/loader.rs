@@ -374,7 +374,7 @@ fn read_remote(
 ) -> std::io::Result<()> {
     use filemar_core::remote::RemoteHub as _;
     let fs = filemar_remote::hub().connect(&remote.server)?;
-    fs.list(&remote.path, &mut |name, meta| visit(std::ffi::OsStr::new(name), meta), &|| stop.is_cancelled())
+    fs.list(&remote.path, &mut |name, meta| visit(std::ffi::OsStr::new(name), meta), stop)
 }
 
 fn describe(e: &std::io::Error) -> String {
