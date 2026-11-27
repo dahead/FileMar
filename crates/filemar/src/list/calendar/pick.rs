@@ -18,7 +18,7 @@ impl Calendar {
     /// Finds the list item of every listed file in the shown folder again after new files or a change of the list.
     pub(super) fn sync_items(&mut self, vcx: &mut ViewMut<'_>) {
         let table = self.list_table().cloned();
-        let Some(items) = self.items.rebuild((self.files_version, vcx.core.items_stamp())) else { return };
+        let Some(items) = self.items.rebuild((self.files_version, vcx.core.view_stamp())) else { return };
         items.clear();
         items.resize(self.files.len(), NONE);
         let Some(table) = table else { return };
@@ -46,7 +46,7 @@ impl Calendar {
     /// The list item of every row (`NONE`: a file below a subfolder), while they were found for the list as it is
     /// now; `None` between a change of the list and the next paint.
     fn row_items(&self, vcx: &ViewRead<'_>) -> Option<&[u32]> {
-        self.items.get((self.files_version, vcx.core.items_stamp())).map(Vec::as_slice)
+        self.items.get((self.files_version, vcx.core.view_stamp())).map(Vec::as_slice)
     }
 
     /// The list item row `k` stands for.

@@ -4,7 +4,7 @@
 //! it. A pick replaces the list's selection and the other way round. Also the tooltip of a node, where the context
 //! menu opens from the keyboard, the rename field over a bar and the folder a drop goes into.
 
-use super::super::built::ItemsStamp;
+use super::super::built::ViewStamp;
 use super::super::format::{size_human, thousands};
 use super::super::geom::{Rect, V2, v2};
 use super::NONE;
@@ -53,8 +53,8 @@ impl Space {
     }
 
     /// What the nodes' list items are found for: the tree, the focus and the list's items as they are now.
-    fn items_key(&self, vcx: &ViewRead<'_>) -> (u64, u32, ItemsStamp) {
-        (self.trees, self.focus, vcx.core.items_stamp())
+    fn items_key(&self, vcx: &ViewRead<'_>) -> (u64, u32, ViewStamp) {
+        (self.trees, self.focus, vcx.core.view_stamp())
     }
 
     /// The list item of every node (`NONE`: none), while they were found for the tree, focus and list as they are

@@ -6,23 +6,22 @@
 use super::content::IndexStamp;
 use super::core::ListCore;
 
-/// What a table built from the items depends on: what an item index means, what the items are, and which are shown
-/// in which order.
+/// What a table of the shown items depends on: what an item index means, and which items are shown in which order.
+/// Not what the items hold (sizes, dates): that changes in place without changing which item an index names.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(in crate::list) struct ItemsStamp {
+pub(in crate::list) struct ViewStamp {
     pub index: IndexStamp,
-    pub content: u64,
     pub view: u64,
 }
 
 impl ListCore {
-    /// What the items and the shown order are now.
-    pub(in crate::list) fn items_stamp(&self) -> ItemsStamp {
-        ItemsStamp { index: self.index_stamp(), content: self.content_version, view: self.view_version }
+    /// What the shown items are now.
+    pub(in crate::list) fn view_stamp(&self) -> ViewStamp {
+        ViewStamp { index: self.index_stamp(), view: self.view_version }
     }
 }
 
-/// A table `T` built for key `K` (an [`IndexStamp`] or [`ItemsStamp`], with the view's own parts such as its tree).
+/// A table `T` built for key `K` (an [`IndexStamp`] or [`ViewStamp`], with the view's own parts such as its tree).
 pub(in crate::list) struct Built<K, T> {
     key: Option<K>,
     table: T,

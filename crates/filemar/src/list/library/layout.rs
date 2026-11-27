@@ -23,13 +23,13 @@ impl Library {
     /// changed).
     pub(super) fn rows(&mut self, vcx: &mut ViewMut<'_>) {
         let room = (self.area.width() - ts::PLATE_W - 2.0 * ts::MARGIN).max(ts::BOX_W);
-        let key = (self.shelved.key(), room.to_bits());
+        let key = (self.shelved.key(), vcx.core.content_version, room.to_bits());
         if self.rows_key == Some(key) {
             return;
         }
         self.rows_key = Some(key);
         let vcx = vcx.read();
-        let shelved = self.shelved.get((vcx.core.items_stamp(), self.local(&vcx)));
+        let shelved = self.shelved.get((vcx.core.view_stamp(), self.local(&vcx)));
         let (files, volumes) = shelved.map_or((&[][..], &[][..]), |sh| (&sh.files[..], &sh.volumes[..]));
         let listing = &vcx.core.listing;
         let widths = files.iter().zip(volumes).map(|(&i, &v)| ts::width(v, listing.item(i as usize).size));

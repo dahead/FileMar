@@ -17,7 +17,7 @@ mod pick;
 mod read;
 
 use super::FileList;
-use super::built::{Built, ItemsStamp};
+use super::built::{Built, ViewStamp};
 use super::geom::Rect;
 use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::shared::Shared;
@@ -128,11 +128,12 @@ pub(super) struct Library {
     sorted: Option<filemar_core::listing::sort::SortOrder>,
     /// The first shelf's items and the subfolders, for the list's items and whether subfolders get shelves; and how
     /// many subfolders there are (for the boards' layout).
-    shelved: Built<(ItemsStamp, bool), Shelved>,
+    shelved: Built<ShelvedKey, Shelved>,
     dir_count: usize,
-    /// Where each board of the first shelf starts in its items, and the items and width it was made for.
+    /// Where each board of the first shelf starts in its items, and the items, their sizes (content version) and the
+    /// width it was made for.
     rows: Vec<u32>,
-    rows_key: Option<(Option<(ItemsStamp, bool)>, u32)>,
+    rows_key: Option<(Option<ShelvedKey>, u64, u32)>,
     /// The view's area and how far the bookcase is scrolled down.
     area: Rect,
     scroll: f32,
@@ -152,6 +153,9 @@ pub(super) struct Library {
     drop: Option<Spot>,
     press: Option<input::Press>,
 }
+
+/// What [`Shelved`] is taken from: the shown items, and whether subfolders get shelves.
+type ShelvedKey = (ViewStamp, bool);
 
 /// The first shelf's items (list items in shelf order) and their volumes, and the subfolders (one shelf each, list
 /// items).
@@ -179,7 +183,7 @@ impl Library {
     /// The first shelf's items and the subfolders, while they were taken from the list as it is now; `None` between
     /// a change and the next paint.
     pub(super) fn shelved(&self, vcx: &ViewRead<'_>) -> Option<&Shelved> {
-        self.shelved.get((vcx.core.items_stamp(), self.local(vcx)))
+        self.shelved.get((vcx.core.view_stamp(), self.local(vcx)))
     }
 
     /// The list was refreshed: every shelf is read again once in view.
@@ -300,7 +304,7 @@ impl Library {
     /// The first shelf's items and the subfolders, again after the list changed.
     fn sync_items(&mut self, vcx: &mut ViewMut<'_>) {
         let local = self.local(&vcx.read());
-        let Some(sh) = self.shelved.rebuild((vcx.core.items_stamp(), local)) else { return };
+        let Some(sh) = self.shelved.rebuild((vcx.core.view_stamp(), local)) else { return };
         sh.files.clear();
         sh.dirs.clear();
         sh.volumes.clear();

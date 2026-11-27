@@ -24,7 +24,7 @@ mod stations;
 mod travel;
 
 use super::FileList;
-use super::built::{Built, ItemsStamp};
+use super::built::{Built, ViewStamp};
 use super::geom::{Rect, V2, v2};
 use crate::list::view_cx::ViewMut;
 use crate::shared::Shared;
@@ -81,7 +81,7 @@ pub(super) struct Metro {
     hovered: Option<u32>,
     /// The list item of every station (`NONE`: not one of the list's items), for the layout (counted) and the list's
     /// items.
-    items: Built<(u64, ItemsStamp), Vec<u32>>,
+    items: Built<(u64, ViewStamp), Vec<u32>>,
     /// The "+n" counts on screen (the last frame's), with their stations.
     counts: Vec<(Rect, u32)>,
     /// The change from the last layout to this one, and its eased progress in this frame (1: done).

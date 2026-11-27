@@ -17,7 +17,7 @@ mod sunburst;
 mod treemap;
 
 use super::FileList;
-use super::built::{Built, ItemsStamp};
+use super::built::{Built, ViewStamp};
 use super::content::IndexStamp;
 use super::geom::Rect;
 use super::scan_job::{ScanJob, Source};
@@ -92,7 +92,7 @@ pub(super) struct Space {
     /// Picked nodes that are not the list's own items.
     picked: Vec<u32>,
     /// The list item of every node (`NONE`: none), for the tree (counted by arrival), the focus and the list's items.
-    items: Built<(u64, u32, ItemsStamp), Vec<u32>>,
+    items: Built<(u64, u32, ViewStamp), Vec<u32>>,
     /// The hovered node's tooltip: its rectangle and node, and (for a tail) the parent and where the tail starts.
     tip: Option<(Rect, u32, u32, u32)>,
     /// The chart's area and what the last frame drew.

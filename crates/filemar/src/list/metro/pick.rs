@@ -20,7 +20,7 @@ impl Metro {
     /// Finds the list item of every station again after a new layout or a change of the list (only the stations
     /// below "YOU" can be one: the subfolders of the tab's folder).
     pub(super) fn sync_items(&mut self, vcx: &mut ViewMut<'_>) {
-        let Some(items) = self.items.rebuild((self.layouts, vcx.core.items_stamp())) else { return };
+        let Some(items) = self.items.rebuild((self.layouts, vcx.core.view_stamp())) else { return };
         items.clear();
         items.resize(self.map.stations.len(), NONE);
         let (Some(here), Some(tree)) = (self.here, self.tree.as_deref()) else { return };
@@ -45,7 +45,7 @@ impl Metro {
     /// The list item of every station (`NONE`: none), while they were found for the layout and the list as they are
     /// now; `None` between a change and the next paint.
     fn items_now(&self, vcx: &ViewRead<'_>) -> Option<&[u32]> {
-        self.items.get((self.layouts, vcx.core.items_stamp())).map(Vec::as_slice)
+        self.items.get((self.layouts, vcx.core.view_stamp())).map(Vec::as_slice)
     }
 
     /// The list item station `s` stands for.
