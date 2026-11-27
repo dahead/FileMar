@@ -34,6 +34,14 @@ impl SplitUi {
 }
 
 impl Root {
+    /// Frees a pointer the first-person view captured when no list on screen holds it any more (another tab came to
+    /// the front or the tab closed): the hidden list does not paint, so it cannot free it itself.
+    pub(super) fn release_stray_pointer(&self, window: &mut Window, cx: &Context<Self>) {
+        if window.is_pointer_locked() && !self.shown_lists().any(|l| l.read(cx).holds_pointer()) {
+            window.unlock_pointer();
+        }
+    }
+
     /// The lists on screen: the active tab's and its other half's.
     pub fn shown_lists(&self) -> impl Iterator<Item = &Entity<FileList>> {
         let partner = self.tabs.active_partner().and_then(|i| self.tabs.tabs[i].list.as_ref());

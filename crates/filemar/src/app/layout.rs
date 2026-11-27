@@ -19,6 +19,7 @@ impl Render for Root {
         crate::allocator::activity(cx);
         crate::anim::probe_renderer(window);
         self.sync_chrome(window, cx);
+        self.release_stray_pointer(window, cx);
         crate::drop::begin_frame();
         crate::trace::first_frame(window);
         let settings = &Shared::get(cx).settings;
