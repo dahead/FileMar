@@ -54,7 +54,7 @@ impl FileList {
         self.core.pointer.tip = None;
         Icons::ensure(cx);
         cx.update_global::<Icons, _>(|icons, cx| {
-            self.icon_generation(icons);
+            self.core.icon_generation(icons);
             icons.drop_evicted(window, cx);
             let mut pt = Painter::new(window, cx);
             self.metro_build(&mut pt, orientation, now, travel);

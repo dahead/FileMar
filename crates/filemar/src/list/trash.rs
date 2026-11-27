@@ -9,12 +9,12 @@ use std::path::PathBuf;
 impl FileList {
     /// The list shows the trash.
     pub fn in_trash(&self) -> bool {
-        filemar_core::virtual_folder::is_trash(&self.core.folder)
+        self.core.in_trash()
     }
 
     /// The trash entry of item `i` (only while the trash is shown).
     pub(super) fn trash_entry(&self, i: usize) -> Option<&TrashEntry> {
-        if self.trash.is_empty() || !self.in_trash() { None } else { self.trash.get(i) }
+        self.info().trash_entry(&self.core, i)
     }
 
     /// The ids of the selected trash items.

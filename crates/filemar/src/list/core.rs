@@ -11,8 +11,11 @@ use super::selection::Selection;
 use super::{deep, pointer, scroll};
 use crate::theme::Palette;
 use filemar_core::listing::Listing;
+use filemar_core::listing::changes::NameIndex;
 use filemar_core::listing::sort::SortOrder;
 use filemar_core::settings::ViewMode;
+use filemar_core::virtual_folder;
+use filemar_platform::ParentWindow;
 use filemar_platform::Platform;
 use gpui::FocusHandle;
 use std::path::PathBuf;
@@ -27,6 +30,8 @@ pub(super) struct ListCore {
     /// The shown folder's items; shared so a worker can read it without a copy (comparing the two lists). Change it
     /// only through `listing_mut` / `set_listing` (`content.rs`), which keep the versions below.
     pub listing: Arc<Listing>,
+    /// Name → item index for applying watcher changes; reset whenever the listing is replaced.
+    pub names: NameIndex,
     /// Bumped whenever the items change (in place or replaced).
     pub content_version: u64,
     /// Bumped whenever item indices stop meaning the same items (a listing with other names replaced it).
@@ -83,6 +88,7 @@ impl ListCore {
             folder: PathBuf::new(),
             mode,
             listing: Arc::default(),
+            names: NameIndex::default(),
             content_version: 0,
             index_epoch: 0,
             view: Vec::new(),
@@ -117,5 +123,109 @@ impl ListCore {
     /// enter and leave.
     pub fn replace_mode(&mut self, mode: ViewMode) -> ViewMode {
         std::mem::replace(&mut self.mode, mode)
+    }
+
+    /// Items inside a ZIP file (and virtual folders) cannot be changed.
+    pub(super) fn is_read_only(&self) -> bool {
+        crate::archive::in_archive(&self.folder) || filemar_core::virtual_folder::is_virtual(&self.folder)
+    }
+
+    /// The folder is on a server: writable, but its items are not on this computer (no tags, media facts, folder
+    /// sizes, links or thumbnails; opened through a temporary copy).
+    pub(super) fn is_remote(&self) -> bool {
+        filemar_core::remote::is_remote(&self.folder)
+    }
+
+    /// The items are files on this computer that can be read and changed in place.
+    pub(super) fn has_local_items(&self) -> bool {
+        !self.is_read_only() && !self.is_remote()
+    }
+
+    /// The list shows the trash.
+    pub(super) fn in_trash(&self) -> bool {
+        virtual_folder::is_trash(&self.folder)
+    }
+
+    /// The list shows the items carrying a tag.
+    pub(super) fn in_tag_view(&self) -> bool {
+        virtual_folder::tag_name(&self.folder).is_some()
+    }
+
+    /// The list shows the result of a comparison.
+    pub(super) fn in_compare_view(&self) -> bool {
+        virtual_folder::compare_job(&self.folder).is_some()
+    }
+
+    /// The list shows a saved search's view.
+    pub(super) fn in_saved_search(&self) -> bool {
+        virtual_folder::search_name(&self.folder).is_some()
+    }
+
+    /// The items can be renamed, deleted and cut: a writable folder, or a saved search's results (real files).
+    pub(super) fn items_editable(&self) -> bool {
+        !self.is_read_only() || self.in_saved_search()
+    }
+
+    /// The selected items can be deleted, cut and moved: they lie in a writable folder, or in a compare view (whose
+    /// items are files with real paths).
+    pub(super) fn items_removable(&self) -> bool {
+        self.items_editable() || self.in_compare_view()
+    }
+
+    /// Whether items are selected: the list's own, or (the library) below the shown folder.
+    pub(super) fn has_selection(&self) -> bool {
+        self.sel.count() > 0 || !self.deep.is_empty()
+    }
+
+    /// Sends a result to the list from a worker thread.
+    pub(super) fn sender(&self) -> impl Fn(Async) + Send + 'static {
+        let (tx, wake) = (self.async_tx.clone(), self.wake.clone());
+        move |result| {
+            if tx.send(result).is_ok() {
+                wake();
+            }
+        }
+    }
+
+    /// Tells the window (through the list) about saved changes of opened server files.
+    pub(super) fn remote_edit_notify(&self) -> crate::remote_files::Notify {
+        let (tx, wake) = (std::sync::Mutex::new(self.async_tx.clone()), self.wake.clone());
+        Arc::new(move |local, remote| {
+            let sent = tx.lock().unwrap_or_else(|e| e.into_inner()).send(Async::RemoteEdited(local, remote)).is_ok();
+            if sent {
+                wake();
+            }
+            sent
+        })
+    }
+
+    /// Opens `files` with their default applications on a worker (items of a ZIP file are extracted first);
+    /// errors show in the status bar.
+    pub(super) fn open_files(&self, files: Vec<PathBuf>) {
+        let (platform, send) = (self.platform, self.sender());
+        // Files on a server open as local copies; saving one offers to upload it again.
+        let notify = self.is_remote().then(|| self.remote_edit_notify());
+        let _ = std::thread::Builder::new().name("open".into()).spawn(move || {
+            let copies = match &notify {
+                Some(notify) => files.iter().map(|f| crate::remote_files::open_path(f, Some(notify))).collect(),
+                None => crate::archive::materialize(&files),
+            };
+            let files = match copies {
+                Ok(files) => files,
+                Err(e) => return send(Async::Error(filemar_core::tf!("common.cannot_extract_archive", e))),
+            };
+            let single = files.len() == 1;
+            for path in files {
+                // A shortcut to a folder opens the folder here, not in the system's file manager.
+                if let Some(target) = platform.shortcut_target(&path).filter(|t| t.is_dir()) {
+                    send(Async::OpenFolder(target, !single));
+                    continue;
+                }
+                if let Err(e) = platform.open(&path, ParentWindow::default()) {
+                    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                    send(Async::Error(filemar_core::tf!("common.cannot_open", name, e)));
+                }
+            }
+        });
     }
 }

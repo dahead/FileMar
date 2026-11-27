@@ -37,7 +37,7 @@ impl FileList {
             if table.files[f as usize].folder != 0 {
                 continue;
             }
-            let item = self.names.lookup(&self.core.listing, table.os_name(f));
+            let item = self.core.names.lookup(&self.core.listing, table.os_name(f));
             // A hidden item the list does not show is picked instead.
             if let Some(i) = item.filter(|&i| self.core.show_hidden || !self.core.listing.item(i).is_hidden()) {
                 cal.items[k] = i as u32;

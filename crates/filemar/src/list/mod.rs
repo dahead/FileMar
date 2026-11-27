@@ -31,6 +31,7 @@ mod keys;
 mod layout;
 mod library;
 mod links;
+mod list_info;
 mod loader;
 mod look;
 pub use look::FolderViewState;
@@ -65,6 +66,7 @@ mod timeline;
 mod trash;
 mod unreachable;
 mod view;
+mod view_cx;
 mod view_states;
 
 // The list's API for the window code (status bar, drag & drop, clipboard, search box).
@@ -80,7 +82,6 @@ pub use search::Scope;
 pub use show::StatusText;
 
 use crate::shared::Shared;
-use filemar_core::listing::changes::NameIndex;
 use filemar_core::listing::sort::{FolderPlacement, SortOrder};
 use filemar_core::settings::ViewMode;
 use filemar_platform::{DiskSpace, Location, Platform};
@@ -152,8 +153,6 @@ pub struct FileList {
     /// Totals of the selection and the compare marks, counted once per change.
     summaries: summary::Summaries,
     disk: Option<DiskSpace>,
-    /// Name → item index for applying watcher changes; reset whenever the listing is replaced.
-    names: NameIndex,
     /// Items deleted since the listing was read (they stay in the arena until the next full read).
     removed: usize,
     /// Recently shown folders of this list, newest last (back/forward and up show them at once).
@@ -261,7 +260,6 @@ impl FileList {
             tags: tags::ItemTags::default(),
             summaries: Default::default(),
             disk: None,
-            names: NameIndex::default(),
             removed: 0,
             cache: VecDeque::new(),
             unloaded: None,
@@ -293,11 +291,7 @@ impl FileList {
 
     /// The name shown for `item`: a drive's label in This PC, else its name.
     pub fn display_name(&self, item: usize) -> &str {
-        let name = self.core.listing.name(item);
-        if self.labels.is_empty() || !filemar_core::virtual_folder::is_this_pc(&self.core.folder) {
-            return name;
-        }
-        self.labels.iter().find(|(n, _)| n == name).map_or(name, |(_, label)| label)
+        self.info().display_name(&self.core, item)
     }
 
     pub fn mode(&self) -> ViewMode {
@@ -306,7 +300,7 @@ impl FileList {
 
     /// The items are being read, or will be when the list is shown (dropped for the memory budget).
     pub fn is_loading(&self) -> bool {
-        self.loader.is_some() || self.unloaded.is_some() || (self.in_saved_search() && self.is_search_running())
+        self.info().is_loading(&self.core)
     }
 
     /// Follows settings changed elsewhere (menu, other windows): hidden items, folder placement, the folder's look,

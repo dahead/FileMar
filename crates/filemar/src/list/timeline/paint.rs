@@ -65,7 +65,7 @@ impl FileList {
         let this = cx.entity().downgrade();
         Icons::ensure(cx);
         cx.update_global::<Icons, _>(|icons, cx| {
-            self.icon_generation(icons);
+            self.core.icon_generation(icons);
             icons.drop_evicted(window, cx);
             let mut ic = IconCtx { icons, scale, thumbnails, palette: self.core.palette };
             let mut pt = Painter::new(window, cx);

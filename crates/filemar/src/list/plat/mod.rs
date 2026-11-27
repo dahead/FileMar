@@ -198,7 +198,7 @@ impl FileList {
     fn plat_sync(&mut self, cx: &gpui::App) {
         let cleanup = crate::shared::Shared::get(cx).settings.plat.cleanup;
         // A reload (same folder, other items) moves the item indices: what was held for one is let go.
-        let stamp = self.index_stamp();
+        let stamp = self.core.index_stamp();
         if self.views.plat.items_for != Some(stamp) {
             self.views.plat.items_for = Some(stamp);
             (self.views.plat.auto, self.views.plat.pending_use, self.views.plat.fanned, self.views.plat.rang) =

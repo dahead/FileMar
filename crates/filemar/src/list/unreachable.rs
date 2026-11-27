@@ -15,6 +15,12 @@ pub(super) struct Unreachable {
     items: Vec<u32>,
 }
 
+impl Unreachable {
+    pub(super) fn contains(&self, item: u32) -> bool {
+        !self.items.is_empty() && self.items.contains(&item)
+    }
+}
+
 impl FileList {
     /// Follows the network monitor's last check (only in This PC; work only when the check or the items changed).
     pub(super) fn sync_unreachable(&mut self, cx: &Context<Self>) {
@@ -42,7 +48,7 @@ impl FileList {
     }
 
     pub(super) fn is_unreachable(&self, item: u32) -> bool {
-        !self.unreachable.items.is_empty() && self.unreachable.items.contains(&item)
+        self.unreachable.contains(item)
     }
 }
 

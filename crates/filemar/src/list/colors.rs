@@ -20,6 +20,13 @@ pub(super) struct FolderColorMap {
     places_version: u64,
 }
 
+impl FolderColorMap {
+    /// The color of `item`: its own, else the one the shown folder passes on.
+    pub(super) fn color_of(&self, item: u32) -> Option<Rgb> {
+        self.items.get(&item).copied().or(self.inherited)
+    }
+}
+
 impl FileList {
     /// Whether a folder color or a place changed since the colors were taken.
     pub(super) fn colors_outdated(&self, cx: &Context<Self>) -> bool {
@@ -75,7 +82,7 @@ impl FileList {
     }
 
     pub(super) fn folder_color(&self, item: u32) -> Option<Rgb> {
-        self.colors.items.get(&item).copied().or(self.colors.inherited)
+        self.info().folder_color(item)
     }
 
     /// Whether the folder lies in a cloud folder with sync attributes (Cloud Files API): the status column is shown

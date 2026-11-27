@@ -19,7 +19,7 @@ impl FileList {
     /// Looks up the thumbnails of the paintings in `draws` that have none yet; returns whether some wait to be
     /// shrunk in a later frame.
     pub(super) fn plat_thumbnails(&mut self, draws: &[ObjDraw], cx: &mut Context<Self>) -> bool {
-        let stamp = self.index_stamp();
+        let stamp = self.core.index_stamp();
         if self.views.plat.thumbs_for != Some(stamp) {
             self.views.plat.thumbs.clear();
             self.views.plat.thumbs_for = Some(stamp);
@@ -32,7 +32,7 @@ impl FileList {
         let this = cx.entity().downgrade();
         let mut more = false;
         cx.update_global::<Icons, _>(|icons, _| {
-            self.icon_generation(icons);
+            self.core.icon_generation(icons);
             let mut budget = tp::THUMBS_PER_FRAME;
             for d in draws.iter().filter(|d| d.pic == Pic::File(IMAGE)) {
                 if self.views.plat.thumbs.contains_key(&d.item) {

@@ -1,0 +1,236 @@
+//! What a view works with during a call: the core to read and change, the rest of the list to read through named
+//! methods ([`ListInfo`]), and requests for what only the whole list can do (navigate, open, switch the view), run
+//! right after the view returns. [`FileList::with_views`] makes every such call.
+// The views move onto `ViewCx` one by one; until the last one has, parts of this are unused.
+#![allow(dead_code)]
+
+use super::FileList;
+use super::content::BuiltStamp;
+use super::core::ListCore;
+use super::geom::Rect;
+use super::list_info::{ListInfo, list_info};
+use super::text::Painter;
+use super::view_states::ViewStates;
+use filemar_core::compare::CompareMark;
+use filemar_core::compare_files::CompareResult;
+use filemar_core::folder_colors::Rgb;
+use filemar_core::listing::FileItem;
+use filemar_core::settings::ViewMode;
+use filemar_core::tags::TagMask;
+use filemar_core::timeline::TimeUnit;
+use filemar_platform::{DiskSpace, TrashEntry};
+use gpui::{Context, Rgba};
+use std::ops::Deref;
+use std::path::{Path, PathBuf};
+
+/// What a view asks the whole list to do; runs after the view's call returned, in the order asked.
+pub(super) enum ListRequest {
+    /// Show `path`; then select the items named `reselect` once it is read.
+    Navigate {
+        path: PathBuf,
+        reselect: Option<Vec<String>>,
+    },
+    GoUp,
+    OpenSelected,
+    SetMode(ViewMode),
+    /// Save the timeline's unit with the folder's look.
+    SetTimelineUnit(TimeUnit),
+    /// Build the shown items again (sorting, hiding, filtering).
+    RebuildView,
+    /// Type-ahead starts over with the next key.
+    EndTypeAhead,
+}
+
+/// A view's context: `C` is `&mut ListCore` in a call that may change the list ([`ViewMut`]), `&ListCore` in one
+/// that only reads it ([`ViewRead`]).
+pub(super) struct ViewCx<'a, C> {
+    pub core: C,
+    info: ListInfo<'a>,
+    requests: Vec<ListRequest>,
+}
+
+pub(super) type ViewMut<'a> = ViewCx<'a, &'a mut ListCore>;
+pub(super) type ViewRead<'a> = ViewCx<'a, &'a ListCore>;
+
+impl<'a> ViewMut<'a> {
+    /// Asks the list to do `request` after the view's call.
+    pub fn request(&mut self, request: ListRequest) {
+        self.requests.push(request);
+    }
+
+    /// The same context for reading only.
+    pub fn read(&self) -> ViewRead<'_> {
+        ViewCx { core: &*self.core, info: self.info, requests: Vec::new() }
+    }
+}
+
+impl<C: Deref<Target = ListCore>> ViewCx<'_, C> {
+    /// The name shown for `item`: a drive's label in This PC, else its name.
+    pub fn display_name(&self, item: usize) -> &str {
+        self.info.display_name(&self.core, item)
+    }
+
+    /// Full path of item `i`: search hits lie in subfolders.
+    pub fn item_path(&self, i: usize) -> PathBuf {
+        self.info.item_path(&self.core, i)
+    }
+
+    /// The trash entry of item `i` (only while the trash is shown).
+    pub fn trash_entry(&self, i: usize) -> Option<&TrashEntry> {
+        self.info.trash_entry(&self.core, i)
+    }
+
+    /// The real path of item `i` of a tag view or a compare view.
+    pub fn tagged_path(&self, i: usize) -> Option<&Path> {
+        self.info.tagged_path(&self.core, i)
+    }
+
+    /// Opacity of an item: hidden, cut, unreachable and (while comparing) unchanged items are faded.
+    pub fn fade(&self, item: u32, it: &FileItem) -> f32 {
+        self.info.fade(&self.core, item, it)
+    }
+
+    pub fn is_cut(&self, item: u32) -> bool {
+        self.info.is_cut(item)
+    }
+
+    /// The compare marks, while their item indices still mean the shown items.
+    pub fn compare_marks(&self) -> Option<&[CompareMark]> {
+        self.info.compare_marks(&self.core)
+    }
+
+    pub fn folder_color(&self, item: u32) -> Option<Rgb> {
+        self.info.folder_color(item)
+    }
+
+    /// The tags of `item` as bits by tag list position.
+    pub fn tag_mask(&self, item: u32) -> TagMask {
+        self.info.tag_mask(item)
+    }
+
+    /// Colors of the tag list positions.
+    pub fn tag_colors(&self) -> &[Rgba] {
+        self.info.tag_colors()
+    }
+
+    /// The shown comparison's result as it stands now.
+    pub fn compare_result(&self) -> Option<&CompareResult> {
+        self.info.compare_result(&self.core)
+    }
+
+    /// Per item: its duplicate group's index + 1, 0 for unique files.
+    pub fn duplicate_marks(&self) -> Vec<u64> {
+        self.info.duplicate_marks(&self.core)
+    }
+
+    /// Number of folders whose size is known.
+    pub fn sized_count(&self) -> usize {
+        self.info.sized_count()
+    }
+
+    /// The search box filters the shown items (its text in the folder scope, or a quick filter).
+    pub fn is_filtered(&self) -> bool {
+        self.info.is_filtered()
+    }
+
+    /// The search box's text while it filters the folder (it may be blank).
+    pub fn filter_text(&self) -> Option<&str> {
+        self.info.filter_text()
+    }
+
+    /// A quick filter chip is on.
+    pub fn has_quick_filter(&self) -> bool {
+        self.info.has_quick_filter()
+    }
+
+    /// Search results are shown instead of the folder's items.
+    pub fn in_search(&self) -> bool {
+        self.info.in_search()
+    }
+
+    pub fn is_search_running(&self) -> bool {
+        self.info.is_search_running()
+    }
+
+    /// The items are being read, or will be when the list is shown; a running saved search counts too.
+    pub fn is_loading(&self) -> bool {
+        self.info.is_loading(&self.core)
+    }
+
+    /// What a view built once from the items stands for (the index stamp and a running search's growth).
+    pub fn built_stamp(&self) -> BuiltStamp {
+        self.info.built_stamp(&self.core)
+    }
+
+    /// The folder could not be read.
+    pub fn has_error(&self) -> bool {
+        self.info.has_error()
+    }
+
+    /// The status bar's message, if it is an error.
+    pub fn error_message(&self) -> Option<&str> {
+        self.info.error_message()
+    }
+
+    /// Space on the shown folder's drive, if known.
+    pub fn disk(&self) -> Option<DiskSpace> {
+        self.info.disk()
+    }
+
+    /// What type-ahead collected while it is being typed.
+    pub fn type_ahead(&self) -> Option<&str> {
+        self.info.type_ahead()
+    }
+
+    /// The timeline's unit saved with the folder's look (`None`: automatic).
+    pub fn timeline_unit(&self) -> Option<TimeUnit> {
+        self.info.timeline_unit()
+    }
+
+    /// Paints why the list shows nothing (empty folder, no search results, an error) at the top of `clip`.
+    pub fn empty_message(&self, painter: &mut Painter, clip: Rect) {
+        self.info.empty_message(&self.core, painter, clip);
+    }
+}
+
+impl FileList {
+    /// Makes a call into the views: `f` gets the view states, the view context and `cx`; the requests it made run
+    /// afterwards. Every call of view code goes through here, and nothing else runs requests.
+    pub(super) fn with_views<R>(
+        &mut self,
+        cx: &mut Context<Self>,
+        f: impl FnOnce(&mut ViewStates, &mut ViewMut<'_>, &mut Context<Self>) -> R,
+    ) -> R {
+        let info = list_info!(self);
+        let mut vcx = ViewCx { core: &mut self.core, info, requests: Vec::new() };
+        let result = f(&mut self.views, &mut vcx, cx);
+        let requests = vcx.requests;
+        self.run_requests(requests, cx);
+        result
+    }
+
+    /// The same for a call that only reads the list (tooltips, anchors, hit tests).
+    pub(super) fn read_views<R>(&self, f: impl FnOnce(&ViewStates, &ViewRead<'_>) -> R) -> R {
+        let vcx = ViewCx { core: &self.core, info: self.info(), requests: Vec::new() };
+        f(&self.views, &vcx)
+    }
+
+    fn run_requests(&mut self, requests: Vec<ListRequest>, cx: &mut Context<Self>) {
+        for request in requests {
+            match request {
+                ListRequest::Navigate { path, reselect } => {
+                    self.navigate(path, cx);
+                    if reselect.is_some() {
+                        self.reselect = reselect;
+                    }
+                }
+                ListRequest::GoUp => self.go_up(cx),
+                ListRequest::OpenSelected => self.open_selected(cx),
+                ListRequest::SetMode(mode) => self.set_mode(mode, cx),
+                ListRequest::SetTimelineUnit(unit) => self.edit_look(cx, |l| l.timeline_unit = Some(unit)),
+                ListRequest::RebuildView => self.rebuild_view(),
+                ListRequest::EndTypeAhead => self.type_ahead.reset(),
+            }
+        }
+    }
+}

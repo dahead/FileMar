@@ -68,10 +68,17 @@ pub(super) fn preset() -> Look {
     }
 }
 
+impl Compared {
+    /// The shown comparison's result as it stands now.
+    pub(super) fn shown_result(&self) -> Option<&CompareResult> {
+        self.shown.as_ref().map(|s| &s.result)
+    }
+}
+
 impl FileList {
     /// The list shows the result of a comparison.
     pub fn in_compare_view(&self) -> bool {
-        filemar_core::virtual_folder::compare_job(&self.core.folder).is_some()
+        self.core.in_compare_view()
     }
 
     /// "Compare files" can run: the items lie on this computer (also in a tag view or a compare result, whose
@@ -96,10 +103,7 @@ impl FileList {
 
     /// The shown comparison's result as it stands now.
     pub fn compare_result(&self) -> Option<&CompareResult> {
-        if !self.in_compare_view() {
-            return None;
-        }
-        self.compared.shown.as_ref().map(|s| &s.result)
+        self.info().compare_result(&self.core)
     }
 
     /// The loader read the result (the job's result stays alive while the view shows it); checksums computed for
@@ -121,14 +125,7 @@ impl FileList {
 
     /// Per item: its duplicate group's index + 1, 0 for unique files (for "Group by").
     pub(super) fn duplicate_marks(&self) -> Vec<u64> {
-        let Some(r) = self.compare_result() else { return Vec::new() };
-        let mut marks = vec![0u64; r.files.len()];
-        for (g, group) in r.groups.iter().enumerate() {
-            for &i in &group.files {
-                marks[i as usize] = g as u64 + 1;
-            }
-        }
-        marks
+        self.info().duplicate_marks(&self.core)
     }
 
     /// The header of duplicate group `g`.

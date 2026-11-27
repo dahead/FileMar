@@ -52,6 +52,14 @@ impl CompareShow {
     }
 }
 
+impl Marks {
+    /// The marks, if they were made for the items of `stamp` (same indices).
+    pub(super) fn valid(&self, stamp: ListingStamp) -> Option<&[CompareMark]> {
+        let (made, marks) = self.marks.as_ref()?;
+        made.same_indices(stamp).then_some(marks.as_slice())
+    }
+}
+
 impl FileList {
     /// Sets (or with `None` removes, which also shows every item again) the compare marks, computed from the
     /// listing `stamp` describes.
@@ -146,8 +154,7 @@ impl FileList {
     /// The marks, while their item indices still mean the shown items (a change in place keeps them until new
     /// marks arrive, so nothing flickers; another folder or a re-read with other names drops them).
     pub(super) fn marks(&self) -> Option<&[CompareMark]> {
-        let (stamp, marks) = self.compare.marks.as_ref()?;
-        stamp.same_indices(self.listing_stamp()).then_some(marks.as_slice())
+        self.info().compare_marks(&self.core)
     }
 
     pub fn is_comparing(&self) -> bool {

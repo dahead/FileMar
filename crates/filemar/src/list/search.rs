@@ -81,7 +81,7 @@ impl FileList {
     }
 
     pub fn is_search_running(&self) -> bool {
-        self.search.as_ref().is_some_and(Results::is_running)
+        self.info().is_search_running()
     }
 
     /// The folder the running search is in, for the text beside the hit count: below the searched folder relative
@@ -251,28 +251,7 @@ impl FileList {
 
     /// Full path of item `i`: search hits lie in subfolders.
     pub(super) fn item_path(&self, i: usize) -> PathBuf {
-        if let Some(entry) = self.trash_entry(i) {
-            return entry.real.clone();
-        }
-        if let Some(path) = self.tagged_path(i) {
-            return path.to_path_buf();
-        }
-        match &self.search {
-            Some(r) => {
-                // One allocation: folder, relative folder and name pushed into a path of the right size.
-                let dir = &r.dirs[r.item_dir[i] as usize];
-                let name = self.core.listing.os_name(i);
-                let size = r.root.as_os_str().len() + dir.len() + name.len() + 2;
-                let mut path = PathBuf::with_capacity(size);
-                path.push(&r.root);
-                if !dir.is_empty() {
-                    path.push(dir);
-                }
-                path.push(name);
-                path
-            }
-            None => self.core.listing.path(&self.core.folder, i),
-        }
+        self.info().item_path(&self.core, i)
     }
 
     /// Folder of item `i`.

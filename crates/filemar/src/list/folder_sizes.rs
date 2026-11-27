@@ -21,6 +21,13 @@ pub(super) struct SizedDirs {
     job: Option<Control>,
 }
 
+impl SizedDirs {
+    /// Number of folders whose size is known.
+    pub(super) fn count(&self) -> usize {
+        self.items.len()
+    }
+}
+
 impl FileList {
     /// Whether the view shows a folder (Calculate folder sizes has something to do).
     pub fn shows_folders(&self) -> bool {
@@ -68,7 +75,7 @@ impl FileList {
         let item = if size.stamp.same_indices(self.listing_stamp()) {
             Some(size.item as usize).filter(|&i| i < self.core.listing.len())
         } else {
-            self.names.lookup(&self.core.listing, &size.name)
+            self.core.names.lookup(&self.core.listing, &size.name)
         };
         let Some(item) = item.filter(|&i| self.core.listing.item(i).is_dir()) else { return };
         let item = item as u32;
@@ -92,7 +99,7 @@ impl FileList {
 
     /// How many folder sizes are known (a change widens the Size column's auto width).
     pub(super) fn sized_count(&self) -> usize {
-        self.sized.items.len()
+        self.info().sized_count()
     }
 
     /// The size of folder `item` is known (shown in the Size column).

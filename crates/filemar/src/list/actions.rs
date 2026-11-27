@@ -5,7 +5,6 @@ use super::{FileList, ListEvent};
 use filemar_core::naming::unique_name;
 use filemar_core::rename::RenameSource;
 use filemar_core::tr_mark;
-use filemar_platform::ParentWindow;
 use gpui::Context;
 use std::collections::HashSet;
 use std::path::PathBuf;
@@ -16,7 +15,7 @@ pub(super) const MAX_OPEN_AT_ONCE: usize = 16;
 impl FileList {
     /// Whether items are selected: the list's own, or (the library) below the shown folder.
     pub fn has_selection(&self) -> bool {
-        self.core.sel.count() > 0 || !self.core.deep.is_empty()
+        self.core.has_selection()
     }
 
     pub fn selected_count(&self) -> usize {
@@ -36,18 +35,18 @@ impl FileList {
 
     /// Items inside a ZIP file (and virtual folders) cannot be changed.
     pub fn is_read_only(&self) -> bool {
-        crate::archive::in_archive(&self.core.folder) || filemar_core::virtual_folder::is_virtual(&self.core.folder)
+        self.core.is_read_only()
     }
 
     /// The folder is on a server: writable, but its items are not on this computer (no tags, media facts, folder
     /// sizes, links or thumbnails; opened through a temporary copy).
     pub fn is_remote(&self) -> bool {
-        filemar_core::remote::is_remote(&self.core.folder)
+        self.core.is_remote()
     }
 
     /// The items are files on this computer that can be read and changed in place.
     pub fn has_local_items(&self) -> bool {
-        !self.is_read_only() && !self.is_remote()
+        self.core.has_local_items()
     }
 
     /// Number of selected folders (folder colors apply to folders only).
@@ -122,31 +121,7 @@ impl FileList {
     /// Opens `files` with their default applications on a worker (items of a ZIP file are extracted first);
     /// errors show in the status bar.
     pub fn open_files(&self, files: Vec<PathBuf>) {
-        let (platform, send) = (self.core.platform, self.sender());
-        // Files on a server open as local copies; saving one offers to upload it again.
-        let notify = self.is_remote().then(|| self.remote_edit_notify());
-        let _ = std::thread::Builder::new().name("open".into()).spawn(move || {
-            let copies = match &notify {
-                Some(notify) => files.iter().map(|f| crate::remote_files::open_path(f, Some(notify))).collect(),
-                None => crate::archive::materialize(&files),
-            };
-            let files = match copies {
-                Ok(files) => files,
-                Err(e) => return send(Async::Error(filemar_core::tf!("common.cannot_extract_archive", e))),
-            };
-            let single = files.len() == 1;
-            for path in files {
-                // A shortcut to a folder opens the folder here, not in the system's file manager.
-                if let Some(target) = platform.shortcut_target(&path).filter(|t| t.is_dir()) {
-                    send(Async::OpenFolder(target, !single));
-                    continue;
-                }
-                if let Err(e) = platform.open(&path, ParentWindow::default()) {
-                    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                    send(Async::Error(filemar_core::tf!("common.cannot_open", name, e)));
-                }
-            }
-        });
+        self.core.open_files(files);
     }
 
     /// Where a context menu opened with the keyboard appears (window coordinates): below the start of the cursor

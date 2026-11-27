@@ -65,26 +65,14 @@ pub(super) enum Async {
 }
 
 impl FileList {
-    /// Sends `result` to the list from a worker thread.
     /// Tells the window (through the list) about saved changes of opened server files.
     pub fn remote_edit_notify(&self) -> crate::remote_files::Notify {
-        let (tx, wake) = (std::sync::Mutex::new(self.core.async_tx.clone()), self.core.wake.clone());
-        std::sync::Arc::new(move |local, remote| {
-            let sent = tx.lock().unwrap_or_else(|e| e.into_inner()).send(Async::RemoteEdited(local, remote)).is_ok();
-            if sent {
-                wake();
-            }
-            sent
-        })
+        self.core.remote_edit_notify()
     }
 
+    /// Sends a result to the list from a worker thread.
     pub(super) fn sender(&self) -> impl Fn(Async) + Send + 'static {
-        let (tx, wake) = (self.core.async_tx.clone(), self.core.wake.clone());
-        move |result| {
-            if tx.send(result).is_ok() {
-                wake();
-            }
-        }
+        self.core.sender()
     }
 
     /// Takes everything the workers delivered.

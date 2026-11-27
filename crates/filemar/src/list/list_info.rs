@@ -1,0 +1,340 @@
+//! What the views may read of the list beyond [`ListCore`]: where items lie, their names and marks, the search box's
+//! filter, messages. [`ListInfo`] borrows these parts of [`FileList`] for one view call; its fields are private, so a
+//! view reads them only through the named methods, never as whole structs.
+// The views move onto `ViewCx` one by one; until the last one has, parts of this are unused.
+#![allow(dead_code)]
+
+use super::content::BuiltStamp;
+use super::core::ListCore;
+use super::text::{Align, Painter, Size};
+use super::{
+    FileList, Scope, colors, compare, compare_view, drag, folder_sizes, keys, look, search, tags, unreachable,
+};
+use super::{FindState, geom::Rect, geom::v2};
+use crate::theme::metrics as m;
+use filemar_core::compare::CompareMark;
+use filemar_core::compare_files::CompareResult;
+use filemar_core::folder_colors::Rgb;
+use filemar_core::i18n::t;
+use filemar_core::listing::FileItem;
+use filemar_core::saved_search::SavedSearch;
+use filemar_core::tags::TagMask;
+use filemar_core::timeline::TimeUnit;
+use filemar_platform::{DiskSpace, TrashEntry};
+use gpui::Rgba;
+use std::path::{Path, PathBuf};
+
+#[derive(Clone, Copy)]
+pub(super) struct ListInfo<'a> {
+    labels: &'a [(String, String)],
+    trash: &'a [TrashEntry],
+    tagged: &'a [PathBuf],
+    search: Option<&'a search::Results>,
+    cut: &'a drag::CutItems,
+    unreachable: &'a unreachable::Unreachable,
+    compare: &'a compare::Marks,
+    colors: &'a colors::FolderColorMap,
+    tags: &'a tags::ItemTags,
+    compared: &'a compare_view::Compared,
+    sized: &'a folder_sizes::SizedDirs,
+    find: &'a FindState,
+    error: Option<&'a str>,
+    message: &'a Option<(String, bool)>,
+    disk: Option<DiskSpace>,
+    type_ahead: &'a keys::TypeAhead,
+    look: &'a look::LookState,
+    /// A load runs, or the listing was dropped for the memory budget.
+    reading: bool,
+}
+
+impl FileList {
+    /// The parts of the list a view may read, beside the core.
+    #[inline]
+    pub(super) fn info(&self) -> ListInfo<'_> {
+        ListInfo::of(self)
+    }
+}
+
+/// Builds a [`ListInfo`] from the fields of a `FileList` expression; a macro, so the borrows stay per field and the
+/// core and the view states can be borrowed mutably beside it.
+macro_rules! list_info {
+    ($list:expr) => {
+        $crate::list::list_info::ListInfo::new(
+            &$list.labels,
+            &$list.trash,
+            &$list.tagged,
+            $list.search.as_ref(),
+            &$list.cut,
+            &$list.unreachable,
+            &$list.compare,
+            &$list.colors,
+            &$list.tags,
+            &$list.compared,
+            &$list.sized,
+            &$list.find,
+            $list.error.as_deref(),
+            &$list.message,
+            $list.disk,
+            &$list.type_ahead,
+            &$list.look,
+            $list.loader.is_some() || $list.unloaded.is_some(),
+        )
+    };
+}
+pub(super) use list_info;
+
+impl<'a> ListInfo<'a> {
+    #[allow(clippy::too_many_arguments)]
+    #[inline]
+    pub(super) fn new(
+        labels: &'a [(String, String)],
+        trash: &'a [TrashEntry],
+        tagged: &'a [PathBuf],
+        search: Option<&'a search::Results>,
+        cut: &'a drag::CutItems,
+        unreachable: &'a unreachable::Unreachable,
+        compare: &'a compare::Marks,
+        colors: &'a colors::FolderColorMap,
+        tags: &'a tags::ItemTags,
+        compared: &'a compare_view::Compared,
+        sized: &'a folder_sizes::SizedDirs,
+        find: &'a FindState,
+        error: Option<&'a str>,
+        message: &'a Option<(String, bool)>,
+        disk: Option<DiskSpace>,
+        type_ahead: &'a keys::TypeAhead,
+        look: &'a look::LookState,
+        reading: bool,
+    ) -> Self {
+        ListInfo {
+            labels,
+            trash,
+            tagged,
+            search,
+            cut,
+            unreachable,
+            compare,
+            colors,
+            tags,
+            compared,
+            sized,
+            find,
+            error,
+            message,
+            disk,
+            type_ahead,
+            look,
+            reading,
+        }
+    }
+
+    #[inline]
+    fn of(list: &'a FileList) -> Self {
+        list_info!(list)
+    }
+
+    /// The name shown for `item`: a drive's label in This PC, else its name.
+    pub fn display_name<'b>(&self, core: &'b ListCore, item: usize) -> &'b str
+    where
+        'a: 'b,
+    {
+        let name = core.listing.name(item);
+        if self.labels.is_empty() || !filemar_core::virtual_folder::is_this_pc(&core.folder) {
+            return name;
+        }
+        self.labels.iter().find(|(n, _)| n == name).map_or(name, |(_, label)| label)
+    }
+
+    /// The trash entry of item `i` (only while the trash is shown).
+    pub fn trash_entry(&self, core: &ListCore, i: usize) -> Option<&'a TrashEntry> {
+        if self.trash.is_empty() || !core.in_trash() { None } else { self.trash.get(i) }
+    }
+
+    /// The real path of item `i` of a tag view or a compare view.
+    pub fn tagged_path(&self, core: &ListCore, i: usize) -> Option<&'a Path> {
+        let many_folders = core.in_tag_view() || core.in_compare_view();
+        if self.tagged.is_empty() || !many_folders { None } else { self.tagged.get(i).map(PathBuf::as_path) }
+    }
+
+    /// Full path of item `i`: search hits lie in subfolders.
+    pub fn item_path(&self, core: &ListCore, i: usize) -> PathBuf {
+        if let Some(entry) = self.trash_entry(core, i) {
+            return entry.real.clone();
+        }
+        if let Some(path) = self.tagged_path(core, i) {
+            return path.to_path_buf();
+        }
+        match self.search {
+            Some(r) => {
+                // One allocation: folder, relative folder and name pushed into a path of the right size.
+                let dir = &r.dirs[r.item_dir[i] as usize];
+                let name = core.listing.os_name(i);
+                let size = r.root.as_os_str().len() + dir.len() + name.len() + 2;
+                let mut path = PathBuf::with_capacity(size);
+                path.push(&r.root);
+                if !dir.is_empty() {
+                    path.push(dir);
+                }
+                path.push(name);
+                path
+            }
+            None => core.listing.path(&core.folder, i),
+        }
+    }
+
+    /// The compare marks, while their item indices still mean the shown items (a change in place keeps them until
+    /// new marks arrive, so nothing flickers; another folder or a re-read with other names drops them).
+    pub fn compare_marks(&self, core: &ListCore) -> Option<&'a [CompareMark]> {
+        self.compare.valid(core.listing_stamp())
+    }
+
+    pub fn is_cut(&self, item: u32) -> bool {
+        !self.cut.items.is_empty() && self.cut.items.contains(&item)
+    }
+
+    /// Opacity of an item: hidden, cut, unreachable (network drives in This PC) and (while comparing) unchanged
+    /// items are faded.
+    pub fn fade(&self, core: &ListCore, item: u32, it: &FileItem) -> f32 {
+        let mark = self.compare_marks(core).and_then(|marks| marks.get(item as usize).copied());
+        let same = mark == Some(CompareMark::Same);
+        if same || it.is_hidden() || self.is_cut(item) || self.unreachable.contains(item) {
+            m::HIDDEN_OPACITY
+        } else {
+            1.0
+        }
+    }
+
+    pub fn folder_color(&self, item: u32) -> Option<Rgb> {
+        self.colors.color_of(item)
+    }
+
+    /// The tags of `item` as bits by tag list position (0: none or not read yet).
+    pub fn tag_mask(&self, item: u32) -> TagMask {
+        self.tags.mask_of(item)
+    }
+
+    /// Colors of the tag list positions.
+    pub fn tag_colors(&self) -> &'a [Rgba] {
+        self.tags.colors()
+    }
+
+    /// The shown comparison's result as it stands now.
+    pub fn compare_result(&self, core: &ListCore) -> Option<&'a CompareResult> {
+        if !core.in_compare_view() {
+            return None;
+        }
+        self.compared.shown_result()
+    }
+
+    /// Per item: its duplicate group's index + 1, 0 for unique files (for "Group by").
+    pub fn duplicate_marks(&self, core: &ListCore) -> Vec<u64> {
+        let Some(r) = self.compare_result(core) else { return Vec::new() };
+        let mut marks = vec![0u64; r.files.len()];
+        for (g, group) in r.groups.iter().enumerate() {
+            for &i in &group.files {
+                marks[i as usize] = g as u64 + 1;
+            }
+        }
+        marks
+    }
+
+    /// Number of folders whose size is known.
+    pub fn sized_count(&self) -> usize {
+        self.sized.count()
+    }
+
+    /// The search box filters the shown items (its text in the folder scope, or a quick filter).
+    pub fn is_filtered(&self) -> bool {
+        (self.find.scope == Scope::Folder && !self.find.text.trim().is_empty()) || !self.find.quick.is_empty()
+    }
+
+    /// The search box's text while it filters the folder (it may be blank).
+    pub fn filter_text(&self) -> Option<&'a str> {
+        (self.find.scope == Scope::Folder).then_some(self.find.text.as_str())
+    }
+
+    /// A quick filter chip is on.
+    pub fn has_quick_filter(&self) -> bool {
+        !self.find.quick.is_empty()
+    }
+
+    /// Search results are shown instead of the folder's items.
+    pub fn in_search(&self) -> bool {
+        self.search.is_some()
+    }
+
+    pub fn is_search_running(&self) -> bool {
+        self.search.is_some_and(search::Results::is_running)
+    }
+
+    /// The saved search whose results the list shows, as it was when they were searched.
+    pub fn shown_saved_search(&self) -> Option<&'a SavedSearch> {
+        self.search?.saved.as_deref()
+    }
+
+    /// The items are being read, or will be when the list is shown (dropped for the memory budget); a running saved
+    /// search counts too.
+    pub fn is_loading(&self, core: &ListCore) -> bool {
+        self.reading || (core.in_saved_search() && self.is_search_running())
+    }
+
+    /// What a view built once from the items (treemap, calendar or metro map of server folders and search hits)
+    /// stands for: the index stamp and, while a search runs, how often its hits doubled, so such a view grows with
+    /// the hits but is built only O(log n) times; `u32::MAX` once the search is done.
+    pub fn built_stamp(&self, core: &ListCore) -> BuiltStamp {
+        let hits = match self.is_search_running() {
+            true => usize::BITS - core.listing.len().leading_zeros(),
+            false => u32::MAX,
+        };
+        BuiltStamp { load: core.load_generation, epoch: core.index_epoch, hits }
+    }
+
+    /// The folder could not be read.
+    pub fn has_error(&self) -> bool {
+        self.error.is_some()
+    }
+
+    /// The status bar's message, if it is an error (the first-person and platformer views show it in their HUD).
+    pub fn error_message(&self) -> Option<&'a str> {
+        match self.message {
+            Some((msg, true)) => Some(msg.as_str()),
+            _ => None,
+        }
+    }
+
+    /// Space on the shown folder's drive, if known.
+    pub fn disk(&self) -> Option<DiskSpace> {
+        self.disk
+    }
+
+    /// What type-ahead collected while it is being typed.
+    pub fn type_ahead(&self) -> Option<&'a str> {
+        self.type_ahead.active()
+    }
+
+    /// The timeline's unit saved with the folder's look (`None`: automatic).
+    pub fn timeline_unit(&self) -> Option<TimeUnit> {
+        self.look.timeline_unit
+    }
+
+    /// Paints why the list shows nothing (empty folder, no search results, an error) at the top of `clip`.
+    pub fn empty_message(&self, core: &ListCore, painter: &mut Painter, clip: Rect) {
+        // A running saved search counts as loading (the tab's spinner) but says "Searching" here.
+        if !core.view.is_empty() || (self.is_loading(core) && !self.is_search_running()) {
+            return;
+        }
+        let text = match self.error {
+            Some(e) => e,
+            None if self.is_search_running() => t("list.searching"),
+            None if self.shown_saved_search().is_some() && !self.is_filtered() => t("saved_search.no_results"),
+            None if self.search.is_some() => t("list.no_results_try_shorter"),
+            None if self.is_filtered() => t("list.no_items_match_filter"),
+            None if core.in_compare_view() => t("compare.no_duplicates_left"),
+            None => t("common.folder_empty"),
+        };
+        let p = core.palette;
+        let color = if self.error.is_some() { super::paint::ERROR } else { p.text_tertiary };
+        let pos = v2(clip.center().x, clip.top() + 48.0 + painter.line_height(Size::Body) / 2.0);
+        painter.text(pos, Align::Center, text, Size::Body, color);
+    }
+}

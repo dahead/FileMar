@@ -6,13 +6,12 @@
 use super::geom::{Rect, V2, v2};
 use super::layout::Layout;
 use super::paint::IconCtx;
-use super::text::{Align, Painter, Size};
+use super::text::Painter;
 use super::view::view_of;
 use super::{FileList, columns, details, grid};
 use crate::icons::Icons;
 use crate::shared::Shared;
 use crate::theme::metrics as m;
-use filemar_core::i18n::t;
 use filemar_core::settings::ViewMode;
 use gpui::{
     BorrowAppContext as _, Bounds, Context, CursorStyle, DispatchPhase, Entity, Hitbox, HitboxBehavior, IntoElement,
@@ -158,7 +157,7 @@ impl FileList {
         let this = cx.entity().downgrade();
         Icons::ensure(cx);
         cx.update_global::<Icons, _>(|icons, cx| {
-            self.icon_generation(icons);
+            self.core.icon_generation(icons);
             icons.drop_evicted(window, cx);
             let mut painter = Painter::new(window, cx);
             let thumbnails = thumbnails_on
@@ -211,23 +210,7 @@ impl FileList {
     }
 
     pub(super) fn empty_message(&self, painter: &mut Painter, clip: Rect) {
-        // A running saved search counts as loading (the tab's spinner) but says "Searching" here.
-        if !self.core.view.is_empty() || (self.is_loading() && !self.is_search_running()) {
-            return;
-        }
-        let text = match &self.error {
-            Some(e) => e.as_str(),
-            None if self.is_search_running() => t("list.searching"),
-            None if self.shown_saved_search().is_some() && !self.is_filtered() => t("saved_search.no_results"),
-            None if self.search.is_some() => t("list.no_results_try_shorter"),
-            None if self.is_filtered() => t("list.no_items_match_filter"),
-            None if self.in_compare_view() => t("compare.no_duplicates_left"),
-            None => t("common.folder_empty"),
-        };
-        let p = self.core.palette;
-        let color = if self.error.is_some() { super::paint::ERROR } else { p.text_tertiary };
-        let pos = v2(clip.center().x, clip.top() + 48.0 + painter.line_height(Size::Body) / 2.0);
-        painter.text(pos, Align::Center, text, Size::Body, color);
+        self.info().empty_message(&self.core, painter, clip);
     }
 }
 

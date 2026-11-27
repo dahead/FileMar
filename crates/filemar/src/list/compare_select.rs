@@ -11,7 +11,7 @@ impl FileList {
     /// The selected items can be deleted, cut and moved: they lie in a writable folder, or in a compare view (whose
     /// items are files with real paths).
     pub fn items_removable(&self) -> bool {
-        self.items_editable() || self.in_compare_view()
+        self.core.items_removable()
     }
 
     /// The shown compare view has a duplicate group.

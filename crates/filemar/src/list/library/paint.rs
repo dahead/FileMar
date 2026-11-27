@@ -59,7 +59,7 @@ impl FileList {
         let this = cx.entity().downgrade();
         Icons::ensure(cx);
         cx.update_global::<Icons, _>(|icons, cx| {
-            self.icon_generation(icons);
+            self.core.icon_generation(icons);
             let mut pt = Painter::new(window, cx);
             pt.clipped(whole, |pt| {
                 self.paint_library_case(pt, &colors);

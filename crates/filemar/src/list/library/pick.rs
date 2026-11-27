@@ -129,7 +129,7 @@ impl FileList {
     /// Lets the list's selection and the books selected below the folder go.
     pub(super) fn library_clear_selection(&mut self) {
         self.core.sel.clear();
-        self.deep_clear();
+        self.core.deep.clear();
     }
 
     /// The keyboard follows the list's cursor where it moved without the view (type-ahead, select all).

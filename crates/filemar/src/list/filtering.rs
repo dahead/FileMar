@@ -211,7 +211,7 @@ impl FileList {
     }
 
     pub(super) fn is_filtered(&self) -> bool {
-        (self.find.scope == Scope::Folder && !self.find.text.trim().is_empty()) || !self.find.quick.is_empty()
+        self.info().is_filtered()
     }
 
     /// The compiled filter for [`FileList::rebuild_view`]; `None` passes everything. The FSN view leaves the

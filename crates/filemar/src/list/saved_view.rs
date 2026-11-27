@@ -16,12 +16,12 @@ use std::path::Path;
 impl FileList {
     /// The list shows a saved search's view.
     pub fn in_saved_search(&self) -> bool {
-        virtual_folder::search_name(&self.core.folder).is_some()
+        self.core.in_saved_search()
     }
 
     /// The saved search whose results the list shows, as it was when they were searched.
     pub fn shown_saved_search(&self) -> Option<&SavedSearch> {
-        self.search.as_ref()?.saved.as_deref()
+        self.info().shown_saved_search()
     }
 
     /// The shown results include hidden items (the saved search asks for them).
@@ -31,7 +31,7 @@ impl FileList {
 
     /// The items can be renamed, deleted and cut: a writable folder, or a saved search's results (real files).
     pub fn items_editable(&self) -> bool {
-        !self.is_read_only() || self.in_saved_search()
+        self.core.items_editable()
     }
 
     /// Searches the saved search the list's path names (again); a saved search that is gone leaves a note.

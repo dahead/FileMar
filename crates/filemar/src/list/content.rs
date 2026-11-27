@@ -2,6 +2,7 @@
 //! `index_epoch` (what an item index means) stay right for the work that reads the listing on a worker.
 
 use super::FileList;
+use super::core::ListCore;
 use filemar_core::listing::Listing;
 use std::sync::Arc;
 
@@ -32,42 +33,39 @@ impl FileList {
         (self.core.listing.clone(), self.listing_stamp())
     }
 
+    /// What a view built once from the items (treemap, calendar or metro map of server folders and search hits)
+    /// stands for ([`super::list_info::ListInfo::built_stamp`]).
+    pub(super) fn built_stamp(&self) -> BuiltStamp {
+        self.info().built_stamp(&self.core)
+    }
+
+    pub fn listing_stamp(&self) -> ListingStamp {
+        self.core.listing_stamp()
+    }
+}
+
+impl ListCore {
     /// What an item index means: (folder load, index epoch). A refresh keeps the load but changes the epoch when
     /// it brings other items, so work that keeps item indices (a flat treemap) must compare both.
     pub(super) fn index_stamp(&self) -> (u64, u64) {
-        (self.core.load_generation, self.core.index_epoch)
-    }
-
-    /// What a view built once from the items (treemap, calendar or metro map of server folders and search hits)
-    /// stands for: [`Self::index_stamp`] and, while a search runs, how often its hits doubled, so such a view grows
-    /// with the hits but is built only O(log n) times; `u32::MAX` once the search is done.
-    pub(super) fn built_stamp(&self) -> BuiltStamp {
-        let hits = match self.is_search_running() {
-            true => usize::BITS - self.core.listing.len().leading_zeros(),
-            false => u32::MAX,
-        };
-        BuiltStamp { load: self.core.load_generation, epoch: self.core.index_epoch, hits }
+        (self.load_generation, self.index_epoch)
     }
 
     /// The icon cache's generation for the requests of the shown items: a new one once other items are shown.
     pub(super) fn icon_generation(&mut self, icons: &mut crate::icons::Icons) -> u64 {
-        if self.core.icon_generation.load != self.core.load_generation {
-            let id = icons.new_folder(self.core.icon_generation.id);
-            self.core.icon_generation = IconGeneration { id, load: self.core.load_generation };
+        if self.icon_generation.load != self.load_generation {
+            let id = icons.new_folder(self.icon_generation.id);
+            self.icon_generation = IconGeneration { id, load: self.load_generation };
         }
-        self.core.icon_generation.id
+        self.icon_generation.id
     }
 
-    pub fn listing_stamp(&self) -> ListingStamp {
-        ListingStamp {
-            load: self.core.load_generation,
-            epoch: self.core.index_epoch,
-            content: self.core.content_version,
-        }
+    pub(super) fn listing_stamp(&self) -> ListingStamp {
+        ListingStamp { load: self.load_generation, epoch: self.index_epoch, content: self.content_version }
     }
 }
 
-/// What a view built once from the items stands for ([`FileList::built_stamp`]): equal stamps mean the same items
+/// What a view built once from the items stands for ([`super::list_info::ListInfo::built_stamp`]): equal stamps mean the same items
 /// with the same indices and, during a search, about as many hits.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct BuiltStamp {

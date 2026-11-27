@@ -172,7 +172,7 @@ impl FileList {
     }
 
     pub(super) fn reset_names(&mut self) {
-        self.names = NameIndex::default();
+        self.core.names = NameIndex::default();
         self.removed = 0;
     }
 
@@ -243,7 +243,8 @@ impl FileList {
         // `listing_mut` would borrow all of `self`: the same, field by field.
         self.core.content_version += 1;
         let listing = std::sync::Arc::make_mut(&mut self.core.listing);
-        let applied = changes::apply(listing, &mut self.order, self.core.sort, self.folders, &mut self.names, changes);
+        let applied =
+            changes::apply(listing, &mut self.order, self.core.sort, self.folders, &mut self.core.names, changes);
         self.core.sel.resize(self.core.listing.len());
         for &i in applied.added.iter().filter(|&&i| self.core.listing.item(i as usize).is_dir()) {
             crate::archive::note_folder(&self.core.folder, self.core.listing.os_name(i as usize));

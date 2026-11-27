@@ -57,6 +57,11 @@ impl ItemTags {
     pub(super) fn mask_of(&self, item: u32) -> TagMask {
         if self.values.is_empty() { 0 } else { self.values.get(&item).map_or(0, |t| t.mask) }
     }
+
+    /// Colors of the tag list positions.
+    pub(super) fn colors(&self) -> &[Rgba] {
+        &self.colors
+    }
 }
 
 #[derive(Default)]
@@ -280,7 +285,7 @@ impl FileList {
 
     /// The tags of `item` as bits by tag list position (0: none or not read yet).
     pub(super) fn tag_mask(&self, item: u32) -> TagMask {
-        self.tags.mask_of(item)
+        self.info().tag_mask(item)
     }
 
     /// How many items are selected and, per tag list position, how many of them carry that tag (as read so far).
@@ -312,7 +317,7 @@ impl FileList {
         for path in paths {
             let (Some(parent), Some(name)) = (path.parent(), path.file_name()) else { continue };
             if case.path_key(parent) == folder
-                && let Some(i) = self.names.lookup(&self.core.listing, name)
+                && let Some(i) = self.core.names.lookup(&self.core.listing, name)
             {
                 items.push(i as u32);
             }
@@ -346,7 +351,7 @@ impl FileList {
 
     /// Colors of the tag list positions.
     pub(super) fn tag_colors(&self) -> &[Rgba] {
-        &self.tags.colors
+        self.info().tag_colors()
     }
 
     /// Per item index: the tag masks (grouping by tags); empty when no item has tags.
