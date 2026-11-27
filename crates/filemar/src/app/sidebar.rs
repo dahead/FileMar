@@ -410,12 +410,12 @@ impl Root {
     }
 
     fn sidebar_key(&mut self, e: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        // The rename field keeps its keys (Up and Down move nothing here meanwhile).
-        if self.chrome.side_rename.is_some() {
-            return;
-        }
         if self.side_command_key(e, window, cx) {
             cx.stop_propagation();
+            return;
+        }
+        // The rename field keeps its keys (Up and Down move nothing here meanwhile).
+        if self.chrome.side_rename.is_some() {
             return;
         }
         let side = &mut self.chrome.sidebar;

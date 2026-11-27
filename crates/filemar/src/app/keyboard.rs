@@ -104,7 +104,7 @@ pub fn fixed_use(shortcut: KeyboardShortcut, zoom_default: bool) -> Option<&'sta
 /// letters, Delete …) are text; the editing keys stay there with their modifiers – also undo and redo (Ctrl+Z,
 /// Ctrl+Y, Ctrl+Shift+Z), so they never undo or redo a file operation while the user types; and a key that types
 /// a character with its modifiers (`types_character`: AltGr, which arrives as Ctrl+Alt on Windows) is text.
-fn field_key(shortcut: KeyboardShortcut, types_character: bool) -> bool {
+pub(super) fn field_key(shortcut: KeyboardShortcut, types_character: bool) -> bool {
     let m = shortcut.modifiers;
     let plain = !m.ctrl && !m.alt && !shortcut.key.is_function_key();
     // Alt+Left / Right are not the field's: Back / Forward.

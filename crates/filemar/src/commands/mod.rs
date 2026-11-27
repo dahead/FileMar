@@ -325,6 +325,25 @@ impl Cmd {
             _ => None,
         }
     }
+
+    /// Works on the list's items or selection (open, clipboard, rename, move, delete, select, colors and tags, the
+    /// views' pick-up and drop), so its key never reaches the list while another pane has the keyboard.
+    pub fn acts_on_items(self) -> bool {
+        let c = Command::get(self);
+        match (c.menu, c.group) {
+            (Menu::File, 1..=3) => self != Cmd::RestartAsAdmin,
+            (Menu::Edit, 1..=5) => self != Cmd::ClearShelf,
+            _ => matches!(
+                self,
+                Cmd::FpsPickUp
+                    | Cmd::FpsDrop(_)
+                    | Cmd::PlatPickUp
+                    | Cmd::PlatDrop(_)
+                    | Cmd::PlatThrowAway
+                    | Cmd::PlatCleanup
+            ),
+        }
+    }
 }
 
 /// Top-level menus of the menu bar, in order.

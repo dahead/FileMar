@@ -254,13 +254,23 @@ impl Root {
         }
     }
 
-    /// Rename and Delete while the pane has the keyboard (the keymap's keys, F2 and Del by default): they act on
-    /// the highlighted row, never on the list's selection. True when the key was one of them.
+    /// Commands on items while the pane has the keyboard (`Cmd::acts_on_items`): Rename and Delete (the keymap's
+    /// keys, F2 and Del by default) act on the highlighted row, the others do nothing – none of them ever reaches
+    /// the list's selection. While a row is renamed, the field keeps its text keys and every such command does
+    /// nothing. True when the key was one of them.
     pub(super) fn side_command_key(&mut self, e: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let Some(shortcut) = KeyboardShortcut::from_keystroke(&e.keystroke) else { return false };
-        let Some(command) = keymap::command_for(shortcut) else { return false };
-        if !matches!(command.id, Cmd::Rename | Cmd::Delete) {
+        let renaming = self.chrome.side_rename.is_some();
+        // Text keys go on to the field's input handler (stopping them here would swallow the character).
+        if renaming && super::keyboard::field_key(shortcut, e.prefer_character_input) {
             return false;
+        }
+        let Some(command) = keymap::command_for(shortcut) else { return false };
+        if !command.id.acts_on_items() {
+            return false;
+        }
+        if renaming || !matches!(command.id, Cmd::Rename | Cmd::Delete) {
+            return true;
         }
         if let Some(row) = self.chrome.sidebar.focused_row().cloned() {
             match command.id {
