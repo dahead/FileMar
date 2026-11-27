@@ -50,6 +50,9 @@ pub struct Report {
     pub unreadable: bool,
     /// The copy of the file as it was (`<file>.bad`), when something was left out.
     pub copy: Option<PathBuf>,
+    /// Entries that were read but cannot be used, left out after reading ("tags": a tag without a name, which only
+    /// a hand-edited file has). Not shown to the user; the app writes them to its trace log.
+    pub unusable: Vec<String>,
 }
 
 impl Report {

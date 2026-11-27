@@ -70,6 +70,9 @@ fn main() {
     let config_dir = filemar_core::store::config_dir();
     // Small files read once before the window exists; everything later stays off the UI thread.
     let (settings, settings_report) = Settings::load(&config_dir, platform.path_case());
+    for field in &settings_report.unusable {
+        trace::mark(&format!("settings: entries without a name left out of {field}"));
+    }
     let Some(command_line) = launch::command_line(platform) else { return };
     let instance = match settings.single_instance {
         true => launch::single_instance(&command_line, &config_dir),

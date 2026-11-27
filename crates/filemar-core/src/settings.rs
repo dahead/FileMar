@@ -498,7 +498,8 @@ impl Settings {
     /// Loads `settings.toml` from `dir` (defaults if missing). A value this version cannot read – a theme of a
     /// newer version, a typo – costs its own field only; the report names those.
     pub fn load(dir: &Path, case: PathCase) -> (Settings, crate::store::Report) {
-        let (s, report) = crate::store::load_reporting::<Settings>(&dir.join(crate::store::SETTINGS_FILE));
+        let (mut s, mut report) = crate::store::load_reporting::<Settings>(&dir.join(crate::store::SETTINGS_FILE));
+        report.unusable = s.drop_nameless();
         (s.normalized(case), report)
     }
 
@@ -510,16 +511,37 @@ impl Settings {
         if let Err(e) = toml::from_str::<toml::Table>(&text) {
             return Err(e.to_string());
         }
-        let (s, report) = crate::store::parse::<Settings>(&text, crate::store::Format::Toml);
+        let (mut s, mut report) = crate::store::parse::<Settings>(&text, crate::store::Format::Toml);
         if report.unreadable {
             return Err(crate::i18n::t("prefs.not_settings_file_filemar").to_owned());
         }
+        report.dropped.extend(s.drop_nameless());
         Ok((s.normalized(case), report.dropped))
     }
 
     /// Writes the settings to `path` (a backup the user keeps).
     pub fn export(&self, path: &Path) -> std::io::Result<()> {
         crate::store::save(path, self)
+    }
+
+    /// Leaves out the tags and saved searches without a name (only a hand-edited file has them: the dialogs refuse
+    /// empty names, and a view of such a tag or search would have no path of its own); returns the fields that lost
+    /// entries.
+    fn drop_nameless(&mut self) -> Vec<String> {
+        let mut fields = Vec::new();
+        if let Some(tags) = &mut self.tags {
+            let before = tags.len();
+            tags.retain(|d| !d.name.is_empty());
+            if tags.len() < before {
+                fields.push("tags".to_owned());
+            }
+        }
+        let before = self.saved_searches.len();
+        self.saved_searches.retain(|s| !s.name.is_empty());
+        if self.saved_searches.len() < before {
+            fields.push("saved_searches".to_owned());
+        }
+        fields
     }
 
     fn normalized(mut self, case: PathCase) -> Settings {
