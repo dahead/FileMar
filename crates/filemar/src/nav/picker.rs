@@ -62,8 +62,8 @@ fn read(folder: &Path, hidden: bool, reader: &dyn DirReader) -> Subfolders {
             dirs.push((name.to_lowercase(), name));
         }
     };
-    let read = match filemar_core::remote::RemotePath::parse(folder) {
-        Some(remote) => remote_subfolders(&remote, &mut add),
+    let read = match crate::archive::kind_of(folder).remote_path() {
+        Some(remote) => remote_subfolders(remote, &mut add),
         None => reader.read_subfolders(folder, &mut add),
     };
     match read {

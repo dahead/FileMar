@@ -21,12 +21,12 @@ pub enum Target {
 
 /// Where `path` leads. Blocking (the path may be on a slow drive or a server): call it from a worker.
 pub fn probe(path: PathBuf) -> Target {
-    use filemar_core::virtual_folder::is_virtual;
-    if is_virtual(&path) {
+    let kind = crate::archive::kind_of(&path);
+    if kind.is_virtual() {
         return Target::Folder(path);
     }
-    if let Some(remote) = filemar_core::remote::RemotePath::parse(&path) {
-        return probe_remote(&remote, path);
+    if let Some(remote) = kind.remote_path() {
+        return probe_remote(remote, path);
     }
     match std::fs::metadata(&path) {
         Ok(meta) => local(path, meta.is_dir()),

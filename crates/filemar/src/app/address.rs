@@ -23,8 +23,7 @@ impl Root {
         if self.chrome.tab_only {
             return;
         }
-        let folder = self.tabs.active_tab().path().to_path_buf();
-        let path = crate::nav::address_text(&folder, true).into_owned();
+        let path = crate::nav::address_text(self.tabs.active_tab().place(), true).into_owned();
         let input = cx.new(|cx| {
             let mut input = TextInput::new(window, cx).with_placeholder(t("nav.type_path_e_g"));
             input.forward_keys = true;

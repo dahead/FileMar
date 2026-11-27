@@ -44,8 +44,8 @@ impl Root {
         let search = self.search_box_slot(find_width, window, cx);
         let tab = self.tabs.active_tab();
         let (can_back, can_forward, folder) =
-            (!tab.history.back.is_empty(), !tab.history.forward.is_empty(), tab.path().to_path_buf());
-        let can_up = filemar_core::virtual_folder::parent(&folder, true).is_some();
+            (!tab.history.back.is_empty(), !tab.history.forward.is_empty(), tab.place().clone());
+        let can_up = folder.parent(true).is_some();
         // In a split view: which half has the focus; a click focuses the other one.
         let half = self.tabs.pair_of(self.tabs.active).map(|_| {
             let tip =
@@ -144,12 +144,13 @@ impl Root {
 
     fn address_bar(
         &mut self,
-        folder: &std::path::Path,
+        place: &filemar_core::place::Place,
         width: f32,
         p: &'static Palette,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
+        let folder = place.path();
         let editing = self.chrome.nav.edit.is_some();
         let frame = div()
             .id("address")
@@ -167,12 +168,12 @@ impl Root {
         let font = self.font.clone();
         let area = width - 4.0 - ADDRESS_ICON - REFRESH_WIDTH - RECENT_WIDTH - 4.0;
         let body = if Shared::get(cx).settings.address_bar == AddressBar::Path {
-            vec![address_path(folder, area, font.as_ref(), p, window)]
+            vec![address_path(place, area, font.as_ref(), p, window)]
         } else {
             self.chrome
                 .nav
                 .crumbs
-                .rebuild(folder, &mut |s| super::tab_bar::text_width(window, font.as_ref(), s, m::FONT_BODY));
+                .rebuild(place, &mut |s| super::tab_bar::text_width(window, font.as_ref(), s, m::FONT_BODY));
             self.crumbs(area, p, cx)
         };
         // The folder's icon in its folder color (inherited from a colored parent).
@@ -181,11 +182,12 @@ impl Root {
             if colors.is_empty() { None } else { colors.inherited(folder) }
         };
         let folder_color = color.map_or_else(glyphs::folder_color, crate::tabs::menu::rgb);
-        let icon = if filemar_core::virtual_folder::is_jobs(folder) {
+        let kind = place.kind();
+        let icon = if kind.is_jobs() {
             crate::ops::look::Icon::Jobs.element(m::ICON_SMALL, p.text_secondary).into_any_element()
-        } else if filemar_core::virtual_folder::compare_job(folder).is_some() {
+        } else if kind.compare_job().is_some() {
             crate::ops::look::Icon::Compare.element(m::ICON_SMALL, p.text_secondary).into_any_element()
-        } else if filemar_core::virtual_folder::search_name(folder).is_some() {
+        } else if *kind == filemar_core::place::PlaceKind::Search {
             crate::ops::look::Icon::Search.element(m::ICON_SMALL, p.text_secondary).into_any_element()
         } else {
             match super::sidebar::cached_path_icon(folder, color, m::ICON_SMALL, window, cx) {
@@ -284,7 +286,7 @@ impl Root {
             let (go, tab) = (crumb.path.clone(), crumb.path.clone());
             let color: Rgba = if i == last { p.text } else { p.text_secondary };
             // A file drag over a crumb drops into that folder.
-            let drop_folder = (!filemar_core::virtual_folder::is_virtual(&crumb.path)).then(|| crumb.path.clone());
+            let drop_folder = crumb.drop.then(|| crumb.path.clone());
             let crumb_el = crumb_box(("crumb", i), hover);
             out.push(
                 crate::drop::target(crumb_el, drop_folder, mix(p.content, p.accent, 0.25))
@@ -328,7 +330,7 @@ impl Root {
 
 /// The folder's path as text (address bar style "Path as text"), shortened in the middle when it does not fit.
 fn address_path(
-    folder: &std::path::Path,
+    folder: &filemar_core::place::Place,
     width: f32,
     font: Option<&gpui::SharedString>,
     p: &Palette,

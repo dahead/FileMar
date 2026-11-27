@@ -3,8 +3,8 @@
 //! a folder are built once (labels measured once) and kept until the folder changes.
 
 use crate::theme::metrics as m;
-use filemar_core::virtual_folder;
-use std::path::{Component, Path, PathBuf};
+use filemar_core::place::{NoRealFolders, Place, PlaceKind};
+use std::path::{Component, PathBuf};
 
 pub const CRUMB_PAD: f32 = 6.0;
 pub const OVERFLOW_WIDTH: f32 = 26.0;
@@ -14,6 +14,8 @@ pub struct Crumb {
     pub label: String,
     /// Label width (points).
     pub width: f32,
+    /// A file drag can drop into the crumb's folder (not into a virtual folder).
+    pub drop: bool,
 }
 
 impl Crumb {
@@ -31,7 +33,8 @@ pub struct Crumbs {
 
 impl Crumbs {
     /// Builds the crumbs of `folder` (unless they are built already); `measure` gives a label's width.
-    pub fn rebuild(&mut self, folder: &Path, measure: &mut dyn FnMut(&str) -> f32) {
+    pub fn rebuild(&mut self, place: &Place, measure: &mut dyn FnMut(&str) -> f32) {
+        let folder = place.path();
         if self.of == folder && !self.list.is_empty() {
             return;
         }
@@ -39,35 +42,37 @@ impl Crumbs {
         self.list.clear();
         // The trash stands alone, like Explorer's Recycle Bin, and so do a tag's view, a saved search's view and the
         // jobs view.
-        let alone = match virtual_folder::tag_name(folder).or_else(|| virtual_folder::search_name(folder)) {
-            Some(name) => Some(name.to_owned()),
-            None if virtual_folder::is_trash(folder) => {
+        let kind = place.kind();
+        let alone = match kind {
+            PlaceKind::Tag | PlaceKind::Search => kind.name_in(folder).map(str::to_owned),
+            PlaceKind::Trash => {
                 Some(filemar_core::i18n::t(filemar_platform::current().capabilities().trash_name).to_owned())
             }
-            None if virtual_folder::is_jobs(folder) => Some(filemar_core::i18n::t("jobs.title").to_owned()),
-            None => virtual_folder::compare_job(folder).map(|id| filemar_core::tf!("compare.tab_title", id)),
+            PlaceKind::Jobs => Some(filemar_core::i18n::t("jobs.title").to_owned()),
+            PlaceKind::Compare(id) => Some(filemar_core::tf!("compare.tab_title", id)),
+            _ => None,
         };
         if let Some(label) = alone {
             let width = measure(&label);
-            self.list.push(Crumb { path: folder.to_path_buf(), label, width });
+            self.list.push(Crumb { path: folder.to_path_buf(), label, width, drop: false });
             return;
         }
         // A server: its address, then its folders.
-        if let Some(remote) = filemar_core::remote::RemotePath::parse(folder) {
+        if let Some(remote) = kind.remote_path() {
             let mut at = filemar_core::remote::RemotePath { server: remote.server.clone(), path: "/".into() };
             let label = remote.server.key();
-            self.list.push(Crumb { path: at.to_path(), width: measure(&label), label });
+            self.list.push(Crumb { path: at.to_path(), width: measure(&label), label, drop: true });
             for part in remote.path.split('/').filter(|p| !p.is_empty()) {
                 at = at.join(part);
-                self.list.push(Crumb { path: at.to_path(), label: part.to_owned(), width: measure(part) });
+                self.list.push(Crumb { path: at.to_path(), label: part.to_owned(), width: measure(part), drop: true });
             }
             return;
         }
         // Like Explorer, every path starts at "This PC" (its chevron lists the drives).
         let this_pc = filemar_core::i18n::t("common.this_pc").to_owned();
         let width = measure(&this_pc);
-        self.list.push(Crumb { path: PathBuf::from(virtual_folder::THIS_PC), label: this_pc, width });
-        if virtual_folder::is_this_pc(folder) {
+        self.list.push(Crumb { path: Place::this_pc().into_path(), label: this_pc, width, drop: false });
+        if kind.is_this_pc() {
             return;
         }
         let mut acc = PathBuf::new();
@@ -84,7 +89,8 @@ impl Crumbs {
                 Component::CurDir | Component::ParentDir => continue,
             };
             let width = measure(&label);
-            self.list.push(Crumb { path: acc.clone(), label, width });
+            let drop = !PlaceKind::of(&acc, &NoRealFolders).is_virtual();
+            self.list.push(Crumb { path: acc.clone(), label, width, drop });
         }
     }
 

@@ -10,6 +10,7 @@ pub mod picker;
 pub mod typed;
 
 use crate::widgets::TextInput;
+use filemar_core::place::{Place, PlaceKind};
 use gpui::{Entity, Subscription};
 use std::path::{Path, PathBuf};
 
@@ -84,31 +85,27 @@ impl NavBar {
 
 /// The folder as text in the address bar: "This PC" by its name (typed back, it is the virtual folder again) and
 /// the trash by its name when only shown (`typed`: the text a click starts editing), other paths as they are.
-pub fn address_text(folder: &Path, typed: bool) -> std::borrow::Cow<'_, str> {
-    use filemar_core::virtual_folder;
-    if virtual_folder::is_this_pc(folder) {
-        filemar_core::i18n::t("common.this_pc").into()
-    } else if !typed && virtual_folder::is_trash(folder) {
-        filemar_core::i18n::t(filemar_platform::current().capabilities().trash_name).into()
-    } else if !typed && virtual_folder::is_jobs(folder) {
-        filemar_core::i18n::t("jobs.title").into()
-    } else if let Some(id) = virtual_folder::compare_job(folder).filter(|_| !typed) {
-        filemar_core::tf!("compare.tab_title", id).into()
-    } else {
-        folder.to_string_lossy()
+pub fn address_text(folder: &Place, typed: bool) -> std::borrow::Cow<'_, str> {
+    match folder.kind() {
+        PlaceKind::ThisPc => filemar_core::i18n::t("common.this_pc").into(),
+        PlaceKind::Trash if !typed => {
+            filemar_core::i18n::t(filemar_platform::current().capabilities().trash_name).into()
+        }
+        PlaceKind::Jobs if !typed => filemar_core::i18n::t("jobs.title").into(),
+        PlaceKind::Compare(id) if !typed => filemar_core::tf!("compare.tab_title", id).into(),
+        _ => folder.path().to_string_lossy(),
     }
 }
 
 /// A typed path: `~` is the home folder, a relative path is relative to the shown folder, quotes are dropped.
 /// "This PC" (also translated) is the virtual folder of the drives; virtual folder paths (`::Trash`) stay as typed.
 pub fn expand(text: &str, folder: &Path) -> PathBuf {
-    use filemar_core::virtual_folder::{THIS_PC, is_virtual};
     let text = text.trim().trim_matches('"');
     let this_pc = filemar_core::i18n::t("common.this_pc");
     if text.eq_ignore_ascii_case("This PC") || text.to_lowercase() == this_pc.to_lowercase() {
-        return PathBuf::from(THIS_PC);
+        return Place::this_pc().into_path();
     }
-    if is_virtual(Path::new(text)) {
+    if crate::archive::kind_of(Path::new(text)).is_virtual() {
         return PathBuf::from(text);
     }
     if let Some(remote) = filemar_core::remote::RemotePath::parse_str(text) {
