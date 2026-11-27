@@ -81,10 +81,6 @@ impl FileList {
         }
     }
 
-    pub(super) fn folder_color(&self, item: u32) -> Option<Rgb> {
-        self.info().folder_color(item)
-    }
-
     /// Whether the folder lies in a cloud folder with sync attributes (Cloud Files API): the status column is shown
     /// there (not in a Nextcloud folder on Linux, whose files carry no sync state).
     pub(super) fn is_cloud(&mut self) -> bool {

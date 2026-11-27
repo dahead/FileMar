@@ -6,8 +6,10 @@
 //! into its new place; the pruned folders are kept as paths for as long as the tab lives.
 
 use super::super::FileList;
+use super::Scape;
 use super::arrive::names;
 use super::live::find_node;
+use crate::list::view_cx::{ListRequest, ViewMut, ViewRead};
 use crate::shared::Shared;
 use crate::theme::scape as sm;
 use filemar_core::scape::camera::Travel;
@@ -16,52 +18,53 @@ use filemar_core::scape::math::length;
 use filemar_core::scape::scene::{Owner, Scene};
 use filemar_core::scape::steps::Step;
 use filemar_core::scape::view;
+use filemar_core::settings::ViewMode;
 use gpui::Context;
 use std::collections::HashSet;
 use std::path::PathBuf;
 
-impl FileList {
+impl Scape {
     /// The block the arrow keys start from and that carries the strong light cone: the cursor item's while
     /// something is selected, else the last picked item's, else the shown folder's platform.
-    pub(super) fn fsn_current(&self) -> u32 {
-        if self.has_selection()
-            && let Some(b) = self.core.sel.cursor.and_then(|i| self.scape_block_of_item(i))
+    pub(super) fn current(&self, vcx: &ViewRead<'_>) -> u32 {
+        if vcx.core.has_selection()
+            && let Some(b) = vcx.core.sel.cursor.and_then(|i| self.block_of_item(i))
         {
             return b;
         }
-        let picked = self.views.scape.picked.last().and_then(|&n| self.views.scape.block_of_node(n));
+        let picked = self.picked.last().and_then(|&n| self.block_of_node(n));
         picked.unwrap_or(0)
     }
 
     /// Selects the object of block `b` alone (the shown folder's platform: nothing) and flies it to the middle of the
     /// view, looking the same way.
-    pub(super) fn fsn_go_to(&mut self, b: u32, cx: &mut Context<Self>) {
-        self.fsn_select(b);
-        let to = view::fsn_focus(&self.views.scape.scene, b, &self.views.scape.camera);
-        self.views.scape.fly(to, cx);
+    pub(super) fn go_to(&mut self, vcx: &mut ViewMut<'_>, b: u32, cx: &mut Context<FileList>) {
+        self.select(vcx, b);
+        let to = view::fsn_focus(&self.scene, b, &self.camera);
+        self.fly(to, cx);
         cx.notify();
     }
 
-    fn fsn_select(&mut self, b: u32) {
-        match self.views.scape.scene.blocks[b as usize].owner {
+    fn select(&mut self, vcx: &mut ViewMut<'_>, b: u32) {
+        match self.scene.blocks[b as usize].owner {
             Owner::Row(row) => {
-                self.views.scape.picked.clear();
-                if let Some(&item) = self.core.view.get(row as usize) {
-                    self.core.sel.select_only(item);
+                self.picked.clear();
+                if let Some(&item) = vcx.core.view.get(row as usize) {
+                    vcx.core.sel.select_only(item);
                 }
             }
-            Owner::Node(n) => self.scape_pick_node(n, false),
+            Owner::Node(n) => self.pick_node(vcx, n, false),
             Owner::Root | Owner::Behind(_) => {
-                self.core.sel.clear();
-                self.views.scape.picked.clear();
+                vcx.core.sel.clear();
+                self.picked.clear();
             }
         }
         // The camera does not chase what it already flies to.
-        self.views.scape.followed = self.core.sel.cursor;
+        self.followed = vcx.core.sel.cursor;
     }
 
     /// An arrow key, Page Up or Page Down without modifiers; returns whether it was taken.
-    pub(super) fn fsn_key(&mut self, key: &str, cx: &mut Context<Self>) -> bool {
+    pub(super) fn arrow_key(&mut self, vcx: &mut ViewMut<'_>, key: &str, cx: &mut Context<FileList>) -> bool {
         let step = match key {
             "left" => Step::Left,
             "right" => Step::Right,
@@ -71,24 +74,24 @@ impl FileList {
             "pagedown" => Step::LevelDown,
             _ => return false,
         };
-        self.type_ahead.reset();
+        vcx.request(ListRequest::EndTypeAhead);
         // A scene older than the view would name other items; the next frame builds the current one.
-        if self.views.scape.built == Some(self.scape_key())
-            && let Some(b) = self.views.scape.scene.step(self.fsn_current(), step)
+        if self.built == Some(self.scene_key(&vcx.read()))
+            && let Some(b) = self.scene.step(self.current(&vcx.read()), step)
         {
-            self.core.keyboard_focus = true;
-            self.fsn_go_to(b, cx);
+            vcx.core.keyboard_focus = true;
+            self.go_to(vcx, b, cx);
         }
         true
     }
 
     /// A click on the wire of member `member` of road `road`: rides along it to the subfolder at its end, or back to
     /// the folder when the subfolder is where the user is; the wire joins the lit trail.
-    pub(super) fn fsn_travel(&mut self, road: u32, member: usize, cx: &mut Context<Self>) {
-        let scene = &self.views.scape.scene;
+    pub(super) fn travel(&mut self, vcx: &mut ViewMut<'_>, road: u32, member: usize, cx: &mut Context<FileList>) {
+        let scene = &self.scene;
         let Some(&m) = scene.road_members(road).get(member) else { return };
         let parent = scene.roads[road as usize].parent;
-        let back = scene.group_of(self.fsn_current()).is_some_and(|g| g.first == m.block);
+        let back = scene.group_of(self.current(&vcx.read())).is_some_and(|g| g.first == m.block);
         let mut way = scene.way(&m).to_vec();
         let target = if back {
             way.reverse();
@@ -96,98 +99,99 @@ impl FileList {
         } else {
             m.block
         };
-        let to = view::fsn_focus(scene, target, &self.views.scape.camera);
+        let to = view::fsn_focus(scene, target, &self.camera);
         let base = (sm::TRAVEL_BASE + length(&way) * sm::TRAVEL_PER_UNIT).min(sm::TRAVEL_MAX);
         let duration = crate::anim::duration(base, &Shared::get(cx).settings);
-        if let (Some(folder), Some(sub)) = (self.scape_block_path(parent), self.scape_block_path(m.block)) {
-            self.scape_note_step(folder, sub);
-            self.scape_trail_rebuilt();
+        if let (Some(folder), Some(sub)) = (self.block_path(&vcx.read(), parent), self.block_path(&vcx.read(), m.block))
+        {
+            self.note_step(folder, sub);
+            self.trail_rebuilt(vcx);
         }
-        self.fsn_select(target);
-        let s = &mut *self.views.scape;
-        s.travel = Some(Travel::new(s.camera, to, way, crate::anim::now(), duration));
-        (s.flight, s.moved, s.birds_eye) = (None, true, false);
+        self.select(vcx, target);
+        self.travel = Some(Travel::new(self.camera, to, way, crate::anim::now(), duration));
+        (self.flight, self.moved, self.birds_eye) = (None, true, false);
         cx.notify();
     }
 
     /// The path of the folder or file block `b` stands for.
-    pub(super) fn scape_block_path(&self, b: u32) -> Option<PathBuf> {
-        match self.views.scape.scene.blocks.get(b as usize)?.owner {
-            Owner::Root => Some(self.core.folder.clone()),
-            Owner::Row(row) => self.core.view.get(row as usize).map(|&i| self.item_path(i as usize)),
-            Owner::Node(n) => self.views.scape.tree.as_deref().map(|t| t.path(&self.core.folder, n)),
+    pub(super) fn block_path(&self, vcx: &ViewRead<'_>, b: u32) -> Option<PathBuf> {
+        match self.scene.blocks.get(b as usize)?.owner {
+            Owner::Root => Some(vcx.core.folder.clone()),
+            Owner::Row(row) => vcx.core.view.get(row as usize).map(|&i| vcx.item_path(i as usize)),
+            Owner::Node(n) => self.tree.as_deref().map(|t| t.path(&vcx.core.folder, n)),
             Owner::Behind(_) => None,
         }
     }
 
     /// The platforms of the selected folders and of the picked ones.
-    fn fsn_targets(&self) -> impl Iterator<Item = u32> + '_ {
-        let scene = &self.views.scape.scene;
-        let picked = self.has_picked();
+    fn targets<'a>(&'a self, vcx: &'a ViewRead<'_>) -> impl Iterator<Item = u32> + 'a {
+        let scene = &self.scene;
+        // In the landscape, picks count only without a selection (as the commands see them).
+        let picked = self.is_landscape(vcx) && self.has_picks() && !vcx.core.has_selection();
         scene.groups.iter().map(|g| g.first).filter(move |&b| match scene.blocks[b as usize].owner {
-            Owner::Row(row) => self.core.view.get(row as usize).is_some_and(|&i| self.core.sel.is_selected(i)),
-            Owner::Node(n) => picked && self.views.scape.picked.contains(&n),
+            Owner::Row(row) => vcx.core.view.get(row as usize).is_some_and(|&i| vcx.core.sel.is_selected(i)),
+            Owner::Node(n) => picked && self.picked.contains(&n),
             Owner::Root | Owner::Behind(_) => false,
         })
     }
 
     /// Whether Prune can run in the FSN view: a selected or picked folder has subfolders shown.
-    pub(in crate::list) fn scape_can_prune(&self) -> bool {
-        self.is_fsn() && self.fsn_targets().any(|b| self.views.scape.scene.road_of(b).is_some())
+    pub(in crate::list) fn can_prune(&self, vcx: &ViewRead<'_>) -> bool {
+        vcx.core.mode() == ViewMode::Fsn && self.targets(vcx).any(|b| self.scene.road_of(b).is_some())
     }
 
     /// Whether Unprune can run in the FSN view: some folder is pruned.
-    pub(in crate::list) fn scape_can_unprune(&self) -> bool {
-        self.is_fsn() && !self.views.scape.pruned.is_empty()
+    pub(in crate::list) fn can_unprune(&self, vcx: &ViewRead<'_>) -> bool {
+        vcx.core.mode() == ViewMode::Fsn && !self.pruned.is_empty()
     }
 
     /// Prune in the FSN view: the selected (or picked) folders show none of their subfolders.
-    pub(in crate::list) fn scape_prune(&mut self, cx: &mut Context<Self>) {
-        let scene = &self.views.scape.scene;
+    pub(in crate::list) fn prune(&mut self, vcx: &mut ViewMut<'_>, cx: &mut Context<FileList>) {
+        let scene = &self.scene;
         let paths: Vec<PathBuf> = self
-            .fsn_targets()
+            .targets(&vcx.read())
             .filter(|&b| scene.road_of(b).is_some())
-            .filter_map(|b| self.scape_block_path(b))
+            .filter_map(|b| self.block_path(&vcx.read(), b))
             .collect();
         for path in paths {
-            if !self.views.scape.pruned.contains(&path) {
-                self.views.scape.pruned.push(path);
+            if !self.pruned.contains(&path) {
+                self.pruned.push(path);
             }
         }
-        self.views.scape.prune_version += 1;
+        self.prune_version += 1;
         cx.notify();
     }
 
     /// Unprune in the FSN view: the selected (or picked) pruned folders show their subfolders again; without such
     /// a folder in the selection, every pruned folder does.
-    pub(in crate::list) fn scape_unprune(&mut self, cx: &mut Context<Self>) {
-        let targets: Vec<PathBuf> = self.fsn_targets().filter_map(|b| self.scape_block_path(b)).collect();
-        let before = self.views.scape.pruned.len();
-        self.views.scape.pruned.retain(|p| !targets.contains(p));
-        if self.views.scape.pruned.len() == before {
-            self.views.scape.pruned.clear();
+    pub(in crate::list) fn unprune(&mut self, vcx: &mut ViewMut<'_>, cx: &mut Context<FileList>) {
+        let targets: Vec<PathBuf> = self.targets(&vcx.read()).filter_map(|b| self.block_path(&vcx.read(), b)).collect();
+        let before = self.pruned.len();
+        self.pruned.retain(|p| !targets.contains(p));
+        if self.pruned.len() == before {
+            self.pruned.clear();
         }
-        self.views.scape.prune_version += 1;
+        self.prune_version += 1;
         cx.notify();
     }
 
     /// The pruned folders below (or at) the shown one as owners of the scene about to be built.
-    fn fsn_pruned_owners(&self) -> HashSet<Owner> {
+    fn pruned_owners(&self, vcx: &ViewRead<'_>) -> HashSet<Owner> {
         let mut owners = HashSet::new();
-        for path in &self.views.scape.pruned {
-            let Ok(rel) = path.strip_prefix(&self.core.folder) else { continue };
+        for path in &self.pruned {
+            let Ok(rel) = path.strip_prefix(&vcx.core.folder) else { continue };
             let down = names(rel);
             let owner = match &down[..] {
                 [] => Some(Owner::Root),
-                [name] => self
+                [name] => vcx
                     .core
                     .view
                     .iter()
                     .position(|&i| {
-                        self.core.listing.item(i as usize).is_dir() && self.core.listing.os_name(i as usize) == name
+                        vcx.core.listing.item(i as usize).is_dir() && vcx.core.listing.os_name(i as usize) == name
                     })
                     .map(|row| Owner::Row(row as u32)),
-                _ => self.views.scape.tree.as_deref().and_then(|t| find_node(t, &down)).map(Owner::Node),
+                _ => self.tree.as_deref().and_then(|t| find_node(t, &down)).map(Owner::Node),
             };
             owners.extend(owner);
         }
@@ -195,20 +199,19 @@ impl FileList {
     }
 
     /// The FSN view's scene of the shown items.
-    pub(super) fn fsn_build(&self, now: i64) -> Scene {
-        let shown = super::Shown { list: self };
-        Scene::build_fsn(&shown, self.views.scape.tree.as_deref(), now, &self.fsn_pruned_owners())
+    pub(super) fn build(&self, vcx: &ViewRead<'_>, now: i64) -> Scene {
+        let shown = super::Shown { list: vcx };
+        Scene::build_fsn(&shown, self.tree.as_deref(), now, &self.pruned_owners(vcx))
     }
 
     /// The scene was rebuilt after a prune or unprune: the tree glides from where it stood in `old` into its new
     /// place.
-    pub(super) fn fsn_glide_from(&mut self, old: &Scene, cx: &gpui::App) {
+    pub(super) fn glide_from(&mut self, old: &Scene, cx: &gpui::App) {
         let duration = crate::anim::duration(sm::PRUNE_GLIDE, &Shared::get(cx).settings);
         let now = crate::anim::now();
-        self.views.scape.glide = Glide::new(old, &self.views.scape.scene, now, duration);
-        let scape = &mut *self.views.scape;
-        if let Some(g) = &scape.glide {
-            g.apply(&mut scape.scene, now);
+        self.glide = Glide::new(old, &self.scene, now, duration);
+        if let Some(g) = &self.glide {
+            g.apply(&mut self.scene, now);
         }
     }
 }

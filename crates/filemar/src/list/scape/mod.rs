@@ -39,6 +39,7 @@ pub(super) use scan::NodeTags;
 use super::FileList;
 use super::geom::{Rect, V2, v2};
 use super::layout::Layout;
+use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::shared::Shared;
 use crate::theme::scape as sm;
 use filemar_core::scape::behind::Hinterland;
@@ -205,11 +206,11 @@ impl Scape {
 }
 
 /// The shown items as the scene reads them: names only of the items it places.
-struct Shown<'a> {
-    list: &'a FileList,
+struct Shown<'a, 'b> {
+    list: &'a ViewRead<'b>,
 }
 
-impl RootEntries for Shown<'_> {
+impl RootEntries for Shown<'_, '_> {
     fn count(&self) -> usize {
         self.list.core.view.len()
     }
@@ -235,247 +236,236 @@ fn unix_now() -> i64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64)
 }
 
-impl FileList {
+impl Scape {
     /// Brings the scene and the camera up to date before a frame: rebuilds the scene when the shown items or the
     /// scan changed, places the camera for a new folder, and flies to the cursor item when it moved out of sight.
-    fn scape_sync(&mut self, cx: &mut Context<Self>) {
-        let new_folder =
-            self.views.scape.placed_for != self.core.folder || self.views.scape.placed_fsn != self.is_fsn();
+    fn sync(&mut self, vcx: &mut ViewMut<'_>, cx: &mut Context<FileList>) {
+        let new_folder = self.placed_for != vcx.core.folder || self.placed_fsn != (vcx.core.mode() == ViewMode::Fsn);
         if new_folder {
-            self.views.scape.placed_for = self.core.folder.clone();
-            self.views.scape.placed_fsn = self.is_fsn();
-            self.views.scape.roads = road::RoadState::default();
-            self.scape_forget_scan();
+            self.placed_for = vcx.core.folder.clone();
+            self.placed_fsn = vcx.core.mode() == ViewMode::Fsn;
+            self.roads = road::RoadState::default();
+            self.forget_scan();
         }
-        if self.has_selection() {
-            self.views.scape.picked.clear();
+        if vcx.core.has_selection() {
+            self.picked.clear();
         }
-        self.scape_scan();
-        let key = self.scape_key();
-        let rebuilt = self.views.scape.built != Some(key);
+        self.scan(vcx);
+        let key = self.scene_key(&vcx.read());
+        let rebuilt = self.built != Some(key);
         if rebuilt {
             // Only a prune changed: the tree glides into its new layout.
             let pruning = self
-                .views
-                .scape
                 .built
                 .is_some_and(|k| k.5 != key.5 && (k.0, k.1, k.2, k.3, k.4) == (key.0, key.1, key.2, key.3, key.4));
-            self.views.scape.built = Some(key);
-            self.views.scape.glide = None;
+            self.built = Some(key);
+            self.glide = None;
             let now = unix_now();
-            let scene = if self.is_fsn() {
-                self.fsn_build(now)
+            let scene = if vcx.core.mode() == ViewMode::Fsn {
+                self.build(&vcx.read(), now)
             } else {
-                let mut scene = Scene::build(&Shown { list: self }, self.views.scape.tree.as_deref(), now);
-                if let Some(h) = self.views.scape.behind.as_deref() {
+                let mut scene = Scene::build(&Shown { list: &vcx.read() }, self.tree.as_deref(), now);
+                if let Some(h) = self.behind.as_deref() {
                     scene.add_hinterland(h, now);
                 }
                 scene
             };
-            let old = std::mem::replace(&mut self.views.scape.scene, scene);
-            self.views.scape.index_blocks(&self.core.view);
+            let old = std::mem::replace(&mut self.scene, scene);
+            self.index_blocks(&vcx.core.view);
             if pruning {
-                self.fsn_glide_from(&old, cx);
+                self.glide_from(&old, cx);
             }
-            (self.views.scape.hovered, self.views.scape.drop_block) = (None, None);
-            self.scape_roads_rebuilt();
-            self.scape_trail_rebuilt();
-            self.scape_live_rebuilt();
-            if !self.views.scape.moved {
+            (self.hovered, self.drop_block) = (None, None);
+            self.roads_rebuilt(vcx);
+            self.trail_rebuilt(vcx);
+            self.live_rebuilt();
+            if !self.moved {
                 // Unmoved, the camera keeps to the overview while items stream in (a flight heads for it).
-                let to = self.scape_overview_pose();
-                match self.views.scape.flight {
-                    Some(f) => self.views.scape.flight = Some(f.retarget(to, crate::anim::now())),
-                    None => self.views.scape.camera = to,
+                let to = self.overview_pose(&vcx.read());
+                match self.flight {
+                    Some(f) => self.flight = Some(f.retarget(to, crate::anim::now())),
+                    None => self.camera = to,
                 }
             }
         }
         if new_folder {
-            self.views.scape.camera = self.scape_overview_pose();
-            (self.views.scape.flight, self.views.scape.travel, self.views.scape.moved, self.views.scape.birds_eye) =
-                (None, None, false, false);
-            self.views.scape.followed = self.core.sel.cursor;
+            self.camera = self.overview_pose(&vcx.read());
+            (self.flight, self.travel, self.moved, self.birds_eye) = (None, None, false, false);
+            self.followed = vcx.core.sel.cursor;
         }
         if rebuilt || new_folder {
-            self.scape_arrive(cx);
+            self.arrive(vcx, cx);
         }
-        self.scape_update_beams(cx);
-        if self.is_fsn() {
-            self.scape_sync_states(cx);
+        self.update_beams(vcx, cx);
+        if vcx.core.mode() == ViewMode::Fsn {
+            self.sync_states(vcx, cx);
         }
-        if self.core.sel.cursor != self.views.scape.followed {
-            self.views.scape.followed = self.core.sel.cursor;
-            if let Some(b) = self.core.sel.cursor.and_then(|item| self.scape_block_of_item(item))
-                && !self.views.scape.shows(b)
+        if vcx.core.sel.cursor != self.followed {
+            self.followed = vcx.core.sel.cursor;
+            if let Some(b) = vcx.core.sel.cursor.and_then(|item| self.block_of_item(item))
+                && !self.shows(b)
             {
-                let to = if self.is_fsn() {
-                    view::fsn_focus(&self.views.scape.scene, b, &self.views.scape.camera)
+                let to = if vcx.core.mode() == ViewMode::Fsn {
+                    view::fsn_focus(&self.scene, b, &self.camera)
                 } else {
-                    view::focus(&self.views.scape.scene, b)
+                    view::focus(&self.scene, b)
                 };
-                self.views.scape.fly(to, cx);
+                self.fly(to, cx);
             }
         }
-        self.core.layout = Layout::Grid { cell: v2(1.0, 1.0), cols: self.views.scape.root_cols.max(1) };
-        self.core.scroll.to_item = None;
+        vcx.core.layout = Layout::Grid { cell: v2(1.0, 1.0), cols: self.root_cols.max(1) };
+        vcx.core.scroll.to_item = None;
     }
 
     /// Moves the camera along flights and walking; returns whether it keeps moving (another frame is needed).
-    fn scape_tick(&mut self, shift: bool) -> bool {
+    fn tick(&mut self, shift: bool) -> bool {
         let now = crate::anim::now();
-        let s = &mut *self.views.scape;
-        if let Some(f) = s.flight {
+        if let Some(f) = self.flight {
             let (camera, done) = f.at(now);
-            s.camera = camera;
+            self.camera = camera;
             if done {
-                s.flight = None;
+                self.flight = None;
             }
         }
-        if let Some(t) = &s.travel {
+        if let Some(t) = &self.travel {
             let (camera, done) = t.at(now);
-            s.camera = camera;
+            self.camera = camera;
             if done {
-                s.travel = None;
+                self.travel = None;
             }
         }
-        if let Some(g) = &s.glide
-            && !g.apply(&mut s.scene, now)
+        if let Some(g) = &self.glide
+            && !g.apply(&mut self.scene, now)
         {
-            s.glide = None;
+            self.glide = None;
         }
-        let dir = s.input.walk_direction(&s.camera);
+        let dir = self.input.walk_direction(&self.camera);
         let walking = dir != filemar_core::scape::math::Vec3::ZERO;
         if walking {
-            let dt = s.last_step.map_or(0.0, |t| (now - t) as f32).min(0.1);
+            let dt = self.last_step.map_or(0.0, |t| (now - t) as f32).min(0.1);
             let speed = sm::WALK_SPEED * if shift { sm::SPRINT_FACTOR } else { 1.0 };
-            s.user_moved();
-            s.camera.translate(dir * (speed * dt));
-            s.last_step = Some(now);
+            self.user_moved();
+            self.camera.translate(dir * (speed * dt));
+            self.last_step = Some(now);
         } else {
-            s.last_step = None;
+            self.last_step = None;
         }
-        s.flight.is_some() || s.travel.is_some() || s.glide.is_some() || walking
+        self.flight.is_some() || self.travel.is_some() || self.glide.is_some() || walking
     }
 
     /// The block of the shown item `item`.
-    fn scape_block_of_item(&self, item: u32) -> Option<u32> {
-        self.views.scape.item_blocks.get(&item).copied()
+    fn block_of_item(&self, item: u32) -> Option<u32> {
+        self.item_blocks.get(&item).copied()
     }
 
     /// The row of the shown item whose block is under the window point `p` (drop targets, middle click).
-    pub(super) fn scape_row_at(&self, p: V2) -> Option<usize> {
+    pub(super) fn row_at(&self, vcx: &ViewRead<'_>, p: V2) -> Option<usize> {
         // A scene older than the view would name another item.
-        if !self.views.scape.area.contains(p) || self.views.scape.built != Some(self.scape_key()) {
+        if !self.area.contains(p) || self.built != Some(self.scene_key(vcx)) {
             return None;
         }
-        let b = self.scape_pick(p)?;
-        match self.views.scape.scene.blocks[b as usize].owner {
-            Owner::Row(row) => Some(row as usize).filter(|&r| r < self.core.view.len()),
+        let b = self.pick(p)?;
+        match self.scene.blocks[b as usize].owner {
+            Owner::Row(row) => Some(row as usize).filter(|&r| r < vcx.core.view.len()),
             _ => None,
         }
     }
 
     /// What the scene is built from.
-    fn scape_key(&self) -> SceneKey {
-        let s = &*self.views.scape;
+    fn scene_key(&self, vcx: &ViewRead<'_>) -> SceneKey {
         (
-            self.core.view_version,
-            self.core.load_generation,
-            s.tree_version,
-            self.sized_count(),
-            self.is_fsn(),
-            s.prune_version,
+            vcx.core.view_version,
+            vcx.core.load_generation,
+            self.tree_version,
+            vcx.sized_count(),
+            vcx.core.mode() == ViewMode::Fsn,
+            self.prune_version,
         )
     }
 
     /// The overview of the shown folder: the landscape's, or the FSN view's fitted to the view's width.
-    fn scape_overview_pose(&self) -> Camera {
-        if !self.is_fsn() {
-            return view::overview(&self.views.scape.scene);
+    fn overview_pose(&self, vcx: &ViewRead<'_>) -> Camera {
+        if vcx.core.mode() != ViewMode::Fsn {
+            return view::overview(&self.scene);
         }
-        let a = self.views.scape.area;
+        let a = self.area;
         let aspect = if a.height() > 0.0 { a.width() / a.height() } else { 1.6 };
-        view::fsn_overview(&self.views.scape.scene, aspect)
+        view::fsn_overview(&self.scene, aspect)
     }
 
-    fn scape_pick(&self, p: V2) -> Option<u32> {
+    fn pick(&self, p: V2) -> Option<u32> {
         // The overview map covers what lies behind it.
-        if self.scape_in_map(p) {
+        if self.in_map(p) {
             return None;
         }
-        let ray = self.views.scape.projector().ray([p.x, p.y]);
-        self.views.scape.scene.pick(self.views.scape.camera.pos, ray)
+        let ray = self.projector().ray([p.x, p.y]);
+        self.scene.pick(self.camera.pos, ray)
     }
 
     /// The name shown for `owner`.
-    fn scape_name(&self, owner: Owner) -> &str {
+    fn name<'a>(&'a self, vcx: &'a ViewRead<'_>, owner: Owner) -> &'a str {
         match owner {
-            Owner::Root => self
+            Owner::Root => vcx
                 .core
                 .folder
                 .file_name()
                 .and_then(|n| n.to_str())
-                .unwrap_or_else(|| self.core.folder.to_str().unwrap_or("")),
-            Owner::Row(row) => self.display_name(self.core.view[row as usize] as usize),
-            Owner::Node(n) => self.views.scape.tree.as_ref().map_or("", |t| t.name(n)),
-            Owner::Behind(i) => self.scape_behind_name(i),
+                .unwrap_or_else(|| vcx.core.folder.to_str().unwrap_or("")),
+            Owner::Row(row) => vcx.display_name(vcx.core.view[row as usize] as usize),
+            Owner::Node(n) => self.tree.as_ref().map_or("", |t| t.name(n)),
+            Owner::Behind(i) => self.behind_name(i),
         }
     }
 
     /// Where the rename field goes in the landscape: over the label of the renamed item.
-    pub(super) fn scape_rename_rect(&self, item: u32, height: f32) -> Option<Rect> {
-        let b = self.scape_block_of_item(item)?;
-        let anchor = self.views.scape.scene.blocks[b as usize].label_anchor();
-        let p = self.views.scape.projector().point(anchor)?;
+    pub(super) fn rename_rect(&self, item: u32, height: f32) -> Option<Rect> {
+        let b = self.block_of_item(item)?;
+        let anchor = self.scene.blocks[b as usize].label_anchor();
+        let p = self.projector().point(anchor)?;
         let r = Rect::from_center_size(v2(p[0], p[1] - height / 2.0), v2(sm::RENAME_WIDTH, height));
-        self.views.scape.area.contains(r.center()).then_some(r)
+        self.area.contains(r.center()).then_some(r)
     }
 
     /// Zoom in the landscape: the camera moves forward (`true`) or back one step.
-    pub(super) fn scape_zoom(&mut self, forward: bool, cx: &mut Context<Self>) {
-        self.scape_dolly(if forward { 1.0 } else { -1.0 }, cx);
+    pub(super) fn zoom(&mut self, forward: bool, cx: &mut Context<FileList>) {
+        self.dolly(if forward { 1.0 } else { -1.0 }, cx);
     }
 
-    fn scape_dolly(&mut self, notches: f32, cx: &mut Context<Self>) {
-        let s = &mut *self.views.scape;
-        s.user_moved();
-        s.camera.translate(s.camera.forward() * (notches * sm::WHEEL_STEP));
+    pub(super) fn dolly(&mut self, notches: f32, cx: &mut Context<FileList>) {
+        self.user_moved();
+        self.camera.translate(self.camera.forward() * (notches * sm::WHEEL_STEP));
         cx.notify();
     }
 
     /// Flies back to the overview of the shown folder (Home).
-    pub(super) fn scape_overview(&mut self, cx: &mut Context<Self>) {
-        let to = self.scape_overview_pose();
-        self.views.scape.fly(to, cx);
+    pub(super) fn overview(&mut self, vcx: &mut ViewMut<'_>, cx: &mut Context<FileList>) {
+        let to = self.overview_pose(&vcx.read());
+        self.fly(to, cx);
         cx.notify();
     }
 
     /// Flies to the bird's-eye view, high above the shown folder looking straight down, or back to the overview
     /// when the camera is already there.
-    pub fn toggle_birds_eye(&mut self, cx: &mut Context<Self>) {
-        if !self.is_landscape() {
+    pub(in crate::list) fn toggle_birds_eye(&mut self, vcx: &mut ViewMut<'_>, cx: &mut Context<FileList>) {
+        if !self.is_landscape(&vcx.read()) {
             return;
         }
-        if self.views.scape.birds_eye {
-            return self.scape_overview(cx);
+        if self.birds_eye {
+            return self.overview(vcx, cx);
         }
-        let to = view::birds_eye(&self.views.scape.scene);
-        self.views.scape.fly(to, cx);
-        self.views.scape.birds_eye = true;
+        let to = view::birds_eye(&self.scene);
+        self.fly(to, cx);
+        self.birds_eye = true;
         cx.notify();
     }
 
     /// Whether the landscape's camera is in (or flying to) the bird's-eye view.
-    pub fn in_birds_eye(&self) -> bool {
-        self.is_landscape() && self.views.scape.birds_eye
+    pub(in crate::list) fn in_birds_eye(&self, vcx: &ViewRead<'_>) -> bool {
+        self.is_landscape(vcx) && self.birds_eye
     }
 
     /// Whether a 3D view shows the list: the landscape or the FSN view, which share this machinery.
-    pub(super) fn is_landscape(&self) -> bool {
-        matches!(self.core.mode(), ViewMode::Landscape | ViewMode::Fsn)
-    }
-
-    pub(super) fn is_fsn(&self) -> bool {
-        self.core.mode() == ViewMode::Fsn
+    pub(super) fn is_landscape(&self, vcx: &ViewRead<'_>) -> bool {
+        matches!(vcx.core.mode(), ViewMode::Landscape | ViewMode::Fsn)
     }
 }

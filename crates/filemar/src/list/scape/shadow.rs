@@ -3,7 +3,7 @@
 //! instead of floating over it. Far blocks, drawn as two rectangles at the coarser detail level, get none. One path
 //! per platform, painted right after the platform so nearer platforms still cover it.
 
-use super::super::FileList;
+use super::Scape;
 use crate::theme::scape::{self as sm, ScapeColors};
 use filemar_core::scape::math::vec3;
 use filemar_core::scape::project::{P2, Poly, Projector};
@@ -16,10 +16,10 @@ fn pp(p: P2) -> gpui::Point<Pixels> {
     point(px(p[0]), px(p[1]))
 }
 
-impl FileList {
+impl Scape {
     /// The shadows of the near blocks standing on platform `platform`, whose top is at height `top`.
     pub(super) fn paint_shadows(&self, window: &mut Window, pr: &Projector, platform: u32, top: f32, c: &ScapeColors) {
-        let scene = &self.views.scape.scene;
+        let scene = &self.scene;
         let Some(g) = scene.group_of(platform).filter(|g| g.first == platform) else { return };
         let eye = pr.eye();
         let near = (g.bounds.center().distance(eye) - g.bounds.radius()).max(0.0);

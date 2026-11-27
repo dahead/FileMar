@@ -181,7 +181,9 @@ impl FileList {
         let r = self.rename.as_ref()?;
         let row = row_of(&self.core.view, r.item)?;
         match self.core.mode() {
-            ViewMode::Landscape | ViewMode::Fsn => return self.scape_rename_rect(r.item, m::LIST_ROW_HEIGHT - 4.0),
+            ViewMode::Landscape | ViewMode::Fsn => {
+                return self.read_views(|v, _| v.scape.rename_rect(r.item, m::LIST_ROW_HEIGHT - 4.0));
+            }
             ViewMode::Timeline => {
                 return self.read_views(|v, _| v.timeline.rename_rect(r.item, m::LIST_ROW_HEIGHT - 4.0));
             }

@@ -262,6 +262,11 @@ impl<'a> ListInfo<'a> {
         marks
     }
 
+    /// Whether the size of folder `item` was calculated (its size is then the total of its contents).
+    pub fn folder_size_known(&self, core: &ListCore, item: u32) -> bool {
+        self.sized.known(core.load_generation, item)
+    }
+
     /// Number of folders whose size is known.
     pub fn sized_count(&self) -> usize {
         self.sized.count()

@@ -5,38 +5,34 @@
 //! it stands in), and that platform rises while the drag hovers over it. The hinterland's platforms take drops too.
 //! The metro map's picked stations work the same way through the functions here.
 
-use super::super::FileList;
 use super::super::geom::V2;
+use super::Scape;
+use crate::list::view_cx::{ViewMut, ViewRead};
 use filemar_core::scape::scene::Owner;
 use std::path::PathBuf;
 
-impl FileList {
+impl Scape {
     /// Whether scanned items are picked.
-    pub(in crate::list) fn scape_has_picks(&self) -> bool {
-        !self.views.scape.picked.is_empty()
+    pub(in crate::list) fn has_picks(&self) -> bool {
+        !self.picked.is_empty()
     }
 
     /// The picked scanned items: path and whether it is a folder.
-    pub(in crate::list) fn scape_picked_paths(&self) -> Vec<(PathBuf, bool)> {
-        let Some(tree) = self.views.scape.tree.as_deref() else { return Vec::new() };
-        self.views
-            .scape
-            .picked
-            .iter()
-            .map(|&n| (tree.path(&self.core.folder, n), tree.nodes[n as usize].is_folder()))
-            .collect()
+    pub(in crate::list) fn picked_paths(&self, vcx: &ViewRead<'_>) -> Vec<(PathBuf, bool)> {
+        let Some(tree) = self.tree.as_deref() else { return Vec::new() };
+        self.picked.iter().map(|&n| (tree.path(&vcx.core.folder, n), tree.nodes[n as usize].is_folder())).collect()
     }
 
     /// Number of picked scanned folders.
-    pub(in crate::list) fn scape_picked_folders(&self) -> usize {
-        let Some(tree) = self.views.scape.tree.as_deref() else { return 0 };
-        self.views.scape.picked.iter().filter(|&&n| tree.nodes[n as usize].is_folder()).count()
+    pub(in crate::list) fn picked_folders(&self) -> usize {
+        let Some(tree) = self.tree.as_deref() else { return 0 };
+        self.picked.iter().filter(|&&n| tree.nodes[n as usize].is_folder()).count()
     }
 
     /// Picks the scanned item `node` alone, or (`toggle`) adds or removes it; the list's selection goes.
-    pub(super) fn scape_pick_node(&mut self, node: u32, toggle: bool) {
-        self.core.sel.clear();
-        let picked = &mut self.views.scape.picked;
+    pub(super) fn pick_node(&mut self, vcx: &mut ViewMut<'_>, node: u32, toggle: bool) {
+        vcx.core.sel.clear();
+        let picked = &mut self.picked;
         match (toggle, picked.iter().position(|&n| n == node)) {
             (true, Some(pos)) => {
                 picked.remove(pos);
@@ -50,42 +46,47 @@ impl FileList {
     }
 
     /// The platform a drag hovers over.
-    pub(in crate::list) fn scape_drop_block(&self) -> Option<u32> {
-        self.views.scape.drop_block
+    pub(in crate::list) fn drop_block(&self) -> Option<u32> {
+        self.drop_block
     }
 
     /// The drag left: no platform rises; returns whether one did.
-    pub(in crate::list) fn scape_forget_drop(&mut self) -> bool {
-        self.views.scape.drop_block.take().is_some()
+    pub(in crate::list) fn forget_drop(&mut self) -> bool {
+        self.drop_block.take().is_some()
     }
 
     /// The folder a drop at the window point `p` goes to in the landscape: the platform under the pointer, or the
     /// one the file under it stands on, else the shown folder; `None` refuses a folder dropped onto itself or into
     /// a folder below it.
-    pub(in crate::list) fn scape_drop_target(&mut self, p: V2, dragged: &[PathBuf]) -> Option<PathBuf> {
-        self.views.scape.drop_block = None;
+    pub(in crate::list) fn drop_target(
+        &mut self,
+        vcx: &mut ViewMut<'_>,
+        p: V2,
+        dragged: &[PathBuf],
+    ) -> Option<PathBuf> {
+        self.drop_block = None;
         // A scene older than the view would name another item.
-        let current = self.views.scape.area.contains(p) && self.views.scape.built == Some(self.scape_key());
-        let Some(b) = self.scape_pick(p).filter(|_| current) else { return Some(self.core.folder.clone()) };
-        let scene = &self.views.scape.scene;
+        let current = self.area.contains(p) && self.built == Some(self.scene_key(&vcx.read()));
+        let Some(b) = self.pick(p).filter(|_| current) else { return Some(vcx.core.folder.clone()) };
+        let scene = &self.scene;
         let platform =
             if scene.blocks[b as usize].is_platform() { b } else { scene.group_of(b).map_or(0, |g| g.first) };
         let path = match scene.blocks[platform as usize].owner {
-            Owner::Root => return Some(self.core.folder.clone()),
+            Owner::Root => return Some(vcx.core.folder.clone()),
             Owner::Row(row) => {
-                let item = *self.core.view.get(row as usize)?;
-                self.core.drop_row = Some(row as usize);
-                self.item_path(item as usize)
+                let item = *vcx.core.view.get(row as usize)?;
+                vcx.core.drop_row = Some(row as usize);
+                vcx.item_path(item as usize)
             }
-            Owner::Node(n) => self.views.scape.tree.as_deref()?.path(&self.core.folder, n),
-            Owner::Behind(i) => self.scape_behind_drop(i)?,
+            Owner::Node(n) => self.tree.as_deref()?.path(&vcx.core.folder, n),
+            Owner::Behind(i) => self.behind_drop(i)?,
         };
         if dragged.iter().any(|d| path.starts_with(d)) {
-            self.core.drop_row = None;
+            vcx.core.drop_row = None;
             return None;
         }
-        self.views.scape.drop_block = Some(platform);
-        self.scape_note_drop(Some(platform));
+        self.drop_block = Some(platform);
+        self.note_drop(vcx, Some(platform));
         Some(path)
     }
 }

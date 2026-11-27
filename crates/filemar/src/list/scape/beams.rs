@@ -7,8 +7,9 @@
 //! matches are found once per text and scene; a frame only projects them.
 
 use super::super::FileList;
-use super::super::search::Scope;
+use super::Scape;
 use super::ground::{self, line_quad};
+use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::theme::scape::{self as sm, ScapeColors};
 use filemar_core::listing::filter::TextFilter;
 use filemar_core::scape::found::Found;
@@ -16,6 +17,7 @@ use filemar_core::scape::math::{Vec3, vec3};
 use filemar_core::scape::project::Projector;
 use filemar_core::scape::scan::NONE;
 use filemar_core::scape::scene::Owner;
+use filemar_core::settings::ViewMode;
 use gpui::{Context, Window};
 use std::collections::HashSet;
 
@@ -34,20 +36,14 @@ pub(super) struct Beams {
     lower: String,
 }
 
-impl FileList {
-    /// The text the beams look for and whether it is a prefix: what type-ahead collects while it is typed, else
-    /// the filter's text.
-    pub(in crate::list) fn scape_beam_query(&self) -> Option<(&str, bool)> {
-        self.info().beam_query()
-    }
-
+impl Scape {
     /// Finds the matches again when the text or the scene changed (the FSN view's count of them is shown in the
     /// filter's summary, so the bars are asked to follow).
-    pub(super) fn scape_update_beams(&mut self, cx: &mut Context<Self>) {
-        let found = self.fsn_found();
-        let mut beams = std::mem::take(&mut self.views.scape.beams);
-        let key = Some(self.scape_key());
-        let query = self.scape_beam_query();
+    pub(super) fn update_beams(&mut self, vcx: &mut ViewMut<'_>, cx: &mut Context<FileList>) {
+        let found = self.found(&vcx.read());
+        let mut beams = std::mem::take(&mut self.beams);
+        let key = Some(self.scene_key(&vcx.read()));
+        let query = vcx.beam_query();
         let same = match query {
             Some((text, prefix)) => beams.scene == key && beams.prefix == prefix && beams.query == text,
             None => beams.query.is_empty(),
@@ -60,41 +56,41 @@ impl FileList {
             if let Some((text, prefix)) = query {
                 (beams.prefix, beams.scene) = (prefix, key);
                 beams.query.push_str(text);
-                self.scape_find_beams(text, prefix, &mut beams);
-                if self.is_fsn() {
-                    self.fsn_find_ways(&mut beams);
+                self.find_beams(&vcx.read(), text, prefix, &mut beams);
+                if vcx.core.mode() == ViewMode::Fsn {
+                    self.find_ways(&mut beams);
                 }
             }
         }
-        self.views.scape.beams = beams;
-        if self.fsn_found() != found {
+        self.beams = beams;
+        if self.found(&vcx.read()) != found {
             cx.notify();
         }
     }
 
     /// The number of the FSN view's matches of the filter's text (`None`: not filtering in the FSN view).
-    pub fn fsn_found(&self) -> Option<usize> {
-        let b = &self.views.scape.beams;
-        (self.is_fsn() && !b.prefix && !b.query.is_empty()).then_some(b.blocks.len())
+    pub(in crate::list) fn found(&self, vcx: &ViewRead<'_>) -> Option<usize> {
+        let b = &self.beams;
+        (vcx.core.mode() == ViewMode::Fsn && !b.prefix && !b.query.is_empty()).then_some(b.blocks.len())
     }
 
-    fn scape_find_beams(&self, text: &str, prefix: bool, beams: &mut Beams) {
+    fn find_beams(&self, vcx: &ViewRead<'_>, text: &str, prefix: bool, beams: &mut Beams) {
         let filter = if prefix { None } else { TextFilter::new(text) };
         let matches = |lower: &str| {
             if prefix { lower.starts_with(text) } else { filter.as_ref().is_some_and(|f| f.matches(lower)) }
         };
-        let tree = self.views.scape.tree.as_deref();
-        for (b, block) in self.views.scape.scene.blocks.iter().enumerate() {
+        let tree = self.tree.as_deref();
+        for (b, block) in self.scene.blocks.iter().enumerate() {
             let hit = match block.owner {
                 Owner::Root => false,
                 Owner::Row(row) => {
-                    self.core.view.get(row as usize).is_some_and(|&i| matches(self.core.listing.lower(i as usize)))
+                    vcx.core.view.get(row as usize).is_some_and(|&i| matches(vcx.core.listing.lower(i as usize)))
                 }
                 Owner::Node(n) => tree.is_some_and(|t| matches(t.lower(n))),
                 Owner::Behind(0) => false,
                 Owner::Behind(i) => {
                     beams.lower.clear();
-                    beams.lower.extend(self.scape_behind_name(i).chars().flat_map(char::to_lowercase));
+                    beams.lower.extend(self.behind_name(i).chars().flat_map(char::to_lowercase));
                     matches(&beams.lower)
                 }
             };
@@ -105,8 +101,8 @@ impl FileList {
     }
 
     /// The FSN view's ways to the matches: what stays bright and the lines of the lit wires.
-    fn fsn_find_ways(&self, beams: &mut Beams) {
-        let scene = &self.views.scape.scene;
+    fn find_ways(&self, beams: &mut Beams) {
+        let scene = &self.scene;
         scene.find_ways(&beams.blocks, &mut beams.found);
         for &m in &beams.found.wires {
             let way = scene.way(&scene.members[m as usize]);
@@ -115,23 +111,23 @@ impl FileList {
     }
 
     /// Whether block `b` fades in the FSN view's search: it neither matches nor leads to a match.
-    pub(super) fn scape_search_faded(&self, b: u32) -> bool {
-        self.views.scape.beams.found.bright.get(b as usize).is_some_and(|&bright| !bright)
+    pub(super) fn search_faded(&self, b: u32) -> bool {
+        self.beams.found.bright.get(b as usize).is_some_and(|&bright| !bright)
     }
 
     /// Whether the FSN view's search has a match to go to.
-    pub(in crate::list) fn scape_has_matches(&self) -> bool {
-        self.is_fsn() && !self.views.scape.beams.blocks.is_empty()
+    pub(in crate::list) fn has_matches(&self, vcx: &ViewRead<'_>) -> bool {
+        vcx.core.mode() == ViewMode::Fsn && !self.beams.blocks.is_empty()
     }
 
     /// Next (`forward`) or previous match after the current object in the scene's order (the tree, depth first),
     /// wrapping around: it is selected and flies to the middle of the view.
-    pub(in crate::list) fn scape_go_to_match(&mut self, forward: bool, cx: &mut Context<Self>) {
-        let hits = &self.views.scape.beams.blocks;
-        if !self.is_fsn() || hits.is_empty() || self.views.scape.built != Some(self.scape_key()) {
+    pub(in crate::list) fn go_to_match(&mut self, vcx: &mut ViewMut<'_>, forward: bool, cx: &mut Context<FileList>) {
+        let hits = &self.beams.blocks;
+        if vcx.core.mode() != ViewMode::Fsn || hits.is_empty() || self.built != Some(self.scene_key(&vcx.read())) {
             return;
         }
-        let current = self.fsn_current();
+        let current = self.current(&vcx.read());
         let target = if forward {
             hits.get(hits.partition_point(|&b| b <= current)).or(hits.first())
         } else {
@@ -139,8 +135,8 @@ impl FileList {
             before.checked_sub(1).and_then(|i| hits.get(i)).or(hits.last())
         };
         if let Some(&b) = target {
-            self.core.keyboard_focus = true;
-            self.fsn_go_to(b, cx);
+            vcx.core.keyboard_focus = true;
+            self.go_to(vcx, b, cx);
         }
     }
 
@@ -149,8 +145,8 @@ impl FileList {
     pub(super) fn paint_beams(&self, window: &mut Window, pr: &Projector, c: &ScapeColors) {
         let (mut glow, mut core, mut upper) = (None, None, None);
         let eye = pr.eye();
-        for &b in self.views.scape.beams.blocks.iter().take(sm::MAX_BEAMS) {
-            let aabb = &self.views.scape.scene.blocks[b as usize].aabb;
+        for &b in self.beams.blocks.iter().take(sm::MAX_BEAMS) {
+            let aabb = &self.scene.blocks[b as usize].aabb;
             let (x, z, y) = ((aabb.min.x + aabb.max.x) * 0.5, (aabb.min.z + aabb.max.z) * 0.5, aabb.max.y);
             let (base, mid, top) =
                 (vec3(x, y, z), vec3(x, y + sm::BEAM_HEIGHT * 0.25, z), vec3(x, y + sm::BEAM_HEIGHT, z));
@@ -169,13 +165,13 @@ impl FileList {
 
     /// The shown folder's subfolders (by name) with a match of the filter's text somewhere below them: the
     /// landscape keeps them while it filters, so the beams can show the matches in them.
-    pub(in crate::list) fn scape_deep_matches(&self) -> HashSet<String> {
+    pub(in crate::list) fn deep_matches(&self, vcx: &ViewRead<'_>) -> HashSet<String> {
         let mut kept = HashSet::new();
         // The FSN view keeps every item while it filters.
-        let applies =
-            self.is_landscape() && !self.is_fsn() && self.find.scope == Scope::Folder && self.find.quick.is_empty();
-        let Some(tree) = self.views.scape.tree.as_deref().filter(|_| applies) else { return kept };
-        let Some(filter) = TextFilter::new(&self.find.text) else { return kept };
+        let text = vcx.filter_text().filter(|_| !vcx.has_quick_filter());
+        let applies = self.is_landscape(vcx) && vcx.core.mode() != ViewMode::Fsn && text.is_some();
+        let Some(tree) = self.tree.as_deref().filter(|_| applies) else { return kept };
+        let Some(filter) = TextFilter::new(text.unwrap_or_default()) else { return kept };
         let mut hit = vec![false; tree.tops as usize];
         let mut lower = String::new();
         for n in tree.tops..tree.nodes.len() as u32 {

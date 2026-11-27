@@ -22,6 +22,11 @@ pub(super) struct SizedDirs {
 }
 
 impl SizedDirs {
+    /// Whether the size of folder `item` of load `load` is known.
+    pub(super) fn known(&self, load: u64, item: u32) -> bool {
+        self.generation == load && self.items.contains(&item)
+    }
+
     /// Number of folders whose size is known.
     pub(super) fn count(&self) -> usize {
         self.items.len()
@@ -104,7 +109,7 @@ impl FileList {
 
     /// The size of folder `item` is known (shown in the Size column).
     pub(super) fn folder_size_known(&self, item: u32) -> bool {
-        self.sized.generation == self.core.load_generation && self.sized.items.contains(&item)
+        self.info().folder_size_known(&self.core, item)
     }
 
     /// A reload replaced `old` by the shown listing: the calculated sizes go over to the same names. Returns whether

@@ -3,28 +3,37 @@
 //! (the one the arrow keys go from) gets a stronger one. Only the nearest visible ones are drawn, far ones first, each
 //! as two convex paths (the cone's outline and the spot).
 
-use super::super::FileList;
+use super::Scape;
 use super::live::LIVE_BASE;
+use crate::list::view_cx::ViewMut;
 use crate::theme::scape::{self as sm, ScapeColors};
 use filemar_core::scape::math::{Aabb, vec3};
 use filemar_core::scape::project::{P2, Projector};
+use filemar_core::settings::ViewMode;
 use gpui::{Path, Pixels, Rgba, Window, point, px};
 
 /// Points of a spot's rim, and of a cone's outline (the rim and the apex).
 const RIM: usize = sm::CONE_SEGMENTS;
 
-impl FileList {
+impl Scape {
     /// The light cones over the selected objects among `visible` (the frame's blocks with their distances).
-    pub(super) fn paint_cones(&mut self, window: &mut Window, pr: &Projector, visible: &[(u32, f32)], c: &ScapeColors) {
-        if !self.is_fsn() || (!self.has_selection() && self.views.scape.picked.is_empty()) {
+    pub(super) fn paint_cones(
+        &mut self,
+        vcx: &mut ViewMut<'_>,
+        window: &mut Window,
+        pr: &Projector,
+        visible: &[(u32, f32)],
+        c: &ScapeColors,
+    ) {
+        if vcx.core.mode() != ViewMode::Fsn || (!vcx.core.has_selection() && self.picked.is_empty()) {
             return;
         }
-        let current = self.fsn_current();
-        let mut cones = std::mem::take(&mut self.views.scape.cones);
+        let current = self.current(&vcx.read());
+        let mut cones = std::mem::take(&mut self.cones);
         cones.clear();
-        let scene = &self.views.scape.scene;
+        let scene = &self.scene;
         cones.extend(visible.iter().copied().filter(|&(b, _)| {
-            b < LIVE_BASE && (b == current || self.scape_is_selected(scene.blocks[b as usize].owner))
+            b < LIVE_BASE && (b == current || self.is_selected(&vcx.read(), scene.blocks[b as usize].owner))
         }));
         if cones.len() > sm::MAX_CONES {
             cones.select_nth_unstable_by(sm::MAX_CONES, |a, b| a.1.total_cmp(&b.1));
@@ -36,7 +45,7 @@ impl FileList {
             let (cone, spot) = if b == current { (c.cone_strong, c.spot_strong) } else { (c.cone, c.spot) };
             paint_cone(window, pr, &block.aabb, block.is_platform(), (cone, spot));
         }
-        self.views.scape.cones = cones;
+        self.cones = cones;
     }
 }
 

@@ -6,6 +6,8 @@
 use super::super::FileList;
 use super::super::geom::{V2, v2};
 use super::super::text::Painter;
+use super::Scape;
+use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::theme::scape::{self as sm, ScapeColors};
 use filemar_core::scape::project::Projector;
 use filemar_core::scape::scene::Owner;
@@ -41,86 +43,82 @@ pub(super) struct RoadState {
     pub way: Option<(u32, usize)>,
 }
 
-impl FileList {
+impl Scape {
     /// The road with a line under the window point `p`.
-    pub(super) fn scape_pick_road(&self, p: V2) -> Option<u32> {
-        let pr = self.views.scape.projector();
-        view::pick_road(&self.views.scape.scene, &pr, [p.x, p.y], sm::ROAD_PICK_PIXELS, sm::DRAW_DISTANCE)
+    pub(super) fn pick_road(&self, p: V2) -> Option<u32> {
+        let pr = self.projector();
+        view::pick_road(&self.scene, &pr, [p.x, p.y], sm::ROAD_PICK_PIXELS, sm::DRAW_DISTANCE)
     }
 
     /// The FSN view's wire under the window point `p`: road and member.
-    pub(super) fn scape_pick_way(&self, p: V2) -> Option<(u32, usize)> {
-        let pr = self.views.scape.projector();
-        view::pick_way(&self.views.scape.scene, &pr, [p.x, p.y], sm::ROAD_PICK_PIXELS, sm::DRAW_DISTANCE)
+    pub(super) fn pick_way(&self, p: V2) -> Option<(u32, usize)> {
+        let pr = self.projector();
+        view::pick_way(&self.scene, &pr, [p.x, p.y], sm::ROAD_PICK_PIXELS, sm::DRAW_DISTANCE)
     }
 
     /// Chooses `road` (`None`: lets the chosen one go) and flies to show it.
-    pub(super) fn scape_choose_road(&mut self, road: Option<u32>, cx: &mut Context<Self>) {
-        self.views.scape.roads.chosen = road;
-        self.views.scape.roads.start = road.and_then(|r| self.scape_road_start(r));
+    pub(super) fn choose_road(&mut self, vcx: &mut ViewMut<'_>, road: Option<u32>, cx: &mut Context<FileList>) {
+        self.roads.chosen = road;
+        self.roads.start = road.and_then(|r| self.road_start(&vcx.read(), r));
         if let Some(r) = road {
-            let to = view::road(&self.views.scape.scene, r);
-            self.views.scape.fly(to, cx);
+            let to = view::road(&self.scene, r);
+            self.fly(to, cx);
         }
         cx.notify();
     }
 
-    fn scape_road_start(&self, road: u32) -> Option<RoadStart> {
-        let parent = self.views.scape.scene.roads[road as usize].parent;
-        Some(match self.views.scape.scene.blocks[parent as usize].owner {
+    fn road_start(&self, vcx: &ViewRead<'_>, road: u32) -> Option<RoadStart> {
+        let parent = self.scene.roads[road as usize].parent;
+        Some(match self.scene.blocks[parent as usize].owner {
             Owner::Root => RoadStart::Root,
             Owner::Row(row) => {
-                RoadStart::Item { item: *self.core.view.get(row as usize)?, generation: self.core.load_generation }
+                RoadStart::Item { item: *vcx.core.view.get(row as usize)?, generation: vcx.core.load_generation }
             }
-            Owner::Node(node) => RoadStart::Node { node, tree: self.views.scape.tree_version },
+            Owner::Node(node) => RoadStart::Node { node, tree: self.tree_version },
             Owner::Behind(_) => RoadStart::Parent,
         })
     }
 
     /// Finds the chosen road again in a rebuilt scene (lets it go when its folder is gone) and forgets the
     /// hovered one.
-    pub(super) fn scape_roads_rebuilt(&mut self) {
-        let s = &*self.views.scape;
-        let owner = match s.roads.start {
+    pub(super) fn roads_rebuilt(&mut self, vcx: &mut ViewMut<'_>) {
+        let owner = match self.roads.start {
             Some(RoadStart::Root) => Some(Owner::Root),
-            Some(RoadStart::Item { item, generation }) if generation == self.core.load_generation => {
-                super::super::selection::row_of(&self.core.view, item).map(|row| Owner::Row(row as u32))
+            Some(RoadStart::Item { item, generation }) if generation == vcx.core.load_generation => {
+                super::super::selection::row_of(&vcx.core.view, item).map(|row| Owner::Row(row as u32))
             }
-            Some(RoadStart::Node { node, tree }) if tree == s.tree_version => Some(Owner::Node(node)),
+            Some(RoadStart::Node { node, tree }) if tree == self.tree_version => Some(Owner::Node(node)),
             Some(RoadStart::Parent) => Some(Owner::Behind(0)),
             _ => None,
         };
-        let chosen = owner.and_then(|o| s.scene.block_of(o)).and_then(|b| s.scene.road_of(b));
-        let start = chosen.and(s.roads.start);
-        self.views.scape.roads = RoadState { chosen, start, hovered: None, way: None };
+        let chosen = owner.and_then(|o| self.scene.block_of(o)).and_then(|b| self.scene.road_of(b));
+        let start = chosen.and(self.roads.start);
+        self.roads = RoadState { chosen, start, hovered: None, way: None };
     }
 
     /// Whether block `b` is the platform of a subfolder along the chosen road (its name stands on the road).
-    pub(super) fn scape_on_road(&self, b: u32) -> bool {
-        let scene = &self.views.scape.scene;
-        self.views
-            .scape
-            .roads
-            .chosen
-            .is_some_and(|r| scene.road_members(r).binary_search_by_key(&b, |m| m.block).is_ok())
+    pub(super) fn on_road(&self, b: u32) -> bool {
+        let scene = &self.scene;
+        self.roads.chosen.is_some_and(|r| scene.road_members(r).binary_search_by_key(&b, |m| m.block).is_ok())
     }
 
     /// Whether block `b` is the platform of the folder the chosen road starts at.
-    pub(super) fn scape_road_parent(&self, b: u32) -> bool {
-        self.views.scape.roads.chosen.is_some_and(|r| self.views.scape.scene.roads[r as usize].parent == b)
+    pub(super) fn road_parent(&self, b: u32) -> bool {
+        self.roads.chosen.is_some_and(|r| self.scene.roads[r as usize].parent == b)
     }
 
     /// The names of the chosen road's subfolders on their stubs, far ones first so near ones stay readable;
     /// `order` is a buffer kept across frames.
     pub(super) fn paint_road_labels(
         &self,
+        vcx: &ViewRead<'_>,
         pt: &mut Painter,
         pr: &Projector,
         order: &mut Vec<(u32, f32)>,
         c: &ScapeColors,
     ) {
-        let Some(r) = self.views.scape.roads.chosen else { return };
-        let members = self.views.scape.scene.road_members(r);
+        let Some(r) = self.roads.chosen else { return };
+        let members = self.scene.road_members(r);
         let eye = pr.eye();
         order.clear();
         for (i, m) in members.iter().enumerate() {
@@ -132,11 +130,11 @@ impl FileList {
         order.sort_unstable_by(|a, b| b.1.total_cmp(&a.1));
         for &(i, _) in order.iter() {
             let m = members[i as usize];
-            let Some(p) = pr.point(m.sign).filter(|p| self.views.scape.area.contains(v2(p[0], p[1]))) else { continue };
-            let owner = self.views.scape.scene.blocks[m.block as usize].owner;
-            let marked = self.views.scape.hovered == Some(m.block) || self.scape_is_selected(owner);
+            let Some(p) = pr.point(m.sign).filter(|p| self.area.contains(v2(p[0], p[1]))) else { continue };
+            let owner = self.scene.blocks[m.block as usize].owner;
+            let marked = self.hovered == Some(m.block) || self.is_selected(vcx, owner);
             let text = if marked { c.accent } else { c.label_text };
-            super::paint::label(pt, self.scape_name(owner), v2(p[0], p[1]), text, c.label_bg, Some(c.road));
+            super::paint::label(pt, self.name(vcx, owner), v2(p[0], p[1]), text, c.label_bg, Some(c.road));
         }
     }
 }

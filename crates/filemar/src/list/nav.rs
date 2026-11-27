@@ -61,7 +61,7 @@ impl FileList {
     /// Shows `folder` without recording it in the history (back / forward, first show).
     pub fn show_folder(&mut self, folder: PathBuf, cx: &mut Context<Self>) {
         // While the landscape still shows the folder being left: where its camera flies from.
-        self.scape_leaving(&folder);
+        self.with_views(cx, |v, vcx, _| v.scape.made_mut().map(|s| s.leaving(vcx, &folder)));
         if self.search.take().is_some() {
             // Search results are not cached (the folder's own items already are).
             self.core.folder = PathBuf::new();
@@ -262,7 +262,7 @@ impl FileList {
         self.removed += applied.removed.len();
         // Before the view changes: the timeline and the landscape still know where the gone items stood.
         self.with_views(cx, |v, vcx, cx| v.timeline.made_mut().map(|t| t.changes(vcx, &applied, cx)));
-        self.scape_changes(&applied);
+        self.with_views(cx, |v, vcx, _| v.scape.made_mut().map(|s| s.changes(vcx, &applied)));
         self.with_views(cx, |v, vcx, _| v.metro.made_mut().map(|m| m.changes(vcx, &applied)));
         self.with_views(cx, |v, vcx, cx| v.fps.made_mut().map(|f| f.changes(vcx, &applied, cx)));
         self.with_views(cx, |v, vcx, cx| v.plat.made_mut().map(|p| p.changes(vcx, &applied, cx)));

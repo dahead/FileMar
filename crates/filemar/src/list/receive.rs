@@ -131,8 +131,12 @@ impl FileList {
             Async::ResultsGone(generation, gone) => self.remove_results(generation, &gone),
             Async::FolderSize(size) => self.set_folder_size(size),
             Async::Media(key, read) => self.set_media(key, read),
-            Async::Scape(generation, tree, tags) => self.set_scape_tree(generation, tree, tags),
-            Async::ScapeBehind(generation, behind) => self.set_scape_behind(generation, behind),
+            Async::Scape(generation, tree, tags) => {
+                self.with_views(cx, |v, vcx, _| v.scape.set_tree(vcx, generation, tree, tags));
+            }
+            Async::ScapeBehind(generation, behind) => {
+                self.with_views(cx, |v, vcx, _| v.scape.set_behind(vcx, generation, behind));
+            }
             Async::Timeline(key, tree, names) => {
                 self.with_views(cx, |v, vcx, _| v.timeline.set_folders(vcx, key, tree, names));
             }

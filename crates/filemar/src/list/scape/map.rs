@@ -8,7 +8,9 @@
 use super::super::FileList;
 use super::super::geom::{Rect, V2, v2};
 use super::super::text::Painter;
+use super::Scape;
 use super::ground::{self, line_quad};
+use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::shared::Shared;
 use crate::theme::scape::{self as sm, ScapeColors};
 use filemar_core::scape::camera::FOV_Y;
@@ -16,6 +18,7 @@ use filemar_core::scape::map::{MapFrame, platform_at};
 use filemar_core::scape::math::Vec3;
 use filemar_core::scape::project::P2;
 use filemar_core::scape::view;
+use filemar_core::settings::ViewMode;
 use gpui::{Context, MouseButton, Path, Pixels, point, px};
 
 #[derive(Default)]
@@ -26,14 +29,14 @@ pub(super) struct MapState {
     press: Option<(V2, f32)>,
 }
 
-impl FileList {
+impl Scape {
     /// Places the map for a frame of the view's area `area` (hidden in other views, by the setting, or when the view
     /// is too small for it).
-    pub(super) fn scape_layout_map(&mut self, area: Rect, cx: &gpui::App) {
-        let on = self.is_fsn() && Shared::get(cx).settings.fsn_map;
+    pub(super) fn layout_map(&mut self, vcx: &mut ViewMut<'_>, area: Rect, cx: &gpui::App) {
+        let on = vcx.core.mode() == ViewMode::Fsn && Shared::get(cx).settings.fsn_map;
         let max = sm::MAP_MAX.min(area.width().min(area.height()) * sm::MAP_SHARE) - 2.0 * sm::MAP_PAD;
-        let frame = on.then(|| MapFrame::fit(&self.views.scape.scene, max, sm::MAP_MIN_SIDE)).flatten();
-        self.views.scape.map.shown = frame.filter(|_| max >= sm::MAP_MIN_SIDE).map(|f| {
+        let frame = on.then(|| MapFrame::fit(&self.scene, max, sm::MAP_MIN_SIDE)).flatten();
+        self.map.shown = frame.filter(|_| max >= sm::MAP_MIN_SIDE).map(|f| {
             let size = v2(f.size[0], f.size[1]);
             let min = v2(area.right() - sm::MAP_MARGIN - size.x - 2.0 * sm::MAP_PAD, area.top() + sm::MAP_MARGIN);
             let panel = Rect::from_min_size(min, size + v2(2.0, 2.0) * sm::MAP_PAD);
@@ -42,19 +45,19 @@ impl FileList {
     }
 
     /// Whether the window point `p` is over the map.
-    pub(super) fn scape_in_map(&self, p: V2) -> bool {
-        self.views.scape.map.shown.is_some_and(|(panel, ..)| panel.contains(p))
+    pub(super) fn in_map(&self, p: V2) -> bool {
+        self.map.shown.is_some_and(|(panel, ..)| panel.contains(p))
     }
 
-    pub(super) fn paint_map(&self, pt: &mut Painter, c: &ScapeColors) {
-        let Some((panel, inner, frame)) = self.views.scape.map.shown else { return };
+    pub(super) fn paint_map(&self, vcx: &ViewRead<'_>, pt: &mut Painter, c: &ScapeColors) {
+        let Some((panel, inner, frame)) = self.map.shown else { return };
         pt.rect(panel, sm::MAP_RADIUS, c.map_bg);
         pt.stroke(panel, sm::MAP_RADIUS, 1.0, c.map_rim);
         let at = |p: Vec3| -> P2 {
             let m = frame.to_map(p);
             [inner.left() + m[0], inner.top() + m[1]]
         };
-        let scene = &self.views.scape.scene;
+        let scene = &self.scene;
         pt.clipped(panel, |pt| {
             let window = &mut *pt.window;
             let mut wires = None;
@@ -65,20 +68,20 @@ impl FileList {
             let (mut bright, mut faded) = (None, None);
             for g in &scene.groups {
                 let a = &scene.blocks[g.first as usize].aabb;
-                let path = if self.scape_search_faded(g.first) { &mut faded } else { &mut bright };
+                let path = if self.search_faded(g.first) { &mut faded } else { &mut bright };
                 square(path, at(a.min), at(a.max), sm::MAP_PLATFORM_MIN);
             }
             ground::paint(window, faded, c.map_faded);
             ground::paint(window, bright, c.map_platform);
             let mut matches = None;
-            for &b in &self.views.scape.beams.blocks {
+            for &b in &self.beams.blocks {
                 let center = at(scene.blocks[b as usize].aabb.center());
                 square(&mut matches, center, center, sm::MAP_MATCH);
             }
             ground::paint(window, matches, c.beam);
             self.paint_map_camera(window, at, c);
         });
-        if let Some(block) = scene.blocks.get(self.fsn_current() as usize) {
+        if let Some(block) = scene.blocks.get(self.current(vcx) as usize) {
             let (lo, hi) = (at(block.aabb.min), at(block.aabb.max));
             let r = Rect::from_two_pos(v2(lo[0], lo[1]), v2(hi[0], hi[1]));
             let size = v2(r.width().max(sm::MAP_CURRENT), r.height().max(sm::MAP_CURRENT));
@@ -89,8 +92,8 @@ impl FileList {
 
     /// The camera on the map: its view cone on the ground (as wide as the view) and its place.
     fn paint_map_camera(&self, window: &mut gpui::Window, at: impl Fn(Vec3) -> P2, c: &ScapeColors) {
-        let camera = &self.views.scape.camera;
-        let a = self.views.scape.area;
+        let camera = &self.camera;
+        let a = self.area;
         let aspect = if a.height() > 0.0 { a.width() / a.height() } else { 1.0 };
         let half = ((FOV_Y * 0.5).tan() * aspect).atan();
         let (forward, right) = (camera.flat_forward(), camera.right());
@@ -106,32 +109,32 @@ impl FileList {
     }
 
     /// A button went down at `p`; returns whether the map took it (the left button starts a click or a drag).
-    pub(super) fn scape_map_down(&mut self, button: MouseButton, p: V2) -> bool {
-        if !self.scape_in_map(p) {
+    pub(super) fn map_down(&mut self, button: MouseButton, p: V2) -> bool {
+        if !self.in_map(p) {
             return false;
         }
         if button == MouseButton::Left {
-            self.views.scape.map.press = Some((p, 0.0));
+            self.map.press = Some((p, 0.0));
         }
         true
     }
 
     /// The pointer moved to `p` with `pressed` held; returns whether a drag on the map took it: once past the drag
     /// threshold the camera looks at the spot under the pointer.
-    pub(super) fn scape_map_move(&mut self, p: V2, pressed: Option<MouseButton>, cx: &mut Context<Self>) -> bool {
-        let Some((last, moved)) = self.views.scape.map.press else { return false };
+    pub(super) fn map_move(&mut self, p: V2, pressed: Option<MouseButton>, cx: &mut Context<FileList>) -> bool {
+        let Some((last, moved)) = self.map.press else { return false };
         if pressed != Some(MouseButton::Left) {
-            self.views.scape.map.press = None;
+            self.map.press = None;
             return false;
         }
         let moved = moved + (p.x - last.x).abs() + (p.y - last.y).abs();
-        self.views.scape.map.press = Some((p, moved));
+        self.map.press = Some((p, moved));
         if moved >= sm::DRAG_THRESHOLD
-            && let Some(spot) = self.scape_map_ground(p)
+            && let Some(spot) = self.map_ground(p)
         {
-            let to = view::fsn_look_at(spot, &self.views.scape.camera);
-            self.views.scape.user_moved();
-            self.views.scape.camera = to;
+            let to = view::fsn_look_at(spot, &self.camera);
+            self.user_moved();
+            self.camera = to;
             cx.notify();
         }
         true
@@ -139,20 +142,26 @@ impl FileList {
 
     /// The left button went up at `p`; returns whether it ended a press on the map. A click flies to the platform
     /// under it and selects it, or looks at the spot.
-    pub(super) fn scape_map_up(&mut self, button: MouseButton, p: V2, cx: &mut Context<Self>) -> bool {
+    pub(super) fn map_up(
+        &mut self,
+        vcx: &mut ViewMut<'_>,
+        button: MouseButton,
+        p: V2,
+        cx: &mut Context<FileList>,
+    ) -> bool {
         if button != MouseButton::Left {
-            return self.scape_in_map(p);
+            return self.in_map(p);
         }
-        let Some((_, moved)) = self.views.scape.map.press.take() else { return false };
-        let Some((.., frame)) = self.views.scape.map.shown.filter(|_| moved < sm::DRAG_THRESHOLD) else { return true };
-        let Some(spot) = self.scape_map_ground(p) else { return true };
+        let Some((_, moved)) = self.map.press.take() else { return false };
+        let Some((.., frame)) = self.map.shown.filter(|_| moved < sm::DRAG_THRESHOLD) else { return true };
+        let Some(spot) = self.map_ground(p) else { return true };
         // A scene older than the view would name other items; the next frame builds the current one.
-        let current = self.views.scape.built == Some(self.scape_key());
-        match platform_at(&self.views.scape.scene, spot, sm::MAP_HIT_PIXELS / frame.scale()).filter(|_| current) {
-            Some(b) => self.fsn_go_to(b, cx),
+        let current = self.built == Some(self.scene_key(&vcx.read()));
+        match platform_at(&self.scene, spot, sm::MAP_HIT_PIXELS / frame.scale()).filter(|_| current) {
+            Some(b) => self.go_to(vcx, b, cx),
             None => {
-                let to = view::fsn_look_at(spot, &self.views.scape.camera);
-                self.views.scape.fly(to, cx);
+                let to = view::fsn_look_at(spot, &self.camera);
+                self.fly(to, cx);
                 cx.notify();
             }
         }
@@ -160,8 +169,8 @@ impl FileList {
     }
 
     /// The ground point under window point `p`, kept within the map.
-    fn scape_map_ground(&self, p: V2) -> Option<Vec3> {
-        let (_, inner, frame) = self.views.scape.map.shown?;
+    fn map_ground(&self, p: V2) -> Option<Vec3> {
+        let (_, inner, frame) = self.map.shown?;
         let m = [(p.x - inner.left()).clamp(0.0, inner.width()), (p.y - inner.top()).clamp(0.0, inner.height())];
         Some(frame.to_ground(m))
     }

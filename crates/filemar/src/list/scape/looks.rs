@@ -4,9 +4,10 @@
 //! folder's pedestal take its color, a pedestal with more entries than placed has a ragged row of stubs at its back,
 //! and every tag lies as a ring in its color around the foot of what carries it.
 
-use super::super::FileList;
+use super::Scape;
 use super::ground::{self, line_quad};
 use super::paint::{fill, outline};
+use crate::list::view_cx::ViewRead;
 use crate::theme::scape::{self as sm, ScapeColors};
 use crate::widgets::controls::rgb;
 use filemar_core::scape::math::{Aabb, vec3};
@@ -45,11 +46,11 @@ impl State {
     pub(super) const PLAIN: State = State { body: Body::Solid, material: None, sides: None, tags: 0, denied: false };
 }
 
-impl FileList {
+impl Scape {
     /// The state of `block` in the FSN view.
-    pub(super) fn fsn_state(&self, block: &Block, c: &ScapeColors) -> State {
+    pub(super) fn state(&self, vcx: &ViewRead<'_>, block: &Block, c: &ScapeColors) -> State {
         let f = block.flags;
-        let body = if self.scape_cut(block.owner) {
+        let body = if self.cut(vcx, block.owner) {
             Body::Wire
         } else if f & flags::LINK != 0 {
             Body::Shell
@@ -66,8 +67,8 @@ impl FileList {
         } else {
             None
         };
-        let sides = if block.is_platform() { self.scape_folder_color(block.owner).map(rgb) } else { None };
-        State { body, material, sides, tags: self.scape_tags(block.owner), denied }
+        let sides = if block.is_platform() { self.folder_color(vcx, block.owner).map(rgb) } else { None };
+        State { body, material, sides, tags: self.tags(vcx, block.owner), denied }
     }
 
     /// The tag rings around the foot of `aabb` (a pedestal or a box standing on one), nearest tag inside, left out
@@ -75,6 +76,7 @@ impl FileList {
     #[allow(clippy::too_many_arguments)]
     pub(super) fn paint_rings(
         &self,
+        vcx: &ViewRead<'_>,
         window: &mut Window,
         pr: &Projector,
         aabb: &Aabb,
@@ -90,7 +92,7 @@ impl FileList {
         let (gap, step) =
             if pedestal { (sm::PEDESTAL_RING_GAP, sm::PEDESTAL_RING_STEP) } else { (sm::RING_GAP, sm::RING_STEP) };
         let (lo, hi, y) = (aabb.min, aabb.max, aabb.min.y + sm::RING_LIFT);
-        let colors = self.tag_colors();
+        let colors = vcx.tag_colors();
         let mut rest = mask;
         for k in 0..sm::MAX_RINGS {
             if rest == 0 {
@@ -125,7 +127,7 @@ impl FileList {
         c: &ScapeColors,
         poly: &mut Poly,
     ) {
-        let group = self.views.scape.scene.group_of(b).filter(|g| g.first == b);
+        let group = self.scene.group_of(b).filter(|g| g.first == b);
         let width = aabb.max.x - aabb.min.x;
         if group.is_none_or(|g| g.more == 0) || pr.pixels(width, dist) < sm::RAGGED_MIN_PIXELS {
             return;

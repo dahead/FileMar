@@ -10,10 +10,13 @@
 
 use super::super::geom::V2;
 use super::super::{FileList, ListEvent};
+use super::Scape;
+use crate::list::view_cx::{ListRequest, ViewMut, ViewRead};
 use crate::theme::scape as sm;
 use filemar_core::scape::camera::Camera;
 use filemar_core::scape::math::{Vec3, vec3};
 use filemar_core::scape::scene::Owner;
+use filemar_core::settings::ViewMode;
 use gpui::{
     Context, DispatchPhase, Hitbox, Keystroke, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ScrollDelta,
     ScrollWheelEvent, WeakEntity, Window,
@@ -70,7 +73,7 @@ pub(super) struct InputState {
 
 impl InputState {
     /// The walking direction (not normalized) from the keys held, only while the right button is down.
-    pub fn walk_direction(&self, camera: &Camera) -> Vec3 {
+    pub(in crate::list) fn walk_direction(&self, camera: &Camera) -> Vec3 {
         if !self.press.is_some_and(|p| p.button == MouseButton::Right) || self.keys == KeysHeld::default() {
             return Vec3::ZERO;
         }
@@ -79,32 +82,37 @@ impl InputState {
     }
 }
 
-impl FileList {
+impl Scape {
     /// A key went down in the landscape; returns whether it was taken (walking keys while the right button is held,
     /// Home, Esc while a road is chosen).
-    pub(in crate::list) fn scape_key_down(&mut self, ks: &Keystroke, cx: &mut Context<Self>) -> bool {
+    pub(in crate::list) fn key_down(
+        &mut self,
+        vcx: &mut ViewMut<'_>,
+        ks: &Keystroke,
+        cx: &mut Context<FileList>,
+    ) -> bool {
         let m = ks.modifiers;
         let plain = !(m.control || m.platform || m.alt || m.shift);
         if ks.key == "home" && plain {
-            self.scape_overview(cx);
+            self.overview(vcx, cx);
             return true;
         }
-        if self.is_fsn() && plain && self.fsn_key(&ks.key, cx) {
+        if vcx.core.mode() == ViewMode::Fsn && plain && self.arrow_key(vcx, &ks.key, cx) {
             return true;
         }
-        if ks.key == "escape" && plain && self.views.scape.roads.chosen.is_some() {
-            self.scape_choose_road(None, cx);
+        if ks.key == "escape" && plain && self.roads.chosen.is_some() {
+            self.choose_road(vcx, None, cx);
             return true;
         }
-        if ks.key == "escape" && plain && !self.views.scape.picked.is_empty() {
-            self.views.scape.picked.clear();
+        if ks.key == "escape" && plain && !self.picked.is_empty() {
+            self.picked.clear();
             cx.notify();
             return true;
         }
-        let walking = self.views.scape.input.press.is_some_and(|p| p.button == MouseButton::Right);
+        let walking = self.input.press.is_some_and(|p| p.button == MouseButton::Right);
         match KeysHeld::bit(&ks.key) {
             Some(bit) if walking && !(m.control || m.platform || m.alt) => {
-                self.views.scape.input.keys.0 |= bit;
+                self.input.keys.0 |= bit;
                 cx.notify();
                 true
             }
@@ -112,201 +120,199 @@ impl FileList {
         }
     }
 
-    pub(in crate::list) fn scape_key_up(&mut self, ks: &Keystroke) {
+    pub(in crate::list) fn key_up(&mut self, ks: &Keystroke) {
         if let Some(bit) = KeysHeld::bit(&ks.key) {
-            self.views.scape.input.keys.0 &= !bit;
+            self.input.keys.0 &= !bit;
         }
     }
 
-    fn scape_mouse_down(&mut self, e: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        window.focus(&self.core.focus, cx);
+    fn mouse_down(&mut self, vcx: &mut ViewMut<'_>, e: &MouseDownEvent, cx: &mut Context<FileList>) {
         let p = V2::from_point(e.position);
-        self.core.pointer.pos = p;
-        if self.rename.is_some() {
-            if self.rename_rect().is_some_and(|r| r.contains(p)) {
-                return;
-            }
-            self.finish_rename(true, window, cx);
-        }
-        self.core.keyboard_focus = false;
-        self.type_ahead.reset();
-        if self.scape_map_down(e.button, p) {
+        vcx.core.pointer.pos = p;
+        vcx.core.keyboard_focus = false;
+        vcx.request(ListRequest::EndTypeAhead);
+        if self.map_down(e.button, p) {
             return cx.notify();
         }
         let mods = e.modifiers;
         let command = mods.control || mods.platform;
         // The scene is rebuilt on paint: a row of a scene older than the view would name another item (or none).
-        let scene = self.scape_key();
-        let current = self.views.scape.built == Some(scene);
-        let owner = self.scape_pick(p).filter(|_| current).map(|b| self.views.scape.scene.blocks[b as usize].owner);
+        let scene = self.scene_key(&vcx.read());
+        let current = self.built == Some(scene);
+        let owner = self.pick(p).filter(|_| current).map(|b| self.scene.blocks[b as usize].owner);
         let (shift, pending_single) = (mods.shift, None);
         let mut press = Press { button: e.button, last: p, moved: 0.0, owner, command, shift, pending_single, scene };
         match e.button {
             MouseButton::Left if e.click_count == 2 && !mods.shift && !command && !mods.alt => {
-                self.views.scape.input.press = None;
+                self.input.press = None;
                 match owner {
                     Some(Owner::Row(row)) => {
-                        self.core.sel.select_only(self.core.view[row as usize]);
-                        self.open_selected(cx);
+                        vcx.core.sel.select_only(vcx.core.view[row as usize]);
+                        vcx.request(ListRequest::OpenSelected);
                     }
                     Some(Owner::Node(node)) => {
-                        self.scape_pick_node(node, false);
-                        self.open_picked(false, cx);
+                        self.pick_node(vcx, node, false);
+                        vcx.request(ListRequest::OpenPicked);
                     }
-                    Some(Owner::Behind(i)) => self.scape_open_behind(i, cx),
+                    Some(Owner::Behind(i)) => self.open_behind(vcx, i, cx),
                     _ => {}
                 }
                 return cx.notify();
             }
             MouseButton::Left => {
                 if let Some(Owner::Node(node)) = owner {
-                    self.scape_pick_node(node, command || mods.shift);
+                    self.pick_node(vcx, node, command || mods.shift);
                 } else if let Some(Owner::Row(row)) = owner {
-                    self.views.scape.picked.clear();
-                    let item = self.core.view[row as usize];
-                    self.core.pointer.drag_armed = true;
+                    self.picked.clear();
+                    let item = vcx.core.view[row as usize];
+                    vcx.core.pointer.drag_armed = true;
                     if mods.shift {
-                        self.core.sel.select_range(&self.core.view, row as usize, command);
+                        vcx.core.sel.select_range(&vcx.core.view, row as usize, command);
                     } else if command {
-                        self.core.sel.toggle(item);
-                    } else if self.core.sel.is_selected(item) {
+                        vcx.core.sel.toggle(item);
+                    } else if vcx.core.sel.is_selected(item) {
                         press.pending_single = Some(item);
-                        (self.core.sel.cursor, self.core.sel.anchor) = (Some(item), Some(item));
+                        (vcx.core.sel.cursor, vcx.core.sel.anchor) = (Some(item), Some(item));
                     } else {
-                        self.core.sel.select_only(item);
+                        vcx.core.sel.select_only(item);
                     }
                     // The camera does not chase an item the user just clicked.
-                    self.views.scape.followed = self.core.sel.cursor;
+                    self.followed = vcx.core.sel.cursor;
                 }
             }
             MouseButton::Middle => {
                 match owner {
                     Some(Owner::Row(row)) => {
-                        let item = self.core.view[row as usize] as usize;
-                        if self.core.listing.item(item).is_dir() {
-                            cx.emit(ListEvent::OpenInNewTab(self.item_path(item)));
+                        let item = vcx.core.view[row as usize] as usize;
+                        if vcx.core.listing.item(item).is_dir() {
+                            cx.emit(ListEvent::OpenInNewTab(vcx.item_path(item)));
                         }
                     }
-                    Some(Owner::Behind(i)) => self.scape_behind_new_tab(i, cx),
+                    Some(Owner::Behind(i)) => self.behind_new_tab(i, cx),
                     _ => {}
                 }
                 return;
             }
             _ => {}
         }
-        self.views.scape.input.press = Some(press);
+        self.input.press = Some(press);
         cx.notify();
     }
 
-    fn scape_mouse_move(&mut self, p: V2, pressed: Option<MouseButton>, over: bool, cx: &mut Context<Self>) {
-        self.core.pointer.pos = p;
-        if self.scape_map_move(p, pressed, cx) {
+    fn mouse_move(
+        &mut self,
+        vcx: &mut ViewMut<'_>,
+        p: V2,
+        pressed: Option<MouseButton>,
+        over: bool,
+        cx: &mut Context<FileList>,
+    ) {
+        vcx.core.pointer.pos = p;
+        if self.map_move(p, pressed, cx) {
             return;
         }
-        let over = over && !self.scape_in_map(p);
-        let s = &mut *self.views.scape;
-        if let Some(press) = s.input.press.as_mut() {
+        let over = over && !self.in_map(p);
+        if let Some(press) = self.input.press.as_mut() {
             if pressed == Some(press.button) {
                 let d = p - press.last;
                 press.last = p;
                 press.moved += d.x.abs() + d.y.abs();
-                // A press on an item drags the items (GPUI's drag); everywhere else it turns the view.
+                // A press on an item drags the items (GPUI'self drag); everywhere else it turns the view.
                 let dragging_items = press.button == MouseButton::Left && matches!(press.owner, Some(Owner::Row(_)));
                 if press.moved >= sm::DRAG_THRESHOLD && !dragging_items {
-                    s.user_moved();
-                    s.camera.turn(d.x * sm::LOOK_PER_PIXEL, -d.y * sm::LOOK_PER_PIXEL);
+                    self.user_moved();
+                    self.camera.turn(d.x * sm::LOOK_PER_PIXEL, -d.y * sm::LOOK_PER_PIXEL);
                     cx.notify();
                 }
                 return;
             }
             // The release happened elsewhere.
-            s.input.press = None;
-            s.input.keys = KeysHeld::default();
+            self.input.press = None;
+            self.input.keys = KeysHeld::default();
         }
-        let hovered = if over { self.scape_pick(p) } else { None };
-        let (road, way) = self.scape_hover_lines(p, over && hovered.is_none());
-        let roads = &self.views.scape.roads;
-        if (hovered, road, way) != (self.views.scape.hovered, roads.hovered, roads.way) {
-            (self.views.scape.hovered, self.views.scape.roads.hovered, self.views.scape.roads.way) =
-                (hovered, road, way);
+        let hovered = if over { self.pick(p) } else { None };
+        let (road, way) = self.hover_lines(&vcx.read(), p, over && hovered.is_none());
+        let roads = &self.roads;
+        if (hovered, road, way) != (self.hovered, roads.hovered, roads.way) {
+            (self.hovered, self.roads.hovered, self.roads.way) = (hovered, road, way);
             cx.notify();
         }
     }
 
     /// The road (landscape) or the wire (FSN view) under the window point `p` when `free` (a line lies on the
     /// ground: any block under the pointer stands in front of it).
-    pub(super) fn scape_hover_lines(&self, p: V2, free: bool) -> (Option<u32>, Option<(u32, usize)>) {
+    pub(super) fn hover_lines(&self, vcx: &ViewRead<'_>, p: V2, free: bool) -> (Option<u32>, Option<(u32, usize)>) {
         match free {
             false => (None, None),
-            true if self.is_fsn() => (None, self.scape_pick_way(p)),
-            true => (self.scape_pick_road(p), None),
+            true if vcx.core.mode() == ViewMode::Fsn => (None, self.pick_way(p)),
+            true => (self.pick_road(p), None),
         }
     }
 
-    fn scape_mouse_up(&mut self, button: MouseButton, p: V2, cx: &mut Context<Self>) {
-        self.core.pointer.drag_armed = false;
-        if self.scape_map_up(button, p, cx) {
-            self.views.scape.input.press = None;
+    fn mouse_up(&mut self, vcx: &mut ViewMut<'_>, button: MouseButton, p: V2, cx: &mut Context<FileList>) {
+        vcx.core.pointer.drag_armed = false;
+        if self.map_up(vcx, button, p, cx) {
+            self.input.press = None;
             return;
         }
-        let Some(press) = self.views.scape.input.press.filter(|pr| pr.button == button) else { return };
-        self.views.scape.input.press = None;
-        if press.scene != self.scape_key() {
+        let Some(press) = self.input.press.filter(|pr| pr.button == button) else { return };
+        self.input.press = None;
+        if press.scene != self.scene_key(&vcx.read()) {
             // The items changed while the button was held: what was pressed is not where it was, so the release
             // selects nothing and opens no menu.
-            self.views.scape.input.keys = KeysHeld::default();
+            self.input.keys = KeysHeld::default();
             return cx.notify();
         }
         let click = press.moved < sm::DRAG_THRESHOLD;
         let plain = !(press.command || press.shift);
         match button {
-            MouseButton::Left if click && plain && self.is_fsn() => {
-                self.fsn_click(press.owner, press.pending_single, p, cx)
+            MouseButton::Left if click && plain && vcx.core.mode() == ViewMode::Fsn => {
+                self.click(vcx, press.owner, press.pending_single, p, cx)
             }
             MouseButton::Left if click => match press.owner {
                 Some(Owner::Row(_)) => {
                     if let Some(item) = press.pending_single {
-                        self.core.sel.select_only(item);
+                        vcx.core.sel.select_only(item);
                     }
                 }
                 None if !press.command => {
-                    let road = if self.is_fsn() { None } else { self.scape_pick_road(p) };
+                    let road = if vcx.core.mode() == ViewMode::Fsn { None } else { self.pick_road(p) };
                     if road.is_none() {
-                        self.core.sel.clear();
-                        self.views.scape.picked.clear();
+                        vcx.core.sel.clear();
+                        self.picked.clear();
                     }
-                    if road.is_some() || self.views.scape.roads.chosen.is_some() {
-                        self.scape_choose_road(road, cx);
+                    if road.is_some() || self.roads.chosen.is_some() {
+                        self.choose_road(vcx, road, cx);
                     }
                 }
                 Some(Owner::Root | Owner::Behind(_)) if !press.command => {
-                    self.core.sel.clear();
-                    self.views.scape.picked.clear();
+                    vcx.core.sel.clear();
+                    self.picked.clear();
                 }
                 _ => {}
             },
             MouseButton::Right => {
-                self.views.scape.input.keys = KeysHeld::default();
+                self.input.keys = KeysHeld::default();
                 if click {
                     match press.owner {
                         Some(Owner::Node(node)) => {
-                            if !self.views.scape.picked.contains(&node) {
-                                self.scape_pick_node(node, false);
+                            if !self.picked.contains(&node) {
+                                self.pick_node(vcx, node, false);
                             }
                         }
                         Some(Owner::Row(row)) => {
-                            self.views.scape.picked.clear();
-                            let item = self.core.view[row as usize];
-                            if self.core.sel.is_selected(item) {
-                                self.core.sel.cursor = Some(item);
+                            self.picked.clear();
+                            let item = vcx.core.view[row as usize];
+                            if vcx.core.sel.is_selected(item) {
+                                vcx.core.sel.cursor = Some(item);
                             } else {
-                                self.core.sel.select_only(item);
+                                vcx.core.sel.select_only(item);
                             }
-                            self.views.scape.followed = self.core.sel.cursor;
+                            self.followed = vcx.core.sel.cursor;
                         }
                         _ if !press.command => {
-                            self.core.sel.clear();
-                            self.views.scape.picked.clear();
+                            vcx.core.sel.clear();
+                            self.picked.clear();
                         }
                         _ => {}
                     }
@@ -319,21 +325,28 @@ impl FileList {
     }
 }
 
-impl FileList {
+impl Scape {
     /// A plain click in the FSN view, released on `owner`'s block (pressed on the already selected item
     /// `pending_single`): selects it and flies it to the middle of the view; on a wire, rides along it; on empty
     /// ground, lets the selection go.
-    fn fsn_click(&mut self, owner: Option<Owner>, pending_single: Option<u32>, p: V2, cx: &mut Context<Self>) {
+    fn click(
+        &mut self,
+        vcx: &mut ViewMut<'_>,
+        owner: Option<Owner>,
+        pending_single: Option<u32>,
+        p: V2,
+        cx: &mut Context<FileList>,
+    ) {
         if let Some(item) = pending_single {
-            self.core.sel.select_only(item);
+            vcx.core.sel.select_only(item);
         }
-        match owner.and_then(|o| self.views.scape.scene.block_of(o)) {
-            Some(b) => self.fsn_go_to(b, cx),
-            None => match self.scape_pick_way(p) {
-                Some((road, member)) => self.fsn_travel(road, member, cx),
+        match owner.and_then(|o| self.scene.block_of(o)) {
+            Some(b) => self.go_to(vcx, b, cx),
+            None => match self.pick_way(p) {
+                Some((road, member)) => self.travel(vcx, road, member, cx),
                 None => {
-                    self.core.sel.clear();
-                    self.views.scape.picked.clear();
+                    vcx.core.sel.clear();
+                    self.picked.clear();
                 }
             },
         }
@@ -347,7 +360,11 @@ pub(in crate::list) fn listen(this: WeakEntity<FileList>, hitbox: Hitbox, window
         if phase != DispatchPhase::Bubble || !hb.is_hovered(window) {
             return;
         }
-        let _ = list.update(cx, |l, cx| l.scape_mouse_down(e, window, cx));
+        let _ = list.update(cx, |l, cx| {
+            if l.press_ends_rename(Some(V2::from_point(e.position)), window, cx) {
+                l.with_views(cx, |v, vcx, cx| v.scape.mouse_down(vcx, e, cx));
+            }
+        });
         if matches!(e.button, MouseButton::Left | MouseButton::Right) {
             window.capture_pointer(hb.id);
         }
@@ -359,13 +376,14 @@ pub(in crate::list) fn listen(this: WeakEntity<FileList>, hitbox: Hitbox, window
         }
         let over = hb.is_hovered(window);
         let p = V2::from_point(e.position);
-        let _ = list.update(cx, |l, cx| l.scape_mouse_move(p, e.pressed_button, over, cx));
+        let _ = list
+            .update(cx, |l, cx| l.with_views(cx, |v, vcx, cx| v.scape.mouse_move(vcx, p, e.pressed_button, over, cx)));
     });
     let list = this.clone();
     window.on_mouse_event(move |e: &MouseUpEvent, phase, _window, cx| {
         if phase == DispatchPhase::Bubble {
             let p = V2::from_point(e.position);
-            let _ = list.update(cx, |l, cx| l.scape_mouse_up(e.button, p, cx));
+            let _ = list.update(cx, |l, cx| l.with_views(cx, |v, vcx, cx| v.scape.mouse_up(vcx, e.button, p, cx)));
         }
     });
     window.on_mouse_event(move |e: &ScrollWheelEvent, phase, window, cx| {
@@ -376,7 +394,7 @@ pub(in crate::list) fn listen(this: WeakEntity<FileList>, hitbox: Hitbox, window
             ScrollDelta::Lines(l) => l.y / LINES_PER_NOTCH,
             ScrollDelta::Pixels(p) => f32::from(p.y) / 50.0,
         };
-        let _ = this.update(cx, |l, cx| l.scape_dolly(notches, cx));
+        let _ = this.update(cx, |l, cx| l.with_views(cx, |v, _, cx| v.scape.dolly(notches, cx)));
         cx.stop_propagation();
     });
 }

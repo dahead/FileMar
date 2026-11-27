@@ -5,13 +5,15 @@
 //! and has no hinterland; it does not enter linked subfolders and takes the tags the tag index knows below the
 //! folder along. Search results, archives and virtual folders are not scanned.
 
-use super::super::FileList;
 use super::super::receive::Async;
 use super::super::scan_job::ScanJob;
+use super::Scape;
+use crate::list::view_cx::{ListRequest, ViewMut};
 use filemar_core::scape::behind::{self, Hinterland};
 use filemar_core::scape::fsn;
 use filemar_core::scape::scan::{Limits, Tree, scan};
 use filemar_core::scape::scene::MAX_ROOT_DIRS;
+use filemar_core::settings::ViewMode;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -43,37 +45,36 @@ pub(in crate::list) struct ScanState {
     keep_behind: bool,
 }
 
-impl FileList {
+impl Scape {
     /// Starts the scan of the shown folder's subfolders when it is due.
-    pub(super) fn scape_scan(&mut self) {
-        let (generation, fsn) = (self.core.load_generation, self.is_fsn());
-        if self.is_loading() || self.views.scape.scan.job.fits(ScanFor { load: generation, fsn }) {
+    pub(super) fn scan(&mut self, vcx: &mut ViewMut<'_>) {
+        let (generation, fsn) = (vcx.core.load_generation, vcx.core.mode() == ViewMode::Fsn);
+        if vcx.is_loading() || self.scan.job.fits(ScanFor { load: generation, fsn }) {
             return;
         }
-        self.views.scape.scan.job.restart();
-        self.views.scape.scan.job.set_source(Some(ScanFor { load: generation, fsn }));
-        if self.search.is_some() || !self.has_local_items() {
+        self.scan.job.restart();
+        self.scan.job.set_source(Some(ScanFor { load: generation, fsn }));
+        if vcx.in_search() || !vcx.core.has_local_items() {
             return;
         }
         // The FSN view enters no links (their pedestals stay empty).
         let entered = |it: &filemar_core::listing::FileItem| it.is_dir() && !(fsn && it.is_link());
-        let tops: Vec<std::ffi::OsString> = self
+        let tops: Vec<std::ffi::OsString> = vcx
             .core
             .view
             .iter()
-            .filter(|&&i| entered(self.core.listing.item(i as usize)))
+            .filter(|&&i| entered(vcx.core.listing.item(i as usize)))
             .take(MAX_ROOT_DIRS)
-            .map(|&i| self.core.listing.os_name(i as usize).to_owned())
+            .map(|&i| vcx.core.listing.os_name(i as usize).to_owned())
             .collect();
         // A rescan after an operation keeps the hinterland.
-        let parent =
-            !std::mem::take(&mut self.views.scape.scan.keep_behind) && self.core.folder.parent().is_some() && !fsn;
+        let parent = !std::mem::take(&mut self.scan.keep_behind) && vcx.core.folder.parent().is_some() && !fsn;
         if tops.is_empty() && !parent {
             return;
         }
-        let (_, control) = self.views.scape.scan.job.start();
-        let limits = Limits { show_hidden: self.core.show_hidden, ..if fsn { fsn::LIMITS } else { Limits::default() } };
-        let (send, reader, root) = (self.sender(), self.core.platform.dir_reader(), self.core.folder.clone());
+        let (_, control) = self.scan.job.start();
+        let limits = Limits { show_hidden: vcx.core.show_hidden, ..if fsn { fsn::LIMITS } else { Limits::default() } };
+        let (send, reader, root) = (vcx.core.sender(), vcx.core.platform.dir_reader(), vcx.core.folder.clone());
         let _ = std::thread::Builder::new().name("scape-scan".into()).spawn(move || {
             if parent && let Ok(Some(h)) = behind::read(&root, reader.as_ref(), limits.show_hidden, &control) {
                 send(Async::ScapeBehind(generation, Arc::new(h)));
@@ -88,45 +89,51 @@ impl FileList {
     }
 
     /// The parent folder arrived from the worker; one for an older load is dropped.
-    pub(in crate::list) fn set_scape_behind(&mut self, generation: u64, behind: Arc<Hinterland>) {
-        if generation != self.core.load_generation {
+    pub(in crate::list) fn set_behind(&mut self, vcx: &mut ViewMut<'_>, generation: u64, behind: Arc<Hinterland>) {
+        if generation != vcx.core.load_generation {
             return;
         }
-        self.views.scape.behind = Some(behind);
-        self.views.scape.tree_version += 1;
+        self.behind = Some(behind);
+        self.tree_version += 1;
     }
 
     /// A scan arrived from the worker with the tags of its nodes; one for an older load is dropped.
-    pub(in crate::list) fn set_scape_tree(&mut self, generation: u64, tree: Arc<Tree>, tags: NodeTags) {
-        if generation != self.core.load_generation {
+    pub(in crate::list) fn set_tree(
+        &mut self,
+        vcx: &mut ViewMut<'_>,
+        generation: u64,
+        tree: Arc<Tree>,
+        tags: NodeTags,
+    ) {
+        if generation != vcx.core.load_generation {
             return;
         }
-        self.scape_set_node_tags(tags);
-        self.views.scape.scan.job.finish();
-        self.scape_live_tree(&tree);
-        self.views.scape.tree = Some(tree);
-        self.views.scape.tree_version += 1;
-        self.views.scape.picked.clear();
+        self.set_node_tags(tags);
+        self.scan.job.finish();
+        self.live_tree(vcx, &tree);
+        self.tree = Some(tree);
+        self.tree_version += 1;
+        self.picked.clear();
         // The filter keeps the subfolders with matches below them, which only the scan knows.
-        if self.is_filtered() {
-            self.rebuild_view();
+        if vcx.is_filtered() {
+            vcx.request(ListRequest::RebuildView);
         }
     }
 
     /// Scans the subfolders again at the next frame (an operation changed a folder below the shown one).
-    pub(super) fn scape_rescan(&mut self) {
-        self.views.scape.scan.job.set_source(None);
-        self.views.scape.scan.keep_behind = true;
+    pub(super) fn rescan(&mut self) {
+        self.scan.job.set_source(None);
+        self.scan.keep_behind = true;
     }
 
     /// The list shows another folder: the old scan stops and its contents go.
-    pub(super) fn scape_forget_scan(&mut self) {
-        self.views.scape.scan.job.restart();
-        self.views.scape.scan.job.set_source(None);
-        self.views.scape.scan.keep_behind = false;
-        if self.views.scape.tree.take().is_some() | self.views.scape.behind.take().is_some() {
-            self.views.scape.tree_version += 1;
+    pub(super) fn forget_scan(&mut self) {
+        self.scan.job.restart();
+        self.scan.job.set_source(None);
+        self.scan.keep_behind = false;
+        if self.tree.take().is_some() | self.behind.take().is_some() {
+            self.tree_version += 1;
         }
-        self.views.scape.picked.clear();
+        self.picked.clear();
     }
 }

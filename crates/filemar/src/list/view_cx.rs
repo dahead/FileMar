@@ -140,6 +140,11 @@ impl<C: Deref<Target = ListCore>> ViewCx<'_, C> {
         self.info.duplicate_marks(&self.core)
     }
 
+    /// Whether the size of folder `item` was calculated.
+    pub fn folder_size_known(&self, item: u32) -> bool {
+        self.info.folder_size_known(&self.core, item)
+    }
+
     /// Number of folders whose size is known.
     pub fn sized_count(&self) -> usize {
         self.info.sized_count()
