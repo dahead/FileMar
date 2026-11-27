@@ -317,6 +317,8 @@ fn list_command(l: &mut FileList, cmd: Cmd, cx: &mut Context<FileList>) {
         Cmd::SelectDifferences => l.select_differences(cx),
         Cmd::SelectDuplicates(rule) => l.select_duplicates(rule, cx),
         Cmd::GoToDifference(next) => l.go_to_difference(next, cx),
+        // Rename again while a name is edited (F2 in the field) keeps the field and the text typed so far.
+        Cmd::Rename if l.is_renaming() => {}
         Cmd::Rename if l.selected_count() <= 1 => l.begin_rename(cx),
         Cmd::NewFolder => l.create_new(true),
         Cmd::NewTextDocument => l.create_new(false),
