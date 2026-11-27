@@ -162,7 +162,7 @@ impl Timeline {
                         vcx.core.sel.select_only(item);
                     }
                     // The view does not chase an item the user just clicked.
-                    self.followed = vcx.core.sel.cursor;
+                    self.follows_cursor(vcx.core);
                 }
                 None if hit.is_none() => vcx.core.sel.begin_band(command),
                 None => {}
@@ -252,7 +252,7 @@ impl Timeline {
                     _ if !press.command => vcx.core.sel.clear(),
                     _ => {}
                 }
-                self.followed = vcx.core.sel.cursor;
+                self.follows_cursor(vcx.core);
                 cx.emit(ListEvent::ContextMenu(p.to_point()));
             }
             _ => {}
@@ -280,7 +280,7 @@ impl Timeline {
                 if !range.is_empty() {
                     let (first, last) = (order.by_pos[range.start], order.by_pos[range.end - 1]);
                     (vcx.core.sel.anchor, vcx.core.sel.cursor) = (Some(first), Some(last));
-                    self.followed = vcx.core.sel.cursor;
+                    self.follows_cursor(vcx.core);
                     // A range starting out of view (the coarser label kept at the edge) comes into view.
                     if let Some(i) = self.sky.tower_of(range.start) {
                         self.show_tower(vcx, i, cx);
