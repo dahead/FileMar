@@ -7,7 +7,7 @@
 
 use super::super::FileList;
 use super::super::receive::Async;
-use filemar_core::control::Control;
+use super::super::scan_job::ScanJob;
 use filemar_core::scape::behind::{self, Hinterland};
 use filemar_core::scape::fsn;
 use filemar_core::scape::scan::{Limits, Tree, scan};
@@ -28,11 +28,10 @@ fn node_tags(tree: &Tree, root: &Path) -> NodeTags {
     found
 }
 
-/// A running or finished scan: the load generation it is for and whether for the FSN view.
+/// A running or finished scan, for (load generation, FSN view).
 #[derive(Default)]
 pub(in crate::list) struct ScanState {
-    generation: Option<(u64, bool)>,
-    job: Option<Control>,
+    job: ScanJob<(u64, bool)>,
     /// The next scan is only for the subfolders (after an operation): the parent folder stays as read.
     keep_behind: bool,
 }
@@ -41,13 +40,11 @@ impl FileList {
     /// Starts the scan of the shown folder's subfolders when it is due.
     pub(super) fn scape_scan(&mut self) {
         let (generation, fsn) = (self.load_generation, self.is_fsn());
-        if self.is_loading() || self.scape.scan.generation == Some((generation, fsn)) {
+        if self.is_loading() || self.scape.scan.job.fits((generation, fsn)) {
             return;
         }
-        if let Some(old) = self.scape.scan.job.take() {
-            old.cancel();
-        }
-        self.scape.scan.generation = Some((generation, fsn));
+        self.scape.scan.job.restart();
+        self.scape.scan.job.set_source(Some((generation, fsn)));
         if self.search.is_some() || !self.has_local_items() {
             return;
         }
@@ -65,8 +62,7 @@ impl FileList {
         if tops.is_empty() && !parent {
             return;
         }
-        let control = Control::new();
-        self.scape.scan.job = Some(control.clone());
+        let (_, control) = self.scape.scan.job.start();
         let limits = Limits { show_hidden: self.show_hidden, ..if fsn { fsn::LIMITS } else { Limits::default() } };
         let (send, reader, root) = (self.sender(), self.platform.dir_reader(), self.folder.clone());
         let _ = std::thread::Builder::new().name("scape-scan".into()).spawn(move || {
@@ -97,7 +93,7 @@ impl FileList {
             return;
         }
         self.scape_set_node_tags(tags);
-        self.scape.scan.job = None;
+        self.scape.scan.job.finish();
         self.scape_live_tree(&tree);
         self.scape.tree = Some(tree);
         self.scape.tree_version += 1;
@@ -110,16 +106,15 @@ impl FileList {
 
     /// Scans the subfolders again at the next frame (an operation changed a folder below the shown one).
     pub(super) fn scape_rescan(&mut self) {
-        self.scape.scan.generation = None;
+        self.scape.scan.job.set_source(None);
         self.scape.scan.keep_behind = true;
     }
 
     /// The list shows another folder: the old scan stops and its contents go.
     pub(super) fn scape_forget_scan(&mut self) {
-        if let Some(job) = self.scape.scan.job.take() {
-            job.cancel();
-        }
-        (self.scape.scan.generation, self.scape.scan.keep_behind) = (None, false);
+        self.scape.scan.job.restart();
+        self.scape.scan.job.set_source(None);
+        self.scape.scan.keep_behind = false;
         if self.scape.tree.take().is_some() | self.scape.behind.take().is_some() {
             self.scape.tree_version += 1;
         }

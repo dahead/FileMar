@@ -22,6 +22,10 @@ impl<S> Default for ScanJob<S> {
 }
 
 impl<S: Copy + PartialEq> ScanJob<S> {
+    pub fn source(&self) -> Option<S> {
+        self.source
+    }
+
     /// Whether the result (being) made is for `source`.
     pub fn fits(&self, source: S) -> bool {
         self.source == Some(source)

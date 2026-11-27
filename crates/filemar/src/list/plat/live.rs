@@ -6,9 +6,9 @@
 
 use super::super::FileList;
 use super::super::receive::Async;
+use super::super::scan_job::ScanJob;
 use super::render::{ObjDraw, Pic};
 use crate::theme::plat as tp;
-use filemar_core::control::Control;
 use filemar_core::listing::changes::Applied;
 use filemar_core::plat::level::TILE_PX;
 use filemar_core::scape::scan::{Limits, NodeKind, Tree, flags, scan};
@@ -46,12 +46,11 @@ pub(in crate::list) struct Found {
     next: Option<PathBuf>,
 }
 
-/// The worker's findings for the shown folder: the load generation they are for, the running worker, the findings
-/// and the tree's node by folder name.
+/// The worker's findings for the shown folder: the worker for a load generation, the findings and the tree's node by
+/// folder name.
 #[derive(Default)]
 pub(super) struct Scan {
-    generation: Option<u64>,
-    job: Option<Control>,
+    job: ScanJob<u64>,
     found: Found,
     nodes: HashMap<OsString, u32>,
     broken: HashSet<OsString>,
@@ -155,7 +154,7 @@ impl FileList {
 
     /// Whether the worker is still looking into the shown folder.
     pub(super) fn plat_counting(&self) -> bool {
-        self.plat.scan.job.is_some()
+        self.plat.scan.job.running()
     }
 
     /// The next folder beside the shown one (by name), once found.
@@ -166,13 +165,13 @@ impl FileList {
     /// Starts the worker when the shown folder is read.
     pub(super) fn plat_scan(&mut self) {
         let generation = self.load_generation;
-        if self.plat.scan.generation == Some(generation) || self.is_loading() {
+        if self.plat.scan.job.fits(generation) || self.is_loading() {
             return;
         }
-        if let Some(old) = self.plat.scan.job.take() {
-            old.cancel();
-        }
-        self.plat.scan = Scan { generation: Some(generation), ..Default::default() };
+        let mut job = std::mem::take(&mut self.plat.scan.job);
+        job.restart();
+        job.set_source(Some(generation));
+        self.plat.scan = Scan { job, ..Default::default() };
         if self.search.is_some() || !self.has_local_items() || filemar_core::virtual_folder::is_virtual(&self.folder) {
             return;
         }
@@ -186,8 +185,7 @@ impl FileList {
                 tops.push(name);
             }
         }
-        let control = Control::new();
-        self.plat.scan.job = Some(control.clone());
+        let (_, control) = self.plat.scan.job.start();
         let limits = Limits {
             levels: 1,
             files_per_dir: 0,
@@ -229,7 +227,7 @@ impl FileList {
             return;
         }
         let s = &mut self.plat.scan;
-        s.job = None;
+        s.job.finish();
         s.nodes = found.names.iter().enumerate().map(|(node, name)| (name.clone(), node as u32)).collect();
         s.broken = found.broken.iter().cloned().collect();
         s.loops = found.loops.iter().cloned().collect();

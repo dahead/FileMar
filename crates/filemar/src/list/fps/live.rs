@@ -5,9 +5,9 @@
 
 use super::super::FileList;
 use super::super::receive::Async;
+use super::super::scan_job::ScanJob;
 use super::render::SpriteDraw;
 use crate::theme::fps as tf;
-use filemar_core::control::Control;
 use filemar_core::listing::changes::Applied;
 use filemar_core::scape::scan::{Limits, NodeKind, Tree, scan};
 use std::collections::HashMap;
@@ -33,12 +33,11 @@ pub(super) struct Live {
     ghosts: Vec<Ghost>,
 }
 
-/// The entry counts of the shown folder's subfolders: the load generation they are for, the running scan, the tree
-/// and its node by folder name.
+/// The entry counts of the shown folder's subfolders: the scan for a load generation, the tree and its node by
+/// folder name.
 #[derive(Default)]
 pub(super) struct Counts {
-    generation: Option<u64>,
-    job: Option<Control>,
+    job: ScanJob<u64>,
     tree: Option<Arc<Tree>>,
     nodes: HashMap<OsString, u32>,
 }
@@ -115,7 +114,7 @@ impl FileList {
 
     /// Whether the counts of the shown folder are still being read.
     pub(super) fn fps_counting(&self) -> bool {
-        self.fps.counts.job.is_some()
+        self.fps.counts.job.running()
     }
 
     /// The opening's height of folder `item`'s door: taller for more entries.
@@ -132,13 +131,13 @@ impl FileList {
     /// Starts reading the subfolders' entry counts when the shown folder is read.
     pub(super) fn fps_scan(&mut self) {
         let generation = self.load_generation;
-        if self.fps.counts.generation == Some(generation) || self.is_loading() {
+        if self.fps.counts.job.fits(generation) || self.is_loading() {
             return;
         }
-        if let Some(old) = self.fps.counts.job.take() {
-            old.cancel();
-        }
-        self.fps.counts = Counts { generation: Some(generation), ..Default::default() };
+        let mut job = std::mem::take(&mut self.fps.counts.job);
+        job.restart();
+        job.set_source(Some(generation));
+        self.fps.counts = Counts { job, ..Default::default() };
         if self.search.is_some() || !self.has_local_items() {
             return;
         }
@@ -152,8 +151,7 @@ impl FileList {
         if tops.is_empty() {
             return;
         }
-        let control = Control::new();
-        self.fps.counts.job = Some(control.clone());
+        let (_, control) = self.fps.counts.job.start();
         let limits = Limits {
             levels: 1,
             files_per_dir: 0,
@@ -176,7 +174,7 @@ impl FileList {
             return;
         }
         let c = &mut self.fps.counts;
-        c.job = None;
+        c.job.finish();
         c.nodes = names.into_iter().enumerate().map(|(node, name)| (name, node as u32)).collect();
         c.tree = Some(tree);
     }

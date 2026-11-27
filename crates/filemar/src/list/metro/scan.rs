@@ -6,9 +6,9 @@
 
 use super::super::FileList;
 use super::super::receive::Async;
+use super::super::scan_job::ScanJob;
 use super::super::scape::NodeTags;
 use crate::theme::metro as tm;
-use filemar_core::control::Control;
 use filemar_core::scape::scan::{Limits, Tree, scan};
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
@@ -18,7 +18,7 @@ use std::sync::Arc;
 /// list of a load.
 /// `List` holds `FileList::built_stamp`: a refresh that brings other items changes it, and so do a search's hits.
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Source {
+pub(in crate::list) enum Source {
     Disk { hidden: bool, refreshes: u64 },
     List { generation: (u64, u64, u32) },
 }
@@ -33,46 +33,39 @@ fn node_tags(tree: &Tree, anchor: &Path) -> NodeTags {
     found
 }
 
-#[derive(Default)]
-pub(in crate::list) struct ScanState {
-    source: Option<Source>,
-    job: Option<Control>,
-}
+pub(in crate::list) type ScanState = ScanJob<Source>;
 
 impl ScanState {
     /// Whether the tree (being) made fits the list's state.
-    pub(super) fn fits(&self, local: bool, hidden: bool, generation: (u64, u64, u32), refreshes: u64) -> bool {
-        self.source == Some(if local { Source::Disk { hidden, refreshes } } else { Source::List { generation } })
+    pub(super) fn fits_list(&self, local: bool, hidden: bool, generation: (u64, u64, u32), refreshes: u64) -> bool {
+        self.fits(if local { Source::Disk { hidden, refreshes } } else { Source::List { generation } })
     }
 
     /// Whether the tree was read from disk (its folders have entries, sizes and dates).
     pub(super) fn read_from_disk(&self) -> bool {
-        matches!(self.source, Some(Source::Disk { .. }))
+        matches!(self.source(), Some(Source::Disk { .. }))
     }
 }
 
 impl FileList {
     /// Starts reading the tree below the anchor.
     pub(super) fn metro_scan(&mut self, local: bool, hidden: bool) {
-        if let Some(old) = self.metro.scan.job.take() {
-            old.cancel();
-        }
+        self.metro.scan.restart();
         let Some(anchor) = self.metro.anchor.clone() else { return };
         if !local {
             if self.is_loading() {
-                self.metro.scan.source = None;
+                self.metro.scan.set_source(None);
                 return;
             }
             let name = anchor.file_name().unwrap_or(anchor.as_os_str());
             let dirs = self.view.iter().map(|&i| i as usize).filter(|&i| self.listing.item(i).is_dir());
             let names: Vec<&OsStr> = dirs.map(|i| self.listing.os_name(i)).collect();
-            self.metro.scan.source = Some(Source::List { generation: self.built_stamp() });
+            self.metro.scan.set_source(Some(Source::List { generation: self.built_stamp() }));
             let tree = Arc::new(Tree::flat(name, names));
             return self.set_metro_tree(anchor.clone(), tree, Vec::new());
         }
-        self.metro.scan.source = Some(Source::Disk { hidden, refreshes: self.metro.refreshes });
-        let control = Control::new();
-        self.metro.scan.job = Some(control.clone());
+        self.metro.scan.set_source(Some(Source::Disk { hidden, refreshes: self.metro.refreshes }));
+        let (_, control) = self.metro.scan.start();
         let limits = Limits {
             levels: tm::SCAN_LEVELS,
             files_per_dir: 0,
@@ -101,7 +94,7 @@ impl FileList {
         if self.metro.anchor.as_ref() != Some(&anchor) {
             return;
         }
-        self.metro.scan.job = None;
+        self.metro.scan.finish();
         self.metro_swap_tree(tree, Some(tags));
     }
 }
