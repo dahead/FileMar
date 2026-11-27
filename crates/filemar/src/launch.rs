@@ -58,7 +58,9 @@ pub fn command_line(platform: &dyn filemar_platform::Platform) -> Option<Command
     let shell_folder = |name: &str| platform.shell_folder(name);
     let is_file = |path: &Path| path.is_file();
     let style = filemar_core::copy_path::PathStyle::native();
-    let target = launch::resolve(&args, &launch::Lookup { style, shell_folder: &shell_folder, is_file: &is_file });
+    let rules = filemar_platform::place_rules();
+    let lookup = launch::Lookup { style, shell_folder: &shell_folder, is_file: &is_file, rules: &rules };
+    let target = launch::resolve(&args, &lookup);
     if target != Target::HandOff {
         return Some(CommandLine { args, target });
     }

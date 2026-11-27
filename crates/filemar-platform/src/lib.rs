@@ -391,6 +391,11 @@ pub fn current() -> &'static dyn Platform {
     return &linux::LinuxPlatform;
 }
 
+/// How this system writes places, for reading a path's kind (core `place`), without the folders the app learned.
+pub fn place_rules() -> filemar_core::place::Rules {
+    filemar_core::place::Rules { slash_share_lists: current().capabilities().slash_share_lists }
+}
+
 /// Runs `command` with `args` in `dir` and returns its standard output (shared by the platforms' `run_capture`).
 fn capture(mut command: std::process::Command, args: &[&str], dir: &Path) -> io::Result<Vec<u8>> {
     use std::process::Stdio;

@@ -89,8 +89,9 @@ pub fn tab_from_state(state: TabState) -> Tab {
 /// The results of the compare views among `tabs`: the bundle holds them while the tabs move (the views that held
 /// them go with the tabs they leave).
 fn compare_results(tabs: &[TabState]) -> Vec<crate::compared::SharedResult> {
-    use filemar_core::place::{NoRealFolders, PlaceKind};
-    let job = |t: &TabState| PlaceKind::of(std::path::Path::new(&t.path), &NoRealFolders).compare_job();
+    use filemar_core::place::PlaceKind;
+    let rules = filemar_platform::place_rules();
+    let job = |t: &TabState| PlaceKind::of(std::path::Path::new(&t.path), &rules).compare_job();
     tabs.iter().filter_map(job).filter_map(crate::compared::get).collect()
 }
 

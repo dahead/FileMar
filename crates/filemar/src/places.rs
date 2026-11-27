@@ -5,7 +5,7 @@
 
 use crate::network::NetSnapshot;
 use filemar_core::paths::PathCase;
-use filemar_core::place::{NoRealFolders, PlaceKind};
+use filemar_core::place::PlaceKind;
 use filemar_platform::{Location, LocationGroup, PlaceIcon};
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
@@ -46,7 +46,7 @@ impl Places {
 
     /// The place at `path`, if it is one.
     pub fn of(&self, path: &Path) -> Option<PlaceIcon> {
-        match PlaceKind::of(path, &NoRealFolders) {
+        match PlaceKind::of(path, &filemar_platform::place_rules()) {
             PlaceKind::ThisPc => return Some(PlaceIcon::ThisPc),
             PlaceKind::Trash => return Some(PlaceIcon::Trash),
             _ => {}
@@ -57,7 +57,7 @@ impl Places {
     /// The places shown as items of `folder`, by item name: This PC lists the drives by their root path, any other
     /// folder its subfolders that are places (the home folder's Documents, …). Usually empty.
     pub fn children(&self, folder: &Path) -> Vec<(&OsStr, PlaceIcon)> {
-        if PlaceKind::of(folder, &NoRealFolders).is_this_pc() {
+        if PlaceKind::of(folder, &filemar_platform::place_rules()).is_this_pc() {
             let drive = |p: &PlaceIcon| !p.is_folder();
             return self.entries.iter().filter(|(_, p)| drive(p)).map(|(path, p)| (path.as_os_str(), *p)).collect();
         }

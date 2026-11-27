@@ -11,18 +11,29 @@ pub use kind::PlaceKind;
 use crate::remote::RemotePath;
 use std::path::{Path, PathBuf};
 
-/// The folders named like an archive (`backup.zip/`) that the folder readers found to be real folders. Core does no
-/// I/O to find out; the app keeps what its readers learned.
-pub trait RealFolders {
-    fn is_real_folder(&self, path: &Path) -> bool;
-}
-
-/// No folder named like an archive is known to be real: every such name is taken as an archive.
-pub struct NoRealFolders;
-
-impl RealFolders for NoRealFolders {
+/// What reading a place's kind needs to know beyond its text, which core does not find out itself (no I/O, no
+/// platform code): the folders named like an archive that are real folders, and how the system writes share lists.
+pub trait PlaceRules {
+    /// The folder named like an archive (`backup.zip/`) was found to be a real folder by a folder reader (the app
+    /// keeps what its readers learned).
     fn is_real_folder(&self, _path: &Path) -> bool {
         false
+    }
+
+    /// `//server` names a server's share list as `\\server` does (Windows); elsewhere it is a folder (`//usr` is
+    /// `/usr`).
+    fn slash_share_lists(&self) -> bool;
+}
+
+/// The rules without learned folders: every name like an archive is taken as an archive.
+#[derive(Clone, Copy, Debug)]
+pub struct Rules {
+    pub slash_share_lists: bool,
+}
+
+impl PlaceRules for Rules {
+    fn slash_share_lists(&self) -> bool {
+        self.slash_share_lists
     }
 }
 
@@ -48,16 +59,16 @@ impl AsRef<Path> for Place {
 }
 
 impl Place {
-    /// The place `path` names. No I/O; `real` tells real folders named like archives from archives.
-    pub fn parse(path: impl Into<PathBuf>, real: &dyn RealFolders) -> Place {
+    /// The place `path` names. No I/O.
+    pub fn parse(path: impl Into<PathBuf>, rules: &dyn PlaceRules) -> Place {
         let path = path.into();
-        let kind = PlaceKind::of(&path, real);
+        let kind = PlaceKind::of(&path, rules);
         Place { path, kind }
     }
 
-    /// The same text parsed again: an archive's kind may have changed since `real` learned more folders.
-    pub fn reparse(self, real: &dyn RealFolders) -> Place {
-        Place::parse(self.path, real)
+    /// The same text parsed again: an archive's kind may have changed since `rules` learned more folders.
+    pub fn reparse(self, rules: &dyn PlaceRules) -> Place {
+        Place::parse(self.path, rules)
     }
 
     pub fn this_pc() -> Place {
@@ -138,9 +149,8 @@ impl Place {
     }
 
     /// [`Self::parent`] of any path, without keeping it.
-    pub fn parent_of(path: &Path, drives_in_this_pc: bool) -> Option<PathBuf> {
-        // Archives do not matter here: Up from inside one is the parent folder, as from a folder.
-        parent(path, &PlaceKind::of(path, &NoRealFolders), drives_in_this_pc)
+    pub fn parent_of(path: &Path, drives_in_this_pc: bool, rules: &dyn PlaceRules) -> Option<PathBuf> {
+        parent(path, &PlaceKind::of(path, rules), drives_in_this_pc)
     }
 }
 
@@ -155,6 +165,8 @@ fn parent(path: &Path, kind: &PlaceKind, drives_in_this_pc: bool) -> Option<Path
 
 /// A place made by a constructor: in debug builds, its text must parse back to its kind.
 fn made(path: PathBuf, kind: PlaceKind) -> Place {
-    debug_assert_eq!(PlaceKind::of(&path, &NoRealFolders), kind, "{path:?} does not parse back to its kind");
+    // No constructor's text starts with `//`: the share list rule does not matter.
+    let rules = Rules { slash_share_lists: false };
+    debug_assert_eq!(PlaceKind::of(&path, &rules), kind, "{path:?} does not parse back to its kind");
     Place { path, kind }
 }

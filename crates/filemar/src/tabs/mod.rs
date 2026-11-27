@@ -20,7 +20,7 @@ pub mod title;
 use crate::list::FileList;
 use filemar_core::folder_colors::Rgb;
 use filemar_core::history::History;
-use filemar_core::place::{NoRealFolders, Place, PlaceKind};
+use filemar_core::place::{Place, PlaceKind};
 use filemar_core::session::{TabGroup, TabState};
 use filemar_core::settings::NewTabPosition;
 use gpui::{App, Entity};
@@ -164,7 +164,7 @@ impl Tab {
 
 /// Display name of a folder: its last component, or the path itself for roots.
 pub fn folder_title(path: &Path) -> Cow<'_, str> {
-    place_title(path, &PlaceKind::of(path, &NoRealFolders))
+    place_title(path, &PlaceKind::of(path, &filemar_platform::place_rules()))
 }
 
 /// [`folder_title`] of a path whose kind is known: virtual folders by their names.

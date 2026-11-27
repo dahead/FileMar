@@ -52,6 +52,8 @@ pub struct Capabilities {
     /// The system's preview handlers can show files in a native window ([`crate::Platform::attach_preview_host`],
     /// Windows: PDF, Office, mail as in Explorer's preview pane).
     pub preview_handlers: bool,
+    /// `//server` is a server's share list like `\\server` (Windows); elsewhere `//usr` is the folder `/usr`.
+    pub slash_share_lists: bool,
 }
 
 /// A volume that is present but not mounted (Linux, UDisks2): mounting it gives it a folder.

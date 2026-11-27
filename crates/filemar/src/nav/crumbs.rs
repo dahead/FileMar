@@ -3,7 +3,7 @@
 //! a folder are built once (labels measured once) and kept until the folder changes.
 
 use crate::theme::metrics as m;
-use filemar_core::place::{NoRealFolders, Place, PlaceKind};
+use filemar_core::place::{Place, PlaceKind};
 use std::path::{Component, PathBuf};
 
 pub const CRUMB_PAD: f32 = 6.0;
@@ -89,7 +89,7 @@ impl Crumbs {
                 Component::CurDir | Component::ParentDir => continue,
             };
             let width = measure(&label);
-            let drop = !PlaceKind::of(&acc, &NoRealFolders).is_virtual();
+            let drop = !PlaceKind::of(&acc, &filemar_platform::place_rules()).is_virtual();
             self.list.push(Crumb { path: acc.clone(), label, width, drop });
         }
     }

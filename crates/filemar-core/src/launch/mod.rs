@@ -14,7 +14,7 @@ pub use tokens::{from_argv, from_raw, parse};
 pub use url::{file_url_to_path, percent_decode};
 
 use crate::copy_path::PathStyle;
-use crate::place::{NoRealFolders, Place, PlaceKind};
+use crate::place::{Place, PlaceKind, PlaceRules};
 use std::path::{Path, PathBuf};
 
 /// filemar's own switch: a new window instead of a tab in the running instance's window.
@@ -74,17 +74,19 @@ pub struct Lookup<'a> {
     pub shell_folder: &'a dyn Fn(&str) -> Option<PathBuf>,
     /// Whether `path` is an existing file (not a folder).
     pub is_file: &'a dyn Fn(&Path) -> bool,
+    /// How the system writes places (share lists).
+    pub rules: &'a dyn PlaceRules,
 }
 
 /// Resolves the tokens: shell folders, `::{CLSID}` and URLs become paths, relative paths absolute.
 pub fn resolve(args: &Args, lookup: &Lookup) -> Target {
     if let Some(select) = &args.select {
         let Some(item) = resolve_path(select, lookup) else { return Target::HandOff };
-        return select_target(&item);
+        return select_target(&item, lookup.rules);
     }
     let Some(path) = &args.path else { return Target::None };
     let Some(path) = resolve_path(path, lookup) else { return Target::HandOff };
-    let kind = PlaceKind::of(&path, &NoRealFolders);
+    let kind = PlaceKind::of(&path, lookup.rules);
     if !kind.is_virtual() && !kind.is_remote() && (lookup.is_file)(&path) {
         Target::File(path)
     } else {
@@ -93,13 +95,13 @@ pub fn resolve(args: &Args, lookup: &Lookup) -> Target {
 }
 
 /// The folder of `item` with `item` to select; a drive or file system root is selected in "This PC".
-fn select_target(item: &Path) -> Target {
+fn select_target(item: &Path, rules: &dyn PlaceRules) -> Target {
     let item = crate::paths::trim_trailing_separator(item);
-    let Some(folder) = Place::parent_of(&item, true) else {
+    let Some(folder) = Place::parent_of(&item, true, rules) else {
         return Target::Folder { folder: item, select: None };
     };
     // Items of "This PC" are named by their whole root path; a share by its last part.
-    let name = if PlaceKind::of(&folder, &NoRealFolders).is_this_pc() {
+    let name = if PlaceKind::of(&folder, rules).is_this_pc() {
         Some(item.to_string_lossy().into_owned())
     } else {
         let text = item.to_string_lossy();

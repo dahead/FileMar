@@ -5,7 +5,7 @@ use super::util::{OwnedHandle, wide_path};
 use crate::windows::util::{WinIo, win32_error};
 use filemar_core::dir_reader::DirReader;
 use filemar_core::listing::{ATTR_LINK, ATTR_REPARSE, ItemMeta};
-use filemar_core::place::{NoRealFolders, PlaceKind};
+use filemar_core::place::PlaceKind;
 use std::ffi::{OsStr, OsString};
 use std::io;
 use std::os::windows::ffi::OsStringExt;
@@ -79,7 +79,7 @@ impl DirReader for WindowsDirReader {
         visit: &mut dyn FnMut(&OsStr, ItemMeta),
         label: &mut dyn FnMut(&OsStr, &str),
     ) -> io::Result<()> {
-        if PlaceKind::of(dir, &NoRealFolders).is_this_pc() {
+        if PlaceKind::of(dir, &crate::place_rules()).is_this_pc() {
             crate::virtual_folders::list_drives(&super::drives::drives(), visit, label);
             return Ok(());
         }
@@ -97,7 +97,7 @@ impl DirReader for WindowsDirReader {
         visit: &mut dyn FnMut(&OsStr, ItemMeta),
         stop: &(dyn Fn() -> bool + Sync),
     ) -> io::Result<()> {
-        let kind = PlaceKind::of(dir, &NoRealFolders);
+        let kind = PlaceKind::of(dir, &crate::place_rules());
         if kind.is_this_pc() {
             crate::virtual_folders::list_drives(&super::drives::drives(), visit, &mut |_, _| {});
             return Ok(());

@@ -21,10 +21,10 @@ pub(super) fn is_this_pc(path: &Path) -> bool {
     path.as_os_str() == THIS_PC
 }
 
-/// The server of a share list path (`\\server` or `\\server\`, also with forward slashes), else `None`.
-pub(super) fn server_root(path: &Path) -> Option<&str> {
+/// The server of a share list path (`\\server` or `\\server\`; with `slash` also `//server`), else `None`.
+pub(super) fn server_root(path: &Path, slash: bool) -> Option<&str> {
     let s = path.to_str()?;
-    let rest = s.strip_prefix(r"\\").or_else(|| s.strip_prefix("//"))?;
+    let rest = s.strip_prefix(r"\\").or_else(|| s.strip_prefix("//").filter(|_| slash))?;
     let server = rest.trim_end_matches(['\\', '/']);
     let valid = !server.is_empty() && !server.contains(['\\', '/']) && !server.starts_with(['?', '.']);
     valid.then_some(server)

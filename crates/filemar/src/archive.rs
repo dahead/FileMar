@@ -38,13 +38,17 @@ pub fn looks_archived(path: &Path) -> bool {
     !filemar_core::remote::is_remote(path) && path.components().any(archive_named)
 }
 
-/// The folders named like archives that the folder readers found to be real ([`learn`], [`note_folder`]), for
-/// telling archives from folders when a path's kind is parsed.
+/// The system's rules for places with the folders named like archives that the folder readers found to be real
+/// ([`learn`], [`note_folder`]), for telling archives from folders when a path's kind is parsed.
 pub struct LearnedFolders;
 
-impl filemar_core::place::RealFolders for LearnedFolders {
+impl filemar_core::place::PlaceRules for LearnedFolders {
     fn is_real_folder(&self, path: &Path) -> bool {
         real_folders().contains(path)
+    }
+
+    fn slash_share_lists(&self) -> bool {
+        filemar_platform::place_rules().slash_share_lists
     }
 }
 

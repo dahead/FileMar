@@ -69,6 +69,7 @@ impl Platform for LinuxPlatform {
             connect_server: true,
             drive_letters: false,
             preview_handlers: false,
+            slash_share_lists: false,
         }
     }
 

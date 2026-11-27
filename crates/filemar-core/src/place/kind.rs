@@ -1,6 +1,6 @@
 //! The kinds of places, parsed from a path's text, and what each kind allows.
 
-use super::RealFolders;
+use super::PlaceRules;
 use super::text as v;
 use crate::remote::{self, RemotePath};
 use std::path::{Component, Path, PathBuf};
@@ -11,7 +11,7 @@ pub enum PlaceKind {
     /// A folder on this computer: also a drive root and a share (`\\server\share`) with its folders.
     Local,
     /// A folder inside an archive file (`backup.zip/docs`), guessed by the names: `archive` is the outermost
-    /// component named like an archive that is not known to be a real folder ([`RealFolders`]). Only the folder
+    /// component named like an archive that is not known to be a real folder ([`PlaceRules`]). Only the folder
     /// reader finds out on the disk (it may learn that `backup.zip` is a real folder; parse again then).
     Archive { archive: PathBuf },
     /// A folder on a server (`sftp://user@host/path`).
@@ -37,8 +37,8 @@ pub enum PlaceKind {
 
 impl PlaceKind {
     /// The kind of place `path` names, without keeping the path (allocates only for a server or an archive). No
-    /// I/O; `real` tells real folders named like archives from archives.
-    pub fn of(path: &Path, real: &dyn RealFolders) -> PlaceKind {
+    /// I/O.
+    pub fn of(path: &Path, rules: &dyn PlaceRules) -> PlaceKind {
         if v::is_this_pc(path) {
             PlaceKind::ThisPc
         } else if v::is_trash(path) {
@@ -53,9 +53,9 @@ impl PlaceKind {
             PlaceKind::Compare(id)
         } else if remote::is_remote(path) {
             RemotePath::parse(path).map_or(PlaceKind::BadRemote, PlaceKind::Remote)
-        } else if v::server_root(path).is_some() {
+        } else if v::server_root(path, rules.slash_share_lists()).is_some() {
             PlaceKind::Shares
-        } else if let Some(archive) = archive_of(path, real) {
+        } else if let Some(archive) = archive_of(path, rules) {
             PlaceKind::Archive { archive }
         } else {
             PlaceKind::Local
@@ -146,7 +146,7 @@ impl PlaceKind {
         match self {
             PlaceKind::Tag => v::tag_name(path),
             PlaceKind::Search => v::search_name(path),
-            PlaceKind::Shares => v::server_root(path),
+            PlaceKind::Shares => v::server_root(path, true),
             _ => None,
         }
     }
@@ -161,7 +161,7 @@ impl PlaceKind {
 }
 
 /// The outermost component of `path` named like an archive that is not a known real folder (the path up to it).
-fn archive_of(path: &Path, real: &dyn RealFolders) -> Option<PathBuf> {
+fn archive_of(path: &Path, rules: &dyn PlaceRules) -> Option<PathBuf> {
     let named =
         |c: Component| c.as_os_str().to_str().is_some_and(|s| crate::archive::ArchiveFormat::browsable(s).is_some());
     if !path.components().any(named) {
@@ -170,7 +170,7 @@ fn archive_of(path: &Path, real: &dyn RealFolders) -> Option<PathBuf> {
     let mut prefix = PathBuf::with_capacity(path.as_os_str().len());
     for c in path.components() {
         prefix.push(c);
-        if named(c) && !real.is_real_folder(&prefix) {
+        if named(c) && !rules.is_real_folder(&prefix) {
             return Some(prefix);
         }
     }

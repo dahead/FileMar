@@ -31,8 +31,11 @@ pub(super) struct Hits {
 fn chain(folder: &std::path::Path) -> Vec<PathBuf> {
     let mut out = vec![folder.to_path_buf()];
     while out.len() < 32 {
-        let Some(parent) = filemar_core::place::Place::parent_of(out.last().map_or(folder, |p| p.as_path()), true)
-        else {
+        let Some(parent) = filemar_core::place::Place::parent_of(
+            out.last().map_or(folder, |p| p.as_path()),
+            true,
+            &filemar_platform::place_rules(),
+        ) else {
             break;
         };
         out.push(parent);

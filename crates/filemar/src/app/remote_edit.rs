@@ -12,7 +12,10 @@ use std::path::PathBuf;
 impl Root {
     /// Asks whether to upload the saved copy `local` over the server file `remote`.
     pub(crate) fn ask_upload(&mut self, local: PathBuf, remote: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(folder) = filemar_core::place::Place::parent_of(&remote, false) else { return };
+        let Some(folder) = filemar_core::place::Place::parent_of(&remote, false, &filemar_platform::place_rules())
+        else {
+            return;
+        };
         let name = remote.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         let title = filemar_core::tf!("remote.upload_changed", name);
         let text = filemar_core::tf!("remote.upload_changed_text", folder.display());

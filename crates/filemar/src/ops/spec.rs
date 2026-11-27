@@ -207,7 +207,7 @@ impl JobSpec {
     pub fn text(&self, trash: &'static str) -> TaskText {
         // A server path's folder as the lists show it (the server's root is `sftp://host/`).
         let parent = |p: &PathBuf| match filemar_core::remote::is_remote(p) {
-            true => filemar_core::place::Place::parent_of(p, false),
+            true => filemar_core::place::Place::parent_of(p, false, &filemar_platform::place_rules()),
             false => p.parent().map(Path::to_path_buf),
         };
         let (running, done, detail, folders) = match self {

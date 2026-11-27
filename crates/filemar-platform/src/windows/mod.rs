@@ -78,6 +78,7 @@ impl Platform for WindowsPlatform {
             connect_server: true,
             drive_letters: true,
             preview_handlers: true,
+            slash_share_lists: true,
         }
     }
 
