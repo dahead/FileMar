@@ -13,7 +13,7 @@ impl ListView for ScapeView {
     fn enter(&self, _: &mut FileList, _: ViewMode) {}
 
     /// Its scan keeps running and its scene stays: switching back shows it at once.
-    fn leave(&self, _: &mut FileList, _: &mut Window) {}
+    fn leave(&self, _: &mut FileList, _: &mut Window, _: &mut Context<FileList>) {}
 
     fn paint(&self, list: &mut FileList, b: Bounds<Pixels>, h: Hitbox, w: &mut Window, cx: &mut Context<FileList>) {
         list.paint_landscape(b, h, w, cx);

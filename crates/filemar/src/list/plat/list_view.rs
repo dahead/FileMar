@@ -15,7 +15,7 @@ impl ListView for PlatView {
     }
 
     /// Drops the frame image and the held keys; the folder scan keeps running.
-    fn leave(&self, list: &mut FileList, window: &mut Window) {
+    fn leave(&self, list: &mut FileList, window: &mut Window, _: &mut Context<FileList>) {
         list.plat_release(window);
     }
 

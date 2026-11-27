@@ -3,7 +3,7 @@
 //! runs on a worker thread.
 
 use super::FileList;
-use super::geom::{Rect, v2};
+use super::geom::{Rect, V2, v2};
 use super::receive::Async;
 use super::selection::row_of;
 use crate::theme::metrics as m;
@@ -128,6 +128,19 @@ impl FileList {
         cx.notify();
     }
 
+    /// A press in a drawn view: the list takes the focus and a running rename ends, committed. Returns false for a
+    /// press at `at` on the rename field itself, which the view then leaves alone.
+    pub(super) fn press_ends_rename(&mut self, at: Option<V2>, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        window.focus(&self.core.focus, cx);
+        if self.rename.is_some() {
+            if at.is_some_and(|p| self.rename_rect().is_some_and(|r| r.contains(p))) {
+                return false;
+            }
+            self.finish_rename(true, window, cx);
+        }
+        true
+    }
+
     /// Ends the rename: `commit` renames (unless the name is invalid – then Enter keeps editing), else cancels.
     pub(super) fn finish_rename(&mut self, commit: bool, window: &mut Window, cx: &mut Context<Self>) {
         let Some(r) = &self.rename else { return };
@@ -174,7 +187,7 @@ impl FileList {
             ViewMode::Platformer => return Some(self.plat_rename_rect(m::LIST_ROW_HEIGHT)),
             ViewMode::Metro => return self.metro_rename_rect(row),
             ViewMode::Icicle | ViewMode::Treemap | ViewMode::Sunburst => return self.space_rename_rect(r.item),
-            ViewMode::Calendar => return self.calendar_rename_rect(r.item),
+            ViewMode::Calendar => return self.read_views(|v, _| v.calendar.rename_rect(r.item)),
             ViewMode::Library => return self.library_rename_rect(r.item),
             _ => {}
         }

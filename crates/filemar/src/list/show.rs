@@ -139,7 +139,10 @@ impl FileList {
             message: self.message.clone(),
             compare: (!compare.is_empty()).then_some(compare),
             below: self.deep_status(),
-            view: self.timeline_status().or_else(|| self.space_status()).or_else(|| self.calendar_status()),
+            view: self
+                .timeline_status()
+                .or_else(|| self.space_status())
+                .or_else(|| self.read_views(|v, vcx| v.calendar.status(vcx))),
         }
     }
 }

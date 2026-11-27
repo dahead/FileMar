@@ -15,7 +15,7 @@ impl ListView for FpsView {
     }
 
     /// Lets the pointer go and drops the frame image; the counts scan keeps running.
-    fn leave(&self, list: &mut FileList, window: &mut Window) {
+    fn leave(&self, list: &mut FileList, window: &mut Window, _: &mut Context<FileList>) {
         list.fps_release(window);
     }
 

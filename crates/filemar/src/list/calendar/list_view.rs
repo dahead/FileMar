@@ -13,16 +13,17 @@ impl ListView for CalendarView {
     fn enter(&self, _: &mut FileList, _: ViewMode) {}
 
     /// Stops the walk of the disk; the table stays.
-    fn leave(&self, list: &mut FileList, _: &mut Window) {
-        list.calendar_leave();
+    fn leave(&self, list: &mut FileList, _: &mut Window, cx: &mut Context<FileList>) {
+        list.with_views(cx, |v, _, _| v.calendar.leave());
     }
 
     fn paint(&self, list: &mut FileList, b: Bounds<Pixels>, h: Hitbox, w: &mut Window, cx: &mut Context<FileList>) {
-        list.paint_calendar(b, h, w, cx);
+        list.with_views(cx, |v, vcx, cx| v.calendar.paint(vcx, b, h, w, cx));
     }
 
     fn key_down(&self, list: &mut FileList, e: &KeyDownEvent, _: &mut Window, cx: &mut Context<FileList>) -> KeyUse {
-        if list.calendar_key_down(&e.keystroke, cx) { KeyUse::Used } else { KeyUse::ListKeys }
+        let used = list.with_views(cx, |v, vcx, cx| v.calendar.key_down(vcx, &e.keystroke, cx));
+        if used { KeyUse::Used } else { KeyUse::ListKeys }
     }
 
     fn row_at(&self, _: &FileList, _: V2) -> Option<usize> {
@@ -35,7 +36,7 @@ impl ListView for CalendarView {
     }
 
     fn context_anchor(&self, list: &FileList) -> Option<Point<Pixels>> {
-        list.calendar_context_anchor()
+        list.read_views(|v, vcx| v.calendar.context_anchor(vcx))
     }
 
     fn origin(&self, list: &FileList) -> (f32, f32) {
@@ -43,7 +44,13 @@ impl ListView for CalendarView {
     }
 
     fn tip(&self, list: &FileList) -> Option<ViewTip> {
-        let (rect, key) = list.calendar_tip()?;
-        Some(ViewTip { rect, id: ("calendar_tip", key as usize), text: SharedString::from(list.calendar_tip_text()) })
+        list.read_views(|v, vcx| {
+            let (rect, key) = v.calendar.tip(vcx)?;
+            Some(ViewTip {
+                rect,
+                id: ("calendar_tip", key as usize),
+                text: SharedString::from(v.calendar.tip_text(vcx)),
+            })
+        })
     }
 }

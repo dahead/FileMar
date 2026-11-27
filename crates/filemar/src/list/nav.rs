@@ -198,7 +198,8 @@ impl FileList {
         self.start_loading(true);
         self.metro_refreshed();
         self.space_refreshed();
-        self.calendar_refreshed();
+        // A state not made yet has no scan to tell apart from a refreshed one.
+        self.with_views(cx, |v, _, _| v.calendar.made_mut().map(|c| c.refreshed()));
         self.library_refreshed();
         self.timeline_refreshed();
         self.reselect = Some(names);
@@ -267,7 +268,7 @@ impl FileList {
         self.plat_changes(&applied, cx);
         let changed = !applied.added.is_empty() || !applied.removed.is_empty() || !applied.updated.is_empty();
         self.space_changes(changed);
-        self.calendar_changes(changed);
+        self.with_views(cx, |v, _, _| v.calendar.made_mut().map(|c| c.changes(changed)));
         self.library_changes(&applied.updated);
         self.rebuild_view();
         self.read_item_tags(applied.added.iter().chain(&applied.updated).copied());

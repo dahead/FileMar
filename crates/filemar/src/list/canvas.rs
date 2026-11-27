@@ -62,7 +62,7 @@ impl FileList {
         self.sync_cut(cx);
         self.sync_unreachable(cx);
         self.sync_groups();
-        self.leave_views(window);
+        self.leave_views(window, cx);
         view_of(self.core.mode()).paint(self, bounds, hitbox, window, cx);
     }
 

@@ -41,6 +41,7 @@ mod metro;
 mod nav;
 mod ops_api;
 mod paint;
+mod picks;
 mod plat;
 pub use paint::ERROR;
 mod pointer;

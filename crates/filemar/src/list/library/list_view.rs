@@ -13,7 +13,7 @@ impl ListView for LibraryView {
     fn enter(&self, _: &mut FileList, _: ViewMode) {}
 
     /// Shelves being read keep reading and the read ones stay.
-    fn leave(&self, _: &mut FileList, _: &mut Window) {}
+    fn leave(&self, _: &mut FileList, _: &mut Window, _: &mut Context<FileList>) {}
 
     fn paint(&self, list: &mut FileList, b: Bounds<Pixels>, h: Hitbox, w: &mut Window, cx: &mut Context<FileList>) {
         list.paint_library(b, h, w, cx);

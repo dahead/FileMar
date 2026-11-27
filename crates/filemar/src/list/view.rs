@@ -37,7 +37,7 @@ pub(super) trait ListView: Sync {
     /// The view was switched to from `from` (a mode of another view).
     fn enter(&self, list: &mut FileList, from: ViewMode);
     /// The view was left: called once, at the first paint after that.
-    fn leave(&self, list: &mut FileList, window: &mut Window);
+    fn leave(&self, list: &mut FileList, window: &mut Window, cx: &mut Context<FileList>);
 
     /// Paints a frame and registers the view's mouse listeners for it.
     fn paint(
@@ -127,7 +127,7 @@ struct Classic;
 impl ListView for Classic {
     fn enter(&self, _: &mut FileList, _: ViewMode) {}
 
-    fn leave(&self, _: &mut FileList, _: &mut Window) {}
+    fn leave(&self, _: &mut FileList, _: &mut Window, _: &mut Context<FileList>) {}
 
     fn paint(&self, list: &mut FileList, b: Bounds<Pixels>, h: Hitbox, w: &mut Window, cx: &mut Context<FileList>) {
         list.paint_classic(b, h, w, cx);
@@ -218,10 +218,10 @@ impl FileList {
     }
 
     /// Calls `leave` of the views left since the last paint.
-    pub(super) fn leave_views(&mut self, window: &mut Window) {
+    pub(super) fn leave_views(&mut self, window: &mut Window, cx: &mut Context<FileList>) {
         let left = std::mem::take(&mut self.left);
         for kind in ViewKind::ALL.into_iter().filter(|k| left & k.bit() != 0) {
-            kind.view().leave(self, window);
+            kind.view().leave(self, window, cx);
         }
     }
 }

@@ -139,7 +139,7 @@ impl FileList {
             Async::Plat(generation, found) => self.set_plat_found(generation, *found),
             Async::PlatTrash(checked) => self.plat_trash_checked(*checked, cx),
             Async::Space(id, msg) => self.set_space(id, msg),
-            Async::Calendar(id, msg) => self.set_calendar(id, msg),
+            Async::Calendar(id, msg) => self.with_views(cx, |v, vcx, _| v.calendar.receive(vcx, id, msg)),
             Async::Library(id, msg) => self.set_library(id, msg),
             Async::DeepGone(gone) => self.set_deep_gone(&gone),
             Async::Tags(read) => self.receive_tags(read, cx),

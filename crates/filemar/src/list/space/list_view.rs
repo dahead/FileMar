@@ -13,7 +13,7 @@ impl ListView for SpaceView {
     fn enter(&self, _: &mut FileList, _: ViewMode) {}
 
     /// Stops the walk of the disk; the tree stays.
-    fn leave(&self, list: &mut FileList, _: &mut Window) {
+    fn leave(&self, list: &mut FileList, _: &mut Window, _: &mut Context<FileList>) {
         list.space_leave();
     }
 

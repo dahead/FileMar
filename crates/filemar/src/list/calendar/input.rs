@@ -9,7 +9,9 @@
 
 use super::super::geom::V2;
 use super::super::{FileList, ListEvent};
+use super::Calendar;
 use super::Spot;
+use crate::list::view_cx::{ListRequest, ViewMut};
 use crate::theme::calendar as ts;
 use filemar_core::calendar::days::{self, Day};
 use gpui::{
@@ -26,48 +28,44 @@ pub(super) struct Press {
     clears: bool,
 }
 
-impl FileList {
-    fn calendar_mouse_down(&mut self, e: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        window.focus(&self.core.focus, cx);
-        if self.rename.is_some() {
-            self.finish_rename(true, window, cx);
-        }
+impl Calendar {
+    fn mouse_down(&mut self, vcx: &mut ViewMut<'_>, e: &MouseDownEvent, cx: &mut Context<FileList>) {
         let p = V2::from_point(e.position);
-        self.core.pointer.pos = p;
-        self.core.keyboard_focus = false;
-        self.type_ahead.reset();
-        self.calendar_sync_items();
+        vcx.core.pointer.pos = p;
+        vcx.core.keyboard_focus = false;
+        vcx.request(ListRequest::EndTypeAhead);
+        self.sync_items(vcx);
         let mods = e.modifiers;
         let command = mods.control || mods.platform;
-        let spot = self.calendar_spot(p);
+        let spot = self.spot(p);
         match (e.button, spot) {
             (MouseButton::Left, Some(Spot::Row(k))) if e.click_count == 2 && !command && !mods.shift => {
-                self.calendar_open_row(k, cx);
+                self.open_row(vcx, k);
             }
             (MouseButton::Left, Some(Spot::Folder(k))) if e.click_count == 2 && !command && !mods.shift => {
-                self.calendar_open_folder(k, false, cx);
+                self.open_folder(vcx, k, false, cx);
             }
             (MouseButton::Left, _) if e.click_count == 2 => {}
             (MouseButton::Left, Some(Spot::Row(k) | Spot::Folder(k))) => {
-                self.calendar_select_row(k, command, mods.shift);
-                self.core.pointer.drag_armed = self.calendar_row_selected(k);
-                self.views.calendar.press = Some(Press { clears: false });
+                self.select_row(vcx, k, command, mods.shift);
+                vcx.core.pointer.drag_armed = self.row_selected(&vcx.read(), k);
+                self.press = Some(Press { clears: false });
             }
             (MouseButton::Left, Some(s)) => {
-                if let Some((from, to)) = Self::calendar_spot_days(s) {
-                    self.calendar_pick_days(from, to, mods.shift);
+                if let Some((from, to)) = Self::spot_days(s) {
+                    self.pick_days(vcx, from, to, mods.shift);
                 }
             }
-            (MouseButton::Left, None) => self.views.calendar.press = Some(Press { clears: !command }),
-            (MouseButton::Middle, Some(Spot::Row(k) | Spot::Folder(k))) => self.calendar_open_folder(k, true, cx),
+            (MouseButton::Left, None) => self.press = Some(Press { clears: !command }),
+            (MouseButton::Middle, Some(Spot::Row(k) | Spot::Folder(k))) => self.open_folder(vcx, k, true, cx),
             (MouseButton::Right, Some(Spot::Row(k) | Spot::Folder(k))) => {
-                if !self.calendar_row_selected(k) {
-                    self.calendar_select_row(k, false, false);
+                if !self.row_selected(&vcx.read(), k) {
+                    self.select_row(vcx, k, false, false);
                 }
                 cx.emit(ListEvent::ContextMenu(p.to_point()));
             }
             (MouseButton::Right, _) => {
-                self.calendar_clear_selection();
+                self.clear_selection(vcx);
                 cx.emit(ListEvent::ContextMenu(p.to_point()));
             }
             _ => {}
@@ -77,39 +75,39 @@ impl FileList {
 
     /// Selects the days `from..=to` (`extend`: together with the days from the last clicked one) and puts the
     /// keyboard's day on the first.
-    fn calendar_pick_days(&mut self, from: Day, to: Day, extend: bool) {
-        match self.views.calendar.anchor.filter(|_| extend) {
-            Some(anchor) => self.calendar_set_range(anchor.min(from), anchor.max(to)),
+    fn pick_days(&mut self, vcx: &mut ViewMut<'_>, from: Day, to: Day, extend: bool) {
+        match self.anchor.filter(|_| extend) {
+            Some(anchor) => self.set_range(vcx, anchor.min(from), anchor.max(to)),
             None => {
-                self.views.calendar.anchor = Some(from);
-                self.calendar_set_range(from, to);
+                self.anchor = Some(from);
+                self.set_range(vcx, from, to);
             }
         }
-        self.views.calendar.cursor = Some(from);
+        self.cursor = Some(from);
     }
 
-    fn calendar_mouse_move(&mut self, e: &MouseMoveEvent, over: bool, cx: &mut Context<Self>) {
+    fn mouse_move(&mut self, vcx: &mut ViewMut<'_>, e: &MouseMoveEvent, over: bool, cx: &mut Context<FileList>) {
         let p = V2::from_point(e.position);
-        self.core.pointer.pos = p;
-        if self.views.calendar.press.is_some() && e.pressed_button != Some(MouseButton::Left) {
-            self.views.calendar.press = None;
+        vcx.core.pointer.pos = p;
+        if self.press.is_some() && e.pressed_button != Some(MouseButton::Left) {
+            self.press = None;
         }
-        let hovered = if over { self.calendar_spot(p) } else { None };
-        if hovered != self.views.calendar.hovered || hovered.is_some() {
+        let hovered = if over { self.spot(p) } else { None };
+        if hovered != self.hovered || hovered.is_some() {
             // Something new lights up, or the tooltip waits for the pointer to rest.
             cx.notify();
         }
     }
 
-    fn calendar_mouse_up(&mut self, cx: &mut Context<Self>) {
-        self.core.pointer.drag_armed = false;
-        if self.views.calendar.press.take().is_some_and(|p| p.clears) {
-            self.calendar_clear_selection();
+    fn mouse_up(&mut self, vcx: &mut ViewMut<'_>, cx: &mut Context<FileList>) {
+        vcx.core.pointer.drag_armed = false;
+        if self.press.take().is_some_and(|p| p.clears) {
+            self.clear_selection(vcx);
             cx.notify();
         }
     }
 
-    fn calendar_wheel(&mut self, e: &ScrollWheelEvent, cx: &mut Context<Self>) {
+    fn wheel(&mut self, e: &ScrollWheelEvent, cx: &mut Context<FileList>) {
         let p = V2::from_point(e.position);
         // The user's lines per wheel notch, as rows of the list; the years move by a fixed step per notch.
         let rows = crate::shared::Shared::get(cx).settings.scroll_lines as f32;
@@ -117,22 +115,27 @@ impl FileList {
             ScrollDelta::Lines(d) => (d.y / LINES_PER_NOTCH * rows * ts::LIST_ROW, d.y * ts::WHEEL_STEP),
             ScrollDelta::Pixels(d) => (f32::from(d.y), f32::from(d.y)),
         };
-        if !self.calendar_list_wheel(p, list_dy) {
-            self.views.calendar.scroll -= years_dy;
+        if !self.list_wheel(p, list_dy) {
+            self.scroll -= years_dy;
         }
         cx.notify();
     }
 
     /// Keys of the calendar; returns whether the key was used.
-    pub(in crate::list) fn calendar_key_down(&mut self, ks: &Keystroke, cx: &mut Context<Self>) -> bool {
-        let Some(table) = self.views.calendar.table.clone() else { return false };
+    pub(in crate::list) fn key_down(
+        &mut self,
+        vcx: &mut ViewMut<'_>,
+        ks: &Keystroke,
+        cx: &mut Context<FileList>,
+    ) -> bool {
+        let Some(table) = self.table.clone() else { return false };
         let mods = ks.modifiers;
         if mods.alt || mods.control || mods.platform {
             return false;
         }
-        let counts = table.counts(self.views.calendar.kind);
+        let counts = table.counts(self.kind);
         let Some((first, last)) = counts.bounds() else { return false };
-        let cur = self.views.calendar.cursor.or(self.views.calendar.range.map(|r| r.1)).unwrap_or(last);
+        let cur = self.cursor.or(self.range.map(|r| r.1)).unwrap_or(last);
         let next = match ks.key.as_str() {
             "up" => cur - 1,
             "down" => cur + 1,
@@ -143,7 +146,7 @@ impl FileList {
             "home" => first,
             "end" => last,
             "escape" => {
-                if self.calendar_drop_picks() {
+                if self.drop_picks() {
                     cx.notify();
                 }
                 return false;
@@ -152,16 +155,16 @@ impl FileList {
         };
         let years = counts.years();
         let next = shown_day(years, cur, next);
-        match self.views.calendar.anchor.filter(|_| mods.shift) {
-            Some(anchor) => self.calendar_set_range(anchor, next),
+        match self.anchor.filter(|_| mods.shift) {
+            Some(anchor) => self.set_range(vcx, anchor, next),
             None => {
-                self.views.calendar.anchor = Some(next);
-                self.calendar_set_range(next, next);
+                self.anchor = Some(next);
+                self.set_range(vcx, next, next);
             }
         }
-        self.views.calendar.cursor = Some(next);
-        self.calendar_reveal(next);
-        self.core.keyboard_focus = true;
+        self.cursor = Some(next);
+        self.reveal(next);
+        vcx.core.keyboard_focus = true;
         cx.notify();
         true
     }
@@ -189,26 +192,29 @@ pub(super) fn listen(this: WeakEntity<FileList>, hitbox: Hitbox, window: &mut Wi
         if phase != DispatchPhase::Bubble || !hb.is_hovered(window) {
             return;
         }
-        let _ = list.update(cx, |l, cx| l.calendar_mouse_down(e, window, cx));
+        let _ = list.update(cx, |l, cx| {
+            l.press_ends_rename(None, window, cx);
+            l.with_views(cx, |v, vcx, cx| v.calendar.mouse_down(vcx, e, cx));
+        });
     });
     let (list, hb) = (this.clone(), hitbox.clone());
     window.on_mouse_event(move |e: &MouseMoveEvent, phase, window, cx| {
         if phase == DispatchPhase::Bubble {
             let over = hb.is_hovered(window);
-            let _ = list.update(cx, |l, cx| l.calendar_mouse_move(e, over, cx));
+            let _ = list.update(cx, |l, cx| l.with_views(cx, |v, vcx, cx| v.calendar.mouse_move(vcx, e, over, cx)));
         }
     });
     let list = this.clone();
     window.on_mouse_event(move |e: &MouseUpEvent, phase, _window, cx| {
         if phase == DispatchPhase::Bubble && e.button == MouseButton::Left {
-            let _ = list.update(cx, |l, cx| l.calendar_mouse_up(cx));
+            let _ = list.update(cx, |l, cx| l.with_views(cx, |v, vcx, cx| v.calendar.mouse_up(vcx, cx)));
         }
     });
     window.on_mouse_event(move |e: &ScrollWheelEvent, phase, window, cx| {
         if phase != DispatchPhase::Bubble || !hitbox.is_hovered(window) {
             return;
         }
-        let _ = this.update(cx, |l, cx| l.calendar_wheel(e, cx));
+        let _ = this.update(cx, |l, cx| l.with_views(cx, |v, _, cx| v.calendar.wheel(e, cx)));
         cx.stop_propagation();
     });
 }

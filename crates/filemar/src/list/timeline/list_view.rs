@@ -15,7 +15,7 @@ impl ListView for TimelineView {
     }
 
     /// Its folder scan keeps running and its towers stay.
-    fn leave(&self, _: &mut FileList, _: &mut Window) {}
+    fn leave(&self, _: &mut FileList, _: &mut Window, _: &mut Context<FileList>) {}
 
     fn paint(&self, list: &mut FileList, b: Bounds<Pixels>, h: Hitbox, w: &mut Window, cx: &mut Context<FileList>) {
         list.paint_timeline(b, h, w, cx);

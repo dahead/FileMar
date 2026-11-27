@@ -12,33 +12,14 @@ use gpui::Context;
 use std::path::PathBuf;
 
 impl FileList {
-    /// Whether scanned items (in the landscape) or stations (on the metro map) are picked, and nothing of the list's
-    /// own items is selected.
-    pub fn has_picked(&self) -> bool {
-        let picked = if self.is_metro() {
-            self.metro_has_picks()
-        } else if self.is_space() {
-            self.space_has_picks()
-        } else if self.is_calendar() {
-            self.calendar_has_picks()
-        } else {
-            self.is_landscape() && !self.views.scape.picked.is_empty()
-        };
-        picked && !self.has_selection()
+    /// Whether scanned items are picked.
+    pub(in crate::list) fn scape_has_picks(&self) -> bool {
+        !self.views.scape.picked.is_empty()
     }
 
     /// The picked scanned items: path and whether it is a folder.
-    pub fn picked_items(&self) -> Vec<(PathBuf, bool)> {
-        if self.is_metro() {
-            return if self.has_picked() { self.metro_picked_paths() } else { Vec::new() };
-        }
-        if self.is_space() {
-            return if self.has_picked() { self.space_picked_paths() } else { Vec::new() };
-        }
-        if self.is_calendar() {
-            return if self.has_picked() { self.calendar_picked_paths() } else { Vec::new() };
-        }
-        let Some(tree) = self.views.scape.tree.as_deref().filter(|_| self.has_picked()) else { return Vec::new() };
+    pub(in crate::list) fn scape_picked_paths(&self) -> Vec<(PathBuf, bool)> {
+        let Some(tree) = self.views.scape.tree.as_deref() else { return Vec::new() };
         self.views
             .scape
             .picked
@@ -48,14 +29,8 @@ impl FileList {
     }
 
     /// Number of picked scanned folders.
-    pub fn picked_folders(&self) -> usize {
-        if self.is_space() || self.is_calendar() {
-            return self.picked_items().iter().filter(|(_, folder)| *folder).count();
-        }
-        if self.is_metro() {
-            return self.picked_items().len();
-        }
-        let Some(tree) = self.views.scape.tree.as_deref().filter(|_| self.has_picked()) else { return 0 };
+    pub(in crate::list) fn scape_picked_folders(&self) -> usize {
+        let Some(tree) = self.views.scape.tree.as_deref() else { return 0 };
         self.views.scape.picked.iter().filter(|&&n| tree.nodes[n as usize].is_folder()).count()
     }
 
