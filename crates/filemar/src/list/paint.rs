@@ -99,35 +99,27 @@ pub(super) fn icon(
     let i = item;
     let it = &list.core.listing[i];
     let px = (size * c.scale).round() as u32;
-    let name = list.core.listing.os_name(i);
     let ext = list.core.listing.ext(i);
     let generation = list.core.icon_generation.id;
     let mut found: Option<Icon> = None;
     // Where the item lies on the disk: search results in subfolders, the items of the trash and of tag and compare
-    // views elsewhere (a path per visible item, only in those views).
-    let kind = list.core.place().kind();
-    let path;
-    let (folder, name) = match list.in_search() || !kind.items_in_folder() {
-        true => {
-            path = list.item_path(i);
-            (path.parent().unwrap_or(list.core.folder()), path.file_name().unwrap_or(name))
-        }
-        false => (list.core.folder(), name),
-    };
+    // views elsewhere. Its path is built only when its icon or thumbnail is asked for.
+    let at = list.item_at(i);
     // Items on a server or inside an archive are not files on this computer: their type's icon (no file is read).
+    let kind = list.core.place().kind();
     let local = !kind.is_remote() && !kind.in_archive();
     if local && c.thumbnails && !it.is_dir() && !it.is_cloud_only() {
-        found = c.icons.thumbnail(folder, name, (it.modified, it.size), px, generation);
+        found = c.icons.thumbnail(at, (it.modified, it.size), px, generation);
     }
     if found.is_none() && local && list.core.platform.needs_item_icon(ext, it.attrs) {
-        found = c.icons.item_icon(folder, name, px, generation);
+        found = c.icons.item_icon(at, px, generation);
     }
     let color = if it.is_dir() { list.folder_color(item) } else { None };
     // A drive or user folder: its own icon, unless a color the user chose paints a folder-shaped one.
     if found.is_none()
         && let Some(place) = list.place(item).filter(|p| !(p.is_folder() && color.is_some()))
     {
-        found = c.icons.place_icon(place, &folder.join(name), px);
+        found = c.icons.place_icon(place, at, px);
     }
     if found.is_none()
         && let Some(col) = color

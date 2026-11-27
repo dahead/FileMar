@@ -10,6 +10,7 @@
 //! and [`MAX_ITEM_ICON_BYTES`] of pixels (images drawn in the last batch always stay).
 
 mod evicted;
+mod item_at;
 pub mod place_glyph;
 mod worker;
 
@@ -18,9 +19,9 @@ use filemar_core::folder_colors::Rgb;
 use filemar_platform::{PlaceIcon, Platform};
 use futures::StreamExt as _;
 use gpui::{App, Global, RenderImage, WeakEntity, Window, WindowId};
+pub use item_at::ItemAt;
 use std::collections::HashMap;
 use std::collections::hash_map::Entry;
-use std::ffi::OsStr;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::Path;
 use std::sync::Arc;
@@ -291,9 +292,9 @@ impl Icons {
         self.lookup(key, 0, || Job::Type { ext: ext.to_owned(), dir, px })
     }
 
-    pub fn item_icon(&mut self, folder: &Path, name: &OsStr, px: u32, generation: u64) -> Option<Icon> {
-        let key = hash_key(KIND_ITEM, |h| (folder, name, px).hash(h));
-        self.lookup(key, generation, || Job::Item { path: folder.join(name), px })
+    pub fn item_icon(&mut self, at: ItemAt, px: u32, generation: u64) -> Option<Icon> {
+        let key = hash_key(KIND_ITEM, |h| (at, px).hash(h));
+        self.lookup(key, generation, || Job::Item { path: at.path(), px })
     }
 
     /// The icon of a custom command's program (valid everywhere, like type icons).
@@ -304,16 +305,9 @@ impl Icons {
 
     /// The thumbnail of a file as it is now: `stamp` is its modification time and size, so a file that was
     /// overwritten gets a new picture (the old one ages out of the cache).
-    pub fn thumbnail(
-        &mut self,
-        folder: &Path,
-        name: &OsStr,
-        stamp: (i64, u64),
-        px: u32,
-        generation: u64,
-    ) -> Option<Icon> {
-        let key = hash_key(KIND_THUMB, |h| (folder, name, stamp, px).hash(h));
-        self.lookup(key, generation, || Job::Thumb { path: folder.join(name), px })
+    pub fn thumbnail(&mut self, at: ItemAt, stamp: (i64, u64), px: u32, generation: u64) -> Option<Icon> {
+        let key = hash_key(KIND_THUMB, |h| (at, stamp, px).hash(h));
+        self.lookup(key, generation, || Job::Thumb { path: at.path(), px })
     }
 
     /// The folder icon painted in `color` (folder colors).
@@ -324,10 +318,10 @@ impl Icons {
 
     /// The icon of a place (drive, user folder, This PC, …); valid for the whole session like type icons. `path`
     /// only counts where the platform's icon depends on it ([`PlaceIcon::per_path`]).
-    pub fn place_icon(&mut self, place: PlaceIcon, path: &Path, px: u32) -> Option<Icon> {
-        let path = if place.per_path() { path } else { Path::new("") };
-        let key = hash_key(KIND_PLACE, |h| (place, path, px).hash(h));
-        self.lookup(key, 0, || Job::Place { place, path: path.to_path_buf(), px })
+    pub fn place_icon(&mut self, place: PlaceIcon, at: ItemAt, px: u32) -> Option<Icon> {
+        let at = if place.per_path() { at } else { ItemAt::nowhere() };
+        let key = hash_key(KIND_PLACE, |h| (place, at, px).hash(h));
+        self.lookup(key, 0, || Job::Place { place, path: at.path(), px })
     }
 
     /// The icon of a folder shown by its path if it is ready – without asking for it: the icon of `place` (as
@@ -335,8 +329,8 @@ impl Icons {
     pub fn ready_path_icon(&self, place: Option<PlaceIcon>, path: &Path, color: Option<Rgb>, px: u32) -> Option<Icon> {
         let key = match (place, color) {
             (Some(place), _) => {
-                let path = if place.per_path() { path } else { Path::new("") };
-                hash_key(KIND_PLACE, |h| (place, path, px).hash(h))
+                let at = if place.per_path() { ItemAt::of(path) } else { ItemAt::nowhere() };
+                hash_key(KIND_PLACE, |h| (place, at, px).hash(h))
             }
             (None, Some(color)) => hash_key(KIND_FOLDER, |h| (color, px).hash(h)),
             (None, None) => hash_key(KIND_TYPE, |h| ("", true, px).hash(h)),

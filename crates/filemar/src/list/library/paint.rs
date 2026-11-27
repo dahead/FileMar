@@ -10,7 +10,7 @@ use super::super::text::{Align, Painter, Size, faded};
 use super::Library;
 use super::layout::shade_of;
 use super::{Hit, ShelfState, Spot};
-use crate::icons::Icons;
+use crate::icons::{Icons, ItemAt};
 use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::shared::Shared;
 use crate::theme::library::{self as ts, LibraryColors};
@@ -279,9 +279,9 @@ fn paint_volume(
             let fill = fade(colors.book(FileClass::Document, shade));
             pt.rect(r, ts::RADIUS, fill);
             let px = (r.height() * scale).round() as u32;
-            let cover = icons
-                .zip(piece.thumb.as_ref())
-                .and_then(|(icons, (folder, name, stamp))| icons.thumbnail(folder, name, *stamp, px, generation));
+            let cover = icons.zip(piece.thumb.as_ref()).and_then(|(icons, (folder, name, stamp))| {
+                icons.thumbnail(ItemAt::In(folder, name), *stamp, px, generation)
+            });
             match cover {
                 Some(icon) => {
                     let (w, h) = (icon.width as f32, icon.height as f32);

@@ -10,6 +10,7 @@ use super::{
     FileList, Scope, colors, compare, compare_view, drag, folder_sizes, keys, look, search, tags, unreachable,
 };
 use super::{FindState, geom::Rect, geom::v2};
+use crate::icons::ItemAt;
 use crate::theme::metrics as m;
 use filemar_core::compare::CompareMark;
 use filemar_core::compare_files::CompareResult;
@@ -169,22 +170,7 @@ impl<'a> ListInfo<'a> {
         if let Some(path) = self.tagged_path(core, i) {
             return path.to_path_buf();
         }
-        match self.search {
-            Some(r) => {
-                // One allocation: folder, relative folder and name pushed into a path of the right size.
-                let dir = &r.dirs[r.item_dir[i] as usize];
-                let name = core.listing.os_name(i);
-                let size = r.root.as_os_str().len() + dir.len() + name.len() + 2;
-                let mut path = PathBuf::with_capacity(size);
-                path.push(&r.root);
-                if !dir.is_empty() {
-                    path.push(dir);
-                }
-                path.push(name);
-                path
-            }
-            None => core.listing.path(core.folder(), i),
-        }
+        self.item_at(core, i).path()
     }
 
     /// Folder of item `i`.
@@ -198,6 +184,25 @@ impl<'a> ListInfo<'a> {
         match self.search {
             Some(r) => r.root.join(&r.dirs[r.item_dir[i] as usize]),
             None => core.folder().to_path_buf(),
+        }
+    }
+
+    /// Where item `i` lies, without building its path: search hits in subfolders, the items of the trash and of tag
+    /// and compare views at their real paths.
+    pub fn item_at<'c>(&self, core: &'c ListCore, i: ItemIx) -> ItemAt<'c>
+    where
+        'a: 'c,
+    {
+        if let Some(entry) = self.trash_entry(core, i) {
+            return ItemAt::of(&entry.real);
+        }
+        if let Some(path) = self.tagged_path(core, i) {
+            return ItemAt::of(path);
+        }
+        let name = core.listing.os_name(i);
+        match self.search {
+            Some(r) => ItemAt::Below(&r.root, &r.dirs[r.item_dir[i] as usize], name),
+            None => ItemAt::In(core.folder(), name),
         }
     }
 

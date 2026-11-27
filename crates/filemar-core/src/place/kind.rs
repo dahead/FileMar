@@ -118,16 +118,6 @@ impl PlaceKind {
         matches!(self, PlaceKind::Local | PlaceKind::Tag | PlaceKind::Search | PlaceKind::Compare(_))
     }
 
-    /// The path of each item is the folder joined with its name (not so in the trash and in tag, search and
-    /// compare views, whose items lie elsewhere).
-    pub fn items_in_folder(&self) -> bool {
-        use PlaceKind as K;
-        match self {
-            K::Local | K::Archive { .. } | K::Remote(_) | K::BadRemote | K::ThisPc | K::Shares => true,
-            K::Trash | K::Tag | K::Search | K::Compare(_) | K::Jobs => false,
-        }
-    }
-
     pub fn is_this_pc(&self) -> bool {
         *self == PlaceKind::ThisPc
     }

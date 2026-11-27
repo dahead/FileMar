@@ -491,7 +491,7 @@ pub(super) fn cached_place_icon(
     let px = (size * window.scale_factor()).round() as u32;
     let weak = cx.weak_entity();
     gpui::BorrowAppContext::update_global::<crate::icons::Icons, _>(cx, |icons, _| {
-        let icon = icons.place_icon(place, path, px);
+        let icon = icons.place_icon(place, crate::icons::ItemAt::of(path), px);
         if icon.is_none() {
             icons.wait_window(weak);
         }

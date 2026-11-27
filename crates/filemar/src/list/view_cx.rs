@@ -102,6 +102,11 @@ impl<C: Deref<Target = ListCore>> ViewCx<'_, C> {
         self.info.item_path(&self.core, i)
     }
 
+    /// Where item `i` lies, without building its path (for the icon cache).
+    pub fn item_at(&self, i: ItemIx) -> crate::icons::ItemAt<'_> {
+        self.info.item_at(&self.core, i)
+    }
+
     /// The place an item is (drive, user folder), which picks its icon.
     pub fn place(&self, item: ItemIx) -> Option<filemar_platform::PlaceIcon> {
         self.info.place(&self.core, item)

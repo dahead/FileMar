@@ -8,7 +8,7 @@ use super::super::FileList;
 use super::Plat;
 use super::render::{ObjDraw, Pic};
 use super::sprites::CANVAS;
-use crate::icons::{Icon, Icons};
+use crate::icons::{Icon, Icons, ItemAt};
 use crate::list::view_cx::ViewMut;
 use crate::shared::Shared;
 use crate::theme::plat as tp;
@@ -48,9 +48,8 @@ impl Plat {
                 let it = &vcx.core.listing[i];
                 let name = vcx.core.listing.os_name(i);
                 let stamp = (it.modified, it.size);
-                if let Some(icon) =
-                    icons.thumbnail(vcx.core.folder(), name, stamp, tp::THUMB_PX, vcx.core.icon_generation.id)
-                {
+                let at = ItemAt::In(vcx.core.folder(), name);
+                if let Some(icon) = icons.thumbnail(at, stamp, tp::THUMB_PX, vcx.core.icon_generation.id) {
                     self.thumbs.insert(d.item, shrink(&icon));
                     budget -= 1;
                 }
