@@ -5,6 +5,7 @@
 use crate::commands::{COMMANDS, Cmd, Command, Menu};
 use crate::shared::Shared;
 use crate::theme::{self, metrics as m, mix};
+use crate::widgets::cursor::{Move, Rows};
 use crate::widgets::{InputEvent, TextInput, text_field};
 use filemar_core::i18n::{Language, t};
 use filemar_core::tr_mark;
@@ -212,12 +213,13 @@ impl CommandPalette {
             }
             InputEvent::Submit => self.run_selected(cx),
             InputEvent::Cancel => cx.emit(PaletteEvent::Closed),
-            InputEvent::Key("down") if self.selected + 1 < self.matches.len() => self.selected += 1,
-            InputEvent::Key("up") => self.selected = self.selected.saturating_sub(1),
-            InputEvent::Key("pagedown") => {
-                self.selected = (self.selected + MAX_ROWS).min(self.matches.len().saturating_sub(1))
+            // Home and End stay the text field's.
+            InputEvent::Key(key) => {
+                if let Some(mv) = Move::of_key(key) {
+                    let rows = Rows::new(self.matches.len(), MAX_ROWS - 1);
+                    self.selected = rows.step(Some(self.selected), mv).unwrap_or(0);
+                }
             }
-            InputEvent::Key("pageup") => self.selected = self.selected.saturating_sub(MAX_ROWS),
             _ => {}
         }
         cx.notify();

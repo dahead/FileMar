@@ -209,16 +209,12 @@ impl Sidebar {
         })
     }
 
-    /// Moves the keyboard highlight by `delta` rows (clamped); `None` jumps to the start (`false`) or end.
-    pub fn move_focus(&mut self, delta: Option<isize>, end: bool) {
-        let last = self.visible_rows().count().saturating_sub(1);
-        let current = self.focus.unwrap_or(0) as isize;
-        let next = match delta {
-            Some(d) => (current + d).clamp(0, last as isize) as usize,
-            None if end => last,
-            None => 0,
-        };
-        self.focus = Some(next);
+    /// Moves the keyboard highlight; `page` rows for Page Up / Page Down.
+    pub fn move_focus(&mut self, mv: crate::widgets::cursor::Move, page: usize) {
+        let rows = crate::widgets::cursor::Rows::new(self.visible_rows().count(), page);
+        if let Some(next) = rows.step(self.focus, mv) {
+            self.focus = Some(next);
+        }
     }
 
     /// The path of the highlighted row.

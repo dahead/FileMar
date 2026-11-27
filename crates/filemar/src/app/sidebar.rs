@@ -10,6 +10,7 @@ use crate::shared::Shared;
 use crate::sidebar::{Entry, Row, Section, SideAction};
 use crate::theme::{Palette, metrics as m, mix};
 use crate::widgets::Tooltip;
+use crate::widgets::cursor::{Move, page_rows};
 use filemar_core::i18n::t;
 use gpui::{
     AnyElement, Context, CursorStyle, InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton, MouseDownEvent,
@@ -418,13 +419,17 @@ impl Root {
         if self.chrome.side_rename.is_some() {
             return;
         }
+        if let Some(mv) = Move::of_keystroke(&e.keystroke) {
+            let zoom = Shared::get(cx).settings.sidebar_zoom;
+            let page = page_rows(self.chrome.sidebar_scroll.bounds().size.height, m::SIDEBAR_ROW_HEIGHT * zoom);
+            self.chrome.sidebar.move_focus(mv, page);
+            self.chrome.sidebar_reveal = true;
+            cx.stop_propagation();
+            cx.notify();
+            return;
+        }
         let side = &mut self.chrome.sidebar;
         match e.keystroke.key.as_str() {
-            "down" => side.move_focus(Some(1), false),
-            "up" => side.move_focus(Some(-1), false),
-            "pagedown" => side.move_focus(Some(10), false),
-            "pageup" => side.move_focus(Some(-10), false),
-            "home" => side.move_focus(None, false),
             // Explorer: Right expands the highlighted folder, Left collapses it.
             "right" | "left" => {
                 let open = e.keystroke.key == "right";
@@ -434,7 +439,6 @@ impl Root {
                     self.chrome.sidebar.tree.set_expanded(row.section, &row.path, open);
                 }
             }
-            "end" => side.move_focus(None, true),
             // Enter is Open's key (`side_command_key`); Space opens too.
             "enter" | "space" => {
                 if let Some(row) = side.focused_row().cloned() {

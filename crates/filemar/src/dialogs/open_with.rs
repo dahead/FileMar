@@ -6,6 +6,7 @@ use super::{DialogEvent, spawn_worker};
 use crate::shared::Shared;
 use crate::theme::{metrics as m, mix};
 use crate::widgets::controls::{self, on_accent};
+use crate::widgets::cursor::{Move, Rows, page_rows};
 use crate::widgets::{button, modal, primary_button};
 use filemar_core::i18n::t;
 use filemar_core::tf;
@@ -78,10 +79,16 @@ impl OpenWith {
     }
 
     fn key_down(&mut self, e: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        let count = self.apps.as_ref().map_or(0, Vec::len);
+        if let Some(mv) = Move::of_keystroke(&e.keystroke) {
+            let page = page_rows(self.scroll.bounds().size.height, m::MENU_ITEM_HEIGHT);
+            let rows = Rows::new(self.apps.as_ref().map_or(0, Vec::len), page);
+            self.selected = rows.step(Some(self.selected), mv).unwrap_or(0);
+            self.scroll.scroll_to_item(self.selected);
+            cx.stop_propagation();
+            cx.notify();
+            return;
+        }
         match e.keystroke.key.as_str() {
-            "up" => self.selected = self.selected.saturating_sub(1),
-            "down" => self.selected = (self.selected + 1).min(count.saturating_sub(1)),
             "enter" if !crate::widgets::focus::on_button(window) => self.open(self.selected, cx),
             "escape" => cx.emit(DialogEvent::Close),
             _ => return,

@@ -16,6 +16,7 @@ pub use entry::{MenuEntry, prune};
 pub use view::overlay;
 
 use crate::theme::metrics as m;
+use crate::widgets::cursor::{Move, Rows, page_rows};
 use entry::shallow_copy;
 use gpui::{
     App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, KeyDownEvent, Pixels, ScrollHandle,
@@ -109,8 +110,7 @@ impl PopupMenu {
 
     /// Highlights the first entry that can be chosen (a menu opened by keyboard).
     pub fn highlight_first(&mut self, cx: &mut Context<Self>) {
-        self.hovered = None;
-        self.step(true, cx);
+        self.step(Move::First, cx);
     }
 
     /// Creates the menu and gives it the keyboard focus.
@@ -207,35 +207,27 @@ impl PopupMenu {
         }
     }
 
-    fn step(&mut self, down: bool, cx: &mut Context<Self>) {
-        let n = self.entries.len();
-        if n == 0 {
-            return;
-        }
+    /// Moves the highlight over the entries that can be chosen; Up and Down wrap around (Windows menus).
+    fn step(&mut self, mv: Move, cx: &mut Context<Self>) {
         // The keyboard moves on: a submenu the pointer opened closes.
         self.hover_task = None;
         self.sub = None;
-        let mut i = self.hovered.unwrap_or(if down { n - 1 } else { 0 });
-        for _ in 0..n {
-            i = if down { (i + 1) % n } else { (i + n - 1) % n };
-            if self.entries[i].selectable() {
-                self.highlight(i);
-                break;
-            }
+        let page = page_rows(self.scroll.bounds().size.height, m::MENU_ITEM_HEIGHT);
+        let rows = Rows { count: self.entries.len(), page, wrap: true };
+        if let Some(i) = rows.target(self.hovered, mv, |i| self.entries[i].selectable()) {
+            self.highlight(i);
         }
         cx.notify();
     }
 
     fn key_down(&mut self, e: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let submenu = self.hovered.filter(|&i| matches!(self.entries[i], MenuEntry::Submenu { .. }));
+        if let Some(mv) = Move::of_keystroke(&e.keystroke) {
+            self.step(mv, cx);
+            cx.stop_propagation();
+            return;
+        }
         match e.keystroke.key.as_str() {
-            "down" => self.step(true, cx),
-            "up" => self.step(false, cx),
-            "home" => self.highlight_first(cx),
-            "end" => {
-                self.hovered = None;
-                self.step(false, cx);
-            }
             "enter" | "space" => {
                 if let Some(i) = self.hovered {
                     self.choose(i, window, cx);
