@@ -103,18 +103,24 @@ pub(super) fn icon(
     let ext = list.core.listing.ext(i);
     let generation = list.core.icon_generation.id;
     let mut found: Option<Icon> = None;
-    // Search results lie in subfolders (a path per visible item, only while results are shown).
-    let folder = match list.in_search() {
-        true => std::borrow::Cow::Owned(list.item_folder(i)),
-        false => std::borrow::Cow::Borrowed(list.core.folder()),
+    // Where the item lies on the disk: search results in subfolders, the items of the trash and of tag and compare
+    // views elsewhere (a path per visible item, only in those views).
+    let kind = list.core.place().kind();
+    let path;
+    let (folder, name) = match list.in_search() || !kind.items_in_folder() {
+        true => {
+            path = list.item_path(i);
+            (path.parent().unwrap_or(list.core.folder()), path.file_name().unwrap_or(name))
+        }
+        false => (list.core.folder(), name),
     };
-    // Items on a server are not on this computer: their type's icon (no file is read for it).
-    let local = !filemar_core::remote::is_remote(&folder);
+    // Items on a server or inside an archive are not files on this computer: their type's icon (no file is read).
+    let local = !kind.is_remote() && !kind.in_archive();
     if local && c.thumbnails && !it.is_dir() && !it.is_cloud_only() {
-        found = c.icons.thumbnail(&folder, name, (it.modified, it.size), px, generation);
+        found = c.icons.thumbnail(folder, name, (it.modified, it.size), px, generation);
     }
     if found.is_none() && local && list.core.platform.needs_item_icon(ext, it.attrs) {
-        found = c.icons.item_icon(&folder, name, px, generation);
+        found = c.icons.item_icon(folder, name, px, generation);
     }
     let color = if it.is_dir() { list.folder_color(item) } else { None };
     // A drive or user folder: its own icon, unless a color the user chose paints a folder-shaped one.

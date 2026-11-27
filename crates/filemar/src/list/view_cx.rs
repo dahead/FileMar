@@ -102,11 +102,6 @@ impl<C: Deref<Target = ListCore>> ViewCx<'_, C> {
         self.info.item_path(&self.core, i)
     }
 
-    /// Folder of item `i`.
-    pub fn item_folder(&self, i: ItemIx) -> PathBuf {
-        self.info.item_folder(&self.core, i)
-    }
-
     /// The place an item is (drive, user folder), which picks its icon.
     pub fn place(&self, item: ItemIx) -> Option<filemar_platform::PlaceIcon> {
         self.info.place(&self.core, item)
