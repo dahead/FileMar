@@ -167,7 +167,7 @@ impl FileList {
     pub(super) fn rename_rect(&self) -> Option<Rect> {
         let r = self.rename.as_ref()?;
         let row = row_of(&self.core.view, r.item)?;
-        match self.core.mode {
+        match self.core.mode() {
             ViewMode::Landscape | ViewMode::Fsn => return self.scape_rename_rect(r.item, m::LIST_ROW_HEIGHT - 4.0),
             ViewMode::Timeline => return self.timeline_rename_rect(r.item, m::LIST_ROW_HEIGHT - 4.0),
             ViewMode::Fps => return Some(self.fps_rename_rect(m::LIST_ROW_HEIGHT)),
@@ -183,7 +183,7 @@ impl FileList {
         let text_left = m::CELL_PAD + icon + m::ICON_GAP - 4.0;
         let h = m::LIST_ROW_HEIGHT - 4.0;
         let cy = item.center().y;
-        Some(match self.core.mode {
+        Some(match self.core.mode() {
             ViewMode::Details => {
                 let (x, w) = self
                     .views

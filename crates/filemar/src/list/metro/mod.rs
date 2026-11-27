@@ -232,7 +232,7 @@ impl Metro {
 
 impl FileList {
     pub(super) fn is_metro(&self) -> bool {
-        self.core.mode == ViewMode::Metro
+        self.core.mode() == ViewMode::Metro
     }
 
     /// The view was switched to the metro map: the tab's folder becomes its top.

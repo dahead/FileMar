@@ -156,7 +156,7 @@ pub(super) struct Library {
 
 impl FileList {
     pub(super) fn is_library(&self) -> bool {
-        self.core.mode == ViewMode::Library
+        self.core.mode() == ViewMode::Library
     }
 
     /// Whether subfolders get shelves of their own (a folder on this computer, not search results).

@@ -85,13 +85,10 @@ use filemar_core::listing::sort::{FolderPlacement, SortOrder};
 use filemar_core::settings::ViewMode;
 use filemar_platform::{DiskSpace, Location, Platform};
 use futures::StreamExt as _;
-use geom::V2;
 use gpui::{Context, FocusHandle, Task};
-use layout::Layout;
 use loader::{Loader, Wake};
 use nav::Snapshot;
 use receive::Async;
-use selection::Selection;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, channel};
@@ -225,35 +222,15 @@ impl FileList {
         let (async_tx, async_rx) = channel();
         let defaults = settings.default_look();
         FileList {
-            core: core::ListCore {
+            core: core::ListCore::new(
                 platform,
-                folder: PathBuf::new(),
-                mode: defaults.view,
-                listing: Arc::default(),
-                content_version: 0,
-                index_epoch: 0,
-                view: Vec::new(),
-                sel: Selection::default(),
-                deep: Default::default(),
-                sort: defaults.sort,
-                show_hidden: settings.show_hidden,
-                view_version: 0,
-                layout: Layout::details(0.0, crate::theme::metrics::ICON_SMALL, Arc::from(Vec::new())),
-                origin: V2::ZERO,
-                body: geom::Rect::default(),
-                scroll: Default::default(),
-                keyboard_focus: false,
-                inactive: false,
-                pointer: Default::default(),
-                drop_row: None,
-                drag_tick: None,
+                defaults.view,
+                defaults.sort,
+                settings.show_hidden,
                 async_tx,
-                load_generation: 0,
-                icon_generation: content::IconGeneration::NONE,
-                focus: cx.focus_handle(),
                 wake,
-                palette: crate::theme::palettes::light(),
-            },
+                cx.focus_handle(),
+            ),
             left: 0,
             order: Vec::new(),
             labels: Vec::new(),
@@ -324,7 +301,7 @@ impl FileList {
     }
 
     pub fn mode(&self) -> ViewMode {
-        self.core.mode
+        self.core.mode()
     }
 
     /// The items are being read, or will be when the list is shown (dropped for the memory budget).

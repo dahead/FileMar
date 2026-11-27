@@ -22,7 +22,7 @@ impl FileList {
         )
             .hash(&mut h);
         (self.is_loading(), self.reloading, self.stale, self.rename.is_some(), self.core.show_hidden).hash(&mut h);
-        (self.core.mode, self.look.zoom, self.core.sort, self.group_by, &self.error, &self.message).hash(&mut h);
+        (self.core.mode(), self.look.zoom, self.core.sort, self.group_by, &self.error, &self.message).hash(&mut h);
         self.folder_view_state().hash(&mut h);
         self.disk.map(|d| (d.total, d.free)).hash(&mut h);
         self.timeline_unit().hash(&mut h);

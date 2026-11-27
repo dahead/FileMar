@@ -170,7 +170,7 @@ pub(super) struct Plat {
 
 impl FileList {
     pub fn is_plat(&self) -> bool {
-        self.core.mode == ViewMode::Platformer
+        self.core.mode() == ViewMode::Platformer
     }
 
     /// The view was switched to the platformer from `from`.

@@ -124,7 +124,7 @@ fn repick(table: &Table, files: &[u32], paths: &mut Vec<PathBuf>, picked: &mut V
 
 impl FileList {
     pub(super) fn is_calendar(&self) -> bool {
-        self.core.mode == ViewMode::Calendar
+        self.core.mode() == ViewMode::Calendar
     }
 
     /// The tooltip to show: the hovered square or row on screen and a key of what it shows.

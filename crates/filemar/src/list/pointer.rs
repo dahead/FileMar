@@ -65,7 +65,7 @@ impl FileList {
     }
 
     fn row_at(&self, p: V2) -> Option<usize> {
-        super::view::view_of(self.core.mode).row_at(self, p)
+        super::view::view_of(self.core.mode()).row_at(self, p)
     }
 
     /// The row of the list's grid under window point `p`, not on the scroll bar.

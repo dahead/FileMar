@@ -17,7 +17,7 @@ use std::sync::Arc;
 
 impl FileList {
     fn wants_groups(&self) -> bool {
-        self.group_by != GroupBy::None && self.core.mode == ViewMode::Details
+        self.group_by != GroupBy::None && self.core.mode() == ViewMode::Details
     }
 
     /// The view changed to or from details: group or ungroup it.

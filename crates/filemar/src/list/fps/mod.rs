@@ -126,7 +126,7 @@ pub(super) struct Fps {
 
 impl FileList {
     pub fn is_fps(&self) -> bool {
-        self.core.mode == ViewMode::Fps
+        self.core.mode() == ViewMode::Fps
     }
 
     /// The view was switched to the first-person view from `from`.

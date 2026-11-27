@@ -123,7 +123,7 @@ impl FileList {
 
     fn space_wheel(&mut self, e: &ScrollWheelEvent, cx: &mut Context<Self>) {
         let p = V2::from_point(e.position);
-        if self.core.mode == ViewMode::Sunburst {
+        if self.core.mode() == ViewMode::Sunburst {
             // The user's lines per wheel notch, as rows of the side list.
             let rows = crate::shared::Shared::get(cx).settings.scroll_lines as f32;
             let dy = match e.delta {
@@ -135,7 +135,7 @@ impl FileList {
             }
             return;
         }
-        if self.core.mode != ViewMode::Icicle {
+        if self.core.mode() != ViewMode::Icicle {
             return;
         }
         if e.modifiers.control || e.modifiers.platform {
@@ -195,7 +195,7 @@ impl FileList {
         };
         if let Some(n) = next {
             self.space_select(n, false, mods.shift);
-            if self.core.mode == ViewMode::Sunburst {
+            if self.core.mode() == ViewMode::Sunburst {
                 self.sun_list_follow(n, tree.nodes[n as usize].parent);
             }
             self.space_reveal(n);

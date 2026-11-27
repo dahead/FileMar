@@ -152,7 +152,7 @@ impl FileList {
     /// Where a context menu opened with the keyboard appears (window coordinates): below the start of the cursor
     /// item, if it is in view.
     pub fn context_anchor(&self) -> Option<gpui::Point<gpui::Pixels>> {
-        super::view::view_of(self.core.mode).context_anchor(self)
+        super::view::view_of(self.core.mode()).context_anchor(self)
     }
 
     /// Below the start of the cursor item in the list's grid, if it is in view.

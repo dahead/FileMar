@@ -213,7 +213,7 @@ impl Space {
 
 impl FileList {
     pub(super) fn is_space(&self) -> bool {
-        matches!(self.core.mode, ViewMode::Icicle | ViewMode::Treemap | ViewMode::Sunburst)
+        matches!(self.core.mode(), ViewMode::Icicle | ViewMode::Treemap | ViewMode::Sunburst)
     }
 
     /// The tooltip to show: the hovered bar on screen and a key that tells it apart (a tail's from its parent).
@@ -240,7 +240,7 @@ impl FileList {
     /// One zoom step along the icicle's rows around the middle (Ctrl+Plus, Ctrl+Minus; the other space views do not
     /// zoom).
     pub(super) fn space_zoom(&mut self, larger: bool, cx: &mut gpui::Context<Self>) {
-        if self.core.mode != ViewMode::Icicle {
+        if self.core.mode() != ViewMode::Icicle {
             return;
         }
         let factor = if larger { ts::ZOOM_STEP } else { 1.0 / ts::ZOOM_STEP };

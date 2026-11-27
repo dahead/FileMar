@@ -472,10 +472,10 @@ impl FileList {
 
     /// Whether a 3D view shows the list: the landscape or the FSN view, which share this machinery.
     pub(super) fn is_landscape(&self) -> bool {
-        matches!(self.core.mode, ViewMode::Landscape | ViewMode::Fsn)
+        matches!(self.core.mode(), ViewMode::Landscape | ViewMode::Fsn)
     }
 
     pub(super) fn is_fsn(&self) -> bool {
-        self.core.mode == ViewMode::Fsn
+        self.core.mode() == ViewMode::Fsn
     }
 }

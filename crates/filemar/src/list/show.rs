@@ -50,7 +50,7 @@ impl Render for FileList {
             .text_size(px(m::FONT_BODY))
             .child(canvas::element(cx.entity()));
         let mut root = self.drag_and_drop(root, cx);
-        let view = view_of(self.core.mode);
+        let view = view_of(self.core.mode());
         let origin = view.origin(self);
         if let Some(tip) = view.tip(self) {
             root = root.child(overlay(tip.rect, origin).id(tip.id).tooltip(Tooltip::text(tip.text)));
@@ -98,7 +98,8 @@ fn overlay(rect: Rect, origin: (f32, f32)) -> gpui::Div {
 impl FileList {
     /// Window position of the grid's top left corner (with the details' header) in the last paint.
     pub(super) fn grid_origin(&self) -> (f32, f32) {
-        let top = if self.core.mode == filemar_core::settings::ViewMode::Details { m::LIST_HEADER_HEIGHT } else { 0.0 };
+        let top =
+            if self.core.mode() == filemar_core::settings::ViewMode::Details { m::LIST_HEADER_HEIGHT } else { 0.0 };
         (self.core.body.left(), self.core.body.top() - top)
     }
 

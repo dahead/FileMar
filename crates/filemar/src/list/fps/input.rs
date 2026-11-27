@@ -30,7 +30,7 @@ pub(super) struct Look {
 impl FileList {
     /// Whether this list's first-person view holds the pointer captured.
     pub fn holds_pointer(&self) -> bool {
-        self.core.mode == super::super::ViewMode::Fps && self.views.fps.look.locked
+        self.core.mode() == super::super::ViewMode::Fps && self.views.fps.look.locked
     }
 
     /// Frees the pointer.

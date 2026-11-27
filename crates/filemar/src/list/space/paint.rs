@@ -37,7 +37,7 @@ impl FileList {
         self.core.pointer.pos = pointer;
         let over = hitbox.is_hovered(window);
         let old_tip = self.space_tip().map(|t| t.1);
-        let moving = match self.core.mode {
+        let moving = match self.core.mode() {
             ViewMode::Treemap => self.treemap_layout(now, duration),
             ViewMode::Sunburst => self.sunburst_layout(now, duration),
             _ => self.icicle_layout(now, duration),
@@ -53,7 +53,7 @@ impl FileList {
             let text = self.space_status().unwrap_or_default();
             pt.text(area.center(), Align::Center, &text, Size::Body, colors.text_dim);
         } else {
-            pt.clipped(area, |pt| match self.core.mode {
+            pt.clipped(area, |pt| match self.core.mode() {
                 ViewMode::Treemap => self.paint_treemap_cells(pt, &colors),
                 ViewMode::Sunburst => self.paint_sunburst(pt, &colors),
                 _ => self.paint_icicle_bars(pt, &colors),

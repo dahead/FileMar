@@ -34,7 +34,7 @@ impl FileList {
         if self.rename.is_some() {
             return;
         }
-        match view_of(self.core.mode).key_down(self, event, window, cx) {
+        match view_of(self.core.mode()).key_down(self, event, window, cx) {
             KeyUse::Used => return cx.stop_propagation(),
             KeyUse::Unused => return,
             KeyUse::ListKeys => {}
@@ -89,7 +89,7 @@ impl FileList {
     }
 
     pub(super) fn key_up(&mut self, event: &gpui::KeyUpEvent, _window: &mut Window, cx: &mut Context<Self>) {
-        view_of(self.core.mode).key_up(self, &event.keystroke, cx);
+        view_of(self.core.mode()).key_up(self, &event.keystroke, cx);
     }
 
     pub(super) fn modifiers_changed(
@@ -98,7 +98,7 @@ impl FileList {
         _window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        view_of(self.core.mode).modifiers(self, event.modifiers, cx);
+        view_of(self.core.mode()).modifiers(self, event.modifiers, cx);
     }
 
     fn navigate_key(&mut self, nav: Nav, mods: Modifiers, cx: &mut Context<Self>) {
@@ -152,7 +152,7 @@ impl FileList {
         let repeating = lower.chars().count() == 1 && chars.clone().count() >= 1 && chars.all(|c| lower.starts_with(c));
         ta.text.push_str(&lower);
         let (prefix, skip_current) = if repeating { (lower, true) } else { (ta.text.clone(), fresh) };
-        if view_of(self.core.mode).type_ahead(self, &prefix, skip_current, cx) {
+        if view_of(self.core.mode()).type_ahead(self, &prefix, skip_current, cx) {
             return true;
         }
         let n = self.core.view.len();

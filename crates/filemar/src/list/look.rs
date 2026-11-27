@@ -52,7 +52,7 @@ impl FileList {
     /// The look the list shows now.
     pub fn current_look(&self) -> Look {
         Look {
-            view: self.core.mode,
+            view: self.core.mode(),
             zoom: self.look.zoom,
             sort: self.core.sort,
             group_by: self.group_by,
@@ -69,7 +69,7 @@ impl FileList {
 
     /// Whether `look` is the one shown now (without copying the current one).
     fn shows(&self, look: &Look) -> bool {
-        look.view == self.core.mode
+        look.view == self.core.mode()
             && look.zoom == self.look.zoom
             && look.sort == self.core.sort
             && look.group_by == self.group_by
@@ -109,7 +109,7 @@ impl FileList {
             self.look.saved = None;
             return;
         }
-        let mut view = self.core.mode;
+        let mut view = self.core.mode();
         if let Some(own) = self.look.aside.take() {
             view = self.take_look(own);
         }
@@ -154,7 +154,7 @@ impl FileList {
 
     /// Applies what differs between `before` and `look`; a new view is entered when `enter`.
     fn apply_look_changes(&mut self, before: &Look, look: Look, enter: bool, cx: &mut Context<Self>) {
-        if look.view != before.view && look.view != self.core.mode {
+        if look.view != before.view && look.view != self.core.mode() {
             let fsn = self.is_fsn();
             self.switch_mode(look.view, enter);
             // The FSN view filters by fading, the others by leaving items out.
@@ -250,7 +250,7 @@ impl FileList {
 
     /// Switches the view.
     pub fn set_mode(&mut self, mode: ViewMode, cx: &mut Context<Self>) {
-        if self.core.mode == mode {
+        if self.core.mode() == mode {
             return;
         }
         self.edit_look(cx, |l| l.view = mode);
@@ -282,10 +282,10 @@ impl FileList {
     /// One zoom step of the current view (`true` = larger icons and rows). In the landscape the camera moves
     /// forward or back instead; the timeline scales its lane and cards, the metro map zooms around its middle.
     pub fn zoom(&mut self, larger: bool, cx: &mut Context<Self>) {
-        if view_of(self.core.mode).zoom(self, larger, cx) {
+        if view_of(self.core.mode()).zoom(self, larger, cx) {
             return;
         }
-        let mode = self.core.mode;
+        let mode = self.core.mode();
         let Some(size) = filemar_core::zoom::step(mode, self.look.zoom, larger) else { return };
         self.edit_look(cx, |l| {
             l.view = mode;
@@ -296,10 +296,10 @@ impl FileList {
     /// Whether [`FileList::zoom`] in that direction changes anything: not at the end of the range, not in views
     /// without zoom (treemap, sunburst, first person, platformer, calendar, library).
     pub fn can_zoom(&self, larger: bool) -> bool {
-        if let Some(can) = view_of(self.core.mode).can_zoom(self, larger) {
+        if let Some(can) = view_of(self.core.mode()).can_zoom(self, larger) {
             return can;
         }
-        filemar_core::zoom::step(self.core.mode, self.look.zoom, larger).is_some()
+        filemar_core::zoom::step(self.core.mode(), self.look.zoom, larger).is_some()
     }
 
     /// The icon size of the current view.

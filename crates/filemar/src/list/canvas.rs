@@ -64,7 +64,7 @@ impl FileList {
         self.sync_unreachable(cx);
         self.sync_groups();
         self.leave_views(window);
-        view_of(self.core.mode).paint(self, bounds, hitbox, window, cx);
+        view_of(self.core.mode()).paint(self, bounds, hitbox, window, cx);
     }
 
     /// Paints the classic views: details, list, tiles and icons.
@@ -79,7 +79,7 @@ impl FileList {
         let (icon, thumbnails_on, stripes, sort_key) =
             (self.icon_size(), s.show_thumbnails, s.alternating_rows, self.core.sort.key);
         let area = Rect::from_bounds(bounds);
-        let layout = match self.core.mode {
+        let layout = match self.core.mode() {
             ViewMode::Details => {
                 let shown = columns::Shown {
                     cloud: self.is_cloud(),
@@ -121,7 +121,7 @@ impl FileList {
             | ViewMode::Library => Layout::grid(icon_cell(icon), area.size()),
         };
         self.core.layout = layout.clone();
-        let details_view = self.core.mode == ViewMode::Details;
+        let details_view = self.core.mode() == ViewMode::Details;
         let top = if details_view { m::LIST_HEADER_HEIGHT } else { 0.0 };
         let before = self.core.scroll.offset;
         self.core.scroll.update(layout.content_size(self.core.view.len(), area.size()), area.size());
@@ -162,10 +162,10 @@ impl FileList {
             icons.drop_evicted(window, cx);
             let mut painter = Painter::new(window, cx);
             let thumbnails = thumbnails_on
-                && (!matches!(self.core.mode, ViewMode::Details | ViewMode::List) || icon >= details::THUMBNAIL_MIN);
+                && (!matches!(self.core.mode(), ViewMode::Details | ViewMode::List) || icon >= details::THUMBNAIL_MIN);
             let mut ic = IconCtx { icons, scale, thumbnails, palette: self.core.palette };
             painter.clipped(area, |pt| {
-                pt.clipped(frame.clip, |pt| match self.core.mode {
+                pt.clipped(frame.clip, |pt| match self.core.mode() {
                     ViewMode::Details => {
                         details::paint(self, pt, &frame, &mut ic, icon, stripes);
                         let palette = ic.palette;

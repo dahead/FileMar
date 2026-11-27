@@ -60,6 +60,6 @@ impl ListView for SpaceView {
     }
 
     fn can_zoom(&self, list: &FileList, _: bool) -> Option<bool> {
-        Some(list.core.mode == ViewMode::Icicle)
+        Some(list.core.mode() == ViewMode::Icicle)
     }
 }

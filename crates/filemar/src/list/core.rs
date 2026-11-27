@@ -2,12 +2,13 @@
 //! geometry of the last paint and the channel to the workers. The rest of [`super::FileList`] (loading, caching,
 //! grouping, marks, search) stays out of the views' reach.
 
+use super::content::IconGeneration;
 use super::geom::{self, V2};
 use super::layout::Layout;
 use super::loader::Wake;
 use super::receive::Async;
 use super::selection::Selection;
-use super::{content, deep, pointer, scroll};
+use super::{deep, pointer, scroll};
 use crate::theme::Palette;
 use filemar_core::listing::Listing;
 use filemar_core::listing::sort::SortOrder;
@@ -21,8 +22,8 @@ use std::sync::mpsc::Sender;
 pub(super) struct ListCore {
     pub platform: &'static dyn Platform,
     pub folder: PathBuf,
-    /// Changed only through `switch_mode` (`view.rs`).
-    pub mode: ViewMode,
+    /// Changed only by `FileList::switch_mode` (`view.rs`), through [`Self::replace_mode`].
+    mode: ViewMode,
     /// The shown folder's items; shared so a worker can read it without a copy (comparing the two lists). Change it
     /// only through `listing_mut` / `set_listing` (`content.rs`), which keep the versions below.
     pub listing: Arc<Listing>,
@@ -59,10 +60,62 @@ pub(super) struct ListCore {
     /// Bumped whenever other items are shown (navigation, reload).
     pub load_generation: u64,
     /// Generation of the icon requests for the shown items and the load generation it is for.
-    pub icon_generation: content::IconGeneration,
+    pub icon_generation: IconGeneration,
     pub focus: FocusHandle,
     /// Called by worker threads; wakes the foreground task that takes their results.
     pub wake: Wake,
     /// The palette of the last render.
     pub palette: &'static Palette,
+}
+
+impl ListCore {
+    pub fn new(
+        platform: &'static dyn Platform,
+        mode: ViewMode,
+        sort: SortOrder,
+        show_hidden: bool,
+        async_tx: Sender<Async>,
+        wake: Wake,
+        focus: FocusHandle,
+    ) -> Self {
+        ListCore {
+            platform,
+            folder: PathBuf::new(),
+            mode,
+            listing: Arc::default(),
+            content_version: 0,
+            index_epoch: 0,
+            view: Vec::new(),
+            sel: Selection::default(),
+            deep: Default::default(),
+            sort,
+            show_hidden,
+            view_version: 0,
+            layout: Layout::details(0.0, crate::theme::metrics::ICON_SMALL, Arc::from(Vec::new())),
+            origin: V2::ZERO,
+            body: geom::Rect::default(),
+            scroll: Default::default(),
+            keyboard_focus: false,
+            inactive: false,
+            pointer: Default::default(),
+            drop_row: None,
+            drag_tick: None,
+            async_tx,
+            load_generation: 0,
+            icon_generation: IconGeneration::NONE,
+            focus,
+            wake,
+            palette: crate::theme::palettes::light(),
+        }
+    }
+
+    pub fn mode(&self) -> ViewMode {
+        self.mode
+    }
+
+    /// Sets the mode and returns the one before; only `FileList::switch_mode` calls this, so it runs the views'
+    /// enter and leave.
+    pub fn replace_mode(&mut self, mode: ViewMode) -> ViewMode {
+        std::mem::replace(&mut self.mode, mode)
+    }
 }

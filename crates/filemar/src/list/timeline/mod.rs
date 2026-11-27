@@ -361,7 +361,7 @@ impl Timeline {
 
 impl FileList {
     pub(super) fn is_timeline(&self) -> bool {
-        self.core.mode == ViewMode::Timeline
+        self.core.mode() == ViewMode::Timeline
     }
 
     /// The scroll offset along the axis, and setting it.
