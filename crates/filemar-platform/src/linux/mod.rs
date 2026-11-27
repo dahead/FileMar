@@ -395,6 +395,10 @@ impl Platform for LinuxPlatform {
     fn create_tray(&self, spec: TraySpec, on_event: TrayCallback) -> io::Result<Box<dyn TrayHandle>> {
         tray::create(spec, on_event)
     }
+
+    fn host_names(&self) -> Vec<String> {
+        pty::host_names()
+    }
 }
 
 /// An "unsupported" error with the translated text of message id `id`.

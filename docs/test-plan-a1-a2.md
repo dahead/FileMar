@@ -389,3 +389,17 @@ Restored shell folder (`c80886be`):
 - [ ] Quit with a shell open in a local folder, start – **the shell starts in that folder**.
 - [ ] Quit filemar; in `session.toml` set a terminal's `directory` to `::Trash`, then to `sftp://host/x`, then to
   `""`, start each time – **the shell starts in the home folder, no error**.
+
+## 18. A shell's folder on another computer (B11)
+
+A shell reports its folder as `file://host/path` (OSC 7); filemar follows it only when the host is empty,
+`localhost` or this computer's name (Windows: DNS host name or `%COMPUTERNAME%`, compared ignoring case). Linux, and
+on Windows with a shell that reports its folder (e.g. PowerShell with oh-my-posh). Needs a server reachable by ssh
+whose shell reports its folder (bash with VTE's `vte.sh`, fish, or a prompt that writes OSC 7) and a folder that
+exists on both computers with different files, e.g. `/tmp/b11` (locally `local.txt`, on the server `server.txt`).
+- [ ] Shell tab in the home folder; `cd /tmp/b11` – **the list follows and shows `local.txt`**.
+- [ ] `cd ~`, then `ssh server`, then `cd /tmp/b11` on the server – **the list stays in the home folder** (before:
+  it went to the local `/tmp/b11` while the shell was on the server).
+- [ ] `exit` the ssh session, then `cd /tmp/b11` – **the list follows again**.
+- [ ] Restart the shell (context menu) after an ssh session ended in a server folder – **it starts in the last local
+  folder**.

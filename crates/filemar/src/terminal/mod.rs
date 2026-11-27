@@ -39,6 +39,13 @@ pub fn home_folder() -> LocalPath {
     std::env::home_dir().map(LocalPath::from_system).unwrap_or_default()
 }
 
+/// A new emulator that takes a folder reported by the shell only from this computer (not from a server it went to).
+fn new_term() -> Term {
+    let mut term = Term::new(80, 24, DEFAULT_SCROLLBACK);
+    term.set_local_hosts(filemar_platform::current().host_names());
+    term
+}
+
 /// What a session tells the window: its title changed or its shell ended (the strip and tabs follow).
 pub enum TermEvent {
     Changed,
@@ -87,7 +94,7 @@ impl TermSession {
             shell_id: shell_id.to_owned(),
             shell: None,
             dir,
-            term: Arc::new(Mutex::new(Term::new(80, 24, DEFAULT_SCROLLBACK))),
+            term: Arc::new(Mutex::new(new_term())),
             shared: IoShared::new(wake.clone()),
             tx: None,
             view: Default::default(),
@@ -205,7 +212,7 @@ impl TermSession {
         self.kill();
         self.dir = self.folder();
         self.shell = None;
-        self.term = Arc::new(Mutex::new(Term::new(80, 24, DEFAULT_SCROLLBACK)));
+        self.term = Arc::new(Mutex::new(new_term()));
         self.shared = IoShared::new(self.wake.clone());
         self.view = Default::default();
         self.marked = None;

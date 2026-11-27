@@ -125,6 +125,9 @@ pub struct Term {
     pub(crate) cursor_shape: CursorShape,
     pub(crate) title: String,
     pub(crate) cwd: Option<String>,
+    /// This computer's host names: a folder report naming another host (a shell that went to a server by ssh) is
+    /// not taken as a local folder.
+    pub(crate) local_hosts: Vec<String>,
     /// Replies to queries (cursor position, device attributes), to be written back to the shell.
     pub(crate) responses: Vec<u8>,
     pub(crate) bell: bool,
@@ -151,6 +154,7 @@ impl Term {
             cursor_shape: CursorShape::Block,
             title: String::new(),
             cwd: None,
+            local_hosts: Vec::new(),
             responses: Vec::new(),
             bell: false,
             next_stamp: 1,
@@ -181,7 +185,12 @@ impl Term {
         &self.title
     }
 
-    /// Working folder reported by the shell (OSC 7), if it does.
+    /// Sets this computer's host names (from the platform): a folder report from any other host is ignored.
+    pub fn set_local_hosts(&mut self, hosts: Vec<String>) {
+        self.local_hosts = hosts;
+    }
+
+    /// Working folder last reported by the shell (OSC 7) for this computer, if it does.
     pub fn cwd(&self) -> Option<&str> {
         self.cwd.as_deref()
     }

@@ -152,3 +152,9 @@ impl io::Read for EioIsEof {
         }
     }
 }
+
+/// The kernel's host name (what `$HOSTNAME` holds and shells write in their `file://host/path` folder reports).
+pub fn host_names() -> Vec<String> {
+    let name = rustix::system::uname().nodename().to_string_lossy().into_owned();
+    if name.is_empty() { Vec::new() } else { vec![name] }
+}

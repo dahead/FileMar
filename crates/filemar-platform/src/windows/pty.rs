@@ -256,3 +256,22 @@ impl Drop for ConPty {
         self.kill();
     }
 }
+
+/// The DNS host name and the NetBIOS name (`%COMPUTERNAME%`), as shells write them in their `file://host/path`
+/// folder reports.
+pub fn host_names() -> Vec<String> {
+    use windows::Win32::System::SystemInformation::{
+        COMPUTER_NAME_FORMAT, ComputerNameDnsHostname, ComputerNameNetBIOS, GetComputerNameExW,
+    };
+    let name = |format: COMPUTER_NAME_FORMAT| {
+        let mut buf = [0u16; 256];
+        let mut len = buf.len() as u32;
+        // SAFETY: `buf` holds `len` UTF-16 units; on success `len` is the length written, without the terminator.
+        unsafe { GetComputerNameExW(format, Some(windows::core::PWSTR(buf.as_mut_ptr())), &mut len) }.ok()?;
+        Some(String::from_utf16_lossy(&buf[..(len as usize).min(buf.len())]))
+    };
+    let mut names: Vec<String> =
+        [ComputerNameDnsHostname, ComputerNameNetBIOS].into_iter().filter_map(name).filter(|n| !n.is_empty()).collect();
+    names.dedup_by(|a, b| a.eq_ignore_ascii_case(b));
+    names
+}

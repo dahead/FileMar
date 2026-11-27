@@ -256,7 +256,9 @@ impl Term {
                 self.title = title.chars().filter(|c| !c.is_control()).take(256).collect();
             }
             b"7" => {
-                if let Some(path) = params.get(1).and_then(|url| file_url_path(url)) {
+                // A shell on another computer (ssh) reports that computer's folder: it is not a local path, and the
+                // list keeps the last local one.
+                if let Some(path) = params.get(1).and_then(|url| file_url_path(url, &self.local_hosts)) {
                     self.cwd = Some(path);
                 }
             }
@@ -265,10 +267,19 @@ impl Term {
     }
 }
 
-/// The path of a `file://host/path` URL (OSC 7), percent-decoded.
-fn file_url_path(url: &[u8]) -> Option<String> {
+/// The path of a `file://host/path` URL (OSC 7), percent-decoded; `None` unless the host is empty, `localhost` or
+/// one of `local_hosts` (compared ignoring case).
+fn file_url_path(url: &[u8], local_hosts: &[String]) -> Option<String> {
     let rest = url.strip_prefix(b"file://")?;
-    let path = &rest[rest.iter().position(|&b| b == b'/')?..];
+    let slash = rest.iter().position(|&b| b == b'/')?;
+    let host = crate::launch::percent_decode(&rest[..slash]);
+    let local = host.is_empty()
+        || host.eq_ignore_ascii_case(b"localhost")
+        || local_hosts.iter().any(|h| host.eq_ignore_ascii_case(h.as_bytes()));
+    if !local {
+        return None;
+    }
+    let path = &rest[slash..];
     let path = String::from_utf8(crate::launch::percent_decode(path)).ok()?;
     // Windows shells report `/C:/Users/…`.
     let windows = path.len() > 2 && path.as_bytes()[2] == b':';

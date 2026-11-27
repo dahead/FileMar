@@ -377,6 +377,9 @@ pub trait Platform: Send + Sync {
         dir: &LocalPath,
         size: pty::PtySize,
     ) -> io::Result<pty::SpawnedPty>;
+    /// This computer's names as shells write them in a `file://host/path` folder report (Linux: the kernel's host
+    /// name; Windows: the DNS host name and the NetBIOS name). Cheap.
+    fn host_names(&self) -> Vec<String>;
 }
 
 /// Command line switch added to the autostart entry, so the app knows it was started at login.

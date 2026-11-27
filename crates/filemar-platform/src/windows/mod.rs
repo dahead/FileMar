@@ -449,4 +449,8 @@ impl Platform for WindowsPlatform {
     fn create_tray(&self, spec: TraySpec, on_event: TrayCallback) -> io::Result<Box<dyn TrayHandle>> {
         tray::create(spec, on_event)
     }
+
+    fn host_names(&self) -> Vec<String> {
+        pty::host_names()
+    }
 }
