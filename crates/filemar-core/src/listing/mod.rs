@@ -235,19 +235,6 @@ impl Listing {
         }
     }
 
-    /// Appends an item whose name is UTF-16 (Windows), decoded straight into the arena.
-    pub fn push_utf16(&mut self, name: &[u16], meta: ItemMeta) {
-        let text_off = self.text.len() as u32;
-        if name.iter().all(|&c| c < 0x80) {
-            self.text.extend(name.iter().map(|&c| c as u8 as char));
-        } else {
-            for c in char::decode_utf16(name.iter().copied()) {
-                self.text.push(c.unwrap_or(char::REPLACEMENT_CHARACTER));
-            }
-        }
-        self.finish_push(text_off, meta);
-    }
-
     /// Adds the lowercase form after the name that ends the arena (from `text_off`) and the item.
     fn finish_push(&mut self, text_off: u32, meta: ItemMeta) {
         let start = text_off as usize;

@@ -15,7 +15,6 @@ mod fonts;
 mod icons;
 pub mod local_socket;
 mod locations;
-mod memory;
 mod mime;
 mod mime_magic;
 mod netwatch;
@@ -335,18 +334,6 @@ impl Platform for LinuxPlatform {
 
     fn download(&self, url: &str, out: &mut dyn io::Write, control: &filemar_core::control::Control) -> io::Result<()> {
         update::download(url, out, control)
-    }
-
-    fn memory_usage(&self) -> Option<(u64, u64)> {
-        memory::memory_usage()
-    }
-
-    fn private_memory(&self) -> Option<u64> {
-        memory::private_memory()
-    }
-
-    fn named_memory(&self, name: &str) -> Option<u64> {
-        memory::named_memory(name)
     }
 
     fn limit_memory(&self) {

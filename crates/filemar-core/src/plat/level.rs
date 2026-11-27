@@ -169,11 +169,6 @@ impl Level {
         (o.x0 <= x && (o.y - feet).abs() < 0.35).then_some(k)
     }
 
-    /// The object with list item `item`.
-    pub fn object_of(&self, item: ItemIx) -> Option<usize> {
-        self.objects.iter().position(|o| o.item == item)
-    }
-
     /// The house the character at `x` stands in front of.
     pub fn house_at(&self, x: f32) -> Option<usize> {
         let k = self.houses.partition_point(|h| h.x1 <= x);

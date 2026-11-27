@@ -3,11 +3,7 @@
 
 use super::{ItemIx, Listing};
 use chrono::{Datelike, Local, NaiveDate};
-use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
-
-/// Above this many items filtering runs in parallel.
-const PARALLEL_THRESHOLD: usize = 20_000;
 
 /// The typed filter text: with `*` or `?` it is a wildcard pattern matched against the whole name,
 /// otherwise a substring. Always case-insensitive; surrounding spaces are ignored.
@@ -222,18 +218,6 @@ impl Filter {
             _ => {}
         }
         self.text.as_ref().is_none_or(|t| t.matches(l.lower(i)))
-    }
-}
-
-/// Keeps the order of `order` and returns only the indices that pass `filter`.
-pub fn filter_indices(l: &Listing, order: &[ItemIx], filter: &Filter) -> Vec<ItemIx> {
-    if filter.is_pass_all() {
-        return order.to_vec();
-    }
-    if order.len() >= PARALLEL_THRESHOLD {
-        order.par_iter().copied().filter(|&i| filter.matches(l, i)).collect()
-    } else {
-        order.iter().copied().filter(|&i| filter.matches(l, i)).collect()
     }
 }
 

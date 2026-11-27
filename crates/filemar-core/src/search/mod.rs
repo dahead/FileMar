@@ -10,7 +10,6 @@ pub use content::{ContentHit, content_search, content_search_where, find_in_file
 
 use crate::control::Control;
 use crate::dir_reader::DirReader;
-use crate::listing::filter::TextFilter;
 use crate::listing::{ATTR_DIRECTORY, ATTR_HIDDEN, ATTR_REPARSE, ItemMeta};
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
@@ -66,36 +65,4 @@ pub fn walk(
         // Reverse so the stack visits subfolders in directory order.
         stack.extend(subdirs.into_iter().rev());
     }
-}
-
-/// An item found by name: its folder and its name, borrowed from the walk (no path is built per hit).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct NameHit<'a> {
-    pub dir: &'a Path,
-    pub name: &'a OsStr,
-    pub meta: ItemMeta,
-}
-
-/// Finds items whose name matches `filter` (substring or wildcard, case-insensitive). Hits are passed to
-/// `on_hit` as they are found; returns the number of hits.
-pub fn name_search(
-    root: &Path,
-    filter: &TextFilter,
-    reader: &dyn DirReader,
-    options: &SearchOptions,
-    control: &Control,
-    on_hit: &mut dyn FnMut(NameHit<'_>),
-) -> usize {
-    let mut hits = 0;
-    let mut lower = String::new();
-    walk(root, reader, options, control, &mut |dir, name, meta| {
-        lower.clear();
-        lower.extend(name.to_string_lossy().chars().flat_map(char::to_lowercase));
-        if filter.matches(&lower) {
-            hits += 1;
-            on_hit(NameHit { dir, name, meta: *meta });
-        }
-        hits < options.max_results
-    });
-    hits
 }

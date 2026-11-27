@@ -131,13 +131,6 @@ fn common_prefix(a: &[u8], b: &[u8]) -> usize {
     i
 }
 
-/// Returns the item indices of `l` in the given order, the folders placed by `folders`.
-pub fn sorted_indices(l: &Listing, order: SortOrder, folders: FolderPlacement) -> Vec<ItemIx> {
-    let mut idx: Vec<ItemIx> = l.ixs().collect();
-    sort_indices(l, &mut idx, order, folders);
-    idx
-}
-
 /// Sorts an existing index vector (e.g. a filtered subset) in place.
 ///
 /// The sort runs on compact entries (primary key, 8-byte name key, index) so most comparisons touch only
@@ -247,13 +240,6 @@ pub fn natural_key(lower: &str) -> [u64; 2] {
     }
     let (hi, lo) = out.split_at(8);
     [u64::from_be_bytes(hi.try_into().expect("8 bytes")), u64::from_be_bytes(lo.try_into().expect("8 bytes"))]
-}
-
-/// Position at which `item` belongs in the sorted `idx` (binary search), for incremental watcher inserts
-/// without a full re-sort.
-pub fn insert_position(l: &Listing, idx: &[ItemIx], order: SortOrder, folders: FolderPlacement, item: ItemIx) -> usize {
-    let cmp = Comparer::new(l, order, folders);
-    idx.partition_point(|&probe| cmp.cmp(probe, item) == Ordering::Less)
 }
 
 /// Merges the sorted items `add` into the sorted `idx` (watcher inserts: O(n + k) instead of a full sort).

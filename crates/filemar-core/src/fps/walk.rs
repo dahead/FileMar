@@ -85,11 +85,6 @@ impl Player {
         self.x = self.x.clamp(1.0 + RADIUS, room.w as f32 - 1.0 - RADIUS);
         self.y = self.y.clamp(1.0 + RADIUS, room.h as f32 - 1.0 - RADIUS);
     }
-
-    /// The heading towards `(x, y)`.
-    pub fn heading_to(&self, x: f32, y: f32) -> f32 {
-        (y - self.y).atan2(x - self.x).rem_euclid(TAU)
-    }
 }
 
 /// Whether a player with the feet at `z` standing at `(x, y)` would overlap a solid cell, a floor too high to step

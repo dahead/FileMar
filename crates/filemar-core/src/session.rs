@@ -171,14 +171,6 @@ impl Session {
         self.closed_windows.drain(..excess);
     }
 
-    /// Reopens the most recently closed window.
-    pub fn reopen_window(&mut self) -> Option<&WindowSession> {
-        let mut w = self.closed_windows.pop()?;
-        w.closed_at = None;
-        self.windows.push(w);
-        self.windows.last()
-    }
-
     /// Saves tabs under `name`; an existing session with the same name (case-insensitive) is replaced.
     pub fn save_tab_session(&mut self, session: SavedTabSession) {
         let key = session.name.to_lowercase();
@@ -186,11 +178,6 @@ impl Session {
             Some(existing) => *existing = session,
             None => self.tab_sessions.push(session),
         }
-    }
-
-    pub fn find_tab_session(&self, name: &str) -> Option<&SavedTabSession> {
-        let key = name.to_lowercase();
-        self.tab_sessions.iter().find(|s| s.name.to_lowercase() == key)
     }
 }
 

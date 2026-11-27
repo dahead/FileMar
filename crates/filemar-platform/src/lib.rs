@@ -111,10 +111,6 @@ pub trait Platform: Send + Sync {
     fn trash_items(&self) -> io::Result<Vec<TrashEntry>> {
         trash_folder::list(&|id| self.trash_content(id))
     }
-    /// Restores the trash items `ids` to where they were. Blocking.
-    fn trash_restore(&self, ids: &[std::ffi::OsString]) -> Result<(), String> {
-        trash_folder::restore(ids)
-    }
     /// Restores the trash items `ids` one by one with one listing of the trash: `each(i, what)` hears what became
     /// of `ids[i]` and returns false to stop there. An item whose original place is taken stays in the trash.
     /// Blocking.
@@ -307,24 +303,6 @@ pub trait Platform: Send + Sync {
         false
     }
 
-    /// Whether the system snaps windows (Windows: "Snap windows" in the multitasking settings; Win+Left / Win+Right
-    /// and dragging against a screen edge do nothing without it). `None` where there is no such setting.
-    fn window_snapping(&self) -> Option<bool> {
-        None
-    }
-
-    /// Real input through the system, for the self-test: presses the keys (shortcut names: "win", "left", "f4")
-    /// in order and lets them go, sent to the foreground window. `false` where the platform offers no such input.
-    fn send_chord(&self, _keys: &[&str]) -> bool {
-        false
-    }
-
-    /// Real input through the system, for the self-test: brings `window` to the front and clicks `count` times at
-    /// `at` (physical pixels in its client area). `false` where the platform offers no such input.
-    fn send_click(&self, _window: NativeWindow, _at: (i32, i32), _count: u32) -> bool {
-        false
-    }
-
     // ---- System previews ------------------------------------------------------------------------------------
     /// The system has a preview handler for `path` (Windows: a registered `IPreviewHandler`). Reads the registry:
     /// call it from a worker.
@@ -382,15 +360,6 @@ pub trait Platform: Send + Sync {
     /// Downloads `url` (https only, also after redirects) into `out`, checking `control` between chunks. Blocks:
     /// call it from a worker.
     fn download(&self, url: &str, out: &mut dyn io::Write, control: &filemar_core::control::Control) -> io::Result<()>;
-    /// Memory use of this process in bytes: current and peak (working set / resident set).
-    fn memory_usage(&self) -> Option<(u64, u64)>;
-    /// Private memory of this process in bytes (what it allocated itself, without mapped files and libraries):
-    /// Linux `RssAnon`, Windows the private working set. The self-test checks it against the memory budget.
-    fn private_memory(&self) -> Option<u64>;
-    /// Resident private memory in the mappings named `name` (Linux: `[anon:<name>]` in `/proc/self/smaps`, the
-    /// name an allocator gives its arenas). `None` where mappings carry no names (Windows). The self-test reads
-    /// filemar's own heap this way, apart from the GPU driver's memory.
-    fn named_memory(&self, name: &str) -> Option<u64>;
     /// Keeps the process' memory small (called first thing in `main`): on Linux, no transparent huge pages – with
     /// THP "always", every touched 4 KiB of the allocator's arenas can pull in a 2 MiB page. Nothing on Windows.
     fn limit_memory(&self);

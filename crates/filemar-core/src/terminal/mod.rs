@@ -196,11 +196,6 @@ impl Term {
         std::mem::take(&mut self.responses)
     }
 
-    /// True once after the program rang the bell.
-    pub fn take_bell(&mut self) -> bool {
-        std::mem::take(&mut self.bell)
-    }
-
     pub(crate) fn grid(&self) -> &Grid {
         if self.modes.alt_screen { &self.alt } else { &self.primary }
     }
@@ -317,15 +312,6 @@ impl Term {
         self.top = 0;
         self.bottom = lines;
         self.tabs = default_tabs(cols);
-    }
-
-    /// Marks every row for redrawing (e.g. after the colors changed).
-    pub fn mark_all_dirty(&mut self) {
-        for grid in [&mut self.primary, &mut self.alt] {
-            for row in grid.rows.iter_mut().chain(grid.history.iter_mut()) {
-                row.dirty = true;
-            }
-        }
     }
 
     /// Drops the scrollback of the primary screen.

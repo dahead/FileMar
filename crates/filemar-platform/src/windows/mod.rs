@@ -18,11 +18,9 @@ mod folder_programs;
 mod fonts;
 mod gdi;
 mod icons;
-mod input;
 mod links;
 pub mod local_socket;
 mod locations;
-mod memory;
 mod netwatch;
 mod network;
 mod pidl;
@@ -377,18 +375,6 @@ impl Platform for WindowsPlatform {
         update::download(url, out, control)
     }
 
-    fn memory_usage(&self) -> Option<(u64, u64)> {
-        memory::memory_usage()
-    }
-
-    fn private_memory(&self) -> Option<u64> {
-        memory::private_memory()
-    }
-
-    fn named_memory(&self, _name: &str) -> Option<u64> {
-        None
-    }
-
     fn limit_memory(&self) {
         // Large pages need a privilege and are never used implicitly on Windows.
     }
@@ -439,18 +425,6 @@ impl Platform for WindowsPlatform {
 
     fn accept_virtual_files(&self, window: NativeWindow) -> bool {
         dnd::accept_virtual_files(window)
-    }
-
-    fn window_snapping(&self) -> Option<bool> {
-        input::window_snapping()
-    }
-
-    fn send_chord(&self, keys: &[&str]) -> bool {
-        input::send_chord(keys)
-    }
-
-    fn send_click(&self, window: NativeWindow, at: (i32, i32), count: u32) -> bool {
-        input::send_click(window, at, count)
     }
 
     fn shells(&self) -> Vec<filemar_core::terminal::shell::ShellInfo> {

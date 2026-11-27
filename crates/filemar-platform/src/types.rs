@@ -18,12 +18,7 @@ impl std::fmt::Debug for Image {
     }
 }
 
-impl Image {
-    /// True if at least one pixel is not fully transparent.
-    pub fn is_visible(&self) -> bool {
-        self.rgba.as_chunks::<4>().0.iter().any(|p| p[3] != 0)
-    }
-}
+impl Image {}
 
 /// Native handle of the window that owns a dialog (Windows `HWND`); 0 = none.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

@@ -31,12 +31,6 @@ pub fn list(content: &dyn Fn(&OsStr) -> std::path::PathBuf) -> io::Result<Vec<Tr
         .collect())
 }
 
-/// Puts the items `ids` back where they were. Fails for items whose original place is taken.
-pub fn restore(ids: &[OsString]) -> Result<(), String> {
-    let items = matching(Some(ids))?;
-    trash::os_limited::restore_all(items).map_err(|e| message(&e))
-}
-
 /// Deletes the items `ids` for good one by one (`None`: every item), so the caller can show progress and stop
 /// between items (see [`crate::Platform::trash_purge_each`]).
 pub fn purge_each(ids: Option<&[OsString]>, each: &mut dyn FnMut(TrashPurged) -> bool) -> Result<(), String> {

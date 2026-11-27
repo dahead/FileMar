@@ -136,11 +136,6 @@ pub fn start(request: OpRequest, ctx: OpContext) -> std::io::Result<Job> {
     })
 }
 
-/// Copies every `(source, destination)` pair as a job (a new name each, also in the source's own folder).
-pub fn start_copy_as(pairs: Vec<(PathBuf, PathBuf)>, ctx: OpContext) -> std::io::Result<Job> {
-    Job::spawn("CopyAs", move |control, progress| JobResult::created(copy_as(&pairs, &ctx, control, progress)))
-}
-
 /// The first of `sources` that `target` is or lies in, by the paths' text (no disk access, so the UI can refuse the
 /// operation before it starts): a folder cannot be copied or moved into itself. Links into a source are only found
 /// by the running operation.
