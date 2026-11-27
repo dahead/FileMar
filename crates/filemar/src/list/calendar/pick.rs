@@ -24,11 +24,11 @@ impl Calendar {
         items.resize(self.files.len(), None);
         let Some(table) = table else { return };
         if self.flat.key().is_some_and(|k| k.0 == self.tables) {
-            // Taken from the list's items: an older list's items stand for nothing now.
-            let Some(flat) = self.flat.get((self.tables, vcx.core.index_stamp())) else { return };
-            let listing = &vcx.core.listing;
+            // Taken from the list's items: an older list's items stand for nothing now, removed search hits neither.
+            let stamp = vcx.core.index_stamp();
+            let Some(flat) = self.flat.get((self.tables, stamp)) else { return };
             for (item, &f) in items.iter_mut().zip(&self.files) {
-                *item = flat.get(f as usize).copied().filter(|&i| listing.contains(i));
+                *item = flat.get(f as usize).and_then(|&i| vcx.core.resolve(stamp.at(i)));
             }
             return;
         }
