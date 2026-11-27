@@ -9,6 +9,8 @@
 use super::super::geom::V2;
 use super::super::{FileList, ListEvent};
 use super::NONE;
+use super::Space;
+use crate::list::view_cx::{ListRequest, ViewMut};
 use crate::theme::space as ts;
 use filemar_core::disk_usage::NodeKind;
 use filemar_core::settings::ViewMode;
@@ -28,54 +30,50 @@ pub(super) struct Press {
     clears: bool,
 }
 
-impl FileList {
-    fn space_mouse_down(&mut self, e: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        window.focus(&self.core.focus, cx);
-        if self.rename.is_some() {
-            self.finish_rename(true, window, cx);
-        }
+impl Space {
+    fn mouse_down(&mut self, vcx: &mut ViewMut<'_>, e: &MouseDownEvent, cx: &mut Context<FileList>) {
         let p = V2::from_point(e.position);
-        self.core.pointer.pos = p;
-        self.core.keyboard_focus = false;
-        self.type_ahead.reset();
-        self.space_sync_items();
+        vcx.core.pointer.pos = p;
+        vcx.core.keyboard_focus = false;
+        vcx.request(ListRequest::EndTypeAhead);
+        self.sync_items(vcx);
         let mods = e.modifiers;
         let command = mods.control || mods.platform;
-        let hit = self.views.space.hit(p);
-        let node = hit.map(|h| h.node).filter(|&n| self.space_selectable(n));
+        let hit = self.hit(p);
+        let node = hit.map(|h| h.node).filter(|&n| self.selectable(n));
         // A click on an arc of the sunburst shows that folder (or the clicked file's) in the side list.
         if let Some(h) = hit.filter(|h| h.arc.is_some() && e.button == MouseButton::Left) {
             self.sun_list_follow(h.node, h.parent);
         }
         match (e.button, node) {
             (MouseButton::Left, Some(n)) if e.click_count == 2 && !command && !mods.shift => {
-                self.space_open(n, cx);
+                self.open(vcx, n);
             }
             (MouseButton::Left, _) if e.click_count == 2 => {}
             (MouseButton::Left, Some(n)) => {
-                self.space_select(n, command, mods.shift);
-                self.core.pointer.drag_armed = self.space_selected(n);
-                self.views.space.press = Some(Press { clears: false });
+                self.select(vcx, n, command, mods.shift);
+                vcx.core.pointer.drag_armed = self.selected(&vcx.read(), n);
+                self.press = Some(Press { clears: false });
             }
-            (MouseButton::Left, None) => self.views.space.press = Some(Press { clears: !command }),
+            (MouseButton::Left, None) => self.press = Some(Press { clears: !command }),
             (MouseButton::Middle, Some(n)) => {
-                let path = match self.space_item(n) {
-                    Some(item) => Some(self.item_path(item as usize)),
-                    None => self.space_path(n),
+                let path = match self.item(n) {
+                    Some(item) => Some(vcx.item_path(item as usize)),
+                    None => self.path(&vcx.read(), n),
                 };
-                if let Some(path) = path.filter(|_| self.space_is_folder(n)) {
+                if let Some(path) = path.filter(|_| self.is_folder(n)) {
                     cx.emit(ListEvent::OpenInNewTab(path));
                 }
             }
             (MouseButton::Right, Some(n)) => {
-                if !self.space_selected(n) {
-                    self.space_select(n, false, false);
+                if !self.selected(&vcx.read(), n) {
+                    self.select(vcx, n, false, false);
                 }
-                self.views.space.cursor = Some(n);
+                self.cursor = Some(n);
                 cx.emit(ListEvent::ContextMenu(p.to_point()));
             }
             (MouseButton::Right, None) => {
-                self.space_clear_selection();
+                self.clear_selection(vcx);
                 cx.emit(ListEvent::ContextMenu(p.to_point()));
             }
             _ => {}
@@ -85,45 +83,45 @@ impl FileList {
 
     /// A double click on `node`: the top row goes up, a folder is browsed to, a file opened (one of the list's
     /// items as the list opens it, a deeper one as a picked item).
-    fn space_open(&mut self, node: u32, cx: &mut Context<Self>) {
-        if node == self.views.space.focus {
-            return self.go_up(cx);
+    fn open(&mut self, vcx: &mut ViewMut<'_>, node: u32) {
+        if node == self.focus {
+            return vcx.request(ListRequest::GoUp);
         }
-        if self.space_item(node).is_none()
-            && self.space_is_folder(node)
-            && let Some(path) = self.space_path(node)
+        if self.item(node).is_none()
+            && self.is_folder(node)
+            && let Some(path) = self.path(&vcx.read(), node)
         {
-            return self.navigate(path, cx);
+            return vcx.request(ListRequest::Navigate { path, reselect: None });
         }
-        self.space_select(node, false, false);
-        self.open_selected(cx);
+        self.select(vcx, node, false, false);
+        vcx.request(ListRequest::OpenSelected);
     }
 
-    fn space_mouse_move(&mut self, e: &MouseMoveEvent, over: bool, cx: &mut Context<Self>) {
+    fn mouse_move(&mut self, vcx: &mut ViewMut<'_>, e: &MouseMoveEvent, over: bool, cx: &mut Context<FileList>) {
         let p = V2::from_point(e.position);
-        self.core.pointer.pos = p;
-        if self.views.space.press.is_some() && e.pressed_button != Some(MouseButton::Left) {
-            self.views.space.press = None;
+        vcx.core.pointer.pos = p;
+        if self.press.is_some() && e.pressed_button != Some(MouseButton::Left) {
+            self.press = None;
         }
-        let hit = if over { self.views.space.hit(p) } else { None };
+        let hit = if over { self.hit(p) } else { None };
         let hovered = hit.map(|h| h.node).filter(|&n| n != NONE);
-        if hovered != self.views.space.hovered || hit.is_some() || self.views.space.tip.is_some() {
+        if hovered != self.hovered || hit.is_some() || self.tip.is_some() {
             // A new bar lights up, or the tooltip (also a tail's) waits for the pointer to rest.
             cx.notify();
         }
     }
 
-    fn space_mouse_up(&mut self, cx: &mut Context<Self>) {
-        self.core.pointer.drag_armed = false;
-        if self.views.space.press.take().is_some_and(|p| p.clears) {
-            self.space_clear_selection();
+    fn mouse_up(&mut self, vcx: &mut ViewMut<'_>, cx: &mut Context<FileList>) {
+        vcx.core.pointer.drag_armed = false;
+        if self.press.take().is_some_and(|p| p.clears) {
+            self.clear_selection(vcx);
             cx.notify();
         }
     }
 
-    fn space_wheel(&mut self, e: &ScrollWheelEvent, cx: &mut Context<Self>) {
+    fn wheel(&mut self, vcx: &mut ViewMut<'_>, e: &ScrollWheelEvent, cx: &mut Context<FileList>) {
         let p = V2::from_point(e.position);
-        if self.core.mode() == ViewMode::Sunburst {
+        if vcx.core.mode() == ViewMode::Sunburst {
             // The user's lines per wheel notch, as rows of the side list.
             let rows = crate::shared::Shared::get(cx).settings.scroll_lines as f32;
             let dy = match e.delta {
@@ -135,7 +133,7 @@ impl FileList {
             }
             return;
         }
-        if self.core.mode() != ViewMode::Icicle {
+        if vcx.core.mode() != ViewMode::Icicle {
             return;
         }
         if e.modifiers.control || e.modifiers.platform {
@@ -144,7 +142,7 @@ impl FileList {
                 ScrollDelta::Pixels(d) => f32::from(d.y) / PIXELS_PER_NOTCH,
             };
             if notches != 0.0 {
-                self.views.space.zoom_at(ts::ZOOM_STEP.powf(f64::from(notches)), p.x);
+                self.zoom_at(ts::ZOOM_STEP.powf(f64::from(notches)), p.x);
                 cx.notify();
             }
             return;
@@ -155,21 +153,26 @@ impl FileList {
         };
         let d = if dx != 0.0 { dx } else { dy };
         if d != 0.0 {
-            self.views.space.pan(d);
+            self.pan(d);
             cx.notify();
         }
     }
 
     /// Keys of the space views; returns whether the key was used.
-    pub(in crate::list) fn space_key_down(&mut self, ks: &Keystroke, cx: &mut Context<Self>) -> bool {
-        let Some(tree) = self.views.space.tree.clone() else { return false };
+    pub(in crate::list) fn key_down(
+        &mut self,
+        vcx: &mut ViewMut<'_>,
+        ks: &Keystroke,
+        cx: &mut Context<FileList>,
+    ) -> bool {
+        let Some(tree) = self.tree.clone() else { return false };
         let mods = ks.modifiers;
         if mods.alt || mods.control || mods.platform {
             return false;
         }
-        self.space_sync_items();
-        let focus = self.views.space.focus;
-        let cur = self.views.space.cursor.filter(|&n| filemar_core::space::is_below(&tree, n, focus)).unwrap_or(focus);
+        self.sync_items(vcx);
+        let focus = self.focus;
+        let cur = self.cursor.filter(|&n| filemar_core::space::is_below(&tree, n, focus)).unwrap_or(focus);
         let selectable = |n: &u32| tree.nodes[*n as usize].kind != NodeKind::SmallerFiles;
         let next = match ks.key.as_str() {
             "left" | "right" if cur != focus => {
@@ -185,7 +188,7 @@ impl FileList {
             "up" if cur != focus => Some(tree.nodes[cur as usize].parent),
             "down" => tree.nodes[cur as usize].children.iter().copied().find(|n| selectable(n)),
             "escape" => {
-                if self.space_drop_picks() {
+                if self.drop_picks() {
                     cx.notify();
                 }
                 return false;
@@ -194,25 +197,25 @@ impl FileList {
             _ => return false,
         };
         if let Some(n) = next {
-            self.space_select(n, false, mods.shift);
-            if self.core.mode() == ViewMode::Sunburst {
+            self.select(vcx, n, false, mods.shift);
+            if vcx.core.mode() == ViewMode::Sunburst {
                 self.sun_list_follow(n, tree.nodes[n as usize].parent);
             }
-            self.space_reveal(n);
-            self.core.keyboard_focus = true;
+            self.reveal(n);
+            vcx.core.keyboard_focus = true;
             cx.notify();
         }
         true
     }
 
     /// Zooms out along the rows where `node` lies outside the zoomed part.
-    fn space_reveal(&mut self, node: u32) {
-        let (a, b) = self.views.space.window;
-        let (start, end) = filemar_core::space::icicle::window_of(&self.views.space.spans, node);
+    fn reveal(&mut self, node: u32) {
+        let (a, b) = self.window;
+        let (start, end) = filemar_core::space::icicle::window_of(&self.spans, node);
         if start < a || end > b {
             let w = (b - a).max(end - start);
             let mid = (start + end) / 2.0;
-            self.views.space.clamp_window(mid - w / 2.0, mid + w / 2.0);
+            self.clamp_window(mid - w / 2.0, mid + w / 2.0);
         }
     }
 }
@@ -224,26 +227,29 @@ pub(super) fn listen(this: WeakEntity<FileList>, hitbox: Hitbox, window: &mut Wi
         if phase != DispatchPhase::Bubble || !hb.is_hovered(window) {
             return;
         }
-        let _ = list.update(cx, |l, cx| l.space_mouse_down(e, window, cx));
+        let _ = list.update(cx, |l, cx| {
+            l.press_ends_rename(None, window, cx);
+            l.with_views(cx, |v, vcx, cx| v.space.mouse_down(vcx, e, cx));
+        });
     });
     let (list, hb) = (this.clone(), hitbox.clone());
     window.on_mouse_event(move |e: &MouseMoveEvent, phase, window, cx| {
         if phase == DispatchPhase::Bubble {
             let over = hb.is_hovered(window);
-            let _ = list.update(cx, |l, cx| l.space_mouse_move(e, over, cx));
+            let _ = list.update(cx, |l, cx| l.with_views(cx, |v, vcx, cx| v.space.mouse_move(vcx, e, over, cx)));
         }
     });
     let list = this.clone();
     window.on_mouse_event(move |e: &MouseUpEvent, phase, _window, cx| {
         if phase == DispatchPhase::Bubble && e.button == MouseButton::Left {
-            let _ = list.update(cx, |l, cx| l.space_mouse_up(cx));
+            let _ = list.update(cx, |l, cx| l.with_views(cx, |v, vcx, cx| v.space.mouse_up(vcx, cx)));
         }
     });
     window.on_mouse_event(move |e: &ScrollWheelEvent, phase, window, cx| {
         if phase != DispatchPhase::Bubble || !hitbox.is_hovered(window) {
             return;
         }
-        let _ = this.update(cx, |l, cx| l.space_wheel(e, cx));
+        let _ = this.update(cx, |l, cx| l.with_views(cx, |v, vcx, cx| v.space.wheel(vcx, e, cx)));
         cx.stop_propagation();
     });
 }

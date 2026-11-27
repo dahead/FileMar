@@ -5,11 +5,12 @@
 //! degree are summed into a gray rest arc. Names stand horizontally in the middle of the arcs they fit in; the side
 //! list ([`super::sun_list`]) and the tooltip name the rest.
 
-use super::super::FileList;
 use super::super::format::size_human;
 use super::super::geom::{Rect, V2, v2};
 use super::super::text::{Painter, Size, faded};
+use super::Space;
 use super::{Hit, NONE};
+use crate::list::view_cx::ViewMut;
 use crate::theme::space::{self as ts, SpaceColors};
 use filemar_core::space::icicle::{self, Frame};
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
@@ -83,25 +84,24 @@ fn outline(center: V2, s: Sector, out: &mut Vec<V2>) {
     }
 }
 
-impl FileList {
+impl Space {
     /// Lays out this frame's arcs and the side list's rows into the hit list; returns whether a glide still runs.
     pub(super) fn sunburst_layout(&mut self, now: f64, duration: f32) -> bool {
         let chart = self.sun_list_place();
-        let sp = &mut *self.views.space;
-        sp.hits.clear();
-        let Some(tree) = sp.tree.clone() else { return false };
+        self.hits.clear();
+        let Some(tree) = self.tree.clone() else { return false };
         // The sunburst does not zoom along its rings: it always shows the focus whole.
-        sp.window = icicle::window_of(&sp.spans, sp.focus);
-        let (window, top, gliding) = sp.current(now, duration);
-        let base = sp.base(gliding);
-        let base_depth = f32::from(sp.depth(base));
+        self.window = icicle::window_of(&self.spans, self.focus);
+        let (window, top, gliding) = self.current(now, duration);
+        let base = self.base(gliding);
+        let base_depth = f32::from(self.depth(base));
         let r_max = chart.width().min(chart.height()) / 2.0;
         let ring = r_max / f32::from(ts::RINGS + 1);
-        sp.center = chart.center();
+        self.center = chart.center();
         let levels = (top - base_depth).ceil() as u16 + ts::RINGS + 1;
         let frame = Frame { base, levels, window, width: TAU, min: ts::ARC_MIN };
-        icicle::layout(&tree, &sp.spans, frame, &mut sp.bars);
-        for b in &sp.bars {
+        icicle::layout(&tree, &self.spans, frame, &mut self.bars);
+        for b in &self.bars {
             // Rings counted from the center disc (0), sliding while the chart glides.
             let q = base_depth + f32::from(b.level) - top;
             let (r0, r1) = ((q * ring).max(0.0), ((q + 1.0) * ring).min(r_max));
@@ -110,8 +110,8 @@ impl FileList {
                 continue;
             }
             let arc = Sector { r0, r1, a0, a1 };
-            let rect = arc.bounds(sp.center);
-            sp.hits.push(Hit {
+            let rect = arc.bounds(self.center);
+            self.hits.push(Hit {
                 rect,
                 node: b.node,
                 parent: b.parent,
@@ -125,15 +125,15 @@ impl FileList {
         gliding
     }
 
-    pub(super) fn paint_sunburst(&mut self, pt: &mut Painter, colors: &SpaceColors) {
-        let Some(tree) = self.views.space.tree.clone() else { return };
-        let hits = std::mem::take(&mut self.views.space.hits);
-        let mut ring = std::mem::take(&mut self.views.space.ring);
-        let (center, hovered) = (self.views.space.center, self.views.space.hovered);
+    pub(super) fn paint_sunburst(&mut self, vcx: &mut ViewMut<'_>, pt: &mut Painter, colors: &SpaceColors) {
+        let Some(tree) = self.tree.clone() else { return };
+        let hits = std::mem::take(&mut self.hits);
+        let mut ring = std::mem::take(&mut self.ring);
+        let (center, hovered) = (self.center, self.hovered);
         let mut size = String::new();
         for h in &hits {
             let Some(arc) = h.arc else { continue };
-            let (fill, selected) = self.space_fill(&tree, h.node, h.parent, colors);
+            let (fill, selected) = self.fill(&vcx.read(), &tree, h.node, h.parent, colors);
             // A gap between neighbors: off the outer edge, and at the end of an arc that is not a whole ring.
             let mut shape = Sector { r1: (arc.r1 - ts::GAP).max(arc.r0), ..arc };
             if !arc.whole() {
@@ -147,9 +147,9 @@ impl FileList {
             }
             let first = ring[0];
             ring.push(first);
-            if selected || (h.node != NONE && self.views.space.drop == Some(h.node)) {
+            if selected || (h.node != NONE && self.drop == Some(h.node)) {
                 pt.polyline(&ring, ts::OUTLINE, colors.selected);
-            } else if self.core.keyboard_focus && self.views.space.cursor == Some(h.node) {
+            } else if vcx.core.keyboard_focus && self.cursor == Some(h.node) {
                 pt.polyline(&ring, 1.0, colors.focus_ring);
             }
             if h.node == NONE {
@@ -165,8 +165,8 @@ impl FileList {
                 arc_label(pt, center, shape, &name, ink);
             }
         }
-        self.paint_sun_list(pt, colors, &tree, &hits);
-        (self.views.space.hits, self.views.space.ring) = (hits, ring);
+        self.paint_sun_list(&vcx.read(), pt, colors, &tree, &hits);
+        (self.hits, self.ring) = (hits, ring);
     }
 }
 

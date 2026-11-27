@@ -12,8 +12,8 @@ impl FileList {
     pub fn has_picked(&self) -> bool {
         let picked = if self.is_metro() {
             self.metro_has_picks()
-        } else if self.is_space() {
-            self.space_has_picks()
+        } else if self.in_space_view() {
+            self.read_views(|v, _| v.space.has_picks())
         } else if self.core.mode() == ViewMode::Calendar {
             self.read_views(|v, _| v.calendar.has_picks())
         } else {
@@ -27,8 +27,8 @@ impl FileList {
         if self.is_metro() {
             return if self.has_picked() { self.metro_picked_paths() } else { Vec::new() };
         }
-        if self.is_space() {
-            return if self.has_picked() { self.space_picked_paths() } else { Vec::new() };
+        if self.in_space_view() {
+            return if self.has_picked() { self.read_views(|v, vcx| v.space.picked_paths(vcx)) } else { Vec::new() };
         }
         if self.core.mode() == ViewMode::Calendar {
             return if self.has_picked() { self.read_views(|v, _| v.calendar.picked_paths()) } else { Vec::new() };
@@ -41,7 +41,7 @@ impl FileList {
 
     /// Number of picked scanned folders.
     pub fn picked_folders(&self) -> usize {
-        if self.is_space() || self.core.mode() == ViewMode::Calendar {
+        if self.in_space_view() || self.core.mode() == ViewMode::Calendar {
             return self.picked_items().iter().filter(|(_, folder)| *folder).count();
         }
         if self.is_metro() {
@@ -51,5 +51,10 @@ impl FileList {
             return 0;
         }
         self.scape_picked_folders()
+    }
+
+    /// One of the space views (icicle, treemap, sunburst) is shown.
+    fn in_space_view(&self) -> bool {
+        matches!(self.core.mode(), ViewMode::Icicle | ViewMode::Treemap | ViewMode::Sunburst)
     }
 }

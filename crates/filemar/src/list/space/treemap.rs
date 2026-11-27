@@ -4,11 +4,12 @@
 //! maps it to the screen. Browsing into a folder grows it out of its place until it fills the view, going up shrinks
 //! the old focus back into its place (a glide, left out with reduced motion).
 
-use super::super::FileList;
 use super::super::format::size_human;
 use super::super::geom::{Rect, V2, v2};
 use super::super::text::{Align, Painter, Size, faded};
+use super::Space;
 use super::{Hit, NONE};
+use crate::list::view_cx::ViewMut;
 use crate::theme::mix;
 use crate::theme::space::{self as ts, SpaceColors};
 use filemar_core::disk_usage::{NodeKind, UsageTree};
@@ -61,16 +62,15 @@ fn lerp_rect(a: Rect, b: Rect, t: f32) -> Rect {
     )
 }
 
-impl FileList {
+impl Space {
     /// Lays the treemap out where the tree, focus or view size changed and maps it into the hit list for this frame;
     /// returns whether a zoom still runs.
     pub(super) fn treemap_layout(&mut self, now: f64, duration: f32) -> bool {
-        let sp = &mut *self.views.space;
-        sp.hits.clear();
-        let Some(tree) = sp.tree.clone() else { return false };
-        let area = sp.area;
-        let key = (sp.trees, sp.focus, area.width().to_bits(), area.height().to_bits());
-        if sp.cells_key != Some(key) {
+        self.hits.clear();
+        let Some(tree) = self.tree.clone() else { return false };
+        let area = self.area;
+        let key = (self.trees, self.focus, area.width().to_bits(), area.height().to_bits());
+        if self.cells_key != Some(key) {
             let frame = treemap::Frame {
                 levels: ts::TREEMAP_LEVELS,
                 strip: ts::STRIP,
@@ -78,17 +78,17 @@ impl FileList {
                 open_min: ts::OPEN_MIN,
                 area_min: ts::AREA_MIN,
             };
-            treemap::layout(&tree, sp.focus, [0.0, 0.0, area.width(), area.height()], frame, &mut sp.cells);
-            sp.cells_key = Some(key);
+            treemap::layout(&tree, self.focus, [0.0, 0.0, area.width(), area.height()], frame, &mut self.cells);
+            self.cells_key = Some(key);
         }
         // Screen point of layout point p: origin + p * scale.
         let (mut origin, mut scale) = (area.min, v2(1.0, 1.0));
         let t =
-            sp.zoom.map_or(1.0, |z| if duration > 0.0 { ((now - z.start) as f32 / duration).min(1.0) } else { 1.0 });
+            self.zoom.map_or(1.0, |z| if duration > 0.0 { ((now - z.start) as f32 / duration).min(1.0) } else { 1.0 });
         if t >= 1.0 {
-            sp.zoom = None;
+            self.zoom = None;
         }
-        if let Some(z) = sp.zoom {
+        if let Some(z) = self.zoom {
             let e = 1.0 - (1.0 - t).powi(3);
             let ratio = |a: V2, b: V2| v2(a.x / b.x.max(1e-3), a.y / b.y.max(1e-3));
             if z.inward {
@@ -98,10 +98,10 @@ impl FileList {
                 // The old focus (or its nearest folder drawn) in the new layout: it fills the view at first.
                 let mut n = z.old;
                 let cell = loop {
-                    if let Some(c) = sp.cells.iter().find(|c| c.node == n) {
+                    if let Some(c) = self.cells.iter().find(|c| c.node == n) {
                         break Some(c.rect);
                     }
-                    if n == sp.focus || n == 0 {
+                    if n == self.focus || n == 0 {
                         break None;
                     }
                     n = tree.nodes[n as usize].parent;
@@ -114,21 +114,29 @@ impl FileList {
                 }
             }
         }
-        for c in &sp.cells {
+        for c in &self.cells {
             let [x, y, w, h] = c.rect;
             let rect = Rect::from_min_size(origin + v2(x * scale.x, y * scale.y), v2(w * scale.x, h * scale.y));
             if rect.intersects(area) && rect.width() >= 0.5 && rect.height() >= 0.5 {
                 let parent = tree.nodes[c.node as usize].parent;
-                sp.hits.push(Hit { rect, node: c.node, parent, level: c.depth, opened: c.opened, tail: 0, arc: None });
+                self.hits.push(Hit {
+                    rect,
+                    node: c.node,
+                    parent,
+                    level: c.depth,
+                    opened: c.opened,
+                    tail: 0,
+                    arc: None,
+                });
             }
         }
-        sp.zoom.is_some()
+        self.zoom.is_some()
     }
 
-    pub(super) fn paint_treemap_cells(&mut self, pt: &mut Painter, colors: &SpaceColors) {
-        let Some(tree) = self.views.space.tree.clone() else { return };
-        let hits = std::mem::take(&mut self.views.space.hits);
-        let hovered = self.views.space.hovered;
+    pub(super) fn paint_treemap_cells(&mut self, vcx: &mut ViewMut<'_>, pt: &mut Painter, colors: &SpaceColors) {
+        let Some(tree) = self.tree.clone() else { return };
+        let hits = std::mem::take(&mut self.hits);
+        let hovered = self.hovered;
         let strip = ts::STRIP * self.treemap_scale_y(&hits);
         let black = gpui::Rgba { r: 0.0, g: 0.0, b: 0.0, a: 1.0 };
         let white = gpui::Rgba { r: 1.0, g: 1.0, b: 1.0, a: 1.0 };
@@ -140,10 +148,10 @@ impl FileList {
             let n = &tree.nodes[h.node as usize];
             let mut fill = match n.kind {
                 NodeKind::File => colors.file(filemar_core::space::class(&tree, h.node).unwrap_or(FileClass::Other)),
-                NodeKind::Folder => colors.folder(h.level, self.space_color(h.node)),
+                NodeKind::Folder => colors.folder(h.level, self.color(h.node)),
                 NodeKind::SmallerFiles => colors.smaller,
             };
-            let selected = self.space_selected(h.node);
+            let selected = self.selected(&vcx.read(), h.node);
             if selected {
                 fill = mix(fill, colors.selected, 0.6);
             }
@@ -163,10 +171,10 @@ impl FileList {
             } else if h.opened && hovered.is_some_and(|o| is_below(&tree, o, h.node)) {
                 pt.rect(head, 0.0, colors.hover);
             }
-            if selected || self.views.space.drop == Some(h.node) {
+            if selected || self.drop == Some(h.node) {
                 pt.stroke(h.rect, 0.0, ts::OUTLINE, colors.selected);
             }
-            if self.core.keyboard_focus && self.views.space.cursor == Some(h.node) {
+            if vcx.core.keyboard_focus && self.cursor == Some(h.node) {
                 pt.stroke(h.rect.shrink2(v2(1.0, 1.0)), 0.0, 1.0, colors.focus_ring);
             }
             let ink = colors.text_on(if h.opened { mix(fill, black, 0.12) } else { fill });
@@ -179,18 +187,18 @@ impl FileList {
                 treemap_tile_text(pt, h.rect, &name, &size, ink);
             }
         }
-        self.views.space.hits = hits;
+        self.hits = hits;
     }
 
     /// The vertical scale of the frame (zooming): the focus's drawn height over the view's.
     fn treemap_scale_y(&self, hits: &[Hit]) -> f32 {
-        let focus = hits.iter().find(|h| h.node == self.views.space.focus);
-        focus.map_or(1.0, |h| h.rect.height() / self.views.space.area.height().max(1.0))
+        let focus = hits.iter().find(|h| h.node == self.focus);
+        focus.map_or(1.0, |h| h.rect.height() / self.area.height().max(1.0))
     }
 
     /// A folder's name strip: its name at the left, its size at the right where both fit.
     fn treemap_strip_text(&self, pt: &mut Painter, head: Rect, name: &str, size: &str, ink: gpui::Rgba) {
-        let area = self.views.space.area;
+        let area = self.area;
         let left = head.left().max(area.left()) + ts::TEXT_PAD;
         let right = head.right().min(area.right()) - ts::TEXT_PAD;
         if right - left < ts::TEXT_MIN || head.height() < pt.line_height(Size::Small) {

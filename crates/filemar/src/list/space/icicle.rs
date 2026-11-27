@@ -5,36 +5,36 @@
 //! hovered bar and its folders above it light up; selected bars are filled with the accent. Zooming into a folder
 //! and back out glides.
 
-use super::super::FileList;
 use super::super::format::size_human;
 use super::super::geom::{Rect, v2};
 use super::super::text::{Painter, Size, faded};
+use super::Space;
 use super::{Hit, NONE};
+use crate::list::view_cx::ViewMut;
 use crate::theme::space::{self as ts, SpaceColors};
 use filemar_core::space::icicle::{self, Frame};
 
-impl FileList {
+impl Space {
     /// Lays out this frame's bars into the hit list; returns whether a glide still runs.
     pub(super) fn icicle_layout(&mut self, now: f64, duration: f32) -> bool {
-        let sp = &mut *self.views.space;
-        sp.hits.clear();
-        let Some(tree) = sp.tree.clone() else { return false };
-        let area = sp.area;
-        let (window, top, gliding) = sp.current(now, duration);
-        let base = sp.base(gliding);
-        let base_depth = f32::from(sp.depth(base));
+        self.hits.clear();
+        let Some(tree) = self.tree.clone() else { return false };
+        let area = self.area;
+        let (window, top, gliding) = self.current(now, duration);
+        let base = self.base(gliding);
+        let base_depth = f32::from(self.depth(base));
         let rows = ((area.height() / ts::ROW).floor() as u16).max(ts::LEVELS_MIN);
         let levels = (top - base_depth).ceil() as u16 + rows + 1;
         let frame = Frame { base, levels, window, width: area.width(), min: ts::BAR_MIN };
-        icicle::layout(&tree, &sp.spans, frame, &mut sp.bars);
-        for b in &sp.bars {
+        icicle::layout(&tree, &self.spans, frame, &mut self.bars);
+        for b in &self.bars {
             let y = area.top() + (base_depth + f32::from(b.level) - top) * ts::ROW;
             if y + ts::ROW <= area.top() || y >= area.bottom() {
                 continue;
             }
             let (x0, x1) = (area.left() + b.x0, area.left() + b.x1 - ts::GAP);
             let rect = Rect::from_min_max(v2(x0, y), v2(x1.max(x0 + 1.0), y + ts::ROW - ts::GAP));
-            sp.hits.push(Hit {
+            self.hits.push(Hit {
                 rect,
                 node: b.node,
                 parent: b.parent,
@@ -47,15 +47,15 @@ impl FileList {
         gliding
     }
 
-    pub(super) fn paint_icicle_bars(&mut self, pt: &mut Painter, colors: &SpaceColors) {
-        let Some(tree) = self.views.space.tree.clone() else { return };
-        let area = self.views.space.area;
-        let hits = std::mem::take(&mut self.views.space.hits);
-        let hovered = self.views.space.hovered;
+    pub(super) fn paint_icicle_bars(&mut self, vcx: &mut ViewMut<'_>, pt: &mut Painter, colors: &SpaceColors) {
+        let Some(tree) = self.tree.clone() else { return };
+        let area = self.area;
+        let hits = std::mem::take(&mut self.hits);
+        let hovered = self.hovered;
         let mut size = String::new();
         for h in &hits {
             let node = (h.node != NONE).then(|| &tree.nodes[h.node as usize]);
-            let (fill, selected) = self.space_fill(&tree, h.node, h.parent, colors);
+            let (fill, selected) = self.fill(&vcx.read(), &tree, h.node, h.parent, colors);
             pt.rect(h.rect, ts::RADIUS, fill);
             let lit = hovered.is_some_and(|n| h.node != NONE && filemar_core::space::is_below(&tree, n, h.node));
             if lit {
@@ -64,10 +64,10 @@ impl FileList {
             if selected {
                 pt.stroke(h.rect, ts::RADIUS, ts::OUTLINE, colors.selected);
             }
-            if self.views.space.drop == Some(h.node) && h.node != NONE {
+            if self.drop == Some(h.node) && h.node != NONE {
                 pt.stroke(h.rect, ts::RADIUS, ts::OUTLINE, colors.selected);
             }
-            if self.core.keyboard_focus && self.views.space.cursor == Some(h.node) {
+            if vcx.core.keyboard_focus && self.cursor == Some(h.node) {
                 pt.stroke(h.rect, ts::RADIUS, 1.0, colors.focus_ring);
             }
             let Some(n) = node else { continue };
@@ -92,6 +92,6 @@ impl FileList {
                 pt.line(&size_line, right - size_w, cy, Size::Small);
             }
         }
-        self.views.space.hits = hits;
+        self.hits = hits;
     }
 }

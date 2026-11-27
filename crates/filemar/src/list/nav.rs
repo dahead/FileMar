@@ -197,7 +197,7 @@ impl FileList {
             self.core.sel.in_order(&self.core.view).map(|i| self.core.listing.name(i as usize).to_owned()).collect();
         self.start_loading(true);
         self.metro_refreshed();
-        self.space_refreshed();
+        self.with_views(cx, |v, _, _| v.space.made_mut().map(|s| s.refreshed()));
         // A state not made yet has no scan to tell apart from a refreshed one.
         self.with_views(cx, |v, _, _| v.calendar.made_mut().map(|c| c.refreshed()));
         self.with_views(cx, |v, _, _| v.library.made_mut().map(|l| l.refreshed()));
@@ -267,7 +267,7 @@ impl FileList {
         self.fps_changes(&applied, cx);
         self.plat_changes(&applied, cx);
         let changed = !applied.added.is_empty() || !applied.removed.is_empty() || !applied.updated.is_empty();
-        self.space_changes(changed);
+        self.with_views(cx, |v, _, _| v.space.made_mut().map(|s| s.changes(changed)));
         self.with_views(cx, |v, _, _| v.calendar.made_mut().map(|c| c.changes(changed)));
         self.with_views(cx, |v, vcx, _| v.library.made_mut().map(|l| l.changes(vcx, &applied.updated)));
         self.rebuild_view();

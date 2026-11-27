@@ -141,7 +141,7 @@ impl FileList {
             below: self.deep_status(),
             view: self
                 .timeline_status()
-                .or_else(|| self.space_status())
+                .or_else(|| self.read_views(|v, vcx| v.space.status(vcx)))
                 .or_else(|| self.read_views(|v, vcx| v.calendar.status(vcx))),
         }
     }

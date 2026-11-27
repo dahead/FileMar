@@ -13,35 +13,38 @@ impl ListView for SpaceView {
     fn enter(&self, _: &mut FileList, _: ViewMode) {}
 
     /// Stops the walk of the disk; the tree stays.
-    fn leave(&self, list: &mut FileList, _: &mut Window, _: &mut Context<FileList>) {
-        list.space_leave();
+    fn leave(&self, list: &mut FileList, _: &mut Window, cx: &mut Context<FileList>) {
+        list.with_views(cx, |v, _, _| v.space.leave());
     }
 
     fn paint(&self, list: &mut FileList, b: Bounds<Pixels>, h: Hitbox, w: &mut Window, cx: &mut Context<FileList>) {
-        list.paint_space(b, h, w, cx);
+        list.with_views(cx, |v, vcx, cx| v.space.paint(vcx, b, h, w, cx));
     }
 
     fn key_down(&self, list: &mut FileList, e: &KeyDownEvent, _: &mut Window, cx: &mut Context<FileList>) -> KeyUse {
-        if list.space_key_down(&e.keystroke, cx) { KeyUse::Used } else { KeyUse::ListKeys }
+        let used = list.with_views(cx, |v, vcx, cx| v.space.key_down(vcx, &e.keystroke, cx));
+        if used { KeyUse::Used } else { KeyUse::ListKeys }
     }
 
     fn row_at(&self, _: &FileList, _: V2) -> Option<usize> {
         None
     }
 
-    fn drag_over(&self, list: &mut FileList, p: V2, dragged: &[PathBuf], _cx: &mut Context<FileList>) -> DragOver {
-        let before = list.space_drop_node();
-        list.space_forget_drop();
-        let target = if list.core.body.contains(p) { list.space_drop_target(p, dragged) } else { None };
-        DragOver { target, changed: list.space_drop_node() != before }
+    fn drag_over(&self, list: &mut FileList, p: V2, dragged: &[PathBuf], cx: &mut Context<FileList>) -> DragOver {
+        list.with_views(cx, |v, vcx, _| {
+            let before = v.space.drop_node();
+            v.space.forget_drop();
+            let target = if vcx.core.body.contains(p) { v.space.drop_target(vcx, p, dragged) } else { None };
+            DragOver { target, changed: v.space.drop_node() != before }
+        })
     }
 
-    fn drag_left(&self, list: &mut FileList, _cx: &mut Context<FileList>) -> bool {
-        list.space_forget_drop()
+    fn drag_left(&self, list: &mut FileList, cx: &mut Context<FileList>) -> bool {
+        list.with_views(cx, |v, _, _| v.space.forget_drop())
     }
 
     fn context_anchor(&self, list: &FileList) -> Option<Point<Pixels>> {
-        list.space_context_anchor()
+        list.read_views(|v, vcx| v.space.context_anchor(vcx))
     }
 
     fn origin(&self, list: &FileList) -> (f32, f32) {
@@ -49,13 +52,15 @@ impl ListView for SpaceView {
     }
 
     fn tip(&self, list: &FileList) -> Option<ViewTip> {
-        let (rect, key) = list.space_tip()?;
-        Some(ViewTip { rect, id: ("space_tip", key), text: SharedString::from(list.space_tip_text()) })
+        list.read_views(|v, vcx| {
+            let (rect, key) = v.space.tip(vcx)?;
+            Some(ViewTip { rect, id: ("space_tip", key), text: SharedString::from(v.space.tip_text()) })
+        })
     }
 
     /// The icicle zooms; the treemap and the sunburst own zoom without any.
     fn zoom(&self, list: &mut FileList, larger: bool, cx: &mut Context<FileList>) -> bool {
-        list.space_zoom(larger, cx);
+        list.with_views(cx, |v, vcx, cx| v.space.zoom(vcx, larger, cx));
         true
     }
 

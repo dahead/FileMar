@@ -20,6 +20,7 @@ pub(in crate::list) use list_view::SpaceView;
 use super::FileList;
 use super::geom::Rect;
 use super::scan_job::{ScanJob, Source};
+use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::shared::Shared;
 use crate::theme::space as ts;
 use filemar_core::disk_usage::UsageTree;
@@ -211,54 +212,47 @@ impl Space {
     }
 }
 
-impl FileList {
-    pub(super) fn is_space(&self) -> bool {
-        matches!(self.core.mode(), ViewMode::Icicle | ViewMode::Treemap | ViewMode::Sunburst)
-    }
-
+impl Space {
     /// The tooltip to show: the hovered bar on screen and a key that tells it apart (a tail's from its parent).
-    pub(in crate::list) fn space_tip(&self) -> Option<(Rect, usize)> {
-        let (rect, node, parent, _) = self.views.space.tip.filter(|_| self.is_space())?;
+    pub(in crate::list) fn tip(&self, vcx: &ViewRead<'_>) -> Option<(Rect, usize)> {
+        let (rect, node, parent, _) = self
+            .tip
+            .filter(|_| matches!(vcx.core.mode(), ViewMode::Icicle | ViewMode::Treemap | ViewMode::Sunburst))?;
         Some((rect, if node == NONE { (1 << 32) | parent as usize } else { node as usize }))
     }
 
     /// The list was refreshed: the space views scan again.
-    pub(in crate::list) fn space_refreshed(&mut self) {
-        // A state not made yet has no scan to tell apart from a refreshed one.
-        if let Some(state) = self.views.space.made_mut() {
-            state.refreshes += 1;
-        }
+    pub(in crate::list) fn refreshed(&mut self) {
+        self.refreshes += 1;
     }
 
     /// The watcher changed the shown folder: the space views patch its level once their scan is done.
-    pub(in crate::list) fn space_changes(&mut self, changed: bool) {
-        if changed && self.views.space.root.is_some() {
-            self.views.space.stale = true;
+    pub(in crate::list) fn changes(&mut self, changed: bool) {
+        if changed && self.root.is_some() {
+            self.stale = true;
         }
     }
 
     /// One zoom step along the icicle's rows around the middle (Ctrl+Plus, Ctrl+Minus; the other space views do not
     /// zoom).
-    pub(super) fn space_zoom(&mut self, larger: bool, cx: &mut gpui::Context<Self>) {
-        if self.core.mode() != ViewMode::Icicle {
+    pub(super) fn zoom(&mut self, vcx: &mut ViewMut<'_>, larger: bool, cx: &mut gpui::Context<FileList>) {
+        if vcx.core.mode() != ViewMode::Icicle {
             return;
         }
         let factor = if larger { ts::ZOOM_STEP } else { 1.0 / ts::ZOOM_STEP };
-        let x = self.views.space.area.center().x;
-        self.views.space.zoom_at(factor, x);
+        let x = self.area.center().x;
+        self.zoom_at(factor, x);
         cx.notify();
     }
 
     /// The path of `node` (in a flat tree its list item's, which may lie in a subfolder of search results).
-    fn space_path(&self, node: u32) -> Option<PathBuf> {
-        let tree = self.views.space.tree.as_deref()?;
+    fn path(&self, vcx: &ViewRead<'_>, node: u32) -> Option<PathBuf> {
+        let tree = self.tree.as_deref()?;
         if node == NONE || node as usize >= tree.nodes.len() {
             return None;
         }
-        match self.views.space.flat.get((node as usize).wrapping_sub(1)) {
-            Some(&item) if node != 0 && (item as usize) < self.core.listing.len() => {
-                Some(self.item_path(item as usize))
-            }
+        match self.flat.get((node as usize).wrapping_sub(1)) {
+            Some(&item) if node != 0 && (item as usize) < vcx.core.listing.len() => Some(vcx.item_path(item as usize)),
             _ => Some(tree.path(node)),
         }
     }
@@ -267,64 +261,62 @@ impl FileList {
     /// any other becomes the new root and is scanned. A refresh scans the same root again; a change the watcher saw
     /// patches the tab's folder's level (once the running scan is done and the list is read); the chart stays until
     /// the new tree arrives.
-    fn space_sync(&mut self, cx: &gpui::App, now: f64, duration: f32) {
-        let local = self.search.is_none() && self.has_local_items();
-        let sp = &*self.views.space;
-        let keep = match (&sp.root, &sp.tree) {
-            (Some(r), _) if !local => *r == self.core.folder,
-            (Some(r), None) => self.core.folder.starts_with(r),
-            (Some(_), Some(tree)) => space::node_of(tree, &self.core.folder).is_some(),
+    fn sync(&mut self, vcx: &mut ViewMut<'_>, cx: &gpui::App, now: f64, duration: f32) {
+        let local = !vcx.in_search() && vcx.core.has_local_items();
+        let keep = match (&self.root, &self.tree) {
+            (Some(r), _) if !local => *r == vcx.core.folder,
+            (Some(r), None) => vcx.core.folder.starts_with(r),
+            (Some(_), Some(tree)) => space::node_of(tree, &vcx.core.folder).is_some(),
             (None, _) => false,
         };
         if !keep {
-            let sp = &mut *self.views.space;
-            sp.root = Some(self.core.folder.clone());
-            sp.tree = None;
-            sp.picked.clear();
-            (sp.cursor, sp.hovered, sp.focus, sp.glide.active, sp.stale) = (None, None, 0, false, false);
-            (sp.listed, sp.list_scroll) = (0, 0.0);
-            self.space_scan(local);
-        } else if !self.views.space.scan.fits(Source::of(local, self.built_stamp(), self.views.space.refreshes)) {
-            self.views.space.stale = false;
-            self.space_scan(local);
-        } else if self.views.space.stale && !self.views.space.scan.running() && local && !self.is_loading() {
-            self.views.space.stale = false;
-            self.space_patch();
+            self.root = Some(vcx.core.folder.clone());
+            self.tree = None;
+            self.picked.clear();
+            (self.cursor, self.hovered, self.focus, self.glide.active, self.stale) = (None, None, 0, false, false);
+            (self.listed, self.list_scroll) = (0, 0.0);
+            self.scan(vcx, local);
+        } else if !self.scan.fits(Source::of(local, vcx.built_stamp(), self.refreshes)) {
+            self.stale = false;
+            self.scan(vcx, local);
+        } else if self.stale && !self.scan.running() && local && !vcx.is_loading() {
+            self.stale = false;
+            self.patch(vcx);
         }
-        if let Some(tree) = self.views.space.tree.clone() {
-            let focus = space::node_of(&tree, &self.core.folder).unwrap_or(0);
-            if focus != self.views.space.focus {
-                self.views.space.set_focus(focus, now, duration);
+        if let Some(tree) = self.tree.clone() {
+            let focus = space::node_of(&tree, &vcx.core.folder).unwrap_or(0);
+            if focus != self.focus {
+                self.set_focus(focus, now, duration);
             }
             let colors = &Shared::get(cx).settings.folder_colors;
-            let key = (self.views.space.trees, colors.version());
-            if self.views.space.colors_key != Some(key) {
-                self.views.space.colors = space::folder_colors(&tree, colors);
-                self.views.space.colors_key = Some(key);
+            let key = (self.trees, colors.version());
+            if self.colors_key != Some(key) {
+                self.colors = space::folder_colors(&tree, colors);
+                self.colors_key = Some(key);
             }
         }
     }
 
     /// The folder color of `node`.
-    fn space_color(&self, node: u32) -> Option<gpui::Rgba> {
-        let c = self.views.space.colors.get(node as usize).copied().flatten()?;
+    fn color(&self, node: u32) -> Option<gpui::Rgba> {
+        let c = self.colors.get(node as usize).copied().flatten()?;
         Some(crate::widgets::controls::rgb(c))
     }
 
     /// What the status bar says of a space view: the running scan's totals, else the focus's size and files.
-    pub(in crate::list) fn space_status(&self) -> Option<String> {
+    pub(in crate::list) fn status(&self, vcx: &ViewRead<'_>) -> Option<String> {
         use super::format::{size_human, thousands};
-        if !self.is_space() {
+        if !matches!(vcx.core.mode(), ViewMode::Icicle | ViewMode::Treemap | ViewMode::Sunburst) {
             return None;
         }
         let (mut size, mut files) = (String::new(), String::new());
-        if let Some(p) = self.views.space.scan.progress() {
+        if let Some(p) = self.scan.progress() {
             size_human(p.bytes, &mut size);
             thousands(p.files, &mut files);
             return Some(filemar_core::tf!("disk.scanning_files", size, files));
         }
-        let tree = self.views.space.tree.as_deref()?;
-        let n = tree.nodes.get(self.views.space.focus as usize)?;
+        let tree = self.tree.as_deref()?;
+        let n = tree.nodes.get(self.focus as usize)?;
         size_human(n.size, &mut size);
         thousands(n.files, &mut files);
         Some(filemar_core::tf!("disk.size_in_files", size, files))
