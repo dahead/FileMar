@@ -132,7 +132,8 @@ pub(super) fn run(job: Job, control: &Control, progress: &Progress, cache: &Mute
                     let mut bytes = |pair: &BytePair| same_bytes(pair, control, cache);
                     let Ok(same) = walk.same(&path_a, &path_b, &key, control, &mut bytes) else { break };
                     let mut cache = lock(cache);
-                    if cache.generation == generation {
+                    // A stopped compare's verdict is not kept: it may rest on times where bytes were wanted.
+                    if cache.generation == generation && !control.is_cancelled() {
                         cache.trees.insert(key, (stamp, same));
                     }
                     same

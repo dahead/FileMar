@@ -70,7 +70,10 @@ impl<'a> TreeCompare<'a> {
         }
         for (a, b, key, stamp) in &by_bytes {
             control.checkpoint()?;
-            let same = match bytes(&BytePair { a, b, key, stamp: *stamp }) {
+            let same = bytes(&BytePair { a, b, key, stamp: *stamp });
+            // A compare stopped while reading gives no bytes either: that is no verdict, not one by the times.
+            control.checkpoint()?;
+            let same = match same {
                 Some(same) => same,
                 None => self.options.time_order(stamp.1[0], stamp.1[2]) == Ordering::Equal,
             };
