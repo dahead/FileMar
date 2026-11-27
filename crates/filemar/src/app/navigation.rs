@@ -62,7 +62,7 @@ impl Root {
         }
         let Some(target) = target else { return };
         // Into or out of the jobs view: the tab swaps its list for the view or back.
-        if tab.is_jobs() || filemar_core::virtual_folder::is_jobs(&target) {
+        if tab.is_jobs() || crate::archive::kind_of(&target).is_jobs() {
             self.show_in_tab(self.tabs.active, target);
             self.tabs.changed = true;
             cx.notify();
@@ -93,7 +93,7 @@ impl Root {
         let index = match self.tabs.tabs.iter().position(|t| t.is_jobs()) {
             Some(index) => index,
             None => {
-                let path = PathBuf::from(filemar_core::virtual_folder::JOBS);
+                let path = filemar_core::place::Place::jobs().into_path();
                 self.tabs.open(path, None, None, true)
             }
         };

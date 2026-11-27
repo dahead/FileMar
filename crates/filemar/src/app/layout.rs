@@ -161,7 +161,7 @@ impl Root {
         }
         for list in self.tabs.tabs.iter().filter_map(|tab| tab.list.clone()) {
             list.update(cx, |l, cx| {
-                if filemar_core::virtual_folder::is_this_pc(l.folder()) {
+                if l.place().kind().is_this_pc() {
                     l.refresh(cx);
                 }
             });

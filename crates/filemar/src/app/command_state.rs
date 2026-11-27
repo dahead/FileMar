@@ -30,7 +30,7 @@ impl Root {
         match cmd {
             Cmd::Back => !tab.history.back.is_empty(),
             Cmd::Forward => !tab.history.forward.is_empty(),
-            Cmd::ParentFolder => filemar_core::virtual_folder::parent(tab.path(), true).is_some(),
+            Cmd::ParentFolder => tab.place().parent(true).is_some(),
             Cmd::ReopenClosedTab => self.tabs.can_reopen(),
             Cmd::FocusOtherHalf => self.tabs.active_partner().is_some(),
             Cmd::RemoveTabFromGroup | Cmd::RenameTabGroup => tab.group.is_some(),

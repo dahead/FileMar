@@ -293,6 +293,11 @@ impl FileList {
         self.core.folder()
     }
 
+    /// The shown folder with its kind.
+    pub fn place(&self) -> &filemar_core::place::Place {
+        self.core.place()
+    }
+
     /// The name shown for `item`: a drive's label in This PC, else its name.
     pub fn display_name(&self, item: ItemIx) -> &str {
         self.info().display_name(&self.core, item)

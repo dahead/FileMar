@@ -14,7 +14,7 @@ pub fn tab_state(tab: &Tab) -> TabState {
         history: tab.history.clone(),
         split: false,
         split_ratio: tab.split_ratio,
-        compare_here: filemar_core::virtual_folder::compare_job(tab.path()).is_some(),
+        compare_here: tab.place.kind().compare_job().is_some(),
         ..tab.saved.clone()
     }
 }
@@ -47,13 +47,12 @@ pub fn tabs_from_states(states: Vec<TabState>, active: usize) -> (Vec<Tab>, usiz
     }
     // A compare view is kept only on a move within this process while its result lives (in memory with its job, or
     // held by the moving bundle); one read from disk or from another process is dropped.
-    use filemar_core::virtual_folder::compare_job;
     for tab in &mut tabs {
-        if let Some(id) = compare_job(tab.path()).filter(|_| tab.saved.compare_here) {
+        if let Some(id) = tab.place.kind().compare_job().filter(|_| tab.saved.compare_here) {
             tab.compared = crate::compared::get(id);
         }
     }
-    let gone_result = |t: &Tab| compare_job(t.path()).is_some() && t.compared.is_none();
+    let gone_result = |t: &Tab| t.place.kind().compare_job().is_some() && t.compared.is_none();
     let empty = |t: &Tab| t.path().to_string_lossy().trim().is_empty() || gone_result(t);
     let active = active.min(tabs.len().saturating_sub(1));
     let kept_before = tabs.iter().take(active).filter(|t| !empty(t)).count();
@@ -90,7 +89,8 @@ pub fn tab_from_state(state: TabState) -> Tab {
 /// The results of the compare views among `tabs`: the bundle holds them while the tabs move (the views that held
 /// them go with the tabs they leave).
 fn compare_results(tabs: &[TabState]) -> Vec<crate::compared::SharedResult> {
-    let job = |t: &TabState| filemar_core::virtual_folder::compare_job(std::path::Path::new(&t.path));
+    use filemar_core::place::{NoRealFolders, PlaceKind};
+    let job = |t: &TabState| PlaceKind::of(std::path::Path::new(&t.path), &NoRealFolders).compare_job();
     tabs.iter().filter_map(job).filter_map(crate::compared::get).collect()
 }
 

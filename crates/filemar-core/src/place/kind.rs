@@ -145,6 +145,15 @@ impl PlaceKind {
         *self == PlaceKind::Jobs
     }
 
+    /// The name a tag view or a saved search's view shows, read from its path (`::Tag:Red` → `Red`).
+    pub fn name_in<'a>(&self, path: &'a Path) -> Option<&'a str> {
+        match self {
+            PlaceKind::Tag => v::tag_name(path),
+            PlaceKind::Search => v::search_name(path),
+            _ => None,
+        }
+    }
+
     /// The job whose result a compare view shows.
     pub fn compare_job(&self) -> Option<u64> {
         match self {

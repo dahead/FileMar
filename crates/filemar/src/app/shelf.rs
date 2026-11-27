@@ -94,11 +94,8 @@ impl Root {
         Some(match cmd {
             Cmd::AddToShelf => self.active_list().is_some_and(|l| {
                 let l = l.read(cx);
-                let folder = l.folder();
-                l.has_selection()
-                    && !l.in_trash()
-                    && !filemar_core::virtual_folder::is_this_pc(folder)
-                    && !crate::archive::in_archive(folder)
+                let kind = l.place().kind();
+                l.has_selection() && !kind.is_trash() && !kind.is_this_pc() && !kind.in_archive()
             }),
             Cmd::ShelfCopyHere | Cmd::ShelfMoveHere => !shelf.is_empty() && self.shelf_target(cx).is_some(),
             Cmd::ClearShelf => !shelf.is_empty(),

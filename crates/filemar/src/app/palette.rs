@@ -322,7 +322,7 @@ fn action(entry: &Entry) -> PaletteAction {
         Entry::File { path } => PaletteAction::File(PathBuf::from(path)),
         Entry::Custom { index, .. } => PaletteAction::Custom(*index),
         Entry::Tag { name } => PaletteAction::Tag(name.clone()),
-        Entry::Search { name } => PaletteAction::Folder(filemar_core::virtual_folder::search_path(name)),
+        Entry::Search { name } => PaletteAction::Folder(filemar_core::place::Place::saved_search(name).into_path()),
     }
 }
 

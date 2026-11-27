@@ -179,7 +179,7 @@ impl Root {
                 let local = self
                     .selected_single_folder(cx)
                     .or_else(|| self.active_list().map(|l| l.read(cx).folder().to_path_buf()));
-                let local = local.filter(|l| !filemar_core::virtual_folder::is_virtual(l));
+                let local = local.filter(|l| !crate::archive::kind_of(l).is_virtual());
                 self.open_sync_pair(None, local, window, cx);
             }
             Cmd::SyncNow => {

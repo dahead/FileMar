@@ -13,9 +13,9 @@ use crate::sidebar::Row;
 use crate::widgets::menu::MenuEntry;
 use filemar_core::i18n::t;
 use filemar_core::listing::filter::{Age, MinSize};
+use filemar_core::place::Place;
 use filemar_core::saved_search::{self, Modified, Period, SavedSearch, SizeLimit, SizeUnit};
 use filemar_core::undo::UndoEntry;
-use filemar_core::virtual_folder;
 use gpui::{App, AppContext as _, BorrowAppContext as _, Context, WeakEntity, Window};
 use std::rc::Rc;
 
@@ -34,7 +34,7 @@ impl Root {
         let seen = &self.chrome.searches_seen.1;
         let renamed = old.iter().filter_map(|(id, name)| {
             let (_, new) = seen.iter().find(|(i, n)| i == id && n != name)?;
-            Some((virtual_folder::search_path(name), virtual_folder::search_path(new)))
+            Some((Place::saved_search(name).into_path(), Place::saved_search(new).into_path()))
         });
         for (from, to) in renamed {
             for tab in &mut self.tabs.tabs {
@@ -77,7 +77,7 @@ impl Root {
 
     /// The name of the saved search the active tab shows, while it exists.
     fn shown_saved_search_name(&self, cx: &App) -> Option<String> {
-        let name = virtual_folder::search_name(self.tabs.active_tab().path())?;
+        let name = self.tabs.active_tab().place().search_name()?;
         saved_search::by_name(&Shared::get(cx).settings.saved_searches, name).map(|s| s.name.clone())
     }
 
@@ -122,7 +122,7 @@ impl Root {
     /// Stores a new or edited search (undoable); a new one is shown in the active tab, the views of an edited one
     /// follow by themselves.
     pub(super) fn store_saved_search(&mut self, search: SavedSearch, editing: bool, cx: &mut Context<Self>) {
-        let path = virtual_folder::search_path(&search.name);
+        let path = Place::saved_search(&search.name).into_path();
         let (mut before, mut index) = (None, 0);
         cx.update_global::<Shared, _>(|s, _| {
             let list = &mut s.settings.saved_searches;
@@ -190,9 +190,7 @@ impl Root {
             return SavedSearch { id: String::new(), name: String::new(), ..shown.clone() };
         }
         let folder = l.folder();
-        let real = !virtual_folder::is_virtual(folder)
-            && !filemar_core::remote::is_remote(folder)
-            && !crate::archive::in_archive(folder);
+        let real = l.place().kind().items_local();
         draft.folder = if real { folder.to_string_lossy().into_owned() } else { home() };
         let find = l.find();
         let text = find.text.trim().to_owned();
@@ -236,12 +234,12 @@ impl Root {
         if list.is_empty() {
             return Vec::new();
         }
-        let shown = virtual_folder::search_name(self.tabs.active_tab().path()).map(str::to_owned);
+        let shown = self.tabs.active_tab().place().search_name().map(str::to_owned);
         let entity = cx.entity();
         let entries = list
             .iter()
             .map(|s| {
-                let (entity, path) = (entity.clone(), virtual_folder::search_path(&s.name));
+                let (entity, path) = (entity.clone(), Place::saved_search(&s.name).into_path());
                 MenuEntry::item(s.name.clone(), move |_, cx| entity.update(cx, |root, cx| root.go(path.clone(), cx)))
                     .checked(shown.as_deref() == Some(s.name.as_str()))
             })

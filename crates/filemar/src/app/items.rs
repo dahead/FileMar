@@ -11,7 +11,7 @@ use crate::shared::Shared;
 use crate::sidebar::{Row, SideAction};
 use filemar_core::copy_path::{PathFormat, PathStyle, format_paths};
 use filemar_core::places::Favorites as _;
-use filemar_core::{remote, virtual_folder};
+use filemar_core::remote;
 use gpui::{App, Context, Entity, Window};
 use std::path::{Path, PathBuf};
 
@@ -25,7 +25,7 @@ enum Source<'a> {
 impl Source<'_> {
     /// The row stands for a real folder or file (not "This PC", the trash, a disconnected drive).
     fn real(row: &Row) -> bool {
-        !virtual_folder::is_virtual(&row.path) && !row.dim
+        !row.dim && !crate::archive::kind_of(&row.path).is_virtual()
     }
 
     /// The command has items to act on.
@@ -72,7 +72,7 @@ impl Source<'_> {
     fn local(&self) -> bool {
         match self {
             Source::List(l) => l.has_local_items(),
-            Source::Row(r) => Self::real(r) && !remote::is_remote(&r.path) && !crate::archive::in_archive(&r.path),
+            Source::Row(r) => !r.dim && crate::archive::kind_of(&r.path).items_local(),
         }
     }
 
@@ -80,7 +80,7 @@ impl Source<'_> {
     fn writable(&self) -> bool {
         match self {
             Source::List(l) => !l.is_read_only(),
-            Source::Row(r) => Self::real(r) && !crate::archive::in_archive(&r.path),
+            Source::Row(r) => !r.dim && crate::archive::kind_of(&r.path).takes_items(),
         }
     }
 
@@ -282,7 +282,7 @@ impl Root {
         let list = list.read(cx);
         let mut paths = list.selected_paths();
         // The items of This PC are drives.
-        let volumes = !paths.is_empty() && virtual_folder::is_this_pc(list.folder());
+        let volumes = !paths.is_empty() && list.place().kind().is_this_pc();
         if paths.is_empty() {
             paths.push(list.folder().to_path_buf());
         }

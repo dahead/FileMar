@@ -20,7 +20,7 @@ pub mod title;
 use crate::list::FileList;
 use filemar_core::folder_colors::Rgb;
 use filemar_core::history::History;
-use filemar_core::place::Place;
+use filemar_core::place::{NoRealFolders, Place, PlaceKind};
 use filemar_core::session::{TabGroup, TabState};
 use filemar_core::settings::NewTabPosition;
 use gpui::{App, Entity};
@@ -40,7 +40,7 @@ pub fn new_tab_id() -> u64 {
 
 pub struct Tab {
     pub id: u64,
-    /// The shown place: read through [`Self::path`], set only through [`Self::set_path`], so the
+    /// The shown place: read through [`Self::path`] / [`Self::place`], set only through [`Self::set_path`], so the
     /// path and its kind stay in step.
     place: Place,
     pub history: History,
@@ -90,6 +90,11 @@ impl Tab {
         self.place.path()
     }
 
+    /// The shown folder with its kind.
+    pub fn place(&self) -> &Place {
+        &self.place
+    }
+
     /// Shows `path` from now on (its kind is parsed here).
     pub fn set_path(&mut self, path: PathBuf) {
         self.place = crate::archive::place(path);
@@ -101,7 +106,7 @@ impl Tab {
         match self.terms.active_session() {
             Some(session) if self.terms.shell_tab => Cow::Owned(session.read(cx).title()),
             _ if self.shows_full_path(cx) => self.path().to_string_lossy(),
-            _ => folder_title(self.path()),
+            _ => place_title(self.path(), self.place.kind()),
         }
     }
 
@@ -109,7 +114,7 @@ impl Tab {
     pub fn shows_full_path(&self, cx: &App) -> bool {
         !self.terms.shell_tab
             && cx.try_global::<crate::shared::Shared>().is_some_and(|s| s.settings.tab_title_full_path)
-            && !filemar_core::virtual_folder::is_virtual(self.path())
+            && !self.place.kind().is_virtual()
     }
 
     /// The title next to the full path (command palette): [`Self::title`] but the folder name where
@@ -120,12 +125,12 @@ impl Tab {
 
     /// The folder's display name (the title of a folder tab), without the shell's title.
     pub fn folder_title(&self) -> Cow<'_, str> {
-        folder_title(self.path())
+        place_title(self.path(), self.place.kind())
     }
 
     /// Shows the jobs view instead of a folder.
     pub fn is_jobs(&self) -> bool {
-        !self.terms.shell_tab && filemar_core::virtual_folder::is_jobs(self.path())
+        !self.terms.shell_tab && self.place.kind().is_jobs()
     }
 
     /// The line icon the tab shows instead of a folder icon (the jobs view, a saved search, a compare result).
@@ -134,10 +139,10 @@ impl Tab {
             None
         } else if self.is_jobs() {
             Some(crate::ops::look::Icon::Jobs)
-        } else if filemar_core::virtual_folder::search_name(self.path()).is_some() {
+        } else if *self.place.kind() == PlaceKind::Search {
             Some(crate::ops::look::Icon::Search)
         } else {
-            filemar_core::virtual_folder::compare_job(self.path()).map(|_| crate::ops::look::Icon::Compare)
+            self.place.kind().compare_job().map(|_| crate::ops::look::Icon::Compare)
         }
     }
 
@@ -159,23 +164,24 @@ impl Tab {
 
 /// Display name of a folder: its last component, or the path itself for roots.
 pub fn folder_title(path: &Path) -> Cow<'_, str> {
-    if filemar_core::virtual_folder::is_this_pc(path) {
-        return Cow::Borrowed(filemar_core::i18n::t("common.this_pc"));
-    }
-    if filemar_core::virtual_folder::is_trash(path) {
-        return Cow::Borrowed(filemar_core::i18n::t(filemar_platform::current().capabilities().trash_name));
-    }
-    if filemar_core::virtual_folder::is_jobs(path) {
-        return Cow::Borrowed(filemar_core::i18n::t("jobs.title"));
-    }
-    if let Some(tag) = filemar_core::virtual_folder::tag_name(path) {
-        return Cow::Borrowed(tag);
-    }
-    if let Some(search) = filemar_core::virtual_folder::search_name(path) {
-        return Cow::Borrowed(search);
-    }
-    if let Some(id) = filemar_core::virtual_folder::compare_job(path) {
-        return Cow::Owned(filemar_core::tf!("compare.tab_title", id));
+    place_title(path, &PlaceKind::of(path, &NoRealFolders))
+}
+
+/// [`folder_title`] of a path whose kind is known: virtual folders by their names.
+fn place_title<'a>(path: &'a Path, kind: &PlaceKind) -> Cow<'a, str> {
+    match kind {
+        PlaceKind::ThisPc => return Cow::Borrowed(filemar_core::i18n::t("common.this_pc")),
+        PlaceKind::Trash => {
+            return Cow::Borrowed(filemar_core::i18n::t(filemar_platform::current().capabilities().trash_name));
+        }
+        PlaceKind::Jobs => return Cow::Borrowed(filemar_core::i18n::t("jobs.title")),
+        PlaceKind::Tag | PlaceKind::Search => {
+            if let Some(name) = kind.name_in(path) {
+                return Cow::Borrowed(name);
+            }
+        }
+        PlaceKind::Compare(id) => return Cow::Owned(filemar_core::tf!("compare.tab_title", id)),
+        _ => {}
     }
     match path.file_name() {
         Some(name) => name.to_string_lossy(),

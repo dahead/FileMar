@@ -18,7 +18,7 @@ impl Root {
         match cmd {
             Cmd::OpenTrash => {
                 if let Some(list) = list {
-                    let trash = std::path::PathBuf::from(filemar_core::virtual_folder::TRASH);
+                    let trash = filemar_core::place::Place::trash().into_path();
                     list.update(cx, |l, cx| l.navigate(trash, cx));
                 }
             }

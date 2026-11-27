@@ -122,12 +122,12 @@ impl Place {
 
     /// The tag a tag view shows.
     pub fn tag_name(&self) -> Option<&str> {
-        (self.kind == PlaceKind::Tag).then(|| virtual_folder::tag_name(&self.path)).flatten()
+        (self.kind == PlaceKind::Tag).then(|| self.kind.name_in(&self.path)).flatten()
     }
 
     /// The saved search a search view shows.
     pub fn search_name(&self) -> Option<&str> {
-        (self.kind == PlaceKind::Search).then(|| virtual_folder::search_name(&self.path)).flatten()
+        (self.kind == PlaceKind::Search).then(|| self.kind.name_in(&self.path)).flatten()
     }
 
     /// The folder "Up" leads to: the parent folder (on a server up to its root); from a share its server's share

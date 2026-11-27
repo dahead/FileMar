@@ -287,7 +287,7 @@ impl MenuBuilder<'_> {
     fn network_entry(&mut self, group: u8) {
         let Some(list) = self.root.active_list() else { return };
         let list = list.read(self.cx);
-        if !filemar_core::virtual_folder::is_this_pc(list.folder()) {
+        if !list.place().kind().is_this_pc() {
             return;
         }
         let [(path, _)] = &list.selected_items()[..] else { return };
