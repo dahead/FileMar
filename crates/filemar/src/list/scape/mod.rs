@@ -312,7 +312,15 @@ impl Scape {
         if vcx.core.mode() == ViewMode::Fsn {
             self.sync_states(vcx, cx);
         }
-        if vcx.core.sel.cursor != self.followed.and_then(|r| vcx.core.resolve(r)) {
+        let moved = match self.followed.map(|r| vcx.core.resolve(r)) {
+            // Renumbered by a refresh (the cursor is the same file again) or removed: not a move of the cursor.
+            Some(None) => {
+                self.follows_cursor(vcx.core);
+                false
+            }
+            followed => followed.flatten() != vcx.core.sel.cursor,
+        };
+        if moved {
             self.follows_cursor(vcx.core);
             if let Some(b) = vcx.core.sel.cursor.and_then(|item| self.block_of_item(&vcx.read(), item))
                 && !self.shows(b)
