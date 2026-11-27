@@ -1,7 +1,7 @@
 //! Reading folders for recursive work (folder sizes, searches, file operations). The platform layer provides
 //! a fast native [`DirReader`] with full attributes; [`StdDirReader`] is the portable fallback.
 
-use crate::control::Control;
+use crate::control::{Cancelled, Control};
 use crate::listing::{ATTR_DIRECTORY, ATTR_HIDDEN, ATTR_LINK, ATTR_READONLY, ATTR_REPARSE, ItemMeta};
 use std::collections::HashSet;
 use std::ffi::{OsStr, OsString};
@@ -44,15 +44,18 @@ pub trait DirReader: Send + Sync {
     /// a link to a folder has `ATTR_DIRECTORY | ATTR_REPARSE`.
     fn read_dir(&self, dir: &Path, visit: &mut dyn FnMut(&OsStr, ItemMeta)) -> io::Result<()>;
 
-    /// Like [`DirReader::read_dir`], but ends early (with `Ok`) once `control` is cancelled, so a list that leaves
-    /// a slow folder (a network share) does not read it to its end. Default: `visit` is no longer called once
-    /// cancelled, the folder is still read to its end.
+    /// Like [`DirReader::read_dir`], but ends early once `control` is cancelled, so a list that leaves a slow folder
+    /// (a network share) does not read it to its end. Stopped, it fails with [`Cancelled`]: what `visit` got is
+    /// partial. Default: `visit` is no longer called once cancelled, the folder is still read to its end.
     fn read_dir_until(&self, dir: &Path, visit: &mut dyn FnMut(&OsStr, ItemMeta), control: &Control) -> io::Result<()> {
+        let mut stopped = false;
         self.read_dir(dir, &mut |name, meta| {
-            if !control.is_cancelled() {
+            stopped = stopped || control.is_cancelled();
+            if !stopped {
                 visit(name, meta);
             }
-        })
+        })?;
+        if stopped { Err(Cancelled.into()) } else { Ok(()) }
     }
 
     /// Like [`DirReader::read_dir`], and for a virtual folder also calls `label` with an item's display name

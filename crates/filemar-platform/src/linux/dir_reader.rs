@@ -4,7 +4,7 @@
 //! is small so the first rows appear early. The getdents buffer is kept per thread, so recursive walks do not
 //! allocate it per folder.
 
-use filemar_core::control::Control;
+use filemar_core::control::{Cancelled, Control};
 use filemar_core::dir_reader::DirReader;
 use filemar_core::listing::{ATTR_DIRECTORY, ATTR_HIDDEN, ATTR_LINK, ATTR_READONLY, ATTR_REPARSE, ItemMeta};
 use filemar_core::place::PlaceKind;
@@ -138,7 +138,7 @@ impl DirReader for LinuxDirReader {
 }
 
 /// Reads the entries of the open folder `fd` into chunks and delivers them; stops between chunks (and before
-/// each `statx`) once `control` is cancelled.
+/// each `statx`) once `control` is cancelled, with [`Cancelled`] in the error: what was delivered is partial.
 fn read_entries(
     fd: &OwnedFd,
     buf: &mut [MaybeUninit<u8>],
@@ -169,12 +169,14 @@ fn read_entries(
         chunk.items.push(Pending { name_off, name_len: bytes.len() as u32, meta });
         if chunk.items.len() >= limit {
             if !deliver(fd, &mut chunk, visit, control) {
-                return Ok(());
+                return Err(Cancelled.into());
             }
             limit = CHUNK;
         }
     }
-    deliver(fd, &mut chunk, visit, control);
+    if !deliver(fd, &mut chunk, visit, control) {
+        return Err(Cancelled.into());
+    }
     Ok(())
 }
 

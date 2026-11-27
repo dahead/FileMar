@@ -3,7 +3,7 @@
 
 use super::util::{OwnedHandle, wide_path};
 use crate::windows::util::{WinIo, win32_error};
-use filemar_core::control::Control;
+use filemar_core::control::{Cancelled, Control};
 use filemar_core::dir_reader::DirReader;
 use filemar_core::listing::{ATTR_LINK, ATTR_REPARSE, ItemMeta};
 use filemar_core::place::PlaceKind;
@@ -108,7 +108,7 @@ impl DirReader for WindowsDirReader {
         let mut name = String::with_capacity(260);
         loop {
             if control.is_cancelled() {
-                return Ok(());
+                return Err(Cancelled.into());
             }
             let result = unsafe {
                 GetFileInformationByHandleEx(
