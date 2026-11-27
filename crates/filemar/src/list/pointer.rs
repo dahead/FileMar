@@ -65,21 +65,19 @@ impl FileList {
     }
 
     fn row_at(&self, p: V2) -> Option<usize> {
-        if self.is_landscape() {
-            return self.scape_row_at(p);
-        }
-        if self.is_timeline() {
-            return self.timeline_row_at(p);
-        }
-        if self.is_fps() || self.is_plat() || self.is_space() || self.is_calendar() || self.is_library() {
-            return None;
-        }
-        if self.is_metro() {
-            return self.metro_board_row_at(p);
-        }
+        super::view::view_of(self.mode).row_at(self, p)
+    }
+
+    /// The row of the list's grid under window point `p`, not on the scroll bar.
+    pub(super) fn grid_row_at(&self, p: V2) -> Option<usize> {
         if !self.body.contains(p) || self.scroll.on_bar(p) {
             return None;
         }
+        self.grid_hit(p)
+    }
+
+    /// The row of the list's grid at window point `p`.
+    pub(super) fn grid_hit(&self, p: V2) -> Option<usize> {
         self.layout.hit(self.to_content(p), self.view.len())
     }
 

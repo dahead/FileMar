@@ -1,9 +1,11 @@
 //! The first-person view behind [`ListView`].
 
 use super::super::FileList;
-use super::super::view::{KeyUse, ListView};
+use super::super::geom::V2;
+use super::super::view::{DragOver, KeyUse, ListView};
 use filemar_core::settings::ViewMode;
-use gpui::{Bounds, Context, Hitbox, KeyDownEvent, Keystroke, Pixels, Window};
+use gpui::{Bounds, Context, Hitbox, KeyDownEvent, Keystroke, Pixels, Point, Window};
+use std::path::PathBuf;
 
 pub(in crate::list) struct FpsView;
 
@@ -28,5 +30,18 @@ impl ListView for FpsView {
 
     fn key_up(&self, list: &mut FileList, ks: &Keystroke, cx: &mut Context<FileList>) {
         list.fps_key_up(ks, cx);
+    }
+
+    fn row_at(&self, _: &FileList, _: V2) -> Option<usize> {
+        None
+    }
+
+    /// The whole room takes drops into its folder.
+    fn drag_over(&self, list: &mut FileList, p: V2, _: &[PathBuf]) -> DragOver {
+        DragOver { target: list.body.contains(p).then(|| list.folder.clone()), changed: false }
+    }
+
+    fn context_anchor(&self, list: &FileList) -> Option<Point<Pixels>> {
+        Some(list.fps_context_anchor())
     }
 }

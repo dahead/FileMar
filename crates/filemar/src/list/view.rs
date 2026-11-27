@@ -3,8 +3,10 @@
 //! that was left gets its `leave` at the next paint, which has the window.
 
 use super::FileList;
+use super::geom::{Rect, V2};
 use filemar_core::settings::ViewMode;
-use gpui::{Bounds, Context, Hitbox, KeyDownEvent, Keystroke, Modifiers, Pixels, Window};
+use gpui::{Bounds, Context, Hitbox, KeyDownEvent, Keystroke, Modifiers, Pixels, Point, SharedString, Window};
+use std::path::PathBuf;
 
 /// What a view did with a key.
 pub(super) enum KeyUse {
@@ -14,6 +16,21 @@ pub(super) enum KeyUse {
     Unused,
     /// Not taken: the list's own keys (navigation, type-ahead) come next.
     ListKeys,
+}
+
+/// What a drag over the list found.
+pub(super) struct DragOver {
+    /// The folder a drop goes to; `None` refuses it.
+    pub target: Option<PathBuf>,
+    /// The view's own drop highlight changed (the list's drop row is compared by the list).
+    pub changed: bool,
+}
+
+/// A view's own tooltip: where it points (window coordinates), an id that tells tips apart, and its text.
+pub(super) struct ViewTip {
+    pub rect: Rect,
+    pub id: (&'static str, usize),
+    pub text: SharedString,
 }
 
 pub(super) trait ListView: Sync {
@@ -55,6 +72,52 @@ pub(super) trait ListView: Sync {
         _cx: &mut Context<FileList>,
     ) -> bool {
         false
+    }
+
+    /// The row under window point `p`.
+    fn row_at(&self, list: &FileList, p: V2) -> Option<usize> {
+        list.grid_row_at(p)
+    }
+
+    /// A file drag is over window point `p` of a list that takes drops: the view marks its drop target.
+    fn drag_over(&self, list: &mut FileList, p: V2, dragged: &[PathBuf]) -> DragOver {
+        DragOver { target: list.grid_drop_target(p, dragged, FileList::grid_hit), changed: false }
+    }
+
+    /// The drag left or ended (or the list refuses drops): the view's drop highlight goes; returns whether it had one.
+    fn drag_left(&self, _list: &mut FileList) -> bool {
+        false
+    }
+
+    /// Where a context menu opened with the keyboard appears (window coordinates).
+    fn context_anchor(&self, list: &FileList) -> Option<Point<Pixels>> {
+        list.cursor_anchor()
+    }
+
+    /// Window position of the view's top left corner in the last paint.
+    fn origin(&self, list: &FileList) -> (f32, f32) {
+        list.grid_origin()
+    }
+
+    /// The view's own tooltip, if one is to show.
+    fn tip(&self, _list: &FileList) -> Option<ViewTip> {
+        None
+    }
+
+    /// The tooltip of item `item` (a shortened name).
+    fn item_tip(&self, list: &FileList, item: u32) -> SharedString {
+        SharedString::from(list.display_name(item as usize).to_owned())
+    }
+
+    /// One zoom step; returns whether this view owns zoom – then it never falls through to the icon sizes, also at
+    /// its limit when nothing changed.
+    fn zoom(&self, _list: &mut FileList, _larger: bool, _cx: &mut Context<FileList>) -> bool {
+        false
+    }
+
+    /// Whether a zoom step changes anything, for a view that owns zoom; `None` leaves it to the icon sizes.
+    fn can_zoom(&self, _list: &FileList, _larger: bool) -> Option<bool> {
+        None
     }
 }
 

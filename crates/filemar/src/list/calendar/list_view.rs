@@ -1,9 +1,11 @@
 //! The calendar behind [`ListView`].
 
 use super::super::FileList;
-use super::super::view::{KeyUse, ListView};
+use super::super::geom::V2;
+use super::super::view::{DragOver, KeyUse, ListView, ViewTip};
 use filemar_core::settings::ViewMode;
-use gpui::{Bounds, Context, Hitbox, KeyDownEvent, Pixels, Window};
+use gpui::{Bounds, Context, Hitbox, KeyDownEvent, Pixels, Point, SharedString, Window};
+use std::path::PathBuf;
 
 pub(in crate::list) struct CalendarView;
 
@@ -21,5 +23,27 @@ impl ListView for CalendarView {
 
     fn key_down(&self, list: &mut FileList, e: &KeyDownEvent, _: &mut Window, cx: &mut Context<FileList>) -> KeyUse {
         if list.calendar_key_down(&e.keystroke, cx) { KeyUse::Used } else { KeyUse::ListKeys }
+    }
+
+    fn row_at(&self, _: &FileList, _: V2) -> Option<usize> {
+        None
+    }
+
+    /// The whole calendar takes drops into its folder.
+    fn drag_over(&self, list: &mut FileList, p: V2, _: &[PathBuf]) -> DragOver {
+        DragOver { target: list.body.contains(p).then(|| list.folder.clone()), changed: false }
+    }
+
+    fn context_anchor(&self, list: &FileList) -> Option<Point<Pixels>> {
+        list.calendar_context_anchor()
+    }
+
+    fn origin(&self, list: &FileList) -> (f32, f32) {
+        (list.body.left(), list.body.top())
+    }
+
+    fn tip(&self, list: &FileList) -> Option<ViewTip> {
+        let (rect, key) = list.calendar_tip()?;
+        Some(ViewTip { rect, id: ("calendar_tip", key as usize), text: SharedString::from(list.calendar_tip_text()) })
     }
 }

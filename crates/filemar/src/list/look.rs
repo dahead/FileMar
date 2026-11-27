@@ -4,6 +4,7 @@
 //! here changes the list until it is saved for the folder. A list with a preset of its own (the compare result)
 //! keeps the list's look aside and takes it back when it leaves the preset.
 
+use super::view::view_of;
 use super::{FileList, ListEvent};
 use crate::shared::Shared;
 use filemar_core::folder_view::Look;
@@ -278,17 +279,8 @@ impl FileList {
     /// One zoom step of the current view (`true` = larger icons and rows). In the landscape the camera moves
     /// forward or back instead; the timeline scales its lane and cards, the metro map zooms around its middle.
     pub fn zoom(&mut self, larger: bool, cx: &mut Context<Self>) {
-        if self.is_landscape() {
-            return self.scape_zoom(larger, cx);
-        }
-        if self.is_timeline() {
-            return self.timeline_zoom(larger, cx);
-        }
-        if self.is_metro() {
-            return self.metro_zoom(larger, cx);
-        }
-        if self.is_space() {
-            return self.space_zoom(larger, cx);
+        if view_of(self.mode).zoom(self, larger, cx) {
+            return;
         }
         let mode = self.mode;
         let Some(size) = filemar_core::zoom::step(mode, self.look.zoom, larger) else { return };
@@ -301,11 +293,8 @@ impl FileList {
     /// Whether [`FileList::zoom`] in that direction changes anything: not at the end of the range, not in views
     /// without zoom (treemap, sunburst, first person, platformer, calendar, library).
     pub fn can_zoom(&self, larger: bool) -> bool {
-        if self.is_landscape() || self.is_timeline() || self.is_metro() {
-            return true;
-        }
-        if self.is_space() {
-            return self.mode == ViewMode::Icicle;
+        if let Some(can) = view_of(self.mode).can_zoom(self, larger) {
+            return can;
         }
         filemar_core::zoom::step(self.mode, self.look.zoom, larger).is_some()
     }

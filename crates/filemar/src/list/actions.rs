@@ -152,24 +152,11 @@ impl FileList {
     /// Where a context menu opened with the keyboard appears (window coordinates): below the start of the cursor
     /// item, if it is in view.
     pub fn context_anchor(&self) -> Option<gpui::Point<gpui::Pixels>> {
-        if self.is_metro() {
-            return self.metro_context_anchor();
-        }
-        if self.is_space() {
-            return self.space_context_anchor();
-        }
-        if self.is_calendar() {
-            return self.calendar_context_anchor();
-        }
-        if self.is_library() {
-            return self.library_context_anchor();
-        }
-        if self.is_fps() {
-            return Some(self.fps_context_anchor());
-        }
-        if self.is_plat() {
-            return Some(self.plat_context_anchor());
-        }
+        super::view::view_of(self.mode).context_anchor(self)
+    }
+
+    /// Below the start of the cursor item in the list's grid, if it is in view.
+    pub(super) fn cursor_anchor(&self) -> Option<gpui::Point<gpui::Pixels>> {
         let cursor = self.sel.cursor?;
         let row = super::selection::row_of(&self.view, cursor)?;
         let rect = self.layout.item_rect(row).translate(self.origin);

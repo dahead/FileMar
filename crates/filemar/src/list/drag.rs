@@ -4,6 +4,7 @@
 
 use super::FileList;
 use super::geom::V2;
+use super::view::{DragOver, view_of};
 pub use crate::ops::clip::CutMark;
 use crate::theme::metrics as m;
 use filemar_core::listing::FileItem;
@@ -72,63 +73,32 @@ impl FileList {
         cx: &mut Context<Self>,
     ) -> Option<PathBuf> {
         let p = V2::from_point(pos);
-        let before = (
-            self.drop_row,
-            self.scape_drop_block(),
-            self.metro_drop_station(),
-            self.space_drop_node(),
-            self.library_drop_spot(),
-        );
-        self.drop_row = None;
-        self.metro_forget_drop();
-        self.space_forget_drop();
-        self.library_forget_drop();
-        let target = self.find_drop_target(p, dragged);
-        if self.is_timeline() {
-            self.timeline_note_drop(self.drop_row);
-        }
-        let after = (
-            self.drop_row,
-            self.scape_drop_block(),
-            self.metro_drop_station(),
-            self.space_drop_node(),
-            self.library_drop_spot(),
-        );
-        if after != before {
+        let row = self.drop_row.take();
+        let view = view_of(self.mode);
+        let over = match self.is_read_only() {
+            true => DragOver { target: None, changed: view.drag_left(self) },
+            false => view.drag_over(self, p, dragged),
+        };
+        if over.changed || self.drop_row != row {
             cx.notify();
         }
-        target
+        over.target
     }
 
-    fn find_drop_target(&mut self, p: V2, dragged: &[PathBuf]) -> Option<PathBuf> {
-        if self.is_read_only() {
-            return None;
-        }
-        // The metro map's stations take drops; its board's rows are the list's own.
-        if self.is_metro() && !self.metro_board_holds(p) {
-            return self.metro_drop_target(p, dragged);
-        }
+    /// The drop target in a grid of rows (`row_at` finds the row under a window point, after the edge scroll): a
+    /// folder row under the pointer (marked as the drop row), else the shown folder; `None` outside the list and
+    /// for a folder dropped onto itself.
+    pub(super) fn grid_drop_target(
+        &mut self,
+        p: V2,
+        dragged: &[PathBuf],
+        row_at: fn(&Self, V2) -> Option<usize>,
+    ) -> Option<PathBuf> {
         if !self.body.contains(p) {
             return None;
         }
-        if self.is_space() {
-            return self.space_drop_target(p, dragged);
-        }
-        if self.is_library() {
-            return self.library_drop_target(p, dragged);
-        }
-        // The whole room (the whole calendar) takes drops into its folder.
-        if self.is_fps() || self.is_plat() || self.is_calendar() {
-            return Some(self.folder.clone());
-        }
         self.drag_scroll(p);
-        let content = p - self.origin;
-        // The landscape's layout is a stand-in grid: its platforms are found in the 3D scene.
-        if self.is_landscape() {
-            return self.scape_drop_target(p, dragged);
-        }
-        let row = if self.is_timeline() { self.timeline_row_at(p) } else { self.layout.hit(content, self.view.len()) };
-        if let Some(row) = row {
+        if let Some(row) = row_at(self, p) {
             let item = self.view[row] as usize;
             if self.listing.item(item).is_dir() {
                 let path = self.item_path(item);
@@ -144,17 +114,12 @@ impl FileList {
 
     /// The drag left the list or ended: no drop highlight.
     pub fn drag_left(&mut self, cx: &mut Context<Self>) {
-        if self.drop_row.take().is_some()
-            | self.scape_forget_drop()
-            | self.metro_forget_drop()
-            | self.space_forget_drop()
-            | self.library_forget_drop()
-        {
+        if self.drop_row.take().is_some() | view_of(self.mode).drag_left(self) {
             cx.notify();
         }
     }
 
-    fn drag_scroll(&mut self, p: V2) {
+    pub(super) fn drag_scroll(&mut self, p: V2) {
         let now = Instant::now();
         let dt = self.drag_tick.map_or(0.0, |t| now.duration_since(t).as_secs_f32()).min(0.05);
         self.drag_tick = Some(now);

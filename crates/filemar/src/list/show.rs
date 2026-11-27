@@ -2,6 +2,7 @@
 //! shortened names on top, and the status bar text of the list ([`FileList::status_text`]).
 
 use super::geom::Rect;
+use super::view::view_of;
 use super::{FileList, canvas};
 use crate::shared::Shared;
 use crate::theme::{self, metrics as m};
@@ -9,7 +10,7 @@ use crate::widgets::{self, Tooltip};
 use filemar_core::i18n::t;
 use filemar_core::tf;
 use gpui::{
-    AnyElement, Context, InteractiveElement as _, IntoElement, ParentElement as _, Render, SharedString,
+    AnyElement, Context, InteractiveElement as _, IntoElement, ParentElement as _, Render,
     StatefulInteractiveElement as _, Styled as _, Window, div, px,
 };
 
@@ -49,28 +50,12 @@ impl Render for FileList {
             .text_size(px(m::FONT_BODY))
             .child(canvas::element(cx.entity()));
         let mut root = self.drag_and_drop(root, cx);
-        let origin = self.area_origin();
-        if let Some((rect, node)) = self.metro_tip() {
-            let text = SharedString::from(self.metro_tip_text(node));
-            root = root.child(overlay(rect, origin).id(("metro_tip", node as usize)).tooltip(Tooltip::text(text)));
-        } else if let Some((rect, key)) = self.space_tip() {
-            let text = SharedString::from(self.space_tip_text());
-            root = root.child(overlay(rect, origin).id(("space_tip", key)).tooltip(Tooltip::text(text)));
-        } else if let Some((rect, key)) = self.calendar_tip() {
-            let text = SharedString::from(self.calendar_tip_text());
-            root = root.child(overlay(rect, origin).id(("calendar_tip", key as usize)).tooltip(Tooltip::text(text)));
-        } else if let Some((rect, key)) = self.library_tip() {
-            let text = SharedString::from(self.library_tip_text());
-            root = root.child(overlay(rect, origin).id(("library_tip", key as usize)).tooltip(Tooltip::text(text)));
-        } else if let Some((rect, key)) = self.timeline_mark_tip() {
-            let text = SharedString::from(self.timeline_mark_tip_text());
-            root = root.child(overlay(rect, origin).id(("timeline_tip", key as usize)).tooltip(Tooltip::text(text)));
+        let view = view_of(self.mode);
+        let origin = view.origin(self);
+        if let Some(tip) = view.tip(self) {
+            root = root.child(overlay(tip.rect, origin).id(tip.id).tooltip(Tooltip::text(tip.text)));
         } else if let Some((rect, item)) = self.pointer.tip.filter(|t| (t.1 as usize) < self.listing.len()) {
-            let name = if self.is_timeline() {
-                SharedString::from(self.timeline_tip_text(item))
-            } else {
-                SharedString::from(self.display_name(item as usize).to_owned())
-            };
+            let name = view.item_tip(self, item);
             root = root.child(overlay(rect, origin).id(("name_tip", item as usize)).tooltip(Tooltip::text(name)));
         }
         if let Some(rect) = self.rename_rect()
@@ -111,14 +96,8 @@ fn overlay(rect: Rect, origin: (f32, f32)) -> gpui::Div {
 }
 
 impl FileList {
-    /// Window position of the list's top left corner in the last paint.
-    fn area_origin(&self) -> (f32, f32) {
-        if self.is_metro() {
-            return self.metro_origin();
-        }
-        if self.is_space() || self.is_calendar() || self.is_library() {
-            return (self.body.left(), self.body.top());
-        }
+    /// Window position of the grid's top left corner (with the details' header) in the last paint.
+    pub(super) fn grid_origin(&self) -> (f32, f32) {
         let top = if self.mode == filemar_core::settings::ViewMode::Details { m::LIST_HEADER_HEIGHT } else { 0.0 };
         (self.body.left(), self.body.top() - top)
     }
