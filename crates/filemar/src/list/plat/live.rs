@@ -5,6 +5,7 @@
 //! folders, archives and virtual folders are not looked into.
 
 use super::super::content::IndexStamp;
+use super::super::core::ListCore;
 use super::super::receive::Async;
 use super::super::scan_job::ScanJob;
 use super::Plat;
@@ -101,10 +102,12 @@ impl Plat {
     }
 
     /// Adds the fading removed files to `draws`; returns whether any still fades or drops in.
-    pub(super) fn ghosts(&mut self, now: f64, stamp: IndexStamp, draws: &mut Vec<ObjDraw>) -> bool {
+    pub(super) fn ghosts(&mut self, now: f64, core: &ListCore, draws: &mut Vec<ObjDraw>) -> bool {
         let live = &mut self.live;
-        // A ghost of other items (a refresh came) would name whichever item now has its index.
-        live.ghosts.retain(|g| ((now - g.start) as f32) < tp::FADE && g.stamp == stamp);
+        // A ghost of other items (a refresh came) would name whichever item now has its index. Ghosts are of removed
+        // items, so the stamp alone decides (`resolve` would let every one go).
+        let fits = |g: &Ghost| core.accepts(g.stamp) && core.listing.contains(g.draw.item);
+        live.ghosts.retain(|g| ((now - g.start) as f32) < tp::FADE && fits(g));
         live.spawned.retain(|s| ((now - s.1) as f32) < tp::DROP_IN);
         for g in &live.ghosts {
             let k = ((now - g.start) as f32 / tp::FADE).clamp(0.0, 1.0);

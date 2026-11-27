@@ -34,6 +34,7 @@ impl Plat {
         self.find_stacks(vcx, start, end);
         let stamp = vcx.core.view_stamp();
         let st = self.stacks.build(stamp);
+        let fanned = self.fanned.and_then(|r| vcx.core.resolve(r));
         let signer = Signer::new(vcx.core.sort.key);
         let mut entries: Vec<Entry> = Vec::with_capacity(end - start);
         for (pos, &i) in vcx.core.view()[start..end].iter().enumerate().map(|(k, i)| (start + k, i)) {
@@ -51,7 +52,7 @@ impl Plat {
             match st.stack_of.get(&i).copied() {
                 // A later file of a stack: it stands in its stack, at the place of the stack's first file.
                 Some(front) if st.stack_first.get(&front) != Some(&i) => continue,
-                Some(front) if self.fanned == Some(front) => {
+                Some(front) if fanned == Some(front) => {
                     for &m in &st.stacks[&front] {
                         let mi = vcx.core.listing.item(m);
                         let pos = st.stack_pos.get(&m).copied().unwrap_or(pos);
@@ -123,7 +124,7 @@ impl Plat {
             st.stack_first.insert(front, first);
             st.stacks.insert(front, members);
         }
-        if self.fanned.is_some_and(|f| !st.stacks.contains_key(&f)) {
+        if self.fanned.and_then(|r| vcx.core.resolve(r)).is_none_or(|f| !st.stacks.contains_key(&f)) {
             self.fanned = None;
         }
     }
@@ -133,7 +134,7 @@ impl Plat {
     pub(super) fn members(&self, vcx: &ViewRead<'_>, item: ItemIx) -> Vec<ItemIx> {
         let Some(st) = self.stacks_now(vcx) else { return Vec::new() };
         match st.stack_of.get(&item) {
-            Some(front) if self.fanned != Some(*front) => st.stacks[front].clone(),
+            Some(front) if self.fanned_now(vcx) != Some(*front) => st.stacks[front].clone(),
             _ => vec![item],
         }
     }
@@ -143,14 +144,19 @@ impl Plat {
         self.members(vcx, item).iter().map(|&m| vcx.core.listing.item(m).size).sum()
     }
 
+    /// The front file of the stack fanned out.
+    fn fanned_now(&self, vcx: &ViewRead<'_>) -> Option<ItemIx> {
+        self.fanned.and_then(|r| vcx.core.resolve(r))
+    }
+
     /// Whether `item` is the front file of a stack that is not fanned out.
     pub(super) fn is_stack(&self, vcx: &ViewRead<'_>, item: ItemIx) -> bool {
-        self.stacks_now(vcx).is_some_and(|st| st.stacks.contains_key(&item)) && self.fanned != Some(item)
+        self.stacks_now(vcx).is_some_and(|st| st.stacks.contains_key(&item)) && self.fanned_now(vcx) != Some(item)
     }
 
     /// Fans the stack of front file `front` out (the one fanned before gathers again).
     pub(super) fn fan_out(&mut self, vcx: &mut ViewMut<'_>, front: ItemIx, cx: &gpui::App) {
-        self.fanned = Some(front);
+        self.fanned = Some(vcx.core.item_ref(front));
         self.built = None;
         self.sync(vcx, cx);
     }
@@ -189,7 +195,7 @@ impl Plat {
     /// Whether every file of item `item` is selected (a stack's flag shows then).
     pub(super) fn all_selected(&self, vcx: &ViewRead<'_>, item: ItemIx) -> bool {
         match self.stacks_now(vcx).and_then(|st| st.stacks.get(&item)) {
-            Some(members) if self.fanned != Some(item) => members.iter().all(|&m| vcx.core.sel.is_selected(m)),
+            Some(members) if self.fanned_now(vcx) != Some(item) => members.iter().all(|&m| vcx.core.sel.is_selected(m)),
             _ => vcx.core.sel.is_selected(item),
         }
     }

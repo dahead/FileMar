@@ -49,7 +49,7 @@ pub(in crate::list) use trash::Checked as PlatTrashChecked;
 
 use super::FileList;
 use super::built::{Built, ViewStamp};
-use super::content::IndexStamp;
+use super::content::{IndexStamp, ItemRef};
 use super::geom::Rect;
 use crate::list::view_cx::{ViewMut, ViewRead};
 use filemar_core::listing::ItemIx;
@@ -95,7 +95,7 @@ pub(super) struct Plat {
     /// The folder just left upwards: the character arrives at its door once it is in the level.
     came_from: Option<PathBuf>,
     /// The item the character starts at when the view is switched on (the list's cursor).
-    start_at: Option<ItemIx>,
+    start_at: Option<ItemRef>,
     body: Body,
     /// The level pixel at the image's top left (`None`: jump to the character).
     cam: Option<(f32, f32)>,
@@ -151,18 +151,16 @@ pub(super) struct Plat {
     /// The stacks and duplicates of the shown part, for the shown items they were found in; the stack fanned out
     /// (its front file).
     stacks: Built<ViewStamp, stacks::Stacks>,
-    fanned: Option<ItemIx>,
+    fanned: Option<ItemRef>,
     /// The paintings' pictures by item, and the load and index epoch they are for.
     thumbs: std::collections::HashMap<ItemIx, Vec<u32>>,
     thumbs_for: Option<IndexStamp>,
-    /// The load and index epoch the item indices held over frames (walk goal, use, fanned stack, bell) are for.
-    items_for: Option<IndexStamp>,
     /// The load and content the theme was picked for.
     theme_for: Option<(u64, u64)>,
     /// The worker checking files to throw away.
     discarding: Option<filemar_core::control::Control>,
     /// The bell rung last (its item) and when.
-    rang: Option<(ItemIx, f64)>,
+    rang: Option<(ItemRef, f64)>,
 }
 
 impl Plat {
@@ -173,7 +171,7 @@ impl Plat {
         self.folder = PathBuf::new();
         self.overlay = Overlay::None;
         (self.held, self.pressed) = (0, 0);
-        self.start_at = vcx.core.sel.cursor;
+        self.start_at = vcx.core.sel.cursor.map(|c| vcx.core.item_ref(c));
     }
 
     /// The view Esc returns to.
@@ -190,12 +188,6 @@ impl Plat {
     /// same folder rebuilds the level around them.
     fn sync(&mut self, vcx: &mut ViewMut<'_>, cx: &gpui::App) {
         let cleanup = crate::shared::Shared::get(cx).settings.plat.cleanup;
-        // A reload (same folder, other items) moves the item indices: what was held for one is let go.
-        let stamp = vcx.core.index_stamp();
-        if self.items_for != Some(stamp) {
-            self.items_for = Some(stamp);
-            (self.auto, self.pending_use, self.fanned, self.rang) = (None, None, None, None);
-        }
         let key = (vcx.core.view_stamp(), vcx.core.content_version, self.part, cleanup);
         if self.built == Some(key) {
             return;
@@ -275,7 +267,8 @@ impl Plat {
         if vcx.is_loading() {
             return None;
         }
-        if let Some(item) = self.start_at.take() {
+        if let Some(r) = self.start_at.take() {
+            let item = vcx.core.resolve(r)?;
             return vcx.core.view().iter().position(|&i| i == item);
         }
         let from = self.came_from.take()?;

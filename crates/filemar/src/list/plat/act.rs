@@ -55,7 +55,7 @@ impl Plat {
         if let Some(k) = filemar_core::plat::bell::rung(&self.level, y_before, &self.body) {
             let item = self.level.objects[k].item;
             self.toggle(vcx, item);
-            self.rang = Some((item, now));
+            self.rang = Some((vcx.core.item_ref(item), now));
         }
         if let Some(item) = self.pending_use.take() {
             self.use_aimed(vcx, item, cx);

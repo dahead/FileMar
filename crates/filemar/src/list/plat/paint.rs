@@ -250,7 +250,7 @@ impl Plat {
             let (drop, alpha) = if reduce { (0.0, 1.0) } else { self.drop_in(&vcx.read(), o.item, now) };
             animating |= alpha < 1.0;
             let ring = match self.rang {
-                Some((item, t)) if item == o.item && !reduce => (now - t) as f32,
+                Some((r, t)) if vcx.core.resolve(r) == Some(o.item) && !reduce => (now - t) as f32,
                 _ => -1.0,
             };
             draws.push(ObjDraw {
@@ -264,7 +264,7 @@ impl Plat {
                 seed: o.item.as_u32().wrapping_mul(2_654_435_761),
             });
         }
-        animating |= self.ghosts(now, vcx.core.index_stamp(), &mut draws);
+        animating |= self.ghosts(now, vcx.core, &mut draws);
         self.draws = draws;
         animating
     }
