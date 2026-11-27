@@ -81,6 +81,8 @@ struct ReadShelf {
     colors_version: u64,
     stale: bool,
     seen: u64,
+    /// The reading of it again while it stays shown (counted in `running` like [`ShelfState::Reading`]).
+    again: Option<Control>,
 }
 
 impl ShelfState {
@@ -95,6 +97,15 @@ impl ShelfState {
         match self {
             ShelfState::Read(r) => Some(r),
             _ => None,
+        }
+    }
+
+    /// Whether a worker reads it (counted in `running`).
+    fn reading(&self) -> bool {
+        match self {
+            ShelfState::Reading { .. } => true,
+            ShelfState::Read(r) => r.again.is_some(),
+            ShelfState::Failed { .. } => false,
         }
     }
 }
@@ -202,6 +213,11 @@ impl FileList {
     fn library_mark_stale(&mut self, name: &OsString) -> bool {
         match self.library.shelves.get_mut(name) {
             Some(ShelfState::Read(r)) => {
+                // A reading on its way may have missed the change: read once more.
+                if let Some(again) = r.again.take() {
+                    again.cancel();
+                    self.library.running = self.library.running.saturating_sub(1);
+                }
                 r.stale = true;
                 true
             }
@@ -258,9 +274,11 @@ impl FileList {
         let lib = &mut self.library;
         lib.generation += 1;
         lib.running = 0;
-        for state in lib.shelves.values() {
-            if let ShelfState::Reading { control, .. } = state {
-                control.cancel();
+        for state in lib.shelves.values_mut() {
+            match state {
+                ShelfState::Reading { control, .. } => control.cancel(),
+                ShelfState::Read(r) => r.again.take().iter().for_each(Control::cancel),
+                ShelfState::Failed { .. } => {}
             }
         }
         lib.shelves.retain(|_, s| !matches!(s, ShelfState::Reading { .. }));

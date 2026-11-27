@@ -57,6 +57,12 @@ impl FileList {
                 stopped += 1;
                 false
             }
+            ShelfState::Read(r) if r.seen != frame && r.again.is_some() => {
+                r.again.take().iter().for_each(Control::cancel);
+                r.stale = true;
+                stopped += 1;
+                true
+            }
             _ => true,
         });
         lib.running -= stopped;
@@ -80,7 +86,7 @@ impl FileList {
         let frame = self.library.frame;
         // A stale shelf keeps its books while it is read again: it is only marked as no longer stale.
         match self.library.shelves.get_mut(&name) {
-            Some(ShelfState::Read(r)) => r.stale = false,
+            Some(ShelfState::Read(r)) => (r.stale, r.again) = (false, Some(control.clone())),
             _ => {
                 self.library
                     .shelves
@@ -105,7 +111,7 @@ impl FileList {
         }
         let LibraryMsg::Shelf(name, sort, result) = msg;
         // A reading cancelled after it was done was already taken off the count.
-        if self.library.shelves.contains_key(&name) {
+        if self.library.shelves.get(&name).is_some_and(ShelfState::reading) {
             self.library.running = self.library.running.saturating_sub(1);
         }
         let seen = self.library.shelves.get(&name).map_or(self.library.frame, ShelfState::seen);
@@ -126,6 +132,7 @@ impl FileList {
                     // Read with a sort order changed meanwhile: shown, and read again in the new one.
                     stale: sort != self.sort,
                     seen,
+                    again: None,
                 })
             }
             Err(error) => ShelfState::Failed { error, seen },
@@ -152,6 +159,6 @@ impl FileList {
         let mut seen: Vec<u64> = lib.shelves.values().map(ShelfState::seen).collect();
         seen.sort_unstable();
         let cut = seen[seen.len() - ts::KEPT];
-        lib.shelves.retain(|_, s| s.seen() >= cut || matches!(s, ShelfState::Reading { .. }));
+        lib.shelves.retain(|_, s| s.seen() >= cut || s.reading());
     }
 }
