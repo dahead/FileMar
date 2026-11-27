@@ -20,10 +20,11 @@ pub(in crate::list) enum SpaceMsg {
 }
 
 /// What the tree is for: read from disk (for which refresh), or taken from the list of a load.
+/// `List` holds the load and index epoch (`FileList::index_stamp`): a refresh that brings other items changes it.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Source {
     Disk { refreshes: u64 },
-    List { generation: u64 },
+    List { generation: (u64, u64) },
 }
 
 #[derive(Default)]
@@ -39,7 +40,7 @@ pub(super) struct ScanState {
 
 impl ScanState {
     /// Whether the tree (being) made fits the list's state.
-    pub fn fits(&self, local: bool, generation: u64, refreshes: u64) -> bool {
+    pub fn fits(&self, local: bool, generation: (u64, u64), refreshes: u64) -> bool {
         self.source == Some(if local { Source::Disk { refreshes } } else { Source::List { generation } })
     }
 
@@ -56,7 +57,7 @@ impl ScanState {
 impl FileList {
     /// Starts reading the tree below the root.
     pub(super) fn space_scan(&mut self, local: bool) {
-        let loading = self.is_loading();
+        let (loading, stamp) = (self.is_loading(), self.index_stamp());
         let sc = &mut self.space.scan;
         for old in [sc.job.take(), sc.patch.take()].into_iter().flatten() {
             old.cancel();
@@ -69,7 +70,7 @@ impl FileList {
                 sc.source = None;
                 return;
             }
-            sc.source = Some(Source::List { generation: self.load_generation });
+            sc.source = Some(Source::List { generation: stamp });
             let mut order = self.view.clone();
             order.sort_by_key(|&i| std::cmp::Reverse(self.listing.item(i as usize).size));
             let items = order.iter().map(|&i| {

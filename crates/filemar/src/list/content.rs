@@ -32,6 +32,12 @@ impl FileList {
         (self.listing.clone(), self.listing_stamp())
     }
 
+    /// What an item index means: (folder load, index epoch). A refresh keeps the load but changes the epoch when
+    /// it brings other items, so work that keeps item indices (a flat treemap) must compare both.
+    pub(super) fn index_stamp(&self) -> (u64, u64) {
+        (self.load_generation, self.index_epoch)
+    }
+
     pub fn listing_stamp(&self) -> ListingStamp {
         ListingStamp { load: self.load_generation, epoch: self.index_epoch, content: self.content_version }
     }

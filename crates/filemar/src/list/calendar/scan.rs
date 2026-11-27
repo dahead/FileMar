@@ -26,10 +26,11 @@ pub(in crate::list) enum CalendarMsg {
 }
 
 /// What the table is for: read from disk (for which refresh), or taken from the list of a load.
+/// `List` holds the load and index epoch (`FileList::index_stamp`): a refresh that brings other items changes it.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Source {
     Disk { refreshes: u64 },
-    List { generation: u64 },
+    List { generation: (u64, u64) },
 }
 
 #[derive(Default)]
@@ -47,7 +48,7 @@ pub(super) struct ScanState {
 
 impl ScanState {
     /// Whether the table (being) made fits the list's state.
-    pub fn fits(&self, local: bool, generation: u64, refreshes: u64) -> bool {
+    pub fn fits(&self, local: bool, generation: (u64, u64), refreshes: u64) -> bool {
         self.source == Some(if local { Source::Disk { refreshes } } else { Source::List { generation } })
     }
 
@@ -80,7 +81,7 @@ impl ScanState {
 impl FileList {
     /// Starts reading the files below the root.
     pub(super) fn calendar_scan(&mut self, local: bool) {
-        let loading = self.is_loading();
+        let (loading, stamp) = (self.is_loading(), self.index_stamp());
         let sc = &mut self.calendar.scan;
         for old in [sc.job.take(), sc.patch.take()].into_iter().flatten() {
             old.cancel();
@@ -94,7 +95,7 @@ impl FileList {
                 sc.source = None;
                 return;
             }
-            sc.source = Some(Source::List { generation: self.load_generation });
+            sc.source = Some(Source::List { generation: stamp });
             let listing = &self.listing;
             let files = self.view.iter().map(|&i| i as usize).filter(|&i| !listing.item(i).is_dir());
             let items = files.map(|i| {

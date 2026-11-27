@@ -176,7 +176,7 @@ impl FileList {
             cal.files.clear();
             cal.files_version += 1;
             self.calendar_scan(local);
-        } else if !self.calendar.scan.fits(local, self.load_generation, self.calendar.refreshes) {
+        } else if !self.calendar.scan.fits(local, self.index_stamp(), self.calendar.refreshes) {
             self.calendar.stale = false;
             self.calendar_scan(local);
         } else if self.calendar.stale && !self.calendar.scan.running() && local && !self.is_loading() {

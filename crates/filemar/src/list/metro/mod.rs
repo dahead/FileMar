@@ -299,7 +299,7 @@ impl FileList {
             (Some(a), Some(tree)) => Self::metro_node_of(tree, a, &self.folder).is_some(),
             (None, _) => false,
         };
-        let fits = self.metro.scan.fits(local, hidden, self.load_generation, self.metro.refreshes);
+        let fits = self.metro.scan.fits(local, hidden, self.index_stamp(), self.metro.refreshes);
         if !keep {
             let mt = &mut self.metro;
             mt.anchor = Some(self.folder.clone());

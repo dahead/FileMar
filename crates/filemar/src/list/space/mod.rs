@@ -276,7 +276,7 @@ impl FileList {
             (sp.cursor, sp.hovered, sp.focus, sp.glide.active, sp.stale) = (None, None, 0, false, false);
             (sp.listed, sp.list_scroll) = (0, 0.0);
             self.space_scan(local);
-        } else if !self.space.scan.fits(local, self.load_generation, self.space.refreshes) {
+        } else if !self.space.scan.fits(local, self.index_stamp(), self.space.refreshes) {
             self.space.stale = false;
             self.space_scan(local);
         } else if self.space.stale && !self.space.scan.running() && local && !self.is_loading() {
