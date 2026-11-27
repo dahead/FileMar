@@ -141,6 +141,22 @@ Suggestion: parse once at the boundary into `enum Location { Local(PathBuf), Arc
 Remote(RemotePath), Virtual(VirtualFolder) }`; local-only functions take a `LocalPath`. Strings stay only in the
 session file and the address bar.
 
+Status: in progress (2026-11-27). Steps 1–5 are done (`b45997b5` … `e67084f6`): core `place::Place` and `PlaceKind`
+(named so because the platform's `Location` already means the navigation pane's drives), kept privately by
+`ListCore` and `Tab`, the loader as one `match`, every area asking the place instead of checking prefixes, and
+`virtual_folder.rs` folded into `place/text.rs`. Bugs of this class fixed on the way: B1–B7 and B9. Still open:
+step 6 (`LocalPath` for the functions that hand a path to the OS) and step 7 (before/after counts here).
+
+Known gap, accepted: a shown folder `x/backup.zip` that is replaced on disk by a file of that name keeps the folder
+kind until the next refresh (F5). Before A3 every check read the learned archive folders live and followed at once;
+now the kind is parsed when the folder is shown, refreshed or prefetched.
+
+Product decisions, not built:
+- B8 – The preview of a file inside an archive shows "cannot read file", while Open and Copy extract the item
+  first. Extract it for the preview too, or keep the preview off for archive items?
+- Tag views list real files but cannot rename or delete them, while saved-search results can be renamed and
+  deleted and compare results deleted. Allow rename and delete in tag views too, or keep them read-only?
+
 ### A4 – Cancellation is modeled in six to seven ways
 
 Finding:

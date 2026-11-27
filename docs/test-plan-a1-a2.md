@@ -1,8 +1,9 @@
-# Manual test plan: A1, A2, A5, A6, A8 and the stale-index fixes
+# Manual test plan: A1, A2, A3, A5, A6, A8 and the stale-index fixes
 
 Covers every commit from `434f33c8` (A1 step 1a) to `c7f76f2a` (self-test leftovers): A1, A2 and the stale-index
 fixes in sections 1–12, A8, N1/A6, A5 and the cleanups after them in section 13. Known-good base for `git bisect`:
-tag `pre-a1` (`5058b4e2`, the code of `224e1f03` plus the review document).
+tag `pre-a1` (`5058b4e2`, the code of `224e1f03` plus the review document). Section 14 covers A3 steps 1–5 and
+its fixes, `b45997b5` … `54cba3c1`; their base for `git bisect` is `454f4875`.
 
 How to use it:
 - Run a **debug build** first (`cargo build`): the debug-only checks (compare view's file = item, platformer
@@ -222,7 +223,101 @@ Self-test leftovers removed (`c7f76f2a`):
 - [ ] Status bar: text at the left; operation progress, update status and the resize grip at the right end; split
   view – **as before**.
 
-## 14. Windows VM
+## 14. Places (A3 steps 1–5) and the fixes found with them
+
+Extra setup: a zip with a subfolder and a nested zip inside (`outer.zip/inner.zip/x`), a tar, a real folder named
+`backup.zip` with a few files, one server (SFTP) with a folder you may write to, a saved search, a tag with tagged
+files in two folders, and a compare result of two folders.
+
+Transfer ends renamed (`b45997b5`):
+- [ ] Copy, move and delete between a local folder and the SFTP folder, both ways – **as before**.
+
+Copy targets that cannot take items (B1, `967dd59c`), the other half showing This PC, the trash, the tag, the saved
+search, the compare view, and a folder inside the zip in turn:
+- [ ] Copy/Move to the other half – **disabled**.
+- [ ] Drag files onto that tab – **no drop target shown, nothing copied**.
+- [ ] Copy To – **the field skips those tabs and stays empty if none fits**; type `::Tag:Red` – **nothing is
+  copied, no folder `::Tag:Red` appears anywhere** (Linux: also not in the folder filemar was started from).
+- [ ] The other half on the SFTP folder – **Copy/Move to it and drops onto its tab still work**.
+
+Place kept by the list and the tab, the loader as one match (steps 2–4, `9523f0da` … `f1bf4fb0`):
+- [ ] Open the zip, its subfolder, the nested zip and the tar – **contents listed, Up leaves each level**.
+- [ ] Open the real folder `backup.zip` – **listed as a folder; a file created there from outside appears
+  (watched); dropping files onto its tab copies them**.
+- [ ] Trash, tag view, compare view, saved search, This PC with drive labels, the SFTP folder – **each shown as
+  before**.
+- [ ] Quit with tabs in all of them and start again – **every tab comes back with its folder (prefetch at
+  start)**.
+
+The list (`bfe8c909`):
+- [ ] New folder and paste are disabled in This PC, the trash, tag, compare, search and zip tabs, enabled in a
+  local and the SFTP folder.
+- [ ] Rename and delete in saved-search results, delete in a compare view, neither in a tag view – **as before**.
+- [ ] Up from a drive root (Windows: `C:\`) – **This PC**; Up in the 3D views and their folder labels – **as
+  before**.
+
+The app window (`44fc3718`):
+- [ ] Tab titles and glyphs of This PC, trash, jobs, tag, search and compare tabs, also with "Show the full path in
+  tab titles" – **as before**.
+- [ ] Quit with a compare tab open and start again – **comes back like before**.
+- [ ] Properties of a drive in This PC – **drive properties**.
+- [ ] Save a new search from a folder – **that folder is the default**; Add to shelf – **enabled only where items
+  are files on this computer**.
+
+The navigation pane (`9415afc5`):
+- [ ] Click an unmounted volume – **it mounts and opens**; click a remembered server – **it connects and opens**.
+- [ ] Right-click both – **their menus as before**.
+- [ ] Drop files onto a tag row – **tagged**; expanders, tooltips and Enter on a row – **as before**.
+
+The address bar (`e98616e9`):
+- [ ] Breadcrumbs of a local folder, the SFTP folder, This PC and each virtual view, and dropping files onto a
+  local crumb – **as before; virtual crumbs take no drop**.
+- [ ] Edit text (click into the bar) for This PC, the trash, jobs and a compare view – **as before**.
+- [ ] Type `This PC` – **opens This PC**; the folder picker on an SFTP crumb – **lists the server folders**.
+- [ ] Up button – **enabled exactly where it was**.
+
+Operations, preview, terminal (`4897dace`, `461b96d3`, `3eb96e7b`):
+- [ ] Copy to the SFTP folder, delete in the trash – **the lists refresh**; delete on the server – **asks for
+  permanent delete**.
+- [ ] Preview a file on the SFTP server – **shown** (a local copy, as before).
+- [ ] New terminal inside the zip – **opens in the folder that holds the zip**; in the trash, a tag view or on the
+  server – **opens in the home folder**.
+
+Thumbnails and item icons at the items' real paths (B2, `25a528e5`, then `4b2191df` building the path only when
+an image is asked for):
+- [ ] Thumbnails on: tag view, compare view and trash with pictures – **thumbnails shown**; inside the zip – **type
+  icons only**.
+- [ ] Search with hits in subfolders, thumbnails on – **thumbnails shown**; scroll up and down – **they stay,
+  not asked for again**.
+- [ ] Windows VM: programs and shortcuts in a tag view and in search hits – **their own icons**.
+- [ ] Drives in This PC and the user folders in the home folder – **their own icons, as before**; navigation pane
+  icons – **as before**.
+- [ ] Library view (ebook covers) and platformer (thumbnails on the walls) – **as before**.
+
+The other fixes:
+- [ ] B3 (`d2cd167a`): in a shell tab, go to a folder inside the zip – **opens in a new tab, the shell gets no
+  `cd`**.
+- [ ] B4 (`5f368a2b`): new rsync pair from the SFTP folder and from inside the zip – **local side empty**; from a
+  local folder – **filled in**.
+- [ ] B6 (`cc39c1fa`): type `::Jobs` in a folder tab – **jobs view; Back returns to the folder**. Type
+  `::Mount:/dev/sdb1` – **"Cannot find"**. Middle-click an unmounted volume or remembered server in the pane –
+  **mounts or connects, as a click does**.
+- [ ] B5 (`1e92a8f2`), Linux: type `//usr` – **the folder /usr: Up works, a change from outside shows up; with
+  write rights (`//tmp`) New folder works**.
+- [ ] B7 (`9210a6ef`): in `session.toml` set a tab's path to `sftp://`, start – **the list says "The address needs
+  a server name."; New folder disabled; no panic**.
+- [ ] B9 (`80008cbf`): a navigation pane row inside the zip (a favorite or recent folder there) – **no expander**;
+  rows of local folders – **expanders as before**.
+
+Tags and saved searches without a name (`54cba3c1`), debug build:
+- [ ] Quit filemar; in `settings.toml` add a tag `[[tags]]` with `name = ""` and `color = "#E74856"`, and set one
+  saved search's `name = ""`. Start with `FILEMAR_TRACE=/tmp/filemar-trace.txt` – **no panic; neither shows in
+  the navigation pane; the trace has "settings: entries without a name left out of tags" and the same for
+  saved_searches; after the next settings change they are gone from the file**.
+- [ ] Settings window, import a backup with such entries – **the question before replacing the settings names
+  tags and saved_searches as not readable; after import neither shows**.
+
+## 15. Windows VM
 
 - [ ] On the VM (PowerShell, `C:\Users\dh\source\repos\FileMar`): `git pull`, `cargo clippy --workspace
   --all-targets`, `cargo build`, `cargo build --release` – **no errors, no warnings**.
@@ -232,8 +327,11 @@ Self-test leftovers removed (`c7f76f2a`):
 - [ ] Right-click menu (native context menu), drag files out to Explorer, drop virtual files (e.g. a mail
   attachment from Outlook) – **as before** (`e0011fa0` removed `windows/input.rs` and `windows/memory.rs`,
   `f8f3a672` changed their error texts).
+- [ ] Places (A3): start `filemar ::{20D04FE0-3AEA-1069-A2D8-08002B30309D}` – **This PC**; `filemar /select,C:\`
+  – **This PC with drive C: selected**; type `\\<server>` and `//<server>` – **the share list of that server**;
+  open a share and press Up – **back to the share list** (`e67084f6`, `1e92a8f2`).
 
-## 15. Start time with special views restored (Linux, real hardware only)
+## 16. Start time with special views restored (Linux, real hardware only)
 
 - [ ] Save a session with one tab each in landscape, timeline, metro, first-person, platformer, treemap,
   calendar and library; quit.
