@@ -3,7 +3,8 @@
 Covers every commit from `434f33c8` (A1 step 1a) to `c7f76f2a` (self-test leftovers): A1, A2 and the stale-index
 fixes in sections 1–12, A8, N1/A6, A5 and the cleanups after them in section 13. Known-good base for `git bisect`:
 tag `pre-a1` (`5058b4e2`, the code of `224e1f03` plus the review document). Section 14 covers A3 steps 1–5 and
-its fixes, `b45997b5` … `54cba3c1`; their base for `git bisect` is `454f4875`.
+its fixes, `b45997b5` … `54cba3c1`; their base for `git bisect` is `454f4875`. Section 17 covers A3 step 6 and
+the fixes after it, `c8d8ea9f` … `c80886be`.
 
 Result 2026-11-27: sections 14, 15 (Windows VM) and 16 (start time) passed; the tested state is tag
 `tested-a3-1-5` (`f9a57dac`).
@@ -343,3 +344,43 @@ Tags and saved searches without a name (`54cba3c1`), debug build:
 - [ ] Switch through the restored tabs – **each special view comes up; scans start only when shown; cached tab
   switch < 1 ms**.
 - [ ] Quit with all those tabs open – **exits at once, no worker keeps it alive**.
+
+## 17. LocalPath and the fixes after it (A3 step 6, Windows VM)
+
+Covers `c8d8ea9f` (A3 step 6), `8a212535` (B10), `1d1e3fc7` (error texts, link drop) and `c80886be` (restored
+shell folder); their base for `git bisect` is tag `tested-a3-1-5` (`f9a57dac`). Setup as in section 14 (zip,
+SFTP folder, tag, saved search), on the VM in German. Every check also on Linux where it is not marked Windows.
+
+The functions that hand a path to the system (`c8d8ea9f`), in a local folder:
+- [ ] Open a file (Enter), Open with (a program from the list), Run as administrator on an `.exe` (Windows) –
+  **opens / asks for elevation, as before**.
+- [ ] Open in terminal, Open in the system file manager, Create shortcut (Windows: `.lnk`, Linux: a link) –
+  **as before**.
+- [ ] A custom command and a folder program ("Open with" on a folder) – **start in the shown folder**.
+- [ ] Properties of a file (Windows: details tab with version info; Linux: permissions change) and of a drive –
+  **as before**; status bar free space – **shown**.
+- [ ] Item icons of programs and shortcuts, thumbnails of pictures, search hits and tag view – **as before**.
+- [ ] Quick look on a PDF (Windows: system preview handler) – **shown**.
+- [ ] Shell: new shell in a local folder – **starts there**; Shell as another user (Windows) – **asks, starts**.
+- [ ] Open a file from the SFTP folder (Enter) and edit it – **opens the local copy; saving uploads it**.
+
+B10 (`8a212535`), Windows:
+- [ ] Quick look (Space) on a PDF or Office file in the SFTP folder – **the system preview shows the local copy**
+  (before: an empty area or a spinner); the same file in a local folder – **as before**; the preview pane with
+  "system previews" on – **the same**.
+
+English error texts and links (`1d1e3fc7`):
+- [ ] Preview of a text file inside the zip – **"Keine Vorschau für Dateien in einem Archiv"** (before: "Die Datei
+  kann nicht gelesen werden: entity not found").
+- [ ] In a server folder, inside the zip, in the trash and in a tag view: Run as administrator, Create shortcut,
+  Open in terminal, Open in the system file manager, folder color – **disabled** (menu, command bar, palette).
+- [ ] A custom command with working folder `::Trash` (Settings, custom commands), run on a local file – **"„…“
+  kann nicht ausgeführt werden: Nicht auf diesem Computer"**, no English text.
+- [ ] Alt-drag (or Ctrl+Shift-drag) files from a local folder into another local folder – **links created**;
+  from a tag view or search hits into a local folder – **links created**; from the zip or the SFTP folder, or
+  onto the SFTP folder – **copy or move instead, no link and no error**.
+
+Restored shell folder (`c80886be`):
+- [ ] Quit with a shell open in a local folder, start – **the shell starts in that folder**.
+- [ ] Quit filemar; in `session.toml` set a terminal's `directory` to `::Trash`, then to `sftp://host/x`, then to
+  `""`, start each time – **the shell starts in the home folder, no error**.
