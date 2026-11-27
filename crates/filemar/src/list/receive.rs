@@ -183,6 +183,9 @@ impl FileList {
                     if let Some(paths) = self.loader.as_mut().and_then(Loader::take_paths) {
                         self.tagged = paths;
                     }
+                    if let Some((result, shown)) = self.loader.as_mut().and_then(Loader::take_compared) {
+                        self.set_compared(result, shown);
+                    }
                     // The worker sorted without the calculated folder sizes.
                     let sizes = self.carry_folder_sizes(&old);
                     self.follow_items(&old);
@@ -203,7 +206,11 @@ impl FileList {
                     Some(loader) => loader.hold_paths(paths),
                     None => self.tagged = paths,
                 },
-                Msg::Compared(result, shown) => self.set_compared(result, shown),
+                // Its indices are the re-read's items: they wait for its listing like the paths.
+                Msg::Compared(result, shown) => match self.loader.as_mut().filter(|_| self.reloading) {
+                    Some(loader) => loader.hold_compared(result, shown),
+                    None => self.set_compared(result, shown),
+                },
                 Msg::NeedsLogin => cx.emit(ListEvent::NeedsLogin(self.folder.clone())),
                 Msg::Done(result) => {
                     done = Some(result);

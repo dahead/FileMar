@@ -50,6 +50,8 @@ pub struct Loader {
     cancel: Arc<AtomicBool>,
     /// A re-read's [`Msg::Tagged`] paths, held until its listing replaces the items on screen.
     held_paths: Option<Vec<PathBuf>>,
+    /// A re-read's [`Msg::Compared`] result, held like [`Self::held_paths`]: its indices are the new listing's.
+    held_compared: Option<(crate::compared::SharedResult, Arc<crate::compared::Shown>)>,
 }
 
 impl Loader {
@@ -143,9 +145,9 @@ impl Loader {
         if let Err(e) = spawned {
             let (tx, rx2) = channel();
             let _ = tx.send(Msg::Done(Err(filemar_core::tf!("list.cannot_start_reading_folder", e))));
-            return Loader { rx: rx2, cancel, held_paths: None };
+            return Loader { rx: rx2, cancel, held_paths: None, held_compared: None };
         }
-        Loader { rx, cancel, held_paths: None }
+        Loader { rx, cancel, held_paths: None, held_compared: None }
     }
 
     /// The next message, `None` if nothing is waiting.
@@ -156,6 +158,15 @@ impl Loader {
 
     pub fn take_paths(&mut self) -> Option<Vec<PathBuf>> {
         self.held_paths.take()
+    }
+
+    /// Holds a re-read's compare result until its listing arrives ([`Self::take_compared`]).
+    pub fn hold_compared(&mut self, result: crate::compared::SharedResult, shown: Arc<crate::compared::Shown>) {
+        self.held_compared = Some((result, shown));
+    }
+
+    pub fn take_compared(&mut self) -> Option<(crate::compared::SharedResult, Arc<crate::compared::Shown>)> {
+        self.held_compared.take()
     }
 
     pub fn poll(&self) -> Option<Msg> {
