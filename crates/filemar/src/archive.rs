@@ -109,8 +109,8 @@ pub fn materialize(paths: &[PathBuf]) -> io::Result<Vec<LocalPath>> {
     materialize_with(paths, &Control::new(), &mut |_| {})
 }
 
-/// [`materialize`], stopped by `control`; `made` hears of the temporary folder as soon as it exists (whoever
-/// started it removes it when the copies are not needed after all).
+/// [`materialize`], stopped by `control` (then failing with `Cancelled`); `made` hears of the temporary folder as
+/// soon as it exists (whoever started it removes it when the copies are not needed after all).
 pub fn materialize_with(
     paths: &[PathBuf],
     control: &Control,
@@ -138,6 +138,10 @@ pub fn materialize_with(
     for (archive, items) in by_archive {
         let files = filemar_platform::current().files();
         let result = archive::extract(&archive, &items, &temp, false, control, files.as_ref())?;
+        // Stopped, the copies are partial: no result rather than one that looks whole.
+        if result.cancelled {
+            return Err(filemar_core::control::Cancelled.into());
+        }
         if let Some((name, e)) = result.errors.first() {
             return Err(io::Error::other(format!("{name}: {e}")));
         }

@@ -230,6 +230,8 @@ fn read_zip(
             }
             let _ = tx.send(Msg::Done(Ok(())));
         }
+        // Left while the index was read: the list that wanted it is gone.
+        Err(e) if filemar_core::control::Cancelled::is(&e) => {}
         Err(e) => {
             let _ = tx.send(Msg::Done(Err(filemar_core::tf!("list.archive_cannot_read", e))));
         }
