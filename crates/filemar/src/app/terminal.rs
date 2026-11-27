@@ -198,18 +198,14 @@ impl Root {
         cx.notify();
     }
 
-    /// Folder for a new shell: the tab's folder (outside a ZIP file; home for virtual folders and servers).
+    /// Folder for a new shell: the tab's folder (for a folder inside an archive the one the archive lies in; home
+    /// for virtual folders and servers).
     pub(super) fn shell_folder(&self) -> std::path::PathBuf {
-        let mut dir = self.tabs.active_tab().path().to_path_buf();
-        if filemar_core::virtual_folder::is_virtual(&dir) || filemar_core::remote::is_remote(&dir) {
-            return std::env::home_dir().unwrap_or(dir);
+        let place = self.tabs.active_tab().place();
+        match place.shell_folder() {
+            Some(dir) => dir.to_path_buf(),
+            None => std::env::home_dir().unwrap_or_else(|| place.path().to_path_buf()),
         }
-        while crate::archive::in_archive(&dir) {
-            if !dir.pop() {
-                break;
-            }
-        }
-        dir
     }
 
     /// The shell of a shell tab changes folder (navigation bar, sidebar); false for folder tabs.

@@ -17,7 +17,8 @@ impl Root {
     /// Shows `path` in the active tab (recorded in its history).
     pub fn go(&mut self, path: PathBuf, cx: &mut Context<Self>) {
         // A shell cannot change into a virtual or server folder: it opens in a new tab, the shell stays as it is.
-        let unreachable = filemar_core::virtual_folder::is_virtual(&path) || filemar_core::remote::is_remote(&path);
+        let kind = crate::archive::kind_of(&path);
+        let unreachable = kind.is_virtual() || kind.is_remote();
         if unreachable && self.tabs.active_tab().terms.shell_tab {
             let group = self.tabs.active_tab().group.clone();
             self.tabs.open(path, None, group, true);

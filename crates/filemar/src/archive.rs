@@ -38,23 +38,6 @@ pub fn looks_archived(path: &Path) -> bool {
     !filemar_core::remote::is_remote(path) && path.components().any(archive_named)
 }
 
-/// The path is (or leads into) an archive: a component has an archive ending and is not a folder the folder
-/// readers found to be real ([`learn`], [`note_folder`]). No I/O.
-pub fn in_archive(path: &Path) -> bool {
-    if !looks_archived(path) {
-        return false;
-    }
-    let real = real_folders();
-    let mut prefix = PathBuf::with_capacity(path.as_os_str().len());
-    for c in path.components() {
-        prefix.push(c);
-        if archive_named(c) && !real.contains(&prefix) {
-            return true;
-        }
-    }
-    false
-}
-
 /// The folders named like archives that the folder readers found to be real ([`learn`], [`note_folder`]), for
 /// telling archives from folders when a path's kind is parsed.
 pub struct LearnedFolders;
