@@ -3,7 +3,7 @@
 
 use crate::sftp_auth::{self, Client, Target};
 use crate::{Env, other, runtime};
-use filemar_core::control::Control;
+use filemar_core::control::{Cancelled, Control};
 use filemar_core::listing::{ATTR_DIRECTORY, ATTR_HIDDEN, ATTR_LINK, ItemMeta};
 use filemar_core::remote::{RemoteFs, RemoteMeta, RemoteWriter, Server, secs};
 use russh::client::Handle;
@@ -98,7 +98,7 @@ impl RemoteFs for SftpFs {
         let entries = runtime::block_on(self.session.read_dir(dir)).map_err(sftp_error)?;
         for entry in entries {
             if control.is_cancelled() {
-                break;
+                return Err(Cancelled.into());
             }
             let name = entry.file_name();
             if !filemar_core::remote::is_plain_name(&name) {

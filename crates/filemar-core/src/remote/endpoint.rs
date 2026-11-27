@@ -88,14 +88,15 @@ impl Endpoint {
         }
     }
 
-    /// The folder's items (name, what it is; links to folders keep [`ATTR_LINK`]).
+    /// The folder's items (name, what it is; links to folders keep [`ATTR_LINK`]); a cancel ends it with
+    /// [`Cancelled`](crate::control::Cancelled).
     pub fn list(&self, control: &crate::control::Control) -> io::Result<Vec<(String, ItemMeta)>> {
         let mut out = Vec::new();
         match self {
             Endpoint::Local(p) => {
                 for entry in fs::read_dir(p)? {
                     if control.is_cancelled() {
-                        break;
+                        return Err(crate::control::Cancelled.into());
                     }
                     let entry = entry?;
                     let name = entry.file_name().to_string_lossy().into_owned();

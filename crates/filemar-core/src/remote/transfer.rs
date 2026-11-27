@@ -7,7 +7,7 @@
 
 use super::endpoint::{Endpoint, endpoint_of, is_walkable_dir};
 use super::{RemoteFs, RemoteHub, Server};
-use crate::control::Control;
+use crate::control::{Cancelled, Control};
 use crate::file_ops::{Conflict, ConflictHandler, OpKind, OpOutcome, OpRequest, Phase, Progress, Resolution};
 use crate::i18n::t;
 use crate::listing::{ATTR_DIRECTORY, ItemMeta};
@@ -105,33 +105,42 @@ impl Work<'_> {
             Err(e) => return self.fail(&source.path(), e.to_string()),
         };
         let mut nodes = Vec::new();
-        self.visit(source, String::new(), meta, &mut nodes);
-        if self.stop() {
-            return None;
-        }
+        self.visit(source, String::new(), meta, &mut nodes).ok()?;
         let bytes = nodes.iter().filter(|n| !n.is_dir()).map(|n| n.meta.size).sum();
         self.progress.add_totals(bytes, nodes.len() as u64);
         Some(nodes)
     }
 
-    fn visit(&mut self, source: &Endpoint, rel: String, meta: ItemMeta, nodes: &mut Vec<Node>) {
+    /// Adds `rel` and everything below it to `nodes`; `Err` once cancelled (`nodes` is partial then).
+    fn visit(
+        &mut self,
+        source: &Endpoint,
+        rel: String,
+        meta: ItemMeta,
+        nodes: &mut Vec<Node>,
+    ) -> Result<(), Cancelled> {
         let node = Node { rel, meta };
         let is_dir = node.is_dir();
         let rel = node.rel.clone();
         nodes.push(node);
-        if !is_dir || self.stop() {
-            return;
+        if !is_dir {
+            return Ok(());
+        }
+        if self.stop() {
+            return Err(Cancelled);
         }
         let dir = at(source, &rel);
         match dir.list(self.control) {
             Ok(items) => {
                 for (name, meta) in items {
                     let child = if rel.is_empty() { name } else { format!("{rel}/{name}") };
-                    self.visit(source, child, meta, nodes);
+                    self.visit(source, child, meta, nodes)?;
                 }
             }
+            Err(e) if Cancelled::is(&e) => return Err(Cancelled),
             Err(e) => self.outcome.error(&dir.path(), e.to_string()),
         }
+        Ok(())
     }
 
     fn fail<T>(&mut self, path: &Path, message: impl Into<String>) -> Option<T> {

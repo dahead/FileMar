@@ -58,7 +58,8 @@ pub trait RemoteFs: Send + Sync {
     /// The folder the login starts in (SFTP: the home folder; FTP: the working folder after login).
     fn home(&self) -> io::Result<String>;
 
-    /// Lists the folder `dir` (without `.` and `..`); `control` is asked between entries.
+    /// Lists the folder `dir` (without `.` and `..`); `control` is asked between entries, and a cancel ends the
+    /// listing with [`Cancelled`](crate::control::Cancelled) (what `visit` got is partial).
     fn list(
         &self,
         dir: &str,

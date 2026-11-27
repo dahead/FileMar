@@ -5,7 +5,7 @@
 
 use crate::ftp_list;
 use crate::{Problem, other};
-use filemar_core::control::Control;
+use filemar_core::control::{Cancelled, Control};
 use filemar_core::listing::ItemMeta;
 use filemar_core::remote::{Protocol, RemoteFs, RemoteMeta, RemoteWriter, Server};
 use std::io::{self, Read, Write};
@@ -182,7 +182,7 @@ impl RemoteFs for FtpFs {
         };
         for line in &lines {
             if control.is_cancelled() {
-                break;
+                return Err(Cancelled.into());
             }
             if let Some((name, meta)) = ftp_list::parse(line, self.mlsd)
                 && filemar_core::remote::is_plain_name(&name)
