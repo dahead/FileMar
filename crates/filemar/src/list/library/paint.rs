@@ -59,9 +59,7 @@ impl FileList {
         let this = cx.entity().downgrade();
         Icons::ensure(cx);
         cx.update_global::<Icons, _>(|icons, cx| {
-            if self.icon_generation.1 != self.load_generation {
-                self.icon_generation = (icons.new_folder(self.icon_generation.0), self.load_generation);
-            }
+            self.icon_generation(icons);
             let mut pt = Painter::new(window, cx);
             pt.clipped(whole, |pt| {
                 self.paint_library_case(pt, &colors);
@@ -149,7 +147,7 @@ impl FileList {
                 }
                 Spot::Book(..) => {
                     let Some(piece) = self.library_piece(hit) else { continue };
-                    paint_volume(pt, colors, r, &piece, icons.as_deref_mut(), scale, self.icon_generation.0);
+                    paint_volume(pt, colors, r, &piece, icons.as_deref_mut(), scale, self.icon_generation.id);
                 }
             }
             let selected = match (hit.spot, self.library_item(hit.spot)) {

@@ -99,7 +99,7 @@ pub(super) fn icon(
     let px = (size * c.scale).round() as u32;
     let name = list.listing.os_name(i);
     let ext = list.listing.ext(i);
-    let generation = list.icon_generation.0;
+    let generation = list.icon_generation.id;
     let mut found: Option<Icon> = None;
     // Search results lie in subfolders (a path per visible item, only while results are shown).
     let folder = match list.search {

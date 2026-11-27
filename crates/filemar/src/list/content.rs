@@ -41,17 +41,49 @@ impl FileList {
     /// What a view built once from the items (treemap, calendar or metro map of server folders and search hits)
     /// stands for: [`Self::index_stamp`] and, while a search runs, how often its hits doubled, so such a view grows
     /// with the hits but is built only O(log n) times; `u32::MAX` once the search is done.
-    pub(super) fn built_stamp(&self) -> (u64, u64, u32) {
+    pub(super) fn built_stamp(&self) -> BuiltStamp {
         let hits = match self.is_search_running() {
             true => usize::BITS - self.listing.len().leading_zeros(),
             false => u32::MAX,
         };
-        (self.load_generation, self.index_epoch, hits)
+        BuiltStamp { load: self.load_generation, epoch: self.index_epoch, hits }
+    }
+
+    /// The icon cache's generation for the requests of the shown items: a new one once other items are shown.
+    pub(super) fn icon_generation(&mut self, icons: &mut crate::icons::Icons) -> u64 {
+        if self.icon_generation.load != self.load_generation {
+            let id = icons.new_folder(self.icon_generation.id);
+            self.icon_generation = IconGeneration { id, load: self.load_generation };
+        }
+        self.icon_generation.id
     }
 
     pub fn listing_stamp(&self) -> ListingStamp {
         ListingStamp { load: self.load_generation, epoch: self.index_epoch, content: self.content_version }
     }
+}
+
+/// What a view built once from the items stands for ([`FileList::built_stamp`]): equal stamps mean the same items
+/// with the same indices and, during a search, about as many hits.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct BuiltStamp {
+    pub load: u64,
+    pub epoch: u64,
+    /// How often a running search's hits doubled; `u32::MAX` without a running search.
+    pub hits: u32,
+}
+
+/// The icon cache's generation of requests for the shown items (`Icons::new_folder`; 0: none yet) and the load
+/// generation it was made for.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct IconGeneration {
+    pub id: u64,
+    pub load: u64,
+}
+
+impl IconGeneration {
+    /// None made yet: the first paint makes one.
+    pub const NONE: Self = Self { id: 0, load: u64::MAX };
 }
 
 /// What a listing handed to a worker was: results indexed like it are still valid while `load` and `epoch` are the

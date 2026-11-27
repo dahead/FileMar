@@ -28,10 +28,17 @@ fn node_tags(tree: &Tree, root: &Path) -> NodeTags {
     found
 }
 
-/// A running or finished scan, for (load generation, FSN view).
+/// What a scan is for: a load generation, for the FSN view or the landscape.
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct ScanFor {
+    load: u64,
+    fsn: bool,
+}
+
+/// A running or finished scan.
 #[derive(Default)]
 pub(in crate::list) struct ScanState {
-    job: ScanJob<(u64, bool)>,
+    job: ScanJob<ScanFor>,
     /// The next scan is only for the subfolders (after an operation): the parent folder stays as read.
     keep_behind: bool,
 }
@@ -40,11 +47,11 @@ impl FileList {
     /// Starts the scan of the shown folder's subfolders when it is due.
     pub(super) fn scape_scan(&mut self) {
         let (generation, fsn) = (self.load_generation, self.is_fsn());
-        if self.is_loading() || self.scape.scan.job.fits((generation, fsn)) {
+        if self.is_loading() || self.scape.scan.job.fits(ScanFor { load: generation, fsn }) {
             return;
         }
         self.scape.scan.job.restart();
-        self.scape.scan.job.set_source(Some((generation, fsn)));
+        self.scape.scan.job.set_source(Some(ScanFor { load: generation, fsn }));
         if self.search.is_some() || !self.has_local_items() {
             return;
         }

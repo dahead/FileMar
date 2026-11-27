@@ -5,6 +5,7 @@
 //! from the list once it is read.
 
 use super::super::FileList;
+use super::super::content::BuiltStamp;
 use super::super::receive::Async;
 use super::super::scan_job::ScanJob;
 use super::super::scape::NodeTags;
@@ -20,7 +21,7 @@ use std::sync::Arc;
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(in crate::list) enum Source {
     Disk { hidden: bool, refreshes: u64 },
-    List { generation: (u64, u64, u32) },
+    List { generation: BuiltStamp },
 }
 
 /// The tags of `tree`'s folders below `anchor` as the tag index knows them (blocking: on the worker).
@@ -37,7 +38,7 @@ pub(in crate::list) type ScanState = ScanJob<Source>;
 
 impl ScanState {
     /// Whether the tree (being) made fits the list's state.
-    pub(super) fn fits_list(&self, local: bool, hidden: bool, generation: (u64, u64, u32), refreshes: u64) -> bool {
+    pub(super) fn fits_list(&self, local: bool, hidden: bool, generation: BuiltStamp, refreshes: u64) -> bool {
         self.fits(if local { Source::Disk { hidden, refreshes } } else { Source::List { generation } })
     }
 

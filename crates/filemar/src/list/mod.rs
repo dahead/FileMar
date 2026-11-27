@@ -224,9 +224,8 @@ pub struct FileList {
     async_rx: Receiver<Async>,
     /// Bumped whenever other items are shown (navigation, reload).
     load_generation: u64,
-    /// Generation of the icon requests for the shown items (see `Icons::new_folder`) and the load generation it is
-    /// for.
-    icon_generation: (u64, u64),
+    /// Generation of the icon requests for the shown items and the load generation it is for.
+    icon_generation: content::IconGeneration,
     find: FindState,
     find_timer: Option<Task<()>>,
     /// Search results shown instead of the folder's items.
@@ -272,8 +271,8 @@ impl FileList {
         budget::register(cx.entity().downgrade(), cx);
         let id = cx.entity_id();
         cx.on_release(move |list: &mut FileList, cx| {
-            if list.icon_generation.0 != 0 && cx.has_global::<crate::icons::Icons>() {
-                cx.global_mut::<crate::icons::Icons>().release(list.icon_generation.0);
+            if list.icon_generation.id != 0 && cx.has_global::<crate::icons::Icons>() {
+                cx.global_mut::<crate::icons::Icons>().release(list.icon_generation.id);
             }
             crate::watch::FolderWatch::forget(id, cx);
         })
@@ -354,7 +353,7 @@ impl FileList {
             async_tx,
             async_rx,
             load_generation: 0,
-            icon_generation: (0, u64::MAX),
+            icon_generation: content::IconGeneration::NONE,
             find: FindState::new(settings),
             find_timer: None,
             search: None,

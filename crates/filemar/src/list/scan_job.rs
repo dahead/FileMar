@@ -2,6 +2,7 @@
 //! with their cancel handles, the run id that drops results of older runs, and the running totals. Dropping it (a
 //! closed tab) cancels what still runs.
 
+use super::content::BuiltStamp;
 use filemar_core::control::Control;
 use filemar_core::disk_usage::ScanProgress;
 
@@ -120,11 +121,11 @@ impl<S> Drop for ScanJob<S> {
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(in crate::list) enum Source {
     Disk { refreshes: u64 },
-    List { generation: (u64, u64, u32) },
+    List { generation: BuiltStamp },
 }
 
 impl Source {
-    pub fn of(local: bool, generation: (u64, u64, u32), refreshes: u64) -> Self {
+    pub fn of(local: bool, generation: BuiltStamp, refreshes: u64) -> Self {
         if local { Source::Disk { refreshes } } else { Source::List { generation } }
     }
 }

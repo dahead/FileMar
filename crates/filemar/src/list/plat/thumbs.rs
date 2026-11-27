@@ -32,9 +32,7 @@ impl FileList {
         let this = cx.entity().downgrade();
         let mut more = false;
         cx.update_global::<Icons, _>(|icons, _| {
-            if self.icon_generation.1 != self.load_generation {
-                self.icon_generation = (icons.new_folder(self.icon_generation.0), self.load_generation);
-            }
+            self.icon_generation(icons);
             let mut budget = tp::THUMBS_PER_FRAME;
             for d in draws.iter().filter(|d| d.pic == Pic::File(IMAGE)) {
                 if self.plat.thumbs.contains_key(&d.item) {
@@ -48,7 +46,7 @@ impl FileList {
                 let it = self.listing.item(i);
                 let name = self.listing.os_name(i);
                 let stamp = (it.modified, it.size);
-                if let Some(icon) = icons.thumbnail(&self.folder, name, stamp, tp::THUMB_PX, self.icon_generation.0) {
+                if let Some(icon) = icons.thumbnail(&self.folder, name, stamp, tp::THUMB_PX, self.icon_generation.id) {
                     self.plat.thumbs.insert(d.item, shrink(&icon));
                     budget -= 1;
                 }
