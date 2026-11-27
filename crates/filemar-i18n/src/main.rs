@@ -2,13 +2,14 @@
 //!
 //! ```text
 //! cargo run -p filemar-i18n -- update        # extract the message ids: rewrite filemar.pot and every <code>.po
-//! cargo run -p filemar-i18n -- check         # exit code 1 when update would change a file, a catalog is broken
-//!                                            # or a call fills another number of placeholders than English has
+//! cargo run -p filemar-i18n -- check         # exit code 1 when the code uses an id without English text, a
+//!                                            # catalog is broken or a call fills another number of placeholders
+//!                                            # than English has; warns about ids no code uses and stale files
 //! cargo run -p filemar-i18n -- status        # translated texts per language
 //! cargo run -p filemar-i18n -- new fr Français "nplurals=2; plural=(n > 1);"   # a new language
 //! ```
 
-use filemar_i18n::workspace::{self, CATALOGS};
+use filemar_i18n::workspace::{self, CATALOGS, ENGLISH};
 use filemar_i18n::{Catalog, PluralRule};
 use std::path::Path;
 use std::process::ExitCode;
@@ -33,7 +34,7 @@ fn main() -> ExitCode {
 }
 
 fn update(root: &Path) -> Result<(), String> {
-    for (path, text) in workspace::wanted(root)? {
+    for (path, text) in workspace::wanted(root, &workspace::uses(root)?)? {
         if std::fs::read_to_string(&path).ok().as_deref() != Some(text.as_str()) {
             std::fs::write(&path, text).map_err(|e| format!("{}: {e}", path.display()))?;
             println!("updated {}", path.strip_prefix(root).unwrap_or(&path).display());
@@ -43,20 +44,30 @@ fn update(root: &Path) -> Result<(), String> {
 }
 
 fn check(root: &Path) -> Result<(), String> {
-    let mut failures = Vec::new();
-    for (path, text) in workspace::wanted(root)? {
-        if std::fs::read_to_string(&path).ok().as_deref() != Some(text.as_str()) {
-            failures.push(format!("{} is out of date", path.strip_prefix(root).unwrap_or(&path).display()));
-        }
-    }
+    let uses = workspace::uses(root)?;
     let english = workspace::english(root)?;
-    failures.extend(workspace::call_problems(&workspace::uses(root)?, &english));
+    // Errors: what shows a raw id or a wrong text at run time.
+    let mut failures = workspace::missing_ids(&uses, &english);
+    failures.extend(workspace::call_problems(&uses, &english));
     for (code, path) in workspace::languages(root) {
         let catalog = workspace::read(&path)?;
         failures.extend(workspace::problems(&catalog, &code, &english).into_iter().map(|p| format!("{code}.po: {p}")));
     }
+    // Warnings: leftovers that cost nothing at run time; `update` removes or rewrites them.
+    let mut warnings: Vec<String> = workspace::unused_ids(&uses, &english)
+        .into_iter()
+        .map(|id| format!("\"{id}\" is in {ENGLISH}.po but no code uses it"))
+        .collect();
+    for (path, text) in workspace::wanted(root, &uses)? {
+        if std::fs::read_to_string(&path).ok().as_deref() != Some(text.as_str()) {
+            warnings.push(format!("{} is out of date", path.strip_prefix(root).unwrap_or(&path).display()));
+        }
+    }
+    for w in &warnings {
+        eprintln!("warning: {w}");
+    }
     if failures.is_empty() {
-        println!("catalogs are up to date");
+        println!("every id the code uses has its English text");
         Ok(())
     } else {
         failures.push("run `cargo run -p filemar-i18n -- update` and give the new ids their texts".to_owned());

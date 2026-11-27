@@ -30,14 +30,19 @@ cargo clippy --workspace --all-targets        # --workspace: without it only fil
 cargo fmt                                     # rustfmt.toml: max_width 120; never --all (it takes 3rdparty/)
 cargo run -p filemar-i18n -- update           # extract new message ids into filemar.pot and every .po
 cargo run -p filemar-i18n -- status           # how many ids each language has translated
+cargo run -p filemar-i18n -- check            # fails on an id without English text; warns about unused ids
 cargo run -p filemar-i18n -- new <code> <name> "<plural forms>"   # new language, copied from English, fuzzy
-# cross checks of the platform crate
-cargo clippy --lib --target x86_64-unknown-linux-gnu -p filemar-platform   # Linux code, from Windows
-cargo clippy --target x86_64-pc-windows-msvc -p filemar-platform           # Windows code, from Linux
+# cross checks of the platform crate; CARGO_FEATURE_PURE=1 builds blake3 without its C code, which would need the
+# other system's C compiler
+# Linux code, from Windows (PowerShell):
+$env:CARGO_FEATURE_PURE=1; cargo clippy --lib --target x86_64-unknown-linux-gnu -p filemar-platform
+# Windows code, from Linux:
+CARGO_FEATURE_PURE=1 cargo clippy --target x86_64-pc-windows-msvc -p filemar-platform --no-default-features
 ```
 
 - There are no tests or benchmarks: they, the self-test and the scripts' test steps were removed on purpose.
-  Check a change with `cargo clippy --workspace --all-targets` and a build.
+  Check a change before each commit with `cargo clippy --workspace --all-targets`,
+  `cargo run -p filemar-i18n -- check` and a build.
 - The first build compiles GPUI (minutes, several GB in `target/`). `filemar` (GPUI's build script needs the
   Windows SDK) and `filemar-remote` (`ring` needs the Windows C toolchain) cannot be checked for Windows from Linux.
   Feature `mimalloc` (default) needs a C compiler; turn it off for cross checks.
@@ -142,7 +147,7 @@ never the text; every text, English included, lives in `crates/filemar-core/i18n
 `t("id")`, `filemar_core::tf!("id", a, b)` (`{}` placeholders, filled in order, exactly as many as in English),
 `filemar_core::tn!("id", n)` for counts (never `if n == 1`), `tr_mark!("id")` for labels in tables (the platform
 crate has its own). After adding ids: `cargo run -p filemar-i18n -- update`, then give each new id its text in
-`en.po` (fallback) and `de.po`.
+`en.po` (fallback) and `de.po`; `cargo run -p filemar-i18n -- check` fails while an id has no English text.
 
 ## Hard rules
 

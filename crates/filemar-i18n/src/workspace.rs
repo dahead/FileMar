@@ -138,6 +138,33 @@ pub fn call_problems(uses: &[Use], english: &Catalog) -> Vec<String> {
     out
 }
 
+/// Every id `uses` calls that has no English text in `english` (missing, empty or fuzzy): it would show as its raw
+/// id. One line per id, at its first call.
+pub fn missing_ids(uses: &[Use], english: &Catalog) -> Vec<String> {
+    let texts: BTreeMap<&str, &Entry> = english.entries.iter().map(|e| (e.id.as_str(), e)).collect();
+    let mut seen = std::collections::BTreeSet::new();
+    let mut out = Vec::new();
+    for Use { found, at } in uses {
+        if !seen.insert(found.id.as_str()) {
+            continue;
+        }
+        match texts.get(found.id.as_str()) {
+            None => out.push(format!("{at}: \"{}\" is not in {ENGLISH}.po", found.id)),
+            Some(e) if !e.translated() => {
+                out.push(format!("{at}: \"{}\" has no English text in {ENGLISH}.po", found.id))
+            }
+            Some(_) => {}
+        }
+    }
+    out
+}
+
+/// The ids of `english` that no call in `uses` names any more.
+pub fn unused_ids<'a>(uses: &[Use], english: &'a Catalog) -> Vec<&'a str> {
+    let used: std::collections::BTreeSet<&str> = uses.iter().map(|u| u.found.id.as_str()).collect();
+    english.entries.iter().map(|e| e.id.as_str()).filter(|id| !used.contains(id)).collect()
+}
+
 /// The first non-empty text of every entry of `c`, by id.
 fn first_texts(c: &Catalog) -> BTreeMap<&str, &str> {
     c.entries
@@ -191,9 +218,9 @@ pub fn catalogs_in(dir: &Path) -> Vec<(String, PathBuf)> {
     out
 }
 
-/// The template and every core catalog as their files should read: `(path, text)`.
-pub fn wanted(root: &Path) -> Result<Vec<(PathBuf, String)>, String> {
-    let template = template(root)?;
+/// The template and every core catalog as their files should read after the calls `uses`: `(path, text)`.
+pub fn wanted(root: &Path, uses: &[Use]) -> Result<Vec<(PathBuf, String)>, String> {
+    let template = template_of(uses)?;
     let mut out = vec![(root.join(CATALOGS).join(TEMPLATE), template.write())];
     for (_, path) in languages(root) {
         let old = read(&path)?;
