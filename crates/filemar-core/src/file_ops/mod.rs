@@ -33,7 +33,7 @@ pub use conflict::{
     Conflict, ConflictHandler, ConflictPolicy, ConflictRequest, Decision, FixedDecision, Resolution, channel_handler,
     same_content,
 };
-pub use copy::{CopyError, copy_data};
+pub use copy::copy_data;
 pub(crate) use copy::{remove_entry, temp_sibling};
 pub use files::{FileIdentity, Files, PortableFiles, Tick};
 pub use job::{Job, JobResult};

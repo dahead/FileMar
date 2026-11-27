@@ -5,7 +5,8 @@
 
 use super::attributes::SETTABLE;
 use super::util::{wide_path, win32_error};
-use filemar_core::file_ops::{CopyError, FileIdentity, Files, Tick};
+use filemar_core::control::Cancelled;
+use filemar_core::file_ops::{FileIdentity, Files, Tick};
 use std::ffi::c_void;
 use std::fs::{self, FileTimes, Metadata, OpenOptions};
 use std::io;
@@ -37,11 +38,9 @@ impl Files for WindowsFiles {
         meta: &Metadata,
         keep_created: bool,
         tick: &mut Tick,
-    ) -> Result<(), CopyError> {
-        if !tick(0) {
-            return Err(CopyError::Cancelled);
-        }
-        let mut state = CopyState { tick, reported: 0, len: meta.len(), created: None };
+    ) -> io::Result<()> {
+        tick(0)?;
+        let mut state = CopyState { tick, reported: 0, len: meta.len(), created: None, cancelled: false };
         let (from, to) = (wide_path(src), wide_path(dst));
         // SAFETY: both paths are NUL-terminated and live for the call; `state` outlives the call, which is the
         // only time the routine runs (on this thread).
@@ -64,14 +63,15 @@ impl Files for WindowsFiles {
             {
                 let _ = fs::remove_file(dst);
             }
-            return Err(if e.code() == ERROR_REQUEST_ABORTED.to_hresult() {
-                CopyError::Cancelled
+            // Aborted is a cancel only when the tick asked for it; otherwise the system stopped the copy.
+            return Err(if state.cancelled && e.code() == ERROR_REQUEST_ABORTED.to_hresult() {
+                Cancelled.into()
             } else {
-                CopyError::Io(error)
+                error
             });
         }
         let rest = state.len.saturating_sub(state.reported);
-        (state.tick)(rest);
+        let _ = (state.tick)(rest);
         if keep_created && let Ok(created) = meta.created() {
             set_times(dst, FileTimes::new().set_created(created));
         }
@@ -136,6 +136,8 @@ struct CopyState<'a, 'b> {
     len: u64,
     /// Set once the routine saw the destination this call opened: its identity (`None` inside when unknown).
     created: Option<Option<FileIdentity>>,
+    /// The tick cancelled the copy (the routine returned `PROGRESS_CANCEL`).
+    cancelled: bool,
 }
 
 /// `CopyFileEx` calls this after every chunk: progress, pause (the tick blocks) and cancel.
@@ -159,7 +161,13 @@ unsafe extern "system" fn copy_progress(
     let now = u64::try_from(transferred).unwrap_or(0).min(state.len);
     let step = now.saturating_sub(state.reported);
     state.reported += step;
-    if (state.tick)(step) { PROGRESS_CONTINUE } else { PROGRESS_CANCEL }
+    match (state.tick)(step) {
+        Ok(()) => PROGRESS_CONTINUE,
+        Err(Cancelled) => {
+            state.cancelled = true;
+            PROGRESS_CANCEL
+        }
+    }
 }
 
 /// The identity of an open file: volume serial and 128-bit file id (`FileIdInfo`; the 64-bit file index is not

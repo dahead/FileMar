@@ -2,9 +2,10 @@
 //! (under a temporary name first, so the old file stays until the new one is complete), and the source's removal
 //! after a move across volumes.
 
-use super::copy::{CopyError, remove_entry, temp_sibling};
+use super::copy::{remove_entry, temp_sibling};
 use super::scan::{Totals, is_link};
 use super::transfer::Transfer;
+use crate::control::Cancelled;
 use crate::i18n::t;
 use std::fs::{self, Metadata};
 use std::io;
@@ -61,17 +62,17 @@ impl Transfer<'_> {
         let files = &self.ctx.files;
         let result = if is_link(meta) {
             files.copy_link(src, dest, meta).map_err(|e| match e.kind() {
-                io::ErrorKind::Unsupported => CopyError::Io(io::Error::other(t("ops.link_symlink_junction_skipped"))),
-                _ => CopyError::Io(e),
+                io::ErrorKind::Unsupported => io::Error::other(t("ops.link_symlink_junction_skipped")),
+                _ => e,
             })
         } else if !meta.is_file() {
             self.progress.add_items(1);
-            Err(CopyError::Io(io::Error::other(t("ops.special_file_pipe_socket"))))
+            Err(io::Error::other(t("ops.special_file_pipe_socket")))
         } else {
             let (control, progress) = (self.control, self.progress);
             files.copy_file(src, dest, meta, self.moving, &mut |bytes| {
                 progress.add_bytes(bytes);
-                control.checkpoint().is_ok()
+                control.checkpoint()
             })
         };
         match result {
@@ -82,8 +83,8 @@ impl Transfer<'_> {
                 }
                 true
             }
-            Err(CopyError::Cancelled) => false,
-            Err(CopyError::Io(e)) => {
+            Err(e) if Cancelled::is(&e) => false,
+            Err(e) => {
                 self.outcome.error(src, e.to_string());
                 false
             }

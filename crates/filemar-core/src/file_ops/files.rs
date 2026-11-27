@@ -4,7 +4,8 @@
 //! links, and read-only items made deletable without giving anyone else access. The methods have portable
 //! defaults built on `std` ([`PortableFiles`]: tests, and the base the platforms improve on).
 
-use super::copy::{CopyError, copy_portable};
+use super::copy::copy_portable;
+use crate::control::Cancelled;
 use std::fs::{self, Metadata};
 use std::io;
 use std::path::Path;
@@ -13,8 +14,8 @@ use std::path::Path;
 pub type FileIdentity = (u64, u128);
 
 /// Called by a copy with the bytes written since the last call (0 at a mere checkpoint); may block while the
-/// operation is paused. `false` cancels the copy.
-pub type Tick<'a> = dyn FnMut(u64) -> bool + 'a;
+/// operation is paused. `Err` cancels the copy, which then ends with that error (carried in its `io::Error`).
+pub type Tick<'a> = dyn FnMut(u64) -> Result<(), Cancelled> + 'a;
 
 pub trait Files: Send + Sync {
     /// The identity of what `path` leads to (links are followed); `None` when it is missing or unknown.
@@ -33,7 +34,7 @@ pub trait Files: Send + Sync {
         meta: &Metadata,
         _keep_created: bool,
         tick: &mut Tick,
-    ) -> Result<(), CopyError> {
+    ) -> io::Result<()> {
         copy_portable(src, dst, meta, tick)
     }
 

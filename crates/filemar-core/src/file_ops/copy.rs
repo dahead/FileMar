@@ -11,20 +11,8 @@ use std::sync::atomic::{AtomicU32, Ordering};
 
 const CHUNK: usize = 1 << 20;
 
-#[derive(Debug)]
-pub enum CopyError {
-    Cancelled,
-    Io(io::Error),
-}
-
-impl From<io::Error> for CopyError {
-    fn from(e: io::Error) -> Self {
-        CopyError::Io(e)
-    }
-}
-
 /// Copies the regular file `src` (`meta`) to the new file `dst` with its times and permissions.
-pub fn copy_portable(src: &Path, dst: &Path, meta: &Metadata, tick: &mut Tick) -> Result<(), CopyError> {
+pub fn copy_portable(src: &Path, dst: &Path, meta: &Metadata, tick: &mut Tick) -> io::Result<()> {
     let mut input = File::open(src)?;
     let mut output = OpenOptions::new().write(true).create_new(true).open(dst)?;
     let result = copy_data(&mut input, &mut output, meta.len(), tick);
@@ -40,15 +28,14 @@ pub fn copy_portable(src: &Path, dst: &Path, meta: &Metadata, tick: &mut Tick) -
     Ok(())
 }
 
-/// Copies the rest of `input` (about `len` bytes) to `output` in chunks, with a `tick` per chunk.
-pub fn copy_data(input: &mut File, output: &mut File, len: u64, tick: &mut Tick) -> Result<(), CopyError> {
+/// Copies the rest of `input` (about `len` bytes) to `output` in chunks, with a `tick` per chunk; a cancelled tick
+/// ends it with [`Cancelled`](crate::control::Cancelled).
+pub fn copy_data(input: &mut File, output: &mut File, len: u64, tick: &mut Tick) -> io::Result<()> {
     // Small files in one go; large files in 1 MB chunks with checkpoints.
     let mut buf = vec![0u8; CHUNK.min(len as usize).max(1)];
     let mut written = 0;
     loop {
-        if !tick(written) {
-            return Err(CopyError::Cancelled);
-        }
+        tick(written)?;
         let n = match input.read(&mut buf) {
             Ok(0) => break,
             Ok(n) => n,
@@ -56,7 +43,7 @@ pub fn copy_data(input: &mut File, output: &mut File, len: u64, tick: &mut Tick)
                 written = 0;
                 continue;
             }
-            Err(e) => return Err(e.into()),
+            Err(e) => return Err(e),
         };
         output.write_all(&buf[..n])?;
         written = n as u64;

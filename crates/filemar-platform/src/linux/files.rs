@@ -6,7 +6,7 @@
 //! set-group-id bits only together with that owner / group. Nothing is ever opened wider than the source: a copy
 //! starts with the owner's bits alone and gets its mode at the end.
 
-use filemar_core::file_ops::{CopyError, FileIdentity, Files, Tick, copy_data};
+use filemar_core::file_ops::{FileIdentity, Files, Tick, copy_data};
 use rustix::fs::{AtFlags, CWD, Mode, OFlags, Timespec, Timestamps, XattrFlags};
 use rustix::io::Errno;
 use std::fs::{self, DirBuilder, File, Metadata, OpenOptions};
@@ -37,14 +37,12 @@ impl Files for LinuxFiles {
         meta: &Metadata,
         _keep_created: bool,
         tick: &mut Tick,
-    ) -> Result<(), CopyError> {
+    ) -> io::Result<()> {
         // Never through a link, never waiting for the other end of a pipe that took the file's place meanwhile.
         let flags = (OFlags::NOFOLLOW | OFlags::NONBLOCK).bits() as i32;
         let mut input = OpenOptions::new().read(true).custom_flags(flags).open(src)?;
         if !input.metadata()?.is_file() {
-            return Err(
-                io::Error::new(io::ErrorKind::InvalidInput, filemar_core::i18n::t("common.not_regular_file")).into()
-            );
+            return Err(io::Error::new(io::ErrorKind::InvalidInput, filemar_core::i18n::t("common.not_regular_file")));
         }
         // The owner's write bit is needed for the extended attributes; the real mode follows (also undoing the
         // umask), after the owner: changing it clears the set-id bits.
@@ -136,14 +134,12 @@ fn times(meta: &Metadata) -> Timestamps {
     }
 }
 
-fn copy_content(input: &mut File, output: &mut File, len: u64, tick: &mut Tick) -> Result<(), CopyError> {
+fn copy_content(input: &mut File, output: &mut File, len: u64, tick: &mut Tick) -> io::Result<()> {
     // A length of 0 may be a lie (files of /proc): those are read.
     if len > 0 {
-        if !tick(0) {
-            return Err(CopyError::Cancelled);
-        }
+        tick(0)?;
         if rustix::fs::ioctl_ficlone(&*output, &*input).is_ok() {
-            return if tick(len) { Ok(()) } else { Err(CopyError::Cancelled) };
+            return Ok(tick(len)?);
         }
         let mut copied = false;
         loop {
@@ -152,14 +148,12 @@ fn copy_content(input: &mut File, output: &mut File, len: u64, tick: &mut Tick) 
                 Ok(0) => break,
                 Ok(n) => {
                     copied = true;
-                    if !tick(n as u64) {
-                        return Err(CopyError::Cancelled);
-                    }
+                    tick(n as u64)?;
                 }
                 Err(Errno::INTR) => {}
                 // Not between these two file systems, not for this kind of file: the loop below can.
                 Err(_) if !copied => break,
-                Err(e) => return Err(io::Error::from(e).into()),
+                Err(e) => return Err(io::Error::from(e)),
             }
         }
     }
