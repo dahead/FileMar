@@ -6,7 +6,7 @@
 
 **A fast, lightweight file manager for Windows and Linux.**
 
-Browser-style tabs, split view, folder comparison, SFTP, embedded terminals, eleven views – and 100,000 files on
+Browser-style tabs, split view, folder comparison, SFTP, embedded terminals, sixteen views – and 100,000 files on
 screen in milliseconds.
 
 [Download](https://codeberg.org/dahead/FileMar/releases) · [Features](#features) · [Build](#build-from-source)
@@ -68,21 +68,23 @@ compiles it and takes several minutes and several GB in `target/`. Release build
 | **Tab sessions** | Save a set of tabs under a name and load it later |
 | **Session restore** | All windows, tabs and terminals come back on start |
 | **Classic views** | Details, List, Tiles, medium and large icons |
-| **Six more views** | A 3D landscape of the folder and its subfolders; a timeline as a skyline with one tower per date; a 3D view after SGI's File System Navigator; the folder tree as a metro map; a first-person walk through the folder; a 2D platformer level per folder – all with selection, opening, drag and drop |
+| **Explore views** | A 3D landscape of the folder and its subfolders; a timeline as a skyline with one tower per date, lit windows for recent files and a night-to-dawn sky; a 3D view after SGI's File System Navigator; the folder tree as a metro map; a first-person walk through the folder; a 2D platformer level per folder – all with selection, opening, drag and drop |
+| **Data views** | The sizes below a folder as icicle, treemap or sunburst; a calendar heatmap with one square per day of changed files and the chosen days' files beside it; a library with the files as books and a shelf per subfolder – they follow changes on disk and also show search results |
 | **Folder views** | A tab keeps its view, zoom, sort and columns while it browses; a folder whose look you save opens with its own |
 | **Columns** | Sort, group, reorder, resize and hide them; folders before or after the files; shaded rows; the name column fills the view |
 | **Split view** | Two tabs side by side, each with its own list and shells; Ctrl+Shift+D splits, F7 copies and F8 moves to the other half |
 | **Compare** | Compare the two halves by date and size, by size or by content, also with their subfolders; F9 jumps to the next difference, what differs is copied with one click |
 | **Duplicates** | Find duplicate files in folders, select all but one per group (keep the oldest, newest, shortest path …), delete, move or replace them with hard links |
-| **Disk usage** | A folder's size as a treemap |
+| **Disk usage** | What takes the space below a folder, scanned in the background: icicle, treemap or sunburst, zoom into folders |
 | **Command palette** | Ctrl+P jumps to any folder or tab, Ctrl+Shift+P runs any command |
-| **Navigation pane** | Folder tree, favorites (folders and files), drives, network, trash |
-| **Address bar** | Breadcrumbs with folder menus and completion, or a classic path; hold Back or Forward for the history |
+| **Navigation pane** | Folder tree, favorites (folders and files), drives, network, trash; F2 renames and Del deletes in place, drag to reorder favorites, tags, saved searches and sections; favorites and tabs follow renamed folders |
+| **Address bar** | Breadcrumbs with folder menus and completion, or a classic path; pasted addresses are cleaned up, Paste and go opens the clipboard's address; hold Back or Forward for the history |
 | **Background operations** | Copy and move with progress, pause and cancel; a queue per drive runs long jobs one after another, reorder and start them in the jobs tab (Ctrl+J) |
 | **Shelf** | Collect files from several folders, then copy or move them in one go; a flyout or pinned below the preview |
 | **Undo and redo** | Ctrl+Z takes back rename, move, copy and delete; Ctrl+Y does it again |
-| **Batch rename** | Search and replace, patterns, regex, live preview |
+| **Batch rename** | Search and replace, patterns, regex, live preview; F2 again while renaming selects the next part of the name |
 | **Search** | Filter as you type, search subfolders and file contents, open the results in a new tab |
+| **Saved searches** | A folder with its criteria, opened as a live tab from the navigation pane, Go menu or palette; edit, rename and undo, manage them in the settings |
 | **Quick filters** | By size, date and type |
 | **Archives** | Open ZIP and tar archives (also .gz, .xz, .zst) like folders, create ZIP and tar archives, extract 7z |
 | **Quick look** | Space previews images, text, Markdown and code; on Windows also PDF, Office documents and mail |
@@ -141,7 +143,6 @@ system's software renderer in virtual machines and remote sessions.
 | Network | list the shares of a server on Linux |
 | Checksums | verify a file against a `.sha256` or `.md5` file next to it |
 | Git | show modified, new and ignored files and the branch |
-| Saved searches | as tabs that stay up to date |
 | File stacks | files that belong together (`photo.raw` + `photo.jpg`, versions of a report) as one entry |
 | Permissions | for several items at once and whole folders, owner and group |
 | License | choose one |
