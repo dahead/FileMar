@@ -43,10 +43,12 @@ impl FileList {
                     break;
                 }
                 let i = d.item as usize;
-                let it = self.listing.item(i);
-                let name = self.listing.os_name(i);
+                let it = self.core.listing.item(i);
+                let name = self.core.listing.os_name(i);
                 let stamp = (it.modified, it.size);
-                if let Some(icon) = icons.thumbnail(&self.folder, name, stamp, tp::THUMB_PX, self.icon_generation.id) {
+                if let Some(icon) =
+                    icons.thumbnail(&self.core.folder, name, stamp, tp::THUMB_PX, self.core.icon_generation.id)
+                {
                     self.views.plat.thumbs.insert(d.item, shrink(&icon));
                     budget -= 1;
                 }

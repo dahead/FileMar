@@ -33,18 +33,18 @@ impl FileList {
                 return;
             }
             sc.set_source(Some(Source::List { generation: stamp }));
-            let mut order = self.view.clone();
-            order.sort_by_key(|&i| std::cmp::Reverse(self.listing.item(i as usize).size));
+            let mut order = self.core.view.clone();
+            order.sort_by_key(|&i| std::cmp::Reverse(self.core.listing.item(i as usize).size));
             let items = order.iter().map(|&i| {
-                let it = self.listing.item(i as usize);
-                (self.listing.os_name(i as usize).to_owned(), it.size, it.is_dir())
+                let it = self.core.listing.item(i as usize);
+                (self.core.listing.os_name(i as usize).to_owned(), it.size, it.is_dir())
             });
             let tree = filemar_core::space::flat(root, items);
             return self.space_swap_tree(Arc::new(tree), order);
         }
         sc.set_source(Some(Source::Disk { refreshes: space.refreshes }));
         let (id, control) = sc.start();
-        let (send, reader) = (self.sender(), self.platform.dir_reader());
+        let (send, reader) = (self.sender(), self.core.platform.dir_reader());
         let _ = std::thread::Builder::new().name("space-scan".into()).spawn(move || {
             let mut progress = |p| send(Async::Space(id, SpaceMsg::Progress(p)));
             if let Ok(tree) = disk_usage::scan(&root, reader.as_ref(), &control, &mut progress) {
@@ -57,12 +57,13 @@ impl FileList {
     /// change there), scanning only subfolders that are new; without a tree or that folder in it, scans again.
     pub(super) fn space_patch(&mut self) {
         let tree = self.views.space.tree.clone();
-        let Some((tree, folder)) = tree.and_then(|t| filemar_core::space::node_of(&t, &self.folder).map(|f| (t, f)))
+        let Some((tree, folder)) =
+            tree.and_then(|t| filemar_core::space::node_of(&t, &self.core.folder).map(|f| (t, f)))
         else {
             return self.space_scan(true);
         };
         let (id, control) = self.views.space.scan.start_patch();
-        let (send, listing, reader) = (self.sender(), self.listing.clone(), self.platform.dir_reader());
+        let (send, listing, reader) = (self.sender(), self.core.listing.clone(), self.core.platform.dir_reader());
         let _ = std::thread::Builder::new().name("space-patch".into()).spawn(move || {
             let mut tree = UsageTree::clone(&tree);
             let (dir, volumes) = (tree.path(folder), reader.volumes(&tree.root));
@@ -119,7 +120,7 @@ impl FileList {
         sp.picked = picked.iter().filter_map(|p| find(p)).collect();
         sp.cursor = cursor.as_deref().and_then(find);
         sp.spans = filemar_core::space::Spans::new(&tree);
-        sp.focus = filemar_core::space::node_of(&tree, &self.folder).unwrap_or(0);
+        sp.focus = filemar_core::space::node_of(&tree, &self.core.folder).unwrap_or(0);
         let below = |n: &u32| filemar_core::space::is_below(&tree, *n, sp.focus);
         sp.listed = listed.as_deref().and_then(find).filter(below).unwrap_or(sp.focus);
         sp.window = filemar_core::space::icicle::window_of(&sp.spans, sp.focus);

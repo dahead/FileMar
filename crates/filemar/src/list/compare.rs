@@ -62,7 +62,7 @@ impl FileList {
         }
         self.compare.marks = marks;
         self.compare.version += 1;
-        if self.sort.key == filemar_core::listing::sort::SortKey::Compare {
+        if self.core.sort.key == filemar_core::listing::sort::SortKey::Compare {
             self.resort();
         } else if filtering {
             self.rebuild_view();
@@ -72,7 +72,7 @@ impl FileList {
 
     /// Sort ranks of the marks by item index while sorted by them (else empty: sorting by them is by name).
     pub(super) fn compare_ranks(&self) -> Vec<u64> {
-        if self.sort.key != filemar_core::listing::sort::SortKey::Compare {
+        if self.core.sort.key != filemar_core::listing::sort::SortKey::Compare {
             return Vec::new();
         }
         self.marks().map(|marks| marks.iter().map(|m| u64::from(m.rank())).collect()).unwrap_or_default()
@@ -103,8 +103,8 @@ impl FileList {
         let Some((_, marks)) = self.compare.marks.as_ref().filter(|(stamp, _)| stamp.same_indices(now)) else {
             return;
         };
-        self.compare.filtered = Some(compare::counts(marks, &self.view));
-        self.view.retain(|&i| show.keeps(marks.get(i as usize).copied()));
+        self.compare.filtered = Some(compare::counts(marks, &self.core.view));
+        self.core.view.retain(|&i| show.keeps(marks.get(i as usize).copied()));
     }
 
     /// The totals before the compare chips hid items (they show the counts of what they hide too).
@@ -134,7 +134,7 @@ impl FileList {
     /// The shown folder when its files can be read directly (not in an archive, a virtual folder or search
     /// results): what the folder watcher and the byte comparison work on.
     pub fn plain_folder(&self) -> Option<&std::path::Path> {
-        let f = &self.folder;
+        let f = &self.core.folder;
         let plain = !f.as_os_str().is_empty()
             && !crate::archive::in_archive(f)
             && !filemar_core::virtual_folder::is_virtual(f)
@@ -163,19 +163,19 @@ impl FileList {
     /// (from the start or end without one), and scrolls it into view; says so in the status bar when there is none.
     pub fn go_to_difference(&mut self, forward: bool, cx: &mut gpui::Context<Self>) {
         let Some(marks) = self.marks() else { return };
-        let differs = |r: &usize| marks.get(self.view[*r] as usize).is_some_and(|&k| k != CompareMark::Same);
-        let at = self.sel.cursor.and_then(|item| super::selection::row_of(&self.view, item));
+        let differs = |r: &usize| marks.get(self.core.view[*r] as usize).is_some_and(|&k| k != CompareMark::Same);
+        let at = self.core.sel.cursor.and_then(|item| super::selection::row_of(&self.core.view, item));
         let found = if forward {
-            (at.map_or(0, |r| r + 1)..self.view.len()).find(differs)
+            (at.map_or(0, |r| r + 1)..self.core.view.len()).find(differs)
         } else {
-            (0..at.unwrap_or(self.view.len())).rev().find(differs)
+            (0..at.unwrap_or(self.core.view.len())).rev().find(differs)
         };
         match found {
             Some(row) => {
-                let item = self.view[row];
-                self.sel.select_only(item);
-                self.scroll.to_item = Some(item);
-                self.keyboard_focus = true;
+                let item = self.core.view[row];
+                self.core.sel.select_only(item);
+                self.core.scroll.to_item = Some(item);
+                self.core.keyboard_focus = true;
                 cx.notify();
             }
             None => self.show_message(filemar_core::i18n::t("list.no_more_differences").to_owned(), false, cx),
@@ -184,26 +184,26 @@ impl FileList {
 
     /// This folder's subfolder called `name` (the case as the platform's paths compare), for navigating together.
     pub fn subfolder_named(&self, name: &str, case: filemar_core::paths::PathCase) -> Option<std::path::PathBuf> {
-        let l = &self.listing;
+        let l = &self.core.listing;
         let i = (0..l.len()).find(|&i| l.item(i).is_dir() && !l.item(i).is_removed() && case.eq(l.name(i), name))?;
-        Some(self.folder.join(l.os_name(i)))
+        Some(self.core.folder.join(l.os_name(i)))
     }
 
     /// Paths of the shown items worth copying to the other side (only here, newer, different).
     pub fn difference_paths(&self) -> Vec<std::path::PathBuf> {
         let Some(marks) = self.marks() else { return Vec::new() };
         let differs = |i: &u32| marks.get(*i as usize).is_some_and(|k| k.differs());
-        self.view.iter().copied().filter(differs).map(|i| self.item_path(i as usize)).collect()
+        self.core.view.iter().copied().filter(differs).map(|i| self.item_path(i as usize)).collect()
     }
 
     /// Selects the items that are only here, newer or different (the ones to copy to the other list).
     pub fn select_differences(&mut self, cx: &mut gpui::Context<Self>) {
         let Some(marks) = self.marks() else { return };
         let items: Vec<u32> =
-            self.view.iter().copied().filter(|&i| marks.get(i as usize).is_some_and(|k| k.differs())).collect();
-        self.sel.clear();
+            self.core.view.iter().copied().filter(|&i| marks.get(i as usize).is_some_and(|k| k.differs())).collect();
+        self.core.sel.clear();
         for item in items {
-            self.sel.set(item, true);
+            self.core.sel.set(item, true);
         }
         cx.notify();
     }

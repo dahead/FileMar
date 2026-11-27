@@ -72,7 +72,7 @@ impl FileList {
             self.views.plat.live.ghosts.push(Ghost { draw, start: now });
         }
         for &i in &applied.added {
-            self.views.plat.live.spawned.push((super::hash_of(self.listing.os_name(i as usize)), now));
+            self.views.plat.live.spawned.push((super::hash_of(self.core.listing.os_name(i as usize)), now));
         }
     }
 
@@ -81,7 +81,7 @@ impl FileList {
         if self.views.plat.live.spawned.is_empty() {
             return (0.0, 1.0);
         }
-        let h = super::hash_of(self.listing.os_name(item as usize));
+        let h = super::hash_of(self.core.listing.os_name(item as usize));
         match self.views.plat.live.spawned.iter().rev().find(|s| s.0 == h) {
             Some(&(_, t)) => {
                 let k = ((now - t) as f32 / tp::DROP_IN).clamp(0.0, 1.0);
@@ -105,8 +105,8 @@ impl FileList {
 
     /// What item `item` shows in the level.
     pub(super) fn plat_pic(&self, item: u32) -> Pic {
-        let it = self.listing.item(item as usize);
-        let name = self.listing.os_name(item as usize);
+        let it = self.core.listing.item(item as usize);
+        let name = self.core.listing.os_name(item as usize);
         let s = &self.views.plat.scan;
         if it.is_dir() {
             return match (it.is_link(), s.loops.contains(name)) {
@@ -127,12 +127,12 @@ impl FileList {
                 return Pic::Critter(DUPLICATE);
             }
         }
-        let class = filemar_core::scape::class::FileClass::of(self.listing.ext(item as usize));
+        let class = filemar_core::scape::class::FileClass::of(self.core.listing.ext(item as usize));
         Pic::File(super::super::fps::art::class_index(class) as u8)
     }
 
     fn plat_node(&self, item: u32) -> Option<&filemar_core::scape::scan::Node> {
-        let node = *self.views.plat.scan.nodes.get(self.listing.os_name(item as usize))?;
+        let node = *self.views.plat.scan.nodes.get(self.core.listing.os_name(item as usize))?;
         self.views.plat.scan.found.tree.as_deref()?.nodes.get(node as usize)
     }
 
@@ -148,7 +148,7 @@ impl FileList {
 
     /// The newest change in folder `item`: of everything the worker read in it, else of the folder itself.
     pub(super) fn plat_newest(&self, item: u32) -> i64 {
-        let own = self.listing.item(item as usize).modified;
+        let own = self.core.listing.item(item as usize).modified;
         self.plat_node(item).map_or(own, |n| n.modified.max(own))
     }
 
@@ -164,7 +164,7 @@ impl FileList {
 
     /// Starts the worker when the shown folder is read.
     pub(super) fn plat_scan(&mut self) {
-        let generation = self.load_generation;
+        let generation = self.core.load_generation;
         if self.views.plat.scan.job.fits(generation) || self.is_loading() {
             return;
         }
@@ -172,13 +172,16 @@ impl FileList {
         job.restart();
         job.set_source(Some(generation));
         self.views.plat.scan = Scan { job, ..Default::default() };
-        if self.search.is_some() || !self.has_local_items() || filemar_core::virtual_folder::is_virtual(&self.folder) {
+        if self.search.is_some()
+            || !self.has_local_items()
+            || filemar_core::virtual_folder::is_virtual(&self.core.folder)
+        {
             return;
         }
         let (mut tops, mut links) = (Vec::new(), Vec::new());
-        for &i in &self.view {
-            let it = self.listing.item(i as usize);
-            let name = self.listing.os_name(i as usize).to_owned();
+        for &i in &self.core.view {
+            let it = self.core.listing.item(i as usize);
+            let name = self.core.listing.os_name(i as usize).to_owned();
             if it.is_link() {
                 links.push(name);
             } else if it.is_dir() && tops.len() < tp::SCAN_FOLDERS {
@@ -191,11 +194,11 @@ impl FileList {
             files_per_dir: 0,
             dirs_per_dir: 0,
             max_nodes: tops.len() as u32 + 1,
-            show_hidden: self.show_hidden,
+            show_hidden: self.core.show_hidden,
             mounted_tops: true,
         };
         let (send, reader, root, hidden) =
-            (self.sender(), self.platform.dir_reader(), self.folder.clone(), self.show_hidden);
+            (self.sender(), self.core.platform.dir_reader(), self.core.folder.clone(), self.core.show_hidden);
         let _ = std::thread::Builder::new().name("plat-scan".into()).spawn(move || {
             let mut found = Found::default();
             if !tops.is_empty() {
@@ -223,7 +226,7 @@ impl FileList {
 
     /// The worker's findings arrived (dropped when they are for another load).
     pub(in crate::list) fn set_plat_found(&mut self, generation: u64, found: Found) {
-        if generation != self.load_generation {
+        if generation != self.core.load_generation {
             return;
         }
         let s = &mut self.views.plat.scan;

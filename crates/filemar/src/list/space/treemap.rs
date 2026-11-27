@@ -166,7 +166,7 @@ impl FileList {
             if selected || self.views.space.drop == Some(h.node) {
                 pt.stroke(h.rect, 0.0, ts::OUTLINE, colors.selected);
             }
-            if self.keyboard_focus && self.views.space.cursor == Some(h.node) {
+            if self.core.keyboard_focus && self.views.space.cursor == Some(h.node) {
                 pt.stroke(h.rect.shrink2(v2(1.0, 1.0)), 0.0, 1.0, colors.focus_ring);
             }
             let ink = colors.text_on(if h.opened { mix(fill, black, 0.12) } else { fill });

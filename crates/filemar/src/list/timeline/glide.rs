@@ -34,7 +34,7 @@ impl FileList {
         } else {
             return false;
         };
-        let max = if tl.frame.vertical { self.scroll.max().y } else { self.scroll.max().x };
+        let max = if tl.frame.vertical { self.core.scroll.max().y } else { self.core.scroll.max().x };
         let to = to.clamp(0.0, max.max(0.0));
         let from = self.timeline_offset();
         let settings = &Shared::get(cx).settings;

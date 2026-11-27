@@ -44,14 +44,14 @@ impl FileList {
         if self.metro_board_down(e, window, cx) {
             return cx.notify();
         }
-        window.focus(&self.focus, cx);
+        window.focus(&self.core.focus, cx);
         if self.rename.is_some() {
             self.finish_rename(true, window, cx);
         }
         self.views.metro.board.focus = false;
         let p = V2::from_point(e.position);
-        self.pointer.pos = p;
-        self.keyboard_focus = false;
+        self.core.pointer.pos = p;
+        self.core.keyboard_focus = false;
         self.type_ahead.reset();
         self.metro_sync_items();
         let mods = e.modifiers;
@@ -103,7 +103,7 @@ impl FileList {
             return;
         }
         let p = V2::from_point(e.position);
-        self.pointer.pos = p;
+        self.core.pointer.pos = p;
         let Some(press) = self.views.metro.input.press.as_mut() else {
             let hovered = if over { self.views.metro.station_at(p) } else { None };
             if hovered != self.views.metro.hovered {

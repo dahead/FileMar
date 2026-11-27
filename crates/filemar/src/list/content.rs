@@ -9,17 +9,17 @@ impl FileList {
     /// The items for a change in place (watcher changes, new batches, sizes): indices keep their meaning. Copies the
     /// listing only while a worker still reads the old one.
     pub(super) fn listing_mut(&mut self) -> &mut Listing {
-        self.content_version += 1;
-        Arc::make_mut(&mut self.listing)
+        self.core.content_version += 1;
+        Arc::make_mut(&mut self.core.listing)
     }
 
     /// Replaces the items and returns the old ones.
     pub(super) fn set_listing(&mut self, listing: Arc<Listing>) -> Arc<Listing> {
-        self.content_version += 1;
-        if !self.listing.same_names(&listing) {
-            self.index_epoch += 1;
+        self.core.content_version += 1;
+        if !self.core.listing.same_names(&listing) {
+            self.core.index_epoch += 1;
         }
-        std::mem::replace(&mut self.listing, listing)
+        std::mem::replace(&mut self.core.listing, listing)
     }
 
     /// Takes the items out (into the folder cache), leaving an empty listing.
@@ -29,13 +29,13 @@ impl FileList {
 
     /// Shared handle of the items for a worker, with what they are: (folder load, index epoch, content version).
     pub fn listing_handle(&self) -> (Arc<Listing>, ListingStamp) {
-        (self.listing.clone(), self.listing_stamp())
+        (self.core.listing.clone(), self.listing_stamp())
     }
 
     /// What an item index means: (folder load, index epoch). A refresh keeps the load but changes the epoch when
     /// it brings other items, so work that keeps item indices (a flat treemap) must compare both.
     pub(super) fn index_stamp(&self) -> (u64, u64) {
-        (self.load_generation, self.index_epoch)
+        (self.core.load_generation, self.core.index_epoch)
     }
 
     /// What a view built once from the items (treemap, calendar or metro map of server folders and search hits)
@@ -43,23 +43,27 @@ impl FileList {
     /// with the hits but is built only O(log n) times; `u32::MAX` once the search is done.
     pub(super) fn built_stamp(&self) -> BuiltStamp {
         let hits = match self.is_search_running() {
-            true => usize::BITS - self.listing.len().leading_zeros(),
+            true => usize::BITS - self.core.listing.len().leading_zeros(),
             false => u32::MAX,
         };
-        BuiltStamp { load: self.load_generation, epoch: self.index_epoch, hits }
+        BuiltStamp { load: self.core.load_generation, epoch: self.core.index_epoch, hits }
     }
 
     /// The icon cache's generation for the requests of the shown items: a new one once other items are shown.
     pub(super) fn icon_generation(&mut self, icons: &mut crate::icons::Icons) -> u64 {
-        if self.icon_generation.load != self.load_generation {
-            let id = icons.new_folder(self.icon_generation.id);
-            self.icon_generation = IconGeneration { id, load: self.load_generation };
+        if self.core.icon_generation.load != self.core.load_generation {
+            let id = icons.new_folder(self.core.icon_generation.id);
+            self.core.icon_generation = IconGeneration { id, load: self.core.load_generation };
         }
-        self.icon_generation.id
+        self.core.icon_generation.id
     }
 
     pub fn listing_stamp(&self) -> ListingStamp {
-        ListingStamp { load: self.load_generation, epoch: self.index_epoch, content: self.content_version }
+        ListingStamp {
+            load: self.core.load_generation,
+            epoch: self.core.index_epoch,
+            content: self.core.content_version,
+        }
     }
 }
 

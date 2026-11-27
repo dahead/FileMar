@@ -90,10 +90,10 @@ impl FileList {
         stripes: bool,
     ) {
         let Some(board) = self.views.metro.board.rect else {
-            self.scroll.to_item = None;
+            self.core.scroll.to_item = None;
             return;
         };
-        let p = self.palette;
+        let p = self.core.palette;
         let icon = m::ICON_SMALL;
         let row_h = (icon + m::ZOOM_ROW_PAD).max(m::LIST_ROW_HEIGHT);
         let width = (board.width() - 2.0 * m::LIST_MARGIN - scroll::BAR).max(0.0);
@@ -102,34 +102,35 @@ impl FileList {
         self.views.classic.header.cols.extend([(Column::Name, 0.0, width - size), (Column::Size, width - size, size)]);
         self.views.classic.header.bar = Rect::default();
         let layout = Layout::Details { row_h, top: tm::BOARD_TITLE, width, groups: Default::default() };
-        let n = self.view.len();
-        self.scroll.update(layout.content_size(n, board.size()), board.size());
-        if let Some(item) = self.scroll.to_item.take()
-            && let Some(row) = row_of(&self.view, item)
+        let n = self.core.view.len();
+        self.core.scroll.update(layout.content_size(n, board.size()), board.size());
+        if let Some(item) = self.core.scroll.to_item.take()
+            && let Some(row) = row_of(&self.core.view, item)
         {
-            self.scroll.show(layout.item_rect(row), tm::BOARD_TITLE);
+            self.core.scroll.show(layout.item_rect(row), tm::BOARD_TITLE);
         }
-        self.origin = board.min - self.scroll.offset;
-        self.layout = layout.clone();
+        self.core.origin = board.min - self.core.scroll.offset;
+        self.core.layout = layout.clone();
         self.drop_lost_rename();
         let body = Rect::from_min_max(v2(board.left(), board.top() + tm::BOARD_TITLE), board.max);
-        (self.body, self.views.metro.board.body) = (body, body);
-        if self.pointer.band.is_none() {
-            let on = over && body.contains(pointer) && !self.scroll.on_bar(pointer) && !self.metro_on_divider(pointer);
-            self.pointer.hovered = if on { layout.hit(pointer - self.origin, n) } else { None };
+        (self.core.body, self.views.metro.board.body) = (body, body);
+        if self.core.pointer.band.is_none() {
+            let on =
+                over && body.contains(pointer) && !self.core.scroll.on_bar(pointer) && !self.metro_on_divider(pointer);
+            self.core.pointer.hovered = if on { layout.hit(pointer - self.core.origin, n) } else { None };
         }
-        let viewport = Rect::from_min_size(self.scroll.offset, board.size());
-        let frame = Frame { layout, origin: self.origin, viewport, clip: body };
+        let viewport = Rect::from_min_size(self.core.scroll.offset, board.size());
+        let frame = Frame { layout, origin: self.core.origin, viewport, clip: body };
         pt.rect(board, 0.0, p.content);
         // The focus ring shows where the keyboard is: on the board or on the map.
-        let keyboard = self.keyboard_focus;
-        self.keyboard_focus = keyboard && self.views.metro.board.focus;
+        let keyboard = self.core.keyboard_focus;
+        self.core.keyboard_focus = keyboard && self.views.metro.board.focus;
         pt.clipped(body, |pt| details::paint(self, pt, &frame, ic, icon, stripes));
-        self.keyboard_focus = keyboard;
+        self.core.keyboard_focus = keyboard;
         self.paint_band(pt, &frame);
         self.paint_metro_board_title(pt, c, board);
         self.empty_message(pt, body);
-        self.scroll.paint(pt, body, pointer, p);
+        self.core.scroll.paint(pt, body, pointer, p);
         pt.rect(Rect::from_min_size(board.min, v2(1.0, board.height())), 0.0, c.divider);
     }
 
@@ -150,7 +151,7 @@ impl FileList {
         let left = dot.x + tm::STOP_RADIUS + tm::LABEL_GAP;
         let kicker = pt.shape(t("metro.departures"), Size::Small, faded(c.board_text, KICKER));
         pt.line(&kicker, left, top + small / 2.0, Size::Small);
-        let name = self.folder.file_name().unwrap_or(self.folder.as_os_str()).to_string_lossy();
+        let name = self.core.folder.file_name().unwrap_or(self.core.folder.as_os_str()).to_string_lossy();
         let max = (band.right() - m::CELL_PAD - left).max(0.0);
         let (line, _) = pt.name_line_in(&name, Size::Map, c.board_text, max);
         pt.line(&line, left, dot.y, Size::Map);
@@ -204,7 +205,7 @@ impl FileList {
             cx.notify(); // the divider's cursor
             return true;
         }
-        if self.pointer.hovered.take().is_some() {
+        if self.core.pointer.hovered.take().is_some() {
             cx.notify();
         }
         false
@@ -246,7 +247,7 @@ impl FileList {
         if e.modifiers.control || e.modifiers.platform {
             return true;
         }
-        let notch = self.layout.notch(Shared::get(cx).settings.scroll_lines);
+        let notch = self.core.layout.notch(Shared::get(cx).settings.scroll_lines);
         let d = e.delta.pixel_delta(gpui::px(notch / LINES_PER_NOTCH));
         let lines = match e.delta {
             gpui::ScrollDelta::Lines(l) => l.y / LINES_PER_NOTCH,
@@ -263,10 +264,10 @@ impl FileList {
 
     /// The row of the board under window point `p`.
     pub(in crate::list) fn metro_board_row_at(&self, p: V2) -> Option<usize> {
-        if !self.metro_board_holds(p) || self.scroll.on_bar(p) {
+        if !self.metro_board_holds(p) || self.core.scroll.on_bar(p) {
             return None;
         }
-        self.layout.hit(p - self.origin, self.view.len())
+        self.core.layout.hit(p - self.core.origin, self.core.view.len())
     }
 
     /// Whether the keyboard is on the board (the list's own keys then work on its rows).
@@ -277,7 +278,7 @@ impl FileList {
     /// Where the rename field of row `row` goes: over its name on the board (`None` without the board).
     pub(in crate::list) fn metro_rename_rect(&self, row: usize) -> Option<Rect> {
         self.views.metro.board.rect?;
-        let item = self.layout.item_rect(row).translate(self.origin);
+        let item = self.core.layout.item_rect(row).translate(self.core.origin);
         let (x, w) = self.views.classic.header.cols.iter().find(|c| c.0 == Column::Name).map(|c| (c.1, c.2))?;
         let left = item.left() + x + m::CELL_PAD + m::ICON_SMALL + m::ICON_GAP - 4.0;
         let (h, cy) = (m::LIST_ROW_HEIGHT - 4.0, item.center().y);
@@ -288,12 +289,12 @@ impl FileList {
     /// itself, nor one without access), the ground and the board's title the tab's folder.
     pub(in crate::list) fn metro_drop_target(&mut self, p: V2, dragged: &[PathBuf]) -> Option<PathBuf> {
         if self.views.metro.board.rect.is_some_and(|r| r.contains(p)) {
-            return Some(self.folder.clone());
+            return Some(self.core.folder.clone());
         }
         if !self.views.metro.area.contains(p) {
             return None;
         }
-        let Some(s) = self.views.metro.station_at(p) else { return Some(self.folder.clone()) };
+        let Some(s) = self.views.metro.station_at(p) else { return Some(self.core.folder.clone()) };
         let node = self.views.metro.map.stations[s as usize].node;
         if self.metro_flag(node, filemar_core::scape::scan::flags::DENIED) {
             return None;

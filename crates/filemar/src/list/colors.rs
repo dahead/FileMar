@@ -37,12 +37,12 @@ impl FileList {
         if self.search.is_some() {
             return;
         }
-        let here = places.children(&self.folder);
+        let here = places.children(&self.core.folder);
         if !here.is_empty() {
-            let case = self.platform.path_case();
-            for i in 0..self.listing.len() {
-                let name = self.listing.os_name(i);
-                if self.listing.item(i).is_dir()
+            let case = self.core.platform.path_case();
+            for i in 0..self.core.listing.len() {
+                let name = self.core.listing.os_name(i);
+                if self.core.listing.item(i).is_dir()
                     && let Some((_, place)) = here.iter().find(|(n, _)| case.os_eq(n, name))
                 {
                     self.colors.places.insert(i as u32, *place);
@@ -52,17 +52,17 @@ impl FileList {
         if colors.is_empty() {
             return;
         }
-        self.colors.inherited = colors.inherited(&self.folder);
-        let children = colors.children_of(&self.folder);
+        self.colors.inherited = colors.inherited(&self.core.folder);
+        let children = colors.children_of(&self.core.folder);
         if children.is_empty() {
             return;
         }
         let case = colors.case();
-        for i in 0..self.listing.len() {
-            if !self.listing.item(i).is_dir() {
+        for i in 0..self.core.listing.len() {
+            if !self.core.listing.item(i).is_dir() {
                 continue;
             }
-            let key = case.key(self.listing.name(i));
+            let key = case.key(self.core.listing.name(i));
             if let Some((_, color)) = children.iter().find(|(name, _)| *name == key) {
                 self.colors.items.insert(i as u32, *color);
             }
@@ -91,8 +91,8 @@ impl FileList {
             return cloud;
         }
         let Some(locations) = (if net.ready { Some(&net.cloud) } else { self.locations.get() }) else { return false };
-        let case = self.platform.path_case();
-        let cloud = locations.iter().any(|l| l.sync_state && case.is_under(&self.folder, &l.path));
+        let case = self.core.platform.path_case();
+        let cloud = locations.iter().any(|l| l.sync_state && case.is_under(&self.core.folder, &l.path));
         self.cloud = Some((cloud, version));
         cloud
     }

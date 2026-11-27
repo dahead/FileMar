@@ -77,7 +77,7 @@ pub(super) struct ItemTags {
 
 impl FileList {
     fn tags_key(&self) -> Key {
-        (self.load_generation, self.index_epoch)
+        (self.core.load_generation, self.core.index_epoch)
     }
 
     /// Tags are read in real folders and tag views (not in search results, archives, This PC or the trash).
@@ -88,7 +88,7 @@ impl FileList {
     /// The folder was read completely: reads the tags of all its items.
     pub(super) fn read_all_tags(&mut self, cx: &Context<Self>) {
         self.reset_tags_if_stale();
-        if !self.reads_tags() || self.listing.is_empty() {
+        if !self.reads_tags() || self.core.listing.is_empty() {
             self.sync_index(Vec::new(), cx);
             return;
         }
@@ -101,8 +101,8 @@ impl FileList {
         let job = Job::All {
             key: self.tags_key(),
             id,
-            listing: self.listing.clone(),
-            folder: self.folder.clone(),
+            listing: self.core.listing.clone(),
+            folder: self.core.folder.clone(),
             order: self.order.clone(),
         };
         self.send_tag_job(job);
@@ -135,7 +135,7 @@ impl FileList {
     fn start_tag_worker(&self) -> Option<Sender<Job>> {
         let (tx, rx) = channel::<Job>();
         let send = self.sender();
-        let store = self.platform.tags();
+        let store = self.core.platform.tags();
         let current = self.tags.current.clone();
         std::thread::Builder::new()
             .name("tags".into())
@@ -225,8 +225,11 @@ impl FileList {
         }
         let done = read.done.is_some_and(|id| id == self.tags.current.load(Ordering::Relaxed));
         if done {
-            let tagged =
-                self.tags.values.iter().map(|(&i, t)| (self.listing.name(i as usize).to_owned(), t.value.to_string()));
+            let tagged = self
+                .tags
+                .values
+                .iter()
+                .map(|(&i, t)| (self.core.listing.name(i as usize).to_owned(), t.value.to_string()));
             self.sync_index(tagged.collect(), cx);
         }
         if changed && (done || read.done.is_none()) && self.uses_tag_order() {
@@ -239,13 +242,13 @@ impl FileList {
     /// Tells the tag index which items of the shown folder carry tags.
     fn sync_index(&self, tagged: Vec<(String, String)>, cx: &gpui::App) {
         if self.reads_tags() && !self.in_tag_view() && self.error.is_none() {
-            Shared::get(cx).tag_index.send(crate::tag_index::Msg::SyncFolder(self.folder.clone(), tagged));
+            Shared::get(cx).tag_index.send(crate::tag_index::Msg::SyncFolder(self.core.folder.clone(), tagged));
         }
     }
 
     /// The list sorts or groups by tags.
     fn uses_tag_order(&self) -> bool {
-        self.sort.key == filemar_core::listing::sort::SortKey::Tags
+        self.core.sort.key == filemar_core::listing::sort::SortKey::Tags
             || self.group_by == filemar_core::listing::group::GroupBy::Tags
     }
 
@@ -284,7 +287,7 @@ impl FileList {
     pub fn selection_tag_counts(&self) -> (usize, Vec<usize>) {
         let mut counts = vec![0; self.tags.colors.len()];
         let mut total = 0;
-        for i in self.sel.in_order(&self.view) {
+        for i in self.core.sel.in_order(&self.core.view) {
             total += 1;
             let mut rest = self.tag_mask(i);
             while rest != 0 {
@@ -303,13 +306,13 @@ impl FileList {
             self.read_item_tags(self.all_tagged_items());
             return;
         }
-        let case = self.platform.path_case();
-        let folder = case.path_key(&self.folder);
+        let case = self.core.platform.path_case();
+        let folder = case.path_key(&self.core.folder);
         let mut items = Vec::new();
         for path in paths {
             let (Some(parent), Some(name)) = (path.parent(), path.file_name()) else { continue };
             if case.path_key(parent) == folder
-                && let Some(i) = self.names.lookup(&self.listing, name)
+                && let Some(i) = self.names.lookup(&self.core.listing, name)
             {
                 items.push(i as u32);
             }
@@ -351,7 +354,7 @@ impl FileList {
         if self.tags.values.is_empty() {
             return Vec::new();
         }
-        let mut masks = vec![0; self.listing.len()];
+        let mut masks = vec![0; self.core.listing.len()];
         for (&i, t) in &self.tags.values {
             if let Some(m) = masks.get_mut(i as usize) {
                 *m = t.mask;

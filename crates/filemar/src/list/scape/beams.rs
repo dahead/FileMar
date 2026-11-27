@@ -94,7 +94,7 @@ impl FileList {
             let hit = match block.owner {
                 Owner::Root => false,
                 Owner::Row(row) => {
-                    self.view.get(row as usize).is_some_and(|&i| matches(self.listing.lower(i as usize)))
+                    self.core.view.get(row as usize).is_some_and(|&i| matches(self.core.listing.lower(i as usize)))
                 }
                 Owner::Node(n) => tree.is_some_and(|t| matches(t.lower(n))),
                 Owner::Behind(0) => false,
@@ -148,7 +148,7 @@ impl FileList {
             before.checked_sub(1).and_then(|i| hits.get(i)).or(hits.last())
         };
         if let Some(&b) = target {
-            self.keyboard_focus = true;
+            self.core.keyboard_focus = true;
             self.fsn_go_to(b, cx);
         }
     }

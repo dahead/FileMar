@@ -17,7 +17,7 @@ use std::sync::Arc;
 
 impl FileList {
     fn wants_groups(&self) -> bool {
-        self.group_by != GroupBy::None && self.mode == ViewMode::Details
+        self.group_by != GroupBy::None && self.core.mode == ViewMode::Details
     }
 
     /// The view changed to or from details: group or ungroup it.
@@ -41,8 +41,9 @@ impl FileList {
             let (by, folders) = (self.group_by, self.folders);
             // Groups by type of another folder do not fit: each extension stays a group until the next paint.
             let types: &[u32] =
-                if self.type_groups.stamp.0 == self.load_generation { &self.type_groups.ranks } else { &[] };
-            self.groups = group::group_tagged(&self.listing, &mut self.view, by, folders, today, &masks, types);
+                if self.type_groups.stamp.0 == self.core.load_generation { &self.type_groups.ranks } else { &[] };
+            self.groups =
+                group::group_tagged(&self.core.listing, &mut self.core.view, by, folders, today, &masks, types);
         }
         self.group_rows = self.groups.iter().map(|g| g.first_row).collect::<Vec<_>>().into();
     }
@@ -52,14 +53,15 @@ impl FileList {
     pub(super) fn type_groups_stale(&self, icons: &Icons) -> bool {
         self.grouped
             && self.group_by == GroupBy::Type
-            && self.type_groups.stamp != (self.load_generation, self.listing.extensions().len(), icons.names_received())
+            && self.type_groups.stamp
+                != (self.core.load_generation, self.core.listing.extensions().len(), icons.names_received())
     }
 
     /// Groups the extensions by their type name (the details view's Type column: the system's name, else
     /// [`super::details::type_fallback`]) and groups the view again when that changed the groups. Names still being
     /// looked up arrive later and change the stamp, so the view is grouped again then.
     pub(super) fn sync_type_groups(&mut self, icons: &mut Icons) {
-        let exts = self.listing.extensions();
+        let exts = self.core.listing.extensions();
         let mut names: Vec<(String, u16)> = (0..exts.len() as u16)
             .map(|id| {
                 let ext = exts.name(id);
@@ -81,8 +83,8 @@ impl FileList {
             ranks[*id as usize] = rank;
         }
         // The view of a newly shown folder was grouped without them (see `apply_groups`).
-        let new_folder = self.type_groups.stamp.0 != self.load_generation;
-        self.type_groups.stamp = (self.load_generation, exts.len(), icons.names_received());
+        let new_folder = self.type_groups.stamp.0 != self.core.load_generation;
+        self.type_groups.stamp = (self.core.load_generation, exts.len(), icons.names_received());
         if new_folder || ranks != self.type_groups.ranks {
             self.type_groups.ranks = ranks;
             self.rebuild_view();
@@ -113,7 +115,7 @@ impl FileList {
                 GroupLabel::Tag(pos) => text.push_str(self.tag_name(pos.into())),
                 GroupLabel::Duplicate(g) => self.duplicate_group_title(g, &mut text),
                 GroupLabel::Extension(id) => {
-                    let ext = self.listing.extensions().name(id);
+                    let ext = self.core.listing.extensions().name(id);
                     match icons.type_name(ext, false) {
                         Some(name) => text.push_str(name),
                         None => super::details::type_fallback(ext, false, &mut text),

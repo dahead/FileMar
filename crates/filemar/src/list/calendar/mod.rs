@@ -124,7 +124,7 @@ fn repick(table: &Table, files: &[u32], paths: &mut Vec<PathBuf>, picked: &mut V
 
 impl FileList {
     pub(super) fn is_calendar(&self) -> bool {
-        self.mode == ViewMode::Calendar
+        self.core.mode == ViewMode::Calendar
     }
 
     /// The tooltip to show: the hovered square or row on screen and a key of what it shows.
@@ -174,9 +174,9 @@ impl FileList {
             self.views.calendar.repick.clear();
         }
         let local = self.search.is_none() && self.has_local_items();
-        if self.views.calendar.root.as_deref() != Some(self.folder.as_path()) {
+        if self.views.calendar.root.as_deref() != Some(self.core.folder.as_path()) {
             let cal = &mut *self.views.calendar;
-            cal.root = Some(self.folder.clone());
+            cal.root = Some(self.core.folder.clone());
             cal.table = None;
             cal.picked.clear();
             cal.repick.clear();

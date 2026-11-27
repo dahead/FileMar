@@ -39,7 +39,7 @@ impl FileList {
     /// The path of what `spot` stands for and whether it is a folder (the end piece: its shelf's folder).
     pub(super) fn library_path(&self, spot: Spot) -> Option<(PathBuf, bool)> {
         if let Some(item) = self.library_item(spot) {
-            return Some((self.item_path(item as usize), self.listing.item(item as usize).is_dir()));
+            return Some((self.item_path(item as usize), self.core.listing.item(item as usize).is_dir()));
         }
         match spot {
             Spot::Plate(s) | Spot::More(s) => Some((self.library_shelf_path(s)?, true)),
@@ -54,7 +54,7 @@ impl FileList {
     /// The lowercase name of what `spot` stands for (type-ahead).
     pub(super) fn library_lower(&self, spot: Spot) -> Option<&str> {
         if let Some(item) = self.library_item(spot) {
-            return Some(self.listing.lower(item as usize));
+            return Some(self.core.listing.lower(item as usize));
         }
         let Spot::Book(s, k) = spot else { return None };
         let read = self.library_shelf(s).filter(|_| s > 0)?;
@@ -64,20 +64,20 @@ impl FileList {
     /// Whether `spot` is selected.
     pub(super) fn library_selected(&self, spot: Spot) -> bool {
         if let Some(item) = self.library_item(spot) {
-            return self.sel.is_selected(item);
+            return self.core.sel.is_selected(item);
         }
         let Some((folder, i)) = self.library_deep_of(spot) else { return false };
         let read = self.library_shelf(spot.shelf());
-        read.is_some_and(|r| self.deep.contains(&folder, r.shelf.listing.os_name(i as usize)))
+        read.is_some_and(|r| self.core.deep.contains(&folder, r.shelf.listing.os_name(i as usize)))
     }
 
     /// Selects (`on`) or deselects `spot`.
     fn library_set(&mut self, spot: Spot, on: bool) {
         if let Some(item) = self.library_item(spot) {
-            self.sel.set(item, on);
+            self.core.sel.set(item, on);
             if on {
-                self.sel.cursor = Some(item);
-                self.views.library.seen_cursor = self.sel.cursor;
+                self.core.sel.cursor = Some(item);
+                self.views.library.seen_cursor = self.core.sel.cursor;
             }
             return;
         }
@@ -85,7 +85,7 @@ impl FileList {
         let Some(shelf) = self.library_shelf(spot.shelf()).map(|r| r.shelf.clone()) else { return };
         let it = shelf.listing.item(i as usize);
         let item = DeepItem { dir: it.is_dir(), size: it.size };
-        self.deep.set(&folder, shelf.listing.os_name(i as usize), item, on);
+        self.core.deep.set(&folder, shelf.listing.os_name(i as usize), item, on);
     }
 
     /// Selects `spot` and puts the keyboard on it: alone, or (`toggle`, Ctrl) added or removed, or (`extend`,
@@ -128,17 +128,17 @@ impl FileList {
 
     /// Lets the list's selection and the books selected below the folder go.
     pub(super) fn library_clear_selection(&mut self) {
-        self.sel.clear();
+        self.core.sel.clear();
         self.deep_clear();
     }
 
     /// The keyboard follows the list's cursor where it moved without the view (type-ahead, select all).
     pub(super) fn library_follow_cursor(&mut self) {
-        if self.sel.cursor == self.views.library.seen_cursor {
+        if self.core.sel.cursor == self.views.library.seen_cursor {
             return;
         }
-        self.views.library.seen_cursor = self.sel.cursor;
-        let Some(item) = self.sel.cursor else { return };
+        self.views.library.seen_cursor = self.core.sel.cursor;
+        let Some(item) = self.core.sel.cursor else { return };
         let lib = &*self.views.library;
         let spot = match lib.files.iter().position(|&i| i == item) {
             Some(k) => Some(Spot::Book(0, k as u32)),
@@ -206,7 +206,7 @@ impl FileList {
                 let mut text = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
                 let (size, modified) = match self.library_item(spot) {
                     Some(item) => {
-                        let it = self.listing.item(item as usize);
+                        let it = self.core.listing.item(item as usize);
                         (it.size, it.modified)
                     }
                     None => {
@@ -232,8 +232,10 @@ impl FileList {
             }
             Spot::Plate(s) => {
                 let name = self.library_shelf_path(s).and_then(|p| p.file_name().map(|n| n.to_os_string()));
-                let mut text = name
-                    .map_or_else(|| self.folder.to_string_lossy().into_owned(), |n| n.to_string_lossy().into_owned());
+                let mut text = name.map_or_else(
+                    || self.core.folder.to_string_lossy().into_owned(),
+                    |n| n.to_string_lossy().into_owned(),
+                );
                 if let Some(n) = self.library_shelf_count(s) {
                     super::super::format::thousands(n as u64, &mut buf);
                     text.push_str("  ·  ");
@@ -256,7 +258,7 @@ impl FileList {
     /// Why subfolder shelf `s` could not be read.
     fn library_shelf_error(&self, s: u32) -> Option<&str> {
         let &item = self.views.library.dirs.get((s as usize).checked_sub(1)?)?;
-        match self.views.library.shelves.get(self.listing.os_name(item as usize))? {
+        match self.views.library.shelves.get(self.core.listing.os_name(item as usize))? {
             super::ShelfState::Failed { error, .. } => Some(error),
             _ => None,
         }
@@ -285,7 +287,7 @@ impl FileList {
             Some(s) => Spot::Plate(s.shelf()),
             None => Spot::Plate(self.library_board_at(p).map_or(0, |b| self.library_board(b).shelf)),
         };
-        let path = self.library_path(target).map_or_else(|| self.folder.clone(), |(p, _)| p);
+        let path = self.library_path(target).map_or_else(|| self.core.folder.clone(), |(p, _)| p);
         if dragged.iter().any(|d| path.starts_with(d)) {
             self.views.library.drop = None;
             return None;

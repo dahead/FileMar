@@ -19,8 +19,8 @@ impl FileList {
         if self.has_picked() {
             return self.scape_open_picked_location(cx);
         }
-        let Some(i) = self.sel.in_order(&self.view).next() else { return };
-        let (folder, name) = (self.item_folder(i as usize), self.listing.name(i as usize).to_owned());
+        let Some(i) = self.core.sel.in_order(&self.core.view).next() else { return };
+        let (folder, name) = (self.item_folder(i as usize), self.core.listing.name(i as usize).to_owned());
         self.navigate(folder, cx);
         self.reselect = Some(vec![name]);
     }
@@ -28,7 +28,7 @@ impl FileList {
     /// The folder was opened from outside in this tab: shows it unfiltered (reading it again) and selects `select`
     /// once it is read.
     pub fn show_from_outside(&mut self, folder: PathBuf, select: Option<String>, cx: &mut Context<Self>) {
-        if self.search.is_some() || folder != self.folder {
+        if self.search.is_some() || folder != self.core.folder {
             self.navigate(folder, cx);
         } else {
             self.reset_find();
@@ -42,14 +42,14 @@ impl FileList {
 
     /// Exactly one item is selected and it is a symbolic link or junction.
     pub fn selected_link(&self) -> bool {
-        let mut selected = self.sel.in_order(&self.view);
-        matches!((selected.next(), selected.next()), (Some(i), None) if self.listing.item(i as usize).is_link())
+        let mut selected = self.core.sel.in_order(&self.core.view);
+        matches!((selected.next(), selected.next()), (Some(i), None) if self.core.listing.item(i as usize).is_link())
     }
 
     /// Shows the selected link's target in its folder, selected (resolved on a worker; a relative target is
     /// relative to the link's folder).
     pub fn open_link_target(&self) {
-        let Some(i) = self.sel.in_order(&self.view).next() else { return };
+        let Some(i) = self.core.sel.in_order(&self.core.view).next() else { return };
         let (link, send) = (self.item_path(i as usize), self.sender());
         let _ = std::thread::Builder::new().name("link-target".into()).spawn(move || {
             let target = match std::fs::read_link(&link) {
@@ -77,7 +77,7 @@ impl FileList {
         if targets.is_empty() || !self.has_local_items() {
             return;
         }
-        let (platform, dir, send) = (self.platform, self.folder.clone(), self.sender());
+        let (platform, dir, send) = (self.core.platform, self.core.folder.clone(), self.sender());
         let lnk = platform.capabilities().shell_links;
         let _ = std::thread::Builder::new().name("create-link".into()).spawn(move || {
             for target in targets {
@@ -99,8 +99,8 @@ impl FileList {
         if self.has_picked() {
             return self.picked_items().into_iter().filter(|(_, folder)| *folder).map(|(path, _)| path).collect();
         }
-        let own = self.sel.in_order(&self.view).filter(|&i| self.listing.item(i as usize).is_dir());
-        let deep = self.deep.items().into_iter().filter(|(_, dir)| *dir).map(|(p, _)| p);
+        let own = self.core.sel.in_order(&self.core.view).filter(|&i| self.core.listing.item(i as usize).is_dir());
+        let deep = self.core.deep.items().into_iter().filter(|(_, dir)| *dir).map(|(p, _)| p);
         own.map(|i| self.item_path(i as usize)).chain(deep).collect()
     }
 
@@ -108,9 +108,9 @@ impl FileList {
     pub fn open_terminal(&self) {
         let dir = match self.selected_folder_paths().as_slice() {
             [one] => one.clone(),
-            _ => self.folder.clone(),
+            _ => self.core.folder.clone(),
         };
-        let (platform, send) = (self.platform, self.sender());
+        let (platform, send) = (self.core.platform, self.sender());
         let _ = std::thread::Builder::new().name("open-terminal".into()).spawn(move || {
             if let Err(e) = platform.open_terminal(&dir) {
                 send(Async::Error(filemar_core::tf!("common.cannot_open_terminal", e)));

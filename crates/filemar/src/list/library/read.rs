@@ -40,7 +40,7 @@ impl FileList {
         let in_view: Vec<OsString> = wanted
             .iter()
             .filter_map(|&s| lib.dirs.get(s as usize - 1))
-            .map(|&i| self.listing.os_name(i as usize).to_owned())
+            .map(|&i| self.core.listing.os_name(i as usize).to_owned())
             .collect();
         for name in &in_view {
             match lib.shelves.get_mut(name) {
@@ -81,9 +81,9 @@ impl FileList {
     /// Reads the shelf of subfolder `name` on a worker (a stale shelf stays shown until it arrives).
     fn library_start_reading(&mut self, name: OsString) {
         let control = Control::new();
-        let path: PathBuf = self.folder.join(&name);
+        let path: PathBuf = self.core.folder.join(&name);
         let (id, send, reader, sort) =
-            (self.views.library.generation, self.sender(), self.platform.dir_reader(), self.sort);
+            (self.views.library.generation, self.sender(), self.core.platform.dir_reader(), self.core.sort);
         let frame = self.views.library.frame;
         // A stale shelf keeps its books while it is read again: it is only marked as no longer stale.
         match self.views.library.shelves.get_mut(&name) {
@@ -120,7 +120,7 @@ impl FileList {
         let state = match result {
             Ok(shelf) => {
                 self.library_drop_gone(&name, &shelf);
-                let hidden = self.show_hidden;
+                let hidden = self.core.show_hidden;
                 let listing = &shelf.listing;
                 let shown =
                     shelf.order.iter().copied().filter(|&i| hidden || !listing.item(i as usize).is_hidden()).collect();
@@ -132,7 +132,7 @@ impl FileList {
                     colors,
                     colors_version: u64::MAX,
                     // Read with a sort order changed meanwhile: shown, and read again in the new one.
-                    stale: sort != self.sort,
+                    stale: sort != self.core.sort,
                     seen,
                     again: None,
                 })
@@ -144,12 +144,12 @@ impl FileList {
 
     /// Books selected on the shelf of subfolder `name` that `shelf` no longer holds leave the selection.
     fn library_drop_gone(&mut self, name: &OsString, shelf: &Shelf) {
-        let folder = self.folder.join(name);
-        let Some(selected) = self.deep.of(&folder) else { return };
+        let folder = self.core.folder.join(name);
+        let Some(selected) = self.core.deep.of(&folder) else { return };
         let listing = &shelf.listing;
         let gone: Vec<PathBuf> =
             selected.keys().filter(|n| listing.find(n).is_none()).map(|n| folder.join(n)).collect();
-        self.deep.remove_paths(&gone);
+        self.core.deep.remove_paths(&gone);
     }
 
     /// Drops the read shelves seen longest ago past [`ts::KEPT`].

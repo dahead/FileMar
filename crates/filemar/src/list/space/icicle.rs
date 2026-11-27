@@ -67,7 +67,7 @@ impl FileList {
             if self.views.space.drop == Some(h.node) && h.node != NONE {
                 pt.stroke(h.rect, ts::RADIUS, ts::OUTLINE, colors.selected);
             }
-            if self.keyboard_focus && self.views.space.cursor == Some(h.node) {
+            if self.core.keyboard_focus && self.views.space.cursor == Some(h.node) {
                 pt.stroke(h.rect, ts::RADIUS, 1.0, colors.focus_ring);
             }
             let Some(n) = node else { continue };

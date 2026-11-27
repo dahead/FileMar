@@ -52,7 +52,7 @@ impl FileList {
     /// The aimed folder in a new tab.
     fn fps_hand_new_tab(&mut self, cx: &mut Context<Self>) {
         if let Some(item) = self.views.fps.aim.and_then(|t| self.fps_target_item(t))
-            && self.listing.item(item as usize).is_dir()
+            && self.core.listing.item(item as usize).is_dir()
         {
             cx.emit(ListEvent::OpenInNewTab(self.item_path(item as usize)));
         }
@@ -84,7 +84,7 @@ impl FileList {
     /// The beam gun: into the aimed folder or wing, in front of the aimed file, or (`second`) out to the parent.
     fn fps_beam(&mut self, second: bool, cx: &mut Context<Self>) {
         if second {
-            if filemar_core::virtual_folder::parent(&self.folder, true).is_none() {
+            if filemar_core::virtual_folder::parent(&self.core.folder, true).is_none() {
                 self.fps_toast(t("fps.top_level").to_owned(), cx);
                 return cx.notify();
             }
@@ -151,7 +151,7 @@ impl FileList {
             let text = if held { color } else { dim };
             let width = f32::from(pt.shape(&label, Size::Small, text).width()) + 2.0 * tf::PLATE_PAD;
             let r = Rect::from_min_size(v2(right - width, y - tf::SLOT / 2.0), v2(width, tf::SLOT));
-            let bg = if held { crate::theme::mix(self.palette.accent, tf::PLATE_SOLID, 0.45) } else { fill };
+            let bg = if held { crate::theme::mix(self.core.palette.accent, tf::PLATE_SOLID, 0.45) } else { fill };
             pt.rect(r, tf::PLATE_RADIUS, bg);
             pt.text(v2(r.left() + tf::PLATE_PAD, y), Align::Left, &label, Size::Small, text);
             right = r.left() - tf::SLOT_GAP;

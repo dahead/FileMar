@@ -28,19 +28,19 @@ pub(super) struct ItemState {
 impl FileList {
     pub(super) fn item_state(&self, item: u32, row: usize) -> ItemState {
         ItemState {
-            selected: self.sel.is_selected(item),
-            hovered: self.pointer.hovered == Some(row) && self.pointer.band.is_none(),
-            pressed: self.pointer.pressed == Some(row),
-            focused: self.keyboard_focus && self.sel.cursor == Some(item),
-            drop_target: self.drop_row == Some(row),
-            inactive: self.inactive,
+            selected: self.core.sel.is_selected(item),
+            hovered: self.core.pointer.hovered == Some(row) && self.core.pointer.band.is_none(),
+            pressed: self.core.pointer.pressed == Some(row),
+            focused: self.core.keyboard_focus && self.core.sel.cursor == Some(item),
+            drop_target: self.core.drop_row == Some(row),
+            inactive: self.core.inactive,
         }
     }
 
     /// Marks the list as the unfocused half of the shown split view (its selection turns gray) or not.
     pub fn set_inactive(&mut self, inactive: bool, cx: &mut gpui::Context<Self>) {
-        if self.inactive != inactive {
-            self.inactive = inactive;
+        if self.core.inactive != inactive {
+            self.core.inactive = inactive;
             cx.notify();
         }
     }
@@ -95,23 +95,23 @@ pub(super) fn icon(
     under: Rgba,
 ) {
     let i = item as usize;
-    let it = list.listing.item(i);
+    let it = list.core.listing.item(i);
     let px = (size * c.scale).round() as u32;
-    let name = list.listing.os_name(i);
-    let ext = list.listing.ext(i);
-    let generation = list.icon_generation.id;
+    let name = list.core.listing.os_name(i);
+    let ext = list.core.listing.ext(i);
+    let generation = list.core.icon_generation.id;
     let mut found: Option<Icon> = None;
     // Search results lie in subfolders (a path per visible item, only while results are shown).
     let folder = match list.search {
         Some(_) => std::borrow::Cow::Owned(list.item_folder(i)),
-        None => std::borrow::Cow::Borrowed(list.folder.as_path()),
+        None => std::borrow::Cow::Borrowed(list.core.folder.as_path()),
     };
     // Items on a server are not on this computer: their type's icon (no file is read for it).
     let local = !filemar_core::remote::is_remote(&folder);
     if local && c.thumbnails && !it.is_dir() && !it.is_cloud_only() {
         found = c.icons.thumbnail(&folder, name, (it.modified, it.size), px, generation);
     }
-    if found.is_none() && local && list.platform.needs_item_icon(ext, it.attrs) {
+    if found.is_none() && local && list.core.platform.needs_item_icon(ext, it.attrs) {
         found = c.icons.item_icon(&folder, name, px, generation);
     }
     let color = if it.is_dir() { list.folder_color(item) } else { None };

@@ -63,7 +63,7 @@ impl FileList {
             self.views.fps.live.ghosts.push(Ghost { x: s.x, y: s.y, z, art, scale, start: now });
         }
         for &i in &applied.added {
-            self.views.fps.live.spawned.push((hash_name(self.listing.os_name(i as usize)), now));
+            self.views.fps.live.spawned.push((hash_name(self.core.listing.os_name(i as usize)), now));
         }
     }
 
@@ -72,7 +72,7 @@ impl FileList {
         if self.views.fps.live.spawned.is_empty() {
             return 1.0;
         }
-        let h = hash_name(self.listing.os_name(item as usize));
+        let h = hash_name(self.core.listing.os_name(item as usize));
         match self.views.fps.live.spawned.iter().rev().find(|s| s.0 == h) {
             Some(&(_, t)) => {
                 let k = ((now - t) as f32 / tf::SPAWN).clamp(0.0, 1.0);
@@ -107,7 +107,7 @@ impl FileList {
     /// The entry count of folder `item`, once read.
     pub(super) fn fps_count(&self, item: u32) -> Option<u32> {
         let c = &self.views.fps.counts;
-        let node = *c.nodes.get(self.listing.os_name(item as usize))?;
+        let node = *c.nodes.get(self.core.listing.os_name(item as usize))?;
         let n = &c.tree.as_deref()?.nodes[node as usize];
         (n.kind == NodeKind::Folder { read: true }).then_some(n.entries)
     }
@@ -130,7 +130,7 @@ impl FileList {
 
     /// Starts reading the subfolders' entry counts when the shown folder is read.
     pub(super) fn fps_scan(&mut self) {
-        let generation = self.load_generation;
+        let generation = self.core.load_generation;
         if self.views.fps.counts.job.fits(generation) || self.is_loading() {
             return;
         }
@@ -142,11 +142,12 @@ impl FileList {
             return;
         }
         let tops: Vec<OsString> = self
+            .core
             .view
             .iter()
-            .filter(|&&i| self.listing.item(i as usize).is_dir())
+            .filter(|&&i| self.core.listing.item(i as usize).is_dir())
             .take(tf::SCAN_FOLDERS)
-            .map(|&i| self.listing.os_name(i as usize).to_owned())
+            .map(|&i| self.core.listing.os_name(i as usize).to_owned())
             .collect();
         if tops.is_empty() {
             return;
@@ -157,10 +158,10 @@ impl FileList {
             files_per_dir: 0,
             dirs_per_dir: 0,
             max_nodes: tops.len() as u32 + 1,
-            show_hidden: self.show_hidden,
+            show_hidden: self.core.show_hidden,
             mounted_tops: true,
         };
-        let (send, reader, root) = (self.sender(), self.platform.dir_reader(), self.folder.clone());
+        let (send, reader, root) = (self.sender(), self.core.platform.dir_reader(), self.core.folder.clone());
         let _ = std::thread::Builder::new().name("fps-count".into()).spawn(move || {
             if let Ok(tree) = scan(&root, &tops, reader.as_ref(), limits, &control) {
                 send(Async::Fps(generation, Arc::new(tree), tops));
@@ -170,7 +171,7 @@ impl FileList {
 
     /// Counts arrived from the worker (dropped when they are for another load).
     pub(in crate::list) fn set_fps_counts(&mut self, generation: u64, tree: Arc<Tree>, names: Vec<OsString>) {
-        if generation != self.load_generation {
+        if generation != self.core.load_generation {
             return;
         }
         let c = &mut self.views.fps.counts;

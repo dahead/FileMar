@@ -14,19 +14,19 @@ use std::collections::HashMap;
 impl FileList {
     /// Lays out the shown part (`cleanup`: duplicates of a comparison are looked for).
     pub(super) fn plat_build(&mut self, cleanup: bool) {
-        let start = (self.views.plat.part * PART_ITEMS).min(self.view.len());
-        let end = (start + PART_ITEMS).min(self.view.len());
+        let start = (self.views.plat.part * PART_ITEMS).min(self.core.view.len());
+        let end = (start + PART_ITEMS).min(self.core.view.len());
         self.plat_find_stacks(start, end);
-        let signer = Signer::new(self.sort.key);
+        let signer = Signer::new(self.core.sort.key);
         let mut entries: Vec<Entry> = Vec::with_capacity(end - start);
-        for (pos, &i) in self.view[start..end].iter().enumerate().map(|(k, i)| (start + k, i)) {
-            let it = self.listing.item(i as usize);
+        for (pos, &i) in self.core.view[start..end].iter().enumerate().map(|(k, i)| (start + k, i)) {
+            let it = self.core.listing.item(i as usize);
             let mut e = Entry {
                 item: i,
                 pos,
                 folder: it.is_dir(),
                 hidden: it.is_hidden(),
-                sign: signer.sign(&self.listing, i as usize),
+                sign: signer.sign(&self.core.listing, i as usize),
                 size: it.size,
                 count: 1,
                 fanned: false,
@@ -36,7 +36,7 @@ impl FileList {
                 Some(front) if self.views.plat.stack_first.get(&front) != Some(&i) => continue,
                 Some(front) if self.views.plat.fanned == Some(front) => {
                     for &m in &self.views.plat.stacks[&front] {
-                        let mi = self.listing.item(m as usize);
+                        let mi = self.core.listing.item(m as usize);
                         let pos = self.views.plat.stack_pos.get(&m).copied().unwrap_or(pos);
                         let (size, hidden) = (mi.size, mi.is_hidden());
                         entries.push(Entry { item: m, pos, size, hidden, fanned: true, ..e });
@@ -47,15 +47,15 @@ impl FileList {
                     let members = &self.views.plat.stacks[&front];
                     e.item = front;
                     e.count = members.len() as u32;
-                    e.size = members.iter().map(|&m| self.listing.item(m as usize).size).sum();
-                    e.hidden = members.iter().all(|&m| self.listing.item(m as usize).is_hidden());
+                    e.size = members.iter().map(|&m| self.core.listing.item(m as usize).size).sum();
+                    e.hidden = members.iter().all(|&m| self.core.listing.item(m as usize).is_hidden());
                 }
                 None => {}
             }
             entries.push(e);
         }
-        let file_before = self.view[..start].iter().rev().find(|&&i| !self.listing.item(i as usize).is_dir());
-        let before = file_before.map(|&i| signer.sign(&self.listing, i as usize));
+        let file_before = self.core.view[..start].iter().rev().find(|&&i| !self.core.listing.item(i as usize).is_dir());
+        let before = file_before.map(|&i| signer.sign(&self.core.listing, i as usize));
         self.views.plat.level = Level::build(&entries, before);
         if cfg!(debug_assertions) {
             self.plat_check_level();
@@ -63,8 +63,8 @@ impl FileList {
         (self.views.plat.at, self.views.plat.house) = (None, None);
         self.views.plat.dupes.clear();
         let marks = if cleanup { self.duplicate_marks() } else { Vec::new() };
-        if marks.len() == self.listing.len() {
-            let dupes = self.view[start..end].iter().copied().filter(|&i| marks[i as usize] != 0);
+        if marks.len() == self.core.listing.len() {
+            let dupes = self.core.view[start..end].iter().copied().filter(|&i| marks[i as usize] != 0);
             self.views.plat.dupes.extend(dupes);
         }
     }
@@ -72,7 +72,7 @@ impl FileList {
     /// Debug builds: reports what the reachability check finds wrong with the level just built.
     fn plat_check_level(&self) {
         for problem in filemar_core::plat::reach::check(&self.views.plat.level) {
-            eprintln!("platformer level of {}: {problem:?}", self.folder.display());
+            eprintln!("platformer level of {}: {problem:?}", self.core.folder.display());
         }
     }
 
@@ -83,10 +83,10 @@ impl FileList {
         self.views.plat.stack_first.clear();
         self.views.plat.stack_pos.clear();
         let files: Vec<(usize, u32)> = (start..end)
-            .map(|pos| (pos, self.view[pos]))
-            .filter(|&(_, i)| !self.listing.item(i as usize).is_dir())
+            .map(|pos| (pos, self.core.view[pos]))
+            .filter(|&(_, i)| !self.core.listing.item(i as usize).is_dir())
             .collect();
-        let leaders = filemar_core::stack::leaders(files.iter().map(|&(_, i)| self.listing.name(i as usize)));
+        let leaders = filemar_core::stack::leaders(files.iter().map(|&(_, i)| self.core.listing.name(i as usize)));
         let mut groups: HashMap<usize, Vec<(usize, u32)>> = HashMap::new();
         for (k, &leader) in leaders.iter().enumerate() {
             groups.entry(leader).or_default().push(files[k]);
@@ -95,7 +95,7 @@ impl FileList {
             // In the list's order: the first file gives the stack its place.
             let first = group[0].1;
             let mut members: Vec<u32> = group.iter().map(|&(_, i)| i).collect();
-            members.sort_by_key(|&m| std::cmp::Reverse(self.listing.item(m as usize).modified));
+            members.sort_by_key(|&m| std::cmp::Reverse(self.core.listing.item(m as usize).modified));
             let front = members[0];
             for &(pos, m) in &group {
                 self.views.plat.stack_of.insert(m, front);
@@ -119,7 +119,7 @@ impl FileList {
 
     /// The bytes of all files item `item` stands for.
     pub(super) fn plat_stack_bytes(&self, item: u32) -> u64 {
-        self.plat_members(item).iter().map(|&m| self.listing.item(m as usize).size).sum()
+        self.plat_members(item).iter().map(|&m| self.core.listing.item(m as usize).size).sum()
     }
 
     /// Whether `item` is the front file of a stack that is not fanned out.
@@ -156,20 +156,22 @@ impl FileList {
     /// Toggles the files of item `item` (all of a stack's) in the selection: all join unless all were in it.
     pub(super) fn plat_toggle(&mut self, item: u32) {
         let members = self.plat_members(item);
-        let all = members.iter().all(|&m| self.sel.is_selected(m));
+        let all = members.iter().all(|&m| self.core.sel.is_selected(m));
         for m in members {
-            if all == self.sel.is_selected(m) {
-                self.sel.toggle(m);
+            if all == self.core.sel.is_selected(m) {
+                self.core.sel.toggle(m);
             }
         }
-        self.sel.cursor = Some(item);
+        self.core.sel.cursor = Some(item);
     }
 
     /// Whether every file of item `item` is selected (a stack's flag shows then).
     pub(super) fn plat_all_selected(&self, item: u32) -> bool {
         match self.views.plat.stacks.get(&item) {
-            Some(members) if self.views.plat.fanned != Some(item) => members.iter().all(|&m| self.sel.is_selected(m)),
-            _ => self.sel.is_selected(item),
+            Some(members) if self.views.plat.fanned != Some(item) => {
+                members.iter().all(|&m| self.core.sel.is_selected(m))
+            }
+            _ => self.core.sel.is_selected(item),
         }
     }
 }

@@ -15,6 +15,7 @@ mod compare;
 mod compare_select;
 mod compare_view;
 mod content;
+mod core;
 mod deep;
 mod details;
 mod drag;
@@ -79,8 +80,6 @@ pub use search::Scope;
 pub use show::StatusText;
 
 use crate::shared::Shared;
-use crate::theme::Palette;
-use filemar_core::listing::Listing;
 use filemar_core::listing::changes::NameIndex;
 use filemar_core::listing::sort::{FolderPlacement, SortOrder};
 use filemar_core::settings::ViewMode;
@@ -95,7 +94,7 @@ use receive::Async;
 use selection::Selection;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::mpsc::{Receiver, channel};
 use std::sync::{Arc, OnceLock};
 
 /// Up to this many items the order is re-sorted with every streamed batch; larger folders show the batches in
@@ -103,19 +102,10 @@ use std::sync::{Arc, OnceLock};
 const SORT_EACH_BATCH: usize = 4096;
 
 pub struct FileList {
-    platform: &'static dyn Platform,
-    folder: PathBuf,
-    /// Changed only through `switch_mode` (`view.rs`).
-    mode: ViewMode,
+    /// What the views read and change (`core.rs`).
+    core: core::ListCore,
     /// The views left since the last paint, one bit each (`view.rs`).
     left: u16,
-    /// The shown folder's items; shared so a worker can read it without a copy (comparing the two lists). Change it
-    /// only through `listing_mut` / `set_listing` (`content.rs`), which keep the versions below.
-    listing: Arc<Listing>,
-    /// Bumped whenever the items change (in place or replaced).
-    content_version: u64,
-    /// Bumped whenever item indices stop meaning the same items (a listing with other names replaced it).
-    index_epoch: u64,
     /// All items, sorted.
     order: Vec<u32>,
     /// Display names by item name in This PC ("Data (/dev/sda1)" for `/mnt/data`), from its last read.
@@ -126,8 +116,6 @@ pub struct FileList {
     tagged: Vec<PathBuf>,
     /// The result a compare view shows (`compare_view.rs`).
     compared: compare_view::Compared,
-    /// Shown items in order (hidden and filtered items removed; grouped in details with "Group by").
-    view: Vec<u32>,
     /// "Group by" (the folder's look) and the groups of the view with their first rows.
     group_by: filemar_core::listing::group::GroupBy,
     groups: Vec<filemar_core::listing::group::GroupHead>,
@@ -136,15 +124,10 @@ pub struct FileList {
     group_rows: Arc<[u32]>,
     /// The view was grouped when it was built (follows view changes).
     grouped: bool,
-    sel: Selection,
-    /// Items selected below the shown folder (the library's books on subfolder shelves), beside `sel`.
-    deep: deep::DeepSelection,
-    sort: SortOrder,
     /// Folders before or after the files (the setting, the same for every list).
     folders: FolderPlacement,
     /// Zoom and columns of the shown folder's look (`look.rs`).
     look: look::LookState,
-    show_hidden: bool,
     loader: Option<Loader>,
     /// The running load replaces the shown items only when complete (refresh, cached folder): no flicker.
     reloading: bool,
@@ -169,8 +152,6 @@ pub struct FileList {
     compare: compare::Marks,
     /// Tags of the shown items (`tags.rs`).
     tags: tags::ItemTags,
-    /// Bumped whenever the shown items change (sorting, filtering, new items).
-    view_version: u64,
     /// Totals of the selection and the compare marks, counted once per change.
     summaries: summary::Summaries,
     disk: Option<DiskSpace>,
@@ -184,38 +165,17 @@ pub struct FileList {
     unloaded: Option<budget::Unloaded>,
     /// Last paint: when the list was last on screen (the memory budget drops the oldest first).
     shown_at: std::time::Instant,
-    /// Geometry of the last paint, for keyboard navigation and the rename field.
-    layout: Layout,
-    /// Window position of the content origin (scrolled) in the last paint.
-    origin: V2,
-    /// The list's body in window coordinates (below the header in the details view) in the last paint.
-    body: geom::Rect,
-    scroll: scroll::ScrollState,
-    /// The keyboard was used last: show the focus ring on the cursor item.
-    keyboard_focus: bool,
-    /// The other half of the shown split view: its selection is drawn in the inactive (gray) color.
-    inactive: bool,
-    pointer: pointer::PointerState,
-    /// Row of the folder item a drag is over (drawn as the drop target).
-    drop_row: Option<usize>,
     /// Folder a drop would go to (found while the drag moves over the list).
     drop_folder: Option<PathBuf>,
     /// The GPUI drag of this list's selection (`crate::drop`).
     file_drag: crate::drop::FileDrag,
-    /// Time of the last edge-scroll step of a drag over the list.
-    drag_tick: Option<std::time::Instant>,
     cut: drag::CutItems,
     unreachable: unreachable::Unreachable,
     type_ahead: keys::TypeAhead,
     rename: Option<rename::Rename>,
     /// The drawn views' states, made on first use.
     views: view_states::ViewStates,
-    async_tx: Sender<Async>,
     async_rx: Receiver<Async>,
-    /// Bumped whenever other items are shown (navigation, reload).
-    load_generation: u64,
-    /// Generation of the icon requests for the shown items and the load generation it is for.
-    icon_generation: content::IconGeneration,
     find: FindState,
     find_timer: Option<Task<()>>,
     /// Search results shown instead of the folder's items.
@@ -223,12 +183,7 @@ pub struct FileList {
     /// The search box's scope and subfolders button from before a saved search's view, which only filters (they
     /// come back when the tab leaves the view).
     saved_scope: Option<(Scope, bool)>,
-    focus: FocusHandle,
-    /// Called by worker threads; wakes the foreground task that takes their results.
-    wake: Wake,
     _pump: Task<()>,
-    /// The palette of the last render.
-    palette: &'static Palette,
     /// Scratch buffer for formatting cells.
     buf: String,
 }
@@ -261,8 +216,8 @@ impl FileList {
         budget::register(cx.entity().downgrade(), cx);
         let id = cx.entity_id();
         cx.on_release(move |list: &mut FileList, cx| {
-            if list.icon_generation.id != 0 && cx.has_global::<crate::icons::Icons>() {
-                cx.global_mut::<crate::icons::Icons>().release(list.icon_generation.id);
+            if list.core.icon_generation.id != 0 && cx.has_global::<crate::icons::Icons>() {
+                cx.global_mut::<crate::icons::Icons>().release(list.core.icon_generation.id);
             }
             crate::watch::FolderWatch::forget(id, cx);
         })
@@ -270,26 +225,44 @@ impl FileList {
         let (async_tx, async_rx) = channel();
         let defaults = settings.default_look();
         FileList {
-            platform,
-            folder: PathBuf::new(),
-            mode: defaults.view,
+            core: core::ListCore {
+                platform,
+                folder: PathBuf::new(),
+                mode: defaults.view,
+                listing: Arc::default(),
+                content_version: 0,
+                index_epoch: 0,
+                view: Vec::new(),
+                sel: Selection::default(),
+                deep: Default::default(),
+                sort: defaults.sort,
+                show_hidden: settings.show_hidden,
+                view_version: 0,
+                layout: Layout::details(0.0, crate::theme::metrics::ICON_SMALL, Arc::from(Vec::new())),
+                origin: V2::ZERO,
+                body: geom::Rect::default(),
+                scroll: Default::default(),
+                keyboard_focus: false,
+                inactive: false,
+                pointer: Default::default(),
+                drop_row: None,
+                drag_tick: None,
+                async_tx,
+                load_generation: 0,
+                icon_generation: content::IconGeneration::NONE,
+                focus: cx.focus_handle(),
+                wake,
+                palette: crate::theme::palettes::light(),
+            },
             left: 0,
-            listing: Arc::default(),
-            content_version: 0,
-            index_epoch: 0,
             order: Vec::new(),
             labels: Vec::new(),
             trash: Vec::new(),
             tagged: Vec::new(),
             compared: Default::default(),
-            view: Vec::new(),
-            sel: Selection::default(),
-            deep: Default::default(),
-            sort: defaults.sort,
             folders: settings.folder_placement,
             group_by: defaults.group_by,
             look: look::LookState::new(defaults),
-            show_hidden: settings.show_hidden,
             groups: Vec::new(),
             type_groups: Default::default(),
             group_rows: Arc::from(Vec::new()),
@@ -309,7 +282,6 @@ impl FileList {
             cloud: None,
             compare: compare::Marks::default(),
             tags: tags::ItemTags::default(),
-            view_version: 0,
             summaries: Default::default(),
             disk: None,
             names: NameIndex::default(),
@@ -317,57 +289,42 @@ impl FileList {
             cache: VecDeque::new(),
             unloaded: None,
             shown_at: std::time::Instant::now(),
-            layout: Layout::details(0.0, crate::theme::metrics::ICON_SMALL, Arc::from(Vec::new())),
-            origin: V2::ZERO,
-            body: geom::Rect::default(),
-            scroll: Default::default(),
-            keyboard_focus: false,
-            inactive: false,
-            pointer: Default::default(),
-            drop_row: None,
             drop_folder: None,
             file_drag: crate::drop::FileDrag::new(),
-            drag_tick: None,
             cut: Default::default(),
             unreachable: Default::default(),
             type_ahead: Default::default(),
             rename: None,
             views: Default::default(),
-            async_tx,
             async_rx,
-            load_generation: 0,
-            icon_generation: content::IconGeneration::NONE,
             find: FindState::new(settings),
             find_timer: None,
             search: None,
             saved_scope: None,
-            focus: cx.focus_handle(),
-            wake,
             _pump: pump,
-            palette: crate::theme::palettes::light(),
             buf: String::new(),
         }
     }
 
     pub fn focus_handle(&self) -> &FocusHandle {
-        &self.focus
+        &self.core.focus
     }
 
     pub fn folder(&self) -> &Path {
-        &self.folder
+        &self.core.folder
     }
 
     /// The name shown for `item`: a drive's label in This PC, else its name.
     pub fn display_name(&self, item: usize) -> &str {
-        let name = self.listing.name(item);
-        if self.labels.is_empty() || !filemar_core::virtual_folder::is_this_pc(&self.folder) {
+        let name = self.core.listing.name(item);
+        if self.labels.is_empty() || !filemar_core::virtual_folder::is_this_pc(&self.core.folder) {
             return name;
         }
         self.labels.iter().find(|(n, _)| n == name).map_or(name, |(_, label)| label)
     }
 
     pub fn mode(&self) -> ViewMode {
-        self.mode
+        self.core.mode
     }
 
     /// The items are being read, or will be when the list is shown (dropped for the memory budget).
@@ -380,8 +337,8 @@ impl FileList {
     fn sync_settings(&mut self, cx: &mut Context<Self>) {
         self.sync_look(cx);
         let s = &Shared::get(cx).settings;
-        if self.show_hidden != s.show_hidden {
-            self.show_hidden = s.show_hidden;
+        if self.core.show_hidden != s.show_hidden {
+            self.core.show_hidden = s.show_hidden;
             self.rebuild_view();
         }
         if self.folders != s.folder_placement {
@@ -399,41 +356,41 @@ impl FileList {
 
     /// The list's sort order.
     pub fn sort(&self) -> SortOrder {
-        self.sort
+        self.core.sort
     }
 
     /// Sorts the list by `sort` for this list only ([`Self::sort_by_user`] remembers it for the folder).
     pub fn set_sort(&mut self, sort: SortOrder, cx: &mut Context<Self>) {
-        if self.sort != sort {
-            self.sort = sort;
+        if self.core.sort != sort {
+            self.core.sort = sort;
             self.resort();
             cx.notify();
         }
     }
 
     pub(super) fn resort(&mut self) {
-        let ranks = match self.sort.key {
+        let ranks = match self.core.sort.key {
             filemar_core::listing::sort::SortKey::Tags => self.tag_ranks(),
             _ => self.compare_ranks(),
         };
-        let (sort, folders) = (self.sort, self.folders);
-        filemar_core::listing::sort::sort_indices_ranked(&self.listing, &mut self.order, sort, folders, &ranks);
+        let (sort, folders) = (self.core.sort, self.folders);
+        filemar_core::listing::sort::sort_indices_ranked(&self.core.listing, &mut self.order, sort, folders, &ranks);
         self.rebuild_view();
     }
 
     pub(super) fn rebuild_view(&mut self) {
-        self.view_version += 1;
-        self.view.clear();
+        self.core.view_version += 1;
+        self.core.view.clear();
         let filter = self.compiled_filter();
         // The landscape keeps subfolders with matches below them (their search beams).
         let deep = if filter.is_some() { self.scape_deep_matches() } else { HashSet::new() };
-        let (listing, show_hidden) = (&self.listing, self.show_hidden || self.saved_shows_hidden());
+        let (listing, show_hidden) = (&self.core.listing, self.core.show_hidden || self.saved_shows_hidden());
         let visible = |&i: &u32| show_hidden || !listing.item(i as usize).is_hidden();
         let kept = |i: usize| !deep.is_empty() && listing.item(i).is_dir() && deep.contains(listing.name(i));
         match &filter {
-            None if show_hidden => self.view.extend_from_slice(&self.order),
-            None => self.view.extend(self.order.iter().copied().filter(visible)),
-            Some(f) => self.view.extend(
+            None if show_hidden => self.core.view.extend_from_slice(&self.order),
+            None => self.core.view.extend(self.order.iter().copied().filter(visible)),
+            Some(f) => self.core.view.extend(
                 self.order
                     .iter()
                     .copied()
@@ -443,7 +400,7 @@ impl FileList {
         self.apply_compare_filter();
         self.apply_tag_filter();
         self.apply_groups();
-        self.sel.keep_only(&self.view);
+        self.core.sel.keep_only(&self.core.view);
     }
 
     /// Selects these names once the running reload is done (new items from extract or compress).
@@ -459,18 +416,19 @@ impl FileList {
         if names.is_empty() {
             return;
         }
-        self.sel.clear();
-        let by_name: HashMap<&str, u32> = self.view.iter().map(|&i| (self.listing.name(i as usize), i)).collect();
+        self.core.sel.clear();
+        let by_name: HashMap<&str, u32> =
+            self.core.view.iter().map(|&i| (self.core.listing.name(i as usize), i)).collect();
         let mut first = None;
         for name in &names {
             if let Some(&item) = by_name.get(name.as_str()) {
-                self.sel.set(item, true);
+                self.core.sel.set(item, true);
                 first.get_or_insert(item);
             }
         }
-        self.sel.cursor = first;
-        self.sel.anchor = first;
-        self.scroll.to_item = first;
+        self.core.sel.cursor = first;
+        self.core.sel.anchor = first;
+        self.core.scroll.to_item = first;
         if rename && first.is_some() {
             self.begin_rename(cx);
         }

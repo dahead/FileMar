@@ -35,7 +35,7 @@ impl ListView for LibraryView {
     fn drag_over(&self, list: &mut FileList, p: V2, dragged: &[PathBuf]) -> DragOver {
         let before = list.library_drop_spot();
         list.library_forget_drop();
-        let target = if list.body.contains(p) { list.library_drop_target(p, dragged) } else { None };
+        let target = if list.core.body.contains(p) { list.library_drop_target(p, dragged) } else { None };
         DragOver { target, changed: list.library_drop_spot() != before }
     }
 
@@ -48,7 +48,7 @@ impl ListView for LibraryView {
     }
 
     fn origin(&self, list: &FileList) -> (f32, f32) {
-        (list.body.left(), list.body.top())
+        (list.core.body.left(), list.core.body.top())
     }
 
     fn tip(&self, list: &FileList) -> Option<ViewTip> {

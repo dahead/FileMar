@@ -70,11 +70,12 @@ impl FileList {
                 parent = Some(k);
             }
         };
-        add(&self.folder, &mut places);
+        add(&self.core.folder, &mut places);
         for p in &self.views.plat.visited {
             add(p, &mut places);
         }
-        let dirs = self.view.iter().filter(|&&i| self.listing.item(i as usize).is_dir()).take(tp::MAP_CHILDREN);
+        let dirs =
+            self.core.view.iter().filter(|&&i| self.core.listing.item(i as usize).is_dir()).take(tp::MAP_CHILDREN);
         for &i in dirs {
             add(&self.item_path(i as usize), &mut places);
         }
@@ -128,11 +129,11 @@ impl FileList {
                 pt.polyline(&[from, v2(from.x, (from.y + to.y) / 2.0), v2(to.x, (from.y + to.y) / 2.0), to], 3.0, PATH);
             }
         }
-        let accent = self.palette.accent;
+        let accent = self.core.palette.accent;
         let mut hits = Vec::new();
         for p in &places {
             let c = at(p);
-            let current = p.path == self.folder;
+            let current = p.path == self.core.folder;
             let visited = self.views.plat.visited.contains(&p.path);
             if visited {
                 let fill = super::art::THEMES[self.plat_theme_of(&p.path, pt.cx)].top;
@@ -160,7 +161,7 @@ impl FileList {
     pub(super) fn plat_map_click(&mut self, p: V2, cx: &mut gpui::Context<Self>) {
         self.views.plat.overlay = Overlay::None;
         if let Some((_, path)) = self.views.plat.hud.places.iter().find(|(r, _)| r.contains(p)).cloned()
-            && path != self.folder
+            && path != self.core.folder
         {
             self.navigate(path, cx);
         }
@@ -186,7 +187,7 @@ impl FileList {
         let (left, right) = (r.left() + 12.0, r.right() - 12.0);
         let (mut x, mut y) = (left, r.top() + tp::LIST_ROW * 1.8);
         let line = cell + 10.0;
-        let accent = self.palette.accent;
+        let accent = self.core.palette.accent;
         let mut rows = Vec::new();
         let posts = self.views.plat.level.posts.clone();
         let mut posts = posts.iter().peekable();
@@ -211,7 +212,7 @@ impl FileList {
                 break;
             }
             let c = v2(x + cell / 2.0, y);
-            if self.sel.is_selected(item) || focus == Some(item) {
+            if self.core.sel.is_selected(item) || focus == Some(item) {
                 pt.circle_stroke(c, cell * 0.62, 2.0, accent);
             }
             let alpha = if hidden { 0.5 } else { 1.0 };

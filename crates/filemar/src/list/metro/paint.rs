@@ -33,25 +33,25 @@ impl FileList {
         let s = &Shared::get(cx).settings;
         let (horizontal, stripes, board_width) = (!s.metro_vertical, s.alternating_rows, s.metro_board_width);
         let area = self.metro_split(whole, board_width);
-        (self.body, self.origin) = (area, area.min);
+        (self.core.body, self.core.origin) = (area, area.min);
         let resized = self.views.metro.area.size() != area.size();
         self.views.metro.area = area;
         self.metro_sync_anchor(cx);
         let orientation = if horizontal { Orientation::LeftRight } else { Orientation::TopDown };
-        let mut colors = MetroColors::new(self.palette);
-        if self.inactive {
+        let mut colors = MetroColors::new(self.core.palette);
+        if self.core.inactive {
             colors.selected = mix(colors.selected, colors.label, 0.5);
         }
         let pointer = V2::from_point(window.mouse_position());
-        self.pointer.pos = pointer;
+        self.core.pointer.pos = pointer;
         let now = crate::anim::now();
         let travel = crate::anim::duration(tm::TRAVEL, &Shared::get(cx).settings);
         let over = hitbox.is_hovered(window);
         let (scale, this) = (window.scale_factor(), cx.entity().downgrade());
         let mut moving = false;
         // The station's tooltip, or (on the board) that of a shortened name.
-        let old_tips = (self.views.metro.tip.map(|t| t.1), self.pointer.tip.map(|t| t.1));
-        self.pointer.tip = None;
+        let old_tips = (self.views.metro.tip.map(|t| t.1), self.core.pointer.tip.map(|t| t.1));
+        self.core.pointer.tip = None;
         Icons::ensure(cx);
         cx.update_global::<Icons, _>(|icons, cx| {
             self.icon_generation(icons);
@@ -90,13 +90,13 @@ impl FileList {
                 }
             });
             self.views.metro.counts = counts;
-            let mut ic = IconCtx { icons, scale, thumbnails: false, palette: self.palette };
+            let mut ic = IconCtx { icons, scale, thumbnails: false, palette: self.core.palette };
             self.paint_metro_board(&mut pt, &mut ic, &colors, pointer, over, stripes);
             if ic.icons.take_missed() {
                 ic.icons.wait(this.clone());
             }
         });
-        if (self.views.metro.tip.map(|t| t.1), self.pointer.tip.map(|t| t.1)) != old_tips {
+        if (self.views.metro.tip.map(|t| t.1), self.core.pointer.tip.map(|t| t.1)) != old_tips {
             cx.notify(); // the tooltip target moved (render places it)
         }
         if self.metro_on_divider(pointer) {
@@ -115,7 +115,7 @@ impl FileList {
     fn metro_build(&mut self, pt: &mut Painter, orientation: Orientation, now: f64, travel: f32) {
         let mt = &*self.views.metro;
         let (Some(anchor), Some(tree)) = (mt.anchor.as_deref(), mt.tree.clone()) else { return };
-        let node = Self::metro_node_of(&tree, anchor, &self.folder);
+        let node = Self::metro_node_of(&tree, anchor, &self.core.folder);
         let key = (mt.trees, orientation, node, mt.folds);
         if mt.built == Some(key) {
             return;

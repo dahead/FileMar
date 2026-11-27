@@ -16,7 +16,7 @@ impl FileList {
     /// Finds the list item of every listed file in the shown folder again after new files or a change of the list.
     pub(super) fn calendar_sync_items(&mut self) {
         let cal = &*self.views.calendar;
-        let key = (cal.files_version, self.load_generation, self.content_version, self.view_version);
+        let key = (cal.files_version, self.core.load_generation, self.core.content_version, self.core.view_version);
         if cal.items_key == Some(key) {
             return;
         }
@@ -27,7 +27,7 @@ impl FileList {
         cal.items.resize(cal.files.len(), NONE);
         let Some(table) = table else { return };
         if cal.flat.0 == cal.tables && !cal.flat.1.is_empty() {
-            let len = self.listing.len();
+            let len = self.core.listing.len();
             for (item, &f) in cal.items.iter_mut().zip(&cal.files) {
                 *item = cal.flat.1.get(f as usize).copied().filter(|&i| (i as usize) < len).unwrap_or(NONE);
             }
@@ -37,9 +37,9 @@ impl FileList {
             if table.files[f as usize].folder != 0 {
                 continue;
             }
-            let item = self.names.lookup(&self.listing, table.os_name(f));
+            let item = self.names.lookup(&self.core.listing, table.os_name(f));
             // A hidden item the list does not show is picked instead.
-            if let Some(i) = item.filter(|&i| self.show_hidden || !self.listing.item(i).is_hidden()) {
+            if let Some(i) = item.filter(|&i| self.core.show_hidden || !self.core.listing.item(i).is_hidden()) {
                 cal.items[k] = i as u32;
             }
         }
@@ -53,7 +53,7 @@ impl FileList {
     /// Whether row `k` is selected (its list item, or its picked file).
     pub(super) fn calendar_row_selected(&self, k: usize) -> bool {
         match self.calendar_row_item(k) {
-            Some(item) => self.sel.is_selected(item),
+            Some(item) => self.core.sel.is_selected(item),
             None => {
                 let file = self.views.calendar.files.get(k).copied();
                 !self.has_selection() && file.is_some_and(|f| self.views.calendar.picked.contains(&f))
@@ -82,14 +82,14 @@ impl FileList {
         match self.calendar_row_item(r) {
             Some(item) => {
                 self.views.calendar.picked.clear();
-                self.sel.set(item, on);
+                self.core.sel.set(item, on);
                 if on {
-                    self.sel.cursor = Some(item);
+                    self.core.sel.cursor = Some(item);
                 }
             }
             None => {
                 let Some(&file) = self.views.calendar.files.get(r) else { return };
-                self.sel.clear();
+                self.core.sel.clear();
                 let picked = &mut self.views.calendar.picked;
                 picked.retain(|&f| f != file);
                 if on {
@@ -101,7 +101,7 @@ impl FileList {
 
     /// Lets the list's selection and the picked files go.
     pub(super) fn calendar_clear_selection(&mut self) {
-        self.sel.clear();
+        self.core.sel.clear();
         self.views.calendar.picked.clear();
     }
 

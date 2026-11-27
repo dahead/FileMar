@@ -43,7 +43,7 @@ impl FileList {
             .scape
             .picked
             .iter()
-            .map(|&n| (tree.path(&self.folder, n), tree.nodes[n as usize].is_folder()))
+            .map(|&n| (tree.path(&self.core.folder, n), tree.nodes[n as usize].is_folder()))
             .collect()
     }
 
@@ -61,7 +61,7 @@ impl FileList {
 
     /// Picks the scanned item `node` alone, or (`toggle`) adds or removes it; the list's selection goes.
     pub(super) fn scape_pick_node(&mut self, node: u32, toggle: bool) {
-        self.sel.clear();
+        self.core.sel.clear();
         let picked = &mut self.views.scape.picked;
         match (toggle, picked.iter().position(|&n| n == node)) {
             (true, Some(pos)) => {
@@ -119,22 +119,22 @@ impl FileList {
         self.views.scape.drop_block = None;
         // A scene older than the view would name another item.
         let current = self.views.scape.area.contains(p) && self.views.scape.built == Some(self.scape_key());
-        let Some(b) = self.scape_pick(p).filter(|_| current) else { return Some(self.folder.clone()) };
+        let Some(b) = self.scape_pick(p).filter(|_| current) else { return Some(self.core.folder.clone()) };
         let scene = &self.views.scape.scene;
         let platform =
             if scene.blocks[b as usize].is_platform() { b } else { scene.group_of(b).map_or(0, |g| g.first) };
         let path = match scene.blocks[platform as usize].owner {
-            Owner::Root => return Some(self.folder.clone()),
+            Owner::Root => return Some(self.core.folder.clone()),
             Owner::Row(row) => {
-                let item = *self.view.get(row as usize)?;
-                self.drop_row = Some(row as usize);
+                let item = *self.core.view.get(row as usize)?;
+                self.core.drop_row = Some(row as usize);
                 self.item_path(item as usize)
             }
-            Owner::Node(n) => self.views.scape.tree.as_deref()?.path(&self.folder, n),
+            Owner::Node(n) => self.views.scape.tree.as_deref()?.path(&self.core.folder, n),
             Owner::Behind(i) => self.scape_behind_drop(i)?,
         };
         if dragged.iter().any(|d| path.starts_with(d)) {
-            self.drop_row = None;
+            self.core.drop_row = None;
             return None;
         }
         self.views.scape.drop_block = Some(platform);

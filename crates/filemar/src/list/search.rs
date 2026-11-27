@@ -116,18 +116,18 @@ impl FileList {
         }
         if self.search.is_none() {
             // Keep the folder's items in the cache, so leaving the search shows them at once.
-            let folder = self.folder.clone();
+            let folder = self.core.folder.clone();
             self.stash();
-            self.folder = folder;
+            self.core.folder = folder;
         }
         // Names below the folder are always searched recursively (this folder alone is filtered instead).
         let recursive = scope != Scope::Contents || self.find.recursive;
-        let options = SearchOptions { include_hidden: self.show_hidden, recursive, ..Default::default() };
+        let options = SearchOptions { include_hidden: self.core.show_hidden, recursive, ..Default::default() };
         let job = match scope {
             Scope::Contents => Job::Contents(query.to_owned()),
             _ => Job::Names(query.to_owned()),
         };
-        let root = self.folder.clone();
+        let root = self.core.folder.clone();
         self.begin_results(scope, query, root, None, job, options);
     }
 
@@ -155,15 +155,15 @@ impl FileList {
         self.take_listing();
         self.reset_names();
         self.order.clear();
-        self.view.clear();
-        self.sel.reset(0);
+        self.core.view.clear();
+        self.core.sel.reset(0);
         self.error = None;
         self.message = None;
         self.rename = None;
         // Keyed by the indices of the folder's items, not of the hits.
         self.colors = Default::default();
-        self.load_generation += 1;
-        self.scroll.reset_to = Some(super::geom::V2::ZERO);
+        self.core.load_generation += 1;
+        self.core.scroll.reset_to = Some(super::geom::V2::ZERO);
         let control = Control::new();
         let (tx, rx) = channel();
         search_worker::spawn(self, root.clone(), job, options, control.clone(), tx);
@@ -190,7 +190,7 @@ impl FileList {
             return;
         }
         let find = std::mem::take(&mut self.find);
-        let folder = self.folder.clone();
+        let folder = self.core.folder.clone();
         self.show_folder(folder, cx);
         self.find = find;
         self.rebuild_view();
@@ -208,18 +208,18 @@ impl FileList {
         let Some(r) = &mut self.search else { return false };
         let Some(rx) = &r.rx else { return false };
         let mut changed = false;
-        let first_new = self.listing.len() as u32;
+        let first_new = self.core.listing.len() as u32;
         loop {
             match rx.try_recv() {
                 Ok(Msg::Hits(batch)) => {
                     let batch = *batch;
                     // `listing_mut` would borrow all of `self` while `r` is held: the same, field by field.
-                    self.content_version += 1;
-                    std::sync::Arc::make_mut(&mut self.listing).append(batch.listing);
+                    self.core.content_version += 1;
+                    std::sync::Arc::make_mut(&mut self.core.listing).append(batch.listing);
                     r.dirs.extend(batch.new_dirs);
                     r.item_dir.extend(batch.item_dir);
                     r.matches.extend(batch.matches);
-                    self.sel.resize(self.listing.len());
+                    self.core.sel.resize(self.core.listing.len());
                     changed = true;
                 }
                 Ok(Msg::Folder(folder)) => {
@@ -236,14 +236,14 @@ impl FileList {
                 Err(TryRecvError::Empty) => break,
             }
         }
-        let added = first_new..self.listing.len() as u32;
+        let added = first_new..self.core.listing.len() as u32;
         if !added.is_empty() {
             // The new hits are sorted on their own and merged in: sorting all hits again for every batch made a
             // long search quadratic on the UI thread.
             let mut new: Vec<u32> = added.collect();
-            let (sort, folders) = (self.sort, self.folders);
-            filemar_core::listing::sort::sort_indices(&self.listing, &mut new, sort, folders);
-            filemar_core::listing::sort::merge_sorted(&self.listing, &mut self.order, &new, sort, folders);
+            let (sort, folders) = (self.core.sort, self.folders);
+            filemar_core::listing::sort::sort_indices(&self.core.listing, &mut new, sort, folders);
+            filemar_core::listing::sort::merge_sorted(&self.core.listing, &mut self.order, &new, sort, folders);
             self.rebuild_view();
         }
         changed
@@ -261,7 +261,7 @@ impl FileList {
             Some(r) => {
                 // One allocation: folder, relative folder and name pushed into a path of the right size.
                 let dir = &r.dirs[r.item_dir[i] as usize];
-                let name = self.listing.os_name(i);
+                let name = self.core.listing.os_name(i);
                 let size = r.root.as_os_str().len() + dir.len() + name.len() + 2;
                 let mut path = PathBuf::with_capacity(size);
                 path.push(&r.root);
@@ -271,7 +271,7 @@ impl FileList {
                 path.push(name);
                 path
             }
-            None => self.listing.path(&self.folder, i),
+            None => self.core.listing.path(&self.core.folder, i),
         }
     }
 
@@ -285,7 +285,7 @@ impl FileList {
         }
         match &self.search {
             Some(r) => r.root.join(&r.dirs[r.item_dir[i] as usize]),
-            None => self.folder.clone(),
+            None => self.core.folder.clone(),
         }
     }
 

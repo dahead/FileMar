@@ -51,13 +51,13 @@ impl FileList {
             text.push_str(&buf);
         }
         buf.clear();
-        if self.listing.item(i).is_dir() {
+        if self.core.listing.item(i).is_dir() {
             if let Some(n) = self.timeline_folder_count(item) {
                 format::thousands(u64::from(n), &mut buf);
                 buf = tn!("common.items", n as usize, buf);
             }
         } else {
-            format::size_human(self.listing.item(i).size, &mut buf);
+            format::size_human(self.core.listing.item(i).size, &mut buf);
         }
         if !buf.is_empty() {
             text.push_str("  ·  ");

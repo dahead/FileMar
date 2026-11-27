@@ -21,9 +21,9 @@ const UP: &str = "↑";
 impl FileList {
     /// Type, size or entry count, and date of item `item`, joined by dots.
     fn plat_detail(&self, item: u32) -> String {
-        let it = self.listing.item(item as usize);
+        let it = self.core.listing.item(item as usize);
         let mut detail = String::new();
-        super::super::details::type_fallback(self.listing.ext(item as usize), it.is_dir(), &mut detail);
+        super::super::details::type_fallback(self.core.listing.ext(item as usize), it.is_dir(), &mut detail);
         let mut more = String::new();
         if it.is_dir() {
             match self.plat_count(item) {
@@ -63,7 +63,7 @@ impl FileList {
         let (title, detail, hint, top) = if let Some(o) =
             self.views.plat.at.and_then(|k| self.views.plat.level.objects.get(k))
         {
-            let archive = crate::archive::is_archive_name(self.listing.name(o.item as usize));
+            let archive = crate::archive::is_archive_name(self.core.listing.name(o.item as usize));
             let hint = match self.plat_pic(o.item) {
                 _ if o.count > 1 => tf!("plat.stack_hint", k(Action::Interact), k(Action::Tag), k(Action::PickUp)),
                 Pic::Critter(_) => tf!("plat.critter_hint", k(Action::Tag)),

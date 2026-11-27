@@ -32,7 +32,7 @@ impl ListView for SpaceView {
     fn drag_over(&self, list: &mut FileList, p: V2, dragged: &[PathBuf]) -> DragOver {
         let before = list.space_drop_node();
         list.space_forget_drop();
-        let target = if list.body.contains(p) { list.space_drop_target(p, dragged) } else { None };
+        let target = if list.core.body.contains(p) { list.space_drop_target(p, dragged) } else { None };
         DragOver { target, changed: list.space_drop_node() != before }
     }
 
@@ -45,7 +45,7 @@ impl ListView for SpaceView {
     }
 
     fn origin(&self, list: &FileList) -> (f32, f32) {
-        (list.body.left(), list.body.top())
+        (list.core.body.left(), list.core.body.top())
     }
 
     fn tip(&self, list: &FileList) -> Option<ViewTip> {
@@ -60,6 +60,6 @@ impl ListView for SpaceView {
     }
 
     fn can_zoom(&self, list: &FileList, _: bool) -> Option<bool> {
-        Some(list.mode == ViewMode::Icicle)
+        Some(list.core.mode == ViewMode::Icicle)
     }
 }

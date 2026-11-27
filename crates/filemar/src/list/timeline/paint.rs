@@ -28,9 +28,9 @@ impl FileList {
         cx: &mut Context<Self>,
     ) {
         let area = Rect::from_bounds(bounds);
-        (self.body, self.origin) = (area, area.min);
-        if let Some(to) = self.scroll.reset_to.take() {
-            self.scroll.offset = to;
+        (self.core.body, self.core.origin) = (area, area.min);
+        if let Some(to) = self.core.scroll.reset_to.take() {
+            self.core.scroll.offset = to;
         }
         let vertical = Shared::get(cx).settings.timeline_vertical;
         let bar = super::super::scroll::BAR;
@@ -46,7 +46,7 @@ impl FileList {
         };
         let mut moving = self.timeline_sync(frame, cx);
         let pointer = V2::from_point(window.mouse_position());
-        self.pointer.pos = pointer;
+        self.core.pointer.pos = pointer;
         moving |= self.timeline_drag_scroll();
         self.timeline_hover(hitbox.is_hovered(window), pointer, cx);
         moving |= self.timeline_spot(window.modifiers().alt, cx);
@@ -55,9 +55,9 @@ impl FileList {
         let light = self.timeline_light(now, crate::anim::duration(tm::SPOT_FADE, &Shared::get(cx).settings));
         moving |= self.views.timeline.fx.moving(now, glow);
         moving |= self.views.timeline.live.moving(now);
-        let old_tip = self.pointer.tip.map(|t| t.1);
-        self.pointer.tip = self.timeline_tip();
-        let colors = SkyColors::new(self.palette);
+        let old_tip = self.core.pointer.tip.map(|t| t.1);
+        self.core.pointer.tip = self.timeline_tip();
+        let colors = SkyColors::new(self.core.palette);
         let offset = self.timeline_offset();
         let f = self.views.timeline.frame;
         let mut buf = std::mem::take(&mut self.buf);
@@ -67,7 +67,7 @@ impl FileList {
         cx.update_global::<Icons, _>(|icons, cx| {
             self.icon_generation(icons);
             icons.drop_evicted(window, cx);
-            let mut ic = IconCtx { icons, scale, thumbnails, palette: self.palette };
+            let mut ic = IconCtx { icons, scale, thumbnails, palette: self.core.palette };
             let mut pt = Painter::new(window, cx);
             pt.clipped(area, |pt| {
                 fx::paint_sky(pt, &f, &colors);
@@ -84,14 +84,14 @@ impl FileList {
                 self.paint_range(pt, &colors);
                 fx::paint_flash(pt, &f, &colors, &self.views.timeline.fx, now);
                 self.empty_message(pt, area);
-                self.scroll.paint(pt, area, pointer, self.palette);
+                self.core.scroll.paint(pt, area, pointer, self.core.palette);
             });
             if ic.icons.take_missed() {
                 ic.icons.wait(this);
             }
         });
         self.buf = buf;
-        if self.pointer.tip.map(|t| t.1) != old_tip {
+        if self.core.pointer.tip.map(|t| t.1) != old_tip {
             cx.notify(); // the tooltip target moved (render places it)
         }
         if moving {
@@ -115,7 +115,7 @@ impl FileList {
         let detailed = f.unit >= tm::SEGMENT_MIN;
         let content = detailed && self.timeline_detailed();
         let any_selected = self.has_selection();
-        let selected = if self.inactive { mix(c.selected, c.label, 0.5) } else { c.selected };
+        let selected = if self.core.inactive { mix(c.selected, c.label, 0.5) } else { c.selected };
         let spot = light.0 > 0.0;
         let window = |lit: bool, sky: Rgba| light.tint(c.window, lit, c, sky);
         for i in tl.sky.visible(u0 - w, u1) {
@@ -147,7 +147,7 @@ impl FileList {
                     let class = tl.sky.classes[pos];
                     let folder = class == tm::FOLDER_RANK;
                     let color = match () {
-                        _ if self.sel.is_selected(item) => selected,
+                        _ if self.core.sel.is_selected(item) => selected,
                         _ if folder => self.timeline_folder_color(item, c),
                         _ => c.segment(class),
                     };
@@ -202,7 +202,7 @@ impl FileList {
                 }
                 if any_selected {
                     for pos in tower.positions() {
-                        if self.sel.is_selected(tl.by_pos[pos]) {
+                        if self.core.sel.is_selected(tl.by_pos[pos]) {
                             let v0 = tl.sky.base[pos] * s;
                             let v1 = (v0 + (tl.sky.weight[pos] * s).max(1.5)).min(h);
                             if v0 < h {
@@ -225,7 +225,8 @@ impl FileList {
                     pt.rect(f.rect(a, b, m0, m1), 1.0, faded(c.flash, light.0));
                 }
                 if any_selected
-                    && (tl.first_hidden(i, st)..tower.positions().end).any(|pos| self.sel.is_selected(tl.by_pos[pos]))
+                    && (tl.first_hidden(i, st)..tower.positions().end)
+                        .any(|pos| self.core.sel.is_selected(tl.by_pos[pos]))
                 {
                     let (m0, m1) = st.mark();
                     pt.rect(f.rect(a, b, m0, m1), 1.0, selected);
@@ -271,13 +272,13 @@ impl FileList {
             let r = f.rect(tower.u, tower.u + tl.bar(), v0, v1.max(v0 + 2.0));
             pt.stroke(Rect::from_min_max(r.min - v2(2.0, 2.0), r.max + v2(2.0, 2.0)), 2.0, 1.5, color);
         };
-        if self.keyboard_focus
-            && let Some(pos) = self.sel.cursor.and_then(|c| self.timeline_pos_of(c))
+        if self.core.keyboard_focus
+            && let Some(pos) = self.core.sel.cursor.and_then(|c| self.timeline_pos_of(c))
             && tower.positions().contains(&pos)
         {
             ring(pt, pos, c.accent);
         }
-        if let Some(row) = self.drop_row
+        if let Some(row) = self.core.drop_row
             && let Some(&pos) = tl.sky.position.get(row)
             && tower.positions().contains(&(pos as usize))
         {

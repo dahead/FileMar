@@ -39,16 +39,16 @@ impl FileList {
         cx: &mut Context<Self>,
     ) {
         let whole = Rect::from_bounds(bounds);
-        (self.body, self.origin) = (whole, whole.min);
+        (self.core.body, self.core.origin) = (whole, whole.min);
         self.views.library.area = whole;
         self.library_sync(cx);
         self.library_rows();
         self.library_clamp_scroll();
         self.library_layout();
         self.library_read_in_view();
-        let colors = LibraryColors::new(self.palette);
+        let colors = LibraryColors::new(self.core.palette);
         let pointer = V2::from_point(window.mouse_position());
-        self.pointer.pos = pointer;
+        self.core.pointer.pos = pointer;
         let over = hitbox.is_hovered(window);
         let old_tip = self.library_tip().map(|t| t.1);
         let free = over && self.views.library.press.is_none();
@@ -105,7 +105,7 @@ impl FileList {
                 continue;
             }
             let x = left + ts::PLATE_W;
-            let name = lib.dirs.get(board.shelf as usize - 1).map(|&i| self.listing.os_name(i as usize));
+            let name = lib.dirs.get(board.shelf as usize - 1).map(|&i| self.core.listing.os_name(i as usize));
             match name.and_then(|n| lib.shelves.get(n)) {
                 Some(ShelfState::Read(_)) => {}
                 Some(ShelfState::Failed { .. }) => {
@@ -147,14 +147,14 @@ impl FileList {
                 }
                 Spot::Book(..) => {
                     let Some(piece) = self.library_piece(hit) else { continue };
-                    paint_volume(pt, colors, r, &piece, icons.as_deref_mut(), scale, self.icon_generation.id);
+                    paint_volume(pt, colors, r, &piece, icons.as_deref_mut(), scale, self.core.icon_generation.id);
                 }
             }
             let selected = match (hit.spot, self.library_item(hit.spot)) {
-                (_, Some(item)) => self.sel.is_selected(item),
-                (Spot::Book(s, k), None) if !self.deep.is_empty() => {
+                (_, Some(item)) => self.core.sel.is_selected(item),
+                (Spot::Book(s, k), None) if !self.core.deep.is_empty() => {
                     if deep.is_none_or(|(shelf, _)| shelf != s) {
-                        deep = Some((s, self.library_shelf_path(s).and_then(|p| self.deep.of(&p))));
+                        deep = Some((s, self.library_shelf_path(s).and_then(|p| self.core.deep.of(&p))));
                     }
                     let names = deep.and_then(|(_, names)| names);
                     let read = self.library_shelf(s);
@@ -172,7 +172,7 @@ impl FileList {
             if selected {
                 pt.stroke(r, ts::RADIUS, ts::OUTLINE, colors.selected);
             }
-            if self.keyboard_focus && lib.cursor == Some(hit.spot) {
+            if self.core.keyboard_focus && lib.cursor == Some(hit.spot) {
                 let ring = r.shrink2(v2(-ts::OUTLINE, -ts::OUTLINE));
                 pt.stroke(ring, ts::RADIUS + ts::OUTLINE, 1.0, colors.focus_ring);
             }
@@ -185,9 +185,12 @@ impl FileList {
         let item = s.checked_sub(1).and_then(|k| self.views.library.dirs.get(k as usize)).copied();
         let name = match item {
             Some(i) => self.display_name(i as usize),
-            None => {
-                self.folder.file_name().and_then(|n| n.to_str()).unwrap_or_else(|| self.folder.to_str().unwrap_or(""))
-            }
+            None => self
+                .core
+                .folder
+                .file_name()
+                .and_then(|n| n.to_str())
+                .unwrap_or_else(|| self.core.folder.to_str().unwrap_or("")),
         };
         let max = r.width() - 2.0 * ts::TEXT_PAD;
         let x = r.left() + ts::TEXT_PAD;
@@ -210,11 +213,11 @@ impl FileList {
         if s == 0 {
             let item = *self.views.library.files.get(k as usize)?;
             let i = item as usize;
-            let it = self.listing.item(i);
+            let it = self.core.listing.item(i);
             let volume = self.views.library.volumes[k as usize];
             let color = it.is_dir().then(|| self.folder_color(item).map(rgb)).flatten();
             let thumb = (volume == Volume::Ebook && self.search.is_none())
-                .then(|| (self.folder.as_path().into(), self.listing.os_name(i), (it.modified, it.size)));
+                .then(|| (self.core.folder.as_path().into(), self.core.listing.os_name(i), (it.modified, it.size)));
             let name = self.display_name(i);
             return Some(Piece { name, volume, color, fade: self.fade(item, it), thumb });
         }

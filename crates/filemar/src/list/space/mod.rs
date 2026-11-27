@@ -213,7 +213,7 @@ impl Space {
 
 impl FileList {
     pub(super) fn is_space(&self) -> bool {
-        matches!(self.mode, ViewMode::Icicle | ViewMode::Treemap | ViewMode::Sunburst)
+        matches!(self.core.mode, ViewMode::Icicle | ViewMode::Treemap | ViewMode::Sunburst)
     }
 
     /// The tooltip to show: the hovered bar on screen and a key that tells it apart (a tail's from its parent).
@@ -240,7 +240,7 @@ impl FileList {
     /// One zoom step along the icicle's rows around the middle (Ctrl+Plus, Ctrl+Minus; the other space views do not
     /// zoom).
     pub(super) fn space_zoom(&mut self, larger: bool, cx: &mut gpui::Context<Self>) {
-        if self.mode != ViewMode::Icicle {
+        if self.core.mode != ViewMode::Icicle {
             return;
         }
         let factor = if larger { ts::ZOOM_STEP } else { 1.0 / ts::ZOOM_STEP };
@@ -256,7 +256,9 @@ impl FileList {
             return None;
         }
         match self.views.space.flat.get((node as usize).wrapping_sub(1)) {
-            Some(&item) if node != 0 && (item as usize) < self.listing.len() => Some(self.item_path(item as usize)),
+            Some(&item) if node != 0 && (item as usize) < self.core.listing.len() => {
+                Some(self.item_path(item as usize))
+            }
             _ => Some(tree.path(node)),
         }
     }
@@ -269,14 +271,14 @@ impl FileList {
         let local = self.search.is_none() && self.has_local_items();
         let sp = &*self.views.space;
         let keep = match (&sp.root, &sp.tree) {
-            (Some(r), _) if !local => *r == self.folder,
-            (Some(r), None) => self.folder.starts_with(r),
-            (Some(_), Some(tree)) => space::node_of(tree, &self.folder).is_some(),
+            (Some(r), _) if !local => *r == self.core.folder,
+            (Some(r), None) => self.core.folder.starts_with(r),
+            (Some(_), Some(tree)) => space::node_of(tree, &self.core.folder).is_some(),
             (None, _) => false,
         };
         if !keep {
             let sp = &mut *self.views.space;
-            sp.root = Some(self.folder.clone());
+            sp.root = Some(self.core.folder.clone());
             sp.tree = None;
             sp.picked.clear();
             (sp.cursor, sp.hovered, sp.focus, sp.glide.active, sp.stale) = (None, None, 0, false, false);
@@ -290,7 +292,7 @@ impl FileList {
             self.space_patch();
         }
         if let Some(tree) = self.views.space.tree.clone() {
-            let focus = space::node_of(&tree, &self.folder).unwrap_or(0);
+            let focus = space::node_of(&tree, &self.core.folder).unwrap_or(0);
             if focus != self.views.space.focus {
                 self.views.space.set_focus(focus, now, duration);
             }

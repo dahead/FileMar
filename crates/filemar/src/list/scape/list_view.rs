@@ -34,7 +34,7 @@ impl ListView for ScapeView {
     /// The platforms in the 3D scene take drops; the layout is only a stand-in grid.
     fn drag_over(&self, list: &mut FileList, p: V2, dragged: &[PathBuf]) -> DragOver {
         let before = list.scape_drop_block();
-        if !list.body.contains(p) {
+        if !list.core.body.contains(p) {
             return DragOver { target: None, changed: false };
         }
         list.drag_scroll(p);

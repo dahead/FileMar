@@ -30,7 +30,7 @@ impl FileList {
         match then {
             Then::Enter(path) => self.navigate(path, cx),
             Then::Parent => {
-                self.views.fps.came_from = Some(self.folder.clone());
+                self.views.fps.came_from = Some(self.core.folder.clone());
                 self.go_up(cx);
             }
             Then::Teleport(item) => self.fps_teleport_to(item),
@@ -43,7 +43,8 @@ impl FileList {
                 let from = self.views.fps.wing;
                 self.views.fps.wing = w;
                 self.fps_build_room(None);
-                self.views.fps.built = Some((self.load_generation, self.view_version, self.content_version, w));
+                self.views.fps.built =
+                    Some((self.core.load_generation, self.core.view_version, self.core.content_version, w));
                 let r = &self.views.fps.room;
                 self.views.fps.player = match r.door_of(Opening::Wing(from)).map(|d| r.doors[d]) {
                     Some(d) => {
@@ -72,7 +73,8 @@ impl FileList {
             }
             Target::File(item) => {
                 let path = self.item_path(item as usize);
-                let archive = crate::archive::is_archive_name(self.listing.name(item as usize)) && !self.is_remote();
+                let archive =
+                    crate::archive::is_archive_name(self.core.listing.name(item as usize)) && !self.is_remote();
                 if archive {
                     return self.navigate(path, cx);
                 }
@@ -87,7 +89,7 @@ impl FileList {
 
     /// Walks out through the exit to the parent folder.
     pub(super) fn fps_parent(&mut self, cx: &mut Context<Self>) {
-        if filemar_core::virtual_folder::parent(&self.folder, true).is_none() {
+        if filemar_core::virtual_folder::parent(&self.core.folder, true).is_none() {
             self.fps_toast(t("fps.top_level").to_owned(), cx);
             return cx.notify();
         }
@@ -128,9 +130,9 @@ impl FileList {
                     .filter(|s| (s.x - cx0).powi(2) + (s.y - cy0).powi(2) <= r2)
                     .map(|s| s.item)
                     .collect();
-                let on = !near.iter().all(|&i| self.sel.is_selected(i));
+                let on = !near.iter().all(|&i| self.core.sel.is_selected(i));
                 for &i in &near {
-                    self.sel.set(i, on);
+                    self.core.sel.set(i, on);
                 }
                 self.fps_toast(
                     if on {
@@ -142,10 +144,10 @@ impl FileList {
                 );
             }
         } else if let Some(item) = item {
-            self.sel.toggle(item);
+            self.core.sel.toggle(item);
         }
         if let Some(item) = item {
-            self.sel.cursor = Some(item);
+            self.core.sel.cursor = Some(item);
         }
         cx.notify();
     }
@@ -153,7 +155,9 @@ impl FileList {
     /// Picks the aimed item up (all tagged items when it is tagged); aiming at nothing drops the inventory here.
     pub(super) fn fps_pick_up(&mut self, moving: bool, cx: &mut Context<Self>) {
         match self.views.fps.aim.and_then(|t| self.fps_target_item(t)) {
-            Some(item) if self.sel.is_selected(item) => self.fps_take(self.sel.in_order(&self.view).collect(), cx),
+            Some(item) if self.core.sel.is_selected(item) => {
+                self.fps_take(self.core.sel.in_order(&self.core.view).collect(), cx)
+            }
             Some(item) => self.fps_take(vec![item], cx),
             None if !self.views.fps.inventory.is_empty() => self.fps_drop(moving, cx),
             None => self.fps_toast(t("fps.nothing_to_pick_up").to_owned(), cx),
@@ -163,7 +167,7 @@ impl FileList {
 
     /// Picks up the selection (the command, also from the context menu).
     pub(super) fn fps_take_selection(&mut self, cx: &mut Context<Self>) {
-        let items: Vec<u32> = self.sel.in_order(&self.view).collect();
+        let items: Vec<u32> = self.core.sel.in_order(&self.core.view).collect();
         match self.views.fps.aim.and_then(|t| self.fps_target_item(t)) {
             Some(item) if items.is_empty() => self.fps_take(vec![item], cx),
             _ => self.fps_take(items, cx),
@@ -190,7 +194,7 @@ impl FileList {
         if self.views.fps.inventory.is_empty() {
             return;
         }
-        if self.is_read_only() || filemar_core::virtual_folder::is_virtual(&self.folder) {
+        if self.is_read_only() || filemar_core::virtual_folder::is_virtual(&self.core.folder) {
             self.fps_toast(t("fps.cannot_drop_here").to_owned(), cx);
             return cx.notify();
         }
@@ -198,7 +202,7 @@ impl FileList {
         let n = paths.len();
         let kind = if moving { OpKind::Move } else { OpKind::Copy };
         let read_only = std::mem::take(&mut self.views.fps.from_read_only);
-        cx.emit(ListEvent::Transfer { kind, paths, read_only, target: self.folder.clone() });
+        cx.emit(ListEvent::Transfer { kind, paths, read_only, target: self.core.folder.clone() });
         self.fps_toast(if moving { tn!("fps.dropped_move", n, n) } else { tn!("fps.dropped_copy", n, n) }, cx);
         cx.notify();
     }
@@ -215,9 +219,9 @@ impl FileList {
     pub(super) fn fps_context_menu(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.fps_unlock(window);
         match self.views.fps.aim.and_then(|t| self.fps_target_item(t)) {
-            Some(item) if self.sel.is_selected(item) => self.sel.cursor = Some(item),
-            Some(item) => self.sel.select_only(item),
-            None => self.sel.clear(),
+            Some(item) if self.core.sel.is_selected(item) => self.core.sel.cursor = Some(item),
+            Some(item) => self.core.sel.select_only(item),
+            None => self.core.sel.clear(),
         }
         cx.emit(ListEvent::ContextMenu(self.views.fps.area.center().to_point()));
         cx.notify();

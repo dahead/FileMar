@@ -29,7 +29,7 @@ impl FileList {
     pub(super) fn sync_cut(&mut self, cx: &Context<Self>) {
         let cut = cx.try_global::<CutMark>();
         let version = cut.map_or(0, |c| c.version);
-        let key = (version, self.load_generation, self.index_epoch, self.listing.len());
+        let key = (version, self.core.load_generation, self.core.index_epoch, self.core.listing.len());
         if self.cut.key == key {
             return;
         }
@@ -43,12 +43,12 @@ impl FileList {
             self.cut_in_results(cut);
             return;
         }
-        let case = self.platform.path_case();
-        if case.path_key(&cut.folder) != case.path_key(&self.folder) {
+        let case = self.core.platform.path_case();
+        if case.path_key(&cut.folder) != case.path_key(&self.core.folder) {
             return;
         }
-        for i in 0..self.listing.len() {
-            if cut.names.contains(self.listing.name(i)) {
+        for i in 0..self.core.listing.len() {
+            if cut.names.contains(self.core.listing.name(i)) {
                 self.cut.items.insert(i as u32);
             }
         }
@@ -73,13 +73,13 @@ impl FileList {
         cx: &mut Context<Self>,
     ) -> Option<PathBuf> {
         let p = V2::from_point(pos);
-        let row = self.drop_row.take();
-        let view = view_of(self.mode);
+        let row = self.core.drop_row.take();
+        let view = view_of(self.core.mode);
         let over = match self.is_read_only() {
             true => DragOver { target: None, changed: view.drag_left(self) },
             false => view.drag_over(self, p, dragged),
         };
-        if over.changed || self.drop_row != row {
+        if over.changed || self.core.drop_row != row {
             cx.notify();
         }
         over.target
@@ -94,36 +94,36 @@ impl FileList {
         dragged: &[PathBuf],
         row_at: fn(&Self, V2) -> Option<usize>,
     ) -> Option<PathBuf> {
-        if !self.body.contains(p) {
+        if !self.core.body.contains(p) {
             return None;
         }
         self.drag_scroll(p);
         if let Some(row) = row_at(self, p) {
-            let item = self.view[row] as usize;
-            if self.listing.item(item).is_dir() {
+            let item = self.core.view[row] as usize;
+            if self.core.listing.item(item).is_dir() {
                 let path = self.item_path(item);
                 if dragged.contains(&path) {
                     return None;
                 }
-                self.drop_row = Some(row);
+                self.core.drop_row = Some(row);
                 return Some(path);
             }
         }
-        Some(self.folder.clone())
+        Some(self.core.folder.clone())
     }
 
     /// The drag left the list or ended: no drop highlight.
     pub fn drag_left(&mut self, cx: &mut Context<Self>) {
-        if self.drop_row.take().is_some() | view_of(self.mode).drag_left(self) {
+        if self.core.drop_row.take().is_some() | view_of(self.core.mode).drag_left(self) {
             cx.notify();
         }
     }
 
     pub(super) fn drag_scroll(&mut self, p: V2) {
         let now = Instant::now();
-        let dt = self.drag_tick.map_or(0.0, |t| now.duration_since(t).as_secs_f32()).min(0.05);
-        self.drag_tick = Some(now);
-        let clip = self.body;
+        let dt = self.core.drag_tick.map_or(0.0, |t| now.duration_since(t).as_secs_f32()).min(0.05);
+        self.core.drag_tick = Some(now);
+        let clip = self.core.body;
         let speed = |depth: f32| (1.0 - depth / DRAG_SCROLL_EDGE).clamp(0.2, 1.0) * m::AUTOSCROLL_SPEED * dt;
         let mut delta = V2::ZERO;
         if p.y < clip.top() + DRAG_SCROLL_EDGE {
@@ -132,9 +132,9 @@ impl FileList {
             delta.y = -speed(clip.bottom() - p.y);
         }
         if delta != V2::ZERO {
-            let before = self.scroll.offset;
-            self.scroll.by(delta);
-            self.origin = self.origin - (self.scroll.offset - before);
+            let before = self.core.scroll.offset;
+            self.core.scroll.by(delta);
+            self.core.origin = self.core.origin - (self.core.scroll.offset - before);
         }
     }
 }

@@ -70,7 +70,7 @@ impl FileList {
         Some(match self.views.scape.scene.blocks[parent as usize].owner {
             Owner::Root => RoadStart::Root,
             Owner::Row(row) => {
-                RoadStart::Item { item: *self.view.get(row as usize)?, generation: self.load_generation }
+                RoadStart::Item { item: *self.core.view.get(row as usize)?, generation: self.core.load_generation }
             }
             Owner::Node(node) => RoadStart::Node { node, tree: self.views.scape.tree_version },
             Owner::Behind(_) => RoadStart::Parent,
@@ -83,8 +83,8 @@ impl FileList {
         let s = &*self.views.scape;
         let owner = match s.roads.start {
             Some(RoadStart::Root) => Some(Owner::Root),
-            Some(RoadStart::Item { item, generation }) if generation == self.load_generation => {
-                super::super::selection::row_of(&self.view, item).map(|row| Owner::Row(row as u32))
+            Some(RoadStart::Item { item, generation }) if generation == self.core.load_generation => {
+                super::super::selection::row_of(&self.core.view, item).map(|row| Owner::Row(row as u32))
             }
             Some(RoadStart::Node { node, tree }) if tree == s.tree_version => Some(Owner::Node(node)),
             Some(RoadStart::Parent) => Some(Owner::Behind(0)),

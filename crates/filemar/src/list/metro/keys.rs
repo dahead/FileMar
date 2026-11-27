@@ -35,9 +35,9 @@ impl FileList {
                 return false; // on to the window's next pane
             }
             self.views.metro.board.focus = board;
-            self.keyboard_focus = true;
-            if let Some(item) = self.sel.cursor.filter(|_| board) {
-                self.scroll.to_item = Some(item);
+            self.core.keyboard_focus = true;
+            if let Some(item) = self.core.sel.cursor.filter(|_| board) {
+                self.core.scroll.to_item = Some(item);
             }
             cx.notify();
             return true;
@@ -56,7 +56,7 @@ impl FileList {
         if ks.key == "space" && command {
             if let Some(s) = self.views.metro.cursor_station() {
                 self.metro_select(s, true, false);
-                self.keyboard_focus = true;
+                self.core.keyboard_focus = true;
                 cx.notify();
             }
             return true;
@@ -114,7 +114,7 @@ impl FileList {
         } else {
             self.metro_select(s, false, m.shift);
         }
-        self.keyboard_focus = true;
+        self.core.keyboard_focus = true;
         self.views.metro.reveal(s);
         cx.notify();
     }

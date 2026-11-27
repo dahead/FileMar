@@ -205,8 +205,8 @@ impl FileList {
     /// Shows `mode`: the only place the mode changes after the list was made. Leaving the view (not a mode of the
     /// same view) marks it for its `leave` at the next paint; `enter` runs the new view's entry when asked to.
     pub(super) fn switch_mode(&mut self, mode: ViewMode, enter: bool) {
-        let (from, old, new) = (self.mode, ViewKind::of(self.mode), ViewKind::of(mode));
-        self.mode = mode;
+        let (from, old, new) = (self.core.mode, ViewKind::of(self.core.mode), ViewKind::of(mode));
+        self.core.mode = mode;
         if old == new {
             return;
         }

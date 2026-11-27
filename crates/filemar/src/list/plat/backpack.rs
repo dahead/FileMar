@@ -16,7 +16,9 @@ impl FileList {
     /// dropped (copy, or move).
     pub(super) fn plat_pick_up(&mut self, moving: bool, cx: &mut Context<Self>) {
         match self.plat_at_item() {
-            Some(item) if self.sel.is_selected(item) => self.plat_take(self.sel.in_order(&self.view).collect(), cx),
+            Some(item) if self.core.sel.is_selected(item) => {
+                self.plat_take(self.core.sel.in_order(&self.core.view).collect(), cx)
+            }
             Some(item) => self.plat_take(self.plat_members(item), cx),
             None if !self.views.plat.backpack.is_empty() => self.plat_drop(moving, cx),
             None => self.plat_toast(t("plat.nothing_to_pick_up").to_owned(), cx),
@@ -26,7 +28,7 @@ impl FileList {
 
     /// Puts the selection into the backpack (the command, also from the context menu).
     pub(super) fn plat_take_selection(&mut self, cx: &mut Context<Self>) {
-        let items: Vec<u32> = self.sel.in_order(&self.view).collect();
+        let items: Vec<u32> = self.core.sel.in_order(&self.core.view).collect();
         match self.plat_focus_item() {
             Some(item) if items.is_empty() => self.plat_take(self.plat_members(item), cx),
             _ => self.plat_take(items, cx),
@@ -57,7 +59,7 @@ impl FileList {
             return cx.notify();
         }
         let house = self.plat_house_item();
-        if self.is_read_only() || filemar_core::virtual_folder::is_virtual(&self.folder) {
+        if self.is_read_only() || filemar_core::virtual_folder::is_virtual(&self.core.folder) {
             self.plat_toast(t("plat.cannot_drop_here").to_owned(), cx);
             return cx.notify();
         }
@@ -68,7 +70,7 @@ impl FileList {
                 return cx.notify();
             }
             Some(item) => (self.item_path(item as usize), Some(self.display_name(item as usize).to_owned())),
-            None => (self.folder.clone(), None),
+            None => (self.core.folder.clone(), None),
         };
         let paths = std::mem::take(&mut self.views.plat.backpack);
         let n = paths.len();

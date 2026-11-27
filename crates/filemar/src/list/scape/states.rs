@@ -46,7 +46,7 @@ impl FileList {
             s.cut_key = Some(key);
             s.cut.clear();
             if let (Some(cut), Some(tree)) = (cut, scape.tree.as_deref())
-                && let Some(folder) = tree.find(&self.folder, &cut.folder)
+                && let Some(folder) = tree.find(&self.core.folder, &cut.folder)
             {
                 s.cut.extend(tree.children(folder).filter(|&c| cut.names.contains(tree.name(c))));
             }
@@ -55,12 +55,12 @@ impl FileList {
         let key = (colors.version(), version);
         if s.colors_key != Some(key) {
             s.colors_key = Some(key);
-            s.root_color = colors.inherited(&self.folder);
+            s.root_color = colors.inherited(&self.core.folder);
             s.colors.clear();
             if !colors.is_empty()
                 && let Some(tree) = scape.tree.as_deref()
             {
-                s.colors = node_colors(tree, &self.folder, colors, s.root_color);
+                s.colors = node_colors(tree, &self.core.folder, colors, s.root_color);
             }
         }
         let key = (shared.settings_version, s.values_version);
@@ -84,7 +84,7 @@ impl FileList {
     /// Whether the item `owner` stands for is cut.
     pub(super) fn scape_cut(&self, owner: Owner) -> bool {
         match owner {
-            Owner::Row(row) => !self.cut.items.is_empty() && self.cut.items.contains(&self.view[row as usize]),
+            Owner::Row(row) => !self.cut.items.is_empty() && self.cut.items.contains(&self.core.view[row as usize]),
             Owner::Node(n) => !self.views.scape.states.cut.is_empty() && self.views.scape.states.cut.contains(&n),
             Owner::Root | Owner::Behind(_) => false,
         }
@@ -93,7 +93,7 @@ impl FileList {
     /// The tags of the item `owner` stands for, as bits by tag list position.
     pub(super) fn scape_tags(&self, owner: Owner) -> TagMask {
         match owner {
-            Owner::Row(row) => self.tag_mask(self.view[row as usize]),
+            Owner::Row(row) => self.tag_mask(self.core.view[row as usize]),
             Owner::Node(_) if self.views.scape.states.masks.is_empty() => 0,
             Owner::Node(n) => self.views.scape.states.masks.get(&n).copied().unwrap_or(0),
             Owner::Root | Owner::Behind(_) => 0,
@@ -104,7 +104,7 @@ impl FileList {
     pub(super) fn scape_folder_color(&self, owner: Owner) -> Option<Rgb> {
         match owner {
             Owner::Root => self.views.scape.states.root_color,
-            Owner::Row(row) => self.folder_color(self.view[row as usize]),
+            Owner::Row(row) => self.folder_color(self.core.view[row as usize]),
             Owner::Node(n) => self.views.scape.states.colors.get(n as usize).copied().flatten(),
             Owner::Behind(_) => None,
         }

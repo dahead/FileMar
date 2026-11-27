@@ -81,8 +81,9 @@ impl FileList {
                 return;
             }
             sc.job.set_source(Some(Source::List { generation: stamp }));
-            let listing = &self.listing;
-            let files: Vec<u32> = self.view.iter().copied().filter(|&i| !listing.item(i as usize).is_dir()).collect();
+            let listing = &self.core.listing;
+            let files: Vec<u32> =
+                self.core.view.iter().copied().filter(|&i| !listing.item(i as usize).is_dir()).collect();
             let items = files.iter().map(|&i| {
                 let (i, it) = (i as usize, listing.item(i as usize));
                 (listing.os_name(i), it.size, calendar::dates_of(it.modified, it.created, listing.accessed(i)))
@@ -95,7 +96,7 @@ impl FileList {
         }
         sc.job.set_source(Some(Source::Disk { refreshes: cal.refreshes }));
         let (id, control) = sc.job.start();
-        let (send, reader) = (self.sender(), self.platform.dir_reader());
+        let (send, reader) = (self.sender(), self.core.platform.dir_reader());
         let _ = std::thread::Builder::new().name("calendar-scan".into()).spawn(move || {
             let mut progress = |p| send(Async::Calendar(id, CalendarMsg::Progress(p)));
             if let Ok(table) = calendar::scan::scan(&root, reader.as_ref(), &control, &mut progress) {
@@ -108,11 +109,11 @@ impl FileList {
     /// (the watcher saw a change there), walking only subfolders that are new; a table that did not keep every file
     /// is walked again.
     pub(super) fn calendar_patch(&mut self) {
-        let Some(table) = self.views.calendar.table.clone().filter(|t| t.complete && t.root == self.folder) else {
+        let Some(table) = self.views.calendar.table.clone().filter(|t| t.complete && t.root == self.core.folder) else {
             return self.calendar_scan(true);
         };
         let (id, control) = self.views.calendar.scan.job.start_patch();
-        let (send, listing, reader) = (self.sender(), self.listing.clone(), self.platform.dir_reader());
+        let (send, listing, reader) = (self.sender(), self.core.listing.clone(), self.core.platform.dir_reader());
         let _ = std::thread::Builder::new().name("calendar-patch".into()).spawn(move || {
             let volumes = reader.volumes(&table.root);
             let items = (0..listing.len()).filter(|&i| !listing.item(i).is_removed()).map(|i| {
@@ -145,7 +146,7 @@ impl FileList {
         sc.cancel_range();
         let control = Control::new();
         sc.range = Some((key, control.clone()));
-        let (id, send, reader) = (sc.job.run(), self.sender(), self.platform.dir_reader());
+        let (id, send, reader) = (sc.job.run(), self.sender(), self.core.platform.dir_reader());
         let _ = std::thread::Builder::new().name("calendar-days".into()).spawn(move || {
             let (_, kind, days) = key;
             if let Ok(table) = calendar::scan::scan_range(&root, reader.as_ref(), &control, kind, days) {

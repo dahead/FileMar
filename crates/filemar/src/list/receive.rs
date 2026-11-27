@@ -68,7 +68,7 @@ impl FileList {
     /// Sends `result` to the list from a worker thread.
     /// Tells the window (through the list) about saved changes of opened server files.
     pub fn remote_edit_notify(&self) -> crate::remote_files::Notify {
-        let (tx, wake) = (std::sync::Mutex::new(self.async_tx.clone()), self.wake.clone());
+        let (tx, wake) = (std::sync::Mutex::new(self.core.async_tx.clone()), self.core.wake.clone());
         std::sync::Arc::new(move |local, remote| {
             let sent = tx.lock().unwrap_or_else(|e| e.into_inner()).send(Async::RemoteEdited(local, remote)).is_ok();
             if sent {
@@ -79,7 +79,7 @@ impl FileList {
     }
 
     pub(super) fn sender(&self) -> impl Fn(Async) + Send + 'static {
-        let (tx, wake) = (self.async_tx.clone(), self.wake.clone());
+        let (tx, wake) = (self.core.async_tx.clone(), self.core.wake.clone());
         move |result| {
             if tx.send(result).is_ok() {
                 wake();
@@ -112,7 +112,7 @@ impl FileList {
             }
             Async::Renamed { folder, old, new } => {
                 // The list may show another folder by now: reselect only in the folder of the rename.
-                if !self.rename_in_results(&folder, &old, &new) && folder == self.folder {
+                if !self.rename_in_results(&folder, &old, &new) && folder == self.core.folder {
                     self.refresh(cx);
                     self.reselect = Some(vec![new.clone()]);
                 }
@@ -124,7 +124,7 @@ impl FileList {
             Async::RemoteEdited(local, remote) => cx.emit(ListEvent::RemoteEdited { local, remote }),
             Async::Created(path) => {
                 // The undo entry names the item that was made; select and rename it only while its folder is shown.
-                if path.parent() == Some(self.folder.as_path()) {
+                if path.parent() == Some(self.core.folder.as_path()) {
                     self.refresh(cx);
                     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
                     self.reselect = Some(vec![name]);
@@ -134,9 +134,9 @@ impl FileList {
                     cx.emit(ListEvent::Undo(UndoEntry::Created { paths: vec![path] }));
                 }
             }
-            Async::Disk(folder, space) if folder == self.folder => self.disk = space,
+            Async::Disk(folder, space) if folder == self.core.folder => self.disk = space,
             Async::Disk(..) => {}
-            Async::Changes(folder, changes) if folder == self.folder => {
+            Async::Changes(folder, changes) if folder == self.core.folder => {
                 self.apply_changes(&changes, cx);
             }
             Async::Changes(..) => {}
@@ -168,11 +168,11 @@ impl FileList {
                 Msg::Batch(batch) => {
                     // static FIRST: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
                     // crate::trace::mark_once(&FIRST, "first rows received");
-                    let start = self.listing.len() as u32;
+                    let start = self.core.listing.len() as u32;
                     self.listing_mut().append(batch);
                     self.reset_names();
-                    self.order.extend(start..self.listing.len() as u32);
-                    self.sel.resize(self.listing.len());
+                    self.order.extend(start..self.core.listing.len() as u32);
+                    self.core.sel.resize(self.core.listing.len());
                     changed = true;
                 }
                 Msg::Complete { listing, order, sort, folders } => {
@@ -188,10 +188,10 @@ impl FileList {
                     self.follow_items(&old);
                     self.reset_names();
                     self.order = order;
-                    self.sel.reset(self.listing.len());
-                    let resort = sort != self.sort || folders != self.folders;
-                    if resort || (sizes && self.sort.key == sort::SortKey::Size) {
-                        sort::sort_indices(&self.listing, &mut self.order, self.sort, self.folders);
+                    self.core.sel.reset(self.core.listing.len());
+                    let resort = sort != self.core.sort || folders != self.folders;
+                    if resort || (sizes && self.core.sort.key == sort::SortKey::Size) {
+                        sort::sort_indices(&self.core.listing, &mut self.order, self.core.sort, self.folders);
                     }
                     self.rebuild_view();
                     changed = true;
@@ -208,7 +208,7 @@ impl FileList {
                     Some(loader) => loader.hold_compared(result, shown),
                     None => self.set_compared(result, shown),
                 },
-                Msg::NeedsLogin => cx.emit(ListEvent::NeedsLogin(self.folder.clone())),
+                Msg::NeedsLogin => cx.emit(ListEvent::NeedsLogin(self.core.folder.clone())),
                 Msg::Done(result) => {
                     done = Some(result);
                     break;
@@ -221,7 +221,7 @@ impl FileList {
             self.loader = None;
             super::budget::check(cx);
             self.error = result.err();
-            if crate::archive::looks_archived(&self.folder) && self.search.is_none() {
+            if crate::archive::looks_archived(&self.core.folder) && self.search.is_none() {
                 // The read found out whether `backup.zip` is an archive or a real folder (watched then).
                 self.watch_folder(cx);
             }
@@ -232,8 +232,8 @@ impl FileList {
             if self.error.is_none() {
                 self.read_all_tags(cx);
             }
-            if let Some(to) = self.scroll.after_load.take() {
-                self.scroll.reset_to = Some(to);
+            if let Some(to) = self.core.scroll.after_load.take() {
+                self.core.scroll.reset_to = Some(to);
             }
             self.apply_reselect(cx);
             if std::mem::take(&mut self.stale) {
@@ -243,7 +243,7 @@ impl FileList {
             return true;
         }
         if changed {
-            if self.listing.len() <= SORT_EACH_BATCH {
+            if self.core.listing.len() <= SORT_EACH_BATCH {
                 self.resort();
             } else {
                 self.rebuild_view();

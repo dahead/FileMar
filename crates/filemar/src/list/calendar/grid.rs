@@ -43,7 +43,7 @@ impl FileList {
             for m0 in 0..12 {
                 let Some(first) = NaiveDate::from_ymd_opt(year, m0 + 1, 1).map(days::of_date) else { continue };
                 month_short(m0, &mut name);
-                let w = f32::from(pt.shape(&name, Size::Small, self.palette.text_secondary).width());
+                let w = f32::from(pt.shape(&name, Size::Small, self.core.palette.text_secondary).width());
                 let x = cal.left + days::cell(first).1 as f32 * cal.pitch;
                 cal.months.push((Rect::from_min_size(v2(x, top + ts::YEAR_HEAD), v2(w, ts::MONTH_HEAD)), first));
             }

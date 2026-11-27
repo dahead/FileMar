@@ -25,9 +25,9 @@ pub(super) fn paint(
     let stripe = paint::stripe(p);
     let cols = std::mem::take(&mut list.views.classic.header.cols);
     let cloud = list.is_cloud();
-    let rows = frame.layout.visible(frame.viewport, list.view.len());
+    let rows = frame.layout.visible(frame.viewport, list.core.view.len());
     for row in rows.clone() {
-        let item = list.view[row];
+        let item = list.core.view[row];
         let rect = frame.screen_rect(frame.layout.item_rect(row));
         let st: ItemState = list.item_state(item, row);
         // Counted from the row's group, so every group starts with a plain row.
@@ -42,7 +42,7 @@ pub(super) fn paint(
         let under = paint::background(painter, rect.shrink2(v2(0.0, 1.0)), st, p);
         let under = if striped && under == p.content { stripe } else { under };
         super::compare::bar(painter, rect, list.compare_mark(item), p);
-        let it = *list.listing.item(item as usize);
+        let it = *list.core.listing.item(item as usize);
         let fade = list.fade(item, &it);
         for &(c, x, w) in &cols {
             let cell = Rect::from_min_size(v2(rect.left() + x, rect.top()), v2(w, rect.height()));
@@ -66,7 +66,7 @@ pub(super) fn paint(
                     let (line, short) = painter.name_line(name, faded(p.text, fade), (max - dots).max(0.0));
                     if short && st.hovered {
                         let size = v2(f32::from(line.width()), rect.height());
-                        list.pointer.tip = Some((Rect::from_min_size(v2(x0, rect.top()), size), item));
+                        list.core.pointer.tip = Some((Rect::from_min_size(v2(x0, rect.top()), size), item));
                     }
                     painter.clipped(clip, |pt| pt.line(&line, x0, cy, Size::Body));
                     if mask != 0 {
@@ -128,8 +128,8 @@ fn cell_text(
     match c {
         Column::Modified => format::date(it.modified, buf),
         Column::Created => format::date(it.created, buf),
-        Column::Accessed => format::date(list.listing.accessed(item as usize), buf),
-        Column::Changed => format::date(list.listing.changed(item as usize), buf),
+        Column::Accessed => format::date(list.core.listing.accessed(item as usize), buf),
+        Column::Changed => format::date(list.core.listing.changed(item as usize), buf),
         Column::Size => {
             if it.is_dir() && !list.folder_size_known(item) {
                 list.buf.clear();
@@ -139,7 +139,7 @@ fn cell_text(
             return true;
         }
         Column::Type => {
-            let ext = list.listing.ext(item as usize);
+            let ext = list.core.listing.ext(item as usize);
             buf.clear();
             match icons.type_name(ext, it.is_dir()) {
                 Some(name) => buf.push_str(name),
@@ -197,7 +197,7 @@ fn cell_text(
 /// Type text until (or if) the system names it: "Folder", "TXT File", "File".
 pub fn type_fallback(ext: &str, dir: bool, out: &mut String) {
     if dir {
-        out.push_str(filemar_core::i18n::t("list.folder"));
+        out.push_str(filemar_core::i18n::t("list.core.folder"));
     } else if ext.is_empty() {
         out.push_str(filemar_core::i18n::t("common.file"));
     } else {

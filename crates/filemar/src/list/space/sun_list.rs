@@ -107,12 +107,12 @@ impl FileList {
         size: &mut String,
     ) {
         let Some(tree) = self.views.space.tree.as_deref() else { return };
-        let p = self.palette;
+        let p = self.core.palette;
         let selectable = self.space_selectable(h.node);
         let st = ItemState {
             selected: selectable && self.space_selected(h.node),
             hovered: self.views.space.hovered == Some(h.node),
-            focused: self.keyboard_focus && self.views.space.cursor == Some(h.node),
+            focused: self.core.keyboard_focus && self.views.space.cursor == Some(h.node),
             drop_target: self.views.space.drop == Some(h.node),
             ..ItemState::default()
         };

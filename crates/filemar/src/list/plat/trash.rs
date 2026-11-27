@@ -32,7 +32,7 @@ impl FileList {
             let from_archive = self.views.plat.from_read_only;
             return self.plat_throw_away(paths, true, from_archive, cx);
         }
-        let mut items: Vec<u32> = self.sel.in_order(&self.view).collect();
+        let mut items: Vec<u32> = self.core.sel.in_order(&self.core.view).collect();
         if items.is_empty() {
             items = self.plat_focus_item().map(|i| self.plat_members(i)).unwrap_or_default();
         }
@@ -44,7 +44,7 @@ impl FileList {
     /// Whether the view has something to throw away.
     pub fn plat_can_discard(&self) -> bool {
         self.is_plat()
-            && (!self.views.plat.backpack.is_empty() || self.sel.count() > 0 || self.plat_focus_item().is_some())
+            && (!self.views.plat.backpack.is_empty() || self.core.sel.count() > 0 || self.plat_focus_item().is_some())
     }
 
     /// Throws `paths` away once a worker checked them (`from_archive`: some lie in a folder nothing can be removed
@@ -69,7 +69,7 @@ impl FileList {
             old.cancel();
         }
         let control = self.views.plat.discarding.clone().unwrap_or_default();
-        let (send, platform) = (self.sender(), self.platform);
+        let (send, platform) = (self.sender(), self.core.platform);
         let _ = std::thread::Builder::new().name("plat-trash".into()).spawn(move || {
             let room = discard::room(&paths, |p| platform.trash_room(p));
             let measured = room.map_or_else(Measured::default, |r| discard::measure(&paths, r, &control));

@@ -35,23 +35,23 @@ impl FileList {
         cx: &mut Context<Self>,
     ) {
         let area = Rect::from_bounds(bounds);
-        (self.views.scape.area, self.body, self.origin) = (area, area, area.min);
+        (self.views.scape.area, self.core.body, self.core.origin) = (area, area, area.min);
         self.scape_sync(cx);
         let moving = self.scape_tick(window.modifiers().shift);
         let now = crate::anim::now();
         self.views.scape.live.on = !crate::anim::transitions_off(&crate::shared::Shared::get(cx).settings);
         let changing = self.views.scape.live.moving(now);
         self.scape_layout_map(area, cx);
-        let over = hitbox.is_hovered(window) && !self.scape_in_map(self.pointer.pos);
+        let over = hitbox.is_hovered(window) && !self.scape_in_map(self.core.pointer.pos);
         if !over {
             (self.views.scape.hovered, self.views.scape.roads.hovered, self.views.scape.roads.way) = (None, None, None);
         } else if moving {
             // The landscape moves under a resting pointer.
-            self.views.scape.hovered = self.scape_pick(self.pointer.pos);
-            let (road, way) = self.scape_hover_lines(self.pointer.pos, self.views.scape.hovered.is_none());
+            self.views.scape.hovered = self.scape_pick(self.core.pointer.pos);
+            let (road, way) = self.scape_hover_lines(self.core.pointer.pos, self.views.scape.hovered.is_none());
             (self.views.scape.roads.hovered, self.views.scape.roads.way) = (road, way);
         }
-        let colors = ScapeColors::new(self.palette, self.views.scape.daylight());
+        let colors = ScapeColors::new(self.core.palette, self.views.scape.daylight());
         let pr = self.views.scape.projector();
         let budget = if crate::anim::software_rendering() { sm::BLOCK_BUDGET_SOFTWARE } else { sm::BLOCK_BUDGET };
         let mut visible = std::mem::take(&mut self.views.scape.visible);
@@ -98,7 +98,7 @@ impl FileList {
     fn paint_blocks(&self, window: &mut Window, pr: &Projector, visible: &[(u32, f32)], c: &ScapeColors) {
         let eye = pr.eye();
         let mut poly = Poly::default();
-        let focus = if self.keyboard_focus { self.sel.cursor } else { None };
+        let focus = if self.core.keyboard_focus { self.core.sel.cursor } else { None };
         let now = crate::anim::now();
         let fsn = self.is_fsn();
         for &(b, dist) in visible {
@@ -110,9 +110,9 @@ impl FileList {
             let state = if fsn { self.fsn_state(block, c) } else { State::PLAIN };
             let (selected, focused, faded_out) = match block.owner {
                 Owner::Row(row) => {
-                    let item = self.view[row as usize];
-                    let it = self.listing.item(item as usize);
-                    (self.sel.is_selected(item), focus == Some(item), self.fade(item, it) < 1.0)
+                    let item = self.core.view[row as usize];
+                    let it = self.core.listing.item(item as usize);
+                    (self.core.sel.is_selected(item), focus == Some(item), self.fade(item, it) < 1.0)
                 }
                 Owner::Node(n) => (self.views.scape.picked.contains(&n), false, false),
                 Owner::Root | Owner::Behind(_) => (false, false, false),
@@ -314,7 +314,7 @@ impl FileList {
 
     /// The panel about the hovered item (else the focused one); returns its right edge.
     fn paint_item_panel(&self, pt: &mut Painter, area: Rect, c: &ScapeColors) -> Option<f32> {
-        let b = self.views.scape.hovered.or_else(|| self.sel.cursor.and_then(|i| self.scape_block_of_item(i)))?;
+        let b = self.views.scape.hovered.or_else(|| self.core.sel.cursor.and_then(|i| self.scape_block_of_item(i)))?;
         let mut lines: [String; 4] = Default::default();
         self.describe(b, &mut lines);
         let (title, _) =
@@ -341,7 +341,7 @@ impl FileList {
     /// Whether the item `owner` stands for is selected (or, found in the subfolders, picked).
     pub(super) fn scape_is_selected(&self, owner: Owner) -> bool {
         match owner {
-            Owner::Row(r) => self.sel.is_selected(self.view[r as usize]),
+            Owner::Row(r) => self.core.sel.is_selected(self.core.view[r as usize]),
             Owner::Node(n) => self.views.scape.picked.contains(&n),
             Owner::Root | Owner::Behind(_) => false,
         }
@@ -365,11 +365,11 @@ impl FileList {
             };
         }
         match block.owner {
-            Owner::Root => out[0] = filemar_core::tn!("common.items", self.view.len(), self.view.len()),
+            Owner::Root => out[0] = filemar_core::tn!("common.items", self.core.view.len(), self.core.view.len()),
             Owner::Row(row) => {
-                let it = self.listing.item(self.view[row as usize] as usize);
+                let it = self.core.listing.item(self.core.view[row as usize] as usize);
                 if it.is_dir() {
-                    out[0] = t("list.folder").to_owned();
+                    out[0] = t("list.core.folder").to_owned();
                 } else {
                     format::size_human(it.size, &mut out[0]);
                 }
@@ -384,7 +384,7 @@ impl FileList {
                     }
                     Look::Platform { read: false } => out[0] = t("scape.not_read").to_owned(),
                 }
-                let path = tree.path(&self.folder, n);
+                let path = tree.path(&self.core.folder, n);
                 out[3] = path.to_string_lossy().into_owned();
             }
             Owner::Behind(i) => self.scape_describe_behind(i, out),

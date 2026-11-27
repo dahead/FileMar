@@ -71,7 +71,7 @@ impl FileList {
         r.key = Some(key);
         r.by_pos.clear();
         r.by_pos.extend(self.views.timeline.by_pos.iter().map(|&i| {
-            let it = self.listing.item(i as usize);
+            let it = self.core.listing.item(i as usize);
             !it.is_dir() && it.modified >= since
         }));
         r.towers.clear();

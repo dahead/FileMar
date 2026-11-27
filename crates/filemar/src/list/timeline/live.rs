@@ -87,7 +87,7 @@ fn hash(i: u32, k: u32) -> f32 {
 impl FileList {
     /// A drag is over the timeline: `row` is the folder a drop would go into (`None`: none).
     pub(in crate::list) fn timeline_note_drop(&mut self, row: Option<usize>) {
-        let hint = row.and_then(|r| self.view.get(r)).map(|&item| (item, crate::anim::now()));
+        let hint = row.and_then(|r| self.core.view.get(r)).map(|&item| (item, crate::anim::now()));
         self.views.timeline.live.drop_hint = hint;
     }
 
@@ -102,7 +102,7 @@ impl FileList {
         }
         let now = crate::anim::now();
         let key = |i: u32| {
-            let it = self.listing.item(i as usize);
+            let it = self.core.listing.item(i as usize);
             (self.timeline_time(i as usize), it.size, it.is_dir())
         };
         let gone: Vec<(u32, (i64, u64, bool))> =
@@ -110,7 +110,7 @@ impl FileList {
         let came: Vec<(u32, (i64, u64, bool))> =
             applied.added.iter().take(tm::LIVE_MAX).map(|&i| (i, key(i))).collect();
         let renamed = |k: &(i64, u64, bool), other: &[(u32, (i64, u64, bool))]| other.iter().any(|o| o.1 == *k);
-        let is_folder = |i: u32| self.listing.item(i as usize).is_dir();
+        let is_folder = |i: u32| self.core.listing.item(i as usize).is_dir();
         let hint = self.views.timeline.live.drop_hint.filter(|h| now - h.1 < tm::LIVE_DROP_HINT).map(|h| h.0);
         let mut touched = applied.updated.iter().copied().filter(|&i| is_folder(i));
         let single = match (touched.next(), touched.next()) {
@@ -118,7 +118,7 @@ impl FileList {
             _ => None,
         };
         let target = hint.or(single).filter(|&i| is_folder(i) && self.timeline_pos_of(i).is_some());
-        let colors = SkyColors::new(self.palette);
+        let colors = SkyColors::new(self.core.palette);
         let tl = &*self.views.timeline;
         let (u0, u1) = tl.frame.lane_range();
         let mut falls = Vec::new();

@@ -17,11 +17,11 @@ impl FileList {
     /// The time the timeline shows for `item`: the sorted date column's, else the modified time (also where the
     /// file system records no creation time).
     pub(super) fn timeline_time(&self, item: usize) -> i64 {
-        let it = self.listing.item(item);
+        let it = self.core.listing.item(item);
         let t = match self.timeline_source() {
             SortKey::Created => it.created,
-            SortKey::Accessed => self.listing.accessed(item),
-            SortKey::Changed => self.listing.changed(item),
+            SortKey::Accessed => self.core.listing.accessed(item),
+            SortKey::Changed => self.core.listing.changed(item),
             _ => it.modified,
         };
         if t > 0 { t } else { it.modified }
@@ -29,18 +29,18 @@ impl FileList {
 
     /// The class rank of `item`: folders at the bottom, then the file classes.
     fn timeline_class(&self, item: usize) -> u8 {
-        if self.listing.item(item).is_dir() {
+        if self.core.listing.item(item).is_dir() {
             return tm::FOLDER_RANK;
         }
-        let class = FileClass::of(self.listing.ext(item));
+        let class = FileClass::of(self.core.listing.ext(item));
         FileClass::ALL.iter().position(|&c| c == class).map_or(FileClass::ALL.len() as u8, |i| i as u8 + 1)
     }
 
     /// The weight of the item in row `row` (units of height), growing with the logarithm of a file's size or a
     /// folder's entry count, so a gigabyte stands clearly above a kilobyte without hiding the small ones.
     fn timeline_weight(&self, row: u32) -> f32 {
-        let item = self.view[row as usize];
-        let it = self.listing.item(item as usize);
+        let item = self.core.view[row as usize];
+        let it = self.core.listing.item(item as usize);
         if !it.is_dir() {
             return 1.0 + (1.0 + it.size as f64 / tm::SIZE_STEP).log2() as f32;
         }
@@ -57,20 +57,21 @@ impl FileList {
         self.views.timeline.frame =
             Frame { zero: self.views.timeline.frame.zero, unit: self.views.timeline.frame.unit, ..frame };
         if turned {
-            self.scroll.offset = v2(0.0, 0.0);
+            self.core.scroll.offset = v2(0.0, 0.0);
             self.set_timeline_offset(offset);
         }
         self.timeline_scan();
         let shown = self.timeline_unit();
-        let key = (self.view_version, self.load_generation, self.content_version, self.timeline_source());
+        let key =
+            (self.core.view_version, self.core.load_generation, self.core.content_version, self.timeline_source());
         if self.views.timeline.items_built != Some(key) {
             self.views.timeline.items_built = Some(key);
             let mut times = std::mem::take(&mut self.views.timeline.times);
             let mut classes = std::mem::take(&mut self.views.timeline.classes);
             times.clear();
-            times.extend(self.view.iter().map(|&i| self.timeline_time(i as usize)));
+            times.extend(self.core.view.iter().map(|&i| self.timeline_time(i as usize)));
             classes.clear();
-            classes.extend(self.view.iter().map(|&i| self.timeline_class(i as usize)));
+            classes.extend(self.core.view.iter().map(|&i| self.timeline_class(i as usize)));
             let tl = &mut *self.views.timeline;
             tl.sorted.clear();
             tl.sorted.extend_from_slice(&times);
@@ -92,9 +93,9 @@ impl FileList {
             tl.built_unit = Some(unit);
             tl.sky.build(&tl.times, &tl.classes, unit);
             tl.by_pos.clear();
-            tl.by_pos.extend(tl.sky.order.iter().map(|&row| self.view[row as usize]));
+            tl.by_pos.extend(tl.sky.order.iter().map(|&row| self.core.view[row as usize]));
             tl.item_pos.clear();
-            tl.item_pos.resize(self.listing.len(), u32::MAX);
+            tl.item_pos.resize(self.core.listing.len(), u32::MAX);
             for (pos, &item) in tl.by_pos.iter().enumerate() {
                 tl.item_pos[item as usize] = pos as u32;
             }
@@ -130,15 +131,15 @@ impl FileList {
         let content = self.views.timeline.sky.length() + 2.0 * tm::LANE_PAD;
         let area = frame.area;
         let size = if frame.vertical { v2(area.width(), content) } else { v2(content, area.height()) };
-        self.scroll.update(size, area.size());
+        self.core.scroll.update(size, area.size());
         let lead = self.views.timeline.lead();
         self.views.timeline.frame = Frame { zero: frame.start() + lead - self.timeline_offset(), ..frame };
         let moving = self.timeline_follow(cx) | moving;
         if let Some(new_folder) = travel {
             self.timeline_travel(new_folder, landing, cx);
         }
-        self.layout = Layout::Grid { cell: v2(1.0, 1.0), cols: 1 };
-        self.scroll.to_item = None;
+        self.core.layout = Layout::Grid { cell: v2(1.0, 1.0), cols: 1 };
+        self.core.scroll.to_item = None;
         if self.timeline_unit() != shown {
             cx.notify(); // the status bar names the unit
         }
@@ -149,15 +150,15 @@ impl FileList {
     /// `Some(true)` for a new folder (with the full flash), `Some(false)` for a new unit.
     fn timeline_setup(&mut self, unit: timeline::TimeUnit) -> Option<bool> {
         match &self.views.timeline.scaled_for {
-            Some((folder, u)) if *folder == self.folder && *u == unit => None,
-            Some((folder, _)) if *folder == self.folder && self.is_loading() => {
+            Some((folder, u)) if *folder == self.core.folder && *u == unit => None,
+            Some((folder, _)) if *folder == self.core.folder && self.is_loading() => {
                 // The unit that fits changes while the items stream in: nothing to travel to.
-                self.views.timeline.scaled_for = Some((self.folder.clone(), unit));
+                self.views.timeline.scaled_for = Some((self.core.folder.clone(), unit));
                 None
             }
-            Some((folder, _)) if *folder == self.folder => {
+            Some((folder, _)) if *folder == self.core.folder => {
                 let tl = &mut *self.views.timeline;
-                tl.scaled_for = Some((self.folder.clone(), unit));
+                tl.scaled_for = Some((self.core.folder.clone(), unit));
                 (tl.zoom, tl.glide) = (None, None);
                 // Reached by zooming: the skyline keeps its length; else it is spread over the view.
                 match tl.pending_pitch.take() {
@@ -170,13 +171,13 @@ impl FileList {
             }
             _ => {
                 let tl = &mut *self.views.timeline;
-                tl.scaled_for = Some((self.folder.clone(), unit));
+                tl.scaled_for = Some((self.core.folder.clone(), unit));
                 (tl.zoom, tl.glide) = (None, None);
                 (tl.fitted, tl.pending_pitch, tl.unit_requested) = (true, None, false);
                 tl.pending_anchor = None;
                 tl.followed = None;
                 // A new folder opens at its newest items unless an item is to be shown.
-                if self.sel.cursor.is_none() {
+                if self.core.sel.cursor.is_none() {
                     self.set_timeline_offset(f32::MAX);
                 }
                 Some(true)
@@ -201,11 +202,11 @@ impl FileList {
     /// Scrolls the cursor item's tower into view when the cursor moved (keys, a selection made elsewhere), gliding
     /// where it is far. Returns whether a glide started (another frame is needed).
     fn timeline_follow(&mut self, cx: &gpui::App) -> bool {
-        if self.sel.cursor == self.views.timeline.followed {
+        if self.core.sel.cursor == self.views.timeline.followed {
             return false;
         }
-        self.views.timeline.followed = self.sel.cursor;
-        let Some(pos) = self.sel.cursor.and_then(|item| self.timeline_pos_of(item)) else { return false };
+        self.views.timeline.followed = self.core.sel.cursor;
+        let Some(pos) = self.core.sel.cursor.and_then(|item| self.timeline_pos_of(item)) else { return false };
         let Some(i) = self.views.timeline.sky.tower_of(pos) else { return false };
         let glide = self.timeline_show_tower(i, cx);
         // A jump shows in this frame already.

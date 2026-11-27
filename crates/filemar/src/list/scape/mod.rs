@@ -211,21 +211,21 @@ struct Shown<'a> {
 
 impl RootEntries for Shown<'_> {
     fn count(&self) -> usize {
-        self.list.view.len()
+        self.list.core.view.len()
     }
 
     fn is_folder(&self, row: usize) -> bool {
-        self.list.listing.item(self.list.view[row] as usize).is_dir()
+        self.list.core.listing.item(self.list.core.view[row] as usize).is_dir()
     }
 
     fn entry(&self, row: usize) -> RootEntry<'_> {
-        let i = self.list.view[row];
-        let it = self.list.listing.item(i as usize);
+        let i = self.list.core.view[row];
+        let it = self.list.core.listing.item(i as usize);
         // A folder's size is its total only once it was calculated.
         let size = if !it.is_dir() || self.list.folder_size_known(i) { it.size } else { 0 };
         let hidden = if it.is_hidden() { flags::HIDDEN } else { 0 };
         let flags = hidden | if it.is_link() { flags::LINK } else { 0 };
-        let name = self.list.listing.name(i as usize);
+        let name = self.list.core.listing.name(i as usize);
         RootEntry { name, size, modified: it.modified, folder: it.is_dir(), flags }
     }
 }
@@ -239,9 +239,10 @@ impl FileList {
     /// Brings the scene and the camera up to date before a frame: rebuilds the scene when the shown items or the
     /// scan changed, places the camera for a new folder, and flies to the cursor item when it moved out of sight.
     fn scape_sync(&mut self, cx: &mut Context<Self>) {
-        let new_folder = self.views.scape.placed_for != self.folder || self.views.scape.placed_fsn != self.is_fsn();
+        let new_folder =
+            self.views.scape.placed_for != self.core.folder || self.views.scape.placed_fsn != self.is_fsn();
         if new_folder {
-            self.views.scape.placed_for = self.folder.clone();
+            self.views.scape.placed_for = self.core.folder.clone();
             self.views.scape.placed_fsn = self.is_fsn();
             self.views.scape.roads = road::RoadState::default();
             self.scape_forget_scan();
@@ -272,7 +273,7 @@ impl FileList {
                 scene
             };
             let old = std::mem::replace(&mut self.views.scape.scene, scene);
-            self.views.scape.index_blocks(&self.view);
+            self.views.scape.index_blocks(&self.core.view);
             if pruning {
                 self.fsn_glide_from(&old, cx);
             }
@@ -293,7 +294,7 @@ impl FileList {
             self.views.scape.camera = self.scape_overview_pose();
             (self.views.scape.flight, self.views.scape.travel, self.views.scape.moved, self.views.scape.birds_eye) =
                 (None, None, false, false);
-            self.views.scape.followed = self.sel.cursor;
+            self.views.scape.followed = self.core.sel.cursor;
         }
         if rebuilt || new_folder {
             self.scape_arrive(cx);
@@ -302,9 +303,9 @@ impl FileList {
         if self.is_fsn() {
             self.scape_sync_states(cx);
         }
-        if self.sel.cursor != self.views.scape.followed {
-            self.views.scape.followed = self.sel.cursor;
-            if let Some(b) = self.sel.cursor.and_then(|item| self.scape_block_of_item(item))
+        if self.core.sel.cursor != self.views.scape.followed {
+            self.views.scape.followed = self.core.sel.cursor;
+            if let Some(b) = self.core.sel.cursor.and_then(|item| self.scape_block_of_item(item))
                 && !self.views.scape.shows(b)
             {
                 let to = if self.is_fsn() {
@@ -315,8 +316,8 @@ impl FileList {
                 self.views.scape.fly(to, cx);
             }
         }
-        self.layout = Layout::Grid { cell: v2(1.0, 1.0), cols: self.views.scape.root_cols.max(1) };
-        self.scroll.to_item = None;
+        self.core.layout = Layout::Grid { cell: v2(1.0, 1.0), cols: self.views.scape.root_cols.max(1) };
+        self.core.scroll.to_item = None;
     }
 
     /// Moves the camera along flights and walking; returns whether it keeps moving (another frame is needed).
@@ -369,7 +370,7 @@ impl FileList {
         }
         let b = self.scape_pick(p)?;
         match self.views.scape.scene.blocks[b as usize].owner {
-            Owner::Row(row) => Some(row as usize).filter(|&r| r < self.view.len()),
+            Owner::Row(row) => Some(row as usize).filter(|&r| r < self.core.view.len()),
             _ => None,
         }
     }
@@ -377,7 +378,14 @@ impl FileList {
     /// What the scene is built from.
     fn scape_key(&self) -> SceneKey {
         let s = &*self.views.scape;
-        (self.view_version, self.load_generation, s.tree_version, self.sized_count(), self.is_fsn(), s.prune_version)
+        (
+            self.core.view_version,
+            self.core.load_generation,
+            s.tree_version,
+            self.sized_count(),
+            self.is_fsn(),
+            s.prune_version,
+        )
     }
 
     /// The overview of the shown folder: the landscape's, or the FSN view's fitted to the view's width.
@@ -402,10 +410,13 @@ impl FileList {
     /// The name shown for `owner`.
     fn scape_name(&self, owner: Owner) -> &str {
         match owner {
-            Owner::Root => {
-                self.folder.file_name().and_then(|n| n.to_str()).unwrap_or_else(|| self.folder.to_str().unwrap_or(""))
-            }
-            Owner::Row(row) => self.display_name(self.view[row as usize] as usize),
+            Owner::Root => self
+                .core
+                .folder
+                .file_name()
+                .and_then(|n| n.to_str())
+                .unwrap_or_else(|| self.core.folder.to_str().unwrap_or("")),
+            Owner::Row(row) => self.display_name(self.core.view[row as usize] as usize),
             Owner::Node(n) => self.views.scape.tree.as_ref().map_or("", |t| t.name(n)),
             Owner::Behind(i) => self.scape_behind_name(i),
         }
@@ -461,10 +472,10 @@ impl FileList {
 
     /// Whether a 3D view shows the list: the landscape or the FSN view, which share this machinery.
     pub(super) fn is_landscape(&self) -> bool {
-        matches!(self.mode, ViewMode::Landscape | ViewMode::Fsn)
+        matches!(self.core.mode, ViewMode::Landscape | ViewMode::Fsn)
     }
 
     pub(super) fn is_fsn(&self) -> bool {
-        self.mode == ViewMode::Fsn
+        self.core.mode == ViewMode::Fsn
     }
 }

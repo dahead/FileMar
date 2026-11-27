@@ -63,14 +63,14 @@ impl FileList {
             Sign::Year(y) => y.to_string(),
             Sign::NoDate => t("plat.sign_no_date").to_owned(),
             Sign::Ext(0) => t("plat.sign_no_extension").to_owned(),
-            Sign::Ext(id) => format!(".{}", self.listing.extensions().name(id).to_uppercase()),
+            Sign::Ext(id) => format!(".{}", self.core.listing.extensions().name(id).to_uppercase()),
             Sign::Size(g) => t(SIZE_GROUPS[(g as usize).min(SIZE_GROUPS.len() - 1)].1).to_owned(),
         }
     }
 
     /// The parent folder's name, for the way up.
     pub(super) fn plat_parent_name(&self) -> String {
-        let parent = filemar_core::virtual_folder::parent(&self.folder, true);
+        let parent = filemar_core::virtual_folder::parent(&self.core.folder, true);
         parent.as_deref().map(|p| self.plat_folder_name(p)).unwrap_or_default()
     }
 
@@ -154,7 +154,7 @@ impl FileList {
         let w = f32::from(line.width()) + tp::PLATE_PAD * 2.0;
         let h = pt.line_height(Size::Small);
         let b = Rect::from_min_size(v2(r.right() - w * 0.5, r.top() - h * 0.6), v2(w, h));
-        pt.rect(b, h / 2.0, self.palette.accent);
+        pt.rect(b, h / 2.0, self.core.palette.accent);
         pt.line(&line, b.left() + tp::PLATE_PAD, b.center().y, Size::Small);
     }
 
@@ -164,7 +164,7 @@ impl FileList {
             t("plat.loading").to_owned()
         } else if let Some((msg, true)) = &self.message {
             tf!("plat.locked_level", msg)
-        } else if self.view.is_empty() {
+        } else if self.core.view.is_empty() {
             t("plat.empty_level").to_owned()
         } else {
             return;

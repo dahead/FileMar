@@ -26,13 +26,13 @@ impl FileList {
         cx: &mut Context<Self>,
     ) {
         let area = Rect::from_bounds(bounds);
-        (self.body, self.origin, self.views.plat.area) = (area, area.min, area);
+        (self.core.body, self.core.origin, self.views.plat.area) = (area, area.min, area);
         self.plat_sync(cx);
         self.plat_pick_theme(cx);
         self.plat_groups();
         self.plat_scan();
         let now = crate::anim::now();
-        if !self.focus.is_focused(window) {
+        if !self.core.focus.is_focused(window) {
             (self.views.plat.held, self.views.plat.pressed) = (0, 0);
         }
         self.views.plat.run = window.modifiers().shift;
@@ -96,7 +96,7 @@ impl FileList {
             carrying: !plat.backpack.is_empty(),
             way_on,
             iris,
-            accent: rgb(self.palette.accent),
+            accent: rgb(self.core.palette.accent),
             time: now as f32,
         };
         render::render(&mut plat.canvas, &scene);
@@ -215,7 +215,7 @@ impl FileList {
             if x + 3.0 * T < cam_x || x - 3.0 * T > cam_x + w {
                 continue;
             }
-            let it = self.listing.item(o.item as usize);
+            let it = self.core.listing.item(o.item as usize);
             let mut look = 0;
             if self.plat_all_selected(o.item) {
                 look |= TAGGED;

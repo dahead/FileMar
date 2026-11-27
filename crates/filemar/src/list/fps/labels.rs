@@ -105,7 +105,7 @@ impl FileList {
             buf.clear();
             let (title, color): (String, Rgba) = match door.opening {
                 Opening::Exit => {
-                    let parent = filemar_core::virtual_folder::parent(&self.folder, true);
+                    let parent = filemar_core::virtual_folder::parent(&self.core.folder, true);
                     let name = parent.as_deref().map(|p| self.fps_folder_name(p)).unwrap_or_default();
                     (if name.is_empty() { t("fps.exit").to_owned() } else { tf!("fps.exit_to", name) }, tf::EXIT_SIGN)
                 }
@@ -172,7 +172,7 @@ impl FileList {
             CrosshairSize::Large => 2,
         }];
         let color = match s.crosshair_color {
-            CrosshairColor::Accent => self.palette.accent,
+            CrosshairColor::Accent => self.core.palette.accent,
             CrosshairColor::White => tf::WHITE,
             CrosshairColor::Green => tf::GREEN,
             CrosshairColor::Yellow => tf::YELLOW,
@@ -200,9 +200,9 @@ impl FileList {
         let at = v2(self.views.fps.area.center().x, self.views.fps.area.top() + tf::PANEL_TOP);
         let (title, detail, path) = match (target, self.fps_target_item(target)) {
             (_, Some(item)) => {
-                let it = self.listing.item(item as usize);
+                let it = self.core.listing.item(item as usize);
                 let mut detail = String::new();
-                super::super::details::type_fallback(self.listing.ext(item as usize), it.is_dir(), &mut detail);
+                super::super::details::type_fallback(self.core.listing.ext(item as usize), it.is_dir(), &mut detail);
                 if it.is_dir() {
                     if let Some(n) = self.fps_count(item) {
                         detail.push_str("  ·  ");
@@ -225,7 +225,7 @@ impl FileList {
             }
             (Target::Door(d), None) => match self.views.fps.room.doors[d as usize].opening {
                 Opening::Exit => {
-                    let parent = filemar_core::virtual_folder::parent(&self.folder, true);
+                    let parent = filemar_core::virtual_folder::parent(&self.core.folder, true);
                     let path = parent.as_deref().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
                     (t("fps.exit").to_owned(), t("fps.exit_hint").to_owned(), path)
                 }

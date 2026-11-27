@@ -72,15 +72,21 @@ impl FileList {
             pt.rect(fill, 2.0, if share < 0.1 { tp::GAUGE_LOW } else { tp::GAUGE_OK });
             right = g.left() - tp::HUD_GAP;
         }
-        let bytes: u64 =
-            self.view.iter().map(|&i| self.listing.item(i as usize)).filter(|it| !it.is_dir()).map(|it| it.size).sum();
+        let bytes: u64 = self
+            .core
+            .view
+            .iter()
+            .map(|&i| self.core.listing.item(i as usize))
+            .filter(|it| !it.is_dir())
+            .map(|it| it.size)
+            .sum();
         let mut size = String::new();
         super::super::format::size_human(bytes, &mut size);
-        let n = self.view.len();
+        let n = self.core.view.len();
         let mut stats = vec![
             tn!("common.items", n, n),
             size,
-            tf!("plat.tagged", self.sel.count()),
+            tf!("plat.tagged", self.core.sel.count()),
             tf!("plat.carried", self.views.plat.backpack.len()),
         ];
         if self.plat_parts() > 1 {
@@ -104,7 +110,7 @@ impl FileList {
     /// The path as breadcrumbs from the left, the front ones dropped when they do not fit before `right`.
     fn plat_paint_crumbs(&mut self, pt: &mut Painter, bar: Rect, right: f32) {
         let y = bar.center().y;
-        let chain = chain(&self.folder);
+        let chain = chain(&self.core.folder);
         let names: Vec<String> = chain.iter().map(|p| self.plat_folder_name(p)).collect();
         let sep = " › ";
         let sep_w = f32::from(pt.shape(sep, Size::Body, tp::PLATE_DIM).width());
@@ -140,7 +146,7 @@ impl FileList {
         let strip = Rect::from_min_max(v2(a.left(), a.bottom() - tp::STRIP_HEIGHT), a.max);
         pt.rect(strip, 0.0, tp::BAR_BG);
         self.views.plat.hud.strip = strip;
-        let n = self.view.len().max(1) as f32;
+        let n = self.core.view.len().max(1) as f32;
         let inner = strip.shrink2(v2(tp::HUD_PAD, 0.0));
         let x_of = |pos: f32| inner.left() + inner.width() * (pos / n).clamp(0.0, 1.0);
         let y = strip.center().y;
@@ -169,8 +175,12 @@ impl FileList {
             );
         let x = x_of(here);
         let marker = [v2(x, strip.top() + 2.0), v2(x - 5.0, strip.top() - 5.0), v2(x + 5.0, strip.top() - 5.0)];
-        pt.polygon(&marker, self.palette.accent);
-        pt.rect(Rect::from_min_size(v2(x - 1.0, strip.top()), v2(2.0, tp::STRIP_HEIGHT)), 0.0, self.palette.accent);
+        pt.polygon(&marker, self.core.palette.accent);
+        pt.rect(
+            Rect::from_min_size(v2(x - 1.0, strip.top()), v2(2.0, tp::STRIP_HEIGHT)),
+            0.0,
+            self.core.palette.accent,
+        );
     }
 
     /// The legend of the size classes at the bottom left, over the strip: a bar as high as each class's pedestal
@@ -242,7 +252,7 @@ impl FileList {
     /// A click on the bars: a breadcrumb goes there, the strip warps to that position; returns whether it hit.
     pub(super) fn plat_hud_click(&mut self, p: V2, cx: &mut gpui::Context<Self>) -> bool {
         if let Some((_, path)) = self.views.plat.hud.crumbs.iter().find(|(r, _)| r.contains(p)).cloned() {
-            if path != self.folder {
+            if path != self.core.folder {
                 self.navigate(path, cx);
             }
             return true;
@@ -251,7 +261,7 @@ impl FileList {
         if strip.contains(p) {
             let inner = strip.shrink2(v2(tp::HUD_PAD, 0.0));
             let k = ((p.x - inner.left()) / inner.width().max(1.0)).clamp(0.0, 1.0);
-            let pos = ((k * self.view.len() as f32) as usize).min(self.view.len().saturating_sub(1));
+            let pos = ((k * self.core.view.len() as f32) as usize).min(self.core.view.len().saturating_sub(1));
             self.plat_warp_to_pos(pos, cx);
             self.views.plat.moved_once = true;
             cx.notify();

@@ -18,12 +18,12 @@ pub(super) struct Unreachable {
 impl FileList {
     /// Follows the network monitor's last check (only in This PC; work only when the check or the items changed).
     pub(super) fn sync_unreachable(&mut self, cx: &Context<Self>) {
-        if !filemar_core::virtual_folder::is_this_pc(&self.folder) {
+        if !filemar_core::virtual_folder::is_this_pc(&self.core.folder) {
             self.unreachable.items.clear();
             return;
         }
         let snapshot = Shared::get(cx).network.snapshot();
-        let key = (snapshot.version, self.load_generation, self.index_epoch, self.listing.len());
+        let key = (snapshot.version, self.core.load_generation, self.core.index_epoch, self.core.listing.len());
         if self.unreachable.key == key {
             return;
         }
@@ -32,9 +32,9 @@ impl FileList {
         if snapshot.states.values().all(|s| s.reachable) {
             return;
         }
-        for i in 0..self.listing.len() {
+        for i in 0..self.core.listing.len() {
             // A drive's item is named by its whole root path, so the join is that path.
-            let path = self.folder.join(self.listing.os_name(i));
+            let path = self.core.folder.join(self.core.listing.os_name(i));
             if snapshot.states.get(&path).is_some_and(|s| !s.reachable) {
                 self.unreachable.items.push(i as u32);
             }

@@ -25,7 +25,7 @@ impl FileList {
     /// something is selected, else the last picked item's, else the shown folder's platform.
     pub(super) fn fsn_current(&self) -> u32 {
         if self.has_selection()
-            && let Some(b) = self.sel.cursor.and_then(|i| self.scape_block_of_item(i))
+            && let Some(b) = self.core.sel.cursor.and_then(|i| self.scape_block_of_item(i))
         {
             return b;
         }
@@ -46,18 +46,18 @@ impl FileList {
         match self.views.scape.scene.blocks[b as usize].owner {
             Owner::Row(row) => {
                 self.views.scape.picked.clear();
-                if let Some(&item) = self.view.get(row as usize) {
-                    self.sel.select_only(item);
+                if let Some(&item) = self.core.view.get(row as usize) {
+                    self.core.sel.select_only(item);
                 }
             }
             Owner::Node(n) => self.scape_pick_node(n, false),
             Owner::Root | Owner::Behind(_) => {
-                self.sel.clear();
+                self.core.sel.clear();
                 self.views.scape.picked.clear();
             }
         }
         // The camera does not chase what it already flies to.
-        self.views.scape.followed = self.sel.cursor;
+        self.views.scape.followed = self.core.sel.cursor;
     }
 
     /// An arrow key, Page Up or Page Down without modifiers; returns whether it was taken.
@@ -76,7 +76,7 @@ impl FileList {
         if self.views.scape.built == Some(self.scape_key())
             && let Some(b) = self.views.scape.scene.step(self.fsn_current(), step)
         {
-            self.keyboard_focus = true;
+            self.core.keyboard_focus = true;
             self.fsn_go_to(b, cx);
         }
         true
@@ -113,9 +113,9 @@ impl FileList {
     /// The path of the folder or file block `b` stands for.
     pub(super) fn scape_block_path(&self, b: u32) -> Option<PathBuf> {
         match self.views.scape.scene.blocks.get(b as usize)?.owner {
-            Owner::Root => Some(self.folder.clone()),
-            Owner::Row(row) => self.view.get(row as usize).map(|&i| self.item_path(i as usize)),
-            Owner::Node(n) => self.views.scape.tree.as_deref().map(|t| t.path(&self.folder, n)),
+            Owner::Root => Some(self.core.folder.clone()),
+            Owner::Row(row) => self.core.view.get(row as usize).map(|&i| self.item_path(i as usize)),
+            Owner::Node(n) => self.views.scape.tree.as_deref().map(|t| t.path(&self.core.folder, n)),
             Owner::Behind(_) => None,
         }
     }
@@ -125,7 +125,7 @@ impl FileList {
         let scene = &self.views.scape.scene;
         let picked = self.has_picked();
         scene.groups.iter().map(|g| g.first).filter(move |&b| match scene.blocks[b as usize].owner {
-            Owner::Row(row) => self.view.get(row as usize).is_some_and(|&i| self.sel.is_selected(i)),
+            Owner::Row(row) => self.core.view.get(row as usize).is_some_and(|&i| self.core.sel.is_selected(i)),
             Owner::Node(n) => picked && self.views.scape.picked.contains(&n),
             Owner::Root | Owner::Behind(_) => false,
         })
@@ -190,14 +190,17 @@ impl FileList {
     fn fsn_pruned_owners(&self) -> HashSet<Owner> {
         let mut owners = HashSet::new();
         for path in &self.views.scape.pruned {
-            let Ok(rel) = path.strip_prefix(&self.folder) else { continue };
+            let Ok(rel) = path.strip_prefix(&self.core.folder) else { continue };
             let down = names(rel);
             let owner = match &down[..] {
                 [] => Some(Owner::Root),
                 [name] => self
+                    .core
                     .view
                     .iter()
-                    .position(|&i| self.listing.item(i as usize).is_dir() && self.listing.os_name(i as usize) == name)
+                    .position(|&i| {
+                        self.core.listing.item(i as usize).is_dir() && self.core.listing.os_name(i as usize) == name
+                    })
                     .map(|row| Owner::Row(row as u32)),
                 _ => self.views.scape.tree.as_deref().and_then(|t| find_node(t, &down)).map(Owner::Node),
             };

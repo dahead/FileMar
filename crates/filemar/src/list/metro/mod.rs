@@ -232,7 +232,7 @@ impl Metro {
 
 impl FileList {
     pub(super) fn is_metro(&self) -> bool {
-        self.mode == ViewMode::Metro
+        self.core.mode == ViewMode::Metro
     }
 
     /// The view was switched to the metro map: the tab's folder becomes its top.
@@ -301,15 +301,15 @@ impl FileList {
         let local = self.search.is_none() && self.has_local_items();
         let hidden = Shared::get(cx).settings.show_hidden;
         let keep = match (&self.views.metro.anchor, &self.views.metro.tree) {
-            (Some(a), _) if !local => *a == self.folder,
-            (Some(a), None) => self.folder.starts_with(a),
-            (Some(a), Some(tree)) => Self::metro_node_of(tree, a, &self.folder).is_some(),
+            (Some(a), _) if !local => *a == self.core.folder,
+            (Some(a), None) => self.core.folder.starts_with(a),
+            (Some(a), Some(tree)) => Self::metro_node_of(tree, a, &self.core.folder).is_some(),
             (None, _) => false,
         };
         let fits = self.views.metro.scan.fits_list(local, hidden, self.built_stamp(), self.views.metro.refreshes);
         if !keep {
             let mt = &mut *self.views.metro;
-            mt.anchor = Some(self.folder.clone());
+            mt.anchor = Some(self.core.folder.clone());
             mt.tree = None;
             mt.here = None;
             mt.unfolded.clear();

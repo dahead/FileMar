@@ -28,13 +28,13 @@ pub(super) struct Press {
 
 impl FileList {
     fn calendar_mouse_down(&mut self, e: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        window.focus(&self.focus, cx);
+        window.focus(&self.core.focus, cx);
         if self.rename.is_some() {
             self.finish_rename(true, window, cx);
         }
         let p = V2::from_point(e.position);
-        self.pointer.pos = p;
-        self.keyboard_focus = false;
+        self.core.pointer.pos = p;
+        self.core.keyboard_focus = false;
         self.type_ahead.reset();
         self.calendar_sync_items();
         let mods = e.modifiers;
@@ -50,7 +50,7 @@ impl FileList {
             (MouseButton::Left, _) if e.click_count == 2 => {}
             (MouseButton::Left, Some(Spot::Row(k) | Spot::Folder(k))) => {
                 self.calendar_select_row(k, command, mods.shift);
-                self.pointer.drag_armed = self.calendar_row_selected(k);
+                self.core.pointer.drag_armed = self.calendar_row_selected(k);
                 self.views.calendar.press = Some(Press { clears: false });
             }
             (MouseButton::Left, Some(s)) => {
@@ -90,7 +90,7 @@ impl FileList {
 
     fn calendar_mouse_move(&mut self, e: &MouseMoveEvent, over: bool, cx: &mut Context<Self>) {
         let p = V2::from_point(e.position);
-        self.pointer.pos = p;
+        self.core.pointer.pos = p;
         if self.views.calendar.press.is_some() && e.pressed_button != Some(MouseButton::Left) {
             self.views.calendar.press = None;
         }
@@ -102,7 +102,7 @@ impl FileList {
     }
 
     fn calendar_mouse_up(&mut self, cx: &mut Context<Self>) {
-        self.pointer.drag_armed = false;
+        self.core.pointer.drag_armed = false;
         if self.views.calendar.press.take().is_some_and(|p| p.clears) {
             self.calendar_clear_selection();
             cx.notify();
@@ -161,7 +161,7 @@ impl FileList {
         }
         self.views.calendar.cursor = Some(next);
         self.calendar_reveal(next);
-        self.keyboard_focus = true;
+        self.core.keyboard_focus = true;
         cx.notify();
         true
     }

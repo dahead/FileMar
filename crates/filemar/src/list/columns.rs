@@ -88,7 +88,7 @@ pub(super) fn label(c: Column) -> &'static str {
         Column::Changed => t("common.date_changed"),
         Column::Attributes => t("common.attributes"),
         Column::Status => t("list.status"),
-        Column::Folder => t("list.folder"),
+        Column::Folder => t("list.core.folder"),
         Column::Match => t("list.match"),
         Column::Dimensions => t("list.dimensions"),
         Column::Duration => t("list.duration"),
@@ -132,13 +132,13 @@ fn sort_key(c: Column) -> Option<SortKey> {
 
 /// Draws the sticky header above the body: `bar` in window coordinates, `left` = x of the content's left edge.
 pub(super) fn paint(list: &mut FileList, painter: &mut Painter, bar: Rect, left: f32, pointer: V2, sort: SortKey) {
-    let p: &Palette = list.palette;
+    let p: &Palette = list.core.palette;
     let h = &mut list.views.classic.header;
     h.bar = bar;
     h.left = left;
     painter.rect(bar, 0.0, p.content);
     painter.rect(Rect::from_min_max(v2(bar.left(), bar.bottom() - 1.0), bar.max), 0.0, p.divider);
-    let descending = list.sort.descending;
+    let descending = list.core.sort.descending;
     let hover = (bar.contains(pointer) && h.drag.is_none() && h.resize.is_none()).then(|| h.column_at(pointer));
     painter.clipped(bar, |pt| {
         for &(c, x, w) in &h.cols {
@@ -295,7 +295,7 @@ impl FileList {
         }
         if let Some((c, ..)) = h.press.take() {
             if let Some(key) = sort_key(c) {
-                self.sort_by_user(self.sort.clicked(key), cx);
+                self.sort_by_user(self.core.sort.clicked(key), cx);
             }
             return true;
         }

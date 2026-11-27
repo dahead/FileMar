@@ -30,7 +30,7 @@ fn steps_down(upper: &Path, lower: &Path, out: &mut Vec<(PathBuf, PathBuf)>) {
 impl FileList {
     /// The camera flies from the shown folder to `to`: the steps on the way join the trail.
     pub(super) fn scape_note_trail(&mut self, to: &Path) {
-        let from = self.folder.clone();
+        let from = self.core.folder.clone();
         let mut steps = Vec::new();
         if to.starts_with(&from) {
             steps_down(&from, to, &mut steps);
@@ -78,7 +78,7 @@ impl FileList {
     /// The platform of folder `path` in the scene: the shown folder, a folder below it, the parent or a sibling.
     pub(super) fn scape_block_of_path(&self, path: &Path) -> Option<u32> {
         let scene = &self.views.scape.scene;
-        if let Ok(rel) = path.strip_prefix(&self.folder) {
+        if let Ok(rel) = path.strip_prefix(&self.core.folder) {
             let names: Vec<OsString> = rel
                 .components()
                 .filter_map(|c| match c {

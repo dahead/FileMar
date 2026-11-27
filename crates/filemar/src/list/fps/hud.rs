@@ -73,17 +73,23 @@ impl FileList {
             right = g.left() - 6.0;
             right -= pt.text(v2(right, y), Align::Right, t("fps.armor"), Size::Small, text) + tf::HUD_GAP;
         }
-        let bytes: u64 =
-            self.view.iter().map(|&i| self.listing.item(i as usize)).filter(|it| !it.is_dir()).map(|it| it.size).sum();
+        let bytes: u64 = self
+            .core
+            .view
+            .iter()
+            .map(|&i| self.core.listing.item(i as usize))
+            .filter(|it| !it.is_dir())
+            .map(|it| it.size)
+            .sum();
         let mut size = String::new();
         super::super::format::size_human(bytes, &mut size);
-        let n = self.view.len();
-        let depth = chain(&self.folder).len().saturating_sub(1);
+        let n = self.core.view.len();
+        let depth = chain(&self.core.folder).len().saturating_sub(1);
         let stats = [
             tf!("fps.level", -(depth as i64)),
             tn!("common.items", n, n),
             size,
-            tf!("fps.tagged", self.sel.count()),
+            tf!("fps.tagged", self.core.sel.count()),
             tf!("fps.carried", self.views.fps.inventory.len()),
         ];
         for s in stats.iter().rev() {
@@ -105,7 +111,7 @@ impl FileList {
     /// The path as breadcrumbs from the left, the front ones dropped when they do not fit before `right`.
     fn fps_paint_crumbs(&mut self, pt: &mut Painter, bar: Rect, right: f32) {
         let y = bar.center().y;
-        let chain = chain(&self.folder);
+        let chain = chain(&self.core.folder);
         let names: Vec<String> = chain.iter().map(|p| self.fps_folder_name(p)).collect();
         let sep = " › ";
         let sep_w = f32::from(pt.shape(sep, Size::Body, tf::PLATE_DIM).width());
@@ -145,7 +151,7 @@ impl FileList {
             t("fps.loading").to_owned()
         } else if let Some((msg, true)) = &self.message {
             tf!("fps.locked", msg)
-        } else if self.view.is_empty() {
+        } else if self.core.view.is_empty() {
             t("fps.empty_room").to_owned()
         } else {
             return;
@@ -213,7 +219,7 @@ impl FileList {
         let Some((_, path)) = self.views.fps.hud.crumbs.iter().find(|(r, _)| r.contains(p)).cloned() else {
             return false;
         };
-        if path != self.folder {
+        if path != self.core.folder {
             self.navigate(path, cx);
         }
         true

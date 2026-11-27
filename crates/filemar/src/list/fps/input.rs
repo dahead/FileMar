@@ -30,7 +30,7 @@ pub(super) struct Look {
 impl FileList {
     /// Whether this list's first-person view holds the pointer captured.
     pub fn holds_pointer(&self) -> bool {
-        self.mode == super::super::ViewMode::Fps && self.views.fps.look.locked
+        self.core.mode == super::super::ViewMode::Fps && self.views.fps.look.locked
     }
 
     /// Frees the pointer.
@@ -63,12 +63,12 @@ impl FileList {
     }
 
     fn fps_mouse_down(&mut self, e: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        window.focus(&self.focus, cx);
+        window.focus(&self.core.focus, cx);
         if self.views.fps.look.locked && !window.is_pointer_locked() {
             self.views.fps.look.locked = false;
         }
         let p = V2::from_point(e.position);
-        self.pointer.pos = p;
+        self.core.pointer.pos = p;
         if !matches!(self.views.fps.overlay, Overlay::None) {
             self.fps_panel_click(p, e.button, e.click_count, cx);
             return;
@@ -92,7 +92,7 @@ impl FileList {
             MouseButton::Right => self.fps_context_menu(window, cx),
             MouseButton::Middle => {
                 if let Some(item) = self.views.fps.aim.and_then(|t| self.fps_target_item(t))
-                    && self.listing.item(item as usize).is_dir()
+                    && self.core.listing.item(item as usize).is_dir()
                 {
                     cx.emit(ListEvent::OpenInNewTab(self.item_path(item as usize)));
                 }
@@ -103,7 +103,7 @@ impl FileList {
 
     fn fps_mouse_move(&mut self, e: &MouseMoveEvent, cx: &mut Context<Self>) {
         let p = V2::from_point(e.position);
-        self.pointer.pos = p;
+        self.core.pointer.pos = p;
         if let Some((last, moved)) = self.views.fps.look.drag {
             if e.pressed_button != Some(MouseButton::Left) {
                 self.views.fps.look.drag = None;

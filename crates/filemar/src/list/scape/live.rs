@@ -110,7 +110,7 @@ impl FileList {
         }
         let now = crate::anim::now();
         let key = |i: u32| {
-            let it = self.listing.item(i as usize);
+            let it = self.core.listing.item(i as usize);
             (it.modified, it.size, it.is_dir())
         };
         let gone: Vec<(u32, (i64, u64, bool))> =
@@ -118,7 +118,7 @@ impl FileList {
         let came: Vec<(u32, (i64, u64, bool))> =
             applied.added.iter().take(sm::LIVE_MAX).map(|&i| (i, key(i))).collect();
         let renamed = |k: &(i64, u64, bool), other: &[(u32, (i64, u64, bool))]| other.iter().any(|o| o.1 == *k);
-        let is_folder = |i: u32| self.listing.item(i as usize).is_dir();
+        let is_folder = |i: u32| self.core.listing.item(i as usize).is_dir();
         let mut touched = applied.updated.iter().copied().filter(|&i| is_folder(i));
         let single = match (touched.next(), touched.next()) {
             (Some(one), None) => Some(DropHint::Item(one)),
@@ -156,7 +156,7 @@ impl FileList {
             return;
         }
         let below: Vec<PathBuf> =
-            folders.iter().filter(|f| f.starts_with(&self.folder) && **f != self.folder).cloned().collect();
+            folders.iter().filter(|f| f.starts_with(&self.core.folder) && **f != self.core.folder).cloned().collect();
         if below.is_empty() {
             return;
         }
@@ -177,7 +177,7 @@ impl FileList {
         }
         let (now, version) = (crate::anim::now(), self.views.scape.tree_version + 1);
         for folder in &changed {
-            let Ok(rel) = folder.strip_prefix(&self.folder) else { continue };
+            let Ok(rel) = folder.strip_prefix(&self.core.folder) else { continue };
             let down: Vec<OsString> = rel
                 .components()
                 .filter_map(|c| if let Component::Normal(n) = c { Some(n.to_owned()) } else { None })
@@ -311,7 +311,7 @@ impl FileList {
     pub(super) fn scape_note_drop(&mut self, b: Option<u32>) {
         let Some(b) = b else { return };
         let hint = match self.views.scape.scene.blocks[b as usize].owner {
-            Owner::Row(row) => self.view.get(row as usize).map(|&i| DropHint::Item(i)),
+            Owner::Row(row) => self.core.view.get(row as usize).map(|&i| DropHint::Item(i)),
             Owner::Node(n) => Some(DropHint::Node(n, self.views.scape.tree_version)),
             Owner::Behind(i) => Some(DropHint::Behind(i)),
             Owner::Root => None,

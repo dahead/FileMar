@@ -126,17 +126,17 @@ impl DeepSelection {
 impl FileList {
     /// Number of the items selected below the shown folder.
     pub fn deep_count(&self) -> usize {
-        self.deep.count()
+        self.core.deep.count()
     }
 
     /// Lets the items selected below the shown folder go.
     pub(super) fn deep_clear(&mut self) {
-        self.deep.clear();
+        self.core.deep.clear();
     }
 
     /// What the status bar adds while items below the shown folder are selected: "and 5 selected in subfolders".
     pub(super) fn deep_status(&self) -> Option<String> {
-        let n = self.deep.count();
+        let n = self.core.deep.count();
         if n == 0 {
             return None;
         }
@@ -148,8 +148,9 @@ impl FileList {
     /// After file operations that changed `changed` folders: the items selected in them are looked for on a
     /// worker; the gone ones leave the selection.
     pub fn deep_recheck(&mut self, changed: &[PathBuf]) {
-        let case = self.platform.path_case();
+        let case = self.core.platform.path_case();
         let paths: Vec<PathBuf> = self
+            .core
             .deep
             .items()
             .into_iter()
@@ -170,6 +171,6 @@ impl FileList {
 
     /// Items selected below the shown folder are gone.
     pub(super) fn set_deep_gone(&mut self, gone: &[PathBuf]) {
-        self.deep.remove_paths(gone);
+        self.core.deep.remove_paths(gone);
     }
 }

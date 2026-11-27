@@ -30,13 +30,13 @@ impl FileList {
         cx: &mut Context<Self>,
     ) {
         let whole = super::super::geom::Rect::from_bounds(bounds);
-        (self.body, self.origin) = (whole, whole.min);
+        (self.core.body, self.core.origin) = (whole, whole.min);
         self.views.calendar.area = whole.shrink2(v2(ts::MARGIN, ts::MARGIN));
         self.calendar_sync(cx);
         self.calendar_sync_items();
-        let colors = CalendarColors::new(self.palette);
+        let colors = CalendarColors::new(self.core.palette);
         let pointer = V2::from_point(window.mouse_position());
-        self.pointer.pos = pointer;
+        self.core.pointer.pos = pointer;
         let over = hitbox.is_hovered(window);
         let old_tip = self.calendar_tip().map(|t| t.1);
         let chart = self.calendar_list_place();
@@ -110,7 +110,7 @@ impl FileList {
                     } else if inside(hovered, day) {
                         pt.stroke(r, ts::RADIUS, 1.0, colors.hover);
                     }
-                    if self.keyboard_focus && cal.cursor == Some(day) {
+                    if self.core.keyboard_focus && cal.cursor == Some(day) {
                         let ring = r.shrink2(v2(-ts::OUTLINE, -ts::OUTLINE));
                         pt.stroke(ring, ts::RADIUS + ts::OUTLINE, ts::OUTLINE, colors.cursor);
                     }

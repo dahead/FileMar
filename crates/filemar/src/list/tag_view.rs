@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 impl FileList {
     /// The list shows the items carrying a tag.
     pub fn in_tag_view(&self) -> bool {
-        filemar_core::virtual_folder::tag_name(&self.folder).is_some()
+        filemar_core::virtual_folder::tag_name(&self.core.folder).is_some()
     }
 
     /// The real path of item `i` of a tag view or a compare view.
@@ -31,11 +31,11 @@ impl FileList {
             _ => 0,
         };
         let tags = &self.tags;
-        self.view.retain(|&i| bit != 0 && tags.mask_of(i) & bit != 0);
+        self.core.view.retain(|&i| bit != 0 && tags.mask_of(i) & bit != 0);
     }
 
     /// The real paths of every item of a tag view (its tags are read from them).
     pub(super) fn all_tagged_items(&self) -> Vec<u32> {
-        (0..self.tagged.len().min(self.listing.len()) as u32).collect()
+        (0..self.tagged.len().min(self.core.listing.len()) as u32).collect()
     }
 }

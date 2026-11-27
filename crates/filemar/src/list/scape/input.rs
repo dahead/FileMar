@@ -119,16 +119,16 @@ impl FileList {
     }
 
     fn scape_mouse_down(&mut self, e: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        window.focus(&self.focus, cx);
+        window.focus(&self.core.focus, cx);
         let p = V2::from_point(e.position);
-        self.pointer.pos = p;
+        self.core.pointer.pos = p;
         if self.rename.is_some() {
             if self.rename_rect().is_some_and(|r| r.contains(p)) {
                 return;
             }
             self.finish_rename(true, window, cx);
         }
-        self.keyboard_focus = false;
+        self.core.keyboard_focus = false;
         self.type_ahead.reset();
         if self.scape_map_down(e.button, p) {
             return cx.notify();
@@ -146,7 +146,7 @@ impl FileList {
                 self.views.scape.input.press = None;
                 match owner {
                     Some(Owner::Row(row)) => {
-                        self.sel.select_only(self.view[row as usize]);
+                        self.core.sel.select_only(self.core.view[row as usize]);
                         self.open_selected(cx);
                     }
                     Some(Owner::Node(node)) => {
@@ -163,27 +163,27 @@ impl FileList {
                     self.scape_pick_node(node, command || mods.shift);
                 } else if let Some(Owner::Row(row)) = owner {
                     self.views.scape.picked.clear();
-                    let item = self.view[row as usize];
-                    self.pointer.drag_armed = true;
+                    let item = self.core.view[row as usize];
+                    self.core.pointer.drag_armed = true;
                     if mods.shift {
-                        self.sel.select_range(&self.view, row as usize, command);
+                        self.core.sel.select_range(&self.core.view, row as usize, command);
                     } else if command {
-                        self.sel.toggle(item);
-                    } else if self.sel.is_selected(item) {
+                        self.core.sel.toggle(item);
+                    } else if self.core.sel.is_selected(item) {
                         press.pending_single = Some(item);
-                        (self.sel.cursor, self.sel.anchor) = (Some(item), Some(item));
+                        (self.core.sel.cursor, self.core.sel.anchor) = (Some(item), Some(item));
                     } else {
-                        self.sel.select_only(item);
+                        self.core.sel.select_only(item);
                     }
                     // The camera does not chase an item the user just clicked.
-                    self.views.scape.followed = self.sel.cursor;
+                    self.views.scape.followed = self.core.sel.cursor;
                 }
             }
             MouseButton::Middle => {
                 match owner {
                     Some(Owner::Row(row)) => {
-                        let item = self.view[row as usize] as usize;
-                        if self.listing.item(item).is_dir() {
+                        let item = self.core.view[row as usize] as usize;
+                        if self.core.listing.item(item).is_dir() {
                             cx.emit(ListEvent::OpenInNewTab(self.item_path(item)));
                         }
                     }
@@ -199,7 +199,7 @@ impl FileList {
     }
 
     fn scape_mouse_move(&mut self, p: V2, pressed: Option<MouseButton>, over: bool, cx: &mut Context<Self>) {
-        self.pointer.pos = p;
+        self.core.pointer.pos = p;
         if self.scape_map_move(p, pressed, cx) {
             return;
         }
@@ -244,7 +244,7 @@ impl FileList {
     }
 
     fn scape_mouse_up(&mut self, button: MouseButton, p: V2, cx: &mut Context<Self>) {
-        self.pointer.drag_armed = false;
+        self.core.pointer.drag_armed = false;
         if self.scape_map_up(button, p, cx) {
             self.views.scape.input.press = None;
             return;
@@ -266,13 +266,13 @@ impl FileList {
             MouseButton::Left if click => match press.owner {
                 Some(Owner::Row(_)) => {
                     if let Some(item) = press.pending_single {
-                        self.sel.select_only(item);
+                        self.core.sel.select_only(item);
                     }
                 }
                 None if !press.command => {
                     let road = if self.is_fsn() { None } else { self.scape_pick_road(p) };
                     if road.is_none() {
-                        self.sel.clear();
+                        self.core.sel.clear();
                         self.views.scape.picked.clear();
                     }
                     if road.is_some() || self.views.scape.roads.chosen.is_some() {
@@ -280,7 +280,7 @@ impl FileList {
                     }
                 }
                 Some(Owner::Root | Owner::Behind(_)) if !press.command => {
-                    self.sel.clear();
+                    self.core.sel.clear();
                     self.views.scape.picked.clear();
                 }
                 _ => {}
@@ -296,16 +296,16 @@ impl FileList {
                         }
                         Some(Owner::Row(row)) => {
                             self.views.scape.picked.clear();
-                            let item = self.view[row as usize];
-                            if self.sel.is_selected(item) {
-                                self.sel.cursor = Some(item);
+                            let item = self.core.view[row as usize];
+                            if self.core.sel.is_selected(item) {
+                                self.core.sel.cursor = Some(item);
                             } else {
-                                self.sel.select_only(item);
+                                self.core.sel.select_only(item);
                             }
-                            self.views.scape.followed = self.sel.cursor;
+                            self.views.scape.followed = self.core.sel.cursor;
                         }
                         _ if !press.command => {
-                            self.sel.clear();
+                            self.core.sel.clear();
                             self.views.scape.picked.clear();
                         }
                         _ => {}
@@ -325,14 +325,14 @@ impl FileList {
     /// ground, lets the selection go.
     fn fsn_click(&mut self, owner: Option<Owner>, pending_single: Option<u32>, p: V2, cx: &mut Context<Self>) {
         if let Some(item) = pending_single {
-            self.sel.select_only(item);
+            self.core.sel.select_only(item);
         }
         match owner.and_then(|o| self.views.scape.scene.block_of(o)) {
             Some(b) => self.fsn_go_to(b, cx),
             None => match self.scape_pick_way(p) {
                 Some((road, member)) => self.fsn_travel(road, member, cx),
                 None => {
-                    self.sel.clear();
+                    self.core.sel.clear();
                     self.views.scape.picked.clear();
                 }
             },

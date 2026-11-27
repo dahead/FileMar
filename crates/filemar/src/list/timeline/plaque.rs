@@ -32,7 +32,7 @@ impl FileList {
         let count = range.len();
         let bytes: u64 = tl.by_pos[range]
             .iter()
-            .map(|&i| self.listing.item(i as usize))
+            .map(|&i| self.core.listing.item(i as usize))
             .filter(|it| !it.is_dir())
             .map(|it| it.size)
             .sum();

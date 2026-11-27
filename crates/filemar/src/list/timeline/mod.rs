@@ -361,19 +361,19 @@ impl Timeline {
 
 impl FileList {
     pub(super) fn is_timeline(&self) -> bool {
-        self.mode == ViewMode::Timeline
+        self.core.mode == ViewMode::Timeline
     }
 
     /// The scroll offset along the axis, and setting it.
     fn timeline_offset(&self) -> f32 {
-        if self.views.timeline.frame.vertical { self.scroll.offset.y } else { self.scroll.offset.x }
+        if self.views.timeline.frame.vertical { self.core.scroll.offset.y } else { self.core.scroll.offset.x }
     }
 
     fn set_timeline_offset(&mut self, offset: f32) {
         if self.views.timeline.frame.vertical {
-            self.scroll.offset.y = offset;
+            self.core.scroll.offset.y = offset;
         } else {
-            self.scroll.offset.x = offset;
+            self.core.scroll.offset.x = offset;
         }
     }
 
@@ -414,7 +414,10 @@ impl FileList {
 
     /// Whether the towers were built for the items shown now (input before the next paint may find them stale).
     fn timeline_current(&self) -> bool {
-        self.views.timeline.items_built.is_some_and(|k| k.0 == self.view_version && k.1 == self.load_generation)
+        self.views
+            .timeline
+            .items_built
+            .is_some_and(|k| k.0 == self.core.view_version && k.1 == self.core.load_generation)
     }
 
     /// The row of the item under window point `p` (drop targets).
@@ -489,7 +492,7 @@ impl FileList {
 
     /// The date the timeline shows: the sorted date column's, else the modified date.
     fn timeline_source(&self) -> SortKey {
-        match self.sort.key {
+        match self.core.sort.key {
             k @ (SortKey::Created | SortKey::Accessed | SortKey::Changed) => k,
             _ => SortKey::Modified,
         }

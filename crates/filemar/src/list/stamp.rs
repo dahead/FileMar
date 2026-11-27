@@ -12,17 +12,17 @@ impl FileList {
     pub fn chrome_stamp(&self) -> u64 {
         let mut h = std::hash::DefaultHasher::new();
         (
-            self.load_generation,
-            self.index_epoch,
-            self.view_version,
-            self.view.len(),
-            self.sel.version,
-            self.deep.version,
+            self.core.load_generation,
+            self.core.index_epoch,
+            self.core.view_version,
+            self.core.view.len(),
+            self.core.sel.version,
+            self.core.deep.version,
             self.compare.version,
         )
             .hash(&mut h);
-        (self.is_loading(), self.reloading, self.stale, self.rename.is_some(), self.show_hidden).hash(&mut h);
-        (self.mode, self.look.zoom, self.sort, self.group_by, &self.error, &self.message).hash(&mut h);
+        (self.is_loading(), self.reloading, self.stale, self.rename.is_some(), self.core.show_hidden).hash(&mut h);
+        (self.core.mode, self.look.zoom, self.core.sort, self.group_by, &self.error, &self.message).hash(&mut h);
         self.folder_view_state().hash(&mut h);
         self.disk.map(|d| (d.total, d.free)).hash(&mut h);
         self.timeline_unit().hash(&mut h);

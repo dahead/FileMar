@@ -156,7 +156,7 @@ pub(super) struct Library {
 
 impl FileList {
     pub(super) fn is_library(&self) -> bool {
-        self.mode == ViewMode::Library
+        self.core.mode == ViewMode::Library
     }
 
     /// Whether subfolders get shelves of their own (a folder on this computer, not search results).
@@ -174,7 +174,7 @@ impl FileList {
 
     /// What the first shelf's items and the subfolders were taken from (see [`Self::library_sync_items`]).
     fn library_items_key(&self) -> (u64, u64, u64, bool) {
-        (self.load_generation, self.content_version, self.view_version, self.library_local())
+        (self.core.load_generation, self.core.content_version, self.core.view_version, self.library_local())
     }
 
     /// The list was refreshed: every shelf is read again once in view.
@@ -189,8 +189,8 @@ impl FileList {
     pub(in crate::list) fn library_changes(&mut self, updated: &[u32]) {
         for &i in updated {
             let i = i as usize;
-            if i < self.listing.len() && self.listing.item(i).is_dir() {
-                let name = self.listing.os_name(i).to_owned();
+            if i < self.core.listing.len() && self.core.listing.item(i).is_dir() {
+                let name = self.core.listing.os_name(i).to_owned();
                 self.library_mark_stale(&name);
             }
         }
@@ -199,7 +199,7 @@ impl FileList {
     /// File operations changed `folders`: the shelves of those that are subfolders here are read again.
     pub fn library_folders_changed(&mut self, folders: &[PathBuf], cx: &mut gpui::Context<Self>) {
         let Some(root) = self.views.library.root.clone() else { return };
-        let case = self.platform.path_case();
+        let case = self.core.platform.path_case();
         let mut any = false;
         for f in folders {
             let Some(parent) = f.parent() else { continue };
@@ -245,10 +245,10 @@ impl FileList {
     /// Keeps the bookcase fitting the tab's folder (each paint): another folder starts over, a refresh reads every
     /// shelf again once in view; the first shelf's items and the subfolders follow the list.
     fn library_sync(&mut self, cx: &gpui::App) {
-        if self.views.library.root.as_deref() != Some(self.folder.as_path()) {
+        if self.views.library.root.as_deref() != Some(self.core.folder.as_path()) {
             self.library_cancel_all();
             let lib = &mut *self.views.library;
-            lib.root = Some(self.folder.clone());
+            lib.root = Some(self.core.folder.clone());
             lib.shelves.clear();
             (lib.scroll, lib.cursor, lib.anchor, lib.hovered, lib.tip, lib.drop) = (0.0, None, None, None, None, None);
             lib.seen_cursor = None;
@@ -263,8 +263,8 @@ impl FileList {
             }
             self.views.library.shelves.retain(|_, s| matches!(s, ShelfState::Read(_)));
         }
-        if self.views.library.sorted != Some(self.sort) {
-            self.views.library.sorted = Some(self.sort);
+        if self.views.library.sorted != Some(self.core.sort) {
+            self.views.library.sorted = Some(self.core.sort);
             for state in self.views.library.shelves.values_mut() {
                 if let ShelfState::Read(r) = state {
                     r.stale = true;
@@ -303,8 +303,8 @@ impl FileList {
         lib.files.clear();
         lib.dirs.clear();
         lib.volumes.clear();
-        for &i in &self.view {
-            let it = self.listing.item(i as usize);
+        for &i in &self.core.view {
+            let it = self.core.listing.item(i as usize);
             if it.is_dir() && local {
                 lib.dirs.push(i);
             } else {
@@ -312,7 +312,7 @@ impl FileList {
             }
         }
         // Stable: e-books first, the boxes last, each part in the list's order.
-        let listing = &self.listing;
+        let listing = &self.core.listing;
         let volume = |i: u32| Volume::of(listing.name(i as usize), listing.item(i as usize).is_dir());
         lib.files.sort_by_key(|&i| volume(i).rank());
         lib.volumes.extend(lib.files.iter().map(|&i| volume(i)));
@@ -321,7 +321,7 @@ impl FileList {
     /// Follows the hidden items setting and the folder colors on the read shelves.
     fn library_sync_shelves(&mut self, cx: &gpui::App) {
         let colors = &Shared::get(cx).settings.folder_colors;
-        let (hidden, root) = (self.show_hidden, self.folder.clone());
+        let (hidden, root) = (self.core.show_hidden, self.core.folder.clone());
         for (name, state) in &mut self.views.library.shelves {
             let ShelfState::Read(r) = state else { continue };
             if r.hidden != hidden {
@@ -348,13 +348,13 @@ impl FileList {
     /// The shelf of subfolder shelf `s` (1..), read.
     fn library_shelf(&self, s: u32) -> Option<&ReadShelf> {
         let &item = self.views.library.dirs.get((s as usize).checked_sub(1)?)?;
-        self.views.library.shelves.get(self.listing.os_name(item as usize))?.read()
+        self.views.library.shelves.get(self.core.listing.os_name(item as usize))?.read()
     }
 
     /// The folder shelf `s` stands for (0: the shown folder).
     fn library_shelf_path(&self, s: u32) -> Option<PathBuf> {
         if s == 0 {
-            return Some(self.folder.clone());
+            return Some(self.core.folder.clone());
         }
         let &item = self.views.library.dirs.get(s as usize - 1)?;
         Some(self.item_path(item as usize))

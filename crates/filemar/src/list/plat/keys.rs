@@ -88,9 +88,9 @@ impl FileList {
         self.views.plat.typed.0.push_str(&text.to_lowercase());
         self.views.plat.typed.1 = now;
         let typed = self.views.plat.typed.0.clone();
-        let lower = |i: u32| self.listing.lower(i as usize);
-        let hit = self.view.iter().copied().find(|&i| lower(i).starts_with(&typed));
-        let hit = hit.or_else(|| self.view.iter().copied().find(|&i| lower(i).contains(&typed)));
+        let lower = |i: u32| self.core.listing.lower(i as usize);
+        let hit = self.core.view.iter().copied().find(|&i| lower(i).starts_with(&typed));
+        let hit = hit.or_else(|| self.core.view.iter().copied().find(|&i| lower(i).contains(&typed)));
         match hit {
             Some(item) => {
                 self.plat_warp_to(item, cx);
@@ -152,6 +152,6 @@ impl FileList {
 
     /// Whether the view has something to pick up (a selection or the item the character stands at).
     pub fn plat_can_pick_up(&self) -> bool {
-        self.is_plat() && (self.sel.count() > 0 || self.plat_focus_item().is_some())
+        self.is_plat() && (self.core.sel.count() > 0 || self.plat_focus_item().is_some())
     }
 }

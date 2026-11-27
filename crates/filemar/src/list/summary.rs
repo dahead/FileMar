@@ -33,21 +33,21 @@ pub(super) struct Summaries {
 impl FileList {
     /// Files, folders, archives and the size of the files in the selection.
     pub fn selection_summary(&self) -> SelectionSummary {
-        let key = (self.load_generation, self.view_version, self.sel.version, self.deep.version);
+        let key = (self.core.load_generation, self.core.view_version, self.core.sel.version, self.core.deep.version);
         if let Some((k, s)) = self.summaries.selection.get()
             && k == key
         {
             return s;
         }
-        let mut s = self.deep.summary();
-        for i in self.sel.in_order(&self.view) {
-            let it = self.listing.item(i as usize);
+        let mut s = self.core.deep.summary();
+        for i in self.core.sel.in_order(&self.core.view) {
+            let it = self.core.listing.item(i as usize);
             if it.is_dir() {
                 s.folders += 1;
             } else {
                 s.files += 1;
                 s.bytes += it.size;
-                if crate::archive::is_extractable(self.listing.name(i as usize)) {
+                if crate::archive::is_extractable(self.core.listing.name(i as usize)) {
                     s.archives += 1;
                 }
             }
@@ -62,13 +62,13 @@ impl FileList {
         if let Some(c) = self.compare_filtered_counts() {
             return Some(c);
         }
-        let key = (self.load_generation, self.index_epoch, self.view_version, self.compare.version);
+        let key = (self.core.load_generation, self.core.index_epoch, self.core.view_version, self.compare.version);
         if let Some((k, c)) = self.summaries.compare.get()
             && k == key
         {
             return Some(c);
         }
-        let c = compare::counts(marks, &self.view);
+        let c = compare::counts(marks, &self.core.view);
         self.summaries.compare.set(Some((key, c)));
         Some(c)
     }

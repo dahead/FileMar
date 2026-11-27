@@ -11,9 +11,9 @@ use gpui::{Rgba, px};
 
 pub(super) fn paint(list: &mut FileList, painter: &mut Painter, frame: &Frame, ic: &mut IconCtx, icon_size: f32) {
     let p = ic.palette;
-    let mode = list.mode;
-    for row in frame.layout.visible(frame.viewport, list.view.len()) {
-        let item = list.view[row];
+    let mode = list.core.mode;
+    for row in frame.layout.visible(frame.viewport, list.core.view.len()) {
+        let item = list.core.view[row];
         let rect = frame.screen_rect(frame.layout.item_rect(row));
         if !rect.intersects(frame.clip) {
             continue;
@@ -21,7 +21,7 @@ pub(super) fn paint(list: &mut FileList, painter: &mut Painter, frame: &Frame, i
         let st: ItemState = list.item_state(item, row);
         let under = paint::background(painter, rect, st, p);
         super::compare::bar(painter, rect, list.compare_mark(item), p);
-        let it = *list.listing.item(item as usize);
+        let it = *list.core.listing.item(item as usize);
         let fade = list.fade(item, &it);
         let text = faded(p.text, fade);
         let cy = rect.center().y;
@@ -39,7 +39,7 @@ pub(super) fn paint(list: &mut FileList, painter: &mut Painter, frame: &Frame, i
                 let max = (rect.right() - m::CELL_PAD - x0 - dots).max(0.0);
                 let (line, short) = painter.name_line(name, text, max);
                 if short && st.hovered {
-                    list.pointer.tip = Some((rect, item));
+                    list.core.pointer.tip = Some((rect, item));
                 }
                 painter.line(&line, x0, cy, Size::Body);
                 if mask != 0 {
@@ -60,7 +60,7 @@ pub(super) fn paint(list: &mut FileList, painter: &mut Painter, frame: &Frame, i
                 let name = list.display_name(item as usize);
                 let (line, short) = painter.name_line(name, text, max);
                 if short && st.hovered {
-                    list.pointer.tip = Some((rect, item));
+                    list.core.pointer.tip = Some((rect, item));
                 }
                 let lh = painter.line_height(Size::Body);
                 let small = painter.line_height(Size::Small);
@@ -72,7 +72,7 @@ pub(super) fn paint(list: &mut FileList, painter: &mut Painter, frame: &Frame, i
                 }
                 y += lh / 2.0 + small / 2.0 + 2.0;
                 list.buf.clear();
-                let ext = list.listing.ext(item as usize);
+                let ext = list.core.listing.ext(item as usize);
                 match ic.icons.type_name(ext, it.is_dir()) {
                     Some(t) => list.buf.push_str(t),
                     None => details::type_fallback(ext, it.is_dir(), &mut list.buf),
@@ -119,7 +119,7 @@ pub(super) fn paint(list: &mut FileList, painter: &mut Painter, frame: &Frame, i
                 let name = list.display_name(item as usize);
                 let elided = two_lines(painter, name, text, rect.width() - 8.0, rect.center().x, icon.bottom() + 4.0);
                 if elided && st.hovered {
-                    list.pointer.tip = Some((rect, item));
+                    list.core.pointer.tip = Some((rect, item));
                 }
             }
         }

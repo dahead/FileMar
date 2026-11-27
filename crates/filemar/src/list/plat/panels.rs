@@ -58,11 +58,11 @@ impl FileList {
         (f.cursor, f.top) = (0, 0);
         match f.kind {
             Kind::Find => {
-                for &i in &self.view {
+                for &i in &self.core.view {
                     if f.hits.len() >= tp::FIND_MAX {
                         break;
                     }
-                    if q.is_empty() || self.listing.lower(i as usize).contains(&q) {
+                    if q.is_empty() || self.core.listing.lower(i as usize).contains(&q) {
                         f.hits.push(Hit::Item(i));
                     }
                 }
@@ -161,7 +161,7 @@ impl FileList {
         };
         match hit {
             Hit::Item(i) => self.plat_warp_to(*i, cx),
-            Hit::Place(p) if *p != self.folder => self.navigate(p.clone(), cx),
+            Hit::Place(p) if *p != self.core.folder => self.navigate(p.clone(), cx),
             Hit::Place(_) => {}
         }
         self.views.plat.moved_once = true;
@@ -230,7 +230,7 @@ impl FileList {
         pt.text(v2(r.left() + 12.0, y), Align::Left, &query, Size::Body, if f.query.is_empty() { dim } else { text });
         y += tp::LIST_ROW;
         let mut rows = Vec::new();
-        let hover = mix(self.palette.accent, tp::PLATE_SOLID, 0.45);
+        let hover = mix(self.core.palette.accent, tp::PLATE_SOLID, 0.45);
         for (k, hit) in f.hits.iter().enumerate().skip(f.top).take(tp::LIST_ROWS) {
             let row =
                 Rect::from_min_size(v2(r.left() + 6.0, y - tp::LIST_ROW / 2.0), v2(r.width() - 12.0, tp::LIST_ROW));
@@ -286,7 +286,7 @@ impl FileList {
             let bw = (r.width() - 24.0 - 3.0 * 8.0) / buttons.len() as f32;
             for (k, (label, id)) in buttons.iter().enumerate() {
                 let b = Rect::from_min_size(v2(r.left() + 12.0 + k as f32 * (bw + 8.0), by - 12.0), v2(bw, 24.0));
-                pt.rect(b, tp::PLATE_RADIUS, mix(self.palette.accent, tp::PLATE_SOLID, 0.35));
+                pt.rect(b, tp::PLATE_RADIUS, mix(self.core.palette.accent, tp::PLATE_SOLID, 0.35));
                 pt.text(b.center(), Align::Center, label, Size::Small, tp::WHITE);
                 rows.push((b, *id));
             }

@@ -60,8 +60,8 @@ impl FileList {
         };
         let key = match (hovered, self.type_ahead.active()) {
             (Some(item), _) => {
-                let folder = self.listing.item(item as usize).is_dir();
-                let ext = if folder { String::new() } else { self.listing.ext(item as usize).to_lowercase() };
+                let folder = self.core.listing.item(item as usize).is_dir();
+                let ext = if folder { String::new() } else { self.core.listing.ext(item as usize).to_lowercase() };
                 Some(SpotKey::Kind { folder, ext, placed })
             }
             (None, Some(text)) => Some(SpotKey::Typed { text: text.to_owned(), placed }),
@@ -100,10 +100,14 @@ impl FileList {
         lit.clear();
         let items = self.views.timeline.by_pos.iter().map(|&i| i as usize);
         match key {
-            SpotKey::Kind { folder: true, .. } => lit.extend(items.map(|i| self.listing.item(i).is_dir())),
+            SpotKey::Kind { folder: true, .. } => lit.extend(items.map(|i| self.core.listing.item(i).is_dir())),
             SpotKey::Kind { ext, .. } => lit
-                .extend(items.map(|i| !self.listing.item(i).is_dir() && self.listing.ext(i).eq_ignore_ascii_case(ext))),
-            SpotKey::Typed { text, .. } => lit.extend(items.map(|i| self.listing.lower(i).starts_with(text.as_str()))),
+                .extend(items.map(|i| {
+                    !self.core.listing.item(i).is_dir() && self.core.listing.ext(i).eq_ignore_ascii_case(ext)
+                })),
+            SpotKey::Typed { text, .. } => {
+                lit.extend(items.map(|i| self.core.listing.lower(i).starts_with(text.as_str())))
+            }
         }
         self.views.timeline.spot.lit = lit;
     }

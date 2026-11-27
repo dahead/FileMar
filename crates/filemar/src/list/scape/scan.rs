@@ -46,7 +46,7 @@ pub(in crate::list) struct ScanState {
 impl FileList {
     /// Starts the scan of the shown folder's subfolders when it is due.
     pub(super) fn scape_scan(&mut self) {
-        let (generation, fsn) = (self.load_generation, self.is_fsn());
+        let (generation, fsn) = (self.core.load_generation, self.is_fsn());
         if self.is_loading() || self.views.scape.scan.job.fits(ScanFor { load: generation, fsn }) {
             return;
         }
@@ -58,20 +58,22 @@ impl FileList {
         // The FSN view enters no links (their pedestals stay empty).
         let entered = |it: &filemar_core::listing::FileItem| it.is_dir() && !(fsn && it.is_link());
         let tops: Vec<std::ffi::OsString> = self
+            .core
             .view
             .iter()
-            .filter(|&&i| entered(self.listing.item(i as usize)))
+            .filter(|&&i| entered(self.core.listing.item(i as usize)))
             .take(MAX_ROOT_DIRS)
-            .map(|&i| self.listing.os_name(i as usize).to_owned())
+            .map(|&i| self.core.listing.os_name(i as usize).to_owned())
             .collect();
         // A rescan after an operation keeps the hinterland.
-        let parent = !std::mem::take(&mut self.views.scape.scan.keep_behind) && self.folder.parent().is_some() && !fsn;
+        let parent =
+            !std::mem::take(&mut self.views.scape.scan.keep_behind) && self.core.folder.parent().is_some() && !fsn;
         if tops.is_empty() && !parent {
             return;
         }
         let (_, control) = self.views.scape.scan.job.start();
-        let limits = Limits { show_hidden: self.show_hidden, ..if fsn { fsn::LIMITS } else { Limits::default() } };
-        let (send, reader, root) = (self.sender(), self.platform.dir_reader(), self.folder.clone());
+        let limits = Limits { show_hidden: self.core.show_hidden, ..if fsn { fsn::LIMITS } else { Limits::default() } };
+        let (send, reader, root) = (self.sender(), self.core.platform.dir_reader(), self.core.folder.clone());
         let _ = std::thread::Builder::new().name("scape-scan".into()).spawn(move || {
             if parent && let Ok(Some(h)) = behind::read(&root, reader.as_ref(), limits.show_hidden, &control) {
                 send(Async::ScapeBehind(generation, Arc::new(h)));
@@ -87,7 +89,7 @@ impl FileList {
 
     /// The parent folder arrived from the worker; one for an older load is dropped.
     pub(in crate::list) fn set_scape_behind(&mut self, generation: u64, behind: Arc<Hinterland>) {
-        if generation != self.load_generation {
+        if generation != self.core.load_generation {
             return;
         }
         self.views.scape.behind = Some(behind);
@@ -96,7 +98,7 @@ impl FileList {
 
     /// A scan arrived from the worker with the tags of its nodes; one for an older load is dropped.
     pub(in crate::list) fn set_scape_tree(&mut self, generation: u64, tree: Arc<Tree>, tags: NodeTags) {
-        if generation != self.load_generation {
+        if generation != self.core.load_generation {
             return;
         }
         self.scape_set_node_tags(tags);

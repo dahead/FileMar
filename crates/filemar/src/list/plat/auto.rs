@@ -23,7 +23,7 @@ impl FileList {
         let l = &self.views.plat.level;
         let file = l.objects.iter().find(|o| o.item == item).map(|o| o.x);
         let Some(x) = file.or_else(|| l.houses.iter().find(|h| h.item == item).map(|h| h.x)) else { return };
-        self.sel.cursor = Some(item);
+        self.core.sel.cursor = Some(item);
         self.plat_run_to(x, Some(item), then_use);
     }
 
@@ -47,7 +47,7 @@ impl FileList {
             self.views.plat.auto = None;
             self.views.plat.body.vx = 0.0;
             if let Some(item) = g.item {
-                self.sel.cursor = Some(item);
+                self.core.sel.cursor = Some(item);
                 if g.then_use {
                     self.views.plat.pending_use = Some(item);
                 }

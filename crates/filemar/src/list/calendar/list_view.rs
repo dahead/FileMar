@@ -31,7 +31,7 @@ impl ListView for CalendarView {
 
     /// The whole calendar takes drops into its folder.
     fn drag_over(&self, list: &mut FileList, p: V2, _: &[PathBuf]) -> DragOver {
-        DragOver { target: list.body.contains(p).then(|| list.folder.clone()), changed: false }
+        DragOver { target: list.core.body.contains(p).then(|| list.core.folder.clone()), changed: false }
     }
 
     fn context_anchor(&self, list: &FileList) -> Option<Point<Pixels>> {
@@ -39,7 +39,7 @@ impl ListView for CalendarView {
     }
 
     fn origin(&self, list: &FileList) -> (f32, f32) {
-        (list.body.left(), list.body.top())
+        (list.core.body.left(), list.core.body.top())
     }
 
     fn tip(&self, list: &FileList) -> Option<ViewTip> {

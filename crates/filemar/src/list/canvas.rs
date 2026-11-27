@@ -64,7 +64,7 @@ impl FileList {
         self.sync_unreachable(cx);
         self.sync_groups();
         self.leave_views(window);
-        view_of(self.mode).paint(self, bounds, hitbox, window, cx);
+        view_of(self.core.mode).paint(self, bounds, hitbox, window, cx);
     }
 
     /// Paints the classic views: details, list, tiles and icons.
@@ -77,9 +77,9 @@ impl FileList {
     ) {
         let s = &Shared::get(cx).settings;
         let (icon, thumbnails_on, stripes, sort_key) =
-            (self.icon_size(), s.show_thumbnails, s.alternating_rows, self.sort.key);
+            (self.icon_size(), s.show_thumbnails, s.alternating_rows, self.core.sort.key);
         let area = Rect::from_bounds(bounds);
-        let layout = match self.mode {
+        let layout = match self.core.mode {
             ViewMode::Details => {
                 let shown = columns::Shown {
                     cloud: self.is_cloud(),
@@ -120,39 +120,40 @@ impl FileList {
             | ViewMode::Calendar
             | ViewMode::Library => Layout::grid(icon_cell(icon), area.size()),
         };
-        self.layout = layout.clone();
-        let details_view = self.mode == ViewMode::Details;
+        self.core.layout = layout.clone();
+        let details_view = self.core.mode == ViewMode::Details;
         let top = if details_view { m::LIST_HEADER_HEIGHT } else { 0.0 };
-        let before = self.scroll.offset;
-        self.scroll.update(layout.content_size(self.view.len(), area.size()), area.size());
-        if let Some(item) = self.scroll.to_item.take()
-            && let Some(row) = super::selection::row_of(&self.view, item)
+        let before = self.core.scroll.offset;
+        self.core.scroll.update(layout.content_size(self.core.view.len(), area.size()), area.size());
+        if let Some(item) = self.core.scroll.to_item.take()
+            && let Some(row) = super::selection::row_of(&self.core.view, item)
         {
-            self.scroll.show(layout.item_rect(row), top);
+            self.core.scroll.show(layout.item_rect(row), top);
         }
-        if self.scroll.offset != before && self.rename.is_some() {
+        if self.core.scroll.offset != before && self.rename.is_some() {
             cx.notify(); // the rename field follows
         }
-        self.origin = area.min - self.scroll.offset;
+        self.core.origin = area.min - self.core.scroll.offset;
         self.drop_lost_rename();
-        self.body = Rect::from_min_max(v2(area.left(), area.top() + top), area.max);
+        self.core.body = Rect::from_min_max(v2(area.left(), area.top() + top), area.max);
         let over = hitbox.is_hovered(window);
         let pointer = V2::from_point(window.mouse_position());
-        self.pointer.pos = pointer;
-        if self.pointer.band.is_none() && !self.views.classic.header.is_busy() {
-            self.pointer.hovered = if over { self.layout.hit(pointer - self.origin, self.view.len()) } else { None };
-            if self.scroll.on_bar(pointer) || !self.body.contains(pointer) {
-                self.pointer.hovered = None;
+        self.core.pointer.pos = pointer;
+        if self.core.pointer.band.is_none() && !self.views.classic.header.is_busy() {
+            self.core.pointer.hovered =
+                if over { self.core.layout.hit(pointer - self.core.origin, self.core.view.len()) } else { None };
+            if self.core.scroll.on_bar(pointer) || !self.core.body.contains(pointer) {
+                self.core.pointer.hovered = None;
             }
         }
         let frame = Frame {
             layout,
-            origin: self.origin,
-            viewport: Rect::from_min_size(self.scroll.offset, area.size()),
-            clip: self.body,
+            origin: self.core.origin,
+            viewport: Rect::from_min_size(self.core.scroll.offset, area.size()),
+            clip: self.core.body,
         };
-        let old_tip = self.pointer.tip.map(|t| t.1);
-        self.pointer.tip = None;
+        let old_tip = self.core.pointer.tip.map(|t| t.1);
+        self.core.pointer.tip = None;
         let scale = window.scale_factor();
         let this = cx.entity().downgrade();
         Icons::ensure(cx);
@@ -161,10 +162,10 @@ impl FileList {
             icons.drop_evicted(window, cx);
             let mut painter = Painter::new(window, cx);
             let thumbnails = thumbnails_on
-                && (!matches!(self.mode, ViewMode::Details | ViewMode::List) || icon >= details::THUMBNAIL_MIN);
-            let mut ic = IconCtx { icons, scale, thumbnails, palette: self.palette };
+                && (!matches!(self.core.mode, ViewMode::Details | ViewMode::List) || icon >= details::THUMBNAIL_MIN);
+            let mut ic = IconCtx { icons, scale, thumbnails, palette: self.core.palette };
             painter.clipped(area, |pt| {
-                pt.clipped(frame.clip, |pt| match self.mode {
+                pt.clipped(frame.clip, |pt| match self.core.mode {
                     ViewMode::Details => {
                         details::paint(self, pt, &frame, &mut ic, icon, stripes);
                         let palette = ic.palette;
@@ -175,16 +176,16 @@ impl FileList {
                 self.paint_band(pt, &frame);
                 if details_view {
                     let bar = Rect::from_min_max(area.min, v2(area.right(), area.top() + m::LIST_HEADER_HEIGHT));
-                    columns::paint(self, pt, bar, self.origin.x + m::LIST_MARGIN, pointer, sort_key);
+                    columns::paint(self, pt, bar, self.core.origin.x + m::LIST_MARGIN, pointer, sort_key);
                 }
                 self.empty_message(pt, frame.clip);
-                self.scroll.paint(pt, self.body, pointer, self.palette);
+                self.core.scroll.paint(pt, self.core.body, pointer, self.core.palette);
             });
             if ic.icons.take_missed() {
                 ic.icons.wait(this.clone());
             }
         });
-        if self.pointer.tip.map(|t| t.1) != old_tip {
+        if self.core.pointer.tip.map(|t| t.1) != old_tip {
             cx.notify(); // the tooltip target moved (render places it)
         }
         if self.views.classic.header.on_grip(pointer) {
@@ -197,12 +198,12 @@ impl FileList {
     }
 
     pub(super) fn paint_band(&self, painter: &mut Painter, frame: &Frame) {
-        let Some(band) = &self.pointer.band else { return };
+        let Some(band) = &self.core.pointer.band else { return };
         let rect = frame.screen_rect(band.rect());
         if rect.width() < 1.0 && rect.height() < 1.0 {
             return;
         }
-        let p = self.palette;
+        let p = self.core.palette;
         painter.clipped(frame.clip, |pt| {
             pt.rect(rect, 0.0, super::text::faded(p.accent, 0.15));
             pt.stroke(rect, 0.0, 1.0, p.accent);
@@ -211,7 +212,7 @@ impl FileList {
 
     pub(super) fn empty_message(&self, painter: &mut Painter, clip: Rect) {
         // A running saved search counts as loading (the tab's spinner) but says "Searching" here.
-        if !self.view.is_empty() || (self.is_loading() && !self.is_search_running()) {
+        if !self.core.view.is_empty() || (self.is_loading() && !self.is_search_running()) {
             return;
         }
         let text = match &self.error {
@@ -223,7 +224,7 @@ impl FileList {
             None if self.in_compare_view() => t("compare.no_duplicates_left"),
             None => t("common.folder_empty"),
         };
-        let p = self.palette;
+        let p = self.core.palette;
         let color = if self.error.is_some() { super::paint::ERROR } else { p.text_tertiary };
         let pos = v2(clip.center().x, clip.top() + 48.0 + painter.line_height(Size::Body) / 2.0);
         painter.text(pos, Align::Center, text, Size::Body, color);
@@ -280,7 +281,7 @@ fn listen(this: gpui::WeakEntity<FileList>, hitbox: Hitbox, window: &mut Window)
         };
         let _ = this.update(cx, |l, cx| {
             // A notch moves the rows set in the settings; touchpads keep their own pixel distance.
-            let notch = l.layout.notch(Shared::get(cx).settings.scroll_lines);
+            let notch = l.core.layout.notch(Shared::get(cx).settings.scroll_lines);
             let d = e.delta.pixel_delta(gpui::px(notch / GPUI_LINES_PER_NOTCH));
             l.wheel(v2(f32::from(d.x), f32::from(d.y)), notches, e.modifiers, cx);
         });

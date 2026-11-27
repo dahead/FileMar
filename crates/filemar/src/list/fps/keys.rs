@@ -113,6 +113,7 @@ impl FileList {
 
     /// Whether the view has something to pick up (a selection or an aimed item).
     pub fn fps_can_pick_up(&self) -> bool {
-        self.is_fps() && (self.sel.count() > 0 || self.views.fps.aim.and_then(|t| self.fps_target_item(t)).is_some())
+        self.is_fps()
+            && (self.core.sel.count() > 0 || self.views.fps.aim.and_then(|t| self.fps_target_item(t)).is_some())
     }
 }

@@ -34,7 +34,7 @@ impl FileList {
         if self.rename.is_some() {
             return;
         }
-        match view_of(self.mode).key_down(self, event, window, cx) {
+        match view_of(self.core.mode).key_down(self, event, window, cx) {
             KeyUse::Used => return cx.stop_propagation(),
             KeyUse::Unused => return,
             KeyUse::ListKeys => {}
@@ -52,9 +52,9 @@ impl FileList {
             "home" => Nav::Home,
             "end" => Nav::End,
             "space" if command && !mods.alt => {
-                if let Some(item) = self.sel.cursor {
-                    self.sel.toggle(item);
-                    self.keyboard_focus = true;
+                if let Some(item) = self.core.sel.cursor {
+                    self.core.sel.toggle(item);
+                    self.core.keyboard_focus = true;
                     cx.notify();
                 }
                 cx.stop_propagation();
@@ -89,7 +89,7 @@ impl FileList {
     }
 
     pub(super) fn key_up(&mut self, event: &gpui::KeyUpEvent, _window: &mut Window, cx: &mut Context<Self>) {
-        view_of(self.mode).key_up(self, &event.keystroke, cx);
+        view_of(self.core.mode).key_up(self, &event.keystroke, cx);
     }
 
     pub(super) fn modifiers_changed(
@@ -98,19 +98,19 @@ impl FileList {
         _window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        view_of(self.mode).modifiers(self, event.modifiers, cx);
+        view_of(self.core.mode).modifiers(self, event.modifiers, cx);
     }
 
     fn navigate_key(&mut self, nav: Nav, mods: Modifiers, cx: &mut Context<Self>) {
-        let n = self.view.len();
+        let n = self.core.view.len();
         if n == 0 {
             return;
         }
         self.type_ahead.reset();
-        let page = self.layout.page(self.scroll.viewport());
-        let target = match self.sel.cursor.and_then(|c| row_of(&self.view, c)) {
+        let page = self.core.layout.page(self.core.scroll.viewport());
+        let target = match self.core.sel.cursor.and_then(|c| row_of(&self.core.view, c)) {
             None => 0,
-            Some(row) => match self.layout.step(row, nav, page, n) {
+            Some(row) => match self.core.layout.step(row, nav, page, n) {
                 Some(t) => t,
                 None => return,
             },
@@ -119,17 +119,17 @@ impl FileList {
     }
 
     fn move_to(&mut self, row: usize, mods: Modifiers, cx: &mut Context<Self>) {
-        let item = self.view[row];
+        let item = self.core.view[row];
         let command = mods.control || mods.platform;
         if mods.shift {
-            self.sel.select_range(&self.view, row, command);
+            self.core.sel.select_range(&self.core.view, row, command);
         } else if command {
-            self.sel.cursor = Some(item);
+            self.core.sel.cursor = Some(item);
         } else {
-            self.sel.select_only(item);
+            self.core.sel.select_only(item);
         }
-        self.scroll.to_item = Some(item);
-        self.keyboard_focus = true;
+        self.core.scroll.to_item = Some(item);
+        self.core.keyboard_focus = true;
         cx.notify();
     }
 
@@ -152,18 +152,18 @@ impl FileList {
         let repeating = lower.chars().count() == 1 && chars.clone().count() >= 1 && chars.all(|c| lower.starts_with(c));
         ta.text.push_str(&lower);
         let (prefix, skip_current) = if repeating { (lower, true) } else { (ta.text.clone(), fresh) };
-        if view_of(self.mode).type_ahead(self, &prefix, skip_current, cx) {
+        if view_of(self.core.mode).type_ahead(self, &prefix, skip_current, cx) {
             return true;
         }
-        let n = self.view.len();
+        let n = self.core.view.len();
         if n == 0 {
             return true;
         }
         self.scape_type_ahead_typed(cx);
-        let start = self.sel.cursor.and_then(|c| row_of(&self.view, c)).unwrap_or(0) + skip_current as usize;
+        let start = self.core.sel.cursor.and_then(|c| row_of(&self.core.view, c)).unwrap_or(0) + skip_current as usize;
         let found = (0..n)
             .map(|k| (start + k) % n)
-            .find(|&row| self.listing.lower(self.view[row] as usize).starts_with(&prefix));
+            .find(|&row| self.core.listing.lower(self.core.view[row] as usize).starts_with(&prefix));
         if let Some(row) = found {
             self.move_to(row, Modifiers::none(), cx);
         }

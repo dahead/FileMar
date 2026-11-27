@@ -24,16 +24,17 @@ pub(super) struct SizedDirs {
 impl FileList {
     /// Whether the view shows a folder (Calculate folder sizes has something to do).
     pub fn shows_folders(&self) -> bool {
-        self.view.iter().any(|&i| self.listing.item(i as usize).is_dir())
+        self.core.view.iter().any(|&i| self.core.listing.item(i as usize).is_dir())
     }
 
     /// Starts computing the sizes of the shown folders.
     pub fn calculate_folder_sizes(&mut self) {
         let dirs: Vec<(u32, OsString, PathBuf)> = self
+            .core
             .view
             .iter()
-            .filter(|&&i| self.listing.item(i as usize).is_dir())
-            .map(|&i| (i, self.listing.os_name(i as usize).to_owned(), self.item_path(i as usize)))
+            .filter(|&&i| self.core.listing.item(i as usize).is_dir())
+            .map(|&i| (i, self.core.listing.os_name(i as usize).to_owned(), self.item_path(i as usize)))
             .collect();
         if dirs.is_empty() || !self.has_local_items() {
             return;
@@ -44,7 +45,7 @@ impl FileList {
         let control = Control::new();
         self.sized.job = Some(control.clone());
         let (tx, wake, stamp, reader) =
-            (self.async_tx.clone(), self.wake.clone(), self.listing_stamp(), self.platform.dir_reader());
+            (self.core.async_tx.clone(), self.core.wake.clone(), self.listing_stamp(), self.core.platform.dir_reader());
         let _ = std::thread::Builder::new().name("folder-sizes".into()).spawn(move || {
             for (item, name, path) in dirs {
                 let Ok(size) = folder_sizes::compute(&path, reader.as_ref(), &control, &mut |_| {}) else { return };
@@ -60,24 +61,24 @@ impl FileList {
     /// items; after a reload (renumbered) the folder is looked up by name, after an unload (no items) it is dropped.
     pub(super) fn set_folder_size(&mut self, size: FolderSize) {
         let generation = size.stamp.load;
-        if generation != self.load_generation {
+        if generation != self.core.load_generation {
             self.cancel_folder_sizes();
             return;
         }
         let item = if size.stamp.same_indices(self.listing_stamp()) {
-            Some(size.item as usize).filter(|&i| i < self.listing.len())
+            Some(size.item as usize).filter(|&i| i < self.core.listing.len())
         } else {
-            self.names.lookup(&self.listing, &size.name)
+            self.names.lookup(&self.core.listing, &size.name)
         };
-        let Some(item) = item.filter(|&i| self.listing.item(i).is_dir()) else { return };
+        let Some(item) = item.filter(|&i| self.core.listing.item(i).is_dir()) else { return };
         let item = item as u32;
         if self.sized.generation != generation {
             self.sized = SizedDirs { generation, items: HashSet::new(), job: self.sized.job.take() };
         }
-        let meta = ItemMeta { size: size.bytes, ..self.listing.meta(item as usize) };
+        let meta = ItemMeta { size: size.bytes, ..self.core.listing.meta(item as usize) };
         self.listing_mut().set_meta(item as usize, meta);
         self.sized.items.insert(item);
-        if self.sort.key == filemar_core::listing::sort::SortKey::Size {
+        if self.core.sort.key == filemar_core::listing::sort::SortKey::Size {
             self.resort();
         }
     }
@@ -96,13 +97,13 @@ impl FileList {
 
     /// The size of folder `item` is known (shown in the Size column).
     pub(super) fn folder_size_known(&self, item: u32) -> bool {
-        self.sized.generation == self.load_generation && self.sized.items.contains(&item)
+        self.sized.generation == self.core.load_generation && self.sized.items.contains(&item)
     }
 
     /// A reload replaced `old` by the shown listing: the calculated sizes go over to the same names. Returns whether
     /// there were any.
     pub(super) fn carry_folder_sizes(&mut self, old: &Listing) -> bool {
-        if self.sized.generation != self.load_generation || self.sized.items.is_empty() {
+        if self.sized.generation != self.core.load_generation || self.sized.items.is_empty() {
             return false;
         }
         let sized = std::mem::take(&mut self.sized.items);

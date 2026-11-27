@@ -28,7 +28,7 @@ impl FileList {
             return;
         }
         lib.rows_key = Some(key);
-        let listing = &self.listing;
+        let listing = &self.core.listing;
         let widths = lib.files.iter().zip(&lib.volumes).map(|(&i, &v)| ts::width(v, listing.item(i as usize).size));
         rows(widths, room, ts::GAP, &mut lib.rows);
     }
@@ -128,7 +128,13 @@ impl FileList {
             for k in from..to {
                 let item = lib.files[k] as usize;
                 let v = lib.volumes[k];
-                place(out, k as u32, v, ts::width(v, self.listing.item(item).size), shade_of(self.listing.name(item)));
+                place(
+                    out,
+                    k as u32,
+                    v,
+                    ts::width(v, self.core.listing.item(item).size),
+                    shade_of(self.core.listing.name(item)),
+                );
             }
             return;
         }

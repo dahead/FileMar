@@ -17,7 +17,8 @@ impl FileList {
     /// Finds the list item of every station again after a new layout or a change of the list (only the stations
     /// below "YOU" can be one: the subfolders of the tab's folder).
     pub(super) fn metro_sync_items(&mut self) {
-        let key = (self.views.metro.layouts, self.load_generation, self.content_version, self.view_version);
+        let key =
+            (self.views.metro.layouts, self.core.load_generation, self.core.content_version, self.core.view_version);
         if self.views.metro.items_key == Some(key) {
             return;
         }
@@ -35,9 +36,9 @@ impl FileList {
             .filter(|&c| mt.map.stations[c as usize].node != NONE)
             .map(|c| (tree.os_name(mt.map.stations[c as usize].node), c))
             .collect();
-        for &i in &self.view {
-            if self.listing.item(i as usize).is_dir()
-                && let Some(&c) = names.get(self.listing.os_name(i as usize))
+        for &i in &self.core.view {
+            if self.core.listing.item(i as usize).is_dir()
+                && let Some(&c) = names.get(self.core.listing.os_name(i as usize))
             {
                 mt.items[c as usize] = i;
             }
@@ -52,7 +53,7 @@ impl FileList {
     /// Whether station `s` is selected (its list item, or picked).
     pub(super) fn metro_selected(&self, s: u32) -> bool {
         match self.metro_item(s) {
-            Some(item) => self.sel.is_selected(item),
+            Some(item) => self.core.sel.is_selected(item),
             None => {
                 !self.has_selection()
                     && self.views.metro.picked.contains(&self.views.metro.map.stations[s as usize].node)
@@ -67,18 +68,18 @@ impl FileList {
         self.views.metro.cursor = Some(node);
         if let Some(item) = self.metro_item(s) {
             self.views.metro.picked.clear();
-            self.scroll.to_item = Some(item);
+            self.core.scroll.to_item = Some(item);
             if toggle {
-                self.sel.toggle(item);
+                self.core.sel.toggle(item);
             } else if add {
-                self.sel.set(item, true);
-                self.sel.cursor = Some(item);
+                self.core.sel.set(item, true);
+                self.core.sel.cursor = Some(item);
             } else {
-                self.sel.select_only(item);
+                self.core.sel.select_only(item);
             }
             return;
         }
-        self.sel.clear();
+        self.core.sel.clear();
         let picked = &mut self.views.metro.picked;
         match (toggle, add, picked.iter().position(|&n| n == node)) {
             (true, _, Some(pos)) => {
@@ -95,7 +96,7 @@ impl FileList {
 
     /// Lets the list's selection and the picked stations go.
     pub(super) fn metro_clear_selection(&mut self) {
-        self.sel.clear();
+        self.core.sel.clear();
         self.views.metro.picked.clear();
     }
 

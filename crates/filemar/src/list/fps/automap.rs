@@ -83,8 +83,8 @@ impl FileList {
         let dot = (cell * 0.22).max(2.0);
         for s in &r.spots {
             let c = at(s.x, s.y);
-            if self.sel.is_selected(s.item) {
-                pt.circle_filled(c, dot * 1.7, self.palette.accent);
+            if self.core.sel.is_selected(s.item) {
+                pt.circle_filled(c, dot * 1.7, self.core.palette.accent);
             }
             pt.circle_filled(c, dot, zone_color(s.zone));
         }
@@ -96,14 +96,14 @@ impl FileList {
         let reach = cell * 6.0;
         let ray = |a: f32| c + v2((p.angle + a).cos() * reach, (p.angle + a).sin() * reach);
         let cone = [c, ray(-half), ray(-half / 3.0), ray(half / 3.0), ray(half)];
-        pt.polygon(&cone, Rgba { a: 0.18, ..self.palette.accent });
+        pt.polygon(&cone, Rgba { a: 0.18, ..self.core.palette.accent });
         let k = (cell * 0.6).max(6.0);
         let arrow = [
             c + v2(dx * k, dy * k),
             c + v2(-dx * k * 0.6 - dy * k * 0.5, -dy * k * 0.6 + dx * k * 0.5),
             c + v2(-dx * k * 0.6 + dy * k * 0.5, -dy * k * 0.6 - dx * k * 0.5),
         ];
-        pt.polygon(&arrow, self.palette.accent);
+        pt.polygon(&arrow, self.core.palette.accent);
         self.views.fps.hud.rows = rows;
         self.fps_paint_visited(pt);
     }
@@ -152,16 +152,16 @@ impl FileList {
         let depth = |p: &std::path::Path| p.components().count();
         let base = visited.iter().map(|p| depth(p)).min().unwrap_or(0);
         let fit = ((col.height() / tf::MAP_ROW) as usize).saturating_sub(1).max(1);
-        let here = visited.iter().position(|p| *p == self.folder).unwrap_or(0);
+        let here = visited.iter().position(|p| *p == self.core.folder).unwrap_or(0);
         let first = here.saturating_sub(fit / 2).min(visited.len().saturating_sub(fit));
         let mut places = Vec::new();
         let mut y = col.top() + tf::MAP_ROW * 1.5;
         for p in visited.iter().skip(first).take(fit) {
             let indent = (depth(p) - base).min(12) as f32 * 12.0;
             let row = Rect::from_min_size(v2(col.left(), y - tf::MAP_ROW / 2.0), v2(col.width(), tf::MAP_ROW));
-            let current = *p == self.folder;
+            let current = *p == self.core.folder;
             if current {
-                pt.rect(row, tf::PLATE_RADIUS, crate::theme::mix(self.palette.accent, tf::PLATE_SOLID, 0.45));
+                pt.rect(row, tf::PLATE_RADIUS, crate::theme::mix(self.core.palette.accent, tf::PLATE_SOLID, 0.45));
             }
             let name = self.fps_folder_name(p);
             let (line, _) =
@@ -177,7 +177,7 @@ impl FileList {
     pub(super) fn fps_automap_click(&mut self, p: V2, cx: &mut gpui::Context<Self>) {
         self.views.fps.overlay = Overlay::None;
         if let Some((_, path)) = self.views.fps.hud.places.iter().find(|(r, _)| r.contains(p)).cloned() {
-            if path != self.folder {
+            if path != self.core.folder {
                 self.navigate(path, cx);
             }
             return cx.notify();

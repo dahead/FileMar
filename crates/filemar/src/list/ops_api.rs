@@ -15,18 +15,20 @@ impl FileList {
     /// The list's own come first, then those below the shown folder (the library's books on subfolder shelves).
     pub fn selected_items(&self) -> Vec<(PathBuf, bool)> {
         let mut items: Vec<(PathBuf, bool)> = self
+            .core
             .sel
-            .in_order(&self.view)
-            .map(|i| (self.item_path(i as usize), self.listing.item(i as usize).is_dir()))
+            .in_order(&self.core.view)
+            .map(|i| (self.item_path(i as usize), self.core.listing.item(i as usize).is_dir()))
             .collect();
-        items.extend(self.deep.items());
+        items.extend(self.core.deep.items());
         items
     }
 
     /// Names of the selected items (whether each is a folder), in view order, without building paths.
     pub fn selected_names(&self) -> impl Iterator<Item = (&str, bool)> {
-        let own = self.sel.in_order(&self.view);
-        own.map(|i| (self.listing.name(i as usize), self.listing.item(i as usize).is_dir())).chain(self.deep.names())
+        let own = self.core.sel.in_order(&self.core.view);
+        own.map(|i| (self.core.listing.name(i as usize), self.core.listing.item(i as usize).is_dir()))
+            .chain(self.core.deep.names())
     }
 
     /// Reads the folder again and puts the cursor on `select` once it is read (pasted, extracted items).
@@ -81,7 +83,7 @@ impl crate::drop::DragSource for FileList {
     /// Only a press on an item drags (a press on the background draws the rubber band): otherwise the drag is
     /// empty and every drop target ignores it.
     fn drag_items(&self, _: &gpui::App) -> (Vec<(PathBuf, bool)>, bool) {
-        if !self.pointer.drag_armed {
+        if !self.core.pointer.drag_armed {
             return (Vec::new(), false);
         }
         // Picked items of a drawn view (deeper than the shown folder) drag themselves.
@@ -89,6 +91,6 @@ impl crate::drop::DragSource for FileList {
             return (self.picked_items(), false);
         }
         // Read-only views of real files (tags, compare results) drag the files themselves.
-        (self.selected_items(), crate::archive::in_archive(&self.folder))
+        (self.selected_items(), crate::archive::in_archive(&self.core.folder))
     }
 }

@@ -29,7 +29,7 @@ pub(super) struct Press {
 
 impl FileList {
     fn library_mouse_down(&mut self, e: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        window.focus(&self.focus, cx);
+        window.focus(&self.core.focus, cx);
         if self.rename.is_some() {
             if self.rename_rect().is_some_and(|r| r.contains(V2::from_point(e.position))) {
                 return;
@@ -37,8 +37,8 @@ impl FileList {
             self.finish_rename(true, window, cx);
         }
         let p = V2::from_point(e.position);
-        self.pointer.pos = p;
-        self.keyboard_focus = false;
+        self.core.pointer.pos = p;
+        self.core.keyboard_focus = false;
         self.type_ahead.reset();
         let mods = e.modifiers;
         let command = mods.control || mods.platform;
@@ -55,7 +55,7 @@ impl FileList {
                 } else {
                     self.library_select(s, command, mods.shift);
                 }
-                self.pointer.drag_armed = self.library_selected(s);
+                self.core.pointer.drag_armed = self.library_selected(s);
                 let single = keep.then(|| self.library_path(s)).flatten().map(|(path, _)| (s, p, path));
                 self.views.library.press = Some(Press { clears: false, single });
             }
@@ -82,7 +82,7 @@ impl FileList {
 
     fn library_mouse_move(&mut self, e: &MouseMoveEvent, over: bool, cx: &mut Context<Self>) {
         let p = V2::from_point(e.position);
-        self.pointer.pos = p;
+        self.core.pointer.pos = p;
         if self.views.library.press.is_some() && e.pressed_button != Some(MouseButton::Left) {
             self.views.library.press = None;
         }
@@ -94,7 +94,7 @@ impl FileList {
     }
 
     fn library_mouse_up(&mut self, p: V2, cx: &mut Context<Self>) {
-        self.pointer.drag_armed = false;
+        self.core.pointer.drag_armed = false;
         let Some(press) = self.views.library.press.take() else { return };
         if press.clears {
             self.library_clear_selection();
@@ -128,7 +128,7 @@ impl FileList {
         if ks.key == "space" && command {
             if let Some(c) = self.views.library.cursor {
                 self.library_select(c, true, false);
-                self.keyboard_focus = true;
+                self.core.keyboard_focus = true;
                 cx.notify();
             }
             return true;
@@ -158,7 +158,7 @@ impl FileList {
             self.views.library.cursor = Some(target);
         }
         self.views.library.reveal = true;
-        self.keyboard_focus = true;
+        self.core.keyboard_focus = true;
         cx.notify();
         true
     }
@@ -233,7 +233,7 @@ impl FileList {
         if let Some(spot) = found {
             self.library_select(spot, false, false);
             self.views.library.reveal = true;
-            self.keyboard_focus = true;
+            self.core.keyboard_focus = true;
             cx.notify();
         }
     }

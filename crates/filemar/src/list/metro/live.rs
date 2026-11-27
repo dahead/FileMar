@@ -23,10 +23,10 @@ impl FileList {
         let (Some(anchor), Some(tree)) = (self.views.metro.anchor.as_deref(), self.views.metro.tree.clone()) else {
             return;
         };
-        let Some(node) = Self::metro_node_of(&tree, anchor, &self.folder) else { return };
-        let listing = &self.listing;
+        let Some(node) = Self::metro_node_of(&tree, anchor, &self.core.folder) else { return };
+        let listing = &self.core.listing;
         let folder = |&&i: &&u32| listing.item(i as usize).is_dir();
-        let shown = |&&i: &&u32| self.show_hidden || !listing.item(i as usize).is_hidden();
+        let shown = |&&i: &&u32| self.core.show_hidden || !listing.item(i as usize).is_hidden();
         let removed: Vec<&OsStr> =
             applied.removed.iter().filter(folder).map(|&i| listing.os_name(i as usize)).collect();
         let added: Vec<&OsStr> =

@@ -52,9 +52,9 @@ impl FileList {
     /// The look the list shows now.
     pub fn current_look(&self) -> Look {
         Look {
-            view: self.mode,
+            view: self.core.mode,
             zoom: self.look.zoom,
-            sort: self.sort,
+            sort: self.core.sort,
             group_by: self.group_by,
             columns: self.look.columns.clone(),
             widths: self.look.widths.clone(),
@@ -69,9 +69,9 @@ impl FileList {
 
     /// Whether `look` is the one shown now (without copying the current one).
     fn shows(&self, look: &Look) -> bool {
-        look.view == self.mode
+        look.view == self.core.mode
             && look.zoom == self.look.zoom
-            && look.sort == self.sort
+            && look.sort == self.core.sort
             && look.group_by == self.group_by
             && look.columns == self.look.columns
             && look.widths == self.look.widths
@@ -81,7 +81,7 @@ impl FileList {
     /// Takes `look` as it is but its view, which it returns for the caller to switch to; the caller sorts and
     /// builds the view.
     fn take_look(&mut self, look: Look) -> ViewMode {
-        (self.sort, self.group_by) = (look.sort, look.group_by);
+        (self.core.sort, self.group_by) = (look.sort, look.group_by);
         (self.look.zoom, self.look.columns, self.look.widths) = (look.zoom, look.columns, look.widths);
         self.look.timeline_unit = look.timeline_unit;
         look.view
@@ -109,13 +109,13 @@ impl FileList {
             self.look.saved = None;
             return;
         }
-        let mut view = self.mode;
+        let mut view = self.core.mode;
         if let Some(own) = self.look.aside.take() {
             view = self.take_look(own);
         }
         let shared = Shared::get(cx);
         self.look.seen_version = shared.settings_version;
-        self.look.saved = shared.settings.saved_look(&self.folder, self.platform.path_case()).cloned();
+        self.look.saved = shared.settings.saved_look(&self.core.folder, self.core.platform.path_case()).cloned();
         match self.look.saved.clone() {
             Some(look) => {
                 let saved = self.take_look(look);
@@ -137,7 +137,7 @@ impl FileList {
             return;
         }
         self.look.seen_version = shared.settings_version;
-        let saved = shared.settings.saved_look(&self.folder, self.platform.path_case());
+        let saved = shared.settings.saved_look(&self.core.folder, self.core.platform.path_case());
         if saved == self.look.saved.as_ref() {
             return;
         }
@@ -154,21 +154,21 @@ impl FileList {
 
     /// Applies what differs between `before` and `look`; a new view is entered when `enter`.
     fn apply_look_changes(&mut self, before: &Look, look: Look, enter: bool, cx: &mut Context<Self>) {
-        if look.view != before.view && look.view != self.mode {
+        if look.view != before.view && look.view != self.core.mode {
             let fsn = self.is_fsn();
             self.switch_mode(look.view, enter);
             // The FSN view filters by fading, the others by leaving items out.
             if fsn != self.is_fsn() && self.is_filtered() {
                 self.rebuild_view();
             }
-            if let Some(item) = self.sel.cursor {
-                self.scroll.to_item = Some(item);
+            if let Some(item) = self.core.sel.cursor {
+                self.core.scroll.to_item = Some(item);
             }
         }
         if look.zoom != before.zoom {
             self.look.zoom = look.zoom;
-            if let Some(item) = self.sel.cursor {
-                self.scroll.to_item = Some(item);
+            if let Some(item) = self.core.sel.cursor {
+                self.core.scroll.to_item = Some(item);
             }
         }
         if look.group_by != before.group_by && look.group_by != self.group_by {
@@ -224,7 +224,7 @@ impl FileList {
         if self.look.fixed {
             return;
         }
-        let (folder, case, look) = (self.folder.clone(), self.platform.path_case(), self.current_look());
+        let (folder, case, look) = (self.core.folder.clone(), self.core.platform.path_case(), self.current_look());
         self.look.saved = Some(look.clone());
         cx.update_global::<Shared, _>(|s, _| {
             s.settings.save_look(&folder, case, look);
@@ -238,7 +238,7 @@ impl FileList {
         if self.look.fixed {
             return;
         }
-        let (folder, case) = (self.folder.clone(), self.platform.path_case());
+        let (folder, case) = (self.core.folder.clone(), self.core.platform.path_case());
         self.look.saved = None;
         cx.update_global::<Shared, _>(|s, _| {
             if s.settings.forget_look(&folder, case) {
@@ -250,12 +250,12 @@ impl FileList {
 
     /// Switches the view.
     pub fn set_mode(&mut self, mode: ViewMode, cx: &mut Context<Self>) {
-        if self.mode == mode {
+        if self.core.mode == mode {
             return;
         }
         self.edit_look(cx, |l| l.view = mode);
-        if let Some(item) = self.sel.cursor {
-            self.scroll.to_item = Some(item);
+        if let Some(item) = self.core.sel.cursor {
+            self.core.scroll.to_item = Some(item);
         }
         // The books selected below the folder stay in the classic views and the library only.
         let classic = matches!(
@@ -282,10 +282,10 @@ impl FileList {
     /// One zoom step of the current view (`true` = larger icons and rows). In the landscape the camera moves
     /// forward or back instead; the timeline scales its lane and cards, the metro map zooms around its middle.
     pub fn zoom(&mut self, larger: bool, cx: &mut Context<Self>) {
-        if view_of(self.mode).zoom(self, larger, cx) {
+        if view_of(self.core.mode).zoom(self, larger, cx) {
             return;
         }
-        let mode = self.mode;
+        let mode = self.core.mode;
         let Some(size) = filemar_core::zoom::step(mode, self.look.zoom, larger) else { return };
         self.edit_look(cx, |l| {
             l.view = mode;
@@ -296,10 +296,10 @@ impl FileList {
     /// Whether [`FileList::zoom`] in that direction changes anything: not at the end of the range, not in views
     /// without zoom (treemap, sunburst, first person, platformer, calendar, library).
     pub fn can_zoom(&self, larger: bool) -> bool {
-        if let Some(can) = view_of(self.mode).can_zoom(self, larger) {
+        if let Some(can) = view_of(self.core.mode).can_zoom(self, larger) {
             return can;
         }
-        filemar_core::zoom::step(self.mode, self.look.zoom, larger).is_some()
+        filemar_core::zoom::step(self.core.mode, self.look.zoom, larger).is_some()
     }
 
     /// The icon size of the current view.

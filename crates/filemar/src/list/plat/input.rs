@@ -43,11 +43,11 @@ impl FileList {
     }
 
     fn plat_mouse_down(&mut self, e: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        window.focus(&self.focus, cx);
+        window.focus(&self.core.focus, cx);
         // A reload since the last frame: the level is rebuilt before a hit is mapped to an item.
         self.plat_sync(cx);
         let p = V2::from_point(e.position);
-        self.pointer.pos = p;
+        self.core.pointer.pos = p;
         if !matches!(self.views.plat.overlay, Overlay::None) {
             return self.plat_panel_click(p, e.button, cx);
         }
@@ -81,7 +81,7 @@ impl FileList {
             MouseButton::Right => self.plat_context_menu(hit, p, cx),
             MouseButton::Middle => {
                 if let Some(item) = hit
-                    && self.listing.item(item as usize).is_dir()
+                    && self.core.listing.item(item as usize).is_dir()
                 {
                     cx.emit(ListEvent::OpenInNewTab(self.item_path(item as usize)));
                 }

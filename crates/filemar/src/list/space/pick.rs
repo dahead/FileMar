@@ -19,7 +19,7 @@ impl FileList {
     /// Finds the list item of every child of the focus again after a new tree, focus or a change of the list.
     pub(super) fn space_sync_items(&mut self) {
         let sp = &*self.views.space;
-        let key = (sp.trees, sp.focus, self.load_generation, self.content_version, self.view_version);
+        let key = (sp.trees, sp.focus, self.core.load_generation, self.core.content_version, self.core.view_version);
         if sp.items_key == Some(key) {
             return;
         }
@@ -30,8 +30,8 @@ impl FileList {
         sp.items.resize(tree.nodes.len(), NONE);
         if !sp.flat.is_empty() {
             // A flat tree knows its items: same names from different folders of search results stay apart.
-            let mut shown = vec![false; self.listing.len()];
-            for &i in &self.view {
+            let mut shown = vec![false; self.core.listing.len()];
+            for &i in &self.core.view {
                 shown[i as usize] = true;
             }
             for (k, &i) in sp.flat.iter().enumerate() {
@@ -47,8 +47,8 @@ impl FileList {
             .filter(|&&c| tree.nodes[c as usize].kind != NodeKind::SmallerFiles)
             .map(|&c| (filemar_core::space::os_name(tree, c), c))
             .collect();
-        for &i in &self.view {
-            if let Some(&c) = names.get(self.listing.os_name(i as usize)) {
+        for &i in &self.core.view {
+            if let Some(&c) = names.get(self.core.listing.os_name(i as usize)) {
                 sp.items[c as usize] = i;
             }
         }
@@ -67,9 +67,9 @@ impl FileList {
 
     /// The keyboard focus follows the list's cursor where it moved without the view (type-ahead, select all).
     pub(super) fn space_follow_cursor(&mut self) {
-        if self.sel.cursor != self.views.space.seen_cursor {
-            self.views.space.seen_cursor = self.sel.cursor;
-            if let Some(node) = self.sel.cursor.and_then(|i| self.space_node_of_item(i)) {
+        if self.core.sel.cursor != self.views.space.seen_cursor {
+            self.views.space.seen_cursor = self.core.sel.cursor;
+            if let Some(node) = self.core.sel.cursor.and_then(|i| self.space_node_of_item(i)) {
                 self.views.space.cursor = Some(node);
             }
         }
@@ -91,7 +91,7 @@ impl FileList {
     /// Whether `node` is selected (its list item, or picked).
     pub(super) fn space_selected(&self, node: u32) -> bool {
         match self.space_item(node) {
-            Some(item) => self.sel.is_selected(item),
+            Some(item) => self.core.sel.is_selected(item),
             None => !self.has_selection() && self.views.space.picked.contains(&node),
         }
     }
@@ -103,17 +103,17 @@ impl FileList {
         if let Some(item) = self.space_item(node) {
             self.views.space.picked.clear();
             if toggle {
-                self.sel.toggle(item);
+                self.core.sel.toggle(item);
             } else if add {
-                self.sel.set(item, true);
-                self.sel.cursor = Some(item);
+                self.core.sel.set(item, true);
+                self.core.sel.cursor = Some(item);
             } else {
-                self.sel.select_only(item);
+                self.core.sel.select_only(item);
             }
-            self.views.space.seen_cursor = self.sel.cursor;
+            self.views.space.seen_cursor = self.core.sel.cursor;
             return;
         }
-        self.sel.clear();
+        self.core.sel.clear();
         let picked = &mut self.views.space.picked;
         match (toggle, add, picked.iter().position(|&n| n == node)) {
             (true, _, Some(pos)) => {
@@ -130,7 +130,7 @@ impl FileList {
 
     /// Lets the list's selection and the picked nodes go.
     pub(super) fn space_clear_selection(&mut self) {
-        self.sel.clear();
+        self.core.sel.clear();
         self.views.space.picked.clear();
     }
 
@@ -254,7 +254,7 @@ impl FileList {
             Some(h) => h.parent,
             None => self.views.space.focus,
         };
-        let path = self.space_path(node).unwrap_or_else(|| self.folder.clone());
+        let path = self.space_path(node).unwrap_or_else(|| self.core.folder.clone());
         if dragged.contains(&path) {
             return None;
         }

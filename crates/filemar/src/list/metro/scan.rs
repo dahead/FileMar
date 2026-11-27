@@ -59,8 +59,8 @@ impl FileList {
                 return;
             }
             let name = anchor.file_name().unwrap_or(anchor.as_os_str());
-            let dirs = self.view.iter().map(|&i| i as usize).filter(|&i| self.listing.item(i).is_dir());
-            let names: Vec<&OsStr> = dirs.map(|i| self.listing.os_name(i)).collect();
+            let dirs = self.core.view.iter().map(|&i| i as usize).filter(|&i| self.core.listing.item(i).is_dir());
+            let names: Vec<&OsStr> = dirs.map(|i| self.core.listing.os_name(i)).collect();
             let generation = self.built_stamp();
             self.views.metro.scan.set_source(Some(Source::List { generation }));
             let tree = Arc::new(Tree::flat(name, names));
@@ -82,7 +82,7 @@ impl FileList {
             (Some(parent), Some(name)) => (parent.to_path_buf(), name.to_owned()),
             _ => (anchor.clone(), Default::default()),
         };
-        let (send, reader) = (self.sender(), self.platform.dir_reader());
+        let (send, reader) = (self.sender(), self.core.platform.dir_reader());
         let _ = std::thread::Builder::new().name("metro-scan".into()).spawn(move || {
             if let Ok(tree) = scan(&root, &[top], reader.as_ref(), limits, &control) {
                 let tags = node_tags(&tree, &anchor);

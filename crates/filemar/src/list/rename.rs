@@ -34,12 +34,16 @@ impl FileList {
         if !self.items_editable() {
             return;
         }
-        let item =
-            self.sel.cursor.filter(|&c| self.sel.is_selected(c)).or_else(|| self.sel.in_order(&self.view).next());
+        let item = self
+            .core
+            .sel
+            .cursor
+            .filter(|&c| self.core.sel.is_selected(c))
+            .or_else(|| self.core.sel.in_order(&self.core.view).next());
         let Some(item) = item else { return };
-        let name = self.listing.name(item as usize).to_owned();
+        let name = self.core.listing.name(item as usize).to_owned();
         self.rename = Some(Rename { item, original: name, input: None, problem: None, focused: false });
-        self.scroll.to_item = Some(item);
+        self.core.scroll.to_item = Some(item);
         cx.notify();
     }
 
@@ -54,7 +58,7 @@ impl FileList {
     /// A reload replaced `old` by the shown listing (other item numbers): the rename in progress and a pending press
     /// follow their items by name; a renamed item that is gone ends the rename.
     pub(super) fn follow_items(&mut self, old: &Listing) {
-        let listing = &self.listing;
+        let listing = &self.core.listing;
         let find = |name: &str| {
             (0..listing.len()).find(|&i| listing.name(i) == name && !listing.item(i).is_removed()).map(|i| i as u32)
         };
@@ -64,12 +68,12 @@ impl FileList {
                 None => self.rename = None,
             }
         }
-        self.pointer.items_replaced(|item| find(old.name(item as usize)));
+        self.core.pointer.items_replaced(|item| find(old.name(item as usize)));
     }
 
     /// Ends a rename whose item is no longer shown (filtered out, deleted).
     pub(super) fn drop_lost_rename(&mut self) {
-        if self.rename.as_ref().is_some_and(|r| row_of(&self.view, r.item).is_none()) {
+        if self.rename.as_ref().is_some_and(|r| row_of(&self.core.view, r.item).is_none()) {
             self.rename = None;
         }
     }
@@ -80,7 +84,7 @@ impl FileList {
         if r.input.is_some() {
             return;
         }
-        let (name, is_dir) = (r.original.clone(), self.listing.item(r.item as usize).is_dir());
+        let (name, is_dir) = (r.original.clone(), self.core.listing.item(r.item as usize).is_dir());
         let input = cx.new(|cx| {
             let mut input = TextInput::new(window, cx);
             input.set_name(name, is_dir, cx);
@@ -116,7 +120,7 @@ impl FileList {
     }
 
     fn check_rename(&mut self, cx: &mut Context<Self>) {
-        let rules = self.platform.name_rules();
+        let rules = self.core.platform.name_rules();
         let Some(r) = &mut self.rename else { return };
         let Some((input, _)) = &r.input else { return };
         let text = input.read(cx).text();
@@ -135,19 +139,19 @@ impl FileList {
         if commit && let Some(text) = text {
             self.commit_rename(r.item, r.original, &text);
         }
-        window.focus(&self.focus, cx);
+        window.focus(&self.core.focus, cx);
         cx.notify();
     }
 
     fn commit_rename(&mut self, item: u32, original: String, text: &str) {
-        let rules = self.platform.name_rules();
+        let rules = self.core.platform.name_rules();
         let new = rules.clean(text).to_owned();
         if new == original || rules.problem(&new).is_some() {
             return;
         }
         let folder = self.item_folder(item as usize);
         let from = self.item_path(item as usize);
-        let case_only = self.platform.path_case().eq(&new, &original);
+        let case_only = self.core.platform.path_case().eq(&new, &original);
         let send = self.sender();
         let _ = std::thread::Builder::new().name("rename".into()).spawn(move || {
             let result = crate::ops::rename::rename_item(&folder, &from, &original, &new, case_only);
@@ -162,8 +166,8 @@ impl FileList {
     /// shown (the rename ends then).
     pub(super) fn rename_rect(&self) -> Option<Rect> {
         let r = self.rename.as_ref()?;
-        let row = row_of(&self.view, r.item)?;
-        match self.mode {
+        let row = row_of(&self.core.view, r.item)?;
+        match self.core.mode {
             ViewMode::Landscape | ViewMode::Fsn => return self.scape_rename_rect(r.item, m::LIST_ROW_HEIGHT - 4.0),
             ViewMode::Timeline => return self.timeline_rename_rect(r.item, m::LIST_ROW_HEIGHT - 4.0),
             ViewMode::Fps => return Some(self.fps_rename_rect(m::LIST_ROW_HEIGHT)),
@@ -174,12 +178,12 @@ impl FileList {
             ViewMode::Library => return self.library_rename_rect(r.item),
             _ => {}
         }
-        let item = self.layout.item_rect(row).translate(self.origin);
+        let item = self.core.layout.item_rect(row).translate(self.core.origin);
         let icon = self.icon_size();
         let text_left = m::CELL_PAD + icon + m::ICON_GAP - 4.0;
         let h = m::LIST_ROW_HEIGHT - 4.0;
         let cy = item.center().y;
-        Some(match self.mode {
+        Some(match self.core.mode {
             ViewMode::Details => {
                 let (x, w) = self
                     .views

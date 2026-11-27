@@ -127,8 +127,8 @@ pub(super) fn spawn(
     control: Control,
     tx: Sender<Msg>,
 ) {
-    let reader = list.platform.dir_reader();
-    let wake = list.wake.clone();
+    let reader = list.core.platform.dir_reader();
+    let wake = list.core.wake.clone();
     let _ = std::thread::Builder::new().name("search".into()).spawn(move || {
         let collector = Arc::new(Mutex::new(Collector {
             root: root.clone(),

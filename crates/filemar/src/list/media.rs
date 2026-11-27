@@ -28,7 +28,7 @@ pub(super) struct MediaView {
 
 impl FileList {
     fn media_key(&self) -> MediaKey {
-        (self.load_generation, self.index_epoch)
+        (self.core.load_generation, self.core.index_epoch)
     }
 
     /// What the header of `item` said, once it is read.
@@ -51,9 +51,9 @@ impl FileList {
             self.media.requested.clear();
         }
         let mut batch = Vec::new();
-        for &item in &self.view[rows] {
-            let it = self.listing.item(item as usize);
-            let ext = self.listing.ext(item as usize);
+        for &item in &self.core.view[rows] {
+            let it = self.core.listing.item(item as usize);
+            let ext = self.core.listing.ext(item as usize);
             if it.is_dir() || it.is_cloud_only() || !media::has_media_info(ext) || !self.media.requested.insert(item) {
                 continue;
             }

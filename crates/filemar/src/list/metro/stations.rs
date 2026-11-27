@@ -37,7 +37,7 @@ impl FileList {
         let max = if horizontal { tm::LABEL_MAX_HORIZONTAL } else { tm::LABEL_MAX };
         let tree = mt.tree.as_deref();
         let travelling = mt.travelling();
-        let focus = mt.cursor_station().filter(|_| self.keyboard_focus && !mt.board.focus);
+        let focus = mt.cursor_station().filter(|_| self.core.keyboard_focus && !mt.board.focus);
         for (g, _, share) in mt.ghosts() {
             let p = mt.at(g.d, g.b);
             let r = tm::STOP_RADIUS * z * share;

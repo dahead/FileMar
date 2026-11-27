@@ -75,7 +75,7 @@ impl FileList {
         if (at, house) != (self.views.plat.at, self.views.plat.house) {
             (self.views.plat.at, self.views.plat.house) = (at, house);
             if let Some(item) = self.plat_focus_item() {
-                self.sel.cursor = Some(item);
+                self.core.sel.cursor = Some(item);
             }
         }
         let keys = keys_bit(Action::Left) | keys_bit(Action::Right) | keys_bit(Action::Jump);
@@ -90,7 +90,7 @@ impl FileList {
         match then {
             Then::Enter(path) => self.navigate(path, cx),
             Then::Parent => {
-                self.views.plat.came_from = Some(self.folder.clone());
+                self.views.plat.came_from = Some(self.core.folder.clone());
                 self.go_up(cx);
             }
         }
@@ -179,7 +179,8 @@ impl FileList {
             }
             Pic::Door | Pic::Portal => self.plat_go(Then::Enter(path), cx),
             Pic::File(_) | Pic::Critter(_) => {
-                let archive = crate::archive::is_archive_name(self.listing.name(item as usize)) && !self.is_remote();
+                let archive =
+                    crate::archive::is_archive_name(self.core.listing.name(item as usize)) && !self.is_remote();
                 if archive {
                     return self.plat_go(Then::Enter(path), cx);
                 }
@@ -194,7 +195,7 @@ impl FileList {
 
     /// Up to the parent folder.
     pub(super) fn plat_parent(&mut self, cx: &mut Context<Self>) {
-        if filemar_core::virtual_folder::parent(&self.folder, true).is_none() {
+        if filemar_core::virtual_folder::parent(&self.core.folder, true).is_none() {
             self.plat_toast(t("plat.top_level").to_owned(), cx);
             return cx.notify();
         }
@@ -216,12 +217,12 @@ impl FileList {
     /// The context menu at `at`: of item `item` (selected first), or of the folder.
     pub(super) fn plat_context_menu(&mut self, item: Option<u32>, at: V2, cx: &mut Context<Self>) {
         match item {
-            Some(item) if self.sel.is_selected(item) => self.sel.cursor = Some(item),
+            Some(item) if self.core.sel.is_selected(item) => self.core.sel.cursor = Some(item),
             Some(item) => {
-                self.sel.clear();
+                self.core.sel.clear();
                 self.plat_toggle(item);
             }
-            None => self.sel.clear(),
+            None => self.core.sel.clear(),
         }
         cx.emit(ListEvent::ContextMenu(at.to_point()));
         cx.notify();

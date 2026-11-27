@@ -16,7 +16,7 @@ use std::path::Path;
 impl FileList {
     /// The list shows a saved search's view.
     pub fn in_saved_search(&self) -> bool {
-        virtual_folder::search_name(&self.folder).is_some()
+        virtual_folder::search_name(&self.core.folder).is_some()
     }
 
     /// The saved search whose results the list shows, as it was when they were searched.
@@ -36,7 +36,7 @@ impl FileList {
 
     /// Searches the saved search the list's path names (again); a saved search that is gone leaves a note.
     pub(super) fn open_saved_search(&mut self, cx: &mut Context<Self>) {
-        let Some(name) = virtual_folder::search_name(&self.folder) else { return };
+        let Some(name) = virtual_folder::search_name(&self.core.folder) else { return };
         let found = saved_search::by_name(&Shared::get(cx).settings.saved_searches, name).cloned();
         self.only_filter_find();
         match found {
@@ -47,8 +47,8 @@ impl FileList {
                 self.take_listing();
                 self.reset_names();
                 self.order.clear();
-                self.view.clear();
-                self.sel.reset(0);
+                self.core.view.clear();
+                self.core.sel.reset(0);
                 let note =
                     if other.is_some() { tr_mark!("list.search_not_on_server") } else { tr_mark!("saved_search.gone") };
                 self.error = Some(t(note).to_owned());
@@ -85,8 +85,8 @@ impl FileList {
         let (renamed, changed) = (now.name != shown.name, !now.same_criteria(shown));
         let now = now.clone();
         if renamed {
-            self.folder = virtual_folder::search_path(&now.name);
-            cx.emit(ListEvent::Shown(self.folder.clone()));
+            self.core.folder = virtual_folder::search_path(&now.name);
+            cx.emit(ListEvent::Shown(self.core.folder.clone()));
         }
         if changed {
             self.run_saved(now);

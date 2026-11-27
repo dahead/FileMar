@@ -24,7 +24,7 @@ impl FileList {
         cx: &mut Context<Self>,
     ) {
         let whole = Rect::from_bounds(bounds);
-        (self.body, self.origin) = (whole, whole.min);
+        (self.core.body, self.core.origin) = (whole, whole.min);
         let area = whole.shrink2(v2(ts::MARGIN, ts::MARGIN));
         self.views.space.area = area;
         let now = crate::anim::now();
@@ -32,12 +32,12 @@ impl FileList {
         self.space_sync(cx, now, duration);
         self.space_sync_items();
         self.space_follow_cursor();
-        let colors = SpaceColors::new(self.palette);
+        let colors = SpaceColors::new(self.core.palette);
         let pointer = V2::from_point(window.mouse_position());
-        self.pointer.pos = pointer;
+        self.core.pointer.pos = pointer;
         let over = hitbox.is_hovered(window);
         let old_tip = self.space_tip().map(|t| t.1);
-        let moving = match self.mode {
+        let moving = match self.core.mode {
             ViewMode::Treemap => self.treemap_layout(now, duration),
             ViewMode::Sunburst => self.sunburst_layout(now, duration),
             _ => self.icicle_layout(now, duration),
@@ -53,7 +53,7 @@ impl FileList {
             let text = self.space_status().unwrap_or_default();
             pt.text(area.center(), Align::Center, &text, Size::Body, colors.text_dim);
         } else {
-            pt.clipped(area, |pt| match self.mode {
+            pt.clipped(area, |pt| match self.core.mode {
                 ViewMode::Treemap => self.paint_treemap_cells(pt, &colors),
                 ViewMode::Sunburst => self.paint_sunburst(pt, &colors),
                 _ => self.paint_icicle_bars(pt, &colors),

@@ -149,7 +149,7 @@ impl FileList {
             ring.push(first);
             if selected || (h.node != NONE && self.views.space.drop == Some(h.node)) {
                 pt.polyline(&ring, ts::OUTLINE, colors.selected);
-            } else if self.keyboard_focus && self.views.space.cursor == Some(h.node) {
+            } else if self.core.keyboard_focus && self.views.space.cursor == Some(h.node) {
                 pt.polyline(&ring, 1.0, colors.focus_ring);
             }
             if h.node == NONE {

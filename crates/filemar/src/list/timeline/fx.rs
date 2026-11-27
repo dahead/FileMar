@@ -101,6 +101,7 @@ impl FileList {
         let tl = &*self.views.timeline;
         let f = tl.frame;
         let tower = self
+            .core
             .sel
             .cursor
             .and_then(|c| self.timeline_pos_of(c))

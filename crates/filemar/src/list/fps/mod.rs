@@ -126,7 +126,7 @@ pub(super) struct Fps {
 
 impl FileList {
     pub fn is_fps(&self) -> bool {
-        self.mode == ViewMode::Fps
+        self.core.mode == ViewMode::Fps
     }
 
     /// The view was switched to the first-person view from `from`.
@@ -146,15 +146,15 @@ impl FileList {
     /// Keeps the room fitting the list (each paint): another folder spawns the player anew, a change of the same
     /// folder rebuilds the room around them.
     fn fps_sync(&mut self) {
-        let key = (self.load_generation, self.view_version, self.content_version);
+        let key = (self.core.load_generation, self.core.view_version, self.core.content_version);
         if self.views.fps.built.is_some_and(|b| (b.0, b.1, b.2) == key && b.3 == self.views.fps.wing) {
             return;
         }
-        let new_folder = self.views.fps.folder != self.folder;
+        let new_folder = self.views.fps.folder != self.core.folder;
         let same_wing = self.views.fps.built.is_some_and(|b| b.3 == self.views.fps.wing) && !new_folder;
-        self.views.fps.plan = plan::plan(self.view.len());
+        self.views.fps.plan = plan::plan(self.core.view.len());
         if new_folder {
-            self.views.fps.folder = self.folder.clone();
+            self.views.fps.folder = self.core.folder.clone();
             self.fps_visit();
             self.views.fps.wing = 0;
             self.views.fps.live = Default::default();
@@ -194,8 +194,8 @@ impl FileList {
         }
         let from = self.views.fps.came_from.take()?;
         let name = from.file_name()?;
-        let pos = self.view.iter().position(|&i| self.listing.os_name(i as usize) == name)?;
-        let item = self.view[pos];
+        let pos = self.core.view.iter().position(|&i| self.core.listing.os_name(i as usize) == name)?;
+        let item = self.core.view[pos];
         let wing = self.views.fps.plan.leaf_of(pos);
         let w = &self.views.fps.plan.wings[wing as usize];
         let doors = self.fps_door_openings(w);
@@ -208,7 +208,7 @@ impl FileList {
         if !w.children.is_empty() {
             return w.children.iter().map(|&c| Opening::Wing(c)).collect();
         }
-        let dirs = self.view[w.range.clone()].iter().filter(|&&i| self.listing.item(i as usize).is_dir());
+        let dirs = self.core.view[w.range.clone()].iter().filter(|&&i| self.core.listing.item(i as usize).is_dir());
         dirs.map(|&i| Opening::Folder(i)).collect()
     }
 
@@ -217,8 +217,8 @@ impl FileList {
         let out = if self.views.fps.wing == 0 { Opening::Exit } else { Opening::Back };
         let doors = self.fps_door_openings(&w);
         let files: Vec<(u32, u8)> = if w.children.is_empty() {
-            let range = self.view[w.range.clone()].iter().copied();
-            let files = range.filter(|&i| !self.listing.item(i as usize).is_dir());
+            let range = self.core.view[w.range.clone()].iter().copied();
+            let files = range.filter(|&i| !self.core.listing.item(i as usize).is_dir());
             files.map(|i| (i, art::class_index(self.fps_class(i)) as u8)).collect()
         } else {
             Vec::new()
@@ -231,7 +231,7 @@ impl FileList {
             counts[zone as usize] += 1;
         }
         let top = FileClass::ALL.into_iter().max_by_key(|&c| counts[art::class_index(c)]);
-        let this_pc = filemar_core::virtual_folder::is_this_pc(&self.folder);
+        let this_pc = filemar_core::virtual_folder::is_this_pc(&self.core.folder);
         self.views.fps.theme = if this_pc { art::TECH } else { art::theme_of(top.filter(|_| !files.is_empty())) };
     }
 
@@ -239,7 +239,7 @@ impl FileList {
     fn fps_seed(&self) -> u64 {
         use std::hash::{Hash, Hasher};
         let mut h = std::collections::hash_map::DefaultHasher::new();
-        self.folder.hash(&mut h);
+        self.core.folder.hash(&mut h);
         self.views.fps.wing.hash(&mut h);
         h.finish()
     }
@@ -247,7 +247,7 @@ impl FileList {
     /// How far the light reaches in a wing: further when something in it changed lately, less when all of it is
     /// old, so busy folders are bright and forgotten ones dim.
     fn fps_light(&self, w: &plan::Wing) -> f32 {
-        let newest = self.view[w.range.clone()].iter().map(|&i| self.listing.item(i as usize).modified).max();
+        let newest = self.core.view[w.range.clone()].iter().map(|&i| self.core.listing.item(i as usize).modified).max();
         let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
         let ages = crate::theme::fps::LIGHT_AGE;
         let factor = match newest.map(|m| now - m) {
@@ -261,8 +261,8 @@ impl FileList {
 
     fn fps_visit(&mut self) {
         let v = &mut self.views.fps.visited;
-        if !v.contains(&self.folder) {
-            v.push(self.folder.clone());
+        if !v.contains(&self.core.folder) {
+            v.push(self.core.folder.clone());
             if v.len() > crate::theme::fps::VISITED_MAX {
                 v.remove(0);
             }
@@ -270,7 +270,7 @@ impl FileList {
     }
 
     fn fps_class(&self, item: u32) -> FileClass {
-        FileClass::of(self.listing.ext(item as usize))
+        FileClass::of(self.core.listing.ext(item as usize))
     }
 
     /// The kind of door `d` of the room.
@@ -279,9 +279,9 @@ impl FileList {
             Opening::Exit => DoorKind::Exit,
             Opening::Back => DoorKind::Back,
             Opening::Wing(_) => DoorKind::Wing,
-            Opening::Folder(_) if filemar_core::virtual_folder::is_this_pc(&self.folder) => DoorKind::Elevator,
+            Opening::Folder(_) if filemar_core::virtual_folder::is_this_pc(&self.core.folder) => DoorKind::Elevator,
             Opening::Folder(i) => {
-                let it = self.listing.item(i as usize);
+                let it = self.core.listing.item(i as usize);
                 if it.is_link() {
                     DoorKind::Portal
                 } else if it.is_hidden() {
@@ -311,9 +311,9 @@ impl FileList {
         if r.is_empty() {
             return String::new();
         }
-        let name = |pos: usize| self.display_name(self.view[pos] as usize);
+        let name = |pos: usize| self.display_name(self.core.view[pos] as usize);
         let before = (r.start > 0).then(|| name(r.start - 1));
-        let after = (r.end < self.view.len()).then(|| name(r.end));
+        let after = (r.end < self.core.view.len()).then(|| name(r.end));
         let first = plan::guide_word(name(r.start), before, crate::theme::fps::GUIDE_MAX);
         let last = plan::guide_word(name(r.end - 1), after, crate::theme::fps::GUIDE_MAX);
         filemar_core::tf!("fps.wing_range", first, last)
@@ -332,13 +332,14 @@ impl FileList {
 
     /// Puts the player in front of the item at view position `pos` (switching to its wing).
     fn fps_teleport_to(&mut self, item: u32) {
-        let Some(pos) = self.view.iter().position(|&i| i == item) else { return };
+        let Some(pos) = self.core.view.iter().position(|&i| i == item) else { return };
         self.fps_sync();
         let wing = self.views.fps.plan.leaf_of(pos);
         if wing != self.views.fps.wing {
             self.views.fps.wing = wing;
             self.fps_build_room(None);
-            self.views.fps.built = Some((self.load_generation, self.view_version, self.content_version, wing));
+            self.views.fps.built =
+                Some((self.core.load_generation, self.core.view_version, self.core.content_version, wing));
         }
         self.views.fps.glide = None;
         let r = &self.views.fps.room;
@@ -349,7 +350,7 @@ impl FileList {
             let (x, y) = d.front(1.3);
             self.views.fps.player = Player::at(r, x, y, d.facing());
         }
-        self.sel.cursor = Some(item);
+        self.core.sel.cursor = Some(item);
     }
 
     /// Where the rename field shows: under the aimed item's panel.

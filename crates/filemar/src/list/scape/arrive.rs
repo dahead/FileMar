@@ -50,9 +50,10 @@ impl FileList {
         if let Some(scape) = self.views.scape.made_mut() {
             scape.arrival = None;
         }
-        let current = self.views.scape.built == Some(self.scape_key()) && self.views.scape.placed_for == self.folder;
+        let current =
+            self.views.scape.built == Some(self.scape_key()) && self.views.scape.placed_for == self.core.folder;
         // Search results come from many folders: their platforms are no subfolders of the shown one.
-        if !self.is_landscape() || !current || self.search.is_some() || self.folder.as_os_str().is_empty() {
+        if !self.is_landscape() || !current || self.search.is_some() || self.core.folder.as_os_str().is_empty() {
             return;
         }
         self.scape_note_trail(to);
@@ -60,15 +61,15 @@ impl FileList {
         let sibling = self
             .scape_block_of_path(to)
             .filter(|&b| matches!(self.views.scape.scene.blocks[b as usize].owner, Owner::Behind(_)));
-        let arrival = if let Some(b) = sibling.filter(|_| to.parent() == self.folder.parent()) {
+        let arrival = if let Some(b) = sibling.filter(|_| to.parent() == self.core.folder.parent()) {
             let front = self.views.scape.scene.blocks[b as usize].front();
             Some(Arrival::Into(shifted(camera, -front)))
-        } else if let Ok(rel) = to.strip_prefix(&self.folder) {
+        } else if let Ok(rel) = to.strip_prefix(&self.core.folder) {
             self.scape_platform_of(&names(rel)).map(|(b, _)| {
                 let front = self.views.scape.scene.blocks[b as usize].front();
                 Arrival::Into(shifted(camera, -front))
             })
-        } else if let Ok(rel) = self.folder.strip_prefix(to) {
+        } else if let Ok(rel) = self.core.folder.strip_prefix(to) {
             let down = names(rel);
             let root = self.views.scape.scene.blocks.first().filter(|_| !down.is_empty());
             root.map(|root| Arrival::Out { camera: shifted(camera, -root.front()), down })
@@ -82,7 +83,7 @@ impl FileList {
     /// (going up, the folder may still be read: the flight waits for it).
     pub(super) fn scape_arrive(&mut self, cx: &gpui::App) {
         // One left for another folder (the tab showed it in another view) is of no use.
-        let Some(pending) = self.views.scape.arrival.take().filter(|p| p.to == self.folder) else { return };
+        let Some(pending) = self.views.scape.arrival.take().filter(|p| p.to == self.core.folder) else { return };
         let scene = &self.views.scape.scene;
         let start = match &pending.arrival {
             Arrival::Into(camera) => match scene.blocks.first() {
@@ -114,7 +115,10 @@ impl FileList {
         let (first, rest) = down.split_first()?;
         let scene = &self.views.scape.scene;
         let row_named = |row: u32| {
-            self.view.get(row as usize).is_some_and(|&i| self.listing.os_name(i as usize) == first.as_os_str())
+            self.core
+                .view
+                .get(row as usize)
+                .is_some_and(|&i| self.core.listing.os_name(i as usize) == first.as_os_str())
         };
         let mut found =
             scene.blocks.iter().position(|b| b.is_platform() && matches!(b.owner, Owner::Row(r) if row_named(r)))?

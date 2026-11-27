@@ -14,15 +14,15 @@ impl FileList {
         if self.search.is_none() {
             return false;
         }
-        let found = (0..self.listing.len()).find(|&i| {
-            !self.listing.item(i).is_removed() && self.listing.name(i) == old && self.item_folder(i) == folder
+        let found = (0..self.core.listing.len()).find(|&i| {
+            !self.core.listing.item(i).is_removed() && self.core.listing.name(i) == old && self.item_folder(i) == folder
         });
         let Some(i) = found else { return true };
-        let meta = self.listing.meta(i);
+        let meta = self.core.listing.meta(i);
         let listing = self.listing_mut();
         listing.mark_removed(i);
         listing.push_str(new, meta);
-        let new_i = (self.listing.len() - 1) as u32;
+        let new_i = (self.core.listing.len() - 1) as u32;
         if let Some(r) = &mut self.search {
             let dir = r.item_dir[i];
             r.item_dir.push(dir);
@@ -33,11 +33,11 @@ impl FileList {
         }
         self.order.retain(|&x| x as usize != i);
         self.order.push(new_i);
-        self.sel.resize(self.listing.len());
-        self.sel.clear();
-        self.sel.set(new_i, true);
-        self.sel.cursor = Some(new_i);
-        self.sel.anchor = Some(new_i);
+        self.core.sel.resize(self.core.listing.len());
+        self.core.sel.clear();
+        self.core.sel.set(new_i, true);
+        self.core.sel.cursor = Some(new_i);
+        self.core.sel.anchor = Some(new_i);
         self.resort();
         true
     }
@@ -50,12 +50,12 @@ impl FileList {
         if r.is_running() || changed.is_empty() {
             return;
         }
-        let case = self.platform.path_case();
+        let case = self.core.platform.path_case();
         let touched: Vec<bool> = r
             .dirs
             .iter()
             .map(|d| {
-                // The searched folder is `root`, not `self.folder` (a saved search's tab shows `::Search:<name>`).
+                // The searched folder is `root`, not the shown folder (a saved search's tab shows `::Search:<name>`).
                 let folder = if d.is_empty() { r.root.clone() } else { r.root.join(d) };
                 changed.iter().any(|c| case.is_under(&folder, c))
             })
@@ -69,7 +69,7 @@ impl FileList {
         if hits.is_empty() {
             return;
         }
-        let (send, generation) = (self.sender(), self.load_generation);
+        let (send, generation) = (self.sender(), self.core.load_generation);
         let _ = std::thread::Builder::new().name("search-recheck".into()).spawn(move || {
             let gone: Vec<u32> =
                 hits.into_iter().filter(|(_, p)| p.symlink_metadata().is_err()).map(|(i, _)| i).collect();
@@ -81,17 +81,17 @@ impl FileList {
 
     /// Hits found gone by [`Self::recheck_results`] (ignored when the list shows something else by now).
     pub(super) fn remove_results(&mut self, generation: u64, gone: &[u32]) {
-        if generation != self.load_generation || self.search.is_none() {
+        if generation != self.core.load_generation || self.search.is_none() {
             return;
         }
         for &i in gone {
             self.listing_mut().mark_removed(i as usize);
-            self.sel.set(i, false);
+            self.core.sel.set(i, false);
         }
         // The removed mark answers "gone?" in constant time (a search of `gone` per hit was quadratic).
-        let listing = &self.listing;
-        if self.sel.cursor.is_some_and(|c| listing.item(c as usize).is_removed()) {
-            self.sel.cursor = None;
+        let listing = &self.core.listing;
+        if self.core.sel.cursor.is_some_and(|c| listing.item(c as usize).is_removed()) {
+            self.core.sel.cursor = None;
         }
         self.order.retain(|&i| !listing.item(i as usize).is_removed());
         self.rebuild_view();
@@ -100,13 +100,13 @@ impl FileList {
     /// The cut items among the hits: the cut folder relative to the searched one (`root`) is one of the hit folders.
     pub(super) fn cut_in_results(&mut self, cut: &super::CutMark) {
         let Some(r) = &self.search else { return };
-        let case = self.platform.path_case();
+        let case = self.core.platform.path_case();
         let (cut_key, folder_key) = (case.path_key(&cut.folder), case.path_key(&r.root));
         let Ok(rel) = Path::new(&cut_key).strip_prefix(&folder_key) else { return };
         let rel = rel.to_string_lossy();
         let Some(dir) = r.dirs.iter().position(|d| case.path_key(Path::new(d)) == rel) else { return };
-        for i in 0..self.listing.len() {
-            if r.item_dir[i] as usize == dir && cut.names.contains(self.listing.name(i)) {
+        for i in 0..self.core.listing.len() {
+            if r.item_dir[i] as usize == dir && cut.names.contains(self.core.listing.name(i)) {
                 self.cut.items.insert(i as u32);
             }
         }

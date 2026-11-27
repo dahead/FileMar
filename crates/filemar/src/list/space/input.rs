@@ -30,13 +30,13 @@ pub(super) struct Press {
 
 impl FileList {
     fn space_mouse_down(&mut self, e: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        window.focus(&self.focus, cx);
+        window.focus(&self.core.focus, cx);
         if self.rename.is_some() {
             self.finish_rename(true, window, cx);
         }
         let p = V2::from_point(e.position);
-        self.pointer.pos = p;
-        self.keyboard_focus = false;
+        self.core.pointer.pos = p;
+        self.core.keyboard_focus = false;
         self.type_ahead.reset();
         self.space_sync_items();
         let mods = e.modifiers;
@@ -54,7 +54,7 @@ impl FileList {
             (MouseButton::Left, _) if e.click_count == 2 => {}
             (MouseButton::Left, Some(n)) => {
                 self.space_select(n, command, mods.shift);
-                self.pointer.drag_armed = self.space_selected(n);
+                self.core.pointer.drag_armed = self.space_selected(n);
                 self.views.space.press = Some(Press { clears: false });
             }
             (MouseButton::Left, None) => self.views.space.press = Some(Press { clears: !command }),
@@ -101,7 +101,7 @@ impl FileList {
 
     fn space_mouse_move(&mut self, e: &MouseMoveEvent, over: bool, cx: &mut Context<Self>) {
         let p = V2::from_point(e.position);
-        self.pointer.pos = p;
+        self.core.pointer.pos = p;
         if self.views.space.press.is_some() && e.pressed_button != Some(MouseButton::Left) {
             self.views.space.press = None;
         }
@@ -114,7 +114,7 @@ impl FileList {
     }
 
     fn space_mouse_up(&mut self, cx: &mut Context<Self>) {
-        self.pointer.drag_armed = false;
+        self.core.pointer.drag_armed = false;
         if self.views.space.press.take().is_some_and(|p| p.clears) {
             self.space_clear_selection();
             cx.notify();
@@ -123,7 +123,7 @@ impl FileList {
 
     fn space_wheel(&mut self, e: &ScrollWheelEvent, cx: &mut Context<Self>) {
         let p = V2::from_point(e.position);
-        if self.mode == ViewMode::Sunburst {
+        if self.core.mode == ViewMode::Sunburst {
             // The user's lines per wheel notch, as rows of the side list.
             let rows = crate::shared::Shared::get(cx).settings.scroll_lines as f32;
             let dy = match e.delta {
@@ -135,7 +135,7 @@ impl FileList {
             }
             return;
         }
-        if self.mode != ViewMode::Icicle {
+        if self.core.mode != ViewMode::Icicle {
             return;
         }
         if e.modifiers.control || e.modifiers.platform {
@@ -195,11 +195,11 @@ impl FileList {
         };
         if let Some(n) = next {
             self.space_select(n, false, mods.shift);
-            if self.mode == ViewMode::Sunburst {
+            if self.core.mode == ViewMode::Sunburst {
                 self.sun_list_follow(n, tree.nodes[n as usize].parent);
             }
             self.space_reveal(n);
-            self.keyboard_focus = true;
+            self.core.keyboard_focus = true;
             cx.notify();
         }
         true

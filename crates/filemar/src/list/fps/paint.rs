@@ -25,11 +25,11 @@ impl FileList {
         cx: &mut Context<Self>,
     ) {
         let area = Rect::from_bounds(bounds);
-        (self.body, self.origin, self.views.fps.area) = (area, area.min, area);
+        (self.core.body, self.core.origin, self.views.fps.area) = (area, area.min, area);
         self.fps_sync();
         self.fps_scan();
         let now = crate::anim::now();
-        let focused = self.focus.is_focused(window);
+        let focused = self.core.focus.is_focused(window);
         if !focused {
             self.views.fps.held = 0;
         }
@@ -60,7 +60,7 @@ impl FileList {
             }
             _ => 0.0,
         };
-        let accent = rgb(self.palette.accent);
+        let accent = rgb(self.core.palette.accent);
         let fps = &mut *self.views.fps;
         let mut sprites = std::mem::take(&mut fps.sprites);
         let scene = render::Scene {
@@ -182,7 +182,7 @@ impl FileList {
             doors.push(DoorLook {
                 kind: self.fps_door_kind(d),
                 height,
-                tagged: item.is_some_and(|i| self.sel.is_selected(i)),
+                tagged: item.is_some_and(|i| self.core.sel.is_selected(i)),
                 aimed: aimed == Some(Target::Door(d as u16)),
             });
         }
@@ -193,9 +193,9 @@ impl FileList {
             std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
         let mut animating = false;
         for s in &self.views.fps.room.spots {
-            let it = self.listing.item(s.item as usize);
+            let it = self.core.listing.item(s.item as usize);
             let mut look = 0;
-            if self.sel.is_selected(s.item) {
+            if self.core.sel.is_selected(s.item) {
                 look |= render::TAGGED;
             }
             if aimed == Some(Target::File(s.item)) {

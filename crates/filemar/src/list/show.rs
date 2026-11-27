@@ -33,12 +33,12 @@ pub struct StatusText {
 impl Render for FileList {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = theme::palette(Shared::get(cx).settings.theme, window);
-        self.palette = p;
+        self.core.palette = p;
         self.ensure_rename_input(window, cx);
         let root = div()
             .id("file_list")
             .key_context("FileList")
-            .track_focus(&self.focus)
+            .track_focus(&self.core.focus)
             .on_key_down(cx.listener(Self::key_down))
             .on_key_up(cx.listener(Self::key_up))
             .on_modifiers_changed(cx.listener(Self::modifiers_changed))
@@ -50,11 +50,11 @@ impl Render for FileList {
             .text_size(px(m::FONT_BODY))
             .child(canvas::element(cx.entity()));
         let mut root = self.drag_and_drop(root, cx);
-        let view = view_of(self.mode);
+        let view = view_of(self.core.mode);
         let origin = view.origin(self);
         if let Some(tip) = view.tip(self) {
             root = root.child(overlay(tip.rect, origin).id(tip.id).tooltip(Tooltip::text(tip.text)));
-        } else if let Some((rect, item)) = self.pointer.tip.filter(|t| (t.1 as usize) < self.listing.len()) {
+        } else if let Some((rect, item)) = self.core.pointer.tip.filter(|t| (t.1 as usize) < self.core.listing.len()) {
             let name = view.item_tip(self, item);
             root = root.child(overlay(rect, origin).id(("name_tip", item as usize)).tooltip(Tooltip::text(name)));
         }
@@ -98,20 +98,20 @@ fn overlay(rect: Rect, origin: (f32, f32)) -> gpui::Div {
 impl FileList {
     /// Window position of the grid's top left corner (with the details' header) in the last paint.
     pub(super) fn grid_origin(&self) -> (f32, f32) {
-        let top = if self.mode == filemar_core::settings::ViewMode::Details { m::LIST_HEADER_HEIGHT } else { 0.0 };
-        (self.body.left(), self.body.top() - top)
+        let top = if self.core.mode == filemar_core::settings::ViewMode::Details { m::LIST_HEADER_HEIGHT } else { 0.0 };
+        (self.core.body.left(), self.core.body.top() - top)
     }
 
     /// Status bar text: item count, selection with total size, loading state, free space, compare state, the
     /// timeline's date and unit and the last message.
     pub fn status_text(&self) -> StatusText {
         let mut number = String::new();
-        super::format::thousands(self.view.len() as u64, &mut number);
-        let mut text = filemar_core::tn!("common.items", self.view.len(), number);
+        super::format::thousands(self.core.view.len() as u64, &mut number);
+        let mut text = filemar_core::tn!("common.items", self.core.view.len(), number);
         if self.is_loading() {
             text.push_str(t("list.loading_suffix"));
         }
-        let count = self.sel.count();
+        let count = self.core.sel.count();
         if count > 0 {
             number.clear();
             super::format::thousands(count as u64, &mut number);

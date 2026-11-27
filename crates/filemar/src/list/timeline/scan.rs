@@ -21,7 +21,7 @@ pub(in crate::list) struct ScanState {
 impl FileList {
     /// Starts the scan of the shown folder's subfolders when it is due.
     pub(super) fn timeline_scan(&mut self) {
-        let key = (self.load_generation, self.views.timeline.scan.refreshes);
+        let key = (self.core.load_generation, self.views.timeline.scan.refreshes);
         if self.views.timeline.scan.job.fits(key) {
             return;
         }
@@ -41,26 +41,27 @@ impl FileList {
             return;
         }
         let items: Vec<u32> = self
+            .core
             .view
             .iter()
             .copied()
-            .filter(|&i| self.listing.item(i as usize).is_dir())
+            .filter(|&i| self.core.listing.item(i as usize).is_dir())
             .take(tm::SCAN_FOLDERS)
             .collect();
         if items.is_empty() {
             return;
         }
-        let tops: Vec<OsString> = items.iter().map(|&i| self.listing.os_name(i as usize).to_owned()).collect();
+        let tops: Vec<OsString> = items.iter().map(|&i| self.core.listing.os_name(i as usize).to_owned()).collect();
         let (_, control) = self.views.timeline.scan.job.start();
         let limits = Limits {
             levels: 1,
             files_per_dir: 0,
             dirs_per_dir: 0,
             max_nodes: items.len() as u32 + 1,
-            show_hidden: self.show_hidden,
+            show_hidden: self.core.show_hidden,
             mounted_tops: true,
         };
-        let (send, reader, root) = (self.sender(), self.platform.dir_reader(), self.folder.clone());
+        let (send, reader, root) = (self.sender(), self.core.platform.dir_reader(), self.core.folder.clone());
         let _ = std::thread::Builder::new().name("timeline-scan".into()).spawn(move || {
             if let Ok(tree) = scan(&root, &tops, reader.as_ref(), limits, &control) {
                 send(Async::Timeline(key, Arc::new(tree), tops));
@@ -79,7 +80,7 @@ impl FileList {
     /// A scan arrived from the worker; one for an older load or refresh is dropped. `names` are the folders' names in
     /// the order of the tree's top nodes.
     pub(in crate::list) fn set_timeline_folders(&mut self, key: (u64, u64), tree: Arc<Tree>, names: Vec<OsString>) {
-        if !self.views.timeline.scan.job.fits(key) || key.0 != self.load_generation {
+        if !self.views.timeline.scan.job.fits(key) || key.0 != self.core.load_generation {
             return;
         }
         self.views.timeline.scan.job.finish();
@@ -91,7 +92,7 @@ impl FileList {
 
     /// The count of entries of folder `item`, once its scan read it.
     pub(super) fn timeline_folder_count(&self, item: u32) -> Option<u32> {
-        let node = *self.views.timeline.folder_nodes.get(self.listing.os_name(item as usize))?;
+        let node = *self.views.timeline.folder_nodes.get(self.core.listing.os_name(item as usize))?;
         let n = &self.views.timeline.folders.as_deref()?.nodes[node as usize];
         (n.kind == NodeKind::Folder { read: true }).then_some(n.entries)
     }

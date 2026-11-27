@@ -51,10 +51,10 @@ impl FileList {
     /// Shows `folder` (from the cache at once, else read in the background) and records the navigation for the
     /// tab's history ([`ListEvent::Navigated`]).
     pub fn navigate(&mut self, folder: PathBuf, cx: &mut Context<Self>) {
-        let from = self.folder.clone();
+        let from = self.core.folder.clone();
         self.show_folder(folder, cx);
         if !from.as_os_str().is_empty() {
-            cx.emit(ListEvent::Navigated { from, to: self.folder.clone() });
+            cx.emit(ListEvent::Navigated { from, to: self.core.folder.clone() });
         }
     }
 
@@ -64,23 +64,23 @@ impl FileList {
         self.scape_leaving(&folder);
         if self.search.take().is_some() {
             // Search results are not cached (the folder's own items already are).
-            self.folder = PathBuf::new();
+            self.core.folder = PathBuf::new();
         }
         self.restore_find_scope();
         self.reset_find();
         // Browsing elsewhere lets the books selected below the folder go.
-        if !self.platform.path_case().eq(&self.folder.to_string_lossy(), &folder.to_string_lossy()) {
+        if !self.core.platform.path_case().eq(&self.core.folder.to_string_lossy(), &folder.to_string_lossy()) {
             self.deep_clear();
         }
         let unloaded = self.forget_unloaded();
-        self.scroll.after_load = None;
+        self.core.scroll.after_load = None;
         // An unloaded list has no listing to keep: stashed empty, Back would show a blank list instead of reading.
         if !unloaded {
             self.stash();
         }
         // A selection that was not stashed (still loading, an error) names items of the folder being left: a view
         // entered with the next folder's look must not read it.
-        self.sel = Default::default();
+        self.core.sel = Default::default();
         // Not stashed (still loading, an error): the result and the paths go now.
         drop(self.take_compared());
         self.tagged = Vec::new();
@@ -88,46 +88,46 @@ impl FileList {
         // dropping it cancels it, so none of its batches reach the next folder's items.
         self.loader = None;
         self.reloading = false;
-        let case = self.platform.path_case();
+        let case = self.core.platform.path_case();
         self.reselect = None;
         self.cloud = None;
         self.stale = false;
         self.rename = None;
         // The name tooltip and a pending press name items of the folder shown so far: a cached folder's items
         // would be taken for them (an item number past its end panicked in the next render).
-        self.pointer.items_replaced(|_| None);
+        self.core.pointer.items_replaced(|_| None);
         let cached = self.cache.iter().rposition(|s| case.eq(&s.folder.to_string_lossy(), &folder.to_string_lossy()));
         if let Some(snapshot) = cached.and_then(|i| self.cache.remove(i)) {
-            self.folder = snapshot.folder;
+            self.core.folder = snapshot.folder;
             self.load_look(cx);
             self.set_listing(snapshot.listing);
             self.reset_names();
             self.order = snapshot.order;
-            self.sel = snapshot.sel;
+            self.core.sel = snapshot.sel;
             self.disk = snapshot.disk;
             self.compared = snapshot.compared;
             self.tagged = snapshot.tagged;
-            self.scroll.reset_to = Some(snapshot.scroll);
-            if snapshot.sort != self.sort || snapshot.folders != self.folders {
+            self.core.scroll.reset_to = Some(snapshot.scroll);
+            if snapshot.sort != self.core.sort || snapshot.folders != self.folders {
                 self.resort();
             } else {
                 self.rebuild_view();
             }
             self.update_colors(cx);
-            self.load_generation += 1;
+            self.core.load_generation += 1;
             self.refresh(cx);
         } else if filemar_core::virtual_folder::search_name(&folder).is_some() {
             // A saved search's view is searched again whenever it is shown.
-            self.folder = folder;
+            self.core.folder = folder;
             self.load_look(cx);
             self.disk = None;
-            self.scroll.reset_to = Some(V2::ZERO);
+            self.core.scroll.reset_to = Some(V2::ZERO);
             self.open_saved_search(cx);
         } else {
-            self.folder = folder;
+            self.core.folder = folder;
             self.load_look(cx);
             self.disk = None;
-            self.scroll.reset_to = Some(V2::ZERO);
+            self.core.scroll.reset_to = Some(V2::ZERO);
             if self.start_loading(false) {
                 // Read ahead at start: what has arrived goes into the first frame.
                 self.receive(cx);
@@ -135,7 +135,7 @@ impl FileList {
             self.fetch_disk_space();
         }
         self.watch_folder(cx);
-        cx.emit(ListEvent::Shown(self.folder.clone()));
+        cx.emit(ListEvent::Shown(self.core.folder.clone()));
         cx.notify();
     }
 
@@ -146,7 +146,7 @@ impl FileList {
 
     /// Moves the shown folder into the cache (only a complete listing is worth keeping).
     pub(super) fn stash(&mut self) {
-        if self.folder.as_os_str().is_empty() || self.loader.is_some() || self.error.is_some() {
+        if self.core.folder.as_os_str().is_empty() || self.loader.is_some() || self.error.is_some() {
             return;
         }
         if self.cache.len() == CACHED_FOLDERS {
@@ -155,19 +155,19 @@ impl FileList {
         let listing = self.take_listing();
         let compared = self.take_compared();
         self.cache.push_back(Snapshot {
-            folder: std::mem::take(&mut self.folder),
+            folder: std::mem::take(&mut self.core.folder),
             listing,
             order: std::mem::take(&mut self.order),
-            sort: self.sort,
+            sort: self.core.sort,
             folders: self.folders,
-            sel: std::mem::take(&mut self.sel),
-            scroll: self.scroll.offset,
+            sel: std::mem::take(&mut self.core.sel),
+            scroll: self.core.scroll.offset,
             disk: self.disk,
             compared,
             tagged: std::mem::take(&mut self.tagged),
             stashed: std::time::Instant::now(),
         });
-        self.view.clear();
+        self.core.view.clear();
         self.reset_names();
     }
 
@@ -194,7 +194,7 @@ impl FileList {
             return;
         }
         let names: Vec<String> =
-            self.sel.in_order(&self.view).map(|i| self.listing.name(i as usize).to_owned()).collect();
+            self.core.sel.in_order(&self.core.view).map(|i| self.core.listing.name(i as usize).to_owned()).collect();
         self.start_loading(true);
         self.metro_refreshed();
         self.space_refreshed();
@@ -220,7 +220,7 @@ impl FileList {
                 return;
             }
         };
-        let (reader, folder, send) = (self.platform.dir_reader(), self.folder.clone(), self.sender());
+        let (reader, folder, send) = (self.core.platform.dir_reader(), self.core.folder.clone(), self.sender());
         let _ = std::thread::Builder::new().name("watch-stat".into()).spawn(move || {
             let mut changes = Vec::with_capacity(names.len());
             reader.stat_names(&folder, &names, &mut |name, meta| changes.push(Change { name: name.to_owned(), meta }));
@@ -241,20 +241,20 @@ impl FileList {
             return;
         }
         // `listing_mut` would borrow all of `self`: the same, field by field.
-        self.content_version += 1;
-        let listing = std::sync::Arc::make_mut(&mut self.listing);
-        let applied = changes::apply(listing, &mut self.order, self.sort, self.folders, &mut self.names, changes);
-        self.sel.resize(self.listing.len());
-        for &i in applied.added.iter().filter(|&&i| self.listing.item(i as usize).is_dir()) {
-            crate::archive::note_folder(&self.folder, self.listing.os_name(i as usize));
+        self.core.content_version += 1;
+        let listing = std::sync::Arc::make_mut(&mut self.core.listing);
+        let applied = changes::apply(listing, &mut self.order, self.core.sort, self.folders, &mut self.names, changes);
+        self.core.sel.resize(self.core.listing.len());
+        for &i in applied.added.iter().filter(|&&i| self.core.listing.item(i as usize).is_dir()) {
+            crate::archive::note_folder(&self.core.folder, self.core.listing.os_name(i as usize));
         }
         for &i in &applied.removed {
-            self.sel.set(i, false);
-            if self.sel.cursor == Some(i) {
-                self.sel.cursor = None;
+            self.core.sel.set(i, false);
+            if self.core.sel.cursor == Some(i) {
+                self.core.sel.cursor = None;
             }
-            if self.sel.anchor == Some(i) {
-                self.sel.anchor = None;
+            if self.core.sel.anchor == Some(i) {
+                self.core.sel.anchor = None;
             }
         }
         self.removed += applied.removed.len();
@@ -274,7 +274,7 @@ impl FileList {
             self.update_colors(cx);
         }
         // Many deleted items waste memory in the arena: compact with a full read.
-        if self.removed > 1024 && self.removed > self.listing.len() / 2 {
+        if self.removed > 1024 && self.removed > self.core.listing.len() / 2 {
             self.refresh(cx);
         }
     }
@@ -298,9 +298,9 @@ impl FileList {
             self.take_listing();
             self.reset_names();
             self.order.clear();
-            self.view.clear();
-            self.sel.reset(0);
-            self.load_generation += 1;
+            self.core.view.clear();
+            self.core.sel.reset(0);
+            self.core.load_generation += 1;
         }
         self.reloading = keep;
         self.error = None;
@@ -308,17 +308,22 @@ impl FileList {
         if !keep {
             // A reload keeps a rename and a press or rubber band in progress (`follow_items` when it is done).
             self.rename = None;
-            self.pointer = Default::default();
+            self.core.pointer = Default::default();
             self.colors = FolderColorMap::default();
         }
         let ahead = match keep {
             true => None,
-            false => super::prefetch::take(&self.folder, self.platform.path_case(), self.wake.clone()),
+            false => super::prefetch::take(&self.core.folder, self.core.platform.path_case(), self.core.wake.clone()),
         };
         let took = ahead.is_some();
         self.loader = Some(ahead.unwrap_or_else(|| {
-            let reader = self.platform.dir_reader();
-            Loader::start(self.folder.clone(), reader, self.wake.clone(), keep.then_some((self.sort, self.folders)))
+            let reader = self.core.platform.dir_reader();
+            Loader::start(
+                self.core.folder.clone(),
+                reader,
+                self.core.wake.clone(),
+                keep.then_some((self.core.sort, self.folders)),
+            )
         }));
         took
     }
@@ -328,7 +333,7 @@ impl FileList {
         if self.is_remote() {
             return; // servers do not tell (SFTP's statvfs is an OpenSSH extension; not worth a round trip)
         }
-        let (platform, folder, send) = (self.platform, self.folder.clone(), self.sender());
+        let (platform, folder, send) = (self.core.platform, self.core.folder.clone(), self.sender());
         let _ = std::thread::Builder::new().name("disk-space".into()).spawn(move || {
             let space = platform.disk_space(&folder);
             send(Async::Disk(folder, space));
