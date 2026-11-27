@@ -78,6 +78,9 @@ Suggestion:
   result survives leaving; only running scans stop). Hold them in one `ViewStates` container, created on first use
   (`Option<Box<Scape>>` …), which the memory budget (`budget.rs`) may drop like a stashed folder. Whether a view's
   state is dropped is a decision per view, not a side effect of the structure.
+- Open, left for later: the `ViewStates` (made in step 4) are not yet dropped by the memory budget. Dropping one
+  changes behavior: space and calendar scan from disk and today keep their finished result across an unload, so a
+  dropped state would mean a new scan when the view is shown again. Decide per view before adding it.
 - Staleness after a reload goes through the listing stamp (A2), not through dropping the state.
 - A generic `ScanJob<T>` (control, run id, source/fits, progress, cancel on drop) instead of seven scan types; the
   calendar and space ones first.
