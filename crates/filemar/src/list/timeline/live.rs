@@ -5,6 +5,7 @@
 //! skyline as it stood before the change, placed by the time of its tower (towers move when others come or go), and
 //! only for what is in view; none of it runs with reduced motion, and nothing is drawn once it is over.
 
+use super::super::content::IndexStamp;
 use super::super::geom::{V2, v2};
 use super::super::text::{Painter, faded};
 use super::Frame;
@@ -43,8 +44,8 @@ pub(super) struct Live {
     grows: Vec<(u32, f64)>,
     falls: Vec<Fall>,
     flights: Vec<Flight>,
-    /// The folder a drop went to last, and when.
-    drop_hint: Option<(u32, f64)>,
+    /// The folder a drop went to last, when, and what its item index means.
+    drop_hint: Option<(u32, f64, IndexStamp)>,
 }
 
 impl Live {
@@ -89,7 +90,8 @@ fn hash(i: u32, k: u32) -> f32 {
 impl Timeline {
     /// A drag is over the timeline: `row` is the folder a drop would go into (`None`: none).
     pub(in crate::list) fn note_drop(&mut self, vcx: &mut ViewMut<'_>, row: Option<usize>) {
-        let hint = row.and_then(|r| vcx.core.view().get(r)).map(|&item| (item, crate::anim::now()));
+        let stamp = vcx.core.index_stamp();
+        let hint = row.and_then(|r| vcx.core.view().get(r)).map(|&item| (item, crate::anim::now(), stamp));
         self.live.drop_hint = hint;
     }
 
@@ -113,7 +115,9 @@ impl Timeline {
             applied.added.iter().take(tm::LIVE_MAX).map(|&i| (i, key(i))).collect();
         let renamed = |k: &(i64, u64, bool), other: &[(u32, (i64, u64, bool))]| other.iter().any(|o| o.1 == *k);
         let is_folder = |i: u32| vcx.core.listing.item(i as usize).is_dir();
-        let hint = self.live.drop_hint.filter(|h| now - h.1 < tm::LIVE_DROP_HINT).map(|h| h.0);
+        // A hint of other items (a refresh or another folder came) would name whichever item now has its index.
+        let stamp = vcx.core.index_stamp();
+        let hint = self.live.drop_hint.filter(|h| now - h.1 < tm::LIVE_DROP_HINT && h.2 == stamp).map(|h| h.0);
         let mut touched = applied.updated.iter().copied().filter(|&i| is_folder(i));
         let single = match (touched.next(), touched.next()) {
             (Some(one), None) => Some(one),
