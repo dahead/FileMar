@@ -51,6 +51,8 @@ pub struct Loader {
     cancel: Arc<AtomicBool>,
     /// A re-read's [`Msg::Tagged`] paths, held until its listing replaces the items on screen.
     held_paths: Option<ItemVec<PathBuf>>,
+    /// A re-read's [`Msg::Trash`] entries, held like [`Self::held_paths`].
+    held_trash: Option<ItemVec<filemar_platform::TrashEntry>>,
     /// A re-read's [`Msg::Compared`] result, held like [`Self::held_paths`]: its indices are the new listing's.
     held_compared: Option<(crate::compared::SharedResult, Arc<crate::compared::Shown>)>,
 }
@@ -146,12 +148,11 @@ impl Loader {
         if let Err(e) = spawned {
             let (tx, rx2) = channel();
             let _ = tx.send(Msg::Done(Err(filemar_core::tf!("list.cannot_start_reading_folder", e))));
-            return Loader { rx: rx2, cancel, held_paths: None, held_compared: None };
+            return Loader { rx: rx2, cancel, held_paths: None, held_trash: None, held_compared: None };
         }
-        Loader { rx, cancel, held_paths: None, held_compared: None }
+        Loader { rx, cancel, held_paths: None, held_trash: None, held_compared: None }
     }
 
-    /// The next message, `None` if nothing is waiting.
     /// Holds a re-read's paths until its listing arrives ([`Self::take_paths`]).
     pub fn hold_paths(&mut self, paths: ItemVec<PathBuf>) {
         self.held_paths = Some(paths);
@@ -159,6 +160,15 @@ impl Loader {
 
     pub fn take_paths(&mut self) -> Option<ItemVec<PathBuf>> {
         self.held_paths.take()
+    }
+
+    /// Holds a re-read's trash entries until its listing arrives ([`Self::take_trash`]).
+    pub fn hold_trash(&mut self, entries: ItemVec<filemar_platform::TrashEntry>) {
+        self.held_trash = Some(entries);
+    }
+
+    pub fn take_trash(&mut self) -> Option<ItemVec<filemar_platform::TrashEntry>> {
+        self.held_trash.take()
     }
 
     /// Holds a re-read's compare result until its listing arrives ([`Self::take_compared`]).
@@ -170,6 +180,7 @@ impl Loader {
         self.held_compared.take()
     }
 
+    /// The next message, `None` if nothing is waiting.
     pub fn poll(&self) -> Option<Msg> {
         match self.rx.try_recv() {
             Ok(msg) => Some(msg),

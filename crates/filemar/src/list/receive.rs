@@ -181,6 +181,9 @@ impl FileList {
                     if let Some(paths) = self.loader.as_mut().and_then(Loader::take_paths) {
                         self.tagged = paths;
                     }
+                    if let Some(entries) = self.loader.as_mut().and_then(Loader::take_trash) {
+                        self.trash = entries;
+                    }
                     if let Some((result, shown)) = self.loader.as_mut().and_then(Loader::take_compared) {
                         self.set_compared(result, shown);
                     }
@@ -198,7 +201,11 @@ impl FileList {
                     changed = true;
                 }
                 Msg::Labels(labels) => self.labels = labels,
-                Msg::Trash(entries) => self.trash = entries,
+                // Like the paths below: the old entries stay with the old items until the new listing comes.
+                Msg::Trash(entries) => match self.loader.as_mut().filter(|_| self.reloading) {
+                    Some(loader) => loader.hold_trash(entries),
+                    None => self.trash = entries,
+                },
                 // A re-read keeps the old items on screen until its listing comes: the paths wait for it.
                 Msg::Tagged(paths) => match self.loader.as_mut().filter(|_| self.reloading) {
                     Some(loader) => loader.hold_paths(paths),
