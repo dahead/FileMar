@@ -4,6 +4,7 @@
 //! is small so the first rows appear early. The getdents buffer is kept per thread, so recursive walks do not
 //! allocate it per folder.
 
+use filemar_core::control::Control;
 use filemar_core::dir_reader::DirReader;
 use filemar_core::listing::{ATTR_DIRECTORY, ATTR_HIDDEN, ATTR_LINK, ATTR_READONLY, ATTR_REPARSE, ItemMeta};
 use filemar_core::place::PlaceKind;
@@ -79,15 +80,10 @@ impl DirReader for LinuxDirReader {
     }
 
     fn read_dir(&self, dir: &Path, visit: &mut dyn FnMut(&OsStr, ItemMeta)) -> io::Result<()> {
-        self.read_dir_until(dir, visit, &|| false)
+        self.read_dir_until(dir, visit, Control::never())
     }
 
-    fn read_dir_until(
-        &self,
-        dir: &Path,
-        visit: &mut dyn FnMut(&OsStr, ItemMeta),
-        stop: &(dyn Fn() -> bool + Sync),
-    ) -> io::Result<()> {
+    fn read_dir_until(&self, dir: &Path, visit: &mut dyn FnMut(&OsStr, ItemMeta), control: &Control) -> io::Result<()> {
         if PlaceKind::of(dir, &crate::place_rules()).is_this_pc() {
             crate::virtual_folders::list_drives(&super::locations::mounts(), visit, &mut |_, _| {});
             return Ok(());
@@ -96,7 +92,7 @@ impl DirReader for LinuxDirReader {
         let mut buf = DIR_BUFFER
             .with_borrow_mut(Option::take)
             .unwrap_or_else(|| vec![MaybeUninit::<u8>::uninit(); DIR_BUFFER_BYTES].into_boxed_slice());
-        let result = read_entries(&fd, &mut buf, visit, stop);
+        let result = read_entries(&fd, &mut buf, visit, control);
         DIR_BUFFER.with_borrow_mut(|kept| *kept = Some(buf));
         result
     }
@@ -142,12 +138,12 @@ impl DirReader for LinuxDirReader {
 }
 
 /// Reads the entries of the open folder `fd` into chunks and delivers them; stops between chunks (and before
-/// each `statx`) once `stop` says so.
+/// each `statx`) once `control` is cancelled.
 fn read_entries(
     fd: &OwnedFd,
     buf: &mut [MaybeUninit<u8>],
     visit: &mut dyn FnMut(&OsStr, ItemMeta),
-    stop: &(dyn Fn() -> bool + Sync),
+    control: &Control,
 ) -> io::Result<()> {
     let mut raw = RawDir::new(fd.as_fd(), buf);
     let mut chunk = Chunk::default();
@@ -172,13 +168,13 @@ fn read_entries(
         let meta = ItemMeta { attrs, ..Default::default() };
         chunk.items.push(Pending { name_off, name_len: bytes.len() as u32, meta });
         if chunk.items.len() >= limit {
-            if !deliver(fd, &mut chunk, visit, stop) {
+            if !deliver(fd, &mut chunk, visit, control) {
                 return Ok(());
             }
             limit = CHUNK;
         }
     }
-    deliver(fd, &mut chunk, visit, stop);
+    deliver(fd, &mut chunk, visit, control);
     Ok(())
 }
 
@@ -211,16 +207,11 @@ fn read_subfolder_entries(
     Ok(())
 }
 
-/// Fills in the chunk's metadata and hands its entries to `visit`; false (nothing delivered) once stopped.
-fn deliver(
-    dir: &OwnedFd,
-    chunk: &mut Chunk,
-    visit: &mut dyn FnMut(&OsStr, ItemMeta),
-    stop: &(dyn Fn() -> bool + Sync),
-) -> bool {
+/// Fills in the chunk's metadata and hands its entries to `visit`; false (nothing delivered) once cancelled.
+fn deliver(dir: &OwnedFd, chunk: &mut Chunk, visit: &mut dyn FnMut(&OsStr, ItemMeta), control: &Control) -> bool {
     let Chunk { names, items } = chunk;
     let stat_one = |p: &mut Pending| {
-        if stop() {
+        if control.is_cancelled() {
             return;
         }
         let end = (p.name_off + p.name_len) as usize;
@@ -240,7 +231,7 @@ fn deliver(
             None => stat_all(items),
         }
     }
-    if stop() {
+    if control.is_cancelled() {
         return false;
     }
     for p in items.iter() {

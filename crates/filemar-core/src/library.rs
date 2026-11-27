@@ -104,13 +104,12 @@ impl Shelf {
 /// read to its end.
 pub fn read_shelf(dir: &Path, reader: &dyn DirReader, control: &Control, sort: SortOrder) -> io::Result<Shelf> {
     let mut listing = Listing::default();
-    let stop = || control.is_cancelled();
     reader.read_dir_until(
         dir,
         &mut |name, meta| {
             listing.push_os(name, meta);
         },
-        &stop,
+        control,
     )?;
     if control.is_cancelled() {
         return Err(crate::control::Cancelled.into());

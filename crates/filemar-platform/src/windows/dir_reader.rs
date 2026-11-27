@@ -3,6 +3,7 @@
 
 use super::util::{OwnedHandle, wide_path};
 use crate::windows::util::{WinIo, win32_error};
+use filemar_core::control::Control;
 use filemar_core::dir_reader::DirReader;
 use filemar_core::listing::{ATTR_LINK, ATTR_REPARSE, ItemMeta};
 use filemar_core::place::PlaceKind;
@@ -87,16 +88,11 @@ impl DirReader for WindowsDirReader {
     }
 
     fn read_dir(&self, dir: &Path, visit: &mut dyn FnMut(&OsStr, ItemMeta)) -> io::Result<()> {
-        self.read_dir_until(dir, visit, &|| false)
+        self.read_dir_until(dir, visit, Control::never())
     }
 
     /// Stops between buffers of entries (each one call to the file system, the slow part on a network share).
-    fn read_dir_until(
-        &self,
-        dir: &Path,
-        visit: &mut dyn FnMut(&OsStr, ItemMeta),
-        stop: &(dyn Fn() -> bool + Sync),
-    ) -> io::Result<()> {
+    fn read_dir_until(&self, dir: &Path, visit: &mut dyn FnMut(&OsStr, ItemMeta), control: &Control) -> io::Result<()> {
         let kind = PlaceKind::of(dir, &crate::place_rules());
         if kind.is_this_pc() {
             crate::virtual_folders::list_drives(&super::drives::drives(), visit, &mut |_, _| {});
@@ -111,7 +107,7 @@ impl DirReader for WindowsDirReader {
         let mut wide_name: Vec<u16> = Vec::with_capacity(260);
         let mut name = String::with_capacity(260);
         loop {
-            if stop() {
+            if control.is_cancelled() {
                 return Ok(());
             }
             let result = unsafe {
