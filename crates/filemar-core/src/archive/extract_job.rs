@@ -18,7 +18,7 @@ pub fn extracted_size(archive: &Path, control: &Control) -> io::Result<u64> {
             .map_err(io::Error::other)?;
         return Ok(reader.archive().files.iter().filter(|f| !f.is_directory()).map(|f| f.size()).sum());
     }
-    let index = ArchiveIndex::open_cached(archive, &|| control.is_cancelled())?;
+    let index = ArchiveIndex::open_cached(archive, control)?;
     Ok(index.entries.iter().filter(|e| !e.is_dir).map(|e| e.size).sum())
 }
 

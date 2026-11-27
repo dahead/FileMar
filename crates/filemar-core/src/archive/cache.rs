@@ -17,13 +17,13 @@ static CACHE: Mutex<Vec<(Key, Arc<ArchiveIndex>)>> = Mutex::new(Vec::new());
 
 impl ArchiveIndex {
     /// [`ArchiveIndex::open`], from the cache when the archive did not change. Blocking: call it from a worker.
-    pub fn open_cached(archive: &Path, stop: &dyn Fn() -> bool) -> io::Result<Arc<ArchiveIndex>> {
+    pub fn open_cached(archive: &Path, control: &crate::control::Control) -> io::Result<Arc<ArchiveIndex>> {
         let meta = std::fs::metadata(archive)?;
         let key: Key = (archive.to_path_buf(), meta.len(), meta.modified().ok());
         if let Some(hit) = lock().iter().find(|(k, _)| *k == key).map(|(_, index)| index.clone()) {
             return Ok(hit);
         }
-        let index = Arc::new(ArchiveIndex::open(archive, stop)?);
+        let index = Arc::new(ArchiveIndex::open(archive, control)?);
         let mut cache = lock();
         cache.retain(|(k, _)| k.0 != key.0);
         cache.insert(0, (key, index.clone()));

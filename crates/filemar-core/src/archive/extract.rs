@@ -73,7 +73,7 @@ pub fn extract_with(
     if format == ArchiveFormat::SevenZ {
         return super::tar::extract_7z(archive, &root, overwrite, meter);
     }
-    let index = ArchiveIndex::open_cached(archive, &|| control.is_cancelled())?;
+    let index = ArchiveIndex::open_cached(archive, control)?;
     let mut result = ExtractResult::default();
     let selected: Vec<(&ArchiveEntry, usize)> = if items.is_empty() {
         index.entries.iter().map(|e| (e, 0)).collect()

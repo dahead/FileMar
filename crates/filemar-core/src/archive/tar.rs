@@ -12,12 +12,16 @@ use std::io;
 use std::path::Path;
 
 /// The files, folders and links of a tar archive, in stream order (`index` = position in the stream). Devices and
-/// pipes are left out. `stop` is asked before every entry: a compressed tar is read to its end for this.
-pub(super) fn entries(format: ArchiveFormat, archive: &Path, stop: &dyn Fn() -> bool) -> io::Result<Vec<ArchiveEntry>> {
+/// pipes are left out. `control` is asked before every entry: a compressed tar is read to its end for this.
+pub(super) fn entries(
+    format: ArchiveFormat,
+    archive: &Path,
+    control: &crate::control::Control,
+) -> io::Result<Vec<ArchiveEntry>> {
     let mut tar = tar::Archive::new(format.tar_stream(archive)?);
     let mut out = Vec::new();
     for (i, entry) in tar.entries()?.enumerate() {
-        if stop() {
+        if control.is_cancelled() {
             return Err(crate::control::Cancelled.into());
         }
         let entry = entry?;

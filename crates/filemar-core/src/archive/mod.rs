@@ -72,13 +72,13 @@ pub struct ArchiveIndex {
 }
 
 impl ArchiveIndex {
-    /// Reads the table of contents. A compressed tar has none: the whole archive is read, and `stop` is asked
-    /// between its entries whether to give up (the error is then "Cancelled").
-    pub fn open(archive: &Path, stop: &dyn Fn() -> bool) -> io::Result<ArchiveIndex> {
+    /// Reads the table of contents. A compressed tar has none: the whole archive is read, and `control` is asked
+    /// between its entries whether to give up (the error then carries [`Cancelled`](crate::control::Cancelled)).
+    pub fn open(archive: &Path, control: &crate::control::Control) -> io::Result<ArchiveIndex> {
         let name = archive.file_name().map(|n| n.to_string_lossy()).unwrap_or_default();
         let mut entries = match ArchiveFormat::browsable(&name) {
             Some(ArchiveFormat::Zip) | None => zip_entries(archive)?,
-            Some(format) => tar::entries(format, archive, stop)?,
+            Some(format) => tar::entries(format, archive, control)?,
         };
         // Add folders that only exist as prefixes of other entries, dated from their first entry.
         let mut known: HashSet<&str> = entries.iter().map(|e| e.path.as_str()).collect();
