@@ -5,7 +5,7 @@
 //! otherwise it copies and removes what was copied. Servers have no trash: delete is for good. Nothing of it can be
 //! undone. Every source is walked once before the work starts (the totals), so a server folder is listed once.
 
-use super::place::{Place, is_walkable_dir, place_of};
+use super::endpoint::{Endpoint, endpoint_of, is_walkable_dir};
 use super::{RemoteFs, RemoteHub, Server};
 use crate::control::Control;
 use crate::file_ops::{Conflict, ConflictHandler, OpKind, OpOutcome, OpRequest, Phase, Progress, Resolution};
@@ -43,15 +43,15 @@ pub fn run(
     };
     let mut sources = Vec::with_capacity(request.sources.len());
     for path in &request.sources {
-        match place_of(path, &mut connect) {
-            Ok(place) => sources.push(place),
+        match endpoint_of(path, &mut connect) {
+            Ok(end) => sources.push(end),
             Err(e) => outcome.error(path, e.to_string()),
         }
     }
     progress.set_phase(Phase::Running);
     let mut work = Work { conflicts, control, progress, outcome: &mut outcome, for_all: None };
     match request.kind {
-        OpKind::Copy | OpKind::Move => match request.target.as_deref().map(|t| place_of(t, &mut connect)) {
+        OpKind::Copy | OpKind::Move => match request.target.as_deref().map(|t| endpoint_of(t, &mut connect)) {
             Some(Ok(target)) => work.transfer(&sources, &target, request.kind == OpKind::Move),
             Some(Err(e)) => work.outcome.error(request.target.as_deref().unwrap_or(Path::new("")), e.to_string()),
             None => work.outcome.error(Path::new(""), t("ops.no_target_folder")),
@@ -88,8 +88,8 @@ struct Work<'a> {
     for_all: Option<Resolution>,
 }
 
-fn at(base: &Place, rel: &str) -> Place {
-    rel.split('/').filter(|p| !p.is_empty()).fold(base.clone(), |place, part| place.join(part))
+fn at(base: &Endpoint, rel: &str) -> Endpoint {
+    rel.split('/').filter(|p| !p.is_empty()).fold(base.clone(), |end, part| end.join(part))
 }
 
 impl Work<'_> {
@@ -98,7 +98,7 @@ impl Work<'_> {
     }
 
     /// Every item of `source` (folders before their items), counted into the totals.
-    fn walk(&mut self, source: &Place) -> Option<Vec<Node>> {
+    fn walk(&mut self, source: &Endpoint) -> Option<Vec<Node>> {
         let meta = match source.meta() {
             Ok(Some(meta)) => meta,
             Ok(None) => return self.fail(&source.path(), t("remote.item_not_found")),
@@ -114,7 +114,7 @@ impl Work<'_> {
         Some(nodes)
     }
 
-    fn visit(&mut self, source: &Place, rel: String, meta: ItemMeta, nodes: &mut Vec<Node>) {
+    fn visit(&mut self, source: &Endpoint, rel: String, meta: ItemMeta, nodes: &mut Vec<Node>) {
         let node = Node { rel, meta };
         let is_dir = node.is_dir();
         let rel = node.rel.clone();
@@ -139,7 +139,7 @@ impl Work<'_> {
         None
     }
 
-    fn transfer(&mut self, sources: &[Place], target: &Place, moving: bool) {
+    fn transfer(&mut self, sources: &[Endpoint], target: &Endpoint, moving: bool) {
         self.progress.set_counting(true);
         let walked: Vec<Option<Vec<Node>>> = sources
             .iter()
@@ -159,7 +159,7 @@ impl Work<'_> {
         }
     }
 
-    fn top_level(&mut self, source: &Place, nodes: Vec<Node>, target: &Place, moving: bool) {
+    fn top_level(&mut self, source: &Endpoint, nodes: Vec<Node>, target: &Endpoint, moving: bool) {
         let src_path = source.path();
         if target.is_under(source) {
             self.outcome.error(&src_path, t("ops.cannot_copy_move_folder"));
@@ -190,7 +190,7 @@ impl Work<'_> {
     }
 
     /// A move within one side: a rename, unless something is in the way (then nothing happens to it).
-    fn rename(&mut self, source: &Place, dest: &Place) {
+    fn rename(&mut self, source: &Endpoint, dest: &Endpoint) {
         match dest.meta() {
             Ok(None) => match source.rename(dest) {
                 Ok(()) => self.outcome.moved.push((source.path(), dest.path())),
@@ -203,7 +203,7 @@ impl Work<'_> {
     }
 
     /// Copies the walked items; returns which of them arrived (by index), `None` when nothing could start.
-    fn copy_tree(&mut self, source: &Place, nodes: &[Node], dest: &Place) -> Option<Vec<bool>> {
+    fn copy_tree(&mut self, source: &Endpoint, nodes: &[Node], dest: &Endpoint) -> Option<Vec<bool>> {
         let mut copied = vec![false; nodes.len()];
         for (i, node) in nodes.iter().enumerate() {
             if self.control.checkpoint().is_err() {
@@ -221,7 +221,7 @@ impl Work<'_> {
     }
 
     /// Creates `to`, or merges into the folder already there.
-    fn make_folder(&mut self, to: &Place) -> bool {
+    fn make_folder(&mut self, to: &Endpoint) -> bool {
         match to.meta() {
             Ok(Some(m)) if m.attrs & ATTR_DIRECTORY != 0 => true,
             Ok(Some(_)) => self.fail::<()>(&to.path(), t("ops.file_folder_have_same")).is_some(),
@@ -230,7 +230,7 @@ impl Work<'_> {
         }
     }
 
-    fn copy_file(&mut self, from: &Place, to: &Place, meta: &ItemMeta) -> bool {
+    fn copy_file(&mut self, from: &Endpoint, to: &Endpoint, meta: &ItemMeta) -> bool {
         if meta.attrs & ATTR_DIRECTORY != 0 {
             // A link to a folder: not walked into.
             return self.fail::<()>(&from.path(), t("remote.folder_link_skipped")).is_some();
@@ -303,7 +303,7 @@ impl Work<'_> {
     }
 
     /// The content of `from` into the new file `to`, with progress, pause and cancel.
-    fn stream(&mut self, from: &Place, to: &Place) -> io::Result<()> {
+    fn stream(&mut self, from: &Endpoint, to: &Endpoint) -> io::Result<()> {
         let mut input = from.open_read()?;
         let mut output = to.create()?;
         let mut buf = vec![0u8; CHUNK];
@@ -325,7 +325,7 @@ impl Work<'_> {
     }
 
     /// The second half of a move: removes the items that arrived, folders once empty (skipped items stay).
-    fn remove_copied(&mut self, source: &Place, nodes: &[Node], copied: &[bool]) {
+    fn remove_copied(&mut self, source: &Endpoint, nodes: &[Node], copied: &[bool]) {
         for (node, _) in nodes.iter().zip(copied).rev().filter(|(_, c)| **c) {
             let item = at(source, &node.rel);
             let removed = if node.is_dir() { item.remove_dir() } else { item.remove_file() };
@@ -337,7 +337,7 @@ impl Work<'_> {
         }
     }
 
-    fn delete(&mut self, sources: &[Place]) {
+    fn delete(&mut self, sources: &[Endpoint]) {
         self.progress.set_counting(true);
         let walked: Vec<_> = sources.iter().map(|s| self.walk(s)).collect();
         self.progress.set_counting(false);
@@ -370,7 +370,7 @@ impl Work<'_> {
 }
 
 /// A free name next to `dest` for the file that replaces it.
-fn temp_sibling(dest: &Place) -> Place {
+fn temp_sibling(dest: &Endpoint) -> Endpoint {
     use std::sync::atomic::{AtomicU32, Ordering};
     static NEXT: AtomicU32 = AtomicU32::new(0);
     let n = NEXT.fetch_add(1, Ordering::Relaxed);

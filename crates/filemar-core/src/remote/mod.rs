@@ -3,8 +3,8 @@
 //! connection per server ([`RemoteHub`]); copying, moving and deleting between local and remote folders is
 //! [`transfer`]. Paths on the server are absolute and `/` separated (`RemotePath::path`).
 
+mod endpoint;
 pub mod items;
-mod place;
 pub mod ssh_config;
 pub mod transfer;
 mod url;
