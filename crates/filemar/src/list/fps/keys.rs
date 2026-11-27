@@ -5,24 +5,28 @@
 //! as in every view. An open panel takes the keys first.
 
 use super::super::FileList;
+use super::Fps;
 use super::paint::keys_bit;
 use super::{Overlay, panels};
+use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::shared::Shared;
 use filemar_core::fps::settings::Action;
 use filemar_core::fps::weapon::Weapon;
+use filemar_core::settings::ViewMode;
 use gpui::{Context, KeyDownEvent, Keystroke, Window};
 
-impl FileList {
+impl Fps {
     /// A key went down; returns whether the view took it.
-    pub(in crate::list) fn fps_key_down(
+    pub(in crate::list) fn key_down(
         &mut self,
+        vcx: &mut ViewMut<'_>,
         e: &KeyDownEvent,
         window: &mut Window,
-        cx: &mut Context<Self>,
+        cx: &mut Context<FileList>,
     ) -> bool {
         let ks = &e.keystroke;
-        if !matches!(self.views.fps.overlay, Overlay::None) {
-            return self.fps_panel_key(ks, window, cx);
+        if !matches!(self.overlay, Overlay::None) {
+            return self.panel_key(vcx, ks, window, cx);
         }
         let m = ks.modifiers;
         if m.control || m.platform || m.alt {
@@ -31,11 +35,11 @@ impl FileList {
         let Some(action) = Shared::get(cx).settings.fps.keys.action(&ks.key) else {
             // The number keys pick a weapon unless an action is bound to them.
             let Some(w) = Weapon::of_key(&ks.key) else { return false };
-            self.fps_take_weapon(w, cx);
+            self.take_weapon(w, cx);
             return true;
         };
         if action.held() {
-            self.views.fps.held |= keys_bit(action);
+            self.held |= keys_bit(action);
             cx.notify();
             return true;
         }
@@ -43,77 +47,77 @@ impl FileList {
             return true;
         }
         match action {
-            Action::Use => self.fps_use(cx),
-            Action::Fire => self.fps_fire_weapon(m.shift, cx),
-            Action::PickUp => self.fps_pick_up(m.shift, cx),
-            Action::Automap => self.fps_open(Overlay::Automap, cx),
-            Action::Inventory => self.fps_open(Overlay::Inventory, cx),
-            Action::Find => self.fps_open(Overlay::List(panels::Finder::new(panels::Kind::Find)), cx),
-            Action::Teleport => self.fps_open(Overlay::List(panels::Finder::new(panels::Kind::Teleport)), cx),
-            Action::Parent => self.fps_parent(cx),
-            Action::Leave => self.fps_leave(window, cx),
+            Action::Use => self.use_aimed(vcx, cx),
+            Action::Fire => self.fire_weapon(vcx, m.shift, cx),
+            Action::PickUp => self.pick_up(vcx, m.shift, cx),
+            Action::Automap => self.open(vcx, Overlay::Automap, cx),
+            Action::Inventory => self.open(vcx, Overlay::Inventory, cx),
+            Action::Find => self.open(vcx, Overlay::List(panels::Finder::new(panels::Kind::Find)), cx),
+            Action::Teleport => self.open(vcx, Overlay::List(panels::Finder::new(panels::Kind::Teleport)), cx),
+            Action::Parent => self.parent(vcx, cx),
+            Action::Leave => self.leave(vcx, window),
             _ => {}
         }
         true
     }
 
-    pub(in crate::list) fn fps_key_up(&mut self, ks: &Keystroke, cx: &mut Context<Self>) {
+    pub(in crate::list) fn key_up(&mut self, ks: &Keystroke, cx: &mut Context<FileList>) {
         if let Some(action) = Shared::get(cx).settings.fps.keys.action(&ks.key)
             && action.held()
         {
-            self.views.fps.held &= !keys_bit(action);
+            self.held &= !keys_bit(action);
         }
     }
 
     /// Opens a panel over the world (the pointer goes free); the same panel again closes it.
-    pub(super) fn fps_open(&mut self, overlay: Overlay, cx: &mut Context<Self>) {
-        let same = std::mem::discriminant(&overlay) == std::mem::discriminant(&self.views.fps.overlay)
+    pub(super) fn open(&mut self, vcx: &mut ViewMut<'_>, overlay: Overlay, cx: &mut Context<FileList>) {
+        let same = std::mem::discriminant(&overlay) == std::mem::discriminant(&self.overlay)
             && !matches!(overlay, Overlay::List(_));
         // The next frame frees the pointer (a panel is used with it).
-        self.views.fps.held = 0;
-        self.views.fps.overlay = if same { Overlay::None } else { overlay };
-        self.fps_refresh_list(cx);
+        self.held = 0;
+        self.overlay = if same { Overlay::None } else { overlay };
+        self.refresh_list(vcx, cx);
         cx.notify();
     }
 
     /// The commands of the view (menu bar, palette, context menu).
-    pub fn fps_show_automap(&mut self, cx: &mut Context<Self>) {
-        self.fps_open(Overlay::Automap, cx);
+    pub(in crate::list) fn show_automap(&mut self, vcx: &mut ViewMut<'_>, cx: &mut Context<FileList>) {
+        self.open(vcx, Overlay::Automap, cx);
     }
 
-    pub fn fps_show_inventory(&mut self, cx: &mut Context<Self>) {
-        self.fps_open(Overlay::Inventory, cx);
+    pub(in crate::list) fn show_inventory(&mut self, vcx: &mut ViewMut<'_>, cx: &mut Context<FileList>) {
+        self.open(vcx, Overlay::Inventory, cx);
     }
 
-    pub fn fps_show_find(&mut self, cx: &mut Context<Self>) {
-        self.fps_open(Overlay::List(panels::Finder::new(panels::Kind::Find)), cx);
+    pub(in crate::list) fn show_find(&mut self, vcx: &mut ViewMut<'_>, cx: &mut Context<FileList>) {
+        self.open(vcx, Overlay::List(panels::Finder::new(panels::Kind::Find)), cx);
     }
 
-    pub fn fps_show_teleporters(&mut self, cx: &mut Context<Self>) {
-        self.fps_open(Overlay::List(panels::Finder::new(panels::Kind::Teleport)), cx);
+    pub(in crate::list) fn show_teleporters(&mut self, vcx: &mut ViewMut<'_>, cx: &mut Context<FileList>) {
+        self.open(vcx, Overlay::List(panels::Finder::new(panels::Kind::Teleport)), cx);
     }
 
-    pub fn fps_pick_up_selection(&mut self, cx: &mut Context<Self>) {
-        self.fps_take_selection(cx);
+    pub(in crate::list) fn pick_up_selection(&mut self, vcx: &mut ViewMut<'_>, cx: &mut Context<FileList>) {
+        self.take_selection(vcx, cx);
         cx.notify();
     }
 
-    pub fn fps_drop_here(&mut self, moving: bool, cx: &mut Context<Self>) {
-        self.fps_drop(moving, cx);
+    pub(in crate::list) fn drop_here(&mut self, vcx: &mut ViewMut<'_>, moving: bool, cx: &mut Context<FileList>) {
+        self.drop(vcx, moving, cx);
     }
 
-    pub fn fps_let_go(&mut self, cx: &mut Context<Self>) {
-        self.fps_empty_inventory(cx);
+    pub(in crate::list) fn let_go(&mut self, cx: &mut Context<FileList>) {
+        self.empty_inventory(cx);
     }
 
     /// Whether the view carries files (the inventory is not empty).
-    pub fn fps_carries(&self) -> bool {
-        self.is_fps() && !self.views.fps.inventory.is_empty()
+    pub(in crate::list) fn carries(&self, vcx: &ViewRead<'_>) -> bool {
+        vcx.core.mode() == ViewMode::Fps && !self.inventory.is_empty()
     }
 
     /// Whether the view has something to pick up (a selection or an aimed item).
-    pub fn fps_can_pick_up(&self) -> bool {
-        self.is_fps()
-            && (self.core.sel.count() > 0 || self.views.fps.aim.and_then(|t| self.fps_target_item(t)).is_some())
+    pub(in crate::list) fn can_pick_up(&self, vcx: &ViewRead<'_>) -> bool {
+        vcx.core.mode() == ViewMode::Fps
+            && (vcx.core.sel.count() > 0 || self.aim.and_then(|t| self.target_item(t)).is_some())
     }
 }

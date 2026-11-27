@@ -8,9 +8,12 @@
 use super::super::FileList;
 use super::super::ListEvent;
 use super::super::geom::V2;
+use super::Fps;
 use super::Overlay;
+use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::shared::Shared;
 use crate::theme::fps as tf;
+use filemar_core::settings::ViewMode;
 use gpui::{
     Context, DispatchPhase, Hitbox, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, PointerMotionEvent,
     ScrollDelta, ScrollWheelEvent, WeakEntity, Window,
@@ -27,100 +30,106 @@ pub(super) struct Look {
     drag: Option<(V2, f32)>,
 }
 
-impl FileList {
+impl Fps {
     /// Whether this list's first-person view holds the pointer captured.
-    pub fn holds_pointer(&self) -> bool {
-        self.core.mode() == super::super::ViewMode::Fps && self.views.fps.look.locked
+    pub(in crate::list) fn holds_pointer(&self, vcx: &ViewRead<'_>) -> bool {
+        vcx.core.mode() == ViewMode::Fps && self.look.locked
     }
 
     /// Frees the pointer.
-    pub(super) fn fps_unlock(&mut self, window: &mut Window) {
-        if self.views.fps.look.locked {
-            self.views.fps.look.locked = false;
+    pub(super) fn unlock(&mut self, window: &mut Window) {
+        if self.look.locked {
+            self.look.locked = false;
             window.unlock_pointer();
         }
     }
 
     /// Frees the pointer when the view lost the keyboard, a panel opened or the system ended the lock.
-    pub(super) fn fps_check_lock(&mut self, window: &mut Window, focused: bool) {
-        if !self.views.fps.look.locked {
+    pub(super) fn check_lock(&mut self, window: &mut Window, focused: bool) {
+        if !self.look.locked {
             return;
         }
-        let panel = !matches!(self.views.fps.overlay, Overlay::None);
+        let panel = !matches!(self.overlay, Overlay::None);
         if !window.is_pointer_locked() || !focused || panel {
-            self.fps_unlock(window);
+            self.unlock(window);
         }
     }
 
     /// Turns and tilts the view by a pointer movement of `(dx, dy)` pixels.
-    fn fps_look(&mut self, dx: f32, dy: f32, cx: &mut Context<Self>) {
+    fn look(&mut self, dx: f32, dy: f32, cx: &mut Context<FileList>) {
         let s = &Shared::get(cx).settings.fps;
         let k = tf::MOUSE_TURN * s.mouse_speed.clamp(1, 10) as f32 / 5.0;
         let dy = if s.invert_y { -dy } else { dy };
-        self.views.fps.player.turn(dx * k);
-        self.views.fps.player.look(-dy * k * 1.2);
+        self.player.turn(dx * k);
+        self.player.look(-dy * k * 1.2);
         cx.notify();
     }
 
-    fn fps_mouse_down(&mut self, e: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        window.focus(&self.core.focus, cx);
-        if self.views.fps.look.locked && !window.is_pointer_locked() {
-            self.views.fps.look.locked = false;
+    fn mouse_down(
+        &mut self,
+        vcx: &mut ViewMut<'_>,
+        e: &MouseDownEvent,
+        window: &mut Window,
+        cx: &mut Context<FileList>,
+    ) {
+        window.focus(&vcx.core.focus, cx);
+        if self.look.locked && !window.is_pointer_locked() {
+            self.look.locked = false;
         }
         let p = V2::from_point(e.position);
-        self.core.pointer.pos = p;
-        if !matches!(self.views.fps.overlay, Overlay::None) {
-            self.fps_panel_click(p, e.button, e.click_count, cx);
+        vcx.core.pointer.pos = p;
+        if !matches!(self.overlay, Overlay::None) {
+            self.panel_click(vcx, p, e.button, e.click_count, cx);
             return;
         }
-        if !self.views.fps.look.locked && e.button == MouseButton::Left && self.fps_hud_click(p, cx) {
+        if !self.look.locked && e.button == MouseButton::Left && self.hud_click(vcx, p) {
             return;
         }
         let second = second_task(e.modifiers);
         match e.button {
-            MouseButton::Left if self.views.fps.look.locked => self.fps_fire_weapon(second, cx),
-            MouseButton::Left if e.click_count == 2 => self.fps_use(cx),
+            MouseButton::Left if self.look.locked => self.fire_weapon(vcx, second, cx),
+            MouseButton::Left if e.click_count == 2 => self.use_aimed(vcx, cx),
             MouseButton::Left => {
-                self.views.fps.captured_once = true;
+                self.captured_once = true;
                 if window.lock_pointer() {
-                    self.views.fps.look.locked = true;
+                    self.look.locked = true;
                 } else {
-                    self.views.fps.look.drag = Some((p, 0.0));
+                    self.look.drag = Some((p, 0.0));
                 }
                 cx.notify();
             }
-            MouseButton::Right => self.fps_context_menu(window, cx),
+            MouseButton::Right => self.context_menu(vcx, window, cx),
             MouseButton::Middle => {
-                if let Some(item) = self.views.fps.aim.and_then(|t| self.fps_target_item(t))
-                    && self.core.listing.item(item as usize).is_dir()
+                if let Some(item) = self.aim.and_then(|t| self.target_item(t))
+                    && vcx.core.listing.item(item as usize).is_dir()
                 {
-                    cx.emit(ListEvent::OpenInNewTab(self.item_path(item as usize)));
+                    cx.emit(ListEvent::OpenInNewTab(vcx.item_path(item as usize)));
                 }
             }
             _ => {}
         }
     }
 
-    fn fps_mouse_move(&mut self, e: &MouseMoveEvent, cx: &mut Context<Self>) {
+    fn mouse_move(&mut self, vcx: &mut ViewMut<'_>, e: &MouseMoveEvent, cx: &mut Context<FileList>) {
         let p = V2::from_point(e.position);
-        self.core.pointer.pos = p;
-        if let Some((last, moved)) = self.views.fps.look.drag {
+        vcx.core.pointer.pos = p;
+        if let Some((last, moved)) = self.look.drag {
             if e.pressed_button != Some(MouseButton::Left) {
-                self.views.fps.look.drag = None;
+                self.look.drag = None;
                 return;
             }
             let d = p - last;
-            self.views.fps.look.drag = Some((p, moved + d.x.abs() + d.y.abs()));
-            self.fps_look(d.x, d.y, cx);
+            self.look.drag = Some((p, moved + d.x.abs() + d.y.abs()));
+            self.look(d.x, d.y, cx);
         }
     }
 
-    fn fps_mouse_up(&mut self, button: MouseButton, second: bool, cx: &mut Context<Self>) {
+    fn mouse_up(&mut self, vcx: &mut ViewMut<'_>, button: MouseButton, second: bool, cx: &mut Context<FileList>) {
         if button == MouseButton::Left
-            && let Some((_, moved)) = self.views.fps.look.drag.take()
+            && let Some((_, moved)) = self.look.drag.take()
             && moved < CLICK_SLOP
         {
-            self.fps_fire_weapon(second, cx);
+            self.fire_weapon(vcx, second, cx);
         }
     }
 }
@@ -137,7 +146,7 @@ pub(in crate::list) fn listen(this: WeakEntity<FileList>, hitbox: Hitbox, window
         if phase != DispatchPhase::Bubble || !hb.is_hovered(window) {
             return;
         }
-        let _ = list.update(cx, |l, cx| l.fps_mouse_down(e, window, cx));
+        let _ = list.update(cx, |l, cx| l.with_views(cx, |v, vcx, cx| v.fps.mouse_down(vcx, e, window, cx)));
         if e.button == MouseButton::Left {
             window.capture_pointer(hb.id);
         }
@@ -145,7 +154,7 @@ pub(in crate::list) fn listen(this: WeakEntity<FileList>, hitbox: Hitbox, window
     let list = this.clone();
     window.on_mouse_event(move |e: &MouseMoveEvent, phase, _window, cx| {
         if phase == DispatchPhase::Bubble {
-            let _ = list.update(cx, |l, cx| l.fps_mouse_move(e, cx));
+            let _ = list.update(cx, |l, cx| l.with_views(cx, |v, vcx, cx| v.fps.mouse_move(vcx, e, cx)));
         }
     });
     let list = this.clone();
@@ -153,16 +162,20 @@ pub(in crate::list) fn listen(this: WeakEntity<FileList>, hitbox: Hitbox, window
         if phase == DispatchPhase::Bubble {
             let (dx, dy) = (f32::from(e.delta.x), f32::from(e.delta.y));
             let _ = list.update(cx, |l, cx| {
-                if l.views.fps.look.locked {
-                    l.fps_look(dx, dy, cx);
-                }
+                l.with_views(cx, |v, _, cx| {
+                    if v.fps.look.locked {
+                        v.fps.look(dx, dy, cx);
+                    }
+                })
             });
         }
     });
     let list = this.clone();
     window.on_mouse_event(move |e: &MouseUpEvent, phase, _window, cx| {
         if phase == DispatchPhase::Bubble {
-            let _ = list.update(cx, |l, cx| l.fps_mouse_up(e.button, second_task(e.modifiers), cx));
+            let _ = list.update(cx, |l, cx| {
+                l.with_views(cx, |v, vcx, cx| v.fps.mouse_up(vcx, e.button, second_task(e.modifiers), cx))
+            });
         }
     });
     window.on_mouse_event(move |e: &ScrollWheelEvent, phase, window, cx| {
@@ -174,11 +187,13 @@ pub(in crate::list) fn listen(this: WeakEntity<FileList>, hitbox: Hitbox, window
             ScrollDelta::Pixels(d) => f32::from(d.y) / tf::LIST_ROW,
         };
         let _ = this.update(cx, |l, cx| {
-            if matches!(l.views.fps.overlay, Overlay::None) {
-                l.fps_wheel(lines, cx);
-            } else {
-                l.fps_panel_scroll(lines, cx);
-            }
+            l.with_views(cx, |v, _, cx| {
+                if matches!(v.fps.overlay, Overlay::None) {
+                    v.fps.wheel(lines, cx);
+                } else {
+                    v.fps.panel_scroll(lines, cx);
+                }
+            })
         });
         cx.stop_propagation();
     });

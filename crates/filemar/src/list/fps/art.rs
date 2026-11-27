@@ -24,7 +24,7 @@ pub struct Tex {
 impl Tex {
     /// The pixel at `(u, v)` in 0..1.
     #[inline]
-    pub fn at(&self, u: f32, v: f32) -> u32 {
+    pub(in crate::list) fn at(&self, u: f32, v: f32) -> u32 {
         let x = ((u * self.w as f32) as usize).min(self.w - 1);
         let y = ((v * self.h as f32) as usize).min(self.h - 1);
         self.px[y * self.w + x]

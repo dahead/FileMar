@@ -137,7 +137,9 @@ impl FileList {
                 self.with_views(cx, |v, vcx, _| v.timeline.set_folders(vcx, key, tree, names));
             }
             Async::Metro(anchor, tree, tags) => self.with_views(cx, |v, _, _| v.metro.receive_tree(anchor, tree, tags)),
-            Async::Fps(generation, tree, names) => self.set_fps_counts(generation, tree, names),
+            Async::Fps(generation, tree, names) => {
+                self.with_views(cx, |v, vcx, _| v.fps.set_counts(vcx, generation, tree, names));
+            }
             Async::Plat(generation, found) => self.set_plat_found(generation, *found),
             Async::PlatTrash(checked) => self.plat_trash_checked(*checked, cx),
             Async::Space(id, msg) => self.with_views(cx, |v, vcx, _| v.space.receive(vcx, id, msg)),

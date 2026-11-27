@@ -10,26 +10,29 @@ use std::path::PathBuf;
 pub(in crate::list) struct FpsView;
 
 impl ListView for FpsView {
-    fn enter(&self, list: &mut FileList, from: ViewMode, _: &mut Context<FileList>) {
-        list.fps_entered(from);
+    fn enter(&self, list: &mut FileList, from: ViewMode, cx: &mut Context<FileList>) {
+        list.with_views(cx, |v, _, _| v.fps.entered(from));
     }
 
     /// Lets the pointer go and drops the frame image; the counts scan keeps running.
-    fn leave(&self, list: &mut FileList, window: &mut Window, _: &mut Context<FileList>) {
-        list.fps_release(window);
+    fn leave(&self, list: &mut FileList, window: &mut Window, cx: &mut Context<FileList>) {
+        list.with_views(cx, |v, _, _| v.fps.release(window));
     }
 
     fn paint(&self, list: &mut FileList, b: Bounds<Pixels>, h: Hitbox, w: &mut Window, cx: &mut Context<FileList>) {
-        list.paint_fps(b, h, w, cx);
+        let now = crate::anim::now();
+        let arrived = list.with_views(cx, |v, vcx, cx| v.fps.arrive(vcx, now, cx));
+        list.with_views(cx, |v, vcx, cx| v.fps.paint(vcx, (b, now, arrived), h, w, cx));
     }
 
     /// Every key is the room's: the list's own keys stay off.
     fn key_down(&self, list: &mut FileList, e: &KeyDownEvent, w: &mut Window, cx: &mut Context<FileList>) -> KeyUse {
-        if list.fps_key_down(e, w, cx) { KeyUse::Used } else { KeyUse::Unused }
+        let used = list.with_views(cx, |v, vcx, cx| v.fps.key_down(vcx, e, w, cx));
+        if used { KeyUse::Used } else { KeyUse::Unused }
     }
 
     fn key_up(&self, list: &mut FileList, ks: &Keystroke, cx: &mut Context<FileList>) {
-        list.fps_key_up(ks, cx);
+        list.with_views(cx, |v, _, cx| v.fps.key_up(ks, cx));
     }
 
     fn row_at(&self, _: &FileList, _: V2) -> Option<usize> {
@@ -42,6 +45,56 @@ impl ListView for FpsView {
     }
 
     fn context_anchor(&self, list: &FileList) -> Option<Point<Pixels>> {
-        Some(list.fps_context_anchor())
+        Some(list.read_views(|v, _| v.fps.context_anchor()))
+    }
+}
+
+/// The view's commands (menu bar, palette, context menu).
+impl FileList {
+    pub fn is_fps(&self) -> bool {
+        self.core.mode() == ViewMode::Fps
+    }
+
+    pub fn fps_show_automap(&mut self, cx: &mut Context<Self>) {
+        self.with_views(cx, |v, vcx, cx| v.fps.show_automap(vcx, cx));
+    }
+
+    pub fn fps_show_inventory(&mut self, cx: &mut Context<Self>) {
+        self.with_views(cx, |v, vcx, cx| v.fps.show_inventory(vcx, cx));
+    }
+
+    pub fn fps_show_find(&mut self, cx: &mut Context<Self>) {
+        self.with_views(cx, |v, vcx, cx| v.fps.show_find(vcx, cx));
+    }
+
+    pub fn fps_show_teleporters(&mut self, cx: &mut Context<Self>) {
+        self.with_views(cx, |v, vcx, cx| v.fps.show_teleporters(vcx, cx));
+    }
+
+    pub fn fps_pick_up_selection(&mut self, cx: &mut Context<Self>) {
+        self.with_views(cx, |v, vcx, cx| v.fps.pick_up_selection(vcx, cx));
+    }
+
+    pub fn fps_drop_here(&mut self, moving: bool, cx: &mut Context<Self>) {
+        self.with_views(cx, |v, vcx, cx| v.fps.drop_here(vcx, moving, cx));
+    }
+
+    pub fn fps_let_go(&mut self, cx: &mut Context<Self>) {
+        self.with_views(cx, |v, _, cx| v.fps.let_go(cx));
+    }
+
+    /// Whether this list's first-person view holds the pointer captured.
+    pub fn holds_pointer(&self) -> bool {
+        self.read_views(|v, vcx| v.fps.holds_pointer(vcx))
+    }
+
+    /// Whether the view carries files (the inventory is not empty).
+    pub fn fps_carries(&self) -> bool {
+        self.read_views(|v, vcx| v.fps.carries(vcx))
+    }
+
+    /// Whether the view has something to pick up (a selection or an aimed item).
+    pub fn fps_can_pick_up(&self) -> bool {
+        self.read_views(|v, vcx| v.fps.can_pick_up(vcx))
     }
 }

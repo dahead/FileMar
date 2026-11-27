@@ -20,7 +20,7 @@ pub(super) struct Canvas {
 }
 
 impl Canvas {
-    pub fn resize(&mut self, w: usize, h: usize) {
+    pub(in crate::list) fn resize(&mut self, w: usize, h: usize) {
         if (self.w, self.h) != (w, h) {
             (self.w, self.h) = (w, h);
             self.px = vec![0; w * h];
@@ -30,7 +30,7 @@ impl Canvas {
     }
 
     /// The image as BGRA bytes (little-endian `0xAARRGGBB`).
-    pub fn bgra(&self) -> Vec<u8> {
+    pub(in crate::list) fn bgra(&self) -> Vec<u8> {
         let mut out = Vec::with_capacity(self.px.len() * 4);
         for &p in &self.px {
             out.extend_from_slice(&p.to_le_bytes());
@@ -118,7 +118,7 @@ pub(super) struct Camera {
 }
 
 impl Camera {
-    pub fn new(p: &Player, fov: f32, w: usize, h: usize, bob: f32) -> Self {
+    pub(in crate::list) fn new(p: &Player, fov: f32, w: usize, h: usize, bob: f32) -> Self {
         let dir = p.dir();
         let k = (fov / 2.0).tan();
         let w = w as f32;
@@ -128,7 +128,7 @@ impl Camera {
     }
 
     /// Screen x and depth of world point `(x, y)` seen from `p` (`None`: behind).
-    pub fn project(&self, p: &Player, x: f32, y: f32) -> Option<(f32, f32)> {
+    pub(in crate::list) fn project(&self, p: &Player, x: f32, y: f32) -> Option<(f32, f32)> {
         let (rx, ry) = (x - p.x, y - p.y);
         let (d, pl) = (self.dir, self.plane);
         let inv = 1.0 / (pl.0 * d.1 - d.0 * pl.1);
@@ -138,7 +138,7 @@ impl Camera {
     }
 
     /// Screen y of height `z` at `depth`.
-    pub fn y_at(&self, z: f32, depth: f32) -> f32 {
+    pub(in crate::list) fn y_at(&self, z: f32, depth: f32) -> f32 {
         self.horizon + (self.eye - z) * self.focal / depth
     }
 }
@@ -146,7 +146,7 @@ impl Camera {
 impl Camera {
     /// The light at `dist`: full near the player, falling off in a few steps.
     #[inline]
-    pub fn light(&self, dist: f32) -> f32 {
+    pub(in crate::list) fn light(&self, dist: f32) -> f32 {
         let f = (1.0 - dist / self.range).max(tf::SHADE_MIN);
         (f * tf::SHADE_LEVELS).ceil() / tf::SHADE_LEVELS
     }

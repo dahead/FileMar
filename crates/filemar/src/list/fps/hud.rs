@@ -3,10 +3,11 @@
 //! tagged and the carried count, and the armor gauge (the drive's free space). Above it the carried files, the
 //! weapons and the last message; at the top left the controls until the mouse was captured once.
 
-use super::super::FileList;
 use super::super::geom::{Rect, V2, v2};
 use super::super::text::{Align, Painter, Size};
+use super::Fps;
 use super::labels::plate;
+use crate::list::view_cx::{ListRequest, ViewMut, ViewRead};
 use crate::shared::Shared;
 use crate::theme::fps as tf;
 use filemar_core::fps::settings::Action;
@@ -52,16 +53,16 @@ pub(super) fn key_label(cx: &gpui::App, a: Action) -> String {
     }
 }
 
-impl FileList {
-    pub(super) fn fps_paint_hud(&mut self, pt: &mut Painter) {
-        let a = self.views.fps.area;
+impl Fps {
+    pub(super) fn paint_hud(&mut self, vcx: &mut ViewMut<'_>, pt: &mut Painter) {
+        let a = self.area;
         let bar = Rect::from_min_max(v2(a.left(), a.bottom() - tf::HUD_HEIGHT), a.max);
         pt.rect(bar, 0.0, tf::HUD_BG);
         let y = bar.center().y;
         let (text, dim) = (tf::PLATE_TEXT, tf::PLATE_DIM);
         // Right side first: the breadcrumbs get what is left.
         let mut right = bar.right() - tf::HUD_PAD;
-        if let Some(disk) = self.disk.filter(|d| d.total > 0) {
+        if let Some(disk) = vcx.disk().filter(|d| d.total > 0) {
             let share = disk.free as f32 / disk.total as f32;
             let mut free = String::new();
             super::super::format::size_human(disk.free, &mut free);
@@ -73,46 +74,46 @@ impl FileList {
             right = g.left() - 6.0;
             right -= pt.text(v2(right, y), Align::Right, t("fps.armor"), Size::Small, text) + tf::HUD_GAP;
         }
-        let bytes: u64 = self
+        let bytes: u64 = vcx
             .core
             .view
             .iter()
-            .map(|&i| self.core.listing.item(i as usize))
+            .map(|&i| vcx.core.listing.item(i as usize))
             .filter(|it| !it.is_dir())
             .map(|it| it.size)
             .sum();
         let mut size = String::new();
         super::super::format::size_human(bytes, &mut size);
-        let n = self.core.view.len();
-        let depth = chain(&self.core.folder).len().saturating_sub(1);
+        let n = vcx.core.view.len();
+        let depth = chain(&vcx.core.folder).len().saturating_sub(1);
         let stats = [
             tf!("fps.level", -(depth as i64)),
             tn!("common.items", n, n),
             size,
-            tf!("fps.tagged", self.core.sel.count()),
-            tf!("fps.carried", self.views.fps.inventory.len()),
+            tf!("fps.tagged", vcx.core.sel.count()),
+            tf!("fps.carried", self.inventory.len()),
         ];
         for s in stats.iter().rev() {
             right -= pt.text(v2(right, y), Align::Right, s, Size::Small, text) + tf::HUD_GAP;
         }
-        self.fps_paint_crumbs(pt, bar, right);
-        self.fps_paint_note(pt);
-        self.fps_paint_carried(pt, bar);
-        self.fps_paint_arms(pt, bar.top());
-        if let Some((msg, at)) = &self.views.fps.toast
+        self.paint_crumbs(vcx, pt, bar, right);
+        self.paint_note(&vcx.read(), pt);
+        self.paint_carried(pt, bar);
+        self.paint_arms(&vcx.read(), pt, bar.top());
+        if let Some((msg, at)) = &self.toast
             && crate::anim::now() - at < tf::TOAST
         {
-            let (fill, color, _) = self.fps_label_colors(pt.cx);
+            let (fill, color, _) = self.label_colors(pt.cx);
             let anchor = v2(a.center().x, bar.top() - tf::SLOT - 2.0 * tf::SLOT_GAP);
             plate(pt, anchor, &[(msg.as_str(), Size::Body, color)], fill, true, tf::LIST_W);
         }
     }
 
     /// The path as breadcrumbs from the left, the front ones dropped when they do not fit before `right`.
-    fn fps_paint_crumbs(&mut self, pt: &mut Painter, bar: Rect, right: f32) {
+    fn paint_crumbs(&mut self, vcx: &mut ViewMut<'_>, pt: &mut Painter, bar: Rect, right: f32) {
         let y = bar.center().y;
-        let chain = chain(&self.core.folder);
-        let names: Vec<String> = chain.iter().map(|p| self.fps_folder_name(p)).collect();
+        let chain = chain(&vcx.core.folder);
+        let names: Vec<String> = chain.iter().map(|p| self.folder_name(p)).collect();
         let sep = " › ";
         let sep_w = f32::from(pt.shape(sep, Size::Body, tf::PLATE_DIM).width());
         let widths: Vec<f32> =
@@ -124,7 +125,7 @@ impl FileList {
         {
             first += 1;
         }
-        self.views.fps.hud.crumbs.clear();
+        self.hud.crumbs.clear();
         let mut x = bar.left() + tf::HUD_PAD;
         if first > 0 {
             x += pt.text(v2(x, y), Align::Left, "…", Size::Body, tf::PLATE_DIM);
@@ -135,38 +136,38 @@ impl FileList {
             }
             let w = pt.text(v2(x, y), Align::Left, name, Size::Body, tf::PLATE_TEXT);
             let hit = Rect::from_min_max(v2(x, bar.top()), v2(x + w, bar.bottom()));
-            self.views.fps.hud.crumbs.push((hit, chain[k].clone()));
+            self.hud.crumbs.push((hit, chain[k].clone()));
             x += w;
         }
-        if self.views.fps.plan.wings.len() > 1 && self.views.fps.wing > 0 {
+        if self.plan.wings.len() > 1 && self.wing > 0 {
             x += pt.text(v2(x, y), Align::Left, sep, Size::Body, tf::PLATE_DIM);
-            pt.text(v2(x, y), Align::Left, &self.fps_wing_range(self.views.fps.wing), Size::Body, tf::WING_SIGN);
+            pt.text(v2(x, y), Align::Left, &self.wing_range(&vcx.read(), self.wing), Size::Body, tf::WING_SIGN);
         }
     }
 
     /// A note in the middle of the room: still loading, why the folder could not be read (a locked room), or that
     /// it is empty.
-    fn fps_paint_note(&self, pt: &mut Painter) {
-        let note = if self.is_loading() {
+    fn paint_note(&self, vcx: &ViewRead<'_>, pt: &mut Painter) {
+        let note = if vcx.is_loading() {
             t("fps.loading").to_owned()
-        } else if let Some((msg, true)) = &self.message {
+        } else if let Some(msg) = vcx.error_message() {
             tf!("fps.locked", msg)
-        } else if self.core.view.is_empty() {
+        } else if vcx.core.view.is_empty() {
             t("fps.empty_room").to_owned()
         } else {
             return;
         };
-        let (fill, color, _) = self.fps_label_colors(pt.cx);
-        let at = v2(self.views.fps.area.center().x, self.views.fps.area.center().y - 3.0 * tf::LIST_ROW);
+        let (fill, color, _) = self.label_colors(pt.cx);
+        let at = v2(self.area.center().x, self.area.center().y - 3.0 * tf::LIST_ROW);
         plate(pt, at, &[(note.as_str(), Size::Body, color)], fill, true, tf::LIST_W);
     }
 
     /// The carried files as chips above the status bar.
-    fn fps_paint_carried(&self, pt: &mut Painter, bar: Rect) {
-        if self.views.fps.inventory.is_empty() {
+    fn paint_carried(&self, pt: &mut Painter, bar: Rect) {
+        if self.inventory.is_empty() {
             return;
         }
-        let (fill, color, dim) = self.fps_label_colors(pt.cx);
+        let (fill, color, dim) = self.label_colors(pt.cx);
         let y = bar.top() - tf::SLOT_GAP - tf::SLOT / 2.0;
         let mut x = bar.left() + tf::HUD_PAD;
         let label = t("fps.inventory");
@@ -175,7 +176,7 @@ impl FileList {
         pt.text(v2(x, y), Align::Left, label, Size::Small, dim);
         x += w + 8.0 + tf::SLOT_GAP;
         const SHOWN: usize = 6;
-        for path in self.views.fps.inventory.iter().take(SHOWN) {
+        for path in self.inventory.iter().take(SHOWN) {
             let name = path.file_name().map(|n| n.to_string_lossy()).unwrap_or_default();
             let (line, _) = pt.name_line_in(&name, Size::Small, color, tf::LABEL_MAX / 1.5);
             let w = f32::from(line.width());
@@ -184,15 +185,15 @@ impl FileList {
             pt.line(&line, x + tf::PLATE_PAD, y, Size::Small);
             x = chip.right() + tf::SLOT_GAP;
         }
-        if self.views.fps.inventory.len() > SHOWN {
-            let more = format!("+{}", self.views.fps.inventory.len() - SHOWN);
+        if self.inventory.len() > SHOWN {
+            let more = format!("+{}", self.inventory.len() - SHOWN);
             pt.text(v2(x, y), Align::Left, &more, Size::Small, dim);
         }
     }
 
     /// The controls, until the mouse was captured once.
-    pub(super) fn fps_paint_hint(&self, pt: &mut Painter) {
-        if self.views.fps.captured_once || !matches!(self.views.fps.overlay, super::Overlay::None) {
+    pub(super) fn paint_hint(&self, pt: &mut Painter) {
+        if self.captured_once || !matches!(self.overlay, super::Overlay::None) {
             return;
         }
         let k = |a| key_label(pt.cx, a);
@@ -204,23 +205,23 @@ impl FileList {
             t("fps.hint_weapons").to_owned(),
             tf!("fps.hint_more", k(Action::Automap), k(Action::Find), k(Action::Teleport), k(Action::Leave)),
         ];
-        let (fill, color, dim) = self.fps_label_colors(pt.cx);
+        let (fill, color, dim) = self.label_colors(pt.cx);
         let refs: Vec<(&str, Size, gpui::Rgba)> = lines
             .iter()
             .enumerate()
             .map(|(i, l)| (l.as_str(), if i == 0 { Size::Body } else { Size::Small }, if i == 0 { color } else { dim }))
             .collect();
-        let at = v2(self.views.fps.area.center().x, self.views.fps.area.center().y + 60.0);
+        let at = v2(self.area.center().x, self.area.center().y + 60.0);
         plate(pt, at, &refs, fill, false, tf::LIST_W);
     }
 
     /// A click on the status bar's breadcrumbs; returns whether it hit one.
-    pub(super) fn fps_hud_click(&mut self, p: V2, cx: &mut gpui::Context<Self>) -> bool {
-        let Some((_, path)) = self.views.fps.hud.crumbs.iter().find(|(r, _)| r.contains(p)).cloned() else {
+    pub(super) fn hud_click(&mut self, vcx: &mut ViewMut<'_>, p: V2) -> bool {
+        let Some((_, path)) = self.hud.crumbs.iter().find(|(r, _)| r.contains(p)).cloned() else {
             return false;
         };
-        if path != self.core.folder {
-            self.navigate(path, cx);
+        if path != vcx.core.folder {
+            vcx.request(ListRequest::Navigate { path, reselect: None });
         }
         true
     }

@@ -32,6 +32,7 @@ pub(in crate::list) use list_view::FpsView;
 
 use super::FileList;
 use super::geom::Rect;
+use crate::list::view_cx::{ViewMut, ViewRead};
 use art::DoorKind;
 use filemar_core::fps::layout::Style;
 use filemar_core::fps::plan::{self, Plan};
@@ -124,130 +125,125 @@ pub(super) struct Fps {
     captured_once: bool,
 }
 
-impl FileList {
-    pub fn is_fps(&self) -> bool {
-        self.core.mode() == ViewMode::Fps
-    }
-
+impl Fps {
     /// The view was switched to the first-person view from `from`.
-    pub(super) fn fps_entered(&mut self, from: ViewMode) {
-        self.views.fps.back_to = Some(from);
-        self.views.fps.built = None;
-        self.views.fps.folder = PathBuf::new();
-        self.views.fps.overlay = Overlay::None;
-        self.views.fps.held = 0;
+    pub(super) fn entered(&mut self, from: ViewMode) {
+        self.back_to = Some(from);
+        self.built = None;
+        self.folder = PathBuf::new();
+        self.overlay = Overlay::None;
+        self.held = 0;
     }
 
     /// The view Esc returns to.
-    fn fps_back_to(&self) -> ViewMode {
-        self.views.fps.back_to.filter(|&m| m != ViewMode::Fps).unwrap_or(ViewMode::Details)
+    fn back_to(&self) -> ViewMode {
+        self.back_to.filter(|&m| m != ViewMode::Fps).unwrap_or(ViewMode::Details)
     }
 
     /// Keeps the room fitting the list (each paint): another folder spawns the player anew, a change of the same
     /// folder rebuilds the room around them.
-    fn fps_sync(&mut self) {
-        let key = (self.core.load_generation, self.core.view_version, self.core.content_version);
-        if self.views.fps.built.is_some_and(|b| (b.0, b.1, b.2) == key && b.3 == self.views.fps.wing) {
+    fn sync(&mut self, vcx: &mut ViewMut<'_>) {
+        let key = (vcx.core.load_generation, vcx.core.view_version, vcx.core.content_version);
+        if self.built.is_some_and(|b| (b.0, b.1, b.2) == key && b.3 == self.wing) {
             return;
         }
-        let new_folder = self.views.fps.folder != self.core.folder;
-        let same_wing = self.views.fps.built.is_some_and(|b| b.3 == self.views.fps.wing) && !new_folder;
-        self.views.fps.plan = plan::plan(self.core.view.len());
+        let new_folder = self.folder != vcx.core.folder;
+        let same_wing = self.built.is_some_and(|b| b.3 == self.wing) && !new_folder;
+        self.plan = plan::plan(vcx.core.view.len());
         if new_folder {
-            self.views.fps.folder = self.core.folder.clone();
-            self.fps_visit();
-            self.views.fps.wing = 0;
-            self.views.fps.live = Default::default();
-            self.views.fps.glide = None;
-            self.views.fps.beam = None;
-        } else if self.views.fps.wing as usize >= self.views.fps.plan.wings.len() {
-            self.views.fps.wing = 0;
+            self.folder = vcx.core.folder.clone();
+            self.visit(vcx);
+            self.wing = 0;
+            self.live = Default::default();
+            self.glide = None;
+            self.beam = None;
+        } else if self.wing as usize >= self.plan.wings.len() {
+            self.wing = 0;
         }
-        let arrival = self.fps_arrival();
+        let arrival = self.arrival(vcx);
         if let Some((wing, _)) = arrival {
-            self.views.fps.wing = wing;
+            self.wing = wing;
         }
-        let keep = same_wing.then(|| std::mem::take(&mut self.views.fps.room));
-        self.fps_build_room(keep.as_ref());
-        self.views.fps.built = Some((key.0, key.1, key.2, self.views.fps.wing));
-        let fps = &mut *self.views.fps;
-        let r = &fps.room;
+        let keep = same_wing.then(|| std::mem::take(&mut self.room));
+        self.build_room(vcx, keep.as_ref());
+        self.built = Some((key.0, key.1, key.2, self.wing));
+        let r = &self.room;
         match arrival {
             Some((_, door)) => {
                 let d = r.doors[door];
                 let (x, y) = d.front(0.7);
-                fps.player = Player::at(r, x, y, d.facing() + std::f32::consts::PI);
+                self.player = Player::at(r, x, y, d.facing() + std::f32::consts::PI);
             }
-            None if new_folder || !same_wing => fps.player = Player::at(r, r.spawn.0, r.spawn.1, r.spawn.2),
+            None if new_folder || !same_wing => self.player = Player::at(r, r.spawn.0, r.spawn.1, r.spawn.2),
             None => {
-                fps.player.keep_inside(r);
-                fps.player.settle(r, 0.0);
+                self.player.keep_inside(r);
+                self.player.settle(r, 0.0);
             }
         }
     }
 
     /// The wing and door the player arrives at after walking out of a subfolder, once that folder is listed.
-    fn fps_arrival(&mut self) -> Option<(u16, usize)> {
-        self.views.fps.came_from.as_ref()?;
-        if self.is_loading() {
+    fn arrival(&mut self, vcx: &mut ViewMut<'_>) -> Option<(u16, usize)> {
+        self.came_from.as_ref()?;
+        if vcx.is_loading() {
             return None;
         }
-        let from = self.views.fps.came_from.take()?;
+        let from = self.came_from.take()?;
         let name = from.file_name()?;
-        let pos = self.core.view.iter().position(|&i| self.core.listing.os_name(i as usize) == name)?;
-        let item = self.core.view[pos];
-        let wing = self.views.fps.plan.leaf_of(pos);
-        let w = &self.views.fps.plan.wings[wing as usize];
-        let doors = self.fps_door_openings(w);
+        let pos = vcx.core.view.iter().position(|&i| vcx.core.listing.os_name(i as usize) == name)?;
+        let item = vcx.core.view[pos];
+        let wing = self.plan.leaf_of(pos);
+        let w = &self.plan.wings[wing as usize];
+        let doors = self.door_openings(&vcx.read(), w);
         let door = doors.iter().position(|&o| o == Opening::Folder(item))? + 1;
         Some((wing, door))
     }
 
     /// The doors of a wing besides its way out: its own wings, or its folders.
-    fn fps_door_openings(&self, w: &plan::Wing) -> Vec<Opening> {
+    fn door_openings(&self, vcx: &ViewRead<'_>, w: &plan::Wing) -> Vec<Opening> {
         if !w.children.is_empty() {
             return w.children.iter().map(|&c| Opening::Wing(c)).collect();
         }
-        let dirs = self.core.view[w.range.clone()].iter().filter(|&&i| self.core.listing.item(i as usize).is_dir());
+        let dirs = vcx.core.view[w.range.clone()].iter().filter(|&&i| vcx.core.listing.item(i as usize).is_dir());
         dirs.map(|&i| Opening::Folder(i)).collect()
     }
 
-    fn fps_build_room(&mut self, keep: Option<&Room>) {
-        let w = self.views.fps.plan.wings[self.views.fps.wing as usize].clone();
-        let out = if self.views.fps.wing == 0 { Opening::Exit } else { Opening::Back };
-        let doors = self.fps_door_openings(&w);
+    fn build_room(&mut self, vcx: &mut ViewMut<'_>, keep: Option<&Room>) {
+        let w = self.plan.wings[self.wing as usize].clone();
+        let out = if self.wing == 0 { Opening::Exit } else { Opening::Back };
+        let doors = self.door_openings(&vcx.read(), &w);
         let files: Vec<(u32, u8)> = if w.children.is_empty() {
-            let range = self.core.view[w.range.clone()].iter().copied();
-            let files = range.filter(|&i| !self.core.listing.item(i as usize).is_dir());
-            files.map(|i| (i, art::class_index(self.fps_class(i)) as u8)).collect()
+            let range = vcx.core.view[w.range.clone()].iter().copied();
+            let files = range.filter(|&i| !vcx.core.listing.item(i as usize).is_dir());
+            files.map(|i| (i, art::class_index(self.class(&vcx.read(), i)) as u8)).collect()
         } else {
             Vec::new()
         };
-        let style = Style::new(self.fps_seed(), files.len());
-        self.views.fps.room = Room::build(out, &doors, &files, style, keep);
-        self.views.fps.light = self.fps_light(&w);
+        let style = Style::new(self.seed(&vcx.read()), files.len());
+        self.room = Room::build(out, &doors, &files, style, keep);
+        self.light = self.light(&vcx.read(), &w);
         let mut counts = [0usize; 8];
         for &(_, zone) in &files {
             counts[zone as usize] += 1;
         }
         let top = FileClass::ALL.into_iter().max_by_key(|&c| counts[art::class_index(c)]);
-        let this_pc = filemar_core::virtual_folder::is_this_pc(&self.core.folder);
-        self.views.fps.theme = if this_pc { art::TECH } else { art::theme_of(top.filter(|_| !files.is_empty())) };
+        let this_pc = filemar_core::virtual_folder::is_this_pc(&vcx.core.folder);
+        self.theme = if this_pc { art::TECH } else { art::theme_of(top.filter(|_| !files.is_empty())) };
     }
 
     /// A number that stays the same for the shown folder and wing, so its room keeps its style.
-    fn fps_seed(&self) -> u64 {
+    fn seed(&self, vcx: &ViewRead<'_>) -> u64 {
         use std::hash::{Hash, Hasher};
         let mut h = std::collections::hash_map::DefaultHasher::new();
-        self.core.folder.hash(&mut h);
-        self.views.fps.wing.hash(&mut h);
+        vcx.core.folder.hash(&mut h);
+        self.wing.hash(&mut h);
         h.finish()
     }
 
     /// How far the light reaches in a wing: further when something in it changed lately, less when all of it is
     /// old, so busy folders are bright and forgotten ones dim.
-    fn fps_light(&self, w: &plan::Wing) -> f32 {
-        let newest = self.core.view[w.range.clone()].iter().map(|&i| self.core.listing.item(i as usize).modified).max();
+    fn light(&self, vcx: &ViewRead<'_>, w: &plan::Wing) -> f32 {
+        let newest = vcx.core.view[w.range.clone()].iter().map(|&i| vcx.core.listing.item(i as usize).modified).max();
         let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
         let ages = crate::theme::fps::LIGHT_AGE;
         let factor = match newest.map(|m| now - m) {
@@ -259,29 +255,29 @@ impl FileList {
         crate::theme::fps::LIGHT_RANGE * factor
     }
 
-    fn fps_visit(&mut self) {
-        let v = &mut self.views.fps.visited;
-        if !v.contains(&self.core.folder) {
-            v.push(self.core.folder.clone());
+    fn visit(&mut self, vcx: &mut ViewMut<'_>) {
+        let v = &mut self.visited;
+        if !v.contains(&vcx.core.folder) {
+            v.push(vcx.core.folder.clone());
             if v.len() > crate::theme::fps::VISITED_MAX {
                 v.remove(0);
             }
         }
     }
 
-    fn fps_class(&self, item: u32) -> FileClass {
-        FileClass::of(self.core.listing.ext(item as usize))
+    fn class(&self, vcx: &ViewRead<'_>, item: u32) -> FileClass {
+        FileClass::of(vcx.core.listing.ext(item as usize))
     }
 
     /// The kind of door `d` of the room.
-    fn fps_door_kind(&self, d: usize) -> DoorKind {
-        match self.views.fps.room.doors[d].opening {
+    fn door_kind(&self, vcx: &ViewRead<'_>, d: usize) -> DoorKind {
+        match self.room.doors[d].opening {
             Opening::Exit => DoorKind::Exit,
             Opening::Back => DoorKind::Back,
             Opening::Wing(_) => DoorKind::Wing,
-            Opening::Folder(_) if filemar_core::virtual_folder::is_this_pc(&self.core.folder) => DoorKind::Elevator,
+            Opening::Folder(_) if filemar_core::virtual_folder::is_this_pc(&vcx.core.folder) => DoorKind::Elevator,
             Opening::Folder(i) => {
-                let it = self.core.listing.item(i as usize);
+                let it = vcx.core.listing.item(i as usize);
                 if it.is_link() {
                     DoorKind::Portal
                 } else if it.is_hidden() {
@@ -294,10 +290,10 @@ impl FileList {
     }
 
     /// The list item a target stands for (a file, or the folder behind a door).
-    fn fps_target_item(&self, t: Target) -> Option<u32> {
+    fn target_item(&self, t: Target) -> Option<u32> {
         match t {
             Target::File(i) => Some(i),
-            Target::Door(d) => match self.views.fps.room.doors.get(d as usize)?.opening {
+            Target::Door(d) => match self.room.doors.get(d as usize)?.opening {
                 Opening::Folder(i) => Some(i),
                 _ => None,
             },
@@ -306,22 +302,22 @@ impl FileList {
 
     /// "first – last": the names a wing holds, each cut to as few letters as tell it apart from the neighboring
     /// wings (like a dictionary's guide words).
-    fn fps_wing_range(&self, wing: u16) -> String {
-        let r = self.views.fps.plan.wings[wing as usize].range.clone();
+    fn wing_range(&self, vcx: &ViewRead<'_>, wing: u16) -> String {
+        let r = self.plan.wings[wing as usize].range.clone();
         if r.is_empty() {
             return String::new();
         }
-        let name = |pos: usize| self.display_name(self.core.view[pos] as usize);
+        let name = |pos: usize| vcx.display_name(vcx.core.view[pos] as usize);
         let before = (r.start > 0).then(|| name(r.start - 1));
-        let after = (r.end < self.core.view.len()).then(|| name(r.end));
+        let after = (r.end < vcx.core.view.len()).then(|| name(r.end));
         let first = plan::guide_word(name(r.start), before, crate::theme::fps::GUIDE_MAX);
         let last = plan::guide_word(name(r.end - 1), after, crate::theme::fps::GUIDE_MAX);
         filemar_core::tf!("fps.wing_range", first, last)
     }
 
     /// Shows a short message above the status bar; one frame after its time takes it away again.
-    fn fps_toast(&mut self, text: String, cx: &mut gpui::Context<Self>) {
-        self.views.fps.toast = Some((text, crate::anim::now()));
+    fn toast(&mut self, text: String, cx: &mut gpui::Context<FileList>) {
+        self.toast = Some((text, crate::anim::now()));
         let wait = std::time::Duration::from_secs_f64(crate::theme::fps::TOAST);
         cx.spawn(async move |this, cx| {
             cx.background_executor().timer(wait).await;
@@ -331,37 +327,36 @@ impl FileList {
     }
 
     /// Puts the player in front of the item at view position `pos` (switching to its wing).
-    fn fps_teleport_to(&mut self, item: u32) {
-        let Some(pos) = self.core.view.iter().position(|&i| i == item) else { return };
-        self.fps_sync();
-        let wing = self.views.fps.plan.leaf_of(pos);
-        if wing != self.views.fps.wing {
-            self.views.fps.wing = wing;
-            self.fps_build_room(None);
-            self.views.fps.built =
-                Some((self.core.load_generation, self.core.view_version, self.core.content_version, wing));
+    fn teleport_to(&mut self, vcx: &mut ViewMut<'_>, item: u32) {
+        let Some(pos) = vcx.core.view.iter().position(|&i| i == item) else { return };
+        self.sync(vcx);
+        let wing = self.plan.leaf_of(pos);
+        if wing != self.wing {
+            self.wing = wing;
+            self.build_room(vcx, None);
+            self.built = Some((vcx.core.load_generation, vcx.core.view_version, vcx.core.content_version, wing));
         }
-        self.views.fps.glide = None;
-        let r = &self.views.fps.room;
+        self.glide = None;
+        let r = &self.room;
         if let Some(s) = r.spot_of(item).map(|s| r.spots[s]) {
             let (x, y, angle) = r.view_of(&s);
-            self.views.fps.player = Player::at(r, x, y, angle);
+            self.player = Player::at(r, x, y, angle);
         } else if let Some(d) = r.door_of(Opening::Folder(item)).map(|d| r.doors[d]) {
             let (x, y) = d.front(1.3);
-            self.views.fps.player = Player::at(r, x, y, d.facing());
+            self.player = Player::at(r, x, y, d.facing());
         }
-        self.core.sel.cursor = Some(item);
+        vcx.core.sel.cursor = Some(item);
     }
 
     /// Where the rename field shows: under the aimed item's panel.
-    pub(in crate::list) fn fps_rename_rect(&self, height: f32) -> Rect {
-        let a = self.views.fps.area;
+    pub(in crate::list) fn rename_rect(&self, height: f32) -> Rect {
+        let a = self.area;
         let w = crate::theme::fps::PANEL_W.min(a.width() - 32.0);
         Rect::from_min_size(super::geom::v2(a.center().x - w / 2.0, a.top() + 110.0), super::geom::v2(w, height))
     }
 
     /// Where a context menu opened with the keyboard appears: at the crosshair.
-    pub(in crate::list) fn fps_context_anchor(&self) -> gpui::Point<gpui::Pixels> {
-        self.views.fps.area.center().to_point()
+    pub(in crate::list) fn context_anchor(&self) -> gpui::Point<gpui::Pixels> {
+        self.area.center().to_point()
     }
 }
