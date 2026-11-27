@@ -207,7 +207,8 @@ impl Metro {
 
     /// The station under screen point `p`.
     fn station_at(&self, p: V2) -> Option<u32> {
-        (0..self.map.stations.len() as u32).find(|&s| {
+        // A station whose folder is gone stays drawn until the next paint builds the map again: no target.
+        (0..self.map.stations.len() as u32).filter(|&s| self.map.stations[s as usize].node != NONE).find(|&s| {
             let r = self.station_radius(s) + tm::HIT_SLACK;
             let d = self.station_screen(s) - p;
             d.x * d.x + d.y * d.y <= r * r
@@ -217,7 +218,8 @@ impl Metro {
     /// The station whose "+n" count is under screen point `p`.
     fn count_at(&self, p: V2) -> Option<u32> {
         let slack = v2(-tm::COUNT_SLACK, -tm::COUNT_SLACK);
-        self.counts.iter().find(|(r, _)| r.shrink2(slack).contains(p)).map(|&(_, s)| s)
+        let here = |s: u32| self.map.stations.get(s as usize).is_some_and(|st| st.node != NONE);
+        self.counts.iter().find(|(r, s)| here(*s) && r.shrink2(slack).contains(p)).map(|&(_, s)| s)
     }
 
     /// The station of the keyboard focus, if on the map.

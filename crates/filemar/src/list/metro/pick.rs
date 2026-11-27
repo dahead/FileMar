@@ -30,7 +30,11 @@ impl FileList {
         if below.is_empty() {
             return;
         }
-        let names: HashMap<&OsStr, u32> = below.map(|c| (tree.os_name(mt.map.stations[c as usize].node), c)).collect();
+        // A station whose folder the watcher removed has no node until the map is built again.
+        let names: HashMap<&OsStr, u32> = below
+            .filter(|&c| mt.map.stations[c as usize].node != NONE)
+            .map(|c| (tree.os_name(mt.map.stations[c as usize].node), c))
+            .collect();
         for &i in &self.view {
             if self.listing.item(i as usize).is_dir()
                 && let Some(&c) = names.get(self.listing.os_name(i as usize))

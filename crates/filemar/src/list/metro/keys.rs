@@ -106,6 +106,9 @@ impl FileList {
 
     /// Moves the focus to station `s` from the keyboard: it alone is selected, Shift adds it, Ctrl only focuses it.
     pub(super) fn metro_key_go(&mut self, s: u32, m: Modifiers, cx: &mut Context<Self>) {
+        if self.metro.map.stations[s as usize].node == NONE {
+            return; // its folder is gone, the next paint builds the map without it
+        }
         if m.control || m.platform {
             self.metro.cursor = Some(self.metro.map.stations[s as usize].node);
         } else {
@@ -129,7 +132,9 @@ impl FileList {
         let start = self.metro.cursor_station().map_or(0, |s| s + skip_current as u32);
         let found = (0..n).map(|k| (start + k) % n).find(|&s| {
             let node = map.stations[s as usize].node;
-            if node == 0 {
+            if node == NONE {
+                false
+            } else if node == 0 {
                 self.metro_top_name().to_lowercase().starts_with(prefix)
             } else {
                 tree.lower(node).starts_with(prefix)

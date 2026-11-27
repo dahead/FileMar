@@ -59,6 +59,7 @@ impl FileList {
         keep(&mut mt.unfolded);
         keep(&mut mt.picked);
         mt.cursor = mt.cursor.map(node).filter(|&n| n != NONE);
+        mt.tip = mt.tip.map(|(r, n)| (r, node(n))).filter(|t| t.1 != NONE);
         if let Some(built) = &mut mt.built {
             built.2 = built.2.map(node).filter(|&n| n != NONE);
         }
