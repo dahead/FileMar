@@ -149,12 +149,12 @@ impl Fps {
         if self.built.is_some_and(|b| (b.0, b.1) == key && b.2 == self.wing) {
             return;
         }
-        let new_folder = self.folder != vcx.core.folder;
+        let new_folder = self.folder != vcx.core.folder();
         // Spots go to the same item indices again: only while they still mean the same files.
         let same_wing = self.built.is_some_and(|b| b.2 == self.wing && vcx.core.accepts(b.0.index)) && !new_folder;
         self.plan = plan::plan(vcx.core.view().len());
         if new_folder {
-            self.folder = vcx.core.folder.clone();
+            self.folder = vcx.core.folder().to_path_buf();
             self.visit(vcx);
             self.wing = 0;
             self.live = Default::default();
@@ -230,7 +230,7 @@ impl Fps {
             counts[zone as usize] += 1;
         }
         let top = FileClass::ALL.into_iter().max_by_key(|&c| counts[art::class_index(c)]);
-        let this_pc = filemar_core::virtual_folder::is_this_pc(&vcx.core.folder);
+        let this_pc = filemar_core::virtual_folder::is_this_pc(vcx.core.folder());
         self.theme = if this_pc { art::TECH } else { art::theme_of(top.filter(|_| !files.is_empty())) };
     }
 
@@ -238,7 +238,7 @@ impl Fps {
     fn seed(&self, vcx: &ViewRead<'_>) -> u64 {
         use std::hash::{Hash, Hasher};
         let mut h = std::collections::hash_map::DefaultHasher::new();
-        vcx.core.folder.hash(&mut h);
+        vcx.core.folder().hash(&mut h);
         self.wing.hash(&mut h);
         h.finish()
     }
@@ -260,8 +260,8 @@ impl Fps {
 
     fn visit(&mut self, vcx: &mut ViewMut<'_>) {
         let v = &mut self.visited;
-        if !v.contains(&vcx.core.folder) {
-            v.push(vcx.core.folder.clone());
+        if !v.iter().any(|p| p == vcx.core.folder()) {
+            v.push(vcx.core.folder().to_path_buf());
             if v.len() > crate::theme::fps::VISITED_MAX {
                 v.remove(0);
             }
@@ -278,7 +278,7 @@ impl Fps {
             Opening::Exit => DoorKind::Exit,
             Opening::Back => DoorKind::Back,
             Opening::Wing(_) => DoorKind::Wing,
-            Opening::Folder(_) if filemar_core::virtual_folder::is_this_pc(&vcx.core.folder) => DoorKind::Elevator,
+            Opening::Folder(_) if filemar_core::virtual_folder::is_this_pc(vcx.core.folder()) => DoorKind::Elevator,
             Opening::Folder(i) => {
                 let it = vcx.core.listing.item(i);
                 if it.is_link() {

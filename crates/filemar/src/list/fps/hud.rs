@@ -79,7 +79,7 @@ impl Fps {
         let mut size = String::new();
         super::super::format::size_human(bytes, &mut size);
         let n = vcx.core.view().len();
-        let depth = chain(&vcx.core.folder).len().saturating_sub(1);
+        let depth = chain(vcx.core.folder()).len().saturating_sub(1);
         let stats = [
             tf!("fps.level", -(depth as i64)),
             tn!("common.items", n, n),
@@ -106,7 +106,7 @@ impl Fps {
     /// The path as breadcrumbs from the left, the front ones dropped when they do not fit before `right`.
     fn paint_crumbs(&mut self, vcx: &mut ViewMut<'_>, pt: &mut Painter, bar: Rect, right: f32) {
         let y = bar.center().y;
-        let chain = chain(&vcx.core.folder);
+        let chain = chain(vcx.core.folder());
         let names: Vec<String> = chain.iter().map(|p| self.folder_name(p)).collect();
         let sep = " › ";
         let sep_w = f32::from(pt.shape(sep, Size::Body, tf::PLATE_DIM).width());
@@ -214,7 +214,7 @@ impl Fps {
         let Some((_, path)) = self.hud.crumbs.iter().find(|(r, _)| r.contains(p)).cloned() else {
             return false;
         };
-        if path != vcx.core.folder {
+        if path != vcx.core.folder() {
             vcx.request(ListRequest::Navigate { path, reselect: None });
         }
         true

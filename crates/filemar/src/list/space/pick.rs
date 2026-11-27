@@ -268,7 +268,7 @@ impl Space {
             Some(h) => h.parent,
             None => self.focus,
         };
-        let path = self.path(&vcx.read(), node).unwrap_or_else(|| vcx.core.folder.clone());
+        let path = self.path(&vcx.read(), node).unwrap_or_else(|| vcx.core.folder().to_path_buf());
         if dragged.contains(&path) {
             return None;
         }

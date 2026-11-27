@@ -106,7 +106,7 @@ pub(super) fn icon(
     // Search results lie in subfolders (a path per visible item, only while results are shown).
     let folder = match list.in_search() {
         true => std::borrow::Cow::Owned(list.item_folder(i)),
-        false => std::borrow::Cow::Borrowed(list.core.folder.as_path()),
+        false => std::borrow::Cow::Borrowed(list.core.folder()),
     };
     // Items on a server are not on this computer: their type's icon (no file is read for it).
     let local = !filemar_core::remote::is_remote(&folder);

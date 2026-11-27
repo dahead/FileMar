@@ -116,9 +116,9 @@ impl Scape {
     /// The path of the folder or file block `b` stands for.
     pub(super) fn block_path(&self, vcx: &ViewRead<'_>, b: u32) -> Option<PathBuf> {
         match self.scene.blocks.get(b as usize)?.owner {
-            Owner::Root => Some(vcx.core.folder.clone()),
+            Owner::Root => Some(vcx.core.folder().to_path_buf()),
             Owner::Row(row) => vcx.core.view().get(row as usize).map(|&i| vcx.item_path(i)),
-            Owner::Node(n) => self.tree.as_deref().map(|t| t.path(&vcx.core.folder, n)),
+            Owner::Node(n) => self.tree.as_deref().map(|t| t.path(vcx.core.folder(), n)),
             Owner::Behind(_) => None,
         }
     }
@@ -179,7 +179,7 @@ impl Scape {
     fn pruned_owners(&self, vcx: &ViewRead<'_>) -> HashSet<Owner> {
         let mut owners = HashSet::new();
         for path in &self.pruned {
-            let Ok(rel) = path.strip_prefix(&vcx.core.folder) else { continue };
+            let Ok(rel) = path.strip_prefix(vcx.core.folder()) else { continue };
             let down = names(rel);
             let owner = match &down[..] {
                 [] => Some(Owner::Root),

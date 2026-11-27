@@ -49,9 +49,9 @@ impl Scape {
     /// the shown folder's own platform) while the scene still shows the folder being left.
     pub(in crate::list) fn leaving(&mut self, vcx: &mut ViewMut<'_>, to: &Path) {
         self.arrival = None;
-        let current = self.built == Some(self.scene_key(&vcx.read())) && self.placed_for == vcx.core.folder;
+        let current = self.built == Some(self.scene_key(&vcx.read())) && self.placed_for == vcx.core.folder();
         // Search results come from many folders: their platforms are no subfolders of the shown one.
-        if !self.is_landscape(&vcx.read()) || !current || vcx.in_search() || vcx.core.folder.as_os_str().is_empty() {
+        if !self.is_landscape(&vcx.read()) || !current || vcx.in_search() || vcx.core.folder().as_os_str().is_empty() {
             return;
         }
         self.note_trail(vcx, to);
@@ -59,15 +59,15 @@ impl Scape {
         let sibling = self
             .block_of_path(&vcx.read(), to)
             .filter(|&b| matches!(self.scene.blocks[b as usize].owner, Owner::Behind(_)));
-        let arrival = if let Some(b) = sibling.filter(|_| to.parent() == vcx.core.folder.parent()) {
+        let arrival = if let Some(b) = sibling.filter(|_| to.parent() == vcx.core.folder().parent()) {
             let front = self.scene.blocks[b as usize].front();
             Some(Arrival::Into(shifted(camera, -front)))
-        } else if let Ok(rel) = to.strip_prefix(&vcx.core.folder) {
+        } else if let Ok(rel) = to.strip_prefix(vcx.core.folder()) {
             self.platform_of(&vcx.read(), &names(rel)).map(|(b, _)| {
                 let front = self.scene.blocks[b as usize].front();
                 Arrival::Into(shifted(camera, -front))
             })
-        } else if let Ok(rel) = vcx.core.folder.strip_prefix(to) {
+        } else if let Ok(rel) = vcx.core.folder().strip_prefix(to) {
             let down = names(rel);
             let root = self.scene.blocks.first().filter(|_| !down.is_empty());
             root.map(|root| Arrival::Out { camera: shifted(camera, -root.front()), down })
@@ -81,7 +81,7 @@ impl Scape {
     /// (going up, the folder may still be read: the flight waits for it).
     pub(super) fn arrive(&mut self, vcx: &mut ViewMut<'_>, cx: &gpui::App) {
         // One left for another folder (the tab showed it in another view) is of no use.
-        let Some(pending) = self.arrival.take().filter(|p| p.to == vcx.core.folder) else { return };
+        let Some(pending) = self.arrival.take().filter(|p| p.to == vcx.core.folder()) else { return };
         let scene = &self.scene;
         let start = match &pending.arrival {
             Arrival::Into(camera) => match scene.blocks.first() {

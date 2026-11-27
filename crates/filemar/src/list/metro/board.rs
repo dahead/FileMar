@@ -202,7 +202,7 @@ impl FileList {
         let left = dot.x + tm::STOP_RADIUS + tm::LABEL_GAP;
         let kicker = pt.shape(t("metro.departures"), Size::Small, faded(c.board_text, KICKER));
         pt.line(&kicker, left, top + small / 2.0, Size::Small);
-        let name = self.core.folder.file_name().unwrap_or(self.core.folder.as_os_str()).to_string_lossy();
+        let name = self.core.folder().file_name().unwrap_or(self.core.folder().as_os_str()).to_string_lossy();
         let max = (band.right() - m::CELL_PAD - left).max(0.0);
         let (line, _) = pt.name_line_in(&name, Size::Map, c.board_text, max);
         pt.line(&line, left, dot.y, Size::Map);

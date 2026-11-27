@@ -290,7 +290,7 @@ impl FileList {
     }
 
     pub fn folder(&self) -> &Path {
-        &self.core.folder
+        self.core.folder()
     }
 
     /// The name shown for `item`: a drive's label in This PC, else its name.

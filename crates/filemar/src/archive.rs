@@ -55,6 +55,21 @@ pub fn in_archive(path: &Path) -> bool {
     false
 }
 
+/// The folders named like archives that the folder readers found to be real ([`learn`], [`note_folder`]), for
+/// telling archives from folders when a path's kind is parsed.
+pub struct LearnedFolders;
+
+impl filemar_core::place::RealFolders for LearnedFolders {
+    fn is_real_folder(&self, path: &Path) -> bool {
+        real_folders().contains(path)
+    }
+}
+
+/// The place `path` names, archives told from real folders by what the folder readers learned. No I/O.
+pub fn place(path: PathBuf) -> filemar_core::place::Place {
+    filemar_core::place::Place::parse(path, &LearnedFolders)
+}
+
 /// Checks the components of `path` with an archive ending on disk: real folders are remembered, an archive file ends
 /// the check (and is forgotten as a folder). Blocking; the folder loader calls it on its worker.
 pub fn learn(path: &Path) {

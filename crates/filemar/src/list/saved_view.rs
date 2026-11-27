@@ -36,7 +36,7 @@ impl FileList {
 
     /// Searches the saved search the list's path names (again); a saved search that is gone leaves a note.
     pub(super) fn open_saved_search(&mut self, cx: &mut Context<Self>) {
-        let Some(name) = virtual_folder::search_name(&self.core.folder) else { return };
+        let Some(name) = virtual_folder::search_name(self.core.folder()) else { return };
         let found = saved_search::by_name(&Shared::get(cx).settings.saved_searches, name).cloned();
         self.only_filter_find();
         match found {
@@ -85,8 +85,8 @@ impl FileList {
         let (renamed, changed) = (now.name != shown.name, !now.same_criteria(shown));
         let now = now.clone();
         if renamed {
-            self.core.folder = virtual_folder::search_path(&now.name);
-            cx.emit(ListEvent::Shown(self.core.folder.clone()));
+            self.core.set_folder(virtual_folder::search_path(&now.name));
+            cx.emit(ListEvent::Shown(self.core.folder().to_path_buf()));
         }
         if changed {
             self.run_saved(now);

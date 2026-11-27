@@ -252,9 +252,9 @@ impl Scape {
     /// Brings the scene and the camera up to date before a frame: rebuilds the scene when the shown items or the
     /// scan changed, places the camera for a new folder, and flies to the cursor item when it moved out of sight.
     fn sync(&mut self, vcx: &mut ViewMut<'_>, cx: &mut Context<FileList>) {
-        let new_folder = self.placed_for != vcx.core.folder || self.placed_fsn != (vcx.core.mode() == ViewMode::Fsn);
+        let new_folder = self.placed_for != vcx.core.folder() || self.placed_fsn != (vcx.core.mode() == ViewMode::Fsn);
         if new_folder {
-            self.placed_for = vcx.core.folder.clone();
+            self.placed_for = vcx.core.folder().to_path_buf();
             self.placed_fsn = vcx.core.mode() == ViewMode::Fsn;
             self.roads = road::RoadState::default();
             self.forget_scan();
@@ -427,10 +427,10 @@ impl Scape {
         match owner {
             Owner::Root => vcx
                 .core
-                .folder
+                .folder()
                 .file_name()
                 .and_then(|n| n.to_str())
-                .unwrap_or_else(|| vcx.core.folder.to_str().unwrap_or("")),
+                .unwrap_or_else(|| vcx.core.folder().to_str().unwrap_or("")),
             Owner::Row(row) => vcx.display_name(vcx.core.view()[row as usize]),
             Owner::Node(n) => self.tree.as_ref().map_or("", |t| t.name(n)),
             Owner::Behind(i) => self.behind_name(i),

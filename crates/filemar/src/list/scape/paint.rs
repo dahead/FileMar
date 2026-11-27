@@ -396,7 +396,7 @@ impl Scape {
                     }
                     Look::Platform { read: false } => out[0] = t("scape.not_read").to_owned(),
                 }
-                let path = tree.path(&vcx.core.folder, n);
+                let path = tree.path(vcx.core.folder(), n);
                 out[3] = path.to_string_lossy().into_owned();
             }
             Owner::Behind(i) => self.describe_behind(i, out),

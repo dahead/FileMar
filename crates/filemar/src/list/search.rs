@@ -117,9 +117,9 @@ impl FileList {
         }
         if self.search.is_none() {
             // Keep the folder's items in the cache, so leaving the search shows them at once.
-            let folder = self.core.folder.clone();
+            let folder = self.core.folder().to_path_buf();
             self.stash();
-            self.core.folder = folder;
+            self.core.set_folder(folder);
         }
         // Names below the folder are always searched recursively (this folder alone is filtered instead).
         let recursive = scope != Scope::Contents || self.find.recursive;
@@ -128,7 +128,7 @@ impl FileList {
             Scope::Contents => Job::Contents(query.to_owned()),
             _ => Job::Names(query.to_owned()),
         };
-        let root = self.core.folder.clone();
+        let root = self.core.folder().to_path_buf();
         self.begin_results(scope, query, root, None, job, options);
     }
 
@@ -191,7 +191,7 @@ impl FileList {
             return;
         }
         let find = std::mem::take(&mut self.find);
-        let folder = self.core.folder.clone();
+        let folder = self.core.folder().to_path_buf();
         self.show_folder(folder, cx);
         self.find = find;
         self.rebuild_view();

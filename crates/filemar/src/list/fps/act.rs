@@ -33,7 +33,7 @@ impl Fps {
         match then {
             Then::Enter(path) => vcx.request(ListRequest::Navigate { path, reselect: None }),
             Then::Parent => {
-                self.came_from = Some(vcx.core.folder.clone());
+                self.came_from = Some(vcx.core.folder().to_path_buf());
                 vcx.request(ListRequest::GoUp);
             }
             Then::Teleport(r) => {
@@ -94,7 +94,7 @@ impl Fps {
 
     /// Walks out through the exit to the parent folder.
     pub(super) fn parent(&mut self, vcx: &mut ViewMut<'_>, cx: &mut Context<FileList>) {
-        if filemar_core::virtual_folder::parent(&vcx.core.folder, true).is_none() {
+        if filemar_core::virtual_folder::parent(vcx.core.folder(), true).is_none() {
             self.toast(t("fps.top_level").to_owned(), cx);
             return cx.notify();
         }
@@ -192,7 +192,7 @@ impl Fps {
         if self.inventory.is_empty() {
             return;
         }
-        if vcx.core.is_read_only() || filemar_core::virtual_folder::is_virtual(&vcx.core.folder) {
+        if vcx.core.is_read_only() || filemar_core::virtual_folder::is_virtual(vcx.core.folder()) {
             self.toast(t("fps.cannot_drop_here").to_owned(), cx);
             return cx.notify();
         }
@@ -200,7 +200,7 @@ impl Fps {
         let n = paths.len();
         let kind = if moving { OpKind::Move } else { OpKind::Copy };
         let read_only = std::mem::take(&mut self.from_read_only);
-        cx.emit(ListEvent::Transfer { kind, paths, read_only, target: vcx.core.folder.clone() });
+        cx.emit(ListEvent::Transfer { kind, paths, read_only, target: vcx.core.folder().to_path_buf() });
         self.toast(if moving { tn!("fps.dropped_move", n, n) } else { tn!("fps.dropped_copy", n, n) }, cx);
         cx.notify();
     }

@@ -26,7 +26,7 @@ impl Metro {
         let (Some(anchor), Some(tree)) = (self.anchor.as_deref(), self.tree.clone()) else {
             return;
         };
-        let Some(node) = Self::node_of(&tree, anchor, &vcx.core.folder) else { return };
+        let Some(node) = Self::node_of(&tree, anchor, vcx.core.folder()) else { return };
         let listing = &vcx.core.listing;
         let folder = |&&i: &&ItemIx| listing[i].is_dir();
         let shown = |&&i: &&ItemIx| vcx.core.show_hidden || !listing[i].is_hidden();

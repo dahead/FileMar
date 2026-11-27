@@ -106,7 +106,7 @@ impl Fps {
             buf.clear();
             let (title, color): (String, Rgba) = match door.opening {
                 Opening::Exit => {
-                    let parent = filemar_core::virtual_folder::parent(&vcx.core.folder, true);
+                    let parent = filemar_core::virtual_folder::parent(vcx.core.folder(), true);
                     let name = parent.as_deref().map(|p| self.folder_name(p)).unwrap_or_default();
                     (if name.is_empty() { t("fps.exit").to_owned() } else { tf!("fps.exit_to", name) }, tf::EXIT_SIGN)
                 }
@@ -224,7 +224,7 @@ impl Fps {
             }
             (Target::Door(d), None) => match self.room.doors[d as usize].opening {
                 Opening::Exit => {
-                    let parent = filemar_core::virtual_folder::parent(&vcx.core.folder, true);
+                    let parent = filemar_core::virtual_folder::parent(vcx.core.folder(), true);
                     let path = parent.as_deref().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
                     (t("fps.exit").to_owned(), t("fps.exit_hint").to_owned(), path)
                 }

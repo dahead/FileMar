@@ -287,14 +287,14 @@ impl Metro {
         let local = !vcx.in_search() && vcx.core.has_local_items();
         let hidden = Shared::get(cx).settings.show_hidden;
         let keep = match (&self.anchor, &self.tree) {
-            (Some(a), _) if !local => *a == vcx.core.folder,
-            (Some(a), None) => vcx.core.folder.starts_with(a),
-            (Some(a), Some(tree)) => Self::node_of(tree, a, &vcx.core.folder).is_some(),
+            (Some(a), _) if !local => *a == vcx.core.folder(),
+            (Some(a), None) => vcx.core.folder().starts_with(a),
+            (Some(a), Some(tree)) => Self::node_of(tree, a, vcx.core.folder()).is_some(),
             (None, _) => false,
         };
         let fits = self.scan.fits_list(local, hidden, vcx.built_stamp(), self.refreshes);
         if !keep {
-            self.anchor = Some(vcx.core.folder.clone());
+            self.anchor = Some(vcx.core.folder().to_path_buf());
             self.tree = None;
             self.here = None;
             self.unfolded.clear();

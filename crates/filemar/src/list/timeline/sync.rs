@@ -149,14 +149,14 @@ impl Timeline {
     /// `Some(true)` for a new folder (with the full flash), `Some(false)` for a new unit.
     fn setup(&mut self, vcx: &mut ViewMut<'_>, unit: timeline::TimeUnit) -> Option<bool> {
         match &self.scaled_for {
-            Some((folder, u)) if *folder == vcx.core.folder && *u == unit => None,
-            Some((folder, _)) if *folder == vcx.core.folder && vcx.is_loading() => {
+            Some((folder, u)) if *folder == vcx.core.folder() && *u == unit => None,
+            Some((folder, _)) if *folder == vcx.core.folder() && vcx.is_loading() => {
                 // The unit that fits changes while the items stream in: nothing to travel to.
-                self.scaled_for = Some((vcx.core.folder.clone(), unit));
+                self.scaled_for = Some((vcx.core.folder().to_path_buf(), unit));
                 None
             }
-            Some((folder, _)) if *folder == vcx.core.folder => {
-                self.scaled_for = Some((vcx.core.folder.clone(), unit));
+            Some((folder, _)) if *folder == vcx.core.folder() => {
+                self.scaled_for = Some((vcx.core.folder().to_path_buf(), unit));
                 (self.zoom, self.glide) = (None, None);
                 // Reached by zooming: the skyline keeps its length; else it is spread over the view.
                 match self.pending_pitch.take() {
@@ -168,7 +168,7 @@ impl Timeline {
                 std::mem::take(&mut self.unit_requested).then_some(false)
             }
             _ => {
-                self.scaled_for = Some((vcx.core.folder.clone(), unit));
+                self.scaled_for = Some((vcx.core.folder().to_path_buf(), unit));
                 (self.zoom, self.glide) = (None, None);
                 (self.fitted, self.pending_pitch, self.unit_requested) = (true, None, false);
                 self.pending_anchor = None;

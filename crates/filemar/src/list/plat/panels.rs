@@ -185,7 +185,7 @@ impl Plat {
                     self.warp_to(vcx, i, cx);
                 }
             }
-            Hit::Place(p) if *p != vcx.core.folder => {
+            Hit::Place(p) if *p != vcx.core.folder() => {
                 vcx.request(ListRequest::Navigate { path: p.clone(), reselect: None })
             }
             Hit::Place(_) => {}

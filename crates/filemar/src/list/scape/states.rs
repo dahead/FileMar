@@ -47,7 +47,7 @@ impl Scape {
             s.cut_key = Some(key);
             s.cut.clear();
             if let (Some(cut), Some(tree)) = (cut, self.tree.as_deref())
-                && let Some(folder) = tree.find(&vcx.core.folder, &cut.folder)
+                && let Some(folder) = tree.find(vcx.core.folder(), &cut.folder)
             {
                 s.cut.extend(tree.children(folder).filter(|&c| cut.names.contains(tree.name(c))));
             }
@@ -56,12 +56,12 @@ impl Scape {
         let key = (colors.version(), version);
         if s.colors_key != Some(key) {
             s.colors_key = Some(key);
-            s.root_color = colors.inherited(&vcx.core.folder);
+            s.root_color = colors.inherited(vcx.core.folder());
             s.colors.clear();
             if !colors.is_empty()
                 && let Some(tree) = self.tree.as_deref()
             {
-                s.colors = node_colors(tree, &vcx.core.folder, colors, s.root_color);
+                s.colors = node_colors(tree, vcx.core.folder(), colors, s.root_color);
             }
         }
         let key = (shared.settings_version, s.values_version);

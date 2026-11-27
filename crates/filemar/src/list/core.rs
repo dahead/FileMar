@@ -14,12 +14,13 @@ use crate::theme::metrics as m;
 use filemar_core::listing::changes::NameIndex;
 use filemar_core::listing::sort::SortOrder;
 use filemar_core::listing::{ItemIx, Listing};
+use filemar_core::place::Place;
 use filemar_core::settings::ViewMode;
 use filemar_core::virtual_folder;
 use filemar_platform::ParentWindow;
 use filemar_platform::Platform;
 use gpui::FocusHandle;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::mpsc::Sender;
 use std::time::Instant;
@@ -29,7 +30,9 @@ const DRAG_SCROLL_EDGE: f32 = 28.0;
 
 pub(super) struct ListCore {
     pub platform: &'static dyn Platform,
-    pub folder: PathBuf,
+    /// The shown place: read through [`Self::folder`], set only through [`Self::set_folder`], so
+    /// the path and its kind stay in step.
+    folder: Place,
     /// Changed only by `FileList::switch_mode` (`view.rs`), through [`Self::replace_mode`].
     mode: ViewMode,
     /// The shown folder's items; shared so a worker can read it without a copy (comparing the two lists). Change it
@@ -115,7 +118,7 @@ impl ListCore {
     ) -> Self {
         ListCore {
             platform,
-            folder: PathBuf::new(),
+            folder: Place::default(),
             mode,
             listing: Arc::default(),
             names: NameIndex::default(),
@@ -145,6 +148,28 @@ impl ListCore {
         }
     }
 
+    /// The shown folder's path.
+    pub fn folder(&self) -> &Path {
+        self.folder.path()
+    }
+
+    /// Shows `folder` from now on: the only place the folder changes; its kind is parsed here.
+    pub fn set_folder(&mut self, folder: PathBuf) {
+        self.folder = crate::archive::place(folder);
+    }
+
+    /// The shown folder, leaving none (the list's items go to the cache).
+    pub fn take_folder(&mut self) -> PathBuf {
+        std::mem::take(&mut self.folder).into_path()
+    }
+
+    /// Parses the folder again: the folder reader learned whether a name like `backup.zip` is an archive or a real
+    /// folder.
+    pub fn reparse_folder(&mut self) {
+        let folder = std::mem::take(&mut self.folder);
+        self.folder = folder.reparse(&crate::archive::LearnedFolders);
+    }
+
     pub fn mode(&self) -> ViewMode {
         self.mode
     }
@@ -157,13 +182,13 @@ impl ListCore {
 
     /// Items inside a ZIP file (and virtual folders) cannot be changed.
     pub(super) fn is_read_only(&self) -> bool {
-        crate::archive::in_archive(&self.folder) || filemar_core::virtual_folder::is_virtual(&self.folder)
+        crate::archive::in_archive(self.folder()) || filemar_core::virtual_folder::is_virtual(self.folder())
     }
 
     /// The folder is on a server: writable, but its items are not on this computer (no tags, media facts, folder
     /// sizes, links or thumbnails; opened through a temporary copy).
     pub(super) fn is_remote(&self) -> bool {
-        filemar_core::remote::is_remote(&self.folder)
+        filemar_core::remote::is_remote(self.folder())
     }
 
     /// The items are files on this computer that can be read and changed in place.
@@ -173,22 +198,22 @@ impl ListCore {
 
     /// The list shows the trash.
     pub(super) fn in_trash(&self) -> bool {
-        virtual_folder::is_trash(&self.folder)
+        virtual_folder::is_trash(self.folder())
     }
 
     /// The list shows the items carrying a tag.
     pub(super) fn in_tag_view(&self) -> bool {
-        virtual_folder::tag_name(&self.folder).is_some()
+        virtual_folder::tag_name(self.folder()).is_some()
     }
 
     /// The list shows the result of a comparison.
     pub(super) fn in_compare_view(&self) -> bool {
-        virtual_folder::compare_job(&self.folder).is_some()
+        virtual_folder::compare_job(self.folder()).is_some()
     }
 
     /// The list shows a saved search's view.
     pub(super) fn in_saved_search(&self) -> bool {
-        virtual_folder::search_name(&self.folder).is_some()
+        virtual_folder::search_name(self.folder()).is_some()
     }
 
     /// The items can be renamed, deleted and cut: a writable folder, or a saved search's results (real files).

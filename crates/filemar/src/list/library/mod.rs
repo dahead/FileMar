@@ -256,9 +256,9 @@ impl Library {
     /// Keeps the bookcase fitting the tab's folder (each paint): another folder starts over, a refresh reads every
     /// shelf again once in view; the first shelf's items and the subfolders follow the list.
     fn sync(&mut self, vcx: &mut ViewMut<'_>, cx: &gpui::App) {
-        if self.root.as_deref() != Some(vcx.core.folder.as_path()) {
+        if self.root.as_deref() != Some(vcx.core.folder()) {
             self.cancel_all();
-            self.root = Some(vcx.core.folder.clone());
+            self.root = Some(vcx.core.folder().to_path_buf());
             self.shelves.clear();
             (self.scroll, self.cursor, self.anchor, self.hovered, self.tip, self.drop) =
                 (0.0, None, None, None, None, None);
@@ -327,7 +327,7 @@ impl Library {
     /// Follows the hidden items setting and the folder colors on the read shelves.
     fn sync_shelves(&mut self, vcx: &mut ViewMut<'_>, cx: &gpui::App) {
         let colors = &Shared::get(cx).settings.folder_colors;
-        let (hidden, root) = (vcx.core.show_hidden, vcx.core.folder.clone());
+        let (hidden, root) = (vcx.core.show_hidden, vcx.core.folder().to_path_buf());
         for (name, state) in &mut self.shelves {
             let ShelfState::Read(r) = state else { continue };
             if r.hidden != hidden {
@@ -358,7 +358,7 @@ impl Library {
     /// The folder shelf `s` stands for (0: the shown folder).
     fn shelf_path(&self, vcx: &ViewRead<'_>, s: u32) -> Option<PathBuf> {
         if s == 0 {
-            return Some(vcx.core.folder.clone());
+            return Some(vcx.core.folder().to_path_buf());
         }
         let &item = self.shelved(vcx)?.dirs.get(s as usize - 1)?;
         Some(vcx.item_path(item))

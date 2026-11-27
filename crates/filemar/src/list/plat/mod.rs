@@ -192,17 +192,17 @@ impl Plat {
         if self.built == Some(key) {
             return;
         }
-        let new_folder = self.folder != vcx.core.folder;
+        let new_folder = self.folder != vcx.core.folder();
         if new_folder {
-            self.folder = vcx.core.folder.clone();
+            self.folder = vcx.core.folder().to_path_buf();
             self.visit(vcx);
             self.part = 0;
             self.live = Default::default();
             self.auto = None;
             self.fanned = None;
-            self.seed = hash_of(&vcx.core.folder) as u32;
+            self.seed = hash_of(vcx.core.folder()) as u32;
             self.theme_for = None;
-            self.cave = hud::chain(&vcx.core.folder).len() > crate::theme::plat::UNDERGROUND;
+            self.cave = hud::chain(vcx.core.folder()).len() > crate::theme::plat::UNDERGROUND;
         }
         self.part = self.part.min(self.parts(&vcx.read()) - 1);
         let arrival = self.arrival(vcx);
@@ -300,8 +300,8 @@ impl Plat {
 
     fn visit(&mut self, vcx: &mut ViewMut<'_>) {
         let v = &mut self.visited;
-        if !v.contains(&vcx.core.folder) {
-            v.push(vcx.core.folder.clone());
+        if !v.iter().any(|p| p == vcx.core.folder()) {
+            v.push(vcx.core.folder().to_path_buf());
             if v.len() > crate::theme::plat::VISITED_MAX {
                 v.remove(0);
             }

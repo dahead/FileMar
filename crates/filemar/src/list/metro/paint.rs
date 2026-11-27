@@ -114,7 +114,7 @@ impl Metro {
     /// and the focus go.
     fn build(&mut self, vcx: &mut ViewMut<'_>, pt: &mut Painter, orientation: Orientation, now: f64, travel: f32) {
         let (Some(anchor), Some(tree)) = (self.anchor.as_deref(), self.tree.clone()) else { return };
-        let node = Self::node_of(&tree, anchor, &vcx.core.folder);
+        let node = Self::node_of(&tree, anchor, vcx.core.folder());
         let key = (self.trees, orientation, node, self.folds);
         if self.built == Some(key) {
             return;

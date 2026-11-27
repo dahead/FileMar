@@ -81,7 +81,7 @@ impl Library {
     /// Reads the shelf of subfolder `name` on a worker (a stale shelf stays shown until it arrives).
     fn start_reading(&mut self, vcx: &mut ViewMut<'_>, name: OsString) {
         let control = Control::new();
-        let path: PathBuf = vcx.core.folder.join(&name);
+        let path: PathBuf = vcx.core.folder().join(&name);
         let (id, send, reader, sort) =
             (self.generation, vcx.core.sender(), vcx.core.platform.dir_reader(), vcx.core.sort);
         let frame = self.frame;
@@ -140,7 +140,7 @@ impl Library {
 
     /// Books selected on the shelf of subfolder `name` that `shelf` no longer holds leave the selection.
     fn drop_gone(&mut self, vcx: &mut ViewMut<'_>, name: &OsString, shelf: &Shelf) {
-        let folder = vcx.core.folder.join(name);
+        let folder = vcx.core.folder().join(name);
         let Some(selected) = vcx.core.deep.of(&folder) else { return };
         let listing = &shelf.listing;
         let gone: Vec<PathBuf> =

@@ -73,7 +73,7 @@ impl Plat {
                 parent = Some(k);
             }
         };
-        add(&vcx.core.folder, &mut places);
+        add(vcx.core.folder(), &mut places);
         for p in &self.visited {
             add(p, &mut places);
         }
@@ -135,7 +135,7 @@ impl Plat {
         let mut hits = Vec::new();
         for p in &places {
             let c = at(p);
-            let current = p.path == vcx.core.folder;
+            let current = p.path == vcx.core.folder();
             let visited = self.visited.contains(&p.path);
             if visited {
                 let fill = super::art::THEMES[self.theme_of(&vcx.read(), &p.path, pt.cx)].top;
@@ -163,7 +163,7 @@ impl Plat {
     pub(super) fn map_click(&mut self, vcx: &mut ViewMut<'_>, p: V2, cx: &mut gpui::Context<FileList>) {
         self.overlay = Overlay::None;
         if let Some((_, path)) = self.hud.places.iter().find(|(r, _)| r.contains(p)).cloned()
-            && path != vcx.core.folder
+            && path != vcx.core.folder()
         {
             vcx.request(ListRequest::Navigate { path, reselect: None });
         }

@@ -52,10 +52,10 @@ impl FileList {
     /// Shows `folder` (from the cache at once, else read in the background) and records the navigation for the
     /// tab's history ([`ListEvent::Navigated`]).
     pub fn navigate(&mut self, folder: PathBuf, cx: &mut Context<Self>) {
-        let from = self.core.folder.clone();
+        let from = self.core.folder().to_path_buf();
         self.show_folder(folder, cx);
         if !from.as_os_str().is_empty() {
-            cx.emit(ListEvent::Navigated { from, to: self.core.folder.clone() });
+            cx.emit(ListEvent::Navigated { from, to: self.core.folder().to_path_buf() });
         }
     }
 
@@ -65,12 +65,12 @@ impl FileList {
         self.with_views(cx, |v, vcx, _| v.scape.made_mut().map(|s| s.leaving(vcx, &folder)));
         if self.search.take().is_some() {
             // Search results are not cached (the folder's own items already are).
-            self.core.folder = PathBuf::new();
+            self.core.set_folder(PathBuf::new());
         }
         self.restore_find_scope();
         self.reset_find();
         // Browsing elsewhere lets the books selected below the folder go.
-        if !self.core.platform.path_case().same_path(&self.core.folder, &folder) {
+        if !self.core.platform.path_case().same_path(self.core.folder(), &folder) {
             self.deep_clear();
         }
         let unloaded = self.forget_unloaded();
@@ -99,7 +99,7 @@ impl FileList {
         self.core.pointer.items_replaced(|_| None);
         let cached = self.cache.iter().rposition(|s| case.same_path(&s.folder, &folder));
         if let Some(snapshot) = cached.and_then(|i| self.cache.remove(i)) {
-            self.core.folder = snapshot.folder;
+            self.core.set_folder(snapshot.folder);
             self.load_look(cx);
             self.set_listing(snapshot.listing);
             self.reset_names();
@@ -119,13 +119,13 @@ impl FileList {
             self.refresh(cx);
         } else if filemar_core::virtual_folder::search_name(&folder).is_some() {
             // A saved search's view is searched again whenever it is shown.
-            self.core.folder = folder;
+            self.core.set_folder(folder);
             self.load_look(cx);
             self.disk = None;
             self.core.scroll.reset_to = Some(V2::ZERO);
             self.open_saved_search(cx);
         } else {
-            self.core.folder = folder;
+            self.core.set_folder(folder);
             self.load_look(cx);
             self.disk = None;
             self.core.scroll.reset_to = Some(V2::ZERO);
@@ -136,7 +136,7 @@ impl FileList {
             self.fetch_disk_space();
         }
         self.watch_folder(cx);
-        cx.emit(ListEvent::Shown(self.core.folder.clone()));
+        cx.emit(ListEvent::Shown(self.core.folder().to_path_buf()));
         cx.notify();
     }
 
@@ -147,7 +147,7 @@ impl FileList {
 
     /// Moves the shown folder into the cache (only a complete listing is worth keeping).
     pub(super) fn stash(&mut self) {
-        if self.core.folder.as_os_str().is_empty() || self.loader.is_some() || self.error.is_some() {
+        if self.core.folder().as_os_str().is_empty() || self.loader.is_some() || self.error.is_some() {
             return;
         }
         if self.cache.len() == CACHED_FOLDERS {
@@ -156,7 +156,7 @@ impl FileList {
         let listing = self.take_listing();
         let compared = self.take_compared();
         self.cache.push_back(Snapshot {
-            folder: std::mem::take(&mut self.core.folder),
+            folder: self.core.take_folder(),
             listing,
             order: std::mem::take(&mut self.order),
             sort: self.core.sort,
@@ -222,7 +222,7 @@ impl FileList {
                 return;
             }
         };
-        let (reader, folder, send) = (self.core.platform.dir_reader(), self.core.folder.clone(), self.sender());
+        let (reader, folder, send) = (self.core.platform.dir_reader(), self.core.folder().to_path_buf(), self.sender());
         let _ = std::thread::Builder::new().name("watch-stat".into()).spawn(move || {
             let mut changes = Vec::with_capacity(names.len());
             reader.stat_names(&folder, &names, &mut |name, meta| changes.push(Change { name: name.to_owned(), meta }));
@@ -249,7 +249,7 @@ impl FileList {
             changes::apply(listing, &mut self.order, self.core.sort, self.folders, &mut self.core.names, changes);
         self.core.sel.resize(self.core.listing.len());
         for &i in applied.added.iter().filter(|&&i| self.core.listing.item(i).is_dir()) {
-            crate::archive::note_folder(&self.core.folder, self.core.listing.os_name(i));
+            crate::archive::note_folder(self.core.folder(), self.core.listing.os_name(i));
         }
         for &i in &applied.removed {
             self.core.sel.set(i, false);
@@ -316,13 +316,13 @@ impl FileList {
         }
         let ahead = match keep {
             true => None,
-            false => super::prefetch::take(&self.core.folder, self.core.platform.path_case(), self.core.wake.clone()),
+            false => super::prefetch::take(self.core.folder(), self.core.platform.path_case(), self.core.wake.clone()),
         };
         let took = ahead.is_some();
         self.loader = Some(ahead.unwrap_or_else(|| {
             let reader = self.core.platform.dir_reader();
             Loader::start(
-                self.core.folder.clone(),
+                self.core.folder().to_path_buf(),
                 reader,
                 self.core.wake.clone(),
                 keep.then_some((self.core.sort, self.folders)),
@@ -336,7 +336,7 @@ impl FileList {
         if self.is_remote() {
             return; // servers do not tell (SFTP's statvfs is an OpenSSH extension; not worth a round trip)
         }
-        let (platform, folder, send) = (self.core.platform, self.core.folder.clone(), self.sender());
+        let (platform, folder, send) = (self.core.platform, self.core.folder().to_path_buf(), self.sender());
         let _ = std::thread::Builder::new().name("disk-space".into()).spawn(move || {
             let space = platform.disk_space(&folder);
             send(Async::Disk(folder, space));

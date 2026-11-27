@@ -164,8 +164,8 @@ impl Calendar {
             self.repick.clear();
         }
         let local = !vcx.in_search() && vcx.core.has_local_items();
-        if self.root.as_deref() != Some(vcx.core.folder.as_path()) {
-            self.root = Some(vcx.core.folder.clone());
+        if self.root.as_deref() != Some(vcx.core.folder()) {
+            self.root = Some(vcx.core.folder().to_path_buf());
             self.table = None;
             self.picked.clear();
             self.repick.clear();

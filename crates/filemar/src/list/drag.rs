@@ -40,7 +40,7 @@ impl FileList {
             return;
         }
         let case = self.core.platform.path_case();
-        if case.path_key(&cut.folder) != case.path_key(&self.core.folder) {
+        if case.path_key(&cut.folder) != case.path_key(self.core.folder()) {
             return;
         }
         for i in self.core.listing.ixs() {

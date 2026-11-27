@@ -236,7 +236,7 @@ impl Library {
             Spot::Plate(s) => {
                 let name = self.shelf_path(vcx, s).and_then(|p| p.file_name().map(|n| n.to_os_string()));
                 let mut text = name.map_or_else(
-                    || vcx.core.folder.to_string_lossy().into_owned(),
+                    || vcx.core.folder().to_string_lossy().into_owned(),
                     |n| n.to_string_lossy().into_owned(),
                 );
                 if let Some(n) = self.shelf_count(vcx, s) {
@@ -295,7 +295,7 @@ impl Library {
             Some(s) => Spot::Plate(s.shelf()),
             None => Spot::Plate(self.board_at(p).map_or(0, |b| self.board(b).shelf)),
         };
-        let path = self.path(&vcx.read(), target).map_or_else(|| vcx.core.folder.clone(), |(p, _)| p);
+        let path = self.path(&vcx.read(), target).map_or_else(|| vcx.core.folder().to_path_buf(), |(p, _)| p);
         if dragged.iter().any(|d| path.starts_with(d)) {
             self.drop = None;
             return None;

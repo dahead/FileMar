@@ -190,10 +190,10 @@ impl Library {
             Some(i) => vcx.display_name(i),
             None => vcx
                 .core
-                .folder
+                .folder()
                 .file_name()
                 .and_then(|n| n.to_str())
-                .unwrap_or_else(|| vcx.core.folder.to_str().unwrap_or("")),
+                .unwrap_or_else(|| vcx.core.folder().to_str().unwrap_or("")),
         };
         let max = r.width() - 2.0 * ts::TEXT_PAD;
         let x = r.left() + ts::TEXT_PAD;
@@ -221,7 +221,7 @@ impl Library {
             let volume = sh.volumes[k as usize];
             let color = it.is_dir().then(|| vcx.folder_color(item).map(rgb)).flatten();
             let thumb = (volume == Volume::Ebook && !vcx.in_search())
-                .then(|| (vcx.core.folder.as_path().into(), vcx.core.listing.os_name(i), (it.modified, it.size)));
+                .then(|| (vcx.core.folder().into(), vcx.core.listing.os_name(i), (it.modified, it.size)));
             let name = vcx.display_name(i);
             return Some(Piece { name, volume, color, fade: vcx.fade(item, it), thumb });
         }

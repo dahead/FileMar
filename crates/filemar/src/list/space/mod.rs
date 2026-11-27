@@ -271,13 +271,13 @@ impl Space {
     fn sync(&mut self, vcx: &mut ViewMut<'_>, cx: &gpui::App, now: f64, duration: f32) {
         let local = !vcx.in_search() && vcx.core.has_local_items();
         let keep = match (&self.root, &self.tree) {
-            (Some(r), _) if !local => *r == vcx.core.folder,
-            (Some(r), None) => vcx.core.folder.starts_with(r),
-            (Some(_), Some(tree)) => space::node_of(tree, &vcx.core.folder).is_some(),
+            (Some(r), _) if !local => *r == vcx.core.folder(),
+            (Some(r), None) => vcx.core.folder().starts_with(r),
+            (Some(_), Some(tree)) => space::node_of(tree, vcx.core.folder()).is_some(),
             (None, _) => false,
         };
         if !keep {
-            self.root = Some(vcx.core.folder.clone());
+            self.root = Some(vcx.core.folder().to_path_buf());
             self.tree = None;
             self.picked.clear();
             (self.cursor, self.hovered, self.focus, self.glide.active, self.stale) = (None, None, 0, false, false);
@@ -291,7 +291,7 @@ impl Space {
             self.patch(vcx);
         }
         if let Some(tree) = self.tree.clone() {
-            let focus = space::node_of(&tree, &vcx.core.folder).unwrap_or(0);
+            let focus = space::node_of(&tree, vcx.core.folder()).unwrap_or(0);
             if focus != self.focus {
                 self.set_focus(focus, now, duration);
             }

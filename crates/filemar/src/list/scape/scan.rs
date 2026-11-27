@@ -68,13 +68,13 @@ impl Scape {
             .map(|&i| vcx.core.listing.os_name(i).to_owned())
             .collect();
         // A rescan after an operation keeps the hinterland.
-        let parent = !std::mem::take(&mut self.scan.keep_behind) && vcx.core.folder.parent().is_some() && !fsn;
+        let parent = !std::mem::take(&mut self.scan.keep_behind) && vcx.core.folder().parent().is_some() && !fsn;
         if tops.is_empty() && !parent {
             return;
         }
         let (_, control) = self.scan.job.start();
         let limits = Limits { show_hidden: vcx.core.show_hidden, ..if fsn { fsn::LIMITS } else { Limits::default() } };
-        let (send, reader, root) = (vcx.core.sender(), vcx.core.platform.dir_reader(), vcx.core.folder.clone());
+        let (send, reader, root) = (vcx.core.sender(), vcx.core.platform.dir_reader(), vcx.core.folder().to_path_buf());
         let _ = std::thread::Builder::new().name("scape-scan".into()).spawn(move || {
             if parent && let Ok(Some(h)) = behind::read(&root, reader.as_ref(), limits.show_hidden, &control) {
                 send(Async::ScapeBehind(generation, Arc::new(h)));

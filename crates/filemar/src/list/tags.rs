@@ -103,7 +103,7 @@ impl FileList {
             key: self.core.index_stamp(),
             id,
             listing: self.core.listing.clone(),
-            folder: self.core.folder.clone(),
+            folder: self.core.folder().to_path_buf(),
             order: self.order.clone(),
         };
         self.send_tag_job(job);
@@ -243,7 +243,7 @@ impl FileList {
     /// Tells the tag index which items of the shown folder carry tags.
     fn sync_index(&self, tagged: Vec<(String, String)>, cx: &gpui::App) {
         if self.reads_tags() && !self.in_tag_view() && self.error.is_none() {
-            Shared::get(cx).tag_index.send(crate::tag_index::Msg::SyncFolder(self.core.folder.clone(), tagged));
+            Shared::get(cx).tag_index.send(crate::tag_index::Msg::SyncFolder(self.core.folder().to_path_buf(), tagged));
         }
     }
 
@@ -308,7 +308,7 @@ impl FileList {
             return;
         }
         let case = self.core.platform.path_case();
-        let folder = case.path_key(&self.core.folder);
+        let folder = case.path_key(self.core.folder());
         let mut items = Vec::new();
         for path in paths {
             let (Some(parent), Some(name)) = (path.parent(), path.file_name()) else { continue };

@@ -182,7 +182,7 @@ impl Fps {
                     self.teleport_to(vcx, i);
                 }
             }
-            Hit::Place(p) if *p != vcx.core.folder => {
+            Hit::Place(p) if *p != vcx.core.folder() => {
                 vcx.request(ListRequest::Navigate { path: p.clone(), reselect: None })
             }
             Hit::Place(_) => {}

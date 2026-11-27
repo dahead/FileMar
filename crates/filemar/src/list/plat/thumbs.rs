@@ -49,7 +49,7 @@ impl Plat {
                 let name = vcx.core.listing.os_name(i);
                 let stamp = (it.modified, it.size);
                 if let Some(icon) =
-                    icons.thumbnail(&vcx.core.folder, name, stamp, tp::THUMB_PX, vcx.core.icon_generation.id)
+                    icons.thumbnail(vcx.core.folder(), name, stamp, tp::THUMB_PX, vcx.core.icon_generation.id)
                 {
                     self.thumbs.insert(d.item, shrink(&icon));
                     budget -= 1;

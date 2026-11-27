@@ -112,7 +112,7 @@ impl Calendar {
     /// (the watcher saw a change there), walking only subfolders that are new; a table that did not keep every file
     /// is walked again.
     pub(super) fn patch(&mut self, vcx: &mut ViewMut<'_>) {
-        let Some(table) = self.table.clone().filter(|t| t.complete && t.root == vcx.core.folder) else {
+        let Some(table) = self.table.clone().filter(|t| t.complete && t.root == vcx.core.folder()) else {
             return self.scan(vcx, true);
         };
         let (id, control) = self.scan.job.start_patch();

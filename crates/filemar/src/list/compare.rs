@@ -143,13 +143,13 @@ impl FileList {
     /// The shown folder when its files can be read directly (not in an archive, a virtual folder or search
     /// results): what the folder watcher and the byte comparison work on.
     pub fn plain_folder(&self) -> Option<&std::path::Path> {
-        let f = &self.core.folder;
+        let f = self.core.folder();
         let plain = !f.as_os_str().is_empty()
             && !crate::archive::in_archive(f)
             && !filemar_core::virtual_folder::is_virtual(f)
             && !filemar_core::remote::is_remote(f)
             && self.search.is_none();
-        plain.then_some(f.as_path())
+        plain.then_some(f)
     }
 
     /// The marks, while their item indices still mean the shown items (a change in place keeps them until new
@@ -194,7 +194,7 @@ impl FileList {
     pub fn subfolder_named(&self, name: &str, case: filemar_core::paths::PathCase) -> Option<std::path::PathBuf> {
         let l = &self.core.listing;
         let i = l.ixs().find(|&i| l[i].is_dir() && !l[i].is_removed() && case.eq(l.name(i), name))?;
-        Some(self.core.folder.join(l.os_name(i)))
+        Some(self.core.folder().join(l.os_name(i)))
     }
 
     /// Paths of the shown items worth copying to the other side (only here, newer, different).

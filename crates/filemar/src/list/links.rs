@@ -28,7 +28,7 @@ impl FileList {
     /// The folder was opened from outside in this tab: shows it unfiltered (reading it again) and selects `select`
     /// once it is read.
     pub fn show_from_outside(&mut self, folder: PathBuf, select: Option<String>, cx: &mut Context<Self>) {
-        if self.search.is_some() || folder != self.core.folder {
+        if self.search.is_some() || folder != self.core.folder() {
             self.navigate(folder, cx);
         } else {
             self.reset_find();
@@ -77,7 +77,7 @@ impl FileList {
         if targets.is_empty() || !self.has_local_items() {
             return;
         }
-        let (platform, dir, send) = (self.core.platform, self.core.folder.clone(), self.sender());
+        let (platform, dir, send) = (self.core.platform, self.core.folder().to_path_buf(), self.sender());
         let lnk = platform.capabilities().shell_links;
         let _ = std::thread::Builder::new().name("create-link".into()).spawn(move || {
             for target in targets {
@@ -108,7 +108,7 @@ impl FileList {
     pub fn open_terminal(&self) {
         let dir = match self.selected_folder_paths().as_slice() {
             [one] => one.clone(),
-            _ => self.core.folder.clone(),
+            _ => self.core.folder().to_path_buf(),
         };
         let (platform, send) = (self.core.platform, self.sender());
         let _ = std::thread::Builder::new().name("open-terminal".into()).spawn(move || {

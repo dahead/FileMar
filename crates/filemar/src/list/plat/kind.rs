@@ -24,11 +24,11 @@ impl Plat {
         }
         if vcx.is_loading() {
             // Until the folder is read, the kind it had the last time.
-            self.theme = self.theme_of(&vcx.read(), &vcx.core.folder, cx);
+            self.theme = self.theme_of(&vcx.read(), vcx.core.folder(), cx);
             return;
         }
         self.theme_for = Some(key);
-        let path_key = vcx.core.platform.path_case().path_key(&vcx.core.folder);
+        let path_key = vcx.core.platform.path_case().path_key(vcx.core.folder());
         let content = self.content(&vcx.read(), cx);
         let shared = Shared::get(cx);
         let before = shared.session.plat_kinds.get(&path_key);
@@ -68,7 +68,7 @@ impl Plat {
                 _ => {}
             }
         }
-        content.downloads = self.is_downloads(vcx, &vcx.core.folder, cx);
+        content.downloads = self.is_downloads(vcx, vcx.core.folder(), cx);
         content
     }
 

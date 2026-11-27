@@ -185,7 +185,7 @@ impl Plat {
         job.restart();
         job.set_source(Some(generation));
         self.scan = Scan { job, ..Default::default() };
-        if vcx.in_search() || !vcx.core.has_local_items() || filemar_core::virtual_folder::is_virtual(&vcx.core.folder)
+        if vcx.in_search() || !vcx.core.has_local_items() || filemar_core::virtual_folder::is_virtual(vcx.core.folder())
         {
             return;
         }
@@ -209,7 +209,7 @@ impl Plat {
             mounted_tops: true,
         };
         let (send, reader, root, hidden) =
-            (vcx.core.sender(), vcx.core.platform.dir_reader(), vcx.core.folder.clone(), vcx.core.show_hidden);
+            (vcx.core.sender(), vcx.core.platform.dir_reader(), vcx.core.folder().to_path_buf(), vcx.core.show_hidden);
         let _ = std::thread::Builder::new().name("plat-scan".into()).spawn(move || {
             let mut found = Found::default();
             if !tops.is_empty() {

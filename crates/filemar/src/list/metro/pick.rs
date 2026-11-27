@@ -243,12 +243,12 @@ impl Metro {
         dragged: &[PathBuf],
     ) -> Option<PathBuf> {
         if self.board.rect.is_some_and(|r| r.contains(p)) {
-            return Some(vcx.core.folder.clone());
+            return Some(vcx.core.folder().to_path_buf());
         }
         if !self.area.contains(p) {
             return None;
         }
-        let Some(s) = self.station_at(p) else { return Some(vcx.core.folder.clone()) };
+        let Some(s) = self.station_at(p) else { return Some(vcx.core.folder().to_path_buf()) };
         let node = self.map.stations[s as usize].node;
         if self.flag(node, filemar_core::scape::scan::flags::DENIED) {
             return None;

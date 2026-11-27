@@ -20,7 +20,7 @@ impl Scape {
     /// The picked scanned items: path and whether it is a folder.
     pub(in crate::list) fn picked_paths(&self, vcx: &ViewRead<'_>) -> Vec<(PathBuf, bool)> {
         let Some(tree) = self.tree.as_deref() else { return Vec::new() };
-        self.picked.iter().map(|&n| (tree.path(&vcx.core.folder, n), tree.nodes[n as usize].is_folder())).collect()
+        self.picked.iter().map(|&n| (tree.path(vcx.core.folder(), n), tree.nodes[n as usize].is_folder())).collect()
     }
 
     /// Number of picked scanned folders.
@@ -67,18 +67,18 @@ impl Scape {
         self.drop_block = None;
         // A scene older than the view would name another item.
         let current = self.area.contains(p) && self.built == Some(self.scene_key(&vcx.read()));
-        let Some(b) = self.pick(p).filter(|_| current) else { return Some(vcx.core.folder.clone()) };
+        let Some(b) = self.pick(p).filter(|_| current) else { return Some(vcx.core.folder().to_path_buf()) };
         let scene = &self.scene;
         let platform =
             if scene.blocks[b as usize].is_platform() { b } else { scene.group_of(b).map_or(0, |g| g.first) };
         let path = match scene.blocks[platform as usize].owner {
-            Owner::Root => return Some(vcx.core.folder.clone()),
+            Owner::Root => return Some(vcx.core.folder().to_path_buf()),
             Owner::Row(row) => {
                 let item = *vcx.core.view().get(row as usize)?;
                 vcx.core.drop_row = Some(row as usize);
                 vcx.item_path(item)
             }
-            Owner::Node(n) => self.tree.as_deref()?.path(&vcx.core.folder, n),
+            Owner::Node(n) => self.tree.as_deref()?.path(vcx.core.folder(), n),
             Owner::Behind(i) => self.behind_drop(i)?,
         };
         if dragged.iter().any(|d| path.starts_with(d)) {

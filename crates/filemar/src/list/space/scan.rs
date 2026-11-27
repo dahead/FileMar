@@ -63,7 +63,7 @@ impl Space {
     pub(super) fn patch(&mut self, vcx: &mut ViewMut<'_>) {
         let tree = self.tree.clone();
         let Some((tree, folder)) =
-            tree.and_then(|t| filemar_core::space::node_of(&t, &vcx.core.folder).map(|f| (t, f)))
+            tree.and_then(|t| filemar_core::space::node_of(&t, vcx.core.folder()).map(|f| (t, f)))
         else {
             return self.scan(vcx, true);
         };
@@ -139,7 +139,7 @@ impl Space {
         self.picked = picked.iter().filter_map(|p| find(p)).collect();
         self.cursor = cursor.as_deref().and_then(find);
         self.spans = filemar_core::space::Spans::new(&tree);
-        self.focus = filemar_core::space::node_of(&tree, &vcx.core.folder).unwrap_or(0);
+        self.focus = filemar_core::space::node_of(&tree, vcx.core.folder()).unwrap_or(0);
         let below = |n: &u32| filemar_core::space::is_below(&tree, *n, self.focus);
         self.listed = listed.as_deref().and_then(find).filter(below).unwrap_or(self.focus);
         self.window = filemar_core::space::icicle::window_of(&self.spans, self.focus);

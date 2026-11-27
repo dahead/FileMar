@@ -154,14 +154,14 @@ impl Fps {
         let depth = |p: &std::path::Path| p.components().count();
         let base = visited.iter().map(|p| depth(p)).min().unwrap_or(0);
         let fit = ((col.height() / tf::MAP_ROW) as usize).saturating_sub(1).max(1);
-        let here = visited.iter().position(|p| *p == vcx.core.folder).unwrap_or(0);
+        let here = visited.iter().position(|p| *p == vcx.core.folder()).unwrap_or(0);
         let first = here.saturating_sub(fit / 2).min(visited.len().saturating_sub(fit));
         let mut places = Vec::new();
         let mut y = col.top() + tf::MAP_ROW * 1.5;
         for p in visited.iter().skip(first).take(fit) {
             let indent = (depth(p) - base).min(12) as f32 * 12.0;
             let row = Rect::from_min_size(v2(col.left(), y - tf::MAP_ROW / 2.0), v2(col.width(), tf::MAP_ROW));
-            let current = *p == vcx.core.folder;
+            let current = *p == vcx.core.folder();
             if current {
                 pt.rect(row, tf::PLATE_RADIUS, crate::theme::mix(vcx.core.palette.accent, tf::PLATE_SOLID, 0.45));
             }
@@ -179,7 +179,7 @@ impl Fps {
     pub(super) fn automap_click(&mut self, vcx: &mut ViewMut<'_>, p: V2, cx: &mut gpui::Context<FileList>) {
         self.overlay = Overlay::None;
         if let Some((_, path)) = self.hud.places.iter().find(|(r, _)| r.contains(p)).cloned() {
-            if path != vcx.core.folder {
+            if path != vcx.core.folder() {
                 vcx.request(ListRequest::Navigate { path, reselect: None });
             }
             return cx.notify();

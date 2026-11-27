@@ -87,7 +87,7 @@ impl<'a> ViewMut<'a> {
                 return Some(path);
             }
         }
-        Some(self.core.folder.clone())
+        Some(self.core.folder().to_path_buf())
     }
 }
 

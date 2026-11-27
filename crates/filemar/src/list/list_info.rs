@@ -144,7 +144,7 @@ impl<'a> ListInfo<'a> {
         'a: 'b,
     {
         let name = core.listing.name(item);
-        if self.labels.is_empty() || !filemar_core::virtual_folder::is_this_pc(&core.folder) {
+        if self.labels.is_empty() || !filemar_core::virtual_folder::is_this_pc(core.folder()) {
             return name;
         }
         self.labels.iter().find(|(n, _)| n == name).map_or(name, |(_, label)| label)
@@ -183,7 +183,7 @@ impl<'a> ListInfo<'a> {
                 path.push(name);
                 path
             }
-            None => core.listing.path(&core.folder, i),
+            None => core.listing.path(core.folder(), i),
         }
     }
 
@@ -197,7 +197,7 @@ impl<'a> ListInfo<'a> {
         }
         match self.search {
             Some(r) => r.root.join(&r.dirs[r.item_dir[i] as usize]),
-            None => core.folder.clone(),
+            None => core.folder().to_path_buf(),
         }
     }
 

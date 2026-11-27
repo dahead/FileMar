@@ -106,7 +106,7 @@ impl Plat {
     /// The path as breadcrumbs from the left, the front ones dropped when they do not fit before `right`.
     fn paint_crumbs(&mut self, vcx: &mut ViewMut<'_>, pt: &mut Painter, bar: Rect, right: f32) {
         let y = bar.center().y;
-        let chain = chain(&vcx.core.folder);
+        let chain = chain(vcx.core.folder());
         let names: Vec<String> = chain.iter().map(|p| self.folder_name(p)).collect();
         let sep = " › ";
         let sep_w = f32::from(pt.shape(sep, Size::Body, tp::PLATE_DIM).width());
@@ -242,7 +242,7 @@ impl Plat {
     /// A click on the bars: a breadcrumb goes there, the strip warps to that position; returns whether it hit.
     pub(super) fn hud_click(&mut self, vcx: &mut ViewMut<'_>, p: V2, cx: &mut gpui::Context<FileList>) -> bool {
         if let Some((_, path)) = self.hud.crumbs.iter().find(|(r, _)| r.contains(p)).cloned() {
-            if path != vcx.core.folder {
+            if path != vcx.core.folder() {
                 vcx.request(ListRequest::Navigate { path, reselect: None });
             }
             return true;

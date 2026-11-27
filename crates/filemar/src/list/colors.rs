@@ -56,7 +56,7 @@ impl FileList {
         if self.search.is_some() {
             return;
         }
-        let here = places.children(&self.core.folder);
+        let here = places.children(self.core.folder());
         if !here.is_empty() {
             let case = self.core.platform.path_case();
             for i in self.core.listing.ixs() {
@@ -71,8 +71,8 @@ impl FileList {
         if colors.is_empty() {
             return;
         }
-        self.colors.inherited = colors.inherited(&self.core.folder);
-        let children = colors.children_of(&self.core.folder);
+        self.colors.inherited = colors.inherited(self.core.folder());
+        let children = colors.children_of(self.core.folder());
         if children.is_empty() {
             return;
         }
@@ -102,7 +102,7 @@ impl FileList {
         }
         let Some(locations) = (if net.ready { Some(&net.cloud) } else { self.locations.get() }) else { return false };
         let case = self.core.platform.path_case();
-        let cloud = locations.iter().any(|l| l.sync_state && case.is_under(&self.core.folder, &l.path));
+        let cloud = locations.iter().any(|l| l.sync_state && case.is_under(self.core.folder(), &l.path));
         self.cloud = Some((cloud, version));
         cloud
     }

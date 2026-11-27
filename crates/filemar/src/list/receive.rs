@@ -101,7 +101,7 @@ impl FileList {
             }
             Async::Renamed { folder, old, new } => {
                 // The list may show another folder by now: reselect only in the folder of the rename.
-                if !self.rename_in_results(&folder, &old, &new) && folder == self.core.folder {
+                if !self.rename_in_results(&folder, &old, &new) && folder == self.core.folder() {
                     self.refresh(cx);
                     self.reselect = Some(vec![new.clone()]);
                 }
@@ -113,7 +113,7 @@ impl FileList {
             Async::RemoteEdited(local, remote) => cx.emit(ListEvent::RemoteEdited { local, remote }),
             Async::Created(path) => {
                 // The undo entry names the item that was made; select and rename it only while its folder is shown.
-                if path.parent() == Some(self.core.folder.as_path()) {
+                if path.parent() == Some(self.core.folder()) {
                     self.refresh(cx);
                     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
                     self.reselect = Some(vec![name]);
@@ -123,9 +123,9 @@ impl FileList {
                     cx.emit(ListEvent::Undo(UndoEntry::Created { paths: vec![path] }));
                 }
             }
-            Async::Disk(folder, space) if folder == self.core.folder => self.disk = space,
+            Async::Disk(folder, space) if folder == self.core.folder() => self.disk = space,
             Async::Disk(..) => {}
-            Async::Changes(folder, changes) if folder == self.core.folder => {
+            Async::Changes(folder, changes) if folder == self.core.folder() => {
                 self.apply_changes(&changes, cx);
             }
             Async::Changes(..) => {}
@@ -216,7 +216,7 @@ impl FileList {
                     Some(loader) => loader.hold_compared(result, shown),
                     None => self.set_compared(result, shown),
                 },
-                Msg::NeedsLogin => cx.emit(ListEvent::NeedsLogin(self.core.folder.clone())),
+                Msg::NeedsLogin => cx.emit(ListEvent::NeedsLogin(self.core.folder().to_path_buf())),
                 Msg::Done(result) => {
                     done = Some(result);
                     break;
@@ -229,9 +229,12 @@ impl FileList {
             self.loader = None;
             super::budget::check(cx);
             self.error = result.err();
-            if crate::archive::looks_archived(&self.core.folder) && self.search.is_none() {
+            if crate::archive::looks_archived(self.core.folder()) {
                 // The read found out whether `backup.zip` is an archive or a real folder (watched then).
-                self.watch_folder(cx);
+                self.core.reparse_folder();
+                if self.search.is_none() {
+                    self.watch_folder(cx);
+                }
             }
             if !std::mem::take(&mut self.reloading) || self.error.is_some() {
                 self.resort();

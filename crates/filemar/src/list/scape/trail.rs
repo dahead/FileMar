@@ -31,7 +31,7 @@ fn steps_down(upper: &Path, lower: &Path, out: &mut Vec<(PathBuf, PathBuf)>) {
 impl Scape {
     /// The camera flies from the shown folder to `to`: the steps on the way join the trail.
     pub(super) fn note_trail(&mut self, vcx: &mut ViewMut<'_>, to: &Path) {
-        let from = vcx.core.folder.clone();
+        let from = vcx.core.folder().to_path_buf();
         let mut steps = Vec::new();
         if to.starts_with(&from) {
             steps_down(&from, to, &mut steps);
@@ -81,7 +81,7 @@ impl Scape {
     /// The platform of folder `path` in the scene: the shown folder, a folder below it, the parent or a sibling.
     pub(super) fn block_of_path(&self, vcx: &ViewRead<'_>, path: &Path) -> Option<u32> {
         let scene = &self.scene;
-        if let Ok(rel) = path.strip_prefix(&vcx.core.folder) {
+        if let Ok(rel) = path.strip_prefix(vcx.core.folder()) {
             let names: Vec<OsString> = rel
                 .components()
                 .filter_map(|c| match c {

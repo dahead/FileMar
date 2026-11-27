@@ -163,7 +163,7 @@ impl Scape {
             return;
         }
         let below: Vec<PathBuf> =
-            folders.iter().filter(|f| f.starts_with(&vcx.core.folder) && **f != vcx.core.folder).cloned().collect();
+            folders.iter().filter(|f| f.starts_with(vcx.core.folder()) && **f != vcx.core.folder()).cloned().collect();
         if below.is_empty() {
             return;
         }
@@ -184,7 +184,7 @@ impl Scape {
         }
         let (now, version) = (crate::anim::now(), self.tree_version + 1);
         for folder in &changed {
-            let Ok(rel) = folder.strip_prefix(&vcx.core.folder) else { continue };
+            let Ok(rel) = folder.strip_prefix(vcx.core.folder()) else { continue };
             let down: Vec<OsString> = rel
                 .components()
                 .filter_map(|c| if let Component::Normal(n) = c { Some(n.to_owned()) } else { None })

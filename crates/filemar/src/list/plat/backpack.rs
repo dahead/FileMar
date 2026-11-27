@@ -62,7 +62,7 @@ impl Plat {
             return cx.notify();
         }
         let house = self.house_item(&vcx.read());
-        if vcx.core.is_read_only() || filemar_core::virtual_folder::is_virtual(&vcx.core.folder) {
+        if vcx.core.is_read_only() || filemar_core::virtual_folder::is_virtual(vcx.core.folder()) {
             self.toast(t("plat.cannot_drop_here").to_owned(), cx);
             return cx.notify();
         }
@@ -73,7 +73,7 @@ impl Plat {
                 return cx.notify();
             }
             Some(item) => (vcx.item_path(item), Some(vcx.display_name(item).to_owned())),
-            None => (vcx.core.folder.clone(), None),
+            None => (vcx.core.folder().to_path_buf(), None),
         };
         let paths = std::mem::take(&mut self.backpack);
         let n = paths.len();

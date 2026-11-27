@@ -25,7 +25,7 @@ impl Unreachable {
 impl FileList {
     /// Follows the network monitor's last check (only in This PC; work only when the check or the items changed).
     pub(super) fn sync_unreachable(&mut self, cx: &Context<Self>) {
-        if !filemar_core::virtual_folder::is_this_pc(&self.core.folder) {
+        if !filemar_core::virtual_folder::is_this_pc(self.core.folder()) {
             self.unreachable.items.clear();
             return;
         }
@@ -41,7 +41,7 @@ impl FileList {
         }
         for i in self.core.listing.ixs() {
             // A drive's item is named by its whole root path, so the join is that path.
-            let path = self.core.folder.join(self.core.listing.os_name(i));
+            let path = self.core.folder().join(self.core.listing.os_name(i));
             if snapshot.states.get(&path).is_some_and(|s| !s.reachable) {
                 self.unreachable.items.push(i);
             }
