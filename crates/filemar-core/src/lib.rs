@@ -33,6 +33,7 @@ pub mod media;
 pub mod metro;
 pub mod naming;
 pub mod paths;
+pub mod place;
 pub mod places;
 pub mod plat;
 pub mod remote;

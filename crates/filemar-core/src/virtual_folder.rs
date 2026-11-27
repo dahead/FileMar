@@ -120,6 +120,11 @@ pub fn parent(path: &Path, drives_in_this_pc: bool) -> Option<std::path::PathBuf
     if is_virtual(path) {
         return None;
     }
+    local_parent(path, drives_in_this_pc)
+}
+
+/// [`parent`] of a path on this computer (also a share).
+pub(crate) fn local_parent(path: &Path, drives_in_this_pc: bool) -> Option<std::path::PathBuf> {
     match path.parent() {
         Some(parent) if !parent.as_os_str().is_empty() => Some(parent.to_path_buf()),
         // `\\server\share` has no parent in std: its server lists the shares.
