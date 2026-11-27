@@ -214,7 +214,7 @@ impl<'a> ListInfo<'a> {
     /// The compare marks, while their item indices still mean the shown items (a change in place keeps them until
     /// new marks arrive, so nothing flickers; another folder or a re-read with other names drops them).
     pub fn compare_marks(&self, core: &ListCore) -> Option<&'a ItemVec<CompareMark>> {
-        self.compare.valid(core.listing_stamp())
+        self.compare.valid(core)
     }
 
     pub fn is_cut(&self, item: ItemIx) -> bool {

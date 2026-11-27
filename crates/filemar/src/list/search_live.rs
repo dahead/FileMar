@@ -4,6 +4,7 @@
 //! faded like in a folder.
 
 use super::FileList;
+use super::content::IndexStamp;
 use super::receive::Async;
 use filemar_core::listing::ItemIx;
 use std::path::{Path, PathBuf};
@@ -68,22 +69,25 @@ impl FileList {
         if hits.is_empty() {
             return;
         }
-        let (send, generation) = (self.sender(), self.core.load_generation);
+        let (send, stamp) = (self.sender(), self.core.index_stamp());
         let _ = std::thread::Builder::new().name("search-recheck".into()).spawn(move || {
             let gone: Vec<ItemIx> =
                 hits.into_iter().filter(|(_, p)| p.symlink_metadata().is_err()).map(|(i, _)| i).collect();
             if !gone.is_empty() {
-                send(Async::ResultsGone(generation, gone));
+                send(Async::ResultsGone(stamp, gone));
             }
         });
     }
 
     /// Hits found gone by [`Self::recheck_results`] (ignored when the list shows something else by now).
-    pub(super) fn remove_results(&mut self, generation: u64, gone: &[ItemIx]) {
-        if generation != self.core.load_generation || self.search.is_none() {
+    pub(super) fn remove_results(&mut self, stamp: IndexStamp, gone: &[ItemIx]) {
+        if !self.core.accepts(stamp) || self.search.is_none() {
             return;
         }
         for &i in gone {
+            if !self.core.listing.contains(i) {
+                continue;
+            }
             self.listing_mut().mark_removed(i);
             self.core.sel.set(i, false);
         }

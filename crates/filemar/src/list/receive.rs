@@ -30,7 +30,7 @@ pub(super) enum Async {
     /// Watcher changes of the folder, with the entries' metadata read on a worker.
     Changes(PathBuf, Vec<Change>),
     /// Search hits (of this load generation) that no longer exist.
-    ResultsGone(u64, Vec<ItemIx>),
+    ResultsGone(super::content::IndexStamp, Vec<ItemIx>),
     /// Media facts of items (what the indices mean, (item, facts)).
     Media(super::content::IndexStamp, Vec<(ItemIx, filemar_core::media::MediaInfo)>),
     /// Total size of a folder item.
@@ -129,7 +129,7 @@ impl FileList {
                 self.apply_changes(&changes, cx);
             }
             Async::Changes(..) => {}
-            Async::ResultsGone(generation, gone) => self.remove_results(generation, &gone),
+            Async::ResultsGone(stamp, gone) => self.remove_results(stamp, &gone),
             Async::FolderSize(size) => self.set_folder_size(size),
             Async::Media(key, read) => self.set_media(key, read),
             Async::Scape(generation, tree, tags) => {

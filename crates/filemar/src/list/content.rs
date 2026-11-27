@@ -36,12 +36,25 @@ impl FileList {
     pub fn listing_stamp(&self) -> ListingStamp {
         self.core.listing_stamp()
     }
+
+    /// Results made from the listing of `stamp` may be applied ([`ListCore::accepts`]).
+    pub fn accepts(&self, stamp: ListingStamp) -> bool {
+        self.core.accepts(stamp.index)
+    }
 }
 
 impl ListCore {
     /// What an item index means now.
     pub(super) fn index_stamp(&self) -> IndexStamp {
         IndexStamp { load: self.load_generation, epoch: self.index_epoch }
+    }
+
+    /// Results indexed like the listing of `stamp` (a worker's batch) may be applied: its indices mean the same
+    /// items now. They are also still in range, because within one stamp the listing only grows and items are only
+    /// marked removed (see `index_epoch`); results are applied through `get` / `contains` all the same, so an index
+    /// past the end is skipped instead of panicking should that ever break.
+    pub(super) fn accepts(&self, stamp: IndexStamp) -> bool {
+        stamp == self.index_stamp()
     }
 
     /// The icon cache's generation for the requests of the shown items: a new one once other items are shown.
@@ -94,11 +107,4 @@ pub struct IndexStamp {
 pub struct ListingStamp {
     pub index: IndexStamp,
     pub content: u64,
-}
-
-impl ListingStamp {
-    /// Item indices of `self` mean the same items in `other`.
-    pub fn same_indices(self, other: ListingStamp) -> bool {
-        self.index == other.index
-    }
 }

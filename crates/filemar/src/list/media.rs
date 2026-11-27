@@ -28,7 +28,7 @@ pub(super) struct MediaView {
 impl FileList {
     /// What the header of `item` said, once it is read.
     pub(super) fn media_info(&self, item: ItemIx) -> Option<&MediaInfo> {
-        (self.media.key == self.core.index_stamp()).then(|| self.media.info.get(&item)).flatten()
+        self.core.accepts(self.media.key).then(|| self.media.info.get(&item)).flatten()
     }
 
     /// Asks the worker for the media facts of the painted `rows` that have none yet (details view, while a
@@ -88,8 +88,9 @@ impl FileList {
 
     /// Media facts arrived from the worker.
     pub(super) fn set_media(&mut self, key: IndexStamp, read: Vec<(ItemIx, MediaInfo)>) {
-        if key == self.media.key && key == self.core.index_stamp() {
-            self.media.info.extend(read);
+        if key == self.media.key && self.core.accepts(key) {
+            let listing = &self.core.listing;
+            self.media.info.extend(read.into_iter().filter(|(i, _)| listing.contains(*i)));
         }
     }
 }

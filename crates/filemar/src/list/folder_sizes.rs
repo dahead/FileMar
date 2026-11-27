@@ -78,7 +78,7 @@ impl FileList {
             self.cancel_folder_sizes();
             return;
         }
-        let item = if size.stamp.same_indices(self.listing_stamp()) {
+        let item = if self.core.accepts(size.stamp.index) {
             Some(size.item).filter(|&i| self.core.listing.contains(i))
         } else {
             self.core.names.lookup(&self.core.listing, &size.name)

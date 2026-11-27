@@ -276,10 +276,10 @@ impl Root {
         if let Some((left, right)) = self.compare.pair.filter(|p| p.0 == tab_id)
             && let (Some(a), Some(b)) = (self.list_of(left), self.list_of(right))
         {
-            if a.read(cx).listing_stamp().same_indices(stamp_a) {
+            if a.read(cx).accepts(stamp_a) {
                 a.update(cx, |l, cx| l.set_compare(Some((stamp_a, result.a)), cx));
             }
-            if b.read(cx).listing_stamp().same_indices(stamp_b) {
+            if b.read(cx).accepts(stamp_b) {
                 b.update(cx, |l, cx| l.set_compare(Some((stamp_b, result.b)), cx));
             }
             self.compare.done = Some(key);

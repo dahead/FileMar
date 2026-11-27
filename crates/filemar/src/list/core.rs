@@ -39,7 +39,10 @@ pub(super) struct ListCore {
     pub names: NameIndex,
     /// Bumped whenever the items change (in place or replaced).
     pub content_version: u64,
-    /// Bumped whenever item indices stop meaning the same items (a listing with other names replaced it).
+    /// Bumped whenever item indices stop meaning the same items (a listing with other names replaced it). Within
+    /// one epoch (and load) the listing only grows and its items are only marked removed, never taken out:
+    /// `Listing` has no other changes, and `set_listing` keeps the epoch only for the same names (same length). So
+    /// an index once valid stays in range while the [`super::content::IndexStamp`] is the same.
     pub index_epoch: u64,
     /// Shown items in order (hidden and filtered items removed; grouped in details with "Group by"): read through
     /// [`Self::view`], changed only through [`Self::view_mut`].

@@ -186,7 +186,7 @@ impl FileList {
     }
 
     fn reset_tags_if_stale(&mut self) {
-        if self.tags.key != self.core.index_stamp() {
+        if !self.core.accepts(self.tags.key) {
             self.tags.key = self.core.index_stamp();
             self.tags.values.clear();
             self.tags.version += 1;
@@ -195,7 +195,7 @@ impl FileList {
 
     /// Takes a batch of read tags.
     pub(super) fn receive_tags(&mut self, read: TagRead, cx: &mut Context<Self>) {
-        if read.key != self.core.index_stamp() {
+        if !self.core.accepts(read.key) {
             return;
         }
         self.reset_tags_if_stale();
@@ -211,6 +211,9 @@ impl FileList {
             missing |= tags::add_missing(&mut list, value);
         }
         for (i, value) in read.found {
+            if !self.core.listing.contains(i) {
+                continue;
+            }
             let mask = tags::mask(&list, &value);
             self.tags.values.insert(i, Tagged { mask, value: value.into() });
         }
@@ -349,7 +352,7 @@ impl FileList {
 
     /// Per item index: the tag masks (grouping by tags); empty when no item has tags.
     pub(super) fn tag_masks(&self) -> ItemVec<u64> {
-        if self.tags.values.is_empty() || self.tags.key != self.core.index_stamp() {
+        if self.tags.values.is_empty() || !self.core.accepts(self.tags.key) {
             return ItemVec::new();
         }
         let mut masks = ItemVec::filled(self.core.listing.len(), 0);

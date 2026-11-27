@@ -4,6 +4,7 @@
 
 use super::FileList;
 use super::content::ListingStamp;
+use super::core::ListCore;
 use super::geom::{Rect, V2, v2};
 use super::text::Painter;
 use crate::theme::{Palette, metrics as m};
@@ -54,10 +55,10 @@ impl CompareShow {
 }
 
 impl Marks {
-    /// The marks, if they were made for the items of `stamp` (same indices).
-    pub(super) fn valid(&self, stamp: ListingStamp) -> Option<&ItemVec<CompareMark>> {
+    /// The marks, if they were made for the items `core` shows (same indices).
+    pub(super) fn valid(&self, core: &ListCore) -> Option<&ItemVec<CompareMark>> {
         let (made, marks) = self.marks.as_ref()?;
-        made.same_indices(stamp).then_some(marks)
+        core.accepts(made.index).then_some(marks)
     }
 }
 
@@ -108,8 +109,7 @@ impl FileList {
         if !show.is_active() {
             return;
         }
-        let now = self.listing_stamp();
-        let Some((_, marks)) = self.compare.marks.as_ref().filter(|(stamp, _)| stamp.same_indices(now)) else {
+        let Some((_, marks)) = self.compare.marks.as_ref().filter(|(made, _)| self.core.accepts(made.index)) else {
             return;
         };
         self.compare.filtered = Some(compare::counts(marks, self.core.view()));
