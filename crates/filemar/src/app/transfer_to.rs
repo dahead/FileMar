@@ -19,7 +19,10 @@ impl Root {
             Some(folder) => folder.to_path_buf(),
             None => list.selected_paths().first().and_then(|p| p.parent()).unwrap_or(list.folder()).to_path_buf(),
         };
-        let target = self.other_half_folder().or_else(|| self.fops.last_target.clone()).unwrap_or(shown);
+        // The first folder that can take items (the other half's is checked by `other_half_folder`).
+        let last = self.fops.last_target.clone().filter(|t| crate::drop::takes_items(t));
+        let shown = Some(shown).filter(|s| crate::drop::takes_items(s));
+        let target = self.other_half_folder().or(last).or(shown).unwrap_or_default();
         let input = cx.new(|cx| {
             let mut input = TextInput::new(window, cx);
             input.set_text(target.to_string_lossy().into_owned(), cx);

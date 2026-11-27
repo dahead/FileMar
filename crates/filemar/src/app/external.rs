@@ -287,7 +287,7 @@ impl Root {
     }
 
     /// Copies or moves `paths` into `target`; from a read-only folder (an archive) they are extracted first and
-    /// only copied.
+    /// only copied. Nothing happens for a target that cannot take items (a virtual folder, inside an archive).
     pub(super) fn transfer_paths_to(
         &mut self,
         kind: OpKind,
@@ -296,7 +296,7 @@ impl Root {
         target: PathBuf,
         cx: &mut Context<Self>,
     ) {
-        if paths.is_empty() || crate::archive::in_archive(&target) {
+        if paths.is_empty() || !crate::drop::takes_items(&target) {
             return;
         }
         if read_only {

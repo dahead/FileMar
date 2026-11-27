@@ -53,7 +53,7 @@ impl Root {
         self.tabs.active_list().cloned()
     }
 
-    /// The other half's folder (target of Copy / Move to the other half, F7 / F8).
+    /// The other half's folder (target of Copy / Move to the other half, F7 / F8); `None` when it cannot take items.
     pub(super) fn other_half_folder(&self) -> Option<PathBuf> {
         let other = self.tabs.active_partner()?;
         self.tabs.tabs[other].drop_folder()

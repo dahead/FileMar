@@ -170,6 +170,15 @@ pub struct Target {
     pub to_shelf: bool,
 }
 
+/// Whether `folder` can take new items: not virtual (This PC, the trash, a tag, search or compare view), not inside an
+/// archive; a server's folder can. A virtual folder's text is a relative path: files sent there would land in a
+/// folder of that name in the working directory.
+pub fn takes_items(folder: &Path) -> bool {
+    !folder.as_os_str().is_empty()
+        && !filemar_core::virtual_folder::is_virtual(folder)
+        && !crate::archive::in_archive(folder)
+}
+
 /// Mount points of drives and network locations, longest first, so the first prefix match is the volume.
 pub fn volumes(locations: &[Location]) -> Vec<PathBuf> {
     let mut v: Vec<PathBuf> = locations
@@ -225,7 +234,7 @@ impl Drag {
     pub fn effect_into(&self, folder: &Path, keys: DragKeys) -> DropEffect {
         let Some(first) = self.paths.first() else { return DropEffect::None };
         let case = self.case;
-        if folder.as_os_str().is_empty() || crate::archive::in_archive(folder) {
+        if !takes_items(folder) {
             return DropEffect::None;
         }
         let same_folder = first.parent().is_some_and(|p| case.path_key(p) == case.path_key(folder));

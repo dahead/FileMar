@@ -21,7 +21,7 @@ impl Root {
         let case = crate::shared::Shared::get(cx).platform.path_case();
         let showing = self.tabs.tabs.iter().position(|t| {
             let shown = t.list.as_ref().map_or(t.path.clone(), |l| l.read(cx).folder().to_path_buf());
-            t.drop_folder().is_some() && case.same_path(&shown, &folder)
+            t.shows_folder() && case.same_path(&shown, &folder)
         });
         let Some(index) = showing else {
             let end = self.tabs.tabs.len();

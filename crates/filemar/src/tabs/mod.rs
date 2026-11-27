@@ -128,9 +128,15 @@ impl Tab {
         }
     }
 
-    /// The folder files can be dropped or pasted into (`None`: a shell tab or the jobs view).
+    /// Whether the tab shows a folder or virtual folder (not a shell tab, not the jobs view).
+    pub fn shows_folder(&self) -> bool {
+        !self.terms.shell_tab && !self.is_jobs()
+    }
+
+    /// The folder files can be dropped, copied or moved into (`None`: a shell tab, the jobs view, or a folder that
+    /// cannot take items, [`crate::drop::takes_items`]).
     pub fn drop_folder(&self) -> Option<PathBuf> {
-        (!self.terms.shell_tab && !self.is_jobs()).then(|| self.path.clone())
+        (self.shows_folder() && crate::drop::takes_items(&self.path)).then(|| self.path.clone())
     }
 
     pub fn is_loading(&self, cx: &App) -> bool {
