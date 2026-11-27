@@ -51,9 +51,10 @@ struct Tagged {
 }
 
 impl ItemTags {
-    /// The tags of `item` as bits by tag list position (0: none or not read yet).
-    pub(super) fn mask_of(&self, item: u32) -> TagMask {
-        if self.values.is_empty() { 0 } else { self.values.get(&item).map_or(0, |t| t.mask) }
+    /// The tags of `item` as bits by tag list position (0: none or not read yet); none while the tags were read
+    /// for other items than `stamp` names (another folder, search results).
+    pub(super) fn mask_of(&self, item: u32, stamp: IndexStamp) -> TagMask {
+        if self.values.is_empty() || self.key != stamp { 0 } else { self.values.get(&item).map_or(0, |t| t.mask) }
     }
 
     /// Colors of the tag list positions.
@@ -350,7 +351,7 @@ impl FileList {
 
     /// Per item index: the tag masks (grouping by tags); empty when no item has tags.
     pub(super) fn tag_masks(&self) -> Vec<u64> {
-        if self.tags.values.is_empty() {
+        if self.tags.values.is_empty() || self.tags.key != self.core.index_stamp() {
             return Vec::new();
         }
         let mut masks = vec![0; self.core.listing.len()];

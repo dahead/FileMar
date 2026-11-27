@@ -3,6 +3,7 @@
 //! view reads them only through the named methods, never as whole structs.
 
 use super::content::BuiltStamp;
+use super::content::IndexStamp;
 use super::core::ListCore;
 use super::text::{Align, Painter, Size};
 use super::{
@@ -43,6 +44,8 @@ pub(super) struct ListInfo<'a> {
     look: &'a look::LookState,
     /// A load runs, or the listing was dropped for the memory budget.
     reading: bool,
+    /// What an item index means now.
+    index: IndexStamp,
 }
 
 impl FileList {
@@ -76,6 +79,7 @@ macro_rules! list_info {
             &$list.type_ahead,
             &$list.look,
             $list.loader.is_some() || $list.unloaded.is_some(),
+            $list.core.index_stamp(),
         )
     };
 }
@@ -103,6 +107,7 @@ impl<'a> ListInfo<'a> {
         type_ahead: &'a keys::TypeAhead,
         look: &'a look::LookState,
         reading: bool,
+        index: IndexStamp,
     ) -> Self {
         ListInfo {
             labels,
@@ -123,6 +128,7 @@ impl<'a> ListInfo<'a> {
             type_ahead,
             look,
             reading,
+            index,
         }
     }
 
@@ -232,7 +238,7 @@ impl<'a> ListInfo<'a> {
 
     /// The tags of `item` as bits by tag list position (0: none or not read yet).
     pub fn tag_mask(&self, item: u32) -> TagMask {
-        self.tags.mask_of(item)
+        self.tags.mask_of(item, self.index)
     }
 
     /// Colors of the tag list positions.
