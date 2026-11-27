@@ -3,6 +3,7 @@
 //! folder) collects everything and sorts it on the worker, so the UI thread only swaps the result in.
 //! Dropping the [`Loader`] cancels the read: the folder reader stops at its next chunk of entries.
 
+use filemar_core::control::Control;
 use filemar_core::dir_reader::DirReader;
 use filemar_core::i18n::t;
 use filemar_core::listing::sort::{self, FolderPlacement, SortOrder};
@@ -10,7 +11,6 @@ use filemar_core::listing::{ATTR_DIRECTORY, Listing};
 use filemar_core::listing::{ItemIx, ItemVec};
 use filemar_core::place::{LocalPath, Place, PlaceKind};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 
 /// Wakes the UI when messages are waiting (called from the worker thread).
@@ -48,7 +48,7 @@ pub enum Msg {
 
 pub struct Loader {
     rx: Receiver<Msg>,
-    cancel: Arc<AtomicBool>,
+    control: Control,
     /// A re-read's [`Msg::Tagged`] paths, held until its listing replaces the items on screen.
     held_paths: Option<ItemVec<LocalPath>>,
     /// A re-read's [`Msg::Trash`] entries, held like [`Self::held_paths`].
@@ -61,8 +61,8 @@ impl Loader {
     /// Starts reading `place`. With `sorted`, the result arrives as one [`Msg::Complete`] instead of batches.
     pub fn start(place: Place, reader: Arc<dyn DirReader>, wake: Wake, sorted: Option<Sorting>) -> Loader {
         let (tx, rx) = channel();
-        let cancel = Arc::new(AtomicBool::new(false));
-        let stop = cancel.clone();
+        let control = Control::new();
+        let stop = control.clone();
         let spawned = std::thread::Builder::new().name("list-folder".into()).spawn(move || {
             let place = match crate::archive::looks_archived(place.path()) {
                 true => {
@@ -84,7 +84,7 @@ impl Loader {
             let mut batch = Listing::with_capacity(FIRST_BATCH);
             let mut limit = FIRST_BATCH;
             let mut visit = |name: &std::ffi::OsStr, meta: filemar_core::listing::ItemMeta| {
-                if stop.load(Ordering::Relaxed) {
+                if stop.is_cancelled() {
                     return;
                 }
                 if meta.attrs & ATTR_DIRECTORY != 0 {
@@ -130,9 +130,9 @@ impl Loader {
                 PlaceKind::BadRemote => Err(filemar_core::remote::bad_address()),
                 // A local folder or a share list (the platform's reader lists the shares). Leaving the folder stops
                 // the read itself (no `statx` for the rest of a slow folder).
-                _ => reader.read_dir_until(folder, &mut visit, &|| stop.load(Ordering::Relaxed)),
+                _ => reader.read_dir_until(folder, &mut visit, &|| stop.is_cancelled()),
             };
-            if stop.load(Ordering::Relaxed) {
+            if stop.is_cancelled() {
                 return;
             }
             match sorted {
@@ -155,9 +155,9 @@ impl Loader {
         if let Err(e) = spawned {
             let (tx, rx2) = channel();
             let _ = tx.send(Msg::Done(Err(filemar_core::tf!("list.cannot_start_reading_folder", e))));
-            return Loader { rx: rx2, cancel, held_paths: None, held_trash: None, held_compared: None };
+            return Loader { rx: rx2, control, held_paths: None, held_trash: None, held_compared: None };
         }
-        Loader { rx, cancel, held_paths: None, held_trash: None, held_compared: None }
+        Loader { rx, control, held_paths: None, held_trash: None, held_compared: None }
     }
 
     /// Holds a re-read's paths until its listing arrives ([`Self::take_paths`]).
@@ -201,7 +201,7 @@ impl Loader {
 
 impl Drop for Loader {
     fn drop(&mut self) {
-        self.cancel.store(true, Ordering::Relaxed);
+        self.control.cancel();
     }
 }
 
@@ -211,10 +211,10 @@ fn read_zip(
     inner: &str,
     sorted: Option<Sorting>,
     tx: &std::sync::mpsc::Sender<Msg>,
-    stop: &AtomicBool,
+    stop: &Control,
 ) {
     // A compressed tar is read to its end for its list: leaving the folder meanwhile stops that.
-    let stopped = || stop.load(Ordering::Relaxed);
+    let stopped = || stop.is_cancelled();
     let result =
         filemar_core::archive::ArchiveIndex::open_cached(archive, &stopped).and_then(|index| index.listing(inner));
     match result {
@@ -370,11 +370,11 @@ fn read_compared(id: u64, sorted: Option<Sorting>, tx: &std::sync::mpsc::Sender<
 fn read_remote(
     remote: &filemar_core::remote::RemotePath,
     visit: &mut dyn FnMut(&std::ffi::OsStr, filemar_core::listing::ItemMeta),
-    stop: &AtomicBool,
+    stop: &Control,
 ) -> std::io::Result<()> {
     use filemar_core::remote::RemoteHub as _;
     let fs = filemar_remote::hub().connect(&remote.server)?;
-    fs.list(&remote.path, &mut |name, meta| visit(std::ffi::OsStr::new(name), meta), &|| stop.load(Ordering::Relaxed))
+    fs.list(&remote.path, &mut |name, meta| visit(std::ffi::OsStr::new(name), meta), &|| stop.is_cancelled())
 }
 
 fn describe(e: &std::io::Error) -> String {
