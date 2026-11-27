@@ -9,6 +9,7 @@ use crate::commands::{Cmd, Command};
 use crate::list::view_cx::ViewMut;
 use filemar_core::file_ops::OpKind;
 use filemar_core::i18n::t;
+use filemar_core::listing::ItemIx;
 use filemar_core::{tf, tn};
 use gpui::Context;
 use std::path::PathBuf;
@@ -30,17 +31,17 @@ impl Plat {
 
     /// Puts the selection into the backpack (the command, also from the context menu).
     pub(super) fn take_selection(&mut self, vcx: &mut ViewMut<'_>, cx: &mut Context<FileList>) {
-        let items: Vec<u32> = vcx.core.sel.in_order(vcx.core.view()).collect();
+        let items: Vec<ItemIx> = vcx.core.sel.in_order(vcx.core.view()).collect();
         match self.focus_item(&vcx.read()) {
             Some(item) if items.is_empty() => self.take(vcx, self.members(&vcx.read(), item), cx),
             _ => self.take(vcx, items, cx),
         }
     }
 
-    fn take(&mut self, vcx: &mut ViewMut<'_>, items: Vec<u32>, cx: &mut Context<FileList>) {
+    fn take(&mut self, vcx: &mut ViewMut<'_>, items: Vec<ItemIx>, cx: &mut Context<FileList>) {
         let mut taken = 0;
         for item in items {
-            let path = vcx.item_path(item as usize);
+            let path = vcx.item_path(item);
             if !self.backpack.contains(&path) {
                 self.backpack.push(path);
                 taken += 1;
@@ -67,11 +68,11 @@ impl Plat {
         }
         let (target, into): (PathBuf, Option<String>) = match house {
             Some(item) if self.pic(&vcx.read(), item) == Pic::Gate => {
-                let name = vcx.display_name(item as usize).to_owned();
+                let name = vcx.display_name(item).to_owned();
                 self.toast(tf!("plat.locked_gate", name), cx);
                 return cx.notify();
             }
-            Some(item) => (vcx.item_path(item as usize), Some(vcx.display_name(item as usize).to_owned())),
+            Some(item) => (vcx.item_path(item), Some(vcx.display_name(item).to_owned())),
             None => (vcx.core.folder.clone(), None),
         };
         let paths = std::mem::take(&mut self.backpack);

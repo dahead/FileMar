@@ -101,10 +101,10 @@ pub(super) fn run(job: Job, control: &Control, progress: &Progress, cache: &Mute
         if control.is_cancelled() {
             return result;
         }
-        let (ia, ib) = (job.a.item(i as usize), job.b.item(j as usize));
-        let key = job.case.key(job.a.name(i as usize));
-        let times = [ia.modified, job.a.changed(i as usize), ib.modified, job.b.changed(j as usize)];
-        let (path_a, path_b) = (dir_a.join(job.a.os_name(i as usize)), dir_b.join(job.b.os_name(j as usize)));
+        let (ia, ib) = (job.a.item(i), job.b.item(j));
+        let key = job.case.key(job.a.name(i));
+        let times = [ia.modified, job.a.changed(i), ib.modified, job.b.changed(j)];
+        let (path_a, path_b) = (dir_a.join(job.a.os_name(i)), dir_b.join(job.b.os_name(j)));
         let pair = BytePair { a: &path_a, b: &path_b, key: &key, stamp: (ia.size, times) };
         match same_bytes(&pair, control, cache) {
             Some(same) => result.settle((i, j), same),
@@ -120,11 +120,11 @@ pub(super) fn run(job: Job, control: &Control, progress: &Progress, cache: &Mute
         if control.is_cancelled() {
             break;
         }
-        let (ia, ib) = (job.a.item(i as usize), job.b.item(j as usize));
-        let (path_a, path_b) = (dir_a.join(job.a.os_name(i as usize)), dir_b.join(job.b.os_name(j as usize)));
+        let (ia, ib) = (job.a.item(i), job.b.item(j));
+        let (path_a, path_b) = (dir_a.join(job.a.os_name(i)), dir_b.join(job.b.os_name(j)));
         if walk.enters(&path_a, &path_b, (ia.attrs, ib.attrs)) {
-            let key = job.case.key(job.a.name(i as usize)).into_owned();
-            let stamp = [ia.modified, job.a.changed(i as usize), ib.modified, job.b.changed(j as usize)];
+            let key = job.case.key(job.a.name(i)).into_owned();
+            let stamp = [ia.modified, job.a.changed(i), ib.modified, job.b.changed(j)];
             let known = lock(cache).trees.get(&key).copied();
             let same = match known {
                 Some((read_at, same)) if read_at == stamp => same,

@@ -8,6 +8,7 @@ use super::geom::{Rect, V2, v2};
 use super::text::Painter;
 use crate::theme::{Palette, metrics as m};
 use filemar_core::compare::{self, CompareCounts, CompareMark};
+use filemar_core::listing::ItemIx;
 use gpui::Rgba;
 
 /// The compare marks of a list and the listing they were computed from.
@@ -112,7 +113,7 @@ impl FileList {
             return;
         };
         self.compare.filtered = Some(compare::counts(marks, self.core.view()));
-        self.core.view_mut().retain(|&i| show.keeps(marks.get(i as usize).copied()));
+        self.core.view_mut().retain(|&i| show.keeps(marks.get(i.as_usize()).copied()));
     }
 
     /// The totals before the compare chips hid items (they show the counts of what they hide too).
@@ -162,15 +163,15 @@ impl FileList {
     }
 
     /// Items added after the marks were computed have none until the next comparison.
-    pub(super) fn compare_mark(&self, item: u32) -> Option<CompareMark> {
-        self.marks()?.get(item as usize).copied()
+    pub(super) fn compare_mark(&self, item: ItemIx) -> Option<CompareMark> {
+        self.marks()?.get(item.as_usize()).copied()
     }
 
     /// Selects the next (`forward`) or previous shown item that differs from the other list, counted from the cursor
     /// (from the start or end without one), and scrolls it into view; says so in the status bar when there is none.
     pub fn go_to_difference(&mut self, forward: bool, cx: &mut gpui::Context<Self>) {
         let Some(marks) = self.marks() else { return };
-        let differs = |r: &usize| marks.get(self.core.view()[*r] as usize).is_some_and(|&k| k != CompareMark::Same);
+        let differs = |r: &usize| marks.get(self.core.view()[*r].as_usize()).is_some_and(|&k| k != CompareMark::Same);
         let at = self.core.sel.cursor.and_then(|item| super::selection::row_of(self.core.view(), item));
         let found = if forward {
             (at.map_or(0, |r| r + 1)..self.core.view().len()).find(differs)
@@ -192,22 +193,27 @@ impl FileList {
     /// This folder's subfolder called `name` (the case as the platform's paths compare), for navigating together.
     pub fn subfolder_named(&self, name: &str, case: filemar_core::paths::PathCase) -> Option<std::path::PathBuf> {
         let l = &self.core.listing;
-        let i = (0..l.len()).find(|&i| l.item(i).is_dir() && !l.item(i).is_removed() && case.eq(l.name(i), name))?;
+        let i = l.ixs().find(|&i| l[i].is_dir() && !l[i].is_removed() && case.eq(l.name(i), name))?;
         Some(self.core.folder.join(l.os_name(i)))
     }
 
     /// Paths of the shown items worth copying to the other side (only here, newer, different).
     pub fn difference_paths(&self) -> Vec<std::path::PathBuf> {
         let Some(marks) = self.marks() else { return Vec::new() };
-        let differs = |i: &u32| marks.get(*i as usize).is_some_and(|k| k.differs());
-        self.core.view().iter().copied().filter(differs).map(|i| self.item_path(i as usize)).collect()
+        let differs = |i: &ItemIx| marks.get(i.as_usize()).is_some_and(|k| k.differs());
+        self.core.view().iter().copied().filter(differs).map(|i| self.item_path(i)).collect()
     }
 
     /// Selects the items that are only here, newer or different (the ones to copy to the other list).
     pub fn select_differences(&mut self, cx: &mut gpui::Context<Self>) {
         let Some(marks) = self.marks() else { return };
-        let items: Vec<u32> =
-            self.core.view().iter().copied().filter(|&i| marks.get(i as usize).is_some_and(|k| k.differs())).collect();
+        let items: Vec<ItemIx> = self
+            .core
+            .view()
+            .iter()
+            .copied()
+            .filter(|&i| marks.get(i.as_usize()).is_some_and(|k| k.differs()))
+            .collect();
         self.core.sel.clear();
         for item in items {
             self.core.sel.set(item, true);

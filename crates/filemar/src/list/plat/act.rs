@@ -12,6 +12,7 @@ use super::{Overlay, Then};
 use crate::list::view_cx::{ListRequest, ViewMut};
 use crate::theme::plat as tp;
 use filemar_core::i18n::t;
+use filemar_core::listing::ItemIx;
 use filemar_core::plat::body::Input;
 use filemar_core::plat::level::{GROUND, WAY_REACH, WAY_UP_X};
 use filemar_core::plat::settings::Action;
@@ -106,7 +107,7 @@ impl Plat {
         match (self.at_item(&vcx.read()), self.house_item(&vcx.read())) {
             (Some(item), _) => self.use_aimed(vcx, item, cx),
             (None, Some(house)) => {
-                let name = vcx.display_name(house as usize).to_owned();
+                let name = vcx.display_name(house).to_owned();
                 self.toast(tf!("plat.enter_with", super::hud::key_label(cx, Action::Enter), name), cx);
             }
             (None, None) => self.toast(t("plat.nothing_here").to_owned(), cx),
@@ -160,14 +161,14 @@ impl Plat {
 
     /// Enters folder `item`'s house, fans a stack out, or opens the file (an archive is looked into like a folder,
     /// read-only).
-    pub(super) fn use_aimed(&mut self, vcx: &mut ViewMut<'_>, item: u32, cx: &mut Context<FileList>) {
+    pub(super) fn use_aimed(&mut self, vcx: &mut ViewMut<'_>, item: ItemIx, cx: &mut Context<FileList>) {
         if self.is_stack(&vcx.read(), item) {
             self.fan_out(vcx, item, cx);
             let n = self.stacks_now(&vcx.read()).and_then(|s| s.stacks.get(&item)).map_or(0, Vec::len);
             return self.toast(tn!("plat.fanned_out", n, n), cx);
         }
-        let path = vcx.item_path(item as usize);
-        let name = vcx.display_name(item as usize).to_owned();
+        let path = vcx.item_path(item);
+        let name = vcx.display_name(item).to_owned();
         match self.pic(&vcx.read(), item) {
             Pic::Gate => self.toast(tf!("plat.locked_gate", name), cx),
             Pic::Loop => {
@@ -176,8 +177,7 @@ impl Plat {
             }
             Pic::Door | Pic::Portal => self.go(vcx, Then::Enter(path), cx),
             Pic::File(_) | Pic::Critter(_) => {
-                let archive =
-                    crate::archive::is_archive_name(vcx.core.listing.name(item as usize)) && !vcx.core.is_remote();
+                let archive = crate::archive::is_archive_name(vcx.core.listing.name(item)) && !vcx.core.is_remote();
                 if archive {
                     return self.go(vcx, Then::Enter(path), cx);
                 }
@@ -215,7 +215,7 @@ impl Plat {
     pub(super) fn context_menu(
         &mut self,
         vcx: &mut ViewMut<'_>,
-        item: Option<u32>,
+        item: Option<ItemIx>,
         at: V2,
         cx: &mut Context<FileList>,
     ) {

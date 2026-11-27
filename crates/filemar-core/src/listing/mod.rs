@@ -5,10 +5,13 @@ pub mod changes;
 mod extensions;
 pub mod filter;
 pub mod group;
+mod ix;
 pub mod sort;
 
 pub use extensions::Extensions;
+pub use ix::ItemIx;
 use std::ffi::{OsStr, OsString};
+use std::ops::Index;
 use std::path::{Path, PathBuf};
 
 /// Attribute bits (Windows `FILE_ATTRIBUTE_*` values; the Linux enumeration maps to them).
@@ -138,24 +141,29 @@ impl Listing {
         &self.items
     }
 
-    pub fn item(&self, i: usize) -> &FileItem {
-        &self.items[i]
+    /// Every item index of this listing, in arena order (removed items included).
+    pub fn ixs(&self) -> impl DoubleEndedIterator<Item = ItemIx> + ExactSizeIterator + use<> {
+        (0..self.items.len() as u32).map(ItemIx::new)
+    }
+
+    pub fn item(&self, i: ItemIx) -> &FileItem {
+        &self.items[i.as_usize()]
     }
 
     /// Last access time of item `i` (0 = unknown).
-    pub fn accessed(&self, i: usize) -> i64 {
-        self.times[i][0]
+    pub fn accessed(&self, i: ItemIx) -> i64 {
+        self.times[i.as_usize()][0]
     }
 
     /// Last metadata change of item `i` (0 = unknown).
-    pub fn changed(&self, i: usize) -> i64 {
-        self.times[i][1]
+    pub fn changed(&self, i: ItemIx) -> i64 {
+        self.times[i.as_usize()][1]
     }
 
     /// The metadata of item `i` as it was pushed (or last set).
-    pub fn meta(&self, i: usize) -> ItemMeta {
-        let it = &self.items[i];
-        let [accessed, changed] = self.times[i];
+    pub fn meta(&self, i: ItemIx) -> ItemMeta {
+        let it = &self.items[i.as_usize()];
+        let [accessed, changed] = self.times[i.as_usize()];
         ItemMeta {
             attrs: it.attrs,
             size: it.size,
@@ -172,33 +180,33 @@ impl Listing {
     }
 
     /// Display name (lossy for names that are not valid Unicode).
-    pub fn name(&self, i: usize) -> &str {
-        let e = &self.items[i];
+    pub fn name(&self, i: ItemIx) -> &str {
+        let e = &self.items[i.as_usize()];
         let start = e.text_off as usize;
         &self.text[start..start + e.name_len as usize]
     }
 
     /// Lowercase name, used for sorting, filtering and type-ahead.
-    pub fn lower(&self, i: usize) -> &str {
-        let e = &self.items[i];
+    pub fn lower(&self, i: ItemIx) -> &str {
+        let e = &self.items[i.as_usize()];
         let start = e.text_off as usize + e.name_len as usize;
         &self.text[start..start + e.lower_len as usize]
     }
 
     /// Lowercase extension without the dot ("" for folders and files without one).
-    pub fn ext(&self, i: usize) -> &str {
-        self.extensions.name(self.items[i].ext_id)
+    pub fn ext(&self, i: ItemIx) -> &str {
+        self.extensions.name(self.items[i.as_usize()].ext_id)
     }
 
     /// The exact file name as stored by the file system; use this for every file operation.
-    pub fn os_name(&self, i: usize) -> &OsStr {
-        match self.raw_names.binary_search_by_key(&(i as u32), |(idx, _)| *idx) {
+    pub fn os_name(&self, i: ItemIx) -> &OsStr {
+        match self.raw_names.binary_search_by_key(&i.as_u32(), |(idx, _)| *idx) {
             Ok(pos) => &self.raw_names[pos].1,
             Err(_) => OsStr::new(self.name(i)),
         }
     }
 
-    pub fn path(&self, folder: &Path, i: usize) -> PathBuf {
+    pub fn path(&self, folder: &Path, i: ItemIx) -> PathBuf {
         folder.join(self.os_name(i))
     }
 
@@ -295,28 +303,36 @@ impl Listing {
     }
 
     /// Marks item `i` as deleted (see [`ATTR_REMOVED`]).
-    pub fn mark_removed(&mut self, i: usize) {
-        self.items[i].attrs |= ATTR_REMOVED;
+    pub fn mark_removed(&mut self, i: ItemIx) {
+        self.items[i.as_usize()].attrs |= ATTR_REMOVED;
     }
 
     /// Updates the metadata of item `i` in place (watcher change, statx results arriving later).
-    pub fn set_meta(&mut self, i: usize, meta: ItemMeta) {
-        let item = &mut self.items[i];
+    pub fn set_meta(&mut self, i: ItemIx, meta: ItemMeta) {
+        let item = &mut self.items[i.as_usize()];
         item.attrs = meta.attrs & !ATTR_REMOVED;
         item.size = meta.size;
         item.modified = meta.modified;
         item.created = meta.created;
-        self.times[i] = [meta.accessed, meta.changed];
+        self.times[i.as_usize()] = [meta.accessed, meta.changed];
     }
 
     /// Index of the item with exactly this name, if any (linear; for single lookups, not hot paths).
-    pub fn find(&self, name: &OsStr) -> Option<usize> {
-        (0..self.len()).find(|&i| self.os_name(i) == name)
+    pub fn find(&self, name: &OsStr) -> Option<ItemIx> {
+        self.ixs().find(|&i| self.os_name(i) == name)
     }
 
     /// Approximate heap memory used by this listing in bytes.
     pub fn heap_bytes(&self) -> usize {
         self.text.capacity() + self.items.capacity() * size_of::<FileItem>() + self.times.capacity() * 16
+    }
+}
+
+impl Index<ItemIx> for Listing {
+    type Output = FileItem;
+
+    fn index(&self, i: ItemIx) -> &FileItem {
+        &self.items[i.as_usize()]
     }
 }
 

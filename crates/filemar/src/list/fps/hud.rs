@@ -74,14 +74,8 @@ impl Fps {
             right = g.left() - 6.0;
             right -= pt.text(v2(right, y), Align::Right, t("fps.armor"), Size::Small, text) + tf::HUD_GAP;
         }
-        let bytes: u64 = vcx
-            .core
-            .view()
-            .iter()
-            .map(|&i| vcx.core.listing.item(i as usize))
-            .filter(|it| !it.is_dir())
-            .map(|it| it.size)
-            .sum();
+        let bytes: u64 =
+            vcx.core.view().iter().map(|&i| vcx.core.listing.item(i)).filter(|it| !it.is_dir()).map(|it| it.size).sum();
         let mut size = String::new();
         super::super::format::size_human(bytes, &mut size);
         let n = vcx.core.view().len();

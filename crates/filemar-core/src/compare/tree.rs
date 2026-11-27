@@ -8,7 +8,7 @@
 use super::{CompareMode, CompareOptions};
 use crate::control::{Cancelled, Control};
 use crate::dir_reader::{DirReader, Volumes};
-use crate::listing::Listing;
+use crate::listing::{ItemIx, Listing};
 use crate::paths::PathCase;
 use std::cmp::Ordering;
 use std::collections::HashMap;
@@ -89,16 +89,16 @@ impl<'a> TreeCompare<'a> {
             return false;
         }
         let case = self.case;
-        let by_name: HashMap<&str, usize> = (0..lb.len()).map(|j| (super::key(&lb, j, case), j)).collect();
+        let by_name: HashMap<&str, ItemIx> = lb.ixs().map(|j| (super::key(&lb, j, case), j)).collect();
         // Two names that match one (only where names differing in case can share a folder) are no pair.
         let mut matched = vec![false; lb.len()];
-        for i in 0..la.len() {
+        for i in la.ixs() {
             let name = super::key(&la, i, case);
             let Some(&j) = by_name.get(name) else { return false };
-            if std::mem::replace(&mut matched[j], true) {
+            if std::mem::replace(&mut matched[j.as_usize()], true) {
                 return false;
             }
-            let (x, y) = (la.item(i), lb.item(j));
+            let (x, y) = (&la[i], &lb[j]);
             if x.is_dir() != y.is_dir() {
                 return false;
             }

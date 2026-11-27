@@ -7,7 +7,7 @@
 
 pub mod tree;
 
-use crate::listing::Listing;
+use crate::listing::{ItemIx, Listing};
 use crate::paths::PathCase;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -100,10 +100,10 @@ pub struct Comparison {
     pub b: Vec<CompareMark>,
     /// Content mode: pairs of files of equal size (index in `a`, index in `b`) whose bytes decide; their marks say
     /// what the times say until [`Comparison::settle`] is called with the result.
-    pub pending: Vec<(u32, u32)>,
+    pub pending: Vec<(ItemIx, ItemIx)>,
     /// With [`CompareOptions::subfolders`]: pairs of folders whose contents decide ([`tree::TreeCompare`]); they are
     /// the same until [`Comparison::settle`] says otherwise.
-    pub pending_folders: Vec<(u32, u32)>,
+    pub pending_folders: Vec<(ItemIx, ItemIx)>,
     options: CompareOptions,
 }
 
@@ -111,8 +111,8 @@ impl Comparison {
     /// The byte comparison of the pending pair `(i, j)` is done: equal files are the same whatever their times;
     /// different ones keep their newer / older marks, or are different when their times are equal. For a pair of
     /// [`Comparison::pending_folders`]: whether everything below them is the same.
-    pub fn settle(&mut self, (i, j): (u32, u32), same: bool) {
-        let (i, j) = (i as usize, j as usize);
+    pub fn settle(&mut self, (i, j): (ItemIx, ItemIx), same: bool) {
+        let (i, j) = (i.as_usize(), j.as_usize());
         let (here, there) = if same {
             (CompareMark::Same, CompareMark::Same)
         } else {
@@ -131,7 +131,7 @@ impl Comparison {
 }
 
 /// The name of item `i` as names are matched: borrowed from the listing's string arena, no allocation per item.
-fn key(l: &Listing, i: usize, case: PathCase) -> &str {
+fn key(l: &Listing, i: ItemIx, case: PathCase) -> &str {
     match case {
         PathCase::Sensitive => l.name(i),
         PathCase::Insensitive => l.lower(i),
@@ -141,17 +141,17 @@ fn key(l: &Listing, i: usize, case: PathCase) -> &str {
 /// Compares the items of `a` with the items of `b`.
 pub fn compare(a: &Listing, b: &Listing, case: PathCase, options: CompareOptions) -> Comparison {
     use std::cmp::Ordering;
-    let mut by_name: HashMap<&str, usize> = HashMap::with_capacity(b.len());
-    for i in 0..b.len() {
-        if !b.item(i).is_removed() {
+    let mut by_name: HashMap<&str, ItemIx> = HashMap::with_capacity(b.len());
+    for i in b.ixs() {
+        if !b[i].is_removed() {
             by_name.insert(key(b, i, case), i);
         }
     }
     let mut marks_a = vec![CompareMark::Same; a.len()];
     let mut marks_b = vec![CompareMark::OnlyHere; b.len()];
     let (mut pending, mut pending_folders) = (Vec::new(), Vec::new());
-    for (i, mark) in marks_a.iter_mut().enumerate() {
-        let item = a.item(i);
+    for (i, mark) in a.ixs().zip(marks_a.iter_mut()) {
+        let item = &a[i];
         if item.is_removed() {
             continue;
         }
@@ -159,11 +159,11 @@ pub fn compare(a: &Listing, b: &Listing, case: PathCase, options: CompareOptions
             *mark = CompareMark::OnlyHere;
             continue;
         };
-        let other = b.item(j);
+        let other = &b[j];
         let (here, there) = if item.is_dir() || other.is_dir() {
             if item.is_dir() == other.is_dir() {
                 if options.subfolders {
-                    pending_folders.push((i as u32, j as u32));
+                    pending_folders.push((i, j));
                 }
                 (CompareMark::Same, CompareMark::Same)
             } else {
@@ -178,7 +178,7 @@ pub fn compare(a: &Listing, b: &Listing, case: PathCase, options: CompareOptions
             }
         } else {
             if options.mode == CompareMode::Content && item.size == other.size {
-                pending.push((i as u32, j as u32));
+                pending.push((i, j));
             }
             match options.time_order(item.modified, other.modified) {
                 Ordering::Greater => (CompareMark::Newer, CompareMark::Older),
@@ -188,10 +188,10 @@ pub fn compare(a: &Listing, b: &Listing, case: PathCase, options: CompareOptions
             }
         };
         *mark = here;
-        marks_b[j] = there;
+        marks_b[j.as_usize()] = there;
     }
-    for (j, mark) in marks_b.iter_mut().enumerate() {
-        if b.item(j).is_removed() {
+    for (j, mark) in b.ixs().zip(marks_b.iter_mut()) {
+        if b[j].is_removed() {
             *mark = CompareMark::Same;
         }
     }
@@ -199,10 +199,10 @@ pub fn compare(a: &Listing, b: &Listing, case: PathCase, options: CompareOptions
 }
 
 /// Totals of `marks`, counting only the items in `shown`.
-pub fn counts(marks: &[CompareMark], shown: &[u32]) -> CompareCounts {
+pub fn counts(marks: &[CompareMark], shown: &[ItemIx]) -> CompareCounts {
     let mut c = CompareCounts::default();
     for &i in shown {
-        match marks.get(i as usize) {
+        match marks.get(i.as_usize()) {
             Some(CompareMark::OnlyHere) => c.only_here += 1,
             Some(CompareMark::Newer) => c.newer += 1,
             Some(CompareMark::Older) => c.older += 1,

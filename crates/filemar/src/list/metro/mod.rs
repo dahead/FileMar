@@ -29,6 +29,7 @@ use super::geom::{Rect, V2, v2};
 use crate::list::view_cx::ViewMut;
 use crate::shared::Shared;
 use crate::theme::metro as tm;
+use filemar_core::listing::ItemIx;
 use filemar_core::metro::{Map, Orientation};
 use filemar_core::scape::scan::{NONE, Tree};
 use std::path::{Path, PathBuf};
@@ -79,9 +80,9 @@ pub(super) struct Metro {
     cursor: Option<u32>,
     /// The station under the pointer.
     hovered: Option<u32>,
-    /// The list item of every station (`NONE`: not one of the list's items), for the layout (counted) and the list's
+    /// The list item of every station (`None`: not one of the list's items), for the layout (counted) and the list's
     /// items.
-    items: Built<(u64, ViewStamp), Vec<u32>>,
+    items: Built<(u64, ViewStamp), Vec<Option<ItemIx>>>,
     /// The "+n" counts on screen (the last frame's), with their stations.
     counts: Vec<(Rect, u32)>,
     /// The change from the last layout to this one, and its eased progress in this frame (1: done).

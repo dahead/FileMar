@@ -2,6 +2,7 @@
 //! them are operations' tasks; the list reads the trash again when one ends).
 
 use super::FileList;
+use filemar_core::listing::ItemIx;
 use filemar_platform::TrashEntry;
 use std::ffi::OsString;
 use std::path::PathBuf;
@@ -13,18 +14,13 @@ impl FileList {
     }
 
     /// The trash entry of item `i` (only while the trash is shown).
-    pub(super) fn trash_entry(&self, i: usize) -> Option<&TrashEntry> {
+    pub(super) fn trash_entry(&self, i: ItemIx) -> Option<&TrashEntry> {
         self.info().trash_entry(&self.core, i)
     }
 
     /// The ids of the selected trash items.
     pub fn selected_trash_ids(&self) -> Vec<OsString> {
-        self.core
-            .sel
-            .in_order(self.core.view())
-            .filter_map(|i| self.trash_entry(i as usize))
-            .map(|e| e.id.clone())
-            .collect()
+        self.core.sel.in_order(self.core.view()).filter_map(|i| self.trash_entry(i)).map(|e| e.id.clone()).collect()
     }
 
     /// The original paths of the selected trash items (what the card of deleting them names).
@@ -32,7 +28,7 @@ impl FileList {
         self.core
             .sel
             .in_order(self.core.view())
-            .filter_map(|i| self.trash_entry(i as usize))
+            .filter_map(|i| self.trash_entry(i))
             .map(|e| e.original.clone())
             .collect()
     }

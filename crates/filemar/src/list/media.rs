@@ -5,6 +5,7 @@
 use super::FileList;
 use super::content::IndexStamp;
 use super::receive::Async;
+use filemar_core::listing::ItemIx;
 use filemar_core::media::{self, MediaInfo};
 use filemar_core::settings::Column;
 use std::collections::{HashMap, HashSet};
@@ -14,19 +15,19 @@ use std::sync::mpsc::{Sender, channel};
 
 /// A batch for the worker: what its item indices mean and (item, path, lowercase extension). A refresh that renumbers
 /// the items changes the stamp, so facts read for the old numbers are dropped.
-type Job = (IndexStamp, Vec<(u32, PathBuf, String)>);
+type Job = (IndexStamp, Vec<(ItemIx, PathBuf, String)>);
 
 #[derive(Default)]
 pub(super) struct MediaView {
     key: IndexStamp,
-    info: HashMap<u32, MediaInfo>,
-    requested: HashSet<u32>,
+    info: HashMap<ItemIx, MediaInfo>,
+    requested: HashSet<ItemIx>,
     worker: Option<Sender<Job>>,
 }
 
 impl FileList {
     /// What the header of `item` said, once it is read.
-    pub(super) fn media_info(&self, item: u32) -> Option<&MediaInfo> {
+    pub(super) fn media_info(&self, item: ItemIx) -> Option<&MediaInfo> {
         (self.media.key == self.core.index_stamp()).then(|| self.media.info.get(&item)).flatten()
     }
 
@@ -46,12 +47,12 @@ impl FileList {
         }
         let mut batch = Vec::new();
         for &item in &self.core.view()[rows] {
-            let it = self.core.listing.item(item as usize);
-            let ext = self.core.listing.ext(item as usize);
+            let it = self.core.listing.item(item);
+            let ext = self.core.listing.ext(item);
             if it.is_dir() || it.is_cloud_only() || !media::has_media_info(ext) || !self.media.requested.insert(item) {
                 continue;
             }
-            batch.push((item, self.item_path(item as usize), ext.to_owned()));
+            batch.push((item, self.item_path(item), ext.to_owned()));
         }
         if batch.is_empty() {
             return;
@@ -86,7 +87,7 @@ impl FileList {
     }
 
     /// Media facts arrived from the worker.
-    pub(super) fn set_media(&mut self, key: IndexStamp, read: Vec<(u32, MediaInfo)>) {
+    pub(super) fn set_media(&mut self, key: IndexStamp, read: Vec<(ItemIx, MediaInfo)>) {
         if key == self.media.key && key == self.core.index_stamp() {
             self.media.info.extend(read);
         }

@@ -7,6 +7,7 @@ use super::text::{Align, Painter, Size, faded};
 use super::view_cx::ViewRead;
 use crate::icons::{Icon, Icons};
 use crate::theme::{Palette, metrics as m, mix};
+use filemar_core::listing::ItemIx;
 use filemar_core::listing::{ATTR_PINNED, FileItem};
 use gpui::Rgba;
 
@@ -27,7 +28,7 @@ pub(super) struct ItemState {
 }
 
 impl FileList {
-    pub(super) fn item_state(&self, item: u32, row: usize) -> ItemState {
+    pub(super) fn item_state(&self, item: ItemIx, row: usize) -> ItemState {
         ItemState {
             selected: self.core.sel.is_selected(item),
             hovered: self.core.pointer.hovered == Some(row) && self.core.pointer.band.is_none(),
@@ -91,12 +92,12 @@ pub(super) fn icon(
     painter: &mut Painter,
     c: &mut IconCtx,
     rect: Rect,
-    item: u32,
+    item: ItemIx,
     size: f32,
     under: Rgba,
 ) {
-    let i = item as usize;
-    let it = list.core.listing.item(i);
+    let i = item;
+    let it = &list.core.listing[i];
     let px = (size * c.scale).round() as u32;
     let name = list.core.listing.os_name(i);
     let ext = list.core.listing.ext(i);
@@ -150,7 +151,7 @@ pub(super) fn icon(
             super::compare::badge(
                 painter,
                 target,
-                list.compare_marks().and_then(|m| m.get(item as usize).copied()),
+                list.compare_marks().and_then(|m| m.get(item.as_usize()).copied()),
                 c.palette,
             );
         }
@@ -167,7 +168,7 @@ pub(super) fn icon(
             super::compare::badge(
                 painter,
                 target,
-                list.compare_marks().and_then(|m| m.get(item as usize).copied()),
+                list.compare_marks().and_then(|m| m.get(item.as_usize()).copied()),
                 c.palette,
             );
         }

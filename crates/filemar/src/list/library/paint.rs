@@ -108,7 +108,7 @@ impl Library {
             }
             let x = left + ts::PLATE_W;
             let dir = self.shelved(vcx).and_then(|sh| sh.dirs.get(board.shelf as usize - 1));
-            let name = dir.map(|&i| vcx.core.listing.os_name(i as usize));
+            let name = dir.map(|&i| vcx.core.listing.os_name(i));
             match name.and_then(|n| self.shelves.get(n)) {
                 Some(ShelfState::Read(_)) => {}
                 Some(ShelfState::Failed { .. }) => {
@@ -161,7 +161,7 @@ impl Library {
                     }
                     let names = deep.and_then(|(_, names)| names);
                     let read = self.shelf(vcx, s);
-                    let name = read.and_then(|r| Some(r.shelf.listing.os_name(*r.shown.get(k as usize)? as usize)));
+                    let name = read.and_then(|r| Some(r.shelf.listing.os_name(*r.shown.get(k as usize)?)));
                     names.zip(name).is_some_and(|(names, name)| names.contains_key(name))
                 }
                 _ => false,
@@ -187,7 +187,7 @@ impl Library {
         pt.rect(r, ts::RADIUS, colors.plate);
         let item = s.checked_sub(1).and_then(|k| self.shelved(vcx)?.dirs.get(k as usize)).copied();
         let name = match item {
-            Some(i) => vcx.display_name(i as usize),
+            Some(i) => vcx.display_name(i),
             None => vcx
                 .core
                 .folder
@@ -216,7 +216,7 @@ impl Library {
         if s == 0 {
             let sh = self.shelved(vcx)?;
             let item = *sh.files.get(k as usize)?;
-            let i = item as usize;
+            let i = item;
             let it = vcx.core.listing.item(i);
             let volume = sh.volumes[k as usize];
             let color = it.is_dir().then(|| vcx.folder_color(item).map(rgb)).flatten();
@@ -228,15 +228,15 @@ impl Library {
         let read = self.shelf(vcx, s)?;
         let &i = read.shown.get(k as usize)?;
         let listing = &read.shelf.listing;
-        let it = listing.item(i as usize);
-        let volume = read.shelf.volumes[i as usize];
+        let it = listing.item(i);
+        let volume = read.shelf.volumes[i.as_usize()];
         let color = read.colors.get(k as usize).copied().flatten().map(rgb);
         let fade = if it.is_hidden() { crate::theme::metrics::HIDDEN_OPACITY } else { 1.0 };
         let thumb = (volume == Volume::Ebook)
             .then(|| self.shelf_path(vcx, s))
             .flatten()
-            .map(|folder| (folder.into(), listing.os_name(i as usize), (it.modified, it.size)));
-        Some(Piece { name: listing.name(i as usize), volume, color, fade, thumb })
+            .map(|folder| (folder.into(), listing.os_name(i), (it.modified, it.size)));
+        Some(Piece { name: listing.name(i), volume, color, fade, thumb })
     }
 }
 

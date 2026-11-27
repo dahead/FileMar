@@ -43,6 +43,7 @@ use super::layout::Layout;
 use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::shared::Shared;
 use crate::theme::scape as sm;
+use filemar_core::listing::ItemIx;
 use filemar_core::scape::behind::Hinterland;
 use filemar_core::scape::camera::{Camera, Flight, Travel};
 use filemar_core::scape::glide::Glide;
@@ -75,7 +76,7 @@ pub(super) struct Scape {
     tree_version: u64,
     scan: scan::ScanState,
     /// The cursor item the camera last followed.
-    followed: Option<u32>,
+    followed: Option<ItemIx>,
     /// Painting buffers, kept across frames.
     visible: Vec<(u32, f32)>,
     labels: Vec<(u32, f32)>,
@@ -116,7 +117,7 @@ pub(super) struct Scape {
     /// The block of each shown item (by listing item, for the scene it was found in) and of each scan node
     /// ([`NO_BLOCK`]: none), and the columns of the shown folder's file field, as of the scene's build (looked up
     /// every frame, so not searched for).
-    item_blocks: Built<SceneKey, HashMap<u32, u32>>,
+    item_blocks: Built<SceneKey, HashMap<ItemIx, u32>>,
     node_blocks: Vec<u32>,
     root_cols: usize,
 }
@@ -174,7 +175,7 @@ impl Scape {
 
     /// Indexes a new scene's blocks by item (`view`: the shown items it was built from) and by scan node, and
     /// counts the columns of the shown folder's file field (the arrow keys move through it).
-    fn index_blocks(&mut self, key: SceneKey, view: &[u32]) {
+    fn index_blocks(&mut self, key: SceneKey, view: &[ItemIx]) {
         let mut item_blocks = self.item_blocks.rebuild(key);
         if let Some(blocks) = item_blocks.as_mut() {
             blocks.clear();
@@ -221,17 +222,17 @@ impl RootEntries for Shown<'_, '_> {
     }
 
     fn is_folder(&self, row: usize) -> bool {
-        self.list.core.listing.item(self.list.core.view()[row] as usize).is_dir()
+        self.list.core.listing.item(self.list.core.view()[row]).is_dir()
     }
 
     fn entry(&self, row: usize) -> RootEntry<'_> {
         let i = self.list.core.view()[row];
-        let it = self.list.core.listing.item(i as usize);
+        let it = self.list.core.listing.item(i);
         // A folder's size is its total only once it was calculated.
         let size = if !it.is_dir() || self.list.folder_size_known(i) { it.size } else { 0 };
         let hidden = if it.is_hidden() { flags::HIDDEN } else { 0 };
         let flags = hidden | if it.is_link() { flags::LINK } else { 0 };
-        let name = self.list.core.listing.name(i as usize);
+        let name = self.list.core.listing.name(i);
         RootEntry { name, size, modified: it.modified, folder: it.is_dir(), flags }
     }
 }
@@ -359,7 +360,7 @@ impl Scape {
     }
 
     /// The block of the shown item `item`, while the scene is the one of the list as it is now.
-    fn block_of_item(&self, vcx: &ViewRead<'_>, item: u32) -> Option<u32> {
+    fn block_of_item(&self, vcx: &ViewRead<'_>, item: ItemIx) -> Option<u32> {
         self.item_blocks.get(self.scene_key(vcx))?.get(&item).copied()
     }
 
@@ -416,14 +417,14 @@ impl Scape {
                 .file_name()
                 .and_then(|n| n.to_str())
                 .unwrap_or_else(|| vcx.core.folder.to_str().unwrap_or("")),
-            Owner::Row(row) => vcx.display_name(vcx.core.view()[row as usize] as usize),
+            Owner::Row(row) => vcx.display_name(vcx.core.view()[row as usize]),
             Owner::Node(n) => self.tree.as_ref().map_or("", |t| t.name(n)),
             Owner::Behind(i) => self.behind_name(i),
         }
     }
 
     /// Where the rename field goes in the landscape: over the label of the renamed item.
-    pub(super) fn rename_rect(&self, vcx: &ViewRead<'_>, item: u32, height: f32) -> Option<Rect> {
+    pub(super) fn rename_rect(&self, vcx: &ViewRead<'_>, item: ItemIx, height: f32) -> Option<Rect> {
         let b = self.block_of_item(vcx, item)?;
         let anchor = self.scene.blocks[b as usize].label_anchor();
         let p = self.projector().point(anchor)?;

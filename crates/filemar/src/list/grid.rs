@@ -21,7 +21,7 @@ pub(super) fn paint(list: &mut FileList, painter: &mut Painter, frame: &Frame, i
         let st: ItemState = list.item_state(item, row);
         let under = paint::background(painter, rect, st, p);
         super::compare::bar(painter, rect, list.compare_mark(item), p);
-        let it = *list.core.listing.item(item as usize);
+        let it = *list.core.listing.item(item);
         let fade = list.fade(item, &it);
         let text = faded(p.text, fade);
         let cy = rect.center().y;
@@ -35,7 +35,7 @@ pub(super) fn paint(list: &mut FileList, painter: &mut Painter, frame: &Frame, i
                 let x0 = icon.right() + m::ICON_GAP;
                 let mask = list.tag_mask(item);
                 let dots = if mask == 0 { 0.0 } else { tags::dots_width(mask) + m::TAG_GAP };
-                let name = list.display_name(item as usize);
+                let name = list.display_name(item);
                 let max = (rect.right() - m::CELL_PAD - x0 - dots).max(0.0);
                 let (line, short) = painter.name_line(name, text, max);
                 if short && st.hovered {
@@ -57,7 +57,7 @@ pub(super) fn paint(list: &mut FileList, painter: &mut Painter, frame: &Frame, i
                 let mask = list.tag_mask(item);
                 let dots = if mask == 0 { 0.0 } else { tags::dots_width(mask) + m::TAG_GAP };
                 let max = (rect.right() - m::CELL_PAD - x0 - dots).max(0.0);
-                let name = list.display_name(item as usize);
+                let name = list.display_name(item);
                 let (line, short) = painter.name_line(name, text, max);
                 if short && st.hovered {
                     list.core.pointer.tip = Some((rect, item));
@@ -72,7 +72,7 @@ pub(super) fn paint(list: &mut FileList, painter: &mut Painter, frame: &Frame, i
                 }
                 y += lh / 2.0 + small / 2.0 + 2.0;
                 list.buf.clear();
-                let ext = list.core.listing.ext(item as usize);
+                let ext = list.core.listing.ext(item);
                 match ic.icons.type_name(ext, it.is_dir()) {
                     Some(t) => list.buf.push_str(t),
                     None => details::type_fallback(ext, it.is_dir(), &mut list.buf),
@@ -116,7 +116,7 @@ pub(super) fn paint(list: &mut FileList, painter: &mut Painter, frame: &Frame, i
                     let top = icon.top() + m::TAG_DOT / 2.0;
                     tags::paint_dots(painter, left, top, mask, list.tag_colors(), under);
                 }
-                let name = list.display_name(item as usize);
+                let name = list.display_name(item);
                 let elided = two_lines(painter, name, text, rect.width() - 8.0, rect.center().x, icon.bottom() + 4.0);
                 if elided && st.hovered {
                     list.core.pointer.tip = Some((rect, item));

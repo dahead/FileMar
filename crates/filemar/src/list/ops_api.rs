@@ -18,7 +18,7 @@ impl FileList {
             .core
             .sel
             .in_order(self.core.view())
-            .map(|i| (self.item_path(i as usize), self.core.listing.item(i as usize).is_dir()))
+            .map(|i| (self.item_path(i), self.core.listing.item(i).is_dir()))
             .collect();
         items.extend(self.core.deep.items());
         items
@@ -27,8 +27,7 @@ impl FileList {
     /// Names of the selected items (whether each is a folder), in view order, without building paths.
     pub fn selected_names(&self) -> impl Iterator<Item = (&str, bool)> {
         let own = self.core.sel.in_order(self.core.view());
-        own.map(|i| (self.core.listing.name(i as usize), self.core.listing.item(i as usize).is_dir()))
-            .chain(self.core.deep.names())
+        own.map(|i| (self.core.listing.name(i), self.core.listing.item(i).is_dir())).chain(self.core.deep.names())
     }
 
     /// Reads the folder again and puts the cursor on `select` once it is read (pasted, extracted items).

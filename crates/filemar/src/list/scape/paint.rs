@@ -122,7 +122,7 @@ impl Scape {
             let (selected, focused, faded_out) = match block.owner {
                 Owner::Row(row) => {
                     let item = vcx.core.view()[row as usize];
-                    let it = vcx.core.listing.item(item as usize);
+                    let it = vcx.core.listing.item(item);
                     (vcx.core.sel.is_selected(item), focus == Some(item), vcx.fade(item, it) < 1.0)
                 }
                 Owner::Node(n) => (self.picked.contains(&n), false, false),
@@ -379,7 +379,7 @@ impl Scape {
         match block.owner {
             Owner::Root => out[0] = filemar_core::tn!("common.items", vcx.core.view().len(), vcx.core.view().len()),
             Owner::Row(row) => {
-                let it = vcx.core.listing.item(vcx.core.view()[row as usize] as usize);
+                let it = vcx.core.listing.item(vcx.core.view()[row as usize]);
                 if it.is_dir() {
                     out[0] = t("list.core.folder").to_owned();
                 } else {

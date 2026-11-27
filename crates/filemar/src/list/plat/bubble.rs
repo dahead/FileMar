@@ -11,6 +11,7 @@ use super::render::Pic;
 use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::theme::plat as tp;
 use filemar_core::i18n::t;
+use filemar_core::listing::ItemIx;
 use filemar_core::plat::level::{GROUND, TERRACE, TILE_PX, WAY_REACH, WAY_UP_X};
 use filemar_core::plat::settings::Action;
 use filemar_core::{tf, tn};
@@ -21,10 +22,10 @@ const UP: &str = "↑";
 
 impl Plat {
     /// Type, size or entry count, and date of item `item`, joined by dots.
-    fn detail(&self, vcx: &ViewRead<'_>, item: u32) -> String {
-        let it = vcx.core.listing.item(item as usize);
+    fn detail(&self, vcx: &ViewRead<'_>, item: ItemIx) -> String {
+        let it = vcx.core.listing.item(item);
         let mut detail = String::new();
-        super::super::details::type_fallback(vcx.core.listing.ext(item as usize), it.is_dir(), &mut detail);
+        super::super::details::type_fallback(vcx.core.listing.ext(item), it.is_dir(), &mut detail);
         let mut more = String::new();
         if it.is_dir() {
             match self.count(vcx, item) {
@@ -62,7 +63,7 @@ impl Plat {
         // The house behind a file: its key and whole name on a line of its own.
         let mut behind = String::new();
         let (title, detail, hint, top) = if let Some(o) = self.at.and_then(|k| self.level.objects.get(k)) {
-            let archive = crate::archive::is_archive_name(vcx.core.listing.name(o.item as usize));
+            let archive = crate::archive::is_archive_name(vcx.core.listing.name(o.item));
             let hint = match self.pic(&vcx.read(), o.item) {
                 _ if o.count > 1 => tf!("plat.stack_hint", k(Action::Interact), k(Action::Tag), k(Action::PickUp)),
                 Pic::Critter(_) => tf!("plat.critter_hint", k(Action::Tag)),
@@ -70,10 +71,10 @@ impl Plat {
                 _ => tf!("plat.file_hint", k(Action::Interact), k(Action::Tag), k(Action::PickUp)),
             };
             if let Some(h) = house {
-                behind = tf!("plat.house_behind", UP, vcx.display_name(h.item as usize));
+                behind = tf!("plat.house_behind", UP, vcx.display_name(h.item));
             }
             let top = super::render::pic_height(self.pic(&vcx.read(), o.item));
-            let name = vcx.display_name(o.item as usize).to_owned();
+            let name = vcx.display_name(o.item).to_owned();
             let mut detail = self.detail(&vcx.read(), o.item);
             if o.count > 1 {
                 let mut total = String::new();
@@ -90,7 +91,7 @@ impl Plat {
                 _ => tf!("plat.house_hint", UP, k(Action::Tag), k(Action::PickUp)),
             };
             let top = GROUND - TERRACE - filemar_core::plat::house::height(self.count(&vcx.read(), h.item));
-            let name = vcx.display_name(h.item as usize).to_owned();
+            let name = vcx.display_name(h.item).to_owned();
             (name, self.detail(&vcx.read(), h.item), hint, self.to_screen(h.x * T, top * T - 4.0))
         } else if on_ground && (b.x - WAY_UP_X).abs() < WAY_REACH {
             let title = if self.part > 0 {

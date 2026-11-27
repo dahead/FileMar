@@ -7,6 +7,7 @@ use super::geom::V2;
 use super::view::DragOver;
 pub use crate::ops::clip::CutMark;
 use filemar_core::listing::FileItem;
+use filemar_core::listing::ItemIx;
 use gpui::Context;
 use std::collections::HashSet;
 use std::path::PathBuf;
@@ -16,7 +17,7 @@ use std::path::PathBuf;
 pub(super) struct CutItems {
     /// (cut version, load generation, index epoch, item count) the set was built for.
     key: (u64, u64, u64, usize),
-    pub(super) items: HashSet<u32>,
+    pub(super) items: HashSet<ItemIx>,
 }
 
 impl FileList {
@@ -42,16 +43,16 @@ impl FileList {
         if case.path_key(&cut.folder) != case.path_key(&self.core.folder) {
             return;
         }
-        for i in 0..self.core.listing.len() {
+        for i in self.core.listing.ixs() {
             if cut.names.contains(self.core.listing.name(i)) {
-                self.cut.items.insert(i as u32);
+                self.cut.items.insert(i);
             }
         }
     }
 
     /// Opacity of an item: hidden, cut, unreachable (network drives in This PC) and (while comparing) unchanged
     /// items are faded.
-    pub(super) fn fade(&self, item: u32, it: &FileItem) -> f32 {
+    pub(super) fn fade(&self, item: ItemIx, it: &FileItem) -> f32 {
         self.info().fade(&self.core, item, it)
     }
 

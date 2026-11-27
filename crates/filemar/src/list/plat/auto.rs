@@ -5,6 +5,7 @@
 use super::Plat;
 use crate::list::view_cx::ViewMut;
 use crate::theme::plat as tp;
+use filemar_core::listing::ItemIx;
 use filemar_core::plat::body::{HALF_W, Input};
 use filemar_core::plat::terrain::EPS;
 
@@ -13,14 +14,14 @@ use filemar_core::plat::terrain::EPS;
 pub(super) struct Goal {
     pub x: f32,
     /// The item there (it becomes the cursor), and whether to open or enter it on arrival.
-    pub item: Option<u32>,
+    pub item: Option<ItemIx>,
     pub then_use: bool,
     pub started: f64,
 }
 
 impl Plat {
     /// Runs to the file (or stack) or house of list item `item` (`then_use`: opens or enters it there).
-    pub(super) fn run_to_item(&mut self, vcx: &mut ViewMut<'_>, item: u32, then_use: bool) {
+    pub(super) fn run_to_item(&mut self, vcx: &mut ViewMut<'_>, item: ItemIx, then_use: bool) {
         let Some(l) = self.level_items(&vcx.read()) else { return };
         let file = l.objects.iter().find(|o| o.item == item).map(|o| o.x);
         let Some(x) = file.or_else(|| l.houses.iter().find(|h| h.item == item).map(|h| h.x)) else { return };
@@ -29,7 +30,7 @@ impl Plat {
     }
 
     /// Runs to `x` (tiles).
-    pub(super) fn run_to(&mut self, x: f32, item: Option<u32>, then_use: bool) {
+    pub(super) fn run_to(&mut self, x: f32, item: Option<ItemIx>, then_use: bool) {
         self.auto = Some(Goal { x, item, then_use, started: crate::anim::now() });
         self.moved_once = true;
         self.last = None;

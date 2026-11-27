@@ -7,6 +7,7 @@
 
 use super::super::fps::art::{ACCENT_KEY, Tex, mix, noise, scale};
 use super::art::{self, CRITTER_KEY, DOOR_H, DOOR_W, Theme, Tiles};
+use filemar_core::listing::ItemIx;
 use filemar_core::plat::level::{GROUND, Level, TILE_PX, WAY_UP_X};
 
 const T: f32 = TILE_PX as f32;
@@ -72,7 +73,7 @@ pub(super) const STACK: u8 = 32;
 /// An object as drawn this frame (image pixels relative to the level, not to the camera).
 #[derive(Clone, Copy)]
 pub(super) struct ObjDraw {
-    pub item: u32,
+    pub item: ItemIx,
     pub pic: Pic,
     /// The middle and the floor.
     pub x: f32,
@@ -108,7 +109,7 @@ pub(super) struct Scene<'a> {
     /// The slots of the fanned-out stack's files (tiles).
     pub fanned: Option<(f32, f32)>,
     /// The paintings' pictures by item (`thumbs`).
-    pub thumbs: &'a std::collections::HashMap<u32, Vec<u32>>,
+    pub thumbs: &'a std::collections::HashMap<ItemIx, Vec<u32>>,
     /// The character: feet (level pixels), frame, facing (-1 left), carrying.
     pub player: (f32, f32),
     pub frame: usize,

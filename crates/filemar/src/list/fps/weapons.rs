@@ -54,9 +54,9 @@ impl Fps {
     /// The aimed folder in a new tab.
     fn hand_new_tab(&mut self, vcx: &mut ViewMut<'_>, cx: &mut Context<FileList>) {
         if let Some(item) = self.aimed_item(&vcx.read())
-            && vcx.core.listing.item(item as usize).is_dir()
+            && vcx.core.listing.item(item).is_dir()
         {
-            cx.emit(ListEvent::OpenInNewTab(vcx.item_path(item as usize)));
+            cx.emit(ListEvent::OpenInNewTab(vcx.item_path(item)));
         }
     }
 
@@ -131,7 +131,7 @@ impl Fps {
             Opening::Exit => Then::Parent,
             Opening::Back => Then::Wing(self.plan.wings[self.wing as usize].parent?),
             Opening::Wing(w) => Then::Wing(w),
-            Opening::Folder(i) => Then::Enter(vcx.item_path(i as usize)),
+            Opening::Folder(i) => Then::Enter(vcx.item_path(i)),
         })
     }
 

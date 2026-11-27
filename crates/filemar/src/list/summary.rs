@@ -41,13 +41,13 @@ impl FileList {
         }
         let mut s = self.core.deep.summary();
         for i in self.core.sel.in_order(self.core.view()) {
-            let it = self.core.listing.item(i as usize);
+            let it = self.core.listing.item(i);
             if it.is_dir() {
                 s.folders += 1;
             } else {
                 s.files += 1;
                 s.bytes += it.size;
-                if crate::archive::is_extractable(self.core.listing.name(i as usize)) {
+                if crate::archive::is_extractable(self.core.listing.name(i)) {
                     s.archives += 1;
                 }
             }

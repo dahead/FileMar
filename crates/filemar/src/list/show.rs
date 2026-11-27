@@ -52,9 +52,9 @@ impl Render for FileList {
         let (origin, tip) = self.read_view(|v, vcx| (v.origin(vcx), v.tip(vcx)));
         if let Some(tip) = tip {
             root = root.child(overlay(tip.rect, origin).id(tip.id).tooltip(Tooltip::text(tip.text)));
-        } else if let Some((rect, item)) = self.core.pointer.tip.filter(|t| (t.1 as usize) < self.core.listing.len()) {
+        } else if let Some((rect, item)) = self.core.pointer.tip.filter(|t| t.1.as_usize() < self.core.listing.len()) {
             let name = self.read_view(|v, vcx| v.item_tip(vcx, item));
-            root = root.child(overlay(rect, origin).id(("name_tip", item as usize)).tooltip(Tooltip::text(name)));
+            root = root.child(overlay(rect, origin).id(("name_tip", item.as_usize())).tooltip(Tooltip::text(name)));
         }
         if let Some(rect) = self.rename_rect()
             && let Some(r) = &self.rename

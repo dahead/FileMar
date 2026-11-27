@@ -5,6 +5,7 @@
 
 use filemar_core::dir_reader::DirReader;
 use filemar_core::i18n::t;
+use filemar_core::listing::ItemIx;
 use filemar_core::listing::sort::{self, FolderPlacement, SortOrder};
 use filemar_core::listing::{ATTR_DIRECTORY, Listing};
 use std::path::PathBuf;
@@ -26,7 +27,7 @@ pub enum Msg {
     /// A reload finished: the whole listing with its order (sorted by the given order and folder placement).
     Complete {
         listing: Listing,
-        order: Vec<u32>,
+        order: Vec<ItemIx>,
         sort: SortOrder,
         folders: FolderPlacement,
     },
@@ -127,7 +128,7 @@ impl Loader {
             }
             match sorted {
                 Some((order_by, folders)) if result.is_ok() => {
-                    let mut order: Vec<u32> = (0..batch.len() as u32).collect();
+                    let mut order: Vec<ItemIx> = batch.ixs().collect();
                     sort::sort_indices(&batch, &mut order, order_by, folders);
                     let _ = tx.send(Msg::Complete { listing: batch, order, sort: order_by, folders });
                 }
@@ -202,7 +203,7 @@ fn read_zip(
         Ok(listing) => {
             match sorted {
                 Some((order_by, folders)) => {
-                    let mut order: Vec<u32> = (0..listing.len() as u32).collect();
+                    let mut order: Vec<ItemIx> = listing.ixs().collect();
                     sort::sort_indices(&listing, &mut order, order_by, folders);
                     let _ = tx.send(Msg::Complete { listing, order, sort: order_by, folders });
                 }
@@ -237,7 +238,7 @@ fn read_trash(sorted: Option<Sorting>, tx: &std::sync::mpsc::Sender<Msg>) {
     let _ = tx.send(Msg::Trash(entries));
     match sorted {
         Some((order_by, folders)) => {
-            let mut order: Vec<u32> = (0..listing.len() as u32).collect();
+            let mut order: Vec<ItemIx> = listing.ixs().collect();
             sort::sort_indices(&listing, &mut order, order_by, folders);
             let _ = tx.send(Msg::Complete { listing, order, sort: order_by, folders });
         }
@@ -277,7 +278,7 @@ fn read_tagged(tag: &str, sorted: Option<Sorting>, tx: &std::sync::mpsc::Sender<
     let _ = tx.send(Msg::Tagged(paths));
     match sorted {
         Some((order_by, folders)) => {
-            let mut order: Vec<u32> = (0..listing.len() as u32).collect();
+            let mut order: Vec<ItemIx> = listing.ixs().collect();
             sort::sort_indices(&listing, &mut order, order_by, folders);
             let _ = tx.send(Msg::Complete { listing, order, sort: order_by, folders });
         }
@@ -329,7 +330,7 @@ fn read_compared(id: u64, sorted: Option<Sorting>, tx: &std::sync::mpsc::Sender<
     let _ = tx.send(Msg::Compared(result.clone(), Arc::new(crate::compared::Shown { result: now, origin })));
     match sorted {
         Some((order_by, folders)) => {
-            let mut order: Vec<u32> = (0..listing.len() as u32).collect();
+            let mut order: Vec<ItemIx> = listing.ixs().collect();
             sort::sort_indices(&listing, &mut order, order_by, folders);
             let _ = tx.send(Msg::Complete { listing, order, sort: order_by, folders });
         }

@@ -7,6 +7,7 @@
 use super::FileList;
 use super::search_worker::{self, Job, Msg};
 use filemar_core::control::Control;
+use filemar_core::listing::ItemIx;
 use filemar_core::saved_search::SavedSearch;
 use filemar_core::search::SearchOptions;
 use gpui::Context;
@@ -208,7 +209,7 @@ impl FileList {
         let Some(r) = &mut self.search else { return false };
         let Some(rx) = &r.rx else { return false };
         let mut changed = false;
-        let first_new = self.core.listing.len() as u32;
+        let first_new = self.core.listing.len();
         loop {
             match rx.try_recv() {
                 Ok(Msg::Hits(batch)) => {
@@ -236,11 +237,10 @@ impl FileList {
                 Err(TryRecvError::Empty) => break,
             }
         }
-        let added = first_new..self.core.listing.len() as u32;
-        if !added.is_empty() {
+        if first_new < self.core.listing.len() {
             // The new hits are sorted on their own and merged in: sorting all hits again for every batch made a
             // long search quadratic on the UI thread.
-            let mut new: Vec<u32> = added.collect();
+            let mut new: Vec<ItemIx> = self.core.listing.ixs().skip(first_new).collect();
             let (sort, folders) = (self.core.sort, self.folders);
             filemar_core::listing::sort::sort_indices(&self.core.listing, &mut new, sort, folders);
             filemar_core::listing::sort::merge_sorted(&self.core.listing, &mut self.order, &new, sort, folders);
@@ -250,17 +250,17 @@ impl FileList {
     }
 
     /// Full path of item `i`: search hits lie in subfolders.
-    pub(super) fn item_path(&self, i: usize) -> PathBuf {
+    pub(super) fn item_path(&self, i: ItemIx) -> PathBuf {
         self.info().item_path(&self.core, i)
     }
 
     /// Folder of item `i`.
-    pub(super) fn item_folder(&self, i: usize) -> PathBuf {
+    pub(super) fn item_folder(&self, i: ItemIx) -> PathBuf {
         self.info().item_folder(&self.core, i)
     }
 
     /// Text of the "Folder" column: the searched folder's name plus the relative folder.
-    pub(super) fn result_folder(&self, i: usize, out: &mut String) {
+    pub(super) fn result_folder(&self, i: ItemIx, out: &mut String) {
         out.clear();
         if let Some(parent) = self.trash_entry(i).and_then(|e| e.original.parent()) {
             out.push_str(&parent.to_string_lossy());
@@ -272,14 +272,14 @@ impl FileList {
         }
         let Some(r) = &self.search else { return };
         out.push_str(&r.root.file_name().map_or_else(|| r.root.to_string_lossy(), |n| n.to_string_lossy()));
-        let dir = &r.dirs[r.item_dir[i] as usize];
+        let dir = &r.dirs[r.item_dir[i.as_usize()] as usize];
         if !dir.is_empty() {
             out.push(std::path::MAIN_SEPARATOR);
             out.push_str(dir);
         }
     }
 
-    pub(super) fn result_match(&self, i: usize) -> &str {
-        self.search.as_ref().and_then(|r| r.matches.get(i)).map_or("", String::as_str)
+    pub(super) fn result_match(&self, i: ItemIx) -> &str {
+        self.search.as_ref().and_then(|r| r.matches.get(i.as_usize())).map_or("", String::as_str)
     }
 }

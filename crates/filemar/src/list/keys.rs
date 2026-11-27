@@ -180,7 +180,7 @@ impl FileList {
         let start = self.core.sel.cursor.and_then(|c| row_of(self.core.view(), c)).unwrap_or(0) + skip_current as usize;
         let found = (0..n)
             .map(|k| (start + k) % n)
-            .find(|&row| self.core.listing.lower(self.core.view()[row] as usize).starts_with(&prefix));
+            .find(|&row| self.core.listing.lower(self.core.view()[row]).starts_with(&prefix));
         if let Some(row) = found {
             self.move_to(row, Modifiers::none(), cx);
         }

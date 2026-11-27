@@ -5,6 +5,7 @@
 
 use super::FileList;
 use filemar_core::compare_files::{Candidate, Keep, LinkPair, kept};
+use filemar_core::listing::ItemIx;
 use gpui::Context;
 
 impl FileList {
@@ -23,18 +24,19 @@ impl FileList {
     pub fn select_duplicates(&mut self, rule: Keep, cx: &mut Context<Self>) {
         let Some(result) = self.compare_result() else { return };
         let rank = self.ranks();
-        let mut selected: Vec<u32> = Vec::new();
-        let mut members: Vec<u32> = Vec::new();
+        let mut selected: Vec<ItemIx> = Vec::new();
+        let mut members: Vec<ItemIx> = Vec::new();
         for group in &result.groups {
             members.clear();
-            members
-                .extend(group.files.iter().copied().filter(|&i| rank.get(i as usize).is_some_and(|&r| r != u32::MAX)));
-            members.sort_unstable_by_key(|&i| rank[i as usize]);
+            // The duplicates view lists the result's files in order: file `i` is item `i`.
+            let files = group.files.iter().map(|&i| ItemIx::new(i));
+            members.extend(files.filter(|&i| rank.get(i.as_usize()).is_some_and(|&r| r != u32::MAX)));
+            members.sort_unstable_by_key(|&i| rank[i.as_usize()]);
             let candidates: Vec<Candidate<'_>> = members
                 .iter()
                 .map(|&i| Candidate {
-                    path: &result.files[i as usize].path,
-                    modified: self.core.listing.item(i as usize).modified,
+                    path: &result.files[i.as_usize()].path,
+                    modified: self.core.listing.item(i).modified,
                 })
                 .collect();
             if let Some(keep) = kept(rule, &candidates) {
@@ -45,7 +47,7 @@ impl FileList {
         for &item in &selected {
             self.core.sel.set(item, true);
         }
-        if let Some(first) = selected.iter().copied().min_by_key(|&i| rank[i as usize]) {
+        if let Some(first) = selected.iter().copied().min_by_key(|&i| rank[i.as_usize()]) {
             self.core.sel.cursor = Some(first);
             self.core.scroll.to_item = Some(first);
         }
@@ -61,17 +63,19 @@ impl FileList {
         let rank = self.ranks();
         let (mut pairs, mut alone) = (Vec::new(), 0);
         for group in &result.groups {
-            let mut members: Vec<u32> =
-                group.files.iter().copied().filter(|&i| rank.get(i as usize).is_some_and(|&r| r != u32::MAX)).collect();
-            members.sort_unstable_by_key(|&i| rank[i as usize]);
-            let (chosen, rest): (Vec<u32>, Vec<u32>) = members.iter().partition(|&&i| self.core.sel.is_selected(i));
+            let files = group.files.iter().map(|&i| ItemIx::new(i));
+            let mut members: Vec<ItemIx> =
+                files.filter(|&i| rank.get(i.as_usize()).is_some_and(|&r| r != u32::MAX)).collect();
+            members.sort_unstable_by_key(|&i| rank[i.as_usize()]);
+            let (chosen, rest): (Vec<ItemIx>, Vec<ItemIx>) =
+                members.iter().partition(|&&i| self.core.sel.is_selected(i));
             let Some(&keep) = rest.first() else {
                 alone += chosen.len();
                 continue;
             };
-            let kept = &result.files[keep as usize];
+            let kept = &result.files[keep.as_usize()];
             pairs.extend(chosen.iter().map(|&i| {
-                let file = &result.files[i as usize];
+                let file = &result.files[i.as_usize()];
                 LinkPair {
                     duplicate: file.path.clone(),
                     kept: kept.path.clone(),
@@ -87,7 +91,7 @@ impl FileList {
     fn ranks(&self) -> Vec<u32> {
         let mut rank = vec![u32::MAX; self.core.listing.len()];
         for (position, &item) in self.core.view().iter().enumerate() {
-            if let Some(slot) = rank.get_mut(item as usize) {
+            if let Some(slot) = rank.get_mut(item.as_usize()) {
                 *slot = position as u32;
             }
         }

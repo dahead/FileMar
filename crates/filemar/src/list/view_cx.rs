@@ -12,6 +12,7 @@ use super::view_states::ViewStates;
 use filemar_core::compare::CompareMark;
 use filemar_core::folder_colors::Rgb;
 use filemar_core::listing::FileItem;
+use filemar_core::listing::ItemIx;
 use filemar_core::settings::ViewMode;
 use filemar_core::tags::TagMask;
 use filemar_core::timeline::TimeUnit;
@@ -76,7 +77,7 @@ impl<'a> ViewMut<'a> {
         }
         self.core.drag_scroll(p);
         if let Some(row) = row_at(&self.read(), p) {
-            let item = self.core.view()[row] as usize;
+            let item = self.core.view()[row];
             if self.core.listing.item(item).is_dir() {
                 let path = self.item_path(item);
                 if dragged.contains(&path) {
@@ -92,36 +93,36 @@ impl<'a> ViewMut<'a> {
 
 impl<C: Deref<Target = ListCore>> ViewCx<'_, C> {
     /// The name shown for `item`: a drive's label in This PC, else its name.
-    pub fn display_name(&self, item: usize) -> &str {
+    pub fn display_name(&self, item: ItemIx) -> &str {
         self.info.display_name(&self.core, item)
     }
 
     /// Full path of item `i`: search hits lie in subfolders.
-    pub fn item_path(&self, i: usize) -> PathBuf {
+    pub fn item_path(&self, i: ItemIx) -> PathBuf {
         self.info.item_path(&self.core, i)
     }
 
     /// Folder of item `i`.
-    pub fn item_folder(&self, i: usize) -> PathBuf {
+    pub fn item_folder(&self, i: ItemIx) -> PathBuf {
         self.info.item_folder(&self.core, i)
     }
 
     /// The place an item is (drive, user folder), which picks its icon.
-    pub fn place(&self, item: u32) -> Option<filemar_platform::PlaceIcon> {
+    pub fn place(&self, item: ItemIx) -> Option<filemar_platform::PlaceIcon> {
         self.info.place(item)
     }
 
     /// A network drive of This PC that does not answer.
-    pub fn is_unreachable(&self, item: u32) -> bool {
+    pub fn is_unreachable(&self, item: ItemIx) -> bool {
         self.info.is_unreachable(item)
     }
 
     /// Opacity of an item: hidden, cut, unreachable and (while comparing) unchanged items are faded.
-    pub fn fade(&self, item: u32, it: &FileItem) -> f32 {
+    pub fn fade(&self, item: ItemIx, it: &FileItem) -> f32 {
         self.info.fade(&self.core, item, it)
     }
 
-    pub fn is_cut(&self, item: u32) -> bool {
+    pub fn is_cut(&self, item: ItemIx) -> bool {
         self.info.is_cut(item)
     }
 
@@ -130,12 +131,12 @@ impl<C: Deref<Target = ListCore>> ViewCx<'_, C> {
         self.info.compare_marks(&self.core)
     }
 
-    pub fn folder_color(&self, item: u32) -> Option<Rgb> {
+    pub fn folder_color(&self, item: ItemIx) -> Option<Rgb> {
         self.info.folder_color(item)
     }
 
     /// The tags of `item` as bits by tag list position.
-    pub fn tag_mask(&self, item: u32) -> TagMask {
+    pub fn tag_mask(&self, item: ItemIx) -> TagMask {
         self.info.tag_mask(item)
     }
 
@@ -150,7 +151,7 @@ impl<C: Deref<Target = ListCore>> ViewCx<'_, C> {
     }
 
     /// Whether the size of folder `item` was calculated.
-    pub fn folder_size_known(&self, item: u32) -> bool {
+    pub fn folder_size_known(&self, item: ItemIx) -> bool {
         self.info.folder_size_known(&self.core, item)
     }
 

@@ -85,6 +85,7 @@ pub use search::Scope;
 pub use show::StatusText;
 
 use crate::shared::Shared;
+use filemar_core::listing::ItemIx;
 use filemar_core::listing::sort::{FolderPlacement, SortOrder};
 use filemar_core::settings::ViewMode;
 use filemar_platform::{DiskSpace, Location, Platform};
@@ -108,7 +109,7 @@ pub struct FileList {
     /// The views left since the last paint, one bit each (`view.rs`).
     left: u16,
     /// All items, sorted.
-    order: Vec<u32>,
+    order: Vec<ItemIx>,
     /// Display names by item name in This PC ("Data (/dev/sda1)" for `/mnt/data`), from its last read.
     labels: Vec<(String, String)>,
     /// In the trash: each item's id, original place and real path, by item index (from its last read).
@@ -293,7 +294,7 @@ impl FileList {
     }
 
     /// The name shown for `item`: a drive's label in This PC, else its name.
-    pub fn display_name(&self, item: usize) -> &str {
+    pub fn display_name(&self, item: ItemIx) -> &str {
         self.info().display_name(&self.core, item)
     }
 
@@ -359,17 +360,14 @@ impl FileList {
         // The landscape keeps subfolders with matches below them (their search beams).
         let deep = if filter.is_some() { self.scape_deep_matches() } else { HashSet::new() };
         let (listing, show_hidden) = (&self.core.listing, self.core.show_hidden || self.saved_shows_hidden());
-        let visible = |&i: &u32| show_hidden || !listing.item(i as usize).is_hidden();
-        let kept = |i: usize| !deep.is_empty() && listing.item(i).is_dir() && deep.contains(listing.name(i));
+        let visible = |&i: &ItemIx| show_hidden || !listing[i].is_hidden();
+        let kept = |i: ItemIx| !deep.is_empty() && listing[i].is_dir() && deep.contains(listing.name(i));
         match &filter {
             None if show_hidden => view.extend_from_slice(&self.order),
             None => view.extend(self.order.iter().copied().filter(visible)),
-            Some(f) => view.extend(
-                self.order
-                    .iter()
-                    .copied()
-                    .filter(|&i| visible(&i) && (f.matches(listing, i as usize) || kept(i as usize))),
-            ),
+            Some(f) => {
+                view.extend(self.order.iter().copied().filter(|&i| visible(&i) && (f.matches(listing, i) || kept(i))))
+            }
         }
         *self.core.view_mut() = view;
         self.apply_compare_filter();
@@ -393,8 +391,7 @@ impl FileList {
             return;
         }
         self.core.sel.clear();
-        let by_name: HashMap<&str, u32> =
-            self.core.view().iter().map(|&i| (self.core.listing.name(i as usize), i)).collect();
+        let by_name: HashMap<&str, ItemIx> = self.core.view().iter().map(|&i| (self.core.listing.name(i), i)).collect();
         let mut first = None;
         for name in &names {
             if let Some(&item) = by_name.get(name.as_str()) {

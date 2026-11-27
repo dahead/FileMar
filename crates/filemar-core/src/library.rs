@@ -6,8 +6,8 @@
 
 use crate::control::Control;
 use crate::dir_reader::DirReader;
-use crate::listing::Listing;
 use crate::listing::sort::{FolderPlacement, SortOrder, sort_indices};
+use crate::listing::{ItemIx, Listing};
 use crate::scape::class::FileClass;
 use std::io;
 use std::path::Path;
@@ -75,7 +75,7 @@ pub fn spine(size: u64, min: f32, max: f32) -> f32 {
 /// in the tab's sort order) with each item's volume. Hidden items are kept; the view leaves them out.
 pub struct Shelf {
     pub listing: Listing,
-    pub order: Vec<u32>,
+    pub order: Vec<ItemIx>,
     /// The volume of each item, by item index.
     pub volumes: Vec<Volume>,
 }
@@ -83,19 +83,18 @@ pub struct Shelf {
 impl Shelf {
     /// The shelf of the items in `listing`, sorted by `sort`.
     pub fn new(listing: Listing, sort: SortOrder) -> Shelf {
-        let mut order: Vec<u32> = (0..listing.len() as u32).collect();
+        let mut order: Vec<ItemIx> = listing.ixs().collect();
         sort_indices(&listing, &mut order, sort, FolderPlacement::Last);
-        let volumes: Vec<Volume> =
-            (0..listing.len()).map(|i| Volume::of(listing.name(i), listing.item(i).is_dir())).collect();
+        let volumes: Vec<Volume> = listing.ixs().map(|i| Volume::of(listing.name(i), listing[i].is_dir())).collect();
         // Stable: each part keeps the sort order.
-        order.sort_by_key(|&i| volumes[i as usize].rank());
+        order.sort_by_key(|&i| volumes[i.as_usize()].rank());
         Shelf { listing, order, volumes }
     }
 
     /// The number of items on the shelf, and of folders among them (hidden ones only with `hidden`).
     pub fn counts(&self, hidden: bool) -> (usize, usize) {
-        let shown = (0..self.listing.len()).filter(|&i| hidden || !self.listing.item(i).is_hidden());
-        shown.fold((0, 0), |(n, dirs), i| (n + 1, dirs + usize::from(self.listing.item(i).is_dir())))
+        let shown = self.listing.items().iter().filter(|it| hidden || !it.is_hidden());
+        shown.fold((0, 0), |(n, dirs), it| (n + 1, dirs + usize::from(it.is_dir())))
     }
 }
 

@@ -15,6 +15,7 @@ use super::render::Pic;
 use crate::list::view_cx::{ListRequest, ViewMut, ViewRead};
 use crate::theme::plat as tp;
 use filemar_core::i18n::t;
+use filemar_core::listing::ItemIx;
 use filemar_core::{tf, tn};
 use gpui::Rgba;
 use std::collections::HashMap;
@@ -76,10 +77,9 @@ impl Plat {
         for p in &self.visited {
             add(p, &mut places);
         }
-        let dirs =
-            vcx.core.view().iter().filter(|&&i| vcx.core.listing.item(i as usize).is_dir()).take(tp::MAP_CHILDREN);
+        let dirs = vcx.core.view().iter().filter(|&&i| vcx.core.listing.item(i).is_dir()).take(tp::MAP_CHILDREN);
         for &i in dirs {
-            add(&vcx.item_path(i as usize), &mut places);
+            add(&vcx.item_path(i), &mut places);
         }
         // Leaves get the next slot from the left, a folder the middle of its children.
         let mut next = 0.0;
@@ -173,7 +173,7 @@ impl Plat {
     pub(super) fn paint_overview(&mut self, vcx: &mut ViewMut<'_>, pt: &mut Painter) {
         let a = self.area;
         let l = &self.level;
-        let mut marks: Vec<(usize, u32, bool)> = l.objects.iter().map(|o| (o.pos, o.item, o.hidden)).collect();
+        let mut marks: Vec<(usize, ItemIx, bool)> = l.objects.iter().map(|o| (o.pos, o.item, o.hidden)).collect();
         marks.extend(l.houses.iter().map(|h| (h.pos, h.item, h.hidden)));
         marks.sort_unstable_by_key(|m| m.0);
         let n = marks.len();
@@ -228,7 +228,7 @@ impl Plat {
                     pt.rect(house, 1.0, Rgba { a: alpha, ..gpui::rgb(0xC8B89A) });
                 }
             }
-            rows.push((Rect::from_center_size(c, v2(cell, cell)), item as usize));
+            rows.push((Rect::from_center_size(c, v2(cell, cell)), item.as_usize()));
             x += cell + tp::OVERVIEW_GAP;
         }
         self.hud.rows = rows;
@@ -238,7 +238,8 @@ impl Plat {
     pub(super) fn overview_click(&mut self, vcx: &mut ViewMut<'_>, p: V2, cx: &mut gpui::Context<FileList>) {
         // The rows hold the items of the last paint's level: none while the list changed since.
         let current = self.level_items(&vcx.read()).is_some();
-        let hit = self.hud.rows.iter().find(|(r, _)| current && r.contains(p)).map(|&(_, item)| item as u32);
+        let hit =
+            self.hud.rows.iter().find(|(r, _)| current && r.contains(p)).map(|&(_, item)| ItemIx::from_usize(item));
         if let Some(item) = hit {
             self.warp_to(vcx, item, cx);
             self.moved_once = true;

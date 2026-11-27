@@ -11,6 +11,7 @@ use super::super::geom::v2;
 use super::Scape;
 use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::theme::scape as sm;
+use filemar_core::listing::ItemIx;
 use filemar_core::listing::changes::Applied;
 use filemar_core::scape::math::{Aabb, Vec3, along, vec3};
 use filemar_core::scape::scan::Tree;
@@ -24,7 +25,7 @@ pub(super) const LIVE_BASE: u32 = u32::MAX - 4 * sm::LIVE_MAX as u32;
 /// Something that grows: a list item, or a scan node of one scan version.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Grown {
-    Item(u32),
+    Item(ItemIx),
     Node(u32, u64),
 }
 
@@ -40,7 +41,7 @@ pub(super) struct Moving {
 /// The folder a drop went to.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum DropHint {
-    Item(u32),
+    Item(ItemIx),
     Node(u32, u64),
     Behind(u32),
 }
@@ -111,16 +112,16 @@ impl Scape {
             return;
         }
         let now = crate::anim::now();
-        let key = |i: u32| {
-            let it = vcx.core.listing.item(i as usize);
+        let key = |i: ItemIx| {
+            let it = &vcx.core.listing[i];
             (it.modified, it.size, it.is_dir())
         };
-        let gone: Vec<(u32, (i64, u64, bool))> =
+        let gone: Vec<(ItemIx, (i64, u64, bool))> =
             applied.removed.iter().take(sm::LIVE_MAX).map(|&i| (i, key(i))).collect();
-        let came: Vec<(u32, (i64, u64, bool))> =
+        let came: Vec<(ItemIx, (i64, u64, bool))> =
             applied.added.iter().take(sm::LIVE_MAX).map(|&i| (i, key(i))).collect();
-        let renamed = |k: &(i64, u64, bool), other: &[(u32, (i64, u64, bool))]| other.iter().any(|o| o.1 == *k);
-        let is_folder = |i: u32| vcx.core.listing.item(i as usize).is_dir();
+        let renamed = |k: &(i64, u64, bool), other: &[(ItemIx, (i64, u64, bool))]| other.iter().any(|o| o.1 == *k);
+        let is_folder = |i: ItemIx| vcx.core.listing[i].is_dir();
         let mut touched = applied.updated.iter().copied().filter(|&i| is_folder(i));
         let single = match (touched.next(), touched.next()) {
             (Some(one), None) => Some(DropHint::Item(one)),

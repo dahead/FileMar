@@ -8,6 +8,7 @@
 use super::super::scape::NodeTags;
 use super::Metro;
 use crate::list::view_cx::ViewMut;
+use filemar_core::listing::ItemIx;
 use filemar_core::listing::changes::Applied;
 use filemar_core::metro::live::{remap, with_changes};
 use filemar_core::scape::scan::{NONE, Tree};
@@ -27,12 +28,11 @@ impl Metro {
         };
         let Some(node) = Self::node_of(&tree, anchor, &vcx.core.folder) else { return };
         let listing = &vcx.core.listing;
-        let folder = |&&i: &&u32| listing.item(i as usize).is_dir();
-        let shown = |&&i: &&u32| vcx.core.show_hidden || !listing.item(i as usize).is_hidden();
-        let removed: Vec<&OsStr> =
-            applied.removed.iter().filter(folder).map(|&i| listing.os_name(i as usize)).collect();
+        let folder = |&&i: &&ItemIx| listing[i].is_dir();
+        let shown = |&&i: &&ItemIx| vcx.core.show_hidden || !listing[i].is_hidden();
+        let removed: Vec<&OsStr> = applied.removed.iter().filter(folder).map(|&i| listing.os_name(i)).collect();
         let added: Vec<&OsStr> =
-            applied.added.iter().filter(folder).filter(shown).map(|&i| listing.os_name(i as usize)).collect();
+            applied.added.iter().filter(folder).filter(shown).map(|&i| listing.os_name(i)).collect();
         if removed.is_empty() && added.is_empty() {
             return;
         }

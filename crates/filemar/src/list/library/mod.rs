@@ -24,6 +24,7 @@ use crate::shared::Shared;
 use filemar_core::control::Control;
 use filemar_core::folder_colors::Rgb;
 use filemar_core::library::{Shelf, Volume};
+use filemar_core::listing::ItemIx;
 use filemar_core::settings::ViewMode;
 use std::collections::HashMap;
 use std::ffi::OsString;
@@ -78,7 +79,7 @@ enum ShelfState {
 /// folder colors of its boxes, and whether it is to be read again once in view.
 struct ReadShelf {
     shelf: Arc<Shelf>,
-    shown: Vec<u32>,
+    shown: Vec<ItemIx>,
     hidden: bool,
     colors: Vec<Option<Rgb>>,
     colors_version: u64,
@@ -146,7 +147,7 @@ pub(super) struct Library {
     /// the next click), and the list's cursor item it last followed.
     cursor: Option<Spot>,
     anchor: Option<(Spot, PathBuf)>,
-    seen_cursor: Option<u32>,
+    seen_cursor: Option<ItemIx>,
     /// Scroll the cursor's board into view in the next frame.
     reveal: bool,
     /// What a drag is over: a shelf (its plate) or a box.
@@ -161,9 +162,9 @@ type ShelvedKey = (ViewStamp, bool);
 /// items).
 #[derive(Default)]
 pub(super) struct Shelved {
-    pub files: Vec<u32>,
+    pub files: Vec<ItemIx>,
     pub volumes: Vec<Volume>,
-    pub dirs: Vec<u32>,
+    pub dirs: Vec<ItemIx>,
 }
 
 impl Library {
@@ -192,10 +193,9 @@ impl Library {
     }
 
     /// The watcher saw subfolders of the shown folder change: their shelves are read again once in view.
-    pub(in crate::list) fn changes(&mut self, vcx: &mut ViewMut<'_>, updated: &[u32]) {
+    pub(in crate::list) fn changes(&mut self, vcx: &mut ViewMut<'_>, updated: &[ItemIx]) {
         for &i in updated {
-            let i = i as usize;
-            if i < vcx.core.listing.len() && vcx.core.listing.item(i).is_dir() {
+            if i.as_usize() < vcx.core.listing.len() && vcx.core.listing[i].is_dir() {
                 let name = vcx.core.listing.os_name(i).to_owned();
                 self.mark_stale(&name);
             }
@@ -309,7 +309,7 @@ impl Library {
         sh.dirs.clear();
         sh.volumes.clear();
         for &i in vcx.core.view() {
-            let it = vcx.core.listing.item(i as usize);
+            let it = vcx.core.listing.item(i);
             if it.is_dir() && local {
                 sh.dirs.push(i);
             } else {
@@ -318,7 +318,7 @@ impl Library {
         }
         // Stable: e-books first, the boxes last, each part in the list's order.
         let listing = &vcx.core.listing;
-        let volume = |i: u32| Volume::of(listing.name(i as usize), listing.item(i as usize).is_dir());
+        let volume = |i: ItemIx| Volume::of(listing.name(i), listing.item(i).is_dir());
         sh.files.sort_by_key(|&i| volume(i).rank());
         sh.volumes.extend(sh.files.iter().map(|&i| volume(i)));
         self.dir_count = sh.dirs.len();
@@ -334,8 +334,7 @@ impl Library {
                 r.hidden = hidden;
                 let listing = &r.shelf.listing;
                 r.shown.clear();
-                r.shown
-                    .extend(r.shelf.order.iter().copied().filter(|&i| hidden || !listing.item(i as usize).is_hidden()));
+                r.shown.extend(r.shelf.order.iter().copied().filter(|&i| hidden || !listing.item(i).is_hidden()));
                 r.colors_version = u64::MAX;
             }
             if r.colors_version != colors.version() {
@@ -344,7 +343,6 @@ impl Library {
                 let listing = &r.shelf.listing;
                 r.colors.clear();
                 r.colors.extend(r.shown.iter().map(|&i| {
-                    let i = i as usize;
                     listing.item(i).is_dir().then(|| colors.inherited(&folder.join(listing.os_name(i)))).flatten()
                 }));
             }
@@ -354,7 +352,7 @@ impl Library {
     /// The shelf of subfolder shelf `s` (1..), read.
     fn shelf(&self, vcx: &ViewRead<'_>, s: u32) -> Option<&ReadShelf> {
         let &item = self.shelved(vcx)?.dirs.get((s as usize).checked_sub(1)?)?;
-        self.shelves.get(vcx.core.listing.os_name(item as usize))?.read()
+        self.shelves.get(vcx.core.listing.os_name(item))?.read()
     }
 
     /// The folder shelf `s` stands for (0: the shown folder).
@@ -363,6 +361,6 @@ impl Library {
             return Some(vcx.core.folder.clone());
         }
         let &item = self.shelved(vcx)?.dirs.get(s as usize - 1)?;
-        Some(vcx.item_path(item as usize))
+        Some(vcx.item_path(item))
     }
 }

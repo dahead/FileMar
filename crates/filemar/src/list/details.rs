@@ -7,6 +7,7 @@ use super::text::{Align, Painter, Size, faded};
 use super::{FileList, format, tags};
 use crate::icons::Icons;
 use crate::theme::metrics as m;
+use filemar_core::listing::ItemIx;
 use filemar_core::settings::Column;
 
 /// Smallest zoomed icon of the details and list views that shows thumbnails.
@@ -42,7 +43,7 @@ pub(super) fn paint(
         let under = paint::background(painter, rect.shrink2(v2(0.0, 1.0)), st, p);
         let under = if striped && under == p.content { stripe } else { under };
         super::compare::bar(painter, rect, list.compare_mark(item), p);
-        let it = *list.core.listing.item(item as usize);
+        let it = *list.core.listing.item(item);
         let fade = list.fade(item, &it);
         for &(c, x, w) in &cols {
             let cell = Rect::from_min_size(v2(rect.left() + x, rect.top()), v2(w, rect.height()));
@@ -62,7 +63,7 @@ pub(super) fn paint(
                     let max = cell.right() - m::CELL_PAD - x0;
                     let mask = list.tag_mask(item);
                     let dots = if mask == 0 { 0.0 } else { tags::dots_width(mask) + m::TAG_GAP };
-                    let name = list.display_name(item as usize);
+                    let name = list.display_name(item);
                     let (line, short) = painter.name_line(name, faded(p.text, fade), (max - dots).max(0.0));
                     if short && st.hovered {
                         let size = v2(f32::from(line.width()), rect.height());
@@ -121,15 +122,15 @@ fn cell_text(
     list: &mut FileList,
     icons: &mut Icons,
     c: Column,
-    item: u32,
+    item: ItemIx,
     it: &filemar_core::listing::FileItem,
 ) -> bool {
     let buf = &mut list.buf;
     match c {
         Column::Modified => format::date(it.modified, buf),
         Column::Created => format::date(it.created, buf),
-        Column::Accessed => format::date(list.core.listing.accessed(item as usize), buf),
-        Column::Changed => format::date(list.core.listing.changed(item as usize), buf),
+        Column::Accessed => format::date(list.core.listing.accessed(item), buf),
+        Column::Changed => format::date(list.core.listing.changed(item), buf),
         Column::Size => {
             if it.is_dir() && !list.folder_size_known(item) {
                 list.buf.clear();
@@ -139,7 +140,7 @@ fn cell_text(
             return true;
         }
         Column::Type => {
-            let ext = list.core.listing.ext(item as usize);
+            let ext = list.core.listing.ext(item);
             buf.clear();
             match icons.type_name(ext, it.is_dir()) {
                 Some(name) => buf.push_str(name),
@@ -149,13 +150,13 @@ fn cell_text(
         Column::Attributes => format::attributes(it, buf),
         Column::Folder => {
             let mut text = std::mem::take(&mut list.buf);
-            list.result_folder(item as usize, &mut text);
+            list.result_folder(item, &mut text);
             list.buf = text;
         }
         Column::Match => {
             let mut text = std::mem::take(&mut list.buf);
             text.clear();
-            text.push_str(list.result_match(item as usize));
+            text.push_str(list.result_match(item));
             list.buf = text;
         }
         Column::Dimensions => {
@@ -181,12 +182,12 @@ fn cell_text(
         }
         Column::Hash => {
             let mut text = std::mem::take(&mut list.buf);
-            list.compared_hash(item as usize, &mut text);
+            list.compared_hash(item, &mut text);
             list.buf = text;
         }
         Column::Checksum => {
             let mut text = std::mem::take(&mut list.buf);
-            list.compared_checksum(item as usize, &mut text);
+            list.compared_checksum(item, &mut text);
             list.buf = text;
         }
         Column::Name | Column::Status | Column::Tags => buf.clear(),

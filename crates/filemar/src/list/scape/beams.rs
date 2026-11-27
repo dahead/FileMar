@@ -84,7 +84,7 @@ impl Scape {
             let hit = match block.owner {
                 Owner::Root => false,
                 Owner::Row(row) => {
-                    vcx.core.view().get(row as usize).is_some_and(|&i| matches(vcx.core.listing.lower(i as usize)))
+                    vcx.core.view().get(row as usize).is_some_and(|&i| matches(vcx.core.listing.lower(i)))
                 }
                 Owner::Node(n) => tree.is_some_and(|t| matches(t.lower(n))),
                 Owner::Behind(0) => false,

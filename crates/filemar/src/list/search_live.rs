@@ -5,6 +5,7 @@
 
 use super::FileList;
 use super::receive::Async;
+use filemar_core::listing::ItemIx;
 use std::path::{Path, PathBuf};
 
 impl FileList {
@@ -14,7 +15,7 @@ impl FileList {
         if self.search.is_none() {
             return false;
         }
-        let found = (0..self.core.listing.len()).find(|&i| {
+        let found = self.core.listing.ixs().find(|&i| {
             !self.core.listing.item(i).is_removed() && self.core.listing.name(i) == old && self.item_folder(i) == folder
         });
         let Some(i) = found else { return true };
@@ -22,16 +23,16 @@ impl FileList {
         let listing = self.listing_mut();
         listing.mark_removed(i);
         listing.push_str(new, meta);
-        let new_i = (self.core.listing.len() - 1) as u32;
+        let new_i = ItemIx::from_usize(self.core.listing.len() - 1);
         if let Some(r) = &mut self.search {
-            let dir = r.item_dir[i];
+            let dir = r.item_dir[i.as_usize()];
             r.item_dir.push(dir);
-            if r.matches.len() > i {
-                let line = r.matches[i].clone();
+            if r.matches.len() > i.as_usize() {
+                let line = r.matches[i.as_usize()].clone();
                 r.matches.push(line);
             }
         }
-        self.order.retain(|&x| x as usize != i);
+        self.order.retain(|&x| x != i);
         self.order.push(new_i);
         self.core.sel.resize(self.core.listing.len());
         self.core.sel.clear();
@@ -60,18 +61,18 @@ impl FileList {
                 changed.iter().any(|c| case.is_under(&folder, c))
             })
             .collect();
-        let hits: Vec<(u32, PathBuf)> = self
+        let hits: Vec<(ItemIx, PathBuf)> = self
             .order
             .iter()
-            .filter(|&&i| touched.get(r.item_dir[i as usize] as usize).copied().unwrap_or(false))
-            .map(|&i| (i, self.item_path(i as usize)))
+            .filter(|&&i| touched.get(r.item_dir[i.as_usize()] as usize).copied().unwrap_or(false))
+            .map(|&i| (i, self.item_path(i)))
             .collect();
         if hits.is_empty() {
             return;
         }
         let (send, generation) = (self.sender(), self.core.load_generation);
         let _ = std::thread::Builder::new().name("search-recheck".into()).spawn(move || {
-            let gone: Vec<u32> =
+            let gone: Vec<ItemIx> =
                 hits.into_iter().filter(|(_, p)| p.symlink_metadata().is_err()).map(|(i, _)| i).collect();
             if !gone.is_empty() {
                 send(Async::ResultsGone(generation, gone));
@@ -80,20 +81,20 @@ impl FileList {
     }
 
     /// Hits found gone by [`Self::recheck_results`] (ignored when the list shows something else by now).
-    pub(super) fn remove_results(&mut self, generation: u64, gone: &[u32]) {
+    pub(super) fn remove_results(&mut self, generation: u64, gone: &[ItemIx]) {
         if generation != self.core.load_generation || self.search.is_none() {
             return;
         }
         for &i in gone {
-            self.listing_mut().mark_removed(i as usize);
+            self.listing_mut().mark_removed(i);
             self.core.sel.set(i, false);
         }
         // The removed mark answers "gone?" in constant time (a search of `gone` per hit was quadratic).
         let listing = &self.core.listing;
-        if self.core.sel.cursor.is_some_and(|c| listing.item(c as usize).is_removed()) {
+        if self.core.sel.cursor.is_some_and(|c| listing.item(c).is_removed()) {
             self.core.sel.cursor = None;
         }
-        self.order.retain(|&i| !listing.item(i as usize).is_removed());
+        self.order.retain(|&i| !listing.item(i).is_removed());
         self.rebuild_view();
     }
 
@@ -105,9 +106,9 @@ impl FileList {
         let Ok(rel) = Path::new(&cut_key).strip_prefix(&folder_key) else { return };
         let rel = rel.to_string_lossy();
         let Some(dir) = r.dirs.iter().position(|d| case.path_key(Path::new(d)) == rel) else { return };
-        for i in 0..self.core.listing.len() {
-            if r.item_dir[i] as usize == dir && cut.names.contains(self.core.listing.name(i)) {
-                self.cut.items.insert(i as u32);
+        for i in self.core.listing.ixs() {
+            if r.item_dir[i.as_usize()] as usize == dir && cut.names.contains(self.core.listing.name(i)) {
+                self.cut.items.insert(i);
             }
         }
     }

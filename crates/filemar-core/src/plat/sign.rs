@@ -2,8 +2,8 @@
 //! are first letters, by a date the years, by type the extensions, by size the size classes of "Group by" (Tiny up
 //! to 16 KB, Small up to 1 MB, …); folders form a group of their own wherever the sort puts them together.
 
-use crate::listing::Listing;
 use crate::listing::sort::SortKey;
+use crate::listing::{ItemIx, Listing};
 use chrono::TimeZone;
 
 /// A sort group, as a signpost names it.
@@ -62,8 +62,8 @@ impl Signer {
     }
 
     /// The group of item `i` of `l`.
-    pub fn sign(&self, l: &Listing, i: usize) -> Sign {
-        let it = l.item(i);
+    pub fn sign(&self, l: &Listing, i: ItemIx) -> Sign {
+        let it = &l[i];
         match self.key {
             SortKey::Name if it.is_dir() => Sign::Folders,
             SortKey::Name => match l.name(i).chars().next() {

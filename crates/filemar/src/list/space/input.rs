@@ -58,7 +58,7 @@ impl Space {
             (MouseButton::Left, None) => self.press = Some(Press { clears: !command }),
             (MouseButton::Middle, Some(n)) => {
                 let path = match self.item(&vcx.read(), n) {
-                    Some(item) => Some(vcx.item_path(item as usize)),
+                    Some(item) => Some(vcx.item_path(item)),
                     None => self.path(&vcx.read(), n),
                 };
                 if let Some(path) = path.filter(|_| self.is_folder(n)) {
@@ -88,7 +88,7 @@ impl Space {
             return vcx.request(ListRequest::GoUp);
         }
         let Some(items) = self.items_now(&vcx.read()) else { return };
-        if items.get(node as usize).is_none_or(|&i| i == NONE)
+        if items.get(node as usize).is_none_or(Option::is_none)
             && self.is_folder(node)
             && let Some(path) = self.path(&vcx.read(), node)
         {

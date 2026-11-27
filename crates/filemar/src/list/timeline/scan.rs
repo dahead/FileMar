@@ -7,6 +7,7 @@ use super::super::scan_job::ScanJob;
 use super::Timeline;
 use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::theme::timeline as tm;
+use filemar_core::listing::ItemIx;
 use filemar_core::scape::scan::{Limits, NodeKind, Tree, scan};
 use std::ffi::OsString;
 use std::sync::Arc;
@@ -41,18 +42,18 @@ impl Timeline {
         if vcx.in_search() || !vcx.core.has_local_items() {
             return;
         }
-        let items: Vec<u32> = vcx
+        let items: Vec<ItemIx> = vcx
             .core
             .view()
             .iter()
             .copied()
-            .filter(|&i| vcx.core.listing.item(i as usize).is_dir())
+            .filter(|&i| vcx.core.listing.item(i).is_dir())
             .take(tm::SCAN_FOLDERS)
             .collect();
         if items.is_empty() {
             return;
         }
-        let tops: Vec<OsString> = items.iter().map(|&i| vcx.core.listing.os_name(i as usize).to_owned()).collect();
+        let tops: Vec<OsString> = items.iter().map(|&i| vcx.core.listing.os_name(i).to_owned()).collect();
         let (_, control) = self.scan.job.start();
         let limits = Limits {
             levels: 1,
@@ -94,8 +95,8 @@ impl Timeline {
     }
 
     /// The count of entries of folder `item`, once its scan read it.
-    pub(super) fn folder_count(&self, vcx: &ViewRead<'_>, item: u32) -> Option<u32> {
-        let node = *self.folder_nodes.get(vcx.core.listing.os_name(item as usize))?;
+    pub(super) fn folder_count(&self, vcx: &ViewRead<'_>, item: ItemIx) -> Option<u32> {
+        let node = *self.folder_nodes.get(vcx.core.listing.os_name(item))?;
         let n = &self.folders.as_deref()?.nodes[node as usize];
         (n.kind == NodeKind::Folder { read: true }).then_some(n.entries)
     }

@@ -76,7 +76,7 @@ impl Scape {
             Owner::Row(row) => {
                 let item = *vcx.core.view().get(row as usize)?;
                 vcx.core.drop_row = Some(row as usize);
-                vcx.item_path(item as usize)
+                vcx.item_path(item)
             }
             Owner::Node(n) => self.tree.as_deref()?.path(&vcx.core.folder, n),
             Owner::Behind(i) => self.behind_drop(i)?,

@@ -9,6 +9,7 @@ use super::super::text::Painter;
 use super::Scape;
 use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::theme::scape::{self as sm, ScapeColors};
+use filemar_core::listing::ItemIx;
 use filemar_core::scape::project::Projector;
 use filemar_core::scape::scene::Owner;
 use filemar_core::scape::view;
@@ -20,7 +21,7 @@ enum RoadStart {
     Root,
     /// A listing item of this load generation.
     Item {
-        item: u32,
+        item: ItemIx,
         generation: u64,
     },
     /// A scan node of this scan version.

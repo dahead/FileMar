@@ -12,6 +12,7 @@ use super::Space;
 use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::theme::{metrics as m, space as ts};
 use filemar_core::disk_usage::{NodeKind, UsageTree};
+use filemar_core::listing::ItemIx;
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::ffi::OsStr;
@@ -23,18 +24,18 @@ impl Space {
         let Some(items) = self.items.rebuild(self.items_key(&vcx.read())) else { return };
         items.clear();
         let Some(tree) = self.tree.as_deref() else { return };
-        items.resize(tree.nodes.len(), NONE);
+        items.resize(tree.nodes.len(), None);
         if self.flat.key().is_some() {
             // A flat tree knows its items: same names from different folders of search results stay apart. Those
             // of an older list stand for nothing now.
             let Some(flat) = self.flat.get(vcx.core.index_stamp()) else { return };
             let mut shown = vec![false; vcx.core.listing.len()];
             for &i in vcx.core.view() {
-                shown[i as usize] = true;
+                shown[i.as_usize()] = true;
             }
             for (k, &i) in flat.iter().enumerate() {
-                if shown.get(i as usize).copied().unwrap_or(false) && k + 1 < items.len() {
-                    items[k + 1] = i;
+                if shown.get(i.as_usize()).copied().unwrap_or(false) && k + 1 < items.len() {
+                    items[k + 1] = Some(i);
                 }
             }
             return;
@@ -46,8 +47,8 @@ impl Space {
             .map(|&c| (filemar_core::space::os_name(tree, c), c))
             .collect();
         for &i in vcx.core.view() {
-            if let Some(&c) = names.get(vcx.core.listing.os_name(i as usize)) {
-                items[c as usize] = i;
+            if let Some(&c) = names.get(vcx.core.listing.os_name(i)) {
+                items[c as usize] = Some(i);
             }
         }
     }
@@ -57,21 +58,21 @@ impl Space {
         (self.trees, self.focus, vcx.core.view_stamp())
     }
 
-    /// The list item of every node (`NONE`: none), while they were found for the tree, focus and list as they are
+    /// The list item of every node (`None`: none), while they were found for the tree, focus and list as they are
     /// now; `None` between a change and the next paint.
-    pub(super) fn items_now(&self, vcx: &ViewRead<'_>) -> Option<&[u32]> {
+    pub(super) fn items_now(&self, vcx: &ViewRead<'_>) -> Option<&[Option<ItemIx>]> {
         self.items.get(self.items_key(vcx)).map(Vec::as_slice)
     }
 
     /// The list item `node` stands for.
-    pub(super) fn item(&self, vcx: &ViewRead<'_>, node: u32) -> Option<u32> {
-        self.items_now(vcx)?.get(node as usize).copied().filter(|&i| i != NONE)
+    pub(super) fn item(&self, vcx: &ViewRead<'_>, node: u32) -> Option<ItemIx> {
+        self.items_now(vcx)?.get(node as usize).copied().flatten()
     }
 
     /// The node of list item `item` (a child of the focus).
-    fn node_of_item(&self, vcx: &ViewRead<'_>, item: u32) -> Option<u32> {
+    fn node_of_item(&self, vcx: &ViewRead<'_>, item: ItemIx) -> Option<u32> {
         let (tree, items) = (self.tree.as_deref()?, self.items_now(vcx)?);
-        tree.nodes[self.focus as usize].children.iter().copied().find(|&c| items.get(c as usize) == Some(&item))
+        tree.nodes[self.focus as usize].children.iter().copied().find(|&c| items.get(c as usize) == Some(&Some(item)))
     }
 
     /// The keyboard focus follows the list's cursor where it moved without the view (type-ahead, select all).
@@ -109,7 +110,7 @@ impl Space {
     /// Shift) added.
     pub(super) fn select(&mut self, vcx: &mut ViewMut<'_>, node: u32, toggle: bool, add: bool) {
         let Some(items) = self.items_now(&vcx.read()) else { return };
-        let item = items.get(node as usize).copied().filter(|&i| i != NONE);
+        let item = items.get(node as usize).copied().flatten();
         self.cursor = Some(node);
         if let Some(item) = item {
             self.picked.clear();
@@ -172,7 +173,7 @@ impl Space {
     }
 
     /// Where the rename field of list item `item` goes: over its bar, at least [`ts::RENAME_MIN`] wide.
-    pub(in crate::list) fn rename_rect(&self, vcx: &ViewRead<'_>, item: u32) -> Option<Rect> {
+    pub(in crate::list) fn rename_rect(&self, vcx: &ViewRead<'_>, item: ItemIx) -> Option<Rect> {
         let r = self.rect_of(self.node_of_item(vcx, item)?)?.intersect(self.area);
         let h = m::LIST_ROW_HEIGHT - 4.0;
         let w = r.width().max(ts::RENAME_MIN).min(self.area.right() - r.left());

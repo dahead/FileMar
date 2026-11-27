@@ -11,6 +11,7 @@ use super::Plat;
 use super::render::{ObjDraw, Pic};
 use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::theme::plat as tp;
+use filemar_core::listing::ItemIx;
 use filemar_core::listing::changes::Applied;
 use filemar_core::plat::level::TILE_PX;
 use filemar_core::scape::scan::{Limits, NodeKind, Tree, flags, scan};
@@ -75,20 +76,21 @@ impl Plat {
             let Some(o) = level.and_then(|l| l.objects.iter().find(|o| o.item == i)).copied() else { continue };
             let t = TILE_PX as f32;
             let pic = self.pic(&vcx.read(), i);
-            let draw = ObjDraw { item: i, pic, x: o.x * t, y: o.y * t, look: 0, alpha: 1.0, seed: i, ring: -1.0 };
+            let draw =
+                ObjDraw { item: i, pic, x: o.x * t, y: o.y * t, look: 0, alpha: 1.0, seed: i.as_u32(), ring: -1.0 };
             self.live.ghosts.push(Ghost { draw, start: now, stamp: vcx.core.index_stamp() });
         }
         for &i in &applied.added {
-            self.live.spawned.push((super::hash_of(vcx.core.listing.os_name(i as usize)), now));
+            self.live.spawned.push((super::hash_of(vcx.core.listing.os_name(i)), now));
         }
     }
 
     /// How far above its place a new file still is (tiles) and how solid it is.
-    pub(super) fn drop_in(&self, vcx: &ViewRead<'_>, item: u32, now: f64) -> (f32, f32) {
+    pub(super) fn drop_in(&self, vcx: &ViewRead<'_>, item: ItemIx, now: f64) -> (f32, f32) {
         if self.live.spawned.is_empty() {
             return (0.0, 1.0);
         }
-        let h = super::hash_of(vcx.core.listing.os_name(item as usize));
+        let h = super::hash_of(vcx.core.listing.os_name(item));
         match self.live.spawned.iter().rev().find(|s| s.0 == h) {
             Some(&(_, t)) => {
                 let k = ((now - t) as f32 / tp::DROP_IN).clamp(0.0, 1.0);
@@ -112,9 +114,9 @@ impl Plat {
     }
 
     /// What item `item` shows in the level.
-    pub(super) fn pic(&self, vcx: &ViewRead<'_>, item: u32) -> Pic {
-        let it = vcx.core.listing.item(item as usize);
-        let name = vcx.core.listing.os_name(item as usize);
+    pub(super) fn pic(&self, vcx: &ViewRead<'_>, item: ItemIx) -> Pic {
+        let it = vcx.core.listing.item(item);
+        let name = vcx.core.listing.os_name(item);
         let s = &self.scan;
         if it.is_dir() {
             return match (it.is_link(), s.loops.contains(name)) {
@@ -135,28 +137,28 @@ impl Plat {
                 return Pic::Critter(DUPLICATE);
             }
         }
-        let class = filemar_core::scape::class::FileClass::of(vcx.core.listing.ext(item as usize));
+        let class = filemar_core::scape::class::FileClass::of(vcx.core.listing.ext(item));
         Pic::File(super::super::fps::art::class_index(class) as u8)
     }
 
-    fn node(&self, vcx: &ViewRead<'_>, item: u32) -> Option<&filemar_core::scape::scan::Node> {
-        let node = *self.scan.nodes.get(vcx.core.listing.os_name(item as usize))?;
+    fn node(&self, vcx: &ViewRead<'_>, item: ItemIx) -> Option<&filemar_core::scape::scan::Node> {
+        let node = *self.scan.nodes.get(vcx.core.listing.os_name(item))?;
         self.scan.found.tree.as_deref()?.nodes.get(node as usize)
     }
 
     /// Whether folder `item` denied reading it.
-    fn denied(&self, vcx: &ViewRead<'_>, item: u32) -> bool {
+    fn denied(&self, vcx: &ViewRead<'_>, item: ItemIx) -> bool {
         self.node(vcx, item).is_some_and(|n| n.flags & flags::DENIED != 0)
     }
 
     /// The entry count of folder `item`, once read.
-    pub(super) fn count(&self, vcx: &ViewRead<'_>, item: u32) -> Option<u32> {
+    pub(super) fn count(&self, vcx: &ViewRead<'_>, item: ItemIx) -> Option<u32> {
         self.node(vcx, item).filter(|n| n.kind == NodeKind::Folder { read: true }).map(|n| n.entries)
     }
 
     /// The newest change in folder `item`: of everything the worker read in it, else of the folder itself.
-    pub(super) fn newest(&self, vcx: &ViewRead<'_>, item: u32) -> i64 {
-        let own = vcx.core.listing.item(item as usize).modified;
+    pub(super) fn newest(&self, vcx: &ViewRead<'_>, item: ItemIx) -> i64 {
+        let own = vcx.core.listing.item(item).modified;
         self.node(vcx, item).map_or(own, |n| n.modified.max(own))
     }
 
@@ -186,8 +188,8 @@ impl Plat {
         }
         let (mut tops, mut links) = (Vec::new(), Vec::new());
         for &i in vcx.core.view() {
-            let it = vcx.core.listing.item(i as usize);
-            let name = vcx.core.listing.os_name(i as usize).to_owned();
+            let it = vcx.core.listing.item(i);
+            let name = vcx.core.listing.os_name(i).to_owned();
             if it.is_link() {
                 links.push(name);
             } else if it.is_dir() && tops.len() < tp::SCAN_FOLDERS {

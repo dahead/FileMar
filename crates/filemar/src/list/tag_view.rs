@@ -4,6 +4,7 @@
 //! items can be opened, copied and tagged or untagged (untagged items leave the view when it is read again).
 
 use super::FileList;
+use filemar_core::listing::ItemIx;
 use std::path::Path;
 
 impl FileList {
@@ -13,7 +14,7 @@ impl FileList {
     }
 
     /// The real path of item `i` of a tag view or a compare view.
-    pub(super) fn tagged_path(&self, i: usize) -> Option<&Path> {
+    pub(super) fn tagged_path(&self, i: ItemIx) -> Option<&Path> {
         self.info().tagged_path(&self.core, i)
     }
 
@@ -34,7 +35,7 @@ impl FileList {
     }
 
     /// The real paths of every item of a tag view (its tags are read from them).
-    pub(super) fn all_tagged_items(&self) -> Vec<u32> {
-        (0..self.tagged.len().min(self.core.listing.len()) as u32).collect()
+    pub(super) fn all_tagged_items(&self) -> Vec<ItemIx> {
+        self.core.listing.ixs().take(self.tagged.len()).collect()
     }
 }

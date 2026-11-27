@@ -10,6 +10,7 @@ use super::selection::Selection;
 use super::{FileList, ListEvent};
 use crate::shared::Shared;
 use crate::watch::{Changed, FolderWatch};
+use filemar_core::listing::ItemIx;
 use filemar_core::listing::Listing;
 use filemar_core::listing::changes::{self, Change, NameIndex};
 use filemar_core::listing::sort::{FolderPlacement, SortOrder};
@@ -24,7 +25,7 @@ const CACHED_FOLDERS: usize = 8;
 pub(super) struct Snapshot {
     folder: PathBuf,
     listing: std::sync::Arc<Listing>,
-    order: Vec<u32>,
+    order: Vec<ItemIx>,
     sort: SortOrder,
     folders: FolderPlacement,
     sel: Selection,
@@ -194,7 +195,7 @@ impl FileList {
             return;
         }
         let names: Vec<String> =
-            self.core.sel.in_order(self.core.view()).map(|i| self.core.listing.name(i as usize).to_owned()).collect();
+            self.core.sel.in_order(self.core.view()).map(|i| self.core.listing.name(i).to_owned()).collect();
         self.start_loading(true);
         self.with_views(cx, |v, _, _| v.metro.made_mut().map(|m| m.refreshed()));
         self.with_views(cx, |v, _, _| v.space.made_mut().map(|s| s.refreshed()));
@@ -247,8 +248,8 @@ impl FileList {
         let applied =
             changes::apply(listing, &mut self.order, self.core.sort, self.folders, &mut self.core.names, changes);
         self.core.sel.resize(self.core.listing.len());
-        for &i in applied.added.iter().filter(|&&i| self.core.listing.item(i as usize).is_dir()) {
-            crate::archive::note_folder(&self.core.folder, self.core.listing.os_name(i as usize));
+        for &i in applied.added.iter().filter(|&&i| self.core.listing.item(i).is_dir()) {
+            crate::archive::note_folder(&self.core.folder, self.core.listing.os_name(i));
         }
         for &i in &applied.removed {
             self.core.sel.set(i, false);

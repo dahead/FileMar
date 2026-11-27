@@ -52,6 +52,7 @@ use super::built::{Built, ViewStamp};
 use super::content::IndexStamp;
 use super::geom::Rect;
 use crate::list::view_cx::{ViewMut, ViewRead};
+use filemar_core::listing::ItemIx;
 use filemar_core::plat::body::Body;
 use filemar_core::plat::level::{GROUND, Level, PART_ITEMS, WAY_UP_X};
 use filemar_core::plat::sign::{Sign, Signer};
@@ -94,7 +95,7 @@ pub(super) struct Plat {
     /// The folder just left upwards: the character arrives at its door once it is in the level.
     came_from: Option<PathBuf>,
     /// The item the character starts at when the view is switched on (the list's cursor).
-    start_at: Option<u32>,
+    start_at: Option<ItemIx>,
     body: Body,
     /// The level pixel at the image's top left (`None`: jump to the character).
     cam: Option<(f32, f32)>,
@@ -109,7 +110,7 @@ pub(super) struct Plat {
     last: Option<f64>,
     auto: Option<auto::Goal>,
     /// An item click-to-move reached that is to be opened or entered now.
-    pending_use: Option<u32>,
+    pending_use: Option<ItemIx>,
     canvas: render::Canvas,
     /// The level image of the last frame (dropped from the atlas when the next one replaces it).
     image: Option<Arc<RenderImage>>,
@@ -150,9 +151,9 @@ pub(super) struct Plat {
     /// The stacks and duplicates of the shown part, for the shown items they were found in; the stack fanned out
     /// (its front file).
     stacks: Built<ViewStamp, stacks::Stacks>,
-    fanned: Option<u32>,
+    fanned: Option<ItemIx>,
     /// The paintings' pictures by item, and the load and index epoch they are for.
-    thumbs: std::collections::HashMap<u32, Vec<u32>>,
+    thumbs: std::collections::HashMap<ItemIx, Vec<u32>>,
     thumbs_for: Option<IndexStamp>,
     /// The load and index epoch the item indices held over frames (walk goal, use, fanned stack, bell) are for.
     items_for: Option<IndexStamp>,
@@ -161,7 +162,7 @@ pub(super) struct Plat {
     /// The worker checking files to throw away.
     discarding: Option<filemar_core::control::Control>,
     /// The bell rung last (its item) and when.
-    rang: Option<(u32, f64)>,
+    rang: Option<(ItemIx, f64)>,
 }
 
 impl Plat {
@@ -279,7 +280,7 @@ impl Plat {
         }
         let from = self.came_from.take()?;
         let name = from.file_name()?;
-        vcx.core.view().iter().position(|&i| vcx.core.listing.os_name(i as usize) == name)
+        vcx.core.view().iter().position(|&i| vcx.core.listing.os_name(i) == name)
     }
 
     /// The sort groups of the whole folder, for the progress strip (worked out again only when the view changed).
@@ -293,10 +294,10 @@ impl Plat {
         let signer = Signer::new(vcx.core.sort.key);
         let mut last = None;
         for (pos, &i) in vcx.core.view().iter().enumerate() {
-            if vcx.core.listing.item(i as usize).is_dir() {
+            if vcx.core.listing.item(i).is_dir() {
                 continue;
             }
-            let s = signer.sign(&vcx.core.listing, i as usize);
+            let s = signer.sign(&vcx.core.listing, i);
             if s != Sign::None && last != Some(s) {
                 self.groups.push((pos, s));
             }
@@ -325,7 +326,7 @@ impl Plat {
     }
 
     /// Puts the character at list item `item` (switching to its part) and makes it the cursor.
-    fn warp_to(&mut self, vcx: &mut ViewMut<'_>, item: u32, cx: &gpui::App) {
+    fn warp_to(&mut self, vcx: &mut ViewMut<'_>, item: ItemIx, cx: &gpui::App) {
         let Some(pos) = vcx.core.view().iter().position(|&i| i == item) else { return };
         self.warp_to_pos(vcx, pos, cx);
     }
@@ -368,17 +369,17 @@ impl Plat {
     }
 
     /// The list item the character stands at.
-    fn at_item(&self, vcx: &ViewRead<'_>) -> Option<u32> {
+    fn at_item(&self, vcx: &ViewRead<'_>) -> Option<ItemIx> {
         self.at.and_then(|k| self.level_items(vcx)?.objects.get(k)).map(|o| o.item)
     }
 
     /// The folder (list item) of the house the character stands in front of.
-    fn house_item(&self, vcx: &ViewRead<'_>) -> Option<u32> {
+    fn house_item(&self, vcx: &ViewRead<'_>) -> Option<ItemIx> {
         self.house.and_then(|k| self.level_items(vcx)?.houses.get(k)).map(|h| h.item)
     }
 
     /// The highlighted target: the file the character stands at, else the house in front.
-    fn focus_item(&self, vcx: &ViewRead<'_>) -> Option<u32> {
+    fn focus_item(&self, vcx: &ViewRead<'_>) -> Option<ItemIx> {
         self.at_item(vcx).or_else(|| self.house_item(vcx))
     }
 

@@ -5,6 +5,7 @@ use super::FileList;
 use super::geom::{Rect, V2, v2};
 use super::text::Painter;
 use crate::theme::{Palette, mix};
+use filemar_core::listing::ItemIx;
 
 /// Thickness of a scroll bar (the thumb is drawn a little thinner until hovered).
 pub(super) const BAR: f32 = 10.0;
@@ -20,7 +21,7 @@ pub(super) struct ScrollState {
     /// Set the offset once the folder is read (a background tab read again, `budget.rs`).
     pub after_load: Option<V2>,
     /// Bring the item into view in the next paint.
-    pub to_item: Option<u32>,
+    pub to_item: Option<ItemIx>,
     /// Content and viewport size of the last paint.
     content: V2,
     viewport: V2,

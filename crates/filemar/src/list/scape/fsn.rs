@@ -117,7 +117,7 @@ impl Scape {
     pub(super) fn block_path(&self, vcx: &ViewRead<'_>, b: u32) -> Option<PathBuf> {
         match self.scene.blocks.get(b as usize)?.owner {
             Owner::Root => Some(vcx.core.folder.clone()),
-            Owner::Row(row) => vcx.core.view().get(row as usize).map(|&i| vcx.item_path(i as usize)),
+            Owner::Row(row) => vcx.core.view().get(row as usize).map(|&i| vcx.item_path(i)),
             Owner::Node(n) => self.tree.as_deref().map(|t| t.path(&vcx.core.folder, n)),
             Owner::Behind(_) => None,
         }
@@ -187,9 +187,7 @@ impl Scape {
                     .core
                     .view()
                     .iter()
-                    .position(|&i| {
-                        vcx.core.listing.item(i as usize).is_dir() && vcx.core.listing.os_name(i as usize) == name
-                    })
+                    .position(|&i| vcx.core.listing.item(i).is_dir() && vcx.core.listing.os_name(i) == name)
                     .map(|row| Owner::Row(row as u32)),
                 _ => self.tree.as_deref().and_then(|t| find_node(t, &down)).map(Owner::Node),
             };

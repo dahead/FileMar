@@ -11,9 +11,9 @@ use super::selection::Selection;
 use super::{deep, pointer, scroll};
 use crate::theme::Palette;
 use crate::theme::metrics as m;
-use filemar_core::listing::Listing;
 use filemar_core::listing::changes::NameIndex;
 use filemar_core::listing::sort::SortOrder;
+use filemar_core::listing::{ItemIx, Listing};
 use filemar_core::settings::ViewMode;
 use filemar_core::virtual_folder;
 use filemar_platform::ParentWindow;
@@ -43,7 +43,7 @@ pub(super) struct ListCore {
     pub index_epoch: u64,
     /// Shown items in order (hidden and filtered items removed; grouped in details with "Group by"): read through
     /// [`Self::view`], changed only through [`Self::view_mut`].
-    view: Vec<u32>,
+    view: Vec<ItemIx>,
     pub sel: Selection,
     /// Items selected below the shown folder (the library's books on subfolder shelves), beside `sel`.
     pub deep: deep::DeepSelection,
@@ -81,12 +81,12 @@ pub(super) struct ListCore {
 
 impl ListCore {
     /// The shown items in order.
-    pub fn view(&self) -> &[u32] {
+    pub fn view(&self) -> &[ItemIx] {
         &self.view
     }
 
     /// The shown items and the selection, to change the selection along them.
-    pub fn view_and_sel(&mut self) -> (&[u32], &mut Selection) {
+    pub fn view_and_sel(&mut self) -> (&[ItemIx], &mut Selection) {
         (&self.view, &mut self.sel)
     }
 
@@ -96,7 +96,7 @@ impl ListCore {
     }
 
     /// The shown items for a change: bumps `view_version`, so what was built from them is built again.
-    pub fn view_mut(&mut self) -> &mut Vec<u32> {
+    pub fn view_mut(&mut self) -> &mut Vec<ItemIx> {
         self.view_version += 1;
         &mut self.view
     }

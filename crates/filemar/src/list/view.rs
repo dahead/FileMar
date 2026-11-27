@@ -7,6 +7,7 @@ use super::FileList;
 use super::geom::{Rect, V2};
 use super::view_cx::{ViewMut, ViewRead};
 use super::view_states::{Lazy, ViewStates};
+use filemar_core::listing::ItemIx;
 use filemar_core::settings::ViewMode;
 use gpui::{Bounds, Context, Hitbox, KeyDownEvent, Keystroke, Modifiers, Pixels, Point, SharedString, Window};
 use std::path::PathBuf;
@@ -137,8 +138,8 @@ pub(super) trait ListView {
     }
 
     /// The tooltip of item `item` (a shortened name).
-    fn item_tip(&self, vcx: &ViewRead<'_>, item: u32) -> SharedString {
-        SharedString::from(vcx.display_name(item as usize).to_owned())
+    fn item_tip(&self, vcx: &ViewRead<'_>, item: ItemIx) -> SharedString {
+        SharedString::from(vcx.display_name(item).to_owned())
     }
 
     /// One zoom step; returns whether this view owns zoom – then it never falls through to the icon sizes, also at

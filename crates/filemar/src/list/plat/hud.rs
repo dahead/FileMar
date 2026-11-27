@@ -74,14 +74,8 @@ impl Plat {
             pt.rect(fill, 2.0, if share < 0.1 { tp::GAUGE_LOW } else { tp::GAUGE_OK });
             right = g.left() - tp::HUD_GAP;
         }
-        let bytes: u64 = vcx
-            .core
-            .view()
-            .iter()
-            .map(|&i| vcx.core.listing.item(i as usize))
-            .filter(|it| !it.is_dir())
-            .map(|it| it.size)
-            .sum();
+        let bytes: u64 =
+            vcx.core.view().iter().map(|&i| vcx.core.listing.item(i)).filter(|it| !it.is_dir()).map(|it| it.size).sum();
         let mut size = String::new();
         super::super::format::size_human(bytes, &mut size);
         let n = vcx.core.view().len();

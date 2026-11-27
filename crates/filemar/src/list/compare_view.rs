@@ -14,6 +14,7 @@ use filemar_core::compare_files::CompareResult;
 use filemar_core::control::Control;
 use filemar_core::folder_view::Look;
 use filemar_core::hash::HashAlgorithm;
+use filemar_core::listing::ItemIx;
 use filemar_core::listing::group::GroupBy;
 use filemar_core::listing::sort::{SortKey, SortOrder};
 use filemar_core::settings::{Column, ViewMode};
@@ -95,8 +96,8 @@ impl FileList {
         }
         let (mut files, mut folders) = (Vec::new(), Vec::new());
         for i in self.core.sel.in_order(self.core.view()) {
-            let path = self.item_path(i as usize);
-            if self.core.listing.item(i as usize).is_dir() { folders.push(path) } else { files.push(path) }
+            let path = self.item_path(i);
+            if self.core.listing.item(i).is_dir() { folders.push(path) } else { files.push(path) }
         }
         (files, folders)
     }
@@ -118,8 +119,8 @@ impl FileList {
     }
 
     /// The checksum of file `i` of the shown result.
-    fn checksum_of(&self, i: usize) -> Option<&String> {
-        let origin = *self.compared.shown.as_ref()?.origin.get(i)?;
+    fn checksum_of(&self, i: ItemIx) -> Option<&String> {
+        let origin = *self.compared.shown.as_ref()?.origin.get(i.as_usize())?;
         self.compared.checksums.get(origin as usize)?.as_ref()
     }
 
@@ -136,16 +137,16 @@ impl FileList {
     }
 
     /// The Hash column of item `i`: the start of its BLAKE3 hash (the group header names it whole).
-    pub(super) fn compared_hash(&self, i: usize, out: &mut String) {
+    pub(super) fn compared_hash(&self, i: ItemIx, out: &mut String) {
         out.clear();
-        if let Some(hash) = self.compare_result().and_then(|r| r.files.get(i)).and_then(|f| f.hash) {
+        if let Some(hash) = self.compare_result().and_then(|r| r.files.get(i.as_usize())).and_then(|f| f.hash) {
             out.push_str(&filemar_core::hash::to_hex(&hash[..8]));
             out.push('…');
         }
     }
 
     /// The Checksum column of item `i`.
-    pub(super) fn compared_checksum(&self, i: usize, out: &mut String) {
+    pub(super) fn compared_checksum(&self, i: ItemIx, out: &mut String) {
         out.clear();
         if let Some(value) = self.checksum_of(i) {
             out.push_str(value);
@@ -166,7 +167,8 @@ impl FileList {
     /// The result as plain text (Copy, "Export as .txt…"), with the computed checksums.
     pub fn compare_text(&self) -> Option<String> {
         let result = self.compare_result()?;
-        let values: Vec<Option<String>> = (0..result.files.len()).map(|i| self.checksum_of(i).cloned()).collect();
+        let values: Vec<Option<String>> =
+            (0..result.files.len()).map(|i| self.checksum_of(ItemIx::from_usize(i)).cloned()).collect();
         let checksums = self.compared.algorithm.map(|a| (a.name(), &values[..]));
         Some(crate::compared::export_text(result, checksums))
     }

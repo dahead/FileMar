@@ -26,6 +26,7 @@ use crate::shared::Shared;
 use crate::theme::space as ts;
 use filemar_core::disk_usage::UsageTree;
 use filemar_core::folder_colors::Rgb;
+use filemar_core::listing::ItemIx;
 use filemar_core::settings::ViewMode;
 use filemar_core::space::{self, NONE, Spans, icicle::Bar};
 use std::path::PathBuf;
@@ -76,7 +77,7 @@ pub(super) struct Space {
     stale: bool,
     /// The list item of every node below the root of a flat tree (node `k`: `flat[k - 1]`) and the items it was
     /// taken from; not built for a scanned one.
-    flat: Built<IndexStamp, Vec<u32>>,
+    flat: Built<IndexStamp, Vec<ItemIx>>,
     /// Every node's folder color, and the tree and color version they were found for.
     colors: Vec<Option<Rgb>>,
     colors_key: Option<(u64, u64)>,
@@ -88,11 +89,11 @@ pub(super) struct Space {
     hovered: Option<u32>,
     /// The keyboard focus, and the list's cursor item it last followed.
     cursor: Option<u32>,
-    seen_cursor: Option<u32>,
+    seen_cursor: Option<ItemIx>,
     /// Picked nodes that are not the list's own items.
     picked: Vec<u32>,
-    /// The list item of every node (`NONE`: none), for the tree (counted by arrival), the focus and the list's items.
-    items: Built<(u64, u32, ViewStamp), Vec<u32>>,
+    /// The list item of every node (`None`: none), for the tree (counted by arrival), the focus and the list's items.
+    items: Built<(u64, u32, ViewStamp), Vec<Option<ItemIx>>>,
     /// The hovered node's tooltip: its rectangle and node, and (for a tail) the parent and where the tail starts.
     tip: Option<(Rect, u32, u32, u32)>,
     /// The chart's area and what the last frame drew.
@@ -258,7 +259,7 @@ impl Space {
         // Taken from the list's items: an older list's items stand for nothing now.
         let flat = self.flat.get(vcx.core.index_stamp())?;
         match flat.get(node as usize - 1) {
-            Some(&item) if (item as usize) < vcx.core.listing.len() => Some(vcx.item_path(item as usize)),
+            Some(&item) if item.as_usize() < vcx.core.listing.len() => Some(vcx.item_path(item)),
             _ => Some(tree.path(node)),
         }
     }

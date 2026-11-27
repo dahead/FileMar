@@ -10,6 +10,7 @@ use super::Frame;
 use super::Timeline;
 use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::theme::timeline as tm;
+use filemar_core::listing::ItemIx;
 use filemar_core::listing::sort::SortKey;
 use filemar_core::scape::class::FileClass;
 use filemar_core::timeline;
@@ -18,7 +19,7 @@ use gpui::Context;
 impl Timeline {
     /// The time the timeline shows for `item`: the sorted date column's, else the modified time (also where the
     /// file system records no creation time).
-    pub(super) fn time(&self, vcx: &ViewRead<'_>, item: usize) -> i64 {
+    pub(super) fn time(&self, vcx: &ViewRead<'_>, item: ItemIx) -> i64 {
         let it = vcx.core.listing.item(item);
         let t = match self.source(vcx) {
             SortKey::Created => it.created,
@@ -30,7 +31,7 @@ impl Timeline {
     }
 
     /// The class rank of `item`: folders at the bottom, then the file classes.
-    fn class(&self, vcx: &ViewRead<'_>, item: usize) -> u8 {
+    fn class(&self, vcx: &ViewRead<'_>, item: ItemIx) -> u8 {
         if vcx.core.listing.item(item).is_dir() {
             return tm::FOLDER_RANK;
         }
@@ -42,7 +43,7 @@ impl Timeline {
     /// folder's entry count, so a gigabyte stands clearly above a kilobyte without hiding the small ones.
     fn weight(&self, vcx: &ViewRead<'_>, row: u32) -> f32 {
         let item = vcx.core.view()[row as usize];
-        let it = vcx.core.listing.item(item as usize);
+        let it = vcx.core.listing.item(item);
         if !it.is_dir() {
             return 1.0 + (1.0 + it.size as f64 / tm::SIZE_STEP).log2() as f32;
         }
@@ -69,9 +70,9 @@ impl Timeline {
             let mut times = std::mem::take(&mut self.times);
             let mut classes = std::mem::take(&mut self.classes);
             times.clear();
-            times.extend(vcx.core.view().iter().map(|&i| self.time(&vcx.read(), i as usize)));
+            times.extend(vcx.core.view().iter().map(|&i| self.time(&vcx.read(), i)));
             classes.clear();
-            classes.extend(vcx.core.view().iter().map(|&i| self.class(&vcx.read(), i as usize)));
+            classes.extend(vcx.core.view().iter().map(|&i| self.class(&vcx.read(), i)));
             self.sorted.clear();
             self.sorted.extend_from_slice(&times);
             self.sorted.sort_unstable();
@@ -96,7 +97,7 @@ impl Timeline {
                 order.item_pos.clear();
                 order.item_pos.resize(vcx.core.listing.len(), u32::MAX);
                 for (pos, &item) in order.by_pos.iter().enumerate() {
-                    order.item_pos[item as usize] = pos as u32;
+                    order.item_pos[item.as_usize()] = pos as u32;
                 }
             }
             self.weighed = None;

@@ -4,6 +4,8 @@
 //! [`Room::build`] (in `layout`) lays a room out; files stand on the floor and are not solid, the player walks
 //! through them.
 
+use crate::listing::ItemIx;
+
 /// What a door leads to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Opening {
@@ -12,7 +14,7 @@ pub enum Opening {
     /// The hall a wing hangs from.
     Back,
     /// A subfolder: its item.
-    Folder(u32),
+    Folder(ItemIx),
     /// A wing of the same folder.
     Wing(u16),
 }
@@ -43,7 +45,7 @@ impl Door {
 /// A file standing on the floor, with the zone (kind of file) it stands in.
 #[derive(Clone, Copy, Debug)]
 pub struct Spot {
-    pub item: u32,
+    pub item: ItemIx,
     pub x: f32,
     pub y: f32,
     pub zone: u8,
@@ -128,7 +130,7 @@ impl Room {
         self.doors.iter().position(|d| d.opening == opening)
     }
 
-    pub fn spot_of(&self, item: u32) -> Option<usize> {
+    pub fn spot_of(&self, item: ItemIx) -> Option<usize> {
         self.spots.iter().position(|s| s.item == item)
     }
 

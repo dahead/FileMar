@@ -12,6 +12,7 @@ use super::text::Painter;
 use crate::shared::Shared;
 use crate::theme::metrics as m;
 use crate::widgets::controls::rgb;
+use filemar_core::listing::ItemIx;
 use filemar_core::listing::Listing;
 use filemar_core::tags::{self, TagMask};
 use gpui::{BorrowAppContext as _, Context, Rgba};
@@ -29,18 +30,18 @@ const BATCH_TIME: Duration = Duration::from_millis(80);
 enum Job {
     /// Every item of the folder, in `order` (sorted: the top rows first). The worker drops it once `id` is not the
     /// newest full read any more.
-    All { key: IndexStamp, id: u64, listing: Arc<Listing>, folder: PathBuf, order: Vec<u32> },
+    All { key: IndexStamp, id: u64, listing: Arc<Listing>, folder: PathBuf, order: Vec<ItemIx> },
     /// These items (watcher changes, tagging).
-    Items { key: IndexStamp, items: Vec<(u32, PathBuf)> },
+    Items { key: IndexStamp, items: Vec<(ItemIx, PathBuf)> },
 }
 
 /// A batch of read tags.
 pub(super) struct TagRead {
     key: IndexStamp,
     /// Tagged items (item, stored value).
-    found: Vec<(u32, String)>,
+    found: Vec<(ItemIx, String)>,
     /// Items read without tags.
-    untagged: Vec<u32>,
+    untagged: Vec<ItemIx>,
     /// The full read with this id is complete.
     done: Option<u64>,
 }
@@ -53,7 +54,7 @@ struct Tagged {
 impl ItemTags {
     /// The tags of `item` as bits by tag list position (0: none or not read yet); none while the tags were read
     /// for other items than `stamp` names (another folder, search results).
-    pub(super) fn mask_of(&self, item: u32, stamp: IndexStamp) -> TagMask {
+    pub(super) fn mask_of(&self, item: ItemIx, stamp: IndexStamp) -> TagMask {
         if self.values.is_empty() || self.key != stamp { 0 } else { self.values.get(&item).map_or(0, |t| t.mask) }
     }
 
@@ -66,7 +67,7 @@ impl ItemTags {
 #[derive(Default)]
 pub(super) struct ItemTags {
     key: IndexStamp,
-    values: HashMap<u32, Tagged>,
+    values: HashMap<ItemIx, Tagged>,
     /// Settings version the masks and colors follow.
     settings_version: Option<u64>,
     /// Color and name of each tag list position.
@@ -109,11 +110,11 @@ impl FileList {
     }
 
     /// Reads the tags of `items` again (watcher changes, tagging).
-    pub(super) fn read_item_tags(&mut self, items: impl IntoIterator<Item = u32>) {
+    pub(super) fn read_item_tags(&mut self, items: impl IntoIterator<Item = ItemIx>) {
         if !self.reads_tags() {
             return;
         }
-        let items: Vec<(u32, PathBuf)> = items.into_iter().map(|i| (i, self.item_path(i as usize))).collect();
+        let items: Vec<(ItemIx, PathBuf)> = items.into_iter().map(|i| (i, self.item_path(i))).collect();
         if !items.is_empty() {
             self.send_tag_job(Job::Items { key: self.core.index_stamp(), items });
         }
@@ -150,7 +151,7 @@ impl FileList {
                                 if current.load(Ordering::Relaxed) != id {
                                     break;
                                 }
-                                path.push(listing.os_name(i as usize));
+                                path.push(listing.os_name(i));
                                 match store.read(&path) {
                                     Ok(Some(value)) => read.found.push((i, value)),
                                     _ => read.untagged.push(i),
@@ -225,11 +226,8 @@ impl FileList {
         }
         let done = read.done.is_some_and(|id| id == self.tags.current.load(Ordering::Relaxed));
         if done {
-            let tagged = self
-                .tags
-                .values
-                .iter()
-                .map(|(&i, t)| (self.core.listing.name(i as usize).to_owned(), t.value.to_string()));
+            let tagged =
+                self.tags.values.iter().map(|(&i, t)| (self.core.listing.name(i).to_owned(), t.value.to_string()));
             self.sync_index(tagged.collect(), cx);
         }
         if changed && (done || read.done.is_none()) && self.uses_tag_order() {
@@ -279,7 +277,7 @@ impl FileList {
     }
 
     /// The tags of `item` as bits by tag list position (0: none or not read yet).
-    pub(super) fn tag_mask(&self, item: u32) -> TagMask {
+    pub(super) fn tag_mask(&self, item: ItemIx) -> TagMask {
         self.info().tag_mask(item)
     }
 
@@ -314,7 +312,7 @@ impl FileList {
             if case.path_key(parent) == folder
                 && let Some(i) = self.core.names.lookup(&self.core.listing, name)
             {
-                items.push(i as u32);
+                items.push(i);
             }
         }
         self.read_item_tags(items);
@@ -356,7 +354,7 @@ impl FileList {
         }
         let mut masks = vec![0; self.core.listing.len()];
         for (&i, t) in &self.tags.values {
-            if let Some(m) = masks.get_mut(i as usize) {
+            if let Some(m) = masks.get_mut(i.as_usize()) {
                 *m = t.mask;
             }
         }

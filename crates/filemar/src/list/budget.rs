@@ -123,8 +123,7 @@ impl FileList {
         if self.loader.is_some() || self.search.is_some() || self.rename.is_some() || self.core.listing.is_empty() {
             return false;
         }
-        let selected =
-            self.core.sel.in_order(self.core.view()).map(|i| self.core.listing.name(i as usize).to_owned()).collect();
+        let selected = self.core.sel.in_order(self.core.view()).map(|i| self.core.listing.name(i).to_owned()).collect();
         self.unloaded = Some(Unloaded { scroll: self.core.scroll.offset, selected });
         self.cancel_folder_sizes();
         self.take_listing();

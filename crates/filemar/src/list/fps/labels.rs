@@ -122,7 +122,7 @@ impl Fps {
                         None if self.counting() => buf.push('…'),
                         None => {}
                     }
-                    (vcx.display_name(i as usize).to_owned(), text)
+                    (vcx.display_name(i).to_owned(), text)
                 }
             };
             let color = if size == Size::Small && color == text { dim } else { color };
@@ -143,16 +143,14 @@ impl Fps {
             plate(pt, at, &[(label.as_str(), size, tf::ZONE_SIGN)], fill, true, tf::LABEL_MAX);
         }
         for s in &self.sprites {
-            if s.item == u32::MAX || s.depth <= 0.0 || s.depth > tf::FILE_LABEL_RANGE {
-                continue;
-            }
+            let Some(item) = s.item.filter(|_| s.depth > 0.0 && s.depth <= tf::FILE_LABEL_RANGE) else { continue };
             let Some((sx, depth)) = cam.project(&p, s.x, s.y) else { continue };
             if !self.column_clear(sx, depth) {
                 continue;
             }
             let lift = if s.look & super::render::TAGGED != 0 { 0.32 } else { 0.06 };
             let at = self.to_window(sx, cam.y_at(s.z + s.scale + lift, depth));
-            let name = vcx.display_name(s.item as usize);
+            let name = vcx.display_name(item);
             plate(pt, at, &[(name, Size::Small, text)], fill, true, tf::LABEL_MAX);
         }
     }
@@ -201,9 +199,9 @@ impl Fps {
         let at = v2(self.area.center().x, self.area.top() + tf::PANEL_TOP);
         let (title, detail, path) = match (target, self.target_item(target)) {
             (_, Some(item)) => {
-                let it = vcx.core.listing.item(item as usize);
+                let it = vcx.core.listing.item(item);
                 let mut detail = String::new();
-                super::super::details::type_fallback(vcx.core.listing.ext(item as usize), it.is_dir(), &mut detail);
+                super::super::details::type_fallback(vcx.core.listing.ext(item), it.is_dir(), &mut detail);
                 if it.is_dir() {
                     if let Some(n) = self.count(vcx, item) {
                         detail.push_str("  ·  ");
@@ -221,8 +219,8 @@ impl Fps {
                     detail.push_str("  ·  ");
                     detail.push_str(&date);
                 }
-                let path = vcx.item_path(item as usize).to_string_lossy().into_owned();
-                (vcx.display_name(item as usize).to_owned(), detail, path)
+                let path = vcx.item_path(item).to_string_lossy().into_owned();
+                (vcx.display_name(item).to_owned(), detail, path)
             }
             (Target::Door(d), None) => match self.room.doors[d as usize].opening {
                 Opening::Exit => {

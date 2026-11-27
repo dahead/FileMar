@@ -1,7 +1,7 @@
 //! Filtering on index vectors: the text filter plus the quick filters (size, age, kind, extension),
 //! all AND-combined. The order of the input index vector is kept.
 
-use super::Listing;
+use super::{ItemIx, Listing};
 use chrono::{Datelike, Local, NaiveDate};
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -207,8 +207,8 @@ impl Filter {
             && !self.ext_missing
     }
 
-    pub fn matches(&self, l: &Listing, i: usize) -> bool {
-        let item = l.item(i);
+    pub fn matches(&self, l: &Listing, i: ItemIx) -> bool {
+        let item = &l[i];
         if self.ext_missing
             || item.size < self.min_size
             || self.modified_since.is_some_and(|since| item.modified < since)
@@ -226,14 +226,14 @@ impl Filter {
 }
 
 /// Keeps the order of `order` and returns only the indices that pass `filter`.
-pub fn filter_indices(l: &Listing, order: &[u32], filter: &Filter) -> Vec<u32> {
+pub fn filter_indices(l: &Listing, order: &[ItemIx], filter: &Filter) -> Vec<ItemIx> {
     if filter.is_pass_all() {
         return order.to_vec();
     }
     if order.len() >= PARALLEL_THRESHOLD {
-        order.par_iter().copied().filter(|&i| filter.matches(l, i as usize)).collect()
+        order.par_iter().copied().filter(|&i| filter.matches(l, i)).collect()
     } else {
-        order.iter().copied().filter(|&i| filter.matches(l, i as usize)).collect()
+        order.iter().copied().filter(|&i| filter.matches(l, i)).collect()
     }
 }
 

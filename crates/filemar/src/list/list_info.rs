@@ -16,6 +16,7 @@ use filemar_core::compare_files::CompareResult;
 use filemar_core::folder_colors::Rgb;
 use filemar_core::i18n::t;
 use filemar_core::listing::FileItem;
+use filemar_core::listing::ItemIx;
 use filemar_core::saved_search::SavedSearch;
 use filemar_core::tags::TagMask;
 use filemar_core::timeline::TimeUnit;
@@ -138,7 +139,7 @@ impl<'a> ListInfo<'a> {
     }
 
     /// The name shown for `item`: a drive's label in This PC, else its name.
-    pub fn display_name<'b>(&self, core: &'b ListCore, item: usize) -> &'b str
+    pub fn display_name<'b>(&self, core: &'b ListCore, item: ItemIx) -> &'b str
     where
         'a: 'b,
     {
@@ -150,18 +151,18 @@ impl<'a> ListInfo<'a> {
     }
 
     /// The trash entry of item `i` (only while the trash is shown).
-    pub fn trash_entry(&self, core: &ListCore, i: usize) -> Option<&'a TrashEntry> {
-        if self.trash.is_empty() || !core.in_trash() { None } else { self.trash.get(i) }
+    pub fn trash_entry(&self, core: &ListCore, i: ItemIx) -> Option<&'a TrashEntry> {
+        if self.trash.is_empty() || !core.in_trash() { None } else { self.trash.get(i.as_usize()) }
     }
 
     /// The real path of item `i` of a tag view or a compare view.
-    pub fn tagged_path(&self, core: &ListCore, i: usize) -> Option<&'a Path> {
+    pub fn tagged_path(&self, core: &ListCore, i: ItemIx) -> Option<&'a Path> {
         let many_folders = core.in_tag_view() || core.in_compare_view();
-        if self.tagged.is_empty() || !many_folders { None } else { self.tagged.get(i).map(PathBuf::as_path) }
+        if self.tagged.is_empty() || !many_folders { None } else { self.tagged.get(i.as_usize()).map(PathBuf::as_path) }
     }
 
     /// Full path of item `i`: search hits lie in subfolders.
-    pub fn item_path(&self, core: &ListCore, i: usize) -> PathBuf {
+    pub fn item_path(&self, core: &ListCore, i: ItemIx) -> PathBuf {
         if let Some(entry) = self.trash_entry(core, i) {
             return entry.real.clone();
         }
@@ -171,7 +172,7 @@ impl<'a> ListInfo<'a> {
         match self.search {
             Some(r) => {
                 // One allocation: folder, relative folder and name pushed into a path of the right size.
-                let dir = &r.dirs[r.item_dir[i] as usize];
+                let dir = &r.dirs[r.item_dir[i.as_usize()] as usize];
                 let name = core.listing.os_name(i);
                 let size = r.root.as_os_str().len() + dir.len() + name.len() + 2;
                 let mut path = PathBuf::with_capacity(size);
@@ -187,7 +188,7 @@ impl<'a> ListInfo<'a> {
     }
 
     /// Folder of item `i`.
-    pub fn item_folder(&self, core: &ListCore, i: usize) -> PathBuf {
+    pub fn item_folder(&self, core: &ListCore, i: ItemIx) -> PathBuf {
         if let Some(parent) = self.trash_entry(core, i).and_then(|e| e.real.parent()) {
             return parent.to_path_buf();
         }
@@ -195,18 +196,18 @@ impl<'a> ListInfo<'a> {
             return parent.to_path_buf();
         }
         match self.search {
-            Some(r) => r.root.join(&r.dirs[r.item_dir[i] as usize]),
+            Some(r) => r.root.join(&r.dirs[r.item_dir[i.as_usize()] as usize]),
             None => core.folder.clone(),
         }
     }
 
     /// The place an item is (drive in This PC, Documents in the home folder), which picks its icon.
-    pub fn place(&self, item: u32) -> Option<filemar_platform::PlaceIcon> {
+    pub fn place(&self, item: ItemIx) -> Option<filemar_platform::PlaceIcon> {
         self.colors.place_of(item)
     }
 
     /// A network drive of This PC that does not answer.
-    pub fn is_unreachable(&self, item: u32) -> bool {
+    pub fn is_unreachable(&self, item: ItemIx) -> bool {
         self.unreachable.contains(item)
     }
 
@@ -216,14 +217,14 @@ impl<'a> ListInfo<'a> {
         self.compare.valid(core.listing_stamp())
     }
 
-    pub fn is_cut(&self, item: u32) -> bool {
+    pub fn is_cut(&self, item: ItemIx) -> bool {
         !self.cut.items.is_empty() && self.cut.items.contains(&item)
     }
 
     /// Opacity of an item: hidden, cut, unreachable (network drives in This PC) and (while comparing) unchanged
     /// items are faded.
-    pub fn fade(&self, core: &ListCore, item: u32, it: &FileItem) -> f32 {
-        let mark = self.compare_marks(core).and_then(|marks| marks.get(item as usize).copied());
+    pub fn fade(&self, core: &ListCore, item: ItemIx, it: &FileItem) -> f32 {
+        let mark = self.compare_marks(core).and_then(|marks| marks.get(item.as_usize()).copied());
         let same = mark == Some(CompareMark::Same);
         if same || it.is_hidden() || self.is_cut(item) || self.unreachable.contains(item) {
             m::HIDDEN_OPACITY
@@ -232,12 +233,12 @@ impl<'a> ListInfo<'a> {
         }
     }
 
-    pub fn folder_color(&self, item: u32) -> Option<Rgb> {
+    pub fn folder_color(&self, item: ItemIx) -> Option<Rgb> {
         self.colors.color_of(item)
     }
 
     /// The tags of `item` as bits by tag list position (0: none or not read yet).
-    pub fn tag_mask(&self, item: u32) -> TagMask {
+    pub fn tag_mask(&self, item: ItemIx) -> TagMask {
         self.tags.mask_of(item, self.index)
     }
 
@@ -267,7 +268,7 @@ impl<'a> ListInfo<'a> {
     }
 
     /// Whether the size of folder `item` was calculated (its size is then the total of its contents).
-    pub fn folder_size_known(&self, core: &ListCore, item: u32) -> bool {
+    pub fn folder_size_known(&self, core: &ListCore, item: ItemIx) -> bool {
         self.sized.known(core.load_generation, item)
     }
 

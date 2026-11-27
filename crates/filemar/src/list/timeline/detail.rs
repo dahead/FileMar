@@ -9,6 +9,7 @@ use super::super::text::{Painter, Size};
 use super::Timeline;
 use crate::list::view_cx::ViewRead;
 use crate::theme::timeline::{self as tm, SkyColors};
+use filemar_core::listing::ItemIx;
 use filemar_core::scape::class::FileClass;
 use gpui::Rgba;
 
@@ -26,7 +27,7 @@ pub(super) fn paint_segment_detail(
     ic: &mut IconCtx,
     c: &SkyColors,
     r: Rect,
-    (item, class): (u32, u8),
+    (item, class): (ItemIx, u8),
     under: Rgba,
 ) {
     let inner = r.shrink2(v2(tm::DETAIL_PAD, tm::DETAIL_PAD));
@@ -47,7 +48,7 @@ pub(super) fn paint_segment_detail(
     let (icon, gap) = (tm::DETAIL_ICON, tm::DETAIL_GAP);
     let line_h = pt.line_height(Size::Body);
     let ink = c.on_segment(under);
-    let name = vcx.display_name(item as usize);
+    let name = vcx.display_name(item);
     if w >= icon + gap + tm::DETAIL_NAME_MIN && h >= line_h.min(icon) {
         // Icon at the start, the name beside it.
         let y = inner.center().y;

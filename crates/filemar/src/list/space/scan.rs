@@ -13,6 +13,7 @@ use super::Space;
 use crate::list::view_cx::ViewMut;
 use filemar_core::disk_usage::{self, ScanProgress, UsageTree};
 use filemar_core::listing::ATTR_REPARSE;
+use filemar_core::listing::ItemIx;
 use std::sync::Arc;
 
 /// What a scan sends back.
@@ -38,10 +39,10 @@ impl Space {
             }
             sc.set_source(Some(Source::List { generation: stamp }));
             let mut order = vcx.core.view().to_vec();
-            order.sort_by_key(|&i| std::cmp::Reverse(vcx.core.listing.item(i as usize).size));
+            order.sort_by_key(|&i| std::cmp::Reverse(vcx.core.listing.item(i).size));
             let items = order.iter().map(|&i| {
-                let it = vcx.core.listing.item(i as usize);
-                (vcx.core.listing.os_name(i as usize).to_owned(), it.size, it.is_dir())
+                let it = vcx.core.listing.item(i);
+                (vcx.core.listing.os_name(i).to_owned(), it.size, it.is_dir())
             });
             let tree = filemar_core::space::flat(root, items);
             return self.swap_tree(vcx, Arc::new(tree), Some((stamp.index, order)));
@@ -71,7 +72,7 @@ impl Space {
         let _ = std::thread::Builder::new().name("space-patch".into()).spawn(move || {
             let mut tree = UsageTree::clone(&tree);
             let (dir, volumes) = (tree.path(folder), reader.volumes(&tree.root));
-            let items = (0..listing.len()).filter(|&i| !listing.item(i).is_removed()).map(|i| {
+            let items = listing.ixs().filter(|&i| !listing[i].is_removed()).map(|i| {
                 let it = listing.item(i);
                 (listing.os_name(i), it.size, it.attrs)
             });
@@ -127,7 +128,7 @@ impl Space {
     /// from, `None` for a scanned one): the picked
     /// nodes, the keyboard focus and the folder of the sunburst's side list are found again in it by their paths (a
     /// new scan of the same root), the focus is the tab's folder, shown whole.
-    fn swap_tree(&mut self, vcx: &mut ViewMut<'_>, tree: Arc<UsageTree>, flat: Option<(IndexStamp, Vec<u32>)>) {
+    fn swap_tree(&mut self, vcx: &mut ViewMut<'_>, tree: Arc<UsageTree>, flat: Option<(IndexStamp, Vec<ItemIx>)>) {
         let old = self.tree.take();
         let path =
             |n: u32| old.as_deref().filter(|t| n != super::NONE && (n as usize) < t.nodes.len()).map(|t| t.path(n));

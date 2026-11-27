@@ -6,6 +6,7 @@
 use super::geom::{Rect, V2};
 use super::{FileList, ListEvent};
 use crate::theme::metrics as m;
+use filemar_core::listing::ItemIx;
 use gpui::{Context, Modifiers, MouseButton, Window};
 use std::time::Instant;
 
@@ -26,13 +27,13 @@ pub(super) struct PointerState {
     press_pos: Option<V2>,
     /// Press on an already selected item without modifiers: on release without dragging, only this item stays
     /// selected (a drag moves the whole selection).
-    pending_single: Option<u32>,
+    pending_single: Option<ItemIx>,
     pub band: Option<Band>,
-    rows: Vec<u32>,
+    rows: Vec<ItemIx>,
     /// Time of the last autoscroll step of the band.
     band_tick: Option<Instant>,
     /// The hovered item's name is shortened: its rectangle (window coordinates) and the item, for the tooltip.
-    pub tip: Option<(Rect, u32)>,
+    pub tip: Option<(Rect, ItemIx)>,
     /// Ctrl+wheel movement not yet turned into a zoom step (touchpads send small deltas).
     zoom_rest: f32,
 }
@@ -40,7 +41,7 @@ pub(super) struct PointerState {
 impl PointerState {
     /// A reload replaced the items: a pending press follows its item (`find` maps an old item number to the new
     /// one), the name tooltip goes (it is found again while painting).
-    pub fn items_replaced(&mut self, find: impl Fn(u32) -> Option<u32>) {
+    pub fn items_replaced(&mut self, find: impl Fn(ItemIx) -> Option<ItemIx>) {
         self.pending_single = self.pending_single.and_then(find);
         self.tip = None;
     }
@@ -154,7 +155,7 @@ impl FileList {
             }
             MouseButton::Middle => {
                 if let Some(row) = self.row_at(p) {
-                    let item = self.core.view()[row] as usize;
+                    let item = self.core.view()[row];
                     if self.core.listing.item(item).is_dir() {
                         cx.emit(ListEvent::OpenInNewTab(self.item_path(item)));
                     }

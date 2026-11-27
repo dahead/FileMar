@@ -10,6 +10,7 @@ use super::super::format::{size_human, thousands};
 use super::super::geom::V2;
 use super::Metro;
 use crate::list::view_cx::{ViewMut, ViewRead};
+use filemar_core::listing::ItemIx;
 use filemar_core::scape::scan::{NONE, NodeKind, flags};
 use gpui::Context;
 use std::collections::HashMap;
@@ -22,7 +23,7 @@ impl Metro {
     pub(super) fn sync_items(&mut self, vcx: &mut ViewMut<'_>) {
         let Some(items) = self.items.rebuild((self.layouts, vcx.core.view_stamp())) else { return };
         items.clear();
-        items.resize(self.map.stations.len(), NONE);
+        items.resize(self.map.stations.len(), None);
         let (Some(here), Some(tree)) = (self.here, self.tree.as_deref()) else { return };
         let below = self.map.stations[here as usize].children();
         if below.is_empty() {
@@ -34,23 +35,23 @@ impl Metro {
             .map(|c| (tree.os_name(self.map.stations[c as usize].node), c))
             .collect();
         for &i in vcx.core.view() {
-            if vcx.core.listing.item(i as usize).is_dir()
-                && let Some(&c) = names.get(vcx.core.listing.os_name(i as usize))
+            if vcx.core.listing.item(i).is_dir()
+                && let Some(&c) = names.get(vcx.core.listing.os_name(i))
             {
-                items[c as usize] = i;
+                items[c as usize] = Some(i);
             }
         }
     }
 
-    /// The list item of every station (`NONE`: none), while they were found for the layout and the list as they are
+    /// The list item of every station (`None`: none), while they were found for the layout and the list as they are
     /// now; `None` between a change and the next paint.
-    fn items_now(&self, vcx: &ViewRead<'_>) -> Option<&[u32]> {
+    fn items_now(&self, vcx: &ViewRead<'_>) -> Option<&[Option<ItemIx>]> {
         self.items.get((self.layouts, vcx.core.view_stamp())).map(Vec::as_slice)
     }
 
     /// The list item station `s` stands for.
-    fn item(&self, vcx: &ViewRead<'_>, s: u32) -> Option<u32> {
-        self.items_now(vcx)?.get(s as usize).copied().filter(|&i| i != NONE)
+    fn item(&self, vcx: &ViewRead<'_>, s: u32) -> Option<ItemIx> {
+        self.items_now(vcx)?.get(s as usize).copied().flatten()
     }
 
     /// Whether station `s` is selected (its list item, or picked).
@@ -65,7 +66,7 @@ impl Metro {
     /// added.
     pub(super) fn select(&mut self, vcx: &mut ViewMut<'_>, s: u32, toggle: bool, add: bool) {
         let Some(items) = self.items_now(&vcx.read()) else { return };
-        let item = items.get(s as usize).copied().filter(|&i| i != NONE);
+        let item = items.get(s as usize).copied().flatten();
         let node = self.map.stations[s as usize].node;
         self.cursor = Some(node);
         if let Some(item) = item {

@@ -19,6 +19,7 @@ use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::shared::Shared;
 use crate::theme::mix;
 use crate::theme::timeline::{self as tm, SkyColors};
+use filemar_core::listing::ItemIx;
 use gpui::{BorrowAppContext, Bounds, Context, Hitbox, Pixels, Rgba, Window};
 
 impl Timeline {
@@ -263,7 +264,7 @@ impl Timeline {
     }
 
     /// A folder's tint: the color the user gave it, else the folder yellow.
-    pub(super) fn folder_color(&self, vcx: &ViewRead<'_>, item: u32, c: &SkyColors) -> Rgba {
+    pub(super) fn folder_color(&self, vcx: &ViewRead<'_>, item: ItemIx, c: &SkyColors) -> Rgba {
         match vcx.folder_color(item) {
             Some(rgb) => mix(
                 Rgba { r: rgb.0 as f32 / 255.0, g: rgb.1 as f32 / 255.0, b: rgb.2 as f32 / 255.0, a: 1.0 },

@@ -8,6 +8,7 @@ use super::content::ListingStamp;
 use super::receive::Async;
 use filemar_core::control::Control;
 use filemar_core::folder_sizes;
+use filemar_core::listing::ItemIx;
 use filemar_core::listing::{ItemMeta, Listing};
 use std::collections::{HashMap, HashSet};
 use std::ffi::OsString;
@@ -17,13 +18,13 @@ use std::path::PathBuf;
 #[derive(Default)]
 pub(super) struct SizedDirs {
     generation: u64,
-    items: HashSet<u32>,
+    items: HashSet<ItemIx>,
     job: Option<Control>,
 }
 
 impl SizedDirs {
     /// Whether the size of folder `item` of load `load` is known.
-    pub(super) fn known(&self, load: u64, item: u32) -> bool {
+    pub(super) fn known(&self, load: u64, item: ItemIx) -> bool {
         self.generation == load && self.items.contains(&item)
     }
 
@@ -36,17 +37,17 @@ impl SizedDirs {
 impl FileList {
     /// Whether the view shows a folder (Calculate folder sizes has something to do).
     pub fn shows_folders(&self) -> bool {
-        self.core.view().iter().any(|&i| self.core.listing.item(i as usize).is_dir())
+        self.core.view().iter().any(|&i| self.core.listing.item(i).is_dir())
     }
 
     /// Starts computing the sizes of the shown folders.
     pub fn calculate_folder_sizes(&mut self) {
-        let dirs: Vec<(u32, OsString, PathBuf)> = self
+        let dirs: Vec<(ItemIx, OsString, PathBuf)> = self
             .core
             .view()
             .iter()
-            .filter(|&&i| self.core.listing.item(i as usize).is_dir())
-            .map(|&i| (i, self.core.listing.os_name(i as usize).to_owned(), self.item_path(i as usize)))
+            .filter(|&&i| self.core.listing.item(i).is_dir())
+            .map(|&i| (i, self.core.listing.os_name(i).to_owned(), self.item_path(i)))
             .collect();
         if dirs.is_empty() || !self.has_local_items() {
             return;
@@ -78,17 +79,16 @@ impl FileList {
             return;
         }
         let item = if size.stamp.same_indices(self.listing_stamp()) {
-            Some(size.item as usize).filter(|&i| i < self.core.listing.len())
+            Some(size.item).filter(|&i| i.as_usize() < self.core.listing.len())
         } else {
             self.core.names.lookup(&self.core.listing, &size.name)
         };
-        let Some(item) = item.filter(|&i| self.core.listing.item(i).is_dir()) else { return };
-        let item = item as u32;
+        let Some(item) = item.filter(|&i| self.core.listing[i].is_dir()) else { return };
         if self.sized.generation != generation {
             self.sized = SizedDirs { generation, items: HashSet::new(), job: self.sized.job.take() };
         }
-        let meta = ItemMeta { size: size.bytes, ..self.core.listing.meta(item as usize) };
-        self.listing_mut().set_meta(item as usize, meta);
+        let meta = ItemMeta { size: size.bytes, ..self.core.listing.meta(item) };
+        self.listing_mut().set_meta(item, meta);
         self.sized.items.insert(item);
         if self.core.sort.key == filemar_core::listing::sort::SortKey::Size {
             self.resort();
@@ -108,7 +108,7 @@ impl FileList {
     }
 
     /// The size of folder `item` is known (shown in the Size column).
-    pub(super) fn folder_size_known(&self, item: u32) -> bool {
+    pub(super) fn folder_size_known(&self, item: ItemIx) -> bool {
         self.info().folder_size_known(&self.core, item)
     }
 
@@ -127,22 +127,22 @@ impl FileList {
 /// One folder's total size from the worker, with what the listing was when the calculation started.
 pub(super) struct FolderSize {
     stamp: ListingStamp,
-    item: u32,
+    item: ItemIx,
     name: OsString,
     bytes: u64,
 }
 
 /// Sets the sizes of the folders `sized` of `old` on the folders of the same name in `new`; returns their items there.
-fn carry_sizes(old: &Listing, sized: &HashSet<u32>, new: &mut Listing) -> HashSet<u32> {
-    let sizes: HashMap<&str, u64> = sized.iter().map(|&i| (old.name(i as usize), old.meta(i as usize).size)).collect();
+fn carry_sizes(old: &Listing, sized: &HashSet<ItemIx>, new: &mut Listing) -> HashSet<ItemIx> {
+    let sizes: HashMap<&str, u64> = sized.iter().map(|&i| (old.name(i), old.meta(i).size)).collect();
     let mut items = HashSet::with_capacity(sizes.len());
-    for i in 0..new.len() {
-        if !new.item(i).is_dir() {
+    for i in new.ixs() {
+        if !new[i].is_dir() {
             continue;
         }
         if let Some(&size) = sizes.get(new.name(i)) {
             new.set_meta(i, ItemMeta { size, ..new.meta(i) });
-            items.insert(i as u32);
+            items.insert(i);
         }
     }
     items

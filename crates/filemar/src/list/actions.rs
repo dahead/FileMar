@@ -2,6 +2,7 @@
 
 use super::receive::Async;
 use super::{FileList, ListEvent};
+use filemar_core::listing::ItemIx;
 use filemar_core::naming::unique_name;
 use filemar_core::rename::RenameSource;
 use filemar_core::tr_mark;
@@ -72,20 +73,17 @@ impl FileList {
         if !self.core.deep.is_empty() {
             return self.open_with_deep(confirmed, cx);
         }
-        let items: Vec<u32> = self.core.sel.in_order(self.core.view()).collect();
+        let items: Vec<ItemIx> = self.core.sel.in_order(self.core.view()).collect();
         if let [item] = items[..]
-            && (self.core.listing.item(item as usize).is_dir()
-                || (crate::archive::is_archive_name(self.core.listing.name(item as usize)) && !self.is_remote()))
+            && (self.core.listing.item(item).is_dir()
+                || (crate::archive::is_archive_name(self.core.listing.name(item)) && !self.is_remote()))
         {
-            let path = self.item_path(item as usize);
+            let path = self.item_path(item);
             self.navigate(path, cx);
             return;
         }
-        let files: Vec<_> = items
-            .iter()
-            .filter(|&&i| !self.core.listing.item(i as usize).is_dir())
-            .map(|&i| self.item_path(i as usize))
-            .collect();
+        let files: Vec<_> =
+            items.iter().filter(|&&i| !self.core.listing.item(i).is_dir()).map(|&i| self.item_path(i)).collect();
         if files.is_empty() {
             return;
         }
@@ -138,30 +136,29 @@ impl FileList {
             .cursor
             .filter(|&c| self.core.sel.is_selected(c))
             .or_else(|| self.core.sel.in_order(self.core.view()).next())?;
-        Some((self.item_path(item as usize), self.core.listing.item(item as usize).is_dir()))
+        Some((self.item_path(item), self.core.listing.item(item).is_dir()))
     }
 
     /// What batch rename needs: the folder, the selected items in view order and the name keys of the folder's
     /// items. `None` when the selection spans several folders (search results).
     pub fn rename_sources(&self) -> Option<(PathBuf, Vec<RenameSource>, HashSet<String>)> {
-        let items: Vec<u32> = self.core.sel.in_order(self.core.view()).collect();
-        let folder = self.item_folder(*items.first()? as usize);
-        if self.search.is_some() && items.iter().any(|&i| self.item_folder(i as usize) != folder) {
+        let items: Vec<ItemIx> = self.core.sel.in_order(self.core.view()).collect();
+        let folder = self.item_folder(*items.first()?);
+        if self.search.is_some() && items.iter().any(|&i| self.item_folder(i) != folder) {
             return None;
         }
         let sources = items
             .iter()
             .map(|&i| {
-                let it = self.core.listing.item(i as usize);
-                RenameSource {
-                    name: self.core.listing.name(i as usize).to_owned(),
-                    is_dir: it.is_dir(),
-                    modified: it.modified,
-                }
+                let it = self.core.listing.item(i);
+                RenameSource { name: self.core.listing.name(i).to_owned(), is_dir: it.is_dir(), modified: it.modified }
             })
             .collect();
         let case = self.core.platform.path_case();
-        let existing = (0..self.core.listing.len())
+        let existing = self
+            .core
+            .listing
+            .ixs()
             .filter(|&i| {
                 !self.core.listing.item(i).is_removed() && (self.search.is_none() || self.item_folder(i) == folder)
             })
@@ -172,8 +169,7 @@ impl FileList {
 
     /// Full paths of the selected items, in view order.
     pub fn selected_paths(&self) -> Vec<PathBuf> {
-        let mut paths: Vec<PathBuf> =
-            self.core.sel.in_order(self.core.view()).map(|i| self.item_path(i as usize)).collect();
+        let mut paths: Vec<PathBuf> = self.core.sel.in_order(self.core.view()).map(|i| self.item_path(i)).collect();
         paths.extend(self.core.deep.items().into_iter().map(|(p, _)| p));
         paths
     }
@@ -262,7 +258,7 @@ impl FileList {
 
     /// How many shown items match `patterns`.
     pub fn count_pattern(&self, patterns: &filemar_core::listing::filter::NamePatterns) -> usize {
-        self.core.view().iter().filter(|&&i| patterns.matches(self.core.listing.lower(i as usize))).count()
+        self.core.view().iter().filter(|&&i| patterns.matches(self.core.listing.lower(i))).count()
     }
 
     /// Selects (or with `select = false` deselects) the shown items whose names match `patterns`. The cursor moves to the first match, so it is in view.
@@ -276,7 +272,7 @@ impl FileList {
         let listing = self.core.listing.clone();
         let (view, sel) = self.core.view_and_sel();
         for &item in view {
-            if patterns.matches(listing.lower(item as usize)) {
+            if patterns.matches(listing.lower(item)) {
                 sel.set(item, select);
                 first.get_or_insert(item);
             }
@@ -295,7 +291,7 @@ impl FileList {
             .core
             .sel
             .in_order(self.core.view())
-            .map(|i| self.item_path(i as usize).to_string_lossy().into_owned())
+            .map(|i| self.item_path(i).to_string_lossy().into_owned())
             .collect();
         paths.extend(self.core.deep.items().into_iter().map(|(p, _)| p.to_string_lossy().into_owned()));
         if paths.is_empty() {

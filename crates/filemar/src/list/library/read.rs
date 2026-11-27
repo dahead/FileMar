@@ -40,7 +40,7 @@ impl Library {
         let in_view: Vec<OsString> = wanted
             .iter()
             .filter_map(|&s| self.shelved(&vcx.read())?.dirs.get(s as usize - 1))
-            .map(|&i| vcx.core.listing.os_name(i as usize).to_owned())
+            .map(|&i| vcx.core.listing.os_name(i).to_owned())
             .collect();
         for name in &in_view {
             match self.shelves.get_mut(name) {
@@ -119,8 +119,7 @@ impl Library {
                 self.drop_gone(vcx, &name, &shelf);
                 let hidden = vcx.core.show_hidden;
                 let listing = &shelf.listing;
-                let shown =
-                    shelf.order.iter().copied().filter(|&i| hidden || !listing.item(i as usize).is_hidden()).collect();
+                let shown = shelf.order.iter().copied().filter(|&i| hidden || !listing.item(i).is_hidden()).collect();
                 let colors = Vec::new();
                 ShelfState::Read(ReadShelf {
                     shelf,

@@ -72,7 +72,7 @@ impl Timeline {
         r.by_pos.clear();
         let by_pos = self.order(&vcx.read()).map_or(&[][..], |o| &o.by_pos[..]);
         r.by_pos.extend(by_pos.iter().map(|&i| {
-            let it = vcx.core.listing.item(i as usize);
+            let it = vcx.core.listing.item(i);
             !it.is_dir() && it.modified >= since
         }));
         r.towers.clear();

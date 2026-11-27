@@ -80,9 +80,9 @@ impl Fps {
             accent,
         };
         let aim = render::render(&mut self.canvas, &scene, &mut sprites);
-        self.aim = aim.map(|a| match a {
-            render::Aim::Sprite(i) => Target::File(sprites[i].item),
-            render::Aim::Door(d) => Target::Door(d),
+        self.aim = aim.and_then(|a| match a {
+            render::Aim::Sprite(i) => sprites[i].item.map(Target::File),
+            render::Aim::Door(d) => Some(Target::Door(d)),
         });
         self.sprites = sprites;
         let image = self.upload();
@@ -217,7 +217,7 @@ impl Fps {
             std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
         let mut animating = false;
         for s in &self.room.spots {
-            let it = vcx.core.listing.item(s.item as usize);
+            let it = vcx.core.listing.item(s.item);
             let mut look = 0;
             if vcx.core.sel.is_selected(s.item) {
                 look |= render::TAGGED;
@@ -244,7 +244,7 @@ impl Fps {
                 scale: sprite_scale(it.size) * grow,
                 look,
                 alpha: 1.0,
-                item: s.item,
+                item: Some(s.item),
                 depth: 0.0,
             });
         }

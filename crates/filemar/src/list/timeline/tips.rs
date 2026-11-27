@@ -8,6 +8,7 @@ use super::super::geom::{Rect, v2};
 use super::{Hit, Timeline};
 use crate::list::view_cx::ViewRead;
 use crate::theme::timeline as tm;
+use filemar_core::listing::ItemIx;
 use filemar_core::settings::ViewMode;
 use filemar_core::timeline::{TimeUnit, calendar};
 use filemar_core::{tf, tn};
@@ -30,7 +31,7 @@ impl Timeline {
 
 impl Timeline {
     /// The hovered segment for its tooltip (a thin one gets a slightly larger target).
-    pub(super) fn tip(&self, vcx: &ViewRead<'_>) -> Option<(Rect, u32)> {
+    pub(super) fn tip(&self, vcx: &ViewRead<'_>) -> Option<(Rect, ItemIx)> {
         let Some(Hit::Segment(pos)) = self.hovered else { return None };
         let &item = self.order(vcx)?.by_pos.get(pos)?;
         if self.input.range.is_some() {
@@ -42,8 +43,8 @@ impl Timeline {
     }
 
     /// The tooltip of a segment: name, date and size (a folder: its count of entries, once counted).
-    pub(in crate::list) fn tip_text(&self, vcx: &ViewRead<'_>, item: u32) -> String {
-        let i = item as usize;
+    pub(in crate::list) fn tip_text(&self, vcx: &ViewRead<'_>, item: ItemIx) -> String {
+        let i = item;
         let mut text = vcx.display_name(i).to_owned();
         let mut buf = String::new();
         filemar_core::datetime::current().write(self.time(vcx, i), filemar_core::datetime::now(), &mut buf);

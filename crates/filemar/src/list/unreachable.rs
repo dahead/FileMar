@@ -5,6 +5,7 @@ use super::FileList;
 use super::geom::{Rect, V2, v2};
 use super::text::Painter;
 use crate::shared::Shared;
+use filemar_core::listing::ItemIx;
 use gpui::Context;
 
 /// The unreachable items of This PC, by item index.
@@ -12,11 +13,11 @@ use gpui::Context;
 pub(super) struct Unreachable {
     /// (network snapshot version, load generation, index epoch, item count) the list was built for.
     key: (u64, u64, u64, usize),
-    items: Vec<u32>,
+    items: Vec<ItemIx>,
 }
 
 impl Unreachable {
-    pub(super) fn contains(&self, item: u32) -> bool {
+    pub(super) fn contains(&self, item: ItemIx) -> bool {
         !self.items.is_empty() && self.items.contains(&item)
     }
 }
@@ -38,11 +39,11 @@ impl FileList {
         if snapshot.states.values().all(|s| s.reachable) {
             return;
         }
-        for i in 0..self.core.listing.len() {
+        for i in self.core.listing.ixs() {
             // A drive's item is named by its whole root path, so the join is that path.
             let path = self.core.folder.join(self.core.listing.os_name(i));
             if snapshot.states.get(&path).is_some_and(|s| !s.reachable) {
-                self.unreachable.items.push(i as u32);
+                self.unreachable.items.push(i);
             }
         }
     }

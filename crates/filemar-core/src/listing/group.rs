@@ -3,8 +3,8 @@
 //! headers. Date groups follow Explorer's wording (Today, Yesterday, Earlier this week, …), size groups its
 //! thresholds (Tiny up to 16 KB, Small up to 1 MB, …).
 
-use super::Listing;
 use super::sort::FolderPlacement;
+use super::{ItemIx, Listing};
 use crate::tr_mark;
 use chrono::{Datelike, NaiveDate};
 use serde::{Deserialize, Serialize};
@@ -93,7 +93,7 @@ fn date_starts(today: NaiveDate) -> [i64; 7] {
 
 /// Reorders `view` into groups (stable) and returns the groups in display order. `view` holds item indices of
 /// `l`; nothing happens for [`GroupBy::None`].
-pub fn group(l: &Listing, view: &mut [u32], by: GroupBy, today: NaiveDate) -> Vec<GroupHead> {
+pub fn group(l: &Listing, view: &mut [ItemIx], by: GroupBy, today: NaiveDate) -> Vec<GroupHead> {
     group_tagged(l, view, by, FolderPlacement::First, today, &[], &[])
 }
 
@@ -104,7 +104,7 @@ pub fn group(l: &Listing, view: &mut [u32], by: GroupBy, today: NaiveDate) -> Ve
 /// each extension is a group of its own, in alphabetical order.
 pub fn group_tagged(
     l: &Listing,
-    view: &mut [u32],
+    view: &mut [ItemIx],
     by: GroupBy,
     folders: FolderPlacement,
     today: NaiveDate,
@@ -118,8 +118,8 @@ pub fn group_tagged(
         _ => (&[][..]).into(),
     };
     // The rank of the group of item `i` (smaller first) and its label.
-    let key = |i: u32| -> (u32, GroupLabel) {
-        let it = l.item(i as usize);
+    let key = |i: ItemIx| -> (u32, GroupLabel) {
+        let it = &l[i];
         match by {
             GroupBy::None => (0, GroupLabel::Text("")),
             GroupBy::Type if it.is_dir() => {
@@ -130,19 +130,19 @@ pub fn group_tagged(
             GroupBy::Modified | GroupBy::Created | GroupBy::Accessed | GroupBy::Changed => {
                 let time = match by {
                     GroupBy::Created => it.created,
-                    GroupBy::Accessed => l.accessed(i as usize),
-                    GroupBy::Changed => l.changed(i as usize),
+                    GroupBy::Accessed => l.accessed(i),
+                    GroupBy::Changed => l.changed(i),
                     _ => it.modified,
                 };
                 let g = starts.iter().position(|&s| time >= s).unwrap_or(7);
                 (g as u32, GroupLabel::Text(DATE_GROUPS[g]))
             }
             GroupBy::Size if it.is_dir() => (SIZE_GROUPS.len() as u32, GroupLabel::Text(tr_mark!("common.folders"))),
-            GroupBy::Tags => match tags.get(i as usize).copied().unwrap_or(0) {
+            GroupBy::Tags => match tags.get(i.as_usize()).copied().unwrap_or(0) {
                 0 => (u64::BITS, GroupLabel::Text(tr_mark!("list.no_tags"))),
                 mask => (mask.trailing_zeros(), GroupLabel::Tag(mask.trailing_zeros() as u8)),
             },
-            GroupBy::Duplicates => match tags.get(i as usize).copied().unwrap_or(0) {
+            GroupBy::Duplicates => match tags.get(i.as_usize()).copied().unwrap_or(0) {
                 0 => (u32::MAX - 1, GroupLabel::Text(tr_mark!("compare.unique_files"))),
                 g => (g as u32 - 1, GroupLabel::Duplicate(g as u32 - 1)),
             },

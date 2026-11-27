@@ -44,8 +44,8 @@ impl Plat {
                     more = true;
                     break;
                 }
-                let i = d.item as usize;
-                let it = vcx.core.listing.item(i);
+                let i = d.item;
+                let it = &vcx.core.listing[i];
                 let name = vcx.core.listing.os_name(i);
                 let stamp = (it.modified, it.size);
                 if let Some(icon) =

@@ -8,12 +8,13 @@ use super::receive::Async;
 use super::selection::row_of;
 use crate::theme::metrics as m;
 use crate::widgets::{InputEvent, TextInput};
+use filemar_core::listing::ItemIx;
 use filemar_core::listing::Listing;
 use filemar_core::settings::{Column, ViewMode};
 use gpui::{AppContext as _, Context, Entity, Focusable as _, Subscription, Window};
 
 pub(super) struct Rename {
-    item: u32,
+    item: ItemIx,
     original: String,
     /// Created on the next render (it needs the window); until then only the request exists.
     pub input: Option<(Entity<TextInput>, Subscription)>,
@@ -41,7 +42,7 @@ impl FileList {
             .filter(|&c| self.core.sel.is_selected(c))
             .or_else(|| self.core.sel.in_order(self.core.view()).next());
         let Some(item) = item else { return };
-        let name = self.core.listing.name(item as usize).to_owned();
+        let name = self.core.listing.name(item).to_owned();
         self.rename = Some(Rename { item, original: name, input: None, problem: None, focused: false });
         self.core.scroll.to_item = Some(item);
         cx.notify();
@@ -59,16 +60,14 @@ impl FileList {
     /// follow their items by name; a renamed item that is gone ends the rename.
     pub(super) fn follow_items(&mut self, old: &Listing) {
         let listing = &self.core.listing;
-        let find = |name: &str| {
-            (0..listing.len()).find(|&i| listing.name(i) == name && !listing.item(i).is_removed()).map(|i| i as u32)
-        };
+        let find = |name: &str| listing.ixs().find(|&i| listing.name(i) == name && !listing[i].is_removed());
         if let Some(r) = &mut self.rename {
             match find(&r.original) {
                 Some(item) => r.item = item,
                 None => self.rename = None,
             }
         }
-        self.core.pointer.items_replaced(|item| find(old.name(item as usize)));
+        self.core.pointer.items_replaced(|item| find(old.name(item)));
     }
 
     /// Ends a rename whose item is no longer shown (filtered out, deleted).
@@ -84,7 +83,7 @@ impl FileList {
         if r.input.is_some() {
             return;
         }
-        let (name, is_dir) = (r.original.clone(), self.core.listing.item(r.item as usize).is_dir());
+        let (name, is_dir) = (r.original.clone(), self.core.listing.item(r.item).is_dir());
         let input = cx.new(|cx| {
             let mut input = TextInput::new(window, cx);
             input.set_name(name, is_dir, cx);
@@ -156,14 +155,14 @@ impl FileList {
         cx.notify();
     }
 
-    fn commit_rename(&mut self, item: u32, original: String, text: &str) {
+    fn commit_rename(&mut self, item: ItemIx, original: String, text: &str) {
         let rules = self.core.platform.name_rules();
         let new = rules.clean(text).to_owned();
         if new == original || rules.problem(&new).is_some() {
             return;
         }
-        let folder = self.item_folder(item as usize);
-        let from = self.item_path(item as usize);
+        let folder = self.item_folder(item);
+        let from = self.item_path(item);
         let case_only = self.core.platform.path_case().eq(&new, &original);
         let send = self.sender();
         let _ = std::thread::Builder::new().name("rename".into()).spawn(move || {

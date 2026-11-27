@@ -10,6 +10,7 @@ use super::{Hit, Spot};
 use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::theme::library as ts;
 use filemar_core::library::{Volume, fill, rows};
+use filemar_core::listing::ItemIx;
 
 /// A board's place: its shelf and (the first shelf) its row.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -32,7 +33,7 @@ impl Library {
         let shelved = self.shelved.get((vcx.core.view_stamp(), self.local(&vcx)));
         let (files, volumes) = shelved.map_or((&[][..], &[][..]), |sh| (&sh.files[..], &sh.volumes[..]));
         let listing = &vcx.core.listing;
-        let widths = files.iter().zip(volumes).map(|(&i, &v)| ts::width(v, listing.item(i as usize).size));
+        let widths = files.iter().zip(volumes).map(|(&i, &v)| ts::width(v, listing.item(i).size));
         rows(widths, room, ts::GAP, &mut self.rows);
     }
 
@@ -127,7 +128,7 @@ impl Library {
             let from = self.rows[board.row as usize] as usize;
             let to = self.rows.get(board.row as usize + 1).map_or(sh.files.len(), |&t| t as usize);
             for k in from..to.min(sh.files.len()) {
-                let item = sh.files[k] as usize;
+                let item = sh.files[k];
                 let v = sh.volumes[k];
                 place(
                     out,
@@ -141,11 +142,11 @@ impl Library {
         }
         let Some(read) = self.shelf(vcx, board.shelf) else { return };
         let listing = &read.shelf.listing;
-        let width = |i: u32| ts::width(read.shelf.volumes[i as usize], listing.item(i as usize).size);
+        let width = |i: ItemIx| ts::width(read.shelf.volumes[i.as_usize()], listing.item(i).size);
         let n = self.placed(vcx, board.shelf);
         for (k, &i) in read.shown[..n].iter().enumerate() {
-            let shade = shade_of(listing.name(i as usize));
-            place(out, k as u32, read.shelf.volumes[i as usize], width(i), shade);
+            let shade = shade_of(listing.name(i));
+            place(out, k as u32, read.shelf.volumes[i.as_usize()], width(i), shade);
         }
         if n < read.shown.len() {
             let h = tallest * ts::height(Volume::Paperback, 1.0);
@@ -163,7 +164,7 @@ impl Library {
         let Some(read) = self.shelf(vcx, s) else { return 0 };
         let room = self.area.right() - ts::MARGIN - (self.area.left() + ts::MARGIN + ts::PLATE_W);
         let listing = &read.shelf.listing;
-        let width = |i: u32| ts::width(read.shelf.volumes[i as usize], listing.item(i as usize).size);
+        let width = |i: ItemIx| ts::width(read.shelf.volumes[i.as_usize()], listing.item(i).size);
         fill(read.shown.iter().map(|&i| width(i)), room, ts::GAP, ts::MORE_W)
     }
 

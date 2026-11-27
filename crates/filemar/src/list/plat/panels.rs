@@ -16,6 +16,7 @@ use crate::shared::Shared;
 use crate::theme::mix;
 use crate::theme::plat as tp;
 use filemar_core::i18n::t;
+use filemar_core::listing::ItemIx;
 use filemar_core::plat::settings::Action;
 use filemar_core::tn;
 use gpui::{Context, Keystroke, MouseButton};
@@ -28,7 +29,7 @@ pub(super) enum Kind {
 }
 
 enum Hit {
-    Item(u32),
+    Item(ItemIx),
     Place(PathBuf),
 }
 
@@ -76,7 +77,7 @@ impl Plat {
                     if f.hits.len() >= tp::FIND_MAX {
                         break;
                     }
-                    if q.is_empty() || vcx.core.listing.lower(i as usize).contains(&q) {
+                    if q.is_empty() || vcx.core.listing.lower(i).contains(&q) {
                         f.hits.push(Hit::Item(i));
                     }
                 }
@@ -264,7 +265,7 @@ impl Plat {
                 pt.rect(row, tp::PLATE_RADIUS, hover);
             }
             let (name, detail) = match hit {
-                Hit::Item(i) => (vcx.display_name(*i as usize).to_owned(), String::new()),
+                Hit::Item(i) => (vcx.display_name(*i).to_owned(), String::new()),
                 Hit::Place(p) => (self.folder_name(p), p.to_string_lossy().into_owned()),
             };
             let (line, _) = pt.name_line_in(&name, Size::Body, text, row.width() * 0.45);

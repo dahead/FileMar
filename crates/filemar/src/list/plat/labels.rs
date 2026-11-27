@@ -122,7 +122,7 @@ impl Plat {
             let top = super::render::pic_height(self.pic(&vcx.read(), o.item));
             let at = self.to_screen(o.x * T, o.y * T - top - 3.0);
             let color = if o.hidden { dim } else { text };
-            let r = plate(pt, at, &[(vcx.display_name(o.item as usize), Size::Small, color)], fill, true, slot);
+            let r = plate(pt, at, &[(vcx.display_name(o.item), Size::Small, color)], fill, true, slot);
             if o.count > 1 {
                 self.paint_badge(&vcx.read(), pt, r, o.count);
             }
@@ -144,7 +144,7 @@ impl Plat {
             let top = GROUND - TERRACE - filemar_core::plat::house::height(self.count(vcx, h.item));
             let at = self.to_screen(h.x * T, top * T - 2.0);
             let color = if h.hidden { dim } else { text };
-            plate(pt, at, &[(vcx.display_name(h.item as usize), Size::Small, color)], fill, true, room);
+            plate(pt, at, &[(vcx.display_name(h.item), Size::Small, color)], fill, true, room);
         }
     }
 

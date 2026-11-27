@@ -2,6 +2,8 @@
 //! one entry is a small cottage, one of a thousand the tallest house), and its windows are lit when something in
 //! it changed within the last week.
 
+use crate::listing::ItemIx;
+
 /// The width of a house's slot (tiles; the house itself is drawn a little narrower, the rest is the gap).
 pub const HOUSE_W: f32 = 2.5;
 /// The lowest house (an empty folder, or one not counted yet) and the tallest (tiles).
@@ -15,7 +17,7 @@ pub const LIT_SECS: i64 = 7 * 24 * 3600;
 /// A subfolder's house.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct House {
-    pub item: u32,
+    pub item: ItemIx,
     pub hidden: bool,
     /// Its slot and its middle.
     pub x0: f32,

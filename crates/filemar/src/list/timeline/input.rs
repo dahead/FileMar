@@ -13,6 +13,7 @@ use super::Timeline;
 use crate::list::view_cx::{ListRequest, ViewMut};
 use crate::shared::Shared;
 use crate::theme::timeline as tm;
+use filemar_core::listing::ItemIx;
 use gpui::{
     Context, DispatchPhase, Hitbox, Keystroke, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ScrollDelta,
     ScrollWheelEvent, WeakEntity, Window,
@@ -37,7 +38,7 @@ struct Press {
     /// Ctrl (or Cmd) was held.
     command: bool,
     /// Pressed on an already selected item without modifiers: on release without dragging only it stays selected.
-    pending_single: Option<u32>,
+    pending_single: Option<ItemIx>,
     /// The view and the build of the towers the press was made on.
     view: u64,
     placed: u64,
@@ -168,9 +169,9 @@ impl Timeline {
             },
             MouseButton::Middle => {
                 if let Some((_, item)) = segment
-                    && vcx.core.listing.item(item as usize).is_dir()
+                    && vcx.core.listing.item(item).is_dir()
                 {
-                    cx.emit(ListEvent::OpenInNewTab(vcx.item_path(item as usize)));
+                    cx.emit(ListEvent::OpenInNewTab(vcx.item_path(item)));
                 }
                 return;
             }

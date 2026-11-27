@@ -35,6 +35,7 @@ use super::built::{Built, ViewStamp};
 use super::geom::{Rect, V2, v2};
 use crate::list::view_cx::{ListRequest, ViewMut, ViewRead};
 use crate::theme::timeline as tm;
+use filemar_core::listing::ItemIx;
 use filemar_core::listing::sort::SortKey;
 use filemar_core::scape::scan::Tree;
 use filemar_core::settings::ViewMode;
@@ -53,14 +54,14 @@ type ItemsKey = (ViewStamp, u64, SortKey);
 /// The items in the skyline's order, and each item's position in it (`u32::MAX`: not shown).
 #[derive(Default)]
 pub(super) struct Order {
-    pub by_pos: Vec<u32>,
+    pub by_pos: Vec<ItemIx>,
     item_pos: Vec<u32>,
 }
 
 impl Order {
     /// The position of `item` in the skyline's order.
-    pub fn pos_of(&self, item: u32) -> Option<usize> {
-        self.item_pos.get(item as usize).filter(|&&p| p != u32::MAX).map(|&p| p as usize)
+    pub fn pos_of(&self, item: ItemIx) -> Option<usize> {
+        self.item_pos.get(item.as_usize()).filter(|&&p| p != u32::MAX).map(|&p| p as usize)
     }
 }
 
@@ -242,7 +243,7 @@ pub(super) struct Timeline {
     /// The lit windows.
     recent: scenery::Recent,
     /// The cursor item the view last scrolled to.
-    followed: Option<u32>,
+    followed: Option<ItemIx>,
     scan: scan::ScanState,
     /// The folders' entry counts and each folder's node in them, by name (a reload numbers the items anew).
     folders: Option<Arc<Tree>>,
@@ -446,12 +447,12 @@ impl Timeline {
     }
 
     /// The position of `item` in the skyline's order, while it is the one of the items shown now.
-    fn pos_of(&self, vcx: &ViewRead<'_>, item: u32) -> Option<usize> {
+    fn pos_of(&self, vcx: &ViewRead<'_>, item: ItemIx) -> Option<usize> {
         self.order(vcx)?.pos_of(item)
     }
 
     /// Where the rename field goes in the timeline: beside the item's segment.
-    pub(super) fn rename_rect(&self, vcx: &ViewRead<'_>, item: u32, height: f32) -> Option<Rect> {
+    pub(super) fn rename_rect(&self, vcx: &ViewRead<'_>, item: ItemIx, height: f32) -> Option<Rect> {
         let seg = self.segment_rect(self.pos_of(vcx, item)?)?;
         let area = self.frame.area;
         let x = (seg.right() + 8.0).min(area.right() - tm::RENAME_WIDTH - 4.0).max(area.left() + 4.0);

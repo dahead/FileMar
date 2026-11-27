@@ -226,7 +226,7 @@ impl Plat {
             if x + 3.0 * T < cam_x || x - 3.0 * T > cam_x + w {
                 continue;
             }
-            let it = vcx.core.listing.item(o.item as usize);
+            let it = vcx.core.listing.item(o.item);
             let mut look = 0;
             if self.all_selected(&vcx.read(), o.item) {
                 look |= TAGGED;
@@ -261,7 +261,7 @@ impl Plat {
                 y: y - drop * T,
                 look,
                 alpha,
-                seed: o.item.wrapping_mul(2_654_435_761),
+                seed: o.item.as_u32().wrapping_mul(2_654_435_761),
             });
         }
         animating |= self.ghosts(now, vcx.core.index_stamp(), &mut draws);

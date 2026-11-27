@@ -9,6 +9,7 @@ use super::Fps;
 use super::render::SpriteDraw;
 use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::theme::fps as tf;
+use filemar_core::listing::ItemIx;
 use filemar_core::listing::changes::Applied;
 use filemar_core::scape::scan::{Limits, NodeKind, Tree, scan};
 use filemar_core::settings::ViewMode;
@@ -60,21 +61,21 @@ impl Fps {
         for &i in &applied.removed {
             let Some(s) = self.room.spot_of(i).map(|s| self.room.spots[s]) else { continue };
             let art = super::art::class_index(self.class(&vcx.read(), i)) as u8;
-            let scale = self.sprites.iter().find(|d| d.item == i).map_or(tf::SPRITE_MIN, |d| d.scale);
+            let scale = self.sprites.iter().find(|d| d.item == Some(i)).map_or(tf::SPRITE_MIN, |d| d.scale);
             let z = self.room.ground(s.x, s.y);
             self.live.ghosts.push(Ghost { x: s.x, y: s.y, z, art, scale, start: now });
         }
         for &i in &applied.added {
-            self.live.spawned.push((hash_name(vcx.core.listing.os_name(i as usize)), now));
+            self.live.spawned.push((hash_name(vcx.core.listing.os_name(i)), now));
         }
     }
 
     /// How far a new file has grown (1: fully).
-    pub(super) fn spawn_scale(&self, vcx: &ViewRead<'_>, item: u32, now: f64) -> f32 {
+    pub(super) fn spawn_scale(&self, vcx: &ViewRead<'_>, item: ItemIx, now: f64) -> f32 {
         if self.live.spawned.is_empty() {
             return 1.0;
         }
-        let h = hash_name(vcx.core.listing.os_name(item as usize));
+        let h = hash_name(vcx.core.listing.os_name(item));
         match self.live.spawned.iter().rev().find(|s| s.0 == h) {
             Some(&(_, t)) => {
                 let k = ((now - t) as f32 / tf::SPAWN).clamp(0.0, 1.0);
@@ -99,7 +100,7 @@ impl Fps {
                 scale: g.scale,
                 look: super::render::OLD,
                 alpha: 1.0 - k,
-                item: u32::MAX,
+                item: None,
                 depth: 0.0,
             });
         }
@@ -107,9 +108,9 @@ impl Fps {
     }
 
     /// The entry count of folder `item`, once read.
-    pub(super) fn count(&self, vcx: &ViewRead<'_>, item: u32) -> Option<u32> {
+    pub(super) fn count(&self, vcx: &ViewRead<'_>, item: ItemIx) -> Option<u32> {
         let c = &self.counts;
-        let node = *c.nodes.get(vcx.core.listing.os_name(item as usize))?;
+        let node = *c.nodes.get(vcx.core.listing.os_name(item))?;
         let n = &c.tree.as_deref()?.nodes[node as usize];
         (n.kind == NodeKind::Folder { read: true }).then_some(n.entries)
     }
@@ -120,7 +121,7 @@ impl Fps {
     }
 
     /// The opening's height of folder `item`'s door: taller for more entries.
-    pub(super) fn door_height(&self, vcx: &ViewRead<'_>, item: u32) -> f32 {
+    pub(super) fn door_height(&self, vcx: &ViewRead<'_>, item: ItemIx) -> f32 {
         match self.count(vcx, item) {
             Some(n) => {
                 let t = ((n as f32 + 1.0).log10() / (tf::DOOR_FULL + 1.0).log10()).clamp(0.0, 1.0);
@@ -147,9 +148,9 @@ impl Fps {
             .core
             .view()
             .iter()
-            .filter(|&&i| vcx.core.listing.item(i as usize).is_dir())
+            .filter(|&&i| vcx.core.listing.item(i).is_dir())
             .take(tf::SCAN_FOLDERS)
-            .map(|&i| vcx.core.listing.os_name(i as usize).to_owned())
+            .map(|&i| vcx.core.listing.os_name(i).to_owned())
             .collect();
         if tops.is_empty() {
             return;

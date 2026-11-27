@@ -5,6 +5,7 @@ use super::super::geom::V2;
 use super::super::view::{DragOver, FrameInfo, KeyUse, ListView, ViewTip};
 use super::super::view_cx::{ViewMut, ViewRead};
 use super::Timeline;
+use filemar_core::listing::ItemIx;
 use filemar_core::settings::ViewMode;
 use gpui::{Bounds, Context, Hitbox, KeyDownEvent, Modifiers, Pixels, SharedString, Window};
 use std::path::PathBuf;
@@ -58,7 +59,7 @@ impl ListView for Timeline {
         Some(ViewTip { rect, id: ("timeline_tip", key as usize), text: SharedString::from(self.mark_tip_text()) })
     }
 
-    fn item_tip(&self, vcx: &ViewRead<'_>, item: u32) -> SharedString {
+    fn item_tip(&self, vcx: &ViewRead<'_>, item: ItemIx) -> SharedString {
         SharedString::from(self.tip_text(vcx, item))
     }
 

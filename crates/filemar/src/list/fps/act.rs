@@ -13,6 +13,7 @@ use filemar_core::file_ops::OpKind;
 use filemar_core::fps::room::Opening;
 use filemar_core::fps::walk::{Glide, Player};
 use filemar_core::i18n::t;
+use filemar_core::listing::ItemIx;
 use filemar_core::{tf, tn};
 use gpui::{Context, Window};
 
@@ -73,9 +74,8 @@ impl Fps {
                 self.walk_to((x, y, door.facing()), tf::ENTER, then, cx);
             }
             Target::File(item) => {
-                let path = vcx.item_path(item as usize);
-                let archive =
-                    crate::archive::is_archive_name(vcx.core.listing.name(item as usize)) && !vcx.core.is_remote();
+                let path = vcx.item_path(item);
+                let archive = crate::archive::is_archive_name(vcx.core.listing.name(item)) && !vcx.core.is_remote();
                 if archive {
                     return vcx.request(ListRequest::Navigate { path, reselect: None });
                 }
@@ -83,7 +83,7 @@ impl Fps {
                     cx.emit(ListEvent::Opened(vec![path.clone()]));
                 }
                 vcx.core.open_files(vec![path]);
-                self.toast(tf!("fps.opening", vcx.display_name(item as usize)), cx);
+                self.toast(tf!("fps.opening", vcx.display_name(item)), cx);
             }
         }
     }
@@ -117,7 +117,7 @@ impl Fps {
             };
             if let Some((cx0, cy0)) = center {
                 let r2 = tf::AREA_RADIUS * tf::AREA_RADIUS;
-                let near: Vec<u32> = self
+                let near: Vec<ItemIx> = self
                     .room
                     .spots
                     .iter()
@@ -161,17 +161,17 @@ impl Fps {
 
     /// Picks up the selection (the command, also from the context menu).
     pub(super) fn take_selection(&mut self, vcx: &mut ViewMut<'_>, cx: &mut Context<FileList>) {
-        let items: Vec<u32> = vcx.core.sel.in_order(vcx.core.view()).collect();
+        let items: Vec<ItemIx> = vcx.core.sel.in_order(vcx.core.view()).collect();
         match self.aimed_item(&vcx.read()) {
             Some(item) if items.is_empty() => self.take(vcx, vec![item], cx),
             _ => self.take(vcx, items, cx),
         }
     }
 
-    fn take(&mut self, vcx: &mut ViewMut<'_>, items: Vec<u32>, cx: &mut Context<FileList>) {
+    fn take(&mut self, vcx: &mut ViewMut<'_>, items: Vec<ItemIx>, cx: &mut Context<FileList>) {
         let mut taken = 0;
         for item in items {
-            let path = vcx.item_path(item as usize);
+            let path = vcx.item_path(item);
             if !self.inventory.contains(&path) {
                 self.inventory.push(path);
                 taken += 1;

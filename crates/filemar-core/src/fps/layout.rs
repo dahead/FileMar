@@ -15,6 +15,7 @@
 //! adds pillars, so rooms differ from folder to folder.
 
 use super::room::{Door, FLOOR, Opening, Room, Sign, Spot, WALL};
+use crate::listing::ItemIx;
 
 /// One step of the stairs, the hall's and the gallery's floor below the landing.
 const STEP: f32 = 0.25;
@@ -63,7 +64,7 @@ impl Room {
     /// Lays out a room with the way out `out`, the other doors `doors` and the files `files` (item and zone, in the
     /// view's order) in style `style`. `keep` places the files of an earlier room of the same size on their old
     /// spots where they are still in their zone (live changes), the others on the zone's free spots.
-    pub fn build(out: Opening, doors: &[Opening], files: &[(u32, u8)], style: Style, keep: Option<&Room>) -> Room {
+    pub fn build(out: Opening, doors: &[Opening], files: &[(ItemIx, u8)], style: Style, keep: Option<&Room>) -> Room {
         let order = zone_order(files);
         let n = files.len() as i32;
         let k = ((n as f32 / 8.0).sqrt().ceil() as i32).clamp(1, COLUMNS_MAX);
@@ -137,7 +138,7 @@ impl Room {
 
     /// Puts the files (in zone order) on the slots, each zone on its own stretch of them, and a sign where a zone
     /// begins on each side of the aisle.
-    fn place_files(&mut self, order: &[(u32, u8)], slots: &[(i32, i32)], keep: Option<&Room>) {
+    fn place_files(&mut self, order: &[(ItemIx, u8)], slots: &[(i32, i32)], keep: Option<&Room>) {
         let mut start = 0;
         while start < order.len() {
             let zone = order[start].1;
@@ -179,7 +180,7 @@ impl Room {
 }
 
 /// The files in zone order: the zone with the most files first (ties: the lower zone key), the view's order within.
-fn zone_order(files: &[(u32, u8)]) -> Vec<(u32, u8)> {
+fn zone_order(files: &[(ItemIx, u8)]) -> Vec<(ItemIx, u8)> {
     let mut counts = [0u32; 256];
     for &(_, z) in files {
         counts[z as usize] += 1;

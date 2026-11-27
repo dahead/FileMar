@@ -128,10 +128,12 @@ impl FileList {
 
     /// The largest size the Size column shows: files, and folders whose size was calculated.
     fn largest_size(&self) -> u64 {
-        (0..self.core.listing.len())
+        self.core
+            .listing
+            .ixs()
             .filter_map(|i| {
                 let it = self.core.listing.item(i);
-                (!it.is_dir() || self.folder_size_known(i as u32)).then_some(it.size)
+                (!it.is_dir() || self.folder_size_known(i)).then_some(it.size)
             })
             .max()
             .unwrap_or(0)

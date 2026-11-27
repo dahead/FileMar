@@ -7,10 +7,11 @@
 use super::super::geom::{Rect, v2};
 use super::super::{FileList, ListEvent};
 use super::Calendar;
-use super::{NONE, Spot};
+use super::Spot;
 use crate::list::view_cx::{ListRequest, ViewMut, ViewRead};
 use crate::theme::{calendar as ts, metrics as m};
 use filemar_core::calendar::days;
+use filemar_core::listing::ItemIx;
 use gpui::Context;
 use std::path::PathBuf;
 
@@ -20,14 +21,14 @@ impl Calendar {
         let table = self.list_table().cloned();
         let Some(items) = self.items.rebuild((self.files_version, vcx.core.view_stamp())) else { return };
         items.clear();
-        items.resize(self.files.len(), NONE);
+        items.resize(self.files.len(), None);
         let Some(table) = table else { return };
         if self.flat.key().is_some_and(|k| k.0 == self.tables) {
             // Taken from the list's items: an older list's items stand for nothing now.
             let Some(flat) = self.flat.get((self.tables, vcx.core.index_stamp())) else { return };
             let len = vcx.core.listing.len();
             for (item, &f) in items.iter_mut().zip(&self.files) {
-                *item = flat.get(f as usize).copied().filter(|&i| (i as usize) < len).unwrap_or(NONE);
+                *item = flat.get(f as usize).copied().filter(|&i| i.as_usize() < len);
             }
             return;
         }
@@ -38,20 +39,20 @@ impl Calendar {
             let item = vcx.core.names.lookup(&vcx.core.listing, table.os_name(f));
             // A hidden item the list does not show is picked instead.
             if let Some(i) = item.filter(|&i| vcx.core.show_hidden || !vcx.core.listing.item(i).is_hidden()) {
-                items[k] = i as u32;
+                items[k] = Some(i);
             }
         }
     }
 
-    /// The list item of every row (`NONE`: a file below a subfolder), while they were found for the list as it is
+    /// The list item of every row (`None`: a file below a subfolder), while they were found for the list as it is
     /// now; `None` between a change of the list and the next paint.
-    fn row_items(&self, vcx: &ViewRead<'_>) -> Option<&[u32]> {
+    fn row_items(&self, vcx: &ViewRead<'_>) -> Option<&[Option<ItemIx>]> {
         self.items.get((self.files_version, vcx.core.view_stamp())).map(Vec::as_slice)
     }
 
     /// The list item row `k` stands for.
-    pub(super) fn row_item(&self, vcx: &ViewRead<'_>, k: usize) -> Option<u32> {
-        self.row_items(vcx)?.get(k).copied().filter(|&i| i != NONE)
+    pub(super) fn row_item(&self, vcx: &ViewRead<'_>, k: usize) -> Option<ItemIx> {
+        self.row_items(vcx)?.get(k).copied().flatten()
     }
 
     /// Whether row `k` is selected (its list item, or its picked file).
@@ -86,7 +87,7 @@ impl Calendar {
 
     /// Selects or deselects row `r`; selecting a list item lets the picks go and the other way round.
     fn set_row(&mut self, vcx: &mut ViewMut<'_>, r: usize, on: bool) {
-        let Some(item) = self.row_items(&vcx.read()).map(|items| items.get(r).copied().filter(|&i| i != NONE)) else {
+        let Some(item) = self.row_items(&vcx.read()).map(|items| items.get(r).copied().flatten()) else {
             return;
         };
         match item {
@@ -170,8 +171,8 @@ impl Calendar {
     }
 
     /// Where the rename field of list item `item` goes: over its row's name, at least [`ts::RENAME_MIN`] wide.
-    pub(in crate::list) fn rename_rect(&self, vcx: &ViewRead<'_>, item: u32) -> Option<Rect> {
-        let k = self.row_items(vcx)?.iter().position(|&i| i == item)?;
+    pub(in crate::list) fn rename_rect(&self, vcx: &ViewRead<'_>, item: ItemIx) -> Option<Rect> {
+        let k = self.row_items(vcx)?.iter().position(|&i| i == Some(item))?;
         let row = self.row_rect(k);
         let list = self.list_area;
         if !list.contains(row.center()) {
@@ -214,8 +215,8 @@ impl Calendar {
             }
             Spot::Row(k) | Spot::Folder(k) => {
                 let Some(items) = self.row_items(vcx) else { return String::new() };
-                if let Some(&item) = items.get(k).filter(|&&i| i != NONE) {
-                    return vcx.item_path(item as usize).to_string_lossy().into_owned();
+                if let Some(&Some(item)) = items.get(k) {
+                    return vcx.item_path(item).to_string_lossy().into_owned();
                 }
                 let table = self.list_table();
                 let path = table.zip(self.files.get(k)).map(|(t, &f)| t.path(f));

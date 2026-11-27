@@ -14,6 +14,7 @@ use crate::list::view_cx::ViewMut;
 use crate::shared::Shared;
 use crate::theme::metro::{self as tm, MetroColors};
 use crate::theme::{metrics as m, mix};
+use filemar_core::listing::ItemIx;
 use filemar_core::metro::{Orientation, layout};
 use filemar_core::scape::scan::flags;
 use gpui::{BorrowAppContext as _, Context, Hitbox, Window};
@@ -28,7 +29,7 @@ pub(in crate::list) struct MapFrame {
     pub moving: bool,
     /// The station whose tooltip shows, and the list's tooltip (a shortened name on the board), before this frame.
     pub old_tip: Option<u32>,
-    pub old_list_tip: Option<u32>,
+    pub old_list_tip: Option<ItemIx>,
 }
 
 impl Metro {

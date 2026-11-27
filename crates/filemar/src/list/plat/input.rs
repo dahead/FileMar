@@ -11,6 +11,7 @@ use super::Overlay;
 use super::Plat;
 use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::theme::plat as tp;
+use filemar_core::listing::ItemIx;
 use filemar_core::plat::level::{GROUND, TERRACE, TILE_PX};
 use gpui::{
     Context, DispatchPhase, Hitbox, MouseButton, MouseDownEvent, ScrollDelta, ScrollWheelEvent, WeakEntity, Window,
@@ -20,7 +21,7 @@ const T: f32 = TILE_PX as f32;
 
 impl Plat {
     /// The item drawn under window position `p`: a file in front, else a house behind.
-    pub(super) fn item_under(&self, vcx: &ViewRead<'_>, p: V2) -> Option<u32> {
+    pub(super) fn item_under(&self, vcx: &ViewRead<'_>, p: V2) -> Option<ItemIx> {
         let l = self.level_items(vcx)?;
         if let Some(k) = self.object_under(vcx, p) {
             return Some(l.objects[k].item);
@@ -90,9 +91,9 @@ impl Plat {
             MouseButton::Right => self.context_menu(vcx, hit, p, cx),
             MouseButton::Middle => {
                 if let Some(item) = hit
-                    && vcx.core.listing.item(item as usize).is_dir()
+                    && vcx.core.listing.item(item).is_dir()
                 {
-                    cx.emit(ListEvent::OpenInNewTab(vcx.item_path(item as usize)));
+                    cx.emit(ListEvent::OpenInNewTab(vcx.item_path(item)));
                 }
             }
             _ => {}

@@ -13,6 +13,7 @@ use super::super::{FileList, ListEvent};
 use super::Scape;
 use crate::list::view_cx::{ListRequest, ViewMut, ViewRead};
 use crate::theme::scape as sm;
+use filemar_core::listing::ItemIx;
 use filemar_core::scape::camera::Camera;
 use filemar_core::scape::math::{Vec3, vec3};
 use filemar_core::scape::scene::Owner;
@@ -60,7 +61,7 @@ struct Press {
     command: bool,
     shift: bool,
     /// Pressed on an already selected item without modifiers: on release without dragging only it stays selected.
-    pending_single: Option<u32>,
+    pending_single: Option<ItemIx>,
     /// The scene the press was made on: its rows are positions in that view, of no use once it changed.
     scene: super::SceneKey,
 }
@@ -184,8 +185,8 @@ impl Scape {
             MouseButton::Middle => {
                 match owner {
                     Some(Owner::Row(row)) => {
-                        let item = vcx.core.view()[row as usize] as usize;
-                        if vcx.core.listing.item(item).is_dir() {
+                        let item = vcx.core.view()[row as usize];
+                        if vcx.core.listing[item].is_dir() {
                             cx.emit(ListEvent::OpenInNewTab(vcx.item_path(item)));
                         }
                     }
@@ -334,7 +335,7 @@ impl Scape {
         &mut self,
         vcx: &mut ViewMut<'_>,
         owner: Option<Owner>,
-        pending_single: Option<u32>,
+        pending_single: Option<ItemIx>,
         p: V2,
         cx: &mut Context<FileList>,
     ) {

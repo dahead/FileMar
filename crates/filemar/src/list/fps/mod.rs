@@ -39,6 +39,7 @@ use filemar_core::fps::plan::{self, Plan};
 use filemar_core::fps::room::{Opening, Room};
 use filemar_core::fps::walk::{Glide, Player};
 use filemar_core::fps::weapon::Weapon;
+use filemar_core::listing::ItemIx;
 use filemar_core::scape::class::FileClass;
 use filemar_core::settings::ViewMode;
 use gpui::RenderImage;
@@ -49,7 +50,7 @@ use std::sync::Arc;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Target {
     /// A file standing in the room (its item).
-    File(u32),
+    File(ItemIx),
     /// A door of the room.
     Door(u16),
 }
@@ -61,7 +62,7 @@ enum Then {
     Wing(u16),
     Parent,
     /// In front of a file (its item).
-    Teleport(u32),
+    Teleport(ItemIx),
 }
 
 /// What lies over the world.
@@ -190,7 +191,7 @@ impl Fps {
         }
         let from = self.came_from.take()?;
         let name = from.file_name()?;
-        let pos = vcx.core.view().iter().position(|&i| vcx.core.listing.os_name(i as usize) == name)?;
+        let pos = vcx.core.view().iter().position(|&i| vcx.core.listing.os_name(i) == name)?;
         let item = vcx.core.view()[pos];
         let wing = self.plan.leaf_of(pos);
         let w = &self.plan.wings[wing as usize];
@@ -204,7 +205,7 @@ impl Fps {
         if !w.children.is_empty() {
             return w.children.iter().map(|&c| Opening::Wing(c)).collect();
         }
-        let dirs = vcx.core.view()[w.range.clone()].iter().filter(|&&i| vcx.core.listing.item(i as usize).is_dir());
+        let dirs = vcx.core.view()[w.range.clone()].iter().filter(|&&i| vcx.core.listing.item(i).is_dir());
         dirs.map(|&i| Opening::Folder(i)).collect()
     }
 
@@ -212,9 +213,9 @@ impl Fps {
         let w = self.plan.wings[self.wing as usize].clone();
         let out = if self.wing == 0 { Opening::Exit } else { Opening::Back };
         let doors = self.door_openings(&vcx.read(), &w);
-        let files: Vec<(u32, u8)> = if w.children.is_empty() {
+        let files: Vec<(ItemIx, u8)> = if w.children.is_empty() {
             let range = vcx.core.view()[w.range.clone()].iter().copied();
-            let files = range.filter(|&i| !vcx.core.listing.item(i as usize).is_dir());
+            let files = range.filter(|&i| !vcx.core.listing.item(i).is_dir());
             files.map(|i| (i, art::class_index(self.class(&vcx.read(), i)) as u8)).collect()
         } else {
             Vec::new()
@@ -243,7 +244,7 @@ impl Fps {
     /// How far the light reaches in a wing: further when something in it changed lately, less when all of it is
     /// old, so busy folders are bright and forgotten ones dim.
     fn light(&self, vcx: &ViewRead<'_>, w: &plan::Wing) -> f32 {
-        let newest = vcx.core.view()[w.range.clone()].iter().map(|&i| vcx.core.listing.item(i as usize).modified).max();
+        let newest = vcx.core.view()[w.range.clone()].iter().map(|&i| vcx.core.listing.item(i).modified).max();
         let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
         let ages = crate::theme::fps::LIGHT_AGE;
         let factor = match newest.map(|m| now - m) {
@@ -265,8 +266,8 @@ impl Fps {
         }
     }
 
-    fn class(&self, vcx: &ViewRead<'_>, item: u32) -> FileClass {
-        FileClass::of(vcx.core.listing.ext(item as usize))
+    fn class(&self, vcx: &ViewRead<'_>, item: ItemIx) -> FileClass {
+        FileClass::of(vcx.core.listing.ext(item))
     }
 
     /// The kind of door `d` of the room.
@@ -277,7 +278,7 @@ impl Fps {
             Opening::Wing(_) => DoorKind::Wing,
             Opening::Folder(_) if filemar_core::virtual_folder::is_this_pc(&vcx.core.folder) => DoorKind::Elevator,
             Opening::Folder(i) => {
-                let it = vcx.core.listing.item(i as usize);
+                let it = vcx.core.listing.item(i);
                 if it.is_link() {
                     DoorKind::Portal
                 } else if it.is_hidden() {
@@ -297,12 +298,12 @@ impl Fps {
     }
 
     /// The list item the crosshair is on (a file, or the folder behind a door), see [`Self::aimed`].
-    fn aimed_item(&self, vcx: &ViewRead<'_>) -> Option<u32> {
+    fn aimed_item(&self, vcx: &ViewRead<'_>) -> Option<ItemIx> {
         self.aimed(vcx).and_then(|t| self.target_item(t))
     }
 
     /// The list item a target stands for (a file, or the folder behind a door).
-    fn target_item(&self, t: Target) -> Option<u32> {
+    fn target_item(&self, t: Target) -> Option<ItemIx> {
         match t {
             Target::File(i) => Some(i),
             Target::Door(d) => match self.room.doors.get(d as usize)?.opening {
@@ -319,7 +320,7 @@ impl Fps {
         if r.is_empty() {
             return String::new();
         }
-        let name = |pos: usize| vcx.display_name(vcx.core.view()[pos] as usize);
+        let name = |pos: usize| vcx.display_name(vcx.core.view()[pos]);
         let before = (r.start > 0).then(|| name(r.start - 1));
         let after = (r.end < vcx.core.view().len()).then(|| name(r.end));
         let first = plan::guide_word(name(r.start), before, crate::theme::fps::GUIDE_MAX);
@@ -339,7 +340,7 @@ impl Fps {
     }
 
     /// Puts the player in front of the item at view position `pos` (switching to its wing).
-    fn teleport_to(&mut self, vcx: &mut ViewMut<'_>, item: u32) {
+    fn teleport_to(&mut self, vcx: &mut ViewMut<'_>, item: ItemIx) {
         let Some(pos) = vcx.core.view().iter().position(|&i| i == item) else { return };
         self.sync(vcx);
         let wing = self.plan.leaf_of(pos);

@@ -8,6 +8,7 @@ use super::art::{self, ACCENT_KEY, Art, DoorKind, Tex};
 use crate::theme::fps as tf;
 use filemar_core::fps::room::Room;
 use filemar_core::fps::walk::Player;
+use filemar_core::listing::ItemIx;
 
 /// The image, the depth of every column's wall and the depth of every pixel.
 #[derive(Default)]
@@ -69,8 +70,8 @@ pub(super) struct SpriteDraw {
     pub look: u8,
     /// 1: solid; less: fading in or out.
     pub alpha: f32,
-    /// The list item (`u32::MAX`: a removed file fading).
-    pub item: u32,
+    /// The list item (`None`: a removed file fading).
+    pub item: Option<ItemIx>,
     pub depth: f32,
 }
 
@@ -211,10 +212,7 @@ fn draw_sprite(c: &mut Canvas, cam: &Camera, s: &Scene, a: &Art, sp: &SpriteDraw
     // Aiming is horizontal only, like the games' vertical auto-aim: small files stand below the crosshair.
     let cx = c.w as f32 / 2.0;
     let slack = tf::AIM_SLACK;
-    sp.item != u32::MAX
-        && depth <= s.reach
-        && depth < c.z[c.w / 2]
-        && (left - slack..=left + size + slack).contains(&cx)
+    sp.item.is_some() && depth <= s.reach && depth < c.z[c.w / 2] && (left - slack..=left + size + slack).contains(&cx)
 }
 
 fn sprite_color(t: u32, look: u8, f: f32, accent: u32, x: i32, y: i32) -> u32 {

@@ -49,8 +49,8 @@ impl Plat {
         let l = &vcx.core.listing;
         let mut by_ext = vec![0u32; l.extensions().len().max(1)];
         let mut content = Content::default();
-        for i in 0..l.len() {
-            let it = l.item(i);
+        for i in l.ixs() {
+            let it = &l[i];
             if it.is_dir() {
                 content.repository |= l.name(i) == ".git";
                 continue;

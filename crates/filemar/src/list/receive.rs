@@ -4,6 +4,7 @@
 
 use super::loader::{Loader, Msg};
 use super::{FileList, ListEvent, SORT_EACH_BATCH};
+use filemar_core::listing::ItemIx;
 use filemar_core::listing::changes::Change;
 use filemar_core::listing::sort;
 use filemar_core::undo::UndoEntry;
@@ -29,9 +30,9 @@ pub(super) enum Async {
     /// Watcher changes of the folder, with the entries' metadata read on a worker.
     Changes(PathBuf, Vec<Change>),
     /// Search hits (of this load generation) that no longer exist.
-    ResultsGone(u64, Vec<u32>),
+    ResultsGone(u64, Vec<ItemIx>),
     /// Media facts of items (what the indices mean, (item, facts)).
-    Media(super::content::IndexStamp, Vec<(u32, filemar_core::media::MediaInfo)>),
+    Media(super::content::IndexStamp, Vec<(ItemIx, filemar_core::media::MediaInfo)>),
     /// Total size of a folder item.
     FolderSize(super::folder_sizes::FolderSize),
     /// The landscape's subfolder scan (load generation, tree, the FSN view's tags of its nodes).
@@ -168,10 +169,10 @@ impl FileList {
                 Msg::Batch(batch) => {
                     // static FIRST: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
                     // crate::trace::mark_once(&FIRST, "first rows received");
-                    let start = self.core.listing.len() as u32;
+                    let start = self.core.listing.len();
                     self.listing_mut().append(batch);
                     self.reset_names();
-                    self.order.extend(start..self.core.listing.len() as u32);
+                    self.order.extend(self.core.listing.ixs().skip(start));
                     self.core.sel.resize(self.core.listing.len());
                     changed = true;
                 }

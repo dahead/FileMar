@@ -63,8 +63,8 @@ impl Timeline {
         };
         let key = match (hovered, vcx.type_ahead()) {
             (Some(item), _) => {
-                let folder = vcx.core.listing.item(item as usize).is_dir();
-                let ext = if folder { String::new() } else { vcx.core.listing.ext(item as usize).to_lowercase() };
+                let folder = vcx.core.listing.item(item).is_dir();
+                let ext = if folder { String::new() } else { vcx.core.listing.ext(item).to_lowercase() };
                 Some(SpotKey::Kind { folder, ext, placed })
             }
             (None, Some(text)) => Some(SpotKey::Typed { text: text.to_owned(), placed }),
@@ -102,7 +102,7 @@ impl Timeline {
         let mut lit = std::mem::take(&mut self.spot.lit);
         lit.clear();
         let by_pos = self.order(&vcx.read()).map_or(&[][..], |o| &o.by_pos[..]);
-        let items = by_pos.iter().map(|&i| i as usize);
+        let items = by_pos.iter().copied();
         match key {
             SpotKey::Kind { folder: true, .. } => lit.extend(items.map(|i| vcx.core.listing.item(i).is_dir())),
             SpotKey::Kind { ext, .. } => lit.extend(

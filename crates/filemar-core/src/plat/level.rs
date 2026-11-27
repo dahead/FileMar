@@ -12,6 +12,7 @@
 use super::house::{HOUSE_W, House};
 use super::sign::Sign;
 use super::terrain::{FloorKind, Terrain, class_of};
+use crate::listing::ItemIx;
 
 /// Pixels per tile.
 pub const TILE_PX: usize = 16;
@@ -34,7 +35,7 @@ pub const WAY_REACH: f32 = 1.6;
 /// An item to place.
 #[derive(Clone, Copy, Debug)]
 pub struct Entry {
-    pub item: u32,
+    pub item: ItemIx,
     /// Its position in the list's order (over all parts; a stack: of its first file).
     pub pos: usize,
     /// A folder (or a link to one): a house in the back row.
@@ -52,7 +53,7 @@ pub struct Entry {
 /// A placed file or stack on its pedestal.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Object {
-    pub item: u32,
+    pub item: ItemIx,
     pub hidden: bool,
     /// The middle of its slot and the floor it stands on.
     pub x: f32,
@@ -169,7 +170,7 @@ impl Level {
     }
 
     /// The object with list item `item`.
-    pub fn object_of(&self, item: u32) -> Option<usize> {
+    pub fn object_of(&self, item: ItemIx) -> Option<usize> {
         self.objects.iter().position(|o| o.item == item)
     }
 

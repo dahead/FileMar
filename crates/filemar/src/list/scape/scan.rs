@@ -63,9 +63,9 @@ impl Scape {
             .core
             .view()
             .iter()
-            .filter(|&&i| entered(vcx.core.listing.item(i as usize)))
+            .filter(|&&i| entered(vcx.core.listing.item(i)))
             .take(MAX_ROOT_DIRS)
-            .map(|&i| vcx.core.listing.os_name(i as usize).to_owned())
+            .map(|&i| vcx.core.listing.os_name(i).to_owned())
             .collect();
         // A rescan after an operation keeps the hinterland.
         let parent = !std::mem::take(&mut self.scan.keep_behind) && vcx.core.folder.parent().is_some() && !fsn;

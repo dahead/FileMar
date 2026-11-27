@@ -15,6 +15,7 @@ use filemar_core::calendar::{self, Table};
 use filemar_core::control::Control;
 use filemar_core::disk_usage::ScanProgress;
 use filemar_core::listing::ATTR_REPARSE;
+use filemar_core::listing::ItemIx;
 use std::sync::Arc;
 
 /// What a scan sends back.
@@ -85,10 +86,9 @@ impl Calendar {
             }
             sc.job.set_source(Some(Source::List { generation: stamp }));
             let listing = &vcx.core.listing;
-            let files: Vec<u32> =
-                vcx.core.view().iter().copied().filter(|&i| !listing.item(i as usize).is_dir()).collect();
+            let files: Vec<ItemIx> = vcx.core.view().iter().copied().filter(|&i| !listing.item(i).is_dir()).collect();
             let items = files.iter().map(|&i| {
-                let (i, it) = (i as usize, listing.item(i as usize));
+                let it = &listing[i];
                 (listing.os_name(i), it.size, calendar::dates_of(it.modified, it.created, listing.accessed(i)))
             });
             let table = Table::flat(root, items);
@@ -119,7 +119,7 @@ impl Calendar {
         let (send, listing, reader) = (vcx.core.sender(), vcx.core.listing.clone(), vcx.core.platform.dir_reader());
         let _ = std::thread::Builder::new().name("calendar-patch".into()).spawn(move || {
             let volumes = reader.volumes(&table.root);
-            let items = (0..listing.len()).filter(|&i| !listing.item(i).is_removed()).map(|i| {
+            let items = listing.ixs().filter(|&i| !listing[i].is_removed()).map(|i| {
                 let it = listing.item(i);
                 let dates = calendar::dates_of(it.modified, it.created, listing.accessed(i));
                 (listing.os_name(i), it.size, it.attrs, dates)

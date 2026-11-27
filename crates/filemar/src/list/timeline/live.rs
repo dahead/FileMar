@@ -13,6 +13,7 @@ use super::Timeline;
 use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::shared::Shared;
 use crate::theme::timeline::{self as tm, SkyColors};
+use filemar_core::listing::ItemIx;
 use filemar_core::listing::changes::Applied;
 use filemar_core::settings::ViewMode;
 use filemar_core::timeline::skyline::Skyline;
@@ -35,17 +36,17 @@ struct Flight {
     time: i64,
     v: f32,
     color: Rgba,
-    folder: u32,
+    folder: ItemIx,
 }
 
 #[derive(Default)]
 pub(super) struct Live {
     /// New items and when they came.
-    grows: Vec<(u32, f64)>,
+    grows: Vec<(ItemIx, f64)>,
     falls: Vec<Fall>,
     flights: Vec<Flight>,
     /// The folder a drop went to last, when, and what its item index means.
-    drop_hint: Option<(u32, f64, IndexStamp)>,
+    drop_hint: Option<(ItemIx, f64, IndexStamp)>,
 }
 
 impl Live {
@@ -105,16 +106,16 @@ impl Timeline {
             return;
         }
         let now = crate::anim::now();
-        let key = |i: u32| {
-            let it = vcx.core.listing.item(i as usize);
-            (self.time(&vcx.read(), i as usize), it.size, it.is_dir())
+        let key = |i: ItemIx| {
+            let it = vcx.core.listing.item(i);
+            (self.time(&vcx.read(), i), it.size, it.is_dir())
         };
-        let gone: Vec<(u32, (i64, u64, bool))> =
+        let gone: Vec<(ItemIx, (i64, u64, bool))> =
             applied.removed.iter().take(tm::LIVE_MAX).map(|&i| (i, key(i))).collect();
-        let came: Vec<(u32, (i64, u64, bool))> =
+        let came: Vec<(ItemIx, (i64, u64, bool))> =
             applied.added.iter().take(tm::LIVE_MAX).map(|&i| (i, key(i))).collect();
-        let renamed = |k: &(i64, u64, bool), other: &[(u32, (i64, u64, bool))]| other.iter().any(|o| o.1 == *k);
-        let is_folder = |i: u32| vcx.core.listing.item(i as usize).is_dir();
+        let renamed = |k: &(i64, u64, bool), other: &[(ItemIx, (i64, u64, bool))]| other.iter().any(|o| o.1 == *k);
+        let is_folder = |i: ItemIx| vcx.core.listing.item(i).is_dir();
         // A hint of other items (a refresh or another folder came) would name whichever item now has its index.
         let stamp = vcx.core.index_stamp();
         let hint = self.live.drop_hint.filter(|h| now - h.1 < tm::LIVE_DROP_HINT && h.2 == stamp).map(|h| h.0);
@@ -149,7 +150,7 @@ impl Timeline {
                 Some(folder) => {
                     flights.push(Flight { start: now, time: tower.start, v: (v0 + v1) / 2.0, color, folder })
                 }
-                None => falls.push(Fall { start: now, time: tower.start, v: (v0, v1), color, seed: *item }),
+                None => falls.push(Fall { start: now, time: tower.start, v: (v0, v1), color, seed: item.as_u32() }),
             }
         }
         let live = &mut self.live;

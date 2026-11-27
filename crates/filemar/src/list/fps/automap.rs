@@ -120,7 +120,7 @@ impl Fps {
         let at = |x: f32, y: f32| v2(plan.left() + x * cell, plan.top() + y * cell);
         for (k, d) in r.doors.iter().enumerate() {
             let name = match d.opening {
-                Opening::Folder(i) => vcx.display_name(i as usize).to_owned(),
+                Opening::Folder(i) => vcx.display_name(i).to_owned(),
                 Opening::Wing(w) => self.wing_range(vcx, w),
                 Opening::Exit | Opening::Back => continue,
             };

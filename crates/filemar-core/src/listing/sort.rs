@@ -4,7 +4,7 @@
 //! descending; within a group the key decides, ties are broken by the natural name order; descending reverses
 //! key and tie-breaker. Folder sizes count once computed (the caller stores them in `FileItem::size`).
 
-use super::Listing;
+use super::{ItemIx, Listing};
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 use std::cmp::Ordering;
@@ -132,8 +132,8 @@ fn common_prefix(a: &[u8], b: &[u8]) -> usize {
 }
 
 /// Returns the item indices of `l` in the given order, the folders placed by `folders`.
-pub fn sorted_indices(l: &Listing, order: SortOrder, folders: FolderPlacement) -> Vec<u32> {
-    let mut idx: Vec<u32> = (0..l.len() as u32).collect();
+pub fn sorted_indices(l: &Listing, order: SortOrder, folders: FolderPlacement) -> Vec<ItemIx> {
+    let mut idx: Vec<ItemIx> = l.ixs().collect();
     sort_indices(l, &mut idx, order, folders);
     idx
 }
@@ -142,7 +142,7 @@ pub fn sorted_indices(l: &Listing, order: SortOrder, folders: FolderPlacement) -
 ///
 /// The sort runs on compact entries (primary key, 8-byte name key, index) so most comparisons touch only
 /// these 32 bytes; equal name keys fall back to the full natural comparison.
-pub fn sort_indices(l: &Listing, idx: &mut [u32], order: SortOrder, folders: FolderPlacement) {
+pub fn sort_indices(l: &Listing, idx: &mut [ItemIx], order: SortOrder, folders: FolderPlacement) {
     sort_indices_ranked(l, idx, order, folders, &[]);
 }
 
@@ -150,7 +150,7 @@ pub fn sort_indices(l: &Listing, idx: &mut [u32], order: SortOrder, folders: Fol
 /// first; items without one last): the compare marks' ranks or [`tag_rank`]s.
 pub fn sort_indices_ranked(
     l: &Listing,
-    idx: &mut [u32],
+    idx: &mut [ItemIx],
     order: SortOrder,
     folders: FolderPlacement,
     outer_ranks: &[u64],
@@ -159,17 +159,17 @@ pub fn sort_indices_ranked(
     let mut entries: Vec<SortEntry> = idx
         .iter()
         .map(|&i| {
-            let item = l.item(i as usize);
+            let item = &l[i];
             let primary = match order.key {
                 SortKey::Name => 0,
                 // i64 -> order-preserving u64
                 SortKey::Modified => (item.modified as u64) ^ (1 << 63),
                 SortKey::Created => (item.created as u64) ^ (1 << 63),
-                SortKey::Accessed => (l.accessed(i as usize) as u64) ^ (1 << 63),
-                SortKey::Changed => (l.changed(i as usize) as u64) ^ (1 << 63),
+                SortKey::Accessed => (l.accessed(i) as u64) ^ (1 << 63),
+                SortKey::Changed => (l.changed(i) as u64) ^ (1 << 63),
                 SortKey::Size => item.size,
                 SortKey::Type => u64::from(ranks[item.ext_id as usize]),
-                SortKey::Compare | SortKey::Tags => outer_ranks.get(i as usize).copied().unwrap_or(u64::MAX),
+                SortKey::Compare | SortKey::Tags => outer_ranks.get(i.as_usize()).copied().unwrap_or(u64::MAX),
             };
             let group = folders.group(item.is_dir());
             SortEntry { group, primary, name_key: item.name_key, index: i }
@@ -181,7 +181,7 @@ pub fn sort_indices_ranked(
                 .primary
                 .cmp(&b.primary)
                 .then_with(|| a.name_key.cmp(&b.name_key))
-                .then_with(|| natural_cmp(l.lower(a.index as usize), l.lower(b.index as usize)))
+                .then_with(|| natural_cmp(l.lower(a.index), l.lower(b.index)))
                 .then_with(|| a.index.cmp(&b.index));
             if order.descending { ord.reverse() } else { ord }
         })
@@ -206,7 +206,7 @@ struct SortEntry {
     group: u8,
     primary: u64,
     name_key: [u64; 2],
-    index: u32,
+    index: ItemIx,
 }
 
 /// 16-byte prefix key (two `u64`, compared in order) whose order agrees with [`natural_cmp`]: if two keys differ, they compare like the
@@ -251,13 +251,13 @@ pub fn natural_key(lower: &str) -> [u64; 2] {
 
 /// Position at which `item` belongs in the sorted `idx` (binary search), for incremental watcher inserts
 /// without a full re-sort.
-pub fn insert_position(l: &Listing, idx: &[u32], order: SortOrder, folders: FolderPlacement, item: u32) -> usize {
+pub fn insert_position(l: &Listing, idx: &[ItemIx], order: SortOrder, folders: FolderPlacement, item: ItemIx) -> usize {
     let cmp = Comparer::new(l, order, folders);
     idx.partition_point(|&probe| cmp.cmp(probe, item) == Ordering::Less)
 }
 
 /// Merges the sorted items `add` into the sorted `idx` (watcher inserts: O(n + k) instead of a full sort).
-pub fn merge_sorted(l: &Listing, idx: &mut Vec<u32>, add: &[u32], order: SortOrder, folders: FolderPlacement) {
+pub fn merge_sorted(l: &Listing, idx: &mut Vec<ItemIx>, add: &[ItemIx], order: SortOrder, folders: FolderPlacement) {
     if add.is_empty() {
         return;
     }
@@ -293,8 +293,8 @@ impl<'a> Comparer<'a> {
         Self { listing, order, folders, ranks }
     }
 
-    fn cmp(&self, x: u32, y: u32) -> Ordering {
-        let (ex, ey) = (self.listing.item(x as usize), self.listing.item(y as usize));
+    fn cmp(&self, x: ItemIx, y: ItemIx) -> Ordering {
+        let (ex, ey) = (&self.listing[x], &self.listing[y]);
         let by_kind = self.folders.group(ex.is_dir()).cmp(&self.folders.group(ey.is_dir()));
         if by_kind != Ordering::Equal {
             return by_kind;
@@ -303,16 +303,15 @@ impl<'a> Comparer<'a> {
             SortKey::Name => Ordering::Equal,
             SortKey::Modified => ex.modified.cmp(&ey.modified),
             SortKey::Created => ex.created.cmp(&ey.created),
-            SortKey::Accessed => self.listing.accessed(x as usize).cmp(&self.listing.accessed(y as usize)),
-            SortKey::Changed => self.listing.changed(x as usize).cmp(&self.listing.changed(y as usize)),
+            SortKey::Accessed => self.listing.accessed(x).cmp(&self.listing.accessed(y)),
+            SortKey::Changed => self.listing.changed(x).cmp(&self.listing.changed(y)),
             SortKey::Size => ex.size.cmp(&ey.size),
             SortKey::Type => self.ranks[ex.ext_id as usize].cmp(&self.ranks[ey.ext_id as usize]),
             // Items added while sorted by compare marks or tags go by name until the list is sorted again.
             SortKey::Compare | SortKey::Tags => Ordering::Equal,
         };
-        let ord = by_key
-            .then_with(|| natural_cmp(self.listing.lower(x as usize), self.listing.lower(y as usize)))
-            .then_with(|| x.cmp(&y));
+        let ord =
+            by_key.then_with(|| natural_cmp(self.listing.lower(x), self.listing.lower(y))).then_with(|| x.cmp(&y));
         if self.order.descending { ord.reverse() } else { ord }
     }
 }

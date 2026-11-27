@@ -12,6 +12,7 @@ use crate::commands::{Cmd, Command};
 use crate::list::view_cx::{ViewMut, ViewRead};
 use filemar_core::control::Control;
 use filemar_core::i18n::t;
+use filemar_core::listing::ItemIx;
 use filemar_core::plat::discard::{self, Measured};
 use filemar_core::settings::ViewMode;
 use filemar_core::{tf, tn};
@@ -35,11 +36,11 @@ impl Plat {
             let from_archive = self.from_read_only;
             return self.throw_away(vcx, paths, true, from_archive, cx);
         }
-        let mut items: Vec<u32> = vcx.core.sel.in_order(vcx.core.view()).collect();
+        let mut items: Vec<ItemIx> = vcx.core.sel.in_order(vcx.core.view()).collect();
         if items.is_empty() {
             items = self.focus_item(&vcx.read()).map(|i| self.members(&vcx.read(), i)).unwrap_or_default();
         }
-        let paths = items.iter().map(|&i| vcx.item_path(i as usize)).collect();
+        let paths = items.iter().map(|&i| vcx.item_path(i)).collect();
         let from_archive = !vcx.core.items_removable();
         self.throw_away(vcx, paths, false, from_archive, cx);
     }

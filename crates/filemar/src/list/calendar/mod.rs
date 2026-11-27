@@ -24,14 +24,12 @@ use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::shared::Shared;
 use filemar_core::calendar::days::{self, Day};
 use filemar_core::calendar::{DateKind, Table};
+use filemar_core::listing::ItemIx;
 use filemar_core::settings::ViewMode;
 use std::path::PathBuf;
 use std::sync::Arc;
 
 pub(super) use scan::CalendarMsg;
-
-/// No list item.
-const NONE: u32 = u32::MAX;
 
 /// What the selected days' files were found for: the table (counted by arrival), the date and the days.
 pub(in crate::list) type RangeKey = (u64, DateKind, (Day, Day));
@@ -77,11 +75,11 @@ pub(super) struct Calendar {
     files: Vec<u32>,
     files_key: Option<RangeKey>,
     files_version: u64,
-    /// The list item of every file in `files` (`NONE`: a file below a subfolder), and what it was found for.
-    items: Built<(u64, ViewStamp), Vec<u32>>,
+    /// The list item of every file in `files` (`None`: a file below a subfolder), and what it was found for.
+    items: Built<(u64, ViewStamp), Vec<Option<ItemIx>>>,
     /// The list item of each file of a table taken from the list's items, for that table (counted by arrival) and
     /// the items it was taken from: search hits can share a name, so they are not found by name.
-    flat: Built<(u64, IndexStamp), Vec<u32>>,
+    flat: Built<(u64, IndexStamp), Vec<ItemIx>>,
     /// The selected days' files read on their own, for a table that could not keep every file.
     range_table: Option<(RangeKey, Arc<Table>)>,
     /// Picked files that are not the list's own items (indices into the list's table), and the row Shift extends

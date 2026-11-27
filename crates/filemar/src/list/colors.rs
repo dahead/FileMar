@@ -4,6 +4,7 @@
 use super::FileList;
 use crate::shared::Shared;
 use filemar_core::folder_colors::Rgb;
+use filemar_core::listing::ItemIx;
 use gpui::Context;
 use std::collections::HashMap;
 
@@ -12,22 +13,22 @@ use std::collections::HashMap;
 #[derive(Default)]
 pub(super) struct FolderColorMap {
     inherited: Option<Rgb>,
-    items: HashMap<u32, Rgb>,
+    items: HashMap<ItemIx, Rgb>,
     /// [`filemar_core::folder_colors::FolderColors::version`] these colors were taken from.
     version: u64,
-    places: HashMap<u32, filemar_platform::PlaceIcon>,
+    places: HashMap<ItemIx, filemar_platform::PlaceIcon>,
     /// The version of [`Shared::places`] the places were taken from.
     places_version: u64,
 }
 
 impl FolderColorMap {
     /// The place `item` is (drive, user folder), which picks its icon.
-    pub(super) fn place_of(&self, item: u32) -> Option<filemar_platform::PlaceIcon> {
+    pub(super) fn place_of(&self, item: ItemIx) -> Option<filemar_platform::PlaceIcon> {
         self.places.get(&item).copied()
     }
 
     /// The color of `item`: its own, else the one the shown folder passes on.
-    pub(super) fn color_of(&self, item: u32) -> Option<Rgb> {
+    pub(super) fn color_of(&self, item: ItemIx) -> Option<Rgb> {
         self.items.get(&item).copied().or(self.inherited)
     }
 }
@@ -52,12 +53,12 @@ impl FileList {
         let here = places.children(&self.core.folder);
         if !here.is_empty() {
             let case = self.core.platform.path_case();
-            for i in 0..self.core.listing.len() {
+            for i in self.core.listing.ixs() {
                 let name = self.core.listing.os_name(i);
                 if self.core.listing.item(i).is_dir()
                     && let Some((_, place)) = here.iter().find(|(n, _)| case.os_eq(n, name))
                 {
-                    self.colors.places.insert(i as u32, *place);
+                    self.colors.places.insert(i, *place);
                 }
             }
         }
@@ -70,13 +71,13 @@ impl FileList {
             return;
         }
         let case = colors.case();
-        for i in 0..self.core.listing.len() {
+        for i in self.core.listing.ixs() {
             if !self.core.listing.item(i).is_dir() {
                 continue;
             }
             let key = case.key(self.core.listing.name(i));
             if let Some((_, color)) = children.iter().find(|(name, _)| *name == key) {
-                self.colors.items.insert(i as u32, *color);
+                self.colors.items.insert(i, *color);
             }
         }
     }
