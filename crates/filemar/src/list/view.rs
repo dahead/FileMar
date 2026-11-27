@@ -1,15 +1,61 @@
-//! The views behind one interface: [`ListView`] is implemented once per view (the classic views share one). [`FileList::switch_mode`] is the only place the mode changes; the view
+//! The views behind one interface: [`ListView`] is implemented once per view (the classic views share one), and
+//! [`view_of`] picks the one for a mode. [`FileList::switch_mode`] is the only place the mode changes; the view
 //! that was left gets its `leave` at the next paint, which has the window.
 
 use super::FileList;
 use filemar_core::settings::ViewMode;
-use gpui::Window;
+use gpui::{Bounds, Context, Hitbox, KeyDownEvent, Keystroke, Modifiers, Pixels, Window};
+
+/// What a view did with a key.
+pub(super) enum KeyUse {
+    /// Taken: it goes no further.
+    Used,
+    /// Not taken, but the list's own keys stay off (the window's keymap may take it).
+    Unused,
+    /// Not taken: the list's own keys (navigation, type-ahead) come next.
+    ListKeys,
+}
 
 pub(super) trait ListView: Sync {
     /// The view was switched to from `from` (a mode of another view).
     fn enter(&self, list: &mut FileList, from: ViewMode);
     /// The view was left: called once, at the first paint after that.
     fn leave(&self, list: &mut FileList, window: &mut Window);
+
+    /// Paints a frame and registers the view's mouse listeners for it.
+    fn paint(
+        &self,
+        list: &mut FileList,
+        bounds: Bounds<Pixels>,
+        hitbox: Hitbox,
+        window: &mut Window,
+        cx: &mut Context<FileList>,
+    );
+
+    fn key_down(
+        &self,
+        _list: &mut FileList,
+        _event: &KeyDownEvent,
+        _window: &mut Window,
+        _cx: &mut Context<FileList>,
+    ) -> KeyUse {
+        KeyUse::ListKeys
+    }
+
+    fn key_up(&self, _list: &mut FileList, _ks: &Keystroke, _cx: &mut Context<FileList>) {}
+
+    fn modifiers(&self, _list: &mut FileList, _mods: Modifiers, _cx: &mut Context<FileList>) {}
+
+    /// Type-ahead with the text typed so far; returns whether the view took it (else the list's rows are searched).
+    fn type_ahead(
+        &self,
+        _list: &mut FileList,
+        _prefix: &str,
+        _skip_current: bool,
+        _cx: &mut Context<FileList>,
+    ) -> bool {
+        false
+    }
 }
 
 /// Details, list, tiles and the icon views: the list's own grid.
@@ -19,6 +65,10 @@ impl ListView for Classic {
     fn enter(&self, _: &mut FileList, _: ViewMode) {}
 
     fn leave(&self, _: &mut FileList, _: &mut Window) {}
+
+    fn paint(&self, list: &mut FileList, b: Bounds<Pixels>, h: Hitbox, w: &mut Window, cx: &mut Context<FileList>) {
+        list.paint_classic(b, h, w, cx);
+    }
 }
 
 /// One per view; a bit of [`FileList::left`] each.
@@ -81,6 +131,11 @@ impl ViewKind {
     fn bit(self) -> u16 {
         1 << self as u16
     }
+}
+
+/// The view that shows `mode`.
+pub(super) fn view_of(mode: ViewMode) -> &'static dyn ListView {
+    ViewKind::of(mode).view()
 }
 
 impl FileList {

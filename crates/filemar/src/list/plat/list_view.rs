@@ -1,9 +1,9 @@
 //! The platformer behind [`ListView`].
 
 use super::super::FileList;
-use super::super::view::ListView;
+use super::super::view::{KeyUse, ListView};
 use filemar_core::settings::ViewMode;
-use gpui::Window;
+use gpui::{Bounds, Context, Hitbox, KeyDownEvent, Keystroke, Pixels, Window};
 
 pub(in crate::list) struct PlatView;
 
@@ -15,5 +15,18 @@ impl ListView for PlatView {
     /// Drops the frame image and the held keys; the folder scan keeps running.
     fn leave(&self, list: &mut FileList, window: &mut Window) {
         list.plat_release(window);
+    }
+
+    fn paint(&self, list: &mut FileList, b: Bounds<Pixels>, h: Hitbox, w: &mut Window, cx: &mut Context<FileList>) {
+        list.paint_plat(b, h, w, cx);
+    }
+
+    /// Every key is the level's: the list's own keys stay off.
+    fn key_down(&self, list: &mut FileList, e: &KeyDownEvent, _: &mut Window, cx: &mut Context<FileList>) -> KeyUse {
+        if list.plat_key_down(e, cx) { KeyUse::Used } else { KeyUse::Unused }
+    }
+
+    fn key_up(&self, list: &mut FileList, ks: &Keystroke, cx: &mut Context<FileList>) {
+        list.plat_key_up(ks, cx);
     }
 }

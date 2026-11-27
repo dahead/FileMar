@@ -7,6 +7,7 @@ use super::geom::{Rect, V2, v2};
 use super::layout::Layout;
 use super::paint::IconCtx;
 use super::text::{Align, Painter, Size};
+use super::view::view_of;
 use super::{FileList, columns, details, grid};
 use crate::icons::Icons;
 use crate::shared::Shared;
@@ -63,19 +64,17 @@ impl FileList {
         self.sync_unreachable(cx);
         self.sync_groups();
         self.leave_views(window);
-        match self.mode {
-            ViewMode::Fps => return self.paint_fps(bounds, hitbox, window, cx),
-            ViewMode::Platformer => return self.paint_plat(bounds, hitbox, window, cx),
-            ViewMode::Landscape | ViewMode::Fsn => return self.paint_landscape(bounds, hitbox, window, cx),
-            ViewMode::Timeline => return self.paint_timeline(bounds, hitbox, window, cx),
-            ViewMode::Metro => return self.paint_metro(bounds, hitbox, window, cx),
-            ViewMode::Icicle | ViewMode::Treemap | ViewMode::Sunburst => {
-                return self.paint_space(bounds, hitbox, window, cx);
-            }
-            ViewMode::Calendar => return self.paint_calendar(bounds, hitbox, window, cx),
-            ViewMode::Library => return self.paint_library(bounds, hitbox, window, cx),
-            _ => {}
-        }
+        view_of(self.mode).paint(self, bounds, hitbox, window, cx);
+    }
+
+    /// Paints the classic views: details, list, tiles and icons.
+    pub(super) fn paint_classic(
+        &mut self,
+        bounds: Bounds<Pixels>,
+        hitbox: Hitbox,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let s = &Shared::get(cx).settings;
         let (icon, thumbnails_on, stripes, sort_key) =
             (self.icon_size(), s.show_thumbnails, s.alternating_rows, self.sort.key);

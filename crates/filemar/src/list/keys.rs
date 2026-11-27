@@ -6,6 +6,7 @@
 use super::FileList;
 use super::layout::Nav;
 use super::selection::row_of;
+use super::view::{KeyUse, view_of};
 use crate::theme::metrics as m;
 use gpui::{Context, KeyDownEvent, Modifiers, Window};
 use std::time::Instant;
@@ -33,43 +34,12 @@ impl FileList {
         if self.rename.is_some() {
             return;
         }
-        if self.is_fps() {
-            if self.fps_key_down(event, window, cx) {
-                cx.stop_propagation();
-            }
-            return;
-        }
-        if self.is_plat() {
-            if self.plat_key_down(event, cx) {
-                cx.stop_propagation();
-            }
-            return;
+        match view_of(self.mode).key_down(self, event, window, cx) {
+            KeyUse::Used => return cx.stop_propagation(),
+            KeyUse::Unused => return,
+            KeyUse::ListKeys => {}
         }
         let ks = &event.keystroke;
-        if self.is_landscape() && self.scape_key_down(ks, cx) {
-            cx.stop_propagation();
-            return;
-        }
-        if self.is_timeline() && self.timeline_key_down(ks, cx) {
-            cx.stop_propagation();
-            return;
-        }
-        if self.is_metro() && self.metro_key_down(ks, cx) {
-            cx.stop_propagation();
-            return;
-        }
-        if self.is_space() && self.space_key_down(ks, cx) {
-            cx.stop_propagation();
-            return;
-        }
-        if self.is_calendar() && self.calendar_key_down(ks, cx) {
-            cx.stop_propagation();
-            return;
-        }
-        if self.is_library() && self.library_key_down(ks, cx) {
-            cx.stop_propagation();
-            return;
-        }
         let mods = ks.modifiers;
         let command = mods.control || mods.platform;
         let nav = match ks.key.as_str() {
@@ -119,15 +89,16 @@ impl FileList {
     }
 
     pub(super) fn key_up(&mut self, event: &gpui::KeyUpEvent, _window: &mut Window, cx: &mut Context<Self>) {
-        if self.is_landscape() {
-            self.scape_key_up(&event.keystroke);
-        }
-        if self.is_fps() {
-            self.fps_key_up(&event.keystroke, cx);
-        }
-        if self.is_plat() {
-            self.plat_key_up(&event.keystroke, cx);
-        }
+        view_of(self.mode).key_up(self, &event.keystroke, cx);
+    }
+
+    pub(super) fn modifiers_changed(
+        &mut self,
+        event: &gpui::ModifiersChangedEvent,
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        view_of(self.mode).modifiers(self, event.modifiers, cx);
     }
 
     fn navigate_key(&mut self, nav: Nav, mods: Modifiers, cx: &mut Context<Self>) {
@@ -181,13 +152,7 @@ impl FileList {
         let repeating = lower.chars().count() == 1 && chars.clone().count() >= 1 && chars.all(|c| lower.starts_with(c));
         ta.text.push_str(&lower);
         let (prefix, skip_current) = if repeating { (lower, true) } else { (ta.text.clone(), fresh) };
-        if self.is_metro() && !self.metro_board_keys() {
-            self.metro_type_ahead(&prefix, skip_current, cx);
-            self.scape_type_ahead_typed(cx);
-            return true;
-        }
-        if self.is_library() {
-            self.library_type_ahead(&prefix, skip_current, cx);
+        if view_of(self.mode).type_ahead(self, &prefix, skip_current, cx) {
             return true;
         }
         let n = self.view.len();

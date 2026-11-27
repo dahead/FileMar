@@ -10,7 +10,7 @@ use crate::anim::Anim;
 use crate::shared::Shared;
 use crate::theme::mix;
 use crate::theme::timeline::{self as tm, SkyColors};
-use gpui::{Context, ModifiersChangedEvent, Rgba, Window};
+use gpui::{Context, Rgba};
 
 /// What lights up.
 #[derive(Clone, PartialEq, Eq)]
@@ -120,17 +120,6 @@ impl FileList {
     /// Whether the spotlight lights position `pos`.
     pub(super) fn timeline_lit(&self, pos: usize) -> bool {
         self.timeline.spot.lit.get(pos).copied().unwrap_or(false)
-    }
-
-    /// Alt went down or up while the list has the focus: the spotlight follows (also over an unfocused list, by the
-    /// next pointer move).
-    pub(in crate::list) fn timeline_modifiers(
-        &mut self,
-        e: &ModifiersChangedEvent,
-        _window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        self.timeline_alt(e.modifiers.alt, cx);
     }
 
     /// Alt is held (`alt`) or not: a frame where that changes what the spotlight shows.
