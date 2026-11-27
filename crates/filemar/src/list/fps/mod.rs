@@ -157,6 +157,7 @@ impl FileList {
             self.fps.wing = 0;
             self.fps.live = Default::default();
             self.fps.glide = None;
+            self.fps.beam = None;
         } else if self.fps.wing as usize >= self.fps.plan.wings.len() {
             self.fps.wing = 0;
         }

@@ -35,6 +35,11 @@ impl FileList {
             }
             Then::Teleport(item) => self.fps_teleport_to(item),
             Then::Wing(w) => {
+                // The plan may have changed during the glide or beam: follow the list first, then check the wing.
+                self.fps_sync();
+                if w as usize >= self.fps.plan.wings.len() {
+                    return cx.notify();
+                }
                 let from = self.fps.wing;
                 self.fps.wing = w;
                 self.fps_build_room(None);
