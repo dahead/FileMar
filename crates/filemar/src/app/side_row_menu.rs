@@ -8,11 +8,10 @@
 use super::Root;
 use crate::commands::{Cmd, Command, NO_FOLDER_COLOR};
 use crate::shared::Shared;
-use crate::sidebar::{Row, SideAction};
+use crate::sidebar::{Row, RowAction, SideAction};
 use crate::widgets::menu::MenuEntry;
 use filemar_core::folder_colors::PALETTE;
 use filemar_core::i18n::t;
-use filemar_core::virtual_folder;
 use gpui::{App, Context, WeakEntity};
 use std::path::Path;
 
@@ -92,14 +91,13 @@ impl Root {
         if row.saved_search {
             return self.saved_search_row_menu(row, cx);
         }
+        match &row.action {
+            Some(RowAction::Mount(device)) => return Root::mount_entries(device, &cx.weak_entity()),
+            Some(RowAction::Connect(address)) => return server_menu(address, cx),
+            None => {}
+        }
         let path = row.path.clone();
         let volume = Root::volume_entries(&path, &cx.weak_entity(), cx);
-        if virtual_folder::mount_device(&path).is_some() {
-            return volume;
-        }
-        if let Some(address) = virtual_folder::remembered_server(&path) {
-            return server_menu(address, cx);
-        }
         let mut m = Entries::new(cx.weak_entity(), Some(row.clone()));
         let moves = self.move_row_entries(row, cx);
         if row.file {
@@ -170,7 +168,7 @@ impl Root {
                 cx.notify();
             });
         }
-        if virtual_folder::is_trash(path) {
+        if crate::archive::kind_of(path).is_trash() {
             m.label(1, Command::get(Cmd::EmptyTrash).text(), |root, window, cx| root.confirm_purge(None, window, cx));
             return;
         }

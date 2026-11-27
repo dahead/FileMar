@@ -12,6 +12,7 @@ use crate::theme::{Palette, metrics as m, mix};
 use crate::widgets::Tooltip;
 use crate::widgets::cursor::{Move, page_rows};
 use filemar_core::i18n::t;
+use filemar_core::place::PlaceKind;
 use gpui::{
     AnyElement, Context, CursorStyle, InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton, MouseDownEvent,
     ParentElement as _, StatefulInteractiveElement as _, Styled as _, Window, div, prelude::FluentBuilder as _, px,
@@ -236,11 +237,7 @@ impl Root {
             .children(super::side_marks::pair_mark(row, p));
         let expander = self.expander(row, index, zoom, p, cx);
         // Virtual folders have no path worth showing: their name says it.
-        let mut tip = if filemar_core::virtual_folder::is_virtual(&row.path) {
-            row.name.to_string()
-        } else {
-            row.path.to_string_lossy().into_owned()
-        };
+        let mut tip = if row.is_virtual() { row.name.to_string() } else { row.path.to_string_lossy().into_owned() };
         if let Some((_, Some(remote))) = &row.network {
             tip.push('\n');
             tip.push_str(remote);
@@ -255,11 +252,10 @@ impl Root {
             tip.push('\n');
             tip.push_str(t("sidebar.disconnected"));
         }
-        let (go, tab, menu_row) = (row.path.clone(), row.path.clone(), row.clone());
+        let (open, tab, menu_row) = (row.open_action(), row.path.clone(), row.clone());
         let fill = if current { Some(mix(p.content, p.accent, 0.18)) } else { None };
         // A file drag over the entry drops into that folder (not into a virtual folder or an unreachable location).
-        let drop_folder = (!row.unreachable && !row.file && !filemar_core::virtual_folder::is_virtual(&row.path))
-            .then(|| row.path.clone());
+        let drop_folder = (!row.unreachable && !row.file && !row.is_virtual()).then(|| row.path.clone());
         let file = row.file;
         let renaming = self.side_renaming(row);
         let label = self.side_row_label(row, zoom, p, window, cx);
@@ -281,10 +277,7 @@ impl Root {
             // No path tooltip over an open context menu.
             .when(self.menu.is_none() && !renaming, |d| d.tooltip(Tooltip::text(tip)))
             .when(!current, |d| {
-                d.on_click(cx.listener(move |root, _, window, cx| {
-                    let action = if file { SideAction::OpenFile(go.clone()) } else { SideAction::Go(go.clone()) };
-                    root.side_action(action, window, cx)
-                }))
+                d.on_click(cx.listener(move |root, _, window, cx| root.side_action(open.clone(), window, cx)))
             })
             .when(!file, |d| {
                 d.on_mouse_up(
@@ -306,7 +299,8 @@ impl Root {
             .child(label);
         let el = self.draggable_row(el, row, p, cx);
         let highlight = mix(p.content, p.accent, 0.28);
-        match filemar_core::virtual_folder::tag_name(&row.path) {
+        let kind = crate::archive::kind_of(&row.path);
+        match kind.name_in(&row.path).filter(|_| kind == PlaceKind::Tag) {
             // Items dropped on a tag get it.
             Some(tag) if row.tag.is_some() => crate::drop::tag_target(el, tag.to_owned(), highlight).into_any_element(),
             _ => crate::drop::target(el, drop_folder, highlight).into_any_element(),
@@ -318,8 +312,8 @@ impl Root {
         !row.file
             && !row.dim
             && !row.unreachable
-            && !filemar_core::virtual_folder::is_virtual(&row.path)
-            && !filemar_core::remote::is_remote(&row.path)
+            && !row.is_virtual()
+            && !crate::archive::kind_of(&row.path).is_remote()
             && !self.chrome.sidebar.tree.is_leaf(&row.path)
     }
 

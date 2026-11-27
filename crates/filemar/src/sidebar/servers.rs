@@ -2,7 +2,7 @@
 //! opens "Connect to server"), and the SFTP / FTP servers filemar connects itself – remembered ones dimmed until
 //! connected (a click connects them), connected ones as folders with "Disconnect".
 
-use super::{Row, Section, plain_row};
+use super::{Row, RowAction, Section, plain_row};
 use filemar_core::cloud::server::ServerAddress;
 use filemar_core::remote::{RemotePath, Server};
 use filemar_core::settings::Settings;
@@ -30,10 +30,10 @@ pub(super) fn rows(settings: &Settings, net: &crate::network::NetSnapshot) -> Ve
             }
             Some(remote) => {
                 shown.push(remote.server);
-                rows.push(dimmed(address.title(), entry()));
+                rows.push(dimmed(address.title(), entry(), &server.address));
             }
             None if mounted(&address) => {}
-            None => rows.push(dimmed(address.title(), entry())),
+            None => rows.push(dimmed(address.title(), entry(), &server.address)),
         }
     }
     // Servers connected without "Remember", while they are connected.
@@ -44,8 +44,10 @@ pub(super) fn rows(settings: &Settings, net: &crate::network::NetSnapshot) -> Ve
     rows
 }
 
-fn dimmed(title: String, path: PathBuf) -> Row {
-    Row { dim: true, place: Some(PlaceIcon::NetworkDriveOff), ..plain_row(Section::Network, title.into(), path) }
+fn dimmed(title: String, path: PathBuf, address: &str) -> Row {
+    let action = Some(RowAction::Connect(address.to_owned()));
+    let row = plain_row(Section::Network, title.into(), path);
+    Row { dim: true, place: Some(PlaceIcon::NetworkDriveOff), action, ..row }
 }
 
 /// A connected server: its address's folder, or the folder the login starts in.

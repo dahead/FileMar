@@ -8,10 +8,9 @@ use super::Root;
 use crate::commands::Cmd;
 use crate::list::FileList;
 use crate::shared::Shared;
-use crate::sidebar::{Row, SideAction};
+use crate::sidebar::Row;
 use filemar_core::copy_path::{PathFormat, PathStyle, format_paths};
 use filemar_core::places::Favorites as _;
-use filemar_core::remote;
 use gpui::{App, Context, Entity, Window};
 use std::path::{Path, PathBuf};
 
@@ -25,7 +24,7 @@ enum Source<'a> {
 impl Source<'_> {
     /// The row stands for a real folder or file (not "This PC", the trash, a disconnected drive).
     fn real(row: &Row) -> bool {
-        !row.dim && !crate::archive::kind_of(&row.path).is_virtual()
+        !row.dim && !row.is_virtual()
     }
 
     /// The command has items to act on.
@@ -250,9 +249,7 @@ impl Root {
     /// the list.
     pub(super) fn open_row(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let Some(row) = self.pane_target() else { return false };
-        let path = row.path.clone();
-        let action = if row.file { SideAction::OpenFile(path) } else { SideAction::Go(path) };
-        self.side_action(action, window, cx);
+        self.side_action(row.open_action(), window, cx);
         true
     }
 
@@ -271,7 +268,7 @@ impl Root {
     pub(super) fn item_properties(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(row) = self.pane_target() {
             let volume = !row.sub
-                && !remote::is_remote(&row.path)
+                && !crate::archive::kind_of(&row.path).is_remote()
                 && (row.section == crate::sidebar::Section::Drives
                     || row.network.is_some()
                     || row.path.parent().is_none());

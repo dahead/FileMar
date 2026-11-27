@@ -15,6 +15,7 @@ pub use tree::Tree;
 
 use filemar_core::i18n::t;
 use filemar_core::paths::PathCase;
+use filemar_core::place::Place;
 use filemar_core::settings::Settings;
 use filemar_platform::{Location, LocationGroup, LocationKind, PlaceIcon};
 use gpui::SharedString;
@@ -42,6 +43,11 @@ pub enum SideAction {
     HideCloud(filemar_core::cloud::CloudId),
     /// Read the sync clients' folders again.
     RefreshCloud,
+    /// Mount the volume of a row that is not mounted (its device), then show it.
+    Mount(String),
+    /// Connect a remembered server's row (its address): at once with a known login, else through "Connect to
+    /// server".
+    ConnectRemembered(String),
     /// Open "Connect to server" for a remembered server (address, user).
     ConnectServer(String, String),
     /// Forget a remembered server (its address).
@@ -91,6 +97,35 @@ pub struct Row {
     pub place: Option<PlaceIcon>,
     /// A cloud folder or rsync pair: provider, account.
     pub cloud: Option<Box<CloudTag>>,
+    /// What a click does instead of showing a place (a volume to mount, a server to connect); the row's path is
+    /// then only its key in the pane.
+    pub action: Option<RowAction>,
+}
+
+/// A row that stands for an action instead of a place.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum RowAction {
+    /// A volume that is not mounted (its device): mount it.
+    Mount(String),
+    /// A remembered server that is not connected (its address): connect it.
+    Connect(String),
+}
+
+impl Row {
+    /// No folder of the file system: a virtual folder (This PC, the trash, a tag, a saved search) or an action.
+    pub fn is_virtual(&self) -> bool {
+        self.action.is_some() || crate::archive::kind_of(&self.path).is_virtual()
+    }
+
+    /// What a click (or Open) on the row does: its action, open its file, or show its folder.
+    pub fn open_action(&self) -> SideAction {
+        match &self.action {
+            Some(RowAction::Mount(device)) => SideAction::Mount(device.clone()),
+            Some(RowAction::Connect(address)) => SideAction::ConnectRemembered(address.clone()),
+            None if self.file => SideAction::OpenFile(self.path.clone()),
+            None => SideAction::Go(self.path.clone()),
+        }
+    }
 }
 
 /// A header or a row of the pane.
@@ -239,6 +274,7 @@ fn plain_row(section: Section, name: SharedString, path: PathBuf) -> Row {
         saved_search: false,
         place: None,
         cloud: None,
+        action: None,
     }
 }
 
@@ -246,7 +282,7 @@ fn plain_row(section: Section, name: SharedString, path: PathBuf) -> Row {
 fn tag_rows(settings: &Settings) -> Vec<Row> {
     let defs = settings.tags.as_deref().unwrap_or_default();
     let row = |d: &filemar_core::tags::TagDef| {
-        let path = filemar_core::virtual_folder::tag_path(&d.name);
+        let path = Place::tag(&d.name).into_path();
         Row { tag: Some(d.color), ..plain_row(Section::Tags, d.name.clone().into(), path) }
     };
     defs.iter().map(row).collect()
@@ -255,7 +291,7 @@ fn tag_rows(settings: &Settings) -> Vec<Row> {
 /// One row per saved search, in their order.
 fn saved_search_rows(settings: &Settings) -> Vec<Row> {
     let row = |s: &filemar_core::saved_search::SavedSearch| {
-        let path = filemar_core::virtual_folder::search_path(&s.name);
+        let path = Place::saved_search(&s.name).into_path();
         Row { saved_search: true, ..plain_row(Section::SavedSearches, s.name.clone().into(), path) }
     };
     settings.saved_searches.iter().map(row).collect()
@@ -292,15 +328,12 @@ fn location_rows(
     // "This PC" leads the drives: all drives and mounted volumes as one folder.
     let this_pc = drives.then(|| Row {
         place: Some(PlaceIcon::ThisPc),
-        ..plain_row(section, t("common.this_pc").into(), PathBuf::from(filemar_core::virtual_folder::THIS_PC))
+        ..plain_row(section, t("common.this_pc").into(), Place::this_pc().into_path())
     });
     // The trash follows This PC (Nautilus and Dolphin list it with the places; Explorer's is on the desktop).
     let trash = drives.then(|| {
         let name = t(filemar_platform::current().capabilities().trash_name).into();
-        Row {
-            place: Some(PlaceIcon::Trash),
-            ..plain_row(section, name, PathBuf::from(filemar_core::virtual_folder::TRASH))
-        }
+        Row { place: Some(PlaceIcon::Trash), ..plain_row(section, name, Place::trash().into_path()) }
     });
     // Network locations and drives come from the monitor once it has looked (drives mapped or plugged in later
     // included).
@@ -338,6 +371,7 @@ fn location_rows(
                 }
                 _ => None,
             },
+            action: None,
         }
     }));
     let mut rows: Vec<Row> = rows.collect();
@@ -345,7 +379,13 @@ fn location_rows(
     if drives {
         rows.extend(net.volumes.iter().map(|v| {
             let path = PathBuf::from(format!("{}{}", filemar_core::virtual_folder::MOUNT_PREFIX, v.device));
-            Row { dim: true, place: Some(PlaceIcon::FixedDrive), ..plain_row(section, v.name.clone().into(), path) }
+            let action = Some(RowAction::Mount(v.device.clone()));
+            Row {
+                dim: true,
+                place: Some(PlaceIcon::FixedDrive),
+                action,
+                ..plain_row(section, v.name.clone().into(), path)
+            }
         }));
     }
     rows

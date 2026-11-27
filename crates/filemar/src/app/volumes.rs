@@ -95,7 +95,7 @@ impl Root {
     /// background and the other halves of split views.
     pub(crate) fn leave_volume(&mut self, volume: &Path, cx: &mut Context<Self>) {
         let case = Shared::get(cx).platform.path_case();
-        let this_pc = || PathBuf::from(filemar_core::virtual_folder::THIS_PC);
+        let this_pc = || filemar_core::place::Place::this_pc().into_path();
         let active = self.tabs.active;
         for (index, tab) in self.tabs.tabs.iter_mut().enumerate() {
             if !case.is_under(tab.path(), volume) {
@@ -116,16 +116,16 @@ impl Root {
         cx.notify();
     }
 
-    /// "Eject" and "Unmount" for the drive at `path` (navigation pane, This PC), as far as they apply; "Mount" for
-    /// a volume that is not mounted.
+    /// "Mount" for a volume that is not mounted (its device; a row of the navigation pane).
+    pub(super) fn mount_entries(device: &str, root: &WeakEntity<Root>) -> Vec<MenuEntry> {
+        vec![volume_entry(tr_mark!("drive.mount"), VolumeOp::Mount(device.to_owned()), root)]
+    }
+
+    /// "Eject" and "Unmount" for the drive at `path` (navigation pane, This PC), as far as they apply.
     pub(super) fn volume_entries(path: &Path, root: &WeakEntity<Root>, cx: &App) -> Vec<MenuEntry> {
         let shared = Shared::get(cx);
         let snapshot = shared.network.snapshot();
         let mut entries = Vec::new();
-        if let Some(device) = filemar_core::virtual_folder::mount_device(path) {
-            entries.push(volume_entry(tr_mark!("drive.mount"), VolumeOp::Mount(device.to_owned()), root));
-            return entries;
-        }
         let Some(loc) = snapshot.drives.iter().find(|l| l.path == path) else { return entries };
         if matches!(loc.kind, LocationKind::RemovableDrive | LocationKind::OpticalDrive) {
             entries.push(volume_entry(tr_mark!("drive.eject"), VolumeOp::Eject(path.to_path_buf()), root));

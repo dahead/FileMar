@@ -14,8 +14,8 @@ use crate::theme::{Palette, metrics as m};
 use crate::widgets::{self, InputEvent, TextInput};
 use filemar_core::i18n::t;
 use filemar_core::saved_search::{self, SavedSearch};
+use filemar_core::tags;
 use filemar_core::undo::UndoEntry;
-use filemar_core::{tags, virtual_folder};
 use gpui::{
     AnyElement, AppContext as _, Context, Entity, Focusable as _, InteractiveElement as _, IntoElement, KeyDownEvent,
     MouseButton, ParentElement as _, StatefulInteractiveElement as _, Styled as _, Subscription, Window, deferred, div,
@@ -52,7 +52,7 @@ pub struct SideRename {
 /// Whether `row`'s item is a folder or file the pane may rename, delete and cut: not drives, network locations,
 /// the user folders or cloud roots (their subfolders are), like in Explorer.
 pub(super) fn side_item_movable(row: &Row) -> bool {
-    if virtual_folder::is_virtual(&row.path) || row.dim {
+    if row.is_virtual() || row.dim {
         return false;
     }
     let fixed = matches!(row.section, Section::Drives | Section::QuickAccess | Section::Cloud);
@@ -69,7 +69,8 @@ impl Root {
         if row.tag.is_some() {
             return Some((Target::Tag(row.name.to_string()), row.name.to_string()));
         }
-        let local = !filemar_core::remote::is_remote(&row.path) && !crate::archive::in_archive(&row.path);
+        let kind = crate::archive::kind_of(&row.path);
+        let local = !kind.is_remote() && !kind.in_archive();
         let name = row.path.file_name()?.to_string_lossy().into_owned();
         (local && side_item_movable(row)).then(|| (Target::Item(row.path.clone()), name))
     }

@@ -135,13 +135,9 @@ impl Root {
         };
         match action {
             // A volume that is not mounted is mounted, then shown.
-            SideAction::Go(path) if filemar_core::virtual_folder::mount_device(&path).is_some() => {
-                let device = filemar_core::virtual_folder::mount_device(&path).unwrap_or_default().to_owned();
-                self.volume_op(super::volumes::VolumeOp::Mount(device), cx);
-            }
+            SideAction::Mount(device) => self.volume_op(super::volumes::VolumeOp::Mount(device), cx),
             // A remembered server that is not connected: "Connect to server" with its address and user.
-            SideAction::Go(path) if filemar_core::virtual_folder::remembered_server(&path).is_some() => {
-                let address = filemar_core::virtual_folder::remembered_server(&path).unwrap_or_default().to_owned();
+            SideAction::ConnectRemembered(address) => {
                 let servers = &Shared::get(cx).settings.cloud.servers;
                 let user = servers.iter().find(|s| s.address == address).map(|s| s.user.clone()).unwrap_or_default();
                 if !self.connect_remembered(&address, &user, window, cx) {

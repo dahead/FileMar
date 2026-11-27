@@ -184,6 +184,7 @@ impl Sidebar {
                 saved_search: false,
                 place: None,
                 cloud: None,
+                action: None,
             };
             self.push_tree(child, out);
         }
@@ -203,6 +204,7 @@ impl Sidebar {
                 saved_search: false,
                 place: None,
                 cloud: None,
+                action: None,
             };
             out.push(row);
         }
