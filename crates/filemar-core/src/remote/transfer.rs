@@ -308,9 +308,7 @@ impl Work<'_> {
         let mut output = to.create()?;
         let mut buf = vec![0u8; CHUNK];
         loop {
-            if self.control.checkpoint().is_err() {
-                return Err(io::ErrorKind::Interrupted.into());
-            }
+            self.control.checkpoint()?;
             let n = match input.read(&mut buf) {
                 Ok(0) => break,
                 Ok(n) => n,
