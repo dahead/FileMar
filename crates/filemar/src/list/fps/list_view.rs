@@ -2,7 +2,7 @@
 
 use super::super::FileList;
 use super::super::geom::V2;
-use super::super::view::{DragOver, KeyUse, ListView};
+use super::super::view::{DragOver, FrameInfo, KeyUse, ListView};
 use super::super::view_cx::{ViewMut, ViewRead};
 use super::Fps;
 use filemar_core::settings::ViewMode;
@@ -20,21 +20,27 @@ impl ListView for Fps {
     }
 
     /// A glide or beam that ended does what it was for before the frame is painted.
-    fn advance(&mut self, vcx: &mut ViewMut<'_>, _: Bounds<Pixels>, _: &mut Window, cx: &mut Context<FileList>) {
+    fn advance(
+        &mut self,
+        vcx: &mut ViewMut<'_>,
+        _: Bounds<Pixels>,
+        _: &mut Window,
+        cx: &mut Context<FileList>,
+    ) -> FrameInfo {
         let now = crate::anim::now();
-        self.frame = (now, self.arrive(vcx, now, cx));
+        FrameInfo { now, more: self.arrive(vcx, now, cx) }
     }
 
     fn paint(
         &mut self,
         vcx: &mut ViewMut<'_>,
         b: Bounds<Pixels>,
+        f: FrameInfo,
         h: Hitbox,
         w: &mut Window,
         cx: &mut Context<FileList>,
     ) {
-        let (now, arrived) = self.frame;
-        self.paint_frame(vcx, (b, now, arrived), h, w, cx);
+        self.paint_frame(vcx, (b, f.now, f.more), h, w, cx);
     }
 
     /// Every key is the room's: the list's own keys stay off.

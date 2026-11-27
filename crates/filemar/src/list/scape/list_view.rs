@@ -3,7 +3,7 @@
 
 use super::super::FileList;
 use super::super::geom::V2;
-use super::super::view::{DragOver, KeyUse, ListView};
+use super::super::view::{DragOver, FrameInfo, KeyUse, ListView};
 use super::super::view_cx::{ViewMut, ViewRead};
 use super::Scape;
 use filemar_core::settings::ViewMode;
@@ -15,6 +15,7 @@ impl ListView for Scape {
         &mut self,
         vcx: &mut ViewMut<'_>,
         b: Bounds<Pixels>,
+        _: FrameInfo,
         h: Hitbox,
         w: &mut Window,
         cx: &mut Context<FileList>,

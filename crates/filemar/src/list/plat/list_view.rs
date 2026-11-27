@@ -2,7 +2,7 @@
 
 use super::super::FileList;
 use super::super::geom::V2;
-use super::super::view::{DragOver, KeyUse, ListView};
+use super::super::view::{DragOver, FrameInfo, KeyUse, ListView};
 use super::super::view_cx::{ViewMut, ViewRead};
 use super::Plat;
 use filemar_core::settings::ViewMode;
@@ -20,21 +20,27 @@ impl ListView for Plat {
     }
 
     /// Follows the list and moves the character, so a door taken has led to its folder when the frame is painted.
-    fn advance(&mut self, vcx: &mut ViewMut<'_>, b: Bounds<Pixels>, w: &mut Window, cx: &mut Context<FileList>) {
+    fn advance(
+        &mut self,
+        vcx: &mut ViewMut<'_>,
+        b: Bounds<Pixels>,
+        w: &mut Window,
+        cx: &mut Context<FileList>,
+    ) -> FrameInfo {
         let now = crate::anim::now();
-        self.frame = (now, self.advance_frame(vcx, (b, now), w, cx));
+        FrameInfo { now, more: self.advance_frame(vcx, (b, now), w, cx) }
     }
 
     fn paint(
         &mut self,
         vcx: &mut ViewMut<'_>,
         b: Bounds<Pixels>,
+        f: FrameInfo,
         h: Hitbox,
         w: &mut Window,
         cx: &mut Context<FileList>,
     ) {
-        let (now, moving) = self.frame;
-        self.paint_frame(vcx, (b, now, moving), h, w, cx);
+        self.paint_frame(vcx, (b, f.now, f.more), h, w, cx);
     }
 
     /// Every key is the level's: the list's own keys stay off.

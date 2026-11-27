@@ -36,6 +36,15 @@ pub(super) struct ViewTip {
     pub text: SharedString,
 }
 
+/// What [`ListView::advance`] leaves for the [`ListView::paint`] of the same frame.
+#[derive(Clone, Copy)]
+pub(super) struct FrameInfo {
+    /// The frame's time ([`crate::anim::now`]).
+    pub now: f64,
+    /// Another frame follows already (something moved or arrived while advancing).
+    pub more: bool,
+}
+
 pub(super) trait ListView {
     /// The view was switched to from `from` (a mode of another view).
     fn enter(&mut self, _vcx: &mut ViewMut<'_>, _from: ViewMode) {}
@@ -44,21 +53,23 @@ pub(super) trait ListView {
     fn leave(&mut self, _vcx: &mut ViewMut<'_>, _window: &mut Window) {}
 
     /// The first part of a frame, in a call of its own before [`Self::paint`]: what it asks the list to do (a door
-    /// taken to another folder) has happened when the frame is painted.
+    /// taken to another folder) has happened when the frame is painted. Returns what that paint gets.
     fn advance(
         &mut self,
         _vcx: &mut ViewMut<'_>,
         _bounds: Bounds<Pixels>,
         _window: &mut Window,
         _cx: &mut Context<FileList>,
-    ) {
+    ) -> FrameInfo {
+        FrameInfo { now: crate::anim::now(), more: false }
     }
 
-    /// Paints a frame and registers the view's mouse listeners for it.
+    /// Paints a frame (`frame`: what [`Self::advance`] returned for it) and registers the view's mouse listeners.
     fn paint(
         &mut self,
         vcx: &mut ViewMut<'_>,
         bounds: Bounds<Pixels>,
+        frame: FrameInfo,
         hitbox: Hitbox,
         window: &mut Window,
         cx: &mut Context<FileList>,
@@ -270,8 +281,8 @@ impl FileList {
         if kind == ViewKind::Classic {
             return self.paint_classic(bounds, hitbox, window, cx);
         }
-        self.with_view(cx, |v, vcx, cx| v.advance(vcx, bounds, window, cx));
-        self.with_view(cx, |v, vcx, cx| v.paint(vcx, bounds, hitbox.clone(), window, cx));
+        let frame = self.with_view(cx, |v, vcx, cx| v.advance(vcx, bounds, window, cx));
+        self.with_view(cx, |v, vcx, cx| v.paint(vcx, bounds, frame, hitbox.clone(), window, cx));
         // Metro's departures board is the list's own rows too: the list paints it after the map.
         if kind == ViewKind::Metro {
             self.paint_metro_board_frame(hitbox, window, cx);
@@ -305,5 +316,14 @@ impl FileList {
 /// The classic views' trait methods are the defaults, on the list's own grid.
 impl ListView for super::view_states::ClassicState {
     /// Never called: the list paints its own rows, as their painting needs the whole list.
-    fn paint(&mut self, _: &mut ViewMut<'_>, _: Bounds<Pixels>, _: Hitbox, _: &mut Window, _: &mut Context<FileList>) {}
+    fn paint(
+        &mut self,
+        _: &mut ViewMut<'_>,
+        _: Bounds<Pixels>,
+        _: FrameInfo,
+        _: Hitbox,
+        _: &mut Window,
+        _: &mut Context<FileList>,
+    ) {
+    }
 }

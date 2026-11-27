@@ -122,8 +122,6 @@ pub(super) struct Fps {
     hud: hud::Hits,
     /// The mouse was captured once: the controls hint is gone.
     captured_once: bool,
-    /// The time of the frame being painted, and whether a glide or beam ended for it (set before it is painted).
-    frame: (f64, bool),
 }
 
 impl Fps {

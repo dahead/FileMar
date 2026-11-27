@@ -137,8 +137,6 @@ pub(super) struct Plat {
     opened: Option<f64>,
     live: live::Live,
     scan: live::Scan,
-    /// The time of the frame being painted, and whether the next one moves on (set before it is painted).
-    frame: (f64, bool),
     hud: hud::Hits,
     /// The character moved once: the controls hint is gone.
     moved_once: bool,

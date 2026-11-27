@@ -3,7 +3,7 @@
 
 use super::super::FileList;
 use super::super::geom::{Rect, V2};
-use super::super::view::{DragOver, KeyUse, ListView, ViewTip};
+use super::super::view::{DragOver, FrameInfo, KeyUse, ListView, ViewTip};
 use super::super::view_cx::{ViewMut, ViewRead};
 use super::Metro;
 use crate::shared::Shared;
@@ -21,6 +21,7 @@ impl ListView for Metro {
         &mut self,
         vcx: &mut ViewMut<'_>,
         b: Bounds<Pixels>,
+        _: FrameInfo,
         h: Hitbox,
         w: &mut Window,
         cx: &mut Context<FileList>,
