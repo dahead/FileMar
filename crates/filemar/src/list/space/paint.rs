@@ -18,7 +18,7 @@ use filemar_core::settings::ViewMode;
 use gpui::{Bounds, Context, Hitbox, Pixels, Rgba, Window};
 
 impl Space {
-    pub(in crate::list) fn paint(
+    pub(in crate::list) fn paint_frame(
         &mut self,
         vcx: &mut ViewMut<'_>,
         bounds: Bounds<Pixels>,
@@ -39,7 +39,7 @@ impl Space {
         let pointer = V2::from_point(window.mouse_position());
         vcx.core.pointer.pos = pointer;
         let over = hitbox.is_hovered(window);
-        let old_tip = self.tip(&vcx.read()).map(|t| t.1);
+        let old_tip = self.tip_spot(&vcx.read()).map(|t| t.1);
         let moving = match vcx.core.mode() {
             ViewMode::Treemap => self.treemap_layout(now, duration),
             ViewMode::Sunburst => self.sunburst_layout(now, duration),
@@ -62,7 +62,7 @@ impl Space {
                 _ => self.paint_icicle_bars(vcx, pt, &colors),
             });
         }
-        if self.tip(&vcx.read()).map(|t| t.1) != old_tip {
+        if self.tip_spot(&vcx.read()).map(|t| t.1) != old_tip {
             cx.notify(); // the tooltip target moved (render places it)
         }
         if moving {

@@ -10,6 +10,7 @@ use super::receive::Async;
 use super::selection::Selection;
 use super::{deep, pointer, scroll};
 use crate::theme::Palette;
+use crate::theme::metrics as m;
 use filemar_core::listing::Listing;
 use filemar_core::listing::changes::NameIndex;
 use filemar_core::listing::sort::SortOrder;
@@ -21,6 +22,10 @@ use gpui::FocusHandle;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::mpsc::Sender;
+use std::time::Instant;
+
+/// Distance from the list edge in which a drag scrolls the list.
+const DRAG_SCROLL_EDGE: f32 = 28.0;
 
 pub(super) struct ListCore {
     pub platform: &'static dyn Platform,
@@ -227,5 +232,59 @@ impl ListCore {
                 }
             }
         });
+    }
+
+    // The grid of rows of the classic views (and of metro's board): hits, anchors, the drag's edge scrolling.
+
+    pub(super) fn to_content(&self, p: V2) -> V2 {
+        p - self.origin
+    }
+
+    /// The row of the list's grid under window point `p`, not on the scroll bar.
+    pub(super) fn grid_row_at(&self, p: V2) -> Option<usize> {
+        if !self.body.contains(p) || self.scroll.on_bar(p) {
+            return None;
+        }
+        self.grid_hit(p)
+    }
+
+    /// The row of the list's grid at window point `p`.
+    pub(super) fn grid_hit(&self, p: V2) -> Option<usize> {
+        self.layout.hit(self.to_content(p), self.view.len())
+    }
+
+    /// Below the start of the cursor item in the list's grid, if it is in view.
+    pub(super) fn cursor_anchor(&self) -> Option<gpui::Point<gpui::Pixels>> {
+        let cursor = self.sel.cursor?;
+        let row = super::selection::row_of(&self.view, cursor)?;
+        let rect = self.layout.item_rect(row).translate(self.origin);
+        let at = super::geom::v2(rect.left() + 24.0, rect.bottom());
+        self.body.contains(at).then(|| at.to_point())
+    }
+
+    /// Window position of the grid's top left corner (with the details' header) in the last paint.
+    pub(super) fn grid_origin(&self) -> (f32, f32) {
+        let top = if self.mode() == ViewMode::Details { m::LIST_HEADER_HEIGHT } else { 0.0 };
+        (self.body.left(), self.body.top() - top)
+    }
+
+    /// Scrolls the list while a drag is near its top or bottom edge, faster nearer the edge.
+    pub(super) fn drag_scroll(&mut self, p: V2) {
+        let now = Instant::now();
+        let dt = self.drag_tick.map_or(0.0, |t| now.duration_since(t).as_secs_f32()).min(0.05);
+        self.drag_tick = Some(now);
+        let clip = self.body;
+        let speed = |depth: f32| (1.0 - depth / DRAG_SCROLL_EDGE).clamp(0.2, 1.0) * m::AUTOSCROLL_SPEED * dt;
+        let mut delta = V2::ZERO;
+        if p.y < clip.top() + DRAG_SCROLL_EDGE {
+            delta.y = speed(p.y - clip.top());
+        } else if p.y > clip.bottom() - DRAG_SCROLL_EDGE {
+            delta.y = -speed(clip.bottom() - p.y);
+        }
+        if delta != V2::ZERO {
+            let before = self.scroll.offset;
+            self.scroll.by(delta);
+            self.origin = self.origin - (self.scroll.offset - before);
+        }
     }
 }

@@ -285,7 +285,7 @@ impl Timeline {
     }
 
     /// A key went down in the timeline; returns whether it was taken (moving through the towers and segments).
-    pub(in crate::list) fn key_down(
+    pub(in crate::list) fn key_pressed(
         &mut self,
         vcx: &mut ViewMut<'_>,
         ks: &Keystroke,

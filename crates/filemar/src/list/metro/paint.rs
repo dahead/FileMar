@@ -26,13 +26,14 @@ pub(in crate::list) struct MapFrame {
     pub colors: MetroColors,
     /// The map glides into a new layout: more frames follow.
     pub moving: bool,
-    /// The station whose tooltip shows, before this frame.
+    /// The station whose tooltip shows, and the list's tooltip (a shortened name on the board), before this frame.
     pub old_tip: Option<u32>,
+    pub old_list_tip: Option<u32>,
 }
 
 impl Metro {
     /// Paints the map into `area` (the view `whole` without the board) and keeps it fitting the tab's folder.
-    pub(in crate::list) fn paint(
+    pub(super) fn paint_map(
         &mut self,
         vcx: &mut ViewMut<'_>,
         (whole, area): (Rect, Rect),
@@ -58,6 +59,8 @@ impl Metro {
         let over = hitbox.is_hovered(window);
         let mut moving = false;
         let old_tip = self.tip.map(|t| t.1);
+        // The station's tooltip, or (on the board) that of a shortened name.
+        let old_list_tip = vcx.core.pointer.tip.take().map(|t| t.1);
         Icons::ensure(cx);
         cx.update_global::<Icons, _>(|icons, cx| {
             vcx.core.icon_generation(icons);
@@ -96,7 +99,7 @@ impl Metro {
             });
             self.counts = counts;
         });
-        MapFrame { colors, moving, old_tip }
+        MapFrame { colors, moving, old_tip, old_list_tip }
     }
 
     /// The station whose tooltip shows.

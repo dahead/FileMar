@@ -1,83 +1,101 @@
-//! The metro map behind [`ListView`].
+//! The metro map behind [`ListView`]; when it is left, its tree scan keeps running and its map stays. The view paints
+//! the map; the departures board beside it is the list's own rows, which the list paints after it.
 
 use super::super::FileList;
-use super::super::geom::V2;
+use super::super::geom::{Rect, V2};
 use super::super::view::{DragOver, KeyUse, ListView, ViewTip};
+use super::super::view_cx::{ViewMut, ViewRead};
+use super::Metro;
+use crate::shared::Shared;
 use filemar_core::settings::ViewMode;
 use gpui::{Bounds, Context, Hitbox, KeyDownEvent, Pixels, Point, SharedString, Window};
 use std::path::PathBuf;
 
-pub(in crate::list) struct MetroView;
-
-impl ListView for MetroView {
-    fn enter(&self, list: &mut FileList, _: ViewMode, cx: &mut Context<FileList>) {
-        list.with_views(cx, |v, _, _| v.metro.entered());
+impl ListView for Metro {
+    fn enter(&mut self, _: &mut ViewMut<'_>, _: ViewMode) {
+        self.entered();
     }
 
-    /// Its tree scan keeps running and its map stays.
-    fn leave(&self, _: &mut FileList, _: &mut Window, _: &mut Context<FileList>) {}
-
-    fn paint(&self, list: &mut FileList, b: Bounds<Pixels>, h: Hitbox, w: &mut Window, cx: &mut Context<FileList>) {
-        list.paint_metro(b, h, w, cx);
+    /// Paints the map beside the board's place and leaves what the board needs in [`Metro::frame`].
+    fn paint(
+        &mut self,
+        vcx: &mut ViewMut<'_>,
+        b: Bounds<Pixels>,
+        h: Hitbox,
+        w: &mut Window,
+        cx: &mut Context<FileList>,
+    ) {
+        let whole = Rect::from_bounds(b);
+        let area = self.board.split(whole, Shared::get(cx).settings.metro_board_width);
+        self.frame = Some(self.paint_map(vcx, (whole, area), &h, w, cx));
     }
 
-    fn key_down(&self, list: &mut FileList, e: &KeyDownEvent, _: &mut Window, cx: &mut Context<FileList>) -> KeyUse {
-        let used = list.with_views(cx, |v, vcx, cx| v.metro.key_down(vcx, &e.keystroke, cx));
-        if used { KeyUse::Used } else { KeyUse::ListKeys }
+    fn key_down(
+        &mut self,
+        vcx: &mut ViewMut<'_>,
+        e: &KeyDownEvent,
+        _: &mut Window,
+        cx: &mut Context<FileList>,
+    ) -> KeyUse {
+        if self.key_pressed(vcx, &e.keystroke, cx) { KeyUse::Used } else { KeyUse::ListKeys }
     }
 
     /// The map's stations, unless the board has the keys.
-    fn type_ahead(&self, list: &mut FileList, prefix: &str, skip_current: bool, cx: &mut Context<FileList>) -> bool {
-        if list.metro_board_keys() {
+    fn type_ahead(
+        &mut self,
+        vcx: &mut ViewMut<'_>,
+        prefix: &str,
+        skip_current: bool,
+        cx: &mut Context<FileList>,
+    ) -> bool {
+        if self.board.has_keys() {
             return false;
         }
-        list.with_views(cx, |v, vcx, cx| v.metro.type_ahead(vcx, prefix, skip_current, cx));
-        list.type_ahead_typed(cx);
+        self.type_ahead_to(vcx, prefix, skip_current, cx);
         true
     }
 
-    fn row_at(&self, list: &FileList, p: V2) -> Option<usize> {
-        list.metro_board_row_at(p)
+    fn row_at(&self, vcx: &ViewRead<'_>, p: V2) -> Option<usize> {
+        self.board.row_at(vcx.core, p)
     }
 
     /// The map's stations take drops; the board's rows are the list's own.
-    fn drag_over(&self, list: &mut FileList, p: V2, dragged: &[PathBuf], cx: &mut Context<FileList>) -> DragOver {
-        let board = list.metro_board_holds(p);
-        let (before, target) = list.with_views(cx, |v, vcx, _| {
-            let before = v.metro.drop_station();
-            v.metro.forget_drop();
-            (before, if board { None } else { v.metro.drop_target(vcx, p, dragged) })
-        });
-        let target = if board { list.grid_drop_target(p, dragged, FileList::grid_hit) } else { target };
-        DragOver { target, changed: list.read_views(|v, _| v.metro.drop_station()) != before }
+    fn drag_over(&mut self, vcx: &mut ViewMut<'_>, p: V2, dragged: &[PathBuf], _: &mut Context<FileList>) -> DragOver {
+        let before = self.drop_station();
+        self.forget_drop();
+        let target = match self.board.holds(p) {
+            true => vcx.grid_drop_target(p, dragged, |vcx, p| vcx.core.grid_hit(p)),
+            false => self.drop_target(vcx, p, dragged),
+        };
+        DragOver { target, changed: self.drop_station() != before }
     }
 
-    fn drag_left(&self, list: &mut FileList, cx: &mut Context<FileList>) -> bool {
-        list.with_views(cx, |v, _, _| v.metro.forget_drop())
+    fn drag_left(&mut self, _: &mut ViewMut<'_>, _: &mut Context<FileList>) -> bool {
+        self.forget_drop()
     }
 
-    fn context_anchor(&self, list: &FileList) -> Option<Point<Pixels>> {
-        list.read_views(|v, vcx| v.metro.context_anchor(vcx))
+    fn context_anchor(&self, vcx: &ViewRead<'_>) -> Option<Point<Pixels>> {
+        self.menu_anchor(vcx)
     }
 
-    fn origin(&self, list: &FileList) -> (f32, f32) {
-        list.read_views(|v, _| v.metro.origin())
+    /// The top left corner of the map and the board together.
+    fn origin(&self, _: &ViewRead<'_>) -> (f32, f32) {
+        (self.whole.left(), self.whole.top())
     }
 
-    fn tip(&self, list: &FileList) -> Option<ViewTip> {
-        list.read_views(|v, vcx| {
-            let (rect, node) = v.metro.tip(vcx)?;
-            Some(ViewTip { rect, id: ("metro_tip", node as usize), text: SharedString::from(v.metro.tip_text(node)) })
-        })
+    /// The station under the pointer: its circle on screen and its node.
+    fn tip(&self, _: &ViewRead<'_>) -> Option<ViewTip> {
+        let (rect, node) = self.tip?;
+        Some(ViewTip { rect, id: ("metro_tip", node as usize), text: SharedString::from(self.tip_text(node)) })
     }
 
     /// The map zooms around its middle.
-    fn zoom(&self, list: &mut FileList, larger: bool, cx: &mut Context<FileList>) -> bool {
-        list.with_views(cx, |v, _, cx| v.metro.zoom(larger, cx));
+    fn zoom(&mut self, _: &mut ViewMut<'_>, larger: bool, cx: &mut Context<FileList>) -> bool {
+        self.zoom_step(larger, cx);
         true
     }
 
-    fn can_zoom(&self, _: &FileList, _: bool) -> Option<bool> {
+    fn can_zoom(&self, _: &ViewRead<'_>, _: bool) -> Option<bool> {
         Some(true)
     }
 }

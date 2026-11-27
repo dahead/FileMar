@@ -4,14 +4,12 @@
 
 use super::FileList;
 use super::geom::V2;
-use super::view::{DragOver, view_of};
+use super::view::DragOver;
 pub use crate::ops::clip::CutMark;
-use crate::theme::metrics as m;
 use filemar_core::listing::FileItem;
 use gpui::Context;
 use std::collections::HashSet;
 use std::path::PathBuf;
-use std::time::Instant;
 
 /// The cut items of the shown folder, by item index.
 #[derive(Default)]
@@ -20,9 +18,6 @@ pub(super) struct CutItems {
     key: (u64, u64, u64, usize),
     pub(super) items: HashSet<u32>,
 }
-
-/// Distance from the list edge in which a drag scrolls the list.
-const DRAG_SCROLL_EDGE: f32 = 28.0;
 
 impl FileList {
     /// Follows the cut items of the clipboard (only work when the cut set, the folder or the items changed).
@@ -72,10 +67,9 @@ impl FileList {
     ) -> Option<PathBuf> {
         let p = V2::from_point(pos);
         let row = self.core.drop_row.take();
-        let view = view_of(self.core.mode());
         let over = match self.is_read_only() {
-            true => DragOver { target: None, changed: view.drag_left(self, cx) },
-            false => view.drag_over(self, p, dragged, cx),
+            true => DragOver { target: None, changed: self.with_view(cx, |v, vcx, cx| v.drag_left(vcx, cx)) },
+            false => self.with_view(cx, |v, vcx, cx| v.drag_over(vcx, p, dragged, cx)),
         };
         if over.changed || self.core.drop_row != row {
             cx.notify();
@@ -83,56 +77,10 @@ impl FileList {
         over.target
     }
 
-    /// The drop target in a grid of rows (`row_at` finds the row under a window point, after the edge scroll): a
-    /// folder row under the pointer (marked as the drop row), else the shown folder; `None` outside the list and
-    /// for a folder dropped onto itself.
-    pub(super) fn grid_drop_target(
-        &mut self,
-        p: V2,
-        dragged: &[PathBuf],
-        row_at: impl FnOnce(&Self, V2) -> Option<usize>,
-    ) -> Option<PathBuf> {
-        if !self.core.body.contains(p) {
-            return None;
-        }
-        self.drag_scroll(p);
-        if let Some(row) = row_at(self, p) {
-            let item = self.core.view[row] as usize;
-            if self.core.listing.item(item).is_dir() {
-                let path = self.item_path(item);
-                if dragged.contains(&path) {
-                    return None;
-                }
-                self.core.drop_row = Some(row);
-                return Some(path);
-            }
-        }
-        Some(self.core.folder.clone())
-    }
-
     /// The drag left the list or ended: no drop highlight.
     pub fn drag_left(&mut self, cx: &mut Context<Self>) {
-        if self.core.drop_row.take().is_some() | view_of(self.core.mode()).drag_left(self, cx) {
+        if self.core.drop_row.take().is_some() | self.with_view(cx, |v, vcx, cx| v.drag_left(vcx, cx)) {
             cx.notify();
-        }
-    }
-
-    pub(super) fn drag_scroll(&mut self, p: V2) {
-        let now = Instant::now();
-        let dt = self.core.drag_tick.map_or(0.0, |t| now.duration_since(t).as_secs_f32()).min(0.05);
-        self.core.drag_tick = Some(now);
-        let clip = self.core.body;
-        let speed = |depth: f32| (1.0 - depth / DRAG_SCROLL_EDGE).clamp(0.2, 1.0) * m::AUTOSCROLL_SPEED * dt;
-        let mut delta = V2::ZERO;
-        if p.y < clip.top() + DRAG_SCROLL_EDGE {
-            delta.y = speed(p.y - clip.top());
-        } else if p.y > clip.bottom() - DRAG_SCROLL_EDGE {
-            delta.y = -speed(clip.bottom() - p.y);
-        }
-        if delta != V2::ZERO {
-            let before = self.core.scroll.offset;
-            self.core.scroll.by(delta);
-            self.core.origin = self.core.origin - (self.core.scroll.offset - before);
         }
     }
 }

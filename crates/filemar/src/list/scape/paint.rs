@@ -30,7 +30,7 @@ const LABEL_MAX: f32 = 260.0;
 const PAD: f32 = 4.0;
 
 impl Scape {
-    pub(in crate::list) fn paint(
+    pub(in crate::list) fn paint_frame(
         &mut self,
         vcx: &mut ViewMut<'_>,
         bounds: Bounds<Pixels>,

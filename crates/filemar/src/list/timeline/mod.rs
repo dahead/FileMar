@@ -29,7 +29,6 @@ mod scenery;
 mod spot;
 mod sync;
 mod tips;
-pub(in crate::list) use list_view::TimelineView;
 
 use super::FileList;
 use super::geom::{Rect, V2, v2};
@@ -417,7 +416,7 @@ impl Timeline {
     }
 
     /// The row of the item under window point `p` (drop targets).
-    pub(super) fn row_at(&self, vcx: &ViewRead<'_>, p: V2) -> Option<usize> {
+    pub(super) fn row_under(&self, vcx: &ViewRead<'_>, p: V2) -> Option<usize> {
         if !self.current(vcx) {
             return None;
         }
@@ -472,7 +471,7 @@ impl Timeline {
     }
 
     /// One zoom step around the middle of the view (Ctrl+Plus, Ctrl+Minus).
-    pub(super) fn zoom(&mut self, vcx: &mut ViewMut<'_>, larger: bool, cx: &mut Context<FileList>) {
+    pub(super) fn zoom_step(&mut self, vcx: &mut ViewMut<'_>, larger: bool, cx: &mut Context<FileList>) {
         let factor = if larger { tm::ZOOM_STEP } else { 1.0 / tm::ZOOM_STEP };
         let f = self.frame;
         self.zoom_at(vcx, factor, (f.start() + f.end()) / 2.0, cx);

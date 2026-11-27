@@ -25,7 +25,7 @@ enum Step {
 
 impl Metro {
     /// A key went down on the metro map; returns whether it was taken.
-    pub(in crate::list) fn key_down(
+    pub(in crate::list) fn key_pressed(
         &mut self,
         vcx: &mut ViewMut<'_>,
         ks: &Keystroke,
@@ -128,7 +128,7 @@ impl Metro {
 
     /// Type-ahead on the map: the next station (after the focused one when `skip_current`) whose name starts with
     /// `prefix` (lowercase).
-    pub(in crate::list) fn type_ahead(
+    pub(in crate::list) fn type_ahead_to(
         &mut self,
         vcx: &mut ViewMut<'_>,
         prefix: &str,

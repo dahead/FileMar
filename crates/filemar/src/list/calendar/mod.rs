@@ -15,7 +15,6 @@ mod list_view;
 mod paint;
 mod pick;
 mod scan;
-pub(in crate::list) use list_view::CalendarView;
 
 use super::geom::Rect;
 use super::scan_job::Source;
@@ -124,7 +123,7 @@ fn repick(table: &Table, files: &[u32], paths: &mut Vec<PathBuf>, picked: &mut V
 
 impl Calendar {
     /// The tooltip to show: the hovered square or row on screen and a key of what it shows.
-    pub(in crate::list) fn tip(&self, vcx: &ViewRead<'_>) -> Option<(Rect, u64)> {
+    pub(in crate::list) fn tip_spot(&self, vcx: &ViewRead<'_>) -> Option<(Rect, u64)> {
         let (rect, spot) = self.tip.filter(|_| vcx.core.mode() == ViewMode::Calendar)?;
         let key = match spot {
             Spot::Day(d) => d as u64,

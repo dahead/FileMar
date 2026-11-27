@@ -21,9 +21,9 @@ const T: f32 = TILE_PX as f32;
 
 impl Plat {
     /// The first part of a frame at time `now`: follows the list and moves the character. Runs in a view call of
-    /// its own, so what a move leads to (a door taken to another folder) has happened when [`Self::paint`] draws
+    /// its own, so what a move leads to (a door taken to another folder) has happened when [`Self::paint_frame`] draws
     /// the frame; returns whether the next frame moves on.
-    pub(in crate::list) fn advance(
+    pub(super) fn advance_frame(
         &mut self,
         vcx: &mut ViewMut<'_>,
         (bounds, now): (Bounds<Pixels>, f64),
@@ -43,8 +43,8 @@ impl Plat {
         self.step(vcx, now, cx)
     }
 
-    /// Draws the frame `advance` moved on (`moving`: the next frame moves on).
-    pub(in crate::list) fn paint(
+    /// Draws the frame [`Self::advance_frame`] moved on (`moving`: the next frame moves on).
+    pub(super) fn paint_frame(
         &mut self,
         vcx: &mut ViewMut<'_>,
         (bounds, now, mut moving): (Bounds<Pixels>, f64, bool),

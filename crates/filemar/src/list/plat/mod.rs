@@ -43,7 +43,6 @@ mod sprites;
 mod stacks;
 mod thumbs;
 mod trash;
-pub(in crate::list) use list_view::PlatView;
 
 pub(in crate::list) use live::Found as PlatFound;
 pub(in crate::list) use trash::Checked as PlatTrashChecked;
@@ -138,6 +137,8 @@ pub(super) struct Plat {
     opened: Option<f64>,
     live: live::Live,
     scan: live::Scan,
+    /// The time of the frame being painted, and whether the next one moves on (set before it is painted).
+    frame: (f64, bool),
     hud: hud::Hits,
     /// The character moved once: the controls hint is gone.
     moved_once: bool,
@@ -404,7 +405,7 @@ impl Plat {
     }
 
     /// Where a context menu opened with the keyboard appears: at the character.
-    pub(in crate::list) fn context_anchor(&self) -> gpui::Point<gpui::Pixels> {
+    pub(in crate::list) fn menu_anchor(&self) -> gpui::Point<gpui::Pixels> {
         self.player_screen().to_point()
     }
 }

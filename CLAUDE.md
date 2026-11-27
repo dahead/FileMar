@@ -102,7 +102,11 @@ Crates under `crates/`:
     `Command::default_shortcut`. Settings store shortcuts in GPUI notation (`"ctrl-shift-t"`).
   - `list/` – `FileList`, one entity per tab painted on one canvas (loader, navigation + folder cache, selection,
     `layout.rs` geometry, rename, drag, `look.rs` the tab's look and saved folder views via core `folder_view`,
-    `scape/` 3D view, `timeline/` skyline view). It emits `ListEvent`s that `Root` subscribes to.
+    `scape/` 3D view, `timeline/` skyline view). It emits `ListEvent`s that `Root` subscribes to. Each view
+    implements `view::ListView` on its state in `view_states::ViewStates`; every call into a view goes through
+    `FileList::with_view`/`with_views`/`read_view`, which hand it a `ViewCx` (the mutable `core::ListCore` plus the
+    read-only `list_info::ListInfo`) and run the `ListRequest`s it made afterwards. View code never gets the
+    `FileList`; only the classic views' rows and metro's departures board are painted by the list itself.
   - `tabs/` tabs, groups and split pairs with the animated tab bar; `windows/` open windows and session saving;
     `runner/` single instance, tray, peers (other filemar processes), exit/restart; `ops/` background file
     operations, conflicts, undo and the per-drive job queue; `jobs/` the jobs tab (`::Jobs`); `terminal/` embedded

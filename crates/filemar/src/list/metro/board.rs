@@ -8,6 +8,7 @@
 //! between map and board.
 
 use super::super::canvas::Frame;
+use super::super::core::ListCore;
 use super::super::details;
 use super::super::geom::{Rect, V2, v2};
 use super::super::layout::Layout;
@@ -21,10 +22,9 @@ use crate::theme::metrics as m;
 use crate::theme::metro::{self as tm, MetroColors};
 use filemar_core::i18n::t;
 use filemar_core::settings::Column;
-use filemar_core::settings::ViewMode;
 use gpui::{
-    BorrowAppContext as _, Bounds, Context, CursorStyle, Hitbox, MouseButton, MouseDownEvent, MouseMoveEvent, Pixels,
-    ScrollWheelEvent, Window,
+    BorrowAppContext as _, Context, CursorStyle, Hitbox, MouseButton, MouseDownEvent, MouseMoveEvent, ScrollWheelEvent,
+    Window,
 };
 
 /// Opacity of the title's first line ("Departures").
@@ -58,29 +58,55 @@ impl Board {
     pub fn has_keys(&self) -> bool {
         self.focus && self.rect.is_some()
     }
+
+    /// Splits the view `whole` into the map and the board at the right (as wide as `setting`, 0: the default);
+    /// returns the map's area.
+    pub fn split(&mut self, whole: Rect, setting: f32) -> Rect {
+        if whole.width() < tm::BOARD_VIEW_MIN {
+            self.rect = None;
+            return whole;
+        }
+        let want = self.live.unwrap_or(if setting > 0.0 { setting } else { tm::BOARD_WIDTH });
+        let width = want.clamp(tm::BOARD_MIN, (whole.width() * tm::BOARD_SHARE_MAX).max(tm::BOARD_MIN));
+        let board = Rect::from_min_max(v2(whole.right() - width, whole.top()), whole.max);
+        self.rect = Some(board);
+        Rect::from_min_max(whole.min, v2(board.left(), whole.bottom()))
+    }
+
+    /// Whether `p` is on the board's divider (or the divider is dragged).
+    pub fn on_divider(&self, p: V2) -> bool {
+        self.resize.is_some()
+            || self.rect.is_some_and(|r| (p.x - r.left()).abs() <= tm::BOARD_GRIP && p.y >= r.top() && p.y < r.bottom())
+    }
+
+    /// Whether the board's rows hold window point `p`.
+    pub fn holds(&self, p: V2) -> bool {
+        self.rect.is_some() && self.body.contains(p)
+    }
+
+    /// The row of the board under window point `p`.
+    pub fn row_at(&self, core: &ListCore, p: V2) -> Option<usize> {
+        if !self.holds(p) || core.scroll.on_bar(p) {
+            return None;
+        }
+        core.layout.hit(p - core.origin, core.view.len())
+    }
 }
 
 impl FileList {
-    /// One frame of the metro view: the map through `with_views`, then the board beside it. The board is painted
-    /// here by the list, not by the view, as it is the details view's rows, whose painting needs the whole list.
-    pub(in crate::list) fn paint_metro(
+    /// The rest of a metro frame after the view painted the map: the board beside it. The list paints it, not the
+    /// view, as it is the details view's rows, whose painting needs the whole list.
+    pub(in crate::list) fn paint_metro_board_frame(
         &mut self,
-        bounds: Bounds<Pixels>,
         hitbox: Hitbox,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let whole = Rect::from_bounds(bounds);
-        let s = &Shared::get(cx).settings;
-        let (stripes, board_width) = (s.alternating_rows, s.metro_board_width);
-        let area = self.metro_split(whole, board_width);
+        let Some(frame) = self.views.metro.frame.take() else { return };
+        let stripes = Shared::get(cx).settings.alternating_rows;
         let pointer = V2::from_point(window.mouse_position());
         let over = hitbox.is_hovered(window);
         let (scale, this) = (window.scale_factor(), cx.entity().downgrade());
-        // The station's tooltip, or (on the board) that of a shortened name.
-        let old_tip = self.core.pointer.tip.map(|t| t.1);
-        self.core.pointer.tip = None;
-        let frame = self.with_views(cx, |v, vcx, cx| v.metro.paint(vcx, (whole, area), &hitbox, window, cx));
         cx.update_global::<Icons, _>(|icons, cx| {
             let mut pt = Painter::new(window, cx);
             let mut ic = IconCtx { icons, scale, thumbnails: false, palette: self.core.palette };
@@ -89,39 +115,17 @@ impl FileList {
                 ic.icons.wait(this.clone());
             }
         });
-        let tip = self.read_views(|v, _| v.metro.tip_node());
-        if tip != frame.old_tip || self.core.pointer.tip.map(|t| t.1) != old_tip {
+        let tip = self.views.metro.tip_node();
+        if tip != frame.old_tip || self.core.pointer.tip.map(|t| t.1) != frame.old_list_tip {
             cx.notify(); // the tooltip target moved (render places it)
         }
-        if self.metro_on_divider(pointer) {
+        if self.views.metro.board.on_divider(pointer) {
             window.set_cursor_style(CursorStyle::ResizeLeftRight, &hitbox);
         }
         if frame.moving || (self.views.metro.board.pressed && self.band_autoscroll()) {
             crate::anim::request_frame(window, cx);
         }
         super::input::listen(cx.entity().downgrade(), hitbox, window);
-    }
-
-    /// Splits the view `whole` into the map and the board at the right (as wide as `setting`, 0: the default);
-    /// returns the map's area.
-    pub(super) fn metro_split(&mut self, whole: Rect, setting: f32) -> Rect {
-        let b = &mut self.views.metro.board;
-        if whole.width() < tm::BOARD_VIEW_MIN {
-            b.rect = None;
-            return whole;
-        }
-        let want = b.live.unwrap_or(if setting > 0.0 { setting } else { tm::BOARD_WIDTH });
-        let width = want.clamp(tm::BOARD_MIN, (whole.width() * tm::BOARD_SHARE_MAX).max(tm::BOARD_MIN));
-        let board = Rect::from_min_max(v2(whole.right() - width, whole.top()), whole.max);
-        b.rect = Some(board);
-        Rect::from_min_max(whole.min, v2(board.left(), whole.bottom()))
-    }
-
-    /// Whether `p` is on the board's divider (or the divider is dragged).
-    pub(super) fn metro_on_divider(&self, p: V2) -> bool {
-        let b = &self.views.metro.board;
-        b.resize.is_some()
-            || b.rect.is_some_and(|r| (p.x - r.left()).abs() <= tm::BOARD_GRIP && p.y >= r.top() && p.y < r.bottom())
     }
 
     /// Paints the board: the list's rows in the details view's look below the title band.
@@ -160,8 +164,10 @@ impl FileList {
         let body = Rect::from_min_max(v2(board.left(), board.top() + tm::BOARD_TITLE), board.max);
         (self.core.body, self.views.metro.board.body) = (body, body);
         if self.core.pointer.band.is_none() {
-            let on =
-                over && body.contains(pointer) && !self.core.scroll.on_bar(pointer) && !self.metro_on_divider(pointer);
+            let on = over
+                && body.contains(pointer)
+                && !self.core.scroll.on_bar(pointer)
+                && !self.views.metro.board.on_divider(pointer);
             self.core.pointer.hovered = if on { layout.hit(pointer - self.core.origin, n) } else { None };
         }
         let viewport = Rect::from_min_size(self.core.scroll.offset, board.size());
@@ -206,7 +212,7 @@ impl FileList {
     pub(super) fn metro_board_down(&mut self, e: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let p = V2::from_point(e.position);
         let Some(board) = self.views.metro.board.rect else { return false };
-        if e.button == MouseButton::Left && self.metro_on_divider(p) {
+        if e.button == MouseButton::Left && self.views.metro.board.on_divider(p) {
             self.views.metro.board.resize = Some((p.x, board.width()));
             return true;
         }
@@ -226,7 +232,7 @@ impl FileList {
     pub(super) fn metro_board_move(&mut self, e: &MouseMoveEvent, over: bool, cx: &mut Context<Self>) -> bool {
         let p = V2::from_point(e.position);
         let left = e.pressed_button == Some(MouseButton::Left);
-        let on_divider = self.metro_on_divider(p);
+        let on_divider = self.views.metro.board.on_divider(p);
         let b = &mut self.views.metro.board;
         if let Some((x0, w0)) = b.resize {
             if left {
@@ -300,24 +306,6 @@ impl FileList {
         };
         self.wheel(v2(f32::from(d.x), f32::from(d.y)), lines, e.modifiers, cx);
         true
-    }
-
-    /// Whether the board's rows hold window point `p`.
-    pub(in crate::list) fn metro_board_holds(&self, p: V2) -> bool {
-        self.views.metro.board.rect.is_some() && self.views.metro.board.body.contains(p)
-    }
-
-    /// The row of the board under window point `p`.
-    pub(in crate::list) fn metro_board_row_at(&self, p: V2) -> Option<usize> {
-        if !self.metro_board_holds(p) || self.core.scroll.on_bar(p) {
-            return None;
-        }
-        self.core.layout.hit(p - self.core.origin, self.core.view.len())
-    }
-
-    /// Whether the keyboard is on the board (the list's own keys then work on its rows).
-    pub(in crate::list) fn metro_board_keys(&self) -> bool {
-        self.core.mode() == ViewMode::Metro && self.views.metro.board.has_keys()
     }
 
     /// Where the rename field of row `row` goes: over its name on the board (`None` without the board).

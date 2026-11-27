@@ -28,7 +28,6 @@ mod pixels;
 mod render;
 mod weapons;
 mod world;
-pub(in crate::list) use list_view::FpsView;
 
 use super::FileList;
 use super::geom::Rect;
@@ -123,6 +122,8 @@ pub(super) struct Fps {
     hud: hud::Hits,
     /// The mouse was captured once: the controls hint is gone.
     captured_once: bool,
+    /// The time of the frame being painted, and whether a glide or beam ended for it (set before it is painted).
+    frame: (f64, bool),
 }
 
 impl Fps {
@@ -356,7 +357,7 @@ impl Fps {
     }
 
     /// Where a context menu opened with the keyboard appears: at the crosshair.
-    pub(in crate::list) fn context_anchor(&self) -> gpui::Point<gpui::Pixels> {
+    pub(in crate::list) fn menu_anchor(&self) -> gpui::Point<gpui::Pixels> {
         self.area.center().to_point()
     }
 }

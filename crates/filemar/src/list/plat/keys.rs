@@ -19,7 +19,7 @@ use gpui::{Context, KeyDownEvent, Keystroke};
 
 impl Plat {
     /// A key went down; returns whether the view took it.
-    pub(in crate::list) fn key_down(
+    pub(in crate::list) fn key_pressed(
         &mut self,
         vcx: &mut ViewMut<'_>,
         e: &KeyDownEvent,
@@ -79,7 +79,7 @@ impl Plat {
         true
     }
 
-    pub(in crate::list) fn key_up(&mut self, ks: &Keystroke, cx: &mut Context<FileList>) {
+    pub(in crate::list) fn key_released(&mut self, ks: &Keystroke, cx: &mut Context<FileList>) {
         if let Some(action) = Shared::get(cx).settings.plat.keys.action(&ks.key)
             && action.held()
         {

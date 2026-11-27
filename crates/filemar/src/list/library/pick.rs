@@ -172,7 +172,7 @@ impl Library {
     }
 
     /// Where the context menu opens from the keyboard: below the keyboard's piece, else a selected one in view.
-    pub(in crate::list) fn context_anchor(&self, vcx: &ViewRead<'_>) -> Option<gpui::Point<gpui::Pixels>> {
+    pub(in crate::list) fn menu_anchor(&self, vcx: &ViewRead<'_>) -> Option<gpui::Point<gpui::Pixels>> {
         let rect = self
             .cursor
             .and_then(|c| self.rect(c))

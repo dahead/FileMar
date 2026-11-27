@@ -22,16 +22,14 @@ mod scan;
 mod states;
 mod stations;
 mod travel;
-pub(in crate::list) use list_view::MetroView;
 
 use super::FileList;
 use super::geom::{Rect, V2, v2};
-use crate::list::view_cx::{ViewMut, ViewRead};
+use crate::list::view_cx::ViewMut;
 use crate::shared::Shared;
 use crate::theme::metro as tm;
 use filemar_core::metro::{Map, Orientation};
 use filemar_core::scape::scan::{NONE, Tree};
-use filemar_core::settings::ViewMode;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -102,6 +100,8 @@ pub(super) struct Metro {
     drop: Option<u32>,
     /// The station under the pointer whose tooltip shows: its circle on screen and its node.
     tip: Option<(Rect, u32)>,
+    /// What the map painted leaves for the board, which the list paints after it.
+    frame: Option<paint::MapFrame>,
 }
 
 impl Metro {
@@ -243,18 +243,8 @@ impl Metro {
         self.refreshes += 1;
     }
 
-    /// The station tooltip to show: its station's circle on screen and its node.
-    pub(in crate::list) fn tip(&self, vcx: &ViewRead<'_>) -> Option<(Rect, u32)> {
-        if vcx.core.mode() == ViewMode::Metro { self.tip } else { None }
-    }
-
-    /// Window position of the view's top left corner (map and board).
-    pub(in crate::list) fn origin(&self) -> (f32, f32) {
-        (self.whole.left(), self.whole.top())
-    }
-
     /// One zoom step around the middle of the view (Ctrl+Plus, Ctrl+Minus).
-    pub(super) fn zoom(&mut self, larger: bool, cx: &mut gpui::Context<FileList>) {
+    pub(super) fn zoom_step(&mut self, larger: bool, cx: &mut gpui::Context<FileList>) {
         let factor = if larger { tm::ZOOM_STEP } else { 1.0 / tm::ZOOM_STEP };
         let center = self.area.center();
         self.zoom_at(factor, center);

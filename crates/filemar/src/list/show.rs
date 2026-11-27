@@ -2,7 +2,6 @@
 //! shortened names on top, and the status bar text of the list ([`FileList::status_text`]).
 
 use super::geom::Rect;
-use super::view::view_of;
 use super::{FileList, canvas};
 use crate::shared::Shared;
 use crate::theme::{self, metrics as m};
@@ -50,12 +49,11 @@ impl Render for FileList {
             .text_size(px(m::FONT_BODY))
             .child(canvas::element(cx.entity()));
         let mut root = self.drag_and_drop(root, cx);
-        let view = view_of(self.core.mode());
-        let origin = view.origin(self);
-        if let Some(tip) = view.tip(self) {
+        let (origin, tip) = self.read_view(|v, vcx| (v.origin(vcx), v.tip(vcx)));
+        if let Some(tip) = tip {
             root = root.child(overlay(tip.rect, origin).id(tip.id).tooltip(Tooltip::text(tip.text)));
         } else if let Some((rect, item)) = self.core.pointer.tip.filter(|t| (t.1 as usize) < self.core.listing.len()) {
-            let name = view.item_tip(self, item);
+            let name = self.read_view(|v, vcx| v.item_tip(vcx, item));
             root = root.child(overlay(rect, origin).id(("name_tip", item as usize)).tooltip(Tooltip::text(name)));
         }
         if let Some(rect) = self.rename_rect()
@@ -96,13 +94,6 @@ fn overlay(rect: Rect, origin: (f32, f32)) -> gpui::Div {
 }
 
 impl FileList {
-    /// Window position of the grid's top left corner (with the details' header) in the last paint.
-    pub(super) fn grid_origin(&self) -> (f32, f32) {
-        let top =
-            if self.core.mode() == filemar_core::settings::ViewMode::Details { m::LIST_HEADER_HEIGHT } else { 0.0 };
-        (self.core.body.left(), self.core.body.top() - top)
-    }
-
     /// Status bar text: item count, selection with total size, loading state, free space, compare state, the
     /// timeline's date and unit and the last message.
     pub fn status_text(&self) -> StatusText {

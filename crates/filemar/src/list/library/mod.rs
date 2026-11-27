@@ -15,7 +15,6 @@ mod list_view;
 mod paint;
 mod pick;
 mod read;
-pub(in crate::list) use list_view::LibraryView;
 
 use super::FileList;
 use super::geom::Rect;
@@ -163,7 +162,7 @@ impl Library {
 
     /// The tooltip to show: the hovered piece on screen and a key of what it shows. None once the list changed
     /// after the last paint: the piece's indices belong to the old items.
-    pub(in crate::list) fn tip(&self, vcx: &ViewRead<'_>) -> Option<(Rect, u64)> {
+    pub(in crate::list) fn tip_spot(&self, vcx: &ViewRead<'_>) -> Option<(Rect, u64)> {
         let current = self.items_key == Some(self.items_key(vcx));
         let (rect, spot) = self.tip.filter(|_| vcx.core.mode() == ViewMode::Library && current)?;
         Some((rect, spot.key()))

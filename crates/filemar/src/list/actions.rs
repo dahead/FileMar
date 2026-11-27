@@ -127,16 +127,7 @@ impl FileList {
     /// Where a context menu opened with the keyboard appears (window coordinates): below the start of the cursor
     /// item, if it is in view.
     pub fn context_anchor(&self) -> Option<gpui::Point<gpui::Pixels>> {
-        super::view::view_of(self.core.mode()).context_anchor(self)
-    }
-
-    /// Below the start of the cursor item in the list's grid, if it is in view.
-    pub(super) fn cursor_anchor(&self) -> Option<gpui::Point<gpui::Pixels>> {
-        let cursor = self.core.sel.cursor?;
-        let row = super::selection::row_of(&self.core.view, cursor)?;
-        let rect = self.core.layout.item_rect(row).translate(self.core.origin);
-        let at = super::geom::v2(rect.left() + 24.0, rect.bottom());
-        self.core.body.contains(at).then(|| at.to_point())
+        self.read_view(|v, vcx| v.context_anchor(vcx))
     }
 
     /// The focused item for previews: the cursor if it is selected, else the first selected item.

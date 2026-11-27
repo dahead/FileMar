@@ -32,7 +32,6 @@ mod scan;
 mod shadow;
 mod states;
 mod trail;
-pub(in crate::list) use list_view::ScapeView;
 
 pub(super) use scan::NodeTags;
 
@@ -359,7 +358,7 @@ impl Scape {
     }
 
     /// The row of the shown item whose block is under the window point `p` (drop targets, middle click).
-    pub(super) fn row_at(&self, vcx: &ViewRead<'_>, p: V2) -> Option<usize> {
+    pub(super) fn row_under(&self, vcx: &ViewRead<'_>, p: V2) -> Option<usize> {
         // A scene older than the view would name another item.
         if !self.area.contains(p) || self.built != Some(self.scene_key(vcx)) {
             return None;
@@ -427,7 +426,7 @@ impl Scape {
     }
 
     /// Zoom in the landscape: the camera moves forward (`true`) or back one step.
-    pub(super) fn zoom(&mut self, forward: bool, cx: &mut Context<FileList>) {
+    pub(super) fn zoom_step(&mut self, forward: bool, cx: &mut Context<FileList>) {
         self.dolly(if forward { 1.0 } else { -1.0 }, cx);
     }
 

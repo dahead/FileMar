@@ -149,7 +149,7 @@ impl Calendar {
 
     /// Where the context menu opens from the keyboard: below the first selected row in view, else below the
     /// keyboard's day.
-    pub(in crate::list) fn context_anchor(&self, vcx: &ViewRead<'_>) -> Option<gpui::Point<gpui::Pixels>> {
+    pub(in crate::list) fn menu_anchor(&self, vcx: &ViewRead<'_>) -> Option<gpui::Point<gpui::Pixels>> {
         let row = (0..self.files.len()).find(|&k| self.row_selected(vcx, k)).map(|k| self.row_rect(k));
         let rect = row.filter(|r| self.list_area.contains(r.center())).or_else(|| self.day_rect(self.cursor?))?;
         let at = v2(rect.left() + ts::TEXT_PAD, rect.bottom());

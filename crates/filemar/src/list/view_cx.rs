@@ -1,27 +1,24 @@
 //! What a view works with during a call: the core to read and change, the rest of the list to read through named
 //! methods ([`ListInfo`]), and requests for what only the whole list can do (navigate, open, switch the view), run
 //! right after the view returns. [`FileList::with_views`] makes every such call.
-// The views move onto `ViewCx` one by one; until the last one has, parts of this are unused.
-#![allow(dead_code)]
 
 use super::FileList;
 use super::content::BuiltStamp;
 use super::core::ListCore;
-use super::geom::Rect;
+use super::geom::{Rect, V2};
 use super::list_info::{ListInfo, list_info};
 use super::text::Painter;
 use super::view_states::ViewStates;
 use filemar_core::compare::CompareMark;
-use filemar_core::compare_files::CompareResult;
 use filemar_core::folder_colors::Rgb;
 use filemar_core::listing::FileItem;
 use filemar_core::settings::ViewMode;
 use filemar_core::tags::TagMask;
 use filemar_core::timeline::TimeUnit;
-use filemar_platform::{DiskSpace, TrashEntry};
+use filemar_platform::DiskSpace;
 use gpui::{Context, Rgba};
 use std::ops::Deref;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 /// What a view asks the whole list to do; runs after the view's call returned, in the order asked.
 pub(super) enum ListRequest {
@@ -64,6 +61,33 @@ impl<'a> ViewMut<'a> {
     pub fn read(&self) -> ViewRead<'_> {
         ViewCx { core: &*self.core, info: self.info, requests: Vec::new() }
     }
+
+    /// The drop target in a grid of rows (`row_at` finds the row under a window point, after the edge scroll): a
+    /// folder row under the pointer (marked as the drop row), else the shown folder; `None` outside the list and
+    /// for a folder dropped onto itself.
+    pub fn grid_drop_target(
+        &mut self,
+        p: V2,
+        dragged: &[PathBuf],
+        row_at: impl FnOnce(&ViewRead<'_>, V2) -> Option<usize>,
+    ) -> Option<PathBuf> {
+        if !self.core.body.contains(p) {
+            return None;
+        }
+        self.core.drag_scroll(p);
+        if let Some(row) = row_at(&self.read(), p) {
+            let item = self.core.view[row] as usize;
+            if self.core.listing.item(item).is_dir() {
+                let path = self.item_path(item);
+                if dragged.contains(&path) {
+                    return None;
+                }
+                self.core.drop_row = Some(row);
+                return Some(path);
+            }
+        }
+        Some(self.core.folder.clone())
+    }
 }
 
 impl<C: Deref<Target = ListCore>> ViewCx<'_, C> {
@@ -75,16 +99,6 @@ impl<C: Deref<Target = ListCore>> ViewCx<'_, C> {
     /// Full path of item `i`: search hits lie in subfolders.
     pub fn item_path(&self, i: usize) -> PathBuf {
         self.info.item_path(&self.core, i)
-    }
-
-    /// The trash entry of item `i` (only while the trash is shown).
-    pub fn trash_entry(&self, i: usize) -> Option<&TrashEntry> {
-        self.info.trash_entry(&self.core, i)
-    }
-
-    /// The real path of item `i` of a tag view or a compare view.
-    pub fn tagged_path(&self, i: usize) -> Option<&Path> {
-        self.info.tagged_path(&self.core, i)
     }
 
     /// Folder of item `i`.
@@ -130,11 +144,6 @@ impl<C: Deref<Target = ListCore>> ViewCx<'_, C> {
         self.info.tag_colors()
     }
 
-    /// The shown comparison's result as it stands now.
-    pub fn compare_result(&self) -> Option<&CompareResult> {
-        self.info.compare_result(&self.core)
-    }
-
     /// Per item: its duplicate group's index + 1, 0 for unique files.
     pub fn duplicate_marks(&self) -> Vec<u64> {
         self.info.duplicate_marks(&self.core)
@@ -168,10 +177,6 @@ impl<C: Deref<Target = ListCore>> ViewCx<'_, C> {
     /// Search results are shown instead of the folder's items.
     pub fn in_search(&self) -> bool {
         self.info.in_search()
-    }
-
-    pub fn is_search_running(&self) -> bool {
-        self.info.is_search_running()
     }
 
     /// The items are being read, or will be when the list is shown; a running saved search counts too.

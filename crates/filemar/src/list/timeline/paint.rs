@@ -22,7 +22,7 @@ use crate::theme::timeline::{self as tm, SkyColors};
 use gpui::{BorrowAppContext, Bounds, Context, Hitbox, Pixels, Rgba, Window};
 
 impl Timeline {
-    pub(in crate::list) fn paint(
+    pub(in crate::list) fn paint_frame(
         &mut self,
         vcx: &mut ViewMut<'_>,
         bounds: Bounds<Pixels>,

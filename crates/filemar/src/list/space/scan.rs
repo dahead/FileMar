@@ -85,7 +85,7 @@ impl Space {
     }
 
     /// The view went: its walk of the disk stops (a stopped patch is made again when it comes back).
-    pub(in crate::list) fn leave(&mut self) {
+    pub(in crate::list) fn stop_walk(&mut self) {
         if self.scan.stop() {
             self.stale = true;
         }

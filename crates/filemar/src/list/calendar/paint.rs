@@ -24,7 +24,7 @@ const WEEKDAYS: [(u32, &str); 3] =
     [(0, tr_mark!("calendar.monday")), (2, tr_mark!("calendar.wednesday")), (4, tr_mark!("calendar.friday"))];
 
 impl Calendar {
-    pub(in crate::list) fn paint(
+    pub(in crate::list) fn paint_frame(
         &mut self,
         vcx: &mut ViewMut<'_>,
         bounds: Bounds<Pixels>,
@@ -41,7 +41,7 @@ impl Calendar {
         let pointer = V2::from_point(window.mouse_position());
         vcx.core.pointer.pos = pointer;
         let over = hitbox.is_hovered(window);
-        let old_tip = self.tip(&vcx.read()).map(|t| t.1);
+        let old_tip = self.tip_spot(&vcx.read()).map(|t| t.1);
         let chart = self.list_place();
         let mut pt = Painter::new(window, cx);
         self.layout(vcx, chart, &mut pt);
@@ -61,7 +61,7 @@ impl Calendar {
             Some(false) => pt.clipped(chart, |pt| self.paint_calendar_years(&vcx.read(), pt, &colors)),
         }
         self.paint_calendar_list(&vcx.read(), &mut pt, &colors);
-        if self.tip(&vcx.read()).map(|t| t.1) != old_tip {
+        if self.tip_spot(&vcx.read()).map(|t| t.1) != old_tip {
             cx.notify(); // the tooltip target moved (render places it)
         }
         super::input::listen(cx.entity().downgrade(), hitbox, window);

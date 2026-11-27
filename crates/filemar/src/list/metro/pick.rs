@@ -116,7 +116,7 @@ impl Metro {
     }
 
     /// Where the context menu opens from the keyboard: below the focused (else the first selected) station.
-    pub(in crate::list) fn context_anchor(&self, vcx: &ViewRead<'_>) -> Option<gpui::Point<gpui::Pixels>> {
+    pub(in crate::list) fn menu_anchor(&self, vcx: &ViewRead<'_>) -> Option<gpui::Point<gpui::Pixels>> {
         let s =
             self.cursor_station().or_else(|| (0..self.map.stations.len() as u32).find(|&s| self.selected(vcx, s)))?;
         let p = self.station_screen(s);

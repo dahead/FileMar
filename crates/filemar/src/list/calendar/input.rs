@@ -122,7 +122,7 @@ impl Calendar {
     }
 
     /// Keys of the calendar; returns whether the key was used.
-    pub(in crate::list) fn key_down(
+    pub(in crate::list) fn key_pressed(
         &mut self,
         vcx: &mut ViewMut<'_>,
         ks: &Keystroke,

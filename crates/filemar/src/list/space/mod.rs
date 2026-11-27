@@ -15,7 +15,6 @@ mod scan;
 mod sun_list;
 mod sunburst;
 mod treemap;
-pub(in crate::list) use list_view::SpaceView;
 
 use super::FileList;
 use super::geom::Rect;
@@ -214,7 +213,7 @@ impl Space {
 
 impl Space {
     /// The tooltip to show: the hovered bar on screen and a key that tells it apart (a tail's from its parent).
-    pub(in crate::list) fn tip(&self, vcx: &ViewRead<'_>) -> Option<(Rect, usize)> {
+    pub(in crate::list) fn tip_spot(&self, vcx: &ViewRead<'_>) -> Option<(Rect, usize)> {
         let (rect, node, parent, _) = self
             .tip
             .filter(|_| matches!(vcx.core.mode(), ViewMode::Icicle | ViewMode::Treemap | ViewMode::Sunburst))?;
@@ -235,7 +234,7 @@ impl Space {
 
     /// One zoom step along the icicle's rows around the middle (Ctrl+Plus, Ctrl+Minus; the other space views do not
     /// zoom).
-    pub(super) fn zoom(&mut self, vcx: &mut ViewMut<'_>, larger: bool, cx: &mut gpui::Context<FileList>) {
+    pub(super) fn zoom_step(&mut self, vcx: &mut ViewMut<'_>, larger: bool, cx: &mut gpui::Context<FileList>) {
         if vcx.core.mode() != ViewMode::Icicle {
             return;
         }

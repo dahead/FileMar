@@ -4,7 +4,6 @@
 //! here changes the list until it is saved for the folder. A list with a preset of its own (the compare result)
 //! keeps the list's look aside and takes it back when it leaves the preset.
 
-use super::view::view_of;
 use super::{FileList, ListEvent};
 use crate::shared::Shared;
 use filemar_core::folder_view::Look;
@@ -282,7 +281,7 @@ impl FileList {
     /// One zoom step of the current view (`true` = larger icons and rows). In the landscape the camera moves
     /// forward or back instead; the timeline scales its lane and cards, the metro map zooms around its middle.
     pub fn zoom(&mut self, larger: bool, cx: &mut Context<Self>) {
-        if view_of(self.core.mode()).zoom(self, larger, cx) {
+        if self.with_view(cx, |v, vcx, cx| v.zoom(vcx, larger, cx)) {
             return;
         }
         let mode = self.core.mode();
@@ -296,7 +295,7 @@ impl FileList {
     /// Whether [`FileList::zoom`] in that direction changes anything: not at the end of the range, not in views
     /// without zoom (treemap, sunburst, first person, platformer, calendar, library).
     pub fn can_zoom(&self, larger: bool) -> bool {
-        if let Some(can) = view_of(self.core.mode()).can_zoom(self, larger) {
+        if let Some(can) = self.read_view(|v, vcx| v.can_zoom(vcx, larger)) {
             return can;
         }
         filemar_core::zoom::step(self.core.mode(), self.look.zoom, larger).is_some()

@@ -157,7 +157,7 @@ impl Calendar {
 
     /// The view went: its walk of the disk stops (a stopped patch or reading of the selected days is made again
     /// when it comes back).
-    pub(in crate::list) fn leave(&mut self) {
+    pub(in crate::list) fn stop_walk(&mut self) {
         if self.scan.range_running() {
             self.files_key = None;
         }

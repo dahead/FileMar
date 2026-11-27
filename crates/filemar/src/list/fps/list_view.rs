@@ -3,49 +3,66 @@
 use super::super::FileList;
 use super::super::geom::V2;
 use super::super::view::{DragOver, KeyUse, ListView};
+use super::super::view_cx::{ViewMut, ViewRead};
+use super::Fps;
 use filemar_core::settings::ViewMode;
 use gpui::{Bounds, Context, Hitbox, KeyDownEvent, Keystroke, Pixels, Point, Window};
 use std::path::PathBuf;
 
-pub(in crate::list) struct FpsView;
-
-impl ListView for FpsView {
-    fn enter(&self, list: &mut FileList, from: ViewMode, cx: &mut Context<FileList>) {
-        list.with_views(cx, |v, _, _| v.fps.entered(from));
+impl ListView for Fps {
+    fn enter(&mut self, _: &mut ViewMut<'_>, from: ViewMode) {
+        self.entered(from);
     }
 
     /// Lets the pointer go and drops the frame image; the counts scan keeps running.
-    fn leave(&self, list: &mut FileList, window: &mut Window, cx: &mut Context<FileList>) {
-        list.with_views(cx, |v, _, _| v.fps.release(window));
+    fn leave(&mut self, _: &mut ViewMut<'_>, window: &mut Window) {
+        self.release(window);
     }
 
-    fn paint(&self, list: &mut FileList, b: Bounds<Pixels>, h: Hitbox, w: &mut Window, cx: &mut Context<FileList>) {
+    /// A glide or beam that ended does what it was for before the frame is painted.
+    fn advance(&mut self, vcx: &mut ViewMut<'_>, _: Bounds<Pixels>, _: &mut Window, cx: &mut Context<FileList>) {
         let now = crate::anim::now();
-        let arrived = list.with_views(cx, |v, vcx, cx| v.fps.arrive(vcx, now, cx));
-        list.with_views(cx, |v, vcx, cx| v.fps.paint(vcx, (b, now, arrived), h, w, cx));
+        self.frame = (now, self.arrive(vcx, now, cx));
+    }
+
+    fn paint(
+        &mut self,
+        vcx: &mut ViewMut<'_>,
+        b: Bounds<Pixels>,
+        h: Hitbox,
+        w: &mut Window,
+        cx: &mut Context<FileList>,
+    ) {
+        let (now, arrived) = self.frame;
+        self.paint_frame(vcx, (b, now, arrived), h, w, cx);
     }
 
     /// Every key is the room's: the list's own keys stay off.
-    fn key_down(&self, list: &mut FileList, e: &KeyDownEvent, w: &mut Window, cx: &mut Context<FileList>) -> KeyUse {
-        let used = list.with_views(cx, |v, vcx, cx| v.fps.key_down(vcx, e, w, cx));
-        if used { KeyUse::Used } else { KeyUse::Unused }
+    fn key_down(
+        &mut self,
+        vcx: &mut ViewMut<'_>,
+        e: &KeyDownEvent,
+        w: &mut Window,
+        cx: &mut Context<FileList>,
+    ) -> KeyUse {
+        if self.key_pressed(vcx, e, w, cx) { KeyUse::Used } else { KeyUse::Unused }
     }
 
-    fn key_up(&self, list: &mut FileList, ks: &Keystroke, cx: &mut Context<FileList>) {
-        list.with_views(cx, |v, _, cx| v.fps.key_up(ks, cx));
+    fn key_up(&mut self, _: &mut ViewMut<'_>, ks: &Keystroke, cx: &mut Context<FileList>) {
+        self.key_released(ks, cx);
     }
 
-    fn row_at(&self, _: &FileList, _: V2) -> Option<usize> {
+    fn row_at(&self, _: &ViewRead<'_>, _: V2) -> Option<usize> {
         None
     }
 
     /// The whole room takes drops into its folder.
-    fn drag_over(&self, list: &mut FileList, p: V2, _: &[PathBuf], _cx: &mut Context<FileList>) -> DragOver {
-        DragOver { target: list.core.body.contains(p).then(|| list.core.folder.clone()), changed: false }
+    fn drag_over(&mut self, vcx: &mut ViewMut<'_>, p: V2, _: &[PathBuf], _: &mut Context<FileList>) -> DragOver {
+        DragOver { target: vcx.core.body.contains(p).then(|| vcx.core.folder.clone()), changed: false }
     }
 
-    fn context_anchor(&self, list: &FileList) -> Option<Point<Pixels>> {
-        Some(list.read_views(|v, _| v.fps.context_anchor()))
+    fn context_anchor(&self, _: &ViewRead<'_>) -> Option<Point<Pixels>> {
+        Some(self.menu_anchor())
     }
 }
 

@@ -114,7 +114,7 @@ impl Library {
     }
 
     /// Keys of the library; returns whether the key was used.
-    pub(in crate::list) fn key_down(
+    pub(in crate::list) fn key_pressed(
         &mut self,
         vcx: &mut ViewMut<'_>,
         ks: &Keystroke,
@@ -210,7 +210,7 @@ impl Library {
 
     /// Type-ahead: selects the next volume (after the keyboard's, or from it with `skip_current` false) whose name
     /// starts with `prefix` (lowercase), on the first shelf or a subfolder's shelf that is read.
-    pub(in crate::list) fn type_ahead(
+    pub(in crate::list) fn type_ahead_to(
         &mut self,
         vcx: &mut ViewMut<'_>,
         prefix: &str,

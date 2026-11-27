@@ -20,7 +20,7 @@ use std::sync::Arc;
 
 impl Fps {
     /// Paints a frame at time `now`; `arrived` tells that [`Self::arrive`] ended a glide or beam for it.
-    pub(in crate::list) fn paint(
+    pub(super) fn paint_frame(
         &mut self,
         vcx: &mut ViewMut<'_>,
         (bounds, now, arrived): (Bounds<Pixels>, f64, bool),
@@ -134,7 +134,7 @@ impl Fps {
     /// A glide or beam that ended by `now` does what it was for (a door walked through shows its folder). Runs in
     /// a view call of its own before the frame is painted, so the frame already shows where it led; returns
     /// whether one ended.
-    pub(in crate::list) fn arrive(&mut self, vcx: &mut ViewMut<'_>, now: f64, cx: &mut Context<FileList>) -> bool {
+    pub(super) fn arrive(&mut self, vcx: &mut ViewMut<'_>, now: f64, cx: &mut Context<FileList>) -> bool {
         let mut arrived = false;
         if self.glide.as_ref().is_some_and(|(glide, _)| glide.at(now).1) {
             self.glide_to(now);

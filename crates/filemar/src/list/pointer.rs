@@ -60,25 +60,8 @@ impl Band {
 }
 
 impl FileList {
-    fn to_content(&self, p: V2) -> V2 {
-        p - self.core.origin
-    }
-
     fn row_at(&self, p: V2) -> Option<usize> {
-        super::view::view_of(self.core.mode()).row_at(self, p)
-    }
-
-    /// The row of the list's grid under window point `p`, not on the scroll bar.
-    pub(super) fn grid_row_at(&self, p: V2) -> Option<usize> {
-        if !self.core.body.contains(p) || self.core.scroll.on_bar(p) {
-            return None;
-        }
-        self.grid_hit(p)
-    }
-
-    /// The row of the list's grid at window point `p`.
-    pub(super) fn grid_hit(&self, p: V2) -> Option<usize> {
-        self.core.layout.hit(self.to_content(p), self.core.view.len())
+        self.read_view(|v, vcx| v.row_at(vcx, p))
     }
 
     pub(super) fn mouse_down(
@@ -145,7 +128,7 @@ impl FileList {
                     }
                     None => {
                         self.core.sel.begin_band(command);
-                        let start = self.to_content(p);
+                        let start = self.core.to_content(p);
                         self.core.pointer.band = Some(Band { start, current: start, toggle: command });
                         self.core.pointer.band_tick = Some(Instant::now());
                     }
@@ -268,7 +251,7 @@ impl FileList {
     /// items inside.
     fn update_band(&mut self, p: V2) {
         // Keep the band inside the content (the pointer may be far outside the window).
-        let content = self.to_content(p);
+        let content = self.core.to_content(p);
         let size = self.core.layout.content_size(self.core.view.len(), self.core.scroll.viewport());
         let current = V2 { x: content.x.clamp(0.0, size.x), y: content.y.clamp(0.0, size.y) };
         let Some(band) = &mut self.core.pointer.band else { return };

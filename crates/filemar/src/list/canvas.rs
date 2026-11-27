@@ -7,7 +7,6 @@ use super::geom::{Rect, V2, v2};
 use super::layout::Layout;
 use super::paint::IconCtx;
 use super::text::Painter;
-use super::view::view_of;
 use super::{FileList, columns, details, grid};
 use crate::icons::Icons;
 use crate::shared::Shared;
@@ -63,7 +62,7 @@ impl FileList {
         self.sync_unreachable(cx);
         self.sync_groups();
         self.leave_views(window, cx);
-        view_of(self.core.mode()).paint(self, bounds, hitbox, window, cx);
+        self.paint_view(bounds, hitbox, window, cx);
     }
 
     /// Paints the classic views: details, list, tiles and icons.

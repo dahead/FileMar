@@ -152,7 +152,7 @@ impl Space {
     }
 
     /// Where the context menu opens from the keyboard: below the start of the focused (else a selected) node.
-    pub(in crate::list) fn context_anchor(&self, vcx: &ViewRead<'_>) -> Option<gpui::Point<gpui::Pixels>> {
+    pub(in crate::list) fn menu_anchor(&self, vcx: &ViewRead<'_>) -> Option<gpui::Point<gpui::Pixels>> {
         let node = self.cursor.or_else(|| self.hits.iter().map(|h| h.node).find(|&n| self.selected(vcx, n)))?;
         let r = self.rect_of(node)?.intersect(self.area);
         let at = v2(r.left() + ts::TEXT_PAD, r.bottom());

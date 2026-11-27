@@ -33,7 +33,7 @@ struct Piece<'a> {
 }
 
 impl Library {
-    pub(in crate::list) fn paint(
+    pub(in crate::list) fn paint_frame(
         &mut self,
         vcx: &mut ViewMut<'_>,
         bounds: Bounds<Pixels>,
@@ -53,7 +53,7 @@ impl Library {
         let pointer = V2::from_point(window.mouse_position());
         vcx.core.pointer.pos = pointer;
         let over = hitbox.is_hovered(window);
-        let old_tip = self.tip(&vcx.read()).map(|t| t.1);
+        let old_tip = self.tip_spot(&vcx.read()).map(|t| t.1);
         let free = over && self.press.is_none();
         self.hovered = if free { self.spot(pointer) } else { None };
         self.tip = self.hovered.and_then(|s| Some((self.rect(s)?, s)));
@@ -73,7 +73,7 @@ impl Library {
                 icons.wait(this.clone());
             }
         });
-        if self.tip(&vcx.read()).map(|t| t.1) != old_tip {
+        if self.tip_spot(&vcx.read()).map(|t| t.1) != old_tip {
             cx.notify(); // the tooltip target moved (render places it)
         }
         super::input::listen(this, hitbox, window);

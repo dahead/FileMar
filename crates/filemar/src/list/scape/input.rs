@@ -85,7 +85,7 @@ impl InputState {
 impl Scape {
     /// A key went down in the landscape; returns whether it was taken (walking keys while the right button is held,
     /// Home, Esc while a road is chosen).
-    pub(in crate::list) fn key_down(
+    pub(in crate::list) fn key_pressed(
         &mut self,
         vcx: &mut ViewMut<'_>,
         ks: &Keystroke,
@@ -120,7 +120,7 @@ impl Scape {
         }
     }
 
-    pub(in crate::list) fn key_up(&mut self, ks: &Keystroke) {
+    pub(in crate::list) fn key_released(&mut self, ks: &Keystroke) {
         if let Some(bit) = KeysHeld::bit(&ks.key) {
             self.input.keys.0 &= !bit;
         }

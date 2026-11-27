@@ -1,9 +1,12 @@
-//! The views behind one interface: [`ListView`] is implemented once per view (the classic views share one), and
-//! [`view_of`] picks the one for a mode. [`FileList::switch_mode`] is the only place the mode changes; the view
-//! that was left gets its `leave` at the next paint, which has the window.
+//! The views behind one interface: [`ListView`] is implemented by each view's state in [`ViewStates`] (the classic
+//! views share one). Every call goes through [`FileList::with_view`] or [`FileList::read_view`], which hand the
+//! view the list's core and run what it asked the list to do afterwards. [`FileList::switch_mode`] is the only place
+//! the mode changes; the view that was left gets its `leave` at the next paint, which has the window.
 
 use super::FileList;
 use super::geom::{Rect, V2};
+use super::view_cx::{ViewMut, ViewRead};
+use super::view_states::{Lazy, ViewStates};
 use filemar_core::settings::ViewMode;
 use gpui::{Bounds, Context, Hitbox, KeyDownEvent, Keystroke, Modifiers, Pixels, Point, SharedString, Window};
 use std::path::PathBuf;
@@ -33,16 +36,28 @@ pub(super) struct ViewTip {
     pub text: SharedString,
 }
 
-pub(super) trait ListView: Sync {
+pub(super) trait ListView {
     /// The view was switched to from `from` (a mode of another view).
-    fn enter(&self, list: &mut FileList, from: ViewMode, cx: &mut Context<FileList>);
+    fn enter(&mut self, _vcx: &mut ViewMut<'_>, _from: ViewMode) {}
+
     /// The view was left: called once, at the first paint after that.
-    fn leave(&self, list: &mut FileList, window: &mut Window, cx: &mut Context<FileList>);
+    fn leave(&mut self, _vcx: &mut ViewMut<'_>, _window: &mut Window) {}
+
+    /// The first part of a frame, in a call of its own before [`Self::paint`]: what it asks the list to do (a door
+    /// taken to another folder) has happened when the frame is painted.
+    fn advance(
+        &mut self,
+        _vcx: &mut ViewMut<'_>,
+        _bounds: Bounds<Pixels>,
+        _window: &mut Window,
+        _cx: &mut Context<FileList>,
+    ) {
+    }
 
     /// Paints a frame and registers the view's mouse listeners for it.
     fn paint(
-        &self,
-        list: &mut FileList,
+        &mut self,
+        vcx: &mut ViewMut<'_>,
         bounds: Bounds<Pixels>,
         hitbox: Hitbox,
         window: &mut Window,
@@ -50,8 +65,8 @@ pub(super) trait ListView: Sync {
     );
 
     fn key_down(
-        &self,
-        _list: &mut FileList,
+        &mut self,
+        _vcx: &mut ViewMut<'_>,
         _event: &KeyDownEvent,
         _window: &mut Window,
         _cx: &mut Context<FileList>,
@@ -59,14 +74,14 @@ pub(super) trait ListView: Sync {
         KeyUse::ListKeys
     }
 
-    fn key_up(&self, _list: &mut FileList, _ks: &Keystroke, _cx: &mut Context<FileList>) {}
+    fn key_up(&mut self, _vcx: &mut ViewMut<'_>, _ks: &Keystroke, _cx: &mut Context<FileList>) {}
 
-    fn modifiers(&self, _list: &mut FileList, _mods: Modifiers, _cx: &mut Context<FileList>) {}
+    fn modifiers(&mut self, _vcx: &mut ViewMut<'_>, _mods: Modifiers, _cx: &mut Context<FileList>) {}
 
     /// Type-ahead with the text typed so far; returns whether the view took it (else the list's rows are searched).
     fn type_ahead(
-        &self,
-        _list: &mut FileList,
+        &mut self,
+        _vcx: &mut ViewMut<'_>,
         _prefix: &str,
         _skip_current: bool,
         _cx: &mut Context<FileList>,
@@ -75,62 +90,55 @@ pub(super) trait ListView: Sync {
     }
 
     /// The row under window point `p`.
-    fn row_at(&self, list: &FileList, p: V2) -> Option<usize> {
-        list.grid_row_at(p)
+    fn row_at(&self, vcx: &ViewRead<'_>, p: V2) -> Option<usize> {
+        vcx.core.grid_row_at(p)
     }
 
     /// A file drag is over window point `p` of a list that takes drops: the view marks its drop target.
-    fn drag_over(&self, list: &mut FileList, p: V2, dragged: &[PathBuf], _cx: &mut Context<FileList>) -> DragOver {
-        DragOver { target: list.grid_drop_target(p, dragged, FileList::grid_hit), changed: false }
+    fn drag_over(
+        &mut self,
+        vcx: &mut ViewMut<'_>,
+        p: V2,
+        dragged: &[PathBuf],
+        _cx: &mut Context<FileList>,
+    ) -> DragOver {
+        DragOver { target: vcx.grid_drop_target(p, dragged, |vcx, p| vcx.core.grid_hit(p)), changed: false }
     }
 
     /// The drag left or ended (or the list refuses drops): the view's drop highlight goes; returns whether it had one.
-    fn drag_left(&self, _list: &mut FileList, _cx: &mut Context<FileList>) -> bool {
+    fn drag_left(&mut self, _vcx: &mut ViewMut<'_>, _cx: &mut Context<FileList>) -> bool {
         false
     }
 
     /// Where a context menu opened with the keyboard appears (window coordinates).
-    fn context_anchor(&self, list: &FileList) -> Option<Point<Pixels>> {
-        list.cursor_anchor()
+    fn context_anchor(&self, vcx: &ViewRead<'_>) -> Option<Point<Pixels>> {
+        vcx.core.cursor_anchor()
     }
 
     /// Window position of the view's top left corner in the last paint.
-    fn origin(&self, list: &FileList) -> (f32, f32) {
-        list.grid_origin()
+    fn origin(&self, vcx: &ViewRead<'_>) -> (f32, f32) {
+        vcx.core.grid_origin()
     }
 
     /// The view's own tooltip, if one is to show.
-    fn tip(&self, _list: &FileList) -> Option<ViewTip> {
+    fn tip(&self, _vcx: &ViewRead<'_>) -> Option<ViewTip> {
         None
     }
 
     /// The tooltip of item `item` (a shortened name).
-    fn item_tip(&self, list: &FileList, item: u32) -> SharedString {
-        SharedString::from(list.display_name(item as usize).to_owned())
+    fn item_tip(&self, vcx: &ViewRead<'_>, item: u32) -> SharedString {
+        SharedString::from(vcx.display_name(item as usize).to_owned())
     }
 
     /// One zoom step; returns whether this view owns zoom – then it never falls through to the icon sizes, also at
     /// its limit when nothing changed.
-    fn zoom(&self, _list: &mut FileList, _larger: bool, _cx: &mut Context<FileList>) -> bool {
+    fn zoom(&mut self, _vcx: &mut ViewMut<'_>, _larger: bool, _cx: &mut Context<FileList>) -> bool {
         false
     }
 
     /// Whether a zoom step changes anything, for a view that owns zoom; `None` leaves it to the icon sizes.
-    fn can_zoom(&self, _list: &FileList, _larger: bool) -> Option<bool> {
+    fn can_zoom(&self, _vcx: &ViewRead<'_>, _larger: bool) -> Option<bool> {
         None
-    }
-}
-
-/// Details, list, tiles and the icon views: the list's own grid.
-struct Classic;
-
-impl ListView for Classic {
-    fn enter(&self, _: &mut FileList, _: ViewMode, _: &mut Context<FileList>) {}
-
-    fn leave(&self, _: &mut FileList, _: &mut Window, _: &mut Context<FileList>) {}
-
-    fn paint(&self, list: &mut FileList, b: Bounds<Pixels>, h: Hitbox, w: &mut Window, cx: &mut Context<FileList>) {
-        list.paint_classic(b, h, w, cx);
     }
 }
 
@@ -177,31 +185,99 @@ impl ViewKind {
         }
     }
 
-    fn view(self) -> &'static dyn ListView {
-        match self {
-            Self::Classic => &Classic,
-            Self::Scape => &super::scape::ScapeView,
-            Self::Timeline => &super::timeline::TimelineView,
-            Self::Metro => &super::metro::MetroView,
-            Self::Fps => &super::fps::FpsView,
-            Self::Plat => &super::plat::PlatView,
-            Self::Space => &super::space::SpaceView,
-            Self::Calendar => &super::calendar::CalendarView,
-            Self::Library => &super::library::LibraryView,
-        }
-    }
-
     fn bit(self) -> u16 {
         1 << self as u16
     }
 }
 
-/// The view that shows `mode`.
-pub(super) fn view_of(mode: ViewMode) -> &'static dyn ListView {
-    ViewKind::of(mode).view()
+impl ViewStates {
+    /// The state of view `kind`, made if it was not.
+    fn view_mut(&mut self, kind: ViewKind) -> &mut dyn ListView {
+        match kind {
+            ViewKind::Classic => &mut self.classic,
+            ViewKind::Scape => &mut *self.scape,
+            ViewKind::Timeline => &mut *self.timeline,
+            ViewKind::Metro => &mut *self.metro,
+            ViewKind::Fps => &mut *self.fps,
+            ViewKind::Plat => &mut *self.plat,
+            ViewKind::Space => &mut *self.space,
+            ViewKind::Calendar => &mut *self.calendar,
+            ViewKind::Library => &mut *self.library,
+        }
+    }
+
+    /// The state of view `kind` if it was made (the classic views' always is).
+    fn view_made(&mut self, kind: ViewKind) -> Option<&mut dyn ListView> {
+        fn made<T: ListView + super::view_states::Empty>(lazy: &mut Lazy<T>) -> Option<&mut dyn ListView> {
+            lazy.made_mut().map(|state| state as &mut dyn ListView)
+        }
+        match kind {
+            ViewKind::Classic => Some(&mut self.classic),
+            ViewKind::Scape => made(&mut self.scape),
+            ViewKind::Timeline => made(&mut self.timeline),
+            ViewKind::Metro => made(&mut self.metro),
+            ViewKind::Fps => made(&mut self.fps),
+            ViewKind::Plat => made(&mut self.plat),
+            ViewKind::Space => made(&mut self.space),
+            ViewKind::Calendar => made(&mut self.calendar),
+            ViewKind::Library => made(&mut self.library),
+        }
+    }
+
+    /// The state of view `kind` for reading (one not made reads as empty).
+    fn view(&self, kind: ViewKind) -> &dyn ListView {
+        match kind {
+            ViewKind::Classic => &self.classic,
+            ViewKind::Scape => &*self.scape,
+            ViewKind::Timeline => &*self.timeline,
+            ViewKind::Metro => &*self.metro,
+            ViewKind::Fps => &*self.fps,
+            ViewKind::Plat => &*self.plat,
+            ViewKind::Space => &*self.space,
+            ViewKind::Calendar => &*self.calendar,
+            ViewKind::Library => &*self.library,
+        }
+    }
 }
 
 impl FileList {
+    /// Calls the shown view through [`FileList::with_views`].
+    pub(super) fn with_view<R>(
+        &mut self,
+        cx: &mut Context<Self>,
+        f: impl FnOnce(&mut dyn ListView, &mut ViewMut<'_>, &mut Context<Self>) -> R,
+    ) -> R {
+        let kind = ViewKind::of(self.core.mode());
+        self.with_views(cx, |views, vcx, cx| f(views.view_mut(kind), vcx, cx))
+    }
+
+    /// Asks the shown view something that only reads the list.
+    pub(super) fn read_view<R>(&self, f: impl FnOnce(&dyn ListView, &ViewRead<'_>) -> R) -> R {
+        let kind = ViewKind::of(self.core.mode());
+        self.read_views(|views, vcx| f(views.view(kind), vcx))
+    }
+
+    /// Paints the shown view's frame.
+    pub(super) fn paint_view(
+        &mut self,
+        bounds: Bounds<Pixels>,
+        hitbox: Hitbox,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let kind = ViewKind::of(self.core.mode());
+        // The classic views are the list's own rows: the list paints them, as their painting needs the whole list.
+        if kind == ViewKind::Classic {
+            return self.paint_classic(bounds, hitbox, window, cx);
+        }
+        self.with_view(cx, |v, vcx, cx| v.advance(vcx, bounds, window, cx));
+        self.with_view(cx, |v, vcx, cx| v.paint(vcx, bounds, hitbox.clone(), window, cx));
+        // Metro's departures board is the list's own rows too: the list paints it after the map.
+        if kind == ViewKind::Metro {
+            self.paint_metro_board_frame(hitbox, window, cx);
+        }
+    }
+
     /// Shows `mode`: the only place the mode changes after the list was made. Leaving the view (not a mode of the
     /// same view) marks it for its `leave` at the next paint; `enter` runs the new view's entry when asked to.
     pub(super) fn switch_mode(&mut self, mode: ViewMode, enter: bool, cx: &mut Context<FileList>) {
@@ -213,15 +289,21 @@ impl FileList {
         // A view entered again before the next paint was not left.
         self.left = (self.left | old.bit()) & !new.bit();
         if enter {
-            new.view().enter(self, from, cx);
+            self.with_views(cx, |views, vcx, _| views.view_mut(new).enter(vcx, from));
         }
     }
 
-    /// Calls `leave` of the views left since the last paint.
+    /// Calls `leave` of the views left since the last paint (one whose state was never made has nothing to leave).
     pub(super) fn leave_views(&mut self, window: &mut Window, cx: &mut Context<FileList>) {
         let left = std::mem::take(&mut self.left);
         for kind in ViewKind::ALL.into_iter().filter(|k| left & k.bit() != 0) {
-            kind.view().leave(self, window, cx);
+            self.with_views(cx, |views, vcx, _| views.view_made(kind).map(|v| v.leave(vcx, window)));
         }
     }
+}
+
+/// The classic views' trait methods are the defaults, on the list's own grid.
+impl ListView for super::view_states::ClassicState {
+    /// Never called: the list paints its own rows, as their painting needs the whole list.
+    fn paint(&mut self, _: &mut ViewMut<'_>, _: Bounds<Pixels>, _: Hitbox, _: &mut Window, _: &mut Context<FileList>) {}
 }

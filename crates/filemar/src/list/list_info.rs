@@ -1,8 +1,6 @@
 //! What the views may read of the list beyond [`ListCore`]: where items lie, their names and marks, the search box's
 //! filter, messages. [`ListInfo`] borrows these parts of [`FileList`] for one view call; its fields are private, so a
 //! view reads them only through the named methods, never as whole structs.
-// The views move onto `ViewCx` one by one; until the last one has, parts of this are unused.
-#![allow(dead_code)]
 
 use super::content::BuiltStamp;
 use super::core::ListCore;
