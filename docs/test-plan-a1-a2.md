@@ -1,7 +1,8 @@
-# Manual test plan: A1, A2 and the stale-index fixes
+# Manual test plan: A1, A2, A5, A6, A8 and the stale-index fixes
 
-Covers every commit from `434f33c8` (A1 step 1a) to `5702653b` (A2 step 5i). Known-good base for `git bisect`: tag
-`pre-a1` (`5058b4e2`, the code of `224e1f03` plus the review document).
+Covers every commit from `434f33c8` (A1 step 1a) to `c7f76f2a` (self-test leftovers): A1, A2 and the stale-index
+fixes in sections 1–12, A8, N1/A6, A5 and the cleanups after them in section 13. Known-good base for `git bisect`:
+tag `pre-a1` (`5058b4e2`, the code of `224e1f03` plus the review document).
 
 How to use it:
 - Run a **debug build** first (`cargo build`): the debug-only checks (compare view's file = item, platformer
@@ -10,7 +11,9 @@ How to use it:
   stops reacting is a failure; note the check and the commit.
 - "Renumbering refresh": add a new file to the shown folder from outside (terminal: `touch new.txt`), then press
   F5. A refresh with the same names keeps the item numbers and tests nothing.
-- Work in a scratch folder with ~50 files and ~10 subfolders (some pictures, some duplicates, some tagged).
+- Work in a scratch folder with ~50 files and ~10 subfolders (some pictures, some duplicates, some tagged). For
+  section 13 on Linux also a folder whose name is not valid UTF-8: `mkdir $'bad-\xff-name'` (bash), with a
+  subfolder `mkdir $'bad-\xff-name/inner'`.
 
 ## 1. Details, list and icons (classic views)
 
@@ -34,6 +37,8 @@ How to use it:
 - [ ] Cut files (Ctrl+X), then F5 – **cut items faded, the right ones** (`327a5e7f`).
 - [ ] Rename a file with F2 while the watcher refreshes – **rename stays on that file** (`b3c29e72`).
 - [ ] Open a folder with a saved view, then a folder without – **saved and default looks apply** (`e4631e4c`).
+- [ ] Search by name, Details view – **the column header reads "Folder" (German: "Ordner"), not
+  `list.core.folder`** (`c1b9e708`).
 
 ## 2. Landscape and FSN
 
@@ -52,6 +57,8 @@ How to use it:
   (`56251d91`).
 - [ ] Drag a band or click right after F5 (press both at once) – **no panic** (`f05f7bcf`).
 - [ ] FSN: Ctrl+F, the beams to matches, open the picked items – **as before** (`6e8a0e48`).
+- [ ] Hover a folder block and the folders behind the platform – **their label reads "Folder" (German: "Ordner"),
+  not `list.core.folder`** (`c1b9e708`).
 
 ## 3. Timeline
 
@@ -178,15 +185,55 @@ How to use it:
 - [ ] Keyboard shortcuts in every special view: plain keys in text fields do not fire (`83a8740e`).
 - [ ] Tooltips, zoom (Ctrl+wheel) and context menus in every view (`1ceed178`).
 
-## 13. Windows VM
+## 13. Navigation, texts and cleanups (A8, N1/A6, A5)
+
+Paths compared component by component, the tab history as paths (A8, `40e9ee62`):
+- [ ] Linux: open the folder `bad-?-name`, then its `inner`, then its parent and another folder; press Alt+Left
+  until back in `bad-?-name`, then Alt+Right – **each step shows the right folder, never an error or an empty
+  list for a path that does not exist**. [R]
+- [ ] Linux: hold the Back button (or right-click it) – **the menu lists `bad-?-name`; choosing it opens it**.
+- [ ] Linux: with `bad-?-name` in the history, quit and start again – **session restored (tabs and the rest of the
+  history are there); the session was not lost**. Back into that folder after a restart is not expected to work
+  (the session saves names as text).
+- [ ] Rename a folder that is in the Back history from another tab, then press Back – **lands in the renamed
+  folder**.
+- [ ] Navigate through more than 100 folders, then Back – **steps back through the most recent ones, as before**
+  (`VecDeque`, N3).
+- [ ] Navigation pane: open a folder that is a favorite or a drive – **its row is highlighted**; Windows VM:
+  type the path in other letter case (`c:\users`) – **still highlighted**.
+- [ ] Back to a folder seen shortly before – **shown at once from the folder cache, no re-read**.
+- [ ] Open a folder from outside (`filemar <folder>` in a terminal, or from another program) that a tab already
+  shows – **that tab comes to the front, no second tab**.
+- [ ] Compare two folders side by side, open a subfolder on one side, then go up – **the other side follows**.
+- [ ] Library view: change a file in a subfolder shown as a shelf from outside – **that shelf updates**.
+
+Dead code removed (N1/A6, `e0011fa0`) – nothing should change:
+- [ ] Trash: restore one item and several items – **restored, as before**.
+- [ ] Search by name and by content, copy with "keep both", undo – **as before**.
+- [ ] Terminal: run `printf '\a'` and a colorful program (`ls --color`) – **no panic, colors right**.
+
+Error texts translated (A5, `f8f3a672`), language German:
+- [ ] Compare files: compute the Hash column of a large folder and cancel it; cancel a copy while its conflict dialog
+  is open – **any message reads "Abgebrochen", never "cancelled"**.
+- [ ] `cargo run -p filemar-i18n -- check` – **no error, no warning** (the other new ids cannot be provoked by
+  hand: a damaged update package, an X11 clipboard taken by force, an invalid drive letter, OLE drop errors).
+
+Self-test leftovers removed (`c7f76f2a`):
+- [ ] Status bar: text at the left; operation progress, update status and the resize grip at the right end; split
+  view – **as before**.
+
+## 14. Windows VM
 
 - [ ] On the VM (PowerShell, `C:\Users\dh\source\repos\FileMar`): `git pull`, `cargo clippy --workspace
   --all-targets`, `cargo build`, `cargo build --release` – **no errors, no warnings**.
 - [ ] Debug build: sections 1, 2 (one check each), 5, 6 and 11 quickly – **no panic** (WARP renderer is slow;
   functional checks only, no timings).
 - [ ] Trash view and drives in This PC (Windows-specific trash and places) – **as in section 11 and 1**.
+- [ ] Right-click menu (native context menu), drag files out to Explorer, drop virtual files (e.g. a mail
+  attachment from Outlook) – **as before** (`e0011fa0` removed `windows/input.rs` and `windows/memory.rs`,
+  `f8f3a672` changed their error texts).
 
-## 14. Start time with special views restored (Linux, real hardware only)
+## 15. Start time with special views restored (Linux, real hardware only)
 
 - [ ] Save a session with one tab each in landscape, timeline, metro, first-person, platformer, treemap,
   calendar and library; quit.
