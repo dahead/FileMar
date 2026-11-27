@@ -37,7 +37,8 @@ pub(super) use scan::NodeTags;
 
 use super::FileList;
 use super::built::Built;
-use super::content::IndexStamp;
+use super::content::{IndexStamp, ItemRef};
+use super::core::ListCore;
 use super::geom::{Rect, V2, v2};
 use super::layout::Layout;
 use crate::list::view_cx::{ViewMut, ViewRead};
@@ -76,7 +77,7 @@ pub(super) struct Scape {
     tree_version: u64,
     scan: scan::ScanState,
     /// The cursor item the camera last followed.
-    followed: Option<ItemIx>,
+    followed: Option<ItemRef>,
     /// Painting buffers, kept across frames.
     visible: Vec<(u32, f32)>,
     labels: Vec<(u32, f32)>,
@@ -243,6 +244,11 @@ fn unix_now() -> i64 {
 }
 
 impl Scape {
+    /// The camera counts the cursor item as followed (it flies there, or the user put it there).
+    fn follows_cursor(&mut self, core: &ListCore) {
+        self.followed = core.sel.cursor.map(|c| core.item_ref(c));
+    }
+
     /// Brings the scene and the camera up to date before a frame: rebuilds the scene when the shown items or the
     /// scan changed, places the camera for a new folder, and flies to the cursor item when it moved out of sight.
     fn sync(&mut self, vcx: &mut ViewMut<'_>, cx: &mut Context<FileList>) {
@@ -297,7 +303,7 @@ impl Scape {
         if new_folder {
             self.camera = self.overview_pose(&vcx.read());
             (self.flight, self.travel, self.moved, self.birds_eye) = (None, None, false, false);
-            self.followed = vcx.core.sel.cursor;
+            self.follows_cursor(vcx.core);
         }
         if rebuilt || new_folder {
             self.arrive(vcx, cx);
@@ -306,8 +312,8 @@ impl Scape {
         if vcx.core.mode() == ViewMode::Fsn {
             self.sync_states(vcx, cx);
         }
-        if vcx.core.sel.cursor != self.followed {
-            self.followed = vcx.core.sel.cursor;
+        if vcx.core.sel.cursor != self.followed.and_then(|r| vcx.core.resolve(r)) {
+            self.follows_cursor(vcx.core);
             if let Some(b) = vcx.core.sel.cursor.and_then(|item| self.block_of_item(&vcx.read(), item))
                 && !self.shows(b)
             {

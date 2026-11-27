@@ -60,7 +60,7 @@ impl Scape {
             }
         }
         // The camera does not chase what it already flies to.
-        self.followed = vcx.core.sel.cursor;
+        self.follows_cursor(vcx.core);
     }
 
     /// An arrow key, Page Up or Page Down without modifiers; returns whether it was taken.

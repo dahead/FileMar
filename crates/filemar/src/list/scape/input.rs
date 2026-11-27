@@ -179,7 +179,7 @@ impl Scape {
                         vcx.core.sel.select_only(item);
                     }
                     // The camera does not chase an item the user just clicked.
-                    self.followed = vcx.core.sel.cursor;
+                    self.follows_cursor(vcx.core);
                 }
             }
             MouseButton::Middle => {
@@ -310,7 +310,7 @@ impl Scape {
                             } else {
                                 vcx.core.sel.select_only(item);
                             }
-                            self.followed = vcx.core.sel.cursor;
+                            self.follows_cursor(vcx.core);
                         }
                         _ if !press.command => {
                             vcx.core.sel.clear();

@@ -7,6 +7,7 @@
 //! order as entries numbered from [`LIVE_BASE`], so nearer blocks still cover them.
 
 use super::super::FileList;
+use super::super::content::ItemRef;
 use super::super::geom::v2;
 use super::Scape;
 use crate::list::view_cx::{ViewMut, ViewRead};
@@ -25,7 +26,7 @@ pub(super) const LIVE_BASE: u32 = u32::MAX - 4 * sm::LIVE_MAX as u32;
 /// Something that grows: a list item, or a scan node of one scan version.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Grown {
-    Item(ItemIx),
+    Item(ItemRef),
     Node(u32, u64),
 }
 
@@ -41,7 +42,7 @@ pub(super) struct Moving {
 /// The folder a drop went to.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum DropHint {
-    Item(ItemIx),
+    Item(ItemRef),
     Node(u32, u64),
     Behind(u32),
 }
@@ -124,7 +125,7 @@ impl Scape {
         let is_folder = |i: ItemIx| vcx.core.listing[i].is_dir();
         let mut touched = applied.updated.iter().copied().filter(|&i| is_folder(i));
         let single = match (touched.next(), touched.next()) {
-            (Some(one), None) => Some(DropHint::Item(one)),
+            (Some(one), None) => Some(DropHint::Item(vcx.core.item_ref(one))),
             _ => None,
         };
         let hint = self.live.drop_hint.filter(|h| now - h.1 < sm::LIVE_DROP_HINT).map(|h| h.0);
@@ -143,10 +144,11 @@ impl Scape {
                 None => sinks.push(moving(Vec::new())),
             }
         }
+        let grown = came.iter().filter(|(_, k)| !renamed(k, &gone)).map(|(item, _)| vcx.core.item_ref(*item));
         let live = &mut self.live;
         live.sinks.extend(sinks);
         live.glides.extend(glides);
-        live.grown.extend(came.iter().filter(|(_, k)| !renamed(k, &gone)).map(|(item, _)| (Grown::Item(*item), now)));
+        live.grown.extend(grown.map(|r| (Grown::Item(r), now)));
         live.trim();
     }
 
@@ -213,7 +215,7 @@ impl Scape {
         grows.clear();
         for &(g, start) in &self.live.grown {
             let b = match g {
-                Grown::Item(item) => self.block_of_item(vcx, item),
+                Grown::Item(r) => vcx.core.resolve(r).and_then(|item| self.block_of_item(vcx, item)),
                 Grown::Node(n, version) if version == self.tree_version => self.block_of_node(n),
                 Grown::Node(..) => None,
             };
@@ -228,7 +230,11 @@ impl Scape {
     fn hint_block(&self, vcx: &ViewRead<'_>, hint: DropHint) -> Option<u32> {
         let scene = &self.scene;
         match hint {
-            DropHint::Item(item) => self.block_of_item(vcx, item).filter(|&b| scene.blocks[b as usize].is_platform()),
+            DropHint::Item(r) => vcx
+                .core
+                .resolve(r)
+                .and_then(|item| self.block_of_item(vcx, item))
+                .filter(|&b| scene.blocks[b as usize].is_platform()),
             DropHint::Node(n, version) if version == self.tree_version => self.block_of_node(n),
             DropHint::Node(..) => None,
             DropHint::Behind(i) => scene.block_of(Owner::Behind(i)).filter(|&b| scene.blocks[b as usize].is_platform()),
@@ -314,7 +320,7 @@ impl Scape {
     pub(super) fn note_drop(&mut self, vcx: &mut ViewMut<'_>, b: Option<u32>) {
         let Some(b) = b else { return };
         let hint = match self.scene.blocks[b as usize].owner {
-            Owner::Row(row) => vcx.core.view().get(row as usize).map(|&i| DropHint::Item(i)),
+            Owner::Row(row) => vcx.core.view().get(row as usize).map(|&i| DropHint::Item(vcx.core.item_ref(i))),
             Owner::Node(n) => Some(DropHint::Node(n, self.tree_version)),
             Owner::Behind(i) => Some(DropHint::Behind(i)),
             Owner::Root => None,
