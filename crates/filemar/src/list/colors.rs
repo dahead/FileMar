@@ -2,6 +2,8 @@
 //! with sync attributes (the Status column).
 
 use super::FileList;
+use super::content::IndexStamp;
+use super::core::ListCore;
 use crate::shared::Shared;
 use filemar_core::folder_colors::Rgb;
 use filemar_core::listing::ItemIx;
@@ -19,17 +21,20 @@ pub(super) struct FolderColorMap {
     places: HashMap<ItemIx, filemar_platform::PlaceIcon>,
     /// The version of [`Shared::places`] the places were taken from.
     places_version: u64,
+    /// The items the colors and places are by (a reload renumbers them before the colors are taken again).
+    stamp: IndexStamp,
 }
 
 impl FolderColorMap {
     /// The place `item` is (drive, user folder), which picks its icon.
-    pub(super) fn place_of(&self, item: ItemIx) -> Option<filemar_platform::PlaceIcon> {
-        self.places.get(&item).copied()
+    pub(super) fn place_of(&self, core: &ListCore, item: ItemIx) -> Option<filemar_platform::PlaceIcon> {
+        core.accepts(self.stamp).then(|| self.places.get(&item).copied()).flatten()
     }
 
     /// The color of `item`: its own, else the one the shown folder passes on.
-    pub(super) fn color_of(&self, item: ItemIx) -> Option<Rgb> {
-        self.items.get(&item).copied().or(self.inherited)
+    pub(super) fn color_of(&self, core: &ListCore, item: ItemIx) -> Option<Rgb> {
+        let own = core.accepts(self.stamp).then(|| self.items.get(&item).copied()).flatten();
+        own.or(self.inherited)
     }
 }
 
@@ -45,7 +50,8 @@ impl FileList {
         let shared = Shared::get(cx);
         let colors = &shared.settings.folder_colors;
         let (places, places_version) = shared.places();
-        self.colors = FolderColorMap { version: colors.version(), places_version, ..FolderColorMap::default() };
+        let stamp = self.core.index_stamp();
+        self.colors = FolderColorMap { version: colors.version(), places_version, stamp, ..FolderColorMap::default() };
         // Colors and place icons are those of the shown folder's subfolders: search hits come from anywhere below.
         if self.search.is_some() {
             return;

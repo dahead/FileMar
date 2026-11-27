@@ -202,8 +202,8 @@ impl<'a> ListInfo<'a> {
     }
 
     /// The place an item is (drive in This PC, Documents in the home folder), which picks its icon.
-    pub fn place(&self, item: ItemIx) -> Option<filemar_platform::PlaceIcon> {
-        self.colors.place_of(item)
+    pub fn place(&self, core: &ListCore, item: ItemIx) -> Option<filemar_platform::PlaceIcon> {
+        self.colors.place_of(core, item)
     }
 
     /// A network drive of This PC that does not answer.
@@ -233,8 +233,8 @@ impl<'a> ListInfo<'a> {
         }
     }
 
-    pub fn folder_color(&self, item: ItemIx) -> Option<Rgb> {
-        self.colors.color_of(item)
+    pub fn folder_color(&self, core: &ListCore, item: ItemIx) -> Option<Rgb> {
+        self.colors.color_of(core, item)
     }
 
     /// The tags of `item` as bits by tag list position (0: none or not read yet).

@@ -109,7 +109,7 @@ impl<C: Deref<Target = ListCore>> ViewCx<'_, C> {
 
     /// The place an item is (drive, user folder), which picks its icon.
     pub fn place(&self, item: ItemIx) -> Option<filemar_platform::PlaceIcon> {
-        self.info.place(item)
+        self.info.place(&self.core, item)
     }
 
     /// A network drive of This PC that does not answer.
@@ -132,7 +132,7 @@ impl<C: Deref<Target = ListCore>> ViewCx<'_, C> {
     }
 
     pub fn folder_color(&self, item: ItemIx) -> Option<Rgb> {
-        self.info.folder_color(item)
+        self.info.folder_color(&self.core, item)
     }
 
     /// The tags of `item` as bits by tag list position.
