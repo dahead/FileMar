@@ -5,6 +5,7 @@
 //! in `map`.
 
 use super::super::FileList;
+use super::super::content::IndexStamp;
 use super::super::geom::{Rect, V2, v2};
 use super::super::text::{Align, Painter, Size};
 use super::Overlay;
@@ -34,14 +35,25 @@ enum Hit {
 pub(super) struct Finder {
     kind: Kind,
     query: String,
+    /// The hits, and what their item indices mean.
     hits: Vec<Hit>,
+    stamp: IndexStamp,
     cursor: usize,
     top: usize,
 }
 
 impl Finder {
     pub(in crate::list) fn new(kind: Kind) -> Self {
-        Finder { kind, query: String::new(), hits: Vec::new(), cursor: 0, top: 0 }
+        Finder { kind, query: String::new(), hits: Vec::new(), stamp: IndexStamp::default(), cursor: 0, top: 0 }
+    }
+
+    /// Lets the item hits go once item indices mean other items (a refresh, another folder).
+    fn drop_stale(&mut self, now: IndexStamp) {
+        if self.stamp != now {
+            self.stamp = now;
+            self.hits.retain(|h| matches!(h, Hit::Place(_)));
+            (self.cursor, self.top) = (0, 0);
+        }
     }
 }
 
@@ -57,7 +69,7 @@ impl Plat {
         let Overlay::List(f) = &mut self.overlay else { return };
         let q = f.query.to_lowercase();
         f.hits.clear();
-        (f.cursor, f.top) = (0, 0);
+        (f.cursor, f.top, f.stamp) = (0, 0, vcx.core.index_stamp());
         match f.kind {
             Kind::Find => {
                 for &i in vcx.core.view() {
@@ -156,7 +168,8 @@ impl Plat {
 
     /// Chooses the list's row `row` (`None`: the cursor's).
     fn choose(&mut self, vcx: &mut ViewMut<'_>, row: Option<usize>, cx: &mut Context<FileList>) {
-        let Overlay::List(f) = std::mem::take(&mut self.overlay) else { return };
+        let Overlay::List(mut f) = std::mem::take(&mut self.overlay) else { return };
+        f.drop_stale(vcx.core.index_stamp());
         let Some(hit) = f.hits.get(row.unwrap_or(f.cursor)) else {
             self.overlay = Overlay::List(f);
             return;
@@ -227,6 +240,9 @@ impl Plat {
     }
 
     pub(super) fn paint_list(&mut self, vcx: &mut ViewMut<'_>, pt: &mut Painter) {
+        if let Overlay::List(f) = &mut self.overlay {
+            f.drop_stale(vcx.core.index_stamp());
+        }
         let title = match &self.overlay {
             Overlay::List(f) if f.kind == Kind::Find => t("plat.warp_to"),
             Overlay::List(_) => t("plat.fast_travel"),
