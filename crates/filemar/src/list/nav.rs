@@ -322,7 +322,7 @@ impl FileList {
         self.loader = Some(ahead.unwrap_or_else(|| {
             let reader = self.core.platform.dir_reader();
             Loader::start(
-                self.core.folder().to_path_buf(),
+                self.core.place().clone(),
                 reader,
                 self.core.wake.clone(),
                 keep.then_some((self.core.sort, self.folders)),

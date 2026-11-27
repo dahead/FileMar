@@ -8,6 +8,7 @@ use filemar_core::i18n::t;
 use filemar_core::listing::sort::{self, FolderPlacement, SortOrder};
 use filemar_core::listing::{ATTR_DIRECTORY, Listing};
 use filemar_core::listing::{ItemIx, ItemVec};
+use filemar_core::place::{Place, PlaceKind};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -58,39 +59,28 @@ pub struct Loader {
 }
 
 impl Loader {
-    /// Starts reading `folder`. With `sorted`, the result arrives as one [`Msg::Complete`] instead of batches.
-    pub fn start(folder: PathBuf, reader: Arc<dyn DirReader>, wake: Wake, sorted: Option<Sorting>) -> Loader {
+    /// Starts reading `place`. With `sorted`, the result arrives as one [`Msg::Complete`] instead of batches.
+    pub fn start(place: Place, reader: Arc<dyn DirReader>, wake: Wake, sorted: Option<Sorting>) -> Loader {
         let (tx, rx) = channel();
         let cancel = Arc::new(AtomicBool::new(false));
         let stop = cancel.clone();
         let spawned = std::thread::Builder::new().name("list-folder".into()).spawn(move || {
-            if crate::archive::looks_archived(&folder) {
-                crate::archive::learn(&folder);
-            }
-            if crate::archive::in_archive(&folder)
-                && let Some((archive, inner)) = crate::archive::resolve_nested(&folder)
+            let place = match crate::archive::looks_archived(place.path()) {
+                true => {
+                    // The disk tells archives from folders named like them: the kind is parsed again after that.
+                    crate::archive::learn(place.path());
+                    place.reparse(&crate::archive::LearnedFolders)
+                }
+                false => place,
+            };
+            let folder = place.path();
+            // An archive whose file cannot be found is read like a folder (which fails and says why).
+            let zip = match place.kind() {
+                PlaceKind::Archive { .. } => crate::archive::resolve_nested(folder)
                     .ok()
-                    .and_then(|real| filemar_core::archive::split_archive_path(&real))
-            {
-                read_zip(&archive, &inner, sorted, &tx, &stop);
-                wake();
-                return;
-            }
-            if filemar_core::virtual_folder::is_trash(&folder) {
-                read_trash(sorted, &tx);
-                wake();
-                return;
-            }
-            if let Some(tag) = filemar_core::virtual_folder::tag_name(&folder) {
-                read_tagged(tag, sorted, &tx);
-                wake();
-                return;
-            }
-            if let Some(id) = filemar_core::virtual_folder::compare_job(&folder) {
-                read_compared(id, sorted, &tx);
-                wake();
-                return;
-            }
+                    .and_then(|real| filemar_core::archive::split_archive_path(&real)),
+                _ => None,
+            };
             let streamed = sorted.is_none();
             let mut batch = Listing::with_capacity(FIRST_BATCH);
             let mut limit = FIRST_BATCH;
@@ -100,7 +90,7 @@ impl Loader {
                 }
                 if meta.attrs & ATTR_DIRECTORY != 0 {
                     // A folder named like an archive (`backup.zip/`) is no archive.
-                    crate::archive::note_folder(&folder, name);
+                    crate::archive::note_folder(folder, name);
                 }
                 batch.push_os(name, meta);
                 if streamed && batch.len() >= limit {
@@ -111,19 +101,37 @@ impl Loader {
                     }
                 }
             };
-            let result = if filemar_core::virtual_folder::is_this_pc(&folder) {
-                let mut labels = Vec::new();
-                let mut label = |name: &std::ffi::OsStr, text: &str| {
-                    labels.push((name.to_string_lossy().into_owned(), text.to_owned()));
-                };
-                let result = reader.read_dir_labeled(&folder, &mut visit, &mut label);
-                let _ = tx.send(Msg::Labels(labels));
-                result
-            } else if let Some(remote) = filemar_core::remote::RemotePath::parse(&folder) {
-                read_remote(&remote, &mut visit, &stop)
-            } else {
-                // Leaving the folder stops the read itself (no `statx` for the rest of a slow folder).
-                reader.read_dir_until(&folder, &mut visit, &|| stop.load(Ordering::Relaxed))
+            let result = match place.kind() {
+                _ if let Some((archive, inner)) = &zip => {
+                    read_zip(archive, inner, sorted, &tx, &stop);
+                    return wake();
+                }
+                PlaceKind::Trash => {
+                    read_trash(sorted, &tx);
+                    return wake();
+                }
+                PlaceKind::Tag => {
+                    read_tagged(place.tag_name().unwrap_or_default(), sorted, &tx);
+                    return wake();
+                }
+                PlaceKind::Compare(id) => {
+                    read_compared(*id, sorted, &tx);
+                    return wake();
+                }
+                PlaceKind::ThisPc => {
+                    let mut labels = Vec::new();
+                    let mut label = |name: &std::ffi::OsStr, text: &str| {
+                        labels.push((name.to_string_lossy().into_owned(), text.to_owned()));
+                    };
+                    let result = reader.read_dir_labeled(folder, &mut visit, &mut label);
+                    let _ = tx.send(Msg::Labels(labels));
+                    result
+                }
+                PlaceKind::Remote(remote) => read_remote(remote, &mut visit, &stop),
+                // A local folder or a share list (the platform's reader lists the shares); the other kinds are read
+                // the same way and fail (a server address that does not parse, a typed pane entry). Leaving the
+                // folder stops the read itself (no `statx` for the rest of a slow folder).
+                _ => reader.read_dir_until(folder, &mut visit, &|| stop.load(Ordering::Relaxed)),
             };
             if stop.load(Ordering::Relaxed) {
                 return;

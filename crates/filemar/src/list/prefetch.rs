@@ -43,7 +43,7 @@ pub fn start(windows: &[WindowSession], platform: &'static dyn filemar_platform:
                     waker();
                 }
             });
-            let loader = Loader::start(folder.clone(), platform.dir_reader(), call, None);
+            let loader = Loader::start(crate::archive::place(folder.clone()), platform.dir_reader(), call, None);
             prefetched.push(Prefetch { folder, loader, wake });
         }
     }

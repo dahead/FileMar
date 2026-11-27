@@ -30,7 +30,7 @@ const DRAG_SCROLL_EDGE: f32 = 28.0;
 
 pub(super) struct ListCore {
     pub platform: &'static dyn Platform,
-    /// The shown place: read through [`Self::folder`], set only through [`Self::set_folder`], so
+    /// The shown place: read through [`Self::folder`] / [`Self::place`], set only through [`Self::set_folder`], so
     /// the path and its kind stay in step.
     folder: Place,
     /// Changed only by `FileList::switch_mode` (`view.rs`), through [`Self::replace_mode`].
@@ -151,6 +151,11 @@ impl ListCore {
     /// The shown folder's path.
     pub fn folder(&self) -> &Path {
         self.folder.path()
+    }
+
+    /// The shown folder with its kind.
+    pub fn place(&self) -> &Place {
+        &self.folder
     }
 
     /// Shows `folder` from now on: the only place the folder changes; its kind is parsed here.
