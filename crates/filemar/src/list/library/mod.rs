@@ -150,10 +150,17 @@ impl FileList {
         self.search.is_none() && self.has_local_items()
     }
 
-    /// The tooltip to show: the hovered piece on screen and a key of what it shows.
+    /// The tooltip to show: the hovered piece on screen and a key of what it shows. None once the list changed
+    /// after the last paint: the piece's indices belong to the old items.
     pub(in crate::list) fn library_tip(&self) -> Option<(Rect, u64)> {
-        let (rect, spot) = self.library.tip.filter(|_| self.is_library())?;
+        let current = self.library.items_key == Some(self.library_items_key());
+        let (rect, spot) = self.library.tip.filter(|_| self.is_library() && current)?;
         Some((rect, spot.key()))
+    }
+
+    /// What the first shelf's items and the subfolders were taken from (see [`Self::library_sync_items`]).
+    fn library_items_key(&self) -> (u64, u64, u64, bool) {
+        (self.load_generation, self.content_version, self.view_version, self.library_local())
     }
 
     /// The list was refreshed: every shelf is read again once in view.
@@ -261,8 +268,8 @@ impl FileList {
 
     /// The first shelf's items and the subfolders, again after the list changed.
     fn library_sync_items(&mut self) {
-        let local = self.library_local();
-        let key = (self.load_generation, self.content_version, self.view_version, local);
+        let key = self.library_items_key();
+        let local = key.3;
         if self.library.items_key == Some(key) {
             return;
         }
