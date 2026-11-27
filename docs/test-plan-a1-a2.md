@@ -6,8 +6,13 @@ tag `pre-a1` (`5058b4e2`, the code of `224e1f03` plus the review document). Sect
 its fixes, `b45997b5` … `54cba3c1`; their base for `git bisect` is `454f4875`. Section 17 covers A3 step 6 and
 the fixes after it, `c8d8ea9f` … `c80886be`.
 
+Result 2026-11-27: sections 1–13 passed; the tested state is tag `tested-a1-a2` (`454f4875`).
+
 Result 2026-11-27: sections 14, 15 (Windows VM) and 16 (start time) passed; the tested state is tag
 `tested-a3-1-5` (`f9a57dac`).
+
+Result 2026-11-27: section 17 (Windows VM) passed, so all of A3 is tested; the tested state is tag `tested-a3`
+(`3e193c7b`).
 
 How to use it:
 - Run a **debug build** first (`cargo build`): the debug-only checks (compare view's file = item, platformer
