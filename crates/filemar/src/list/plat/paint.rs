@@ -264,7 +264,7 @@ impl Plat {
                 seed: o.item.wrapping_mul(2_654_435_761),
             });
         }
-        animating |= self.ghosts(now, &mut draws);
+        animating |= self.ghosts(now, vcx.core.index_stamp(), &mut draws);
         self.draws = draws;
         animating
     }

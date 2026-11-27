@@ -4,6 +4,7 @@
 //! to a folder above (loop portals), and the next folder beside this one for the way on. Search results, server
 //! folders, archives and virtual folders are not looked into.
 
+use super::super::content::IndexStamp;
 use super::super::receive::Async;
 use super::super::scan_job::ScanJob;
 use super::Plat;
@@ -24,11 +25,12 @@ const EMPTY_FILE: u32 = 0xFFD8DCE8;
 const BROKEN_LINK: u32 = 0xFFA070E0;
 const DUPLICATE: u32 = 0xFFF09040;
 
-/// A removed file fading out where it stood.
+/// A removed file fading out where it stood, and what its item index means.
 #[derive(Clone, Copy)]
 struct Ghost {
     draw: ObjDraw,
     start: f64,
+    stamp: IndexStamp,
 }
 
 #[derive(Default)]
@@ -74,7 +76,7 @@ impl Plat {
             let t = TILE_PX as f32;
             let pic = self.pic(&vcx.read(), i);
             let draw = ObjDraw { item: i, pic, x: o.x * t, y: o.y * t, look: 0, alpha: 1.0, seed: i, ring: -1.0 };
-            self.live.ghosts.push(Ghost { draw, start: now });
+            self.live.ghosts.push(Ghost { draw, start: now, stamp: vcx.core.index_stamp() });
         }
         for &i in &applied.added {
             self.live.spawned.push((super::hash_of(vcx.core.listing.os_name(i as usize)), now));
@@ -97,9 +99,10 @@ impl Plat {
     }
 
     /// Adds the fading removed files to `draws`; returns whether any still fades or drops in.
-    pub(super) fn ghosts(&mut self, now: f64, draws: &mut Vec<ObjDraw>) -> bool {
+    pub(super) fn ghosts(&mut self, now: f64, stamp: IndexStamp, draws: &mut Vec<ObjDraw>) -> bool {
         let live = &mut self.live;
-        live.ghosts.retain(|g| ((now - g.start) as f32) < tp::FADE);
+        // A ghost of other items (a refresh came) would name whichever item now has its index.
+        live.ghosts.retain(|g| ((now - g.start) as f32) < tp::FADE && g.stamp == stamp);
         live.spawned.retain(|s| ((now - s.1) as f32) < tp::DROP_IN);
         for g in &live.ghosts {
             let k = ((now - g.start) as f32 / tp::FADE).clamp(0.0, 1.0);
