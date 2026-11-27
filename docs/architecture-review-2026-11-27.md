@@ -108,6 +108,11 @@ Status: done (2026-11-27).
   an element id, the platformer map's rows), `ItemIx::new` / `from_usize` in `list/` 1 each.
 - Deviation from the suggestion: `ItemRef` holds an `IndexStamp`, not a `ListingStamp` (the content version does
   not change what an index means), and `resolve` / `accepts` are on `ListCore`, which the views get.
+- Follow-up, not built: references the user sees (landscape road, platformer walk goal, followed cursor,
+  first-person spots) are let go after a refresh that renumbers the items. They could be found again by a hash of
+  the item's name kept beside the `ItemRef` (looked up like the folder sizes after a reload), so the road stays
+  chosen, the walk goes on, the camera keeps its place and files keep their spots. The cost is 8 bytes per kept
+  reference (per spot for the room) and one hash per reference on a renumbering refresh.
 
 Finding:
 - Index vectors are `Vec<u32>`, the `Listing` accessors take `usize` (`listing/mod.rs:141–194`): 145 calls of the form
