@@ -131,29 +131,18 @@ impl FileList {
         })
     }
 
-    /// Whether Prune can run: a selected or picked folder in the FSN view has subfolders shown (on the metro map:
-    /// a station is unfolded).
-    pub fn can_prune(&self) -> bool {
-        if self.is_metro() {
-            return self.read_views(|v, _| v.metro.can_fold());
-        }
+    /// Whether Prune can run in the FSN view: a selected or picked folder has subfolders shown.
+    pub(in crate::list) fn scape_can_prune(&self) -> bool {
         self.is_fsn() && self.fsn_targets().any(|b| self.views.scape.scene.road_of(b).is_some())
     }
 
-    /// Whether Unprune can run: some folder is pruned (on the metro map: a station to unfold leaves out subfolders).
-    pub fn can_unprune(&self) -> bool {
-        if self.is_metro() {
-            return self.read_views(|v, vcx| v.metro.can_unfold(vcx));
-        }
+    /// Whether Unprune can run in the FSN view: some folder is pruned.
+    pub(in crate::list) fn scape_can_unprune(&self) -> bool {
         self.is_fsn() && !self.views.scape.pruned.is_empty()
     }
 
-    /// Prune: the selected (or picked) folders show none of their subfolders (on the metro map: unfolded stations
-    /// fold again).
-    pub fn fsn_prune(&mut self, cx: &mut Context<Self>) {
-        if self.is_metro() {
-            return self.with_views(cx, |v, vcx, cx| v.metro.fold(vcx, cx));
-        }
+    /// Prune in the FSN view: the selected (or picked) folders show none of their subfolders.
+    pub(in crate::list) fn scape_prune(&mut self, cx: &mut Context<Self>) {
         let scene = &self.views.scape.scene;
         let paths: Vec<PathBuf> = self
             .fsn_targets()
@@ -169,13 +158,9 @@ impl FileList {
         cx.notify();
     }
 
-    /// Unprune: the selected (or picked) pruned folders show their subfolders again (on the metro map: stations
-    /// unfold to all their subfolders); without such a folder in the
-    /// selection, every pruned folder does.
-    pub fn fsn_unprune(&mut self, cx: &mut Context<Self>) {
-        if self.is_metro() {
-            return self.with_views(cx, |v, vcx, cx| v.metro.unfold(vcx, cx));
-        }
+    /// Unprune in the FSN view: the selected (or picked) pruned folders show their subfolders again; without such
+    /// a folder in the selection, every pruned folder does.
+    pub(in crate::list) fn scape_unprune(&mut self, cx: &mut Context<Self>) {
         let targets: Vec<PathBuf> = self.fsn_targets().filter_map(|b| self.scape_block_path(b)).collect();
         let before = self.views.scape.pruned.len();
         self.views.scape.pruned.retain(|p| !targets.contains(p));

@@ -9,7 +9,7 @@ use super::selection::row_of;
 use super::view::{KeyUse, view_of};
 use crate::theme::metrics as m;
 use gpui::{Context, KeyDownEvent, Modifiers, Window};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 #[derive(Default)]
 pub(super) struct TypeAhead {
@@ -30,6 +30,21 @@ impl TypeAhead {
 }
 
 impl FileList {
+    /// Type-ahead took a key in the landscape, the timeline or the metro map: its beams, its light or the map's
+    /// faded stations go out with it, so a frame is asked for when it expires.
+    pub(in crate::list) fn type_ahead_typed(&self, cx: &mut Context<Self>) {
+        if !self.is_landscape() && !self.is_timeline() && !self.is_metro() {
+            return;
+        }
+        cx.notify();
+        let expiry = Duration::from_secs_f64(m::TYPE_AHEAD_RESET) + Duration::from_millis(20);
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(expiry).await;
+            let _ = this.update(cx, |_, cx| cx.notify());
+        })
+        .detach();
+    }
+
     pub(super) fn key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         if self.rename.is_some() {
             return;
@@ -159,7 +174,7 @@ impl FileList {
         if n == 0 {
             return true;
         }
-        self.scape_type_ahead_typed(cx);
+        self.type_ahead_typed(cx);
         let start = self.core.sel.cursor.and_then(|c| row_of(&self.core.view, c)).unwrap_or(0) + skip_current as usize;
         let found = (0..n)
             .map(|k| (start + k) % n)

@@ -17,7 +17,7 @@ impl FileList {
     /// Shows the folder of the selected search result with the item selected.
     pub fn open_file_location(&mut self, cx: &mut Context<Self>) {
         if self.has_picked() {
-            return self.scape_open_picked_location(cx);
+            return self.open_picked_location(cx);
         }
         let Some(i) = self.core.sel.in_order(&self.core.view).next() else { return };
         let (folder, name) = (self.item_folder(i as usize), self.core.listing.name(i as usize).to_owned());

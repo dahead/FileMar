@@ -151,7 +151,7 @@ impl FileList {
                     }
                     Some(Owner::Node(node)) => {
                         self.scape_pick_node(node, false);
-                        self.scape_open_picked(false, cx);
+                        self.open_picked(false, cx);
                     }
                     Some(Owner::Behind(i)) => self.scape_open_behind(i, cx),
                     _ => {}

@@ -67,7 +67,7 @@ impl FileList {
 
     fn open_items(&mut self, confirmed: bool, cx: &mut Context<Self>) {
         if self.has_picked() {
-            return self.scape_open_picked(confirmed, cx);
+            return self.open_picked(confirmed, cx);
         }
         if !self.core.deep.is_empty() {
             return self.open_with_deep(confirmed, cx);

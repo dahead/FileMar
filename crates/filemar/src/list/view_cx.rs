@@ -32,6 +32,8 @@ pub(super) enum ListRequest {
     },
     GoUp,
     OpenSelected,
+    /// Open what the view picked apart from the selection (scanned items in the landscape).
+    OpenPicked,
     SetMode(ViewMode),
     /// Save the timeline's unit with the folder's look.
     SetTimelineUnit(TimeUnit),
@@ -250,6 +252,7 @@ impl FileList {
                 }
                 ListRequest::GoUp => self.go_up(cx),
                 ListRequest::OpenSelected => self.open_selected(cx),
+                ListRequest::OpenPicked => self.open_picked(false, cx),
                 ListRequest::SetMode(mode) => self.set_mode(mode, cx),
                 ListRequest::SetTimelineUnit(unit) => self.edit_look(cx, |l| l.timeline_unit = Some(unit)),
                 ListRequest::RebuildView => self.rebuild_view(),

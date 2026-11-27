@@ -2,8 +2,9 @@
 //! metro map's stations, the space views' deeper items, the calendar's files in subfolders): one answer for the
 //! commands, whichever view is shown.
 
-use super::FileList;
+use super::{FileList, ListEvent};
 use filemar_core::settings::ViewMode;
+use gpui::Context;
 use std::path::PathBuf;
 
 impl FileList {
@@ -56,5 +57,32 @@ impl FileList {
     /// One of the space views (icicle, treemap, sunburst) is shown.
     fn in_space_view(&self) -> bool {
         matches!(self.core.mode(), ViewMode::Icicle | ViewMode::Treemap | ViewMode::Sunburst)
+    }
+
+    /// Opens the picked items: one folder in the list, files with their default applications (many only after
+    /// [`ListEvent::ConfirmOpen`]).
+    pub(in crate::list) fn open_picked(&mut self, confirmed: bool, cx: &mut Context<Self>) {
+        let items = self.picked_items();
+        if let [(path, true)] = &items[..] {
+            return self.navigate(path.clone(), cx);
+        }
+        let files: Vec<PathBuf> = items.into_iter().filter(|(_, folder)| !folder).map(|(path, _)| path).collect();
+        if files.is_empty() {
+            return;
+        }
+        if files.len() > super::actions::MAX_OPEN_AT_ONCE && !confirmed {
+            return cx.emit(ListEvent::ConfirmOpen(files.len()));
+        }
+        cx.emit(ListEvent::Opened(files.clone()));
+        self.open_files(files);
+    }
+
+    /// Open file location of one picked item: its folder is shown with it selected.
+    pub(in crate::list) fn open_picked_location(&mut self, cx: &mut Context<Self>) {
+        let [(path, _)] = &self.picked_items()[..] else { return };
+        let (Some(folder), Some(name)) = (path.parent(), path.file_name()) else { return };
+        let name = name.to_string_lossy().into_owned();
+        self.navigate(folder.to_path_buf(), cx);
+        self.reselect = Some(vec![name]);
     }
 }

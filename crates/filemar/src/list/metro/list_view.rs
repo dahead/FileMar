@@ -32,7 +32,7 @@ impl ListView for MetroView {
             return false;
         }
         list.with_views(cx, |v, vcx, cx| v.metro.type_ahead(vcx, prefix, skip_current, cx));
-        list.scape_type_ahead_typed(cx);
+        list.type_ahead_typed(cx);
         true
     }
 
