@@ -16,6 +16,14 @@ const MENU_FOLDERS: usize = 15;
 impl Root {
     /// Shows `path` in the active tab (recorded in its history).
     pub fn go(&mut self, path: PathBuf, cx: &mut Context<Self>) {
+        // A shell cannot change into a virtual or server folder: it opens in a new tab, the shell stays as it is.
+        let unreachable = filemar_core::virtual_folder::is_virtual(&path) || filemar_core::remote::is_remote(&path);
+        if unreachable && self.tabs.active_tab().terms.shell_tab {
+            let group = self.tabs.active_tab().group.clone();
+            self.tabs.open(path, None, group, true);
+            cx.notify();
+            return;
+        }
         // A shell tab has no list: its shell changes folder.
         if self.shell_tab_go(path.clone(), cx) {
             return;
