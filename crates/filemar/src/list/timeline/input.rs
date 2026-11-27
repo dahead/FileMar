@@ -54,34 +54,34 @@ pub(super) struct InputState {
 impl FileList {
     /// Updates what is under the pointer and the hovered tower's glow (each paint).
     pub(super) fn timeline_hover(&mut self, over: bool, pointer: V2, cx: &gpui::App) {
-        let dragging = self.timeline.input.press.is_some_and(|p| p.moved >= tm::DRAG_THRESHOLD);
+        let dragging = self.views.timeline.input.press.is_some_and(|p| p.moved >= tm::DRAG_THRESHOLD);
         let hit = if over && !dragging { self.timeline_hit(pointer) } else { None };
-        self.timeline.hovered = hit;
-        let tower = hit.and_then(Hit::segment).and_then(|pos| self.timeline.sky.tower_of(pos));
+        self.views.timeline.hovered = hit;
+        let tower = hit.and_then(Hit::segment).and_then(|pos| self.views.timeline.sky.tower_of(pos));
         let settings = &Shared::get(cx).settings;
         let glow = crate::anim::duration(tm::GLOW, settings);
-        self.timeline.fx.hover(tower, crate::anim::now(), glow);
+        self.views.timeline.fx.hover(tower, crate::anim::now(), glow);
     }
 
     /// Scrolls along while a range is dragged to an edge; returns whether it did (another frame is needed).
     pub(super) fn timeline_drag_scroll(&mut self) -> bool {
-        if self.timeline.input.range.is_none() {
-            self.timeline.input.edge_tick = None;
+        if self.views.timeline.input.range.is_none() {
+            self.views.timeline.input.edge_tick = None;
             return false;
         }
         let now = crate::anim::now();
-        let dt = self.timeline.input.edge_tick.map_or(0.0, |t| (now - t) as f32).min(0.1);
-        let f = self.timeline.frame;
+        let dt = self.views.timeline.input.edge_tick.map_or(0.0, |t| (now - t) as f32).min(0.1);
+        let f = self.views.timeline.frame;
         let along = f.along(self.pointer.pos);
         let dir = if along < f.start() + EDGE {
             -1.0
         } else if along > f.end() - EDGE {
             1.0
         } else {
-            self.timeline.input.edge_tick = None;
+            self.views.timeline.input.edge_tick = None;
             return false;
         };
-        self.timeline.input.edge_tick = Some(now);
+        self.views.timeline.input.edge_tick = Some(now);
         let d = -dir * EDGE_SPEED * dt;
         self.scroll.by(if f.vertical { v2(0.0, d) } else { v2(d, 0.0) });
         self.timeline_update_range(self.pointer.pos);
@@ -91,15 +91,15 @@ impl FileList {
     /// The dragged range follows the pointer; the selection becomes the range's start state plus every item of the
     /// towers the range reaches.
     fn timeline_update_range(&mut self, p: V2) {
-        let f = self.timeline.frame;
+        let f = self.views.timeline.frame;
         // The offset may have moved since the last paint (edge scrolling).
-        let zero = f.start() + self.timeline.lead() - self.timeline_offset();
-        let u = (f.along(p) - zero).clamp(0.0, self.timeline.sky.length());
-        let Some(range) = self.timeline.input.range.as_mut() else { return };
+        let zero = f.start() + self.views.timeline.lead() - self.timeline_offset();
+        let u = (f.along(p) - zero).clamp(0.0, self.views.timeline.sky.length());
+        let Some(range) = self.views.timeline.input.range.as_mut() else { return };
         range.1 = u;
         let (a, b) = (range.0.min(range.1), range.0.max(range.1));
-        let toggle = self.timeline.input.press.is_some_and(|pr| pr.command);
-        let tl = &self.timeline;
+        let toggle = self.views.timeline.input.press.is_some_and(|pr| pr.command);
+        let tl = &*self.views.timeline;
         let towers = tl.sky.visible(a, b);
         let items = towers.flat_map(|i| tl.by_pos[tl.sky.towers[i].positions()].iter().copied());
         self.sel.apply_band(items, toggle);
@@ -135,15 +135,15 @@ impl FileList {
             command,
             pending_single: None,
             view: self.view_version,
-            placed: self.timeline.placed,
+            placed: self.views.timeline.placed,
             on_bar,
         };
-        let segment = hit.and_then(Hit::segment).map(|pos| (pos, self.timeline.by_pos[pos]));
+        let segment = hit.and_then(Hit::segment).map(|pos| (pos, self.views.timeline.by_pos[pos]));
         match e.button {
             MouseButton::Left if on_bar => {}
             MouseButton::Left if e.click_count == 2 && !mods.shift && !command && !mods.alt => {
                 if let Some((_, item)) = segment {
-                    self.timeline.input.press = None;
+                    self.views.timeline.input.press = None;
                     self.sel.select_only(item);
                     self.open_selected(cx);
                     return cx.notify();
@@ -153,7 +153,7 @@ impl FileList {
                 Some((pos, item)) => {
                     self.pointer.drag_armed = true;
                     if mods.shift {
-                        self.sel.select_range(&self.timeline.by_pos, pos, command);
+                        self.sel.select_range(&self.views.timeline.by_pos, pos, command);
                     } else if command {
                         self.sel.toggle(item);
                     } else if self.sel.is_selected(item) {
@@ -163,7 +163,7 @@ impl FileList {
                         self.sel.select_only(item);
                     }
                     // The view does not chase an item the user just clicked.
-                    self.timeline.followed = self.sel.cursor;
+                    self.views.timeline.followed = self.sel.cursor;
                 }
                 None if hit.is_none() => self.sel.begin_band(command),
                 None => {}
@@ -178,7 +178,7 @@ impl FileList {
             }
             _ => {}
         }
-        self.timeline.input.press = Some(press);
+        self.views.timeline.input.press = Some(press);
         cx.notify();
     }
 
@@ -186,7 +186,7 @@ impl FileList {
         let (p, pressed) = (V2::from_point(e.position), e.pressed_button);
         self.pointer.pos = p;
         self.timeline_alt(e.modifiers.alt, cx);
-        if let Some(press) = self.timeline.input.press.as_mut() {
+        if let Some(press) = self.views.timeline.input.press.as_mut() {
             if pressed == Some(press.button) {
                 let d = p - press.last;
                 press.last = p;
@@ -199,10 +199,10 @@ impl FileList {
                     return;
                 }
                 if press.button == MouseButton::Left && press.hit.is_none() && press.moved >= tm::DRAG_THRESHOLD {
-                    if self.timeline.input.range.is_none() {
-                        let f = self.timeline.frame;
-                        let start = (f.along(p - d) - f.zero).clamp(0.0, self.timeline.sky.length());
-                        self.timeline.input.range = Some((start, start));
+                    if self.views.timeline.input.range.is_none() {
+                        let f = self.views.timeline.frame;
+                        let start = (f.along(p - d) - f.zero).clamp(0.0, self.views.timeline.sky.length());
+                        self.views.timeline.input.range = Some((start, start));
                     }
                     self.timeline_update_range(p);
                     cx.notify();
@@ -213,14 +213,14 @@ impl FileList {
             self.timeline_end_press();
         }
         let hit = if over { self.timeline_hit(p) } else { None };
-        if hit != self.timeline.hovered {
+        if hit != self.views.timeline.hovered {
             cx.notify();
         }
     }
 
     fn timeline_end_press(&mut self) {
-        self.timeline.input.press = None;
-        if self.timeline.input.range.take().is_some() {
+        self.views.timeline.input.press = None;
+        if self.views.timeline.input.range.take().is_some() {
             self.sel.end_band();
         }
         self.scroll.release();
@@ -228,10 +228,10 @@ impl FileList {
 
     fn timeline_mouse_up(&mut self, button: MouseButton, p: V2, cx: &mut Context<Self>) {
         self.pointer.drag_armed = false;
-        let Some(press) = self.timeline.input.press.filter(|pr| pr.button == button) else { return };
-        let ranged = self.timeline.input.range.is_some();
+        let Some(press) = self.views.timeline.input.press.filter(|pr| pr.button == button) else { return };
+        let ranged = self.views.timeline.input.range.is_some();
         self.timeline_end_press();
-        if press.on_bar || ranged || press.view != self.view_version || press.placed != self.timeline.placed {
+        if press.on_bar || ranged || press.view != self.view_version || press.placed != self.views.timeline.placed {
             // Also when the towers were built anew while the button was held: what was pressed is not there.
             return cx.notify();
         }
@@ -241,7 +241,7 @@ impl FileList {
             MouseButton::Right if click => {
                 match press.hit.and_then(Hit::segment) {
                     Some(pos) => {
-                        let item = self.timeline.by_pos[pos];
+                        let item = self.views.timeline.by_pos[pos];
                         if self.sel.is_selected(item) {
                             self.sel.cursor = Some(item);
                         } else {
@@ -251,7 +251,7 @@ impl FileList {
                     _ if !press.command => self.sel.clear(),
                     _ => {}
                 }
-                self.timeline.followed = self.sel.cursor;
+                self.views.timeline.followed = self.sel.cursor;
                 cx.emit(ListEvent::ContextMenu(p.to_point()));
             }
             _ => {}
@@ -271,16 +271,17 @@ impl FileList {
                 if !press.command {
                     self.sel.clear();
                 }
-                let range = self.timeline.sky.between(from, to);
+                let range = self.views.timeline.sky.between(from, to);
                 for pos in range.clone() {
-                    self.sel.set(self.timeline.by_pos[pos], true);
+                    self.sel.set(self.views.timeline.by_pos[pos], true);
                 }
                 if !range.is_empty() {
-                    let (first, last) = (self.timeline.by_pos[range.start], self.timeline.by_pos[range.end - 1]);
+                    let (first, last) =
+                        (self.views.timeline.by_pos[range.start], self.views.timeline.by_pos[range.end - 1]);
                     (self.sel.anchor, self.sel.cursor) = (Some(first), Some(last));
-                    self.timeline.followed = self.sel.cursor;
+                    self.views.timeline.followed = self.sel.cursor;
                     // A range starting out of view (the coarser label kept at the edge) comes into view.
-                    if let Some(i) = self.timeline.sky.tower_of(range.start) {
+                    if let Some(i) = self.views.timeline.sky.tower_of(range.start) {
                         self.timeline_show_tower(i, cx);
                     }
                 }
@@ -296,7 +297,7 @@ impl FileList {
         if m.alt {
             return false;
         }
-        let vertical = self.timeline.frame.vertical;
+        let vertical = self.views.timeline.frame.vertical;
         // Along the axis (towers) or across it (segments): -1 back, +1 on.
         let (along, across) = match (ks.key.as_str(), vertical) {
             ("left", false) | ("up", true) => (-1, 0),
@@ -309,7 +310,7 @@ impl FileList {
             ("end", _) => (i64::MAX / 2, 0),
             _ => return false,
         };
-        let sky = &self.timeline.sky;
+        let sky = &self.views.timeline.sky;
         let n = sky.towers.len();
         if n == 0 || !self.timeline_current() {
             return true;
@@ -335,10 +336,10 @@ impl FileList {
                 t.first as usize + level.min(t.count as usize - 1)
             }
         };
-        let item = self.timeline.by_pos[target];
+        let item = self.views.timeline.by_pos[target];
         let command = m.control || m.platform;
         if m.shift {
-            self.sel.select_range(&self.timeline.by_pos, target, command);
+            self.sel.select_range(&self.views.timeline.by_pos, target, command);
         } else if command {
             self.sel.cursor = Some(item);
         } else {
@@ -351,8 +352,8 @@ impl FileList {
 
     /// Towers in one view.
     fn timeline_page(&self) -> usize {
-        let f = self.timeline.frame;
-        ((f.length() / self.timeline.sky.pitch().max(1.0)) as usize).max(1)
+        let f = self.views.timeline.frame;
+        ((f.length() / self.views.timeline.sky.pitch().max(1.0)) as usize).max(1)
     }
 }
 
@@ -389,7 +390,7 @@ pub(in crate::list) fn listen(this: WeakEntity<FileList>, hitbox: Hitbox, window
         }
         let p = V2::from_point(e.position);
         let _ = this.update(cx, |l, cx| {
-            let f = l.timeline.frame;
+            let f = l.views.timeline.frame;
             let (wx, wy) = match e.delta {
                 ScrollDelta::Lines(d) => (d.x, d.y),
                 ScrollDelta::Pixels(d) => (f32::from(d.x), f32::from(d.y)),
@@ -407,7 +408,7 @@ pub(in crate::list) fn listen(this: WeakEntity<FileList>, hitbox: Hitbox, window
                 return;
             }
             // A notch moves one tower; touchpads keep their own distance.
-            let d = e.delta.pixel_delta(gpui::px(l.timeline.sky.pitch().max(8.0) / LINES_PER_NOTCH * 3.0));
+            let d = e.delta.pixel_delta(gpui::px(l.views.timeline.sky.pitch().max(8.0) / LINES_PER_NOTCH * 3.0));
             let (dx, dy) = (f32::from(d.x), f32::from(d.y));
             let along = if dx.abs() > dy.abs() { dx } else { dy };
             l.timeline_stop_glide();

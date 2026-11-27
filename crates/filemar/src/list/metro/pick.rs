@@ -17,11 +17,11 @@ impl FileList {
     /// Finds the list item of every station again after a new layout or a change of the list (only the stations
     /// below "YOU" can be one: the subfolders of the tab's folder).
     pub(super) fn metro_sync_items(&mut self) {
-        let key = (self.metro.layouts, self.load_generation, self.content_version, self.view_version);
-        if self.metro.items_key == Some(key) {
+        let key = (self.views.metro.layouts, self.load_generation, self.content_version, self.view_version);
+        if self.views.metro.items_key == Some(key) {
             return;
         }
-        let mt = &mut self.metro;
+        let mt = &mut *self.views.metro;
         mt.items_key = Some(key);
         mt.items.clear();
         mt.items.resize(mt.map.stations.len(), NONE);
@@ -46,24 +46,27 @@ impl FileList {
 
     /// The list item station `s` stands for.
     fn metro_item(&self, s: u32) -> Option<u32> {
-        self.metro.items.get(s as usize).copied().filter(|&i| i != NONE)
+        self.views.metro.items.get(s as usize).copied().filter(|&i| i != NONE)
     }
 
     /// Whether station `s` is selected (its list item, or picked).
     pub(super) fn metro_selected(&self, s: u32) -> bool {
         match self.metro_item(s) {
             Some(item) => self.sel.is_selected(item),
-            None => !self.has_selection() && self.metro.picked.contains(&self.metro.map.stations[s as usize].node),
+            None => {
+                !self.has_selection()
+                    && self.views.metro.picked.contains(&self.views.metro.map.stations[s as usize].node)
+            }
         }
     }
 
     /// Selects station `s` and puts the focus on it: alone, or (`toggle`, Ctrl) added or removed, or (`add`, Shift)
     /// added.
     pub(super) fn metro_select(&mut self, s: u32, toggle: bool, add: bool) {
-        let node = self.metro.map.stations[s as usize].node;
-        self.metro.cursor = Some(node);
+        let node = self.views.metro.map.stations[s as usize].node;
+        self.views.metro.cursor = Some(node);
         if let Some(item) = self.metro_item(s) {
-            self.metro.picked.clear();
+            self.views.metro.picked.clear();
             self.scroll.to_item = Some(item);
             if toggle {
                 self.sel.toggle(item);
@@ -76,7 +79,7 @@ impl FileList {
             return;
         }
         self.sel.clear();
-        let picked = &mut self.metro.picked;
+        let picked = &mut self.views.metro.picked;
         match (toggle, add, picked.iter().position(|&n| n == node)) {
             (true, _, Some(pos)) => {
                 picked.remove(pos);
@@ -93,29 +96,29 @@ impl FileList {
     /// Lets the list's selection and the picked stations go.
     pub(super) fn metro_clear_selection(&mut self) {
         self.sel.clear();
-        self.metro.picked.clear();
+        self.views.metro.picked.clear();
     }
 
     /// Whether stations are picked (the caller checks that the list has no selection).
     pub(in crate::list) fn metro_has_picks(&self) -> bool {
-        !self.metro.picked.is_empty()
+        !self.views.metro.picked.is_empty()
     }
 
     /// The picked stations' folders.
     pub(in crate::list) fn metro_picked_paths(&self) -> Vec<(PathBuf, bool)> {
-        self.metro.picked.iter().filter_map(|&n| self.metro_path(n)).map(|p| (p, true)).collect()
+        self.views.metro.picked.iter().filter_map(|&n| self.metro_path(n)).map(|p| (p, true)).collect()
     }
 
     /// Esc: the picked stations go; returns whether there were some.
     pub(super) fn metro_drop_picks(&mut self) -> bool {
-        let had = !self.metro.picked.is_empty();
-        self.metro.picked.clear();
+        let had = !self.views.metro.picked.is_empty();
+        self.views.metro.picked.clear();
         had
     }
 
     /// Where the context menu opens from the keyboard: below the focused (else the first selected) station.
     pub(in crate::list) fn metro_context_anchor(&self) -> Option<gpui::Point<gpui::Pixels>> {
-        let mt = &self.metro;
+        let mt = &*self.views.metro;
         let s = mt.cursor_station().or_else(|| (0..mt.map.stations.len() as u32).find(|&s| self.metro_selected(s)))?;
         let p = mt.station_screen(s);
         let at = super::super::geom::v2(p.x, p.y + mt.station_radius(s));
@@ -125,7 +128,7 @@ impl FileList {
     /// The tooltip of the station of tree node `node`: its name, whether it is a link, without access or another file
     /// system, and of a read folder its entries, size and newest change.
     pub(in crate::list) fn metro_tip_text(&self, node: u32) -> String {
-        let Some(tree) = self.metro.tree.as_deref().filter(|t| (node as usize) < t.nodes.len()) else {
+        let Some(tree) = self.views.metro.tree.as_deref().filter(|t| (node as usize) < t.nodes.len()) else {
             return String::new();
         };
         let mut text = if node == 0 { self.metro_top_name().to_owned() } else { tree.name(node).to_owned() };
@@ -141,7 +144,7 @@ impl FileList {
                 text.push_str(filemar_core::i18n::t(id));
             }
         }
-        if !self.metro.scan.read_from_disk() || !matches!(n.kind, NodeKind::Folder { read: true }) {
+        if !self.views.metro.scan.read_from_disk() || !matches!(n.kind, NodeKind::Folder { read: true }) {
             return text;
         }
         let mut buf = String::new();
@@ -164,17 +167,19 @@ impl FileList {
 
     /// The selected stations.
     fn metro_selected_stations(&self) -> impl Iterator<Item = u32> + '_ {
-        (0..self.metro.map.stations.len() as u32).filter(|&s| self.metro_selected(s))
+        (0..self.views.metro.map.stations.len() as u32).filter(|&s| self.metro_selected(s))
     }
 
     /// The stations "Show pruned subfolders" unfolds: the selected ones leaving out subfolders, else the top and
     /// "YOU".
     fn metro_unfold_targets(&self) -> Vec<u32> {
-        let stations = &self.metro.map.stations;
+        let stations = &self.views.metro.map.stations;
         let hiding = |&s: &u32| stations[s as usize].hidden > 0;
         let mut targets: Vec<u32> = self.metro_selected_stations().filter(hiding).collect();
         if targets.is_empty() && self.metro_selected_stations().next().is_none() {
-            targets.extend([Some(0), self.metro.here].into_iter().flatten().filter(|s| (*s as usize) < stations.len()));
+            targets.extend(
+                [Some(0), self.views.metro.here].into_iter().flatten().filter(|s| (*s as usize) < stations.len()),
+            );
             targets.retain(hiding);
         }
         targets
@@ -182,8 +187,8 @@ impl FileList {
 
     /// The folders "Prune subfolders" folds again: the selected unfolded ones, else all.
     fn metro_fold_targets(&self) -> Vec<u32> {
-        let unfolded = &self.metro.unfolded;
-        let stations = &self.metro.map.stations;
+        let unfolded = &self.views.metro.unfolded;
+        let stations = &self.views.metro.map.stations;
         let mut nodes: Vec<u32> = self
             .metro_selected_stations()
             .map(|s| stations[s as usize].node)
@@ -200,15 +205,15 @@ impl FileList {
     }
 
     pub(in crate::list) fn metro_can_fold(&self) -> bool {
-        !self.metro.unfolded.is_empty()
+        !self.views.metro.unfolded.is_empty()
     }
 
     /// Unfolds station `s` (a click on its "+n").
     pub(super) fn metro_unfold_station(&mut self, s: u32) {
-        let node = self.metro.map.stations[s as usize].node;
-        if !self.metro.unfolded.contains(&node) {
-            self.metro.unfolded.push(node);
-            self.metro.folds += 1;
+        let node = self.views.metro.map.stations[s as usize].node;
+        if !self.views.metro.unfolded.contains(&node) {
+            self.views.metro.unfolded.push(node);
+            self.views.metro.folds += 1;
         }
     }
 
@@ -223,8 +228,8 @@ impl FileList {
     /// "Prune subfolders" on the metro map.
     pub(in crate::list) fn metro_fold(&mut self, cx: &mut Context<Self>) {
         let nodes = self.metro_fold_targets();
-        self.metro.unfolded.retain(|n| !nodes.contains(n));
-        self.metro.folds += 1;
+        self.views.metro.unfolded.retain(|n| !nodes.contains(n));
+        self.views.metro.folds += 1;
         cx.notify();
     }
 }

@@ -22,7 +22,7 @@ impl FileList {
     /// Lays out the years in `chart`: the squares' pitch from the width, the years in view and their month labels
     /// (measured with `pt`).
     pub(super) fn calendar_layout(&mut self, chart: Rect, pt: &mut Painter) {
-        let cal = &mut self.calendar;
+        let cal = &mut *self.views.calendar;
         cal.chart = chart;
         cal.pitch = ((chart.width() - ts::LABEL_W) / ts::COLUMNS).clamp(ts::PITCH_MIN, ts::PITCH_MAX).floor();
         cal.left = chart.left() + ts::LABEL_W;
@@ -57,7 +57,7 @@ impl FileList {
 
     /// The square of `day` in the last frame, if its year is in view.
     pub(super) fn calendar_day_rect(&self, day: Day) -> Option<Rect> {
-        let cal = &self.calendar;
+        let cal = &*self.views.calendar;
         let (year, col, row) = days::cell(day);
         let b = cal.blocks.iter().find(|b| b.year == year)?;
         Some(self.calendar_square(b.top, col, row))
@@ -65,7 +65,7 @@ impl FileList {
 
     /// The square at `col` and `row` of the year starting at `top`.
     pub(super) fn calendar_square(&self, top: f32, col: u32, row: u32) -> Rect {
-        let cal = &self.calendar;
+        let cal = &*self.views.calendar;
         let gap = (cal.pitch * ts::GAP_SHARE).round().max(ts::GAP_MIN);
         let at = v2(cal.left + col as f32 * cal.pitch, self.calendar_grid_top(top) + row as f32 * cal.pitch);
         Rect::from_min_size(at, v2(cal.pitch - gap, cal.pitch - gap))
@@ -73,7 +73,7 @@ impl FileList {
 
     /// What lies under `p`: a day, a week's column head, a month's label, or a row of the day list.
     pub(super) fn calendar_spot(&self, p: V2) -> Option<Spot> {
-        let cal = &self.calendar;
+        let cal = &*self.views.calendar;
         if cal.list_area.contains(p) {
             return self.calendar_row_spot(p);
         }
@@ -115,7 +115,7 @@ impl FileList {
 
     /// Scrolls the years so that `day`'s square is in view.
     pub(super) fn calendar_reveal(&mut self, day: Day) {
-        let cal = &self.calendar;
+        let cal = &*self.views.calendar;
         let Some(table) = cal.table.as_deref() else { return };
         let year = days::year(day);
         let Some(k) = table.counts(cal.kind).years().iter().position(|&y| y == year) else { return };
@@ -131,6 +131,6 @@ impl FileList {
         } else {
             cal.scroll
         };
-        self.calendar.scroll = wanted.max(0.0);
+        self.views.calendar.scroll = wanted.max(0.0);
     }
 }

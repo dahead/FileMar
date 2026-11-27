@@ -70,10 +70,11 @@ impl FileList {
     /// Starts reading the files below the root.
     pub(super) fn calendar_scan(&mut self, local: bool) {
         let (loading, stamp) = (self.is_loading(), self.built_stamp());
-        let sc = &mut self.calendar.scan;
+        let cal = &mut *self.views.calendar;
+        let sc = &mut cal.scan;
         sc.job.restart();
         sc.cancel_range();
-        let Some(root) = self.calendar.root.clone() else { return };
+        let Some(root) = cal.root.clone() else { return };
         if !local {
             if loading {
                 sc.job.set_source(None);
@@ -89,10 +90,10 @@ impl FileList {
             let table = Table::flat(root, items);
             self.calendar_swap_table(Arc::new(table));
             // A flat table keeps every file in the order given: its rows are these items, even with equal names.
-            self.calendar.flat = (self.calendar.tables, files);
+            self.views.calendar.flat = (self.views.calendar.tables, files);
             return;
         }
-        sc.job.set_source(Some(Source::Disk { refreshes: self.calendar.refreshes }));
+        sc.job.set_source(Some(Source::Disk { refreshes: cal.refreshes }));
         let (id, control) = sc.job.start();
         let (send, reader) = (self.sender(), self.platform.dir_reader());
         let _ = std::thread::Builder::new().name("calendar-scan".into()).spawn(move || {
@@ -107,10 +108,10 @@ impl FileList {
     /// (the watcher saw a change there), walking only subfolders that are new; a table that did not keep every file
     /// is walked again.
     pub(super) fn calendar_patch(&mut self) {
-        let Some(table) = self.calendar.table.clone().filter(|t| t.complete && t.root == self.folder) else {
+        let Some(table) = self.views.calendar.table.clone().filter(|t| t.complete && t.root == self.folder) else {
             return self.calendar_scan(true);
         };
-        let (id, control) = self.calendar.scan.job.start_patch();
+        let (id, control) = self.views.calendar.scan.job.start_patch();
         let (send, listing, reader) = (self.sender(), self.listing.clone(), self.platform.dir_reader());
         let _ = std::thread::Builder::new().name("calendar-patch".into()).spawn(move || {
             let volumes = reader.volumes(&table.root);
@@ -139,8 +140,8 @@ impl FileList {
 
     /// Starts reading the files of the selected days (`key`) for a table that could not keep them.
     pub(super) fn calendar_scan_range(&mut self, key: RangeKey) {
-        let Some(root) = self.calendar.root.clone() else { return };
-        let sc = &mut self.calendar.scan;
+        let Some(root) = self.views.calendar.root.clone() else { return };
+        let sc = &mut self.views.calendar.scan;
         sc.cancel_range();
         let control = Control::new();
         sc.range = Some((key, control.clone()));
@@ -156,31 +157,31 @@ impl FileList {
     /// The view went: its walk of the disk stops (a stopped patch or reading of the selected days is made again
     /// when it comes back).
     pub(in crate::list) fn calendar_leave(&mut self) {
-        if self.calendar.scan.range_running() {
-            self.calendar.files_key = None;
+        if self.views.calendar.scan.range_running() {
+            self.views.calendar.files_key = None;
         }
-        if self.calendar.scan.stop() {
-            self.calendar.stale = true;
+        if self.views.calendar.scan.stop() {
+            self.views.calendar.stale = true;
         }
     }
 
     /// A message of scan `id` arrived; one of an older scan is dropped.
     pub(in crate::list) fn set_calendar(&mut self, id: u64, msg: CalendarMsg) {
-        if id != self.calendar.scan.job.run() {
+        if id != self.views.calendar.scan.job.run() {
             return;
         }
         match msg {
-            CalendarMsg::Progress(p) => self.calendar.scan.job.set_progress(p),
+            CalendarMsg::Progress(p) => self.views.calendar.scan.job.set_progress(p),
             CalendarMsg::Done(table) => {
-                self.calendar.scan.job.finish();
+                self.views.calendar.scan.job.finish();
                 self.calendar_swap_table(table);
             }
             CalendarMsg::Unpatched => {
-                self.calendar.scan.job.finish_patch();
+                self.views.calendar.scan.job.finish_patch();
                 self.calendar_scan(true);
             }
             CalendarMsg::Range(key, table) => {
-                let cal = &mut self.calendar;
+                let cal = &mut *self.views.calendar;
                 if cal.scan.range_for(key) {
                     cal.scan.range = None;
                     cal.range_table = Some((key, table));
@@ -193,10 +194,10 @@ impl FileList {
     /// Shows `table`: the selected days stay, their files and the picked ones among them are found again in it.
     fn calendar_swap_table(&mut self, table: Arc<Table>) {
         if let Some(old) = self.calendar_list_table().cloned() {
-            let picked = std::mem::take(&mut self.calendar.picked);
-            self.calendar.repick.extend(picked.iter().map(|&f| old.path(f)));
+            let picked = std::mem::take(&mut self.views.calendar.picked);
+            self.views.calendar.repick.extend(picked.iter().map(|&f| old.path(f)));
         }
-        let cal = &mut self.calendar;
+        let cal = &mut *self.views.calendar;
         cal.scan.cancel_range();
         (cal.range_table, cal.hovered, cal.tip) = (None, None, None);
         cal.tables += 1;

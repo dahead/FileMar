@@ -26,16 +26,16 @@ impl FileList {
         cx: &mut Context<Self>,
     ) {
         let area = Rect::from_bounds(bounds);
-        (self.body, self.origin, self.plat.area) = (area, area.min, area);
+        (self.body, self.origin, self.views.plat.area) = (area, area.min, area);
         self.plat_sync(cx);
         self.plat_pick_theme(cx);
         self.plat_groups();
         self.plat_scan();
         let now = crate::anim::now();
         if !self.focus.is_focused(window) {
-            (self.plat.held, self.plat.pressed) = (0, 0);
+            (self.views.plat.held, self.views.plat.pressed) = (0, 0);
         }
-        self.plat.run = window.modifiers().shift;
+        self.views.plat.run = window.modifiers().shift;
         let reduce = crate::anim::transitions_off(&Shared::get(cx).settings);
         let mut moving = self.plat_step(now, cx);
         self.plat_sync(cx);
@@ -44,15 +44,15 @@ impl FileList {
         let lines = Shared::get(cx).settings.plat.pixels.lines() as f32;
         let k = (area.height() * scale / lines).floor().max(1.0);
         let (w, h) = ((area.width() * scale / k).ceil().max(16.0), (area.height() * scale / k).ceil().max(16.0));
-        self.plat.canvas.resize(w as usize, h as usize);
-        self.plat.px = k / scale;
+        self.views.plat.canvas.resize(w as usize, h as usize);
+        self.views.plat.px = k / scale;
         moving |= self.plat_camera(now, reduce);
         moving |= self.plat_build_draws(now, reduce);
         let (iris, closing) = self.plat_iris(now, reduce);
         moving |= closing;
-        let pose = self.plat.pose.filter(|p| now - p.0 < tp::POSE as f64);
+        let pose = self.views.plat.pose.filter(|p| now - p.0 < tp::POSE as f64);
         moving |= pose.is_some();
-        let b = self.plat.body;
+        let b = self.views.plat.body;
         let frame = match pose {
             Some((_, true)) => art::BLINKING,
             Some(_) => INTERACTING,
@@ -60,47 +60,53 @@ impl FileList {
             None if b.vx.abs() > 0.5 => RUNNING + ((b.walked * 1.4) as usize % 4),
             None => STANDING,
         };
-        let theme = art::THEMES[self.plat.theme];
+        let theme = art::THEMES[self.views.plat.theme];
         let a = art::art();
-        let (theme, tiles) =
-            if self.plat.cave { (theme.cave(), &a.caves[self.plat.theme]) } else { (theme, &a.tiles[self.plat.theme]) };
-        let way_on = if self.plat.part + 1 < self.plat_parts() || self.plat_next_folder().is_some() {
+        let (theme, tiles) = if self.views.plat.cave {
+            (theme.cave(), &a.caves[self.views.plat.theme])
+        } else {
+            (theme, &a.tiles[self.views.plat.theme])
+        };
+        let way_on = if self.views.plat.part + 1 < self.plat_parts() || self.plat_next_folder().is_some() {
             WayOn::Open
         } else {
             WayOn::None
         };
-        let draws = std::mem::take(&mut self.plat.draws);
+        let draws = std::mem::take(&mut self.views.plat.draws);
         moving |= self.plat_thumbnails(&draws, cx);
-        let thumbs = std::mem::take(&mut self.plat.thumbs);
-        let mut houses = std::mem::take(&mut self.plat.house_draws);
-        self.plat_house_draws(self.plat.cam.map_or(0.0, |c| c.0), w, &mut houses);
+        let thumbs = std::mem::take(&mut self.views.plat.thumbs);
+        let mut houses = std::mem::take(&mut self.views.plat.house_draws);
+        self.plat_house_draws(self.views.plat.cam.map_or(0.0, |c| c.0), w, &mut houses);
+        let fanned = self.plat_fanned_range();
+        let plat = &mut *self.views.plat;
         let scene = Scene {
-            level: &self.plat.level,
+            level: &plat.level,
             theme,
             tiles,
-            cam: self.plat.cam.unwrap_or_default(),
+            cam: plat.cam.unwrap_or_default(),
             parallax: if reduce { 0.0 } else { 1.0 },
-            seed: self.plat.seed,
+            seed: plat.seed,
             objects: &draws,
             houses: &houses,
-            fanned: self.plat_fanned_range(),
+            fanned,
             thumbs: &thumbs,
             player: (b.x * T, b.y * T),
             frame,
             facing: b.facing,
-            carrying: !self.plat.backpack.is_empty(),
+            carrying: !plat.backpack.is_empty(),
             way_on,
             iris,
             accent: rgb(self.palette.accent),
             time: now as f32,
         };
-        render::render(&mut self.plat.canvas, &scene);
-        (self.plat.draws, self.plat.house_draws, self.plat.thumbs) = (draws, houses, thumbs);
+        render::render(&mut plat.canvas, &scene);
+        (self.views.plat.draws, self.views.plat.house_draws, self.views.plat.thumbs) = (draws, houses, thumbs);
         let image = self.plat_upload();
-        if let Some(old) = self.plat.image.replace(image.clone()) {
+        if let Some(old) = self.views.plat.image.replace(image.clone()) {
             let _ = window.drop_image(old);
         }
-        let shown = Bounds { origin: bounds.origin, size: size(px(w * self.plat.px), px(h * self.plat.px)) };
+        let shown =
+            Bounds { origin: bounds.origin, size: size(px(w * self.views.plat.px), px(h * self.views.plat.px)) };
         window.with_content_mask(Some(gpui::ContentMask { bounds }), |window| {
             let _ = window.paint_image_pixelated(shown, Corners::default(), image, 0);
         });
@@ -110,7 +116,7 @@ impl FileList {
             self.plat_paint_bubble(pt);
             self.plat_paint_hud(pt);
             self.plat_paint_hint(pt);
-            match &self.plat.overlay {
+            match &self.views.plat.overlay {
                 Overlay::Map => self.plat_paint_map(pt),
                 Overlay::Overview => self.plat_paint_overview(pt),
                 Overlay::Backpack => self.plat_paint_backpack(pt),
@@ -126,7 +132,7 @@ impl FileList {
 
     /// The level image as a GPUI image.
     fn plat_upload(&self) -> Arc<RenderImage> {
-        let c = &self.plat.canvas;
+        let c = &self.views.plat.canvas;
         let buffer = image::RgbaImage::from_raw(c.w as u32, c.h as u32, c.bgra())
             .unwrap_or_else(|| image::RgbaImage::new(c.w as u32, c.h as u32));
         Arc::new(RenderImage::new(smallvec::smallvec![image::Frame::new(buffer)]))
@@ -134,10 +140,10 @@ impl FileList {
 
     /// The view is not shown: the last image leaves the atlas.
     pub(in crate::list) fn plat_release(&mut self, window: &mut Window) {
-        if let Some(old) = self.plat.image.take() {
+        if let Some(old) = self.views.plat.image.take() {
             let _ = window.drop_image(old);
         }
-        (self.plat.held, self.plat.pressed) = (0, 0);
+        (self.views.plat.held, self.views.plat.pressed) = (0, 0);
     }
 
     /// Moves the camera towards the character (a look ahead where it walks); returns whether it still moves.
@@ -145,19 +151,19 @@ impl FileList {
     /// bell and the houses fit above it (the vertical budget of core `plat::terrain`); only where the view is too
     /// low for that does it follow the character up.
     fn plat_camera(&mut self, now: f64, reduce: bool) -> bool {
-        let c = &self.plat.canvas;
+        let c = &self.views.plat.canvas;
         let (w, h) = (c.w as f32, c.h as f32);
-        let b = self.plat.body;
-        let width = self.plat.level.width * T;
+        let b = self.views.plat.body;
+        let width = self.views.plat.level.width * T;
         let ahead = if b.vx.abs() > 0.5 { b.facing * tp::LOOK_AHEAD * T } else { 0.0 };
         let mut tx = b.x * T + ahead - w / 2.0;
         tx = if width <= w { (width - w) / 2.0 } else { tx.clamp(0.0, width - w) };
-        let px = self.plat.px.max(0.01);
+        let px = self.views.plat.px.max(0.01);
         let resting = filemar_core::plat::level::GROUND * T + T + tp::STRIP_HEIGHT / px - h;
         let head_room = b.y * T - tp::HEAD_ROOM * T - tp::HUD_HEIGHT / px;
         let ty = resting.min(head_room);
-        let dt = self.plat.cam_at.map_or(1.0 / 60.0, |t| ((now - t) as f32).clamp(0.0, tp::STEP_MAX));
-        let (cx, cy) = match self.plat.cam {
+        let dt = self.views.plat.cam_at.map_or(1.0 / 60.0, |t| ((now - t) as f32).clamp(0.0, tp::STEP_MAX));
+        let (cx, cy) = match self.views.plat.cam {
             Some((cx, cy)) if !reduce => {
                 let kx = 1.0 - (-tp::FOLLOW_X * dt).exp();
                 let ky = 1.0 - (-tp::FOLLOW_Y * dt).exp();
@@ -166,30 +172,30 @@ impl FileList {
             _ => (tx, ty),
         };
         let settled = (cx - tx).abs() < 0.5 && (cy - ty).abs() < 0.5;
-        self.plat.cam = Some(if settled { (tx, ty) } else { (cx, cy) });
-        self.plat.cam_at = (!settled).then_some(now);
+        self.views.plat.cam = Some(if settled { (tx, ty) } else { (cx, cy) });
+        self.views.plat.cam_at = (!settled).then_some(now);
         !settled
     }
 
     /// The door transition: the circle's opening (`None`: no transition) and whether it still moves.
     fn plat_iris(&mut self, now: f64, reduce: bool) -> (Option<f32>, bool) {
         if reduce {
-            self.plat.opened = None;
-            return (None, self.plat.transition.is_some());
+            self.views.plat.opened = None;
+            return (None, self.views.plat.transition.is_some());
         }
-        if let Some((t0, _)) = &self.plat.transition {
+        if let Some((t0, _)) = &self.views.plat.transition {
             let k = ((now - t0) as f32 / tp::IRIS).clamp(0.0, 1.0);
             return (Some(1.0 - k), true);
         }
-        if let Some(t0) = self.plat.opened {
+        if let Some(t0) = self.views.plat.opened {
             // A slow folder keeps a small circle around the character until it is read (no frames meanwhile).
             if self.is_loading() {
-                self.plat.opened = Some(now);
+                self.views.plat.opened = Some(now);
                 return (Some(tp::IRIS_WAITING), false);
             }
             let k = tp::IRIS_WAITING + ((now - t0) as f32 / tp::IRIS).clamp(0.0, 1.0) * (1.0 - tp::IRIS_WAITING);
             if k >= 1.0 {
-                self.plat.opened = None;
+                self.views.plat.opened = None;
             }
             return (Some(k), true);
         }
@@ -198,13 +204,13 @@ impl FileList {
 
     /// The objects in view as drawn this frame; returns whether one of them is still animating.
     fn plat_build_draws(&mut self, now: f64, reduce: bool) -> bool {
-        let mut draws = std::mem::take(&mut self.plat.draws);
+        let mut draws = std::mem::take(&mut self.views.plat.draws);
         draws.clear();
-        let (cam_x, w) = (self.plat.cam.map_or(0.0, |c| c.0), self.plat.canvas.w as f32);
+        let (cam_x, w) = (self.views.plat.cam.map_or(0.0, |c| c.0), self.views.plat.canvas.w as f32);
         let today =
             std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
         let mut animating = false;
-        for (k, o) in self.plat.level.objects.iter().enumerate() {
+        for (k, o) in self.views.plat.level.objects.iter().enumerate() {
             let (x, y) = (o.x * T, o.y * T);
             if x + 3.0 * T < cam_x || x - 3.0 * T > cam_x + w {
                 continue;
@@ -217,7 +223,7 @@ impl FileList {
             if o.count > 1 {
                 look |= STACK;
             }
-            if self.plat.at == Some(k) {
+            if self.views.plat.at == Some(k) {
                 look |= AT;
             }
             if o.hidden {
@@ -232,7 +238,7 @@ impl FileList {
             let pic = self.plat_pic(o.item);
             let (drop, alpha) = if reduce { (0.0, 1.0) } else { self.plat_drop_in(o.item, now) };
             animating |= alpha < 1.0;
-            let ring = match self.plat.rang {
+            let ring = match self.views.plat.rang {
                 Some((item, t)) if item == o.item && !reduce => (now - t) as f32,
                 _ => -1.0,
             };
@@ -248,39 +254,39 @@ impl FileList {
             });
         }
         animating |= self.plat_ghosts(now, &mut draws);
-        self.plat.draws = draws;
+        self.views.plat.draws = draws;
         animating
     }
 
     /// The character's feet in window coordinates.
     pub(super) fn plat_player_screen(&self) -> V2 {
-        let b = self.plat.body;
+        let b = self.views.plat.body;
         self.plat_to_screen(b.x * T, b.y * T)
     }
 
     /// Window position of level pixel `(x, y)`.
     pub(super) fn plat_to_screen(&self, x: f32, y: f32) -> V2 {
-        let (cx, cy) = self.plat.cam.unwrap_or_default();
-        let a = self.plat.area;
-        v2(a.left() + (x - cx.round()) * self.plat.px, a.top() + (y - cy.round()) * self.plat.px)
+        let (cx, cy) = self.views.plat.cam.unwrap_or_default();
+        let a = self.views.plat.area;
+        v2(a.left() + (x - cx.round()) * self.views.plat.px, a.top() + (y - cy.round()) * self.views.plat.px)
     }
 
     /// Level pixel under window position `p`.
     pub(super) fn plat_from_screen(&self, p: V2) -> V2 {
-        let (cx, cy) = self.plat.cam.unwrap_or_default();
-        let a = self.plat.area;
-        let k = self.plat.px.max(0.01);
+        let (cx, cy) = self.views.plat.cam.unwrap_or_default();
+        let a = self.views.plat.area;
+        let k = self.views.plat.px.max(0.01);
         v2((p.x - a.left()) / k + cx.round(), (p.y - a.top()) / k + cy.round())
     }
 
     /// Starts the door transition towards `then` (at once with reduced motion).
     pub(super) fn plat_go(&mut self, then: Then, cx: &mut Context<Self>) {
-        self.plat.auto = None;
-        (self.plat.held, self.plat.pressed) = (0, 0);
+        self.views.plat.auto = None;
+        (self.views.plat.held, self.views.plat.pressed) = (0, 0);
         if crate::anim::transitions_off(&Shared::get(cx).settings) {
             return self.plat_then(then, cx);
         }
-        self.plat.transition = Some((crate::anim::now(), then));
+        self.views.plat.transition = Some((crate::anim::now(), then));
         cx.notify();
     }
 }

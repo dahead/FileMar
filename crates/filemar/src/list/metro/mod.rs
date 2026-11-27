@@ -237,36 +237,39 @@ impl FileList {
 
     /// The view was switched to the metro map: the tab's folder becomes its top.
     pub(super) fn metro_entered(&mut self) {
-        self.metro.anchor = None;
-        self.metro.board.focus = false;
+        self.views.metro.anchor = None;
+        self.views.metro.board.focus = false;
     }
 
     /// The list was refreshed: the map's tree is read again.
     pub(in crate::list) fn metro_refreshed(&mut self) {
-        self.metro.refreshes += 1;
+        // A state not made yet has no scan to tell apart from a refreshed one.
+        if let Some(state) = self.views.metro.made_mut() {
+            state.refreshes += 1;
+        }
     }
 
     /// The station tooltip to show: its station's circle on screen and its node.
     pub(in crate::list) fn metro_tip(&self) -> Option<(Rect, u32)> {
-        if self.is_metro() { self.metro.tip } else { None }
+        if self.is_metro() { self.views.metro.tip } else { None }
     }
 
     /// Window position of the view's top left corner (map and board).
     pub(in crate::list) fn metro_origin(&self) -> (f32, f32) {
-        (self.metro.whole.left(), self.metro.whole.top())
+        (self.views.metro.whole.left(), self.views.metro.whole.top())
     }
 
     /// One zoom step around the middle of the view (Ctrl+Plus, Ctrl+Minus).
     pub(super) fn metro_zoom(&mut self, larger: bool, cx: &mut gpui::Context<Self>) {
         let factor = if larger { tm::ZOOM_STEP } else { 1.0 / tm::ZOOM_STEP };
-        let center = self.metro.area.center();
-        self.metro.zoom_at(factor, center);
+        let center = self.views.metro.area.center();
+        self.views.metro.zoom_at(factor, center);
         cx.notify();
     }
 
     /// The path of tree node `node` below the anchor.
     fn metro_path(&self, node: u32) -> Option<PathBuf> {
-        let (anchor, tree) = (self.metro.anchor.as_ref()?, self.metro.tree.as_deref()?);
+        let (anchor, tree) = (self.views.metro.anchor.as_ref()?, self.views.metro.tree.as_deref()?);
         let mut chain = Vec::new();
         let mut n = node;
         while n != 0 && n != NONE {
@@ -297,15 +300,15 @@ impl FileList {
     fn metro_sync_anchor(&mut self, cx: &gpui::App) {
         let local = self.search.is_none() && self.has_local_items();
         let hidden = Shared::get(cx).settings.show_hidden;
-        let keep = match (&self.metro.anchor, &self.metro.tree) {
+        let keep = match (&self.views.metro.anchor, &self.views.metro.tree) {
             (Some(a), _) if !local => *a == self.folder,
             (Some(a), None) => self.folder.starts_with(a),
             (Some(a), Some(tree)) => Self::metro_node_of(tree, a, &self.folder).is_some(),
             (None, _) => false,
         };
-        let fits = self.metro.scan.fits_list(local, hidden, self.built_stamp(), self.metro.refreshes);
+        let fits = self.views.metro.scan.fits_list(local, hidden, self.built_stamp(), self.views.metro.refreshes);
         if !keep {
-            let mt = &mut self.metro;
+            let mt = &mut *self.views.metro;
             mt.anchor = Some(self.folder.clone());
             mt.tree = None;
             mt.here = None;

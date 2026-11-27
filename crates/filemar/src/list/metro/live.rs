@@ -20,7 +20,9 @@ impl FileList {
         if !self.is_metro() {
             return;
         }
-        let (Some(anchor), Some(tree)) = (self.metro.anchor.as_deref(), self.metro.tree.clone()) else { return };
+        let (Some(anchor), Some(tree)) = (self.views.metro.anchor.as_deref(), self.views.metro.tree.clone()) else {
+            return;
+        };
         let Some(node) = Self::metro_node_of(&tree, anchor, &self.folder) else { return };
         let listing = &self.listing;
         let folder = |&&i: &&u32| listing.item(i as usize).is_dir();
@@ -40,7 +42,7 @@ impl FileList {
     /// Replacing a tree of the same anchor finds its folders again: the stations, the unfolded, picked and focused
     /// folders and "YOU" of the last layout then name the new tree's nodes (gone ones none).
     pub(super) fn metro_swap_tree(&mut self, tree: Arc<Tree>, tags: Option<NodeTags>) {
-        let mt = &mut self.metro;
+        let mt = &mut *self.views.metro;
         mt.trees += 1;
         let Some(old) = mt.tree.replace(tree.clone()) else {
             mt.carried = false;

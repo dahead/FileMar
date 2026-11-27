@@ -17,15 +17,15 @@ impl FileList {
     /// Picks the theme for the shown folder when its content changed since the last pick.
     pub(super) fn plat_pick_theme(&mut self, cx: &mut Context<Self>) {
         let key = (self.load_generation, self.content_version);
-        if self.plat.theme_for == Some(key) {
+        if self.views.plat.theme_for == Some(key) {
             return;
         }
         if self.is_loading() {
             // Until the folder is read, the kind it had the last time.
-            self.plat.theme = self.plat_theme_of(&self.folder, cx);
+            self.views.plat.theme = self.plat_theme_of(&self.folder, cx);
             return;
         }
-        self.plat.theme_for = Some(key);
+        self.views.plat.theme_for = Some(key);
         let path_key = self.platform.path_case().path_key(&self.folder);
         let content = self.plat_content(cx);
         let shared = Shared::get(cx);
@@ -38,7 +38,7 @@ impl FileList {
                 }
             });
         }
-        self.plat.theme = art::theme_for(family, self.plat.seed);
+        self.views.plat.theme = art::theme_for(family, self.views.plat.seed);
     }
 
     /// What the shown folder holds, as far as its kind goes (hidden items too: the kind does not change with them

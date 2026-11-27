@@ -56,24 +56,24 @@ impl FileList {
         }
         let now = crate::anim::now();
         for &i in &applied.removed {
-            let Some(s) = self.fps.room.spot_of(i).map(|s| self.fps.room.spots[s]) else { continue };
+            let Some(s) = self.views.fps.room.spot_of(i).map(|s| self.views.fps.room.spots[s]) else { continue };
             let art = super::art::class_index(self.fps_class(i)) as u8;
-            let scale = self.fps.sprites.iter().find(|d| d.item == i).map_or(tf::SPRITE_MIN, |d| d.scale);
-            let z = self.fps.room.ground(s.x, s.y);
-            self.fps.live.ghosts.push(Ghost { x: s.x, y: s.y, z, art, scale, start: now });
+            let scale = self.views.fps.sprites.iter().find(|d| d.item == i).map_or(tf::SPRITE_MIN, |d| d.scale);
+            let z = self.views.fps.room.ground(s.x, s.y);
+            self.views.fps.live.ghosts.push(Ghost { x: s.x, y: s.y, z, art, scale, start: now });
         }
         for &i in &applied.added {
-            self.fps.live.spawned.push((hash_name(self.listing.os_name(i as usize)), now));
+            self.views.fps.live.spawned.push((hash_name(self.listing.os_name(i as usize)), now));
         }
     }
 
     /// How far a new file has grown (1: fully).
     pub(super) fn fps_spawn_scale(&self, item: u32, now: f64) -> f32 {
-        if self.fps.live.spawned.is_empty() {
+        if self.views.fps.live.spawned.is_empty() {
             return 1.0;
         }
         let h = hash_name(self.listing.os_name(item as usize));
-        match self.fps.live.spawned.iter().rev().find(|s| s.0 == h) {
+        match self.views.fps.live.spawned.iter().rev().find(|s| s.0 == h) {
             Some(&(_, t)) => {
                 let k = ((now - t) as f32 / tf::SPAWN).clamp(0.0, 1.0);
                 1.0 - (1.0 - k) * (1.0 - k)
@@ -84,7 +84,7 @@ impl FileList {
 
     /// Adds the fading removed files to `sprites`; returns whether any still fades or grows.
     pub(super) fn fps_ghosts(&mut self, now: f64, sprites: &mut Vec<SpriteDraw>) -> bool {
-        let live = &mut self.fps.live;
+        let live = &mut self.views.fps.live;
         live.ghosts.retain(|g| ((now - g.start) as f32) < tf::FADE);
         live.spawned.retain(|s| ((now - s.1) as f32) < tf::SPAWN);
         for g in &live.ghosts {
@@ -106,7 +106,7 @@ impl FileList {
 
     /// The entry count of folder `item`, once read.
     pub(super) fn fps_count(&self, item: u32) -> Option<u32> {
-        let c = &self.fps.counts;
+        let c = &self.views.fps.counts;
         let node = *c.nodes.get(self.listing.os_name(item as usize))?;
         let n = &c.tree.as_deref()?.nodes[node as usize];
         (n.kind == NodeKind::Folder { read: true }).then_some(n.entries)
@@ -114,7 +114,7 @@ impl FileList {
 
     /// Whether the counts of the shown folder are still being read.
     pub(super) fn fps_counting(&self) -> bool {
-        self.fps.counts.job.running()
+        self.views.fps.counts.job.running()
     }
 
     /// The opening's height of folder `item`'s door: taller for more entries.
@@ -131,13 +131,13 @@ impl FileList {
     /// Starts reading the subfolders' entry counts when the shown folder is read.
     pub(super) fn fps_scan(&mut self) {
         let generation = self.load_generation;
-        if self.fps.counts.job.fits(generation) || self.is_loading() {
+        if self.views.fps.counts.job.fits(generation) || self.is_loading() {
             return;
         }
-        let mut job = std::mem::take(&mut self.fps.counts.job);
+        let mut job = std::mem::take(&mut self.views.fps.counts.job);
         job.restart();
         job.set_source(Some(generation));
-        self.fps.counts = Counts { job, ..Default::default() };
+        self.views.fps.counts = Counts { job, ..Default::default() };
         if self.search.is_some() || !self.has_local_items() {
             return;
         }
@@ -151,7 +151,7 @@ impl FileList {
         if tops.is_empty() {
             return;
         }
-        let (_, control) = self.fps.counts.job.start();
+        let (_, control) = self.views.fps.counts.job.start();
         let limits = Limits {
             levels: 1,
             files_per_dir: 0,
@@ -173,7 +173,7 @@ impl FileList {
         if generation != self.load_generation {
             return;
         }
-        let c = &mut self.fps.counts;
+        let c = &mut self.views.fps.counts;
         c.job.finish();
         c.nodes = names.into_iter().enumerate().map(|(node, name)| (name, node as u32)).collect();
         c.tree = Some(tree);

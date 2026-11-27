@@ -51,16 +51,16 @@ impl FileList {
                 // A selected piece keeps the selection for a drag; a click without one selects it alone.
                 let keep = self.library_selected(s) && !command && !mods.shift;
                 if keep {
-                    self.library.cursor = Some(s);
+                    self.views.library.cursor = Some(s);
                 } else {
                     self.library_select(s, command, mods.shift);
                 }
                 self.pointer.drag_armed = self.library_selected(s);
                 let single = keep.then(|| self.library_path(s)).flatten().map(|(path, _)| (s, p, path));
-                self.library.press = Some(Press { clears: false, single });
+                self.views.library.press = Some(Press { clears: false, single });
             }
             (MouseButton::Left, None) => {
-                self.library.press = Some(Press { clears: !command && !mods.shift, single: None });
+                self.views.library.press = Some(Press { clears: !command && !mods.shift, single: None });
             }
             (MouseButton::Middle, Some(s)) => self.library_open_in_new_tab(s, cx),
             (MouseButton::Right, Some(s)) if s != Spot::Plate(0) && !matches!(s, Spot::More(_)) => {
@@ -83,11 +83,11 @@ impl FileList {
     fn library_mouse_move(&mut self, e: &MouseMoveEvent, over: bool, cx: &mut Context<Self>) {
         let p = V2::from_point(e.position);
         self.pointer.pos = p;
-        if self.library.press.is_some() && e.pressed_button != Some(MouseButton::Left) {
-            self.library.press = None;
+        if self.views.library.press.is_some() && e.pressed_button != Some(MouseButton::Left) {
+            self.views.library.press = None;
         }
         let hovered = if over { self.library_spot(p) } else { None };
-        if hovered != self.library.hovered || hovered.is_some() {
+        if hovered != self.views.library.hovered || hovered.is_some() {
             // Something new lights up, or the tooltip waits for the pointer to rest.
             cx.notify();
         }
@@ -95,7 +95,7 @@ impl FileList {
 
     fn library_mouse_up(&mut self, p: V2, cx: &mut Context<Self>) {
         self.pointer.drag_armed = false;
-        let Some(press) = self.library.press.take() else { return };
+        let Some(press) = self.views.library.press.take() else { return };
         if press.clears {
             self.library_clear_selection();
             cx.notify();
@@ -114,7 +114,7 @@ impl FileList {
             ScrollDelta::Lines(d) => d.y * ts::WHEEL_STEP,
             ScrollDelta::Pixels(d) => f32::from(d.y),
         };
-        self.library.scroll -= dy;
+        self.views.library.scroll -= dy;
         cx.notify();
     }
 
@@ -126,7 +126,7 @@ impl FileList {
             return false;
         }
         if ks.key == "space" && command {
-            if let Some(c) = self.library.cursor {
+            if let Some(c) = self.views.library.cursor {
                 self.library_select(c, true, false);
                 self.keyboard_focus = true;
                 cx.notify();
@@ -137,7 +137,7 @@ impl FileList {
         if count == 0 {
             return false;
         }
-        let page = ((self.library.area.height() / ts::SHELF_H).floor() as i64).max(1);
+        let page = ((self.views.library.area.height() / ts::SHELF_H).floor() as i64).max(1);
         let target = match ks.key.as_str() {
             "left" => self.library_step(-1),
             "right" => self.library_step(1),
@@ -151,13 +151,13 @@ impl FileList {
         };
         let Some(target) = target else { return true };
         if command && !mods.shift {
-            self.library.cursor = Some(target);
+            self.views.library.cursor = Some(target);
         } else if target != Spot::Plate(0) && !matches!(target, Spot::More(_)) {
             self.library_select(target, false, mods.shift);
         } else {
-            self.library.cursor = Some(target);
+            self.views.library.cursor = Some(target);
         }
-        self.library.reveal = true;
+        self.views.library.reveal = true;
         self.keyboard_focus = true;
         cx.notify();
         true
@@ -165,7 +165,7 @@ impl FileList {
 
     /// The pieces of the keyboard's board, and where the keyboard is among them.
     fn library_cursor_board(&self) -> (u32, Vec<Hit>, Option<usize>) {
-        let cursor = self.library.cursor.unwrap_or(Spot::Plate(0));
+        let cursor = self.views.library.cursor.unwrap_or(Spot::Plate(0));
         let b = self.library_board_of(cursor).min(self.library_board_count().saturating_sub(1));
         let mut pieces = Vec::new();
         self.library_pieces(b, &mut pieces);
@@ -212,7 +212,7 @@ impl FileList {
     /// starts with `prefix` (lowercase), on the first shelf or a subfolder's shelf that is read.
     pub(in crate::list) fn library_type_ahead(&mut self, prefix: &str, skip_current: bool, cx: &mut Context<Self>) {
         let mut spots: Vec<Spot> = Vec::new();
-        let lib = &self.library;
+        let lib = &*self.views.library;
         spots.extend((0..lib.files.len() as u32).map(|k| Spot::Book(0, k)));
         for s in 1..=lib.dirs.len() as u32 {
             spots.push(Spot::Plate(s));
@@ -232,7 +232,7 @@ impl FileList {
             .find(|&s| self.library_lower(s).is_some_and(|n| n.starts_with(prefix)));
         if let Some(spot) = found {
             self.library_select(spot, false, false);
-            self.library.reveal = true;
+            self.views.library.reveal = true;
             self.keyboard_focus = true;
             cx.notify();
         }

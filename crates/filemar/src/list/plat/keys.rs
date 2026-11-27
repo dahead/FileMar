@@ -20,7 +20,7 @@ impl FileList {
         let ks = &e.keystroke;
         // A reload since the last frame: the level is rebuilt before a key acts on an item.
         self.plat_sync(cx);
-        if !matches!(self.plat.overlay, Overlay::None) {
+        if !matches!(self.views.plat.overlay, Overlay::None) {
             return self.plat_panel_key(ks, cx);
         }
         let m = ks.modifiers;
@@ -29,7 +29,7 @@ impl FileList {
         }
         let text = ks.key_char.as_deref().filter(|t| !t.is_empty() && !t.chars().any(char::is_control));
         let now = crate::anim::now();
-        let typing = !self.plat.typed.0.is_empty() && now - self.plat.typed.1 < tp::TYPE_AHEAD;
+        let typing = !self.views.plat.typed.0.is_empty() && now - self.views.plat.typed.1 < tp::TYPE_AHEAD;
         if typing && let Some(text) = text {
             self.plat_type(text, cx);
             return true;
@@ -40,16 +40,16 @@ impl FileList {
             return true;
         };
         if action.held() {
-            self.plat.held |= keys_bit(action);
+            self.views.plat.held |= keys_bit(action);
             if !e.is_held {
-                self.plat.pressed |= keys_bit(action);
+                self.views.plat.pressed |= keys_bit(action);
             }
-            self.plat.moved_once = true;
-            self.plat.last = None;
+            self.views.plat.moved_once = true;
+            self.views.plat.last = None;
             cx.notify();
             return true;
         }
-        if e.is_held || self.plat.transition.is_some() {
+        if e.is_held || self.views.plat.transition.is_some() {
             return true;
         }
         match action {
@@ -75,19 +75,19 @@ impl FileList {
         if let Some(action) = Shared::get(cx).settings.plat.keys.action(&ks.key)
             && action.held()
         {
-            self.plat.held &= !keys_bit(action);
+            self.views.plat.held &= !keys_bit(action);
         }
     }
 
     /// Type-ahead: adds `text` to the typed name and warps to the first item starting with it (else containing it).
     fn plat_type(&mut self, text: &str, cx: &mut Context<Self>) {
         let now = crate::anim::now();
-        if now - self.plat.typed.1 >= tp::TYPE_AHEAD {
-            self.plat.typed.0.clear();
+        if now - self.views.plat.typed.1 >= tp::TYPE_AHEAD {
+            self.views.plat.typed.0.clear();
         }
-        self.plat.typed.0.push_str(&text.to_lowercase());
-        self.plat.typed.1 = now;
-        let typed = self.plat.typed.0.clone();
+        self.views.plat.typed.0.push_str(&text.to_lowercase());
+        self.views.plat.typed.1 = now;
+        let typed = self.views.plat.typed.0.clone();
         let lower = |i: u32| self.listing.lower(i as usize);
         let hit = self.view.iter().copied().find(|&i| lower(i).starts_with(&typed));
         let hit = hit.or_else(|| self.view.iter().copied().find(|&i| lower(i).contains(&typed)));
@@ -103,10 +103,10 @@ impl FileList {
 
     /// Opens a panel over the level; the same panel again closes it.
     pub(super) fn plat_open(&mut self, overlay: Overlay, cx: &mut Context<Self>) {
-        let same = std::mem::discriminant(&overlay) == std::mem::discriminant(&self.plat.overlay)
+        let same = std::mem::discriminant(&overlay) == std::mem::discriminant(&self.views.plat.overlay)
             && !matches!(overlay, Overlay::List(_));
-        (self.plat.held, self.plat.pressed) = (0, 0);
-        self.plat.overlay = if same { Overlay::None } else { overlay };
+        (self.views.plat.held, self.views.plat.pressed) = (0, 0);
+        self.views.plat.overlay = if same { Overlay::None } else { overlay };
         self.plat_refresh_list(cx);
         cx.notify();
     }
@@ -147,7 +147,7 @@ impl FileList {
 
     /// Whether the view carries files (the backpack is not empty).
     pub fn plat_carries(&self) -> bool {
-        self.is_plat() && !self.plat.backpack.is_empty()
+        self.is_plat() && !self.views.plat.backpack.is_empty()
     }
 
     /// Whether the view has something to pick up (a selection or the item the character stands at).

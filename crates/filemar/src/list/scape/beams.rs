@@ -51,7 +51,7 @@ impl FileList {
     /// filter's summary, so the bars are asked to follow).
     pub(super) fn scape_update_beams(&mut self, cx: &mut Context<Self>) {
         let found = self.fsn_found();
-        let mut beams = std::mem::take(&mut self.scape.beams);
+        let mut beams = std::mem::take(&mut self.views.scape.beams);
         let key = Some(self.scape_key());
         let query = self.scape_beam_query();
         let same = match query {
@@ -72,7 +72,7 @@ impl FileList {
                 }
             }
         }
-        self.scape.beams = beams;
+        self.views.scape.beams = beams;
         if self.fsn_found() != found {
             cx.notify();
         }
@@ -80,7 +80,7 @@ impl FileList {
 
     /// The number of the FSN view's matches of the filter's text (`None`: not filtering in the FSN view).
     pub fn fsn_found(&self) -> Option<usize> {
-        let b = &self.scape.beams;
+        let b = &self.views.scape.beams;
         (self.is_fsn() && !b.prefix && !b.query.is_empty()).then_some(b.blocks.len())
     }
 
@@ -89,8 +89,8 @@ impl FileList {
         let matches = |lower: &str| {
             if prefix { lower.starts_with(text) } else { filter.as_ref().is_some_and(|f| f.matches(lower)) }
         };
-        let tree = self.scape.tree.as_deref();
-        for (b, block) in self.scape.scene.blocks.iter().enumerate() {
+        let tree = self.views.scape.tree.as_deref();
+        for (b, block) in self.views.scape.scene.blocks.iter().enumerate() {
             let hit = match block.owner {
                 Owner::Root => false,
                 Owner::Row(row) => {
@@ -112,7 +112,7 @@ impl FileList {
 
     /// The FSN view's ways to the matches: what stays bright and the lines of the lit wires.
     fn fsn_find_ways(&self, beams: &mut Beams) {
-        let scene = &self.scape.scene;
+        let scene = &self.views.scape.scene;
         scene.find_ways(&beams.blocks, &mut beams.found);
         for &m in &beams.found.wires {
             let way = scene.way(&scene.members[m as usize]);
@@ -122,12 +122,12 @@ impl FileList {
 
     /// Whether block `b` fades in the FSN view's search: it neither matches nor leads to a match.
     pub(super) fn scape_search_faded(&self, b: u32) -> bool {
-        self.scape.beams.found.bright.get(b as usize).is_some_and(|&bright| !bright)
+        self.views.scape.beams.found.bright.get(b as usize).is_some_and(|&bright| !bright)
     }
 
     /// Whether the FSN view's search has a match to go to.
     pub fn has_fsn_matches(&self) -> bool {
-        (self.is_fsn() && !self.scape.beams.blocks.is_empty()) || self.metro_has_matches()
+        (self.is_fsn() && !self.views.scape.beams.blocks.is_empty()) || self.metro_has_matches()
     }
 
     /// Next (`forward`) or previous match after the current object in the scene's order (the tree, depth first),
@@ -136,8 +136,8 @@ impl FileList {
         if self.is_metro() {
             return self.metro_go_to_match(forward, cx);
         }
-        let hits = &self.scape.beams.blocks;
-        if !self.is_fsn() || hits.is_empty() || self.scape.built != Some(self.scape_key()) {
+        let hits = &self.views.scape.beams.blocks;
+        if !self.is_fsn() || hits.is_empty() || self.views.scape.built != Some(self.scape_key()) {
             return;
         }
         let current = self.fsn_current();
@@ -173,8 +173,8 @@ impl FileList {
     pub(super) fn paint_beams(&self, window: &mut Window, pr: &Projector, c: &ScapeColors) {
         let (mut glow, mut core, mut upper) = (None, None, None);
         let eye = pr.eye();
-        for &b in self.scape.beams.blocks.iter().take(sm::MAX_BEAMS) {
-            let aabb = &self.scape.scene.blocks[b as usize].aabb;
+        for &b in self.views.scape.beams.blocks.iter().take(sm::MAX_BEAMS) {
+            let aabb = &self.views.scape.scene.blocks[b as usize].aabb;
             let (x, z, y) = ((aabb.min.x + aabb.max.x) * 0.5, (aabb.min.z + aabb.max.z) * 0.5, aabb.max.y);
             let (base, mid, top) =
                 (vec3(x, y, z), vec3(x, y + sm::BEAM_HEIGHT * 0.25, z), vec3(x, y + sm::BEAM_HEIGHT, z));
@@ -198,7 +198,7 @@ impl FileList {
         // The FSN view keeps every item while it filters.
         let applies =
             self.is_landscape() && !self.is_fsn() && self.find.scope == Scope::Folder && self.find.quick.is_empty();
-        let Some(tree) = self.scape.tree.as_deref().filter(|_| applies) else { return kept };
+        let Some(tree) = self.views.scape.tree.as_deref().filter(|_| applies) else { return kept };
         let Some(filter) = TextFilter::new(&self.find.text) else { return kept };
         let mut hit = vec![false; tree.tops as usize];
         let mut lower = String::new();

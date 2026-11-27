@@ -31,9 +31,9 @@ fn texts(w: Weapon) -> (&'static str, &'static str) {
 impl FileList {
     /// Fires the held weapon; `second` its second task.
     pub(super) fn fps_fire_weapon(&mut self, second: bool, cx: &mut Context<Self>) {
-        match self.fps.weapon {
+        match self.views.fps.weapon {
             Weapon::Hand => {
-                self.fps.fired = Some(crate::anim::now());
+                self.views.fps.fired = Some(crate::anim::now());
                 if second {
                     self.fps_hand_new_tab(cx);
                 } else {
@@ -43,7 +43,7 @@ impl FileList {
             Weapon::Selector => self.fps_fire(second, cx),
             Weapon::Beam => self.fps_beam(second, cx),
             Weapon::Grabber => {
-                self.fps.fired = Some(crate::anim::now());
+                self.views.fps.fired = Some(crate::anim::now());
                 self.fps_pick_up(second, cx);
             }
         }
@@ -51,7 +51,7 @@ impl FileList {
 
     /// The aimed folder in a new tab.
     fn fps_hand_new_tab(&mut self, cx: &mut Context<Self>) {
-        if let Some(item) = self.fps.aim.and_then(|t| self.fps_target_item(t))
+        if let Some(item) = self.views.fps.aim.and_then(|t| self.fps_target_item(t))
             && self.listing.item(item as usize).is_dir()
         {
             cx.emit(ListEvent::OpenInNewTab(self.item_path(item as usize)));
@@ -60,10 +60,10 @@ impl FileList {
 
     /// Takes weapon `w` (a message says what it does).
     pub(super) fn fps_take_weapon(&mut self, w: Weapon, cx: &mut Context<Self>) {
-        if self.fps.weapon == w {
+        if self.views.fps.weapon == w {
             return;
         }
-        self.fps.weapon = w;
+        self.views.fps.weapon = w;
         let (name, help) = texts(w);
         self.fps_toast(filemar_core::tf!("fps.weapon_taken", t(name), t(help)), cx);
         cx.notify();
@@ -71,14 +71,14 @@ impl FileList {
 
     /// The mouse wheel over the world: a notch switches to the next or the previous weapon.
     pub(super) fn fps_wheel(&mut self, lines: f32, cx: &mut Context<Self>) {
-        self.fps.wheel += lines;
-        if self.fps.wheel.abs() < 1.0 {
+        self.views.fps.wheel += lines;
+        if self.views.fps.wheel.abs() < 1.0 {
             return;
         }
         // Wheel up goes back in the order, wheel down forward, like the games.
-        let steps = if self.fps.wheel > 0.0 { -1 } else { 1 };
-        self.fps.wheel = 0.0;
-        self.fps_take_weapon(self.fps.weapon.cycled(steps), cx);
+        let steps = if self.views.fps.wheel > 0.0 { -1 } else { 1 };
+        self.views.fps.wheel = 0.0;
+        self.fps_take_weapon(self.views.fps.weapon.cycled(steps), cx);
     }
 
     /// The beam gun: into the aimed folder or wing, in front of the aimed file, or (`second`) out to the parent.
@@ -90,7 +90,7 @@ impl FileList {
             }
             return self.fps_start_beam(Then::Parent, cx);
         }
-        let then = match self.fps.aim {
+        let then = match self.views.fps.aim {
             Some(Target::File(item)) => Some(Then::Teleport(item)),
             Some(Target::Door(d)) => self.fps_door_then(d as usize),
             None => None,
@@ -107,24 +107,24 @@ impl FileList {
     /// Fires the beam; `then` happens when it arrives (at once with reduced motion).
     fn fps_start_beam(&mut self, then: Then, cx: &mut Context<Self>) {
         let now = crate::anim::now();
-        self.fps.fired = Some(now);
-        self.fps.held = 0;
+        self.views.fps.fired = Some(now);
+        self.views.fps.held = 0;
         if crate::anim::transitions_off(&Shared::get(cx).settings) {
             return self.fps_then(then, cx);
         }
-        self.fps.glide = None;
-        self.fps.beam = Some((now, then));
+        self.views.fps.glide = None;
+        self.views.fps.beam = Some((now, then));
         cx.notify();
     }
 
     /// The beam's strength this frame (1 just fired, 0 none); when it has arrived, what it was fired for happens.
     pub(super) fn fps_beam_frame(&mut self, now: f64, cx: &mut Context<Self>) -> f32 {
-        let Some((start, _)) = &self.fps.beam else { return 0.0 };
+        let Some((start, _)) = &self.views.fps.beam else { return 0.0 };
         let k = ((now - start) as f32 / tf::BEAM).clamp(0.0, 1.0);
         if k < 1.0 {
             return 1.0 - k;
         }
-        if let Some((_, then)) = self.fps.beam.take() {
+        if let Some((_, then)) = self.views.fps.beam.take() {
             self.fps_then(then, cx);
         }
         0.0
@@ -132,9 +132,9 @@ impl FileList {
 
     /// What going through door `d` of the room leads to (`None`: a way back with nothing behind it).
     pub(super) fn fps_door_then(&self, d: usize) -> Option<Then> {
-        Some(match self.fps.room.doors.get(d)?.opening {
+        Some(match self.views.fps.room.doors.get(d)?.opening {
             Opening::Exit => Then::Parent,
-            Opening::Back => Then::Wing(self.fps.plan.wings[self.fps.wing as usize].parent?),
+            Opening::Back => Then::Wing(self.views.fps.plan.wings[self.views.fps.wing as usize].parent?),
             Opening::Wing(w) => Then::Wing(w),
             Opening::Folder(i) => Then::Enter(self.item_path(i as usize)),
         })
@@ -144,9 +144,9 @@ impl FileList {
     pub(super) fn fps_paint_arms(&self, pt: &mut Painter, bar_top: f32) {
         let (fill, color, dim) = self.fps_label_colors(pt.cx);
         let y = bar_top - tf::SLOT_GAP - tf::SLOT / 2.0;
-        let mut right = self.fps.area.right() - tf::HUD_PAD;
+        let mut right = self.views.fps.area.right() - tf::HUD_PAD;
         for w in Weapon::ALL.into_iter().rev() {
-            let held = w == self.fps.weapon;
+            let held = w == self.views.fps.weapon;
             let label = format!("{}  {}", w.index() + 1, t(texts(w).0));
             let text = if held { color } else { dim };
             let width = f32::from(pt.shape(&label, Size::Small, text).width()) + 2.0 * tf::PLATE_PAD;

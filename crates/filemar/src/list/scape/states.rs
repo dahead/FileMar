@@ -37,14 +37,15 @@ pub(super) struct States {
 impl FileList {
     /// Brings the cut nodes, the folder colors and the tag masks up to date (only what changed).
     pub(super) fn scape_sync_states(&mut self, cx: &Context<Self>) {
-        let (shared, version) = (Shared::get(cx), self.scape.tree_version);
-        let s = &mut self.scape.states;
+        let (shared, version) = (Shared::get(cx), self.views.scape.tree_version);
+        let scape = &mut *self.views.scape;
+        let s = &mut scape.states;
         let cut = cx.try_global::<CutMark>();
         let key = (cut.map_or(0, |c| c.version), version);
         if s.cut_key != Some(key) {
             s.cut_key = Some(key);
             s.cut.clear();
-            if let (Some(cut), Some(tree)) = (cut, self.scape.tree.as_deref())
+            if let (Some(cut), Some(tree)) = (cut, scape.tree.as_deref())
                 && let Some(folder) = tree.find(&self.folder, &cut.folder)
             {
                 s.cut.extend(tree.children(folder).filter(|&c| cut.names.contains(tree.name(c))));
@@ -57,7 +58,7 @@ impl FileList {
             s.root_color = colors.inherited(&self.folder);
             s.colors.clear();
             if !colors.is_empty()
-                && let Some(tree) = self.scape.tree.as_deref()
+                && let Some(tree) = scape.tree.as_deref()
             {
                 s.colors = node_colors(tree, &self.folder, colors, s.root_color);
             }
@@ -73,7 +74,7 @@ impl FileList {
 
     /// The tags of a new scan's nodes arrived with it.
     pub(super) fn scape_set_node_tags(&mut self, tags: NodeTags) {
-        let s = &mut self.scape.states;
+        let s = &mut self.views.scape.states;
         if !(tags.is_empty() && s.tag_values.is_empty()) {
             s.tag_values = tags;
             s.values_version += 1;
@@ -84,7 +85,7 @@ impl FileList {
     pub(super) fn scape_cut(&self, owner: Owner) -> bool {
         match owner {
             Owner::Row(row) => !self.cut.items.is_empty() && self.cut.items.contains(&self.view[row as usize]),
-            Owner::Node(n) => !self.scape.states.cut.is_empty() && self.scape.states.cut.contains(&n),
+            Owner::Node(n) => !self.views.scape.states.cut.is_empty() && self.views.scape.states.cut.contains(&n),
             Owner::Root | Owner::Behind(_) => false,
         }
     }
@@ -93,8 +94,8 @@ impl FileList {
     pub(super) fn scape_tags(&self, owner: Owner) -> TagMask {
         match owner {
             Owner::Row(row) => self.tag_mask(self.view[row as usize]),
-            Owner::Node(_) if self.scape.states.masks.is_empty() => 0,
-            Owner::Node(n) => self.scape.states.masks.get(&n).copied().unwrap_or(0),
+            Owner::Node(_) if self.views.scape.states.masks.is_empty() => 0,
+            Owner::Node(n) => self.views.scape.states.masks.get(&n).copied().unwrap_or(0),
             Owner::Root | Owner::Behind(_) => 0,
         }
     }
@@ -102,9 +103,9 @@ impl FileList {
     /// The color the user gave the folder `owner` stands for (or its nearest colored ancestor).
     pub(super) fn scape_folder_color(&self, owner: Owner) -> Option<Rgb> {
         match owner {
-            Owner::Root => self.scape.states.root_color,
+            Owner::Root => self.views.scape.states.root_color,
             Owner::Row(row) => self.folder_color(self.view[row as usize]),
-            Owner::Node(n) => self.scape.states.colors.get(n as usize).copied().flatten(),
+            Owner::Node(n) => self.views.scape.states.colors.get(n as usize).copied().flatten(),
             Owner::Behind(_) => None,
         }
     }

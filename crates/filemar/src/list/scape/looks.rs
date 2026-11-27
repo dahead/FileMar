@@ -125,7 +125,7 @@ impl FileList {
         c: &ScapeColors,
         poly: &mut Poly,
     ) {
-        let group = self.scape.scene.group_of(b).filter(|g| g.first == b);
+        let group = self.views.scape.scene.group_of(b).filter(|g| g.first == b);
         let width = aabb.max.x - aabb.min.x;
         if group.is_none_or(|g| g.more == 0) || pr.pixels(width, dist) < sm::RAGGED_MIN_PIXELS {
             return;

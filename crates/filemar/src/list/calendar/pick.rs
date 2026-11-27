@@ -15,13 +15,13 @@ use std::path::PathBuf;
 impl FileList {
     /// Finds the list item of every listed file in the shown folder again after new files or a change of the list.
     pub(super) fn calendar_sync_items(&mut self) {
-        let cal = &self.calendar;
+        let cal = &*self.views.calendar;
         let key = (cal.files_version, self.load_generation, self.content_version, self.view_version);
         if cal.items_key == Some(key) {
             return;
         }
         let table = self.calendar_list_table().cloned();
-        let cal = &mut self.calendar;
+        let cal = &mut *self.views.calendar;
         cal.items_key = Some(key);
         cal.items.clear();
         cal.items.resize(cal.files.len(), NONE);
@@ -47,7 +47,7 @@ impl FileList {
 
     /// The list item row `k` stands for.
     pub(super) fn calendar_row_item(&self, k: usize) -> Option<u32> {
-        self.calendar.items.get(k).copied().filter(|&i| i != NONE)
+        self.views.calendar.items.get(k).copied().filter(|&i| i != NONE)
     }
 
     /// Whether row `k` is selected (its list item, or its picked file).
@@ -55,8 +55,8 @@ impl FileList {
         match self.calendar_row_item(k) {
             Some(item) => self.sel.is_selected(item),
             None => {
-                let file = self.calendar.files.get(k).copied();
-                !self.has_selection() && file.is_some_and(|f| self.calendar.picked.contains(&f))
+                let file = self.views.calendar.files.get(k).copied();
+                !self.has_selection() && file.is_some_and(|f| self.views.calendar.picked.contains(&f))
             }
         }
     }
@@ -64,9 +64,9 @@ impl FileList {
     /// Selects row `k`: alone, or (`toggle`, Ctrl) added or removed, or (`range`, Shift) the rows from the last
     /// clicked one to it.
     pub(super) fn calendar_select_row(&mut self, k: usize, toggle: bool, range: bool) {
-        let anchor = self.calendar.row_anchor.filter(|_| range).unwrap_or(k);
+        let anchor = self.views.calendar.row_anchor.filter(|_| range).unwrap_or(k);
         if !range {
-            self.calendar.row_anchor = Some(k);
+            self.views.calendar.row_anchor = Some(k);
         }
         if !toggle {
             self.calendar_clear_selection();
@@ -81,16 +81,16 @@ impl FileList {
     fn calendar_set_row(&mut self, r: usize, on: bool) {
         match self.calendar_row_item(r) {
             Some(item) => {
-                self.calendar.picked.clear();
+                self.views.calendar.picked.clear();
                 self.sel.set(item, on);
                 if on {
                     self.sel.cursor = Some(item);
                 }
             }
             None => {
-                let Some(&file) = self.calendar.files.get(r) else { return };
+                let Some(&file) = self.views.calendar.files.get(r) else { return };
                 self.sel.clear();
-                let picked = &mut self.calendar.picked;
+                let picked = &mut self.views.calendar.picked;
                 picked.retain(|&f| f != file);
                 if on {
                     picked.push(file);
@@ -102,31 +102,31 @@ impl FileList {
     /// Lets the list's selection and the picked files go.
     pub(super) fn calendar_clear_selection(&mut self) {
         self.sel.clear();
-        self.calendar.picked.clear();
+        self.views.calendar.picked.clear();
     }
 
     /// Whether files are picked (the caller checks that the list has no selection).
     pub(in crate::list) fn calendar_has_picks(&self) -> bool {
-        !self.calendar.picked.is_empty()
+        !self.views.calendar.picked.is_empty()
     }
 
     /// The picked files: path and whether it is a folder (never).
     pub(in crate::list) fn calendar_picked_paths(&self) -> Vec<(PathBuf, bool)> {
         let Some(table) = self.calendar_list_table() else { return Vec::new() };
-        self.calendar.picked.iter().map(|&f| (table.path(f), false)).collect()
+        self.views.calendar.picked.iter().map(|&f| (table.path(f), false)).collect()
     }
 
     /// Esc: the picked files go; returns whether there were some.
     pub(super) fn calendar_drop_picks(&mut self) -> bool {
-        let had = !self.calendar.picked.is_empty();
-        self.calendar.picked.clear();
+        let had = !self.views.calendar.picked.is_empty();
+        self.views.calendar.picked.clear();
         had
     }
 
     /// The folder of row `k`'s file.
     fn calendar_row_folder(&self, k: usize) -> Option<PathBuf> {
         let table = self.calendar_list_table()?;
-        let &f = self.calendar.files.get(k)?;
+        let &f = self.views.calendar.files.get(k)?;
         Some(table.folder_path(table.files[f as usize].folder))
     }
 
@@ -150,7 +150,7 @@ impl FileList {
     /// Where the context menu opens from the keyboard: below the first selected row in view, else below the
     /// keyboard's day.
     pub(in crate::list) fn calendar_context_anchor(&self) -> Option<gpui::Point<gpui::Pixels>> {
-        let cal = &self.calendar;
+        let cal = &*self.views.calendar;
         let row = (0..cal.files.len()).find(|&k| self.calendar_row_selected(k)).map(|k| self.calendar_row_rect(k));
         let rect =
             row.filter(|r| cal.list_area.contains(r.center())).or_else(|| self.calendar_day_rect(cal.cursor?))?;
@@ -160,9 +160,9 @@ impl FileList {
 
     /// Where the rename field of list item `item` goes: over its row's name, at least [`ts::RENAME_MIN`] wide.
     pub(in crate::list) fn calendar_rename_rect(&self, item: u32) -> Option<Rect> {
-        let k = (0..self.calendar.files.len()).find(|&k| self.calendar_row_item(k) == Some(item))?;
+        let k = (0..self.views.calendar.files.len()).find(|&k| self.calendar_row_item(k) == Some(item))?;
         let row = self.calendar_row_rect(k);
-        let list = self.calendar.list_area;
+        let list = self.views.calendar.list_area;
         if !list.contains(row.center()) {
             return None;
         }
@@ -176,7 +176,7 @@ impl FileList {
     pub(super) fn calendar_spot_rect(&self, spot: Spot) -> Option<Rect> {
         match spot {
             Spot::Day(d) => self.calendar_day_rect(d),
-            Spot::Row(k) | Spot::Folder(k) => Some(self.calendar_row_rect(k).intersect(self.calendar.list_area)),
+            Spot::Row(k) | Spot::Folder(k) => Some(self.calendar_row_rect(k).intersect(self.views.calendar.list_area)),
             Spot::Week(..) | Spot::Month(_) => None,
         }
     }
@@ -184,7 +184,7 @@ impl FileList {
     /// The tooltip of the hovered square or row: a day's date, its files and their size; a row's path.
     pub(in crate::list) fn calendar_tip_text(&self) -> String {
         use super::super::format::{size_human, thousands};
-        let cal = &self.calendar;
+        let cal = &*self.views.calendar;
         let Some((_, spot)) = cal.tip else { return String::new() };
         match spot {
             Spot::Day(day) => {

@@ -50,17 +50,19 @@ impl FileList {
     }
 
     pub(super) fn plat_paint_bubble(&mut self, pt: &mut Painter) {
-        if !matches!(self.plat.overlay, super::Overlay::None) || self.plat.transition.is_some() {
+        if !matches!(self.views.plat.overlay, super::Overlay::None) || self.views.plat.transition.is_some() {
             return;
         }
         let (fill, text, dim) = self.plat_label_colors(pt.cx);
         let k = |a| key_label(pt.cx, a);
-        let b = self.plat.body;
+        let b = self.views.plat.body;
         let on_ground = b.grounded && b.y >= GROUND - 0.01;
-        let house = self.plat.house.and_then(|h| self.plat.level.houses.get(h)).copied();
+        let house = self.views.plat.house.and_then(|h| self.views.plat.level.houses.get(h)).copied();
         // The house behind a file: its key and whole name on a line of its own.
         let mut behind = String::new();
-        let (title, detail, hint, top) = if let Some(o) = self.plat.at.and_then(|k| self.plat.level.objects.get(k)) {
+        let (title, detail, hint, top) = if let Some(o) =
+            self.views.plat.at.and_then(|k| self.views.plat.level.objects.get(k))
+        {
             let archive = crate::archive::is_archive_name(self.listing.name(o.item as usize));
             let hint = match self.plat_pic(o.item) {
                 _ if o.count > 1 => tf!("plat.stack_hint", k(Action::Interact), k(Action::Tag), k(Action::PickUp)),
@@ -83,7 +85,7 @@ impl FileList {
         } else if let Some(h) = house {
             let hint = match self.plat_pic(h.item) {
                 Pic::Gate => t("plat.gate_hint").to_owned(),
-                _ if !self.plat.backpack.is_empty() => {
+                _ if !self.views.plat.backpack.is_empty() => {
                     tf!("plat.house_hint_drop", UP, k(Action::Drop), k(Action::Tag))
                 }
                 _ => tf!("plat.house_hint", UP, k(Action::Tag), k(Action::PickUp)),
@@ -92,23 +94,23 @@ impl FileList {
             let name = self.display_name(h.item as usize).to_owned();
             (name, self.plat_detail(h.item), hint, self.plat_to_screen(h.x * T, top * T - 4.0))
         } else if on_ground && (b.x - WAY_UP_X).abs() < WAY_REACH {
-            let title = if self.plat.part > 0 {
-                tf!("plat.back_to_part", self.plat.part)
+            let title = if self.views.plat.part > 0 {
+                tf!("plat.back_to_part", self.views.plat.part)
             } else {
                 tf!("plat.up_to", self.plat_parent_name())
             };
             let at = self.plat_to_screen(WAY_UP_X * T, GROUND * T - super::art::DOOR_H as f32 - 30.0);
             (title, String::new(), tf!("plat.way_hint", k(Action::Interact)), at)
         } else if let Some(on) =
-            self.plat_way_on_text().filter(|_| on_ground && (b.x - self.plat.level.way_on_x()).abs() < WAY_REACH)
+            self.plat_way_on_text().filter(|_| on_ground && (b.x - self.views.plat.level.way_on_x()).abs() < WAY_REACH)
         {
-            let x = self.plat.level.way_on_x() * T;
+            let x = self.views.plat.level.way_on_x() * T;
             let at = self.plat_to_screen(x, GROUND * T - super::art::DOOR_H as f32 - 30.0);
             (tf!("plat.on_to", on), String::new(), tf!("plat.way_hint", k(Action::Interact)), at)
         } else {
             return;
         };
-        let a = self.plat.area;
+        let a = self.views.plat.area;
         let half = tp::BUBBLE_W.min(a.width() - 16.0) / 2.0;
         let x = top.x.clamp(a.left() + half + 8.0, (a.right() - half - 8.0).max(a.left() + half + 8.0));
         let y = top.y.max(a.top() + tp::HUD_HEIGHT + 110.0);

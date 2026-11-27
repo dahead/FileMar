@@ -20,11 +20,11 @@ impl FileList {
     /// The item drawn under window position `p`: a file in front, else a house behind.
     pub(super) fn plat_item_under(&self, p: V2) -> Option<u32> {
         if let Some(k) = self.plat_object_under(p) {
-            return Some(self.plat.level.objects[k].item);
+            return Some(self.views.plat.level.objects[k].item);
         }
         let q = self.plat_from_screen(p);
         let x = q.x / T;
-        let h = self.plat.level.houses.get(self.plat.level.house_at(x)?)?;
+        let h = self.views.plat.level.houses.get(self.views.plat.level.house_at(x)?)?;
         let base = GROUND - TERRACE;
         let top = base - filemar_core::plat::house::height(self.plat_count(h.item));
         (q.y >= top * T && q.y <= base * T).then_some(h.item)
@@ -34,7 +34,7 @@ impl FileList {
     fn plat_object_under(&self, p: V2) -> Option<usize> {
         let q = self.plat_from_screen(p);
         let slack = 3.0;
-        self.plat.level.objects.iter().position(|o| {
+        self.views.plat.level.objects.iter().position(|o| {
             let (x, y) = (o.x * T, o.y * T);
             let h = super::render::pic_height(self.plat_pic(o.item));
             let half = h / 2.0;
@@ -48,10 +48,10 @@ impl FileList {
         self.plat_sync(cx);
         let p = V2::from_point(e.position);
         self.pointer.pos = p;
-        if !matches!(self.plat.overlay, Overlay::None) {
+        if !matches!(self.views.plat.overlay, Overlay::None) {
             return self.plat_panel_click(p, e.button, cx);
         }
-        if self.plat.transition.is_some() {
+        if self.views.plat.transition.is_some() {
             return;
         }
         if e.button == MouseButton::Left && self.plat_hud_click(p, cx) {
@@ -60,7 +60,7 @@ impl FileList {
         let hit = self.plat_item_under(p);
         match e.button {
             MouseButton::Left => {
-                self.plat.moved_once = true;
+                self.views.plat.moved_once = true;
                 match hit {
                     Some(item) if e.modifiers.control || e.modifiers.platform => self.plat_toggle(item),
                     Some(item) if e.click_count >= 2 => {
@@ -73,7 +73,7 @@ impl FileList {
                     Some(item) => self.plat_run_to_item(item, false),
                     None => {
                         let q = self.plat_from_screen(p);
-                        let x = (q.x / T).clamp(1.0, self.plat.level.width - 1.0);
+                        let x = (q.x / T).clamp(1.0, self.views.plat.level.width - 1.0);
                         self.plat_run_to(x, None, false);
                     }
                 }

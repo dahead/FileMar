@@ -71,7 +71,7 @@ impl FileList {
             }
         };
         add(&self.folder, &mut places);
-        for p in &self.plat.visited {
+        for p in &self.views.plat.visited {
             add(p, &mut places);
         }
         let dirs = self.view.iter().filter(|&&i| self.listing.item(i as usize).is_dir()).take(tp::MAP_CHILDREN);
@@ -100,7 +100,7 @@ impl FileList {
     }
 
     pub(super) fn plat_paint_map(&mut self, pt: &mut Painter) {
-        let a = self.plat.area;
+        let a = self.views.plat.area;
         pt.rect(a, 0.0, Rgba { a: 0.92, ..tp::PLATE_SOLID });
         let places = self.plat_places();
         let (_, text, dim) = self.plat_label_colors(pt.cx);
@@ -133,7 +133,7 @@ impl FileList {
         for p in &places {
             let c = at(p);
             let current = p.path == self.folder;
-            let visited = self.plat.visited.contains(&p.path);
+            let visited = self.views.plat.visited.contains(&p.path);
             if visited {
                 let fill = super::art::THEMES[self.plat_theme_of(&p.path, pt.cx)].top;
                 pt.circle_filled(c, tp::MAP_NODE, gpui::rgb(fill & 0xFF_FFFF));
@@ -153,13 +153,13 @@ impl FileList {
             let r = Rect::from_center_size(c, v2(slot.clamp(2.0 * tp::MAP_NODE, 48.0), row.min(32.0)));
             hits.push((r, p.path.clone()));
         }
-        self.plat.hud.places = hits;
+        self.views.plat.hud.places = hits;
     }
 
     /// A click on the world map: a folder travels there; anywhere else closes the map.
     pub(super) fn plat_map_click(&mut self, p: V2, cx: &mut gpui::Context<Self>) {
-        self.plat.overlay = Overlay::None;
-        if let Some((_, path)) = self.plat.hud.places.iter().find(|(r, _)| r.contains(p)).cloned()
+        self.views.plat.overlay = Overlay::None;
+        if let Some((_, path)) = self.views.plat.hud.places.iter().find(|(r, _)| r.contains(p)).cloned()
             && path != self.folder
         {
             self.navigate(path, cx);
@@ -168,14 +168,14 @@ impl FileList {
     }
 
     pub(super) fn plat_paint_overview(&mut self, pt: &mut Painter) {
-        let a = self.plat.area;
-        let l = &self.plat.level;
+        let a = self.views.plat.area;
+        let l = &self.views.plat.level;
         let mut marks: Vec<(usize, u32, bool)> = l.objects.iter().map(|o| (o.pos, o.item, o.hidden)).collect();
         marks.extend(l.houses.iter().map(|h| (h.pos, h.item, h.hidden)));
         marks.sort_unstable_by_key(|m| m.0);
         let n = marks.len();
         let title = if self.plat_parts() > 1 {
-            tf!("plat.overview_part", self.plat.part + 1, self.plat_parts(), tn!("common.items", n, n))
+            tf!("plat.overview_part", self.views.plat.part + 1, self.plat_parts(), tn!("common.items", n, n))
         } else {
             tf!("plat.overview", tn!("common.items", n, n))
         };
@@ -188,7 +188,7 @@ impl FileList {
         let line = cell + 10.0;
         let accent = self.palette.accent;
         let mut rows = Vec::new();
-        let posts = self.plat.level.posts.clone();
+        let posts = self.views.plat.level.posts.clone();
         let mut posts = posts.iter().peekable();
         let focus = self.plat_focus_item();
         for &(pos, item, hidden) in &marks {
@@ -228,18 +228,18 @@ impl FileList {
             rows.push((Rect::from_center_size(c, v2(cell, cell)), item as usize));
             x += cell + tp::OVERVIEW_GAP;
         }
-        self.plat.hud.rows = rows;
+        self.views.plat.hud.rows = rows;
     }
 
     /// A click on the overview: an item warps the character there; anywhere else closes it.
     pub(super) fn plat_overview_click(&mut self, p: V2, cx: &mut gpui::Context<Self>) {
-        let hit = self.plat.hud.rows.iter().find(|(r, _)| r.contains(p)).map(|&(_, item)| item as u32);
+        let hit = self.views.plat.hud.rows.iter().find(|(r, _)| r.contains(p)).map(|&(_, item)| item as u32);
         if let Some(item) = hit {
             self.plat_warp_to(item, cx);
-            self.plat.moved_once = true;
+            self.views.plat.moved_once = true;
         }
-        if hit.is_some() || !self.plat.hud.panel.contains(p) {
-            self.plat.overlay = Overlay::None;
+        if hit.is_some() || !self.views.plat.hud.panel.contains(p) {
+            self.views.plat.overlay = Overlay::None;
         }
         cx.notify();
     }

@@ -49,19 +49,19 @@ fn door_color(kind: DoorKind) -> Rgba {
 impl FileList {
     /// The room plan's square of cell `(x, y)` (the plan fills `area` as large as fits).
     fn fps_map_geometry(&self) -> (Rect, f32) {
-        let a = self.fps.area.shrink2(v2(tf::MAP_MARGIN, tf::MAP_MARGIN));
+        let a = self.views.fps.area.shrink2(v2(tf::MAP_MARGIN, tf::MAP_MARGIN));
         let plan =
             Rect::from_min_max(a.min, v2((a.right() - tf::MAP_TREE_W - tf::MAP_MARGIN).max(a.left()), a.bottom()));
-        let r = &self.fps.room;
+        let r = &self.views.fps.room;
         let cell = (plan.width() / r.w.max(1) as f32).min(plan.height() / r.h.max(1) as f32).max(1.0);
         let size = v2(cell * r.w as f32, cell * r.h as f32);
         (Rect::from_center_size(plan.center(), size), cell)
     }
 
     pub(super) fn fps_paint_automap(&mut self, pt: &mut Painter) {
-        pt.rect(self.fps.area, 0.0, Rgba { a: 0.85, ..tf::PLATE_SOLID });
+        pt.rect(self.views.fps.area, 0.0, Rgba { a: 0.85, ..tf::PLATE_SOLID });
         let (plan, cell) = self.fps_map_geometry();
-        let r = &self.fps.room;
+        let r = &self.views.fps.room;
         let at = |x: f32, y: f32| v2(plan.left() + x * cell, plan.top() + y * cell);
         let mut rows = Vec::new();
         for y in 0..r.h {
@@ -89,7 +89,7 @@ impl FileList {
             pt.circle_filled(c, dot, zone_color(s.zone));
         }
         self.fps_paint_map_names(pt, plan, cell);
-        let p = self.fps.player;
+        let p = self.views.fps.player;
         let (dx, dy) = p.dir();
         let c = at(p.x, p.y);
         let half = (Shared::get(pt.cx).settings.fps.fov as f32).to_radians() / 2.0;
@@ -104,7 +104,7 @@ impl FileList {
             c + v2(-dx * k * 0.6 + dy * k * 0.5, -dy * k * 0.6 - dx * k * 0.5),
         ];
         pt.polygon(&arrow, self.palette.accent);
-        self.fps.hud.rows = rows;
+        self.views.fps.hud.rows = rows;
         self.fps_paint_visited(pt);
     }
 
@@ -114,7 +114,7 @@ impl FileList {
             return;
         }
         let (_, text, _) = self.fps_label_colors(pt.cx);
-        let r = &self.fps.room;
+        let r = &self.views.fps.room;
         let at = |x: f32, y: f32| v2(plan.left() + x * cell, plan.top() + y * cell);
         for (k, d) in r.doors.iter().enumerate() {
             let name = match d.opening {
@@ -143,11 +143,11 @@ impl FileList {
 
     /// The visited folders as an indented tree on the right.
     fn fps_paint_visited(&mut self, pt: &mut Painter) {
-        let a = self.fps.area.shrink2(v2(tf::MAP_MARGIN, tf::MAP_MARGIN));
+        let a = self.views.fps.area.shrink2(v2(tf::MAP_MARGIN, tf::MAP_MARGIN));
         let col = Rect::from_min_max(v2(a.right() - tf::MAP_TREE_W, a.top()), a.max);
         let (_, text, dim) = self.fps_label_colors(pt.cx);
         pt.text(v2(col.left(), col.top() + tf::MAP_ROW / 2.0), Align::Left, t("fps.visited"), Size::Map, text);
-        let mut visited = self.fps.visited.clone();
+        let mut visited = self.views.fps.visited.clone();
         visited.sort();
         let depth = |p: &std::path::Path| p.components().count();
         let base = visited.iter().map(|p| depth(p)).min().unwrap_or(0);
@@ -170,20 +170,20 @@ impl FileList {
             places.push((row, p.clone()));
             y += tf::MAP_ROW;
         }
-        self.fps.hud.places = places;
+        self.views.fps.hud.places = places;
     }
 
     /// A click on the automap: a door walks through it, a visited folder travels there, elsewhere closes the map.
     pub(super) fn fps_automap_click(&mut self, p: V2, cx: &mut gpui::Context<Self>) {
-        self.fps.overlay = Overlay::None;
-        if let Some((_, path)) = self.fps.hud.places.iter().find(|(r, _)| r.contains(p)).cloned() {
+        self.views.fps.overlay = Overlay::None;
+        if let Some((_, path)) = self.views.fps.hud.places.iter().find(|(r, _)| r.contains(p)).cloned() {
             if path != self.folder {
                 self.navigate(path, cx);
             }
             return cx.notify();
         }
-        if let Some(&(_, d)) = self.fps.hud.rows.iter().find(|(r, _)| r.contains(p)) {
-            self.fps.aim = Some(Target::Door(d as u16));
+        if let Some(&(_, d)) = self.views.fps.hud.rows.iter().find(|(r, _)| r.contains(p)) {
+            self.views.fps.aim = Some(Target::Door(d as u16));
             self.fps_use(cx);
         }
         cx.notify();

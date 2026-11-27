@@ -65,24 +65,24 @@ impl FileList {
         }
         let now = crate::anim::now();
         for &i in &applied.removed {
-            let Some(o) = self.plat.level.objects.iter().find(|o| o.item == i).copied() else { continue };
+            let Some(o) = self.views.plat.level.objects.iter().find(|o| o.item == i).copied() else { continue };
             let t = TILE_PX as f32;
             let pic = self.plat_pic(i);
             let draw = ObjDraw { item: i, pic, x: o.x * t, y: o.y * t, look: 0, alpha: 1.0, seed: i, ring: -1.0 };
-            self.plat.live.ghosts.push(Ghost { draw, start: now });
+            self.views.plat.live.ghosts.push(Ghost { draw, start: now });
         }
         for &i in &applied.added {
-            self.plat.live.spawned.push((super::hash_of(self.listing.os_name(i as usize)), now));
+            self.views.plat.live.spawned.push((super::hash_of(self.listing.os_name(i as usize)), now));
         }
     }
 
     /// How far above its place a new file still is (tiles) and how solid it is.
     pub(super) fn plat_drop_in(&self, item: u32, now: f64) -> (f32, f32) {
-        if self.plat.live.spawned.is_empty() {
+        if self.views.plat.live.spawned.is_empty() {
             return (0.0, 1.0);
         }
         let h = super::hash_of(self.listing.os_name(item as usize));
-        match self.plat.live.spawned.iter().rev().find(|s| s.0 == h) {
+        match self.views.plat.live.spawned.iter().rev().find(|s| s.0 == h) {
             Some(&(_, t)) => {
                 let k = ((now - t) as f32 / tp::DROP_IN).clamp(0.0, 1.0);
                 ((1.0 - k) * (1.0 - k) * 5.0, (k * 2.0).min(1.0))
@@ -93,7 +93,7 @@ impl FileList {
 
     /// Adds the fading removed files to `draws`; returns whether any still fades or drops in.
     pub(super) fn plat_ghosts(&mut self, now: f64, draws: &mut Vec<ObjDraw>) -> bool {
-        let live = &mut self.plat.live;
+        let live = &mut self.views.plat.live;
         live.ghosts.retain(|g| ((now - g.start) as f32) < tp::FADE);
         live.spawned.retain(|s| ((now - s.1) as f32) < tp::DROP_IN);
         for g in &live.ghosts {
@@ -107,7 +107,7 @@ impl FileList {
     pub(super) fn plat_pic(&self, item: u32) -> Pic {
         let it = self.listing.item(item as usize);
         let name = self.listing.os_name(item as usize);
-        let s = &self.plat.scan;
+        let s = &self.views.plat.scan;
         if it.is_dir() {
             return match (it.is_link(), s.loops.contains(name)) {
                 (true, true) => Pic::Loop,
@@ -116,14 +116,14 @@ impl FileList {
                 _ => Pic::Door,
             };
         }
-        if self.plat.built.is_some_and(|b| b.4) {
+        if self.views.plat.built.is_some_and(|b| b.4) {
             if it.is_link() && s.broken.contains(name) {
                 return Pic::Critter(BROKEN_LINK);
             }
             if it.size == 0 && !it.is_link() {
                 return Pic::Critter(EMPTY_FILE);
             }
-            if self.plat.dupes.contains(&item) {
+            if self.views.plat.dupes.contains(&item) {
                 return Pic::Critter(DUPLICATE);
             }
         }
@@ -132,8 +132,8 @@ impl FileList {
     }
 
     fn plat_node(&self, item: u32) -> Option<&filemar_core::scape::scan::Node> {
-        let node = *self.plat.scan.nodes.get(self.listing.os_name(item as usize))?;
-        self.plat.scan.found.tree.as_deref()?.nodes.get(node as usize)
+        let node = *self.views.plat.scan.nodes.get(self.listing.os_name(item as usize))?;
+        self.views.plat.scan.found.tree.as_deref()?.nodes.get(node as usize)
     }
 
     /// Whether folder `item` denied reading it.
@@ -154,24 +154,24 @@ impl FileList {
 
     /// Whether the worker is still looking into the shown folder.
     pub(super) fn plat_counting(&self) -> bool {
-        self.plat.scan.job.running()
+        self.views.plat.scan.job.running()
     }
 
     /// The next folder beside the shown one (by name), once found.
     pub(super) fn plat_next_folder(&self) -> Option<PathBuf> {
-        self.plat.scan.found.next.clone()
+        self.views.plat.scan.found.next.clone()
     }
 
     /// Starts the worker when the shown folder is read.
     pub(super) fn plat_scan(&mut self) {
         let generation = self.load_generation;
-        if self.plat.scan.job.fits(generation) || self.is_loading() {
+        if self.views.plat.scan.job.fits(generation) || self.is_loading() {
             return;
         }
-        let mut job = std::mem::take(&mut self.plat.scan.job);
+        let mut job = std::mem::take(&mut self.views.plat.scan.job);
         job.restart();
         job.set_source(Some(generation));
-        self.plat.scan = Scan { job, ..Default::default() };
+        self.views.plat.scan = Scan { job, ..Default::default() };
         if self.search.is_some() || !self.has_local_items() || filemar_core::virtual_folder::is_virtual(&self.folder) {
             return;
         }
@@ -185,7 +185,7 @@ impl FileList {
                 tops.push(name);
             }
         }
-        let (_, control) = self.plat.scan.job.start();
+        let (_, control) = self.views.plat.scan.job.start();
         let limits = Limits {
             levels: 1,
             files_per_dir: 0,
@@ -226,7 +226,7 @@ impl FileList {
         if generation != self.load_generation {
             return;
         }
-        let s = &mut self.plat.scan;
+        let s = &mut self.views.plat.scan;
         s.job.finish();
         s.nodes = found.names.iter().enumerate().map(|(node, name)| (name.clone(), node as u32)).collect();
         s.broken = found.broken.iter().cloned().collect();

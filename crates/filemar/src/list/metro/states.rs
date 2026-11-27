@@ -55,7 +55,7 @@ impl FileList {
     /// Brings the cut folders, the folder colors, the tag masks and the search's marks up to date (only what
     /// changed).
     pub(super) fn metro_sync_states(&mut self, cx: &gpui::App) {
-        let (shared, mt) = (Shared::get(cx), &mut self.metro);
+        let (shared, mt) = (Shared::get(cx), &mut *self.views.metro);
         let (Some(anchor), Some(tree), trees) = (mt.anchor.as_deref(), mt.tree.as_deref(), mt.trees) else { return };
         let s = &mut mt.states;
         let cut = cx.try_global::<CutMark>();
@@ -99,9 +99,9 @@ impl FileList {
 
     /// Finds the search's matches again when its text, the tree or the layout changed.
     fn metro_sync_search(&mut self) {
-        let key = Some((self.metro.trees, self.metro.layouts));
+        let key = Some((self.views.metro.trees, self.views.metro.layouts));
         let query = self.scape_beam_query();
-        let sr = &self.metro.search;
+        let sr = &self.views.metro.search;
         let same = match query {
             Some((text, prefix)) => sr.key == key && sr.prefix == prefix && sr.text == text,
             None => sr.text.is_empty(),
@@ -110,12 +110,12 @@ impl FileList {
             return;
         }
         let query = query.map(|(text, prefix)| (text.to_owned(), prefix));
-        let mut sr = std::mem::take(&mut self.metro.search);
+        let mut sr = std::mem::take(&mut self.views.metro.search);
         (sr.key, sr.prefix) = (key, query.as_ref().is_some_and(|q| q.1));
         sr.text.clear();
         sr.marks.clear();
         sr.stations.clear();
-        if let (Some((text, prefix)), Some(tree)) = (query, self.metro.tree.as_deref()) {
+        if let (Some((text, prefix)), Some(tree)) = (query, self.views.metro.tree.as_deref()) {
             sr.text.push_str(&text);
             let filter = if prefix { None } else { TextFilter::new(&text) };
             let matches = |lower: &str| {
@@ -138,12 +138,12 @@ impl FileList {
             }
             self.metro_rank_matches(&mut sr);
         }
-        self.metro.search = sr;
+        self.views.metro.search = sr;
     }
 
     /// The matching stations in the map's order: depth first from the top, children in their order.
     fn metro_rank_matches(&self, sr: &mut Search) {
-        let stations = &self.metro.map.stations;
+        let stations = &self.views.metro.map.stations;
         sr.rank.clear();
         sr.rank.resize(stations.len(), 0);
         let mut stack = vec![0u32];
@@ -161,28 +161,28 @@ impl FileList {
 
     /// Whether node `node` is cut.
     pub(super) fn metro_cut(&self, node: u32) -> bool {
-        !self.metro.states.cut.is_empty() && self.metro.states.cut.contains(&node)
+        !self.views.metro.states.cut.is_empty() && self.views.metro.states.cut.contains(&node)
     }
 
     /// The color the user gave the folder of node `node` (or its nearest colored ancestor).
     pub(super) fn metro_color(&self, node: u32) -> Option<Rgb> {
-        self.metro.states.colors.get(node as usize).copied().flatten()
+        self.views.metro.states.colors.get(node as usize).copied().flatten()
     }
 
     /// The tags of node `node`, as bits by tag list position.
     pub(super) fn metro_tags(&self, node: u32) -> TagMask {
-        let masks = &self.metro.states.masks;
+        let masks = &self.views.metro.states.masks;
         if masks.is_empty() { 0 } else { masks.get(&node).copied().unwrap_or(0) }
     }
 
     /// The stored tag values of the nodes.
     pub(super) fn metro_node_tags(&self) -> &NodeTags {
-        &self.metro.states.tag_values
+        &self.views.metro.states.tag_values
     }
 
     /// The tags of a new tree's nodes.
     pub(super) fn metro_set_node_tags(&mut self, tags: NodeTags) {
-        let s = &mut self.metro.states;
+        let s = &mut self.views.metro.states;
         if !(tags.is_empty() && s.tag_values.is_empty()) {
             s.tag_values = tags;
             s.values_version += 1;
@@ -191,7 +191,7 @@ impl FileList {
 
     /// Whether node `node` carries the scan's flag `flag`.
     pub(super) fn metro_flag(&self, node: u32, flag: u8) -> bool {
-        let tree = self.metro.tree.as_deref();
+        let tree = self.views.metro.tree.as_deref();
         tree.and_then(|t| t.nodes.get(node as usize)).is_some_and(|n| n.flags & flag != 0)
     }
 
@@ -202,27 +202,27 @@ impl FileList {
 
     /// The search leaves node `node` out: it neither matches nor leads to a match.
     pub(super) fn metro_search_faded(&self, node: u32) -> bool {
-        self.metro.search.marks.get(node as usize).is_some_and(|&m| m == 0)
+        self.views.metro.search.marks.get(node as usize).is_some_and(|&m| m == 0)
     }
 
     /// Node `node` matches the search.
     pub(super) fn metro_matches(&self, node: u32) -> bool {
-        self.metro.search.marks.get(node as usize).is_some_and(|&m| m & MATCHES != 0)
+        self.views.metro.search.marks.get(node as usize).is_some_and(|&m| m & MATCHES != 0)
     }
 
     /// Whether the search has a station to go to.
     pub(in crate::list) fn metro_has_matches(&self) -> bool {
-        self.is_metro() && !self.metro.search.stations.is_empty()
+        self.is_metro() && !self.views.metro.search.stations.is_empty()
     }
 
     /// Next (`forward`) or previous matching station after the focused one (else "YOU", else the top) in the map's
     /// order, wrapping around: it is selected and scrolled into view.
     pub(in crate::list) fn metro_go_to_match(&mut self, forward: bool, cx: &mut Context<Self>) {
-        let sr = &self.metro.search;
-        if sr.stations.is_empty() || sr.rank.len() != self.metro.map.stations.len() {
+        let sr = &self.views.metro.search;
+        if sr.stations.is_empty() || sr.rank.len() != self.views.metro.map.stations.len() {
             return;
         }
-        let current = self.metro.cursor_station().or(self.metro.here).unwrap_or(0);
+        let current = self.views.metro.cursor_station().or(self.views.metro.here).unwrap_or(0);
         let at = sr.rank[current as usize];
         // The matching stations are in the map's order already.
         let target = if forward {
@@ -231,7 +231,7 @@ impl FileList {
             sr.stations.iter().rev().find(|&&s| sr.rank[s as usize] < at).or(sr.stations.last())
         };
         if let Some(&s) = target {
-            self.metro.board.focus = false;
+            self.views.metro.board.focus = false;
             self.metro_key_go(s, Modifiers::none(), cx);
         }
     }

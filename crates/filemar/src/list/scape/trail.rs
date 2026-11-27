@@ -49,7 +49,7 @@ impl FileList {
 
     /// The step between `folder` and its subfolder `sub` joins the trail (the lines follow at the next rebuild).
     pub(super) fn scape_note_step(&mut self, folder: PathBuf, sub: PathBuf) {
-        let trail = &mut self.scape.trail.steps;
+        let trail = &mut self.views.scape.trail.steps;
         let step = (folder, sub);
         if !trail.contains(&step) {
             trail.push(step);
@@ -60,24 +60,24 @@ impl FileList {
 
     /// Finds the trail's roads in the rebuilt scene.
     pub(super) fn scape_trail_rebuilt(&mut self) {
-        let mut lines = std::mem::take(&mut self.scape.trail.lines);
+        let mut lines = std::mem::take(&mut self.views.scape.trail.lines);
         lines.clear();
-        for (folder, sub) in &self.scape.trail.steps {
+        for (folder, sub) in &self.views.scape.trail.steps {
             let (Some(parent), Some(child)) = (self.scape_block_of_path(folder), self.scape_block_of_path(sub)) else {
                 continue;
             };
-            let scene = &self.scape.scene;
+            let scene = &self.views.scape.scene;
             let Some((road, points)) = scene.leg(child) else { continue };
             if scene.roads[road as usize].parent == parent {
                 lines.extend(points.windows(2).map(|w| (w[0], w[1])));
             }
         }
-        self.scape.trail.lines = lines;
+        self.views.scape.trail.lines = lines;
     }
 
     /// The platform of folder `path` in the scene: the shown folder, a folder below it, the parent or a sibling.
     pub(super) fn scape_block_of_path(&self, path: &Path) -> Option<u32> {
-        let scene = &self.scape.scene;
+        let scene = &self.views.scape.scene;
         if let Ok(rel) = path.strip_prefix(&self.folder) {
             let names: Vec<OsString> = rel
                 .components()
@@ -91,7 +91,7 @@ impl FileList {
             }
             return self.scape_platform_of(&names).filter(|&(_, depth)| depth == names.len()).map(|(b, _)| b);
         }
-        let h = self.scape.behind.as_deref()?;
+        let h = self.views.scape.behind.as_deref()?;
         if path == h.parent {
             return scene.block_of(Owner::Behind(0));
         }

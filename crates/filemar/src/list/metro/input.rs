@@ -48,7 +48,7 @@ impl FileList {
         if self.rename.is_some() {
             self.finish_rename(true, window, cx);
         }
-        self.metro.board.focus = false;
+        self.views.metro.board.focus = false;
         let p = V2::from_point(e.position);
         self.pointer.pos = p;
         self.keyboard_focus = false;
@@ -57,13 +57,13 @@ impl FileList {
         let mods = e.modifiers;
         let command = mods.control || mods.platform;
         if e.button == MouseButton::Left
-            && let Some(s) = self.metro.count_at(p)
+            && let Some(s) = self.views.metro.count_at(p)
         {
             self.metro_unfold_station(s);
             return cx.notify();
         }
-        let station = self.metro.station_at(p);
-        let path = station.and_then(|s| self.metro_path(self.metro.map.stations[s as usize].node));
+        let station = self.views.metro.station_at(p);
+        let path = station.and_then(|s| self.metro_path(self.views.metro.map.stations[s as usize].node));
         match (e.button, station) {
             (MouseButton::Left, _) if e.click_count == 2 => {
                 if let Some(path) = path.filter(|_| !command && !mods.shift) {
@@ -75,7 +75,7 @@ impl FileList {
                     self.metro_select(s, command, mods.shift);
                 }
                 let clears = station.is_none() && !command;
-                self.metro.input.press = Some(Press { last: p, moved: 0.0, clears });
+                self.views.metro.input.press = Some(Press { last: p, moved: 0.0, clears });
             }
             (MouseButton::Middle, _) => {
                 if let Some(path) = path {
@@ -86,7 +86,7 @@ impl FileList {
                 if !self.metro_selected(s) {
                     self.metro_select(s, false, false);
                 }
-                self.metro.cursor = Some(self.metro.map.stations[s as usize].node);
+                self.views.metro.cursor = Some(self.views.metro.map.stations[s as usize].node);
                 cx.emit(ListEvent::ContextMenu(p.to_point()));
             }
             (MouseButton::Right, None) => {
@@ -104,10 +104,10 @@ impl FileList {
         }
         let p = V2::from_point(e.position);
         self.pointer.pos = p;
-        let Some(press) = self.metro.input.press.as_mut() else {
-            let hovered = if over { self.metro.station_at(p) } else { None };
-            if hovered != self.metro.hovered {
-                self.metro.hovered = hovered;
+        let Some(press) = self.views.metro.input.press.as_mut() else {
+            let hovered = if over { self.views.metro.station_at(p) } else { None };
+            if hovered != self.views.metro.hovered {
+                self.views.metro.hovered = hovered;
                 cx.notify();
             } else if hovered.is_some() {
                 // The tooltip waits for the pointer to rest.
@@ -116,16 +116,16 @@ impl FileList {
             return;
         };
         if e.pressed_button != Some(MouseButton::Left) {
-            self.metro.input.press = None;
+            self.views.metro.input.press = None;
             return;
         }
         let d = p - press.last;
         press.last = p;
         press.moved += d.x.abs() + d.y.abs();
         if press.moved >= tm::DRAG_THRESHOLD {
-            let zoom = self.metro.camera.zoom;
-            self.metro.camera.pan = self.metro.camera.pan - d * (1.0 / zoom);
-            self.metro.clamp_pan();
+            let zoom = self.views.metro.camera.zoom;
+            self.views.metro.camera.pan = self.views.metro.camera.pan - d * (1.0 / zoom);
+            self.views.metro.clamp_pan();
             cx.notify();
         }
     }
@@ -135,7 +135,7 @@ impl FileList {
         if self.metro_board_up(p, cx) {
             return;
         }
-        let Some(press) = self.metro.input.press.take() else { return };
+        let Some(press) = self.views.metro.input.press.take() else { return };
         if press.clears && press.moved < tm::DRAG_THRESHOLD {
             self.metro_clear_selection();
             cx.notify();
@@ -157,15 +157,15 @@ impl FileList {
                 ScrollDelta::Pixels(d) => f32::from(d.y) / PIXELS_PER_NOTCH,
             };
             if notches != 0.0 {
-                self.metro.zoom_at(tm::ZOOM_STEP.powf(notches), p);
+                self.views.metro.zoom_at(tm::ZOOM_STEP.powf(notches), p);
                 cx.notify();
             }
             return;
         }
         let delta = if e.modifiers.shift && wx == 0.0 { v2(wy, 0.0) } else { v2(wx, wy) };
-        let zoom = self.metro.camera.zoom;
-        self.metro.camera.pan = self.metro.camera.pan - delta * (1.0 / zoom);
-        self.metro.clamp_pan();
+        let zoom = self.views.metro.camera.zoom;
+        self.views.metro.camera.pan = self.views.metro.camera.pan - delta * (1.0 / zoom);
+        self.views.metro.clamp_pan();
         cx.notify();
     }
 }

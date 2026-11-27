@@ -366,11 +366,11 @@ impl FileList {
 
     /// The scroll offset along the axis, and setting it.
     fn timeline_offset(&self) -> f32 {
-        if self.timeline.frame.vertical { self.scroll.offset.y } else { self.scroll.offset.x }
+        if self.views.timeline.frame.vertical { self.scroll.offset.y } else { self.scroll.offset.x }
     }
 
     fn set_timeline_offset(&mut self, offset: f32) {
-        if self.timeline.frame.vertical {
+        if self.views.timeline.frame.vertical {
             self.scroll.offset.y = offset;
         } else {
             self.scroll.offset.x = offset;
@@ -379,7 +379,7 @@ impl FileList {
 
     /// What lies under window point `p` in the last paint.
     fn timeline_hit(&self, p: V2) -> Option<Hit> {
-        let tl = &self.timeline;
+        let tl = &*self.views.timeline;
         if !tl.frame.area.contains(p) {
             return None;
         }
@@ -414,7 +414,7 @@ impl FileList {
 
     /// Whether the towers were built for the items shown now (input before the next paint may find them stale).
     fn timeline_current(&self) -> bool {
-        self.timeline.items_built.is_some_and(|k| k.0 == self.view_version && k.1 == self.load_generation)
+        self.views.timeline.items_built.is_some_and(|k| k.0 == self.view_version && k.1 == self.load_generation)
     }
 
     /// The row of the item under window point `p` (drop targets).
@@ -423,18 +423,18 @@ impl FileList {
             return None;
         }
         let pos = self.timeline_hit(p)?.segment()?;
-        self.timeline.sky.order.get(pos).map(|&row| row as usize)
+        self.views.timeline.sky.order.get(pos).map(|&row| row as usize)
     }
 
     /// The position of `item` in the skyline's order.
     fn timeline_pos_of(&self, item: u32) -> Option<usize> {
-        self.timeline.item_pos.get(item as usize).filter(|&&p| p != u32::MAX).map(|&p| p as usize)
+        self.views.timeline.item_pos.get(item as usize).filter(|&&p| p != u32::MAX).map(|&p| p as usize)
     }
 
     /// Where the rename field goes in the timeline: beside the item's segment.
     pub(super) fn timeline_rename_rect(&self, item: u32, height: f32) -> Option<Rect> {
-        let seg = self.timeline.segment_rect(self.timeline_pos_of(item)?)?;
-        let area = self.timeline.frame.area;
+        let seg = self.views.timeline.segment_rect(self.timeline_pos_of(item)?)?;
+        let area = self.views.timeline.frame.area;
         let x = (seg.right() + 8.0).min(area.right() - tm::RENAME_WIDTH - 4.0).max(area.left() + 4.0);
         let y = (seg.center().y - height / 2.0).clamp(area.top() + 4.0, area.bottom() - height - 4.0);
         Some(Rect::from_min_size(v2(x, y), v2(tm::RENAME_WIDTH, height)))
@@ -443,7 +443,7 @@ impl FileList {
     /// The wheel and the zoom commands: the pitch grows (`factor` > 1) or shrinks around screen position `at`
     /// along the axis; past its ends the next finer or coarser unit takes over.
     fn timeline_zoom_at(&mut self, factor: f32, at: f32, cx: &mut Context<Self>) {
-        let tl = &self.timeline;
+        let tl = &*self.views.timeline;
         let target = tl.zoom.map_or(tl.pitch, |z| z.to) * factor;
         let next = if target > tm::PITCH_MAX {
             tl.unit.finer()
@@ -458,31 +458,31 @@ impl FileList {
                 (Some(old), Some(new)) => target * old / new,
                 _ => tm::PITCH,
             };
-            self.timeline.pending_anchor = tl.time_at(at).map(|t| (t, at));
-            self.timeline.pending_pitch = Some(pitch.clamp(tm::PITCH_MIN, tm::PITCH_MAX));
+            self.views.timeline.pending_anchor = tl.time_at(at).map(|t| (t, at));
+            self.views.timeline.pending_pitch = Some(pitch.clamp(tm::PITCH_MIN, tm::PITCH_MAX));
             return self.set_timeline_unit_at(unit, cx);
         }
-        self.timeline.fitted = false;
+        self.views.timeline.fitted = false;
         self.timeline_stop_glide();
-        let tl = &self.timeline;
+        let tl = &*self.views.timeline;
         let to = target.clamp(tm::PITCH_MIN, tm::PITCH_MAX);
         let pitch = tl.sky.pitch().max(1.0);
         let anchor = (at - tl.frame.zero) / pitch;
         let duration = crate::anim::duration(tm::ZOOM_DURATION, &crate::shared::Shared::get(cx).settings);
         let from = tl.zoom.map_or(tl.pitch, |z| z.at(crate::anim::now()).0);
-        self.timeline.zoom = Some(Zoom { from, to, start: crate::anim::now(), duration, anchor, at });
+        self.views.timeline.zoom = Some(Zoom { from, to, start: crate::anim::now(), duration, anchor, at });
         cx.notify();
     }
 
     /// One zoom step around the middle of the view (Ctrl+Plus, Ctrl+Minus).
     pub(super) fn timeline_zoom(&mut self, larger: bool, cx: &mut Context<Self>) {
         let factor = if larger { tm::ZOOM_STEP } else { 1.0 / tm::ZOOM_STEP };
-        let f = self.timeline.frame;
+        let f = self.views.timeline.frame;
         self.timeline_zoom_at(factor, (f.start() + f.end()) / 2.0, cx);
     }
 
     fn set_timeline_unit_at(&mut self, unit: TimeUnit, cx: &mut Context<Self>) {
-        self.timeline.unit_requested = unit != self.timeline.unit;
+        self.views.timeline.unit_requested = unit != self.views.timeline.unit;
         self.edit_look(cx, |l| l.timeline_unit = Some(unit));
         cx.notify();
     }
@@ -497,7 +497,7 @@ impl FileList {
 
     /// The unit the timeline's towers stand in, once there are towers.
     pub(in crate::list) fn timeline_unit(&self) -> Option<TimeUnit> {
-        self.timeline.built_unit.filter(|_| self.is_timeline() && !self.timeline.sky.is_empty())
+        self.views.timeline.built_unit.filter(|_| self.is_timeline() && !self.views.timeline.sky.is_empty())
     }
 
     /// What the status bar says of the timeline: the date it shows and the unit of its towers ("Timeline: Date
@@ -521,6 +521,6 @@ impl FileList {
 
     /// The view was switched to the timeline: it comes in with its time travel.
     pub(super) fn timeline_entered(&mut self) {
-        self.timeline.scaled_for = None;
+        self.views.timeline.scaled_for = None;
     }
 }

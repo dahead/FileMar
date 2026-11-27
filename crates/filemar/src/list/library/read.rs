@@ -27,7 +27,7 @@ impl FileList {
     /// Starts reading the shelves of the boards in view that are not read (or stale), and cancels the readings of
     /// shelves out of view.
     pub(super) fn library_read_in_view(&mut self) {
-        let lib = &mut self.library;
+        let lib = &mut *self.views.library;
         lib.frame += 1;
         let rows0 = lib.rows.len() as u32;
         let mut wanted: Vec<u32> = Vec::new();
@@ -67,10 +67,10 @@ impl FileList {
         });
         lib.running -= stopped;
         for name in in_view {
-            if self.library.running >= ts::READERS {
+            if self.views.library.running >= ts::READERS {
                 break;
             }
-            let state = self.library.shelves.get(&name);
+            let state = self.views.library.shelves.get(&name);
             if state.is_none() || state.and_then(ShelfState::read).is_some_and(|r| r.stale) {
                 self.library_start_reading(name);
             }
@@ -82,18 +82,20 @@ impl FileList {
     fn library_start_reading(&mut self, name: OsString) {
         let control = Control::new();
         let path: PathBuf = self.folder.join(&name);
-        let (id, send, reader, sort) = (self.library.generation, self.sender(), self.platform.dir_reader(), self.sort);
-        let frame = self.library.frame;
+        let (id, send, reader, sort) =
+            (self.views.library.generation, self.sender(), self.platform.dir_reader(), self.sort);
+        let frame = self.views.library.frame;
         // A stale shelf keeps its books while it is read again: it is only marked as no longer stale.
-        match self.library.shelves.get_mut(&name) {
+        match self.views.library.shelves.get_mut(&name) {
             Some(ShelfState::Read(r)) => (r.stale, r.again) = (false, Some(control.clone())),
             _ => {
-                self.library
+                self.views
+                    .library
                     .shelves
                     .insert(name.clone(), ShelfState::Reading { control: control.clone(), seen: frame });
             }
         }
-        self.library.running += 1;
+        self.views.library.running += 1;
         let _ = std::thread::Builder::new().name("library-shelf".into()).spawn(move || {
             let result = read_shelf(&path, reader.as_ref(), &control, sort);
             if control.is_cancelled() {
@@ -106,15 +108,15 @@ impl FileList {
 
     /// A message of reading `id` arrived; one of an older reading is dropped.
     pub(in crate::list) fn set_library(&mut self, id: u64, msg: LibraryMsg) {
-        if id != self.library.generation {
+        if id != self.views.library.generation {
             return;
         }
         let LibraryMsg::Shelf(name, sort, result) = msg;
         // A reading cancelled after it was done was already taken off the count.
-        if self.library.shelves.get(&name).is_some_and(ShelfState::reading) {
-            self.library.running = self.library.running.saturating_sub(1);
+        if self.views.library.shelves.get(&name).is_some_and(ShelfState::reading) {
+            self.views.library.running = self.views.library.running.saturating_sub(1);
         }
-        let seen = self.library.shelves.get(&name).map_or(self.library.frame, ShelfState::seen);
+        let seen = self.views.library.shelves.get(&name).map_or(self.views.library.frame, ShelfState::seen);
         let state = match result {
             Ok(shelf) => {
                 self.library_drop_gone(&name, &shelf);
@@ -137,7 +139,7 @@ impl FileList {
             }
             Err(error) => ShelfState::Failed { error, seen },
         };
-        self.library.shelves.insert(name, state);
+        self.views.library.shelves.insert(name, state);
     }
 
     /// Books selected on the shelf of subfolder `name` that `shelf` no longer holds leave the selection.
@@ -152,7 +154,7 @@ impl FileList {
 
     /// Drops the read shelves seen longest ago past [`ts::KEPT`].
     fn library_trim(&mut self) {
-        let lib = &mut self.library;
+        let lib = &mut *self.views.library;
         if lib.shelves.len() <= ts::KEPT {
             return;
         }

@@ -65,7 +65,7 @@ impl FileList {
     /// Lays the treemap out where the tree, focus or view size changed and maps it into the hit list for this frame;
     /// returns whether a zoom still runs.
     pub(super) fn treemap_layout(&mut self, now: f64, duration: f32) -> bool {
-        let sp = &mut self.space;
+        let sp = &mut *self.views.space;
         sp.hits.clear();
         let Some(tree) = sp.tree.clone() else { return false };
         let area = sp.area;
@@ -126,9 +126,9 @@ impl FileList {
     }
 
     pub(super) fn paint_treemap_cells(&mut self, pt: &mut Painter, colors: &SpaceColors) {
-        let Some(tree) = self.space.tree.clone() else { return };
-        let hits = std::mem::take(&mut self.space.hits);
-        let hovered = self.space.hovered;
+        let Some(tree) = self.views.space.tree.clone() else { return };
+        let hits = std::mem::take(&mut self.views.space.hits);
+        let hovered = self.views.space.hovered;
         let strip = ts::STRIP * self.treemap_scale_y(&hits);
         let black = gpui::Rgba { r: 0.0, g: 0.0, b: 0.0, a: 1.0 };
         let white = gpui::Rgba { r: 1.0, g: 1.0, b: 1.0, a: 1.0 };
@@ -163,10 +163,10 @@ impl FileList {
             } else if h.opened && hovered.is_some_and(|o| is_below(&tree, o, h.node)) {
                 pt.rect(head, 0.0, colors.hover);
             }
-            if selected || self.space.drop == Some(h.node) {
+            if selected || self.views.space.drop == Some(h.node) {
                 pt.stroke(h.rect, 0.0, ts::OUTLINE, colors.selected);
             }
-            if self.keyboard_focus && self.space.cursor == Some(h.node) {
+            if self.keyboard_focus && self.views.space.cursor == Some(h.node) {
                 pt.stroke(h.rect.shrink2(v2(1.0, 1.0)), 0.0, 1.0, colors.focus_ring);
             }
             let ink = colors.text_on(if h.opened { mix(fill, black, 0.12) } else { fill });
@@ -179,18 +179,18 @@ impl FileList {
                 treemap_tile_text(pt, h.rect, &name, &size, ink);
             }
         }
-        self.space.hits = hits;
+        self.views.space.hits = hits;
     }
 
     /// The vertical scale of the frame (zooming): the focus's drawn height over the view's.
     fn treemap_scale_y(&self, hits: &[Hit]) -> f32 {
-        let focus = hits.iter().find(|h| h.node == self.space.focus);
-        focus.map_or(1.0, |h| h.rect.height() / self.space.area.height().max(1.0))
+        let focus = hits.iter().find(|h| h.node == self.views.space.focus);
+        focus.map_or(1.0, |h| h.rect.height() / self.views.space.area.height().max(1.0))
     }
 
     /// A folder's name strip: its name at the left, its size at the right where both fit.
     fn treemap_strip_text(&self, pt: &mut Painter, head: Rect, name: &str, size: &str, ink: gpui::Rgba) {
-        let area = self.space.area;
+        let area = self.views.space.area;
         let left = head.left().max(area.left()) + ts::TEXT_PAD;
         let right = head.right().min(area.right()) - ts::TEXT_PAD;
         if right - left < ts::TEXT_MIN || head.height() < pt.line_height(Size::Small) {

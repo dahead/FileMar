@@ -27,9 +27,9 @@ pub(in crate::list) struct Checked {
 impl FileList {
     /// The throw-away key and command: the backpack's files, else the selection, else the item stood at.
     pub fn plat_discard(&mut self, cx: &mut Context<Self>) {
-        if !self.plat.backpack.is_empty() {
-            let paths = self.plat.backpack.clone();
-            let from_archive = self.plat.from_read_only;
+        if !self.views.plat.backpack.is_empty() {
+            let paths = self.views.plat.backpack.clone();
+            let from_archive = self.views.plat.from_read_only;
             return self.plat_throw_away(paths, true, from_archive, cx);
         }
         let mut items: Vec<u32> = self.sel.in_order(&self.view).collect();
@@ -43,7 +43,8 @@ impl FileList {
 
     /// Whether the view has something to throw away.
     pub fn plat_can_discard(&self) -> bool {
-        self.is_plat() && (!self.plat.backpack.is_empty() || self.sel.count() > 0 || self.plat_focus_item().is_some())
+        self.is_plat()
+            && (!self.views.plat.backpack.is_empty() || self.sel.count() > 0 || self.plat_focus_item().is_some())
     }
 
     /// Throws `paths` away once a worker checked them (`from_archive`: some lie in a folder nothing can be removed
@@ -64,10 +65,10 @@ impl FileList {
             self.plat_toast(t("plat.no_trash_here").to_owned(), cx);
             return cx.notify();
         }
-        if let Some(old) = self.plat.discarding.replace(Control::new()) {
+        if let Some(old) = self.views.plat.discarding.replace(Control::new()) {
             old.cancel();
         }
-        let control = self.plat.discarding.clone().unwrap_or_default();
+        let control = self.views.plat.discarding.clone().unwrap_or_default();
         let (send, platform) = (self.sender(), self.platform);
         let _ = std::thread::Builder::new().name("plat-trash".into()).spawn(move || {
             let room = discard::room(&paths, |p| platform.trash_room(p));
@@ -80,7 +81,7 @@ impl FileList {
 
     /// The worker's answer: the files go to the trash (after a question for many), or a message says why not.
     pub(in crate::list) fn plat_trash_checked(&mut self, c: Checked, cx: &mut Context<Self>) {
-        self.plat.discarding = None;
+        self.views.plat.discarding = None;
         let fits = c.room.is_some_and(|room| c.measured.bytes <= room);
         if !fits {
             let text = if c.room.is_none() { t("plat.no_trash_here") } else { t("plat.too_large_for_trash") };
@@ -88,9 +89,9 @@ impl FileList {
             return cx.notify();
         }
         if c.from_backpack {
-            self.plat.backpack.retain(|p| !c.paths.contains(p));
-            if self.plat.backpack.is_empty() {
-                self.plat.from_read_only = false;
+            self.views.plat.backpack.retain(|p| !c.paths.contains(p));
+            if self.views.plat.backpack.is_empty() {
+                self.views.plat.from_read_only = false;
             }
         }
         let n = c.paths.len();
@@ -104,7 +105,7 @@ impl FileList {
             };
             self.plat_toast(text, cx);
         }
-        self.plat.pose = Some((crate::anim::now(), false));
+        self.views.plat.pose = Some((crate::anim::now(), false));
         cx.notify();
     }
 }

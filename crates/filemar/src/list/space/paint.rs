@@ -26,7 +26,7 @@ impl FileList {
         let whole = Rect::from_bounds(bounds);
         (self.body, self.origin) = (whole, whole.min);
         let area = whole.shrink2(v2(ts::MARGIN, ts::MARGIN));
-        self.space.area = area;
+        self.views.space.area = area;
         let now = crate::anim::now();
         let duration = crate::anim::duration(ts::GLIDE, &Shared::get(cx).settings);
         self.space_sync(cx, now, duration);
@@ -42,14 +42,14 @@ impl FileList {
             ViewMode::Sunburst => self.sunburst_layout(now, duration),
             _ => self.icicle_layout(now, duration),
         };
-        let free = over && self.space.press.is_none() && area.contains(pointer);
-        let hit = if free { self.space.hit(pointer) } else { None };
-        self.space.hovered = hit.map(|h| h.node).filter(|&n| n != NONE);
+        let free = over && self.views.space.press.is_none() && area.contains(pointer);
+        let hit = if free { self.views.space.hit(pointer) } else { None };
+        self.views.space.hovered = hit.map(|h| h.node).filter(|&n| n != NONE);
         // The tooltip goes over the bar, tile, arc or row under the pointer (a tail's names its children).
-        self.space.tip = hit.filter(|_| !moving).map(|h| (h.rect.intersect(area), h.node, h.parent, h.tail));
+        self.views.space.tip = hit.filter(|_| !moving).map(|h| (h.rect.intersect(area), h.node, h.parent, h.tail));
         let mut pt = Painter::new(window, cx);
         pt.rect(whole, 0.0, colors.ground);
-        if self.space.tree.is_none() {
+        if self.views.space.tree.is_none() {
             let text = self.space_status().unwrap_or_default();
             pt.text(area.center(), Align::Center, &text, Size::Body, colors.text_dim);
         } else {
@@ -75,8 +75,8 @@ impl FileList {
     /// the deeper it lies below the focus, the smaller files and the tails gray, a selected node tinted with the
     /// accent.
     pub(super) fn space_fill(&self, tree: &UsageTree, node: u32, parent: u32, colors: &SpaceColors) -> (Rgba, bool) {
-        let depth = self.space.depth(if node == NONE { parent } else { node });
-        let depth = depth.saturating_sub(self.space.depth(self.space.focus));
+        let depth = self.views.space.depth(if node == NONE { parent } else { node });
+        let depth = depth.saturating_sub(self.views.space.depth(self.views.space.focus));
         let kind = (node != NONE).then(|| tree.nodes[node as usize].kind);
         let fill = match kind {
             Some(NodeKind::File) => colors.file(filemar_core::space::class(tree, node).unwrap_or(FileClass::Other)),

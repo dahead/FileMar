@@ -53,13 +53,13 @@ impl FileList {
         let now = crate::anim::now();
         let glow = crate::anim::duration(tm::GLOW, &Shared::get(cx).settings);
         let light = self.timeline_light(now, crate::anim::duration(tm::SPOT_FADE, &Shared::get(cx).settings));
-        moving |= self.timeline.fx.moving(now, glow);
-        moving |= self.timeline.live.moving(now);
+        moving |= self.views.timeline.fx.moving(now, glow);
+        moving |= self.views.timeline.live.moving(now);
         let old_tip = self.pointer.tip.map(|t| t.1);
         self.pointer.tip = self.timeline_tip();
         let colors = SkyColors::new(self.palette);
         let offset = self.timeline_offset();
-        let f = self.timeline.frame;
+        let f = self.views.timeline.frame;
         let mut buf = std::mem::take(&mut self.buf);
         let (scale, thumbnails) = (window.scale_factor(), Shared::get(cx).settings.show_thumbnails);
         let this = cx.entity().downgrade();
@@ -74,7 +74,7 @@ impl FileList {
                 self.paint_age(pt, &colors);
                 self.paint_timeline_stars(pt, &colors, offset);
                 self.paint_backdrop(pt, &colors, now);
-                fx::paint_streaks(pt, &f, &colors, &self.timeline.fx, now);
+                fx::paint_streaks(pt, &f, &colors, &self.views.timeline.fx, now);
                 self.paint_ground_rest(pt, &colors);
                 fx::paint_horizon(pt, &f, &colors);
                 self.paint_towers(pt, &mut ic, &colors, (now, glow), light);
@@ -82,7 +82,7 @@ impl FileList {
                 self.paint_axis(pt, &colors, &mut buf);
                 self.paint_plaque(pt, &colors);
                 self.paint_range(pt, &colors);
-                fx::paint_flash(pt, &f, &colors, &self.timeline.fx, now);
+                fx::paint_flash(pt, &f, &colors, &self.views.timeline.fx, now);
                 self.empty_message(pt, area);
                 self.scroll.paint(pt, area, pointer, self.palette);
             });
@@ -108,7 +108,7 @@ impl FileList {
         (now, glow_duration): (f64, f32),
         light: Light,
     ) {
-        let tl = &self.timeline;
+        let tl = &*self.views.timeline;
         let f = tl.frame;
         let (u0, u1) = f.lane_range();
         let w = tl.bar();
@@ -264,7 +264,7 @@ impl FileList {
     /// The keyboard's item and a folder a drag would drop into: a ring around their segment, or around the tower's
     /// mark where the fade of a cut tower hides it.
     fn paint_marks(&self, pt: &mut Painter, f: &Frame, i: usize, st: Stand, c: &SkyColors) {
-        let tl = &self.timeline;
+        let tl = &*self.views.timeline;
         let tower = tl.sky.towers[i];
         let ring = |pt: &mut Painter, pos: usize, color: Rgba| {
             let (v0, v1) = tl.span(pos, st);

@@ -40,7 +40,7 @@ impl FileList {
     ) {
         let whole = Rect::from_bounds(bounds);
         (self.body, self.origin) = (whole, whole.min);
-        self.library.area = whole;
+        self.views.library.area = whole;
         self.library_sync(cx);
         self.library_rows();
         self.library_clamp_scroll();
@@ -51,9 +51,9 @@ impl FileList {
         self.pointer.pos = pointer;
         let over = hitbox.is_hovered(window);
         let old_tip = self.library_tip().map(|t| t.1);
-        let free = over && self.library.press.is_none();
-        self.library.hovered = if free { self.library_spot(pointer) } else { None };
-        self.library.tip = self.library.hovered.and_then(|s| Some((self.library_rect(s)?, s)));
+        let free = over && self.views.library.press.is_none();
+        self.views.library.hovered = if free { self.library_spot(pointer) } else { None };
+        self.views.library.tip = self.views.library.hovered.and_then(|s| Some((self.library_rect(s)?, s)));
         let thumbs = Shared::get(cx).settings.show_thumbnails && self.library_local();
         let scale = window.scale_factor();
         let this = cx.entity().downgrade();
@@ -79,7 +79,7 @@ impl FileList {
     /// The back wall, the boards in view and what stands on a shelf that is not read: the outlines of books while it
     /// is read, why it could not be.
     fn paint_library_case(&self, pt: &mut Painter, colors: &LibraryColors) {
-        let lib = &self.library;
+        let lib = &*self.views.library;
         pt.rect(lib.area, 0.0, colors.wall);
         let (left, right) = (lib.area.left() + ts::MARGIN, lib.area.right() - ts::MARGIN);
         let tallest = ts::SHELF_H - ts::BOARD - ts::HEADROOM;
@@ -133,7 +133,7 @@ impl FileList {
         mut icons: Option<&mut Icons>,
         scale: f32,
     ) {
-        let lib = &self.library;
+        let lib = &*self.views.library;
         // The books selected on the shelf painted now (looked up once per shelf, not per book).
         let mut deep: Option<(u32, Option<&std::collections::HashMap<std::ffi::OsString, _>>)> = None;
         for hit in &lib.hits {
@@ -182,7 +182,7 @@ impl FileList {
     /// A shelf's brass plate: the folder's name and how many items its shelf holds (once known).
     fn paint_library_plate(&self, pt: &mut Painter, colors: &LibraryColors, r: Rect, s: u32) {
         pt.rect(r, ts::RADIUS, colors.plate);
-        let item = s.checked_sub(1).and_then(|k| self.library.dirs.get(k as usize)).copied();
+        let item = s.checked_sub(1).and_then(|k| self.views.library.dirs.get(k as usize)).copied();
         let name = match item {
             Some(i) => self.display_name(i as usize),
             None => {
@@ -208,10 +208,10 @@ impl FileList {
     fn library_piece<'a>(&'a self, hit: &Hit) -> Option<Piece<'a>> {
         let Spot::Book(s, k) = hit.spot else { return None };
         if s == 0 {
-            let item = *self.library.files.get(k as usize)?;
+            let item = *self.views.library.files.get(k as usize)?;
             let i = item as usize;
             let it = self.listing.item(i);
-            let volume = self.library.volumes[k as usize];
+            let volume = self.views.library.volumes[k as usize];
             let color = it.is_dir().then(|| self.folder_color(item).map(rgb)).flatten();
             let thumb = (volume == Volume::Ebook && self.search.is_none())
                 .then(|| (self.folder.as_path().into(), self.listing.os_name(i), (it.modified, it.size)));

@@ -87,7 +87,7 @@ impl FileList {
     /// Lays out this frame's arcs and the side list's rows into the hit list; returns whether a glide still runs.
     pub(super) fn sunburst_layout(&mut self, now: f64, duration: f32) -> bool {
         let chart = self.sun_list_place();
-        let sp = &mut self.space;
+        let sp = &mut *self.views.space;
         sp.hits.clear();
         let Some(tree) = sp.tree.clone() else { return false };
         // The sunburst does not zoom along its rings: it always shows the focus whole.
@@ -126,10 +126,10 @@ impl FileList {
     }
 
     pub(super) fn paint_sunburst(&mut self, pt: &mut Painter, colors: &SpaceColors) {
-        let Some(tree) = self.space.tree.clone() else { return };
-        let hits = std::mem::take(&mut self.space.hits);
-        let mut ring = std::mem::take(&mut self.space.ring);
-        let (center, hovered) = (self.space.center, self.space.hovered);
+        let Some(tree) = self.views.space.tree.clone() else { return };
+        let hits = std::mem::take(&mut self.views.space.hits);
+        let mut ring = std::mem::take(&mut self.views.space.ring);
+        let (center, hovered) = (self.views.space.center, self.views.space.hovered);
         let mut size = String::new();
         for h in &hits {
             let Some(arc) = h.arc else { continue };
@@ -147,9 +147,9 @@ impl FileList {
             }
             let first = ring[0];
             ring.push(first);
-            if selected || (h.node != NONE && self.space.drop == Some(h.node)) {
+            if selected || (h.node != NONE && self.views.space.drop == Some(h.node)) {
                 pt.polyline(&ring, ts::OUTLINE, colors.selected);
-            } else if self.keyboard_focus && self.space.cursor == Some(h.node) {
+            } else if self.keyboard_focus && self.views.space.cursor == Some(h.node) {
                 pt.polyline(&ring, 1.0, colors.focus_ring);
             }
             if h.node == NONE {
@@ -166,7 +166,7 @@ impl FileList {
             }
         }
         self.paint_sun_list(pt, colors, &tree, &hits);
-        (self.space.hits, self.space.ring) = (hits, ring);
+        (self.views.space.hits, self.views.space.ring) = (hits, ring);
     }
 }
 

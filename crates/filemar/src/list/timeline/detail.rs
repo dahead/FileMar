@@ -14,7 +14,7 @@ use gpui::Rgba;
 impl FileList {
     /// Whether the towers are wide enough for the content of their segments.
     pub(super) fn timeline_detailed(&self) -> bool {
-        self.timeline.bar() >= tm::DETAIL_BAR
+        self.views.timeline.bar() >= tm::DETAIL_BAR
     }
 
     /// The content of the segment of `item` (class rank `class`) in screen rect `r`, painted in `under`.

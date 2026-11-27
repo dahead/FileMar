@@ -51,14 +51,14 @@ impl FileList {
             (MouseButton::Left, Some(Spot::Row(k) | Spot::Folder(k))) => {
                 self.calendar_select_row(k, command, mods.shift);
                 self.pointer.drag_armed = self.calendar_row_selected(k);
-                self.calendar.press = Some(Press { clears: false });
+                self.views.calendar.press = Some(Press { clears: false });
             }
             (MouseButton::Left, Some(s)) => {
                 if let Some((from, to)) = Self::calendar_spot_days(s) {
                     self.calendar_pick_days(from, to, mods.shift);
                 }
             }
-            (MouseButton::Left, None) => self.calendar.press = Some(Press { clears: !command }),
+            (MouseButton::Left, None) => self.views.calendar.press = Some(Press { clears: !command }),
             (MouseButton::Middle, Some(Spot::Row(k) | Spot::Folder(k))) => self.calendar_open_folder(k, true, cx),
             (MouseButton::Right, Some(Spot::Row(k) | Spot::Folder(k))) => {
                 if !self.calendar_row_selected(k) {
@@ -78,24 +78,24 @@ impl FileList {
     /// Selects the days `from..=to` (`extend`: together with the days from the last clicked one) and puts the
     /// keyboard's day on the first.
     fn calendar_pick_days(&mut self, from: Day, to: Day, extend: bool) {
-        match self.calendar.anchor.filter(|_| extend) {
+        match self.views.calendar.anchor.filter(|_| extend) {
             Some(anchor) => self.calendar_set_range(anchor.min(from), anchor.max(to)),
             None => {
-                self.calendar.anchor = Some(from);
+                self.views.calendar.anchor = Some(from);
                 self.calendar_set_range(from, to);
             }
         }
-        self.calendar.cursor = Some(from);
+        self.views.calendar.cursor = Some(from);
     }
 
     fn calendar_mouse_move(&mut self, e: &MouseMoveEvent, over: bool, cx: &mut Context<Self>) {
         let p = V2::from_point(e.position);
         self.pointer.pos = p;
-        if self.calendar.press.is_some() && e.pressed_button != Some(MouseButton::Left) {
-            self.calendar.press = None;
+        if self.views.calendar.press.is_some() && e.pressed_button != Some(MouseButton::Left) {
+            self.views.calendar.press = None;
         }
         let hovered = if over { self.calendar_spot(p) } else { None };
-        if hovered != self.calendar.hovered || hovered.is_some() {
+        if hovered != self.views.calendar.hovered || hovered.is_some() {
             // Something new lights up, or the tooltip waits for the pointer to rest.
             cx.notify();
         }
@@ -103,7 +103,7 @@ impl FileList {
 
     fn calendar_mouse_up(&mut self, cx: &mut Context<Self>) {
         self.pointer.drag_armed = false;
-        if self.calendar.press.take().is_some_and(|p| p.clears) {
+        if self.views.calendar.press.take().is_some_and(|p| p.clears) {
             self.calendar_clear_selection();
             cx.notify();
         }
@@ -118,21 +118,21 @@ impl FileList {
             ScrollDelta::Pixels(d) => (f32::from(d.y), f32::from(d.y)),
         };
         if !self.calendar_list_wheel(p, list_dy) {
-            self.calendar.scroll -= years_dy;
+            self.views.calendar.scroll -= years_dy;
         }
         cx.notify();
     }
 
     /// Keys of the calendar; returns whether the key was used.
     pub(in crate::list) fn calendar_key_down(&mut self, ks: &Keystroke, cx: &mut Context<Self>) -> bool {
-        let Some(table) = self.calendar.table.clone() else { return false };
+        let Some(table) = self.views.calendar.table.clone() else { return false };
         let mods = ks.modifiers;
         if mods.alt || mods.control || mods.platform {
             return false;
         }
-        let counts = table.counts(self.calendar.kind);
+        let counts = table.counts(self.views.calendar.kind);
         let Some((first, last)) = counts.bounds() else { return false };
-        let cur = self.calendar.cursor.or(self.calendar.range.map(|r| r.1)).unwrap_or(last);
+        let cur = self.views.calendar.cursor.or(self.views.calendar.range.map(|r| r.1)).unwrap_or(last);
         let next = match ks.key.as_str() {
             "up" => cur - 1,
             "down" => cur + 1,
@@ -152,14 +152,14 @@ impl FileList {
         };
         let years = counts.years();
         let next = shown_day(years, cur, next);
-        match self.calendar.anchor.filter(|_| mods.shift) {
+        match self.views.calendar.anchor.filter(|_| mods.shift) {
             Some(anchor) => self.calendar_set_range(anchor, next),
             None => {
-                self.calendar.anchor = Some(next);
+                self.views.calendar.anchor = Some(next);
                 self.calendar_set_range(next, next);
             }
         }
-        self.calendar.cursor = Some(next);
+        self.views.calendar.cursor = Some(next);
         self.calendar_reveal(next);
         self.keyboard_focus = true;
         cx.notify();

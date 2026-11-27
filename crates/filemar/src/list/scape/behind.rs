@@ -11,16 +11,16 @@ use std::path::PathBuf;
 impl FileList {
     /// The path of hinterland entry `i`.
     pub(super) fn scape_behind_path(&self, i: u32) -> Option<PathBuf> {
-        self.scape.behind.as_deref().map(|h| h.path(i))
+        self.views.scape.behind.as_deref().map(|h| h.path(i))
     }
 
     /// The name shown for hinterland entry `i`.
     pub(super) fn scape_behind_name(&self, i: u32) -> &str {
-        self.scape.behind.as_deref().map_or("", |h| h.name(i))
+        self.views.scape.behind.as_deref().map_or("", |h| h.name(i))
     }
 
     fn scape_behind_kind(&self, i: u32) -> Option<BehindKind> {
-        self.scape.behind.as_deref().map(|h| h.kind(i))
+        self.views.scape.behind.as_deref().map(|h| h.kind(i))
     }
 
     /// A double click on hinterland entry `i`: up to the parent, into a sibling, or the parent's file opened.
@@ -60,7 +60,7 @@ impl FileList {
             BehindKind::Parent => out[0] = filemar_core::i18n::t("scape.parent_folder").to_owned(),
             BehindKind::Folder => out[0] = filemar_core::i18n::t("list.folder").to_owned(),
             BehindKind::File(_) => {
-                let size = self.scape.behind.as_deref().map_or(0, |h| h.entries[i as usize].size);
+                let size = self.views.scape.behind.as_deref().map_or(0, |h| h.entries[i as usize].size);
                 super::super::format::size_human(size, &mut out[0]);
             }
         }

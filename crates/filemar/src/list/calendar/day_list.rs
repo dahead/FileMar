@@ -17,31 +17,31 @@ use filemar_core::scape::class::FileClass;
 impl FileList {
     /// Splits the view into the years and the day list; returns the years' part.
     pub(super) fn calendar_list_place(&mut self) -> Rect {
-        let area = self.calendar.area;
+        let area = self.views.calendar.area;
         let width = (area.width() * ts::LIST_SHARE).clamp(ts::LIST_MIN, ts::LIST_MAX);
         if area.width() - width - ts::LIST_GAP < ts::CHART_MIN {
-            self.calendar.list_area = Rect::default();
+            self.views.calendar.list_area = Rect::default();
             return area;
         }
         let list = Rect::from_min_max(v2(area.right() - width, area.top()), area.max);
-        self.calendar.list_area = list;
+        self.views.calendar.list_area = list;
         let chart = Rect::from_min_max(area.min, v2(list.left() - ts::LIST_GAP, area.bottom()));
-        let rows = self.calendar.files.len() as f32 * ts::LIST_ROW;
+        let rows = self.views.calendar.files.len() as f32 * ts::LIST_ROW;
         let body = self.calendar_list_body().height();
-        self.calendar.list_scroll = self.calendar.list_scroll.clamp(0.0, (rows - body).max(0.0));
+        self.views.calendar.list_scroll = self.views.calendar.list_scroll.clamp(0.0, (rows - body).max(0.0));
         chart
     }
 
     /// The scrolling part of the list, below its head and the divider.
     fn calendar_list_body(&self) -> Rect {
-        let list = self.calendar.list_area;
+        let list = self.views.calendar.list_area;
         Rect::from_min_max(v2(list.left(), list.top() + ts::LIST_HEAD + 1.0), list.max)
     }
 
     /// Row `k`'s rectangle (outside the body where it is scrolled away).
     pub(super) fn calendar_row_rect(&self, k: usize) -> Rect {
         let body = self.calendar_list_body();
-        let top = body.top() + k as f32 * ts::LIST_ROW - self.calendar.list_scroll;
+        let top = body.top() + k as f32 * ts::LIST_ROW - self.views.calendar.list_scroll;
         Rect::from_min_size(v2(body.left(), top), v2(body.width(), ts::LIST_ROW))
     }
 
@@ -51,8 +51,8 @@ impl FileList {
         if !body.contains(p) {
             return None;
         }
-        let k = ((p.y - body.top() + self.calendar.list_scroll) / ts::LIST_ROW).floor() as usize;
-        let file = *self.calendar.files.get(k)?;
+        let k = ((p.y - body.top() + self.views.calendar.list_scroll) / ts::LIST_ROW).floor() as usize;
+        let file = *self.views.calendar.files.get(k)?;
         let table = self.calendar_list_table()?;
         let lower = p.y - self.calendar_row_rect(k).top() > ts::LIST_ROW / 2.0;
         Some(if lower && table.files[file as usize].folder != 0 { Spot::Folder(k) } else { Spot::Row(k) })
@@ -60,22 +60,22 @@ impl FileList {
 
     /// The wheel moved by `dy` pixels over `p`: over the list it scrolls; returns whether it did.
     pub(super) fn calendar_list_wheel(&mut self, p: V2, dy: f32) -> bool {
-        let over = self.calendar.list_area.contains(p);
+        let over = self.views.calendar.list_area.contains(p);
         if over {
-            self.calendar.list_scroll -= dy;
+            self.views.calendar.list_scroll -= dy;
         }
         over
     }
 
     pub(super) fn paint_calendar_list(&self, pt: &mut Painter, colors: &CalendarColors) {
-        let list = self.calendar.list_area;
+        let list = self.views.calendar.list_area;
         if list.width() <= 0.0 {
             return;
         }
         let body = self.calendar_list_body();
         pt.rect(Rect::from_min_size(v2(list.left(), body.top() - 1.0), v2(list.width(), 1.0)), 0.0, colors.divider);
         self.paint_calendar_head(pt, colors);
-        let cal = &self.calendar;
+        let cal = &*self.views.calendar;
         let note = match (cal.range, cal.files.is_empty()) {
             (None, _) => Some(t("calendar.pick_day")),
             (Some(_), true) if cal.scan.range_running() => Some(t("calendar.reading")),
@@ -136,7 +136,7 @@ impl FileList {
 
     /// The head: the selected days and how many files changed on them, with their size.
     fn paint_calendar_head(&self, pt: &mut Painter, colors: &CalendarColors) {
-        let cal = &self.calendar;
+        let cal = &*self.views.calendar;
         let (Some((from, to)), Some(table)) = (cal.range, cal.table.as_deref()) else { return };
         let list = cal.list_area;
         let format = filemar_core::datetime::current();

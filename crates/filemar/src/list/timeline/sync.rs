@@ -52,9 +52,10 @@ impl FileList {
     /// and the height scale). Returns whether something keeps moving (another frame is needed).
     pub(super) fn timeline_sync(&mut self, mut frame: Frame, cx: &mut Context<Self>) -> bool {
         // The orientation decides which offset is the one along the axis; a turned view keeps its place.
-        let turned = self.timeline.frame.vertical != frame.vertical && self.timeline.scaled_for.is_some();
+        let turned = self.views.timeline.frame.vertical != frame.vertical && self.views.timeline.scaled_for.is_some();
         let offset = self.timeline_offset();
-        self.timeline.frame = Frame { zero: self.timeline.frame.zero, unit: self.timeline.frame.unit, ..frame };
+        self.views.timeline.frame =
+            Frame { zero: self.views.timeline.frame.zero, unit: self.views.timeline.frame.unit, ..frame };
         if turned {
             self.scroll.offset = v2(0.0, 0.0);
             self.set_timeline_offset(offset);
@@ -62,15 +63,15 @@ impl FileList {
         self.timeline_scan();
         let shown = self.timeline_unit();
         let key = (self.view_version, self.load_generation, self.content_version, self.timeline_source());
-        if self.timeline.items_built != Some(key) {
-            self.timeline.items_built = Some(key);
-            let mut times = std::mem::take(&mut self.timeline.times);
-            let mut classes = std::mem::take(&mut self.timeline.classes);
+        if self.views.timeline.items_built != Some(key) {
+            self.views.timeline.items_built = Some(key);
+            let mut times = std::mem::take(&mut self.views.timeline.times);
+            let mut classes = std::mem::take(&mut self.views.timeline.classes);
             times.clear();
             times.extend(self.view.iter().map(|&i| self.timeline_time(i as usize)));
             classes.clear();
             classes.extend(self.view.iter().map(|&i| self.timeline_class(i as usize)));
-            let tl = &mut self.timeline;
+            let tl = &mut *self.views.timeline;
             tl.sorted.clear();
             tl.sorted.extend_from_slice(&times);
             tl.sorted.sort_unstable();
@@ -83,11 +84,11 @@ impl FileList {
             tl.built_unit = None;
         }
         // The folder's own unit where it fits the items (no calendar math per frame).
-        let tl = &self.timeline;
+        let tl = &*self.views.timeline;
         let unit = self.look.timeline_unit.filter(|u| tl.fitting.contains(u)).unwrap_or(tl.automatic);
-        self.timeline.unit = unit;
-        if self.timeline.built_unit != Some(unit) {
-            let tl = &mut self.timeline;
+        self.views.timeline.unit = unit;
+        if self.views.timeline.built_unit != Some(unit) {
+            let tl = &mut *self.views.timeline;
             tl.built_unit = Some(unit);
             tl.sky.build(&tl.times, &tl.classes, unit);
             tl.by_pos.clear();
@@ -101,16 +102,16 @@ impl FileList {
             tl.placed += 1;
             tl.hovered = None;
         }
-        if self.timeline.weighed != Some(self.timeline.scans) {
-            self.timeline.weighed = Some(self.timeline.scans);
-            let mut sky = std::mem::take(&mut self.timeline.sky);
+        if self.views.timeline.weighed != Some(self.views.timeline.scans) {
+            self.views.timeline.weighed = Some(self.views.timeline.scans);
+            let mut sky = std::mem::take(&mut self.views.timeline.sky);
             sky.weigh(|row| self.timeline_weight(row));
-            self.timeline.sky = sky;
+            self.views.timeline.sky = sky;
         }
         self.timeline_recent();
         let travel = self.timeline_setup(unit).or_else(|| self.timeline_pending_travel()).or(turned.then_some(false));
         let moving = self.timeline_step() | self.timeline_glide_step();
-        let tl = &mut self.timeline;
+        let tl = &mut *self.views.timeline;
         if tl.fitted && tl.zoom.is_none() {
             // Spread over the view, also when it grows or shrinks or more items stream in.
             tl.pitch = tl.fit_pitch(unit);
@@ -126,12 +127,12 @@ impl FileList {
             let offset = frame.start() + tl.lead() + u - at;
             self.set_timeline_offset(offset);
         }
-        let content = self.timeline.sky.length() + 2.0 * tm::LANE_PAD;
+        let content = self.views.timeline.sky.length() + 2.0 * tm::LANE_PAD;
         let area = frame.area;
         let size = if frame.vertical { v2(area.width(), content) } else { v2(content, area.height()) };
         self.scroll.update(size, area.size());
-        let lead = self.timeline.lead();
-        self.timeline.frame = Frame { zero: frame.start() + lead - self.timeline_offset(), ..frame };
+        let lead = self.views.timeline.lead();
+        self.views.timeline.frame = Frame { zero: frame.start() + lead - self.timeline_offset(), ..frame };
         let moving = self.timeline_follow(cx) | moving;
         if let Some(new_folder) = travel {
             self.timeline_travel(new_folder, landing, cx);
@@ -147,15 +148,15 @@ impl FileList {
     /// Sets the view up for a new folder (or the view coming in) or a new unit. Returns the time travel to start:
     /// `Some(true)` for a new folder (with the full flash), `Some(false)` for a new unit.
     fn timeline_setup(&mut self, unit: timeline::TimeUnit) -> Option<bool> {
-        match &self.timeline.scaled_for {
+        match &self.views.timeline.scaled_for {
             Some((folder, u)) if *folder == self.folder && *u == unit => None,
             Some((folder, _)) if *folder == self.folder && self.is_loading() => {
                 // The unit that fits changes while the items stream in: nothing to travel to.
-                self.timeline.scaled_for = Some((self.folder.clone(), unit));
+                self.views.timeline.scaled_for = Some((self.folder.clone(), unit));
                 None
             }
             Some((folder, _)) if *folder == self.folder => {
-                let tl = &mut self.timeline;
+                let tl = &mut *self.views.timeline;
                 tl.scaled_for = Some((self.folder.clone(), unit));
                 (tl.zoom, tl.glide) = (None, None);
                 // Reached by zooming: the skyline keeps its length; else it is spread over the view.
@@ -168,7 +169,7 @@ impl FileList {
                 std::mem::take(&mut tl.unit_requested).then_some(false)
             }
             _ => {
-                let tl = &mut self.timeline;
+                let tl = &mut *self.views.timeline;
                 tl.scaled_for = Some((self.folder.clone(), unit));
                 (tl.zoom, tl.glide) = (None, None);
                 (tl.fitted, tl.pending_pitch, tl.unit_requested) = (true, None, false);
@@ -185,14 +186,14 @@ impl FileList {
 
     /// Moves a running zoom on: the pitch, and the offset that keeps its anchor in place.
     fn timeline_step(&mut self) -> bool {
-        let Some(z) = self.timeline.zoom else { return false };
+        let Some(z) = self.views.timeline.zoom else { return false };
         let (pitch, done) = z.at(crate::anim::now());
-        self.timeline.pitch = pitch;
+        self.views.timeline.pitch = pitch;
         if done {
-            self.timeline.zoom = None;
+            self.views.timeline.zoom = None;
         }
-        let start = self.timeline.frame.start();
-        let lead = self.timeline.lead();
+        let start = self.views.timeline.frame.start();
+        let lead = self.views.timeline.lead();
         self.set_timeline_offset(start + lead + z.anchor * pitch - z.at);
         !done
     }
@@ -200,16 +201,16 @@ impl FileList {
     /// Scrolls the cursor item's tower into view when the cursor moved (keys, a selection made elsewhere), gliding
     /// where it is far. Returns whether a glide started (another frame is needed).
     fn timeline_follow(&mut self, cx: &gpui::App) -> bool {
-        if self.sel.cursor == self.timeline.followed {
+        if self.sel.cursor == self.views.timeline.followed {
             return false;
         }
-        self.timeline.followed = self.sel.cursor;
+        self.views.timeline.followed = self.sel.cursor;
         let Some(pos) = self.sel.cursor.and_then(|item| self.timeline_pos_of(item)) else { return false };
-        let Some(i) = self.timeline.sky.tower_of(pos) else { return false };
+        let Some(i) = self.views.timeline.sky.tower_of(pos) else { return false };
         let glide = self.timeline_show_tower(i, cx);
         // A jump shows in this frame already.
-        let (lead, offset) = (self.timeline.lead(), self.timeline_offset());
-        let f = &mut self.timeline.frame;
+        let (lead, offset) = (self.views.timeline.lead(), self.timeline_offset());
+        let f = &mut self.views.timeline.frame;
         f.zero = f.start() + lead - offset;
         glide
     }

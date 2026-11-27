@@ -53,9 +53,9 @@ impl FileList {
     pub(super) fn timeline_spot(&mut self, alt: bool, cx: &mut Context<Self>) -> bool {
         let now = crate::anim::now();
         let duration = crate::anim::duration(tm::SPOT_FADE, &Shared::get(cx).settings);
-        let placed = self.timeline.placed;
-        let hovered = match self.timeline.hovered.and_then(Hit::segment) {
-            Some(pos) if alt => self.timeline.by_pos.get(pos).copied(),
+        let placed = self.views.timeline.placed;
+        let hovered = match self.views.timeline.hovered.and_then(Hit::segment) {
+            Some(pos) if alt => self.views.timeline.by_pos.get(pos).copied(),
             _ => None,
         };
         let key = match (hovered, self.type_ahead.active()) {
@@ -67,7 +67,7 @@ impl FileList {
             (None, Some(text)) => Some(SpotKey::Typed { text: text.to_owned(), placed }),
             (None, None) => None,
         };
-        let spot = &mut self.timeline.spot;
+        let spot = &mut self.views.timeline.spot;
         spot.alt = alt;
         if !alt {
             spot.alt_used = false;
@@ -80,38 +80,38 @@ impl FileList {
         }
         match key {
             Some(key) => {
-                if self.timeline.spot.key.as_ref() != Some(&key) {
+                if self.views.timeline.spot.key.as_ref() != Some(&key) {
                     self.timeline_find_spot(&key);
-                    self.timeline.spot.key = Some(key);
+                    self.views.timeline.spot.key = Some(key);
                 }
-                self.timeline.spot.light.set(1.0, now, duration);
+                self.views.timeline.spot.light.set(1.0, now, duration);
             }
             None => {
                 // The matches stay while the light fades out.
-                self.timeline.spot.light.set(0.0, now, duration);
+                self.views.timeline.spot.light.set(0.0, now, duration);
             }
         }
-        self.timeline.spot.light.is_moving(now, duration)
+        self.views.timeline.spot.light.is_moving(now, duration)
     }
 
     /// Marks the positions the spotlight lights for `key`.
     fn timeline_find_spot(&mut self, key: &SpotKey) {
-        let mut lit = std::mem::take(&mut self.timeline.spot.lit);
+        let mut lit = std::mem::take(&mut self.views.timeline.spot.lit);
         lit.clear();
-        let items = self.timeline.by_pos.iter().map(|&i| i as usize);
+        let items = self.views.timeline.by_pos.iter().map(|&i| i as usize);
         match key {
             SpotKey::Kind { folder: true, .. } => lit.extend(items.map(|i| self.listing.item(i).is_dir())),
             SpotKey::Kind { ext, .. } => lit
                 .extend(items.map(|i| !self.listing.item(i).is_dir() && self.listing.ext(i).eq_ignore_ascii_case(ext))),
             SpotKey::Typed { text, .. } => lit.extend(items.map(|i| self.listing.lower(i).starts_with(text.as_str()))),
         }
-        self.timeline.spot.lit = lit;
+        self.views.timeline.spot.lit = lit;
     }
 
     /// The spotlight's strength at `now` (0: off).
     pub(super) fn timeline_light(&self, now: f64, duration: f32) -> Light {
-        let spot = &self.timeline.spot;
-        if spot.key.is_none() || spot.lit.len() != self.timeline.by_pos.len() {
+        let spot = &self.views.timeline.spot;
+        if spot.key.is_none() || spot.lit.len() != self.views.timeline.by_pos.len() {
             return Light(0.0);
         }
         Light(spot.light.get(now, duration))
@@ -119,13 +119,13 @@ impl FileList {
 
     /// Whether the spotlight lights position `pos`.
     pub(super) fn timeline_lit(&self, pos: usize) -> bool {
-        self.timeline.spot.lit.get(pos).copied().unwrap_or(false)
+        self.views.timeline.spot.lit.get(pos).copied().unwrap_or(false)
     }
 
     /// Alt is held (`alt`) or not: a frame where that changes what the spotlight shows.
     pub(super) fn timeline_alt(&mut self, alt: bool, cx: &mut Context<Self>) {
-        if self.is_timeline() && alt != self.timeline.spot.alt {
-            self.timeline.spot.alt = alt;
+        if self.is_timeline() && alt != self.views.timeline.spot.alt {
+            self.views.timeline.spot.alt = alt;
             cx.notify();
         }
     }

@@ -50,7 +50,7 @@ const LET_GO: usize = usize::MAX;
 impl FileList {
     /// Fills the open list for its query.
     pub(super) fn fps_refresh_list(&mut self, cx: &gpui::App) {
-        let Overlay::List(f) = &mut self.fps.overlay else { return };
+        let Overlay::List(f) = &mut self.views.fps.overlay else { return };
         let q = f.query.to_lowercase();
         f.hits.clear();
         (f.cursor, f.top) = (0, 0);
@@ -89,18 +89,18 @@ impl FileList {
         let key = ks.key.as_str();
         let action = Shared::get(cx).settings.fps.keys.action(key);
         let close = key == "escape";
-        match &mut self.fps.overlay {
+        match &mut self.views.fps.overlay {
             Overlay::None => return false,
             Overlay::Automap => {
                 if close || action == Some(Action::Automap) {
-                    self.fps.overlay = Overlay::None;
+                    self.views.fps.overlay = Overlay::None;
                 }
             }
             Overlay::Inventory => match action {
-                _ if close => self.fps.overlay = Overlay::None,
-                Some(Action::Inventory) => self.fps.overlay = Overlay::None,
+                _ if close => self.views.fps.overlay = Overlay::None,
+                Some(Action::Inventory) => self.views.fps.overlay = Overlay::None,
                 Some(Action::PickUp) => {
-                    self.fps.overlay = Overlay::None;
+                    self.views.fps.overlay = Overlay::None;
                     self.fps_drop(m.shift, cx);
                 }
                 _ if key == "delete" => self.fps_empty_inventory(cx),
@@ -109,7 +109,7 @@ impl FileList {
             Overlay::List(f) => {
                 let n = f.hits.len();
                 match key {
-                    "escape" => self.fps.overlay = Overlay::None,
+                    "escape" => self.views.fps.overlay = Overlay::None,
                     "enter" => {
                         self.fps_choose(None, cx);
                     }
@@ -129,7 +129,7 @@ impl FileList {
                         self.fps_refresh_list(cx);
                     }
                 }
-                if let Overlay::List(f) = &mut self.fps.overlay {
+                if let Overlay::List(f) = &mut self.views.fps.overlay {
                     if f.cursor < f.top {
                         f.top = f.cursor;
                     } else if f.cursor >= f.top + tf::LIST_ROWS {
@@ -145,9 +145,9 @@ impl FileList {
 
     /// Chooses the list's row `row` (`None`: the cursor's); returns whether a row was chosen.
     fn fps_choose(&mut self, row: Option<usize>, cx: &mut Context<Self>) -> bool {
-        let Overlay::List(f) = std::mem::take(&mut self.fps.overlay) else { return false };
+        let Overlay::List(f) = std::mem::take(&mut self.views.fps.overlay) else { return false };
         let Some(hit) = f.hits.get(row.unwrap_or(f.cursor)) else {
-            self.fps.overlay = Overlay::List(f);
+            self.views.fps.overlay = Overlay::List(f);
             return false;
         };
         match hit {
@@ -161,13 +161,13 @@ impl FileList {
 
     /// A click while a panel is open: on a row or button it acts, outside the panel it closes it.
     pub(super) fn fps_panel_click(&mut self, p: V2, button: MouseButton, clicks: usize, cx: &mut Context<Self>) {
-        if matches!(self.fps.overlay, Overlay::Automap) {
+        if matches!(self.views.fps.overlay, Overlay::Automap) {
             return self.fps_automap_click(p, cx);
         }
-        let hit = self.fps.hud.rows.iter().find(|(r, _)| r.contains(p)).map(|&(_, i)| i);
-        match (hit, &self.fps.overlay) {
-            (None, _) if self.fps.hud.panel.contains(p) => {}
-            (None, _) => self.fps.overlay = Overlay::None,
+        let hit = self.views.fps.hud.rows.iter().find(|(r, _)| r.contains(p)).map(|&(_, i)| i);
+        match (hit, &self.views.fps.overlay) {
+            (None, _) if self.views.fps.hud.panel.contains(p) => {}
+            (None, _) => self.views.fps.overlay = Overlay::None,
             (Some(DROP_COPY), _) => self.fps_drop(false, cx),
             (Some(DROP_MOVE), _) => self.fps_drop(true, cx),
             (Some(LET_GO), _) => self.fps_empty_inventory(cx),
@@ -182,7 +182,7 @@ impl FileList {
 
     /// The wheel over an open list scrolls it.
     pub(super) fn fps_panel_scroll(&mut self, lines: f32, cx: &mut Context<Self>) {
-        if let Overlay::List(f) = &mut self.fps.overlay {
+        if let Overlay::List(f) = &mut self.views.fps.overlay {
             let max = f.hits.len().saturating_sub(tf::LIST_ROWS);
             let step = (-lines).round() as isize;
             f.top = (f.top as isize + step).clamp(0, max as isize) as usize;
@@ -192,26 +192,26 @@ impl FileList {
 
     /// The panel's frame in the middle of the view, `rows` rows high below a title.
     fn fps_panel_frame(&mut self, pt: &mut Painter, rows: usize, title: &str) -> Rect {
-        let a = self.fps.area;
+        let a = self.views.fps.area;
         pt.rect(a, 0.0, tf::SHADE_OVERLAY);
         let h = (rows as f32 + 2.0) * tf::LIST_ROW + 2.0 * tf::PLATE_PAD;
         let w = tf::LIST_W.min(a.width() - 32.0);
         let r = Rect::from_center_size(a.center(), v2(w, h));
         let (fill, text, _) = self.fps_label_colors(pt.cx);
         pt.rect(r, tf::PLATE_RADIUS * 2.0, fill);
-        self.fps.hud.panel = r;
+        self.views.fps.hud.panel = r;
         pt.text(v2(r.left() + 12.0, r.top() + tf::LIST_ROW * 0.6), Align::Left, title, Size::Map, text);
         r
     }
 
     pub(super) fn fps_paint_list(&mut self, pt: &mut Painter) {
-        let title = match &self.fps.overlay {
+        let title = match &self.views.fps.overlay {
             Overlay::List(f) if f.kind == Kind::Find => t("fps.teleport_to_item"),
             Overlay::List(_) => t("fps.teleporters"),
             _ => return,
         };
         let r = self.fps_panel_frame(pt, tf::LIST_ROWS + 1, title);
-        let Overlay::List(f) = &self.fps.overlay else { return };
+        let Overlay::List(f) = &self.views.fps.overlay else { return };
         let (_, text, dim) = self.fps_label_colors(pt.cx);
         let mut y = r.top() + tf::LIST_ROW * 1.6;
         let query = if f.query.is_empty() { t("fps.type_to_filter").to_owned() } else { format!("{}▏", f.query) };
@@ -241,11 +241,11 @@ impl FileList {
         if f.hits.is_empty() {
             pt.text(v2(r.center().x, y), Align::Center, t("fps.no_matches"), Size::Body, dim);
         }
-        self.fps.hud.rows = rows;
+        self.views.fps.hud.rows = rows;
     }
 
     pub(super) fn fps_paint_inventory(&mut self, pt: &mut Painter) {
-        let n = self.fps.inventory.len();
+        let n = self.views.fps.inventory.len();
         let shown = n.clamp(1, tf::LIST_ROWS - 2);
         let r = self.fps_panel_frame(pt, shown + 2, &tn!("fps.inventory_title", n, n));
         let (_, text, dim) = self.fps_label_colors(pt.cx);
@@ -253,7 +253,7 @@ impl FileList {
         if n == 0 {
             pt.text(v2(r.center().x, y), Align::Center, t("fps.inventory_empty"), Size::Body, dim);
         }
-        for path in self.fps.inventory.iter().take(shown) {
+        for path in self.views.fps.inventory.iter().take(shown) {
             let (line, _) = pt.name_line_in(&path.to_string_lossy(), Size::Body, text, r.width() - 24.0);
             pt.line(&line, r.left() + 12.0, y, Size::Body);
             y += tf::LIST_ROW;
@@ -278,6 +278,6 @@ impl FileList {
                 rows.push((b, *id));
             }
         }
-        self.fps.hud.rows = rows;
+        self.views.fps.hud.rows = rows;
     }
 }

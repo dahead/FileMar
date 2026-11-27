@@ -41,7 +41,7 @@ impl FileList {
         self.space_sync_items();
         let mods = e.modifiers;
         let command = mods.control || mods.platform;
-        let hit = self.space.hit(p);
+        let hit = self.views.space.hit(p);
         let node = hit.map(|h| h.node).filter(|&n| self.space_selectable(n));
         // A click on an arc of the sunburst shows that folder (or the clicked file's) in the side list.
         if let Some(h) = hit.filter(|h| h.arc.is_some() && e.button == MouseButton::Left) {
@@ -55,9 +55,9 @@ impl FileList {
             (MouseButton::Left, Some(n)) => {
                 self.space_select(n, command, mods.shift);
                 self.pointer.drag_armed = self.space_selected(n);
-                self.space.press = Some(Press { clears: false });
+                self.views.space.press = Some(Press { clears: false });
             }
-            (MouseButton::Left, None) => self.space.press = Some(Press { clears: !command }),
+            (MouseButton::Left, None) => self.views.space.press = Some(Press { clears: !command }),
             (MouseButton::Middle, Some(n)) => {
                 let path = match self.space_item(n) {
                     Some(item) => Some(self.item_path(item as usize)),
@@ -71,7 +71,7 @@ impl FileList {
                 if !self.space_selected(n) {
                     self.space_select(n, false, false);
                 }
-                self.space.cursor = Some(n);
+                self.views.space.cursor = Some(n);
                 cx.emit(ListEvent::ContextMenu(p.to_point()));
             }
             (MouseButton::Right, None) => {
@@ -86,7 +86,7 @@ impl FileList {
     /// A double click on `node`: the top row goes up, a folder is browsed to, a file opened (one of the list's
     /// items as the list opens it, a deeper one as a picked item).
     fn space_open(&mut self, node: u32, cx: &mut Context<Self>) {
-        if node == self.space.focus {
+        if node == self.views.space.focus {
             return self.go_up(cx);
         }
         if self.space_item(node).is_none()
@@ -102,12 +102,12 @@ impl FileList {
     fn space_mouse_move(&mut self, e: &MouseMoveEvent, over: bool, cx: &mut Context<Self>) {
         let p = V2::from_point(e.position);
         self.pointer.pos = p;
-        if self.space.press.is_some() && e.pressed_button != Some(MouseButton::Left) {
-            self.space.press = None;
+        if self.views.space.press.is_some() && e.pressed_button != Some(MouseButton::Left) {
+            self.views.space.press = None;
         }
-        let hit = if over { self.space.hit(p) } else { None };
+        let hit = if over { self.views.space.hit(p) } else { None };
         let hovered = hit.map(|h| h.node).filter(|&n| n != NONE);
-        if hovered != self.space.hovered || hit.is_some() || self.space.tip.is_some() {
+        if hovered != self.views.space.hovered || hit.is_some() || self.views.space.tip.is_some() {
             // A new bar lights up, or the tooltip (also a tail's) waits for the pointer to rest.
             cx.notify();
         }
@@ -115,7 +115,7 @@ impl FileList {
 
     fn space_mouse_up(&mut self, cx: &mut Context<Self>) {
         self.pointer.drag_armed = false;
-        if self.space.press.take().is_some_and(|p| p.clears) {
+        if self.views.space.press.take().is_some_and(|p| p.clears) {
             self.space_clear_selection();
             cx.notify();
         }
@@ -144,7 +144,7 @@ impl FileList {
                 ScrollDelta::Pixels(d) => f32::from(d.y) / PIXELS_PER_NOTCH,
             };
             if notches != 0.0 {
-                self.space.zoom_at(ts::ZOOM_STEP.powf(f64::from(notches)), p.x);
+                self.views.space.zoom_at(ts::ZOOM_STEP.powf(f64::from(notches)), p.x);
                 cx.notify();
             }
             return;
@@ -155,21 +155,21 @@ impl FileList {
         };
         let d = if dx != 0.0 { dx } else { dy };
         if d != 0.0 {
-            self.space.pan(d);
+            self.views.space.pan(d);
             cx.notify();
         }
     }
 
     /// Keys of the space views; returns whether the key was used.
     pub(in crate::list) fn space_key_down(&mut self, ks: &Keystroke, cx: &mut Context<Self>) -> bool {
-        let Some(tree) = self.space.tree.clone() else { return false };
+        let Some(tree) = self.views.space.tree.clone() else { return false };
         let mods = ks.modifiers;
         if mods.alt || mods.control || mods.platform {
             return false;
         }
         self.space_sync_items();
-        let focus = self.space.focus;
-        let cur = self.space.cursor.filter(|&n| filemar_core::space::is_below(&tree, n, focus)).unwrap_or(focus);
+        let focus = self.views.space.focus;
+        let cur = self.views.space.cursor.filter(|&n| filemar_core::space::is_below(&tree, n, focus)).unwrap_or(focus);
         let selectable = |n: &u32| tree.nodes[*n as usize].kind != NodeKind::SmallerFiles;
         let next = match ks.key.as_str() {
             "left" | "right" if cur != focus => {
@@ -207,12 +207,12 @@ impl FileList {
 
     /// Zooms out along the rows where `node` lies outside the zoomed part.
     fn space_reveal(&mut self, node: u32) {
-        let (a, b) = self.space.window;
-        let (start, end) = filemar_core::space::icicle::window_of(&self.space.spans, node);
+        let (a, b) = self.views.space.window;
+        let (start, end) = filemar_core::space::icicle::window_of(&self.views.space.spans, node);
         if start < a || end > b {
             let w = (b - a).max(end - start);
             let mid = (start + end) / 2.0;
-            self.space.clamp_window(mid - w / 2.0, mid + w / 2.0);
+            self.views.space.clamp_window(mid - w / 2.0, mid + w / 2.0);
         }
     }
 }

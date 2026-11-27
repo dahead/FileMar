@@ -29,7 +29,7 @@ const DASHES_MIN: usize = 6;
 impl FileList {
     /// The stations with their names and "+n" counts (whose rectangles go into `counts`), then "YOU".
     pub(super) fn paint_metro_stations(&self, pt: &mut Painter, c: &MetroColors, counts: &mut Vec<(Rect, u32)>) {
-        let mt = &self.metro;
+        let mt = &*self.views.metro;
         let z = mt.camera.zoom;
         let view = mt.area.shrink2(v2(-CULL, -CULL));
         let names = z >= tm::LABEL_ZOOM_MIN;
@@ -137,7 +137,7 @@ impl FileList {
         selected: bool,
         alpha: f32,
     ) {
-        let z = self.metro.camera.zoom;
+        let z = self.views.metro.camera.zoom;
         let (p, r) = (shape.center(), shape.width() / 2.0);
         let denied = self.metro_flag(node, flags::DENIED);
         let (fill, rim) = match () {
@@ -165,12 +165,12 @@ impl FileList {
         let shape = Rect::from_center_size(p, v2(2.0 * r, 2.0 * r));
         pt.circle_filled(p, r * tm::YOU_HALO, faded(c.you, HALO));
         let ring = if selected { c.selected } else { c.station };
-        pt.outlined(shape, r, c.you, tm::YOU_RING * self.metro.camera.zoom, ring);
+        pt.outlined(shape, r, c.you, tm::YOU_RING * self.views.metro.camera.zoom, ring);
     }
 
     /// The top station's name: the anchor's folder name, a drive's root as its path.
     pub(super) fn metro_top_name(&self) -> &str {
-        let Some(anchor) = self.metro.anchor.as_deref() else { return "" };
+        let Some(anchor) = self.views.metro.anchor.as_deref() else { return "" };
         anchor.file_name().unwrap_or(anchor.as_os_str()).to_str().unwrap_or("")
     }
 
@@ -182,7 +182,7 @@ impl FileList {
 
     /// The "YOU" tag above the tab's station, pointing down at it.
     fn paint_metro_tag(&self, pt: &mut Painter, c: &MetroColors) {
-        let mt = &self.metro;
+        let mt = &*self.views.metro;
         let (Some(s), Some(p)) = (mt.here, mt.you_screen()) else { return };
         let r = mt.station_radius(s);
         let line = pt.shape(t("metro.you"), Size::Map, c.you_text);

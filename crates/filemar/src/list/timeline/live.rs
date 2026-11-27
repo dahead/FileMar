@@ -88,13 +88,13 @@ impl FileList {
     /// A drag is over the timeline: `row` is the folder a drop would go into (`None`: none).
     pub(in crate::list) fn timeline_note_drop(&mut self, row: Option<usize>) {
         let hint = row.and_then(|r| self.view.get(r)).map(|&item| (item, crate::anim::now()));
-        self.timeline.live.drop_hint = hint;
+        self.views.timeline.live.drop_hint = hint;
     }
 
     /// The watcher changed the shown folder: called after `applied` reached the listing and before the view and
     /// the towers are built anew, so the skyline still shows what was there.
     pub(in crate::list) fn timeline_changes(&mut self, applied: &Applied, cx: &gpui::App) {
-        if !self.is_timeline() || self.timeline.sky.is_empty() {
+        if !self.is_timeline() || self.views.timeline.sky.is_empty() {
             return;
         }
         if crate::anim::transitions_off(&Shared::get(cx).settings) {
@@ -111,7 +111,7 @@ impl FileList {
             applied.added.iter().take(tm::LIVE_MAX).map(|&i| (i, key(i))).collect();
         let renamed = |k: &(i64, u64, bool), other: &[(u32, (i64, u64, bool))]| other.iter().any(|o| o.1 == *k);
         let is_folder = |i: u32| self.listing.item(i as usize).is_dir();
-        let hint = self.timeline.live.drop_hint.filter(|h| now - h.1 < tm::LIVE_DROP_HINT).map(|h| h.0);
+        let hint = self.views.timeline.live.drop_hint.filter(|h| now - h.1 < tm::LIVE_DROP_HINT).map(|h| h.0);
         let mut touched = applied.updated.iter().copied().filter(|&i| is_folder(i));
         let single = match (touched.next(), touched.next()) {
             (Some(one), None) => Some(one),
@@ -119,7 +119,7 @@ impl FileList {
         };
         let target = hint.or(single).filter(|&i| is_folder(i) && self.timeline_pos_of(i).is_some());
         let colors = SkyColors::new(self.palette);
-        let tl = &self.timeline;
+        let tl = &*self.views.timeline;
         let (u0, u1) = tl.frame.lane_range();
         let mut falls = Vec::new();
         let mut flights = Vec::new();
@@ -147,7 +147,7 @@ impl FileList {
                 None => falls.push(Fall { start: now, time: tower.start, v: (v0, v1), color, seed: *item }),
             }
         }
-        let live = &mut self.timeline.live;
+        let live = &mut self.views.timeline.live;
         live.falls.extend(falls);
         live.flights.extend(flights);
         live.grows.extend(came.iter().filter(|(_, k)| !renamed(k, &gone)).map(|(item, _)| (*item, now)));
@@ -156,7 +156,7 @@ impl FileList {
 
     /// The changes on screen, over the towers.
     pub(super) fn paint_live(&self, pt: &mut Painter, c: &SkyColors, now: f64) {
-        let tl = &self.timeline;
+        let tl = &*self.views.timeline;
         let live = &tl.live;
         let f = tl.frame;
         let w = tl.bar();
@@ -197,7 +197,7 @@ impl FileList {
 
     /// A segment flying into its folder along an arc into the sky, with a pulse where it lands.
     fn paint_flight(&self, pt: &mut Painter, f: &Frame, c: &SkyColors, fl: &Flight, w: f32, now: f64) {
-        let tl = &self.timeline;
+        let tl = &*self.views.timeline;
         let Some(u) = lane_u(&tl.sky, fl.time) else { return };
         let from = (u + w / 2.0, fl.v);
         let to = self

@@ -12,12 +12,12 @@ use filemar_core::timeline::calendar;
 
 impl FileList {
     pub(super) fn paint_axis(&mut self, pt: &mut Painter, c: &SkyColors, buf: &mut String) {
-        let mut labels = std::mem::take(&mut self.timeline.labels);
+        let mut labels = std::mem::take(&mut self.views.timeline.labels);
         labels.clear();
-        let tl = &self.timeline;
+        let tl = &*self.views.timeline;
         let f = tl.frame;
         if tl.sky.is_empty() {
-            self.timeline.labels = labels;
+            self.views.timeline.labels = labels;
             return;
         }
         let format = filemar_core::datetime::current();
@@ -102,12 +102,12 @@ impl FileList {
                 labels.push((hot, g, calendar::next(g, coarse)));
             }
         }
-        self.timeline.labels = labels;
+        self.views.timeline.labels = labels;
     }
 
     /// The range being dragged along the axis.
     pub(super) fn paint_range(&self, pt: &mut Painter, c: &SkyColors) {
-        let tl = &self.timeline;
+        let tl = &*self.views.timeline;
         let Some((a, b)) = tl.input.range else { return };
         let f = tl.frame;
         let (lo, hi) = (a.min(b), a.max(b));

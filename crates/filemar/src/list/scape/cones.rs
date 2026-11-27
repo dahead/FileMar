@@ -16,13 +16,13 @@ const RIM: usize = sm::CONE_SEGMENTS;
 impl FileList {
     /// The light cones over the selected objects among `visible` (the frame's blocks with their distances).
     pub(super) fn paint_cones(&mut self, window: &mut Window, pr: &Projector, visible: &[(u32, f32)], c: &ScapeColors) {
-        if !self.is_fsn() || (!self.has_selection() && self.scape.picked.is_empty()) {
+        if !self.is_fsn() || (!self.has_selection() && self.views.scape.picked.is_empty()) {
             return;
         }
         let current = self.fsn_current();
-        let mut cones = std::mem::take(&mut self.scape.cones);
+        let mut cones = std::mem::take(&mut self.views.scape.cones);
         cones.clear();
-        let scene = &self.scape.scene;
+        let scene = &self.views.scape.scene;
         cones.extend(visible.iter().copied().filter(|&(b, _)| {
             b < LIVE_BASE && (b == current || self.scape_is_selected(scene.blocks[b as usize].owner))
         }));
@@ -36,7 +36,7 @@ impl FileList {
             let (cone, spot) = if b == current { (c.cone_strong, c.spot_strong) } else { (c.cone, c.spot) };
             paint_cone(window, pr, &block.aabb, block.is_platform(), (cone, spot));
         }
-        self.scape.cones = cones;
+        self.views.scape.cones = cones;
     }
 }
 

@@ -25,15 +25,15 @@ impl FileList {
         cx: &mut Context<Self>,
     ) {
         let area = Rect::from_bounds(bounds);
-        (self.body, self.origin, self.fps.area) = (area, area.min, area);
+        (self.body, self.origin, self.views.fps.area) = (area, area.min, area);
         self.fps_sync();
         self.fps_scan();
         let now = crate::anim::now();
         let focused = self.focus.is_focused(window);
         if !focused {
-            self.fps.held = 0;
+            self.views.fps.held = 0;
         }
-        self.fps.run = window.modifiers().shift;
+        self.views.fps.run = window.modifiers().shift;
         self.fps_check_lock(window, focused);
         let mut moving = self.fps_step(now, cx);
         let beam = self.fps_beam_frame(now, cx);
@@ -44,16 +44,16 @@ impl FileList {
         let (fov, bob_on, lines) = (s.fps.fov as f32, s.fps.head_bob && !reduce, s.fps.pixels.lines());
         let lines = (lines as f32).min(area.height() * window.scale_factor()).max(60.0);
         let w = (lines * area.width() / area.height().max(1.0)).round().max(80.0) as usize;
-        self.fps.canvas.resize(w, lines as usize);
-        let walking = self.fps.held != 0 || self.fps.glide.is_some();
-        let p = self.fps.player;
+        self.views.fps.canvas.resize(w, lines as usize);
+        let walking = self.views.fps.held != 0 || self.views.fps.glide.is_some();
+        let p = self.views.fps.player;
         let bob = if bob_on && walking {
             (p.walked * tf::BOB_RATE * std::f32::consts::PI).sin().abs() * tf::BOB_HEIGHT
         } else {
             0.0
         };
         moving |= self.fps_build_draws(now, reduce);
-        let flash = match self.fps.fired {
+        let flash = match self.views.fps.fired {
             Some(t) if !reduce && now - t < tf::FLASH as f64 => {
                 moving = true;
                 1.0 - ((now - t) as f32 / tf::FLASH)
@@ -61,29 +61,30 @@ impl FileList {
             _ => 0.0,
         };
         let accent = rgb(self.palette.accent);
-        let mut sprites = std::mem::take(&mut self.fps.sprites);
+        let fps = &mut *self.views.fps;
+        let mut sprites = std::mem::take(&mut fps.sprites);
         let scene = render::Scene {
-            room: &self.fps.room,
+            room: &fps.room,
             player: p,
             fov: fov.to_radians(),
-            theme: self.fps.theme,
-            light: self.fps.light,
-            doors: &self.fps.doors,
+            theme: fps.theme,
+            light: fps.light,
+            doors: &fps.doors,
             bob,
             flash,
-            weapon: (!matches!(self.fps.overlay, Overlay::Automap)).then(|| self.fps.weapon.index()),
+            weapon: (!matches!(fps.overlay, Overlay::Automap)).then(|| fps.weapon.index()),
             beam,
-            reach: if self.fps.weapon == Weapon::Beam { tf::BEAM_RANGE } else { tf::AIM_RANGE },
+            reach: if fps.weapon == Weapon::Beam { tf::BEAM_RANGE } else { tf::AIM_RANGE },
             accent,
         };
-        let aim = render::render(&mut self.fps.canvas, &scene, &mut sprites);
-        self.fps.aim = aim.map(|a| match a {
+        let aim = render::render(&mut fps.canvas, &scene, &mut sprites);
+        self.views.fps.aim = aim.map(|a| match a {
             render::Aim::Sprite(i) => Target::File(sprites[i].item),
             render::Aim::Door(d) => Target::Door(d),
         });
-        self.fps.sprites = sprites;
+        self.views.fps.sprites = sprites;
         let image = self.fps_upload();
-        if let Some(old) = self.fps.image.replace(image.clone()) {
+        if let Some(old) = self.views.fps.image.replace(image.clone()) {
             let _ = window.drop_image(old);
         }
         let _ = window.paint_image_pixelated(bounds, Corners::default(), image, 0);
@@ -95,7 +96,7 @@ impl FileList {
             self.fps_paint_aimed(pt);
             self.fps_paint_hud(pt);
             self.fps_paint_hint(pt);
-            match &self.fps.overlay {
+            match &self.views.fps.overlay {
                 Overlay::Automap => self.fps_paint_automap(pt),
                 Overlay::Inventory => self.fps_paint_inventory(pt),
                 Overlay::List(_) => self.fps_paint_list(pt),
@@ -110,7 +111,7 @@ impl FileList {
 
     /// The world image as a GPUI image.
     fn fps_upload(&self) -> Arc<RenderImage> {
-        let c = &self.fps.canvas;
+        let c = &self.views.fps.canvas;
         let buffer = image::RgbaImage::from_raw(c.w as u32, c.h as u32, c.bgra())
             .unwrap_or_else(|| image::RgbaImage::new(c.w as u32, c.h as u32));
         Arc::new(RenderImage::new(smallvec::smallvec![image::Frame::new(buffer)]))
@@ -118,56 +119,58 @@ impl FileList {
 
     /// The view is not shown: the pointer goes free and the last image leaves the atlas.
     pub(in crate::list) fn fps_release(&mut self, window: &mut Window) {
-        if self.fps.look.locked {
-            self.fps.look.locked = false;
+        if self.views.fps.look.locked {
+            self.views.fps.look.locked = false;
             window.unlock_pointer();
         }
-        if let Some(old) = self.fps.image.take() {
+        if let Some(old) = self.views.fps.image.take() {
             let _ = window.drop_image(old);
         }
-        self.fps.held = 0;
+        self.views.fps.held = 0;
     }
 
     /// Moves the player for the time since the last frame; returns whether the next frame moves on.
     fn fps_step(&mut self, now: f64, cx: &mut Context<Self>) -> bool {
-        let dt = self.fps.last.map_or(0.0, |t| ((now - t) as f32).min(tf::STEP_MAX));
-        if let Some((glide, _)) = &self.fps.glide {
+        let dt = self.views.fps.last.map_or(0.0, |t| ((now - t) as f32).min(tf::STEP_MAX));
+        if let Some((glide, _)) = &self.views.fps.glide {
             let ((x, y, angle), done) = glide.at(now);
-            let p = &mut self.fps.player;
+            let fps = &mut *self.views.fps;
+            let p = &mut fps.player;
             let d = ((x - p.x).powi(2) + (y - p.y).powi(2)).sqrt();
             (p.x, p.y, p.angle, p.walked) = (x, y, angle, p.walked + d);
-            p.settle(&self.fps.room, dt);
-            if done && let Some((_, then)) = self.fps.glide.take() {
+            p.settle(&fps.room, dt);
+            if done && let Some((_, then)) = self.views.fps.glide.take() {
                 self.fps_then(then, cx);
             }
-            self.fps.last = Some(now);
+            self.views.fps.last = Some(now);
             return true;
         }
-        let held = |a: Action| if self.fps.held & keys_bit(a) != 0 { 1.0 } else { 0.0 };
+        let held = |a: Action| if self.views.fps.held & keys_bit(a) != 0 { 1.0 } else { 0.0 };
         let forward = held(Action::Forward) - held(Action::Back);
         let right = held(Action::StrafeRight) - held(Action::StrafeLeft);
         let turn = held(Action::TurnRight) - held(Action::TurnLeft);
-        let ground = self.fps.room.ground(self.fps.player.x, self.fps.player.y);
-        if forward == 0.0 && right == 0.0 && turn == 0.0 && self.fps.player.z == ground {
-            self.fps.last = None;
+        let ground = self.views.fps.room.ground(self.views.fps.player.x, self.views.fps.player.y);
+        if forward == 0.0 && right == 0.0 && turn == 0.0 && self.views.fps.player.z == ground {
+            self.views.fps.last = None;
             return false;
         }
-        let speed = tf::WALK_SPEED * if self.fps.run { tf::RUN_FACTOR } else { 1.0 } * dt;
+        let speed = tf::WALK_SPEED * if self.views.fps.run { tf::RUN_FACTOR } else { 1.0 } * dt;
         let norm = if forward != 0.0 && right != 0.0 { std::f32::consts::FRAC_1_SQRT_2 } else { 1.0 };
-        let room = &self.fps.room;
-        self.fps.player.walk(room, forward * speed * norm, right * speed * norm);
-        self.fps.player.turn(turn * tf::TURN_SPEED * dt);
-        self.fps.player.settle(room, dt);
-        self.fps.last = Some(now);
+        let fps = &mut *self.views.fps;
+        let room = &fps.room;
+        fps.player.walk(room, forward * speed * norm, right * speed * norm);
+        fps.player.turn(turn * tf::TURN_SPEED * dt);
+        fps.player.settle(room, dt);
+        self.views.fps.last = Some(now);
         true
     }
 
     /// The looks of the doors and the sprites of this frame; returns whether one of them is still animating.
     fn fps_build_draws(&mut self, now: f64, reduce: bool) -> bool {
-        let aimed = self.fps.aim;
-        let mut doors = std::mem::take(&mut self.fps.doors);
+        let aimed = self.views.fps.aim;
+        let mut doors = std::mem::take(&mut self.views.fps.doors);
         doors.clear();
-        for (d, door) in self.fps.room.doors.iter().enumerate() {
+        for (d, door) in self.views.fps.room.doors.iter().enumerate() {
             let item = match door.opening {
                 Opening::Folder(i) => Some(i),
                 _ => None,
@@ -183,13 +186,13 @@ impl FileList {
                 aimed: aimed == Some(Target::Door(d as u16)),
             });
         }
-        self.fps.doors = doors;
-        let mut sprites = std::mem::take(&mut self.fps.sprites);
+        self.views.fps.doors = doors;
+        let mut sprites = std::mem::take(&mut self.views.fps.sprites);
         sprites.clear();
         let today =
             std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
         let mut animating = false;
-        for s in &self.fps.room.spots {
+        for s in &self.views.fps.room.spots {
             let it = self.listing.item(s.item as usize);
             let mut look = 0;
             if self.sel.is_selected(s.item) {
@@ -212,7 +215,7 @@ impl FileList {
             sprites.push(SpriteDraw {
                 x: s.x,
                 y: s.y,
-                z: self.fps.room.ground(s.x, s.y),
+                z: self.views.fps.room.ground(s.x, s.y),
                 art: super::art::class_index(self.fps_class(s.item)) as u8,
                 scale: sprite_scale(it.size) * grow,
                 look,
@@ -222,7 +225,7 @@ impl FileList {
             });
         }
         animating |= self.fps_ghosts(now, &mut sprites);
-        self.fps.sprites = sprites;
+        self.views.fps.sprites = sprites;
         animating
     }
 }

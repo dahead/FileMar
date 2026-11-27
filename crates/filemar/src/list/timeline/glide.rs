@@ -21,7 +21,7 @@ impl FileList {
     /// Brings tower `i` into view with the least scroll (as far as the skyline reaches), gliding where the way is
     /// long. Returns whether a glide started (another frame is needed).
     pub(super) fn timeline_show_tower(&mut self, i: usize, cx: &gpui::App) -> bool {
-        let tl = &self.timeline;
+        let tl = &*self.views.timeline;
         let Some(tower) = tl.sky.towers.get(i) else { return false };
         let (u, bar) = (tower.u, tl.bar());
         let view = tl.frame.length() - 2.0 * tm::LANE_PAD;
@@ -40,32 +40,32 @@ impl FileList {
         let settings = &Shared::get(cx).settings;
         let duration = crate::anim::duration(tm::GLIDE, settings);
         if (to - from).abs() <= tl.frame.length() * tm::GLIDE_FAR || duration <= 0.0 {
-            self.timeline.glide = None;
+            self.views.timeline.glide = None;
             self.set_timeline_offset(to);
             return false;
         }
         let now = crate::anim::now();
-        self.timeline.glide = Some(Glide { from, to, start: now, duration });
+        self.views.timeline.glide = Some(Glide { from, to, start: now, duration });
         if !crate::anim::transitions_off(settings) {
-            self.timeline.fx.rush(to - from, tm::GLIDE_STREAKS, now);
+            self.views.timeline.fx.rush(to - from, tm::GLIDE_STREAKS, now);
         }
         true
     }
 
     /// Moves a glide on (before the frame is placed). Returns whether it goes on (another frame is needed).
     pub(super) fn timeline_glide_step(&mut self) -> bool {
-        let Some(g) = self.timeline.glide else { return false };
+        let Some(g) = self.views.timeline.glide else { return false };
         let t = (((crate::anim::now() - g.start) as f32) / g.duration).clamp(0.0, 1.0);
         let k = 1.0 - (1.0 - t).powi(3);
         self.set_timeline_offset(g.from + (g.to - g.from) * k);
         if t >= 1.0 {
-            self.timeline.glide = None;
+            self.views.timeline.glide = None;
         }
         t < 1.0
     }
 
     /// Stops a glide where it is (the user scrolls or zooms, another folder or unit comes in).
     pub(super) fn timeline_stop_glide(&mut self) {
-        self.timeline.glide = None;
+        self.views.timeline.glide = None;
     }
 }

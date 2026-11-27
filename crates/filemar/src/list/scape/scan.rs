@@ -47,11 +47,11 @@ impl FileList {
     /// Starts the scan of the shown folder's subfolders when it is due.
     pub(super) fn scape_scan(&mut self) {
         let (generation, fsn) = (self.load_generation, self.is_fsn());
-        if self.is_loading() || self.scape.scan.job.fits(ScanFor { load: generation, fsn }) {
+        if self.is_loading() || self.views.scape.scan.job.fits(ScanFor { load: generation, fsn }) {
             return;
         }
-        self.scape.scan.job.restart();
-        self.scape.scan.job.set_source(Some(ScanFor { load: generation, fsn }));
+        self.views.scape.scan.job.restart();
+        self.views.scape.scan.job.set_source(Some(ScanFor { load: generation, fsn }));
         if self.search.is_some() || !self.has_local_items() {
             return;
         }
@@ -65,11 +65,11 @@ impl FileList {
             .map(|&i| self.listing.os_name(i as usize).to_owned())
             .collect();
         // A rescan after an operation keeps the hinterland.
-        let parent = !std::mem::take(&mut self.scape.scan.keep_behind) && self.folder.parent().is_some() && !fsn;
+        let parent = !std::mem::take(&mut self.views.scape.scan.keep_behind) && self.folder.parent().is_some() && !fsn;
         if tops.is_empty() && !parent {
             return;
         }
-        let (_, control) = self.scape.scan.job.start();
+        let (_, control) = self.views.scape.scan.job.start();
         let limits = Limits { show_hidden: self.show_hidden, ..if fsn { fsn::LIMITS } else { Limits::default() } };
         let (send, reader, root) = (self.sender(), self.platform.dir_reader(), self.folder.clone());
         let _ = std::thread::Builder::new().name("scape-scan".into()).spawn(move || {
@@ -90,8 +90,8 @@ impl FileList {
         if generation != self.load_generation {
             return;
         }
-        self.scape.behind = Some(behind);
-        self.scape.tree_version += 1;
+        self.views.scape.behind = Some(behind);
+        self.views.scape.tree_version += 1;
     }
 
     /// A scan arrived from the worker with the tags of its nodes; one for an older load is dropped.
@@ -100,11 +100,11 @@ impl FileList {
             return;
         }
         self.scape_set_node_tags(tags);
-        self.scape.scan.job.finish();
+        self.views.scape.scan.job.finish();
         self.scape_live_tree(&tree);
-        self.scape.tree = Some(tree);
-        self.scape.tree_version += 1;
-        self.scape.picked.clear();
+        self.views.scape.tree = Some(tree);
+        self.views.scape.tree_version += 1;
+        self.views.scape.picked.clear();
         // The filter keeps the subfolders with matches below them, which only the scan knows.
         if self.is_filtered() {
             self.rebuild_view();
@@ -113,18 +113,18 @@ impl FileList {
 
     /// Scans the subfolders again at the next frame (an operation changed a folder below the shown one).
     pub(super) fn scape_rescan(&mut self) {
-        self.scape.scan.job.set_source(None);
-        self.scape.scan.keep_behind = true;
+        self.views.scape.scan.job.set_source(None);
+        self.views.scape.scan.keep_behind = true;
     }
 
     /// The list shows another folder: the old scan stops and its contents go.
     pub(super) fn scape_forget_scan(&mut self) {
-        self.scape.scan.job.restart();
-        self.scape.scan.job.set_source(None);
-        self.scape.scan.keep_behind = false;
-        if self.scape.tree.take().is_some() | self.scape.behind.take().is_some() {
-            self.scape.tree_version += 1;
+        self.views.scape.scan.job.restart();
+        self.views.scape.scan.job.set_source(None);
+        self.views.scape.scan.keep_behind = false;
+        if self.views.scape.tree.take().is_some() | self.views.scape.behind.take().is_some() {
+            self.views.scape.tree_version += 1;
         }
-        self.scape.picked.clear();
+        self.views.scape.picked.clear();
     }
 }

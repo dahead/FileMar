@@ -21,7 +21,7 @@ pub(super) struct PlaqueCache {
 impl FileList {
     /// Makes the summary of the items in `from..to` (a tower's unit, or the coarser unit's for a group label).
     fn timeline_summary(&mut self, from: i64, to: i64) {
-        let tl = &self.timeline;
+        let tl = &*self.views.timeline;
         let key = (from, to, tl.placed);
         if tl.plaque.key == Some(key) {
             return;
@@ -37,7 +37,7 @@ impl FileList {
             .map(|it| it.size)
             .sum();
         let format = filemar_core::datetime::current();
-        let mut date = std::mem::take(&mut self.timeline.plaque.date);
+        let mut date = std::mem::take(&mut self.views.timeline.plaque.date);
         let mut buf = String::new();
         if shown == TimeUnit::Hours {
             // An hour alone does not say which day.
@@ -58,12 +58,12 @@ impl FileList {
             rest.push_str("  ·  ");
             rest.push_str(&buf);
         }
-        self.timeline.plaque = PlaqueCache { key: Some(key), date, rest };
+        self.views.timeline.plaque = PlaqueCache { key: Some(key), date, rest };
     }
 
     /// The plaque of the hovered tower or label.
     pub(super) fn paint_plaque(&mut self, pt: &mut Painter, c: &SkyColors) {
-        let tl = &self.timeline;
+        let tl = &*self.views.timeline;
         if tl.input.range.is_some() || tl.sky.is_empty() {
             return;
         }
@@ -92,7 +92,7 @@ impl FileList {
         };
         self.timeline_summary(from, to);
         let (hot, coarse) = hot;
-        let plaque = &self.timeline.plaque;
+        let plaque = &self.views.timeline.plaque;
         let date = pt.shape(&plaque.date, Size::Small, c.label_major);
         let rest = pt.shape(&plaque.rest, Size::Small, c.label);
         let dw = f32::from(date.width());

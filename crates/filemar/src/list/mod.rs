@@ -64,6 +64,7 @@ mod timeline;
 mod trash;
 mod unreachable;
 mod view;
+mod view_states;
 
 // The list's API for the window code (status bar, drag & drop, clipboard, search box).
 pub use compare::{CompareShow, FILTER_MARKS, color as mark_color};
@@ -208,22 +209,8 @@ pub struct FileList {
     header: columns::HeaderState,
     type_ahead: keys::TypeAhead,
     rename: Option<rename::Rename>,
-    /// The 3D landscape view's scene and camera.
-    scape: scape::Scape,
-    /// The timeline view's lane and scale.
-    timeline: timeline::Timeline,
-    /// The metro map view's map and camera.
-    metro: metro::Metro,
-    /// The first-person view's room, player and overlays.
-    fps: fps::Fps,
-    /// The platformer view's level, character and overlays.
-    plat: plat::Plat,
-    /// The space views' size tree, focus and bars.
-    space: space::Space,
-    /// The calendar heatmap's table of files, selected days and day list.
-    calendar: calendar::Calendar,
-    /// The library's shelves, read lazily, and its layout.
-    library: library::Library,
+    /// The drawn views' states, made on first use.
+    views: view_states::ViewStates,
     async_tx: Sender<Async>,
     async_rx: Receiver<Async>,
     /// Bumped whenever other items are shown (navigation, reload).
@@ -347,14 +334,7 @@ impl FileList {
             header: Default::default(),
             type_ahead: Default::default(),
             rename: None,
-            scape: Default::default(),
-            timeline: Default::default(),
-            metro: Default::default(),
-            fps: Default::default(),
-            plat: Default::default(),
-            space: Default::default(),
-            calendar: Default::default(),
-            library: Default::default(),
+            views: Default::default(),
             async_tx,
             async_rx,
             load_generation: 0,

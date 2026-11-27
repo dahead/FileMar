@@ -29,7 +29,7 @@ impl FileList {
         {
             return b;
         }
-        let picked = self.scape.picked.last().and_then(|&n| self.scape.block_of_node(n));
+        let picked = self.views.scape.picked.last().and_then(|&n| self.views.scape.block_of_node(n));
         picked.unwrap_or(0)
     }
 
@@ -37,15 +37,15 @@ impl FileList {
     /// view, looking the same way.
     pub(super) fn fsn_go_to(&mut self, b: u32, cx: &mut Context<Self>) {
         self.fsn_select(b);
-        let to = view::fsn_focus(&self.scape.scene, b, &self.scape.camera);
-        self.scape.fly(to, cx);
+        let to = view::fsn_focus(&self.views.scape.scene, b, &self.views.scape.camera);
+        self.views.scape.fly(to, cx);
         cx.notify();
     }
 
     fn fsn_select(&mut self, b: u32) {
-        match self.scape.scene.blocks[b as usize].owner {
+        match self.views.scape.scene.blocks[b as usize].owner {
             Owner::Row(row) => {
-                self.scape.picked.clear();
+                self.views.scape.picked.clear();
                 if let Some(&item) = self.view.get(row as usize) {
                     self.sel.select_only(item);
                 }
@@ -53,11 +53,11 @@ impl FileList {
             Owner::Node(n) => self.scape_pick_node(n, false),
             Owner::Root | Owner::Behind(_) => {
                 self.sel.clear();
-                self.scape.picked.clear();
+                self.views.scape.picked.clear();
             }
         }
         // The camera does not chase what it already flies to.
-        self.scape.followed = self.sel.cursor;
+        self.views.scape.followed = self.sel.cursor;
     }
 
     /// An arrow key, Page Up or Page Down without modifiers; returns whether it was taken.
@@ -73,8 +73,8 @@ impl FileList {
         };
         self.type_ahead.reset();
         // A scene older than the view would name other items; the next frame builds the current one.
-        if self.scape.built == Some(self.scape_key())
-            && let Some(b) = self.scape.scene.step(self.fsn_current(), step)
+        if self.views.scape.built == Some(self.scape_key())
+            && let Some(b) = self.views.scape.scene.step(self.fsn_current(), step)
         {
             self.keyboard_focus = true;
             self.fsn_go_to(b, cx);
@@ -85,7 +85,7 @@ impl FileList {
     /// A click on the wire of member `member` of road `road`: rides along it to the subfolder at its end, or back to
     /// the folder when the subfolder is where the user is; the wire joins the lit trail.
     pub(super) fn fsn_travel(&mut self, road: u32, member: usize, cx: &mut Context<Self>) {
-        let scene = &self.scape.scene;
+        let scene = &self.views.scape.scene;
         let Some(&m) = scene.road_members(road).get(member) else { return };
         let parent = scene.roads[road as usize].parent;
         let back = scene.group_of(self.fsn_current()).is_some_and(|g| g.first == m.block);
@@ -96,7 +96,7 @@ impl FileList {
         } else {
             m.block
         };
-        let to = view::fsn_focus(scene, target, &self.scape.camera);
+        let to = view::fsn_focus(scene, target, &self.views.scape.camera);
         let base = (sm::TRAVEL_BASE + length(&way) * sm::TRAVEL_PER_UNIT).min(sm::TRAVEL_MAX);
         let duration = crate::anim::duration(base, &Shared::get(cx).settings);
         if let (Some(folder), Some(sub)) = (self.scape_block_path(parent), self.scape_block_path(m.block)) {
@@ -104,7 +104,7 @@ impl FileList {
             self.scape_trail_rebuilt();
         }
         self.fsn_select(target);
-        let s = &mut self.scape;
+        let s = &mut *self.views.scape;
         s.travel = Some(Travel::new(s.camera, to, way, crate::anim::now(), duration));
         (s.flight, s.moved, s.birds_eye) = (None, true, false);
         cx.notify();
@@ -112,21 +112,21 @@ impl FileList {
 
     /// The path of the folder or file block `b` stands for.
     pub(super) fn scape_block_path(&self, b: u32) -> Option<PathBuf> {
-        match self.scape.scene.blocks.get(b as usize)?.owner {
+        match self.views.scape.scene.blocks.get(b as usize)?.owner {
             Owner::Root => Some(self.folder.clone()),
             Owner::Row(row) => self.view.get(row as usize).map(|&i| self.item_path(i as usize)),
-            Owner::Node(n) => self.scape.tree.as_deref().map(|t| t.path(&self.folder, n)),
+            Owner::Node(n) => self.views.scape.tree.as_deref().map(|t| t.path(&self.folder, n)),
             Owner::Behind(_) => None,
         }
     }
 
     /// The platforms of the selected folders and of the picked ones.
     fn fsn_targets(&self) -> impl Iterator<Item = u32> + '_ {
-        let scene = &self.scape.scene;
+        let scene = &self.views.scape.scene;
         let picked = self.has_picked();
         scene.groups.iter().map(|g| g.first).filter(move |&b| match scene.blocks[b as usize].owner {
             Owner::Row(row) => self.view.get(row as usize).is_some_and(|&i| self.sel.is_selected(i)),
-            Owner::Node(n) => picked && self.scape.picked.contains(&n),
+            Owner::Node(n) => picked && self.views.scape.picked.contains(&n),
             Owner::Root | Owner::Behind(_) => false,
         })
     }
@@ -137,7 +137,7 @@ impl FileList {
         if self.is_metro() {
             return self.metro_can_fold();
         }
-        self.is_fsn() && self.fsn_targets().any(|b| self.scape.scene.road_of(b).is_some())
+        self.is_fsn() && self.fsn_targets().any(|b| self.views.scape.scene.road_of(b).is_some())
     }
 
     /// Whether Unprune can run: some folder is pruned (on the metro map: a station to unfold leaves out subfolders).
@@ -145,7 +145,7 @@ impl FileList {
         if self.is_metro() {
             return self.metro_can_unfold();
         }
-        self.is_fsn() && !self.scape.pruned.is_empty()
+        self.is_fsn() && !self.views.scape.pruned.is_empty()
     }
 
     /// Prune: the selected (or picked) folders show none of their subfolders (on the metro map: unfolded stations
@@ -154,18 +154,18 @@ impl FileList {
         if self.is_metro() {
             return self.metro_fold(cx);
         }
-        let scene = &self.scape.scene;
+        let scene = &self.views.scape.scene;
         let paths: Vec<PathBuf> = self
             .fsn_targets()
             .filter(|&b| scene.road_of(b).is_some())
             .filter_map(|b| self.scape_block_path(b))
             .collect();
         for path in paths {
-            if !self.scape.pruned.contains(&path) {
-                self.scape.pruned.push(path);
+            if !self.views.scape.pruned.contains(&path) {
+                self.views.scape.pruned.push(path);
             }
         }
-        self.scape.prune_version += 1;
+        self.views.scape.prune_version += 1;
         cx.notify();
     }
 
@@ -177,19 +177,19 @@ impl FileList {
             return self.metro_unfold(cx);
         }
         let targets: Vec<PathBuf> = self.fsn_targets().filter_map(|b| self.scape_block_path(b)).collect();
-        let before = self.scape.pruned.len();
-        self.scape.pruned.retain(|p| !targets.contains(p));
-        if self.scape.pruned.len() == before {
-            self.scape.pruned.clear();
+        let before = self.views.scape.pruned.len();
+        self.views.scape.pruned.retain(|p| !targets.contains(p));
+        if self.views.scape.pruned.len() == before {
+            self.views.scape.pruned.clear();
         }
-        self.scape.prune_version += 1;
+        self.views.scape.prune_version += 1;
         cx.notify();
     }
 
     /// The pruned folders below (or at) the shown one as owners of the scene about to be built.
     fn fsn_pruned_owners(&self) -> HashSet<Owner> {
         let mut owners = HashSet::new();
-        for path in &self.scape.pruned {
+        for path in &self.views.scape.pruned {
             let Ok(rel) = path.strip_prefix(&self.folder) else { continue };
             let down = names(rel);
             let owner = match &down[..] {
@@ -199,7 +199,7 @@ impl FileList {
                     .iter()
                     .position(|&i| self.listing.item(i as usize).is_dir() && self.listing.os_name(i as usize) == name)
                     .map(|row| Owner::Row(row as u32)),
-                _ => self.scape.tree.as_deref().and_then(|t| find_node(t, &down)).map(Owner::Node),
+                _ => self.views.scape.tree.as_deref().and_then(|t| find_node(t, &down)).map(Owner::Node),
             };
             owners.extend(owner);
         }
@@ -209,7 +209,7 @@ impl FileList {
     /// The FSN view's scene of the shown items.
     pub(super) fn fsn_build(&self, now: i64) -> Scene {
         let shown = super::Shown { list: self };
-        Scene::build_fsn(&shown, self.scape.tree.as_deref(), now, &self.fsn_pruned_owners())
+        Scene::build_fsn(&shown, self.views.scape.tree.as_deref(), now, &self.fsn_pruned_owners())
     }
 
     /// The scene was rebuilt after a prune or unprune: the tree glides from where it stood in `old` into its new
@@ -217,9 +217,10 @@ impl FileList {
     pub(super) fn fsn_glide_from(&mut self, old: &Scene, cx: &gpui::App) {
         let duration = crate::anim::duration(sm::PRUNE_GLIDE, &Shared::get(cx).settings);
         let now = crate::anim::now();
-        self.scape.glide = Glide::new(old, &self.scape.scene, now, duration);
-        if let Some(g) = &self.scape.glide {
-            g.apply(&mut self.scape.scene, now);
+        self.views.scape.glide = Glide::new(old, &self.views.scape.scene, now, duration);
+        let scape = &mut *self.views.scape;
+        if let Some(g) = &scape.glide {
+            g.apply(&mut scape.scene, now);
         }
     }
 }

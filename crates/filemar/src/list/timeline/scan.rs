@@ -21,22 +21,22 @@ pub(in crate::list) struct ScanState {
 impl FileList {
     /// Starts the scan of the shown folder's subfolders when it is due.
     pub(super) fn timeline_scan(&mut self) {
-        let key = (self.load_generation, self.timeline.scan.refreshes);
-        if self.timeline.scan.job.fits(key) {
+        let key = (self.load_generation, self.views.timeline.scan.refreshes);
+        if self.views.timeline.scan.job.fits(key) {
             return;
         }
-        self.timeline.scan.job.restart();
+        self.views.timeline.scan.job.restart();
         // The counts of another load name other items: they go at once, not when the new folder is read. After a
         // refresh they stay (found by name) until the new ones come.
-        let same_load = self.timeline.scan.job.source().is_some_and(|k| k.0 == key.0);
-        if !same_load && self.timeline.folders.take().is_some() {
-            self.timeline.folder_nodes.clear();
-            self.timeline.scans += 1;
+        let same_load = self.views.timeline.scan.job.source().is_some_and(|k| k.0 == key.0);
+        if !same_load && self.views.timeline.folders.take().is_some() {
+            self.views.timeline.folder_nodes.clear();
+            self.views.timeline.scans += 1;
         }
         if self.is_loading() {
             return;
         }
-        self.timeline.scan.job.set_source(Some(key));
+        self.views.timeline.scan.job.set_source(Some(key));
         if self.search.is_some() || !self.has_local_items() {
             return;
         }
@@ -51,7 +51,7 @@ impl FileList {
             return;
         }
         let tops: Vec<OsString> = items.iter().map(|&i| self.listing.os_name(i as usize).to_owned()).collect();
-        let (_, control) = self.timeline.scan.job.start();
+        let (_, control) = self.views.timeline.scan.job.start();
         let limits = Limits {
             levels: 1,
             files_per_dir: 0,
@@ -70,25 +70,29 @@ impl FileList {
 
     /// The list was refreshed: the subfolders are counted again once it is read.
     pub(in crate::list) fn timeline_refreshed(&mut self) {
-        self.timeline.scan.refreshes += 1;
+        // A state not made yet has no scan to tell apart from a refreshed one.
+        if let Some(tl) = self.views.timeline.made_mut() {
+            tl.scan.refreshes += 1;
+        }
     }
 
     /// A scan arrived from the worker; one for an older load or refresh is dropped. `names` are the folders' names in
     /// the order of the tree's top nodes.
     pub(in crate::list) fn set_timeline_folders(&mut self, key: (u64, u64), tree: Arc<Tree>, names: Vec<OsString>) {
-        if !self.timeline.scan.job.fits(key) || key.0 != self.load_generation {
+        if !self.views.timeline.scan.job.fits(key) || key.0 != self.load_generation {
             return;
         }
-        self.timeline.scan.job.finish();
-        self.timeline.folder_nodes = names.into_iter().enumerate().map(|(node, name)| (name, node as u32)).collect();
-        self.timeline.folders = Some(tree);
-        self.timeline.scans += 1;
+        self.views.timeline.scan.job.finish();
+        self.views.timeline.folder_nodes =
+            names.into_iter().enumerate().map(|(node, name)| (name, node as u32)).collect();
+        self.views.timeline.folders = Some(tree);
+        self.views.timeline.scans += 1;
     }
 
     /// The count of entries of folder `item`, once its scan read it.
     pub(super) fn timeline_folder_count(&self, item: u32) -> Option<u32> {
-        let node = *self.timeline.folder_nodes.get(self.listing.os_name(item as usize))?;
-        let n = &self.timeline.folders.as_deref()?.nodes[node as usize];
+        let node = *self.views.timeline.folder_nodes.get(self.listing.os_name(item as usize))?;
+        let n = &self.views.timeline.folders.as_deref()?.nodes[node as usize];
         (n.kind == NodeKind::Folder { read: true }).then_some(n.entries)
     }
 }

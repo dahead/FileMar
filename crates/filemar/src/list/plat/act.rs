@@ -24,63 +24,64 @@ pub(super) fn keys_bit(a: Action) -> u32 {
 impl FileList {
     /// Moves the character for the time since the last frame; returns whether the next frame moves on.
     pub(super) fn plat_step(&mut self, now: f64, cx: &mut Context<Self>) -> bool {
-        if let Some((t0, _)) = &self.plat.transition {
+        if let Some((t0, _)) = &self.views.plat.transition {
             if ((now - t0) as f32) >= tp::IRIS
-                && let Some((_, then)) = self.plat.transition.take()
+                && let Some((_, then)) = self.views.plat.transition.take()
             {
-                self.plat.opened = Some(now);
+                self.views.plat.opened = Some(now);
                 self.plat_then(then, cx);
             }
-            self.plat.last = Some(now);
+            self.views.plat.last = Some(now);
             return true;
         }
-        let dt = self.plat.last.map_or(1.0 / 60.0, |t| ((now - t) as f32).clamp(0.0, tp::STEP_MAX));
-        let (held, pressed) = (self.plat.held, self.plat.pressed);
+        let dt = self.views.plat.last.map_or(1.0 / 60.0, |t| ((now - t) as f32).clamp(0.0, tp::STEP_MAX));
+        let (held, pressed) = (self.views.plat.held, self.views.plat.pressed);
         let on = |mask: u32, a: Action| mask & keys_bit(a) != 0;
         let dir = f32::from(u8::from(on(held, Action::Right))) - f32::from(u8::from(on(held, Action::Left)));
         let mut input = Input {
             dir,
-            run: self.plat.run,
+            run: self.views.plat.run,
             jump_held: on(held, Action::Jump),
             jump_pressed: on(pressed, Action::Jump),
         };
-        self.plat.pressed = 0;
+        self.views.plat.pressed = 0;
         if input.dir != 0.0 || input.jump_pressed {
-            self.plat.auto = None;
-            self.plat.moved_once = true;
+            self.views.plat.auto = None;
+            self.views.plat.moved_once = true;
         } else if let Some(auto) = self.plat_auto_input(now) {
             input = auto;
         }
-        let y_before = self.plat.body.y;
-        let ev = self.plat.body.step(&self.plat.level, input, dt);
-        if let Some(k) = filemar_core::plat::bell::rung(&self.plat.level, y_before, &self.plat.body) {
-            let item = self.plat.level.objects[k].item;
+        let y_before = self.views.plat.body.y;
+        let plat = &mut *self.views.plat;
+        let ev = plat.body.step(&plat.level, input, dt);
+        if let Some(k) = filemar_core::plat::bell::rung(&self.views.plat.level, y_before, &self.views.plat.body) {
+            let item = self.views.plat.level.objects[k].item;
             self.plat_toggle(item);
-            self.plat.rang = Some((item, now));
+            self.views.plat.rang = Some((item, now));
         }
-        if let Some(item) = self.plat.pending_use.take() {
+        if let Some(item) = self.views.plat.pending_use.take() {
             self.plat_use(item, cx);
         }
-        let part = self.plat.part;
+        let part = self.views.plat.part;
         if ev.edge > 0 && part + 1 < self.plat_parts() {
             self.plat_show_part(part + 1, false, cx);
         } else if ev.edge < 0 && part > 0 {
             self.plat_show_part(part - 1, true, cx);
         }
         self.plat_gather(cx);
-        let b = self.plat.body;
-        let at = if b.grounded { self.plat.level.object_at(b.x, b.y) } else { self.plat.at };
-        let house = self.plat.level.house_at(b.x);
-        if (at, house) != (self.plat.at, self.plat.house) {
-            (self.plat.at, self.plat.house) = (at, house);
+        let b = self.views.plat.body;
+        let at = if b.grounded { self.views.plat.level.object_at(b.x, b.y) } else { self.views.plat.at };
+        let house = self.views.plat.level.house_at(b.x);
+        if (at, house) != (self.views.plat.at, self.views.plat.house) {
+            (self.views.plat.at, self.views.plat.house) = (at, house);
             if let Some(item) = self.plat_focus_item() {
                 self.sel.cursor = Some(item);
             }
         }
         let keys = keys_bit(Action::Left) | keys_bit(Action::Right) | keys_bit(Action::Jump);
-        let ringing = self.plat.rang.is_some_and(|(_, t)| ((now - t) as f32) < tp::RING);
-        let moving = !b.resting() || self.plat.auto.is_some() || held & keys != 0 || ringing;
-        self.plat.last = moving.then_some(now);
+        let ringing = self.views.plat.rang.is_some_and(|(_, t)| ((now - t) as f32) < tp::RING);
+        let moving = !b.resting() || self.views.plat.auto.is_some() || held & keys != 0 || ringing;
+        self.views.plat.last = moving.then_some(now);
         moving
     }
 
@@ -89,7 +90,7 @@ impl FileList {
         match then {
             Then::Enter(path) => self.navigate(path, cx),
             Then::Parent => {
-                self.plat.came_from = Some(self.folder.clone());
+                self.views.plat.came_from = Some(self.folder.clone());
                 self.go_up(cx);
             }
         }
@@ -98,10 +99,10 @@ impl FileList {
 
     /// E: takes a way at either end, else opens the file stood at; in front of a house only, says that ↑ enters.
     pub(super) fn plat_interact(&mut self, cx: &mut Context<Self>) {
-        if self.plat.transition.is_some() {
+        if self.views.plat.transition.is_some() {
             return;
         }
-        self.plat.pose = Some((crate::anim::now(), false));
+        self.views.plat.pose = Some((crate::anim::now(), false));
         if self.plat_take_way(cx) {
             return cx.notify();
         }
@@ -118,10 +119,10 @@ impl FileList {
 
     /// ↑: takes a way at either end, else enters the house in front.
     pub(super) fn plat_enter(&mut self, cx: &mut Context<Self>) {
-        if self.plat.transition.is_some() {
+        if self.views.plat.transition.is_some() {
             return;
         }
-        self.plat.pose = Some((crate::anim::now(), false));
+        self.views.plat.pose = Some((crate::anim::now(), false));
         if self.plat_take_way(cx) {
             return cx.notify();
         }
@@ -134,11 +135,11 @@ impl FileList {
 
     /// Takes the way up or on when the character stands on the ground at one; returns whether it did.
     fn plat_take_way(&mut self, cx: &mut Context<Self>) -> bool {
-        let b = self.plat.body;
+        let b = self.views.plat.body;
         if !b.grounded || b.y < GROUND - 0.01 {
             return false;
         }
-        let part = self.plat.part;
+        let part = self.views.plat.part;
         if (b.x - WAY_UP_X).abs() < WAY_REACH {
             if part > 0 {
                 self.plat_show_part(part - 1, true, cx);
@@ -147,7 +148,7 @@ impl FileList {
             }
             return true;
         }
-        if (b.x - self.plat.level.way_on_x()).abs() < WAY_REACH {
+        if (b.x - self.views.plat.level.way_on_x()).abs() < WAY_REACH {
             if part + 1 < self.plat_parts() {
                 self.plat_show_part(part + 1, false, cx);
             } else if let Some(next) = self.plat_next_folder() {
@@ -165,7 +166,7 @@ impl FileList {
     pub(super) fn plat_use(&mut self, item: u32, cx: &mut Context<Self>) {
         if self.plat_is_stack(item) {
             self.plat_fan_out(item, cx);
-            let n = self.plat.stacks.get(&item).map_or(0, Vec::len);
+            let n = self.views.plat.stacks.get(&item).map_or(0, Vec::len);
             return self.plat_toast(tn!("plat.fanned_out", n, n), cx);
         }
         let path = self.item_path(item as usize);
@@ -205,7 +206,7 @@ impl FileList {
         match self.plat_focus_item() {
             Some(item) => {
                 self.plat_toggle(item);
-                self.plat.pose = Some((crate::anim::now(), true));
+                self.views.plat.pose = Some((crate::anim::now(), true));
             }
             None => self.plat_toast(t("plat.nothing_to_tag").to_owned(), cx),
         }
@@ -228,7 +229,7 @@ impl FileList {
 
     /// Back to the view the tab had before, at the same folder and selection.
     pub(super) fn plat_leave(&mut self, cx: &mut Context<Self>) {
-        self.plat.overlay = Overlay::None;
+        self.views.plat.overlay = Overlay::None;
         let mode = self.plat_back_to();
         self.set_mode(mode, cx);
     }

@@ -21,7 +21,7 @@ impl FileList {
         cx: &mut Context<Self>,
     ) -> bool {
         let ks = &e.keystroke;
-        if !matches!(self.fps.overlay, Overlay::None) {
+        if !matches!(self.views.fps.overlay, Overlay::None) {
             return self.fps_panel_key(ks, window, cx);
         }
         let m = ks.modifiers;
@@ -35,7 +35,7 @@ impl FileList {
             return true;
         };
         if action.held() {
-            self.fps.held |= keys_bit(action);
+            self.views.fps.held |= keys_bit(action);
             cx.notify();
             return true;
         }
@@ -61,17 +61,17 @@ impl FileList {
         if let Some(action) = Shared::get(cx).settings.fps.keys.action(&ks.key)
             && action.held()
         {
-            self.fps.held &= !keys_bit(action);
+            self.views.fps.held &= !keys_bit(action);
         }
     }
 
     /// Opens a panel over the world (the pointer goes free); the same panel again closes it.
     pub(super) fn fps_open(&mut self, overlay: Overlay, cx: &mut Context<Self>) {
-        let same = std::mem::discriminant(&overlay) == std::mem::discriminant(&self.fps.overlay)
+        let same = std::mem::discriminant(&overlay) == std::mem::discriminant(&self.views.fps.overlay)
             && !matches!(overlay, Overlay::List(_));
         // The next frame frees the pointer (a panel is used with it).
-        self.fps.held = 0;
-        self.fps.overlay = if same { Overlay::None } else { overlay };
+        self.views.fps.held = 0;
+        self.views.fps.overlay = if same { Overlay::None } else { overlay };
         self.fps_refresh_list(cx);
         cx.notify();
     }
@@ -108,11 +108,11 @@ impl FileList {
 
     /// Whether the view carries files (the inventory is not empty).
     pub fn fps_carries(&self) -> bool {
-        self.is_fps() && !self.fps.inventory.is_empty()
+        self.is_fps() && !self.views.fps.inventory.is_empty()
     }
 
     /// Whether the view has something to pick up (a selection or an aimed item).
     pub fn fps_can_pick_up(&self) -> bool {
-        self.is_fps() && (self.sel.count() > 0 || self.fps.aim.and_then(|t| self.fps_target_item(t)).is_some())
+        self.is_fps() && (self.sel.count() > 0 || self.views.fps.aim.and_then(|t| self.fps_target_item(t)).is_some())
     }
 }

@@ -48,7 +48,7 @@ impl FileList {
     pub(super) fn plat_house_draws(&self, cam_x: f32, width: f32, out: &mut Vec<HouseDraw>) {
         out.clear();
         let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
-        for (k, h) in self.plat.level.houses.iter().enumerate() {
+        for (k, h) in self.views.plat.level.houses.iter().enumerate() {
             let x = h.x0 * T + (HOUSE_W * T - WIDE as f32) / 2.0;
             if x + WIDE as f32 + 4.0 < cam_x || x - 4.0 > cam_x + width {
                 continue;
@@ -64,7 +64,7 @@ impl FileList {
                 h: house::height(self.plat_count(h.item)) * T - ROOF as f32,
                 pic: self.plat_pic(h.item),
                 lit: house::lit(newest, now),
-                focused: self.plat.house == Some(k) && self.plat.at.is_none(),
+                focused: self.views.plat.house == Some(k) && self.views.plat.at.is_none(),
                 alpha: if h.hidden { 0.6 } else { 1.0 },
                 wall,
             });

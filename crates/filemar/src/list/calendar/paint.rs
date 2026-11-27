@@ -31,7 +31,7 @@ impl FileList {
     ) {
         let whole = super::super::geom::Rect::from_bounds(bounds);
         (self.body, self.origin) = (whole, whole.min);
-        self.calendar.area = whole.shrink2(v2(ts::MARGIN, ts::MARGIN));
+        self.views.calendar.area = whole.shrink2(v2(ts::MARGIN, ts::MARGIN));
         self.calendar_sync(cx);
         self.calendar_sync_items();
         let colors = CalendarColors::new(self.palette);
@@ -42,11 +42,11 @@ impl FileList {
         let chart = self.calendar_list_place();
         let mut pt = Painter::new(window, cx);
         self.calendar_layout(chart, &mut pt);
-        let free = over && self.calendar.press.is_none();
-        self.calendar.hovered = if free { self.calendar_spot(pointer) } else { None };
-        self.calendar.tip = self.calendar.hovered.and_then(|s| Some((self.calendar_spot_rect(s)?, s)));
+        let free = over && self.views.calendar.press.is_none();
+        self.views.calendar.hovered = if free { self.calendar_spot(pointer) } else { None };
+        self.views.calendar.tip = self.views.calendar.hovered.and_then(|s| Some((self.calendar_spot_rect(s)?, s)));
         pt.rect(whole, 0.0, colors.ground);
-        let empty = self.calendar.table.as_deref().map(|t| t.counts(self.calendar.kind).is_empty());
+        let empty = self.views.calendar.table.as_deref().map(|t| t.counts(self.views.calendar.kind).is_empty());
         match empty {
             None => {
                 let text = self.calendar_status().unwrap_or_default();
@@ -65,7 +65,7 @@ impl FileList {
     }
 
     fn paint_calendar_years(&self, pt: &mut Painter, colors: &CalendarColors) {
-        let cal = &self.calendar;
+        let cal = &*self.views.calendar;
         let Some(table) = cal.table.as_deref() else { return };
         let counts = table.counts(cal.kind);
         let now = filemar_core::dir_reader::unix_secs(std::time::SystemTime::now());

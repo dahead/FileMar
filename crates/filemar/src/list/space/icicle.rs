@@ -16,7 +16,7 @@ use filemar_core::space::icicle::{self, Frame};
 impl FileList {
     /// Lays out this frame's bars into the hit list; returns whether a glide still runs.
     pub(super) fn icicle_layout(&mut self, now: f64, duration: f32) -> bool {
-        let sp = &mut self.space;
+        let sp = &mut *self.views.space;
         sp.hits.clear();
         let Some(tree) = sp.tree.clone() else { return false };
         let area = sp.area;
@@ -48,10 +48,10 @@ impl FileList {
     }
 
     pub(super) fn paint_icicle_bars(&mut self, pt: &mut Painter, colors: &SpaceColors) {
-        let Some(tree) = self.space.tree.clone() else { return };
-        let area = self.space.area;
-        let hits = std::mem::take(&mut self.space.hits);
-        let hovered = self.space.hovered;
+        let Some(tree) = self.views.space.tree.clone() else { return };
+        let area = self.views.space.area;
+        let hits = std::mem::take(&mut self.views.space.hits);
+        let hovered = self.views.space.hovered;
         let mut size = String::new();
         for h in &hits {
             let node = (h.node != NONE).then(|| &tree.nodes[h.node as usize]);
@@ -64,10 +64,10 @@ impl FileList {
             if selected {
                 pt.stroke(h.rect, ts::RADIUS, ts::OUTLINE, colors.selected);
             }
-            if self.space.drop == Some(h.node) && h.node != NONE {
+            if self.views.space.drop == Some(h.node) && h.node != NONE {
                 pt.stroke(h.rect, ts::RADIUS, ts::OUTLINE, colors.selected);
             }
-            if self.keyboard_focus && self.space.cursor == Some(h.node) {
+            if self.keyboard_focus && self.views.space.cursor == Some(h.node) {
                 pt.stroke(h.rect, ts::RADIUS, 1.0, colors.focus_ring);
             }
             let Some(n) = node else { continue };
@@ -92,6 +92,6 @@ impl FileList {
                 pt.line(&size_line, right - size_w, cy, Size::Small);
             }
         }
-        self.space.hits = hits;
+        self.views.space.hits = hits;
     }
 }

@@ -62,28 +62,28 @@ impl FileList {
     pub(super) fn timeline_recent(&mut self) {
         // Unix seconds without the time zone's work: only the distance to the files' times counts.
         let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
-        let key = (self.timeline.placed, now.div_euclid(60));
-        if self.timeline.recent.key == Some(key) {
+        let key = (self.views.timeline.placed, now.div_euclid(60));
+        if self.views.timeline.recent.key == Some(key) {
             return;
         }
         let since = now - tm::RECENT;
-        let mut r = std::mem::take(&mut self.timeline.recent);
+        let mut r = std::mem::take(&mut self.views.timeline.recent);
         r.key = Some(key);
         r.by_pos.clear();
-        r.by_pos.extend(self.timeline.by_pos.iter().map(|&i| {
+        r.by_pos.extend(self.views.timeline.by_pos.iter().map(|&i| {
             let it = self.listing.item(i as usize);
             !it.is_dir() && it.modified >= since
         }));
         r.towers.clear();
-        r.towers.extend(self.timeline.sky.towers.iter().map(|t| r.by_pos[t.positions()].contains(&true)));
-        self.timeline.recent = r;
+        r.towers.extend(self.views.timeline.sky.towers.iter().map(|t| r.by_pos[t.positions()].contains(&true)));
+        self.views.timeline.recent = r;
     }
 
     /// The sky by age over the plain sky, below the stars: deep night laid over the oldest side, fading out towards
     /// the newest, and the dawn glow rising from the horizon over the newest side (in slices along the view, each
     /// with the dawn of its middle).
     pub(super) fn paint_age(&self, pt: &mut Painter, c: &SkyColors) {
-        let tl = &self.timeline;
+        let tl = &*self.views.timeline;
         let f = tl.frame;
         if tl.sky.is_empty() {
             return;
@@ -112,14 +112,14 @@ impl FileList {
 
     /// The stars, fading on the dawn side.
     pub(super) fn paint_timeline_stars(&self, pt: &mut Painter, c: &SkyColors, offset: f32) {
-        let tl = &self.timeline;
+        let tl = &*self.views.timeline;
         fx::paint_stars(pt, &tl.frame, c, offset, |u| tl.dawn(u));
     }
 
     /// The coarser unit's silhouettes behind the towers: one per group in view, as tall as its total against the
     /// tallest group's, growing with the towers in a time travel. None where there is only one group.
     pub(super) fn paint_backdrop(&self, pt: &mut Painter, c: &SkyColors, now: f64) {
-        let tl = &self.timeline;
+        let tl = &*self.views.timeline;
         let sky = &tl.sky;
         if sky.groups.len() < 2 || sky.group_max <= 0.0 {
             return;
@@ -141,7 +141,7 @@ impl FileList {
 
     /// The darker ground under the towers of weekend days and night hours, one strip per run of such towers.
     pub(super) fn paint_ground_rest(&self, pt: &mut Painter, c: &SkyColors) {
-        let tl = &self.timeline;
+        let tl = &*self.views.timeline;
         let f = tl.frame;
         let (u0, u1) = f.lane_range();
         let (w, p) = (tl.bar(), tl.sky.pitch());

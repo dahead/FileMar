@@ -30,7 +30,7 @@ impl Timeline {
 impl FileList {
     /// The hovered segment for its tooltip (a thin one gets a slightly larger target).
     pub(super) fn timeline_tip(&self) -> Option<(Rect, u32)> {
-        let tl = &self.timeline;
+        let tl = &*self.views.timeline;
         let Some(Hit::Segment(pos)) = tl.hovered else { return None };
         if tl.input.range.is_some() {
             return None;
@@ -68,7 +68,7 @@ impl FileList {
 
     /// The tooltip of a mark (the hovered jump's dots or cut tower's fade) on screen, and a key of what it shows.
     pub(in crate::list) fn timeline_mark_tip(&self) -> Option<(Rect, u64)> {
-        let tl = &self.timeline;
+        let tl = &*self.views.timeline;
         if !self.is_timeline() || tl.input.range.is_some() {
             return None;
         }
@@ -83,7 +83,7 @@ impl FileList {
     /// The text of the mark's tooltip: the empty span a jump skips, or how much taller a cut tower is and how many
     /// items its fade hides.
     pub(in crate::list) fn timeline_mark_tip_text(&self) -> String {
-        let tl = &self.timeline;
+        let tl = &*self.views.timeline;
         let mut buf = String::new();
         match tl.hovered {
             Some(Hit::Gap(i)) => {

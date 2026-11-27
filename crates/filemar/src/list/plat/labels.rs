@@ -76,7 +76,7 @@ impl FileList {
 
     /// What the way on at the right end leads to (`None`: nowhere).
     pub(super) fn plat_way_on_text(&self) -> Option<String> {
-        let (part, parts) = (self.plat.part, self.plat_parts());
+        let (part, parts) = (self.views.plat.part, self.plat_parts());
         if part + 1 < parts {
             return Some(tf!("plat.part_of", part + 2, parts));
         }
@@ -85,37 +85,37 @@ impl FileList {
 
     pub(super) fn plat_paint_labels(&mut self, pt: &mut Painter) {
         let (fill, text, dim) = self.plat_label_colors(pt.cx);
-        let a = self.plat.area;
-        let (cam_x, w) = (self.plat.cam.map_or(0.0, |c| c.0), self.plat.canvas.w as f32);
+        let a = self.views.plat.area;
+        let (cam_x, w) = (self.views.plat.cam.map_or(0.0, |c| c.0), self.views.plat.canvas.w as f32);
         let visible = |x: f32| x + 4.0 * T >= cam_x && x - 4.0 * T <= cam_x + w;
-        let slot = 3.0 * T * self.plat.px - 6.0;
+        let slot = 3.0 * T * self.views.plat.px - 6.0;
         let ground = GROUND * T;
         // The ways at both ends.
-        let up = if self.plat.part > 0 {
-            tf!("plat.part_of", self.plat.part, self.plat_parts())
+        let up = if self.views.plat.part > 0 {
+            tf!("plat.part_of", self.views.plat.part, self.plat_parts())
         } else {
             let name = self.plat_parent_name();
             if name.is_empty() { t("plat.top_level_short").to_owned() } else { name }
         };
         let at = self.plat_to_screen(WAY_UP_X * T, ground - super::art::DOOR_H as f32 - 3.0);
-        let arrow = if self.plat.part > 0 { "←" } else { "↑" };
+        let arrow = if self.views.plat.part > 0 { "←" } else { "↑" };
         plate(pt, at, &[(&format!("{arrow} {up}"), Size::Body, tp::WAY_UP)], fill, true, tp::LABEL_MAX);
         if let Some(on) = self.plat_way_on_text() {
-            let x = self.plat.level.way_on_x() * T;
+            let x = self.views.plat.level.way_on_x() * T;
             let at = self.plat_to_screen(x, ground - super::art::DOOR_H as f32 - 3.0);
             plate(pt, at, &[(&format!("{on} →"), Size::Body, tp::WAY_ON)], fill, true, tp::LABEL_MAX);
         }
-        for p in &self.plat.level.posts {
+        for p in &self.views.plat.level.posts {
             if !visible(p.x * T) {
                 continue;
             }
             let label = self.plat_sign_text(p.sign);
-            let c = self.plat_to_screen(p.x * T, self.plat.level.floor_at(p.x) * T - 28.0);
-            let (line, _) = pt.name_line_in(&label, Size::Map, tp::SIGN_TEXT, 28.0 * self.plat.px - 4.0);
+            let c = self.plat_to_screen(p.x * T, self.views.plat.level.floor_at(p.x) * T - 28.0);
+            let (line, _) = pt.name_line_in(&label, Size::Map, tp::SIGN_TEXT, 28.0 * self.views.plat.px - 4.0);
             pt.line(&line, c.x - f32::from(line.width()) / 2.0, c.y, Size::Map);
         }
-        for (k, o) in self.plat.level.objects.iter().enumerate() {
-            if !visible(o.x * T) || self.plat.at == Some(k) {
+        for (k, o) in self.views.plat.level.objects.iter().enumerate() {
+            if !visible(o.x * T) || self.views.plat.at == Some(k) {
                 continue;
             }
             let top = super::render::pic_height(self.plat_pic(o.item));
@@ -134,10 +134,10 @@ impl FileList {
     /// info bubble instead.
     fn plat_paint_house_labels(&self, pt: &mut Painter) {
         let (fill, text, dim) = self.plat_label_colors(pt.cx);
-        let (cam_x, w) = (self.plat.cam.map_or(0.0, |c| c.0), self.plat.canvas.w as f32);
-        let room = HOUSE_W * T * self.plat.px - 2.0;
-        for (k, h) in self.plat.level.houses.iter().enumerate() {
-            if h.x1 * T < cam_x || h.x0 * T > cam_x + w || self.plat.house == Some(k) {
+        let (cam_x, w) = (self.views.plat.cam.map_or(0.0, |c| c.0), self.views.plat.canvas.w as f32);
+        let room = HOUSE_W * T * self.views.plat.px - 2.0;
+        for (k, h) in self.views.plat.level.houses.iter().enumerate() {
+            if h.x1 * T < cam_x || h.x0 * T > cam_x + w || self.views.plat.house == Some(k) {
                 continue;
             }
             let top = GROUND - TERRACE - filemar_core::plat::house::height(self.plat_count(h.item));

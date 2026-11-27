@@ -23,9 +23,10 @@ impl FileList {
     /// Starts reading the tree below the root.
     pub(super) fn space_scan(&mut self, local: bool) {
         let (loading, stamp) = (self.is_loading(), self.built_stamp());
-        let sc = &mut self.space.scan;
+        let space = &mut *self.views.space;
+        let sc = &mut space.scan;
         sc.restart();
-        let Some(root) = self.space.root.clone() else { return };
+        let Some(root) = space.root.clone() else { return };
         if !local {
             if loading {
                 sc.set_source(None);
@@ -41,7 +42,7 @@ impl FileList {
             let tree = filemar_core::space::flat(root, items);
             return self.space_swap_tree(Arc::new(tree), order);
         }
-        sc.set_source(Some(Source::Disk { refreshes: self.space.refreshes }));
+        sc.set_source(Some(Source::Disk { refreshes: space.refreshes }));
         let (id, control) = sc.start();
         let (send, reader) = (self.sender(), self.platform.dir_reader());
         let _ = std::thread::Builder::new().name("space-scan".into()).spawn(move || {
@@ -55,12 +56,12 @@ impl FileList {
     /// Brings the tab's folder's level of the tree up to date with the list's items on a worker (the watcher saw a
     /// change there), scanning only subfolders that are new; without a tree or that folder in it, scans again.
     pub(super) fn space_patch(&mut self) {
-        let tree = self.space.tree.clone();
+        let tree = self.views.space.tree.clone();
         let Some((tree, folder)) = tree.and_then(|t| filemar_core::space::node_of(&t, &self.folder).map(|f| (t, f)))
         else {
             return self.space_scan(true);
         };
-        let (id, control) = self.space.scan.start_patch();
+        let (id, control) = self.views.space.scan.start_patch();
         let (send, listing, reader) = (self.sender(), self.listing.clone(), self.platform.dir_reader());
         let _ = std::thread::Builder::new().name("space-patch".into()).spawn(move || {
             let mut tree = UsageTree::clone(&tree);
@@ -84,20 +85,20 @@ impl FileList {
 
     /// The view went: its walk of the disk stops (a stopped patch is made again when it comes back).
     pub(in crate::list) fn space_leave(&mut self) {
-        if self.space.scan.stop() {
-            self.space.stale = true;
+        if self.views.space.scan.stop() {
+            self.views.space.stale = true;
         }
     }
 
     /// A message of scan `id` arrived; one of an older scan is dropped.
     pub(in crate::list) fn set_space(&mut self, id: u64, msg: SpaceMsg) {
-        if id != self.space.scan.run() {
+        if id != self.views.space.scan.run() {
             return;
         }
         match msg {
-            SpaceMsg::Progress(p) => self.space.scan.set_progress(p),
+            SpaceMsg::Progress(p) => self.views.space.scan.set_progress(p),
             SpaceMsg::Done(tree) => {
-                self.space.scan.finish();
+                self.views.space.scan.finish();
                 self.space_swap_tree(tree, Vec::new());
             }
         }
@@ -107,13 +108,13 @@ impl FileList {
     /// nodes, the keyboard focus and the folder of the sunburst's side list are found again in it by their paths (a
     /// new scan of the same root), the focus is the tab's folder, shown whole.
     fn space_swap_tree(&mut self, tree: Arc<UsageTree>, flat: Vec<u32>) {
-        let old = self.space.tree.take();
+        let old = self.views.space.tree.take();
         let path =
             |n: u32| old.as_deref().filter(|t| n != super::NONE && (n as usize) < t.nodes.len()).map(|t| t.path(n));
-        let picked: Vec<_> = self.space.picked.iter().filter_map(|&n| path(n)).collect();
-        let cursor = self.space.cursor.and_then(path);
-        let listed = path(self.space.listed);
-        let sp = &mut self.space;
+        let picked: Vec<_> = self.views.space.picked.iter().filter_map(|&n| path(n)).collect();
+        let cursor = self.views.space.cursor.and_then(path);
+        let listed = path(self.views.space.listed);
+        let sp = &mut *self.views.space;
         let find = |p: &std::path::Path| filemar_core::space::node_of(&tree, p);
         sp.picked = picked.iter().filter_map(|p| find(p)).collect();
         sp.cursor = cursor.as_deref().and_then(find);

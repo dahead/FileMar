@@ -129,7 +129,7 @@ impl FileList {
 
     /// The tooltip to show: the hovered square or row on screen and a key of what it shows.
     pub(in crate::list) fn calendar_tip(&self) -> Option<(Rect, u64)> {
-        let (rect, spot) = self.calendar.tip.filter(|_| self.is_calendar())?;
+        let (rect, spot) = self.views.calendar.tip.filter(|_| self.is_calendar())?;
         let key = match spot {
             Spot::Day(d) => d as u64,
             Spot::Row(k) | Spot::Folder(k) => (1 << 40) | k as u64,
@@ -140,19 +140,22 @@ impl FileList {
 
     /// The list was refreshed: the calendar scans again.
     pub(in crate::list) fn calendar_refreshed(&mut self) {
-        self.calendar.refreshes += 1;
+        // A state not made yet has no scan to tell apart from a refreshed one.
+        if let Some(state) = self.views.calendar.made_mut() {
+            state.refreshes += 1;
+        }
     }
 
     /// The watcher changed the shown folder: the calendar patches it in once its scan is done.
     pub(in crate::list) fn calendar_changes(&mut self, changed: bool) {
-        if changed && self.calendar.root.is_some() {
-            self.calendar.stale = true;
+        if changed && self.views.calendar.root.is_some() {
+            self.views.calendar.stale = true;
         }
     }
 
     /// The table the day list's files come from: the whole one, or the selected days' own.
     fn calendar_list_table(&self) -> Option<&Arc<Table>> {
-        let cal = &self.calendar;
+        let cal = &*self.views.calendar;
         let table = cal.table.as_ref()?;
         if table.complete {
             return Some(table);
@@ -165,14 +168,14 @@ impl FileList {
     /// years stay until the new table arrives. Follows the date setting.
     fn calendar_sync(&mut self, cx: &gpui::App) {
         let kind = Shared::get(cx).settings.calendar_date;
-        if kind != self.calendar.kind {
-            self.calendar.kind = kind;
-            self.calendar.picked.clear();
-            self.calendar.repick.clear();
+        if kind != self.views.calendar.kind {
+            self.views.calendar.kind = kind;
+            self.views.calendar.picked.clear();
+            self.views.calendar.repick.clear();
         }
         let local = self.search.is_none() && self.has_local_items();
-        if self.calendar.root.as_deref() != Some(self.folder.as_path()) {
-            let cal = &mut self.calendar;
+        if self.views.calendar.root.as_deref() != Some(self.folder.as_path()) {
+            let cal = &mut *self.views.calendar;
             cal.root = Some(self.folder.clone());
             cal.table = None;
             cal.picked.clear();
@@ -182,11 +185,15 @@ impl FileList {
             cal.files.clear();
             cal.files_version += 1;
             self.calendar_scan(local);
-        } else if !self.calendar.scan.job.fits(Source::of(local, self.built_stamp(), self.calendar.refreshes)) {
-            self.calendar.stale = false;
+        } else if !self.views.calendar.scan.job.fits(Source::of(
+            local,
+            self.built_stamp(),
+            self.views.calendar.refreshes,
+        )) {
+            self.views.calendar.stale = false;
             self.calendar_scan(local);
-        } else if self.calendar.stale && !self.calendar.scan.job.running() && local && !self.is_loading() {
-            self.calendar.stale = false;
+        } else if self.views.calendar.stale && !self.views.calendar.scan.job.running() && local && !self.is_loading() {
+            self.views.calendar.stale = false;
             self.calendar_patch();
         }
         self.calendar_sync_files();
@@ -196,11 +203,11 @@ impl FileList {
     /// every file reads them with a scan of their own. For the same days in a new table the list keeps its scroll
     /// and the picked files are picked again.
     fn calendar_sync_files(&mut self) {
-        let cal = &self.calendar;
+        let cal = &*self.views.calendar;
         let (Some(range), Some(table)) = (cal.range, cal.table.clone()) else {
-            if !self.calendar.files.is_empty() {
-                self.calendar.files.clear();
-                self.calendar.files_version += 1;
+            if !self.views.calendar.files.is_empty() {
+                self.views.calendar.files.clear();
+                self.views.calendar.files_version += 1;
             }
             return;
         };
@@ -211,7 +218,7 @@ impl FileList {
         let own = cal.range_table.as_ref().filter(|r| r.0 == key).map(|r| r.1.clone());
         let source = if table.complete { Some(table) } else { own };
         let same_days = cal.files_key.is_some_and(|k| (k.1, k.2) == (key.1, key.2));
-        let cal = &mut self.calendar;
+        let cal = &mut *self.views.calendar;
         if !same_days {
             cal.list_scroll = 0.0;
             cal.repick.clear();
@@ -232,7 +239,7 @@ impl FileList {
 
     /// Selects the days `from..=to` (in any order) and lists their files.
     fn calendar_set_range(&mut self, from: Day, to: Day) {
-        self.calendar.range = Some((from.min(to), from.max(to)));
+        self.views.calendar.range = Some((from.min(to), from.max(to)));
         self.calendar_sync_files();
     }
 
@@ -243,12 +250,12 @@ impl FileList {
             return None;
         }
         let (mut size, mut files) = (String::new(), String::new());
-        if let Some(p) = self.calendar.scan.job.progress() {
+        if let Some(p) = self.views.calendar.scan.job.progress() {
             size_human(p.bytes, &mut size);
             thousands(p.files, &mut files);
             return Some(filemar_core::tf!("disk.scanning_files", size, files));
         }
-        let table = self.calendar.table.as_deref()?;
+        let table = self.views.calendar.table.as_deref()?;
         size_human(table.total_bytes, &mut size);
         thousands(table.total_files, &mut files);
         Some(filemar_core::tf!("disk.size_in_files", size, files))

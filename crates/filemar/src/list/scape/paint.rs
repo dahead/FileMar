@@ -35,43 +35,43 @@ impl FileList {
         cx: &mut Context<Self>,
     ) {
         let area = Rect::from_bounds(bounds);
-        (self.scape.area, self.body, self.origin) = (area, area, area.min);
+        (self.views.scape.area, self.body, self.origin) = (area, area, area.min);
         self.scape_sync(cx);
         let moving = self.scape_tick(window.modifiers().shift);
         let now = crate::anim::now();
-        self.scape.live.on = !crate::anim::transitions_off(&crate::shared::Shared::get(cx).settings);
-        let changing = self.scape.live.moving(now);
+        self.views.scape.live.on = !crate::anim::transitions_off(&crate::shared::Shared::get(cx).settings);
+        let changing = self.views.scape.live.moving(now);
         self.scape_layout_map(area, cx);
         let over = hitbox.is_hovered(window) && !self.scape_in_map(self.pointer.pos);
         if !over {
-            (self.scape.hovered, self.scape.roads.hovered, self.scape.roads.way) = (None, None, None);
+            (self.views.scape.hovered, self.views.scape.roads.hovered, self.views.scape.roads.way) = (None, None, None);
         } else if moving {
             // The landscape moves under a resting pointer.
-            self.scape.hovered = self.scape_pick(self.pointer.pos);
-            let (road, way) = self.scape_hover_lines(self.pointer.pos, self.scape.hovered.is_none());
-            (self.scape.roads.hovered, self.scape.roads.way) = (road, way);
+            self.views.scape.hovered = self.scape_pick(self.pointer.pos);
+            let (road, way) = self.scape_hover_lines(self.pointer.pos, self.views.scape.hovered.is_none());
+            (self.views.scape.roads.hovered, self.views.scape.roads.way) = (road, way);
         }
-        let colors = ScapeColors::new(self.palette, self.scape.daylight());
-        let pr = self.scape.projector();
+        let colors = ScapeColors::new(self.palette, self.views.scape.daylight());
+        let pr = self.views.scape.projector();
         let budget = if crate::anim::software_rendering() { sm::BLOCK_BUDGET_SOFTWARE } else { sm::BLOCK_BUDGET };
-        let mut visible = std::mem::take(&mut self.scape.visible);
-        let mut labels = std::mem::take(&mut self.scape.labels);
-        view::visible(&self.scape.scene, &pr, sm::DRAW_DISTANCE, budget, &mut visible);
-        let camera = self.scape.camera;
+        let mut visible = std::mem::take(&mut self.views.scape.visible);
+        let mut labels = std::mem::take(&mut self.views.scape.labels);
+        view::visible(&self.views.scape.scene, &pr, sm::DRAW_DISTANCE, budget, &mut visible);
+        let camera = self.views.scape.camera;
         let mut painter = Painter::new(window, cx);
         painter.clipped(area, |pt| {
             ground::sky_and_ground(pt, &pr, &camera, area, &colors);
             // Geometry in layers: inside one, GPUI keeps the painting order without working out overlaps one by one
             // (most of a primitive's cost), but paints all its rectangles before its paths. So the ground's lines and
             // the platforms come first, then the files: small (far) ones as rectangles under the near ones' paths.
-            let platforms = visible.partition_point(|v| self.scape.scene.blocks[v.0 as usize].is_platform());
+            let platforms = visible.partition_point(|v| self.views.scape.scene.blocks[v.0 as usize].is_platform());
             if changing {
                 self.scape_live_entries(&mut visible, platforms, camera.pos, now);
             }
             pt.window.paint_layer(area.bounds(), |window| {
                 ground::grid(window, &pr, &camera, &colors);
-                let (roads, scene) = (&self.scape.roads, &self.scape.scene);
-                let (trail, found) = (&self.scape.trail.lines, &self.scape.beams.wires);
+                let (roads, scene) = (&self.views.scape.roads, &self.views.scape.scene);
+                let (trail, found) = (&self.views.scape.trail.lines, &self.views.scape.beams.wires);
                 let way = roads.way.map_or(&[][..], |(r, m)| scene.way(&scene.road_members(r)[m]));
                 ground::links(window, &pr, scene, (roads.hovered, roads.chosen), (trail, found, way), &colors);
                 self.paint_blocks(window, &pr, &visible[..platforms], &colors);
@@ -88,7 +88,7 @@ impl FileList {
             self.paint_map(pt, &colors);
             self.paint_info(pt, area, &colors);
         });
-        (self.scape.visible, self.scape.labels) = (visible, labels);
+        (self.views.scape.visible, self.views.scape.labels) = (visible, labels);
         if moving || changing {
             crate::anim::request_frame(window, cx);
         }
@@ -106,7 +106,7 @@ impl FileList {
                 self.paint_live_block(window, pr, b - LIVE_BASE, dist, c, now, &mut poly);
                 continue;
             }
-            let block = &self.scape.scene.blocks[b as usize];
+            let block = &self.views.scape.scene.blocks[b as usize];
             let state = if fsn { self.fsn_state(block, c) } else { State::PLAIN };
             let (selected, focused, faded_out) = match block.owner {
                 Owner::Row(row) => {
@@ -114,7 +114,7 @@ impl FileList {
                     let it = self.listing.item(item as usize);
                     (self.sel.is_selected(item), focus == Some(item), self.fade(item, it) < 1.0)
                 }
-                Owner::Node(n) => (self.scape.picked.contains(&n), false, false),
+                Owner::Node(n) => (self.views.scape.picked.contains(&n), false, false),
                 Owner::Root | Owner::Behind(_) => (false, false, false),
             };
             let mut base = state.material.unwrap_or_else(|| self.scape_color(block.look, block.patina, c));
@@ -131,11 +131,11 @@ impl FileList {
             }
             // The platform a drag hovers over rises towards the pointer; a new block grows out of its platform.
             let mut aabb = block.aabb;
-            let grown = self.scape.live.grown(b, now);
+            let grown = self.views.scape.live.grown(b, now);
             if grown < 1.0 {
                 aabb.max.y = aabb.min.y + (aabb.max.y - aabb.min.y) * grown.max(0.02);
             }
-            if self.scape.drop_block == Some(b) {
+            if self.views.scape.drop_block == Some(b) {
                 aabb.max.y += sm::DROP_RISE;
                 tint(c.accent, 0.5, &mut base);
             }
@@ -143,7 +143,7 @@ impl FileList {
             if selected {
                 if fsn { tint(WHITE, sm::CONE_LIT, &mut base) } else { tint(c.accent, 0.6, &mut base) }
             }
-            if self.scape.hovered == Some(b) {
+            if self.views.scape.hovered == Some(b) {
                 tint(WHITE, 0.2, &mut base);
             }
             // The FSN view shows hidden and cut items by their bodies instead.
@@ -155,7 +155,7 @@ impl FileList {
             }
             // A small block is two rectangles (its body and its top) instead of three sides: at a few pixels the
             // shapes look the same, and rectangles cost GPUI a fraction of a path.
-            let marked = selected || focused || self.scape.hovered == Some(b);
+            let marked = selected || focused || self.views.scape.hovered == Some(b);
             if !marked
                 && !block.is_platform()
                 && pr.pixels(aabb.radius() * 2.0, dist) < sm::DETAIL_PIXELS
@@ -261,11 +261,11 @@ impl FileList {
             if b >= LIVE_BASE {
                 continue;
             }
-            let block = &self.scape.scene.blocks[b as usize];
+            let block = &self.views.scape.scene.blocks[b as usize];
             if block.is_platform() && self.scape_on_road(b) {
                 continue;
             }
-            let marked = self.scape.hovered == Some(b)
+            let marked = self.views.scape.hovered == Some(b)
                 || matches!(block.owner, Owner::Root | Owner::Behind(0))
                 || self.scape_road_parent(b)
                 || self.scape_is_selected(block.owner);
@@ -282,9 +282,9 @@ impl FileList {
         }
         labels.sort_unstable_by(|a, b| b.1.total_cmp(&a.1));
         for &(b, dist) in labels.iter() {
-            let block = &self.scape.scene.blocks[b as usize];
+            let block = &self.views.scape.scene.blocks[b as usize];
             let Some(anchor) = pr.point(block.label_anchor()) else { continue };
-            let marked = self.scape.hovered == Some(b) || self.scape_is_selected(block.owner);
+            let marked = self.views.scape.hovered == Some(b) || self.scape_is_selected(block.owner);
             let text = if marked { c.accent } else { c.label_text };
             let alpha =
                 if block.is_platform() { (1.0 - dist / sm::PLATFORM_LABEL_DISTANCE).clamp(0.4, 1.0) } else { 1.0 };
@@ -314,10 +314,11 @@ impl FileList {
 
     /// The panel about the hovered item (else the focused one); returns its right edge.
     fn paint_item_panel(&self, pt: &mut Painter, area: Rect, c: &ScapeColors) -> Option<f32> {
-        let b = self.scape.hovered.or_else(|| self.sel.cursor.and_then(|i| self.scape_block_of_item(i)))?;
+        let b = self.views.scape.hovered.or_else(|| self.sel.cursor.and_then(|i| self.scape_block_of_item(i)))?;
         let mut lines: [String; 4] = Default::default();
         self.describe(b, &mut lines);
-        let (title, _) = pt.name_line(self.scape_name(self.scape.scene.blocks[b as usize].owner), c.label_text, 420.0);
+        let (title, _) =
+            pt.name_line(self.scape_name(self.views.scape.scene.blocks[b as usize].owner), c.label_text, 420.0);
         let rows = lines.each_ref().map(|l| (!l.is_empty()).then(|| pt.shape(l, Size::Small, c.label_text)));
         let shown = rows.iter().flatten();
         let width = shown.clone().map(|l| f32::from(l.width())).fold(f32::from(title.width()), f32::max);
@@ -341,7 +342,7 @@ impl FileList {
     pub(super) fn scape_is_selected(&self, owner: Owner) -> bool {
         match owner {
             Owner::Row(r) => self.sel.is_selected(self.view[r as usize]),
-            Owner::Node(n) => self.scape.picked.contains(&n),
+            Owner::Node(n) => self.views.scape.picked.contains(&n),
             Owner::Root | Owner::Behind(_) => false,
         }
     }
@@ -349,8 +350,8 @@ impl FileList {
     /// What the information panel says about block `b`: kind and size, a folder's total size, what is not shown,
     /// where it is.
     fn describe(&self, b: u32, out: &mut [String; 4]) {
-        let block = &self.scape.scene.blocks[b as usize];
-        let platform = self.scape.scene.group_of(b).filter(|g| g.first == b);
+        let block = &self.views.scape.scene.blocks[b as usize];
+        let platform = self.views.scape.scene.group_of(b).filter(|g| g.first == b);
         let more = platform.map_or(0, |g| g.more);
         if let Some(g) = platform
             && let Some(size) = g.size
@@ -374,7 +375,7 @@ impl FileList {
                 }
             }
             Owner::Node(n) => {
-                let Some(tree) = &self.scape.tree else { return };
+                let Some(tree) = &self.views.scape.tree else { return };
                 let node = &tree.nodes[n as usize];
                 match block.look {
                     Look::File(_) => format::size_human(node.size, &mut out[0]),

@@ -60,7 +60,7 @@ impl FileList {
     /// Splits the view `whole` into the map and the board at the right (as wide as `setting`, 0: the default);
     /// returns the map's area.
     pub(super) fn metro_split(&mut self, whole: Rect, setting: f32) -> Rect {
-        let b = &mut self.metro.board;
+        let b = &mut self.views.metro.board;
         if whole.width() < tm::BOARD_VIEW_MIN {
             b.rect = None;
             return whole;
@@ -74,7 +74,7 @@ impl FileList {
 
     /// Whether `p` is on the board's divider (or the divider is dragged).
     pub(super) fn metro_on_divider(&self, p: V2) -> bool {
-        let b = &self.metro.board;
+        let b = &self.views.metro.board;
         b.resize.is_some()
             || b.rect.is_some_and(|r| (p.x - r.left()).abs() <= tm::BOARD_GRIP && p.y >= r.top() && p.y < r.bottom())
     }
@@ -89,7 +89,7 @@ impl FileList {
         over: bool,
         stripes: bool,
     ) {
-        let Some(board) = self.metro.board.rect else {
+        let Some(board) = self.views.metro.board.rect else {
             self.scroll.to_item = None;
             return;
         };
@@ -113,7 +113,7 @@ impl FileList {
         self.layout = layout.clone();
         self.drop_lost_rename();
         let body = Rect::from_min_max(v2(board.left(), board.top() + tm::BOARD_TITLE), board.max);
-        (self.body, self.metro.board.body) = (body, body);
+        (self.body, self.views.metro.board.body) = (body, body);
         if self.pointer.band.is_none() {
             let on = over && body.contains(pointer) && !self.scroll.on_bar(pointer) && !self.metro_on_divider(pointer);
             self.pointer.hovered = if on { layout.hit(pointer - self.origin, n) } else { None };
@@ -123,7 +123,7 @@ impl FileList {
         pt.rect(board, 0.0, p.content);
         // The focus ring shows where the keyboard is: on the board or on the map.
         let keyboard = self.keyboard_focus;
-        self.keyboard_focus = keyboard && self.metro.board.focus;
+        self.keyboard_focus = keyboard && self.views.metro.board.focus;
         pt.clipped(body, |pt| details::paint(self, pt, &frame, ic, icon, stripes));
         self.keyboard_focus = keyboard;
         self.paint_band(pt, &frame);
@@ -159,15 +159,15 @@ impl FileList {
     /// A button went down on the board or its divider; returns whether the board took it.
     pub(super) fn metro_board_down(&mut self, e: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let p = V2::from_point(e.position);
-        let Some(board) = self.metro.board.rect else { return false };
+        let Some(board) = self.views.metro.board.rect else { return false };
         if e.button == MouseButton::Left && self.metro_on_divider(p) {
-            self.metro.board.resize = Some((p.x, board.width()));
+            self.views.metro.board.resize = Some((p.x, board.width()));
             return true;
         }
         if !board.contains(p) {
             return false;
         }
-        let mt = &mut self.metro;
+        let mt = &mut *self.views.metro;
         mt.picked.clear();
         mt.hovered = None;
         mt.board.focus = true;
@@ -181,7 +181,7 @@ impl FileList {
         let p = V2::from_point(e.position);
         let left = e.pressed_button == Some(MouseButton::Left);
         let on_divider = self.metro_on_divider(p);
-        let b = &mut self.metro.board;
+        let b = &mut self.views.metro.board;
         if let Some((x0, w0)) = b.resize {
             if left {
                 b.live = Some(w0 - (p.x - x0));
@@ -197,7 +197,7 @@ impl FileList {
             return true;
         }
         if over && (b.rect.is_some_and(|r| r.contains(p)) || on_divider) {
-            if self.metro.hovered.take().is_some() {
+            if self.views.metro.hovered.take().is_some() {
                 cx.notify();
             }
             self.mouse_move(p, false, e.modifiers, cx);
@@ -212,11 +212,11 @@ impl FileList {
 
     /// The left button went up; returns whether the board had it.
     pub(super) fn metro_board_up(&mut self, p: V2, cx: &mut Context<Self>) -> bool {
-        if self.metro.board.resize.is_some() {
+        if self.views.metro.board.resize.is_some() {
             self.metro_board_resized(cx);
             return true;
         }
-        if std::mem::take(&mut self.metro.board.pressed) {
+        if std::mem::take(&mut self.views.metro.board.pressed) {
             self.mouse_up(p, cx);
             return true;
         }
@@ -225,7 +225,7 @@ impl FileList {
 
     /// The divider was let go: the board's width as shown goes into the settings.
     fn metro_board_resized(&mut self, cx: &mut Context<Self>) {
-        let b = &mut self.metro.board;
+        let b = &mut self.views.metro.board;
         b.resize = None;
         let Some(width) = b.live.take().and(b.rect.map(|r| r.width())) else { return };
         cx.update_global::<Shared, _>(|s, _| {
@@ -240,7 +240,7 @@ impl FileList {
     /// The wheel over the board scrolls its rows; returns whether it was over the board.
     pub(super) fn metro_board_wheel(&mut self, e: &ScrollWheelEvent, cx: &mut Context<Self>) -> bool {
         let p = V2::from_point(e.position);
-        if !self.metro.board.rect.is_some_and(|r| r.contains(p)) {
+        if !self.views.metro.board.rect.is_some_and(|r| r.contains(p)) {
             return false;
         }
         if e.modifiers.control || e.modifiers.platform {
@@ -258,7 +258,7 @@ impl FileList {
 
     /// Whether the board's rows hold window point `p`.
     pub(in crate::list) fn metro_board_holds(&self, p: V2) -> bool {
-        self.metro.board.rect.is_some() && self.metro.board.body.contains(p)
+        self.views.metro.board.rect.is_some() && self.views.metro.board.body.contains(p)
     }
 
     /// The row of the board under window point `p`.
@@ -271,12 +271,12 @@ impl FileList {
 
     /// Whether the keyboard is on the board (the list's own keys then work on its rows).
     pub(in crate::list) fn metro_board_keys(&self) -> bool {
-        self.is_metro() && self.metro.board.has_keys()
+        self.is_metro() && self.views.metro.board.has_keys()
     }
 
     /// Where the rename field of row `row` goes: over its name on the board (`None` without the board).
     pub(in crate::list) fn metro_rename_rect(&self, row: usize) -> Option<Rect> {
-        self.metro.board.rect?;
+        self.views.metro.board.rect?;
         let item = self.layout.item_rect(row).translate(self.origin);
         let (x, w) = self.header.cols.iter().find(|c| c.0 == Column::Name).map(|c| (c.1, c.2))?;
         let left = item.left() + x + m::CELL_PAD + m::ICON_SMALL + m::ICON_GAP - 4.0;
@@ -287,29 +287,29 @@ impl FileList {
     /// A drag is over window point `p` outside the board's rows: a station's folder takes a drop (not a dragged one
     /// itself, nor one without access), the ground and the board's title the tab's folder.
     pub(in crate::list) fn metro_drop_target(&mut self, p: V2, dragged: &[PathBuf]) -> Option<PathBuf> {
-        if self.metro.board.rect.is_some_and(|r| r.contains(p)) {
+        if self.views.metro.board.rect.is_some_and(|r| r.contains(p)) {
             return Some(self.folder.clone());
         }
-        if !self.metro.area.contains(p) {
+        if !self.views.metro.area.contains(p) {
             return None;
         }
-        let Some(s) = self.metro.station_at(p) else { return Some(self.folder.clone()) };
-        let node = self.metro.map.stations[s as usize].node;
+        let Some(s) = self.views.metro.station_at(p) else { return Some(self.folder.clone()) };
+        let node = self.views.metro.map.stations[s as usize].node;
         if self.metro_flag(node, filemar_core::scape::scan::flags::DENIED) {
             return None;
         }
         let path = self.metro_path(node).filter(|path| !dragged.contains(path))?;
-        self.metro.drop = Some(s);
+        self.views.metro.drop = Some(s);
         Some(path)
     }
 
     /// The station a drag is over.
     pub(in crate::list) fn metro_drop_station(&self) -> Option<u32> {
-        self.metro.drop
+        self.views.metro.drop
     }
 
     /// The drag left the map: returns whether a station was its target.
     pub(in crate::list) fn metro_forget_drop(&mut self) -> bool {
-        self.metro.drop.take().is_some()
+        self.views.metro.drop.take().is_some()
     }
 }

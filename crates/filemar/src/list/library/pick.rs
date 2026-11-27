@@ -18,7 +18,7 @@ use std::path::PathBuf;
 impl FileList {
     /// The list item `spot` stands for: a volume of the first shelf, a subfolder's plate.
     pub(super) fn library_item(&self, spot: Spot) -> Option<u32> {
-        let lib = &self.library;
+        let lib = &*self.views.library;
         match spot {
             Spot::Book(0, k) => lib.files.get(k as usize).copied(),
             Spot::Plate(s) if s > 0 => lib.dirs.get(s as usize - 1).copied(),
@@ -77,7 +77,7 @@ impl FileList {
             self.sel.set(item, on);
             if on {
                 self.sel.cursor = Some(item);
-                self.library.seen_cursor = self.sel.cursor;
+                self.views.library.seen_cursor = self.sel.cursor;
             }
             return;
         }
@@ -92,7 +92,7 @@ impl FileList {
     /// Shift) the volumes from the last clicked one on, in the bookcase's order (on the shelves between those
     /// standing on their boards; an unread shelf has none yet).
     pub(super) fn library_select(&mut self, spot: Spot, toggle: bool, extend: bool) {
-        self.library.cursor = Some(spot);
+        self.views.library.cursor = Some(spot);
         let anchor = self.library_anchor().filter(|_| extend);
         if let (Some(Spot::Book(s0, k0)), Spot::Book(s1, k1)) = (anchor, spot) {
             if !toggle {
@@ -108,7 +108,7 @@ impl FileList {
             }
             return;
         }
-        self.library.anchor = self.library_path(spot).map(|(path, _)| (spot, path));
+        self.views.library.anchor = self.library_path(spot).map(|(path, _)| (spot, path));
         if toggle {
             let on = !self.library_selected(spot);
             return self.library_set(spot, on);
@@ -122,7 +122,7 @@ impl FileList {
 
     /// The volume a Shift click extends from, while it still shows what was clicked.
     fn library_anchor(&self) -> Option<Spot> {
-        let (spot, path) = self.library.anchor.as_ref()?;
+        let (spot, path) = self.views.library.anchor.as_ref()?;
         self.library_path(*spot).is_some_and(|(now, _)| now == *path).then_some(*spot)
     }
 
@@ -134,19 +134,19 @@ impl FileList {
 
     /// The keyboard follows the list's cursor where it moved without the view (type-ahead, select all).
     pub(super) fn library_follow_cursor(&mut self) {
-        if self.sel.cursor == self.library.seen_cursor {
+        if self.sel.cursor == self.views.library.seen_cursor {
             return;
         }
-        self.library.seen_cursor = self.sel.cursor;
+        self.views.library.seen_cursor = self.sel.cursor;
         let Some(item) = self.sel.cursor else { return };
-        let lib = &self.library;
+        let lib = &*self.views.library;
         let spot = match lib.files.iter().position(|&i| i == item) {
             Some(k) => Some(Spot::Book(0, k as u32)),
             None => lib.dirs.iter().position(|&i| i == item).map(|s| Spot::Plate(s as u32 + 1)),
         };
         if spot.is_some() {
-            self.library.cursor = spot;
-            self.library.reveal = true;
+            self.views.library.cursor = spot;
+            self.views.library.reveal = true;
         }
     }
 
@@ -173,7 +173,7 @@ impl FileList {
 
     /// Where the context menu opens from the keyboard: below the keyboard's piece, else a selected one in view.
     pub(in crate::list) fn library_context_anchor(&self) -> Option<gpui::Point<gpui::Pixels>> {
-        let lib = &self.library;
+        let lib = &*self.views.library;
         let rect = lib
             .cursor
             .and_then(|c| self.library_rect(c))
@@ -184,8 +184,8 @@ impl FileList {
 
     /// Where the rename field of list item `item` goes: over its plate or below its volume.
     pub(in crate::list) fn library_rename_rect(&self, item: u32) -> Option<Rect> {
-        let hit = self.library.hits.iter().find(|h| self.library_item(h.spot) == Some(item))?;
-        let (r, area) = (hit.rect, self.library.area);
+        let hit = self.views.library.hits.iter().find(|h| self.library_item(h.spot) == Some(item))?;
+        let (r, area) = (hit.rect, self.views.library.area);
         let h = m::LIST_ROW_HEIGHT - 4.0;
         let top = match hit.spot {
             Spot::Plate(_) => r.top() + ts::TEXT_PAD / 2.0,
@@ -198,7 +198,7 @@ impl FileList {
     /// The tooltip of `spot`: a volume's name, size and date; a plate's folder and how much its shelf holds; the end
     /// piece's count.
     pub(in crate::list) fn library_tip_text(&self) -> String {
-        let Some((_, spot)) = self.library.tip else { return String::new() };
+        let Some((_, spot)) = self.views.library.tip else { return String::new() };
         let mut buf = String::new();
         match spot {
             Spot::Book(..) => {
@@ -255,8 +255,8 @@ impl FileList {
 
     /// Why subfolder shelf `s` could not be read.
     fn library_shelf_error(&self, s: u32) -> Option<&str> {
-        let &item = self.library.dirs.get((s as usize).checked_sub(1)?)?;
-        match self.library.shelves.get(self.listing.os_name(item as usize))? {
+        let &item = self.views.library.dirs.get((s as usize).checked_sub(1)?)?;
+        match self.views.library.shelves.get(self.listing.os_name(item as usize))? {
             super::ShelfState::Failed { error, .. } => Some(error),
             _ => None,
         }
@@ -265,14 +265,14 @@ impl FileList {
     /// How many items shelf `s` holds (a subfolder's only once read).
     pub(super) fn library_shelf_count(&self, s: u32) -> Option<usize> {
         if s == 0 {
-            return Some(self.library.files.len());
+            return Some(self.views.library.files.len());
         }
         self.library_shelf(s).map(|r| r.shown.len())
     }
 
     /// How many volumes of shelf `s` its end piece stands for.
     pub(super) fn library_more(&self, s: u32) -> usize {
-        let placed = self.library.hits.iter().filter(|h| matches!(h.spot, Spot::Book(t, _) if t == s)).count();
+        let placed = self.views.library.hits.iter().filter(|h| matches!(h.spot, Spot::Book(t, _) if t == s)).count();
         self.library_shelf_count(s).unwrap_or(0).saturating_sub(placed)
     }
 
@@ -287,20 +287,20 @@ impl FileList {
         };
         let path = self.library_path(target).map_or_else(|| self.folder.clone(), |(p, _)| p);
         if dragged.iter().any(|d| path.starts_with(d)) {
-            self.library.drop = None;
+            self.views.library.drop = None;
             return None;
         }
-        self.library.drop = Some(target);
+        self.views.library.drop = Some(target);
         Some(path)
     }
 
     /// The drag left: no shelf lights up; returns whether one did.
     pub(in crate::list) fn library_forget_drop(&mut self) -> bool {
-        self.library.drop.take().is_some()
+        self.views.library.drop.take().is_some()
     }
 
     /// What a drag is over, as a key (the drop highlight changed when it changes).
     pub(in crate::list) fn library_drop_spot(&self) -> Option<u64> {
-        self.library.drop.map(Spot::key)
+        self.views.library.drop.map(Spot::key)
     }
 }

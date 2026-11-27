@@ -87,17 +87,18 @@ impl FileList {
     /// Starts the time travel (`new_folder`: with the full flash), landing at screen position `landing` along the
     /// axis, else on the cursor item's tower or the newest one. Waits while there are no towers yet.
     pub(super) fn timeline_travel(&mut self, new_folder: bool, landing: Option<f32>, cx: &gpui::App) {
-        let fx = &mut self.timeline.fx;
+        let tl = &mut *self.views.timeline;
+        let fx = &mut tl.fx;
         if crate::anim::transitions_off(&Shared::get(cx).settings) {
             (fx.travel, fx.pending, fx.streaks) = (None, None, None);
             return;
         }
-        if self.timeline.sky.is_empty() {
+        if tl.sky.is_empty() {
             fx.pending = Some(new_folder || fx.pending == Some(true));
             return;
         }
         fx.pending = None;
-        let tl = &self.timeline;
+        let tl = &*self.views.timeline;
         let f = tl.frame;
         let tower = self
             .sel
@@ -110,14 +111,14 @@ impl FileList {
             .unwrap_or((f.start() + f.end()) / 2.0)
             .clamp(f.start(), f.end());
         let now = crate::anim::now();
-        let fx = &mut self.timeline.fx;
+        let fx = &mut self.views.timeline.fx;
         fx.travel = Some(Travel { start: now, at, strong: new_folder });
         fx.rush(1.0, if new_folder { 1.0 } else { 0.6 }, now);
     }
 
     /// A travel that waited for the first towers.
     pub(super) fn timeline_pending_travel(&self) -> Option<bool> {
-        self.timeline.fx.pending
+        self.views.timeline.fx.pending
     }
 }
 

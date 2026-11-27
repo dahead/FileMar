@@ -29,13 +29,13 @@ impl FileList {
         cx: &mut Context<Self>,
     ) {
         let whole = Rect::from_bounds(bounds);
-        self.metro.whole = whole;
+        self.views.metro.whole = whole;
         let s = &Shared::get(cx).settings;
         let (horizontal, stripes, board_width) = (!s.metro_vertical, s.alternating_rows, s.metro_board_width);
         let area = self.metro_split(whole, board_width);
         (self.body, self.origin) = (area, area.min);
-        let resized = self.metro.area.size() != area.size();
-        self.metro.area = area;
+        let resized = self.views.metro.area.size() != area.size();
+        self.views.metro.area = area;
         self.metro_sync_anchor(cx);
         let orientation = if horizontal { Orientation::LeftRight } else { Orientation::TopDown };
         let mut colors = MetroColors::new(self.palette);
@@ -50,7 +50,7 @@ impl FileList {
         let (scale, this) = (window.scale_factor(), cx.entity().downgrade());
         let mut moving = false;
         // The station's tooltip, or (on the board) that of a shortened name.
-        let old_tips = (self.metro.tip.map(|t| t.1), self.pointer.tip.map(|t| t.1));
+        let old_tips = (self.views.metro.tip.map(|t| t.1), self.pointer.tip.map(|t| t.1));
         self.pointer.tip = None;
         Icons::ensure(cx);
         cx.update_global::<Icons, _>(|icons, cx| {
@@ -58,26 +58,27 @@ impl FileList {
             icons.drop_evicted(window, cx);
             let mut pt = Painter::new(window, cx);
             self.metro_build(&mut pt, orientation, now, travel);
-            moving = self.metro.glide_to(now);
+            moving = self.views.metro.glide_to(now);
             self.metro_sync_items();
             self.metro_sync_states(pt.cx);
-            if !self.metro.map.stations.is_empty() {
-                if !self.metro.placed {
-                    self.metro.fit();
-                    self.metro.placed = true;
+            if !self.views.metro.map.stations.is_empty() {
+                if !self.views.metro.placed {
+                    self.views.metro.fit();
+                    self.views.metro.placed = true;
                 } else if resized {
-                    self.metro.clamp_pan();
+                    self.views.metro.clamp_pan();
                 }
-                self.metro.show_here();
+                self.views.metro.show_here();
             }
-            let free = over && self.metro.input.pressed().is_none() && !self.metro.board.busy();
-            self.metro.hovered = if free && area.contains(pointer) { self.metro.station_at(pointer) } else { None };
-            self.metro.tip = self.metro.hovered.filter(|_| !moving).map(|s| {
-                let r = self.metro.station_radius(s);
-                let shape = Rect::from_center_size(self.metro.station_screen(s), v2(2.0 * r, 2.0 * r));
-                (shape, self.metro.map.stations[s as usize].node)
+            let free = over && self.views.metro.input.pressed().is_none() && !self.views.metro.board.busy();
+            self.views.metro.hovered =
+                if free && area.contains(pointer) { self.views.metro.station_at(pointer) } else { None };
+            self.views.metro.tip = self.views.metro.hovered.filter(|_| !moving).map(|s| {
+                let r = self.views.metro.station_radius(s);
+                let shape = Rect::from_center_size(self.views.metro.station_screen(s), v2(2.0 * r, 2.0 * r));
+                (shape, self.views.metro.map.stations[s as usize].node)
             });
-            let mut counts = std::mem::take(&mut self.metro.counts);
+            let mut counts = std::mem::take(&mut self.views.metro.counts);
             counts.clear();
             pt.clipped(area, |pt| {
                 pt.rect(area, 0.0, colors.ground);
@@ -88,20 +89,20 @@ impl FileList {
                     self.empty_message(pt, area);
                 }
             });
-            self.metro.counts = counts;
+            self.views.metro.counts = counts;
             let mut ic = IconCtx { icons, scale, thumbnails: false, palette: self.palette };
             self.paint_metro_board(&mut pt, &mut ic, &colors, pointer, over, stripes);
             if ic.icons.take_missed() {
                 ic.icons.wait(this.clone());
             }
         });
-        if (self.metro.tip.map(|t| t.1), self.pointer.tip.map(|t| t.1)) != old_tips {
+        if (self.views.metro.tip.map(|t| t.1), self.pointer.tip.map(|t| t.1)) != old_tips {
             cx.notify(); // the tooltip target moved (render places it)
         }
         if self.metro_on_divider(pointer) {
             window.set_cursor_style(CursorStyle::ResizeLeftRight, &hitbox);
         }
-        if moving || (self.metro.board.pressed && self.band_autoscroll()) {
+        if moving || (self.views.metro.board.pressed && self.band_autoscroll()) {
             crate::anim::request_frame(window, cx);
         }
         super::input::listen(cx.entity().downgrade(), hitbox, window);
@@ -112,28 +113,28 @@ impl FileList {
     /// the map) keep the camera and glide (over `travel` seconds from `now`). "YOU" moving lets the picked stations
     /// and the focus go.
     fn metro_build(&mut self, pt: &mut Painter, orientation: Orientation, now: f64, travel: f32) {
-        let mt = &self.metro;
+        let mt = &*self.views.metro;
         let (Some(anchor), Some(tree)) = (mt.anchor.as_deref(), mt.tree.clone()) else { return };
         let node = Self::metro_node_of(&tree, anchor, &self.folder);
         let key = (mt.trees, orientation, node, mt.folds);
         if mt.built == Some(key) {
             return;
         }
-        let carried = std::mem::take(&mut self.metro.carried);
-        let mt = &self.metro;
+        let carried = std::mem::take(&mut self.views.metro.carried);
+        let mt = &*self.views.metro;
         let fresh = mt.built.is_none_or(|b| b.1 != key.1 || (b.0 != key.0 && !carried));
         let was_here = mt.built.and_then(|b| b.2);
         let horizontal = orientation == Orientation::LeftRight;
         if mt.built.is_none_or(|b| (b.0, b.1) != (key.0, key.1)) {
             let max = if horizontal { tm::LABEL_MAX_HORIZONTAL } else { tm::LABEL_MAX };
-            self.metro.labels.clear();
-            self.metro.labels.extend(
+            self.views.metro.labels.clear();
+            self.views.metro.labels.extend(
                 (0..tree.nodes.len() as u32)
                     .map(|n| tree.name(n).chars().map(|c| pt.glyph_width(c, Size::Map)).sum::<f32>().min(max)),
             );
         }
         let m = tm::metrics(horizontal, pt.line_height(Size::Map));
-        let mt = &mut self.metro;
+        let mt = &mut *self.views.metro;
         let map = layout(&tree, &mt.labels, node, &mt.unfolded, orientation, &m);
         let old = std::mem::replace(&mut mt.map, map);
         mt.glide = if fresh {
@@ -157,7 +158,7 @@ impl FileList {
     }
 
     fn paint_metro_grid(&self, pt: &mut Painter, c: &MetroColors) {
-        let mt = &self.metro;
+        let mt = &*self.views.metro;
         let z = mt.camera.zoom;
         if z < tm::GRID_ZOOM_MIN {
             return;
@@ -185,7 +186,7 @@ impl FileList {
 
     /// Every line straight from a station to its child, then the lines of the stations shrinking away.
     fn paint_metro_lines(&self, pt: &mut Painter, c: &MetroColors) {
-        let mt = &self.metro;
+        let mt = &*self.views.metro;
         let z = mt.camera.zoom;
         let width = (tm::LINE * z).max(1.5);
         let view = mt.area.shrink2(v2(-CULL, -CULL));

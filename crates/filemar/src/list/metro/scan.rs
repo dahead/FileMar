@@ -51,22 +51,24 @@ impl ScanState {
 impl FileList {
     /// Starts reading the tree below the anchor.
     pub(super) fn metro_scan(&mut self, local: bool, hidden: bool) {
-        self.metro.scan.restart();
-        let Some(anchor) = self.metro.anchor.clone() else { return };
+        self.views.metro.scan.restart();
+        let Some(anchor) = self.views.metro.anchor.clone() else { return };
         if !local {
             if self.is_loading() {
-                self.metro.scan.set_source(None);
+                self.views.metro.scan.set_source(None);
                 return;
             }
             let name = anchor.file_name().unwrap_or(anchor.as_os_str());
             let dirs = self.view.iter().map(|&i| i as usize).filter(|&i| self.listing.item(i).is_dir());
             let names: Vec<&OsStr> = dirs.map(|i| self.listing.os_name(i)).collect();
-            self.metro.scan.set_source(Some(Source::List { generation: self.built_stamp() }));
+            let generation = self.built_stamp();
+            self.views.metro.scan.set_source(Some(Source::List { generation }));
             let tree = Arc::new(Tree::flat(name, names));
             return self.set_metro_tree(anchor.clone(), tree, Vec::new());
         }
-        self.metro.scan.set_source(Some(Source::Disk { hidden, refreshes: self.metro.refreshes }));
-        let (_, control) = self.metro.scan.start();
+        let refreshes = self.views.metro.refreshes;
+        self.views.metro.scan.set_source(Some(Source::Disk { hidden, refreshes }));
+        let (_, control) = self.views.metro.scan.start();
         let limits = Limits {
             levels: tm::SCAN_LEVELS,
             files_per_dir: 0,
@@ -92,10 +94,10 @@ impl FileList {
     /// A tree arrived with the tags of its folders; one for another anchor is dropped. It replaces the anchor's
     /// tree read before, if any, under the same map.
     pub(in crate::list) fn set_metro_tree(&mut self, anchor: PathBuf, tree: Arc<Tree>, tags: NodeTags) {
-        if self.metro.anchor.as_ref() != Some(&anchor) {
+        if self.views.metro.anchor.as_ref() != Some(&anchor) {
             return;
         }
-        self.metro.scan.finish();
+        self.views.metro.scan.finish();
         self.metro_swap_tree(tree, Some(tags));
     }
 }

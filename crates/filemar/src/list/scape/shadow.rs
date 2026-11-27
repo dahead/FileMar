@@ -19,7 +19,7 @@ fn pp(p: P2) -> gpui::Point<Pixels> {
 impl FileList {
     /// The shadows of the near blocks standing on platform `platform`, whose top is at height `top`.
     pub(super) fn paint_shadows(&self, window: &mut Window, pr: &Projector, platform: u32, top: f32, c: &ScapeColors) {
-        let scene = &self.scape.scene;
+        let scene = &self.views.scape.scene;
         let Some(g) = scene.group_of(platform).filter(|g| g.first == platform) else { return };
         let eye = pr.eye();
         let near = (g.bounds.center().distance(eye) - g.bounds.radius()).max(0.0);

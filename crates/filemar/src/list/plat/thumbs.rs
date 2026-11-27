@@ -20,11 +20,11 @@ impl FileList {
     /// shrunk in a later frame.
     pub(super) fn plat_thumbnails(&mut self, draws: &[ObjDraw], cx: &mut Context<Self>) -> bool {
         let stamp = self.index_stamp();
-        if self.plat.thumbs_for != Some(stamp) {
-            self.plat.thumbs.clear();
-            self.plat.thumbs_for = Some(stamp);
+        if self.views.plat.thumbs_for != Some(stamp) {
+            self.views.plat.thumbs.clear();
+            self.views.plat.thumbs_for = Some(stamp);
         }
-        let wanted = draws.iter().any(|d| d.pic == Pic::File(IMAGE) && !self.plat.thumbs.contains_key(&d.item));
+        let wanted = draws.iter().any(|d| d.pic == Pic::File(IMAGE) && !self.views.plat.thumbs.contains_key(&d.item));
         if !wanted || !Shared::get(cx).settings.show_thumbnails || !self.has_local_items() || self.search.is_some() {
             return false;
         }
@@ -35,7 +35,7 @@ impl FileList {
             self.icon_generation(icons);
             let mut budget = tp::THUMBS_PER_FRAME;
             for d in draws.iter().filter(|d| d.pic == Pic::File(IMAGE)) {
-                if self.plat.thumbs.contains_key(&d.item) {
+                if self.views.plat.thumbs.contains_key(&d.item) {
                     continue;
                 }
                 if budget == 0 {
@@ -47,7 +47,7 @@ impl FileList {
                 let name = self.listing.os_name(i);
                 let stamp = (it.modified, it.size);
                 if let Some(icon) = icons.thumbnail(&self.folder, name, stamp, tp::THUMB_PX, self.icon_generation.id) {
-                    self.plat.thumbs.insert(d.item, shrink(&icon));
+                    self.views.plat.thumbs.insert(d.item, shrink(&icon));
                     budget -= 1;
                 }
             }

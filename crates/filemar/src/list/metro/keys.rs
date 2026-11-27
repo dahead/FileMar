@@ -31,10 +31,10 @@ impl FileList {
         let command = m.control || m.platform;
         if ks.key == "tab" && !command {
             let board = !m.shift;
-            if self.metro.board.rect.is_none() || self.metro.board.focus == board {
+            if self.views.metro.board.rect.is_none() || self.views.metro.board.focus == board {
                 return false; // on to the window's next pane
             }
-            self.metro.board.focus = board;
+            self.views.metro.board.focus = board;
             self.keyboard_focus = true;
             if let Some(item) = self.sel.cursor.filter(|_| board) {
                 self.scroll.to_item = Some(item);
@@ -42,7 +42,7 @@ impl FileList {
             cx.notify();
             return true;
         }
-        if self.metro.board.has_keys() {
+        if self.views.metro.board.has_keys() {
             return false;
         }
         if ks.key == "escape" && !command && !m.shift {
@@ -54,14 +54,14 @@ impl FileList {
         }
         self.metro_sync_items();
         if ks.key == "space" && command {
-            if let Some(s) = self.metro.cursor_station() {
+            if let Some(s) = self.views.metro.cursor_station() {
                 self.metro_select(s, true, false);
                 self.keyboard_focus = true;
                 cx.notify();
             }
             return true;
         }
-        let top_down = self.metro.orientation() == Orientation::TopDown;
+        let top_down = self.views.metro.orientation() == Orientation::TopDown;
         let step = match (ks.key.as_str(), top_down) {
             ("down", true) | ("right", false) => Step::Deeper,
             ("up", true) | ("left", false) => Step::Up,
@@ -79,11 +79,11 @@ impl FileList {
 
     /// The station a key moves the focus to (without a focused station on the map: "YOU", else the top).
     fn metro_step(&self, step: Step) -> Option<u32> {
-        let map = &self.metro.map;
+        let map = &self.views.metro.map;
         if map.stations.is_empty() {
             return None;
         }
-        let Some(cur) = self.metro.cursor_station() else { return Some(self.metro.here.unwrap_or(0)) };
+        let Some(cur) = self.views.metro.cursor_station() else { return Some(self.views.metro.here.unwrap_or(0)) };
         let st = map.stations[cur as usize];
         let siblings = map.stations.get(st.parent as usize).map_or(0..0, |p| p.children());
         let found = match step {
@@ -106,30 +106,30 @@ impl FileList {
 
     /// Moves the focus to station `s` from the keyboard: it alone is selected, Shift adds it, Ctrl only focuses it.
     pub(super) fn metro_key_go(&mut self, s: u32, m: Modifiers, cx: &mut Context<Self>) {
-        if self.metro.map.stations[s as usize].node == NONE {
+        if self.views.metro.map.stations[s as usize].node == NONE {
             return; // its folder is gone, the next paint builds the map without it
         }
         if m.control || m.platform {
-            self.metro.cursor = Some(self.metro.map.stations[s as usize].node);
+            self.views.metro.cursor = Some(self.views.metro.map.stations[s as usize].node);
         } else {
             self.metro_select(s, false, m.shift);
         }
         self.keyboard_focus = true;
-        self.metro.reveal(s);
+        self.views.metro.reveal(s);
         cx.notify();
     }
 
     /// Type-ahead on the map: the next station (after the focused one when `skip_current`) whose name starts with
     /// `prefix` (lowercase).
     pub(in crate::list) fn metro_type_ahead(&mut self, prefix: &str, skip_current: bool, cx: &mut Context<Self>) {
-        let Some(tree) = self.metro.tree.clone() else { return };
+        let Some(tree) = self.views.metro.tree.clone() else { return };
         self.metro_sync_items();
-        let map = &self.metro.map;
+        let map = &self.views.metro.map;
         let n = map.stations.len() as u32;
         if n == 0 {
             return;
         }
-        let start = self.metro.cursor_station().map_or(0, |s| s + skip_current as u32);
+        let start = self.views.metro.cursor_station().map_or(0, |s| s + skip_current as u32);
         let found = (0..n).map(|k| (start + k) % n).find(|&s| {
             let node = map.stations[s as usize].node;
             if node == NONE {
