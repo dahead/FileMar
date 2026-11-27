@@ -1,22 +1,18 @@
-//! Folders that are not folders on disk: "This PC" (the drives, `::ThisPC`), the recycle bin / trash
-//! (`::Trash`, listed by the file list itself; its items carry their real paths) and a server's share list
-//! (`\\server`). The platform's [`crate::dir_reader::DirReader`] lists This PC and share lists; their items are
-//! named so that `folder.join(name)` is the item's real path (a drive root is absolute, so it replaces
-//! `::ThisPC`; a share name below `\\server` gives `\\server\share`). Nothing can be created, renamed or pasted in
-//! them. A tag's items (`::Tag:`), a saved search's results (`::Search:`) and a comparison's result (`::Compare:`)
-//! are lists of items from many folders. The jobs view (`::Jobs`) is a tab's path too, but shows the file
-//! operations instead of a folder.
+//! The text forms of the virtual places, as they travel in paths: "This PC" (`::ThisPC`), the recycle bin / trash
+//! (`::Trash`), a tag's items (`::Tag:Red`), a saved search's results (`::Search:Photos`), a comparison's result
+//! (`::Compare:12`), the jobs view (`::Jobs`), a server's share list (`\\server`) and the navigation pane's entries
+//! (`::Mount:`, `::Server:`). Only the place module reads and writes them.
 
 use std::path::Path;
 
 /// The path of "This PC".
-pub const THIS_PC: &str = "::ThisPC";
+pub(super) const THIS_PC: &str = "::ThisPC";
 
 /// The path of the recycle bin / trash.
-pub const TRASH: &str = "::Trash";
+pub(super) const TRASH: &str = "::Trash";
 
 /// Whether `path` is the recycle bin / trash.
-pub fn is_trash(path: &Path) -> bool {
+pub(super) fn is_trash(path: &Path) -> bool {
     path.as_os_str() == TRASH
 }
 
@@ -24,7 +20,7 @@ pub fn is_trash(path: &Path) -> bool {
 pub const MOUNT_PREFIX: &str = "::Mount:";
 
 /// The device of a not mounted volume's entry ([`MOUNT_PREFIX`]).
-pub fn mount_device(path: &Path) -> Option<&str> {
+pub(super) fn mount_device(path: &Path) -> Option<&str> {
     path.to_str()?.strip_prefix(MOUNT_PREFIX)
 }
 
@@ -33,17 +29,17 @@ pub fn mount_device(path: &Path) -> Option<&str> {
 pub const SERVER_PREFIX: &str = "::Server:";
 
 /// The address of a remembered server's entry ([`SERVER_PREFIX`]).
-pub fn remembered_server(path: &Path) -> Option<&str> {
+pub(super) fn remembered_server(path: &Path) -> Option<&str> {
     path.to_str()?.strip_prefix(SERVER_PREFIX)
 }
 
 /// Whether `path` is "This PC".
-pub fn is_this_pc(path: &Path) -> bool {
+pub(super) fn is_this_pc(path: &Path) -> bool {
     path.as_os_str() == THIS_PC
 }
 
 /// The server of a share list path (`\\server` or `\\server\`, also with forward slashes), else `None`.
-pub fn server_root(path: &Path) -> Option<&str> {
+pub(super) fn server_root(path: &Path) -> Option<&str> {
     let s = path.to_str()?;
     let rest = s.strip_prefix(r"\\").or_else(|| s.strip_prefix("//"))?;
     let server = rest.trim_end_matches(['\\', '/']);
@@ -52,79 +48,55 @@ pub fn server_root(path: &Path) -> Option<&str> {
 }
 
 /// Prefix of the view of all items carrying a tag (`::Tag:Red`), found through the tag index.
-pub const TAG_PREFIX: &str = "::Tag:";
+pub(super) const TAG_PREFIX: &str = "::Tag:";
 
 /// The tag a tag view shows (`::Tag:Red` → `Red`).
-pub fn tag_name(path: &Path) -> Option<&str> {
+pub(super) fn tag_name(path: &Path) -> Option<&str> {
     path.to_str()?.strip_prefix(TAG_PREFIX).filter(|n| !n.is_empty())
 }
 
 /// The path of the view of all items carrying the tag `name`.
-pub fn tag_path(name: &str) -> std::path::PathBuf {
+pub(super) fn tag_path(name: &str) -> std::path::PathBuf {
     std::path::PathBuf::from(format!("{TAG_PREFIX}{name}"))
 }
 
 /// Prefix of a saved search's results (`::Search:Photos`, by the search's name), searched again when shown.
-pub const SEARCH_PREFIX: &str = "::Search:";
+pub(super) const SEARCH_PREFIX: &str = "::Search:";
 
 /// The saved search a search view shows (`::Search:Photos` → `Photos`).
-pub fn search_name(path: &Path) -> Option<&str> {
+pub(super) fn search_name(path: &Path) -> Option<&str> {
     path.to_str()?.strip_prefix(SEARCH_PREFIX).filter(|n| !n.is_empty())
 }
 
 /// The path of the results of the saved search `name`.
-pub fn search_path(name: &str) -> std::path::PathBuf {
+pub(super) fn search_path(name: &str) -> std::path::PathBuf {
     std::path::PathBuf::from(format!("{SEARCH_PREFIX}{name}"))
 }
 
 /// Prefix of the result of a comparison of files (`::Compare:12`, the job's id), kept in memory with the job.
-pub const COMPARE_PREFIX: &str = "::Compare:";
+pub(super) const COMPARE_PREFIX: &str = "::Compare:";
 
 /// The job whose result a compare view shows (`::Compare:12` → 12).
-pub fn compare_job(path: &Path) -> Option<u64> {
+pub(super) fn compare_job(path: &Path) -> Option<u64> {
     path.to_str()?.strip_prefix(COMPARE_PREFIX)?.parse().ok()
 }
 
 /// The path of the result of compare job `id`.
-pub fn compare_path(id: u64) -> std::path::PathBuf {
+pub(super) fn compare_path(id: u64) -> std::path::PathBuf {
     std::path::PathBuf::from(format!("{COMPARE_PREFIX}{id}"))
 }
 
 /// The path of the jobs view: every file operation of the process (a tab without a file list).
-pub const JOBS: &str = "::Jobs";
+pub(super) const JOBS: &str = "::Jobs";
 
 /// Whether `path` is the jobs view.
-pub fn is_jobs(path: &Path) -> bool {
+pub(super) fn is_jobs(path: &Path) -> bool {
     path.as_os_str() == JOBS
 }
 
-/// Whether `path` is a virtual folder (read-only, not watched, no folder sizes).
-pub fn is_virtual(path: &Path) -> bool {
-    is_this_pc(path)
-        || is_trash(path)
-        || is_jobs(path)
-        || mount_device(path).is_some()
-        || remembered_server(path).is_some()
-        || server_root(path).is_some()
-        || tag_name(path).is_some()
-        || search_name(path).is_some()
-        || compare_job(path).is_some()
-}
-
-/// The folder "Up" leads to: the parent folder (on a server up to its root); from a share its server's share list; from a drive root or the
-/// file system root "This PC" (with `drives_in_this_pc`); none from "This PC" itself or a share list.
-pub fn parent(path: &Path, drives_in_this_pc: bool) -> Option<std::path::PathBuf> {
-    if crate::remote::is_remote(path) {
-        return crate::remote::RemotePath::parse(path)?.parent().map(|p| p.to_path());
-    }
-    if is_virtual(path) {
-        return None;
-    }
-    local_parent(path, drives_in_this_pc)
-}
-
-/// [`parent`] of a path on this computer (also a share).
-pub(crate) fn local_parent(path: &Path, drives_in_this_pc: bool) -> Option<std::path::PathBuf> {
+/// The folder "Up" leads to from a path on this computer (also a share): the parent folder; from a share its
+/// server's share list; from a drive root or the file system root "This PC" (with `drives_in_this_pc`).
+pub(super) fn local_parent(path: &Path, drives_in_this_pc: bool) -> Option<std::path::PathBuf> {
     match path.parent() {
         Some(parent) if !parent.as_os_str().is_empty() => Some(parent.to_path_buf()),
         // `\\server\share` has no parent in std: its server lists the shares.

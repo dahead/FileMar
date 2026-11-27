@@ -53,7 +53,6 @@ pub mod terminal;
 pub mod timeline;
 pub mod undo;
 pub mod update;
-pub mod virtual_folder;
 pub mod zoom;
 
 /// Application name, used for the window title, config folder and binary.

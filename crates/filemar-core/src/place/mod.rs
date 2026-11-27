@@ -4,11 +4,14 @@
 //! server's subfolder joined on Windows keeps its `\`), so [`Place::path`] gives back what was parsed.
 
 mod kind;
+mod text;
 
 pub use kind::PlaceKind;
+/// The text of the navigation pane's entries that are actions, not places (a volume to mount, a server to connect),
+/// as they read when they reach navigation as a path ([`PlaceKind::PaneEntry`]).
+pub use text::{MOUNT_PREFIX, SERVER_PREFIX};
 
 use crate::remote::RemotePath;
-use crate::virtual_folder;
 use std::path::{Path, PathBuf};
 
 /// The folders named like an archive (`backup.zip/`) that the folder readers found to be real folders. Core does no
@@ -61,30 +64,30 @@ impl Place {
     }
 
     pub fn this_pc() -> Place {
-        made(PathBuf::from(virtual_folder::THIS_PC), PlaceKind::ThisPc)
+        made(PathBuf::from(text::THIS_PC), PlaceKind::ThisPc)
     }
 
     pub fn trash() -> Place {
-        made(PathBuf::from(virtual_folder::TRASH), PlaceKind::Trash)
+        made(PathBuf::from(text::TRASH), PlaceKind::Trash)
     }
 
     pub fn jobs() -> Place {
-        made(PathBuf::from(virtual_folder::JOBS), PlaceKind::Jobs)
+        made(PathBuf::from(text::JOBS), PlaceKind::Jobs)
     }
 
     /// The items carrying the tag `name` (not empty).
     pub fn tag(name: &str) -> Place {
-        made(virtual_folder::tag_path(name), PlaceKind::Tag)
+        made(text::tag_path(name), PlaceKind::Tag)
     }
 
     /// The results of the saved search `name` (not empty).
     pub fn saved_search(name: &str) -> Place {
-        made(virtual_folder::search_path(name), PlaceKind::Search)
+        made(text::search_path(name), PlaceKind::Search)
     }
 
     /// The result of compare job `id`.
     pub fn compare(id: u64) -> Place {
-        made(virtual_folder::compare_path(id), PlaceKind::Compare(id))
+        made(text::compare_path(id), PlaceKind::Compare(id))
     }
 
     /// A folder on a server.
@@ -149,7 +152,7 @@ fn parent(path: &Path, kind: &PlaceKind, drives_in_this_pc: bool) -> Option<Path
         PlaceKind::Remote(at) => at.parent().map(|p| p.to_path()),
         PlaceKind::BadRemote => None,
         kind if kind.is_virtual() => None,
-        _ => virtual_folder::local_parent(path, drives_in_this_pc),
+        _ => text::local_parent(path, drives_in_this_pc),
     }
 }
 

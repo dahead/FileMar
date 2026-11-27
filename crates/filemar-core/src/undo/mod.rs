@@ -90,7 +90,7 @@ impl UndoEntry {
             UndoEntry::Created { paths } => paths.iter().filter_map(parent).collect(),
             // Undo takes the items out of the trash, redo puts them back: a list showing the trash reads it again.
             UndoEntry::Trashed { paths } => {
-                let trash = PathBuf::from(crate::virtual_folder::TRASH);
+                let trash = crate::place::Place::trash().into_path();
                 paths.iter().filter_map(parent).chain(std::iter::once(trash)).collect()
             }
             UndoEntry::Batch(entries) => entries.iter().flat_map(UndoEntry::folders).collect(),

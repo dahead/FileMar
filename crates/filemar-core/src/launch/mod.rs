@@ -14,7 +14,7 @@ pub use tokens::{from_argv, from_raw, parse};
 pub use url::{file_url_to_path, percent_decode};
 
 use crate::copy_path::PathStyle;
-use crate::virtual_folder::{self, THIS_PC};
+use crate::place::{NoRealFolders, Place, PlaceKind};
 use std::path::{Path, PathBuf};
 
 /// filemar's own switch: a new window instead of a tab in the running instance's window.
@@ -84,7 +84,8 @@ pub fn resolve(args: &Args, lookup: &Lookup) -> Target {
     }
     let Some(path) = &args.path else { return Target::None };
     let Some(path) = resolve_path(path, lookup) else { return Target::HandOff };
-    if !virtual_folder::is_virtual(&path) && !crate::remote::is_remote(&path) && (lookup.is_file)(&path) {
+    let kind = PlaceKind::of(&path, &NoRealFolders);
+    if !kind.is_virtual() && !kind.is_remote() && (lookup.is_file)(&path) {
         Target::File(path)
     } else {
         Target::Folder { folder: path, select: None }
@@ -94,11 +95,11 @@ pub fn resolve(args: &Args, lookup: &Lookup) -> Target {
 /// The folder of `item` with `item` to select; a drive or file system root is selected in "This PC".
 fn select_target(item: &Path) -> Target {
     let item = crate::paths::trim_trailing_separator(item);
-    let Some(folder) = virtual_folder::parent(&item, true) else {
+    let Some(folder) = Place::parent_of(&item, true) else {
         return Target::Folder { folder: item, select: None };
     };
     // Items of "This PC" are named by their whole root path; a share by its last part.
-    let name = if virtual_folder::is_this_pc(&folder) {
+    let name = if PlaceKind::of(&folder, &NoRealFolders).is_this_pc() {
         Some(item.to_string_lossy().into_owned())
     } else {
         let text = item.to_string_lossy();
@@ -111,7 +112,7 @@ fn select_target(item: &Path) -> Target {
 /// A path for `input`; `None` for a shell location that is no file system folder.
 fn resolve_path(input: &str, lookup: &Lookup) -> Option<PathBuf> {
     if input.eq_ignore_ascii_case(THIS_PC_CLSID) || input.eq_ignore_ascii_case("shell:MyComputerFolder") {
-        return Some(THIS_PC.into());
+        return Some(Place::this_pc().into_path());
     }
     if let Some(remote) = crate::remote::RemotePath::parse_str(input) {
         return Some(remote.to_path());

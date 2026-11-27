@@ -5,6 +5,7 @@ use super::util::{OwnedHandle, wide_path};
 use crate::windows::util::{WinIo, win32_error};
 use filemar_core::dir_reader::DirReader;
 use filemar_core::listing::{ATTR_LINK, ATTR_REPARSE, ItemMeta};
+use filemar_core::place::{NoRealFolders, PlaceKind};
 use std::ffi::{OsStr, OsString};
 use std::io;
 use std::os::windows::ffi::OsStringExt;
@@ -78,7 +79,7 @@ impl DirReader for WindowsDirReader {
         visit: &mut dyn FnMut(&OsStr, ItemMeta),
         label: &mut dyn FnMut(&OsStr, &str),
     ) -> io::Result<()> {
-        if filemar_core::virtual_folder::is_this_pc(dir) {
+        if PlaceKind::of(dir, &NoRealFolders).is_this_pc() {
             crate::virtual_folders::list_drives(&super::drives::drives(), visit, label);
             return Ok(());
         }
@@ -96,11 +97,12 @@ impl DirReader for WindowsDirReader {
         visit: &mut dyn FnMut(&OsStr, ItemMeta),
         stop: &(dyn Fn() -> bool + Sync),
     ) -> io::Result<()> {
-        if filemar_core::virtual_folder::is_this_pc(dir) {
+        let kind = PlaceKind::of(dir, &NoRealFolders);
+        if kind.is_this_pc() {
             crate::virtual_folders::list_drives(&super::drives::drives(), visit, &mut |_, _| {});
             return Ok(());
         }
-        if let Some(server) = filemar_core::virtual_folder::server_root(dir) {
+        if let Some(server) = kind.name_in(dir).filter(|_| kind == PlaceKind::Shares) {
             return super::network::list_shares(server, visit);
         }
         let handle = open(dir, FILE_LIST_DIRECTORY.0, FILE_FLAG_BACKUP_SEMANTICS.0)?;

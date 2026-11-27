@@ -1,5 +1,5 @@
-//! Listing "This PC" (see `filemar_core::virtual_folder`): the drives and mounted volumes as folder items named by
-//! their absolute root path, so the list's `folder.join(name)` is the drive itself.
+//! Listing "This PC" (the virtual folder `::ThisPC`): the drives and mounted volumes as folder items named by their
+//! absolute root path, so the list's `folder.join(name)` is the drive itself.
 
 use crate::{Location, LocationGroup};
 use filemar_core::listing::{ATTR_DIRECTORY, ItemMeta};

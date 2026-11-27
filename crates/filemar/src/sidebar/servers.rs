@@ -22,7 +22,7 @@ pub(super) fn rows(settings: &Settings, net: &crate::network::NetSnapshot) -> Ve
     let mut shown: Vec<Server> = Vec::new();
     for server in &settings.cloud.servers {
         let Ok(address) = ServerAddress::parse(&server.address) else { continue };
-        let entry = || PathBuf::from(format!("{}{}", filemar_core::virtual_folder::SERVER_PREFIX, server.address));
+        let entry = || PathBuf::from(format!("{}{}", filemar_core::place::SERVER_PREFIX, server.address));
         match address.remote(&server.user) {
             Some(remote) if hub.is_connected(&remote.server) => {
                 shown.push(remote.server.clone());

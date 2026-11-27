@@ -6,6 +6,7 @@
 
 use filemar_core::dir_reader::DirReader;
 use filemar_core::listing::{ATTR_DIRECTORY, ATTR_HIDDEN, ATTR_LINK, ATTR_READONLY, ATTR_REPARSE, ItemMeta};
+use filemar_core::place::{NoRealFolders, PlaceKind};
 use rayon::prelude::*;
 use rustix::fd::{AsFd, OwnedFd};
 use rustix::fs::{AtFlags, CWD, FileType, Mode, OFlags, RawDir, StatxFlags, openat, statx};
@@ -70,7 +71,7 @@ impl DirReader for LinuxDirReader {
         visit: &mut dyn FnMut(&OsStr, ItemMeta),
         label: &mut dyn FnMut(&OsStr, &str),
     ) -> io::Result<()> {
-        if filemar_core::virtual_folder::is_this_pc(dir) {
+        if PlaceKind::of(dir, &NoRealFolders).is_this_pc() {
             crate::virtual_folders::list_drives(&super::locations::mounts(), visit, label);
             return Ok(());
         }
@@ -87,7 +88,7 @@ impl DirReader for LinuxDirReader {
         visit: &mut dyn FnMut(&OsStr, ItemMeta),
         stop: &(dyn Fn() -> bool + Sync),
     ) -> io::Result<()> {
-        if filemar_core::virtual_folder::is_this_pc(dir) {
+        if PlaceKind::of(dir, &NoRealFolders).is_this_pc() {
             crate::virtual_folders::list_drives(&super::locations::mounts(), visit, &mut |_, _| {});
             return Ok(());
         }
@@ -103,7 +104,7 @@ impl DirReader for LinuxDirReader {
     /// getdents64 delivers the type of each entry, so only links (and entries of file systems that do not report
     /// types) cost a `statx`.
     fn read_subfolders(&self, dir: &Path, visit: &mut dyn FnMut(&OsStr, bool)) -> io::Result<()> {
-        if filemar_core::virtual_folder::is_this_pc(dir) {
+        if PlaceKind::of(dir, &NoRealFolders).is_this_pc() {
             return filemar_core::dir_reader::subfolders_of(self, dir, visit);
         }
         let fd: OwnedFd = openat(CWD, dir, OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC, Mode::empty())?;

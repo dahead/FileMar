@@ -5,7 +5,7 @@
 
 use crate::network::NetSnapshot;
 use filemar_core::paths::PathCase;
-use filemar_core::virtual_folder;
+use filemar_core::place::{NoRealFolders, PlaceKind};
 use filemar_platform::{Location, LocationGroup, PlaceIcon};
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
@@ -46,11 +46,10 @@ impl Places {
 
     /// The place at `path`, if it is one.
     pub fn of(&self, path: &Path) -> Option<PlaceIcon> {
-        if virtual_folder::is_this_pc(path) {
-            return Some(PlaceIcon::ThisPc);
-        }
-        if virtual_folder::is_trash(path) {
-            return Some(PlaceIcon::Trash);
+        match PlaceKind::of(path, &NoRealFolders) {
+            PlaceKind::ThisPc => return Some(PlaceIcon::ThisPc),
+            PlaceKind::Trash => return Some(PlaceIcon::Trash),
+            _ => {}
         }
         self.entries.iter().find(|(p, _)| same_path(self.case, p, path)).map(|(_, place)| *place)
     }
@@ -58,7 +57,7 @@ impl Places {
     /// The places shown as items of `folder`, by item name: This PC lists the drives by their root path, any other
     /// folder its subfolders that are places (the home folder's Documents, …). Usually empty.
     pub fn children(&self, folder: &Path) -> Vec<(&OsStr, PlaceIcon)> {
-        if virtual_folder::is_this_pc(folder) {
+        if PlaceKind::of(folder, &NoRealFolders).is_this_pc() {
             let drive = |p: &PlaceIcon| !p.is_folder();
             return self.entries.iter().filter(|(_, p)| drive(p)).map(|(path, p)| (path.as_os_str(), *p)).collect();
         }

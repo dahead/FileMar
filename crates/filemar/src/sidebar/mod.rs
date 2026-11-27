@@ -378,7 +378,7 @@ fn location_rows(
     // Volumes that are not mounted follow the drives, grayed; a click mounts them.
     if drives {
         rows.extend(net.volumes.iter().map(|v| {
-            let path = PathBuf::from(format!("{}{}", filemar_core::virtual_folder::MOUNT_PREFIX, v.device));
+            let path = PathBuf::from(format!("{}{}", filemar_core::place::MOUNT_PREFIX, v.device));
             let action = Some(RowAction::Mount(v.device.clone()));
             Row {
                 dim: true,

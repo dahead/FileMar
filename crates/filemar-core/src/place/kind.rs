@@ -1,8 +1,8 @@
 //! The kinds of places, parsed from a path's text, and what each kind allows.
 
 use super::RealFolders;
+use super::text as v;
 use crate::remote::{self, RemotePath};
-use crate::virtual_folder as v;
 use std::path::{Component, Path, PathBuf};
 
 /// What kind of place a path names.
@@ -145,11 +145,13 @@ impl PlaceKind {
         *self == PlaceKind::Jobs
     }
 
-    /// The name a tag view or a saved search's view shows, read from its path (`::Tag:Red` → `Red`).
+    /// The name a tag view or a saved search's view shows, read from its path (`::Tag:Red` → `Red`); for a share
+    /// list its server (`\\nas` → `nas`).
     pub fn name_in<'a>(&self, path: &'a Path) -> Option<&'a str> {
         match self {
             PlaceKind::Tag => v::tag_name(path),
             PlaceKind::Search => v::search_name(path),
+            PlaceKind::Shares => v::server_root(path),
             _ => None,
         }
     }
