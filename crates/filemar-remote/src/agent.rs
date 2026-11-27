@@ -37,7 +37,7 @@ impl AgentPipe {
         self.stream.read_exact(&mut len)?;
         let n = u32::from_be_bytes(len) as usize;
         if n > MAX_FRAME {
-            return Err(io::Error::other("SSH agent answer too long"));
+            return Err(io::Error::other(filemar_core::i18n::t("remote.agent_answer_too_long")));
         }
         self.answer.clear();
         self.answer.extend_from_slice(&len);

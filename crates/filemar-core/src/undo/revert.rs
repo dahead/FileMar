@@ -176,7 +176,7 @@ fn move_back(
     if current.symlink_metadata().is_err() {
         return Err(io::Error::new(io::ErrorKind::NotFound, crate::i18n::t("common.not_found")));
     }
-    let parent = original.parent().ok_or_else(|| io::Error::other("no parent folder"))?;
+    let parent = original.parent().ok_or_else(|| io::Error::other(crate::i18n::t("common.no_parent_folder")))?;
     std::fs::create_dir_all(parent)?;
     match std::fs::rename(current, original) {
         Err(e) if e.kind() == io::ErrorKind::CrossesDevices => {}

@@ -133,11 +133,17 @@ msgstr "Keine Datei und kein Ordner – nicht gespeichert"
 msgid "archive.not_found_archive"
 msgstr "{} wurde im Archiv nicht gefunden"
 
+msgid "archive.not_tar"
+msgstr "Kein tar-Archiv"
+
 msgid "archive.read_error"
 msgstr "Lesefehler"
 
 msgid "archive.stored_incomplete_rest_filled"
 msgstr "Unvollständig gespeichert, der Rest mit Nullen gefüllt: {}"
+
+msgid "archive.writer_crashed"
+msgstr "Das Schreiben des Archivs ist abgestürzt"
 
 msgid "calendar.friday"
 msgstr "Fr"
@@ -165,6 +171,9 @@ msgstr "{} kopiert"
 
 msgid "clipboard.copied_paste"
 msgstr "{} kopiert – mit {} einfügen"
+
+msgid "clipboard.could_not_take_over"
+msgstr "Die Zwischenablage konnte nicht übernommen werden"
 
 msgid "clipboard.could_not_use_clipboard"
 msgstr "Die Zwischenablage konnte nicht verwendet werden: {}"
@@ -1161,6 +1170,9 @@ msgstr "Für diesen Dateityp wurde keine Anwendung gefunden."
 msgid "common.no_color"
 msgstr "Keine Farbe"
 
+msgid "common.no_parent_folder"
+msgstr "Kein übergeordneter Ordner"
+
 msgid "common.not_found"
 msgstr "Nicht gefunden"
 
@@ -1504,6 +1516,9 @@ msgid "connect.forget"
 msgstr "Vergessen"
 
 msgid "connect.no_drive_letter"
+msgstr "Kein Laufwerksbuchstabe"
+
+msgid "connect.not_drive_letter"
 msgstr "Kein Laufwerksbuchstabe"
 
 msgid "connect.nothing_connected"
@@ -2747,6 +2762,9 @@ msgstr "neuer"
 msgid "ops.no_file_operations"
 msgstr "Keine Dateivorgänge"
 
+msgid "ops.no_name"
+msgstr "Kein Name angegeben"
+
 msgid "ops.no_target_folder"
 msgstr "Kein Zielordner"
 
@@ -3238,20 +3256,38 @@ msgstr "„{}“ existiert bereits – zuerst verschieben"
 msgid "platform.company"
 msgstr "Firma"
 
+msgid "platform.context_menu_unavailable"
+msgstr "Das Kontextmenü kann nicht angezeigt werden"
+
 msgid "platform.copyright"
 msgstr "Copyright"
 
 msgid "platform.desktop_entry_no_command"
 msgstr "Der Desktop-Eintrag der Anwendung enthält keinen Befehl"
 
+msgid "platform.download_no_output"
+msgstr "Das Download-Programm liefert keine Ausgabe"
+
 msgid "platform.download_program_failed"
 msgstr "Das Download-Programm endete mit einem Fehler ({})"
+
+msgid "platform.drag_running"
+msgstr "Es läuft bereits ein Ziehvorgang"
 
 msgid "platform.drive_use_close_files"
 msgstr "Das Laufwerk wird benutzt – zuerst die Dateien darauf schließen"
 
+msgid "platform.dropped_file_unreadable"
+msgstr "Das Programm, aus dem die Dateien kommen, lieferte keinen lesbaren Inhalt"
+
 msgid "platform.dropped_files_cannot_written"
 msgstr "Die abgelegten Dateien können nicht geschrieben werden: {}"
+
+msgid "platform.dropped_files_gone"
+msgstr "Die abgelegten Dateien sind nicht mehr verfügbar"
+
+msgid "platform.dropped_files_write_crashed"
+msgstr "Das Schreiben der abgelegten Dateien ist abgestürzt"
 
 msgid "platform.file_description"
 msgstr "Dateibeschreibung"
@@ -3267,6 +3303,9 @@ msgstr "Vollzugriff"
 
 msgid "platform.gb_volume"
 msgstr "{}-GB-Datenträger"
+
+msgid "platform.http_status"
+msgstr "Der Server antwortete mit HTTP {}"
 
 msgid "platform.https_only"
 msgstr "Es werden nur https-Adressen heruntergeladen"
@@ -3289,6 +3328,9 @@ msgstr "Weder curl noch wget ist installiert"
 msgid "platform.no_file_manager_hand_off"
 msgstr "Kein System-Dateimanager, an den dies übergeben werden kann"
 
+msgid "platform.no_items"
+msgstr "Keine Elemente"
+
 msgid "platform.no_open_with_dialog"
 msgstr "Linux hat keinen systemeigenen „Öffnen mit“-Dialog"
 
@@ -3300,6 +3342,9 @@ msgstr "Windows kennt keine Unix-Berechtigungen"
 
 msgid "platform.not_found_trash"
 msgstr "Nicht im Papierkorb gefunden"
+
+msgid "platform.nothing_to_drag"
+msgstr "Nichts zum Ziehen"
 
 msgid "platform.open_filemar"
 msgstr "In filemar öffnen"
@@ -4234,6 +4279,9 @@ msgstr "Gültig"
 msgid "props.valid_signed"
 msgstr "Gültig – signiert von {}"
 
+msgid "remote.agent_answer_too_long"
+msgstr "Die Antwort des SSH-Agenten ist zu lang"
+
 msgid "remote.delete_no_trash"
 msgstr "Server haben keinen Papierkorb: Die Elemente werden endgültig gelöscht. Das lässt sich nicht rückgängig machen."
 
@@ -4823,6 +4871,9 @@ msgstr "Shells neben der Liste zeigen (Rechtsklick: Position wählen)"
 msgid "terminal.cannot_start_another_user"
 msgstr "{} kann nicht als anderer Benutzer gestartet werden: {}"
 
+msgid "terminal.console_unusable"
+msgstr "Die Konsole ist nicht mehr nutzbar"
+
 msgid "terminal.could_not_read_shells"
 msgstr "Die Ausgabe der Shell konnte nicht gelesen werden."
 
@@ -4976,6 +5027,12 @@ msgstr "Keine Update-Quelle war erreichbar."
 
 msgid "update.no_write_permission_program"
 msgstr "Keine Schreibrechte im Programmordner: {}"
+
+msgid "update.package_cut_off"
+msgstr "Das Update-Paket ist unvollständig"
+
+msgid "update.package_damaged"
+msgstr "Das Update-Paket ist beschädigt"
 
 msgid "update.package_does_not_contain"
 msgstr "Das Paket enthält {} nicht."

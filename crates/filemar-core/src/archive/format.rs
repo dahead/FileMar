@@ -74,7 +74,7 @@ impl ArchiveFormat {
             ArchiveFormat::TarXz => Box::new(lzma_rust2::XzReader::new(file, true)),
             ArchiveFormat::TarZst => Box::new(ruzstd::decoding::StreamingDecoder::new(file).map_err(io::Error::other)?),
             ArchiveFormat::Zip | ArchiveFormat::SevenZ => {
-                return Err(io::Error::other("not a tar archive"));
+                return Err(io::Error::other(crate::i18n::t("archive.not_tar")));
             }
         })
     }

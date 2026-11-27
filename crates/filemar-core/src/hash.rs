@@ -127,7 +127,7 @@ pub fn file_hash(
     let mut done = 0u64;
     loop {
         if control.checkpoint().is_err() {
-            return Err(io::Error::new(io::ErrorKind::Interrupted, "cancelled"));
+            return Err(io::Error::new(io::ErrorKind::Interrupted, crate::i18n::t("common.cancelled")));
         }
         let n = file.read(&mut buf)?;
         if n == 0 {

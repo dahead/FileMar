@@ -23,7 +23,7 @@ pub(super) fn write(format: ArchiveFormat, walk: &Walk, file: File, level: u32, 
             tar_into(walk, xz)?.finish()?.flush()
         }
         ArchiveFormat::TarZst => zstd(walk, out, level),
-        ArchiveFormat::Zip | ArchiveFormat::SevenZ => Err(io::Error::other("not a tar format")),
+        ArchiveFormat::Zip | ArchiveFormat::SevenZ => Err(io::Error::other(crate::i18n::t("archive.not_tar"))),
     }
 }
 
@@ -99,7 +99,7 @@ fn zstd(walk: &Walk, mut out: BufWriter<File>, level: u32) -> io::Result<()> {
         let Quiet { inner: reader, error: read_error } = source;
         // Closing the pipe ends a tar writer that is still writing (the encoder stopped early).
         drop(reader);
-        tar.join().unwrap_or_else(|_| Err(io::Error::other("the tar writer crashed")))?;
+        tar.join().unwrap_or_else(|_| Err(io::Error::other(crate::i18n::t("archive.writer_crashed"))))?;
         match read_error.or(drain.error) {
             Some(e) => Err(e),
             None => Ok(()),

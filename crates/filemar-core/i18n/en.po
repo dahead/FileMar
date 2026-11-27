@@ -133,11 +133,17 @@ msgstr "Not a file or folder – not stored"
 msgid "archive.not_found_archive"
 msgstr "{} not found in the archive"
 
+msgid "archive.not_tar"
+msgstr "Not a tar archive"
+
 msgid "archive.read_error"
 msgstr "Read error"
 
 msgid "archive.stored_incomplete_rest_filled"
 msgstr "Stored incomplete, the rest filled with zeros: {}"
+
+msgid "archive.writer_crashed"
+msgstr "Writing the archive crashed"
 
 msgid "calendar.friday"
 msgstr "Fri"
@@ -165,6 +171,9 @@ msgstr "Copied {}"
 
 msgid "clipboard.copied_paste"
 msgstr "Copied {} – paste with {}"
+
+msgid "clipboard.could_not_take_over"
+msgstr "Could not take over the clipboard"
 
 msgid "clipboard.could_not_use_clipboard"
 msgstr "Could not use the clipboard: {}"
@@ -1161,6 +1170,9 @@ msgstr "No application for this file type was found."
 msgid "common.no_color"
 msgstr "No color"
 
+msgid "common.no_parent_folder"
+msgstr "No parent folder"
+
 msgid "common.not_found"
 msgstr "Not found"
 
@@ -1505,6 +1517,9 @@ msgstr "Forget"
 
 msgid "connect.no_drive_letter"
 msgstr "No drive letter"
+
+msgid "connect.not_drive_letter"
+msgstr "Not a drive letter"
 
 msgid "connect.nothing_connected"
 msgstr "No network drive or server is connected or remembered."
@@ -2747,6 +2762,9 @@ msgstr "newer"
 msgid "ops.no_file_operations"
 msgstr "No file operations"
 
+msgid "ops.no_name"
+msgstr "No name given"
+
 msgid "ops.no_target_folder"
 msgstr "No target folder"
 
@@ -3238,20 +3256,38 @@ msgstr "“{}” already exists – move it away first"
 msgid "platform.company"
 msgstr "Company"
 
+msgid "platform.context_menu_unavailable"
+msgstr "The context menu cannot be shown"
+
 msgid "platform.copyright"
 msgstr "Copyright"
 
 msgid "platform.desktop_entry_no_command"
 msgstr "The application's desktop entry has no command"
 
+msgid "platform.download_no_output"
+msgstr "The download program gives no output"
+
 msgid "platform.download_program_failed"
 msgstr "The download program ended with an error ({})"
+
+msgid "platform.drag_running"
+msgstr "A drag is already running"
 
 msgid "platform.drive_use_close_files"
 msgstr "The drive is in use – close the files on it first"
 
+msgid "platform.dropped_file_unreadable"
+msgstr "The program the files come from gave no readable contents"
+
 msgid "platform.dropped_files_cannot_written"
 msgstr "The dropped files cannot be written: {}"
+
+msgid "platform.dropped_files_gone"
+msgstr "The dropped files are no longer available"
+
+msgid "platform.dropped_files_write_crashed"
+msgstr "Writing the dropped files crashed"
 
 msgid "platform.file_description"
 msgstr "File description"
@@ -3267,6 +3303,9 @@ msgstr "Full control"
 
 msgid "platform.gb_volume"
 msgstr "{} GB volume"
+
+msgid "platform.http_status"
+msgstr "The server answered with HTTP {}"
 
 msgid "platform.https_only"
 msgstr "Only https addresses are downloaded"
@@ -3289,6 +3328,9 @@ msgstr "Neither curl nor wget is installed"
 msgid "platform.no_file_manager_hand_off"
 msgstr "No system file manager to hand this over to"
 
+msgid "platform.no_items"
+msgstr "No items"
+
 msgid "platform.no_open_with_dialog"
 msgstr "Linux has no system \"Open with\" dialog"
 
@@ -3300,6 +3342,9 @@ msgstr "Windows has no Unix permissions"
 
 msgid "platform.not_found_trash"
 msgstr "Not found in the trash"
+
+msgid "platform.nothing_to_drag"
+msgstr "Nothing to drag"
 
 msgid "platform.open_filemar"
 msgstr "Open in filemar"
@@ -4234,6 +4279,9 @@ msgstr "Valid"
 msgid "props.valid_signed"
 msgstr "Valid – signed by {}"
 
+msgid "remote.agent_answer_too_long"
+msgstr "The SSH agent's answer is too long"
+
 msgid "remote.delete_no_trash"
 msgstr "Servers have no trash: the items are deleted for good. This cannot be undone."
 
@@ -4823,6 +4871,9 @@ msgstr "Show shells beside the list (right click: choose the place)"
 msgid "terminal.cannot_start_another_user"
 msgstr "Cannot start {} as another user: {}"
 
+msgid "terminal.console_unusable"
+msgstr "The console can no longer be used"
+
 msgid "terminal.could_not_read_shells"
 msgstr "Could not read the shell's output."
 
@@ -4976,6 +5027,12 @@ msgstr "No update source could be reached."
 
 msgid "update.no_write_permission_program"
 msgstr "No write permission in the program folder: {}"
+
+msgid "update.package_cut_off"
+msgstr "The update package is incomplete"
+
+msgid "update.package_damaged"
+msgstr "The update package is damaged"
 
 msgid "update.package_does_not_contain"
 msgstr "The package does not contain {}."

@@ -31,10 +31,10 @@ use windows::Win32::UI::Shell::SHDoDragDrop;
 /// Starts the drag on its own thread; `ended` follows.
 pub fn start(paths: &[PathBuf], allowed: DROPEFFECT, dragging: &Arc<AtomicBool>, ended: &DragEnded) -> io::Result<()> {
     if paths.is_empty() {
-        return Err(io::Error::new(io::ErrorKind::InvalidInput, "nothing to drag"));
+        return Err(io::Error::new(io::ErrorKind::InvalidInput, filemar_core::i18n::t("platform.nothing_to_drag")));
     }
     if dragging.swap(true, Ordering::AcqRel) {
-        return Err(io::Error::new(io::ErrorKind::ResourceBusy, "a drag is already running"));
+        return Err(io::Error::new(io::ErrorKind::ResourceBusy, filemar_core::i18n::t("platform.drag_running")));
     }
     // SAFETY: no preconditions.
     let ui_thread = unsafe { GetCurrentThreadId() };

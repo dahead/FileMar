@@ -105,7 +105,7 @@ pub fn set(formats: Vec<(&'static str, Vec<u8>)>) -> io::Result<()> {
     client.conn.set_selection_owner(client.window, client.clipboard, CURRENT_TIME).map_err(err)?;
     let owner = client.conn.get_selection_owner(client.clipboard).map_err(err)?.reply().map_err(err)?.owner;
     if owner != client.window {
-        return Err(io::Error::other("could not take over the clipboard"));
+        return Err(io::Error::other(filemar_core::i18n::t("clipboard.could_not_take_over")));
     }
     std::thread::Builder::new().name("x11-clipboard".into()).spawn(move || serve(client, targets, offers))?;
     Ok(())

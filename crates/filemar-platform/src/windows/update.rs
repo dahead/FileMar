@@ -100,12 +100,12 @@ pub fn download(url: &str, out: &mut dyn Write, control: &Control) -> io::Result
         )
         .map_err(os_error)?;
         if !(200..300).contains(&status) {
-            return Err(io::Error::other(format!("HTTP {status}")));
+            return Err(io::Error::other(filemar_core::tf!("platform.http_status", status)));
         }
         let mut buf = vec![0u8; 1 << 16];
         loop {
             if control.is_cancelled() {
-                return Err(io::Error::new(io::ErrorKind::Interrupted, "cancelled"));
+                return Err(io::Error::new(io::ErrorKind::Interrupted, filemar_core::i18n::t("common.cancelled")));
             }
             let mut read = 0u32;
             WinHttpReadData(request.0, buf.as_mut_ptr().cast(), buf.len() as u32, &mut read).map_err(os_error)?;

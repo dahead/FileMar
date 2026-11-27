@@ -36,7 +36,7 @@ pub fn extract_one(archive: &mut dyn Read, wanted: &str, out: &mut dyn Write) ->
         if (kind == b'0' || kind == 0) && name.trim_start_matches("./") == wanted {
             let copied = io::copy(&mut archive.take(size), out)?;
             if copied != size {
-                return Err(io::Error::new(io::ErrorKind::UnexpectedEof, "tar entry is cut off"));
+                return Err(io::Error::new(io::ErrorKind::UnexpectedEof, crate::i18n::t("update.package_cut_off")));
             }
             return Ok(true);
         }
@@ -80,7 +80,7 @@ fn parse_size(field: &[u8]) -> io::Result<u64> {
 }
 
 fn bad_header() -> io::Error {
-    io::Error::new(io::ErrorKind::InvalidData, "damaged tar header")
+    io::Error::new(io::ErrorKind::InvalidData, crate::i18n::t("update.package_damaged"))
 }
 
 fn padding(size: u64) -> u64 {
@@ -89,7 +89,11 @@ fn padding(size: u64) -> u64 {
 
 fn skip(archive: &mut dyn Read, count: u64) -> io::Result<()> {
     let skipped = io::copy(&mut archive.take(count), &mut io::sink())?;
-    if skipped == count { Ok(()) } else { Err(io::Error::new(io::ErrorKind::UnexpectedEof, "tar archive is cut off")) }
+    if skipped == count {
+        Ok(())
+    } else {
+        Err(io::Error::new(io::ErrorKind::UnexpectedEof, crate::i18n::t("update.package_cut_off")))
+    }
 }
 
 /// Reads a whole block; false at a clean end of the archive.
@@ -98,7 +102,9 @@ fn read_block(archive: &mut dyn Read, block: &mut [u8; BLOCK]) -> io::Result<boo
     while filled < BLOCK {
         match archive.read(&mut block[filled..]) {
             Ok(0) if filled == 0 => return Ok(false),
-            Ok(0) => return Err(io::Error::new(io::ErrorKind::UnexpectedEof, "tar archive is cut off")),
+            Ok(0) => {
+                return Err(io::Error::new(io::ErrorKind::UnexpectedEof, crate::i18n::t("update.package_cut_off")));
+            }
             Ok(n) => filled += n,
             Err(e) if e.kind() == io::ErrorKind::Interrupted => {}
             Err(e) => return Err(e),

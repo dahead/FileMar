@@ -316,7 +316,7 @@ pub fn extract_here(
     progress: &Progress,
     files: &dyn Files,
 ) -> io::Result<(PathBuf, ExtractResult)> {
-    let parent = archive.parent().ok_or_else(|| io::Error::other("archive has no parent folder"))?;
+    let parent = archive.parent().ok_or_else(|| io::Error::other(crate::i18n::t("common.no_parent_folder")))?;
     let name = archive.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     let stem = match ArchiveFormat::stem(&name) {
         "" => "Archive",

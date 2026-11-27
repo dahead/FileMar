@@ -95,7 +95,9 @@ pub fn same_content(a: &Path, b: &Path, control: &Control) -> io::Result<bool> {
     }
     let (mut ba, mut bb) = (vec![0u8; 1 << 20], vec![0u8; 1 << 20]);
     loop {
-        control.checkpoint().map_err(|_| io::Error::new(io::ErrorKind::Interrupted, "cancelled"))?;
+        control
+            .checkpoint()
+            .map_err(|_| io::Error::new(io::ErrorKind::Interrupted, crate::i18n::t("common.cancelled")))?;
         let n = read_full(&mut fa, &mut ba)?;
         let m = read_full(&mut fb, &mut bb)?;
         if n != m || ba[..n] != bb[..m] {

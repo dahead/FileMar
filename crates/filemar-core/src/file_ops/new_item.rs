@@ -10,8 +10,11 @@ use std::path::{Path, PathBuf};
 /// ("name (2)"); every other policy fails with `AlreadyExists` and leaves the existing item alone. Returns the path
 /// that was created.
 pub fn create_item(path: &Path, folder: bool, content: &[u8], conflict: ConflictPolicy) -> io::Result<PathBuf> {
-    let parent = path.parent().filter(|p| !p.as_os_str().is_empty()).ok_or_else(|| io::Error::other("no folder"))?;
-    let name = path.file_name().ok_or_else(|| io::Error::other("no name"))?;
+    let parent = path
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .ok_or_else(|| io::Error::other(crate::i18n::t("ops.no_target_folder")))?;
+    let name = path.file_name().ok_or_else(|| io::Error::other(crate::i18n::t("ops.no_name")))?;
     let path = match conflict {
         ConflictPolicy::Fixed(Resolution::KeepBoth) => unique_name(parent, name, folder, ""),
         _ => path.to_path_buf(),

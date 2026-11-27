@@ -56,7 +56,7 @@ pub fn describe(data: &IDataObject) -> Option<Virtual> {
 /// Writes every item of the data object below `dir` (call while the data object is valid: during the drop). An
 /// item that cannot be written does not stop the others: they come back with their errors.
 pub fn write(data: &IDataObject, dir: &Path) -> io::Result<Vec<(PathBuf, io::Error)>> {
-    let items = items(data).ok_or_else(|| io::Error::other("the virtual files are gone"))?;
+    let items = items(data).ok_or_else(|| io::Error::other(filemar_core::i18n::t("platform.dropped_files_gone")))?;
     let format = registered(w!("FileContents")).ok_or_else(io::Error::last_os_error)?;
     std::fs::create_dir_all(dir)?;
     let mut failed = Vec::new();
@@ -143,7 +143,7 @@ fn write_contents(data: &IDataObject, format: u16, index: i32, target: &Path, si
                 let len = size.map_or(block, |s| block.min(usize::try_from(s).unwrap_or(usize::MAX)));
                 let ptr = GlobalLock(global) as *const u8;
                 if ptr.is_null() {
-                    return Err(io::Error::other("no file contents"));
+                    return Err(io::Error::other(filemar_core::i18n::t("platform.dropped_file_unreadable")));
                 }
                 let written = std::fs::write(target, std::slice::from_raw_parts(ptr, len));
                 let _ = GlobalUnlock(global);
@@ -151,7 +151,8 @@ fn write_contents(data: &IDataObject, format: u16, index: i32, target: &Path, si
             }
         } else if medium.tymed == TYMED_ISTREAM.0 as u32 {
             // SAFETY: `tymed` says the union holds a stream, valid while the medium lives.
-            let stream = unsafe { medium.u.pstm.as_ref() }.ok_or_else(|| io::Error::other("no stream"))?;
+            let stream = unsafe { medium.u.pstm.as_ref() }
+                .ok_or_else(|| io::Error::other(filemar_core::i18n::t("platform.dropped_file_unreadable")))?;
             let mut file = std::fs::File::create(target)?;
             let mut buf = vec![0u8; 256 * 1024];
             loop {
@@ -168,7 +169,8 @@ fn write_contents(data: &IDataObject, format: u16, index: i32, target: &Path, si
         } else if medium.tymed == TYMED_ISTORAGE.0 as u32 {
             // An Outlook mail: a compound file (.msg) copied storage to storage.
             // SAFETY: `tymed` says the union holds a storage, valid while the medium lives.
-            let source = unsafe { medium.u.pstg.as_ref() }.ok_or_else(|| io::Error::other("no storage"))?;
+            let source = unsafe { medium.u.pstg.as_ref() }
+                .ok_or_else(|| io::Error::other(filemar_core::i18n::t("platform.dropped_file_unreadable")))?;
             let name = HSTRING::from(target.as_os_str());
             let mode = STGM_CREATE | STGM_READWRITE | STGM_SHARE_EXCLUSIVE;
             // SAFETY: plain COM calls with valid arguments; the new storage is committed before it is released.
@@ -179,7 +181,7 @@ fn write_contents(data: &IDataObject, format: u16, index: i32, target: &Path, si
             }
             Ok(())
         } else {
-            Err(io::Error::other("unsupported file contents"))
+            Err(io::Error::other(filemar_core::i18n::t("platform.dropped_file_unreadable")))
         }
     })();
     // SAFETY: the medium came from `GetData` and is released exactly once.

@@ -97,7 +97,7 @@ struct Owner(HWND);
 impl Owner {
     fn new(at: (i32, i32)) -> io::Result<Self> {
         if !register_class() {
-            return Err(io::Error::other("cannot register the menu owner window class"));
+            return Err(io::Error::other(filemar_core::i18n::t("platform.context_menu_unavailable")));
         }
         // A hidden top-level window (not message-only): it must be able to become the foreground window, else the
         // menu does not close when the user clicks elsewhere. A tool window gets no taskbar button.

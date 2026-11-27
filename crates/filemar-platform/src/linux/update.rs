@@ -57,7 +57,8 @@ pub fn download(url: &str, out: &mut dyn Write, control: &Control) -> io::Result
 }
 
 fn copy_output(mut child: Child, out: &mut dyn Write, control: &Control) -> io::Result<()> {
-    let mut stdout = child.stdout.take().ok_or_else(|| io::Error::other("no output pipe"))?;
+    let mut stdout =
+        child.stdout.take().ok_or_else(|| io::Error::other(filemar_core::i18n::t("platform.download_no_output")))?;
     // Read stderr on its own thread, so a chatty tool cannot block on a full pipe.
     let mut stderr = child.stderr.take();
     let errors = std::thread::spawn(move || {
@@ -71,7 +72,7 @@ fn copy_output(mut child: Child, out: &mut dyn Write, control: &Control) -> io::
     let copied = loop {
         if control.is_cancelled() {
             let _ = child.kill();
-            break Err(io::Error::new(io::ErrorKind::Interrupted, "cancelled"));
+            break Err(io::Error::new(io::ErrorKind::Interrupted, filemar_core::i18n::t("common.cancelled")));
         }
         match stdout.read(&mut buf) {
             Ok(0) => break Ok(()),

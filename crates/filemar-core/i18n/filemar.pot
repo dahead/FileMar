@@ -133,10 +133,16 @@ msgstr ""
 msgid "archive.not_found_archive"
 msgstr ""
 
+msgid "archive.not_tar"
+msgstr ""
+
 msgid "archive.read_error"
 msgstr ""
 
 msgid "archive.stored_incomplete_rest_filled"
+msgstr ""
+
+msgid "archive.writer_crashed"
 msgstr ""
 
 msgid "calendar.friday"
@@ -164,6 +170,9 @@ msgid "clipboard.copied"
 msgstr ""
 
 msgid "clipboard.copied_paste"
+msgstr ""
+
+msgid "clipboard.could_not_take_over"
 msgstr ""
 
 msgid "clipboard.could_not_use_clipboard"
@@ -1161,6 +1170,9 @@ msgstr ""
 msgid "common.no_color"
 msgstr ""
 
+msgid "common.no_parent_folder"
+msgstr ""
+
 msgid "common.not_found"
 msgstr ""
 
@@ -1504,6 +1516,9 @@ msgid "connect.forget"
 msgstr ""
 
 msgid "connect.no_drive_letter"
+msgstr ""
+
+msgid "connect.not_drive_letter"
 msgstr ""
 
 msgid "connect.nothing_connected"
@@ -2747,6 +2762,9 @@ msgstr ""
 msgid "ops.no_file_operations"
 msgstr ""
 
+msgid "ops.no_name"
+msgstr ""
+
 msgid "ops.no_target_folder"
 msgstr ""
 
@@ -3238,19 +3256,37 @@ msgstr ""
 msgid "platform.company"
 msgstr ""
 
+msgid "platform.context_menu_unavailable"
+msgstr ""
+
 msgid "platform.copyright"
 msgstr ""
 
 msgid "platform.desktop_entry_no_command"
 msgstr ""
 
+msgid "platform.download_no_output"
+msgstr ""
+
 msgid "platform.download_program_failed"
+msgstr ""
+
+msgid "platform.drag_running"
 msgstr ""
 
 msgid "platform.drive_use_close_files"
 msgstr ""
 
+msgid "platform.dropped_file_unreadable"
+msgstr ""
+
 msgid "platform.dropped_files_cannot_written"
+msgstr ""
+
+msgid "platform.dropped_files_gone"
+msgstr ""
+
+msgid "platform.dropped_files_write_crashed"
 msgstr ""
 
 msgid "platform.file_description"
@@ -3266,6 +3302,9 @@ msgid "platform.full_control"
 msgstr ""
 
 msgid "platform.gb_volume"
+msgstr ""
+
+msgid "platform.http_status"
 msgstr ""
 
 msgid "platform.https_only"
@@ -3289,6 +3328,9 @@ msgstr ""
 msgid "platform.no_file_manager_hand_off"
 msgstr ""
 
+msgid "platform.no_items"
+msgstr ""
+
 msgid "platform.no_open_with_dialog"
 msgstr ""
 
@@ -3299,6 +3341,9 @@ msgid "platform.no_unix_permissions"
 msgstr ""
 
 msgid "platform.not_found_trash"
+msgstr ""
+
+msgid "platform.nothing_to_drag"
 msgstr ""
 
 msgid "platform.open_filemar"
@@ -4234,6 +4279,9 @@ msgstr ""
 msgid "props.valid_signed"
 msgstr ""
 
+msgid "remote.agent_answer_too_long"
+msgstr ""
+
 msgid "remote.delete_no_trash"
 msgstr ""
 
@@ -4823,6 +4871,9 @@ msgstr ""
 msgid "terminal.cannot_start_another_user"
 msgstr ""
 
+msgid "terminal.console_unusable"
+msgstr ""
+
 msgid "terminal.could_not_read_shells"
 msgstr ""
 
@@ -4975,6 +5026,12 @@ msgid "update.no_update_source_could"
 msgstr ""
 
 msgid "update.no_write_permission_program"
+msgstr ""
+
+msgid "update.package_cut_off"
+msgstr ""
+
+msgid "update.package_damaged"
 msgstr ""
 
 msgid "update.package_does_not_contain"

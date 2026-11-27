@@ -164,7 +164,9 @@ fn write_in_background(original: &IDataObject, dir: &Path) -> io::Result<Vec<(Pa
             break; // `join` still waits for the end
         }
     }
-    worker.join().unwrap_or_else(|_| Err(io::Error::other("the writer stopped")))
+    worker
+        .join()
+        .unwrap_or_else(|_| Err(io::Error::other(filemar_core::i18n::t("platform.dropped_files_write_crashed"))))
 }
 
 /// The source's data object plus `CF_HDROP` with the virtual files' future paths; everything else is the
