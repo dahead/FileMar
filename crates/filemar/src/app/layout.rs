@@ -249,7 +249,6 @@ impl Root {
             let row = if row > 0.0 { row } else { f32::from(window.viewport_size().width) - sidebar };
             sidebar + row * self.tabs.split_ratio(first)
         });
-        let width = self.chrome.status_width.clone();
         let bar = div()
             .id("status_bar")
             .relative()
@@ -291,8 +290,7 @@ impl Root {
             .children(self.ops_status(p, cx))
             .children(self.update_status(p, cx))
             // Room for the resize grip in the corner.
-            .child(div().flex_none().w(px(m::RESIZE_GRIP - 8.0)))
-            .child(canvas(move |b, _, _| width.set(f32::from(b.size.width)), |_, _, _, _| {}).absolute().inset_0());
+            .child(div().flex_none().w(px(m::RESIZE_GRIP - 8.0)));
         self.move_handle(bar, window, cx).children(self.resize_grip(p, window))
     }
 }

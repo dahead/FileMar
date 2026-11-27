@@ -76,7 +76,7 @@ pub fn command_line(platform: &dyn filemar_platform::Platform) -> Option<Command
 pub enum Instance {
     /// This process is the single instance: later ones hand their command line to it.
     Primary(Primary),
-    /// Runs on its own (single instance off, self-test, or the socket is unavailable).
+    /// Runs on its own (single instance off, or the socket is unavailable).
     Alone,
     /// Another instance took the command line: this process ends.
     Handed,

@@ -50,8 +50,6 @@ pub struct Chrome {
     pub hover_target: Option<gpui::WindowHandle<Root>>,
     /// The border color last given to the system (Windows 11 draws the border; `None` = nothing sent yet).
     pub border_sent: Option<Option<[u8; 3]>>,
-    /// The width the status bar was last laid out with (for the self-test).
-    pub status_width: std::rc::Rc<std::cell::Cell<f32>>,
     /// [`crate::network::NetSnapshot::drives_changed`] as last seen: a new value reads "This PC" again.
     pub drives_seen: u64,
     /// The settings version and the saved searches (id, name) as last seen: a rename moves tabs not shown yet.
@@ -79,7 +77,6 @@ impl Chrome {
             title: String::new(),
             hover_target: None,
             border_sent: None,
-            status_width: Default::default(),
             drives_seen: 0,
             searches_seen: (u64::MAX, Vec::new()),
             _observers: Vec::new(),

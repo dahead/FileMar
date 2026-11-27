@@ -43,7 +43,7 @@ impl<T: Send + 'static> Saver<T> {
         }
     }
 
-    /// Writes nothing any more (self-test: the user's files stay as they are).
+    /// Writes nothing any more: another filemar process owns the file (single instance off).
     pub fn disable(&mut self) {
         self.tx = None;
     }

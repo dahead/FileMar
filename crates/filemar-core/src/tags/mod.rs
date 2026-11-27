@@ -8,10 +8,8 @@ pub mod index;
 
 use crate::folder_colors::{PALETTE, Rgb};
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
 use std::io;
-use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::path::Path;
 
 /// Name of the extended attribute (Linux) and of the alternate data stream (Windows) holding an item's tags.
 pub const ATTRIBUTE: &str = "user.xdg.tags";
@@ -151,26 +149,5 @@ impl TagStore for NoTags {
 
     fn write(&self, _path: &Path, _value: Option<&str>) -> io::Result<()> {
         Err(unsupported())
-    }
-}
-
-/// Tags kept in memory by path (tests and the self-test).
-#[derive(Default)]
-pub struct MemoryTags {
-    values: Mutex<HashMap<PathBuf, String>>,
-}
-
-impl TagStore for MemoryTags {
-    fn read(&self, path: &Path) -> io::Result<Option<String>> {
-        Ok(self.values.lock().unwrap_or_else(|e| e.into_inner()).get(path).cloned())
-    }
-
-    fn write(&self, path: &Path, value: Option<&str>) -> io::Result<()> {
-        let mut values = self.values.lock().unwrap_or_else(|e| e.into_inner());
-        match value.filter(|v| !v.is_empty()) {
-            Some(v) => values.insert(path.to_owned(), v.to_owned()),
-            None => values.remove(path),
-        };
-        Ok(())
     }
 }

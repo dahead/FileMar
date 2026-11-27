@@ -64,8 +64,7 @@ pub fn activity(cx: &gpui::App) {
 }
 
 /// Gives the memory freed so far back to the OS at once: the empty pages the calling thread's heap still keeps,
-/// and the freed ranges of every arena without waiting for their purge delay. Once per pause on the UI thread, and
-/// before every memory figure of the self-test (it measures what an idle filemar holds).
+/// and the freed ranges of every arena without waiting for their purge delay. Once per pause on the UI thread.
 pub fn release_free_memory() {
     #[cfg(feature = "mimalloc")]
     // SAFETY: mimalloc's collect of the calling thread's heap; no pointers are passed.
