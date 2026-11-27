@@ -6,11 +6,12 @@
 //! station, a hidden one and one the search leaves out fade (the latter without its name), tags are dots after the
 //! name. A new station grows, a gone one shrinks away.
 
-use super::super::FileList;
 use super::super::geom::{Rect, V2, v2};
 use super::super::tags;
 use super::super::text::{Painter, Size, faded};
+use super::Metro;
 use super::paint::CULL;
+use crate::list::view_cx::ViewRead;
 use crate::theme::metrics as m;
 use crate::theme::metro::{self as tm, MetroColors};
 use filemar_core::i18n::t;
@@ -26,68 +27,73 @@ const DROP_ALPHA: f32 = 0.4;
 const ARC_POINTS: usize = 5;
 const DASHES_MIN: usize = 6;
 
-impl FileList {
+impl Metro {
     /// The stations with their names and "+n" counts (whose rectangles go into `counts`), then "YOU".
-    pub(super) fn paint_metro_stations(&self, pt: &mut Painter, c: &MetroColors, counts: &mut Vec<(Rect, u32)>) {
-        let mt = &*self.views.metro;
-        let z = mt.camera.zoom;
-        let view = mt.area.shrink2(v2(-CULL, -CULL));
+    pub(super) fn paint_stations(
+        &self,
+        vcx: &ViewRead<'_>,
+        pt: &mut Painter,
+        c: &MetroColors,
+        counts: &mut Vec<(Rect, u32)>,
+    ) {
+        let z = self.camera.zoom;
+        let view = self.area.shrink2(v2(-CULL, -CULL));
         let names = z >= tm::LABEL_ZOOM_MIN;
-        let horizontal = mt.orientation() == Orientation::LeftRight;
+        let horizontal = self.orientation() == Orientation::LeftRight;
         let max = if horizontal { tm::LABEL_MAX_HORIZONTAL } else { tm::LABEL_MAX };
-        let tree = mt.tree.as_deref();
-        let travelling = mt.travelling();
-        let focus = mt.cursor_station().filter(|_| self.core.keyboard_focus && !mt.board.focus);
-        for (g, _, share) in mt.ghosts() {
-            let p = mt.at(g.d, g.b);
+        let tree = self.tree.as_deref();
+        let travelling = self.travelling();
+        let focus = self.cursor_station().filter(|_| vcx.core.keyboard_focus && !self.board.focus);
+        for (g, _, share) in self.ghosts() {
+            let p = self.at(g.d, g.b);
             let r = tm::STOP_RADIUS * z * share;
             if view.contains(p) && r > 0.0 {
                 let shape = Rect::from_center_size(p, v2(2.0 * r, 2.0 * r));
                 pt.outlined(shape, r, faded(c.station, share), tm::STOP_RING * z * share, faded(c.line(g.line), share));
             }
         }
-        for (s, st) in mt.map.stations.iter().enumerate() {
+        for (s, st) in self.map.stations.iter().enumerate() {
             let s = s as u32;
-            let p = mt.station_screen(s);
+            let p = self.station_screen(s);
             if !view.contains(p) {
                 continue;
             }
             let top = st.kind == StationKind::Top;
             // While "YOU" travels, its station waits as a plain one.
-            let here = mt.here == Some(s) && !travelling;
-            let grown = mt.growth(s);
-            let r = mt.station_radius(s) * grown;
-            let alpha = (if top { 1.0 } else { self.metro_alpha(st.node) }) * grown;
+            let here = self.here == Some(s) && !travelling;
+            let grown = self.growth(s);
+            let r = self.station_radius(s) * grown;
+            let alpha = (if top { 1.0 } else { self.alpha(st.node) }) * grown;
             let shape = Rect::from_center_size(p, v2(2.0 * r, 2.0 * r));
-            let ring = if top { c.ink } else { c.line_in(st.line, self.metro_color(st.node)) };
-            if mt.drop == Some(s) {
+            let ring = if top { c.ink } else { c.line_in(st.line, self.color(st.node)) };
+            if self.drop == Some(s) {
                 pt.circle_filled(p, r * tm::HOVER_HALO, faded(c.selected, DROP_ALPHA));
-            } else if mt.hovered == Some(s) && !here {
+            } else if self.hovered == Some(s) && !here {
                 pt.circle_filled(p, r * tm::HOVER_HALO, faded(ring, tm::HOVER_ALPHA));
             }
-            let selected = self.metro_selected(s);
+            let selected = self.selected(vcx, s);
             if here {
-                self.paint_metro_you(pt, c, p, r, selected);
+                self.paint_you(pt, c, p, r, selected);
             } else {
                 let width = (if top { tm::TOP_RING } else { tm::STOP_RING }) * z * grown;
-                self.paint_metro_station(pt, c, st.node, shape, (ring, width), selected, alpha);
+                self.paint_station(pt, c, st.node, shape, (ring, width), selected, alpha);
             }
-            if self.metro_matches(st.node) {
+            if self.matches(st.node) {
                 pt.circle_stroke(p, r + tm::FOCUS_GAP, tm::MATCH_RING * z, c.matched);
             }
             if focus == Some(s) {
                 pt.circle_stroke(p, r + tm::FOCUS_GAP, tm::FOCUS_WIDTH, c.ink);
             }
-            if !names || (!top && self.metro_search_faded(st.node)) {
+            if !names || (!top && self.search_faded(st.node)) {
                 continue;
             }
             let size = if top { Size::MapTitle } else { Size::Map };
-            let name = if top { self.metro_top_name() } else { tree.map_or("", |t| t.name(st.node)) };
+            let name = if top { self.top_name() } else { tree.map_or("", |t| t.name(st.node)) };
             let (shaped, _) = pt.name_line_in(name, size, faded(c.label, alpha), max);
             let w = f32::from(shaped.width());
             let (gap, h) = (tm::LABEL_GAP, pt.line_height(size));
             // Above the top stands its name, above the "YOU" tag when the tab is there.
-            let above = if here { self.metro_tag_top(pt, p, r) } else { shape.top() };
+            let above = if here { self.tag_top(pt, p, r) } else { shape.top() };
             let (x, y) = match (top, horizontal, st.side) {
                 (true, false, _) => (p.x - w / 2.0, above - gap - h / 2.0),
                 (true, true, _) => (shape.left() - gap - w, p.y),
@@ -97,13 +103,13 @@ impl FileList {
             };
             pt.line(&shaped, x, y, size);
             let before = !horizontal && !top && st.side == Side::Before;
-            let mask = self.metro_tags(st.node);
+            let mask = self.tags(st.node);
             // After the name (before it, for names standing left of their station): the tags, then the count.
             let mut end = if before { x } else { x + w };
             if mask != 0 {
                 let dots = tags::dots_width(mask);
                 let left = if before { end - m::TAG_GAP - dots } else { end + m::TAG_GAP };
-                tags::paint_dots(pt, left, y, mask, self.tag_colors(), c.ground);
+                tags::paint_dots(pt, left, y, mask, vcx.tag_colors(), c.ground);
                 end = if before { left } else { left + dots };
             }
             if (top || here) && st.hidden > 0 {
@@ -116,18 +122,18 @@ impl FileList {
                 counts.push((Rect::from_min_size(v2(cx, y - ch / 2.0), v2(cw, ch)), s));
             }
         }
-        if travelling && let Some(p) = mt.you_screen() {
-            let r = mt.here.map_or(0.0, |s| mt.station_radius(s));
-            self.paint_metro_you(pt, c, p, r, false);
+        if travelling && let Some(p) = self.you_screen() {
+            let r = self.here.map_or(0.0, |s| self.station_radius(s));
+            self.paint_you(pt, c, p, r, false);
         }
-        self.paint_metro_tag(pt, c);
+        self.paint_tag(pt, c);
     }
 
     /// A station's circle `shape` in its states: ringed in `ring` (color, width on screen), filled white or (selected)
     /// in the accent color, hollow for a link, gray with a red rim and crossed out without access, with a dashed ring
     /// when cut; at opacity `alpha`.
     #[allow(clippy::too_many_arguments)]
-    fn paint_metro_station(
+    fn paint_station(
         &self,
         pt: &mut Painter,
         c: &MetroColors,
@@ -137,17 +143,17 @@ impl FileList {
         selected: bool,
         alpha: f32,
     ) {
-        let z = self.views.metro.camera.zoom;
+        let z = self.camera.zoom;
         let (p, r) = (shape.center(), shape.width() / 2.0);
-        let denied = self.metro_flag(node, flags::DENIED);
+        let denied = self.flag(node, flags::DENIED);
         let (fill, rim) = match () {
             _ if selected => (c.selected, ring.0),
             _ if denied => (c.denied_fill, c.denied),
-            _ if self.metro_flag(node, flags::LINK) => (c.ground, ring.0),
+            _ if self.flag(node, flags::LINK) => (c.ground, ring.0),
             _ => (c.station, ring.0),
         };
         let width = ring.1;
-        if self.metro_cut(node) {
+        if self.cut(node) {
             pt.circle_filled(p, r, faded(fill, alpha));
             dashed_ring(pt, p, r - width / 2.0, width, faded(rim, alpha), z);
         } else {
@@ -161,35 +167,34 @@ impl FileList {
 
     /// The station of "YOU" at `p` with radius `r`: filled orange with a white ring (an accent ring when selected)
     /// inside a soft halo.
-    fn paint_metro_you(&self, pt: &mut Painter, c: &MetroColors, p: V2, r: f32, selected: bool) {
+    fn paint_you(&self, pt: &mut Painter, c: &MetroColors, p: V2, r: f32, selected: bool) {
         let shape = Rect::from_center_size(p, v2(2.0 * r, 2.0 * r));
         pt.circle_filled(p, r * tm::YOU_HALO, faded(c.you, HALO));
         let ring = if selected { c.selected } else { c.station };
-        pt.outlined(shape, r, c.you, tm::YOU_RING * self.views.metro.camera.zoom, ring);
+        pt.outlined(shape, r, c.you, tm::YOU_RING * self.camera.zoom, ring);
     }
 
     /// The top station's name: the anchor's folder name, a drive's root as its path.
-    pub(super) fn metro_top_name(&self) -> &str {
-        let Some(anchor) = self.views.metro.anchor.as_deref() else { return "" };
+    pub(super) fn top_name(&self) -> &str {
+        let Some(anchor) = self.anchor.as_deref() else { return "" };
         anchor.file_name().unwrap_or(anchor.as_os_str()).to_str().unwrap_or("")
     }
 
     /// The top edge of the "YOU" tag above a station of radius `r` (on screen) at `p`.
-    fn metro_tag_top(&self, pt: &Painter, p: V2, r: f32) -> f32 {
+    fn tag_top(&self, pt: &Painter, p: V2, r: f32) -> f32 {
         let height = pt.line_height(Size::Map) + tm::YOU_PAD;
         p.y - r * tm::YOU_HALO - tm::YOU_GAP - tm::YOU_POINTER_HEIGHT - height
     }
 
     /// The "YOU" tag above the tab's station, pointing down at it.
-    fn paint_metro_tag(&self, pt: &mut Painter, c: &MetroColors) {
-        let mt = &*self.views.metro;
-        let (Some(s), Some(p)) = (mt.here, mt.you_screen()) else { return };
-        let r = mt.station_radius(s);
+    fn paint_tag(&self, pt: &mut Painter, c: &MetroColors) {
+        let (Some(s), Some(p)) = (self.here, self.you_screen()) else { return };
+        let r = self.station_radius(s);
         let line = pt.shape(t("metro.you"), Size::Map, c.you_text);
         let size = v2(f32::from(line.width()) + 2.0 * tm::YOU_PAD, pt.line_height(Size::Map) + tm::YOU_PAD);
         let tip = p.y - r * tm::YOU_HALO - tm::YOU_GAP;
         let bottom = tip - tm::YOU_POINTER_HEIGHT;
-        let tag = Rect::from_min_size(v2(p.x - size.x / 2.0, self.metro_tag_top(pt, p, r)), size);
+        let tag = Rect::from_min_size(v2(p.x - size.x / 2.0, self.tag_top(pt, p, r)), size);
         pt.rect(tag, tm::YOU_RADIUS, c.you);
         let w = tm::YOU_POINTER;
         // The pointer overlaps the tag a little, so no seam shows between them.

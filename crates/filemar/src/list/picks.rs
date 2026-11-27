@@ -11,7 +11,7 @@ impl FileList {
     /// own items is selected.
     pub fn has_picked(&self) -> bool {
         let picked = if self.is_metro() {
-            self.metro_has_picks()
+            self.read_views(|v, _| v.metro.has_picks())
         } else if self.in_space_view() {
             self.read_views(|v, _| v.space.has_picks())
         } else if self.core.mode() == ViewMode::Calendar {
@@ -25,7 +25,7 @@ impl FileList {
     /// The picked scanned items: path and whether it is a folder.
     pub fn picked_items(&self) -> Vec<(PathBuf, bool)> {
         if self.is_metro() {
-            return if self.has_picked() { self.metro_picked_paths() } else { Vec::new() };
+            return if self.has_picked() { self.read_views(|v, _| v.metro.picked_paths()) } else { Vec::new() };
         }
         if self.in_space_view() {
             return if self.has_picked() { self.read_views(|v, vcx| v.space.picked_paths(vcx)) } else { Vec::new() };

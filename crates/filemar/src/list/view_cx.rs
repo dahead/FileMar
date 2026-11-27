@@ -182,6 +182,11 @@ impl<C: Deref<Target = ListCore>> ViewCx<'_, C> {
         self.info.type_ahead()
     }
 
+    /// The text the search marks look for and whether it is a prefix (type-ahead), else the filter's text.
+    pub fn beam_query(&self) -> Option<(&str, bool)> {
+        self.info.beam_query()
+    }
+
     /// The timeline's unit saved with the folder's look (`None`: automatic).
     pub fn timeline_unit(&self) -> Option<TimeUnit> {
         self.info.timeline_unit()

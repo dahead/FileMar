@@ -10,7 +10,7 @@ use std::path::PathBuf;
 pub(in crate::list) struct LibraryView;
 
 impl ListView for LibraryView {
-    fn enter(&self, _: &mut FileList, _: ViewMode) {}
+    fn enter(&self, _: &mut FileList, _: ViewMode, _: &mut Context<FileList>) {}
 
     /// Shelves being read keep reading and the read ones stay.
     fn leave(&self, _: &mut FileList, _: &mut Window, _: &mut Context<FileList>) {}

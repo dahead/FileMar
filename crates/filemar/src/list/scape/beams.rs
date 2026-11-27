@@ -40,11 +40,7 @@ impl FileList {
     /// The text the beams look for and whether it is a prefix: what type-ahead collects while it is typed, else
     /// the filter's text.
     pub(in crate::list) fn scape_beam_query(&self) -> Option<(&str, bool)> {
-        if let Some(text) = self.type_ahead.active() {
-            return Some((text, true));
-        }
-        let filtering = self.find.scope == Scope::Folder && !self.find.text.trim().is_empty();
-        filtering.then_some((self.find.text.as_str(), false))
+        self.info().beam_query()
     }
 
     /// Finds the matches again when the text or the scene changed (the FSN view's count of them is shown in the
@@ -127,14 +123,15 @@ impl FileList {
 
     /// Whether the FSN view's search has a match to go to.
     pub fn has_fsn_matches(&self) -> bool {
-        (self.is_fsn() && !self.views.scape.beams.blocks.is_empty()) || self.metro_has_matches()
+        (self.is_fsn() && !self.views.scape.beams.blocks.is_empty())
+            || self.read_views(|v, vcx| v.metro.has_matches(vcx))
     }
 
     /// Next (`forward`) or previous match after the current object in the scene's order (the tree, depth first),
     /// wrapping around: it is selected and flies to the middle of the view.
     pub fn fsn_go_to_match(&mut self, forward: bool, cx: &mut Context<Self>) {
         if self.is_metro() {
-            return self.metro_go_to_match(forward, cx);
+            return self.with_views(cx, |v, vcx, cx| v.metro.go_to_match(vcx, forward, cx));
         }
         let hits = &self.views.scape.beams.blocks;
         if !self.is_fsn() || hits.is_empty() || self.views.scape.built != Some(self.scape_key()) {

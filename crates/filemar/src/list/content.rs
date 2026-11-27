@@ -33,12 +33,6 @@ impl FileList {
         (self.core.listing.clone(), self.listing_stamp())
     }
 
-    /// What a view built once from the items (treemap, calendar or metro map of server folders and search hits)
-    /// stands for ([`super::list_info::ListInfo::built_stamp`]).
-    pub(super) fn built_stamp(&self) -> BuiltStamp {
-        self.info().built_stamp(&self.core)
-    }
-
     pub fn listing_stamp(&self) -> ListingStamp {
         self.core.listing_stamp()
     }
@@ -65,8 +59,8 @@ impl ListCore {
     }
 }
 
-/// What a view built once from the items stands for ([`super::list_info::ListInfo::built_stamp`]): equal stamps mean the same items
-/// with the same indices and, during a search, about as many hits.
+/// What a view built once from the items stands for ([`super::list_info::ListInfo::built_stamp`]): equal stamps
+/// mean the same items with the same indices and, during a search, about as many hits.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct BuiltStamp {
     pub load: u64,

@@ -15,13 +15,17 @@ use super::super::paint::IconCtx;
 use super::super::selection::row_of;
 use super::super::text::{Painter, Size, faded};
 use super::super::{FileList, scroll};
+use crate::icons::Icons;
 use crate::shared::Shared;
 use crate::theme::metrics as m;
 use crate::theme::metro::{self as tm, MetroColors};
 use filemar_core::i18n::t;
 use filemar_core::settings::Column;
-use gpui::{BorrowAppContext as _, Context, MouseButton, MouseDownEvent, MouseMoveEvent, ScrollWheelEvent, Window};
-use std::path::PathBuf;
+use filemar_core::settings::ViewMode;
+use gpui::{
+    BorrowAppContext as _, Bounds, Context, CursorStyle, Hitbox, MouseButton, MouseDownEvent, MouseMoveEvent, Pixels,
+    ScrollWheelEvent, Window,
+};
 
 /// Opacity of the title's first line ("Departures").
 const KICKER: f32 = 0.7;
@@ -57,6 +61,47 @@ impl Board {
 }
 
 impl FileList {
+    /// One frame of the metro view: the map through `with_views`, then the board beside it. The board is painted
+    /// here by the list, not by the view, as it is the details view's rows, whose painting needs the whole list.
+    pub(in crate::list) fn paint_metro(
+        &mut self,
+        bounds: Bounds<Pixels>,
+        hitbox: Hitbox,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let whole = Rect::from_bounds(bounds);
+        let s = &Shared::get(cx).settings;
+        let (stripes, board_width) = (s.alternating_rows, s.metro_board_width);
+        let area = self.metro_split(whole, board_width);
+        let pointer = V2::from_point(window.mouse_position());
+        let over = hitbox.is_hovered(window);
+        let (scale, this) = (window.scale_factor(), cx.entity().downgrade());
+        // The station's tooltip, or (on the board) that of a shortened name.
+        let old_tip = self.core.pointer.tip.map(|t| t.1);
+        self.core.pointer.tip = None;
+        let frame = self.with_views(cx, |v, vcx, cx| v.metro.paint(vcx, (whole, area), &hitbox, window, cx));
+        cx.update_global::<Icons, _>(|icons, cx| {
+            let mut pt = Painter::new(window, cx);
+            let mut ic = IconCtx { icons, scale, thumbnails: false, palette: self.core.palette };
+            self.paint_metro_board(&mut pt, &mut ic, &frame.colors, pointer, over, stripes);
+            if ic.icons.take_missed() {
+                ic.icons.wait(this.clone());
+            }
+        });
+        let tip = self.read_views(|v, _| v.metro.tip_node());
+        if tip != frame.old_tip || self.core.pointer.tip.map(|t| t.1) != old_tip {
+            cx.notify(); // the tooltip target moved (render places it)
+        }
+        if self.metro_on_divider(pointer) {
+            window.set_cursor_style(CursorStyle::ResizeLeftRight, &hitbox);
+        }
+        if frame.moving || (self.views.metro.board.pressed && self.band_autoscroll()) {
+            crate::anim::request_frame(window, cx);
+        }
+        super::input::listen(cx.entity().downgrade(), hitbox, window);
+    }
+
     /// Splits the view `whole` into the map and the board at the right (as wide as `setting`, 0: the default);
     /// returns the map's area.
     pub(super) fn metro_split(&mut self, whole: Rect, setting: f32) -> Rect {
@@ -272,7 +317,7 @@ impl FileList {
 
     /// Whether the keyboard is on the board (the list's own keys then work on its rows).
     pub(in crate::list) fn metro_board_keys(&self) -> bool {
-        self.is_metro() && self.views.metro.board.has_keys()
+        self.core.mode() == ViewMode::Metro && self.views.metro.board.has_keys()
     }
 
     /// Where the rename field of row `row` goes: over its name on the board (`None` without the board).
@@ -283,34 +328,5 @@ impl FileList {
         let left = item.left() + x + m::CELL_PAD + m::ICON_SMALL + m::ICON_GAP - 4.0;
         let (h, cy) = (m::LIST_ROW_HEIGHT - 4.0, item.center().y);
         Some(Rect::from_min_max(v2(left, cy - h / 2.0), v2(item.left() + x + w - 4.0, cy + h / 2.0)))
-    }
-
-    /// A drag is over window point `p` outside the board's rows: a station's folder takes a drop (not a dragged one
-    /// itself, nor one without access), the ground and the board's title the tab's folder.
-    pub(in crate::list) fn metro_drop_target(&mut self, p: V2, dragged: &[PathBuf]) -> Option<PathBuf> {
-        if self.views.metro.board.rect.is_some_and(|r| r.contains(p)) {
-            return Some(self.core.folder.clone());
-        }
-        if !self.views.metro.area.contains(p) {
-            return None;
-        }
-        let Some(s) = self.views.metro.station_at(p) else { return Some(self.core.folder.clone()) };
-        let node = self.views.metro.map.stations[s as usize].node;
-        if self.metro_flag(node, filemar_core::scape::scan::flags::DENIED) {
-            return None;
-        }
-        let path = self.metro_path(node).filter(|path| !dragged.contains(path))?;
-        self.views.metro.drop = Some(s);
-        Some(path)
-    }
-
-    /// The station a drag is over.
-    pub(in crate::list) fn metro_drop_station(&self) -> Option<u32> {
-        self.views.metro.drop
-    }
-
-    /// The drag left the map: returns whether a station was its target.
-    pub(in crate::list) fn metro_forget_drop(&mut self) -> bool {
-        self.views.metro.drop.take().is_some()
     }
 }

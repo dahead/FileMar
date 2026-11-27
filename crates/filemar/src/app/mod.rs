@@ -243,7 +243,7 @@ impl Root {
             let settings = Shared::get(cx).settings.clone();
             let mut list = FileList::new(platform, &settings, cx);
             if let Some(look) = look {
-                list.set_tab_look(look);
+                list.set_tab_look(look, cx);
             }
             list.show_folder(path, cx);
             list.reselect_names(select.into_iter().collect());

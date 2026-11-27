@@ -4,11 +4,12 @@
 //! starts. A folder that is not scanned (server folder, search results, virtual folder) gets a tree of its subfolders
 //! from the list once it is read.
 
-use super::super::FileList;
 use super::super::content::BuiltStamp;
 use super::super::receive::Async;
 use super::super::scan_job::ScanJob;
 use super::super::scape::NodeTags;
+use super::Metro;
+use crate::list::view_cx::ViewMut;
 use crate::theme::metro as tm;
 use filemar_core::scape::scan::{Limits, Tree, scan};
 use std::ffi::OsStr;
@@ -28,7 +29,7 @@ pub(in crate::list) enum Source {
 fn node_tags(tree: &Tree, anchor: &Path) -> NodeTags {
     let mut found: NodeTags = crate::tag_index::items_under(anchor.to_path_buf())
         .into_iter()
-        .filter_map(|(path, value)| Some((FileList::metro_node_of(tree, anchor, &path)?, value.into_boxed_str())))
+        .filter_map(|(path, value)| Some((Metro::node_of(tree, anchor, &path)?, value.into_boxed_str())))
         .collect();
     found.sort_unstable_by_key(|(n, _)| *n);
     found
@@ -48,27 +49,27 @@ impl ScanState {
     }
 }
 
-impl FileList {
+impl Metro {
     /// Starts reading the tree below the anchor.
-    pub(super) fn metro_scan(&mut self, local: bool, hidden: bool) {
-        self.views.metro.scan.restart();
-        let Some(anchor) = self.views.metro.anchor.clone() else { return };
+    pub(super) fn scan(&mut self, vcx: &mut ViewMut<'_>, local: bool, hidden: bool) {
+        self.scan.restart();
+        let Some(anchor) = self.anchor.clone() else { return };
         if !local {
-            if self.is_loading() {
-                self.views.metro.scan.set_source(None);
+            if vcx.is_loading() {
+                self.scan.set_source(None);
                 return;
             }
             let name = anchor.file_name().unwrap_or(anchor.as_os_str());
-            let dirs = self.core.view.iter().map(|&i| i as usize).filter(|&i| self.core.listing.item(i).is_dir());
-            let names: Vec<&OsStr> = dirs.map(|i| self.core.listing.os_name(i)).collect();
-            let generation = self.built_stamp();
-            self.views.metro.scan.set_source(Some(Source::List { generation }));
+            let dirs = vcx.core.view.iter().map(|&i| i as usize).filter(|&i| vcx.core.listing.item(i).is_dir());
+            let names: Vec<&OsStr> = dirs.map(|i| vcx.core.listing.os_name(i)).collect();
+            let generation = vcx.built_stamp();
+            self.scan.set_source(Some(Source::List { generation }));
             let tree = Arc::new(Tree::flat(name, names));
-            return self.set_metro_tree(anchor.clone(), tree, Vec::new());
+            return self.receive_tree(anchor.clone(), tree, Vec::new());
         }
-        let refreshes = self.views.metro.refreshes;
-        self.views.metro.scan.set_source(Some(Source::Disk { hidden, refreshes }));
-        let (_, control) = self.views.metro.scan.start();
+        let refreshes = self.refreshes;
+        self.scan.set_source(Some(Source::Disk { hidden, refreshes }));
+        let (_, control) = self.scan.start();
         let limits = Limits {
             levels: tm::SCAN_LEVELS,
             files_per_dir: 0,
@@ -82,7 +83,7 @@ impl FileList {
             (Some(parent), Some(name)) => (parent.to_path_buf(), name.to_owned()),
             _ => (anchor.clone(), Default::default()),
         };
-        let (send, reader) = (self.sender(), self.core.platform.dir_reader());
+        let (send, reader) = (vcx.core.sender(), vcx.core.platform.dir_reader());
         let _ = std::thread::Builder::new().name("metro-scan".into()).spawn(move || {
             if let Ok(tree) = scan(&root, &[top], reader.as_ref(), limits, &control) {
                 let tags = node_tags(&tree, &anchor);
@@ -93,11 +94,11 @@ impl FileList {
 
     /// A tree arrived with the tags of its folders; one for another anchor is dropped. It replaces the anchor's
     /// tree read before, if any, under the same map.
-    pub(in crate::list) fn set_metro_tree(&mut self, anchor: PathBuf, tree: Arc<Tree>, tags: NodeTags) {
-        if self.views.metro.anchor.as_ref() != Some(&anchor) {
+    pub(in crate::list) fn receive_tree(&mut self, anchor: PathBuf, tree: Arc<Tree>, tags: NodeTags) {
+        if self.anchor.as_ref() != Some(&anchor) {
             return;
         }
-        self.views.metro.scan.finish();
-        self.metro_swap_tree(tree, Some(tags));
+        self.scan.finish();
+        self.swap_tree(tree, Some(tags));
     }
 }

@@ -88,16 +88,16 @@ impl FileList {
     }
 
     /// The look the tab had when it was saved (a restored tab, before it shows a folder).
-    pub fn set_tab_look(&mut self, look: Look) {
+    pub fn set_tab_look(&mut self, look: Look, cx: &mut Context<Self>) {
         let view = self.take_look(look);
         // Before the first folder: entering does not start any work yet.
-        self.switch_mode(view, true);
+        self.switch_mode(view, true, cx);
     }
 
     /// Takes the shown folder's saved look, if it has one (on navigation); else the list keeps its own, only the
     /// timeline's unit goes, since another folder spans another time. The items are sorted and the view built by
     /// the caller. Walking through the landscape stays in it.
-    pub(super) fn load_look(&mut self, cx: &Context<Self>) {
+    pub(super) fn load_look(&mut self, cx: &mut Context<Self>) {
         // A compare view has its own look, never stored; leaving it takes the list's own look back.
         self.look.fixed = self.in_compare_view();
         if self.look.fixed {
@@ -105,7 +105,7 @@ impl FileList {
                 self.look.aside = Some(self.current_look());
             }
             let view = self.take_look(super::compare_view::preset());
-            self.switch_mode(view, true);
+            self.switch_mode(view, true, cx);
             self.look.saved = None;
             return;
         }
@@ -126,7 +126,7 @@ impl FileList {
             }
             None => self.look.timeline_unit = None,
         }
-        self.switch_mode(view, true);
+        self.switch_mode(view, true, cx);
     }
 
     /// Follows the settings after a change (here, in another list, in the settings window): a look saved for the
@@ -156,7 +156,7 @@ impl FileList {
     fn apply_look_changes(&mut self, before: &Look, look: Look, enter: bool, cx: &mut Context<Self>) {
         if look.view != before.view && look.view != self.core.mode() {
             let fsn = self.is_fsn();
-            self.switch_mode(look.view, enter);
+            self.switch_mode(look.view, enter, cx);
             // The FSN view filters by fading, the others by leaving items out.
             if fsn != self.is_fsn() && self.is_filtered() {
                 self.rebuild_view();

@@ -10,7 +10,7 @@ use std::path::PathBuf;
 pub(in crate::list) struct SpaceView;
 
 impl ListView for SpaceView {
-    fn enter(&self, _: &mut FileList, _: ViewMode) {}
+    fn enter(&self, _: &mut FileList, _: ViewMode, _: &mut Context<FileList>) {}
 
     /// Stops the walk of the disk; the tree stays.
     fn leave(&self, list: &mut FileList, _: &mut Window, cx: &mut Context<FileList>) {

@@ -35,7 +35,7 @@ pub(super) struct ViewTip {
 
 pub(super) trait ListView: Sync {
     /// The view was switched to from `from` (a mode of another view).
-    fn enter(&self, list: &mut FileList, from: ViewMode);
+    fn enter(&self, list: &mut FileList, from: ViewMode, cx: &mut Context<FileList>);
     /// The view was left: called once, at the first paint after that.
     fn leave(&self, list: &mut FileList, window: &mut Window, cx: &mut Context<FileList>);
 
@@ -125,7 +125,7 @@ pub(super) trait ListView: Sync {
 struct Classic;
 
 impl ListView for Classic {
-    fn enter(&self, _: &mut FileList, _: ViewMode) {}
+    fn enter(&self, _: &mut FileList, _: ViewMode, _: &mut Context<FileList>) {}
 
     fn leave(&self, _: &mut FileList, _: &mut Window, _: &mut Context<FileList>) {}
 
@@ -204,7 +204,7 @@ pub(super) fn view_of(mode: ViewMode) -> &'static dyn ListView {
 impl FileList {
     /// Shows `mode`: the only place the mode changes after the list was made. Leaving the view (not a mode of the
     /// same view) marks it for its `leave` at the next paint; `enter` runs the new view's entry when asked to.
-    pub(super) fn switch_mode(&mut self, mode: ViewMode, enter: bool) {
+    pub(super) fn switch_mode(&mut self, mode: ViewMode, enter: bool, cx: &mut Context<FileList>) {
         let from = self.core.replace_mode(mode);
         let (old, new) = (ViewKind::of(from), ViewKind::of(mode));
         if old == new {
@@ -213,7 +213,7 @@ impl FileList {
         // A view entered again before the next paint was not left.
         self.left = (self.left | old.bit()) & !new.bit();
         if enter {
-            new.view().enter(self, from);
+            new.view().enter(self, from, cx);
         }
     }
 

@@ -10,7 +10,7 @@ use std::path::PathBuf;
 pub(in crate::list) struct ScapeView;
 
 impl ListView for ScapeView {
-    fn enter(&self, _: &mut FileList, _: ViewMode) {}
+    fn enter(&self, _: &mut FileList, _: ViewMode, _: &mut Context<FileList>) {}
 
     /// Its scan keeps running and its scene stays: switching back shows it at once.
     fn leave(&self, _: &mut FileList, _: &mut Window, _: &mut Context<FileList>) {}

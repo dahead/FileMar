@@ -312,6 +312,15 @@ impl<'a> ListInfo<'a> {
         self.type_ahead.active()
     }
 
+    /// The text the views' search marks look for and whether it is a prefix: what type-ahead collects while it is
+    /// typed, else the filter's text.
+    pub fn beam_query(&self) -> Option<(&'a str, bool)> {
+        if let Some(text) = self.type_ahead() {
+            return Some((text, true));
+        }
+        self.filter_text().filter(|t| !t.trim().is_empty()).map(|t| (t, false))
+    }
+
     /// The timeline's unit saved with the folder's look (`None`: automatic).
     pub fn timeline_unit(&self) -> Option<TimeUnit> {
         self.look.timeline_unit

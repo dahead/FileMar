@@ -26,6 +26,7 @@ pub(in crate::list) use list_view::MetroView;
 
 use super::FileList;
 use super::geom::{Rect, V2, v2};
+use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::shared::Shared;
 use crate::theme::metro as tm;
 use filemar_core::metro::{Map, Orientation};
@@ -230,46 +231,39 @@ impl Metro {
     }
 }
 
-impl FileList {
-    pub(super) fn is_metro(&self) -> bool {
-        self.core.mode() == ViewMode::Metro
-    }
-
+impl Metro {
     /// The view was switched to the metro map: the tab's folder becomes its top.
-    pub(super) fn metro_entered(&mut self) {
-        self.views.metro.anchor = None;
-        self.views.metro.board.focus = false;
+    pub(super) fn entered(&mut self) {
+        self.anchor = None;
+        self.board.focus = false;
     }
 
     /// The list was refreshed: the map's tree is read again.
-    pub(in crate::list) fn metro_refreshed(&mut self) {
-        // A state not made yet has no scan to tell apart from a refreshed one.
-        if let Some(state) = self.views.metro.made_mut() {
-            state.refreshes += 1;
-        }
+    pub(in crate::list) fn refreshed(&mut self) {
+        self.refreshes += 1;
     }
 
     /// The station tooltip to show: its station's circle on screen and its node.
-    pub(in crate::list) fn metro_tip(&self) -> Option<(Rect, u32)> {
-        if self.is_metro() { self.views.metro.tip } else { None }
+    pub(in crate::list) fn tip(&self, vcx: &ViewRead<'_>) -> Option<(Rect, u32)> {
+        if vcx.core.mode() == ViewMode::Metro { self.tip } else { None }
     }
 
     /// Window position of the view's top left corner (map and board).
-    pub(in crate::list) fn metro_origin(&self) -> (f32, f32) {
-        (self.views.metro.whole.left(), self.views.metro.whole.top())
+    pub(in crate::list) fn origin(&self) -> (f32, f32) {
+        (self.whole.left(), self.whole.top())
     }
 
     /// One zoom step around the middle of the view (Ctrl+Plus, Ctrl+Minus).
-    pub(super) fn metro_zoom(&mut self, larger: bool, cx: &mut gpui::Context<Self>) {
+    pub(super) fn zoom(&mut self, larger: bool, cx: &mut gpui::Context<FileList>) {
         let factor = if larger { tm::ZOOM_STEP } else { 1.0 / tm::ZOOM_STEP };
-        let center = self.views.metro.area.center();
-        self.views.metro.zoom_at(factor, center);
+        let center = self.area.center();
+        self.zoom_at(factor, center);
         cx.notify();
     }
 
     /// The path of tree node `node` below the anchor.
-    fn metro_path(&self, node: u32) -> Option<PathBuf> {
-        let (anchor, tree) = (self.views.metro.anchor.as_ref()?, self.views.metro.tree.as_deref()?);
+    fn path(&self, node: u32) -> Option<PathBuf> {
+        let (anchor, tree) = (self.anchor.as_ref()?, self.tree.as_deref()?);
         let mut chain = Vec::new();
         let mut n = node;
         while n != 0 && n != NONE {
@@ -284,7 +278,7 @@ impl FileList {
     }
 
     /// The tree node of `path` (the anchor or a folder below it), if read.
-    pub(super) fn metro_node_of(tree: &Tree, anchor: &Path, path: &Path) -> Option<u32> {
+    pub(super) fn node_of(tree: &Tree, anchor: &Path, path: &Path) -> Option<u32> {
         let mut node = 0;
         for part in path.strip_prefix(anchor).ok()?.iter() {
             let n = &tree.nodes[node as usize];
@@ -297,27 +291,26 @@ impl FileList {
     /// Keeps the anchor fitting the tab's folder (each paint): a folder on the map keeps it, any other becomes the
     /// new top; the tree of a folder that is not scanned follows the list. Showing or hiding hidden items and a
     /// refresh read the same anchor's tree again, which keeps the map until the new tree arrives.
-    fn metro_sync_anchor(&mut self, cx: &gpui::App) {
-        let local = self.search.is_none() && self.has_local_items();
+    fn sync_anchor(&mut self, vcx: &mut ViewMut<'_>, cx: &gpui::App) {
+        let local = !vcx.in_search() && vcx.core.has_local_items();
         let hidden = Shared::get(cx).settings.show_hidden;
-        let keep = match (&self.views.metro.anchor, &self.views.metro.tree) {
-            (Some(a), _) if !local => *a == self.core.folder,
-            (Some(a), None) => self.core.folder.starts_with(a),
-            (Some(a), Some(tree)) => Self::metro_node_of(tree, a, &self.core.folder).is_some(),
+        let keep = match (&self.anchor, &self.tree) {
+            (Some(a), _) if !local => *a == vcx.core.folder,
+            (Some(a), None) => vcx.core.folder.starts_with(a),
+            (Some(a), Some(tree)) => Self::node_of(tree, a, &vcx.core.folder).is_some(),
             (None, _) => false,
         };
-        let fits = self.views.metro.scan.fits_list(local, hidden, self.built_stamp(), self.views.metro.refreshes);
+        let fits = self.scan.fits_list(local, hidden, vcx.built_stamp(), self.refreshes);
         if !keep {
-            let mt = &mut *self.views.metro;
-            mt.anchor = Some(self.core.folder.clone());
-            mt.tree = None;
-            mt.here = None;
-            mt.unfolded.clear();
-            mt.picked.clear();
-            (mt.cursor, mt.hovered, mt.glide, mt.carried) = (None, None, None, false);
-            self.metro_scan(local, hidden);
+            self.anchor = Some(vcx.core.folder.clone());
+            self.tree = None;
+            self.here = None;
+            self.unfolded.clear();
+            self.picked.clear();
+            (self.cursor, self.hovered, self.glide, self.carried) = (None, None, None, false);
+            self.scan(vcx, local, hidden);
         } else if !fits {
-            self.metro_scan(local, hidden);
+            self.scan(vcx, local, hidden);
         }
     }
 }

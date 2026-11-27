@@ -196,7 +196,7 @@ impl FileList {
         let names: Vec<String> =
             self.core.sel.in_order(&self.core.view).map(|i| self.core.listing.name(i as usize).to_owned()).collect();
         self.start_loading(true);
-        self.metro_refreshed();
+        self.with_views(cx, |v, _, _| v.metro.made_mut().map(|m| m.refreshed()));
         self.with_views(cx, |v, _, _| v.space.made_mut().map(|s| s.refreshed()));
         // A state not made yet has no scan to tell apart from a refreshed one.
         self.with_views(cx, |v, _, _| v.calendar.made_mut().map(|c| c.refreshed()));
@@ -263,7 +263,7 @@ impl FileList {
         // Before the view changes: the timeline and the landscape still know where the gone items stood.
         self.timeline_changes(&applied, cx);
         self.scape_changes(&applied);
-        self.metro_changes(&applied);
+        self.with_views(cx, |v, vcx, _| v.metro.made_mut().map(|m| m.changes(vcx, &applied)));
         self.fps_changes(&applied, cx);
         self.plat_changes(&applied, cx);
         let changed = !applied.added.is_empty() || !applied.removed.is_empty() || !applied.updated.is_empty();

@@ -7,80 +7,78 @@
 
 use super::super::FileList;
 use super::super::format::{size_human, thousands};
+use super::super::geom::V2;
+use super::Metro;
+use crate::list::view_cx::{ViewMut, ViewRead};
 use filemar_core::scape::scan::{NONE, NodeKind, flags};
 use gpui::Context;
 use std::collections::HashMap;
 use std::ffi::OsStr;
 use std::path::PathBuf;
 
-impl FileList {
+impl Metro {
     /// Finds the list item of every station again after a new layout or a change of the list (only the stations
     /// below "YOU" can be one: the subfolders of the tab's folder).
-    pub(super) fn metro_sync_items(&mut self) {
-        let key =
-            (self.views.metro.layouts, self.core.load_generation, self.core.content_version, self.core.view_version);
-        if self.views.metro.items_key == Some(key) {
+    pub(super) fn sync_items(&mut self, vcx: &mut ViewMut<'_>) {
+        let key = (self.layouts, vcx.core.load_generation, vcx.core.content_version, vcx.core.view_version);
+        if self.items_key == Some(key) {
             return;
         }
-        let mt = &mut *self.views.metro;
-        mt.items_key = Some(key);
-        mt.items.clear();
-        mt.items.resize(mt.map.stations.len(), NONE);
-        let (Some(here), Some(tree)) = (mt.here, mt.tree.as_deref()) else { return };
-        let below = mt.map.stations[here as usize].children();
+        self.items_key = Some(key);
+        self.items.clear();
+        self.items.resize(self.map.stations.len(), NONE);
+        let (Some(here), Some(tree)) = (self.here, self.tree.as_deref()) else { return };
+        let below = self.map.stations[here as usize].children();
         if below.is_empty() {
             return;
         }
         // A station whose folder the watcher removed has no node until the map is built again.
         let names: HashMap<&OsStr, u32> = below
-            .filter(|&c| mt.map.stations[c as usize].node != NONE)
-            .map(|c| (tree.os_name(mt.map.stations[c as usize].node), c))
+            .filter(|&c| self.map.stations[c as usize].node != NONE)
+            .map(|c| (tree.os_name(self.map.stations[c as usize].node), c))
             .collect();
-        for &i in &self.core.view {
-            if self.core.listing.item(i as usize).is_dir()
-                && let Some(&c) = names.get(self.core.listing.os_name(i as usize))
+        for &i in &vcx.core.view {
+            if vcx.core.listing.item(i as usize).is_dir()
+                && let Some(&c) = names.get(vcx.core.listing.os_name(i as usize))
             {
-                mt.items[c as usize] = i;
+                self.items[c as usize] = i;
             }
         }
     }
 
     /// The list item station `s` stands for.
-    fn metro_item(&self, s: u32) -> Option<u32> {
-        self.views.metro.items.get(s as usize).copied().filter(|&i| i != NONE)
+    fn item(&self, s: u32) -> Option<u32> {
+        self.items.get(s as usize).copied().filter(|&i| i != NONE)
     }
 
     /// Whether station `s` is selected (its list item, or picked).
-    pub(super) fn metro_selected(&self, s: u32) -> bool {
-        match self.metro_item(s) {
-            Some(item) => self.core.sel.is_selected(item),
-            None => {
-                !self.has_selection()
-                    && self.views.metro.picked.contains(&self.views.metro.map.stations[s as usize].node)
-            }
+    pub(super) fn selected(&self, vcx: &ViewRead<'_>, s: u32) -> bool {
+        match self.item(s) {
+            Some(item) => vcx.core.sel.is_selected(item),
+            None => !vcx.core.has_selection() && self.picked.contains(&self.map.stations[s as usize].node),
         }
     }
 
     /// Selects station `s` and puts the focus on it: alone, or (`toggle`, Ctrl) added or removed, or (`add`, Shift)
     /// added.
-    pub(super) fn metro_select(&mut self, s: u32, toggle: bool, add: bool) {
-        let node = self.views.metro.map.stations[s as usize].node;
-        self.views.metro.cursor = Some(node);
-        if let Some(item) = self.metro_item(s) {
-            self.views.metro.picked.clear();
-            self.core.scroll.to_item = Some(item);
+    pub(super) fn select(&mut self, vcx: &mut ViewMut<'_>, s: u32, toggle: bool, add: bool) {
+        let node = self.map.stations[s as usize].node;
+        self.cursor = Some(node);
+        if let Some(item) = self.item(s) {
+            self.picked.clear();
+            vcx.core.scroll.to_item = Some(item);
             if toggle {
-                self.core.sel.toggle(item);
+                vcx.core.sel.toggle(item);
             } else if add {
-                self.core.sel.set(item, true);
-                self.core.sel.cursor = Some(item);
+                vcx.core.sel.set(item, true);
+                vcx.core.sel.cursor = Some(item);
             } else {
-                self.core.sel.select_only(item);
+                vcx.core.sel.select_only(item);
             }
             return;
         }
-        self.core.sel.clear();
-        let picked = &mut self.views.metro.picked;
+        vcx.core.sel.clear();
+        let picked = &mut self.picked;
         match (toggle, add, picked.iter().position(|&n| n == node)) {
             (true, _, Some(pos)) => {
                 picked.remove(pos);
@@ -95,44 +93,44 @@ impl FileList {
     }
 
     /// Lets the list's selection and the picked stations go.
-    pub(super) fn metro_clear_selection(&mut self) {
-        self.core.sel.clear();
-        self.views.metro.picked.clear();
+    pub(super) fn clear_selection(&mut self, vcx: &mut ViewMut<'_>) {
+        vcx.core.sel.clear();
+        self.picked.clear();
     }
 
     /// Whether stations are picked (the caller checks that the list has no selection).
-    pub(in crate::list) fn metro_has_picks(&self) -> bool {
-        !self.views.metro.picked.is_empty()
+    pub(in crate::list) fn has_picks(&self) -> bool {
+        !self.picked.is_empty()
     }
 
     /// The picked stations' folders.
-    pub(in crate::list) fn metro_picked_paths(&self) -> Vec<(PathBuf, bool)> {
-        self.views.metro.picked.iter().filter_map(|&n| self.metro_path(n)).map(|p| (p, true)).collect()
+    pub(in crate::list) fn picked_paths(&self) -> Vec<(PathBuf, bool)> {
+        self.picked.iter().filter_map(|&n| self.path(n)).map(|p| (p, true)).collect()
     }
 
     /// Esc: the picked stations go; returns whether there were some.
-    pub(super) fn metro_drop_picks(&mut self) -> bool {
-        let had = !self.views.metro.picked.is_empty();
-        self.views.metro.picked.clear();
+    pub(super) fn drop_picks(&mut self) -> bool {
+        let had = !self.picked.is_empty();
+        self.picked.clear();
         had
     }
 
     /// Where the context menu opens from the keyboard: below the focused (else the first selected) station.
-    pub(in crate::list) fn metro_context_anchor(&self) -> Option<gpui::Point<gpui::Pixels>> {
-        let mt = &*self.views.metro;
-        let s = mt.cursor_station().or_else(|| (0..mt.map.stations.len() as u32).find(|&s| self.metro_selected(s)))?;
-        let p = mt.station_screen(s);
-        let at = super::super::geom::v2(p.x, p.y + mt.station_radius(s));
-        mt.area.contains(at).then(|| at.to_point())
+    pub(in crate::list) fn context_anchor(&self, vcx: &ViewRead<'_>) -> Option<gpui::Point<gpui::Pixels>> {
+        let s =
+            self.cursor_station().or_else(|| (0..self.map.stations.len() as u32).find(|&s| self.selected(vcx, s)))?;
+        let p = self.station_screen(s);
+        let at = super::super::geom::v2(p.x, p.y + self.station_radius(s));
+        self.area.contains(at).then(|| at.to_point())
     }
 
     /// The tooltip of the station of tree node `node`: its name, whether it is a link, without access or another file
     /// system, and of a read folder its entries, size and newest change.
-    pub(in crate::list) fn metro_tip_text(&self, node: u32) -> String {
-        let Some(tree) = self.views.metro.tree.as_deref().filter(|t| (node as usize) < t.nodes.len()) else {
+    pub(in crate::list) fn tip_text(&self, node: u32) -> String {
+        let Some(tree) = self.tree.as_deref().filter(|t| (node as usize) < t.nodes.len()) else {
             return String::new();
         };
-        let mut text = if node == 0 { self.metro_top_name().to_owned() } else { tree.name(node).to_owned() };
+        let mut text = if node == 0 { self.top_name().to_owned() } else { tree.name(node).to_owned() };
         let n = tree.nodes[node as usize];
         let states = [
             (flags::LINK, filemar_core::tr_mark!("metro.link")),
@@ -145,7 +143,7 @@ impl FileList {
                 text.push_str(filemar_core::i18n::t(id));
             }
         }
-        if !self.views.metro.scan.read_from_disk() || !matches!(n.kind, NodeKind::Folder { read: true }) {
+        if !self.scan.read_from_disk() || !matches!(n.kind, NodeKind::Folder { read: true }) {
             return text;
         }
         let mut buf = String::new();
@@ -167,70 +165,101 @@ impl FileList {
     }
 
     /// The selected stations.
-    fn metro_selected_stations(&self) -> impl Iterator<Item = u32> + '_ {
-        (0..self.views.metro.map.stations.len() as u32).filter(|&s| self.metro_selected(s))
+    fn selected_stations<'a>(&'a self, vcx: &'a ViewRead<'_>) -> impl Iterator<Item = u32> + 'a {
+        (0..self.map.stations.len() as u32).filter(|&s| self.selected(vcx, s))
     }
 
     /// The stations "Show pruned subfolders" unfolds: the selected ones leaving out subfolders, else the top and
     /// "YOU".
-    fn metro_unfold_targets(&self) -> Vec<u32> {
-        let stations = &self.views.metro.map.stations;
+    fn unfold_targets(&self, vcx: &ViewRead<'_>) -> Vec<u32> {
+        let stations = &self.map.stations;
         let hiding = |&s: &u32| stations[s as usize].hidden > 0;
-        let mut targets: Vec<u32> = self.metro_selected_stations().filter(hiding).collect();
-        if targets.is_empty() && self.metro_selected_stations().next().is_none() {
-            targets.extend(
-                [Some(0), self.views.metro.here].into_iter().flatten().filter(|s| (*s as usize) < stations.len()),
-            );
+        let mut targets: Vec<u32> = self.selected_stations(vcx).filter(hiding).collect();
+        if targets.is_empty() && self.selected_stations(vcx).next().is_none() {
+            targets.extend([Some(0), self.here].into_iter().flatten().filter(|s| (*s as usize) < stations.len()));
             targets.retain(hiding);
         }
         targets
     }
 
     /// The folders "Prune subfolders" folds again: the selected unfolded ones, else all.
-    fn metro_fold_targets(&self) -> Vec<u32> {
-        let unfolded = &self.views.metro.unfolded;
-        let stations = &self.views.metro.map.stations;
-        let mut nodes: Vec<u32> = self
-            .metro_selected_stations()
-            .map(|s| stations[s as usize].node)
-            .filter(|n| unfolded.contains(n))
-            .collect();
+    fn fold_targets(&self, vcx: &ViewRead<'_>) -> Vec<u32> {
+        let unfolded = &self.unfolded;
+        let stations = &self.map.stations;
+        let mut nodes: Vec<u32> =
+            self.selected_stations(vcx).map(|s| stations[s as usize].node).filter(|n| unfolded.contains(n)).collect();
         if nodes.is_empty() {
             nodes.clone_from(unfolded);
         }
         nodes
     }
 
-    pub(in crate::list) fn metro_can_unfold(&self) -> bool {
-        !self.metro_unfold_targets().is_empty()
+    pub(in crate::list) fn can_unfold(&self, vcx: &ViewRead<'_>) -> bool {
+        !self.unfold_targets(vcx).is_empty()
     }
 
-    pub(in crate::list) fn metro_can_fold(&self) -> bool {
-        !self.views.metro.unfolded.is_empty()
+    pub(in crate::list) fn can_fold(&self) -> bool {
+        !self.unfolded.is_empty()
     }
 
     /// Unfolds station `s` (a click on its "+n").
-    pub(super) fn metro_unfold_station(&mut self, s: u32) {
-        let node = self.views.metro.map.stations[s as usize].node;
-        if !self.views.metro.unfolded.contains(&node) {
-            self.views.metro.unfolded.push(node);
-            self.views.metro.folds += 1;
+    pub(super) fn unfold_station(&mut self, s: u32) {
+        let node = self.map.stations[s as usize].node;
+        if !self.unfolded.contains(&node) {
+            self.unfolded.push(node);
+            self.folds += 1;
         }
     }
 
     /// "Show pruned subfolders" on the metro map.
-    pub(in crate::list) fn metro_unfold(&mut self, cx: &mut Context<Self>) {
-        for s in self.metro_unfold_targets() {
-            self.metro_unfold_station(s);
+    pub(in crate::list) fn unfold(&mut self, vcx: &mut ViewMut<'_>, cx: &mut Context<FileList>) {
+        for s in self.unfold_targets(&vcx.read()) {
+            self.unfold_station(s);
         }
         cx.notify();
     }
 
     /// "Prune subfolders" on the metro map.
-    pub(in crate::list) fn metro_fold(&mut self, cx: &mut Context<Self>) {
-        let nodes = self.metro_fold_targets();
-        self.views.metro.unfolded.retain(|n| !nodes.contains(n));
-        self.views.metro.folds += 1;
+    pub(in crate::list) fn fold(&mut self, vcx: &mut ViewMut<'_>, cx: &mut Context<FileList>) {
+        let nodes = self.fold_targets(&vcx.read());
+        self.unfolded.retain(|n| !nodes.contains(n));
+        self.folds += 1;
         cx.notify();
+    }
+}
+
+impl Metro {
+    /// A drag is over window point `p` outside the board's rows: a station's folder takes a drop (not a dragged one
+    /// itself, nor one without access), the ground and the board's title the tab's folder.
+    pub(in crate::list) fn drop_target(
+        &mut self,
+        vcx: &mut ViewMut<'_>,
+        p: V2,
+        dragged: &[PathBuf],
+    ) -> Option<PathBuf> {
+        if self.board.rect.is_some_and(|r| r.contains(p)) {
+            return Some(vcx.core.folder.clone());
+        }
+        if !self.area.contains(p) {
+            return None;
+        }
+        let Some(s) = self.station_at(p) else { return Some(vcx.core.folder.clone()) };
+        let node = self.map.stations[s as usize].node;
+        if self.flag(node, filemar_core::scape::scan::flags::DENIED) {
+            return None;
+        }
+        let path = self.path(node).filter(|path| !dragged.contains(path))?;
+        self.drop = Some(s);
+        Some(path)
+    }
+
+    /// The station a drag is over.
+    pub(in crate::list) fn drop_station(&self) -> Option<u32> {
+        self.drop
+    }
+
+    /// The drag left the map: returns whether a station was its target.
+    pub(in crate::list) fn forget_drop(&mut self) -> bool {
+        self.drop.take().is_some()
     }
 }

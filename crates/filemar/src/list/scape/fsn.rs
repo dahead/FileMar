@@ -135,7 +135,7 @@ impl FileList {
     /// a station is unfolded).
     pub fn can_prune(&self) -> bool {
         if self.is_metro() {
-            return self.metro_can_fold();
+            return self.read_views(|v, _| v.metro.can_fold());
         }
         self.is_fsn() && self.fsn_targets().any(|b| self.views.scape.scene.road_of(b).is_some())
     }
@@ -143,7 +143,7 @@ impl FileList {
     /// Whether Unprune can run: some folder is pruned (on the metro map: a station to unfold leaves out subfolders).
     pub fn can_unprune(&self) -> bool {
         if self.is_metro() {
-            return self.metro_can_unfold();
+            return self.read_views(|v, vcx| v.metro.can_unfold(vcx));
         }
         self.is_fsn() && !self.views.scape.pruned.is_empty()
     }
@@ -152,7 +152,7 @@ impl FileList {
     /// fold again).
     pub fn fsn_prune(&mut self, cx: &mut Context<Self>) {
         if self.is_metro() {
-            return self.metro_fold(cx);
+            return self.with_views(cx, |v, vcx, cx| v.metro.fold(vcx, cx));
         }
         let scene = &self.views.scape.scene;
         let paths: Vec<PathBuf> = self
@@ -174,7 +174,7 @@ impl FileList {
     /// selection, every pruned folder does.
     pub fn fsn_unprune(&mut self, cx: &mut Context<Self>) {
         if self.is_metro() {
-            return self.metro_unfold(cx);
+            return self.with_views(cx, |v, vcx, cx| v.metro.unfold(vcx, cx));
         }
         let targets: Vec<PathBuf> = self.fsn_targets().filter_map(|b| self.scape_block_path(b)).collect();
         let before = self.views.scape.pruned.len();

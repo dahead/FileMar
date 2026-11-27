@@ -6,6 +6,8 @@
 
 use super::super::geom::{V2, v2};
 use super::super::{FileList, ListEvent};
+use super::Metro;
+use crate::list::view_cx::{ListRequest, ViewMut};
 use crate::theme::metro as tm;
 use gpui::{
     Context, DispatchPhase, Hitbox, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ScrollDelta,
@@ -39,43 +41,36 @@ impl InputState {
     }
 }
 
-impl FileList {
-    fn metro_mouse_down(&mut self, e: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        if self.metro_board_down(e, window, cx) {
-            return cx.notify();
-        }
-        window.focus(&self.core.focus, cx);
-        if self.rename.is_some() {
-            self.finish_rename(true, window, cx);
-        }
-        self.views.metro.board.focus = false;
+impl Metro {
+    fn mouse_down(&mut self, vcx: &mut ViewMut<'_>, e: &MouseDownEvent, cx: &mut Context<FileList>) {
+        self.board.focus = false;
         let p = V2::from_point(e.position);
-        self.core.pointer.pos = p;
-        self.core.keyboard_focus = false;
-        self.type_ahead.reset();
-        self.metro_sync_items();
+        vcx.core.pointer.pos = p;
+        vcx.core.keyboard_focus = false;
+        vcx.request(ListRequest::EndTypeAhead);
+        self.sync_items(vcx);
         let mods = e.modifiers;
         let command = mods.control || mods.platform;
         if e.button == MouseButton::Left
-            && let Some(s) = self.views.metro.count_at(p)
+            && let Some(s) = self.count_at(p)
         {
-            self.metro_unfold_station(s);
+            self.unfold_station(s);
             return cx.notify();
         }
-        let station = self.views.metro.station_at(p);
-        let path = station.and_then(|s| self.metro_path(self.views.metro.map.stations[s as usize].node));
+        let station = self.station_at(p);
+        let path = station.and_then(|s| self.path(self.map.stations[s as usize].node));
         match (e.button, station) {
             (MouseButton::Left, _) if e.click_count == 2 => {
                 if let Some(path) = path.filter(|_| !command && !mods.shift) {
-                    self.navigate(path, cx);
+                    vcx.request(ListRequest::Navigate { path, reselect: None });
                 }
             }
             (MouseButton::Left, _) => {
                 if let Some(s) = station {
-                    self.metro_select(s, command, mods.shift);
+                    self.select(vcx, s, command, mods.shift);
                 }
                 let clears = station.is_none() && !command;
-                self.views.metro.input.press = Some(Press { last: p, moved: 0.0, clears });
+                self.input.press = Some(Press { last: p, moved: 0.0, clears });
             }
             (MouseButton::Middle, _) => {
                 if let Some(path) = path {
@@ -83,14 +78,14 @@ impl FileList {
                 }
             }
             (MouseButton::Right, Some(s)) => {
-                if !self.metro_selected(s) {
-                    self.metro_select(s, false, false);
+                if !self.selected(&vcx.read(), s) {
+                    self.select(vcx, s, false, false);
                 }
-                self.views.metro.cursor = Some(self.views.metro.map.stations[s as usize].node);
+                self.cursor = Some(self.map.stations[s as usize].node);
                 cx.emit(ListEvent::ContextMenu(p.to_point()));
             }
             (MouseButton::Right, None) => {
-                self.metro_clear_selection();
+                self.clear_selection(vcx);
                 cx.emit(ListEvent::ContextMenu(p.to_point()));
             }
             _ => {}
@@ -98,16 +93,13 @@ impl FileList {
         cx.notify();
     }
 
-    fn metro_mouse_move(&mut self, e: &MouseMoveEvent, over: bool, cx: &mut Context<Self>) {
-        if self.metro_board_move(e, over, cx) {
-            return;
-        }
+    fn mouse_move(&mut self, vcx: &mut ViewMut<'_>, e: &MouseMoveEvent, over: bool, cx: &mut Context<FileList>) {
         let p = V2::from_point(e.position);
-        self.core.pointer.pos = p;
-        let Some(press) = self.views.metro.input.press.as_mut() else {
-            let hovered = if over { self.views.metro.station_at(p) } else { None };
-            if hovered != self.views.metro.hovered {
-                self.views.metro.hovered = hovered;
+        vcx.core.pointer.pos = p;
+        let Some(press) = self.input.press.as_mut() else {
+            let hovered = if over { self.station_at(p) } else { None };
+            if hovered != self.hovered {
+                self.hovered = hovered;
                 cx.notify();
             } else if hovered.is_some() {
                 // The tooltip waits for the pointer to rest.
@@ -116,36 +108,30 @@ impl FileList {
             return;
         };
         if e.pressed_button != Some(MouseButton::Left) {
-            self.views.metro.input.press = None;
+            self.input.press = None;
             return;
         }
         let d = p - press.last;
         press.last = p;
         press.moved += d.x.abs() + d.y.abs();
         if press.moved >= tm::DRAG_THRESHOLD {
-            let zoom = self.views.metro.camera.zoom;
-            self.views.metro.camera.pan = self.views.metro.camera.pan - d * (1.0 / zoom);
-            self.views.metro.clamp_pan();
+            let zoom = self.camera.zoom;
+            self.camera.pan = self.camera.pan - d * (1.0 / zoom);
+            self.clamp_pan();
             cx.notify();
         }
     }
 
     /// The left button went up at `p`: a click on the free ground lets the selection go.
-    fn metro_mouse_up(&mut self, p: V2, cx: &mut Context<Self>) {
-        if self.metro_board_up(p, cx) {
-            return;
-        }
-        let Some(press) = self.views.metro.input.press.take() else { return };
+    fn mouse_up(&mut self, vcx: &mut ViewMut<'_>, cx: &mut Context<FileList>) {
+        let Some(press) = self.input.press.take() else { return };
         if press.clears && press.moved < tm::DRAG_THRESHOLD {
-            self.metro_clear_selection();
+            self.clear_selection(vcx);
             cx.notify();
         }
     }
 
-    fn metro_wheel(&mut self, e: &ScrollWheelEvent, cx: &mut Context<Self>) {
-        if self.metro_board_wheel(e, cx) {
-            return;
-        }
+    fn wheel(&mut self, e: &ScrollWheelEvent, cx: &mut Context<FileList>) {
         let p = V2::from_point(e.position);
         let (wx, wy) = match e.delta {
             ScrollDelta::Lines(d) => (d.x * tm::WHEEL_STEP / LINES_PER_NOTCH, d.y * tm::WHEEL_STEP / LINES_PER_NOTCH),
@@ -157,15 +143,15 @@ impl FileList {
                 ScrollDelta::Pixels(d) => f32::from(d.y) / PIXELS_PER_NOTCH,
             };
             if notches != 0.0 {
-                self.views.metro.zoom_at(tm::ZOOM_STEP.powf(notches), p);
+                self.zoom_at(tm::ZOOM_STEP.powf(notches), p);
                 cx.notify();
             }
             return;
         }
         let delta = if e.modifiers.shift && wx == 0.0 { v2(wy, 0.0) } else { v2(wx, wy) };
-        let zoom = self.views.metro.camera.zoom;
-        self.views.metro.camera.pan = self.views.metro.camera.pan - delta * (1.0 / zoom);
-        self.views.metro.clamp_pan();
+        let zoom = self.camera.zoom;
+        self.camera.pan = self.camera.pan - delta * (1.0 / zoom);
+        self.clamp_pan();
         cx.notify();
     }
 }
@@ -177,7 +163,14 @@ pub(in crate::list) fn listen(this: WeakEntity<FileList>, hitbox: Hitbox, window
         if phase != DispatchPhase::Bubble || !hb.is_hovered(window) {
             return;
         }
-        let _ = list.update(cx, |l, cx| l.metro_mouse_down(e, window, cx));
+        let _ = list.update(cx, |l, cx| {
+            // The board is the list's own rows: it comes first.
+            if l.metro_board_down(e, window, cx) {
+                return cx.notify();
+            }
+            l.press_ends_rename(None, window, cx);
+            l.with_views(cx, |v, vcx, cx| v.metro.mouse_down(vcx, e, cx));
+        });
         if e.button == MouseButton::Left {
             window.capture_pointer(hb.id);
         }
@@ -186,21 +179,33 @@ pub(in crate::list) fn listen(this: WeakEntity<FileList>, hitbox: Hitbox, window
     window.on_mouse_event(move |e: &MouseMoveEvent, phase, window, cx| {
         if phase == DispatchPhase::Bubble {
             let over = hb.is_hovered(window);
-            let _ = list.update(cx, |l, cx| l.metro_mouse_move(e, over, cx));
+            let _ = list.update(cx, |l, cx| {
+                if !l.metro_board_move(e, over, cx) {
+                    l.with_views(cx, |v, vcx, cx| v.metro.mouse_move(vcx, e, over, cx));
+                }
+            });
         }
     });
     let list = this.clone();
     window.on_mouse_event(move |e: &MouseUpEvent, phase, _window, cx| {
         if phase == DispatchPhase::Bubble && e.button == MouseButton::Left {
             let p = V2::from_point(e.position);
-            let _ = list.update(cx, |l, cx| l.metro_mouse_up(p, cx));
+            let _ = list.update(cx, |l, cx| {
+                if !l.metro_board_up(p, cx) {
+                    l.with_views(cx, |v, vcx, cx| v.metro.mouse_up(vcx, cx));
+                }
+            });
         }
     });
     window.on_mouse_event(move |e: &ScrollWheelEvent, phase, window, cx| {
         if phase != DispatchPhase::Bubble || !hitbox.is_hovered(window) {
             return;
         }
-        let _ = this.update(cx, |l, cx| l.metro_wheel(e, cx));
+        let _ = this.update(cx, |l, cx| {
+            if !l.metro_board_wheel(e, cx) {
+                l.with_views(cx, |v, _, cx| v.metro.wheel(e, cx));
+            }
+        });
         cx.stop_propagation();
     });
 }

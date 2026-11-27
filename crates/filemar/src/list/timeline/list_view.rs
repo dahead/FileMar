@@ -10,7 +10,7 @@ use std::path::PathBuf;
 pub(in crate::list) struct TimelineView;
 
 impl ListView for TimelineView {
-    fn enter(&self, list: &mut FileList, _: ViewMode) {
+    fn enter(&self, list: &mut FileList, _: ViewMode, _: &mut Context<FileList>) {
         list.timeline_entered();
     }
 

@@ -10,7 +10,7 @@ use std::path::PathBuf;
 pub(in crate::list) struct CalendarView;
 
 impl ListView for CalendarView {
-    fn enter(&self, _: &mut FileList, _: ViewMode) {}
+    fn enter(&self, _: &mut FileList, _: ViewMode, _: &mut Context<FileList>) {}
 
     /// Stops the walk of the disk; the table stays.
     fn leave(&self, list: &mut FileList, _: &mut Window, cx: &mut Context<FileList>) {

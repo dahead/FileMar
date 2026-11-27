@@ -10,8 +10,8 @@ use std::path::PathBuf;
 pub(in crate::list) struct MetroView;
 
 impl ListView for MetroView {
-    fn enter(&self, list: &mut FileList, _: ViewMode) {
-        list.metro_entered();
+    fn enter(&self, list: &mut FileList, _: ViewMode, cx: &mut Context<FileList>) {
+        list.with_views(cx, |v, _, _| v.metro.entered());
     }
 
     /// Its tree scan keeps running and its map stays.
@@ -22,7 +22,8 @@ impl ListView for MetroView {
     }
 
     fn key_down(&self, list: &mut FileList, e: &KeyDownEvent, _: &mut Window, cx: &mut Context<FileList>) -> KeyUse {
-        if list.metro_key_down(&e.keystroke, cx) { KeyUse::Used } else { KeyUse::ListKeys }
+        let used = list.with_views(cx, |v, vcx, cx| v.metro.key_down(vcx, &e.keystroke, cx));
+        if used { KeyUse::Used } else { KeyUse::ListKeys }
     }
 
     /// The map's stations, unless the board has the keys.
@@ -30,7 +31,7 @@ impl ListView for MetroView {
         if list.metro_board_keys() {
             return false;
         }
-        list.metro_type_ahead(prefix, skip_current, cx);
+        list.with_views(cx, |v, vcx, cx| v.metro.type_ahead(vcx, prefix, skip_current, cx));
         list.scape_type_ahead_typed(cx);
         true
     }
@@ -40,40 +41,49 @@ impl ListView for MetroView {
     }
 
     /// The map's stations take drops; the board's rows are the list's own.
-    fn drag_over(&self, list: &mut FileList, p: V2, dragged: &[PathBuf], _cx: &mut Context<FileList>) -> DragOver {
-        let before = list.metro_drop_station();
-        list.metro_forget_drop();
-        let target = match list.metro_board_holds(p) {
-            true => list.grid_drop_target(p, dragged, FileList::grid_hit),
-            false => list.metro_drop_target(p, dragged),
-        };
-        DragOver { target, changed: list.metro_drop_station() != before }
+    fn drag_over(&self, list: &mut FileList, p: V2, dragged: &[PathBuf], cx: &mut Context<FileList>) -> DragOver {
+        let board = list.metro_board_holds(p);
+        let (before, target) = list.with_views(cx, |v, vcx, _| {
+            let before = v.metro.drop_station();
+            v.metro.forget_drop();
+            (before, if board { None } else { v.metro.drop_target(vcx, p, dragged) })
+        });
+        let target = if board { list.grid_drop_target(p, dragged, FileList::grid_hit) } else { target };
+        DragOver { target, changed: list.read_views(|v, _| v.metro.drop_station()) != before }
     }
 
-    fn drag_left(&self, list: &mut FileList, _cx: &mut Context<FileList>) -> bool {
-        list.metro_forget_drop()
+    fn drag_left(&self, list: &mut FileList, cx: &mut Context<FileList>) -> bool {
+        list.with_views(cx, |v, _, _| v.metro.forget_drop())
     }
 
     fn context_anchor(&self, list: &FileList) -> Option<Point<Pixels>> {
-        list.metro_context_anchor()
+        list.read_views(|v, vcx| v.metro.context_anchor(vcx))
     }
 
     fn origin(&self, list: &FileList) -> (f32, f32) {
-        list.metro_origin()
+        list.read_views(|v, _| v.metro.origin())
     }
 
     fn tip(&self, list: &FileList) -> Option<ViewTip> {
-        let (rect, node) = list.metro_tip()?;
-        Some(ViewTip { rect, id: ("metro_tip", node as usize), text: SharedString::from(list.metro_tip_text(node)) })
+        list.read_views(|v, vcx| {
+            let (rect, node) = v.metro.tip(vcx)?;
+            Some(ViewTip { rect, id: ("metro_tip", node as usize), text: SharedString::from(v.metro.tip_text(node)) })
+        })
     }
 
     /// The map zooms around its middle.
     fn zoom(&self, list: &mut FileList, larger: bool, cx: &mut Context<FileList>) -> bool {
-        list.metro_zoom(larger, cx);
+        list.with_views(cx, |v, _, cx| v.metro.zoom(larger, cx));
         true
     }
 
     fn can_zoom(&self, _: &FileList, _: bool) -> Option<bool> {
         Some(true)
+    }
+}
+
+impl FileList {
+    pub(in crate::list) fn is_metro(&self) -> bool {
+        self.core.mode() == ViewMode::Metro
     }
 }

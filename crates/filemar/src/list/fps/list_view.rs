@@ -10,7 +10,7 @@ use std::path::PathBuf;
 pub(in crate::list) struct FpsView;
 
 impl ListView for FpsView {
-    fn enter(&self, list: &mut FileList, from: ViewMode) {
+    fn enter(&self, list: &mut FileList, from: ViewMode, _: &mut Context<FileList>) {
         list.fps_entered(from);
     }
 
