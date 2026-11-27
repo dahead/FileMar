@@ -29,14 +29,14 @@ impl ListView for SpaceView {
         None
     }
 
-    fn drag_over(&self, list: &mut FileList, p: V2, dragged: &[PathBuf]) -> DragOver {
+    fn drag_over(&self, list: &mut FileList, p: V2, dragged: &[PathBuf], _cx: &mut Context<FileList>) -> DragOver {
         let before = list.space_drop_node();
         list.space_forget_drop();
         let target = if list.core.body.contains(p) { list.space_drop_target(p, dragged) } else { None };
         DragOver { target, changed: list.space_drop_node() != before }
     }
 
-    fn drag_left(&self, list: &mut FileList) -> bool {
+    fn drag_left(&self, list: &mut FileList, _cx: &mut Context<FileList>) -> bool {
         list.space_forget_drop()
     }
 

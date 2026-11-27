@@ -40,7 +40,7 @@ impl ListView for MetroView {
     }
 
     /// The map's stations take drops; the board's rows are the list's own.
-    fn drag_over(&self, list: &mut FileList, p: V2, dragged: &[PathBuf]) -> DragOver {
+    fn drag_over(&self, list: &mut FileList, p: V2, dragged: &[PathBuf], _cx: &mut Context<FileList>) -> DragOver {
         let before = list.metro_drop_station();
         list.metro_forget_drop();
         let target = match list.metro_board_holds(p) {
@@ -50,7 +50,7 @@ impl ListView for MetroView {
         DragOver { target, changed: list.metro_drop_station() != before }
     }
 
-    fn drag_left(&self, list: &mut FileList) -> bool {
+    fn drag_left(&self, list: &mut FileList, _cx: &mut Context<FileList>) -> bool {
         list.metro_forget_drop()
     }
 

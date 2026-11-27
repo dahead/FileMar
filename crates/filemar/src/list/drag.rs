@@ -74,8 +74,8 @@ impl FileList {
         let row = self.core.drop_row.take();
         let view = view_of(self.core.mode());
         let over = match self.is_read_only() {
-            true => DragOver { target: None, changed: view.drag_left(self) },
-            false => view.drag_over(self, p, dragged),
+            true => DragOver { target: None, changed: view.drag_left(self, cx) },
+            false => view.drag_over(self, p, dragged, cx),
         };
         if over.changed || self.core.drop_row != row {
             cx.notify();
@@ -112,7 +112,7 @@ impl FileList {
 
     /// The drag left the list or ended: no drop highlight.
     pub fn drag_left(&mut self, cx: &mut Context<Self>) {
-        if self.core.drop_row.take().is_some() | view_of(self.core.mode()).drag_left(self) {
+        if self.core.drop_row.take().is_some() | view_of(self.core.mode()).drag_left(self, cx) {
             cx.notify();
         }
     }

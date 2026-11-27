@@ -6,9 +6,10 @@
 //! [`ts::KEPT`] read shelves, the ones seen longest ago are dropped. Books selected on a shelf that are gone when it
 //! is read again leave the selection.
 
-use super::super::FileList;
 use super::super::receive::Async;
+use super::Library;
 use super::{ReadShelf, ShelfState};
+use crate::list::view_cx::ViewMut;
 use crate::theme::library as ts;
 use filemar_core::control::Control;
 use filemar_core::library::{Shelf, read_shelf};
@@ -23,27 +24,26 @@ pub(in crate::list) enum LibraryMsg {
     Shelf(OsString, SortOrder, Result<Arc<Shelf>, String>),
 }
 
-impl FileList {
+impl Library {
     /// Starts reading the shelves of the boards in view that are not read (or stale), and cancels the readings of
     /// shelves out of view.
-    pub(super) fn library_read_in_view(&mut self) {
-        let lib = &mut *self.views.library;
-        lib.frame += 1;
-        let rows0 = lib.rows.len() as u32;
+    pub(super) fn read_in_view(&mut self, vcx: &mut ViewMut<'_>) {
+        self.frame += 1;
+        let rows0 = self.rows.len() as u32;
         let mut wanted: Vec<u32> = Vec::new();
-        for &(board, _) in &lib.boards {
+        for &(board, _) in &self.boards {
             if board >= rows0 {
                 wanted.push(board - rows0 + 1);
             }
         }
-        let frame = lib.frame;
+        let frame = self.frame;
         let in_view: Vec<OsString> = wanted
             .iter()
-            .filter_map(|&s| lib.dirs.get(s as usize - 1))
-            .map(|&i| self.core.listing.os_name(i as usize).to_owned())
+            .filter_map(|&s| self.dirs.get(s as usize - 1))
+            .map(|&i| vcx.core.listing.os_name(i as usize).to_owned())
             .collect();
         for name in &in_view {
-            match lib.shelves.get_mut(name) {
+            match self.shelves.get_mut(name) {
                 Some(ShelfState::Reading { seen, .. } | ShelfState::Failed { seen, .. }) => *seen = frame,
                 Some(ShelfState::Read(r)) => r.seen = frame,
                 None => {}
@@ -51,7 +51,7 @@ impl FileList {
         }
         // Readings that left the view stop.
         let mut stopped = 0;
-        lib.shelves.retain(|_, state| match state {
+        self.shelves.retain(|_, state| match state {
             ShelfState::Reading { control, seen } if *seen != frame => {
                 control.cancel();
                 stopped += 1;
@@ -65,37 +65,34 @@ impl FileList {
             }
             _ => true,
         });
-        lib.running -= stopped;
+        self.running -= stopped;
         for name in in_view {
-            if self.views.library.running >= ts::READERS {
+            if self.running >= ts::READERS {
                 break;
             }
-            let state = self.views.library.shelves.get(&name);
+            let state = self.shelves.get(&name);
             if state.is_none() || state.and_then(ShelfState::read).is_some_and(|r| r.stale) {
-                self.library_start_reading(name);
+                self.start_reading(vcx, name);
             }
         }
-        self.library_trim();
+        self.trim();
     }
 
     /// Reads the shelf of subfolder `name` on a worker (a stale shelf stays shown until it arrives).
-    fn library_start_reading(&mut self, name: OsString) {
+    fn start_reading(&mut self, vcx: &mut ViewMut<'_>, name: OsString) {
         let control = Control::new();
-        let path: PathBuf = self.core.folder.join(&name);
+        let path: PathBuf = vcx.core.folder.join(&name);
         let (id, send, reader, sort) =
-            (self.views.library.generation, self.sender(), self.core.platform.dir_reader(), self.core.sort);
-        let frame = self.views.library.frame;
+            (self.generation, vcx.core.sender(), vcx.core.platform.dir_reader(), vcx.core.sort);
+        let frame = self.frame;
         // A stale shelf keeps its books while it is read again: it is only marked as no longer stale.
-        match self.views.library.shelves.get_mut(&name) {
+        match self.shelves.get_mut(&name) {
             Some(ShelfState::Read(r)) => (r.stale, r.again) = (false, Some(control.clone())),
             _ => {
-                self.views
-                    .library
-                    .shelves
-                    .insert(name.clone(), ShelfState::Reading { control: control.clone(), seen: frame });
+                self.shelves.insert(name.clone(), ShelfState::Reading { control: control.clone(), seen: frame });
             }
         }
-        self.views.library.running += 1;
+        self.running += 1;
         let _ = std::thread::Builder::new().name("library-shelf".into()).spawn(move || {
             let result = read_shelf(&path, reader.as_ref(), &control, sort);
             if control.is_cancelled() {
@@ -107,20 +104,20 @@ impl FileList {
     }
 
     /// A message of reading `id` arrived; one of an older reading is dropped.
-    pub(in crate::list) fn set_library(&mut self, id: u64, msg: LibraryMsg) {
-        if id != self.views.library.generation {
+    pub(in crate::list) fn receive(&mut self, vcx: &mut ViewMut<'_>, id: u64, msg: LibraryMsg) {
+        if id != self.generation {
             return;
         }
         let LibraryMsg::Shelf(name, sort, result) = msg;
         // A reading cancelled after it was done was already taken off the count.
-        if self.views.library.shelves.get(&name).is_some_and(ShelfState::reading) {
-            self.views.library.running = self.views.library.running.saturating_sub(1);
+        if self.shelves.get(&name).is_some_and(ShelfState::reading) {
+            self.running = self.running.saturating_sub(1);
         }
-        let seen = self.views.library.shelves.get(&name).map_or(self.views.library.frame, ShelfState::seen);
+        let seen = self.shelves.get(&name).map_or(self.frame, ShelfState::seen);
         let state = match result {
             Ok(shelf) => {
-                self.library_drop_gone(&name, &shelf);
-                let hidden = self.core.show_hidden;
+                self.drop_gone(vcx, &name, &shelf);
+                let hidden = vcx.core.show_hidden;
                 let listing = &shelf.listing;
                 let shown =
                     shelf.order.iter().copied().filter(|&i| hidden || !listing.item(i as usize).is_hidden()).collect();
@@ -132,35 +129,34 @@ impl FileList {
                     colors,
                     colors_version: u64::MAX,
                     // Read with a sort order changed meanwhile: shown, and read again in the new one.
-                    stale: sort != self.core.sort,
+                    stale: sort != vcx.core.sort,
                     seen,
                     again: None,
                 })
             }
             Err(error) => ShelfState::Failed { error, seen },
         };
-        self.views.library.shelves.insert(name, state);
+        self.shelves.insert(name, state);
     }
 
     /// Books selected on the shelf of subfolder `name` that `shelf` no longer holds leave the selection.
-    fn library_drop_gone(&mut self, name: &OsString, shelf: &Shelf) {
-        let folder = self.core.folder.join(name);
-        let Some(selected) = self.core.deep.of(&folder) else { return };
+    fn drop_gone(&mut self, vcx: &mut ViewMut<'_>, name: &OsString, shelf: &Shelf) {
+        let folder = vcx.core.folder.join(name);
+        let Some(selected) = vcx.core.deep.of(&folder) else { return };
         let listing = &shelf.listing;
         let gone: Vec<PathBuf> =
             selected.keys().filter(|n| listing.find(n).is_none()).map(|n| folder.join(n)).collect();
-        self.core.deep.remove_paths(&gone);
+        vcx.core.deep.remove_paths(&gone);
     }
 
     /// Drops the read shelves seen longest ago past [`ts::KEPT`].
-    fn library_trim(&mut self) {
-        let lib = &mut *self.views.library;
-        if lib.shelves.len() <= ts::KEPT {
+    fn trim(&mut self) {
+        if self.shelves.len() <= ts::KEPT {
             return;
         }
-        let mut seen: Vec<u64> = lib.shelves.values().map(ShelfState::seen).collect();
+        let mut seen: Vec<u64> = self.shelves.values().map(ShelfState::seen).collect();
         seen.sort_unstable();
         let cut = seen[seen.len() - ts::KEPT];
-        lib.shelves.retain(|_, s| s.seen() >= cut || s.reading());
+        self.shelves.retain(|_, s| s.seen() >= cut || s.reading());
     }
 }

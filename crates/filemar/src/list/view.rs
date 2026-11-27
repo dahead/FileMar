@@ -80,12 +80,12 @@ pub(super) trait ListView: Sync {
     }
 
     /// A file drag is over window point `p` of a list that takes drops: the view marks its drop target.
-    fn drag_over(&self, list: &mut FileList, p: V2, dragged: &[PathBuf]) -> DragOver {
+    fn drag_over(&self, list: &mut FileList, p: V2, dragged: &[PathBuf], _cx: &mut Context<FileList>) -> DragOver {
         DragOver { target: list.grid_drop_target(p, dragged, FileList::grid_hit), changed: false }
     }
 
     /// The drag left or ended (or the list refuses drops): the view's drop highlight goes; returns whether it had one.
-    fn drag_left(&self, _list: &mut FileList) -> bool {
+    fn drag_left(&self, _list: &mut FileList, _cx: &mut Context<FileList>) -> bool {
         false
     }
 

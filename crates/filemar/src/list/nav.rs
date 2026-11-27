@@ -200,7 +200,7 @@ impl FileList {
         self.space_refreshed();
         // A state not made yet has no scan to tell apart from a refreshed one.
         self.with_views(cx, |v, _, _| v.calendar.made_mut().map(|c| c.refreshed()));
-        self.library_refreshed();
+        self.with_views(cx, |v, _, _| v.library.made_mut().map(|l| l.refreshed()));
         self.timeline_refreshed();
         self.reselect = Some(names);
         cx.notify();
@@ -269,7 +269,7 @@ impl FileList {
         let changed = !applied.added.is_empty() || !applied.removed.is_empty() || !applied.updated.is_empty();
         self.space_changes(changed);
         self.with_views(cx, |v, _, _| v.calendar.made_mut().map(|c| c.changes(changed)));
-        self.library_changes(&applied.updated);
+        self.with_views(cx, |v, vcx, _| v.library.made_mut().map(|l| l.changes(vcx, &applied.updated)));
         self.rebuild_view();
         self.read_item_tags(applied.added.iter().chain(&applied.updated).copied());
         if !applied.added.is_empty() && !Shared::get(cx).settings.folder_colors.is_empty() {

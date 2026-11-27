@@ -37,7 +37,7 @@ impl ListView for PlatView {
     }
 
     /// The whole level takes drops into its folder.
-    fn drag_over(&self, list: &mut FileList, p: V2, _: &[PathBuf]) -> DragOver {
+    fn drag_over(&self, list: &mut FileList, p: V2, _: &[PathBuf], _cx: &mut Context<FileList>) -> DragOver {
         DragOver { target: list.core.body.contains(p).then(|| list.core.folder.clone()), changed: false }
     }
 

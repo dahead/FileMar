@@ -19,6 +19,7 @@ pub(in crate::list) use list_view::LibraryView;
 
 use super::FileList;
 use super::geom::Rect;
+use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::shared::Shared;
 use filemar_core::control::Control;
 use filemar_core::folder_colors::Rgb;
@@ -154,70 +155,68 @@ pub(super) struct Library {
     press: Option<input::Press>,
 }
 
-impl FileList {
-    pub(super) fn is_library(&self) -> bool {
-        self.core.mode() == ViewMode::Library
-    }
-
+impl Library {
     /// Whether subfolders get shelves of their own (a folder on this computer, not search results).
-    fn library_local(&self) -> bool {
-        self.search.is_none() && self.has_local_items()
+    fn local(&self, vcx: &ViewRead<'_>) -> bool {
+        !vcx.in_search() && vcx.core.has_local_items()
     }
 
     /// The tooltip to show: the hovered piece on screen and a key of what it shows. None once the list changed
     /// after the last paint: the piece's indices belong to the old items.
-    pub(in crate::list) fn library_tip(&self) -> Option<(Rect, u64)> {
-        let current = self.views.library.items_key == Some(self.library_items_key());
-        let (rect, spot) = self.views.library.tip.filter(|_| self.is_library() && current)?;
+    pub(in crate::list) fn tip(&self, vcx: &ViewRead<'_>) -> Option<(Rect, u64)> {
+        let current = self.items_key == Some(self.items_key(vcx));
+        let (rect, spot) = self.tip.filter(|_| vcx.core.mode() == ViewMode::Library && current)?;
         Some((rect, spot.key()))
     }
 
-    /// What the first shelf's items and the subfolders were taken from (see [`Self::library_sync_items`]).
-    fn library_items_key(&self) -> (u64, u64, u64, bool) {
-        (self.core.load_generation, self.core.content_version, self.core.view_version, self.library_local())
+    /// What the first shelf's items and the subfolders were taken from (see [`Self::sync_items`]).
+    fn items_key(&self, vcx: &ViewRead<'_>) -> (u64, u64, u64, bool) {
+        (vcx.core.load_generation, vcx.core.content_version, vcx.core.view_version, self.local(vcx))
     }
 
     /// The list was refreshed: every shelf is read again once in view.
-    pub(in crate::list) fn library_refreshed(&mut self) {
-        // A state not made yet has no scan to tell apart from a refreshed one.
-        if let Some(state) = self.views.library.made_mut() {
-            state.refreshes += 1;
-        }
+    pub(in crate::list) fn refreshed(&mut self) {
+        self.refreshes += 1;
     }
 
     /// The watcher saw subfolders of the shown folder change: their shelves are read again once in view.
-    pub(in crate::list) fn library_changes(&mut self, updated: &[u32]) {
+    pub(in crate::list) fn changes(&mut self, vcx: &mut ViewMut<'_>, updated: &[u32]) {
         for &i in updated {
             let i = i as usize;
-            if i < self.core.listing.len() && self.core.listing.item(i).is_dir() {
-                let name = self.core.listing.os_name(i).to_owned();
-                self.library_mark_stale(&name);
+            if i < vcx.core.listing.len() && vcx.core.listing.item(i).is_dir() {
+                let name = vcx.core.listing.os_name(i).to_owned();
+                self.mark_stale(&name);
             }
         }
     }
 
     /// File operations changed `folders`: the shelves of those that are subfolders here are read again.
-    pub fn library_folders_changed(&mut self, folders: &[PathBuf], cx: &mut gpui::Context<Self>) {
-        let Some(root) = self.views.library.root.clone() else { return };
-        let case = self.core.platform.path_case();
+    pub(in crate::list) fn folders_changed(
+        &mut self,
+        vcx: &mut ViewMut<'_>,
+        folders: &[PathBuf],
+        cx: &mut gpui::Context<FileList>,
+    ) {
+        let Some(root) = self.root.clone() else { return };
+        let case = vcx.core.platform.path_case();
         let mut any = false;
         for f in folders {
             let Some(parent) = f.parent() else { continue };
             if case.eq(&parent.to_string_lossy(), &root.to_string_lossy())
                 && let Some(name) = f.file_name()
             {
-                any |= self.library_mark_stale(&name.to_owned());
+                any |= self.mark_stale(&name.to_owned());
             }
         }
-        if any && self.is_library() {
+        if any && vcx.core.mode() == ViewMode::Library {
             cx.notify();
         }
     }
 
     /// The shelf of subfolder `name` is read again once in view (it stays shown until then); returns whether it
     /// was known.
-    fn library_mark_stale(&mut self, name: &OsString) -> bool {
-        let Some(lib) = self.views.library.made_mut() else { return false };
+    fn mark_stale(&mut self, name: &OsString) -> bool {
+        let lib = self;
         match lib.shelves.get_mut(name) {
             Some(ShelfState::Read(r)) => {
                 // A reading on its way may have missed the change: read once more.
@@ -244,85 +243,83 @@ impl FileList {
 
     /// Keeps the bookcase fitting the tab's folder (each paint): another folder starts over, a refresh reads every
     /// shelf again once in view; the first shelf's items and the subfolders follow the list.
-    fn library_sync(&mut self, cx: &gpui::App) {
-        if self.views.library.root.as_deref() != Some(self.core.folder.as_path()) {
-            self.library_cancel_all();
-            let lib = &mut *self.views.library;
-            lib.root = Some(self.core.folder.clone());
-            lib.shelves.clear();
-            (lib.scroll, lib.cursor, lib.anchor, lib.hovered, lib.tip, lib.drop) = (0.0, None, None, None, None, None);
-            lib.seen_cursor = None;
-            lib.seen_refreshes = lib.refreshes;
-        } else if self.views.library.seen_refreshes != self.views.library.refreshes {
-            self.views.library.seen_refreshes = self.views.library.refreshes;
-            self.library_cancel_all();
-            for state in self.views.library.shelves.values_mut() {
+    fn sync(&mut self, vcx: &mut ViewMut<'_>, cx: &gpui::App) {
+        if self.root.as_deref() != Some(vcx.core.folder.as_path()) {
+            self.cancel_all();
+            self.root = Some(vcx.core.folder.clone());
+            self.shelves.clear();
+            (self.scroll, self.cursor, self.anchor, self.hovered, self.tip, self.drop) =
+                (0.0, None, None, None, None, None);
+            self.seen_cursor = None;
+            self.seen_refreshes = self.refreshes;
+        } else if self.seen_refreshes != self.refreshes {
+            self.seen_refreshes = self.refreshes;
+            self.cancel_all();
+            for state in self.shelves.values_mut() {
                 if let ShelfState::Read(r) = state {
                     r.stale = true;
                 }
             }
-            self.views.library.shelves.retain(|_, s| matches!(s, ShelfState::Read(_)));
+            self.shelves.retain(|_, s| matches!(s, ShelfState::Read(_)));
         }
-        if self.views.library.sorted != Some(self.core.sort) {
-            self.views.library.sorted = Some(self.core.sort);
-            for state in self.views.library.shelves.values_mut() {
+        if self.sorted != Some(vcx.core.sort) {
+            self.sorted = Some(vcx.core.sort);
+            for state in self.shelves.values_mut() {
                 if let ShelfState::Read(r) = state {
                     r.stale = true;
                 }
             }
         }
-        self.library_sync_items();
-        self.library_sync_shelves(cx);
-        self.library_follow_cursor();
+        self.sync_items(vcx);
+        self.sync_shelves(vcx, cx);
+        self.follow_cursor(vcx);
     }
 
     /// Cancels every running reading; their results are dropped.
-    fn library_cancel_all(&mut self) {
-        let lib = &mut *self.views.library;
-        lib.generation += 1;
-        lib.running = 0;
-        for state in lib.shelves.values_mut() {
+    fn cancel_all(&mut self) {
+        self.generation += 1;
+        self.running = 0;
+        for state in self.shelves.values_mut() {
             match state {
                 ShelfState::Reading { control, .. } => control.cancel(),
                 ShelfState::Read(r) => r.again.take().iter().for_each(Control::cancel),
                 ShelfState::Failed { .. } => {}
             }
         }
-        lib.shelves.retain(|_, s| !matches!(s, ShelfState::Reading { .. }));
+        self.shelves.retain(|_, s| !matches!(s, ShelfState::Reading { .. }));
     }
 
     /// The first shelf's items and the subfolders, again after the list changed.
-    fn library_sync_items(&mut self) {
-        let key = self.library_items_key();
+    fn sync_items(&mut self, vcx: &mut ViewMut<'_>) {
+        let key = self.items_key(&vcx.read());
         let local = key.3;
-        if self.views.library.items_key == Some(key) {
+        if self.items_key == Some(key) {
             return;
         }
-        let lib = &mut *self.views.library;
-        lib.items_key = Some(key);
-        lib.files.clear();
-        lib.dirs.clear();
-        lib.volumes.clear();
-        for &i in &self.core.view {
-            let it = self.core.listing.item(i as usize);
+        self.items_key = Some(key);
+        self.files.clear();
+        self.dirs.clear();
+        self.volumes.clear();
+        for &i in &vcx.core.view {
+            let it = vcx.core.listing.item(i as usize);
             if it.is_dir() && local {
-                lib.dirs.push(i);
+                self.dirs.push(i);
             } else {
-                lib.files.push(i);
+                self.files.push(i);
             }
         }
         // Stable: e-books first, the boxes last, each part in the list's order.
-        let listing = &self.core.listing;
+        let listing = &vcx.core.listing;
         let volume = |i: u32| Volume::of(listing.name(i as usize), listing.item(i as usize).is_dir());
-        lib.files.sort_by_key(|&i| volume(i).rank());
-        lib.volumes.extend(lib.files.iter().map(|&i| volume(i)));
+        self.files.sort_by_key(|&i| volume(i).rank());
+        self.volumes.extend(self.files.iter().map(|&i| volume(i)));
     }
 
     /// Follows the hidden items setting and the folder colors on the read shelves.
-    fn library_sync_shelves(&mut self, cx: &gpui::App) {
+    fn sync_shelves(&mut self, vcx: &mut ViewMut<'_>, cx: &gpui::App) {
         let colors = &Shared::get(cx).settings.folder_colors;
-        let (hidden, root) = (self.core.show_hidden, self.core.folder.clone());
-        for (name, state) in &mut self.views.library.shelves {
+        let (hidden, root) = (vcx.core.show_hidden, vcx.core.folder.clone());
+        for (name, state) in &mut self.shelves {
             let ShelfState::Read(r) = state else { continue };
             if r.hidden != hidden {
                 r.hidden = hidden;
@@ -346,17 +343,17 @@ impl FileList {
     }
 
     /// The shelf of subfolder shelf `s` (1..), read.
-    fn library_shelf(&self, s: u32) -> Option<&ReadShelf> {
-        let &item = self.views.library.dirs.get((s as usize).checked_sub(1)?)?;
-        self.views.library.shelves.get(self.core.listing.os_name(item as usize))?.read()
+    fn shelf(&self, vcx: &ViewRead<'_>, s: u32) -> Option<&ReadShelf> {
+        let &item = self.dirs.get((s as usize).checked_sub(1)?)?;
+        self.shelves.get(vcx.core.listing.os_name(item as usize))?.read()
     }
 
     /// The folder shelf `s` stands for (0: the shown folder).
-    fn library_shelf_path(&self, s: u32) -> Option<PathBuf> {
+    fn shelf_path(&self, vcx: &ViewRead<'_>, s: u32) -> Option<PathBuf> {
         if s == 0 {
-            return Some(self.core.folder.clone());
+            return Some(vcx.core.folder.clone());
         }
-        let &item = self.views.library.dirs.get(s as usize - 1)?;
-        Some(self.item_path(item as usize))
+        let &item = self.dirs.get(s as usize - 1)?;
+        Some(vcx.item_path(item as usize))
     }
 }

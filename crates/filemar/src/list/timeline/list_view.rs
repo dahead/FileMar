@@ -35,7 +35,7 @@ impl ListView for TimelineView {
         list.timeline_row_at(p)
     }
 
-    fn drag_over(&self, list: &mut FileList, p: V2, dragged: &[PathBuf]) -> DragOver {
+    fn drag_over(&self, list: &mut FileList, p: V2, dragged: &[PathBuf], _cx: &mut Context<FileList>) -> DragOver {
         let target = list.grid_drop_target(p, dragged, FileList::timeline_row_at);
         list.timeline_note_drop(list.core.drop_row);
         DragOver { target, changed: false }

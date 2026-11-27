@@ -9,7 +9,9 @@
 
 use super::super::geom::V2;
 use super::super::{FileList, ListEvent};
+use super::Library;
 use super::{Hit, Spot};
+use crate::list::view_cx::{ListRequest, ViewMut, ViewRead};
 use crate::theme::library as ts;
 use gpui::{
     Context, DispatchPhase, Hitbox, Keystroke, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ScrollDelta,
@@ -27,51 +29,44 @@ pub(super) struct Press {
     single: Option<(Spot, V2, PathBuf)>,
 }
 
-impl FileList {
-    fn library_mouse_down(&mut self, e: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        window.focus(&self.core.focus, cx);
-        if self.rename.is_some() {
-            if self.rename_rect().is_some_and(|r| r.contains(V2::from_point(e.position))) {
-                return;
-            }
-            self.finish_rename(true, window, cx);
-        }
+impl Library {
+    fn mouse_down(&mut self, vcx: &mut ViewMut<'_>, e: &MouseDownEvent, cx: &mut Context<FileList>) {
         let p = V2::from_point(e.position);
-        self.core.pointer.pos = p;
-        self.core.keyboard_focus = false;
-        self.type_ahead.reset();
+        vcx.core.pointer.pos = p;
+        vcx.core.keyboard_focus = false;
+        vcx.request(ListRequest::EndTypeAhead);
         let mods = e.modifiers;
         let command = mods.control || mods.platform;
-        let spot = self.library_spot(p).filter(|&s| s != Spot::Plate(0) || e.button != MouseButton::Left);
+        let spot = self.spot(p).filter(|&s| s != Spot::Plate(0) || e.button != MouseButton::Left);
         match (e.button, spot) {
-            (MouseButton::Left, Some(s)) if e.click_count == 2 && !command && !mods.shift => self.library_open(s, cx),
+            (MouseButton::Left, Some(s)) if e.click_count == 2 && !command && !mods.shift => self.open(vcx, s),
             (MouseButton::Left, _) if e.click_count == 2 => {}
             (MouseButton::Left, Some(Spot::More(_))) => {}
             (MouseButton::Left, Some(s)) => {
                 // A selected piece keeps the selection for a drag; a click without one selects it alone.
-                let keep = self.library_selected(s) && !command && !mods.shift;
+                let keep = self.selected(&vcx.read(), s) && !command && !mods.shift;
                 if keep {
-                    self.views.library.cursor = Some(s);
+                    self.cursor = Some(s);
                 } else {
-                    self.library_select(s, command, mods.shift);
+                    self.select(vcx, s, command, mods.shift);
                 }
-                self.core.pointer.drag_armed = self.library_selected(s);
-                let single = keep.then(|| self.library_path(s)).flatten().map(|(path, _)| (s, p, path));
-                self.views.library.press = Some(Press { clears: false, single });
+                vcx.core.pointer.drag_armed = self.selected(&vcx.read(), s);
+                let single = keep.then(|| self.path(&vcx.read(), s)).flatten().map(|(path, _)| (s, p, path));
+                self.press = Some(Press { clears: false, single });
             }
             (MouseButton::Left, None) => {
-                self.views.library.press = Some(Press { clears: !command && !mods.shift, single: None });
+                self.press = Some(Press { clears: !command && !mods.shift, single: None });
             }
-            (MouseButton::Middle, Some(s)) => self.library_open_in_new_tab(s, cx),
+            (MouseButton::Middle, Some(s)) => self.open_in_new_tab(vcx, s, cx),
             (MouseButton::Right, Some(s)) if s != Spot::Plate(0) && !matches!(s, Spot::More(_)) => {
-                if !self.library_selected(s) {
-                    self.library_select(s, false, false);
+                if !self.selected(&vcx.read(), s) {
+                    self.select(vcx, s, false, false);
                 }
                 cx.emit(ListEvent::ContextMenu(p.to_point()));
             }
             (MouseButton::Right, _) => {
                 if !command {
-                    self.library_clear_selection();
+                    self.clear_selection(vcx);
                 }
                 cx.emit(ListEvent::ContextMenu(p.to_point()));
             }
@@ -80,129 +75,134 @@ impl FileList {
         cx.notify();
     }
 
-    fn library_mouse_move(&mut self, e: &MouseMoveEvent, over: bool, cx: &mut Context<Self>) {
+    fn mouse_move(&mut self, vcx: &mut ViewMut<'_>, e: &MouseMoveEvent, over: bool, cx: &mut Context<FileList>) {
         let p = V2::from_point(e.position);
-        self.core.pointer.pos = p;
-        if self.views.library.press.is_some() && e.pressed_button != Some(MouseButton::Left) {
-            self.views.library.press = None;
+        vcx.core.pointer.pos = p;
+        if self.press.is_some() && e.pressed_button != Some(MouseButton::Left) {
+            self.press = None;
         }
-        let hovered = if over { self.library_spot(p) } else { None };
-        if hovered != self.views.library.hovered || hovered.is_some() {
+        let hovered = if over { self.spot(p) } else { None };
+        if hovered != self.hovered || hovered.is_some() {
             // Something new lights up, or the tooltip waits for the pointer to rest.
             cx.notify();
         }
     }
 
-    fn library_mouse_up(&mut self, p: V2, cx: &mut Context<Self>) {
-        self.core.pointer.drag_armed = false;
-        let Some(press) = self.views.library.press.take() else { return };
+    fn mouse_up(&mut self, vcx: &mut ViewMut<'_>, p: V2, cx: &mut Context<FileList>) {
+        vcx.core.pointer.drag_armed = false;
+        let Some(press) = self.press.take() else { return };
         if press.clears {
-            self.library_clear_selection();
+            self.clear_selection(vcx);
             cx.notify();
         }
         if let Some((spot, at, path)) = press.single
             && ((p.x - at.x).powi(2) + (p.y - at.y).powi(2)).sqrt() < super::super::pointer::DRAG_THRESHOLD
-            && self.library_path(spot).is_some_and(|(now, _)| now == path)
+            && self.path(&vcx.read(), spot).is_some_and(|(now, _)| now == path)
         {
-            self.library_select(spot, false, false);
+            self.select(vcx, spot, false, false);
             cx.notify();
         }
     }
 
-    fn library_wheel(&mut self, e: &ScrollWheelEvent, cx: &mut Context<Self>) {
+    fn wheel(&mut self, e: &ScrollWheelEvent, cx: &mut Context<FileList>) {
         let dy = match e.delta {
             ScrollDelta::Lines(d) => d.y * ts::WHEEL_STEP,
             ScrollDelta::Pixels(d) => f32::from(d.y),
         };
-        self.views.library.scroll -= dy;
+        self.scroll -= dy;
         cx.notify();
     }
 
     /// Keys of the library; returns whether the key was used.
-    pub(in crate::list) fn library_key_down(&mut self, ks: &Keystroke, cx: &mut Context<Self>) -> bool {
+    pub(in crate::list) fn key_down(
+        &mut self,
+        vcx: &mut ViewMut<'_>,
+        ks: &Keystroke,
+        cx: &mut Context<FileList>,
+    ) -> bool {
         let mods = ks.modifiers;
         let command = mods.control || mods.platform;
         if mods.alt {
             return false;
         }
         if ks.key == "space" && command {
-            if let Some(c) = self.views.library.cursor {
-                self.library_select(c, true, false);
-                self.core.keyboard_focus = true;
+            if let Some(c) = self.cursor {
+                self.select(vcx, c, true, false);
+                vcx.core.keyboard_focus = true;
                 cx.notify();
             }
             return true;
         }
-        let count = self.library_board_count();
+        let count = self.board_count();
         if count == 0 {
             return false;
         }
-        let page = ((self.views.library.area.height() / ts::SHELF_H).floor() as i64).max(1);
+        let page = ((self.area.height() / ts::SHELF_H).floor() as i64).max(1);
         let target = match ks.key.as_str() {
-            "left" => self.library_step(-1),
-            "right" => self.library_step(1),
-            "up" => self.library_across(-1),
-            "down" => self.library_across(1),
-            "pageup" => self.library_across(-page),
-            "pagedown" => self.library_across(page),
-            "home" => self.library_first_piece(0, true),
-            "end" => self.library_first_piece(count - 1, false),
+            "left" => self.step(&vcx.read(), -1),
+            "right" => self.step(&vcx.read(), 1),
+            "up" => self.across(&vcx.read(), -1),
+            "down" => self.across(&vcx.read(), 1),
+            "pageup" => self.across(&vcx.read(), -page),
+            "pagedown" => self.across(&vcx.read(), page),
+            "home" => self.first_piece(&vcx.read(), 0, true),
+            "end" => self.first_piece(&vcx.read(), count - 1, false),
             _ => return false,
         };
         let Some(target) = target else { return true };
         if command && !mods.shift {
-            self.views.library.cursor = Some(target);
+            self.cursor = Some(target);
         } else if target != Spot::Plate(0) && !matches!(target, Spot::More(_)) {
-            self.library_select(target, false, mods.shift);
+            self.select(vcx, target, false, mods.shift);
         } else {
-            self.views.library.cursor = Some(target);
+            self.cursor = Some(target);
         }
-        self.views.library.reveal = true;
-        self.core.keyboard_focus = true;
+        self.reveal = true;
+        vcx.core.keyboard_focus = true;
         cx.notify();
         true
     }
 
     /// The pieces of the keyboard's board, and where the keyboard is among them.
-    fn library_cursor_board(&self) -> (u32, Vec<Hit>, Option<usize>) {
-        let cursor = self.views.library.cursor.unwrap_or(Spot::Plate(0));
-        let b = self.library_board_of(cursor).min(self.library_board_count().saturating_sub(1));
+    fn cursor_board(&self, vcx: &ViewRead<'_>) -> (u32, Vec<Hit>, Option<usize>) {
+        let cursor = self.cursor.unwrap_or(Spot::Plate(0));
+        let b = self.board_of(cursor).min(self.board_count().saturating_sub(1));
         let mut pieces = Vec::new();
-        self.library_pieces(b, &mut pieces);
+        self.pieces(vcx, b, &mut pieces);
         let at = pieces.iter().position(|h| h.spot == cursor);
         (b, pieces, at)
     }
 
     /// The piece `by` places along the shelves from the keyboard's (onto the next or previous board past an end).
-    fn library_step(&self, by: i32) -> Option<Spot> {
-        let (b, pieces, at) = self.library_cursor_board();
+    fn step(&self, vcx: &ViewRead<'_>, by: i32) -> Option<Spot> {
+        let (b, pieces, at) = self.cursor_board(vcx);
         let Some(at) = at else { return pieces.first().map(|h| h.spot) };
         match at as i64 + i64::from(by) {
-            i if i < 0 => b.checked_sub(1).and_then(|b| self.library_first_piece(b, false)),
-            i if i as usize >= pieces.len() => self.library_first_piece(b + 1, true),
+            i if i < 0 => b.checked_sub(1).and_then(|b| self.first_piece(vcx, b, false)),
+            i if i as usize >= pieces.len() => self.first_piece(vcx, b + 1, true),
             i => Some(pieces[i as usize].spot),
         }
     }
 
     /// The piece on the board `by` boards away nearest across from the keyboard's.
-    fn library_across(&self, by: i64) -> Option<Spot> {
-        let (b, pieces, at) = self.library_cursor_board();
+    fn across(&self, vcx: &ViewRead<'_>, by: i64) -> Option<Spot> {
+        let (b, pieces, at) = self.cursor_board(vcx);
         let x = at.map_or(f32::MIN, |a| pieces[a].rect.center().x);
-        let last = i64::from(self.library_board_count()) - 1;
+        let last = i64::from(self.board_count()) - 1;
         let to = (i64::from(b) + by).clamp(0, last) as u32;
         let mut there = Vec::new();
-        self.library_pieces(to, &mut there);
+        self.pieces(vcx, to, &mut there);
         let near = there.iter().min_by(|a, c| (a.rect.center().x - x).abs().total_cmp(&(c.rect.center().x - x).abs()));
         near.map(|h| h.spot)
     }
 
     /// The first (or last) piece of board `b`.
-    fn library_first_piece(&self, b: u32, first: bool) -> Option<Spot> {
-        if b >= self.library_board_count() {
+    fn first_piece(&self, vcx: &ViewRead<'_>, b: u32, first: bool) -> Option<Spot> {
+        if b >= self.board_count() {
             return None;
         }
         let mut pieces = Vec::new();
-        self.library_pieces(b, &mut pieces);
+        self.pieces(vcx, b, &mut pieces);
         // The shown folder's own plate stands for nothing to select.
         let mut pieces = pieces.iter().map(|h| h.spot).filter(|&s| s != Spot::Plate(0));
         if first { pieces.next() } else { pieces.next_back() }
@@ -210,30 +210,35 @@ impl FileList {
 
     /// Type-ahead: selects the next volume (after the keyboard's, or from it with `skip_current` false) whose name
     /// starts with `prefix` (lowercase), on the first shelf or a subfolder's shelf that is read.
-    pub(in crate::list) fn library_type_ahead(&mut self, prefix: &str, skip_current: bool, cx: &mut Context<Self>) {
+    pub(in crate::list) fn type_ahead(
+        &mut self,
+        vcx: &mut ViewMut<'_>,
+        prefix: &str,
+        skip_current: bool,
+        cx: &mut Context<FileList>,
+    ) {
         let mut spots: Vec<Spot> = Vec::new();
-        let lib = &*self.views.library;
-        spots.extend((0..lib.files.len() as u32).map(|k| Spot::Book(0, k)));
-        for s in 1..=lib.dirs.len() as u32 {
+        spots.extend((0..self.files.len() as u32).map(|k| Spot::Book(0, k)));
+        for s in 1..=self.dirs.len() as u32 {
             spots.push(Spot::Plate(s));
-            let b = self.library_board_of(Spot::Plate(s));
+            let b = self.board_of(Spot::Plate(s));
             let mut pieces = Vec::new();
-            self.library_pieces(b, &mut pieces);
+            self.pieces(&vcx.read(), b, &mut pieces);
             spots.extend(pieces.iter().filter(|h| matches!(h.spot, Spot::Book(..))).map(|h| h.spot));
         }
         if spots.is_empty() {
             return;
         }
         let start =
-            lib.cursor.and_then(|c| spots.iter().position(|&s| s == c)).map_or(0, |i| i + skip_current as usize);
+            self.cursor.and_then(|c| spots.iter().position(|&s| s == c)).map_or(0, |i| i + skip_current as usize);
         let n = spots.len();
         let found = (0..n)
             .map(|k| spots[(start + k) % n])
-            .find(|&s| self.library_lower(s).is_some_and(|n| n.starts_with(prefix)));
+            .find(|&s| self.lower(&vcx.read(), s).is_some_and(|n| n.starts_with(prefix)));
         if let Some(spot) = found {
-            self.library_select(spot, false, false);
-            self.views.library.reveal = true;
-            self.core.keyboard_focus = true;
+            self.select(vcx, spot, false, false);
+            self.reveal = true;
+            vcx.core.keyboard_focus = true;
             cx.notify();
         }
     }
@@ -246,27 +251,31 @@ pub(super) fn listen(this: WeakEntity<FileList>, hitbox: Hitbox, window: &mut Wi
         if phase != DispatchPhase::Bubble || !hb.is_hovered(window) {
             return;
         }
-        let _ = list.update(cx, |l, cx| l.library_mouse_down(e, window, cx));
+        let _ = list.update(cx, |l, cx| {
+            if l.press_ends_rename(Some(V2::from_point(e.position)), window, cx) {
+                l.with_views(cx, |v, vcx, cx| v.library.mouse_down(vcx, e, cx));
+            }
+        });
     });
     let (list, hb) = (this.clone(), hitbox.clone());
     window.on_mouse_event(move |e: &MouseMoveEvent, phase, window, cx| {
         if phase == DispatchPhase::Bubble {
             let over = hb.is_hovered(window);
-            let _ = list.update(cx, |l, cx| l.library_mouse_move(e, over, cx));
+            let _ = list.update(cx, |l, cx| l.with_views(cx, |v, vcx, cx| v.library.mouse_move(vcx, e, over, cx)));
         }
     });
     let list = this.clone();
     window.on_mouse_event(move |e: &MouseUpEvent, phase, _window, cx| {
         if phase == DispatchPhase::Bubble && e.button == MouseButton::Left {
             let p = V2::from_point(e.position);
-            let _ = list.update(cx, |l, cx| l.library_mouse_up(p, cx));
+            let _ = list.update(cx, |l, cx| l.with_views(cx, |v, vcx, cx| v.library.mouse_up(vcx, p, cx)));
         }
     });
     window.on_mouse_event(move |e: &ScrollWheelEvent, phase, window, cx| {
         if phase != DispatchPhase::Bubble || !hitbox.is_hovered(window) {
             return;
         }
-        let _ = this.update(cx, |l, cx| l.library_wheel(e, cx));
+        let _ = this.update(cx, |l, cx| l.with_views(cx, |v, _, cx| v.library.wheel(e, cx)));
         cx.stop_propagation();
     });
 }
