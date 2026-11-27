@@ -1,0 +1,290 @@
+# Architecture review 2026-11-27
+
+Base: ZIP snapshot of 2026-11-27 (version 0.1.13, no git metadata) · Scope: `crates/filemar-core`,
+`crates/filemar-platform`, `crates/filemar/src/app`, `crates/filemar/src/list` (~84k lines) · Focus: code quality and
+architecture – efficiency, several ways of doing the same thing, consistent interfaces, idiomatic Rust.
+
+Line numbers refer to the snapshot.
+
+Revised after feedback (same day): A1 keeps the view states (switching a view must stay instant) and adds the
+view lifecycle; A5 keeps translation in core, as the project intends.
+
+## How this review was done
+
+- Read-only review of the four areas, every finding checked against the code before it was written down.
+- `cargo clippy` (default lints, then `-W clippy::pedantic -W clippy::nursery`) on `filemar-core`, `filemar-platform`
+  and `filemar-i18n` with Rust 1.97 (`--ignore-rust-version`; the pinned 1.98 toolchain could not be downloaded).
+- Copy-paste detection with jscpd 4.3 (min. 70 tokens / 8 lines) over the four areas.
+- grep-based metrics for patterns (counts below are for the named directories).
+
+Not done: the `filemar` crate was not compiled (GPUI needs system libraries), Windows code was read but not compiled,
+nothing was run, the `unsafe` blocks of `filemar-platform/src/windows` (328) were not audited in detail. The earlier
+reviews (`docs/CODE-REVIEW.md`, `docs/findings-2026-11-26.md`) focus on bugs; this one complements them on structure.
+
+## Summary
+
+The code is careful and disciplined at the level of functions: the core is built for performance, the project rules
+hold, duplication is low and clippy is clean. The weak points are structural: two very large types (`FileList`,
+`Root`) whose files share all private state, and several parallel mechanisms for the same concern (cancellation,
+errors, background work, staleness stamps, path comparison, location kinds). Many bugs of the earlier reviews (stale
+item indices per view, server or virtual paths reaching local-only code) belong to classes that this structure
+invites.
+
+## Strengths
+
+- **Listing design** (`listing/mod.rs`): names in one string arena, 56-byte `FileItem`s, sort and filter on index
+  vectors, a natural-sort prefix key, sort on compact entries with `par_sort_unstable_by` above a threshold
+  (`listing/sort.rs:146`), a pass-through hash for the name index (`listing/changes.rs:28`).
+- **Rules hold:** no code file over 600 lines; no `cfg(target_os)` in core or in the app crate; platform differences
+  reach core as values and traits (`PathCase`, `NameRules`, `DirReader`, `Files`).
+- **Low duplication:** jscpd finds 0.51 % duplicated lines (36 clones in 84k lines).
+- **Clippy:** default lints give no warning in core, platform and i18n. Pedantic/nursery report mostly style; the two
+  "looks like a bug" hits (`file_ops/conflict.rs:101`, `scape/glide.rs:73`) are false positives.
+- **Command registry:** one table feeds menus, shortcuts, palette and tooltips; `Root::run_command` and
+  `command_state.rs` keep what a command does and whether it is enabled in one place each.
+- Exclusive creation (`create_new`) wherever a free name is picked, so the check-then-create pattern cannot
+  overwrite.
+
+## Findings
+
+### A1 – `FileList` is a god object; the special views have no common interface
+
+Finding:
+- `FileList` (`list/mod.rs:102`) has 83 fields and about 1,000 methods in 129 files.
+- Every list holds the state of all eight special views at once (`scape`, `timeline`, `metro`, `fps`, `plat`,
+  `space`, `calendar`, `library`).
+- Which view handles an event is decided by if-chains in at least seven files: `canvas.rs:78–87` (paint),
+  `keys.rs:36–69` (keys), `pointer.rs:68–77`, `drag.rs:87–130`, `actions.rs:155–170`, `show.rs:116–119`, `look.rs`.
+- The per-view entry points have different signatures: `fps_key_down(event, window, cx)`,
+  `plat_key_down(event, cx)`, `scape_key_down(ks, cx)`.
+- Each view has its own scan state type (seven): `timeline/scan.rs:15`, `metro/scan.rs:37`, `space/scan.rs:31`,
+  `scape/scan.rs:33`, `plat/live.rs:52`, `calendar/scan.rs:37`, `fps/live.rs:39`. Those of calendar and space are
+  nearly identical (`fits`, `running`, `progress`, `stop`, `Drop`).
+
+- The view lifecycle has no single place: `set_mode` (`look.rs:242–262`) calls enter hooks for four views with
+  different signatures (`timeline_entered()`, `metro_entered()`, `fps_entered(from)`, `plat_entered(from)`); leave
+  and release hooks for four views are checked on every frame in paint (`canvas.rs:65–76`: `fps_release`,
+  `plat_release`, `space_leave`, `calendar_leave`); landscape, timeline, metro and library have no leave hook, so
+  whether their work should stop when the view goes is not stated anywhere.
+
+Effect: a new view, or a new kind of event, means touching about ten places; a missed one is the bug class of M11
+(drops in the landscape hit the 1×1 grid) and of 2.6 and 3.1–3.4 of the 2026-11-26 findings (stale indices per view).
+
+Suggestion:
+- `trait ListView { fn enter(..); fn leave(..); fn paint(..); fn key_down(..) -> bool; fn pointer(..); fn hit(..);
+  fn listing_changed(..); … }` with one signature per event; `set_mode` calls `leave` of the old view and `enter` of
+  the new one, paint no longer checks the mode.
+- Keep the states of views that were shown, so switching back stays instant and needs no new scan (today a finished
+  result survives leaving; only running scans stop). Hold them in one `ViewStates` container, created on first use
+  (`Option<Box<Scape>>` …), which the memory budget (`budget.rs`) may drop like a stashed folder. Whether a view's
+  state is dropped is a decision per view, not a side effect of the structure.
+- Staleness after a reload goes through the listing stamp (A2), not through dropping the state.
+- A generic `ScanJob<T>` (control, run id, source/fits, progress, cancel on drop) instead of seven scan types; the
+  calendar and space ones first.
+- Views get a narrow context (listing, view order, selection API) instead of all 83 fields: split `FileList` into
+  disjoint fields (`core: ListCore` with listing, order, view, selection, stamps; `views: ViewStates`; the rest), so
+  `self.views.active_mut(mode).key_down(&mut self.core, ..)` borrows them separately.
+
+### A2 – Item indices are untyped; their validity is checked by hand
+
+Finding:
+- Index vectors are `Vec<u32>`, the `Listing` accessors take `usize` (`listing/mod.rs:141–194`): 145 calls of the form
+  `.item(i as usize)` in the app crate (733 `as usize` in `list/` overall, not all of them indices).
+- Whether an index is still valid is compared by hand at 26 places (`generation != self.load_generation` and
+  similar).
+- One concept, several shapes: `ListingStamp` (`list/content.rs:60`), the tuple `built_stamp() -> (u64, u64, u32)`
+  (`content.rs:44`, used by metro, space and calendar), `icon_generation: (u64, u64)` (`list/mod.rs:228`),
+  `Option<(u64, bool)>` in scape (`scape/scan.rs:34`), plain `load_generation` elsewhere.
+
+Suggestion:
+- Newtype `ItemIx(u32)` with `Index<ItemIx>` on `Listing` and the index vectors as `Vec<ItemIx>`.
+- `ItemRef { ix: ItemIx, stamp: ListingStamp }` for everything that leaves the UI thread or outlives a frame, and
+  `FileList::resolve(r) -> Option<ItemIx>` as the only way back. The staleness check is then enforced by the types.
+- One stamp type for all workers (extend `ListingStamp` with what `built_stamp` adds).
+
+### A3 – Location kinds are encoded in path strings
+
+Finding: `::Tag:`, `::Compare:`, `::Search:`, `::Jobs`, `::ThisPC`, `::Trash`, `::Mount:`, `::Server:`, `sftp://`
+and archive paths all travel as `PathBuf` and are told apart by prefix checks: `is_remote` 59, `virtual_folder::*` 66,
+archive checks 24, `has_local_items` 22 – about 170 places. The loader dispatches by an if-chain over them
+(`list/loader.rs:59–110`). L7 (a server path handed to the preview host) and 2.5 (`cd ::Search:<name>` sent to a shell)
+belong to this class.
+
+Suggestion: parse once at the boundary into `enum Location { Local(PathBuf), Archive { archive, inner },
+Remote(RemotePath), Virtual(VirtualFolder) }`; local-only functions take a `LocalPath`. Strings stay only in the
+session file and the address bar.
+
+### A4 – Cancellation is modeled in six to seven ways
+
+Finding:
+- `Result<_, Cancelled>` (`control.rs:21`; folder sizes, disk usage, compare tree, scape).
+- `io::ErrorKind::Interrupted` (`hash.rs:130`, `library.rs:109`, `file_ops/conflict.rs:98`,
+  `remote/transfer.rs:312`).
+- `io::Error::other(t("common.cancelled"))` (`archive/meter.rs:9`, deliberately not `Interrupted`: `io::copy` retries
+  that forever, as its comment says).
+- `CopyError::Cancelled` (`file_ops/copy.rs:15`).
+- `stop: &dyn Fn() -> bool` in seven APIs (`DirReader::read_dir_until`, `RemoteFs::list`, `ArchiveIndex::open`,
+  `totals_until`, …).
+- `Arc<AtomicBool>` (`list/loader.rs:50`).
+- `OpOutcome::cancelled`.
+
+`Interrupted` means "try again" in `std`, so using it for cancellation is a trap that `meter.rs` already had to work
+around. `DirReader::read_dir_until` (`dir_reader.rs:49`) ends with `Ok` when stopped: a partial listing looks
+complete, and every caller must remember to check `control.is_cancelled()` afterwards (`library.rs:108`).
+
+Suggestion:
+- One `Cancelled` type; `impl From<Cancelled> for io::Error` as `io::Error::other(Cancelled)`, and
+  `fn is_cancelled(e: &io::Error) -> bool` by downcast.
+- APIs take `&Control` everywhere (closures and flags go).
+- Partial results say so: `Result<Completion, io::Error>` with `Completion::{Done, Stopped}`.
+
+### A5 – Error handling is inconsistent
+
+Finding:
+- Mostly `io::Error`, but core translates the text at creation (`io::Error::new(kind, t("…"))`), mixed with
+  untranslated English: "no folder", "no name" (`file_ops/new_item.rs:13–14`), "no parent folder"
+  (`undo/revert.rs:179`), "tar archive is cut off", "damaged tar header" (`update/tar.rs:39, 83, 92`), "cancelled"
+  (`hash.rs:130`).
+- 16 × `Result<_, String>` in core and platform (`update/`, `rename/execute.rs`, `compare_files/link.rs`,
+  `trash_folder.rs`, `Platform::trash_restore`, `Platform::trash_purge_each`).
+- Per-path errors as `Vec<(PathBuf, String)>` (`file_ops::Trash`, `file_ops/mod.rs:68`) and as `Vec<OpError>`
+  (`file_ops/mod.rs:100`).
+- Two error enums in core (`CopyError`, `SignatureError`).
+
+Translating in core is intended (i18n lives in core), so that stays. What is needed:
+- Give the untranslated English texts message ids.
+- Replace `Result<_, String>` with typed errors: small hand-written enums per area whose `Display` uses `t()`; no
+  new dependency needed.
+- One per-path error type (`OpError`) everywhere, also for `file_ops::Trash`.
+
+### A6 – The `Platform` trait: 92 methods, mixed concerns, mixed conventions
+
+Finding (`filemar-platform/src/lib.rs:90–408`):
+- Some areas are services of their own (`dir_reader()`, `files()`, `attributes()`, `tags()`, `trash()`), others are
+  flat methods. The trash has both: `trash()` plus six flat `trash_*` methods.
+- "Not supported" is said four ways: a `Capabilities` flag, `Err(Unsupported)`, `false` meaning "the caller does it"
+  (`toggle_maximized`, `begin_window_drag`), and `None` / empty `Vec` / no-op.
+- Starting programs has nine entry points with different argument types: `launch(&str, &[String], ..)`,
+  `run_capture(&str, &[&str], ..)`, `run_elevated(&Path, &str)`, `run_as_admin`, `run_as_user`, `open`, `open_with`,
+  `open_terminal`, `hand_off_command_line`.
+- Thread affinity ("Blocking: workers only", "UI thread") exists only in doc comments.
+- Dead methods, leftovers of the removed self-test, 0 callers: `send_chord`, `send_click`, `window_snapping`,
+  `memory_usage`, `private_memory`, `named_memory`, `trash_restore`. Their implementations (`windows/input.rs`, both
+  `memory.rs`) go with them.
+- Both implementations are mostly one-line forwards to module functions (jscpd finds the same 10–20-line blocks in
+  `linux/mod.rs` and `windows/mod.rs`).
+
+Suggestion:
+- Split by area into traits (`Shell`, `Icons`, `Clipboard`, `Locations`, `TrashBin`, `Volumes`, `WindowChrome`, …),
+  following the pattern already used for `DirReader` and `Files`.
+- Optional features as `Option<&dyn Volumes>` instead of a flag plus default errors.
+- One `LaunchRequest { program, args: Vec<OsString>, dir, elevation, window }` for all program starts.
+- UI-thread functions (drag, native menu, window chrome) in a trait of their own, so worker code cannot reach them.
+
+### A7 – Two transfer engines and three file system abstractions
+
+Finding:
+- `file_ops::transfer` / `transfer_copy` and `remote::transfer` implement the same rules separately
+  (`remote/transfer.rs:1–6`: "with the rules of the local engine where they apply").
+- Two free-name generators: `unique_name` for OS strings and `free_name` for `&str` (`naming.rs:35`, `:58`).
+- The suffix `" - Copy"` is a literal three times (`file_ops/transfer.rs:133, 150`, `remote/transfer.rs:175`) and not
+  translated (Explorer uses the localized "- Kopie").
+- `DirReader::read_dir_until` takes `&Path`, gives `&OsStr` names and `stop: &(dyn Fn() -> bool + Sync)`;
+  `RemoteFs::list` (`remote/mod.rs:56`) takes `&str`, gives `&str` names and `stop: &dyn Fn() -> bool`.
+
+Suggestion:
+- One `trait Vfs { list, stat, open_read, create, make_dir, rename, remove_file, remove_dir }` with a local
+  implementation (on top of `DirReader` and `Files`) and the remote one, and one transfer engine on it. Local-only
+  extras (file identity, `CopyFileEx`, trash, undo) become optional capabilities of the local implementation.
+- At least: one generic free-name function over `OsStr` with an `exists` callback, and the suffix as an i18n id.
+
+### A8 – Path comparison goes through lossy strings
+
+Finding:
+- `PathCase::os_eq` (`paths.rs:34`) handles names that are not valid Unicode correctly, but seven places compare
+  whole paths as `case.eq(&a.to_string_lossy(), &b.to_string_lossy())`: `list/nav.rs:72, 96`, `app/compare.rs:240`,
+  `app/sidebar.rs:71`, `app/outside.rs:25`, `list/prefetch.rs:63`, `list/library/mod.rs:201`.
+- `PathCase::path_key` and `is_under` (`paths.rs:42–52`) are lossy too: two different non-UTF-8 paths can compare
+  equal.
+- `History` keeps `String`s (`history.rs:14–19`); `Root::history_jump` (`app/navigation.rs:54–63`) turns the lossy
+  string back into a `PathBuf`. On Linux, Back / Forward into a folder whose name is not valid UTF-8 goes to a path
+  that does not exist.
+- Each comparison allocates two strings.
+
+Suggestion: `PathCase::same_path(&Path, &Path)` and `is_under` that compare component by component with `os_eq`;
+`History` with `PathBuf` (serialized as bytes where JSON needs it).
+
+### A9 – Several ways for background work, global state, platform access and keys
+
+Finding:
+- Background work: `std::thread::Builder` + `oneshot` + `cx.spawn` written out inline (28 oneshot channels; the
+  helper `on_worker`, `app/external.rs:22`, is used 8 times); `FileList`'s shared `Async` channel with a wake pump
+  (`list/mod.rs:257`); `background_executor().spawn` for blocking calls (`theme/mod.rs:37`, `shelf/mod.rs:182`);
+  progress by timer polling (`ops/mod.rs:114`). 52 spawns ignore a failed thread start (`let _ =`); harmless today
+  because the dropped sender ends the waiting task, but nowhere stated.
+- Global state: GPUI globals (`Shared`, `Operations`, `Icons`) and seven process-wide `static Mutex`es
+  (`commands/keymap.rs:43`, `sync/mod.rs:37`, `compared.rs:23`, `archive.rs:14`, `remote_files.rs:107`,
+  `list/prefetch.rs:21`, `update/check.rs:18`).
+- Platform access: `Shared::get(cx).platform` (75), a cached `self.platform` field (56),
+  `filemar_platform::current()` (10). `current()` is a `&'static dyn`, so the other two add nothing.
+- Keys: raw key strings are matched at 56 places in 40 files (`list/keys.rs:72` `"up"`, `"pageup"`, …), beside the
+  typed `commands::key::Key` used by `app/keyboard.rs`.
+
+Suggestion: pick one way each and write it into `CLAUDE.md` – e.g. `spawn_worker(name, f) -> Task<T>` for one-off
+work, the pump for streams; GPUI globals for shared state; `filemar_platform::current()`; `Key` for every key match.
+
+### A10 – The 600-line rule splits files, not responsibilities
+
+Finding: `Root` is implemented in 73 `impl Root` files (22 fields, about 555 methods), `FileList` in 129 files. All of
+them are submodules of the module that defines the type, so each sees every private field: there is no encapsulation
+between, say, the platformer and the selection. The view modules touch `sel`, `listing`, `view` and
+`load_generation` directly (e.g. `list/plat/`: `self.listing` 38 times, `self.view` 27, `self.sel` 23).
+
+Suggestion: when a file is split for the limit, split out a type with its own interface where the code allows it
+(A1 and A6 are the main candidates), so the limit also bounds coupling.
+
+## Minor items
+
+- N1 – Unused `pub` functions (rustc does not report unused `pub` items of a workspace crate): `filter_indices`,
+  `sorted_indices`, `insert_position` (`listing/`), `name_search` (`search/mod.rs:81`), `push_utf16`
+  (`listing/mod.rs:224`), `start_copy_as` (`file_ops/mod.rs:140`), `save_png` (`image_util.rs:39`), `take_bell`,
+  `mark_all_dirty` (`terminal/mod.rs`), `undo_forward` (`history.rs:63`), `reopen_window`, `find_tab_session`
+  (`session.rs`), `heading_to` (`fps/walk.rs:90`), `object_of` (`plat/level.rs:172`), `Image::is_visible`
+  (`types.rs:23`). Use `pub(crate)` where possible so the compiler finds such items.
+- N2 – Commented-out code: `trace.rs:44–63`, `app/mod.rs:147–149`.
+- N3 – `History::navigated` drops the oldest entry with `Vec::remove(0)` (`history.rs:38`); `VecDeque` fits.
+- N4 – The fps and platformer label functions return `String` per frame (`t(..).to_owned()`,
+  `plat/labels.rs:56–67`, `fps/labels.rs`); `Cow<'static, str>` avoids the copies. Few labels per frame, so not
+  urgent.
+- N5 – Clippy pedantic items worth taking: `f32::midpoint` (`plat/level.rs:109, 118, 133`), slices instead of owned
+  vectors for parameters that are only read (`compare_files/mod.rs:160, 232`, `remote/transfer.rs:162`),
+  `&self` instead of `&mut self` where nothing is changed (`remote/transfer.rs:306`).
+
+## Suggested order
+
+1. A2 (`ItemIx`, `ItemRef`, one stamp type), then A3 (`Location`): most type safety for the effort, can be done step
+   by step.
+2. A4 and A5: one cancellation type; English texts translated; typed errors instead of `Result<_, String>`.
+3. A1: `ScanJob<T>` first, then the `ListView` trait with enter/leave, the `ViewStates` container and the split into
+   `ListCore` and views.
+4. A6 and N1: split the `Platform` trait, remove dead code.
+5. A8 and A9: small, mostly mechanical.
+6. A7 (optional, largest): `Vfs` with one transfer engine.
+
+## Appendix: metrics
+
+| Metric | core | platform | app | list |
+|---|---:|---:|---:|---:|
+| Lines (all) | 24,261 | 12,812 | 15,730 | 31,268 |
+| Comment lines | 13 % | 12 % | 8 % | 10 % |
+| `std::thread` spawns | 3 | 19 | 16 | 29 |
+| `.clone()` | 119 | 52 | 362 | 233 |
+| `.unwrap()` | 0 | 7 | 0 | 0 |
+| `.expect(` | 9 | 1 | 1 | 1 |
+| `unsafe` | 3 | 328 | 0 | 0 |
+| `Result<_, String>` | 11 | 5 | 0 | 1 |
+
+- jscpd: 0.51 % duplicated lines, 36 clones (largest: `fps/panels.rs` ↔ `plat/panels.rs`, 23 lines;
+  `calendar/scan.rs` ↔ `space/scan.rs`, 22 lines).
+- Clippy pedantic + nursery: 2,389 warnings in core, platform and i18n, mostly `use_self` (693), `must_use` (549),
+  doc style and numeric casts.
