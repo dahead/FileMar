@@ -2,6 +2,7 @@
 
 use crate::paths::PathCase;
 use serde::{Deserialize, Serialize};
+use std::path::Path;
 
 /// Most recent entries kept per direction.
 const MAX_HISTORY: usize = 100;
@@ -18,6 +19,15 @@ pub struct History {
 }
 
 impl History {
+    /// `from` was renamed or moved to `to`: the entries naming it or a folder below it follow.
+    pub fn moved(&mut self, from: &Path, to: &Path, case: PathCase) {
+        for entry in self.back.iter_mut().chain(&mut self.forward) {
+            if let Some(new) = case.rebase(Path::new(entry.as_str()), from, to) {
+                *entry = new.to_string_lossy().into_owned();
+            }
+        }
+    }
+
     /// Records leaving `from` for `to`. Navigating to the same folder records nothing.
     pub fn navigated(&mut self, from: &str, to: &str, case: PathCase) {
         if from.is_empty() || case.eq(from, to) {

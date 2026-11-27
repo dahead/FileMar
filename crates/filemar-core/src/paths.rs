@@ -49,6 +49,13 @@ impl PathCase {
         let mut components = Path::new(&p).components();
         Path::new(&a).components().all(|c| components.next() == Some(c))
     }
+
+    /// Where `path` is after `from` was renamed or moved to `to`: the same place below `to`; `None` when `path` is
+    /// neither `from` nor below it.
+    pub fn rebase(self, path: &Path, from: &Path, to: &Path) -> Option<PathBuf> {
+        let rest = || path.components().skip(from.components().count()).collect::<PathBuf>();
+        self.is_under(path, from).then(|| to.join(rest()))
+    }
 }
 
 /// Removes trailing separators: `C:\data\` -> `C:\data`, but `C:\` and `/` stay.

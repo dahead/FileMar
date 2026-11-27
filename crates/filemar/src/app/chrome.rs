@@ -54,6 +54,8 @@ pub struct Chrome {
     pub status_width: std::rc::Rc<std::cell::Cell<f32>>,
     /// [`crate::network::NetSnapshot::drives_changed`] as last seen: a new value reads "This PC" again.
     pub drives_seen: u64,
+    /// The settings version and the saved searches (id, name) as last seen: a rename moves tabs not shown yet.
+    pub searches_seen: (u64, Vec<(String, String)>),
     _observers: Vec<Subscription>,
 }
 
@@ -79,6 +81,7 @@ impl Chrome {
             border_sent: None,
             status_width: Default::default(),
             drives_seen: 0,
+            searches_seen: (u64::MAX, Vec::new()),
             _observers: Vec::new(),
         }
     }
@@ -172,6 +175,7 @@ impl Root {
         let settings = &Shared::get(cx).settings;
         self.tabs.confirm_close = settings.confirm_close_tabs;
         self.tabs.new_tab_position = settings.new_tab_position;
+        self.follow_saved_renames(cx);
         self.ensure_list(window, cx);
         let tabs = &self.tabs.tabs;
         self.list_subs.retain(|(id, _)| tabs.iter().any(|t| t.id == *id));

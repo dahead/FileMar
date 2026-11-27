@@ -173,13 +173,25 @@ impl Root {
         self.tabs.tabs.iter().filter_map(|t| t.list.clone()).collect()
     }
 
-    /// The tabs showing a renamed or moved folder (`(from, to)`) or one below it show it under its new path.
+    /// The tabs showing a renamed or moved folder (`(from, to)`) or one below it show it under its new path, a tab
+    /// not shown yet reads it there, and Back / Forward follow it.
     pub(super) fn lists_follow(&mut self, moved: &[(PathBuf, PathBuf)], cx: &mut Context<Self>) {
         let case = Shared::get(cx).platform.path_case();
+        let rebase = |path: &Path| moved.iter().find_map(|(from, to)| case.rebase(path, from, to));
+        for tab in &mut self.tabs.tabs {
+            for (from, to) in moved {
+                tab.history.moved(from, to, case);
+            }
+            if tab.list.is_none()
+                && !tab.terms.shell_tab
+                && let Some(new) = rebase(&tab.path)
+            {
+                tab.path = new;
+            }
+        }
+        self.tabs.changed = true;
         for list in self.all_lists() {
-            let shown = list.read(cx).folder().to_path_buf();
-            let Some((from, to)) = moved.iter().find(|(from, _)| case.is_under(&shown, from)) else { continue };
-            let new = to.join(shown.components().skip(from.components().count()).collect::<PathBuf>());
+            let Some(new) = rebase(list.read(cx).folder()) else { continue };
             list.update(cx, |l, cx| l.show_folder(new, cx));
         }
     }

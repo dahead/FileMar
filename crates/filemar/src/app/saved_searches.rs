@@ -20,6 +20,33 @@ use gpui::{App, AppContext as _, BorrowAppContext as _, Context, WeakEntity, Win
 use std::rc::Rc;
 
 impl Root {
+    /// A saved search was renamed (here, in another window or by undo): tabs not shown yet open it under its new
+    /// name, and Back / Forward follow it (shown views follow on their own). Runs every frame: compares a version.
+    pub(super) fn follow_saved_renames(&mut self, cx: &Context<Self>) {
+        let shared = Shared::get(cx);
+        if self.chrome.searches_seen.0 == shared.settings_version {
+            return;
+        }
+        let now: Vec<(String, String)> =
+            shared.settings.saved_searches.iter().map(|s| (s.id.clone(), s.name.clone())).collect();
+        let case = shared.platform.path_case();
+        let old = std::mem::replace(&mut self.chrome.searches_seen, (shared.settings_version, now)).1;
+        let seen = &self.chrome.searches_seen.1;
+        let renamed = old.iter().filter_map(|(id, name)| {
+            let (_, new) = seen.iter().find(|(i, n)| i == id && n != name)?;
+            Some((virtual_folder::search_path(name), virtual_folder::search_path(new)))
+        });
+        for (from, to) in renamed {
+            for tab in &mut self.tabs.tabs {
+                tab.history.moved(&from, &to, case);
+                if tab.list.is_none() && tab.path == from {
+                    tab.path = to.clone();
+                    self.tabs.changed = true;
+                }
+            }
+        }
+    }
+
     pub(super) fn saved_search_command_enabled(&self, cmd: Cmd, cx: &App) -> Option<bool> {
         match cmd {
             Cmd::NewSavedSearch => Some(true),
