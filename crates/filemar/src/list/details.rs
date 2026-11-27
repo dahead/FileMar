@@ -198,7 +198,7 @@ fn cell_text(
 /// Type text until (or if) the system names it: "Folder", "TXT File", "File".
 pub fn type_fallback(ext: &str, dir: bool, out: &mut String) {
     if dir {
-        out.push_str(filemar_core::i18n::t("list.core.folder"));
+        out.push_str(filemar_core::i18n::t("list.folder"));
     } else if ext.is_empty() {
         out.push_str(filemar_core::i18n::t("common.file"));
     } else {

@@ -88,7 +88,7 @@ pub(super) fn label(c: Column) -> &'static str {
         Column::Changed => t("common.date_changed"),
         Column::Attributes => t("common.attributes"),
         Column::Status => t("list.status"),
-        Column::Folder => t("list.core.folder"),
+        Column::Folder => t("list.folder"),
         Column::Match => t("list.match"),
         Column::Dimensions => t("list.dimensions"),
         Column::Duration => t("list.duration"),

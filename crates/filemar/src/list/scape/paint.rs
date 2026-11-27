@@ -381,7 +381,7 @@ impl Scape {
             Owner::Row(row) => {
                 let it = vcx.core.listing.item(vcx.core.view()[row as usize]);
                 if it.is_dir() {
-                    out[0] = t("list.core.folder").to_owned();
+                    out[0] = t("list.folder").to_owned();
                 } else {
                     format::size_human(it.size, &mut out[0]);
                 }
