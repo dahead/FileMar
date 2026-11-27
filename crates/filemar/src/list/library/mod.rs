@@ -195,7 +195,7 @@ impl Library {
     /// The watcher saw subfolders of the shown folder change: their shelves are read again once in view.
     pub(in crate::list) fn changes(&mut self, vcx: &mut ViewMut<'_>, updated: &[ItemIx]) {
         for &i in updated {
-            if i.as_usize() < vcx.core.listing.len() && vcx.core.listing[i].is_dir() {
+            if vcx.core.listing.contains(i) && vcx.core.listing[i].is_dir() {
                 let name = vcx.core.listing.os_name(i).to_owned();
                 self.mark_stale(&name);
             }

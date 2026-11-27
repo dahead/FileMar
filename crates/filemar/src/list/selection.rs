@@ -1,18 +1,18 @@
 //! Selection of the file list, by item index (it survives sorting and filtering). The cursor is the focused item
 //! (keyboard navigation, type-ahead); the anchor is where Shift ranges start.
 
-use filemar_core::listing::ItemIx;
+use filemar_core::listing::{ItemIx, ItemVec};
 
 #[derive(Default)]
 pub struct Selection {
-    selected: Vec<bool>,
+    selected: ItemVec<bool>,
     count: usize,
     pub cursor: Option<ItemIx>,
     pub anchor: Option<ItemIx>,
     /// Selection when the rubber band started (Ctrl+band adds to it). The items can change while the band is
     /// dragged (a folder still loading, search hits, the watcher, a reload): `apply_band` brings it to the
     /// selection's size, `reset` empties it.
-    band_base: Vec<bool>,
+    band_base: ItemVec<bool>,
     /// Bumped whenever the selection changes (the window's bars rebuild only then).
     pub version: u64,
 }
@@ -39,11 +39,11 @@ impl Selection {
     }
 
     pub fn is_selected(&self, item: ItemIx) -> bool {
-        self.selected.get(item.as_usize()).copied().unwrap_or(false)
+        self.selected.get(item).copied().unwrap_or(false)
     }
 
     pub fn set(&mut self, item: ItemIx, on: bool) {
-        let slot = &mut self.selected[item.as_usize()];
+        let slot = &mut self.selected[item];
         if *slot != on {
             *slot = on;
             self.version = self.version.wrapping_add(1);
@@ -73,16 +73,16 @@ impl Selection {
         if shown == self.count {
             return;
         }
-        let mut kept = vec![false; self.selected.len()];
+        let mut kept = ItemVec::filled(self.selected.len(), false);
         for &i in view {
             if self.is_selected(i) {
-                kept[i.as_usize()] = true;
+                kept[i] = true;
             }
         }
         self.selected = kept;
         self.count = shown;
-        self.cursor = self.cursor.filter(|&i| self.selected.get(i.as_usize()) == Some(&true));
-        self.anchor = self.anchor.filter(|&i| self.selected.get(i.as_usize()) == Some(&true));
+        self.cursor = self.cursor.filter(|&i| self.selected.get(i) == Some(&true));
+        self.anchor = self.anchor.filter(|&i| self.selected.get(i) == Some(&true));
         self.version = self.version.wrapping_add(1);
     }
 
@@ -146,17 +146,17 @@ impl Selection {
     pub fn apply_band(&mut self, items: impl Iterator<Item = ItemIx>, toggle: bool) {
         // Items that came (or went) since the band started: not selected at its start.
         self.band_base.resize(self.selected.len(), false);
-        self.selected.copy_from_slice(&self.band_base);
+        self.selected.clone_from(&self.band_base);
         self.count = self.selected.iter().filter(|&&s| s).count();
         self.version = self.version.wrapping_add(1);
         for item in items {
-            let on = if toggle { !self.band_base[item.as_usize()] } else { true };
+            let on = if toggle { !self.band_base[item] } else { true };
             self.set(item, on);
         }
     }
 
     pub fn end_band(&mut self) {
-        self.band_base = Vec::new();
+        self.band_base = ItemVec::new();
     }
 }
 

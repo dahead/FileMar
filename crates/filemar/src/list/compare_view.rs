@@ -14,9 +14,9 @@ use filemar_core::compare_files::CompareResult;
 use filemar_core::control::Control;
 use filemar_core::folder_view::Look;
 use filemar_core::hash::HashAlgorithm;
-use filemar_core::listing::ItemIx;
 use filemar_core::listing::group::GroupBy;
 use filemar_core::listing::sort::{SortKey, SortOrder};
+use filemar_core::listing::{ItemIx, ItemVec};
 use filemar_core::settings::{Column, ViewMode};
 use gpui::Context;
 use std::path::PathBuf;
@@ -120,12 +120,12 @@ impl FileList {
 
     /// The checksum of file `i` of the shown result.
     fn checksum_of(&self, i: ItemIx) -> Option<&String> {
-        let origin = *self.compared.shown.as_ref()?.origin.get(i.as_usize())?;
+        let origin = *self.compared.shown.as_ref()?.origin.get(i)?;
         self.compared.checksums.get(origin as usize)?.as_ref()
     }
 
     /// Per item: its duplicate group's index + 1, 0 for unique files (for "Group by").
-    pub(super) fn duplicate_marks(&self) -> Vec<u64> {
+    pub(super) fn duplicate_marks(&self) -> ItemVec<u64> {
         self.info().duplicate_marks(&self.core)
     }
 
@@ -167,8 +167,10 @@ impl FileList {
     /// The result as plain text (Copy, "Export as .txt…"), with the computed checksums.
     pub fn compare_text(&self) -> Option<String> {
         let result = self.compare_result()?;
+        // By file of the shown result, through its place in the job's result.
+        let origin = &self.compared.shown.as_ref()?.origin;
         let values: Vec<Option<String>> =
-            (0..result.files.len()).map(|i| self.checksum_of(ItemIx::from_usize(i)).cloned()).collect();
+            origin.iter().map(|&o| self.compared.checksums.get(o as usize).cloned().flatten()).collect();
         let checksums = self.compared.algorithm.map(|a| (a.name(), &values[..]));
         Some(crate::compared::export_text(result, checksums))
     }

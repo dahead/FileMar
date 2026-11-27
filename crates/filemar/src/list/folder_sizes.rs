@@ -79,7 +79,7 @@ impl FileList {
             return;
         }
         let item = if size.stamp.same_indices(self.listing_stamp()) {
-            Some(size.item).filter(|&i| i.as_usize() < self.core.listing.len())
+            Some(size.item).filter(|&i| self.core.listing.contains(i))
         } else {
             self.core.names.lookup(&self.core.listing, &size.name)
         };

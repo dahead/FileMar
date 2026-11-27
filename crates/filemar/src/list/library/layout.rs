@@ -142,11 +142,11 @@ impl Library {
         }
         let Some(read) = self.shelf(vcx, board.shelf) else { return };
         let listing = &read.shelf.listing;
-        let width = |i: ItemIx| ts::width(read.shelf.volumes[i.as_usize()], listing.item(i).size);
+        let width = |i: ItemIx| ts::width(read.shelf.volumes[i], listing.item(i).size);
         let n = self.placed(vcx, board.shelf);
         for (k, &i) in read.shown[..n].iter().enumerate() {
             let shade = shade_of(listing.name(i));
-            place(out, k as u32, read.shelf.volumes[i.as_usize()], width(i), shade);
+            place(out, k as u32, read.shelf.volumes[i], width(i), shade);
         }
         if n < read.shown.len() {
             let h = tallest * ts::height(Volume::Paperback, 1.0);
@@ -164,7 +164,7 @@ impl Library {
         let Some(read) = self.shelf(vcx, s) else { return 0 };
         let room = self.area.right() - ts::MARGIN - (self.area.left() + ts::MARGIN + ts::PLATE_W);
         let listing = &read.shelf.listing;
-        let width = |i: ItemIx| ts::width(read.shelf.volumes[i.as_usize()], listing.item(i).size);
+        let width = |i: ItemIx| ts::width(read.shelf.volumes[i], listing.item(i).size);
         fill(read.shown.iter().map(|&i| width(i)), room, ts::GAP, ts::MORE_W)
     }
 

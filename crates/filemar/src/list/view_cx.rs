@@ -12,7 +12,7 @@ use super::view_states::ViewStates;
 use filemar_core::compare::CompareMark;
 use filemar_core::folder_colors::Rgb;
 use filemar_core::listing::FileItem;
-use filemar_core::listing::ItemIx;
+use filemar_core::listing::{ItemIx, ItemVec};
 use filemar_core::settings::ViewMode;
 use filemar_core::tags::TagMask;
 use filemar_core::timeline::TimeUnit;
@@ -127,7 +127,7 @@ impl<C: Deref<Target = ListCore>> ViewCx<'_, C> {
     }
 
     /// The compare marks, while their item indices still mean the shown items.
-    pub fn compare_marks(&self) -> Option<&[CompareMark]> {
+    pub fn compare_marks(&self) -> Option<&ItemVec<CompareMark>> {
         self.info.compare_marks(&self.core)
     }
 
@@ -146,7 +146,7 @@ impl<C: Deref<Target = ListCore>> ViewCx<'_, C> {
     }
 
     /// Per item: its duplicate group's index + 1, 0 for unique files.
-    pub fn duplicate_marks(&self) -> Vec<u64> {
+    pub fn duplicate_marks(&self) -> ItemVec<u64> {
         self.info.duplicate_marks(&self.core)
     }
 

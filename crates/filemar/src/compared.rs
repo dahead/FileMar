@@ -6,18 +6,19 @@
 
 use filemar_core::compare_files::{CompareResult, Pairing};
 use filemar_core::i18n::t;
+use filemar_core::listing::ItemVec;
 use filemar_core::{tf, tn};
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 
 /// A comparison's result, set once when its job ends.
 pub type SharedResult = Arc<OnceLock<CompareResult>>;
 
-/// A result as a compare view shows it now (core `compare_files::current`): `origin[i]` is the index of its file
-/// `i` in the job's result.
+/// A result as a compare view shows it now (core `compare_files::current`): `origin[i]` is the index in the job's
+/// result of item `i`, which is file `i` of `result`.
 #[derive(Debug, Default)]
 pub struct Shown {
     pub result: CompareResult,
-    pub origin: Vec<u32>,
+    pub origin: ItemVec<u32>,
 }
 
 static REGISTRY: Mutex<Vec<(u64, Weak<OnceLock<CompareResult>>)>> = Mutex::new(Vec::new());

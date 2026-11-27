@@ -8,7 +8,7 @@
 use super::{CompareMode, CompareOptions};
 use crate::control::{Cancelled, Control};
 use crate::dir_reader::{DirReader, Volumes};
-use crate::listing::{ItemIx, Listing};
+use crate::listing::{ItemIx, ItemVec, Listing};
 use crate::paths::PathCase;
 use std::cmp::Ordering;
 use std::collections::HashMap;
@@ -91,11 +91,11 @@ impl<'a> TreeCompare<'a> {
         let case = self.case;
         let by_name: HashMap<&str, ItemIx> = lb.ixs().map(|j| (super::key(&lb, j, case), j)).collect();
         // Two names that match one (only where names differing in case can share a folder) are no pair.
-        let mut matched = vec![false; lb.len()];
+        let mut matched = ItemVec::filled(lb.len(), false);
         for i in la.ixs() {
             let name = super::key(&la, i, case);
             let Some(&j) = by_name.get(name) else { return false };
-            if std::mem::replace(&mut matched[j.as_usize()], true) {
+            if std::mem::replace(&mut matched[j], true) {
                 return false;
             }
             let (x, y) = (&la[i], &lb[j]);
@@ -135,6 +135,10 @@ type FileStampedPair = (PathBuf, PathBuf, String, FileStamp);
 /// Every entry of `dir`, hidden ones included; `None` when it cannot be read.
 fn read(reader: &dyn DirReader, dir: &Path) -> Option<Listing> {
     let mut listing = Listing::with_capacity(32);
-    reader.read_dir(dir, &mut |name, meta| listing.push_os(name, meta)).ok()?;
+    reader
+        .read_dir(dir, &mut |name, meta| {
+            listing.push_os(name, meta);
+        })
+        .ok()?;
     Some(listing)
 }

@@ -7,7 +7,7 @@
 use super::FileList;
 use super::search_worker::{self, Job, Msg};
 use filemar_core::control::Control;
-use filemar_core::listing::ItemIx;
+use filemar_core::listing::{ItemIx, ItemVec};
 use filemar_core::saved_search::SavedSearch;
 use filemar_core::search::SearchOptions;
 use gpui::Context;
@@ -50,9 +50,9 @@ pub(super) struct Results {
     /// Folders of the hits, relative to the searched folder ("" = the folder itself).
     pub dirs: Vec<String>,
     /// Folder id per item.
-    pub item_dir: Vec<u32>,
+    pub item_dir: ItemVec<u32>,
     /// First matching line per item ("12: text"); empty for a search by name.
-    pub matches: Vec<String>,
+    pub matches: ItemVec<String>,
     rx: Option<Receiver<Msg>>,
     control: Control,
     pub started: Instant,
@@ -175,8 +175,8 @@ impl FileList {
             saved,
             current: None,
             dirs: Vec::new(),
-            item_dir: Vec::new(),
-            matches: Vec::new(),
+            item_dir: ItemVec::new(),
+            matches: ItemVec::new(),
             rx: Some(rx),
             control,
             started: Instant::now(),
@@ -218,8 +218,8 @@ impl FileList {
                     self.core.content_version += 1;
                     std::sync::Arc::make_mut(&mut self.core.listing).append(batch.listing);
                     r.dirs.extend(batch.new_dirs);
-                    r.item_dir.extend(batch.item_dir);
-                    r.matches.extend(batch.matches);
+                    r.item_dir.append(batch.item_dir);
+                    r.matches.append(batch.matches);
                     self.core.sel.resize(self.core.listing.len());
                     changed = true;
                 }
@@ -272,7 +272,7 @@ impl FileList {
         }
         let Some(r) = &self.search else { return };
         out.push_str(&r.root.file_name().map_or_else(|| r.root.to_string_lossy(), |n| n.to_string_lossy()));
-        let dir = &r.dirs[r.item_dir[i.as_usize()] as usize];
+        let dir = &r.dirs[r.item_dir[i] as usize];
         if !dir.is_empty() {
             out.push(std::path::MAIN_SEPARATOR);
             out.push_str(dir);
@@ -280,6 +280,6 @@ impl FileList {
     }
 
     pub(super) fn result_match(&self, i: ItemIx) -> &str {
-        self.search.as_ref().and_then(|r| r.matches.get(i.as_usize())).map_or("", String::as_str)
+        self.search.as_ref().and_then(|r| r.matches.get(i)).map_or("", String::as_str)
     }
 }

@@ -5,9 +5,9 @@
 
 use filemar_core::dir_reader::DirReader;
 use filemar_core::i18n::t;
-use filemar_core::listing::ItemIx;
 use filemar_core::listing::sort::{self, FolderPlacement, SortOrder};
 use filemar_core::listing::{ATTR_DIRECTORY, Listing};
+use filemar_core::listing::{ItemIx, ItemVec};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -34,9 +34,9 @@ pub enum Msg {
     /// Display names of the items of a virtual folder by item name (drive labels in This PC).
     Labels(Vec<(String, String)>),
     /// The items of the trash, by item index (sent before their listing).
-    Trash(Vec<filemar_platform::TrashEntry>),
+    Trash(ItemVec<filemar_platform::TrashEntry>),
     /// The real paths of a tag view's or compare view's items, by item index (sent before their listing).
-    Tagged(Vec<PathBuf>),
+    Tagged(ItemVec<PathBuf>),
     /// The result a compare view shows and the result as it stands now, whose files are the items (sent before
     /// its listing).
     Compared(crate::compared::SharedResult, Arc<crate::compared::Shown>),
@@ -50,7 +50,7 @@ pub struct Loader {
     rx: Receiver<Msg>,
     cancel: Arc<AtomicBool>,
     /// A re-read's [`Msg::Tagged`] paths, held until its listing replaces the items on screen.
-    held_paths: Option<Vec<PathBuf>>,
+    held_paths: Option<ItemVec<PathBuf>>,
     /// A re-read's [`Msg::Compared`] result, held like [`Self::held_paths`]: its indices are the new listing's.
     held_compared: Option<(crate::compared::SharedResult, Arc<crate::compared::Shown>)>,
 }
@@ -153,11 +153,11 @@ impl Loader {
 
     /// The next message, `None` if nothing is waiting.
     /// Holds a re-read's paths until its listing arrives ([`Self::take_paths`]).
-    pub fn hold_paths(&mut self, paths: Vec<PathBuf>) {
+    pub fn hold_paths(&mut self, paths: ItemVec<PathBuf>) {
         self.held_paths = Some(paths);
     }
 
-    pub fn take_paths(&mut self) -> Option<Vec<PathBuf>> {
+    pub fn take_paths(&mut self) -> Option<ItemVec<PathBuf>> {
         self.held_paths.take()
     }
 
@@ -235,7 +235,8 @@ fn read_trash(sorted: Option<Sorting>, tx: &std::sync::mpsc::Sender<Msg>) {
         let meta = filemar_core::listing::ItemMeta { attrs, size: e.size, modified: e.deleted, ..Default::default() };
         listing.push_os(&e.name, meta);
     }
-    let _ = tx.send(Msg::Trash(entries));
+    // Pushed in the entries' order: entry `k` is item `k`.
+    let _ = tx.send(Msg::Trash(ItemVec::from_vec(entries)));
     match sorted {
         Some((order_by, folders)) => {
             let mut order: Vec<ItemIx> = listing.ixs().collect();
@@ -257,7 +258,7 @@ fn read_tagged(tag: &str, sorted: Option<Sorting>, tx: &std::sync::mpsc::Sender<
     let store = filemar_platform::current().tags();
     let found = tag_index::items_with(tag);
     let mut listing = Listing::with_capacity(found.len());
-    let mut paths = Vec::with_capacity(found.len());
+    let mut paths = ItemVec::with_capacity(found.len());
     for (path, _) in found {
         let (meta, value) = match (std::fs::symlink_metadata(&path), store.read(&path)) {
             (Ok(meta), Ok(value)) => (meta, value),
@@ -318,7 +319,7 @@ fn read_compared(id: u64, sorted: Option<Sorting>, tx: &std::sync::mpsc::Sender<
         .collect();
     let (now, origin) = filemar_core::compare_files::current(compared, &presence);
     let mut listing = Listing::with_capacity(now.files.len());
-    let mut paths = Vec::with_capacity(now.files.len());
+    let mut paths = ItemVec::with_capacity(now.files.len());
     for (file, &i) in now.files.iter().zip(&origin) {
         let meta =
             metas[i as usize].unwrap_or(filemar_core::listing::ItemMeta { size: file.size, ..Default::default() });
@@ -327,6 +328,8 @@ fn read_compared(id: u64, sorted: Option<Sorting>, tx: &std::sync::mpsc::Sender<
         paths.push(file.path.clone());
     }
     let _ = tx.send(Msg::Tagged(paths));
+    // One item per file of `now`, in its order: file `k` is item `k`.
+    let origin = ItemVec::from_vec(origin);
     let _ = tx.send(Msg::Compared(result.clone(), Arc::new(crate::compared::Shown { result: now, origin })));
     match sorted {
         Some((order_by, folders)) => {

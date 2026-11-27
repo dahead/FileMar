@@ -85,8 +85,8 @@ pub use search::Scope;
 pub use show::StatusText;
 
 use crate::shared::Shared;
-use filemar_core::listing::ItemIx;
 use filemar_core::listing::sort::{FolderPlacement, SortOrder};
+use filemar_core::listing::{ItemIx, ItemVec};
 use filemar_core::settings::ViewMode;
 use filemar_platform::{DiskSpace, Location, Platform};
 use futures::StreamExt as _;
@@ -113,9 +113,9 @@ pub struct FileList {
     /// Display names by item name in This PC ("Data (/dev/sda1)" for `/mnt/data`), from its last read.
     labels: Vec<(String, String)>,
     /// In the trash: each item's id, original place and real path, by item index (from its last read).
-    trash: Vec<filemar_platform::TrashEntry>,
+    trash: ItemVec<filemar_platform::TrashEntry>,
     /// In a tag view or a compare view: each item's real path, by item index (from its last read).
-    tagged: Vec<PathBuf>,
+    tagged: ItemVec<PathBuf>,
     /// The result a compare view shows (`compare_view.rs`).
     compared: compare_view::Compared,
     /// "Group by" (the folder's look) and the groups of the view with their first rows.
@@ -237,8 +237,8 @@ impl FileList {
             left: 0,
             order: Vec::new(),
             labels: Vec::new(),
-            trash: Vec::new(),
-            tagged: Vec::new(),
+            trash: ItemVec::new(),
+            tagged: ItemVec::new(),
             compared: Default::default(),
             folders: settings.folder_placement,
             group_by: defaults.group_by,

@@ -4,7 +4,7 @@
 //! descending; within a group the key decides, ties are broken by the natural name order; descending reverses
 //! key and tie-breaker. Folder sizes count once computed (the caller stores them in `FileItem::size`).
 
-use super::{ItemIx, Listing};
+use super::{ItemIx, ItemVec, Listing};
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 use std::cmp::Ordering;
@@ -143,7 +143,7 @@ pub fn sorted_indices(l: &Listing, order: SortOrder, folders: FolderPlacement) -
 /// The sort runs on compact entries (primary key, 8-byte name key, index) so most comparisons touch only
 /// these 32 bytes; equal name keys fall back to the full natural comparison.
 pub fn sort_indices(l: &Listing, idx: &mut [ItemIx], order: SortOrder, folders: FolderPlacement) {
-    sort_indices_ranked(l, idx, order, folders, &[]);
+    sort_indices_ranked(l, idx, order, folders, &ItemVec::new());
 }
 
 /// [`sort_indices`] where [`SortKey::Compare`] and [`SortKey::Tags`] sort by `outer_ranks` (by item index, smaller
@@ -153,7 +153,7 @@ pub fn sort_indices_ranked(
     idx: &mut [ItemIx],
     order: SortOrder,
     folders: FolderPlacement,
-    outer_ranks: &[u64],
+    outer_ranks: &ItemVec<u64>,
 ) {
     let ranks = if order.key == SortKey::Type { l.extensions().ranks() } else { Vec::new() };
     let mut entries: Vec<SortEntry> = idx
@@ -169,7 +169,7 @@ pub fn sort_indices_ranked(
                 SortKey::Changed => (l.changed(i) as u64) ^ (1 << 63),
                 SortKey::Size => item.size,
                 SortKey::Type => u64::from(ranks[item.ext_id as usize]),
-                SortKey::Compare | SortKey::Tags => outer_ranks.get(i.as_usize()).copied().unwrap_or(u64::MAX),
+                SortKey::Compare | SortKey::Tags => outer_ranks.get(i).copied().unwrap_or(u64::MAX),
             };
             let group = folders.group(item.is_dir());
             SortEntry { group, primary, name_key: item.name_key, index: i }

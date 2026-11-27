@@ -16,7 +16,7 @@ use filemar_core::compare_files::CompareResult;
 use filemar_core::folder_colors::Rgb;
 use filemar_core::i18n::t;
 use filemar_core::listing::FileItem;
-use filemar_core::listing::ItemIx;
+use filemar_core::listing::{ItemIx, ItemVec};
 use filemar_core::saved_search::SavedSearch;
 use filemar_core::tags::TagMask;
 use filemar_core::timeline::TimeUnit;
@@ -27,8 +27,8 @@ use std::path::{Path, PathBuf};
 #[derive(Clone, Copy)]
 pub(super) struct ListInfo<'a> {
     labels: &'a [(String, String)],
-    trash: &'a [TrashEntry],
-    tagged: &'a [PathBuf],
+    trash: &'a ItemVec<TrashEntry>,
+    tagged: &'a ItemVec<PathBuf>,
     search: Option<&'a search::Results>,
     cut: &'a drag::CutItems,
     unreachable: &'a unreachable::Unreachable,
@@ -91,8 +91,8 @@ impl<'a> ListInfo<'a> {
     #[inline]
     pub(super) fn new(
         labels: &'a [(String, String)],
-        trash: &'a [TrashEntry],
-        tagged: &'a [PathBuf],
+        trash: &'a ItemVec<TrashEntry>,
+        tagged: &'a ItemVec<PathBuf>,
         search: Option<&'a search::Results>,
         cut: &'a drag::CutItems,
         unreachable: &'a unreachable::Unreachable,
@@ -152,13 +152,13 @@ impl<'a> ListInfo<'a> {
 
     /// The trash entry of item `i` (only while the trash is shown).
     pub fn trash_entry(&self, core: &ListCore, i: ItemIx) -> Option<&'a TrashEntry> {
-        if self.trash.is_empty() || !core.in_trash() { None } else { self.trash.get(i.as_usize()) }
+        if self.trash.is_empty() || !core.in_trash() { None } else { self.trash.get(i) }
     }
 
     /// The real path of item `i` of a tag view or a compare view.
     pub fn tagged_path(&self, core: &ListCore, i: ItemIx) -> Option<&'a Path> {
         let many_folders = core.in_tag_view() || core.in_compare_view();
-        if self.tagged.is_empty() || !many_folders { None } else { self.tagged.get(i.as_usize()).map(PathBuf::as_path) }
+        if self.tagged.is_empty() || !many_folders { None } else { self.tagged.get(i).map(PathBuf::as_path) }
     }
 
     /// Full path of item `i`: search hits lie in subfolders.
@@ -172,7 +172,7 @@ impl<'a> ListInfo<'a> {
         match self.search {
             Some(r) => {
                 // One allocation: folder, relative folder and name pushed into a path of the right size.
-                let dir = &r.dirs[r.item_dir[i.as_usize()] as usize];
+                let dir = &r.dirs[r.item_dir[i] as usize];
                 let name = core.listing.os_name(i);
                 let size = r.root.as_os_str().len() + dir.len() + name.len() + 2;
                 let mut path = PathBuf::with_capacity(size);
@@ -196,7 +196,7 @@ impl<'a> ListInfo<'a> {
             return parent.to_path_buf();
         }
         match self.search {
-            Some(r) => r.root.join(&r.dirs[r.item_dir[i.as_usize()] as usize]),
+            Some(r) => r.root.join(&r.dirs[r.item_dir[i] as usize]),
             None => core.folder.clone(),
         }
     }
@@ -213,7 +213,7 @@ impl<'a> ListInfo<'a> {
 
     /// The compare marks, while their item indices still mean the shown items (a change in place keeps them until
     /// new marks arrive, so nothing flickers; another folder or a re-read with other names drops them).
-    pub fn compare_marks(&self, core: &ListCore) -> Option<&'a [CompareMark]> {
+    pub fn compare_marks(&self, core: &ListCore) -> Option<&'a ItemVec<CompareMark>> {
         self.compare.valid(core.listing_stamp())
     }
 
@@ -224,7 +224,7 @@ impl<'a> ListInfo<'a> {
     /// Opacity of an item: hidden, cut, unreachable (network drives in This PC) and (while comparing) unchanged
     /// items are faded.
     pub fn fade(&self, core: &ListCore, item: ItemIx, it: &FileItem) -> f32 {
-        let mark = self.compare_marks(core).and_then(|marks| marks.get(item.as_usize()).copied());
+        let mark = self.compare_marks(core).and_then(|marks| marks.get(item).copied());
         let same = mark == Some(CompareMark::Same);
         if same || it.is_hidden() || self.is_cut(item) || self.unreachable.contains(item) {
             m::HIDDEN_OPACITY
@@ -256,12 +256,12 @@ impl<'a> ListInfo<'a> {
     }
 
     /// Per item: its duplicate group's index + 1, 0 for unique files (for "Group by").
-    pub fn duplicate_marks(&self, core: &ListCore) -> Vec<u64> {
-        let Some(r) = self.compare_result(core) else { return Vec::new() };
-        let mut marks = vec![0u64; r.files.len()];
+    pub fn duplicate_marks(&self, core: &ListCore) -> ItemVec<u64> {
+        let Some(r) = self.compare_result(core) else { return ItemVec::new() };
+        let mut marks = ItemVec::filled(r.files.len(), 0u64);
         for (g, group) in r.groups.iter().enumerate() {
-            for &i in &group.files {
-                marks[i as usize] = g as u64 + 1;
+            for &f in &group.files {
+                marks[ItemIx::new(f)] = g as u64 + 1;
             }
         }
         marks

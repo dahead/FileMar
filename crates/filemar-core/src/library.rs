@@ -7,7 +7,7 @@
 use crate::control::Control;
 use crate::dir_reader::DirReader;
 use crate::listing::sort::{FolderPlacement, SortOrder, sort_indices};
-use crate::listing::{ItemIx, Listing};
+use crate::listing::{ItemIx, ItemVec, Listing};
 use crate::scape::class::FileClass;
 use std::io;
 use std::path::Path;
@@ -77,7 +77,7 @@ pub struct Shelf {
     pub listing: Listing,
     pub order: Vec<ItemIx>,
     /// The volume of each item, by item index.
-    pub volumes: Vec<Volume>,
+    pub volumes: ItemVec<Volume>,
 }
 
 impl Shelf {
@@ -85,9 +85,10 @@ impl Shelf {
     pub fn new(listing: Listing, sort: SortOrder) -> Shelf {
         let mut order: Vec<ItemIx> = listing.ixs().collect();
         sort_indices(&listing, &mut order, sort, FolderPlacement::Last);
-        let volumes: Vec<Volume> = listing.ixs().map(|i| Volume::of(listing.name(i), listing[i].is_dir())).collect();
+        let volumes: ItemVec<Volume> =
+            listing.ixs().map(|i| Volume::of(listing.name(i), listing[i].is_dir())).collect();
         // Stable: each part keeps the sort order.
-        order.sort_by_key(|&i| volumes[i.as_usize()].rank());
+        order.sort_by_key(|&i| volumes[i].rank());
         Shelf { listing, order, volumes }
     }
 
@@ -103,7 +104,13 @@ impl Shelf {
 pub fn read_shelf(dir: &Path, reader: &dyn DirReader, control: &Control, sort: SortOrder) -> io::Result<Shelf> {
     let mut listing = Listing::default();
     let stop = || control.is_cancelled();
-    reader.read_dir_until(dir, &mut |name, meta| listing.push_os(name, meta), &stop)?;
+    reader.read_dir_until(
+        dir,
+        &mut |name, meta| {
+            listing.push_os(name, meta);
+        },
+        &stop,
+    )?;
     if control.is_cancelled() {
         return Err(io::ErrorKind::Interrupted.into());
     }

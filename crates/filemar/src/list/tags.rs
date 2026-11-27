@@ -12,8 +12,8 @@ use super::text::Painter;
 use crate::shared::Shared;
 use crate::theme::metrics as m;
 use crate::widgets::controls::rgb;
-use filemar_core::listing::ItemIx;
 use filemar_core::listing::Listing;
+use filemar_core::listing::{ItemIx, ItemVec};
 use filemar_core::tags::{self, TagMask};
 use gpui::{BorrowAppContext as _, Context, Rgba};
 use std::collections::HashMap;
@@ -348,13 +348,13 @@ impl FileList {
     }
 
     /// Per item index: the tag masks (grouping by tags); empty when no item has tags.
-    pub(super) fn tag_masks(&self) -> Vec<u64> {
+    pub(super) fn tag_masks(&self) -> ItemVec<u64> {
         if self.tags.values.is_empty() || self.tags.key != self.core.index_stamp() {
-            return Vec::new();
+            return ItemVec::new();
         }
-        let mut masks = vec![0; self.core.listing.len()];
+        let mut masks = ItemVec::filled(self.core.listing.len(), 0);
         for (&i, t) in &self.tags.values {
-            if let Some(m) = masks.get_mut(i.as_usize()) {
+            if let Some(m) = masks.get_mut(i) {
                 *m = t.mask;
             }
         }
@@ -362,7 +362,7 @@ impl FileList {
     }
 
     /// Per item index: the sort ranks by tags ([`filemar_core::listing::sort::tag_rank`]).
-    pub(super) fn tag_ranks(&self) -> Vec<u64> {
+    pub(super) fn tag_ranks(&self) -> ItemVec<u64> {
         self.tag_masks().into_iter().map(filemar_core::listing::sort::tag_rank).collect()
     }
 }

@@ -259,7 +259,7 @@ impl Space {
         // Taken from the list's items: an older list's items stand for nothing now.
         let flat = self.flat.get(vcx.core.index_stamp())?;
         match flat.get(node as usize - 1) {
-            Some(&item) if item.as_usize() < vcx.core.listing.len() => Some(vcx.item_path(item)),
+            Some(&item) if vcx.core.listing.contains(item) => Some(vcx.item_path(item)),
             _ => Some(tree.path(node)),
         }
     }

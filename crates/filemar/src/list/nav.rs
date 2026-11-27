@@ -10,10 +10,10 @@ use super::selection::Selection;
 use super::{FileList, ListEvent};
 use crate::shared::Shared;
 use crate::watch::{Changed, FolderWatch};
-use filemar_core::listing::ItemIx;
 use filemar_core::listing::Listing;
 use filemar_core::listing::changes::{self, Change, NameIndex};
 use filemar_core::listing::sort::{FolderPlacement, SortOrder};
+use filemar_core::listing::{ItemIx, ItemVec};
 use filemar_platform::DiskSpace;
 use gpui::Context;
 use std::path::PathBuf;
@@ -34,7 +34,7 @@ pub(super) struct Snapshot {
     /// A compare view's result and checksums (the loader finds the same result again on the re-read).
     compared: super::compare_view::Compared,
     /// A tag or compare view's real paths by item index, kept with the listing they belong to.
-    tagged: Vec<PathBuf>,
+    tagged: ItemVec<PathBuf>,
     /// When it was stashed (the memory budget drops the oldest first, `budget.rs`).
     pub(super) stashed: std::time::Instant,
 }
@@ -84,7 +84,7 @@ impl FileList {
         self.core.sel = Default::default();
         // Not stashed (still loading, an error): the result and the paths go now.
         drop(self.take_compared());
-        self.tagged = Vec::new();
+        self.tagged = ItemVec::new();
         // A read of the folder shown so far (a first load the stash skipped, or a reload) belongs to that folder:
         // dropping it cancels it, so none of its batches reach the next folder's items.
         self.loader = None;

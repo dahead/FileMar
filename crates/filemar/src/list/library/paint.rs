@@ -229,7 +229,7 @@ impl Library {
         let &i = read.shown.get(k as usize)?;
         let listing = &read.shelf.listing;
         let it = listing.item(i);
-        let volume = read.shelf.volumes[i.as_usize()];
+        let volume = read.shelf.volumes[i];
         let color = read.colors.get(k as usize).copied().flatten().map(rgb);
         let fade = if it.is_hidden() { crate::theme::metrics::HIDDEN_OPACITY } else { 1.0 };
         let thumb = (volume == Volume::Ebook)

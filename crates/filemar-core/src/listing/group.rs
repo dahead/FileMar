@@ -4,7 +4,7 @@
 //! thresholds (Tiny up to 16 KB, Small up to 1 MB, …).
 
 use super::sort::FolderPlacement;
-use super::{ItemIx, Listing};
+use super::{ItemIx, ItemVec, Listing};
 use crate::tr_mark;
 use chrono::{Datelike, NaiveDate};
 use serde::{Deserialize, Serialize};
@@ -94,7 +94,7 @@ fn date_starts(today: NaiveDate) -> [i64; 7] {
 /// Reorders `view` into groups (stable) and returns the groups in display order. `view` holds item indices of
 /// `l`; nothing happens for [`GroupBy::None`].
 pub fn group(l: &Listing, view: &mut [ItemIx], by: GroupBy, today: NaiveDate) -> Vec<GroupHead> {
-    group_tagged(l, view, by, FolderPlacement::First, today, &[], &[])
+    group_tagged(l, view, by, FolderPlacement::First, today, &ItemVec::new(), &[])
 }
 
 /// [`group`] with a mark per item index: for [`GroupBy::Tags`] the tag masks (bits by tag list position), for
@@ -108,7 +108,7 @@ pub fn group_tagged(
     by: GroupBy,
     folders: FolderPlacement,
     today: NaiveDate,
-    tags: &[u64],
+    tags: &ItemVec<u64>,
     types: &[u32],
 ) -> Vec<GroupHead> {
     let starts = date_starts(today);
@@ -138,11 +138,11 @@ pub fn group_tagged(
                 (g as u32, GroupLabel::Text(DATE_GROUPS[g]))
             }
             GroupBy::Size if it.is_dir() => (SIZE_GROUPS.len() as u32, GroupLabel::Text(tr_mark!("common.folders"))),
-            GroupBy::Tags => match tags.get(i.as_usize()).copied().unwrap_or(0) {
+            GroupBy::Tags => match tags.get(i).copied().unwrap_or(0) {
                 0 => (u64::BITS, GroupLabel::Text(tr_mark!("list.no_tags"))),
                 mask => (mask.trailing_zeros(), GroupLabel::Tag(mask.trailing_zeros() as u8)),
             },
-            GroupBy::Duplicates => match tags.get(i.as_usize()).copied().unwrap_or(0) {
+            GroupBy::Duplicates => match tags.get(i).copied().unwrap_or(0) {
                 0 => (u32::MAX - 1, GroupLabel::Text(tr_mark!("compare.unique_files"))),
                 g => (g as u32 - 1, GroupLabel::Duplicate(g as u32 - 1)),
             },

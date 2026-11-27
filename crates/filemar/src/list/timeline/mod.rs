@@ -35,8 +35,8 @@ use super::built::{Built, ViewStamp};
 use super::geom::{Rect, V2, v2};
 use crate::list::view_cx::{ListRequest, ViewMut, ViewRead};
 use crate::theme::timeline as tm;
-use filemar_core::listing::ItemIx;
 use filemar_core::listing::sort::SortKey;
+use filemar_core::listing::{ItemIx, ItemVec};
 use filemar_core::scape::scan::Tree;
 use filemar_core::settings::ViewMode;
 use filemar_core::timeline::skyline::Skyline;
@@ -55,13 +55,13 @@ type ItemsKey = (ViewStamp, u64, SortKey);
 #[derive(Default)]
 pub(super) struct Order {
     pub by_pos: Vec<ItemIx>,
-    item_pos: Vec<u32>,
+    item_pos: ItemVec<u32>,
 }
 
 impl Order {
     /// The position of `item` in the skyline's order.
     pub fn pos_of(&self, item: ItemIx) -> Option<usize> {
-        self.item_pos.get(item.as_usize()).filter(|&&p| p != u32::MAX).map(|&p| p as usize)
+        self.item_pos.get(item).filter(|&&p| p != u32::MAX).map(|&p| p as usize)
     }
 }
 

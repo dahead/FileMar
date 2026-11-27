@@ -7,7 +7,7 @@
 
 pub mod tree;
 
-use crate::listing::{ItemIx, Listing};
+use crate::listing::{ItemIx, ItemVec, Listing};
 use crate::paths::PathCase;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -96,8 +96,8 @@ pub struct CompareCounts {
 /// Marks for every item of both listings (indexed like them; removed items stay `Same`).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Comparison {
-    pub a: Vec<CompareMark>,
-    pub b: Vec<CompareMark>,
+    pub a: ItemVec<CompareMark>,
+    pub b: ItemVec<CompareMark>,
     /// Content mode: pairs of files of equal size (index in `a`, index in `b`) whose bytes decide; their marks say
     /// what the times say until [`Comparison::settle`] is called with the result.
     pub pending: Vec<(ItemIx, ItemIx)>,
@@ -112,7 +112,6 @@ impl Comparison {
     /// different ones keep their newer / older marks, or are different when their times are equal. For a pair of
     /// [`Comparison::pending_folders`]: whether everything below them is the same.
     pub fn settle(&mut self, (i, j): (ItemIx, ItemIx), same: bool) {
-        let (i, j) = (i.as_usize(), j.as_usize());
         let (here, there) = if same {
             (CompareMark::Same, CompareMark::Same)
         } else {
@@ -147,8 +146,8 @@ pub fn compare(a: &Listing, b: &Listing, case: PathCase, options: CompareOptions
             by_name.insert(key(b, i, case), i);
         }
     }
-    let mut marks_a = vec![CompareMark::Same; a.len()];
-    let mut marks_b = vec![CompareMark::OnlyHere; b.len()];
+    let mut marks_a = ItemVec::filled(a.len(), CompareMark::Same);
+    let mut marks_b = ItemVec::filled(b.len(), CompareMark::OnlyHere);
     let (mut pending, mut pending_folders) = (Vec::new(), Vec::new());
     for (i, mark) in a.ixs().zip(marks_a.iter_mut()) {
         let item = &a[i];
@@ -188,7 +187,7 @@ pub fn compare(a: &Listing, b: &Listing, case: PathCase, options: CompareOptions
             }
         };
         *mark = here;
-        marks_b[j.as_usize()] = there;
+        marks_b[j] = there;
     }
     for (j, mark) in b.ixs().zip(marks_b.iter_mut()) {
         if b[j].is_removed() {
@@ -199,10 +198,10 @@ pub fn compare(a: &Listing, b: &Listing, case: PathCase, options: CompareOptions
 }
 
 /// Totals of `marks`, counting only the items in `shown`.
-pub fn counts(marks: &[CompareMark], shown: &[ItemIx]) -> CompareCounts {
+pub fn counts(marks: &ItemVec<CompareMark>, shown: &[ItemIx]) -> CompareCounts {
     let mut c = CompareCounts::default();
     for &i in shown {
-        match marks.get(i.as_usize()) {
+        match marks.get(i) {
             Some(CompareMark::OnlyHere) => c.only_here += 1,
             Some(CompareMark::Newer) => c.newer += 1,
             Some(CompareMark::Older) => c.older += 1,

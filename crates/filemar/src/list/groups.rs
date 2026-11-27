@@ -11,6 +11,7 @@ use super::text::{Align, Painter, Size};
 use crate::icons::Icons;
 use crate::theme::{Palette, metrics as m};
 use filemar_core::i18n::t;
+use filemar_core::listing::ItemVec;
 use filemar_core::listing::group::{self, GroupBy, GroupLabel};
 use filemar_core::settings::ViewMode;
 use std::fmt::Write as _;
@@ -37,7 +38,7 @@ impl FileList {
             let masks = match self.group_by {
                 GroupBy::Tags => self.tag_masks(),
                 GroupBy::Duplicates => self.duplicate_marks(),
-                _ => Vec::new(),
+                _ => ItemVec::new(),
             };
             let (by, folders) = (self.group_by, self.folders);
             // Groups by type of another folder do not fit: each extension stays a group until the next paint.

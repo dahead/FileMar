@@ -3,8 +3,8 @@
 
 use super::FileList;
 use filemar_core::control::Control;
-use filemar_core::listing::Listing;
 use filemar_core::listing::filter::TextFilter;
+use filemar_core::listing::{ItemVec, Listing};
 use filemar_core::saved_search::SavedSearch;
 use filemar_core::search::{self, SearchOptions};
 use std::collections::HashMap;
@@ -26,8 +26,8 @@ pub(super) struct Batch {
     pub listing: Listing,
     /// Folders first seen in this batch (relative to the searched folder), in id order.
     pub new_dirs: Vec<String>,
-    pub item_dir: Vec<u32>,
-    pub matches: Vec<String>,
+    pub item_dir: ItemVec<u32>,
+    pub matches: ItemVec<String>,
 }
 
 pub(super) enum Msg {

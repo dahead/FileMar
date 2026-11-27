@@ -5,7 +5,7 @@
 
 use super::FileList;
 use filemar_core::compare_files::{Candidate, Keep, LinkPair, kept};
-use filemar_core::listing::ItemIx;
+use filemar_core::listing::{ItemIx, ItemVec};
 use gpui::Context;
 
 impl FileList {
@@ -30,8 +30,8 @@ impl FileList {
             members.clear();
             // The duplicates view lists the result's files in order: file `i` is item `i`.
             let files = group.files.iter().map(|&i| ItemIx::new(i));
-            members.extend(files.filter(|&i| rank.get(i.as_usize()).is_some_and(|&r| r != u32::MAX)));
-            members.sort_unstable_by_key(|&i| rank[i.as_usize()]);
+            members.extend(files.filter(|&i| rank.get(i).is_some_and(|&r| r != u32::MAX)));
+            members.sort_unstable_by_key(|&i| rank[i]);
             let candidates: Vec<Candidate<'_>> = members
                 .iter()
                 .map(|&i| Candidate {
@@ -47,7 +47,7 @@ impl FileList {
         for &item in &selected {
             self.core.sel.set(item, true);
         }
-        if let Some(first) = selected.iter().copied().min_by_key(|&i| rank[i.as_usize()]) {
+        if let Some(first) = selected.iter().copied().min_by_key(|&i| rank[i]) {
             self.core.sel.cursor = Some(first);
             self.core.scroll.to_item = Some(first);
         }
@@ -64,9 +64,8 @@ impl FileList {
         let (mut pairs, mut alone) = (Vec::new(), 0);
         for group in &result.groups {
             let files = group.files.iter().map(|&i| ItemIx::new(i));
-            let mut members: Vec<ItemIx> =
-                files.filter(|&i| rank.get(i.as_usize()).is_some_and(|&r| r != u32::MAX)).collect();
-            members.sort_unstable_by_key(|&i| rank[i.as_usize()]);
+            let mut members: Vec<ItemIx> = files.filter(|&i| rank.get(i).is_some_and(|&r| r != u32::MAX)).collect();
+            members.sort_unstable_by_key(|&i| rank[i]);
             let (chosen, rest): (Vec<ItemIx>, Vec<ItemIx>) =
                 members.iter().partition(|&&i| self.core.sel.is_selected(i));
             let Some(&keep) = rest.first() else {
@@ -88,10 +87,10 @@ impl FileList {
     }
 
     /// The list's position of each item; items the filter hides have none (`u32::MAX`) and take no part.
-    fn ranks(&self) -> Vec<u32> {
-        let mut rank = vec![u32::MAX; self.core.listing.len()];
+    fn ranks(&self) -> ItemVec<u32> {
+        let mut rank = ItemVec::filled(self.core.listing.len(), u32::MAX);
         for (position, &item) in self.core.view().iter().enumerate() {
-            if let Some(slot) = rank.get_mut(item.as_usize()) {
+            if let Some(slot) = rank.get_mut(item) {
                 *slot = position as u32;
             }
         }

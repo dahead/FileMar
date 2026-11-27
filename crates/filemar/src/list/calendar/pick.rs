@@ -26,9 +26,9 @@ impl Calendar {
         if self.flat.key().is_some_and(|k| k.0 == self.tables) {
             // Taken from the list's items: an older list's items stand for nothing now.
             let Some(flat) = self.flat.get((self.tables, vcx.core.index_stamp())) else { return };
-            let len = vcx.core.listing.len();
+            let listing = &vcx.core.listing;
             for (item, &f) in items.iter_mut().zip(&self.files) {
-                *item = flat.get(f as usize).copied().filter(|&i| i.as_usize() < len);
+                *item = flat.get(f as usize).copied().filter(|&i| listing.contains(i));
             }
             return;
         }

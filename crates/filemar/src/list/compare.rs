@@ -8,13 +8,13 @@ use super::geom::{Rect, V2, v2};
 use super::text::Painter;
 use crate::theme::{Palette, metrics as m};
 use filemar_core::compare::{self, CompareCounts, CompareMark};
-use filemar_core::listing::ItemIx;
+use filemar_core::listing::{ItemIx, ItemVec};
 use gpui::Rgba;
 
 /// The compare marks of a list and the listing they were computed from.
 #[derive(Default)]
 pub(super) struct Marks {
-    marks: Option<(ListingStamp, Vec<CompareMark>)>,
+    marks: Option<(ListingStamp, ItemVec<CompareMark>)>,
     /// Content mode: files compared byte by byte so far, of how many.
     progress: Option<(usize, usize)>,
     /// Which marked items are shown (the compare chips).
@@ -55,16 +55,16 @@ impl CompareShow {
 
 impl Marks {
     /// The marks, if they were made for the items of `stamp` (same indices).
-    pub(super) fn valid(&self, stamp: ListingStamp) -> Option<&[CompareMark]> {
+    pub(super) fn valid(&self, stamp: ListingStamp) -> Option<&ItemVec<CompareMark>> {
         let (made, marks) = self.marks.as_ref()?;
-        made.same_indices(stamp).then_some(marks.as_slice())
+        made.same_indices(stamp).then_some(marks)
     }
 }
 
 impl FileList {
     /// Sets (or with `None` removes, which also shows every item again) the compare marks, computed from the
     /// listing `stamp` describes.
-    pub fn set_compare(&mut self, marks: Option<(ListingStamp, Vec<CompareMark>)>, cx: &mut gpui::Context<Self>) {
+    pub fn set_compare(&mut self, marks: Option<(ListingStamp, ItemVec<CompareMark>)>, cx: &mut gpui::Context<Self>) {
         let filtering = self.compare.show.is_active();
         if marks.is_none() {
             self.compare.show = CompareShow::default();
@@ -80,9 +80,9 @@ impl FileList {
     }
 
     /// Sort ranks of the marks by item index while sorted by them (else empty: sorting by them is by name).
-    pub(super) fn compare_ranks(&self) -> Vec<u64> {
+    pub(super) fn compare_ranks(&self) -> ItemVec<u64> {
         if self.core.sort.key != filemar_core::listing::sort::SortKey::Compare {
-            return Vec::new();
+            return ItemVec::new();
         }
         self.marks().map(|marks| marks.iter().map(|m| u64::from(m.rank())).collect()).unwrap_or_default()
     }
@@ -113,7 +113,7 @@ impl FileList {
             return;
         };
         self.compare.filtered = Some(compare::counts(marks, self.core.view()));
-        self.core.view_mut().retain(|&i| show.keeps(marks.get(i.as_usize()).copied()));
+        self.core.view_mut().retain(|&i| show.keeps(marks.get(i).copied()));
     }
 
     /// The totals before the compare chips hid items (they show the counts of what they hide too).
@@ -154,7 +154,7 @@ impl FileList {
 
     /// The marks, while their item indices still mean the shown items (a change in place keeps them until new
     /// marks arrive, so nothing flickers; another folder or a re-read with other names drops them).
-    pub(super) fn marks(&self) -> Option<&[CompareMark]> {
+    pub(super) fn marks(&self) -> Option<&ItemVec<CompareMark>> {
         self.info().compare_marks(&self.core)
     }
 
@@ -164,14 +164,14 @@ impl FileList {
 
     /// Items added after the marks were computed have none until the next comparison.
     pub(super) fn compare_mark(&self, item: ItemIx) -> Option<CompareMark> {
-        self.marks()?.get(item.as_usize()).copied()
+        self.marks()?.get(item).copied()
     }
 
     /// Selects the next (`forward`) or previous shown item that differs from the other list, counted from the cursor
     /// (from the start or end without one), and scrolls it into view; says so in the status bar when there is none.
     pub fn go_to_difference(&mut self, forward: bool, cx: &mut gpui::Context<Self>) {
         let Some(marks) = self.marks() else { return };
-        let differs = |r: &usize| marks.get(self.core.view()[*r].as_usize()).is_some_and(|&k| k != CompareMark::Same);
+        let differs = |r: &usize| marks.get(self.core.view()[*r]).is_some_and(|&k| k != CompareMark::Same);
         let at = self.core.sel.cursor.and_then(|item| super::selection::row_of(self.core.view(), item));
         let found = if forward {
             (at.map_or(0, |r| r + 1)..self.core.view().len()).find(differs)
@@ -200,20 +200,15 @@ impl FileList {
     /// Paths of the shown items worth copying to the other side (only here, newer, different).
     pub fn difference_paths(&self) -> Vec<std::path::PathBuf> {
         let Some(marks) = self.marks() else { return Vec::new() };
-        let differs = |i: &ItemIx| marks.get(i.as_usize()).is_some_and(|k| k.differs());
+        let differs = |i: &ItemIx| marks.get(*i).is_some_and(|k| k.differs());
         self.core.view().iter().copied().filter(differs).map(|i| self.item_path(i)).collect()
     }
 
     /// Selects the items that are only here, newer or different (the ones to copy to the other list).
     pub fn select_differences(&mut self, cx: &mut gpui::Context<Self>) {
         let Some(marks) = self.marks() else { return };
-        let items: Vec<ItemIx> = self
-            .core
-            .view()
-            .iter()
-            .copied()
-            .filter(|&i| marks.get(i.as_usize()).is_some_and(|k| k.differs()))
-            .collect();
+        let items: Vec<ItemIx> =
+            self.core.view().iter().copied().filter(|&i| marks.get(i).is_some_and(|k| k.differs())).collect();
         self.core.sel.clear();
         for item in items {
             self.core.sel.set(item, true);

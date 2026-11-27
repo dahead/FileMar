@@ -97,7 +97,7 @@ impl Timeline {
                 order.item_pos.clear();
                 order.item_pos.resize(vcx.core.listing.len(), u32::MAX);
                 for (pos, &item) in order.by_pos.iter().enumerate() {
-                    order.item_pos[item.as_usize()] = pos as u32;
+                    order.item_pos[item] = pos as u32;
                 }
             }
             self.weighed = None;

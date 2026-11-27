@@ -8,7 +8,7 @@
 use super::Plat;
 use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::theme::plat as tp;
-use filemar_core::listing::ItemIx;
+use filemar_core::listing::{ItemIx, ItemVec};
 use filemar_core::plat::level::{Entry, FILE_W, Level, PART_ITEMS};
 use filemar_core::plat::sign::Signer;
 use std::collections::HashMap;
@@ -78,11 +78,11 @@ impl Plat {
             self.check_level(&vcx.read());
         }
         (self.at, self.house) = (None, None);
-        let marks = if cleanup { vcx.duplicate_marks() } else { Vec::new() };
+        let marks = if cleanup { vcx.duplicate_marks() } else { ItemVec::new() };
         let st = self.stacks.build(stamp);
         st.dupes.clear();
         if marks.len() == vcx.core.listing.len() {
-            let dupes = vcx.core.view()[start..end].iter().copied().filter(|&i| marks[i.as_usize()] != 0);
+            let dupes = vcx.core.view()[start..end].iter().copied().filter(|&i| marks[i] != 0);
             st.dupes.extend(dupes);
         }
     }

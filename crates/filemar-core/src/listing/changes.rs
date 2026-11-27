@@ -94,8 +94,7 @@ pub fn apply(
                 applied.removed.push(i);
             }
             (None, Some(meta)) => {
-                l.push_os(&change.name, meta);
-                let i = ItemIx::from_usize(l.len() - 1);
+                let i = l.push_os(&change.name, meta);
                 index.map.insert(name_hash(&change.name), i);
                 applied.added.push(i);
             }

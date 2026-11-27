@@ -12,7 +12,7 @@ use super::Space;
 use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::theme::{metrics as m, space as ts};
 use filemar_core::disk_usage::{NodeKind, UsageTree};
-use filemar_core::listing::ItemIx;
+use filemar_core::listing::{ItemIx, ItemVec};
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::ffi::OsStr;
@@ -29,12 +29,12 @@ impl Space {
             // A flat tree knows its items: same names from different folders of search results stay apart. Those
             // of an older list stand for nothing now.
             let Some(flat) = self.flat.get(vcx.core.index_stamp()) else { return };
-            let mut shown = vec![false; vcx.core.listing.len()];
+            let mut shown = ItemVec::filled(vcx.core.listing.len(), false);
             for &i in vcx.core.view() {
-                shown[i.as_usize()] = true;
+                shown[i] = true;
             }
             for (k, &i) in flat.iter().enumerate() {
-                if shown.get(i.as_usize()).copied().unwrap_or(false) && k + 1 < items.len() {
+                if shown.get(i).copied().unwrap_or(false) && k + 1 < items.len() {
                     items[k + 1] = Some(i);
                 }
             }

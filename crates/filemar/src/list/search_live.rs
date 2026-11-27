@@ -22,13 +22,11 @@ impl FileList {
         let meta = self.core.listing.meta(i);
         let listing = self.listing_mut();
         listing.mark_removed(i);
-        listing.push_str(new, meta);
-        let new_i = ItemIx::from_usize(self.core.listing.len() - 1);
+        let new_i = listing.push_str(new, meta);
         if let Some(r) = &mut self.search {
-            let dir = r.item_dir[i.as_usize()];
+            let dir = r.item_dir[i];
             r.item_dir.push(dir);
-            if r.matches.len() > i.as_usize() {
-                let line = r.matches[i.as_usize()].clone();
+            if let Some(line) = r.matches.get(i).cloned() {
                 r.matches.push(line);
             }
         }
@@ -64,7 +62,7 @@ impl FileList {
         let hits: Vec<(ItemIx, PathBuf)> = self
             .order
             .iter()
-            .filter(|&&i| touched.get(r.item_dir[i.as_usize()] as usize).copied().unwrap_or(false))
+            .filter(|&&i| touched.get(r.item_dir[i] as usize).copied().unwrap_or(false))
             .map(|&i| (i, self.item_path(i)))
             .collect();
         if hits.is_empty() {
@@ -107,7 +105,7 @@ impl FileList {
         let rel = rel.to_string_lossy();
         let Some(dir) = r.dirs.iter().position(|d| case.path_key(Path::new(d)) == rel) else { return };
         for i in self.core.listing.ixs() {
-            if r.item_dir[i.as_usize()] as usize == dir && cut.names.contains(self.core.listing.name(i)) {
+            if r.item_dir[i] as usize == dir && cut.names.contains(self.core.listing.name(i)) {
                 self.cut.items.insert(i);
             }
         }

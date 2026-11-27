@@ -9,7 +9,7 @@ mod ix;
 pub mod sort;
 
 pub use extensions::Extensions;
-pub use ix::ItemIx;
+pub use ix::{ItemIx, ItemVec};
 use std::ffi::{OsStr, OsString};
 use std::ops::Index;
 use std::path::{Path, PathBuf};
@@ -146,6 +146,11 @@ impl Listing {
         (0..self.items.len() as u32).map(ItemIx::new)
     }
 
+    /// `i` is an item of this listing (removed items included).
+    pub fn contains(&self, i: ItemIx) -> bool {
+        i.as_usize() < self.items.len()
+    }
+
     pub fn item(&self, i: ItemIx) -> &FileItem {
         &self.items[i.as_usize()]
     }
@@ -210,20 +215,22 @@ impl Listing {
         folder.join(self.os_name(i))
     }
 
-    /// Appends an item whose name is valid UTF-8.
-    pub fn push_str(&mut self, name: &str, meta: ItemMeta) {
+    /// Appends an item whose name is valid UTF-8; returns its index.
+    pub fn push_str(&mut self, name: &str, meta: ItemMeta) -> ItemIx {
+        let i = ItemIx::from_usize(self.items.len());
         let text_off = self.text.len() as u32;
         self.text.push_str(name);
         self.finish_push(text_off, meta);
+        i
     }
 
-    /// Appends an item from an OS file name; names that are not valid Unicode are kept exactly.
-    pub fn push_os(&mut self, name: &OsStr, meta: ItemMeta) {
+    /// Appends an item from an OS file name; names that are not valid Unicode are kept exactly. Returns its index.
+    pub fn push_os(&mut self, name: &OsStr, meta: ItemMeta) -> ItemIx {
         match name.to_str() {
             Some(s) => self.push_str(s, meta),
             None => {
                 self.raw_names.push((self.items.len() as u32, name.to_owned()));
-                self.push_str(&name.to_string_lossy(), meta);
+                self.push_str(&name.to_string_lossy(), meta)
             }
         }
     }
