@@ -265,7 +265,7 @@ impl FileList {
         self.scape_changes(&applied);
         self.with_views(cx, |v, vcx, _| v.metro.made_mut().map(|m| m.changes(vcx, &applied)));
         self.with_views(cx, |v, vcx, cx| v.fps.made_mut().map(|f| f.changes(vcx, &applied, cx)));
-        self.plat_changes(&applied, cx);
+        self.with_views(cx, |v, vcx, cx| v.plat.made_mut().map(|p| p.changes(vcx, &applied, cx)));
         let changed = !applied.added.is_empty() || !applied.removed.is_empty() || !applied.updated.is_empty();
         self.with_views(cx, |v, _, _| v.space.made_mut().map(|s| s.changes(changed)));
         self.with_views(cx, |v, _, _| v.calendar.made_mut().map(|c| c.changes(changed)));

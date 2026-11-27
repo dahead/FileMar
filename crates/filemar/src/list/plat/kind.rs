@@ -5,7 +5,9 @@
 //! and the folder looks the same the next time.
 
 use super::super::FileList;
+use super::Plat;
 use super::art;
+use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::shared::Shared;
 use filemar_core::plat::kind::{self, Content, Family};
 use filemar_core::scape::class::FileClass;
@@ -13,21 +15,21 @@ use filemar_platform::LocationKind;
 use gpui::{BorrowAppContext, Context};
 use std::path::Path;
 
-impl FileList {
+impl Plat {
     /// Picks the theme for the shown folder when its content changed since the last pick.
-    pub(super) fn plat_pick_theme(&mut self, cx: &mut Context<Self>) {
-        let key = (self.core.load_generation, self.core.content_version);
-        if self.views.plat.theme_for == Some(key) {
+    pub(super) fn pick_theme(&mut self, vcx: &mut ViewMut<'_>, cx: &mut Context<FileList>) {
+        let key = (vcx.core.load_generation, vcx.core.content_version);
+        if self.theme_for == Some(key) {
             return;
         }
-        if self.is_loading() {
+        if vcx.is_loading() {
             // Until the folder is read, the kind it had the last time.
-            self.views.plat.theme = self.plat_theme_of(&self.core.folder, cx);
+            self.theme = self.theme_of(&vcx.read(), &vcx.core.folder, cx);
             return;
         }
-        self.views.plat.theme_for = Some(key);
-        let path_key = self.core.platform.path_case().path_key(&self.core.folder);
-        let content = self.plat_content(cx);
+        self.theme_for = Some(key);
+        let path_key = vcx.core.platform.path_case().path_key(&vcx.core.folder);
+        let content = self.content(&vcx.read(), cx);
         let shared = Shared::get(cx);
         let before = shared.session.plat_kinds.get(&path_key);
         let family = kind::classify(&content, before);
@@ -38,13 +40,13 @@ impl FileList {
                 }
             });
         }
-        self.views.plat.theme = art::theme_for(family, self.views.plat.seed);
+        self.theme = art::theme_for(family, self.seed);
     }
 
     /// What the shown folder holds, as far as its kind goes (hidden items too: the kind does not change with them
     /// shown or not).
-    fn plat_content(&self, cx: &gpui::App) -> Content {
-        let l = &self.core.listing;
+    fn content(&self, vcx: &ViewRead<'_>, cx: &gpui::App) -> Content {
+        let l = &vcx.core.listing;
         let mut by_ext = vec![0u32; l.extensions().len().max(1)];
         let mut content = Content::default();
         for i in 0..l.len() {
@@ -66,12 +68,12 @@ impl FileList {
                 _ => {}
             }
         }
-        content.downloads = self.plat_is_downloads(&self.core.folder, cx);
+        content.downloads = self.is_downloads(vcx, &vcx.core.folder, cx);
         content
     }
 
-    fn plat_is_downloads(&self, folder: &Path, cx: &gpui::App) -> bool {
-        let case = self.core.platform.path_case();
+    fn is_downloads(&self, vcx: &ViewRead<'_>, folder: &Path, cx: &gpui::App) -> bool {
+        let case = vcx.core.platform.path_case();
         let key = case.path_key(folder);
         let locations = Shared::get(cx).locations.get();
         locations
@@ -79,8 +81,8 @@ impl FileList {
     }
 
     /// The theme a folder the view showed before has (its remembered kind, else the default family).
-    pub(super) fn plat_theme_of(&self, path: &Path, cx: &gpui::App) -> usize {
-        let key = self.core.platform.path_case().path_key(path);
+    pub(super) fn theme_of(&self, vcx: &ViewRead<'_>, path: &Path, cx: &gpui::App) -> usize {
+        let key = vcx.core.platform.path_case().path_key(path);
         let family = Shared::get(cx).session.plat_kinds.get(&key).unwrap_or(Family::Outdoor);
         art::theme_for(family, super::hash_of(path) as u32)
     }

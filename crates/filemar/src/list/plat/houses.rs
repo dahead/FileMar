@@ -4,9 +4,10 @@
 //! the bottom (wooden, a swirling portal for links, an orange one for links back up, barred when access is denied)
 //! and an outline in the accent color when it is the highlighted target.
 
-use super::super::FileList;
 use super::super::fps::art::{mix, noise, scale};
+use super::Plat;
 use super::render::{Canvas, Pic};
+use crate::list::view_cx::ViewRead;
 use filemar_core::plat::house::{self, HOUSE_W};
 use filemar_core::plat::level::{GROUND, TERRACE, TILE_PX};
 
@@ -43,28 +44,28 @@ pub(super) struct HouseDraw {
     pub wall: u32,
 }
 
-impl FileList {
+impl Plat {
     /// The houses in view this frame, appended to `out`.
-    pub(super) fn plat_house_draws(&self, cam_x: f32, width: f32, out: &mut Vec<HouseDraw>) {
+    pub(super) fn house_draws(&self, vcx: &ViewRead<'_>, cam_x: f32, width: f32, out: &mut Vec<HouseDraw>) {
         out.clear();
         let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
-        for (k, h) in self.views.plat.level.houses.iter().enumerate() {
+        for (k, h) in self.level.houses.iter().enumerate() {
             let x = h.x0 * T + (HOUSE_W * T - WIDE as f32) / 2.0;
             if x + WIDE as f32 + 4.0 < cam_x || x - 4.0 > cam_x + width {
                 continue;
             }
-            let newest = self.plat_newest(h.item);
-            let wall = match self.folder_color(h.item) {
+            let newest = self.newest(vcx, h.item);
+            let wall = match vcx.folder_color(h.item) {
                 Some(c) => 0xFF00_0000 | (c.0 as u32) << 16 | (c.1 as u32) << 8 | c.2 as u32,
                 None if k % 2 == 1 => WALL_ALT,
                 None => WALL,
             };
             out.push(HouseDraw {
                 x,
-                h: house::height(self.plat_count(h.item)) * T - ROOF as f32,
-                pic: self.plat_pic(h.item),
+                h: house::height(self.count(vcx, h.item)) * T - ROOF as f32,
+                pic: self.pic(vcx, h.item),
                 lit: house::lit(newest, now),
-                focused: self.views.plat.house == Some(k) && self.views.plat.at.is_none(),
+                focused: self.house == Some(k) && self.at.is_none(),
                 alpha: if h.hidden { 0.6 } else { 1.0 },
                 wall,
             });

@@ -186,7 +186,7 @@ impl FileList {
                 return self.read_views(|v, _| v.timeline.rename_rect(r.item, m::LIST_ROW_HEIGHT - 4.0));
             }
             ViewMode::Fps => return Some(self.read_views(|v, _| v.fps.rename_rect(m::LIST_ROW_HEIGHT))),
-            ViewMode::Platformer => return Some(self.plat_rename_rect(m::LIST_ROW_HEIGHT)),
+            ViewMode::Platformer => return Some(self.read_views(|v, _| v.plat.rename_rect(m::LIST_ROW_HEIGHT))),
             ViewMode::Metro => return self.metro_rename_rect(row),
             ViewMode::Icicle | ViewMode::Treemap | ViewMode::Sunburst => {
                 return self.read_views(|v, _| v.space.rename_rect(r.item));

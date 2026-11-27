@@ -21,7 +21,7 @@ pub(super) struct Canvas {
 }
 
 impl Canvas {
-    pub fn resize(&mut self, w: usize, h: usize) {
+    pub(in crate::list) fn resize(&mut self, w: usize, h: usize) {
         if (self.w, self.h) != (w, h) {
             (self.w, self.h) = (w, h);
             self.px = vec![0; w * h];
@@ -29,7 +29,7 @@ impl Canvas {
     }
 
     /// The image as BGRA bytes (little-endian `0xAARRGGBB`).
-    pub fn bgra(&self) -> Vec<u8> {
+    pub(in crate::list) fn bgra(&self) -> Vec<u8> {
         let mut out = Vec::with_capacity(self.px.len() * 4);
         for &p in &self.px {
             out.extend_from_slice(&p.to_le_bytes());

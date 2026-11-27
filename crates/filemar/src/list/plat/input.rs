@@ -8,6 +8,8 @@ use super::super::FileList;
 use super::super::ListEvent;
 use super::super::geom::{Rect, V2, v2};
 use super::Overlay;
+use super::Plat;
+use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::theme::plat as tp;
 use filemar_core::plat::level::{GROUND, TERRACE, TILE_PX};
 use gpui::{
@@ -16,74 +18,80 @@ use gpui::{
 
 const T: f32 = TILE_PX as f32;
 
-impl FileList {
+impl Plat {
     /// The item drawn under window position `p`: a file in front, else a house behind.
-    pub(super) fn plat_item_under(&self, p: V2) -> Option<u32> {
-        if let Some(k) = self.plat_object_under(p) {
-            return Some(self.views.plat.level.objects[k].item);
+    pub(super) fn item_under(&self, vcx: &ViewRead<'_>, p: V2) -> Option<u32> {
+        if let Some(k) = self.object_under(vcx, p) {
+            return Some(self.level.objects[k].item);
         }
-        let q = self.plat_from_screen(p);
+        let q = self.level_point(p);
         let x = q.x / T;
-        let h = self.views.plat.level.houses.get(self.views.plat.level.house_at(x)?)?;
+        let h = self.level.houses.get(self.level.house_at(x)?)?;
         let base = GROUND - TERRACE;
-        let top = base - filemar_core::plat::house::height(self.plat_count(h.item));
+        let top = base - filemar_core::plat::house::height(self.count(vcx, h.item));
         (q.y >= top * T && q.y <= base * T).then_some(h.item)
     }
 
     /// The object (index in the level) drawn under window position `p`.
-    fn plat_object_under(&self, p: V2) -> Option<usize> {
-        let q = self.plat_from_screen(p);
+    fn object_under(&self, vcx: &ViewRead<'_>, p: V2) -> Option<usize> {
+        let q = self.level_point(p);
         let slack = 3.0;
-        self.views.plat.level.objects.iter().position(|o| {
+        self.level.objects.iter().position(|o| {
             let (x, y) = (o.x * T, o.y * T);
-            let h = super::render::pic_height(self.plat_pic(o.item));
+            let h = super::render::pic_height(self.pic(vcx, o.item));
             let half = h / 2.0;
             Rect::from_min_max(v2(x - half - slack, y - h - slack), v2(x + half + slack, y + slack)).contains(q)
         })
     }
 
-    fn plat_mouse_down(&mut self, e: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        window.focus(&self.core.focus, cx);
+    fn mouse_down(
+        &mut self,
+        vcx: &mut ViewMut<'_>,
+        e: &MouseDownEvent,
+        window: &mut Window,
+        cx: &mut Context<FileList>,
+    ) {
+        window.focus(&vcx.core.focus, cx);
         // A reload since the last frame: the level is rebuilt before a hit is mapped to an item.
-        self.plat_sync(cx);
+        self.sync(vcx, cx);
         let p = V2::from_point(e.position);
-        self.core.pointer.pos = p;
-        if !matches!(self.views.plat.overlay, Overlay::None) {
-            return self.plat_panel_click(p, e.button, cx);
+        vcx.core.pointer.pos = p;
+        if !matches!(self.overlay, Overlay::None) {
+            return self.panel_click(vcx, p, e.button, cx);
         }
-        if self.views.plat.transition.is_some() {
+        if self.transition.is_some() {
             return;
         }
-        if e.button == MouseButton::Left && self.plat_hud_click(p, cx) {
+        if e.button == MouseButton::Left && self.hud_click(vcx, p, cx) {
             return;
         }
-        let hit = self.plat_item_under(p);
+        let hit = self.item_under(&vcx.read(), p);
         match e.button {
             MouseButton::Left => {
-                self.views.plat.moved_once = true;
+                self.moved_once = true;
                 match hit {
-                    Some(item) if e.modifiers.control || e.modifiers.platform => self.plat_toggle(item),
+                    Some(item) if e.modifiers.control || e.modifiers.platform => self.toggle(vcx, item),
                     Some(item) if e.click_count >= 2 => {
-                        if self.plat_at_item() == Some(item) || self.plat_house_item() == Some(item) {
-                            self.plat_use(item, cx);
+                        if self.at_item() == Some(item) || self.house_item() == Some(item) {
+                            self.use_aimed(vcx, item, cx);
                         } else {
-                            self.plat_run_to_item(item, true);
+                            self.run_to_item(vcx, item, true);
                         }
                     }
-                    Some(item) => self.plat_run_to_item(item, false),
+                    Some(item) => self.run_to_item(vcx, item, false),
                     None => {
-                        let q = self.plat_from_screen(p);
-                        let x = (q.x / T).clamp(1.0, self.views.plat.level.width - 1.0);
-                        self.plat_run_to(x, None, false);
+                        let q = self.level_point(p);
+                        let x = (q.x / T).clamp(1.0, self.level.width - 1.0);
+                        self.run_to(x, None, false);
                     }
                 }
             }
-            MouseButton::Right => self.plat_context_menu(hit, p, cx),
+            MouseButton::Right => self.context_menu(vcx, hit, p, cx),
             MouseButton::Middle => {
                 if let Some(item) = hit
-                    && self.core.listing.item(item as usize).is_dir()
+                    && vcx.core.listing.item(item as usize).is_dir()
                 {
-                    cx.emit(ListEvent::OpenInNewTab(self.item_path(item as usize)));
+                    cx.emit(ListEvent::OpenInNewTab(vcx.item_path(item as usize)));
                 }
             }
             _ => {}
@@ -99,7 +107,7 @@ pub(in crate::list) fn listen(this: WeakEntity<FileList>, hitbox: Hitbox, window
         if phase != DispatchPhase::Bubble || !hb.is_hovered(window) {
             return;
         }
-        let _ = list.update(cx, |l, cx| l.plat_mouse_down(e, window, cx));
+        let _ = list.update(cx, |l, cx| l.with_views(cx, |v, vcx, cx| v.plat.mouse_down(vcx, e, window, cx)));
     });
     window.on_mouse_event(move |e: &ScrollWheelEvent, phase, window, cx| {
         if phase != DispatchPhase::Bubble || !hitbox.is_hovered(window) {
@@ -109,7 +117,7 @@ pub(in crate::list) fn listen(this: WeakEntity<FileList>, hitbox: Hitbox, window
             ScrollDelta::Lines(d) => d.y,
             ScrollDelta::Pixels(d) => f32::from(d.y) / tp::LIST_ROW,
         };
-        let _ = this.update(cx, |l, cx| l.plat_panel_scroll(lines, cx));
+        let _ = this.update(cx, |l, cx| l.with_views(cx, |v, _, cx| v.plat.panel_scroll(lines, cx)));
         cx.stop_propagation();
     });
 }

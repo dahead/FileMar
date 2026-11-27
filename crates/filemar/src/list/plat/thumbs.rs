@@ -5,9 +5,11 @@
 //! slow frame.
 
 use super::super::FileList;
+use super::Plat;
 use super::render::{ObjDraw, Pic};
 use super::sprites::CANVAS;
 use crate::icons::{Icon, Icons};
+use crate::list::view_cx::ViewMut;
 use crate::shared::Shared;
 use crate::theme::plat as tp;
 use gpui::{BorrowAppContext, Context};
@@ -15,27 +17,27 @@ use gpui::{BorrowAppContext, Context};
 /// The image class's art index (`fps::art::class_index`).
 const IMAGE: u8 = 2;
 
-impl FileList {
+impl Plat {
     /// Looks up the thumbnails of the paintings in `draws` that have none yet; returns whether some wait to be
     /// shrunk in a later frame.
-    pub(super) fn plat_thumbnails(&mut self, draws: &[ObjDraw], cx: &mut Context<Self>) -> bool {
-        let stamp = self.core.index_stamp();
-        if self.views.plat.thumbs_for != Some(stamp) {
-            self.views.plat.thumbs.clear();
-            self.views.plat.thumbs_for = Some(stamp);
+    pub(super) fn thumbnails(&mut self, vcx: &mut ViewMut<'_>, draws: &[ObjDraw], cx: &mut Context<FileList>) -> bool {
+        let stamp = vcx.core.index_stamp();
+        if self.thumbs_for != Some(stamp) {
+            self.thumbs.clear();
+            self.thumbs_for = Some(stamp);
         }
-        let wanted = draws.iter().any(|d| d.pic == Pic::File(IMAGE) && !self.views.plat.thumbs.contains_key(&d.item));
-        if !wanted || !Shared::get(cx).settings.show_thumbnails || !self.has_local_items() || self.search.is_some() {
+        let wanted = draws.iter().any(|d| d.pic == Pic::File(IMAGE) && !self.thumbs.contains_key(&d.item));
+        if !wanted || !Shared::get(cx).settings.show_thumbnails || !vcx.core.has_local_items() || vcx.in_search() {
             return false;
         }
         Icons::ensure(cx);
         let this = cx.entity().downgrade();
         let mut more = false;
         cx.update_global::<Icons, _>(|icons, _| {
-            self.core.icon_generation(icons);
+            vcx.core.icon_generation(icons);
             let mut budget = tp::THUMBS_PER_FRAME;
             for d in draws.iter().filter(|d| d.pic == Pic::File(IMAGE)) {
-                if self.views.plat.thumbs.contains_key(&d.item) {
+                if self.thumbs.contains_key(&d.item) {
                     continue;
                 }
                 if budget == 0 {
@@ -43,13 +45,13 @@ impl FileList {
                     break;
                 }
                 let i = d.item as usize;
-                let it = self.core.listing.item(i);
-                let name = self.core.listing.os_name(i);
+                let it = vcx.core.listing.item(i);
+                let name = vcx.core.listing.os_name(i);
                 let stamp = (it.modified, it.size);
                 if let Some(icon) =
-                    icons.thumbnail(&self.core.folder, name, stamp, tp::THUMB_PX, self.core.icon_generation.id)
+                    icons.thumbnail(&vcx.core.folder, name, stamp, tp::THUMB_PX, vcx.core.icon_generation.id)
                 {
-                    self.views.plat.thumbs.insert(d.item, shrink(&icon));
+                    self.thumbs.insert(d.item, shrink(&icon));
                     budget -= 1;
                 }
             }

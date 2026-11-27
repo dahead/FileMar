@@ -6,8 +6,10 @@
 
 use super::super::geom::V2;
 use super::super::{FileList, ListEvent};
+use super::Plat;
 use super::render::Pic;
 use super::{Overlay, Then};
+use crate::list::view_cx::{ListRequest, ViewMut};
 use crate::theme::plat as tp;
 use filemar_core::i18n::t;
 use filemar_core::plat::body::Input;
@@ -21,140 +23,135 @@ pub(super) fn keys_bit(a: Action) -> u32 {
     1 << (Action::ALL.iter().position(|&x| x == a).unwrap_or(31) as u32)
 }
 
-impl FileList {
+impl Plat {
     /// Moves the character for the time since the last frame; returns whether the next frame moves on.
-    pub(super) fn plat_step(&mut self, now: f64, cx: &mut Context<Self>) -> bool {
-        if let Some((t0, _)) = &self.views.plat.transition {
+    pub(super) fn step(&mut self, vcx: &mut ViewMut<'_>, now: f64, cx: &mut Context<FileList>) -> bool {
+        if let Some((t0, _)) = &self.transition {
             if ((now - t0) as f32) >= tp::IRIS
-                && let Some((_, then)) = self.views.plat.transition.take()
+                && let Some((_, then)) = self.transition.take()
             {
-                self.views.plat.opened = Some(now);
-                self.plat_then(then, cx);
+                self.opened = Some(now);
+                self.then(vcx, then, cx);
             }
-            self.views.plat.last = Some(now);
+            self.last = Some(now);
             return true;
         }
-        let dt = self.views.plat.last.map_or(1.0 / 60.0, |t| ((now - t) as f32).clamp(0.0, tp::STEP_MAX));
-        let (held, pressed) = (self.views.plat.held, self.views.plat.pressed);
+        let dt = self.last.map_or(1.0 / 60.0, |t| ((now - t) as f32).clamp(0.0, tp::STEP_MAX));
+        let (held, pressed) = (self.held, self.pressed);
         let on = |mask: u32, a: Action| mask & keys_bit(a) != 0;
         let dir = f32::from(u8::from(on(held, Action::Right))) - f32::from(u8::from(on(held, Action::Left)));
-        let mut input = Input {
-            dir,
-            run: self.views.plat.run,
-            jump_held: on(held, Action::Jump),
-            jump_pressed: on(pressed, Action::Jump),
-        };
-        self.views.plat.pressed = 0;
+        let mut input =
+            Input { dir, run: self.run, jump_held: on(held, Action::Jump), jump_pressed: on(pressed, Action::Jump) };
+        self.pressed = 0;
         if input.dir != 0.0 || input.jump_pressed {
-            self.views.plat.auto = None;
-            self.views.plat.moved_once = true;
-        } else if let Some(auto) = self.plat_auto_input(now) {
+            self.auto = None;
+            self.moved_once = true;
+        } else if let Some(auto) = self.auto_input(vcx, now) {
             input = auto;
         }
-        let y_before = self.views.plat.body.y;
-        let plat = &mut *self.views.plat;
-        let ev = plat.body.step(&plat.level, input, dt);
-        if let Some(k) = filemar_core::plat::bell::rung(&self.views.plat.level, y_before, &self.views.plat.body) {
-            let item = self.views.plat.level.objects[k].item;
-            self.plat_toggle(item);
-            self.views.plat.rang = Some((item, now));
+        let y_before = self.body.y;
+        let ev = self.body.step(&self.level, input, dt);
+        if let Some(k) = filemar_core::plat::bell::rung(&self.level, y_before, &self.body) {
+            let item = self.level.objects[k].item;
+            self.toggle(vcx, item);
+            self.rang = Some((item, now));
         }
-        if let Some(item) = self.views.plat.pending_use.take() {
-            self.plat_use(item, cx);
+        if let Some(item) = self.pending_use.take() {
+            self.use_aimed(vcx, item, cx);
         }
-        let part = self.views.plat.part;
-        if ev.edge > 0 && part + 1 < self.plat_parts() {
-            self.plat_show_part(part + 1, false, cx);
+        let part = self.part;
+        if ev.edge > 0 && part + 1 < self.parts(&vcx.read()) {
+            self.show_part(vcx, part + 1, false, cx);
         } else if ev.edge < 0 && part > 0 {
-            self.plat_show_part(part - 1, true, cx);
+            self.show_part(vcx, part - 1, true, cx);
         }
-        self.plat_gather(cx);
-        let b = self.views.plat.body;
-        let at = if b.grounded { self.views.plat.level.object_at(b.x, b.y) } else { self.views.plat.at };
-        let house = self.views.plat.level.house_at(b.x);
-        if (at, house) != (self.views.plat.at, self.views.plat.house) {
-            (self.views.plat.at, self.views.plat.house) = (at, house);
-            if let Some(item) = self.plat_focus_item() {
-                self.core.sel.cursor = Some(item);
+        self.gather(vcx, cx);
+        let b = self.body;
+        let at = if b.grounded { self.level.object_at(b.x, b.y) } else { self.at };
+        let house = self.level.house_at(b.x);
+        if (at, house) != (self.at, self.house) {
+            (self.at, self.house) = (at, house);
+            if let Some(item) = self.focus_item() {
+                vcx.core.sel.cursor = Some(item);
             }
         }
         let keys = keys_bit(Action::Left) | keys_bit(Action::Right) | keys_bit(Action::Jump);
-        let ringing = self.views.plat.rang.is_some_and(|(_, t)| ((now - t) as f32) < tp::RING);
-        let moving = !b.resting() || self.views.plat.auto.is_some() || held & keys != 0 || ringing;
-        self.views.plat.last = moving.then_some(now);
+        let ringing = self.rang.is_some_and(|(_, t)| ((now - t) as f32) < tp::RING);
+        let moving = !b.resting() || self.auto.is_some() || held & keys != 0 || ringing;
+        self.last = moving.then_some(now);
         moving
     }
 
     /// What a closed door transition leads to.
-    pub(super) fn plat_then(&mut self, then: Then, cx: &mut Context<Self>) {
+    pub(super) fn then(&mut self, vcx: &mut ViewMut<'_>, then: Then, cx: &mut Context<FileList>) {
         match then {
-            Then::Enter(path) => self.navigate(path, cx),
+            Then::Enter(path) => vcx.request(ListRequest::Navigate { path, reselect: None }),
             Then::Parent => {
-                self.views.plat.came_from = Some(self.core.folder.clone());
-                self.go_up(cx);
+                self.came_from = Some(vcx.core.folder.clone());
+                vcx.request(ListRequest::GoUp);
             }
         }
         cx.notify();
     }
 
     /// E: takes a way at either end, else opens the file stood at; in front of a house only, says that ↑ enters.
-    pub(super) fn plat_interact(&mut self, cx: &mut Context<Self>) {
-        if self.views.plat.transition.is_some() {
+    pub(super) fn interact(&mut self, vcx: &mut ViewMut<'_>, cx: &mut Context<FileList>) {
+        if self.transition.is_some() {
             return;
         }
-        self.views.plat.pose = Some((crate::anim::now(), false));
-        if self.plat_take_way(cx) {
+        self.pose = Some((crate::anim::now(), false));
+        if self.take_way(vcx, cx) {
             return cx.notify();
         }
-        match (self.plat_at_item(), self.plat_house_item()) {
-            (Some(item), _) => self.plat_use(item, cx),
+        match (self.at_item(), self.house_item()) {
+            (Some(item), _) => self.use_aimed(vcx, item, cx),
             (None, Some(house)) => {
-                let name = self.display_name(house as usize).to_owned();
-                self.plat_toast(tf!("plat.enter_with", super::hud::key_label(cx, Action::Enter), name), cx);
+                let name = vcx.display_name(house as usize).to_owned();
+                self.toast(tf!("plat.enter_with", super::hud::key_label(cx, Action::Enter), name), cx);
             }
-            (None, None) => self.plat_toast(t("plat.nothing_here").to_owned(), cx),
+            (None, None) => self.toast(t("plat.nothing_here").to_owned(), cx),
         }
         cx.notify();
     }
 
     /// ↑: takes a way at either end, else enters the house in front.
-    pub(super) fn plat_enter(&mut self, cx: &mut Context<Self>) {
-        if self.views.plat.transition.is_some() {
+    pub(super) fn enter(&mut self, vcx: &mut ViewMut<'_>, cx: &mut Context<FileList>) {
+        if self.transition.is_some() {
             return;
         }
-        self.views.plat.pose = Some((crate::anim::now(), false));
-        if self.plat_take_way(cx) {
+        self.pose = Some((crate::anim::now(), false));
+        if self.take_way(vcx, cx) {
             return cx.notify();
         }
-        match self.plat_house_item() {
-            Some(house) => self.plat_use(house, cx),
-            None => self.plat_toast(t("plat.no_house_here").to_owned(), cx),
+        match self.house_item() {
+            Some(house) => self.use_aimed(vcx, house, cx),
+            None => self.toast(t("plat.no_house_here").to_owned(), cx),
         }
         cx.notify();
     }
 
     /// Takes the way up or on when the character stands on the ground at one; returns whether it did.
-    fn plat_take_way(&mut self, cx: &mut Context<Self>) -> bool {
-        let b = self.views.plat.body;
+    fn take_way(&mut self, vcx: &mut ViewMut<'_>, cx: &mut Context<FileList>) -> bool {
+        let b = self.body;
         if !b.grounded || b.y < GROUND - 0.01 {
             return false;
         }
-        let part = self.views.plat.part;
+        let part = self.part;
         if (b.x - WAY_UP_X).abs() < WAY_REACH {
             if part > 0 {
-                self.plat_show_part(part - 1, true, cx);
+                self.show_part(vcx, part - 1, true, cx);
             } else {
-                self.plat_parent(cx);
+                self.parent(vcx, cx);
             }
             return true;
         }
-        if (b.x - self.views.plat.level.way_on_x()).abs() < WAY_REACH {
-            if part + 1 < self.plat_parts() {
-                self.plat_show_part(part + 1, false, cx);
-            } else if let Some(next) = self.plat_next_folder() {
-                self.plat_go(Then::Enter(next), cx);
+        if (b.x - self.level.way_on_x()).abs() < WAY_REACH {
+            if part + 1 < self.parts(&vcx.read()) {
+                self.show_part(vcx, part + 1, false, cx);
+            } else if let Some(next) = self.next_folder() {
+                self.go(vcx, Then::Enter(next), cx);
             } else {
-                self.plat_toast(t("plat.end_of_level").to_owned(), cx);
+                self.toast(t("plat.end_of_level").to_owned(), cx);
             }
             return true;
         }
@@ -163,75 +160,81 @@ impl FileList {
 
     /// Enters folder `item`'s house, fans a stack out, or opens the file (an archive is looked into like a folder,
     /// read-only).
-    pub(super) fn plat_use(&mut self, item: u32, cx: &mut Context<Self>) {
-        if self.plat_is_stack(item) {
-            self.plat_fan_out(item, cx);
-            let n = self.views.plat.stacks.get(&item).map_or(0, Vec::len);
-            return self.plat_toast(tn!("plat.fanned_out", n, n), cx);
+    pub(super) fn use_aimed(&mut self, vcx: &mut ViewMut<'_>, item: u32, cx: &mut Context<FileList>) {
+        if self.is_stack(item) {
+            self.fan_out(vcx, item, cx);
+            let n = self.stacks.get(&item).map_or(0, Vec::len);
+            return self.toast(tn!("plat.fanned_out", n, n), cx);
         }
-        let path = self.item_path(item as usize);
-        let name = self.display_name(item as usize).to_owned();
-        match self.plat_pic(item) {
-            Pic::Gate => self.plat_toast(tf!("plat.locked_gate", name), cx),
+        let path = vcx.item_path(item as usize);
+        let name = vcx.display_name(item as usize).to_owned();
+        match self.pic(&vcx.read(), item) {
+            Pic::Gate => self.toast(tf!("plat.locked_gate", name), cx),
             Pic::Loop => {
-                self.plat_toast(tf!("plat.loop_portal", name), cx);
-                self.plat_go(Then::Enter(path), cx);
+                self.toast(tf!("plat.loop_portal", name), cx);
+                self.go(vcx, Then::Enter(path), cx);
             }
-            Pic::Door | Pic::Portal => self.plat_go(Then::Enter(path), cx),
+            Pic::Door | Pic::Portal => self.go(vcx, Then::Enter(path), cx),
             Pic::File(_) | Pic::Critter(_) => {
                 let archive =
-                    crate::archive::is_archive_name(self.core.listing.name(item as usize)) && !self.is_remote();
+                    crate::archive::is_archive_name(vcx.core.listing.name(item as usize)) && !vcx.core.is_remote();
                 if archive {
-                    return self.plat_go(Then::Enter(path), cx);
+                    return self.go(vcx, Then::Enter(path), cx);
                 }
-                if self.has_local_items() {
+                if vcx.core.has_local_items() {
                     cx.emit(ListEvent::Opened(vec![path.clone()]));
                 }
-                self.open_files(vec![path]);
-                self.plat_toast(tf!("plat.opening", name), cx);
+                vcx.core.open_files(vec![path]);
+                self.toast(tf!("plat.opening", name), cx);
             }
         }
     }
 
     /// Up to the parent folder.
-    pub(super) fn plat_parent(&mut self, cx: &mut Context<Self>) {
-        if filemar_core::virtual_folder::parent(&self.core.folder, true).is_none() {
-            self.plat_toast(t("plat.top_level").to_owned(), cx);
+    pub(super) fn parent(&mut self, vcx: &mut ViewMut<'_>, cx: &mut Context<FileList>) {
+        if filemar_core::virtual_folder::parent(&vcx.core.folder, true).is_none() {
+            self.toast(t("plat.top_level").to_owned(), cx);
             return cx.notify();
         }
-        self.plat_go(Then::Parent, cx);
+        self.go(vcx, Then::Parent, cx);
     }
 
     /// Toggles the highlighted item in the selection.
-    pub(super) fn plat_tag(&mut self, cx: &mut Context<Self>) {
-        match self.plat_focus_item() {
+    pub(super) fn tag(&mut self, vcx: &mut ViewMut<'_>, cx: &mut Context<FileList>) {
+        match self.focus_item() {
             Some(item) => {
-                self.plat_toggle(item);
-                self.views.plat.pose = Some((crate::anim::now(), true));
+                self.toggle(vcx, item);
+                self.pose = Some((crate::anim::now(), true));
             }
-            None => self.plat_toast(t("plat.nothing_to_tag").to_owned(), cx),
+            None => self.toast(t("plat.nothing_to_tag").to_owned(), cx),
         }
         cx.notify();
     }
 
     /// The context menu at `at`: of item `item` (selected first), or of the folder.
-    pub(super) fn plat_context_menu(&mut self, item: Option<u32>, at: V2, cx: &mut Context<Self>) {
+    pub(super) fn context_menu(
+        &mut self,
+        vcx: &mut ViewMut<'_>,
+        item: Option<u32>,
+        at: V2,
+        cx: &mut Context<FileList>,
+    ) {
         match item {
-            Some(item) if self.core.sel.is_selected(item) => self.core.sel.cursor = Some(item),
+            Some(item) if vcx.core.sel.is_selected(item) => vcx.core.sel.cursor = Some(item),
             Some(item) => {
-                self.core.sel.clear();
-                self.plat_toggle(item);
+                vcx.core.sel.clear();
+                self.toggle(vcx, item);
             }
-            None => self.core.sel.clear(),
+            None => vcx.core.sel.clear(),
         }
         cx.emit(ListEvent::ContextMenu(at.to_point()));
         cx.notify();
     }
 
     /// Back to the view the tab had before, at the same folder and selection.
-    pub(super) fn plat_leave(&mut self, cx: &mut Context<Self>) {
-        self.views.plat.overlay = Overlay::None;
-        let mode = self.plat_back_to();
-        self.set_mode(mode, cx);
+    pub(super) fn leave(&mut self, vcx: &mut ViewMut<'_>) {
+        self.overlay = Overlay::None;
+        let mode = self.back_to();
+        vcx.request(ListRequest::SetMode(mode));
     }
 }

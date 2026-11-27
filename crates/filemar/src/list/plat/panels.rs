@@ -8,7 +8,9 @@ use super::super::FileList;
 use super::super::geom::{Rect, V2, v2};
 use super::super::text::{Align, Painter, Size};
 use super::Overlay;
+use super::Plat;
 use super::hud::key_label;
+use crate::list::view_cx::{ListRequest, ViewMut};
 use crate::shared::Shared;
 use crate::theme::mix;
 use crate::theme::plat as tp;
@@ -38,7 +40,7 @@ pub(super) struct Finder {
 }
 
 impl Finder {
-    pub fn new(kind: Kind) -> Self {
+    pub(in crate::list) fn new(kind: Kind) -> Self {
         Finder { kind, query: String::new(), hits: Vec::new(), cursor: 0, top: 0 }
     }
 }
@@ -49,20 +51,20 @@ const DROP_COPY: usize = usize::MAX - 2;
 const DROP_MOVE: usize = usize::MAX - 1;
 const LET_GO: usize = usize::MAX;
 
-impl FileList {
+impl Plat {
     /// Fills the open list for its query.
-    pub(super) fn plat_refresh_list(&mut self, cx: &gpui::App) {
-        let Overlay::List(f) = &mut self.views.plat.overlay else { return };
+    pub(super) fn refresh_list(&mut self, vcx: &mut ViewMut<'_>, cx: &gpui::App) {
+        let Overlay::List(f) = &mut self.overlay else { return };
         let q = f.query.to_lowercase();
         f.hits.clear();
         (f.cursor, f.top) = (0, 0);
         match f.kind {
             Kind::Find => {
-                for &i in &self.core.view {
+                for &i in &vcx.core.view {
                     if f.hits.len() >= tp::FIND_MAX {
                         break;
                     }
-                    if q.is_empty() || self.core.listing.lower(i as usize).contains(&q) {
+                    if q.is_empty() || vcx.core.listing.lower(i as usize).contains(&q) {
                         f.hits.push(Hit::Item(i));
                     }
                 }
@@ -83,7 +85,7 @@ impl FileList {
     }
 
     /// Keys while a panel is open; returns whether they were taken (all but the window's Ctrl and Alt keys).
-    pub(super) fn plat_panel_key(&mut self, ks: &Keystroke, cx: &mut Context<Self>) -> bool {
+    pub(super) fn panel_key(&mut self, vcx: &mut ViewMut<'_>, ks: &Keystroke, cx: &mut Context<FileList>) -> bool {
         let m = ks.modifiers;
         if m.control || m.platform || m.alt {
             return false;
@@ -91,37 +93,37 @@ impl FileList {
         let key = ks.key.as_str();
         let action = Shared::get(cx).settings.plat.keys.action(key);
         let close = key == "escape";
-        match &mut self.views.plat.overlay {
+        match &mut self.overlay {
             Overlay::None => return false,
             Overlay::Map | Overlay::Overview => {
                 let own = matches!(
-                    (&self.views.plat.overlay, action),
+                    (&self.overlay, action),
                     (Overlay::Map, Some(Action::Map)) | (Overlay::Overview, Some(Action::Overview))
                 );
                 if close || own {
-                    self.views.plat.overlay = Overlay::None;
+                    self.overlay = Overlay::None;
                 }
             }
             Overlay::Backpack => match action {
-                _ if close => self.views.plat.overlay = Overlay::None,
-                Some(Action::Backpack) => self.views.plat.overlay = Overlay::None,
+                _ if close => self.overlay = Overlay::None,
+                Some(Action::Backpack) => self.overlay = Overlay::None,
                 Some(Action::PickUp | Action::Drop) => {
-                    self.views.plat.overlay = Overlay::None;
-                    self.plat_drop(m.shift, cx);
+                    self.overlay = Overlay::None;
+                    self.drop(vcx, m.shift, cx);
                 }
                 Some(Action::Discard) => {
-                    self.views.plat.overlay = Overlay::None;
-                    self.plat_discard(cx);
+                    self.overlay = Overlay::None;
+                    self.discard(vcx, cx);
                 }
-                _ if key == "delete" => self.plat_empty_backpack(cx),
+                _ if key == "delete" => self.empty_backpack(cx),
                 _ => {}
             },
             Overlay::List(f) => {
                 let n = f.hits.len();
                 match key {
-                    "escape" => self.views.plat.overlay = Overlay::None,
+                    "escape" => self.overlay = Overlay::None,
                     "enter" => {
-                        self.plat_choose(None, cx);
+                        self.choose(vcx, None, cx);
                     }
                     "up" => f.cursor = f.cursor.saturating_sub(1),
                     "down" => f.cursor = (f.cursor + 1).min(n.saturating_sub(1)),
@@ -129,17 +131,17 @@ impl FileList {
                     "pagedown" => f.cursor = (f.cursor + tp::LIST_ROWS).min(n.saturating_sub(1)),
                     "backspace" => {
                         f.query.pop();
-                        self.plat_refresh_list(cx);
+                        self.refresh_list(vcx, cx);
                     }
                     _ => {
                         let Some(text) = ks.key_char.as_deref().filter(|t| !t.chars().any(char::is_control)) else {
                             return true;
                         };
                         f.query.push_str(text);
-                        self.plat_refresh_list(cx);
+                        self.refresh_list(vcx, cx);
                     }
                 }
-                if let Overlay::List(f) = &mut self.views.plat.overlay {
+                if let Overlay::List(f) = &mut self.overlay {
                     if f.cursor < f.top {
                         f.top = f.cursor;
                     } else if f.cursor >= f.top + tp::LIST_ROWS {
@@ -153,48 +155,56 @@ impl FileList {
     }
 
     /// Chooses the list's row `row` (`None`: the cursor's).
-    fn plat_choose(&mut self, row: Option<usize>, cx: &mut Context<Self>) {
-        let Overlay::List(f) = std::mem::take(&mut self.views.plat.overlay) else { return };
+    fn choose(&mut self, vcx: &mut ViewMut<'_>, row: Option<usize>, cx: &mut Context<FileList>) {
+        let Overlay::List(f) = std::mem::take(&mut self.overlay) else { return };
         let Some(hit) = f.hits.get(row.unwrap_or(f.cursor)) else {
-            self.views.plat.overlay = Overlay::List(f);
+            self.overlay = Overlay::List(f);
             return;
         };
         match hit {
-            Hit::Item(i) => self.plat_warp_to(*i, cx),
-            Hit::Place(p) if *p != self.core.folder => self.navigate(p.clone(), cx),
+            Hit::Item(i) => self.warp_to(vcx, *i, cx),
+            Hit::Place(p) if *p != vcx.core.folder => {
+                vcx.request(ListRequest::Navigate { path: p.clone(), reselect: None })
+            }
             Hit::Place(_) => {}
         }
-        self.views.plat.moved_once = true;
+        self.moved_once = true;
         cx.notify();
     }
 
     /// A click while a panel is open: on a row or button it acts, outside the panel it closes it.
-    pub(super) fn plat_panel_click(&mut self, p: V2, button: MouseButton, cx: &mut Context<Self>) {
-        match self.views.plat.overlay {
-            Overlay::Map => return self.plat_map_click(p, cx),
-            Overlay::Overview => return self.plat_overview_click(p, cx),
+    pub(super) fn panel_click(
+        &mut self,
+        vcx: &mut ViewMut<'_>,
+        p: V2,
+        button: MouseButton,
+        cx: &mut Context<FileList>,
+    ) {
+        match self.overlay {
+            Overlay::Map => return self.map_click(vcx, p, cx),
+            Overlay::Overview => return self.overview_click(vcx, p, cx),
             _ => {}
         }
-        let hit = self.views.plat.hud.rows.iter().find(|(r, _)| r.contains(p)).map(|&(_, i)| i);
-        match (hit, &self.views.plat.overlay) {
-            (None, _) if self.views.plat.hud.panel.contains(p) => {}
-            (None, _) => self.views.plat.overlay = Overlay::None,
-            (Some(DROP_COPY), _) => self.plat_drop(false, cx),
-            (Some(DROP_MOVE), _) => self.plat_drop(true, cx),
-            (Some(LET_GO), _) => self.plat_empty_backpack(cx),
+        let hit = self.hud.rows.iter().find(|(r, _)| r.contains(p)).map(|&(_, i)| i);
+        match (hit, &self.overlay) {
+            (None, _) if self.hud.panel.contains(p) => {}
+            (None, _) => self.overlay = Overlay::None,
+            (Some(DROP_COPY), _) => self.drop(vcx, false, cx),
+            (Some(DROP_MOVE), _) => self.drop(vcx, true, cx),
+            (Some(LET_GO), _) => self.empty_backpack(cx),
             (Some(THROW_AWAY), _) => {
-                self.views.plat.overlay = Overlay::None;
-                self.plat_discard(cx);
+                self.overlay = Overlay::None;
+                self.discard(vcx, cx);
             }
-            (Some(row), Overlay::List(_)) if button == MouseButton::Left => self.plat_choose(Some(row), cx),
+            (Some(row), Overlay::List(_)) if button == MouseButton::Left => self.choose(vcx, Some(row), cx),
             _ => {}
         }
         cx.notify();
     }
 
     /// The wheel over an open list scrolls it.
-    pub(super) fn plat_panel_scroll(&mut self, lines: f32, cx: &mut Context<Self>) {
-        if let Overlay::List(f) = &mut self.views.plat.overlay {
+    pub(super) fn panel_scroll(&mut self, lines: f32, cx: &mut Context<FileList>) {
+        if let Overlay::List(f) = &mut self.overlay {
             let max = f.hits.len().saturating_sub(tp::LIST_ROWS);
             let step = (-lines).round() as isize;
             f.top = (f.top as isize + step).clamp(0, max as isize) as usize;
@@ -203,34 +213,34 @@ impl FileList {
     }
 
     /// The panel's frame in the middle of the view, `rows` rows high below a title.
-    pub(super) fn plat_panel_frame(&mut self, pt: &mut Painter, rows: usize, title: &str, width: f32) -> Rect {
-        let a = self.views.plat.area;
+    pub(super) fn panel_frame(&mut self, pt: &mut Painter, rows: usize, title: &str, width: f32) -> Rect {
+        let a = self.area;
         pt.rect(a, 0.0, tp::SHADE);
         let h = ((rows as f32 + 2.0) * tp::LIST_ROW + 2.0 * tp::PLATE_PAD).min(a.height() - 16.0);
         let w = width.min(a.width() - 32.0);
         let r = Rect::from_center_size(a.center(), v2(w, h));
-        let (fill, text, _) = self.plat_label_colors(pt.cx);
+        let (fill, text, _) = self.label_colors(pt.cx);
         pt.rect(r, tp::PLATE_RADIUS * 2.0, gpui::Rgba { a: fill.a.max(0.94), ..fill });
-        self.views.plat.hud.panel = r;
+        self.hud.panel = r;
         pt.text(v2(r.left() + 12.0, r.top() + tp::LIST_ROW * 0.6), Align::Left, title, Size::Map, text);
         r
     }
 
-    pub(super) fn plat_paint_list(&mut self, pt: &mut Painter) {
-        let title = match &self.views.plat.overlay {
+    pub(super) fn paint_list(&mut self, vcx: &mut ViewMut<'_>, pt: &mut Painter) {
+        let title = match &self.overlay {
             Overlay::List(f) if f.kind == Kind::Find => t("plat.warp_to"),
             Overlay::List(_) => t("plat.fast_travel"),
             _ => return,
         };
-        let r = self.plat_panel_frame(pt, tp::LIST_ROWS + 1, title, tp::LIST_W);
-        let Overlay::List(f) = &self.views.plat.overlay else { return };
-        let (_, text, dim) = self.plat_label_colors(pt.cx);
+        let r = self.panel_frame(pt, tp::LIST_ROWS + 1, title, tp::LIST_W);
+        let Overlay::List(f) = &self.overlay else { return };
+        let (_, text, dim) = self.label_colors(pt.cx);
         let mut y = r.top() + tp::LIST_ROW * 1.6;
         let query = if f.query.is_empty() { t("plat.type_to_filter").to_owned() } else { format!("{}▏", f.query) };
         pt.text(v2(r.left() + 12.0, y), Align::Left, &query, Size::Body, if f.query.is_empty() { dim } else { text });
         y += tp::LIST_ROW;
         let mut rows = Vec::new();
-        let hover = mix(self.core.palette.accent, tp::PLATE_SOLID, 0.45);
+        let hover = mix(vcx.core.palette.accent, tp::PLATE_SOLID, 0.45);
         for (k, hit) in f.hits.iter().enumerate().skip(f.top).take(tp::LIST_ROWS) {
             let row =
                 Rect::from_min_size(v2(r.left() + 6.0, y - tp::LIST_ROW / 2.0), v2(r.width() - 12.0, tp::LIST_ROW));
@@ -238,8 +248,8 @@ impl FileList {
                 pt.rect(row, tp::PLATE_RADIUS, hover);
             }
             let (name, detail) = match hit {
-                Hit::Item(i) => (self.display_name(*i as usize).to_owned(), String::new()),
-                Hit::Place(p) => (self.plat_folder_name(p), p.to_string_lossy().into_owned()),
+                Hit::Item(i) => (vcx.display_name(*i as usize).to_owned(), String::new()),
+                Hit::Place(p) => (self.folder_name(p), p.to_string_lossy().into_owned()),
             };
             let (line, _) = pt.name_line_in(&name, Size::Body, text, row.width() * 0.45);
             pt.line(&line, row.left() + 6.0, y, Size::Body);
@@ -253,19 +263,19 @@ impl FileList {
         if f.hits.is_empty() {
             pt.text(v2(r.center().x, y), Align::Center, t("plat.no_matches"), Size::Body, dim);
         }
-        self.views.plat.hud.rows = rows;
+        self.hud.rows = rows;
     }
 
-    pub(super) fn plat_paint_backpack(&mut self, pt: &mut Painter) {
-        let n = self.views.plat.backpack.len();
+    pub(super) fn paint_backpack(&mut self, vcx: &mut ViewMut<'_>, pt: &mut Painter) {
+        let n = self.backpack.len();
         let shown = n.clamp(1, tp::LIST_ROWS - 2);
-        let r = self.plat_panel_frame(pt, shown + 2, &tn!("plat.backpack_title", n, n), tp::LIST_W);
-        let (_, text, dim) = self.plat_label_colors(pt.cx);
+        let r = self.panel_frame(pt, shown + 2, &tn!("plat.backpack_title", n, n), tp::LIST_W);
+        let (_, text, dim) = self.label_colors(pt.cx);
         let mut y = r.top() + tp::LIST_ROW * 1.6;
         if n == 0 {
             pt.text(v2(r.center().x, y), Align::Center, t("plat.backpack_empty"), Size::Body, dim);
         }
-        for path in self.views.plat.backpack.iter().take(shown) {
+        for path in self.backpack.iter().take(shown) {
             let (line, _) = pt.name_line_in(&path.to_string_lossy(), Size::Body, text, r.width() - 24.0);
             pt.line(&line, r.left() + 12.0, y, Size::Body);
             y += tp::LIST_ROW;
@@ -286,11 +296,11 @@ impl FileList {
             let bw = (r.width() - 24.0 - 3.0 * 8.0) / buttons.len() as f32;
             for (k, (label, id)) in buttons.iter().enumerate() {
                 let b = Rect::from_min_size(v2(r.left() + 12.0 + k as f32 * (bw + 8.0), by - 12.0), v2(bw, 24.0));
-                pt.rect(b, tp::PLATE_RADIUS, mix(self.core.palette.accent, tp::PLATE_SOLID, 0.35));
+                pt.rect(b, tp::PLATE_RADIUS, mix(vcx.core.palette.accent, tp::PLATE_SOLID, 0.35));
                 pt.text(b.center(), Align::Center, label, Size::Small, tp::WHITE);
                 rows.push((b, *id));
             }
         }
-        self.views.plat.hud.rows = rows;
+        self.hud.rows = rows;
     }
 }

@@ -50,6 +50,7 @@ pub(in crate::list) use trash::Checked as PlatTrashChecked;
 
 use super::FileList;
 use super::geom::Rect;
+use crate::list::view_cx::{ViewMut, ViewRead};
 use filemar_core::plat::body::Body;
 use filemar_core::plat::level::{GROUND, Level, PART_ITEMS, WAY_UP_X};
 use filemar_core::plat::sign::{Sign, Signer};
@@ -168,90 +169,78 @@ pub(super) struct Plat {
     rang: Option<(u32, f64)>,
 }
 
-impl FileList {
-    pub fn is_plat(&self) -> bool {
-        self.core.mode() == ViewMode::Platformer
-    }
-
+impl Plat {
     /// The view was switched to the platformer from `from`.
-    pub(super) fn plat_entered(&mut self, from: ViewMode) {
-        self.views.plat.back_to = Some(from);
-        self.views.plat.built = None;
-        self.views.plat.folder = PathBuf::new();
-        self.views.plat.overlay = Overlay::None;
-        (self.views.plat.held, self.views.plat.pressed) = (0, 0);
-        self.views.plat.start_at = self.core.sel.cursor;
+    pub(super) fn entered(&mut self, vcx: &mut ViewMut<'_>, from: ViewMode) {
+        self.back_to = Some(from);
+        self.built = None;
+        self.folder = PathBuf::new();
+        self.overlay = Overlay::None;
+        (self.held, self.pressed) = (0, 0);
+        self.start_at = vcx.core.sel.cursor;
     }
 
     /// The view Esc returns to.
-    fn plat_back_to(&self) -> ViewMode {
-        self.views.plat.back_to.filter(|&m| m != ViewMode::Platformer).unwrap_or(ViewMode::Details)
+    fn back_to(&self) -> ViewMode {
+        self.back_to.filter(|&m| m != ViewMode::Platformer).unwrap_or(ViewMode::Details)
     }
 
     /// How many parts the folder's level has.
-    fn plat_parts(&self) -> usize {
-        self.core.view.len().div_ceil(PART_ITEMS).max(1)
+    fn parts(&self, vcx: &ViewRead<'_>) -> usize {
+        vcx.core.view.len().div_ceil(PART_ITEMS).max(1)
     }
 
     /// Keeps the level fitting the list (each paint): another folder starts the character anew, a change of the
     /// same folder rebuilds the level around them.
-    fn plat_sync(&mut self, cx: &gpui::App) {
+    fn sync(&mut self, vcx: &mut ViewMut<'_>, cx: &gpui::App) {
         let cleanup = crate::shared::Shared::get(cx).settings.plat.cleanup;
         // A reload (same folder, other items) moves the item indices: what was held for one is let go.
-        let stamp = self.core.index_stamp();
-        if self.views.plat.items_for != Some(stamp) {
-            self.views.plat.items_for = Some(stamp);
-            (self.views.plat.auto, self.views.plat.pending_use, self.views.plat.fanned, self.views.plat.rang) =
-                (None, None, None, None);
+        let stamp = vcx.core.index_stamp();
+        if self.items_for != Some(stamp) {
+            self.items_for = Some(stamp);
+            (self.auto, self.pending_use, self.fanned, self.rang) = (None, None, None, None);
         }
-        let key = (
-            self.core.load_generation,
-            self.core.view_version,
-            self.core.content_version,
-            self.views.plat.part,
-            cleanup,
-        );
-        if self.views.plat.built == Some(key) {
+        let key = (vcx.core.load_generation, vcx.core.view_version, vcx.core.content_version, self.part, cleanup);
+        if self.built == Some(key) {
             return;
         }
-        let new_folder = self.views.plat.folder != self.core.folder;
+        let new_folder = self.folder != vcx.core.folder;
         if new_folder {
-            self.views.plat.folder = self.core.folder.clone();
-            self.plat_visit();
-            self.views.plat.part = 0;
-            self.views.plat.live = Default::default();
-            self.views.plat.auto = None;
-            self.views.plat.fanned = None;
-            self.views.plat.seed = hash_of(&self.core.folder) as u32;
-            self.views.plat.theme_for = None;
-            self.views.plat.cave = hud::chain(&self.core.folder).len() > crate::theme::plat::UNDERGROUND;
+            self.folder = vcx.core.folder.clone();
+            self.visit(vcx);
+            self.part = 0;
+            self.live = Default::default();
+            self.auto = None;
+            self.fanned = None;
+            self.seed = hash_of(&vcx.core.folder) as u32;
+            self.theme_for = None;
+            self.cave = hud::chain(&vcx.core.folder).len() > crate::theme::plat::UNDERGROUND;
         }
-        self.views.plat.part = self.views.plat.part.min(self.plat_parts() - 1);
-        let arrival = self.plat_arrival();
+        self.part = self.part.min(self.parts(&vcx.read()) - 1);
+        let arrival = self.arrival(vcx);
         if let Some(pos) = arrival {
-            self.views.plat.part = pos / PART_ITEMS;
+            self.part = pos / PART_ITEMS;
         }
-        let anchor = if new_folder { None } else { self.plat_anchor() };
-        self.plat_build(cleanup);
-        self.views.plat.built = Some((key.0, key.1, key.2, self.views.plat.part, cleanup));
-        match arrival.and_then(|pos| self.plat_spot(pos)) {
+        let anchor = if new_folder { None } else { self.anchor() };
+        self.build(vcx, cleanup);
+        self.built = Some((key.0, key.1, key.2, self.part, cleanup));
+        match arrival.and_then(|pos| self.spot(&vcx.read(), pos)) {
             Some(x) => {
-                let plat = &mut *self.views.plat;
-                plat.body.place_on(&plat.level, x);
-                self.views.plat.cam = None;
+                self.body.place_on(&self.level, x);
+                self.cam = None;
             }
             None if new_folder => {
-                self.views.plat.body = Body::at(WAY_UP_X + 2.5, GROUND);
-                self.views.plat.cam = None;
+                self.body = Body::at(WAY_UP_X + 2.5, GROUND);
+                self.cam = None;
             }
-            None => self.plat_keep_place(anchor),
+            None => self.keep_place(vcx, anchor),
         }
     }
 
     /// Where the character stands relative to the files and houses: the list position of the nearest one at or
     /// left of it and how far right of that one's middle (a rebuilt level puts it there again).
-    fn plat_anchor(&self) -> Option<(usize, f32)> {
-        let (l, x) = (&self.views.plat.level, self.views.plat.body.x);
+    fn anchor(&self) -> Option<(usize, f32)> {
+        let (l, x) = (&self.level, self.body.x);
         let file = l.objects.iter().rev().find(|o| o.x <= x).map(|o| (o.pos, o.x));
         let house = l.houses.iter().rev().find(|h| h.x <= x).map(|h| (h.pos, h.x));
         let (pos, at) = match (file, house) {
@@ -269,62 +258,61 @@ impl FileList {
 
     /// Puts the character back where `anchor` says after the level was rebuilt (the camera moves along), else
     /// keeps it inside the level.
-    fn plat_keep_place(&mut self, anchor: Option<(usize, f32)>) {
-        let old = self.views.plat.body.x;
-        let x = anchor.and_then(|(pos, dx)| self.plat_spot(pos).map(|x| x + dx)).unwrap_or(old);
-        let plat = &mut *self.views.plat;
-        let l = &plat.level;
+    fn keep_place(&mut self, vcx: &mut ViewMut<'_>, anchor: Option<(usize, f32)>) {
+        let old = self.body.x;
+        let x = anchor.and_then(|(pos, dx)| self.spot(&vcx.read(), pos).map(|x| x + dx)).unwrap_or(old);
+        let l = &self.level;
         let x = x.clamp(1.0, (l.width - 1.0).max(1.0));
-        if plat.body.grounded {
-            plat.body.place_on(l, x);
+        if self.body.grounded {
+            self.body.place_on(l, x);
         } else {
-            plat.body.x = x;
+            self.body.x = x;
         }
-        if let Some(cam) = &mut self.views.plat.cam {
+        if let Some(cam) = &mut self.cam {
             cam.0 += (x - old) * filemar_core::plat::level::TILE_PX as f32;
         }
     }
 
     /// The list position the character arrives at, once the folder is listed: the folder it came up from, or the
     /// list's cursor when the view was switched on.
-    fn plat_arrival(&mut self) -> Option<usize> {
-        if self.is_loading() {
+    fn arrival(&mut self, vcx: &mut ViewMut<'_>) -> Option<usize> {
+        if vcx.is_loading() {
             return None;
         }
-        if let Some(item) = self.views.plat.start_at.take() {
-            return self.core.view.iter().position(|&i| i == item);
+        if let Some(item) = self.start_at.take() {
+            return vcx.core.view.iter().position(|&i| i == item);
         }
-        let from = self.views.plat.came_from.take()?;
+        let from = self.came_from.take()?;
         let name = from.file_name()?;
-        self.core.view.iter().position(|&i| self.core.listing.os_name(i as usize) == name)
+        vcx.core.view.iter().position(|&i| vcx.core.listing.os_name(i as usize) == name)
     }
 
     /// The sort groups of the whole folder, for the progress strip (worked out again only when the view changed).
-    fn plat_groups(&mut self) {
-        let key = (self.core.load_generation, self.core.view_version, self.core.content_version);
-        if self.views.plat.groups_for == Some(key) {
+    fn groups(&mut self, vcx: &mut ViewMut<'_>) {
+        let key = (vcx.core.load_generation, vcx.core.view_version, vcx.core.content_version);
+        if self.groups_for == Some(key) {
             return;
         }
-        self.views.plat.groups_for = Some(key);
-        self.views.plat.groups.clear();
-        let signer = Signer::new(self.core.sort.key);
+        self.groups_for = Some(key);
+        self.groups.clear();
+        let signer = Signer::new(vcx.core.sort.key);
         let mut last = None;
-        for (pos, &i) in self.core.view.iter().enumerate() {
-            if self.core.listing.item(i as usize).is_dir() {
+        for (pos, &i) in vcx.core.view.iter().enumerate() {
+            if vcx.core.listing.item(i as usize).is_dir() {
                 continue;
             }
-            let s = signer.sign(&self.core.listing, i as usize);
+            let s = signer.sign(&vcx.core.listing, i as usize);
             if s != Sign::None && last != Some(s) {
-                self.views.plat.groups.push((pos, s));
+                self.groups.push((pos, s));
             }
             last = Some(s);
         }
     }
 
-    fn plat_visit(&mut self) {
-        let v = &mut self.views.plat.visited;
-        if !v.contains(&self.core.folder) {
-            v.push(self.core.folder.clone());
+    fn visit(&mut self, vcx: &mut ViewMut<'_>) {
+        let v = &mut self.visited;
+        if !v.contains(&vcx.core.folder) {
+            v.push(vcx.core.folder.clone());
             if v.len() > crate::theme::plat::VISITED_MAX {
                 v.remove(0);
             }
@@ -332,67 +320,65 @@ impl FileList {
     }
 
     /// Shows another part of the level with the character at its left end (`at_end`: its right end).
-    fn plat_show_part(&mut self, part: usize, at_end: bool, cx: &gpui::App) {
-        self.views.plat.part = part;
-        self.views.plat.built = None;
-        self.plat_sync(cx);
-        let plat = &mut *self.views.plat;
-        let x = if at_end { plat.level.width - 1.0 } else { 1.0 };
-        plat.body.place_on(&plat.level, x);
-        self.views.plat.cam = None;
+    fn show_part(&mut self, vcx: &mut ViewMut<'_>, part: usize, at_end: bool, cx: &gpui::App) {
+        self.part = part;
+        self.built = None;
+        self.sync(vcx, cx);
+        let x = if at_end { self.level.width - 1.0 } else { 1.0 };
+        self.body.place_on(&self.level, x);
+        self.cam = None;
     }
 
     /// Puts the character at list item `item` (switching to its part) and makes it the cursor.
-    fn plat_warp_to(&mut self, item: u32, cx: &gpui::App) {
-        let Some(pos) = self.core.view.iter().position(|&i| i == item) else { return };
-        self.plat_warp_to_pos(pos, cx);
+    fn warp_to(&mut self, vcx: &mut ViewMut<'_>, item: u32, cx: &gpui::App) {
+        let Some(pos) = vcx.core.view.iter().position(|&i| i == item) else { return };
+        self.warp_to_pos(vcx, pos, cx);
     }
 
     /// Puts the character at the item at list position `pos`.
-    fn plat_warp_to_pos(&mut self, pos: usize, cx: &gpui::App) {
-        let Some(&item) = self.core.view.get(pos) else { return };
-        if pos / PART_ITEMS != self.views.plat.part {
-            self.views.plat.part = pos / PART_ITEMS;
-            self.views.plat.built = None;
+    fn warp_to_pos(&mut self, vcx: &mut ViewMut<'_>, pos: usize, cx: &gpui::App) {
+        let Some(&item) = vcx.core.view.get(pos) else { return };
+        if pos / PART_ITEMS != self.part {
+            self.part = pos / PART_ITEMS;
+            self.built = None;
         }
-        self.plat_sync(cx);
-        self.views.plat.auto = None;
-        if let Some(x) = self.plat_spot(pos) {
-            let plat = &mut *self.views.plat;
-            plat.body.place_on(&plat.level, x);
-            self.views.plat.cam = None;
+        self.sync(vcx, cx);
+        self.auto = None;
+        if let Some(x) = self.spot(&vcx.read(), pos) {
+            self.body.place_on(&self.level, x);
+            self.cam = None;
         }
-        self.core.sel.cursor = Some(item);
+        vcx.core.sel.cursor = Some(item);
     }
 
     /// The x where the character stands at the item at list position `pos` of the shown part: its file's (or its
     /// stack's) middle, or its house's.
-    fn plat_spot(&self, pos: usize) -> Option<f32> {
-        let l = &self.views.plat.level;
-        let item = *self.core.view.get(pos)?;
-        let front = self.views.plat.stack_of.get(&item).copied().unwrap_or(item);
+    fn spot(&self, vcx: &ViewRead<'_>, pos: usize) -> Option<f32> {
+        let l = &self.level;
+        let item = *vcx.core.view.get(pos)?;
+        let front = self.stack_of.get(&item).copied().unwrap_or(item);
         let file = l.objects.iter().find(|o| o.pos == pos || o.item == front).map(|o| o.x);
         file.or_else(|| l.houses.iter().find(|h| h.pos == pos).map(|h| h.x))
     }
 
     /// The list item the character stands at.
-    fn plat_at_item(&self) -> Option<u32> {
-        self.views.plat.at.and_then(|k| self.views.plat.level.objects.get(k)).map(|o| o.item)
+    fn at_item(&self) -> Option<u32> {
+        self.at.and_then(|k| self.level.objects.get(k)).map(|o| o.item)
     }
 
     /// The folder (list item) of the house the character stands in front of.
-    fn plat_house_item(&self) -> Option<u32> {
-        self.views.plat.house.and_then(|k| self.views.plat.level.houses.get(k)).map(|h| h.item)
+    fn house_item(&self) -> Option<u32> {
+        self.house.and_then(|k| self.level.houses.get(k)).map(|h| h.item)
     }
 
     /// The highlighted target: the file the character stands at, else the house in front.
-    fn plat_focus_item(&self) -> Option<u32> {
-        self.plat_at_item().or_else(|| self.plat_house_item())
+    fn focus_item(&self) -> Option<u32> {
+        self.at_item().or_else(|| self.house_item())
     }
 
     /// Shows a short message over the progress strip; one frame after its time takes it away again.
-    fn plat_toast(&mut self, text: String, cx: &mut gpui::Context<Self>) {
-        self.views.plat.toast = Some((text, crate::anim::now()));
+    fn toast(&mut self, text: String, cx: &mut gpui::Context<FileList>) {
+        self.toast = Some((text, crate::anim::now()));
         let wait = std::time::Duration::from_secs_f64(crate::theme::plat::TOAST);
         cx.spawn(async move |this, cx| {
             cx.background_executor().timer(wait).await;
@@ -402,7 +388,7 @@ impl FileList {
     }
 
     /// The name a folder path shows (a drive's label in "This PC").
-    fn plat_folder_name(&self, path: &Path) -> String {
+    fn folder_name(&self, path: &Path) -> String {
         if filemar_core::virtual_folder::is_this_pc(path) {
             return filemar_core::i18n::t("common.this_pc").to_owned();
         }
@@ -410,16 +396,16 @@ impl FileList {
     }
 
     /// Where the rename field shows: over the object the character stands at.
-    pub(in crate::list) fn plat_rename_rect(&self, height: f32) -> Rect {
-        let a = self.views.plat.area;
+    pub(in crate::list) fn rename_rect(&self, height: f32) -> Rect {
+        let a = self.area;
         let w = crate::theme::plat::BUBBLE_W.min(a.width() - 32.0);
         let top = a.top() + crate::theme::plat::HUD_HEIGHT + 12.0;
         Rect::from_min_size(super::geom::v2(a.center().x - w / 2.0, top), super::geom::v2(w, height))
     }
 
     /// Where a context menu opened with the keyboard appears: at the character.
-    pub(in crate::list) fn plat_context_anchor(&self) -> gpui::Point<gpui::Pixels> {
-        self.plat_player_screen().to_point()
+    pub(in crate::list) fn context_anchor(&self) -> gpui::Point<gpui::Pixels> {
+        self.player_screen().to_point()
     }
 }
 

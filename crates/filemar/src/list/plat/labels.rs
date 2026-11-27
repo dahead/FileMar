@@ -2,9 +2,10 @@
 //! (cut to the house's width), the signposts' groups on their boards, the signs of the ways at both ends, and notes
 //! for a folder still loading, unreadable or empty. Text sits on a plate so it reads on any background.
 
-use super::super::FileList;
 use super::super::geom::{Rect, V2, v2};
 use super::super::text::{Painter, Size};
+use super::Plat;
+use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::shared::Shared;
 use crate::theme::plat as tp;
 use filemar_core::i18n::t;
@@ -42,9 +43,9 @@ pub(super) fn plate(pt: &mut Painter, at: V2, lines: &[(&str, Size, Rgba)], fill
     r
 }
 
-impl FileList {
+impl Plat {
     /// The plate color and the text colors (bright, dim) of labels.
-    pub(super) fn plat_label_colors(&self, cx: &gpui::App) -> (Rgba, Rgba, Rgba) {
+    pub(super) fn label_colors(&self, cx: &gpui::App) -> (Rgba, Rgba, Rgba) {
         if Shared::get(cx).settings.plat.high_contrast {
             (tp::PLATE_SOLID, tp::WHITE, tp::WHITE)
         } else {
@@ -53,7 +54,7 @@ impl FileList {
     }
 
     /// What a signpost of group `sign` says.
-    pub(super) fn plat_sign_text(&self, sign: Sign) -> String {
+    pub(super) fn sign_text(&self, vcx: &ViewRead<'_>, sign: Sign) -> String {
         match sign {
             Sign::None => String::new(),
             Sign::Folders => t("common.folders").to_owned(),
@@ -63,113 +64,113 @@ impl FileList {
             Sign::Year(y) => y.to_string(),
             Sign::NoDate => t("plat.sign_no_date").to_owned(),
             Sign::Ext(0) => t("plat.sign_no_extension").to_owned(),
-            Sign::Ext(id) => format!(".{}", self.core.listing.extensions().name(id).to_uppercase()),
+            Sign::Ext(id) => format!(".{}", vcx.core.listing.extensions().name(id).to_uppercase()),
             Sign::Size(g) => t(SIZE_GROUPS[(g as usize).min(SIZE_GROUPS.len() - 1)].1).to_owned(),
         }
     }
 
     /// The parent folder's name, for the way up.
-    pub(super) fn plat_parent_name(&self) -> String {
-        let parent = filemar_core::virtual_folder::parent(&self.core.folder, true);
-        parent.as_deref().map(|p| self.plat_folder_name(p)).unwrap_or_default()
+    pub(super) fn parent_name(&self, vcx: &ViewRead<'_>) -> String {
+        let parent = filemar_core::virtual_folder::parent(&vcx.core.folder, true);
+        parent.as_deref().map(|p| self.folder_name(p)).unwrap_or_default()
     }
 
     /// What the way on at the right end leads to (`None`: nowhere).
-    pub(super) fn plat_way_on_text(&self) -> Option<String> {
-        let (part, parts) = (self.views.plat.part, self.plat_parts());
+    pub(super) fn way_on_text(&self, vcx: &ViewRead<'_>) -> Option<String> {
+        let (part, parts) = (self.part, self.parts(vcx));
         if part + 1 < parts {
             return Some(tf!("plat.part_of", part + 2, parts));
         }
-        self.plat_next_folder().map(|p| self.plat_folder_name(&p))
+        self.next_folder().map(|p| self.folder_name(&p))
     }
 
-    pub(super) fn plat_paint_labels(&mut self, pt: &mut Painter) {
-        let (fill, text, dim) = self.plat_label_colors(pt.cx);
-        let a = self.views.plat.area;
-        let (cam_x, w) = (self.views.plat.cam.map_or(0.0, |c| c.0), self.views.plat.canvas.w as f32);
+    pub(super) fn paint_labels(&mut self, vcx: &mut ViewMut<'_>, pt: &mut Painter) {
+        let (fill, text, dim) = self.label_colors(pt.cx);
+        let a = self.area;
+        let (cam_x, w) = (self.cam.map_or(0.0, |c| c.0), self.canvas.w as f32);
         let visible = |x: f32| x + 4.0 * T >= cam_x && x - 4.0 * T <= cam_x + w;
-        let slot = 3.0 * T * self.views.plat.px - 6.0;
+        let slot = 3.0 * T * self.px - 6.0;
         let ground = GROUND * T;
         // The ways at both ends.
-        let up = if self.views.plat.part > 0 {
-            tf!("plat.part_of", self.views.plat.part, self.plat_parts())
+        let up = if self.part > 0 {
+            tf!("plat.part_of", self.part, self.parts(&vcx.read()))
         } else {
-            let name = self.plat_parent_name();
+            let name = self.parent_name(&vcx.read());
             if name.is_empty() { t("plat.top_level_short").to_owned() } else { name }
         };
-        let at = self.plat_to_screen(WAY_UP_X * T, ground - super::art::DOOR_H as f32 - 3.0);
-        let arrow = if self.views.plat.part > 0 { "←" } else { "↑" };
+        let at = self.to_screen(WAY_UP_X * T, ground - super::art::DOOR_H as f32 - 3.0);
+        let arrow = if self.part > 0 { "←" } else { "↑" };
         plate(pt, at, &[(&format!("{arrow} {up}"), Size::Body, tp::WAY_UP)], fill, true, tp::LABEL_MAX);
-        if let Some(on) = self.plat_way_on_text() {
-            let x = self.views.plat.level.way_on_x() * T;
-            let at = self.plat_to_screen(x, ground - super::art::DOOR_H as f32 - 3.0);
+        if let Some(on) = self.way_on_text(&vcx.read()) {
+            let x = self.level.way_on_x() * T;
+            let at = self.to_screen(x, ground - super::art::DOOR_H as f32 - 3.0);
             plate(pt, at, &[(&format!("{on} →"), Size::Body, tp::WAY_ON)], fill, true, tp::LABEL_MAX);
         }
-        for p in &self.views.plat.level.posts {
+        for p in &self.level.posts {
             if !visible(p.x * T) {
                 continue;
             }
-            let label = self.plat_sign_text(p.sign);
-            let c = self.plat_to_screen(p.x * T, self.views.plat.level.floor_at(p.x) * T - 28.0);
-            let (line, _) = pt.name_line_in(&label, Size::Map, tp::SIGN_TEXT, 28.0 * self.views.plat.px - 4.0);
+            let label = self.sign_text(&vcx.read(), p.sign);
+            let c = self.to_screen(p.x * T, self.level.floor_at(p.x) * T - 28.0);
+            let (line, _) = pt.name_line_in(&label, Size::Map, tp::SIGN_TEXT, 28.0 * self.px - 4.0);
             pt.line(&line, c.x - f32::from(line.width()) / 2.0, c.y, Size::Map);
         }
-        for (k, o) in self.views.plat.level.objects.iter().enumerate() {
-            if !visible(o.x * T) || self.views.plat.at == Some(k) {
+        for (k, o) in self.level.objects.iter().enumerate() {
+            if !visible(o.x * T) || self.at == Some(k) {
                 continue;
             }
-            let top = super::render::pic_height(self.plat_pic(o.item));
-            let at = self.plat_to_screen(o.x * T, o.y * T - top - 3.0);
+            let top = super::render::pic_height(self.pic(&vcx.read(), o.item));
+            let at = self.to_screen(o.x * T, o.y * T - top - 3.0);
             let color = if o.hidden { dim } else { text };
-            let r = plate(pt, at, &[(self.display_name(o.item as usize), Size::Small, color)], fill, true, slot);
+            let r = plate(pt, at, &[(vcx.display_name(o.item as usize), Size::Small, color)], fill, true, slot);
             if o.count > 1 {
-                self.plat_paint_badge(pt, r, o.count);
+                self.paint_badge(&vcx.read(), pt, r, o.count);
             }
         }
-        self.plat_paint_house_labels(pt);
-        self.plat_paint_note(pt, a);
+        self.paint_house_labels(&vcx.read(), pt);
+        self.paint_note(&vcx.read(), pt, a);
     }
 
     /// The houses' names over their roofs, cut to the house's width; the house in front shows its whole name in the
     /// info bubble instead.
-    fn plat_paint_house_labels(&self, pt: &mut Painter) {
-        let (fill, text, dim) = self.plat_label_colors(pt.cx);
-        let (cam_x, w) = (self.views.plat.cam.map_or(0.0, |c| c.0), self.views.plat.canvas.w as f32);
-        let room = HOUSE_W * T * self.views.plat.px - 2.0;
-        for (k, h) in self.views.plat.level.houses.iter().enumerate() {
-            if h.x1 * T < cam_x || h.x0 * T > cam_x + w || self.views.plat.house == Some(k) {
+    fn paint_house_labels(&self, vcx: &ViewRead<'_>, pt: &mut Painter) {
+        let (fill, text, dim) = self.label_colors(pt.cx);
+        let (cam_x, w) = (self.cam.map_or(0.0, |c| c.0), self.canvas.w as f32);
+        let room = HOUSE_W * T * self.px - 2.0;
+        for (k, h) in self.level.houses.iter().enumerate() {
+            if h.x1 * T < cam_x || h.x0 * T > cam_x + w || self.house == Some(k) {
                 continue;
             }
-            let top = GROUND - TERRACE - filemar_core::plat::house::height(self.plat_count(h.item));
-            let at = self.plat_to_screen(h.x * T, top * T - 2.0);
+            let top = GROUND - TERRACE - filemar_core::plat::house::height(self.count(vcx, h.item));
+            let at = self.to_screen(h.x * T, top * T - 2.0);
             let color = if h.hidden { dim } else { text };
-            plate(pt, at, &[(self.display_name(h.item as usize), Size::Small, color)], fill, true, room);
+            plate(pt, at, &[(vcx.display_name(h.item as usize), Size::Small, color)], fill, true, room);
         }
     }
 
     /// A stack's count badge at the top right of its label plate `r`.
-    pub(super) fn plat_paint_badge(&self, pt: &mut Painter, r: Rect, count: u32) {
+    pub(super) fn paint_badge(&self, vcx: &ViewRead<'_>, pt: &mut Painter, r: Rect, count: u32) {
         let text = format!("×{count}");
         let line = pt.shape(&text, Size::Small, tp::WHITE);
         let w = f32::from(line.width()) + tp::PLATE_PAD * 2.0;
         let h = pt.line_height(Size::Small);
         let b = Rect::from_min_size(v2(r.right() - w * 0.5, r.top() - h * 0.6), v2(w, h));
-        pt.rect(b, h / 2.0, self.core.palette.accent);
+        pt.rect(b, h / 2.0, vcx.core.palette.accent);
         pt.line(&line, b.left() + tp::PLATE_PAD, b.center().y, Size::Small);
     }
 
     /// A note in the middle of the level: still loading, why the folder could not be read, or that it is empty.
-    fn plat_paint_note(&self, pt: &mut Painter, a: Rect) {
-        let note = if self.is_loading() {
+    fn paint_note(&self, vcx: &ViewRead<'_>, pt: &mut Painter, a: Rect) {
+        let note = if vcx.is_loading() {
             t("plat.loading").to_owned()
-        } else if let Some((msg, true)) = &self.message {
+        } else if let Some(msg) = vcx.error_message() {
             tf!("plat.locked_level", msg)
-        } else if self.core.view.is_empty() {
+        } else if vcx.core.view.is_empty() {
             t("plat.empty_level").to_owned()
         } else {
             return;
         };
-        let (fill, color, _) = self.plat_label_colors(pt.cx);
+        let (fill, color, _) = self.label_colors(pt.cx);
         let at = v2(a.center().x, a.top() + a.height() * 0.3);
         plate(pt, at, &[(note.as_str(), Size::Body, color)], fill, true, tp::LIST_W);
     }

@@ -140,8 +140,10 @@ impl FileList {
             Async::Fps(generation, tree, names) => {
                 self.with_views(cx, |v, vcx, _| v.fps.set_counts(vcx, generation, tree, names));
             }
-            Async::Plat(generation, found) => self.set_plat_found(generation, *found),
-            Async::PlatTrash(checked) => self.plat_trash_checked(*checked, cx),
+            Async::Plat(generation, found) => {
+                self.with_views(cx, |v, vcx, _| v.plat.set_found(vcx, generation, *found))
+            }
+            Async::PlatTrash(checked) => self.with_views(cx, |v, _, cx| v.plat.trash_checked(*checked, cx)),
             Async::Space(id, msg) => self.with_views(cx, |v, vcx, _| v.space.receive(vcx, id, msg)),
             Async::Calendar(id, msg) => self.with_views(cx, |v, vcx, _| v.calendar.receive(vcx, id, msg)),
             Async::Library(id, msg) => self.with_views(cx, |v, vcx, _| v.library.receive(vcx, id, msg)),

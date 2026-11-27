@@ -85,7 +85,7 @@ pub fn theme_for(family: Family, seed: u32) -> usize {
 
 impl Theme {
     /// The cave variant: the same hues, deep under the ground.
-    pub fn cave(self) -> Theme {
+    pub(in crate::list) fn cave(self) -> Theme {
         let dark = |c: u32, k: f32| mix(c, 0xFF000000, k);
         Theme {
             sky: [0xFF08070C, dark(self.fill, 0.7)],
