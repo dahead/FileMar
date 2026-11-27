@@ -103,7 +103,7 @@ impl Root {
             index = saved_search::upsert(list, search.clone());
             s.save_settings();
         });
-        self.fops.undo.push(UndoEntry::SavedSearch { before, after: Some(Box::new(search)), index });
+        self.record_undo(UndoEntry::SavedSearch { before, after: Some(Box::new(search)), index }, cx);
         cx.refresh_windows();
         if !editing {
             self.go(path, cx);
@@ -121,7 +121,7 @@ impl Root {
             }
         });
         let Some((index, search)) = removed else { return };
-        self.fops.undo.push(UndoEntry::SavedSearch { before: Some(Box::new(search)), after: None, index });
+        self.record_undo(UndoEntry::SavedSearch { before: Some(Box::new(search)), after: None, index }, cx);
         cx.refresh_windows();
         let undo = Command::get(Cmd::Undo).shortcut_label().unwrap_or_else(|| Command::get(Cmd::Undo).text().into());
         self.show_message(filemar_core::tf!("saved_search.deleted", name, undo), false, cx);
