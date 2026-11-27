@@ -39,9 +39,54 @@ impl FileList {
                 _ => Vec::new(),
             };
             let (by, folders) = (self.group_by, self.folders);
-            self.groups = group::group_tagged(&self.listing, &mut self.view, by, folders, today, &masks);
+            // Groups by type of another folder do not fit: each extension stays a group until the next paint.
+            let types: &[u32] =
+                if self.type_groups.stamp.0 == self.load_generation { &self.type_groups.ranks } else { &[] };
+            self.groups = group::group_tagged(&self.listing, &mut self.view, by, folders, today, &masks, types);
         }
         self.group_rows = self.groups.iter().map(|g| g.first_row).collect::<Vec<_>>().into();
+    }
+
+    /// Grouped by type, and the extensions, the folder or the type names known since the last
+    /// [`Self::sync_type_groups`] changed.
+    pub(super) fn type_groups_stale(&self, icons: &Icons) -> bool {
+        self.grouped
+            && self.group_by == GroupBy::Type
+            && self.type_groups.stamp != (self.load_generation, self.listing.extensions().len(), icons.names_received())
+    }
+
+    /// Groups the extensions by their type name (the details view's Type column: the system's name, else
+    /// [`super::details::type_fallback`]) and groups the view again when that changed the groups. Names still being
+    /// looked up arrive later and change the stamp, so the view is grouped again then.
+    pub(super) fn sync_type_groups(&mut self, icons: &mut Icons) {
+        let exts = self.listing.extensions();
+        let mut names: Vec<(String, u16)> = (0..exts.len() as u16)
+            .map(|id| {
+                let ext = exts.name(id);
+                let mut name = String::new();
+                match icons.type_name(ext, false) {
+                    Some(known) => name.push_str(known),
+                    None => super::details::type_fallback(ext, false, &mut name),
+                }
+                (name.to_lowercase(), id)
+            })
+            .collect();
+        names.sort_unstable();
+        let mut ranks = vec![0; names.len()];
+        let mut rank = 0;
+        for (i, (name, id)) in names.iter().enumerate() {
+            if i > 0 && *name != names[i - 1].0 {
+                rank += 1;
+            }
+            ranks[*id as usize] = rank;
+        }
+        // The view of a newly shown folder was grouped without them (see `apply_groups`).
+        let new_folder = self.type_groups.stamp.0 != self.load_generation;
+        self.type_groups.stamp = (self.load_generation, exts.len(), icons.names_received());
+        if new_folder || ranks != self.type_groups.ranks {
+            self.type_groups.ranks = ranks;
+            self.rebuild_view();
+        }
     }
 
     /// The first rows of the groups, for the layout (empty: not grouped).
@@ -87,4 +132,12 @@ impl FileList {
             }
         }
     }
+}
+
+/// The type group of each extension id of the shown folder.
+#[derive(Default)]
+pub(super) struct TypeGroups {
+    ranks: Vec<u32>,
+    /// Load generation, number of extensions and `Icons::names_received` the ranks were made from.
+    stamp: (u64, usize, u64),
 }

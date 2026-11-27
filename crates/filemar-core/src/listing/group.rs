@@ -94,12 +94,14 @@ fn date_starts(today: NaiveDate) -> [i64; 7] {
 /// Reorders `view` into groups (stable) and returns the groups in display order. `view` holds item indices of
 /// `l`; nothing happens for [`GroupBy::None`].
 pub fn group(l: &Listing, view: &mut [u32], by: GroupBy, today: NaiveDate) -> Vec<GroupHead> {
-    group_tagged(l, view, by, FolderPlacement::First, today, &[])
+    group_tagged(l, view, by, FolderPlacement::First, today, &[], &[])
 }
 
 /// [`group`] with a mark per item index: for [`GroupBy::Tags`] the tag masks (bits by tag list position), for
 /// [`GroupBy::Duplicates`] the duplicate group's index + 1 (0: unique). Grouped by type, the folders' group comes
-/// first or last as `folders` says.
+/// first or last as `folders` says, and `types` holds the group of each extension id: extensions with the same type
+/// name ("jpg", "jpeg") share one group, the groups ordered by type name. Without one entry per extension of `l`
+/// each extension is a group of its own, in alphabetical order.
 pub fn group_tagged(
     l: &Listing,
     view: &mut [u32],
@@ -107,9 +109,14 @@ pub fn group_tagged(
     folders: FolderPlacement,
     today: NaiveDate,
     tags: &[u64],
+    types: &[u32],
 ) -> Vec<GroupHead> {
     let starts = date_starts(today);
-    let ranks = if by == GroupBy::Type { l.extensions().ranks() } else { Vec::new() };
+    let ranks: std::borrow::Cow<[u32]> = match by {
+        GroupBy::Type if types.len() == l.extensions().len() => types.into(),
+        GroupBy::Type => l.extensions().ranks().into_iter().map(u32::from).collect::<Vec<_>>().into(),
+        _ => (&[][..]).into(),
+    };
     // The rank of the group of item `i` (smaller first) and its label.
     let key = |i: u32| -> (u32, GroupLabel) {
         let it = l.item(i as usize);
@@ -119,7 +126,7 @@ pub fn group_tagged(
                 let rank = if folders == FolderPlacement::Last { u32::MAX } else { 0 };
                 (rank, GroupLabel::Text(tr_mark!("list.folder")))
             }
-            GroupBy::Type => (1 + u32::from(ranks[it.ext_id as usize]), GroupLabel::Extension(it.ext_id)),
+            GroupBy::Type => (1 + ranks[it.ext_id as usize], GroupLabel::Extension(it.ext_id)),
             GroupBy::Modified | GroupBy::Created | GroupBy::Accessed | GroupBy::Changed => {
                 let time = match by {
                     GroupBy::Created => it.created,

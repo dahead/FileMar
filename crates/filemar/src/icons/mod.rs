@@ -78,6 +78,8 @@ pub struct Icons {
     waiting_windows: Vec<WeakEntity<crate::app::Root>>,
     /// A lookup since [`Icons::take_missed`] found nothing ready.
     missed: bool,
+    /// Type names received from the workers so far ([`Icons::names_received`]).
+    names_received: u64,
     /// Entries that say "no image" ([`MAX_MISSING`]).
     missing: usize,
     /// Evicted images still in the windows' sprite atlases (each window drops them when its lists paint).
@@ -141,6 +143,7 @@ impl Icons {
             waiting: Vec::new(),
             waiting_windows: Vec::new(),
             missed: false,
+            names_received: 0,
             missing: 0,
             evicted: evicted::Evicted::new(),
         }
@@ -161,6 +164,7 @@ impl Icons {
         let slot = match done.out {
             Output::Name(name) => {
                 self.names.insert(done.key, name);
+                self.names_received += 1;
                 return;
             }
             Output::Skipped => {
@@ -247,6 +251,12 @@ impl Icons {
         self.thumbs.drop_generation(generation);
         // Requests dropped from the queues would otherwise stay pending for good, and the files never asked for again.
         self.slots.retain(|_, slot| !matches!(slot, Slot::Pending(g) if *g == generation));
+    }
+
+    /// How many type names have arrived so far: when it changes, names [`Self::type_name`] did not have yet may be
+    /// there now.
+    pub fn names_received(&self) -> u64 {
+        self.names_received
     }
 
     /// Whether a lookup since the last call found nothing ready (the caller registers with [`Self::wait`]).

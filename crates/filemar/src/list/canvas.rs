@@ -104,6 +104,10 @@ impl FileList {
                     });
                 }
                 columns::arrange(&mut self.header, &self.look.columns, &self.look.widths, shown, avail);
+                Icons::ensure(cx);
+                if self.type_groups_stale(cx.global::<Icons>()) {
+                    cx.update_global::<Icons, _>(|icons, _| self.sync_type_groups(icons));
+                }
                 Layout::details(self.header.total_width(), icon, self.group_rows())
             }
             ViewMode::List => Layout::list(area.size(), icon),

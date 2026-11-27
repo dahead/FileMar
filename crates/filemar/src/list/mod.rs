@@ -125,6 +125,8 @@ pub struct FileList {
     /// "Group by" (the folder's look) and the groups of the view with their first rows.
     group_by: filemar_core::listing::group::GroupBy,
     groups: Vec<filemar_core::listing::group::GroupHead>,
+    /// Grouped by type: the group of each extension id and what it was made from (see `groups::type_groups_stale`).
+    type_groups: groups::TypeGroups,
     group_rows: Arc<[u32]>,
     /// The view was grouped when it was built (follows view changes).
     grouped: bool,
@@ -298,6 +300,7 @@ impl FileList {
             look: look::LookState::new(defaults),
             show_hidden: settings.show_hidden,
             groups: Vec::new(),
+            type_groups: Default::default(),
             group_rows: Arc::from(Vec::new()),
             grouped: false,
             loader: None,
