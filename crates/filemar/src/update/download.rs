@@ -73,7 +73,7 @@ fn copy_file(path: &Path, out: &mut dyn Write, control: &Control) -> io::Result<
     let mut buf = vec![0u8; 1 << 16];
     loop {
         if control.is_cancelled() {
-            return Err(io::Error::new(io::ErrorKind::Interrupted, t("common.cancelled")));
+            return Err(filemar_core::control::Cancelled.into());
         }
         let n = file.read(&mut buf)?;
         if n == 0 {

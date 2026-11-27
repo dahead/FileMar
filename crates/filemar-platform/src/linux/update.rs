@@ -72,7 +72,7 @@ fn copy_output(mut child: Child, out: &mut dyn Write, control: &Control) -> io::
     let copied = loop {
         if control.is_cancelled() {
             let _ = child.kill();
-            break Err(io::Error::new(io::ErrorKind::Interrupted, filemar_core::i18n::t("common.cancelled")));
+            break Err(filemar_core::control::Cancelled.into());
         }
         match stdout.read(&mut buf) {
             Ok(0) => break Ok(()),
