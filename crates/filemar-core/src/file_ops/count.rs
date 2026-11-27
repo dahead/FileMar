@@ -4,10 +4,9 @@
 //! counted already, booked as done – so the percentage still ends at 100.
 
 use super::Progress;
-use super::scan::{Totals, totals_until};
+use super::scan::{Totals, totals};
 use crate::control::Control;
 use std::path::Path;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 #[derive(Clone, Copy)]
@@ -22,13 +21,14 @@ enum State {
 /// The count of each top-level source of one operation.
 pub(super) struct Counts {
     states: Mutex<Vec<State>>,
-    /// The transfer is over: the count thread stops.
-    finished: AtomicBool,
+    /// A child of the operation's control, cancelled when the transfer is over: the count thread stops with it, and
+    /// with the operation.
+    stop: Control,
 }
 
 impl Counts {
-    pub(super) fn new(sources: usize) -> Self {
-        Counts { states: Mutex::new(vec![State::Pending; sources]), finished: AtomicBool::new(false) }
+    pub(super) fn new(sources: usize, control: &Control) -> Self {
+        Counts { states: Mutex::new(vec![State::Pending; sources]), stop: control.child() }
     }
 
     fn states(&self) -> MutexGuard<'_, Vec<State>> {
@@ -37,9 +37,8 @@ impl Counts {
 
     /// Counts every source in order and adds its totals to `progress`; ends the counting state when done.
     fn count(&self, sources: &[&Path], control: &Control, progress: &Progress) {
-        let stop = || control.is_cancelled() || self.finished.load(Ordering::Relaxed);
         for (i, src) in sources.iter().enumerate() {
-            if stop() {
+            if self.stop.is_cancelled() {
                 break;
             }
             {
@@ -49,7 +48,7 @@ impl Counts {
                 }
                 states[i] = State::Counting;
             }
-            let t = totals_until(src, &stop);
+            let t = totals(src, &self.stop);
             let mut states = self.states();
             if matches!(states[i], State::Counting) {
                 states[i] = State::Counted(t);
@@ -57,7 +56,7 @@ impl Counts {
             }
         }
         // The transfer ended before the count did: what it did is all there was.
-        if self.finished.load(Ordering::Relaxed) && !control.is_cancelled() {
+        if self.stop.is_cancelled() && !control.is_cancelled() {
             progress.totals_from_done();
         }
         progress.set_counting(false);
@@ -80,7 +79,7 @@ pub(super) fn counted<R>(
     progress: &Progress,
     transfer: impl FnOnce(&Counts) -> R,
 ) -> R {
-    let counts = Counts::new(sources.len());
+    let counts = Counts::new(sources.len(), control);
     progress.set_counting(true);
     std::thread::scope(|scope| {
         let thread = std::thread::Builder::new()
@@ -90,7 +89,7 @@ pub(super) fn counted<R>(
             counts.count(sources, control, progress);
         }
         let result = transfer(&counts);
-        counts.finished.store(true, Ordering::Relaxed);
+        counts.stop.cancel();
         result
     })
 }

@@ -12,6 +12,7 @@
 //!   runs nor blocks; a finished one is ignored. "Start now" is the caller starting a job without asking.
 //! - A small job slips through ([`is_small`]): once its sources are counted and they are small, it starts at once.
 
+use crate::control::Control;
 use crate::file_ops::scan::{Totals, add_totals};
 use crate::paths::PathCase;
 use crate::remote::RemotePath;
@@ -69,13 +70,13 @@ pub fn is_small(bytes: u64, items: u64) -> bool {
 }
 
 /// Counts `paths` with everything below them, but only as far as it takes to know whether they are small: the
-/// (bytes, items) when they are, `None` when they are not or `stop` ended the count.
-pub fn small_totals(paths: &[PathBuf], stop: &dyn Fn() -> bool) -> Option<(u64, u64)> {
+/// (bytes, items) when they are, `None` when they are not or `control` was cancelled.
+pub fn small_totals(paths: &[PathBuf], control: &Control) -> Option<(u64, u64)> {
     let mut t = Totals::default();
     let over = |t: &Totals| !is_small(t.bytes, t.items);
     for path in paths {
-        add_totals(path, &mut t, &|t| stop() || over(t));
-        if stop() || over(&t) {
+        add_totals(path, &mut t, control, &over);
+        if control.is_cancelled() || over(&t) {
             return None;
         }
     }
