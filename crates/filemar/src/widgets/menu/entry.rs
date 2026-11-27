@@ -164,15 +164,6 @@ impl MenuEntry {
         self
     }
 
-    /// Whether something in it can be clicked: an enabled item, or a submenu holding one (at any depth).
-    pub fn clickable(&self) -> bool {
-        match self {
-            MenuEntry::Item { enabled, .. } => *enabled,
-            MenuEntry::Submenu { entries, .. } => entries.iter().any(MenuEntry::clickable),
-            MenuEntry::Separator | MenuEntry::Header { .. } => false,
-        }
-    }
-
     pub(super) fn selectable(&self) -> bool {
         match self {
             MenuEntry::Item { enabled, .. } => *enabled,
@@ -183,15 +174,16 @@ impl MenuEntry {
 }
 
 /// The entries without what cannot be chosen now, so menus stay short: disabled items (notes stay), submenus with
-/// nothing left to choose, headers with nothing under them, and separators at either end or next to each other.
+/// nothing left to choose or read, headers with nothing under them, and separators at either end or next to each other.
 pub fn prune(entries: Vec<MenuEntry>) -> Vec<MenuEntry> {
     let mut out: Vec<MenuEntry> = Vec::with_capacity(entries.len());
     for entry in entries {
         let entry = match entry {
             MenuEntry::Item { enabled: false, note: false, .. } => continue,
             MenuEntry::Submenu { label, entries, checked } => {
+                // What is left is enabled, a note or a kept submenu: a note alone still says why nothing is there.
                 let entries = prune(entries);
-                if !entries.iter().any(MenuEntry::clickable) {
+                if entries.iter().all(|e| matches!(e, MenuEntry::Separator | MenuEntry::Header { .. })) {
                     continue;
                 }
                 MenuEntry::Submenu { label, entries, checked }
