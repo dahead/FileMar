@@ -203,8 +203,7 @@ impl Root {
     /// for virtual folders and servers).
     pub(super) fn shell_folder(&self) -> LocalPath {
         let place = self.tabs.active_tab().place();
-        // The system's home folder (none known: the shell cannot start and says so).
-        place.shell_folder().or_else(|| std::env::home_dir().map(LocalPath::from_system)).unwrap_or_default()
+        place.shell_folder().unwrap_or_else(crate::terminal::home_folder)
     }
 
     /// The shell of a shell tab changes folder (navigation bar, sidebar); false for folder tabs.

@@ -33,6 +33,12 @@ static NEXT_ID: AtomicU64 = AtomicU64::new(1);
 /// Called by the I/O threads when there is new output (or the shell ended).
 pub type Wake = Arc<dyn Fn() + Send + Sync>;
 
+/// The system's home folder, where a shell starts that has no folder on this computer; empty when none is known
+/// (the shell cannot start then and says so).
+pub fn home_folder() -> LocalPath {
+    std::env::home_dir().map(LocalPath::from_system).unwrap_or_default()
+}
+
 /// What a session tells the window: its title changed or its shell ended (the strip and tabs follow).
 pub enum TermEvent {
     Changed,

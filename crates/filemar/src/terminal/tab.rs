@@ -3,7 +3,6 @@
 //! the window just moves its handle.
 
 use super::TermSession;
-use filemar_core::place::LocalPath;
 use filemar_core::session::{TabState, TerminalState};
 use gpui::{App, Bounds, Entity, Pixels};
 use std::cell::Cell;
@@ -118,8 +117,10 @@ impl TabTerminals {
             .iter()
             .map(|t| {
                 let live = (t.live != 0).then(|| super::unpark(t.live, cx)).flatten();
-                // The folder its shell was in, as the shell reported it.
-                let dir = LocalPath::from_system(&t.directory);
+                // The folder its shell was in, as the shell reported it; read from the session file, which may be
+                // edited by hand, so checked: a path that is not on this computer starts the shell at home.
+                let dir =
+                    crate::archive::local_path(std::path::Path::new(&t.directory)).unwrap_or_else(super::home_folder);
                 live.unwrap_or_else(|| TermSession::create(&t.shell, dir, cx))
             })
             .collect();
