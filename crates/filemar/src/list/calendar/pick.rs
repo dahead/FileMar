@@ -17,19 +17,17 @@ use std::path::PathBuf;
 impl Calendar {
     /// Finds the list item of every listed file in the shown folder again after new files or a change of the list.
     pub(super) fn sync_items(&mut self, vcx: &mut ViewMut<'_>) {
-        let key = (self.files_version, vcx.core.load_generation, vcx.core.content_version, vcx.core.view_version);
-        if self.items_key == Some(key) {
-            return;
-        }
         let table = self.list_table().cloned();
-        self.items_key = Some(key);
-        self.items.clear();
-        self.items.resize(self.files.len(), NONE);
+        let Some(items) = self.items.rebuild((self.files_version, vcx.core.items_stamp())) else { return };
+        items.clear();
+        items.resize(self.files.len(), NONE);
         let Some(table) = table else { return };
-        if self.flat.0 == self.tables && !self.flat.1.is_empty() {
+        if self.flat.key().is_some_and(|k| k.0 == self.tables) {
+            // Taken from the list's items: an older list's items stand for nothing now.
+            let Some(flat) = self.flat.get((self.tables, vcx.core.index_stamp())) else { return };
             let len = vcx.core.listing.len();
-            for (item, &f) in self.items.iter_mut().zip(&self.files) {
-                *item = self.flat.1.get(f as usize).copied().filter(|&i| (i as usize) < len).unwrap_or(NONE);
+            for (item, &f) in items.iter_mut().zip(&self.files) {
+                *item = flat.get(f as usize).copied().filter(|&i| (i as usize) < len).unwrap_or(NONE);
             }
             return;
         }
@@ -40,19 +38,25 @@ impl Calendar {
             let item = vcx.core.names.lookup(&vcx.core.listing, table.os_name(f));
             // A hidden item the list does not show is picked instead.
             if let Some(i) = item.filter(|&i| vcx.core.show_hidden || !vcx.core.listing.item(i).is_hidden()) {
-                self.items[k] = i as u32;
+                items[k] = i as u32;
             }
         }
     }
 
+    /// The list item of every row (`NONE`: a file below a subfolder), while they were found for the list as it is
+    /// now; `None` between a change of the list and the next paint.
+    fn row_items(&self, vcx: &ViewRead<'_>) -> Option<&[u32]> {
+        self.items.get((self.files_version, vcx.core.items_stamp())).map(Vec::as_slice)
+    }
+
     /// The list item row `k` stands for.
-    pub(super) fn row_item(&self, k: usize) -> Option<u32> {
-        self.items.get(k).copied().filter(|&i| i != NONE)
+    pub(super) fn row_item(&self, vcx: &ViewRead<'_>, k: usize) -> Option<u32> {
+        self.row_items(vcx)?.get(k).copied().filter(|&i| i != NONE)
     }
 
     /// Whether row `k` is selected (its list item, or its picked file).
     pub(super) fn row_selected(&self, vcx: &ViewRead<'_>, k: usize) -> bool {
-        match self.row_item(k) {
+        match self.row_item(vcx, k) {
             Some(item) => vcx.core.sel.is_selected(item),
             None => {
                 let file = self.files.get(k).copied();
@@ -64,6 +68,9 @@ impl Calendar {
     /// Selects row `k`: alone, or (`toggle`, Ctrl) added or removed, or (`range`, Shift) the rows from the last
     /// clicked one to it.
     pub(super) fn select_row(&mut self, vcx: &mut ViewMut<'_>, k: usize, toggle: bool, range: bool) {
+        if self.row_items(&vcx.read()).is_none() {
+            return;
+        }
         let anchor = self.row_anchor.filter(|_| range).unwrap_or(k);
         if !range {
             self.row_anchor = Some(k);
@@ -79,7 +86,10 @@ impl Calendar {
 
     /// Selects or deselects row `r`; selecting a list item lets the picks go and the other way round.
     fn set_row(&mut self, vcx: &mut ViewMut<'_>, r: usize, on: bool) {
-        match self.row_item(r) {
+        let Some(item) = self.row_items(&vcx.read()).map(|items| items.get(r).copied().filter(|&i| i != NONE)) else {
+            return;
+        };
+        match item {
             Some(item) => {
                 self.picked.clear();
                 vcx.core.sel.set(item, on);
@@ -133,6 +143,9 @@ impl Calendar {
     /// A double click on row `k`'s name: the file opens (one of the list's items as the list opens it, a deeper one
     /// as a picked file).
     pub(super) fn open_row(&mut self, vcx: &mut ViewMut<'_>, k: usize) {
+        if self.row_items(&vcx.read()).is_none() {
+            return;
+        }
         self.select_row(vcx, k, false, false);
         vcx.request(ListRequest::OpenSelected);
     }
@@ -157,8 +170,8 @@ impl Calendar {
     }
 
     /// Where the rename field of list item `item` goes: over its row's name, at least [`ts::RENAME_MIN`] wide.
-    pub(in crate::list) fn rename_rect(&self, item: u32) -> Option<Rect> {
-        let k = (0..self.files.len()).find(|&k| self.row_item(k) == Some(item))?;
+    pub(in crate::list) fn rename_rect(&self, vcx: &ViewRead<'_>, item: u32) -> Option<Rect> {
+        let k = self.row_items(vcx)?.iter().position(|&i| i == item)?;
         let row = self.row_rect(k);
         let list = self.list_area;
         if !list.contains(row.center()) {
@@ -200,7 +213,8 @@ impl Calendar {
                 text
             }
             Spot::Row(k) | Spot::Folder(k) => {
-                if let Some(item) = self.row_item(k) {
+                let Some(items) = self.row_items(vcx) else { return String::new() };
+                if let Some(&item) = items.get(k).filter(|&&i| i != NONE) {
                     return vcx.item_path(item as usize).to_string_lossy().into_owned();
                 }
                 let table = self.list_table();

@@ -6,6 +6,7 @@
 //! folder that is not scanned (a server folder, search results, a virtual folder) gets a flat tree of the list's
 //! items once it is read, node `k` standing for the `k`-th of them by size.
 
+use super::super::content::IndexStamp;
 use super::super::receive::Async;
 use super::super::scan_job::Source;
 use super::Space;
@@ -43,7 +44,7 @@ impl Space {
                 (vcx.core.listing.os_name(i as usize).to_owned(), it.size, it.is_dir())
             });
             let tree = filemar_core::space::flat(root, items);
-            return self.swap_tree(vcx, Arc::new(tree), order);
+            return self.swap_tree(vcx, Arc::new(tree), Some((stamp.index, order)));
         }
         sc.set_source(Some(Source::Disk { refreshes: self.refreshes }));
         let (id, control) = sc.start();
@@ -103,7 +104,7 @@ impl Space {
             SpaceMsg::Progress(p) => self.scan.set_progress(p),
             SpaceMsg::Done(tree) => {
                 self.scan.finish();
-                self.swap_tree(vcx, tree, Vec::new());
+                self.swap_tree(vcx, tree, None);
             }
         }
     }
@@ -111,20 +112,22 @@ impl Space {
     /// Lets a flat tree go: its nodes stand for the items of a list that is gone or being read again, so a click,
     /// key or drop on them until the next tree would act on other items.
     fn forget_flat(&mut self) {
-        if self.flat.is_empty() {
+        if self.flat.key().is_none() {
             return;
         }
-        self.flat.clear();
-        (self.tree, self.cursor, self.hovered, self.tip, self.items_key) = (None, None, None, None, None);
+        self.flat.forget();
+        self.items.forget();
+        (self.tree, self.cursor, self.hovered, self.tip) = (None, None, None, None);
         (self.focus, self.listed, self.list_scroll, self.glide.active) = (0, 0, 0.0, false);
         self.picked.clear();
         self.hits.clear();
     }
 
-    /// Shows `tree` (`flat`: the list item of each node below the root of a flat tree, else empty): the picked
+    /// Shows `tree` (`flat`: the list item of each node below the root of a flat tree and the items they were taken
+    /// from, `None` for a scanned one): the picked
     /// nodes, the keyboard focus and the folder of the sunburst's side list are found again in it by their paths (a
     /// new scan of the same root), the focus is the tab's folder, shown whole.
-    fn swap_tree(&mut self, vcx: &mut ViewMut<'_>, tree: Arc<UsageTree>, flat: Vec<u32>) {
+    fn swap_tree(&mut self, vcx: &mut ViewMut<'_>, tree: Arc<UsageTree>, flat: Option<(IndexStamp, Vec<u32>)>) {
         let old = self.tree.take();
         let path =
             |n: u32| old.as_deref().filter(|t| n != super::NONE && (n as usize) < t.nodes.len()).map(|t| t.path(n));
@@ -139,9 +142,13 @@ impl Space {
         let below = |n: &u32| filemar_core::space::is_below(&tree, *n, self.focus);
         self.listed = listed.as_deref().and_then(find).filter(below).unwrap_or(self.focus);
         self.window = filemar_core::space::icicle::window_of(&self.spans, self.focus);
-        (self.glide.active, self.hovered, self.tip, self.colors_key, self.items_key) = (false, None, None, None, None);
+        (self.glide.active, self.hovered, self.tip, self.colors_key) = (false, None, None, None);
+        self.items.forget();
         self.hits.clear();
-        self.flat = flat;
+        match flat {
+            Some((stamp, flat)) => self.flat.set(stamp, flat),
+            None => self.flat.forget(),
+        }
         self.trees += 1;
         self.tree = Some(tree);
     }

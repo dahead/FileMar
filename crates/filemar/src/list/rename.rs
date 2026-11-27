@@ -191,9 +191,9 @@ impl FileList {
             ViewMode::Platformer => return Some(self.read_views(|v, _| v.plat.rename_rect(m::LIST_ROW_HEIGHT))),
             ViewMode::Metro => return self.metro_rename_rect(row),
             ViewMode::Icicle | ViewMode::Treemap | ViewMode::Sunburst => {
-                return self.read_views(|v, _| v.space.rename_rect(r.item));
+                return self.read_views(|v, vcx| v.space.rename_rect(vcx, r.item));
             }
-            ViewMode::Calendar => return self.read_views(|v, _| v.calendar.rename_rect(r.item)),
+            ViewMode::Calendar => return self.read_views(|v, vcx| v.calendar.rename_rect(vcx, r.item)),
             ViewMode::Library => return self.read_views(|v, _| v.library.rename_rect(r.item)),
             _ => {}
         }

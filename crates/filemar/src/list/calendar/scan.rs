@@ -94,7 +94,7 @@ impl Calendar {
             let table = Table::flat(root, items);
             self.swap_table(vcx, Arc::new(table));
             // A flat table keeps every file in the order given: its rows are these items, even with equal names.
-            self.flat = (self.tables, files);
+            self.flat.set((self.tables, stamp.index), files);
             return;
         }
         sc.job.set_source(Some(Source::Disk { refreshes: self.refreshes }));
@@ -198,11 +198,12 @@ impl Calendar {
     /// read again, so a click, key or drop on them until the next table would act on other items. The selected days
     /// stay.
     fn forget_flat(&mut self) {
-        if self.table.is_none() || self.flat.0 != self.tables {
+        if self.table.is_none() || self.flat.key().is_none_or(|k| k.0 != self.tables) {
             return;
         }
-        self.flat.1.clear();
-        (self.table, self.files_key, self.items_key, self.hovered, self.tip) = (None, None, None, None, None);
+        self.flat.forget();
+        self.items.forget();
+        (self.table, self.files_key, self.hovered, self.tip) = (None, None, None, None);
         self.row_anchor = None;
         self.picked.clear();
         self.repick.clear();

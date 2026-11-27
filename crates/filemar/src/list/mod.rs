@@ -8,6 +8,7 @@
 mod across;
 mod actions;
 pub mod budget;
+mod built;
 mod calendar;
 mod canvas;
 mod colors;

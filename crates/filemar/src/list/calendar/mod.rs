@@ -16,6 +16,8 @@ mod paint;
 mod pick;
 mod scan;
 
+use super::built::{Built, ItemsStamp};
+use super::content::IndexStamp;
 use super::geom::Rect;
 use super::scan_job::Source;
 use crate::list::view_cx::{ViewMut, ViewRead};
@@ -76,11 +78,10 @@ pub(super) struct Calendar {
     files_key: Option<RangeKey>,
     files_version: u64,
     /// The list item of every file in `files` (`NONE`: a file below a subfolder), and what it was found for.
-    items: Vec<u32>,
-    items_key: Option<(u64, u64, u64, u64)>,
-    /// The table (counted by arrival) taken from the list's items, and the list item of each of its files: search
-    /// hits can share a name, so they are not found by name.
-    flat: (u64, Vec<u32>),
+    items: Built<(u64, ItemsStamp), Vec<u32>>,
+    /// The list item of each file of a table taken from the list's items, for that table (counted by arrival) and
+    /// the items it was taken from: search hits can share a name, so they are not found by name.
+    flat: Built<(u64, IndexStamp), Vec<u32>>,
     /// The selected days' files read on their own, for a table that could not keep every file.
     range_table: Option<(RangeKey, Arc<Table>)>,
     /// Picked files that are not the list's own items (indices into the list's table), and the row Shift extends

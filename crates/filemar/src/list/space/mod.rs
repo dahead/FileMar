@@ -17,6 +17,8 @@ mod sunburst;
 mod treemap;
 
 use super::FileList;
+use super::built::{Built, ItemsStamp};
+use super::content::IndexStamp;
 use super::geom::Rect;
 use super::scan_job::{ScanJob, Source};
 use crate::list::view_cx::{ViewMut, ViewRead};
@@ -72,8 +74,9 @@ pub(super) struct Space {
     refreshes: u64,
     /// The watcher changed the tab's folder: its level is patched once the running scan is done.
     stale: bool,
-    /// The list item of every node below the root of a flat tree (node `k`: `flat[k - 1]`); empty for a scanned one.
-    flat: Vec<u32>,
+    /// The list item of every node below the root of a flat tree (node `k`: `flat[k - 1]`) and the items it was
+    /// taken from; not built for a scanned one.
+    flat: Built<IndexStamp, Vec<u32>>,
     /// Every node's folder color, and the tree and color version they were found for.
     colors: Vec<Option<Rgb>>,
     colors_key: Option<(u64, u64)>,
@@ -88,9 +91,8 @@ pub(super) struct Space {
     seen_cursor: Option<u32>,
     /// Picked nodes that are not the list's own items.
     picked: Vec<u32>,
-    /// The list item of every node (`NONE`: none), and what it was found for.
-    items: Vec<u32>,
-    items_key: Option<(u64, u32, u64, u64, u64)>,
+    /// The list item of every node (`NONE`: none), for the tree (counted by arrival), the focus and the list's items.
+    items: Built<(u64, u32, ItemsStamp), Vec<u32>>,
     /// The hovered node's tooltip: its rectangle and node, and (for a tail) the parent and where the tail starts.
     tip: Option<(Rect, u32, u32, u32)>,
     /// The chart's area and what the last frame drew.
@@ -250,8 +252,13 @@ impl Space {
         if node == NONE || node as usize >= tree.nodes.len() {
             return None;
         }
-        match self.flat.get((node as usize).wrapping_sub(1)) {
-            Some(&item) if node != 0 && (item as usize) < vcx.core.listing.len() => Some(vcx.item_path(item as usize)),
+        if node == 0 || self.flat.key().is_none() {
+            return Some(tree.path(node));
+        }
+        // Taken from the list's items: an older list's items stand for nothing now.
+        let flat = self.flat.get(vcx.core.index_stamp())?;
+        match flat.get(node as usize - 1) {
+            Some(&item) if (item as usize) < vcx.core.listing.len() => Some(vcx.item_path(item as usize)),
             _ => Some(tree.path(node)),
         }
     }

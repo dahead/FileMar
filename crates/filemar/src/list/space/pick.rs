@@ -4,6 +4,7 @@
 //! it. A pick replaces the list's selection and the other way round. Also the tooltip of a node, where the context
 //! menu opens from the keyboard, the rename field over a bar and the folder a drop goes into.
 
+use super::super::built::ItemsStamp;
 use super::super::format::{size_human, thousands};
 use super::super::geom::{Rect, V2, v2};
 use super::NONE;
@@ -19,23 +20,21 @@ use std::path::PathBuf;
 impl Space {
     /// Finds the list item of every child of the focus again after a new tree, focus or a change of the list.
     pub(super) fn sync_items(&mut self, vcx: &mut ViewMut<'_>) {
-        let key = (self.trees, self.focus, vcx.core.load_generation, vcx.core.content_version, vcx.core.view_version);
-        if self.items_key == Some(key) {
-            return;
-        }
-        self.items_key = Some(key);
-        self.items.clear();
+        let Some(items) = self.items.rebuild(self.items_key(&vcx.read())) else { return };
+        items.clear();
         let Some(tree) = self.tree.as_deref() else { return };
-        self.items.resize(tree.nodes.len(), NONE);
-        if !self.flat.is_empty() {
-            // A flat tree knows its items: same names from different folders of search results stay apart.
+        items.resize(tree.nodes.len(), NONE);
+        if self.flat.key().is_some() {
+            // A flat tree knows its items: same names from different folders of search results stay apart. Those
+            // of an older list stand for nothing now.
+            let Some(flat) = self.flat.get(vcx.core.index_stamp()) else { return };
             let mut shown = vec![false; vcx.core.listing.len()];
             for &i in &vcx.core.view {
                 shown[i as usize] = true;
             }
-            for (k, &i) in self.flat.iter().enumerate() {
-                if shown.get(i as usize).copied().unwrap_or(false) && k + 1 < self.items.len() {
-                    self.items[k + 1] = i;
+            for (k, &i) in flat.iter().enumerate() {
+                if shown.get(i as usize).copied().unwrap_or(false) && k + 1 < items.len() {
+                    items[k + 1] = i;
                 }
             }
             return;
@@ -48,27 +47,38 @@ impl Space {
             .collect();
         for &i in &vcx.core.view {
             if let Some(&c) = names.get(vcx.core.listing.os_name(i as usize)) {
-                self.items[c as usize] = i;
+                items[c as usize] = i;
             }
         }
     }
 
+    /// What the nodes' list items are found for: the tree, the focus and the list's items as they are now.
+    fn items_key(&self, vcx: &ViewRead<'_>) -> (u64, u32, ItemsStamp) {
+        (self.trees, self.focus, vcx.core.items_stamp())
+    }
+
+    /// The list item of every node (`NONE`: none), while they were found for the tree, focus and list as they are
+    /// now; `None` between a change and the next paint.
+    pub(super) fn items_now(&self, vcx: &ViewRead<'_>) -> Option<&[u32]> {
+        self.items.get(self.items_key(vcx)).map(Vec::as_slice)
+    }
+
     /// The list item `node` stands for.
-    pub(super) fn item(&self, node: u32) -> Option<u32> {
-        self.items.get(node as usize).copied().filter(|&i| i != NONE)
+    pub(super) fn item(&self, vcx: &ViewRead<'_>, node: u32) -> Option<u32> {
+        self.items_now(vcx)?.get(node as usize).copied().filter(|&i| i != NONE)
     }
 
     /// The node of list item `item` (a child of the focus).
-    fn node_of_item(&self, item: u32) -> Option<u32> {
-        let tree = self.tree.as_deref()?;
-        tree.nodes[self.focus as usize].children.iter().copied().find(|&c| self.item(c) == Some(item))
+    fn node_of_item(&self, vcx: &ViewRead<'_>, item: u32) -> Option<u32> {
+        let (tree, items) = (self.tree.as_deref()?, self.items_now(vcx)?);
+        tree.nodes[self.focus as usize].children.iter().copied().find(|&c| items.get(c as usize) == Some(&item))
     }
 
     /// The keyboard focus follows the list's cursor where it moved without the view (type-ahead, select all).
     pub(super) fn follow_cursor(&mut self, vcx: &mut ViewMut<'_>) {
         if vcx.core.sel.cursor != self.seen_cursor {
             self.seen_cursor = vcx.core.sel.cursor;
-            if let Some(node) = vcx.core.sel.cursor.and_then(|i| self.node_of_item(i)) {
+            if let Some(node) = vcx.core.sel.cursor.and_then(|i| self.node_of_item(&vcx.read(), i)) {
                 self.cursor = Some(node);
             }
         }
@@ -89,7 +99,7 @@ impl Space {
 
     /// Whether `node` is selected (its list item, or picked).
     pub(super) fn selected(&self, vcx: &ViewRead<'_>, node: u32) -> bool {
-        match self.item(node) {
+        match self.item(vcx, node) {
             Some(item) => vcx.core.sel.is_selected(item),
             None => !vcx.core.has_selection() && self.picked.contains(&node),
         }
@@ -98,8 +108,10 @@ impl Space {
     /// Selects `node` and puts the keyboard focus on it: alone, or (`toggle`, Ctrl) added or removed, or (`add`,
     /// Shift) added.
     pub(super) fn select(&mut self, vcx: &mut ViewMut<'_>, node: u32, toggle: bool, add: bool) {
+        let Some(items) = self.items_now(&vcx.read()) else { return };
+        let item = items.get(node as usize).copied().filter(|&i| i != NONE);
         self.cursor = Some(node);
-        if let Some(item) = self.item(node) {
+        if let Some(item) = item {
             self.picked.clear();
             if toggle {
                 vcx.core.sel.toggle(item);
@@ -160,8 +172,8 @@ impl Space {
     }
 
     /// Where the rename field of list item `item` goes: over its bar, at least [`ts::RENAME_MIN`] wide.
-    pub(in crate::list) fn rename_rect(&self, item: u32) -> Option<Rect> {
-        let r = self.rect_of(self.node_of_item(item)?)?.intersect(self.area);
+    pub(in crate::list) fn rename_rect(&self, vcx: &ViewRead<'_>, item: u32) -> Option<Rect> {
+        let r = self.rect_of(self.node_of_item(vcx, item)?)?.intersect(self.area);
         let h = m::LIST_ROW_HEIGHT - 4.0;
         let w = r.width().max(ts::RENAME_MIN).min(self.area.right() - r.left());
         Some(Rect::from_min_size(v2(r.left(), r.center().y - h / 2.0), v2(w, h)))
