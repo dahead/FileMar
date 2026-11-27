@@ -33,9 +33,6 @@ pub enum PlaceKind {
     Compare(u64),
     /// The jobs view (`::Jobs`): a tab without a file list.
     Jobs,
-    /// The text of a navigation pane entry (`::Mount:/dev/sdb1`, `::Server:smb://nas`) that reached navigation as
-    /// a path (typed): no place, nothing can be done there.
-    PaneEntry,
 }
 
 impl PlaceKind {
@@ -48,8 +45,6 @@ impl PlaceKind {
             PlaceKind::Trash
         } else if v::is_jobs(path) {
             PlaceKind::Jobs
-        } else if v::mount_device(path).is_some() || v::remembered_server(path).is_some() {
-            PlaceKind::PaneEntry
         } else if v::tag_name(path).is_some() {
             PlaceKind::Tag
         } else if v::search_name(path).is_some() {
@@ -68,11 +63,11 @@ impl PlaceKind {
     }
 
     /// No folder of the file system (This PC, the trash, a share list, a tag, search or compare view, the jobs
-    /// view, a pane entry): read-only, not watched, no folder sizes.
+    /// view): read-only, not watched, no folder sizes.
     pub fn is_virtual(&self) -> bool {
         use PlaceKind as K;
         match self {
-            K::ThisPc | K::Trash | K::Shares | K::Tag | K::Search | K::Compare(_) | K::Jobs | K::PaneEntry => true,
+            K::ThisPc | K::Trash | K::Shares | K::Tag | K::Search | K::Compare(_) | K::Jobs => true,
             K::Local | K::Archive { .. } | K::Remote(_) | K::BadRemote => false,
         }
     }
@@ -129,7 +124,7 @@ impl PlaceKind {
         use PlaceKind as K;
         match self {
             K::Local | K::Archive { .. } | K::Remote(_) | K::BadRemote | K::ThisPc | K::Shares => true,
-            K::Trash | K::Tag | K::Search | K::Compare(_) | K::Jobs | K::PaneEntry => false,
+            K::Trash | K::Tag | K::Search | K::Compare(_) | K::Jobs => false,
         }
     }
 

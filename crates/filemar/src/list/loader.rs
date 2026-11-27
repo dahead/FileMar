@@ -128,9 +128,9 @@ impl Loader {
                     result
                 }
                 PlaceKind::Remote(remote) => read_remote(remote, &mut visit, &stop),
-                // A local folder or a share list (the platform's reader lists the shares); the other kinds are read
-                // the same way and fail (a server address that does not parse, a typed pane entry). Leaving the
-                // folder stops the read itself (no `statx` for the rest of a slow folder).
+                // A local folder or a share list (the platform's reader lists the shares); a server address that
+                // does not parse is read the same way and fails. Leaving the folder stops the read itself (no `statx`
+                // for the rest of a slow folder).
                 _ => reader.read_dir_until(folder, &mut visit, &|| stop.load(Ordering::Relaxed)),
             };
             if stop.load(Ordering::Relaxed) {

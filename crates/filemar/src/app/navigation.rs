@@ -29,8 +29,9 @@ impl Root {
         if self.shell_tab_go(path.clone(), cx) {
             return;
         }
-        // The jobs view becomes a folder tab (its list is made before the next frame).
-        if self.tabs.active_tab().is_jobs() {
+        // The jobs view becomes a folder tab, a folder tab the jobs view (its list or view is made before the next
+        // frame), as with Back and Forward.
+        if self.tabs.active_tab().is_jobs() || crate::archive::kind_of(&path).is_jobs() {
             let case = Shared::get(cx).platform.path_case();
             let tab = self.tabs.active_tab_mut();
             let from = tab.path().to_path_buf();

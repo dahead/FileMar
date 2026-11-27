@@ -1,7 +1,7 @@
 //! The text forms of the virtual places, as they travel in paths: "This PC" (`::ThisPC`), the recycle bin / trash
 //! (`::Trash`), a tag's items (`::Tag:Red`), a saved search's results (`::Search:Photos`), a comparison's result
-//! (`::Compare:12`), the jobs view (`::Jobs`), a server's share list (`\\server`) and the navigation pane's entries
-//! (`::Mount:`, `::Server:`). Only the place module reads and writes them.
+//! (`::Compare:12`), the jobs view (`::Jobs`), and a server's share list (`\\server`). Only the place module reads and
+//! writes them.
 
 use std::path::Path;
 
@@ -14,23 +14,6 @@ pub(super) const TRASH: &str = "::Trash";
 /// Whether `path` is the recycle bin / trash.
 pub(super) fn is_trash(path: &Path) -> bool {
     path.as_os_str() == TRASH
-}
-
-/// Prefix of a volume that is not mounted (`::Mount:/dev/sdb1`): a navigation pane entry that mounts it.
-pub const MOUNT_PREFIX: &str = "::Mount:";
-
-/// The device of a not mounted volume's entry ([`MOUNT_PREFIX`]).
-pub(super) fn mount_device(path: &Path) -> Option<&str> {
-    path.to_str()?.strip_prefix(MOUNT_PREFIX)
-}
-
-/// Prefix of a remembered server that is not connected (`::Server:smb://nas/data`): a navigation pane entry that
-/// connects it.
-pub const SERVER_PREFIX: &str = "::Server:";
-
-/// The address of a remembered server's entry ([`SERVER_PREFIX`]).
-pub(super) fn remembered_server(path: &Path) -> Option<&str> {
-    path.to_str()?.strip_prefix(SERVER_PREFIX)
 }
 
 /// Whether `path` is "This PC".

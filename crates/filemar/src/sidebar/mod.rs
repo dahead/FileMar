@@ -102,6 +102,13 @@ pub struct Row {
     pub action: Option<RowAction>,
 }
 
+/// Start of the path of a row that mounts a volume (`::Mount:/dev/sdb1`): only the row's key in the pane, never shown
+/// or navigated to.
+const MOUNT_KEY: &str = "::Mount:";
+
+/// Start of the path of a row that connects a remembered server (`::Server:smb://nas/data`), like [`MOUNT_KEY`].
+pub(super) const SERVER_KEY: &str = "::Server:";
+
 /// A row that stands for an action instead of a place.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RowAction {
@@ -378,7 +385,7 @@ fn location_rows(
     // Volumes that are not mounted follow the drives, grayed; a click mounts them.
     if drives {
         rows.extend(net.volumes.iter().map(|v| {
-            let path = PathBuf::from(format!("{}{}", filemar_core::place::MOUNT_PREFIX, v.device));
+            let path = PathBuf::from(format!("{}{}", MOUNT_KEY, v.device));
             let action = Some(RowAction::Mount(v.device.clone()));
             Row {
                 dim: true,

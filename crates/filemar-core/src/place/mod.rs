@@ -7,9 +7,6 @@ mod kind;
 mod text;
 
 pub use kind::PlaceKind;
-/// The text of the navigation pane's entries that are actions, not places (a volume to mount, a server to connect),
-/// as they read when they reach navigation as a path ([`PlaceKind::PaneEntry`]).
-pub use text::{MOUNT_PREFIX, SERVER_PREFIX};
 
 use crate::remote::RemotePath;
 use std::path::{Path, PathBuf};

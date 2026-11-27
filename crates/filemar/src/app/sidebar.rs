@@ -252,7 +252,12 @@ impl Root {
             tip.push('\n');
             tip.push_str(t("sidebar.disconnected"));
         }
-        let (open, tab, menu_row) = (row.open_action(), row.path.clone(), row.clone());
+        let (open, menu_row) = (row.open_action(), row.clone());
+        // A middle click opens the folder in a new tab; on a row that stands for an action it runs the action.
+        let middle = match row.action {
+            Some(_) => row.open_action(),
+            None => SideAction::GoNewTab(row.path.clone()),
+        };
         let fill = if current { Some(mix(p.content, p.accent, 0.18)) } else { None };
         // A file drag over the entry drops into that folder (not into a virtual folder or an unreachable location).
         let drop_folder = (!row.unreachable && !row.file && !row.is_virtual()).then(|| row.path.clone());
@@ -282,9 +287,7 @@ impl Root {
             .when(!file, |d| {
                 d.on_mouse_up(
                     MouseButton::Middle,
-                    cx.listener(move |root, _, window, cx| {
-                        root.side_action(SideAction::GoNewTab(tab.clone()), window, cx)
-                    }),
+                    cx.listener(move |root, _, window, cx| root.side_action(middle.clone(), window, cx)),
                 )
             })
             .on_mouse_down(
