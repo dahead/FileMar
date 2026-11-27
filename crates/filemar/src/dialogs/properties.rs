@@ -35,8 +35,8 @@ pub(super) enum PageMsg {
     Contents(FolderSize, bool),
     /// Bytes hashed so far by hash run `.0` of the page.
     HashProgress(u64, u64),
-    /// The result of hash run `.0` (an empty error: cancelled).
-    Hash(u64, Result<String, String>),
+    /// The result of hash run `.0`: the hex digest, or why there is none (a cancel carries `Cancelled`).
+    Hash(u64, std::io::Result<String>),
     /// Owner, permissions, version and signature.
     Details(FileDetails),
     /// Where a symbolic link or junction points.
@@ -183,8 +183,10 @@ impl Properties {
                         }
                     }
                     PageMsg::Hash(_, Ok(hex)) => page.hash = Hash::Done(hex),
-                    PageMsg::Hash(_, Err(e)) if e.is_empty() => page.hash = Hash::Idle,
-                    PageMsg::Hash(_, Err(e)) => page.hash = Hash::Failed(e),
+                    PageMsg::Hash(_, Err(e)) if filemar_core::control::Cancelled::is(&e) => page.hash = Hash::Idle,
+                    PageMsg::Hash(_, Err(e)) => {
+                        page.hash = Hash::Failed(filemar_core::tf!("common.cannot_read_file", e))
+                    }
                     PageMsg::Details(details) => {
                         page.mode_change.read(details.mode);
                         page.details = Some(details);
@@ -282,13 +284,6 @@ impl Properties {
                 if last.elapsed() >= Duration::from_millis(100) {
                     last = Instant::now();
                     send(PageMsg::HashProgress(run, done));
-                }
-            })
-            .map_err(|e| {
-                if filemar_core::control::Cancelled::is(&e) {
-                    String::new()
-                } else {
-                    filemar_core::tf!("common.cannot_read_file", e)
                 }
             });
             send(PageMsg::Hash(run, result));
