@@ -39,7 +39,36 @@ impl Root {
             Cmd::SyncNow => {
                 self.rsync_found(cx) && self.shown_sync_pair(cx).is_some_and(|id| !crate::sync::is_running(&id))
             }
-            _ => self.ops_command_enabled(cmd, cx),
+            Cmd::Undo => self.can_undo(),
+            Cmd::Redo => self.can_redo(),
+            // Item and folder commands while no list is shown (a list answers them in `list_command_enabled`).
+            Cmd::Rename
+            | Cmd::Delete
+            | Cmd::DeletePermanently
+            | Cmd::Cut
+            | Cmd::Copy
+            | Cmd::Paste
+            | Cmd::PasteIntoFolder
+            | Cmd::NewFolder
+            | Cmd::NewTextDocument
+            | Cmd::FolderColor(_)
+            | Cmd::ExtractHere
+            | Cmd::ExtractTo
+            | Cmd::RunAsAdmin
+            | Cmd::OpenWith
+            | Cmd::OpenInSystemFileManager
+            | Cmd::OpenInTerminal
+            | Cmd::ShowMoreOptions
+            | Cmd::CompressToZip
+            | Cmd::CreateShortcut
+            | Cmd::Open
+            | Cmd::CopyTo
+            | Cmd::MoveTo
+            | Cmd::CopyToOtherHalf
+            | Cmd::MoveToOtherHalf
+            | Cmd::OpenInNewTab
+            | Cmd::OpenInNewTabGroup => false,
+            _ => true,
         }
     }
 

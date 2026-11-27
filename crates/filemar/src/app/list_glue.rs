@@ -188,7 +188,8 @@ impl Root {
         });
     }
 
-    /// Whether a list command can run now (`None`: not a list command).
+    /// Whether a list command can run now (`None`: not a list command, or no list is shown). The one place for the
+    /// rules of the item and folder commands: menus, toolbars, palette, keyboard and running them all ask here.
     pub fn list_command_enabled(&self, cmd: Cmd, cx: &gpui::App) -> Option<bool> {
         let list = self.active_list()?;
         let l = list.read(cx);
@@ -202,7 +203,14 @@ impl Root {
             Cmd::RenameMultiple => l.selected_count() > 1 && (local || l.in_saved_search()) && l.deep_count() == 0,
             // Files only: folders and server items gray it out.
             Cmd::CompareFiles => l.can_compare_files(),
-            Cmd::Paste | Cmd::NewFolder | Cmd::NewTextDocument | Cmd::PasteIntoFolder if ro => false,
+            Cmd::Paste | Cmd::NewFolder | Cmd::NewTextDocument => !ro,
+            Cmd::PasteIntoFolder => !ro && self.selected_single_folder(cx).is_some(),
+            Cmd::Copy | Cmd::CopyTo => l.has_selection(),
+            Cmd::MoveTo => l.has_selection() && l.items_removable(),
+            Cmd::CopyToOtherHalf => l.has_selection() && self.other_half_folder().is_some(),
+            Cmd::MoveToOtherHalf => l.has_selection() && l.items_removable() && self.other_half_folder().is_some(),
+            // The system knows nothing of items on a server or in an archive.
+            Cmd::ShowMoreOptions => local,
             Cmd::FolderColor(_) => l.selected_folders() > 0 && local,
             Cmd::ToggleTag(n) => {
                 let tags = Shared::get(cx).settings.tags.as_ref().map_or(0, Vec::len);
@@ -223,7 +231,6 @@ impl Root {
             Cmd::Zoom(larger) => l.can_zoom(larger),
             Cmd::CompressToZip | Cmd::CreateShortcut => l.has_selection() && local,
             Cmd::Open => l.has_selection() || l.has_picked(),
-            Cmd::Copy => l.has_selection(),
             Cmd::SelectDuplicates(_) => l.has_duplicate_groups(),
             Cmd::ReplaceWithHardLinks => l.in_compare_view() && l.has_selection(),
             Cmd::SelectDifferences
