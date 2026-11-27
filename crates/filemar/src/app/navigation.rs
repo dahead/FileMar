@@ -16,9 +16,9 @@ const MENU_FOLDERS: usize = 15;
 impl Root {
     /// Shows `path` in the active tab (recorded in its history).
     pub fn go(&mut self, path: PathBuf, cx: &mut Context<Self>) {
-        // A shell cannot change into a virtual or server folder: it opens in a new tab, the shell stays as it is.
-        let kind = crate::archive::kind_of(&path);
-        let unreachable = kind.is_virtual() || kind.is_remote();
+        // A shell changes only into a folder on this computer: a virtual folder, a server's folder or one inside an
+        // archive opens in a new tab, the shell stays as it is.
+        let unreachable = crate::archive::place(path.clone()).local_folder().is_none();
         if unreachable && self.tabs.active_tab().terms.shell_tab {
             let group = self.tabs.active_tab().group.clone();
             self.tabs.open(path, None, group, true);
