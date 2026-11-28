@@ -5,7 +5,7 @@
 //! the system already split (Linux `argv`) are tokens of their own; only an Explorer switch glued to its value
 //! (`/select,/home/me/a.txt`) is split at its comma.
 
-use super::Args;
+use super::args::Args;
 
 /// Explorer's switches. `/root` and `/e` simply show the folder that follows; `/idlist` takes a shell item handle
 /// (`:1234:5678`) that filemar cannot read and skips.
@@ -76,7 +76,7 @@ pub fn parse(tokens: impl IntoIterator<Item = String>) -> Args {
             match lower.as_str() {
                 "/select" => select_next = true,
                 "/idlist" => skip_next = true,
-                super::NEW_WINDOW_SWITCH => args.new_window = true,
+                super::args::NEW_WINDOW_SWITCH => args.new_window = true,
                 s if s.starts_with("--") => args.switches.push(lower),
                 // "/n", "/e", "/root", "/separate": filemar shows the folder in its own window.
                 _ => {}

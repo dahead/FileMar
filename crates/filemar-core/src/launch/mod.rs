@@ -7,9 +7,11 @@
 //! [`Lookup`]), and [`Target::to_forward`] / [`Target::from_forward`] carry a resolved target to the running instance,
 //! so it never resolves relative paths against its own working folder or looks at the disk.
 
+mod args;
 mod tokens;
 mod url;
 
+pub use args::{Args, FROM_PID_SWITCH, NEW_WINDOW_SWITCH};
 pub use tokens::{from_argv, from_raw, parse};
 pub(crate) use url::{file_url_to_path, percent_decode};
 
@@ -17,42 +19,12 @@ use crate::copy_path::PathStyle;
 use crate::place::{Place, PlaceKind, PlaceRules};
 use std::path::{Path, PathBuf};
 
-/// filemar's own switch: a new window instead of a tab in the running instance's window.
-pub const NEW_WINDOW_SWITCH: &str = "--new-window";
-
-/// filemar's switch for a restart: `--from-pid=<id>`, the process being replaced (it waits for that one to quit).
-pub const FROM_PID_SWITCH: &str = "--from-pid";
-
 /// Explorer's name for "This PC".
 pub(crate) const THIS_PC_CLSID: &str = "::{20D04FE0-3AEA-1069-A2D8-08002B30309D}";
 
 /// Forwarded to the running instance: open a folder (`--open <folder> <name to select or "">`) or a file.
 const FORWARD_FOLDER: &str = "--open";
 const FORWARD_FILE: &str = "--open-file";
-
-/// The tokens of a command line, not yet resolved.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Args {
-    /// The folder (or file, shell folder, URL) to show.
-    pub path: Option<String>,
-    /// The item to select (`/select,<item>`): its folder is shown with it selected.
-    pub select: Option<String>,
-    /// [`NEW_WINDOW_SWITCH`] was given.
-    pub new_window: bool,
-    /// Other `--switches`, lowercase (autostart, restart).
-    pub switches: Vec<String>,
-}
-
-impl Args {
-    pub fn has_switch(&self, switch: &str) -> bool {
-        self.switches.iter().any(|s| s == switch)
-    }
-
-    /// The process id of [`FROM_PID_SWITCH`].
-    pub fn from_pid(&self) -> Option<u32> {
-        self.switches.iter().find_map(|s| s.strip_prefix(FROM_PID_SWITCH)?.strip_prefix('=')?.parse().ok())
-    }
-}
 
 /// What a command line asks filemar to show.
 #[derive(Clone, Debug, PartialEq, Eq)]

@@ -1,6 +1,6 @@
 //! Why checking for, downloading or preparing an update failed.
 
-use super::Version;
+use super::release::Version;
 use super::signature::SignatureError;
 use crate::control::Cancelled;
 use crate::i18n::t;

@@ -1,7 +1,7 @@
 //! The criteria of a saved search, compiled once per run, and the run itself: a walk below the folder that checks
 //! every entry against the criteria, then (with a content text) the full-text search of the files that passed.
 
-use super::{Modified, Period, SavedSearch};
+use super::definition::{Modified, Period, SavedSearch};
 use crate::control::Control;
 use crate::dir_reader::DirReader;
 use crate::listing::filter::{Kind, TextFilter};
@@ -41,7 +41,7 @@ impl Criteria {
         let (since, until) = date_range(&search.modified, now);
         Self {
             name: TextFilter::new(&search.name_pattern),
-            extensions: super::parse_extensions(&search.extensions),
+            extensions: super::definition::parse_extensions(&search.extensions),
             min_size: search.min_size.map_or(0, |s| s.bytes()),
             max_size: search.max_size.map_or(u64::MAX, |s| s.bytes()),
             sized: search.min_size.is_some() || search.max_size.is_some(),

@@ -10,7 +10,7 @@ measured at commit `0d0e358e` (2026-11-28).
 |---|---|---|---|---|
 | Phase 1 | analysis, target, rules, plan (this document) | done 2026-11-28, approved with changes, amended after the review (below) | – | `566a7767`, `d288bdf4`, `c260cd7d` |
 | M0 | architecture check, baseline, lints | done 2026-11-28 | `done-arch-check` | `ddfa962e` |
-| M1 | core: cycles and leaf contexts | in progress: (a)–(f) done | `done-arch-core-graph` | (a) `50ebe2aa`, (b) `de3d1785`, (c) `ecb9a11e`, (d) `692daadb`, (e) `66f6fdda`, (f) this commit |
+| M1 | core: cycles and leaf contexts | in progress: (a)–(f) done, (g) half | `done-arch-core-graph` | (a) `50ebe2aa`, (b) `de3d1785`, (c) `ecb9a11e`, (d) `692daadb`, (e) `66f6fdda`, (f) `343eac60`, (g) this commit and the next |
 | M2 | core: objects (Term, Engine, Scene, …), facades, `pub` | open | `done-arch-core` | – |
 | M3 | crate splits: i18n runtime, filemar-term, filemar-fs (with its ports), filemar-scenes | open | `done-arch-crates` | – |
 | M4 | platform and remote adapters | open | `done-arch-adapters` | – |
@@ -701,7 +701,7 @@ session + `TermView`; `Icons` → cache + worker pool; `Shared` → see B.5.
 | R6 | Size: fields per struct ≤ 12; inherent methods per type ≤ 30; lines per file ≤ 600 (aim 400; > 400 is reported, not failed) | 12 / 30 / 600 | arch check `type-fields`, `type-methods`, `file-lines` |
 | R7 | Visibility: the app crate uses no bare `pub`; library crates declare `pub mod` only for facades (top-level contexts) and `pub` items only where re-exported from a facade | – | rustc `unreachable_pub`; arch check `pub-mod` |
 | R8 | Statics (`static`, `thread_local!`) only from the allow list, each with a reason | today's 78, no new | arch check `static` |
-| R9 | Uses of an object's non-private field outside its module subtree | 0 | arch check `open-field-use` (falls to 0 with R4) |
+| R9 | Uses of an object's non-private field outside its module subtree | 0 | arch check `open-field-use`, counted per type (falls to 0 with R4) |
 | R10 | Threads are started only in `worker.rs`, the platform adapters, the remote runtime and the core pools | – | arch check `thread` |
 | R11 | Settings are written only through `Shared::change_settings` (`update_global::<Shared` only in `shared.rs`) | – | arch check `settings-write` |
 | R12 | Every `#[allow]` says why | – | clippy `allow_attributes_without_reason` |

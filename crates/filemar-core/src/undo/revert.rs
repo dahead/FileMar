@@ -1,7 +1,7 @@
 //! Reverting an undo step. Every kind returns its inverse built from the items it actually reverted, so a partly
 //! failed undo can still be redone for the part that worked.
 
-use super::UndoEntry;
+use super::entry::UndoEntry;
 use crate::control::Control;
 use crate::file_ops::attrs::Attributes;
 use crate::file_ops::{self, FixedDecision, OpContext, OpError, Progress, Resolution, Trash};

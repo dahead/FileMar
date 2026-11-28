@@ -159,7 +159,7 @@ fn files(model: &Model, rules: &Rules, out: &mut Vec<Finding>) {
 }
 
 /// Uses of an object's non-private field outside the module subtree that defines the object (fields whose name
-/// belongs to one struct only, so the use can be attributed).
+/// belongs to one struct only, so the use can be attributed), counted per type, so moving code keeps its key.
 fn field_uses(model: &Model, out: &mut Vec<Finding>) {
     let unique = model.unique_fields();
     for file in &model.ws.files {
@@ -170,8 +170,7 @@ fn field_uses(model: &Model, out: &mut Vec<Finding>) {
             let inside = file.target == ty.target && u.module.starts_with(&ty.module);
             if ty.mutates && open && !inside {
                 let path = model.type_path(id);
-                let key = format!("{path} {}", file.path);
-                out.push(finding("open-field-use", key, 1, format!("{}:{}", file.path, u.line), path));
+                out.push(finding("open-field-use", path.clone(), 1, format!("{}:{}", file.path, u.line), path));
             }
         }
     }

@@ -5,7 +5,7 @@
 //! caller derives from the item (its size, a folder's entry count). Everything is flat index vectors: one sort when the
 //! items or the unit change, one pass when the weights change, binary searches per frame.
 
-use super::{TimeUnit, calendar};
+use super::{calendar, unit::TimeUnit};
 use std::ops::Range;
 
 /// One tower: the items of one unit of time.

@@ -3,7 +3,7 @@
 //! at local midnight (or the first valid time after it where the clocks jump at midnight); an hour skipped by a
 //! clock change is no boundary.
 
-use super::TimeUnit;
+use super::unit::TimeUnit;
 use crate::datetime::{DateFormat, day_start};
 use chrono::{DateTime, Datelike, Local, NaiveDate, TimeZone, Timelike, Weekday};
 use std::fmt::Write;

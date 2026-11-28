@@ -11,7 +11,7 @@
 //! straight from a station to each of its children: the main child stands straight below it, the others to its
 //! sides in their order. Since subtrees keep their order on every level, no two lines cross.
 
-use super::{Metrics, Orientation};
+use super::metrics::{Metrics, Orientation};
 use crate::scape::scan::{NONE, Tree};
 use std::ops::Range;
 

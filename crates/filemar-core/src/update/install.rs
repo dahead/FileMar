@@ -2,7 +2,8 @@
 //! A running program file may be renamed on Windows and Linux but not overwritten on Windows, so the running one
 //! becomes `<program>.old` and the new one takes its place; the next start removes the leftovers.
 
-use super::{Package, PackageKind, UpdateError};
+use super::UpdateError;
+use super::release::{Package, PackageKind};
 use crate::control::Control;
 use crate::hash::sha256_file;
 use std::fs::{self, File};
