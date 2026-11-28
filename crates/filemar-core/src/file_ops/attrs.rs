@@ -2,10 +2,8 @@
 //! platform's job ([`Attributes`]); this module computes the change that restores the previous state, so undo touches
 //! only what the change touched.
 
-use super::{OpOutcome, Phase, Progress};
-use crate::control::Control;
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 /// Flag: the item is read-only (Linux: no write bits).
 pub const READONLY: u32 = 1;
@@ -63,31 +61,4 @@ pub trait Attributes: Send + Sync {
     fn read(&self, path: &Path) -> io::Result<AttrState>;
     /// Applies `change`; a flag or time the platform does not have fails with `ErrorKind::Unsupported`.
     fn apply(&self, path: &Path, change: &AttrChange) -> io::Result<()>;
-}
-
-/// Applies `change` to every path; returns the outcome and, per item that changed, the change that restores its
-/// previous state (the undo entry's `Attributes`).
-pub fn set_attributes(
-    paths: &[PathBuf],
-    change: &AttrChange,
-    attrs: &dyn Attributes,
-    control: &Control,
-    progress: &Progress,
-) -> (OpOutcome, Vec<(PathBuf, AttrChange)>) {
-    progress.set_totals(0, paths.len() as u64);
-    progress.set_phase(Phase::Running);
-    let mut outcome = OpOutcome::default();
-    let mut previous = Vec::new();
-    for path in paths {
-        if control.checkpoint().is_err() {
-            break;
-        }
-        progress.set_current(path);
-        match attrs.read(path).and_then(|before| attrs.apply(path, change).map(|()| before)) {
-            Ok(before) => previous.push((path.clone(), before.restore(change))),
-            Err(e) => outcome.error(path, e.to_string()),
-        }
-        progress.add_items(1);
-    }
-    (outcome, previous)
 }

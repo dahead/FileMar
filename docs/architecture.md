@@ -341,7 +341,7 @@ call it (today's core module names, the fs/scenes context in brackets) and who i
 |---|---|---|---|
 | `DirReader` | fs `listing` | `search`, `saved_search` (fs `search`); `compare`, `compare_files` (fs `compare`); `disk_usage`, `folder_sizes` (fs `usage`); `scape`, `calendar`, `library` (scenes); the app's loader | platform (Linux, Windows) |
 | `Files` | fs `vfs` | `vfs::LocalFs`, `file_ops` (fs `transfer`), `archive` (extract, compress), `compare_files` (collect, link) | platform (Linux, Windows); fs's portable scan stand-in |
-| `Attributes` | fs `vfs` | `file_ops` (attribute changes); core `undo` (restore) | platform (Linux, Windows) |
+| `Attributes` | fs `vfs` | core `undo` (reverts an `UndoEntry::Attributes`); `file_ops::attrs::set_attributes`, which had no caller, was deleted after M1, and no code makes that entry today | platform (Linux, Windows) |
 | `Trash` | fs `transfer` | `file_ops`, `compare_files` (unlink); core `undo` (revert) | platform (`trash.rs`) |
 | `TagStore` | core `tags` | `undo` (revert); the app's tagging and tag index | platform (Linux, Windows) |
 | `PlaceRules` | fs `path` | `place` (`PlaceKind::of`, parents), core `launch` | fs's default rules; platform (`place_rules()`); the app's archive and op specs |
