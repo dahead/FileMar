@@ -1,4 +1,5 @@
-//! Unique ids for windows and tab groups, and unique temporary names (no external crate needed).
+//! Unique ids for windows and tab groups, unique temporary names and numbers unique in the process (tab ids; no
+//! external crate needed).
 
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -12,6 +13,12 @@ pub fn new_id() -> String {
     let a = mix(nanos ^ u64::from(std::process::id()).rotate_left(32));
     let b = mix(count.wrapping_add(nanos.rotate_left(17)));
     format!("{a:016x}{b:016x}")
+}
+
+/// A number unique within the process, never 0 (tab ids, which must stay unique across all windows of the process
+/// because tabs move between them). It shares [`new_id`]'s counter, which takes each count once either way.
+pub fn next_number() -> u64 {
+    COUNTER.fetch_add(1, Ordering::Relaxed) + 1
 }
 
 /// SplitMix64 finalizer: spreads the bits so ids do not look sequential.

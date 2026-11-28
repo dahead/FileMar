@@ -10,14 +10,6 @@ use filemar_fs::path::{Place, PlaceKind};
 use gpui::App;
 use std::borrow::Cow;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
-
-/// Tab ids are unique in the process, so animations keyed by id survive moving tabs between windows.
-static NEXT_ID: AtomicU64 = AtomicU64::new(1);
-
-pub(crate) fn new_tab_id() -> u64 {
-    NEXT_ID.fetch_add(1, Ordering::Relaxed)
-}
 
 pub(crate) struct Tab {
     id: u64,
@@ -49,7 +41,8 @@ impl Tab {
         saved: TabState,
     ) -> Self {
         Self {
-            id: new_tab_id(),
+            // Unique in the process, so animations keyed by id survive moving tabs between windows.
+            id: filemar_fs::ids::next_number(),
             place: crate::archive::place(path),
             history,
             group,

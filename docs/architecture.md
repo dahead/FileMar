@@ -1232,10 +1232,10 @@ index where they need them) instead of `&TabStrip`, so neither depends on the st
 methods, 6 fields; `TabBar` 28 and 11; `Tab` 27 and 8; `TabStrip` 27 and 5; no file over 400 lines. The bar's
 layout is a `BarFrame` record (items, units, chip widths, ghost, strip, tab width, the tab dropped onto), read through
 `TabBar::frame`; the tab bar's elements borrow its items instead of taking and returning the buffer. The tab id
-counter `NEXT_ID` moved with `Tab` into `tabs/tab.rs` and stays a baseline finding (taken over with `--accept`): no
-worker or code before GPUI reads it and it is no paint cache, so it does not fit the allow list; tabs are made
-without a context, so the counter goes when M8 gives the window parts one. Because of it `tabs` is not a clean area
-yet. Order of effects that changed: renaming or recoloring a group that does not exist marks the tabs changed (one
+counter `NEXT_ID` first moved with `Tab` into `tabs/tab.rs` as a baseline finding; afterwards (`TABIDCOMMIT`) tabs take
+their ids from fs's `ids` context (`ids::next_number`, a `u64` from the same process-wide counter as `ids::new_id`,
+never 0), which keeps them unique across the windows of the process, so the static is gone and `tabs` is a clean
+area. Order of effects that changed: renaming or recoloring a group that does not exist marks the tabs changed (one
 more session save, nothing else); the "pointer over the bar" flag, which was written and never read, is gone.
 Test plan: section 31.
 
