@@ -2,7 +2,7 @@
 //! differences. On Windows the crate initializes COM single-threaded (STA) per thread; the other COM users of
 //! this crate use the same model.
 
-use filemar_core::file_ops::Trash;
+use filemar_core::file_ops::{OpError, Trash};
 use filemar_core::paths::PathCase;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -36,7 +36,7 @@ impl SystemTrash {
 }
 
 impl Trash for SystemTrash {
-    fn trash(&self, paths: &[PathBuf]) -> Vec<(PathBuf, String)> {
+    fn trash(&self, paths: &[PathBuf]) -> Vec<OpError> {
         if paths.is_empty() || trash::delete_all(paths).is_ok() {
             return Vec::new();
         }
@@ -45,11 +45,11 @@ impl Trash for SystemTrash {
         paths
             .iter()
             .filter(|p| p.symlink_metadata().is_ok())
-            .filter_map(|p| trash::delete(p).err().map(|e| (p.clone(), message(&e))))
+            .filter_map(|p| trash::delete(p).err().map(|e| OpError::new(p.clone(), message(&e))))
             .collect()
     }
 
-    fn restore(&self, originals: &[PathBuf]) -> Vec<(PathBuf, String)> {
+    fn restore(&self, originals: &[PathBuf]) -> Vec<OpError> {
         if originals.is_empty() {
             return Vec::new();
         }
@@ -57,7 +57,7 @@ impl Trash for SystemTrash {
             Ok(items) => items,
             Err(e) => {
                 let text = message(&e);
-                return originals.iter().map(|p| (p.clone(), text.clone())).collect();
+                return originals.iter().map(|p| OpError::new(p.clone(), text.clone())).collect();
             }
         };
         // Each original under its own and its canonical key; items match against these (one pass over the trash).
@@ -84,7 +84,7 @@ impl Trash for SystemTrash {
                 Some(item) => trash::os_limited::restore_all([item]).map_err(|e| message(&e)),
             };
             if let Err(text) = result {
-                errors.push((original.clone(), text));
+                errors.push(OpError::new(original.clone(), text));
             }
         }
         errors

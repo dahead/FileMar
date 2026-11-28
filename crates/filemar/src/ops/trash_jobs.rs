@@ -27,9 +27,9 @@ pub fn restore(ids: &[OsString], platform: &dyn Platform, control: &Control, pro
                 progress.set_current(&path);
                 outcome.created.push(path);
             }
-            TrashRestored::Failed(path, message) => {
-                progress.set_current(&path);
-                error(&mut outcome, path, message);
+            TrashRestored::Failed(e) => {
+                progress.set_current(&e.path);
+                outcome.errors.push(e);
             }
             TrashRestored::NotFound => error(&mut outcome, PathBuf::from(&ids[i]), t("ops.not_trash")),
         }
@@ -52,8 +52,8 @@ pub fn purge(ids: Option<&[OsString]>, platform: &dyn Platform, control: &Contro
             }
             TrashPurged::Started(path) => progress.set_current(&path),
             TrashPurged::Done(_) => progress.add_items(1),
-            TrashPurged::Failed(path, message) => {
-                error(&mut outcome, path, message);
+            TrashPurged::Failed(e) => {
+                outcome.errors.push(e);
                 progress.add_items(1);
             }
         }

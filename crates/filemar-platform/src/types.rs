@@ -319,7 +319,7 @@ pub enum TrashRestored {
     /// Back at this path.
     Done(PathBuf),
     /// Not restored: its original path and why (the place is taken, the move failed).
-    Failed(PathBuf, String),
+    Failed(filemar_core::file_ops::OpError),
     /// No item with this id is in the trash (any more).
     NotFound,
 }
@@ -334,7 +334,7 @@ pub enum TrashPurged {
     /// Deleted the item that was at this path.
     Done(PathBuf),
     /// Not deleted: the item's original path and why.
-    Failed(PathBuf, String),
+    Failed(filemar_core::file_ops::OpError),
 }
 
 /// Extra facts about one file or folder for the properties dialog (read on a worker).

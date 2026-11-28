@@ -4,6 +4,7 @@
 //! and copied out like any file.
 
 use crate::{TrashEntry, TrashPurged, TrashRestored};
+use filemar_core::file_ops::OpError;
 use std::collections::{HashMap, HashSet};
 use std::ffi::{OsStr, OsString};
 use std::io;
@@ -46,7 +47,7 @@ pub fn purge_each(ids: Option<&[OsString]>, each: &mut dyn FnMut(TrashPurged) ->
         }
         let what = match trash::os_limited::purge_all([item]) {
             Ok(()) => TrashPurged::Done(original),
-            Err(e) => TrashPurged::Failed(original, message(&e)),
+            Err(e) => TrashPurged::Failed(OpError::new(original, message(&e))),
         };
         if !each(what) {
             break;
@@ -66,7 +67,7 @@ pub fn restore_each(ids: &[OsString], each: &mut dyn FnMut(usize, TrashRestored)
         Err(e) => {
             let text = message(&e);
             for i in 0..ids.len() {
-                if !each(i, TrashRestored::Failed(std::path::PathBuf::new(), text.clone())) {
+                if !each(i, TrashRestored::Failed(OpError::new(std::path::PathBuf::new(), text.clone()))) {
                     return;
                 }
             }
@@ -79,11 +80,11 @@ pub fn restore_each(ids: &[OsString], each: &mut dyn FnMut(usize, TrashRestored)
             Some(item) => {
                 let original = item.original_path();
                 if original.symlink_metadata().is_ok() {
-                    TrashRestored::Failed(original, filemar_core::i18n::t("common.already_exists").into())
+                    TrashRestored::Failed(OpError::new(original, filemar_core::i18n::t("common.already_exists")))
                 } else {
                     match trash::os_limited::restore_all([item]) {
                         Ok(()) => TrashRestored::Done(original),
-                        Err(e) => TrashRestored::Failed(original, message(&e)),
+                        Err(e) => TrashRestored::Failed(OpError::new(original, message(&e))),
                     }
                 }
             }

@@ -13,7 +13,7 @@ use super::unix_to_dos;
 use crate::control::Control;
 use crate::dir_reader::unix_secs;
 use crate::file_ops::scan::totals;
-use crate::file_ops::{Files, JobResult, OpOutcome, Phase, Progress};
+use crate::file_ops::{Files, JobResult, OpError, OpOutcome, Phase, Progress};
 use crate::naming::split_name;
 use std::cell::Cell;
 use std::fs::{self, File};
@@ -48,7 +48,7 @@ pub fn archive_name(dir: &Path, sources: &[PathBuf], format: ArchiveFormat) -> P
 const TAR_ITEM_OVERHEAD: u64 = 1024;
 
 /// Items that are not in the archive, each with the reason.
-pub type Skipped = Vec<(PathBuf, String)>;
+pub type Skipped = Vec<OpError>;
 
 /// Writes `sources` into the new archive `target` (`level` 0–9, `None`: [`DEFAULT_LEVEL`]), reporting bytes read to
 /// `progress`. Returns what had to be left out. A partial archive is deleted on error or cancellation. 7z cannot
@@ -98,9 +98,7 @@ pub fn compress_job(
     match compress(sources, target, format, level, control, progress, files) {
         Ok(skipped) => {
             outcome.created.push(target.to_path_buf());
-            for (path, reason) in skipped {
-                outcome.error(&path, reason);
-            }
+            outcome.errors.extend(skipped);
         }
         Err(_) if control.is_cancelled() => outcome.cancelled = true,
         Err(e) => outcome.error(target, e.to_string()),
@@ -131,7 +129,7 @@ impl Walk<'_> {
     /// Leaves `path` out of the archive and remembers why.
     pub fn skip(&self, path: &Path, reason: impl ToString) {
         let mut skipped = self.skipped.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        skipped.push((path.to_path_buf(), reason.to_string()));
+        skipped.push(OpError::new(path.to_path_buf(), reason.to_string()));
     }
 
     /// Visits every folder, file and link below the sources, depth first in name order. An error of `visit` ends

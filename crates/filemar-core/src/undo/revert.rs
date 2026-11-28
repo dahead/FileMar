@@ -4,7 +4,7 @@
 use super::UndoEntry;
 use crate::control::Control;
 use crate::file_ops::attrs::Attributes;
-use crate::file_ops::{self, Files, FixedDecision, OpContext, Progress, Resolution, Trash};
+use crate::file_ops::{self, Files, FixedDecision, OpContext, OpError, Progress, Resolution, Trash};
 use crate::folder_colors::FolderColors;
 use crate::paths::PathCase;
 use crate::tags::TagStore;
@@ -16,8 +16,8 @@ use std::sync::Arc;
 /// What [`undo`] did.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Reverted {
-    /// (path, message) for everything that could not be reverted.
-    pub errors: Vec<(PathBuf, String)>,
+    /// Everything that could not be reverted.
+    pub errors: Vec<OpError>,
     /// The step that does again what was reverted (`None` when nothing was).
     pub redo: Option<UndoEntry>,
 }
@@ -29,7 +29,7 @@ struct Env<'a> {
     attrs: &'a dyn Attributes,
     tags: &'a dyn TagStore,
     colors: Option<&'a mut FolderColors>,
-    errors: Vec<(PathBuf, String)>,
+    errors: Vec<OpError>,
 }
 
 /// The stores an undo step may change besides moving files: attributes and tags.
@@ -68,7 +68,7 @@ impl Env<'_> {
                 let (taken, free): (Vec<&PathBuf>, Vec<&PathBuf>) =
                     paths.iter().partition(|p| p.symlink_metadata().is_ok());
                 let already = crate::i18n::t("common.already_exists");
-                self.errors.extend(taken.into_iter().map(|p| (p.clone(), already.to_owned())));
+                self.errors.extend(taken.into_iter().map(|p| OpError::new(p.clone(), already)));
                 let free: Vec<PathBuf> = free.into_iter().cloned().collect();
                 let failed = self.trash.restore(&free);
                 let restored = without(free, &failed);
@@ -88,7 +88,7 @@ impl Env<'_> {
                     let applied = self.attrs.read(path).and_then(|now| self.attrs.apply(path, change).map(|()| now));
                     match applied {
                         Ok(now) => inverse.push((path.clone(), now.restore(change))),
-                        Err(e) => self.errors.push((path.clone(), e.to_string())),
+                        Err(e) => self.errors.push(OpError::new(path.clone(), e.to_string())),
                     }
                 }
                 Some(UndoEntry::Attributes { previous: inverse })
@@ -100,7 +100,7 @@ impl Env<'_> {
                         self.tags.read(path).and_then(|now| self.tags.write(path, value.as_deref()).map(|()| now));
                     match written {
                         Ok(now) => inverse.push((path.clone(), now)),
-                        Err(e) => self.errors.push((path.clone(), e.to_string())),
+                        Err(e) => self.errors.push(OpError::new(path.clone(), e.to_string())),
                     }
                 }
                 Some(UndoEntry::Tags { previous: inverse })
@@ -114,7 +114,7 @@ impl Env<'_> {
                 let (files, trash) = (self.files.as_ref(), self.trash.as_ref());
                 let (done, errors) =
                     crate::compare_files::link(pairs, files, trash, &Control::new(), &Progress::default());
-                self.errors.extend(errors.into_iter().map(|e| (e.path, e.message)));
+                self.errors.extend(errors);
                 Some(UndoEntry::Linked { pairs: done })
             }
             UndoEntry::SavedSearch { before, after, index } => {
@@ -127,7 +127,7 @@ impl Env<'_> {
         let reversed: Vec<(OsString, OsString)> =
             pairs.iter().rev().map(|(old, new)| (new.clone(), old.clone())).collect();
         let result = crate::rename::execute(folder, &reversed, self.case);
-        self.errors.extend(result.errors.into_iter().map(|(name, e)| (folder.join(name), e)));
+        self.errors.extend(result.errors);
         if let Some(colors) = self.colors.as_deref_mut() {
             for (from, to) in &result.done {
                 colors.move_path(&folder.join(from), &folder.join(to));
@@ -146,7 +146,7 @@ impl Env<'_> {
                     }
                     back.push((to.clone(), from.clone()));
                 }
-                Err(e) => self.errors.push((to.clone(), e.to_string())),
+                Err(e) => self.errors.push(OpError::new(to.clone(), e.to_string())),
             }
         }
         UndoEntry::Move { pairs: back }
@@ -154,11 +154,11 @@ impl Env<'_> {
 }
 
 /// `paths` without those `failed` names (a set, so a large undo stays linear).
-fn without(paths: Vec<PathBuf>, failed: &[(PathBuf, String)]) -> Vec<PathBuf> {
+fn without(paths: Vec<PathBuf>, failed: &[OpError]) -> Vec<PathBuf> {
     if failed.is_empty() {
         return paths;
     }
-    let failed: std::collections::HashSet<&PathBuf> = failed.iter().map(|(p, _)| p).collect();
+    let failed: std::collections::HashSet<&PathBuf> = failed.iter().map(|e| &e.path).collect();
     paths.into_iter().filter(|p| !failed.contains(p)).collect()
 }
 

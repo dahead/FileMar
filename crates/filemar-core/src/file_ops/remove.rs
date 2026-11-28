@@ -42,8 +42,8 @@ pub fn trash(sources: &[PathBuf], ctx: &OpContext, control: &Control, progress: 
         }
         let failed = ctx.trash.trash(batch);
         for path in batch {
-            match failed.iter().find(|(p, _)| p == path) {
-                Some((_, message)) => outcome.error(path, message.clone()),
+            match failed.iter().find(|e| e.path == *path) {
+                Some(e) => outcome.error(path, e.message.clone()),
                 None if path.symlink_metadata().is_ok() => {
                     outcome.error(path, crate::i18n::t("ops.still_exists_after_moving"))
                 }

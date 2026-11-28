@@ -5,6 +5,7 @@
 
 use super::Root;
 use crate::shared::Shared;
+use filemar_core::file_ops::OpError;
 use filemar_core::i18n::t;
 use filemar_core::undo::{self, UndoEntry};
 use filemar_core::{tf, tn};
@@ -95,26 +96,30 @@ impl Root {
         }
         if let UndoEntry::Tags { previous } = &entry {
             let index = &Shared::get(cx).tag_index;
-            for (path, value) in previous.iter().filter(|(p, _)| !errors.iter().any(|(e, _)| e == p)) {
+            for (path, value) in previous.iter().filter(|(p, _)| !errors.iter().any(|e| e.path == *p)) {
                 index.send(crate::tag_index::Msg::Set(path.clone(), value.clone()));
             }
         }
         self.refresh_folders(&entry.folders(), cx);
         let text = match (redo, &errors[..]) {
             (false, []) => tf!("ops.undone", undo_what(&entry)),
-            (false, [(path, e)]) => tf!("ops.could_not_undo", undo_what(&entry), path.display(), e),
-            (false, [(_, e), ..]) => tn!("ops.could_not_undo_items", errors.len(), undo_what(&entry), errors.len(), e),
+            (false, [e]) => tf!("ops.could_not_undo", undo_what(&entry), e.path.display(), e.message),
+            (false, [e, ..]) => {
+                tn!("ops.could_not_undo_items", errors.len(), undo_what(&entry), errors.len(), e.message)
+            }
             (true, []) => tf!("ops.redone", redo_what(&entry)),
-            (true, [(path, e)]) => tf!("ops.could_not_redo", redo_what(&entry), path.display(), e),
-            (true, [(_, e), ..]) => tn!("ops.could_not_redo_items", errors.len(), redo_what(&entry), errors.len(), e),
+            (true, [e]) => tf!("ops.could_not_redo", redo_what(&entry), e.path.display(), e.message),
+            (true, [e, ..]) => {
+                tn!("ops.could_not_redo_items", errors.len(), redo_what(&entry), errors.len(), e.message)
+            }
         };
         self.show_message(text, !errors.is_empty(), cx);
     }
 }
 
 /// The (from, to) moves of the items `entry` renamed or moved that were put back (not those in `errors`).
-fn moved_back(entry: &UndoEntry, errors: &[(PathBuf, String)], out: &mut Vec<(PathBuf, PathBuf)>) {
-    let failed = |p: &Path| errors.iter().any(|(e, _)| e == p);
+fn moved_back(entry: &UndoEntry, errors: &[OpError], out: &mut Vec<(PathBuf, PathBuf)>) {
+    let failed = |p: &Path| errors.iter().any(|e| e.path == p);
     match entry {
         UndoEntry::Rename { folder, pairs } => {
             let back = pairs.iter().map(|(old, new)| (folder.join(new), folder.join(old)));

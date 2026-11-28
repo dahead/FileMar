@@ -1,6 +1,7 @@
 //! Executing renames in one folder, including swaps (A -> B, B -> A) and case-only changes: every target
 //! that is also a source name first goes to a temporary name, then to its target.
 
+use crate::file_ops::OpError;
 use crate::paths::PathCase;
 use std::ffi::{OsStr, OsString};
 use std::path::Path;
@@ -10,26 +11,27 @@ use std::path::Path;
 pub struct RenameResult {
     /// Renames that happened (old, new): the undo entry.
     pub done: Vec<(OsString, OsString)>,
-    /// (name, message) per failed rename.
-    pub errors: Vec<(OsString, String)>,
+    /// One per failed rename, by the item's old path.
+    pub errors: Vec<OpError>,
 }
 
 /// Renames `pairs` (old name, new name) inside `folder`. Never overwrites an existing file.
 pub fn execute(folder: &Path, pairs: &[(OsString, OsString)], case: PathCase) -> RenameResult {
     let mut result = RenameResult::default();
     let is_source = |name: &OsStr| pairs.iter().any(|(old, _)| case.os_eq(old, name));
+    let failed = |old: &OsStr, message: String| OpError::new(folder.join(old), message);
     let mut parked: Vec<(OsString, OsString, OsString)> = Vec::new(); // (old, temp, new)
     for (old, new) in pairs.iter().filter(|(old, new)| old != new) {
         if is_source(new) {
             let temp = OsString::from(format!("~filemar-rename-{}", crate::ids::new_id()));
             match rename(folder, old, &temp) {
                 Ok(()) => parked.push((old.clone(), temp, new.clone())),
-                Err(e) => result.errors.push((old.clone(), e)),
+                Err(e) => result.errors.push(failed(old, e)),
             }
         } else {
             match rename(folder, old, new) {
                 Ok(()) => result.done.push((old.clone(), new.clone())),
-                Err(e) => result.errors.push((old.clone(), e)),
+                Err(e) => result.errors.push(failed(old, e)),
             }
         }
     }
@@ -39,9 +41,9 @@ pub fn execute(folder: &Path, pairs: &[(OsString, OsString)], case: PathCase) ->
             Err(e) => {
                 // Put it back under its old name if that is still free.
                 if let Err(back) = rename(folder, &temp, &old) {
-                    result.errors.push((old.clone(), crate::tf!("rename.left_as", e, temp.to_string_lossy(), back)));
+                    result.errors.push(failed(&old, crate::tf!("rename.left_as", e, temp.to_string_lossy(), back)));
                 } else {
-                    result.errors.push((old, e));
+                    result.errors.push(failed(&old, e));
                 }
             }
         }

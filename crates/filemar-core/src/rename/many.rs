@@ -3,27 +3,27 @@
 //! `UndoEntry::Rename`, several give an `UndoEntry::Batch` of them.
 
 use super::execute;
-use crate::file_ops::{JobResult, OpOutcome, Phase, Progress};
+use crate::file_ops::{JobResult, OpError, OpOutcome, Phase, Progress};
 use crate::paths::PathCase;
 use crate::undo::UndoEntry;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 /// Renames every `(source, target)` pair. A target is a new name or a full path in the source's own folder.
-/// Returns the undo step (if anything was renamed) and (path, message) per failed pair.
-pub fn execute_many(pairs: &[(PathBuf, PathBuf)], case: PathCase) -> (Option<UndoEntry>, Vec<(PathBuf, String)>) {
+/// Returns the undo step (if anything was renamed) and an error per failed pair.
+pub fn execute_many(pairs: &[(PathBuf, PathBuf)], case: PathCase) -> (Option<UndoEntry>, Vec<OpError>) {
     let same = |a: &Path, b: &Path| case.path_key(a) == case.path_key(b);
     let mut errors = Vec::new();
     // (folder, its pairs), in the order the folders first appear.
     let mut groups: Vec<(PathBuf, Vec<(OsString, OsString)>)> = Vec::new();
     for (source, target) in pairs {
         let (Some(folder), Some(old)) = (source.parent(), source.file_name()) else {
-            errors.push((source.clone(), crate::i18n::t("common.not_found").into()));
+            errors.push(OpError::new(source.clone(), crate::i18n::t("common.not_found")));
             continue;
         };
         let same_folder = target.parent().is_none_or(|p| p.as_os_str().is_empty() || same(p, folder));
         let Some(new) = target.file_name().filter(|_| same_folder) else {
-            errors.push((source.clone(), crate::i18n::t("rename.rename_must_stay_items").into()));
+            errors.push(OpError::new(source.clone(), crate::i18n::t("rename.rename_must_stay_items")));
             continue;
         };
         let pair = (old.to_owned(), new.to_owned());
@@ -35,7 +35,7 @@ pub fn execute_many(pairs: &[(PathBuf, PathBuf)], case: PathCase) -> (Option<Und
     let mut done = Vec::new();
     for (folder, group) in groups {
         let result = execute(&folder, &group, case);
-        errors.extend(result.errors.into_iter().map(|(name, e)| (folder.join(name), e)));
+        errors.extend(result.errors);
         if !result.done.is_empty() {
             done.push(UndoEntry::Rename { folder, pairs: result.done });
         }
@@ -53,9 +53,6 @@ pub fn rename_many_job(pairs: &[(PathBuf, PathBuf)], case: PathCase, progress: &
     }
     let (undo, errors) = execute_many(pairs, case);
     progress.add_items(pairs.len() as u64);
-    let mut outcome = OpOutcome::default();
-    for (path, message) in errors {
-        outcome.error(Path::new(&path), message);
-    }
+    let outcome = OpOutcome { errors, ..Default::default() };
     JobResult { outcome, undo }
 }

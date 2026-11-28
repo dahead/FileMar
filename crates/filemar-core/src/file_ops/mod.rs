@@ -66,23 +66,23 @@ pub struct OpRequest {
 
 /// Recycle bin / trash, provided by the platform layer.
 pub trait Trash: Send + Sync {
-    /// Moves `paths` to the trash; returns (path, message) for every path that could not be moved.
-    fn trash(&self, paths: &[PathBuf]) -> Vec<(PathBuf, String)>;
-    /// Restores, for each of `originals`, the most recently trashed item that came from there (undo); returns
-    /// (path, message) for every path that could not be restored. One call for all of them, so the trash is
-    /// listed once and not once per item.
-    fn restore(&self, originals: &[PathBuf]) -> Vec<(PathBuf, String)>;
+    /// Moves `paths` to the trash; returns an error for every path that could not be moved.
+    fn trash(&self, paths: &[PathBuf]) -> Vec<OpError>;
+    /// Restores, for each of `originals`, the most recently trashed item that came from there (undo); returns an
+    /// error for every path that could not be restored. One call for all of them, so the trash is listed once and
+    /// not once per item.
+    fn restore(&self, originals: &[PathBuf]) -> Vec<OpError>;
 }
 
 /// For tests and platforms without a trash: every request fails.
 pub struct NoTrash;
 
 impl Trash for NoTrash {
-    fn trash(&self, paths: &[PathBuf]) -> Vec<(PathBuf, String)> {
-        paths.iter().map(|p| (p.clone(), crate::i18n::t("ops.no_trash_available").to_owned())).collect()
+    fn trash(&self, paths: &[PathBuf]) -> Vec<OpError> {
+        paths.iter().map(|p| OpError::new(p.clone(), crate::i18n::t("ops.no_trash_available"))).collect()
     }
 
-    fn restore(&self, originals: &[PathBuf]) -> Vec<(PathBuf, String)> {
+    fn restore(&self, originals: &[PathBuf]) -> Vec<OpError> {
         self.trash(originals)
     }
 }
@@ -96,10 +96,23 @@ pub struct OpContext {
     pub conflicts: Arc<dyn ConflictHandler>,
 }
 
+/// What went wrong with one item: its path and the text the user reads (translated where it is made).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct OpError {
     pub path: PathBuf,
     pub message: String,
+}
+
+impl OpError {
+    pub fn new(path: PathBuf, message: impl Into<String>) -> Self {
+        Self { path, message: message.into() }
+    }
+}
+
+impl std::fmt::Display for OpError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}: {}", self.path.display(), self.message)
+    }
 }
 
 /// What actually happened; the basis for the undo entry.
@@ -118,11 +131,11 @@ pub struct OpOutcome {
 impl OpOutcome {
     /// Errors as "path: message" lines, for copying to the clipboard.
     pub fn errors_text(&self) -> String {
-        self.errors.iter().map(|e| format!("{}: {}", e.path.display(), e.message)).collect::<Vec<_>>().join("\n")
+        self.errors.iter().map(OpError::to_string).collect::<Vec<_>>().join("\n")
     }
 
     pub(crate) fn error(&mut self, path: &Path, message: impl Into<String>) {
-        self.errors.push(OpError { path: path.to_path_buf(), message: message.into() });
+        self.errors.push(OpError::new(path.to_path_buf(), message));
     }
 }
 

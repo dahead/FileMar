@@ -294,9 +294,9 @@ impl Root {
             self.record_undo(entry, cx);
         }
         let message = match result.errors.first() {
-            Some((name, e)) => {
-                let n = result.errors.len();
-                (filemar_core::tn!("app.not_renamed", n, n, name.to_string_lossy(), e), true)
+            Some(e) => {
+                let (n, name) = (result.errors.len(), e.path.file_name().unwrap_or_default().to_string_lossy());
+                (filemar_core::tn!("app.not_renamed", n, n, name, e.message), true)
             }
             None => (filemar_core::tn!("app.items_renamed", result.done.len()), false),
         };

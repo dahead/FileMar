@@ -41,7 +41,7 @@ pub fn link(
         match link_one(pair, files, trash) {
             Ok(true) => done.push(pair.clone()),
             Ok(false) => {}
-            Err(message) => errors.push(OpError { path: pair.duplicate.clone(), message }),
+            Err(message) => errors.push(OpError::new(pair.duplicate.clone(), message)),
         }
         progress.add_items(1);
     }
@@ -49,14 +49,14 @@ pub fn link(
 }
 
 /// Takes back [`link`]: each link that is still a name of its kept file goes, and the duplicate comes back from
-/// the trash; returns the pairs taken back and (path, message) for the others.
-pub fn unlink(pairs: &[LinkPair], files: &dyn Files, trash: &dyn Trash) -> (Vec<LinkPair>, Vec<(PathBuf, String)>) {
+/// the trash; returns the pairs taken back and the errors of the others.
+pub fn unlink(pairs: &[LinkPair], files: &dyn Files, trash: &dyn Trash) -> (Vec<LinkPair>, Vec<OpError>) {
     let mut done = Vec::new();
     let mut errors = Vec::new();
     for pair in pairs.iter().rev() {
         match unlink_one(pair, files, trash) {
             Ok(()) => done.push(pair.clone()),
-            Err(message) => errors.push((pair.duplicate.clone(), message)),
+            Err(message) => errors.push(OpError::new(pair.duplicate.clone(), message)),
         }
     }
     done.reverse();
@@ -84,9 +84,9 @@ fn link_one(pair: &LinkPair, files: &dyn Files, trash: &dyn Trash) -> Result<boo
     hidden.push(".filemar-link");
     let temp = crate::naming::unique_name(dir, &hidden, false, "");
     fs::hard_link(&pair.kept, &temp).map_err(|e| describe(&e))?;
-    if let Some((_, message)) = trash.trash(std::slice::from_ref(&pair.duplicate)).pop() {
+    if let Some(e) = trash.trash(std::slice::from_ref(&pair.duplicate)).pop() {
         let _ = fs::remove_file(&temp);
-        return Err(message);
+        return Err(e.message);
     }
     if let Err(e) = fs::rename(&temp, &pair.duplicate) {
         // The duplicate comes back; the link goes.
@@ -107,10 +107,10 @@ fn unlink_one(pair: &LinkPair, files: &dyn Files, trash: &dyn Trash) -> Result<(
         return Err(t("compare.no_longer_linked").to_owned());
     }
     fs::remove_file(&pair.duplicate).map_err(|e| describe(&e))?;
-    if let Some((_, message)) = trash.restore(std::slice::from_ref(&pair.duplicate)).pop() {
+    if let Some(e) = trash.restore(std::slice::from_ref(&pair.duplicate)).pop() {
         // No hole where the duplicate was: the link comes back.
         let _ = fs::hard_link(&pair.kept, &pair.duplicate);
-        return Err(message);
+        return Err(e.message);
     }
     Ok(())
 }
