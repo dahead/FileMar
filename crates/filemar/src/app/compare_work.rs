@@ -132,8 +132,8 @@ pub(super) fn run(job: Job, control: &Control, progress: &Progress, cache: &Mute
                     let mut bytes = |pair: &BytePair| same_bytes(pair, control, cache);
                     let Ok(verdict) = walk.same(&path_a, &path_b, &key, control, &mut bytes) else { break };
                     let mut cache = lock(cache);
-                    // A verdict that rests on times where bytes were wanted (a file that could not be read, or a
-                    // stopped compare) is not kept: comparing again reads that file again.
+                    // A verdict that rests on what could not be read (a file whose times stood in for its bytes, a
+                    // folder left out, a stopped compare) is not kept: comparing again reads it again.
                     if cache.generation == generation && !verdict.unread && !control.is_cancelled() {
                         cache.trees.insert(key, (stamp, verdict.same));
                     }

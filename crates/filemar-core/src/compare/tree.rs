@@ -3,7 +3,7 @@
 //! size, size alone, or bytes). The walk reads both folders level by level and ends at the first difference;
 //! byte comparisons wait until the whole tree matched by names and sizes, so a cheap difference spares them.
 //! Linked folders and mounted file systems below are not entered (they compare by existence), and a folder that
-//! cannot be read on either side is left out.
+//! cannot be read on either side is left out (a "same" verdict then says [`Verdict::unread`]).
 
 use super::{CompareMode, CompareOptions};
 use crate::control::{Cancelled, Control};
@@ -31,8 +31,8 @@ pub struct BytePair<'a> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Verdict {
     pub same: bool,
-    /// The verdict rests on a pair of files that could not be read, whose times stood in for their bytes: it is no
-    /// content result (and must not be kept as one).
+    /// The verdict rests on what could not be read: a pair of files whose times stood in for their bytes, or a
+    /// folder left out. It must not be kept as a result.
     pub unread: bool,
 }
 
@@ -72,13 +72,13 @@ impl<'a> TreeCompare<'a> {
     ) -> Result<Verdict, Cancelled> {
         let mut levels: Vec<Level> = vec![(a.to_path_buf(), b.to_path_buf(), key.to_owned())];
         let mut by_bytes: Vec<FileStampedPair> = Vec::new();
+        let mut unread = false;
         while let Some(level) = levels.pop() {
             control.checkpoint()?;
-            if !self.same_level(level, &mut levels, &mut by_bytes) {
+            if !self.same_level(level, &mut levels, &mut by_bytes, &mut unread) {
                 return Ok(Verdict { same: false, unread: false });
             }
         }
-        let mut unread = false;
         for (a, b, key, stamp) in &by_bytes {
             control.checkpoint()?;
             let same = bytes(&BytePair { a, b, key, stamp: *stamp });
@@ -96,9 +96,18 @@ impl<'a> TreeCompare<'a> {
     }
 
     /// Compares the entries of one pair of folders: subfolders to enter go to `levels`, files whose bytes decide to
-    /// `by_bytes`. False at the first difference.
-    fn same_level(&self, (a, b, key): Level, levels: &mut Vec<Level>, by_bytes: &mut Vec<FileStampedPair>) -> bool {
-        let (Some(la), Some(lb)) = (read(self.reader, &a), read(self.reader, &b)) else { return true };
+    /// `by_bytes`. False at the first difference; a pair that cannot be read is left out and sets `unread`.
+    fn same_level(
+        &self,
+        (a, b, key): Level,
+        levels: &mut Vec<Level>,
+        by_bytes: &mut Vec<FileStampedPair>,
+        unread: &mut bool,
+    ) -> bool {
+        let (Some(la), Some(lb)) = (read(self.reader, &a), read(self.reader, &b)) else {
+            *unread = true;
+            return true;
+        };
         if la.len() != lb.len() {
             return false;
         }
