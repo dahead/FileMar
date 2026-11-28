@@ -270,6 +270,14 @@ Open question (product decision, not built): should the compare view mark a pair
 that could not be read ("content not readable"), at the top level and for a subfolder (B14), instead of showing
 the verdict by the times like any other?
 
+B15 – a folder that cannot be read on one side is left out by the subfolder walk (`TreeCompare::same_level`
+returns "same" for it), and that verdict was cached like any other, in every mode: once the folder is readable
+again, comparing again keeps the old "same". Reproduce: `A/s/t` and `B/s/t` with different contents, `chmod 000
+B/s/t`, compare with **Compare subfolders** (any mode): `s` same; `chmod 755 B/s/t`, compare again without F5:
+still same. Design: `same_level` reports an unreadable folder through the walk's `unread` flag (the one B14 added
+to `Verdict`), so a "same" verdict that skipped a folder says `unread` and is not cached; a difference found
+elsewhere stays a cached result, as for files. No other change; the compare view still shows the pair as before.
+
 ### A5 – Error handling is inconsistent
 
 Finding:
