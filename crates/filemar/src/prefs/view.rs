@@ -8,7 +8,7 @@ use super::{
     Page, SettingsDialog, SettingsEvent, about, custom, dates, favorites, files, folder_apps, icons, pages, sections,
     shortcuts, updates,
 };
-use crate::commands::key::Key;
+use crate::keys::Key;
 use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m};
 use crate::widgets::controls::{help_text, nav_item};

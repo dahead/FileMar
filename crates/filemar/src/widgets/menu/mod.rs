@@ -15,7 +15,7 @@ mod view;
 pub(crate) use entry::{MenuEntry, prune};
 pub(crate) use view::overlay;
 
-use crate::commands::key::Key;
+use crate::keys::Key;
 use crate::theme::metrics as m;
 use crate::widgets::cursor::{Move, Rows, page_rows};
 use entry::shallow_copy;

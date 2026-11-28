@@ -11,7 +11,7 @@ use super::super::text::{Align, Painter, Size};
 use super::Fps;
 use super::Overlay;
 use super::hud::key_label;
-use crate::commands::key::Key;
+use crate::keys::Key;
 use crate::list::view_cx::{ListRequest, ViewMut};
 use crate::shared::Shared;
 use crate::theme::fps as tf;

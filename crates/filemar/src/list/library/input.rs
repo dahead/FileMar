@@ -11,7 +11,7 @@ use super::super::geom::V2;
 use super::super::{FileList, ListEvent};
 use super::Library;
 use super::{Hit, Spot};
-use crate::commands::key::Key;
+use crate::keys::Key;
 use crate::list::view_cx::{ListRequest, ViewMut, ViewRead};
 use crate::theme::library as ts;
 use gpui::{

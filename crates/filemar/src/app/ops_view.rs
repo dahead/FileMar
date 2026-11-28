@@ -4,7 +4,7 @@
 
 use super::Root;
 use super::file_ops::OpsDialog;
-use crate::commands::key::Key;
+use crate::keys::Key;
 use crate::ops::{Operations, look, progress};
 use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m, mix};

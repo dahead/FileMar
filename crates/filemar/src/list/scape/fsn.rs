@@ -9,7 +9,7 @@ use super::super::FileList;
 use super::Scape;
 use super::arrive::names;
 use super::live::find_node;
-use crate::commands::key::Key;
+use crate::keys::Key;
 use crate::list::view_cx::{ListRequest, ViewMut, ViewRead};
 use crate::shared::Shared;
 use crate::theme::scape as sm;

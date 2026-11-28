@@ -3,7 +3,7 @@
 //! reason while nothing changes.
 
 use super::batch_rename::{BatchRename, RenameOutcome};
-use crate::commands::key::Key;
+use crate::keys::Key;
 use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m};
 use crate::widgets::controls::{self, chip_group, error_color, label_column, warn_color};

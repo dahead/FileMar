@@ -6,7 +6,7 @@
 
 use super::TermSession;
 use super::view::Selection;
-use crate::commands::key::Key;
+use crate::keys::Key;
 use crate::widgets::drag;
 use filemar_term::{self as terminal, Mods, MouseButton, MouseEvent};
 use filemar_term::{Modes, MouseMode};

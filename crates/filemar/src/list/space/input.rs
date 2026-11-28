@@ -10,7 +10,7 @@ use super::super::geom::V2;
 use super::super::{FileList, ListEvent};
 use super::NONE;
 use super::Space;
-use crate::commands::key::Key;
+use crate::keys::Key;
 use crate::list::view_cx::{ListRequest, ViewMut};
 use crate::theme::space as ts;
 use filemar_core::settings::ViewMode;

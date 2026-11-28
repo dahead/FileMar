@@ -6,8 +6,8 @@
 //! row's menu's Delete does; both keys never reach the list's selection while the pane has the keyboard.
 
 use super::Root;
-use crate::commands::key::KeyboardShortcut;
 use crate::commands::{Cmd, keymap};
+use crate::keys::KeyboardShortcut;
 use crate::shared::Shared;
 use crate::sidebar::{Row, Section};
 use crate::theme::{Palette, metrics as m};

@@ -1,6 +1,6 @@
 //! The command ids ([`Cmd`]), the menus of the menu bar and the shortcut helpers the command table is written with.
 
-use super::key::{Key, KeyboardShortcut, Modifiers};
+use crate::keys::{Key, KeyboardShortcut, Modifiers};
 use filemar_core::settings::ViewMode;
 use filemar_fs::listing::{FolderPlacement, SortKey};
 use filemar_i18n::tr_mark;

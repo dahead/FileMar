@@ -3,7 +3,7 @@
 //! on the target, exclude patterns (one per line), and "Preview": a dry run on a worker that counts the files to send and to
 //! delete. Save stores the pair; the dialog checks the input while typing and names what is missing.
 
-use crate::commands::key::Key;
+use crate::keys::Key;
 use crate::shared::Shared;
 use crate::theme::metrics as m;
 use crate::widgets::{self, InputEvent, TextInput, controls, modal};

@@ -7,7 +7,7 @@
 //! On success the window shows the share. filemar never stores the password: it goes to the system for this one
 //! call; "Remember" keeps the address and user (Windows with a drive letter: a persistent connection).
 
-use crate::commands::key::Key;
+use crate::keys::Key;
 use crate::shared::Shared;
 use crate::theme::metrics as m;
 use crate::widgets::dropdown::{DropdownSlot, choice_entries, dropdown};

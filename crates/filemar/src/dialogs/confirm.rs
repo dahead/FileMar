@@ -4,7 +4,7 @@
 //! operation is still running"; build them with [`Confirm::open_files`], [`Confirm::close_tabs`] and
 //! [`Confirm::exit_while_busy`].
 
-use crate::commands::key::Key;
+use crate::keys::Key;
 use crate::shared::Shared;
 use crate::theme::metrics as m;
 use crate::widgets::{button, modal, primary_button};

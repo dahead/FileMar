@@ -3,7 +3,7 @@
 //! [`SliderEvent::Changed`] while dragging and [`SliderEvent::Committed`] when the value is final (release, click,
 //! key), so expensive work (saving the settings) waits for the end.
 
-use crate::commands::key::Key;
+use crate::keys::Key;
 use crate::theme::{Palette, metrics as m, mix};
 use gpui::{
     App, Bounds, Context, EventEmitter, FocusHandle, Focusable, InteractiveElement as _, IntoElement, KeyDownEvent,

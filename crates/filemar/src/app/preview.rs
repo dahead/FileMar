@@ -3,7 +3,7 @@
 
 use super::Root;
 use crate::commands::Cmd;
-use crate::commands::key::Key;
+use crate::keys::Key;
 use crate::preview::{PreviewPane, QuickLook, QuickLookEvent};
 use crate::shared::Shared;
 use gpui::{AnyElement, AppContext as _, Context, Entity, IntoElement, KeyDownEvent, Subscription, Window};

@@ -3,7 +3,7 @@
 //! its labels has a selection at a time. The owner passes its key presses to [`handle_key`] (Ctrl+C / Ctrl+Insert
 //! copy, Ctrl+A selects all of the label), so the keyboard focus stays where it is.
 
-use crate::commands::key::Key;
+use crate::keys::Key;
 use crate::theme::Palette;
 use gpui::{
     App, ClipboardItem, Context, CursorStyle, Entity, HighlightStyle, InteractiveElement as _, KeyDownEvent,

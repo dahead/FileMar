@@ -52,7 +52,7 @@ impl Root {
                     self.focus_list(window, cx);
                 }
             }
-            InputEvent::Key(crate::commands::key::Key::ArrowDown) => list.update(cx, |l, cx| l.focus_items(window, cx)),
+            InputEvent::Key(crate::keys::Key::ArrowDown) => list.update(cx, |l, cx| l.focus_items(window, cx)),
             InputEvent::Key(_) | InputEvent::BackTab | InputEvent::Paste | InputEvent::Blur => {}
         }
         cx.notify();

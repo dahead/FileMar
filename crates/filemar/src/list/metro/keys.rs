@@ -8,7 +8,7 @@
 
 use super::super::FileList;
 use super::Metro;
-use crate::commands::key::Key;
+use crate::keys::Key;
 use crate::list::view_cx::ViewMut;
 use filemar_scenes::metro::Orientation;
 use filemar_scenes::scape::NONE;

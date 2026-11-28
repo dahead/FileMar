@@ -1,8 +1,8 @@
-//! Menu entries from the command table: a run of commands of one registry submenu becomes that submenu, with a
+//! Menu entries from the command table, above both the registry and the menu widget: a run of commands of one registry submenu becomes that submenu, with a
 //! separator between its parts.
 
-use super::menu::MenuEntry;
 use crate::commands::{Cmd, Command};
+use crate::widgets::menu::MenuEntry;
 
 /// Submenu `label` holding `cmds` (the commands of one registry submenu, in table order), each made by `entry`, with
 /// a separator where their part changes. A submenu of views is checked while it holds the view shown, so the menu

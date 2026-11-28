@@ -11,7 +11,6 @@ pub(crate) mod drag;
 pub(crate) mod dropdown;
 pub(crate) mod focus;
 pub(crate) mod menu;
-pub(crate) mod menu_fold;
 pub(crate) mod modal;
 pub(crate) mod number_field;
 pub(crate) mod pen;

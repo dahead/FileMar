@@ -5,8 +5,8 @@
 //! splitter on its right edge that resizes it.
 
 use super::Root;
-use crate::commands::key::Key;
 use crate::glyphs::{self, Glyph};
+use crate::keys::Key;
 use crate::shared::Shared;
 use crate::sidebar::{Entry, Row, Section, SideAction};
 use crate::theme::{Palette, metrics as m, mix};

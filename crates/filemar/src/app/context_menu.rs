@@ -5,11 +5,11 @@
 //! "Show more options" and Shift+right click open it.
 
 use super::Root;
-use crate::commands::key::Key;
+use crate::command_menu as fold;
 use crate::commands::{COMMANDS, Cmd, Command};
+use crate::keys::Key;
 use crate::shared::Shared;
 use crate::widgets::menu::MenuEntry;
-use crate::widgets::menu_fold as fold;
 use filemar_i18n::t;
 use filemar_i18n::tr_mark;
 use gpui::{Context, Entity, Pixels, Point, Window};

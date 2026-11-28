@@ -1,5 +1,6 @@
-//! Keys and shortcuts of the command registry. Key names are GPUI's (`Keystroke::key`), and the settings file stores
-//! shortcuts in GPUI's keystroke notation (`settings.shortcuts`, "ctrl-shift-t", see [`super::keymap::format`]).
+//! Keys and keyboard shortcuts as values: the keys the app reacts to, their modifiers, and shortcuts in GPUI's
+//! keystroke notation ("ctrl-shift-t", the form the settings file stores them in). Key names are GPUI's
+//! (`Keystroke::key`). A value type below the widgets and the command registry, so both match keys the same way.
 
 use gpui::Keystroke;
 
@@ -16,7 +17,8 @@ macro_rules! keys {
                 match self { $(Key::$variant => $name),* }
             }
 
-            /// The key's name for people where it needs no translation (see `keymap::key_label`).
+            /// The key's name for people where it needs no translation (keys such as Del or Page Up get a translated
+            /// name from the command registry's labels).
             pub(crate) fn label(self) -> &'static str {
                 match self { $(Key::$variant => $label),* }
             }
@@ -121,5 +123,36 @@ impl KeyboardShortcut {
             key => key,
         };
         Some(KeyboardShortcut::new(modifiers, key))
+    }
+
+    /// The shortcut in GPUI's keystroke notation, as the settings file stores it: "ctrl-alt-shift-<key>" with
+    /// [`Key::name`]s ("ctrl-shift-t", "alt-left", "ctrl--" for Ctrl+Minus).
+    pub(crate) fn notation(self) -> String {
+        let mut out = String::new();
+        for (on, name) in
+            [(self.modifiers.ctrl, "ctrl-"), (self.modifiers.alt, "alt-"), (self.modifiers.shift, "shift-")]
+        {
+            if on {
+                out.push_str(name);
+            }
+        }
+        out.push_str(self.key.name());
+        out
+    }
+
+    /// Parses [`KeyboardShortcut::notation`]'s text; `None` for "" or anything unknown.
+    pub(crate) fn parse(text: &str) -> Option<KeyboardShortcut> {
+        let mut modifiers = Modifiers::NONE;
+        let mut rest = text;
+        // The key is what is left once no modifier prefix matches, so "-" and "+" need no escaping.
+        const PREFIXES: [(&str, Modifiers); 3] =
+            [("ctrl-", Modifiers::CTRL), ("alt-", Modifiers::ALT), ("shift-", Modifiers::SHIFT)];
+        while let Some((m, tail)) =
+            PREFIXES.iter().find_map(|&(prefix, m)| rest.strip_prefix(prefix).filter(|t| !t.is_empty()).map(|t| (m, t)))
+        {
+            modifiers = modifiers.plus(m);
+            rest = tail;
+        }
+        Key::from_name(rest).map(|k| KeyboardShortcut::new(modifiers, k))
     }
 }

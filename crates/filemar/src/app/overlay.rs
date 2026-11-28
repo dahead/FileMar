@@ -3,7 +3,7 @@
 
 use super::Root;
 use super::chrome::Overlay;
-use crate::commands::key::Key;
+use crate::keys::Key;
 use crate::tabs::group_name::dialog_card;
 use crate::theme::{Palette, metrics as m};
 use crate::widgets;

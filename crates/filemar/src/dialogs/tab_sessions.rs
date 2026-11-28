@@ -3,7 +3,7 @@
 //! delete sessions (deleting can be undone while the dialog is open). The sessions live in `Shared::session`; the
 //! window carries out the [`SessionAction`]s (`app/dialog.rs`).
 
-use crate::commands::key::Key;
+use crate::keys::Key;
 use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m};
 use crate::widgets::controls::{self, link, small_button, warn_color};

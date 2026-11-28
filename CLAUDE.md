@@ -184,7 +184,7 @@ Crates under `crates/`:
 - Shared state lives in GPUI globals (`Shared`, `Keymap`, `Operations`, `Icons`). A process-wide `static` lock only
   where a worker thread or code before GPUI runs must reach it, with a comment saying which.
 - The platform only through `filemar_platform::current()`; no fields or parameters carry it in the app crate.
-- Keys are matched as `commands::key::Key` (`Key::of(keystroke)`), never by GPUI's key strings.
+- Keys are matched as `keys::Key` (`Key::of(keystroke)`), never by GPUI's key strings.
 - Animations go through `anim::request_frame` (only while animating), looping indicators through `anim::looping`;
   never `window.request_animation_frame()` or GPUI's `with_animation` directly. "Reduce motion" jumps to the end.
   From event handlers use `window.refresh()`.

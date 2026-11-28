@@ -8,12 +8,12 @@
 //! the bar. A click or a switch to another window while Alt is down means Alt was not pressed alone.
 
 use super::Root;
-use crate::commands::key::Key;
+use crate::command_menu as fold;
 use crate::commands::{COMMANDS, Cmd, Command, Menu};
+use crate::keys::Key;
 use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m, mix};
 use crate::widgets::menu::{MenuEntry, MenuEvent, PopupMenu};
-use crate::widgets::menu_fold as fold;
 use gpui::{
     AnyElement, App, Context, Entity, InteractiveElement as _, IntoElement, KeyDownEvent, Modifiers,
     ModifiersChangedEvent, MouseButton, ParentElement as _, StatefulInteractiveElement as _, Styled as _, Subscription,

@@ -6,7 +6,7 @@
 //! owner. Painting is in [`super::text_element`].
 
 use super::text_history::{Edit, History, Snapshot};
-use crate::commands::key::Key;
+use crate::keys::Key;
 use gpui::{
     App, Bounds, ClipboardItem, Context, EventEmitter, FocusHandle, Focusable, KeyDownEvent, Modifiers, MouseButton,
     MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, ShapedLine, SharedString, Window,

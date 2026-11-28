@@ -6,7 +6,7 @@
 
 mod row;
 
-use crate::commands::key::Key;
+use crate::keys::Key;
 use crate::ops::{Operations, Task};
 use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m};

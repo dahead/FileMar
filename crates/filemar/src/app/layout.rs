@@ -5,7 +5,7 @@
 
 use super::Root;
 use crate::commands::Cmd;
-use crate::commands::key::Key;
+use crate::keys::Key;
 use crate::shared::Shared;
 use crate::theme::{self, Palette, metrics as m};
 use crate::widgets::menu;

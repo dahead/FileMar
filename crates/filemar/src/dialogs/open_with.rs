@@ -3,7 +3,7 @@
 //! click opens, Esc cancels.
 
 use super::DialogEvent;
-use crate::commands::key::Key;
+use crate::keys::Key;
 use crate::shared::Shared;
 use crate::theme::{metrics as m, mix};
 use crate::widgets::controls::{self, on_accent};

@@ -20,7 +20,7 @@ measured at commit `0d0e358e` (2026-11-28).
 | M8 | the window: Root's parts, command routing | open | `done-arch-window` | – |
 | M9 | final: this document, CLAUDE.md summary, test plan | open | `done-arch` | – |
 
-Where to pick up: M6 (the app's services and feature UIs, part E); in general the first open step, at its first open substep (part E lists them). Each finished substep adds its
+Where to pick up: M6 after (a) `Key` (part E, M6 notes); in general the first open step, at its first open substep (part E lists them). Each finished substep adds its
 commit here and lowers the baseline.
 
 Decisions of the approval (2026-11-28):
@@ -71,6 +71,19 @@ Decisions after M3c (2026-11-28):
   `compare`, `search`, `usage`, …) as the last substep of M3 (M3f), after M3d and the ports step (M3e), before the
   `done-arch-crates` tag: one mechanical commit for the move and the import paths in every crate, with the
   string-literal comparison; the rules file gets fs's context layers.
+
+Decisions after M5 (2026-11-28):
+- `Key`, `Modifiers` and `KeyboardShortcut` with the shortcut notation's parsing move from `commands::key` into the
+  L0 module `keys`, so the widgets depend on a value type below them instead of on the command registry; the
+  `widgets→commands` edge goes (first commit of M6).
+- The base modules' statics (`anim::SOFTWARE`, `theme::UI_FONT` and the other UI-thread render caches) are not
+  turned into GPUI globals: they go on the allow list with their reason (UI-thread-only caches read in paint code
+  that has no context). One written from another thread is reported instead: it needs another design.
+- The platform's failure static, which also holds the log sink since M5e, gets a name and a doc comment that say both.
+- M6: `TextInput` and `PopupMenu` each get a throwaway before/after comparison like `Term`'s: recorded sequences of
+  key, mouse, IME and clipboard events must give identical text, selection, scroll and undo history (`TextInput`) and
+  identical open, highlight and selection states (`PopupMenu`); not committed, the result in part E.
+- M6 goes one service per commit, over as many sessions as needed; the status and "where to pick up" stay current.
 
 ## Principles (normative)
 
@@ -519,15 +532,16 @@ One pattern per kind of collaboration:
 
 | layer | modules | may use |
 |---|---|---|
-| L0 base | `allocator`, `trace`, `notice`, `worker`, `persist`, `glyphs`, `theme`, `anim`, `format` | std, GPUI, core crates |
-| L1 controls | `commands` (registry, keys, keymap), `widgets` | L0 |
-| L2 services | `shared`, `network`, `places`, `tag_index`, `watch`, `remote_files`, `archive`, `compared`, `icons`, `launch`, `update`, `sync`, `ops`, `shelf` (the shelf's items), `window_list` (the open windows, the `Process` port) | L0–L1, listed L2 edges |
+| L0 base | `allocator`, `trace`, `notice`, `worker`, `persist`, `glyphs`, `theme`, `anim`, `format`, `keys` (keys and shortcuts as values) | std, GPUI, core crates |
+| L1 controls | `commands` (registry, keymap), `widgets` | L0 |
+| L2 services | `command_menu` (the table's commands as menu entries), `shared`, `network`, `places`, `tag_index`, `watch`, `remote_files`, `archive`, `compared`, `icons`, `launch`, `update`, `sync`, `ops`, `shelf` (the shelf's items), `window_list` (the open windows, the `Process` port) | L0–L1, listed L2 edges |
 | L3 features | `list`, `tabs`, `nav`, `find`, `sidebar`, `preview`, `shelf_view`, `terminal`, `jobs`, `dialogs`, `prefs`, `toolbar`, `drop` | L0–L2, listed L3 edges |
 | L4 window | `app` | L0–L3 |
 | L5 process | `windows`, `runner`, crate root (`main`) | everything |
 
 Allowed same-layer edges as built in M5 (the rest is forbidden; the rules file lists them): L0 `theme→worker`,
-`notice→trace`, `persist→{notice, worker}`, `worker→{notice, trace}`, `anim→theme`; L1 `widgets→commands`; L2
+`notice→trace`, `persist→{notice, worker}`, `worker→{notice, trace}`, `anim→theme`; L1 none (since M6: `keys` is
+L0, menu folding is the L2 module `command_menu`); L2
 `shared→{places, update, network, tag_index}`, `places→network`, `ops→{compared, archive, shared}`, `sync→{ops,
 shared}`, `remote_files→archive`, `shelf→{shared, ops, archive, window_list}`, `window_list→compared`; L3
 `list→{drop, icons}`, `tabs→{list, terminal, jobs}`, `prefs→{dialogs, toolbar}`, `dialogs→list`, `find→list`,
@@ -702,7 +716,7 @@ session + `TermView`; `Icons` → cache + worker pool; `Shared` → see B.5.
 | background work | `worker::run`/`run_in`/`run_app`/`spawn`/`start`, streams through an owned channel and pump; long-lived service threads through `worker::service(name, f)` | R10 (thread spawns only in `worker.rs`, the platform adapters and the core pools; the app's exit watchdog in `trace`) |
 | errors | `io::Error` with translated text; typed enums per area whose `Display` uses `t()`; one per-path `OpError` | review |
 | cancellation | `Control` and `Cancelled` | review |
-| commands and keys | registry `Cmd` → owner → `CommandTarget`; keys as `commands::key::Key` | R11 (`Key::of`), review |
+| commands and keys | registry `Cmd` → owner → `CommandTarget`; keys as `keys::Key` | R11 (`Key::of`), review |
 | settings | read: `Shared::get(cx).settings()`; write: `Shared::change_settings(cx, |s| …)` (or `change_settings_if`), which applies, bumps the version and writes once per burst on the saver thread; the session through `Shared::change_session`; `Shared`'s fields private | R11 (`update_global::<Shared` only in `shared.rs`) |
 | logging | `trace` (start/exit/timing) and `trace::log` next to it, the app's one console write; the platform's `common::diagnostic` forwards to the `DiagnosticSink` the app installs (`trace::PlatformLog`); no `eprintln!` elsewhere | clippy `print_stderr` |
 | i18n | message ids with `t`/`tf!`/`tn!`/`tr_mark!` from filemar-i18n's runtime | the i18n check |
@@ -1116,6 +1130,13 @@ writes to the console. The sink is held in the platform's existing failure stati
 open: the base modules' statics (UI-thread state and render caches such as `anim::SOFTWARE`, `theme::UI_FONT`,
 `widgets::focus::REVEAL`) stay in the baseline; by the rules they would become GPUI globals, which no step plans
 yet. Test plan: section 30.
+
+M6 notes:
+(a) `keys` (L0) holds `Key`, `Modifiers` and `KeyboardShortcut`; the shortcut notation of the settings file is
+`KeyboardShortcut::notation` and `KeyboardShortcut::parse` (were `commands::keymap::format` and `parse`); the
+translated labels stay in `commands::keymap`. Menu folding (`submenu`, `fold`) is the L2 module `command_menu`, since
+it joins the registry and the menu widget; inside `app` it would have joined `Root`'s cycle. The rules file has no
+same-layer edge in L1 any more.
 
 Tags: `done-arch-check` (M0), `done-arch-core-graph` (M1), `done-arch-core` (M2), `done-arch-crates` (M3),
 `done-arch-adapters` (M4), `done-arch-app-base` (M5), `done-arch-services` (M6), `done-arch-list` (M7),

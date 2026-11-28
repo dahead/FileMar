@@ -2,8 +2,8 @@
 //! the whole process, the [`Keymap`] GPUI global, set at the start before any window exists.
 
 use super::cmd::Cmd;
-use super::key::{Key, KeyboardShortcut, Modifiers};
 use super::table::{COMMANDS, Command, index};
+use crate::keys::{Key, KeyboardShortcut};
 use gpui::{App, Global};
 use std::collections::{BTreeMap, HashMap};
 
@@ -21,7 +21,7 @@ impl Table {
         let by_command: Vec<Option<KeyboardShortcut>> = COMMANDS
             .iter()
             .map(|c| match overrides.get(&id(c.id)) {
-                Some(text) => parse(text),
+                Some(text) => KeyboardShortcut::parse(text),
                 None => c.default_shortcut,
             })
             .collect();
@@ -96,35 +96,6 @@ pub(crate) fn rival(cmd: Cmd, shortcut: KeyboardShortcut, cx: &App) -> Option<&'
 /// The shortcut of `cmd` when pressing it runs `cmd`: what menus and tooltips show.
 pub(crate) fn applying(cmd: Cmd, cx: &App) -> Option<KeyboardShortcut> {
     shortcut(cmd, cx).filter(|&s| command_for(s, cx).is_some_and(|c| c.id == cmd))
-}
-
-/// Shortcut text for the settings file in GPUI's keystroke notation: "ctrl-alt-shift-<key>" with [`Key::name`]s
-/// ("ctrl-shift-t", "alt-left", "ctrl--" for Ctrl+Minus).
-pub(crate) fn format(s: KeyboardShortcut) -> String {
-    let mut out = String::new();
-    for (on, name) in [(s.modifiers.ctrl, "ctrl-"), (s.modifiers.alt, "alt-"), (s.modifiers.shift, "shift-")] {
-        if on {
-            out.push_str(name);
-        }
-    }
-    out.push_str(s.key.name());
-    out
-}
-
-/// Parses [`format`]'s text; `None` for "" or anything unknown.
-pub(crate) fn parse(text: &str) -> Option<KeyboardShortcut> {
-    let mut modifiers = Modifiers::NONE;
-    let mut rest = text;
-    // The key is what is left once no modifier prefix matches, so "-" and "+" need no escaping.
-    const PREFIXES: [(&str, Modifiers); 3] =
-        [("ctrl-", Modifiers::CTRL), ("alt-", Modifiers::ALT), ("shift-", Modifiers::SHIFT)];
-    while let Some((m, tail)) =
-        PREFIXES.iter().find_map(|&(prefix, m)| rest.strip_prefix(prefix).filter(|t| !t.is_empty()).map(|t| (m, t)))
-    {
-        modifiers = modifiers.plus(m);
-        rest = tail;
-    }
-    Key::from_name(rest).map(|k| KeyboardShortcut::new(modifiers, k))
 }
 
 /// The shortcut as the user reads it, in the UI language ("Strg+Umschalt+T" in German).

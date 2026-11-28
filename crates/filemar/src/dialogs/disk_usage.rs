@@ -4,8 +4,8 @@
 
 use super::pump;
 use super::treemap::{self, Cell};
-use crate::commands::key::Key;
 use crate::format;
+use crate::keys::Key;
 use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m};
 use crate::widgets::controls::{self, link};

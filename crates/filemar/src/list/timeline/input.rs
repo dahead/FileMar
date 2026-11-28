@@ -10,7 +10,7 @@ use super::super::geom::{V2, v2};
 use super::super::{FileList, ListEvent};
 use super::Hit;
 use super::Timeline;
-use crate::commands::key::Key;
+use crate::keys::Key;
 use crate::list::view_cx::{ListRequest, ViewMut};
 use crate::shared::Shared;
 use crate::theme::timeline as tm;

@@ -3,7 +3,7 @@
 //! "Disconnect" button each, and the servers "Connect to server" remembers with "Forget". The list follows the monitor and the settings while the dialog is open; nothing is
 //! asked again (a share disconnected by mistake is connected again from Network or "Connect to server").
 
-use crate::commands::key::Key;
+use crate::keys::Key;
 use crate::shared::Shared;
 use crate::theme::metrics as m;
 use crate::widgets::{self, controls, modal};

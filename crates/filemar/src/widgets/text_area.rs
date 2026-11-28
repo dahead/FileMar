@@ -7,7 +7,7 @@
 use super::text_element::{CARET, scroll_for};
 use super::text_history::Edit;
 use super::text_input::{InputEvent, TextInput};
-use crate::commands::key::Key;
+use crate::keys::Key;
 use crate::theme::Palette;
 use gpui::{
     App, Bounds, ContentMask, Element, ElementId, ElementInputHandler, Entity, GlobalElementId, Hsla, KeyDownEvent,

@@ -2,7 +2,7 @@
 //! page list): Up / Down move one row, Page Up / Page Down one page, Home / End to the first / last row, the same
 //! way everywhere. A widget turns its key into a [`Move`] and asks [`target`] for the new row.
 
-use crate::commands::key::Key;
+use crate::keys::Key;
 use gpui::{Keystroke, Pixels};
 
 /// One cursor move.

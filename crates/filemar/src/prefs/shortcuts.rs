@@ -4,8 +4,8 @@
 
 use super::SettingsDialog;
 use super::rows::{Rows, update_settings};
-use crate::commands::key::{Key, KeyboardShortcut};
 use crate::commands::{COMMANDS, Cmd, Command, Menu, keymap};
+use crate::keys::{Key, KeyboardShortcut};
 use crate::theme::{Palette, metrics as m, mix};
 use crate::widgets::controls::{label_column, small_button, warn_color};
 use crate::widgets::{Tooltip, button};
@@ -75,7 +75,7 @@ fn assign(cx: &mut App, cmd: Cmd, shortcut: Option<KeyboardShortcut>) {
         if shortcut == Command::get(cmd).default_shortcut {
             s.shortcuts.remove(&id);
         } else {
-            s.shortcuts.insert(id, shortcut.map(keymap::format).unwrap_or_default());
+            s.shortcuts.insert(id, shortcut.map(KeyboardShortcut::notation).unwrap_or_default());
         }
     });
 }

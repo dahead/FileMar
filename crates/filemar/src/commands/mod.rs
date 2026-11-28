@@ -4,14 +4,13 @@
 //! What a command *does* lives in the app (`app::commands`); this module only describes it.
 
 mod cmd;
-pub(crate) mod key;
 pub(crate) mod keymap;
 mod table;
 
 pub(crate) use cmd::{Cmd, Menu, NO_FOLDER_COLOR};
 pub(crate) use table::{ALIASES, COMMANDS, Command, set_platform};
 
-use key::KeyboardShortcut;
+use crate::keys::KeyboardShortcut;
 
 /// `text` and the shortcut that runs `cmd` now, from the keymap (a tooltip: "Open  Enter"); `text` alone when the
 /// command has no shortcut.

@@ -3,8 +3,8 @@
 
 use super::Root;
 use crate::commands::Cmd;
-use crate::commands::key::{Key, KeyboardShortcut};
 use crate::commands::keymap;
+use crate::keys::{Key, KeyboardShortcut};
 use gpui::{Context, KeyDownEvent, Window};
 
 impl Root {

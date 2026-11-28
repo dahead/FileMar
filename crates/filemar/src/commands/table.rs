@@ -3,7 +3,7 @@
 //! found by its id with [`Command::get`].
 
 use super::cmd::{Cmd, Menu, NO_FOLDER_COLOR, alt, ctrl, ctrl_alt, ctrl_shift, key, shift};
-use super::key::{Key, KeyboardShortcut, Modifiers};
+use crate::keys::{Key, KeyboardShortcut, Modifiers};
 use filemar_core::settings::ViewMode;
 use filemar_fs::compare::CompareMode;
 use filemar_fs::compare::Keep;

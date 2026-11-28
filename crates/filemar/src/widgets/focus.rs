@@ -6,7 +6,7 @@
 //! leave it. A control or text field that gets the focus by keyboard inside a scroll area is scrolled into view
 //! ([`reveal_listener`]).
 
-use crate::commands::key::Key;
+use crate::keys::Key;
 use crate::theme::{Palette, metrics as m};
 use gpui::{
     AnyElement, App, BorderStyle, Bounds, Div, ElementId, FocusHandle, GlobalElementId, Hsla, InspectorElementId,

@@ -32,7 +32,8 @@ impl Root {
     /// Ctrl+` / Ctrl+Shift+` also as the shifted character and by the key left of 1 on layouts without a backtick
     /// key (German: ^ and °), while the commands keep their default shortcuts.
     pub(super) fn backtick_command(e: &KeyDownEvent, cx: &gpui::App) -> Option<crate::commands::Cmd> {
-        use crate::commands::{Cmd, Command, key::Key, keymap};
+        use crate::commands::{Cmd, Command, keymap};
+        use crate::keys::Key;
         let m = e.keystroke.modifiers;
         if !m.control
             || m.alt

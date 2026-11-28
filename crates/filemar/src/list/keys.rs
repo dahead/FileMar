@@ -7,7 +7,7 @@ use super::FileList;
 use super::layout::Nav;
 use super::selection::row_of;
 use super::view::KeyUse;
-use crate::commands::key::Key;
+use crate::keys::Key;
 use crate::theme::metrics as m;
 use gpui::{Context, KeyDownEvent, Modifiers, Window};
 use std::time::{Duration, Instant};

@@ -2,7 +2,7 @@
 //! selected or deselected. While typing the dialog says how many shown items match; the button names the action and
 //! the count, and stays disabled (with the reason next to the field) while nothing matches.
 
-use crate::commands::key::Key;
+use crate::keys::Key;
 use crate::list::FileList;
 use crate::shared::Shared;
 use crate::theme::metrics as m;

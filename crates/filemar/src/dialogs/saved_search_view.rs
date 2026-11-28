@@ -2,7 +2,7 @@
 //! name's problem right below its field, the reason Save is disabled beside the buttons.
 
 use super::saved_search::{DateMode, SavedSearchDialog, SavedSearchEvent};
-use crate::commands::key::Key;
+use crate::keys::Key;
 use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m};
 use crate::widgets::dropdown::{choice_entries, dropdown};

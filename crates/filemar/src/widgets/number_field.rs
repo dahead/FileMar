@@ -56,8 +56,8 @@ impl NumberField {
                 }
                 cx.notify();
             }
-            InputEvent::Key(crate::commands::key::Key::ArrowUp) => this.step(1, cx),
-            InputEvent::Key(crate::commands::key::Key::ArrowDown) => this.step(-1, cx),
+            InputEvent::Key(crate::keys::Key::ArrowUp) => this.step(1, cx),
+            InputEvent::Key(crate::keys::Key::ArrowDown) => this.step(-1, cx),
             InputEvent::Submit => cx.emit(NumberEvent::Submit),
             InputEvent::Cancel => cx.emit(NumberEvent::Cancel),
             InputEvent::Blur => {

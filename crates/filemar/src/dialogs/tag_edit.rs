@@ -1,7 +1,7 @@
 //! "New tag" and "Edit tag": a tag's name and color in one step. The name is checked while typing (not empty, no
 //! comma, not taken by another tag); the button stays disabled with the reason below the field until it fits.
 
-use crate::commands::key::Key;
+use crate::keys::Key;
 use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m};
 use crate::widgets::{self, InputEvent, TextInput, controls, modal};

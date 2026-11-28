@@ -3,8 +3,8 @@
 
 use super::Root;
 use crate::commands::Cmd;
-use crate::commands::key::{Key, KeyboardShortcut, Modifiers};
 use crate::commands::keymap;
+use crate::keys::{Key, KeyboardShortcut, Modifiers};
 use crate::shared::Shared;
 use crate::terminal::TermSession;
 use crate::terminal::area::{AreaAction, MenuKind};
