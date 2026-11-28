@@ -6,7 +6,7 @@
 use filemar_core::control::Control;
 use filemar_core::file_ops::{self, FixedDecision, OpContext, OpKind, OpRequest, Progress, Resolution};
 use filemar_core::i18n::t;
-use filemar_core::place::LocalPath;
+use filemar_core::place::{ItemPath, LocalPath};
 use filemar_core::remote::{RemoteHub as _, RemotePath};
 use std::hash::{Hash, Hasher};
 use std::io;
@@ -27,29 +27,33 @@ pub fn preview_copy(path: &Path, max: u64) -> io::Result<Option<LocalPath>> {
     let mut h = std::collections::hash_map::DefaultHasher::new();
     path.hash(&mut h);
     (meta.size, meta.modified).hash(&mut h);
-    let folder = filemar_platform::temp::dir()?.join("remote-preview").join(format!("{:016x}", h.finish()));
     // In filemar's own temporary folder.
-    let copy = LocalPath::from_system(folder.join(remote.name()));
+    let folder = filemar_platform::temp::dir()?.join("remote-preview").join(format!("{:016x}", h.finish()));
+    let (copy, folder) = (LocalPath::from_system(folder.join(remote.name())), LocalPath::from_system(folder));
     if copy.is_file() {
         return Ok(Some(copy));
     }
-    download(&[path.to_path_buf()], &folder)?;
+    download(vec![remote], &folder)?;
     Ok(Some(copy))
 }
 
 /// Fresh copies of the server files `paths` in a new temporary folder, in the order given. Blocking.
 pub fn open_copies(paths: &[PathBuf]) -> io::Result<Vec<LocalPath>> {
+    let remote = |p: &PathBuf| RemotePath::parse(p).ok_or_else(filemar_core::remote::bad_address);
+    let sources = paths.iter().map(remote).collect::<io::Result<_>>()?;
     // In filemar's own temporary folder.
     let folder = LocalPath::from_system(filemar_platform::temp::subfolder("remote")?);
-    download(paths, &folder)?;
+    download(sources, &folder)?;
     Ok(paths.iter().filter_map(|p| p.file_name()).map(|n| folder.join(n)).collect())
 }
 
-/// Downloads `paths` into `folder` (created) with the transfer engine; a file already there is replaced.
-fn download(paths: &[PathBuf], folder: &Path) -> io::Result<()> {
+/// Downloads the server items `sources` into `folder` (created) with the transfer engine; a file already there is
+/// replaced.
+fn download(sources: Vec<RemotePath>, folder: &LocalPath) -> io::Result<()> {
     std::fs::create_dir_all(folder)?;
     let platform = filemar_platform::current();
-    let request = OpRequest { kind: OpKind::Copy, sources: paths.to_vec(), target: Some(folder.to_path_buf()) };
+    let sources = sources.into_iter().map(ItemPath::Remote).collect();
+    let request = OpRequest { kind: OpKind::Copy, sources, target: Some(ItemPath::Local(folder.clone())) };
     let ctx = OpContext {
         case: platform.path_case(),
         trash: platform.trash_bin().trash(),

@@ -7,6 +7,7 @@ use crate::file_ops::attrs::Attributes;
 use crate::file_ops::{self, Files, FixedDecision, OpContext, OpError, Progress, Resolution, Trash};
 use crate::folder_colors::FolderColors;
 use crate::paths::PathCase;
+use crate::place::LocalPath;
 use crate::tags::TagStore;
 use std::ffi::OsString;
 use std::io;
@@ -186,7 +187,8 @@ fn move_back(
     // unrelated item of that name may meanwhile sit in the original folder).
     let conflicts = Arc::new(FixedDecision(Resolution::Skip));
     let ctx = OpContext { case, trash: trash.clone(), files: files.clone(), conflicts, hub: None };
-    let pair = [(current.to_path_buf(), original.to_path_buf())];
+    // Undo entries come only from operations on this computer.
+    let pair = [(LocalPath::from_system(current), LocalPath::from_system(original))];
     let outcome = file_ops::move_as(&pair, &ctx, &Control::new(), &Progress::default());
     if let Some(e) = outcome.errors.first() {
         return Err(io::Error::other(e.message.clone()));

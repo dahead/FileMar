@@ -23,12 +23,8 @@ impl Root {
         let confirm = cx.new(|cx| Confirm::new(title, text, buttons, cx));
         let answer = move |root: &mut Root, chosen, _: &mut Window, cx: &mut Context<Root>| {
             if chosen == 0 {
-                let spec = ops::JobSpec::Transfer {
-                    kind: OpKind::Copy,
-                    sources: vec![local.clone()],
-                    target: Some(folder.clone()),
-                };
-                ops::start_job(spec, ConflictPolicy::Fixed(Resolution::Replace), &root.id, cx);
+                let (sources, target, replace) = (vec![local.clone()], Some(folder.clone()), Resolution::Replace);
+                ops::start_transfer(OpKind::Copy, sources, target, ConflictPolicy::Fixed(replace), &root.id, cx);
             }
         };
         self.open_confirm(confirm, answer, window, cx);

@@ -20,7 +20,7 @@ use super::{ConflictHandler, FileIdentity, OpContext, OpKind, OpOutcome, OpReque
 use crate::control::Control;
 use crate::i18n::t;
 use crate::naming::{CopyMark, free_name};
-use crate::remote::is_remote;
+use crate::place::{ItemPath, LocalPath};
 use crate::vfs::{Entry, EntryKind, LocalFs, Sides, Vfs, same_fs};
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
@@ -35,11 +35,11 @@ fn sides(ctx: &OpContext, memo: bool) -> Sides {
     Sides::new(Arc::new(LocalFs::new(ctx.files.clone(), ctx.case)), ctx.hub, memo)
 }
 
-fn resolve(sides: &mut Sides, path: &Path, outcome: &mut OpOutcome) -> Resolved {
+fn resolve(sides: &mut Sides, path: &ItemPath, outcome: &mut OpOutcome) -> Resolved {
     match sides.resolve(path) {
         Ok(resolved) => Some(resolved),
         Err(e) => {
-            outcome.error(path, e.to_string());
+            outcome.error(&path.to_path_buf(), e.to_string());
             None
         }
     }
@@ -49,13 +49,13 @@ fn resolve(sides: &mut Sides, path: &Path, outcome: &mut OpOutcome) -> Resolved 
 /// its own while the copy runs; otherwise counted first.
 pub fn run(
     request: &OpRequest,
-    target: &Path,
+    target: &ItemPath,
     ctx: &OpContext,
     control: &Control,
     progress: &Progress,
     outcome: &mut OpOutcome,
 ) {
-    let local = !is_remote(target) && !request.sources.iter().any(|s| is_remote(s));
+    let local = !request.involves_server();
     let mut sides = sides(ctx, !local);
     let Some((dst, target)) = resolve(&mut sides, target, outcome) else { return };
     let sources: Vec<Resolved> = request.sources.iter().map(|s| resolve(&mut sides, s, outcome)).collect();
@@ -86,36 +86,22 @@ fn renames(fs: &dyn Vfs, src: &Path, dst: &dyn Vfs, target: &Path) -> bool {
     same_fs(fs, dst) && (dst.same_path(parent, target) || matches!(dst.stat(&dst.join(target, name)), Ok(None)))
 }
 
-/// Moves every `(source, destination)` pair: the destination is the new full path (another name, also in the
-/// source's own folder). Conflicts, folder merging and the into-itself rule are as for a move. The destination's
-/// folder must exist.
-pub fn move_as(pairs: &[(PathBuf, PathBuf)], ctx: &OpContext, control: &Control, progress: &Progress) -> OpOutcome {
+/// Moves every `(source, destination)` pair on this computer (undo's): the destination is the new full path
+/// (another name, also in the source's own folder). Conflicts, folder merging and the into-itself rule are as for a
+/// move. The destination's folder must exist.
+pub fn move_as(pairs: &[(LocalPath, LocalPath)], ctx: &OpContext, control: &Control, progress: &Progress) -> OpOutcome {
     let mut outcome = OpOutcome::default();
-    let local = !pairs.iter().any(|(src, dest)| is_remote(src) || is_remote(dest));
-    let mut sides = sides(ctx, !local);
-    let resolved: Vec<Option<_>> = pairs
-        .iter()
-        .map(|(src, dest)| {
-            let src = resolve(&mut sides, src, &mut outcome)?;
-            Some((src, resolve(&mut sides, dest, &mut outcome)?))
-        })
-        .collect();
+    let fs = LocalFs::new(ctx.files.clone(), ctx.case);
     progress.set_totals(0, 0);
     progress.set_phase(Phase::Running);
-    let count = |i: usize, stop: &Control| match &resolved[i] {
-        Some(((fs, src), _)) => totals(&**fs, src, stop),
-        None => Totals::default(),
-    };
-    counted(pairs.len(), &count, local, control, progress, |counts| {
-        let local_fs = sides.local().clone();
-        let pair = Pair { src: &*local_fs, dst: &*local_fs };
+    let count = |i: usize, stop: &Control| totals(&fs, &pairs[i].0, stop);
+    counted(pairs.len(), &count, true, control, progress, |counts| {
+        let pair = Pair { src: &fs, dst: &fs };
         let mut engine = Engine::new(true, ctx, control, progress, &mut outcome, counts, pair);
-        for (i, item) in resolved.iter().enumerate() {
+        for (i, (src, dest)) in pairs.iter().enumerate() {
             if control.checkpoint().is_err() {
                 break;
             }
-            let Some(((src_fs, src), (dst_fs, dest))) = item else { continue };
-            engine.pair = Pair { src: &**src_fs, dst: &**dst_fs };
             engine.top_level_as(src, dest, i);
         }
     });

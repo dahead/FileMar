@@ -44,6 +44,7 @@ pub use progress::{Phase, Progress, ProgressSnapshot};
 
 use crate::control::Control;
 use crate::paths::PathCase;
+use crate::place::ItemPath;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -60,16 +61,15 @@ pub enum OpKind {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct OpRequest {
     pub kind: OpKind,
-    pub sources: Vec<PathBuf>,
+    pub sources: Vec<ItemPath>,
     /// Target folder for copy and move.
-    pub target: Option<PathBuf>,
+    pub target: Option<ItemPath>,
 }
 
 impl OpRequest {
     /// A source or the target is on a server: the operation runs without trash and undo.
     pub fn involves_server(&self) -> bool {
-        self.target.as_deref().is_some_and(crate::remote::is_remote)
-            || self.sources.iter().any(|s| crate::remote::is_remote(s))
+        self.target.iter().chain(&self.sources).any(|p| !p.is_local())
     }
 }
 
@@ -149,11 +149,15 @@ pub fn start(request: OpRequest, ctx: OpContext) -> std::io::Result<Job> {
     })
 }
 
-/// The first of `sources` that `target` is or lies in, by the paths' text (no disk access, so the UI can refuse the
-/// operation before it starts): a folder cannot be copied or moved into itself. Links into a source are only found
-/// by the running operation.
-pub fn into_itself<'a>(sources: &'a [PathBuf], target: &Path, case: PathCase) -> Option<&'a Path> {
-    sources.iter().map(PathBuf::as_path).find(|source| case.is_under(target, source))
+/// The first of `sources` that `target` is or lies in, by the paths' text on the same side (no disk access, so the
+/// UI can refuse the operation before it starts): a folder cannot be copied or moved into itself. Links into a
+/// source are only found by the running operation.
+pub fn into_itself<'a>(sources: &'a [ItemPath], target: &ItemPath, case: PathCase) -> Option<&'a ItemPath> {
+    sources.iter().find(|source| match (source, target) {
+        (ItemPath::Local(source), ItemPath::Local(target)) => case.is_under(target, source),
+        (ItemPath::Remote(source), ItemPath::Remote(target)) => case.is_under(&target.to_path(), &source.to_path()),
+        _ => false,
+    })
 }
 
 /// Runs `request` on the calling thread.
@@ -170,10 +174,13 @@ pub fn run(request: &OpRequest, ctx: &OpContext, control: &Control, progress: &P
         // Servers have no trash.
         OpKind::Trash if server => {
             for source in &request.sources {
-                outcome.error(source, crate::i18n::t("remote.no_trash"));
+                outcome.error(&source.to_path_buf(), crate::i18n::t("remote.no_trash"));
             }
         }
-        OpKind::Trash => trash::trash(&request.sources, ctx, control, progress, &mut outcome),
+        OpKind::Trash => {
+            let sources: Vec<PathBuf> = request.sources.iter().map(ItemPath::to_path_buf).collect();
+            trash::trash(&sources, ctx, control, progress, &mut outcome)
+        }
     }
     outcome.cancelled = control.is_cancelled();
     progress.set_phase(if outcome.cancelled { Phase::Cancelled } else { Phase::Done });

@@ -7,13 +7,13 @@ use super::{resolve, sides};
 use crate::control::{Cancelled, Control};
 use crate::file_ops::{OpContext, OpOutcome, Phase, Progress};
 use crate::i18n::t;
-use crate::remote::is_remote;
+use crate::place::ItemPath;
 use crate::vfs::{EntryKind, Vfs};
 use std::path::{Path, PathBuf};
 
 /// Deletes `sources` with everything below them, counted first (items).
-pub fn delete(sources: &[PathBuf], ctx: &OpContext, control: &Control, progress: &Progress, outcome: &mut OpOutcome) {
-    let mut sides = sides(ctx, sources.iter().any(|s| is_remote(s)));
+pub fn delete(sources: &[ItemPath], ctx: &OpContext, control: &Control, progress: &Progress, outcome: &mut OpOutcome) {
+    let mut sides = sides(ctx, sources.iter().any(|s| !s.is_local()));
     let resolved: Vec<_> = sources.iter().filter_map(|s| resolve(&mut sides, s, outcome)).collect();
     // Cancelled while counting: the partial count only feeds the progress of an operation that stops.
     let total: u64 = resolved.iter().map(|(fs, src)| totals(&**fs, src, control).items).sum();

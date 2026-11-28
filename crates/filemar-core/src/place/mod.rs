@@ -3,10 +3,12 @@
 //! kind what it may do with the place instead of looking at the text. The text stays exactly as it came (a
 //! server's subfolder joined on Windows keeps its `\`), so [`Place::path`] gives back what was parsed.
 
+mod item;
 mod kind;
 mod local;
 mod text;
 
+pub use item::ItemPath;
 pub use kind::PlaceKind;
 pub use local::LocalPath;
 

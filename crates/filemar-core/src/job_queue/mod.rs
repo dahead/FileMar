@@ -15,6 +15,7 @@
 use crate::control::{Cancelled, Control};
 use crate::file_ops::scan::{Totals, add_totals};
 use crate::paths::PathCase;
+use crate::place::LocalPath;
 use crate::remote::RemotePath;
 use std::path::{Component, Path, PathBuf};
 
@@ -71,7 +72,7 @@ pub(crate) fn is_small(bytes: u64, items: u64) -> bool {
 
 /// Counts `paths` with everything below them, but only as far as it takes to know whether they are small: the
 /// (bytes, items) when they are, `None` when they are not; `Err` when `control` was cancelled.
-pub fn small_totals(paths: &[PathBuf], control: &Control) -> Result<Option<(u64, u64)>, Cancelled> {
+pub fn small_totals(paths: &[LocalPath], control: &Control) -> Result<Option<(u64, u64)>, Cancelled> {
     let mut t = Totals::default();
     let over = |t: &Totals| !is_small(t.bytes, t.items);
     for path in paths {

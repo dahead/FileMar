@@ -130,7 +130,30 @@ pub fn init(cx: &mut App) {
 
 /// Starts an operation for the window with session id `origin`; the user decides its conflicts.
 pub fn start(kind: OpKind, sources: Vec<PathBuf>, target: Option<PathBuf>, origin: &str, cx: &mut App) {
-    start_job(JobSpec::Transfer { kind, sources, target }, ConflictPolicy::Ask, origin, cx);
+    start_transfer(kind, sources, target, ConflictPolicy::Ask, origin, cx);
+}
+
+/// Starts a copy, move, trash or delete for window `origin`; `conflict` answers its conflicts. A path neither on this
+/// computer nor on a server is refused before anything happens, like a folder into itself.
+pub fn start_transfer(
+    kind: OpKind,
+    sources: Vec<PathBuf>,
+    target: Option<PathBuf>,
+    conflict: ConflictPolicy,
+    origin: &str,
+    cx: &mut App,
+) {
+    if sources.is_empty() {
+        return;
+    }
+    match JobSpec::transfer(kind, sources, target) {
+        Some(spec) => start_job(spec, conflict, origin, cx),
+        None => {
+            init(cx);
+            let text = t("common.not_on_this_computer").to_owned();
+            cx.update_global::<Operations, _>(|ops, _| ops.refuse(origin, text));
+        }
+    }
 }
 
 /// Starts `spec` on the undo stack of window `origin`; `conflict` answers its conflicts.
@@ -152,11 +175,8 @@ impl Operations {
         }
         // A folder into itself is refused before anything happens (the job would only collect errors).
         if let Some(source) = spec.folder_into_itself(self.case) {
-            let name = source.file_name().map_or_else(|| source.to_string_lossy(), |n| n.to_string_lossy());
-            let text = tf!("common.cannot_copied_moved_into", name);
-            self.refused.push((origin.to_owned(), text));
-            let _ = self.wake.unbounded_send(());
-            return;
+            let name = source.name().map_or_else(|| source.to_path_buf().to_string_lossy().into_owned(), Into::into);
+            return self.refuse(origin, tf!("common.cannot_copied_moved_into", name));
         }
         let (conflicts, receiver) = match conflict {
             ConflictPolicy::Ask => {
@@ -178,12 +198,8 @@ impl Operations {
         } else {
             match self.spawn(spec, ctx) {
                 Ok(job) => task.launch(job),
-                Err(e) => {
-                    // Reported like a refused operation: in the window's status bar (a release build has no console).
-                    self.refused.push((origin.to_owned(), tf!("ops.cannot_start_operation", e)));
-                    let _ = self.wake.unbounded_send(());
-                    return;
-                }
+                // Reported like a refused operation: in the window's status bar (a release build has no console).
+                Err(e) => return self.refuse(origin, tf!("ops.cannot_start_operation", e)),
             }
         }
         if self.active_count() == 0 {
@@ -192,6 +208,12 @@ impl Operations {
         self.tasks.push(task);
         self.next_id += 1;
         self.schedule();
+        let _ = self.wake.unbounded_send(());
+    }
+
+    /// Tells window `origin` in its status bar that an operation did not start.
+    fn refuse(&mut self, origin: &str, text: String) {
+        self.refused.push((origin.to_owned(), text));
         let _ = self.wake.unbounded_send(());
     }
 
