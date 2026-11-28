@@ -95,13 +95,13 @@ impl Progress {
     }
 
     /// Adds a counted source to the totals (counting while the operation runs).
-    pub fn add_totals(&self, bytes: u64, items: u64) {
+    pub(crate) fn add_totals(&self, bytes: u64, items: u64) {
         self.total_bytes.fetch_add(bytes, Ordering::Relaxed);
         self.total_items.fetch_add(items, Ordering::Relaxed);
     }
 
     /// The work is over before its count: what was done is the total.
-    pub fn totals_from_done(&self) {
+    pub(crate) fn totals_from_done(&self) {
         self.total_bytes.store(self.done_bytes.load(Ordering::Relaxed), Ordering::Relaxed);
         self.total_items.store(self.done_items.load(Ordering::Relaxed), Ordering::Relaxed);
     }

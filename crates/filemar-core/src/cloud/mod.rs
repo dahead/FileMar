@@ -108,7 +108,7 @@ impl CloudId {
     }
 
     /// The pair id of an rsync entry.
-    pub fn rsync_pair(&self) -> Option<&str> {
+    pub(crate) fn rsync_pair(&self) -> Option<&str> {
         self.0.strip_prefix("rsync:")
     }
 

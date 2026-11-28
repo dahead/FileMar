@@ -112,12 +112,6 @@ impl PlaceKind {
         *self == PlaceKind::Local
     }
 
-    /// The items are files on this computer with real paths, possibly from many folders: a local folder's, and
-    /// those of a tag, search or compare view.
-    pub fn items_real(&self) -> bool {
-        matches!(self, PlaceKind::Local | PlaceKind::Tag | PlaceKind::Search | PlaceKind::Compare(_))
-    }
-
     pub fn is_this_pc(&self) -> bool {
         *self == PlaceKind::ThisPc
     }

@@ -13,7 +13,7 @@ pub fn clean_pasted(text: &str, style: PathStyle) -> Vec<String> {
 }
 
 /// One pasted line as a path (see the module description); variables stay as they are.
-pub fn clean_line(line: &str, style: PathStyle) -> String {
+pub(crate) fn clean_line(line: &str, style: PathStyle) -> String {
     let visible: String = line.chars().filter(|&c| !invisible(c)).collect();
     let mut text = visible.as_str();
     loop {

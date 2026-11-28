@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
 /// Id prefix of the user's own shells (settings and session): `custom:` and the shell's name.
-pub const CUSTOM_ID: &str = "custom:";
+pub(crate) const CUSTOM_ID: &str = "custom:";
 
 /// How a shell expects a `cd` command to be written.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -68,7 +68,7 @@ impl CustomShell {
 }
 
 /// How filemar talks to a shell, from its program's name (`/usr/bin/fish`, `pwsh.exe`); `Other` when unknown.
-pub fn family_of(program: &str) -> ShellFamily {
+pub(crate) fn family_of(program: &str) -> ShellFamily {
     let stem = Path::new(program).file_stem().and_then(|s| s.to_str()).unwrap_or_default().to_ascii_lowercase();
     match stem.as_str() {
         "fish" => ShellFamily::Fish,
@@ -119,7 +119,7 @@ pub fn cd_command(family: ShellFamily, path: &LocalPath) -> Option<String> {
 /// The keys that empty the input line of a shell at its prompt:
 /// - readline (bash), zle (zsh), fish: Ctrl+E goes to the end of the line, Ctrl+U deletes everything before it;
 /// - PSReadLine (in its default Windows edit mode) and cmd's line editor: Escape clears the line.
-pub fn clear_line(family: ShellFamily) -> &'static str {
+pub(crate) fn clear_line(family: ShellFamily) -> &'static str {
     match family {
         ShellFamily::Posix | ShellFamily::Fish => "\u{5}\u{15}",
         ShellFamily::PowerShell | ShellFamily::Cmd => "\u{1b}",

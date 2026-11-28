@@ -19,9 +19,9 @@ use crate::remote::RemotePath;
 use std::path::{Component, Path, PathBuf};
 
 /// A waiting job whose sources hold at most this many bytes …
-pub const SMALL_BYTES: u64 = 64 << 20;
+pub(crate) const SMALL_BYTES: u64 = 64 << 20;
 /// … and at most this many items starts at once.
-pub const SMALL_ITEMS: u64 = 1_000;
+pub(crate) const SMALL_ITEMS: u64 = 1_000;
 
 /// What a job does: its icon and whether it queues.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -65,7 +65,7 @@ impl JobKind {
 }
 
 /// Whether counted sources are small enough to start at once although their drive is busy.
-pub fn is_small(bytes: u64, items: u64) -> bool {
+pub(crate) fn is_small(bytes: u64, items: u64) -> bool {
     bytes <= SMALL_BYTES && items <= SMALL_ITEMS
 }
 
@@ -87,7 +87,7 @@ pub fn small_totals(paths: &[PathBuf], control: &Control) -> Result<Option<(u64,
 /// The drive `path` is on: the server's key for a server path, the longest of `mounts` (mount points of drives and
 /// network locations) the path is under, else its root. `case` decides how mount points compare; keys of one
 /// drive are equal strings.
-pub fn drive_key(path: &Path, mounts: &[PathBuf], case: PathCase) -> String {
+pub(crate) fn drive_key(path: &Path, mounts: &[PathBuf], case: PathCase) -> String {
     if let Some(remote) = RemotePath::parse(path) {
         return remote.server.key();
     }

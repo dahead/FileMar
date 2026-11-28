@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 /// Files kept per folder (the largest ones).
-pub const FILES_PER_FOLDER: usize = 24;
+pub(crate) const FILES_PER_FOLDER: usize = 24;
 const PROGRESS_INTERVAL: Duration = Duration::from_millis(200);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

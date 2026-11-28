@@ -44,10 +44,10 @@ pub struct Cell {
 }
 
 impl Cell {
-    pub const BLANK: Cell = Cell { ch: ' ', fg: Color::Default, bg: Color::Default, attrs: 0, marks: 0 };
+    pub(crate) const BLANK: Cell = Cell { ch: ' ', fg: Color::Default, bg: Color::Default, attrs: 0, marks: 0 };
 
     /// An empty cell with the background `bg` (erasing keeps the current background, like xterm).
-    pub const fn blank(bg: Color) -> Cell {
+    pub(crate) const fn blank(bg: Color) -> Cell {
         Cell { bg, ..Cell::BLANK }
     }
 }
@@ -62,7 +62,7 @@ impl Default for Cell {
 pub struct Row {
     pub cells: Vec<Cell>,
     /// The line continues in the next row (automatic wrap): copying joins them without a line break.
-    pub wrapped: bool,
+    pub(crate) wrapped: bool,
     /// Changed since the UI last drew it.
     pub dirty: bool,
     /// Identity of the row's content, assigned by [`super::Term::stamp_rows`]; equal stamps mean equal content.
@@ -100,7 +100,7 @@ impl Row {
     }
 
     /// The text of the row without trailing blanks.
-    pub fn text_len(&self) -> usize {
+    pub(crate) fn text_len(&self) -> usize {
         self.cells
             .iter()
             .rposition(|c| c.ch != ' ' || c.attrs & attrs::SPACER != 0 || c.marks != 0)
@@ -117,7 +117,7 @@ pub struct Grid {
     pub rows: Vec<Row>,
     pub history: VecDeque<Row>,
     pub cols: usize,
-    pub max_history: usize,
+    pub(crate) max_history: usize,
     /// Lines dropped from the front of the history since the start: absolute line numbers stay stable.
     pub dropped: u64,
 }
@@ -165,7 +165,7 @@ impl Grid {
 
     /// Scrolls rows `top..bottom` up by `n`: the top rows leave (into the history when `keep`), blank rows enter
     /// at the bottom.
-    pub fn scroll_up(&mut self, top: usize, bottom: usize, n: usize, blank: Cell, keep: bool) {
+    pub(crate) fn scroll_up(&mut self, top: usize, bottom: usize, n: usize, blank: Cell, keep: bool) {
         let n = n.min(bottom - top);
         for _ in 0..n {
             let mut gone = self.rows.remove(top);
@@ -182,7 +182,7 @@ impl Grid {
     }
 
     /// Scrolls rows `top..bottom` down by `n`: the bottom rows leave, blank rows enter at the top.
-    pub fn scroll_down(&mut self, top: usize, bottom: usize, n: usize, blank: Cell) {
+    pub(crate) fn scroll_down(&mut self, top: usize, bottom: usize, n: usize, blank: Cell) {
         let n = n.min(bottom - top);
         for _ in 0..n {
             let mut gone = self.rows.remove(bottom - 1);
@@ -192,7 +192,7 @@ impl Grid {
     }
 
     /// Fills columns `from..to` of `row` with `blank`, repairing double-width characters cut at the edges.
-    pub fn erase(&mut self, row: usize, from: usize, to: usize, blank: Cell) {
+    pub(crate) fn erase(&mut self, row: usize, from: usize, to: usize, blank: Cell) {
         let to = to.min(self.cols);
         if from >= to {
             return;
@@ -208,7 +208,7 @@ impl Grid {
     }
 
     /// Makes `col` a clean cell boundary: a double-width character crossing it is replaced by blanks.
-    pub fn split_wide(&mut self, row: usize, col: usize) {
+    pub(crate) fn split_wide(&mut self, row: usize, col: usize) {
         let r = &mut self.rows[row];
         if col == 0 || col >= r.cells.len() {
             return;
@@ -222,7 +222,7 @@ impl Grid {
     }
 
     /// Inserts `n` blanks at `col`, shifting the rest of the row right (cells pushed past the edge are lost).
-    pub fn insert_cells(&mut self, row: usize, col: usize, n: usize, blank: Cell) {
+    pub(crate) fn insert_cells(&mut self, row: usize, col: usize, n: usize, blank: Cell) {
         let cols = self.cols;
         if col >= cols {
             return;
@@ -238,7 +238,7 @@ impl Grid {
     }
 
     /// Deletes `n` cells at `col`, shifting the rest of the row left and filling the end with blanks.
-    pub fn delete_cells(&mut self, row: usize, col: usize, n: usize, blank: Cell) {
+    pub(crate) fn delete_cells(&mut self, row: usize, col: usize, n: usize, blank: Cell) {
         let cols = self.cols;
         if col >= cols {
             return;
@@ -264,7 +264,7 @@ impl Grid {
 
     /// Sets the width of every row (no reflow: longer rows are cut, shorter screen rows padded; history rows stay
     /// short).
-    pub fn set_cols(&mut self, cols: usize) {
+    pub(crate) fn set_cols(&mut self, cols: usize) {
         if cols == self.cols {
             return;
         }
@@ -285,7 +285,7 @@ impl Grid {
     /// Changes the number of rows. Returns how many rows the content moved down (negative: up), so the cursor can
     /// follow. Shrinking drops empty rows below `cursor` first, then moves rows from the top into the history;
     /// growing brings rows back from the history (when `history` is used) before adding blank rows.
-    pub fn set_lines(&mut self, lines: usize, cursor: usize, history: bool) -> isize {
+    pub(crate) fn set_lines(&mut self, lines: usize, cursor: usize, history: bool) -> isize {
         let old = self.rows.len();
         let mut shift = 0isize;
         if lines < old {
@@ -318,7 +318,7 @@ impl Grid {
     }
 
     /// Absolute number of the first history line (lines are numbered from the start of the session).
-    pub fn first_line(&self) -> u64 {
+    pub(crate) fn first_line(&self) -> u64 {
         self.dropped
     }
 

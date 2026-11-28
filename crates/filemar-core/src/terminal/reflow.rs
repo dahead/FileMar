@@ -6,7 +6,7 @@ use super::grid::{Cell, Grid, Row, attrs};
 
 /// Rewraps history and screen of `grid` to `cols` columns and `lines` rows. `cursor` is (row, column) on the
 /// screen; returns the cursor's new position.
-pub fn reflow(grid: &mut Grid, cols: usize, lines: usize, cursor: (usize, usize)) -> (usize, usize) {
+pub(crate) fn reflow(grid: &mut Grid, cols: usize, lines: usize, cursor: (usize, usize)) -> (usize, usize) {
     let history_len = grid.history.len();
     let mut old: Vec<Row> = grid.history.drain(..).collect();
     old.append(&mut grid.rows);

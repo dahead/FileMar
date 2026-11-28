@@ -45,7 +45,7 @@ pub struct Settings {
     pub dates: crate::datetime::DateSettings,
     pub large_icon_size: u32,
     /// Icon sizes (zoom) of the other views; large icons use `large_icon_size`.
-    pub icon_sizes: IconSizes,
+    pub(crate) icon_sizes: IconSizes,
     pub always_show_menu: bool,
     pub address_bar: AddressBar,
     /// The tab bar stays in full screen (F11).
@@ -60,7 +60,7 @@ pub struct Settings {
     pub alternating_rows: bool,
     /// "Group by" of the details view.
     pub group_by: crate::listing::group::GroupBy,
-    pub column_widths: BTreeMap<String, f32>,
+    pub(crate) column_widths: BTreeMap<String, f32>,
     /// Visible columns of the details view, in display order (Name is always among them).
     pub columns: Vec<Column>,
     /// The looks the user saved for folders (path key -> entry, `crate::folder_view`); every other folder shows the
@@ -233,7 +233,7 @@ impl Default for Settings {
 /// Zoomed icon size per view (the rows and cells of a view grow with its icons).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
-pub struct IconSizes {
+pub(crate) struct IconSizes {
     pub details: u32,
     pub list: u32,
     pub tiles: u32,
@@ -276,7 +276,7 @@ impl Settings {
     }
 
     /// Sets the icon size of `view`, limited to its zoom range.
-    pub fn set_icon_size(&mut self, view: ViewMode, size: u32) {
+    pub(crate) fn set_icon_size(&mut self, view: ViewMode, size: u32) {
         let size = crate::zoom::clamp(view, size);
         match view {
             ViewMode::Details => self.icon_sizes.details = size,

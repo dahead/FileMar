@@ -256,7 +256,7 @@ pub fn current() -> Arc<DateFormat> {
 
 /// Start of `day` in `tz` (Unix seconds): local midnight, or where the clocks jump forward at 00:00 (Chile,
 /// Paraguay, Cuba, Lebanon, Egypt) and midnight does not exist, the first valid local time after it.
-pub fn day_start<Tz: TimeZone>(tz: &Tz, day: NaiveDate) -> Option<i64> {
+pub(crate) fn day_start<Tz: TimeZone>(tz: &Tz, day: NaiveDate) -> Option<i64> {
     let midnight = day.and_hms_opt(0, 0, 0)?;
     // Offsets and their changes are whole quarter hours; a gap never spans a whole day.
     (0..24 * 4)
@@ -265,7 +265,7 @@ pub fn day_start<Tz: TimeZone>(tz: &Tz, day: NaiveDate) -> Option<i64> {
 }
 
 /// [`day_start`] in the local time zone.
-pub fn local_day_start(day: NaiveDate) -> Option<i64> {
+pub(crate) fn local_day_start(day: NaiveDate) -> Option<i64> {
     day_start(&Local, day)
 }
 

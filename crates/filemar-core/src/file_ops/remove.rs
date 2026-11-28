@@ -56,7 +56,7 @@ pub fn trash(sources: &[PathBuf], ctx: &OpContext, control: &Control, progress: 
 
 /// Deletes `path` with everything below it: files first, then folders deepest first. Links are removed
 /// without entering them. Continues after errors; returns true if everything was removed.
-pub fn remove_tree(
+pub(crate) fn remove_tree(
     path: &Path,
     files: &dyn Files,
     control: &Control,

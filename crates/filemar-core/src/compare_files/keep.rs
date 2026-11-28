@@ -43,7 +43,7 @@ pub fn kept(rule: Keep, candidates: &[Candidate<'_>]) -> Option<usize> {
 
 /// Whether a file name looks like a copy: "a (2).txt", "a (copy).txt", "a - Copy.txt", "a copy 2.txt",
 /// "a - Kopie.txt", "Copy of a.txt" (English and German, any case).
-pub fn has_copy_mark(name: &std::ffi::OsStr) -> bool {
+pub(crate) fn has_copy_mark(name: &std::ffi::OsStr) -> bool {
     let name = name.to_string_lossy().to_lowercase();
     let stem = match name.rfind('.') {
         Some(dot) if dot > 0 => &name[..dot],

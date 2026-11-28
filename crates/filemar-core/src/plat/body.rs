@@ -8,14 +8,14 @@ use super::level::{GROUND, Level};
 use super::terrain::EPS;
 
 /// Walking and running speed, and how fast the speed follows the keys on the ground and in the air.
-pub const WALK: f32 = 7.0;
-pub const RUN: f32 = 11.5;
+pub(crate) const WALK: f32 = 7.0;
+pub(crate) const RUN: f32 = 11.5;
 const ACCEL_GROUND: f32 = 70.0;
 const ACCEL_AIR: f32 = 45.0;
 /// Gravity, the highest jump (tiles; a step is 1 up), the fastest fall, and the speed kept when the jump key is
 /// let go while rising.
 const GRAVITY: f32 = 62.0;
-pub const JUMP_HEIGHT: f32 = 4.3;
+pub(crate) const JUMP_HEIGHT: f32 = 4.3;
 const FALL_MAX: f32 = 26.0;
 const CUT: f32 = 0.45;
 /// How long a jump still works after leaving the floor, and how long a press waits for the floor.
@@ -38,7 +38,7 @@ pub struct Input {
 /// What happened in a step.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Events {
-    pub jumped: bool,
+    pub(crate) jumped: bool,
     pub landed: bool,
     /// The character pushes against the left (-1) or right (1) end of the level.
     pub edge: i8,
@@ -58,7 +58,7 @@ pub struct Body {
     /// Tiles walked (for the run animation).
     pub walked: f32,
     /// Where the feet were when the jump in progress started (`None`: not jumping).
-    pub takeoff: Option<(f32, f32)>,
+    pub(crate) takeoff: Option<(f32, f32)>,
     coyote: f32,
     buffer: f32,
 }

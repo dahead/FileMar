@@ -58,7 +58,7 @@ impl Volume {
 }
 
 /// Whether a file with the extension `ext` (without the dot, any case) is an e-book.
-pub fn is_ebook(ext: &str) -> bool {
+pub(crate) fn is_ebook(ext: &str) -> bool {
     ["epub", "mobi", "azw3", "pdf"].iter().any(|e| ext.eq_ignore_ascii_case(e))
 }
 

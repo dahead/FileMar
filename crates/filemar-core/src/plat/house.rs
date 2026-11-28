@@ -7,12 +7,12 @@ use crate::listing::ItemIx;
 /// The width of a house's slot (tiles; the house itself is drawn a little narrower, the rest is the gap).
 pub const HOUSE_W: f32 = 2.5;
 /// The lowest house (an empty folder, or one not counted yet) and the tallest (tiles).
-pub const LOW: f32 = 2.0;
-pub const TALL: f32 = 6.0;
+pub(crate) const LOW: f32 = 2.0;
+pub(crate) const TALL: f32 = 6.0;
 /// The entry count of the tallest house: tiles grow by the base 2 logarithm of the count up to it.
 const TALL_COUNT: f32 = 1023.0;
 /// Windows are lit when the newest change in the folder is at most this many seconds old.
-pub const LIT_SECS: i64 = 7 * 24 * 3600;
+pub(crate) const LIT_SECS: i64 = 7 * 24 * 3600;
 
 /// A subfolder's house.
 #[derive(Clone, Copy, Debug, PartialEq)]

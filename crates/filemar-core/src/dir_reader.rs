@@ -122,34 +122,6 @@ pub fn stat_std(path: &Path) -> Option<ItemMeta> {
     Some(meta)
 }
 
-/// Portable reader on `std::fs`. Hidden = name starts with a dot (the Windows hidden attribute needs the
-/// platform layer).
-#[derive(Clone, Copy, Debug, Default)]
-pub struct StdDirReader;
-
-impl DirReader for StdDirReader {
-    fn read_dir(&self, dir: &Path, visit: &mut dyn FnMut(&OsStr, ItemMeta)) -> io::Result<()> {
-        for entry in std::fs::read_dir(dir)? {
-            let Ok(entry) = entry else { continue };
-            let name = entry.file_name();
-            let Ok(link_meta) = entry.path().symlink_metadata() else { continue };
-            let mut meta = meta_from_std(&link_meta);
-            if link_meta.file_type().is_symlink() {
-                meta.attrs |= ATTR_REPARSE | ATTR_LINK;
-                if entry.path().metadata().is_ok_and(|m| m.is_dir()) {
-                    meta.attrs |= ATTR_DIRECTORY;
-                    meta.size = 0;
-                }
-            }
-            if name.as_encoded_bytes().first() == Some(&b'.') {
-                meta.attrs |= ATTR_HIDDEN;
-            }
-            visit(&name, meta);
-        }
-        Ok(())
-    }
-}
-
 /// Item metadata from `std::fs::Metadata` (directory, read-only, size, times).
 pub fn meta_from_std(m: &Metadata) -> ItemMeta {
     let mut attrs = 0;

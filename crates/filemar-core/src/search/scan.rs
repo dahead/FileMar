@@ -6,12 +6,12 @@
 use std::io::{self, BufRead};
 
 /// Bytes of one line searched at once.
-pub const PIECE: usize = 64 * 1024;
+pub(crate) const PIECE: usize = 64 * 1024;
 /// Bytes of UTF-16 turned into UTF-8 at once.
 const UTF16_BLOCK: usize = 64 * 1024;
 
 /// The search text, prepared once per search.
-pub struct Needle {
+pub(crate) struct Needle {
     lower: String,
     ascii: bool,
     finder: memchr::memmem::Finder<'static>,
@@ -44,7 +44,7 @@ impl Needle {
 
 /// Buffers of one search thread, kept from file to file.
 #[derive(Default)]
-pub struct Scanner {
+pub(crate) struct Scanner {
     line: Vec<u8>,
     lower: Vec<u8>,
     lower_text: String,
@@ -130,7 +130,7 @@ fn read_piece(file: &mut impl BufRead, out: &mut Vec<u8>, max: usize) -> io::Res
 }
 
 /// UTF-16 (after its byte order mark) read as UTF-8. Invalid units become U+FFFD.
-pub struct Utf16Reader<R> {
+pub(crate) struct Utf16Reader<R> {
     inner: R,
     big_endian: bool,
     /// Bytes read but not decoded yet: an odd byte, a high surrogate waiting for its pair.

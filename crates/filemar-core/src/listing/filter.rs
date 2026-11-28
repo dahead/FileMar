@@ -64,7 +64,7 @@ fn char_len(b: u8) -> usize {
 
 /// Iterative `*` / `?` matcher with a single backtracking point (linear in practice). `?` matches one
 /// character, also a multi-byte one.
-pub fn wildcard_match(pattern: &[u8], text: &[u8]) -> bool {
+pub(crate) fn wildcard_match(pattern: &[u8], text: &[u8]) -> bool {
     let (mut p, mut t) = (0, 0);
     let (mut star, mut mark) = (usize::MAX, 0);
     while t < text.len() {
@@ -128,7 +128,7 @@ pub enum Age {
 
 impl Age {
     /// Earliest modification time (Unix seconds) that passes, computed from local midnight of `today`.
-    pub fn cutoff(self, today: NaiveDate) -> Option<i64> {
+    pub(crate) fn cutoff(self, today: NaiveDate) -> Option<i64> {
         let start = match self {
             Age::Any => return None,
             Age::Today => today,

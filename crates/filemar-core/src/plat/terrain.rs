@@ -17,13 +17,13 @@ pub const CLASS_LIMITS: [u64; 4] = [100 << 10, 1 << 20, 10 << 20, 1 << 30];
 /// The highest class (its pedestal is this many tiles high).
 pub const TOP_CLASS: u8 = CLASS_LIMITS.len() as u8;
 /// The most a floor differs from its neighbor (tiles), and the width of a step between two floors.
-pub const MAX_RISE: f32 = 1.0;
-pub const STEP_W: f32 = 0.75;
+pub(crate) const MAX_RISE: f32 = 1.0;
+pub(crate) const STEP_W: f32 = 0.75;
 /// Heights closer than this count as the same.
 pub const EPS: f32 = 0.01;
 
 /// The size class of a file of `bytes` bytes: 0 to [`TOP_CLASS`].
-pub fn class_of(bytes: u64) -> u8 {
+pub(crate) fn class_of(bytes: u64) -> u8 {
     CLASS_LIMITS.iter().position(|&limit| bytes < limit).unwrap_or(CLASS_LIMITS.len()) as u8
 }
 

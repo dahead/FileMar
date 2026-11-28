@@ -15,7 +15,7 @@ use std::path::Path;
 pub const ATTRIBUTE: &str = "user.xdg.tags";
 
 /// Longest tag name in bytes.
-pub const MAX_NAME: usize = 255;
+pub(crate) const MAX_NAME: usize = 255;
 
 /// At most this many tags of the list get a bit in a [`TagMask`] (and so show in the lists).
 pub const MAX_SHOWN: usize = 64;
@@ -137,17 +137,4 @@ pub trait TagStore: Send + Sync {
 /// The error of a file system that cannot hold tags.
 pub fn unsupported() -> io::Error {
     io::Error::new(io::ErrorKind::Unsupported, crate::i18n::t("tags.not_supported"))
-}
-
-/// For platforms and places without tags: reads nothing, every write fails.
-pub struct NoTags;
-
-impl TagStore for NoTags {
-    fn read(&self, _path: &Path) -> io::Result<Option<String>> {
-        Ok(None)
-    }
-
-    fn write(&self, _path: &Path, _value: Option<&str>) -> io::Result<()> {
-        Err(unsupported())
-    }
 }

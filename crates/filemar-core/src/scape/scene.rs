@@ -11,7 +11,7 @@ use super::scan::{NodeKind, Tree};
 use std::collections::HashMap;
 
 /// A typical platform's thickness (the camera poses look a little above it).
-pub const PLATFORM_HEIGHT: f32 = 0.4;
+pub(crate) const PLATFORM_HEIGHT: f32 = 0.4;
 /// Thickness of a platform of unknown size (not read) and the most any platform gets.
 const MIN_PLATFORM_HEIGHT: f32 = 0.25;
 const MAX_PLATFORM_HEIGHT: f32 = 2.0;
@@ -29,7 +29,7 @@ pub(super) const LINK_Y: f32 = 0.05;
 /// Space between a folder's rows of subfolders and the spine left of them that joins the rows' lanes.
 const SPINE_GAP: f32 = 1.5;
 /// Files of the shown folder placed at most (a 64 × 64 field); the rest is counted as not shown.
-pub const MAX_ROOT_FILES: usize = 4096;
+pub(crate) const MAX_ROOT_FILES: usize = 4096;
 /// Subfolder platforms of the shown folder at most.
 pub const MAX_ROOT_DIRS: usize = 256;
 
@@ -263,7 +263,7 @@ impl Scene {
         self.roads.iter().position(|r| r.parent == parent).map(|i| i as u32)
     }
 
-    pub fn road_links(&self, road: u32) -> &[Link] {
+    pub(crate) fn road_links(&self, road: u32) -> &[Link] {
         let (a, b) = self.roads[road as usize].links;
         &self.links[a as usize..b as usize]
     }
@@ -275,7 +275,7 @@ impl Scene {
     }
 
     /// The box around `road`: its lines, the folder's platform and its subfolders' platforms.
-    pub fn road_bounds(&self, road: u32) -> Aabb {
+    pub(crate) fn road_bounds(&self, road: u32) -> Aabb {
         let platform = |b: u32| self.blocks[b as usize].aabb;
         let r = &self.roads[road as usize];
         let mut bounds = platform(r.parent);
@@ -549,12 +549,12 @@ impl<'a, E: RootEntries + ?Sized> Ctx<'a, E> {
 }
 
 /// Block height for a file of `size` bytes.
-pub fn file_height(size: u64) -> f32 {
+pub(crate) fn file_height(size: u64) -> f32 {
     (0.3 + ((size as f64 + 1.0).log2() as f32) * 0.2).clamp(0.3, 7.0)
 }
 
 /// Thickness of a platform holding `size` bytes (`None`: unknown, the thinnest).
-pub fn platform_height(size: Option<u64>) -> f32 {
+pub(crate) fn platform_height(size: Option<u64>) -> f32 {
     size.map_or(MIN_PLATFORM_HEIGHT, |b| {
         let digits = (b as f64 + 1.0).log10() as f32;
         (MIN_PLATFORM_HEIGHT + digits * PLATFORM_HEIGHT_PER_DIGIT).min(MAX_PLATFORM_HEIGHT)

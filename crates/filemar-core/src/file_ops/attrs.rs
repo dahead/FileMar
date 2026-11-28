@@ -13,7 +13,7 @@ pub const READONLY: u32 = 1;
 /// Flag: the item is hidden (Windows only; Linux hides by a leading dot).
 pub const HIDDEN: u32 = 2;
 /// Every flag an [`AttrChange`] can set or clear.
-pub const ALL_FLAGS: u32 = READONLY | HIDDEN;
+pub(crate) const ALL_FLAGS: u32 = READONLY | HIDDEN;
 
 /// A change of attributes: flags to set and to clear, and new times (Unix seconds; `None` keeps the time).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -64,23 +64,6 @@ pub trait Attributes: Send + Sync {
     fn read(&self, path: &Path) -> io::Result<AttrState>;
     /// Applies `change`; a flag or time the platform does not have fails with `ErrorKind::Unsupported`.
     fn apply(&self, path: &Path, change: &AttrChange) -> io::Result<()>;
-}
-
-/// For tests and platforms without attribute support: every request fails.
-pub struct NoAttributes;
-
-impl Attributes for NoAttributes {
-    fn read(&self, _path: &Path) -> io::Result<AttrState> {
-        Err(unsupported())
-    }
-
-    fn apply(&self, _path: &Path, _change: &AttrChange) -> io::Result<()> {
-        Err(unsupported())
-    }
-}
-
-fn unsupported() -> io::Error {
-    io::Error::new(io::ErrorKind::Unsupported, crate::i18n::t("common.not_supported_system"))
 }
 
 /// Applies `change` to every path; the undo entry restores the previous state of the items that changed.

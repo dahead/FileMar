@@ -21,19 +21,19 @@ pub const ATTR_SYSTEM: u32 = 0x4;
 pub const ATTR_DIRECTORY: u32 = 0x10;
 pub const ATTR_ARCHIVE: u32 = 0x20;
 pub const ATTR_REPARSE: u32 = 0x400;
-pub const ATTR_OFFLINE: u32 = 0x1000;
+pub(crate) const ATTR_OFFLINE: u32 = 0x1000;
 /// Cloud file kept on this device ("Always keep on this device").
 pub const ATTR_PINNED: u32 = 0x8_0000;
 /// Cloud placeholder that is downloaded when opened.
-pub const ATTR_RECALL_ON_OPEN: u32 = 0x4_0000;
+pub(crate) const ATTR_RECALL_ON_OPEN: u32 = 0x4_0000;
 /// Cloud placeholder whose content is not on the disk (OneDrive "online only").
-pub const ATTR_RECALL_ON_DATA_ACCESS: u32 = 0x40_0000;
+pub(crate) const ATTR_RECALL_ON_DATA_ACCESS: u32 = 0x40_0000;
 /// filemar's own flag (unused by Windows): a symbolic link or junction (Windows marks cloud placeholders as reparse
 /// points too, so [`ATTR_REPARSE`] alone does not say "link"). Its icon gets the link arrow.
 pub const ATTR_LINK: u32 = 0x4000_0000;
 /// filemar's own flag (unused by Windows): the item was deleted after the listing was read (watcher). Removed items
 /// stay in the arena but leave every index vector.
-pub const ATTR_REMOVED: u32 = 0x8000_0000;
+pub(crate) const ATTR_REMOVED: u32 = 0x8000_0000;
 
 /// One item of a folder (56 bytes: a 100k folder's items take 5.6 MB). The name is at `text_off` in the arena of
 /// the owning [`Listing`], its lowercase form right after it.
@@ -52,7 +52,7 @@ pub struct FileItem {
     /// Creation time, seconds since the Unix epoch (0 if the file system does not record it).
     pub created: i64,
     /// Prefix key for fast natural sorting, see [`sort::natural_key`].
-    pub name_key: [u64; 2],
+    pub(crate) name_key: [u64; 2],
 }
 
 impl FileItem {

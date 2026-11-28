@@ -69,7 +69,7 @@ pub const SIZE_GROUPS: [(u64, &str); 7] = [
 ];
 
 /// The index of the size group of `size` in [`SIZE_GROUPS`].
-pub fn size_group(size: u64) -> usize {
+pub(crate) fn size_group(size: u64) -> usize {
     SIZE_GROUPS.iter().position(|&(max, _)| size <= max).unwrap_or(SIZE_GROUPS.len() - 1)
 }
 

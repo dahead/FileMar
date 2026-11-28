@@ -71,7 +71,7 @@ fn rename(folder: &Path, from: &OsStr, to: &OsStr) -> io::Result<()> {
 /// `new` differs from `old` only in letter case and the folder finds `old` under it: a file system that ignores
 /// case (FAT, exFAT, NTFS mounted on Linux) under a case-sensitive system. No item is named exactly `new`. Reads
 /// the folder: only for a name that already seems taken.
-pub fn is_case_alias(folder: &Path, old: &str, new: &str) -> bool {
+pub(crate) fn is_case_alias(folder: &Path, old: &str, new: &str) -> bool {
     old != new
         && PathCase::Insensitive.eq(old, new)
         && std::fs::read_dir(folder)
@@ -80,7 +80,7 @@ pub fn is_case_alias(folder: &Path, old: &str, new: &str) -> bool {
 
 /// Renames `old` to `new`, another spelling of it, through a temporary name: a file system that ignores case may
 /// take a direct rename for "nothing to do". After a failed second step the item gets its old name back.
-pub fn rename_case(folder: &Path, old: &str, new: &str) -> io::Result<()> {
+pub(crate) fn rename_case(folder: &Path, old: &str, new: &str) -> io::Result<()> {
     let temp = folder.join(format!("~filemar-rename-{}", crate::ids::new_id()));
     std::fs::rename(folder.join(old), &temp)?;
     std::fs::rename(&temp, folder.join(new)).inspect_err(|_| {

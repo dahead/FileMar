@@ -52,7 +52,7 @@ impl Scene {
     }
 
     /// The platform of the folder whose road leads to platform `platform`.
-    pub fn parent_platform(&self, platform: u32) -> Option<u32> {
+    pub(crate) fn parent_platform(&self, platform: u32) -> Option<u32> {
         let (road, _) = self.member_of(platform)?;
         Some(self.roads[road as usize].parent)
     }

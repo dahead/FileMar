@@ -5,7 +5,7 @@
 
 mod criteria;
 
-pub use criteria::{Criteria, Hit, parse_date, run};
+pub use criteria::{Hit, parse_date, run};
 
 use crate::listing::filter::Kind;
 use serde::{Deserialize, Serialize};
@@ -132,7 +132,7 @@ impl SavedSearch {
 
 /// The extensions of a typed list (`*.jpg; .png, pdf` → `jpg`, `png`, `pdf`): lowercase, without dots or
 /// wildcards, each once.
-pub fn parse_extensions(text: &str) -> Vec<String> {
+pub(crate) fn parse_extensions(text: &str) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     for part in text.split([';', ',', ' ', '\t']) {
         let ext = part.trim().trim_start_matches('*').trim_start_matches('.');

@@ -32,7 +32,7 @@ pub const RELEASES_PAGE: &str = "https://codeberg.org/dahead/FileMar/releases";
 pub const FIRST_CHECK_DELAY_SECS: u64 = 20;
 pub const CHECK_INTERVAL_SECS: u64 = 4 * 60 * 60;
 /// Largest package that is downloaded when the update file names no size.
-pub const MAX_PACKAGE_BYTES: u64 = 1 << 30;
+pub(crate) const MAX_PACKAGE_BYTES: u64 = 1 << 30;
 
 /// "major.minor.patch"; "0.9" equals "0.9.0", a leading "v" is ignored.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -102,7 +102,7 @@ pub fn manifest_name(target: &str) -> String {
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
-pub struct Manifest {
+pub(crate) struct Manifest {
     pub version: String,
     /// The target the packages are built for ([`target`]: `windows-x86_64`, `linux-aarch64` …).
     #[serde(default)]
@@ -112,7 +112,7 @@ pub struct Manifest {
     #[serde(default)]
     pub notes: String,
     #[serde(default)]
-    pub packages: BTreeMap<String, Package>,
+    pub(crate) packages: BTreeMap<String, Package>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -123,12 +123,12 @@ pub struct Package {
     #[serde(default)]
     pub size: u64,
     /// SHA-256 of the package (lowercase hex; compared case-insensitively).
-    pub sha256: String,
+    pub(crate) sha256: String,
     /// Path of the program inside the package (empty for an AppImage, which is the program).
     #[serde(default)]
     pub exe: String,
     /// SHA-256 of the program file.
-    pub exe_sha256: String,
+    pub(crate) exe_sha256: String,
 }
 
 /// A newer release found at a source, with the package for this install (address already resolved).
@@ -195,7 +195,7 @@ pub fn check_address(location: &str) -> Result<(), UpdateError> {
 /// A package named by the update file at `location` must come over https; only an update file on a share or
 /// disk may name a file path. A file from the web that sends filemar to a local or network path is refused (a
 /// path like `\\server\share` would send the user's login to that server).
-pub fn check_package_address(location: &str, package: &str) -> Result<(), UpdateError> {
+pub(crate) fn check_package_address(location: &str, package: &str) -> Result<(), UpdateError> {
     if is_web(location) && !is_web(package) {
         return Err(UpdateError::NotHttps(package.to_owned()));
     }

@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 
 /// What [`create_links`] did: the links made, and (name, message) for each source that failed.
 #[derive(Debug, Default)]
-pub struct LinkOutcome {
+pub(crate) struct LinkOutcome {
     pub created: Vec<PathBuf>,
     pub errors: Vec<(OsString, String)>,
 }
@@ -17,7 +17,7 @@ pub struct LinkOutcome {
 /// Creates a symbolic link to every source in `target`, named `names[i]` (the source's name where `names` has none);
 /// `symlink(source, link)` makes a symbolic link (the platform layer). Absolute sources give absolute link targets, so
 /// the links work from anywhere.
-pub fn create_links(
+pub(crate) fn create_links(
     sources: &[PathBuf],
     target: &Path,
     names: &[String],

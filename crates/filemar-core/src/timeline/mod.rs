@@ -18,7 +18,7 @@ pub enum TimeUnit {
 }
 
 /// A unit fits a time span when the span covers at least two and at most this many of its units.
-pub const MAX_UNITS: usize = 1000;
+pub(crate) const MAX_UNITS: usize = 1000;
 
 impl TimeUnit {
     /// Coarsest first.

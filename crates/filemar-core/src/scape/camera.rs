@@ -8,11 +8,11 @@ use std::f32::consts::{PI, TAU};
 /// Vertical field of view (radians).
 pub const FOV_Y: f32 = 1.0;
 /// Closest distance drawn (world units); geometry nearer than this is clipped away.
-pub const NEAR: f32 = 0.1;
+pub(crate) const NEAR: f32 = 0.1;
 /// The eye stays this high above the ground.
-pub const MIN_EYE_HEIGHT: f32 = 0.6;
+pub(crate) const MIN_EYE_HEIGHT: f32 = 0.6;
 /// The steepest the camera looks up or down (radians).
-pub const MAX_PITCH: f32 = 1.5;
+pub(crate) const MAX_PITCH: f32 = 1.5;
 
 /// Where the camera is and where it looks: yaw 0 looks along -Z, a positive yaw turns right, a positive pitch
 /// looks up.

@@ -11,7 +11,7 @@ mod tokens;
 mod url;
 
 pub use tokens::{from_argv, from_raw, parse};
-pub use url::{file_url_to_path, percent_decode};
+pub(crate) use url::{file_url_to_path, percent_decode};
 
 use crate::copy_path::PathStyle;
 use crate::place::{Place, PlaceKind, PlaceRules};
@@ -24,7 +24,7 @@ pub const NEW_WINDOW_SWITCH: &str = "--new-window";
 pub const FROM_PID_SWITCH: &str = "--from-pid";
 
 /// Explorer's name for "This PC".
-pub const THIS_PC_CLSID: &str = "::{20D04FE0-3AEA-1069-A2D8-08002B30309D}";
+pub(crate) const THIS_PC_CLSID: &str = "::{20D04FE0-3AEA-1069-A2D8-08002B30309D}";
 
 /// Forwarded to the running instance: open a folder (`--open <folder> <name to select or "">`) or a file.
 const FORWARD_FOLDER: &str = "--open";

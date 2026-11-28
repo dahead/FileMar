@@ -87,7 +87,7 @@ pub struct Room {
     /// Where the player arrives (x, y, angle).
     pub spawn: (f32, f32, f32),
     /// The aisle's middle (x of its cells' centers): where the player stands to look at a file.
-    pub aisle: f32,
+    pub(crate) aisle: f32,
 }
 
 impl Room {

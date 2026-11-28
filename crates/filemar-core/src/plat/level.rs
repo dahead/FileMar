@@ -22,11 +22,11 @@ pub const GROUND: f32 = 11.0;
 pub const TERRACE: f32 = 4.0;
 /// The space at the start (with the way up in its middle) and at the end (with the way on).
 pub const START: f32 = 7.0;
-pub const END: f32 = 7.0;
+pub(crate) const END: f32 = 7.0;
 pub const WAY_UP_X: f32 = 3.0;
 /// The width of a file's slot (its pedestal) and of the gap with a signpost.
 pub const FILE_W: f32 = 3.0;
-pub const GAP_W: f32 = 2.0;
+pub(crate) const GAP_W: f32 = 2.0;
 /// The most items in one part of a level.
 pub const PART_ITEMS: usize = 200;
 /// How close (tiles) the character must stand to a way at either end to take it.
@@ -86,7 +86,7 @@ pub struct Level {
     pub houses: Vec<House>,
     pub posts: Vec<Post>,
     /// Where each zone (sort group) starts, from the left; the first starts at 0.
-    pub zones: Vec<f32>,
+    pub(crate) zones: Vec<f32>,
     /// The x ranges of the secret areas (runs of hidden files).
     pub secrets: Vec<(f32, f32)>,
 }

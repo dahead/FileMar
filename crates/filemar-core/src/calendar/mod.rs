@@ -42,7 +42,7 @@ pub fn dates_of(modified: i64, created: i64, accessed: i64) -> [i64; 3] {
 }
 
 /// The dates of an entry read by a `DirReader`.
-pub fn dates_of_meta(meta: &ItemMeta) -> [i64; 3] {
+pub(crate) fn dates_of_meta(meta: &ItemMeta) -> [i64; 3] {
     dates_of(meta.modified, meta.created, meta.accessed)
 }
 

@@ -42,11 +42,11 @@ pub(super) struct Candidates<'a> {
     names: Vec<u8>,
     pub entries: Vec<Entry>,
     /// The entry of each given file (`None`: it could not be read).
-    pub given_entry: Vec<Option<u32>>,
+    pub(crate) given_entry: Vec<Option<u32>>,
     /// One entry per distinct file, in the order found.
-    pub distinct: Vec<u32>,
+    pub(crate) distinct: Vec<u32>,
     /// Other entries that lead to the file of a distinct entry (hard links).
-    pub aliases: HashMap<u32, Vec<u32>>,
+    pub(crate) aliases: HashMap<u32, Vec<u32>>,
 }
 
 impl Candidates<'_> {
@@ -63,7 +63,7 @@ impl Candidates<'_> {
     }
 
     /// The given file an entry stands for.
-    pub fn given_index(&self, e: u32) -> Option<u32> {
+    pub(crate) fn given_index(&self, e: u32) -> Option<u32> {
         match self.entries[e as usize].origin {
             Origin::Given(i) => Some(i),
             Origin::Found { .. } => None,
@@ -71,7 +71,7 @@ impl Candidates<'_> {
     }
 
     /// The paths a distinct entry stands for: itself and its aliases.
-    pub fn with_aliases(&self, e: u32) -> impl Iterator<Item = u32> + '_ {
+    pub(crate) fn with_aliases(&self, e: u32) -> impl Iterator<Item = u32> + '_ {
         std::iter::once(e).chain(self.aliases.get(&e).into_iter().flatten().copied())
     }
 

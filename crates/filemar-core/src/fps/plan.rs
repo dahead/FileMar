@@ -5,9 +5,9 @@
 use std::ops::Range;
 
 /// The most items (doors and files) one room holds.
-pub const ROOM_MAX: usize = 120;
+pub(crate) const ROOM_MAX: usize = 120;
 /// The most wing doors of one hall.
-pub const FAN: usize = 16;
+pub(crate) const FAN: usize = 16;
 
 /// A wing: the items it holds (positions in the view's order), the wing it hangs from and its own wings.
 #[derive(Clone, Debug)]
@@ -67,7 +67,7 @@ fn split(plan: &mut Plan, range: Range<usize>, parent: Option<u16>) -> u16 {
 }
 
 /// The fewest characters a guide word keeps.
-pub const GUIDE_MIN: usize = 6;
+pub(crate) const GUIDE_MIN: usize = 6;
 
 /// The shortest start of `name` that tells it apart from `other` (one character more than they share, but at least
 /// [`GUIDE_MIN`] characters), at most `max` characters; like the guide words at the top of a dictionary page.

@@ -2768,14 +2768,8 @@ msgstr "newer"
 msgid "ops.no_file_operations"
 msgstr "No file operations"
 
-msgid "ops.no_name"
-msgstr "No name given"
-
 msgid "ops.no_target_folder"
 msgstr "No target folder"
-
-msgid "ops.no_trash_available"
-msgstr "No trash available"
 
 msgid "ops.not_trash"
 msgstr "Not in the trash"
@@ -4421,9 +4415,6 @@ msgstr " · {} with problems (skipped)"
 
 msgid "rename.regular_expression"
 msgstr "Regular expression"
-
-msgid "rename.rename_must_stay_items"
-msgstr "A rename must stay in the item's folder"
 
 msgid "rename.renaming"
 msgstr "Renaming …"

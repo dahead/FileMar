@@ -13,7 +13,7 @@ use crate::saved_search::SavedSearch;
 use std::ffi::OsString;
 use std::path::PathBuf;
 
-pub const MAX_UNDO: usize = 50;
+pub(crate) const MAX_UNDO: usize = 50;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum UndoEntry {
@@ -42,7 +42,7 @@ pub enum UndoEntry {
 
 impl UndoEntry {
     /// The entry for a finished file operation, if it can be undone and changed anything.
-    pub fn from_outcome(kind: OpKind, outcome: &OpOutcome) -> Option<UndoEntry> {
+    pub(crate) fn from_outcome(kind: OpKind, outcome: &OpOutcome) -> Option<UndoEntry> {
         let entry = match kind {
             OpKind::Copy => UndoEntry::Created { paths: outcome.created.clone() },
             OpKind::Move => UndoEntry::Move { pairs: outcome.moved.clone() },

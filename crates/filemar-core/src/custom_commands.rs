@@ -183,7 +183,7 @@ fn fill(template: &str, items: &[Target], folder: &str, style: PathStyle) -> Str
 
 /// Splits an argument line into arguments: whitespace separates, double quotes (and on Unix single quotes)
 /// group; the quotes themselves are removed.
-pub fn split_args(line: &str, style: PathStyle) -> Vec<String> {
+pub(crate) fn split_args(line: &str, style: PathStyle) -> Vec<String> {
     let mut args = Vec::new();
     let mut current = String::new();
     let mut quote: Option<char> = None;

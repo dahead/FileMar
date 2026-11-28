@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 /// Most recent entries kept per direction.
 const MAX_HISTORY: usize = 100;
 /// Recent folders kept.
-pub const MAX_RECENT: usize = 50;
+pub(crate) const MAX_RECENT: usize = 50;
 
 /// The paths stay `PathBuf`s in memory, so Back and Forward reach a folder whose name is not valid Unicode; in
 /// `session.json` they are strings (such a name is saved lossily, like the tab's own path).

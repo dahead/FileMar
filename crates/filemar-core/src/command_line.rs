@@ -8,7 +8,7 @@ use std::io;
 use std::path::Path;
 
 /// Is `program` a batch file, run by `cmd.exe`?
-pub fn is_batch_file(program: &Path) -> bool {
+pub(crate) fn is_batch_file(program: &Path) -> bool {
     program
         .extension()
         .and_then(|e| e.to_str())

@@ -7,8 +7,8 @@ use crate::control::Control;
 use std::path::{Path, PathBuf};
 
 /// Above this many files or bytes, throwing away asks first.
-pub const ASK_FILES: u64 = 50;
-pub const ASK_BYTES: u64 = 1 << 30;
+pub(crate) const ASK_FILES: u64 = 50;
+pub(crate) const ASK_BYTES: u64 = 1 << 30;
 
 /// What the files to throw away come to.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

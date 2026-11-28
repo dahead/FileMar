@@ -7,7 +7,7 @@ const BLOCK: usize = 512;
 
 /// Copies the regular file `wanted` (path inside the archive, `./` ignored) from `archive` to `out`.
 /// Returns false when the archive has no such file.
-pub fn extract_one(archive: &mut dyn Read, wanted: &str, out: &mut dyn Write) -> io::Result<bool> {
+pub(crate) fn extract_one(archive: &mut dyn Read, wanted: &str, out: &mut dyn Write) -> io::Result<bool> {
     let wanted = wanted.trim_start_matches("./");
     let mut header = [0u8; BLOCK];
     let mut long_name: Option<Vec<u8>> = None;

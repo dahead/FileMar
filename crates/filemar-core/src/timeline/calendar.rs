@@ -54,7 +54,7 @@ const NIGHT_UNTIL: u32 = 6;
 
 /// Whether the unit starting at `start` is a time of rest: a Saturday or a Sunday among days, a night hour (22:00
 /// to 6:00) among hours; years and months never are.
-pub fn is_rest(start: i64, unit: TimeUnit) -> bool {
+pub(crate) fn is_rest(start: i64, unit: TimeUnit) -> bool {
     let at = match unit {
         TimeUnit::Years | TimeUnit::Months => return false,
         TimeUnit::Days | TimeUnit::Hours => local(start),

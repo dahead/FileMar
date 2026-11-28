@@ -2,7 +2,7 @@
 //! ([`Files`]): the identity of a file (two paths, one file), a copy that keeps everything the file system stores
 //! with a file (permission bits, times, extended attributes or named streams, the hidden flag), links copied as
 //! links, and read-only items made deletable without giving anyone else access. The methods have portable
-//! defaults built on `std` ([`PortableFiles`]: tests, and the base the platforms improve on).
+//! defaults built on `std`, the base the platforms improve on.
 
 use super::copy::copy_portable;
 use crate::control::Cancelled;
@@ -71,8 +71,3 @@ pub trait Files: Send + Sync {
     /// when a read-only flag stands in the way, without opening it to other users. Best effort.
     fn unlock(&self, _path: &Path, _meta: &Metadata) {}
 }
-
-/// The defaults of [`Files`]: `std` only.
-pub struct PortableFiles;
-
-impl Files for PortableFiles {}

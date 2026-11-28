@@ -18,13 +18,14 @@ use crate::dir_reader::DirReader;
 use crate::file_ops::{Files, OpError, Phase, Progress};
 use collect::Candidates;
 pub use current::{Presence, current};
-pub use keep::{Candidate, Keep, has_copy_mark, kept};
-pub use link::{LinkPair, link, unlink};
+pub use keep::{Candidate, Keep, kept};
+pub(crate) use link::unlink;
+pub use link::{LinkPair, link};
 use read::{Pair, compare_pair, hash_file};
 use std::path::{Path, PathBuf};
 
 /// Bytes hashed of each file before the whole file is (groups of three or more).
-pub const PREFIX: u64 = 64 << 10;
+pub(crate) const PREFIX: u64 = 64 << 10;
 
 /// A BLAKE3 hash.
 pub type Hash = [u8; 32];
@@ -81,7 +82,7 @@ pub struct CompareResult {
     /// Files without a duplicate (also when they are not listed).
     pub unique_count: usize,
     /// Unique files are listed in [`CompareResult::unique`] (no folder was searched).
-    pub lists_unique: bool,
+    pub(crate) lists_unique: bool,
     /// Given files that could not be read (without folders only; [`CompareResult::errors`] has them all).
     pub failed: Vec<u32>,
     pub errors: Vec<OpError>,

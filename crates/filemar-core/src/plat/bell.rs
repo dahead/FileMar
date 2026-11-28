@@ -14,7 +14,7 @@ pub const SIZE: f32 = 0.75;
 /// How far the character's head (the antenna's bulb) is above its feet.
 pub const HEAD: f32 = 1.0;
 /// How far from the bell's middle the head may be, and the most sideways speed (tiles per second) of a ring.
-pub const HALF: f32 = 0.45;
+pub(crate) const HALF: f32 = 0.45;
 pub const STILL: f32 = 1.5;
 
 /// The bell's bottom over object `o`.

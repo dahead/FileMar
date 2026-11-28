@@ -23,7 +23,7 @@ use std::sync::Mutex;
 use zip::write::SimpleFileOptions;
 
 /// The level used when none is given.
-pub const DEFAULT_LEVEL: u32 = 6;
+pub(crate) const DEFAULT_LEVEL: u32 = 6;
 
 /// Name for a new archive of `format` in `dir`: `folder.zip` for one folder, `stem.zip` for one file, otherwise
 /// `<current folder>.zip`; "Archive.zip" as fallback; then "name (2).zip", "name (2).tar.gz", ...
@@ -53,7 +53,7 @@ pub type Skipped = Vec<OpError>;
 /// Writes `sources` into the new archive `target` (`level` 0–9, `None`: [`DEFAULT_LEVEL`]), reporting bytes read to
 /// `progress`. Returns what had to be left out. A partial archive is deleted on error or cancellation. 7z cannot
 /// be written.
-pub fn compress(
+pub(crate) fn compress(
     sources: &[PathBuf],
     target: &Path,
     format: ArchiveFormat,
@@ -111,7 +111,7 @@ pub(super) struct Walk<'a> {
     pub sources: &'a [PathBuf],
     /// The archive itself is never written into itself.
     pub target: &'a Path,
-    pub meter: Meter<'a>,
+    pub(crate) meter: Meter<'a>,
     /// What was left out so far (the tar.zst writer walks on a thread of its own).
     skipped: Mutex<Skipped>,
 }

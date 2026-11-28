@@ -205,7 +205,7 @@ struct SortEntry {
 /// 16-byte prefix key (two `u64`, compared in order) whose order agrees with [`natural_cmp`]: if two keys differ, they compare like the
 /// names. Encoding of the lowercase name: plain bytes as they are; a digit run as `0x30`, number of
 /// significant digits + 1, the significant digits, number of leading zeros + 1; zero padding at the end.
-pub fn natural_key(lower: &str) -> [u64; 2] {
+pub(crate) fn natural_key(lower: &str) -> [u64; 2] {
     const LEN: usize = 16;
     let s = lower.as_bytes();
     let mut out = [0u8; LEN];

@@ -91,7 +91,7 @@ impl Sha256 {
 
 /// Opens `path` for reading if it is a regular file: a named pipe (FIFO) or a device would block the reader until
 /// something writes to it, or never end.
-pub fn open_regular(path: &Path) -> io::Result<std::fs::File> {
+pub(crate) fn open_regular(path: &Path) -> io::Result<std::fs::File> {
     if !std::fs::metadata(path)?.is_file() {
         return Err(io::Error::new(io::ErrorKind::InvalidInput, crate::i18n::t("common.not_regular_file")));
     }
@@ -110,7 +110,7 @@ pub fn to_hex(bytes: &[u8]) -> String {
 }
 
 /// SHA-256 of a file as lowercase hex; `progress` gets the bytes read so far.
-pub fn sha256_file(path: &Path, control: &Control, progress: &mut dyn FnMut(u64)) -> io::Result<String> {
+pub(crate) fn sha256_file(path: &Path, control: &Control, progress: &mut dyn FnMut(u64)) -> io::Result<String> {
     file_hash(path, HashAlgorithm::Sha256, control, progress)
 }
 

@@ -22,7 +22,7 @@ pub struct Hit<'a> {
 }
 
 /// The criteria of a [`SavedSearch`], ready to test entries.
-pub struct Criteria {
+pub(crate) struct Criteria {
     name: Option<TextFilter>,
     extensions: Vec<String>,
     min_size: u64,

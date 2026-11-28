@@ -43,20 +43,20 @@ pub enum CursorShape {
 #[derive(Clone, Copy, Debug)]
 pub struct Modes {
     /// Cursor keys send `ESC O A` instead of `ESC [ A` (DECCKM).
-    pub app_cursor: bool,
-    pub app_keypad: bool,
-    pub autowrap: bool,
+    pub(crate) app_cursor: bool,
+    pub(crate) app_keypad: bool,
+    pub(crate) autowrap: bool,
     /// Cursor addressing relative to the scroll region (DECOM).
     pub origin: bool,
     pub insert: bool,
     /// Line feed also returns the carriage (LNM).
-    pub newline: bool,
-    pub bracketed_paste: bool,
+    pub(crate) newline: bool,
+    pub(crate) bracketed_paste: bool,
     pub cursor_visible: bool,
     pub mouse: MouseMode,
     /// Mouse reports in the SGR format (1006).
-    pub sgr_mouse: bool,
-    pub focus_events: bool,
+    pub(crate) sgr_mouse: bool,
+    pub(crate) focus_events: bool,
     pub alt_screen: bool,
 }
 
@@ -93,7 +93,7 @@ pub(crate) struct Cursor {
     pub col: usize,
     pub pen: Pen,
     /// The last column was written: the next character wraps first (xterm's delayed wrap).
-    pub pending_wrap: bool,
+    pub(crate) pending_wrap: bool,
 }
 
 /// What DECSC saves.
@@ -101,8 +101,8 @@ pub(crate) struct Cursor {
 pub(crate) struct Saved {
     pub cursor: Cursor,
     pub origin: bool,
-    pub charsets: [bool; 2],
-    pub gl: usize,
+    pub(crate) charsets: [bool; 2],
+    pub(crate) gl: usize,
 }
 
 pub struct Term {

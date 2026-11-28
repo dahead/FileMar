@@ -11,7 +11,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 /// The bytes extracting all of `archive` writes.
-pub fn extracted_size(archive: &Path, control: &Control) -> io::Result<u64> {
+pub(crate) fn extracted_size(archive: &Path, control: &Control) -> io::Result<u64> {
     let name = archive.file_name().map(|n| n.to_string_lossy()).unwrap_or_default();
     if ArchiveFormat::from_name(&name) == Some(ArchiveFormat::SevenZ) {
         let reader = sevenz_rust2::ArchiveReader::new(std::fs::File::open(archive)?, sevenz_rust2::Password::empty())

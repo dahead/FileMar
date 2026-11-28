@@ -22,7 +22,6 @@ mod count;
 mod files;
 mod job;
 pub mod links;
-mod new_item;
 mod progress;
 mod remove;
 pub(crate) mod scan;
@@ -35,11 +34,10 @@ pub use conflict::{
 };
 pub use copy::copy_data;
 pub(crate) use copy::{remove_entry, temp_sibling};
-pub use files::{FileIdentity, Files, PortableFiles, Tick};
+pub use files::{FileIdentity, Files, Tick};
 pub use job::{Job, JobResult};
-pub use new_item::{create_item, new_item_job};
 pub use progress::{Phase, Progress, ProgressSnapshot};
-pub use transfer::{copy_as, move_as};
+pub(crate) use transfer::move_as;
 
 use crate::control::Control;
 use crate::paths::PathCase;
@@ -72,19 +70,6 @@ pub trait Trash: Send + Sync {
     /// error for every path that could not be restored. One call for all of them, so the trash is listed once and
     /// not once per item.
     fn restore(&self, originals: &[PathBuf]) -> Vec<OpError>;
-}
-
-/// For tests and platforms without a trash: every request fails.
-pub struct NoTrash;
-
-impl Trash for NoTrash {
-    fn trash(&self, paths: &[PathBuf]) -> Vec<OpError> {
-        paths.iter().map(|p| OpError::new(p.clone(), crate::i18n::t("ops.no_trash_available"))).collect()
-    }
-
-    fn restore(&self, originals: &[PathBuf]) -> Vec<OpError> {
-        self.trash(originals)
-    }
 }
 
 /// What an operation needs from its surroundings.

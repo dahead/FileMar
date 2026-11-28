@@ -123,7 +123,7 @@ impl Aabb {
         (self.max - self.min).length() * 0.5
     }
 
-    pub fn union(&self, o: &Aabb) -> Aabb {
+    pub(crate) fn union(&self, o: &Aabb) -> Aabb {
         Aabb { min: self.min.min(o.min), max: self.max.max(o.max) }
     }
 

@@ -82,7 +82,8 @@ impl Column {
         Column::Duration,
         Column::Status,
     ];
-    pub const DEFAULT: [Column; 5] = [Column::Name, Column::Modified, Column::Type, Column::Size, Column::Status];
+    pub(crate) const DEFAULT: [Column; 5] =
+        [Column::Name, Column::Modified, Column::Type, Column::Size, Column::Status];
 
     /// The kind of column, by which menus and the settings group them in [`Column::ALL`]'s order: 0 the file's own
     /// columns (name, type, size, attributes, tags; the search columns too), 1 the dates, 2 media (read from the

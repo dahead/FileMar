@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 /// Splits a file name into stem and extension (with the dot). Folders and names whose only dot is the
 /// first character (".bashrc") have no extension.
-pub fn split_name(name: &str, is_dir: bool) -> (&str, &str) {
+pub(crate) fn split_name(name: &str, is_dir: bool) -> (&str, &str) {
     if is_dir {
         return (name, "");
     }
@@ -55,7 +55,7 @@ pub fn unique_name(dir: &Path, name: impl AsRef<OsStr>, is_dir: bool, suffix: &s
 }
 
 /// [`unique_name`] for a folder that is not on this computer (a server): `exists` tells whether a name is taken.
-pub fn free_name(name: &str, is_dir: bool, suffix: &str, mut exists: impl FnMut(&str) -> bool) -> String {
+pub(crate) fn free_name(name: &str, is_dir: bool, suffix: &str, mut exists: impl FnMut(&str) -> bool) -> String {
     if suffix.is_empty() && !exists(name) {
         return name.to_owned();
     }
@@ -88,9 +88,9 @@ fn exists(path: &Path) -> bool {
 /// Which names a file system accepts.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct NameRules {
-    pub invalid_chars: &'static [char],
+    pub(crate) invalid_chars: &'static [char],
     /// Windows: control characters, reserved device names (CON, NUL, COM1, ...) and trailing dots/spaces.
-    pub windows_rules: bool,
+    pub(crate) windows_rules: bool,
 }
 
 const WINDOWS_INVALID: &[char] = &['<', '>', ':', '"', '/', '\\', '|', '?', '*'];

@@ -47,7 +47,7 @@ impl Endpoint {
     }
 
     /// Both on this computer, or both on the same server.
-    pub fn same_side(&self, other: &Endpoint) -> bool {
+    pub(crate) fn same_side(&self, other: &Endpoint) -> bool {
         match (self, other) {
             (Endpoint::Local(_), Endpoint::Local(_)) => true,
             (Endpoint::Remote(_, a), Endpoint::Remote(_, b)) => a.server == b.server,

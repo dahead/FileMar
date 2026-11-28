@@ -14,9 +14,9 @@ mod source;
 mod tar;
 mod write_tar;
 
-pub use compress::{DEFAULT_LEVEL, archive_name, compress, compress_job};
+pub use compress::{archive_name, compress_job};
 pub use extract::{ExtractResult, extract, extract_here, extract_with};
-pub use extract_job::{extract_job, extracted_size};
+pub use extract_job::extract_job;
 pub use format::ArchiveFormat;
 
 use crate::listing::{ATTR_DIRECTORY, ItemMeta, Listing};
@@ -142,7 +142,7 @@ impl ArchiveIndex {
     }
 
     /// The entry at `path` and, for folders, every entry below it.
-    pub fn subtree(&self, path: &str) -> Vec<&ArchiveEntry> {
+    pub(crate) fn subtree(&self, path: &str) -> Vec<&ArchiveEntry> {
         let path = normalize(path);
         let Some(path) = self.spelled(&path, false) else { return Vec::new() };
         self.entries.iter().filter(|e| e.path == path || below(&e.path, path).is_some()).collect()

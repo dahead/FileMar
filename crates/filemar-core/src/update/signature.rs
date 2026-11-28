@@ -14,7 +14,7 @@ use sha2::{Digest, Sha256, Sha512};
 use std::fmt;
 
 /// What the signature is for; one made for another purpose (git commits, files) does not count.
-pub const NAMESPACE: &str = "filemar-update";
+pub(crate) const NAMESPACE: &str = "filemar-update";
 /// Appended to a file's name or address: where its signature lies.
 pub const SUFFIX: &str = ".sig";
 
@@ -49,7 +49,7 @@ impl PublicKey {
 }
 
 /// Every key in `text` (lines; empty ones and `#` comments are skipped, as are lines that are no Ed25519 key).
-pub fn parse_keys(text: &str) -> Vec<PublicKey> {
+pub(crate) fn parse_keys(text: &str) -> Vec<PublicKey> {
     text.lines().map(str::trim).filter(|l| !l.starts_with('#')).filter_map(PublicKey::parse).collect()
 }
 

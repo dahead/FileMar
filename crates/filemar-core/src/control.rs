@@ -73,7 +73,7 @@ pub enum Completion {
 }
 
 impl Completion {
-    pub fn is_done(self) -> bool {
+    pub(crate) fn is_done(self) -> bool {
         self == Completion::Done
     }
 }

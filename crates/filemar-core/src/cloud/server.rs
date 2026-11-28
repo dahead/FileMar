@@ -52,10 +52,10 @@ pub struct ServerAddress {
 }
 
 /// Why an address cannot be used (message ids).
-pub const NEEDS_SCHEME: &str = crate::tr_mark!("connect.address_needs_scheme");
-pub const UNKNOWN_SCHEME: &str = crate::tr_mark!("connect.unknown_scheme");
-pub const NEEDS_HOST: &str = crate::tr_mark!("connect.address_needs_server");
-pub const NEEDS_SHARE: &str = crate::tr_mark!("connect.smb_needs_share");
+pub(crate) const NEEDS_SCHEME: &str = crate::tr_mark!("connect.address_needs_scheme");
+pub(crate) const UNKNOWN_SCHEME: &str = crate::tr_mark!("connect.unknown_scheme");
+pub(crate) const NEEDS_HOST: &str = crate::tr_mark!("connect.address_needs_server");
+pub(crate) const NEEDS_SHARE: &str = crate::tr_mark!("connect.smb_needs_share");
 
 impl ServerAddress {
     /// Parses what the user typed; the error is a message id.

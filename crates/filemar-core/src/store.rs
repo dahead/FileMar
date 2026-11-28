@@ -6,15 +6,15 @@
 //!   that is no TOML / JSON at all, or that cannot be read (not UTF-8, locked, no permission), gives the defaults.
 //!   In each case the file is kept as `<file>.bad` (when it can be copied) and the report says so.
 
-pub mod lenient;
+pub(crate) mod lenient;
 
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use std::io;
 use std::path::{Path, PathBuf};
 
-pub const SETTINGS_FILE: &str = "settings.toml";
-pub const SESSION_FILE: &str = "session.json";
+pub(crate) const SETTINGS_FILE: &str = "settings.toml";
+pub(crate) const SESSION_FILE: &str = "session.json";
 
 /// The config folder.
 pub fn config_dir() -> PathBuf {
@@ -75,7 +75,7 @@ pub fn load<T: DeserializeOwned + Default>(path: &Path) -> T {
 
 /// [`load`], telling what was left out instead of printing it (the caller shows it). The file is kept as
 /// `<file>.bad` then: the next save writes it without those values.
-pub fn load_reporting<T: DeserializeOwned + Default>(path: &Path) -> (T, Report) {
+pub(crate) fn load_reporting<T: DeserializeOwned + Default>(path: &Path) -> (T, Report) {
     let read = std::fs::read(path).and_then(|bytes| String::from_utf8(bytes).map_err(io::Error::other));
     let (value, mut report) = match read {
         Ok(text) => parse(&text, Format::of(path)),

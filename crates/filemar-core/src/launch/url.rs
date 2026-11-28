@@ -5,7 +5,7 @@ use crate::copy_path::PathStyle;
 /// The path of a `file:` URL, percent-decoded: `file:///C:/a%20b` → `C:\a b`, `file://server/share/x` →
 /// `\\server\share\x` (Windows); `file:///home/me` → `/home/me` (Unix, a host other than `localhost` is kept as
 /// `//host/…`). `None` for other URLs or text that does not decode to UTF-8.
-pub fn file_url_to_path(url: &str, style: PathStyle) -> Option<String> {
+pub(crate) fn file_url_to_path(url: &str, style: PathStyle) -> Option<String> {
     let scheme = url.get(..5)?;
     if !scheme.eq_ignore_ascii_case("file:") {
         return None;
@@ -39,7 +39,7 @@ pub fn file_url_to_path(url: &str, style: PathStyle) -> Option<String> {
 }
 
 /// `%xx` escapes replaced by their bytes; anything else (also a malformed escape) stays as it is.
-pub fn percent_decode(text: &[u8]) -> Vec<u8> {
+pub(crate) fn percent_decode(text: &[u8]) -> Vec<u8> {
     let hex = |b: u8| (b as char).to_digit(16);
     let mut out = Vec::with_capacity(text.len());
     let mut i = 0;

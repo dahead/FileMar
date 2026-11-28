@@ -19,9 +19,9 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 /// Siblings shown on each side of the shown folder at most (the nearest by name).
-pub const MAX_SIBLINGS: usize = 24;
+pub(crate) const MAX_SIBLINGS: usize = 24;
 /// The parent's files placed at most (the largest).
-pub const MAX_FILES: usize = 256;
+pub(crate) const MAX_FILES: usize = 256;
 /// Space between the overview pose and the parent's platform behind it.
 const BEHIND_GAP: f32 = 8.0;
 /// The parent's platform is at least this far in front of the shown folder's.
@@ -54,7 +54,7 @@ pub struct Hinterland {
     /// Entries of the parent not shown (limits, hidden items).
     pub more: u32,
     /// Bytes of all the parent's own files (also those not placed).
-    pub files_size: u64,
+    pub(crate) files_size: u64,
 }
 
 impl Hinterland {

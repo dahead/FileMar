@@ -14,7 +14,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 /// Folders whose look is saved at most by default (setting `max_folder_views`, Expert page).
-pub const DEFAULT_MAX_FOLDER_VIEWS: usize = 2000;
+pub(crate) const DEFAULT_MAX_FOLDER_VIEWS: usize = 2000;
 /// The choices of the most saved folders.
 pub const MAX_FOLDER_VIEWS_CHOICES: [usize; 6] = [200, 500, 1000, 2000, 5000, 10000];
 

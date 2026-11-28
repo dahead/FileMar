@@ -12,7 +12,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 const CHUNK: usize = 1 << 20;
 
 /// Copies the regular file `src` (`meta`) to the new file `dst` with its times and permissions.
-pub fn copy_portable(src: &Path, dst: &Path, meta: &Metadata, tick: &mut Tick) -> io::Result<()> {
+pub(crate) fn copy_portable(src: &Path, dst: &Path, meta: &Metadata, tick: &mut Tick) -> io::Result<()> {
     let mut input = File::open(src)?;
     let mut output = OpenOptions::new().write(true).create_new(true).open(dst)?;
     let result = copy_data(&mut input, &mut output, meta.len(), tick);

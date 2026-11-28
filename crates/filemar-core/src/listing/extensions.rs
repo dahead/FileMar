@@ -19,7 +19,7 @@ impl Default for Extensions {
 impl Extensions {
     /// Id for `ext` (lowercase, without dot). Allocates only for an extension not seen before. When the
     /// 65,535 ids are used up (pathological folders), further extensions share the last id.
-    pub fn intern(&mut self, ext: &str) -> u16 {
+    pub(crate) fn intern(&mut self, ext: &str) -> u16 {
         if let Some(&id) = self.ids.get(ext) {
             return id;
         }

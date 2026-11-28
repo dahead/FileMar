@@ -2768,13 +2768,7 @@ msgstr ""
 msgid "ops.no_file_operations"
 msgstr ""
 
-msgid "ops.no_name"
-msgstr ""
-
 msgid "ops.no_target_folder"
-msgstr ""
-
-msgid "ops.no_trash_available"
 msgstr ""
 
 msgid "ops.not_trash"
@@ -4420,9 +4414,6 @@ msgid "rename.problems_skipped"
 msgstr ""
 
 msgid "rename.regular_expression"
-msgstr ""
-
-msgid "rename.rename_must_stay_items"
 msgstr ""
 
 msgid "rename.renaming"

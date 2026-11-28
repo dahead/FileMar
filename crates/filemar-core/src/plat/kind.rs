@@ -11,9 +11,9 @@ use serde::{Deserialize, Serialize};
 pub const ENTER: f32 = 0.6;
 pub const LEAVE: f32 = 0.4;
 /// The fewest files a folder needs to be judged by its content.
-pub const MIN_FILES: u32 = 3;
+pub(crate) const MIN_FILES: u32 = 3;
 /// The most folders whose kind the session remembers (the least recently shown are forgotten).
-pub const REMEMBERED: usize = 400;
+pub(crate) const REMEMBERED: usize = 400;
 
 /// A theme family.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]

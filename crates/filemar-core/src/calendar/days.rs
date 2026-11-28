@@ -31,7 +31,7 @@ pub fn start(day: Day) -> i64 {
 }
 
 /// The weekday of `day`, Monday 0 to Sunday 6 (day 1, 1 January of year 1, was a Monday).
-pub fn weekday(day: Day) -> u32 {
+pub(crate) fn weekday(day: Day) -> u32 {
     (day - 1).rem_euclid(7) as u32
 }
 
@@ -94,7 +94,7 @@ pub fn day_at(year: i32, column: u32, row: u32) -> Option<Day> {
 /// of our time (offsets and clock changes are whole quarter hours), so every time of one quarter hour lies on the
 /// same day, and files changed close together need no time zone lookup.
 #[derive(Default)]
-pub struct DayCache {
+pub(crate) struct DayCache {
     quarters: HashMap<i64, Day>,
     last: Option<(i64, Day)>,
 }

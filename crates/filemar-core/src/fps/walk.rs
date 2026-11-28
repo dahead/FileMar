@@ -10,7 +10,7 @@ const RADIUS: f32 = 0.24;
 /// How far up or down the view can look (fraction of half the screen height).
 pub const PITCH_MAX: f32 = 0.6;
 /// The eye over the feet (wall heights).
-pub const EYE: f32 = 0.5;
+pub(crate) const EYE: f32 = 0.5;
 /// The highest step the player climbs, and the least room between floor and ceiling to walk through.
 const STEP_UP: f32 = 0.3;
 const HEADROOM: f32 = 0.7;
@@ -101,7 +101,7 @@ fn blocked(room: &Room, x: f32, y: f32, z: f32) -> bool {
 }
 
 /// The shortest signed turn from angle `a` to angle `b`.
-pub fn turn_between(a: f32, b: f32) -> f32 {
+pub(crate) fn turn_between(a: f32, b: f32) -> f32 {
     let d = (b - a).rem_euclid(TAU);
     if d > PI { d - TAU } else { d }
 }

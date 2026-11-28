@@ -2,11 +2,9 @@
 //! [`execute`]). Order of operations per item: search/replace, pattern, case, cleanup, checks.
 
 mod execute;
-mod many;
 mod pattern;
 
-pub use execute::{RenameError, RenameResult, execute, is_case_alias, rename_case, rename_one};
-pub use many::{execute_many, rename_many_job};
+pub use execute::{RenameError, RenameResult, execute, rename_one};
 
 use crate::naming::{NameRules, split_name};
 use crate::paths::PathCase;
@@ -202,7 +200,7 @@ fn new_name(src: &RenameSource, index: usize, o: &RenameOptions, re: Option<&Reg
     ctx.rules.clean(&full).to_owned()
 }
 
-pub fn change_case(s: &str, case: CaseChange) -> String {
+pub(crate) fn change_case(s: &str, case: CaseChange) -> String {
     match case {
         CaseChange::Unchanged => s.to_owned(),
         CaseChange::Lower => s.to_lowercase(),

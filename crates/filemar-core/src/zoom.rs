@@ -5,13 +5,13 @@
 use crate::settings::ViewMode;
 
 /// Icon sizes of the details and list views, one zoom step apart.
-pub const SMALL_SIZES: [u32; 7] = [16, 20, 24, 32, 48, 64, 96];
+pub(crate) const SMALL_SIZES: [u32; 7] = [16, 20, 24, 32, 48, 64, 96];
 /// Icon sizes of the tiles view.
-pub const TILE_SIZES: [u32; 8] = [32, 48, 64, 96, 128, 160, 192, 256];
+pub(crate) const TILE_SIZES: [u32; 8] = [32, 48, 64, 96, 128, 160, 192, 256];
 /// Icon sizes of the medium icons view.
-pub const MEDIUM_SIZES: [u32; 7] = [32, 40, 48, 56, 64, 96, 128];
+pub(crate) const MEDIUM_SIZES: [u32; 7] = [32, 40, 48, 56, 64, 96, 128];
 /// Icon sizes of the large icons view.
-pub const LARGE_SIZES: [u32; 10] = [64, 80, 96, 128, 160, 192, 256, 320, 384, 512];
+pub(crate) const LARGE_SIZES: [u32; 10] = [64, 80, 96, 128, 160, 192, 256, 320, 384, 512];
 
 /// The zoom steps of `view`.
 pub fn sizes(view: ViewMode) -> &'static [u32] {
@@ -62,7 +62,7 @@ pub fn clamp(view: ViewMode, size: u32) -> u32 {
 }
 
 /// Zoom factors of the navigation pane and the preview pane (Ctrl+mouse wheel over them), one step apart.
-pub const PANE_ZOOMS: [f32; 9] = [0.8, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0, 2.5];
+pub(crate) const PANE_ZOOMS: [f32; 9] = [0.8, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0, 2.5];
 
 /// One zoom step of a pane from factor `zoom`: the new factor, or `None` at the end of the range.
 pub fn pane_step(zoom: f32, larger: bool) -> Option<f32> {
@@ -80,6 +80,6 @@ pub fn pane_step(zoom: f32, larger: bool) -> Option<f32> {
 }
 
 /// `zoom` limited to the pane range (1 for a value that is no number).
-pub fn pane_clamp(zoom: f32) -> f32 {
+pub(crate) fn pane_clamp(zoom: f32) -> f32 {
     if zoom.is_nan() { 1.0 } else { zoom.clamp(PANE_ZOOMS[0], PANE_ZOOMS[PANE_ZOOMS.len() - 1]) }
 }
