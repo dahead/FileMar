@@ -15,12 +15,12 @@ measured at commit `0d0e358e` (2026-11-28).
 | M3 | crate splits: i18n runtime, filemar-term, filemar-fs (with its ports), filemar-scenes; then ports, fs's contexts | done 2026-11-28 | `done-arch-crates` | before M3: `de4abacc`, `c294446a`, `168e2860`; (a) `c75b8729`; (b) `fda2f66b`, `980d7bed`, `4da90c23`; before (c): `9b56ff11`; (c) `8bfcea43`, `0423de26`; after (c): `f2903c2b`; (d) `5f1303c7`; (e) `9d24f22b`; (f) `84ff97c4` |
 | M4 | platform and remote adapters | done 2026-11-28 | `done-arch-adapters` | (a) `9a9afe12`, (b) `7c7aca05`, (c) `31a62317`, (d) `6ce2e7d8` |
 | M5 | app module cycles first, then app base: theme, anim, widgets, commands, shared, workers, `pub(crate)` | done 2026-11-28 | `done-arch-app-base` | (0a) `55b9b9a8`, (0b) `b94738e5`, (0c) `afc27aa0`, (0d) `672c28b0`, (0e) `19971134`; (a) `a387a7a0`; (b) in (0a); (c) `1cd85f2d`; (d) `ba197c53`; (e) `11be69c8` |
-| M6 | app services and feature UIs (ops, icons, tabs, terminal, dialogs, prefs, …) | in progress | `done-arch-services` | (a) `2f779c64`, (b) `ba6f8c87`, (c) `48ad6c53`, (d) `acf0ad10`, (e) `499c4770`, (f) `7eb44013`, `7637c4ad`, (g) `dd968dc5`, `af2fc474`, `08b46f32`, `7feda893`, (h) `36038f52`, (i) `976c0e6b` |
+| M6 | app services and feature UIs (ops, icons, tabs, terminal, dialogs, prefs, …) | in progress | `done-arch-services` | (a) `2f779c64`, (b) `ba6f8c87`, (c) `48ad6c53`, (d) `acf0ad10`, (e) `499c4770`, (f) `7eb44013`, `7637c4ad`, (g) `dd968dc5`, `af2fc474`, `08b46f32`, `7feda893`, (h) `36038f52`, (i) `976c0e6b`, `6cdc86ff` |
 | M7 | the file list: timing harness, ListCore, FileList, the eight views | open | `done-arch-list` | – |
 | M8 | the window: Root's parts, command routing | open | `done-arch-window` | – |
 | M9 | final: this document, CLAUDE.md summary, test plan | open | `done-arch` | – |
 
-Where to pick up: M6 after (i) `widgets::PopupMenu` (part E, M6 notes (i), as built): next `dialogs`, `prefs`, `preview`, `shelf_view`, `sidebar`, `nav`, `jobs`, `sync`, `update`; in general the first open step, at its first open substep (part E lists them). Each finished substep adds its
+Where to pick up: M6 (j) `dialogs` (part E, M6 notes (j), design): then `prefs`, `preview`, `shelf_view`, `sidebar`, `nav`, `jobs`, `sync`, `update`; in general the first open step, at its first open substep (part E lists them). Each finished substep adds its
 commit here and lowers the baseline.
 
 Decisions of the approval (2026-11-28):
@@ -1393,6 +1393,63 @@ of `widgets` only `Pen` (an open object with three public fields) is left in the
 After (i): `widgets::Pen` is a painting tool that holds the window it paints into, so it is an object with private
 fields, not a record; the icons that changed the stroke width by writing `width` call `set_width` (center and color
 were only read inside). `widgets` has no findings and is a clean area, like every base module now.
+(j) `dialogs`, design (2026-11-28). Findings: the module cycle of 6 (`mod` ↔ `properties` over `pump` and
+`DialogEvent`, `disk_usage` ↔ `treemap` over `MapLayout`, `props_details` ↔ `props_view` over `row`), the cycle of 2
+inside `properties` (`mode` adds methods to `Properties`), and four open objects: `Properties` (14 fields, `Page` 13
+of them mixed), `SavedSearchDialog` (22 fields, all open to `dialogs`), `BatchRename` (14 fields, `options` and
+`running` open to the crate) and `TabSessions` (`deleted` open, used only in its own file). Each dialog keeps its
+entity, its event and what its owners call; the state moves into small objects in leaf files, the views read through
+accessors and change state through handlers, as `PopupMenu` (i).
+- `dialogs/mod.rs` a facade; `DialogEvent` (the answer of dialogs that only close) and `pump` (a worker channel with
+  the foreground task applying its messages) go into the leaf `dialogs/base.rs`, re-exported by the facade (prefs and
+  `app/dialog` use them). `MapLayout` (the treemap's layout of the last frame, a plain record) moves into
+  `treemap.rs`, so `disk_usage → treemap` is the only edge. `TabSessions::deleted` becomes private.
+- `properties/` (a directory; `mod.rs` a facade re-exporting `Properties`):
+  - `msg.rs`: `Msg`, `PageMsg` (the workers' messages); `read.rs`: the workers (`read_all`, `read_page`, the server
+    page, `stat`, `remote_fs`) as free functions.
+  - `Items` (`items.rs`): the paths, whether they are drives, and what the first worker read about them all (metas,
+    totals, the drives' space); private, with the reads the views and the pager use (`meta`, `paged`, `len`, `path`)
+    and `apply` for the first worker's messages.
+  - `PageHash` (`hash.rs`): the hash state (`Hash`: idle, running with its progress and cancel switch, done, failed)
+    and the run counter; `start` (cancels a run still going, returns the new run's number and switch), `progress`
+    and `finish` (take only the newest run's messages), `cancel`, reads.
+  - `ModeChange` (`mode.rs`): unchanged, a leaf now (its `Properties` methods move to the page and the dialog).
+  - `Page` (`page.rs`): one item's page – its index, `PageFacts` (a plain record of what was read: type name,
+    details, link target, contents, space, tags), the permission error, `ModeChange`, `PageHash`, the compare field
+    and the page's cancel switch; private. `apply` takes a `PageMsg`; `toggle_mode` and `mode_answered` return the
+    bits to send next; reads for the views; `Drop` cancels as now.
+  - `Properties` (`dialog.rs`): the entity – `Items`, `Option<Page>`, generation, cancel switch, the pump's sender and
+    task, focus, selection, hash algorithm, the drop-down slot (10 fields); `new`, `apply`, `show`, `step`,
+    `page_is_file`, the hash handlers, `toggle_mode` (sends through the worker `send_mode`), `compare_field`, and
+    reads for the view (`items`, `page`, `selection`, `hash_algorithm`, `menus_mut` for the drop-down).
+  - `rows.rs` (leaf): `row` and the shared value rows (`space_rows`, `dates`, `size_text`, `tag_line`); `facts.rs`:
+    the summary's and an item's facts with the size rows, free functions over `&Properties`; `details.rs` (was
+    `props_details.rs`): unchanged but for `row` from `rows`; `view.rs` (was `props_view.rs`): `Render`, the footer
+    and the hash row as free functions.
+- `saved_search/` (`mod.rs` a facade re-exporting `SavedSearchDialog`, `SavedSearchEvent`):
+  - `Inputs` (`inputs.rs`): a plain record of the ten field entities (folder, name, the criteria, the sizes, the
+    count, the two dates), built by `Inputs::new` with the dialog's subscriptions; `Choices` (`choices.rs`): a plain
+    record of the chosen values (size units, subfolders, hidden, kind, date mode, period) made from a `SavedSearch`;
+    `DateMode` goes with it.
+  - `FolderCheck` (`folder_check.rs`): the folder text last looked up and what was found there (`FolderState`);
+    private, with `begin` (false when the text was looked up already), `found` (only for the text still current) and
+    `missing`.
+  - `SavedSearchDialog` (`dialog.rs`): id, editing, the other searches, `Inputs`, `Choices`, `FolderCheck`, the
+    drop-down slot (7 fields); `new`, `suggested_name`, `check_folder`, `search`, `name_problem`, `problem`, `save`,
+    `browse`, `choose` (a closure changing `Choices`, then notify), and the reads for the view.
+  - `view.rs` (was `saved_search_view.rs`): `Render`, the unit menus and date controls as free functions.
+- `batch_rename/` (`mod.rs` a facade re-exporting `BatchRename`, `RenameOutcome`):
+  - `RenamePlan` (`plan.rs`): the folder, the sources, the existing name keys, the options, the options last
+    computed and the previews; private; `change` (a closure on the options, then the preview again when they
+    differ), the reads (`options`, `previews`, `changes`, `problems`, `count`, `folder`) and `pairs` for the worker.
+  - `Inputs` (`inputs.rs`): a plain record of the five field entities (find, replace, pattern, start, digits).
+  - `BatchRename` (`dialog.rs`): `RenamePlan`, running, `Inputs`, focus, subscriptions (5 fields); `new`, `start`,
+    `change`, `running`, and the reads for the view; `app/dialog/open.rs` asks `running()` instead of the field.
+  - `view.rs` (was `rename_view.rs`): `Render`, the fields, the preview table and the footer as free functions.
+Changes in behavior: none intended; every handler does what it did, in the same order (the page's message handling
+moves into `Page::apply` unchanged). No comparison harness: the plan names none for the dialogs, whose logic only
+moves; checked by reading each moved handler against the old one. The module's lint allow goes; `dialogs` becomes a
+clean area. Test plan: section 31.
 
 Tags: `done-arch-check` (M0), `done-arch-core-graph` (M1), `done-arch-core` (M2), `done-arch-crates` (M3),
 `done-arch-adapters` (M4), `done-arch-app-base` (M5), `done-arch-services` (M6), `done-arch-list` (M7),
