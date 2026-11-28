@@ -9,10 +9,10 @@ use crate::widgets::menu::MenuEntry;
 
 /// The menu's entries: a header per group, one entry per tab.
 pub(crate) fn entries(tabs: &Tabs, send: &Send, cx: &gpui::App) -> Vec<MenuEntry> {
-    let mut entries = Vec::with_capacity(tabs.tabs.len() + tabs.groups.len());
+    let mut entries = Vec::with_capacity(tabs.strip().tabs().len() + tabs.strip().groups().all().len());
     let mut open_group: Option<&str> = None;
-    for (i, tab) in tabs.tabs.iter().enumerate() {
-        let group = tabs.group_of(i);
+    for (i, tab) in tabs.strip().tabs().iter().enumerate() {
+        let group = tabs.strip().group_of(i);
         let id_of_group = group.map(|g| g.id.as_str());
         if id_of_group != open_group {
             // An ungrouped tab after a group is set apart, so it does not read as the group's last member.
@@ -26,10 +26,10 @@ pub(crate) fn entries(tabs: &Tabs, send: &Send, cx: &gpui::App) -> Vec<MenuEntry
             }
             open_group = id_of_group;
         }
-        let (activate, close, id) = (send.clone(), send.clone(), tab.id);
+        let (activate, close, id) = (send.clone(), send.clone(), tab.id());
         let entry =
             MenuEntry::item(tab.title(cx).into_owned(), move |window, cx| activate(TabCmd::Activate(id), window, cx))
-                .current(i == tabs.active)
+                .current(i == tabs.strip().active())
                 .tooltip(tab.path().to_string_lossy().into_owned())
                 .on_middle(move |window, cx| close(TabCmd::Close(id), window, cx));
         entries.push(if group.is_some() { entry.indented() } else { entry });

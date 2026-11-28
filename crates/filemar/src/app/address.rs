@@ -23,7 +23,7 @@ impl Root {
         if self.chrome.tab_only() {
             return;
         }
-        let path = crate::nav::address_text(self.tabs.active_tab().place(), true).into_owned();
+        let path = crate::nav::address_text(self.tabs.strip().active_tab().place(), true).into_owned();
         let input = cx.new(|cx| {
             let mut input = TextInput::new(window, cx).with_placeholder(t("nav.type_path_e_g"));
             input.forward_keys = true;
@@ -76,7 +76,7 @@ impl Root {
 
     /// Recomputes the suggestions; reads the typed folder's subfolders on a thread of their own when needed.
     fn update_completion(&mut self, cx: &mut Context<Self>) {
-        let folder = self.tabs.active_tab().path().to_path_buf();
+        let folder = self.tabs.strip().active_tab().path().to_path_buf();
         let Some(edit) = self.chrome.nav.edit.as_mut() else { return };
         let text = edit.input.read(cx).text().to_owned();
         let Some(dir) = edit.completion.update(&text, &folder) else { return };

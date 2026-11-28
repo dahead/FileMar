@@ -1,8 +1,9 @@
 //! Elements of the tab bar: tabs (Firefox style: the active tab is a lighter rounded fill floating in the bar), group
 //! chips with the continuous group line, and the bar's round buttons. Positions come from the layout
-//! ([`super::bar`]); the window adds the interaction (`app/tab_bar.rs`).
+//! ([`super::bar_layout`]); the window adds the interaction (`app/tab_bar.rs`).
 
-use super::{Group, Tab};
+use super::Tab;
+use super::group::Group;
 use crate::glyphs::{self, Glyph};
 use crate::theme::{Palette, metrics as m, mix};
 use filemar_core::folder_colors::Rgb;
@@ -93,7 +94,7 @@ pub(crate) fn tab(tab: &Tab, look: &TabLook, w: f32, h: f32, p: &Palette, settin
     };
     let content =
         div().absolute().inset_0().flex().items_center().gap(px(m::ICON_GAP)).px(px(m::TAB_PAD)).child(icon).when(
-            !tab.pinned,
+            !tab.pinned(),
             |d| {
                 d.child(
                     div()

@@ -42,17 +42,18 @@ impl Root {
     fn nav_part(&mut self, width: f32, p: &'static Palette, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let find_width = (width * m::FIND_BOX_SHARE).clamp(m::FIND_BOX_MIN_WIDTH, m::FIND_BOX_MAX_WIDTH);
         let search = self.search_box_slot(find_width, window, cx);
-        let tab = self.tabs.active_tab();
-        let (can_back, can_forward, folder) = (tab.history.has_back(), tab.history.has_forward(), tab.place().clone());
+        let tab = self.tabs.strip().active_tab();
+        let (can_back, can_forward, folder) =
+            (tab.history().has_back(), tab.history().has_forward(), tab.place().clone());
         let can_up = folder.parent(true).is_some();
         // In a split view: which half has the focus; a click focuses the other one.
-        let half = self.tabs.pair_of(self.tabs.active).map(|_| {
+        let half = self.tabs.splits().pair_of(self.tabs.strip().tabs(), self.tabs.strip().active()).map(|_| {
             let tip =
                 crate::nav::tooltip(crate::commands::Command::get(Cmd::FocusOtherHalf).text(), Cmd::FocusOtherHalf, cx);
             let icon = crate::tabs::paint::pair_handle(
                 m::NAV_BUTTON,
                 m::NAV_BUTTON,
-                Some(self.tabs.active_is_right()),
+                Some(self.tabs.splits().is_right(self.tabs.strip().tabs(), self.tabs.strip().active())),
                 true,
                 p,
             );

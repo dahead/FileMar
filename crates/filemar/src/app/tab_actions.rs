@@ -34,7 +34,8 @@ impl Root {
             BarAction::CloseWindow => self.close_window(window, cx),
             BarAction::FocusAddress => self.begin_address_edit(window, cx),
             BarAction::Refresh(id) => {
-                let list = self.tabs.tabs.iter().find(|t| t.id == id).and_then(|t| t.list.clone());
+                let list =
+                    self.tabs.strip().tabs().iter().find(|t| t.id() == id).and_then(|t| t.content().list().cloned());
                 if let Some(list) = list {
                     list.update(cx, |l, cx| l.refresh(cx));
                 }
@@ -63,13 +64,13 @@ impl Root {
 
     /// Asks for the name and color of group `group`.
     fn name_group(&mut self, group: String, new: bool, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(g) = self.tabs.group(&group) else { return };
+        let Some(g) = self.tabs.strip().groups().get(&group) else { return };
         let (name, color) = (g.name.clone(), g.color);
         let dialog = cx.new(|cx| GroupName::new(group, name, color, new, window, cx));
         let sub = cx.subscribe_in(&dialog, window, |root, _, e: &GroupNameEvent, window, cx| {
             if let GroupNameEvent::Done { group, name, color } = e {
-                root.tabs.rename_group(group, name);
-                root.tabs.recolor_group(group, *color);
+                root.tabs.strip_mut().groups_mut().rename(group, name);
+                root.tabs.strip_mut().groups_mut().recolor(group, *color);
             }
             root.chrome.take_overlay();
             root.focus_list(window, cx);
@@ -86,6 +87,6 @@ impl Root {
             menu::close_now(&mut self.tabs, &ids, group.as_deref(), &mut out);
             self.bar_actions(out, window, cx);
         }
-        self.activate_tab(self.tabs.active, window, cx);
+        self.activate_tab(self.tabs.strip().active(), window, cx);
     }
 }

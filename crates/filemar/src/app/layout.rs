@@ -157,7 +157,7 @@ impl Root {
         if !self.chrome.drives_changed(seen) {
             return;
         }
-        for list in self.tabs.tabs.iter().filter_map(|tab| tab.list.clone()) {
+        for list in self.tabs.strip().tabs().iter().filter_map(|tab| tab.content().list().cloned()) {
             list.update(cx, |l, cx| {
                 if l.place().kind().is_this_pc() {
                     l.refresh(cx);
@@ -217,7 +217,7 @@ impl Root {
     /// What the status bar shows of tab `index`'s list: items, selection, free space, compare totals, the timeline's
     /// date and unit and its message.
     fn status_section(&self, index: usize, p: &Palette, cx: &mut Context<Self>) -> Vec<gpui::AnyElement> {
-        let Some(list) = self.tabs.tabs[index].list.clone() else { return Vec::new() };
+        let Some(list) = self.tabs.strip().tabs()[index].content().list().cloned() else { return Vec::new() };
         let text = list.read(cx).status_text();
         let compare = text.compare.map(|text| self.status_compare(text, list.clone(), p, cx));
         let below = text.below.map(|text| self.status_below(text, list.clone(), p, cx));
@@ -233,10 +233,10 @@ impl Root {
 
     pub(super) fn status_bar(&self, p: &Palette, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         // A split view splits the bar where its halves meet: each half's status under it.
-        let halves = self.tabs.pair_of(self.tabs.active);
+        let halves = self.tabs.splits().pair_of(self.tabs.strip().tabs(), self.tabs.strip().active());
         let (first, second) = match halves {
             Some((left, right)) => (left, Some(right)),
-            None => (self.tabs.active, None),
+            None => (self.tabs.strip().active(), None),
         };
         let left = self.status_section(first, p, cx);
         let right = second.map(|i| self.status_section(i, p, cx));
@@ -245,7 +245,7 @@ impl Root {
             let sidebar = if settings.show_sidebar { self.chrome.sidebar_width() } else { 0.0 };
             let row = self.split.row_width();
             let row = if row > 0.0 { row } else { f32::from(window.viewport_size().width) - sidebar };
-            sidebar + row * self.tabs.split_ratio(first)
+            sidebar + row * self.tabs.splits().ratio(self.tabs.strip().tabs(), first)
         });
         let bar = div()
             .id("status_bar")

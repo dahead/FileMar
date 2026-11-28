@@ -25,18 +25,18 @@ impl Root {
         {
             return on;
         }
-        let tab = self.tabs.active_tab();
-        let n = self.tabs.tabs.len();
+        let tab = self.tabs.strip().active_tab();
+        let n = self.tabs.strip().tabs().len();
         match cmd {
-            Cmd::Back => tab.history.has_back(),
-            Cmd::Forward => tab.history.has_forward(),
+            Cmd::Back => tab.history().has_back(),
+            Cmd::Forward => tab.history().has_forward(),
             Cmd::ParentFolder => tab.place().parent(true).is_some(),
             Cmd::ReopenClosedTab => self.tabs.can_reopen(),
-            Cmd::FocusOtherHalf => self.tabs.active_partner().is_some(),
-            Cmd::RemoveTabFromGroup | Cmd::RenameTabGroup => tab.group.is_some(),
+            Cmd::FocusOtherHalf => self.tabs.other_half().is_some(),
+            Cmd::RemoveTabFromGroup | Cmd::RenameTabGroup => tab.group().is_some(),
             Cmd::ReopenClosedWindow => !Shared::get(cx).session().closed_windows.is_empty(),
             Cmd::MoveTabToNewWindow | Cmd::CloseOtherTabs => n > 1,
-            Cmd::CloseTabsToRight => self.tabs.active + 1 < n,
+            Cmd::CloseTabsToRight => self.tabs.strip().active() + 1 < n,
             Cmd::NextTab | Cmd::PreviousTab => n > 1,
             Cmd::SwitchTab(k) => k == 9 || (k as usize) <= n,
             Cmd::NewSyncPair => self.rsync_found(cx),
@@ -81,7 +81,7 @@ impl Root {
     /// the trash, the tools working on the folder, favorites, refresh).
     fn listless_command_enabled(&self, cmd: Cmd) -> Option<bool> {
         use crate::commands::{Command, Menu};
-        if !self.tabs.active_tab().is_jobs() && self.tabs.active_list().is_some() {
+        if !self.tabs.strip().active_tab().is_jobs() && self.tabs.strip().active_tab().content().list().is_some() {
             return None;
         }
         let c = Command::get(cmd);
@@ -110,7 +110,7 @@ impl Root {
             Cmd::AlwaysShowMenuBar => Some(s.always_show_menu),
             Cmd::FullScreen => Some(window.is_fullscreen()),
             Cmd::FullScreenCycle => Some(self.chrome.tab_only()),
-            Cmd::PinTab => Some(self.tabs.active_tab().pinned),
+            Cmd::PinTab => Some(self.tabs.strip().active_tab().pinned()),
             Cmd::HiddenItems => Some(s.show_hidden),
             Cmd::ShowThumbnails => Some(s.show_thumbnails),
             Cmd::Sidebar => Some(s.show_sidebar),
@@ -118,7 +118,7 @@ impl Root {
             Cmd::CommandBar => Some(s.show_command_bar),
             Cmd::PreviewPane => Some(s.show_preview),
             Cmd::ToggleFavorite => {
-                let path = self.tabs.active_tab().path().to_string_lossy();
+                let path = self.tabs.strip().active_tab().path().to_string_lossy();
                 let case = filemar_platform::current().path_case();
                 Some(s.favorites.contains_path(&path, case))
             }
@@ -126,9 +126,9 @@ impl Root {
             Cmd::GroupBy(by) => Some(self.active_group_by(cx) == by),
             Cmd::SortDescending(descending) => Some(self.active_sort(cx).descending == descending),
             Cmd::SwitchTab(k) => Some(if k == 9 {
-                self.tabs.active + 1 == self.tabs.tabs.len()
+                self.tabs.strip().active() + 1 == self.tabs.strip().tabs().len()
             } else {
-                self.tabs.active + 1 == k as usize
+                self.tabs.strip().active() + 1 == k as usize
             }),
             _ => None,
         }

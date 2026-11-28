@@ -1,160 +1,114 @@
 //! Split views (like Firefox and Chrome): two tabs shown side by side. Each half is a full tab (folder, history,
-//! view, sort, filter, shells); the pair stands together in the bar, the left half first, both in the same group,
-//! never pinned. [`Tabs::active`] is the focused half; the other half is shown beside it. The share of the width
-//! the left half takes belongs to the pair and lives on the left tab.
+//! view, sort, filter, shells); the pair stands together in the bar, the left half first (the one that stands
+//! first), both in the same group, never pinned – the strip keeps that order. The focused half is the strip's active
+//! tab; the other half is shown beside it. Pairs are kept by tab id, with the share of the width the left half takes.
+//! Which half a tab is in belongs to the window's workspace (M8); until then this small part answers it, reading the
+//! order of the tabs it is given (`tabs`, left to right).
 
-use super::{Tab, Tabs};
+use super::order;
+use super::tab::Tab;
 use filemar_core::session::SPLIT_RATIO;
-use std::path::PathBuf;
 
 /// The narrowest a half gets, as a share of the pair's width.
 const MIN_RATIO: f32 = 0.15;
 
-impl Tabs {
-    /// The other half of tab `index`'s split view.
-    pub(crate) fn partner(&self, index: usize) -> Option<usize> {
-        let id = self.tabs.get(index)?.split?;
-        [index.wrapping_sub(1), index + 1].into_iter().find(|&j| self.tabs.get(j).is_some_and(|t| t.id == id))
+#[derive(Clone, Copy, Debug)]
+struct Pair {
+    a: u64,
+    b: u64,
+    /// Share of the pair's width its left half takes.
+    ratio: f32,
+}
+
+impl Pair {
+    fn has(&self, id: u64) -> bool {
+        self.a == id || self.b == id
+    }
+}
+
+#[derive(Default)]
+pub(crate) struct SplitViews {
+    pairs: Vec<Pair>,
+}
+
+impl SplitViews {
+    /// Pairs of tab ids with the share of the left half (a share of 0 or less is the default).
+    pub(super) fn new(links: impl IntoIterator<Item = (u64, u64, f32)>) -> Self {
+        let mut views = Self::default();
+        for (a, b, ratio) in links {
+            views.link(a, b, if ratio > 0.0 { ratio } else { SPLIT_RATIO });
+        }
+        views
+    }
+
+    /// The id of the tab paired with tab `id`.
+    pub(crate) fn partner_id(&self, id: u64) -> Option<u64> {
+        let pair = self.pairs.iter().find(|p| p.has(id))?;
+        Some(if pair.a == id { pair.b } else { pair.a })
+    }
+
+    /// The other half of tab `index`'s split view (it stands beside it; neither half is pinned).
+    pub(crate) fn partner(&self, tabs: &[Tab], index: usize) -> Option<usize> {
+        let tab = tabs.get(index).filter(|t| !t.pinned())?;
+        let id = self.partner_id(tab.id())?;
+        [index.wrapping_sub(1), index + 1]
+            .into_iter()
+            .find(|&j| tabs.get(j).is_some_and(|t| t.id() == id && !t.pinned()))
     }
 
     /// The split view tab `index` is in: (left, right).
-    pub(crate) fn pair_of(&self, index: usize) -> Option<(usize, usize)> {
-        let other = self.partner(index)?;
+    pub(crate) fn pair_of(&self, tabs: &[Tab], index: usize) -> Option<(usize, usize)> {
+        let other = self.partner(tabs, index)?;
         Some((index.min(other), index.max(other)))
     }
 
-    /// The tabs that go together with tab `index` into or out of a group: it and the other half of its split view,
-    /// left half first.
-    pub(super) fn unit_ids(&self, index: usize) -> Vec<u64> {
-        match self.pair_of(index) {
-            Some((left, right)) => vec![self.tabs[left].id, self.tabs[right].id],
-            None => vec![self.tabs[index].id],
-        }
-    }
-
-    /// Index range of what a group moves past at tab `index`: the whole group the tab is in, else its split view, else
-    /// the tab alone.
-    pub(super) fn unit_span(&self, index: usize) -> std::ops::Range<usize> {
-        if let Some(g) = self.tabs[index].group.as_deref() {
-            return self.group_span(g);
-        }
-        self.pair_of(index).map_or(index..index + 1, |(left, right)| left..right + 1)
-    }
-
-    /// The shown tab's other half (the tab shown beside the active one).
-    pub(crate) fn active_partner(&self) -> Option<usize> {
-        self.partner(self.active)
-    }
-
-    /// The active tab is the right half of a split view.
-    pub(crate) fn active_is_right(&self) -> bool {
-        self.pair_of(self.active).is_some_and(|(_, right)| right == self.active)
+    /// The tab `active` is the right half of a split view.
+    pub(crate) fn is_right(&self, tabs: &[Tab], active: usize) -> bool {
+        self.pair_of(tabs, active).is_some_and(|(_, right)| right == active)
     }
 
     /// Share of the width the left half of tab `index`'s split view takes.
-    pub(crate) fn split_ratio(&self, index: usize) -> f32 {
-        self.pair_of(index).map_or(SPLIT_RATIO, |(left, _)| self.tabs[left].split_ratio)
+    pub(crate) fn ratio(&self, tabs: &[Tab], index: usize) -> f32 {
+        self.pair_of(tabs, index).and_then(|(left, _)| self.ratio_of(tabs[left].id())).unwrap_or(SPLIT_RATIO)
     }
 
-    pub(crate) fn set_split_ratio(&mut self, index: usize, ratio: f32) {
-        if let Some((left, _)) = self.pair_of(index) {
-            self.tabs[left].split_ratio = ratio.clamp(MIN_RATIO, 1.0 - MIN_RATIO);
-            self.changed = true;
+    /// Share of the width of the pair tab `id` is in (`None`: it is in none).
+    pub(super) fn ratio_of(&self, id: u64) -> Option<f32> {
+        self.pairs.iter().find(|p| p.has(id)).map(|p| p.ratio)
+    }
+
+    /// Sets the share of the left half of tab `index`'s split view; returns whether there is one.
+    pub(super) fn set_ratio(&mut self, tabs: &[Tab], index: usize, ratio: f32) -> bool {
+        let Some((left, _)) = self.pair_of(tabs, index) else { return false };
+        let id = tabs[left].id();
+        let Some(pair) = self.pairs.iter_mut().find(|p| p.has(id)) else { return false };
+        pair.ratio = ratio.clamp(MIN_RATIO, 1.0 - MIN_RATIO);
+        true
+    }
+
+    /// Pairs tabs `a` and `b`, the left half taking `ratio` of the width (ending the pairs either was in).
+    pub(super) fn link(&mut self, a: u64, b: u64, ratio: f32) {
+        self.pairs.retain(|p| !p.has(a) && !p.has(b));
+        if a != b {
+            self.pairs.push(Pair { a, b, ratio });
         }
     }
 
-    /// Splits tab `index`: a new tab for `path` opens right of it as the other half (focused); a pinned tab is
-    /// unpinned first. Returns the new tab's index (`None`: already split).
-    pub(crate) fn split(&mut self, index: usize, path: PathBuf) -> Option<usize> {
-        if index >= self.tabs.len() || self.partner(index).is_some() {
-            return None;
-        }
-        self.set_pinned(index, false);
-        let left = self.tabs.iter().position(|t| t.id == self.tabs[index].id).unwrap_or(index);
-        let mut tab = Tab::new(path);
-        tab.group = self.tabs[left].group.clone();
-        tab.split = Some(self.tabs[left].id);
-        let id = tab.id;
-        self.tabs[left].split = Some(id);
-        self.tabs[left].split_ratio = SPLIT_RATIO;
-        self.tabs.insert(left + 1, tab);
-        if self.active > left {
-            self.active += 1;
-        }
-        self.normalize();
-        let at = self.position_of(id)?;
-        self.activate(at);
-        self.changed = true;
-        Some(at)
+    /// Ends the split view tab `id` is in; returns whether there was one.
+    pub(super) fn unlink(&mut self, id: u64) -> bool {
+        let before = self.pairs.len();
+        self.pairs.retain(|p| !p.has(id));
+        self.pairs.len() != before
     }
 
-    /// Pairs tab `a` with tab `b`: `b` moves beside `a` (right of it, or left with `b_left`) into `a`'s group, and the
-    /// two become a split view showing `a`. Split views either was in end first; both are unpinned. Returns `a`'s
-    /// new index (`None`: the same tab or a tab that is gone).
-    pub(crate) fn pair_with(&mut self, a: usize, b: usize, b_left: bool) -> Option<usize> {
-        if a == b || a >= self.tabs.len() || b >= self.tabs.len() {
-            return None;
-        }
-        let (a_id, b_id) = (self.tabs[a].id, self.tabs[b].id);
-        for id in [a_id, b_id] {
-            let i = self.position_of(id)?;
-            self.separate(i);
-            self.set_pinned(i, false);
-        }
-        let mut moved = self.tabs.remove(self.position_of(b_id)?);
-        let at = self.position_of(a_id)?;
-        moved.group = self.tabs[at].group.clone();
-        moved.split = Some(a_id);
-        self.tabs[at].split = Some(b_id);
-        let (left, at_b) = if b_left { (b_id, at) } else { (a_id, at + 1) };
-        self.tabs.insert(at_b, moved);
-        if let Some(l) = self.position_of(left) {
-            self.tabs[l].split_ratio = SPLIT_RATIO;
-        }
-        self.normalize();
-        let a = self.position_of(a_id)?;
-        self.activate(a);
-        self.changed = true;
-        Some(a)
+    /// Takes over the pairs of `other` (tabs inserted from a bundle).
+    pub(super) fn extend(&mut self, other: SplitViews) {
+        self.pairs.extend(other.pairs);
     }
 
-    /// Ends tab `index`'s split view: both tabs stay, side by side.
-    pub(crate) fn separate(&mut self, index: usize) {
-        let Some((left, right)) = self.pair_of(index) else { return };
-        self.tabs[left].split = None;
-        self.tabs[right].split = None;
-        self.changed = true;
-    }
-
-    /// Keeps split views whole: both halves know each other, are not pinned, stand side by side (the right half
-    /// right behind the left one) and share the left half's group. Called by [`Tabs::normalize`] after the groups
-    /// were gathered.
-    pub(super) fn normalize_splits(&mut self) {
-        let n = self.tabs.len();
-        for i in 0..n {
-            let Some(id) = self.tabs[i].split else { continue };
-            let own = self.tabs[i].id;
-            let mutual = self.tabs.iter().any(|t| t.id == id && t.split == Some(own) && !t.pinned);
-            if !mutual || self.tabs[i].pinned || id == own {
-                self.tabs[i].split = None;
-            }
-        }
-        let mut i = 0;
-        while i < self.tabs.len() {
-            let Some(id) = self.tabs[i].split else {
-                i += 1;
-                continue;
-            };
-            if let Some(j) = self.tabs.iter().position(|t| t.id == id)
-                && j > i + 1
-            {
-                let tab = self.tabs.remove(j);
-                self.tabs.insert(i + 1, tab);
-            }
-            // Here `i` is the left half (a right half is skipped below), so the partner is at `i + 1` now.
-            let group = self.tabs[i].group.clone();
-            self.tabs[i + 1].group = group;
-            i += 2;
-        }
+    /// Ends the pairs that lost a half: a tab that is gone or pinned.
+    pub(super) fn prune(&mut self, tabs: &[Tab]) {
+        let valid = |id: u64| order::position_of(tabs, id).is_some_and(|i| !tabs[i].pinned());
+        self.pairs.retain(|p| valid(p.a) && valid(p.b));
     }
 }

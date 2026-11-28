@@ -69,7 +69,7 @@ impl Root {
         let ops = Operations::get(cx);
         let count = ops.tasks().cards(&self.id).count();
         // The jobs view shows every operation itself: no cards above it.
-        if count == 0 || self.tabs.active_tab().is_jobs() {
+        if count == 0 || self.tabs.strip().active_tab().is_jobs() {
             return None;
         }
         let undo = self.fops.undo_top().map(|op| {

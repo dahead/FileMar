@@ -20,8 +20,11 @@ use gpui::{
 impl Root {
     /// Whether the command bar is shown (a shell tab, the jobs view and the full screen of one tab have none).
     pub(super) fn command_bar_shown(&self, cx: &gpui::App) -> bool {
-        let tab = self.tabs.active_tab();
-        !self.chrome.tab_only() && !tab.terms.shell_tab && !tab.is_jobs() && Shared::get(cx).settings().show_command_bar
+        let tab = self.tabs.strip().active_tab();
+        !self.chrome.tab_only()
+            && !tab.terms().shell_tab
+            && !tab.is_jobs()
+            && Shared::get(cx).settings().show_command_bar
     }
 
     /// Ctrl+F and the filter button: the field gets the keyboard; without the command bar the search box does, in the
@@ -31,7 +34,7 @@ impl Root {
             self.focus_search(Scope::Folder, window, cx);
             return;
         }
-        if self.tabs.active_list().is_none() {
+        if self.tabs.strip().active_tab().content().list().is_none() {
             return;
         }
         // The command bar acts on the tab's list.
@@ -41,7 +44,7 @@ impl Root {
     }
 
     pub(super) fn filter_event(&mut self, e: &InputEvent, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(list) = self.tabs.active_list().cloned() else { return };
+        let Some(list) = self.tabs.strip().active_tab().content().list().cloned() else { return };
         match e {
             InputEvent::Changed => {
                 let text = self.find.filter_text(cx);
@@ -77,7 +80,7 @@ impl Root {
         let open = list.filter(|_| shown > 0.0 || self.find.bar_opening());
         let Some(list) = open else {
             let item = Item::icon("filter", Glyph::Filter)
-                .enabled(self.tabs.active_list().is_some())
+                .enabled(self.tabs.strip().active_tab().content().list().is_some())
                 .tooltip(toolbar::tooltip(t("toolbar.filter_folder"), Some(Cmd::Filter), cx));
             let button =
                 toolbar::button(item, p).on_click(cx.listener(|root, _, window, cx| root.focus_filter(window, cx)));

@@ -761,3 +761,17 @@ marked (W).
   - [ ] Programs and shortcuts (W), folder colors, drives and user folders in the navigation pane and on tabs, type
     names in the details view – **as before**; leave a folder while its thumbnails load – **the next folder's come
     first**.
+- Tabs (`tabs`, M6f):
+  - [ ] Open, close (button, middle click: the tabs keep their width while the pointer stays on the bar), reopen
+    with Ctrl+Shift+T into the old place and group (also a group closed meanwhile), pin and unpin, duplicate –
+    **as before**.
+  - [ ] Drag a tab within the bar, into a group (between members, behind its chip), out of it, onto a tab without a
+    group (a new group, asks for its name), a group by its chip, a split view by its handle, one half alone out of
+    its pair and back to where it was (**the pair and its width share stay**) – **as before**.
+  - [ ] Split view: split a tab, pair two tabs from the tab menu and by dropping a tab on an edge of the list, move
+    the divider, Focus other half, separate; close the focused half – **the other half is shown** – **as before**.
+  - [ ] Groups: new group, add to a group (also a pinned tab, a split view), remove, collapse and expand, move left
+    and right, reorder in the settings, a group without tabs keeps its place, Ungroup, Close group – **as before**.
+  - [ ] Drag tabs and a group to another window and out into a new window; drag every tab out (the windows merge);
+    restart: tabs, groups, collapsed groups, split views with their width share and pinned tabs come back – **as
+    before**.

@@ -48,8 +48,8 @@ impl Root {
 
     /// The one file selected in the other half of the split view, if it can be compared.
     fn other_half_file(&self, cx: &App) -> Option<PathBuf> {
-        let other = self.tabs.active_partner()?;
-        let list = self.tabs.tabs[other].list.as_ref()?.read(cx);
+        let other = self.tabs.other_half()?;
+        let list = self.tabs.strip().tabs()[other].content().list()?.read(cx);
         (list.selected_count() == 1 && list.selected_folders() == 0 && list.can_compare_files())
             .then(|| list.selected_paths())
             .and_then(|mut p| p.pop())
@@ -80,10 +80,10 @@ impl Root {
     /// Shows the result of comparison `id`: the tab that shows it, else a new one next to the current tab.
     pub(crate) fn open_compare_result(&mut self, id: u64, window: &mut Window, cx: &mut Context<Self>) {
         let path = filemar_fs::path::Place::compare(id).into_path();
-        let index = match self.tabs.tabs.iter().position(|t| t.path() == path && !t.terms.shell_tab) {
+        let index = match self.tabs.strip().tabs().iter().position(|t| t.path() == path && !t.terms().shell_tab) {
             Some(index) => index,
             None => {
-                let group = self.tabs.active_tab().group.clone();
+                let group = self.tabs.strip().active_tab().group().map(str::to_owned);
                 self.tabs.open(path, None, group, true)
             }
         };

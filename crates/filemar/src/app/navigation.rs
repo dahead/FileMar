@@ -19,8 +19,8 @@ impl Root {
         // A shell changes only into a folder on this computer: a virtual folder, a server's folder or one inside an
         // archive opens in a new tab, the shell stays as it is.
         let local = crate::archive::place(path.clone()).local_folder().cloned();
-        if local.is_none() && self.tabs.active_tab().terms.shell_tab {
-            let group = self.tabs.active_tab().group.clone();
+        if local.is_none() && self.tabs.strip().active_tab().terms().shell_tab {
+            let group = self.tabs.strip().active_tab().group().map(str::to_owned);
             self.tabs.open(path, None, group, true);
             cx.notify();
             return;
@@ -33,16 +33,16 @@ impl Root {
         }
         // The jobs view becomes a folder tab, a folder tab the jobs view (its list or view is made before the next
         // frame), as with Back and Forward.
-        if self.tabs.active_tab().is_jobs() || crate::archive::kind_of(&path).is_jobs() {
+        if self.tabs.strip().active_tab().is_jobs() || crate::archive::kind_of(&path).is_jobs() {
             let case = filemar_platform::current().path_case();
-            let tab = self.tabs.active_tab_mut();
+            let tab = self.tabs.strip_mut().active_tab_mut();
             let from = tab.path().to_path_buf();
-            tab.history.navigated(&from, &path, case);
-            self.show_in_tab(self.tabs.active, path);
+            tab.history_mut().navigated(&from, &path, case);
+            self.show_in_tab(self.tabs.strip().active(), path);
             cx.notify();
             return;
         }
-        if let Some(list) = self.tabs.active_list().cloned() {
+        if let Some(list) = self.tabs.strip().active_tab().content().list().cloned() {
             list.update(cx, |l, cx| l.navigate(path, cx));
         }
     }
@@ -55,11 +55,11 @@ impl Root {
 
     /// `steps` steps back (`true`) or forward in the active tab's history.
     pub(crate) fn history_jump(&mut self, back: bool, steps: usize, cx: &mut Context<Self>) {
-        let tab = self.tabs.active_tab_mut();
+        let tab = self.tabs.strip_mut().active_tab_mut();
         let mut current = tab.path().to_path_buf();
         let mut target = None;
         for _ in 0..steps.max(1) {
-            let next = if back { tab.history.go_back(&current) } else { tab.history.go_forward(&current) };
+            let next = if back { tab.history_mut().go_back(&current) } else { tab.history_mut().go_forward(&current) };
             let Some(next) = next else { break };
             current = next.clone();
             target = Some(next);
@@ -67,34 +67,34 @@ impl Root {
         let Some(target) = target else { return };
         // Into or out of the jobs view: the tab swaps its list for the view or back.
         if tab.is_jobs() || crate::archive::kind_of(&target).is_jobs() {
-            self.show_in_tab(self.tabs.active, target);
-            self.tabs.changed = true;
+            self.show_in_tab(self.tabs.strip().active(), target);
+            self.tabs.mark_changed();
             cx.notify();
             return;
         }
         tab.set_path(target);
-        let (path, list) = (tab.path().to_path_buf(), tab.list.clone());
+        let (path, list) = (tab.path().to_path_buf(), tab.content().list().cloned());
         if let Some(list) = list {
             list.update(cx, |l, cx| l.show_folder(path, cx));
         }
-        self.tabs.changed = true;
+        self.tabs.mark_changed();
         cx.notify();
     }
 
     /// Tab `index` shows `path` from scratch: its list or jobs view goes, the right one is made before the next
     /// frame (`Root::ensure_list`).
     fn show_in_tab(&mut self, index: usize, path: PathBuf) {
-        let tab = &mut self.tabs.tabs[index];
-        let id = tab.id;
+        let tab = self.tabs.strip_mut().tab_mut(index);
+        let id = tab.id();
         tab.set_path(path);
-        (tab.list, tab.jobs) = (None, None);
+        tab.content_mut().clear_views();
         self.list_subs.retain(|(tab, _)| *tab != id);
-        self.refocus |= index == self.tabs.active;
+        self.refocus |= index == self.tabs.strip().active();
     }
 
     /// Shows the jobs view: the window's tab that shows it, else a new tab.
     pub(crate) fn show_jobs(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let index = match self.tabs.tabs.iter().position(|t| t.is_jobs()) {
+        let index = match self.tabs.strip().tabs().iter().position(|t| t.is_jobs()) {
             Some(index) => index,
             None => {
                 let path = filemar_fs::path::Place::jobs().into_path();
@@ -107,7 +107,7 @@ impl Root {
     /// Opens `path` in a new tab where the setting `new_tab_position` says (right of the active one: in its group),
     /// in the background.
     pub(crate) fn open_in_new_tab(&mut self, path: PathBuf, cx: &mut Context<Self>) {
-        let group = self.tabs.active_tab().group.clone();
+        let group = self.tabs.strip().active_tab().group().map(str::to_owned);
         self.tabs.open(path, None, group, false);
         cx.notify();
     }
@@ -226,7 +226,7 @@ impl Root {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let history = &self.tabs.active_tab().history;
+        let history = self.tabs.strip().active_tab().history();
         let weak = cx.weak_entity();
         let entries: Vec<MenuEntry> = history
             .nearest(back)
@@ -255,7 +255,7 @@ impl Root {
     pub(super) fn open_recent_menu(&mut self, at: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
         let shared = Shared::get(cx);
         let case = filemar_platform::current().path_case();
-        let current = self.tabs.active_tab().path().to_string_lossy().into_owned();
+        let current = self.tabs.strip().active_tab().path().to_string_lossy().into_owned();
         let recent: Vec<String> =
             shared.session().recent_folders.menu(&current, MENU_FOLDERS, case).map(str::to_owned).collect();
         let weak = cx.weak_entity();

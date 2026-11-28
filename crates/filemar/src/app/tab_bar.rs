@@ -8,8 +8,8 @@ use super::Root;
 use crate::anim;
 use crate::glyphs::{self, Glyph};
 use crate::shared::Shared;
-use crate::tabs::bar::{self, Item, Kind, Strip};
 use crate::tabs::drag::Pending;
+use crate::tabs::geometry::{Item, Kind, Strip};
 use crate::tabs::menu::{TabCmd, group_label};
 use crate::tabs::{list_menu, paint};
 use crate::theme::{Palette, metrics as m};
@@ -57,12 +57,13 @@ impl Root {
         let dur = anim::duration(m::MOTION_MOVE, settings);
         let strip = Strip { right: area.right - m::NEW_TAB_BUTTON - 4.0, ..area };
         let font = self.font.clone();
-        bar::layout(&mut self.tabs, strip, anim::now(), dur, &mut |g, count| {
+        let (bar, tabs, splits) = self.tabs.bar_with();
+        bar.layout(tabs, splits, strip, anim::now(), dur, &mut |g, count| {
             let label = paint::chip_label(g, count);
             paint::chip_width(label.is_empty(), text_width(window, font.as_ref(), &label, m::FONT_SMALL))
         });
         // A drag moves with the pointer's events; only tabs sliding aside need frames of their own.
-        if self.tabs.bar.animating {
+        if self.tabs.bar().animating() {
             anim::request_frame(window, cx);
         }
         let clip_right = strip.right - m::NEW_TAB_BUTTON - 4.0;
@@ -76,24 +77,22 @@ impl Root {
             .h(px(height))
             .overflow_hidden()
             .on_hover(cx.listener(|root, hovered: &bool, _, cx| {
-                root.tabs.bar.pointer_in = *hovered;
                 if !*hovered {
                     // The tabs take their natural width again once the pointer leaves the bar.
-                    root.tabs.bar.frozen_width = None;
-                    root.tabs.bar.hovered = None;
+                    root.tabs.bar_mut().pointer_left();
                 }
                 cx.notify();
             }))
             .on_scroll_wheel(cx.listener(|root, e: &gpui::ScrollWheelEvent, _, cx| {
-                if root.tabs.bar.drag.is_none() {
-                    let d = e.delta.pixel_delta(px(m::LIST_ROW_HEIGHT));
-                    root.tabs.bar.scroll -= f32::from(d.x + d.y);
+                let d = e.delta.pixel_delta(px(m::LIST_ROW_HEIGHT));
+                if root.tabs.bar_mut().scroll_by(f32::from(d.x + d.y)) {
                     cx.notify();
                 }
             }));
-        let items = std::mem::take(&mut self.tabs.bar.items);
+        let this = &*self;
+        let items = &this.tabs.bar().frame().items;
         // The shared containers of split views lie behind their handles and halves.
-        for (x0, x1) in pair_spans(&items) {
+        for (x0, x1) in pair_spans(items) {
             let w = x1 - x0;
             let container = paint::pair_container(w, height - m::TAB_TOP_GAP, p);
             clip = clip.child(div().absolute().left(px(x0 - strip.left)).top(px(m::TAB_TOP_GAP)).child(container));
@@ -104,29 +103,29 @@ impl Root {
             }
             // No separator inside a split view's container, nor at its edge.
             let next_plain = items.get(n + 1).is_some_and(
-                |x| matches!(x.kind, Kind::Tab(j) if j != self.tabs.active && self.tabs.tabs[j].split.is_none()),
-            ) && matches!(item.kind, Kind::Tab(i) if self.tabs.tabs[i].split.is_none());
+                |x| matches!(x.kind, Kind::Tab(j) if j != this.tabs.strip().active() && !this.in_split(j)),
+            ) && matches!(item.kind, Kind::Tab(i) if !this.in_split(i));
             let el = match item.kind {
-                Kind::Chip(g) => self.chip_element(item, g, height, cx),
-                Kind::Tab(i) => self.tab_element(item, i, next_plain, height, p, window, cx),
-                Kind::Pair(left) => self.pair_element(item, left, height, p, cx),
+                Kind::Chip(g) => this.chip_element(item, g, height, cx),
+                Kind::Tab(i) => this.tab_element(item, i, next_plain, height, p, window, cx),
+                Kind::Pair(left) => this.pair_element(item, left, height, p, cx),
             };
             clip = clip.child(div().absolute().left(px(item.x - strip.left)).top(px(m::TAB_TOP_GAP)).child(el));
         }
-        for line in self.group_lines(&items) {
+        for line in this.group_lines(items) {
             let (x0, x1, color) = line;
             clip = clip.children(paint::group_line(x0 - strip.left, x1 - strip.left, m::TAB_TOP_GAP, color));
         }
-        if let Some(x) = self.insertion_marker() {
+        let marker_x = this.tabs.bar().insertion_marker();
+        if let Some(x) = marker_x {
             let marker = div().absolute().left(px(x - strip.left - 1.0)).top(px(m::TAB_TOP_GAP + 4.0));
             clip = clip.child(marker.w(px(2.0)).h(px(height - m::TAB_TOP_GAP - 8.0)).rounded(px(1.0)).bg(p.accent));
         }
         let mut end = items.iter().map(|i| i.x + i.w).fold(strip.left, f32::max);
         // "+" stays behind the gap of tabs dragged to the end.
-        if let (Some(x), Some(d)) = (self.insertion_marker(), self.tabs.bar.drag.as_ref()) {
-            end = end.max(x + d.width);
+        if let (Some(x), Some(d)) = (marker_x, this.tabs.bar().drag()) {
+            end = end.max(x + d.width());
         }
-        self.tabs.bar.items = items;
         let new_x = (end + 4.0).min(strip.right - m::NEW_TAB_BUTTON);
         let button_top = area.top + m::TAB_TOP_GAP + (height - m::TAB_TOP_GAP - m::NEW_TAB_BUTTON) / 2.0;
         let new_tab = paint::bar_button("new_tab", p)
@@ -163,22 +162,22 @@ impl Root {
         p: &'static Palette,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let Some((_, right)) = self.tabs.pair_of(left) else { return div().into_any_element() };
-        let (left_id, right_id) = (self.tabs.tabs[left].id, self.tabs.tabs[right].id);
+        let Some((_, right)) = self.tabs.splits().pair_of(self.tabs.strip().tabs(), left) else {
+            return div().into_any_element();
+        };
+        let (left_id, right_id) = (self.tabs.strip().tabs()[left].id(), self.tabs.strip().tabs()[right].id());
         let key = item.key;
-        let dragging = self.tabs.bar.drag.is_some();
-        let hovered = !dragging && self.tabs.bar.hovered == Some(key);
-        let shown = [left, right].contains(&self.tabs.active).then_some(self.tabs.active == right);
+        let dragging = self.tabs.bar().drag().is_some();
+        let hovered = !dragging && self.tabs.bar().hovered() == Some(key);
+        let shown = [left, right].contains(&self.tabs.strip().active()).then_some(self.tabs.strip().active() == right);
         let grab_x = item.x;
-        let width = bar::tabs_width(&self.tabs, &[left_id, right_id]);
+        let width = self.tabs.bar().tabs_width(self.tabs.strip(), self.tabs.splits(), &[left_id, right_id]);
         let tip = crate::commands::Command::get(crate::commands::Cmd::SplitView).text();
         let handle = paint::pair_handle(item.w, height - m::TAB_TOP_GAP, shown, hovered, p)
             .id(("pair", key))
             .when(!dragging && self.menu.is_none(), |d| d.tooltip(Tooltip::text(tip)))
             .on_hover(cx.listener(move |root, over: &bool, _, cx| {
-                let now = if *over { Some(key) } else { root.tabs.bar.hovered.filter(|h| *h != key) };
-                if root.tabs.bar.hovered != now {
-                    root.tabs.bar.hovered = now;
+                if root.tabs.bar_mut().hover(key, *over) {
                     cx.notify();
                 }
             }))
@@ -189,21 +188,21 @@ impl Root {
                     let origin = point(f32::from(e.position.x), f32::from(e.position.y));
                     let grab = point(origin.x - grab_x, origin.y - m::TAB_TOP_GAP);
                     let ids = vec![left_id, right_id];
-                    root.tabs.bar.pending = Some(Pending { ids, group: None, origin, grab, width, shown_before: None });
+                    root.tabs.bar_mut().press(Pending { ids, group: None, origin, grab, width, shown_before: None });
                     // Shows the pair; a click on the handle of the shown pair switches the focused half.
-                    let active = root.tabs.active_tab().id;
+                    let active = root.tabs.strip().active_tab().id();
                     let shown = active == left_id || active == right_id;
-                    root.tabs.bar.suppress_click = !shown;
+                    root.tabs.bar_mut().set_suppress_click(!shown);
                     if !shown {
                         root.tab_cmd(TabCmd::Activate(left_id), window, cx);
                     }
                 }),
             )
             .on_click(cx.listener(move |root, _, window, cx| {
-                if std::mem::take(&mut root.tabs.bar.suppress_click) {
+                if root.tabs.bar_mut().take_suppress_click() {
                     return;
                 }
-                let active = root.tabs.active_tab().id;
+                let active = root.tabs.strip().active_tab().id();
                 let other = if active == left_id { right_id } else { left_id };
                 root.tab_cmd(TabCmd::Activate(other), window, cx);
             }))
@@ -211,9 +210,9 @@ impl Root {
                 MouseButton::Right,
                 cx.listener(move |root, e: &MouseDownEvent, window, cx| {
                     cx.stop_propagation();
-                    let active = root.tabs.active_tab().id;
+                    let active = root.tabs.strip().active_tab().id();
                     let id = if active == right_id { right_id } else { left_id };
-                    let Some(i) = root.tabs.position_of(id) else { return };
+                    let Some(i) = root.tabs.strip().position_of(id) else { return };
                     let others = Windows::others_with_peers(&root.id, cx);
                     let send = root.tab_sender(cx);
                     let entries = crate::tabs::menu::tab_menu(&root.tabs, i, &others, &send, cx);
@@ -248,22 +247,22 @@ impl Root {
         window: &Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let folder = paint::folder_color(&self.tabs.tabs[i], Shared::get(cx).settings());
-        let path = self.tabs.tabs[i].path().to_path_buf();
-        let icon = match self.tabs.tabs[i].glyph().is_some() {
+        let folder = paint::folder_color(&self.tabs.strip().tabs()[i], Shared::get(cx).settings());
+        let path = self.tabs.strip().tabs()[i].path().to_path_buf();
+        let icon = match self.tabs.strip().tabs()[i].glyph().is_some() {
             true => None,
             false => super::sidebar::cached_path_icon(&path, folder, m::ICON_SMALL, window, cx).1,
         };
-        let tab = &self.tabs.tabs[i];
-        let id = tab.id;
-        let active = i == self.tabs.active;
-        let dragging = self.tabs.bar.drag.is_some();
-        let hovered = !dragging && self.tabs.bar.hovered == Some(id);
+        let tab = &self.tabs.strip().tabs()[i];
+        let id = tab.id();
+        let active = i == self.tabs.strip().active();
+        let dragging = self.tabs.bar().drag().is_some();
+        let hovered = !dragging && self.tabs.bar().hovered() == Some(id);
         let h = height - m::TAB_TOP_GAP;
         let show_close =
-            !tab.pinned && !dragging && (active || hovered) && (active || item.w >= m::TAB_CLOSE_MIN_WIDTH);
+            !tab.pinned() && !dragging && (active || hovered) && (active || item.w >= m::TAB_CLOSE_MIN_WIDTH);
         let title = tab.title(cx);
-        let title = match tab.shows_full_path(cx) && !tab.pinned {
+        let title = match tab.shows_full_path(cx) && !tab.pinned() {
             true => {
                 let close = if show_close { m::TAB_CLOSE_SIZE } else { 0.0 };
                 let room = item.w - 2.0 * m::TAB_PAD - m::ICON_SMALL - m::ICON_GAP - close;
@@ -274,12 +273,12 @@ impl Root {
         let look = paint::TabLook {
             active,
             hovered,
-            drop_target: self.tabs.bar.onto == Some(id),
-            group: self.tabs.group_of(i).map(|g| crate::tabs::menu::rgb(g.color)),
+            drop_target: self.tabs.bar().frame().onto == Some(id),
+            group: self.tabs.strip().group_of(i).map(|g| crate::tabs::menu::rgb(g.color)),
             separator: !active && !hovered && next_plain,
             loading: tab.is_loading(cx),
             icon,
-            shell: tab.terms.shell_tab,
+            shell: tab.terms().shell_tab,
             glyph: tab.glyph(),
             title: title.into_owned().into(),
         };
@@ -296,13 +295,11 @@ impl Root {
                 .on_click(cx.listener(move |root, _, window, cx| root.close_tab_by_pointer(id, window, cx)))
         });
         let grab_x = item.x;
-        let width = if tab.pinned { m::TAB_PINNED_WIDTH } else { self.tabs.bar.tab_width };
+        let width = self.tabs.bar().tab_width(tab.pinned());
         let mut el = body
             .id(("tab", id))
             .on_hover(cx.listener(move |root, over: &bool, _, cx| {
-                let now = if *over { Some(id) } else { root.tabs.bar.hovered.filter(|h| *h != id) };
-                if root.tabs.bar.hovered != now {
-                    root.tabs.bar.hovered = now;
+                if root.tabs.bar_mut().hover(id, *over) {
                     cx.notify();
                 }
             }))
@@ -310,14 +307,14 @@ impl Root {
                 MouseButton::Left,
                 cx.listener(move |root, e: &MouseDownEvent, window, cx| {
                     cx.stop_propagation();
-                    if root.tabs.position_of(id).is_none() {
+                    if root.tabs.strip().position_of(id).is_none() {
                         return;
                     }
                     let origin = point(f32::from(e.position.x), f32::from(e.position.y));
                     let grab = point(origin.x - grab_x, origin.y - m::TAB_TOP_GAP);
-                    let shown_before = Some(root.tabs.active_tab().id);
+                    let shown_before = Some(root.tabs.strip().active_tab().id());
                     let ids = vec![id];
-                    root.tabs.bar.pending = Some(Pending { ids, group: None, origin, grab, width, shown_before });
+                    root.tabs.bar_mut().press(Pending { ids, group: None, origin, grab, width, shown_before });
                     root.tab_cmd(TabCmd::Activate(id), window, cx);
                 }),
             )
@@ -329,7 +326,7 @@ impl Root {
                 MouseButton::Right,
                 cx.listener(move |root, e: &MouseDownEvent, window, cx| {
                     cx.stop_propagation();
-                    let Some(i) = root.tabs.position_of(id) else { return };
+                    let Some(i) = root.tabs.strip().position_of(id) else { return };
                     let others = Windows::others_with_peers(&root.id, cx);
                     let send = root.tab_sender(cx);
                     let entries = crate::tabs::menu::tab_menu(&root.tabs, i, &others, &send, cx);
@@ -344,7 +341,7 @@ impl Root {
             let root = cx.weak_entity();
             el = el.tooltip(move |window, cx| {
                 let path = root.upgrade().and_then(|root| {
-                    let tab = root.read(cx).tabs.tabs.iter().find(|t| t.id == id)?;
+                    let tab = root.read(cx).tabs.strip().tabs().iter().find(|t| t.id() == id)?;
                     Some(tab.path().to_string_lossy().into_owned())
                 });
                 Tooltip::text(path.unwrap_or_default())(window, cx)
@@ -367,16 +364,24 @@ impl Root {
     }
 
     fn chip_element(&self, item: &Item, g: usize, height: f32, cx: &mut Context<Self>) -> AnyElement {
-        let group = &self.tabs.groups[g];
+        let group = &self.tabs.strip().groups().all()[g];
         let gid = group.id.clone();
-        let count = self.tabs.group_span(&gid).len();
-        let dragging = self.tabs.bar.drag.is_some();
+        let count = self.tabs.strip().group_span(&gid).len();
+        let dragging = self.tabs.bar().drag().is_some();
         let key = item.key;
-        let hovered = !dragging && self.tabs.bar.hovered == Some(key);
+        let hovered = !dragging && self.tabs.bar().hovered() == Some(key);
         let name = group_label(&group.name);
         let tip = filemar_i18n::tn!("tabs.group_tab_count", count, name, count);
-        let width =
-            item.w + if group.collapsed { 0.0 } else { bar::tabs_width(&self.tabs, &self.tabs.group_tab_ids(&gid)) };
+        let width = item.w
+            + if group.collapsed {
+                0.0
+            } else {
+                self.tabs.bar().tabs_width(
+                    self.tabs.strip(),
+                    self.tabs.splits(),
+                    &self.tabs.strip().group_tab_ids(&gid),
+                )
+            };
         let grab_x = item.x;
         let (toggle_id, menu_id, drag_id) = (gid.clone(), gid.clone(), gid);
         let chip = paint::chip(group, count, hovered, item.w, height - m::TAB_TOP_GAP)
@@ -384,9 +389,7 @@ impl Root {
             // No tooltip over a drag or the chip's open menu.
             .when(!dragging && self.menu.is_none(), |d| d.tooltip(Tooltip::text(tip)))
             .on_hover(cx.listener(move |root, over: &bool, _, cx| {
-                let now = if *over { Some(key) } else { root.tabs.bar.hovered.filter(|h| *h != key) };
-                if root.tabs.bar.hovered != now {
-                    root.tabs.bar.hovered = now;
+                if root.tabs.bar_mut().hover(key, *over) {
                     cx.notify();
                 }
             }))
@@ -395,16 +398,16 @@ impl Root {
                 cx.listener(move |root, e: &MouseDownEvent, _, cx| {
                     cx.stop_propagation();
                     // A fresh press: only a drag that starts from it suppresses its click.
-                    root.tabs.bar.suppress_click = false;
+                    root.tabs.bar_mut().set_suppress_click(false);
                     let origin = point(f32::from(e.position.x), f32::from(e.position.y));
                     let grab = point(origin.x - grab_x, origin.y - m::TAB_TOP_GAP);
-                    let ids = root.tabs.group_tab_ids(&drag_id);
+                    let ids = root.tabs.strip().group_tab_ids(&drag_id);
                     let group = Some(drag_id.clone());
-                    root.tabs.bar.pending = Some(Pending { ids, group, origin, grab, width, shown_before: None });
+                    root.tabs.bar_mut().press(Pending { ids, group, origin, grab, width, shown_before: None });
                 }),
             )
             .on_click(cx.listener(move |root, _, window, cx| {
-                if !std::mem::take(&mut root.tabs.bar.suppress_click) {
+                if !root.tabs.bar_mut().take_suppress_click() {
                     root.tab_cmd(TabCmd::ToggleGroup(toggle_id.clone()), window, cx);
                 }
             }))
@@ -423,27 +426,25 @@ impl Root {
 
     /// A file drag moved; `inside`: over tab `id`. Hovering a tab [`SPRING_DELAY`] shows it ("spring-loaded").
     fn spring_over(&mut self, id: u64, inside: bool, window: &mut Window, cx: &mut Context<Self>) {
-        let bar = &mut self.tabs.bar;
-        if !inside {
-            if bar.spring.is_some_and(|(t, _)| t == id) {
-                bar.spring = None;
+        let bar = self.tabs.bar_mut();
+        let over_it = bar.spring().is_some_and(|(t, _)| t == id);
+        if !inside || over_it {
+            if !inside && over_it {
+                bar.set_spring(None);
             }
             return;
         }
-        if bar.spring.is_some_and(|(t, _)| t == id) {
-            return;
-        }
         let since = anim::now();
-        bar.spring = Some((id, since));
+        bar.set_spring(Some((id, since)));
         cx.spawn_in(window, async move |root, cx| {
             cx.background_executor().timer(std::time::Duration::from_secs_f64(SPRING_DELAY)).await;
             let _ = root.update_in(cx, |root, window, cx| {
                 // Still over the same tab, and the drag still runs.
-                if root.tabs.bar.spring != Some((id, since)) || !cx.has_active_drag() {
+                if root.tabs.bar().spring() != Some((id, since)) || !cx.has_active_drag() {
                     return;
                 }
-                root.tabs.bar.spring = None;
-                if let Some(i) = root.tabs.position_of(id).filter(|&i| i != root.tabs.active) {
+                root.tabs.bar_mut().set_spring(None);
+                if let Some(i) = root.tabs.strip().position_of(id).filter(|&i| i != root.tabs.strip().active()) {
                     root.activate_tab(i, window, cx);
                 }
             });
@@ -454,10 +455,10 @@ impl Root {
     /// Closes tab `id` with the pointer (close button, middle click): the tabs keep their width while the pointer
     /// stays over the bar, so the next close button lands under it.
     fn close_tab_by_pointer(&mut self, id: u64, window: &mut Window, cx: &mut Context<Self>) {
-        if self.tabs.position_of(id).is_none() {
+        if self.tabs.strip().position_of(id).is_none() {
             return;
         }
-        self.tabs.bar.freeze_width();
+        self.tabs.bar_mut().freeze_width();
         self.tab_cmd(TabCmd::Close(id), window, cx);
     }
 
@@ -470,28 +471,24 @@ impl Root {
                 i += 1;
                 continue;
             };
-            let gid = self.tabs.groups[g].id.as_str();
+            let gid = self.tabs.strip().groups().all()[g].id.as_str();
             let x0 = items[i].x;
             let mut x1 = items[i].x + items[i].w - m::GROUP_CHIP_MARGIN;
             i += 1;
             while i < items.len()
-                && matches!(items[i].kind, Kind::Tab(t) | Kind::Pair(t) if self.tabs.tabs[t].group.as_deref() == Some(gid))
+                && matches!(items[i].kind, Kind::Tab(t) | Kind::Pair(t) if self.tabs.strip().tabs()[t].group() == Some(gid))
             {
                 x1 = x1.max(items[i].x + items[i].w);
                 i += 1;
             }
-            lines.push((x0, x1, crate::tabs::menu::rgb(self.tabs.groups[g].color)));
+            lines.push((x0, x1, crate::tabs::menu::rgb(self.tabs.strip().groups().all()[g].color)));
         }
         lines
     }
 
-    /// Where dragged tabs would land in the bar (window x of the gap), for the insertion marker.
-    fn insertion_marker(&self) -> Option<f32> {
-        let bar = &self.tabs.bar;
-        let drag = bar.drag.as_ref().filter(|d| !d.detached && bar.onto.is_none())?;
-        let k = crate::tabs::drag::insertion(&bar.units, drag.probe(bar.strip));
-        let end = bar.units.last().map_or(bar.strip.left, |u| u.x1);
-        Some(bar.units.get(k).map_or(end, |u| u.x0))
+    /// Tab `i` is a half of a split view (no separator at its edges).
+    fn in_split(&self, i: usize) -> bool {
+        self.tabs.splits().partner(self.tabs.strip().tabs(), i).is_some()
     }
 }
 

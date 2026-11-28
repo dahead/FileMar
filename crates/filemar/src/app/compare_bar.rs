@@ -26,7 +26,7 @@ impl Root {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
-        let comparing = self.compare.is_on() && self.tabs.active_partner().is_some();
+        let comparing = self.compare.is_on() && self.tabs.other_half().is_some();
         let shown = self.compare.bar_shown(comparing, window, cx);
         // Closing keeps the last row while it slides away (the lists may have no marks any more).
         if shown <= 0.0 {

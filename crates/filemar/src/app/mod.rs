@@ -151,7 +151,7 @@ impl Root {
         let find = crate::find::FindUi::new(window, cx, Self::find_event, Self::filter_event);
         let mut root = Root {
             id: if session.id.is_empty() { filemar_fs::ids::new_id() } else { session.id },
-            tabs: Tabs::from_bundle(bundle),
+            tabs: crate::tabs::session::tabs_from_bundle(bundle),
             menu: None,
             focus: cx.focus_handle(),
             font: font.map(SharedString::from),
@@ -207,8 +207,8 @@ impl Root {
     /// Creates the file lists of the active tab and its other half when they are shown for the first time
     /// (restored tabs load lazily).
     fn ensure_list(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.ensure_list_at(self.tabs.active, window, cx);
-        if let Some(other) = self.tabs.active_partner() {
+        self.ensure_list_at(self.tabs.strip().active(), window, cx);
+        if let Some(other) = self.tabs.other_half() {
             self.ensure_list_at(other, window, cx);
         }
         if std::mem::take(&mut self.refocus) {
@@ -217,23 +217,23 @@ impl Root {
     }
 
     fn ensure_list_at(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
-        let tab = &mut self.tabs.tabs[index];
+        let tab = self.tabs.strip_mut().tab_mut(index);
         // Shell tabs have no file list; the jobs view has its own view.
         if tab.is_jobs() {
-            if tab.jobs.is_none() {
-                tab.jobs = Some(cx.new(crate::jobs::JobsView::new));
+            if tab.content().jobs().is_none() {
+                tab.content_mut().set_jobs(cx.new(crate::jobs::JobsView::new));
             }
             return;
         }
-        if tab.list.is_some() || tab.terms.shell_tab {
+        if tab.content().list().is_some() || tab.terms().shell_tab {
             return;
         }
         let path = tab.path().to_path_buf();
-        let id = tab.id;
+        let id = tab.id();
         // An item to select once the folder is read (a folder opened from outside with `/select,`).
-        let select = tab.pending_select.take();
+        let select = tab.content_mut().take_pending_select();
         // The look the tab had (restored, duplicated); a new tab starts with the defaults.
-        let look = tab.saved.look.clone();
+        let look = tab.saved().look.clone();
         let list = cx.new(|cx| {
             let settings = Shared::get(cx).settings().clone();
             let mut list = FileList::new(&settings, cx);
@@ -250,42 +250,42 @@ impl Root {
         let observe = self.observe_list(&list, cx);
         self.list_subs.push((id, sub));
         self.list_subs.push((id, observe));
-        self.tabs.tabs[index].list = Some(list);
+        self.tabs.strip_mut().tab_mut(index).content_mut().set_list(list);
     }
 
     fn list_event(&mut self, tab_id: u64, event: &ListEvent, window: &mut Window, cx: &mut Context<Self>) {
         if matches!(event, ListEvent::AltUsed) {
             return self.menu_bar.alt_used();
         }
-        let Some(tab) = self.tabs.tabs.iter_mut().find(|t| t.id == tab_id) else { return };
+        let Some(tab) = self.tabs.strip_mut().tabs_mut().find(|t| t.id() == tab_id) else { return };
         match event {
             ListEvent::Navigated { from, to } => {
                 let case = filemar_platform::current().path_case();
-                tab.history.navigated(from, to, case);
+                tab.history_mut().navigated(from, to, case);
                 tab.set_path(to.clone());
                 Shared::visited(to, cx);
                 let (from, to) = (from.clone(), to.clone());
-                self.tabs.changed = true;
+                self.tabs.mark_changed();
                 if let Some(right) = self.half_of(tab_id) {
                     self.compare_follow(right, &from, &to, cx);
                 }
             }
             ListEvent::Shown(folder) => {
                 tab.set_path(folder.clone());
-                if let Some(list) = &tab.list {
-                    tab.saved.look = Some(list.read(cx).own_look());
+                if let Some(list) = tab.content().list().cloned() {
+                    tab.saved_mut().look = Some(list.read(cx).own_look());
                 }
-                self.tabs.changed = true;
+                self.tabs.mark_changed();
             }
             ListEvent::LookChanged => {
-                if let Some(list) = &tab.list {
-                    tab.saved.look = Some(list.read(cx).own_look());
+                if let Some(list) = tab.content().list().cloned() {
+                    tab.saved_mut().look = Some(list.read(cx).own_look());
                 }
-                self.tabs.changed = true;
+                self.tabs.mark_changed();
             }
             ListEvent::ContextMenu(at) => self.show_list_context_menu(*at, window, cx),
             _ => {
-                if let Some(list) = tab.list.clone() {
+                if let Some(list) = tab.content().list().cloned() {
                     self.list_glue_event(list, event, window, cx);
                 }
             }
@@ -302,14 +302,14 @@ impl Root {
         if let Some(list) = self.active_list() {
             let focus = list.read(cx).focus_handle().clone();
             window.focus(&focus, cx);
-        } else if let Some(jobs) = self.tabs.active_tab().jobs.clone() {
+        } else if let Some(jobs) = self.tabs.strip().active_tab().content().jobs().cloned() {
             window.focus(&jobs.focus_handle(cx), cx);
         }
     }
 
     /// Shows tab `index`, creating its list on first show.
     pub(crate) fn activate_tab(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
-        self.tabs.activate(index);
+        self.tabs.strip_mut().activate(index);
         self.ensure_list(window, cx);
         self.focus_list(window, cx);
         cx.notify();

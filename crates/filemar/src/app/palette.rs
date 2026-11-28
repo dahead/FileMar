@@ -387,14 +387,14 @@ impl super::Root {
     fn jump_sources(&self, cx: &Context<Self>) -> JumpSources {
         let shared = Shared::get(cx);
         let mut sources = JumpSources::default();
-        for tab in &self.tabs.tabs {
-            sources.tabs.push((tab.id, tab.short_title(cx).into_owned(), tab.path().to_string_lossy().into_owned()));
+        for tab in self.tabs.strip().tabs() {
+            sources.tabs.push((tab.id(), tab.short_title(cx).into_owned(), tab.path().to_string_lossy().into_owned()));
         }
         let s = &shared.settings();
         // Favorite files are jumped to through Recent files and their folder.
         let folders = s.favorites.iter().filter(|f| !f.is_file());
         sources.folders.extend(folders.map(|f| (f.path().to_owned(), tr_mark!("common.favorite"))));
-        let current = self.tabs.active_tab().path().to_string_lossy();
+        let current = self.tabs.strip().active_tab().path().to_string_lossy();
         let case = filemar_platform::current().path_case();
         sources.folders.extend(
             shared
@@ -414,7 +414,7 @@ impl super::Root {
         match action {
             PaletteAction::Run(cmd) => self.run_command(*cmd, window, cx),
             PaletteAction::Tab(id) => {
-                if let Some(index) = self.tabs.position_of(*id) {
+                if let Some(index) = self.tabs.strip().position_of(*id) {
                     self.activate_tab(index, window, cx);
                 }
             }

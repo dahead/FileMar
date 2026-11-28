@@ -19,7 +19,6 @@ cycle filemar::prefs 16
 cycle filemar::preview 7
 cycle filemar::runner 6
 cycle filemar::sidebar 4
-cycle filemar::tabs 4
 cycle filemar::terminal 3
 cycle filemar::update 2
 cycle filemar::widgets 3
@@ -230,11 +229,6 @@ impl-outside filemar::Space crates/filemar/src/list/space/scan.rs 6
 impl-outside filemar::Space crates/filemar/src/list/space/sun_list.rs 8
 impl-outside filemar::Space crates/filemar/src/list/space/sunburst.rs 2
 impl-outside filemar::Space crates/filemar/src/list/space/treemap.rs 4
-impl-outside filemar::Tabs crates/filemar/src/tabs/drag.rs 3
-impl-outside filemar::Tabs crates/filemar/src/tabs/group_place.rs 8
-impl-outside filemar::Tabs crates/filemar/src/tabs/groups.rs 18
-impl-outside filemar::Tabs crates/filemar/src/tabs/session.rs 4
-impl-outside filemar::Tabs crates/filemar/src/tabs/split.rs 12
 impl-outside filemar::TermSession crates/filemar/src/terminal/input.rs 15
 impl-outside filemar::TextInput crates/filemar/src/widgets/text_area.rs 6
 impl-outside filemar::Timeline crates/filemar/src/list/timeline/axis.rs 2
@@ -255,7 +249,6 @@ impl-outside filemar::Timeline crates/filemar/src/list/timeline/zoom.rs 8
 impl-outside filemar::ViewStates crates/filemar/src/list/view.rs 3
 impl-outside filemar::preview::Preview crates/filemar/src/preview/render.rs 1
 mixed-fields filemar::Area 3
-mixed-fields filemar::BarState 17
 mixed-fields filemar::BatchRename 10
 mixed-fields filemar::Beams 2
 mixed-fields filemar::Chrome 3
@@ -289,9 +282,7 @@ mixed-fields filemar::ScrollState 4
 mixed-fields filemar::ShelfView 2
 mixed-fields filemar::Sidebar 7
 mixed-fields filemar::Stacks 3
-mixed-fields filemar::Tab 12
 mixed-fields filemar::TabSessions 1
-mixed-fields filemar::Tabs 7
 mixed-fields filemar::TermSession 5
 mixed-fields filemar::TextInput 15
 mixed-fields filemar::Trail 1
@@ -332,22 +323,15 @@ object-with-children filemar::SettingsDialog 24
 object-with-children filemar::ShelfUi 1
 object-with-children filemar::Sidebar 3
 object-with-children filemar::Space 9
-object-with-children filemar::Tab 11
-object-with-children filemar::Tabs 11
 object-with-children filemar::TermSession 7
 object-with-children filemar::Timeline 16
 object-with-children filemar::preview::Preview 9
-open-field-use filemar::BarState 26
 open-field-use filemar::NavBar 28
 open-field-use filemar::Properties 2
 open-field-use filemar::Sidebar 6
-open-field-use filemar::Tab 47
-open-field-use filemar::TabTerminals 15
-open-field-use filemar::Tabs 1
+open-field-use filemar::TabTerminals 11
 open-field-use filemar::TextInput 6
 open-field-use filemar::Tree 1
-open-field-use filemar::tabs::drag::Drag 4
-open-object filemar::BarState 17
 open-object filemar::BatchRename 10
 open-object filemar::Chrome 3
 open-object filemar::CommandPalette 1
@@ -368,10 +352,8 @@ open-object filemar::Root 2
 open-object filemar::SavedSearchDialog 22
 open-object filemar::ScrollState 4
 open-object filemar::Sidebar 7
-open-object filemar::Tab 12
 open-object filemar::TabSessions 1
 open-object filemar::TabTerminals 8
-open-object filemar::Tabs 7
 open-object filemar::TermSession 5
 open-object filemar::TextInput 15
 open-object filemar::Tree 2
@@ -385,7 +367,6 @@ open-object filemar::list::selection::Selection 3
 open-object filemar::prefs::rows::Rows 5
 open-object filemar::preview::Preview 2
 open-object filemar::shelf_view::motion::Rows 1
-open-object filemar::tabs::drag::Drag 7
 open-object filemar::widgets::pen::Pen 3
 open-object filemar_i18n_bin::Catalog 3
 static filemar::archive::REAL_FOLDERS 1
@@ -405,7 +386,7 @@ static filemar::runner::exit::INSTALLING 1
 static filemar::sync::DONE 1
 static filemar::sync::STATE 1
 static filemar::sync::VERSION 1
-static filemar::tabs::NEXT_ID 1
+static filemar::tabs::tab::NEXT_ID 1
 static filemar::tag_index::WORKERS 1
 static filemar::terminal::NEXT_ID 1
 static filemar::update::check::IN_FLIGHT 1
@@ -419,7 +400,6 @@ static filemar_scenes::scape::scan::POOL 1
 thread crates/filemar-fs/src/archive/write_tar.rs 2
 thread crates/filemar-fs/src/search/content.rs 1
 thread crates/filemar-fs/src/transfer/file_ops/count.rs 2
-type-fields filemar::BarState 21
 type-fields filemar::BatchRename 14
 type-fields filemar::Calendar 32
 type-fields filemar::Chrome 20
@@ -437,7 +417,6 @@ type-fields filemar::SavedSearchDialog 22
 type-fields filemar::Scape 37
 type-fields filemar::SettingsDialog 33
 type-fields filemar::Space 32
-type-fields filemar::Tab 13
 type-fields filemar::TermSession 13
 type-fields filemar::TextInput 17
 type-fields filemar::Timeline 37
@@ -457,7 +436,6 @@ type-methods filemar::Plat 134
 type-methods filemar::Root 432
 type-methods filemar::Scape 125
 type-methods filemar::Space 70
-type-methods filemar::Tabs 64
 type-methods filemar::TermSession 33
 type-methods filemar::TextInput 44
 type-methods filemar::Timeline 88

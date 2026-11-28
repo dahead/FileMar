@@ -19,21 +19,21 @@ impl Root {
         cx: &mut Context<Self>,
     ) {
         let case = filemar_platform::current().path_case();
-        let showing = self.tabs.tabs.iter().position(|t| {
-            let shown = t.list.as_ref().map_or(t.path().to_path_buf(), |l| l.read(cx).folder().to_path_buf());
+        let showing = self.tabs.strip().tabs().iter().position(|t| {
+            let shown = t.content().list().map_or(t.path().to_path_buf(), |l| l.read(cx).folder().to_path_buf());
             t.shows_folder() && case.same_path(&shown, &folder)
         });
         let Some(index) = showing else {
-            let end = self.tabs.tabs.len();
+            let end = self.tabs.strip().tabs().len();
             let index = self.tabs.open(folder, Some(end), None, true);
-            self.tabs.tabs[index].pending_select = select;
+            self.tabs.strip_mut().tab_mut(index).content_mut().set_pending_select(select);
             self.activate_tab(index, window, cx);
             return;
         };
-        let list = self.tabs.tabs[index].list.clone();
+        let list = self.tabs.strip().tabs()[index].content().list().cloned();
         match list {
             Some(list) => list.update(cx, |list, cx| list.show_from_outside(folder, select, cx)),
-            None => self.tabs.tabs[index].pending_select = select,
+            None => self.tabs.strip_mut().tab_mut(index).content_mut().set_pending_select(select),
         }
         self.activate_tab(index, window, cx);
     }
@@ -70,8 +70,8 @@ impl Root {
     /// The window's state with its running shells parked (the window goes away, its tabs live on elsewhere).
     pub(super) fn moving_session(&mut self, cx: &mut Context<Self>) -> WindowSession {
         let mut session = self.window_session(cx);
-        for (state, tab) in session.tabs.iter_mut().zip(&mut self.tabs.tabs) {
-            tab.terms.park(state, cx);
+        for (state, tab) in session.tabs.iter_mut().zip(self.tabs.strip_mut().tabs_mut()) {
+            tab.terms_mut().park(state, cx);
         }
         session
     }
@@ -79,13 +79,13 @@ impl Root {
     /// Parks the running shells of the tabs `ids` (all with `None`) in the tabs' saved state, so the bundle made of
     /// them carries the shells to the window receiving it (a tab without shells gets its saved terminals cleared).
     fn park_shells(&mut self, ids: Option<&[u64]>, cx: &mut Context<Self>) {
-        for tab in &mut self.tabs.tabs {
-            if ids.is_some_and(|ids| !ids.contains(&tab.id)) {
+        for tab in self.tabs.strip_mut().tabs_mut() {
+            if ids.is_some_and(|ids| !ids.contains(&tab.id())) {
                 continue;
             }
-            let mut saved = std::mem::take(&mut tab.saved);
-            tab.terms.park(&mut saved, cx);
-            tab.saved = saved;
+            let mut saved = std::mem::take(tab.saved_mut());
+            tab.terms_mut().park(&mut saved, cx);
+            *tab.saved_mut() = saved;
         }
     }
 
@@ -98,7 +98,7 @@ impl Root {
     /// Every tab as a bundle for another window (this window closes), their shells parked.
     pub(super) fn take_all_moving(&mut self, cx: &mut Context<Self>) -> TabBundle {
         self.park_shells(None, cx);
-        self.tabs.bundle()
+        crate::tabs::session::bundle(&self.tabs)
     }
 
     /// Takes over the parked shells of the tabs `ids` that arrived from another window.

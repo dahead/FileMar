@@ -25,14 +25,18 @@ impl Root {
     pub(super) fn follow_saved_renames(&mut self, cx: &Context<Self>) {
         let renamed = self.chrome.renamed_searches(cx);
         let case = filemar_platform::current().path_case();
+        let mut changed = false;
         for (from, to) in renamed {
-            for tab in &mut self.tabs.tabs {
-                tab.history.moved(&from, &to, case);
-                if tab.list.is_none() && tab.path() == from {
+            for tab in self.tabs.strip_mut().tabs_mut() {
+                tab.history_mut().moved(&from, &to, case);
+                if tab.content().list().is_none() && tab.path() == from {
                     tab.set_path(to.clone());
-                    self.tabs.changed = true;
+                    changed = true;
                 }
             }
+        }
+        if changed {
+            self.tabs.mark_changed();
         }
     }
 
@@ -66,7 +70,7 @@ impl Root {
 
     /// The name of the saved search the active tab shows, while it exists.
     fn shown_saved_search_name(&self, cx: &App) -> Option<String> {
-        let name = self.tabs.active_tab().place().search_name()?;
+        let name = self.tabs.strip().active_tab().place().search_name()?;
         search::saved_by_name(&Shared::get(cx).settings().saved_searches, name).map(|s| s.name.clone())
     }
 
@@ -221,7 +225,7 @@ impl Root {
         if list.is_empty() {
             return Vec::new();
         }
-        let shown = self.tabs.active_tab().place().search_name().map(str::to_owned);
+        let shown = self.tabs.strip().active_tab().place().search_name().map(str::to_owned);
         let entity = cx.entity();
         let entries = list
             .iter()

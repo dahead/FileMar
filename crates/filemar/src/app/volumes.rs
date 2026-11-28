@@ -32,7 +32,7 @@ impl Root {
             VolumeOp::Unmount(path) => volumes()?.unmount(path).map(|()| None),
             VolumeOp::Eject(path) => platform.places().eject(path).map(|()| None),
         };
-        let tab = self.tabs.active_tab().id;
+        let tab = self.tabs.strip().active_tab().id();
         crate::worker::run(cx, "volume", work, move |root, result, cx| {
             let Some(result) = result else { return };
             root.volume_done(op, tab, result, cx);
@@ -52,7 +52,7 @@ impl Root {
             (VolumeOp::Mount(_), Ok(Some(folder))) => {
                 // The mounted volume is shown in the tab it was mounted from; when another tab is shown by now, it
                 // stays where it is (the volume is in the navigation pane).
-                if self.tabs.active_tab().id == tab {
+                if self.tabs.strip().active_tab().id() == tab {
                     self.go(folder, cx);
                 }
                 return;
@@ -91,12 +91,13 @@ impl Root {
     pub(crate) fn leave_volume(&mut self, volume: &Path, cx: &mut Context<Self>) {
         let case = filemar_platform::current().path_case();
         let this_pc = || filemar_fs::path::Place::this_pc().into_path();
-        let active = self.tabs.active;
-        for (index, tab) in self.tabs.tabs.iter_mut().enumerate() {
+        let active = self.tabs.strip().active();
+        let mut changed = false;
+        for (index, tab) in self.tabs.strip_mut().tabs_mut().enumerate() {
             if !case.is_under(tab.path(), volume) {
                 continue;
             }
-            match tab.list.clone() {
+            match tab.content().list().cloned() {
                 // The active tab navigates (history, terminal); the others only show another folder.
                 Some(list) if index == active => list.update(cx, |l, cx| l.navigate(this_pc(), cx)),
                 Some(list) => list.update(cx, |l, cx| l.show_folder(this_pc(), cx)),
@@ -106,7 +107,10 @@ impl Root {
             if index != active {
                 tab.set_path(this_pc());
             }
-            self.tabs.changed = true;
+            changed = true;
+        }
+        if changed {
+            self.tabs.mark_changed();
         }
         cx.notify();
     }

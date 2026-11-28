@@ -56,22 +56,22 @@ impl Root {
                         cx.defer(move |cx| window_list::process(cx).open_bundle(bundle, Some(&id), None, cx));
                     }
                     OpenMode::Add => {
-                        let end = self.tabs.tabs.len();
+                        let end = self.tabs.strip().tabs().len();
                         let ids = self.tabs.insert_bundle(bundle, end);
                         self.adopt_shells(&ids, window, cx);
                     }
                     OpenMode::Replace | OpenMode::ReplaceConfirmed => {
-                        let old: Vec<u64> = self.tabs.tabs.iter().map(|t| t.id).collect();
-                        let end = self.tabs.tabs.len();
+                        let old: Vec<u64> = self.tabs.strip().tabs().iter().map(|t| t.id()).collect();
+                        let end = self.tabs.strip().tabs().len();
                         // The window's groups go with its tabs (groups without tabs too).
                         let keep: Vec<String> = bundle.groups.iter().map(|g| g.id.clone()).collect();
                         let ids = self.tabs.insert_bundle(bundle, end);
                         self.adopt_shells(&ids, window, cx);
                         self.tabs.close_many(&old);
-                        self.tabs.keep_groups(&keep);
+                        self.tabs.grouping().keep_groups(&keep);
                     }
                 }
-                self.activate_tab(self.tabs.active, window, cx);
+                self.activate_tab(self.tabs.strip().active(), window, cx);
                 close = true;
             }
         }
@@ -82,8 +82,8 @@ impl Root {
     /// What "Replace tabs" would close beyond plain tabs – pinned tabs and running shells – as the question to ask
     /// first; `None` when nothing of that kind is open.
     pub(super) fn replace_question(&self) -> Option<String> {
-        let pinned = self.tabs.tabs.iter().filter(|t| t.pinned).count();
-        let shells: usize = self.tabs.tabs.iter().map(|t| t.terms.sessions.len()).sum();
+        let pinned = self.tabs.strip().tabs().iter().filter(|t| t.pinned()).count();
+        let shells: usize = self.tabs.strip().tabs().iter().map(|t| t.terms().sessions.len()).sum();
         match (pinned, shells) {
             (0, 0) => None,
             (p, 0) => Some(filemar_i18n::tf!("sessions.replacing_also_closes_pinned", p)),

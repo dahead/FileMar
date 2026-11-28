@@ -35,9 +35,9 @@ impl Root {
     /// `session`.
     fn insert_shell_tab(&mut self, session: Entity<TermSession>, window: &mut Window, cx: &mut Context<Self>) {
         let dir = session.read(cx).folder().into_path_buf();
-        let group = self.tabs.active_tab().group.clone();
-        let at = self.tabs.open(dir, Some(self.tabs.active + 1), group, false);
-        let terms = &mut self.tabs.tabs[at].terms;
+        let group = self.tabs.strip().active_tab().group().map(str::to_owned);
+        let at = self.tabs.open(dir, Some(self.tabs.strip().active() + 1), group, false);
+        let terms = self.tabs.strip_mut().tab_mut(at).terms_mut();
         terms.shell_tab = true;
         terms.add(session.clone());
         self.activate_tab(at, window, cx);
@@ -60,20 +60,20 @@ impl Root {
         if as_tab {
             self.insert_shell_tab(session, window, cx);
         } else {
-            let terms = &mut self.tabs.active_tab_mut().terms;
+            let terms = self.tabs.strip_mut().active_tab_mut().terms_mut();
             if terms.sessions.is_empty() {
                 terms.below = below;
             }
             terms.add(session.clone());
             self.focus_session(Some(&session), window, cx);
         }
-        self.tabs.changed = true;
+        self.tabs.mark_changed();
     }
 
     /// Ctrl+`: opens the default shell, shows hidden shells, focuses them, or hides them when they have the focus.
     fn toggle_shell(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let focused = self.focused_terminal(window, cx).is_some();
-        let terms = &mut self.tabs.active_tab_mut().terms;
+        let terms = self.tabs.strip_mut().active_tab_mut().terms_mut();
         if terms.sessions.is_empty() {
             self.open_shell(None, false, window, cx);
             return;
@@ -86,16 +86,16 @@ impl Root {
             let session = terms.active_session().cloned();
             self.focus_session(session.as_ref(), window, cx);
         }
-        self.tabs.changed = true;
+        self.tabs.mark_changed();
     }
 
     /// The command bar's shell button: hides visible shells of a folder tab, otherwise like Ctrl+`.
     pub(super) fn shell_button(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let terms = &mut self.tabs.active_tab_mut().terms;
+        let terms = self.tabs.strip_mut().active_tab_mut().terms_mut();
         if terms.visible() && !terms.shell_tab {
             terms.hidden = true;
             self.focus_list(window, cx);
-            self.tabs.changed = true;
+            self.tabs.mark_changed();
         } else {
             self.toggle_shell(window, cx);
         }
@@ -103,7 +103,7 @@ impl Root {
     }
 
     pub(super) fn run_shell_command(&mut self, cmd: Cmd, window: &mut Window, cx: &mut Context<Self>) {
-        let index = self.tabs.active_tab().terms.active;
+        let index = self.tabs.strip().active_tab().terms().active;
         match cmd {
             Cmd::ToggleShell => self.toggle_shell(window, cx),
             Cmd::NewShell => self.open_shell(None, false, window, cx),
@@ -123,7 +123,7 @@ impl Root {
 
     /// Whether a Shell command can run now (`None` for other commands).
     pub(crate) fn shell_command_enabled(&self, cmd: Cmd) -> Option<bool> {
-        let terms = &self.tabs.active_tab().terms;
+        let terms = self.tabs.strip().active_tab().terms();
         let has = terms.active_session().is_some();
         Some(match cmd {
             Cmd::RestartShell | Cmd::CloseShell | Cmd::ClearScrollback => has,
@@ -136,7 +136,7 @@ impl Root {
 
     /// Check marks of the Shell commands (`None` for other commands).
     pub(crate) fn shell_command_checked(&self, cmd: Cmd, cx: &gpui::App) -> Option<bool> {
-        let terms = &self.tabs.active_tab().terms;
+        let terms = self.tabs.strip().active_tab().terms();
         let s = &Shared::get(cx).settings();
         match cmd {
             Cmd::ToggleShell => Some(terms.visible()),
@@ -146,7 +146,7 @@ impl Root {
     }
 
     pub(super) fn area_action(&mut self, action: AreaAction, window: &mut Window, cx: &mut Context<Self>) {
-        let terms = &mut self.tabs.active_tab_mut().terms;
+        let terms = self.tabs.strip_mut().active_tab_mut().terms_mut();
         match action {
             AreaAction::Activate(i) => {
                 terms.active = i.min(terms.sessions.len().saturating_sub(1));
@@ -162,8 +162,8 @@ impl Root {
                     self.focus_list(window, cx);
                 }
                 self.close_empty_shell_tabs();
-                if self.tabs.active < self.tabs.tabs.len() {
-                    self.activate_tab(self.tabs.active, window, cx);
+                if self.tabs.strip().active() < self.tabs.strip().tabs().len() {
+                    self.activate_tab(self.tabs.strip().active(), window, cx);
                 }
             }
             AreaAction::New(shell) => self.open_shell(shell.as_deref(), false, window, cx),
@@ -180,7 +180,7 @@ impl Root {
                     };
                     s.terminal_below
                 });
-                let terms = &mut self.tabs.active_tab_mut().terms;
+                let terms = self.tabs.strip_mut().active_tab_mut().terms_mut();
                 terms.below = below;
                 // The shell keeps the keyboard (the click on the strip went to the window).
                 let session = terms.active_session().cloned();
@@ -193,13 +193,13 @@ impl Root {
                 }
             }
         }
-        self.tabs.changed = true;
+        self.tabs.mark_changed();
         cx.notify();
     }
 
     /// Runs `f` on session `index` of the active tab.
     fn with_session(&self, index: usize, cx: &mut Context<Self>, f: fn(&mut TermSession, &mut Context<TermSession>)) {
-        if let Some(s) = self.tabs.active_tab().terms.sessions.get(index).cloned() {
+        if let Some(s) = self.tabs.strip().active_tab().terms().sessions.get(index).cloned() {
             s.update(cx, f);
         }
     }
@@ -217,7 +217,7 @@ impl Root {
         let root = cx.entity();
         window.defer(cx, move |window, cx| {
             root.update(cx, |root, cx| {
-                let terms = &root.tabs.active_tab().terms;
+                let terms = root.tabs.strip().active_tab().terms();
                 let session = terms.active_session().filter(|_| terms.visible()).cloned();
                 root.focus_session(session.as_ref(), window, cx);
             })
@@ -226,27 +226,27 @@ impl Root {
 
     /// Moves session `index` into a tab of its own.
     fn shell_to_tab(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(session) = self.tabs.active_tab_mut().terms.remove(index) else { return };
+        let Some(session) = self.tabs.strip_mut().active_tab_mut().terms_mut().remove(index) else { return };
         self.insert_shell_tab(session, window, cx);
         self.close_empty_shell_tabs();
-        self.tabs.changed = true;
+        self.tabs.mark_changed();
     }
 
     /// Moves session `index` of a shell tab back below the list of a folder tab.
     fn shell_to_folder_tab(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(session) = self.tabs.active_tab_mut().terms.remove(index) else { return };
+        let Some(session) = self.tabs.strip_mut().active_tab_mut().terms_mut().remove(index) else { return };
         let folder = session.read(cx).folder();
         let target = self.folder_tab_for(&folder);
-        let target_id = self.tabs.tabs[target].id;
-        let terms = &mut self.tabs.tabs[target].terms;
+        let target_id = self.tabs.strip().tabs()[target].id();
+        let terms = self.tabs.strip_mut().tab_mut(target).terms_mut();
         terms.add(session.clone());
         terms.hidden = false;
         self.close_empty_shell_tabs();
-        if let Some(i) = self.tabs.tabs.iter().position(|t| t.id == target_id) {
+        if let Some(i) = self.tabs.strip().tabs().iter().position(|t| t.id() == target_id) {
             self.activate_tab(i, window, cx);
         }
         self.focus_session(Some(&session), window, cx);
-        self.tabs.changed = true;
+        self.tabs.mark_changed();
     }
 
     /// The folder tab a shell from a shell tab moves to: the one showing `folder`, else the nearest folder tab to the
@@ -254,12 +254,12 @@ impl Root {
     fn folder_tab_for(&mut self, folder: &std::path::Path) -> usize {
         let case = filemar_platform::current().path_case();
         let key = case.path_key(folder);
-        let tabs = &self.tabs.tabs;
-        let is_folder_tab = |i: usize| !tabs[i].terms.shell_tab;
+        let tabs = self.tabs.strip().tabs();
+        let is_folder_tab = |i: usize| !tabs[i].terms().shell_tab;
         if let Some(i) = (0..tabs.len()).find(|&i| is_folder_tab(i) && case.path_key(tabs[i].path()) == key) {
             return i;
         }
-        let active = self.tabs.active;
+        let active = self.tabs.strip().active();
         let left = (0..active).rev().find(|&i| is_folder_tab(i));
         if let Some(i) = left.or_else(|| (active + 1..tabs.len()).find(|&i| is_folder_tab(i))) {
             return i;
@@ -269,12 +269,18 @@ impl Root {
 
     /// Shell tabs whose last shell is gone close (the window's last tab becomes a folder tab instead).
     pub(super) fn close_empty_shell_tabs(&mut self) {
-        let empty: Vec<u64> =
-            self.tabs.tabs.iter().filter(|t| t.terms.shell_tab && t.terms.sessions.is_empty()).map(|t| t.id).collect();
+        let empty: Vec<u64> = self
+            .tabs
+            .strip()
+            .tabs()
+            .iter()
+            .filter(|t| t.terms().shell_tab && t.terms().sessions.is_empty())
+            .map(|t| t.id())
+            .collect();
         for id in empty {
-            let Some(i) = self.tabs.tabs.iter().position(|t| t.id == id) else { continue };
+            let Some(i) = self.tabs.strip().tabs().iter().position(|t| t.id() == id) else { continue };
             if !self.tabs.close(i) {
-                self.tabs.tabs[i].terms.shell_tab = false;
+                self.tabs.strip_mut().tab_mut(i).terms_mut().shell_tab = false;
             }
         }
     }
@@ -291,7 +297,7 @@ impl Root {
                 })
             }
         };
-        let terms = &self.tabs.active_tab().terms;
+        let terms = self.tabs.strip().active_tab().terms();
         let shell_tab = terms.shell_tab;
         let session_entries = |index: usize| {
             let mut entries =

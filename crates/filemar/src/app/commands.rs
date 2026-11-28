@@ -47,7 +47,7 @@ impl Root {
             }
             Cmd::SplitView => self.toggle_split(window, cx),
             Cmd::FocusOtherHalf => {
-                if let Some(other) = self.tabs.active_partner() {
+                if let Some(other) = self.tabs.other_half() {
                     self.focus_half(other, window, cx);
                 }
             }
@@ -62,7 +62,7 @@ impl Root {
             Cmd::ListAllTabs => self.open_tab_list(window, cx),
             Cmd::TabSessions => self.open_tab_sessions(window, cx),
             Cmd::NewWindow => {
-                let path = self.tabs.active_tab().path().to_path_buf();
+                let path = self.tabs.strip().active_tab().path().to_path_buf();
                 self.open_new_window(&path, cx);
             }
             Cmd::OpenInNewTabGroup => {
@@ -82,7 +82,7 @@ impl Root {
                 // The selected folders each in a new window, else the shown folder.
                 let mut folders = self.picked_folders(cx);
                 if folders.is_empty() && self.pane_target().is_none() {
-                    folders.push(std::path::PathBuf::from(self.tabs.active_tab().path()));
+                    folders.push(std::path::PathBuf::from(self.tabs.strip().active_tab().path()));
                 }
                 for folder in folders {
                     self.open_new_window(&folder, cx);
@@ -101,7 +101,7 @@ impl Root {
             Cmd::CommandBar => toggle(cx, |s| &mut s.show_command_bar),
             Cmd::AddToFavorites | Cmd::RemoveFromFavorites => self.favorite_selection(cmd == Cmd::AddToFavorites, cx),
             Cmd::ToggleFavorite => {
-                let path = self.tabs.active_tab().path().to_string_lossy().into_owned();
+                let path = self.tabs.strip().active_tab().path().to_string_lossy().into_owned();
                 Shared::change_settings(cx, |s| {
                     let case = filemar_platform::current().path_case();
                     if !s.favorites.remove_path(&path, case) {
@@ -220,16 +220,16 @@ impl Root {
 
     /// Tab commands, applied like the tab bar's own (closing the last tab closes the window).
     fn tab_command(&self, cmd: Cmd) -> Option<TabCmd> {
-        let (tabs, active) = (&self.tabs.tabs, self.tabs.active);
+        let (tabs, active) = (self.tabs.strip().tabs(), self.tabs.strip().active());
         let n = tabs.len();
-        let id = |i: usize| tabs[i].id;
+        let id = |i: usize| tabs[i].id();
         let active_id = id(active);
         Some(match cmd {
             Cmd::NewTab => TabCmd::NewTab,
             Cmd::CloseTab => TabCmd::Close(active_id),
             Cmd::ReopenClosedTab => TabCmd::ReopenClosed,
             Cmd::DuplicateTab => TabCmd::Duplicate(active_id),
-            Cmd::PinTab => TabCmd::Pin(active_id, !self.tabs.active_tab().pinned),
+            Cmd::PinTab => TabCmd::Pin(active_id, !self.tabs.strip().active_tab().pinned()),
             Cmd::NextTab => TabCmd::Activate(id((active + 1) % n)),
             Cmd::PreviousTab => TabCmd::Activate(id((active + n - 1) % n)),
             Cmd::SwitchTab(9) => TabCmd::Activate(id(n - 1)),
@@ -239,7 +239,7 @@ impl Root {
             Cmd::CloseTabsToRight => TabCmd::CloseRight(active_id),
             Cmd::AddTabToNewGroup => TabCmd::AddToNewGroup(active_id),
             Cmd::RemoveTabFromGroup => TabCmd::RemoveFromGroup(active_id),
-            Cmd::RenameTabGroup => TabCmd::StartRename(self.tabs.active_tab().group.clone()?),
+            Cmd::RenameTabGroup => TabCmd::StartRename(self.tabs.strip().active_tab().group().map(str::to_owned)?),
             _ => return None,
         })
     }

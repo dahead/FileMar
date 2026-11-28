@@ -298,7 +298,7 @@ impl Root {
 
     /// Tabs → Tab sessions.
     pub(crate) fn open_tab_sessions(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let tabs = self.tabs.tabs.len();
+        let tabs = self.tabs.strip().tabs().len();
         let dialog = cx.new(|cx| TabSessions::new(tabs, window, cx));
         let kind = Kind::TabSessions(dialog.clone());
         self.show_dialog(

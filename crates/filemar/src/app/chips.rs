@@ -27,7 +27,7 @@ impl Root {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> (Option<Entity<FileList>>, f32) {
-        let list = self.tabs.active_list().cloned();
+        let list = self.tabs.strip().active_tab().content().list().cloned();
         let focused = self.find.search_focused(window, cx) || self.find.filter_focused(window, cx);
         let menu_open = self.menu.is_some();
         let wanted = list.as_ref().is_some_and(|l| self.find.wants_bar(l.read(cx), focused, menu_open));

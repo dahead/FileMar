@@ -18,7 +18,7 @@ use std::rc::Rc;
 impl Root {
     /// The active tab's shell, if it has the keyboard.
     pub(super) fn focused_terminal(&self, window: &Window, cx: &gpui::App) -> Option<Entity<TermSession>> {
-        let terms = &self.tabs.active_tab().terms;
+        let terms = self.tabs.strip().active_tab().terms();
         let session = terms.active_session().filter(|_| terms.visible())?;
         session.read(cx).focus.is_focused(window).then(|| session.clone())
     }
@@ -56,21 +56,21 @@ impl Root {
 
     fn terminals_changed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let mut changed = false;
-        for tab in &mut self.tabs.tabs {
-            changed |= tab.terms.remove_exited(cx);
+        for tab in self.tabs.strip_mut().tabs_mut() {
+            changed |= tab.terms_mut().remove_exited(cx);
         }
         if changed {
             self.close_empty_shell_tabs();
-            self.tabs.changed = true;
+            self.tabs.mark_changed();
             // An exited shell had the keyboard: the active tab's shell (shell tab) or its list takes it.
             if self.focused_terminal(window, cx).is_none() {
-                let terms = &self.tabs.active_tab().terms;
+                let terms = self.tabs.strip().active_tab().terms();
                 match terms.active_session().filter(|_| terms.shell_tab).cloned() {
                     Some(s) => {
                         let focus = s.read(cx).focus.clone();
                         window.focus(&focus, cx);
                     }
-                    None => self.activate_tab(self.tabs.active, window, cx),
+                    None => self.activate_tab(self.tabs.strip().active(), window, cx),
                 }
             }
         }
@@ -81,16 +81,16 @@ impl Root {
     /// or arrived from another window, which parked their running shells. Never by position: tabs that are not
     /// restored (compare views, empty paths) would shift the shells onto other tabs.
     pub(super) fn restore_terminals(&mut self, ids: Option<&[u64]>, window: &mut Window, cx: &mut Context<Self>) {
-        for i in 0..self.tabs.tabs.len() {
-            let tab = &self.tabs.tabs[i];
-            if tab.saved.terminals.is_empty() || ids.is_some_and(|ids| !ids.contains(&tab.id)) {
+        for i in 0..self.tabs.strip().tabs().len() {
+            let tab = &self.tabs.strip().tabs()[i];
+            if tab.saved().terminals.is_empty() || ids.is_some_and(|ids| !ids.contains(&tab.id())) {
                 continue;
             }
-            let terms = TabTerminals::restore(&tab.saved, cx);
+            let terms = TabTerminals::restore(tab.saved(), cx);
             for s in &terms.sessions {
                 self.watch_session(s, window, cx);
             }
-            self.tabs.tabs[i].terms = terms;
+            *self.tabs.strip_mut().tab_mut(i).terms_mut() = terms;
         }
     }
 
@@ -104,7 +104,7 @@ impl Root {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let focused = index == self.tabs.active && self.focused_terminal(window, cx).is_some();
+        let focused = index == self.tabs.strip().active() && self.focused_terminal(window, cx).is_some();
         let root = cx.entity();
         let on: area::OnAction = Rc::new(move |action, window, cx| {
             root.update(cx, |root, cx| root.area_action(action, window, cx));
@@ -115,7 +115,7 @@ impl Root {
                 .map(crate::commands::keymap::label)
                 .unwrap_or_default()
         );
-        let terms = &self.tabs.tabs[index].terms;
+        let terms = self.tabs.strip().tabs()[index].terms();
         if !terms.visible() {
             return list;
         }
@@ -169,7 +169,7 @@ impl Root {
     }
 
     fn split_down(&mut self, e: &MouseDownEvent, _: &mut Window, cx: &mut Context<Self>) {
-        let terms = &mut self.tabs.active_tab_mut().terms;
+        let terms = self.tabs.strip_mut().active_tab_mut().terms_mut();
         let along = if terms.below { e.position.y } else { e.position.x };
         terms.drag = Some((terms.ratio, f32::from(along)));
         cx.stop_propagation();
@@ -177,7 +177,7 @@ impl Root {
     }
 
     fn split_move(&mut self, at: Point<Pixels>, _: &mut Window, cx: &mut Context<Self>) {
-        let terms = &mut self.tabs.active_tab_mut().terms;
+        let terms = self.tabs.strip_mut().active_tab_mut().terms_mut();
         if terms.drag.is_none() {
             return;
         }
@@ -196,29 +196,29 @@ impl Root {
     }
 
     fn split_end(&mut self, _: &mut Window, cx: &mut Context<Self>) {
-        self.tabs.active_tab_mut().terms.drag = None;
-        self.tabs.changed = true;
+        self.tabs.strip_mut().active_tab_mut().terms_mut().drag = None;
+        self.tabs.mark_changed();
         cx.notify();
     }
 
     /// Folder for a new shell: the tab's folder (for a folder inside an archive the one the archive lies in; home
     /// for virtual folders and servers).
     pub(super) fn shell_folder(&self) -> LocalPath {
-        let place = self.tabs.active_tab().place();
+        let place = self.tabs.strip().active_tab().place();
         place.shell_folder().unwrap_or_else(crate::terminal::home_folder)
     }
 
     /// The shell of a shell tab changes folder (navigation bar, sidebar); false for folder tabs.
     pub(crate) fn shell_tab_go(&mut self, path: LocalPath, cx: &mut Context<Self>) -> bool {
-        let tab = self.tabs.active_tab_mut();
-        if !tab.terms.shell_tab {
+        let tab = self.tabs.strip_mut().active_tab_mut();
+        if !tab.terms().shell_tab {
             return false;
         }
-        if let Some(s) = tab.terms.active_session().cloned() {
+        if let Some(s) = tab.terms().active_session().cloned() {
             s.update(cx, |s, _| s.follow(&path));
         }
         tab.set_path(path.into_path_buf());
-        self.tabs.changed = true;
+        self.tabs.mark_changed();
         true
     }
 }

@@ -28,7 +28,7 @@ impl Root {
             Pane::Sidebar
         } else if self.focused_terminal(window, cx).is_some() {
             Pane::Shell
-        } else if self.tabs.active_is_right() {
+        } else if self.tabs.splits().is_right(self.tabs.strip().tabs(), self.tabs.strip().active()) {
             Pane::Second
         } else {
             Pane::List
@@ -36,15 +36,15 @@ impl Root {
     }
 
     fn pane_available(&self, pane: Pane, cx: &gpui::App) -> bool {
-        let tab = self.tabs.active_tab();
+        let tab = self.tabs.strip().active_tab();
         let tab_only = self.chrome.tab_only();
         match pane {
             Pane::Address => !tab_only,
-            Pane::Filter => !tab_only && tab.list.is_some(),
+            Pane::Filter => !tab_only && tab.content().list().is_some(),
             Pane::Sidebar => !tab_only && Shared::get(cx).settings().show_sidebar,
-            Pane::List => tab.list.is_some() || self.tabs.active_partner().is_some(),
-            Pane::Second => self.tabs.active_partner().is_some(),
-            Pane::Shell => tab.terms.visible() && tab.terms.active_session().is_some(),
+            Pane::List => tab.content().list().is_some() || self.tabs.other_half().is_some(),
+            Pane::Second => self.tabs.other_half().is_some(),
+            Pane::Shell => tab.terms().visible() && tab.terms().active_session().is_some(),
         }
     }
 
@@ -65,11 +65,11 @@ impl Root {
         // Leave the current pane: no text field, shell or sidebar keeps the keyboard.
         self.chrome.nav.end_edit();
         self.chrome.sidebar.focus = None;
-        let halves = self.tabs.pair_of(self.tabs.active);
+        let halves = self.tabs.splits().pair_of(self.tabs.strip().tabs(), self.tabs.strip().active());
         match next {
             Pane::Address => self.begin_address_edit(window, cx),
             Pane::Filter => {
-                if let Some(list) = self.tabs.active_list() {
+                if let Some(list) = self.tabs.strip().active_tab().content().list() {
                     let scope = list.read(cx).find().scope;
                     self.focus_search(scope, window, cx);
                 }
@@ -86,7 +86,7 @@ impl Root {
                 self.focus_list(window, cx);
             }
             Pane::Shell => {
-                let session = self.tabs.active_tab().terms.active_session().cloned();
+                let session = self.tabs.strip().active_tab().terms().active_session().cloned();
                 self.focus_session(session.as_ref(), window, cx);
             }
         }

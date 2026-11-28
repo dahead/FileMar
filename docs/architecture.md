@@ -701,8 +701,9 @@ Views keep calling into the list only through `ViewCx` (read `ListInfo`, write `
 
 #### Services and feature UIs
 
-Same treatment, one object per responsibility: `Tabs` (64 methods) → `Tabs` (the ordered collection and the active
-index), `TabGroups`, `ClosedTabs`, `TabBar` (layout and animation, today `BarState` with 17 public fields);
+Same treatment, one object per responsibility: `Tabs` (64 methods) → `Tabs`, the coordinator of the operations that
+change several parts, over `TabStrip` (the order, the active tab and `TabGroups`), `SplitViews`, `ClosedTabs` and
+`TabBar` (layout, animation and drag; was `BarState` with 17 public fields), M6 notes (f);
 `Operations` → `Operations` (queue facade) with `TaskList`, `OpHistory`, `Progress`; `ops::Task` (29 fields) →
 `Task` with `TaskProgress`, `TaskConflicts`; `TextInput` (44 methods) → `TextInput` with `EditBuffer`
 (`text_history` exists), `Selection`, `Scroll`; `SettingsDialog` (33 fields) → one object per page (pages exist as
@@ -843,6 +844,7 @@ the guard now refuses. Those four uses, all planned to go in M3b:
 | 2026-11-28 | M4b: the platform's shared modules moved into common, re-keying the statics of failure, temp and thumbnail and temp's thread place | cycle 277 → 267 (lines 36 → 35) | `7c7aca05` |
 | 2026-11-28 | M5-0c: the shelf's view moved into shelf_view and the session save into the runner's Process implementation | cycle 228 → 215 (lines 31 → 29); edge 182 → 0 (lines 19 → 0); settings-write 61 → 60 (lines 35 → 35) | `afc27aa0` |
 | 2026-11-28 | M5-0e: commands became a facade over cmd, table and keymap; its statics moved with Command into table | cycle 208 → 201 (lines 29 → 26); object-with-children 338 → 337 (lines 26 → 25) | `19971134` |
+| 2026-11-28 | M6f: the tab id counter NEXT_ID moved with Tab from tabs/mod.rs into tabs/tab.rs (same static, new key) | cycle 196 → 192 (lines 25 → 24); impl-outside 1464 → 1419 (lines 230 → 225); mixed-fields 250 → 214 (lines 60 → 57); object-with-children 321 → 299 (lines 23 → 21); open-field-use 136 → 54 (lines 10 → 6); open-object 229 → 186 (lines 41 → 37); type-fields 635 → 601 (lines 26 → 24); type-methods 1755 → 1691 (lines 16 → 15) | pending |
 
 ### Lints
 
@@ -1220,6 +1222,22 @@ objects are in leaf files with private fields; `mod.rs` is a facade.
 Changes in behavior: none intended. The ratio belongs to a pair instead of its left tab, so a pair whose halves swap
 sides keeps its ratio; a tab outside a split view is saved with the default ratio instead of one left over from an
 earlier pair (the value is not read).
+As built (`tabs`, M6f): the design above, with three leaf modules that end the module cycles inside `tabs` (it had
+one of 4 modules, the first build three of 8): `order` (where a tab stands, the pinned count and a group's span over a
+slice of tabs; `TabStrip` answers through them), `geometry` (the bar's `Strip`, `Kind`, `Item` and the drop `Unit`,
+shared by `bar_layout`, `motion` and `drag`) and `records` (a tab's `TabState` and back; `session` keeps only the
+bundle of a whole `Tabs`). `SplitViews` and `GroupPlaces` read the order as `&[Tab]` (with the groups and the active
+index where they need them) instead of `&TabStrip`, so neither depends on the strip; "the active tab's other half" is
+`Tabs::other_half` (the coordinator owns both parts it reads; until M8 moves it to the workspace). Sizes: `Tabs` 30
+methods, 6 fields; `TabBar` 28 and 11; `Tab` 27 and 8; `TabStrip` 27 and 5; no file over 400 lines. The bar's
+layout is a `BarFrame` record (items, units, chip widths, ghost, strip, tab width, the tab dropped onto), read through
+`TabBar::frame`; the tab bar's elements borrow its items instead of taking and returning the buffer. The tab id
+counter `NEXT_ID` moved with `Tab` into `tabs/tab.rs` and stays a baseline finding (taken over with `--accept`): no
+worker or code before GPUI reads it and it is no paint cache, so it does not fit the allow list; tabs are made
+without a context, so the counter goes when M8 gives the window parts one. Because of it `tabs` is not a clean area
+yet. Order of effects that changed: renaming or recoloring a group that does not exist marks the tabs changed (one
+more session save, nothing else); the "pointer over the bar" flag, which was written and never read, is gone.
+Test plan: section 31.
 
 Tags: `done-arch-check` (M0), `done-arch-core-graph` (M1), `done-arch-core` (M2), `done-arch-crates` (M3),
 `done-arch-adapters` (M4), `done-arch-app-base` (M5), `done-arch-services` (M6), `done-arch-list` (M7),

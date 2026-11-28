@@ -342,7 +342,7 @@ impl Root {
 
     /// Every list of this window (each half of a split view is a tab).
     pub(super) fn all_lists(&self) -> Vec<gpui::Entity<crate::list::FileList>> {
-        self.tabs.tabs.iter().filter_map(|t| t.list.clone()).collect()
+        self.tabs.strip().tabs().iter().filter_map(|t| t.content().list().cloned()).collect()
     }
 
     /// The tabs showing a renamed or moved folder (`(from, to)`) or one below it show it under its new path, a tab
@@ -350,18 +350,18 @@ impl Root {
     pub(super) fn lists_follow(&mut self, moved: &[(PathBuf, PathBuf)], cx: &mut Context<Self>) {
         let case = filemar_platform::current().path_case();
         let rebase = |path: &Path| moved.iter().find_map(|(from, to)| case.rebase(path, from, to));
-        for tab in &mut self.tabs.tabs {
+        for tab in self.tabs.strip_mut().tabs_mut() {
             for (from, to) in moved {
-                tab.history.moved(from, to, case);
+                tab.history_mut().moved(from, to, case);
             }
-            if tab.list.is_none()
-                && !tab.terms.shell_tab
+            if tab.content().list().is_none()
+                && !tab.terms().shell_tab
                 && let Some(new) = rebase(tab.path())
             {
                 tab.set_path(new);
             }
         }
-        self.tabs.changed = true;
+        self.tabs.mark_changed();
         for list in self.all_lists() {
             let Some(new) = rebase(list.read(cx).folder()) else { continue };
             list.update(cx, |l, cx| l.show_folder(new, cx));

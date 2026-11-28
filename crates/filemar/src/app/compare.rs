@@ -88,8 +88,8 @@ impl Root {
     /// Turns comparing on (splitting the active tab if needed, the left half keeps the focus) or off.
     pub(super) fn toggle_compare(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.compare.on = !self.compare.on;
-        if self.compare.on && self.tabs.active_partner().is_none() {
-            let left = self.tabs.active;
+        if self.compare.on && self.tabs.other_half().is_none() {
+            let left = self.tabs.strip().active();
             self.toggle_split(window, cx);
             self.focus_half(left, window, cx);
         }
@@ -98,12 +98,12 @@ impl Root {
 
     /// The shown split view: (left, right) tab ids.
     fn shown_pair(&self) -> Option<(u64, u64)> {
-        let (left, right) = self.tabs.pair_of(self.tabs.active)?;
-        Some((self.tabs.tabs[left].id, self.tabs.tabs[right].id))
+        let (left, right) = self.tabs.splits().pair_of(self.tabs.strip().tabs(), self.tabs.strip().active())?;
+        Some((self.tabs.strip().tabs()[left].id(), self.tabs.strip().tabs()[right].id()))
     }
 
     fn list_of(&self, id: u64) -> Option<gpui::Entity<FileList>> {
-        self.tabs.tabs.iter().find(|t| t.id == id).and_then(|t| t.list.clone())
+        self.tabs.strip().tabs().iter().find(|t| t.id() == id).and_then(|t| t.content().list().cloned())
     }
 
     /// Keeps the marks of both lists up to date (before drawing; constant time unless a comparison starts).

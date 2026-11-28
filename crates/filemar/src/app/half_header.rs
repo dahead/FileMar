@@ -16,9 +16,9 @@ use gpui::{
 impl Root {
     /// The header of half `index` (`focused`: it has the focus).
     pub(super) fn half_header(&self, index: usize, focused: bool, p: &'static Palette, cx: &mut Context<Self>) -> Div {
-        let tab = &self.tabs.tabs[index];
+        let tab = &self.tabs.strip().tabs()[index];
         let title = tab.title(cx).into_owned();
-        let badge = tab.list.as_ref().and_then(|list| {
+        let badge = tab.content().list().and_then(|list| {
             let find = list.read(cx).find();
             if !find.is_active() {
                 return None;
@@ -71,7 +71,7 @@ impl Root {
                     .child(div().max_w(px(220.0)).truncate().child(label))
                     .child(
                         div()
-                            .id(("half_clear", self.tabs.tabs[index].id))
+                            .id(("half_clear", self.tabs.strip().tabs()[index].id()))
                             .flex()
                             .items_center()
                             .justify_center()

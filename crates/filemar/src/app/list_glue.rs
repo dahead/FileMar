@@ -26,10 +26,11 @@ impl Root {
                 self.open_menu(entries, *at, window, cx);
             }
             ListEvent::SearchInNewTab { scope, recursive, query } => {
-                let (folder, group) = (list.read(cx).folder().to_path_buf(), self.tabs.active_tab().group.clone());
+                let (folder, group) =
+                    (list.read(cx).folder().to_path_buf(), self.tabs.strip().active_tab().group().map(str::to_owned));
                 let index = self.tabs.open(folder, None, group, true);
                 self.activate_tab(index, window, cx);
-                if let Some(list) = self.tabs.active_list().cloned() {
+                if let Some(list) = self.tabs.strip().active_tab().content().list().cloned() {
                     list.update(cx, |l, cx| l.search_here(*scope, *recursive, query, cx));
                 }
                 // Typing goes on in the search box, now for the new tab.
@@ -39,7 +40,7 @@ impl Root {
                 // Like a browser's middle click: the new tab opens behind the current one, browsing on in the look
                 // of this list.
                 let index = self.tabs.open(path.clone(), None, None, false);
-                self.tabs.tabs[index].saved.look = Some(list.read(cx).own_look());
+                self.tabs.strip_mut().tab_mut(index).saved_mut().look = Some(list.read(cx).own_look());
             }
             ListEvent::Opened(files) => {
                 Shared::change_session(cx, |s| {
@@ -244,8 +245,8 @@ impl Root {
             Cmd::SortBy(key) => Some(self.active_sort(cx).key == key),
             Cmd::SortDescending(descending) => Some(self.active_sort(cx).descending == descending),
             Cmd::View(mode) => self.active_list().map(|l| l.read(cx).mode() == mode),
-            Cmd::SplitView => Some(self.tabs.active_partner().is_some()),
-            Cmd::CompareLists => Some(self.compare.is_on() && self.tabs.active_partner().is_some()),
+            Cmd::SplitView => Some(self.tabs.other_half().is_some()),
+            Cmd::CompareLists => Some(self.compare.is_on() && self.tabs.other_half().is_some()),
             Cmd::CompareMode(mode) => Some(s.compare.mode == mode),
             Cmd::CompareIgnoreHour => Some(s.compare.ignore_hour),
             Cmd::CompareSubfolders => Some(s.compare.subfolders),

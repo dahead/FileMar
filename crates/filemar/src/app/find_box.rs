@@ -22,7 +22,7 @@ use std::f32::consts::TAU;
 impl Root {
     /// Ctrl+F / Ctrl+Shift+F / Ctrl+Shift+I and the scope menu: the box gets the keyboard with `scope`.
     pub(super) fn focus_search(&mut self, scope: Scope, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(list) = self.tabs.active_list().cloned() else { return };
+        let Some(list) = self.tabs.strip().active_tab().content().list().cloned() else { return };
         if self.chrome.tab_only() {
             return;
         }
@@ -37,7 +37,7 @@ impl Root {
     }
 
     pub(super) fn find_event(&mut self, e: &InputEvent, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(list) = self.tabs.active_list().cloned() else { return };
+        let Some(list) = self.tabs.strip().active_tab().content().list().cloned() else { return };
         match e {
             InputEvent::Changed => {
                 let text = self.find.search_text(cx);
@@ -65,7 +65,7 @@ impl Root {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
-        let list = self.tabs.active_list().cloned()?;
+        let list = self.tabs.strip().active_tab().content().list().cloned()?;
         let p = crate::theme::palette(Shared::get(cx).settings().theme, window);
         let (text, scope, recursive, running, saved) = {
             let l = list.read(cx);

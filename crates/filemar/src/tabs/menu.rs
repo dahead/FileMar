@@ -72,7 +72,7 @@ pub(crate) enum BarAction {
     FocusAddress,
     /// Reload the list of the tab with this id.
     Refresh(u64),
-    /// Tabs moving to a new window; groups all of whose tabs move go along (see `Tabs::take_bundle`).
+    /// Tabs moving to a new window; groups all of whose tabs move go along with their name and color.
     MoveToNewWindow { ids: Vec<u64> },
     /// Tabs (a group) moving to the window with this session id.
     MoveToWindow { ids: Vec<u64>, window: String },
@@ -91,11 +91,11 @@ pub(crate) enum BarAction {
 /// Applies `cmd`; what needs the window or other windows goes to `out`. A command for a tab that is gone does
 /// nothing.
 pub(crate) fn apply(tabs: &mut Tabs, cmd: TabCmd, out: &mut Vec<BarAction>) {
-    let at = |tabs: &Tabs, id: TabId| tabs.position_of(id);
+    let at = |tabs: &Tabs, id: TabId| tabs.strip().position_of(id);
     match cmd {
         TabCmd::Activate(id) => {
             if let Some(i) = at(tabs, id) {
-                tabs.activate(i);
+                tabs.strip_mut().activate(i);
             }
         }
         TabCmd::Close(id) => {
@@ -107,22 +107,25 @@ pub(crate) fn apply(tabs: &mut Tabs, cmd: TabCmd, out: &mut Vec<BarAction>) {
         }
         TabCmd::CloseOthers(id) => {
             // Like the browsers: pinned tabs stay.
-            let ids: Vec<u64> = tabs.tabs.iter().filter(|t| !t.pinned && t.id != id).map(|t| t.id).collect();
+            let ids: Vec<u64> =
+                tabs.strip().tabs().iter().filter(|t| !t.pinned() && t.id() != id).map(|t| t.id()).collect();
             close_or_ask(tabs, ids, None, out);
         }
         TabCmd::CloseRight(id) => {
             let Some(i) = at(tabs, id) else { return };
-            let ids: Vec<u64> = tabs.tabs.iter().skip(i + 1).filter(|t| !t.pinned).map(|t| t.id).collect();
+            let ids: Vec<u64> =
+                tabs.strip().tabs().iter().skip(i + 1).filter(|t| !t.pinned()).map(|t| t.id()).collect();
             close_or_ask(tabs, ids, None, out);
         }
         TabCmd::Duplicate(id) => {
             let Some(i) = at(tabs, id) else { return };
-            let tab = &tabs.tabs[i];
-            let (path, history, group) = (tab.path().to_path_buf(), tab.history.clone(), tab.group.clone());
-            let look = tab.saved.look.clone();
+            let tab = &tabs.strip().tabs()[i];
+            let (path, history, group) =
+                (tab.path().to_path_buf(), tab.history().clone(), tab.group().map(str::to_owned));
+            let look = tab.saved().look.clone();
             let new = tabs.open(path, Some(i + 1), group, true);
-            tabs.tabs[new].history = history;
-            tabs.tabs[new].saved.look = look;
+            *tabs.strip_mut().tab_mut(new).history_mut() = history;
+            tabs.strip_mut().tab_mut(new).saved_mut().look = look;
         }
         TabCmd::Pin(id, pinned) => {
             if let Some(i) = at(tabs, id) {
@@ -136,14 +139,14 @@ pub(crate) fn apply(tabs: &mut Tabs, cmd: TabCmd, out: &mut Vec<BarAction>) {
         }
         TabCmd::NewTab => {
             // Where the setting says; next to the current tab it joins the current tab's group.
-            let active = tabs.active_tab();
-            let (path, group) = (active.path().to_path_buf(), active.group.clone());
+            let active = tabs.strip().active_tab();
+            let (path, group) = (active.path().to_path_buf(), active.group().map(str::to_owned));
             tabs.open(path, None, group, true);
             out.push(BarAction::FocusAddress);
         }
         TabCmd::ReopenClosed => tabs.reopen_closed(),
         TabCmd::MoveToNewWindow(id) => {
-            if tabs.tabs.len() > 1 && at(tabs, id).is_some() {
+            if tabs.strip().tabs().len() > 1 && at(tabs, id).is_some() {
                 out.push(BarAction::MoveToNewWindow { ids: vec![id] });
             }
         }
@@ -153,23 +156,23 @@ pub(crate) fn apply(tabs: &mut Tabs, cmd: TabCmd, out: &mut Vec<BarAction>) {
             }
         }
         TabCmd::AddToNewGroup(id) => {
-            if let Some(group) = at(tabs, id).and_then(|i| tabs.add_to_new_group(i)) {
+            if let Some(group) = at(tabs, id).and_then(|i| tabs.grouping().add_to_new_group(i)) {
                 out.push(BarAction::NameGroup { group, new: true });
             }
         }
         TabCmd::AddToGroup(id, g) => {
             if let Some(i) = at(tabs, id) {
-                tabs.add_to_group(i, &g);
+                tabs.grouping().add_to_group(i, &g);
             }
         }
         TabCmd::RemoveFromGroup(id) => {
             if let Some(i) = at(tabs, id) {
-                tabs.remove_from_group(i);
+                tabs.grouping().remove_from_group(i);
             }
         }
         TabCmd::Split(id) => {
             if let Some(i) = at(tabs, id) {
-                let path = tabs.tabs[i].path().to_path_buf();
+                let path = tabs.strip().tabs()[i].path().to_path_buf();
                 tabs.split(i, path);
             }
         }
@@ -183,45 +186,49 @@ pub(crate) fn apply(tabs: &mut Tabs, cmd: TabCmd, out: &mut Vec<BarAction>) {
                 tabs.separate(i);
             }
         }
-        TabCmd::ToggleGroup(g) => tabs.toggle_collapsed(&g),
+        TabCmd::ToggleGroup(g) => tabs.grouping().toggle_collapsed(&g),
         TabCmd::StartRename(g) => out.push(BarAction::NameGroup { group: g, new: false }),
-        TabCmd::MoveGroup(g, right) => tabs.move_group(&g, right),
+        TabCmd::MoveGroup(g, right) => tabs.grouping().move_group(&g, right),
         TabCmd::FolderColor(id, color) => {
             if let Some(i) = at(tabs, id) {
-                out.push(BarAction::FolderColor { path: tabs.tabs[i].path().to_path_buf(), color });
+                out.push(BarAction::FolderColor { path: tabs.strip().tabs()[i].path().to_path_buf(), color });
             }
         }
-        TabCmd::Rename(g, name) => tabs.rename_group(&g, &name),
-        TabCmd::Recolor(g, color) => tabs.recolor_group(&g, color),
+        TabCmd::Rename(g, name) => {
+            tabs.strip_mut().groups_mut().rename(&g, &name);
+        }
+        TabCmd::Recolor(g, color) => {
+            tabs.strip_mut().groups_mut().recolor(&g, color);
+        }
         TabCmd::NewTabInGroup(g) => {
-            let path = tabs.active_tab().path().to_path_buf();
-            tabs.new_tab_in_group(&g, path);
+            let path = tabs.strip().active_tab().path().to_path_buf();
+            tabs.grouping().new_tab_in_group(&g, path);
             out.push(BarAction::FocusAddress);
         }
-        TabCmd::Ungroup(g) => tabs.ungroup(&g),
+        TabCmd::Ungroup(g) => tabs.grouping().ungroup(&g),
         TabCmd::CloseGroup(g) => {
-            let ids = tabs.group_tab_ids(&g);
+            let ids = tabs.strip().group_tab_ids(&g);
             close_or_ask(tabs, ids, Some(g), out);
         }
         TabCmd::MoveGroupToNewWindow(g) => {
-            let ids = tabs.group_tab_ids(&g);
-            if ids.len() < tabs.tabs.len() {
+            let ids = tabs.strip().group_tab_ids(&g);
+            if ids.len() < tabs.strip().tabs().len() {
                 out.push(BarAction::MoveToNewWindow { ids });
             }
         }
         TabCmd::MoveGroupToWindow(g, window) => {
-            let ids = tabs.group_tab_ids(&g);
+            let ids = tabs.strip().group_tab_ids(&g);
             if !ids.is_empty() {
                 out.push(BarAction::MoveToWindow { ids, window });
             }
         }
-        TabCmd::ReorderGroup(g, up) => tabs.reorder_group(&g, up),
+        TabCmd::ReorderGroup(g, up) => tabs.grouping().reorder_group(&g, up),
         TabCmd::NewGroup => {
-            tabs.new_empty_group();
+            tabs.grouping().new_empty_group();
         }
         TabCmd::OpenInGroup(paths, group) => {
             let new = group.is_none();
-            if let Some(group) = tabs.open_in_group(&paths, group.as_deref())
+            if let Some(group) = tabs.grouping().open_in_group(&paths, group.as_deref())
                 && new
             {
                 out.push(BarAction::NameGroup { group, new: true });
@@ -237,7 +244,7 @@ pub(crate) const CONFIRM_CLOSE_FROM: usize = 3;
 /// Closes the tabs `ids` and ends `group` with them – or asks first when they are many and the user wants to be
 /// asked.
 fn close_or_ask(tabs: &mut Tabs, ids: Vec<u64>, group: Option<String>, out: &mut Vec<BarAction>) {
-    if tabs.confirm_close && ids.len() >= CONFIRM_CLOSE_FROM {
+    if tabs.confirm_close() && ids.len() >= CONFIRM_CLOSE_FROM {
         out.push(BarAction::ConfirmClose(ids, group));
     } else {
         close_now(tabs, &ids, group.as_deref(), out);
@@ -247,12 +254,12 @@ fn close_or_ask(tabs: &mut Tabs, ids: Vec<u64>, group: Option<String>, out: &mut
 /// Closes the tabs `ids` and ends `group` (its tabs that stayed open – a file with unsaved changes – leave it);
 /// closing every tab closes the window.
 pub(crate) fn close_now(tabs: &mut Tabs, ids: &[u64], group: Option<&str>, out: &mut Vec<BarAction>) {
-    if !ids.is_empty() && ids.len() >= tabs.tabs.len() {
+    if !ids.is_empty() && ids.len() >= tabs.strip().tabs().len() {
         out.push(BarAction::CloseWindow);
     } else {
         tabs.close_many(ids);
         if let Some(group) = group {
-            tabs.ungroup(group);
+            tabs.grouping().ungroup(group);
         }
     }
 }
@@ -273,8 +280,8 @@ fn item_with(send: &Send, label: &'static str, keys: Option<String>, enabled: bo
 
 /// Context menu of tab `i`.
 pub(crate) fn tab_menu(tabs: &Tabs, i: usize, others: &OtherWindows, send: &Send, cx: &App) -> Vec<MenuEntry> {
-    let n = tabs.tabs.len();
-    let (id, pinned) = (tabs.tabs[i].id, tabs.tabs[i].pinned);
+    let n = tabs.strip().tabs().len();
+    let (id, pinned) = (tabs.strip().tabs()[i].id(), tabs.strip().tabs()[i].pinned());
     let mut entries = vec![
         item(send, tr_mark!("common.new_tab"), Some(Cmd::NewTab), true, TabCmd::NewTab, cx),
         item(send, tr_mark!("common.duplicate_tab"), None, true, TabCmd::Duplicate(id), cx),
@@ -293,10 +300,8 @@ pub(crate) fn tab_menu(tabs: &Tabs, i: usize, others: &OtherWindows, send: &Send
     split_entries(&mut entries, tabs, i, send, cx);
     entries.push(MenuEntry::Separator);
     entries.push(item(send, tr_mark!("common.add_tab_new_group"), None, true, TabCmd::AddToNewGroup(id), cx));
-    let own = tabs.tabs[i].group.clone();
-    let others_groups: Vec<MenuEntry> = tabs
-        .groups
-        .iter()
+    let own = tabs.strip().tabs()[i].group().map(str::to_owned);
+    let others_groups: Vec<MenuEntry> = (tabs.strip().groups().all().iter())
         .filter(|g| Some(&g.id) != own.as_ref())
         .map(|g| {
             let send = send.clone();
@@ -342,16 +347,16 @@ pub(crate) fn tab_menu(tabs: &Tabs, i: usize, others: &OtherWindows, send: &Send
 /// The split view entries of tab `i`'s menu: "Separate split view" for a half; else "Split view" (a new half in its
 /// folder) and "Split with tab ▸" listing the other tabs (only when there are any).
 fn split_entries(entries: &mut Vec<MenuEntry>, tabs: &Tabs, i: usize, send: &Send, cx: &App) {
-    let id = tabs.tabs[i].id;
-    if tabs.partner(i).is_some() {
+    let id = tabs.strip().tabs()[i].id();
+    if tabs.splits().partner(tabs.strip().tabs(), i).is_some() {
         entries.push(item(send, tr_mark!("tabs.separate_split"), Some(Cmd::SplitView), true, TabCmd::Separate(id), cx));
         return;
     }
     entries.push(item(send, tr_mark!("cmd.split_view"), Some(Cmd::SplitView), true, TabCmd::Split(id), cx));
-    let others: Vec<MenuEntry> = (tabs.tabs.iter().enumerate())
+    let others: Vec<MenuEntry> = (tabs.strip().tabs().iter().enumerate())
         .filter(|&(j, _)| j != i)
         .map(|(_, tab)| {
-            let (send, other) = (send.clone(), tab.id);
+            let (send, other) = (send.clone(), tab.id());
             let label = tab.folder_title().into_owned();
             MenuEntry::item(label, move |window, cx| send(TabCmd::SplitWith(id, other), window, cx))
         })
@@ -376,8 +381,8 @@ fn other_windows(entries: &mut Vec<MenuEntry>, others: &OtherWindows, send: &Sen
 
 /// Context menu of the chip of group `id`.
 pub(crate) fn group_menu(tabs: &Tabs, id: &str, others: &OtherWindows, send: &Send, cx: &App) -> Vec<MenuEntry> {
-    let Some(group) = tabs.group(id) else { return Vec::new() };
-    let members = tabs.group_span(id).len();
+    let Some(group) = tabs.strip().groups().get(id) else { return Vec::new() };
+    let members = tabs.strip().group_span(id).len();
     let gid = || id.to_owned();
     let colors = PALETTE
         .iter()
@@ -389,13 +394,13 @@ pub(crate) fn group_menu(tabs: &Tabs, id: &str, others: &OtherWindows, send: &Se
         })
         .collect();
     // Only a group with tabs has a chip, so this menu always has tabs to fold, move and close.
-    let span = tabs.group_span(id);
+    let span = tabs.strip().group_span(id);
     let collapse = if group.collapsed { tr_mark!("tabs.expand_group") } else { tr_mark!("tabs.collapse_group") };
     let mut move_to = vec![item(
         send,
         tr_mark!("common.new_window"),
         None,
-        members < tabs.tabs.len(),
+        members < tabs.strip().tabs().len(),
         TabCmd::MoveGroupToNewWindow(gid()),
         cx,
     )];
@@ -410,11 +415,18 @@ pub(crate) fn group_menu(tabs: &Tabs, id: &str, others: &OtherWindows, send: &Se
             send,
             tr_mark!("tabs.move_group_left"),
             None,
-            start > tabs.pinned_count(),
+            start > tabs.strip().pinned_count(),
             TabCmd::MoveGroup(gid(), false),
             cx,
         ),
-        item(send, tr_mark!("tabs.move_group_right"), None, end < tabs.tabs.len(), TabCmd::MoveGroup(gid(), true), cx),
+        item(
+            send,
+            tr_mark!("tabs.move_group_right"),
+            None,
+            end < tabs.strip().tabs().len(),
+            TabCmd::MoveGroup(gid(), true),
+            cx,
+        ),
         MenuEntry::Separator,
         item(send, tr_mark!("tabs.new_tab_group"), None, true, TabCmd::NewTabInGroup(gid()), cx),
         MenuEntry::submenu(t("tabs.move_group_window"), move_to),
@@ -447,7 +459,7 @@ pub(crate) fn folder_tabs_menu(
     mut entries: Vec<MenuEntry>,
     send: &Send,
 ) -> MenuEntry {
-    let groups: Vec<MenuEntry> = (tabs.group_order().iter().filter_map(|id| tabs.group(id)))
+    let groups: Vec<MenuEntry> = (tabs.places().group_order().iter().filter_map(|id| tabs.strip().groups().get(id)))
         .map(|g| {
             let cmd = TabCmd::OpenInGroup(paths.to_vec(), Some(g.id.clone()));
             let send = send.clone();

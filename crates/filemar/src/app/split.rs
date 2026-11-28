@@ -118,46 +118,49 @@ impl Root {
 
     /// The lists on screen: the active tab's and its other half's.
     pub(crate) fn shown_lists(&self) -> impl Iterator<Item = &Entity<FileList>> {
-        let partner = self.tabs.active_partner().and_then(|i| self.tabs.tabs[i].list.as_ref());
-        self.tabs.active_list().into_iter().chain(partner)
+        let partner = self.tabs.other_half().and_then(|i| self.tabs.strip().tabs()[i].content().list());
+        self.tabs.strip().active_tab().content().list().into_iter().chain(partner)
     }
 
     /// The list commands act on: the active tab's (the focused half of a split view).
     pub(crate) fn active_list(&self) -> Option<Entity<FileList>> {
-        self.tabs.active_list().cloned()
+        self.tabs.strip().active_tab().content().list().cloned()
     }
 
     /// The other half's folder (target of Copy / Move to the other half, F7 / F8); `None` when it cannot take items.
     pub(super) fn other_half_folder(&self) -> Option<PathBuf> {
-        let other = self.tabs.active_partner()?;
-        self.tabs.tabs[other].drop_folder()
+        let other = self.tabs.other_half()?;
+        self.tabs.strip().tabs()[other].drop_folder()
     }
 
     /// Ctrl+Shift+D: splits the active tab (the new half opens in the same folder and gets the focus) or ends its
     /// split view (both tabs stay, side by side).
     pub(super) fn toggle_split(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let active = self.tabs.active;
-        if self.tabs.partner(active).is_some() {
+        let active = self.tabs.strip().active();
+        if self.tabs.splits().partner(self.tabs.strip().tabs(), active).is_some() {
             self.tabs.separate(active);
         } else {
-            let folder = self.tabs.active_tab().path().to_path_buf();
+            let folder = self.tabs.strip().active_tab().path().to_path_buf();
             self.tabs.split(active, folder);
         }
-        self.activate_tab(self.tabs.active, window, cx);
+        self.activate_tab(self.tabs.strip().active(), window, cx);
         crate::window_list::schedule_save(cx);
     }
 
     /// Focuses half `index` of the shown split view (a press in it, Tab, F6).
     pub(super) fn focus_half(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
-        if index != self.tabs.active {
+        if index != self.tabs.strip().active() {
             self.activate_tab(index, window, cx);
         }
     }
 
     /// Which half of the shown split view tab `id` is (`Some(true)`: the right one).
     pub(super) fn half_of(&self, id: u64) -> Option<bool> {
-        let (left, right) = self.tabs.pair_of(self.tabs.active)?;
-        [(left, false), (right, true)].into_iter().find(|&(i, _)| self.tabs.tabs[i].id == id).map(|(_, r)| r)
+        let (left, right) = self.tabs.splits().pair_of(self.tabs.strip().tabs(), self.tabs.strip().active())?;
+        [(left, false), (right, true)]
+            .into_iter()
+            .find(|&(i, _)| self.tabs.strip().tabs()[i].id() == id)
+            .map(|(_, r)| r)
     }
 
     /// The content of the list area: the active tab's list with its shells, or both halves of its split view.
@@ -167,18 +170,18 @@ impl Root {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let active = self.tabs.active;
+        let active = self.tabs.strip().active();
         // The focused half draws its selection in the accent color, the other half in gray.
-        if let Some(list) = self.tabs.active_list() {
+        if let Some(list) = self.tabs.strip().active_tab().content().list() {
             list.update(cx, |l, cx| l.set_inactive(false, cx));
         }
-        if let Some(list) = self.tabs.active_partner().and_then(|i| self.tabs.tabs[i].list.clone()) {
+        if let Some(list) = self.tabs.other_half().and_then(|i| self.tabs.strip().tabs()[i].content().list().cloned()) {
             list.update(cx, |l, cx| l.set_inactive(true, cx));
         }
-        let Some((left, right)) = self.tabs.pair_of(active) else {
+        let Some((left, right)) = self.tabs.splits().pair_of(self.tabs.strip().tabs(), active) else {
             return self.half(active, p, window, cx);
         };
-        let ratio = self.tabs.split_ratio(active);
+        let ratio = self.tabs.splits().ratio(self.tabs.strip().tabs(), active);
         let dragging = self.split.drag.is_some();
         let measured = self.split.row.clone();
         let left_half = self.half(left, p, window, cx);
@@ -225,15 +228,15 @@ impl Root {
     /// Tab `index` as one half: in a split view its header line, then its list with its shells; a press in it
     /// focuses it, the focused half has the accent line at its top.
     fn half(&mut self, index: usize, p: &'static Palette, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        let tab = &self.tabs.tabs[index];
-        let id = tab.id;
-        let split = self.tabs.partner(index).is_some();
-        let list: AnyElement = match (tab.list.clone(), tab.jobs.clone()) {
+        let tab = &self.tabs.strip().tabs()[index];
+        let id = tab.id();
+        let split = self.tabs.splits().partner(self.tabs.strip().tabs(), index).is_some();
+        let list: AnyElement = match (tab.content().list().cloned(), tab.content().jobs().cloned()) {
             (Some(list), _) => list.into_any_element(),
             (None, Some(jobs)) => jobs.into_any_element(),
             (None, None) => div().into_any_element(),
         };
-        let marked = split && index == self.tabs.active;
+        let marked = split && index == self.tabs.strip().active();
         let content = self.tab_area(index, list, p, window, cx);
         let header = split.then(|| self.half_header(index, marked, p, cx));
         div()
@@ -243,7 +246,7 @@ impl Root {
             .flex()
             .flex_col()
             .capture_any_mouse_down(cx.listener(move |root, _, window, cx| {
-                if let Some(i) = root.tabs.position_of(id) {
+                if let Some(i) = root.tabs.strip().position_of(id) {
                     root.focus_half(i, window, cx);
                 }
             }))
@@ -255,7 +258,7 @@ impl Root {
 
     fn split_drag_move(&mut self, pos: Point<Pixels>, _: &mut Window, cx: &mut Context<Self>) {
         let Some(ratio) = self.split.dragged_ratio(f32::from(pos.x)) else { return };
-        self.tabs.set_split_ratio(self.tabs.active, ratio);
+        self.tabs.set_split_ratio(self.tabs.strip().active(), ratio);
         cx.notify();
     }
 }

@@ -47,7 +47,7 @@ impl Root {
         }
         let case = filemar_platform::current().path_case();
         self.chrome.read_tree_folders(cx);
-        let current = self.tabs.active_tab().path().to_path_buf();
+        let current = self.tabs.strip().active_tab().path().to_path_buf();
         let focused = self.chrome.sidebar_focus().is_focused(window);
         let zoom = Shared::get(cx).settings().sidebar_zoom;
         let root = cx.weak_entity();

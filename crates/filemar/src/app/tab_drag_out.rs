@@ -83,8 +83,8 @@ pub(super) fn system_drag<E: StatefulInteractiveElement>(el: E, cx: &Context<Roo
 fn payload(token: &TabDragToken, _: &mut Window, cx: &mut App) -> Option<ExternalDragPayload> {
     let root = token.0.upgrade()?;
     let root = root.read(cx);
-    let drag = root.tabs.bar.drag.as_ref().filter(|d| d.detached)?;
-    let carried = Carried { pid: std::process::id(), window: root.id.clone(), ids: drag.ids.clone() };
+    let drag = root.tabs.bar().drag().filter(|d| d.detached())?;
+    let carried = Carried { pid: std::process::id(), window: root.id.clone(), ids: drag.ids().to_vec() };
     Some(ExternalDragPayload::Files(FileDragPaths::new([(carried.path(), false)])))
 }
 
@@ -132,7 +132,7 @@ impl Root {
 
     /// While carried tabs show their gap: an element whose paint closes it when the drag leaves or ends.
     pub(super) fn carried_tracker(&self, cx: &mut Context<Self>) -> Option<gpui::AnyElement> {
-        self.tabs.bar.incoming?;
+        self.tabs.bar().incoming()?;
         let weak = cx.weak_entity();
         let tracker = canvas(
             |_, _, _| {},
@@ -158,7 +158,8 @@ impl Root {
         cx.spawn_in(window, async move |root, cx| {
             cx.background_executor().timer(TAKEN_WAIT).await;
             let _ = root.update_in(cx, |root, window, cx| {
-                let left: Vec<u64> = ids.into_iter().filter(|&id| root.tabs.position_of(id).is_some()).collect();
+                let left: Vec<u64> =
+                    ids.into_iter().filter(|&id| root.tabs.strip().position_of(id).is_some()).collect();
                 if !left.is_empty() {
                     root.move_to_new_window(left, window, cx);
                 }

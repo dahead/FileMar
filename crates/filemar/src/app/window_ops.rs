@@ -55,7 +55,7 @@ impl Root {
     /// A tab drag outside the bar moved to `pointer`: the window under it shows where the tabs would land; outside
     /// this process' windows, the window of another filemar process under it does.
     pub(super) fn detached_hover(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let hover = self.tabs.detached_drag();
+        let hover = self.tabs.bar().detached_drag();
         let target = hover.and_then(|(p, n)| {
             let (handle, x) = Windows::get(cx).window_at(Self::to_screen(window, p), &self.id)?;
             Some((handle.downcast::<Root>()?, x, n))
@@ -87,14 +87,14 @@ impl Root {
                 let Some(bundle) =
                     crate::window_list::process(cx).drop_on_peer(known.then(|| screen_xy(screen)), bundle, cx)
                 else {
-                    return self.activate_tab(self.tabs.active, window, cx);
+                    return self.activate_tab(self.tabs.strip().active(), window, cx);
                 };
                 let at = known.then(|| point(screen.x - px(80.0), screen.y - px(16.0)));
                 let id = self.id.clone();
                 cx.defer(move |cx| window_list::process(cx).open_bundle(bundle, Some(&id), at, cx));
             }
         }
-        self.activate_tab(self.tabs.active, window, cx);
+        self.activate_tab(self.tabs.strip().active(), window, cx);
     }
 
     /// Every tab was dragged out and released at `pointer`: they join the window under the pointer and this window
@@ -142,22 +142,22 @@ impl Root {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let ids: Vec<u64> = ids.into_iter().filter(|&id| self.tabs.position_of(id).is_some()).collect();
+        let ids: Vec<u64> = ids.into_iter().filter(|&id| self.tabs.strip().position_of(id).is_some()).collect();
         if ids.is_empty() {
             return;
         }
         // Taken by a drop while the system still carries their drag (Wayland): that drag is over.
-        if self.tabs.bar.drag.take().is_some() {
+        if self.tabs.bar_mut().take_drag().is_some() {
             self.chrome.clear_hover_target(cx);
         }
         let handle = Windows::get(cx).handle_of(target).and_then(|h| h.downcast::<Root>());
-        let all = ids.len() >= self.tabs.tabs.len();
+        let all = ids.len() >= self.tabs.strip().tabs().len();
         match handle {
             Some(handle) if all => self.merge_into(handle, x, window, cx),
             Some(handle) => {
                 let bundle = self.take_moving(&ids, cx);
                 window_list::process(cx).give_tabs(handle.into(), bundle, x, cx);
-                self.activate_tab(self.tabs.active, window, cx);
+                self.activate_tab(self.tabs.strip().active(), window, cx);
             }
             None if crate::window_list::process(cx).peer_of(target, cx).is_some() => {
                 let bundle = if all { self.take_all_moving(cx) } else { self.take_moving(&ids, cx) };
@@ -169,7 +169,7 @@ impl Root {
                     window_list::forget(&self.id, cx);
                     window.remove_window();
                 } else {
-                    self.activate_tab(self.tabs.active, window, cx);
+                    self.activate_tab(self.tabs.strip().active(), window, cx);
                 }
             }
             None => self.move_to_new_window(ids, window, cx),
@@ -178,13 +178,13 @@ impl Root {
 
     /// Moves the tabs `ids` into a new window next to this one.
     pub(super) fn move_to_new_window(&mut self, ids: Vec<u64>, window: &mut Window, cx: &mut Context<Self>) {
-        if ids.len() >= self.tabs.tabs.len() {
+        if ids.len() >= self.tabs.strip().tabs().len() {
             return;
         }
         let bundle = self.take_moving(&ids, cx);
         let id = self.id.clone();
         cx.defer(move |cx| window_list::process(cx).open_bundle(bundle, Some(&id), None, cx));
-        self.activate_tab(self.tabs.active, window, cx);
+        self.activate_tab(self.tabs.strip().active(), window, cx);
     }
 
     /// Opens `path` in a new window next to this one.

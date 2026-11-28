@@ -6,7 +6,7 @@ use super::Root;
 use super::frame::{system_caption, toggle_maximized};
 use crate::commands::{Cmd, with_shortcut};
 use crate::glyphs::{self, Glyph};
-use crate::tabs::bar::Strip;
+use crate::tabs::geometry::Strip;
 use crate::theme::{Palette, metrics as m, mix};
 use crate::widgets::Tooltip;
 use filemar_i18n::t;
@@ -44,8 +44,7 @@ impl Root {
         // The title bar is the system's caption area only where no tab, chip or split handle is under the pointer and
         // no tab is pressed: Windows sends presses in a caption area as non-client messages, without capturing the
         // pointer and without the held button in later moves, so a tab drag ended at once there.
-        let bar_state = &self.tabs.bar;
-        let caption_area = bar_state.hovered.is_none() && bar_state.pending.is_none() && bar_state.drag.is_none();
+        let caption_area = self.tabs.bar().idle();
         let mut bar = div()
             .id("title_bar")
             .relative()

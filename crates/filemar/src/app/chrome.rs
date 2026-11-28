@@ -411,9 +411,9 @@ impl Root {
     pub(super) fn publish(&mut self, window: &Window, cx: &mut Context<Self>) {
         let info = WindowInfo {
             id: self.id.clone(),
-            title: self.tabs.active_tab().title(cx).into_owned(),
-            tabs: self.tabs.tabs.len(),
-            groups: self.tabs.group_infos(),
+            title: self.tabs.strip().active_tab().title(cx).into_owned(),
+            tabs: self.tabs.strip().tabs().len(),
+            groups: self.tabs.places().group_infos(),
             handle: window.window_handle(),
             bounds: window.bounds(),
         };
@@ -435,11 +435,11 @@ impl Root {
     }
 
     /// The window's tabs as saved (session, tab sessions): with their shells and their lists' current view and
-    /// sort order (`Tabs::bundle` has no access to the entities).
+    /// sort order (`tabs::session::bundle` has no access to the entities).
     pub(super) fn live_bundle(&self, cx: &gpui::App) -> crate::window_list::TabBundle {
-        let mut bundle = self.tabs.bundle();
-        for (state, tab) in bundle.tabs.iter_mut().zip(&self.tabs.tabs) {
-            tab.terms.save(state, cx);
+        let mut bundle = crate::tabs::session::bundle(&self.tabs);
+        for (state, tab) in bundle.tabs.iter_mut().zip(self.tabs.strip().tabs()) {
+            tab.terms().save(state, cx);
         }
         bundle
     }
@@ -447,15 +447,15 @@ impl Root {
     /// Bookkeeping before drawing: the active tab's list, the session, the registry and the window title.
     pub(super) fn sync_chrome(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let settings = &Shared::get(cx).settings();
-        self.tabs.confirm_close = settings.confirm_close_tabs;
-        self.tabs.new_tab_position = settings.new_tab_position;
+        self.tabs.set_confirm_close(settings.confirm_close_tabs);
+        self.tabs.strip_mut().set_new_tab_position(settings.new_tab_position);
         self.follow_saved_renames(cx);
         self.ensure_list(window, cx);
-        let tabs = &self.tabs.tabs;
-        self.list_subs.retain(|(id, _)| tabs.iter().any(|t| t.id == *id));
-        let name = self.tabs.active_tab().title(cx);
+        let tabs = self.tabs.strip().tabs();
+        self.list_subs.retain(|(id, _)| tabs.iter().any(|t| t.id() == *id));
+        let name = self.tabs.strip().active_tab().title(cx);
         let title_changed = self.chrome.sync_frame(&name, window);
-        if std::mem::take(&mut self.tabs.changed) || title_changed {
+        if self.tabs.take_changed() || title_changed {
             self.publish(window, cx);
             window_list::schedule_save(cx);
         }
@@ -469,19 +469,18 @@ impl Root {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.tabs.set_incoming(None);
-        let len = self.tabs.tabs.len();
-        let at = x.map_or(len, |x| self.tabs.bar.tab_index_at(len, x));
+        self.tabs.bar_mut().set_incoming(None);
+        let len = self.tabs.strip().tabs().len();
+        let at = x.map_or(len, |x| self.tabs.bar().tab_index_at(len, x));
         let ids = self.tabs.insert_bundle(bundle, at);
         // Shells of the tabs were parked by the window they come from.
         self.adopt_shells(&ids, window, cx);
-        self.activate_tab(self.tabs.active, window, cx);
+        self.activate_tab(self.tabs.strip().active(), window, cx);
     }
 
     /// Tabs from another window hover over this window's bar at x `x` (`None`: they left or landed).
     pub(crate) fn tab_hover(&mut self, hover: Option<(f32, usize)>, cx: &mut Context<Self>) {
-        if self.tabs.bar.incoming != hover {
-            self.tabs.set_incoming(hover);
+        if self.tabs.bar_mut().set_incoming(hover) {
             cx.notify();
         }
     }
