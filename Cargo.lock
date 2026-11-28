@@ -2195,7 +2195,6 @@ dependencies = [
  "chrono",
  "filemar-fs",
  "filemar-i18n",
- "filemar-platform",
  "russh",
  "russh-sftp",
  "rustls-native-certs",

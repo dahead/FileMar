@@ -1,8 +1,10 @@
 //! An SFTP server as a [`RemoteFs`]: one SSH connection with one SFTP channel; every call blocks its (non-runtime)
 //! thread on the SSH runtime. Reads are pipelined by `russh-sftp`.
 
+use crate::agent::AgentSocket;
+use crate::common::{Env, other, timed_out};
+use crate::runtime;
 use crate::sftp_auth::{self, Client, Target};
-use crate::{Env, other, runtime};
 use filemar_fs::control::{Cancelled, Control};
 use filemar_fs::listing::{ATTR_DIRECTORY, ATTR_HIDDEN, ATTR_LINK, ItemMeta};
 use filemar_fs::server::{RemoteFs, RemoteMeta, RemoteWriter, Server, secs};
@@ -21,11 +23,17 @@ pub(crate) struct SftpFs {
     home: String,
 }
 
-/// Connects and opens the SFTP channel.
-pub fn connect(server: &Server, env: &Env, password: Option<&str>, accept: Option<&str>) -> io::Result<SftpFs> {
+/// Connects and opens the SFTP channel; `agent`: where the user's SSH agent is, if the app said so.
+pub(crate) fn connect(
+    server: &Server,
+    env: &Env,
+    agent: Option<&dyn AgentSocket>,
+    password: Option<&str>,
+    accept: Option<&str>,
+) -> io::Result<SftpFs> {
     let target = Target::of(server, env);
     runtime::block_on(async {
-        let handle = sftp_auth::connect(&target, env, password, accept).await?;
+        let handle = sftp_auth::connect(&target, env, agent, password, accept).await?;
         let channel = handle.channel_open_session().await.map_err(other)?;
         channel.request_subsystem(true, "sftp").await.map_err(other)?;
         let session = SftpSession::new(channel.into_stream()).await.map_err(sftp_error)?;
@@ -35,7 +43,7 @@ pub fn connect(server: &Server, env: &Env, password: Option<&str>, accept: Optio
 }
 
 impl SftpFs {
-    pub fn alive(&self) -> bool {
+    pub(crate) fn alive(&self) -> bool {
         self.handle.as_ref().is_some_and(|h| !h.is_closed())
     }
 }
@@ -64,7 +72,7 @@ fn sftp_error(e: SftpError) -> io::Error {
                 if status.error_message.is_empty() { status.status_code.to_string() } else { status.error_message };
             io::Error::new(kind, text)
         }
-        SftpError::Timeout => crate::timed_out(),
+        SftpError::Timeout => timed_out(),
         e => other(e),
     }
 }

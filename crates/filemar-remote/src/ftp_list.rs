@@ -30,7 +30,7 @@ fn mode(file: &File) -> u32 {
 }
 
 /// One item of a folder listing; `None` for `.`, `..`, the folder itself and lines that are no item.
-pub fn parse(line: &str, mlsd: bool) -> Option<(String, ItemMeta)> {
+pub(crate) fn parse(line: &str, mlsd: bool) -> Option<(String, ItemMeta)> {
     let file = if mlsd {
         // `type=cdir` / `type=pdir` are the folder and its parent.
         let facts = line.split_once(' ').map_or("", |(f, _)| f).to_ascii_lowercase();
@@ -60,6 +60,6 @@ pub(crate) fn parse_mlst(line: &str) -> Option<RemoteMeta> {
 }
 
 /// The server's root, which servers do not describe.
-pub fn root() -> RemoteMeta {
+pub(crate) fn root() -> RemoteMeta {
     RemoteMeta { meta: ItemMeta { attrs: ATTR_DIRECTORY, ..Default::default() }, ..Default::default() }
 }

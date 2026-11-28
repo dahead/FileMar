@@ -2,11 +2,14 @@
 //! closed when nobody used them for [`IDLE`]. A connect without the user ([`RemoteHub::connect`]) uses the keys and
 //! a password given earlier in this session; [`Hub::login`] is the connect of the "Connect to server" dialog.
 
-use crate::{Env, Login, ftp, sftp};
+use crate::agent::AgentSocket;
+use crate::common::Env;
+use crate::login::Login;
+use crate::{ftp, sftp};
 use filemar_fs::server::{Protocol, RemoteFs, RemoteHub, Server};
 use std::collections::HashMap;
 use std::io;
-use std::sync::{Arc, LazyLock, Mutex, MutexGuard};
+use std::sync::{Arc, LazyLock, Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant};
 
 /// A connection nobody used for this long is closed (connected again on the next use).
@@ -68,6 +71,8 @@ type Listener = Box<dyn Fn() + Send + Sync>;
 
 pub struct Hub {
     env: Env,
+    /// Where the user's SSH agent is; until the app hands it over, logins go without the agent.
+    agent: OnceLock<Arc<dyn AgentSocket>>,
     state: Mutex<State>,
     listeners: Mutex<Vec<Listener>>,
     /// Counts the changes of the connected servers.
@@ -75,8 +80,20 @@ pub struct Hub {
 }
 
 impl Hub {
-    pub fn new(env: Env) -> Hub {
-        Hub { env, state: Mutex::default(), listeners: Mutex::default(), version: Default::default() }
+    fn new(env: Env) -> Hub {
+        Hub {
+            env,
+            agent: OnceLock::new(),
+            state: Mutex::default(),
+            listeners: Mutex::default(),
+            version: Default::default(),
+        }
+    }
+
+    /// Logins ask the SSH agent behind `agent` for keys (the app calls it once at start, before any connect; later
+    /// calls are ignored).
+    pub fn use_agent(&self, agent: Arc<dyn AgentSocket>) {
+        let _ = self.agent.set(agent);
     }
 
     fn state(&self) -> MutexGuard<'_, State> {
@@ -97,6 +114,7 @@ impl Hub {
             Protocol::Sftp => Conn::Sftp(Arc::new(sftp::connect(
                 server,
                 &self.env,
+                self.agent.get().map(|a| &**a),
                 password.as_deref(),
                 login.accept_host_key.as_deref(),
             )?)),

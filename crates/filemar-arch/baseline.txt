@@ -1,5 +1,4 @@
 # filemar-arch baseline: <kind> <key> <count>. Written by `cargo run -p filemar-arch -- baseline`.
-crate-edge filemar-remote filemar-platform 1
 cycle filemar 35
 cycle filemar::anim 2
 cycle filemar::app 26
@@ -36,7 +35,6 @@ cycle filemar_platform::linux 6
 cycle filemar_platform::linux::clipboard 3
 cycle filemar_platform::windows 2
 cycle filemar_platform::windows::dnd 3
-cycle filemar_remote 5
 edge filemar anim->shared 4
 edge filemar app->runner 15
 edge filemar app->windows 55
@@ -581,15 +579,12 @@ static filemar_platform::windows::icons::INIT 1
 static filemar_platform::windows::pipe_security::IDENTITY 1
 static filemar_platform::windows::tray::REGISTERED 1
 static filemar_platform::windows::util::COM 1
-static filemar_remote::pool::HUB 1
-static filemar_remote::runtime::RUNTIME 1
 static filemar_scenes::scape::scan::POOL 1
 thread crates/filemar-fs/src/archive/write_tar.rs 2
 thread crates/filemar-fs/src/search/content.rs 1
 thread crates/filemar-fs/src/transfer/file_ops/count.rs 2
 thread crates/filemar-platform/src/socket_serve.rs 2
 thread crates/filemar-platform/src/temp.rs 1
-thread crates/filemar-remote/src/pool.rs 1
 thread crates/filemar/src/app/clipboard.rs 1
 thread crates/filemar/src/app/palette.rs 1
 thread crates/filemar/src/app/terminal_actions.rs 1

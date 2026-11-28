@@ -1,19 +1,32 @@
-//! The SSH agent as an async stream for russh's agent client, over the platform's blocking connection
-//! (`Network::ssh_agent`). The agent protocol is strictly request → answer, so a request is written once it is
-//! complete and the whole answer is read right after it; nothing reads and writes at the same time (which a
+//! The SSH agent: [`AgentSocket`], the port through which remote reaches the user's agent (the app implements it
+//! over the platform: Linux `SSH_AUTH_SOCK`, Windows the OpenSSH agent's pipe), and the connection as an async
+//! stream for russh's agent client. The agent protocol is strictly request → answer, so a request is written once
+//! it is complete and the whole answer is read right after it; nothing reads and writes at the same time (which a
 //! synchronous Windows pipe could not do).
 
-use filemar_platform::Duplex;
 use std::io::{self, Read, Write};
 use std::pin::Pin;
 use std::task::{Context, Poll};
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 
+/// A blocking connection to the agent (a local socket or pipe).
+pub trait AgentStream: Read + Write + Send {}
+
+impl<T: Read + Write + Send> AgentStream for T {}
+
+/// Where the user's SSH agent is reached. remote does not know the system; the app hands an implementation to
+/// [`crate::Hub::use_agent`].
+pub trait AgentSocket: Send + Sync {
+    /// A new connection to the user's agent; `NotFound` when none runs. The agent answers each request before the
+    /// next one is sent. Blocking.
+    fn connect(&self) -> io::Result<Box<dyn AgentStream>>;
+}
+
 /// Longest answer accepted (the agent client's own limit).
 const MAX_FRAME: usize = 256 * 1024;
 
 pub(crate) struct AgentPipe {
-    stream: Box<dyn Duplex>,
+    stream: Box<dyn AgentStream>,
     /// The request written so far (length prefix included).
     request: Vec<u8>,
     /// The answer not yet read by the client.
@@ -22,9 +35,9 @@ pub(crate) struct AgentPipe {
 }
 
 impl AgentPipe {
-    /// The user's agent; `NotFound` when none runs.
-    pub fn open() -> io::Result<AgentPipe> {
-        let stream = filemar_platform::current().network().ssh_agent()?;
+    /// The user's agent behind `socket`; `NotFound` when none runs.
+    pub(crate) fn open(socket: &dyn AgentSocket) -> io::Result<AgentPipe> {
+        let stream = socket.connect()?;
         Ok(AgentPipe { stream, request: Vec::new(), answer: Vec::new(), read: 0 })
     }
 

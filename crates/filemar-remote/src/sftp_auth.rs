@@ -1,8 +1,9 @@
 //! SSH connect and login: the host key against `known_hosts`, then the agent's keys, the key files and a password
 //! (also through keyboard-interactive, which servers using PAM ask passwords with).
 
-use crate::agent::AgentPipe;
-use crate::{Env, Problem, other};
+use crate::agent::{AgentPipe, AgentSocket};
+use crate::common::{Env, other, timed_out};
+use crate::login::Problem;
 use filemar_fs::server::Server;
 use filemar_fs::server::{self, HostConfig};
 use russh::client::{self, AuthResult, Handle, KeyboardInteractiveAuthResponse};
@@ -16,7 +17,7 @@ use std::time::Duration;
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(20);
 
 /// Checks the host key while connecting; a refusal leaves its reason in `problem`.
-pub struct Client {
+pub(crate) struct Client {
     host: String,
     port: u16,
     known_hosts: PathBuf,
@@ -51,7 +52,7 @@ impl client::Handler for Client {
 }
 
 /// The connection's address, user and settings after `~/.ssh/config`.
-pub struct Target {
+pub(crate) struct Target {
     pub host: String,
     pub port: u16,
     pub user: String,
@@ -59,8 +60,8 @@ pub struct Target {
 }
 
 impl Target {
-    pub fn of(server: &Server, env: &Env) -> Target {
-        let config = server::ssh_config_for_host(&env.ssh_dir(), &env.home, &server.host);
+    pub(crate) fn of(server: &Server, env: &Env) -> Target {
+        let config = server::ssh_config_for_host(&env.ssh_dir(), env.home(), &server.host);
         let host = config.host_name.clone().unwrap_or_else(|| server.host.clone());
         let port = server.port.or(config.port).unwrap_or(22);
         let user = Some(server.user.clone())
@@ -72,9 +73,10 @@ impl Target {
 }
 
 /// Connects and logs in.
-pub async fn connect(
+pub(crate) async fn connect(
     target: &Target,
     env: &Env,
+    agent: Option<&dyn AgentSocket>,
     password: Option<&str>,
     accept: Option<&str>,
 ) -> io::Result<Handle<Client>> {
@@ -93,7 +95,7 @@ pub async fn connect(
         ..Default::default()
     });
     let connecting = client::connect(config, (target.host.as_str(), target.port), handler);
-    let connected = tokio::time::timeout(CONNECT_TIMEOUT, connecting).await.map_err(|_| crate::timed_out())?;
+    let connected = tokio::time::timeout(CONNECT_TIMEOUT, connecting).await.map_err(|_| timed_out())?;
     let mut handle = match connected {
         Ok(handle) => handle,
         Err(e) => {
@@ -101,7 +103,7 @@ pub async fn connect(
             return Err(found.map_or_else(|| ssh_error(e), Problem::into_error));
         }
     };
-    if login(&mut handle, target, env, password).await? {
+    if login(&mut handle, target, env, agent, password).await? {
         Ok(handle)
     } else {
         Err(Problem::NeedsPassword { wrong: password.is_some() }.into_error())
@@ -119,11 +121,19 @@ fn success(result: AuthResult) -> bool {
     matches!(result, AuthResult::Success)
 }
 
-async fn login(handle: &mut Handle<Client>, target: &Target, env: &Env, password: Option<&str>) -> io::Result<bool> {
+async fn login(
+    handle: &mut Handle<Client>,
+    target: &Target,
+    env: &Env,
+    agent: Option<&dyn AgentSocket>,
+    password: Option<&str>,
+) -> io::Result<bool> {
     let user = target.user.as_str();
     let rsa_hash = handle.best_supported_rsa_hash().await.ok().flatten().flatten();
     let files = key_files(target, env);
-    if env.agent && agent_login(handle, user, &files, target.config.identities_only, rsa_hash).await {
+    if let Some(agent) = agent
+        && agent_login(handle, agent, user, &files, target.config.identities_only, rsa_hash).await
+    {
         return Ok(true);
     }
     for file in &files {
@@ -151,12 +161,13 @@ fn key_files(target: &Target, env: &Env) -> Vec<PathBuf> {
 
 async fn agent_login(
     handle: &mut Handle<Client>,
+    agent: &dyn AgentSocket,
     user: &str,
     files: &[PathBuf],
     identities_only: bool,
     rsa_hash: Option<HashAlg>,
 ) -> bool {
-    let Ok(pipe) = AgentPipe::open() else { return false };
+    let Ok(pipe) = AgentPipe::open(agent) else { return false };
     let mut agent = AgentClient::connect(pipe);
     let Ok(identities) = agent.request_identities().await else { return false };
     // With IdentitiesOnly only the agent keys whose public half lies next to a named key file.

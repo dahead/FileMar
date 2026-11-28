@@ -21,6 +21,6 @@ pub(crate) fn block_on<F: Future>(future: F) -> F::Output {
 }
 
 /// Starts `future` on the runtime without waiting for it.
-pub fn spawn<F: Future<Output = ()> + Send + 'static>(future: F) {
+pub(crate) fn spawn<F: Future<Output = ()> + Send + 'static>(future: F) {
     RUNTIME.spawn(future);
 }

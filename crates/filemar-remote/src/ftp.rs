@@ -3,8 +3,9 @@
 //! back when done; a download or upload keeps its connection until it ends. FTPS is explicit TLS (`AUTH TLS`) with
 //! the system's root certificates. Without a user the login is anonymous.
 
+use crate::common::other;
 use crate::ftp_list;
-use crate::{Problem, other};
+use crate::login::Problem;
 use filemar_fs::control::{Cancelled, Control};
 use filemar_fs::listing::ItemMeta;
 use filemar_fs::server::{Protocol, RemoteFs, RemoteMeta, RemoteWriter, Server};
@@ -40,7 +41,7 @@ pub(crate) struct FtpFs {
 }
 
 impl FtpFs {
-    pub fn connect(server: &Server, password: Option<&str>) -> io::Result<FtpFs> {
+    pub(crate) fn connect(server: &Server, password: Option<&str>) -> io::Result<FtpFs> {
         let anonymous = server.user.is_empty();
         let login = Login {
             host: server.host.clone(),

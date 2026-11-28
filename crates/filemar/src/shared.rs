@@ -119,7 +119,9 @@ impl Shared {
         // The first start names Finder's color tags in the UI language; they are saved with the next change.
         settings.tags.get_or_insert_with(filemar_core::tags::defaults);
         let update = crate::update::Updater::new(&settings);
-        // Servers coming and going redraw the windows (the navigation pane's Network section).
+        // SFTP logins ask the user's SSH agent; servers coming and going redraw the windows (the navigation pane's
+        // Network section).
+        filemar_remote::hub().use_agent(Arc::new(SystemAgent));
         let redraw = repaint.clone();
         filemar_remote::hub().on_change(move || redraw());
         let network = crate::network::NetworkMonitor::start(repaint);
@@ -263,6 +265,16 @@ pub fn watch_tag_index(cx: &mut App) {
 }
 
 /// The rsync pairs' local folders (the network monitor tells which are missing).
+/// remote's way to the SSH agent: the platform's connection (Linux `SSH_AUTH_SOCK`, Windows the OpenSSH agent's
+/// pipe).
+struct SystemAgent;
+
+impl filemar_remote::AgentSocket for SystemAgent {
+    fn connect(&self) -> std::io::Result<Box<dyn filemar_remote::AgentStream>> {
+        Ok(Box::new(filemar_platform::current().network().ssh_agent()?))
+    }
+}
+
 fn pair_folders(settings: &Settings) -> Vec<PathBuf> {
     let pairs = &settings.cloud.rsync.pairs;
     pairs.iter().filter(|p| !p.local.is_empty()).map(|p| PathBuf::from(&p.local)).collect()

@@ -67,6 +67,13 @@ layer filemar_fs 15 archive compare rename
 layer filemar_scenes 0 calendar fps plat scape timeline
 layer filemar_scenes 1 library metro space
 
+# R1: filemar-remote's layers (since M4): the shared pieces, the two protocols with SSH's login, the SFTP connection,
+# the pool over both; the crate root is the facade.
+layer filemar_remote 0 agent common ftp_list login runtime
+layer filemar_remote 1 ftp sftp_auth
+layer filemar_remote 2 sftp
+layer filemar_remote 3 pool
+
 # R1: core's layers (0 base, 40 the application model; the file system is filemar-fs since M3c, the terminal emulator
 # filemar-term since M3b, the scene models filemar-scenes since M3d) and, inside the band, by the dependency order of
 # today's code. `self`: the crate root's constants.
@@ -85,6 +92,7 @@ thread crates/filemar/src/worker.rs the one place the app starts threads
 thread crates/filemar-platform/src/linux/ OS adapters run their own service threads
 thread crates/filemar-platform/src/windows/ OS adapters run their own service threads
 thread crates/filemar-remote/src/runtime.rs the tokio runtime of the server connections
+thread crates/filemar-remote/src/pool.rs the pool's idle reaper, one thread per process (closing an SSH connection waits for the server, so not on the runtime)
 thread crates/filemar-core/src/job.rs one worker thread per background job (copy, move, archives, links)
 
 # Exceptions (part C): saved records are plain data with public fields, their formats are frozen; they keep their
@@ -114,3 +122,8 @@ except type-fields filemar::theme::library::LibraryColors theme color record
 static filemar_i18n::runtime::CURRENT the current language, read by every thread that formats a text
 static filemar_i18n::runtime::RULES each language's plural rule and number marks, made once and read by every thread
 static filemar_fs::vfs::copy::NEXT temp names unique across the transfer workers of this process
+static filemar_remote::pool::HUB the connections of the process, shared by the worker threads of every tab and job
+static filemar_remote::runtime::RUNTIME the tokio runtime of the SSH connections, entered by every worker thread that calls a server
+
+# Clean areas: migrated, so a finding there fails even if the baseline has it.
+clean filemar_remote
