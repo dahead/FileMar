@@ -4,6 +4,36 @@ use super::{Column, Settings, ViewMode};
 use crate::paths::PathCase;
 use std::path::Path;
 
+/// Why a settings file could not be imported.
+#[derive(Debug)]
+pub enum ImportError {
+    Read(std::io::Error),
+    /// The file is no TOML (the reader's exact reason).
+    Toml(toml::de::Error),
+    /// TOML, but not filemar's settings.
+    NotSettings,
+}
+
+impl std::fmt::Display for ImportError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            ImportError::Read(e) => e.fmt(f),
+            ImportError::Toml(e) => e.fmt(f),
+            ImportError::NotSettings => f.write_str(crate::i18n::t("prefs.not_settings_file_filemar")),
+        }
+    }
+}
+
+impl std::error::Error for ImportError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            ImportError::Read(e) => Some(e),
+            ImportError::Toml(e) => Some(e),
+            ImportError::NotSettings => None,
+        }
+    }
+}
+
 impl Settings {
     /// newer version, a typo – costs its own field only; the report names those.
     pub fn load(dir: &Path, case: PathCase) -> (Settings, crate::store::Report) {
@@ -14,15 +44,13 @@ impl Settings {
 
     /// Settings exported with [`Settings::export`]. Unlike [`Settings::load`] a file that is no TOML is an error;
     /// values that cannot be read are left out and named (second part).
-    pub fn import(path: &Path, case: PathCase) -> Result<(Settings, Vec<String>), String> {
-        let text = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
+    pub fn import(path: &Path, case: PathCase) -> Result<(Settings, Vec<String>), ImportError> {
+        let text = std::fs::read_to_string(path).map_err(ImportError::Read)?;
         // The exact reason comes from the TOML reader; the value-by-value reader only says "unreadable".
-        if let Err(e) = toml::from_str::<toml::Table>(&text) {
-            return Err(e.to_string());
-        }
+        toml::from_str::<toml::Table>(&text).map_err(ImportError::Toml)?;
         let (mut s, mut report) = crate::store::parse::<Settings>(&text, crate::store::Format::Toml);
         if report.unreadable {
-            return Err(crate::i18n::t("prefs.not_settings_file_filemar").to_owned());
+            return Err(ImportError::NotSettings);
         }
         report.dropped.extend(s.drop_nameless());
         Ok((s.normalized(case), report.dropped))

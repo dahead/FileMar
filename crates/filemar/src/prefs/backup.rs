@@ -152,7 +152,7 @@ impl Backup {
             crate::dialogs::spawn_worker("settings-import", move || {
                 let done = match Settings::import(&path, case) {
                     Ok((settings, dropped)) => Done::Read(Box::new(settings), path, dropped),
-                    Err(e) => Done::Failed(e),
+                    Err(e) => Done::Failed(e.to_string()),
                 };
                 send(&tx, done);
             });

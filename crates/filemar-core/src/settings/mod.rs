@@ -5,6 +5,7 @@ mod kinds;
 mod store;
 
 pub use kinds::*;
+pub use store::ImportError;
 
 use crate::folder_colors::FolderColors;
 use crate::listing::sort::SortOrder;
