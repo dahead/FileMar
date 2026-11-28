@@ -2,7 +2,7 @@
 //! icon size (rows and cells grow with the icon). The view itself never changes. The landscape has no icons: zoom
 //! moves its camera instead; the timeline scales its lane and cards smoothly. The navigation pane and the preview pane zoom by a factor of their own.
 
-use crate::settings::ViewMode;
+use crate::kinds::ViewMode;
 
 /// Icon sizes of the details and list views, one zoom step apart.
 pub(crate) const SMALL_SIZES: [u32; 7] = [16, 20, 24, 32, 48, 64, 96];

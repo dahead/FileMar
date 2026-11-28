@@ -43,6 +43,9 @@ pub(crate) fn render(model: &Model, rules: &Rules) -> String {
         for cycle in graph::cycles(&edges) {
             let at = module_path(&model.ws.targets[target].name, &level, None);
             let _ = writeln!(out, "- `{at}` ({}): {}", cycle.len(), cycle.join(", "));
+            for ((from, to), uses) in edges.iter().filter(|((a, b), _)| cycle.contains(a) && cycle.contains(b)) {
+                let _ = writeln!(out, "  - {from} → {to}: {} ({})", uses.count, uses.first);
+            }
         }
     }
     out.push_str("\n| type | fields | inherent fns | files with inherent impl |\n|---|---:|---:|---:|\n");

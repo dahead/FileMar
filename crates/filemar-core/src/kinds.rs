@@ -1,4 +1,5 @@
-//! The enumerations the settings choose from: views, columns, theme, renderer, motion, address bar, tab position.
+//! The enumerations the settings choose from: views, columns, theme, renderer, motion, address bar, tab position,
+//! and the icon size per view. A leaf below `settings`, `folder_view` and `zoom`; `settings` re-exports it.
 
 use serde::{Deserialize, Serialize};
 
@@ -202,4 +203,20 @@ pub enum NewTabPosition {
     /// At the right end.
     #[default]
     Right,
+}
+
+/// Zoomed icon size per view (the rows and cells of a view grow with its icons).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub(crate) struct IconSizes {
+    pub details: u32,
+    pub list: u32,
+    pub tiles: u32,
+    pub medium: u32,
+}
+
+impl Default for IconSizes {
+    fn default() -> Self {
+        IconSizes { details: 16, list: 16, tiles: 48, medium: 48 }
+    }
 }

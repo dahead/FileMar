@@ -32,7 +32,7 @@ cycle filemar::update 2
 cycle filemar::widgets 3
 cycle filemar::widgets::menu 2
 cycle filemar::windows 3
-cycle filemar_core 12
+cycle filemar_core 9
 cycle filemar_core::archive 6
 cycle filemar_core::compare_files 4
 cycle filemar_core::file_ops 8
@@ -344,7 +344,6 @@ impl-outside filemar_core::scape::scene::Scene crates/filemar-core/src/scape/fou
 impl-outside filemar_core::scape::scene::Scene crates/filemar-core/src/scape/fsn.rs 2
 impl-outside filemar_core::scape::scene::Scene crates/filemar-core/src/scape/route.rs 2
 impl-outside filemar_core::scape::scene::Scene crates/filemar-core/src/scape/steps.rs 6
-impl-outside filemar_core::settings::Settings crates/filemar-core/src/folder_view.rs 5
 impl-outside filemar_core::settings::Settings crates/filemar-core/src/settings/store.rs 6
 impl-outside filemar_core::terminal::CursorShape crates/filemar-core/src/terminal/perform.rs 1
 impl-outside filemar_core::terminal::Term crates/filemar-core/src/terminal/csi.rs 9
@@ -471,7 +470,7 @@ object-with-children filemar_core::file_ops::OpOutcome 11
 object-with-children filemar_core::file_ops::engine::Engine 4
 object-with-children filemar_core::listing::Listing 6
 object-with-children filemar_core::scape::scan::Tree 1
-object-with-children filemar_core::settings::Settings 2
+object-with-children filemar_core::settings::Settings 1
 object-with-children filemar_core::terminal::Term 7
 object-with-children filemar_core::terminal::grid::Grid 1
 object-with-children filemar_core::terminal::grid::Row 1

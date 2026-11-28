@@ -1,16 +1,18 @@
 //! User settings (`settings.toml`). Changing state that is not a preference (open tabs, window positions,
 //! recent folders) lives in the session instead, see [`crate::session`].
 
-mod kinds;
 mod store;
 
-pub use kinds::*;
+pub use crate::kinds::*;
 pub use store::ImportError;
 
 use crate::folder_colors::FolderColors;
+use crate::folder_view::{Look, SavedView};
 use crate::listing::sort::SortOrder;
+use crate::paths::PathCase;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
+use std::path::Path;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -230,23 +232,51 @@ impl Default for Settings {
     }
 }
 
-/// Zoomed icon size per view (the rows and cells of a view grow with its icons).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
-pub(crate) struct IconSizes {
-    pub details: u32,
-    pub list: u32,
-    pub tiles: u32,
-    pub medium: u32,
-}
-
-impl Default for IconSizes {
-    fn default() -> Self {
-        IconSizes { details: 16, list: 16, tiles: 48, medium: 48 }
-    }
-}
-
 impl Settings {
+    /// The look a new tab starts with.
+    pub fn default_look(&self) -> Look {
+        Look {
+            view: self.default_view,
+            zoom: self.icon_size(self.default_view),
+            sort: self.sort,
+            group_by: self.group_by,
+            columns: self.columns.clone(),
+            widths: self.column_widths.clone(),
+            timeline_unit: None,
+        }
+    }
+
+    /// The look the user saved for `folder` (`None`: the folder shows the look of the tab browsing into it).
+    pub fn saved_look(&self, folder: &Path, case: PathCase) -> Option<&Look> {
+        if self.saved_views.is_empty() {
+            return None;
+        }
+        self.saved_views.get(&case.path_key(folder)).map(|v| &v.look)
+    }
+
+    /// Saves `look` as the look of `folder`.
+    pub fn save_look(&mut self, folder: &Path, case: PathCase, look: Look) {
+        let used = self.saved_views.values().map(|e| e.used).max().unwrap_or(0) + 1;
+        self.saved_views.insert(case.path_key(folder), SavedView { look, used });
+        self.trim_folder_views();
+    }
+
+    /// Forgets the saved look of `folder`; false when it had none.
+    pub fn forget_look(&mut self, folder: &Path, case: PathCase) -> bool {
+        self.saved_views.remove(&case.path_key(folder)).is_some()
+    }
+
+    /// Drops the entries saved longest ago until at most `max_folder_views` are left.
+    pub fn trim_folder_views(&mut self) {
+        while self.saved_views.len() > self.max_folder_views.max(1) {
+            let oldest = self.saved_views.iter().min_by_key(|(_, e)| e.used).map(|(k, _)| k.clone());
+            match oldest {
+                Some(key) => _ = self.saved_views.remove(&key),
+                None => break,
+            }
+        }
+    }
+
     /// Whether the tray icon is shown: while filemar keeps running in the background. There is no setting of its
     /// own, like in Teams, Slack or Discord.
     pub fn tray_icon(&self) -> bool {
