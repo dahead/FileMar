@@ -16,6 +16,7 @@ use filemar_core::fps::settings::{CrosshairColor, CrosshairSize};
 use filemar_core::i18n::t;
 use filemar_core::{tf, tn, tr_mark};
 use gpui::Rgba;
+use std::borrow::Cow;
 
 /// The message id of a zone's name (zones are the file classes' art indices).
 pub(super) fn zone_name(zone: u8) -> &'static str {
@@ -104,17 +105,19 @@ impl Fps {
                 Size::Small
             };
             buf.clear();
-            let (title, color): (String, Rgba) = match door.opening {
+            let (title, color): (Cow<'_, str>, Rgba) = match door.opening {
                 Opening::Exit => {
                     let parent = vcx.core.place().parent(true);
-                    let name = parent.as_deref().map(|p| self.folder_name(p)).unwrap_or_default();
-                    (if name.is_empty() { t("fps.exit").to_owned() } else { tf!("fps.exit_to", name) }, tf::EXIT_SIGN)
+                    let name = parent.as_deref().map(|p| self.folder_name(p).into_owned()).unwrap_or_default();
+                    let title =
+                        if name.is_empty() { Cow::Borrowed(t("fps.exit")) } else { tf!("fps.exit_to", name).into() };
+                    (title, tf::EXIT_SIGN)
                 }
-                Opening::Back => (t("fps.back_to_hall").to_owned(), tf::WING_SIGN),
+                Opening::Back => (Cow::Borrowed(t("fps.back_to_hall")), tf::WING_SIGN),
                 Opening::Wing(w) => {
                     let n = self.plan.wings[w as usize].range.len();
                     buf.push_str(&tn!("common.items", n, n));
-                    (self.wing_range(&vcx.read(), w), tf::WING_SIGN)
+                    (self.wing_range(&vcx.read(), w).into(), tf::WING_SIGN)
                 }
                 Opening::Folder(i) => {
                     match self.count(&vcx.read(), i) {
@@ -122,11 +125,11 @@ impl Fps {
                         None if self.counting() => buf.push('…'),
                         None => {}
                     }
-                    (vcx.display_name(i).to_owned(), text)
+                    (Cow::Borrowed(vcx.display_name(i)), text)
                 }
             };
             let color = if size == Size::Small && color == text { dim } else { color };
-            let mut lines = vec![(title.as_str(), size, color)];
+            let mut lines = vec![(title.as_ref(), size, color)];
             if !buf.is_empty() && size != Size::Small {
                 lines.push((buf.as_str(), Size::Small, dim));
             }
@@ -156,11 +159,11 @@ impl Fps {
     }
 
     /// The name a folder path shows (a drive's label in "This PC").
-    pub(super) fn folder_name(&self, path: &std::path::Path) -> String {
+    pub(super) fn folder_name<'a>(&self, path: &'a std::path::Path) -> std::borrow::Cow<'a, str> {
         if crate::archive::kind_of(path).is_this_pc() {
-            return t("common.this_pc").to_owned();
+            return std::borrow::Cow::Borrowed(t("common.this_pc"));
         }
-        path.file_name().map_or_else(|| path.to_string_lossy().into_owned(), |n| n.to_string_lossy().into_owned())
+        path.file_name().map_or_else(|| path.to_string_lossy(), |n| n.to_string_lossy())
     }
 
     pub(super) fn paint_crosshair(&self, vcx: &ViewRead<'_>, pt: &mut Painter) {

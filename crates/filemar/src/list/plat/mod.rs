@@ -388,11 +388,11 @@ impl Plat {
     }
 
     /// The name a folder path shows (a drive's label in "This PC").
-    fn folder_name(&self, path: &Path) -> String {
+    fn folder_name<'a>(&self, path: &'a Path) -> std::borrow::Cow<'a, str> {
         if crate::archive::kind_of(path).is_this_pc() {
-            return filemar_core::i18n::t("common.this_pc").to_owned();
+            return std::borrow::Cow::Borrowed(filemar_core::i18n::t("common.this_pc"));
         }
-        path.file_name().map_or_else(|| path.to_string_lossy().into_owned(), |n| n.to_string_lossy().into_owned())
+        path.file_name().map_or_else(|| path.to_string_lossy(), |n| n.to_string_lossy())
     }
 
     /// Where the rename field shows: over the object the character stands at.

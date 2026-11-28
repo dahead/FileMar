@@ -275,7 +275,7 @@ impl Plat {
             }
             let (name, detail) = match hit {
                 Hit::Item(i) => (vcx.display_name(*i).to_owned(), String::new()),
-                Hit::Place(p) => (self.folder_name(p), p.to_string_lossy().into_owned()),
+                Hit::Place(p) => (self.folder_name(p).into_owned(), p.to_string_lossy().into_owned()),
             };
             let (line, _) = pt.name_line_in(&name, Size::Body, text, row.width() * 0.45);
             pt.line(&line, row.left() + 6.0, y, Size::Body);

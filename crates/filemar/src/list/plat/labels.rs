@@ -15,6 +15,7 @@ use filemar_core::plat::level::{GROUND, TERRACE, TILE_PX, WAY_UP_X};
 use filemar_core::plat::sign::Sign;
 use filemar_core::tf;
 use gpui::Rgba;
+use std::borrow::Cow;
 
 const T: f32 = TILE_PX as f32;
 
@@ -54,25 +55,25 @@ impl Plat {
     }
 
     /// What a signpost of group `sign` says.
-    pub(super) fn sign_text(&self, vcx: &ViewRead<'_>, sign: Sign) -> String {
+    pub(super) fn sign_text(&self, vcx: &ViewRead<'_>, sign: Sign) -> Cow<'static, str> {
         match sign {
-            Sign::None => String::new(),
-            Sign::Folders => t("common.folders").to_owned(),
-            Sign::Letter(c) => c.to_string(),
-            Sign::Digits => "0–9".to_owned(),
-            Sign::Symbols => "#".to_owned(),
-            Sign::Year(y) => y.to_string(),
-            Sign::NoDate => t("plat.sign_no_date").to_owned(),
-            Sign::Ext(0) => t("plat.sign_no_extension").to_owned(),
-            Sign::Ext(id) => format!(".{}", vcx.core.listing.extensions().name(id).to_uppercase()),
-            Sign::Size(g) => t(SIZE_GROUPS[(g as usize).min(SIZE_GROUPS.len() - 1)].1).to_owned(),
+            Sign::None => Cow::Borrowed(""),
+            Sign::Folders => Cow::Borrowed(t("common.folders")),
+            Sign::Letter(c) => Cow::Owned(c.to_string()),
+            Sign::Digits => Cow::Borrowed("0–9"),
+            Sign::Symbols => Cow::Borrowed("#"),
+            Sign::Year(y) => Cow::Owned(y.to_string()),
+            Sign::NoDate => Cow::Borrowed(t("plat.sign_no_date")),
+            Sign::Ext(0) => Cow::Borrowed(t("plat.sign_no_extension")),
+            Sign::Ext(id) => Cow::Owned(format!(".{}", vcx.core.listing.extensions().name(id).to_uppercase())),
+            Sign::Size(g) => Cow::Borrowed(t(SIZE_GROUPS[(g as usize).min(SIZE_GROUPS.len() - 1)].1)),
         }
     }
 
     /// The parent folder's name, for the way up.
     pub(super) fn parent_name(&self, vcx: &ViewRead<'_>) -> String {
         let parent = vcx.core.place().parent(true);
-        parent.as_deref().map(|p| self.folder_name(p)).unwrap_or_default()
+        parent.as_deref().map(|p| self.folder_name(p).into_owned()).unwrap_or_default()
     }
 
     /// What the way on at the right end leads to (`None`: nowhere).
@@ -81,7 +82,7 @@ impl Plat {
         if part + 1 < parts {
             return Some(tf!("plat.part_of", part + 2, parts));
         }
-        self.next_folder().map(|p| self.folder_name(&p))
+        self.next_folder().map(|p| self.folder_name(&p).into_owned())
     }
 
     pub(super) fn paint_labels(&mut self, vcx: &mut ViewMut<'_>, pt: &mut Painter) {

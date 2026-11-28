@@ -110,7 +110,7 @@ impl Fps {
     fn paint_crumbs(&mut self, vcx: &mut ViewMut<'_>, pt: &mut Painter, bar: Rect, right: f32) {
         let y = bar.center().y;
         let chain = chain(vcx.core.folder());
-        let names: Vec<String> = chain.iter().map(|p| self.folder_name(p)).collect();
+        let names: Vec<String> = chain.iter().map(|p| self.folder_name(p).into_owned()).collect();
         let sep = " › ";
         let sep_w = f32::from(pt.shape(sep, Size::Body, tf::PLATE_DIM).width());
         let widths: Vec<f32> =
