@@ -874,3 +874,6 @@ marked (W).
     click on free space types a path (completion, a paste of several lines, Enter on a wrong path shows why, Esc),
     the search or filter field taking the focus ends the typing; hold Back or Forward (or right click) for the
     history menu, and its release is no click – **as before**.
+- Jobs tab (`jobs`, M6p):
+  - [ ] Click a job: it is selected and the view takes the focus (Up / Down go on from it); Space, Delete, Enter,
+    Alt+Up / Alt+Down on running, waiting and finished jobs; the bar on top – **as before**.

@@ -1616,6 +1616,10 @@ instead (made by the view: select the job, take the focus, redraw, as the press 
 `row.rs` no longer names the view. Changes in behavior: none intended. `jobs` becomes a clean area. Test plan:
 section 31.
 
+As built (`jobs`, M6p): the design above, and `JobsView` moved from `mod.rs` into `view.rs` (an object beside its
+child module, which the clean mark showed); `mod.rs` a facade. Order of effects: unchanged. `jobs` has no findings
+and is a clean area. Test plan: section 31.
+
 Tags: `done-arch-check` (M0), `done-arch-core-graph` (M1), `done-arch-core` (M2), `done-arch-crates` (M3),
 `done-arch-adapters` (M4), `done-arch-app-base` (M5), `done-arch-services` (M6), `done-arch-list` (M7),
 `done-arch-window` (M8), `done-arch` (M9).

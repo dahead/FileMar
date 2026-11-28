@@ -2,7 +2,6 @@
 //! under them its progress bar, a pending conflict or its failed items – the pieces of an operation's card
 //! (`ops::card`), laid out as a list. Records of finished jobs show how they ended and when.
 
-use super::JobsView;
 use crate::ops::card::{self, size};
 use crate::ops::history::{Ending, JobRecord};
 use crate::ops::look::{self, Icon};
@@ -13,9 +12,13 @@ use crate::widgets::selectable::Selectable;
 use filemar_i18n::t;
 use gpui::{
     AnyElement, App, BorrowAppContext as _, ClipboardItem, Div, Entity, InteractiveElement as _, IntoElement,
-    MouseButton, ParentElement as _, Stateful, StatefulInteractiveElement as _, Styled as _, div,
+    MouseButton, ParentElement as _, Stateful, StatefulInteractiveElement as _, Styled as _, Window, div,
     prelude::FluentBuilder as _, px,
 };
+use std::rc::Rc;
+
+/// What a press on a row does: select job `id` and give the view the focus.
+pub(super) type Select = Rc<dyn Fn(u64, &mut Window, &mut App)>;
 
 /// What every row needs.
 pub(super) struct RowCtx<'a> {
@@ -25,7 +28,8 @@ pub(super) struct RowCtx<'a> {
     pub(crate) focused: bool,
     pub(crate) selected: Option<u64>,
     pub(crate) selection: &'a Entity<Selectable>,
-    pub(crate) view: Entity<JobsView>,
+    /// A press on a row: select its job and give the view the focus.
+    pub(crate) select: Select,
 }
 
 /// A section label ("Running and waiting", "Finished").
@@ -65,7 +69,7 @@ fn frame(id: u64, ctx: &RowCtx) -> Stateful<Div> {
         (false, _) => None,
     };
     let hover = mix(p.content, p.text, 0.05);
-    let view = ctx.view.clone();
+    let select = ctx.select.clone();
     div()
         .id(("job", id))
         .flex()
@@ -76,13 +80,7 @@ fn frame(id: u64, ctx: &RowCtx) -> Stateful<Div> {
         .rounded(px(m::RADIUS_CONTROL as f32))
         .when_some(fill, |d, fill| d.bg(fill))
         .when(fill.is_none(), |d| d.hover(move |s| s.bg(hover)))
-        .on_mouse_down(MouseButton::Left, move |_, window, cx| {
-            view.update(cx, |v, cx| {
-                v.selected = Some(id);
-                window.focus(&v.focus, cx);
-                cx.notify();
-            });
-        })
+        .on_mouse_down(MouseButton::Left, move |_, window, cx| select(id, window, cx))
 }
 
 /// "#12  Copying 3 items to “Backup”", with where it works as the tooltip.
