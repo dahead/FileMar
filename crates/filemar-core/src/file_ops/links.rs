@@ -1,7 +1,7 @@
 //! Link drops: a symbolic link to each source in a target folder. Links are made with the source's name or a given
 //! one (a free variant when it is taken, e.g. dropping into the source's own folder).
 
-use super::op::OpOutcome;
+use super::op::{OpError, OpOutcome};
 use super::progress::{Phase, Progress};
 use crate::naming::unique_name;
 use std::ffi::OsString;
@@ -53,7 +53,7 @@ pub fn links_job(
     progress.add_items(sources.len() as u64);
     let mut outcome = OpOutcome { created: links.created, ..Default::default() };
     for (name, message) in links.errors {
-        outcome.error(&target.join(name), message);
+        outcome.errors.push(OpError::at(&target.join(name), message));
     }
     outcome
 }

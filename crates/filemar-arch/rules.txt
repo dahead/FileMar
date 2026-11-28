@@ -100,6 +100,10 @@ except open-field-use filemar_core::fps::settings::FpsKeys saved record
 except type-fields filemar_core::plat::settings::PlatKeys saved record (key bindings)
 except open-object filemar_core::plat::settings::PlatKeys saved record (key bindings)
 except open-field-use filemar_core::plat::settings::PlatKeys saved record
+except open-object filemar_core::cloud::CloudSettings saved record (part of Settings), keeps its setters
+except open-field-use filemar_core::cloud::CloudSettings saved record, fields are its interface
+except open-object filemar_core::plat::kind::Remembered saved record (part of the session), keeps its setters
+except open-object filemar_core::navigation::sidebar::SectionLayout saved record (part of Settings), keeps its setters
 except type-fields filemar::theme::scape::ScapeColors theme color record
 except type-fields filemar::theme::metro::MetroColors theme color record
 except type-fields filemar::theme::timeline::SkyColors theme color record

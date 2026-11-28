@@ -97,30 +97,28 @@ pub(super) fn place(
     })
 }
 
-impl ExtractResult {
-    /// Records how making the link at `path` went.
-    pub(super) fn record_one(&mut self, path: String, made: io::Result<bool>) {
-        match made {
-            Ok(true) => self.files += 1,
-            Ok(false) => self.skipped.push(path),
-            Err(e) => self.errors.push((path, e.to_string())),
-        }
+/// Records in `result` how making the link at `path` went.
+pub(super) fn record_one(result: &mut ExtractResult, path: String, made: io::Result<bool>) {
+    match made {
+        Ok(true) => result.files += 1,
+        Ok(false) => result.skipped.push(path),
+        Err(e) => result.errors.push((path, e.to_string())),
     }
+}
 
-    /// Records how writing the file at `path` went; false once the work is cancelled.
-    pub(super) fn record(&mut self, path: String, written: io::Result<bool>, meter: Meter) -> bool {
-        meter.progress.add_items(1);
-        match written {
-            Ok(true) => self.files += 1,
-            Ok(false) => self.skipped.push(path),
-            Err(_) if meter.control.is_cancelled() => {
-                self.cancelled = true;
-                return false;
-            }
-            Err(e) => self.errors.push((path, e.to_string())),
+/// Records in `result` how writing the file at `path` went; false once the work is cancelled.
+pub(super) fn record(result: &mut ExtractResult, path: String, written: io::Result<bool>, meter: Meter) -> bool {
+    meter.progress.add_items(1);
+    match written {
+        Ok(true) => result.files += 1,
+        Ok(false) => result.skipped.push(path),
+        Err(_) if meter.control.is_cancelled() => {
+            result.cancelled = true;
+            return false;
         }
-        true
+        Err(e) => result.errors.push((path, e.to_string())),
     }
+    true
 }
 
 /// Paths are written the Windows way here (a value of `std`, so this crate needs no platform switch).

@@ -1,7 +1,7 @@
 //! Runs one file operation on the calling thread: copy and move through the engine, delete, trash.
 
 use super::engine;
-use super::op::{OpContext, OpKind, OpOutcome, OpRequest};
+use super::op::{OpContext, OpError, OpKind, OpOutcome, OpRequest};
 use super::progress::{Phase, Progress};
 use super::trash;
 use crate::control::Control;
@@ -16,13 +16,13 @@ pub fn run(request: &OpRequest, ctx: &OpContext, control: &Control, progress: &P
     match request.kind {
         OpKind::Copy | OpKind::Move => match &request.target {
             Some(target) => engine::run(request, target, ctx, control, progress, &mut outcome),
-            None => outcome.error(Path::new(""), crate::i18n::t("ops.no_target_folder")),
+            None => outcome.errors.push(OpError::at(Path::new(""), crate::i18n::t("ops.no_target_folder"))),
         },
         OpKind::Delete => engine::delete(&request.sources, ctx, control, progress, &mut outcome),
         // Servers have no trash.
         OpKind::Trash if server => {
             for source in &request.sources {
-                outcome.error(&source.to_path_buf(), crate::i18n::t("remote.no_trash"));
+                outcome.errors.push(OpError::at(&source.to_path_buf(), crate::i18n::t("remote.no_trash")));
             }
         }
         OpKind::Trash => {

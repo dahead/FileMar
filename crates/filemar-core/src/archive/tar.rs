@@ -5,7 +5,7 @@
 use super::entry::{ArchiveEntry, Link};
 use super::meter::Meter;
 use super::path::normalize;
-use super::write::{DiskLinks, ExtractResult, Job, safe_join, write_from};
+use super::write::{DiskLinks, ExtractResult, Job, record, safe_join, write_from};
 use crate::place::ArchiveFormat;
 use std::collections::HashMap;
 use std::fs::{self, File};
@@ -73,7 +73,7 @@ pub(super) fn extract_jobs(
         let mut entry = entry?;
         let Some(job) = wanted.remove(&i) else { continue };
         let written = write_from(&mut entry, &job, overwrite, meter);
-        if !result.record(job.path, written, meter) {
+        if !record(result, job.path, written, meter) {
             break;
         }
     }
@@ -116,7 +116,7 @@ pub(super) fn extract_7z(archive: &Path, root: &Path, overwrite: bool, meter: Me
             // The entry's data must still be read for the next one (solid blocks).
             io::copy(data, &mut io::sink())?;
         }
-        Ok(if result.record(job.path, written, meter) { Continue } else { Stop })
+        Ok(if record(&mut result, job.path, written, meter) { Continue } else { Stop })
     });
     if let Err(e) = outcome
         && !result.cancelled

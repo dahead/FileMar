@@ -65,6 +65,11 @@ impl OpError {
     pub fn new(path: PathBuf, message: impl Into<String>) -> Self {
         Self { path, message: message.into() }
     }
+
+    /// The error `message` at `path`.
+    pub(crate) fn at(path: &Path, message: impl Into<String>) -> Self {
+        Self::new(path.to_path_buf(), message)
+    }
 }
 
 impl std::fmt::Display for OpError {
@@ -90,10 +95,6 @@ impl OpOutcome {
     /// Errors as "path: message" lines, for copying to the clipboard.
     pub fn errors_text(&self) -> String {
         self.errors.iter().map(OpError::to_string).collect::<Vec<_>>().join("\n")
-    }
-
-    pub(crate) fn error(&mut self, path: &Path, message: impl Into<String>) {
-        self.errors.push(OpError::new(path.to_path_buf(), message));
     }
 }
 

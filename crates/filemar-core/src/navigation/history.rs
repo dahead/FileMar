@@ -17,10 +17,10 @@ pub(crate) const MAX_RECENT: usize = 50;
 pub struct History {
     /// Most recent last.
     #[serde(serialize_with = "lossy_paths")]
-    pub back: VecDeque<PathBuf>,
+    back: VecDeque<PathBuf>,
     /// Next forward step last.
     #[serde(serialize_with = "lossy_paths")]
-    pub forward: VecDeque<PathBuf>,
+    forward: VecDeque<PathBuf>,
 }
 
 /// Serde's own `Path` serializer fails on a name that is not valid Unicode, which would lose the whole session.
@@ -29,6 +29,20 @@ fn lossy_paths<S: Serializer>(paths: &VecDeque<PathBuf>, s: S) -> Result<S::Ok, 
 }
 
 impl History {
+    pub fn has_back(&self) -> bool {
+        !self.back.is_empty()
+    }
+
+    pub fn has_forward(&self) -> bool {
+        !self.forward.is_empty()
+    }
+
+    /// The steps Back (`back`) or Forward would go, the nearest first.
+    pub fn nearest(&self, back: bool) -> impl Iterator<Item = &Path> {
+        let steps = if back { &self.back } else { &self.forward };
+        steps.iter().rev().map(PathBuf::as_path)
+    }
+
     /// `from` was renamed or moved to `to`: the entries naming it or a folder below it follow.
     pub fn moved(&mut self, from: &Path, to: &Path, case: PathCase) {
         for entry in self.back.iter_mut().chain(&mut self.forward) {
@@ -68,9 +82,14 @@ impl History {
 /// Recently visited folders, newest first, without duplicates.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(transparent)]
-pub struct RecentFolders(pub Vec<String>);
+pub struct RecentFolders(Vec<String>);
 
 impl RecentFolders {
+    /// The folders, newest first.
+    pub fn iter(&self) -> impl Iterator<Item = &str> {
+        self.0.iter().map(String::as_str)
+    }
+
     pub fn visit(&mut self, path: &str, case: PathCase) {
         self.0.retain(|p| !case.eq(p, path));
         self.0.insert(0, path.to_owned());

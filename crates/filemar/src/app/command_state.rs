@@ -28,8 +28,8 @@ impl Root {
         let tab = self.tabs.active_tab();
         let n = self.tabs.tabs.len();
         match cmd {
-            Cmd::Back => !tab.history.back.is_empty(),
-            Cmd::Forward => !tab.history.forward.is_empty(),
+            Cmd::Back => tab.history.has_back(),
+            Cmd::Forward => tab.history.has_forward(),
             Cmd::ParentFolder => tab.place().parent(true).is_some(),
             Cmd::ReopenClosedTab => self.tabs.can_reopen(),
             Cmd::FocusOtherHalf => self.tabs.active_partner().is_some(),

@@ -362,7 +362,7 @@ impl super::Root {
                 JumpSources { custom, tags, searches, ..Default::default() }
             }
             PaletteMode::Files => {
-                let files = Shared::get(cx).session.recent_files.0.iter().take(30).cloned().collect();
+                let files = Shared::get(cx).session.recent_files.iter().take(30).map(str::to_owned).collect();
                 JumpSources { files, ..Default::default() }
             }
             PaletteMode::Jump => self.jump_sources(cx),
@@ -399,7 +399,7 @@ impl super::Root {
         sources.folders.extend(
             shared.session.recent_folders.menu(&current, 30, case).map(|f| (f.to_owned(), tr_mark!("palette.recent"))),
         );
-        sources.files.extend(shared.session.recent_files.0.iter().take(30).cloned());
+        sources.files.extend(shared.session.recent_files.iter().take(30).map(str::to_owned));
         sources.custom = custom_names(cx);
         sources.tags = tag_names(cx);
         sources.searches = search_names(cx);

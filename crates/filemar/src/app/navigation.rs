@@ -228,11 +228,9 @@ impl Root {
         cx: &mut Context<Self>,
     ) {
         let history = &self.tabs.active_tab().history;
-        let list = if back { &history.back } else { &history.forward };
         let weak = cx.weak_entity();
-        let entries: Vec<MenuEntry> = list
-            .iter()
-            .rev()
+        let entries: Vec<MenuEntry> = history
+            .nearest(back)
             .take(MENU_FOLDERS)
             .enumerate()
             .map(|(k, path)| {

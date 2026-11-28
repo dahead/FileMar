@@ -1,7 +1,7 @@
 //! After a move by copying: the source's removal. Only what was copied goes (never what appeared in the source
 //! meanwhile; a folder that is not empty then stays), and the move is recorded once the source is gone.
 
-use crate::file_ops::op::OpOutcome;
+use crate::file_ops::op::{OpError, OpOutcome};
 use crate::vfs::{Entry, EntryKind, Vfs};
 use std::path::{Path, PathBuf};
 
@@ -34,7 +34,7 @@ pub(super) fn remove_copied(
         }
     }
     if let Some(detail) = first_error {
-        outcome.error(src, crate::tf!("ops.copied_but_source_not", detail));
+        outcome.errors.push(OpError::at(src, crate::tf!("ops.copied_but_source_not", detail)));
     }
     if !matches!(fs.stat(src), Ok(Some(_))) {
         outcome.moved.push((src.to_path_buf(), dest.to_path_buf()));

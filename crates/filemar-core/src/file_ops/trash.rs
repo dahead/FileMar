@@ -1,6 +1,6 @@
 //! Move to the recycle bin / trash through the platform's [`Trash`](super::op::Trash), in batches.
 
-use super::op::{OpContext, OpOutcome};
+use super::op::{OpContext, OpError, OpOutcome};
 use super::progress::{Phase, Progress};
 use crate::control::Control;
 use std::path::PathBuf;
@@ -21,9 +21,9 @@ pub fn trash(sources: &[PathBuf], ctx: &OpContext, control: &Control, progress: 
         let failed = ctx.trash.trash(batch);
         for path in batch {
             match failed.iter().find(|e| e.path == *path) {
-                Some(e) => outcome.error(path, e.message.clone()),
+                Some(e) => outcome.errors.push(OpError::at(path, e.message.clone())),
                 None if path.symlink_metadata().is_ok() => {
-                    outcome.error(path, crate::i18n::t("ops.still_exists_after_moving"))
+                    outcome.errors.push(OpError::at(path, crate::i18n::t("ops.still_exists_after_moving")))
                 }
                 None => outcome.trashed.push(path.clone()),
             }

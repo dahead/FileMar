@@ -5,7 +5,7 @@
 
 use super::cx::Cx;
 use crate::control::{Cancelled, Control};
-use crate::file_ops::op::OpOutcome;
+use crate::file_ops::op::{OpError, OpOutcome};
 use crate::file_ops::scan::is_link;
 use crate::i18n::t;
 use crate::vfs::{Entry, EntryKind, LocalFs};
@@ -53,11 +53,11 @@ impl Copier {
         let Err(e) = dst.replace(&temp, dest) else { return true };
         if dst.local().is_some() || matches!(dst.stat(dest), Ok(Some(_))) {
             let _ = dst.remove(&temp, EntryKind::Link); // a file or a link
-            outcome.error(dest, e.to_string());
+            outcome.errors.push(OpError::at(dest, e.to_string()));
         } else {
             // The old file is gone: the new content under its temporary name is now the only copy, so it stays,
             // named in the error.
-            outcome.error(dest, format!("{e} ({})", temp.display()));
+            outcome.errors.push(OpError::at(dest, format!("{e} ({})", temp.display())));
         }
         false
     }
@@ -84,7 +84,7 @@ impl Copier {
             }
             Err(e) if Cancelled::is(&e) => false,
             Err(e) => {
-                outcome.error(src, e.to_string());
+                outcome.errors.push(OpError::at(src, e.to_string()));
                 false
             }
         }
@@ -111,7 +111,7 @@ impl Copier {
             None => cx.pair.dst.make_dir(dest),
         };
         if let Err(e) = made {
-            outcome.error(dest, e.to_string());
+            outcome.errors.push(OpError::at(dest, e.to_string()));
             return false;
         }
         cx.progress.add_items(1);
@@ -129,7 +129,7 @@ impl Copier {
                         self.copy_tree(cx, outcome, path, &dest, &m)
                     }
                     Err(e) => {
-                        outcome.error(path, e.to_string());
+                        outcome.errors.push(OpError::at(path, e.to_string()));
                         false
                     }
                 };
@@ -138,7 +138,7 @@ impl Copier {
         );
         if let Err(e) = listed {
             if !Cancelled::is(&e) {
-                outcome.error(src, e.to_string());
+                outcome.errors.push(OpError::at(src, e.to_string()));
             }
             all = false;
         }

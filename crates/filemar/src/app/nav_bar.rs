@@ -43,8 +43,7 @@ impl Root {
         let find_width = (width * m::FIND_BOX_SHARE).clamp(m::FIND_BOX_MIN_WIDTH, m::FIND_BOX_MAX_WIDTH);
         let search = self.search_box_slot(find_width, window, cx);
         let tab = self.tabs.active_tab();
-        let (can_back, can_forward, folder) =
-            (!tab.history.back.is_empty(), !tab.history.forward.is_empty(), tab.place().clone());
+        let (can_back, can_forward, folder) = (tab.history.has_back(), tab.history.has_forward(), tab.place().clone());
         let can_up = folder.parent(true).is_some();
         // In a split view: which half has the focus; a click focuses the other one.
         let half = self.tabs.pair_of(self.tabs.active).map(|_| {

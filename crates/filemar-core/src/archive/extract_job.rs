@@ -6,7 +6,7 @@ use super::cache::open_cached;
 use super::extract::{extract_here, extract_with};
 use super::write::ExtractResult;
 use crate::control::Control;
-use crate::file_ops::{OpOutcome, Phase, Progress};
+use crate::file_ops::{OpError, OpOutcome, Phase, Progress};
 use crate::place::ArchiveFormat;
 use crate::vfs::Files;
 use std::io;
@@ -61,7 +61,7 @@ pub fn extract_job(
                 }
             }
             Err(_) if control.is_cancelled() => break,
-            Err(e) => outcome.error(archive, e.to_string()),
+            Err(e) => outcome.errors.push(OpError::at(archive, e.to_string())),
         }
     }
     outcome
@@ -70,10 +70,10 @@ pub fn extract_job(
 fn add(outcome: &mut OpOutcome, archive: &Path, result: ExtractResult) {
     outcome.created.extend(result.created);
     for (path, message) in result.errors {
-        outcome.error(&archive.join(path), message);
+        outcome.errors.push(OpError::at(&archive.join(path), message));
     }
     for path in result.skipped {
         let message = crate::i18n::t("archive.not_extracted_exists_would");
-        outcome.error(&archive.join(path), message);
+        outcome.errors.push(OpError::at(&archive.join(path), message));
     }
 }

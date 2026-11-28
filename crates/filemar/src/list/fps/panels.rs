@@ -87,7 +87,7 @@ impl Fps {
             Kind::Teleport => {
                 let shared = Shared::get(cx);
                 let favorites = shared.settings.favorites.iter().filter(|x| !x.is_file()).map(|x| x.path());
-                let recent = shared.session.recent_folders.0.iter().map(String::as_str);
+                let recent = shared.session.recent_folders.iter();
                 for path in favorites.chain(recent) {
                     let p = PathBuf::from(path);
                     let known = f.hits.iter().any(|h| matches!(h, Hit::Place(x) if *x == p));

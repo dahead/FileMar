@@ -12,7 +12,7 @@ use super::walk::{Item, Skipped, Walk};
 use crate::control::Control;
 use crate::dir_reader::unix_secs;
 use crate::file_ops::scan::totals;
-use crate::file_ops::{OpOutcome, Phase, Progress};
+use crate::file_ops::{OpError, OpOutcome, Phase, Progress};
 use crate::naming::split_name;
 use crate::place::ArchiveFormat;
 use crate::vfs::Files;
@@ -98,7 +98,7 @@ pub fn compress_job(
             outcome.errors.extend(skipped);
         }
         Err(_) if control.is_cancelled() => outcome.cancelled = true,
-        Err(e) => outcome.error(target, e.to_string()),
+        Err(e) => outcome.errors.push(OpError::at(target, e.to_string())),
     }
     outcome
 }

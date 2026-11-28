@@ -5,7 +5,7 @@ use super::pair::Pair;
 use super::transfer::Engine;
 use crate::control::Control;
 use crate::file_ops::count::counted;
-use crate::file_ops::op::{OpContext, OpKind, OpOutcome, OpRequest};
+use crate::file_ops::op::{OpContext, OpError, OpKind, OpOutcome, OpRequest};
 use crate::file_ops::progress::{Phase, Progress};
 use crate::file_ops::sides::Sides;
 use crate::file_ops::totals::{Totals, totals};
@@ -26,7 +26,7 @@ pub(super) fn resolve(sides: &mut Sides, path: &ItemPath, outcome: &mut OpOutcom
     match sides.resolve(path) {
         Ok(resolved) => Some(resolved),
         Err(e) => {
-            outcome.error(&path.to_path_buf(), e.to_string());
+            outcome.errors.push(OpError::at(&path.to_path_buf(), e.to_string()));
             None
         }
     }

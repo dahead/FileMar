@@ -12,7 +12,7 @@ use super::remove;
 use crate::control::{Cancelled, Control};
 use crate::file_ops::conflict::{Conflict, Resolution};
 use crate::file_ops::count::Counts;
-use crate::file_ops::op::{OpContext, OpOutcome};
+use crate::file_ops::op::{OpContext, OpError, OpOutcome};
 use crate::file_ops::progress::Progress;
 use crate::file_ops::totals::{Totals, totals};
 use crate::i18n::t;
@@ -60,8 +60,8 @@ impl<'a> Engine<'a> {
     fn source_entry(&mut self, src: &Path) -> Option<Entry> {
         match self.cx.pair.src.stat(src) {
             Ok(Some(entry)) => return Some(entry),
-            Err(e) if self.cx.pair.src.local().is_none() => self.outcome.error(src, e.to_string()),
-            _ => self.outcome.error(src, t("common.not_found")),
+            Err(e) if self.cx.pair.src.local().is_none() => self.outcome.errors.push(OpError::at(src, e.to_string())),
+            _ => self.outcome.errors.push(OpError::at(src, t("common.not_found"))),
         }
         None
     }
@@ -70,11 +70,11 @@ impl<'a> Engine<'a> {
         let Some(meta) = self.source_entry(src) else { return };
         let (Some(_), Some(name)) = (self.cx.pair.src.parent(src), src.file_name()) else {
             self.done_uncopied(Some(i), Totals::default);
-            return self.outcome.error(src, t("ops.cannot_copy_move_root"));
+            return self.outcome.errors.push(OpError::at(src, t("ops.cannot_copy_move_root")));
         };
         if self.planner.inside_itself(self.cx.pair, src, &meta, target) {
             self.done_uncopied(Some(i), Totals::default);
-            return self.outcome.error(src, t("ops.cannot_copy_move_folder"));
+            return self.outcome.errors.push(OpError::at(src, t("ops.cannot_copy_move_folder")));
         }
         if self.planner.same_folder(self.cx.pair, src, target) {
             if self.cx.moving {
@@ -97,7 +97,7 @@ impl<'a> Engine<'a> {
         let (Some(folder), Some(name)) = (dst.parent(dest).filter(|f| self.cx.pair.is_folder(f)), dest.file_name())
         else {
             self.done_uncopied(Some(i), Totals::default);
-            return self.outcome.error(src, t("ops.target_folder_not_found"));
+            return self.outcome.errors.push(OpError::at(src, t("ops.target_folder_not_found")));
         };
         if self.cx.pair.same() && dst.same_path(src, dest) {
             let dest = self.cx.pair.free_dest(folder, name, meta.is_dir(), Some(CopyMark::current()));
@@ -108,7 +108,7 @@ impl<'a> Engine<'a> {
         }
         if self.planner.inside_itself(self.cx.pair, src, &meta, folder) {
             self.done_uncopied(Some(i), Totals::default);
-            return self.outcome.error(src, t("ops.cannot_copy_move_folder"));
+            return self.outcome.errors.push(OpError::at(src, t("ops.cannot_copy_move_folder")));
         }
         self.item(src, dest, &meta, Some(i));
     }
@@ -121,19 +121,19 @@ impl<'a> Engine<'a> {
             Ok(None) => return self.transfer_new(src, dest, meta, top),
             // This computer: what cannot be read is not in the way (the copy then says what fails).
             Err(_) if self.cx.pair.dst.local().is_some() => return self.transfer_new(src, dest, meta, top),
-            Err(e) => return self.outcome.error(dest, e.to_string()),
+            Err(e) => return self.outcome.errors.push(OpError::at(dest, e.to_string())),
         };
         if self.cx.pair.same_item(src, dest) {
             // Replacing would destroy the only copy; merging would walk the folder into itself.
             self.done_uncopied(top, || self.source_totals(src));
-            return self.outcome.error(src, t("ops.source_target_same_item"));
+            return self.outcome.errors.push(OpError::at(src, t("ops.source_target_same_item")));
         }
         if meta.is_dir() && (dest_meta.is_dir() || self.cx.pair.server_folder_link(dest, &dest_meta)) {
             return self.merge(src, dest);
         }
         if meta.is_dir() != dest_meta.is_dir() {
             self.done_uncopied(top, || self.source_totals(src));
-            return self.outcome.error(src, t("ops.file_folder_have_same"));
+            return self.outcome.errors.push(OpError::at(src, t("ops.file_folder_have_same")));
         }
         let conflict = Conflict {
             source: src.to_path_buf(),
@@ -169,7 +169,9 @@ impl<'a> Engine<'a> {
                     self.outcome.moved.push((src.to_path_buf(), dest.to_path_buf()));
                     return;
                 }
-                Err(e) if e.kind() != io::ErrorKind::CrossesDevices => return self.outcome.error(src, e.to_string()),
+                Err(e) if e.kind() != io::ErrorKind::CrossesDevices => {
+                    return self.outcome.errors.push(OpError::at(src, e.to_string()));
+                }
                 Err(_) => {} // other volume: copy, then delete
             }
         }
@@ -198,13 +200,13 @@ impl<'a> Engine<'a> {
                 }
                 match entry {
                     Ok(meta) => self.item(path, &dst_fs.join(dest, path.file_name().unwrap_or_default()), &meta, None),
-                    Err(e) => self.outcome.error(path, e.to_string()),
+                    Err(e) => self.outcome.errors.push(OpError::at(path, e.to_string())),
                 }
             },
             control,
         );
         match listed {
-            Err(e) if !Cancelled::is(&e) => return self.outcome.error(src, e.to_string()),
+            Err(e) if !Cancelled::is(&e) => return self.outcome.errors.push(OpError::at(src, e.to_string())),
             Err(_) => return,
             Ok(()) if stopped => return,
             Ok(()) => {}
@@ -230,7 +232,9 @@ impl<'a> Engine<'a> {
                     self.outcome.moved.push((src.to_path_buf(), dest.to_path_buf()));
                     return;
                 }
-                Err(e) if e.kind() != io::ErrorKind::CrossesDevices => return self.outcome.error(src, e.to_string()),
+                Err(e) if e.kind() != io::ErrorKind::CrossesDevices => {
+                    return self.outcome.errors.push(OpError::at(src, e.to_string()));
+                }
                 Err(_) => {}
             }
         }

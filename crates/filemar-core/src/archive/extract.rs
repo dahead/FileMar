@@ -11,7 +11,7 @@ use super::cache::open_cached;
 use super::entry::{ArchiveEntry, Link};
 use super::meter::Meter;
 use super::path::normalize;
-use super::write::{DiskLinks, ExtractResult, Job, place, safe_join, write_from};
+use super::write::{DiskLinks, ExtractResult, Job, place, record, record_one, safe_join, write_from};
 use crate::control::Control;
 use crate::file_ops::Progress;
 use crate::naming::unique_name;
@@ -142,7 +142,7 @@ pub fn extract_with(
                 }),
             })
         });
-        result.record_one(path, made);
+        record_one(&mut result, path, made);
     }
     // The links last: every file is written by now, so none goes through a link of this archive, whichever
     // spelling of the link's path it has. A link is not made below a link (one of this archive or one that was
@@ -162,7 +162,7 @@ pub fn extract_with(
                 })
             }
         };
-        result.record_one(path, made);
+        record_one(&mut result, path, made);
     }
     Ok(result)
 }
@@ -191,7 +191,7 @@ fn extract_zip(
             .by_index(job.index)
             .map_err(io::Error::other)
             .and_then(|mut entry| write_from(&mut entry, &job, overwrite, meter));
-        if !result.record(job.path, written, meter) {
+        if !record(result, job.path, written, meter) {
             break;
         }
     }

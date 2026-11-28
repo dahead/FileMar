@@ -4,7 +4,7 @@
 
 use super::start::{resolve, sides};
 use crate::control::{Cancelled, Control};
-use crate::file_ops::op::{OpContext, OpOutcome};
+use crate::file_ops::op::{OpContext, OpError, OpOutcome};
 use crate::file_ops::progress::{Phase, Progress};
 use crate::file_ops::totals::totals;
 use crate::i18n::t;
@@ -33,11 +33,11 @@ pub(crate) fn delete(
         let entry = match fs.stat(src) {
             Ok(Some(entry)) => entry,
             Err(e) if fs.local().is_none() => {
-                outcome.error(src, e.to_string());
+                outcome.errors.push(OpError::at(src, e.to_string()));
                 continue;
             }
             _ => {
-                outcome.error(src, t("common.not_found"));
+                outcome.errors.push(OpError::at(src, t("common.not_found")));
                 continue;
             }
         };
@@ -92,7 +92,7 @@ fn remove_tree(
             match listed {
                 Err(e) if Cancelled::is(&e) => return false,
                 Err(e) => {
-                    outcome.error(&p, e.to_string());
+                    outcome.errors.push(OpError::at(&p, e.to_string()));
                     ok = false;
                 }
                 Ok(()) => {}
@@ -102,7 +102,7 @@ fn remove_tree(
         }
         progress.set_current(&p);
         if let Err(e) = fs.remove(&p, kind) {
-            outcome.error(&p, e.to_string());
+            outcome.errors.push(OpError::at(&p, e.to_string()));
             ok = false;
         }
         progress.add_items(1);
@@ -112,7 +112,7 @@ fn remove_tree(
         if let Err(e) = fs.remove(dir, EntryKind::Dir) {
             // A folder that still has failed children: its error was reported already.
             if ok {
-                outcome.error(dir, e.to_string());
+                outcome.errors.push(OpError::at(dir, e.to_string()));
             }
             ok = false;
         }
