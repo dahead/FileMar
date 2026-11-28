@@ -394,7 +394,6 @@ impl Root {
             UndoEntry::Rename { .. }
             | UndoEntry::Trashed { .. }
             | UndoEntry::Batch(_)
-            | UndoEntry::Attributes { .. }
             | UndoEntry::Tags { .. }
             | UndoEntry::Linked { .. }
             | UndoEntry::Unlinked { .. }

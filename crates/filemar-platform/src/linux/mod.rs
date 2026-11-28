@@ -3,7 +3,6 @@
 mod accent;
 mod areas_files;
 mod areas_programs;
-mod attributes;
 mod autostart;
 mod clipboard;
 mod connect;
@@ -76,10 +75,6 @@ impl Platform for LinuxPlatform {
 
     fn files(&self) -> Arc<dyn filemar_core::vfs::Files> {
         Arc::new(files::LinuxFiles)
-    }
-
-    fn attributes(&self) -> Arc<dyn filemar_core::file_ops::Attributes> {
-        Arc::new(attributes::UnixAttributes)
     }
 
     fn tags(&self) -> Arc<dyn filemar_core::tags::TagStore> {

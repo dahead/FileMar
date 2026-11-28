@@ -2,7 +2,6 @@
 
 mod areas_files;
 mod areas_programs;
-mod attributes;
 mod autostart;
 mod border;
 mod clipboard;
@@ -87,10 +86,6 @@ impl Platform for WindowsPlatform {
 
     fn files(&self) -> Arc<dyn filemar_core::vfs::Files> {
         Arc::new(files::WindowsFiles)
-    }
-
-    fn attributes(&self) -> Arc<dyn filemar_core::file_ops::Attributes> {
-        Arc::new(attributes::WindowsAttributes)
     }
 
     fn tags(&self) -> Arc<dyn filemar_core::tags::TagStore> {

@@ -1,7 +1,6 @@
 //! One undoable step: what a finished operation or change can be reverted by.
 
 use crate::compare_files::LinkPair;
-use crate::file_ops::AttrChange;
 use crate::file_ops::{OpKind, OpOutcome};
 use crate::saved_search::SavedSearch;
 use std::ffi::OsString;
@@ -19,8 +18,6 @@ pub enum UndoEntry {
     Trashed { paths: Vec<PathBuf> },
     /// Steps that are undone together, the last one first (renames in several folders).
     Batch(Vec<UndoEntry>),
-    /// Changed attributes: per item, the change that restores its previous state.
-    Attributes { previous: Vec<(PathBuf, AttrChange)> },
     /// Changed tags: per item, its stored tags before (`None`: none).
     Tags { previous: Vec<(PathBuf, Option<String>)> },
     /// Duplicates replaced with hard links to the kept files; undo restores them from the trash.
@@ -51,7 +48,6 @@ impl UndoEntry {
             UndoEntry::Move { pairs } => pairs.is_empty(),
             UndoEntry::Created { paths } | UndoEntry::Trashed { paths } => paths.is_empty(),
             UndoEntry::Batch(entries) => entries.iter().all(UndoEntry::is_empty),
-            UndoEntry::Attributes { previous } => previous.is_empty(),
             UndoEntry::Tags { previous } => previous.is_empty(),
             UndoEntry::Linked { pairs } | UndoEntry::Unlinked { pairs } => pairs.is_empty(),
             UndoEntry::SavedSearch { before, after, .. } => before == after,
@@ -66,7 +62,6 @@ impl UndoEntry {
             UndoEntry::Created { .. } => crate::i18n::t("ops.undo_copy"),
             UndoEntry::Trashed { .. } => crate::i18n::t("ops.undo_delete"),
             UndoEntry::Batch(entries) => entries.first().map_or(crate::i18n::t("ops.undo_rename"), UndoEntry::label),
-            UndoEntry::Attributes { .. } => crate::i18n::t("ops.undo_attribute_change"),
             UndoEntry::Tags { .. } => crate::i18n::t("ops.undo_tags"),
             UndoEntry::Linked { .. } | UndoEntry::Unlinked { .. } => crate::i18n::t("ops.undo_hard_links"),
             UndoEntry::SavedSearch { .. } => crate::i18n::t("ops.undo_saved_search"),
@@ -86,7 +81,6 @@ impl UndoEntry {
                 paths.iter().filter_map(parent).chain(std::iter::once(trash)).collect()
             }
             UndoEntry::Batch(entries) => entries.iter().flat_map(UndoEntry::folders).collect(),
-            UndoEntry::Attributes { previous } => previous.iter().filter_map(|(p, _)| parent(p)).collect(),
             UndoEntry::Tags { previous } => previous.iter().filter_map(|(p, _)| parent(p)).collect(),
             UndoEntry::Linked { pairs } | UndoEntry::Unlinked { pairs } => {
                 pairs.iter().filter_map(|p| parent(&p.duplicate)).collect()

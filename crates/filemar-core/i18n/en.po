@@ -2703,9 +2703,6 @@ msgstr "Keep the existing file, do not copy this one"
 msgid "ops.keep_existing_file_save"
 msgstr "Keep the existing file and save the new one with a number added, like “name (2).ext”"
 
-msgid "ops.kind_attribute_change"
-msgstr "attribute change"
-
 msgid "ops.kind_copy"
 msgstr "copy"
 
@@ -2865,9 +2862,6 @@ msgstr "Target folder (created if needed; existing files are kept):"
 
 msgid "ops.target_folder_not_found"
 msgstr "Target folder not found"
-
-msgid "ops.undo_attribute_change"
-msgstr "Undo attribute change"
 
 msgid "ops.undo_copy"
 msgstr "Undo copy"
@@ -3396,9 +3390,6 @@ msgstr "On Linux the system reconnects network mounts itself"
 
 msgid "platform.systems_opener_ended_error"
 msgstr "the system's opener ended with error {}"
-
-msgid "platform.time_out_of_range"
-msgstr "The time is out of range."
 
 msgid "platform.tray_icon_cannot_created"
 msgstr "The tray icon cannot be created"

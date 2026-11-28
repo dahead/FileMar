@@ -3,7 +3,6 @@
 
 use super::entry::UndoEntry;
 use crate::control::Control;
-use crate::file_ops::Attributes;
 use crate::file_ops::{self, FixedDecision, OpContext, OpError, Progress, Resolution, Trash};
 use crate::folder_colors::FolderColors;
 use crate::paths::PathCase;
@@ -28,16 +27,9 @@ struct Env<'a> {
     case: PathCase,
     trash: &'a Arc<dyn Trash>,
     files: &'a Arc<dyn Files>,
-    attrs: &'a dyn Attributes,
     tags: &'a dyn TagStore,
     colors: Option<&'a mut FolderColors>,
     errors: Vec<OpError>,
-}
-
-/// The stores an undo step may change besides moving files: attributes and tags.
-pub struct Stores<'a> {
-    pub attrs: &'a dyn Attributes,
-    pub tags: &'a dyn TagStore,
 }
 
 /// Reverts `entry`. Folder colors (if given) follow renamed and moved folders.
@@ -46,10 +38,10 @@ pub fn undo(
     case: PathCase,
     trash: &Arc<dyn Trash>,
     files: &Arc<dyn Files>,
-    stores: Stores<'_>,
+    tags: &dyn TagStore,
     colors: Option<&mut FolderColors>,
 ) -> Reverted {
-    let mut env = Env { case, trash, files, attrs: stores.attrs, tags: stores.tags, colors, errors: Vec::new() };
+    let mut env = Env { case, trash, files, tags, colors, errors: Vec::new() };
     let redo = env.revert(entry).filter(|e| !e.is_empty());
     Reverted { errors: env.errors, redo }
 }
@@ -83,17 +75,6 @@ impl Env<'_> {
                 let mut inverse: Vec<UndoEntry> =
                     entries.iter().rev().filter_map(|e| self.revert(e)).filter(|e| !e.is_empty()).collect();
                 if inverse.len() == 1 { inverse.pop() } else { Some(UndoEntry::Batch(inverse)) }
-            }
-            UndoEntry::Attributes { previous } => {
-                let mut inverse = Vec::new();
-                for (path, change) in previous {
-                    let applied = self.attrs.read(path).and_then(|now| self.attrs.apply(path, change).map(|()| now));
-                    match applied {
-                        Ok(now) => inverse.push((path.clone(), now.restore(change))),
-                        Err(e) => self.errors.push(OpError::new(path.clone(), e.to_string())),
-                    }
-                }
-                Some(UndoEntry::Attributes { previous: inverse })
             }
             UndoEntry::Tags { previous } => {
                 let mut inverse = Vec::new();

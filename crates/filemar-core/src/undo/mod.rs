@@ -7,5 +7,5 @@ mod revert;
 mod stack;
 
 pub use entry::UndoEntry;
-pub use revert::{Reverted, Stores, undo};
+pub use revert::{Reverted, undo};
 pub use stack::UndoStack;

@@ -1,7 +1,7 @@
 //! File operations: copy, move, delete and move to trash, each on its own thread with a count of the totals (for
 //! copy and move on this computer on a thread of its own while the copy already runs), progress, pause / resume /
 //! cancel and conflict decisions. They run as [`Job`]s, like the other operations of the panel (copy to new names,
-//! new items, links, attributes, archives).
+//! new items, links, archives).
 //!
 //! Copy, move and delete have one engine on [`Vfs`](crate::vfs::Vfs), for this computer and servers alike: on this
 //! computer it works through the platform's [`Files`], between file systems it streams the content. Only this
@@ -19,7 +19,6 @@
 //!   file under a temporary name first, so a cancelled or failed copy leaves the old file as it was.
 //! - What the file system keeps with a file travels with it through the platform's [`Files`].
 
-mod attrs;
 mod conflict;
 mod count;
 mod engine;
@@ -32,7 +31,6 @@ mod sides;
 mod totals;
 mod trash;
 
-pub use attrs::{AttrChange, AttrState, Attributes, HIDDEN, READONLY};
 pub use conflict::{
     Conflict, ConflictHandler, ConflictPolicy, ConflictRequest, Decision, FixedDecision, Resolution, channel_handler,
     same_content,

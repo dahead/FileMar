@@ -3,7 +3,6 @@
 //! are copied as links, folders get their attributes and times, a file is recognized by volume serial and 128-bit
 //! file id, and the read-only attribute is taken off before an item is deleted or replaced.
 
-use super::attributes::SETTABLE;
 use super::util::{wide_path, win32_error};
 use filemar_core::control::Cancelled;
 use filemar_core::vfs::{FileIdentity, Files, Tick};
@@ -21,6 +20,10 @@ use windows::Win32::Storage::FileSystem::{
     LPPROGRESS_ROUTINE_CALLBACK_REASON, PROGRESS_CANCEL, PROGRESS_CONTINUE, SetFileAttributesW,
 };
 use windows::core::PCWSTR;
+
+/// The attributes `SetFileAttributesW` accepts (read-only, hidden, system, archive, temporary, offline, not
+/// content indexed); the others (directory, reparse point, …) are not passed back.
+const SETTABLE: u32 = 0x3127;
 
 pub(crate) struct WindowsFiles;
 

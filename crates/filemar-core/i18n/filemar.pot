@@ -2703,9 +2703,6 @@ msgstr ""
 msgid "ops.keep_existing_file_save"
 msgstr ""
 
-msgid "ops.kind_attribute_change"
-msgstr ""
-
 msgid "ops.kind_copy"
 msgstr ""
 
@@ -2864,9 +2861,6 @@ msgid "ops.target_folder_created_if"
 msgstr ""
 
 msgid "ops.target_folder_not_found"
-msgstr ""
-
-msgid "ops.undo_attribute_change"
 msgstr ""
 
 msgid "ops.undo_copy"
@@ -3395,9 +3389,6 @@ msgid "platform.system_reconnects_network"
 msgstr ""
 
 msgid "platform.systems_opener_ended_error"
-msgstr ""
-
-msgid "platform.time_out_of_range"
 msgstr ""
 
 msgid "platform.tray_icon_cannot_created"

@@ -2703,9 +2703,6 @@ msgstr "Die vorhandene Datei behalten, diese nicht kopieren"
 msgid "ops.keep_existing_file_save"
 msgstr "Die vorhandene Datei behalten und die neue mit angehängter Nummer speichern, z. B. „Name (2).ext“"
 
-msgid "ops.kind_attribute_change"
-msgstr "Attributänderung"
-
 msgid "ops.kind_copy"
 msgstr "Kopieren"
 
@@ -2865,9 +2862,6 @@ msgstr "Zielordner (wird bei Bedarf erstellt; vorhandene Dateien bleiben erhalte
 
 msgid "ops.target_folder_not_found"
 msgstr "Zielordner nicht gefunden"
-
-msgid "ops.undo_attribute_change"
-msgstr "Attributänderung rückgängig machen"
 
 msgid "ops.undo_copy"
 msgstr "Kopieren rückgängig machen"
@@ -3396,9 +3390,6 @@ msgstr "Unter Linux verbindet das System Netzwerkfreigaben selbst wieder"
 
 msgid "platform.systems_opener_ended_error"
 msgstr "das Öffnen durch das System endete mit Fehler {}"
-
-msgid "platform.time_out_of_range"
-msgstr "Die Zeit liegt außerhalb des gültigen Bereichs."
 
 msgid "platform.tray_icon_cannot_created"
 msgstr "Das Symbol im Infobereich kann nicht erstellt werden"

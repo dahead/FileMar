@@ -32,14 +32,13 @@ impl Root {
         let platform = filemar_platform::current();
         let name = if redo { "redo" } else { "undo" };
         let work = move || {
-            let (attrs, tags) = (platform.attributes(), platform.tags());
-            let stores = undo::Stores { attrs: &*attrs, tags: &*tags };
+            let tags = platform.tags();
             let reverted = undo::undo(
                 &entry,
                 platform.path_case(),
                 &platform.trash_bin().trash(),
                 &platform.files(),
-                stores,
+                &*tags,
                 None,
             );
             (entry, reverted)
@@ -117,7 +116,6 @@ fn moved_back(entry: &UndoEntry, errors: &[OpError], out: &mut Vec<(PathBuf, Pat
         }
         UndoEntry::Created { .. }
         | UndoEntry::Trashed { .. }
-        | UndoEntry::Attributes { .. }
         | UndoEntry::Tags { .. }
         | UndoEntry::Linked { .. }
         | UndoEntry::Unlinked { .. }
@@ -133,7 +131,6 @@ fn undo_what(entry: &UndoEntry) -> &'static str {
         UndoEntry::Created { .. } => t("ops.kind_copy"),
         UndoEntry::Trashed { .. } => t("ops.kind_delete"),
         UndoEntry::Batch(entries) => entries.first().map_or(t("ops.kind_rename"), undo_what),
-        UndoEntry::Attributes { .. } => t("ops.kind_attribute_change"),
         UndoEntry::Tags { .. } => t("ops.kind_tags"),
         UndoEntry::Linked { .. } | UndoEntry::Unlinked { .. } => t("ops.kind_hard_links"),
         UndoEntry::SavedSearch { .. } => t("ops.kind_saved_search"),

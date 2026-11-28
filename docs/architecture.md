@@ -341,7 +341,6 @@ call it (today's core module names, the fs/scenes context in brackets) and who i
 |---|---|---|---|
 | `DirReader` | fs `listing` | `search`, `saved_search` (fs `search`); `compare`, `compare_files` (fs `compare`); `disk_usage`, `folder_sizes` (fs `usage`); `scape`, `calendar`, `library` (scenes); the app's loader | platform (Linux, Windows) |
 | `Files` | fs `vfs` | `vfs::LocalFs`, `file_ops` (fs `transfer`), `archive` (extract, compress), `compare_files` (collect, link) | platform (Linux, Windows); fs's portable scan stand-in |
-| `Attributes` | fs `vfs` | core `undo` (reverts an `UndoEntry::Attributes`); `file_ops::attrs::set_attributes`, which had no caller, was deleted after M1, and no code makes that entry today | platform (Linux, Windows) |
 | `Trash` | fs `transfer` | `file_ops`, `compare_files` (unlink); core `undo` (revert) | platform (`trash.rs`) |
 | `TagStore` | core `tags` | `undo` (revert); the app's tagging and tag index | platform (Linux, Windows) |
 | `PlaceRules` | fs `path` | `place` (`PlaceKind::of`, parents), core `launch` | fs's default rules; platform (`place_rules()`); the app's archive and op specs |
@@ -418,7 +417,7 @@ it defines no object types itself). Only facades are `pub mod` in a library crat
 | `control` | `control` | `Control`, `Cancelled`, `Completion`, `Progress` | `Control`: the cancel/pause flags of one job |
 | `path` | `paths`, `naming`, `place` (values), `remote::url` | `LocalPath`, `ItemPath`, `Place`, `PlaceKind`, `PlaceRules`, `RemotePath`, `PathCase`, `NameRules`, `unique_name`, `free_name`, archive names by extension | values only; `Place` owns a path and its parsed kind |
 | `listing` | `listing`, `dir_reader`, `datetime`, `stack` (file stacks: files that belong together by name) | `Listing`, `FileItem`, `ItemIx`, `ItemVec`, `NameIndex`, `sort`, `filter`, `group`, `changes`, `DirReader` (port), `DateFormat` | `Listing`: names arena + items; `NameIndex`; `DateFormat` (the current format, one allowed static) |
-| `vfs` | `vfs` (without `resolve`), the `Files` port and `FileIdentity` from `file_ops` | `Vfs`, `VfsWriter`, `Entry`, `EntryKind`, `LocalFs`, `Files` (port), `Attributes` (port) | `LocalFs` over the platform's `Files` |
+| `vfs` | `vfs` (without `resolve`), the `Files` port and `FileIdentity` from `file_ops` | `Vfs`, `VfsWriter`, `Entry`, `EntryKind`, `LocalFs`, `Files` (port) | `LocalFs` over the platform's `Files` |
 | `server` | `remote`, `cloud::server` (`Scheme`, `ServerAddress`) | `RemoteFs`, `RemoteHub`, `RemoteWriter` (ports), `Server`, `ServerAddress`, `Scheme`, `RemoteVfs`, transfer helpers | `RemoteVfs`: a `Vfs` over a `RemoteFs` |
 | `transfer` | `file_ops`, `job_queue`, `vfs::resolve` | `OpRequest`, `start_transfer`, `OpKind`, `OpOutcome`, `OpError`, `Conflict`, `Trash` (port), `Sides`, `JobQueue` | `Engine` (one transfer; split in M2 into `Planner`, `Copier`, `Remover`, `ConflictAsk`, each owning its part of the state), `JobQueue` (per-drive rules) |
 | `archive` | `archive` | `ArchiveIndex`, `open_index`, `browse`, `extract`, `compress`, `ArchiveFormat` | `ArchiveIndex`; the index cache (allowed static) |
@@ -884,6 +883,12 @@ items of `mod.rs`. Core's lints are on (`unreachable_pub`, `multiple_inherent_im
 with private fields); `store::load` keeps its two `eprintln!` with an allow (core has no log; the app's `trace` is
 above it). Left in core for M3/M4: the `terminal` → `launch`/`copy_path`/`custom_commands` edges (M3b), the remote
 crate's edge to core (M4), the statics and thread places.
+
+Before M3 (three cleanups, each its own commit): (1) nothing created `UndoEntry::Attributes`, and undo entries are
+never saved (the `UndoStack` lives in memory only; neither it nor `UndoEntry` is serialized), so the variant, the
+`Attributes` port with `AttrChange`/`AttrState`, `Platform::attributes` and both platform implementations are gone;
+`undo::undo` takes the `TagStore` directly instead of a `Stores` pair, and Windows' `SETTABLE` moved into `files.rs`,
+its only user.
 
 Tags: `done-arch-check` (M0), `done-arch-core-graph` (M1), `done-arch-core` (M2), `done-arch-crates` (M3),
 `done-arch-adapters` (M4), `done-arch-app-base` (M5), `done-arch-services` (M6), `done-arch-list` (M7),
