@@ -29,8 +29,12 @@ impl LocalPath {
         if path.as_os_str().is_empty() {
             return None;
         }
-        if PlaceKind::of(path, rules) == PlaceKind::Local {
-            return Some(LocalPath(path.to_path_buf()));
+        match PlaceKind::of(path, rules) {
+            PlaceKind::Local => return Some(LocalPath(path.to_path_buf())),
+            // An archive file itself, if its folder is local.
+            PlaceKind::Archive { .. } => {}
+            // A server's root (`sftp://host/`) has the folder `sftp:`, which reads as local.
+            _ => return None,
         }
         let (folder, name) = (path.parent()?, path.file_name()?);
         let local = !folder.as_os_str().is_empty() && PlaceKind::of(folder, rules) == PlaceKind::Local;
