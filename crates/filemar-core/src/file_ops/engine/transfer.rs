@@ -142,7 +142,7 @@ impl<'a> Engine<'a> {
         };
         let Some(resolution) = self.ask.decide(&conflict, self.cx.control, self.cx.progress) else { return };
         match resolution {
-            Resolution::Skip => self.done_uncopied(top, || Totals { bytes: meta.size(), items: 1 }),
+            Resolution::Skip => self.done_uncopied(top, || self.one(meta)),
             Resolution::Replace => self.file(src, dest, meta, Some(&dest_meta)),
             Resolution::KeepBoth => {
                 let name = dest.file_name().unwrap_or_default();
@@ -224,7 +224,7 @@ impl<'a> Engine<'a> {
             };
             match moved {
                 Ok(()) => {
-                    self.done(Totals { bytes: meta.size(), items: 1 });
+                    self.done(self.one(meta));
                     self.outcome.moved.push((src.to_path_buf(), dest.to_path_buf()));
                     return;
                 }
@@ -260,6 +260,14 @@ impl<'a> Engine<'a> {
     }
 
     /// The totals of `path` on the source side, for booking it as done.
+    /// The totals of the single file or link `meta` as the count has them: a link on this computer has no bytes
+    /// (it is copied as a link), a link on a server its target's.
+    fn one(&self, meta: &Entry) -> Totals {
+        let link_bytes = self.cx.pair.src.local().is_none();
+        let bytes = if meta.kind() == EntryKind::Link && !link_bytes { 0 } else { meta.size() };
+        Totals { bytes, items: 1 }
+    }
+
     fn source_totals(&self, path: &Path) -> Totals {
         totals(self.cx.pair.src, path, self.cx.control)
     }
