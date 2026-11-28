@@ -13,10 +13,12 @@
 //! day have a lit window. The dots of a jump and the fade of a cut tower have tooltips ([`tips`]); a far way to the
 //! keyboard's item or a label's range glides ([`glide`]). Items are the list's own, so selection, commands, context
 //! menu and drags work as in every view ([`input`] for mouse and keys, [`paint`], [`axis`] and [`fx`] for a frame,
-//! [`sync`] for the towers, [`scan`] for the folders' entry counts).
+//! [`frame`] for where things lie on screen, [`zoom`] for the pitch, [`sync`] for the towers, [`scan`] for the
+//! folders' entry counts).
 
 mod axis;
 mod detail;
+mod frame;
 mod fx;
 mod glide;
 mod input;
@@ -29,21 +31,23 @@ mod scenery;
 mod spot;
 mod sync;
 mod tips;
+mod zoom;
 
-use super::FileList;
+use frame::{Frame, Hit, Stand};
+use zoom::Zoom;
+
 use super::built::{Built, ViewStamp};
 use super::content::ItemRef;
 use super::core::ListCore;
 use super::geom::{Rect, V2, v2};
-use crate::list::view_cx::{ListRequest, ViewMut, ViewRead};
+use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::theme::timeline as tm;
 use filemar_core::listing::sort::SortKey;
 use filemar_core::listing::{ItemIx, ItemVec};
 use filemar_core::scape::scan::Tree;
 use filemar_core::settings::ViewMode;
 use filemar_core::timeline::skyline::Skyline;
-use filemar_core::timeline::{self, Shape, TimeUnit};
-use gpui::Context;
+use filemar_core::timeline::{Shape, TimeUnit};
 use std::collections::HashMap;
 use std::ffi::OsString;
 use std::path::PathBuf;
@@ -64,129 +68,6 @@ impl Order {
     /// The position of `item` in the skyline's order.
     pub fn pos_of(&self, item: ItemIx) -> Option<usize> {
         self.item_pos.get(item).filter(|&&p| p != u32::MAX).map(|&p| p as usize)
-    }
-}
-
-/// What lies under the pointer.
-#[derive(Clone, Copy, Debug, PartialEq)]
-enum Hit {
-    /// A segment: its position in the skyline's order.
-    Segment(usize),
-    /// A label of the axis: the time range it names.
-    Label(i64, i64),
-    /// The dots of the jump over empty units before tower `.0`.
-    Gap(usize),
-    /// The fade of a cut tower (or the mark above it), and its highest segment still seen (what a press takes).
-    Cut { tower: usize, pos: usize },
-}
-
-impl Hit {
-    /// The segment a press on it takes.
-    fn segment(self) -> Option<usize> {
-        match self {
-            Hit::Segment(pos) | Hit::Cut { pos, .. } => Some(pos),
-            Hit::Label(..) | Hit::Gap(_) => None,
-        }
-    }
-}
-
-/// Where the skyline lies in the view: `u` runs along the axis (lane positions, 0 at the first tower), `v` away
-/// from it (positive: up into the sky, or right in the vertical view; negative: the ground with the labels).
-#[derive(Clone, Copy, Default)]
-struct Frame {
-    area: Rect,
-    vertical: bool,
-    /// Screen coordinate across the axis where the axis lies.
-    axis: f32,
-    /// Screen coordinate along the axis of lane position 0.
-    zero: f32,
-    /// Room for the towers (pixels away from the axis).
-    sky: f32,
-    /// Pixels per unit of height.
-    unit: f32,
-}
-
-impl Frame {
-    fn point(&self, u: f32, v: f32) -> V2 {
-        if self.vertical { v2(self.axis + v, self.zero + u) } else { v2(self.zero + u, self.axis - v) }
-    }
-
-    fn rect(&self, u0: f32, u1: f32, v0: f32, v1: f32) -> Rect {
-        Rect::from_two_pos(self.point(u0, v0), self.point(u1, v1))
-    }
-
-    fn uv(&self, p: V2) -> (f32, f32) {
-        if self.vertical { (p.y - self.zero, p.x - self.axis) } else { (p.x - self.zero, self.axis - p.y) }
-    }
-
-    /// Screen coordinate along the axis of a point, and the view's extent along it.
-    fn along(&self, p: V2) -> f32 {
-        if self.vertical { p.y } else { p.x }
-    }
-
-    fn start(&self) -> f32 {
-        if self.vertical { self.area.top() } else { self.area.left() }
-    }
-
-    fn end(&self) -> f32 {
-        if self.vertical { self.area.bottom() } else { self.area.right() }
-    }
-
-    fn length(&self) -> f32 {
-        self.end() - self.start()
-    }
-
-    /// The lane positions in view.
-    fn lane_range(&self) -> (f32, f32) {
-        (self.start() - self.zero, self.end() - self.zero)
-    }
-}
-
-/// How a tower stands on screen: its height, whether it is cut at the reference height, and pixels per unit of its
-/// segments.
-#[derive(Clone, Copy)]
-struct Stand {
-    h: f32,
-    cut: bool,
-    scale: f32,
-}
-
-impl Stand {
-    /// How far the fade of a cut tower reaches down from its top.
-    fn fade(&self) -> f32 {
-        tm::CUT_FADE.min(self.h / 2.0)
-    }
-
-    /// A segment starting this high is hidden by the fade of a cut tower (none in a tower that is not cut).
-    fn hidden_from(&self) -> f32 {
-        if self.cut { self.h - self.fade() / 2.0 } else { f32::INFINITY }
-    }
-
-    /// The mark above a cut tower that stands for its hidden segments (selected ones, the keyboard's item).
-    fn mark(&self) -> (f32, f32) {
-        let v0 = self.h + tm::HIDDEN_GAP;
-        (v0, v0 + tm::HIDDEN_MARK)
-    }
-}
-
-/// A change of the pitch (zoom): from and to, keeping lane coordinate `anchor` (in pitches) at screen position
-/// `at` along the axis.
-#[derive(Clone, Copy)]
-struct Zoom {
-    from: f32,
-    to: f32,
-    start: f64,
-    duration: f32,
-    anchor: f32,
-    at: f32,
-}
-
-impl Zoom {
-    /// The pitch at time `now`, and whether the move is over.
-    fn at(&self, now: f64) -> (f32, bool) {
-        let t = if self.duration <= 0.0 { 1.0 } else { (((now - self.start) as f32) / self.duration).clamp(0.0, 1.0) };
-        let k = 1.0 - (1.0 - t).powi(3);
-        (self.from * (self.to / self.from).powf(k), t >= 1.0)
     }
 }
 
@@ -296,90 +177,6 @@ impl Default for Timeline {
     }
 }
 
-/// Pitches a skyline of `shape` takes along the axis: one per tower, a little more per jump.
-fn slots(shape: &Shape) -> f32 {
-    (shape.towers as f32 + shape.jumps as f32 * tm::JUMP_SHARE).max(1.0)
-}
-
-impl Timeline {
-    fn slots(&self, unit: TimeUnit) -> Option<f32> {
-        self.shapes.iter().find(|s| s.0 == unit).map(|s| slots(&s.1))
-    }
-
-    /// Room for the towers along the axis.
-    fn room(&self) -> f32 {
-        (self.frame.length() - 2.0 * tm::LANE_PAD).max(1.0)
-    }
-
-    /// Room before the first tower: the padding, and half the room left where the skyline is shorter than the view
-    /// (it stands in the middle).
-    fn lead(&self) -> f32 {
-        tm::LANE_PAD + ((self.room() - self.sky.length()) / 2.0).max(0.0)
-    }
-
-    /// The pitch that spreads the towers of `unit` over the view.
-    fn fit_pitch(&self, unit: TimeUnit) -> f32 {
-        self.slots(unit).map_or(tm::PITCH, |n| (self.room() / n).clamp(tm::PITCH_MIN, tm::PITCH_MAX))
-    }
-
-    /// The unit that tells the items apart best in stacks while its whole skyline fits the view at a readable
-    /// pitch.
-    fn pick_automatic(&self) -> TimeUnit {
-        let room = self.room();
-        timeline::automatic(&self.shapes, self.sorted.len(), |s| room / slots(s) >= tm::PITCH_COMFORT)
-    }
-
-    /// A tower's width.
-    fn bar(&self) -> f32 {
-        (self.sky.pitch() * tm::BAR_SHARE).max(tm::BAR_MIN)
-    }
-
-    /// How tower `i` stands on screen, grown by `grow`.
-    fn stand(&self, i: usize, grow: f32) -> Stand {
-        let units = self.sky.towers[i].units;
-        let cut = units > self.sky.reference;
-        let h = (units.min(self.sky.reference) * self.frame.unit).max(tm::TOWER_MIN).min(self.frame.sky) * grow;
-        // A tower raised to the least height spreads its segments over it.
-        let scale = if units * self.frame.unit < tm::TOWER_MIN { h / units.max(1e-3) } else { self.frame.unit * grow };
-        Stand { h, cut, scale }
-    }
-
-    /// Where the segment at position `pos` of a tower standing as `st` lies across the axis (at least a pixel); one
-    /// the fade of a cut tower hides is the tower's mark above it.
-    fn span(&self, pos: usize, st: Stand) -> (f32, f32) {
-        let v0 = self.sky.base[pos] * st.scale;
-        if v0 >= st.hidden_from() {
-            return st.mark();
-        }
-        let v1 = ((self.sky.base[pos] + self.sky.weight[pos]) * st.scale).min(st.h);
-        (v0, v1.max(v0 + 1.0))
-    }
-
-    /// The first position of tower `i` the fade hides (the end of the tower's positions where it hides none).
-    fn first_hidden(&self, i: usize, st: Stand) -> usize {
-        let r = self.sky.towers[i].positions();
-        r.start + self.sky.base[r.clone()].partition_point(|&b| b * st.scale < st.hidden_from())
-    }
-
-    /// The segment at position `pos` on screen (at full height); a hidden one is its tower's mark.
-    fn segment_rect(&self, pos: usize) -> Option<Rect> {
-        let i = self.sky.tower_of(pos)?;
-        let (v0, v1) = self.span(pos, self.stand(i, 1.0));
-        let u = self.sky.towers[i].u;
-        Some(self.frame.rect(u, u + self.bar(), v0, v1))
-    }
-
-    /// The time of the tower at screen position `along`, else of the nearest one.
-    fn time_at(&self, along: f32) -> Option<i64> {
-        let u = along - self.frame.zero;
-        let i = self.sky.tower_at(u).or_else(|| {
-            let i = self.sky.towers.partition_point(|t| t.u <= u);
-            Some(i.min(self.sky.towers.len().checked_sub(1)?))
-        })?;
-        Some(self.sky.towers[i].start)
-    }
-}
-
 impl Timeline {
     /// The scroll offset along the axis, and setting it.
     fn offset(&self, vcx: &ViewRead<'_>) -> f32 {
@@ -392,40 +189,6 @@ impl Timeline {
         } else {
             vcx.core.scroll.offset.x = offset;
         }
-    }
-
-    /// What lies under window point `p` in the last paint.
-    fn hit(&self, p: V2) -> Option<Hit> {
-        if !self.frame.area.contains(p) {
-            return None;
-        }
-        if let Some(&(_, from, to)) = self.labels.iter().find(|(r, ..)| r.contains(p)) {
-            return Some(Hit::Label(from, to));
-        }
-        let (u, v) = self.frame.uv(p);
-        // The bar with a little room around a thin one.
-        let slack = ((tm::BAR_MIN * 3.0 - self.bar()) / 2.0).max(0.0);
-        let next = self.sky.towers.partition_point(|t| t.u <= u);
-        if v.abs() <= tm::GAP_HOT
-            && next > 0
-            && self.sky.towers.get(next).is_some_and(|t| t.after_jump)
-            && u > self.sky.towers[next - 1].u + self.bar() + slack
-        {
-            return Some(Hit::Gap(next));
-        }
-        let i = self.sky.tower_at(u)?;
-        let du = u - self.sky.towers[i].u;
-        let st = self.stand(i, 1.0);
-        let top = if st.cut { st.mark().1 } else { st.h } + 1.0;
-        if du > self.bar() + slack || v < 0.0 || v > top {
-            return None;
-        }
-        let cut = st.cut && v >= st.h - st.fade();
-        // In the fade of a cut tower: its highest segment still seen, not one the fade hides.
-        let v = v.min(st.hidden_from() - 0.5);
-        let units = (v / st.scale).min(self.sky.towers[i].units);
-        let pos = self.sky.segment_at(i, units)?;
-        Some(if cut { Hit::Cut { tower: i, pos } } else { Hit::Segment(pos) })
     }
 
     /// The items in the skyline's order, while the towers were built for the items shown now; `None` between a
@@ -465,51 +228,6 @@ impl Timeline {
         let x = (seg.right() + 8.0).min(area.right() - tm::RENAME_WIDTH - 4.0).max(area.left() + 4.0);
         let y = (seg.center().y - height / 2.0).clamp(area.top() + 4.0, area.bottom() - height - 4.0);
         Some(Rect::from_min_size(v2(x, y), v2(tm::RENAME_WIDTH, height)))
-    }
-
-    /// The wheel and the zoom commands: the pitch grows (`factor` > 1) or shrinks around screen position `at`
-    /// along the axis; past its ends the next finer or coarser unit takes over.
-    fn zoom_at(&mut self, vcx: &mut ViewMut<'_>, factor: f32, at: f32, cx: &mut Context<FileList>) {
-        let target = self.zoom.map_or(self.pitch, |z| z.to) * factor;
-        let next = if target > tm::PITCH_MAX {
-            self.unit.finer()
-        } else if target < tm::PITCH_MIN {
-            self.unit.coarser()
-        } else {
-            None
-        };
-        if let Some(unit) = next.filter(|u| self.fitting.contains(u)) {
-            // The new unit starts with the skyline as long as the zoom would have made it.
-            let pitch = match (self.slots(self.unit), self.slots(unit)) {
-                (Some(old), Some(new)) => target * old / new,
-                _ => tm::PITCH,
-            };
-            self.pending_anchor = self.time_at(at).map(|t| (t, at));
-            self.pending_pitch = Some(pitch.clamp(tm::PITCH_MIN, tm::PITCH_MAX));
-            return self.set_unit_at(vcx, unit, cx);
-        }
-        self.fitted = false;
-        self.stop_glide();
-        let to = target.clamp(tm::PITCH_MIN, tm::PITCH_MAX);
-        let pitch = self.sky.pitch().max(1.0);
-        let anchor = (at - self.frame.zero) / pitch;
-        let duration = crate::anim::duration(tm::ZOOM_DURATION, &crate::shared::Shared::get(cx).settings);
-        let from = self.zoom.map_or(self.pitch, |z| z.at(crate::anim::now()).0);
-        self.zoom = Some(Zoom { from, to, start: crate::anim::now(), duration, anchor, at });
-        cx.notify();
-    }
-
-    /// One zoom step around the middle of the view (Ctrl+Plus, Ctrl+Minus).
-    pub(super) fn zoom_step(&mut self, vcx: &mut ViewMut<'_>, larger: bool, cx: &mut Context<FileList>) {
-        let factor = if larger { tm::ZOOM_STEP } else { 1.0 / tm::ZOOM_STEP };
-        let f = self.frame;
-        self.zoom_at(vcx, factor, (f.start() + f.end()) / 2.0, cx);
-    }
-
-    fn set_unit_at(&mut self, vcx: &mut ViewMut<'_>, unit: TimeUnit, cx: &mut Context<FileList>) {
-        self.unit_requested = unit != self.unit;
-        vcx.request(ListRequest::SetTimelineUnit(unit));
-        cx.notify();
     }
 
     /// The date the timeline shows: the sorted date column's, else the modified date.
