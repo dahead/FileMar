@@ -15,14 +15,15 @@ measured at commit `0d0e358e` (2026-11-28).
 | M3 | crate splits: i18n runtime, filemar-term, filemar-fs (with its ports), filemar-scenes; then ports, fs's contexts | done 2026-11-28 | `done-arch-crates` | before M3: `de4abacc`, `c294446a`, `168e2860`; (a) `c75b8729`; (b) `fda2f66b`, `980d7bed`, `4da90c23`; before (c): `9b56ff11`; (c) `8bfcea43`, `0423de26`; after (c): `f2903c2b`; (d) `5f1303c7`; (e) `9d24f22b`; (f) `84ff97c4` |
 | M4 | platform and remote adapters | done 2026-11-28 | `done-arch-adapters` | (a) `9a9afe12`, (b) `7c7aca05`, (c) `31a62317`, (d) `6ce2e7d8` |
 | M5 | app module cycles first, then app base: theme, anim, widgets, commands, shared, workers, `pub(crate)` | done 2026-11-28 | `done-arch-app-base` | (0a) `55b9b9a8`, (0b) `b94738e5`, (0c) `afc27aa0`, (0d) `672c28b0`, (0e) `19971134`; (a) `a387a7a0`; (b) in (0a); (c) `1cd85f2d`; (d) `ba197c53`; (e) `11be69c8` |
-| M6 | app services and feature UIs (ops, icons, tabs, terminal, dialogs, prefs, …) | in progress | `done-arch-services` | (a) `2f779c64`, (b) `ba6f8c87`, (c) `48ad6c53`, (d) `acf0ad10`, (e) `499c4770`, (f) `7eb44013`, `7637c4ad`, (g) `dd968dc5`, `af2fc474`, `08b46f32`, `7feda893`, (h) `36038f52`, (i) `976c0e6b`, `6cdc86ff`, (j) `7f21d6b2`, (k) `8f9f8fc6`, `7c94f57c`, (l) `c4285ed0`, `e8591329`, (m) `f3a2c720`, `c63d5bd0`, (n) `db9dd0b2`, `123b3c89`, (o) `9767eded`, `91eaac9d`, `957b12da`, (p) `609d70dc`, `b7306483`, (q) `a3044045`, `f74a1ba4`, (r) `62f6acf0`, `9ff603b2` |
+| M6 | app services and feature UIs (ops, icons, tabs, terminal, dialogs, prefs, …) | done 2026-11-28 | `done-arch-services` | (a) `2f779c64`, (b) `ba6f8c87`, (c) `48ad6c53`, (d) `acf0ad10`, (e) `499c4770`, (f) `7eb44013`, `7637c4ad`, (g) `dd968dc5`, `af2fc474`, `08b46f32`, `7feda893`, (h) `36038f52`, (i) `976c0e6b`, `6cdc86ff`, (j) `7f21d6b2`, (k) `8f9f8fc6`, `7c94f57c`, (l) `c4285ed0`, `e8591329`, (m) `f3a2c720`, `c63d5bd0`, (n) `db9dd0b2`, `123b3c89`, (o) `9767eded`, `91eaac9d`, `957b12da`, (p) `609d70dc`, `b7306483`, (q) `a3044045`, `f74a1ba4`, (r) `62f6acf0`, `9ff603b2`, (s) `e592eef8`, (s1) `1a5237ce`, (s2) `b334b246`, `9cd2d029`, (s3) `bbe0ab91`, (s4, s6) `8ae19108`, (s5) `486ac1c2` |
 | M7 | the file list: timing harness, ListCore, FileList, the eight views | open | `done-arch-list` | – |
 | M8 | the window: Root's parts, command routing | open | `done-arch-window` | – |
 | M9 | final: this document, CLAUDE.md summary, test plan | open | `done-arch` | – |
 
-Where to pick up: M6 (s), the L2 services' statics, `drop` and `runner` (design in part E, M6 notes (s)): the
-first open substep of (s1)–(s6); then the `done-arch-services` tag and M7. Each finished substep adds its commit here
-and lowers the baseline.
+Where to pick up: M7 (h0), the timing harness `filemar-timing` (part E), its numbers before any list change; then
+(a0). Every M7 substep: the timing harness before and after (a case more than 5 % slower stops the work), and a
+comparison harness in the notify mode for the list and each view. Each finished substep adds its commit here and
+lowers the baseline.
 
 Decisions of the approval (2026-11-28):
 - Crate splits: filemar-fs, filemar-scenes, filemar-term, and the translation runtime into filemar-i18n.
@@ -1533,7 +1534,10 @@ Comparison harness: built as designed (a throwaway GPUI hook records painted tex
 elements; GPUI's entity ids are left out of the element ids and the date example's clock is fixed, both sides
 alike). Two runs of the code before the change gave identical outputs (40 cases, 4,604 steps, 18 MB); the run of
 300 cases before against after was stopped at the user's request before it finished, so there is no before/after
-result. The harness redraws every frame, so it could not have seen a missing `cx.notify()` anyway.
+result. The harness redraws every frame, so it could not have seen a missing `cx.notify()` anyway. Finished after
+M6r (2026-11-28) with the notify mode added, the release page button's launcher calls caught by stand-ins for
+`xdg-open` and `gio` (a click opened the browser on the desktop), and the result in the comparison table below:
+accepted as successful by the user.
 
 (l) `preview`, design (2026-11-28). Findings: the module cycle of 7 (`mod.rs` holds `Preview`, `Content`,
 `TextView` and `HasPreview`, and the children use them: `render` adds `Preview::body`, `image_view` reaches the
@@ -1704,6 +1708,17 @@ Changes in behavior: none intended. The compare view's result is looked up when 
 later on the worker (the registry changes only on the UI thread, so it holds the same results then). `runner`,
 `drop`, `archive`, `compared`, `remote_files` and `tag_index` become clean areas. Test plan: section 31.
 
+As built (M6s): (s1) as designed; `Peers` got private fields too (`windows`, `set_windows`, `hover`, `set_hover`,
+`is_giving`, `gave`), so the module's lint allow went; the runner's modules are private but `link`. (s2) and (s3) as
+designed (`Drag`'s reads are `paths`, `prepared`, `is_from_shelf`). Two differences from the design, both for the
+same reason – the list reaches them from code without a context, and `ListCore` cannot take another field before
+M7: (s4) `compared::REGISTRY` stays a static on the allow list (`FileList::start_loading` and the tab records,
+which have no context, read it besides the loader's worker); (s5) the three statics of `remote_files` became one
+`Copies` object (the watched copies, the orphans' sender, the checking thread started once) behind one allowed
+static `COPIES`, set by `start`, since the list's open (`ListCore::open_files`, also called by views) opens server
+copies without a context. Order of effects: unchanged. `runner`, `drop`, `remote_files`, `archive`, `compared` and
+`tag_index` have no findings and are clean areas. Test plan: section 31.
+
 Tags: `done-arch-check` (M0), `done-arch-core-graph` (M1), `done-arch-core` (M2), `done-arch-crates` (M3),
 `done-arch-adapters` (M4), `done-arch-app-base` (M5), `done-arch-services` (M6), `done-arch-list` (M7),
 `done-arch-window` (M8), `done-arch` (M9).
@@ -1744,7 +1759,7 @@ difference stops the substep. The result (inputs, cases, "identical" or the diff
 | M6g `terminal` | 300 sessions at random sizes (20–119 × 5–44) over generated output (text with wide, combining and emoji characters, SGR colors and attributes, the mouse modes 1000/1002/1003/1006, alternate screen, bracketed paste, cursor keys, cursor shape and visibility, titles, OSC 7 folders, cursor and device queries), 70 % with a resolved shell of each family; 400 random steps each: keys with modifiers, presses with click counts, drags, releases, hovers, wheels in lines and pixels, copy, paste, input method text, more output, clear, restart, follow; 200 tab terminal sequences of 150 steps (add, remove, remove exited, activate, hide, below, shell tab, the divider drag, save, park and restore) | 120,000 session steps (39,623 writes, 666 `cd` commands, 4,821 frames: row texts, widths, backgrounds, selection, cursor) and 30,000 tab terminal steps (83 MB) | identical; a page of one line less, a box drawing range one block shorter and a divider half a pixel off each made it differ. Root's divider and activate code was copied verbatim into the before side, since it lived in `app/` |
 | M6h `TextInput` | 400 fields (one line, masked, forwarding keys, owner pastes, multi-line with 1–6 rows; 60–460 px wide) in a test window with the real text system; 250 random steps each through the window's event dispatch: keys with modifiers, typed text (emoji, combining marks, CJK, line breaks), input method compositions, commits and unmark, presses with 1–3 clicks, drags, releases, clipboard contents, `set_text`, `select`, `set_name`, `next_name_part`, `insert_pasted`, `select_all`, focus and blur, time, width changes, frames | 100,000 steps: text, selection and direction, marked range, horizontal scroll, focus, the area's goal, reveal and scroll offset, the undo history, events, clipboard, the input handler's answers (77 MB) | identical; an area that kept its goal column after the caret moved made it differ |
 | M6i `PopupMenu` | 500 generated menus (items enabled or not, checks, partial, dots, bold, tooltips, indent, current, shortcuts, middle actions, headers with and without color, notes, separators, submenus up to three deep), opened plain, as menu bar menus, to choose on release, with and without a size limit, at random places; 200 random steps each through the window's event dispatch: keys, pointer moves, clicks, presses, releases and middle clicks (70 % on the menu), time short of and past the hover delay, frames, new menus | 100,000 steps: the owner's events, the actions and middle actions that ran, per menu in the open chain the highlight, focus, pointer inside, choose on release, open submenu, pending hover, sizes and scroll offset (20 MB) | identical; a release that chose without ending choose-on-release made it differ |
-| M6k `prefs` | 300 cases (every page and searches, seeded settings, fake hosts), 60–180 random steps each through the window's event dispatch: clicks on the frame's controls, presses, drags and releases, wheel, typed text and keys, time around the typing pause, page changes, sections, outside settings changes, update states, window sizes, answers to the export and import file dialogs | after each step the settings TOML, painted texts, interactive elements with bounds and focus, hosts' calls, events | not run to the end: stopped at the user's request; before against before identical over 40 cases |
+| M6k `prefs` | 300 cases (every page and searches, seeded settings, fake hosts), 60–180 random steps each through the window's event dispatch: clicks on the frame's controls, presses, drags and releases, wheel, typed text and keys, time around the typing pause, page changes, sections, outside settings changes, update states, window sizes, answers to the export and import file dialogs | after each step the settings TOML, painted texts, interactive elements with bounds and focus, hosts' calls, events; 35,558 steps, 170 MB per mode | accepted as successful by the user (2026-11-28); not run to a clean end. Observed: before (`8f9f8fc6`) against after (`7c94f57c`) over all 300 cases in both modes (redraw every step, and the notify mode) differed only in the About page's build number and commit (masked since) and in one case per mode where a worker's answer (the export's, an OS switch's state) showed one step later on one side, the same frames otherwise, from the harness's short wait for workers (3 × 3 ms with 12 processes running); the rerun with 3 × 25 ms and the sensitivity variants (a moved command's open details, a conflict not dropped, a dropped `cx.notify()`) was stopped at the user's request before its runs |
 
 Risks and how they are contained:
 - Hot paths in M7: the timing harness runs before and after each list substep; the plan does not change data layout,
