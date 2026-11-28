@@ -27,6 +27,15 @@ pub struct BytePair<'a> {
     pub stamp: FileStamp,
 }
 
+/// The verdict on a pair of folders.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Verdict {
+    pub same: bool,
+    /// The verdict rests on a pair of files that could not be read, whose times stood in for their bytes: it is no
+    /// content result (and must not be kept as one).
+    pub unread: bool,
+}
+
 /// Compares folder pairs below two roots (the two lists' folders).
 pub struct TreeCompare<'a> {
     reader: &'a dyn DirReader,
@@ -51,7 +60,8 @@ impl<'a> TreeCompare<'a> {
     }
 
     /// Whether everything below `a` and `b` is the same. `key` names the pair (passed on, extended, to `bytes`);
-    /// `bytes` compares the contents of two files of equal size (`None`: unreadable, their times decide).
+    /// `bytes` compares the contents of two files of equal size (`None`: unreadable, their times decide, and a
+    /// "same" verdict, or a "different" one from that pair, says [`Verdict::unread`]).
     pub fn same(
         &self,
         a: &Path,
@@ -59,29 +69,30 @@ impl<'a> TreeCompare<'a> {
         key: &str,
         control: &Control,
         bytes: &mut dyn FnMut(&BytePair) -> Option<bool>,
-    ) -> Result<bool, Cancelled> {
+    ) -> Result<Verdict, Cancelled> {
         let mut levels: Vec<Level> = vec![(a.to_path_buf(), b.to_path_buf(), key.to_owned())];
         let mut by_bytes: Vec<FileStampedPair> = Vec::new();
         while let Some(level) = levels.pop() {
             control.checkpoint()?;
             if !self.same_level(level, &mut levels, &mut by_bytes) {
-                return Ok(false);
+                return Ok(Verdict { same: false, unread: false });
             }
         }
+        let mut unread = false;
         for (a, b, key, stamp) in &by_bytes {
             control.checkpoint()?;
             let same = bytes(&BytePair { a, b, key, stamp: *stamp });
             // A compare stopped while reading gives no bytes either: that is no verdict, not one by the times.
             control.checkpoint()?;
-            let same = match same {
-                Some(same) => same,
-                None => self.options.time_order(stamp.1[0], stamp.1[2]) == Ordering::Equal,
-            };
-            if !same {
-                return Ok(false);
+            match same {
+                // A difference read from the bytes is a content result, whatever earlier pairs could not be read.
+                Some(false) => return Ok(Verdict { same: false, unread: false }),
+                Some(true) => {}
+                None if self.options.time_order(stamp.1[0], stamp.1[2]) == Ordering::Equal => unread = true,
+                None => return Ok(Verdict { same: false, unread: true }),
             }
         }
-        Ok(true)
+        Ok(Verdict { same: true, unread })
     }
 
     /// Compares the entries of one pair of folders: subfolders to enter go to `levels`, files whose bytes decide to

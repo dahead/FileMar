@@ -130,13 +130,14 @@ pub(super) fn run(job: Job, control: &Control, progress: &Progress, cache: &Mute
                 Some((read_at, same)) if read_at == stamp => same,
                 _ => {
                     let mut bytes = |pair: &BytePair| same_bytes(pair, control, cache);
-                    let Ok(same) = walk.same(&path_a, &path_b, &key, control, &mut bytes) else { break };
+                    let Ok(verdict) = walk.same(&path_a, &path_b, &key, control, &mut bytes) else { break };
                     let mut cache = lock(cache);
-                    // A stopped compare's verdict is not kept: it may rest on times where bytes were wanted.
-                    if cache.generation == generation && !control.is_cancelled() {
-                        cache.trees.insert(key, (stamp, same));
+                    // A verdict that rests on times where bytes were wanted (a file that could not be read, or a
+                    // stopped compare) is not kept: comparing again reads that file again.
+                    if cache.generation == generation && !verdict.unread && !control.is_cancelled() {
+                        cache.trees.insert(key, (stamp, verdict.same));
                     }
-                    same
+                    verdict.same
                 }
             };
             result.settle((i, j), same);
