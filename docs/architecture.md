@@ -20,7 +20,7 @@ measured at commit `0d0e358e` (2026-11-28).
 | M8 | the window: Root's parts, command routing | open | `done-arch-window` | – |
 | M9 | final: this document, CLAUDE.md summary, test plan | open | `done-arch` | – |
 
-Where to pick up: M6 after (b) the base statics (part E, M6 notes); in general the first open step, at its first open substep (part E lists them). Each finished substep adds its
+Where to pick up: M6 after (c) the platform's failure static (part E, M6 notes); in general the first open step, at its first open substep (part E lists them). Each finished substep adds its
 commit here and lowers the baseline.
 
 Decisions of the approval (2026-11-28):
@@ -1148,6 +1148,8 @@ threads use by design, set once at the start: `trace::TRACE` (written by every t
 so none needed another design. The theme color records' private `dark` (and metro's `lines`) are `pub(crate)` like
 their other fields, so they are plain records; `allocator`, `anim`, `commands`, `command_menu`, `keys`, `notice`,
 `theme` and `trace` are clean areas, of the base modules only `widgets` is left (`TextInput`, `PopupMenu`, `Pen`).
+(c) The platform's failure static, which also holds the log sink since M5e, is `failure::FAILURE_AND_LOG` (type
+`Outlets`, a doc comment on each field), so its name says both.
 
 Tags: `done-arch-check` (M0), `done-arch-core-graph` (M1), `done-arch-core` (M2), `done-arch-crates` (M3),
 `done-arch-adapters` (M4), `done-arch-app-base` (M5), `done-arch-services` (M6), `done-arch-list` (M7),
