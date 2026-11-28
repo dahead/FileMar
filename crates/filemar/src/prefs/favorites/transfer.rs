@@ -5,7 +5,7 @@
 
 use super::super::{Msg, SettingsDialog};
 use filemar_core::i18n::t;
-use filemar_core::places::{Favorite, format_path_list, parse_path_list};
+use filemar_core::navigation::{Favorite, format_path_list, parse_path_list};
 use filemar_core::tf;
 use gpui::{Context, PathPromptOptions};
 use std::path::PathBuf;

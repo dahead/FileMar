@@ -3,7 +3,7 @@
 use super::super::rows::update_settings;
 use super::entries::{Apply, Op};
 use crate::shared::Shared;
-use filemar_core::places::{Favorite, Favorites as _, set_hidden};
+use filemar_core::navigation::{Favorite, Favorites as _, set_hidden};
 use gpui::App;
 use std::rc::Rc;
 
@@ -19,7 +19,7 @@ fn remove(index: usize, cx: &mut App) -> Option<Removed> {
     let case = filemar_platform::current().path_case();
     let settings = &Shared::get(cx).settings;
     let favorite = settings.favorites.get(index)?.clone();
-    let hidden = filemar_core::places::is_hidden(&settings.hidden_favorites, favorite.path(), case);
+    let hidden = filemar_core::navigation::is_hidden(&settings.hidden_favorites, favorite.path(), case);
     let path = favorite.path().to_owned();
     update_settings(cx, |s| {
         s.favorites.remove_path(&path, case);

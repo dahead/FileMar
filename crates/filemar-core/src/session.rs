@@ -2,7 +2,7 @@
 //! sessions and recent folders. Saved often, so it is separate from the settings.
 
 use crate::folder_colors::Rgb;
-use crate::history::{History, RecentFolders};
+use crate::navigation::{History, RecentFolders};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 

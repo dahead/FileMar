@@ -6,7 +6,7 @@ use crate::commands::Cmd;
 use crate::list::{FileList, FolderViewState, ListEvent};
 use crate::shared::Shared;
 use filemar_core::listing::sort::SortOrder;
-use filemar_core::places::{Favorite, Favorites as _};
+use filemar_core::navigation::{Favorite, Favorites as _};
 use gpui::{AppContext as _, BorrowAppContext as _, Context, Entity, Window};
 
 impl Root {

@@ -14,7 +14,7 @@ use crate::widgets::button;
 use crate::widgets::controls::{disabled_button, error_color, help_text, link};
 use entries::{Entry, ListSpec};
 use filemar_core::i18n::t;
-use filemar_core::places::{Favorite, is_hidden};
+use filemar_core::navigation::{Favorite, is_hidden};
 use filemar_core::settings::Settings;
 use filemar_core::tf;
 use gpui::{Context, ParentElement as _, StatefulInteractiveElement as _, Styled as _, div, px};

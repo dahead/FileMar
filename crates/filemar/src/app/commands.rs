@@ -7,7 +7,7 @@ use crate::prefs::Page;
 use crate::shared::Shared;
 use crate::tabs::menu::TabCmd;
 use crate::windows;
-use filemar_core::places::{Favorite, Favorites as _};
+use filemar_core::navigation::{Favorite, Favorites as _};
 use gpui::{BorrowAppContext as _, Context, Window, point, px};
 
 impl Root {

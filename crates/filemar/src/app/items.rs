@@ -10,7 +10,7 @@ use crate::list::FileList;
 use crate::shared::Shared;
 use crate::sidebar::Row;
 use filemar_core::copy_path::{PathFormat, PathStyle, format_paths};
-use filemar_core::places::Favorites as _;
+use filemar_core::navigation::Favorites as _;
 use gpui::{App, Context, Entity, Window};
 use std::path::{Path, PathBuf};
 

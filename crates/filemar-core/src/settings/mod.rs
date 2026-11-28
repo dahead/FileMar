@@ -109,11 +109,11 @@ pub struct Settings {
     pub show_status_bar: bool,
     pub show_command_bar: bool,
     /// The favorite folders and files, in the navigation pane's order.
-    pub favorites: Vec<crate::places::Favorite>,
+    pub favorites: Vec<crate::navigation::Favorite>,
     /// Favorites the navigation pane leaves out (kept in the list; Settings → Favorites).
     pub hidden_favorites: Vec<String>,
     /// Order and visibility of the navigation pane's sections.
-    pub sidebar_sections: crate::sidebar::SectionLayout,
+    pub sidebar_sections: crate::navigation::SectionLayout,
 
     // Startup and windows
     pub restore_tabs: bool,

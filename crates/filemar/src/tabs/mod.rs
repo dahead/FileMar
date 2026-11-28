@@ -20,7 +20,7 @@ pub mod title;
 
 use crate::list::FileList;
 use filemar_core::folder_colors::Rgb;
-use filemar_core::history::History;
+use filemar_core::navigation::History;
 use filemar_core::place::{Place, PlaceKind};
 use filemar_core::session::{TabGroup, TabState};
 use filemar_core::settings::NewTabPosition;

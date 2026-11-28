@@ -4,7 +4,7 @@
 use super::Root;
 use crate::commands::Cmd;
 use crate::shared::Shared;
-use filemar_core::places::Favorites as _;
+use filemar_core::navigation::Favorites as _;
 use gpui::{App, Window};
 
 impl Root {

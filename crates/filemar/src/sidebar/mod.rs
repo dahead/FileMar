@@ -61,7 +61,7 @@ pub enum SideAction {
 }
 
 /// A section of the pane (order and visibility are settings).
-pub use filemar_core::sidebar::SidebarSection as Section;
+pub use filemar_core::navigation::SidebarSection as Section;
 
 /// The platform's location group listed in `section` (`None` for the favorites).
 fn location_group(section: Section) -> Option<LocationGroup> {
@@ -313,8 +313,8 @@ fn folder_row(section: Section, path: PathBuf) -> Row {
 /// The favorite folders and files in their order (without the ones hidden in the navigation pane).
 fn favorite_rows(settings: &Settings, case: PathCase) -> Vec<Row> {
     let hidden = &settings.hidden_favorites;
-    let shown = |f: &&filemar_core::places::Favorite| !filemar_core::places::is_hidden(hidden, f.path(), case);
-    let row = |f: &filemar_core::places::Favorite| {
+    let shown = |f: &&filemar_core::navigation::Favorite| !filemar_core::navigation::is_hidden(hidden, f.path(), case);
+    let row = |f: &filemar_core::navigation::Favorite| {
         let path = PathBuf::from(f.path());
         if !f.is_file() {
             return folder_row(Section::Favorites, path);

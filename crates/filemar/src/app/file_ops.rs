@@ -556,8 +556,13 @@ pub(super) fn favorites_follow(shared: &mut Shared, moved: &[(PathBuf, PathBuf)]
     let settings = &mut shared.settings;
     let mut changed = false;
     for (from, to) in moved {
-        changed |=
-            filemar_core::places::follow_move(&mut settings.favorites, &mut settings.hidden_favorites, from, to, case);
+        changed |= filemar_core::navigation::follow_move(
+            &mut settings.favorites,
+            &mut settings.hidden_favorites,
+            from,
+            to,
+            case,
+        );
     }
     changed
 }

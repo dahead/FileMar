@@ -112,8 +112,8 @@ impl Page {
     }
 
     /// The page and its section (heading's message id) that manage the list of a navigation pane section.
-    pub fn managing(section: filemar_core::sidebar::SidebarSection) -> Option<(Page, &'static str)> {
-        use filemar_core::sidebar::SidebarSection as S;
+    pub fn managing(section: filemar_core::navigation::SidebarSection) -> Option<(Page, &'static str)> {
+        use filemar_core::navigation::SidebarSection as S;
         match section {
             S::Favorites => Some((Page::Navigation, FAVORITES_SECTION)),
             S::Tags => Some((Page::Navigation, TAGS_SECTION)),
