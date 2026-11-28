@@ -1,0 +1,36 @@
+//! Runs one file operation on the calling thread: copy and move through the engine, delete, trash.
+
+use super::engine;
+use super::op::{OpContext, OpKind, OpOutcome, OpRequest};
+use super::progress::{Phase, Progress};
+use super::trash;
+use crate::control::Control;
+use crate::place::ItemPath;
+use std::path::{Path, PathBuf};
+
+/// Runs `request` on the calling thread.
+pub fn run(request: &OpRequest, ctx: &OpContext, control: &Control, progress: &Progress) -> OpOutcome {
+    progress.set_phase(Phase::Scanning);
+    let mut outcome = OpOutcome::default();
+    let server = request.involves_server();
+    match request.kind {
+        OpKind::Copy | OpKind::Move => match &request.target {
+            Some(target) => engine::run(request, target, ctx, control, progress, &mut outcome),
+            None => outcome.error(Path::new(""), crate::i18n::t("ops.no_target_folder")),
+        },
+        OpKind::Delete => engine::delete(&request.sources, ctx, control, progress, &mut outcome),
+        // Servers have no trash.
+        OpKind::Trash if server => {
+            for source in &request.sources {
+                outcome.error(&source.to_path_buf(), crate::i18n::t("remote.no_trash"));
+            }
+        }
+        OpKind::Trash => {
+            let sources: Vec<PathBuf> = request.sources.iter().map(ItemPath::to_path_buf).collect();
+            trash::trash(&sources, ctx, control, progress, &mut outcome)
+        }
+    }
+    outcome.cancelled = control.is_cancelled();
+    progress.set_phase(if outcome.cancelled { Phase::Cancelled } else { Phase::Done });
+    outcome
+}

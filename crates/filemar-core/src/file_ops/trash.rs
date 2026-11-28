@@ -1,6 +1,7 @@
-//! Move to the recycle bin / trash through the platform's [`Trash`](super::Trash), in batches.
+//! Move to the recycle bin / trash through the platform's [`Trash`](super::op::Trash), in batches.
 
-use super::{OpContext, OpOutcome, Phase, Progress};
+use super::op::{OpContext, OpOutcome};
+use super::progress::{Phase, Progress};
 use crate::control::Control;
 use std::path::PathBuf;
 

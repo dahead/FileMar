@@ -2,17 +2,24 @@
 //! computer a read-only flag in the way is taken off through [`Files::unlock`](crate::vfs::Files), which
 //! opens nothing to other users. Servers have no trash: their items always go for good.
 
-use super::totals::totals;
-use super::{resolve, sides};
+use super::start::{resolve, sides};
 use crate::control::{Cancelled, Control};
-use crate::file_ops::{OpContext, OpOutcome, Phase, Progress};
+use crate::file_ops::op::{OpContext, OpOutcome};
+use crate::file_ops::progress::{Phase, Progress};
+use crate::file_ops::totals::totals;
 use crate::i18n::t;
 use crate::place::ItemPath;
 use crate::vfs::{EntryKind, Vfs};
 use std::path::{Path, PathBuf};
 
 /// Deletes `sources` with everything below them, counted first (items).
-pub fn delete(sources: &[ItemPath], ctx: &OpContext, control: &Control, progress: &Progress, outcome: &mut OpOutcome) {
+pub(crate) fn delete(
+    sources: &[ItemPath],
+    ctx: &OpContext,
+    control: &Control,
+    progress: &Progress,
+    outcome: &mut OpOutcome,
+) {
     let mut sides = sides(ctx, sources.iter().any(|s| !s.is_local()));
     let resolved: Vec<_> = sources.iter().filter_map(|s| resolve(&mut sides, s, outcome)).collect();
     // Cancelled while counting: the partial count only feeds the progress of an operation that stops.

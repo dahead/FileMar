@@ -1,9 +1,14 @@
 //! Totals of bytes and items for the progress display, on any file system. Linked folders are not entered.
 
 use crate::control::{Cancelled, Completion, Control};
-use crate::file_ops::scan::Totals;
 use crate::vfs::{EntryKind, Vfs};
 use std::path::{Path, PathBuf};
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Totals {
+    pub bytes: u64,
+    pub items: u64,
+}
 
 /// Totals of `path` including everything below it; partial once `control` is cancelled.
 pub(super) fn totals(fs: &dyn Vfs, path: &Path, control: &Control) -> Totals {

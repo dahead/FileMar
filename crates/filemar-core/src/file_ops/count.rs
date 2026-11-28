@@ -4,8 +4,8 @@
 //! finishes without copying it (moved by a rename, skipped, refused) is dropped from the count – or, when it was
 //! counted already, booked as done – so the percentage still ends at 100.
 
-use super::Progress;
-use super::scan::Totals;
+use super::progress::Progress;
+use super::totals::Totals;
 use crate::control::Control;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 

@@ -34,8 +34,6 @@ cycle filemar::widgets::menu 2
 cycle filemar::windows 3
 cycle filemar_core::archive 6
 cycle filemar_core::compare_files 3
-cycle filemar_core::file_ops 5
-cycle filemar_core::file_ops::engine 2
 cycle filemar_core::settings 2
 cycle filemar_platform 10
 cycle filemar_platform::linux 6
@@ -327,8 +325,6 @@ impl-outside filemar::Timeline crates/filemar/src/list/timeline/zoom.rs 8
 impl-outside filemar::ViewStates crates/filemar/src/list/view.rs 3
 impl-outside filemar::preview::Preview crates/filemar/src/preview/render.rs 1
 impl-outside filemar_core::ArchiveIndex crates/filemar-core/src/archive/cache.rs 1
-impl-outside filemar_core::Engine crates/filemar-core/src/file_ops/engine/copy.rs 9
-impl-outside filemar_core::Engine crates/filemar-core/src/file_ops/engine/item.rs 5
 impl-outside filemar_core::Room crates/filemar-core/src/fps/layout.rs 3
 impl-outside filemar_core::Scene crates/filemar-core/src/scape/behind.rs 1
 impl-outside filemar_core::Scene crates/filemar-core/src/scape/found.rs 1
@@ -448,7 +444,6 @@ object-with-children filemar::Timeline 16
 object-with-children filemar::preview::Preview 9
 object-with-children filemar_core::Builder 3
 object-with-children filemar_core::Comparison 1
-object-with-children filemar_core::Engine 4
 object-with-children filemar_core::Tree 1
 open-field-use filemar::BarState 26
 open-field-use filemar::NavBar 28

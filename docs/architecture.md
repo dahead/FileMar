@@ -845,7 +845,15 @@ folder, replies); an `Emulator` borrows the three for one `feed` and dispatches 
 have private fields, `reflow` works on rows only, the cell attribute flags are `Cell::BOLD` … instead of the nested
 `attrs` module. `Term`'s `bell` flag (set by BEL, read nowhere) is gone. Found on the way: RIS (`ESC c`) also forgets
 this computer's host names, so after `reset` a shell's folder report naming the host is ignored (fixed in its own
-commit).
+commit, `ec83bf6a`). (b) `file_ops` and `file_ops::engine` are facades: the request and outcome types are in `op`,
+`run` in `run`, the generic count in `file_ops::totals` (which ended the `scan` ↔ `engine` cycle). `Engine`
+(`transfer.rs`) coordinates one copy or move source by source and owns its parts: `ConflictAsk` (the handler and the
+"for all" answer), `Planner` (the target folder's identity cache: into itself, the source's own folder) and `Copier`
+(copying, and the record of what a move copied); `Pair` answers the stateless path questions (in the way, free name,
+same item), `Cx` carries what every part reads. The plan's `Remover` is a function (`remove::remove_copied`): it has no
+state of its own. Found on the way, in the progress display: a move or replace can book a few bytes more than were
+counted (`1282634/1282593`), and a move refused as "into itself" through a link leaves the bar at 0 of the counted
+items; both are noted for a later look, not fixed in M2.
 
 Tags: `done-arch-check` (M0), `done-arch-core-graph` (M1), `done-arch-core` (M2), `done-arch-crates` (M3),
 `done-arch-adapters` (M4), `done-arch-app-base` (M5), `done-arch-services` (M6), `done-arch-list` (M7),
@@ -883,6 +891,7 @@ difference stops the substep. The result (inputs, cases, "identical" or the diff
 | substep | inputs | cases | result |
 |---|---|---:|---|
 | M2a `Term` | 5 recorded streams (`ls` with colors and combining marks, `nvim`, `less`, `top`, `bash` with OSC 0/7 and cursor queries), each at 3 sizes and scrollbacks, fed in random chunks with resizes; 400 generated streams (text, wide and combining characters, emoji sequences, C0, ESC, CSI with random parameters, SGR, all modes, OSC) with resizes | 2,478 dumps of rows, stamps, cursor, modes, title, folder, replies, `text` and `word_at` (119 MB) | identical; a one-character change in backspace made it differ |
+| M2b `Engine` | 30 generated trees (files of 0 B to 300 KB, folders three deep, links to files and folders, dangling links, FIFOs, read-only files) with a target holding part of them again (copies, changed files, hard links); copy and move on one file system and across two (`/dev/shm` ↔ scratch), each with replace, skip and keep both for all, alternating answers, cancel by answer, cancel after the 1st and 3rd file copy; copy and move into the own folder, a folder into itself by path and through a link, delete, trash; undo and redo of every outcome through `undo::undo` | 1,020 operations, 820 conflicts asked, 1,320 undo/redo steps: outcomes, conflicts, trees (content hash, mode, mtime, link targets), progress phase | identical; inverting "for all" made it differ. The progress numbers are not compared: in the current code the count thread races with the transfer, so two runs of the same build differ there |
 
 Risks and how they are contained:
 - Hot paths in M7: the timing harness runs before and after each list substep; the plan does not change data layout,

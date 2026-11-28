@@ -1,6 +1,7 @@
 //! Scan phase: totals of bytes and items on this computer for the progress display and the job queue. Linked
 //! folders are not entered.
 
+pub(crate) use super::totals::Totals;
 use crate::control::{Completion, Control};
 use crate::paths::PathCase;
 use crate::vfs::Files;
@@ -8,12 +9,6 @@ use crate::vfs::LocalFs;
 use std::fs;
 use std::path::Path;
 use std::sync::{Arc, OnceLock};
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(crate) struct Totals {
-    pub bytes: u64,
-    pub items: u64,
-}
 
 /// Totals of one path including everything below it; once `control` is cancelled it ends early with what it
 /// counted so far ([`Completion::Stopped`]).
@@ -32,7 +27,7 @@ pub(crate) fn add_totals(
     control: &Control,
     limit: &dyn Fn(&Totals) -> bool,
 ) -> Completion {
-    super::engine::add_totals(local(), path, t, control, limit)
+    super::totals::add_totals(local(), path, t, control, limit)
 }
 
 /// This computer's file system for counting, which needs nothing of the platform's [`Files`].

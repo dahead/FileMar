@@ -1,7 +1,8 @@
 //! Link drops: a symbolic link to each source in a target folder. Links are made with the source's name or a given
 //! one (a free variant when it is taken, e.g. dropping into the source's own folder).
 
-use super::{OpOutcome, Phase, Progress};
+use super::op::OpOutcome;
+use super::progress::{Phase, Progress};
 use crate::naming::unique_name;
 use std::ffi::OsString;
 use std::io;
