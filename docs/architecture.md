@@ -20,7 +20,7 @@ measured at commit `0d0e358e` (2026-11-28).
 | M8 | the window: Root's parts, command routing | open | `done-arch-window` | – |
 | M9 | final: this document, CLAUDE.md summary, test plan | open | `done-arch` | – |
 
-Where to pick up: M6 after (f) `tabs` (part E, M6 notes (f), as built), next `terminal`. Then `terminal`, `widgets::TextInput` and `widgets::PopupMenu` (each with its comparison harness), `dialogs`, `prefs`, `preview`, `shelf_view`, `sidebar`, `nav`, `jobs`, `sync`, `update`; in general the first open step, at its first open substep (part E lists them). Each finished substep adds its
+Where to pick up: M6 after (f) `tabs` (part E, M6 notes (f), as built): next `terminal`, then `widgets::TextInput` and `widgets::PopupMenu` (each with its comparison harness), `dialogs`, `prefs`, `preview`, `shelf_view`, `sidebar`, `nav`, `jobs`, `sync`, `update`; in general the first open step, at its first open substep (part E lists them). Each finished substep adds its
 commit here and lowers the baseline.
 
 Decisions of the approval (2026-11-28):
