@@ -3,7 +3,8 @@
 //! ```text
 //! limit fields 12 | limit methods 30 | limit lines 600
 //! crate-edge <package> <package>               an allowed Cargo dependency between workspace packages
-//! layer <crate> <n> <module>…                  top-level modules of a crate in layer n (higher uses lower)
+//! layer <crate> <n> <module>…                  top-level modules of a crate in layer n (higher uses lower);
+//!                                              `self` is the crate root's own items (default: the top)
 //! same-layer <crate> <module> <module>         an allowed edge inside one layer
 //! static <crate>::<module>::<NAME> <reason>    an allowed static or thread_local
 //! thread <file or folder prefix> <reason>      where threads may be started

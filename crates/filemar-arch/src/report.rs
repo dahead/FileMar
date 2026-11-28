@@ -48,6 +48,19 @@ pub(crate) fn render(model: &Model, rules: &Rules) -> String {
             }
         }
     }
+    out.push_str("\nTop-level edges (module → used modules with their uses):\n\n");
+    for ((target, level), edges) in graph::levels(model).iter().filter(|((_, level), _)| level.is_empty()) {
+        let _ = (level, writeln!(out, "`{}`:", model.ws.targets[*target].name));
+        let mut from = "";
+        for ((a, b), uses) in edges {
+            if a != from {
+                let _ = write!(out, "\n- {a} →");
+                from = a;
+            }
+            let _ = write!(out, " {b} {}", uses.count);
+        }
+        out.push_str("\n\n");
+    }
     out.push_str("\n| type | fields | inherent fns | files with inherent impl |\n|---|---:|---:|---:|\n");
     let mut ids: Vec<usize> = (0..model.types.len()).collect();
     ids.sort_by_key(|&id| std::cmp::Reverse(model.types[id].methods));

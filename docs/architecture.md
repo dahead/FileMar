@@ -10,7 +10,7 @@ measured at commit `0d0e358e` (2026-11-28).
 |---|---|---|---|---|
 | Phase 1 | analysis, target, rules, plan (this document) | done 2026-11-28, approved with changes, amended after the review (below) | – | `566a7767`, `d288bdf4`, `c260cd7d` |
 | M0 | architecture check, baseline, lints | done 2026-11-28 | `done-arch-check` | `ddfa962e` |
-| M1 | core: cycles and leaf contexts | in progress: (a)–(e) done | `done-arch-core-graph` | (a) `50ebe2aa`, (b) `de3d1785`, (c) `ecb9a11e`, (d) `692daadb`, (e) this commit |
+| M1 | core: cycles and leaf contexts | in progress: (a)–(f) done | `done-arch-core-graph` | (a) `50ebe2aa`, (b) `de3d1785`, (c) `ecb9a11e`, (d) `692daadb`, (e) `66f6fdda`, (f) this commit |
 | M2 | core: objects (Term, Engine, Scene, …), facades, `pub` | open | `done-arch-core` | – |
 | M3 | crate splits: i18n runtime, filemar-term, filemar-fs (with its ports), filemar-scenes | open | `done-arch-crates` | – |
 | M4 | platform and remote adapters | open | `done-arch-adapters` | – |
@@ -319,12 +319,12 @@ file system cycle.
 filemar-i18n            gettext model, plural rules, extractor, and the translation runtime (t, tf!, tn!)
     ↑
 filemar-fs              the file system domain: places, listings, reading, Vfs, transfers, archives, compare,
-    ↑   ↑               rename, undo, search, tags, the server model and its ports
+    ↑   ↑               rename, search, folder colors, the server model and its ports
     │   filemar-scenes  the scene models of the special views (landscape, timeline, metro, first person,
     │   filemar-term    platformer, space, calendar, library); the terminal emulator
     ↑   ↑
 filemar-core            the application model: settings, session, stores, navigation (favorites, history, recent
-    ↑                   folders), launching, cloud, update (one port: the launch lookup)
+    ↑                   folders), tags, undo, jobs, launching, cloud, update (ports: launch lookup, tag store)
     ↑──────────────┐
 filemar-platform   filemar-remote      adapters: platform implements fs's file system ports and defines the
     ↑              ↑                   app's OS ports (Platform, areas); remote implements fs's server ports
@@ -341,9 +341,9 @@ call it (today's core module names, the fs/scenes context in brackets) and who i
 |---|---|---|---|
 | `DirReader` | fs `listing` | `search`, `saved_search` (fs `search`); `compare`, `compare_files` (fs `compare`); `disk_usage`, `folder_sizes` (fs `usage`); `scape`, `calendar`, `library` (scenes); the app's loader | platform (Linux, Windows) |
 | `Files` | fs `vfs` | `vfs::LocalFs`, `file_ops` (fs `transfer`), `archive` (extract, compress), `compare_files` (collect, link) | platform (Linux, Windows); fs's portable scan stand-in |
-| `Attributes` | fs `vfs` | `file_ops` (attribute copy), `undo` (restore) | platform (Linux, Windows) |
-| `Trash` | fs `transfer` | `file_ops`, `compare_files` (unlink), `undo` (revert) | platform (`trash.rs`) |
-| `TagStore` | fs `tags` | `undo` (revert); the app's tagging and tag index | platform (Linux, Windows) |
+| `Attributes` | fs `vfs` | `file_ops` (attribute changes); core `undo` (restore) | platform (Linux, Windows) |
+| `Trash` | fs `transfer` | `file_ops`, `compare_files` (unlink); core `undo` (revert) | platform (`trash.rs`) |
+| `TagStore` | core `tags` | `undo` (revert); the app's tagging and tag index | platform (Linux, Windows) |
 | `PlaceRules` | fs `path` | `place` (`PlaceKind::of`, parents), core `launch` | fs's default rules; platform (`place_rules()`); the app's archive and op specs |
 | `ConflictHandler` | fs `transfer` | the transfer engine (asks per conflict) | fs (the queue-backed handler); the app's conflict dialog feeds it |
 | `RemoteFs`, `RemoteWriter` | fs `server` | `remote::vfs::RemoteVfs` | remote (`sftp`, `ftp`) |
@@ -425,12 +425,13 @@ it defines no object types itself). Only facades are `pub mod` in a library crat
 | `compare` | `compare`, `compare_files` | `CompareMode`, `Comparison`, `CompareResult`, `Keep`, `LinkPair`, `link`, `unlink` | `Comparison` (folder compare), `CompareResult` (duplicates, content) |
 | `rename` | `rename` | `RenamePlan`, `RenameProblem`, `execute` | `RenamePlan` |
 | `search` | `search`, `saved_search` | `Search`, `Scope`, `content_search`, `SavedSearch` | `Search` (one running search) |
-| `tags` | `tags` | `TagStore` (port), `TagIndex`, `Tag` | `TagIndex` |
 | `usage` | `disk_usage`, `folder_sizes`, `hash`, `media` | `DiskUsage`, `FolderSizes`, `hash_file`, `MediaInfo` | `DiskUsage` tree |
-| `undo` | `undo` | `UndoEntry`, `UndoStack`, `UndoEntry::from_outcome`, `revert` | `UndoStack`; top of fs (uses transfer, rename, compare) |
-| `job` | `file_ops::job`, `file_ops::start` (moved in M1c) | `Job`, `JobResult`, `start` | `Job`: one worker thread with its control, progress and result; above undo, since a result carries its undo entry (the producers below return their `OpOutcome`) |
+| `colors` | `folder_colors` | `FolderColors`, `Rgb`, `PALETTE` | `FolderColors` (a color per folder, inherited; scenes and tags read it) |
 
-Edges inside fs follow the table's order; the M1 changes that make the cycle go are listed in part E.
+Edges inside fs follow the dependency order written in the rules file (`layer filemar_core …`, by band: base, fs,
+term, scenes, application model); the M1 changes that made the cycle go are listed in part E. M1 moved `undo`, `job`
+and `tags` to the application model (undo also reverts tags, folder colors and saved searches; only core's undo and
+the app call `TagStore`) and `folder_colors` to fs (scenes and tags read it).
 
 #### filemar-scenes
 One context per view, each with the same facade shape: a `Model` built from a listing or a scan, a `Scan` input (the
@@ -457,9 +458,12 @@ objects, each owning its state.
 | `settings` | `Settings` (record, embeds the scene preferences from filemar-scenes), `kinds` (`ViewMode`, `Column`, `IconSizes`, `Theme`, …), `import`/`export` | `Settings` is a persisted record (exception to the field limit, reason: the TOML format is frozen); access rules in B.5 |
 | `session` | `Session`, `WindowSession`, `TabState` | records |
 | `navigation` (today `places`, `history`, `shelf`, `stack`, `sidebar`; renamed so it is not confused with fs's `Place`) | `Favorites`, `RecentFolders`, `History`, `Shelf`, `Stack`, `Sidebar` layout | `History`, `RecentFolders`, `Favorites` (private fields) |
-| `folders` | `FolderView`, `FolderColors`, `FolderApps`, `Zoom` | `FolderViews` (saved views) |
+| `folders` | `FolderView`, `FolderApps`, `Zoom` | `FolderViews` (saved views) |
 | `launch` | `LaunchRequest`, `CustomCommand`, `ShellInfo` (today `terminal::shell`), `command_line`, `address`, `copy_path`, `LaunchLookup` (port) | values |
 | `cloud` | `RsyncPair`, `RememberedServer`, `CloudSettings`, `CloudFolder` | `RsyncPair` |
+| `tags` | `TagStore` (port), `TagIndex`, `Tag` | `TagIndex` |
+| `undo` | `UndoEntry`, `UndoStack`, `UndoEntry::from_outcome`, `revert` | `UndoStack`; reverts transfers, renames, links, and also tags, folder colors and saved searches, so it is application model (moved from fs in M1) |
+| `job` (from `file_ops::job`, `file_ops::start`, M1c) | `Job`, `JobResult`, `start` | `Job`: one worker thread with its control, progress and result; above undo, since a result carries its undo entry (the producers below return their `OpOutcome`) |
 | `update` | `check`, `verify`, `Package`, `PackageKind` | – |
 
 ### B.3 Communication patterns
@@ -726,6 +730,7 @@ crates, so the lock gains no crate:
 ```sh
 cargo run -p filemar-arch -- check        # fails on any violation that is not in the baseline, or above its count
 cargo run -p filemar-arch -- baseline     # rewrites the baseline after violations were removed (never raises a count)
+cargo run -p filemar-arch -- baseline --accept   # takes the findings a rules change brought (new layers), never a code change's
 cargo run -p filemar-arch -- report       # the measurements of part A (types, spread, edges, statics)
 ```
 
@@ -776,7 +781,7 @@ noted here, not built. The platform crate gets the Windows cross-check whenever 
 | step | substeps (one commit each unless noted) | size | risk | leaves the baseline |
 |---|---|---|---|---|
 | M0 | `filemar-arch` crate on `syn` (facts, model, rules, checks, baseline, report); rules file; baseline; workspace lints with module allows; CLAUDE.md command list gets the check | M (~1.2k lines) | low | – |
-| M1 | core cycles (plus the rename of core's `places` context to `navigation`): (a) `ViewMode`, `Column`, `IconSizes` to `settings::kinds` leaf used by `folder_view`/`zoom`, which take values instead of `Settings`; (b) `Files`, `FileIdentity`, `remove_entry` from `file_ops` to `vfs`; (c) `UndoEntry` built in `undo` from `OpOutcome` (no `file_ops→undo`); (d) `vfs::resolve` up into `file_ops` (`Sides`); (e) `RemotePath` into a `remote::url` leaf below `place`; archive names by extension into `place`; `NEEDS_HOST` into `remote`; (f) upward `super::` uses in `file_ops`, `archive`, `listing` replaced by sibling or facade paths | S–M | low | core `cycle`, `edge` |
+| M1 | core cycles (plus the rename of core's `places` context to `navigation`): (a) `ViewMode`, `Column`, `IconSizes` to `settings::kinds` leaf used by `folder_view`/`zoom`, which take values instead of `Settings`; (b) `Files`, `FileIdentity`, `remove_entry` from `file_ops` to `vfs`; (c) `UndoEntry` built in `undo` from `OpOutcome` (no `file_ops→undo`); (d) `vfs::resolve` up into `file_ops` (`Sides`); (e) `RemotePath` into a `remote::url` leaf below `place`; archive names by extension into `place`; `NEEDS_HOST` into `remote`; (f) core's layers in the rules file (`edge` checked for core; `undo`, `job`, `tags` counted as application model, `folder_colors` as fs; the `terminal` → `launch` edges stay for M3b); (g) the parent–child cycles inside core's modules: each `mod.rs` that defines items its children use becomes a facade over a leaf; (h) `places` with `history`, `shelf`, `stack`, `sidebar` becomes the `navigation` context | S–M | low | core `cycle`, `edge` |
 | M2 | core objects: (a) `Term` → `Term`, `Screen`, `Grid`, `Parser`, `Modes`; (b) `Engine` → `Planner`, `Copier`, `Remover`, `ConflictAsk`; (c) `scape::Scene` (6 files), `Room`, `Row`, `ArchiveIndex`, `CursorShape` impls into their files; (d) core open objects (25) → private fields with methods (`Skyline`, `Player`, `Body`, `Camera`, `History`, `CompareResult`, …); (e) objects with children (15) into leaf files, facade `mod.rs`; `launch::Lookup` becomes the `LaunchLookup` port; (f) `pub mod` only for facades, `unreachable_pub` on core | L | medium (Term, Engine: a comparison harness each) | core: all kinds |
 | M3 | crate splits, each mechanical with path renames and a string-literal comparison: (a) i18n runtime into filemar-i18n, the catalogs `git mv`'d to `crates/filemar-i18n/i18n/`, the tool's, scripts' and CLAUDE.md's paths updated, extractor and tool only in the binary target; (b) `terminal::shell` into `launch`, then filemar-term; (c) `cloud::server` addresses into `remote`, then filemar-fs with its ports; (d) filemar-scenes with its preferences records and `RootEntries`; core's `Settings`/`Session` embed the records | L (mechanical) | low–medium (build scripts, the catalogs' embedding) | `crate-edge` |
 | M4 | platform: `common/`, no adapter → facade edge, `pub` minimal, statics with reasons; remote: same, and its edge to platform goes (the SSH agent comes in as remote's `AgentSocket` port, which the app wires to `network().ssh_agent()`) | S–M | low (Windows cross-check) | platform, remote |

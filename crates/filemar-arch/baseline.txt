@@ -101,6 +101,9 @@ edge filemar watch->windows 1
 edge filemar widgets->commands 80
 edge filemar widgets->shared 5
 edge filemar windows->runner 6
+edge filemar_core terminal->copy_path 1
+edge filemar_core terminal->custom_commands 1
+edge filemar_core terminal->launch 2
 impl-outside filemar::app::Root crates/filemar/src/app/address.rs 6
 impl-outside filemar::app::Root crates/filemar/src/app/address_go.rs 9
 impl-outside filemar::app::Root crates/filemar/src/app/archive.rs 5

@@ -62,7 +62,7 @@ fn edges_and_cycles(model: &Model, rules: &Rules, out: &mut Vec<Finding>) {
             out.push(finding("cycle", area.clone(), in_cycles, at.clone(), area.clone()));
         }
         let Some(layers) = rules.layers.get(krate).filter(|_| level.is_empty()) else { continue };
-        let layer = |m: &str| if m == SELF { Some(usize::MAX) } else { layers.get(m).copied() };
+        let layer = |m: &str| layers.get(m).copied().or((m == SELF).then_some(usize::MAX));
         for ((from, to), uses) in &edges {
             let allowed = match (layer(from), layer(to)) {
                 (Some(a), Some(b)) => {

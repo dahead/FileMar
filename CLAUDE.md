@@ -34,6 +34,7 @@ cargo run -p filemar-i18n -- check            # fails on an id without English t
 cargo run -p filemar-i18n -- new <code> <name> "<plural forms>"   # new language, copied from English, fuzzy
 cargo run -p filemar-arch -- check            # architecture rules (crates/filemar-arch/rules.txt) against the baseline
 cargo run -p filemar-arch -- baseline         # rewrite the baseline after findings went away (it never raises a count)
+cargo run -p filemar-arch -- baseline --accept   # take findings a rules change brought (new layers), never a code change's
 cargo run -p filemar-arch -- report           # sizes, spread impls, cycles, the largest types
 # cross checks of the platform crate; CARGO_FEATURE_PURE=1 builds blake3 without its C code, which would need the
 # other system's C compiler
