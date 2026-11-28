@@ -63,6 +63,6 @@ impl UpdateHost for SharedUpdates {
     }
 
     fn install(&self, cx: &mut App) {
-        crate::runner::install_update(cx);
+        crate::window_list::process(cx).install_update(cx);
     }
 }

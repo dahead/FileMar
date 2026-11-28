@@ -78,6 +78,13 @@ pub fn kind_of(path: &Path) -> filemar_fs::path::PlaceKind {
     filemar_fs::path::PlaceKind::of(path, &LearnedFolders)
 }
 
+/// Whether `folder` can take new items: not virtual (This PC, the trash, a tag, search or compare view), not inside an
+/// archive; a server's folder can. A virtual folder's text is a relative path: files sent there would land in a
+/// folder of that name in the working directory.
+pub fn takes_items(folder: &Path) -> bool {
+    !folder.as_os_str().is_empty() && kind_of(folder).takes_items()
+}
+
 /// Checks the components of `path` with an archive ending on disk: real folders are remembered, an archive file ends
 /// the check (and is forgotten as a folder). Blocking; the folder loader calls it on its worker.
 pub fn learn(path: &Path) {

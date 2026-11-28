@@ -102,7 +102,7 @@ impl SplitUi {
 
     fn end_drag(&mut self, cx: &mut Context<Root>) {
         self.drag = None;
-        crate::windows::session::schedule_save(cx);
+        crate::window_list::schedule_save(cx);
         cx.notify();
     }
 }
@@ -144,7 +144,7 @@ impl Root {
             self.tabs.split(active, folder);
         }
         self.activate_tab(self.tabs.active, window, cx);
-        crate::windows::session::schedule_save(cx);
+        crate::window_list::schedule_save(cx);
     }
 
     /// Focuses half `index` of the shown split view (a press in it, Tab, F6).

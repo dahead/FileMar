@@ -304,7 +304,7 @@ impl Root {
         target: PathBuf,
         cx: &mut Context<Self>,
     ) {
-        if paths.is_empty() || !crate::drop::takes_items(&target) {
+        if paths.is_empty() || !crate::archive::takes_items(&target) {
             return;
         }
         if read_only {

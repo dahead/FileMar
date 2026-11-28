@@ -27,6 +27,37 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::{Arc, OnceLock};
 
+/// The window's side of drag and drop: what a drop does in the window it lands in. The window layer implements it
+/// and installs it once at the start ([`set_host`]); before that, drops do nothing.
+pub trait DropHost {
+    /// The UI font of `window`, for the drag's badge.
+    fn ui_font(&self, window: &Window, cx: &App) -> Option<gpui::SharedString>;
+    /// Whether a drag from outside carries a window's tabs instead of files.
+    fn carries_tabs(&self, paths: &ExternalPaths) -> bool;
+    /// A drop of `paths` on `window`: when it carries tabs, they come to the window (true: the drop is handled).
+    fn drop_tabs(&self, paths: &ExternalPaths, window: &mut Window, cx: &mut App) -> bool;
+    /// The dropped `paths` get the tag `tag`.
+    fn tag(&self, paths: Vec<PathBuf>, tag: &str, window: &mut Window, cx: &mut App);
+    /// Links to the dragged items in `folder`.
+    fn link(&self, drag: &Drag, folder: PathBuf, window: &mut Window, cx: &mut App);
+    /// Copies or moves the dragged items into `folder` as an operation of `window` (items of an archive from their
+    /// extracted copies, waiting for them if the extraction still runs).
+    fn transfer(&self, kind: OpKind, drag: &Drag, folder: PathBuf, window: &mut Window, cx: &mut App);
+}
+
+struct Host(&'static dyn DropHost);
+
+impl gpui::Global for Host {}
+
+/// Installs the window's side of drag and drop (once, at the start).
+pub fn set_host(host: &'static dyn DropHost, cx: &mut App) {
+    cx.set_global(Host(host));
+}
+
+fn host(cx: &App) -> Option<&'static dyn DropHost> {
+    cx.try_global::<Host>().map(|h| h.0)
+}
+
 /// Real files for items that only exist inside an archive (extracted to a temporary folder), or the error.
 pub type Prepared = Arc<Extraction>;
 
@@ -171,13 +202,6 @@ pub struct Target {
     pub to_shelf: bool,
 }
 
-/// Whether `folder` can take new items: not virtual (This PC, the trash, a tag, search or compare view), not inside an
-/// archive; a server's folder can. A virtual folder's text is a relative path: files sent there would land in a
-/// folder of that name in the working directory.
-pub fn takes_items(folder: &Path) -> bool {
-    !folder.as_os_str().is_empty() && crate::archive::kind_of(folder).takes_items()
-}
-
 thread_local! {
     /// The target found while painting this frame, and the one the badge shows (found in the previous frame).
     static HOVER: RefCell<(Option<Target>, Option<Target>)> = const { RefCell::new((None, None)) };
@@ -206,7 +230,7 @@ impl Drag {
     pub fn effect_into(&self, folder: &Path, keys: DragKeys) -> DropEffect {
         let Some(first) = self.paths.first() else { return DropEffect::None };
         let case = self.case;
-        if !takes_items(folder) {
+        if !crate::archive::takes_items(folder) {
             return DropEffect::None;
         }
         let same_folder = first.parent().is_some_and(|p| case.path_key(p) == case.path_key(folder));
@@ -271,7 +295,7 @@ pub fn start_drag<S: DragSource + 'static>(
         let (items, in_archive) = source.drag_items(cx);
         let filled = drag.fill(items, in_archive, source.is_shelf(), cx);
         HOVER.with_borrow_mut(|h| *h = (None, None));
-        let font = window.root::<crate::app::Root>().flatten().and_then(|r| r.read(cx).ui_font());
+        let font = host(cx).and_then(|h| h.ui_font(window, cx));
         cx.new(|_| DragBadge { drag: Some(filled), offset, font })
     }
 }
@@ -318,7 +342,7 @@ pub fn target<E: InteractiveElement>(element: E, folder: Option<PathBuf>, highli
         })
         .drag_over::<ExternalPaths>(move |style, paths, window, cx| {
             // Tabs another window's drag carries are no files.
-            if crate::app::carries_tabs(paths) {
+            if host(cx).is_some_and(|h| h.carries_tabs(paths)) {
                 return style;
             }
             let d = Drag::external(paths, cx);
@@ -330,7 +354,7 @@ pub fn target<E: InteractiveElement>(element: E, folder: Option<PathBuf>, highli
             }
         })
         .on_drop::<ExternalPaths>(move |paths, window, cx| {
-            if crate::app::drop_carried_tabs(paths, window, cx) {
+            if host(cx).is_some_and(|h| h.drop_tabs(paths, window, cx)) {
                 return;
             }
             if let Some(folder) = f4.as_ref() {
@@ -348,16 +372,16 @@ pub fn tag_target<E: InteractiveElement>(element: E, tag: String, highlight: Rgb
         .drag_over::<FileDrag>(
             move |style, drag, _, _| if drag.current().is_some() { style.bg(highlight) } else { style },
         )
-        .drag_over::<ExternalPaths>(
-            move |style, paths, _, _| if crate::app::carries_tabs(paths) { style } else { style.bg(highlight) },
-        )
+        .drag_over::<ExternalPaths>(move |style, paths, _, cx| {
+            if host(cx).is_some_and(|h| h.carries_tabs(paths)) { style } else { style.bg(highlight) }
+        })
         .on_drop::<FileDrag>(move |drag, window, cx| {
             if let Some(d) = drag.current() {
                 tag_dropped(d.paths.to_vec(), &tag, window, cx);
             }
         })
         .on_drop::<ExternalPaths>(move |paths, window, cx| {
-            if !crate::app::drop_carried_tabs(paths, window, cx) {
+            if !host(cx).is_some_and(|h| h.drop_tabs(paths, window, cx)) {
                 tag_dropped(paths.paths().to_vec(), &other, window, cx);
             }
         })
@@ -379,8 +403,8 @@ pub fn shelf_target<E: InteractiveElement>(element: E, highlight: Rgba) -> E {
             }
             _ => style,
         })
-        .drag_over::<ExternalPaths>(move |style, paths, window, _| {
-            if crate::app::carries_tabs(paths) {
+        .drag_over::<ExternalPaths>(move |style, paths, window, cx| {
+            if host(cx).is_some_and(|h| h.carries_tabs(paths)) {
                 return style;
             }
             shelf(window);
@@ -394,15 +418,15 @@ pub fn shelf_target<E: InteractiveElement>(element: E, highlight: Rgba) -> E {
             }
         })
         .on_drop::<ExternalPaths>(move |paths, window, cx| {
-            if !crate::app::drop_carried_tabs(paths, window, cx) {
+            if !host(cx).is_some_and(|h| h.drop_tabs(paths, window, cx)) {
                 crate::shelf::add_unknown(paths.paths().to_vec(), cx);
             }
         })
 }
 
 fn tag_dropped(paths: Vec<PathBuf>, tag: &str, window: &mut Window, cx: &mut App) {
-    if let Some(root) = window.root::<crate::app::Root>().flatten() {
-        root.update(cx, |root, cx| root.tag_paths(paths, tag, cx));
+    if let Some(host) = host(cx) {
+        host.tag(paths, tag, window, cx);
     }
 }
 
@@ -425,36 +449,31 @@ pub fn drop_into(drag: &Drag, folder: PathBuf, window: &mut Window, cx: &mut App
     if drag.from_shelf && effect != DropEffect::None {
         crate::shelf::remove(&drag.paths, cx);
     }
+    let Some(host) = host(cx) else { return };
     let kind = match effect {
         DropEffect::Copy => OpKind::Copy,
         DropEffect::Move => OpKind::Move,
-        DropEffect::Link => {
-            let Some(root) = window.root::<crate::app::Root>().flatten() else { return };
-            let paths = drag.paths.to_vec();
-            root.update(cx, |root, cx| root.make_links(paths, folder, cx));
-            return;
-        }
+        DropEffect::Link => return host.link(drag, folder, window, cx),
         DropEffect::None => return,
     };
-    let Some(root) = window.root::<crate::app::Root>().flatten() else { return };
-    let origin = root.read(cx).id.clone();
-    let Some(prepared) = drag.prepared.clone() else {
-        crate::ops::start(kind, drag.paths.to_vec(), Some(folder), &origin, cx);
-        return;
+    host.transfer(kind, drag, folder, window, cx);
+}
+
+/// For `.external_drag_payload::<FileDrag>(crate::drop::external_payload)` on list rows: what GPUI hands to the
+/// system when the drag leaves the window (Wayland). ZIP items go as their extracted copies once ready.
+pub fn external_payload(drag: &FileDrag, _: &mut Window, _: &mut App) -> Option<gpui::ExternalDragPayload> {
+    let drag = drag.current()?;
+    let entries: Vec<(std::path::PathBuf, bool)> = match drag.prepared.as_ref().map(|p| p.get()) {
+        None => drag.paths.iter().cloned().zip(drag.dirs.iter().copied().chain(std::iter::repeat(false))).collect(),
+        Some(Some(Ok(paths))) => {
+            if let Some(p) = &drag.prepared {
+                p.keep();
+            }
+            paths.iter().map(|p| (p.clone(), p.is_dir())).collect()
+        }
+        Some(_) => return None,
     };
-    prepared.keep();
-    root.update(cx, move |_, cx| {
-        crate::worker::run(
-            cx,
-            "zip-drop",
-            move || prepared.take(),
-            move |root, result, cx| match result {
-                None => {}
-                Some(Ok(paths)) => crate::ops::start(OpKind::Copy, paths, Some(folder), &origin, cx),
-                Some(Err(e)) => root.show_message(filemar_i18n::tf!("common.cannot_extract_archive", e), true, cx),
-            },
-        );
-    });
+    Some(gpui::ExternalDragPayload::Files(gpui::FileDragPaths::new(entries)))
 }
 
 /// The view that follows the pointer during a drag: "Move to Documents · 3 items" for the target under it.

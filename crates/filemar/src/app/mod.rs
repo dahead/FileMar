@@ -82,8 +82,7 @@ mod volumes;
 mod window_ops;
 
 pub use compare_files::show_compare_result;
-pub use dnd::external_payload;
-pub use tab_drag_out::{carries_tabs, drop_carried_tabs};
+pub(crate) use dnd::WindowDrops;
 
 use crate::list::{FileList, ListEvent};
 use crate::shared::Shared;
@@ -141,7 +140,7 @@ pub struct Root {
 impl Root {
     pub fn new(session: WindowSession, font: Option<String>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let chrome = chrome::Chrome::new(&session, cx);
-        let bundle = crate::windows::TabBundle {
+        let bundle = crate::window_list::TabBundle {
             tabs: session.tabs,
             groups: session.groups,
             active: session.active_tab,

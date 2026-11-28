@@ -5,7 +5,7 @@
 //! go out on one worker thread, so the UI never waits for another process.
 
 use super::{Inbound, Inbox};
-use crate::windows::TabBundle;
+use crate::window_list::{GroupCmd, PeerWindow, TabBundle};
 use filemar_platform::peers::{self, PeerServer};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -40,7 +40,7 @@ pub enum PeerRequest {
     Take { window: String, ids: Vec<u64>, from: u32, to: String, x: f32 },
     /// A change of a group of this process' window `window`, from the settings of another process; window ids in
     /// `cmd` are already this process' ones.
-    Group { window: String, cmd: crate::prefs::groups::GroupCmd },
+    Group { window: String, cmd: GroupCmd },
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -48,30 +48,6 @@ pub enum PeerAnswer {
     #[default]
     Done,
     Windows(Vec<PeerWindow>),
-}
-
-/// A window of another process.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct PeerWindow {
-    pub pid: u32,
-    /// `<pid>/<session id>` of the window (its own process sends the bare session id).
-    pub id: String,
-    pub title: String,
-    /// The window on screen (logical pixels: x, y, width, height); `None` where the system does not tell.
-    pub rect: Option<[i32; 4]>,
-    /// Number of tabs.
-    #[serde(default)]
-    pub tabs: usize,
-    /// Tab groups in tab bar order (the settings' tab groups page).
-    #[serde(default)]
-    pub groups: Vec<crate::windows::GroupInfo>,
-}
-
-impl PeerWindow {
-    pub fn contains(&self, (px, py): (f32, f32)) -> bool {
-        self.rect
-            .is_some_and(|[x, y, w, h]| px >= x as f32 && py >= y as f32 && px < (x + w) as f32 && py < (y + h) as f32)
-    }
 }
 
 /// Results of the worker for the UI thread.

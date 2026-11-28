@@ -6,7 +6,7 @@ use crate::commands::Cmd;
 use crate::prefs::Page;
 use crate::shared::Shared;
 use crate::tabs::menu::TabCmd;
-use crate::windows;
+use crate::window_list;
 use filemar_core::navigation::{Favorite, Favorites as _};
 use gpui::{BorrowAppContext as _, Context, Window, point, px};
 
@@ -88,7 +88,7 @@ impl Root {
                     self.open_new_window(&folder, cx);
                 }
             }
-            Cmd::ReopenClosedWindow => cx.defer(windows::reopen_closed),
+            Cmd::ReopenClosedWindow => cx.defer(|cx| window_list::process(cx).reopen_closed(cx)),
             Cmd::CloseWindow => self.close_window(window, cx),
             Cmd::FullScreen => self.chrome.toggle_full_screen(window),
             Cmd::FullScreenCycle => self.chrome.cycle_full_screen(window),

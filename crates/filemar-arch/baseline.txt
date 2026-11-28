@@ -1,5 +1,4 @@
 # filemar-arch baseline: <kind> <key> <count>. Written by `cargo run -p filemar-arch -- baseline`.
-cycle filemar 10
 cycle filemar::anim 2
 cycle filemar::app 26
 cycle filemar::app::shelf 2
@@ -29,26 +28,6 @@ cycle filemar::theme::palettes 2
 cycle filemar::update 2
 cycle filemar::widgets 3
 cycle filemar::widgets::menu 2
-cycle filemar::windows 3
-edge filemar app->runner 15
-edge filemar app->windows 55
-edge filemar dialogs->list 1
-edge filemar dialogs->prefs 1
-edge filemar drop->app 10
-edge filemar drop->shelf 3
-edge filemar find->app 1
-edge filemar find->list 14
-edge filemar list->app 1
-edge filemar list->windows 2
-edge filemar prefs->toolbar 10
-edge filemar prefs->windows 1
-edge filemar runner->windows 44
-edge filemar shelf->app 3
-edge filemar shelf->toolbar 10
-edge filemar shelf->windows 1
-edge filemar tabs->drop 1
-edge filemar tabs->windows 3
-edge filemar windows->runner 6
 impl-outside filemar::BatchRename crates/filemar/src/dialogs/rename_view.rs 4
 impl-outside filemar::Calendar crates/filemar/src/list/calendar/day_list.rs 7
 impl-outside filemar::Calendar crates/filemar/src/list/calendar/grid.rs 7
@@ -248,7 +227,7 @@ impl-outside filemar::Scape crates/filemar/src/list/scape/trail.rs 4
 impl-outside filemar::SettingsDialog crates/filemar/src/prefs/rows.rs 1
 impl-outside filemar::SettingsDialog crates/filemar/src/prefs/view.rs 6
 impl-outside filemar::ShelfUi crates/filemar/src/app/shelf/fly.rs 3
-impl-outside filemar::ShelfView crates/filemar/src/shelf/footer.rs 1
+impl-outside filemar::ShelfView crates/filemar/src/shelf_view/footer.rs 1
 impl-outside filemar::Sidebar crates/filemar/src/sidebar/tree.rs 1
 impl-outside filemar::Space crates/filemar/src/list/space/icicle.rs 2
 impl-outside filemar::Space crates/filemar/src/list/space/input.rs 7
@@ -349,7 +328,7 @@ mixed-fields filemar::list::selection::Selection 3
 mixed-fields filemar::list::timeline::input::InputState 1
 mixed-fields filemar::prefs::rows::Rows 5
 mixed-fields filemar::preview::Preview 2
-mixed-fields filemar::shelf::motion::Rows 1
+mixed-fields filemar::shelf_view::motion::Rows 1
 mixed-fields filemar::update::State 2
 mixed-fields filemar::widgets::pen::Pen 3
 object-with-children filemar::Anim 1
@@ -432,7 +411,7 @@ open-object filemar::list::scape::live::Live 2
 open-object filemar::list::selection::Selection 3
 open-object filemar::prefs::rows::Rows 5
 open-object filemar::preview::Preview 2
-open-object filemar::shelf::motion::Rows 1
+open-object filemar::shelf_view::motion::Rows 1
 open-object filemar::tabs::drag::Drag 7
 open-object filemar::widgets::pen::Pen 3
 open-object filemar_i18n_bin::Catalog 3
@@ -463,14 +442,14 @@ settings-write crates/filemar/src/list/plat/kind.rs 1
 settings-write crates/filemar/src/list/tags.rs 1
 settings-write crates/filemar/src/main.rs 1
 settings-write crates/filemar/src/prefs/backup.rs 1
-settings-write crates/filemar/src/prefs/rows.rs 1
 settings-write crates/filemar/src/preview/pane.rs 1
 settings-write crates/filemar/src/runner/exit.rs 1
+settings-write crates/filemar/src/runner/link.rs 1
 settings-write crates/filemar/src/runner/tray.rs 2
 settings-write crates/filemar/src/shelf/mod.rs 4
 settings-write crates/filemar/src/sync/mod.rs 1
 settings-write crates/filemar/src/windows/open.rs 2
-settings-write crates/filemar/src/windows/session.rs 2
+settings-write crates/filemar/src/windows/session.rs 1
 static filemar::allocator::GLOBAL 1
 static filemar::allocator::LAST_ACTIVITY 1
 static filemar::allocator::RELEASE_PENDING 1

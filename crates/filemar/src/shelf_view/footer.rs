@@ -15,8 +15,8 @@ use gpui::{
 impl ShelfView {
     /// Where the items go and the two actions, plus the items that no longer exist.
     pub(super) fn footer(&self, count: usize, p: &Palette, cx: &mut Context<Self>) -> AnyElement {
-        let target = self.root.upgrade().and_then(|r| r.read(cx).shelf_target(cx));
-        let missing = super::missing_count(cx);
+        let target = self.window.target(cx);
+        let missing = crate::shelf::missing_count(cx);
         let usable = count - missing;
         let caption = match &target {
             Some(folder) => tf!("shelf.target", folder_name(folder)),
@@ -52,7 +52,7 @@ impl ShelfView {
             .text_color(p.text_secondary)
             .cursor_pointer()
             .hover(|s| s.underline())
-            .on_click(|_, _, cx| super::clear(cx))
+            .on_click(|_, _, cx| crate::shelf::clear(cx))
             .child(t("shelf.clear"));
         let note = (missing > 0).then(|| {
             let remove = div()
@@ -60,7 +60,7 @@ impl ShelfView {
                 .text_color(p.accent)
                 .cursor_pointer()
                 .hover(|s| s.underline())
-                .on_click(|_, _, cx| super::remove_missing(cx))
+                .on_click(|_, _, cx| crate::shelf::remove_missing(cx))
                 .child(t("shelf.remove_missing"));
             div()
                 .flex()

@@ -7,16 +7,16 @@ use super::Root;
 use crate::anim::Anim;
 use crate::commands::Cmd;
 use crate::shared::Shared;
-use crate::shelf::view::{Mode, ShelfView};
+use crate::shelf_view::{Mode, ShelfView, ShelfWindow};
 use crate::theme::{Palette, metrics as m, mix};
 use crate::toolbar::{self, Glyph, Item};
 use filemar_fs::transfer::OpKind;
 use filemar_i18n::t;
 use filemar_i18n::tn;
 use gpui::{
-    AnyElement, AppContext as _, BorrowAppContext as _, Bounds, Context, Entity, InteractiveElement as _, IntoElement,
-    MouseButton, MouseDownEvent, ParentElement as _, Pixels, Styled as _, Window, canvas, deferred, div,
-    prelude::FluentBuilder as _, px,
+    AnyElement, App, AppContext as _, BorrowAppContext as _, Bounds, Context, Entity, EntityId,
+    InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent, ParentElement as _, Pixels, Styled as _,
+    WeakEntity, Window, canvas, deferred, div, prelude::FluentBuilder as _, px,
 };
 use std::cell::Cell;
 use std::path::PathBuf;
@@ -43,11 +43,36 @@ pub(super) struct ShelfUi {
     zone: Anim,
 }
 
+/// The window as its shelf view sees it.
+struct ShelfHost(WeakEntity<Root>);
+
+impl ShelfWindow for ShelfHost {
+    fn id(&self) -> EntityId {
+        self.0.entity_id()
+    }
+
+    fn command(&self, cmd: Cmd, window: &mut Window, cx: &mut App) {
+        if let Some(root) = self.0.upgrade() {
+            root.update(cx, |root, cx| root.run_command(cmd, window, cx));
+        }
+    }
+
+    fn reveal(&self, folder: PathBuf, name: Option<String>, window: &mut Window, cx: &mut App) {
+        if let Some(root) = self.0.upgrade() {
+            root.update(cx, |root, cx| root.shelf_reveal(folder, name, window, cx));
+        }
+    }
+
+    fn target(&self, cx: &App) -> Option<PathBuf> {
+        self.0.upgrade().and_then(|r| r.read(cx).shelf_target(cx))
+    }
+}
+
 impl ShelfUi {
     pub fn new(cx: &mut Context<Root>) -> Self {
-        let root = cx.weak_entity();
+        let host = Rc::new(ShelfHost(cx.weak_entity()));
         ShelfUi {
-            view: cx.new(|_| ShelfView::new(root)),
+            view: cx.new(|_| ShelfView::new(host)),
             open: false,
             button: Spot::default(),
             panel: Spot::default(),

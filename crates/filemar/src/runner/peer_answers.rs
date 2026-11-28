@@ -2,8 +2,10 @@
 //! hovering tabs, tabs given to this process) and handing tabs of this process to one of their windows.
 
 use super::Runner;
-use super::peers::{PeerAnswer, PeerEvent, PeerRequest, PeerWindow};
-use crate::windows::{self, TabBundle, Windows};
+use super::peers::{PeerAnswer, PeerEvent, PeerRequest};
+use crate::window_list::PeerWindow;
+use crate::window_list::{TabBundle, Windows};
+use crate::windows;
 use gpui::{App, Pixels, point, px};
 
 pub(super) fn on_peer(event: PeerEvent, cx: &mut App) {
@@ -47,11 +49,11 @@ fn answer(request: PeerRequest, cx: &mut App) -> PeerAnswer {
         }
         PeerRequest::Hover { at, count } => {
             let target = at.and_then(|(x, y)| Windows::get(cx).window_at(point(px(x), px(y)), ""));
-            set_hover(target.map(|(handle, x)| (handle, x, count)), cx);
+            set_hover(target.and_then(|(handle, x)| Some((windows::root(handle)?, x, count))), cx);
             PeerAnswer::Done
         }
         PeerRequest::Take { window, ids, from, to, x } => {
-            if let Some(handle) = Windows::get(cx).handle_of(&window) {
+            if let Some(handle) = Windows::get(cx).handle_of(&window).and_then(windows::root) {
                 let to = format!("{from}/{to}");
                 cx.defer(move |cx| {
                     let _ = handle.update(cx, |root, window, cx| root.give_tabs_to(ids, &to, Some(x), window, cx));
@@ -66,9 +68,10 @@ fn answer(request: PeerRequest, cx: &mut App) -> PeerAnswer {
         PeerRequest::Give { bundle, window, at, x } => {
             set_hover(None, cx);
             let under = at.and_then(|(x, y)| Windows::get(cx).window_at(point(px(x), px(y)), ""));
+            let under = under.and_then(|(h, x)| Some((windows::root(h)?, x)));
             let named = window.and_then(|w| {
                 let id = w.split_once('/').map_or(w.as_str(), |(_, id)| id);
-                Windows::get(cx).handle_of(id)
+                Windows::get(cx).handle_of(id).and_then(windows::root)
             });
             match (under, named) {
                 (Some((handle, x)), _) => windows::open::give_tabs(handle, bundle, Some(x), cx),

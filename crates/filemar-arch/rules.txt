@@ -27,8 +27,8 @@ crate-edge filemar filemar-remote
 # R1: the app's layers (B.4); a module uses only lower layers, the listed same-layer edges and its own children.
 layer filemar 0 allocator trace notice worker persist glyphs theme anim format
 layer filemar 1 commands widgets
-layer filemar 2 shared network places tag_index watch remote_files archive compared icons launch update sync ops
-layer filemar 3 list tabs nav find sidebar preview shelf terminal jobs dialogs prefs toolbar drop
+layer filemar 2 shared network places tag_index watch remote_files archive compared icons launch update sync ops shelf window_list
+layer filemar 3 list tabs nav find sidebar preview shelf_view terminal jobs dialogs prefs toolbar drop
 layer filemar 4 app
 layer filemar 5 windows runner
 same-layer filemar theme worker
@@ -48,14 +48,24 @@ same-layer filemar ops shared
 same-layer filemar sync ops
 same-layer filemar sync shared
 same-layer filemar remote_files archive
+same-layer filemar shelf shared
+same-layer filemar shelf ops
+same-layer filemar shelf archive
+same-layer filemar shelf window_list
+same-layer filemar window_list compared
 same-layer filemar list drop
 same-layer filemar list icons
 same-layer filemar tabs list
 same-layer filemar tabs terminal
 same-layer filemar tabs jobs
 same-layer filemar prefs dialogs
-same-layer filemar shelf drop
+same-layer filemar prefs toolbar
+same-layer filemar dialogs list
+same-layer filemar find list
+same-layer filemar shelf_view drop
+same-layer filemar shelf_view toolbar
 same-layer filemar preview list
+same-layer filemar runner windows
 
 # R1: filemar-fs's contexts (since M3f), in dependency order (0: the base every context may use).
 layer filemar_fs 0 ids

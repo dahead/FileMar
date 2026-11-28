@@ -200,5 +200,5 @@ impl Root {
 }
 
 fn windows_dirty(cx: &mut Context<Root>) {
-    crate::windows::session::schedule_save(cx);
+    crate::window_list::schedule_save(cx);
 }

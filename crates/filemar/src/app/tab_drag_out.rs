@@ -8,7 +8,7 @@
 
 use super::Root;
 use crate::tabs::drag::DragEnd;
-use crate::windows::Windows;
+use crate::window_list::Windows;
 use gpui::{
     App, AppContext as _, Context, DispatchPhase, DragMoveEvent, ExternalDragPayload, ExternalPaths, FileDragPaths,
     FileDropEvent, IntoElement, Render, StatefulInteractiveElement, Styled as _, WeakEntity, Window, canvas,
@@ -111,10 +111,13 @@ impl Root {
         let Carried { pid, window: from, ids } = carried;
         let to = self.id.clone();
         if pid != std::process::id() {
-            crate::runner::take_from_peer(pid, from, ids, to, x, cx);
+            crate::window_list::process(cx).take_from_peer(pid, from, ids, to, x, cx);
             return;
         }
-        let Some(handle) = Windows::get(cx).handle_of(&from).filter(|_| from != to) else { return };
+        let Some(handle) = Windows::get(cx).handle_of(&from).filter(|_| from != to).and_then(|h| h.downcast::<Root>())
+        else {
+            return;
+        };
         cx.defer(move |cx| {
             let _ = handle.update(cx, |root, window, cx| root.give_tabs_to(ids, &to, Some(x), window, cx));
         });

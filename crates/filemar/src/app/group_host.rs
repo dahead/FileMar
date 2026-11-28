@@ -5,7 +5,7 @@
 use super::Root;
 use crate::prefs::groups::{GroupCmd, GroupHost, WindowInfo};
 use crate::tabs::menu::TabCmd;
-use crate::windows::Windows;
+use crate::window_list::Windows;
 use gpui::App;
 use std::rc::Rc;
 
@@ -29,11 +29,11 @@ impl GroupHost for WindowGroups {
             groups: w.groups.clone(),
             own: w.id == self.own,
         });
-        let peers = crate::runner::peer_windows(cx).iter().map(|p| WindowInfo {
-            id: p.id.clone(),
-            title: p.title.clone(),
+        let peers = crate::window_list::process(cx).peer_windows(cx).into_iter().map(|p| WindowInfo {
+            id: p.id,
+            title: p.title,
             tabs: p.tabs,
-            groups: p.groups.clone(),
+            groups: p.groups,
             own: false,
         });
         own.chain(peers).collect()
@@ -43,14 +43,14 @@ impl GroupHost for WindowGroups {
         if Windows::get(cx).handle_of(window).is_some() {
             apply_local(window, cmd, cx);
         } else {
-            crate::runner::peer_answers::group_cmd_to_peer(window, cmd, cx);
+            crate::window_list::process(cx).group_cmd_to_peer(window, cmd, cx);
         }
     }
 }
 
 /// Runs `cmd` in this process' window `window` (the window tells the other processes when its groups changed).
 pub fn apply_local(window: &str, cmd: GroupCmd, cx: &mut App) {
-    let Some(handle) = Windows::get(cx).handle_of(window) else { return };
+    let Some(handle) = Windows::get(cx).handle_of(window).and_then(|h| h.downcast::<Root>()) else { return };
     // The settings run inside a window's update: the command runs right after it.
     cx.defer(move |cx| {
         let _ = handle.update(cx, |root: &mut Root, window, cx| {

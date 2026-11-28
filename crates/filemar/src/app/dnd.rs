@@ -1,13 +1,69 @@
 //! Dragging files out of the window. GPUI hands a drag that leaves the window to the system itself where its
-//! backend can (Wayland, through `external_drag_payload` on the list rows, see [`external_payload`]); elsewhere
-//! (Windows) the window watches the drag and passes it to `WindowChrome::start_file_drag` when the pointer leaves.
-//! X11 cannot drag files out yet. Drops into filemar are GPUI's (`crate::drop`).
+//! backend can (Wayland, through `external_drag_payload` on the list rows: `crate::drop::external_payload`);
+//! elsewhere (Windows) the window watches the drag and passes it to `WindowChrome::start_file_drag` when the pointer
+//! leaves. X11 cannot drag files out yet. Drops into filemar are GPUI's (`crate::drop`); what a drop does in the
+//! window it lands in is [`WindowDrops`].
 
 use super::Root;
-use crate::drop::FileDrag;
+use crate::drop::{Drag, DropHost, FileDrag};
+use filemar_fs::transfer::OpKind;
 use filemar_platform::dnd::{DropEffect, DropEffects};
-use gpui::{App, Bounds, Context, DragMoveEvent, ExternalDragPayload, FileDragPaths, Point, Window};
+use gpui::{App, Bounds, Context, DragMoveEvent, ExternalPaths, Point, SharedString, Window};
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
+
+/// What a drop does in the window it lands in (`crate::drop` calls it; installed at the start).
+pub(crate) struct WindowDrops;
+
+impl DropHost for WindowDrops {
+    fn ui_font(&self, window: &Window, cx: &App) -> Option<SharedString> {
+        window.root::<Root>().flatten().and_then(|r| r.read(cx).ui_font())
+    }
+
+    fn carries_tabs(&self, paths: &ExternalPaths) -> bool {
+        super::tab_drag_out::carries_tabs(paths)
+    }
+
+    fn drop_tabs(&self, paths: &ExternalPaths, window: &mut Window, cx: &mut App) -> bool {
+        super::tab_drag_out::drop_carried_tabs(paths, window, cx)
+    }
+
+    fn tag(&self, paths: Vec<PathBuf>, tag: &str, window: &mut Window, cx: &mut App) {
+        if let Some(root) = window.root::<Root>().flatten() {
+            root.update(cx, |root, cx| root.tag_paths(paths, tag, cx));
+        }
+    }
+
+    fn link(&self, drag: &Drag, folder: PathBuf, window: &mut Window, cx: &mut App) {
+        let Some(root) = window.root::<Root>().flatten() else { return };
+        let paths = drag.paths.to_vec();
+        root.update(cx, |root, cx| root.make_links(paths, folder, cx));
+    }
+
+    fn transfer(&self, kind: OpKind, drag: &Drag, folder: PathBuf, window: &mut Window, cx: &mut App) {
+        let Some(root) = window.root::<Root>().flatten() else { return };
+        let origin = root.read(cx).id.clone();
+        let Some(prepared) = drag.prepared.clone() else {
+            crate::ops::start(kind, drag.paths.to_vec(), Some(folder), &origin, cx);
+            return;
+        };
+        prepared.keep();
+        root.update(cx, move |_, cx| {
+            crate::worker::run(
+                cx,
+                "zip-drop",
+                move || prepared.take(),
+                move |root, result, cx| match result {
+                    None => {}
+                    Some(Ok(paths)) => crate::ops::start(OpKind::Copy, paths, Some(folder), &origin, cx),
+                    Some(Err(e)) => {
+                        root.show_message(filemar_i18n::tf!("common.cannot_extract_archive", e), true, cx);
+                    }
+                },
+            );
+        });
+    }
+}
 
 impl Root {
     /// A file drag started in this window moved (wherever the pointer is): outside the window it goes to the
@@ -72,21 +128,4 @@ impl Root {
             Err(e) => self.show_message(filemar_i18n::tf!("common.files_cannot_dragged_other", e), true, cx),
         }
     }
-}
-
-/// For `.external_drag_payload::<FileDrag>(crate::app::external_payload)` on list rows: what GPUI hands to the
-/// system when the drag leaves the window (Wayland). ZIP items go as their extracted copies once ready.
-pub fn external_payload(drag: &FileDrag, _: &mut Window, _: &mut App) -> Option<ExternalDragPayload> {
-    let drag = drag.current()?;
-    let entries: Vec<(std::path::PathBuf, bool)> = match drag.prepared.as_ref().map(|p| p.get()) {
-        None => drag.paths.iter().cloned().zip(drag.dirs.iter().copied().chain(std::iter::repeat(false))).collect(),
-        Some(Some(Ok(paths))) => {
-            if let Some(p) = &drag.prepared {
-                p.keep();
-            }
-            paths.iter().map(|p| (p.clone(), p.is_dir())).collect()
-        }
-        Some(_) => return None,
-    };
-    Some(ExternalDragPayload::Files(FileDragPaths::new(entries)))
 }

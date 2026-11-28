@@ -822,6 +822,7 @@ the guard now refuses. Those four uses, all planned to go in M3b:
 | 2026-11-28 | M3d: the scene models moved from core into filemar-scenes; the same static under the new crate's path | keys only | `5f1303c7` |
 | 2026-11-28 | M3f: fs's modules grouped into contexts moved datetime's, scan's and count's files, re-keying their static and thread findings | keys only | `84ff97c4` |
 | 2026-11-28 | M4b: the platform's shared modules moved into common, re-keying the statics of failure, temp and thumbnail and temp's thread place | cycle 277 → 267 (lines 36 → 35) | `7c7aca05` |
+| 2026-11-28 | M5-0c: the shelf's view moved into shelf_view and the session save into the runner's Process implementation | cycle 228 → 215 (lines 31 → 29); edge 182 → 0 (lines 19 → 0); settings-write 61 → 60 (lines 35 → 35) | pending |
 
 ### Lints
 

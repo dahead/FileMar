@@ -62,11 +62,11 @@ impl Root {
                 self.leave_volume(path, cx);
                 // The other windows show it too. This window is left out before `update`: it is being updated
                 // already, and a second lease of its root panics.
-                let others: Vec<_> = crate::windows::Windows::get(cx)
+                let others: Vec<_> = crate::window_list::Windows::get(cx)
                     .list
                     .iter()
                     .filter(|w| w.id != self.id)
-                    .map(|w| w.handle)
+                    .filter_map(|w| w.handle.downcast::<Root>())
                     .collect();
                 for handle in others {
                     let volume = path.clone();

@@ -4,7 +4,7 @@
 
 use super::Root;
 use crate::shared::Shared;
-use crate::windows::{self, TabBundle, Windows};
+use crate::window_list::{self, TabBundle, Windows};
 use filemar_core::session::MAX_CLOSED_WINDOWS;
 use gpui::{BorrowAppContext as _, Context, Pixels, Point, Window, point, px};
 
@@ -14,7 +14,7 @@ impl Root {
     /// keeps running in the background.
     pub(super) fn close_requested(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
         if Windows::get(cx).list.len() <= 1 {
-            if crate::runner::runs_in_background(cx) {
+            if crate::window_list::process(cx).runs_in_background(cx) {
                 self.hide_to_tray(window, cx);
             } else {
                 self.request_exit(window, cx);
@@ -30,8 +30,8 @@ impl Root {
             list.drain(..excess);
             s.session_dirty = true;
         });
-        windows::forget(&self.id, cx);
-        windows::session::schedule_save(cx);
+        window_list::forget(&self.id, cx);
+        window_list::schedule_save(cx);
         true
     }
 
@@ -59,11 +59,11 @@ impl Root {
         let hover = self.tabs.detached_drag();
         let target = hover.and_then(|(p, n)| {
             let (handle, x) = Windows::get(cx).window_at(Self::to_screen(window, p), &self.id)?;
-            Some((handle, x, n))
+            Some((handle.downcast::<Root>()?, x, n))
         });
         let known = Self::positions_known(cx);
         let screen = hover.filter(|_| target.is_none() && known).map(|(p, _)| screen_xy(Self::to_screen(window, p)));
-        crate::runner::hover_peer(screen, hover.map_or(1, |(_, n)| n), cx);
+        crate::window_list::process(cx).hover_peer(screen, hover.map_or(1, |(_, n)| n), cx);
         self.chrome.set_hover_target(target, cx);
     }
 
@@ -82,15 +82,17 @@ impl Root {
         let target = Windows::get(cx).window_at(screen, &self.id);
         let bundle = self.take_moving(&ids, cx);
         match target {
-            Some((handle, x)) => windows::open::give_tabs(handle, bundle, Some(x), cx),
+            Some((handle, x)) => window_list::process(cx).give_tabs(handle, bundle, Some(x), cx),
             None => {
                 // Over a window of another filemar process: it takes them.
-                let Some(bundle) = crate::runner::drop_on_peer(known.then(|| screen_xy(screen)), bundle, cx) else {
+                let Some(bundle) =
+                    crate::window_list::process(cx).drop_on_peer(known.then(|| screen_xy(screen)), bundle, cx)
+                else {
                     return self.activate_tab(self.tabs.active, window, cx);
                 };
                 let at = known.then(|| point(screen.x - px(80.0), screen.y - px(16.0)));
                 let id = self.id.clone();
-                cx.defer(move |cx| windows::open_bundle(bundle, Some(&id), at, cx));
+                cx.defer(move |cx| window_list::process(cx).open_bundle(bundle, Some(&id), at, cx));
             }
         }
         self.activate_tab(self.tabs.active, window, cx);
@@ -101,15 +103,17 @@ impl Root {
     pub(super) fn merge_at(&mut self, pointer: Point<f32>, window: &mut Window, cx: &mut Context<Self>) {
         self.chrome.forget_hover_target();
         let screen = Self::to_screen(window, pointer);
-        if let Some((handle, x)) = Windows::get(cx).window_at(screen, &self.id) {
+        let target = Windows::get(cx).window_at(screen, &self.id);
+        if let Some((handle, x)) = target.and_then(|(h, x)| Some((h.downcast::<Root>()?, x))) {
             self.merge_into(handle, Some(x), window, cx);
-        } else if Self::positions_known(cx) && crate::runner::peer_at(screen_xy(screen), cx).is_some() {
+        } else if Self::positions_known(cx) && crate::window_list::process(cx).peer_at(screen_xy(screen), cx).is_some()
+        {
             // Every tab moves to another process' window: this window closes.
             let bundle = self.take_all_moving(cx);
-            if let Some(bundle) = crate::runner::drop_on_peer(Some(screen_xy(screen)), bundle, cx) {
-                cx.defer(move |cx| windows::open_bundle(bundle, None, None, cx));
+            if let Some(bundle) = crate::window_list::process(cx).drop_on_peer(Some(screen_xy(screen)), bundle, cx) {
+                cx.defer(move |cx| window_list::process(cx).open_bundle(bundle, None, None, cx));
             }
-            windows::forget(&self.id, cx);
+            window_list::forget(&self.id, cx);
             window.remove_window();
         }
     }
@@ -123,8 +127,8 @@ impl Root {
         cx: &mut Context<Self>,
     ) {
         let bundle: TabBundle = self.take_all_moving(cx);
-        windows::open::give_tabs(target, bundle, x, cx);
-        windows::forget(&self.id, cx);
+        window_list::process(cx).give_tabs(target.into(), bundle, x, cx);
+        window_list::forget(&self.id, cx);
         window.remove_window();
     }
 
@@ -147,23 +151,23 @@ impl Root {
         if self.tabs.bar.drag.take().is_some() {
             self.chrome.clear_hover_target(cx);
         }
-        let handle = Windows::get(cx).handle_of(target);
+        let handle = Windows::get(cx).handle_of(target).and_then(|h| h.downcast::<Root>());
         let all = ids.len() >= self.tabs.tabs.len();
         match handle {
             Some(handle) if all => self.merge_into(handle, x, window, cx),
             Some(handle) => {
                 let bundle = self.take_moving(&ids, cx);
-                windows::open::give_tabs(handle, bundle, x, cx);
+                window_list::process(cx).give_tabs(handle.into(), bundle, x, cx);
                 self.activate_tab(self.tabs.active, window, cx);
             }
-            None if crate::runner::peer_of(target, cx).is_some() => {
+            None if crate::window_list::process(cx).peer_of(target, cx).is_some() => {
                 let bundle = if all { self.take_all_moving(cx) } else { self.take_moving(&ids, cx) };
-                if let Some(bundle) = crate::runner::give_to_peer(target, bundle, x, cx) {
+                if let Some(bundle) = crate::window_list::process(cx).give_to_peer(target, bundle, x, cx) {
                     let id = self.id.clone();
-                    cx.defer(move |cx| windows::open_bundle(bundle, Some(&id), None, cx));
+                    cx.defer(move |cx| window_list::process(cx).open_bundle(bundle, Some(&id), None, cx));
                 }
                 if all {
-                    windows::forget(&self.id, cx);
+                    window_list::forget(&self.id, cx);
                     window.remove_window();
                 } else {
                     self.activate_tab(self.tabs.active, window, cx);
@@ -180,7 +184,7 @@ impl Root {
         }
         let bundle = self.take_moving(&ids, cx);
         let id = self.id.clone();
-        cx.defer(move |cx| windows::open_bundle(bundle, Some(&id), None, cx));
+        cx.defer(move |cx| window_list::process(cx).open_bundle(bundle, Some(&id), None, cx));
         self.activate_tab(self.tabs.active, window, cx);
     }
 
@@ -188,7 +192,7 @@ impl Root {
     pub(super) fn open_new_window(&mut self, path: &std::path::Path, cx: &mut Context<Self>) {
         let bundle = TabBundle::single(path);
         let id = self.id.clone();
-        cx.defer(move |cx| windows::open_bundle(bundle, Some(&id), None, cx));
+        cx.defer(move |cx| window_list::process(cx).open_bundle(bundle, Some(&id), None, cx));
     }
 }
 

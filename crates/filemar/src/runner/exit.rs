@@ -5,8 +5,9 @@
 use super::Runner;
 use crate::app::Root;
 use crate::shared::Shared;
-use crate::windows::{self, Windows};
-use gpui::{App, AppContext as _, BorrowAppContext as _, Context, Window, WindowHandle};
+use crate::window_list::Windows;
+use crate::windows;
+use gpui::{App, BorrowAppContext as _, WindowHandle};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
@@ -24,41 +25,22 @@ pub(super) fn try_exit(from: Option<WindowHandle<Root>>, cx: &mut App) {
         return;
     }
     super::tray::show_hidden(cx);
-    let recent = || Windows::get(cx).focus_order.last().and_then(|id| Windows::get(cx).handle_of(id));
+    let recent =
+        || Windows::get(cx).focus_order.last().and_then(|id| Windows::get(cx).handle_of(id)).and_then(windows::root);
     let Some(handle) = from.or_else(recent) else {
         quit(cx);
         return;
     };
     cx.defer(move |cx| {
-        let _ = handle.update(cx, |root, window, cx| ask_exit(root, running, window, cx));
+        let _ = handle.update(cx, |root, window, cx| root.request_exit(window, cx));
         windows::open::activate(handle, cx);
     });
-}
-
-/// The user wants to quit from window `root` (menu, last window closed): quits, or asks first while file
-/// operations run.
-pub fn ask_exit(root: &mut Root, running: usize, window: &mut Window, cx: &mut Context<Root>) {
-    if running == 0 {
-        quit(cx);
-        return;
-    }
-    let confirm = cx.new(|cx| crate::dialogs::confirm::Confirm::exit_while_busy(running, cx));
-    root.open_confirm(
-        confirm,
-        |_, answer, _, cx| match answer {
-            0 => exit_when_done(cx),
-            1 => cancel_and_quit(cx),
-            _ => {}
-        },
-        window,
-        cx,
-    );
 }
 
 /// Cancels every file operation and quits once they have stopped: a cancelled copy removes its partly written
 /// target on its own thread, which must not be cut off by the end of the process. Waits at most [`CANCEL_WAIT`]
 /// (an operation stuck in a network call must not keep the process alive).
-fn cancel_and_quit(cx: &mut App) {
+pub(super) fn cancel_and_quit(cx: &mut App) {
     cx.update_global::<crate::ops::Operations, _>(|ops, _| ops.cancel_all());
     let until = std::time::Instant::now() + CANCEL_WAIT;
     cx.spawn(async move |cx| {
@@ -121,7 +103,7 @@ pub fn quit(cx: &mut App) {
 /// icon goes, the other filemar processes are told. A watchdog ends a hanging exit (`trace`).
 pub fn exiting(cx: &mut App) {
     let watch = crate::trace::ExitWatch::start();
-    windows::session::collect(cx);
+    windows::session::collect(super::hidden_sessions(cx), cx);
     cx.update_global::<Shared, _>(|s, _| s.finish());
     watch.step("session and settings saved");
     let (tray, peers) = match cx.try_global::<Runner>().is_some().then(|| cx.global_mut::<Runner>()) {
@@ -142,7 +124,7 @@ pub fn exiting(cx: &mut App) {
 /// and every one can be read. A process that does not own the session writes its windows to a file of its own
 /// instead, so the owner's `session.json` stays.
 fn save_session_now(cx: &mut App) -> std::io::Result<()> {
-    windows::session::collect(cx);
+    windows::session::collect(super::hidden_sessions(cx), cx);
     let shared = Shared::get(cx);
     if shared.separate {
         let path = filemar_core::session::Session::handoff_path(&shared.config_dir, std::process::id());

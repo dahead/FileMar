@@ -12,7 +12,7 @@ use crate::widgets::controls::{small_button, swatch};
 use crate::widgets::dropdown::{choice_entries, dropdown, menu_button};
 use crate::widgets::menu::MenuEntry;
 use crate::widgets::{InputEvent, TextInput, Tooltip, button, text_field};
-use filemar_core::folder_colors::{PALETTE, Rgb};
+use filemar_core::folder_colors::PALETTE;
 use filemar_i18n::t;
 use filemar_i18n::tf;
 use gpui::{
@@ -22,7 +22,7 @@ use gpui::{
 use std::collections::HashMap;
 use std::rc::Rc;
 
-pub use crate::windows::GroupInfo;
+pub use crate::window_list::{GroupCmd, GroupInfo};
 
 /// One window of this or another filemar process.
 #[derive(Clone, Debug)]
@@ -35,24 +35,6 @@ pub struct WindowInfo {
     pub groups: Vec<GroupInfo>,
     /// The window the settings are open in.
     pub own: bool,
-}
-
-/// A change of a group (also sent to another filemar process for one of its windows).
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
-pub enum GroupCmd {
-    Rename(String, String),
-    Recolor(String, Rgb),
-    /// Move the group one place up (`true`) or down in its window.
-    Reorder(String, bool),
-    MoveToNewWindow(String),
-    /// Move the group to the window with this id.
-    MoveToWindow(String, String),
-    /// Dissolve the group; its tabs stay open.
-    Ungroup(String),
-    /// Close the group with its tabs.
-    Close(String),
-    /// A new group without tabs, in the own window.
-    NewGroup,
 }
 
 /// What the groups page needs from the windows. `windows` lists all windows (this one marked `own`); `apply` carries

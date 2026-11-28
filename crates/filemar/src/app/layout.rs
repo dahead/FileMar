@@ -47,11 +47,11 @@ impl Render for Root {
             // Tabs another window's drag carries (Wayland): the gap where they land, and the drop anywhere here.
             .on_drag_move(cx.listener(|root, e: &DragMoveEvent<ExternalPaths>, _, cx| {
                 // Files from another program could go on the shelf.
-                root.shelf.drag_moved(!super::carries_tabs(e.drag(cx)), cx);
+                root.shelf.drag_moved(!super::tab_drag_out::carries_tabs(e.drag(cx)), cx);
                 root.carried_tabs_moved(e, cx);
             }))
             .on_drop(|paths: &ExternalPaths, window, cx| {
-                super::drop_carried_tabs(paths, window, cx);
+                super::tab_drag_out::drop_carried_tabs(paths, window, cx);
             })
             // Any click drops a text selection in an operation's card (a click on its text selects anew after).
             .capture_any_mouse_down(cx.listener(|root, _, _, cx| {

@@ -42,7 +42,7 @@ impl FileList {
     /// under the pointer, else the shown folder; see [`FileList::drop_target`]).
     pub(super) fn drag_and_drop(&self, el: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
         el.on_drag(self.file_drag.clone(), crate::drop::start_drag(cx.entity()))
-            .external_drag_payload::<FileDrag>(crate::app::external_payload)
+            .external_drag_payload::<FileDrag>(crate::drop::external_payload)
             .on_drag_move::<FileDrag>(cx.listener(|list, e: &DragMoveEvent<FileDrag>, window, cx| {
                 if let Some(d) = e.drag(cx).current() {
                     list.track_drop(&d, e.event.position, window, cx);

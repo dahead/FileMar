@@ -4,7 +4,8 @@
 
 use super::{Inbound, Runner};
 use crate::shared::Shared;
-use crate::windows::{self, Windows};
+use crate::window_list::Windows;
+use crate::windows;
 use filemar_core::session::WindowSession;
 use filemar_platform::{TrayEvent, TraySpec};
 use gpui::{App, BorrowAppContext as _};
@@ -57,7 +58,8 @@ pub(super) fn on_event(event: TrayEvent, cx: &mut App) {
     match event {
         TrayEvent::Activate => {
             show_hidden(cx);
-            if let Some(handle) = Windows::get(cx).focus_order.last().and_then(|id| Windows::get(cx).handle_of(id)) {
+            let last = Windows::get(cx).focus_order.last().and_then(|id| Windows::get(cx).handle_of(id));
+            if let Some(handle) = last.and_then(windows::root) {
                 windows::open::activate(handle, cx);
             }
         }
@@ -87,9 +89,9 @@ pub fn runs_in_background(cx: &App) -> bool {
 
 /// Window `id` goes into the tray with its state `session` (shells parked); the caller removes the window.
 pub fn hide_window(session: WindowSession, id: &str, cx: &mut App) {
-    windows::forget(id, cx);
+    crate::window_list::forget(id, cx);
     if let Some(runner) = cx.try_global::<Runner>().is_some().then(|| cx.global_mut::<Runner>()) {
         runner.hidden.push(session);
     }
-    windows::session::schedule_save(cx);
+    crate::window_list::schedule_save(cx);
 }

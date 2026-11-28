@@ -1,13 +1,13 @@
-//! Memory budget for the listings nobody sees (`PLAN.md` phase 17, 100 MB per instance): the folder caches of all
+//! Memory budget for the listings nobody sees: the folder caches of all
 //! lists and the listings of lists that are not on screen (background tabs) together stay within
 //! [`RETAINED_BYTES`], across all windows. Over it, the least recently shown go first: a cached folder is dropped
 //! (going back reads it again), a background tab keeps its folder, selection and scroll position and reads the
-//! folder again when it is shown. The lists on screen are never touched. Ordinary folders are tiny next to the
-//! budget; it only bites when several very large folders are open.
+//! folder again when it is shown. The lists on screen are never touched (the window layer says which they are:
+//! [`count_shown_with`]). Ordinary folders are tiny next to the budget; it only bites when several very large
+//! folders are open.
 
 use super::FileList;
 use super::geom::V2;
-use crate::windows::Windows;
 use gpui::{App, EntityId, Global, WeakEntity};
 use std::time::Instant;
 
@@ -19,6 +19,13 @@ pub const RETAINED_BYTES: usize = 32 << 20;
 pub struct ListBudget {
     lists: Vec<WeakEntity<FileList>>,
     scheduled: bool,
+    /// The lists every window shows now (the window layer's, [`count_shown_with`]).
+    shown: Option<fn(&App) -> Vec<EntityId>>,
+}
+
+/// Installs how the budget learns which lists the windows show (once, at the start).
+pub fn count_shown_with(shown: fn(&App) -> Vec<EntityId>, cx: &mut App) {
+    cx.default_global::<ListBudget>().shown = Some(shown);
 }
 
 impl Global for ListBudget {}
@@ -65,12 +72,9 @@ fn enforce(cx: &mut App) {
     budget.scheduled = false;
     budget.lists.retain(|l| l.upgrade().is_some());
     let lists = budget.lists.clone();
-    let shown: Vec<EntityId> = Windows::get(cx)
-        .list
-        .iter()
-        .filter_map(|w| w.handle.read(cx).ok())
-        .flat_map(|root| root.shown_lists().map(|l| l.entity_id()).collect::<Vec<_>>())
-        .collect();
+    // Without the window layer's answer every list could be on screen.
+    let Some(shown) = budget.shown else { return };
+    let shown = shown(cx);
     let mut kept = Vec::new();
     for weak in lists {
         if let Some(list) = weak.upgrade() {

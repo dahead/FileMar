@@ -115,7 +115,7 @@ impl Root {
             Cmd::MoveShellToFolderTab => self.shell_to_folder_tab(index, window, cx),
             Cmd::ClearScrollback => self.clear_scrollback(index, cx),
             Cmd::ShellAsOtherUser => self.shell_as_other_user(cx),
-            Cmd::RestartAsAdmin => crate::runner::restart_elevated(cx),
+            Cmd::RestartAsAdmin => crate::window_list::process(cx).restart_elevated(cx),
             _ => {}
         }
         cx.notify();

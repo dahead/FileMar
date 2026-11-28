@@ -260,8 +260,7 @@ pub fn close_now(tabs: &mut Tabs, ids: &[u64], group: Option<&str>, out: &mut Ve
 /// Sends a tab command to the window the menu belongs to.
 pub type Send = Rc<dyn Fn(TabCmd, &mut Window, &mut App)>;
 
-/// The other windows for "Move … to window": ("Window 2", session id, active tab title).
-pub type OtherWindows = Vec<(String, String, String)>;
+pub use crate::window_list::OtherWindows;
 
 fn item(send: &Send, label: &'static str, shortcut: Option<Cmd>, enabled: bool, cmd: TabCmd, cx: &App) -> MenuEntry {
     item_with(send, label, shortcut.and_then(|c| Command::get(c).shortcut_label(cx)), enabled, cmd)

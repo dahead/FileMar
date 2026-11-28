@@ -3,9 +3,9 @@
 //! window receiving them takes them over.
 
 use super::Root;
-use crate::windows::TabBundle;
+use crate::window_list::TabBundle;
 use filemar_core::session::WindowSession;
-use gpui::{Context, Window};
+use gpui::{AppContext as _, Context, Window};
 use std::path::PathBuf;
 
 impl Root {
@@ -38,16 +38,32 @@ impl Root {
         self.activate_tab(index, window, cx);
     }
 
-    /// The user wants to quit (menu, shortcut, last window closed): quits, or asks first while file operations run.
+    /// The user wants to quit (menu, shortcut, last window closed): quits, or asks first while file operations run
+    /// ("Quit when finished" or "Cancel and quit").
     pub fn request_exit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let running = crate::ops::Operations::get(cx).active_count();
-        crate::runner::ask_exit(self, running, window, cx);
+        let process = crate::window_list::process(cx);
+        if running == 0 {
+            process.quit(cx);
+            return;
+        }
+        let confirm = cx.new(|cx| crate::dialogs::confirm::Confirm::exit_while_busy(running, cx));
+        self.open_confirm(
+            confirm,
+            move |_, answer, _, cx| match answer {
+                0 => process.exit_when_done(cx),
+                1 => process.cancel_and_quit(cx),
+                _ => {}
+            },
+            window,
+            cx,
+        );
     }
 
     /// The window goes into the tray: it closes with its state kept (shells parked) and opens again from there.
     pub(super) fn hide_to_tray(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let session = self.moving_session(cx);
-        crate::runner::hide_window(session, &self.id, cx);
+        crate::window_list::process(cx).hide_window(session, &self.id, cx);
         window.remove_window();
     }
 

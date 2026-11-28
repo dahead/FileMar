@@ -21,9 +21,9 @@ impl Tabs {
     }
 
     /// The groups in tab bar order with their tab counts (for the other windows).
-    pub fn group_infos(&self) -> Vec<crate::windows::GroupInfo> {
+    pub fn group_infos(&self) -> Vec<crate::window_list::GroupInfo> {
         (self.group_order().iter().filter_map(|id| self.group(id)))
-            .map(|g| crate::windows::GroupInfo {
+            .map(|g| crate::window_list::GroupInfo {
                 id: g.id.clone(),
                 name: g.name.clone(),
                 color: g.color,

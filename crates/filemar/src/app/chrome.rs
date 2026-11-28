@@ -11,7 +11,7 @@ use crate::tabs::group_name::GroupName;
 use crate::tabs::menu::BarAction;
 use crate::theme::metrics as m;
 use crate::widgets::cursor::{Move, page_rows};
-use crate::windows::{self, TabBundle, WindowInfo};
+use crate::window_list::{self, TabBundle, WindowInfo};
 use filemar_core::session::{WindowGeometry, WindowSession};
 use filemar_fs::path::Place;
 use gpui::{App, Context, Entity, FocusHandle, Pixels, Subscription, Window, WindowBounds, WindowHandle};
@@ -89,7 +89,7 @@ impl Chrome {
 
     /// Remembers position and size of a window that is neither maximized nor full screen.
     fn track_geometry(&mut self, window: &Window, cx: &App) {
-        let known = windows::Windows::get(cx).positions_known;
+        let known = window_list::Windows::get(cx).positions_known;
         let g = &mut self.geometry;
         match window.window_bounds() {
             WindowBounds::Windowed(b) => {
@@ -311,7 +311,7 @@ impl Chrome {
     /// A tab drag ended (dropped, cancelled, taken): no window shows its gap any more, also not one of another
     /// process (a drop on that one already told it).
     pub(super) fn clear_hover_target(&mut self, cx: &mut Context<Root>) {
-        crate::runner::hover_peer(None, 0, cx);
+        crate::window_list::process(cx).hover_peer(None, 0, cx);
         if let Some(old) = self.hover_target.take() {
             cx.defer(move |cx| {
                 let _ = old.update(cx, |root, _, cx| root.tab_hover(None, cx));
@@ -389,12 +389,12 @@ impl Root {
         let bounds = cx.observe_window_bounds(window, |root, window, cx| {
             root.chrome.track_geometry(window, cx);
             root.publish(window, cx);
-            windows::session::schedule_save(cx);
+            window_list::schedule_save(cx);
         });
         let activation = cx.observe_window_activation(window, |root, window, cx| {
             root.menu_bar.alt_reset(window);
             if window.is_window_active() {
-                windows::activated(&root.id, cx);
+                window_list::activated(&root.id, cx);
             }
         });
         self.chrome._observers = vec![bounds, activation];
@@ -414,10 +414,10 @@ impl Root {
             title: self.tabs.active_tab().title(cx).into_owned(),
             tabs: self.tabs.tabs.len(),
             groups: self.tabs.group_infos(),
-            handle: window.window_handle().downcast::<Root>().expect("a filemar window"),
+            handle: window.window_handle(),
             bounds: window.bounds(),
         };
-        windows::publish(info, cx);
+        window_list::publish(info, cx);
     }
 
     /// The window's state for the session file.
@@ -436,7 +436,7 @@ impl Root {
 
     /// The window's tabs as saved (session, tab sessions): with their shells and their lists' current view and
     /// sort order (`Tabs::bundle` has no access to the entities).
-    pub(super) fn live_bundle(&self, cx: &gpui::App) -> crate::windows::TabBundle {
+    pub(super) fn live_bundle(&self, cx: &gpui::App) -> crate::window_list::TabBundle {
         let mut bundle = self.tabs.bundle();
         for (state, tab) in bundle.tabs.iter_mut().zip(&self.tabs.tabs) {
             tab.terms.save(state, cx);
@@ -457,7 +457,7 @@ impl Root {
         let title_changed = self.chrome.sync_frame(&name, window);
         if std::mem::take(&mut self.tabs.changed) || title_changed {
             self.publish(window, cx);
-            windows::session::schedule_save(cx);
+            window_list::schedule_save(cx);
         }
     }
 

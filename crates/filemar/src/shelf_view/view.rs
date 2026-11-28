@@ -5,7 +5,6 @@
 //! are dimmed and struck through. Rows grow in and shrink away ([`super::motion`]).
 
 use super::motion::{Group, Rows};
-use crate::app::Root;
 use crate::commands::Cmd;
 use crate::drop::{DragSource, FileDrag};
 use crate::shared::Shared;
@@ -16,11 +15,12 @@ use filemar_core::shelf::ShelfItem;
 use filemar_i18n::t;
 use filemar_i18n::{tf, tn};
 use gpui::{
-    AnyElement, App, ClickEvent, Context, FontWeight, InteractiveElement as _, IntoElement, MouseButton,
-    ParentElement as _, Render, ScrollHandle, SharedString, StatefulInteractiveElement as _, Styled as _, WeakEntity,
-    Window, div, img, prelude::FluentBuilder as _, px,
+    AnyElement, App, ClickEvent, Context, EntityId, FontWeight, InteractiveElement as _, IntoElement, MouseButton,
+    ParentElement as _, Render, ScrollHandle, SharedString, StatefulInteractiveElement as _, Styled as _, Window, div,
+    img, prelude::FluentBuilder as _, px,
 };
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Mode {
@@ -28,8 +28,20 @@ pub enum Mode {
     Panel,
 }
 
+/// The window a shelf view is in, as the view needs it: running a command, showing an item in its folder, the folder
+/// the shelf's actions would go to. The window makes it with its own handle.
+pub trait ShelfWindow {
+    /// The window's view (an icon that is not ready yet draws it again when it is).
+    fn id(&self) -> EntityId;
+    fn command(&self, cmd: Cmd, window: &mut Window, cx: &mut App);
+    /// Shows `folder` (with item `name` selected).
+    fn reveal(&self, folder: PathBuf, name: Option<String>, window: &mut Window, cx: &mut App);
+    /// Where the shelf's items would go (the folder shown in the window), if they can go there.
+    fn target(&self, cx: &App) -> Option<PathBuf>;
+}
+
 pub struct ShelfView {
-    pub(super) root: WeakEntity<Root>,
+    pub(super) window: Rc<dyn ShelfWindow>,
     pub mode: Mode,
     rows: Rows,
     scroll: ScrollHandle,
@@ -49,9 +61,9 @@ impl DragSource for ShelfView {
 }
 
 impl ShelfView {
-    pub fn new(root: WeakEntity<Root>) -> Self {
+    pub fn new(window: Rc<dyn ShelfWindow>) -> Self {
         ShelfView {
-            root,
+            window,
             mode: Mode::Flyout,
             rows: Rows::default(),
             scroll: ScrollHandle::new(),
@@ -60,15 +72,8 @@ impl ShelfView {
         }
     }
 
-    /// Runs `f` on the window's root (the view is drawn after the root, so it is free then).
-    fn with_root(&self, cx: &mut Context<Self>, f: impl FnOnce(&mut Root, &mut Context<Root>)) {
-        if let Some(root) = self.root.upgrade() {
-            root.update(cx, f);
-        }
-    }
-
     pub(super) fn command(&self, cmd: Cmd, window: &mut Window, cx: &mut Context<Self>) {
-        self.with_root(cx, |root, cx| root.run_command(cmd, window, cx));
+        self.window.command(cmd, window, cx);
     }
 
     /// The header: a handle that drags everything, with title and count, and the pin.
@@ -85,14 +90,14 @@ impl ShelfView {
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|view, _, _, cx| {
-                    let shelf = super::get(cx);
+                    let shelf = crate::shelf::get(cx);
                     view.drag_items =
-                        shelf.items().iter().filter(|i| !super::is_missing(i, cx)).map(item_pair).collect();
+                        shelf.items().iter().filter(|i| !crate::shelf::is_missing(i, cx)).map(item_pair).collect();
                 }),
             )
             .when(count > 0, |d| {
                 d.on_drag(self.drag.clone(), crate::drop::start_drag(cx.entity()))
-                    .external_drag_payload::<FileDrag>(crate::app::external_payload)
+                    .external_drag_payload::<FileDrag>(crate::drop::external_payload)
             })
             .child(toolbar::glyphs::icon(Glyph::Shelf, p.text, false))
             .child(div().font_weight(FontWeight::SEMIBOLD).child(t("shelf.title")))
@@ -163,8 +168,7 @@ impl ShelfView {
             .hover(|s| s.underline())
             .tooltip(Tooltip::text(folder.to_string_lossy().into_owned()))
             .on_click(cx.listener(move |view, _, window, cx| {
-                let folder = folder.clone();
-                view.with_root(cx, |root, cx| root.shelf_reveal(folder, None, window, cx));
+                view.window.reveal(folder.clone(), None, window, cx);
             }))
             .child(div().min_w_0().whitespace_nowrap().text_ellipsis_middle().child(name));
         let mut el = div().flex().flex_col().child(header);
@@ -186,7 +190,7 @@ impl ShelfView {
         let row = &self.rows.shown[index];
         let size = row.size.get(now, duration);
         let item = row.item.clone();
-        let missing = super::is_missing(&item, cx);
+        let missing = crate::shelf::is_missing(&item, cx);
         let icon = self.icon(&item, window, cx);
         let tip = if missing {
             tf!("shelf.missing_tip", item.path.to_string_lossy())
@@ -210,7 +214,7 @@ impl ShelfView {
                 .hover(move |s| s.bg(mix(p.popup, p.text, 0.14)).text_color(p.text))
                 .tooltip(Tooltip::text(t("shelf.remove_tip")))
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                .on_click(move |_, _, cx| super::remove(std::slice::from_ref(&path), cx))
+                .on_click(move |_, _, cx| crate::shelf::remove(std::slice::from_ref(&path), cx))
                 .child("×")
         };
         let pressed = item.clone();
@@ -237,12 +241,12 @@ impl ShelfView {
                     cx.listener(move |view, _, _, _| view.drag_items = vec![item_pair(&pressed)]),
                 )
                 .on_drag(self.drag.clone(), crate::drop::start_drag(cx.entity()))
-                .external_drag_payload::<FileDrag>(crate::app::external_payload)
+                .external_drag_payload::<FileDrag>(crate::drop::external_payload)
             })
             .on_click(cx.listener(move |view, e: &ClickEvent, window, cx| {
                 if e.click_count() == 2 {
                     let (folder, name) = (opened.folder().to_path_buf(), opened.name());
-                    view.with_root(cx, |root, cx| root.shelf_reveal(folder, Some(name), window, cx));
+                    view.window.reveal(folder, Some(name), window, cx);
                 }
             }))
             .child(div().flex_none().size(px(m::ICON_SMALL)).when_some(icon, |d, icon| d.child(icon)))
@@ -268,11 +272,11 @@ impl ShelfView {
         } else {
             item.path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default()
         };
-        let root = self.root.clone();
+        let id = self.window.id();
         let icon = gpui::BorrowAppContext::update_global::<crate::icons::Icons, _>(cx, |icons, _| {
             let icon = icons.type_icon(&ext, item.dir, px_size);
             if icon.is_none() {
-                icons.wait_window(root.entity_id());
+                icons.wait_window(id);
             }
             icon
         })?;
@@ -283,14 +287,14 @@ impl ShelfView {
 impl ShelfView {
     /// How tall the view wants to be for the shelf as it is (the flyout takes this, up to its share of the window).
     pub fn wanted_height(&self, cx: &App) -> f32 {
-        let shelf = super::get(cx);
+        let shelf = crate::shelf::get(cx);
         let header = m::TOOL_BUTTON + 4.0;
         if shelf.is_empty() {
             return header + EMPTY_HEIGHT;
         }
         let groups = shelf.groups(filemar_platform::current().path_case()).len() as f32;
         let rows = groups * m::SHELF_GROUP_HEIGHT + shelf.len() as f32 * m::SHELF_ROW_HEIGHT + 4.0;
-        let note = if super::missing_count(cx) > 0 { FOOTER_LINE + FOOTER_GAP } else { 0.0 };
+        let note = if crate::shelf::missing_count(cx) > 0 { FOOTER_LINE + FOOTER_GAP } else { 0.0 };
         let footer = 2.0 * m::SHELF_PAD + FOOTER_LINE + FOOTER_GAP + m::CONTROL_HEIGHT + note + 1.0;
         header + rows + footer
     }
@@ -308,7 +312,7 @@ impl Render for ShelfView {
         let duration = crate::anim::duration(m::MOTION_MOVE, settings);
         let case = filemar_platform::current().path_case();
         let now = crate::anim::now();
-        let items = super::get(cx).items().to_vec();
+        let items = crate::shelf::get(cx).items().to_vec();
         self.rows.sync(&items, now, duration);
         if self.rows.moving(now, duration) {
             crate::anim::request_frame(window, cx);

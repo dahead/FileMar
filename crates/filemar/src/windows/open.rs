@@ -2,9 +2,9 @@
 //! screen position (tabs dropped outside every window), and the most recently closed window again. Every window
 //! draws its own title bar (client-side decorations) so the tabs can live in it.
 
-use super::{TabBundle, Windows};
 use crate::app::Root;
 use crate::shared::Shared;
+use crate::window_list::{TabBundle, Windows};
 use filemar_core::session::{WindowGeometry, WindowSession};
 use gpui::{
     App, AppContext as _, BorrowAppContext as _, Bounds, Pixels, Point, TitlebarOptions, WindowBounds,
@@ -36,7 +36,7 @@ pub fn open_window(session: WindowSession, cx: &mut App) -> Option<WindowHandle<
     match opened {
         Ok(handle) => {
             cx.update_global::<Shared, _>(|s, _| s.session_dirty = true);
-            super::session::schedule_save(cx);
+            crate::window_list::schedule_save(cx);
             Some(handle)
         }
         Err(e) => {
@@ -111,7 +111,7 @@ pub fn give_tabs(target: WindowHandle<Root>, bundle: TabBundle, x: Option<f32>, 
     cx.defer(move |cx| {
         let _ = target.update(cx, |root, window, cx| root.receive_tabs(bundle, x, window, cx));
         activate(target, cx);
-        super::session::schedule_save(cx);
+        crate::window_list::schedule_save(cx);
     });
 }
 

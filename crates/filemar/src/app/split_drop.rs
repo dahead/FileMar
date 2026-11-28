@@ -34,7 +34,7 @@ impl Root {
             self.tabs.activate(i);
         }
         self.activate_tab(self.tabs.active, window, cx);
-        crate::windows::session::schedule_save(cx);
+        crate::window_list::schedule_save(cx);
         true
     }
 }

@@ -14,7 +14,7 @@ use crate::tabs::menu::{TabCmd, group_label};
 use crate::tabs::{list_menu, paint};
 use crate::theme::{Palette, metrics as m};
 use crate::widgets::Tooltip;
-use crate::windows::Windows;
+use crate::window_list::Windows;
 use gpui::{
     AnyElement, Context, DragMoveEvent, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent,
     ParentElement as _, SharedString, StatefulInteractiveElement as _, Styled as _, TextRun, Window, div, point,

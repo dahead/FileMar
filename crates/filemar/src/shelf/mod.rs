@@ -2,13 +2,7 @@
 //! items off, copying or moving it into a folder as one operation, and which of its items no longer exist. That
 //! check reads the disk on a worker, never on the UI thread; it runs at the start, when the shelf opens and after
 //! every finished file operation.
-//!
-//! The view (flyout and pinned panel) is [`view`], the bookkeeping of rows arriving and leaving [`motion`].
 #![allow(clippy::multiple_inherent_impl, clippy::partial_pub_fields, reason = "migrated in M6")]
-
-mod footer;
-pub mod motion;
-pub mod view;
 
 use crate::shared::Shared;
 use filemar_core::shelf::{Added, Shelf, ShelfItem};
@@ -95,13 +89,13 @@ pub fn clear(cx: &mut App) {
 }
 
 fn changed(cx: &mut App) {
-    crate::windows::session::schedule_save(cx);
+    crate::window_list::schedule_save(cx);
     cx.refresh_windows();
 }
 
 /// Whether files can go into `folder` from the shelf (no virtual folder, nothing inside an archive).
 pub fn accepts(folder: &Path) -> bool {
-    crate::drop::takes_items(folder)
+    crate::archive::takes_items(folder)
 }
 
 /// What [`transfer`] did.

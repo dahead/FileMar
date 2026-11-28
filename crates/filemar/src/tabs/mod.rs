@@ -153,9 +153,9 @@ impl Tab {
     }
 
     /// The folder files can be dropped, copied or moved into (`None`: a shell tab, the jobs view, or a folder that
-    /// cannot take items, [`crate::drop::takes_items`]).
+    /// cannot take items, [`crate::archive::takes_items`]).
     pub fn drop_folder(&self) -> Option<PathBuf> {
-        (self.shows_folder() && crate::drop::takes_items(self.path())).then(|| self.path().to_path_buf())
+        (self.shows_folder() && crate::archive::takes_items(self.path())).then(|| self.path().to_path_buf())
     }
 
     pub fn is_loading(&self, cx: &App) -> bool {

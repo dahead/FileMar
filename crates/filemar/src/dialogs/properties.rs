@@ -286,7 +286,7 @@ impl Properties {
             return;
         }
         self.hash_algorithm = algorithm;
-        crate::prefs::rows::update_settings(cx, |s| s.hash_algorithm = algorithm);
+        crate::shared::update_settings(cx, |s| s.hash_algorithm = algorithm);
         let Some(page) = &mut self.page else { return };
         if !matches!(page.hash, Hash::Idle) {
             page.compare = None;

@@ -232,6 +232,15 @@ impl Shared {
     }
 }
 
+/// Changes the settings, saves them and lets every window follow.
+pub fn update_settings(cx: &mut App, f: impl FnOnce(&mut Settings)) {
+    cx.update_global::<Shared, _>(|s, cx| {
+        f(&mut s.settings);
+        s.save_settings(cx);
+    });
+    cx.refresh_windows();
+}
+
 /// Shows a card when the tag index, read on its own thread, could not be read in full.
 pub fn watch_tag_index(cx: &mut App) {
     let Some(loaded) = cx.update_global::<Shared, _>(|s, _| s.tag_index.take_report()) else { return };

@@ -1,7 +1,8 @@
 //! Command lines from outside: the start's own and those later instances hand over (single instance). A folder
 //! opens as a tab in the most recently used window (or activates the tab showing it); no folder opens a new window.
 
-use crate::windows::{self, TabBundle, Windows};
+use crate::window_list::{TabBundle, Windows};
+use crate::windows;
 use filemar_core::launch::{self, Target};
 use gpui::{App, WindowHandle};
 use std::path::PathBuf;
@@ -38,6 +39,7 @@ pub fn on_launch(target: Target, new_window: bool, cx: &mut App) {
     super::tray::show_hidden(cx);
     let recent_id = recent(cx);
     let existing = recent_id.as_deref().filter(|_| !new_window).and_then(|id| Windows::get(cx).handle_of(id));
+    let existing = existing.and_then(windows::root);
     let handle: Option<WindowHandle<crate::app::Root>> = existing.or_else(|| {
         let bundle = TabBundle::single(&folder);
         let windows = Windows::get(cx);

@@ -5,24 +5,17 @@
 //! themselves, just shorter. Rows collect elements; [`Rows::finish`] returns the page column.
 
 use super::SettingsDialog;
-use crate::shared::Shared;
+
 use crate::theme::{Palette, metrics as m};
 use crate::widgets::controls::{group_box, help_text, switch};
 use crate::widgets::dropdown::{OpenMenu, choice_entries, dropdown};
 use filemar_core::settings::Settings;
 use gpui::{
-    AnyElement, App, BorrowAppContext as _, Context, Div, FontWeight, IntoElement, ParentElement as _, SharedString,
+    AnyElement, App, Context, Div, FontWeight, IntoElement, ParentElement as _, SharedString,
     StatefulInteractiveElement as _, Styled as _, div, prelude::FluentBuilder as _, px,
 };
 
-/// Changes the settings, saves them and lets every window follow.
-pub fn update_settings(cx: &mut App, f: impl FnOnce(&mut Settings)) {
-    cx.update_global::<Shared, _>(|s, cx| {
-        f(&mut s.settings);
-        s.save_settings(cx);
-    });
-    cx.refresh_windows();
-}
+pub use crate::shared::update_settings;
 
 /// A change of the settings waiting to be applied.
 pub type SettingsChange = Box<dyn FnOnce(&mut Settings)>;

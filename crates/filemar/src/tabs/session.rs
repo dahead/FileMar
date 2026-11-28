@@ -1,7 +1,7 @@
 //! Conversion between live tabs and the session (`TabState`, `TabGroup`, the [`TabBundle`] moved between windows).
 
 use super::{Group, Tab, Tabs, new_tab_id};
-use crate::windows::TabBundle;
+use crate::window_list::TabBundle;
 use filemar_core::session::{TabGroup, TabState};
 use std::path::PathBuf;
 

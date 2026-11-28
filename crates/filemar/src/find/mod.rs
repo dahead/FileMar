@@ -8,7 +8,6 @@
 pub mod chips;
 
 use crate::anim::Anim;
-use crate::app::Root;
 use crate::commands::Cmd;
 use crate::list::{FileList, Scope};
 use crate::shared::Shared;
@@ -38,13 +37,19 @@ pub struct FindUi {
     bar: Anim,
 }
 
-/// What the window does with an event of the search box or the filter field.
-pub type InputHandler = fn(&mut Root, &InputEvent, &mut Window, &mut Context<Root>);
+/// What the window (`V`, the view that owns the search UI) does with an event of the search box or the filter
+/// field.
+pub type InputHandler<V> = fn(&mut V, &InputEvent, &mut Window, &mut Context<V>);
 
 impl FindUi {
     /// The search UI's state with its two text fields (created with the window); their events go to `on_search` and
     /// `on_filter`.
-    pub fn new(window: &mut Window, cx: &mut Context<Root>, on_search: InputHandler, on_filter: InputHandler) -> Self {
+    pub fn new<V: 'static>(
+        window: &mut Window,
+        cx: &mut Context<V>,
+        on_search: InputHandler<V>,
+        on_filter: InputHandler<V>,
+    ) -> Self {
         let input = cx.new(|cx| {
             let mut input = TextInput::new(window, cx).with_placeholder(placeholder(Scope::Folder));
             input.forward_keys = true;
@@ -154,7 +159,7 @@ impl FindUi {
     }
 
     /// Opens (`wanted`) or closes the filter with its chips and returns how far it is open (0 … 1, animated).
-    pub fn animate_bar(&mut self, wanted: bool, window: &mut Window, cx: &mut Context<Root>) -> f32 {
+    pub fn animate_bar(&mut self, wanted: bool, window: &mut Window, cx: &mut App) -> f32 {
         let now = crate::anim::now();
         let duration = crate::anim::duration(m::MOTION_MOVE, &Shared::get(cx).settings);
         self.bar.set(if wanted { 1.0 } else { 0.0 }, now, duration);

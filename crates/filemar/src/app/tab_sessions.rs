@@ -5,7 +5,7 @@
 use super::Root;
 use crate::dialogs::tab_sessions::{OpenMode, SessionAction};
 use crate::shared::Shared;
-use crate::windows::{self, TabBundle};
+use crate::window_list::{self, TabBundle};
 use filemar_core::session::SavedTabSession;
 use gpui::{BorrowAppContext as _, Context, Window};
 
@@ -50,7 +50,7 @@ impl Root {
                 match mode {
                     OpenMode::NewWindow => {
                         let id = self.id.clone();
-                        cx.defer(move |cx| windows::open_bundle(bundle, Some(&id), None, cx));
+                        cx.defer(move |cx| window_list::process(cx).open_bundle(bundle, Some(&id), None, cx));
                     }
                     OpenMode::Add => {
                         let end = self.tabs.tabs.len();

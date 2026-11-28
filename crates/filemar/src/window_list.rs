@@ -1,0 +1,303 @@
+//! The open windows of the process: a registry global with every window's session id, title, groups and screen
+//! bounds (menus of the other windows list them, tab drags find the window under the pointer), and what a window
+//! asks of the process around it ([`Process`]: opening windows, the other filemar processes, quitting), which the
+//! process level implements and installs before the first window opens. Saving the session is scheduled here and
+//! done by the process (it adds the windows waiting in the tray).
+#![allow(clippy::partial_pub_fields, reason = "migrated in M8")]
+
+use filemar_core::folder_colors::Rgb;
+use filemar_core::session::{TabGroup, TabState, WindowSession};
+use gpui::{AnyWindowHandle, App, BorrowAppContext as _, Bounds, Global, Pixels, Point};
+use std::time::Duration;
+
+/// Tabs on their way to another window (or a new one), with their groups.
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
+pub struct TabBundle {
+    pub tabs: Vec<TabState>,
+    pub groups: Vec<TabGroup>,
+    pub active: usize,
+    /// The results of its compare views, held on the way (never sent to another process: they stay there).
+    #[serde(skip)]
+    pub results: Vec<crate::compared::SharedResult>,
+}
+
+impl TabBundle {
+    /// One tab showing `path`.
+    pub fn single(path: &std::path::Path) -> TabBundle {
+        let tab = TabState { path: path.to_string_lossy().into_owned(), ..Default::default() };
+        TabBundle { tabs: vec![tab], groups: Vec::new(), active: 0, results: Vec::new() }
+    }
+}
+
+/// A group as other windows and processes see it (group menus, the settings page).
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct GroupInfo {
+    pub id: String,
+    pub name: String,
+    pub color: Rgb,
+    pub tabs: usize,
+}
+
+/// A change of a group (also sent to another filemar process for one of its windows).
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+pub enum GroupCmd {
+    Rename(String, String),
+    Recolor(String, Rgb),
+    /// Move the group one place up (`true`) or down in its window.
+    Reorder(String, bool),
+    MoveToNewWindow(String),
+    /// Move the group to the window with this id.
+    MoveToWindow(String, String),
+    /// Dissolve the group; its tabs stay open.
+    Ungroup(String),
+    /// Close the group with its tabs.
+    Close(String),
+    /// A new group without tabs, in the own window.
+    NewGroup,
+}
+
+/// A window of another process.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct PeerWindow {
+    pub pid: u32,
+    /// `<pid>/<session id>` of the window (its own process sends the bare session id).
+    pub id: String,
+    pub title: String,
+    /// The window on screen (logical pixels: x, y, width, height); `None` where the system does not tell.
+    pub rect: Option<[i32; 4]>,
+    /// Number of tabs.
+    #[serde(default)]
+    pub tabs: usize,
+    /// Tab groups in tab bar order (the settings' tab groups page).
+    #[serde(default)]
+    pub groups: Vec<GroupInfo>,
+}
+
+impl PeerWindow {
+    pub fn contains(&self, (px, py): (f32, f32)) -> bool {
+        self.rect
+            .is_some_and(|[x, y, w, h]| px >= x as f32 && py >= y as f32 && px < (x + w) as f32 && py < (y + h) as f32)
+    }
+}
+
+/// The other windows for "Move … to window" menus: label ("Window 2"), session id and title.
+pub type OtherWindows = Vec<(String, String, String)>;
+
+/// An open window as the other windows see it.
+#[derive(Clone, Debug)]
+pub struct WindowInfo {
+    pub id: String,
+    pub title: String,
+    /// Number of tabs.
+    pub tabs: usize,
+    pub groups: Vec<GroupInfo>,
+    /// The window (its root view is the window layer's).
+    pub handle: AnyWindowHandle,
+    /// Screen bounds (logical pixels); the origin is unknown (zero) on Wayland ([`Windows::positions_known`]).
+    pub bounds: Bounds<Pixels>,
+}
+
+impl WindowInfo {
+    fn same_content(&self, other: &WindowInfo) -> bool {
+        self.title == other.title && self.tabs == other.tabs && self.groups == other.groups
+    }
+}
+
+#[derive(Default)]
+pub struct Windows {
+    /// Open windows in the order they were opened ("Window 2").
+    pub list: Vec<WindowInfo>,
+    /// Session ids, most recently focused last (the session keeps this order; the last one gets new folders).
+    pub focus_order: Vec<String>,
+    /// UI font family of new windows.
+    pub font: Option<String>,
+    /// A session save is scheduled.
+    save_pending: bool,
+    /// Window positions are known: not on Wayland, which tells no client where its windows are. A window at the
+    /// screen's origin (0, 0) is a real position elsewhere.
+    pub positions_known: bool,
+}
+
+impl Global for Windows {}
+
+impl Windows {
+    pub fn get(cx: &App) -> &Windows {
+        cx.global::<Windows>()
+    }
+
+    /// The windows other than `own` for "Move … to window" menus: "Window n" with the active tab's title.
+    pub fn others(&self, own: &str) -> OtherWindows {
+        let list = self.list.iter().enumerate().filter(|(_, w)| w.id != own);
+        list.map(|(n, w)| (filemar_i18n::tf!("common.window", n + 1), w.id.clone(), w.title.clone())).collect()
+    }
+
+    /// [`Self::others`] followed by the windows of other filemar processes, numbered after this process' ones.
+    pub fn others_with_peers(own: &str, cx: &App) -> OtherWindows {
+        let windows = Self::get(cx);
+        let mut others = windows.others(own);
+        let base = windows.list.len();
+        others.extend(
+            process(cx)
+                .peer_windows(cx)
+                .iter()
+                .enumerate()
+                .map(|(n, w)| (filemar_i18n::tf!("common.window", base + n + 1), w.id.clone(), w.title.clone())),
+        );
+        others
+    }
+
+    /// The window focused last, or the one opened last.
+    pub fn last_used(&self) -> Option<AnyWindowHandle> {
+        let focused = self.focus_order.last().and_then(|id| self.handle_of(id));
+        focused.or(self.list.last().map(|w| w.handle))
+    }
+
+    pub fn handle_of(&self, id: &str) -> Option<AnyWindowHandle> {
+        self.list.iter().find(|w| w.id == id).map(|w| w.handle)
+    }
+
+    /// The window (other than `except`) under screen point `p`, with `p`'s x in its coordinates. Most recently
+    /// focused first: it is most likely on top. Nothing on Wayland, where window positions are unknown.
+    pub fn window_at(&self, p: Point<Pixels>, except: &str) -> Option<(AnyWindowHandle, f32)> {
+        self.focus_order.iter().rev().filter(|id| id.as_str() != except).find_map(|id| {
+            let w = self.list.iter().find(|w| &w.id == id)?;
+            (self.positions_known && w.bounds.contains(&p)).then(|| (w.handle, f32::from(p.x - w.bounds.origin.x)))
+        })
+    }
+}
+
+/// What a window asks of the process around it: opening windows, the windows of the other filemar processes (tabs
+/// and groups go there, a tab drag hovers over them), the tray, quitting and restarting. The process level
+/// implements it and installs it before the first window opens ([`set_process`]).
+pub trait Process {
+    /// The windows of this process changed (one opened or closed, its tabs or groups changed): the other processes
+    /// learn it.
+    fn windows_changed(&self, cx: &mut App);
+    /// A window got the focus: coming from another process' window, its windows may have changed.
+    fn focus_changed(&self, cx: &mut App);
+    /// The windows of other filemar processes ("Move to window" menus, the settings' tab groups page).
+    fn peer_windows(&self, cx: &App) -> Vec<PeerWindow>;
+    /// Writes the session with every window, the ones waiting in the tray included.
+    fn save_session(&self, cx: &mut App);
+    /// Opens a window with `bundle`'s tabs, sized like window `near` and placed below-right of it, or at screen
+    /// position `at`.
+    fn open_bundle(&self, bundle: TabBundle, near: Option<&str>, at: Option<Point<Pixels>>, cx: &mut App);
+    /// Gives `bundle` to window `target` (dropped at its x `x`, or added at the end) and brings it to the front.
+    fn give_tabs(&self, target: AnyWindowHandle, bundle: TabBundle, x: Option<f32>, cx: &mut App);
+    /// Opens the most recently closed window again.
+    fn reopen_closed(&self, cx: &mut App);
+    /// The other processes' window under screen point `p` (logical pixels): its process.
+    fn peer_at(&self, p: (f32, f32), cx: &App) -> Option<u32>;
+    /// A tab drag of this process hovers at screen point `screen` outside its windows: the window of another process
+    /// under it shows the gap for `count` tabs (the previous one hides it).
+    fn hover_peer(&self, screen: Option<(f32, f32)>, count: usize, cx: &mut App);
+    /// Tabs dropped at screen point `p`: given to the other process' window there. Returns them when there is none.
+    fn drop_on_peer(&self, p: Option<(f32, f32)>, bundle: TabBundle, cx: &mut App) -> Option<TabBundle>;
+    /// Tabs for window `window` (`<pid>/<session id>`) of another process, dropped at its x `x`. Returns them when no
+    /// process has it.
+    fn give_to_peer(&self, window: &str, bundle: TabBundle, x: Option<f32>, cx: &mut App) -> Option<TabBundle>;
+    /// The process of window `window` (`<pid>/<session id>`), when another process has it.
+    fn peer_of(&self, window: &str, cx: &App) -> Option<u32>;
+    /// A change of a group of window `window` of another process.
+    fn group_cmd_to_peer(&self, window: &str, cmd: GroupCmd, cx: &App);
+    /// Tabs `ids` of window `window` in process `pid` were dropped on this process' window `to` at its x `x`.
+    fn take_from_peer(&self, pid: u32, window: String, ids: Vec<u64>, to: String, x: f32, cx: &App);
+    /// Closed windows wait in the tray instead of ending the process.
+    fn runs_in_background(&self, cx: &App) -> bool;
+    /// Window `id` goes into the tray with its state `session`.
+    fn hide_window(&self, session: WindowSession, id: &str, cx: &mut App);
+    /// Quits as soon as no file operation runs any more.
+    fn exit_when_done(&self, cx: &mut App);
+    /// Cancels every file operation and quits once they have stopped.
+    fn cancel_and_quit(&self, cx: &mut App);
+    /// Quits the process.
+    fn quit(&self, cx: &mut App);
+    /// Restarts with administrator rights (the whole session comes along).
+    fn restart_elevated(&self, cx: &mut App);
+    /// Restarts into the downloaded update (the whole session comes along).
+    fn install_update(&self, cx: &mut App);
+}
+
+struct ProcessLink(&'static dyn Process);
+
+impl Global for ProcessLink {}
+
+/// Installs the process around the windows (once, before the first window).
+pub fn set_process(process: &'static dyn Process, cx: &mut App) {
+    cx.set_global(ProcessLink(process));
+}
+
+/// The process around the windows.
+pub fn process(cx: &App) -> &'static dyn Process {
+    cx.global::<ProcessLink>().0
+}
+
+/// Creates the registry (once, before the first window).
+pub fn init(font: Option<String>, cx: &mut App) {
+    let positions_known = cx.compositor_name() != "Wayland";
+    cx.set_global(Windows { font, positions_known, ..Default::default() });
+}
+
+/// Adds or refreshes window `info` (its tabs, groups or title changed). Returns whether anything changed. The
+/// other processes learn of a new window and of changed tabs or groups (their settings list every window's groups).
+pub fn publish(info: WindowInfo, cx: &mut App) -> bool {
+    let mut announce = false;
+    let changed = cx.update_global::<Windows, _>(|w, _| match w.list.iter_mut().find(|x| x.id == info.id) {
+        Some(old) if old.same_content(&info) && old.bounds == info.bounds => false,
+        Some(old) => {
+            announce = old.tabs != info.tabs || old.groups != info.groups;
+            *old = info;
+            true
+        }
+        None => {
+            w.focus_order.push(info.id.clone());
+            w.list.push(info);
+            announce = true;
+            true
+        }
+    });
+    if announce {
+        process(cx).windows_changed(cx);
+    }
+    changed
+}
+
+/// Window `id` got the focus: it moves to the end of the focus order.
+pub fn activated(id: &str, cx: &mut App) {
+    cx.update_global::<Windows, _>(|w, _| {
+        if w.focus_order.last().map(String::as_str) != Some(id) {
+            w.focus_order.retain(|x| x != id);
+            w.focus_order.push(id.to_owned());
+        }
+    });
+    process(cx).focus_changed(cx);
+}
+
+/// Window `id` closed.
+pub fn forget(id: &str, cx: &mut App) {
+    cx.update_global::<Windows, _>(|w, _| {
+        w.list.retain(|x| x.id != id);
+        w.focus_order.retain(|x| x != id);
+    });
+    process(cx).windows_changed(cx);
+}
+
+/// Changes within this time are saved together.
+const SAVE_DELAY: Duration = Duration::from_millis(1500);
+
+/// Saves the session soon (once for all changes until then): a burst of changes (dragging a window, clicking
+/// through tabs) is written once, by the saver thread, off the UI thread.
+pub fn schedule_save(cx: &mut App) {
+    let pending = cx.update_global::<Windows, _>(|w, _| std::mem::replace(&mut w.save_pending, true));
+    if pending {
+        return;
+    }
+    cx.spawn(async move |cx| {
+        cx.background_executor().timer(SAVE_DELAY).await;
+        cx.update(|cx| {
+            cx.update_global::<Windows, _>(|w, _| w.save_pending = false);
+            process(cx).save_session(cx);
+        });
+    })
+    .detach();
+}

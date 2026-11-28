@@ -5,15 +5,12 @@
 #![allow(clippy::partial_pub_fields, reason = "migrated in M8")]
 
 mod exit;
+pub mod link;
 mod outside;
 pub mod peer_answers;
 pub mod peers;
 mod tray;
 
-pub use exit::{ask_exit, exiting, install_update, restart_elevated};
-pub use peer_answers::{drop_on_peer, give_to_peer, hover_peer, peer_at, peer_of, take_from_peer};
-pub use peers::PeerWindow;
-pub use tray::{hide_window, runs_in_background};
 
 use filemar_core::launch::Target;
 use filemar_core::session::WindowSession;
@@ -93,6 +90,12 @@ pub fn start(startup: Startup, cx: &mut App) {
     // GPUI would quit with the last window, also when it only goes into the tray: filemar decides itself.
     cx.set_quit_mode(gpui::QuitMode::Explicit);
     cx.on_window_closed(|cx, _| last_window_gone(cx)).detach();
+    // Quitting writes the session with every window and says goodbye to the other processes.
+    cx.on_app_quit(|cx| {
+        exit::exiting(cx);
+        async {}
+    })
+    .detach();
     let mut first_window = None;
     if startup.visible {
         for window in startup.windows {
@@ -200,6 +203,6 @@ pub fn hidden_sessions(cx: &App) -> Vec<WindowSession> {
 }
 
 /// The windows of other filemar processes ("Move to window" menus, tab drags).
-pub fn peer_windows(cx: &App) -> &[PeerWindow] {
+pub fn peer_windows(cx: &App) -> &[crate::window_list::PeerWindow] {
     Runner::try_get(cx).and_then(|r| r.peers.as_ref()).map_or(&[], |p| p.windows.as_slice())
 }
