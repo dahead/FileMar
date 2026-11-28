@@ -9,9 +9,10 @@ use super::queue::Waiting;
 use super::spec::TaskText;
 use filemar_core::control::Control;
 use filemar_core::file_ops::{
-    Conflict, ConflictRequest, Decision, Job, OpOutcome, Phase, Progress, ProgressSnapshot, Resolution, same_content,
+    Conflict, ConflictRequest, Decision, OpOutcome, Phase, Progress, ProgressSnapshot, Resolution, same_content,
 };
 use filemar_core::i18n::t;
+use filemar_core::job::Job;
 use filemar_core::job_queue::{JobKind, QueueState};
 use filemar_core::undo::UndoEntry;
 use std::path::PathBuf;
@@ -143,9 +144,9 @@ impl Task {
     /// The job runs from now on (it was just created, or its turn in the queue came).
     pub(super) fn launch(&mut self, job: Job) {
         self.waiting = None;
-        self.control = job.control.clone();
-        self.progress = job.progress.clone();
-        self.snapshot = job.progress.snapshot();
+        self.control = job.control().clone();
+        self.progress = job.progress().clone();
+        self.snapshot = job.progress().snapshot();
         self.job = Some(job);
         self.started = Instant::now();
         self.rate = Rate::default();

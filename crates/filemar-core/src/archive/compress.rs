@@ -13,7 +13,7 @@ use super::unix_to_dos;
 use crate::control::Control;
 use crate::dir_reader::unix_secs;
 use crate::file_ops::scan::totals;
-use crate::file_ops::{JobResult, OpError, OpOutcome, Phase, Progress};
+use crate::file_ops::{OpError, OpOutcome, Phase, Progress};
 use crate::naming::split_name;
 use crate::vfs::Files;
 use std::cell::Cell;
@@ -85,7 +85,7 @@ pub(crate) fn compress(
     Ok(walk.skipped.into_inner().unwrap_or_else(std::sync::PoisonError::into_inner))
 }
 
-/// [`compress`] as the work of a job: the archive is undone by moving it to the trash.
+/// [`compress`] as the work of a job; its outcome lists the archive (undone by moving it to the trash).
 pub fn compress_job(
     sources: &[PathBuf],
     target: &Path,
@@ -94,7 +94,7 @@ pub fn compress_job(
     control: &Control,
     progress: &Progress,
     files: &dyn Files,
-) -> JobResult {
+) -> OpOutcome {
     let mut outcome = OpOutcome::default();
     match compress(sources, target, format, level, control, progress, files) {
         Ok(skipped) => {
@@ -104,7 +104,7 @@ pub fn compress_job(
         Err(_) if control.is_cancelled() => outcome.cancelled = true,
         Err(e) => outcome.error(target, e.to_string()),
     }
-    JobResult::created(outcome)
+    outcome
 }
 
 /// The items to write and where their progress goes.

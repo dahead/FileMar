@@ -23,7 +23,6 @@ pub mod attrs;
 mod conflict;
 mod count;
 mod engine;
-mod job;
 pub mod links;
 mod progress;
 pub(crate) mod scan;
@@ -34,7 +33,6 @@ pub use conflict::{
     same_content,
 };
 pub(crate) use engine::move_as;
-pub use job::{Job, JobResult};
 pub use progress::{Phase, Progress, ProgressSnapshot};
 
 use crate::control::Control;
@@ -131,18 +129,6 @@ impl OpOutcome {
     pub(crate) fn error(&mut self, path: &Path, message: impl Into<String>) {
         self.errors.push(OpError::new(path.to_path_buf(), message));
     }
-}
-
-/// Starts `request` as a job; its undo entry comes from [`UndoEntry::from_outcome`](crate::undo::UndoEntry), none
-/// when a server is involved (nothing on a server can be restored).
-pub fn start(request: OpRequest, ctx: OpContext) -> std::io::Result<Job> {
-    let server = request.involves_server();
-    let name = if server { "Remote".to_owned() } else { format!("{:?}", request.kind) };
-    Job::spawn(&name, move |control, progress| {
-        let outcome = run(&request, &ctx, control, progress);
-        let undo = if server { None } else { crate::undo::UndoEntry::from_outcome(request.kind, &outcome) };
-        JobResult { outcome, undo }
-    })
 }
 
 /// The first of `sources` that `target` is or lies in, by the paths' text on the same side (no disk access, so the

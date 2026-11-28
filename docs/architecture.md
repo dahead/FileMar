@@ -10,7 +10,7 @@ measured at commit `0d0e358e` (2026-11-28).
 |---|---|---|---|---|
 | Phase 1 | analysis, target, rules, plan (this document) | done 2026-11-28, approved with changes, amended after the review (below) | – | `566a7767`, `d288bdf4`, `c260cd7d` |
 | M0 | architecture check, baseline, lints | done 2026-11-28 | `done-arch-check` | `ddfa962e` |
-| M1 | core: cycles and leaf contexts | in progress: (a), (b) done | `done-arch-core-graph` | (a) `50ebe2aa`, (b) this commit |
+| M1 | core: cycles and leaf contexts | in progress: (a)–(c) done | `done-arch-core-graph` | (a) `50ebe2aa`, (b) `de3d1785`, (c) this commit |
 | M2 | core: objects (Term, Engine, Scene, …), facades, `pub` | open | `done-arch-core` | – |
 | M3 | crate splits: i18n runtime, filemar-term, filemar-fs (with its ports), filemar-scenes | open | `done-arch-crates` | – |
 | M4 | platform and remote adapters | open | `done-arch-adapters` | – |
@@ -428,6 +428,7 @@ it defines no object types itself). Only facades are `pub mod` in a library crat
 | `tags` | `tags` | `TagStore` (port), `TagIndex`, `Tag` | `TagIndex` |
 | `usage` | `disk_usage`, `folder_sizes`, `hash`, `media` | `DiskUsage`, `FolderSizes`, `hash_file`, `MediaInfo` | `DiskUsage` tree |
 | `undo` | `undo` | `UndoEntry`, `UndoStack`, `UndoEntry::from_outcome`, `revert` | `UndoStack`; top of fs (uses transfer, rename, compare) |
+| `job` | `file_ops::job`, `file_ops::start` (moved in M1c) | `Job`, `JobResult`, `start` | `Job`: one worker thread with its control, progress and result; above undo, since a result carries its undo entry (the producers below return their `OpOutcome`) |
 
 Edges inside fs follow the table's order; the M1 changes that make the cycle go are listed in part E.
 

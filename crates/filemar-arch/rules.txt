@@ -61,6 +61,7 @@ thread crates/filemar/src/worker.rs the one place the app starts threads
 thread crates/filemar-platform/src/linux/ OS adapters run their own service threads
 thread crates/filemar-platform/src/windows/ OS adapters run their own service threads
 thread crates/filemar-remote/src/runtime.rs the tokio runtime of the server connections
+thread crates/filemar-core/src/job.rs one worker thread per background job (copy, move, archives, links)
 
 # Exceptions (part C): saved records are plain data with public fields, their formats are frozen; they keep their
 # fields and setters, and reading their fields is allowed.

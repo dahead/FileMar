@@ -1,10 +1,10 @@
 //! A background job of the operations panel: one worker thread with a [`Control`], shared [`Progress`], an
 //! [`OpOutcome`] with its errors, and the undo entry the job produced. Copy, move, trash and delete
-//! ([`start`](super::start)) are one kind of job; compress, extract, links, new items, attributes and renames are the
+//! ([`start`]) are one kind of job; compress, extract, links, new items, attributes and renames are the
 //! others. The work runs as a closure, so the UI layer can also run jobs that need the platform.
 
-use super::{OpError, OpOutcome, Phase, Progress};
 use crate::control::Control;
+use crate::file_ops::{self, OpContext, OpError, OpOutcome, OpRequest, Phase, Progress};
 use crate::undo::UndoEntry;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -19,17 +19,30 @@ pub struct JobResult {
 }
 
 impl JobResult {
-    /// A result whose undo entry is built from `outcome`'s created items.
+    /// A result whose undo entry is built from `outcome`'s created items (links, archives, extracted files: undone
+    /// by moving them to the trash).
     pub fn created(outcome: OpOutcome) -> JobResult {
         let undo = (!outcome.created.is_empty()).then(|| UndoEntry::Created { paths: outcome.created.clone() });
         JobResult { outcome, undo }
     }
 }
 
+/// Starts `request` as a job; its undo entry comes from [`UndoEntry::from_outcome`], none
+/// when a server is involved (nothing on a server can be restored).
+pub fn start(request: OpRequest, ctx: OpContext) -> std::io::Result<Job> {
+    let server = request.involves_server();
+    let name = if server { "Remote".to_owned() } else { format!("{:?}", request.kind) };
+    Job::spawn(&name, move |control, progress| {
+        let outcome = file_ops::run(&request, &ctx, control, progress);
+        let undo = if server { None } else { UndoEntry::from_outcome(request.kind, &outcome) };
+        JobResult { outcome, undo }
+    })
+}
+
 /// A running job.
 pub struct Job {
-    pub control: Control,
-    pub progress: Arc<Progress>,
+    control: Control,
+    progress: Arc<Progress>,
     end: Arc<Mutex<End>>,
     thread: Option<JoinHandle<()>>,
 }
@@ -93,6 +106,16 @@ impl Job {
         } else {
             end.notify = Some(Box::new(notify));
         }
+    }
+
+    /// Pauses, resumes and cancels the job.
+    pub fn control(&self) -> &Control {
+        &self.control
+    }
+
+    /// The job's progress, shared with its worker.
+    pub fn progress(&self) -> &Arc<Progress> {
+        &self.progress
     }
 
     pub fn is_finished(&self) -> bool {

@@ -219,7 +219,7 @@ impl Operations {
     }
 
     /// Starts `spec`'s worker; its end wakes the poll task.
-    fn spawn(&self, spec: JobSpec, ctx: OpContext) -> std::io::Result<file_ops::Job> {
+    fn spawn(&self, spec: JobSpec, ctx: OpContext) -> std::io::Result<filemar_core::job::Job> {
         let job = spec.start(ctx)?;
         let wake = self.wake.clone();
         job.on_end(move || {

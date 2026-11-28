@@ -5,8 +5,9 @@
 use filemar_core::cloud::rsync::{self, DryRun, PathStyle, SyncPair};
 use filemar_core::cloud::{SyncRun, rsync::Direction};
 use filemar_core::control::Control;
-use filemar_core::file_ops::{JobResult, OpError, OpOutcome, Phase, Progress};
+use filemar_core::file_ops::{OpError, OpOutcome, Phase, Progress};
 use filemar_core::i18n::t;
+use filemar_core::job::JobResult;
 use std::io::Read as _;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};

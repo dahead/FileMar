@@ -4,8 +4,9 @@
 use super::look::Icon;
 use filemar_core::archive::{self, ArchiveFormat};
 use filemar_core::file_ops::links::links_job;
-use filemar_core::file_ops::{self, Job, OpContext, OpKind, OpRequest};
+use filemar_core::file_ops::{self, OpContext, OpKind, OpRequest};
 use filemar_core::i18n::t;
+use filemar_core::job::{self, Job, JobResult};
 use filemar_core::job_queue::JobKind;
 use filemar_core::paths::PathCase;
 use filemar_core::place::{ItemPath, LocalPath, Place, PlaceRules};
@@ -158,24 +159,24 @@ impl JobSpec {
     pub fn start(self, ctx: OpContext) -> std::io::Result<Job> {
         let platform = filemar_platform::current();
         match self {
-            JobSpec::Transfer { kind, sources, target } => file_ops::start(OpRequest { kind, sources, target }, ctx),
+            JobSpec::Transfer { kind, sources, target } => job::start(OpRequest { kind, sources, target }, ctx),
             JobSpec::Compress { sources, target, format, level } => {
                 let files = ctx.files;
                 Job::spawn("Compress", move |c, p| {
-                    archive::compress_job(&sources, &target, format, level, c, p, files.as_ref())
+                    JobResult::created(archive::compress_job(&sources, &target, format, level, c, p, files.as_ref()))
                 })
             }
             JobSpec::Extract { archives, target } => {
                 let files = ctx.files;
                 Job::spawn(tr_mark!("ops.extract"), move |c, p| {
-                    archive::extract_job(&archives, target.as_deref(), c, p, files.as_ref())
+                    JobResult::created(archive::extract_job(&archives, target.as_deref(), c, p, files.as_ref()))
                 })
             }
             JobSpec::Links { sources, target, names } => Job::spawn("Links", move |_, p| {
                 let symlink = |source: &Path, link: &Path| {
                     crate::archive::require_local(link).and_then(|link| platform.items().create_symlink(source, &link))
                 };
-                links_job(&sources, &target, &names, &symlink, p)
+                JobResult::created(links_job(&sources, &target, &names, &symlink, p))
             }),
             JobSpec::Restore { ids } => {
                 Job::spawn(tr_mark!("common.restore"), move |c, p| super::trash_jobs::restore(&ids, c, p))
@@ -194,7 +195,7 @@ impl JobSpec {
                     let outcome = file_ops::OpOutcome { errors, cancelled: c.is_cancelled(), ..Default::default() };
                     // Undo restores the duplicates from the trash.
                     let undo = (!done.is_empty()).then_some(filemar_core::undo::UndoEntry::Linked { pairs: done });
-                    file_ops::JobResult { outcome, undo }
+                    JobResult { outcome, undo }
                 })
             }
             JobSpec::Compare { files, folders, hidden, result } => {
@@ -214,7 +215,7 @@ impl JobSpec {
                         ..Default::default()
                     };
                     let _ = result.set(compared);
-                    file_ops::JobResult { outcome, undo: None }
+                    JobResult { outcome, undo: None }
                 })
             }
         }

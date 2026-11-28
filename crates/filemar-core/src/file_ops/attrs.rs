@@ -2,9 +2,8 @@
 //! platform's job ([`Attributes`]); this module computes the change that restores the previous state, so undo touches
 //! only what the change touched.
 
-use super::{JobResult, OpOutcome, Phase, Progress};
+use super::{OpOutcome, Phase, Progress};
 use crate::control::Control;
-use crate::undo::UndoEntry;
 use std::io;
 use std::path::{Path, PathBuf};
 
@@ -66,14 +65,15 @@ pub trait Attributes: Send + Sync {
     fn apply(&self, path: &Path, change: &AttrChange) -> io::Result<()>;
 }
 
-/// Applies `change` to every path; the undo entry restores the previous state of the items that changed.
+/// Applies `change` to every path; returns the outcome and, per item that changed, the change that restores its
+/// previous state (the undo entry's `Attributes`).
 pub fn set_attributes(
     paths: &[PathBuf],
     change: &AttrChange,
     attrs: &dyn Attributes,
     control: &Control,
     progress: &Progress,
-) -> JobResult {
+) -> (OpOutcome, Vec<(PathBuf, AttrChange)>) {
     progress.set_totals(0, paths.len() as u64);
     progress.set_phase(Phase::Running);
     let mut outcome = OpOutcome::default();
@@ -89,6 +89,5 @@ pub fn set_attributes(
         }
         progress.add_items(1);
     }
-    let undo = (!previous.is_empty()).then_some(UndoEntry::Attributes { previous });
-    JobResult { outcome, undo }
+    (outcome, previous)
 }

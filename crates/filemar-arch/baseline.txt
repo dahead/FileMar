@@ -32,10 +32,10 @@ cycle filemar::update 2
 cycle filemar::widgets 3
 cycle filemar::widgets::menu 2
 cycle filemar::windows 3
-cycle filemar_core 9
+cycle filemar_core 6
 cycle filemar_core::archive 6
 cycle filemar_core::compare_files 4
-cycle filemar_core::file_ops 6
+cycle filemar_core::file_ops 5
 cycle filemar_core::file_ops::engine 2
 cycle filemar_core::launch 2
 cycle filemar_core::listing 2
@@ -425,7 +425,6 @@ mixed-fields filemar_core::calendar::Table 5
 mixed-fields filemar_core::compare::Comparison 4
 mixed-fields filemar_core::compare_files::collect::Candidates 4
 mixed-fields filemar_core::compare_files::collect::Entry 2
-mixed-fields filemar_core::file_ops::job::Job 2
 mixed-fields filemar_core::listing::FileItem 6
 mixed-fields filemar_core::plat::body::Body 8
 mixed-fields filemar_core::scape::behind::Hinterland 4
@@ -466,7 +465,7 @@ object-with-children filemar_core::calendar::Builder 3
 object-with-children filemar_core::cloud::CloudSettings 3
 object-with-children filemar_core::compare::Comparison 1
 object-with-children filemar_core::compare_files::CompareResult 5
-object-with-children filemar_core::file_ops::OpOutcome 9
+object-with-children filemar_core::file_ops::OpOutcome 8
 object-with-children filemar_core::file_ops::engine::Engine 4
 object-with-children filemar_core::listing::Listing 6
 object-with-children filemar_core::scape::scan::Tree 1
@@ -1075,7 +1074,6 @@ static filemar_remote::pool::HUB 1
 static filemar_remote::runtime::RUNTIME 1
 thread crates/filemar-core/src/archive/write_tar.rs 2
 thread crates/filemar-core/src/file_ops/count.rs 2
-thread crates/filemar-core/src/file_ops/job.rs 1
 thread crates/filemar-core/src/search/content.rs 1
 thread crates/filemar-platform/src/socket_serve.rs 2
 thread crates/filemar-platform/src/temp.rs 1

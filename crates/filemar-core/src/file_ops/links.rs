@@ -1,7 +1,7 @@
 //! Link drops: a symbolic link to each source in a target folder. Links are made with the source's name or a given
 //! one (a free variant when it is taken, e.g. dropping into the source's own folder).
 
-use super::{JobResult, OpOutcome, Phase, Progress};
+use super::{OpOutcome, Phase, Progress};
 use crate::naming::unique_name;
 use std::ffi::OsString;
 use std::io;
@@ -37,14 +37,14 @@ pub(crate) fn create_links(
     out
 }
 
-/// [`create_links`] as the work of a job; the links are undone by moving them to the trash.
+/// [`create_links`] as the work of a job; its outcome lists the links made (undone by moving them to the trash).
 pub fn links_job(
     sources: &[PathBuf],
     target: &Path,
     names: &[String],
     symlink: &dyn Fn(&Path, &Path) -> io::Result<()>,
     progress: &Progress,
-) -> JobResult {
+) -> OpOutcome {
     progress.set_totals(0, sources.len() as u64);
     progress.set_phase(Phase::Running);
     progress.set_current(target);
@@ -54,5 +54,5 @@ pub fn links_job(
     for (name, message) in links.errors {
         outcome.error(&target.join(name), message);
     }
-    JobResult::created(outcome)
+    outcome
 }

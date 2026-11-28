@@ -6,7 +6,7 @@ use super::extract::{extract_here, extract_with};
 use super::format::ArchiveFormat;
 use super::{ArchiveIndex, ExtractResult};
 use crate::control::Control;
-use crate::file_ops::{JobResult, OpOutcome, Phase, Progress};
+use crate::file_ops::{OpOutcome, Phase, Progress};
 use crate::vfs::Files;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -30,7 +30,7 @@ pub fn extract_job(
     control: &Control,
     progress: &Progress,
     files: &dyn Files,
-) -> JobResult {
+) -> OpOutcome {
     let mut total = 0;
     for archive in archives {
         if control.is_cancelled() {
@@ -63,7 +63,7 @@ pub fn extract_job(
             Err(e) => outcome.error(archive, e.to_string()),
         }
     }
-    JobResult::created(outcome)
+    outcome
 }
 
 fn add(outcome: &mut OpOutcome, archive: &Path, result: ExtractResult) {

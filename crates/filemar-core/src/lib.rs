@@ -31,6 +31,7 @@ pub mod hash;
 pub mod history;
 pub mod i18n;
 pub mod ids;
+pub mod job;
 pub mod job_queue;
 mod kinds;
 pub mod launch;
