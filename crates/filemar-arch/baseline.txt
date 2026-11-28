@@ -205,7 +205,6 @@ impl-outside filemar::Scape crates/filemar/src/list/scape/shadow.rs 1
 impl-outside filemar::Scape crates/filemar/src/list/scape/states.rs 5
 impl-outside filemar::Scape crates/filemar/src/list/scape/trail.rs 4
 impl-outside filemar::ShelfUi crates/filemar/src/app/shelf/fly.rs 3
-impl-outside filemar::ShelfView crates/filemar/src/shelf_view/footer.rs 1
 impl-outside filemar::Sidebar crates/filemar/src/sidebar/tree.rs 1
 impl-outside filemar::Space crates/filemar/src/list/space/icicle.rs 2
 impl-outside filemar::Space crates/filemar/src/list/space/input.rs 7
@@ -255,7 +254,6 @@ mixed-fields filemar::Results 10
 mixed-fields filemar::RoadState 3
 mixed-fields filemar::Root 2
 mixed-fields filemar::ScrollState 4
-mixed-fields filemar::ShelfView 2
 mixed-fields filemar::Sidebar 7
 mixed-fields filemar::Stacks 3
 mixed-fields filemar::Trail 1
@@ -271,7 +269,6 @@ mixed-fields filemar::list::nav::Snapshot 1
 mixed-fields filemar::list::scape::live::Live 2
 mixed-fields filemar::list::selection::Selection 3
 mixed-fields filemar::list::timeline::input::InputState 1
-mixed-fields filemar::shelf_view::motion::Rows 1
 mixed-fields filemar::update::State 2
 object-with-children filemar::Calendar 7
 object-with-children filemar::Dialogs 1
@@ -314,7 +311,6 @@ open-object filemar::list::metro::board::Board 4
 open-object filemar::list::plat::render::Canvas 3
 open-object filemar::list::scape::live::Live 2
 open-object filemar::list::selection::Selection 3
-open-object filemar::shelf_view::motion::Rows 1
 open-object filemar_i18n_bin::Catalog 3
 static filemar::archive::REAL_FOLDERS 1
 static filemar::compared::REGISTRY 1

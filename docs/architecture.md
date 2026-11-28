@@ -1561,6 +1561,10 @@ code writes, and `window`) and a method in `footer.rs`, `Rows` with an open `sho
 Changes in behavior: none intended. No comparison harness (the code only moves). The module's lint allow goes;
 `shelf_view` becomes a clean area. Test plan: section 31.
 
+As built (`shelf_view`, M6m): the design above; the footer's buttons run their command through the view's
+`ShelfWindow` (what `ShelfView::command` forwarded to), the view's two `impl` blocks are one. `ShelfView` 6 fields.
+Order of effects: unchanged. `shelf_view` has no findings and is a clean area. Test plan: section 31.
+
 Tags: `done-arch-check` (M0), `done-arch-core-graph` (M1), `done-arch-core` (M2), `done-arch-crates` (M3),
 `done-arch-adapters` (M4), `done-arch-app-base` (M5), `done-arch-services` (M6), `done-arch-list` (M7),
 `done-arch-window` (M8), `done-arch` (M9).

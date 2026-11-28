@@ -859,3 +859,7 @@ marked (W).
     before**; Ctrl+wheel over a text in the pane zooms it, not over an image.
   - [ ] Windows: with "System previews in the pane" on, a PDF or an Office file in the pane and in quick look (the
     native preview hides under menus and dialogs) – **as before**.
+- The shelf as a window shows it (`shelf_view`, M6m):
+  - [ ] Flyout and pinned panel: add items (they grow in), remove one (it shrinks away), pin and unpin, drag one
+    item and the whole shelf out, Copy here / Move here (disabled without a target), Clear, "Remove missing" –
+    **as before**.

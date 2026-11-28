@@ -98,7 +98,7 @@ impl ShelfUi {
         }
         self.open = open;
         self.view.update(cx, |v, cx| {
-            v.mode = Mode::Flyout;
+            v.set_mode(Mode::Flyout);
             cx.notify();
         });
         cx.notify();
@@ -224,8 +224,8 @@ impl ShelfUi {
     /// The shelf's view shows as the pinned panel.
     pub(super) fn show_as_panel(&self, cx: &mut Context<Root>) {
         self.view.update(cx, |v, cx| {
-            if v.mode != Mode::Panel {
-                v.mode = Mode::Panel;
+            if v.mode() != Mode::Panel {
+                v.set_mode(Mode::Panel);
                 cx.notify();
             }
         });

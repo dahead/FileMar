@@ -4,7 +4,9 @@
 //! click, taken off with ×), and a footer with the target folder and the two actions. Items that no longer exist
 //! are dimmed and struck through. Rows grow in and shrink away ([`super::motion`]).
 
+use super::footer::{FOOTER_GAP, FOOTER_LINE, folder_name, footer};
 use super::motion::{Group, Rows};
+use super::window::{Mode, ShelfWindow};
 use crate::commands::Cmd;
 use crate::drop::{DragSource, FileDrag};
 use crate::shared::Shared;
@@ -15,34 +17,16 @@ use filemar_core::shelf::ShelfItem;
 use filemar_i18n::t;
 use filemar_i18n::{tf, tn};
 use gpui::{
-    AnyElement, App, ClickEvent, Context, EntityId, FontWeight, InteractiveElement as _, IntoElement, MouseButton,
+    AnyElement, App, ClickEvent, Context, FontWeight, InteractiveElement as _, IntoElement, MouseButton,
     ParentElement as _, Render, ScrollHandle, SharedString, StatefulInteractiveElement as _, Styled as _, Window, div,
     img, prelude::FluentBuilder as _, px,
 };
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::rc::Rc;
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(crate) enum Mode {
-    Flyout,
-    Panel,
-}
-
-/// The window a shelf view is in, as the view needs it: running a command, showing an item in its folder, the folder
-/// the shelf's actions would go to. The window makes it with its own handle.
-pub(crate) trait ShelfWindow {
-    /// The window's view (an icon that is not ready yet draws it again when it is).
-    fn id(&self) -> EntityId;
-    fn command(&self, cmd: Cmd, window: &mut Window, cx: &mut App);
-    /// Shows `folder` (with item `name` selected).
-    fn reveal(&self, folder: PathBuf, name: Option<String>, window: &mut Window, cx: &mut App);
-    /// Where the shelf's items would go (the folder shown in the window), if they can go there.
-    fn target(&self, cx: &App) -> Option<PathBuf>;
-}
-
 pub(crate) struct ShelfView {
-    pub(super) window: Rc<dyn ShelfWindow>,
-    pub(crate) mode: Mode,
+    window: Rc<dyn ShelfWindow>,
+    mode: Mode,
     rows: Rows,
     scroll: ScrollHandle,
     drag: FileDrag,
@@ -74,6 +58,15 @@ impl ShelfView {
 
     pub(super) fn command(&self, cmd: Cmd, window: &mut Window, cx: &mut Context<Self>) {
         self.window.command(cmd, window, cx);
+    }
+
+    /// How the window shows the view.
+    pub(crate) fn mode(&self) -> Mode {
+        self.mode
+    }
+
+    pub(crate) fn set_mode(&mut self, mode: Mode) {
+        self.mode = mode;
     }
 
     /// The header: a handle that drags everything, with title and count, and the pin.
@@ -152,7 +145,7 @@ impl ShelfView {
         window: &Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let size = group.rows.iter().map(|&r| self.rows.shown[r].size.get(now, duration)).fold(0.0, f32::max);
+        let size = group.rows.iter().map(|&r| self.rows.row(r).size.get(now, duration)).fold(0.0, f32::max);
         let folder = group.folder.clone();
         let name = folder_name(&folder);
         let header = div()
@@ -187,7 +180,7 @@ impl ShelfView {
         window: &Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let row = &self.rows.shown[index];
+        let row = self.rows.row(index);
         let size = row.size.get(now, duration);
         let item = row.item.clone();
         let missing = crate::shelf::is_missing(&item, cx);
@@ -282,9 +275,7 @@ impl ShelfView {
         })?;
         Some(img(icon.image).size(px(m::ICON_SMALL)).into_any_element())
     }
-}
 
-impl ShelfView {
     /// How tall the view wants to be for the shelf as it is (the flyout takes this, up to its share of the window).
     pub(crate) fn wanted_height(&self, cx: &App) -> f32 {
         let shelf = crate::shelf::get(cx);
@@ -300,10 +291,8 @@ impl ShelfView {
     }
 }
 
-/// Height of the empty shelf's text, of a line of small text in the footer, and the gap between footer lines.
+/// Height of the empty shelf's text.
 const EMPTY_HEIGHT: f32 = 150.0;
-pub(super) const FOOTER_LINE: f32 = 18.0;
-pub(super) const FOOTER_GAP: f32 = 8.0;
 
 impl Render for ShelfView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -322,7 +311,7 @@ impl Render for ShelfView {
         for group in self.rows.groups(case) {
             body.push(self.group(&group, now, duration, p, window, cx));
         }
-        let content = if self.rows.shown.is_empty() {
+        let content = if self.rows.is_empty() {
             self.empty(p)
         } else {
             crate::widgets::scroll::scroll_area("shelf-scroll", &self.scroll, body, 0.0, p)
@@ -337,13 +326,8 @@ impl Render for ShelfView {
             .text_color(p.text)
             .child(self.header(count, p, cx))
             .child(content)
-            .when(count > 0, |d| d.child(self.footer(count, p, cx)))
+            .when(count > 0, |d| d.child(footer(&self.window, count, p, cx)))
     }
-}
-
-/// The folder's name for a caption: its last part, or the whole path for a root.
-pub(super) fn folder_name(folder: &Path) -> String {
-    folder.file_name().map_or_else(|| folder.to_string_lossy(), |n| n.to_string_lossy()).into_owned()
 }
 
 fn item_pair(item: &ShelfItem) -> (PathBuf, bool) {

@@ -18,7 +18,7 @@ pub(super) struct Row {
 
 #[derive(Default)]
 pub(super) struct Rows {
-    pub(crate) shown: Vec<Row>,
+    shown: Vec<Row>,
     /// The first sync shows what is there without animation.
     synced: bool,
 }
@@ -57,6 +57,16 @@ impl Rows {
             size.set(1.0, now, duration);
             self.shown.push(Row { item: item.clone(), size, leaving: false });
         }
+    }
+
+    /// Row `index` of the shown order.
+    pub(super) fn row(&self, index: usize) -> &Row {
+        &self.shown[index]
+    }
+
+    /// No row is shown (none left shrinking either).
+    pub(super) fn is_empty(&self) -> bool {
+        self.shown.is_empty()
     }
 
     /// Whether a row is still growing or shrinking.
