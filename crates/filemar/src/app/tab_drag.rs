@@ -115,7 +115,7 @@ impl Root {
     /// Esc during a drag: the tabs stay where they were.
     pub(super) fn cancel_drag(&mut self, cx: &mut Context<Self>) -> bool {
         self.tabs.bar.pending = None;
-        self.split.edge = None;
+        self.split.take_edge();
         if self.tabs.bar.drag.take().is_none() {
             return false;
         }

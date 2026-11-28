@@ -11,7 +11,7 @@ use crate::theme::{self, Palette, metrics as m};
 use crate::widgets::menu;
 use gpui::{
     Context, DragMoveEvent, ExternalPaths, InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton,
-    NavigationDirection, ParentElement as _, Render, StatefulInteractiveElement as _, Styled as _, Window, canvas, div,
+    NavigationDirection, ParentElement as _, Render, StatefulInteractiveElement as _, Styled as _, Window, div,
     prelude::FluentBuilder as _, px,
 };
 
@@ -116,12 +116,9 @@ impl Render for Root {
             .h_full()
             .bg(p.content)
             .child(content)
-            .children(self.edge_drop_preview(p))
+            .children(self.split.edge_preview(p))
             .children(self.shelf_drop_zone(p, window, cx))
-            .child({
-                let area = self.split.area.clone();
-                canvas(move |b, _, _| area.set(b), |_, _, _, _| {}).absolute().inset_0()
-            })
+            .child(self.split.area_probe())
             .children(self.card_stack(p, window, cx));
         row = row.child(main);
         if bars {
