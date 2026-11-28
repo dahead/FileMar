@@ -85,6 +85,12 @@ Decisions after M5 (2026-11-28):
   identical open, highlight and selection states (`PopupMenu`); not committed, the result in part E.
 - M6 goes one service per commit, over as many sessions as needed; the status and "where to pick up" stay current.
 
+Decisions after M6j (2026-11-28):
+- `prefs` gets a throwaway before/after comparison like `TextInput`'s: every page driven by recorded events in GPUI's
+  test context (switches, choices, sliders with their release, typed fields with their pause, reset buttons,
+  shortcut recording, import and export through answered file dialogs), comparing the settings TOML and what the
+  dialog shows after each step, with a sensitivity check; not committed, the result in part E.
+
 ## Principles (normative)
 
 1. Dependency direction: the app depends on core; platform and remote implement ports (traits) that the calling library
@@ -1459,6 +1465,50 @@ before). `BatchRename::start` no longer computes the preview first: the options 
 methods, `Page` 7 and 14, `Items` 5 and 13, `SavedSearchDialog` 7 and 15, `BatchRename` 5 and 7, `RenamePlan` 6 and
 10; no file over 270 lines. Order of effects: unchanged. `dialogs` has no findings and is a clean area. Test plan:
 section 31.
+
+(k) `prefs`, design (2026-11-28). Findings: the module cycle of 16 (every page module takes `&mut SettingsDialog`
+and writes its fields, `mod.rs` holds the dialog and the pages' state types), `SettingsDialog` with 33 fields and
+children, its methods in `rows.rs` (1) and `view.rs` (6), and `Rows` (13 fields, 5 open to the crate). The dialog
+keeps its entity, event and what the window calls; the state moves into objects below it, the pages become free
+functions over the dialog's accessors, as in (j).
+- Leaves: `page.rs` (`Page`, the section headings' ids); `hosts.rs` (the five ports the window implements –
+  `GroupHost` with `WindowInfo`, `TagHost`, `SavedSearchHost`, `SyncHost`, `UpdateHost` with `UpdateState` and
+  `UpdatePhase` – and `Hosts`, a plain record of the five); `msg.rs` (`Msg` with the workers' answers
+  `BackupDone`, `FavoritesDone`, and `Pump`, the sender with its foreground task); `typed.rs` (`TypedEdits`: changes
+  typed into fields waiting for the pause, and the pause's task). Other modules reach them through the facade
+  (`crate::prefs::GroupHost` instead of `crate::prefs::groups::GroupHost`).
+- `parts/` (no edge to the dialog; `mod.rs` holds `Parts`, a plain record of the pages' state, 12 fields): the
+  objects with private fields that were in the page files – `Editor` (shortcut recording: start, capture a key, reset,
+  take over, the conflict and the refusal), `CustomPage`, `FolderAppsPage`, `CustomShellsPage`, `Backup`,
+  `FavoritesPage` (with the favorites' remove, restore and add), `TagsPage`, `GroupsPage`, the saved search removed
+  last, `OsSwitch` (was `autostart.rs`, its two read fields private) in `OsSwitches`, and `Fields` (a plain record of
+  the fields made when first shown: rsync program, date pattern, update sources, the two sliders). Where a part made
+  text fields with subscriptions on the dialog, the page module makes them and hands them to the part; a part's
+  methods take `&mut App`, never the dialog's context (`Backup`'s file dialogs and workers, `TagsPage::commit`
+  returning whether to redraw).
+- `SettingsDialog` (`dialog.rs`, 12 fields: page, anchor, search, focus, page list focus, drop-down slot, scroll,
+  `Parts`, `Hosts`, `Pump`, `TypedEdits`, subscriptions): `new`, the host setters, `apply`, `show_page`,
+  `scroll_to_section`, `captures_keys`, `flush_typed`, `change_typed` (was `rows::update_settings_typed`), the
+  forgetting after an import, and reads for the pages (`parts`, `parts_mut`, `hosts`, `sender`, the handles);
+  `SettingsEvent` goes with it.
+- `rows.rs`: `Rows` with private fields (the anchor heading and where it landed in one private record), read through
+  `p`, `shown`, `menus`, set through `set_anchor` and `take_anchor_ix`.
+- The page modules stay where they are (`pages.rs`, `files.rs`, `shortcuts.rs`, `custom.rs`, …) and use the dialog,
+  `Rows` and the parts; `view.rs` keeps `Render` and turns its six methods into free functions (keys, the page list,
+  the footer, the page column). `mod.rs` a facade.
+Changes in behavior: none intended; every handler does what it did, in the same order (where a part's method
+notified at its end, the caller notifies right after it). The module's lint allow goes; `prefs` becomes a clean
+area. Comparison harness: a throwaway program in a worktree (before and after) with GPUI's test context, a real text
+system and a test window holding the dialog over a scratch config folder (fake hosts that keep a model of windows,
+groups and update state and log their calls; HOME and the XDG folders in the scratch folder, so the OS switches
+write there; the button that opens the settings folder left out): every page in turn and searches, random steps
+through the window's real event dispatch – clicks on the controls of the frame (found by element id, the same on
+both sides), presses, drags and releases on the sliders, typed text and keys into the focused field, Tab, Esc, time
+short of and past the typing pause, page list keys, shortcut recording with keys, answers to the file dialogs of
+export and import (into the scratch folder), worker answers awaited; after each step the settings TOML, the painted
+texts and the interactive elements with their bounds, the focused element, the hosts' calls. Outputs compared byte
+for byte; GPUI's copy in the worktree gets a throwaway test-support hook that records painted texts and element
+bounds (both sides alike).
 
 Tags: `done-arch-check` (M0), `done-arch-core-graph` (M1), `done-arch-core` (M2), `done-arch-crates` (M3),
 `done-arch-adapters` (M4), `done-arch-app-base` (M5), `done-arch-services` (M6), `done-arch-list` (M7),
