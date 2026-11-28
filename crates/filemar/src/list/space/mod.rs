@@ -298,7 +298,8 @@ impl Space {
             let colors = &Shared::get(cx).settings.folder_colors;
             let key = (self.trees, colors.version());
             if self.colors_key != Some(key) {
-                self.colors = space::folder_colors(&tree, colors);
+                let below = colors.below(&tree.root);
+                self.colors = space::folder_colors(&tree, colors.inherited(&tree.root), &below, colors.case());
                 self.colors_key = Some(key);
             }
         }

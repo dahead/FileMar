@@ -11,7 +11,7 @@ pub mod patch;
 pub mod treemap;
 
 use crate::disk_usage::{Node, NodeKind, UsageTree};
-use crate::folder_colors::{FolderColors, Rgb};
+use crate::paths::PathCase;
 use crate::scape::class::FileClass;
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
@@ -134,20 +134,26 @@ pub fn common_ancestor(tree: &UsageTree, spans: &Spans, mut a: u32, mut b: u32) 
     a
 }
 
-/// The folder color of every node: the color set on it or inherited from the nearest colored folder above it (the
-/// root's from above the root too).
-pub fn folder_colors(tree: &UsageTree, colors: &FolderColors) -> Vec<Option<Rgb>> {
+/// The folder color of every node: the color set on it or inherited from the nearest colored folder above it. The
+/// caller hands the colors in as data: `at_root` is the root's own or inherited color, `below` the colored folders
+/// strictly below the root as (path key, color) in the form of the path case rule `case`, whose parts are compared by
+/// it. `C` is whatever the caller colors with; the scene does not know where colors come from.
+pub fn folder_colors<C: Copy>(
+    tree: &UsageTree,
+    at_root: Option<C>,
+    below: &[(PathBuf, C)],
+    case: PathCase,
+) -> Vec<Option<C>> {
     let mut out = vec![None; tree.nodes.len()];
-    if colors.is_empty() || out.is_empty() {
+    if (at_root.is_none() && below.is_empty()) || out.is_empty() {
         return out;
     }
-    out[0] = colors.inherited(&tree.root);
-    // The colored paths are keys of the path case rule: their parts below the root are compared by it.
-    let (case, skip) = (colors.case(), tree.root.components().count());
-    for (path, color) in colors.below(&tree.root) {
+    out[0] = at_root;
+    let skip = tree.root.components().count();
+    for (path, color) in below {
         let rest: PathBuf = path.components().skip(skip).collect();
         if let Some(node) = node_with(tree, &rest, |a, b| case.os_eq(a, b)) {
-            out[node as usize] = Some(color);
+            out[node as usize] = Some(*color);
         }
     }
     // Parents come before their children: one pass hands every color down.

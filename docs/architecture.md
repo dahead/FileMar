@@ -319,7 +319,7 @@ file system cycle.
 filemar-i18n            gettext model, plural rules, extractor, and the translation runtime (t, tf!, tn!)
     ↑
 filemar-fs              the file system domain: places, listings, reading, Vfs, transfers, archives, compare,
-    ↑   ↑               rename, search, folder colors, the server model and its ports
+    ↑   ↑               rename, search, the server model and its ports
     │   filemar-scenes  the scene models of the special views (landscape, timeline, metro, first person,
     │   filemar-term    platformer, space, calendar, library); the terminal emulator
     ↑   ↑
@@ -370,8 +370,8 @@ The splits and why:
   changes no longer recompile fs.
 - **filemar-scenes** (~7k lines: `scape`, `timeline`, `metro`, `fps`, `plat`, `space`, `calendar`, `library`).
   Principle 8: scene models are presentation models (cameras, rooms, terrain, skylines) over file data. As a crate
-  they can use only fs's public API (they need listings, `Control`, `DirReader`, disk usage, dates and folder
-  colors, 41 uses in total) and fs cannot see them. They compile in parallel with core. Their persisted preferences
+  they can use only fs's public API (they need listings, `Control`, `DirReader`, disk usage and dates, about 40
+  uses in total; folder colors and tags come in from the app as data) and fs cannot see them. They compile in parallel with core. Their persisted preferences
   (`FpsSettings`, `PlatSettings`, `PlatKeys`, `FpsKeys`, `DateKind`, `TimeUnit`, `plat::kind::Remembered`) stay in
   filemar-scenes with the view that owns them, as plain records; core's `Settings` and `Session` embed them as fields
   (core → scenes is an allowed edge), so the saved format does not change and scenes never see a core type.
@@ -426,12 +426,12 @@ it defines no object types itself). Only facades are `pub mod` in a library crat
 | `rename` | `rename` | `RenamePlan`, `RenameProblem`, `execute` | `RenamePlan` |
 | `search` | `search`, `saved_search` | `Search`, `Scope`, `content_search`, `SavedSearch` | `Search` (one running search) |
 | `usage` | `disk_usage`, `folder_sizes`, `hash`, `media` | `DiskUsage`, `FolderSizes`, `hash_file`, `MediaInfo` | `DiskUsage` tree |
-| `colors` | `folder_colors` | `FolderColors`, `Rgb`, `PALETTE` | `FolderColors` (a color per folder, inherited; scenes and tags read it) |
 
 Edges inside fs follow the dependency order written in the rules file (`layer filemar_core …`, by band: base, fs,
 term, scenes, application model); the M1 changes that made the cycle go are listed in part E. M1 moved `undo`, `job`
 and `tags` to the application model (undo also reverts tags, folder colors and saved searches; only core's undo and
-the app call `TagStore`) and `folder_colors` to fs (scenes and tags read it).
+the app call `TagStore`). `folder_colors` was put into fs in M1f and moved back to the application model after the
+review of M1 (below the `core` table).
 
 #### filemar-scenes
 One context per view, each with the same facade shape: a `Model` built from a listing or a scan, a `Scan` input (the
@@ -466,6 +466,19 @@ objects, each owning its state.
 | `undo` | `UndoEntry`, `UndoStack`, `UndoEntry::from_outcome`, `revert` | `UndoStack`; reverts transfers, renames, links, and also tags, folder colors and saved searches, so it is application model (moved from fs in M1) |
 | `job` (from `file_ops::job`, `file_ops::start`, M1c) | `Job`, `JobResult`, `start` | `Job`: one worker thread with its control, progress and result; above undo, since a result carries its undo entry (the producers below return their `OpOutcome`) |
 | `update` | `check`, `verify`, `Package`, `PackageKind` | – |
+| `folder_colors` | `FolderColors`, `Rgb`, `PALETTE`, `next_group_color` | `FolderColors`: a saved map path → color in `Settings` (inherited by subfolders) |
+
+Two placements checked after M1 (2026-11-28):
+- Folder colors come from the settings (`Settings::folder_colors`, saved in the settings file), not from the file
+  system's metadata (no `desktop.ini` or extended attribute is read or written). So `folder_colors` is application
+  model in core, the lowest layer of that band (`tags` uses its `PALETTE` and `Rgb`, session's tab groups `Rgb`). The
+  one scene that shows folder colors, `space`, gets them as data: `space::folder_colors` is generic over the color
+  value and takes the root's color, the colored folders below it and the path case rule; the app reads them from
+  `FolderColors`. A dependency alone is no reason to put a module into a lower layer.
+- Tags: no scene model reads tags. In core only `settings`, `tags` itself and `undo::revert` use the `tags` module;
+  the landscape and metro views get their nodes' tag values from the app (`NodeTags` in `list/scape/scan.rs` and
+  `list/metro/scan.rs`, read from the app's tag index), as data. So `tags` stays in core, and filemar-scenes does not
+  depend on it.
 
 ### B.3 Communication patterns
 
@@ -796,7 +809,7 @@ noted here, not built. The platform crate gets the Windows cross-check whenever 
 | step | substeps (one commit each unless noted) | size | risk | leaves the baseline |
 |---|---|---|---|---|
 | M0 | `filemar-arch` crate on `syn` (facts, model, rules, checks, baseline, report); rules file; baseline; workspace lints with module allows; CLAUDE.md command list gets the check | M (~1.2k lines) | low | – |
-| M1 | core cycles (plus the rename of core's `places` context to `navigation`): (a) `ViewMode`, `Column`, `IconSizes` to `settings::kinds` leaf used by `folder_view`/`zoom`, which take values instead of `Settings`; (b) `Files`, `FileIdentity`, `remove_entry` from `file_ops` to `vfs`; (c) `UndoEntry` built in `undo` from `OpOutcome` (no `file_ops→undo`); (d) `vfs::resolve` up into `file_ops` (`Sides`); (e) `RemotePath` into a `remote::url` leaf below `place`; archive names by extension into `place`; `NEEDS_HOST` into `remote`; (f) core's layers in the rules file (`edge` checked for core; `undo`, `job`, `tags` counted as application model, `folder_colors` as fs; the `terminal` → `launch` edges stay for M3b); (g) the parent–child cycles inside core's modules: each `mod.rs` that defines items its children use becomes a facade over a leaf; (h) `places` with `history` and `sidebar` becomes the `navigation` context (`shelf` stays its own context, `stack` is a listing rule) | S–M | low | core `cycle`, `edge` |
+| M1 | core cycles (plus the rename of core's `places` context to `navigation`): (a) `ViewMode`, `Column`, `IconSizes` to `settings::kinds` leaf used by `folder_view`/`zoom`, which take values instead of `Settings`; (b) `Files`, `FileIdentity`, `remove_entry` from `file_ops` to `vfs`; (c) `UndoEntry` built in `undo` from `OpOutcome` (no `file_ops→undo`); (d) `vfs::resolve` up into `file_ops` (`Sides`); (e) `RemotePath` into a `remote::url` leaf below `place`; archive names by extension into `place`; `NEEDS_HOST` into `remote`; (f) core's layers in the rules file (`edge` checked for core; `undo`, `job`, `tags` counted as application model, `folder_colors` as fs until the review of M1 moved it back; the `terminal` → `launch` edges stay for M3b); (g) the parent–child cycles inside core's modules: each `mod.rs` that defines items its children use becomes a facade over a leaf; (h) `places` with `history` and `sidebar` becomes the `navigation` context (`shelf` stays its own context, `stack` is a listing rule) | S–M | low | core `cycle`, `edge` |
 | M2 | core objects: (a) `Term` → `Term`, `Screen`, `Grid`, `Parser`, `Modes`; (b) `Engine` → `Planner`, `Copier`, `Remover`, `ConflictAsk`; (c) `scape::Scene` (6 files), `Room`, `Row`, `ArchiveIndex`, `CursorShape` impls into their files; (d) core open objects (25) → private fields with methods (`Skyline`, `Player`, `Body`, `Camera`, `History`, `CompareResult`, …); (e) objects with children (15) into leaf files, facade `mod.rs`; `launch::Lookup` becomes the `LaunchLookup` port; (f) `pub mod` only for facades, `unreachable_pub` on core | L | medium (Term, Engine: a comparison harness each) | core: all kinds |
 | M3 | crate splits, each mechanical with path renames and a string-literal comparison: (a) i18n runtime into filemar-i18n, the catalogs `git mv`'d to `crates/filemar-i18n/i18n/`, the tool's, scripts' and CLAUDE.md's paths updated, extractor and tool only in the binary target; (b) `terminal::shell` into `launch`, then filemar-term; (c) `cloud::server` addresses into `remote`, then filemar-fs with its ports; (d) filemar-scenes with its preferences records and `RootEntries`; core's `Settings`/`Session` embed the records | L (mechanical) | low–medium (build scripts, the catalogs' embedding) | `crate-edge` |
 | M4 | platform: `common/`, no adapter → facade edge, `pub` minimal, statics with reasons; remote: same, and its edge to platform goes (the SSH agent comes in as remote's `AgentSocket` port, which the app wires to `network().ssh_agent()`) | S–M | low (Windows cross-check) | platform, remote |

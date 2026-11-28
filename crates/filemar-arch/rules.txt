@@ -62,7 +62,7 @@ same-layer filemar preview list
 layer filemar_core 0 ids self
 layer filemar_core 1 i18n
 layer filemar_core 10 control datetime naming paths place media stack
-layer filemar_core 11 folder_colors hash listing
+layer filemar_core 11 hash listing
 layer filemar_core 12 dir_reader
 layer filemar_core 13 compare disk_usage folder_sizes search vfs
 layer filemar_core 14 remote saved_search
@@ -71,10 +71,13 @@ layer filemar_core 16 archive compare_files job_queue rename
 layer filemar_core 20 terminal
 layer filemar_core 30 calendar fps plat scape timeline
 layer filemar_core 31 library metro space
-layer filemar_core 40 cloud command_line copy_path kinds navigation shelf store tags update
-layer filemar_core 41 custom_commands folder_view launch machine undo zoom
-layer filemar_core 42 address folder_apps job session
-layer filemar_core 43 settings
+# folder_colors is a saved map in Settings (path → color), not file-system metadata: application model. The space
+# view gets the colors as data (`space::folder_colors` is generic over the color).
+layer filemar_core 40 folder_colors
+layer filemar_core 41 cloud command_line copy_path kinds navigation shelf store tags update
+layer filemar_core 42 custom_commands folder_view launch machine undo zoom
+layer filemar_core 43 address folder_apps job session
+layer filemar_core 44 settings
 
 # R10: where threads may be started.
 thread crates/filemar/src/worker.rs the one place the app starts threads
