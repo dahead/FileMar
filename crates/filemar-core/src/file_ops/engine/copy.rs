@@ -54,9 +54,7 @@ impl Engine<'_> {
         match result {
             Ok(()) => {
                 self.progress.add_items(1);
-                if self.moving {
-                    self.copied.push((src.to_path_buf(), meta.kind()));
-                }
+                self.copied(src, meta.kind());
                 true
             }
             Err(e) if Cancelled::is(&e) => false,
@@ -172,10 +170,23 @@ impl Engine<'_> {
         if let (Some(local), Some(std)) = (self.pair.local(), meta.std()) {
             local.files().finish_folder(src, dest, std);
         }
-        if self.moving {
-            self.copied.push((src.to_path_buf(), EntryKind::Dir));
-        }
+        self.copied(src, EntryKind::Dir);
         all
+    }
+
+    /// Notes `src` (`kind`) as copied by a move, for [`Engine::delete_source`].
+    fn copied(&mut self, src: &Path, kind: EntryKind) {
+        if self.moving {
+            self.copied.push(src.to_path_buf());
+            if self.pair.src.local().is_none() {
+                self.copied_kinds.push(kind);
+            }
+        }
+    }
+
+    pub(super) fn clear_copied(&mut self) {
+        self.copied.clear();
+        self.copied_kinds.clear();
     }
 
     /// After a move by copying: removes what was copied of `src` (never what appeared in it meanwhile; a folder
@@ -183,14 +194,18 @@ impl Engine<'_> {
     pub(super) fn delete_source(&mut self, src: &Path, dest: &Path) {
         let fs = self.pair.src;
         let mut first_error = None;
-        for (path, kind) in std::mem::take(&mut self.copied) {
+        let mut kinds = std::mem::take(&mut self.copied_kinds).into_iter();
+        for path in std::mem::take(&mut self.copied) {
             let removed = match fs.local() {
                 Some(local) => {
                     let Ok(meta) = path.symlink_metadata() else { continue };
                     local.files().unlock(&path, &meta);
                     fs.remove(&path, Entry::local(meta).kind())
                 }
-                None => fs.remove(&path, kind),
+                None => {
+                    let Some(kind) = kinds.next() else { break };
+                    fs.remove(&path, kind)
+                }
             };
             if let Err(e) = removed {
                 first_error.get_or_insert(e.to_string());

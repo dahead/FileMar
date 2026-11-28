@@ -168,7 +168,9 @@ struct Engine<'a> {
     folder_ids: Option<FolderIds>,
     /// What a move by copying copied of the current item (files before their folders): all that
     /// [`Engine::delete_source`] may remove, so items that appeared in the source meanwhile stay.
-    copied: Vec<(PathBuf, EntryKind)>,
+    copied: Vec<PathBuf>,
+    /// What each of `copied` is, for a source on a server (this computer looks at each item when it removes it).
+    copied_kinds: Vec<EntryKind>,
 }
 
 impl<'a> Engine<'a> {
@@ -192,6 +194,7 @@ impl<'a> Engine<'a> {
             for_all: None,
             folder_ids: None,
             copied: Vec::new(),
+            copied_kinds: Vec::new(),
         }
     }
 

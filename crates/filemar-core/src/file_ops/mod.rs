@@ -26,8 +26,6 @@ pub mod links;
 mod progress;
 mod remove;
 pub(crate) mod scan;
-mod transfer;
-mod transfer_copy;
 
 pub use conflict::{
     Conflict, ConflictHandler, ConflictPolicy, ConflictRequest, Decision, FixedDecision, Resolution, channel_handler,
@@ -35,10 +33,10 @@ pub use conflict::{
 };
 pub use copy::copy_data;
 pub(crate) use copy::{remove_entry, temp_sibling};
+pub(crate) use engine::move_as;
 pub use files::{FileIdentity, Files, Tick};
 pub use job::{Job, JobResult};
 pub use progress::{Phase, Progress, ProgressSnapshot};
-pub(crate) use transfer::move_as;
 
 use crate::control::Control;
 use crate::paths::PathCase;
@@ -161,10 +159,7 @@ pub fn run(request: &OpRequest, ctx: &OpContext, control: &Control, progress: &P
     let server = request.involves_server();
     match request.kind {
         OpKind::Copy | OpKind::Move => match &request.target {
-            Some(target) if server || request.kind == OpKind::Copy => {
-                engine::run(request, target, ctx, control, progress, &mut outcome)
-            }
-            Some(target) => transfer::run(request, target, ctx, control, progress, &mut outcome),
+            Some(target) => engine::run(request, target, ctx, control, progress, &mut outcome),
             None => outcome.error(Path::new(""), crate::i18n::t("ops.no_target_folder")),
         },
         OpKind::Delete if server => engine::delete(&request.sources, ctx, control, progress, &mut outcome),

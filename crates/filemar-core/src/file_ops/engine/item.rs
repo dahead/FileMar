@@ -76,7 +76,7 @@ impl Engine<'_> {
                 Err(_) => {} // other volume: copy, then delete
             }
         }
-        self.copied.clear();
+        self.clear_copied();
         let copied = self.copy_tree(src, dest, meta);
         if !self.moving {
             if copied || self.exists(dest) {
@@ -137,7 +137,7 @@ impl Engine<'_> {
                 Err(_) => {}
             }
         }
-        self.copied.clear();
+        self.clear_copied();
         let copied = match replace {
             Some(old) => self.replace(src, dest, meta, old),
             None => self.copy_one(src, dest, meta),
