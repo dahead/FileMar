@@ -12,7 +12,7 @@ measured at commit `0d0e358e` (2026-11-28).
 | M0 | architecture check, baseline, lints | done 2026-11-28 | `done-arch-check` | `ddfa962e` |
 | M1 | core: cycles and leaf contexts | done 2026-11-28 | `done-arch-core-graph` | (a) `50ebe2aa`, (b) `de3d1785`, (c) `ecb9a11e`, (d) `692daadb`, (e) `66f6fdda`, (f) `343eac60`, (g) `296ac0ea`, `f34406f4`, (h) `bade45e6` |
 | M2 | core: objects (Term, Engine, Scene, …), facades, `pub` | done 2026-11-28 | `done-arch-core` | (a) `14cfddf7`, (b) `487a0c03`, (c) `cc4af68a`, (d) `eb22947a`, `9097dcb9`, `51d27811`, `79164433`, (e) `cbf03bd1`, (f) `c81438cb`; fixes `ec83bf6a`, `9baa50fc`, `c06d0e03` |
-| M3 | crate splits: i18n runtime, filemar-term, filemar-fs (with its ports), filemar-scenes; then ports, fs's contexts | in progress: (a)–(d) done | `done-arch-crates` | before M3: `de4abacc`, `c294446a`, `168e2860`; (a) `c75b8729`; (b) `fda2f66b`, `980d7bed`, `4da90c23`; before (c): `9b56ff11`; (c) `8bfcea43`, `0423de26`; after (c): `f2903c2b`; (d) `5f1303c7` |
+| M3 | crate splits: i18n runtime, filemar-term, filemar-fs (with its ports), filemar-scenes; then ports, fs's contexts | in progress: (a)–(e) done | `done-arch-crates` | before M3: `de4abacc`, `c294446a`, `168e2860`; (a) `c75b8729`; (b) `fda2f66b`, `980d7bed`, `4da90c23`; before (c): `9b56ff11`; (c) `8bfcea43`, `0423de26`; after (c): `f2903c2b`; (d) `5f1303c7` |
 | M4 | platform and remote adapters | open | `done-arch-adapters` | – |
 | M5 | app module cycles first, then app base: theme, anim, widgets, commands, shared, workers, `pub(crate)` | open | `done-arch-app-base` | – |
 | M6 | app services and feature UIs (ops, icons, tabs, terminal, dialogs, prefs, …) | open | `done-arch-services` | – |
@@ -20,7 +20,7 @@ measured at commit `0d0e358e` (2026-11-28).
 | M8 | the window: Root's parts, command routing | open | `done-arch-window` | – |
 | M9 | final: this document, CLAUDE.md summary, test plan | open | `done-arch` | – |
 
-Where to pick up: M3e (the ports at their callers, part E), then M3f (fs's contexts) and the `done-arch-crates` tag; in general the first open step, at its first open substep (part E lists them). Each finished substep adds its
+Where to pick up: M3f (fs's contexts, part E), then the `done-arch-crates` tag; in general the first open step, at its first open substep (part E lists them). Each finished substep adds its
 commit here and lowers the baseline.
 
 Decisions of the approval (2026-11-28):
@@ -329,26 +329,31 @@ filemar-i18n            gettext model, plural rules, extractor, and the translat
 filemar-fs              the file system domain: places, listings, reading, Vfs, transfers, archives, compare,
     ↑   ↑               rename, search, the server model and its ports
     │   filemar-scenes  the scene models of the special views (landscape, timeline, metro, first person,
-    │   filemar-term    platformer, space, calendar, library); the terminal emulator
-    ↑   ↑
+    ↑   ↑               platformer, space, calendar, library) with their saved preferences and their port
 filemar-core            the application model: settings, session, stores, navigation (favorites, history, recent
     ↑                   folders), tags, undo, jobs, launching, cloud, update (ports: launch lookup, tag store)
     ↑──────────────┐
 filemar-platform   filemar-remote      adapters: platform implements fs's file system ports and defines the
     ↑              ↑                   app's OS ports (Platform, areas); remote implements fs's server ports
 filemar (app)                          the GPUI binary and composition root
+
+filemar-term            the terminal emulator: depends on no workspace crate, only the app uses it
 ```
 
-Allowed crate edges (Cargo dependencies): i18n → none; fs → i18n; scenes → fs, i18n; term → i18n; core → fs,
-scenes, term, i18n; platform → core, fs, i18n; remote → fs, i18n; app → all. Nothing else.
+Allowed crate edges (Cargo dependencies): i18n → none; fs → i18n; scenes → fs; term → none; core → fs, scenes, i18n;
+platform → core, fs, i18n; remote → fs, i18n; app → all. Nothing else. (scenes and term show no text, so they do not
+depend on i18n; core has not used term since M3b.)
 
-Where a port lives: in the crate that calls it (the client owns the interface). Every port, with the modules that
+Where a port lives: in the crate that calls it (the client owns the interface). As applied (checked in M3e): core's
+own ports are `LaunchLookup` and `TagStore`; fs's are `DirReader`, `Files`, `Trash`, `PlaceRules`, `ConflictHandler`,
+`RemoteFs`, `RemoteWriter` and `RemoteHub`; scenes' is `RootEntries`; remote's `AgentSocket` comes with M4. No other
+library crate calls the platform crate, so its area traits, which only the app calls, stay its API (below). Every port, with the modules that
 call it (today's core module names, the fs/scenes context in brackets) and who implements it:
 
 | port | lives in | called by | implemented by |
 |---|---|---|---|
 | `DirReader` | fs `listing` | `search`, `saved_search` (fs `search`); `compare`, `compare_files` (fs `compare`); `disk_usage`, `folder_sizes` (fs `usage`); `scape`, `calendar`, `library` (scenes); the app's loader | platform (Linux, Windows) |
-| `Files` | fs `vfs` | `vfs::LocalFs`, `file_ops` (fs `transfer`), `archive` (extract, compress), `compare_files` (collect, link) | platform (Linux, Windows); fs's portable scan stand-in |
+| `Files` | fs `vfs` | `vfs::LocalFs`, `file_ops` (fs `transfer`), `archive` (extract, compress), `compare_files` (collect, link); core `undo` (revert) | platform (Linux, Windows); fs's portable scan stand-in |
 | `Trash` | fs `transfer` | `file_ops`, `compare_files` (unlink); core `undo` (revert) | platform (`trash.rs`) |
 | `TagStore` | core `tags` | `undo` (revert); the app's tagging and tag index | platform (Linux, Windows) |
 | `PlaceRules` | fs `path` | `place` (`PlaceKind::of`, parents), core `launch` | fs's default rules; platform (`place_rules()`); the app's archive and op specs |
@@ -384,7 +389,7 @@ The splits and why:
   (core → scenes is an allowed edge), so the saved format does not change and scenes never see a core type.
 - **filemar-term** (~2k lines). Self-contained (its only core uses are `percent_decode`, `split_args`, `copy_path`,
   `place`, which become parameters or move with it), brings its own dependency (`vtparse`), compiles in parallel.
-- **i18n runtime into filemar-i18n**: fs, scenes, term and core all translate; the runtime (catalog embedding,
+- **i18n runtime into filemar-i18n**: fs, core, platform, remote and the app translate; the runtime (catalog embedding,
   `t`, `tf!`, `tn!`, `tr_mark!`, plural rules, the current language) has no dependency and belongs with the gettext
   model. The `.po` catalogs move with it (`git mv crates/filemar-core/i18n crates/filemar-i18n/i18n`; the tool's
   `workspace::CATALOGS`, the scripts and CLAUDE.md are updated once), so filemar-i18n's own `build.rs` reads its own
@@ -979,6 +984,17 @@ the saved formats are the same); `chrono` and `rayon` moved along, core no longe
 filemar-scenes' two layers (the former core bands 30 and 31), the saved records' exceptions under the new paths, and
 `baseline --accept` re-keyed `scape::scan::POOL`. String literals of all crates before and after: identical; the
 catalogs did not change.
+(e) The ports checked against their callers (B.1's table, each trait's definition and every `dyn`/`impl` use): every
+port is defined in the crate that calls it, so nothing moved. core's own ports are `LaunchLookup` (`launch::resolve`,
+implemented by the app's `SystemLookup`) and `TagStore` (`undo::revert`, implemented by the platform); fs's are
+`DirReader`, `Files`, `Trash`, `PlaceRules`, `ConflictHandler`, `RemoteFs`, `RemoteWriter`, `RemoteHub`; scenes'
+is `RootEntries`. core's `undo::revert` also calls fs's `Files`, which the table now names. core, fs and scenes do
+not depend on the platform crate; remote does, only for the SSH agent (`agent.rs`), which M4 replaces by the
+`AgentSocket` port. The platform crate's area traits are called only by the app and stay its API. No planned core
+context `system` is left in this document or the rules file. Three allowed crate edges were no longer used and left
+the rules file and B.1: core → term (since M3b), scenes → i18n and term → i18n (neither shows a text). The
+platform → core edge stays: the platform implements `TagStore` and uses core's `launch`, `cloud`, `machine`, `store`
+and `update` values in the area traits.
 
 Tags: `done-arch-check` (M0), `done-arch-core-graph` (M1), `done-arch-core` (M2), `done-arch-crates` (M3),
 `done-arch-adapters` (M4), `done-arch-app-base` (M5), `done-arch-services` (M6), `done-arch-list` (M7),

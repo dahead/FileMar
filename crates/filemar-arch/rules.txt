@@ -8,11 +8,8 @@ limit lines 600
 # R1: Cargo dependencies between workspace packages (B.1); the app may use every library crate.
 crate-edge filemar-fs filemar-i18n
 crate-edge filemar-scenes filemar-fs
-crate-edge filemar-scenes filemar-i18n
-crate-edge filemar-term filemar-i18n
 crate-edge filemar-core filemar-fs
 crate-edge filemar-core filemar-scenes
-crate-edge filemar-core filemar-term
 crate-edge filemar-core filemar-i18n
 crate-edge filemar-platform filemar-core
 crate-edge filemar-platform filemar-fs
