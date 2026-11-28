@@ -130,7 +130,7 @@ impl Root {
         };
         if let Some((cmd, label)) = action {
             let tip = crate::commands::Command::get(cmd);
-            let tip = match tip.shortcut_label(cx) {
+            let tip = match crate::commands::keymap::shortcut_label(tip.id, cx) {
                 Some(keys) => format!("{}  {keys}", tip.text()),
                 None => tip.text().to_owned(),
             };

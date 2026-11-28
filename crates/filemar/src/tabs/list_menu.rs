@@ -40,7 +40,7 @@ pub fn entries(tabs: &Tabs, send: &Send, cx: &gpui::App) -> Vec<MenuEntry> {
 /// Tooltip of the button: "List all tabs  Ctrl+Shift+A".
 pub fn tooltip(cx: &gpui::App) -> String {
     let label = filemar_i18n::t("common.list_all_tabs");
-    match crate::commands::Command::get(crate::commands::Cmd::ListAllTabs).shortcut_label(cx) {
+    match crate::commands::keymap::shortcut_label(crate::commands::Cmd::ListAllTabs, cx) {
         Some(s) => format!("{label}  {s}"),
         None => label.to_owned(),
     }

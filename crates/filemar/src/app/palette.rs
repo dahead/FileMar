@@ -243,7 +243,7 @@ impl CommandPalette {
                     Some(_) => format!("{} › {} › ", cmd.menu.label(), cmd.submenu_text().unwrap_or("")),
                     None => format!("{} › ", cmd.menu.label()),
                 };
-                (path, cmd.text().to_owned(), cmd.shortcut_label(cx))
+                (path, cmd.text().to_owned(), crate::commands::keymap::shortcut_label(cmd.id, cx))
             }
             Entry::Tab { title, path, .. } => (format!("{} › ", t("palette.tab")), title.clone(), Some(path.clone())),
             Entry::Folder { path, kind } => (format!("{} › ", t(kind)), path.clone(), None),

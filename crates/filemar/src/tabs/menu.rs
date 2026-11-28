@@ -3,7 +3,7 @@
 //! back as a [`BarAction`].
 
 use super::Tabs;
-use crate::commands::{Cmd, Command};
+use crate::commands::Cmd;
 use crate::widgets::menu::MenuEntry;
 use filemar_core::folder_colors::{PALETTE, Rgb};
 use filemar_i18n::t;
@@ -263,7 +263,7 @@ pub type Send = Rc<dyn Fn(TabCmd, &mut Window, &mut App)>;
 pub use crate::window_list::OtherWindows;
 
 fn item(send: &Send, label: &'static str, shortcut: Option<Cmd>, enabled: bool, cmd: TabCmd, cx: &App) -> MenuEntry {
-    item_with(send, label, shortcut.and_then(|c| Command::get(c).shortcut_label(cx)), enabled, cmd)
+    item_with(send, label, shortcut.and_then(|c| crate::commands::keymap::shortcut_label(c, cx)), enabled, cmd)
 }
 
 fn item_with(send: &Send, label: &'static str, keys: Option<String>, enabled: bool, cmd: TabCmd) -> MenuEntry {

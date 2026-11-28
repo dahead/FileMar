@@ -46,7 +46,7 @@ pub(super) fn tags_menu(root: &Root, entity: &Entity<Root>, cx: &App) -> MenuEnt
         if let Ok(n) = u8::try_from(pos + 1)
             && n <= 9
         {
-            entry = entry.shortcut(Command::get(Cmd::ToggleTag(n)).shortcut_label(cx));
+            entry = entry.shortcut(crate::commands::keymap::shortcut_label(Cmd::ToggleTag(n), cx));
         }
         entries.push(entry);
     }
@@ -59,7 +59,7 @@ pub(super) fn tags_menu(root: &Root, entity: &Entity<Root>, cx: &App) -> MenuEnt
             MenuEntry::item(command.text(), move |window, cx| {
                 entity.update(cx, |root, cx| root.run_command(cmd, window, cx))
             })
-            .shortcut(command.shortcut_label(cx)),
+            .shortcut(crate::commands::keymap::shortcut_label(command.id, cx)),
         );
     }
     MenuEntry::submenu(t("common.tags"), entries)

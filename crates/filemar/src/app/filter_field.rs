@@ -5,7 +5,7 @@
 //! the text, then gives the list the keyboard; Enter and Down give it to the list at once.
 
 use super::Root;
-use crate::commands::{Cmd, Command};
+use crate::commands::Cmd;
 use crate::list::Scope;
 use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m, mix};
@@ -165,5 +165,5 @@ impl Root {
 /// The shortcut shown for the search box's scope "This folder": Ctrl+F belongs to the command bar's filter while
 /// that is shown.
 pub(super) fn folder_scope_shortcut(command_bar: bool, cx: &gpui::App) -> Option<String> {
-    if command_bar { None } else { Command::get(Cmd::Filter).shortcut_label(cx) }
+    if command_bar { None } else { crate::commands::keymap::shortcut_label(Cmd::Filter, cx) }
 }

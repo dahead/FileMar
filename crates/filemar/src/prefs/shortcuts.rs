@@ -109,7 +109,7 @@ pub fn rows(
     if !r.searching() {
         let intro = tf!(
             "prefs.click_shortcut_change_then",
-            Command::get(Cmd::CommandPalette).shortcut_label(cx).unwrap_or_default()
+            crate::commands::keymap::shortcut_label(Cmd::CommandPalette, cx).unwrap_or_default()
         );
         r.add(div().text_color(p.text_secondary).child(intro));
         // Always there (disabled without changes), so the rows below never move when it becomes useful.

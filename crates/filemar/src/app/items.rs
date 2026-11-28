@@ -5,7 +5,7 @@
 //! a command does the same wherever it is started from, and its rules ([`item_rule`]) are asked for both.
 
 use super::Root;
-use crate::commands::Cmd;
+use crate::commands::{Cmd, Command};
 use crate::list::FileList;
 use crate::shared::Shared;
 use crate::sidebar::Row;
@@ -183,10 +183,10 @@ impl Root {
             return match cmd {
                 Cmd::Rename => Some(self.side_can_rename(row, cx)),
                 Cmd::Delete => Some(true),
-                _ => cmd.acts_on_items().then_some(false),
+                _ => Command::get(cmd).acts_on_items().then_some(false),
             };
         }
-        item_rule(cmd, &Source::Row(row), self, cx).or_else(|| cmd.acts_on_items().then_some(false))
+        item_rule(cmd, &Source::Row(row), self, cx).or_else(|| Command::get(cmd).acts_on_items().then_some(false))
     }
 
     /// The item rules for the active list's selection.

@@ -1,8 +1,9 @@
 //! The command table: label, shortcut, menu position. Order within a menu is the menu order; `group` changes
-//! produce separators. Shortcuts follow Explorer and the browsers (`filemar-ui` §6).
+//! produce separators. Shortcuts follow Explorer and the browsers (`filemar-ui` §6). A [`Command`] is one entry,
+//! found by its id with [`Command::get`].
 
+use super::cmd::{Cmd, Menu, NO_FOLDER_COLOR, alt, ctrl, ctrl_alt, ctrl_shift, key, shift};
 use super::key::{Key, KeyboardShortcut, Modifiers};
-use super::{Cmd, Command, Menu, NO_FOLDER_COLOR, alt, ctrl, ctrl_alt, ctrl_shift, key, shift};
 use filemar_core::settings::ViewMode;
 use filemar_fs::compare::CompareMode;
 use filemar_fs::compare::Keep;
@@ -10,6 +11,8 @@ use filemar_fs::listing::GroupBy;
 use filemar_fs::listing::{FolderPlacement, SortKey};
 use filemar_i18n::tr_mark;
 use filemar_scenes::calendar::DateKind;
+use std::collections::HashMap;
+use std::sync::LazyLock;
 
 const fn c(
     id: Cmd,
@@ -44,6 +47,119 @@ const fn part(mut command: Command, part: u8) -> Command {
 }
 
 use Menu::*;
+
+/// Position of every command in [`COMMANDS`].
+static INDEX: LazyLock<HashMap<Cmd, u16>> =
+    LazyLock::new(|| COMMANDS.iter().enumerate().map(|(i, c)| (c.id, i as u16)).collect());
+
+/// The position of `cmd` in [`COMMANDS`].
+pub(super) fn index(cmd: Cmd) -> Option<usize> {
+    INDEX.get(&cmd).map(|&i| i as usize)
+}
+
+/// Commands this platform (or this process) cannot run, set once at start.
+static UNAVAILABLE: std::sync::OnceLock<Vec<Cmd>> = std::sync::OnceLock::new();
+
+/// The platform's name of the trash ("Recycle Bin" on Windows), set once at start.
+static TRASH_NAME: std::sync::OnceLock<&'static str> = std::sync::OnceLock::new();
+
+/// Hides the commands the platform cannot run (call once at start).
+pub fn set_platform() {
+    let platform = filemar_platform::current();
+    let _ = TRASH_NAME.set(platform.capabilities().trash_name);
+    let mut unavailable = Vec::new();
+    if platform.launcher().elevation().is_none() {
+        unavailable.extend([Cmd::RestartAsAdmin, Cmd::ShellAsOtherUser, Cmd::RunAsAdmin]);
+    } else if platform.launcher().is_elevated() {
+        unavailable.push(Cmd::RestartAsAdmin);
+    }
+    if filemar_platform::ui_thread().native_menu().is_none() {
+        unavailable.push(Cmd::ShowMoreOptions);
+    }
+    let _ = UNAVAILABLE.set(unavailable);
+}
+
+pub struct Command {
+    pub id: Cmd,
+    /// Label as a message id (translated by [`Command::text`]).
+    pub label: &'static str,
+    /// Shortcut unless the user changed it (`commands::keymap`).
+    pub default_shortcut: Option<KeyboardShortcut>,
+    pub menu: Menu,
+    /// Commands of one group stand together; a separator divides groups.
+    pub group: u8,
+    /// Shown in this submenu of [`Self::menu`] instead of directly in it.
+    pub submenu: Option<&'static str>,
+    /// Commands of one part of a submenu stand together; a separator divides its parts.
+    pub part: u8,
+    /// Implemented. Commands of later phases are registered (ids, shortcuts reserved) but hidden until then.
+    pub ready: bool,
+}
+
+/// [`Command::get`]'s answer for an id that is not in the table.
+static MISSING: Command = Command {
+    id: Cmd::CommandPalette,
+    label: "",
+    default_shortcut: None,
+    menu: Menu::Help,
+    group: 0,
+    submenu: None,
+    part: 0,
+    ready: false,
+};
+
+impl Command {
+    /// The command for `id`. A parametrized id without an entry (a bug; the test
+    /// `every_parametrized_command_is_in_the_table` walks them) gets a hidden placeholder instead of a panic: no
+    /// label, no shortcut, never shown.
+    pub fn get(id: Cmd) -> &'static Command {
+        match index(id) {
+            Some(i) => &COMMANDS[i],
+            None => {
+                debug_assert!(false, "{id:?} is not in the command table");
+                &MISSING
+            }
+        }
+    }
+
+    /// The label in the UI language (the trash commands use the platform's name of the trash).
+    pub fn text(&self) -> &'static str {
+        let recycle_bin = TRASH_NAME.get() == Some(&"common.recycle_bin");
+        filemar_i18n::t(match self.id {
+            Cmd::OpenTrash if recycle_bin => tr_mark!("common.recycle_bin"),
+            Cmd::EmptyTrash if recycle_bin => tr_mark!("cmd.empty_recycle_bin"),
+            _ => self.label,
+        })
+    }
+
+    /// The submenu's name in the UI language.
+    pub fn submenu_text(&self) -> Option<&'static str> {
+        self.submenu.map(filemar_i18n::t)
+    }
+
+    /// Shown in menus, the palette and the shortcut list: implemented, and possible on this platform.
+    pub fn shown(&self) -> bool {
+        self.ready && !UNAVAILABLE.get().is_some_and(|u| u.contains(&self.id))
+    }
+
+    /// Works on the list's items or selection (open, clipboard, rename, move, delete, select, colors and tags, the
+    /// views' pick-up and drop), so its key never reaches the list while another pane has the keyboard.
+    pub fn acts_on_items(&self) -> bool {
+        match (self.menu, self.group) {
+            (Menu::File, 1..=3) => self.id != Cmd::RestartAsAdmin,
+            (Menu::Edit, 1..=5) => self.id != Cmd::ClearShelf,
+            _ => matches!(
+                self.id,
+                Cmd::FpsPickUp
+                    | Cmd::FpsDrop(_)
+                    | Cmd::PlatPickUp
+                    | Cmd::PlatDrop(_)
+                    | Cmd::PlatThrowAway
+                    | Cmd::PlatCleanup
+            ),
+        }
+    }
+}
 
 #[rustfmt::skip]
 pub static COMMANDS: &[Command] = &[

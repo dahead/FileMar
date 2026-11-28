@@ -39,7 +39,7 @@ impl MenuBuilder<'_> {
         let mut entry = MenuEntry::item(command.text(), move |window, cx| {
             entity.update(cx, |root, cx| root.run_command(cmd, window, cx));
         })
-        .shortcut(command.shortcut_label(self.cx))
+        .shortcut(crate::commands::keymap::shortcut_label(command.id, self.cx))
         .enabled(self.root.command_enabled(cmd, self.cx));
         if let Some(window) = self.window
             && self.root.command_checked(cmd, window, self.cx) == Some(true)

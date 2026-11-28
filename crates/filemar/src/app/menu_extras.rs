@@ -37,7 +37,7 @@ impl Root {
         };
         let mut entries = Vec::with_capacity(shells.len() + 1);
         let first = default.as_deref().and_then(|d| shells.iter().find(|s| s.id == d)).unwrap_or(&shells[0]);
-        entries.push(entry(first).shortcut(command.shortcut_label(cx)));
+        entries.push(entry(first).shortcut(crate::commands::keymap::shortcut_label(command.id, cx)));
         let others: Vec<MenuEntry> = shells.iter().filter(|s| s.id != first.id).map(entry).collect();
         if !others.is_empty() {
             entries.push(MenuEntry::Separator);

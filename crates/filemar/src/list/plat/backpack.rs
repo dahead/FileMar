@@ -5,7 +5,7 @@
 use super::super::{FileList, ListEvent};
 use super::Plat;
 use super::render::Pic;
-use crate::commands::{Cmd, Command};
+use crate::commands::Cmd;
 use crate::list::view_cx::ViewMut;
 use filemar_fs::listing::ItemIx;
 use filemar_fs::transfer::OpKind;
@@ -86,7 +86,7 @@ impl Plat {
             (None, false) => tn!("plat.dropped_copy", n, n),
             (None, true) => tn!("plat.dropped_move", n, n),
         };
-        let text = match Command::get(Cmd::Undo).shortcut_label(cx) {
+        let text = match crate::commands::keymap::shortcut_label(Cmd::Undo, cx) {
             Some(keys) => format!("{done}  ·  {}", tf!("plat.undo_with", keys)),
             None => done,
         };

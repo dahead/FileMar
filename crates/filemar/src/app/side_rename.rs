@@ -259,7 +259,7 @@ impl Root {
             return false;
         }
         let Some(command) = keymap::command_for(shortcut, cx) else { return false };
-        if !command.id.acts_on_items() {
+        if !command.acts_on_items() {
             return false;
         }
         if renaming && command.id != Cmd::Rename {

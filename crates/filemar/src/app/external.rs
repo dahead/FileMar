@@ -321,7 +321,7 @@ impl Root {
                     Some(Err(e)) => root.show_message(tf!("common.cannot_extract_archive", e), true, cx),
                 });
             } else {
-                let text = match crate::commands::Command::get(crate::commands::Cmd::Copy).shortcut_label(cx) {
+                let text = match crate::commands::keymap::shortcut_label(crate::commands::Cmd::Copy, cx) {
                     Some(keys) => tf!("app.archive_items_copy_key", keys),
                     None => t("app.archive_items_copy").to_owned(),
                 };

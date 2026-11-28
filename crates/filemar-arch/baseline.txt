@@ -1,8 +1,6 @@
 # filemar-arch baseline: <kind> <key> <count>. Written by `cargo run -p filemar-arch -- baseline`.
-cycle filemar::anim 2
 cycle filemar::app 21
 cycle filemar::app::shelf 2
-cycle filemar::commands 3
 cycle filemar::dialogs 6
 cycle filemar::dialogs::properties 2
 cycle filemar::jobs 2
@@ -24,7 +22,6 @@ cycle filemar::runner 6
 cycle filemar::sidebar 4
 cycle filemar::tabs 4
 cycle filemar::terminal 3
-cycle filemar::theme::palettes 2
 cycle filemar::update 2
 cycle filemar::widgets 3
 cycle filemar::widgets::menu 2
@@ -331,7 +328,6 @@ mixed-fields filemar::preview::Preview 2
 mixed-fields filemar::shelf_view::motion::Rows 1
 mixed-fields filemar::update::State 2
 mixed-fields filemar::widgets::pen::Pen 3
-object-with-children filemar::Anim 1
 object-with-children filemar::Calendar 7
 object-with-children filemar::Dialogs 1
 object-with-children filemar::FavoritesPage 3
@@ -458,12 +454,12 @@ static filemar::anim::PROBED 1
 static filemar::anim::SOFTWARE 1
 static filemar::anim::START 1
 static filemar::archive::REAL_FOLDERS 1
-static filemar::commands::MISSING 1
-static filemar::commands::TRASH_NAME 1
-static filemar::commands::UNAVAILABLE 1
-static filemar::commands::keymap::INDEX 1
 static filemar::commands::table::ALIASES 1
 static filemar::commands::table::COMMANDS 1
+static filemar::commands::table::INDEX 1
+static filemar::commands::table::MISSING 1
+static filemar::commands::table::TRASH_NAME 1
+static filemar::commands::table::UNAVAILABLE 1
 static filemar::compared::REGISTRY 1
 static filemar::drop::HOVER 1
 static filemar::list::compare_view::RUNS 1

@@ -4,7 +4,7 @@
 //! Ctrl+V saves an image or text there as a new file. Cut items stay faded in every window ([`CutMark`]) until they are pasted or something else goes to the clipboard.
 
 use super::Root;
-use crate::commands::{Cmd, Command};
+use crate::commands::Cmd;
 use crate::ops::{self, clip::CutMark};
 use filemar_fs::transfer::OpKind;
 use filemar_i18n::t;
@@ -40,7 +40,7 @@ impl Root {
         let folder = paths[0].parent().map_or(shown, |p| p.to_path_buf());
         CutMark::set(cut.then_some((folder, names)), cx);
         let what = filemar_i18n::tn!("common.items", count);
-        let message = match (cut, Command::get(Cmd::Paste).shortcut_label(cx)) {
+        let message = match (cut, crate::commands::keymap::shortcut_label(Cmd::Paste, cx)) {
             (true, Some(keys)) => tf!("clipboard.cut_paste", what, keys),
             (false, Some(keys)) => tf!("clipboard.copied_paste", what, keys),
             (true, None) => tf!("clipboard.cut", what),

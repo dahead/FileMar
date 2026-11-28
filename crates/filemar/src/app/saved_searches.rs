@@ -139,7 +139,8 @@ impl Root {
         let Some((index, search)) = removed else { return };
         self.record_undo(UndoEntry::SavedSearch { before: Some(Box::new(search)), after: None, index }, cx);
         cx.refresh_windows();
-        let undo = Command::get(Cmd::Undo).shortcut_label(cx).unwrap_or_else(|| Command::get(Cmd::Undo).text().into());
+        let undo = crate::commands::keymap::shortcut_label(Cmd::Undo, cx)
+            .unwrap_or_else(|| Command::get(Cmd::Undo).text().into());
         self.show_message(filemar_i18n::tf!("saved_search.deleted", name, undo), false, cx);
     }
 
@@ -259,7 +260,7 @@ impl Root {
             MenuEntry::item(Command::get(Cmd::Rename).text(), move |window, cx| {
                 rename.update(cx, |root, cx| root.start_side_rename(&renamed, window, cx));
             })
-            .shortcut(Command::get(Cmd::Rename).shortcut_label(cx)),
+            .shortcut(crate::commands::keymap::shortcut_label(Cmd::Rename, cx)),
             MenuEntry::item(
                 Command::get(Cmd::EditSavedSearch).text(),
                 run(|root, name, window, cx| {
@@ -276,7 +277,7 @@ impl Root {
                     root.delete_saved_search(name, cx);
                 }),
             )
-            .shortcut(Command::get(Cmd::Delete).shortcut_label(cx)),
+            .shortcut(crate::commands::keymap::shortcut_label(Cmd::Delete, cx)),
         );
         entries
     }

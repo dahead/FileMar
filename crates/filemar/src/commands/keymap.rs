@@ -1,15 +1,11 @@
 //! The shortcuts in effect: the table's defaults with the user's changes from the settings applied. One keymap for
 //! the whole process, the [`Keymap`] GPUI global, set at the start before any window exists.
 
+use super::cmd::Cmd;
 use super::key::{Key, KeyboardShortcut, Modifiers};
-use super::{COMMANDS, Cmd, Command};
+use super::table::{COMMANDS, Command, index};
 use gpui::{App, Global};
 use std::collections::{BTreeMap, HashMap};
-use std::sync::LazyLock;
-
-/// Position of every command in [`COMMANDS`].
-static INDEX: LazyLock<HashMap<Cmd, u16>> =
-    LazyLock::new(|| COMMANDS.iter().enumerate().map(|(i, c)| (c.id, i as u16)).collect());
 
 /// The shortcuts in effect both ways: per entry of [`COMMANDS`] (same order) and the commands per shortcut (in
 /// table order). Built from the defaults, rebuilt by [`apply`] when the user's shortcuts change.
@@ -60,11 +56,6 @@ fn table(cx: &App) -> &Table {
 /// Stable id of a command for the settings file, e.g. `NewTab`, `View(Details)`, `SwitchTab(3)`.
 pub fn id(cmd: Cmd) -> String {
     format!("{cmd:?}")
-}
-
-/// The position of `cmd` in [`COMMANDS`]; `None` for a parametrized command whose value has no entry (a bug).
-pub(super) fn index(cmd: Cmd) -> Option<usize> {
-    INDEX.get(&cmd).map(|&i| i as usize)
 }
 
 /// Builds the keymap from the defaults and `overrides` (command id -> shortcut text, "" = none); nothing to do
@@ -187,4 +178,9 @@ pub fn fixed_use(shortcut: KeyboardShortcut, zoom_default: bool) -> Option<&'sta
         Key::Equals if m.ctrl && !m.alt && !m.shift && zoom_default => Some(t("app.ctrl_zooms")),
         _ => None,
     }
+}
+
+/// The shortcut in effect for `cmd`, as the user reads it.
+pub fn shortcut_label(cmd: Cmd, cx: &App) -> Option<String> {
+    applying(cmd, cx).map(label)
 }

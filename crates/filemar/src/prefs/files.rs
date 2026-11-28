@@ -263,7 +263,7 @@ pub fn shell(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
         let current = filemar_core::launch::find_shell(&shells, &s.default_shell);
         let index = current.and_then(|c| shells.iter().position(|x| x.id == c.id)).unwrap_or(0);
         let options: Vec<(usize, &str)> = shells.iter().enumerate().map(|(i, sh)| (i, sh.name.as_str())).collect();
-        let help = match Command::get(Cmd::ToggleShell).shortcut_label(cx) {
+        let help = match crate::commands::keymap::shortcut_label(Cmd::ToggleShell, cx) {
             Some(keys) => tf!("prefs.opened_by_key_and_button", keys),
             None => t("prefs.opened_button_shell_strip").to_owned(),
         };

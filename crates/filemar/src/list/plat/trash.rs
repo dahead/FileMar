@@ -8,7 +8,7 @@
 use super::super::receive::Async;
 use super::super::{FileList, ListEvent};
 use super::Plat;
-use crate::commands::{Cmd, Command};
+use crate::commands::Cmd;
 use crate::list::view_cx::{ViewMut, ViewRead};
 use filemar_core::settings::ViewMode;
 use filemar_fs::control::Control;
@@ -109,7 +109,7 @@ impl Plat {
         cx.emit(ListEvent::Trash { paths: c.paths, ask });
         if ask.is_none() {
             let done = tn!("plat.thrown_away", n, n);
-            let text = match Command::get(Cmd::Undo).shortcut_label(cx) {
+            let text = match crate::commands::keymap::shortcut_label(Cmd::Undo, cx) {
                 Some(keys) => format!("{done}  ·  {}", tf!("plat.undo_with", keys)),
                 None => done,
             };

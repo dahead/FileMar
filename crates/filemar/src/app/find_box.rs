@@ -177,7 +177,7 @@ impl Root {
                 .checked(s == scope)
                 .shortcut(match s {
                     Scope::Folder => super::filter_field::folder_scope_shortcut(command_bar, cx),
-                    _ => Command::get(find::scope_command(s)).shortcut_label(cx),
+                    _ => crate::commands::keymap::shortcut_label(find::scope_command(s), cx),
                 }),
             );
         }
@@ -189,7 +189,7 @@ impl Root {
             MenuEntry::item(new.text(), move |window, cx| {
                 let _ = run.update(cx, |root, cx| root.run_command(Cmd::NewSavedSearch, window, cx));
             })
-            .shortcut(new.shortcut_label(cx)),
+            .shortcut(crate::commands::keymap::shortcut_label(new.id, cx)),
         );
         let manage = weak.clone();
         entries.push(MenuEntry::item(t("find.manage_saved_searches"), move |window, cx| {

@@ -110,7 +110,7 @@ pub fn divider(p: &Palette) -> impl IntoElement {
 
 /// "Copy  Ctrl+C" from the command registry.
 pub fn tooltip(label: &str, cmd: Option<crate::commands::Cmd>, cx: &gpui::App) -> String {
-    match cmd.and_then(|c| crate::commands::Command::get(c).shortcut_label(cx)) {
+    match cmd.and_then(|c| crate::commands::keymap::shortcut_label(c, cx)) {
         Some(s) => format!("{label}  {s}"),
         None => label.to_owned(),
     }
