@@ -1362,6 +1362,28 @@ reach `FieldOptions` through `options_mut` without naming it (number field, pale
 fields, the server dialog's password). What a key, the pointer and the input handler do is unchanged, including the
 order of emitting and redrawing. `widgets` has no module cycle any more; it is not a clean area yet (`PopupMenu`,
 `Pen`). Test plan: section 31.
+(i) `widgets::PopupMenu`, design (2026-11-28). The menu (12 fields, 15 methods, one of them in `view.rs`) stays one
+object: its fields are one state machine (highlight, open submenu, the pointer, the hover delay, choose on
+release). Its findings are structural – `mod.rs` holds the object and child modules, `view.rs` adds a method, and
+`mod` ↔ `view` form a cycle – so the step moves code, it does not split state.
+- `popup.rs` (leaf over `entry`): `MenuEvent` and `PopupMenu` with private fields, as now, plus the handlers the rows
+  call: `hover`, `choose`, `open_sub` (made visible to the module), `pointer_over` (the pointer entered or left the
+  menu), `press` (a press inside ends choose on release), `release` (the press that opened the menu was released over
+  an item: it chooses once), `press_outside` (dismissed unless a submenu is open), and one read accessor `look`
+  returning a `MenuLook` record (entries, focus, highlighted entry, open submenu, widths, scroll handle) for the view.
+- `view.rs`: `Render` (a trait impl) and the rows; the method `entry` becomes a free function over `MenuLook`. The
+  rows' listeners call the handlers above instead of writing the fields.
+- `entry.rs` unchanged; `mod.rs` a facade re-exporting `MenuEntry`, `prune`, `MenuEvent`, `PopupMenu`, `overlay`.
+Changes in behavior: none intended.
+Comparison harness: a throwaway program in a worktree (before and after) with GPUI's test context, a real text system
+and a test window showing the menu through `overlay`: generated menus (items enabled or not, checks, partial,
+dots, notes, bold, indent, current, headers with and without a color, separators, submenus up to three deep, middle
+actions, tooltips), opened plain, as a menu of the menu bar, or to choose on release, with a size limit or none;
+random steps through the window's real event dispatch: keys (Up, Down, Home, End, Page Up / Down, Enter, Space,
+Left, Right, Esc, Tab, others), pointer moves, presses, releases, clicks and middle clicks at points inside and
+outside the menus, time advanced past or short of the hover delay, frames; after each step the events each menu
+emitted, the actions that ran, the highlighted entry, the chain of open submenus, which menu has the focus, the
+pointer-inside and choose-on-release flags. Outputs compared byte for byte.
 
 Tags: `done-arch-check` (M0), `done-arch-core-graph` (M1), `done-arch-core` (M2), `done-arch-crates` (M3),
 `done-arch-adapters` (M4), `done-arch-app-base` (M5), `done-arch-services` (M6), `done-arch-list` (M7),
