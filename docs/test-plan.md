@@ -755,3 +755,9 @@ marked (W).
     decision or fails; no undo entry appears anywhere**.
   - [ ] A copy into its own subfolder and a path from nowhere (a typed `foo://x`) – **refused with the message in
     the status bar**.
+- Icons and thumbnails (`icons`, M6e):
+  - [ ] A folder of 10,000 images in large icons: thumbnails fill in while scrolling, the newest rows first; scroll
+    back up – **the ones seen are there at once**; switch tabs and back – **as before**.
+  - [ ] Programs and shortcuts (W), folder colors, drives and user folders in the navigation pane and on tabs, type
+    names in the details view – **as before**; leave a folder while its thumbnails load – **the next folder's come
+    first**.

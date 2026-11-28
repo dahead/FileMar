@@ -15,12 +15,12 @@ measured at commit `0d0e358e` (2026-11-28).
 | M3 | crate splits: i18n runtime, filemar-term, filemar-fs (with its ports), filemar-scenes; then ports, fs's contexts | done 2026-11-28 | `done-arch-crates` | before M3: `de4abacc`, `c294446a`, `168e2860`; (a) `c75b8729`; (b) `fda2f66b`, `980d7bed`, `4da90c23`; before (c): `9b56ff11`; (c) `8bfcea43`, `0423de26`; after (c): `f2903c2b`; (d) `5f1303c7`; (e) `9d24f22b`; (f) `84ff97c4` |
 | M4 | platform and remote adapters | done 2026-11-28 | `done-arch-adapters` | (a) `9a9afe12`, (b) `7c7aca05`, (c) `31a62317`, (d) `6ce2e7d8` |
 | M5 | app module cycles first, then app base: theme, anim, widgets, commands, shared, workers, `pub(crate)` | done 2026-11-28 | `done-arch-app-base` | (0a) `55b9b9a8`, (0b) `b94738e5`, (0c) `afc27aa0`, (0d) `672c28b0`, (0e) `19971134`; (a) `a387a7a0`; (b) in (0a); (c) `1cd85f2d`; (d) `ba197c53`; (e) `11be69c8` |
-| M6 | app services and feature UIs (ops, icons, tabs, terminal, dialogs, prefs, …) | open | `done-arch-services` | – |
+| M6 | app services and feature UIs (ops, icons, tabs, terminal, dialogs, prefs, …) | in progress | `done-arch-services` | (a) `2f779c64`, (b) `ba6f8c87`, (c) `48ad6c53`, (d) `acf0ad10`, (e) this commit |
 | M7 | the file list: timing harness, ListCore, FileList, the eight views | open | `done-arch-list` | – |
 | M8 | the window: Root's parts, command routing | open | `done-arch-window` | – |
 | M9 | final: this document, CLAUDE.md summary, test plan | open | `done-arch` | – |
 
-Where to pick up: M6 after (d) `ops`, next `icons` (part E, M6 notes); in general the first open step, at its first open substep (part E lists them). Each finished substep adds its
+Where to pick up: M6 after (e) `icons`, next `tabs` (part E, M6 notes); in general the first open step, at its first open substep (part E lists them). Each finished substep adds its
 commit here and lowers the baseline.
 
 Decisions of the approval (2026-11-28):
@@ -1164,6 +1164,10 @@ Order of effects that changed: the poll task's receiver comes from `Operations::
 right after `set_global`, so the start sends one global notification less (before any operation exists); a task's
 "took long, show the card" check runs before its poll instead of after it (only a task that ends in that poll
 differs, and its end sets the wanted card anew, so the result is the same). Test plan: section 31.
+(e) `icons`: `Icons` (the global: lookups, type names, the lists and windows to notify; 7 fields) routes to `Images`
+(the slots by key with the pixel budgets, eviction and the evicted images the windows still hold) and `Pool` (the icon
+and thumbnail queues with their threads, the live folder generations, the results); the keys' kinds and hashing are the
+leaf `icons::key`; `mod.rs` is a facade. No order of effects changed. `icons` is a clean area.
 
 Tags: `done-arch-check` (M0), `done-arch-core-graph` (M1), `done-arch-core` (M2), `done-arch-crates` (M3),
 `done-arch-adapters` (M4), `done-arch-app-base` (M5), `done-arch-services` (M6), `done-arch-list` (M7),

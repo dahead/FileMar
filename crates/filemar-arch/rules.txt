@@ -208,13 +208,14 @@ static filemar::widgets::wheel_zoom::REST the UI thread's wheel movement not yet
 clean filemar_platform
 clean filemar_remote
 # The app's modules without findings: the base modules (since M6 all but widgets), the services migrated in M6
-# (ops, …) and shared, network, places, watch, launch, shelf, command_menu and windows.
+# (ops, icons, …) and shared, network, places, watch, launch, shelf, command_menu and windows.
 clean filemar::allocator
 clean filemar::anim
 clean filemar::command_menu
 clean filemar::commands
 clean filemar::format
 clean filemar::glyphs
+clean filemar::icons
 clean filemar::keys
 clean filemar::notice
 clean filemar::ops
