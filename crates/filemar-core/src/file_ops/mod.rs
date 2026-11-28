@@ -161,7 +161,9 @@ pub fn run(request: &OpRequest, ctx: &OpContext, control: &Control, progress: &P
     let server = request.involves_server();
     match request.kind {
         OpKind::Copy | OpKind::Move => match &request.target {
-            Some(target) if server => engine::run(request, target, ctx, control, progress, &mut outcome),
+            Some(target) if server || request.kind == OpKind::Copy => {
+                engine::run(request, target, ctx, control, progress, &mut outcome)
+            }
             Some(target) => transfer::run(request, target, ctx, control, progress, &mut outcome),
             None => outcome.error(Path::new(""), crate::i18n::t("ops.no_target_folder")),
         },

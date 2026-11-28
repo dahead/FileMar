@@ -3,7 +3,7 @@
 //! the old file stays until the new one is complete), and the source's removal after a move by copying.
 
 use super::Engine;
-use crate::control::Cancelled;
+use crate::control::{Cancelled, Control};
 use crate::file_ops::copy::temp_name;
 use crate::file_ops::scan::is_link;
 use crate::file_ops::temp_sibling;
@@ -145,6 +145,9 @@ impl Engine<'_> {
         }
         self.progress.add_items(1);
         let (src_fs, dst_fs, control) = (self.pair.src, self.pair.dst, self.control);
+        // On this computer a cancel stops each remaining item at its start (above), not the listing, so an item
+        // that cannot be read is still reported.
+        let list_control = if self.pair.local().is_some() { Control::never() } else { control };
         let mut all = true;
         let listed = src_fs.list(
             src,
@@ -157,7 +160,7 @@ impl Engine<'_> {
                     }
                 };
             },
-            control,
+            list_control,
         );
         if let Err(e) = listed {
             if !Cancelled::is(&e) {
