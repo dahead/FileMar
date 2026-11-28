@@ -22,7 +22,7 @@ impl Render for Root {
         self.sync_chrome(window, cx);
         self.release_stray_pointer(window, cx);
         crate::drop::begin_frame();
-        crate::trace::first_frame(window);
+        crate::trace::first_frame();
         let settings = &Shared::get(cx).settings;
         let p = theme::palette(settings.theme, window);
         let (show_sidebar, show_status) = (settings.show_sidebar, settings.show_status_bar);

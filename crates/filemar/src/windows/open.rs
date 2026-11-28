@@ -35,8 +35,6 @@ pub fn open_window(session: WindowSession, cx: &mut App) -> Option<WindowHandle<
     let opened = cx.open_window(options, |window, cx| cx.new(|cx| Root::new(session, font, window, cx)));
     match opened {
         Ok(handle) => {
-            // static BUILT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-            // crate::trace::mark_once(&BUILT, "first window built");
             cx.update_global::<Shared, _>(|s, _| s.session_dirty = true);
             super::session::schedule_save(cx);
             Some(handle)

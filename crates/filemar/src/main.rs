@@ -123,21 +123,17 @@ fn main() {
             shared.separate();
         }
         cx.set_global(shared);
-        // trace::mark("shared state ready");
         if !separate {
             // "Restart apps after signing in": the windows come back after a Windows restart or update.
             platform.register_restart();
         }
         // Update checks start 20 s after the start and wake every window when their state changes.
         cx.global::<shared::Shared>().update.start(Box::new(move || repaint()), leftovers);
-        // trace::mark("updater started");
         theme::load_system_accent(cx);
-        // trace::mark("system accent read");
         theme::set_ui_font(font.clone());
         windows::init(font, cx);
         notice::start(cx);
         remote_files::start(cx);
-        // trace::mark("window services ready");
         filemar_platform::failure::on_failure(notice::error);
         if let Some(problem) = settings_problem(&settings_report) {
             cx.update_global::<shared::Shared, _>(|s, cx| {
@@ -152,7 +148,6 @@ fn main() {
         }
         runner::start(runner::Startup { instance, windows, visible, target }, cx);
         list::prefetch::clear();
-        // trace::mark("windows opened");
         cx.activate(true);
     });
 }

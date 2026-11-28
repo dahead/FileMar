@@ -167,8 +167,6 @@ impl FileList {
         while let Some(msg) = self.loader.as_ref().and_then(Loader::poll) {
             match msg {
                 Msg::Batch(batch) => {
-                    // static FIRST: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-                    // crate::trace::mark_once(&FIRST, "first rows received");
                     let start = self.core.listing.len();
                     self.listing_mut().append(batch);
                     self.reset_names();
@@ -224,8 +222,6 @@ impl FileList {
             }
         }
         if let Some(result) = done {
-            // static READ: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-            // crate::trace::mark_once(&READ, "first folder read");
             self.loader = None;
             super::budget::check(cx);
             self.error = result.err();
