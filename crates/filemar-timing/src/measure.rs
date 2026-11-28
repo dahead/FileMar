@@ -20,17 +20,18 @@ pub(crate) struct Sample {
 
 pub(crate) struct Bench {
     samples: Vec<Sample>,
-    /// Only the cases whose name contains this.
-    only: Option<String>,
+    /// Only the cases whose name contains one of these (`--only a,b`); empty: every case.
+    only: Vec<String>,
 }
 
 impl Bench {
-    pub(crate) fn new(only: Option<String>) -> Bench {
-        Bench { samples: Vec::new(), only }
+    pub(crate) fn new(only: Option<&str>) -> Bench {
+        let only = only.map(|list| list.split(',').map(|s| s.trim().to_owned()).filter(|s| !s.is_empty()).collect());
+        Bench { samples: Vec::new(), only: only.unwrap_or_default() }
     }
 
     pub(crate) fn wants(&self, case: &str) -> bool {
-        self.only.as_deref().is_none_or(|only| case.contains(only))
+        self.only.is_empty() || self.only.iter().any(|part| case.contains(part.as_str()))
     }
 
     /// Times `run` on an input made by `setup` before each run; what `run` returns is dropped after the clock.

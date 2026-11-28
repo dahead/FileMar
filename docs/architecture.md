@@ -1781,7 +1781,14 @@ sorting by each key, a filter keystroke and the filter chips (one pass over the 
 and the views' table builds in filemar-scenes (timeline skyline, library shelf, space tree, spans and treemap,
 calendar table, metro tree and map of the list's folders unfolded, landscape scan of an in-memory folder tree behind
 the `DirReader` port and the landscape scene). The space icicle is left out: it lays out only the bars in view,
-whatever the list's size. (a0) adds the shown order's rebuild and the selection.
+whatever the list's size. (a0) adds the shown order's rebuild and the selection, behind the default feature `shown`,
+so the tool's source also builds against the libraries before (a0) (`--no-default-features`) and the timing against
+h0 runs with the newer tool source. `--only a,b` runs the cases whose names contain one of the parts. `compare` fails
+(exit 1) when a case is more than 5 % slower; `compare --total` (against h0) at 10 %, and 5 % for the target cases
+(listing build, shown order, the sorts, filter keystroke, watcher batch); a case under 0.1 ms before (`--floor`) is
+reported but never fails. The total run (`target/harness-src/timing/total.sh <h0> <a0> <after>`, not committed): h0's
+libraries with the after commit's tool source without `shown`, the `shown` cases from a0's libraries with that source,
+against the after commit, ABBA, six rounds.
 
 Measuring (2026-11-28, on the user's Linux laptop, Ryzen 5 7640HS, boost on, `powersave` governor, the desktop in
 use): the same binary run three times and three times again differed by up to 42 % in a case and was slower in the

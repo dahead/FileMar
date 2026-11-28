@@ -14,5 +14,10 @@ filemar-scenes.workspace = true
 mimalloc.workspace = true
 chrono = { version = "0.4.45", default-features = false, features = ["clock", "std"] }
 
+# `shown`: the cases of fs `listing::shown` (since M7a0); off, the same source builds against older commits.
+[features]
+default = ["shown"]
+shown = []
+
 [lints]
 workspace = true

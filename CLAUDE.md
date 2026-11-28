@@ -37,7 +37,8 @@ cargo run -p filemar-arch -- baseline         # rewrite the baseline after findi
 cargo run -p filemar-arch -- baseline --accept "<reason>"   # re-keyed findings only: refuses a rising total, logs the use
 cargo run -p filemar-arch -- report           # sizes, spread impls, cycles, the largest types
 cargo build --release -p filemar-timing && scripts/sandbox.sh -- target/release/filemar-timing run   # list timings
-target/release/filemar-timing compare --before b1.tsv .. --after a1.tsv ..   # paired runs (ABBA); exit 1: > 5 % slower
+target/release/filemar-timing compare --before b1.tsv .. --after a1.tsv ..   # paired (ABBA); exit 1: > 5 % slower
+# --total: against M7's start, 10 % (5 % for the target cases); cases under --floor (0.1 ms) never fail
 # cross checks of the platform crate; CARGO_FEATURE_PURE=1 builds blake3 without its C code, which would need the
 # other system's C compiler
 # Linux code, from Windows (PowerShell):
