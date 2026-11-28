@@ -21,7 +21,7 @@ pub(super) fn pair_rows(settings: &Settings, sources: &Sources) -> Vec<Row> {
         };
         let state = PairState {
             id: pair.id.clone(),
-            busy: crate::sync::is_running(&pair.id),
+            busy: sources.running.contains(&pair.id),
             last: sources.runs.get(&pair.id).cloned(),
             sides: format!("{from} → {to}"),
         };

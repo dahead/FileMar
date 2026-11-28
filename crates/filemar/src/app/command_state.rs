@@ -41,7 +41,7 @@ impl Root {
             Cmd::SwitchTab(k) => k == 9 || (k as usize) <= n,
             Cmd::NewSyncPair => self.rsync_found(cx),
             Cmd::SyncNow => {
-                self.rsync_found(cx) && self.shown_sync_pair(cx).is_some_and(|id| !crate::sync::is_running(&id))
+                self.rsync_found(cx) && self.shown_sync_pair(cx).is_some_and(|id| !crate::sync::is_running(&id, cx))
             }
             Cmd::Undo => self.fops.can_undo(),
             Cmd::Redo => self.fops.can_redo(),

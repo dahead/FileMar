@@ -34,7 +34,7 @@ pub(crate) struct Sidebar {
     /// Keyboard focus (F6): index of the highlighted row among the visible rows.
     focus: Option<usize>,
     /// What the entries were built from: settings version, whether the locations were known, the network
-    /// snapshot's version, the tree's version and the rsync pairs' state (`sync::version`).
+    /// snapshot's version, the tree's version and the rsync pairs' state (`Sources::sync_version`).
     built: Option<BuiltFrom>,
     entries: Vec<Entry>,
     /// The pane's width is being dragged.
@@ -112,7 +112,7 @@ impl Sidebar {
     pub(crate) fn sync(&mut self, settings: &Settings, version: u64, sources: &Sources) {
         let Sources { locations, net, case, .. } = *sources;
         let servers = filemar_remote::hub().version();
-        let key = (version, locations.is_some(), net.version, self.tree.version(), crate::sync::version(), servers);
+        let key = (version, locations.is_some(), net.version, self.tree.version(), sources.sync_version, servers);
         if self.built == Some(key) {
             return;
         }

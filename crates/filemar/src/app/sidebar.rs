@@ -30,8 +30,10 @@ impl Root {
         let locations = shared.locations().get().map(Vec::as_slice);
         let net = shared.network().snapshot();
         let runs = &shared.session().sync_runs;
-        let sources =
-            crate::sidebar::Sources { locations, net: &net, case: filemar_platform::current().path_case(), runs };
+        let running = crate::sync::running(cx);
+        let case = filemar_platform::current().path_case();
+        let sync_version = crate::sync::version(cx);
+        let sources = crate::sidebar::Sources { locations, net: &net, case, runs, running: &running, sync_version };
         self.chrome.sidebar.sync(shared.settings(), shared.settings_version(), &sources);
         // The locations are read in the background: look again shortly.
         if locations.is_none() && self.chrome.sidebar.begin_waiting() {

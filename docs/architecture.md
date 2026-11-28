@@ -1632,6 +1632,12 @@ through its `Sources` (it builds its rows without a context). Changes in behavio
 runs and the session's last runs as before; the task that keeps finished runs starts with the first `rsync` call
 that makes the global, which waits on its channel as before). `sync` becomes a clean area. Test plan: section 31.
 
+As built (`sync`, M6q): the design above, with one difference: `rsync` reads the global with `&App` (the command
+state asks it without a mutable context), so before `init` – which the first window runs when it opens, before
+anything asks – it answers `None` without starting a lookup, where the static started one; `init` and `start` make
+the global. The navigation pane's `Sources` carries the running pairs and `sync_version`. `sync` has no findings
+and is a clean area. Test plan: section 31.
+
 Tags: `done-arch-check` (M0), `done-arch-core-graph` (M1), `done-arch-core` (M2), `done-arch-crates` (M3),
 `done-arch-adapters` (M4), `done-arch-app-base` (M5), `done-arch-services` (M6), `done-arch-list` (M7),
 `done-arch-window` (M8), `done-arch` (M9).

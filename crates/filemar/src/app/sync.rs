@@ -106,7 +106,7 @@ impl Root {
     pub(super) fn rsync_found(&self, cx: &gpui::App) -> bool {
         let shared = Shared::get(cx);
         let repaint = shared.network().repaint();
-        crate::sync::rsync(&shared.settings().cloud.rsync.program, &repaint).is_some_and(|r| r.program.is_some())
+        crate::sync::rsync(&shared.settings().cloud.rsync.program, &repaint, cx).is_some_and(|r| r.program.is_some())
     }
 }
 

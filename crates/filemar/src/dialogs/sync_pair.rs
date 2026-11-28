@@ -130,7 +130,7 @@ impl SyncPairDialog {
         let pair = self.pair(cx);
         let shared = Shared::get(cx);
         let repaint = shared.network().repaint();
-        let Some(rsync) = crate::sync::rsync(&shared.settings().cloud.rsync.program, &repaint) else { return };
+        let Some(rsync) = crate::sync::rsync(&shared.settings().cloud.rsync.program, &repaint, cx) else { return };
         let Some(program) = rsync.program else {
             self.preview = Preview::Done(Err(t("cloud.rsync_missing").to_owned()));
             cx.notify();

@@ -131,6 +131,9 @@ pub(crate) struct Sources<'a> {
     pub(crate) case: PathCase,
     /// The rsync pairs' last runs (session).
     pub(crate) runs: &'a std::collections::BTreeMap<String, filemar_core::cloud::SyncRun>,
+    /// The rsync pairs running now, and the version of their state (`sync::version`).
+    pub(crate) running: &'a [String],
+    pub(crate) sync_version: u64,
 }
 
 pub(crate) fn plain_row(section: Section, name: SharedString, path: PathBuf) -> Row {

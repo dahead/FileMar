@@ -877,3 +877,8 @@ marked (W).
 - Jobs tab (`jobs`, M6p):
   - [ ] Click a job: it is selected and the view takes the focus (Up / Down go on from it); Space, Delete, Enter,
     Alt+Up / Alt+Down on running, waiting and finished jobs; the bar on top – **as before**.
+- rsync pairs at run time (`sync`, M6q):
+  - [ ] rsync found or missing (settings page, Cloud section's rows, the sync commands enabled only with it), change
+    the rsync program setting (looked up again), run a pair (the row shows it running, "Sync now" disabled while it
+    runs), its last run in the row's tooltip after it ends and after a restart, the pair dialog's dry run – **as
+    before**.

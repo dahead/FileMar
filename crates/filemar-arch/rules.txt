@@ -241,3 +241,4 @@ clean filemar::shelf_view
 clean filemar::sidebar
 clean filemar::nav
 clean filemar::jobs
+clean filemar::sync
