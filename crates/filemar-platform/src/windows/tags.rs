@@ -16,7 +16,7 @@ const INVALID_NAME: i32 = 123;
 /// `ERROR_INVALID_PARAMETER` and `ERROR_NOT_SUPPORTED`: network file systems without streams.
 const NO_STREAMS: [i32; 2] = [87, 50];
 
-pub struct StreamTags;
+pub(crate) struct StreamTags;
 
 fn stream(path: &Path) -> OsString {
     let mut s = path.as_os_str().to_owned();

@@ -13,7 +13,7 @@ fn command(exe: &Path) -> String {
     format!("\"{}\" {AUTOSTART_SWITCH}", exe.display())
 }
 
-pub fn is_enabled() -> bool {
+pub(crate) fn is_enabled() -> bool {
     is_enabled_in(RUN_KEY, VALUE_NAME)
 }
 

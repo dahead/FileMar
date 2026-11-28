@@ -43,7 +43,7 @@ pub fn shell_folder(name: &str) -> Option<PathBuf> {
 }
 
 /// Starts explorer.exe with the unchanged command line `raw`.
-pub fn hand_off(raw: &str) -> io::Result<()> {
+pub(crate) fn hand_off(raw: &str) -> io::Result<()> {
     let windir = std::env::var_os("WINDIR").map_or_else(|| PathBuf::from(r"C:\Windows"), PathBuf::from);
     std::process::Command::new(windir.join("explorer.exe")).raw_arg(raw).spawn().map(drop)
 }

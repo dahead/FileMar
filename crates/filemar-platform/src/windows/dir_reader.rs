@@ -42,9 +42,9 @@ const EA_SIZE: usize = 64;
 const FILE_NAME: usize = 68;
 
 #[derive(Clone, Copy, Debug, Default)]
-pub struct WindowsDirReader;
+pub(crate) struct WindowsDirReader;
 
-pub fn filetime_to_unix(ft: i64) -> i64 {
+pub(crate) fn filetime_to_unix(ft: i64) -> i64 {
     if ft == 0 { 0 } else { ft.div_euclid(10_000_000) - FILETIME_UNIX_DIFF_SECS }
 }
 

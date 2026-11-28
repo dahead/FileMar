@@ -33,7 +33,7 @@ struct Item {
 }
 
 /// A virtual file drag or clipboard: where its items will be written and the top-level paths the app sees.
-pub struct Virtual {
+pub(crate) struct Virtual {
     pub dir: PathBuf,
     pub paths: Vec<PathBuf>,
 }

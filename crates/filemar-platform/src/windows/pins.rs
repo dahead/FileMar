@@ -18,7 +18,7 @@ const FIRST_ID: u32 = 1;
 const LAST_ID: u32 = 0x7fff;
 
 /// Pinned Quick access folders in Explorer's order. Blocking (shell enumeration): call it from a worker.
-pub fn pinned_folders() -> Vec<PathBuf> {
+pub(crate) fn pinned_folders() -> Vec<PathBuf> {
     ensure_com();
     let mut all = Vec::new();
     let mut pinned = Vec::new();

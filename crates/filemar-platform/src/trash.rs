@@ -8,21 +8,17 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 /// The deletion time of a trash item (its id) finer than the crate's seconds, when the platform records one.
-pub type PreciseTime = fn(&std::ffi::OsStr) -> Option<u64>;
+pub(crate) type PreciseTime = fn(&std::ffi::OsStr) -> Option<u64>;
 
-pub struct SystemTrash {
+pub(crate) struct SystemTrash {
     case: PathCase,
     precise: Option<PreciseTime>,
 }
 
 impl SystemTrash {
-    pub fn new(case: PathCase) -> Self {
-        Self { case, precise: None }
-    }
-
-    /// Breaks ties of two items deleted in the same second with `precise` (Windows: the `$I` file's time).
-    pub fn with_precise_time(case: PathCase, precise: PreciseTime) -> Self {
-        Self { case, precise: Some(precise) }
+    /// `precise` breaks ties of two items deleted in the same second (Windows: the `$I` file's time).
+    pub fn new(case: PathCase, precise: Option<PreciseTime>) -> Self {
+        Self { case, precise }
     }
 
     /// Whether `item` was deleted after `than`.

@@ -10,13 +10,13 @@ use crate::ClipboardFiles;
 use std::io;
 use std::path::PathBuf;
 
-pub const URI_LIST: &str = "text/uri-list";
-pub const GNOME_FILES: &str = "x-special/gnome-copied-files";
-pub const KDE_CUT: &str = "application/x-kde-cutselection";
-pub const TEXT: &str = "text/plain;charset=utf-8";
+pub(crate) const URI_LIST: &str = "text/uri-list";
+pub(crate) const GNOME_FILES: &str = "x-special/gnome-copied-files";
+pub(crate) const KDE_CUT: &str = "application/x-kde-cutselection";
+pub(crate) const TEXT: &str = "text/plain;charset=utf-8";
 
 /// The clipboard contents for a file list: (MIME type, data).
-pub fn encode(paths: &[PathBuf], cut: bool) -> Vec<(&'static str, Vec<u8>)> {
+pub(crate) fn encode(paths: &[PathBuf], cut: bool) -> Vec<(&'static str, Vec<u8>)> {
     let uris: Vec<String> = paths.iter().map(|p| file_uri(p)).collect();
     let mut formats = vec![
         (GNOME_FILES, format!("{}\n{}", if cut { "cut" } else { "copy" }, uris.join("\n")).into_bytes()),
@@ -60,7 +60,7 @@ fn on_wayland() -> bool {
     std::env::var_os("WAYLAND_DISPLAY").is_some()
 }
 
-pub fn set_files(paths: &[PathBuf], cut: bool) -> io::Result<()> {
+pub(crate) fn set_files(paths: &[PathBuf], cut: bool) -> io::Result<()> {
     let formats = encode(paths, cut);
     if on_wayland() && wayland::set(&formats).is_ok() {
         return Ok(());

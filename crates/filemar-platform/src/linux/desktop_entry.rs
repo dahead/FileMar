@@ -10,9 +10,9 @@ use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::path::{Path, PathBuf};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct DesktopEntry {
+pub(crate) struct DesktopEntry {
     pub name: String,
-    pub exec: Option<String>,
+    pub(crate) exec: Option<String>,
     pub icon: Option<String>,
     /// `Hidden=true`: the entry counts as deleted. (`NoDisplay` only keeps it out of menus; "Open with" lists it.)
     pub hidden: bool,
@@ -124,7 +124,7 @@ pub(super) fn exec_arg(arg: &str) -> String {
 }
 
 /// Entries of one group of a `mimeapps.list` / `mimeinfo.cache` file for `mime`.
-pub fn list_entries(text: &str, group: &str, mime: &str) -> Vec<String> {
+pub(crate) fn list_entries(text: &str, group: &str, mime: &str) -> Vec<String> {
     let mut in_group = false;
     let mut result = Vec::new();
     for line in text.lines().map(str::trim) {
@@ -212,7 +212,7 @@ pub fn apps_for(path: &Path) -> Vec<AppInfo> {
 }
 
 /// Splits an `Exec` value into arguments (double quotes with `\"`, `\\`, `` \` ``, `\$` escapes).
-pub fn split_exec(exec: &str) -> Vec<String> {
+pub(crate) fn split_exec(exec: &str) -> Vec<String> {
     split_marked(exec).into_iter().map(|arg| arg.text).collect()
 }
 

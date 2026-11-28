@@ -45,7 +45,7 @@ const LONG_PATH: usize = 248;
 /// NUL-terminated UTF-16 form of `path` for the kernel's file functions (`CreateFileW`, `SetFileAttributesW`,
 /// `GetNamedSecurityInfoW`, …): a long absolute path gets the `\\?\` (or `\\?\UNC\`) prefix, made absolute and
 /// normalized first (the prefix turns off the system's own handling of `/`, `.` and `..`).
-pub fn wide_path(path: &Path) -> Vec<u16> {
+pub(crate) fn wide_path(path: &Path) -> Vec<u16> {
     long_form(path).unwrap_or_else(|| wide(path.as_os_str()))
 }
 
@@ -74,17 +74,17 @@ fn long_form(path: &Path) -> Option<Vec<u16>> {
 
 /// NUL-terminated UTF-16 form of `path` as it is, for the shell's functions (`SHParseDisplayName`,
 /// `SHGetFileInfoW`, `ShellExecuteExW`, …), which do not take the `\\?\` prefix.
-pub fn wide_shell(path: &Path) -> Vec<u16> {
+pub(crate) fn wide_shell(path: &Path) -> Vec<u16> {
     wide(path.as_os_str())
 }
 
 /// Text up to the first NUL of a fixed-size UTF-16 buffer.
-pub fn from_wide(buf: &[u16]) -> OsString {
+pub(crate) fn from_wide(buf: &[u16]) -> OsString {
     let len = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
     OsString::from_wide(&buf[..len])
 }
 
-pub fn from_wide_string(buf: &[u16]) -> String {
+pub(crate) fn from_wide_string(buf: &[u16]) -> String {
     from_wide(buf).to_string_lossy().into_owned()
 }
 
@@ -93,13 +93,13 @@ thread_local! {
 }
 
 /// Initializes COM (single-threaded apartment, like the `trash` crate) once per thread.
-pub fn ensure_com() -> bool {
+pub(crate) fn ensure_com() -> bool {
     COM.with(|ok| *ok)
 }
 
 /// OLE (single-threaded COM apartment plus drag & drop and the OLE clipboard) initialized on the current thread
 /// until dropped. For own threads only: GPUI initializes OLE on the UI thread.
-pub struct Ole;
+pub(crate) struct Ole;
 
 impl Ole {
     pub fn init() -> io::Result<Self> {
@@ -117,7 +117,7 @@ impl Drop for Ole {
 }
 
 /// Closes a kernel handle on drop.
-pub struct OwnedHandle(pub HANDLE);
+pub(crate) struct OwnedHandle(pub HANDLE);
 
 impl Drop for OwnedHandle {
     fn drop(&mut self) {

@@ -9,7 +9,7 @@ fn entry_path() -> PathBuf {
     xdg::config_home().join("autostart").join("filemar.desktop")
 }
 
-pub fn is_enabled() -> bool {
+pub(crate) fn is_enabled() -> bool {
     is_enabled_at(&entry_path())
 }
 

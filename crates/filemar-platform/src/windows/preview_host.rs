@@ -42,7 +42,7 @@ const WM_COMMANDS: u32 = WM_APP + 1;
 
 /// The preview handler registered for `path`'s type: the extension, its ProgID, the system file associations of
 /// the extension and of its perceived type (the order Explorer looks them up in).
-pub fn handler_for(path: &Path) -> Option<GUID> {
+pub(crate) fn handler_for(path: &Path) -> Option<GUID> {
     let ext = format!(".{}", path.extension()?.to_str()?.to_ascii_lowercase());
     let shellex = |class: &str| registry::classes_string(&format!(r"{class}\shellex\{PREVIEW_HANDLER}"), "");
     let clsid = shellex(&ext)

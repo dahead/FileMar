@@ -36,7 +36,7 @@ fn remote_path(letter: char) -> Option<(String, bool)> {
 }
 
 /// Display name like Explorer: "share (\\server) (S:)".
-pub fn network_display_name(remote: &str, letter: char) -> String {
+pub(crate) fn network_display_name(remote: &str, letter: char) -> String {
     match remote.trim_start_matches('\\').split_once('\\') {
         Some((server, share)) => format!("{share} (\\\\{server}) ({letter}:)"),
         None => format!("{remote} ({letter}:)"),

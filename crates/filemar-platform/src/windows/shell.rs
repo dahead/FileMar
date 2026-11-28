@@ -98,7 +98,7 @@ fn resolve_program(program: &str) -> std::path::PathBuf {
 }
 
 /// `program` (with extension) found in a folder of the `PATH`.
-pub fn find_on_path(program: &str) -> Option<std::path::PathBuf> {
+pub(crate) fn find_on_path(program: &str) -> Option<std::path::PathBuf> {
     let found = resolve_program(program);
     found.is_absolute().then_some(found)
 }

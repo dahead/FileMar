@@ -36,9 +36,9 @@ mod windows;
 
 /// Local sockets between filemar's processes: `Listener` and `Stream`, the same on both platforms.
 #[cfg(target_os = "linux")]
-pub use linux::local_socket;
+pub(crate) use linux::local_socket;
 #[cfg(windows)]
-pub use windows::local_socket;
+pub(crate) use windows::local_socket;
 
 #[cfg(target_os = "linux")]
 use linux::temp_folder;

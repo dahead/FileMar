@@ -35,7 +35,7 @@ pub fn list(content: &dyn Fn(&OsStr) -> std::path::PathBuf) -> io::Result<Vec<Tr
 
 /// Deletes the items `ids` for good one by one (`None`: every item), so the caller can show progress and stop
 /// between items (see [`crate::Platform::trash_purge_each`]).
-pub fn purge_each(ids: Option<&[OsString]>, each: &mut dyn FnMut(TrashPurged) -> bool) -> io::Result<()> {
+pub(crate) fn purge_each(ids: Option<&[OsString]>, each: &mut dyn FnMut(TrashPurged) -> bool) -> io::Result<()> {
     let items = matching(ids)?;
     if !each(TrashPurged::Count(items.len())) {
         return Ok(());
@@ -58,7 +58,7 @@ pub fn purge_each(ids: Option<&[OsString]>, each: &mut dyn FnMut(TrashPurged) ->
 
 /// Puts the items `ids` back one by one, with one listing of the trash for all of them (see
 /// [`crate::Platform::trash_restore_each`]).
-pub fn restore_each(ids: &[OsString], each: &mut dyn FnMut(usize, TrashRestored) -> bool) {
+pub(crate) fn restore_each(ids: &[OsString], each: &mut dyn FnMut(usize, TrashRestored) -> bool) {
     let mut items: HashMap<OsString, trash::TrashItem> = match trash::os_limited::list() {
         Ok(items) => {
             let wanted: HashSet<&OsString> = ids.iter().collect();

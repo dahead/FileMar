@@ -22,7 +22,7 @@ use windows::Win32::Storage::FileSystem::{
 };
 use windows::core::PCWSTR;
 
-pub struct WindowsFiles;
+pub(crate) struct WindowsFiles;
 
 impl Files for WindowsFiles {
     fn identity(&self, path: &Path) -> Option<FileIdentity> {

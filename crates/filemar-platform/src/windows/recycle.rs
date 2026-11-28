@@ -6,7 +6,7 @@ use std::path::Path;
 
 /// The deletion time of the Recycle Bin item `id` (its path inside `$Recycle.Bin`) in 100 ns steps, from its `$I`
 /// file. Layout of both versions (Vista: 544 bytes, Windows 10: variable): version, size, `FILETIME` at byte 16.
-pub fn deleted_ticks(id: &OsStr) -> Option<u64> {
+pub(crate) fn deleted_ticks(id: &OsStr) -> Option<u64> {
     let path = Path::new(id);
     let name = path.file_name()?.to_str()?;
     let info = path.with_file_name(format!("$I{}", name.strip_prefix("$R")?));

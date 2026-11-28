@@ -11,7 +11,7 @@ use std::path::Path;
 const SMALL: usize = 512;
 const XATTR_SIZE_MAX: usize = 65536;
 
-pub struct XattrTags;
+pub(crate) struct XattrTags;
 
 impl TagStore for XattrTags {
     fn read(&self, path: &Path) -> io::Result<Option<String>> {

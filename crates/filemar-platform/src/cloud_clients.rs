@@ -31,7 +31,7 @@ fn sources() -> Vec<(PathBuf, Option<CloudProvider>)> {
 }
 
 /// The configuration files that are looked at.
-pub fn config_files() -> Vec<PathBuf> {
+pub(crate) fn config_files() -> Vec<PathBuf> {
     sources().into_iter().map(|(p, _)| p).collect()
 }
 

@@ -2,28 +2,8 @@
 
 use crate::Image;
 
-/// Converts BGRA rows (Windows DIBs) to RGBA in place. `premultiplied`: undo premultiplied alpha.
-pub fn bgra_to_rgba(pixels: &mut [u8], premultiplied: bool) {
-    for p in pixels.as_chunks_mut::<4>().0.iter_mut() {
-        p.swap(0, 2);
-        if premultiplied && p[3] != 0 && p[3] != 255 {
-            let a = p[3] as u32;
-            for c in &mut p[..3] {
-                *c = ((*c as u32 * 255 + a / 2) / a).min(255) as u8;
-            }
-        }
-    }
-}
-
-/// Bitmaps without an alpha channel arrive with alpha 0 everywhere: make them opaque.
-pub fn fix_missing_alpha(pixels: &mut [u8]) {
-    if pixels.as_chunks::<4>().0.iter().all(|p| p[3] == 0) {
-        pixels.as_chunks_mut::<4>().0.iter_mut().for_each(|p| p[3] = 255);
-    }
-}
-
 /// Converts a decoded image, scaling it down so the longer side is at most `max` px (never up).
-pub fn from_dynamic(img: image::DynamicImage, max: u32) -> Image {
+pub(crate) fn from_dynamic(img: image::DynamicImage, max: u32) -> Image {
     let (w, h) = (img.width(), img.height());
     let img = if w > max || h > max { img.thumbnail(max, max) } else { img };
     let rgba = img.into_rgba8();

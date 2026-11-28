@@ -36,7 +36,7 @@ struct State {
     taskbar_created: u32,
 }
 
-pub struct WindowsTray {
+pub(crate) struct WindowsTray {
     hwnd: isize,
     tooltip: Arc<Mutex<String>>,
     thread: Option<JoinHandle<()>>,

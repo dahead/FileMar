@@ -8,11 +8,11 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{Mutex, OnceLock};
 
-pub const DIRECTORY: &str = "inode/directory";
-pub const UNKNOWN: &str = "application/octet-stream";
+pub(crate) const DIRECTORY: &str = "inode/directory";
+pub(crate) const UNKNOWN: &str = "application/octet-stream";
 
 #[derive(Default)]
-pub struct MimeDb {
+pub(crate) struct MimeDb {
     /// Lowercase extension (may contain dots, e.g. "tar.gz") -> (weight, type).
     by_ext: HashMap<String, (u32, String)>,
     /// Whole names (`Makefile`, `meson.build`), lowercase -> (weight, type); `exact_names` for case-sensitive ones.
@@ -51,7 +51,7 @@ impl MimeDb {
     /// `weight:type:glob[:flags]` lines (flag `cs`: the pattern is case-sensitive) of one `globs2` file. Within the
     /// file the first of two lines with the same weight wins (shared-mime-info: `application/json` before
     /// `application/schema+json` for `*.json`); a later file, from a more important folder, overwrites on equal weight.
-    pub fn add_globs(&mut self, text: &str) {
+    pub(crate) fn add_globs(&mut self, text: &str) {
         let mut file = [HashMap::new(), HashMap::new(), HashMap::new()];
         for line in text.lines().filter(|l| !l.starts_with('#')) {
             let mut parts = line.split(':');
@@ -88,7 +88,7 @@ impl MimeDb {
 
     /// Type of a file name, as the standard orders it: a whole name (`Makefile`), then the longest matching
     /// extension ("a.tar.gz" -> tar.gz), then the other patterns (the highest weight, then the longest pattern).
-    pub fn type_for_name(&self, name: &str) -> &str {
+    pub(crate) fn type_for_name(&self, name: &str) -> &str {
         let lower = name.to_lowercase();
         if let Some((_, mime)) = self.exact_names.get(name).or_else(|| self.names.get(&lower)) {
             return mime;
@@ -107,7 +107,7 @@ impl MimeDb {
 
     /// Type of a file: by its name, else by its content (read only then; a file filemar cannot read stays
     /// unknown). For single files ("Open with"), not for whole folders.
-    pub fn type_for_path(&self, path: &Path) -> &str {
+    pub(crate) fn type_for_path(&self, path: &Path) -> &str {
         use std::os::unix::fs::FileTypeExt as _;
         // Special files are never opened: reading a named pipe or a device blocks or has effects.
         if let Ok(kind) = std::fs::metadata(path).map(|m| m.file_type()) {
@@ -136,7 +136,7 @@ impl MimeDb {
         })
     }
 
-    pub fn type_for_ext(&self, ext: &str) -> &str {
+    pub(crate) fn type_for_ext(&self, ext: &str) -> &str {
         self.by_ext.get(ext).map_or(UNKNOWN, |(_, m)| m.as_str())
     }
 
@@ -151,7 +151,7 @@ impl MimeDb {
     }
 
     /// Icon names to try, best first: specific icon, `type-subtype`, generic icon, `media-x-generic`.
-    pub fn icon_names(&self, mime: &str) -> Vec<String> {
+    pub(crate) fn icon_names(&self, mime: &str) -> Vec<String> {
         let mut names = Vec::new();
         if mime == DIRECTORY {
             return vec!["folder".into(), "inode-directory".into()];
@@ -247,7 +247,7 @@ fn parse_pairs(text: &str, map: &mut HashMap<String, String>) {
 }
 
 /// `<comment xml:lang="de">...</comment>` for the first matching language, else the unlocalized `<comment>`.
-pub fn comment_from_xml(xml: &str, langs: &[String]) -> Option<String> {
+pub(crate) fn comment_from_xml(xml: &str, langs: &[String]) -> Option<String> {
     let mut fallback = None;
     let mut rest = xml;
     while let Some(start) = rest.find("<comment") {

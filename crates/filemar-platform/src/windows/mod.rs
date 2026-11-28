@@ -19,7 +19,7 @@ mod fonts;
 mod gdi;
 mod icons;
 mod links;
-pub mod local_socket;
+pub(crate) mod local_socket;
 mod locations;
 mod netwatch;
 mod network;
@@ -35,7 +35,7 @@ mod registry;
 mod shell;
 mod sync_roots;
 mod tags;
-pub mod temp_folder;
+pub(crate) mod temp_folder;
 mod trash_room;
 mod tray;
 mod update;
@@ -57,9 +57,9 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
 
-pub use dir_reader::WindowsDirReader;
+pub(crate) use dir_reader::WindowsDirReader;
 
-pub struct WindowsPlatform;
+pub(crate) struct WindowsPlatform;
 
 impl Platform for WindowsPlatform {
     fn name(&self) -> &'static str {
@@ -106,9 +106,7 @@ impl Platform for WindowsPlatform {
 
     fn trash(&self) -> Arc<dyn Trash> {
         static TRASH: OnceLock<Arc<SystemTrash>> = OnceLock::new();
-        TRASH
-            .get_or_init(|| Arc::new(SystemTrash::with_precise_time(PathCase::Insensitive, recycle::deleted_ticks)))
-            .clone()
+        TRASH.get_or_init(|| Arc::new(SystemTrash::new(PathCase::Insensitive, Some(recycle::deleted_ticks)))).clone()
     }
 
     fn files(&self) -> Arc<dyn filemar_core::file_ops::Files> {

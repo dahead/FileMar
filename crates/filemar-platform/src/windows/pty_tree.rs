@@ -59,7 +59,7 @@ fn processes() -> Option<Vec<Entry>> {
 
 /// Whether everything running below the shell `process` is the shell program itself. `false` when that cannot be
 /// told (then nothing is typed into the terminal).
-pub fn only_the_shell_runs(process: HANDLE) -> bool {
+pub(crate) fn only_the_shell_runs(process: HANDLE) -> bool {
     // SAFETY: `process` is an open process handle.
     let shell = unsafe { GetProcessId(process) };
     let (Some(started), Some(all)) = (created(process), processes()) else { return false };

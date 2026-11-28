@@ -6,7 +6,7 @@ use crate::{DiskSpace, Location, LocationGroup, LocationKind};
 use std::path::{Path, PathBuf};
 
 /// `XDG_<NAME>_DIR="$HOME/Folder"` lines of `user-dirs.dirs`.
-pub fn parse_user_dirs(text: &str, home: &Path) -> Vec<(String, PathBuf)> {
+pub(crate) fn parse_user_dirs(text: &str, home: &Path) -> Vec<(String, PathBuf)> {
     let mut result = Vec::new();
     for line in text.lines().map(str::trim).filter(|l| !l.starts_with('#')) {
         let Some((key, value)) = line.split_once('=') else { continue };
@@ -23,7 +23,7 @@ pub fn parse_user_dirs(text: &str, home: &Path) -> Vec<(String, PathBuf)> {
     result
 }
 
-pub fn user_folders() -> Vec<Location> {
+pub(crate) fn user_folders() -> Vec<Location> {
     let home = xdg::home();
     let text = std::fs::read_to_string(xdg::config_home().join("user-dirs.dirs")).unwrap_or_default();
     let dirs = parse_user_dirs(&text, &home);
@@ -48,7 +48,7 @@ fn folder_name(path: &Path) -> String {
 }
 
 /// GTK bookmarks: `file:///path optional label` per line; other schemes (sftp://, smb://) are skipped.
-pub fn parse_bookmarks(text: &str) -> Vec<Location> {
+pub(crate) fn parse_bookmarks(text: &str) -> Vec<Location> {
     text.lines()
         .filter_map(|line| {
             let (uri, label) = line.split_once(' ').map_or((line, None), |(u, l)| (u, Some(l.trim())));
@@ -60,7 +60,7 @@ pub fn parse_bookmarks(text: &str) -> Vec<Location> {
 }
 
 /// The GTK bookmarks (shared with Nautilus and the GTK file dialog), for "Import from the system".
-pub fn bookmarks() -> Vec<Location> {
+pub(crate) fn bookmarks() -> Vec<Location> {
     parse_bookmarks(&std::fs::read_to_string(xdg::config_home().join("gtk-3.0/bookmarks")).unwrap_or_default())
 }
 
@@ -108,7 +108,7 @@ const PSEUDO_FS: &[&str] = &[
 /// The file systems at and below `root`, from the text of `/proc/self/mountinfo`: the mount points below it, and
 /// whether `root` itself lies in a file system with invented sizes (the mount with the longest path that holds
 /// it; of two mounts at one path the later one covers the earlier).
-pub fn parse_volumes(text: &str, root: &Path) -> filemar_core::dir_reader::Volumes {
+pub(crate) fn parse_volumes(text: &str, root: &Path) -> filemar_core::dir_reader::Volumes {
     let mut volumes = filemar_core::dir_reader::Volumes::default();
     let mut holder = 0;
     for line in text.lines() {
@@ -143,7 +143,7 @@ const OPTICAL_FS: &[&str] = &["udf", "iso9660"];
 /// Mounts worth showing: the root file system, everything below /media, /run/media and /mnt, network file systems
 /// anywhere outside the system folders, and the other local volumes outside them (a partition of its own at /home
 /// or /data) – each device once, and not a part of a volume mounted on its own (a bind mount, a btrfs subvolume).
-pub fn parse_mountinfo(text: &str) -> Vec<Location> {
+pub(crate) fn parse_mountinfo(text: &str) -> Vec<Location> {
     let mut result = Vec::new();
     for line in text.lines() {
         let Some((left, right)) = line.split_once(" - ") else { continue };
@@ -238,7 +238,7 @@ fn gvfs_mounts() -> Vec<Location> {
     entries.flatten().map(|e| gvfs_location(&e.file_name().to_string_lossy(), e.path())).collect()
 }
 
-pub fn gvfs_location(name: &str, path: PathBuf) -> Location {
+pub(crate) fn gvfs_location(name: &str, path: PathBuf) -> Location {
     let (scheme, params) = name.split_once(':').unwrap_or((name, ""));
     let param = |key: &str| params.split(',').find_map(|p| p.strip_prefix(key)?.strip_prefix('='));
     let display = match (param("share"), param("host").or(param("server"))) {

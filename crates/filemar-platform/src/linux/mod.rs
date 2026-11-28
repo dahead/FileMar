@@ -13,7 +13,7 @@ mod files;
 mod folder_programs;
 mod fonts;
 mod icons;
-pub mod local_socket;
+pub(crate) mod local_socket;
 mod locations;
 mod mime;
 mod mime_magic;
@@ -22,7 +22,7 @@ mod pty;
 mod shell;
 mod shell_folders;
 mod tags;
-pub mod temp_folder;
+pub(crate) mod temp_folder;
 mod terminal;
 mod thumbnailer_sandbox;
 mod thumbnailers;
@@ -48,9 +48,9 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
 
-pub use dir_reader::LinuxDirReader;
+pub(crate) use dir_reader::LinuxDirReader;
 
-pub struct LinuxPlatform;
+pub(crate) struct LinuxPlatform;
 
 impl Platform for LinuxPlatform {
     fn name(&self) -> &'static str {
@@ -99,7 +99,7 @@ impl Platform for LinuxPlatform {
 
     fn trash(&self) -> Arc<dyn Trash> {
         static TRASH: OnceLock<Arc<SystemTrash>> = OnceLock::new();
-        TRASH.get_or_init(|| Arc::new(SystemTrash::new(PathCase::Sensitive))).clone()
+        TRASH.get_or_init(|| Arc::new(SystemTrash::new(PathCase::Sensitive, None))).clone()
     }
 
     fn files(&self) -> Arc<dyn filemar_core::file_ops::Files> {

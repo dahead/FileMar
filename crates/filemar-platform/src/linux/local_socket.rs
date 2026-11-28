@@ -15,7 +15,7 @@ use std::time::Duration;
 const MAX_PATH: usize = 107;
 
 /// Part of a name that keeps sessions apart: none on Linux (the runtime folder is the user's in every session).
-pub fn session_tag() -> String {
+pub(crate) fn session_tag() -> String {
     String::new()
 }
 
@@ -28,7 +28,7 @@ pub struct Listener {
 impl Listener {
     /// Listens as `name`. Fails with `AddrInUse` while another process listens under this name; the file a
     /// process that crashed left behind is replaced.
-    pub fn bind(name: &str) -> io::Result<Listener> {
+    pub(crate) fn bind(name: &str) -> io::Result<Listener> {
         bind_in(&private_dir()?, name)
     }
 
@@ -42,11 +42,6 @@ impl Listener {
                 return Ok(Stream(stream));
             }
         }
-    }
-
-    /// With `true`, [`Listener::accept`] returns `WouldBlock` instead of waiting.
-    pub fn set_nonblocking(&self, nonblocking: bool) -> io::Result<()> {
-        self.inner.set_nonblocking(nonblocking)
     }
 }
 

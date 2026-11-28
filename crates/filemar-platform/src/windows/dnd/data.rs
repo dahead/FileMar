@@ -11,7 +11,7 @@ use windows::Win32::UI::Shell::HDROP;
 use windows::core::{PCWSTR, w};
 
 /// "Logical Performed DropEffect": the effect as the user sees it, `MOVE` also for an optimized move.
-pub const LOGICAL_PERFORMED: PCWSTR = w!("Logical Performed DropEffect");
+pub(crate) const LOGICAL_PERFORMED: PCWSTR = w!("Logical Performed DropEffect");
 
 pub(super) fn hglobal_format(format: u16) -> FORMATETC {
     FORMATETC {
@@ -47,6 +47,6 @@ pub fn paths(data: &IDataObject) -> Option<Vec<PathBuf>> {
 }
 
 /// A registered 32-bit value format such as [`LOGICAL_PERFORMED`].
-pub fn get_u32(data: &IDataObject, name: PCWSTR) -> Option<u32> {
+pub(crate) fn get_u32(data: &IDataObject, name: PCWSTR) -> Option<u32> {
     with_hglobal(data, registered(name)?, read_u32).flatten()
 }

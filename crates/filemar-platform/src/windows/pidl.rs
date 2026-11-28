@@ -28,7 +28,7 @@ impl Drop for Pidl {
 
 /// Shell items to act on together (a selection, which in search results or a plugin's virtual folder spans
 /// several folders): their absolute PIDLs, and the folder they share, when they share one.
-pub struct FolderItems {
+pub(crate) struct FolderItems {
     /// The common parent's `IShellFolder`; `None` when the items lie in different folders.
     folder: Option<IShellFolder>,
     pidls: Vec<Pidl>,
@@ -70,7 +70,7 @@ impl FolderItems {
     /// The items' data object (drag source, clipboard), as Explorer creates it. Items of several folders get one
     /// relative to the desktop, with their absolute IDs (a folder's `GetUIObjectOf` would read each item's last ID
     /// as one of its own children: the first folder's item of that name, or nothing).
-    pub fn data_object(&self, owner: HWND) -> io::Result<IDataObject> {
+    pub(crate) fn data_object(&self, owner: HWND) -> io::Result<IDataObject> {
         if let Some(folder) = &self.folder {
             let children = self.children();
             // SAFETY: the child PIDLs stay valid during the call (they point into `self.pidls`).

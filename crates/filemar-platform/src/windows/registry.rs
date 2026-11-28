@@ -20,7 +20,7 @@ fn check(err: WIN32_ERROR) -> io::Result<()> {
 pub struct Key(HKEY);
 
 impl Key {
-    pub fn open_user(path: &str) -> io::Result<Key> {
+    pub(crate) fn open_user(path: &str) -> io::Result<Key> {
         let path = wide(path);
         let mut key = HKEY::default();
         check(unsafe { RegOpenKeyExW(HKEY_CURRENT_USER, PCWSTR(path.as_ptr()), None, KEY_READ, &mut key) })?;
@@ -28,7 +28,7 @@ impl Key {
     }
 
     /// A key below `HKEY_LOCAL_MACHINE`, read only.
-    pub fn open_machine(path: &str) -> io::Result<Key> {
+    pub(crate) fn open_machine(path: &str) -> io::Result<Key> {
         let path = wide(path);
         let mut key = HKEY::default();
         check(unsafe { RegOpenKeyExW(HKEY_LOCAL_MACHINE, PCWSTR(path.as_ptr()), None, KEY_READ, &mut key) })?;
@@ -36,7 +36,7 @@ impl Key {
     }
 
     /// A key below `HKEY_CLASSES_ROOT` (the user's and the machine's classes merged).
-    pub fn open_classes(path: &str) -> io::Result<Key> {
+    pub(crate) fn open_classes(path: &str) -> io::Result<Key> {
         let path = wide(path);
         let mut key = HKEY::default();
         check(unsafe { RegOpenKeyExW(HKEY_CLASSES_ROOT, PCWSTR(path.as_ptr()), None, KEY_READ, &mut key) })?;
@@ -51,7 +51,7 @@ impl Key {
     }
 
     /// A `REG_DWORD` value.
-    pub fn dword(&self, value: &str) -> Option<u32> {
+    pub(crate) fn dword(&self, value: &str) -> Option<u32> {
         let value = wide(value);
         let mut data = 0u32;
         let mut bytes = 4u32;
@@ -69,7 +69,7 @@ impl Key {
         get_string(self.0, value)
     }
 
-    pub fn subkeys(&self) -> Vec<String> {
+    pub(crate) fn subkeys(&self) -> Vec<String> {
         let mut names = Vec::new();
         let mut buf = [0u16; 256];
         for index in 0.. {
@@ -86,7 +86,7 @@ impl Key {
     }
 
     /// When the key (its values or subkeys) was last written.
-    pub fn last_write(&self) -> Option<windows::Win32::Foundation::FILETIME> {
+    pub(crate) fn last_write(&self) -> Option<windows::Win32::Foundation::FILETIME> {
         let mut time = windows::Win32::Foundation::FILETIME::default();
         // SAFETY: only the last-write time is asked for.
         let err = unsafe {
@@ -95,7 +95,7 @@ impl Key {
         (err == ERROR_SUCCESS).then_some(time)
     }
 
-    pub fn value_names(&self) -> Vec<String> {
+    pub(crate) fn value_names(&self) -> Vec<String> {
         let mut names = Vec::new();
         let mut buf = vec![0u16; 32_768];
         for index in 0.. {
@@ -146,7 +146,7 @@ fn get_string(key: HKEY, value: &str) -> Option<String> {
 }
 
 /// A `REG_BINARY` value below `HKEY_CURRENT_USER`.
-pub fn user_binary(path: &str, value: &str) -> Option<Vec<u8>> {
+pub(crate) fn user_binary(path: &str, value: &str) -> Option<Vec<u8>> {
     let key = Key::open_user(path).ok()?;
     let value = wide(value);
     let name = PCWSTR(value.as_ptr());
@@ -160,17 +160,17 @@ pub fn user_binary(path: &str, value: &str) -> Option<Vec<u8>> {
     Some(buf)
 }
 
-pub fn user_string(path: &str, value: &str) -> Option<String> {
+pub(crate) fn user_string(path: &str, value: &str) -> Option<String> {
     Key::open_user(path).ok()?.string(value)
 }
 
 /// A string value below `HKEY_CLASSES_ROOT`.
-pub fn classes_string(path: &str, value: &str) -> Option<String> {
+pub(crate) fn classes_string(path: &str, value: &str) -> Option<String> {
     Key::open_classes(path).ok()?.string(value)
 }
 
 /// Sets a `REG_SZ` value below `HKEY_CURRENT_USER` (the key is created if needed).
-pub fn set_user_string(path: &str, value: &str, data: &str) -> io::Result<()> {
+pub(crate) fn set_user_string(path: &str, value: &str, data: &str) -> io::Result<()> {
     let (path, value, data) = (wide(path), wide(value), wide(data));
     let bytes = (data.len() * 2) as u32;
     check(unsafe {
@@ -186,7 +186,7 @@ pub fn set_user_string(path: &str, value: &str, data: &str) -> io::Result<()> {
 }
 
 /// Deletes a value below `HKEY_CURRENT_USER`; a missing value is not an error.
-pub fn delete_user_value(path: &str, value: &str) -> io::Result<()> {
+pub(crate) fn delete_user_value(path: &str, value: &str) -> io::Result<()> {
     let (path, value) = (wide(path), wide(value));
     match unsafe { RegDeleteKeyValueW(HKEY_CURRENT_USER, PCWSTR(path.as_ptr()), PCWSTR(value.as_ptr())) } {
         ERROR_FILE_NOT_FOUND => Ok(()),
@@ -195,7 +195,7 @@ pub fn delete_user_value(path: &str, value: &str) -> io::Result<()> {
 }
 
 /// Deletes a key with all its subkeys below `HKEY_CURRENT_USER`; a missing key is not an error.
-pub fn delete_user_tree(path: &str) -> io::Result<()> {
+pub(crate) fn delete_user_tree(path: &str) -> io::Result<()> {
     let path = wide(path);
     match unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, PCWSTR(path.as_ptr())) } {
         ERROR_FILE_NOT_FOUND => Ok(()),

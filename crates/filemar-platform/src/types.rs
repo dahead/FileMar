@@ -80,7 +80,7 @@ pub struct AppInfo {
     pub id: String,
     pub name: String,
     /// `Exec` line with field codes (`%f`, `%u`, ...).
-    pub exec: String,
+    pub(crate) exec: String,
     pub icon: Option<String>,
     /// The default application for this file type.
     pub is_default: bool,
@@ -210,7 +210,7 @@ impl PlaceIcon {
     }
 
     /// The system has no icon of this place: filemar always draws its own (an rsync pair's folder).
-    pub fn own_glyph(self) -> bool {
+    pub(crate) fn own_glyph(self) -> bool {
         self == Self::Cloud(CloudProvider::Rsync)
     }
 }
@@ -274,7 +274,7 @@ pub enum TrayEvent {
     Menu(u32),
 }
 
-pub type TrayCallback = Arc<dyn Fn(TrayEvent) + Send + Sync>;
+pub(crate) type TrayCallback = Arc<dyn Fn(TrayEvent) + Send + Sync>;
 
 /// Keeps the tray icon alive; dropping it removes the icon.
 pub trait TrayHandle: Send {

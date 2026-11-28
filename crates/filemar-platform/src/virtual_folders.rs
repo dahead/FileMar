@@ -7,7 +7,7 @@ use std::ffi::OsStr;
 
 /// Visits the drive and network locations of `locations` as folders (each root once), and `label` with each one's
 /// display name.
-pub fn list_drives(
+pub(crate) fn list_drives(
     locations: &[Location],
     visit: &mut dyn FnMut(&OsStr, ItemMeta),
     label: &mut dyn FnMut(&OsStr, &str),
@@ -25,7 +25,7 @@ pub fn list_drives(
 
 /// Display name of a drive in This PC: its name, with its device where the system names one – "Data (/dev/sda1)"
 /// on Linux; on Windows the name already holds the letter ("System (C:)").
-pub fn drive_label(loc: &Location) -> String {
+pub(crate) fn drive_label(loc: &Location) -> String {
     match &loc.device {
         Some(device) => format!("{} ({device})", loc.name),
         None => loc.name.clone(),

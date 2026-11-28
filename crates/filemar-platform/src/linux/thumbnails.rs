@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 /// Cache folders with their pixel size, smallest first.
 const SIZES: &[(&str, u32)] = &[("normal", 128), ("large", 256), ("x-large", 512), ("xx-large", 1024)];
 
-pub fn cache_name(path: &Path) -> String {
+pub(crate) fn cache_name(path: &Path) -> String {
     let digest = Md5::digest(xdg::file_uri(path).as_bytes());
     let hex: String = digest.iter().map(|b| format!("{b:02x}")).collect();
     format!("{hex}.png")
@@ -27,14 +27,14 @@ fn candidates(root: &Path, path: &Path, size: u32, big_enough: bool) -> Vec<Path
 }
 
 /// The file's modification time in whole seconds, as `Thumb::MTime` stores it.
-pub fn mtime_secs(path: &Path) -> Option<u64> {
+pub(crate) fn mtime_secs(path: &Path) -> Option<u64> {
     let time = std::fs::metadata(path).and_then(|m| m.modified()).ok()?;
     Some(time.duration_since(std::time::UNIX_EPOCH).ok()?.as_secs())
 }
 
 /// The `Thumb::MTime` a cached thumbnail (or failure entry) was made for, from its PNG text chunks before the
 /// image data. The standard makes the tag mandatory: without it the thumbnail is not valid.
-pub fn stored_mtime(png: &[u8]) -> Option<u64> {
+pub(crate) fn stored_mtime(png: &[u8]) -> Option<u64> {
     let reader = png::Decoder::new(std::io::Cursor::new(png)).read_info().ok()?;
     let info = reader.info();
     let key = "Thumb::MTime";

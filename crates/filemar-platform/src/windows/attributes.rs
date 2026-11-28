@@ -18,7 +18,7 @@ use windows::core::PCWSTR;
 /// content indexed); the others (directory, reparse point, …) are not passed back.
 pub(super) const SETTABLE: u32 = 0x3127;
 
-pub struct WindowsAttributes;
+pub(crate) struct WindowsAttributes;
 
 impl Attributes for WindowsAttributes {
     fn read(&self, path: &Path) -> io::Result<AttrState> {

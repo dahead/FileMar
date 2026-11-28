@@ -15,7 +15,7 @@ use std::sync::{Condvar, Mutex};
 const MAX_FILE_BYTES: u64 = 64 * 1024 * 1024;
 /// Bytes of decoded pixels all decodes of the process may hold at once: 42 megapixels of RGB (most cameras'
 /// photos), 32 of RGBA.
-pub const DECODE_BUDGET: u64 = 128 * 1024 * 1024;
+pub(crate) const DECODE_BUDGET: u64 = 128 * 1024 * 1024;
 /// What a decoder may allocate beyond the pixels it reports (its own tables and buffers); also the hard limit
 /// against files whose header promises less than the decoder then allocates.
 const DECODER_SLACK: u64 = 16 * 1024 * 1024;

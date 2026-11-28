@@ -40,4 +40,4 @@ pub struct DragKeys {
 
 /// Called (on any thread) when a drag out of filemar ended, with what the target did ([`DropEffect::None`]:
 /// cancelled or dropped where nobody took it).
-pub type DragEnded = Arc<dyn Fn(DropEffect) + Send + Sync>;
+pub(crate) type DragEnded = Arc<dyn Fn(DropEffect) + Send + Sync>;

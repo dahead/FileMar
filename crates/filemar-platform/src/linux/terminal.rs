@@ -70,7 +70,7 @@ pub fn open(dir: &Path) -> io::Result<()> {
 
 /// The terminal's command line up to the command to run in it (`["kgx", "--"]`; `$TERMINAL` takes `-e`, the
 /// common convention); `None` when no terminal is installed.
-pub fn run_prefix() -> Option<Vec<String>> {
+pub(crate) fn run_prefix() -> Option<Vec<String>> {
     run_prefix_with(from_env(), |name| find_on_path(name).is_some())
 }
 

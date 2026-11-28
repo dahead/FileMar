@@ -17,7 +17,7 @@ use windows::core::PCWSTR;
 const SYNC_ROOT_MANAGER: &str = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\SyncRootManager";
 
 /// The sync roots of the current user that exist.
-pub fn sync_roots() -> Vec<CloudFolder> {
+pub(crate) fn sync_roots() -> Vec<CloudFolder> {
     let Ok(manager) = Key::open_machine(SYNC_ROOT_MANAGER) else { return Vec::new() };
     let Some(sid) = super::pipe_security::user_sid() else { return Vec::new() };
     let mut result = Vec::new();
@@ -58,7 +58,7 @@ fn resolve(name: &str) -> Option<String> {
 }
 
 /// Google Drive for desktop's streaming drive (`G:\`, labeled "Google Drive").
-pub fn google_drive() -> Vec<CloudFolder> {
+pub(crate) fn google_drive() -> Vec<CloudFolder> {
     /// `GetDriveTypeW`'s value for a fixed disk.
     const DRIVE_FIXED: u32 = 3;
     // SAFETY: plain call.

@@ -127,7 +127,7 @@ pub(super) fn hdrop_bytes(paths: &[PathBuf]) -> Vec<u8> {
     bytes
 }
 
-pub fn set_files(paths: &[PathBuf], cut: bool) -> io::Result<()> {
+pub(crate) fn set_files(paths: &[PathBuf], cut: bool) -> io::Result<()> {
     let owner = OwnerWindow::new()?;
     let _open = OpenClipboardGuard::open(Some(owner.0))?;
     unsafe { EmptyClipboard() }.io()?;

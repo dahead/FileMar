@@ -22,7 +22,7 @@ const XATTR_SIZE_MAX: usize = 64 << 10;
 const OWNER_ALL: u32 = 0o700;
 const OWNER_WRITE: u32 = 0o200;
 
-pub struct LinuxFiles;
+pub(crate) struct LinuxFiles;
 
 impl Files for LinuxFiles {
     fn identity(&self, path: &Path) -> Option<FileIdentity> {

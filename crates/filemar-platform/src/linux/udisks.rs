@@ -65,7 +65,7 @@ fn text(ifaces: &Interfaces, iface: &str, name: &str) -> String {
 }
 
 /// File systems the user would mount: not hidden or system volumes, not mounted yet.
-pub fn mountable() -> Vec<Volume> {
+pub(crate) fn mountable() -> Vec<Volume> {
     let Ok(conn) = Connection::system() else { return Vec::new() };
     let Ok(objects) = objects(&conn) else { return Vec::new() };
     let mut volumes: Vec<Volume> = objects

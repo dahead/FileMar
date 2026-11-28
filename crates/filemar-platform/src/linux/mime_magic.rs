@@ -13,7 +13,7 @@ const MAX_EXTENT: usize = 64 * 1024;
 const TEXT_SAMPLE: usize = 256;
 
 #[derive(Default)]
-pub struct Magic {
+pub(crate) struct Magic {
     /// Highest priority first; of equal priority, the more important folder's and the earlier section first.
     sections: Vec<Section>,
     /// How many bytes of a file the rules look at.
@@ -69,13 +69,13 @@ impl Magic {
     }
 
     /// The type of `data` (the start of a file): the first matching section, else `None`.
-    pub fn type_of(&self, data: &[u8]) -> Option<&str> {
+    pub(crate) fn type_of(&self, data: &[u8]) -> Option<&str> {
         self.sections.iter().find(|s| any_match(&s.rules, data)).map(|s| s.mime.as_str())
     }
 
     /// The type of the file at `path` by its content; a file no rule knows is `text/plain` when its start reads
     /// as text (an empty file too: a new document), else `None`.
-    pub fn type_of_file(&self, path: &Path) -> Option<&str> {
+    pub(crate) fn type_of_file(&self, path: &Path) -> Option<&str> {
         use std::os::unix::fs::OpenOptionsExt as _;
         // Without blocking, and regular files only: a named pipe put in the file's place since it was checked must
         // not stop the worker.

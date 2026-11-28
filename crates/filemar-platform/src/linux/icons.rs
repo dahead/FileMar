@@ -52,7 +52,7 @@ fn theme_dir_name(name: &str) -> Option<String> {
 }
 
 /// Finds an icon file by name in the user's theme, then in the hicolor fallback theme.
-pub fn find_icon(name: &str, size: u32) -> Option<PathBuf> {
+pub(crate) fn find_icon(name: &str, size: u32) -> Option<PathBuf> {
     if name.starts_with('/') {
         return Some(PathBuf::from(name)).filter(|p| p.is_file());
     }
@@ -85,7 +85,7 @@ pub(crate) fn read_regular(path: &Path, limit: u64) -> Option<Vec<u8>> {
 }
 
 /// Loads a PNG/SVG/XPM-free icon file at about `size` px.
-pub fn load_icon(path: &Path, size: u32) -> Option<Image> {
+pub(crate) fn load_icon(path: &Path, size: u32) -> Option<Image> {
     let data = read_regular(path, ICON_FILE_LIMIT)?;
     let is_svg = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("svg") || e.eq_ignore_ascii_case("svgz"));
     if is_svg { render_svg(&data, size) } else { decode_icon(&data, size) }

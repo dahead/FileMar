@@ -13,7 +13,7 @@ use std::time::SystemTime;
 const WRITE_BITS: u32 = 0o222;
 const OWNER_WRITE: u32 = 0o200;
 
-pub struct UnixAttributes;
+pub(crate) struct UnixAttributes;
 
 impl Attributes for UnixAttributes {
     fn read(&self, path: &Path) -> io::Result<AttrState> {

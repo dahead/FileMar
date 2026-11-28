@@ -60,12 +60,12 @@ fn read_identity() -> io::Result<Identity> {
 }
 
 /// `\\.\pipe\<app>-<SID>-<name>`: each user has names of their own, so users never meet in one name by chance.
-pub fn pipe_name(name: &str) -> io::Result<Vec<u16>> {
+pub(crate) fn pipe_name(name: &str) -> io::Result<Vec<u16>> {
     Ok(wide(format!(r"\\.\pipe\{}-{}-{name}", filemar_core::APP_NAME, identity()?.text)))
 }
 
 /// The SID of this process's user as text (`S-1-5-21-…`).
-pub fn user_sid() -> Option<String> {
+pub(crate) fn user_sid() -> Option<String> {
     identity().ok().map(|id| id.text.clone())
 }
 
@@ -75,7 +75,7 @@ pub fn session() -> u32 {
 }
 
 /// A security descriptor for new pipes: owner and only grantee is this user.
-pub struct PipeSecurity(PSECURITY_DESCRIPTOR);
+pub(crate) struct PipeSecurity(PSECURITY_DESCRIPTOR);
 
 // SAFETY: the descriptor is read-only after creation and freed once, in `drop`.
 unsafe impl Send for PipeSecurity {}
@@ -119,7 +119,7 @@ impl Drop for PipeSecurity {
 
 /// Whether this user owns the pipe behind `handle` (a client's end). Somebody else's pipe of our name is refused:
 /// only an administrator could give it our user as owner.
-pub fn owned_by_this_user(handle: HANDLE) -> io::Result<bool> {
+pub(crate) fn owned_by_this_user(handle: HANDLE) -> io::Result<bool> {
     let own = identity()?;
     let (mut owner, mut descriptor) = (PSID::default(), PSECURITY_DESCRIPTOR::default());
     // SAFETY: `owner` points into `descriptor`, which is LocalAlloc'd and freed below.

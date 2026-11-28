@@ -36,7 +36,7 @@ const DRAIN_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// The Windows session of this process, as part of a name: a name of one session (single instance) is not met by
 /// the same user's processes in another RDP session, whose windows would open on the other desktop.
-pub fn session_tag() -> String {
+pub(crate) fn session_tag() -> String {
     format!("-s{}", pipe_security::session())
 }
 
@@ -50,7 +50,7 @@ pub struct Listener {
 
 impl Listener {
     /// Listens as `name`. Fails while another process listens under this name.
-    pub fn bind(name: &str) -> io::Result<Listener> {
+    pub(crate) fn bind(name: &str) -> io::Result<Listener> {
         let (name, security) = (pipe_security::pipe_name(name)?, PipeSecurity::new()?);
         let first = create_instance(&name, &security, true)?;
         Ok(Listener { name, security, next: Mutex::new(Some(first)) })

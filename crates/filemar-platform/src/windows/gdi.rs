@@ -1,12 +1,31 @@
 //! Converting GDI icons and bitmaps into RGBA images, and RGBA images into icons (tray).
 
 use crate::Image;
-use crate::image_util::{bgra_to_rgba, fix_missing_alpha};
 use windows::Win32::Graphics::Gdi::{
     BI_RGB, BITMAP, BITMAPINFO, BITMAPINFOHEADER, CreateBitmap, CreateDIBSection, DIB_RGB_COLORS, DeleteObject, GetDC,
     GetDIBits, GetObjectW, HBITMAP, HGDIOBJ, ReleaseDC,
 };
 use windows::Win32::UI::WindowsAndMessaging::{CreateIconIndirect, DestroyIcon, GetIconInfo, HICON, ICONINFO};
+
+/// Converts BGRA rows (Windows DIBs) to RGBA in place. `premultiplied`: undo premultiplied alpha.
+fn bgra_to_rgba(pixels: &mut [u8], premultiplied: bool) {
+    for p in pixels.as_chunks_mut::<4>().0.iter_mut() {
+        p.swap(0, 2);
+        if premultiplied && p[3] != 0 && p[3] != 255 {
+            let a = p[3] as u32;
+            for c in &mut p[..3] {
+                *c = ((*c as u32 * 255 + a / 2) / a).min(255) as u8;
+            }
+        }
+    }
+}
+
+/// Bitmaps without an alpha channel arrive with alpha 0 everywhere: make them opaque.
+fn fix_missing_alpha(pixels: &mut [u8]) {
+    if pixels.as_chunks::<4>().0.iter().all(|p| p[3] == 0) {
+        pixels.as_chunks_mut::<4>().0.iter_mut().for_each(|p| p[3] = 255);
+    }
+}
 
 /// Deletes a GDI object on drop.
 struct GdiObject(HGDIOBJ);
@@ -50,7 +69,7 @@ fn bitmap_bits(bitmap: HBITMAP, width: i32, height: i32) -> Option<Vec<u8>> {
 }
 
 /// Converts a bitmap (e.g. a shell thumbnail with premultiplied alpha) and deletes it.
-pub fn take_bitmap(bitmap: HBITMAP, premultiplied: bool) -> Option<Image> {
+pub(crate) fn take_bitmap(bitmap: HBITMAP, premultiplied: bool) -> Option<Image> {
     let _guard = GdiObject(bitmap.into());
     let (w, h) = bitmap_size(bitmap)?;
     let mut px = bitmap_bits(bitmap, w, h)?;
@@ -60,7 +79,7 @@ pub fn take_bitmap(bitmap: HBITMAP, premultiplied: bool) -> Option<Image> {
 }
 
 /// Converts an icon and destroys it.
-pub fn take_icon(icon: HICON) -> Option<Image> {
+pub(crate) fn take_icon(icon: HICON) -> Option<Image> {
     if icon.is_invalid() {
         return None;
     }
@@ -93,7 +112,7 @@ fn icon_image(icon: HICON) -> Option<Image> {
 }
 
 /// Creates an icon from an RGBA image (caller destroys it with `DestroyIcon`).
-pub fn create_icon(image: &Image) -> Option<HICON> {
+pub(crate) fn create_icon(image: &Image) -> Option<HICON> {
     // The DIB holds exactly `w * h` pixels: a buffer of another length would be read or written out of bounds.
     let pixels = (image.width as usize).checked_mul(image.height as usize)?;
     if pixels == 0 || image.rgba.len() != pixels.checked_mul(4)? {

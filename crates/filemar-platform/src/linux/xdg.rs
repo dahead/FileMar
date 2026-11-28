@@ -16,20 +16,20 @@ fn env_dir(var: &str, default: &str) -> PathBuf {
     }
 }
 
-pub fn config_home() -> PathBuf {
+pub(crate) fn config_home() -> PathBuf {
     env_dir("XDG_CONFIG_HOME", ".config")
 }
 
-pub fn data_home() -> PathBuf {
+pub(crate) fn data_home() -> PathBuf {
     env_dir("XDG_DATA_HOME", ".local/share")
 }
 
-pub fn cache_home() -> PathBuf {
+pub(crate) fn cache_home() -> PathBuf {
     env_dir("XDG_CACHE_HOME", ".cache")
 }
 
 /// `$XDG_DATA_HOME` followed by `$XDG_DATA_DIRS` (default `/usr/local/share:/usr/share`), most important first.
-pub fn data_dirs() -> Vec<PathBuf> {
+pub(crate) fn data_dirs() -> Vec<PathBuf> {
     let mut dirs = vec![data_home()];
     let system = std::env::var("XDG_DATA_DIRS").ok().filter(|v| !v.is_empty());
     let system = system.as_deref().unwrap_or("/usr/local/share:/usr/share");
@@ -38,7 +38,7 @@ pub fn data_dirs() -> Vec<PathBuf> {
 }
 
 /// `$XDG_CONFIG_HOME` followed by `$XDG_CONFIG_DIRS` (default `/etc/xdg`).
-pub fn config_dirs() -> Vec<PathBuf> {
+pub(crate) fn config_dirs() -> Vec<PathBuf> {
     let mut dirs = vec![config_home()];
     let system = std::env::var("XDG_CONFIG_DIRS").ok().filter(|v| !v.is_empty());
     dirs.extend(system.as_deref().unwrap_or("/etc/xdg").split(':').filter(|d| d.starts_with('/')).map(PathBuf::from));
@@ -68,7 +68,7 @@ const URI_PATH: &AsciiSet = &NON_ALPHANUMERIC
     .remove(b'@');
 
 /// `file://` URI of an absolute path, percent-encoded byte by byte (also for non-UTF-8 names).
-pub fn file_uri(path: &Path) -> String {
+pub(crate) fn file_uri(path: &Path) -> String {
     let bytes = path.as_os_str().as_bytes();
     let mut uri = String::from("file://");
     for chunk in bytes.utf8_chunks() {
@@ -81,7 +81,7 @@ pub fn file_uri(path: &Path) -> String {
 }
 
 /// Path of a `file://` URI (`file:///a`, `file://localhost/a`); `None` for other schemes and hosts.
-pub fn uri_to_path(uri: &str) -> Option<PathBuf> {
+pub(crate) fn uri_to_path(uri: &str) -> Option<PathBuf> {
     let rest = uri.strip_prefix("file://")?;
     let rest = rest.strip_prefix("localhost").unwrap_or(rest);
     if !rest.starts_with('/') {

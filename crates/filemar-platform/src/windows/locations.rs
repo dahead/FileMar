@@ -60,7 +60,7 @@ fn localized_name(id: &GUID) -> Option<String> {
     Some(from_wide_string(&buf)).filter(|n| !n.is_empty())
 }
 
-pub fn user_folders() -> Vec<Location> {
+pub(crate) fn user_folders() -> Vec<Location> {
     let folders: [(&GUID, &str, LocationKind); 7] = [
         (&FOLDERID_Desktop, "Desktop", LocationKind::Desktop),
         (&FOLDERID_Downloads, "Downloads", LocationKind::Downloads),
@@ -107,7 +107,7 @@ fn cloud(name: String, path: &Path, indent: u8, id: &CloudId) -> Location {
 }
 
 /// OneDrive (personal and business) and synced SharePoint/Teams libraries, grouped by organization folder.
-pub fn cloud_folders() -> Vec<Location> {
+pub(crate) fn cloud_folders() -> Vec<Location> {
     let case = PathCase::Insensitive;
     let mut result = Vec::new();
     let mut seen = HashSet::new();

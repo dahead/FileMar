@@ -46,7 +46,7 @@ fn stat_pool() -> Option<&'static rayon::ThreadPool> {
 }
 
 #[derive(Clone, Copy, Debug, Default)]
-pub struct LinuxDirReader;
+pub(crate) struct LinuxDirReader;
 
 /// A name read by getdents64 (NUL-terminated in the chunk arena), waiting for statx.
 struct Pending {
