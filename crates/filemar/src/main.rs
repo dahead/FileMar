@@ -98,7 +98,13 @@ fn main() {
         (false, _) => Some(filemar_core::update::Leftovers::All),
         (true, pid) => pid.map(filemar_core::update::Leftovers::Of),
     };
-    let mut session = if separate { Session::default() } else { Session::load(&config_dir) };
+    let mut session = if separate {
+        Session::default()
+    } else {
+        let (session, report) = Session::load(&config_dir);
+        trace::load_report("session", &report);
+        session
+    };
     // A restarted process that did not own the session brings back its own windows.
     if let launch::Replaced::Windows(windows) = replaced {
         session.windows.extend(windows);
@@ -171,7 +177,8 @@ fn settings_problem(report: &filemar_core::store::Report) -> Option<shared::Sett
 /// The UI font's family from the machine cache, or looked up (~10 ms, first start only) and cached.
 fn ui_font_family(config_dir: &Path) -> Option<String> {
     let platform = filemar_platform::current();
-    let mut machine = MachineCache::load(config_dir);
+    let (mut machine, report) = MachineCache::load(config_dir);
+    trace::load_report("machine cache", &report);
     if let Some(face) = machine.ui_font.as_ref().filter(|f| !f.family.is_empty()) {
         return Some(face.family.clone());
     }

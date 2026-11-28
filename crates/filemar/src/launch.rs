@@ -150,7 +150,8 @@ pub fn replaced(command_line: &CommandLine, config_dir: &Path) -> Replaced {
     if !path.exists() {
         return Replaced::Owner;
     }
-    let windows = filemar_core::store::load(&path);
+    let (windows, report) = filemar_core::store::load(&path);
+    crate::trace::load_report("restart handoff", &report);
     let _ = std::fs::remove_file(&path);
     Replaced::Windows(windows)
 }

@@ -37,6 +37,16 @@ pub fn mark(what: &str) {
     }
 }
 
+/// Records what reading the stored file `what` ("session", "tag index", …) had to leave out (nothing when it was
+/// read cleanly).
+pub fn load_report(what: &str, report: &filemar_core::store::Report) {
+    if report.unreadable {
+        mark(&format!("{what}: cannot read, defaults in use"));
+    } else if !report.is_clean() {
+        mark(&format!("{what}: left out: {}", report.dropped.join(", ")));
+    }
+}
+
 /// Called at the start of every window render: records the first render (later calls do nothing).
 pub fn first_frame() {
     static DONE: AtomicBool = AtomicBool::new(false);

@@ -886,8 +886,8 @@ Names that would be unclear at the context level are re-exported under a longer 
 items of `mod.rs`. Core's lints are on (`unreachable_pub`, `multiple_inherent_impl`, `partial_pub_fields`,
 `print_stderr`): the dead code they found is gone (`fps::ray::cast`, `listing::group::group`); clippy counts
 `pub(crate)` beside `pub` as mixed, so 13 records got only `pub` fields (`NameText` and `NameSpan` are public types
-with private fields); `store::load` keeps its two `eprintln!` with an allow (core has no log; the app's `trace` is
-above it). Left in core for M3/M4: the `terminal` → `launch`/`copy_path`/`custom_commands` edges (M3b), the remote
+with private fields); `store::load` kept its two `eprintln!` with an allow (core has no log; the app's `trace` is
+above it) until the cleanup before M3. Left in core for M3/M4: the `terminal` → `launch`/`copy_path`/`custom_commands` edges (M3b), the remote
 crate's edge to core (M4), the statics and thread places.
 
 Before M3 (three cleanups, each its own commit): (1) nothing created `UndoEntry::Attributes`, and undo entries are
@@ -895,7 +895,9 @@ never saved (the `UndoStack` lives in memory only; neither it nor `UndoEntry` is
 `Attributes` port with `AttrChange`/`AttrState`, `Platform::attributes` and both platform implementations are gone;
 `undo::undo` takes the `TagStore` directly instead of a `Stores` pair, and Windows' `SETTABLE` moved into `files.rs`,
 its only user. (2) The four `edge` uses `343eac60` accepted are listed in the accept log (part D) with the M3b
-change that ends each.
+change that ends each. (3) `store::load` returns the value with its `Report` (the former `load_reporting`), and so do
+`Session::load` and `MachineCache::load`; the app writes what was left out through `trace::load_report` (session,
+machine cache, tag index, restart handoff), so core has no `eprintln!` and no `print_stderr` allow left.
 
 Tags: `done-arch-check` (M0), `done-arch-core-graph` (M1), `done-arch-core` (M2), `done-arch-crates` (M3),
 `done-arch-adapters` (M4), `done-arch-app-base` (M5), `done-arch-services` (M6), `done-arch-list` (M7),

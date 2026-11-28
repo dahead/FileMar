@@ -41,7 +41,7 @@ impl Format {
     }
 }
 
-/// What [`load_reporting`] had to leave out.
+/// What [`load`] had to leave out.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Report {
     /// Values that could not be read; their fields have the defaults ("theme", "saved_views./data").
@@ -61,22 +61,10 @@ impl Report {
     }
 }
 
-/// Reads `path`; a missing file gives `T::default()`, values that cannot be read give their field's default.
-/// What was left out goes to stderr, since no caller shows it.
-#[allow(clippy::print_stderr, reason = "core has no log of its own; the app's trace module is above it")]
-pub fn load<T: DeserializeOwned + Default>(path: &Path) -> T {
-    let (value, report) = load_reporting(path);
-    if report.unreadable {
-        eprintln!("{}: cannot read, defaults in use", path.display());
-    } else if !report.is_clean() {
-        eprintln!("{}: left out: {}", path.display(), report.dropped.join(", "));
-    }
-    value
-}
-
-/// [`load`], telling what was left out instead of printing it (the caller shows it). The file is kept as
+/// Reads `path`; a missing file gives `T::default()`, values that cannot be read give their field's default. The
+/// report tells what was left out (core does not log: the caller shows or logs it). The file is kept as
 /// `<file>.bad` then: the next save writes it without those values.
-pub(crate) fn load_reporting<T: DeserializeOwned + Default>(path: &Path) -> (T, Report) {
+pub fn load<T: DeserializeOwned + Default>(path: &Path) -> (T, Report) {
     let read = std::fs::read(path).and_then(|bytes| String::from_utf8(bytes).map_err(io::Error::other));
     let (value, mut report) = match read {
         Ok(text) => parse(&text, Format::of(path)),

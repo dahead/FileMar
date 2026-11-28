@@ -76,7 +76,8 @@ impl TagIndexService {
         let _ = WORKERS.set(tx.clone());
         let spawned = std::thread::Builder::new().name("tag-index".into()).spawn(move || {
             let file = dir.join(INDEX_FILE);
-            let mut index: TagIndex = store::load(&file);
+            let (mut index, report): (TagIndex, _) = store::load(&file);
+            crate::trace::load_report("tag index", &report);
             index.set_case(case);
             let mut saved = index.version();
             loop {

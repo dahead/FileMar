@@ -329,7 +329,7 @@ impl Settings {
 
     /// newer version, a typo – costs its own field only; the report names those.
     pub fn load(dir: &Path, case: PathCase) -> (Settings, crate::store::Report) {
-        let (mut s, mut report) = crate::store::load_reporting::<Settings>(&dir.join(crate::store::SETTINGS_FILE));
+        let (mut s, mut report) = crate::store::load::<Settings>(&dir.join(crate::store::SETTINGS_FILE));
         report.unusable = s.drop_nameless();
         (s.normalized(case), report)
     }

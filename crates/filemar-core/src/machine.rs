@@ -37,8 +37,8 @@ pub struct MachineCache {
 }
 
 impl MachineCache {
-    /// Loads `machine.toml` from `dir` (defaults if missing or broken).
-    pub fn load(dir: &Path) -> MachineCache {
+    /// Loads `machine.toml` from `dir` (defaults if missing or broken) and what had to be left out.
+    pub fn load(dir: &Path) -> (MachineCache, crate::store::Report) {
         crate::store::load(&dir.join(MACHINE_FILE))
     }
 

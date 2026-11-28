@@ -148,7 +148,8 @@ pub struct SavedTabSession {
 }
 
 impl Session {
-    pub fn load(dir: &Path) -> Session {
+    /// Loads `session.json` from `dir` (defaults if missing or broken) and what had to be left out.
+    pub fn load(dir: &Path) -> (Session, crate::store::Report) {
         crate::store::load(&dir.join(crate::store::SESSION_FILE))
     }
 
