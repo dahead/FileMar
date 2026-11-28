@@ -9,6 +9,47 @@ Line numbers refer to the snapshot.
 Revised after feedback (same day): A1 keeps the view states (switching a view must stay instant) and adds the
 view lifecycle; A5 keeps translation in core, as the project intends.
 
+## Status (2026-11-28)
+
+Every finding is done; none is tested by hand yet (test plan `docs/test-plan.md`, section 20 says what first).
+Milestone tags for `git bisect`: `done-b15`, `done-a5`, `done-a9`, `done-small`, `done-a6`, `done-a10`,
+`done-followups`, `pre-a7`, `done-a7`; the last tested state is `tested-a3`.
+
+| Item | State | Commits |
+|---|---|---|
+| A1, A2, A3, A8 | done and tested (2026-11-27) | see each |
+| A4, B11–B14 | done (2026-11-27), test plan sections 18–19 | see each |
+| B15 | done | `3e3f77aa` |
+| A5 | done | `6e298747` … `7db42afc` |
+| A9 | done | `85d3cf01` … `c2cabc22` |
+| N1, N2, N4, N5, i18n items | done (N3 earlier) | see "Minor items" |
+| A6 | done | `b694aa5c` … `1eab8220` |
+| A10 | done; `Root` keeps its glue (see A10) | `7721c2ae` … `e92f752a` |
+| Follow-ups (splits, references by name, icon key) | done | `8b6013bf` … `30c5015d` |
+| A7 | done | `cf1beb9c` … `6abfb36c` |
+
+Bugs found and fixed on the way (each in its own commit, steps to reproduce under its item): B15 (A4), the lossy
+folder comparison of the old local engine `331dfe80` and `LocalPath::of` taking a server root for a local path
+`9aa90614` (both A7).
+
+Product decisions, not built (yours):
+- B8 – the preview of a file inside an archive: extract it for the preview like Open and Copy do, or keep "No
+  preview for files inside an archive"?
+- Tag views list real files but cannot rename or delete them (saved-search results can): allow it or keep them
+  read-only?
+- B14/B15 – should the compare view mark a pair whose verdict rests on what could not be read ("content not
+  readable"), instead of showing the verdict by the times?
+- A1 – dropping view states through the memory budget: per view (space and calendar would scan from disk again
+  when shown).
+- A7 – server operations now follow the local engine's rules (folder merge on a move within one server, conflict
+  questions, a server root refused, special files reported, item-counted delete, `.tmp` temp names, a failed move
+  across file systems removing nothing of that source); each can be reverted if unwanted. A German UI copies in
+  place as "- Kopie" (asked for).
+- A7 – operation paths are parsed with rules that take every real folder as real (an unseen folder named like an
+  archive is not refused); stricter parsing with the learned folders is a one-line change.
+- A9 – the context-menu key (`"menu"`) and the dead keys (`~`, `^`, `°`) have no `Key` variant; adding them would
+  make them bindable as shortcuts.
+
 ## How this review was done
 
 - Read-only review of the four areas, every finding checked against the code before it was written down.
@@ -495,6 +536,52 @@ Design (2026-11-28; tag `pre-a7` before it):
 - Risks: the largest change of the review. Checked per commit with clippy, the Windows cross check of the platform
   crate (it compiles core for Windows) and by reading the switched path against the old one; copy speed only on
   the user's Linux hardware.
+
+Status: done (2026-11-28), `cf1beb9c` … `6abfb36c`, tag `done-a7` (base `pre-a7`); not yet tested by hand, copy
+speed not measured.
+- Step 1 `cf1beb9c` `vfs` (`Vfs`, `Entry`, `VfsWriter`, `LocalFs`, resolver, `RemoteVfs`); step 2 `6d02667c` one
+  `free_name` with `CopyMark` and `ops.copy_name`; step 3 `dade70e0` the engine unused, `OpContext.hub`; step 4
+  `6535c732` server operations on the engine, `remote/transfer.rs` and `endpoint.rs` gone.
+- Bug fixed first `331dfe80`: the old local engine compared folders by a lossy string key, so two folders whose
+  names differ only in bytes that are not valid Unicode counted as one. Reproduce (Linux): `mkdir $'/t/\xff'
+  $'/t/\xfe'`, a file `$'/t/\xff/f'`, move it into `$'/t/\xfe'` – nothing happened, no error; a copy made `f - Copy`.
+- Step 5 `087f8e11` local copy, step 6 `529ad9bb` local move and undo's `move_as` (old engine files gone), step 7
+  `c5fcbbe7` delete (`Vfs::list_paths`: the delete stack keeps a path per pending item as before, not a
+  `Metadata`), step 8 `98332587` one path in `file_ops::run`, counting for the job queue and compress on the
+  engine. The engine's local branch was compared line by line with the old one, and a throwaway harness on the real
+  Linux `Files` (tmpfs and disk) gave identical outcomes, trees and undo results for copy, replace, keep both,
+  skip, copy in place, into itself, moves on one and across volumes with merges and their undo, deletes, and the job
+  queue's count limits.
+- Bug fixed before step 9 `9aa90614`: `LocalPath::of` took a server root (`sftp://host/`, whose std parent
+  `sftp:` reads as a local folder) or a bad server address for a local path. Reproduce: a shell tab whose saved
+  folder is `sftp://host/` (session file) started in the relative folder `sftp:/host`; with step 9 a paste into a
+  server root would have gone to that local folder.
+- Step 9 `a55fd1b3`: `place::ItemPath` in `OpRequest`; every operation is parsed once at `ops::start_transfer`
+  (paste, drop, shelf, list transfers, trash, delete, the upload of an edited server file); a path neither local nor
+  on a server is refused with `common.not_on_this_computer`. Parsed with the place rules that treat every real
+  folder as real (`ItemRules`), so an item below a folder named like an archive that no reader has seen yet still
+  works (archive items are extracted before an operation gets them). Step 10 `6abfb36c`: `Conflict.local`, the
+  inline rename by the list's place, server files opened by their place kind.
+- Server behavior that now follows the local rules (see the design; to be confirmed in testing) and further
+  differences found on the way: a move across file systems that failed for some item removes nothing of that source
+  (the local rule) and records the move only when the source is gone; removal errors after such a move come as one
+  "copied, but source not deleted" error; a file onto a server folder of its name is an error without a question;
+  a download onto a read-only local file replaces it; a request mixing local and server sources copies the local
+  ones with the platform's fast path. Kept: folders merge into a server's link to a folder; folder times are not
+  set on servers.
+- Noted, not changed: skipping a conflict books a link's length as copied bytes while the count gives links none,
+  so the progress can pass its total (it is clamped).
+- Numbers (before = `pre-a7`, after = `6abfb36c`):
+
+  | Check | before | after |
+  |---|---:|---:|
+  | transfer engines | 2 (`file_ops::transfer`, `remote::transfer`) | 1 (`file_ops/engine/`) |
+  | file system abstractions for operations | 3 (`DirReader` + `Files`, `RemoteFs`, `Endpoint`) | `Vfs` (on `Files` and `RemoteFs`; `DirReader` stays for listings) |
+  | free-name functions | 2 | 1 (`unique_name` a wrapper) |
+  | `" - Copy"` literals | 4 | 0 (`ops.copy_name`) |
+  | `is_remote(` on a path's text, app / core | 20 / 6 | 15 / 1 (the parser) |
+  | … in `ops/`, `file_ops/`, `remote_files.rs` | 4 / 4 / 1 | 0 / 0 / 0 |
+  | lines in `file_ops/`, `remote/`, `vfs/` | 2,641 | 3,027 (the engine handles both sides) |
 
 ### A8 – Path comparison goes through lossy strings
 

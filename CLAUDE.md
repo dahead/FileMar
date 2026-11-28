@@ -79,6 +79,9 @@ Crates under `crates/`:
   enumeration), `file_ops::Trash`. Background work takes a `control::Control` (cancel/pause checkpoints);
   cancellation is `Control` and `control::Cancelled` (in an `io::Error` as `Cancelled.into()`, found with
   `Cancelled::is`; partial counts say `Completion::Stopped`), never `ErrorKind::Interrupted`, which means EINTR.
+  File operations (copy, move, delete, local and on servers) run on one engine, `file_ops/engine/`, over
+  `vfs::Vfs` (`LocalFs` on the platform's `Files`, whose fast copy paths it calls when both sides are local;
+  `remote::vfs::RemoteVfs` on `RemoteFs`); `OpRequest` holds `place::ItemPath`s parsed once at `ops::start_transfer`.
   Folders are `listing::Listing` (names in string arenas, flat fixed-size items, no per-item allocation); sorting and
   filtering work on index vectors (`listing::sort`, `listing::filter`). `FileItem::name_key` is a precomputed
   natural-sort prefix key that must agree with `natural_cmp`. Also holds the models of compare, archives, search,
