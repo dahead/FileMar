@@ -15,7 +15,8 @@
 
 use super::super::pidl::FolderItems;
 use super::super::util::Ole;
-use super::{data, from_dropeffect};
+use super::data;
+use super::effect::from_dropeffect;
 use crate::dnd::{DragEnded, DropEffect};
 use crate::windows::util::WinIo;
 use std::io;

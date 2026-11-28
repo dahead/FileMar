@@ -2,20 +2,14 @@
 //! created with the desktop's thumbnailer and stored there ([`super::thumbnailers`]); the own image decoder is the
 //! last fallback (no thumbnailer installed for the type).
 
+use super::thumb_cache::{cache_name, mtime_secs, stored_mtime};
 use super::xdg;
 use crate::common::image_util::decode;
 use crate::types::Image;
-use md5::{Digest, Md5};
 use std::path::{Path, PathBuf};
 
 /// Cache folders with their pixel size, smallest first.
 const SIZES: &[(&str, u32)] = &[("normal", 128), ("large", 256), ("x-large", 512), ("xx-large", 1024)];
-
-pub(crate) fn cache_name(path: &Path) -> String {
-    let digest = Md5::digest(xdg::file_uri(path).as_bytes());
-    let hex: String = digest.iter().map(|b| format!("{b:02x}")).collect();
-    format!("{hex}.png")
-}
 
 /// Cached thumbnail files for `path`. `big_enough`: the size folders that hold `size` px, the best fitting first;
 /// otherwise the smaller ones, the biggest first.
@@ -24,25 +18,6 @@ fn candidates(root: &Path, path: &Path, size: u32, big_enough: bool) -> Vec<Path
     let first = SIZES.iter().position(|(_, px)| *px >= size).unwrap_or(SIZES.len() - 1);
     let folders: Vec<usize> = if big_enough { (first..SIZES.len()).collect() } else { (0..first).rev().collect() };
     folders.into_iter().map(|i| root.join(SIZES[i].0).join(&name)).collect()
-}
-
-/// The file's modification time in whole seconds, as `Thumb::MTime` stores it.
-pub(crate) fn mtime_secs(path: &Path) -> Option<u64> {
-    let time = std::fs::metadata(path).and_then(|m| m.modified()).ok()?;
-    Some(time.duration_since(std::time::UNIX_EPOCH).ok()?.as_secs())
-}
-
-/// The `Thumb::MTime` a cached thumbnail (or failure entry) was made for, from its PNG text chunks before the
-/// image data. The standard makes the tag mandatory: without it the thumbnail is not valid.
-pub(crate) fn stored_mtime(png: &[u8]) -> Option<u64> {
-    let reader = png::Decoder::new(std::io::Cursor::new(png)).read_info().ok()?;
-    let info = reader.info();
-    let key = "Thumb::MTime";
-    let text = match info.uncompressed_latin1_text.iter().find(|t| t.keyword == key) {
-        Some(chunk) => chunk.text.clone(),
-        None => info.utf8_text.iter().find(|t| t.keyword == key)?.get_text().ok()?,
-    };
-    text.trim().parse().ok()
 }
 
 /// The first cached thumbnail made for the file as it is now: its `Thumb::MTime` equals the file's time (a file

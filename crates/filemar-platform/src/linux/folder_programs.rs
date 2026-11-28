@@ -52,7 +52,7 @@ impl Scan {
                 continue;
             }
             // A regular file of sensible size only (a link to `/dev/zero` or a named pipe must not stop the scan).
-            let Some(data) = super::icons::read_regular(&path, desktop_entry::ENTRY_LIMIT) else { continue };
+            let Some(data) = super::read::read_regular(&path, desktop_entry::ENTRY_LIMIT) else { continue };
             if let Some(program) = program(&String::from_utf8_lossy(&data), &self.langs) {
                 self.found.push(program);
             }

@@ -30,10 +30,6 @@ cycle filemar::update 2
 cycle filemar::widgets 3
 cycle filemar::widgets::menu 2
 cycle filemar::windows 3
-cycle filemar_platform::linux 6
-cycle filemar_platform::linux::clipboard 3
-cycle filemar_platform::windows 2
-cycle filemar_platform::windows::dnd 3
 edge filemar anim->shared 4
 edge filemar app->runner 15
 edge filemar app->windows 55

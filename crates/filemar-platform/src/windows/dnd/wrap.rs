@@ -6,9 +6,10 @@
 //! and handles them like files from Explorer. Every other drag goes to
 //! the toolkit's target unchanged.
 
+use super::data;
 use super::virtual_files::{self, Virtual};
-use super::{data, hdrop_global};
 use crate::window::NativeWindow;
+use crate::windows::hdrop::hdrop_global;
 use crate::windows::util::WinIo;
 use raw_window_handle::RawWindowHandle;
 use std::cell::RefCell;

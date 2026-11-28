@@ -39,7 +39,7 @@ pub fn get() -> io::Result<Option<ClipboardFiles>> {
         let (mut pipe, _) = paste::get_contents(clipboard, seat, paste::MimeType::Specific(mime)).ok()?;
         read_until(&mut pipe, Instant::now() + PASTE_TIMEOUT).ok()
     };
-    Ok(super::decode(&offered, &mut read))
+    Ok(super::formats::decode(&offered, &mut read))
 }
 
 /// Reads `pipe` to its end, waiting for data only until `deadline` (then `TimedOut`).

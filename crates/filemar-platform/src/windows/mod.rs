@@ -18,6 +18,7 @@ mod files;
 mod folder_programs;
 mod fonts;
 mod gdi;
+mod hdrop;
 mod icons;
 mod links;
 pub(crate) mod local_socket;

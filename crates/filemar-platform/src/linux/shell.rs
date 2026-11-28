@@ -1,28 +1,13 @@
 //! Opening files: `xdg-open` (follows the desktop's defaults), or a chosen application from a desktop entry.
 
 use super::desktop_entry::command_line;
+use super::spawn::spawn_detached;
 use crate::types::AppInfo;
 use std::ffi::{OsStr, OsString};
 use std::io;
 use std::path::Path;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
-
-/// Starts a program without waiting for it; a background thread reaps it when it exits.
-pub(super) fn spawn_detached<S: AsRef<OsStr>>(
-    program: impl AsRef<OsStr>,
-    args: &[S],
-    dir: Option<&Path>,
-) -> io::Result<()> {
-    let mut cmd = Command::new(program);
-    cmd.args(args).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
-    if let Some(dir) = dir.filter(|d| d.is_dir()) {
-        cmd.current_dir(dir);
-    }
-    let mut child = cmd.spawn()?;
-    std::thread::Builder::new().name("reap-child".into()).spawn(move || child.wait())?;
-    Ok(())
-}
 
 /// How long after its start a failed `xdg-open` is still the failure of opening: some desktops keep it running
 /// until the application it started ends, and that application's own end is not ours to report.

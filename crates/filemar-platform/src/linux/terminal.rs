@@ -48,7 +48,7 @@ fn from_env() -> Option<Vec<String>> {
 
 pub fn open(dir: &Path) -> io::Result<()> {
     if let Some(parts) = from_env() {
-        return super::shell::spawn_detached(&parts[0], &parts[1..], Some(dir));
+        return super::spawn::spawn_detached(&parts[0], &parts[1..], Some(dir));
     }
     for terminal in TERMINALS {
         if find_on_path(terminal.name).is_none() {
@@ -63,7 +63,7 @@ pub fn open(dir: &Path) -> io::Result<()> {
             }
             None => Vec::new(),
         };
-        return super::shell::spawn_detached(terminal.name, &args, Some(dir));
+        return super::spawn::spawn_detached(terminal.name, &args, Some(dir));
     }
     Err(io::Error::new(io::ErrorKind::NotFound, filemar_i18n::t("platform.no_terminal_emulator")))
 }

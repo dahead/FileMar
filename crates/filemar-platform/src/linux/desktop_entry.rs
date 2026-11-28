@@ -25,7 +25,7 @@ pub(super) const ENTRY_LIMIT: u64 = 256 * 1024;
 impl DesktopEntry {
     pub fn load(path: &Path) -> Option<DesktopEntry> {
         // Any listed `*.desktop` item gets here: a regular file of sensible size only.
-        let data = super::icons::read_regular(path, ENTRY_LIMIT)?;
+        let data = super::read::read_regular(path, ENTRY_LIMIT)?;
         Some(parse(&String::from_utf8_lossy(&data), &xdg::languages()))
     }
 }

@@ -87,14 +87,14 @@ pub fn get() -> io::Result<Option<ClipboardFiles>> {
         .filter_map(|atom| client.atom_name(atom))
         .collect();
     let mut read = |mime: &str| client.atom(mime).ok().and_then(|a| client.fetch(a)).map(|(_, data)| data);
-    Ok(super::decode(&offered, &mut read))
+    Ok(super::formats::decode(&offered, &mut read))
 }
 
 pub fn set(formats: Vec<(&'static str, Vec<u8>)>) -> io::Result<()> {
     let client = Client::connect()?;
     let mut offers: Vec<(Atom, Vec<u8>)> = Vec::new();
     for (mime, data) in formats {
-        if mime == super::TEXT {
+        if mime == super::formats::TEXT {
             for name in ["UTF8_STRING", "STRING", "TEXT", "text/plain"] {
                 offers.push((client.atom(name)?, data.clone()));
             }

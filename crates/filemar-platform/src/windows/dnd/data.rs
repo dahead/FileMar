@@ -1,7 +1,7 @@
 //! Reading and writing the formats of an OLE data object that drag & drop needs: the file list (`CF_HDROP`) and
 //! the shell's drop effect values.
 
-use super::super::clipboard::{paths_from_hdrop, read_u32};
+use crate::windows::hdrop::{paths_from_hdrop, read_u32};
 use std::path::PathBuf;
 use windows::Win32::Foundation::HGLOBAL;
 use windows::Win32::System::Com::{DVASPECT_CONTENT, FORMATETC, IDataObject, TYMED_HGLOBAL};

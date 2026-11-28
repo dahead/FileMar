@@ -1,0 +1,32 @@
+//! The freedesktop thumbnail cache's file names and stamps (Thumbnail Managing Standard), shared by reading the
+//! cache and by the thumbnailers that fill it.
+
+use super::xdg;
+use md5::{Digest, Md5};
+use std::path::Path;
+
+/// The cache file name of `path`'s thumbnail: the MD5 of its file URI.
+pub(crate) fn cache_name(path: &Path) -> String {
+    let digest = Md5::digest(xdg::file_uri(path).as_bytes());
+    let hex: String = digest.iter().map(|b| format!("{b:02x}")).collect();
+    format!("{hex}.png")
+}
+
+/// The file's modification time in whole seconds, as `Thumb::MTime` stores it.
+pub(crate) fn mtime_secs(path: &Path) -> Option<u64> {
+    let time = std::fs::metadata(path).and_then(|m| m.modified()).ok()?;
+    Some(time.duration_since(std::time::UNIX_EPOCH).ok()?.as_secs())
+}
+
+/// The `Thumb::MTime` a cached thumbnail (or failure entry) was made for, from its PNG text chunks before the
+/// image data. The standard makes the tag mandatory: without it the thumbnail is not valid.
+pub(crate) fn stored_mtime(png: &[u8]) -> Option<u64> {
+    let reader = png::Decoder::new(std::io::Cursor::new(png)).read_info().ok()?;
+    let info = reader.info();
+    let key = "Thumb::MTime";
+    let text = match info.uncompressed_latin1_text.iter().find(|t| t.keyword == key) {
+        Some(chunk) => chunk.text.clone(),
+        None => info.utf8_text.iter().find(|t| t.keyword == key)?.get_text().ok()?,
+    };
+    text.trim().parse().ok()
+}
