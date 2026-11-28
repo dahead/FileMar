@@ -15,12 +15,12 @@ measured at commit `0d0e358e` (2026-11-28).
 | M3 | crate splits: i18n runtime, filemar-term, filemar-fs (with its ports), filemar-scenes; then ports, fs's contexts | done 2026-11-28 | `done-arch-crates` | before M3: `de4abacc`, `c294446a`, `168e2860`; (a) `c75b8729`; (b) `fda2f66b`, `980d7bed`, `4da90c23`; before (c): `9b56ff11`; (c) `8bfcea43`, `0423de26`; after (c): `f2903c2b`; (d) `5f1303c7`; (e) `9d24f22b`; (f) `84ff97c4` |
 | M4 | platform and remote adapters | done 2026-11-28 | `done-arch-adapters` | (a) `9a9afe12`, (b) `7c7aca05`, (c) `31a62317`, (d) `6ce2e7d8` |
 | M5 | app module cycles first, then app base: theme, anim, widgets, commands, shared, workers, `pub(crate)` | done 2026-11-28 | `done-arch-app-base` | (0a) `55b9b9a8`, (0b) `b94738e5`, (0c) `afc27aa0`, (0d) `672c28b0`, (0e) `19971134`; (a) `a387a7a0`; (b) in (0a); (c) `1cd85f2d`; (d) `ba197c53`; (e) `11be69c8` |
-| M6 | app services and feature UIs (ops, icons, tabs, terminal, dialogs, prefs, …) | in progress | `done-arch-services` | (a) `2f779c64`, (b) `ba6f8c87`, (c) `48ad6c53`, (d) `acf0ad10`, (e) `499c4770`, (f) `7eb44013`, `7637c4ad`, (g) `dd968dc5`, `af2fc474`, `08b46f32`, `7feda893`, (h) `36038f52`, (i) `976c0e6b`, `6cdc86ff`, (j) `7f21d6b2`, (k) `8f9f8fc6`, `7c94f57c`, (l) `c4285ed0`, `e8591329`, (m) `f3a2c720`, `c63d5bd0`, (n) `db9dd0b2`, `123b3c89` |
+| M6 | app services and feature UIs (ops, icons, tabs, terminal, dialogs, prefs, …) | in progress | `done-arch-services` | (a) `2f779c64`, (b) `ba6f8c87`, (c) `48ad6c53`, (d) `acf0ad10`, (e) `499c4770`, (f) `7eb44013`, `7637c4ad`, (g) `dd968dc5`, `af2fc474`, `08b46f32`, `7feda893`, (h) `36038f52`, (i) `976c0e6b`, `6cdc86ff`, (j) `7f21d6b2`, (k) `8f9f8fc6`, `7c94f57c`, (l) `c4285ed0`, `e8591329`, (m) `f3a2c720`, `c63d5bd0`, (n) `db9dd0b2`, `123b3c89`, (o) `9767eded`, `91eaac9d`, `957b12da` |
 | M7 | the file list: timing harness, ListCore, FileList, the eight views | open | `done-arch-list` | – |
 | M8 | the window: Root's parts, command routing | open | `done-arch-window` | – |
 | M9 | final: this document, CLAUDE.md summary, test plan | open | `done-arch` | – |
 
-Where to pick up: M6 after (n) `sidebar` (part E, M6 notes (n), as built): next `nav`, `jobs`, `sync`, `update`; in general the first open step, at its first open substep (part E lists them). Each finished substep adds its
+Where to pick up: M6 after (o) `nav` (part E, M6 notes (o), as built): next `jobs`, `sync`, `update`; in general the first open step, at its first open substep (part E lists them). Each finished substep adds its
 commit here and lowers the baseline.
 
 Decisions of the approval (2026-11-28):
@@ -1609,6 +1609,12 @@ same order (`start_hold` clears the held flag before it keeps the new task, as t
 findings and is a clean area; `91eaac9d` marked it clean while `Completion` still had five open fields (the check
 failed on it, unseen behind a pipe), fixed by the next commit: private fields read through `items` and `selected`.
 Test plan: section 31.
+
+(p) `jobs`, design (2026-11-28). Finding: the module cycle of 2: a row's press writes `JobsView`'s private `selected`
+and focus from `row.rs`, which reaches the view through `RowCtx::view`. The row context carries a `select` callback
+instead (made by the view: select the job, take the focus, redraw, as the press did), and `JobsView::press` does it;
+`row.rs` no longer names the view. Changes in behavior: none intended. `jobs` becomes a clean area. Test plan:
+section 31.
 
 Tags: `done-arch-check` (M0), `done-arch-core-graph` (M1), `done-arch-core` (M2), `done-arch-crates` (M3),
 `done-arch-adapters` (M4), `done-arch-app-base` (M5), `done-arch-services` (M6), `done-arch-list` (M7),
