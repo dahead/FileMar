@@ -142,12 +142,11 @@ impl<'a> Transfer<'a> {
 
     fn top_level_as(&mut self, src: &Path, dest: &Path, i: usize) {
         let Ok(meta) = src.symlink_metadata() else { return self.outcome.error(src, t("common.not_found")) };
-        let case = self.ctx.case;
         let (Some(folder), Some(name)) = (dest.parent().filter(|p| p.is_dir()), dest.file_name()) else {
             self.done_uncopied(Some(i), Totals::default);
             return self.outcome.error(src, t("ops.target_folder_not_found"));
         };
-        if case.path_key(src) == case.path_key(dest) {
+        if self.ctx.case.same_path(src, dest) {
             let dest = unique_name(folder, name, meta.is_dir(), Some(CopyMark::current()));
             if self.copy_tree(src, &dest, &meta) || dest.symlink_metadata().is_ok() {
                 self.outcome.created.push(dest);
@@ -191,8 +190,7 @@ impl<'a> Transfer<'a> {
     /// `target` is the folder `src` lies in, by the path's text or reached through a link.
     fn same_folder(&mut self, src: &Path, target: &Path) -> bool {
         let Some(parent) = src.parent() else { return false };
-        let case = self.ctx.case;
-        if case.path_key(parent) == case.path_key(target) {
+        if self.ctx.case.same_path(parent, target) {
             return true;
         }
         let own = self.folder_ids(target).own;
