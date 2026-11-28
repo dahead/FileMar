@@ -60,7 +60,7 @@ pub fn purge(ids: Option<&[OsString]>, platform: &dyn Platform, control: &Contro
         control.checkpoint().is_ok()
     });
     if let Err(e) = listed {
-        error(&mut outcome, PathBuf::new(), e);
+        error(&mut outcome, PathBuf::new(), e.to_string());
     }
     JobResult { outcome, undo: None }
 }

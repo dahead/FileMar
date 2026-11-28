@@ -125,7 +125,7 @@ pub trait Platform: Send + Sync {
         &self,
         ids: Option<&[std::ffi::OsString]>,
         each: &mut dyn FnMut(TrashPurged) -> bool,
-    ) -> Result<(), String> {
+    ) -> io::Result<()> {
         trash_folder::purge_each(ids, each)
     }
     /// Reads and changes the read-only / hidden flags and the times of items (set attributes and its undo).
