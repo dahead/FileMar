@@ -52,11 +52,11 @@ pub(super) struct SideRename {
 /// Whether `row`'s item is a folder or file the pane may rename, delete and cut: not drives, network locations,
 /// the user folders or cloud roots (their subfolders are), like in Explorer.
 pub(super) fn side_item_movable(row: &Row) -> bool {
-    if row.is_virtual() || row.dim {
+    if row.is_virtual() || row.state.dim {
         return false;
     }
     let fixed = matches!(row.section, Section::Drives | Section::QuickAccess | Section::Cloud);
-    row.file || (row.path.parent().is_some() && (row.sub || (row.network.is_none() && !fixed)))
+    row.file || (row.path.parent().is_some() && (row.sub || (row.state.network.is_none() && !fixed)))
 }
 
 impl Root {
@@ -289,7 +289,7 @@ impl Root {
                 .overflow_hidden()
                 .whitespace_nowrap()
                 .text_ellipsis()
-                .text_color(if row.dim { p.text_tertiary } else { p.text })
+                .text_color(if row.state.dim { p.text_tertiary } else { p.text })
                 .child(row.name.clone())
                 .into_any_element();
         };

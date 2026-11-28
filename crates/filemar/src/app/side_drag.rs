@@ -123,7 +123,7 @@ impl Root {
     /// rows).
     pub(super) fn move_row_entries(&self, row: &Row, cx: &mut Context<Self>) -> Vec<MenuEntry> {
         let Some(index) = Self::reorder_index(row, cx) else { return Vec::new() };
-        let shown: Vec<usize> = (self.chrome.sidebar.entries.iter())
+        let shown: Vec<usize> = (self.chrome.sidebar.entries().iter())
             .filter_map(|e| match e {
                 Entry::Row(r) if r.section == row.section => Self::reorder_index(r, cx),
                 _ => None,

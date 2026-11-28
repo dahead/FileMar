@@ -1583,6 +1583,13 @@ children, `Tree` with two open counters, `Row` with 14 fields.
 Changes in behavior: none intended. No comparison harness (the code moves; the window's uses become calls). The
 module's lint allow goes; `sidebar` becomes a clean area. Test plan: section 31.
 
+As built (`sidebar`, M6n): the design above, and `CloudTag` with `PairState` moved from `cloud.rs` into `row.rs`
+(the row holds it, so `row` and `cloud` used each other). `Sidebar` 8 fields and 22 methods, `Row` 12 fields; no file
+over 315 lines. The window's uses of the pane's fields (`app/chrome.rs`, `app/sidebar.rs`, `app/focus.rs`,
+`app/side_drag.rs`, `app/side_row_menu.rs`, `app/tab_drag.rs`) are calls now, in the same order; the watcher check
+(`folders_to_watch`) and the locations' wait (`begin_waiting`) do what the inline code did. `sidebar` has no
+findings and is a clean area. Test plan: section 31.
+
 Tags: `done-arch-check` (M0), `done-arch-core-graph` (M1), `done-arch-core` (M2), `done-arch-crates` (M3),
 `done-arch-adapters` (M4), `done-arch-app-base` (M5), `done-arch-services` (M6), `done-arch-list` (M7),
 `done-arch-window` (M8), `done-arch` (M9).

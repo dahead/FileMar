@@ -24,7 +24,7 @@ enum Source<'a> {
 impl Source<'_> {
     /// The row stands for a real folder or file (not "This PC", the trash, a disconnected drive).
     fn real(row: &Row) -> bool {
-        !row.dim && !row.is_virtual()
+        !row.state.dim && !row.is_virtual()
     }
 
     /// The command has items to act on.
@@ -71,7 +71,7 @@ impl Source<'_> {
     fn local(&self) -> bool {
         match self {
             Source::List(l) => l.has_local_items(),
-            Source::Row(r) => !r.dim && crate::archive::kind_of(&r.path).items_local(),
+            Source::Row(r) => !r.state.dim && crate::archive::kind_of(&r.path).items_local(),
         }
     }
 
@@ -79,7 +79,7 @@ impl Source<'_> {
     fn writable(&self) -> bool {
         match self {
             Source::List(l) => !l.is_read_only(),
-            Source::Row(r) => !r.dim && crate::archive::kind_of(&r.path).takes_items(),
+            Source::Row(r) => !r.state.dim && crate::archive::kind_of(&r.path).takes_items(),
         }
     }
 
@@ -270,7 +270,7 @@ impl Root {
             let volume = !row.sub
                 && !crate::archive::kind_of(&row.path).is_remote()
                 && (row.section == crate::sidebar::Section::Drives
-                    || row.network.is_some()
+                    || row.state.network.is_some()
                     || row.path.parent().is_none());
             let paths = vec![row.path.clone()];
             return self.open_properties(paths, volume, window, cx);

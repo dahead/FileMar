@@ -4,33 +4,14 @@
 //! folders gets a row of its own when its folders share a parent folder (that row opens it), else its folders stand
 //! side by side. The account is in each row's tooltip.
 
-use super::Row;
+use super::row::{CloudTag, PairState, Row, Sources, plain_row};
 use filemar_core::cloud::{CloudId, CloudProvider};
+use filemar_core::navigation::SidebarSection as Section;
 use filemar_core::settings::Settings;
 use std::path::{Path, PathBuf};
 
-/// What a cloud row stands for (hiding, its tooltip, the rsync pair's actions).
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct CloudTag {
-    pub(crate) provider: CloudProvider,
-    pub(crate) id: CloudId,
-    /// The account (`alice@cloud.example.com`) or, for an rsync pair, the remote side.
-    pub(crate) account: Option<String>,
-    /// An rsync pair: whether it runs, and its last run.
-    pub(crate) pair: Option<PairState>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct PairState {
-    pub(crate) id: String,
-    pub(crate) busy: bool,
-    pub(crate) last: Option<filemar_core::cloud::SyncRun>,
-    /// Both sides, as the tooltip shows them (`/home/me/site → me@web:/srv/site`).
-    pub(crate) sides: String,
-}
-
 /// One row per rsync pair (local folder missing: dimmed).
-pub(super) fn pair_rows(settings: &Settings, sources: &super::Sources) -> Vec<Row> {
+pub(super) fn pair_rows(settings: &Settings, sources: &Sources) -> Vec<Row> {
     let missing = &sources.net.missing_folders;
     let row = |pair: &filemar_core::cloud::SyncPair| {
         let path = PathBuf::from(&pair.local);
@@ -44,8 +25,8 @@ pub(super) fn pair_rows(settings: &Settings, sources: &super::Sources) -> Vec<Ro
             last: sources.runs.get(&pair.id).cloned(),
             sides: format!("{from} → {to}"),
         };
-        let mut row = super::plain_row(super::Section::Cloud, pair.title().into(), path);
-        row.dim = missing.contains(&row.path);
+        let mut row = plain_row(Section::Cloud, pair.title().into(), path);
+        row.state.dim = missing.contains(&row.path);
         row.place = Some(filemar_platform::PlaceIcon::Cloud(CloudProvider::Rsync));
         row.cloud = Some(Box::new(CloudTag {
             provider: CloudProvider::Rsync,

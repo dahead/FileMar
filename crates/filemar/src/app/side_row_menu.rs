@@ -106,7 +106,7 @@ impl Root {
             self.folder_entries(&mut m, row, moves, cx);
         }
         // Network locations: reconnect a remembered drive, or disconnect.
-        match &row.network {
+        match &row.state.network {
             Some((false, Some(remote))) => {
                 m.action(6, t("common.reconnect"), SideAction::Reconnect(path, remote.clone()))
             }
@@ -161,10 +161,10 @@ impl Root {
         m.cmd(0, Cmd::OpenInNewWindow, self, cx);
         m.push(0, self.tabs_submenu(m, path, cx));
         if self.chrome.expandable(row) {
-            let open = self.chrome.sidebar.tree.is_expanded(row.section, path);
+            let open = self.chrome.sidebar.tree().is_expanded(row.section, path);
             let (section, tree_path) = (row.section, path.clone());
             m.label(0, if open { t("sidebar.collapse") } else { t("sidebar.expand") }, move |root, _, cx| {
-                root.chrome.sidebar.tree.toggle(section, &tree_path);
+                root.chrome.sidebar.tree_mut().toggle(section, &tree_path);
                 cx.notify();
             });
         }

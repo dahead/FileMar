@@ -18,7 +18,7 @@ use gpui::{
 impl Root {
     /// Whether a press on a tab, a tab drag or a sidebar resize follows the pointer.
     fn follows_pointer(&self) -> bool {
-        self.tabs.bar().follows_pointer() || self.chrome.sidebar.resizing
+        self.tabs.bar().follows_pointer() || self.chrome.sidebar.resizing()
     }
 
     /// An invisible element whose paint registers the window-level pointer listeners while needed.
@@ -60,7 +60,7 @@ impl Root {
             return;
         }
         let pos = point(f32::from(e.position.x), f32::from(e.position.y));
-        if self.chrome.sidebar.resizing {
+        if self.chrome.sidebar.resizing() {
             self.chrome.resize_sidebar(pos.x, window);
             cx.notify();
             return;
@@ -75,7 +75,7 @@ impl Root {
 
     fn pointer_released(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.tabs.bar_mut().clear_pending();
-        if std::mem::take(&mut self.chrome.sidebar.resizing) {
+        if self.chrome.sidebar.take_resizing() {
             windows_dirty(cx);
             cx.notify();
             return;

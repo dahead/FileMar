@@ -5,7 +5,8 @@
 //! `crate::watch`): what changes in one is merged into its rows ([`Tree::folder_changed`]), so a created, renamed
 //! or deleted subfolder shows without expanding again.
 
-use super::{Row, Section, Sidebar};
+use super::row::{Row, RowState};
+use filemar_core::navigation::SidebarSection as Section;
 use filemar_fs::listing::DirReader;
 use std::collections::{HashMap, HashSet};
 use std::ffi::OsString;
@@ -31,9 +32,9 @@ pub(crate) struct Tree {
     /// read that ends last cannot bring back a deleted subfolder or drop a new one.
     reading: HashMap<PathBuf, u64>,
     /// Bumped when the set of expanded folders changes: the window watches them.
-    pub(crate) expanded_version: u64,
+    expanded_version: u64,
     /// Bumped on every change, so the pane rebuilds its rows.
-    pub(crate) version: u64,
+    version: u64,
     /// Whether hidden folders were included when the subfolders were read.
     hidden: bool,
 }
@@ -61,6 +62,16 @@ impl Wanted {
 }
 
 impl Tree {
+    /// Bumped when the set of expanded folders changes: the window watches them.
+    pub(crate) fn expanded_version(&self) -> u64 {
+        self.expanded_version
+    }
+
+    /// Bumped on every change, so the pane rebuilds its rows.
+    pub(crate) fn version(&self) -> u64 {
+        self.version
+    }
+
     pub(crate) fn is_expanded(&self, section: Section, path: &Path) -> bool {
         self.expanded.contains(&(section, path.to_path_buf()))
     }
@@ -157,27 +168,23 @@ impl Tree {
         self.children.insert(folder, Some(names));
         self.version += 1;
     }
-}
 
-impl Sidebar {
     /// Appends `row` and, while it is expanded, its subfolder rows (recursively) to `out`.
-    pub(super) fn push_tree(&self, row: Row, out: &mut Vec<Row>) {
-        let expanded = !row.file && self.tree.is_expanded(row.section, &row.path);
+    pub(crate) fn push_rows(&self, row: Row, out: &mut Vec<Row>) {
+        let expanded = !row.file && self.is_expanded(row.section, &row.path);
         let (section, indent, path) = (row.section, row.indent, row.path.clone());
         out.push(row);
         if !expanded || indent >= MAX_DEPTH {
             return;
         }
-        let Some(Some(names)) = self.tree.children.get(&path) else { return };
+        let Some(Some(names)) = self.children.get(&path) else { return };
         for name in names.iter().take(MAX_CHILDREN) {
             let child = Row {
                 section,
                 name: name.to_string_lossy().into_owned().into(),
                 path: path.join(name),
                 indent: indent + 1,
-                dim: false,
-                unreachable: false,
-                network: None,
+                state: RowState::default(),
                 file: false,
                 sub: true,
                 tag: None,
@@ -186,7 +193,7 @@ impl Sidebar {
                 cloud: None,
                 action: None,
             };
-            self.push_tree(child, out);
+            self.push_rows(child, out);
         }
         if names.len() > MAX_CHILDREN {
             let more = filemar_i18n::tf!("sidebar.more", names.len() - MAX_CHILDREN);
@@ -195,9 +202,7 @@ impl Sidebar {
                 name: more.into(),
                 path,
                 indent: indent + 1,
-                dim: true,
-                unreachable: false,
-                network: None,
+                state: RowState { dim: true, ..RowState::default() },
                 file: false,
                 sub: true,
                 tag: None,

@@ -141,7 +141,7 @@ impl Chrome {
         } else if !self.tab_only {
             self.tab_only = true;
             self.nav.end_edit();
-            self.sidebar.focus = None;
+            self.sidebar.set_focus(None);
         } else {
             self.tab_only = false;
             window.toggle_fullscreen();
@@ -192,7 +192,7 @@ impl Chrome {
         if !Shared::get(cx).settings().show_sidebar || self.tab_only {
             return;
         }
-        self.sidebar.focus = Some(0);
+        self.sidebar.set_focus(Some(0));
         self.sidebar_reveal = true;
         window.focus(&self.sidebar_focus, cx);
         cx.notify();
@@ -202,23 +202,20 @@ impl Chrome {
     /// archive, which the platform cannot list) not known to have none.
     pub(super) fn expandable(&self, row: &Row) -> bool {
         !row.file
-            && !row.dim
-            && !row.unreachable
+            && !row.state.dim
+            && !row.state.unreachable
             && row.action.is_none()
             && crate::archive::kind_of(&row.path).items_local()
-            && !self.sidebar.tree.is_leaf(&row.path)
+            && !self.sidebar.tree().is_leaf(&row.path)
     }
 
     /// Reads the subfolders of newly expanded folders on a worker; the rows follow when they are there.
     pub(super) fn read_tree_folders(&mut self, cx: &mut Context<Root>) {
         let shared = Shared::get(cx);
         let (reader, hidden) = (filemar_platform::current().dir_reader(), shared.settings().show_hidden);
-        let (wanted, batch) = self.sidebar.tree.take_wanted(hidden);
+        let (wanted, batch) = self.sidebar.tree_mut().take_wanted(hidden);
         // The expanded folders are watched, so their rows follow what happens in them.
-        let expanded = self.sidebar.tree.expanded_version;
-        if self.sidebar.watched_version != expanded {
-            self.sidebar.watched_version = expanded;
-            let folders = self.sidebar.tree.watched();
+        if let Some(folders) = self.sidebar.folders_to_watch() {
             crate::watch::FolderWatch::watch_for_window(cx.weak_entity().into(), folders, cx);
         }
         if wanted.is_empty() {
@@ -229,7 +226,7 @@ impl Chrome {
         crate::worker::run(cx, "folder-tree", work, move |root, read, cx| {
             let Some(read) = read else { return };
             for (names, folder) in read {
-                root.chrome.sidebar.tree.apply_read(folder, names, batch);
+                root.chrome.sidebar.tree_mut().apply_read(folder, names, batch);
             }
             cx.notify();
         });

@@ -863,3 +863,9 @@ marked (W).
   - [ ] Flyout and pinned panel: add items (they grow in), remove one (it shrinks away), pin and unpin, drag one
     item and the whole shelf out, Copy here / Move here (disabled without a target), Clear, "Remove missing" –
     **as before**.
+- Navigation pane (`sidebar`, M6n):
+  - [ ] Sections collapse and expand, order and hide them (header menu), F6 and the arrow keys walk the rows, Esc goes
+    back to the list; folders expand into their subfolders (new and deleted subfolders follow), drag the pane's
+    width; disconnected network drives grayed with Reconnect, unreachable ones marked; cloud accounts and rsync pairs
+    (run, edit, remove); favorites reorder by dragging; a start where the locations come late fills in – **as
+    before**.

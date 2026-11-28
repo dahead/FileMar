@@ -33,13 +33,12 @@ impl Root {
         let sources =
             crate::sidebar::Sources { locations, net: &net, case: filemar_platform::current().path_case(), runs };
         self.chrome.sidebar.sync(shared.settings(), shared.settings_version(), &sources);
-        if locations.is_none() && !self.chrome.sidebar.waiting {
-            // The locations are read in the background: look again shortly.
-            self.chrome.sidebar.waiting = true;
+        // The locations are read in the background: look again shortly.
+        if locations.is_none() && self.chrome.sidebar.begin_waiting() {
             cx.spawn(async move |root, cx| {
                 cx.background_executor().timer(std::time::Duration::from_millis(100)).await;
                 let _ = root.update(cx, |root, cx| {
-                    root.chrome.sidebar.waiting = false;
+                    root.chrome.sidebar.end_waiting();
                     cx.notify();
                 });
             })
@@ -64,15 +63,15 @@ impl Root {
         // Index of the next child of `list` (headers and shown rows), to scroll the highlighted row into view.
         let mut child = 0usize;
         let mut reveal = None;
-        for (index, entry) in self.chrome.sidebar.entries.iter().enumerate() {
+        for (index, entry) in self.chrome.sidebar.entries().iter().enumerate() {
             match entry {
                 Entry::Header(section) => {
                     list = list.child(self.section_header(*section, index, zoom, p, cx));
                     child += 1;
                 }
-                Entry::Row(row) if !self.chrome.sidebar.collapsed.contains(&row.section) => {
+                Entry::Row(row) if !self.chrome.sidebar.is_collapsed(row.section) => {
                     let is_current = case.same_path(&row.path, &current);
-                    let highlighted = self.chrome.sidebar.focus == Some(visible);
+                    let highlighted = self.chrome.sidebar.focus() == Some(visible);
                     if highlighted {
                         reveal = Some(child);
                     }
@@ -82,7 +81,7 @@ impl Root {
                     visible += 1;
                     child += 1;
                 }
-                Entry::Empty(section) if !self.chrome.sidebar.collapsed.contains(section) => {
+                Entry::Empty(section) if !self.chrome.sidebar.is_collapsed(*section) => {
                     list = list.child(self.empty_section_row(*section, index, zoom, p, cx));
                     child += 1;
                 }
@@ -102,7 +101,7 @@ impl Root {
                 MouseButton::Left,
                 cx.listener(|root, _, _, cx| {
                     cx.stop_propagation();
-                    root.chrome.sidebar.resizing = true;
+                    root.chrome.sidebar.set_resizing(true);
                     cx.notify();
                 }),
             );
@@ -137,7 +136,7 @@ impl Root {
         p: &'static Palette,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let collapsed = self.chrome.sidebar.collapsed.contains(&section);
+        let collapsed = self.chrome.sidebar.is_collapsed(section);
         let header = div()
             .id(("side_header", index))
             .flex()
@@ -200,10 +199,10 @@ impl Root {
         };
         let folder = color.map(crate::tabs::menu::rgb);
         let mut icon_color = folder.unwrap_or_else(glyphs::folder_color);
-        if row.dim {
+        if row.state.dim {
             icon_color.a = 0.45;
         }
-        let opacity = if row.dim { 0.45 } else { 1.0 };
+        let opacity = if row.state.dim { 0.45 } else { 1.0 };
         let icon = match cached {
             // A tag: its color as a dot, like the dots in the lists and menus.
             _ if row.tag.is_some() => div()
@@ -234,22 +233,22 @@ impl Root {
             .flex_none()
             .size(px(icon_size))
             .child(icon)
-            .when(row.unreachable, |d| d.child(super::side_marks::unreachable()))
+            .when(row.state.unreachable, |d| d.child(super::side_marks::unreachable()))
             .children(super::side_marks::pair_mark(row, p));
         let expander = self.expander(row, index, zoom, p, cx);
         // Virtual folders have no path worth showing: their name says it.
         let mut tip = if row.is_virtual() { row.name.to_string() } else { row.path.to_string_lossy().into_owned() };
-        if let Some((_, Some(remote))) = &row.network {
+        if let Some((_, Some(remote))) = &row.state.network {
             tip.push('\n');
             tip.push_str(remote);
         }
         if let Some(tag) = row.cloud.as_ref().filter(|_| !row.sub) {
-            super::side_marks::cloud_tip(&mut tip, tag, row.dim);
+            super::side_marks::cloud_tip(&mut tip, tag, row.state.dim);
         }
-        if row.unreachable {
+        if row.state.unreachable {
             tip.push('\n');
             tip.push_str(t("sidebar.not_reachable"));
-        } else if row.network.as_ref().is_some_and(|(connected, _)| !connected) {
+        } else if row.state.network.as_ref().is_some_and(|(connected, _)| !connected) {
             tip.push('\n');
             tip.push_str(t("sidebar.disconnected"));
         }
@@ -261,7 +260,7 @@ impl Root {
         };
         let fill = if current { Some(mix(p.content, p.accent, 0.18)) } else { None };
         // A file drag over the entry drops into that folder (not into a virtual folder or an unreachable location).
-        let drop_folder = (!row.unreachable && !row.file && !row.is_virtual()).then(|| row.path.clone());
+        let drop_folder = (!row.state.unreachable && !row.file && !row.is_virtual()).then(|| row.path.clone());
         let file = row.file;
         let renaming = self.side_renaming(row);
         let label = self.side_row_label(row, zoom, p, window, cx);
@@ -318,14 +317,14 @@ impl Root {
         if !self.chrome.expandable(row) {
             return slot.into_any_element();
         }
-        let open = self.chrome.sidebar.tree.is_expanded(row.section, &row.path);
+        let open = self.chrome.sidebar.tree().is_expanded(row.section, &row.path);
         let (section, path) = (row.section, row.path.clone());
         slot.rounded(px(3.0))
             .hover(|s| s.bg(mix(p.content, p.text, 0.12)))
             .child(glyphs::glyph(if open { Glyph::Down } else { Glyph::Right }, 9.0 * zoom, p.text_secondary))
             .on_click(cx.listener(move |root, _, _, cx| {
                 cx.stop_propagation();
-                root.chrome.sidebar.tree.toggle(section, &path);
+                root.chrome.sidebar.tree_mut().toggle(section, &path);
                 cx.notify();
             }))
             .into_any_element()
@@ -338,7 +337,7 @@ impl Root {
         entries: Option<&[std::ffi::OsString]>,
         cx: &mut Context<Self>,
     ) {
-        if self.chrome.sidebar.tree.folder_changed(folder, entries) {
+        if self.chrome.sidebar.tree_mut().folder_changed(folder, entries) {
             cx.notify();
         }
     }
@@ -380,7 +379,7 @@ impl Root {
                 if let Some(row) = side.focused_row().cloned()
                     && (!open || self.chrome.expandable(&row))
                 {
-                    self.chrome.sidebar.tree.set_expanded(row.section, &row.path, open);
+                    self.chrome.sidebar.tree_mut().set_expanded(row.section, &row.path, open);
                 }
             }
             // Enter is Open's key (`side_command_key`); Space opens too.
@@ -390,7 +389,7 @@ impl Root {
                 }
             }
             Some(Key::Escape) => {
-                side.focus = None;
+                side.set_focus(None);
                 self.focus_list(window, cx);
             }
             _ => return,

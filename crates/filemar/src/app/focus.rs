@@ -64,7 +64,7 @@ impl Root {
         let Some(next) = next else { return };
         // Leave the current pane: no text field, shell or sidebar keeps the keyboard.
         self.chrome.nav.end_edit();
-        self.chrome.sidebar.focus = None;
+        self.chrome.sidebar.set_focus(None);
         let halves = self.tabs.splits().pair_of(self.tabs.strip().tabs(), self.tabs.strip().active());
         match next {
             Pane::Address => self.begin_address_edit(window, cx),

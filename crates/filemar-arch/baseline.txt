@@ -14,7 +14,6 @@ cycle filemar::list::space 6
 cycle filemar::list::timeline 11
 cycle filemar::nav 2
 cycle filemar::runner 6
-cycle filemar::sidebar 4
 cycle filemar::update 2
 impl-outside filemar::Calendar crates/filemar/src/list/calendar/day_list.rs 7
 impl-outside filemar::Calendar crates/filemar/src/list/calendar/grid.rs 7
@@ -205,7 +204,6 @@ impl-outside filemar::Scape crates/filemar/src/list/scape/shadow.rs 1
 impl-outside filemar::Scape crates/filemar/src/list/scape/states.rs 5
 impl-outside filemar::Scape crates/filemar/src/list/scape/trail.rs 4
 impl-outside filemar::ShelfUi crates/filemar/src/app/shelf/fly.rs 3
-impl-outside filemar::Sidebar crates/filemar/src/sidebar/tree.rs 1
 impl-outside filemar::Space crates/filemar/src/list/space/icicle.rs 2
 impl-outside filemar::Space crates/filemar/src/list/space/input.rs 7
 impl-outside filemar::Space crates/filemar/src/list/space/paint.rs 2
@@ -254,10 +252,8 @@ mixed-fields filemar::Results 10
 mixed-fields filemar::RoadState 3
 mixed-fields filemar::Root 2
 mixed-fields filemar::ScrollState 4
-mixed-fields filemar::Sidebar 7
 mixed-fields filemar::Stacks 3
 mixed-fields filemar::Trail 1
-mixed-fields filemar::Tree 2
 mixed-fields filemar::ViewCx 1
 mixed-fields filemar::Windows 4
 mixed-fields filemar::drop::Drag 4
@@ -282,12 +278,9 @@ object-with-children filemar::Plat 25
 object-with-children filemar::Root 76
 object-with-children filemar::Scape 20
 object-with-children filemar::ShelfUi 1
-object-with-children filemar::Sidebar 3
 object-with-children filemar::Space 9
 object-with-children filemar::Timeline 16
 open-field-use filemar::NavBar 28
-open-field-use filemar::Sidebar 6
-open-field-use filemar::Tree 1
 open-object filemar::Chrome 3
 open-object filemar::CommandPalette 1
 open-object filemar::Completion 5
@@ -302,8 +295,6 @@ open-object filemar::Picker 1
 open-object filemar::PointerState 6
 open-object filemar::Root 2
 open-object filemar::ScrollState 4
-open-object filemar::Sidebar 7
-open-object filemar::Tree 2
 open-object filemar::ViewStates 9
 open-object filemar::list::calendar::scan::ScanState 1
 open-object filemar::list::fps::render::Canvas 5
@@ -355,7 +346,6 @@ type-fields filemar::Scape 37
 type-fields filemar::Space 32
 type-fields filemar::Timeline 37
 type-fields filemar::list::plat::render::Scene 18
-type-fields filemar::sidebar::Row 14
 type-methods filemar::Calendar 54
 type-methods filemar::Chrome 35
 type-methods filemar::FileList 339

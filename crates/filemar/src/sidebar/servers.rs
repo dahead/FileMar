@@ -2,7 +2,8 @@
 //! opens "Connect to server"), and the SFTP / FTP servers filemar connects itself – remembered ones dimmed until
 //! connected (a click connects them), connected ones as folders with "Disconnect".
 
-use super::{Row, RowAction, Section, plain_row};
+use super::row::{Row, RowAction, RowState, SERVER_KEY, plain_row};
+use filemar_core::navigation::SidebarSection as Section;
 use filemar_core::settings::Settings;
 use filemar_fs::server::ServerAddress;
 use filemar_fs::server::{RemotePath, Server};
@@ -22,7 +23,7 @@ pub(super) fn rows(settings: &Settings, net: &crate::network::NetSnapshot) -> Ve
     let mut shown: Vec<Server> = Vec::new();
     for server in &settings.cloud.servers {
         let Ok(address) = ServerAddress::parse(&server.address) else { continue };
-        let entry = || PathBuf::from(format!("{}{}", super::SERVER_KEY, server.address));
+        let entry = || PathBuf::from(format!("{}{}", SERVER_KEY, server.address));
         match address.remote(&server.user) {
             Some(remote) if hub.is_connected(&remote.server) => {
                 shown.push(remote.server.clone());
@@ -47,7 +48,7 @@ pub(super) fn rows(settings: &Settings, net: &crate::network::NetSnapshot) -> Ve
 fn dimmed(title: String, path: PathBuf, address: &str) -> Row {
     let action = Some(RowAction::Connect(address.to_owned()));
     let row = plain_row(Section::Network, title.into(), path);
-    Row { dim: true, place: Some(PlaceIcon::NetworkDriveOff), action, ..row }
+    Row { state: RowState { dim: true, ..RowState::default() }, place: Some(PlaceIcon::NetworkDriveOff), action, ..row }
 }
 
 /// A connected server: its address's folder, or the folder the login starts in.
@@ -58,5 +59,9 @@ fn connected(title: String, mut remote: RemotePath) -> Row {
         remote.path = home;
     }
     let row = plain_row(Section::Network, title.into(), remote.to_path());
-    Row { network: Some((true, None)), place: Some(PlaceIcon::NetworkDrive), ..row }
+    Row {
+        state: RowState { network: Some((true, None)), ..RowState::default() },
+        place: Some(PlaceIcon::NetworkDrive),
+        ..row
+    }
 }
