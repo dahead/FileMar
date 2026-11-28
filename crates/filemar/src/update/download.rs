@@ -2,7 +2,8 @@
 //! system), checking it against the manifest and taking the new program out (`<program>.new-<pid>`).
 
 use super::fetch::Limited;
-use super::{Inner, Phase};
+use super::inner::Inner;
+use super::state::Phase;
 use filemar_core::update::{self, Release, UpdateError};
 use filemar_fs::control::Control;
 use filemar_platform::Installation;
@@ -16,25 +17,21 @@ const PROGRESS_INTERVAL: Duration = Duration::from_millis(100);
 
 pub(super) fn run(inner: &Inner, id: u64, release: Release, inst: Installation, control: Control) {
     // A cancelled download may still be running: wait until it has stopped and cleaned up its files.
-    let _files = inner.files.lock().unwrap_or_else(|e| e.into_inner());
+    let _files = inner.files();
     let pid = std::process::id();
     let (download, new_exe) = (update::download_file(&inst.exe, pid), update::new_program(&inst.exe, pid));
     let result = fetch(inner, id, &release, &download, &control)
         .and_then(|()| update::prepare(&download, inst.kind, &release.package, &new_exe, &control));
     let _ = std::fs::remove_file(&download);
-    let mut state = inner.lock();
+    let phase = match result {
+        Ok(()) => Phase::Ready { release, new_exe: new_exe.clone() },
+        Err(e) => Phase::Failed { message: e.to_string(), release: Some(release) },
+    };
     // A cancelled or replaced download leaves the state to the newer action.
-    if state.download.as_ref().is_none_or(|(current, _)| *current != id) {
-        drop(state);
+    if !inner.lock().finish_download(id, phase) {
         let _ = std::fs::remove_file(&new_exe);
         return;
     }
-    state.download = None;
-    state.phase = match result {
-        Ok(()) => Phase::Ready { release, new_exe },
-        Err(e) => Phase::Failed { message: e.to_string(), release: Some(release) },
-    };
-    drop(state);
     inner.wake();
 }
 
@@ -95,12 +92,7 @@ impl Write for Progress<'_> {
         self.done += n as u64;
         if self.shown.elapsed() >= PROGRESS_INTERVAL {
             self.shown = Instant::now();
-            let mut state = self.inner.lock();
-            let current = state.download.as_ref().is_some_and(|(id, _)| *id == self.id);
-            if let (true, Phase::Downloading { done, .. }) = (current, &mut state.phase) {
-                *done = self.done;
-            }
-            drop(state);
+            self.inner.lock().progress(self.id, self.done);
             self.inner.wake();
         }
         Ok(n)

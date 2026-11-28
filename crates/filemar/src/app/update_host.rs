@@ -17,7 +17,7 @@ impl SharedUpdates {
 impl UpdateHost for SharedUpdates {
     fn state(&self, cx: &App) -> UpdateState {
         let state = Shared::get(cx).update().state();
-        let phase = match &state.phase {
+        let phase = match state.phase() {
             Phase::Idle => UpdatePhase::Idle,
             Phase::Checking => UpdatePhase::Checking,
             Phase::UpToDate => UpdatePhase::UpToDate,
@@ -30,7 +30,7 @@ impl UpdateHost for SharedUpdates {
                 UpdatePhase::Failed { message: message.clone(), release: release.clone() }
             }
         };
-        UpdateState { phase, checked_at: state.checked_at.clone() }
+        UpdateState { phase, checked_at: state.checked_at().map(str::to_owned) }
     }
 
     fn managed(&self, cx: &App) -> bool {

@@ -882,3 +882,8 @@ marked (W).
     the rsync program setting (looked up again), run a pair (the row shows it running, "Sync now" disabled while it
     runs), its last run in the row's tooltip after it ends and after a restart, the pair dialog's dry run – **as
     before**.
+- Self-update (`update`, M6r):
+  - [ ] Check now (status bar and the settings' updates page), up to date, an available version with its notes,
+    Update now with progress, Cancel (the version stays available), Skip, a source that does not answer (the check
+    goes on with the others; a second check does not ask it again until it returns), restart into the new version;
+    a package manager's install only points to the new version – **as before**.

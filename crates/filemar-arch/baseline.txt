@@ -12,7 +12,6 @@ cycle filemar::list::scape 13
 cycle filemar::list::space 6
 cycle filemar::list::timeline 11
 cycle filemar::runner 6
-cycle filemar::update 2
 impl-outside filemar::Calendar crates/filemar/src/list/calendar/day_list.rs 7
 impl-outside filemar::Calendar crates/filemar/src/list/calendar/grid.rs 7
 impl-outside filemar::Calendar crates/filemar/src/list/calendar/input.rs 6
@@ -261,7 +260,6 @@ mixed-fields filemar::list::nav::Snapshot 1
 mixed-fields filemar::list::scape::live::Live 2
 mixed-fields filemar::list::selection::Selection 3
 mixed-fields filemar::list::timeline::input::InputState 1
-mixed-fields filemar::update::State 2
 object-with-children filemar::Calendar 7
 object-with-children filemar::Dialogs 1
 object-with-children filemar::FileList 61
@@ -308,7 +306,6 @@ static filemar::remote_files::POLLER 1
 static filemar::remote_files::WATCHED 1
 static filemar::runner::exit::INSTALLING 1
 static filemar::tag_index::WORKERS 1
-static filemar::update::check::IN_FLIGHT 1
 static filemar_core::store::SEQUENCE 1
 static filemar_fs::archive::cache::CACHE 1
 static filemar_fs::control::NEVER 1

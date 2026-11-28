@@ -3,37 +3,34 @@
 //! fails. The newest version wins.
 
 use super::fetch::{self, MAX_TEXT};
+use super::inner::InFlight;
 use filemar_core::update::{self, PackageKind, PublicKey, Release, UpdateError, Version};
-use std::sync::{Mutex, mpsc};
+use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 /// A source that does not answer within this time counts as unreachable (shares may hang for a long time).
 const SOURCE_TIMEOUT: Duration = Duration::from_secs(40);
 
-/// The sources whose probe has not returned yet. A probe of a dead hard-mounted share may block its thread for good:
-/// such a source is not asked again (and counts as unreachable) until it returns, so checks do not pile up threads.
-/// A static, not a GPUI global: the probe threads remove their source.
-static IN_FLIGHT: Mutex<Vec<String>> = Mutex::new(Vec::new());
-
-/// Marks a source as being probed; the probe's thread drops it when the probe returns.
-struct Probe(String);
+/// Marks a source as being probed (in the updater's probes in flight); the probe's thread drops it when the probe
+/// returns.
+struct Probe(String, InFlight);
 
 impl Probe {
     /// `None` while the previous probe of `source` still runs.
-    fn start(source: &Source) -> Option<Probe> {
-        let mut busy = IN_FLIGHT.lock().unwrap_or_else(|e| e.into_inner());
+    fn start(source: &Source, in_flight: &InFlight) -> Option<Probe> {
+        let mut busy = in_flight.lock().unwrap_or_else(|e| e.into_inner());
         let label = source.label();
         if busy.iter().any(|b| b == label) {
             return None;
         }
         busy.push(label.to_owned());
-        Some(Probe(label.to_owned()))
+        Some(Probe(label.to_owned(), in_flight.clone()))
     }
 }
 
 impl Drop for Probe {
     fn drop(&mut self) {
-        IN_FLIGHT.lock().unwrap_or_else(|e| e.into_inner()).retain(|b| *b != self.0);
+        self.1.lock().unwrap_or_else(|e| e.into_inner()).retain(|b| *b != self.0);
     }
 }
 
@@ -52,7 +49,7 @@ impl Source {
     }
 }
 
-pub(super) fn run(user_sources: &str, kind: PackageKind) -> Result<Option<Release>, UpdateError> {
+pub(super) fn run(user_sources: &str, kind: PackageKind, in_flight: &InFlight) -> Result<Option<Release>, UpdateError> {
     let mut sources = vec![Source::Codeberg];
     sources.extend(update::split_sources(user_sources).into_iter().map(Source::User));
     let current = Version::current();
@@ -60,7 +57,7 @@ pub(super) fn run(user_sources: &str, kind: PackageKind) -> Result<Option<Releas
     let (tx, rx) = mpsc::channel();
     let (mut releases, mut errors, mut reached, mut asked) = (Vec::new(), Vec::new(), 0, 0);
     for source in &sources {
-        let Some(probe) = Probe::start(source) else {
+        let Some(probe) = Probe::start(source, in_flight) else {
             errors.push(UpdateError::Source(source.label().to_owned(), Box::new(UpdateError::StillProbing)));
             continue;
         };

@@ -17,7 +17,7 @@ use gpui::{
 impl Root {
     /// The entry, or `None` while there is nothing to tell.
     pub(super) fn update_status(&self, p: &Palette, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let text = match &Shared::get(cx).update().state().phase {
+        let text = match Shared::get(cx).update().state().phase() {
             Phase::Available(release) => tf!("update.update_available", release.version),
             Phase::Downloading { done, total, .. } if *total > 0 => {
                 tf!("update.downloading_percent", (*done * 100 / *total).min(100))

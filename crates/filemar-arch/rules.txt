@@ -242,3 +242,4 @@ clean filemar::sidebar
 clean filemar::nav
 clean filemar::jobs
 clean filemar::sync
+clean filemar::update

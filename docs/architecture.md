@@ -1653,6 +1653,12 @@ probe has not returned, written by the probe threads).
   facade (`Updater`, `Waker`, `Phase`).
 Changes in behavior: none intended. `update` becomes a clean area. Test plan: section 31.
 
+As built (`update`, M6r): the design above; `Inner` got private fields too (it would have been half open), with
+`installation`, `config`, `trigger`, `wait`, `set_waker`, `files` and `in_flight`; the windows read the state's
+`phase()` and `checked_at()`. A finished download computes its phase before it takes the lock (nothing else
+happens in between). Order of effects: unchanged. `update` has no findings and is a clean area. Test plan: section
+31.
+
 Tags: `done-arch-check` (M0), `done-arch-core-graph` (M1), `done-arch-core` (M2), `done-arch-crates` (M3),
 `done-arch-adapters` (M4), `done-arch-app-base` (M5), `done-arch-services` (M6), `done-arch-list` (M7),
 `done-arch-window` (M8), `done-arch` (M9).
