@@ -18,16 +18,16 @@ use gpui::{
 use std::rc::Rc;
 
 /// One entry of a list as the page shows it.
-pub struct Entry {
-    pub path: String,
-    pub name: SharedString,
+pub(crate) struct Entry {
+    pub(crate) path: String,
+    pub(crate) name: SharedString,
     /// Left out of the navigation pane (kept in the list).
-    pub hidden: bool,
+    pub(crate) hidden: bool,
 }
 
 /// A change the user asked for, by index into the shown list.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Op {
+pub(crate) enum Op {
     /// Move the entry from the first index to the second.
     Move(usize, usize),
     Remove(usize),
@@ -38,21 +38,21 @@ pub enum Op {
 }
 
 /// Carries out an [`Op`] on the list.
-pub type Apply = Rc<dyn Fn(Op, &mut SettingsDialog, &mut Window, &mut Context<SettingsDialog>)>;
+pub(crate) type Apply = Rc<dyn Fn(Op, &mut SettingsDialog, &mut Window, &mut Context<SettingsDialog>)>;
 
 /// How a list is shown.
-pub struct ListSpec<'a> {
+pub(crate) struct ListSpec<'a> {
     /// Element ids and the drag payload: an entry only drops into its own list.
-    pub id: &'static str,
-    pub entries: &'a [Entry],
+    pub(crate) id: &'static str,
+    pub(crate) entries: &'a [Entry],
     /// Up / down and dragging (not for Explorer's Quick access, whose order is Explorer's).
-    pub reorder: bool,
+    pub(crate) reorder: bool,
     /// Tooltip of the remove button.
-    pub remove_tip: &'static str,
+    pub(crate) remove_tip: &'static str,
     /// A check box per entry whether the navigation pane shows it.
-    pub hideable: bool,
+    pub(crate) hideable: bool,
     /// An Edit button per entry.
-    pub editable: bool,
+    pub(crate) editable: bool,
 }
 
 /// What a dragged entry carries.
@@ -62,7 +62,7 @@ struct EntryDrag {
 }
 
 /// Adds the rows of `spec` (the ones matching the search) to the page.
-pub fn rows(r: &mut Rows, spec: ListSpec, apply: Apply, cx: &mut Context<SettingsDialog>) {
+pub(crate) fn rows(r: &mut Rows, spec: ListSpec, apply: Apply, cx: &mut Context<SettingsDialog>) {
     let p = r.p;
     let count = spec.entries.len();
     let id = spec.id;

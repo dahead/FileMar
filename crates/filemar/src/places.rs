@@ -11,7 +11,7 @@ use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
 #[derive(Default, PartialEq)]
-pub struct Places {
+pub(crate) struct Places {
     entries: Vec<(PathBuf, PlaceIcon)>,
     case: PathCase,
 }
@@ -19,7 +19,7 @@ pub struct Places {
 impl Places {
     /// The places of the locations read at start (user folders, cloud roots) and the drives and network locations
     /// (the monitor's once it has looked, which follow plugged-in drives and new mappings).
-    pub fn build(locations: &[Location], net: &NetSnapshot, case: PathCase) -> Self {
+    pub(crate) fn build(locations: &[Location], net: &NetSnapshot, case: PathCase) -> Self {
         let mut entries: Vec<(PathBuf, PlaceIcon)> = Vec::new();
         let mut add = |l: &Location| {
             let Some(place) = PlaceIcon::of(l.kind) else { return };
@@ -45,7 +45,7 @@ impl Places {
     }
 
     /// The place at `path`, if it is one.
-    pub fn of(&self, path: &Path) -> Option<PlaceIcon> {
+    pub(crate) fn of(&self, path: &Path) -> Option<PlaceIcon> {
         match PlaceKind::of(path, &filemar_platform::place_rules()) {
             PlaceKind::ThisPc => return Some(PlaceIcon::ThisPc),
             PlaceKind::Trash => return Some(PlaceIcon::Trash),
@@ -56,7 +56,7 @@ impl Places {
 
     /// The places shown as items of `folder`, by item name: This PC lists the drives by their root path, any other
     /// folder its subfolders that are places (the home folder's Documents, …). Usually empty.
-    pub fn children(&self, folder: &Path) -> Vec<(&OsStr, PlaceIcon)> {
+    pub(crate) fn children(&self, folder: &Path) -> Vec<(&OsStr, PlaceIcon)> {
         if PlaceKind::of(folder, &filemar_platform::place_rules()).is_this_pc() {
             let drive = |p: &PlaceIcon| !p.is_folder();
             return self.entries.iter().filter(|(_, p)| drive(p)).map(|(path, p)| (path.as_os_str(), *p)).collect();

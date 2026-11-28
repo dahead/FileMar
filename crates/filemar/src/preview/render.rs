@@ -134,7 +134,7 @@ fn text_view(view: &mut TextView, zoom: f32, p: &'static Palette, window: &Windo
 }
 
 /// A centered message (no preview, folder, error).
-pub fn message(text: impl Into<gpui::SharedString>, p: &Palette) -> AnyElement {
+pub(super) fn message(text: impl Into<gpui::SharedString>, p: &Palette) -> AnyElement {
     div()
         .size_full()
         .flex()
@@ -147,7 +147,7 @@ pub fn message(text: impl Into<gpui::SharedString>, p: &Palette) -> AnyElement {
 }
 
 /// The loading indicator: three dots pulsing in turn (animation frames only while it is shown).
-pub fn spinner(p: &Palette) -> AnyElement {
+pub(super) fn spinner(p: &Palette) -> AnyElement {
     let dot = |i: usize| {
         let color = p.text_tertiary;
         crate::anim::looping(div().size(px(6.0)).rounded_full().bg(color), m::SPINNER_PERIOD, move |d, t| {
@@ -169,7 +169,7 @@ pub fn spinner(p: &Palette) -> AnyElement {
 
 impl Preview {
     /// The preview itself, filling its parent; `empty` is shown when nothing is selected.
-    pub fn body<V: HasPreview>(
+    pub(crate) fn body<V: HasPreview>(
         &mut self,
         empty: &str,
         p: &'static Palette,

@@ -46,14 +46,14 @@ const ANSI_LIGHT: [Rgba; 16] = [
     c(0x2A2C33),
 ];
 
-pub struct Colors {
-    pub fg: Rgba,
-    pub bg: Rgba,
-    pub cursor: Rgba,
-    pub selection: Rgba,
+pub(super) struct Colors {
+    pub(crate) fg: Rgba,
+    pub(crate) bg: Rgba,
+    pub(crate) cursor: Rgba,
+    pub(crate) selection: Rgba,
     ansi: &'static [Rgba; 16],
     /// Identity of the palette: cached rows are rebuilt when it changes.
-    pub key: usize,
+    pub(crate) key: usize,
 }
 
 fn rgb(r: u8, g: u8, b: u8) -> Rgba {
@@ -61,7 +61,7 @@ fn rgb(r: u8, g: u8, b: u8) -> Rgba {
 }
 
 impl Colors {
-    pub fn new(p: &'static Palette) -> Colors {
+    pub(super) fn new(p: &'static Palette) -> Colors {
         let mut selection = p.accent;
         selection.a = if p.dark { 0.55 } else { 0.35 };
         Colors {
@@ -90,7 +90,7 @@ impl Colors {
     }
 
     /// Foreground and background of a cell after bold-as-bright, inverse, dim and hidden.
-    pub fn resolve(&self, cell: &Cell) -> (Rgba, Rgba) {
+    pub(super) fn resolve(&self, cell: &Cell) -> (Rgba, Rgba) {
         let bold = cell.attrs & Cell::BOLD != 0;
         let mut fg = match cell.fg {
             Color::Default => self.fg,

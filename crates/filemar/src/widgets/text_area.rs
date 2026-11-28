@@ -17,9 +17,9 @@ use gpui::{
 use std::ops::Range;
 
 /// The state of a multi-line field.
-pub struct Area {
+pub(crate) struct Area {
     /// Lines shown without scrolling (the field's height).
-    pub rows: usize,
+    pub(crate) rows: usize,
     pub(super) scroll: ScrollHandle,
     /// Where Up / Down aim, from the line's start: kept over several moves in a row, like editors do.
     pub(super) goal_x: Option<Pixels>,
@@ -91,14 +91,14 @@ fn measure(text: &str, window: &Window) -> ShapedLine {
 
 impl TextInput {
     /// A field of several lines, `rows` of them visible.
-    pub fn multiline(mut self, rows: usize) -> Self {
+    pub(crate) fn multiline(mut self, rows: usize) -> Self {
         let scroll = ScrollHandle::new();
         self.area = Some(Area { rows: rows.max(1), scroll, goal_x: None, revealed: (usize::MAX, 0) });
         self
     }
 
     /// Lines visible without scrolling (1 for a one-line field).
-    pub fn rows(&self) -> usize {
+    pub(crate) fn rows(&self) -> usize {
         self.area.as_ref().map_or(1, |a| a.rows)
     }
 
@@ -184,12 +184,12 @@ impl TextInput {
 }
 
 /// The lines of a multi-line field; the owner puts it in a scroll container tracked by the field's handle.
-pub struct AreaElement {
-    pub input: Entity<TextInput>,
-    pub palette: &'static Palette,
+pub(crate) struct AreaElement {
+    pub(crate) input: Entity<TextInput>,
+    pub(crate) palette: &'static Palette,
 }
 
-pub struct AreaPrepaint {
+pub(crate) struct AreaPrepaint {
     /// Where the first line starts: the element's corner, moved sideways by the scroll offset.
     origin: Point<Pixels>,
     lines: Vec<ShapedLine>,

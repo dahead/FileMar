@@ -13,10 +13,10 @@ use gpui::{
 };
 
 /// Draw order of dialogs above menus of the window (menus opened from a dialog draw above it).
-pub const DIALOG_PRIORITY: usize = 10;
+pub(crate) const DIALOG_PRIORITY: usize = 10;
 
 /// The surface of a dialog: rounded, raised, `width` wide, Fluent padding.
-pub fn dialog_frame(width: f32, p: &Palette) -> Div {
+pub(crate) fn dialog_frame(width: f32, p: &Palette) -> Div {
     div()
         .flex()
         .flex_col()
@@ -34,7 +34,7 @@ pub fn dialog_frame(width: f32, p: &Palette) -> Div {
 
 /// The buttons at the bottom of a dialog, right-aligned, `gap` between them. Pass them in reading order: the
 /// default (primary) button first like Windows 11 dialogs (`primary, secondary, cancel`).
-pub fn button_row(buttons: impl IntoIterator<Item = AnyElement>) -> Div {
+pub(crate) fn button_row(buttons: impl IntoIterator<Item = AnyElement>) -> Div {
     div().flex().flex_row().justify_end().items_center().gap(px(8.0)).mt(px(20.0)).children(buttons)
 }
 
@@ -45,7 +45,7 @@ fn backdrop(p: &Palette) -> Rgba {
 
 /// The dialog `view` centered over a dimmed backdrop that covers the window. `on_outside` runs for a click on the
 /// backdrop (close the dialog when that is safe), `on_close` for the close button (the dialog's Esc).
-pub fn overlay(
+pub(crate) fn overlay(
     view: AnyView,
     p: &Palette,
     on_outside: impl Fn(&mut Window, &mut App) + 'static,

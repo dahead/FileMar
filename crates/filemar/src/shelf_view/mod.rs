@@ -7,4 +7,4 @@ mod footer;
 mod motion;
 mod view;
 
-pub use view::{Mode, ShelfView, ShelfWindow};
+pub(crate) use view::{Mode, ShelfView, ShelfWindow};

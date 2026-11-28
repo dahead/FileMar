@@ -19,13 +19,13 @@ use std::sync::{Arc, Mutex};
 /// Pairs compared by their contents so far, of how many (both 0 outside content mode and "Compare subfolders").
 #[derive(Default)]
 pub(super) struct Progress {
-    pub done: AtomicUsize,
-    pub total: AtomicUsize,
+    pub(crate) done: AtomicUsize,
+    pub(crate) total: AtomicUsize,
 }
 
 impl Progress {
     /// `(done, total)` while contents are being compared.
-    pub fn get(&self) -> Option<(usize, usize)> {
+    pub(super) fn get(&self) -> Option<(usize, usize)> {
         let total = self.total.load(Ordering::Relaxed);
         (total > 0).then(|| (self.done.load(Ordering::Relaxed), total))
     }
@@ -50,7 +50,7 @@ pub(super) struct ContentCache {
 
 impl ContentCache {
     /// Drops the folder results (files below the folders changed).
-    pub fn forget_trees(&mut self) {
+    pub(super) fn forget_trees(&mut self) {
         self.trees.clear();
         self.generation += 1;
     }
@@ -59,14 +59,14 @@ impl ContentCache {
 /// What a comparison works on: both listings, and their folders when their files can be read (content mode,
 /// "Compare subfolders").
 pub(super) struct Job {
-    pub a: Arc<Listing>,
-    pub b: Arc<Listing>,
-    pub folders: Option<(PathBuf, PathBuf)>,
+    pub(crate) a: Arc<Listing>,
+    pub(crate) b: Arc<Listing>,
+    pub(crate) folders: Option<(PathBuf, PathBuf)>,
     /// The lists' reads (the `load` of `ListingStamp::index`): folder results are kept while they stay.
-    pub loads: (u64, u64),
-    pub reader: Arc<dyn DirReader>,
-    pub case: PathCase,
-    pub options: CompareOptions,
+    pub(crate) loads: (u64, u64),
+    pub(crate) reader: Arc<dyn DirReader>,
+    pub(crate) case: PathCase,
+    pub(crate) options: CompareOptions,
 }
 
 fn lock(cache: &Mutex<ContentCache>) -> std::sync::MutexGuard<'_, ContentCache> {

@@ -13,13 +13,13 @@ use gpui::{
 use std::cell::Cell;
 use std::rc::Rc;
 
-pub enum SliderEvent {
+pub(crate) enum SliderEvent {
     /// While dragging (the value is read when it is committed).
     Changed,
     Committed(i64),
 }
 
-pub struct Slider {
+pub(crate) struct Slider {
     value: i64,
     min: i64,
     max: i64,
@@ -43,7 +43,7 @@ impl Focusable for Slider {
 }
 
 impl Slider {
-    pub fn new(
+    pub(crate) fn new(
         value: i64,
         min: i64,
         max: i64,
@@ -67,7 +67,7 @@ impl Slider {
     }
 
     /// Follows a value changed elsewhere (no event).
-    pub fn set_value(&mut self, value: i64, cx: &mut Context<Self>) {
+    pub(crate) fn set_value(&mut self, value: i64, cx: &mut Context<Self>) {
         if !self.dragging && self.value != value {
             self.value = value.clamp(self.min, self.max);
             cx.notify();
@@ -75,7 +75,7 @@ impl Slider {
     }
 
     /// The unit after the value: `one` after 1, `other` after every other value.
-    pub fn set_suffixes(&mut self, one: impl Into<SharedString>, other: impl Into<SharedString>) {
+    pub(crate) fn set_suffixes(&mut self, one: impl Into<SharedString>, other: impl Into<SharedString>) {
         self.suffix_one = one.into();
         self.suffix = other.into();
     }

@@ -73,7 +73,7 @@ impl ListView for Library {
 
 impl FileList {
     /// File operations changed `folders`: the shelves of those that are subfolders here are read again.
-    pub fn library_folders_changed(&mut self, folders: &[PathBuf], cx: &mut Context<FileList>) {
+    pub(crate) fn library_folders_changed(&mut self, folders: &[PathBuf], cx: &mut Context<FileList>) {
         self.with_views(cx, |v, vcx, cx| v.library.made_mut().map(|l| l.folders_changed(vcx, folders, cx)));
     }
 }

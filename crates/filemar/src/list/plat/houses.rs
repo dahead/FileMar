@@ -34,14 +34,14 @@ const BARS: u32 = 0xFF9AA0AA;
 #[derive(Clone, Copy)]
 pub(super) struct HouseDraw {
     /// The left edge of the house and its height without the roof.
-    pub x: f32,
-    pub h: f32,
-    pub pic: Pic,
-    pub lit: bool,
-    pub focused: bool,
-    pub alpha: f32,
+    pub(crate) x: f32,
+    pub(crate) h: f32,
+    pub(crate) pic: Pic,
+    pub(crate) lit: bool,
+    pub(crate) focused: bool,
+    pub(crate) alpha: f32,
     /// The wall color (the folder's own color, else the row's plain one).
-    pub wall: u32,
+    pub(crate) wall: u32,
 }
 
 impl Plat {

@@ -20,24 +20,24 @@ const LABEL: f32 = 16.0;
 
 /// Where a cell's label goes.
 #[derive(Clone, Copy, PartialEq)]
-pub enum LabelAt {
+pub(super) enum LabelAt {
     None,
     /// Folder name strip at the top left.
     Top,
     Center,
 }
 
-pub struct Cell {
+pub(super) struct Cell {
     /// Window coordinates.
-    pub bounds: Bounds<Pixels>,
-    pub fill: Rgba,
-    pub node: u32,
-    pub kind: NodeKind,
-    pub label: LabelAt,
+    pub(crate) bounds: Bounds<Pixels>,
+    pub(crate) fill: Rgba,
+    pub(crate) node: u32,
+    pub(crate) kind: NodeKind,
+    pub(crate) label: LabelAt,
 }
 
 /// Lays out `current` of `tree` into `l.bounds`, replacing `l.cells`.
-pub fn layout(tree: &UsageTree, current: u32, l: &mut MapLayout, p: &Palette) {
+pub(super) fn layout(tree: &UsageTree, current: u32, l: &mut MapLayout, p: &Palette) {
     l.cells.clear();
     let b = l.bounds;
     let area = [
@@ -108,7 +108,7 @@ fn node(
 }
 
 /// The deepest cell under `pointer` and the folder a click there zooms into (the deepest folder on the way).
-pub fn hit(l: &MapLayout, pointer: Option<Point<Pixels>>) -> Option<(u32, Option<u32>)> {
+pub(super) fn hit(l: &MapLayout, pointer: Option<Point<Pixels>>) -> Option<(u32, Option<u32>)> {
     let pointer = pointer?;
     let mut found: Option<(u32, Option<u32>)> = None;
     // Cells are stored parent before children: the last match is the deepest.
@@ -123,7 +123,7 @@ pub fn hit(l: &MapLayout, pointer: Option<Point<Pixels>>) -> Option<(u32, Option
     clippy::too_many_arguments,
     reason = "a paint helper gets each value it draws with; a struct for one call site would add nothing"
 )]
-pub fn paint(
+pub(super) fn paint(
     l: &MapLayout,
     tree: &UsageTree,
     pointer: Option<Point<Pixels>>,

@@ -12,23 +12,23 @@ use std::path::{Path, PathBuf};
 const RESTART_WAIT: std::time::Duration = std::time::Duration::from_secs(15);
 
 /// The command line, read and resolved.
-pub struct CommandLine {
-    pub args: launch::Args,
-    pub target: Target,
+pub(crate) struct CommandLine {
+    pub(crate) args: launch::Args,
+    pub(crate) target: Target,
 }
 
 impl CommandLine {
-    pub fn has_switch(&self, switch: &str) -> bool {
+    pub(crate) fn has_switch(&self, switch: &str) -> bool {
         self.args.has_switch(switch)
     }
 
     /// A restart (update, administrator rights): wait for the old process, bring back its tabs.
-    pub fn restart(&self) -> bool {
+    pub(crate) fn restart(&self) -> bool {
         self.has_switch(filemar_platform::RESTART_SWITCH)
     }
 
     /// The folder the command line asks for (it opens as a tab in the most recent window).
-    pub fn folder(&self) -> Option<PathBuf> {
+    pub(crate) fn folder(&self) -> Option<PathBuf> {
         match &self.target {
             Target::Folder { folder, .. } => Some(folder.clone()),
             _ => None,
@@ -48,7 +48,7 @@ impl CommandLine {
 
 /// The command line, read like Explorer's and resolved; `None` when it was handed to the system's file manager
 /// (Control Panel and other locations filemar cannot show), so this process ends.
-pub fn command_line() -> Option<CommandLine> {
+pub(crate) fn command_line() -> Option<CommandLine> {
     let platform = filemar_platform::current();
     let raw = platform.system().raw_command_line();
     let argv = || std::env::args_os().skip(1).map(|a| a.to_string_lossy().into_owned());
@@ -72,7 +72,7 @@ pub fn command_line() -> Option<CommandLine> {
 }
 
 /// What the single instance decided.
-pub enum Instance {
+pub(crate) enum Instance {
     /// This process is the single instance: later ones hand their command line to it.
     Primary(Primary),
     /// Runs on its own (single instance off, or the socket is unavailable).
@@ -83,7 +83,7 @@ pub enum Instance {
 
 /// Becomes the single instance, or hands the command line to the running one. A restart waits for the old process
 /// to quit and takes its place instead.
-pub fn single_instance(command_line: &CommandLine, config_dir: &Path) -> Instance {
+pub(crate) fn single_instance(command_line: &CommandLine, config_dir: &Path) -> Instance {
     let name = instance_name(config_dir);
     let role = if command_line.restart() {
         instance::acquire_after_exit(&name, RESTART_WAIT)
@@ -115,7 +115,7 @@ fn instance_name(config_dir: &Path) -> String {
 
 /// Whether another filemar process with this config folder runs (single instance off): then this one is not part
 /// of the session.
-pub fn another_process_runs(config_dir: &Path) -> bool {
+pub(crate) fn another_process_runs(config_dir: &Path) -> bool {
     let dir = config_dir.join("peers");
     filemar_platform::peers::peer_ids(&dir)
         .into_iter()
@@ -124,7 +124,7 @@ pub fn another_process_runs(config_dir: &Path) -> bool {
 
 /// A restart with single instance off: waits (up to [`RESTART_WAIT`]) until the process being replaced has quit, so
 /// it has written its session and is not taken for another running process.
-pub fn wait_for_replaced(command_line: &CommandLine, config_dir: &Path) {
+pub(crate) fn wait_for_replaced(command_line: &CommandLine, config_dir: &Path) {
     let Some(pid) = command_line.args.from_pid().filter(|_| command_line.restart()) else { return };
     let dir = config_dir.join("peers");
     let until = std::time::Instant::now() + RESTART_WAIT;
@@ -134,7 +134,7 @@ pub fn wait_for_replaced(command_line: &CommandLine, config_dir: &Path) {
 }
 
 /// What a restart takes over from the process it replaces.
-pub enum Replaced {
+pub(crate) enum Replaced {
     /// No restart.
     Nothing,
     /// That process owned the session (it saved `session.json`): this one owns it now, whatever else runs.
@@ -144,7 +144,7 @@ pub enum Replaced {
 }
 
 /// What the process this one replaces (`--restart --from-pid=<id>`) left for it.
-pub fn replaced(command_line: &CommandLine, config_dir: &Path) -> Replaced {
+pub(crate) fn replaced(command_line: &CommandLine, config_dir: &Path) -> Replaced {
     let Some(pid) = command_line.args.from_pid().filter(|_| command_line.restart()) else { return Replaced::Nothing };
     let path = Session::handoff_path(config_dir, pid);
     if !path.exists() {
@@ -158,7 +158,7 @@ pub fn replaced(command_line: &CommandLine, config_dir: &Path) -> Replaced {
 
 /// The windows to open: the saved ones (with `folder` as a new tab in the most recent one), or one window. A
 /// restart brings back the tabs even when they are not restored otherwise.
-pub fn start_windows(
+pub(crate) fn start_windows(
     settings: &Settings,
     session: &Session,
     folder: Option<PathBuf>,

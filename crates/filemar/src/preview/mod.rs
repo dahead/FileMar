@@ -12,12 +12,12 @@ mod highlight;
 mod image_view;
 mod load;
 mod native;
-pub mod pane;
-pub mod quick_look;
+pub(crate) mod pane;
+pub(crate) mod quick_look;
 mod render;
 
-pub use pane::PreviewPane;
-pub use quick_look::{QuickLook, QuickLookEvent};
+pub(crate) use pane::PreviewPane;
+pub(crate) use quick_look::{QuickLook, QuickLookEvent};
 
 use filemar_fs::path::LocalPath;
 use filemar_platform::preview_host::HostState;
@@ -58,11 +58,11 @@ struct Request {
 }
 
 /// Owners of a [`Preview`] (pane, quick look): the body's listeners reach the preview through this.
-pub trait HasPreview: 'static {
+pub(crate) trait HasPreview: 'static {
     fn preview(&mut self) -> &mut Preview;
 }
 
-pub struct Preview {
+pub(crate) struct Preview {
     target: Option<(PathBuf, bool)>,
     content: Content,
     requests: Option<Sender<Request>>,
@@ -71,20 +71,20 @@ pub struct Preview {
     /// Types with a system preview handler are left to it (quick look; the pane when the setting says so).
     native: bool,
     /// The state of the native preview, drawn below it (spinner, failure message).
-    pub native_state: HostState,
+    pub(crate) native_state: HostState,
     /// Where the native preview goes (window coordinates), set while drawing the body.
     native_area: Rc<std::cell::Cell<Option<Bounds<Pixels>>>>,
     /// Images no longer shown: freed from GPUI's texture atlas at the next draw (that needs the window).
     retired: Vec<Arc<RenderImage>>,
     /// Zoom factor of the text (the pane's Ctrl+mouse wheel; 1 in quick look).
-    pub zoom: f32,
+    pub(crate) zoom: f32,
     wake: Wake,
     _pump: Task<()>,
 }
 
 impl Preview {
     /// `native`: let the system's preview handlers show the types they handle. Finished loads notify the owner.
-    pub fn new<V: HasPreview>(native: bool, cx: &mut Context<V>) -> Self {
+    pub(crate) fn new<V: HasPreview>(native: bool, cx: &mut Context<V>) -> Self {
         use futures::StreamExt as _;
         let (tx, mut rx) = futures::channel::mpsc::unbounded::<()>();
         let wake: Wake = Arc::new(move || {
@@ -114,17 +114,17 @@ impl Preview {
         }
     }
 
-    pub fn target(&self) -> Option<&Path> {
+    pub(crate) fn target(&self) -> Option<&Path> {
         self.target.as_ref().map(|(p, _)| p.as_path())
     }
 
     /// The area for the native preview of [`Preview::target`] (window coordinates), when it shows one.
-    pub fn native_area(&self) -> Option<Bounds<Pixels>> {
+    pub(crate) fn native_area(&self) -> Option<Bounds<Pixels>> {
         self.native_area.get().filter(|_| matches!(self.content, Content::Native(_)))
     }
 
     /// The file the system's preview handler shows, when the loaded content is a native preview.
-    pub fn native_path(&self) -> Option<&LocalPath> {
+    pub(crate) fn native_path(&self) -> Option<&LocalPath> {
         match &self.content {
             Content::Native(path) => Some(path),
             _ => None,
@@ -133,7 +133,7 @@ impl Preview {
 
     /// Lets the system's preview handlers show the types they handle, or not; reloads the shown item when that
     /// changes. Returns whether it changed.
-    pub fn set_native(&mut self, native: bool) -> bool {
+    pub(crate) fn set_native(&mut self, native: bool) -> bool {
         if self.native == native {
             return false;
         }
@@ -144,7 +144,7 @@ impl Preview {
     }
 
     /// Shows `target` (path, is folder); loads it when it changed. Returns whether it changed.
-    pub fn set_target(&mut self, target: Option<(PathBuf, bool)>) -> bool {
+    pub(crate) fn set_target(&mut self, target: Option<(PathBuf, bool)>) -> bool {
         if self.target == target {
             return false;
         }
@@ -221,7 +221,7 @@ impl Preview {
     }
 
     /// Caption under the name: image dimensions or the summary of a folder, archive or table.
-    pub fn caption(&self) -> Option<String> {
+    pub(crate) fn caption(&self) -> Option<String> {
         match &self.content {
             Content::Image(view) => {
                 let (w, h) = view.original.unwrap_or(view.size);
@@ -240,7 +240,7 @@ impl Preview {
     }
 
     /// Frees everything shown (the owner is closing or hiding the preview).
-    pub fn clear(&mut self, window: &mut Window) {
+    pub(crate) fn clear(&mut self, window: &mut Window) {
         self.set_target(None);
         self.free_retired(window);
     }

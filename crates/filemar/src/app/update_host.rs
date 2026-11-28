@@ -6,10 +6,10 @@ use crate::update::Phase;
 use gpui::{App, BorrowAppContext as _};
 use std::rc::Rc;
 
-pub struct SharedUpdates;
+pub(super) struct SharedUpdates;
 
 impl SharedUpdates {
-    pub fn shared() -> Rc<dyn UpdateHost> {
+    pub(super) fn shared() -> Rc<dyn UpdateHost> {
         Rc::new(SharedUpdates)
     }
 }

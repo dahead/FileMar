@@ -31,19 +31,19 @@ pub(in crate::list) enum CalendarMsg {
 /// The scan of the table and the reading of the selected days' files for a table that could not keep them.
 #[derive(Default)]
 pub(super) struct ScanState {
-    pub job: ScanJob<Source>,
+    pub(crate) job: ScanJob<Source>,
     /// The running or last scan of the selected days' files.
     range: Option<(RangeKey, Control)>,
 }
 
 impl ScanState {
     /// The selected days' files being read or read for `key`.
-    pub fn range_for(&self, key: RangeKey) -> bool {
+    pub(super) fn range_for(&self, key: RangeKey) -> bool {
         self.range.as_ref().is_some_and(|r| r.0 == key)
     }
 
     /// Whether the selected days' files are being read.
-    pub fn range_running(&self) -> bool {
+    pub(super) fn range_running(&self) -> bool {
         self.range.is_some()
     }
 

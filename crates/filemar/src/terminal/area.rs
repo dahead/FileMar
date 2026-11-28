@@ -14,7 +14,7 @@ use gpui::{
 use std::rc::Rc;
 
 /// What the user asked for in the terminal area; the window carries it out.
-pub enum AreaAction {
+pub(crate) enum AreaAction {
     Activate(usize),
     Close(usize),
     /// A new shell of this kind (`None`: the default shell) in this tab.
@@ -30,7 +30,7 @@ pub enum AreaAction {
 }
 
 #[derive(Clone, Copy)]
-pub enum MenuKind {
+pub(crate) enum MenuKind {
     View(usize),
     Pill(usize),
     Shells,
@@ -38,11 +38,11 @@ pub enum MenuKind {
     Place,
 }
 
-pub type OnAction = Rc<dyn Fn(AreaAction, &mut Window, &mut App)>;
+pub(crate) type OnAction = Rc<dyn Fn(AreaAction, &mut Window, &mut App)>;
 
 /// The terminal area of `terms` (strip and active shell), filling its parent. `focused`: the active shell has the
 /// keyboard; `hide_tip`: tooltip of the hide button (with its shortcut).
-pub fn show(
+pub(crate) fn show(
     terms: &TabTerminals,
     cx: &App,
     p: &'static Palette,

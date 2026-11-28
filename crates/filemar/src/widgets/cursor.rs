@@ -7,7 +7,7 @@ use gpui::{Keystroke, Pixels};
 
 /// One cursor move.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Move {
+pub(crate) enum Move {
     Prev,
     Next,
     PagePrev,
@@ -18,7 +18,7 @@ pub enum Move {
 
 impl Move {
     /// The move of a key (Up, Page Down, …); `None` for every other key.
-    pub fn of_key(key: Option<Key>) -> Option<Move> {
+    pub(crate) fn of_key(key: Option<Key>) -> Option<Move> {
         Some(match key {
             Some(Key::ArrowUp) => Move::Prev,
             Some(Key::ArrowDown) => Move::Next,
@@ -31,7 +31,7 @@ impl Move {
     }
 
     /// The move of a key pressed without modifiers (a modified key belongs to the commands).
-    pub fn of_keystroke(keystroke: &Keystroke) -> Option<Move> {
+    pub(crate) fn of_keystroke(keystroke: &Keystroke) -> Option<Move> {
         if keystroke.modifiers.modified() {
             return None;
         }
@@ -45,25 +45,25 @@ impl Move {
 
 /// How a list's cursor moves.
 #[derive(Clone, Copy, Debug)]
-pub struct Rows {
+pub(crate) struct Rows {
     /// Number of rows.
-    pub count: usize,
+    pub(crate) count: usize,
     /// Rows a page move goes (at least 1); see [`page_rows`].
-    pub page: usize,
+    pub(crate) page: usize,
     /// Up on the first row goes to the last and Down on the last to the first (menus); page moves never wrap.
-    pub wrap: bool,
+    pub(crate) wrap: bool,
 }
 
 impl Rows {
     /// A list that does not wrap, with every row selectable.
-    pub fn new(count: usize, page: usize) -> Rows {
+    pub(crate) fn new(count: usize, page: usize) -> Rows {
         Rows { count, page: page.max(1), wrap: false }
     }
 
     /// The row the cursor moves to from `current` (`None`: no row yet, then Down goes to the first row and Up to the
     /// last one). Rows `selectable` rejects (separators, headers) are passed over. `None` when no row can take the
     /// cursor; a move that would leave a list that does not wrap keeps the current row.
-    pub fn target(self, current: Option<usize>, mv: Move, selectable: impl Fn(usize) -> bool) -> Option<usize> {
+    pub(crate) fn target(self, current: Option<usize>, mv: Move, selectable: impl Fn(usize) -> bool) -> Option<usize> {
         let n = self.count;
         if n == 0 {
             return None;
@@ -106,14 +106,14 @@ impl Rows {
     }
 
     /// [`Rows::target`] with every row selectable.
-    pub fn step(self, current: Option<usize>, mv: Move) -> Option<usize> {
+    pub(crate) fn step(self, current: Option<usize>, mv: Move) -> Option<usize> {
         self.target(current, mv, |_| true)
     }
 }
 
 /// Rows a page move goes in a viewport `viewport` high with rows `row_height` high: one row less than fit, so the
 /// row at the edge stays in view (Explorer). At least 1, also before the first layout.
-pub fn page_rows(viewport: Pixels, row_height: f32) -> usize {
+pub(crate) fn page_rows(viewport: Pixels, row_height: f32) -> usize {
     let fit = (f32::from(viewport) / row_height.max(1.0)).floor() as usize;
     fit.saturating_sub(1).max(1)
 }

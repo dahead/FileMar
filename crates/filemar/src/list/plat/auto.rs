@@ -13,11 +13,11 @@ use filemar_scenes::plat::{HALF_W, Input};
 /// Where the character runs to.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Goal {
-    pub x: f32,
+    pub(crate) x: f32,
     /// The item there (it becomes the cursor), and whether to open or enter it on arrival.
-    pub item: Option<NamedRef>,
-    pub then_use: bool,
-    pub started: f64,
+    pub(crate) item: Option<NamedRef>,
+    pub(crate) then_use: bool,
+    pub(crate) started: f64,
 }
 
 impl Plat {

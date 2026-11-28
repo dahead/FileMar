@@ -15,20 +15,20 @@ struct RemoteClip {
 impl Global for RemoteClip {}
 
 /// Puts `paths` (on a server) on the clipboard.
-pub fn put(paths: Vec<PathBuf>, cut: bool, cx: &mut App) {
+pub(super) fn put(paths: Vec<PathBuf>, cut: bool, cx: &mut App) {
     let text = paths.iter().map(|p| p.to_string_lossy()).collect::<Vec<_>>().join("\n");
     cx.write_to_clipboard(ClipboardItem::new_string(text.clone()));
     cx.set_global(RemoteClip { text, paths, cut });
 }
 
 /// The server items on the clipboard and whether they were cut, while their text is still there.
-pub fn current(cx: &App) -> Option<(Vec<PathBuf>, bool)> {
+pub(super) fn current(cx: &App) -> Option<(Vec<PathBuf>, bool)> {
     let clip = cx.try_global::<RemoteClip>().filter(|c| !c.paths.is_empty())?;
     let text = cx.read_from_clipboard()?.text()?;
     (text == clip.text).then(|| (clip.paths.clone(), clip.cut))
 }
 
 /// Forgets the items (pasted after a cut).
-pub fn clear(cx: &mut App) {
+pub(super) fn clear(cx: &mut App) {
     cx.set_global(RemoteClip::default());
 }

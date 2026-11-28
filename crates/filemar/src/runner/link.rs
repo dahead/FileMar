@@ -6,7 +6,7 @@ use filemar_core::session::WindowSession;
 use gpui::{AnyWindowHandle, App, BorrowAppContext as _, Pixels, Point};
 
 /// This process, installed for the windows at the start.
-pub struct ThisProcess;
+pub(crate) struct ThisProcess;
 
 impl Process for ThisProcess {
     fn windows_changed(&self, cx: &mut App) {

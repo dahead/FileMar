@@ -12,14 +12,14 @@ use gpui::{
 };
 use std::path::PathBuf;
 
-pub struct Previews {
+pub(super) struct Previews {
     pane: Option<Entity<PreviewPane>>,
     quick_look: Entity<QuickLook>,
     _quick_look_events: Subscription,
 }
 
 impl Previews {
-    pub fn new(window: &mut Window, cx: &mut Context<Root>) -> Self {
+    pub(super) fn new(window: &mut Window, cx: &mut Context<Root>) -> Self {
         let quick_look = cx.new(|cx| QuickLook::new(window, cx));
         let sub = cx.subscribe_in(&quick_look, window, |root, _, event: &QuickLookEvent, window, cx| match event {
             QuickLookEvent::Close => root.previews.close_quick_look(cx),
@@ -126,7 +126,7 @@ impl Root {
     }
 
     /// Whether a preview command can run now (`None` for other commands): quick look needs a selection to open.
-    pub fn preview_command_enabled(&self, cmd: Cmd, cx: &gpui::App) -> Option<bool> {
+    pub(crate) fn preview_command_enabled(&self, cmd: Cmd, cx: &gpui::App) -> Option<bool> {
         match cmd {
             Cmd::QuickLook => {
                 let selected = self.active_list().is_some_and(|l| l.read(cx).has_selection());

@@ -13,13 +13,13 @@ use std::rc::Rc;
 
 /// The open drop-down menu of a view: which drop-down (by key) and its menu.
 #[derive(Default)]
-pub struct DropdownSlot {
+pub(crate) struct DropdownSlot {
     open: Option<(SharedString, Entity<PopupMenu>, Subscription)>,
 }
 
 impl DropdownSlot {
     /// Opens the menu of drop-down `key` with `entries`; `slot` finds this slot in the owner `V`.
-    pub fn open<V: 'static>(
+    pub(crate) fn open<V: 'static>(
         this: &mut V,
         key: SharedString,
         entries: Vec<MenuEntry>,
@@ -45,14 +45,14 @@ impl DropdownSlot {
     }
 
     /// Which menu is open, for building drop-downs while the slot's owner is borrowed elsewhere.
-    pub fn view(&self) -> OpenMenu {
+    pub(crate) fn view(&self) -> OpenMenu {
         OpenMenu(self.open.as_ref().map(|(k, menu, _)| (k.clone(), menu.clone())))
     }
 }
 
 /// The open drop-down of a [`DropdownSlot`] (key and menu), cheap to clone.
 #[derive(Clone, Default)]
-pub struct OpenMenu(Option<(SharedString, Entity<PopupMenu>)>);
+pub(crate) struct OpenMenu(Option<(SharedString, Entity<PopupMenu>)>);
 
 impl OpenMenu {
     fn menu_for(&self, key: &str) -> Option<Entity<PopupMenu>> {
@@ -61,7 +61,7 @@ impl OpenMenu {
 }
 
 /// Menu entries for `options` with a check mark on `current`; `on_pick` gets the chosen value.
-pub fn choice_entries<T: Copy + PartialEq + 'static>(
+pub(crate) fn choice_entries<T: Copy + PartialEq + 'static>(
     options: &[(T, SharedString)],
     current: T,
     on_pick: impl Fn(T, &mut Window, &mut App) + 'static,
@@ -83,7 +83,7 @@ pub fn choice_entries<T: Copy + PartialEq + 'static>(
     clippy::too_many_arguments,
     reason = "a paint helper gets each value it draws with; a struct for one call site would add nothing"
 )]
-pub fn dropdown<V: 'static>(
+pub(crate) fn dropdown<V: 'static>(
     slot: &OpenMenu,
     key: impl Into<SharedString>,
     label: impl Into<SharedString>,
@@ -124,7 +124,7 @@ pub fn dropdown<V: 'static>(
 
 /// A button (`button`, already styled, with its id) that opens a menu below itself, like a drop-down: the "…"
 /// buttons of list rows and "Move to window".
-pub fn menu_button<V: 'static>(
+pub(crate) fn menu_button<V: 'static>(
     slot: &OpenMenu,
     key: impl Into<SharedString>,
     button: super::Control,

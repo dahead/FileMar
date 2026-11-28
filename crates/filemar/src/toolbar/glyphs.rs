@@ -6,7 +6,7 @@ use gpui::{Hsla, IntoElement};
 use std::f32::consts::{PI, TAU};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum Glyph {
+pub(crate) enum Glyph {
     New,
     Cut,
     Copy,
@@ -46,11 +46,11 @@ pub enum Glyph {
 }
 
 /// The glyph as a 16 × 16 element (`filled`: the "on" state of star and eye).
-pub fn icon(glyph: Glyph, color: impl Into<Hsla>, filled: bool) -> impl IntoElement {
+pub(crate) fn icon(glyph: Glyph, color: impl Into<Hsla>, filled: bool) -> impl IntoElement {
     pen::icon(16.0, color, move |p| paint(p, glyph, filled))
 }
 
-pub fn paint(p: &mut Pen, glyph: Glyph, filled: bool) {
+pub(crate) fn paint(p: &mut Pen, glyph: Glyph, filled: bool) {
     match glyph {
         Glyph::New => {
             // A sheet with a folded corner, open at the lower right where the plus sits.

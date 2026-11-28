@@ -2,9 +2,9 @@
 //! toggles that show their state, and thin dividers. This module only draws; `app::toolbar` decides what the
 //! buttons do.
 
-pub mod glyphs;
+pub(crate) mod glyphs;
 
-pub use glyphs::Glyph;
+pub(crate) use glyphs::Glyph;
 
 use crate::theme::{Palette, metrics as m, mix};
 use crate::widgets::Tooltip;
@@ -14,20 +14,20 @@ use gpui::{
 };
 
 /// What a button shows.
-pub struct Item {
-    pub id: ElementId,
-    pub glyph: Option<Glyph>,
+pub(crate) struct Item {
+    pub(crate) id: ElementId,
+    pub(crate) glyph: Option<Glyph>,
     /// An image instead of a glyph (custom commands show their program's icon).
-    pub image: Option<AnyElement>,
-    pub label: Option<SharedString>,
-    pub dropdown: bool,
-    pub enabled: bool,
-    pub checked: bool,
-    pub tooltip: Option<SharedString>,
+    pub(crate) image: Option<AnyElement>,
+    pub(crate) label: Option<SharedString>,
+    pub(crate) dropdown: bool,
+    pub(crate) enabled: bool,
+    pub(crate) checked: bool,
+    pub(crate) tooltip: Option<SharedString>,
 }
 
 impl Item {
-    pub fn icon(id: impl Into<ElementId>, glyph: Glyph) -> Self {
+    pub(crate) fn icon(id: impl Into<ElementId>, glyph: Glyph) -> Self {
         Item {
             id: id.into(),
             glyph: Some(glyph),
@@ -40,34 +40,34 @@ impl Item {
         }
     }
 
-    pub fn dropdown(mut self) -> Self {
+    pub(crate) fn dropdown(mut self) -> Self {
         self.dropdown = true;
         self
     }
 
-    pub fn enabled(mut self, enabled: bool) -> Self {
+    pub(crate) fn enabled(mut self, enabled: bool) -> Self {
         self.enabled = enabled;
         self
     }
 
-    pub fn checked(mut self, checked: bool) -> Self {
+    pub(crate) fn checked(mut self, checked: bool) -> Self {
         self.checked = checked;
         self
     }
 
-    pub fn label(mut self, label: Option<&'static str>) -> Self {
+    pub(crate) fn label(mut self, label: Option<&'static str>) -> Self {
         self.label = label.map(SharedString::new_static);
         self
     }
 
-    pub fn tooltip(mut self, text: impl Into<SharedString>) -> Self {
+    pub(crate) fn tooltip(mut self, text: impl Into<SharedString>) -> Self {
         self.tooltip = Some(text.into());
         self
     }
 }
 
 /// The button for `item`; the caller adds `on_click` (only fire it while `item.enabled`).
-pub fn button(item: Item, p: &Palette) -> Stateful<Div> {
+pub(crate) fn button(item: Item, p: &Palette) -> Stateful<Div> {
     let color = if item.enabled { p.text } else { p.text_tertiary };
     let accent = item.checked && item.enabled;
     let base = if item.checked { Some(mix(p.layer, p.accent, 0.18)) } else { None };
@@ -104,12 +104,12 @@ pub fn button(item: Item, p: &Palette) -> Stateful<Div> {
 }
 
 /// A thin vertical divider between button groups.
-pub fn divider(p: &Palette) -> impl IntoElement {
+pub(crate) fn divider(p: &Palette) -> impl IntoElement {
     div().w(px(1.0)).h(px(20.0)).mx(px(6.0)).bg(p.divider).flex_none()
 }
 
 /// "Copy  Ctrl+C" from the command registry.
-pub fn tooltip(label: &str, cmd: Option<crate::commands::Cmd>, cx: &gpui::App) -> String {
+pub(crate) fn tooltip(label: &str, cmd: Option<crate::commands::Cmd>, cx: &gpui::App) -> String {
     match cmd.and_then(|c| crate::commands::keymap::shortcut_label(c, cx)) {
         Some(s) => format!("{label}  {s}"),
         None => label.to_owned(),

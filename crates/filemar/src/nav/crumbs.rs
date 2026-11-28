@@ -6,34 +6,34 @@ use crate::theme::metrics as m;
 use filemar_fs::path::{Place, PlaceKind};
 use std::path::{Component, PathBuf};
 
-pub const CRUMB_PAD: f32 = 6.0;
-pub const OVERFLOW_WIDTH: f32 = 26.0;
+pub(crate) const CRUMB_PAD: f32 = 6.0;
+pub(crate) const OVERFLOW_WIDTH: f32 = 26.0;
 
-pub struct Crumb {
-    pub path: PathBuf,
-    pub label: String,
+pub(crate) struct Crumb {
+    pub(crate) path: PathBuf,
+    pub(crate) label: String,
     /// Label width (points).
-    pub width: f32,
+    pub(crate) width: f32,
     /// A file drag can drop into the crumb's folder (not into a virtual folder).
-    pub drop: bool,
+    pub(crate) drop: bool,
 }
 
 impl Crumb {
     /// Width of the crumb with its padding and chevron.
-    pub fn full_width(&self) -> f32 {
+    pub(crate) fn full_width(&self) -> f32 {
         self.width + 2.0 * CRUMB_PAD + m::CRUMB_CHEVRON
     }
 }
 
 #[derive(Default)]
-pub struct Crumbs {
+pub(crate) struct Crumbs {
     of: PathBuf,
-    pub list: Vec<Crumb>,
+    pub(crate) list: Vec<Crumb>,
 }
 
 impl Crumbs {
     /// Builds the crumbs of `folder` (unless they are built already); `measure` gives a label's width.
-    pub fn rebuild(&mut self, place: &Place, measure: &mut dyn FnMut(&str) -> f32) {
+    pub(crate) fn rebuild(&mut self, place: &Place, measure: &mut dyn FnMut(&str) -> f32) {
         let folder = place.path();
         if self.of == folder && !self.list.is_empty() {
             return;
@@ -94,7 +94,7 @@ impl Crumbs {
 
     /// Index of the first crumb shown in `width`: the ones before it go into the overflow menu; the last crumb is
     /// always shown.
-    pub fn first_shown(&self, width: f32) -> usize {
+    pub(crate) fn first_shown(&self, width: f32) -> usize {
         let mut used = 0.0;
         let mut first = self.list.len();
         while first > 0 {

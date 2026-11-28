@@ -91,7 +91,7 @@ fn failure(pair: &SyncPair, code: Option<i32>, stderr: &str) -> String {
 }
 
 /// Runs `pair` as an operations-panel job: the job's result and the run to record as the pair's last one.
-pub fn run(
+pub(crate) fn run(
     program: &Path,
     pair: &SyncPair,
     style: PathStyle,
@@ -163,7 +163,7 @@ fn run_process(
 }
 
 /// The preview: a dry run of `pair` (blocking, on a worker).
-pub fn dry_run(program: &Path, pair: &SyncPair, style: PathStyle) -> Result<DryRun, String> {
+pub(crate) fn dry_run(program: &Path, pair: &SyncPair, style: PathStyle) -> Result<DryRun, String> {
     let mut command = command(program, pair, true, style);
     let out = command.output().map_err(|e| format!("{}: {e}", program.display()))?;
     if !out.status.success() {

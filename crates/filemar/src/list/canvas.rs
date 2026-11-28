@@ -25,17 +25,17 @@ const GPUI_LINES_PER_NOTCH: f32 = 3.0;
 /// Where the content is on screen in this paint.
 #[derive(Clone)]
 pub(super) struct Frame {
-    pub layout: Layout,
+    pub(crate) layout: Layout,
     /// Window position of the content origin.
-    pub origin: V2,
+    pub(crate) origin: V2,
     /// Visible part of the content, in content coordinates.
-    pub viewport: Rect,
+    pub(crate) viewport: Rect,
     /// Visible part on screen, without the sticky header.
-    pub clip: Rect,
+    pub(crate) clip: Rect,
 }
 
 impl Frame {
-    pub fn screen_rect(&self, r: Rect) -> Rect {
+    pub(super) fn screen_rect(&self, r: Rect) -> Rect {
         r.translate(self.origin)
     }
 }

@@ -14,19 +14,19 @@ use gpui::{
 };
 
 /// What the window's status bar shows for the list.
-pub struct StatusText {
+pub(crate) struct StatusText {
     /// "1,234 items  ·  3 selected  ·  2.1 MB  ·  12 GB free".
-    pub main: String,
+    pub(crate) main: String,
     /// The last message (an error in the error color).
-    pub message: Option<(String, bool)>,
+    pub(crate) message: Option<(String, bool)>,
     /// "Compare: 2 only here · 1 newer" while comparing (a click selects the differences).
-    pub compare: Option<String>,
+    pub(crate) compare: Option<String>,
     /// "5 selected in subfolders" while the library's books below the folder are selected (a click shows the
     /// library).
-    pub below: Option<String>,
+    pub(crate) below: Option<String>,
     /// What a drawn view says of itself: "Timeline: Date created · months" (the date and unit the timeline
     /// shows), the sizes a space view shows.
-    pub view: Option<String>,
+    pub(crate) view: Option<String>,
 }
 
 impl Render for FileList {
@@ -96,7 +96,7 @@ fn overlay(rect: Rect, origin: (f32, f32)) -> gpui::Div {
 impl FileList {
     /// Status bar text: item count, selection with total size, loading state, free space, compare state, the
     /// timeline's date and unit and the last message.
-    pub fn status_text(&self) -> StatusText {
+    pub(crate) fn status_text(&self) -> StatusText {
         let mut number = String::new();
         crate::format::thousands(self.core.view().len() as u64, &mut number);
         let mut text = filemar_i18n::tn!("common.items", self.core.view().len(), number);

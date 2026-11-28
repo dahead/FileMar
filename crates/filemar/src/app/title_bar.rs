@@ -16,7 +16,7 @@ use gpui::{
 };
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Caption {
+pub(super) enum Caption {
     Minimize,
     Maximize,
     Close,

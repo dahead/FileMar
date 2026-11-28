@@ -11,34 +11,34 @@ use filemar_i18n::{tf, tn};
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 
 /// A comparison's result, set once when its job ends.
-pub type SharedResult = Arc<OnceLock<CompareResult>>;
+pub(crate) type SharedResult = Arc<OnceLock<CompareResult>>;
 
 /// A result as a compare view shows it now (fs's `compare::current_presence`): `origin[i]` is the index in the job's
 /// result of item `i`, which is file `i` of `result`.
 #[derive(Debug, Default)]
-pub struct Shown {
-    pub result: CompareResult,
-    pub origin: ItemVec<u32>,
+pub(crate) struct Shown {
+    pub(crate) result: CompareResult,
+    pub(crate) origin: ItemVec<u32>,
 }
 
 /// A static, not a GPUI global: the list loader reads compare views from it on its worker thread.
 static REGISTRY: Mutex<Vec<(u64, Weak<OnceLock<CompareResult>>)>> = Mutex::new(Vec::new());
 
 /// Makes the result of job `id` findable.
-pub fn register(id: u64, result: &SharedResult) {
+pub(crate) fn register(id: u64, result: &SharedResult) {
     let mut registry = REGISTRY.lock().unwrap_or_else(|e| e.into_inner());
     registry.retain(|(_, weak)| weak.strong_count() > 0);
     registry.push((id, Arc::downgrade(result)));
 }
 
 /// The result of job `id` while its job (or a view of it) still keeps it.
-pub fn get(id: u64) -> Option<SharedResult> {
+pub(crate) fn get(id: u64) -> Option<SharedResult> {
     let registry = REGISTRY.lock().unwrap_or_else(|e| e.into_inner());
     registry.iter().find(|(of, _)| *of == id).and_then(|(_, weak)| weak.upgrade())
 }
 
 /// "Identical", "Different from byte 1,235", "12 files: 2 duplicate groups (5 files), 7 unique".
-pub fn summary(result: &CompareResult) -> String {
+pub(crate) fn summary(result: &CompareResult) -> String {
     match result.pairing {
         Some(Pairing::Identical) => return t("compare.identical").to_owned(),
         Some(Pairing::DifferentSizes) => return t("compare.different_sizes").to_owned(),
@@ -55,7 +55,7 @@ pub fn summary(result: &CompareResult) -> String {
 /// The result as plain text: the summary, then each duplicate group (its hash, count and size) with its files'
 /// paths, the unique files and the files that could not be read; `checksums` adds a computed checksum per file
 /// (algorithm name, value by file index).
-pub fn export_text(result: &CompareResult, checksums: Option<(&str, &[Option<String>])>) -> String {
+pub(crate) fn export_text(result: &CompareResult, checksums: Option<(&str, &[Option<String>])>) -> String {
     let mut out = summary(result);
     out.push('\n');
     let line = |out: &mut String, i: u32| {
@@ -90,7 +90,7 @@ pub fn export_text(result: &CompareResult, checksums: Option<(&str, &[Option<Str
 }
 
 /// A duplicate group's header: "BLAKE3 1f3a… · 3 files · 12.5 MB".
-pub fn group_title(hash: &[u8; 32], files: usize, size: u64) -> String {
+pub(crate) fn group_title(hash: &[u8; 32], files: usize, size: u64) -> String {
     let mut bytes = String::new();
     crate::format::size_human(size, &mut bytes);
     tf!("compare.group_title", filemar_fs::usage::to_hex(hash), tn!("compare.n_files", files), bytes)

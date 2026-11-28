@@ -38,13 +38,13 @@ impl Table {
 }
 
 /// The keymap of the process.
-pub struct Keymap(Table);
+pub(crate) struct Keymap(Table);
 
 impl Global for Keymap {}
 
 impl Keymap {
     /// The keymap of the defaults with `overrides` applied.
-    pub fn new(overrides: &BTreeMap<String, String>) -> Self {
+    pub(crate) fn new(overrides: &BTreeMap<String, String>) -> Self {
         Keymap(Table::build(overrides))
     }
 }
@@ -54,13 +54,13 @@ fn table(cx: &App) -> &Table {
 }
 
 /// Stable id of a command for the settings file, e.g. `NewTab`, `View(Details)`, `SwitchTab(3)`.
-pub fn id(cmd: Cmd) -> String {
+pub(crate) fn id(cmd: Cmd) -> String {
     format!("{cmd:?}")
 }
 
 /// Builds the keymap from the defaults and `overrides` (command id -> shortcut text, "" = none); nothing to do
 /// when they did not change.
-pub fn apply(overrides: &BTreeMap<String, String>, cx: &mut App) {
+pub(crate) fn apply(overrides: &BTreeMap<String, String>, cx: &mut App) {
     if table(cx).overrides == *overrides {
         return;
     }
@@ -68,7 +68,7 @@ pub fn apply(overrides: &BTreeMap<String, String>, cx: &mut App) {
 }
 
 /// The shortcut of `cmd` in effect.
-pub fn shortcut(cmd: Cmd, cx: &App) -> Option<KeyboardShortcut> {
+pub(crate) fn shortcut(cmd: Cmd, cx: &App) -> Option<KeyboardShortcut> {
     index(cmd).and_then(|i| table(cx).by_command[i])
 }
 
@@ -84,23 +84,23 @@ fn with_using<R>(
 }
 
 /// The ready command `shortcut` runs (the first in table order, should two share it).
-pub fn command_for(shortcut: KeyboardShortcut, cx: &App) -> Option<&'static Command> {
+pub(crate) fn command_for(shortcut: KeyboardShortcut, cx: &App) -> Option<&'static Command> {
     with_using(shortcut, cx, |using| using.next())
 }
 
 /// A ready command other than `cmd` using `shortcut`: the one a new shortcut of `cmd` would collide with.
-pub fn rival(cmd: Cmd, shortcut: KeyboardShortcut, cx: &App) -> Option<&'static Command> {
+pub(crate) fn rival(cmd: Cmd, shortcut: KeyboardShortcut, cx: &App) -> Option<&'static Command> {
     with_using(shortcut, cx, |mut using| Iterator::find(&mut using, |c| c.id != cmd))
 }
 
 /// The shortcut of `cmd` when pressing it runs `cmd`: what menus and tooltips show.
-pub fn applying(cmd: Cmd, cx: &App) -> Option<KeyboardShortcut> {
+pub(crate) fn applying(cmd: Cmd, cx: &App) -> Option<KeyboardShortcut> {
     shortcut(cmd, cx).filter(|&s| command_for(s, cx).is_some_and(|c| c.id == cmd))
 }
 
 /// Shortcut text for the settings file in GPUI's keystroke notation: "ctrl-alt-shift-<key>" with [`Key::name`]s
 /// ("ctrl-shift-t", "alt-left", "ctrl--" for Ctrl+Minus).
-pub fn format(s: KeyboardShortcut) -> String {
+pub(crate) fn format(s: KeyboardShortcut) -> String {
     let mut out = String::new();
     for (on, name) in [(s.modifiers.ctrl, "ctrl-"), (s.modifiers.alt, "alt-"), (s.modifiers.shift, "shift-")] {
         if on {
@@ -112,7 +112,7 @@ pub fn format(s: KeyboardShortcut) -> String {
 }
 
 /// Parses [`format`]'s text; `None` for "" or anything unknown.
-pub fn parse(text: &str) -> Option<KeyboardShortcut> {
+pub(crate) fn parse(text: &str) -> Option<KeyboardShortcut> {
     let mut modifiers = Modifiers::NONE;
     let mut rest = text;
     // The key is what is left once no modifier prefix matches, so "-" and "+" need no escaping.
@@ -128,7 +128,7 @@ pub fn parse(text: &str) -> Option<KeyboardShortcut> {
 }
 
 /// The shortcut as the user reads it, in the UI language ("Strg+Umschalt+T" in German).
-pub fn label(s: KeyboardShortcut) -> String {
+pub(crate) fn label(s: KeyboardShortcut) -> String {
     use filemar_i18n::t;
     let mut out = String::new();
     if s.modifiers.ctrl {
@@ -148,7 +148,7 @@ pub fn label(s: KeyboardShortcut) -> String {
 }
 
 /// A key's name for people: symbols for punctuation and arrows, words for the rest.
-pub fn key_label(key: Key) -> &'static str {
+pub(crate) fn key_label(key: Key) -> &'static str {
     use filemar_i18n::t;
     match key {
         Key::Delete => t("cmd.del"),
@@ -168,7 +168,7 @@ pub fn key_label(key: Key) -> &'static str {
 /// run: the menu bar (F10), the context menu (Shift+F10), the panes (Tab, Shift+Tab) and, while Zoom in keeps its
 /// default shortcut (`zoom_default`), Ctrl+= as a second Zoom in. `None`: free for commands. The window's
 /// `key_down` checks the same keys in the same order.
-pub fn fixed_use(shortcut: KeyboardShortcut, zoom_default: bool) -> Option<&'static str> {
+pub(crate) fn fixed_use(shortcut: KeyboardShortcut, zoom_default: bool) -> Option<&'static str> {
     use filemar_i18n::t;
     let m = shortcut.modifiers;
     match shortcut.key {
@@ -181,6 +181,6 @@ pub fn fixed_use(shortcut: KeyboardShortcut, zoom_default: bool) -> Option<&'sta
 }
 
 /// The shortcut in effect for `cmd`, as the user reads it.
-pub fn shortcut_label(cmd: Cmd, cx: &App) -> Option<String> {
+pub(crate) fn shortcut_label(cmd: Cmd, cx: &App) -> Option<String> {
     applying(cmd, cx).map(label)
 }

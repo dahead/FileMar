@@ -10,14 +10,14 @@ use gpui::{
     prelude::FluentBuilder as _, px,
 };
 
-pub enum NumberEvent {
+pub(crate) enum NumberEvent {
     Changed(i64),
     /// Enter / Esc in the field (the owner may treat them like in the rest of the dialog).
     Submit,
     Cancel,
 }
 
-pub struct NumberField {
+pub(crate) struct NumberField {
     input: Entity<TextInput>,
     value: i64,
     min: i64,
@@ -36,7 +36,7 @@ impl Focusable for NumberField {
 }
 
 impl NumberField {
-    pub fn new(value: i64, min: i64, max: i64, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub(crate) fn new(value: i64, min: i64, max: i64, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let input = cx.new(|cx| {
             let mut input = TextInput::new(window, cx);
             input.forward_keys = true;
@@ -74,7 +74,7 @@ impl NumberField {
     }
 
     /// The value in effect (the last valid one typed or stepped to).
-    pub fn value(&self) -> i64 {
+    pub(crate) fn value(&self) -> i64 {
         self.value
     }
 

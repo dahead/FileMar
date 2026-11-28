@@ -18,18 +18,18 @@ use gpui::{
 };
 
 /// What every row needs.
-pub struct RowCtx<'a> {
-    pub p: &'static Palette,
-    pub reduced: bool,
+pub(super) struct RowCtx<'a> {
+    pub(crate) p: &'static Palette,
+    pub(crate) reduced: bool,
     /// The view has the keyboard focus (the selection is drawn in the accent color).
-    pub focused: bool,
-    pub selected: Option<u64>,
-    pub selection: &'a Entity<Selectable>,
-    pub view: Entity<JobsView>,
+    pub(crate) focused: bool,
+    pub(crate) selected: Option<u64>,
+    pub(crate) selection: &'a Entity<Selectable>,
+    pub(crate) view: Entity<JobsView>,
 }
 
 /// A section label ("Running and waiting", "Finished").
-pub fn section(label: &str, p: &Palette) -> Div {
+pub(super) fn section(label: &str, p: &Palette) -> Div {
     div()
         .pt(px(14.0))
         .pb(px(4.0))
@@ -40,7 +40,13 @@ pub fn section(label: &str, p: &Palette) -> Div {
 }
 
 /// A button of the bar on top; `f` acts on the operation list.
-pub fn bar_button(id: &'static str, label: &str, enabled: bool, p: &Palette, f: fn(&mut Operations)) -> AnyElement {
+pub(super) fn bar_button(
+    id: &'static str,
+    label: &str,
+    enabled: bool,
+    p: &Palette,
+    f: fn(&mut Operations),
+) -> AnyElement {
     let button = look::button(id, label.to_owned(), false, p);
     if enabled {
         button.on_click(move |_, _, cx| cx.update_global::<Operations, _>(|ops, _| f(ops))).into_any_element()
@@ -92,7 +98,7 @@ fn title(id: u64, text: &str, detail: &str, p: &Palette) -> Stateful<Div> {
 }
 
 /// The row of an operation in the operation list (running, waiting or finished with its card still around).
-pub fn task_row(task: &Task, ctx: &RowCtx, cx: &App) -> AnyElement {
+pub(super) fn task_row(task: &Task, ctx: &RowCtx, cx: &App) -> AnyElement {
     let (id, p) = (task.id, ctx.p);
     let (finished, errors, cancelled) = (task.is_finished(), task.error_count(), task.is_cancelled());
     let (icon, icon_color) = match () {
@@ -171,7 +177,7 @@ fn buttons(task: &Task, p: &Palette, cx: &App) -> Vec<AnyElement> {
 }
 
 /// The row of a finished operation whose card is gone.
-pub fn record_row(record: &JobRecord, ctx: &RowCtx) -> AnyElement {
+pub(super) fn record_row(record: &JobRecord, ctx: &RowCtx) -> AnyElement {
     let (id, p) = (record.id, ctx.p);
     let (icon, color) = match record.ending {
         Ending::Done => (Icon::Done, p.accent),

@@ -14,7 +14,7 @@ use std::time::Duration;
 /// Changes are written this long after the last one.
 const SAVE_DELAY: Duration = Duration::from_secs(3);
 
-pub enum Msg {
+pub(crate) enum Msg {
     /// All items of a folder were read: the tagged ones (name, stored value).
     SyncFolder(PathBuf, Vec<(String, String)>),
     /// An item's stored value (`None`: no tags any more).
@@ -35,7 +35,7 @@ pub enum Msg {
 static WORKERS: OnceLock<Sender<Msg>> = OnceLock::new();
 
 /// The items carrying `tag` as the index knows them (path, stored value). Blocking: worker threads only.
-pub fn items_with(tag: &str) -> Vec<(PathBuf, String)> {
+pub(crate) fn items_with(tag: &str) -> Vec<(PathBuf, String)> {
     let Some(tx) = WORKERS.get() else { return Vec::new() };
     let (reply, rx) = channel();
     if tx.send(Msg::With(tag.to_owned(), reply)).is_err() {
@@ -45,7 +45,7 @@ pub fn items_with(tag: &str) -> Vec<(PathBuf, String)> {
 }
 
 /// The tagged items below `folder` as the index knows them (path, stored value). Blocking: worker threads only.
-pub fn items_under(folder: PathBuf) -> Vec<(PathBuf, String)> {
+pub(crate) fn items_under(folder: PathBuf) -> Vec<(PathBuf, String)> {
     let Some(tx) = WORKERS.get() else { return Vec::new() };
     let (reply, rx) = channel();
     if tx.send(Msg::Under(folder, reply)).is_err() {
@@ -55,18 +55,18 @@ pub fn items_under(folder: PathBuf) -> Vec<(PathBuf, String)> {
 }
 
 /// Tells the index from a worker that `path` is gone.
-pub fn forget(path: PathBuf) {
+pub(crate) fn forget(path: PathBuf) {
     send_from_worker(Msg::Remove(path));
 }
 
 /// Sends `msg` to the index from a worker thread.
-pub fn send_from_worker(msg: Msg) {
+pub(crate) fn send_from_worker(msg: Msg) {
     if let Some(tx) = WORKERS.get() {
         let _ = tx.send(msg);
     }
 }
 
-pub struct TagIndexService {
+pub(crate) struct TagIndexService {
     tx: Option<Sender<Msg>>,
     thread: Option<std::thread::JoinHandle<()>>,
     /// What reading the file left out, once the thread has read it (taken by [`Self::take_report`]).
@@ -74,7 +74,7 @@ pub struct TagIndexService {
 }
 
 impl TagIndexService {
-    pub fn start(dir: PathBuf, case: PathCase) -> Self {
+    pub(crate) fn start(dir: PathBuf, case: PathCase) -> Self {
         let (tx, rx) = channel::<Msg>();
         let (report_tx, report) = oneshot::channel();
         let _ = WORKERS.set(tx.clone());
@@ -110,18 +110,18 @@ impl TagIndexService {
     }
 
     /// Resolves with what reading the index file left out, once it is read; `None` after the first call.
-    pub fn take_report(&mut self) -> Option<oneshot::Receiver<store::Report>> {
+    pub(crate) fn take_report(&mut self) -> Option<oneshot::Receiver<store::Report>> {
         self.report.take()
     }
 
-    pub fn send(&self, msg: Msg) {
+    pub(crate) fn send(&self, msg: Msg) {
         if let Some(tx) = &self.tx {
             let _ = tx.send(msg);
         }
     }
 
     /// Writes pending changes and stops the thread (at exit).
-    pub fn finish(&mut self) {
+    pub(crate) fn finish(&mut self) {
         if let Some(tx) = self.tx.take() {
             let _ = tx.send(Msg::Stop);
         }

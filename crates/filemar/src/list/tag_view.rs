@@ -8,7 +8,7 @@ use filemar_fs::listing::ItemIx;
 
 impl FileList {
     /// The list shows the items carrying a tag.
-    pub fn in_tag_view(&self) -> bool {
+    pub(crate) fn in_tag_view(&self) -> bool {
         self.core.in_tag_view()
     }
 
@@ -18,7 +18,7 @@ impl FileList {
     }
 
     /// The selected items' tags can be changed: in a real folder, and in a tag view (its items' paths are real).
-    pub fn tags_writable(&self) -> bool {
+    pub(crate) fn tags_writable(&self) -> bool {
         self.has_local_items() || self.in_tag_view() || self.in_saved_search()
     }
 

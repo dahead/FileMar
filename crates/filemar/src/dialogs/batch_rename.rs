@@ -12,7 +12,7 @@ use gpui::{App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Foc
 use std::collections::HashSet;
 use std::path::PathBuf;
 
-pub enum RenameOutcome {
+pub(crate) enum RenameOutcome {
     Cancelled,
     /// Renames done (for the undo stack and the status bar), in `folder`; `options` are remembered for next time.
     Done {
@@ -22,12 +22,12 @@ pub enum RenameOutcome {
     },
 }
 
-pub struct BatchRename {
+pub(crate) struct BatchRename {
     folder: PathBuf,
     pub(super) sources: Vec<RenameSource>,
     /// Name keys (case rules of the platform) of everything in the folder.
     existing: HashSet<String>,
-    pub options: RenameOptions,
+    pub(crate) options: RenameOptions,
     computed: Option<RenameOptions>,
     pub(super) previews: Vec<RenamePreview>,
     pub(crate) running: bool,
@@ -67,7 +67,7 @@ enum Field {
 impl BatchRename {
     /// Renames `sources` in `folder`; `existing` holds the name keys of everything in the folder (conflicts),
     /// `options` the last used options.
-    pub fn new(
+    pub(crate) fn new(
         folder: PathBuf,
         sources: Vec<RenameSource>,
         existing: HashSet<String>,

@@ -14,15 +14,15 @@ use std::sync::Arc;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 
 /// Wakes the UI when messages are waiting (called from the worker thread).
-pub type Wake = Arc<dyn Fn() + Send + Sync>;
+pub(super) type Wake = Arc<dyn Fn() + Send + Sync>;
 
 const FIRST_BATCH: usize = 512;
 const BATCH: usize = 16 * 1024;
 
 /// The order a re-read sorts its items in on the worker: sort order and folder placement.
-pub type Sorting = (SortOrder, FolderPlacement);
+pub(super) type Sorting = (SortOrder, FolderPlacement);
 
-pub enum Msg {
+pub(crate) enum Msg {
     Batch(Listing),
     /// A reload finished: the whole listing with its order (sorted by the given order and folder placement).
     Complete {
@@ -46,7 +46,7 @@ pub enum Msg {
     Done(Result<(), String>),
 }
 
-pub struct Loader {
+pub(crate) struct Loader {
     rx: Receiver<Msg>,
     control: Control,
     /// A re-read's [`Msg::Tagged`] paths, held until its listing replaces the items on screen.
@@ -59,7 +59,7 @@ pub struct Loader {
 
 impl Loader {
     /// Starts reading `place`. With `sorted`, the result arrives as one [`Msg::Complete`] instead of batches.
-    pub fn start(place: Place, reader: Arc<dyn DirReader>, wake: Wake, sorted: Option<Sorting>) -> Loader {
+    pub(crate) fn start(place: Place, reader: Arc<dyn DirReader>, wake: Wake, sorted: Option<Sorting>) -> Loader {
         let (tx, rx) = channel();
         let control = Control::new();
         let stop = control.clone();
@@ -161,34 +161,34 @@ impl Loader {
     }
 
     /// Holds a re-read's paths until its listing arrives ([`Self::take_paths`]).
-    pub fn hold_paths(&mut self, paths: ItemVec<LocalPath>) {
+    pub(crate) fn hold_paths(&mut self, paths: ItemVec<LocalPath>) {
         self.held_paths = Some(paths);
     }
 
-    pub fn take_paths(&mut self) -> Option<ItemVec<LocalPath>> {
+    pub(crate) fn take_paths(&mut self) -> Option<ItemVec<LocalPath>> {
         self.held_paths.take()
     }
 
     /// Holds a re-read's trash entries until its listing arrives ([`Self::take_trash`]).
-    pub fn hold_trash(&mut self, entries: ItemVec<filemar_platform::TrashEntry>) {
+    pub(crate) fn hold_trash(&mut self, entries: ItemVec<filemar_platform::TrashEntry>) {
         self.held_trash = Some(entries);
     }
 
-    pub fn take_trash(&mut self) -> Option<ItemVec<filemar_platform::TrashEntry>> {
+    pub(crate) fn take_trash(&mut self) -> Option<ItemVec<filemar_platform::TrashEntry>> {
         self.held_trash.take()
     }
 
     /// Holds a re-read's compare result until its listing arrives ([`Self::take_compared`]).
-    pub fn hold_compared(&mut self, result: crate::compared::SharedResult, shown: Arc<crate::compared::Shown>) {
+    pub(crate) fn hold_compared(&mut self, result: crate::compared::SharedResult, shown: Arc<crate::compared::Shown>) {
         self.held_compared = Some((result, shown));
     }
 
-    pub fn take_compared(&mut self) -> Option<(crate::compared::SharedResult, Arc<crate::compared::Shown>)> {
+    pub(crate) fn take_compared(&mut self) -> Option<(crate::compared::SharedResult, Arc<crate::compared::Shown>)> {
         self.held_compared.take()
     }
 
     /// The next message, `None` if nothing is waiting.
-    pub fn poll(&self) -> Option<Msg> {
+    pub(crate) fn poll(&self) -> Option<Msg> {
         match self.rx.try_recv() {
             Ok(msg) => Some(msg),
             Err(TryRecvError::Empty) => None,

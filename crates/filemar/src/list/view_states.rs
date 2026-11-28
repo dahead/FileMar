@@ -14,7 +14,7 @@ impl<T: Empty> Default for Lazy<T> {
 
 impl<T: Empty> Lazy<T> {
     /// The state, if it was made.
-    pub fn made_mut(&mut self) -> Option<&mut T> {
+    pub(super) fn made_mut(&mut self) -> Option<&mut T> {
         self.0.as_deref_mut()
     }
 }
@@ -68,27 +68,27 @@ empty!(
 #[derive(Default)]
 pub(super) struct ClassicState {
     /// The details view's column header (metro's departure board shows its columns too).
-    pub header: super::columns::HeaderState,
+    pub(crate) header: super::columns::HeaderState,
 }
 
 #[derive(Default)]
 pub(super) struct ViewStates {
     /// The classic views' state.
-    pub classic: ClassicState,
+    pub(crate) classic: ClassicState,
     /// The 3D landscape view's scene and camera.
-    pub scape: Lazy<super::scape::Scape>,
+    pub(crate) scape: Lazy<super::scape::Scape>,
     /// The timeline view's lane and scale.
-    pub timeline: Lazy<super::timeline::Timeline>,
+    pub(crate) timeline: Lazy<super::timeline::Timeline>,
     /// The metro map view's map and camera.
-    pub metro: Lazy<super::metro::Metro>,
+    pub(crate) metro: Lazy<super::metro::Metro>,
     /// The first-person view's room, player and overlays.
-    pub fps: Lazy<super::fps::Fps>,
+    pub(crate) fps: Lazy<super::fps::Fps>,
     /// The platformer view's level, character and overlays.
-    pub plat: Lazy<super::plat::Plat>,
+    pub(crate) plat: Lazy<super::plat::Plat>,
     /// The space views' size tree, focus and bars.
-    pub space: Lazy<super::space::Space>,
+    pub(crate) space: Lazy<super::space::Space>,
     /// The calendar heatmap's table of files, selected days and day list.
-    pub calendar: Lazy<super::calendar::Calendar>,
+    pub(crate) calendar: Lazy<super::calendar::Calendar>,
     /// The library's shelves, read lazily, and its layout.
-    pub library: Lazy<super::library::Library>,
+    pub(crate) library: Lazy<super::library::Library>,
 }

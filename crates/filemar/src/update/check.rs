@@ -52,7 +52,7 @@ impl Source {
     }
 }
 
-pub fn run(user_sources: &str, kind: PackageKind) -> Result<Option<Release>, UpdateError> {
+pub(super) fn run(user_sources: &str, kind: PackageKind) -> Result<Option<Release>, UpdateError> {
     let mut sources = vec![Source::Codeberg];
     sources.extend(update::split_sources(user_sources).into_iter().map(Source::User));
     let current = Version::current();

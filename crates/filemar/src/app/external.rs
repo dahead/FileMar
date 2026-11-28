@@ -259,7 +259,7 @@ impl Root {
     }
 
     /// Runs custom command `index` on the selection; errors show in the status bar.
-    pub fn run_custom_command(&mut self, index: usize, cx: &mut Context<Self>) {
+    pub(crate) fn run_custom_command(&mut self, index: usize, cx: &mut Context<Self>) {
         let Some(command) = Shared::get(cx).settings.custom_commands.get(index).cloned() else { return };
         if !self.custom_applies(&command, cx) {
             self.show_message(tf!("app.does_not_apply_selection", command.name), true, cx);
@@ -286,7 +286,7 @@ impl Root {
 
     /// Copies or moves the selection into `target` (Copy / Move to the second list; the dual pane passes its
     /// folder). Items inside a ZIP file can only be copied.
-    pub fn transfer_selection_to(&mut self, kind: OpKind, target: PathBuf, cx: &mut Context<Self>) {
+    pub(crate) fn transfer_selection_to(&mut self, kind: OpKind, target: PathBuf, cx: &mut Context<Self>) {
         let Some(list) = self.active_list() else { return };
         let list = list.read(cx);
         // A compare view's items are real files: moved like any others.

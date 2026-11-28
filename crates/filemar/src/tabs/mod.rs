@@ -6,17 +6,17 @@
 //! [`paint`] (the window wires them up in `app/tab_bar.rs`), group operations in [`groups`], conversion to and from the session in [`session`].
 #![allow(clippy::multiple_inherent_impl, clippy::partial_pub_fields, reason = "migrated in M6")]
 
-pub mod bar;
-pub mod drag;
-pub mod group_name;
+pub(crate) mod bar;
+pub(crate) mod drag;
+pub(crate) mod group_name;
 mod group_place;
-pub mod groups;
-pub mod list_menu;
-pub mod menu;
-pub mod paint;
-pub mod session;
+pub(crate) mod groups;
+pub(crate) mod list_menu;
+pub(crate) mod menu;
+pub(crate) mod paint;
+pub(crate) mod session;
 mod split;
-pub mod title;
+pub(crate) mod title;
 
 use crate::list::FileList;
 use filemar_core::folder_colors::Rgb;
@@ -35,40 +35,40 @@ const MAX_CLOSED: usize = 25;
 /// Tab ids are unique in the process, so animations keyed by id survive moving tabs between windows.
 static NEXT_ID: AtomicU64 = AtomicU64::new(1);
 
-pub fn new_tab_id() -> u64 {
+pub(crate) fn new_tab_id() -> u64 {
     NEXT_ID.fetch_add(1, Ordering::Relaxed)
 }
 
-pub struct Tab {
-    pub id: u64,
+pub(crate) struct Tab {
+    pub(crate) id: u64,
     /// The shown place: read through [`Self::path`] / [`Self::place`], set only through [`Self::set_path`], so the
     /// path and its kind stay in step.
     place: Place,
-    pub history: History,
-    pub group: Option<String>,
+    pub(crate) history: History,
+    pub(crate) group: Option<String>,
     /// Pinned: first in the bar, icon only, never in a group.
-    pub pinned: bool,
-    pub list: Option<Entity<FileList>>,
+    pub(crate) pinned: bool,
+    pub(crate) list: Option<Entity<FileList>>,
     /// The jobs view, in place of the list while the tab shows `::Jobs`.
-    pub jobs: Option<Entity<crate::jobs::JobsView>>,
+    pub(crate) jobs: Option<Entity<crate::jobs::JobsView>>,
     /// The result of a compare view moved here from another window, held while the tab lives: its list is made
     /// only when the tab is first shown, and the result may have no other holder by then.
-    pub compared: Option<crate::compared::SharedResult>,
+    pub(crate) compared: Option<crate::compared::SharedResult>,
     /// The other half of the split view this tab is in (its id; [`split`]).
-    pub split: Option<u64>,
+    pub(crate) split: Option<u64>,
     /// Share of the split view's width the left half takes (kept on the left half).
-    pub split_ratio: f32,
+    pub(crate) split_ratio: f32,
     /// Embedded shells of the tab (`terminal::tab`).
-    pub terms: crate::terminal::tab::TabTerminals,
+    pub(crate) terms: crate::terminal::tab::TabTerminals,
     /// Item to select once the list exists and has read the folder (`/select` from the command line).
-    pub pending_select: Option<String>,
+    pub(crate) pending_select: Option<String>,
     /// The rest of the saved state this port does not model yet (sort, terminals): kept as it was, so a session
     /// survives a round trip unchanged.
-    pub saved: TabState,
+    pub(crate) saved: TabState,
 }
 
 impl Tab {
-    pub fn new(path: PathBuf) -> Self {
+    pub(crate) fn new(path: PathBuf) -> Self {
         Self {
             id: new_tab_id(),
             place: crate::archive::place(path),
@@ -87,23 +87,23 @@ impl Tab {
     }
 
     /// The shown folder's path.
-    pub fn path(&self) -> &Path {
+    pub(crate) fn path(&self) -> &Path {
         self.place.path()
     }
 
     /// The shown folder with its kind.
-    pub fn place(&self) -> &Place {
+    pub(crate) fn place(&self) -> &Place {
         &self.place
     }
 
     /// Shows `path` from now on (its kind is parsed here).
-    pub fn set_path(&mut self, path: PathBuf) {
+    pub(crate) fn set_path(&mut self, path: PathBuf) {
         self.place = crate::archive::place(path);
     }
 
     /// The tab's title: the folder name, or the whole path for a root (`/`, `C:\`) and with the setting "Show the
     /// full path in tab titles"; a shell tab shows its shell's title.
-    pub fn title(&self, cx: &App) -> Cow<'_, str> {
+    pub(crate) fn title(&self, cx: &App) -> Cow<'_, str> {
         match self.terms.active_session() {
             Some(session) if self.terms.shell_tab => Cow::Owned(session.read(cx).title()),
             _ if self.shows_full_path(cx) => self.path().to_string_lossy(),
@@ -112,7 +112,7 @@ impl Tab {
     }
 
     /// Whether [`Self::title`] is the folder's full path (virtual folders keep their names).
-    pub fn shows_full_path(&self, cx: &App) -> bool {
+    pub(crate) fn shows_full_path(&self, cx: &App) -> bool {
         !self.terms.shell_tab
             && cx.try_global::<crate::shared::Shared>().is_some_and(|s| s.settings.tab_title_full_path)
             && !self.place.kind().is_virtual()
@@ -120,22 +120,22 @@ impl Tab {
 
     /// The title next to the full path (command palette): [`Self::title`] but the folder name where
     /// that is the path.
-    pub fn short_title(&self, cx: &App) -> Cow<'_, str> {
+    pub(crate) fn short_title(&self, cx: &App) -> Cow<'_, str> {
         if self.shows_full_path(cx) { self.folder_title() } else { self.title(cx) }
     }
 
     /// The folder's display name (the title of a folder tab), without the shell's title.
-    pub fn folder_title(&self) -> Cow<'_, str> {
+    pub(crate) fn folder_title(&self) -> Cow<'_, str> {
         crate::format::place_title(self.path(), self.place.kind())
     }
 
     /// Shows the jobs view instead of a folder.
-    pub fn is_jobs(&self) -> bool {
+    pub(crate) fn is_jobs(&self) -> bool {
         !self.terms.shell_tab && self.place.kind().is_jobs()
     }
 
     /// The line icon the tab shows instead of a folder icon (the jobs view, a saved search, a compare result).
-    pub fn glyph(&self) -> Option<crate::ops::look::Icon> {
+    pub(crate) fn glyph(&self) -> Option<crate::ops::look::Icon> {
         if self.terms.shell_tab {
             None
         } else if self.is_jobs() {
@@ -148,35 +148,35 @@ impl Tab {
     }
 
     /// Whether the tab shows a folder or virtual folder (not a shell tab, not the jobs view).
-    pub fn shows_folder(&self) -> bool {
+    pub(crate) fn shows_folder(&self) -> bool {
         !self.terms.shell_tab && !self.is_jobs()
     }
 
     /// The folder files can be dropped, copied or moved into (`None`: a shell tab, the jobs view, or a folder that
     /// cannot take items, [`crate::archive::takes_items`]).
-    pub fn drop_folder(&self) -> Option<PathBuf> {
+    pub(crate) fn drop_folder(&self) -> Option<PathBuf> {
         (self.shows_folder() && crate::archive::takes_items(self.path())).then(|| self.path().to_path_buf())
     }
 
-    pub fn is_loading(&self, cx: &App) -> bool {
+    pub(crate) fn is_loading(&self, cx: &App) -> bool {
         self.list.as_ref().is_some_and(|l| l.read(cx).is_loading())
     }
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub struct Group {
-    pub id: String,
-    pub name: String,
-    pub color: Rgb,
-    pub collapsed: bool,
+pub(crate) struct Group {
+    pub(crate) id: String,
+    pub(crate) name: String,
+    pub(crate) color: Rgb,
+    pub(crate) collapsed: bool,
     /// The tab the chip stood behind at the last [`Tabs::normalize`] (`None`: first after the pinned tabs) …
-    pub after: Option<u64>,
+    pub(crate) after: Option<u64>,
     /// … and the index of the tab it stood before: where a group without tabs stays (a tab added to it opens there).
-    pub at: usize,
+    pub(crate) at: usize,
 }
 
 impl Group {
-    pub fn new(id: String, name: String, color: Rgb) -> Self {
+    pub(crate) fn new(id: String, name: String, color: Rgb) -> Self {
         Self { id, name, color, collapsed: false, after: None, at: usize::MAX }
     }
 }
@@ -201,23 +201,23 @@ struct ClosedTab {
     group: Option<TabGroup>,
 }
 
-pub struct Tabs {
-    pub tabs: Vec<Tab>,
-    pub groups: Vec<Group>,
-    pub active: usize,
+pub(crate) struct Tabs {
+    pub(crate) tabs: Vec<Tab>,
+    pub(crate) groups: Vec<Group>,
+    pub(crate) active: usize,
     closed: Vec<ClosedTab>,
     /// Layout, animation and drag state of the tab bar.
-    pub bar: bar::BarState,
+    pub(crate) bar: bar::BarState,
     /// The tabs changed (open, close, move, group): the session should be saved.
-    pub changed: bool,
+    pub(crate) changed: bool,
     /// Ask before closing many tabs at once (the setting, kept in sync by the window).
-    pub confirm_close: bool,
+    pub(crate) confirm_close: bool,
     /// Where [`Tabs::open`] puts a tab without a given place (the setting, kept in sync by the window).
-    pub new_tab_position: NewTabPosition,
+    pub(crate) new_tab_position: NewTabPosition,
 }
 
 impl Tabs {
-    pub fn new(tabs: Vec<Tab>, groups: Vec<Group>, active: usize) -> Self {
+    pub(crate) fn new(tabs: Vec<Tab>, groups: Vec<Group>, active: usize) -> Self {
         let bar = Default::default();
         let mut t = Self {
             tabs,
@@ -240,33 +240,33 @@ impl Tabs {
         t
     }
 
-    pub fn active_tab(&self) -> &Tab {
+    pub(crate) fn active_tab(&self) -> &Tab {
         &self.tabs[self.active]
     }
 
-    pub fn active_tab_mut(&mut self) -> &mut Tab {
+    pub(crate) fn active_tab_mut(&mut self) -> &mut Tab {
         &mut self.tabs[self.active]
     }
 
-    pub fn active_list(&self) -> Option<&Entity<FileList>> {
+    pub(crate) fn active_list(&self) -> Option<&Entity<FileList>> {
         self.tabs[self.active].list.as_ref()
     }
 
-    pub fn group(&self, id: &str) -> Option<&Group> {
+    pub(crate) fn group(&self, id: &str) -> Option<&Group> {
         self.groups.iter().find(|g| g.id == id)
     }
 
-    pub fn group_mut(&mut self, id: &str) -> Option<&mut Group> {
+    pub(crate) fn group_mut(&mut self, id: &str) -> Option<&mut Group> {
         self.groups.iter_mut().find(|g| g.id == id)
     }
 
     /// The group of tab `index`, if it has one.
-    pub fn group_of(&self, index: usize) -> Option<&Group> {
+    pub(crate) fn group_of(&self, index: usize) -> Option<&Group> {
         self.tabs.get(index).and_then(|t| t.group.as_deref()).and_then(|g| self.group(g))
     }
 
     /// Shows tab `index` (expanding its group if it is collapsed).
-    pub fn activate(&mut self, index: usize) {
+    pub(crate) fn activate(&mut self, index: usize) {
         if index >= self.tabs.len() {
             return;
         }
@@ -284,7 +284,13 @@ impl Tabs {
 
     /// Opens a tab for `path` at `at` (default: where [`Tabs::new_tab_position`] says), in `group`, and optionally
     /// shows it. At the left or right end the tab stays out of `group`: a group stays in one piece.
-    pub fn open(&mut self, path: PathBuf, at: Option<usize>, mut group: Option<String>, activate: bool) -> usize {
+    pub(crate) fn open(
+        &mut self,
+        path: PathBuf,
+        at: Option<usize>,
+        mut group: Option<String>,
+        activate: bool,
+    ) -> usize {
         let at = match (at, self.new_tab_position) {
             (Some(at), _) => at,
             (None, NewTabPosition::NextToCurrent) => self.active + 1,
@@ -313,12 +319,12 @@ impl Tabs {
         self.position_of(id).unwrap_or(at)
     }
 
-    pub fn position_of(&self, id: u64) -> Option<usize> {
+    pub(crate) fn position_of(&self, id: u64) -> Option<usize> {
         self.tabs.iter().position(|t| t.id == id)
     }
 
     /// Closes tab `index`; returns false if it was the last tab (the window should close instead).
-    pub fn close(&mut self, index: usize) -> bool {
+    pub(crate) fn close(&mut self, index: usize) -> bool {
         if self.tabs.len() <= 1 || index >= self.tabs.len() {
             return false;
         }
@@ -346,7 +352,7 @@ impl Tabs {
     }
 
     /// Closes the tabs `ids` (the last tab of the window always stays).
-    pub fn close_many(&mut self, ids: &[u64]) {
+    pub(crate) fn close_many(&mut self, ids: &[u64]) {
         for id in ids.iter().rev() {
             if let Some(i) = self.position_of(*id) {
                 self.close(i);
@@ -354,12 +360,12 @@ impl Tabs {
         }
     }
 
-    pub fn can_reopen(&self) -> bool {
+    pub(crate) fn can_reopen(&self) -> bool {
         !self.closed.is_empty()
     }
 
     /// Reopens the most recently closed tab where it was, in its group (recreated if it is gone).
-    pub fn reopen_closed(&mut self) {
+    pub(crate) fn reopen_closed(&mut self) {
         let Some(closed) = self.closed.pop() else { return };
         let mut tab = session::tab_from_state(closed.state);
         if let Some(group) = closed.group
@@ -376,7 +382,7 @@ impl Tabs {
     }
 
     /// Moves the tabs `ids` (in this order) to index `to` of the remaining tabs.
-    pub fn move_tabs(&mut self, ids: &[u64], to: usize) {
+    pub(crate) fn move_tabs(&mut self, ids: &[u64], to: usize) {
         let active_id = self.tabs[self.active].id;
         let mut moved = Vec::with_capacity(ids.len());
         for id in ids {
@@ -395,7 +401,7 @@ impl Tabs {
     }
 
     /// Removes the tabs `ids` (moving to another window); returns them in order.
-    pub fn take_tabs(&mut self, ids: &[u64]) -> Vec<Tab> {
+    pub(crate) fn take_tabs(&mut self, ids: &[u64]) -> Vec<Tab> {
         let active_id = self.tabs[self.active].id;
         let mut taken = Vec::with_capacity(ids.len());
         for id in ids {
@@ -413,7 +419,7 @@ impl Tabs {
     }
 
     /// Pins or unpins tab `index` (a pinned tab leaves its group and moves to the pinned tabs at the left).
-    pub fn set_pinned(&mut self, index: usize, pinned: bool) {
+    pub(crate) fn set_pinned(&mut self, index: usize, pinned: bool) {
         let Some(tab) = self.tabs.get_mut(index) else { return };
         if tab.pinned == pinned {
             return;
@@ -433,13 +439,13 @@ impl Tabs {
     }
 
     /// Number of pinned tabs (they stand first).
-    pub fn pinned_count(&self) -> usize {
+    pub(crate) fn pinned_count(&self) -> usize {
         self.tabs.iter().take_while(|t| t.pinned).count()
     }
 
     /// Keeps pinned tabs first and group members together (members are moved behind the first member) and records
     /// where every group's chip stands. Groups without tabs stay.
-    pub fn normalize(&mut self) {
+    pub(crate) fn normalize(&mut self) {
         let active_id = self.tabs.get(self.active).map(|t| t.id);
         for tab in &mut self.tabs {
             if tab.pinned {

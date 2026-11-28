@@ -9,57 +9,57 @@ use crate::theme::metrics as m;
 use gpui::Point;
 
 /// Pointer travel (points) before a press on a tab becomes a drag.
-pub const DRAG_THRESHOLD: f32 = 5.0;
+pub(crate) const DRAG_THRESHOLD: f32 = 5.0;
 
 /// A press on a tab or chip that may become a drag.
 #[derive(Clone, Debug)]
-pub struct Pending {
-    pub ids: Vec<u64>,
-    pub group: Option<String>,
-    pub origin: Point<f32>,
+pub(crate) struct Pending {
+    pub(crate) ids: Vec<u64>,
+    pub(crate) group: Option<String>,
+    pub(crate) origin: Point<f32>,
     /// Pointer position relative to the pressed item's left/top edge.
-    pub grab: Point<f32>,
-    pub width: f32,
+    pub(crate) grab: Point<f32>,
+    pub(crate) width: f32,
     /// The tab shown before the press activated the pressed one (dropped on an edge of the list area, the dragged
     /// tab pairs with it).
-    pub shown_before: Option<u64>,
+    pub(crate) shown_before: Option<u64>,
 }
 
 #[derive(Clone, Debug)]
-pub struct Drag {
+pub(crate) struct Drag {
     /// Dragged tabs, in order (one tab, or all members of a group).
-    pub ids: Vec<u64>,
+    pub(crate) ids: Vec<u64>,
     /// The group, when it is dragged by its chip.
-    pub group: Option<String>,
+    pub(crate) group: Option<String>,
     /// Pointer position relative to the ghost's left edge.
-    pub grab: Point<f32>,
-    pub pointer: Point<f32>,
-    pub detached: bool,
+    pub(crate) grab: Point<f32>,
+    pub(crate) pointer: Point<f32>,
+    pub(crate) detached: bool,
     /// Width of the dragged tabs (and chip) in the bar.
-    pub width: f32,
+    pub(crate) width: f32,
     /// [`Pending::shown_before`].
-    pub shown_before: Option<u64>,
+    pub(crate) shown_before: Option<u64>,
 }
 
 impl Drag {
-    pub fn start(p: Pending, pointer: Point<f32>) -> Self {
+    pub(crate) fn start(p: Pending, pointer: Point<f32>) -> Self {
         let (ids, group, grab, width, shown_before) = (p.ids, p.group, p.grab, p.width, p.shown_before);
         Drag { ids, group, grab, pointer, detached: false, width, shown_before }
     }
 
     /// Where the drop lands: the pointer (in the bar). The pointer, not the middle of the dragged tabs, so a wide
     /// group can go before the first tab and needs no extra distance to pass a neighbor.
-    pub fn probe(&self, strip: Strip) -> f32 {
+    pub(crate) fn probe(&self, strip: Strip) -> f32 {
         self.pointer.x.clamp(strip.left, strip.right)
     }
 
     /// Left edge of the dragged tabs while they are in the bar.
-    pub fn ghost_x(&self, strip: Strip) -> f32 {
+    pub(crate) fn ghost_x(&self, strip: Strip) -> f32 {
         (self.pointer.x - self.grab.x).clamp(strip.left, (strip.right - self.width).max(strip.left))
     }
 
     /// Follows the pointer; `window` is the window's size (points). Detaches beyond the bar's reach.
-    pub fn moved(&mut self, pointer: Point<f32>, strip: Strip, window: (f32, f32)) {
+    pub(crate) fn moved(&mut self, pointer: Point<f32>, strip: Strip, window: (f32, f32)) {
         self.pointer = pointer;
         let inside = pointer.x >= 0.0 && pointer.y >= 0.0 && pointer.x < window.0 && pointer.y < window.1;
         self.detached = pointer.y < strip.top - m::TAB_DETACH_DISTANCE
@@ -71,28 +71,28 @@ impl Drag {
 /// A unit the dragged tabs can be dropped before or after: a tab, a chip, or a whole group (a collapsed group, or
 /// any other group while a group is dragged).
 #[derive(Clone, Copy, Debug)]
-pub struct Unit {
+pub(crate) struct Unit {
     /// Index of its first tab among the tabs that are not dragged.
-    pub first_tab: usize,
+    pub(crate) first_tab: usize,
     /// Index into `Tabs::groups`.
-    pub group: Option<usize>,
+    pub(crate) group: Option<usize>,
     /// A group chip (or a whole group).
-    pub chip: bool,
+    pub(crate) chip: bool,
     /// The one tab of a plain tab unit (not pinned, not a split view, no group): tabs can be dropped onto it.
-    pub tab: Option<u64>,
-    pub x0: f32,
-    pub x1: f32,
+    pub(crate) tab: Option<u64>,
+    pub(crate) x0: f32,
+    pub(crate) x1: f32,
 }
 
 /// Index of the gap the dragged tabs would land in, for the drop point `center`.
-pub fn insertion(units: &[Unit], center: f32) -> usize {
+pub(crate) fn insertion(units: &[Unit], center: f32) -> usize {
     units.iter().position(|u| center < (u.x0 + u.x1) / 2.0).unwrap_or(units.len())
 }
 
 /// The tab dragged tabs are dropped onto, like in Firefox: the pointer over the middle half of a tab without a group.
 /// Near its edges they go before or after it instead; group members always just make room (dropped between them,
 /// the tabs join the group).
-pub fn onto(units: &[Unit], probe: f32) -> Option<u64> {
+pub(crate) fn onto(units: &[Unit], probe: f32) -> Option<u64> {
     let over = units.iter().find(|u| {
         let edge = (u.x1 - u.x0) / 4.0;
         probe >= u.x0 + edge && probe <= u.x1 - edge
@@ -101,7 +101,7 @@ pub fn onto(units: &[Unit], probe: f32) -> Option<u64> {
 }
 
 /// How a released drag ends.
-pub enum DragEnd {
+pub(crate) enum DragEnd {
     /// Dropped in the bar (already applied).
     InBar,
     /// Dropped onto a tab without a group: both are in this new group (already applied; it gets its name next).
@@ -114,7 +114,7 @@ pub enum DragEnd {
 
 impl Tabs {
     /// Ends the drag at release.
-    pub fn release_drag(&mut self) -> Option<DragEnd> {
+    pub(crate) fn release_drag(&mut self) -> Option<DragEnd> {
         let drag = self.bar.drag.take()?;
         if drag.detached {
             // Dragged tabs that closed meanwhile (another window's command) are left out: only the tabs still here
@@ -132,12 +132,12 @@ impl Tabs {
     }
 
     /// Tabs from another window hover at window x `x` (`count` tabs): the bar opens a gap there. `None` ends it.
-    pub fn set_incoming(&mut self, hover: Option<(f32, usize)>) {
+    pub(crate) fn set_incoming(&mut self, hover: Option<(f32, usize)>) {
         self.bar.incoming = hover;
     }
 
     /// Pointer and number of tabs of a drag outside the bar.
-    pub fn detached_drag(&self) -> Option<(Point<f32>, usize)> {
+    pub(crate) fn detached_drag(&self) -> Option<(Point<f32>, usize)> {
         self.bar.drag.as_ref().filter(|d| d.detached).map(|d| (d.pointer, d.ids.len()))
     }
 }
@@ -236,7 +236,7 @@ fn rejoin_if_back(tabs: &mut Tabs, id: u64, other: u64, was_left: bool) {
 /// half, like Firefox), between members or right behind an open group's chip it joins that group; anywhere else –
 /// also right behind its own group – it leaves its group (the only tabs of a group take the group along). So a group
 /// never holds a foreign tab, and a tab lands either inside a group as a member or before / after it.
-pub fn target_group<'a>(
+pub(crate) fn target_group<'a>(
     tabs: &'a Tabs,
     id: u64,
     count: usize,

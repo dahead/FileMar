@@ -5,16 +5,16 @@
 use gpui::{Bounds, Hsla, PathBuilder, Pixels, Point, Window, point, px};
 use std::f32::consts::TAU;
 
-pub struct Pen<'a> {
+pub(crate) struct Pen<'a> {
     window: &'a mut Window,
     /// Center of the icon box; all coordinates are offsets from it.
-    pub c: Point<Pixels>,
-    pub color: Hsla,
-    pub width: f32,
+    pub(crate) c: Point<Pixels>,
+    pub(crate) color: Hsla,
+    pub(crate) width: f32,
 }
 
 impl<'a> Pen<'a> {
-    pub fn new(window: &'a mut Window, bounds: Bounds<Pixels>, color: impl Into<Hsla>, width: f32) -> Self {
+    pub(crate) fn new(window: &'a mut Window, bounds: Bounds<Pixels>, color: impl Into<Hsla>, width: f32) -> Self {
         Pen { window, c: bounds.center(), color: color.into(), width }
     }
 
@@ -23,21 +23,21 @@ impl<'a> Pen<'a> {
     }
 
     /// An open polyline through `points` (offsets from the center).
-    pub fn polyline(&mut self, points: &[(f32, f32)]) {
+    pub(crate) fn polyline(&mut self, points: &[(f32, f32)]) {
         self.path(points, false, self.width);
     }
 
     /// A closed outline through `points`.
-    pub fn outline(&mut self, points: &[(f32, f32)]) {
+    pub(crate) fn outline(&mut self, points: &[(f32, f32)]) {
         self.path(points, true, self.width);
     }
 
-    pub fn line(&mut self, a: (f32, f32), b: (f32, f32)) {
+    pub(crate) fn line(&mut self, a: (f32, f32), b: (f32, f32)) {
         self.path(&[a, b], false, self.width);
     }
 
     /// A line with its own width.
-    pub fn thick_line(&mut self, a: (f32, f32), b: (f32, f32), width: f32) {
+    pub(crate) fn thick_line(&mut self, a: (f32, f32), b: (f32, f32), width: f32) {
         self.path(&[a, b], false, width);
     }
 
@@ -57,7 +57,7 @@ impl<'a> Pen<'a> {
     }
 
     /// A filled polygon (convex or star-shaped around its center).
-    pub fn fill(&mut self, points: &[(f32, f32)]) {
+    pub(crate) fn fill(&mut self, points: &[(f32, f32)]) {
         let Some((&first, rest)) = points.split_first() else { return };
         let mut builder = PathBuilder::fill();
         builder.move_to(self.at(first.0, first.1));
@@ -71,12 +71,12 @@ impl<'a> Pen<'a> {
     }
 
     /// Rectangle outline centered at (`cx`, `cy`) with size `w` × `h` (corners are square at icon sizes).
-    pub fn rect(&mut self, cx: f32, cy: f32, w: f32, h: f32) {
+    pub(crate) fn rect(&mut self, cx: f32, cy: f32, w: f32, h: f32) {
         let (l, t, r, b) = (cx - w / 2.0, cy - h / 2.0, cx + w / 2.0, cy + h / 2.0);
         self.outline(&[(l, t), (r, t), (r, b), (l, b)]);
     }
 
-    pub fn fill_rect(&mut self, cx: f32, cy: f32, w: f32, h: f32) {
+    pub(crate) fn fill_rect(&mut self, cx: f32, cy: f32, w: f32, h: f32) {
         let (l, t, r, b) = (cx - w / 2.0, cy - h / 2.0, cx + w / 2.0, cy + h / 2.0);
         self.fill(&[(l, t), (r, t), (r, b), (l, b)]);
     }
@@ -86,17 +86,17 @@ impl<'a> Pen<'a> {
         (0..n).map(|i| i as f32 * TAU / n as f32).map(|a| (cx + a.cos() * r, cy + a.sin() * r)).collect()
     }
 
-    pub fn circle(&mut self, cx: f32, cy: f32, r: f32) {
+    pub(crate) fn circle(&mut self, cx: f32, cy: f32, r: f32) {
         self.outline(&Self::circle_points(cx, cy, r));
     }
 
-    pub fn fill_circle(&mut self, cx: f32, cy: f32, r: f32) {
+    pub(crate) fn fill_circle(&mut self, cx: f32, cy: f32, r: f32) {
         self.fill(&Self::circle_points(cx, cy, r));
     }
 }
 
 /// An element of `size` × `size` points that paints with a [`Pen`] centered in it.
-pub fn icon(size: f32, color: impl Into<Hsla>, draw: impl FnOnce(&mut Pen) + 'static) -> impl gpui::IntoElement {
+pub(crate) fn icon(size: f32, color: impl Into<Hsla>, draw: impl FnOnce(&mut Pen) + 'static) -> impl gpui::IntoElement {
     use gpui::Styled as _;
     let color = color.into();
     gpui::canvas(

@@ -17,7 +17,7 @@ const MIN_WIDTH: f32 = 480.0;
 const MIN_HEIGHT: f32 = 320.0;
 
 /// Opens a window with the tabs of `session`.
-pub fn open_window(session: WindowSession, cx: &mut App) -> Option<WindowHandle<Root>> {
+pub(crate) fn open_window(session: WindowSession, cx: &mut App) -> Option<WindowHandle<Root>> {
     let font = Windows::get(cx).font.clone();
     let options = WindowOptions {
         window_bounds: Some(window_bounds(&session.geometry, cx)),
@@ -58,7 +58,7 @@ fn window_bounds(g: &WindowGeometry, cx: &App) -> WindowBounds {
 
 /// Opens a window with `bundle`'s tabs, sized like window `near` and placed below-right of it, or at screen
 /// position `at`.
-pub fn open_bundle(mut bundle: TabBundle, near: Option<&str>, at: Option<Point<Pixels>>, cx: &mut App) {
+pub(crate) fn open_bundle(mut bundle: TabBundle, near: Option<&str>, at: Option<Point<Pixels>>, cx: &mut App) {
     let windows = Windows::get(cx);
     let near = near.and_then(|id| windows.list.iter().find(|w| w.id == id).map(|w| w.bounds));
     // The compare views' results stay held until the new window's tabs have taken them.
@@ -69,7 +69,7 @@ pub fn open_bundle(mut bundle: TabBundle, near: Option<&str>, at: Option<Point<P
 
 /// A new window's session with `bundle`'s tabs, sized like a window with bounds `near` and placed below-right of
 /// it (when `positions_known`), or at screen position `at`.
-pub fn near_session(
+pub(crate) fn near_session(
     bundle: TabBundle,
     near: Option<Bounds<Pixels>>,
     at: Option<Point<Pixels>>,
@@ -98,7 +98,7 @@ pub fn near_session(
 }
 
 /// Opens the most recently closed window again.
-pub fn reopen_closed(cx: &mut App) {
+pub(crate) fn reopen_closed(cx: &mut App) {
     let session = cx.update_global::<Shared, _>(|s, _| s.session.closed_windows.pop());
     if let Some(mut session) = session {
         session.closed_at = None;
@@ -107,7 +107,7 @@ pub fn reopen_closed(cx: &mut App) {
 }
 
 /// Gives `bundle` to window `target` (dropped at its x `x`, or added at the end) and brings it to the front.
-pub fn give_tabs(target: WindowHandle<Root>, bundle: TabBundle, x: Option<f32>, cx: &mut App) {
+pub(crate) fn give_tabs(target: WindowHandle<Root>, bundle: TabBundle, x: Option<f32>, cx: &mut App) {
     cx.defer(move |cx| {
         let _ = target.update(cx, |root, window, cx| root.receive_tabs(bundle, x, window, cx));
         activate(target, cx);
@@ -117,7 +117,7 @@ pub fn give_tabs(target: WindowHandle<Root>, bundle: TabBundle, x: Option<f32>, 
 
 /// Brings window `handle` to the front. From a task of its own: on Wayland, activating while the backend is in the
 /// middle of handling its events (a window just opened, a deferred update) panics in GPUI ("already borrowed").
-pub fn activate(handle: WindowHandle<Root>, cx: &mut App) {
+pub(crate) fn activate(handle: WindowHandle<Root>, cx: &mut App) {
     cx.spawn(async move |cx| {
         cx.update(|cx| {
             let _ = handle.update(cx, |_, window, _| window.activate_window());

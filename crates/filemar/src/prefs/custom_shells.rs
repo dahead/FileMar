@@ -30,13 +30,13 @@ const FIELDS: [(&str, FieldAccess); 3] = [
 type Fields = (usize, Vec<[Entity<TextInput>; 3]>, Vec<Subscription>);
 
 #[derive(Default)]
-pub struct CustomShellsPage {
+pub(super) struct CustomShellsPage {
     fields: Option<Fields>,
 }
 
 impl CustomShellsPage {
     /// Drops the text fields (the settings were replaced); they are made again when shown.
-    pub fn forget_fields(&mut self) {
+    pub(super) fn forget_fields(&mut self) {
         self.fields = None;
     }
 
@@ -73,7 +73,13 @@ impl CustomShellsPage {
     }
 }
 
-pub fn rows(d: &mut SettingsDialog, r: &mut Rows, s: &Settings, window: &mut Window, cx: &mut Context<SettingsDialog>) {
+pub(super) fn rows(
+    d: &mut SettingsDialog,
+    r: &mut Rows,
+    s: &Settings,
+    window: &mut Window,
+    cx: &mut Context<SettingsDialog>,
+) {
     let p = r.p;
     r.section(t("prefs.own_shells"));
     if !r.visible(&[t("prefs.own_shells"), t("prefs.own_shells_help"), t("prefs.add_shell")]) {

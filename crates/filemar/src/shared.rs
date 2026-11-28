@@ -13,34 +13,34 @@ use gpui::{App, BorrowAppContext as _, Global};
 use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
 
-pub struct Shared {
-    pub settings: Settings,
+pub(crate) struct Shared {
+    pub(crate) settings: Settings,
     settings_saver: Saver<Settings>,
     /// Bumped with every settings change, so every window can follow it.
-    pub settings_version: u64,
+    pub(crate) settings_version: u64,
     /// Closed windows, recent folders and tab sessions; `windows` is filled when the session is saved.
-    pub session: Session,
+    pub(crate) session: Session,
     session_saver: Saver<Session>,
     /// The session changed (tabs, navigation, window geometry) and should be saved soon.
-    pub session_dirty: bool,
+    pub(crate) session_dirty: bool,
     /// Sidebar locations (user folders, cloud, drives), read once in the background.
-    pub locations: Arc<OnceLock<Vec<Location>>>,
+    pub(crate) locations: Arc<OnceLock<Vec<Location>>>,
     /// Installed shells (default first), detected once in the background.
-    pub shells: Arc<OnceLock<Vec<ShellInfo>>>,
+    pub(crate) shells: Arc<OnceLock<Vec<ShellInfo>>>,
     /// Another filemar process owns the session (single instance off): this one never writes `session.json`.
-    pub separate: bool,
+    pub(crate) separate: bool,
     /// A tray icon exists (minimize to tray, keep running in the tray).
-    pub tray: bool,
+    pub(crate) tray: bool,
     /// The OS UI language ("de-DE"), used while the language setting follows the system.
-    pub system_language: String,
+    pub(crate) system_language: String,
     /// Folder of the settings and session files.
-    pub config_dir: PathBuf,
+    pub(crate) config_dir: PathBuf,
     /// Update checks and downloads (all windows show their state).
-    pub update: crate::update::Updater,
+    pub(crate) update: crate::update::Updater,
     /// Network drives and mounts: reachability, reconnecting.
-    pub network: crate::network::NetworkMonitor,
+    pub(crate) network: crate::network::NetworkMonitor,
     /// Which items carry tags (on its own thread).
-    pub tag_index: crate::tag_index::TagIndexService,
+    pub(crate) tag_index: crate::tag_index::TagIndexService,
     /// Stored files (settings, session, tag index) that could not be read in full at the start: a card per file in
     /// every window says so until it is closed.
     store_notices: Vec<StoreNotice>,
@@ -58,22 +58,22 @@ struct PlacesCache {
 
 /// A stored file whose reading at the start can leave a notice card.
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub enum Store {
+pub(crate) enum Store {
     Settings,
     Session,
     TagIndex,
 }
 
 /// What a store's card says: that defaults are in use, and why and where the old file is kept.
-pub struct StoreNotice {
-    pub store: Store,
-    pub title: String,
-    pub text: String,
+pub(crate) struct StoreNotice {
+    pub(crate) store: Store,
+    pub(crate) title: String,
+    pub(crate) text: String,
 }
 
 impl StoreNotice {
     /// The card for `store` after reading it gave `report`; `None` when it was read cleanly.
-    pub fn of(store: Store, report: &Report) -> Option<Self> {
+    pub(crate) fn of(store: Store, report: &Report) -> Option<Self> {
         use filemar_i18n::{t, tf};
         if report.is_clean() {
             return None;
@@ -98,7 +98,12 @@ impl StoreNotice {
 impl Global for Shared {}
 
 impl Shared {
-    pub fn new(mut settings: Settings, session: Session, config_dir: PathBuf, repaint: crate::worker::Repaint) -> Self {
+    pub(crate) fn new(
+        mut settings: Settings,
+        session: Session,
+        config_dir: PathBuf,
+        repaint: crate::worker::Repaint,
+    ) -> Self {
         let platform = filemar_platform::current();
         let locations = Arc::new(OnceLock::new());
         let cell = locations.clone();
@@ -144,13 +149,13 @@ impl Shared {
         }
     }
 
-    pub fn get(cx: &App) -> &Shared {
+    pub(crate) fn get(cx: &App) -> &Shared {
         cx.global::<Shared>()
     }
 
     /// Which paths are places with their own icon, and a version that changes only when they do (views compare it
     /// to mark their items again). Built again when the locations were read or the network monitor looked again.
-    pub fn places(&self) -> (Arc<crate::places::Places>, u64) {
+    pub(crate) fn places(&self) -> (Arc<crate::places::Places>, u64) {
         let net = self.network.snapshot();
         let locations = self.locations.get();
         let key = (locations.is_some(), net.version);
@@ -168,7 +173,7 @@ impl Shared {
     }
 
     /// Saves the settings in the background; call `cx.refresh_windows()` afterwards so every window follows.
-    pub fn save_settings(&mut self, cx: &mut App) {
+    pub(crate) fn save_settings(&mut self, cx: &mut App) {
         apply_global(&self.settings, &self.system_language);
         crate::commands::keymap::apply(&self.settings.shortcuts, cx);
         self.network.set_pair_folders(pair_folders(&self.settings));
@@ -178,19 +183,19 @@ impl Shared {
     }
 
     /// Another filemar process owns the session (single instance off): this one neither restores nor saves it.
-    pub fn separate(&mut self) {
+    pub(crate) fn separate(&mut self) {
         self.separate = true;
         self.session_saver.disable();
     }
 
     /// Writes `session` in the background.
-    pub fn save_session(&mut self) {
+    pub(crate) fn save_session(&mut self) {
         self.session_dirty = false;
         self.session_saver.send(self.session.clone());
     }
 
     /// Writes the pending settings and session and stops the saver threads (at exit).
-    pub fn finish(&mut self) {
+    pub(crate) fn finish(&mut self) {
         self.session_saver.send(self.session.clone());
         self.session_saver.finish();
         self.settings_saver.finish();
@@ -199,19 +204,19 @@ impl Shared {
 
     /// The shells to choose from: the installed ones (default first) and the user's own from the settings; `None`
     /// while the installed ones are still being looked for.
-    pub fn shell_list(&self) -> Option<Vec<ShellInfo>> {
+    pub(crate) fn shell_list(&self) -> Option<Vec<ShellInfo>> {
         let detected = self.shells.get()?;
         let style = filemar_core::copy_path::PathStyle::native();
         Some(filemar_core::launch::with_custom_shells(detected, &self.settings.custom_shells, style))
     }
 
     /// The cards of stored files that could not be read in full, oldest first.
-    pub fn store_notices(&self) -> &[StoreNotice] {
+    pub(crate) fn store_notices(&self) -> &[StoreNotice] {
         &self.store_notices
     }
 
     /// Shows `notice` in every window (instead of an earlier one of the same store).
-    pub fn show_store_notice(notice: StoreNotice, cx: &mut App) {
+    pub(crate) fn show_store_notice(notice: StoreNotice, cx: &mut App) {
         cx.update_global::<Shared, _>(|s, _| {
             s.store_notices.retain(|n| n.store != notice.store);
             s.store_notices.push(notice);
@@ -220,20 +225,20 @@ impl Shared {
     }
 
     /// Closes the card of `store` in every window.
-    pub fn close_store_notice(store: Store, cx: &mut App) {
+    pub(crate) fn close_store_notice(store: Store, cx: &mut App) {
         cx.update_global::<Shared, _>(|s, _| s.store_notices.retain(|n| n.store != store));
         cx.refresh_windows();
     }
 
     /// Records a visited folder for the recent folders list.
-    pub fn visited(&mut self, folder: &std::path::Path) {
+    pub(crate) fn visited(&mut self, folder: &std::path::Path) {
         let case = filemar_platform::current().path_case();
         self.session.recent_folders.visit(&folder.to_string_lossy(), case);
     }
 }
 
 /// Changes the settings, saves them and lets every window follow.
-pub fn update_settings(cx: &mut App, f: impl FnOnce(&mut Settings)) {
+pub(crate) fn update_settings(cx: &mut App, f: impl FnOnce(&mut Settings)) {
     cx.update_global::<Shared, _>(|s, cx| {
         f(&mut s.settings);
         s.save_settings(cx);
@@ -242,7 +247,7 @@ pub fn update_settings(cx: &mut App, f: impl FnOnce(&mut Settings)) {
 }
 
 /// Shows a card when the tag index, read on its own thread, could not be read in full.
-pub fn watch_tag_index(cx: &mut App) {
+pub(crate) fn watch_tag_index(cx: &mut App) {
     let Some(loaded) = cx.update_global::<Shared, _>(|s, _| s.tag_index.take_report()) else { return };
     cx.spawn(async move |cx| {
         let Ok(report) = loaded.await else { return };
@@ -280,7 +285,7 @@ fn apply_global(settings: &Settings, system_language: &str) {
 /// The volumes as they are now, read when a drag starts: a stick mounted a minute ago is a volume of its own
 /// (a drop there copies), one that is gone is none any more. The drives come from the network monitor, which
 /// follows mounts; the locations read at the start only add what it does not list.
-pub fn current_volumes(cx: &App) -> Arc<Vec<PathBuf>> {
+pub(crate) fn current_volumes(cx: &App) -> Arc<Vec<PathBuf>> {
     let shared = Shared::get(cx);
     let net = shared.network.snapshot();
     let mut found = volumes(&net.drives);

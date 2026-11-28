@@ -21,7 +21,7 @@ use gpui::{
 
 /// How a saved session is opened.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum OpenMode {
+pub(crate) enum OpenMode {
     NewWindow,
     /// Its tabs are added at the end of this window.
     Add,
@@ -34,7 +34,7 @@ pub enum OpenMode {
 
 /// What the dialog asks the window to do.
 #[derive(Clone, Debug)]
-pub enum SessionAction {
+pub(crate) enum SessionAction {
     /// Save the window's tabs under this name (a session with the same name is replaced).
     Save(String),
     Open(usize, OpenMode),
@@ -47,12 +47,12 @@ pub enum SessionAction {
     Close,
 }
 
-pub struct TabSessions {
+pub(crate) struct TabSessions {
     name: Entity<TextInput>,
     /// The session being renamed and its field.
     renaming: Option<(usize, Entity<TextInput>, Subscription)>,
     /// The last deleted session (offered for undo).
-    pub deleted: Option<SavedTabSession>,
+    pub(crate) deleted: Option<SavedTabSession>,
     tab_count: usize,
     /// "Replace tabs" of a session waits for confirmation: the session (by name and save time, not by its index,
     /// which a delete or a save shifts) and the question.
@@ -79,7 +79,7 @@ impl Focusable for TabSessions {
 
 impl TabSessions {
     /// `tab_count`: tabs of the window (the save line names it).
-    pub fn new(tab_count: usize, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub(crate) fn new(tab_count: usize, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let name = cx.new(|cx| TextInput::new(window, cx).with_placeholder(t("sessions.e_g_project_x")));
         let sub = cx.subscribe(&name, |this, _, e: &InputEvent, cx| match e {
             InputEvent::Submit => this.save(cx),
@@ -99,12 +99,12 @@ impl TabSessions {
     }
 
     /// Remembers a session the window deleted (for Undo).
-    pub fn set_deleted(&mut self, session: Option<SavedTabSession>) {
+    pub(crate) fn set_deleted(&mut self, session: Option<SavedTabSession>) {
         self.deleted = session;
     }
 
     /// "Replace tabs" of session `i` would close pinned tabs or end shells: the row asks `question` first.
-    pub fn ask_replace(&mut self, i: usize, question: String, cx: &App) {
+    pub(crate) fn ask_replace(&mut self, i: usize, question: String, cx: &App) {
         self.confirm_replace = Shared::get(cx).session.tab_sessions.get(i).map(|s| (key(s), question));
     }
 

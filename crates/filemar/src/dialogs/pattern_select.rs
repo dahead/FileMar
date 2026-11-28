@@ -15,7 +15,7 @@ use gpui::{
 };
 
 /// The dialog's answer.
-pub enum PatternEvent {
+pub(crate) enum PatternEvent {
     Cancel,
     /// Apply `pattern` (select, or deselect with `select = false`).
     Apply {
@@ -24,7 +24,7 @@ pub enum PatternEvent {
     },
 }
 
-pub struct PatternSelect {
+pub(crate) struct PatternSelect {
     list: Entity<FileList>,
     select: bool,
     input: Entity<TextInput>,
@@ -43,7 +43,7 @@ impl Focusable for PatternSelect {
 impl PatternSelect {
     /// `last` is the pattern used last in this window (preselected, so Enter repeats it); the dialog starts with
     /// "Select".
-    pub fn new(list: Entity<FileList>, last: &str, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub(crate) fn new(list: Entity<FileList>, last: &str, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let input = cx.new(|cx| {
             let mut input = TextInput::new(window, cx).with_placeholder("*.jpg; *.png");
             input.set_text(last, cx);

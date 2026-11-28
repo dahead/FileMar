@@ -51,7 +51,7 @@ pub(super) struct Live {
 
 impl Live {
     /// Whether something still moves (another frame is needed); what is over is dropped.
-    pub fn moving(&mut self, now: f64) -> bool {
+    pub(super) fn moving(&mut self, now: f64) -> bool {
         let age = |start: f64| (now - start) as f32;
         self.grows.retain(|g| age(g.1) < tm::LIVE_GROW.max(tm::LIVE_SPARK));
         self.falls.retain(|f| age(f.start) < tm::LIVE_CRUMBLE);

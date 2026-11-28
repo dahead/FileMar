@@ -19,20 +19,20 @@ use gpui::{
 
 /// A selected range: the unit under the anchor (cell, word or line) and the unit under the pointer.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Selection {
-    pub anchor: ((u64, usize), (u64, usize)),
-    pub head: ((u64, usize), (u64, usize)),
+pub(crate) struct Selection {
+    pub(crate) anchor: ((u64, usize), (u64, usize)),
+    pub(crate) head: ((u64, usize), (u64, usize)),
 }
 
 impl Selection {
     /// First and last selected cell (absolute line, column).
-    pub fn range(&self) -> ((u64, usize), (u64, usize)) {
+    pub(crate) fn range(&self) -> ((u64, usize), (u64, usize)) {
         (self.anchor.0.min(self.head.0), self.anchor.1.max(self.head.1))
     }
 }
 
 #[derive(Default)]
-pub struct RowCache {
+pub(crate) struct RowCache {
     stamp: u64,
     /// Background runs that differ from the default background: first column, end column, color.
     bgs: Vec<(usize, usize, Rgba)>,
@@ -41,31 +41,31 @@ pub struct RowCache {
 }
 
 #[derive(Default)]
-pub struct ViewState {
+pub(crate) struct ViewState {
     /// Lines scrolled back into the history (0 = following the output).
-    pub scroll: usize,
-    pub selection: Option<Selection>,
+    pub(crate) scroll: usize,
+    pub(crate) selection: Option<Selection>,
     /// How the selection grows while dragging: 1 = cells, 2 = words, 3 = lines.
-    pub select_by: u8,
+    pub(crate) select_by: u8,
     rows: Vec<RowCache>,
     cache_key: (usize, u32, u32),
     /// Top-left of the grid and the size of one cell (set when laying out; used for hit-testing).
-    pub origin: Point<Pixels>,
-    pub cell: Size<Pixels>,
+    pub(crate) origin: Point<Pixels>,
+    pub(crate) cell: Size<Pixels>,
     /// Grid size last sent to the shell.
-    pub size: Option<PtySize>,
+    pub(crate) size: Option<PtySize>,
     /// Fractional wheel lines not applied yet.
-    pub wheel: f32,
+    pub(crate) wheel: f32,
     /// Button held for mouse reporting, and the cell last reported.
-    pub mouse_down: Option<filemar_term::MouseButton>,
-    pub last_cell: (usize, usize),
+    pub(crate) mouse_down: Option<filemar_term::MouseButton>,
+    pub(crate) last_cell: (usize, usize),
     /// Unit under the press that started a selection drag.
-    pub drag_anchor: Option<((u64, usize), (u64, usize))>,
+    pub(crate) drag_anchor: Option<((u64, usize), (u64, usize))>,
 }
 
 impl ViewState {
     /// The cell under `pos` (clamped to the grid): visible row and column.
-    pub fn cell_at(&self, pos: Point<Pixels>, cols: usize, lines: usize) -> (usize, usize) {
+    pub(crate) fn cell_at(&self, pos: Point<Pixels>, cols: usize, lines: usize) -> (usize, usize) {
         let rel = pos - self.origin;
         let w = f32::from(self.cell.width).max(1.0);
         let h = f32::from(self.cell.height).max(1.0);
@@ -76,7 +76,7 @@ impl ViewState {
 }
 
 /// The terminal font and the size of one cell (height snapped to whole device pixels so rows do not blur).
-pub fn metrics(window: &Window) -> (Font, Size<Pixels>) {
+pub(crate) fn metrics(window: &Window) -> (Font, Size<Pixels>) {
     let font = mono_font(window);
     let ts = window.text_system();
     let id = ts.resolve_font(&font);
@@ -87,7 +87,7 @@ pub fn metrics(window: &Window) -> (Font, Size<Pixels>) {
 }
 
 /// Columns and rows that fit into `bounds`.
-pub fn grid_size(bounds: Bounds<Pixels>, cell: Size<Pixels>) -> (u16, u16) {
+pub(crate) fn grid_size(bounds: Bounds<Pixels>, cell: Size<Pixels>) -> (u16, u16) {
     let w = f32::from(bounds.size.width) - 2.0 * m::TERMINAL_PAD;
     let h = f32::from(bounds.size.height) - 2.0 * m::TERMINAL_PAD;
     let cols = (w / f32::from(cell.width)).floor().clamp(2.0, 1000.0) as u16;
@@ -96,10 +96,10 @@ pub fn grid_size(bounds: Bounds<Pixels>, cell: Size<Pixels>) -> (u16, u16) {
 }
 
 /// The grid of one session.
-pub struct TerminalElement {
-    pub session: Entity<TermSession>,
-    pub palette: &'static Palette,
-    pub focused: bool,
+pub(crate) struct TerminalElement {
+    pub(crate) session: Entity<TermSession>,
+    pub(crate) palette: &'static Palette,
+    pub(crate) focused: bool,
 }
 
 impl IntoElement for TerminalElement {
@@ -112,7 +112,7 @@ impl IntoElement for TerminalElement {
 
 /// What prepaint hands to paint: the row caches (taken from the session and put back after painting), the
 /// selected columns per row and the cursor.
-pub struct Frame {
+pub(crate) struct Frame {
     rows: Vec<RowCache>,
     selected: Vec<Option<(usize, usize)>>,
     cursor: Option<(usize, usize, f32, CursorShape, Option<ShapedLine>)>,

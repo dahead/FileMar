@@ -60,13 +60,13 @@ type ItemsKey = (ViewStamp, u64, SortKey);
 /// The items in the skyline's order, and each item's position in it (`u32::MAX`: not shown).
 #[derive(Default)]
 pub(super) struct Order {
-    pub by_pos: Vec<ItemIx>,
+    pub(crate) by_pos: Vec<ItemIx>,
     item_pos: ItemVec<u32>,
 }
 
 impl Order {
     /// The position of `item` in the skyline's order.
-    pub fn pos_of(&self, item: ItemIx) -> Option<usize> {
+    pub(super) fn pos_of(&self, item: ItemIx) -> Option<usize> {
         self.item_pos.get(item).filter(|&&p| p != u32::MAX).map(|&p| p as usize)
     }
 }

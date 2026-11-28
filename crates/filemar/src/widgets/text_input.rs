@@ -16,7 +16,7 @@ use unicode_segmentation::UnicodeSegmentation as _;
 
 /// What the field tells its owner.
 #[derive(Clone, Debug)]
-pub enum InputEvent {
+pub(crate) enum InputEvent {
     /// The text changed (every keystroke).
     Changed,
     /// Enter.
@@ -34,7 +34,7 @@ pub enum InputEvent {
     Paste,
 }
 
-pub struct TextInput {
+pub(crate) struct TextInput {
     pub(super) focus: FocusHandle,
     pub(super) content: String,
     pub(super) placeholder: SharedString,
@@ -51,12 +51,12 @@ pub struct TextInput {
     /// Undo and redo.
     pub(super) history: History,
     /// Report Up/Down/Tab instead of ignoring them.
-    pub forward_keys: bool,
+    pub(crate) forward_keys: bool,
     /// A password: shown as stars, never copied.
-    pub masked: bool,
+    pub(crate) masked: bool,
     /// Ctrl+V / Shift+Insert are reported as `InputEvent::Paste` and the owner inserts the text
     /// ([`TextInput::insert_pasted`]), e.g. the address bar cleaning up a pasted path.
-    pub owner_pastes: bool,
+    pub(crate) owner_pastes: bool,
     /// Several lines ([`TextInput::multiline`]).
     pub(super) area: Option<super::text_area::Area>,
     /// A file or folder name being renamed ([`TextInput::set_name`]): whether it is a folder (no extension).
@@ -77,7 +77,7 @@ impl Focusable for TextInput {
 }
 
 impl TextInput {
-    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         // A Tab stop: dialogs move through their fields and controls with Tab (`focus::dialog_keys`).
         let focus = cx.focus_handle().tab_stop(true);
         cx.on_blur(&focus, window, |_, _, cx| cx.emit(InputEvent::Blur)).detach();
@@ -102,21 +102,21 @@ impl TextInput {
         }
     }
 
-    pub fn with_placeholder(mut self, text: impl Into<SharedString>) -> Self {
+    pub(crate) fn with_placeholder(mut self, text: impl Into<SharedString>) -> Self {
         self.placeholder = text.into();
         self
     }
 
-    pub fn text(&self) -> &str {
+    pub(crate) fn text(&self) -> &str {
         &self.content
     }
 
-    pub fn set_placeholder(&mut self, text: impl Into<SharedString>) {
+    pub(crate) fn set_placeholder(&mut self, text: impl Into<SharedString>) {
         self.placeholder = text.into();
     }
 
     /// Replaces the text; the caret goes to the end. Emits no [`InputEvent::Changed`].
-    pub fn set_text(&mut self, text: impl Into<String>, cx: &mut Context<Self>) {
+    pub(crate) fn set_text(&mut self, text: impl Into<String>, cx: &mut Context<Self>) {
         self.history.clear();
         self.content = text.into();
         self.selected = self.content.len()..self.content.len();
@@ -126,7 +126,7 @@ impl TextInput {
     }
 
     /// Selects `range` (byte offsets, clamped to character boundaries), e.g. the name without the extension.
-    pub fn select(&mut self, range: Range<usize>, cx: &mut Context<Self>) {
+    pub(crate) fn select(&mut self, range: Range<usize>, cx: &mut Context<Self>) {
         self.selected = self.char_floor(range.start)..self.char_floor(range.end);
         self.reversed = false;
         cx.notify();
@@ -134,7 +134,7 @@ impl TextInput {
 
     /// A file or folder name to rename: sets it and selects the name without its extension; further
     /// [`Self::next_name_part`] calls (F2) cycle the selection (`path::rename_selection`).
-    pub fn set_name(&mut self, name: impl Into<String>, is_dir: bool, cx: &mut Context<Self>) {
+    pub(crate) fn set_name(&mut self, name: impl Into<String>, is_dir: bool, cx: &mut Context<Self>) {
         self.set_text(name, cx);
         self.name_is_dir = Some(is_dir);
         let range = filemar_fs::path::rename_selection(&self.content, is_dir, None);
@@ -143,35 +143,35 @@ impl TextInput {
 
     /// F2 while a name set by [`Self::set_name`] is edited: selects the next part of the name, the typed text
     /// stays. Nothing for other fields.
-    pub fn next_name_part(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn next_name_part(&mut self, cx: &mut Context<Self>) {
         let Some(is_dir) = self.name_is_dir else { return };
         let range = filemar_fs::path::rename_selection(&self.content, is_dir, Some(self.selected.clone()));
         self.select(range, cx);
     }
 
-    pub fn select_all(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn select_all(&mut self, cx: &mut Context<Self>) {
         self.select(0..self.content.len(), cx);
     }
 
     /// The selected bytes (empty at the caret).
-    pub fn selection(&self) -> Range<usize> {
+    pub(crate) fn selection(&self) -> Range<usize> {
         self.selected.clone()
     }
 
     /// Puts `text` in place of `range` (byte offsets, clamped to character boundaries) as one undo step, the caret
     /// after it; for owners that paste themselves (`owner_pastes`).
-    pub fn insert_pasted(&mut self, range: Range<usize>, text: &str, cx: &mut Context<Self>) {
+    pub(crate) fn insert_pasted(&mut self, range: Range<usize>, text: &str, cx: &mut Context<Self>) {
         let range = self.char_floor(range.start)..self.char_floor(range.end.max(range.start));
         self.edit(Edit::Other, range, text, cx);
     }
 
     /// Gives `input` the keyboard focus.
-    pub fn focus(input: &gpui::Entity<TextInput>, window: &mut Window, cx: &mut App) {
+    pub(crate) fn focus(input: &gpui::Entity<TextInput>, window: &mut Window, cx: &mut App) {
         let focus = input.read(cx).focus.clone();
         window.focus(&focus, cx);
     }
 
-    pub fn is_focused(&self, window: &Window) -> bool {
+    pub(crate) fn is_focused(&self, window: &Window) -> bool {
         self.focus.is_focused(window)
     }
 

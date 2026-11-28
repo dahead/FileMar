@@ -17,13 +17,13 @@ use std::collections::HashMap;
 #[derive(Default)]
 pub(super) struct Stacks {
     /// The files of each stack by its front file (which comes first), and the front file by each of them.
-    pub stacks: HashMap<ItemIx, Vec<ItemIx>>,
-    pub stack_of: HashMap<ItemIx, ItemIx>,
+    pub(crate) stacks: HashMap<ItemIx, Vec<ItemIx>>,
+    pub(crate) stack_of: HashMap<ItemIx, ItemIx>,
     /// The first file of each stack in the list's order (by front file), and each stacked file's list position.
     stack_first: HashMap<ItemIx, ItemIx>,
     stack_pos: HashMap<ItemIx, usize>,
     /// The items that are duplicates in a comparison (critters in the cleanup mode).
-    pub dupes: std::collections::HashSet<ItemIx>,
+    pub(crate) dupes: std::collections::HashSet<ItemIx>,
 }
 
 impl Plat {

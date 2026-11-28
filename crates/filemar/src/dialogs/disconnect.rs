@@ -16,7 +16,7 @@ use gpui::{
 use std::path::PathBuf;
 
 #[derive(Clone)]
-pub enum DisconnectEvent {
+pub(crate) enum DisconnectEvent {
     Close,
     /// Disconnect the drive or mount at this path.
     Disconnect(PathBuf),
@@ -24,7 +24,7 @@ pub enum DisconnectEvent {
     Forget(String),
 }
 
-pub struct Disconnect {
+pub(crate) struct Disconnect {
     focus: FocusHandle,
 }
 
@@ -44,7 +44,7 @@ struct Entry {
 }
 
 impl Disconnect {
-    pub fn new(cx: &mut Context<Self>) -> Self {
+    pub(crate) fn new(cx: &mut Context<Self>) -> Self {
         // The list follows the network monitor and the settings.
         cx.observe_global::<Shared>(|_, cx| cx.notify()).detach();
         Self { focus: cx.focus_handle() }

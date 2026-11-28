@@ -18,19 +18,19 @@ use gpui::{App, Context, ParentElement as _, StatefulInteractiveElement as _, St
 use std::rc::Rc;
 
 /// What the saved searches' list needs from the window.
-pub trait SavedSearchHost {
+pub(crate) trait SavedSearchHost {
     /// The dialog of the saved search `name`, or of a new one (`None`); the settings open again when it closes.
     fn edit(&self, name: Option<String>, window: &mut Window, cx: &mut App);
 }
 
 /// A search the user removed here, for "Undo".
-pub struct Removed {
+pub(crate) struct Removed {
     search: SavedSearch,
     index: usize,
 }
 
 /// Settings → Navigation pane → Saved searches.
-pub fn rows(d: &mut SettingsDialog, r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
+pub(crate) fn rows(d: &mut SettingsDialog, r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
     let p = r.p;
     r.section(super::SAVED_SEARCHES_SECTION);
     let help = t("prefs.saved_searches_help");

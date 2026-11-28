@@ -34,77 +34,77 @@ pub(super) struct ListCore {
     mode: ViewMode,
     /// The shown folder's items; shared so a worker can read it without a copy (comparing the two lists). Change it
     /// only through `listing_mut` / `set_listing` (`content.rs`), which keep the versions below.
-    pub listing: Arc<Listing>,
+    pub(crate) listing: Arc<Listing>,
     /// Name → item index for applying watcher changes; reset whenever the listing is replaced.
-    pub names: NameIndex,
+    pub(crate) names: NameIndex,
     /// Bumped whenever the items change (in place or replaced).
-    pub content_version: u64,
+    pub(crate) content_version: u64,
     /// Bumped whenever item indices stop meaning the same items (a listing with other names replaced it). Within
     /// one epoch (and load) the listing only grows and its items are only marked removed, never taken out:
     /// `Listing` has no other changes, and `set_listing` keeps the epoch only for the same names (same length). So
     /// an index once valid stays in range while the [`super::content::IndexStamp`] is the same.
-    pub index_epoch: u64,
+    pub(crate) index_epoch: u64,
     /// Shown items in order (hidden and filtered items removed; grouped in details with "Group by"): read through
     /// [`Self::view`], changed only through [`Self::view_mut`].
     view: Vec<ItemIx>,
-    pub sel: Selection,
+    pub(crate) sel: Selection,
     /// Items selected below the shown folder (the library's books on subfolder shelves), beside `sel`.
-    pub deep: deep::DeepSelection,
-    pub sort: SortOrder,
-    pub show_hidden: bool,
+    pub(crate) deep: deep::DeepSelection,
+    pub(crate) sort: SortOrder,
+    pub(crate) show_hidden: bool,
     /// Bumped whenever the shown items change (sorting, filtering, new items).
-    pub view_version: u64,
+    pub(crate) view_version: u64,
     /// Geometry of the last paint, for keyboard navigation and the rename field.
-    pub layout: Layout,
+    pub(crate) layout: Layout,
     /// Window position of the content origin (scrolled) in the last paint.
-    pub origin: V2,
+    pub(crate) origin: V2,
     /// The list's body in window coordinates (below the header in the details view) in the last paint.
-    pub body: geom::Rect,
-    pub scroll: scroll::ScrollState,
+    pub(crate) body: geom::Rect,
+    pub(crate) scroll: scroll::ScrollState,
     /// The keyboard was used last: show the focus ring on the cursor item.
-    pub keyboard_focus: bool,
+    pub(crate) keyboard_focus: bool,
     /// The other half of the shown split view: its selection is drawn in the inactive (gray) color.
-    pub inactive: bool,
-    pub pointer: pointer::PointerState,
+    pub(crate) inactive: bool,
+    pub(crate) pointer: pointer::PointerState,
     /// Row of the folder item a drag is over (drawn as the drop target).
-    pub drop_row: Option<usize>,
+    pub(crate) drop_row: Option<usize>,
     /// Time of the last edge-scroll step of a drag over the list.
-    pub drag_tick: Option<std::time::Instant>,
-    pub async_tx: Sender<Async>,
+    pub(crate) drag_tick: Option<std::time::Instant>,
+    pub(crate) async_tx: Sender<Async>,
     /// Bumped whenever other items are shown (navigation, reload).
-    pub load_generation: u64,
+    pub(crate) load_generation: u64,
     /// Generation of the icon requests for the shown items and the load generation it is for.
-    pub icon_generation: IconGeneration,
-    pub focus: FocusHandle,
+    pub(crate) icon_generation: IconGeneration,
+    pub(crate) focus: FocusHandle,
     /// Called by worker threads; wakes the foreground task that takes their results.
-    pub wake: Wake,
+    pub(crate) wake: Wake,
     /// The palette of the last render.
-    pub palette: &'static Palette,
+    pub(crate) palette: &'static Palette,
 }
 
 impl ListCore {
     /// The shown items in order.
-    pub fn view(&self) -> &[ItemIx] {
+    pub(super) fn view(&self) -> &[ItemIx] {
         &self.view
     }
 
     /// The shown items and the selection, to change the selection along them.
-    pub fn view_and_sel(&mut self) -> (&[ItemIx], &mut Selection) {
+    pub(super) fn view_and_sel(&mut self) -> (&[ItemIx], &mut Selection) {
         (&self.view, &mut self.sel)
     }
 
     /// How many items the shown items' storage holds (the memory budget).
-    pub fn view_capacity(&self) -> usize {
+    pub(super) fn view_capacity(&self) -> usize {
         self.view.capacity()
     }
 
     /// The shown items for a change: bumps `view_version`, so what was built from them is built again.
-    pub fn view_mut(&mut self) -> &mut Vec<ItemIx> {
+    pub(super) fn view_mut(&mut self) -> &mut Vec<ItemIx> {
         self.view_version += 1;
         &mut self.view
     }
 
-    pub fn new(
+    pub(super) fn new(
         mode: ViewMode,
         sort: SortOrder,
         show_hidden: bool,
@@ -144,41 +144,41 @@ impl ListCore {
     }
 
     /// The shown folder's path.
-    pub fn folder(&self) -> &Path {
+    pub(super) fn folder(&self) -> &Path {
         self.folder.path()
     }
 
     /// The shown folder with its kind.
-    pub fn place(&self) -> &Place {
+    pub(super) fn place(&self) -> &Place {
         &self.folder
     }
 
     /// Shows `folder` from now on: the only place the folder changes; its kind is parsed here.
-    pub fn set_folder(&mut self, folder: PathBuf) {
+    pub(super) fn set_folder(&mut self, folder: PathBuf) {
         self.folder = crate::archive::place(folder);
     }
 
     /// The shown folder, leaving none (the list's items go to the cache).
-    pub fn take_folder(&mut self) -> PathBuf {
+    pub(super) fn take_folder(&mut self) -> PathBuf {
         std::mem::take(&mut self.folder).into_path()
     }
 
     /// Parses the folder again: the folder reader learned whether a name like `backup.zip` is an archive or a real
     /// folder. Returns whether its kind changed.
-    pub fn reparse_folder(&mut self) -> bool {
+    pub(super) fn reparse_folder(&mut self) -> bool {
         let folder = std::mem::take(&mut self.folder);
         let before = folder.kind().clone();
         self.folder = folder.reparse(&crate::archive::LearnedFolders);
         *self.folder.kind() != before
     }
 
-    pub fn mode(&self) -> ViewMode {
+    pub(super) fn mode(&self) -> ViewMode {
         self.mode
     }
 
     /// Sets the mode and returns the one before; only `FileList::switch_mode` calls this, so it runs the views'
     /// enter and leave.
-    pub fn replace_mode(&mut self, mode: ViewMode) -> ViewMode {
+    pub(super) fn replace_mode(&mut self, mode: ViewMode) -> ViewMode {
         std::mem::replace(&mut self.mode, mode)
     }
 

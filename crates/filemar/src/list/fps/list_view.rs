@@ -101,7 +101,7 @@ impl ListView for Fps {
 
 impl FileList {
     /// Whether this list's first-person view holds the pointer captured.
-    pub fn holds_pointer(&self) -> bool {
+    pub(crate) fn holds_pointer(&self) -> bool {
         self.read_views(|v, vcx| v.fps.holds_pointer(vcx))
     }
 }

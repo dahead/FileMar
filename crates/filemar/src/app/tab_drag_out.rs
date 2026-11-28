@@ -37,11 +37,11 @@ impl Render for NoGhost {
 
 /// Tabs carried by a system drag.
 #[derive(Debug, PartialEq)]
-pub struct Carried {
-    pub pid: u32,
+pub(super) struct Carried {
+    pub(crate) pid: u32,
     /// Session id of their window.
-    pub window: String,
-    pub ids: Vec<u64>,
+    pub(crate) window: String,
+    pub(crate) ids: Vec<u64>,
 }
 
 impl Carried {
@@ -61,7 +61,7 @@ impl Carried {
     }
 
     /// The tabs a drag from outside carries (`None`: it carries files).
-    pub fn from_paths(paths: &ExternalPaths) -> Option<Carried> {
+    pub(super) fn from_paths(paths: &ExternalPaths) -> Option<Carried> {
         match paths.paths() {
             [one] => Carried::parse(one),
             _ => None,
@@ -90,7 +90,7 @@ fn payload(token: &TabDragToken, _: &mut Window, cx: &mut App) -> Option<Externa
 
 /// A drop of `paths` on window `window`: when it carries tabs, they come to this window at the pointer's x (and
 /// the drop is handled).
-pub fn drop_carried_tabs(paths: &ExternalPaths, window: &mut Window, cx: &mut App) -> bool {
+pub(super) fn drop_carried_tabs(paths: &ExternalPaths, window: &mut Window, cx: &mut App) -> bool {
     let Some(carried) = Carried::from_paths(paths) else { return false };
     let x = f32::from(window.mouse_position().x);
     if let Some(root) = window.root::<Root>().flatten() {
@@ -100,7 +100,7 @@ pub fn drop_carried_tabs(paths: &ExternalPaths, window: &mut Window, cx: &mut Ap
 }
 
 /// Whether a drag from outside carries tabs (no drop target highlights for it).
-pub fn carries_tabs(paths: &ExternalPaths) -> bool {
+pub(super) fn carries_tabs(paths: &ExternalPaths) -> bool {
     Carried::from_paths(paths).is_some()
 }
 

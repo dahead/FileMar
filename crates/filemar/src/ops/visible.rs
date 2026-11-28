@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 const CLAIM_GRACE: Duration = Duration::from_millis(500);
 
 /// Removes the finished cards without errors whose time is up (see [`Operations::expire`]).
-pub fn expire(cx: &mut App) {
+pub(crate) fn expire(cx: &mut App) {
     let auto_hide = crate::shared::Shared::get(cx).settings.ops_panel_auto_close;
     if Operations::get(cx).expiring(auto_hide, Instant::now()) {
         cx.update_global::<Operations, _>(|ops, _| ops.expire(auto_hide, Instant::now()));
@@ -21,7 +21,7 @@ pub fn expire(cx: &mut App) {
 impl Operations {
     /// Whether `window` would get cards from [`Operations::claim_cards`] (read-only check first, so observers
     /// only change the global when there is something to claim).
-    pub fn wants_cards(&self, window: &str) -> bool {
+    pub(crate) fn wants_cards(&self, window: &str) -> bool {
         let now = Instant::now();
         self.tasks
             .iter()
@@ -30,7 +30,7 @@ impl Operations {
 
     /// `window` shows the cards of its operations that take long, wait for a decision or failed (and of other
     /// windows' operations nobody took). True when one of them waits for a decision.
-    pub fn claim_cards(&mut self, window: &str) -> bool {
+    pub(crate) fn claim_cards(&mut self, window: &str) -> bool {
         let now = Instant::now();
         let mut decision = false;
         for task in &mut self.tasks {
@@ -46,16 +46,16 @@ impl Operations {
     }
 
     /// The operations whose cards `window` shows, oldest first.
-    pub fn cards<'a>(&'a self, window: &'a str) -> impl Iterator<Item = &'a Task> {
+    pub(crate) fn cards<'a>(&'a self, window: &'a str) -> impl Iterator<Item = &'a Task> {
         self.tasks.iter().filter(move |t| t.card.as_deref() == Some(window))
     }
 
-    pub fn has_cards(&self, window: &str) -> bool {
+    pub(crate) fn has_cards(&self, window: &str) -> bool {
         self.cards(window).next().is_some()
     }
 
     /// ✕ on a card: a running operation goes on without its card, a finished one is removed.
-    pub fn hide(&mut self, id: u64) {
+    pub(crate) fn hide(&mut self, id: u64) {
         if let Some(task) = self.task_mut(id) {
             task.card = None;
         }
@@ -63,7 +63,7 @@ impl Operations {
     }
 
     /// ✕ on the summary card: every card of `window` goes, the operations go on. Returns how many of them still run.
-    pub fn hide_all(&mut self, window: &str) -> usize {
+    pub(crate) fn hide_all(&mut self, window: &str) -> usize {
         let shown_here = |t: &Task| t.card.as_deref() == Some(window);
         self.retire(|t| shown_here(t) && t.is_finished() && t.error_count() == 0);
         let mut running = 0;
@@ -77,12 +77,12 @@ impl Operations {
     }
 
     /// Whether an operation waits for the user (paused, held, a conflict to decide): it never ends on its own.
-    pub fn stalled(&self) -> bool {
+    pub(crate) fn stalled(&self) -> bool {
         self.tasks.iter().any(|t| !t.is_finished() && (t.is_paused() || t.conflict.is_some()))
     }
 
     /// Every operation that waits for the user shows its card in the next window that looks (its own may be gone).
-    pub fn want_stalled_cards(&mut self) {
+    pub(crate) fn want_stalled_cards(&mut self) {
         let now = Instant::now();
         let at_once = now.checked_sub(CLAIM_GRACE).unwrap_or(now);
         for task in &mut self.tasks {
@@ -95,7 +95,7 @@ impl Operations {
     /// `window` closed: its cards go (finished operations expire and reach the history, running ones go on without
     /// a card), its undo entries and refused messages go with its undo stack, and the operations it started that still
     /// run belong to no window, so their undo entries are not kept for a window that never takes them.
-    pub fn window_closed(&mut self, window: &str) {
+    pub(crate) fn window_closed(&mut self, window: &str) {
         for task in &mut self.tasks {
             if task.card.as_deref() == Some(window) {
                 task.card = None;
@@ -112,7 +112,7 @@ impl Operations {
     }
 
     /// The pointer entered (`true`) or left the cards of `window`.
-    pub fn set_hover(&mut self, window: &str, hovered: bool) {
+    pub(crate) fn set_hover(&mut self, window: &str, hovered: bool) {
         if hovered {
             self.hover = Some(window.to_owned());
         } else if self.hover.as_deref() == Some(window) {
@@ -121,13 +121,13 @@ impl Operations {
     }
 
     /// Whether [`Operations::expire`] would remove anything.
-    pub fn expiring(&self, auto_hide: bool, now: Instant) -> bool {
+    pub(crate) fn expiring(&self, auto_hide: bool, now: Instant) -> bool {
         self.tasks.iter().any(|t| self.expired(t, auto_hide, now))
     }
 
     /// Removes the finished operations without errors that ended [`DONE_SHOWN`] ago: always when no window shows
     /// their card, else only with `auto_hide` (the setting) and not while the pointer is on that window's cards.
-    pub fn expire(&mut self, auto_hide: bool, now: Instant) {
+    pub(crate) fn expire(&mut self, auto_hide: bool, now: Instant) {
         let gone: Vec<u64> = self.tasks.iter().filter(|t| self.expired(t, auto_hide, now)).map(|t| t.id).collect();
         self.retire(|t| gone.contains(&t.id));
     }

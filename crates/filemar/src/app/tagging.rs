@@ -102,7 +102,7 @@ impl Root {
     }
 
     /// Items dropped on a tag in the navigation pane get it.
-    pub fn tag_paths(&mut self, paths: Vec<PathBuf>, name: &str, cx: &mut Context<Self>) {
+    pub(crate) fn tag_paths(&mut self, paths: Vec<PathBuf>, name: &str, cx: &mut Context<Self>) {
         self.set_tag_on(paths, name, true, cx);
     }
 

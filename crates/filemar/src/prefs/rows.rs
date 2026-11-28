@@ -15,17 +15,17 @@ use gpui::{
     StatefulInteractiveElement as _, Styled as _, div, prelude::FluentBuilder as _, px,
 };
 
-pub use crate::shared::update_settings;
+pub(crate) use crate::shared::update_settings;
 
 /// A change of the settings waiting to be applied.
-pub type SettingsChange = Box<dyn FnOnce(&mut Settings)>;
+pub(crate) type SettingsChange = Box<dyn FnOnce(&mut Settings)>;
 
 /// How long typing in a settings field pauses before the change is applied.
 const TYPING_PAUSE: std::time::Duration = std::time::Duration::from_millis(300);
 
 /// A change typed into a settings field: applied with [`update_settings`] once typing pauses (or the settings
 /// window closes), not for every keystroke – each application saves and redraws every window.
-pub fn update_settings_typed(
+pub(crate) fn update_settings_typed(
     d: &mut SettingsDialog,
     cx: &mut Context<SettingsDialog>,
     f: impl FnOnce(&mut Settings) + 'static,
@@ -39,7 +39,7 @@ pub fn update_settings_typed(
 
 impl SettingsDialog {
     /// Applies the typed changes that wait for a pause.
-    pub fn flush_typed(&mut self, cx: &mut App) {
+    pub(crate) fn flush_typed(&mut self, cx: &mut App) {
         self.typed_flush = None;
         let changes = std::mem::take(&mut self.typed);
         if !changes.is_empty() {
@@ -48,12 +48,12 @@ impl SettingsDialog {
     }
 }
 
-pub struct Rows<'a> {
+pub(crate) struct Rows<'a> {
     /// Lowercase search text ("" = not searching).
     filter: &'a str,
-    pub p: &'static Palette,
+    pub(crate) p: &'static Palette,
     /// Rows shown so far (searching: matches).
-    pub shown: usize,
+    pub(crate) shown: usize,
     pending_page: Option<&'static str>,
     pending_section: Option<&'static str>,
     /// The current section's heading matches the search: all its rows are shown.
@@ -65,14 +65,14 @@ pub struct Rows<'a> {
     /// Free elements of the card's row being built by [`Rows::add`] (lists, buttons, notes).
     block: Vec<AnyElement>,
     /// The open drop-down of the settings window.
-    pub menus: OpenMenu,
+    pub(crate) menus: OpenMenu,
     /// The heading of the section to scroll to (its text), and where it landed in the page column.
-    pub anchor: Option<&'static str>,
-    pub anchor_ix: Option<usize>,
+    pub(crate) anchor: Option<&'static str>,
+    pub(crate) anchor_ix: Option<usize>,
 }
 
 impl<'a> Rows<'a> {
-    pub fn new(filter: &'a str, p: &'static Palette, menus: OpenMenu) -> Self {
+    pub(crate) fn new(filter: &'a str, p: &'static Palette, menus: OpenMenu) -> Self {
         Rows {
             filter,
             p,
@@ -90,7 +90,7 @@ impl<'a> Rows<'a> {
         }
     }
 
-    pub fn searching(&self) -> bool {
+    pub(crate) fn searching(&self) -> bool {
         !self.filter.is_empty()
     }
 
@@ -100,7 +100,7 @@ impl<'a> Rows<'a> {
 
     /// Adds a free element to the open card's current row (or to the page when no card is open). Consecutive
     /// elements share one row; a setting row or [`Rows::end_row`] ends it.
-    pub fn add(&mut self, element: impl IntoElement) {
+    pub(crate) fn add(&mut self, element: impl IntoElement) {
         let element = element.into_any_element();
         if self.card.is_some() {
             self.block.push(element);
@@ -110,7 +110,7 @@ impl<'a> Rows<'a> {
     }
 
     /// Ends the row of free elements, so the next [`Rows::add`] starts a row of its own below a divider.
-    pub fn end_row(&mut self) {
+    pub(crate) fn end_row(&mut self) {
         if self.block.is_empty() {
             return;
         }
@@ -132,7 +132,7 @@ impl<'a> Rows<'a> {
     }
 
     /// Starts a page; while searching its title is shown above its first match.
-    pub fn page(&mut self, title: &'static str) {
+    pub(crate) fn page(&mut self, title: &'static str) {
         self.close_card();
         self.pending_section = None;
         self.section_matches = false;
@@ -151,7 +151,7 @@ impl<'a> Rows<'a> {
     }
 
     /// Starts a section with a heading.
-    pub fn section(&mut self, title: &'static str) {
+    pub(crate) fn section(&mut self, title: &'static str) {
         if self.searching() {
             self.pending_section = Some(title);
             self.section_matches = self.matches(title);
@@ -188,13 +188,13 @@ impl<'a> Rows<'a> {
     }
 
     /// The page column; call after the last page.
-    pub fn finish(mut self) -> Vec<AnyElement> {
+    pub(crate) fn finish(mut self) -> Vec<AnyElement> {
         self.close_card();
         self.column
     }
 
     /// Whether a row described by `texts` is shown; adds pending headings above the first one shown.
-    pub fn visible(&mut self, texts: &[&str]) -> bool {
+    pub(crate) fn visible(&mut self, texts: &[&str]) -> bool {
         if self.searching() && !self.section_matches && !texts.iter().any(|t| self.matches(t)) {
             return false;
         }
@@ -219,7 +219,7 @@ impl<'a> Rows<'a> {
     }
 
     /// Secondary text in the current row of free elements.
-    pub fn help(&mut self, text: &str) {
+    pub(crate) fn help(&mut self, text: &str) {
         if !text.is_empty() {
             let p = self.p;
             self.add(help_text(text.to_owned(), p));
@@ -227,14 +227,14 @@ impl<'a> Rows<'a> {
     }
 
     /// A setting row: `label` and `help` on the left, `control` on the right. Call after [`Rows::visible`].
-    pub fn setting(&mut self, label: &str, help: &str, control: impl IntoElement) {
+    pub(crate) fn setting(&mut self, label: &str, help: &str, control: impl IntoElement) {
         let p = self.p;
         let notes = (!help.is_empty()).then(|| help_text(help.to_owned(), p).into_any_element());
         self.setting_notes(label, notes.into_iter().collect(), control);
     }
 
     /// [`Rows::setting`] with any elements below the title (help in several parts, an error).
-    pub fn setting_notes(&mut self, label: &str, notes: Vec<AnyElement>, control: impl IntoElement) {
+    pub(crate) fn setting_notes(&mut self, label: &str, notes: Vec<AnyElement>, control: impl IntoElement) {
         self.end_row();
         let text = div()
             .flex()
@@ -249,7 +249,7 @@ impl<'a> Rows<'a> {
     }
 
     /// A setting whose control needs the row's full width (a long text field): title and help above it.
-    pub fn setting_below(&mut self, label: &str, help: &str, control: impl IntoElement) {
+    pub(crate) fn setting_below(&mut self, label: &str, help: &str, control: impl IntoElement) {
         self.end_row();
         let p = self.p;
         let row = row_frame()
@@ -268,11 +268,11 @@ impl<'a> Rows<'a> {
     }
 
     /// A switch for a setting; `set` stores the new value.
-    pub fn toggle(&mut self, label: &str, help: &str, value: bool, set: fn(&mut Settings, bool)) {
+    pub(crate) fn toggle(&mut self, label: &str, help: &str, value: bool, set: fn(&mut Settings, bool)) {
         self.toggle_enabled(label, help, value, true, set);
     }
 
-    pub fn toggle_enabled(
+    pub(crate) fn toggle_enabled(
         &mut self,
         label: &str,
         help: &str,
@@ -284,7 +284,7 @@ impl<'a> Rows<'a> {
     }
 
     /// [`Rows::toggle_enabled`] that the search also finds by `words` (not shown: other names users look for).
-    pub fn toggle_found_by(
+    pub(crate) fn toggle_found_by(
         &mut self,
         label: &str,
         help: &str,
@@ -303,7 +303,7 @@ impl<'a> Rows<'a> {
     }
 
     /// A drop-down with `options`; `set` stores the chosen value.
-    pub fn choice<T: Copy + PartialEq + 'static>(
+    pub(crate) fn choice<T: Copy + PartialEq + 'static>(
         &mut self,
         label: &str,
         help: &str,

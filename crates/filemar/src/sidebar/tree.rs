@@ -12,13 +12,13 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 /// Subfolders shown per folder; a larger folder ends with a row that opens it in the list.
-pub const MAX_CHILDREN: usize = 500;
+pub(super) const MAX_CHILDREN: usize = 500;
 
 /// Deepest level a tree row can have (the indent is a `u8`, and deeper trees do not fit the pane anyway).
 const MAX_DEPTH: u8 = 32;
 
 #[derive(Default)]
-pub struct Tree {
+pub(crate) struct Tree {
     /// Expanded rows, by section and folder (a folder can stand in several sections).
     expanded: HashSet<(Section, PathBuf)>,
     /// Subfolder names per folder, sorted; `None` while they are read for the first time.
@@ -31,19 +31,19 @@ pub struct Tree {
     /// read that ends last cannot bring back a deleted subfolder or drop a new one.
     reading: HashMap<PathBuf, u64>,
     /// Bumped when the set of expanded folders changes: the window watches them.
-    pub expanded_version: u64,
+    pub(crate) expanded_version: u64,
     /// Bumped on every change, so the pane rebuilds its rows.
-    pub version: u64,
+    pub(crate) version: u64,
     /// Whether hidden folders were included when the subfolders were read.
     hidden: bool,
 }
 
 /// A folder whose subfolders are to be read.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub struct Wanted {
-    pub folder: PathBuf,
+pub(crate) struct Wanted {
+    pub(crate) folder: PathBuf,
     /// Only these entries changed, and these are the subfolders known so far (`None`: read the whole folder).
-    pub changed: Option<(Vec<OsString>, Vec<OsString>)>,
+    pub(crate) changed: Option<(Vec<OsString>, Vec<OsString>)>,
 }
 
 impl Wanted {
@@ -52,7 +52,7 @@ impl Wanted {
     }
 
     /// The subfolders as they are now. Blocking: call it from a worker.
-    pub fn read(&self, reader: &dyn DirReader, show_hidden: bool) -> Vec<OsString> {
+    pub(crate) fn read(&self, reader: &dyn DirReader, show_hidden: bool) -> Vec<OsString> {
         match &self.changed {
             None => read_subfolders(reader, &self.folder, show_hidden),
             Some((changed, known)) => merge_subfolders(reader, &self.folder, known, changed, show_hidden),
@@ -61,17 +61,17 @@ impl Wanted {
 }
 
 impl Tree {
-    pub fn is_expanded(&self, section: Section, path: &Path) -> bool {
+    pub(crate) fn is_expanded(&self, section: Section, path: &Path) -> bool {
         self.expanded.contains(&(section, path.to_path_buf()))
     }
 
     /// Whether the folder is known to have no subfolders (no expander).
-    pub fn is_leaf(&self, path: &Path) -> bool {
+    pub(crate) fn is_leaf(&self, path: &Path) -> bool {
         matches!(self.children.get(path), Some(Some(c)) if c.is_empty())
     }
 
     /// Expands or collapses a row; expanding reads the folder (again).
-    pub fn toggle(&mut self, section: Section, path: &Path) {
+    pub(crate) fn toggle(&mut self, section: Section, path: &Path) {
         let key = (section, path.to_path_buf());
         if !self.expanded.remove(&key) {
             self.expanded.insert(key);
@@ -83,7 +83,7 @@ impl Tree {
     }
 
     /// Expands (`true`) or collapses a row; false when it already was so.
-    pub fn set_expanded(&mut self, section: Section, path: &Path, open: bool) -> bool {
+    pub(crate) fn set_expanded(&mut self, section: Section, path: &Path, open: bool) -> bool {
         if self.is_expanded(section, path) == open {
             return false;
         }
@@ -93,7 +93,7 @@ impl Tree {
 
     /// The folders waiting to be read, and the number of this batch (for [`Tree::apply_read`]); all expanded ones
     /// when hidden items were switched on or off.
-    pub fn take_wanted(&mut self, show_hidden: bool) -> (Vec<Wanted>, u64) {
+    pub(crate) fn take_wanted(&mut self, show_hidden: bool) -> (Vec<Wanted>, u64) {
         if self.hidden != show_hidden {
             self.hidden = show_hidden;
             self.wanted = self.expanded.iter().map(|(_, path)| Wanted::all(path.clone())).collect();
@@ -111,7 +111,7 @@ impl Tree {
     }
 
     /// The subfolders of `folder` read in `batch`; ignored when a newer read of it was started since.
-    pub fn apply_read(&mut self, folder: PathBuf, names: Vec<OsString>, batch: u64) {
+    pub(crate) fn apply_read(&mut self, folder: PathBuf, names: Vec<OsString>, batch: u64) {
         if self.reading.get(&folder) != Some(&batch) {
             return;
         }
@@ -120,7 +120,7 @@ impl Tree {
     }
 
     /// The expanded folders, each once: the ones to watch.
-    pub fn watched(&self) -> Vec<PathBuf> {
+    pub(crate) fn watched(&self) -> Vec<PathBuf> {
         let mut folders: Vec<PathBuf> = self.expanded.iter().map(|(_, path)| path.clone()).collect();
         folders.sort_unstable();
         folders.dedup();
@@ -129,7 +129,7 @@ impl Tree {
 
     /// The watcher reports that `folder` changed (`entries`: these of it, else anything): its subfolders are
     /// read again if they are shown. Returns whether there is something to read.
-    pub fn folder_changed(&mut self, folder: &Path, entries: Option<&[OsString]>) -> bool {
+    pub(crate) fn folder_changed(&mut self, folder: &Path, entries: Option<&[OsString]>) -> bool {
         if !self.expanded.iter().any(|(_, path)| path == folder) {
             // Not shown: forget what was read, so expanding it later starts from the folder itself.
             self.children.remove(folder);
@@ -150,7 +150,7 @@ impl Tree {
     }
 
     /// The subfolders of `folder` were read.
-    pub fn set_children(&mut self, folder: PathBuf, names: Vec<OsString>) {
+    pub(crate) fn set_children(&mut self, folder: PathBuf, names: Vec<OsString>) {
         if self.children.get(&folder).is_some_and(|known| known.as_ref() == Some(&names)) {
             return; // a file changed, the subfolders are the same: the rows stay
         }
@@ -213,7 +213,7 @@ impl Sidebar {
 
 /// The subfolders of `folder` (links to folders included), naturally sorted; hidden ones only with
 /// `show_hidden`. Blocking: call it from a worker.
-pub fn read_subfolders(reader: &dyn DirReader, folder: &Path, show_hidden: bool) -> Vec<OsString> {
+pub(super) fn read_subfolders(reader: &dyn DirReader, folder: &Path, show_hidden: bool) -> Vec<OsString> {
     let mut names: Vec<(String, OsString)> = Vec::new();
     let mut links: Vec<OsString> = Vec::new();
     let keep = |name: &std::ffi::OsStr, attrs: u32, names: &mut Vec<(String, OsString)>| {

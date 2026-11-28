@@ -13,21 +13,21 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 
 /// The tab strip in window points.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct Strip {
-    pub left: f32,
-    pub right: f32,
-    pub top: f32,
-    pub bottom: f32,
+pub(crate) struct Strip {
+    pub(crate) left: f32,
+    pub(crate) right: f32,
+    pub(crate) top: f32,
+    pub(crate) bottom: f32,
 }
 
 impl Strip {
-    pub fn width(&self) -> f32 {
+    pub(crate) fn width(&self) -> f32 {
         self.right - self.left
     }
 }
 
 #[derive(Clone, Copy, Debug)]
-pub enum Kind {
+pub(crate) enum Kind {
     /// Group index.
     Chip(usize),
     /// Tab index.
@@ -37,12 +37,12 @@ pub enum Kind {
 }
 
 #[derive(Clone, Copy, Debug)]
-pub struct Item {
-    pub kind: Kind,
-    pub key: u64,
-    pub unit: usize,
-    pub x: f32,
-    pub w: f32,
+pub(crate) struct Item {
+    pub(crate) kind: Kind,
+    pub(crate) key: u64,
+    pub(crate) unit: usize,
+    pub(crate) x: f32,
+    pub(crate) w: f32,
 }
 
 struct Slot {
@@ -53,80 +53,80 @@ struct Slot {
 
 /// One dragged item painted under the pointer.
 #[derive(Clone, Copy, Debug)]
-pub struct GhostItem {
-    pub kind: Kind,
-    pub x: f32,
-    pub y: f32,
-    pub w: f32,
+pub(crate) struct GhostItem {
+    pub(crate) kind: Kind,
+    pub(crate) x: f32,
+    pub(crate) y: f32,
+    pub(crate) w: f32,
 }
 
 #[derive(Default)]
-pub struct BarState {
+pub(crate) struct BarState {
     slots: HashMap<u64, Slot>,
-    pub items: Vec<Item>,
-    pub units: Vec<Unit>,
-    pub chip_widths: Vec<f32>,
+    pub(crate) items: Vec<Item>,
+    pub(crate) units: Vec<Unit>,
+    pub(crate) chip_widths: Vec<f32>,
     /// Tab width kept after closing a tab with the pointer, until the pointer leaves the bar.
-    pub frozen_width: Option<f32>,
-    pub pending: Option<Pending>,
-    pub drag: Option<Drag>,
+    pub(crate) frozen_width: Option<f32>,
+    pub(crate) pending: Option<Pending>,
+    pub(crate) drag: Option<Drag>,
     initialized: bool,
     frame: u64,
-    pub tab_width: f32,
+    pub(crate) tab_width: f32,
     /// Tabs that do not fit are scrolled by this much (points).
-    pub scroll: f32,
+    pub(crate) scroll: f32,
     /// The tab the bar last scrolled into view (it follows the active tab only when that changes).
     scrolled_to: Option<u64>,
     /// Tabs from another window hovering at this x, and how many (a gap opens there).
-    pub incoming: Option<(f32, usize)>,
+    pub(crate) incoming: Option<(f32, usize)>,
     /// The tab strip of the last frame.
-    pub strip: Strip,
+    pub(crate) strip: Strip,
     /// Some slot is still moving: the window asks for another frame.
-    pub animating: bool,
+    pub(crate) animating: bool,
     /// Ghost items of the drag (reused buffer).
-    pub ghost: Vec<GhostItem>,
+    pub(crate) ghost: Vec<GhostItem>,
     /// The tab or chip under the pointer (its close button shows).
-    pub hovered: Option<u64>,
+    pub(crate) hovered: Option<u64>,
     /// The pointer is over the tab strip (tabs keep their width after a close until it leaves).
-    pub pointer_in: bool,
+    pub(crate) pointer_in: bool,
     /// The tab the dragged tabs hover over and would be dropped onto ([`drag::onto`]).
-    pub onto: Option<u64>,
+    pub(crate) onto: Option<u64>,
     /// A drag just ended on a chip: its click does not toggle the group.
-    pub suppress_click: bool,
+    pub(crate) suppress_click: bool,
     /// The tab under a file drag and since when ([`crate::anim::now`]): it is shown after a moment.
-    pub spring: Option<(u64, f64)>,
+    pub(crate) spring: Option<(u64, f64)>,
 }
 
 impl BarState {
     /// Index of the gap at window x `x` (dropping tabs from another window), in tab indices.
-    pub fn tab_index_at(&self, tabs_len: usize, x: f32) -> usize {
+    pub(crate) fn tab_index_at(&self, tabs_len: usize, x: f32) -> usize {
         self.units.iter().find(|u| x < (u.x0 + u.x1) / 2.0).map_or(tabs_len, |u| u.first_tab)
     }
 
     /// Keeps the current tab width until the pointer leaves the bar (a tab was closed with the pointer).
-    pub fn freeze_width(&mut self) {
+    pub(crate) fn freeze_width(&mut self) {
         self.frozen_width = Some(self.tab_width);
     }
 }
 
-pub fn chip_key(group_id: &str) -> u64 {
+pub(crate) fn chip_key(group_id: &str) -> u64 {
     let mut h = DefaultHasher::new();
     group_id.hash(&mut h);
     h.finish() | 1 << 63
 }
 
 /// Key of a split view's handle (by its left half's id; tab ids never reach bit 62).
-pub fn pair_key(left_id: u64) -> u64 {
+pub(crate) fn pair_key(left_id: u64) -> u64 {
     left_id | 1 << 62
 }
 
 /// Width of each half of a split view: the pair (handle and halves) is as wide as one tab, like Firefox.
-pub fn half_width(tab_w: f32) -> f32 {
+pub(crate) fn half_width(tab_w: f32) -> f32 {
     ((tab_w - m::PAIR_HANDLE_WIDTH) / 2.0).max(m::TAB_PINNED_WIDTH)
 }
 
 /// The width tabs `ids` take in the bar side by side (a split view with both halves among them as one tab).
-pub fn tabs_width(tabs: &Tabs, ids: &[u64]) -> f32 {
+pub(crate) fn tabs_width(tabs: &Tabs, ids: &[u64]) -> f32 {
     let tab_w = tabs.bar.tab_width;
     let mut w = 0.0;
     for &id in ids {
@@ -150,7 +150,7 @@ fn pair_in(tabs: &Tabs, i: usize, ids: &[u64]) -> Option<bool> {
 
 /// Computes the target position of every chip and tab (with a gap where dragged tabs would land) and animates
 /// towards it. `chip_width` measures a group's chip (with its margins) for its member count.
-pub fn layout(
+pub(crate) fn layout(
     tabs: &mut Tabs,
     strip: Strip,
     now: f64,
@@ -376,7 +376,7 @@ fn ghost(tabs: &mut Tabs, strip: Strip) {
 }
 
 /// The group a single tab dragged in the bar would land in (its color is shown on the ghost before the drop).
-pub fn ghost_target_group(tabs: &Tabs) -> Option<Option<&super::Group>> {
+pub(crate) fn ghost_target_group(tabs: &Tabs) -> Option<Option<&super::Group>> {
     let drag = tabs.bar.drag.as_ref().filter(|d| d.group.is_none() && !d.detached)?;
     // Onto a tab: a new group, which has no color yet.
     if tabs.bar.onto.is_some() {

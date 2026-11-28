@@ -15,8 +15,8 @@ use filemar_scenes::library::{Volume, fill, rows};
 /// A board's place: its shelf and (the first shelf) its row.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) struct Board {
-    pub shelf: u32,
-    pub row: u32,
+    pub(crate) shelf: u32,
+    pub(crate) row: u32,
 }
 
 impl Library {

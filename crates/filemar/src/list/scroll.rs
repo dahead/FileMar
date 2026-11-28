@@ -15,13 +15,13 @@ const MIN_THUMB: f32 = 24.0;
 #[derive(Default)]
 pub(super) struct ScrollState {
     /// Scrolled distance of the content (positive = content moved up / left).
-    pub offset: V2,
+    pub(crate) offset: V2,
     /// Set the offset in the next paint (new folder: top; cached folder: where it was).
-    pub reset_to: Option<V2>,
+    pub(crate) reset_to: Option<V2>,
     /// Set the offset once the folder is read (a background tab read again, `budget.rs`).
-    pub after_load: Option<V2>,
+    pub(crate) after_load: Option<V2>,
     /// Bring the item into view in the next paint.
-    pub to_item: Option<ItemIx>,
+    pub(crate) to_item: Option<ItemIx>,
     /// Content and viewport size of the last paint.
     content: V2,
     viewport: V2,
@@ -32,12 +32,12 @@ pub(super) struct ScrollState {
 }
 
 impl ScrollState {
-    pub fn max(&self) -> V2 {
+    pub(super) fn max(&self) -> V2 {
         v2((self.content.x - self.viewport.x).max(0.0), (self.content.y - self.viewport.y).max(0.0))
     }
 
     /// Sets the sizes for this paint and keeps the offset inside the content.
-    pub fn update(&mut self, content: V2, viewport: V2) {
+    pub(super) fn update(&mut self, content: V2, viewport: V2) {
         self.content = content;
         self.viewport = viewport;
         if let Some(to) = self.reset_to.take() {
@@ -52,7 +52,7 @@ impl ScrollState {
     }
 
     /// Scrolls by `delta` (wheel: positive y = content moves down); returns whether the offset changed.
-    pub fn by(&mut self, delta: V2) -> bool {
+    pub(super) fn by(&mut self, delta: V2) -> bool {
         let before = self.offset;
         self.offset = self.offset - delta;
         self.clamp();
@@ -61,7 +61,7 @@ impl ScrollState {
 
     /// Scrolls the least needed to show `r` (content coordinates) inside the viewport, which starts `top` below
     /// the content's top edge (the sticky header).
-    pub fn show(&mut self, r: Rect, top: f32) {
+    pub(super) fn show(&mut self, r: Rect, top: f32) {
         let (vx, vy) = (self.viewport.x, self.viewport.y - top);
         let y = r.top() - top;
         if y < self.offset.y {
@@ -77,17 +77,17 @@ impl ScrollState {
         self.clamp();
     }
 
-    pub fn viewport(&self) -> V2 {
+    pub(super) fn viewport(&self) -> V2 {
         self.viewport
     }
 
     /// Whether `p` lies on a scroll bar.
-    pub fn on_bar(&self, p: V2) -> bool {
+    pub(super) fn on_bar(&self, p: V2) -> bool {
         self.bars.iter().flatten().any(|b| b.contains(p))
     }
 
     /// Paints the scroll bars along the right and bottom edge of `area` (window coordinates).
-    pub fn paint(&mut self, painter: &mut Painter, area: Rect, pointer: V2, p: &Palette) {
+    pub(super) fn paint(&mut self, painter: &mut Painter, area: Rect, pointer: V2, p: &Palette) {
         let max = self.max();
         self.bars = [None, None];
         for vertical in [true, false] {
@@ -120,7 +120,7 @@ impl ScrollState {
     }
 
     /// Primary press at `p`: on a bar, the thumb jumps there (if missed) and follows the pointer.
-    pub fn press(&mut self, p: V2) -> bool {
+    pub(super) fn press(&mut self, p: V2) -> bool {
         for (i, bar) in self.bars.iter().enumerate() {
             let Some(bar) = bar else { continue };
             if !bar.contains(p) {
@@ -149,7 +149,7 @@ impl ScrollState {
     }
 
     /// The pointer moved while a thumb is dragged.
-    pub fn drag_to(&mut self, p: V2) -> bool {
+    pub(super) fn drag_to(&mut self, p: V2) -> bool {
         let Some((vertical, from, start)) = self.drag else { return false };
         let (len, content, at) =
             if vertical { (self.viewport.y, self.content.y, p.y) } else { (self.viewport.x, self.content.x, p.x) };
@@ -160,7 +160,7 @@ impl ScrollState {
         true
     }
 
-    pub fn release(&mut self) -> bool {
+    pub(super) fn release(&mut self) -> bool {
         self.drag.take().is_some()
     }
 

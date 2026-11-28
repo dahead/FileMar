@@ -8,7 +8,7 @@ use gpui::{App, BorrowAppContext as _};
 
 /// Puts every window's state into `Shared::session.windows`: the windows waiting in the tray (`hidden`) first, then
 /// the open ones in focus order (the most recent one last gets the folders of later command lines).
-pub fn collect(hidden: Vec<WindowSession>, cx: &mut App) {
+pub(crate) fn collect(hidden: Vec<WindowSession>, cx: &mut App) {
     let windows = Windows::get(cx);
     let handles: Vec<_> = windows
         .focus_order

@@ -11,7 +11,7 @@ use std::path::PathBuf;
 impl Root {
     /// A folder opened from outside (command line, another instance): activates the tab showing it, or opens one
     /// at the end, and selects `select` once the folder is read (a filter in that tab is cleared, so it shows).
-    pub fn show_from_outside(
+    pub(crate) fn show_from_outside(
         &mut self,
         folder: PathBuf,
         select: Option<String>,
@@ -40,7 +40,7 @@ impl Root {
 
     /// The user wants to quit (menu, shortcut, last window closed): quits, or asks first while file operations run
     /// ("Quit when finished" or "Cancel and quit").
-    pub fn request_exit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn request_exit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let running = crate::ops::Operations::get(cx).active_count();
         let process = crate::window_list::process(cx);
         if running == 0 {

@@ -11,7 +11,7 @@ use filemar_core::navigation::{Favorite, Favorites as _};
 use gpui::{BorrowAppContext as _, Context, Window, point, px};
 
 impl Root {
-    pub fn run_command(&mut self, cmd: Cmd, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn run_command(&mut self, cmd: Cmd, window: &mut Window, cx: &mut Context<Self>) {
         if self.chrome.overlay().is_some() {
             return;
         }

@@ -7,7 +7,7 @@ use filemar_core::settings::Settings;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Sender, channel};
 
-pub struct Saver<T> {
+pub(crate) struct Saver<T> {
     tx: Option<Sender<T>>,
     thread: Option<std::thread::JoinHandle<()>>,
 }
@@ -37,19 +37,19 @@ impl<T: Send + 'static> Saver<T> {
         }
     }
 
-    pub fn send(&self, value: T) {
+    pub(crate) fn send(&self, value: T) {
         if let Some(tx) = &self.tx {
             let _ = tx.send(value);
         }
     }
 
     /// Writes nothing any more: another filemar process owns the file (single instance off).
-    pub fn disable(&mut self) {
+    pub(crate) fn disable(&mut self) {
         self.tx = None;
     }
 
     /// Writes what is still waiting and stops the thread (at exit).
-    pub fn finish(&mut self) {
+    pub(crate) fn finish(&mut self) {
         self.tx = None;
         if let Some(thread) = self.thread.take() {
             let _ = thread.join();
@@ -57,10 +57,10 @@ impl<T: Send + 'static> Saver<T> {
     }
 }
 
-pub fn settings_saver(dir: PathBuf) -> Saver<Settings> {
+pub(crate) fn settings_saver(dir: PathBuf) -> Saver<Settings> {
     Saver::new("settings", dir, Settings::save)
 }
 
-pub fn session_saver(dir: PathBuf) -> Saver<Session> {
+pub(crate) fn session_saver(dir: PathBuf) -> Saver<Session> {
     Saver::new("session", dir, Session::save)
 }

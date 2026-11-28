@@ -19,12 +19,12 @@ pub(super) struct TypeAhead {
 }
 
 impl TypeAhead {
-    pub fn reset(&mut self) {
+    pub(super) fn reset(&mut self) {
         self.text.clear();
     }
 
     /// The text collected so far, while it is still being typed.
-    pub fn active(&self) -> Option<&str> {
+    pub(super) fn active(&self) -> Option<&str> {
         let fresh = self.last.is_some_and(|last| last.elapsed().as_secs_f64() <= m::TYPE_AHEAD_RESET);
         (fresh && !self.text.is_empty()).then_some(self.text.as_str())
     }

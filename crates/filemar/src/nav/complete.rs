@@ -7,23 +7,23 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 /// Suggestions shown at most.
-pub const MAX_SUGGESTIONS: usize = 10;
+pub(crate) const MAX_SUGGESTIONS: usize = 10;
 
 #[derive(Default)]
-pub struct Completion {
+pub(crate) struct Completion {
     /// The folder whose subfolder names are in `names`.
-    pub dir: PathBuf,
-    pub names: Option<Arc<Vec<String>>>,
+    pub(crate) dir: PathBuf,
+    pub(crate) names: Option<Arc<Vec<String>>>,
     /// The folder being read.
-    pub pending: Option<PathBuf>,
+    pub(crate) pending: Option<PathBuf>,
     /// Full paths of the matching subfolders.
-    pub items: Vec<PathBuf>,
-    pub selected: Option<usize>,
+    pub(crate) items: Vec<PathBuf>,
+    pub(crate) selected: Option<usize>,
 }
 
 impl Completion {
     /// Recomputes the suggestions for `text`; returns the folder to read when its names are not known yet.
-    pub fn update(&mut self, text: &str, folder: &Path) -> Option<PathBuf> {
+    pub(crate) fn update(&mut self, text: &str, folder: &Path) -> Option<PathBuf> {
         self.items.clear();
         self.selected = None;
         if text.trim().is_empty() {
@@ -45,7 +45,7 @@ impl Completion {
     }
 
     /// The names of `dir` arrived.
-    pub fn arrived(&mut self, dir: PathBuf, names: Arc<Vec<String>>) {
+    pub(crate) fn arrived(&mut self, dir: PathBuf, names: Arc<Vec<String>>) {
         if self.pending.as_ref() == Some(&dir) {
             self.pending = None;
         }
@@ -54,7 +54,7 @@ impl Completion {
     }
 
     /// Moves the choice down (`true`) or up.
-    pub fn step(&mut self, down: bool) {
+    pub(crate) fn step(&mut self, down: bool) {
         let n = self.items.len();
         if n == 0 {
             return;
@@ -67,13 +67,13 @@ impl Completion {
         });
     }
 
-    pub fn chosen(&self) -> Option<&PathBuf> {
+    pub(crate) fn chosen(&self) -> Option<&PathBuf> {
         self.selected.and_then(|i| self.items.get(i))
     }
 }
 
 /// The folder the typed text points into and the part typed after its last separator.
-pub fn split(text: &str, folder: &Path) -> (PathBuf, String) {
+pub(crate) fn split(text: &str, folder: &Path) -> (PathBuf, String) {
     let text = text.trim().trim_matches('"');
     match text.rfind(['/', '\\']) {
         Some(i) => {

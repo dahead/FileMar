@@ -8,7 +8,7 @@ use std::path::PathBuf;
 
 /// What an address leads to.
 #[derive(Clone, Debug)]
-pub enum Target {
+pub(crate) enum Target {
     Folder(PathBuf),
     File {
         folder: PathBuf,
@@ -20,7 +20,7 @@ pub enum Target {
 }
 
 /// Where `path` leads. Blocking (the path may be on a slow drive or a server): call it from a worker.
-pub fn probe(path: PathBuf) -> Target {
+pub(crate) fn probe(path: PathBuf) -> Target {
     let kind = crate::archive::kind_of(&path);
     if kind.is_virtual() {
         return Target::Folder(path);
@@ -80,7 +80,7 @@ fn describe(path: &str, e: &std::io::Error) -> String {
 }
 
 /// The lines under the address bar for addresses that lead nowhere: up to three messages, then how many more.
-pub fn missing_note(messages: &[String]) -> Vec<String> {
+pub(crate) fn missing_note(messages: &[String]) -> Vec<String> {
     let mut lines: Vec<String> = messages.iter().take(3).cloned().collect();
     if messages.len() > 3 {
         lines.push(filemar_i18n::tn!("nav.more_paths_not_found", messages.len() - 3));

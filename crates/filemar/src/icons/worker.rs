@@ -17,17 +17,17 @@ use std::sync::mpsc::Sender;
 use std::sync::{Arc, Condvar, Mutex};
 
 /// Threads serving icons and type names.
-pub const ICON_WORKERS: usize = 2;
+pub(super) const ICON_WORKERS: usize = 2;
 /// Threads serving thumbnails.
-pub const THUMB_WORKERS: usize = 3;
+pub(super) const THUMB_WORKERS: usize = 3;
 
 /// Wakes the UI when results are waiting (called from the worker threads).
-pub type Wake = Arc<dyn Fn() + Send + Sync>;
+pub(super) type Wake = Arc<dyn Fn() + Send + Sync>;
 
 /// Folder generations still shown by some list; requests of other generations are skipped.
-pub type Live = Arc<Mutex<HashSet<u64>>>;
+pub(super) type Live = Arc<Mutex<HashSet<u64>>>;
 
-pub enum Job {
+pub(super) enum Job {
     Type { ext: String, dir: bool, px: u32 },
     Item { path: LocalPath, px: u32 },
     Program { program: String, px: u32 },
@@ -37,14 +37,14 @@ pub enum Job {
     TypeName { ext: String, dir: bool },
 }
 
-pub struct Request {
-    pub key: u64,
-    pub job: Job,
+pub(super) struct Request {
+    pub(crate) key: u64,
+    pub(crate) job: Job,
     /// Folder generation the request belongs to; 0 = valid in every folder (type icons, type names).
-    pub generation: u64,
+    pub(crate) generation: u64,
 }
 
-pub enum Output {
+pub(super) enum Output {
     /// The image with its size in pixels.
     Image(Option<(Arc<RenderImage>, u32, u32)>),
     Name(Option<String>),
@@ -52,26 +52,26 @@ pub enum Output {
     Skipped,
 }
 
-pub struct Done {
-    pub key: u64,
-    pub generation: u64,
-    pub out: Output,
+pub(super) struct Done {
+    pub(crate) key: u64,
+    pub(crate) generation: u64,
+    pub(crate) out: Output,
 }
 
 #[derive(Default)]
-pub struct Queue {
+pub(super) struct Queue {
     stack: Mutex<Vec<Request>>,
     ready: Condvar,
 }
 
 impl Queue {
-    pub fn push(&self, request: Request) {
+    pub(super) fn push(&self, request: Request) {
         self.stack.lock().expect("icon queue").push(request);
         self.ready.notify_one();
     }
 
     /// Drops all waiting requests of folder generation `generation` (the folder was left).
-    pub fn drop_generation(&self, generation: u64) {
+    pub(super) fn drop_generation(&self, generation: u64) {
         self.stack.lock().expect("icon queue").retain(|r| r.generation != generation);
     }
 
@@ -87,7 +87,7 @@ impl Queue {
 }
 
 /// Starts `count` threads named `name-<n>` serving `queue`.
-pub fn spawn(name: &str, count: usize, queue: Arc<Queue>, live: Live, tx: Sender<Done>, wake: Wake) {
+pub(super) fn spawn(name: &str, count: usize, queue: Arc<Queue>, live: Live, tx: Sender<Done>, wake: Wake) {
     for n in 0..count {
         let (queue, live, tx, wake) = (queue.clone(), live.clone(), tx.clone(), wake.clone());
         let spawned = std::thread::Builder::new().name(format!("{name}-{n}")).spawn(move || {

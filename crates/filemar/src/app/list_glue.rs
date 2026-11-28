@@ -142,7 +142,7 @@ impl Root {
     }
 
     /// The sort order of the active tab's list (the default sort order while it has none).
-    pub fn active_sort(&self, cx: &gpui::App) -> SortOrder {
+    pub(crate) fn active_sort(&self, cx: &gpui::App) -> SortOrder {
         match self.active_list() {
             Some(list) => list.read(cx).sort(),
             None => Shared::get(cx).settings.sort,
@@ -150,7 +150,7 @@ impl Root {
     }
 
     /// "Group by" of the active tab's list (the default grouping while it has none).
-    pub fn active_group_by(&self, cx: &gpui::App) -> filemar_fs::listing::GroupBy {
+    pub(crate) fn active_group_by(&self, cx: &gpui::App) -> filemar_fs::listing::GroupBy {
         match self.active_list() {
             Some(list) => list.read(cx).group_by(),
             None => Shared::get(cx).settings.group_by,
@@ -176,7 +176,7 @@ impl Root {
 
     /// Whether a list command can run now (`None`: not a list command, or no list is shown). The one place for the
     /// rules of the item and folder commands: menus, toolbars, palette, keyboard and running them all ask here.
-    pub fn list_command_enabled(&self, cmd: Cmd, cx: &gpui::App) -> Option<bool> {
+    pub(crate) fn list_command_enabled(&self, cmd: Cmd, cx: &gpui::App) -> Option<bool> {
         let list = self.active_list()?;
         let l = list.read(cx);
         let ro = l.is_read_only();
@@ -233,7 +233,7 @@ impl Root {
     }
 
     /// Check mark of a list command (`None`: not a toggle or choice of the list).
-    pub fn list_command_checked(&self, cmd: Cmd, cx: &gpui::App) -> Option<bool> {
+    pub(crate) fn list_command_checked(&self, cmd: Cmd, cx: &gpui::App) -> Option<bool> {
         let s = &Shared::get(cx).settings;
         match cmd {
             Cmd::HiddenItems => Some(s.show_hidden),

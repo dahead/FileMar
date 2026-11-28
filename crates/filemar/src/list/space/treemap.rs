@@ -29,7 +29,7 @@ pub(super) struct Zoom {
 
 impl Zoom {
     /// The zoom from `old` to `new`, if one is below the other and there is something to glide from.
-    pub fn begin(tree: &UsageTree, hits: &[Hit], old: u32, new: u32, now: f64, duration: f32) -> Option<Zoom> {
+    pub(super) fn begin(tree: &UsageTree, hits: &[Hit], old: u32, new: u32, now: f64, duration: f32) -> Option<Zoom> {
         if duration <= 0.0 || old == new || hits.is_empty() {
             return None;
         }

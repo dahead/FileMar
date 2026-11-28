@@ -82,13 +82,13 @@ pub(super) fn show_hidden(cx: &mut App) {
 
 /// Whether closing the last window leaves filemar running in the background (a tray icon exists and the setting is
 /// on).
-pub fn runs_in_background(cx: &App) -> bool {
+pub(super) fn runs_in_background(cx: &App) -> bool {
     let tray = Runner::try_get(cx).is_some_and(|r| r.tray.is_some());
     tray && Shared::get(cx).settings.run_in_background
 }
 
 /// Window `id` goes into the tray with its state `session` (shells parked); the caller removes the window.
-pub fn hide_window(session: WindowSession, id: &str, cx: &mut App) {
+pub(super) fn hide_window(session: WindowSession, id: &str, cx: &mut App) {
     crate::window_list::forget(id, cx);
     if let Some(runner) = cx.try_global::<Runner>().is_some().then(|| cx.global_mut::<Runner>()) {
         runner.hidden.push(session);

@@ -3,30 +3,30 @@
 use filemar_core::settings::Theme;
 use gpui::Rgba;
 
-pub struct Palette {
-    pub dark: bool,
+pub(crate) struct Palette {
+    pub(crate) dark: bool,
     /// Title bar / tab strip.
-    pub window: Rgba,
+    pub(crate) window: Rgba,
     /// Toolbar, sidebar, menu bar, status bar.
-    pub layer: Rgba,
+    pub(crate) layer: Rgba,
     /// File list, text fields.
-    pub content: Rgba,
+    pub(crate) content: Rgba,
     /// Menus, drop-downs, tooltips, dialogs.
-    pub popup: Rgba,
-    pub text: Rgba,
-    pub text_secondary: Rgba,
+    pub(crate) popup: Rgba,
+    pub(crate) text: Rgba,
+    pub(crate) text_secondary: Rgba,
     /// Placeholders, disabled text.
-    pub text_tertiary: Rgba,
-    pub divider: Rgba,
-    pub accent: Rgba,
+    pub(crate) text_tertiary: Rgba,
+    pub(crate) divider: Rgba,
+    pub(crate) accent: Rgba,
     /// Something added or in order (compare: only on this side); clearly apart from the accent.
-    pub success: Rgba,
+    pub(crate) success: Rgba,
     /// Something to look at (compare: same time, other size); clearly apart from the accent and `success`.
-    pub caution: Rgba,
+    pub(crate) caution: Rgba,
 }
 
 /// `0xRRGGBB` as an opaque GPUI color (const, so the theme table stays a set of constants).
-pub const fn c(rgb: u32) -> Rgba {
+pub(crate) const fn c(rgb: u32) -> Rgba {
     Rgba { r: channel(rgb, 16), g: channel(rgb, 8), b: channel(rgb, 0), a: 1.0 }
 }
 
@@ -74,22 +74,22 @@ static SYSTEM_ACCENT: std::sync::OnceLock<[Palette; 2]> = std::sync::OnceLock::n
 
 /// Uses the system's accent color (`light` on light backgrounds, `dark` on dark ones) in the System, Light and
 /// Dark themes. Only the first call counts; returns whether it did.
-pub fn set_system_accent(light: Rgba, dark: Rgba) -> bool {
+pub(crate) fn set_system_accent(light: Rgba, dark: Rgba) -> bool {
     SYSTEM_ACCENT.set([Palette { accent: light, ..Palette::LIGHT }, Palette { accent: dark, ..Palette::DARK }]).is_ok()
 }
 
 /// Windows 11 light (with the system accent once known).
-pub fn light() -> &'static Palette {
+pub(crate) fn light() -> &'static Palette {
     SYSTEM_ACCENT.get().map_or(&Palette::LIGHT, |p| &p[0])
 }
 
 /// Windows 11 dark (with the system accent once known).
-pub fn dark() -> &'static Palette {
+pub(crate) fn dark() -> &'static Palette {
     SYSTEM_ACCENT.get().map_or(&Palette::DARK, |p| &p[1])
 }
 
 /// The palette of a named theme; `None` for System (it follows the OS between [`light`] and [`dark`]).
-pub fn of(theme: Theme) -> Option<&'static Palette> {
+pub(crate) fn of(theme: Theme) -> Option<&'static Palette> {
     Some(match theme {
         Theme::System => return None,
         Theme::Light => light(),

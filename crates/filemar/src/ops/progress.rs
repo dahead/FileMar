@@ -12,7 +12,7 @@ const SWEEP_SECS: f32 = 1.6;
 
 /// A progress value shown with an ease-out glide towards the reported one; it never goes backwards.
 #[derive(Clone, Copy, Debug, Default)]
-pub struct Glide {
+pub(crate) struct Glide {
     from: f32,
     to: f32,
     start: Option<Instant>,
@@ -20,7 +20,7 @@ pub struct Glide {
 
 impl Glide {
     /// A new reported value (lower values than the one shown are ignored: progress never moves backwards).
-    pub fn set(&mut self, target: f32, now: Instant) {
+    pub(crate) fn set(&mut self, target: f32, now: Instant) {
         let current = self.value(now);
         let target = target.clamp(0.0, 1.0).max(current);
         if (target - self.to).abs() < 1e-4 {
@@ -32,7 +32,7 @@ impl Glide {
     }
 
     /// Starts again at zero (the bar was hidden).
-    pub fn reset(&mut self) {
+    pub(crate) fn reset(&mut self) {
         *self = Glide::default();
     }
 
@@ -47,11 +47,11 @@ impl Glide {
     }
 
     /// The value to draw now; with reduced motion the reported value at once.
-    pub fn shown(&self, now: Instant, reduced_motion: bool) -> f32 {
+    pub(crate) fn shown(&self, now: Instant, reduced_motion: bool) -> f32 {
         if reduced_motion { self.to } else { self.value(now) }
     }
 
-    pub fn is_animating(&self, now: Instant, reduced_motion: bool) -> bool {
+    pub(crate) fn is_animating(&self, now: Instant, reduced_motion: bool) -> bool {
         !reduced_motion && self.start.is_some_and(|s| now.saturating_duration_since(s).as_secs_f32() < m::MOTION_MOVE)
     }
 }
@@ -63,17 +63,17 @@ thread_local! {
 
 /// Whether a bar painted since the last call still moves; the window then requests the next frame
 /// (`anim::request_frame`, which keeps the low frame rate without a graphics card).
-pub fn take_frame_request() -> bool {
+pub(crate) fn take_frame_request() -> bool {
     MOVING.replace(false)
 }
 
 /// A progress bar of `height` filling its parent's width; while it moves, [`take_frame_request`] says so.
-pub fn bar(glide: &Glide, indeterminate: bool, height: f32, p: &Palette, reduced: bool) -> Div {
+pub(crate) fn bar(glide: &Glide, indeterminate: bool, height: f32, p: &Palette, reduced: bool) -> Div {
     bar_in(glide, indeterminate, height, p.accent, p, reduced)
 }
 
 /// [`bar`] filled with `fill` (gray while paused).
-pub fn bar_in(glide: &Glide, indeterminate: bool, height: f32, fill: Rgba, p: &Palette, reduced: bool) -> Div {
+pub(crate) fn bar_in(glide: &Glide, indeterminate: bool, height: f32, fill: Rgba, p: &Palette, reduced: bool) -> Div {
     let track = div().relative().w_full().h(px(height)).rounded(px(height / 2.0)).overflow_hidden().bg(p.divider);
     let now = Instant::now();
     if indeterminate {

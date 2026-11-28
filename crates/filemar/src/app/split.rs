@@ -117,13 +117,13 @@ impl Root {
     }
 
     /// The lists on screen: the active tab's and its other half's.
-    pub fn shown_lists(&self) -> impl Iterator<Item = &Entity<FileList>> {
+    pub(crate) fn shown_lists(&self) -> impl Iterator<Item = &Entity<FileList>> {
         let partner = self.tabs.active_partner().and_then(|i| self.tabs.tabs[i].list.as_ref());
         self.tabs.active_list().into_iter().chain(partner)
     }
 
     /// The list commands act on: the active tab's (the focused half of a split view).
-    pub fn active_list(&self) -> Option<Entity<FileList>> {
+    pub(crate) fn active_list(&self) -> Option<Entity<FileList>> {
         self.tabs.active_list().cloned()
     }
 

@@ -208,7 +208,7 @@ impl Root {
     }
 
     /// The shell of a shell tab changes folder (navigation bar, sidebar); false for folder tabs.
-    pub fn shell_tab_go(&mut self, path: LocalPath, cx: &mut Context<Self>) -> bool {
+    pub(crate) fn shell_tab_go(&mut self, path: LocalPath, cx: &mut Context<Self>) -> bool {
         let tab = self.tabs.active_tab_mut();
         if !tab.terms.shell_tab {
             return false;

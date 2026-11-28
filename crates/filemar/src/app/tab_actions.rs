@@ -11,7 +11,7 @@ use std::rc::Rc;
 
 impl Root {
     /// Applies a tab command like the tab bar's own (closing the last tab closes the window).
-    pub fn tab_cmd(&mut self, cmd: TabCmd, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn tab_cmd(&mut self, cmd: TabCmd, window: &mut Window, cx: &mut Context<Self>) {
         let mut out = Vec::new();
         menu::apply(&mut self.tabs, cmd, &mut out);
         // The command chose the active tab; activating it again would expand a group just collapsed around it.

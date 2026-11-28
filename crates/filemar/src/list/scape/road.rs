@@ -33,12 +33,12 @@ enum RoadStart {
 #[derive(Default)]
 pub(super) struct RoadState {
     /// The chosen road and the folder it starts at.
-    pub chosen: Option<u32>,
+    pub(crate) chosen: Option<u32>,
     start: Option<RoadStart>,
     /// The road under the pointer.
-    pub hovered: Option<u32>,
+    pub(crate) hovered: Option<u32>,
     /// The FSN view's wire under the pointer: road and member (a click rides along it).
-    pub way: Option<(u32, usize)>,
+    pub(crate) way: Option<(u32, usize)>,
 }
 
 impl Scape {

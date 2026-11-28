@@ -31,7 +31,7 @@ const FIELDS: [(&str, FieldAccess); 3] = [
 type Fields = (usize, Vec<[Entity<TextInput>; 3]>, Vec<Subscription>);
 
 #[derive(Default)]
-pub struct FolderAppsPage {
+pub(super) struct FolderAppsPage {
     /// The programs found on this computer (`None` until the worker answered).
     found: Option<Vec<FolderProgram>>,
     looking: bool,
@@ -40,12 +40,12 @@ pub struct FolderAppsPage {
 
 impl FolderAppsPage {
     /// Drops the text fields (the settings were replaced); they are made again when shown.
-    pub fn forget_fields(&mut self) {
+    pub(super) fn forget_fields(&mut self) {
         self.fields = None;
     }
 
     /// The worker's answer.
-    pub fn found(&mut self, programs: Vec<FolderProgram>) {
+    pub(super) fn found(&mut self, programs: Vec<FolderProgram>) {
         self.found = Some(programs);
         self.looking = false;
     }
@@ -83,7 +83,13 @@ impl FolderAppsPage {
     }
 }
 
-pub fn rows(d: &mut SettingsDialog, r: &mut Rows, s: &Settings, window: &mut Window, cx: &mut Context<SettingsDialog>) {
+pub(super) fn rows(
+    d: &mut SettingsDialog,
+    r: &mut Rows,
+    s: &Settings,
+    window: &mut Window,
+    cx: &mut Context<SettingsDialog>,
+) {
     let p = r.p;
     r.section(t("prefs.open_with_folders"));
     if !r.visible(&[t("prefs.open_with_folders"), t("prefs.keywords_folder_apps")]) {

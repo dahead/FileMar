@@ -12,7 +12,7 @@ fn separators() -> (&'static str, char) {
 }
 
 /// `{v:.decimals$}` with the decimal mark of the UI language ("0.8" / "0,8").
-pub fn decimal(v: f64, decimals: usize, out: &mut String) {
+pub(crate) fn decimal(v: f64, decimals: usize, out: &mut String) {
     let start = out.len();
     let _ = write!(out, "{v:.decimals$}");
     let mark = separators().1;
@@ -24,7 +24,7 @@ pub fn decimal(v: f64, decimals: usize, out: &mut String) {
 }
 
 /// Explorer's size column: kilobytes rounded up, with thousands separators ("1,234 KB").
-pub fn size_kb(bytes: u64, out: &mut String) {
+pub(crate) fn size_kb(bytes: u64, out: &mut String) {
     out.clear();
     let kb = bytes.div_ceil(1024);
     thousands(kb, out);
@@ -32,7 +32,7 @@ pub fn size_kb(bytes: u64, out: &mut String) {
 }
 
 /// Short human-readable size ("512 bytes", "1.25 KB", "12.5 MB", "120 GB").
-pub fn size_human(bytes: u64, out: &mut String) {
+pub(crate) fn size_human(bytes: u64, out: &mut String) {
     out.clear();
     const UNITS: [&str; 6] = ["bytes", "KB", "MB", "GB", "TB", "PB"];
     if bytes < 1024 {
@@ -64,7 +64,7 @@ pub fn size_human(bytes: u64, out: &mut String) {
 }
 
 /// Local date and time in the format chosen in the settings (fs's `listing::DateFormat`); empty for unknown times.
-pub fn date(unix_secs: i64, out: &mut String) {
+pub(crate) fn date(unix_secs: i64, out: &mut String) {
     if unix_secs == 0 {
         out.clear();
         return;
@@ -73,7 +73,7 @@ pub fn date(unix_secs: i64, out: &mut String) {
 }
 
 /// Attribute letters like Explorer's column: R(ead-only) H(idden) S(ystem) A(rchive) L(ink).
-pub fn attributes(item: &FileItem, out: &mut String) {
+pub(crate) fn attributes(item: &FileItem, out: &mut String) {
     out.clear();
     for (bit, letter) in
         [(ATTR_READONLY, 'R'), (ATTR_HIDDEN, 'H'), (ATTR_SYSTEM, 'S'), (ATTR_ARCHIVE, 'A'), (ATTR_REPARSE, 'L')]
@@ -85,7 +85,7 @@ pub fn attributes(item: &FileItem, out: &mut String) {
 }
 
 /// "1,234,567" ("1.234.567" in German)
-pub fn thousands(n: u64, out: &mut String) {
+pub(crate) fn thousands(n: u64, out: &mut String) {
     let sep = separators().0;
     let mut digits = [0u8; 20];
     let mut len = 0;
@@ -108,7 +108,7 @@ pub fn thousands(n: u64, out: &mut String) {
 
 /// Shortens `name` to `max_width` with an ellipsis in the middle that keeps the extension and the last characters
 /// before it (`very_long_na…me.txt`). Returns `None` if the name fits as it is. `width` measures one character.
-pub fn elide_middle(name: &str, max_width: f32, mut width: impl FnMut(char) -> f32) -> Option<String> {
+pub(crate) fn elide_middle(name: &str, max_width: f32, mut width: impl FnMut(char) -> f32) -> Option<String> {
     let total: f32 = name.chars().map(&mut width).sum();
     if total <= max_width {
         return None;
@@ -147,12 +147,15 @@ pub fn elide_middle(name: &str, max_width: f32, mut width: impl FnMut(char) -> f
 }
 
 /// Display name of a folder: its last component, or the path itself for roots.
-pub fn folder_title(path: &std::path::Path) -> std::borrow::Cow<'_, str> {
+pub(crate) fn folder_title(path: &std::path::Path) -> std::borrow::Cow<'_, str> {
     place_title(path, &filemar_fs::path::PlaceKind::of(path, &filemar_platform::place_rules()))
 }
 
 /// [`folder_title`] of a path whose kind is known: virtual folders by their names.
-pub fn place_title<'a>(path: &'a std::path::Path, kind: &filemar_fs::path::PlaceKind) -> std::borrow::Cow<'a, str> {
+pub(crate) fn place_title<'a>(
+    path: &'a std::path::Path,
+    kind: &filemar_fs::path::PlaceKind,
+) -> std::borrow::Cow<'a, str> {
     match kind {
         filemar_fs::path::PlaceKind::ThisPc => return std::borrow::Cow::Borrowed(filemar_i18n::t("common.this_pc")),
         filemar_fs::path::PlaceKind::Trash => {

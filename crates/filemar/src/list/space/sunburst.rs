@@ -19,15 +19,15 @@ use std::f32::consts::{FRAC_PI_2, PI, TAU};
 /// clockwise from 12 o'clock.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Sector {
-    pub r0: f32,
-    pub r1: f32,
-    pub a0: f32,
-    pub a1: f32,
+    pub(crate) r0: f32,
+    pub(crate) r1: f32,
+    pub(crate) a0: f32,
+    pub(crate) a1: f32,
 }
 
 impl Sector {
     /// Whether the point `(radius, angle)` (from [`polar`]) lies in the arc.
-    pub fn contains(&self, (r, a): (f32, f32)) -> bool {
+    pub(super) fn contains(&self, (r, a): (f32, f32)) -> bool {
         r >= self.r0 && r < self.r1 && a >= self.a0 && a < self.a1
     }
 

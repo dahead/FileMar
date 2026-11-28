@@ -64,7 +64,7 @@ static UNAVAILABLE: std::sync::OnceLock<Vec<Cmd>> = std::sync::OnceLock::new();
 static TRASH_NAME: std::sync::OnceLock<&'static str> = std::sync::OnceLock::new();
 
 /// Hides the commands the platform cannot run (call once at start).
-pub fn set_platform() {
+pub(crate) fn set_platform() {
     let platform = filemar_platform::current();
     let _ = TRASH_NAME.set(platform.capabilities().trash_name);
     let mut unavailable = Vec::new();
@@ -79,21 +79,21 @@ pub fn set_platform() {
     let _ = UNAVAILABLE.set(unavailable);
 }
 
-pub struct Command {
-    pub id: Cmd,
+pub(crate) struct Command {
+    pub(crate) id: Cmd,
     /// Label as a message id (translated by [`Command::text`]).
-    pub label: &'static str,
+    pub(crate) label: &'static str,
     /// Shortcut unless the user changed it (`commands::keymap`).
-    pub default_shortcut: Option<KeyboardShortcut>,
-    pub menu: Menu,
+    pub(crate) default_shortcut: Option<KeyboardShortcut>,
+    pub(crate) menu: Menu,
     /// Commands of one group stand together; a separator divides groups.
-    pub group: u8,
+    pub(crate) group: u8,
     /// Shown in this submenu of [`Self::menu`] instead of directly in it.
-    pub submenu: Option<&'static str>,
+    pub(crate) submenu: Option<&'static str>,
     /// Commands of one part of a submenu stand together; a separator divides its parts.
-    pub part: u8,
+    pub(crate) part: u8,
     /// Implemented. Commands of later phases are registered (ids, shortcuts reserved) but hidden until then.
-    pub ready: bool,
+    pub(crate) ready: bool,
 }
 
 /// [`Command::get`]'s answer for an id that is not in the table.
@@ -112,7 +112,7 @@ impl Command {
     /// The command for `id`. A parametrized id without an entry (a bug; the test
     /// `every_parametrized_command_is_in_the_table` walks them) gets a hidden placeholder instead of a panic: no
     /// label, no shortcut, never shown.
-    pub fn get(id: Cmd) -> &'static Command {
+    pub(crate) fn get(id: Cmd) -> &'static Command {
         match index(id) {
             Some(i) => &COMMANDS[i],
             None => {
@@ -123,7 +123,7 @@ impl Command {
     }
 
     /// The label in the UI language (the trash commands use the platform's name of the trash).
-    pub fn text(&self) -> &'static str {
+    pub(crate) fn text(&self) -> &'static str {
         let recycle_bin = TRASH_NAME.get() == Some(&"common.recycle_bin");
         filemar_i18n::t(match self.id {
             Cmd::OpenTrash if recycle_bin => tr_mark!("common.recycle_bin"),
@@ -133,18 +133,18 @@ impl Command {
     }
 
     /// The submenu's name in the UI language.
-    pub fn submenu_text(&self) -> Option<&'static str> {
+    pub(crate) fn submenu_text(&self) -> Option<&'static str> {
         self.submenu.map(filemar_i18n::t)
     }
 
     /// Shown in menus, the palette and the shortcut list: implemented, and possible on this platform.
-    pub fn shown(&self) -> bool {
+    pub(crate) fn shown(&self) -> bool {
         self.ready && !UNAVAILABLE.get().is_some_and(|u| u.contains(&self.id))
     }
 
     /// Works on the list's items or selection (open, clipboard, rename, move, delete, select, colors and tags, the
     /// views' pick-up and drop), so its key never reaches the list while another pane has the keyboard.
-    pub fn acts_on_items(&self) -> bool {
+    pub(crate) fn acts_on_items(&self) -> bool {
         match (self.menu, self.group) {
             (Menu::File, 1..=3) => self.id != Cmd::RestartAsAdmin,
             (Menu::Edit, 1..=5) => self.id != Cmd::ClearShelf,
@@ -162,7 +162,7 @@ impl Command {
 }
 
 #[rustfmt::skip]
-pub static COMMANDS: &[Command] = &[
+pub(crate) static COMMANDS: &[Command] = &[
     // ---- File
     c(Cmd::NewWindow, File, 0, tr_mark!("common.new_window"), ctrl(Key::N), true),
     c(Cmd::NewTab, File, 0, tr_mark!("common.new_tab"), ctrl(Key::T), true),
@@ -427,7 +427,7 @@ const fn k(modifiers: Modifiers, key: Key) -> KeyboardShortcut {
 /// Second shortcuts known from Explorer and the browsers. Not editable; they stay active while the command keeps
 /// its default shortcut (see `shortcuts_by_specificity`).
 #[rustfmt::skip]
-pub static ALIASES: &[(Cmd, KeyboardShortcut)] = &[
+pub(crate) static ALIASES: &[(Cmd, KeyboardShortcut)] = &[
     (Cmd::CloseTab, k(Modifiers::CTRL, Key::F4)),
     (Cmd::Filter, k(Modifiers::CTRL, Key::E)),
     // Before the filter: F3 goes to the FSN view's next match while it has one (as in the browsers' find bar).

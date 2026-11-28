@@ -11,7 +11,7 @@ use gpui::{
 
 /// Follows the pointer for `view` until the button is released: `on_move` gets every position (window
 /// coordinates), `on_up` the end of the drag.
-pub fn tracker<V: 'static>(
+pub(crate) fn tracker<V: 'static>(
     cx: &mut Context<V>,
     on_move: fn(&mut V, Point<Pixels>, &mut Window, &mut Context<V>),
     on_up: fn(&mut V, &mut Window, &mut Context<V>),
@@ -40,9 +40,9 @@ pub fn tracker<V: 'static>(
 }
 
 /// The label under the pointer while an entry of a list is dragged to a new place.
-pub struct DragLabel {
-    pub name: SharedString,
-    pub p: &'static Palette,
+pub(crate) struct DragLabel {
+    pub(crate) name: SharedString,
+    pub(crate) p: &'static Palette,
 }
 
 impl Render for DragLabel {

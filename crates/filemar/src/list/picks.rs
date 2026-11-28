@@ -10,7 +10,7 @@ use std::path::PathBuf;
 impl FileList {
     /// Whether scanned items (in the landscape) or stations (on the metro map) are picked, and nothing of the list's
     /// own items is selected.
-    pub fn has_picked(&self) -> bool {
+    pub(crate) fn has_picked(&self) -> bool {
         let picked = if self.is_metro() {
             self.read_views(|v, _| v.metro.has_picks())
         } else if self.in_space_view() {
@@ -24,7 +24,7 @@ impl FileList {
     }
 
     /// The picked scanned items: path and whether it is a folder.
-    pub fn picked_items(&self) -> Vec<(PathBuf, bool)> {
+    pub(crate) fn picked_items(&self) -> Vec<(PathBuf, bool)> {
         if self.is_metro() {
             return if self.has_picked() { self.read_views(|v, _| v.metro.picked_paths()) } else { Vec::new() };
         }
@@ -41,7 +41,7 @@ impl FileList {
     }
 
     /// Number of picked scanned folders.
-    pub fn picked_folders(&self) -> usize {
+    pub(crate) fn picked_folders(&self) -> usize {
         if self.in_space_view() || self.core.mode() == ViewMode::Calendar {
             return self.picked_items().iter().filter(|(_, folder)| *folder).count();
         }

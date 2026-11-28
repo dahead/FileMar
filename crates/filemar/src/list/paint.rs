@@ -12,19 +12,19 @@ use filemar_fs::listing::{ATTR_PINNED, FileItem};
 use gpui::Rgba;
 
 /// Error text (Fluent's critical red; the palettes have no error color yet).
-pub const ERROR: Rgba = Rgba { r: 0.77, g: 0.17, b: 0.11, a: 1.0 };
+pub(crate) const ERROR: Rgba = Rgba { r: 0.77, g: 0.17, b: 0.11, a: 1.0 };
 
 #[derive(Clone, Copy, Default)]
 pub(super) struct ItemState {
-    pub selected: bool,
-    pub hovered: bool,
-    pub pressed: bool,
+    pub(crate) selected: bool,
+    pub(crate) hovered: bool,
+    pub(crate) pressed: bool,
     /// Keyboard focus ring (only after keyboard navigation).
-    pub focused: bool,
+    pub(crate) focused: bool,
     /// A drag is over this folder and would drop into it.
-    pub drop_target: bool,
+    pub(crate) drop_target: bool,
     /// The list is the unfocused half of a split view: a selection is gray.
-    pub inactive: bool,
+    pub(crate) inactive: bool,
 }
 
 impl FileList {
@@ -40,7 +40,7 @@ impl FileList {
     }
 
     /// Marks the list as the unfocused half of the shown split view (its selection turns gray) or not.
-    pub fn set_inactive(&mut self, inactive: bool, cx: &mut gpui::Context<Self>) {
+    pub(crate) fn set_inactive(&mut self, inactive: bool, cx: &mut gpui::Context<Self>) {
         if self.core.inactive != inactive {
             self.core.inactive = inactive;
             cx.notify();
@@ -79,10 +79,10 @@ pub(super) fn background(painter: &mut Painter, rect: Rect, st: ItemState, p: &P
 
 /// What [`icon`] needs besides the item.
 pub(super) struct IconCtx<'a> {
-    pub icons: &'a mut Icons,
-    pub scale: f32,
-    pub thumbnails: bool,
-    pub palette: &'static Palette,
+    pub(crate) icons: &'a mut Icons,
+    pub(crate) scale: f32,
+    pub(crate) thumbnails: bool,
+    pub(crate) palette: &'static Palette,
 }
 
 /// Draws the icon of `item` centered in `rect` (`size` = icon size in points); `under` is the color below it

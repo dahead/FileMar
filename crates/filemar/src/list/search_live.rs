@@ -45,7 +45,7 @@ impl FileList {
     /// After file operations that touched `changed` folders: checks on a worker which hits in or below them still
     /// exist; the others leave the results. Only those hits' paths are made (per hit folder, not per hit, it is
     /// decided whether an operation touched it).
-    pub fn recheck_results(&mut self, changed: &[PathBuf]) {
+    pub(crate) fn recheck_results(&mut self, changed: &[PathBuf]) {
         let Some(r) = &self.search else { return };
         if r.is_running() || changed.is_empty() {
             return;

@@ -13,7 +13,7 @@ use std::path::PathBuf;
 impl FileList {
     /// The selected items with their folder flag, in view order.
     /// The list's own come first, then those below the shown folder (the library's books on subfolder shelves).
-    pub fn selected_items(&self) -> Vec<(PathBuf, bool)> {
+    pub(crate) fn selected_items(&self) -> Vec<(PathBuf, bool)> {
         let mut items: Vec<(PathBuf, bool)> = self
             .core
             .sel
@@ -25,13 +25,13 @@ impl FileList {
     }
 
     /// Names of the selected items (whether each is a folder), in view order, without building paths.
-    pub fn selected_names(&self) -> impl Iterator<Item = (&str, bool)> {
+    pub(crate) fn selected_names(&self) -> impl Iterator<Item = (&str, bool)> {
         let own = self.core.sel.in_order(self.core.view());
         own.map(|i| (self.core.listing.name(i), self.core.listing.item(i).is_dir())).chain(self.core.deep.names())
     }
 
     /// Reads the folder again and puts the cursor on `select` once it is read (pasted, extracted items).
-    pub fn refresh_selecting(&mut self, select: Option<OsString>, cx: &mut Context<Self>) {
+    pub(crate) fn refresh_selecting(&mut self, select: Option<OsString>, cx: &mut Context<Self>) {
         self.refresh(cx);
         if let Some(name) = select {
             self.reselect_names(vec![name.to_string_lossy().into_owned()]);

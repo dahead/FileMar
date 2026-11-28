@@ -8,7 +8,7 @@ use gpui::{App, Context, Window};
 use std::sync::Arc;
 
 /// Repaints every window; callable from any thread (workers call it after publishing new state).
-pub type Repaint = Arc<dyn Fn() + Send + Sync>;
+pub(crate) type Repaint = Arc<dyn Fn() + Send + Sync>;
 
 /// Starts `work` on a thread named `name`. A thread that cannot start is told; its receiver then ends at once.
 fn start<T: Send + 'static>(name: &str, work: impl FnOnce() -> T + Send + 'static) -> oneshot::Receiver<T> {
@@ -21,7 +21,7 @@ fn start<T: Send + 'static>(name: &str, work: impl FnOnce() -> T + Send + 'stati
 
 /// Runs `work` on a thread and hands its result to `done` on the UI thread while the entity lives. `None`: the
 /// thread could not start or ended without a result (a panic).
-pub fn run<E: 'static, T: Send + 'static>(
+pub(crate) fn run<E: 'static, T: Send + 'static>(
     cx: &mut Context<E>,
     name: &str,
     work: impl FnOnce() -> T + Send + 'static,
@@ -36,7 +36,7 @@ pub fn run<E: 'static, T: Send + 'static>(
 }
 
 /// [`run`] for a `done` that needs the window.
-pub fn run_in<E: 'static, T: Send + 'static>(
+pub(crate) fn run_in<E: 'static, T: Send + 'static>(
     window: &Window,
     cx: &mut Context<E>,
     name: &str,
@@ -52,7 +52,7 @@ pub fn run_in<E: 'static, T: Send + 'static>(
 }
 
 /// [`run`] for code without an entity.
-pub fn run_app<T: Send + 'static>(
+pub(crate) fn run_app<T: Send + 'static>(
     cx: &mut App,
     name: &str,
     work: impl FnOnce() -> T + Send + 'static,
@@ -68,7 +68,7 @@ pub fn run_app<T: Send + 'static>(
 
 /// Runs `job` on a thread named `name` whose results go their own way (a dialog's message channel). A thread that
 /// cannot start is told to the user and logged; returns whether it started.
-pub fn spawn(name: &str, job: impl FnOnce() + Send + 'static) -> bool {
+pub(crate) fn spawn(name: &str, job: impl FnOnce() + Send + 'static) -> bool {
     match std::thread::Builder::new().name(name.into()).spawn(job) {
         Ok(_) => true,
         Err(e) => {
@@ -81,7 +81,7 @@ pub fn spawn(name: &str, job: impl FnOnce() + Send + 'static) -> bool {
 
 /// A [`Repaint`] for workers: wakes a foreground task that refreshes every window (several wake-ups that pile up
 /// are merged into one refresh).
-pub fn repaint_waker(cx: &mut App) -> Repaint {
+pub(crate) fn repaint_waker(cx: &mut App) -> Repaint {
     use futures::StreamExt as _;
     let (tx, mut rx) = futures::channel::mpsc::unbounded::<()>();
     cx.spawn(async move |cx| {

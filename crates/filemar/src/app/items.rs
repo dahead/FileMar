@@ -150,9 +150,9 @@ fn item_rule(cmd: Cmd, src: &Source, root: &Root, cx: &App) -> Option<bool> {
 /// The items an item command acts on when it runs.
 pub(super) struct Picked {
     /// The items and whether each is a folder.
-    pub items: Vec<(PathBuf, bool)>,
+    pub(crate) items: Vec<(PathBuf, bool)>,
     /// The folder the command acts on when it needs one: the list's folder, the row's folder (a file's parent).
-    pub folder: PathBuf,
+    pub(crate) folder: PathBuf,
 }
 
 impl Root {
@@ -225,7 +225,7 @@ impl Root {
     }
 
     /// How many items an item command acts on and how many of them are favorites.
-    pub fn item_favorites(&self, cx: &App) -> (usize, usize) {
+    pub(crate) fn item_favorites(&self, cx: &App) -> (usize, usize) {
         match (self.pane_target(), self.active_list()) {
             (Some(row), _) => Source::Row(row).favorites(cx),
             (None, Some(list)) => Source::List(list.read(cx)).favorites(cx),

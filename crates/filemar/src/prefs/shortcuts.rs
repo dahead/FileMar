@@ -25,7 +25,7 @@ struct Conflict {
 }
 
 #[derive(Default)]
-pub struct Editor {
+pub(crate) struct Editor {
     recording: Option<Cmd>,
     conflict: Option<Conflict>,
     /// Why the last recorded keys were refused.
@@ -33,13 +33,13 @@ pub struct Editor {
 }
 
 impl Editor {
-    pub fn recording(&self) -> bool {
+    pub(crate) fn recording(&self) -> bool {
         self.recording.is_some()
     }
 }
 
 /// Takes a key press while recording; returns true when it ended the recording.
-pub fn capture(editor: &mut Editor, ks: &Keystroke, cx: &mut App) -> bool {
+pub(crate) fn capture(editor: &mut Editor, ks: &Keystroke, cx: &mut App) -> bool {
     let Some(cmd) = editor.recording else { return false };
     if Key::of(ks) == Some(Key::Escape) && !ks.modifiers.modified() {
         editor.recording = None;
@@ -98,7 +98,7 @@ fn is_typing_key(key: Key) -> bool {
     name.len() == 1 && name.chars().all(|c| c.is_ascii_alphanumeric())
 }
 
-pub fn rows(
+pub(crate) fn rows(
     d: &mut SettingsDialog,
     r: &mut Rows,
     s: &Settings,

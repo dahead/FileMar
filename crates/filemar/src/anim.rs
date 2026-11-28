@@ -14,13 +14,13 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
 
 /// Seconds since the first call (the animation clock of every window).
-pub fn now() -> f64 {
+pub(crate) fn now() -> f64 {
     static START: OnceLock<Instant> = OnceLock::new();
     START.get_or_init(Instant::now).elapsed().as_secs_f64()
 }
 
 /// The duration of a functional animation, or zero with "Reduce motion: On".
-pub fn duration(base: f32, settings: &Settings) -> f32 {
+pub(crate) fn duration(base: f32, settings: &Settings) -> f32 {
     if settings.reduce_motion == ReduceMotion::On { 0.0 } else { base }
 }
 
@@ -34,7 +34,7 @@ thread_local! {
 }
 
 /// Reads the adapter of `window` once per process (every window shares GPUI's one GPU context).
-pub fn probe_renderer(window: &Window) {
+pub(crate) fn probe_renderer(window: &Window) {
     if !PROBED.swap(true, Ordering::Relaxed)
         && let Some(specs) = window.gpu_specs()
     {
@@ -43,7 +43,7 @@ pub fn probe_renderer(window: &Window) {
 }
 
 /// Whether rendering runs without a graphics card.
-pub fn software_rendering() -> bool {
+pub(crate) fn software_rendering() -> bool {
     SOFTWARE.load(Ordering::Relaxed)
 }
 
@@ -54,13 +54,13 @@ fn low_frame_rate(settings: &Settings) -> bool {
 
 /// Whether decorative transitions (quick look growing, the operations panel fading) are skipped: with "Reduce
 /// motion: On", and with "Automatic" without a graphics card.
-pub fn transitions_off(settings: &Settings) -> bool {
+pub(crate) fn transitions_off(settings: &Settings) -> bool {
     settings.reduce_motion == ReduceMotion::On || low_frame_rate(settings)
 }
 
 /// How [`request_frame`] asked for the next frame.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Ask {
+pub(crate) enum Ask {
     /// At the full frame rate.
     AtOnce,
     /// After [`metrics::LOW_FRAME_RATE_INTERVAL`] (low frame rate).
@@ -73,7 +73,7 @@ pub enum Ask {
 /// [`metrics::LOW_FRAME_RATE_INTERVAL`] at the low frame rate. Animations are time based, so they keep their
 /// duration and only show fewer steps. Like GPUI's own request, the next frame renders the view being painted
 /// again (not every view of the window).
-pub fn request_frame(window: &mut Window, cx: &mut App) -> Ask {
+pub(crate) fn request_frame(window: &mut Window, cx: &mut App) -> Ask {
     if !crate::theme::settings(cx).is_some_and(low_frame_rate) {
         window.request_animation_frame();
         return Ask::AtOnce;
@@ -99,7 +99,7 @@ pub fn request_frame(window: &mut Window, cx: &mut App) -> Ask {
 }
 
 #[derive(Clone, Copy, Debug)]
-pub struct Anim {
+pub(crate) struct Anim {
     from: f32,
     to: f32,
     /// [`now`] when the current move started.
@@ -114,12 +114,12 @@ impl Default for Anim {
 }
 
 impl Anim {
-    pub fn new(value: f32) -> Self {
+    pub(crate) fn new(value: f32) -> Self {
         Self { from: value, to: value, start: 0.0 }
     }
 
     /// The value at time `now`.
-    pub fn get(&self, now: f64, duration: f32) -> f32 {
+    pub(crate) fn get(&self, now: f64, duration: f32) -> f32 {
         let t = self.progress(now, duration);
         if t >= 1.0 {
             return self.to;
@@ -129,12 +129,12 @@ impl Anim {
     }
 
     /// The value it is moving to.
-    pub fn target(&self) -> f32 {
+    pub(crate) fn target(&self) -> f32 {
         self.to
     }
 
     /// Moves towards `to`, starting from where the value is now.
-    pub fn set(&mut self, to: f32, now: f64, duration: f32) {
+    pub(crate) fn set(&mut self, to: f32, now: f64, duration: f32) {
         if (to - self.to).abs() < 0.01 {
             return;
         }
@@ -147,11 +147,11 @@ impl Anim {
     }
 
     /// Jumps to `value`.
-    pub fn snap(&mut self, value: f32) {
+    pub(crate) fn snap(&mut self, value: f32) {
         *self = Self::new(value);
     }
 
-    pub fn is_moving(&self, now: f64, duration: f32) -> bool {
+    pub(crate) fn is_moving(&self, now: f64, duration: f32) -> bool {
         self.from != self.to && self.progress(now, duration) < 1.0
     }
 
@@ -172,7 +172,7 @@ const STILL: f32 = 0.5;
 
 /// The phase (0…1) of an indicator that repeats every `period` seconds, at time `now`; `None` when it stands
 /// still ("Reduce motion: On").
-pub fn phase(now: f64, period: f32, settings: &Settings) -> Option<f32> {
+pub(crate) fn phase(now: f64, period: f32, settings: &Settings) -> Option<f32> {
     if settings.reduce_motion == ReduceMotion::On || period <= 0.0 {
         return None;
     }
@@ -181,7 +181,7 @@ pub fn phase(now: f64, period: f32, settings: &Settings) -> Option<f32> {
 
 /// `element` shaped by `animator` with the phase (0…1) of a loop of `period` seconds; asks for frames only while it
 /// is painted.
-pub fn looping<E: IntoElement + 'static>(
+pub(crate) fn looping<E: IntoElement + 'static>(
     element: E,
     period: f32,
     animator: impl FnOnce(E, f32) -> E + 'static,
@@ -189,7 +189,7 @@ pub fn looping<E: IntoElement + 'static>(
     Looping { element: Some(element), period, animator: Some(Box::new(animator)) }
 }
 
-pub struct Looping<E> {
+pub(crate) struct Looping<E> {
     element: Option<E>,
     period: f32,
     animator: Option<Box<dyn FnOnce(E, f32) -> E>>,

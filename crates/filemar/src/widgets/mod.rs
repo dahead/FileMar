@@ -5,27 +5,27 @@
 //! Every size comes from `theme::metrics`, every color from the palette.
 #![allow(clippy::multiple_inherent_impl, clippy::partial_pub_fields, reason = "migrated in M6")]
 
-pub mod controls;
-pub mod cursor;
-pub mod drag;
-pub mod dropdown;
-pub mod focus;
-pub mod menu;
-pub mod menu_fold;
-pub mod modal;
-pub mod number_field;
-pub mod pen;
-pub mod scroll;
-pub mod selectable;
-pub mod slider;
-pub mod text_area;
-pub mod text_element;
-pub mod text_history;
-pub mod text_input;
-pub mod wheel_zoom;
+pub(crate) mod controls;
+pub(crate) mod cursor;
+pub(crate) mod drag;
+pub(crate) mod dropdown;
+pub(crate) mod focus;
+pub(crate) mod menu;
+pub(crate) mod menu_fold;
+pub(crate) mod modal;
+pub(crate) mod number_field;
+pub(crate) mod pen;
+pub(crate) mod scroll;
+pub(crate) mod selectable;
+pub(crate) mod slider;
+pub(crate) mod text_area;
+pub(crate) mod text_element;
+pub(crate) mod text_history;
+pub(crate) mod text_input;
+pub(crate) mod wheel_zoom;
 
-pub use focus::{Control, Kind};
-pub use text_input::{InputEvent, TextInput};
+pub(crate) use focus::{Control, Kind};
+pub(crate) use text_input::{InputEvent, TextInput};
 
 use crate::theme::{Palette, metrics as m, mix};
 use gpui::{
@@ -34,7 +34,7 @@ use gpui::{
 };
 
 /// The frame of a text field: outlined box, accent line at the bottom while it has the focus.
-pub fn text_field(input: &Entity<TextInput>, p: &Palette, window: &Window, cx: &App) -> Div {
+pub(crate) fn text_field(input: &Entity<TextInput>, p: &Palette, window: &Window, cx: &App) -> Div {
     let focused = input.read(cx).is_focused(window);
     div()
         .flex()
@@ -50,7 +50,7 @@ pub fn text_field(input: &Entity<TextInput>, p: &Palette, window: &Window, cx: &
 }
 
 /// The frame of a multi-line text field ([`TextInput::multiline`]): [`text_field`] as tall as its rows.
-pub fn text_area_field(input: &Entity<TextInput>, p: &Palette, window: &Window, cx: &App) -> Div {
+pub(crate) fn text_area_field(input: &Entity<TextInput>, p: &Palette, window: &Window, cx: &App) -> Div {
     let rows = input.read(cx).rows() as f32;
     text_field(input, p, window, cx)
         .items_start()
@@ -60,7 +60,7 @@ pub fn text_area_field(input: &Entity<TextInput>, p: &Palette, window: &Window, 
 }
 
 /// A standard push button (secondary); a Tab stop that Enter and Space click.
-pub fn button(id: impl Into<ElementId>, label: impl Into<SharedString>, p: &Palette) -> Control {
+pub(crate) fn button(id: impl Into<ElementId>, label: impl Into<SharedString>, p: &Palette) -> Control {
     let (fill, hover, pressed) = (mix(p.layer, p.text, 0.04), mix(p.layer, p.text, 0.08), mix(p.layer, p.text, 0.02));
     let id = id.into();
     let inner = button_base(id.clone(), label, p).bg(fill).hover(move |s| s.bg(hover)).active(move |s| s.bg(pressed));
@@ -68,7 +68,7 @@ pub fn button(id: impl Into<ElementId>, label: impl Into<SharedString>, p: &Pale
 }
 
 /// The dialog's default button (accent fill).
-pub fn primary_button(id: impl Into<ElementId>, label: impl Into<SharedString>, p: &Palette) -> Control {
+pub(crate) fn primary_button(id: impl Into<ElementId>, label: impl Into<SharedString>, p: &Palette) -> Control {
     let on_accent = if p.dark { gpui::black() } else { gpui::white() };
     let (hover, pressed) = (mix(p.accent, p.text, 0.1), mix(p.accent, p.content, 0.2));
     let id = id.into();
@@ -100,7 +100,12 @@ fn button_base(id: impl Into<ElementId>, label: impl Into<SharedString>, p: &Pal
 }
 
 /// A check box with its label; the caller adds `on_click`. A Tab stop that Space toggles.
-pub fn checkbox(id: impl Into<ElementId>, checked: bool, label: impl Into<SharedString>, p: &Palette) -> Control {
+pub(crate) fn checkbox(
+    id: impl Into<ElementId>,
+    checked: bool,
+    label: impl Into<SharedString>,
+    p: &Palette,
+) -> Control {
     let on_accent = if p.dark { gpui::black() } else { gpui::white() };
     let boxed = div()
         .flex()
@@ -124,7 +129,7 @@ pub fn checkbox(id: impl Into<ElementId>, checked: bool, label: impl Into<Shared
 }
 
 /// A tooltip: short text (name and shortcut), shown by GPUI after hovering.
-pub struct Tooltip {
+pub(crate) struct Tooltip {
     text: SharedString,
     /// Draws nothing (a label whose text fits needs no tooltip).
     hidden: bool,
@@ -132,14 +137,14 @@ pub struct Tooltip {
 
 impl Tooltip {
     /// For `.tooltip(widgets::Tooltip::text("New tab  Ctrl+T"))`.
-    pub fn text(text: impl Into<SharedString>) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
+    pub(crate) fn text(text: impl Into<SharedString>) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
         let text = text.into();
         move |_, cx| cx.new(|_| Tooltip { text: text.clone(), hidden: false }).into()
     }
 
     /// The full text of a label cut off with "…": shown only when `text` at `size` px is wider than `width`
     /// (measured when the tooltip is about to appear, so drawing the label costs nothing).
-    pub fn if_truncated(
+    pub(crate) fn if_truncated(
         text: impl Into<SharedString>,
         width: f32,
         size: f32,
@@ -153,7 +158,7 @@ impl Tooltip {
 }
 
 /// Width of `text` at `size` px in the UI font.
-pub fn text_width(window: &Window, text: &str, size: f32) -> f32 {
+pub(crate) fn text_width(window: &Window, text: &str, size: f32) -> f32 {
     if text.is_empty() {
         return 0.0;
     }
@@ -195,4 +200,4 @@ impl Render for Tooltip {
 }
 
 /// `when` for every element, so call sites read like GPUI's own `prelude::FluentBuilder`.
-pub use gpui::prelude::FluentBuilder;
+pub(crate) use gpui::prelude::FluentBuilder;

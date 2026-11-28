@@ -7,13 +7,13 @@
 //! moving to another window are parked between the windows ([`park`], [`unpark`]) so the shells keep running.
 #![allow(clippy::multiple_inherent_impl, clippy::partial_pub_fields, reason = "migrated in M6")]
 
-pub mod area;
+pub(crate) mod area;
 mod colors;
 mod ime;
-pub mod input;
+pub(crate) mod input;
 mod io;
-pub mod tab;
-pub mod view;
+pub(crate) mod tab;
+pub(crate) mod view;
 
 use filemar_core::launch::{self, ShellFamily, ShellInfo};
 use filemar_fs::path::LocalPath;
@@ -31,11 +31,11 @@ use std::sync::{Arc, Mutex};
 static NEXT_ID: AtomicU64 = AtomicU64::new(1);
 
 /// Called by the I/O threads when there is new output (or the shell ended).
-pub type Wake = Arc<dyn Fn() + Send + Sync>;
+pub(crate) type Wake = Arc<dyn Fn() + Send + Sync>;
 
 /// The system's home folder, where a shell starts that has no folder on this computer; empty when none is known
 /// (the shell cannot start then and says so).
-pub fn home_folder() -> LocalPath {
+pub(crate) fn home_folder() -> LocalPath {
     std::env::home_dir().map(LocalPath::from_system).unwrap_or_default()
 }
 
@@ -47,22 +47,22 @@ fn new_term() -> Term {
 }
 
 /// What a session tells the window: its title changed or its shell ended (the strip and tabs follow).
-pub enum TermEvent {
+pub(crate) enum TermEvent {
     Changed,
 }
 
-pub struct TermSession {
-    pub id: u64,
+pub(crate) struct TermSession {
+    pub(crate) id: u64,
     /// Shell id from the settings or the session; resolved against the detected shells when starting.
     shell_id: String,
     shell: Option<ShellInfo>,
     /// Folder the shell started in.
-    pub dir: LocalPath,
+    pub(crate) dir: LocalPath,
     term: Arc<Mutex<Term>>,
     shared: Arc<IoShared>,
     tx: Option<Sender<Ctl>>,
-    pub view: view::ViewState,
-    pub focus: FocusHandle,
+    pub(crate) view: view::ViewState,
+    pub(crate) focus: FocusHandle,
     wake: Wake,
     /// Title and exit state last reported to the window.
     reported: (String, bool),
@@ -74,7 +74,7 @@ pub struct TermSession {
 impl EventEmitter<TermEvent> for TermSession {}
 
 impl TermSession {
-    pub fn new(shell_id: &str, dir: LocalPath, cx: &mut Context<Self>) -> TermSession {
+    pub(crate) fn new(shell_id: &str, dir: LocalPath, cx: &mut Context<Self>) -> TermSession {
         use futures::StreamExt as _;
         let (tx, mut rx) = futures::channel::mpsc::unbounded::<()>();
         let wake: Wake = Arc::new(move || {
@@ -107,7 +107,7 @@ impl TermSession {
     }
 
     /// A new session entity for `shell_id` (empty: the default shell) in `dir`.
-    pub fn create(shell_id: &str, dir: LocalPath, cx: &mut App) -> Entity<TermSession> {
+    pub(crate) fn create(shell_id: &str, dir: LocalPath, cx: &mut App) -> Entity<TermSession> {
         cx.new(|cx| TermSession::new(shell_id, dir, cx))
     }
 
@@ -120,12 +120,12 @@ impl TermSession {
         cx.notify();
     }
 
-    pub fn started(&self) -> bool {
+    pub(crate) fn started(&self) -> bool {
         self.tx.is_some() || self.shared.failed.load(Ordering::Acquire)
     }
 
     /// Starts the shell once the shells are known and the view has its size (called when the view is laid out).
-    pub fn ensure_started(&mut self, shells: Option<&[ShellInfo]>, size: PtySize) {
+    pub(crate) fn ensure_started(&mut self, shells: Option<&[ShellInfo]>, size: PtySize) {
         if self.started() {
             return;
         }
@@ -142,11 +142,11 @@ impl TermSession {
     }
 
     /// The session's shell process ended by itself (not a failed start): the session can go.
-    pub fn exited(&self) -> bool {
+    pub(crate) fn exited(&self) -> bool {
         self.shared.exited.load(Ordering::Acquire) && !self.shared.failed.load(Ordering::Acquire)
     }
 
-    pub fn write(&mut self, bytes: Vec<u8>) {
+    pub(crate) fn write(&mut self, bytes: Vec<u8>) {
         if bytes.is_empty() {
             return;
         }
@@ -155,23 +155,23 @@ impl TermSession {
         }
     }
 
-    pub fn resize(&mut self, size: PtySize) {
+    pub(crate) fn resize(&mut self, size: PtySize) {
         io::lock(&self.term).resize(size.cols as usize, size.rows as usize);
         if let Some(tx) = &self.tx {
             let _ = tx.send(Ctl::Resize(size));
         }
     }
 
-    pub fn term(&self) -> std::sync::MutexGuard<'_, Term> {
+    pub(crate) fn term(&self) -> std::sync::MutexGuard<'_, Term> {
         io::lock(&self.term)
     }
 
-    pub fn modes(&self) -> Modes {
+    pub(crate) fn modes(&self) -> Modes {
         *self.term().modes()
     }
 
     /// Title for tabs and the session strip: the program's title, else the shell's name.
-    pub fn title(&self) -> String {
+    pub(crate) fn title(&self) -> String {
         let t = self.term();
         match t.title() {
             "" => self.shell_name().to_owned(),
@@ -179,16 +179,16 @@ impl TermSession {
         }
     }
 
-    pub fn shell_name(&self) -> &str {
+    pub(crate) fn shell_name(&self) -> &str {
         self.shell.as_ref().map_or(self.shell_id.as_str(), |s| s.name.as_str())
     }
 
-    pub fn shell_id(&self) -> &str {
+    pub(crate) fn shell_id(&self) -> &str {
         &self.shell_id
     }
 
     /// The folder the shell is in, as far as known (reported by the shell, else where it started).
-    pub fn folder(&self) -> LocalPath {
+    pub(crate) fn folder(&self) -> LocalPath {
         // The shell reports its own folder.
         self.term().cwd().map_or_else(|| self.dir.clone(), LocalPath::from_system)
     }
@@ -196,7 +196,7 @@ impl TermSession {
     /// Changes the shell's folder (a shell tab navigated by the user). Skipped while a program runs in the shell (the
     /// writer thread asks the platform; a full-screen program is known here) and for a path that cannot be typed
     /// safely ([`launch::cd_command`], which also empties the input line first).
-    pub fn follow(&mut self, path: &LocalPath) {
+    pub(crate) fn follow(&mut self, path: &LocalPath) {
         let family = self.shell.as_ref().map_or(ShellFamily::Other, |s| s.family);
         if self.tx.is_none() || self.modes().alt_screen {
             self.dir = path.clone();
@@ -208,7 +208,7 @@ impl TermSession {
     }
 
     /// Ends the shell and starts a new one of the same kind in its folder (when it is shown next).
-    pub fn restart(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn restart(&mut self, cx: &mut Context<Self>) {
         self.kill();
         self.dir = self.folder();
         self.shell = None;
@@ -220,7 +220,7 @@ impl TermSession {
     }
 
     /// Empties the history (Clear scrollback).
-    pub fn clear_history(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn clear_history(&mut self, cx: &mut Context<Self>) {
         self.view.scroll = 0;
         self.view.selection = None;
         self.term().clear_history();
@@ -269,7 +269,7 @@ struct Parked(Vec<Entity<TermSession>>);
 impl Global for Parked {}
 
 /// Keeps `session` running while its tab moves to another window; returns the key to pick it up with.
-pub fn park(session: Entity<TermSession>, cx: &mut App) -> u64 {
+pub(crate) fn park(session: Entity<TermSession>, cx: &mut App) -> u64 {
     let id = session.read(cx).id;
     cx.default_global::<Parked>().0.push(session);
     id
@@ -277,14 +277,14 @@ pub fn park(session: Entity<TermSession>, cx: &mut App) -> u64 {
 
 /// Ends the parked shells of `tabs`, which leave for another process: it cannot take a running shell over and
 /// starts its own (a parked id does not survive serialization), so these would run on unseen until exit.
-pub fn end_parked(tabs: &[filemar_core::session::TabState], cx: &mut App) {
+pub(crate) fn end_parked(tabs: &[filemar_core::session::TabState], cx: &mut App) {
     for live in tabs.iter().flat_map(|t| &t.terminals).map(|t| t.live).filter(|&l| l != 0) {
         drop(unpark(live, cx));
     }
 }
 
 /// Takes a parked session back (in the window that received its tab).
-pub fn unpark(id: u64, cx: &mut App) -> Option<Entity<TermSession>> {
+pub(crate) fn unpark(id: u64, cx: &mut App) -> Option<Entity<TermSession>> {
     let i = cx.try_global::<Parked>()?.0.iter().position(|s| s.read(cx).id == id)?;
     Some(cx.global_mut::<Parked>().0.swap_remove(i))
 }

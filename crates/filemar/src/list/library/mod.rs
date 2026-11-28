@@ -163,9 +163,9 @@ type ShelvedKey = (ViewStamp, bool);
 /// items).
 #[derive(Default)]
 pub(super) struct Shelved {
-    pub files: Vec<ItemIx>,
-    pub volumes: Vec<Volume>,
-    pub dirs: Vec<ItemIx>,
+    pub(crate) files: Vec<ItemIx>,
+    pub(crate) volumes: Vec<Volume>,
+    pub(crate) dirs: Vec<ItemIx>,
 }
 
 impl Library {

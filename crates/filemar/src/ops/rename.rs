@@ -5,7 +5,7 @@ use std::path::Path;
 
 /// Renames `original` in `folder` (its full path `from`) to `new`; `on_server`: the folder is on a server, reached
 /// through its connection. `case_only`: only the case of letters changes.
-pub fn rename_item(
+pub(crate) fn rename_item(
     folder: &Path,
     from: &Path,
     original: &str,

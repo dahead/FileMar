@@ -21,12 +21,12 @@ fn real_folders() -> std::sync::MutexGuard<'static, HashSet<PathBuf>> {
 }
 
 /// An archive that opens as a folder (ZIP, tar, tar.gz/xz/zst).
-pub fn is_archive_name(name: &str) -> bool {
+pub(crate) fn is_archive_name(name: &str) -> bool {
     ArchiveFormat::browsable(name).is_some()
 }
 
 /// An archive filemar can extract (also 7z).
-pub fn is_extractable(name: &str) -> bool {
+pub(crate) fn is_extractable(name: &str) -> bool {
     ArchiveFormat::from_name(name).is_some()
 }
 
@@ -36,14 +36,14 @@ fn archive_named(c: Component) -> bool {
 
 /// The path has a component with an archive ending (`.zip`): it may be (or lead into) an archive; never on a
 /// server. No I/O.
-pub fn looks_archived(path: &Path) -> bool {
+pub(crate) fn looks_archived(path: &Path) -> bool {
     // An archive on a server is a file there (opened through a temporary copy).
     !filemar_fs::server::is_remote(path) && path.components().any(archive_named)
 }
 
 /// The system's rules for places with the folders named like archives that the folder readers found to be real
 /// ([`learn`], [`note_folder`]), for telling archives from folders when a path's kind is parsed.
-pub struct LearnedFolders;
+pub(crate) struct LearnedFolders;
 
 impl filemar_fs::path::PlaceRules for LearnedFolders {
     fn is_real_folder(&self, path: &Path) -> bool {
@@ -56,38 +56,38 @@ impl filemar_fs::path::PlaceRules for LearnedFolders {
 }
 
 /// The place `path` names, archives told from real folders by what the folder readers learned. No I/O.
-pub fn place(path: PathBuf) -> filemar_fs::path::Place {
+pub(crate) fn place(path: PathBuf) -> filemar_fs::path::Place {
     filemar_fs::path::Place::parse(path, &LearnedFolders)
 }
 
 /// `path` as a path on this computer the system can open: a local folder or an item in one (also an archive file
 /// itself); `None` for a virtual place, a server path or a path inside an archive. No I/O.
-pub fn local_path(path: &Path) -> Option<LocalPath> {
+pub(crate) fn local_path(path: &Path) -> Option<LocalPath> {
     LocalPath::of(path, &LearnedFolders)
 }
 
 /// [`local_path`], or an error saying the item is not on this computer (translated, not the system's English
 /// text for "invalid input").
-pub fn require_local(path: &Path) -> io::Result<LocalPath> {
+pub(crate) fn require_local(path: &Path) -> io::Result<LocalPath> {
     local_path(path).ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, t("common.not_on_this_computer")))
 }
 
 /// The kind of place `path` names (an item's or a row's path, not kept), archives told from real folders by what the
 /// folder readers learned. No I/O.
-pub fn kind_of(path: &Path) -> filemar_fs::path::PlaceKind {
+pub(crate) fn kind_of(path: &Path) -> filemar_fs::path::PlaceKind {
     filemar_fs::path::PlaceKind::of(path, &LearnedFolders)
 }
 
 /// Whether `folder` can take new items: not virtual (This PC, the trash, a tag, search or compare view), not inside an
 /// archive; a server's folder can. A virtual folder's text is a relative path: files sent there would land in a
 /// folder of that name in the working directory.
-pub fn takes_items(folder: &Path) -> bool {
+pub(crate) fn takes_items(folder: &Path) -> bool {
     !folder.as_os_str().is_empty() && kind_of(folder).takes_items()
 }
 
 /// Checks the components of `path` with an archive ending on disk: real folders are remembered, an archive file ends
 /// the check (and is forgotten as a folder). Blocking; the folder loader calls it on its worker.
-pub fn learn(path: &Path) {
+pub(crate) fn learn(path: &Path) {
     let mut prefix = PathBuf::with_capacity(path.as_os_str().len());
     for c in path.components() {
         prefix.push(c);
@@ -105,7 +105,7 @@ pub fn learn(path: &Path) {
 }
 
 /// A folder reader listed the folder `name` in `folder`: if it has an archive ending, it is a real folder.
-pub fn note_folder(folder: &Path, name: &OsStr) {
+pub(crate) fn note_folder(folder: &Path, name: &OsStr) {
     if name.to_str().is_some_and(is_archive_name) {
         real_folders().insert(folder.join(name));
     }
@@ -114,7 +114,7 @@ pub fn note_folder(folder: &Path, name: &OsStr) {
 /// A path through nested archives (`outer.zip/inner.zip/docs`) with every archive but the innermost extracted to a
 /// cache folder, so that only one archive level is left (`<cache>/inner.zip/docs`). Other paths are returned as
 /// they are. Blocking (extracts on first use); call it from a worker.
-pub fn resolve_nested(path: &Path) -> io::Result<PathBuf> {
+pub(crate) fn resolve_nested(path: &Path) -> io::Result<PathBuf> {
     let mut current = path.to_path_buf();
     // Each round removes one archive level; the bound only guards against surprises.
     for _ in 0..32 {

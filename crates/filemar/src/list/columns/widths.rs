@@ -11,15 +11,15 @@ use std::collections::BTreeMap;
 
 /// What decides which columns are shown besides the folder's look.
 pub(crate) struct Shown {
-    pub cloud: bool,
-    pub search: Option<Scope>,
+    pub(crate) cloud: bool,
+    pub(crate) search: Option<Scope>,
     /// Comparing the two lists: the compare column right after the name.
-    pub compare: bool,
-    pub trash: bool,
+    pub(crate) compare: bool,
+    pub(crate) trash: bool,
     /// A tag view or a compare result: its items lie in many folders (the Folder column).
-    pub tagged: bool,
+    pub(crate) tagged: bool,
     /// Checksums were computed in a compare result (the Checksum column after the hash).
-    pub checksums: bool,
+    pub(crate) checksums: bool,
 }
 
 /// Lays out the visible columns into `avail` points (the status column only in cloud folders; search

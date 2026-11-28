@@ -5,10 +5,10 @@
 #![allow(clippy::partial_pub_fields, reason = "migrated in M8")]
 
 mod exit;
-pub mod link;
+pub(crate) mod link;
 mod outside;
-pub mod peer_answers;
-pub mod peers;
+pub(crate) mod peer_answers;
+pub(crate) mod peers;
 mod tray;
 
 use filemar_core::launch::Target;
@@ -20,19 +20,19 @@ use futures::channel::mpsc::{UnboundedSender, unbounded};
 use gpui::{App, Global};
 
 /// What the process starts with.
-pub struct Startup {
+pub(crate) struct Startup {
     /// This process is the single instance: later instances hand their command line to it.
-    pub instance: Option<Primary>,
+    pub(crate) instance: Option<Primary>,
     /// Windows to open at start.
-    pub windows: Vec<WindowSession>,
+    pub(crate) windows: Vec<WindowSession>,
     /// The windows open visible (not when started minimized into the tray).
-    pub visible: bool,
+    pub(crate) visible: bool,
     /// What the command line asks to show, once the windows are open.
-    pub target: Target,
+    pub(crate) target: Target,
 }
 
 /// A message from a background thread for the UI thread.
-pub enum Inbound {
+pub(crate) enum Inbound {
     /// The command line of a later instance.
     Args(Vec<String>),
     Tray(TrayEvent),
@@ -40,10 +40,10 @@ pub enum Inbound {
 }
 
 /// Sends [`Inbound`] messages to the UI thread; callable from any thread.
-pub type Inbox = UnboundedSender<Inbound>;
+pub(crate) type Inbox = UnboundedSender<Inbound>;
 
 /// The process-level state (a GPUI global).
-pub struct Runner {
+pub(crate) struct Runner {
     inbox: Inbox,
     tray: Option<Box<dyn TrayHandle>>,
     /// Tab exchange with other filemar processes.
@@ -61,14 +61,14 @@ pub struct Runner {
 impl Global for Runner {}
 
 impl Runner {
-    pub fn try_get(cx: &App) -> Option<&Runner> {
+    pub(crate) fn try_get(cx: &App) -> Option<&Runner> {
         cx.try_global::<Runner>()
     }
 }
 
 /// Starts the process level: opens the windows, serves later instances, shows the tray icon, joins the other
 /// filemar processes and shows what the command line asked for.
-pub fn start(startup: Startup, cx: &mut App) {
+pub(crate) fn start(startup: Startup, cx: &mut App) {
     let (inbox, mut rx) = unbounded::<Inbound>();
     cx.spawn(async move |cx| {
         while let Some(message) = rx.next().await {
@@ -183,25 +183,25 @@ fn handle(message: Inbound, cx: &mut App) {
 }
 
 /// The windows of this process changed (one opened or closed): the other processes learn it.
-pub fn windows_changed(cx: &App) {
+pub(crate) fn windows_changed(cx: &App) {
     if let Some(peers) = Runner::try_get(cx).and_then(|r| r.peers.as_ref()) {
         peers.announce();
     }
 }
 
 /// A window got the focus: coming from another process' window, its windows may have changed.
-pub fn refresh_peers(cx: &App) {
+pub(crate) fn refresh_peers(cx: &App) {
     if let Some(peers) = Runner::try_get(cx).and_then(|r| r.peers.as_ref()) {
         peers.refresh();
     }
 }
 
 /// The sessions of the windows waiting in the tray (they are saved with the open ones).
-pub fn hidden_sessions(cx: &App) -> Vec<WindowSession> {
+pub(crate) fn hidden_sessions(cx: &App) -> Vec<WindowSession> {
     Runner::try_get(cx).map(|r| r.hidden.clone()).unwrap_or_default()
 }
 
 /// The windows of other filemar processes ("Move to window" menus, tab drags).
-pub fn peer_windows(cx: &App) -> &[crate::window_list::PeerWindow] {
+pub(crate) fn peer_windows(cx: &App) -> &[crate::window_list::PeerWindow] {
     Runner::try_get(cx).and_then(|r| r.peers.as_ref()).map_or(&[], |p| p.windows.as_slice())
 }

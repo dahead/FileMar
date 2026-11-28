@@ -10,22 +10,22 @@ use std::path::Path;
 type Get = fn(&Path) -> bool;
 type Set = fn(Option<&Path>) -> io::Result<()>;
 
-pub struct OsSwitch {
+pub(super) struct OsSwitch {
     get: Get,
     set: Set,
     /// Wraps a worker's answer into the settings window's message.
     wrap: fn(Result<bool, String>) -> Msg,
     tx: UnboundedSender<Msg>,
     /// `None` until the OS answered (or while a change is running).
-    pub enabled: Option<bool>,
-    pub error: Option<String>,
+    pub(crate) enabled: Option<bool>,
+    pub(crate) error: Option<String>,
     /// The last change failed and the state is being read again.
     failed: bool,
 }
 
 impl OsSwitch {
     /// "Start filemar when you sign in".
-    pub fn autostart(tx: UnboundedSender<Msg>) -> Self {
+    pub(super) fn autostart(tx: UnboundedSender<Msg>) -> Self {
         Self::start(
             tx,
             |_| filemar_platform::current().system().autostart_enabled(),
@@ -35,7 +35,7 @@ impl OsSwitch {
     }
 
     /// "Open folders with filemar".
-    pub fn default_file_manager(tx: UnboundedSender<Msg>) -> Self {
+    pub(super) fn default_file_manager(tx: UnboundedSender<Msg>) -> Self {
         Self::start(
             tx,
             |exe| filemar_platform::current().system().default_file_manager(exe),
@@ -59,7 +59,7 @@ impl OsSwitch {
     }
 
     /// The worker's answer: the state, or an error (then the state is read again).
-    pub fn answer(&mut self, result: Result<bool, String>) {
+    pub(super) fn answer(&mut self, result: Result<bool, String>) {
         match result {
             Ok(enabled) => {
                 self.enabled = Some(enabled);
@@ -81,7 +81,7 @@ impl OsSwitch {
     }
 
     /// Turns the setting on or off for the running executable.
-    pub fn set(&mut self, on: bool) {
+    pub(super) fn set(&mut self, on: bool) {
         self.enabled = None;
         self.error = None;
         self.failed = false;

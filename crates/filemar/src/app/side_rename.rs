@@ -35,7 +35,7 @@ enum Target {
 }
 
 /// A row being renamed in place.
-pub struct SideRename {
+pub(super) struct SideRename {
     /// The row: its section and path.
     section: Section,
     path: PathBuf,

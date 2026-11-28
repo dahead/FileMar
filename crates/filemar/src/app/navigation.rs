@@ -15,7 +15,7 @@ const MENU_FOLDERS: usize = 15;
 
 impl Root {
     /// Shows `path` in the active tab (recorded in its history).
-    pub fn go(&mut self, path: PathBuf, cx: &mut Context<Self>) {
+    pub(crate) fn go(&mut self, path: PathBuf, cx: &mut Context<Self>) {
         // A shell changes only into a folder on this computer: a virtual folder, a server's folder or one inside an
         // archive opens in a new tab, the shell stays as it is.
         let local = crate::archive::place(path.clone()).local_folder().cloned();
@@ -47,14 +47,14 @@ impl Root {
         }
     }
 
-    pub fn go_up(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn go_up(&mut self, cx: &mut Context<Self>) {
         if let Some(list) = self.active_list() {
             list.update(cx, |l, cx| l.go_up(cx));
         }
     }
 
     /// `steps` steps back (`true`) or forward in the active tab's history.
-    pub fn history_jump(&mut self, back: bool, steps: usize, cx: &mut Context<Self>) {
+    pub(crate) fn history_jump(&mut self, back: bool, steps: usize, cx: &mut Context<Self>) {
         let tab = self.tabs.active_tab_mut();
         let mut current = tab.path().to_path_buf();
         let mut target = None;
@@ -93,7 +93,7 @@ impl Root {
     }
 
     /// Shows the jobs view: the window's tab that shows it, else a new tab.
-    pub fn show_jobs(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn show_jobs(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let index = match self.tabs.tabs.iter().position(|t| t.is_jobs()) {
             Some(index) => index,
             None => {
@@ -106,7 +106,7 @@ impl Root {
 
     /// Opens `path` in a new tab where the setting `new_tab_position` says (right of the active one: in its group),
     /// in the background.
-    pub fn open_in_new_tab(&mut self, path: PathBuf, cx: &mut Context<Self>) {
+    pub(crate) fn open_in_new_tab(&mut self, path: PathBuf, cx: &mut Context<Self>) {
         let group = self.tabs.active_tab().group.clone();
         self.tabs.open(path, None, group, false);
         cx.notify();

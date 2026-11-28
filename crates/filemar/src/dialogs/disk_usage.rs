@@ -28,7 +28,7 @@ enum Msg {
     Done(Box<UsageTree>),
 }
 
-pub enum UsageAction {
+pub(crate) enum UsageAction {
     Close,
     /// Show this folder in the list.
     Go(PathBuf),
@@ -37,13 +37,13 @@ pub enum UsageAction {
 /// The map's layout of the last frame: its bounds and the cells (for hit tests between frames).
 #[derive(Default)]
 pub(super) struct MapLayout {
-    pub bounds: Bounds<Pixels>,
-    pub cells: Vec<Cell>,
+    pub(crate) bounds: Bounds<Pixels>,
+    pub(crate) cells: Vec<Cell>,
     /// Layout scratch per depth: sizes and rectangles (no allocation per frame once grown).
-    pub scratch: Vec<(Vec<u64>, Vec<usage::Rect>)>,
+    pub(crate) scratch: Vec<(Vec<u64>, Vec<usage::Rect>)>,
 }
 
-pub struct DiskUsage {
+pub(crate) struct DiskUsage {
     root: PathBuf,
     progress: ScanProgress,
     tree: Option<Rc<UsageTree>>,
@@ -71,7 +71,7 @@ impl Drop for DiskUsage {
 }
 
 impl DiskUsage {
-    pub fn new(root: PathBuf, cx: &mut Context<Self>) -> Self {
+    pub(crate) fn new(root: PathBuf, cx: &mut Context<Self>) -> Self {
         let platform = filemar_platform::current();
         let (tx, task) = pump(cx, |this: &mut Self, msg, cx| {
             match msg {

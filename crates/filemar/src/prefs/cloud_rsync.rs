@@ -16,7 +16,7 @@ use gpui::{
 use std::rc::Rc;
 
 /// What the window does for the rsync part of the settings.
-pub trait SyncHost {
+pub(crate) trait SyncHost {
     /// The pair dialog for the pair `id`, or a new pair.
     fn edit(&self, id: Option<String>, window: &mut Window, cx: &mut App);
     /// Asks, then removes the pair `id`.
@@ -24,9 +24,15 @@ pub trait SyncHost {
 }
 
 /// The program field, made when first shown.
-pub type ProgramField = Option<(Entity<TextInput>, Subscription)>;
+pub(crate) type ProgramField = Option<(Entity<TextInput>, Subscription)>;
 
-pub fn rows(d: &mut SettingsDialog, r: &mut Rows, s: &Settings, window: &mut Window, cx: &mut Context<SettingsDialog>) {
+pub(crate) fn rows(
+    d: &mut SettingsDialog,
+    r: &mut Rows,
+    s: &Settings,
+    window: &mut Window,
+    cx: &mut Context<SettingsDialog>,
+) {
     r.section(t("prefs.rsync"));
     let shared = Shared::get(cx);
     let repaint = shared.network.repaint();

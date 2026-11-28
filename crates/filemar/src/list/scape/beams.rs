@@ -24,10 +24,10 @@ use std::collections::HashSet;
 #[derive(Default)]
 pub(super) struct Beams {
     /// The blocks with a match (ascending).
-    pub blocks: Vec<u32>,
+    pub(crate) blocks: Vec<u32>,
     /// The FSN view's search: which blocks stay bright (empty: no search) and the lit wires' lines.
     found: Found,
-    pub wires: Vec<(Vec3, Vec3)>,
+    pub(crate) wires: Vec<(Vec3, Vec3)>,
     /// What they were found for: the text, whether it is a prefix (type-ahead), the scene.
     query: String,
     prefix: bool,

@@ -9,7 +9,7 @@ use gpui::{FontWeight, ParentElement as _, Styled as _, div, px};
 /// Build number: commits up to the built one and its short hash, `524 (d78f699)` (empty without git; `build.rs`).
 const BUILD: &str = env!("FILEMAR_BUILD");
 
-pub fn rows(r: &mut Rows, renderer: &str) {
+pub(super) fn rows(r: &mut Rows, renderer: &str) {
     let p = r.p;
     let name = filemar_core::APP_NAME;
     let version = filemar_core::VERSION;

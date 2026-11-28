@@ -8,13 +8,13 @@ use std::cell::Cell;
 
 /// What the selection holds.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct SelectionSummary {
-    pub files: usize,
-    pub folders: usize,
+pub(crate) struct SelectionSummary {
+    pub(crate) files: usize,
+    pub(crate) folders: usize,
     /// Selected files that can be extracted.
-    pub archives: usize,
+    pub(crate) archives: usize,
     /// Total size of the selected files.
-    pub bytes: u64,
+    pub(crate) bytes: u64,
 }
 
 /// The versions a total was counted for: listing, shown items, selection (and the selection below the folder) or
@@ -32,7 +32,7 @@ pub(super) struct Summaries {
 
 impl FileList {
     /// Files, folders, archives and the size of the files in the selection.
-    pub fn selection_summary(&self) -> SelectionSummary {
+    pub(crate) fn selection_summary(&self) -> SelectionSummary {
         let key = (self.core.load_generation, self.core.view_version, self.core.sel.version, self.core.deep.version);
         if let Some((k, s)) = self.summaries.selection.get()
             && k == key

@@ -51,13 +51,13 @@ pub(super) enum DropHint {
 #[derive(Default)]
 pub(super) struct Live {
     /// Whether changes are shown (not with reduced motion), as of the last frame.
-    pub on: bool,
+    pub(crate) on: bool,
     grown: Vec<(Grown, f64)>,
     /// The growing blocks of the current scene, by block.
     grows: Vec<(u32, f64)>,
     sinks: Vec<Moving>,
     glides: Vec<Moving>,
-    pub drop_hint: Option<(DropHint, f64)>,
+    pub(crate) drop_hint: Option<(DropHint, f64)>,
     /// Folders below the shown one an operation changed, waiting for the new scan.
     changed: Vec<PathBuf>,
 }

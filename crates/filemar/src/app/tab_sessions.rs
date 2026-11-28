@@ -11,7 +11,12 @@ use gpui::{BorrowAppContext as _, Context, Window};
 
 impl Root {
     /// Carries out `action`; returns true when the dialog should close.
-    pub fn tab_session_action(&mut self, action: SessionAction, window: &mut Window, cx: &mut Context<Self>) -> bool {
+    pub(crate) fn tab_session_action(
+        &mut self,
+        action: SessionAction,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
         let mut close = false;
         match action {
             SessionAction::Close => return true,

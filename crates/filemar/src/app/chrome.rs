@@ -18,13 +18,13 @@ use gpui::{App, Context, Entity, FocusHandle, Pixels, Subscription, Window, Wind
 use std::path::PathBuf;
 
 /// A small dialog of the tab bar over the window.
-pub enum Overlay {
+pub(super) enum Overlay {
     GroupName(Entity<GroupName>, #[expect(dead_code, reason = "held to keep the subscription alive")] Subscription),
     /// "Close 5 tabs?" (and the group closed with them)
     ConfirmClose(Vec<u64>, Option<String>),
 }
 
-pub struct Chrome {
+pub(super) struct Chrome {
     pub(super) nav: NavBar,
     pub(super) sidebar: Sidebar,
     sidebar_focus: FocusHandle,
@@ -62,7 +62,7 @@ pub struct Chrome {
 }
 
 impl Chrome {
-    pub fn new(session: &WindowSession, cx: &mut Context<Root>) -> Self {
+    pub(super) fn new(session: &WindowSession, cx: &mut Context<Root>) -> Self {
         Chrome {
             nav: NavBar::default(),
             sidebar: Sidebar::default(),
@@ -421,7 +421,7 @@ impl Root {
     }
 
     /// The window's state for the session file.
-    pub fn window_session(&self, cx: &gpui::App) -> WindowSession {
+    pub(crate) fn window_session(&self, cx: &gpui::App) -> WindowSession {
         let bundle = self.live_bundle(cx);
         WindowSession {
             id: self.id.clone(),
@@ -462,7 +462,13 @@ impl Root {
     }
 
     /// Tabs dropped onto this window (from another window) at window x `x`, or added at the end.
-    pub fn receive_tabs(&mut self, bundle: TabBundle, x: Option<f32>, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn receive_tabs(
+        &mut self,
+        bundle: TabBundle,
+        x: Option<f32>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.tabs.set_incoming(None);
         let len = self.tabs.tabs.len();
         let at = x.map_or(len, |x| self.tabs.bar.tab_index_at(len, x));
@@ -473,7 +479,7 @@ impl Root {
     }
 
     /// Tabs from another window hover over this window's bar at x `x` (`None`: they left or landed).
-    pub fn tab_hover(&mut self, hover: Option<(f32, usize)>, cx: &mut Context<Self>) {
+    pub(crate) fn tab_hover(&mut self, hover: Option<(f32, usize)>, cx: &mut Context<Self>) {
         if self.tabs.bar.incoming != hover {
             self.tabs.set_incoming(hover);
             cx.notify();

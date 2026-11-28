@@ -52,7 +52,7 @@ impl Snapshot {
 impl FileList {
     /// Shows `folder` (from the cache at once, else read in the background) and records the navigation for the
     /// tab's history ([`ListEvent::Navigated`]).
-    pub fn navigate(&mut self, folder: PathBuf, cx: &mut Context<Self>) {
+    pub(crate) fn navigate(&mut self, folder: PathBuf, cx: &mut Context<Self>) {
         let from = self.core.folder().to_path_buf();
         self.show_folder(folder, cx);
         if !from.as_os_str().is_empty() {
@@ -61,7 +61,7 @@ impl FileList {
     }
 
     /// Shows `folder` without recording it in the history (back / forward, first show).
-    pub fn show_folder(&mut self, folder: PathBuf, cx: &mut Context<Self>) {
+    pub(crate) fn show_folder(&mut self, folder: PathBuf, cx: &mut Context<Self>) {
         // While the landscape still shows the folder being left: where its camera flies from.
         self.with_views(cx, |v, vcx, _| v.scape.made_mut().map(|s| s.leaving(vcx, &folder)));
         if self.search.take().is_some() {
@@ -178,7 +178,7 @@ impl FileList {
     }
 
     /// Reads the folder again, keeping the items on screen, the selection and the scroll position.
-    pub fn refresh(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn refresh(&mut self, cx: &mut Context<Self>) {
         if self.is_unloaded() {
             // Read when shown (`reload_if_stale`).
             return;
@@ -210,7 +210,7 @@ impl FileList {
     /// The watcher saw changes in the folder: the changed entries are read on a worker and merged in
     /// ([`Self::apply_changes`]). A folder still loading, or a whole-folder change, reloads instead – a list that is
     /// not shown reloads when it is shown again.
-    pub fn folder_changed(&mut self, changed: Changed, cx: &mut Context<Self>) {
+    pub(crate) fn folder_changed(&mut self, changed: Changed, cx: &mut Context<Self>) {
         if self.search.is_some() || self.is_unloaded() {
             return; // the results stay as found; an unloaded list reads the folder when shown
         }

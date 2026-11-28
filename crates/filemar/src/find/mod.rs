@@ -5,7 +5,7 @@
 //! are drawn by the window (`app/find_box.rs`, `app/filter_field.rs`, `app/chips.rs`); the list side (filtering,
 //! searching) is `list/filtering.rs` and `list/search.rs`.
 
-pub mod chips;
+pub(crate) mod chips;
 
 use crate::anim::Anim;
 use crate::commands::Cmd;
@@ -19,7 +19,7 @@ use filemar_i18n::tr_mark;
 use gpui::{App, AppContext as _, Context, Entity, Hsla, IntoElement, Subscription, Window};
 
 /// Window-level state of the search UI.
-pub struct FindUi {
+pub(crate) struct FindUi {
     /// The search box's text field (one per window, it edits the active tab's list).
     input: Entity<TextInput>,
     _subscription: Subscription,
@@ -39,12 +39,12 @@ pub struct FindUi {
 
 /// What the window (`V`, the view that owns the search UI) does with an event of the search box or the filter
 /// field.
-pub type InputHandler<V> = fn(&mut V, &InputEvent, &mut Window, &mut Context<V>);
+pub(crate) type InputHandler<V> = fn(&mut V, &InputEvent, &mut Window, &mut Context<V>);
 
 impl FindUi {
     /// The search UI's state with its two text fields (created with the window); their events go to `on_search` and
     /// `on_filter`.
-    pub fn new<V: 'static>(
+    pub(crate) fn new<V: 'static>(
         window: &mut Window,
         cx: &mut Context<V>,
         on_search: InputHandler<V>,
@@ -77,52 +77,58 @@ impl FindUi {
     }
 
     /// The search box has the keyboard.
-    pub fn search_focused(&self, window: &Window, cx: &App) -> bool {
+    pub(crate) fn search_focused(&self, window: &Window, cx: &App) -> bool {
         self.input.read(cx).is_focused(window)
     }
 
     /// The filter field has the keyboard.
-    pub fn filter_focused(&self, window: &Window, cx: &App) -> bool {
+    pub(crate) fn filter_focused(&self, window: &Window, cx: &App) -> bool {
         self.filter.read(cx).is_focused(window)
     }
 
     /// The search box gets the keyboard.
-    pub fn focus_search_box(&self, window: &mut Window, cx: &mut App) {
+    pub(crate) fn focus_search_box(&self, window: &mut Window, cx: &mut App) {
         TextInput::focus(&self.input, window, cx);
     }
 
     /// The search box gets the keyboard with its text selected.
-    pub fn select_search_box(&self, window: &mut Window, cx: &mut App) {
+    pub(crate) fn select_search_box(&self, window: &mut Window, cx: &mut App) {
         let input = self.input.clone();
         input.update(cx, |i, cx| i.select_all(cx));
         TextInput::focus(&input, window, cx);
     }
 
     /// The filter field gets the keyboard.
-    pub fn focus_filter_field(&self, window: &mut Window, cx: &mut App) {
+    pub(crate) fn focus_filter_field(&self, window: &mut Window, cx: &mut App) {
         TextInput::focus(&self.filter, window, cx);
     }
 
     /// The filter field gets the keyboard with its text selected.
-    pub fn select_filter_field(&self, window: &mut Window, cx: &mut App) {
+    pub(crate) fn select_filter_field(&self, window: &mut Window, cx: &mut App) {
         let input = self.filter.clone();
         input.update(cx, |i, cx| i.select_all(cx));
         TextInput::focus(&input, window, cx);
     }
 
     /// The search box's text.
-    pub fn search_text(&self, cx: &App) -> String {
+    pub(crate) fn search_text(&self, cx: &App) -> String {
         self.input.read(cx).text().to_owned()
     }
 
     /// The filter field's text.
-    pub fn filter_text(&self, cx: &App) -> String {
+    pub(crate) fn filter_text(&self, cx: &App) -> String {
         self.filter.read(cx).text().to_owned()
     }
 
     /// The search box's field showing the list's `text` with the placeholder of `scope` (`saved`: a saved search's
     /// view), to draw.
-    pub fn search_box_input(&mut self, text: &str, scope: Scope, saved: bool, cx: &mut App) -> Entity<TextInput> {
+    pub(crate) fn search_box_input(
+        &mut self,
+        text: &str,
+        scope: Scope,
+        saved: bool,
+        cx: &mut App,
+    ) -> Entity<TextInput> {
         // The list changes its text itself too (a new folder resets it, Esc clears it).
         let input = self.input.clone();
         if input.read(cx).text() != text || self.placeholder_scope != Some(scope) || self.saved != saved {
@@ -140,7 +146,7 @@ impl FindUi {
     }
 
     /// The filter field showing `text`, to draw.
-    pub fn filter_input(&self, text: &str, cx: &mut App) -> Entity<TextInput> {
+    pub(crate) fn filter_input(&self, text: &str, cx: &mut App) -> Entity<TextInput> {
         let input = self.filter.clone();
         if input.read(cx).text() != text {
             input.update(cx, |i, cx| i.set_text(text.to_owned(), cx));
@@ -149,17 +155,17 @@ impl FindUi {
     }
 
     /// Whether the filter with its chips is open or opening.
-    pub fn bar_opening(&self) -> bool {
+    pub(crate) fn bar_opening(&self) -> bool {
         self.bar.target() > 0.0
     }
 
     /// The pointer came over the open filter with its chips or left it.
-    pub fn set_bar_hovered(&mut self, hovered: bool) {
+    pub(crate) fn set_bar_hovered(&mut self, hovered: bool) {
         self.bar_hovered = hovered;
     }
 
     /// Opens (`wanted`) or closes the filter with its chips and returns how far it is open (0 … 1, animated).
-    pub fn animate_bar(&mut self, wanted: bool, window: &mut Window, cx: &mut App) -> f32 {
+    pub(crate) fn animate_bar(&mut self, wanted: bool, window: &mut Window, cx: &mut App) -> f32 {
         let now = crate::anim::now();
         let duration = crate::anim::duration(m::MOTION_MOVE, &Shared::get(cx).settings);
         self.bar.set(if wanted { 1.0 } else { 0.0 }, now, duration);
@@ -175,7 +181,7 @@ impl FindUi {
 
     /// Whether the filter with its chips is open for `list` (`box_focused`: the search box or the filter field has
     /// the keyboard; `menu_open`: a popup menu is open, a chip's menu keeps it).
-    pub fn wants_bar(&self, list: &FileList, box_focused: bool, menu_open: bool) -> bool {
+    pub(crate) fn wants_bar(&self, list: &FileList, box_focused: bool, menu_open: bool) -> bool {
         list.find().is_active()
             || list.search_scope().is_some()
             || box_focused
@@ -184,7 +190,7 @@ impl FindUi {
     }
 }
 
-pub fn placeholder(scope: Scope) -> &'static str {
+pub(crate) fn placeholder(scope: Scope) -> &'static str {
     match scope {
         Scope::Folder => t("find.filter_placeholder"),
         Scope::Subfolders => t("common.search_subfolders"),
@@ -192,7 +198,7 @@ pub fn placeholder(scope: Scope) -> &'static str {
     }
 }
 
-pub fn scope_command(scope: Scope) -> Cmd {
+pub(crate) fn scope_command(scope: Scope) -> Cmd {
     match scope {
         Scope::Folder => Cmd::Filter,
         Scope::Subfolders => Cmd::SearchSubfolders,
@@ -201,7 +207,7 @@ pub fn scope_command(scope: Scope) -> Cmd {
 }
 
 /// The scope a search command focuses (`None`: not a search command).
-pub fn command_scope(cmd: Cmd) -> Option<Scope> {
+pub(crate) fn command_scope(cmd: Cmd) -> Option<Scope> {
     match cmd {
         Cmd::Filter => Some(Scope::Folder),
         Cmd::SearchSubfolders => Some(Scope::Subfolders),
@@ -211,7 +217,7 @@ pub fn command_scope(cmd: Cmd) -> Option<Scope> {
 }
 
 /// The magnifier of the scope button (14 × 14).
-pub fn magnifier(color: impl Into<Hsla>) -> impl IntoElement {
+pub(crate) fn magnifier(color: impl Into<Hsla>) -> impl IntoElement {
     pen::icon(14.0, color, |p| {
         p.width = 1.4;
         p.circle(-1.5, -1.5, 4.5);
@@ -220,7 +226,7 @@ pub fn magnifier(color: impl Into<Hsla>) -> impl IntoElement {
 }
 
 /// The subfolders button: a folder with two subfolders hanging from it (14 × 14).
-pub fn subfolders(color: impl Into<Hsla>) -> impl IntoElement {
+pub(crate) fn subfolders(color: impl Into<Hsla>) -> impl IntoElement {
     pen::icon(14.0, color, |p| {
         p.width = 1.2;
         p.rect(-2.5, -4.0, 7.0, 4.0);
@@ -232,7 +238,7 @@ pub fn subfolders(color: impl Into<Hsla>) -> impl IntoElement {
 }
 
 /// A small "⌄" (10 × 10).
-pub fn chevron(color: impl Into<Hsla>) -> impl IntoElement {
+pub(crate) fn chevron(color: impl Into<Hsla>) -> impl IntoElement {
     pen::icon(10.0, color, |p| {
         p.width = 1.2;
         p.polyline(&[(-3.0, -1.5), (0.0, 1.5), (3.0, -1.5)]);
@@ -240,7 +246,7 @@ pub fn chevron(color: impl Into<Hsla>) -> impl IntoElement {
 }
 
 /// The "×" of the clear and remove buttons (12 × 12).
-pub fn cross(color: impl Into<Hsla>) -> impl IntoElement {
+pub(crate) fn cross(color: impl Into<Hsla>) -> impl IntoElement {
     pen::icon(12.0, color, |p| {
         let s = 4.0;
         p.line((-s, -s), (s, s));
@@ -249,7 +255,7 @@ pub fn cross(color: impl Into<Hsla>) -> impl IntoElement {
 }
 
 /// "Searching subfolders … 120 found", "120 found in 0.8 s", "12 of 340 items": the summary right of the chips.
-pub fn summary(list: &FileList, out: &mut String) {
+pub(crate) fn summary(list: &FileList, out: &mut String) {
     use crate::format::{decimal, thousands};
     out.clear();
     let shown = list.shown_count();

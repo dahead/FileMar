@@ -25,7 +25,7 @@ const CLICK_SLOP: f32 = 4.0;
 #[derive(Default)]
 pub(super) struct Look {
     /// The pointer is captured for looking around.
-    pub locked: bool,
+    pub(crate) locked: bool,
     /// Without pointer lock: where the left button went down and how far it moved since.
     drag: Option<(V2, f32)>,
 }

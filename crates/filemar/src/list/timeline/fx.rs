@@ -41,13 +41,13 @@ pub(super) struct Effects {
     /// A travel waiting for the first towers (the folder is still being read).
     pending: Option<bool>,
     /// The hovered tower and its glow.
-    pub glow_tower: Option<usize>,
-    pub glow: Anim,
+    pub(crate) glow_tower: Option<usize>,
+    pub(crate) glow: Anim,
 }
 
 impl Effects {
     /// How far a tower at screen position `along` has grown out of the horizon (0…1).
-    pub fn grow(&self, along: f32, frame: &Frame, now: f64) -> f32 {
+    pub(super) fn grow(&self, along: f32, frame: &Frame, now: f64) -> f32 {
         let Some(t) = self.travel else { return 1.0 };
         let dist = ((along - t.at).abs() / frame.length().max(1.0)).min(1.0);
         let k = (((now - t.start) as f32 - tm::GROW_STAGGER * dist) / tm::GROW).clamp(0.0, 1.0);
@@ -55,7 +55,7 @@ impl Effects {
     }
 
     /// Whether something still moves (another frame is needed); a travel that is over is dropped.
-    pub fn moving(&mut self, now: f64, glow_duration: f32) -> bool {
+    pub(super) fn moving(&mut self, now: f64, glow_duration: f32) -> bool {
         if self.travel.is_some_and(|t| (now - t.start) as f32 > tm::TRAVEL.max(tm::FLASH)) {
             self.travel = None;
         }
@@ -67,12 +67,12 @@ impl Effects {
 
     /// Light streaks rush along the axis, towards the newer side for `dir` > 0, `strength` strong (a time travel's
     /// are 1).
-    pub fn rush(&mut self, dir: f32, strength: f32, now: f64) {
+    pub(super) fn rush(&mut self, dir: f32, strength: f32, now: f64) {
         self.streaks = Some(Streaks { start: now, dir: dir.signum(), strength });
     }
 
     /// The pointer moved onto another tower (or off the towers).
-    pub fn hover(&mut self, tower: Option<usize>, now: f64, glow_duration: f32) {
+    pub(super) fn hover(&mut self, tower: Option<usize>, now: f64, glow_duration: f32) {
         if tower == self.glow_tower {
             return;
         }

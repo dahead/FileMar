@@ -22,38 +22,38 @@ use gpui::{
 use std::collections::HashMap;
 use std::rc::Rc;
 
-pub use crate::window_list::{GroupCmd, GroupInfo};
+pub(crate) use crate::window_list::{GroupCmd, GroupInfo};
 
 /// One window of this or another filemar process.
 #[derive(Clone, Debug)]
-pub struct WindowInfo {
-    pub id: String,
+pub(crate) struct WindowInfo {
+    pub(crate) id: String,
     /// Title of the window (its active tab).
-    pub title: String,
-    pub tabs: usize,
+    pub(crate) title: String,
+    pub(crate) tabs: usize,
     /// Groups in tab bar order (empty for windows of other processes: groups can only move there).
-    pub groups: Vec<GroupInfo>,
+    pub(crate) groups: Vec<GroupInfo>,
     /// The window the settings are open in.
-    pub own: bool,
+    pub(crate) own: bool,
 }
 
 /// What the groups page needs from the windows. `windows` lists all windows (this one marked `own`); `apply` carries
 /// out a command in window `window` (an id from `windows`).
-pub trait GroupHost {
+pub(crate) trait GroupHost {
     fn windows(&self, cx: &App) -> Vec<WindowInfo>;
     fn apply(&self, window: &str, cmd: GroupCmd, cx: &mut App);
 }
 
 /// Name fields being edited, by group id (the tab bar shows each keystroke).
 #[derive(Default)]
-pub struct GroupsPage {
+pub(crate) struct GroupsPage {
     names: HashMap<String, (Entity<TextInput>, Subscription)>,
     /// The window whose groups are shown (its id); `None` or a closed window: the one the settings are open in.
     shown: Option<String>,
 }
 
 impl GroupsPage {
-    pub fn rows(
+    pub(crate) fn rows(
         &mut self,
         r: &mut Rows,
         host: Rc<dyn GroupHost>,

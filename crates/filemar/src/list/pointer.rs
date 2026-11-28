@@ -16,24 +16,24 @@ pub(in crate::list) const DRAG_THRESHOLD: f32 = 6.0;
 #[derive(Default)]
 pub(super) struct PointerState {
     /// Pointer position in window coordinates (last event).
-    pub pos: V2,
+    pub(crate) pos: V2,
     /// Row under the pointer.
-    pub hovered: Option<usize>,
+    pub(crate) hovered: Option<usize>,
     /// Row the primary button went down on (pressed look until release).
-    pub pressed: Option<usize>,
+    pub(crate) pressed: Option<usize>,
     /// The primary button went down on an item and is still down: a GPUI drag now drags the selection.
-    pub drag_armed: bool,
+    pub(crate) drag_armed: bool,
     /// Where the primary button went down on an item (drag threshold).
     press_pos: Option<V2>,
     /// Press on an already selected item without modifiers: on release without dragging, only this item stays
     /// selected (a drag moves the whole selection).
     pending_single: Option<ItemIx>,
-    pub band: Option<Band>,
+    pub(crate) band: Option<Band>,
     rows: Vec<ItemIx>,
     /// Time of the last autoscroll step of the band.
     band_tick: Option<Instant>,
     /// The hovered item's name is shortened: its rectangle (window coordinates) and the item, for the tooltip.
-    pub tip: Option<(Rect, ItemIx)>,
+    pub(crate) tip: Option<(Rect, ItemIx)>,
     /// Ctrl+wheel movement not yet turned into a zoom step (touchpads send small deltas).
     zoom_rest: f32,
 }
@@ -41,7 +41,7 @@ pub(super) struct PointerState {
 impl PointerState {
     /// A reload replaced the items: a pending press follows its item (`find` maps an old item number to the new
     /// one), the name tooltip goes (it is found again while painting).
-    pub fn items_replaced(&mut self, find: impl Fn(ItemIx) -> Option<ItemIx>) {
+    pub(super) fn items_replaced(&mut self, find: impl Fn(ItemIx) -> Option<ItemIx>) {
         self.pending_single = self.pending_single.and_then(find);
         self.tip = None;
     }
@@ -55,7 +55,7 @@ pub(super) struct Band {
 }
 
 impl Band {
-    pub fn rect(&self) -> Rect {
+    pub(super) fn rect(&self) -> Rect {
         Rect::from_two_pos(self.start, self.current)
     }
 }

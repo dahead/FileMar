@@ -37,11 +37,11 @@ pub(super) struct Spot {
 
 /// How the spotlight changes a segment's color: its strength now (0: off).
 #[derive(Clone, Copy)]
-pub(super) struct Light(pub f32);
+pub(super) struct Light(pub(crate) f32);
 
 impl Light {
     /// The color of a segment that is lit (`lit`) or not, `sky` the sky behind it.
-    pub fn tint(self, color: Rgba, lit: bool, c: &SkyColors, sky: Rgba) -> Rgba {
+    pub(super) fn tint(self, color: Rgba, lit: bool, c: &SkyColors, sky: Rgba) -> Rgba {
         match (self.0 > 0.0, lit) {
             (false, _) => color,
             (true, true) => mix(color, c.flash, tm::SPOT_LIGHT * self.0),

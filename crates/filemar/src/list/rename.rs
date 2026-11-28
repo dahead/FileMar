@@ -17,9 +17,9 @@ pub(super) struct Rename {
     item: ItemIx,
     original: String,
     /// Created on the next render (it needs the window); until then only the request exists.
-    pub input: Option<(Entity<TextInput>, Subscription)>,
+    pub(crate) input: Option<(Entity<TextInput>, Subscription)>,
     /// Why the current text is not a valid name.
-    pub problem: Option<&'static str>,
+    pub(crate) problem: Option<&'static str>,
     /// The field got the keyboard (a blur before that is not the user leaving it).
     focused: bool,
 }
@@ -27,11 +27,11 @@ pub(super) struct Rename {
 impl FileList {
     /// Starts renaming the focused (or first selected) item.
     /// An inline rename is open.
-    pub fn is_renaming(&self) -> bool {
+    pub(crate) fn is_renaming(&self) -> bool {
         self.rename.is_some()
     }
 
-    pub fn begin_rename(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn begin_rename(&mut self, cx: &mut Context<Self>) {
         if !self.items_editable() {
             return;
         }
@@ -50,7 +50,7 @@ impl FileList {
 
     /// Rename again while a name is edited (F2 in the field): the next part of the name is selected, the text typed
     /// so far stays.
-    pub fn next_rename_part(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn next_rename_part(&mut self, cx: &mut Context<Self>) {
         if let Some((input, _)) = self.rename.as_ref().and_then(|r| r.input.as_ref()) {
             input.update(cx, |input, cx| input.next_name_part(cx));
         }

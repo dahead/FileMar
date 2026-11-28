@@ -5,7 +5,7 @@
 use super::FileList;
 use super::geom::V2;
 use super::view::DragOver;
-pub use crate::ops::clip::CutMark;
+pub(super) use crate::ops::clip::CutMark;
 use filemar_fs::listing::FileItem;
 use filemar_fs::listing::ItemIx;
 use gpui::Context;
@@ -60,7 +60,7 @@ impl FileList {
     /// folder item under the pointer (highlighted), otherwise the shown folder – or `None` when the list refuses
     /// (read-only folder, a dragged folder onto itself, pointer outside the list). Scrolls near the top and
     /// bottom edge. Call [`Self::drag_left`] when the drag leaves or ends.
-    pub fn drop_target(
+    pub(crate) fn drop_target(
         &mut self,
         pos: gpui::Point<gpui::Pixels>,
         dragged: &[PathBuf],
@@ -79,7 +79,7 @@ impl FileList {
     }
 
     /// The drag left the list or ended: no drop highlight.
-    pub fn drag_left(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn drag_left(&mut self, cx: &mut Context<Self>) {
         if self.core.drop_row.take().is_some() | self.with_view(cx, |v, vcx, cx| v.drag_left(vcx, cx)) {
             cx.notify();
         }

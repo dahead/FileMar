@@ -23,7 +23,7 @@ fn text(text: String, syntax: Syntax, truncated: bool, caption: String) -> Loade
 }
 
 /// The folder's items, folders first, with a summary as the caption.
-pub fn folder(path: &Path) -> Loaded {
+pub(super) fn folder(path: &Path) -> Loaded {
     let platform = filemar_platform::current();
     let mut entries: Vec<(bool, String, u64)> = Vec::new();
     let (mut files, mut folders, mut bytes) = (0u64, 0u64, 0u64);
@@ -62,7 +62,7 @@ pub fn folder(path: &Path) -> Loaded {
 }
 
 /// The paths inside a ZIP file with their sizes.
-pub fn zip(path: &Path) -> Loaded {
+pub(super) fn zip(path: &Path) -> Loaded {
     let index = match filemar_fs::archive::ArchiveIndex::open(path, filemar_fs::control::Control::never()) {
         Ok(index) => index,
         Err(e) => return Loaded::Message(filemar_i18n::tf!("preview.cannot_read_zip_file", e)),
@@ -86,7 +86,7 @@ pub fn zip(path: &Path) -> Loaded {
 }
 
 /// CSV / TSV as a table with aligned columns (the first row is the header).
-pub fn table(content: &str, separator: char, truncated: bool) -> Loaded {
+pub(super) fn table(content: &str, separator: char, truncated: bool) -> Loaded {
     let rows: Vec<Vec<String>> = content.lines().take(MAX_ROWS).map(|line| split_row(line, separator)).collect();
     let columns = rows.iter().map(Vec::len).max().unwrap_or(0);
     let mut widths = vec![0usize; columns.min(MAX_COLUMNS)];
@@ -139,7 +139,7 @@ fn split_row(line: &str, separator: char) -> Vec<String> {
 }
 
 /// The first bytes as offset, hex and printable characters (`xxd`-like).
-pub fn hex(path: &Path) -> Loaded {
+pub(super) fn hex(path: &Path) -> Loaded {
     let mut bytes = Vec::with_capacity(HEX_BYTES);
     let len = match std::fs::File::open(path).and_then(|f| {
         let len = f.metadata()?.len();

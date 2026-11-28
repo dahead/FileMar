@@ -19,7 +19,7 @@ const ANSWER_TIMEOUT: Duration = Duration::from_secs(3);
 const LEAVE_TIMEOUT: Duration = Duration::from_millis(500);
 
 #[derive(Debug, Serialize, Deserialize)]
-pub enum PeerRequest {
+pub(crate) enum PeerRequest {
     /// The visible windows, most recently focused last.
     Windows,
     /// The asking process started, quit, or opened or closed a window: ask for the windows again.
@@ -44,14 +44,14 @@ pub enum PeerRequest {
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
-pub enum PeerAnswer {
+pub(crate) enum PeerAnswer {
     #[default]
     Done,
     Windows(Vec<PeerWindow>),
 }
 
 /// Results of the worker for the UI thread.
-pub enum PeerEvent {
+pub(crate) enum PeerEvent {
     /// A request from another process; the answer goes back through the sender.
     Request(PeerRequest, SyncSender<PeerAnswer>),
     /// The other processes' windows.
@@ -73,19 +73,19 @@ enum Job {
 }
 
 /// This process as a peer: the server for the others' requests and the worker for its own.
-pub struct Peers {
+pub(crate) struct Peers {
     _server: PeerServer,
     jobs: Sender<Job>,
     /// The other processes' windows, refreshed when a window gets the focus or a peer announces a change.
-    pub windows: Vec<PeerWindow>,
+    pub(crate) windows: Vec<PeerWindow>,
     /// The peer that shows the gap for a tab drag of this process.
-    pub hover: Option<u32>,
+    pub(crate) hover: Option<u32>,
     /// Tabs given to other processes that have not arrived or come back yet: the process does not quit before.
-    pub giving: usize,
+    pub(crate) giving: usize,
 }
 
 impl Peers {
-    pub fn start(config_dir: PathBuf, inbox: Inbox) -> Option<Peers> {
+    pub(crate) fn start(config_dir: PathBuf, inbox: Inbox) -> Option<Peers> {
         let dir = config_dir.join("peers");
         let mut server = PeerServer::start(filemar_core::APP_NAME, &dir)
             .map_err(|e| eprintln!("no tab exchange with other filemar processes: {e}"))
@@ -107,22 +107,22 @@ impl Peers {
         Some(Peers { _server: server, jobs, windows: Vec::new(), hover: None, giving: 0 })
     }
 
-    pub fn refresh(&self) {
+    pub(crate) fn refresh(&self) {
         let _ = self.jobs.send(Job::Refresh);
     }
 
     /// The other processes learn that this process' windows changed.
-    pub fn announce(&self) {
+    pub(crate) fn announce(&self) {
         let _ = self.jobs.send(Job::Announce);
     }
 
-    pub fn send(&self, pid: u32, request: PeerRequest) {
+    pub(crate) fn send(&self, pid: u32, request: PeerRequest) {
         let _ = self.jobs.send(Job::Send { pid, request });
     }
 
     /// Gives tabs to process `pid` (a [`PeerRequest::Give`]); the worker reports [`PeerEvent::Delivered`] or
     /// [`PeerEvent::Undelivered`].
-    pub fn give(&mut self, pid: u32, request: PeerRequest) {
+    pub(crate) fn give(&mut self, pid: u32, request: PeerRequest) {
         if self.jobs.send(Job::Send { pid, request }).is_ok() {
             self.giving += 1;
         }
@@ -130,7 +130,7 @@ impl Peers {
 
     /// This process quits: its marker goes away and the others learn it (waits briefly for each of them: this runs
     /// on the UI thread, and a hung peer must not hold up the exit).
-    pub fn leave(self, config_dir: &std::path::Path) {
+    pub(crate) fn leave(self, config_dir: &std::path::Path) {
         drop(self._server);
         let message = serde_json::to_vec(&PeerRequest::Changed).unwrap_or_default();
         for pid in peers::peer_ids(&config_dir.join("peers")) {

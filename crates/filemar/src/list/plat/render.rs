@@ -16,9 +16,9 @@ const SECRET_H: f32 = 3.5;
 
 #[derive(Default)]
 pub(super) struct Canvas {
-    pub w: usize,
-    pub h: usize,
-    pub px: Vec<u32>,
+    pub(crate) w: usize,
+    pub(crate) h: usize,
+    pub(crate) px: Vec<u32>,
 }
 
 impl Canvas {
@@ -73,17 +73,17 @@ pub(super) const STACK: u8 = 32;
 /// An object as drawn this frame (image pixels relative to the level, not to the camera).
 #[derive(Clone, Copy)]
 pub(super) struct ObjDraw {
-    pub item: ItemIx,
-    pub pic: Pic,
+    pub(crate) item: ItemIx,
+    pub(crate) pic: Pic,
     /// The middle and the floor.
-    pub x: f32,
-    pub y: f32,
-    pub look: u8,
-    pub alpha: f32,
+    pub(crate) x: f32,
+    pub(crate) y: f32,
+    pub(crate) look: u8,
+    pub(crate) alpha: f32,
     /// A number that stays with the item (where its sparkles are).
-    pub seed: u32,
+    pub(crate) seed: u32,
     /// Seconds since its bell was rung (negative: it hangs still).
-    pub ring: f32,
+    pub(crate) ring: f32,
 }
 
 /// What the right end holds.
@@ -96,31 +96,31 @@ pub(super) enum WayOn {
 }
 
 pub(super) struct Scene<'a> {
-    pub level: &'a Level,
-    pub theme: Theme,
-    pub tiles: &'a Tiles,
+    pub(crate) level: &'a Level,
+    pub(crate) theme: Theme,
+    pub(crate) tiles: &'a Tiles,
     /// The level pixel at the image's top left.
-    pub cam: (f32, f32),
+    pub(crate) cam: (f32, f32),
     /// 1: the background layers move slower than the camera; 0: they stand still.
-    pub parallax: f32,
-    pub seed: u32,
-    pub objects: &'a [ObjDraw],
-    pub houses: &'a [super::houses::HouseDraw],
+    pub(crate) parallax: f32,
+    pub(crate) seed: u32,
+    pub(crate) objects: &'a [ObjDraw],
+    pub(crate) houses: &'a [super::houses::HouseDraw],
     /// The slots of the fanned-out stack's files (tiles).
-    pub fanned: Option<(f32, f32)>,
+    pub(crate) fanned: Option<(f32, f32)>,
     /// The paintings' pictures by item (`thumbs`).
-    pub thumbs: &'a std::collections::HashMap<ItemIx, Vec<u32>>,
+    pub(crate) thumbs: &'a std::collections::HashMap<ItemIx, Vec<u32>>,
     /// The character: feet (level pixels), frame, facing (-1 left), carrying.
-    pub player: (f32, f32),
-    pub frame: usize,
-    pub facing: f32,
-    pub carrying: bool,
-    pub way_on: WayOn,
+    pub(crate) player: (f32, f32),
+    pub(crate) frame: usize,
+    pub(crate) facing: f32,
+    pub(crate) carrying: bool,
+    pub(crate) way_on: WayOn,
     /// The door transition's circle (1: open, 0: closed), around the character.
-    pub iris: Option<f32>,
-    pub accent: u32,
+    pub(crate) iris: Option<f32>,
+    pub(crate) accent: u32,
     /// Seconds, for the sparkles (they stand still while nothing moves).
-    pub time: f32,
+    pub(crate) time: f32,
 }
 
 /// How a texture is put down.

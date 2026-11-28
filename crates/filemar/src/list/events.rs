@@ -7,7 +7,7 @@ use gpui::{EventEmitter, Pixels, Point};
 use std::path::PathBuf;
 
 /// What the list tells its tab or window.
-pub enum ListEvent {
+pub(crate) enum ListEvent {
     /// The list opened another folder by itself (double click, Backspace, Enter): record it in the history.
     Navigated { from: PathBuf, to: PathBuf },
     /// The list shows this folder (any reason).

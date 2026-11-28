@@ -21,12 +21,12 @@ use std::path::PathBuf;
 
 impl Root {
     /// Opens the settings on `page`, or switches the open settings to it.
-    pub fn open_settings(&mut self, page: Page, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn open_settings(&mut self, page: Page, window: &mut Window, cx: &mut Context<Self>) {
         self.open_settings_at(page, None, window, cx);
     }
 
     /// [`Self::open_settings`] scrolled to the section headed by message id `section`.
-    pub fn open_settings_at(
+    pub(crate) fn open_settings_at(
         &mut self,
         page: Page,
         section: Option<&'static str>,
@@ -66,7 +66,13 @@ impl Root {
 
     /// Properties of `paths` (the selected items, or the shown folder when nothing is selected); `volumes`: they are
     /// drives (capacity and free space instead of counting their files).
-    pub fn open_properties(&mut self, paths: Vec<PathBuf>, volumes: bool, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn open_properties(
+        &mut self,
+        paths: Vec<PathBuf>,
+        volumes: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if paths.is_empty() {
             return;
         }
@@ -98,7 +104,7 @@ impl Root {
     }
 
     /// Batch rename of `sources` in `folder`; `existing` holds the name keys of every item of the folder.
-    pub fn open_batch_rename(
+    pub(crate) fn open_batch_rename(
         &mut self,
         folder: PathBuf,
         sources: Vec<RenameSource>,
@@ -149,7 +155,7 @@ impl Root {
     }
 
     /// Disk usage of `folder`; "Show in list" opens the zoomed folder in the active tab.
-    pub fn open_disk_usage(&mut self, folder: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn open_disk_usage(&mut self, folder: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
         let dialog = cx.new(|cx| DiskUsage::new(folder, cx));
         self.show_dialog(
             dialog,
@@ -168,7 +174,7 @@ impl Root {
     }
 
     /// "Open with …" for `file` where the system has no dialog of its own (`!capabilities().open_with_dialog`).
-    pub fn open_open_with(&mut self, file: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn open_open_with(&mut self, file: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
         let notify = self.edit_notify(cx);
         let dialog = cx.new(|cx| OpenWith::new(file, notify, cx));
         self.show_dialog(
@@ -293,7 +299,7 @@ impl Root {
     }
 
     /// Tabs → Tab sessions.
-    pub fn open_tab_sessions(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn open_tab_sessions(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let tabs = self.tabs.tabs.len();
         let dialog = cx.new(|cx| TabSessions::new(tabs, window, cx));
         let kind = Kind::TabSessions(dialog.clone());
@@ -310,7 +316,7 @@ impl Root {
 
     /// A question (`dialogs::confirm`); `on_answer` gets the chosen button (the last one = cancel, also Esc and a
     /// click outside). E.g. `cx.new(|cx| Confirm::open_files(42, cx))`.
-    pub fn open_confirm(
+    pub(crate) fn open_confirm(
         &mut self,
         confirm: Entity<Confirm>,
         on_answer: impl Fn(&mut Root, usize, &mut Window, &mut Context<Root>) + 'static,

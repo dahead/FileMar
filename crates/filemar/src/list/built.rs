@@ -10,8 +10,8 @@ use super::core::ListCore;
 /// Not what the items hold (sizes, dates): that changes in place without changing which item an index names.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(in crate::list) struct ViewStamp {
-    pub index: IndexStamp,
-    pub view: u64,
+    pub(crate) index: IndexStamp,
+    pub(crate) view: u64,
 }
 
 impl ListCore {
@@ -35,17 +35,17 @@ impl<K, T: Default> Default for Built<K, T> {
 
 impl<K: Copy + PartialEq, T> Built<K, T> {
     /// The table, if it was built for `key`.
-    pub fn get(&self, key: K) -> Option<&T> {
+    pub(super) fn get(&self, key: K) -> Option<&T> {
         (self.key == Some(key)).then_some(&self.table)
     }
 
     /// What the table was built for.
-    pub fn key(&self) -> Option<K> {
+    pub(super) fn key(&self) -> Option<K> {
         self.key
     }
 
     /// The table to build again for `key`, keeping its storage; `None` while it still fits.
-    pub fn rebuild(&mut self, key: K) -> Option<&mut T> {
+    pub(super) fn rebuild(&mut self, key: K) -> Option<&mut T> {
         if self.key == Some(key) {
             return None;
         }
@@ -54,18 +54,18 @@ impl<K: Copy + PartialEq, T> Built<K, T> {
     }
 
     /// The table to build for `key`, also when it was built for it already (it depends on more than the key).
-    pub fn build(&mut self, key: K) -> &mut T {
+    pub(super) fn build(&mut self, key: K) -> &mut T {
         self.key = Some(key);
         &mut self.table
     }
 
     /// Sets the table built for `key`.
-    pub fn set(&mut self, key: K, table: T) {
+    pub(super) fn set(&mut self, key: K, table: T) {
         (self.key, self.table) = (Some(key), table);
     }
 
     /// Lets the table go stale: reads get nothing until it is built again.
-    pub fn forget(&mut self) {
+    pub(super) fn forget(&mut self) {
         self.key = None;
     }
 }

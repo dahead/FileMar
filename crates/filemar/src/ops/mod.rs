@@ -10,23 +10,23 @@
 //! Long jobs on the same drive run one after another ([`queue`]).
 #![allow(clippy::multiple_inherent_impl, clippy::partial_pub_fields, reason = "migrated in M6")]
 
-pub mod card;
-pub mod clip;
-pub mod conflict;
-pub mod history;
-pub mod look;
-pub mod progress;
+pub(crate) mod card;
+pub(crate) mod clip;
+pub(crate) mod conflict;
+pub(crate) mod history;
+pub(crate) mod look;
+pub(crate) mod progress;
 mod queue;
-pub mod rename;
+pub(crate) mod rename;
 mod spec;
 mod task;
 mod trash_jobs;
 mod visible;
 
-pub use history::JobRecord;
-pub use spec::{JobBody, JobSpec};
-pub use task::Task;
-pub use visible::expire;
+pub(crate) use history::JobRecord;
+pub(crate) use spec::{JobBody, JobSpec};
+pub(crate) use task::Task;
+pub(crate) use visible::expire;
 
 use filemar_core::undo::UndoEntry;
 use filemar_fs::path::PathCase;
@@ -45,30 +45,30 @@ const AUTO_SHOW_AFTER: Duration = Duration::from_millis(1500);
 /// A finished card without errors goes away after this long.
 const DONE_SHOWN: Duration = crate::theme::metrics::OPS_DONE_SHOWN;
 /// Progress is polled this often while operations run.
-pub const POLL_INTERVAL: Duration = Duration::from_millis(200);
+pub(crate) const POLL_INTERVAL: Duration = Duration::from_millis(200);
 
 /// Changed folders kept for windows that look later.
 const MAX_CHANGED: usize = 64;
 
 /// Wakes the poll task (a content comparison finished, an operation started).
-pub type Wake = UnboundedSender<()>;
+pub(crate) type Wake = UnboundedSender<()>;
 
-pub struct Operations {
+pub(crate) struct Operations {
     case: PathCase,
-    pub tasks: Vec<Task>,
+    pub(crate) tasks: Vec<Task>,
     /// Finished operations whose card is gone, newest first (the jobs view lists them).
-    pub history: std::collections::VecDeque<JobRecord>,
+    pub(crate) history: std::collections::VecDeque<JobRecord>,
     next_id: u64,
     /// Undo entries of finished operations with the window that started them and the operation's id.
     undo: Vec<(String, UndoEntry, u64)>,
     /// (from, to) of moved items: folder colors follow them.
-    pub moved: Vec<(PathBuf, PathBuf)>,
+    pub(crate) moved: Vec<(PathBuf, PathBuf)>,
     /// Bumped whenever an operation finishes (search results check their hits then).
-    pub finished: u64,
+    pub(crate) finished: u64,
     /// Folders changed by finished operations, with the `finished` count after each (the newest few).
-    pub changed: Vec<(u64, PathBuf)>,
+    pub(crate) changed: Vec<(u64, PathBuf)>,
     /// The overall progress bar's shown value.
-    pub total_glide: Glide,
+    pub(crate) total_glide: Glide,
     /// Operations refused before they started, as (window, message) for the window's status bar.
     refused: Vec<(String, String)>,
     /// The window whose cards are under the pointer: its finished cards stay until the pointer leaves.
@@ -90,7 +90,7 @@ pub(super) fn with_task(id: u64, cx: &mut App, f: impl FnOnce(&mut Task)) {
 }
 
 /// Makes sure the global and its poll task exist (called by every window when it opens).
-pub fn init(cx: &mut App) {
+pub(crate) fn init(cx: &mut App) {
     if cx.has_global::<Operations>() {
         return;
     }
@@ -138,13 +138,13 @@ pub fn init(cx: &mut App) {
 }
 
 /// Starts an operation for the window with session id `origin`; the user decides its conflicts.
-pub fn start(kind: OpKind, sources: Vec<PathBuf>, target: Option<PathBuf>, origin: &str, cx: &mut App) {
+pub(crate) fn start(kind: OpKind, sources: Vec<PathBuf>, target: Option<PathBuf>, origin: &str, cx: &mut App) {
     start_transfer(kind, sources, target, ConflictPolicy::Ask, origin, cx);
 }
 
 /// Starts a copy, move, trash or delete for window `origin`; `conflict` answers its conflicts. A path neither on this
 /// computer nor on a server is refused before anything happens, like a folder into itself.
-pub fn start_transfer(
+pub(crate) fn start_transfer(
     kind: OpKind,
     sources: Vec<PathBuf>,
     target: Option<PathBuf>,
@@ -166,14 +166,14 @@ pub fn start_transfer(
 }
 
 /// Starts `spec` on the undo stack of window `origin`; `conflict` answers its conflicts.
-pub fn start_job(spec: JobSpec, conflict: ConflictPolicy, origin: &str, cx: &mut App) {
+pub(crate) fn start_job(spec: JobSpec, conflict: ConflictPolicy, origin: &str, cx: &mut App) {
     init(cx);
     let mounts = crate::shared::current_volumes(cx);
     cx.update_global::<Operations, _>(|ops, _| ops.start(spec, conflict, origin, &mounts));
 }
 
 impl Operations {
-    pub fn get(cx: &App) -> &Operations {
+    pub(crate) fn get(cx: &App) -> &Operations {
         cx.global::<Operations>()
     }
 
@@ -236,7 +236,7 @@ impl Operations {
         Ok(job)
     }
 
-    pub fn wake(&self) -> &Wake {
+    pub(crate) fn wake(&self) -> &Wake {
         &self.wake
     }
 
@@ -249,24 +249,24 @@ impl Operations {
     }
 
     /// Operations not finished yet: running, paused or waiting in the queue.
-    pub fn active(&self) -> impl Iterator<Item = &Task> {
+    pub(crate) fn active(&self) -> impl Iterator<Item = &Task> {
         self.tasks.iter().filter(|t| !t.is_finished())
     }
 
     /// Operations whose worker runs (also paused ones), not the waiting ones.
-    pub fn running(&self) -> impl Iterator<Item = &Task> {
+    pub(crate) fn running(&self) -> impl Iterator<Item = &Task> {
         self.active().filter(|t| !t.is_waiting())
     }
 
-    pub fn active_count(&self) -> usize {
+    pub(crate) fn active_count(&self) -> usize {
         self.active().count()
     }
 
-    pub fn any_conflict(&self) -> bool {
+    pub(crate) fn any_conflict(&self) -> bool {
         self.tasks.iter().any(|t| t.conflict.is_some())
     }
 
-    pub fn error_count(&self) -> usize {
+    pub(crate) fn error_count(&self) -> usize {
         self.tasks.iter().map(Task::error_count).sum()
     }
 
@@ -314,7 +314,7 @@ impl Operations {
     }
 
     /// Messages of operations `window` started that were refused before they began.
-    pub fn take_refused(&mut self, window: &str) -> Vec<String> {
+    pub(crate) fn take_refused(&mut self, window: &str) -> Vec<String> {
         let mut taken = Vec::new();
         self.refused.retain(|(origin, text)| {
             if origin == window {
@@ -327,17 +327,17 @@ impl Operations {
         taken
     }
 
-    pub fn has_refused_for(&self, window: &str) -> bool {
+    pub(crate) fn has_refused_for(&self, window: &str) -> bool {
         self.refused.iter().any(|(origin, _)| origin == window)
     }
 
     /// Whether `window` has undo entries waiting ([`Operations::take_undo`]).
-    pub fn has_undo_for(&self, window: &str) -> bool {
+    pub(crate) fn has_undo_for(&self, window: &str) -> bool {
         self.undo.iter().any(|(origin, ..)| origin == window)
     }
 
     /// Undo entries of operations started by `window`, with the operation's id.
-    pub fn take_undo(&mut self, window: &str) -> Vec<(UndoEntry, u64)> {
+    pub(crate) fn take_undo(&mut self, window: &str) -> Vec<(UndoEntry, u64)> {
         let mut taken = Vec::new();
         self.undo.retain(|(origin, entry, id)| {
             if origin == window {
@@ -351,7 +351,7 @@ impl Operations {
     }
 
     /// Overall progress of the running operations (0..=1), by bytes where known.
-    pub fn fraction(&self) -> f32 {
+    pub(crate) fn fraction(&self) -> f32 {
         let (mut done, mut total, mut items_done, mut items_total) = (0u64, 0u64, 0u64, 0u64);
         for t in self.running() {
             done += t.snapshot.done_bytes;
@@ -364,12 +364,12 @@ impl Operations {
     }
 
     /// Still counting what to do (no totals yet).
-    pub fn is_indeterminate(&self) -> bool {
+    pub(crate) fn is_indeterminate(&self) -> bool {
         self.running().all(|t| t.snapshot.phase == transfer::Phase::Scanning)
     }
 
     /// One line for the status bar.
-    pub fn summary(&self) -> String {
+    pub(crate) fn summary(&self) -> String {
         let (running, waiting) = (self.running().count(), self.waiting_count());
         let percent = (self.fraction() * 100.0).floor() as u32;
         if self.any_conflict() {
@@ -395,7 +395,7 @@ impl Operations {
     }
 
     /// Every error of every operation, grouped by operation.
-    pub fn all_errors_text(&self) -> String {
+    pub(crate) fn all_errors_text(&self) -> String {
         let mut text = String::new();
         for t in self.tasks.iter().filter(|t| t.error_count() > 0) {
             if !text.is_empty() {
@@ -415,16 +415,16 @@ impl Operations {
     }
 
     /// Whether Pause all has anything to act on.
-    pub fn any_pausable(&self) -> bool {
+    pub(crate) fn any_pausable(&self) -> bool {
         self.pausable().next().is_some()
     }
 
-    pub fn all_paused(&self) -> bool {
+    pub(crate) fn all_paused(&self) -> bool {
         self.pausable().all(Task::is_paused)
     }
 
     /// Pause all / Resume all (waiting jobs are held / let go as well).
-    pub fn pause_or_resume_all(&mut self) {
+    pub(crate) fn pause_or_resume_all(&mut self) {
         let all_paused = self.all_paused();
         for t in self.tasks.iter_mut().filter(|t| !t.is_finished()) {
             if t.is_paused() == all_paused && (all_paused || t.conflict.is_none()) {
@@ -435,22 +435,22 @@ impl Operations {
         let _ = self.wake.unbounded_send(());
     }
 
-    pub fn cancel_all(&mut self) {
+    pub(crate) fn cancel_all(&mut self) {
         for t in self.tasks.iter_mut().filter(|t| !t.is_finished()) {
             t.cancel();
         }
         let _ = self.wake.unbounded_send(());
     }
 
-    pub fn remove_finished(&mut self) {
+    pub(crate) fn remove_finished(&mut self) {
         self.retire(Task::is_finished);
     }
 
-    pub fn remove(&mut self, id: u64) {
+    pub(crate) fn remove(&mut self, id: u64) {
         self.retire(|t| t.id == id && t.is_finished());
     }
 
-    pub fn task_mut(&mut self, id: u64) -> Option<&mut Task> {
+    pub(crate) fn task_mut(&mut self, id: u64) -> Option<&mut Task> {
         self.tasks.iter_mut().find(|t| t.id == id)
     }
 }

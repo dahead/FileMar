@@ -46,7 +46,7 @@ enum Entry {
     },
 }
 
-pub enum PaletteAction {
+pub(super) enum PaletteAction {
     Run(Cmd),
     /// Show the tab with this id (when it is still open).
     Tab(u64),
@@ -60,38 +60,38 @@ pub enum PaletteAction {
 }
 
 /// What the palette tells the window: run something, or it closed.
-pub enum PaletteEvent {
+pub(super) enum PaletteEvent {
     Action(PaletteAction),
     Closed,
 }
 
 /// What quick jump offers besides the commands.
 #[derive(Default)]
-pub struct JumpSources {
+pub(super) struct JumpSources {
     /// (tab id, title, path); the id, not the index, so tabs closing or arriving meanwhile do not matter.
-    pub tabs: Vec<(u64, String, String)>,
+    pub(crate) tabs: Vec<(u64, String, String)>,
     /// (path, "Favorite" / "Recent")
-    pub folders: Vec<(String, &'static str)>,
+    pub(crate) folders: Vec<(String, &'static str)>,
     /// Recently opened files, newest first.
-    pub files: Vec<String>,
+    pub(crate) files: Vec<String>,
     /// Custom commands: (index, name).
-    pub custom: Vec<(usize, String)>,
+    pub(crate) custom: Vec<(usize, String)>,
     /// Names of the tags.
-    pub tags: Vec<String>,
+    pub(crate) tags: Vec<String>,
     /// Names of the saved searches.
-    pub searches: Vec<String>,
+    pub(crate) searches: Vec<String>,
 }
 
 /// Which list the palette shows.
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub enum PaletteMode {
+pub(super) enum PaletteMode {
     Jump,
     Commands,
     Files,
 }
 
-pub struct CommandPalette {
-    pub mode: PaletteMode,
+pub(super) struct CommandPalette {
+    pub(crate) mode: PaletteMode,
     input: Entity<TextInput>,
     selected: usize,
     /// Lowercase search text per entry, built when the palette opens.
@@ -103,7 +103,7 @@ pub struct CommandPalette {
 impl EventEmitter<PaletteEvent> for CommandPalette {}
 
 impl CommandPalette {
-    pub fn new(mode: PaletteMode, sources: JumpSources, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub(super) fn new(mode: PaletteMode, sources: JumpSources, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let hint = match mode {
             PaletteMode::Commands => t("palette.type_command_e_g"),
             PaletteMode::Files => t("palette.recently_opened_files_type"),

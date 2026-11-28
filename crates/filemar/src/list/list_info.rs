@@ -141,7 +141,7 @@ impl<'a> ListInfo<'a> {
     }
 
     /// The name shown for `item`: a drive's label in This PC, else its name.
-    pub fn display_name<'b>(&self, core: &'b ListCore, item: ItemIx) -> &'b str
+    pub(super) fn display_name<'b>(&self, core: &'b ListCore, item: ItemIx) -> &'b str
     where
         'a: 'b,
     {
@@ -153,18 +153,18 @@ impl<'a> ListInfo<'a> {
     }
 
     /// The trash entry of item `i` (only while the trash is shown).
-    pub fn trash_entry(&self, core: &ListCore, i: ItemIx) -> Option<&'a TrashEntry> {
+    pub(super) fn trash_entry(&self, core: &ListCore, i: ItemIx) -> Option<&'a TrashEntry> {
         if self.trash.is_empty() || !core.in_trash() { None } else { self.trash.get(i) }
     }
 
     /// The real path of item `i` of a tag view or a compare view.
-    pub fn tagged_path(&self, core: &ListCore, i: ItemIx) -> Option<&'a LocalPath> {
+    pub(super) fn tagged_path(&self, core: &ListCore, i: ItemIx) -> Option<&'a LocalPath> {
         let many_folders = core.in_tag_view() || core.in_compare_view();
         if self.tagged.is_empty() || !many_folders { None } else { self.tagged.get(i) }
     }
 
     /// Full path of item `i`: search hits lie in subfolders.
-    pub fn item_path(&self, core: &ListCore, i: ItemIx) -> PathBuf {
+    pub(super) fn item_path(&self, core: &ListCore, i: ItemIx) -> PathBuf {
         if let Some(entry) = self.trash_entry(core, i) {
             return entry.real.to_path_buf();
         }
@@ -175,7 +175,7 @@ impl<'a> ListInfo<'a> {
     }
 
     /// Folder of item `i`.
-    pub fn item_folder(&self, core: &ListCore, i: ItemIx) -> PathBuf {
+    pub(super) fn item_folder(&self, core: &ListCore, i: ItemIx) -> PathBuf {
         if let Some(parent) = self.trash_entry(core, i).and_then(|e| e.real.parent()) {
             return parent.to_path_buf();
         }
@@ -190,7 +190,7 @@ impl<'a> ListInfo<'a> {
 
     /// Where item `i` lies, without building its path: search hits in subfolders, the items of the trash and of tag
     /// and compare views at their real paths.
-    pub fn item_at<'c>(&self, core: &'c ListCore, i: ItemIx) -> ItemAt<'c>
+    pub(super) fn item_at<'c>(&self, core: &'c ListCore, i: ItemIx) -> ItemAt<'c>
     where
         'a: 'c,
     {
@@ -210,7 +210,7 @@ impl<'a> ListInfo<'a> {
     /// Item `i` as a file on this computer, whose own icon or thumbnail the system can read: an item of a local
     /// folder, of a search below one, of the trash and of tag and compare views; `None` on a server, inside an
     /// archive and for the drives of This PC and a server's shares.
-    pub fn local_item<'c>(&self, core: &'c ListCore, i: ItemIx) -> Option<LocalItem<'c>>
+    pub(super) fn local_item<'c>(&self, core: &'c ListCore, i: ItemIx) -> Option<LocalItem<'c>>
     where
         'a: 'c,
     {
@@ -228,28 +228,28 @@ impl<'a> ListInfo<'a> {
     }
 
     /// The place an item is (drive in This PC, Documents in the home folder), which picks its icon.
-    pub fn place(&self, core: &ListCore, item: ItemIx) -> Option<filemar_platform::PlaceIcon> {
+    pub(super) fn place(&self, core: &ListCore, item: ItemIx) -> Option<filemar_platform::PlaceIcon> {
         self.colors.place_of(core, item)
     }
 
     /// A network drive of This PC that does not answer.
-    pub fn is_unreachable(&self, item: ItemIx) -> bool {
+    pub(super) fn is_unreachable(&self, item: ItemIx) -> bool {
         self.unreachable.contains(item)
     }
 
     /// The compare marks, while their item indices still mean the shown items (a change in place keeps them until
     /// new marks arrive, so nothing flickers; another folder or a re-read with other names drops them).
-    pub fn compare_marks(&self, core: &ListCore) -> Option<&'a ItemVec<CompareMark>> {
+    pub(super) fn compare_marks(&self, core: &ListCore) -> Option<&'a ItemVec<CompareMark>> {
         self.compare.valid(core)
     }
 
-    pub fn is_cut(&self, item: ItemIx) -> bool {
+    pub(super) fn is_cut(&self, item: ItemIx) -> bool {
         !self.cut.items.is_empty() && self.cut.items.contains(&item)
     }
 
     /// Opacity of an item: hidden, cut, unreachable (network drives in This PC) and (while comparing) unchanged
     /// items are faded.
-    pub fn fade(&self, core: &ListCore, item: ItemIx, it: &FileItem) -> f32 {
+    pub(super) fn fade(&self, core: &ListCore, item: ItemIx, it: &FileItem) -> f32 {
         let mark = self.compare_marks(core).and_then(|marks| marks.get(item).copied());
         let same = mark == Some(CompareMark::Same);
         if same || it.is_hidden() || self.is_cut(item) || self.unreachable.contains(item) {
@@ -259,22 +259,22 @@ impl<'a> ListInfo<'a> {
         }
     }
 
-    pub fn folder_color(&self, core: &ListCore, item: ItemIx) -> Option<Rgb> {
+    pub(super) fn folder_color(&self, core: &ListCore, item: ItemIx) -> Option<Rgb> {
         self.colors.color_of(core, item)
     }
 
     /// The tags of `item` as bits by tag list position (0: none or not read yet).
-    pub fn tag_mask(&self, item: ItemIx) -> TagMask {
+    pub(super) fn tag_mask(&self, item: ItemIx) -> TagMask {
         self.tags.mask_of(item, self.index)
     }
 
     /// Colors of the tag list positions.
-    pub fn tag_colors(&self) -> &'a [Rgba] {
+    pub(super) fn tag_colors(&self) -> &'a [Rgba] {
         self.tags.colors()
     }
 
     /// The shown comparison's result as it stands now.
-    pub fn compare_result(&self, core: &ListCore) -> Option<&'a CompareResult> {
+    pub(super) fn compare_result(&self, core: &ListCore) -> Option<&'a CompareResult> {
         if !core.in_compare_view() {
             return None;
         }
@@ -282,7 +282,7 @@ impl<'a> ListInfo<'a> {
     }
 
     /// The item of file `f` of the shown compare result (a duplicate group's file).
-    pub fn compared_item(&self, core: &ListCore, f: u32) -> ItemIx {
+    pub(super) fn compared_item(&self, core: &ListCore, f: u32) -> ItemIx {
         // `read_compared` pushes one item per file of the result, in its order, so file `f` is item `f`.
         let i = ItemIx::new(f);
         debug_assert!(
@@ -297,7 +297,7 @@ impl<'a> ListInfo<'a> {
     }
 
     /// Per item: its duplicate group's index + 1, 0 for unique files (for "Group by").
-    pub fn duplicate_marks(&self, core: &ListCore) -> ItemVec<u64> {
+    pub(super) fn duplicate_marks(&self, core: &ListCore) -> ItemVec<u64> {
         let Some(r) = self.compare_result(core) else { return ItemVec::new() };
         let mut marks = ItemVec::filled(r.files.len(), 0u64);
         for (g, group) in r.groups.iter().enumerate() {
@@ -309,54 +309,54 @@ impl<'a> ListInfo<'a> {
     }
 
     /// Whether the size of folder `item` was calculated (its size is then the total of its contents).
-    pub fn folder_size_known(&self, core: &ListCore, item: ItemIx) -> bool {
+    pub(super) fn folder_size_known(&self, core: &ListCore, item: ItemIx) -> bool {
         self.sized.known(core.load_generation, item)
     }
 
     /// Number of folders whose size is known.
-    pub fn sized_count(&self) -> usize {
+    pub(super) fn sized_count(&self) -> usize {
         self.sized.count()
     }
 
     /// The search box filters the shown items (its text in the folder scope, or a quick filter).
-    pub fn is_filtered(&self) -> bool {
+    pub(super) fn is_filtered(&self) -> bool {
         (self.find.scope == Scope::Folder && !self.find.text.trim().is_empty()) || !self.find.quick.is_empty()
     }
 
     /// The search box's text while it filters the folder (it may be blank).
-    pub fn filter_text(&self) -> Option<&'a str> {
+    pub(super) fn filter_text(&self) -> Option<&'a str> {
         (self.find.scope == Scope::Folder).then_some(self.find.text.as_str())
     }
 
     /// A quick filter chip is on.
-    pub fn has_quick_filter(&self) -> bool {
+    pub(super) fn has_quick_filter(&self) -> bool {
         !self.find.quick.is_empty()
     }
 
     /// Search results are shown instead of the folder's items.
-    pub fn in_search(&self) -> bool {
+    pub(super) fn in_search(&self) -> bool {
         self.search.is_some()
     }
 
-    pub fn is_search_running(&self) -> bool {
+    pub(super) fn is_search_running(&self) -> bool {
         self.search.is_some_and(search::Results::is_running)
     }
 
     /// The saved search whose results the list shows, as it was when they were searched.
-    pub fn shown_saved_search(&self) -> Option<&'a SavedSearch> {
+    pub(super) fn shown_saved_search(&self) -> Option<&'a SavedSearch> {
         self.search?.saved.as_deref()
     }
 
     /// The items are being read, or will be when the list is shown (dropped for the memory budget); a running saved
     /// search counts too.
-    pub fn is_loading(&self, core: &ListCore) -> bool {
+    pub(super) fn is_loading(&self, core: &ListCore) -> bool {
         self.reading || (core.in_saved_search() && self.is_search_running())
     }
 
     /// What a view built once from the items (treemap, calendar or metro map of server folders and search hits)
     /// stands for: the index stamp and, while a search runs, how often its hits doubled, so such a view grows with
     /// the hits but is built only O(log n) times; `u32::MAX` once the search is done.
-    pub fn built_stamp(&self, core: &ListCore) -> BuiltStamp {
+    pub(super) fn built_stamp(&self, core: &ListCore) -> BuiltStamp {
         let hits = match self.is_search_running() {
             true => usize::BITS - core.listing.len().leading_zeros(),
             false => u32::MAX,
@@ -365,12 +365,12 @@ impl<'a> ListInfo<'a> {
     }
 
     /// The folder could not be read.
-    pub fn has_error(&self) -> bool {
+    pub(super) fn has_error(&self) -> bool {
         self.error.is_some()
     }
 
     /// The status bar's message, if it is an error (the first-person and platformer views show it in their HUD).
-    pub fn error_message(&self) -> Option<&'a str> {
+    pub(super) fn error_message(&self) -> Option<&'a str> {
         match self.message {
             Some((msg, true)) => Some(msg.as_str()),
             _ => None,
@@ -378,18 +378,18 @@ impl<'a> ListInfo<'a> {
     }
 
     /// Space on the shown folder's drive, if known.
-    pub fn disk(&self) -> Option<DiskSpace> {
+    pub(super) fn disk(&self) -> Option<DiskSpace> {
         self.disk
     }
 
     /// What type-ahead collected while it is being typed.
-    pub fn type_ahead(&self) -> Option<&'a str> {
+    pub(super) fn type_ahead(&self) -> Option<&'a str> {
         self.type_ahead.active()
     }
 
     /// The text the views' search marks look for and whether it is a prefix: what type-ahead collects while it is
     /// typed, else the filter's text.
-    pub fn beam_query(&self) -> Option<(&'a str, bool)> {
+    pub(super) fn beam_query(&self) -> Option<(&'a str, bool)> {
         if let Some(text) = self.type_ahead() {
             return Some((text, true));
         }
@@ -397,12 +397,12 @@ impl<'a> ListInfo<'a> {
     }
 
     /// The timeline's unit saved with the folder's look (`None`: automatic).
-    pub fn timeline_unit(&self) -> Option<TimeUnit> {
+    pub(super) fn timeline_unit(&self) -> Option<TimeUnit> {
         self.look.timeline_unit
     }
 
     /// Paints why the list shows nothing (empty folder, no search results, an error) at the top of `clip`.
-    pub fn empty_message(&self, core: &ListCore, painter: &mut Painter, clip: Rect) {
+    pub(super) fn empty_message(&self, core: &ListCore, painter: &mut Painter, clip: Rect) {
         // A running saved search counts as loading (the tab's spinner) but says "Searching" here.
         if !core.view().is_empty() || (self.is_loading(core) && !self.is_search_running()) {
             return;

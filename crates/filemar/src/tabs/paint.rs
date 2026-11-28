@@ -12,29 +12,29 @@ use gpui::{
     StatefulInteractiveElement as _, Styled as _, div, prelude::FluentBuilder as _, px,
 };
 
-pub struct TabLook {
-    pub active: bool,
-    pub hovered: bool,
+pub(crate) struct TabLook {
+    pub(crate) active: bool,
+    pub(crate) hovered: bool,
     /// Dragged tabs hover over it and would be dropped onto it.
-    pub drop_target: bool,
+    pub(crate) drop_target: bool,
     /// Color of the tab's group.
-    pub group: Option<Rgba>,
+    pub(crate) group: Option<Rgba>,
     /// Draw the separator at the right edge (between two inactive, unhovered tabs).
-    pub separator: bool,
+    pub(crate) separator: bool,
     /// Its folder is being read.
-    pub loading: bool,
+    pub(crate) loading: bool,
     /// The folder icon from the icon cache (`None`: not ready, the drawn folder glyph stands in).
-    pub icon: Option<crate::icons::Icon>,
+    pub(crate) icon: Option<crate::icons::Icon>,
     /// A shell tab (prompt icon).
-    pub shell: bool,
+    pub(crate) shell: bool,
     /// A line icon instead of a folder icon: the jobs view, a compare result.
-    pub glyph: Option<crate::ops::look::Icon>,
+    pub(crate) glyph: Option<crate::ops::look::Icon>,
     /// [`Tab::title`].
-    pub title: gpui::SharedString,
+    pub(crate) title: gpui::SharedString,
 }
 
 /// Folder color of a tab's folder (own or inherited).
-pub fn folder_color(tab: &Tab, settings: &Settings) -> Option<Rgb> {
+pub(crate) fn folder_color(tab: &Tab, settings: &Settings) -> Option<Rgb> {
     if settings.folder_colors.is_empty() {
         return None;
     }
@@ -47,7 +47,7 @@ fn with_alpha(c: Rgba, a: f32) -> Rgba {
 
 /// The tab's background, icon and title in a `w`×`h` box; the close button is added by the caller as the last
 /// child (it sits at the right end).
-pub fn tab(tab: &Tab, look: &TabLook, w: f32, h: f32, p: &Palette, settings: &Settings) -> Div {
+pub(crate) fn tab(tab: &Tab, look: &TabLook, w: f32, h: f32, p: &Palette, settings: &Settings) -> Div {
     let folder = folder_color(tab, settings).map(super::menu::rgb);
     // Inactive tabs are tinted in their group's color, else in their folder's color.
     let tint = match (look.group, folder) {
@@ -112,7 +112,7 @@ pub fn tab(tab: &Tab, look: &TabLook, w: f32, h: f32, p: &Palette, settings: &Se
 }
 
 /// The close button of a tab (its hover and pressed states are styled here).
-pub fn close_button(p: &Palette) -> Div {
+pub(crate) fn close_button(p: &Palette) -> Div {
     div()
         .flex()
         .flex_none()
@@ -125,7 +125,7 @@ pub fn close_button(p: &Palette) -> Div {
 }
 
 /// The shared rounded container behind a split view's handle and halves, `w` wide and `h` high.
-pub fn pair_container(w: f32, h: f32, p: &Palette) -> Div {
+pub(crate) fn pair_container(w: f32, h: f32, p: &Palette) -> Div {
     div()
         .absolute()
         .top(px(2.0))
@@ -139,7 +139,7 @@ pub fn pair_container(w: f32, h: f32, p: &Palette) -> Div {
 
 /// The handle of a split view in a slot `w` wide and `h` high: two panes side by side, the focused one filled when
 /// the pair is shown (`focused_right`).
-pub fn pair_handle(w: f32, h: f32, focused_right: Option<bool>, hovered: bool, p: &Palette) -> Div {
+pub(crate) fn pair_handle(w: f32, h: f32, focused_right: Option<bool>, hovered: bool, p: &Palette) -> Div {
     let color = if hovered { p.text } else { p.text_secondary };
     let fill = focused_right.map(|right| if right { 1.0 } else { -1.0 });
     let icon = crate::widgets::pen::icon(m::ICON_SMALL, color, move |pen| {
@@ -153,7 +153,7 @@ pub fn pair_handle(w: f32, h: f32, focused_right: Option<bool>, hovered: bool, p
 }
 
 /// The label of a group chip: the name, the member count while collapsed, nothing for an unnamed open group.
-pub fn chip_label(group: &Group, count: usize) -> String {
+pub(crate) fn chip_label(group: &Group, count: usize) -> String {
     match (group.name.is_empty(), group.collapsed) {
         (true, false) => String::new(),
         (true, true) => count.to_string(),
@@ -163,7 +163,7 @@ pub fn chip_label(group: &Group, count: usize) -> String {
 }
 
 /// Width of a chip (with its margins) whose label measures `label_width`.
-pub fn chip_width(label_empty: bool, label_width: f32) -> f32 {
+pub(crate) fn chip_width(label_empty: bool, label_width: f32) -> f32 {
     if label_empty {
         return m::GROUP_CHIP_DOT + 2.0 * m::GROUP_CHIP_MARGIN;
     }
@@ -171,7 +171,7 @@ pub fn chip_width(label_empty: bool, label_width: f32) -> f32 {
 }
 
 /// A chip in a slot `w` wide (margins included) and `h` high.
-pub fn chip(group: &Group, count: usize, hovered: bool, w: f32, h: f32) -> Div {
+pub(crate) fn chip(group: &Group, count: usize, hovered: bool, w: f32, h: f32) -> Div {
     let base = super::menu::rgb(group.color);
     let fill = if hovered { mix(base, gpui::white().into(), 0.15) } else { base };
     // Dark text on light colors (yellow), white on the others.
@@ -197,7 +197,7 @@ pub fn chip(group: &Group, count: usize, hovered: bool, w: f32, h: f32) -> Div {
 }
 
 /// The group line from `x0` to `x1` along the top of tabs whose slots start at `top` (like Firefox).
-pub fn group_line(x0: f32, x1: f32, top: f32, color: Rgba) -> Option<Div> {
+pub(crate) fn group_line(x0: f32, x1: f32, top: f32, color: Rgba) -> Option<Div> {
     (x1 - x0 >= 1.0).then(|| {
         let left = x0 + m::GROUP_CHIP_MARGIN;
         div()
@@ -212,7 +212,7 @@ pub fn group_line(x0: f32, x1: f32, top: f32, color: Rgba) -> Option<Div> {
 }
 
 /// A round button of the bar ("+", "List all tabs").
-pub fn bar_button(id: impl Into<ElementId>, p: &Palette) -> Stateful<Div> {
+pub(crate) fn bar_button(id: impl Into<ElementId>, p: &Palette) -> Stateful<Div> {
     div()
         .id(id)
         .flex()

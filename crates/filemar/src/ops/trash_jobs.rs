@@ -15,7 +15,7 @@ fn error(outcome: &mut OpOutcome, path: PathBuf, message: impl Into<String>) {
 
 /// Restores the trash items whose ids are in `ids`, one by one, so each failure is reported for its item, with one
 /// listing of the trash for all of them. An item whose original place is taken stays in the trash.
-pub fn restore(ids: &[OsString], control: &Control, progress: &Progress) -> JobResult {
+pub(super) fn restore(ids: &[OsString], control: &Control, progress: &Progress) -> JobResult {
     let platform = filemar_platform::current();
     let mut outcome = OpOutcome::default();
     progress.set_totals(0, ids.len() as u64);
@@ -43,7 +43,7 @@ pub fn restore(ids: &[OsString], control: &Control, progress: &Progress) -> JobR
 
 /// Deletes the trash items `ids` for good (`None`: everything, empties the trash), one by one, so the card shows
 /// how far it is and Cancel stops between items.
-pub fn purge(ids: Option<&[OsString]>, control: &Control, progress: &Progress) -> JobResult {
+pub(super) fn purge(ids: Option<&[OsString]>, control: &Control, progress: &Progress) -> JobResult {
     let platform = filemar_platform::current();
     let mut outcome = OpOutcome::default();
     // Until the trash is listed the card shows it is still looking (scanning).

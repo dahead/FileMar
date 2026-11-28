@@ -36,7 +36,7 @@ impl Root {
     }
 
     /// Closes the window like its close button.
-    pub fn close_window(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn close_window(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.close_requested(window, cx) {
             window.remove_window();
         }

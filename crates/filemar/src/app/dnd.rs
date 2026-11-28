@@ -68,7 +68,7 @@ impl DropHost for WindowDrops {
 impl Root {
     /// A file drag started in this window moved (wherever the pointer is): outside the window it goes to the
     /// system where GPUI does not do that itself.
-    pub fn file_drag_moved(&mut self, e: &DragMoveEvent<FileDrag>, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn file_drag_moved(&mut self, e: &DragMoveEvent<FileDrag>, window: &mut Window, cx: &mut Context<Self>) {
         let inside = Bounds::new(Point::default(), window.viewport_size()).contains(&e.event.position);
         let Some(drag) = e.drag(cx).current() else { return };
         // The shelf's drop zone shows for files it could take (not its own, nor items inside a ZIP file).

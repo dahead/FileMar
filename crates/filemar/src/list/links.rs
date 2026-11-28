@@ -10,12 +10,12 @@ use std::path::PathBuf;
 
 impl FileList {
     /// One search result is selected: its folder can be shown with it selected.
-    pub fn can_open_location(&self) -> bool {
+    pub(crate) fn can_open_location(&self) -> bool {
         (self.search_scope().is_some() && self.selected_count() == 1) || self.picked_items().len() == 1
     }
 
     /// Shows the folder of the selected search result with the item selected.
-    pub fn open_file_location(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn open_file_location(&mut self, cx: &mut Context<Self>) {
         if self.has_picked() {
             return self.open_picked_location(cx);
         }
@@ -27,7 +27,7 @@ impl FileList {
 
     /// The folder was opened from outside in this tab: shows it unfiltered (reading it again) and selects `select`
     /// once it is read.
-    pub fn show_from_outside(&mut self, folder: PathBuf, select: Option<String>, cx: &mut Context<Self>) {
+    pub(crate) fn show_from_outside(&mut self, folder: PathBuf, select: Option<String>, cx: &mut Context<Self>) {
         if self.search.is_some() || folder != self.core.folder() {
             self.navigate(folder, cx);
         } else {
@@ -41,14 +41,14 @@ impl FileList {
     }
 
     /// Exactly one item is selected and it is a symbolic link or junction.
-    pub fn selected_link(&self) -> bool {
+    pub(crate) fn selected_link(&self) -> bool {
         let mut selected = self.core.sel.in_order(self.core.view());
         matches!((selected.next(), selected.next()), (Some(i), None) if self.core.listing.item(i).is_link())
     }
 
     /// Shows the selected link's target in its folder, selected (resolved on a worker; a relative target is
     /// relative to the link's folder).
-    pub fn open_link_target(&self) {
+    pub(crate) fn open_link_target(&self) {
         let Some(i) = self.core.sel.in_order(self.core.view()).next() else { return };
         let (link, send) = (self.item_path(i), self.sender());
         let _ = std::thread::Builder::new().name("link-target".into()).spawn(move || {
@@ -70,7 +70,7 @@ impl FileList {
 
     /// Creates a shortcut to each selected item in the shown folder (Windows: "name - Shortcut.lnk"; elsewhere a
     /// symbolic link "Link to name") on a worker; the watcher shows them.
-    pub fn create_shortcuts(&mut self) {
+    pub(crate) fn create_shortcuts(&mut self) {
         let targets = self.selected_paths();
         let Some(dir) = self.core.place().local_folder().filter(|_| !targets.is_empty()).cloned() else { return };
         let (platform, send) = (filemar_platform::current(), self.sender());
@@ -92,7 +92,7 @@ impl FileList {
     }
 
     /// Full paths of the selected folders in view order (in the landscape, else of the picked scanned folders).
-    pub fn selected_folder_paths(&self) -> Vec<PathBuf> {
+    pub(crate) fn selected_folder_paths(&self) -> Vec<PathBuf> {
         if self.has_picked() {
             return self.picked_items().into_iter().filter(|(_, folder)| *folder).map(|(path, _)| path).collect();
         }
@@ -102,7 +102,7 @@ impl FileList {
     }
 
     /// Opens the system's terminal in the selected folder, or in the shown one.
-    pub fn open_terminal(&self) {
+    pub(crate) fn open_terminal(&self) {
         let dir = match self.selected_folder_paths().as_slice() {
             [one] => one.clone(),
             _ => self.core.folder().to_path_buf(),

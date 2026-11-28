@@ -9,7 +9,7 @@ impl FileList {
     /// Changes whenever something the title bar, navigation bar, command bar, chips or status bar read from this
     /// list changes: shown items, selection, loading, messages, free space, view, sort, grouping, search box,
     /// search results, compare marks, renaming, the timeline's unit. Constant time: no walk over the items.
-    pub fn chrome_stamp(&self) -> u64 {
+    pub(crate) fn chrome_stamp(&self) -> u64 {
         let mut h = std::hash::DefaultHasher::new();
         (
             self.core.load_generation,

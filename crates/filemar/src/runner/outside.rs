@@ -8,7 +8,7 @@ use gpui::{App, WindowHandle};
 use std::path::PathBuf;
 
 /// Command line of a later instance (already resolved there, see [`filemar_core::launch`]).
-pub fn on_args(args: Vec<String>, cx: &mut App) {
+pub(super) fn on_args(args: Vec<String>, cx: &mut App) {
     let new_window = args.iter().any(|a| a == launch::NEW_WINDOW_SWITCH);
     on_launch(Target::from_forward(&args), new_window, cx);
 }
@@ -16,7 +16,7 @@ pub fn on_args(args: Vec<String>, cx: &mut App) {
 /// What a command line asks for: a folder opens as a tab in the most recently used window (or activates the tab
 /// showing it) with its item selected; a file opens with its application; nothing opens a new window. Windows
 /// waiting in the tray come back first.
-pub fn on_launch(target: Target, new_window: bool, cx: &mut App) {
+pub(super) fn on_launch(target: Target, new_window: bool, cx: &mut App) {
     let (folder, select) = match target {
         Target::Folder { folder, select } => (folder, select),
         Target::File(path) => {

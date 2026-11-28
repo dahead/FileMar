@@ -15,54 +15,54 @@ pub(super) const MAX_OPEN_AT_ONCE: usize = 16;
 
 impl FileList {
     /// Whether items are selected: the list's own, or (the library) below the shown folder.
-    pub fn has_selection(&self) -> bool {
+    pub(crate) fn has_selection(&self) -> bool {
         self.core.has_selection()
     }
 
-    pub fn selected_count(&self) -> usize {
+    pub(crate) fn selected_count(&self) -> usize {
         self.core.sel.count() + self.core.deep.count()
     }
 
     /// Number of selected archives that can be extracted.
-    pub fn selected_archives(&self) -> usize {
+    pub(crate) fn selected_archives(&self) -> usize {
         self.selection_summary().archives
     }
 
     /// Extract here / to can run: archives are selected, on this computer and not inside another archive (an
     /// archive in an archive is not unpacked from there; it ended in an error card).
-    pub fn can_extract(&self) -> bool {
+    pub(crate) fn can_extract(&self) -> bool {
         self.selected_archives() > 0 && !self.is_remote() && !self.core.place().kind().in_archive()
     }
 
     /// Items inside a ZIP file (and virtual folders) cannot be changed.
-    pub fn is_read_only(&self) -> bool {
+    pub(crate) fn is_read_only(&self) -> bool {
         self.core.is_read_only()
     }
 
     /// The folder is on a server: writable, but its items are not on this computer (no tags, media facts, folder
     /// sizes, links or thumbnails; opened through a temporary copy).
-    pub fn is_remote(&self) -> bool {
+    pub(crate) fn is_remote(&self) -> bool {
         self.core.is_remote()
     }
 
     /// The items are files on this computer that can be read and changed in place.
-    pub fn has_local_items(&self) -> bool {
+    pub(crate) fn has_local_items(&self) -> bool {
         self.core.has_local_items()
     }
 
     /// Number of selected folders (folder colors apply to folders only).
-    pub fn selected_folders(&self) -> usize {
+    pub(crate) fn selected_folders(&self) -> usize {
         self.selection_summary().folders
     }
 
     /// Enter / double-click: a single folder (or ZIP file) is opened in the list, files with their default
     /// application. Opening many files at once emits [`ListEvent::ConfirmOpen`] first.
-    pub fn open_selected(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn open_selected(&mut self, cx: &mut Context<Self>) {
         self.open_items(false, cx);
     }
 
     /// Opens the selection after the user confirmed opening many files.
-    pub fn open_selected_confirmed(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn open_selected_confirmed(&mut self, cx: &mut Context<Self>) {
         self.open_items(true, cx);
     }
 
@@ -118,18 +118,18 @@ impl FileList {
 
     /// Opens `files` with their default applications on a worker (items of a ZIP file are extracted first);
     /// errors show in the status bar.
-    pub fn open_files(&self, files: Vec<PathBuf>) {
+    pub(crate) fn open_files(&self, files: Vec<PathBuf>) {
         self.core.open_files(files);
     }
 
     /// Where a context menu opened with the keyboard appears (window coordinates): below the start of the cursor
     /// item, if it is in view.
-    pub fn context_anchor(&self) -> Option<gpui::Point<gpui::Pixels>> {
+    pub(crate) fn context_anchor(&self) -> Option<gpui::Point<gpui::Pixels>> {
         self.read_view(|v, vcx| v.context_anchor(vcx))
     }
 
     /// The focused item for previews: the cursor if it is selected, else the first selected item.
-    pub fn current_item(&self) -> Option<(PathBuf, bool)> {
+    pub(crate) fn current_item(&self) -> Option<(PathBuf, bool)> {
         let item = self
             .core
             .sel
@@ -141,7 +141,7 @@ impl FileList {
 
     /// What batch rename needs: the folder, the selected items in view order and the name keys of the folder's
     /// items. `None` when the selection spans several folders (search results).
-    pub fn rename_sources(&self) -> Option<(PathBuf, Vec<RenameSource>, HashSet<String>)> {
+    pub(crate) fn rename_sources(&self) -> Option<(PathBuf, Vec<RenameSource>, HashSet<String>)> {
         let items: Vec<ItemIx> = self.core.sel.in_order(self.core.view()).collect();
         let folder = self.item_folder(*items.first()?);
         if self.search.is_some() && items.iter().any(|&i| self.item_folder(i) != folder) {
@@ -168,21 +168,21 @@ impl FileList {
     }
 
     /// Full paths of the selected items, in view order.
-    pub fn selected_paths(&self) -> Vec<PathBuf> {
+    pub(crate) fn selected_paths(&self) -> Vec<PathBuf> {
         let mut paths: Vec<PathBuf> = self.core.sel.in_order(self.core.view()).map(|i| self.item_path(i)).collect();
         paths.extend(self.core.deep.items().into_iter().map(|(p, _)| p));
         paths
     }
 
     /// Shows a message in the status bar (`error`: in the error color).
-    pub fn show_message(&mut self, text: String, error: bool, cx: &mut Context<Self>) {
+    pub(crate) fn show_message(&mut self, text: String, error: bool, cx: &mut Context<Self>) {
         self.message = Some((text, error));
         cx.notify();
     }
 
     /// Creates "New folder" (or "New text document.txt" with `folder = false`) with the first free name on a
     /// worker; the new item is then selected and renamed.
-    pub fn create_new(&mut self, folder: bool) {
+    pub(crate) fn create_new(&mut self, folder: bool) {
         let (dir, remote, send) = (self.core.folder().to_path_buf(), self.is_remote(), self.sender());
         let _ = std::thread::Builder::new().name("create".into()).spawn(move || {
             let name = filemar_i18n::t(if folder {
@@ -202,7 +202,7 @@ impl FileList {
 
     /// Writes `bytes` as a new file named like `name` (first free variant) on a worker; it is then selected and
     /// renamed like a new text document (pasted images and text).
-    pub fn create_file_with(&mut self, name: &'static str, bytes: Vec<u8>) {
+    pub(crate) fn create_file_with(&mut self, name: &'static str, bytes: Vec<u8>) {
         let (dir, remote, send) = (self.core.folder().to_path_buf(), self.is_remote(), self.sender());
         let _ = std::thread::Builder::new().name("create".into()).spawn(move || {
             use std::io::Write as _;
@@ -217,14 +217,14 @@ impl FileList {
     }
 
     /// Ctrl+Enter: the selected folders open in new tabs ([`ListEvent::OpenInNewTab`] each).
-    pub fn open_selected_in_new_tabs(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn open_selected_in_new_tabs(&mut self, cx: &mut Context<Self>) {
         for path in self.selected_folder_paths() {
             cx.emit(ListEvent::OpenInNewTab(path));
         }
     }
 
     /// Shows the parent folder with the folder we came from selected.
-    pub fn go_up(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn go_up(&mut self, cx: &mut Context<Self>) {
         let Some(parent) = self.core.place().parent(true) else { return };
         // In "This PC" a drive's item is named by its whole root path.
         let child = match self.core.folder().file_name() {
@@ -238,31 +238,31 @@ impl FileList {
         }
     }
 
-    pub fn select_all(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn select_all(&mut self, cx: &mut Context<Self>) {
         let (view, sel) = self.core.view_and_sel();
         sel.select_all(view);
         cx.notify();
     }
 
-    pub fn select_none(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn select_none(&mut self, cx: &mut Context<Self>) {
         self.core.sel.clear();
         self.deep_clear();
         cx.notify();
     }
 
-    pub fn invert_selection(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn invert_selection(&mut self, cx: &mut Context<Self>) {
         let (view, sel) = self.core.view_and_sel();
         sel.invert(view);
         cx.notify();
     }
 
     /// How many shown items match `patterns`.
-    pub fn count_pattern(&self, patterns: &filemar_fs::listing::NamePatterns) -> usize {
+    pub(crate) fn count_pattern(&self, patterns: &filemar_fs::listing::NamePatterns) -> usize {
         self.core.view().iter().filter(|&&i| patterns.matches(self.core.listing.lower(i))).count()
     }
 
     /// Selects (or with `select = false` deselects) the shown items whose names match `patterns`. The cursor moves to the first match, so it is in view.
-    pub fn select_by_pattern(
+    pub(crate) fn select_by_pattern(
         &mut self,
         patterns: &filemar_fs::listing::NamePatterns,
         select: bool,
@@ -286,7 +286,7 @@ impl FileList {
     }
 
     /// The selected items' paths (or the folder itself if nothing is selected) as text in `format`.
-    pub fn selected_paths_as(&self, format: filemar_core::copy_path::PathFormat) -> String {
+    pub(crate) fn selected_paths_as(&self, format: filemar_core::copy_path::PathFormat) -> String {
         let mut paths: Vec<String> = self
             .core
             .sel

@@ -7,7 +7,7 @@ use super::{Group, Tabs};
 
 impl Tabs {
     /// Index of the tab the empty group `group` stands before (`tabs.len()`: at the end).
-    pub fn empty_slot(&self, group: &Group) -> usize {
+    pub(crate) fn empty_slot(&self, group: &Group) -> usize {
         let at = group.after.and_then(|id| self.position_of(id)).map_or(group.at, |i| i + 1);
         let at = at.clamp(self.pinned_count(), self.tabs.len());
         // Not between two members of one group: behind that group.
@@ -25,7 +25,7 @@ impl Tabs {
     }
 
     /// Index of the tab group `id` stands before: its first tab, or the slot of an empty group.
-    pub fn chip_slot(&self, id: &str) -> Option<usize> {
+    pub(crate) fn chip_slot(&self, id: &str) -> Option<usize> {
         let group = self.group(id)?;
         let span = self.group_span(id);
         Some(if span.is_empty() { self.empty_slot(group) } else { span.start })
@@ -61,7 +61,7 @@ impl Tabs {
 
     /// Groups in tab bar order: by where they stand; an empty group comes before a group that starts at the same tab,
     /// empty groups at the same place keep their order.
-    pub fn group_order(&self) -> Vec<String> {
+    pub(crate) fn group_order(&self) -> Vec<String> {
         let mut order: Vec<(usize, bool, usize)> = self
             .groups
             .iter()

@@ -17,7 +17,7 @@ mod open;
 
 /// The window's dialog state.
 #[derive(Default)]
-pub struct Dialogs {
+pub(super) struct Dialogs {
     slot: Option<Slot>,
     /// Batch rename starts with the options used last (per window).
     rename_options: RenameOptions,
@@ -29,7 +29,7 @@ pub struct Dialogs {
 
 impl Dialogs {
     /// Drops the open dialog without its close handling (the window is gone).
-    pub fn clear(&mut self) {
+    pub(super) fn clear(&mut self) {
         self.slot = None;
     }
 
@@ -171,7 +171,7 @@ pub(super) enum Kind {
 }
 
 impl Root {
-    pub fn has_dialog(&self) -> bool {
+    pub(crate) fn has_dialog(&self) -> bool {
         self.dialogs.is_open()
     }
 
@@ -214,7 +214,7 @@ impl Root {
         cx.notify();
     }
 
-    pub fn close_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn close_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.dialogs.take_open().is_some() {
             self.focus_list(window, cx);
             cx.notify();

@@ -22,7 +22,7 @@ const CANDIDATES: &[&str] = &[
 static FAMILY: OnceLock<SharedString> = OnceLock::new();
 
 /// The monospace font for `window`'s text system.
-pub fn mono_font(window: &Window) -> Font {
+pub(crate) fn mono_font(window: &Window) -> Font {
     let family = FAMILY.get_or_init(|| {
         let installed = window.text_system().all_font_names();
         let found = CANDIDATES.iter().find(|c| installed.iter().any(|f| f.eq_ignore_ascii_case(c)));

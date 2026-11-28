@@ -7,7 +7,7 @@ use gpui::{
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Glyph {
+pub(crate) enum Glyph {
     Close,
     Plus,
     Minimize,
@@ -26,7 +26,7 @@ pub enum Glyph {
 }
 
 /// `glyph` in `color`, centered in a `size`×`size` box.
-pub fn glyph(g: Glyph, size: f32, color: Rgba) -> AnyElement {
+pub(crate) fn glyph(g: Glyph, size: f32, color: Rgba) -> AnyElement {
     if g == Glyph::Minimize {
         // A path with a flat bounding box is not drawn: the bar is a box instead.
         let bar = div().w(px(10.0)).h(px(1.0)).bg(color);
@@ -39,7 +39,7 @@ pub fn glyph(g: Glyph, size: f32, color: Rgba) -> AnyElement {
 }
 
 /// A folder icon (16×16 design) filled with `color`.
-pub fn folder(size: f32, color: Rgba) -> impl IntoElement {
+pub(crate) fn folder(size: f32, color: Rgba) -> impl IntoElement {
     canvas(|_, _, _| {}, move |bounds, _, window, _| paint_folder(bounds, color, window)).size(px(size)).flex_none()
 }
 
@@ -130,6 +130,6 @@ fn darker(c: Rgba) -> Rgba {
 }
 
 /// The default folder color (Explorer's manila yellow).
-pub fn folder_color() -> Rgba {
+pub(crate) fn folder_color() -> Rgba {
     gpui::rgb(0xE8B84A)
 }

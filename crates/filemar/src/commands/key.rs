@@ -6,18 +6,18 @@ use gpui::Keystroke;
 macro_rules! keys {
     ($($variant:ident $name:literal $label:literal),* $(,)?) => {
         #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-        pub enum Key { $($variant),* }
+        pub(crate) enum Key { $($variant),* }
 
         impl Key {
-            pub const ALL: &'static [Key] = &[$(Key::$variant),*];
+            pub(crate) const ALL: &'static [Key] = &[$(Key::$variant),*];
 
             /// GPUI's name of the key (`Keystroke::key`), also used in the settings file.
-            pub fn name(self) -> &'static str {
+            pub(crate) fn name(self) -> &'static str {
                 match self { $(Key::$variant => $name),* }
             }
 
             /// The key's name for people where it needs no translation (see `keymap::key_label`).
-            pub fn label(self) -> &'static str {
+            pub(crate) fn label(self) -> &'static str {
                 match self { $(Key::$variant => $label),* }
             }
         }
@@ -43,17 +43,17 @@ keys! {
 
 impl Key {
     /// The key GPUI calls `name` (`None` for keys commands never use).
-    pub fn from_name(name: &str) -> Option<Key> {
+    pub(crate) fn from_name(name: &str) -> Option<Key> {
         Key::ALL.iter().copied().find(|k| k.name() == name)
     }
 
     /// The key of a GPUI keystroke (`None` for keys commands never use).
-    pub fn of(keystroke: &Keystroke) -> Option<Key> {
+    pub(crate) fn of(keystroke: &Keystroke) -> Option<Key> {
         Key::from_name(&keystroke.key)
     }
 
     /// F1 … F12: shortcuts that act even while a text field has the focus.
-    pub fn is_function_key(self) -> bool {
+    pub(crate) fn is_function_key(self) -> bool {
         matches!(
             self,
             Key::F1
@@ -73,42 +73,42 @@ impl Key {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub struct Modifiers {
+pub(crate) struct Modifiers {
     /// The platform key never takes part in shortcuts.
-    pub ctrl: bool,
-    pub alt: bool,
-    pub shift: bool,
+    pub(crate) ctrl: bool,
+    pub(crate) alt: bool,
+    pub(crate) shift: bool,
 }
 
 impl Modifiers {
-    pub const NONE: Modifiers = Modifiers { ctrl: false, alt: false, shift: false };
-    pub const CTRL: Modifiers = Modifiers { ctrl: true, alt: false, shift: false };
-    pub const ALT: Modifiers = Modifiers { ctrl: false, alt: true, shift: false };
-    pub const SHIFT: Modifiers = Modifiers { ctrl: false, alt: false, shift: true };
+    pub(crate) const NONE: Modifiers = Modifiers { ctrl: false, alt: false, shift: false };
+    pub(crate) const CTRL: Modifiers = Modifiers { ctrl: true, alt: false, shift: false };
+    pub(crate) const ALT: Modifiers = Modifiers { ctrl: false, alt: true, shift: false };
+    pub(crate) const SHIFT: Modifiers = Modifiers { ctrl: false, alt: false, shift: true };
 
-    pub const fn plus(self, other: Modifiers) -> Modifiers {
+    pub(crate) const fn plus(self, other: Modifiers) -> Modifiers {
         Modifiers { ctrl: self.ctrl || other.ctrl, alt: self.alt || other.alt, shift: self.shift || other.shift }
     }
 
-    pub fn from_gpui(m: gpui::Modifiers) -> Modifiers {
+    pub(crate) fn from_gpui(m: gpui::Modifiers) -> Modifiers {
         Modifiers { ctrl: m.control, alt: m.alt, shift: m.shift }
     }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct KeyboardShortcut {
-    pub modifiers: Modifiers,
-    pub key: Key,
+pub(crate) struct KeyboardShortcut {
+    pub(crate) modifiers: Modifiers,
+    pub(crate) key: Key,
 }
 
 impl KeyboardShortcut {
-    pub const fn new(modifiers: Modifiers, key: Key) -> Self {
+    pub(crate) const fn new(modifiers: Modifiers, key: Key) -> Self {
         KeyboardShortcut { modifiers, key }
     }
 
     /// The shortcut a GPUI keystroke stands for (`None` for keys commands never use, and with the platform key).
     /// Ctrl+Shift+= types "+" on US layouts: both spellings of the plus key count as [`Key::Plus`].
-    pub fn from_keystroke(ks: &Keystroke) -> Option<KeyboardShortcut> {
+    pub(crate) fn from_keystroke(ks: &Keystroke) -> Option<KeyboardShortcut> {
         if ks.modifiers.platform {
             return None;
         }

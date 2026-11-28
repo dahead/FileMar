@@ -8,7 +8,7 @@ use filemar_i18n::t;
 use gpui::{AnyElement, IntoElement, ParentElement as _, Styled as _, div, px};
 
 /// The red cross of a network location that did not answer.
-pub fn unreachable() -> impl IntoElement {
+pub(super) fn unreachable() -> impl IntoElement {
     let red = gpui::rgb(0xC42B1C);
     div().absolute().right(px(-2.5)).bottom(px(-2.5)).size(px(9.0)).rounded_full().bg(red).child(
         crate::widgets::pen::icon(9.0, gpui::white(), |p| {
@@ -20,7 +20,7 @@ pub fn unreachable() -> impl IntoElement {
 }
 
 /// An rsync pair's mark: running, or its last run failed.
-pub fn pair_mark(row: &Row, p: &Palette) -> Option<AnyElement> {
+pub(super) fn pair_mark(row: &Row, p: &Palette) -> Option<AnyElement> {
     let state = row.cloud.as_ref()?.pair.as_ref()?;
     let dot = |color| div().absolute().right(px(-2.5)).bottom(px(-2.5)).size(px(9.0)).rounded_full().bg(color);
     if state.busy {
@@ -44,7 +44,7 @@ pub fn pair_mark(row: &Row, p: &Palette) -> Option<AnyElement> {
 }
 
 /// The tooltip lines of a cloud row: the provider and account; an rsync pair's two sides, its last run and result.
-pub fn cloud_tip(tip: &mut String, tag: &CloudTag, dim: bool) {
+pub(super) fn cloud_tip(tip: &mut String, tag: &CloudTag, dim: bool) {
     tip.push('\n');
     match &tag.pair {
         Some(state) => {

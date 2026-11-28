@@ -20,20 +20,20 @@ use gpui::{
 use std::rc::Rc;
 
 /// Undoes an operation (the window's Undo).
-pub type Undo = Rc<dyn Fn(&mut Window, &mut App)>;
+pub(crate) type Undo = Rc<dyn Fn(&mut Window, &mut App)>;
 
 /// What every card of a window needs.
-pub struct CardCtx<'a> {
-    pub p: &'a Palette,
-    pub reduced: bool,
+pub(crate) struct CardCtx<'a> {
+    pub(crate) p: &'a Palette,
+    pub(crate) reduced: bool,
     /// Error texts can be selected through it.
-    pub selection: &'a Entity<Selectable>,
+    pub(crate) selection: &'a Entity<Selectable>,
     /// The operation whose undo step is the newest of the window, and how to undo it.
-    pub undo: Option<(u64, Undo)>,
+    pub(crate) undo: Option<(u64, Undo)>,
 }
 
 /// The card of one operation.
-pub fn card(task: &Task, ctx: &CardCtx, cx: &App) -> AnyElement {
+pub(crate) fn card(task: &Task, ctx: &CardCtx, cx: &App) -> AnyElement {
     let (id, p) = (task.id, ctx.p);
     let (finished, errors, cancelled) = (task.is_finished(), task.error_count(), task.is_cancelled());
     let (icon, icon_color) = if !finished || cancelled {
@@ -126,7 +126,7 @@ fn buttons(task: &Task, ctx: &CardCtx) -> Vec<AnyElement> {
 
 /// After ✕ on cards of `running` operations that still run: a short notice in the status bar that they go on in the
 /// background and how to cancel them (without the status bar: through Edit › Show file operations).
-pub fn notice_hidden(running: usize, cx: &App) {
+pub(crate) fn notice_hidden(running: usize, cx: &App) {
     let status_bar = crate::shared::Shared::get(cx).settings.show_status_bar;
     let text = match (running, status_bar) {
         (0, _) => return,
@@ -139,7 +139,7 @@ pub fn notice_hidden(running: usize, cx: &App) {
 }
 
 /// The secondary line: progress in numbers, the waiting decision, its place in the queue, or how it ended.
-pub fn sub_line(task: &Task, p: &Palette, cx: &App) -> gpui::Div {
+pub(crate) fn sub_line(task: &Task, p: &Palette, cx: &App) -> gpui::Div {
     let (id, s) = (task.id, &task.snapshot);
     let line = look::sub(p);
     if let Some(result) = task.compare_result() {
@@ -225,12 +225,12 @@ struct ShowDetails(fn(u64, &mut Window, &mut App));
 impl gpui::Global for ShowDetails {}
 
 /// Installs what "Details…" does with comparison `id` (once, at the start).
-pub fn on_details(show: fn(u64, &mut Window, &mut App), cx: &mut App) {
+pub(crate) fn on_details(show: fn(u64, &mut Window, &mut App), cx: &mut App) {
     cx.set_global(ShowDetails(show));
 }
 
 /// "Details…": the result of comparison `id` as a tab of the window the link is in.
-pub fn details_link(id: u64, p: &Palette) -> gpui::Stateful<gpui::Div> {
+pub(crate) fn details_link(id: u64, p: &Palette) -> gpui::Stateful<gpui::Div> {
     look::link(("op-details", id), t("compare.details"), p).tooltip(Tooltip::text(t("compare.details_tip"))).on_click(
         move |_, window, cx| {
             if let Some(show) = cx.try_global::<ShowDetails>().map(|s| s.0) {
@@ -241,7 +241,7 @@ pub fn details_link(id: u64, p: &Palette) -> gpui::Stateful<gpui::Div> {
 }
 
 /// "Waiting for “Copying 3 items to …”", "Held".
-pub fn waiting_text(task: &Task, cx: &App) -> String {
+pub(crate) fn waiting_text(task: &Task, cx: &App) -> String {
     match task.waits_for() {
         _ if task.is_paused() => t("ops.held").to_owned(),
         Some(behind) => match Operations::get(cx).tasks.iter().find(|t| t.id == behind) {
@@ -266,7 +266,7 @@ fn counts(task: &Task, bytes: bool) -> String {
 }
 
 /// Seconds left at the current rate, once it is known and the totals are counted.
-pub fn time_left(task: &Task) -> Option<f64> {
+pub(crate) fn time_left(task: &Task) -> Option<f64> {
     let s = &task.snapshot;
     let rate = task.rate()?;
     let left = s.total_bytes.saturating_sub(s.done_bytes) as f64 / rate;
@@ -274,7 +274,7 @@ pub fn time_left(task: &Task) -> Option<f64> {
 }
 
 /// The summary card's line: `41 % · 1 waits for a decision · about 1 min left`.
-pub fn summary_line(ops: &Operations) -> String {
+pub(crate) fn summary_line(ops: &Operations) -> String {
     let mut parts = vec![format!("{} %", (ops.fraction() * 100.0).floor() as u32)];
     match ops.tasks.iter().filter(|t| t.conflict.is_some()).count() {
         0 => {}
@@ -292,7 +292,7 @@ pub fn summary_line(ops: &Operations) -> String {
 }
 
 /// The failed items, "name · reason" per line (selectable; Copy takes them all with full paths).
-pub fn error_list(task: &Task, p: &Palette, selection: &Entity<Selectable>, cx: &App) -> impl IntoElement {
+pub(crate) fn error_list(task: &Task, p: &Palette, selection: &Entity<Selectable>, cx: &App) -> impl IntoElement {
     let id = task.id;
     div()
         .id(("op-error-list", id))
@@ -310,7 +310,7 @@ pub fn error_list(task: &Task, p: &Palette, selection: &Entity<Selectable>, cx: 
         })
 }
 
-pub fn size(bytes: u64) -> String {
+pub(crate) fn size(bytes: u64) -> String {
     let mut out = String::new();
     format::size_human(bytes, &mut out);
     out
@@ -323,7 +323,7 @@ fn number(n: u64) -> String {
 }
 
 /// "20 s", "3 min", "1 h 5 min".
-pub fn duration(secs: f64) -> String {
+pub(crate) fn duration(secs: f64) -> String {
     let secs = secs.round() as u64;
     match secs {
         0..60 => format!("{secs} s"),

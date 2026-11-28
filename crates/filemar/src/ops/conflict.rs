@@ -19,7 +19,7 @@ use gpui::{
 };
 use std::path::Path;
 
-pub fn view(id: u64, pending: &PendingConflict, p: &Palette) -> AnyElement {
+pub(crate) fn view(id: u64, pending: &PendingConflict, p: &Palette) -> AnyElement {
     let c = &pending.conflict;
     let name = c.target.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     let folder = c.target.parent().and_then(Path::file_name).map(|n| n.to_string_lossy().into_owned());

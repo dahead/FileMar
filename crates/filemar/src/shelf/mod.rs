@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 
 /// Which items no longer exist, from the last check.
 #[derive(Default)]
-pub struct Status {
+pub(crate) struct Status {
     missing: HashSet<PathBuf>,
     /// A check runs; `again`: one more follows it (the shelf or the disk changed meanwhile).
     running: bool,
@@ -24,22 +24,22 @@ pub struct Status {
 
 impl Global for Status {}
 
-pub fn get(cx: &App) -> &Shelf {
+pub(crate) fn get(cx: &App) -> &Shelf {
     &Shared::get(cx).session.shelf
 }
 
-pub fn is_missing(item: &ShelfItem, cx: &App) -> bool {
+pub(crate) fn is_missing(item: &ShelfItem, cx: &App) -> bool {
     cx.try_global::<Status>().is_some_and(|s| s.missing.contains(&item.path))
 }
 
 /// How many items no longer exist.
-pub fn missing_count(cx: &App) -> usize {
+pub(crate) fn missing_count(cx: &App) -> usize {
     let Some(status) = cx.try_global::<Status>() else { return 0 };
     get(cx).items().iter().filter(|i| status.missing.contains(&i.path)).count()
 }
 
 /// Adds `items` (path, is folder); every window shows it at once and the session is saved soon.
-pub fn add(items: Vec<(PathBuf, bool)>, cx: &mut App) -> Added {
+pub(crate) fn add(items: Vec<(PathBuf, bool)>, cx: &mut App) -> Added {
     let added = cx.update_global::<Shared, _>(|s, _| {
         let case = filemar_platform::current().path_case();
         s.session.shelf.add(items, case)
@@ -51,7 +51,7 @@ pub fn add(items: Vec<(PathBuf, bool)>, cx: &mut App) -> Added {
 }
 
 /// Adds paths whose kind is not known (dropped from another program): whether each is a folder is read on a worker.
-pub fn add_unknown(paths: Vec<PathBuf>, cx: &mut App) {
+pub(crate) fn add_unknown(paths: Vec<PathBuf>, cx: &mut App) {
     let task = cx
         .background_executor()
         .spawn(async move { paths.into_iter().map(|p| (p.is_dir(), p)).map(|(dir, p)| (p, dir)).collect::<Vec<_>>() });
@@ -63,7 +63,7 @@ pub fn add_unknown(paths: Vec<PathBuf>, cx: &mut App) {
 }
 
 /// Takes `paths` off the shelf.
-pub fn remove(paths: &[PathBuf], cx: &mut App) {
+pub(crate) fn remove(paths: &[PathBuf], cx: &mut App) {
     let removed = cx.update_global::<Shared, _>(|s, _| {
         let case = filemar_platform::current().path_case();
         s.session.shelf.remove(paths, case)
@@ -74,13 +74,13 @@ pub fn remove(paths: &[PathBuf], cx: &mut App) {
 }
 
 /// Takes the items off that no longer exist.
-pub fn remove_missing(cx: &mut App) {
+pub(crate) fn remove_missing(cx: &mut App) {
     let missing: Vec<PathBuf> =
         cx.try_global::<Status>().map(|s| s.missing.iter().cloned().collect()).unwrap_or_default();
     remove(&missing, cx);
 }
 
-pub fn clear(cx: &mut App) {
+pub(crate) fn clear(cx: &mut App) {
     if get(cx).is_empty() {
         return;
     }
@@ -94,12 +94,12 @@ fn changed(cx: &mut App) {
 }
 
 /// Whether files can go into `folder` from the shelf (no virtual folder, nothing inside an archive).
-pub fn accepts(folder: &Path) -> bool {
+pub(crate) fn accepts(folder: &Path) -> bool {
     crate::archive::takes_items(folder)
 }
 
 /// What [`transfer`] did.
-pub enum Started {
+pub(crate) enum Started {
     /// The operation started.
     Ok,
     /// Every item already lies in the target folder.
@@ -110,7 +110,7 @@ pub enum Started {
 
 /// Copies or moves the shelf into `target` as one operation for the window `origin` (a second one for items on a
 /// server, which have their own engine). The shelf empties, except for folders the target lies in.
-pub fn transfer(kind: OpKind, target: PathBuf, origin: &str, cx: &mut App) -> Started {
+pub(crate) fn transfer(kind: OpKind, target: PathBuf, origin: &str, cx: &mut App) -> Started {
     let case = filemar_platform::current().path_case();
     let plan = get(cx).plan(&target, case, |i| !is_missing(i, cx));
     if plan.sources.is_empty() {
@@ -143,7 +143,7 @@ pub fn transfer(kind: OpKind, target: PathBuf, origin: &str, cx: &mut App) -> St
 
 /// Called while a window renders: checks the items again when an operation finished since the last check (and once
 /// at the start).
-pub fn follow_operations(cx: &mut App) {
+pub(crate) fn follow_operations(cx: &mut App) {
     if get(cx).is_empty() {
         return;
     }
@@ -156,7 +156,7 @@ pub fn follow_operations(cx: &mut App) {
 
 /// Looks on a worker which items no longer exist (items on a server count as present), then repaints the windows
 /// if that changed.
-pub fn check(cx: &mut App) {
+pub(crate) fn check(cx: &mut App) {
     if !cx.has_global::<Status>() {
         cx.set_global(Status::default());
     }

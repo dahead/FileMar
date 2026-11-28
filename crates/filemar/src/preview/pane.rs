@@ -15,7 +15,7 @@ use gpui::{
 };
 use std::path::PathBuf;
 
-pub struct PreviewPane {
+pub(crate) struct PreviewPane {
     preview: Preview,
     /// The system's preview host, attached while the setting `pane_system_previews` is on.
     native: Option<NativeSlot>,
@@ -30,14 +30,14 @@ impl HasPreview for PreviewPane {
 }
 
 impl PreviewPane {
-    pub fn new(cx: &mut Context<Self>) -> Self {
+    pub(crate) fn new(cx: &mut Context<Self>) -> Self {
         let shared = Shared::get(cx);
         let native = shared.settings.pane_system_previews;
         PreviewPane { preview: Preview::new(native, cx), native: None, covered: false }
     }
 
     /// Whether something of filemar's lies over the pane (the native preview hides meanwhile).
-    pub fn set_covered(&mut self, covered: bool, cx: &mut Context<Self>) {
+    pub(crate) fn set_covered(&mut self, covered: bool, cx: &mut Context<Self>) {
         if self.covered != covered {
             self.covered = covered;
             cx.notify();
@@ -56,14 +56,14 @@ impl PreviewPane {
     }
 
     /// Shows `target` (path, is folder) – the list's focused item; loads it on the worker when it changed.
-    pub fn set_target(&mut self, target: Option<(PathBuf, bool)>, cx: &mut Context<Self>) {
+    pub(crate) fn set_target(&mut self, target: Option<(PathBuf, bool)>, cx: &mut Context<Self>) {
         if self.preview.set_target(target) {
             cx.notify();
         }
     }
 
     /// Frees the shown preview (the pane is being hidden).
-    pub fn clear(&mut self, window: &mut Window) {
+    pub(crate) fn clear(&mut self, window: &mut Window) {
         self.preview.clear(window);
         self.native = None;
     }

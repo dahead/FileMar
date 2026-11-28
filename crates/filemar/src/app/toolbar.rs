@@ -24,7 +24,7 @@ use gpui::{
 
 /// What a button steps through (`tool_cycle.rs`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Cycle {
+pub(super) enum Cycle {
     Sort,
     Group,
     View,

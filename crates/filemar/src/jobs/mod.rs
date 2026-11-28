@@ -18,7 +18,7 @@ use gpui::{
     Window, div, prelude::FluentBuilder as _, px,
 };
 
-pub struct JobsView {
+pub(crate) struct JobsView {
     focus: FocusHandle,
     scroll: ScrollHandle,
     /// The selected job (keyboard).
@@ -30,7 +30,7 @@ pub struct JobsView {
 }
 
 impl JobsView {
-    pub fn new(cx: &mut Context<Self>) -> Self {
+    pub(crate) fn new(cx: &mut Context<Self>) -> Self {
         crate::ops::init(cx);
         // Progress, new and finished jobs: the operation list changes, the view follows.
         cx.observe_global::<Operations>(|_, cx| cx.notify()).detach();

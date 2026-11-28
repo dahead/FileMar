@@ -20,7 +20,7 @@ use std::path::Path;
 
 impl Root {
     /// The UI font family (popups drawn outside the window's element tree, like the drag badge, set it themselves).
-    pub fn ui_font(&self) -> Option<gpui::SharedString> {
+    pub(crate) fn ui_font(&self) -> Option<gpui::SharedString> {
         self.font.clone()
     }
 

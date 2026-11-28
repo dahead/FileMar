@@ -21,9 +21,9 @@ enum Waypoint {
 /// A station of the old map the new one leaves out, shrinking away where it stood: its place, line and the station
 /// its line comes from.
 pub(super) struct Ghost {
-    pub d: f32,
-    pub b: f32,
-    pub line: u32,
+    pub(crate) d: f32,
+    pub(crate) b: f32,
+    pub(crate) line: u32,
     from: Waypoint,
 }
 
@@ -31,7 +31,7 @@ pub(super) struct Glide {
     /// Where each station of the new map starts (layout coordinates), and whether it is new (it grows).
     from: Vec<(f32, f32)>,
     grows: Vec<bool>,
-    pub ghosts: Vec<Ghost>,
+    pub(crate) ghosts: Vec<Ghost>,
     /// The way of "YOU" from its old station to the new one (empty: it did not move).
     way: Vec<Waypoint>,
     start: f64,
@@ -41,7 +41,7 @@ pub(super) struct Glide {
 impl Glide {
     /// The change from `old` to `new` (both laid out for `tree`), "YOU" moving from node `was_here` to `here`;
     /// `None` without anything to show (no old map, or no time for it).
-    pub fn between(
+    pub(super) fn between(
         old: &Map,
         new: &Map,
         tree: &Tree,
@@ -117,7 +117,7 @@ impl Glide {
     }
 
     /// The eased progress at `now` (1: done).
-    pub fn progress(&self, now: f64) -> f32 {
+    pub(super) fn progress(&self, now: f64) -> f32 {
         let t = (((now - self.start) as f32) / self.duration).clamp(0.0, 1.0);
         1.0 - (1.0 - t).powi(3)
     }

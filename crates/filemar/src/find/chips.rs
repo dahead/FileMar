@@ -5,18 +5,18 @@ use filemar_fs::listing::{Age, Kind, MinSize, QuickFilter};
 use filemar_i18n::t;
 use filemar_i18n::tr_mark;
 
-pub const KINDS: [(Kind, &str); 3] = [
+pub(crate) const KINDS: [(Kind, &str); 3] = [
     (Kind::Any, tr_mark!("find.any")),
     (Kind::Files, tr_mark!("find.files_only")),
     (Kind::Folders, tr_mark!("find.folders_only")),
 ];
-pub const SIZES: [(MinSize, &str); 4] = [
+pub(crate) const SIZES: [(MinSize, &str); 4] = [
     (MinSize::Any, tr_mark!("find.any_size")),
     (MinSize::OneMb, tr_mark!("find.at_least_1_mb")),
     (MinSize::HundredMb, tr_mark!("find.at_least_100_mb")),
     (MinSize::OneGb, tr_mark!("find.at_least_1_gb")),
 ];
-pub const AGES: [(Age, &str); 5] = [
+pub(crate) const AGES: [(Age, &str); 5] = [
     (Age::Any, tr_mark!("find.any_time")),
     (Age::Today, tr_mark!("common.today")),
     (Age::ThisWeek, tr_mark!("find.this_week")),
@@ -26,7 +26,7 @@ pub const AGES: [(Age, &str); 5] = [
 
 /// The five chips, left to right.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Chip {
+pub(crate) enum Chip {
     Kind,
     Size,
     Age,
@@ -34,11 +34,11 @@ pub enum Chip {
     Tag,
 }
 
-pub const CHIPS: [Chip; 5] = [Chip::Kind, Chip::Size, Chip::Age, Chip::Type, Chip::Tag];
+pub(crate) const CHIPS: [Chip; 5] = [Chip::Kind, Chip::Size, Chip::Age, Chip::Type, Chip::Tag];
 
 impl Chip {
     /// Name of the inactive chip.
-    pub fn name(self) -> &'static str {
+    pub(crate) fn name(self) -> &'static str {
         t(match self {
             Chip::Kind => tr_mark!("find.kind"),
             Chip::Size => tr_mark!("common.size"),
@@ -48,7 +48,7 @@ impl Chip {
         })
     }
 
-    pub fn is_active(self, q: &QuickFilter) -> bool {
+    pub(crate) fn is_active(self, q: &QuickFilter) -> bool {
         match self {
             Chip::Kind => q.kind != Kind::Any,
             Chip::Size => q.min_size != MinSize::Any,
@@ -59,7 +59,7 @@ impl Chip {
     }
 
     /// Text of the active chip.
-    pub fn value(self, q: &QuickFilter) -> String {
+    pub(crate) fn value(self, q: &QuickFilter) -> String {
         match self {
             Chip::Kind => filemar_i18n::tf!("find.kind_value", label_of(&KINDS, q.kind)),
             Chip::Size => label_of(&SIZES, q.min_size).replace(t("find.at_least"), "≥"),
@@ -70,7 +70,7 @@ impl Chip {
     }
 
     /// The filter without this chip's choice.
-    pub fn remove(self, q: &mut QuickFilter) {
+    pub(crate) fn remove(self, q: &mut QuickFilter) {
         match self {
             Chip::Kind => q.kind = Kind::Any,
             Chip::Size => q.min_size = MinSize::Any,
@@ -81,7 +81,7 @@ impl Chip {
     }
 
     /// Tooltip of the remove button.
-    pub fn remove_tip(self) -> &'static str {
+    pub(crate) fn remove_tip(self) -> &'static str {
         t(match self {
             Chip::Kind => tr_mark!("find.remove_kind_filter"),
             Chip::Size => tr_mark!("find.remove_size_filter"),
@@ -92,7 +92,7 @@ impl Chip {
     }
 }
 
-pub fn label_of<T: PartialEq + Copy>(table: &[(T, &'static str)], value: T) -> &'static str {
+pub(crate) fn label_of<T: PartialEq + Copy>(table: &[(T, &'static str)], value: T) -> &'static str {
     table.iter().find(|(v, _)| *v == value).map_or("", |&(_, l)| t(l))
 }
 

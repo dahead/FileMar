@@ -78,19 +78,19 @@ impl Compared {
 
 impl FileList {
     /// The list shows the result of a comparison.
-    pub fn in_compare_view(&self) -> bool {
+    pub(crate) fn in_compare_view(&self) -> bool {
         self.core.in_compare_view()
     }
 
     /// "Compare files" can run: the items lie on this computer (also in a tag view or a compare result, whose
     /// items have real paths) and something is selected, or nothing is and the list shows a folder of this computer.
-    pub fn can_compare_files(&self) -> bool {
+    pub(crate) fn can_compare_files(&self) -> bool {
         let real = self.has_local_items() || self.in_tag_view() || self.in_compare_view() || self.in_saved_search();
         real && (self.has_selection() || self.plain_folder().is_some())
     }
 
     /// What "Compare files" compares: the selected files and folders, or the shown folder while nothing is selected.
-    pub fn compare_selection(&self) -> (Vec<PathBuf>, Vec<PathBuf>) {
+    pub(crate) fn compare_selection(&self) -> (Vec<PathBuf>, Vec<PathBuf>) {
         if !self.has_selection() {
             return (Vec::new(), self.plain_folder().map(PathBuf::from).into_iter().collect());
         }
@@ -103,7 +103,7 @@ impl FileList {
     }
 
     /// The shown comparison's result as it stands now.
-    pub fn compare_result(&self) -> Option<&CompareResult> {
+    pub(crate) fn compare_result(&self) -> Option<&CompareResult> {
         self.info().compare_result(&self.core)
     }
 
@@ -159,13 +159,13 @@ impl FileList {
     }
 
     /// While checksums are computed: how many are done of how many.
-    pub fn checksum_progress(&self) -> Option<(usize, usize)> {
+    pub(crate) fn checksum_progress(&self) -> Option<(usize, usize)> {
         let running = self.compared.running.as_ref()?;
         Some((running.done.load(Ordering::Relaxed), running.total))
     }
 
     /// The result as plain text (Copy, "Export as .txt…"), with the computed checksums.
-    pub fn compare_text(&self) -> Option<String> {
+    pub(crate) fn compare_text(&self) -> Option<String> {
         let result = self.compare_result()?;
         // By file of the shown result, through its place in the job's result.
         let origin = &self.compared.shown.as_ref()?.origin;
@@ -176,7 +176,7 @@ impl FileList {
     }
 
     /// Computes the checksums of every shown file with `algorithm` on a worker; they appear as they come.
-    pub fn compute_checksums(&mut self, algorithm: HashAlgorithm, cx: &mut Context<Self>) {
+    pub(crate) fn compute_checksums(&mut self, algorithm: HashAlgorithm, cx: &mut Context<Self>) {
         let (Some(shown), Some(all)) =
             (self.compared.shown.clone(), self.compared.result.as_ref().and_then(|r| r.get()))
         else {
@@ -234,7 +234,7 @@ impl FileList {
     /// A job, undo or redo changed `changed`: a compare view is read again (its files are checked on the loader's
     /// thread, no path is compared here), so what is gone leaves it and what came back (undo) returns. Every file of
     /// the job's result counts, also those the view no longer shows.
-    pub fn recheck_compared(&mut self, changed: &[PathBuf], cx: &mut Context<Self>) {
+    pub(crate) fn recheck_compared(&mut self, changed: &[PathBuf], cx: &mut Context<Self>) {
         let all = self.compared.result.as_ref().and_then(|r| r.get()).is_some_and(|r| !r.files.is_empty());
         if !changed.is_empty() && self.in_compare_view() && all {
             self.refresh(cx);

@@ -19,7 +19,7 @@ thread_local! {
 
 /// The layer for the pane it is laid over (it fills its positioned parent): `step(larger, window, cx)` runs per
 /// zoom step.
-pub fn ctrl_wheel(step: impl Fn(bool, &mut Window, &mut App) + 'static) -> impl IntoElement {
+pub(crate) fn ctrl_wheel(step: impl Fn(bool, &mut Window, &mut App) + 'static) -> impl IntoElement {
     canvas(
         |bounds, window, _| window.insert_hitbox(bounds, HitboxBehavior::Normal),
         move |_, hitbox, window, _| {

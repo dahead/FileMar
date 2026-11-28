@@ -4,9 +4,9 @@ use gpui::{App, Rgba, SharedString, Window};
 use std::rc::Rc;
 
 /// What an entry does when chosen.
-pub type MenuAction = Rc<dyn Fn(&mut Window, &mut App)>;
+pub(super) type MenuAction = Rc<dyn Fn(&mut Window, &mut App)>;
 
-pub enum MenuEntry {
+pub(crate) enum MenuEntry {
     Item {
         label: SharedString,
         shortcut: Option<SharedString>,
@@ -46,7 +46,7 @@ pub enum MenuEntry {
 }
 
 impl MenuEntry {
-    pub fn item(label: impl Into<SharedString>, action: impl Fn(&mut Window, &mut App) + 'static) -> Self {
+    pub(crate) fn item(label: impl Into<SharedString>, action: impl Fn(&mut Window, &mut App) + 'static) -> Self {
         let action: MenuAction = Rc::new(action);
         MenuEntry::Item {
             label: label.into(),
@@ -65,17 +65,17 @@ impl MenuEntry {
         }
     }
 
-    pub fn submenu(label: impl Into<SharedString>, entries: Vec<MenuEntry>) -> Self {
+    pub(crate) fn submenu(label: impl Into<SharedString>, entries: Vec<MenuEntry>) -> Self {
         MenuEntry::Submenu { label: label.into(), entries, checked: false }
     }
 
     /// Whether the entry shows a check mark.
-    pub fn is_checked(&self) -> bool {
+    pub(crate) fn is_checked(&self) -> bool {
         matches!(self, MenuEntry::Item { checked: Some(true), .. } | MenuEntry::Submenu { checked: true, .. })
     }
 
     /// A line that only informs ("No subfolders", "Reading subfolders…"), shown grayed and never hidden by [`prune`].
-    pub fn note(label: impl Into<SharedString>) -> Self {
+    pub(crate) fn note(label: impl Into<SharedString>) -> Self {
         let mut entry = MenuEntry::item(label, |_, _| {});
         if let MenuEntry::Item { enabled, note, .. } = &mut entry {
             *enabled = false;
@@ -85,7 +85,7 @@ impl MenuEntry {
     }
 
     /// Indents the entry one step (below a header).
-    pub fn indented(mut self) -> Self {
+    pub(crate) fn indented(mut self) -> Self {
         if let MenuEntry::Item { indent, .. } = &mut self {
             *indent = true;
         }
@@ -93,7 +93,7 @@ impl MenuEntry {
     }
 
     /// Marks the entry as the current one of a list (accent bar, bold text) instead of a check mark.
-    pub fn current(mut self, on: bool) -> Self {
+    pub(crate) fn current(mut self, on: bool) -> Self {
         if let MenuEntry::Item { current, .. } = &mut self {
             *current = on;
         }
@@ -101,7 +101,7 @@ impl MenuEntry {
     }
 
     /// A tooltip shown on hover.
-    pub fn tooltip(mut self, text: impl Into<SharedString>) -> Self {
+    pub(crate) fn tooltip(mut self, text: impl Into<SharedString>) -> Self {
         if let MenuEntry::Item { tooltip, .. } = &mut self {
             *tooltip = Some(text.into());
         }
@@ -109,7 +109,7 @@ impl MenuEntry {
     }
 
     /// Shows the entry in bold (the default action).
-    pub fn bold(mut self) -> Self {
+    pub(crate) fn bold(mut self) -> Self {
         if let MenuEntry::Item { bold, .. } = &mut self {
             *bold = true;
         }
@@ -117,7 +117,7 @@ impl MenuEntry {
     }
 
     /// Shows a dot in `color` before the label.
-    pub fn dot(mut self, color: Rgba) -> Self {
+    pub(crate) fn dot(mut self, color: Rgba) -> Self {
         if let MenuEntry::Item { dot, .. } = &mut self {
             *dot = Some(color);
         }
@@ -125,21 +125,21 @@ impl MenuEntry {
     }
 
     /// What a middle click on the entry does (the menu closes).
-    pub fn on_middle(mut self, action: impl Fn(&mut Window, &mut App) + 'static) -> Self {
+    pub(crate) fn on_middle(mut self, action: impl Fn(&mut Window, &mut App) + 'static) -> Self {
         if let MenuEntry::Item { middle, .. } = &mut self {
             *middle = Some(Rc::new(action));
         }
         self
     }
 
-    pub fn shortcut(mut self, text: Option<String>) -> Self {
+    pub(crate) fn shortcut(mut self, text: Option<String>) -> Self {
         if let MenuEntry::Item { shortcut, .. } = &mut self {
             *shortcut = text.map(SharedString::from);
         }
         self
     }
 
-    pub fn checked(mut self, on: bool) -> Self {
+    pub(crate) fn checked(mut self, on: bool) -> Self {
         match &mut self {
             MenuEntry::Item { checked, .. } => *checked = Some(on),
             MenuEntry::Submenu { checked, .. } => *checked = on,
@@ -149,7 +149,7 @@ impl MenuEntry {
     }
 
     /// Shows a dash in the check mark column: on for some of the items it concerns only.
-    pub fn partly_checked(mut self) -> Self {
+    pub(crate) fn partly_checked(mut self) -> Self {
         if let MenuEntry::Item { checked, partial, .. } = &mut self {
             *checked = Some(false);
             *partial = true;
@@ -157,7 +157,7 @@ impl MenuEntry {
         self
     }
 
-    pub fn enabled(mut self, on: bool) -> Self {
+    pub(crate) fn enabled(mut self, on: bool) -> Self {
         if let MenuEntry::Item { enabled, .. } = &mut self {
             *enabled = on;
         }
@@ -175,7 +175,7 @@ impl MenuEntry {
 
 /// The entries without what cannot be chosen now, so menus stay short: disabled items (notes stay), submenus with
 /// nothing left to choose or read, headers with nothing under them, and separators at either end or next to each other.
-pub fn prune(entries: Vec<MenuEntry>) -> Vec<MenuEntry> {
+pub(crate) fn prune(entries: Vec<MenuEntry>) -> Vec<MenuEntry> {
     let mut out: Vec<MenuEntry> = Vec::with_capacity(entries.len());
     for entry in entries {
         let entry = match entry {

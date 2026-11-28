@@ -124,13 +124,13 @@ fn set_hover(hover: Option<(gpui::WindowHandle<crate::app::Root>, f32, usize)>, 
 }
 
 /// The other processes' window under screen point `p` (logical pixels; the most recently focused one first).
-pub fn peer_at(p: (f32, f32), cx: &App) -> Option<u32> {
+pub(crate) fn peer_at(p: (f32, f32), cx: &App) -> Option<u32> {
     super::peer_windows(cx).iter().rev().find(|w| w.contains(p)).map(|w| w.pid)
 }
 
 /// A tab drag of this process hovers at screen point `screen` outside its windows: the window of another process
 /// under it shows the gap (the previous one hides it).
-pub fn hover_peer(screen: Option<(f32, f32)>, count: usize, cx: &mut App) {
+pub(crate) fn hover_peer(screen: Option<(f32, f32)>, count: usize, cx: &mut App) {
     let target = screen.and_then(|p| peer_at(p, cx));
     let Some(peers) =
         cx.try_global::<Runner>().is_some().then(|| cx.global_mut::<Runner>()).and_then(|r| r.peers.as_mut())
@@ -147,7 +147,7 @@ pub fn hover_peer(screen: Option<(f32, f32)>, count: usize, cx: &mut App) {
 }
 
 /// Tabs dropped at screen point `p`: given to the other process' window there. Returns them when there is none.
-pub fn drop_on_peer(p: Option<(f32, f32)>, bundle: TabBundle, cx: &mut App) -> Option<TabBundle> {
+pub(crate) fn drop_on_peer(p: Option<(f32, f32)>, bundle: TabBundle, cx: &mut App) -> Option<TabBundle> {
     let Some((pid, p)) = p.and_then(|p| Some((peer_at(p, cx)?, p))) else { return Some(bundle) };
     if cx.global::<Runner>().peers.is_none() {
         return Some(bundle);
@@ -161,7 +161,7 @@ pub fn drop_on_peer(p: Option<(f32, f32)>, bundle: TabBundle, cx: &mut App) -> O
 
 /// Tabs for window `window` (`<pid>/<session id>`) of another process (a "Move to window" menu, or a drop at its x
 /// `x`). Returns them when no process has it.
-pub fn give_to_peer(window: &str, bundle: TabBundle, x: Option<f32>, cx: &mut App) -> Option<TabBundle> {
+pub(crate) fn give_to_peer(window: &str, bundle: TabBundle, x: Option<f32>, cx: &mut App) -> Option<TabBundle> {
     let Some(pid) = peer_of(window, cx) else { return Some(bundle) };
     if cx.global::<Runner>().peers.is_none() {
         return Some(bundle);
@@ -174,7 +174,7 @@ pub fn give_to_peer(window: &str, bundle: TabBundle, x: Option<f32>, cx: &mut Ap
 
 /// The process of window `window` (`<pid>/<session id>`): a known window of another process, or one whose process
 /// asked for tabs (it may not be in the list yet).
-pub fn peer_of(window: &str, cx: &App) -> Option<u32> {
+pub(crate) fn peer_of(window: &str, cx: &App) -> Option<u32> {
     let known = super::peer_windows(cx).iter().find(|w| w.id == window).map(|w| w.pid);
     known.or_else(|| window.split_once('/').and_then(|(pid, _)| pid.parse().ok()).filter(|&p| p != std::process::id()))
 }
@@ -182,7 +182,7 @@ pub fn peer_of(window: &str, cx: &App) -> Option<u32> {
 /// A change of a group of window `window` (`<pid>/<session id>`) of another process, from the settings' tab groups
 /// page. Window ids in `cmd` are turned into that process' ones (its own windows without the process id, this
 /// process' windows with it).
-pub fn group_cmd_to_peer(window: &str, cmd: crate::prefs::groups::GroupCmd, cx: &App) {
+pub(crate) fn group_cmd_to_peer(window: &str, cmd: crate::prefs::groups::GroupCmd, cx: &App) {
     use crate::prefs::groups::GroupCmd;
     let Some(pid) = peer_of(window, cx) else { return };
     let Some(peers) = Runner::try_get(cx).and_then(|r| r.peers.as_ref()) else { return };
@@ -204,7 +204,7 @@ pub fn group_cmd_to_peer(window: &str, cmd: crate::prefs::groups::GroupCmd, cx: 
 
 /// Tabs `ids` of window `window` in process `pid` were dropped on this process' window `to` at its x `x`: that
 /// process is asked to give them.
-pub fn take_from_peer(pid: u32, window: String, ids: Vec<u64>, to: String, x: f32, cx: &App) {
+pub(crate) fn take_from_peer(pid: u32, window: String, ids: Vec<u64>, to: String, x: f32, cx: &App) {
     if let Some(peers) = Runner::try_get(cx).and_then(|r| r.peers.as_ref()) {
         peers.send(pid, PeerRequest::Take { window, ids, from: std::process::id(), to, x });
     }

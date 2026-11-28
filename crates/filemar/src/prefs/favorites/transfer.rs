@@ -11,7 +11,7 @@ use gpui::{Context, PathPromptOptions};
 use std::path::PathBuf;
 
 /// The result of an import or export.
-pub enum Done {
+pub(crate) enum Done {
     /// The file was written: where and how many entries.
     Exported(PathBuf, usize),
     /// The favorites a file (or the system) lists.
@@ -26,7 +26,7 @@ fn dialog_failed(e: impl std::fmt::Display) -> Done {
 }
 
 /// Asks where to save `paths` and writes them there.
-pub fn export(d: &mut SettingsDialog, paths: Vec<String>, cx: &mut Context<SettingsDialog>) {
+pub(crate) fn export(d: &mut SettingsDialog, paths: Vec<String>, cx: &mut Context<SettingsDialog>) {
     d.favorites.start();
     let home = std::env::home_dir().unwrap_or_default();
     let chosen = cx.prompt_for_new_path(&home, Some("filemar-favorites.txt"));
@@ -57,7 +57,7 @@ pub fn export(d: &mut SettingsDialog, paths: Vec<String>, cx: &mut Context<Setti
 }
 
 /// Asks for a file and reads the paths it lists.
-pub fn import(d: &mut SettingsDialog, cx: &mut Context<SettingsDialog>) {
+pub(crate) fn import(d: &mut SettingsDialog, cx: &mut Context<SettingsDialog>) {
     d.favorites.start();
     let options =
         PathPromptOptions { files: true, directories: false, multiple: false, prompt: Some(t("prefs.import").into()) };
@@ -94,7 +94,7 @@ pub fn import(d: &mut SettingsDialog, cx: &mut Context<SettingsDialog>) {
 }
 
 /// Reads the folders pinned in the system's file manager (Explorer's Quick access, the GTK bookmarks) and adds them.
-pub fn import_system(d: &mut SettingsDialog, cx: &mut Context<SettingsDialog>) {
+pub(crate) fn import_system(d: &mut SettingsDialog, cx: &mut Context<SettingsDialog>) {
     d.favorites.start();
     let (platform, tx) = (filemar_platform::current(), d.tx.clone());
     crate::worker::spawn("favorites-system", move || {

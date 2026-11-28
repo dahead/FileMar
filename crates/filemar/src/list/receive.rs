@@ -67,7 +67,7 @@ pub(super) enum Async {
 
 impl FileList {
     /// Tells the window (through the list) about saved changes of opened server files.
-    pub fn remote_edit_notify(&self) -> crate::remote_files::Notify {
+    pub(crate) fn remote_edit_notify(&self) -> crate::remote_files::Notify {
         self.core.remote_edit_notify()
     }
 

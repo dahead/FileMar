@@ -5,7 +5,7 @@ use super::doc::{DocBuilder, LineStyle, TextDoc, Tok};
 
 /// How a language writes comments.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum CommentStyle {
+pub(super) enum CommentStyle {
     /// `// line` and `/* block */` (Rust, C, C#, Java, JS, Go, …).
     Slashes,
     /// `# line` (shell, Python, TOML, YAML, Ruby, PowerShell).
@@ -17,7 +17,7 @@ pub enum CommentStyle {
 }
 
 /// The comment style for a file extension, if it is source code.
-pub fn style_of(ext: &str) -> Option<CommentStyle> {
+pub(super) fn style_of(ext: &str) -> Option<CommentStyle> {
     Some(match ext {
         "rs" | "c" | "h" | "cpp" | "hpp" | "cc" | "cs" | "java" | "kt" | "go" | "js" | "ts" | "tsx" | "jsx"
         | "swift" | "gradle" | "css" | "jsonc" | "dart" | "scala" => CommentStyle::Slashes,
@@ -125,7 +125,7 @@ const KEYWORDS: &[&str] = &[
 ];
 
 /// `text` highlighted for `style`.
-pub fn code(text: &str, style: CommentStyle) -> TextDoc {
+pub(super) fn code(text: &str, style: CommentStyle) -> TextDoc {
     let mut job = DocBuilder::new(LineStyle::Mono);
     let put = |job: &mut DocBuilder, s: &str, tok: Tok| job.push(s, tok);
     let (line_comment, block): (&str, Option<(&str, &str)>) = match style {

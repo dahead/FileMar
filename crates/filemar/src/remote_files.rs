@@ -16,11 +16,11 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 /// Largest file the preview downloads.
-pub const PREVIEW_MAX: u64 = 32 * 1024 * 1024;
+pub(crate) const PREVIEW_MAX: u64 = 32 * 1024 * 1024;
 
 /// The cached preview copy of the server file `path` (downloaded when missing or changed); `Ok(None)` when the
 /// file is larger than `max`. Blocking: workers only.
-pub fn preview_copy(path: &Path, max: u64) -> io::Result<Option<LocalPath>> {
+pub(crate) fn preview_copy(path: &Path, max: u64) -> io::Result<Option<LocalPath>> {
     let remote = RemotePath::parse(path).ok_or_else(filemar_fs::server::bad_address)?;
     let fs = filemar_remote::hub().connect(&remote.server)?;
     let meta = fs.stat(&remote.path)?.meta;
@@ -41,7 +41,7 @@ pub fn preview_copy(path: &Path, max: u64) -> io::Result<Option<LocalPath>> {
 }
 
 /// Fresh copies of the server files `paths` in a new temporary folder, in the order given. Blocking.
-pub fn open_copies(paths: &[PathBuf]) -> io::Result<Vec<LocalPath>> {
+pub(crate) fn open_copies(paths: &[PathBuf]) -> io::Result<Vec<LocalPath>> {
     let remote = |p: &PathBuf| RemotePath::parse(p).ok_or_else(filemar_fs::server::bad_address);
     let sources = paths.iter().map(remote).collect::<io::Result<_>>()?;
     // In filemar's own temporary folder.
@@ -74,7 +74,7 @@ fn download(sources: Vec<RemotePath>, folder: &LocalPath) -> io::Result<()> {
 /// Hears that the local copy (first path) of a server file (second path) was saved with changes. Called on the
 /// watch thread.
 /// Tells the list a file was opened from that its copy changed; false when that list is gone (its tab closed).
-pub type Notify = std::sync::Arc<dyn Fn(PathBuf, PathBuf) -> bool + Send + Sync>;
+pub(crate) type Notify = std::sync::Arc<dyn Fn(PathBuf, PathBuf) -> bool + Send + Sync>;
 
 /// Saved changes whose list is gone, for the window used last ([`start`]): an edit is never left unasked.
 static ORPHANS: std::sync::OnceLock<futures::channel::mpsc::UnboundedSender<(PathBuf, PathBuf)>> =
@@ -82,7 +82,7 @@ static ORPHANS: std::sync::OnceLock<futures::channel::mpsc::UnboundedSender<(Pat
 
 /// Starts the foreground task that hands saved changes no list took to `ask`, which asks about the upload in the
 /// window used last.
-pub fn start(ask: fn(PathBuf, PathBuf, &mut gpui::App), cx: &mut gpui::App) {
+pub(crate) fn start(ask: fn(PathBuf, PathBuf, &mut gpui::App), cx: &mut gpui::App) {
     use futures::StreamExt as _;
     let (tx, mut rx) = futures::channel::mpsc::unbounded();
     if ORPHANS.set(tx).is_err() {
@@ -98,7 +98,7 @@ pub fn start(ask: fn(PathBuf, PathBuf, &mut gpui::App), cx: &mut gpui::App) {
 
 /// Connects (without the user) and returns the folder to show for `remote`: its folder, or where the login starts.
 /// Blocking.
-pub fn start_folder(mut remote: RemotePath) -> io::Result<PathBuf> {
+pub(crate) fn start_folder(mut remote: RemotePath) -> io::Result<PathBuf> {
     let fs = filemar_remote::hub().connect(&remote.server)?;
     if remote.is_root() {
         remote.path = fs.home()?;
@@ -107,7 +107,7 @@ pub fn start_folder(mut remote: RemotePath) -> io::Result<PathBuf> {
 }
 
 /// "Disconnect" of a server's entry: closes its connection (true when `path` is on a server).
-pub fn disconnect(path: &Path) -> bool {
+pub(crate) fn disconnect(path: &Path) -> bool {
     match RemotePath::parse(path) {
         Some(remote) => {
             filemar_remote::hub().disconnect(&remote.server);
@@ -141,7 +141,7 @@ fn stamp(path: &Path) -> Option<(u64, std::time::SystemTime)> {
 
 /// The local path to open for `path`: a fresh copy of a server file, watched for saved changes (`notify`), or
 /// `path` itself on this computer (an error for any other place). Blocking.
-pub fn open_path(path: &Path, notify: Option<&Notify>) -> io::Result<LocalPath> {
+pub(crate) fn open_path(path: &Path, notify: Option<&Notify>) -> io::Result<LocalPath> {
     match crate::archive::kind_of(path) {
         PlaceKind::Remote(_) | PlaceKind::BadRemote => {}
         _ => return crate::archive::require_local(path),
@@ -198,13 +198,13 @@ fn poll() {
 
 /// Extracts `paths` that lie inside archives into a new temporary folder and returns the real paths (others are
 /// returned unchanged); files on a server are downloaded there. Blocking; call it from a worker.
-pub fn materialize(paths: &[PathBuf]) -> io::Result<Vec<LocalPath>> {
+pub(crate) fn materialize(paths: &[PathBuf]) -> io::Result<Vec<LocalPath>> {
     materialize_with(paths, &Control::new(), &mut |_| {})
 }
 
 /// [`materialize`], stopped by `control` (then failing with `Cancelled`); `made` hears of the temporary folder as
 /// soon as it exists (whoever started it removes it when the copies are not needed after all).
-pub fn materialize_with(
+pub(crate) fn materialize_with(
     paths: &[PathBuf],
     control: &Control,
     made: &mut dyn FnMut(&Path),

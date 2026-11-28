@@ -11,17 +11,17 @@ use gpui::Context;
 impl FileList {
     /// The selected items can be deleted, cut and moved: they lie in a writable folder, or in a compare view (whose
     /// items are files with real paths).
-    pub fn items_removable(&self) -> bool {
+    pub(crate) fn items_removable(&self) -> bool {
         self.core.items_removable()
     }
 
     /// The shown compare view has a duplicate group.
-    pub fn has_duplicate_groups(&self) -> bool {
+    pub(crate) fn has_duplicate_groups(&self) -> bool {
         self.compare_result().is_some_and(|r| !r.groups.is_empty())
     }
 
     /// Selects every duplicate but the one `rule` keeps per group; the cursor goes to the first selected item.
-    pub fn select_duplicates(&mut self, rule: Keep, cx: &mut Context<Self>) {
+    pub(crate) fn select_duplicates(&mut self, rule: Keep, cx: &mut Context<Self>) {
         let Some(result) = self.compare_result() else { return };
         let info = self.info();
         let rank = self.ranks();
@@ -58,7 +58,7 @@ impl FileList {
     /// "Replace with hard links": each selected file the list shows, with its group's first unselected shown file
     /// as the one it becomes a name of, and both as they were compared; and how many selected files have no such
     /// file (their whole group is selected).
-    pub fn hard_link_pairs(&self) -> (Vec<LinkPair>, usize) {
+    pub(crate) fn hard_link_pairs(&self) -> (Vec<LinkPair>, usize) {
         let Some(result) = self.compare_result() else { return (Vec::new(), 0) };
         let info = self.info();
         let rank = self.ranks();

@@ -29,16 +29,16 @@ impl FileList {
     }
 
     /// Shared handle of the items for a worker, with what they are: (folder load, index epoch, content version).
-    pub fn listing_handle(&self) -> (Arc<Listing>, ListingStamp) {
+    pub(crate) fn listing_handle(&self) -> (Arc<Listing>, ListingStamp) {
         (self.core.listing.clone(), self.listing_stamp())
     }
 
-    pub fn listing_stamp(&self) -> ListingStamp {
+    pub(crate) fn listing_stamp(&self) -> ListingStamp {
         self.core.listing_stamp()
     }
 
     /// Results made from the listing of `stamp` may be applied ([`ListCore::accepts`]).
-    pub fn accepts(&self, stamp: ListingStamp) -> bool {
+    pub(crate) fn accepts(&self, stamp: ListingStamp) -> bool {
         self.core.accepts(stamp.index)
     }
 }
@@ -117,35 +117,35 @@ impl ListCore {
 /// mean the same items with the same indices and, during a search, about as many hits.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct BuiltStamp {
-    pub index: IndexStamp,
+    pub(crate) index: IndexStamp,
     /// How often a running search's hits doubled; `u32::MAX` without a running search.
-    pub hits: u32,
+    pub(crate) hits: u32,
 }
 
 /// The icon cache's generation of requests for the shown items (`Icons::new_folder`; 0: none yet) and the load
 /// generation it was made for.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct IconGeneration {
-    pub id: u64,
-    pub load: u64,
+    pub(crate) id: u64,
+    pub(crate) load: u64,
 }
 
 impl IconGeneration {
     /// None made yet: the first paint makes one.
-    pub const NONE: Self = Self { id: 0, load: u64::MAX };
+    pub(super) const NONE: Self = Self { id: 0, load: u64::MAX };
 }
 
 /// What an item index means: the folder load and the index epoch. A refresh keeps the load but changes the epoch
 /// when it brings other items, so work that keeps item indices must compare both.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub struct IndexStamp {
-    pub load: u64,
-    pub epoch: u64,
+pub(crate) struct IndexStamp {
+    pub(crate) load: u64,
+    pub(crate) epoch: u64,
 }
 
 impl IndexStamp {
     /// Item `ix` of the listing this stamp describes (an entry of a table kept with its stamp).
-    pub fn at(self, ix: ItemIx) -> ItemRef {
+    pub(crate) fn at(self, ix: ItemIx) -> ItemRef {
         ItemRef { ix, stamp: self }
     }
 
@@ -158,7 +158,7 @@ impl IndexStamp {
 /// An item index kept past the current call (a frame, an animation), with what it meant then: read only through
 /// [`ListCore::resolve`], so a refresh that renumbers the items or a removed item turns it into nothing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct ItemRef {
+pub(crate) struct ItemRef {
     ix: ItemIx,
     stamp: IndexStamp,
 }
@@ -174,7 +174,7 @@ pub(super) struct NamedRef {
 /// What a listing handed to a worker was: results indexed like it are still valid while `index` is the same; they
 /// are up to date while `content` is too.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct ListingStamp {
-    pub index: IndexStamp,
-    pub content: u64,
+pub(crate) struct ListingStamp {
+    pub(crate) index: IndexStamp,
+    pub(crate) content: u64,
 }

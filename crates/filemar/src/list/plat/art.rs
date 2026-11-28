@@ -11,30 +11,30 @@ use filemar_scenes::plat::Family;
 use std::sync::OnceLock;
 
 /// The color a critter's body gets from its problem (replaced when drawing).
-pub const CRITTER_KEY: u32 = 0xFF00FF02;
+pub(super) const CRITTER_KEY: u32 = 0xFF00FF02;
 /// Door textures: width and height (pixels), and the arch's radius.
-pub const DOOR_W: usize = 32;
-pub const DOOR_H: usize = 40;
+pub(super) const DOOR_W: usize = 32;
+pub(super) const DOOR_H: usize = 40;
 const ARCH: f32 = 16.0;
 
 /// A folder theme's colors.
 #[derive(Clone, Copy)]
-pub struct Theme {
+pub(super) struct Theme {
     /// The backdrop's family (what the background shows: hills, a gallery's walls, a stage, a warehouse, a circuit
     /// board).
-    pub family: Family,
+    pub(crate) family: Family,
     /// Sky (or wall, backdrop, board) at the top and at the horizon.
-    pub sky: [u32; 2],
+    pub(crate) sky: [u32; 2],
     /// The far and the near background silhouettes.
-    pub far: u32,
-    pub near: u32,
+    pub(crate) far: u32,
+    pub(crate) near: u32,
     /// The ground's surface, its fill and the pedestals' stone.
-    pub top: u32,
-    pub fill: u32,
-    pub stone: u32,
-    pub stars: bool,
+    pub(crate) top: u32,
+    pub(crate) fill: u32,
+    pub(crate) stone: u32,
+    pub(crate) stars: bool,
     /// Underground: rock walls instead of the sky, stalactites instead of hills.
-    pub cave: bool,
+    pub(crate) cave: bool,
 }
 
 const fn theme(family: Family, sky: [u32; 2], back: [u32; 2], ground: [u32; 3], stars: bool) -> Theme {
@@ -46,7 +46,7 @@ const fn theme(family: Family, sky: [u32; 2], back: [u32; 2], ground: [u32; 3], 
 use Family::{Factory, Gallery, Outdoor, Stage, Warehouse};
 
 /// The themes, by family (see [`FAMILIES`]): sky, far and near silhouettes, ground surface, fill and stone.
-pub const THEMES: [Theme; 18] = [
+pub(super) const THEMES: [Theme; 18] = [
     // Outdoor: meadow, dusk, snow, desert, forest, night.
     theme(Outdoor, [0xFF5EA8F0, 0xFFC8E8FF], [0xFF8AB0D8, 0xFF4FA05A], [0xFF5CC04A, 0xFF8A5A34, 0xFFB07A44], false),
     theme(Outdoor, [0xFF3A2A6A, 0xFFF09060], [0xFF6A4A8A, 0xFF4A3060], [0xFFC86A4A, 0xFF6A3A34, 0xFFA05A4A], false),
@@ -78,7 +78,7 @@ const FAMILIES: [(Family, usize, usize); 5] =
 
 /// The theme of a folder of `family` whose path hashes to `seed`: the hash picks the variant within the family, so
 /// two folders of one kind still look apart.
-pub fn theme_for(family: Family, seed: u32) -> usize {
+pub(super) fn theme_for(family: Family, seed: u32) -> usize {
     let (_, first, count) = FAMILIES.iter().copied().find(|f| f.0 == family).unwrap_or(FAMILIES[0]);
     first + seed as usize % count
 }
@@ -102,35 +102,35 @@ impl Theme {
 }
 
 /// The tiles of a theme.
-pub struct Tiles {
+pub(super) struct Tiles {
     /// The ground's top row and the ground below it.
-    pub top: Tex,
-    pub fill: Tex,
+    pub(crate) top: Tex,
+    pub(crate) fill: Tex,
 }
 
-pub struct Art {
+pub(super) struct Art {
     /// By theme, on the surface and as caves.
-    pub tiles: [Tiles; THEMES.len()],
-    pub caves: [Tiles; THEMES.len()],
+    pub(crate) tiles: [Tiles; THEMES.len()],
+    pub(crate) caves: [Tiles; THEMES.len()],
     /// Standing, blinking, four running frames, in the air, interacting.
-    pub frames: [Tex; 8],
-    pub pack: Tex,
-    pub critter: Tex,
-    pub way_up: Tex,
-    pub way_on: Tex,
+    pub(crate) frames: [Tex; 8],
+    pub(crate) pack: Tex,
+    pub(crate) critter: Tex,
+    pub(crate) way_up: Tex,
+    pub(crate) way_on: Tex,
 }
 
-pub fn art() -> &'static Art {
+pub(super) fn art() -> &'static Art {
     static ART: OnceLock<Art> = OnceLock::new();
     ART.get_or_init(build)
 }
 
 /// The character's frames by name.
-pub const STANDING: usize = 0;
-pub const BLINKING: usize = 1;
-pub const RUNNING: usize = 2;
-pub const IN_AIR: usize = 6;
-pub const INTERACTING: usize = 7;
+pub(super) const STANDING: usize = 0;
+pub(super) const BLINKING: usize = 1;
+pub(super) const RUNNING: usize = 2;
+pub(super) const IN_AIR: usize = 6;
+pub(super) const INTERACTING: usize = 7;
 
 /// The color of a pixel art letter.
 fn color(c: u8) -> u32 {

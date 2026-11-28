@@ -9,7 +9,7 @@ use std::collections::VecDeque;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 /// Finished operations kept for the jobs view.
-pub const MAX_HISTORY: usize = 200;
+pub(crate) const MAX_HISTORY: usize = 200;
 
 /// Records that keep their comparison's result: one of a 100k-file tree holds every path and hash, so older
 /// records keep only its summary.
@@ -17,7 +17,7 @@ const KEPT_RESULTS: usize = 3;
 
 /// How a finished operation ended.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Ending {
+pub(crate) enum Ending {
     Done,
     /// With this many failed items.
     Failed(usize),
@@ -25,29 +25,29 @@ pub enum Ending {
 }
 
 /// A finished operation as the jobs view lists it.
-pub struct JobRecord {
-    pub id: u64,
-    pub icon: Icon,
+pub(crate) struct JobRecord {
+    pub(crate) id: u64,
+    pub(crate) icon: Icon,
     /// What it did ("Copied 3 items to “Backup”"; a cancelled one keeps its running title).
-    pub title: String,
+    pub(crate) title: String,
     /// Where it worked (the tooltip).
-    pub detail: String,
-    pub ending: Ending,
+    pub(crate) detail: String,
+    pub(crate) ending: Ending,
     /// When it ended (Unix seconds).
-    pub ended: i64,
-    pub took: Duration,
-    pub bytes: u64,
+    pub(crate) ended: i64,
+    pub(crate) took: Duration,
+    pub(crate) bytes: u64,
     /// Its errors as "path: message" lines.
-    pub errors_text: String,
+    pub(crate) errors_text: String,
     /// A comparison's result ("Details…" shows it); only the newest [`KEPT_RESULTS`] records keep it.
-    pub compare: Option<crate::compared::SharedResult>,
+    pub(crate) compare: Option<crate::compared::SharedResult>,
     /// The comparison's one-line summary, kept after the result went.
-    pub compare_summary: Option<gpui::SharedString>,
+    pub(crate) compare_summary: Option<gpui::SharedString>,
 }
 
 impl JobRecord {
     /// The record of the finished `task`.
-    pub fn of(task: &Task, now: Instant) -> JobRecord {
+    pub(crate) fn of(task: &Task, now: Instant) -> JobRecord {
         let ending = match task.error_count() {
             _ if task.is_cancelled() => Ending::Cancelled,
             0 => Ending::Done,
@@ -70,7 +70,7 @@ impl JobRecord {
     }
 
     /// "Done", "3 items failed", "Cancelled".
-    pub fn ending_text(&self) -> String {
+    pub(crate) fn ending_text(&self) -> String {
         match self.ending {
             Ending::Done => t("jobs.done").to_owned(),
             Ending::Failed(n) => filemar_i18n::tn!("ops.items_failed", n),
@@ -103,7 +103,7 @@ impl Operations {
     }
 
     /// "Remove finished" of the jobs view: finished operations and the records go.
-    pub fn clear_finished(&mut self) {
+    pub(crate) fn clear_finished(&mut self) {
         self.retire(Task::is_finished);
         self.history.clear();
     }

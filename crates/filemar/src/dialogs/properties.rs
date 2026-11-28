@@ -61,22 +61,22 @@ pub(super) enum Hash {
 /// What is known about the item on the shown page.
 pub(super) struct Page {
     /// Index into `paths`.
-    pub index: usize,
-    pub type_name: Option<String>,
-    pub details: Option<FileDetails>,
-    pub link_target: Option<PathBuf>,
-    pub mode_error: Option<String>,
+    pub(crate) index: usize,
+    pub(crate) type_name: Option<String>,
+    pub(crate) details: Option<FileDetails>,
+    pub(crate) link_target: Option<PathBuf>,
+    pub(crate) mode_error: Option<String>,
     /// Permission changes on their way to the item.
     mode_change: mode::ModeChange,
-    pub contents: Option<(FolderSize, bool)>,
+    pub(crate) contents: Option<(FolderSize, bool)>,
     /// A drive's capacity and free space (drives are not counted file by file).
-    pub space: Option<DiskSpace>,
-    pub hash: Hash,
+    pub(crate) space: Option<DiskSpace>,
+    pub(crate) hash: Hash,
     /// Counts the hash runs: only the newest run's messages are taken (an older, cancelled one may still report).
     hash_run: u64,
-    pub compare: Option<(Entity<TextInput>, Subscription)>,
+    pub(crate) compare: Option<(Entity<TextInput>, Subscription)>,
     /// The item's tags as stored (`None`: none, or not read yet).
-    pub tags: Option<String>,
+    pub(crate) tags: Option<String>,
     /// Cancels the page's workers when another page is shown.
     control: Control,
 }
@@ -90,7 +90,7 @@ impl Drop for Page {
     }
 }
 
-pub struct Properties {
+pub(crate) struct Properties {
     pub(super) paths: Vec<PathBuf>,
     pub(super) metas: Option<Vec<Option<ItemMeta>>>,
     /// Totals of the summary page (several items).
@@ -130,7 +130,12 @@ impl Drop for Properties {
 impl Properties {
     /// Properties of `paths` (at least one).
     /// Properties of `paths` (at least one); `volumes`: they are drives.
-    pub fn new(paths: Vec<PathBuf>, volumes: bool, hash_algorithm: HashAlgorithm, cx: &mut Context<Self>) -> Self {
+    pub(crate) fn new(
+        paths: Vec<PathBuf>,
+        volumes: bool,
+        hash_algorithm: HashAlgorithm,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let (tx, task) = pump(cx, Self::apply);
         let control = Control::new();
         let (worker_tx, worker_paths, worker_control) = (tx.clone(), paths.clone(), control.clone());

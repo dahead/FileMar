@@ -8,15 +8,15 @@ use super::super::fps::art::{Tex, mix, noise, scale};
 use std::sync::OnceLock;
 
 /// A sprite's size (pixels).
-pub const SIZE: usize = 32;
+pub(super) const SIZE: usize = 32;
 /// Where a painting's canvas lies in its sprite: left, top, width, height.
-pub const CANVAS: (usize, usize, usize, usize) = (7, 6, 18, 14);
+pub(super) const CANVAS: (usize, usize, usize, usize) = (7, 6, 18, 14);
 
 const OUTLINE: u32 = 0xFF1B1E24;
 
 /// The sprites by the file classes' art index (`fps::art::class_index`): document, code, image, audio, video,
 /// archive, binary, other.
-pub fn sprites() -> &'static [Tex; 8] {
+pub(super) fn sprites() -> &'static [Tex; 8] {
     static SPRITES: OnceLock<[Tex; 8]> = OnceLock::new();
     SPRITES.get_or_init(|| {
         [
@@ -126,7 +126,7 @@ fn painting() -> Tex {
 }
 
 /// The canvas of a painting whose thumbnail is not there (yet): a plain hatched sketch.
-pub fn placeholder(x: i32, y: i32) -> u32 {
+pub(super) fn placeholder(x: i32, y: i32) -> u32 {
     let hatch = (x + y) % 4 == 0;
     if hatch { 0xFFC8C4B8 } else { 0xFFE4E0D4 }
 }

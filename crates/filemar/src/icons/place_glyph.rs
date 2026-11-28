@@ -8,7 +8,7 @@ use filemar_platform::{CloudProvider, PlaceIcon};
 use gpui::{AnyElement, IntoElement as _, ParentElement as _, Rgba, Styled as _, div, px};
 
 /// The glyph of `place` in a `size` × `size` box: `folder` fills folder-shaped places, `line` draws the others.
-pub fn glyph(place: PlaceIcon, size: f32, folder: Rgba, line: Rgba) -> AnyElement {
+pub(crate) fn glyph(place: PlaceIcon, size: f32, folder: Rgba, line: Rgba) -> AnyElement {
     if let PlaceIcon::Cloud(provider) = place {
         // The badge sits on the folder's lower right, in the line color over a small plate of the folder color.
         let badge = size * 0.62;

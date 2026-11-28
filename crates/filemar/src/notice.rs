@@ -18,7 +18,7 @@ const WINDOW_TRIES: u32 = 40;
 
 /// Shows `text` in the status bar of the window last used (`error`: in the error color). From any thread. The
 /// text also goes to the console, for debug builds and logs.
-pub fn post(text: String, error: bool) {
+pub(crate) fn post(text: String, error: bool) {
     eprintln!("filemar: {text}");
     if let Some(tx) = SENDER.get() {
         let _ = tx.unbounded_send((text, error));
@@ -26,13 +26,13 @@ pub fn post(text: String, error: bool) {
 }
 
 /// An error message, see [`post`].
-pub fn error(text: String) {
+pub(crate) fn error(text: String) {
     post(text, true);
 }
 
 /// Starts the foreground task that hands the messages to `show`, which shows one in the window used last and says
 /// whether a window took it (none at the start: the message waits for the first one).
-pub fn start(show: fn(String, bool, &mut App) -> bool, cx: &mut App) {
+pub(crate) fn start(show: fn(String, bool, &mut App) -> bool, cx: &mut App) {
     let (tx, mut rx) = unbounded();
     if SENDER.set(tx).is_err() {
         return;

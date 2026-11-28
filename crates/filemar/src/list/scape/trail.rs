@@ -16,7 +16,7 @@ pub(super) struct Trail {
     /// Steps taken in this tab (folder, subfolder), oldest first.
     steps: Vec<(PathBuf, PathBuf)>,
     /// The lines lighting them in the current scene.
-    pub lines: Vec<(Vec3, Vec3)>,
+    pub(crate) lines: Vec<(Vec3, Vec3)>,
 }
 
 /// The steps from `upper` down to `lower` below it, one per level.

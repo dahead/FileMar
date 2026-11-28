@@ -9,21 +9,21 @@ const LIMIT: usize = 100;
 
 /// The text and selection of a field at one point.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Snapshot {
-    pub text: String,
-    pub selected: Range<usize>,
+pub(crate) struct Snapshot {
+    pub(crate) text: String,
+    pub(crate) selected: Range<usize>,
 }
 
 /// What a change does, for joining changes in a row into one step.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Edit {
+pub(crate) enum Edit {
     Typing,
     Deleting,
     Other,
 }
 
 #[derive(Default)]
-pub struct History {
+pub(crate) struct History {
     undo: Vec<Snapshot>,
     redo: Vec<Snapshot>,
     /// The kind of the step in progress (`None`: the next change starts a new step).
@@ -32,7 +32,7 @@ pub struct History {
 
 impl History {
     /// Call before a change of `kind` to the field at `before`; `inserted` is the text it puts in.
-    pub fn before(&mut self, kind: Edit, before: Snapshot, inserted: &str) {
+    pub(crate) fn before(&mut self, kind: Edit, before: Snapshot, inserted: &str) {
         let continues = kind != Edit::Other
             && self.last == Some(kind)
             && before.selected.is_empty()
@@ -48,7 +48,7 @@ impl History {
     }
 
     /// The state to go back to from `current`, if any.
-    pub fn undo(&mut self, current: Snapshot) -> Option<Snapshot> {
+    pub(crate) fn undo(&mut self, current: Snapshot) -> Option<Snapshot> {
         let back = self.undo.pop()?;
         self.redo.push(current);
         self.last = None;
@@ -56,7 +56,7 @@ impl History {
     }
 
     /// The state an undo left, from `current`, if any.
-    pub fn redo(&mut self, current: Snapshot) -> Option<Snapshot> {
+    pub(crate) fn redo(&mut self, current: Snapshot) -> Option<Snapshot> {
         let forward = self.redo.pop()?;
         self.undo.push(current);
         self.last = None;
@@ -64,12 +64,12 @@ impl History {
     }
 
     /// The caret moved: the next change starts a new step.
-    pub fn end_step(&mut self) {
+    pub(crate) fn end_step(&mut self) {
         self.last = None;
     }
 
     /// The text was replaced from outside (a new address, a new name): nothing to undo.
-    pub fn clear(&mut self) {
+    pub(crate) fn clear(&mut self) {
         self.undo.clear();
         self.redo.clear();
         self.last = None;

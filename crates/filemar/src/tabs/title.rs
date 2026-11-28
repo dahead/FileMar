@@ -8,7 +8,7 @@ const ELLIPSIS: char = '…';
 
 /// `path` fitted into `max` points of the tab title's font (`font`: the UI font family, else the window's), or
 /// `None` if it fits as it is.
-pub fn fit_path(window: &Window, font: Option<&SharedString>, path: &str, max: f32) -> Option<String> {
+pub(crate) fn fit_path(window: &Window, font: Option<&SharedString>, path: &str, max: f32) -> Option<String> {
     let mut f = window.text_style().font();
     if let Some(family) = font {
         f.family = family.clone();
@@ -22,7 +22,7 @@ pub fn fit_path(window: &Window, font: Option<&SharedString>, path: &str, max: f
 /// Shortens `path` to `max_width` with an ellipsis in the middle that keeps the last component (`/a/b…/name`).
 /// Returns `None` if the path fits. When not even the last component fits with the ellipsis, it is returned alone
 /// (the tab cuts its end). `width` measures one character.
-pub fn elide_path(path: &str, max_width: f32, mut width: impl FnMut(char) -> f32) -> Option<String> {
+pub(crate) fn elide_path(path: &str, max_width: f32, mut width: impl FnMut(char) -> f32) -> Option<String> {
     let total: f32 = path.chars().map(&mut width).sum();
     if total <= max_width {
         return None;

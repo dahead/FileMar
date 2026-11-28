@@ -23,11 +23,11 @@ const FOLDER_TIME: Duration = Duration::from_millis(120);
 /// Hits found since the last batch.
 #[derive(Default)]
 pub(super) struct Batch {
-    pub listing: Listing,
+    pub(crate) listing: Listing,
     /// Folders first seen in this batch (relative to the searched folder), in id order.
-    pub new_dirs: Vec<String>,
-    pub item_dir: ItemVec<u32>,
-    pub matches: ItemVec<String>,
+    pub(crate) new_dirs: Vec<String>,
+    pub(crate) item_dir: ItemVec<u32>,
+    pub(crate) matches: ItemVec<String>,
 }
 
 pub(super) enum Msg {

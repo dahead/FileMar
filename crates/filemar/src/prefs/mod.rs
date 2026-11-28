@@ -9,7 +9,7 @@ mod about;
 mod autostart;
 mod backup;
 mod cloud;
-pub mod cloud_rsync;
+pub(crate) mod cloud_rsync;
 mod custom;
 mod custom_shells;
 mod dates;
@@ -17,17 +17,17 @@ mod favorites;
 mod files;
 mod folder_apps;
 mod fps;
-pub mod groups;
+pub(crate) mod groups;
 mod icons;
 mod pages;
 mod plat;
 pub(crate) mod rows;
-pub mod saved_searches;
+pub(crate) mod saved_searches;
 mod sections;
-pub mod shortcuts;
-pub mod tags;
+pub(crate) mod shortcuts;
+pub(crate) mod tags;
 mod theme_card;
-pub mod updates;
+pub(crate) mod updates;
 mod view;
 
 use crate::shared::Shared;
@@ -42,7 +42,7 @@ use gpui::{
 use std::rc::Rc;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Page {
+pub(crate) enum Page {
     General,
     /// Theme, menu bar, address bar, the panes.
     Appearance,
@@ -112,7 +112,7 @@ impl Page {
     }
 
     /// The page and its section (heading's message id) that manage the list of a navigation pane section.
-    pub fn managing(section: filemar_core::navigation::SidebarSection) -> Option<(Page, &'static str)> {
+    pub(crate) fn managing(section: filemar_core::navigation::SidebarSection) -> Option<(Page, &'static str)> {
         use filemar_core::navigation::SidebarSection as S;
         match section {
             S::Favorites => Some((Page::Navigation, FAVORITES_SECTION)),
@@ -124,16 +124,16 @@ impl Page {
 }
 
 /// Message ids of the headings of the favorites and the tag list (the settings open scrolled to them).
-pub const FAVORITES_SECTION: &str = tr_mark!("common.favorites");
-pub const TAGS_SECTION: &str = tr_mark!("common.tags");
-pub const SAVED_SEARCHES_SECTION: &str = tr_mark!("common.saved_searches");
+pub(crate) const FAVORITES_SECTION: &str = tr_mark!("common.favorites");
+pub(crate) const TAGS_SECTION: &str = tr_mark!("common.tags");
+pub(crate) const SAVED_SEARCHES_SECTION: &str = tr_mark!("common.saved_searches");
 
-pub enum SettingsEvent {
+pub(crate) enum SettingsEvent {
     Close,
 }
 
 /// Results of the settings window's workers.
-pub enum Msg {
+pub(crate) enum Msg {
     Autostart(Result<bool, String>),
     DefaultFm(Result<bool, String>),
     Backup(backup::Done),
@@ -142,7 +142,7 @@ pub enum Msg {
     FolderPrograms(Vec<filemar_platform::FolderProgram>),
 }
 
-pub struct SettingsDialog {
+pub(crate) struct SettingsDialog {
     page: Page,
     /// A section (heading's message id) of the page to scroll to at the next drawing.
     anchor: Option<&'static str>,
@@ -203,7 +203,7 @@ impl SettingsDialog {}
 
 impl SettingsDialog {
     /// The settings on `page`. `group_host` gives the tab groups of all windows, `update_host` the update state.
-    pub fn new(
+    pub(crate) fn new(
         page: Page,
         renderer: String,
         group_host: Rc<dyn groups::GroupHost>,
@@ -284,17 +284,17 @@ impl SettingsDialog {
     }
 
     /// What renames and deletes tags in the files of this window.
-    pub fn set_tag_host(&mut self, host: Rc<dyn tags::TagHost>) {
+    pub(crate) fn set_tag_host(&mut self, host: Rc<dyn tags::TagHost>) {
         self.tag_host = Some(host);
     }
 
     /// What opens the saved search dialog of this window.
-    pub fn set_saved_search_host(&mut self, host: Rc<dyn saved_searches::SavedSearchHost>) {
+    pub(crate) fn set_saved_search_host(&mut self, host: Rc<dyn saved_searches::SavedSearchHost>) {
         self.saved_search_host = Some(host);
     }
 
     /// What opens the rsync pair dialogs of this window.
-    pub fn set_sync_host(&mut self, host: Rc<dyn cloud_rsync::SyncHost>) {
+    pub(crate) fn set_sync_host(&mut self, host: Rc<dyn cloud_rsync::SyncHost>) {
         self.sync_host = Some(host);
     }
 
@@ -314,12 +314,12 @@ impl SettingsDialog {
     }
 
     /// Scrolls the shown page to its section headed by message id `section` at the next drawing.
-    pub fn scroll_to_section(&mut self, section: &'static str) {
+    pub(crate) fn scroll_to_section(&mut self, section: &'static str) {
         self.anchor = Some(section);
     }
 
     /// Shows `page` (the window is already open).
-    pub fn show_page(&mut self, page: Page, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn show_page(&mut self, page: Page, window: &mut Window, cx: &mut Context<Self>) {
         self.page = page;
         self.anchor = None;
         self.search.update(cx, |s, cx| s.set_text("", cx));
@@ -331,7 +331,7 @@ impl SettingsDialog {
     }
 
     /// True while a shortcut is being recorded: keys and clicks belong to the recorder then, not to the window.
-    pub fn captures_keys(&self) -> bool {
+    pub(crate) fn captures_keys(&self) -> bool {
         self.shortcuts.recording()
     }
 }

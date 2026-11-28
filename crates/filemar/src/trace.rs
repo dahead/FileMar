@@ -16,7 +16,7 @@ struct Trace {
 static TRACE: OnceLock<Trace> = OnceLock::new();
 
 /// Call once, first thing in `main`, with the process start.
-pub fn init(launched: Instant) {
+pub(crate) fn init(launched: Instant) {
     let file = std::env::var_os("FILEMAR_TRACE")
         .filter(|p| !p.is_empty())
         .and_then(|p| std::fs::File::create(p).ok())
@@ -29,7 +29,7 @@ fn since_start() -> f64 {
 }
 
 /// Records step `what` in the trace log (nothing without `FILEMAR_TRACE`).
-pub fn mark(what: &str) {
+pub(crate) fn mark(what: &str) {
     let Some(file) = TRACE.get().and_then(|t| t.file.as_ref()) else { return };
     let line = format!("{:>10.1} ms  {what}\n", since_start());
     if let Ok(mut f) = file.lock() {
@@ -39,7 +39,7 @@ pub fn mark(what: &str) {
 
 /// Records what reading the stored file `what` ("settings", "session", "tag index", …) had to leave out and where
 /// the file as it was is kept (`<file>.bad`), or that no copy could be made (nothing when it was read cleanly).
-pub fn load_report(what: &str, report: &filemar_core::store::Report) {
+pub(crate) fn load_report(what: &str, report: &filemar_core::store::Report) {
     if report.is_clean() {
         return;
     }
@@ -55,7 +55,7 @@ pub fn load_report(what: &str, report: &filemar_core::store::Report) {
 }
 
 /// Called at the start of every window render: records the first render (later calls do nothing).
-pub fn first_frame() {
+pub(crate) fn first_frame() {
     static DONE: AtomicBool = AtomicBool::new(false);
     if DONE.swap(true, Ordering::Relaxed) {
         return;
@@ -64,7 +64,7 @@ pub fn first_frame() {
 }
 
 /// The steps of one exit; dropping it ends the watch and logs a slow exit.
-pub struct ExitWatch {
+pub(crate) struct ExitWatch {
     started: Instant,
     steps: Arc<Mutex<Vec<(f64, &'static str)>>>,
     done: Arc<AtomicBool>,
@@ -94,7 +94,7 @@ fn append_log(started: Instant, steps: &[(f64, &'static str)], note: &str) {
 
 impl ExitWatch {
     /// Starts the watchdog: if the exit is not done within 4 s, the process ends anyway.
-    pub fn start() -> Self {
+    pub(crate) fn start() -> Self {
         mark("exit");
         let watch = Self { started: Instant::now(), steps: Default::default(), done: Default::default() };
         let (done, steps, started) = (watch.done.clone(), watch.steps.clone(), watch.started);
@@ -110,7 +110,7 @@ impl ExitWatch {
     }
 
     /// Step `what` of the exit is done.
-    pub fn step(&self, what: &'static str) {
+    pub(crate) fn step(&self, what: &'static str) {
         mark(what);
         let ms = self.started.elapsed().as_secs_f64() * 1000.0;
         if let Ok(mut steps) = self.steps.lock() {

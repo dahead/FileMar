@@ -10,7 +10,7 @@ const MAX_LINE_CHARS: usize = 2000;
 
 /// What a run of text is; [`super::render`] maps it to a color and font.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Tok {
+pub(super) enum Tok {
     Text,
     Secondary,
     Tertiary,
@@ -29,7 +29,7 @@ pub enum Tok {
 
 /// How a whole line is set.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum LineStyle {
+pub(super) enum LineStyle {
     /// Monospace (plain text, code, listings, tables, hex).
     Mono,
     /// Proportional body text (Markdown).
@@ -42,23 +42,23 @@ pub enum LineStyle {
     Quote,
 }
 
-pub struct DocLine {
-    pub text: SharedString,
+pub(super) struct DocLine {
+    pub(crate) text: SharedString,
     /// Runs as (byte length, kind), covering `text`.
-    pub spans: Vec<(u32, Tok)>,
-    pub style: LineStyle,
+    pub(crate) spans: Vec<(u32, Tok)>,
+    pub(crate) style: LineStyle,
 }
 
-pub struct TextDoc {
-    pub lines: Vec<DocLine>,
+pub(super) struct TextDoc {
+    pub(crate) lines: Vec<DocLine>,
     /// Long lines wrap (not for tables and hex dumps, whose columns must stay aligned).
-    pub wrap: bool,
+    pub(crate) wrap: bool,
     /// Characters of the longest line (width of the unwrapped view).
-    pub max_chars: usize,
+    pub(crate) max_chars: usize,
 }
 
 /// Appends text runs and splits them into lines.
-pub struct DocBuilder {
+pub(super) struct DocBuilder {
     lines: Vec<DocLine>,
     text: String,
     spans: Vec<(u32, Tok)>,
@@ -70,7 +70,7 @@ pub struct DocBuilder {
 }
 
 impl DocBuilder {
-    pub fn new(style: LineStyle) -> Self {
+    pub(super) fn new(style: LineStyle) -> Self {
         DocBuilder {
             lines: Vec::new(),
             text: String::new(),
@@ -83,12 +83,12 @@ impl DocBuilder {
     }
 
     /// Style of the current line.
-    pub fn style(&mut self, style: LineStyle) {
+    pub(super) fn style(&mut self, style: LineStyle) {
         self.style = style;
     }
 
     /// Appends `s` (may contain line breaks) as `tok`.
-    pub fn push(&mut self, s: &str, tok: Tok) {
+    pub(super) fn push(&mut self, s: &str, tok: Tok) {
         let mut parts = s.split('\n');
         if let Some(first) = parts.next() {
             self.run(first, tok);
@@ -138,7 +138,7 @@ impl DocBuilder {
     }
 
     /// Ends the current line (keeps the style for the next one unless changed).
-    pub fn end_line(&mut self) {
+    pub(super) fn end_line(&mut self) {
         let text = std::mem::take(&mut self.text);
         self.max_chars = self.max_chars.max(self.chars);
         (self.chars, self.cut) = (0, false);
@@ -146,7 +146,7 @@ impl DocBuilder {
         self.lines.push(DocLine { text: text.into(), spans, style: self.style });
     }
 
-    pub fn finish(mut self, wrap: bool) -> TextDoc {
+    pub(super) fn finish(mut self, wrap: bool) -> TextDoc {
         if !self.text.is_empty() || !self.spans.is_empty() {
             self.end_line();
         }
@@ -155,14 +155,14 @@ impl DocBuilder {
     }
 }
 
-pub fn plain(text: &str) -> TextDoc {
+pub(super) fn plain(text: &str) -> TextDoc {
     let mut b = DocBuilder::new(LineStyle::Mono);
     b.push(text, Tok::Text);
     b.finish(true)
 }
 
 /// Folder and archive contents: folders (ending in a separator) in the text color, files dimmer, sizes dimmest.
-pub fn listing(text: &str) -> TextDoc {
+pub(super) fn listing(text: &str) -> TextDoc {
     let mut b = DocBuilder::new(LineStyle::Mono);
     for line in text.lines() {
         match line.split_once("  ·  ") {
@@ -179,7 +179,7 @@ pub fn listing(text: &str) -> TextDoc {
 }
 
 /// A table: the header line in the accent color.
-pub fn table(text: &str) -> TextDoc {
+pub(super) fn table(text: &str) -> TextDoc {
     let mut b = DocBuilder::new(LineStyle::Mono);
     let (head, body) = text.split_once('\n').unwrap_or((text, ""));
     b.push(head, Tok::Accent);
@@ -189,7 +189,7 @@ pub fn table(text: &str) -> TextDoc {
 }
 
 /// A hex dump: offsets and characters dimmer than the bytes.
-pub fn hex(text: &str) -> TextDoc {
+pub(super) fn hex(text: &str) -> TextDoc {
     let mut b = DocBuilder::new(LineStyle::Mono);
     for line in text.lines() {
         let (offset, rest) = line.split_at(line.len().min(10));
@@ -202,7 +202,7 @@ pub fn hex(text: &str) -> TextDoc {
     b.finish(false)
 }
 
-pub fn json(text: &str) -> TextDoc {
+pub(super) fn json(text: &str) -> TextDoc {
     let mut b = DocBuilder::new(LineStyle::Mono);
     let bytes = text.as_bytes();
     let (mut i, mut start) = (0, 0);
@@ -251,7 +251,7 @@ pub fn json(text: &str) -> TextDoc {
     b.finish(true)
 }
 
-pub fn markdown(text: &str) -> TextDoc {
+pub(super) fn markdown(text: &str) -> TextDoc {
     let mut b = DocBuilder::new(LineStyle::Body);
     let mut in_code = false;
     for line in text.lines() {

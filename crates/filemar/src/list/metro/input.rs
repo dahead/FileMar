@@ -36,7 +36,7 @@ pub(super) struct InputState {
 
 impl InputState {
     /// Where the left button went down, while it is held.
-    pub fn pressed(&self) -> Option<V2> {
+    pub(super) fn pressed(&self) -> Option<V2> {
         self.press.map(|p| p.last)
     }
 }

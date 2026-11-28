@@ -19,7 +19,7 @@ use gpui::{
 };
 use std::path::PathBuf;
 
-pub struct OpenWith {
+pub(crate) struct OpenWith {
     path: PathBuf,
     /// For a file on a server: hears saved changes of the opened copy.
     notify: Option<crate::remote_files::Notify>,
@@ -39,7 +39,7 @@ impl Focusable for OpenWith {
 }
 
 impl OpenWith {
-    pub fn new(path: PathBuf, notify: Option<crate::remote_files::Notify>, cx: &mut Context<Self>) -> Self {
+    pub(crate) fn new(path: PathBuf, notify: Option<crate::remote_files::Notify>, cx: &mut Context<Self>) -> Self {
         let launcher = filemar_platform::current().launcher();
         let file = path.clone();
         let work = move || {

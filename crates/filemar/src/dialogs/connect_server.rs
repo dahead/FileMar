@@ -23,7 +23,7 @@ use gpui::{
 };
 use std::path::PathBuf;
 
-pub enum ConnectEvent {
+pub(crate) enum ConnectEvent {
     Cancel,
     /// Connected: the share's folder; `remember` holds the address and user to keep in the settings.
     Connected {
@@ -32,7 +32,7 @@ pub enum ConnectEvent {
     },
 }
 
-pub struct ConnectServer {
+pub(crate) struct ConnectServer {
     address: Entity<TextInput>,
     user: Entity<TextInput>,
     password: Entity<TextInput>,
@@ -60,7 +60,7 @@ impl Focusable for ConnectServer {
 
 impl ConnectServer {
     /// Filled with `address` and `user` (the address connected last, or a remembered server).
-    pub fn new(address: &str, user: &str, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub(crate) fn new(address: &str, user: &str, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let field = |placeholder: &str, masked: bool, window: &mut Window, cx: &mut Context<Self>| {
             let placeholder = placeholder.to_owned();
             let input = cx.new(|cx| {
@@ -181,7 +181,7 @@ impl ConnectServer {
     }
 
     /// The address entered (remembered by the window for next time).
-    pub fn address(&self, cx: &App) -> String {
+    pub(crate) fn address(&self, cx: &App) -> String {
         self.address.read(cx).text().trim().to_owned()
     }
 

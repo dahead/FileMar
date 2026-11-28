@@ -20,14 +20,14 @@ const BUTTON: &str = "Button";
 /// Key context of a focused check box or radio button (Space toggles it, Enter is the default button).
 const TOGGLE: &str = "Toggle";
 /// Key context of a modal dialog: Tab stays inside it.
-pub const DIALOG: &str = "Dialog";
+pub(crate) const DIALOG: &str = "Dialog";
 /// Room left between a revealed control and the edge of its scroll area.
 const REVEAL_MARGIN: f32 = 8.0;
 /// Width of the focus ring and its distance from the control.
 const RING: f32 = 2.0;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub enum Kind {
+pub(crate) enum Kind {
     /// Enter and Space click it.
     Button,
     /// Space clicks it; Enter belongs to the dialog.
@@ -36,7 +36,7 @@ pub enum Kind {
 
 /// A control that can have the keyboard focus: the wrapped element with a focus handle of its own (kept across
 /// frames), its key context and the focus ring. Chain it like the element it wraps.
-pub struct Control {
+pub(crate) struct Control {
     id: ElementId,
     inner: Option<Stateful<Div>>,
     kind: Kind,
@@ -54,21 +54,21 @@ struct State {
 }
 
 /// `inner` (with the element id `id`) as a focusable control of `kind`.
-pub fn control(id: ElementId, inner: Stateful<Div>, kind: Kind, p: &Palette) -> Control {
+pub(crate) fn control(id: ElementId, inner: Stateful<Div>, kind: Kind, p: &Palette) -> Control {
     Control { id, inner: Some(inner), kind, stop: true, ring: p.text.into(), focus: None }
 }
 
 impl Control {
     /// Not a Tab stop and no focus by click: a disabled control, or one in a bar of the main window whose click
     /// must leave the keyboard focus where it is (the file list).
-    pub fn passive(mut self) -> Self {
+    pub(crate) fn passive(mut self) -> Self {
         self.stop = false;
         self
     }
 
     /// Takes the focus with the caller's `focus` instead of a handle of its own: one Tab stop that moves between the
     /// items of a list (the others are [`Control::passive`]).
-    pub fn focus_handle(mut self, focus: &FocusHandle) -> Self {
+    pub(crate) fn focus_handle(mut self, focus: &FocusHandle) -> Self {
         self.focus = Some(focus.clone());
         self
     }
@@ -204,7 +204,7 @@ thread_local! {
 
 /// Call while prepainting a focusable element at `bounds`: when it has just got the focus by keyboard, the scroll
 /// area around it moves it into view (once; the user may scroll it away again).
-pub fn reveal_on_focus(focused: bool, was_focused: &mut bool, bounds: Bounds<Pixels>, window: &Window) {
+pub(crate) fn reveal_on_focus(focused: bool, was_focused: &mut bool, bounds: Bounds<Pixels>, window: &Window) {
     if focused && !*was_focused && window.last_input_was_keyboard() {
         REVEAL.set(Some(Reveal { target: bounds, mask: window.content_mask().bounds }));
     }
@@ -213,7 +213,7 @@ pub fn reveal_on_focus(focused: bool, was_focused: &mut bool, bounds: Bounds<Pix
 
 /// For `Div::on_children_prepainted` of a scroll area tracked by `handle`: scrolls a control inside it that has
 /// just got the focus by keyboard into view.
-pub fn reveal_listener(handle: ScrollHandle) -> impl Fn(Vec<Bounds<Pixels>>, &mut Window, &mut App) + 'static {
+pub(crate) fn reveal_listener(handle: ScrollHandle) -> impl Fn(Vec<Bounds<Pixels>>, &mut Window, &mut App) + 'static {
     move |_, window, cx| {
         let Some(reveal) = REVEAL.get() else { return };
         let view = handle.bounds();
@@ -256,7 +256,7 @@ pub(super) fn scrolled_into_view(offset: f32, top: f32, height: f32, view: f32, 
 /// A modal dialog's keys, for its outermost element: Tab and Shift+Tab move the focus through its controls and text
 /// fields without leaving it, and Enter on a focused check box or radio button is left to the dialog's default
 /// button (no click of the control).
-pub fn dialog_keys<E: InteractiveElement>(element: E) -> E {
+pub(crate) fn dialog_keys<E: InteractiveElement>(element: E) -> E {
     element
         .key_context(DIALOG)
         .capture_key_down(|e: &KeyDownEvent, window, _| {
@@ -274,7 +274,7 @@ pub fn dialog_keys<E: InteractiveElement>(element: E) -> E {
 }
 
 /// Moves the focus to the next (`back`: previous) Tab stop of the open dialog, wrapping around inside it.
-pub fn cycle(back: bool, window: &mut Window, cx: &mut App) {
+pub(crate) fn cycle(back: bool, window: &mut Window, cx: &mut App) {
     let start = window.focused(cx);
     // GPUI's Tab order covers the whole window: walk on until the focus is inside the dialog again.
     for _ in 0..512 {
@@ -293,7 +293,7 @@ pub fn cycle(back: bool, window: &mut Window, cx: &mut App) {
 }
 
 /// Enter goes to the focused push button: the dialog's own Enter (its default button) steps aside.
-pub fn on_button(window: &Window) -> bool {
+pub(crate) fn on_button(window: &Window) -> bool {
     has_context(window, BUTTON)
 }
 

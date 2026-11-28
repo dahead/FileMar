@@ -19,7 +19,7 @@ use std::path::{MAIN_SEPARATOR, PathBuf};
 
 impl Root {
     /// Turns the address bar into a text field with the whole path selected.
-    pub fn begin_address_edit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn begin_address_edit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.chrome.tab_only() {
             return;
         }

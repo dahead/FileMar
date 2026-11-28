@@ -4,26 +4,26 @@
 use filemar_fs::listing::{ItemIx, ItemVec};
 
 #[derive(Default)]
-pub struct Selection {
+pub(super) struct Selection {
     selected: ItemVec<bool>,
     count: usize,
-    pub cursor: Option<ItemIx>,
-    pub anchor: Option<ItemIx>,
+    pub(crate) cursor: Option<ItemIx>,
+    pub(crate) anchor: Option<ItemIx>,
     /// Selection when the rubber band started (Ctrl+band adds to it). The items can change while the band is
     /// dragged (a folder still loading, search hits, the watcher, a reload): `apply_band` brings it to the
     /// selection's size, `reset` empties it.
     band_base: ItemVec<bool>,
     /// Bumped whenever the selection changes (the window's bars rebuild only then).
-    pub version: u64,
+    pub(crate) version: u64,
 }
 
 impl Selection {
     /// Makes room for `len` items (new items are not selected).
-    pub fn resize(&mut self, len: usize) {
+    pub(super) fn resize(&mut self, len: usize) {
         self.selected.resize(len, false);
     }
 
-    pub fn reset(&mut self, len: usize) {
+    pub(super) fn reset(&mut self, len: usize) {
         self.selected.clear();
         self.selected.resize(len, false);
         // Other items now: what a band started with says nothing about them.
@@ -34,15 +34,15 @@ impl Selection {
         self.version = self.version.wrapping_add(1);
     }
 
-    pub fn count(&self) -> usize {
+    pub(super) fn count(&self) -> usize {
         self.count
     }
 
-    pub fn is_selected(&self, item: ItemIx) -> bool {
+    pub(super) fn is_selected(&self, item: ItemIx) -> bool {
         self.selected.get(item).copied().unwrap_or(false)
     }
 
-    pub fn set(&mut self, item: ItemIx, on: bool) {
+    pub(super) fn set(&mut self, item: ItemIx, on: bool) {
         let slot = &mut self.selected[item];
         if *slot != on {
             *slot = on;
@@ -55,7 +55,7 @@ impl Selection {
         }
     }
 
-    pub fn clear(&mut self) {
+    pub(super) fn clear(&mut self) {
         if self.count > 0 {
             self.selected.fill(false);
             self.count = 0;
@@ -65,7 +65,7 @@ impl Selection {
 
     /// Deselects what is not in `view`: items a filter or "hidden items" took out of sight stay out of the
     /// selection too – commands and the status bar count what the user sees.
-    pub fn keep_only(&mut self, view: &[ItemIx]) {
+    pub(super) fn keep_only(&mut self, view: &[ItemIx]) {
         if self.count == 0 {
             return;
         }
@@ -87,7 +87,7 @@ impl Selection {
     }
 
     /// Plain click: only this item, which also becomes cursor and anchor.
-    pub fn select_only(&mut self, item: ItemIx) {
+    pub(super) fn select_only(&mut self, item: ItemIx) {
         self.clear();
         self.set(item, true);
         self.cursor = Some(item);
@@ -95,14 +95,14 @@ impl Selection {
     }
 
     /// Ctrl+click: toggles the item.
-    pub fn toggle(&mut self, item: ItemIx) {
+    pub(super) fn toggle(&mut self, item: ItemIx) {
         self.set(item, !self.is_selected(item));
         self.cursor = Some(item);
         self.anchor = Some(item);
     }
 
     /// Shift(+Ctrl)+click: the rows from the anchor to `row`; without `add` everything else is deselected.
-    pub fn select_range(&mut self, view: &[ItemIx], row: usize, add: bool) {
+    pub(super) fn select_range(&mut self, view: &[ItemIx], row: usize, add: bool) {
         let anchor_row = self.anchor.and_then(|a| row_of(view, a)).unwrap_or(row);
         if !add {
             self.clear();
@@ -117,25 +117,25 @@ impl Selection {
         }
     }
 
-    pub fn select_all(&mut self, view: &[ItemIx]) {
+    pub(super) fn select_all(&mut self, view: &[ItemIx]) {
         for &item in view {
             self.set(item, true);
         }
     }
 
-    pub fn invert(&mut self, view: &[ItemIx]) {
+    pub(super) fn invert(&mut self, view: &[ItemIx]) {
         for &item in view {
             self.set(item, !self.is_selected(item));
         }
     }
 
     /// Selected items in `view` order.
-    pub fn in_order<'a>(&'a self, view: &'a [ItemIx]) -> impl Iterator<Item = ItemIx> + 'a {
+    pub(super) fn in_order<'a>(&'a self, view: &'a [ItemIx]) -> impl Iterator<Item = ItemIx> + 'a {
         view.iter().copied().filter(|&i| self.is_selected(i))
     }
 
     /// Starts a rubber band: `add` keeps the current selection (Ctrl), otherwise it starts empty.
-    pub fn begin_band(&mut self, add: bool) {
+    pub(super) fn begin_band(&mut self, add: bool) {
         if !add {
             self.clear();
         }
@@ -143,7 +143,7 @@ impl Selection {
     }
 
     /// Sets the selection to the band start state plus (Ctrl: toggled by) the items in the band.
-    pub fn apply_band(&mut self, items: impl Iterator<Item = ItemIx>, toggle: bool) {
+    pub(super) fn apply_band(&mut self, items: impl Iterator<Item = ItemIx>, toggle: bool) {
         // Items that came (or went) since the band started: not selected at its start.
         self.band_base.resize(self.selected.len(), false);
         self.selected.clone_from(&self.band_base);
@@ -155,12 +155,12 @@ impl Selection {
         }
     }
 
-    pub fn end_band(&mut self) {
+    pub(super) fn end_band(&mut self) {
         self.band_base = ItemVec::new();
     }
 }
 
 /// Row of `item` in `view` (linear; used for single lookups on key presses, not per frame for every row).
-pub fn row_of(view: &[ItemIx], item: ItemIx) -> Option<usize> {
+pub(super) fn row_of(view: &[ItemIx], item: ItemIx) -> Option<usize> {
     view.iter().position(|&i| i == item)
 }

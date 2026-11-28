@@ -47,7 +47,7 @@ pub(crate) struct AutoWidths {
 
 impl AutoWidths {
     /// The auto width of `c` (`None`: not measured, or a column without one).
-    pub fn width(&self, c: Column) -> Option<f32> {
+    pub(crate) fn width(&self, c: Column) -> Option<f32> {
         self.widths.iter().find(|e| e.0 == c).map(|e| e.1)
     }
 }

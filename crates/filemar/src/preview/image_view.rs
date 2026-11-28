@@ -60,12 +60,12 @@ impl Geometry {
     }
 }
 
-pub struct ImageView {
-    pub image: Arc<RenderImage>,
+pub(crate) struct ImageView {
+    pub(crate) image: Arc<RenderImage>,
     /// Decoded size (px).
-    pub size: (u32, u32),
+    pub(crate) size: (u32, u32),
     /// The file's own size when the preview was scaled down.
-    pub original: Option<(u32, u32)>,
+    pub(crate) original: Option<(u32, u32)>,
     geo: Geometry,
     /// The press of a click or drag: where it started, the offset then and whether it became a drag.
     press: Option<(Point<Pixels>, Point<Pixels>, bool)>,
@@ -74,7 +74,7 @@ pub struct ImageView {
 }
 
 impl ImageView {
-    pub fn new(image: Arc<RenderImage>, size: (u32, u32), original: Option<(u32, u32)>) -> Self {
+    pub(crate) fn new(image: Arc<RenderImage>, size: (u32, u32), original: Option<(u32, u32)>) -> Self {
         let last = Rc::new(Cell::new((Bounds::default(), 1.0)));
         let geo = Geometry { size, zoom: None, offset: Point::default() };
         ImageView { image, size, original, geo, press: None, last }
@@ -110,7 +110,7 @@ impl ImageView {
         }
     }
 
-    pub fn element<V: HasPreview>(&self, cx: &mut Context<V>) -> AnyElement {
+    pub(crate) fn element<V: HasPreview>(&self, cx: &mut Context<V>) -> AnyElement {
         let image = self.image.clone();
         let last = self.last.clone();
         let zoomed = self.geo.zoom.is_some();

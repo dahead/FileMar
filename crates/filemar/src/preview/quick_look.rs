@@ -18,12 +18,12 @@ use std::path::PathBuf;
 use std::time::Instant;
 
 /// What the user asked quick look for; the window carries it out.
-pub enum QuickLookEvent {
+pub(crate) enum QuickLookEvent {
     Close,
     Open,
 }
 
-pub struct QuickLook {
+pub(crate) struct QuickLook {
     open: bool,
     preview: Preview,
     /// The opening animation: started at, value then (0 = closed, 1 = open).
@@ -43,17 +43,17 @@ impl HasPreview for QuickLook {
 
 impl QuickLook {
     /// Quick look of one window; attaches the system's preview host to `window` where there is one.
-    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let native = NativeSlot::attach(window, cx);
         QuickLook { open: false, preview: Preview::new(true, cx), anim: None, t: 0.0, native }
     }
 
-    pub fn is_open(&self) -> bool {
+    pub(crate) fn is_open(&self) -> bool {
         self.open
     }
 
     /// Opens or closes (animated unless Reduce motion is on).
-    pub fn set_open(&mut self, open: bool, cx: &mut Context<Self>) {
+    pub(crate) fn set_open(&mut self, open: bool, cx: &mut Context<Self>) {
         if self.open == open {
             return;
         }
@@ -63,7 +63,7 @@ impl QuickLook {
     }
 
     /// Shows `target` while open (closing keeps the last preview while it fades out).
-    pub fn set_target(&mut self, target: Option<(PathBuf, bool)>, cx: &mut Context<Self>) {
+    pub(crate) fn set_target(&mut self, target: Option<(PathBuf, bool)>, cx: &mut Context<Self>) {
         if self.open && self.preview.set_target(target) {
             cx.notify();
         }

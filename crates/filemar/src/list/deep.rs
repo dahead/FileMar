@@ -16,8 +16,8 @@ use std::path::{Path, PathBuf};
 /// What is known of a selected item.
 #[derive(Clone, Copy)]
 pub(super) struct DeepItem {
-    pub dir: bool,
-    pub size: u64,
+    pub(crate) dir: bool,
+    pub(crate) size: u64,
 }
 
 /// The items selected below the shown folder, by folder.
@@ -26,29 +26,29 @@ pub(super) struct DeepSelection {
     folders: Vec<(PathBuf, HashMap<OsString, DeepItem>)>,
     count: usize,
     /// Bumped whenever the selection changes (the window's bars rebuild only then).
-    pub version: u64,
+    pub(crate) version: u64,
 }
 
 impl DeepSelection {
-    pub fn is_empty(&self) -> bool {
+    pub(super) fn is_empty(&self) -> bool {
         self.count == 0
     }
 
-    pub fn count(&self) -> usize {
+    pub(super) fn count(&self) -> usize {
         self.count
     }
 
     /// The selected items of `folder`.
-    pub fn of(&self, folder: &Path) -> Option<&HashMap<OsString, DeepItem>> {
+    pub(super) fn of(&self, folder: &Path) -> Option<&HashMap<OsString, DeepItem>> {
         self.folders.iter().find(|(f, _)| f == folder).map(|(_, items)| items)
     }
 
-    pub fn contains(&self, folder: &Path, name: &OsStr) -> bool {
+    pub(super) fn contains(&self, folder: &Path, name: &OsStr) -> bool {
         self.of(folder).is_some_and(|items| items.contains_key(name))
     }
 
     /// Selects (`on`) or deselects `name` of `folder`.
-    pub fn set(&mut self, folder: &Path, name: &OsStr, item: DeepItem, on: bool) {
+    pub(super) fn set(&mut self, folder: &Path, name: &OsStr, item: DeepItem, on: bool) {
         let pos = self.folders.iter().position(|(f, _)| f == folder);
         let changed = match (pos, on) {
             (Some(p), true) => self.folders[p].1.insert(name.to_owned(), item).is_none(),
@@ -71,7 +71,7 @@ impl DeepSelection {
         }
     }
 
-    pub fn clear(&mut self) {
+    pub(super) fn clear(&mut self) {
         if self.count > 0 {
             self.folders.clear();
             self.count = 0;
@@ -80,7 +80,7 @@ impl DeepSelection {
     }
 
     /// Every selected item's path and whether it is a folder: folder by folder, each in natural name order.
-    pub fn items(&self) -> Vec<(PathBuf, bool)> {
+    pub(super) fn items(&self) -> Vec<(PathBuf, bool)> {
         let mut out = Vec::with_capacity(self.count);
         for (folder, items) in &self.folders {
             let mut names: Vec<(&OsString, &DeepItem)> = items.iter().collect();
@@ -91,13 +91,13 @@ impl DeepSelection {
     }
 
     /// Names of the selected items (whether each is a folder); names that are not Unicode are left out.
-    pub fn names(&self) -> impl Iterator<Item = (&str, bool)> {
+    pub(super) fn names(&self) -> impl Iterator<Item = (&str, bool)> {
         let items = self.folders.iter().flat_map(|(_, items)| items.iter());
         items.filter_map(|(name, item)| Some((name.to_str()?, item.dir)))
     }
 
     /// Files, folders, archives and the size of the files.
-    pub fn summary(&self) -> super::summary::SelectionSummary {
+    pub(super) fn summary(&self) -> super::summary::SelectionSummary {
         let mut s = super::summary::SelectionSummary::default();
         for (name, item) in self.folders.iter().flat_map(|(_, items)| items.iter()) {
             if item.dir {
@@ -114,7 +114,7 @@ impl DeepSelection {
     }
 
     /// Deselects the items at `paths`.
-    pub fn remove_paths(&mut self, paths: &[PathBuf]) {
+    pub(super) fn remove_paths(&mut self, paths: &[PathBuf]) {
         for p in paths {
             if let (Some(folder), Some(name)) = (p.parent(), p.file_name()) {
                 self.set(folder, name, DeepItem { dir: false, size: 0 }, false);
@@ -125,7 +125,7 @@ impl DeepSelection {
 
 impl FileList {
     /// Number of the items selected below the shown folder.
-    pub fn deep_count(&self) -> usize {
+    pub(crate) fn deep_count(&self) -> usize {
         self.core.deep.count()
     }
 
@@ -147,7 +147,7 @@ impl FileList {
 
     /// After file operations that changed `changed` folders: the items selected in them are looked for on a
     /// worker; the gone ones leave the selection.
-    pub fn deep_recheck(&mut self, changed: &[PathBuf]) {
+    pub(crate) fn deep_recheck(&mut self, changed: &[PathBuf]) {
         let case = filemar_platform::current().path_case();
         let paths: Vec<PathBuf> = self
             .core

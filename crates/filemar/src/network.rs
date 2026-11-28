@@ -19,37 +19,37 @@ const INTERVAL: Duration = Duration::from_secs(90);
 const SETTLE: Duration = Duration::from_secs(1);
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct NetState {
+pub(crate) struct NetState {
     /// The share answered within the time limit.
-    pub reachable: bool,
+    pub(crate) reachable: bool,
     /// Connected (a remembered drive may exist without a connection).
-    pub connected: bool,
+    pub(crate) connected: bool,
 }
 
 /// The network locations as last read, with their states.
 #[derive(Default)]
-pub struct NetSnapshot {
+pub(crate) struct NetSnapshot {
     /// The first check is done (until then the sidebar shows the locations read at start).
-    pub ready: bool,
-    pub locations: Vec<Location>,
-    pub states: HashMap<PathBuf, NetState>,
+    pub(crate) ready: bool,
+    pub(crate) locations: Vec<Location>,
+    pub(crate) states: HashMap<PathBuf, NetState>,
     /// The local drives and volumes, as last read.
-    pub drives: Vec<Location>,
+    pub(crate) drives: Vec<Location>,
     /// Volumes that are present but not mounted (Linux).
-    pub volumes: Vec<filemar_platform::Volume>,
+    pub(crate) volumes: Vec<filemar_platform::Volume>,
     /// The sync clients' folders, as last read (read again only when their configuration changed).
-    pub cloud: Vec<Location>,
+    pub(crate) cloud: Vec<Location>,
     /// Counts the rounds that found other cloud folders.
-    pub cloud_version: u64,
+    pub(crate) cloud_version: u64,
     /// The rsync pairs' local folders that are not there.
-    pub missing_folders: Vec<PathBuf>,
+    pub(crate) missing_folders: Vec<PathBuf>,
     /// Counts the rounds that found other drives or network locations (lists of "This PC" read again).
-    pub drives_changed: u64,
+    pub(crate) drives_changed: u64,
     /// Counts the snapshots: views compare it to see a new one (never the address, which a new snapshot can reuse).
-    pub version: u64,
+    pub(crate) version: u64,
 }
 
-pub struct NetworkMonitor {
+pub(crate) struct NetworkMonitor {
     snapshot: Arc<Mutex<Arc<NetSnapshot>>>,
     wake: Sender<()>,
     repaint: crate::worker::Repaint,
@@ -62,7 +62,7 @@ pub struct NetworkMonitor {
 }
 
 impl NetworkMonitor {
-    pub fn start(repaint: crate::worker::Repaint) -> Self {
+    pub(crate) fn start(repaint: crate::worker::Repaint) -> Self {
         let platform = filemar_platform::current();
         let snapshot: Arc<Mutex<Arc<NetSnapshot>>> = Arc::default();
         let (wake, rx) = channel();
@@ -87,7 +87,7 @@ impl NetworkMonitor {
     }
 
     /// Reconnects (`Some(remote)`) or disconnects the drive or mount at `path` on a worker, then checks again.
-    pub fn connect(&self, path: PathBuf, remote: Option<String>) {
+    pub(crate) fn connect(&self, path: PathBuf, remote: Option<String>) {
         let platform = filemar_platform::current();
         let (wake, message, repaint) = (self.wake.clone(), self.message.clone(), self.repaint.clone());
         let _ = std::thread::Builder::new().name("network-connect".into()).spawn(move || {
@@ -108,26 +108,26 @@ impl NetworkMonitor {
     }
 
     /// A message for the status bar, once.
-    pub fn take_message(&self) -> Option<String> {
+    pub(crate) fn take_message(&self) -> Option<String> {
         lock(&self.message).take()
     }
 
-    pub fn snapshot(&self) -> Arc<NetSnapshot> {
+    pub(crate) fn snapshot(&self) -> Arc<NetSnapshot> {
         lock(&self.snapshot).clone()
     }
 
     /// Repaints every window (for workers that publish new state).
-    pub fn repaint(&self) -> crate::worker::Repaint {
+    pub(crate) fn repaint(&self) -> crate::worker::Repaint {
         self.repaint.clone()
     }
 
     /// A handle that reads the newest snapshot without the monitor (for views that keep it).
-    pub fn handle(&self) -> NetHandle {
+    pub(crate) fn handle(&self) -> NetHandle {
         NetHandle(self.snapshot.clone())
     }
 
     /// The rsync pairs' local folders to look at; checks again now when they changed.
-    pub fn set_pair_folders(&self, folders: Vec<PathBuf>) {
+    pub(crate) fn set_pair_folders(&self, folders: Vec<PathBuf>) {
         let mut current = lock(&self.pair_folders);
         if *current != folders {
             *current = folders;
@@ -137,28 +137,28 @@ impl NetworkMonitor {
     }
 
     /// Reads the cloud folders again now (the Cloud section's "Refresh").
-    pub fn refresh_cloud(&self) {
+    pub(crate) fn refresh_cloud(&self) {
         self.cloud_wanted.store(true, std::sync::atomic::Ordering::Relaxed);
         self.check_now();
     }
 
     /// Checks again now (after mapping, reconnecting or disconnecting a drive).
-    pub fn check_now(&self) {
+    pub(crate) fn check_now(&self) {
         let _ = self.wake.send(());
     }
 
     /// Known to be unreachable.
-    pub fn unreachable(&self, path: &Path) -> bool {
+    pub(crate) fn unreachable(&self, path: &Path) -> bool {
         self.snapshot().states.get(path).is_some_and(|s| !s.reachable)
     }
 }
 
 /// See [`NetworkMonitor::handle`].
 #[derive(Clone)]
-pub struct NetHandle(Arc<Mutex<Arc<NetSnapshot>>>);
+pub(crate) struct NetHandle(Arc<Mutex<Arc<NetSnapshot>>>);
 
 impl NetHandle {
-    pub fn snapshot(&self) -> Arc<NetSnapshot> {
+    pub(crate) fn snapshot(&self) -> Arc<NetSnapshot> {
         lock(&self.0).clone()
     }
 }

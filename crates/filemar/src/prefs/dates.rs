@@ -15,9 +15,15 @@ use gpui::{
 };
 
 /// The pattern field (created when first shown).
-pub type PatternField = Option<(Entity<TextInput>, Subscription)>;
+pub(super) type PatternField = Option<(Entity<TextInput>, Subscription)>;
 
-pub fn rows(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, window: &mut Window, cx: &mut Context<SettingsDialog>) {
+pub(super) fn rows(
+    r: &mut Rows,
+    s: &Settings,
+    d: &mut SettingsDialog,
+    window: &mut Window,
+    cx: &mut Context<SettingsDialog>,
+) {
     r.section(t("prefs.dates_times"));
     let styles = DateStyle::ALL.map(|style| (style, t(style.label())));
     r.choice(t("prefs.date_format"), "", s.dates.style, &styles, |s, v| s.dates.style = v, cx);

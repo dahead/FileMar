@@ -27,7 +27,7 @@ thread_local! {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub enum Size {
+pub(super) enum Size {
     Body,
     Small,
     /// Bold names on a map, and a map's bold title.
@@ -37,15 +37,15 @@ pub enum Size {
 
 /// Horizontal anchor of a text position.
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub enum Align {
+pub(super) enum Align {
     Left,
     Center,
     Right,
 }
 
-pub struct Painter<'a> {
-    pub window: &'a mut Window,
-    pub cx: &'a mut App,
+pub(super) struct Painter<'a> {
+    pub(crate) window: &'a mut Window,
+    pub(crate) cx: &'a mut App,
     font: Font,
     body: Pixels,
     small: Pixels,
@@ -53,7 +53,7 @@ pub struct Painter<'a> {
 }
 
 impl<'a> Painter<'a> {
-    pub fn new(window: &'a mut Window, cx: &'a mut App) -> Self {
+    pub(super) fn new(window: &'a mut Window, cx: &'a mut App) -> Self {
         let style = window.text_style();
         let font = style.font();
         // Tight: names under icons get two lines in a fixed cell.
@@ -85,7 +85,7 @@ impl<'a> Painter<'a> {
         }
     }
 
-    pub fn line_height(&self, size: Size) -> f32 {
+    pub(super) fn line_height(&self, size: Size) -> f32 {
         match size {
             Size::Body => f32::from(self.line_body),
             _ => f32::from(self.font_size(size)) * 1.25,
@@ -93,50 +93,50 @@ impl<'a> Painter<'a> {
     }
 
     /// Runs `f` with painting limited to `clip` (intersected with the current clip).
-    pub fn clipped<R>(&mut self, clip: Rect, f: impl for<'b> FnOnce(&mut Painter<'b>) -> R) -> R {
+    pub(super) fn clipped<R>(&mut self, clip: Rect, f: impl for<'b> FnOnce(&mut Painter<'b>) -> R) -> R {
         let mask = ContentMask { bounds: clip.bounds() };
         let (font, body, small, line_body) = (self.font.clone(), self.body, self.small, self.line_body);
         let cx = &mut *self.cx;
         self.window.with_content_mask(Some(mask), |window| f(&mut Painter { window, cx, font, body, small, line_body }))
     }
 
-    pub fn rect(&mut self, r: Rect, radius: f32, color: Rgba) {
+    pub(super) fn rect(&mut self, r: Rect, radius: f32, color: Rgba) {
         let q = quad(r.bounds(), px(radius), color, px(0.0), gpui::transparent_black(), BorderStyle::Solid);
         self.window.paint_quad(q);
     }
 
     /// `r` filled with a linear gradient from `from` to `to` in direction `angle` (degrees, 0 up, 90 right, 180
     /// down, 270 left).
-    pub fn gradient(&mut self, r: Rect, angle: f32, from: Rgba, to: Rgba) {
+    pub(super) fn gradient(&mut self, r: Rect, angle: f32, from: Rgba, to: Rgba) {
         let fill = gpui::linear_gradient(angle, gpui::linear_color_stop(from, 0.0), gpui::linear_color_stop(to, 1.0));
         let q = quad(r.bounds(), px(0.0), fill, px(0.0), gpui::transparent_black(), BorderStyle::Solid);
         self.window.paint_quad(q);
     }
 
     /// A border of `width` inside `r`.
-    pub fn stroke(&mut self, r: Rect, radius: f32, width: f32, color: Rgba) {
+    pub(super) fn stroke(&mut self, r: Rect, radius: f32, width: f32, color: Rgba) {
         let q = quad(r.bounds(), px(radius), gpui::transparent_black(), px(width), color, BorderStyle::Solid);
         self.window.paint_quad(q);
     }
 
     /// `r` filled with `fill` and a border of `width` in `border` inside it, as one quad.
-    pub fn outlined(&mut self, r: Rect, radius: f32, fill: Rgba, width: f32, border: Rgba) {
+    pub(super) fn outlined(&mut self, r: Rect, radius: f32, fill: Rgba, width: f32, border: Rgba) {
         let q = quad(r.bounds(), px(radius), fill, px(width), border, BorderStyle::Solid);
         self.window.paint_quad(q);
     }
 
-    pub fn circle_filled(&mut self, c: V2, radius: f32, color: Rgba) {
+    pub(super) fn circle_filled(&mut self, c: V2, radius: f32, color: Rgba) {
         let r = Rect::from_center_size(c, super::geom::v2(radius * 2.0, radius * 2.0));
         self.rect(r, radius, color);
     }
 
-    pub fn circle_stroke(&mut self, c: V2, radius: f32, width: f32, color: Rgba) {
+    pub(super) fn circle_stroke(&mut self, c: V2, radius: f32, width: f32, color: Rgba) {
         let r = Rect::from_center_size(c, super::geom::v2(radius * 2.0, radius * 2.0));
         self.stroke(r, radius, width, color);
     }
 
     /// The polygon through `points`, filled.
-    pub fn polygon(&mut self, points: &[V2], color: Rgba) {
+    pub(super) fn polygon(&mut self, points: &[V2], color: Rgba) {
         let mut b = PathBuilder::fill();
         for (i, p) in points.iter().enumerate() {
             if i == 0 {
@@ -152,7 +152,7 @@ impl<'a> Painter<'a> {
     }
 
     /// A polyline through `points`.
-    pub fn polyline(&mut self, points: &[V2], width: f32, color: Rgba) {
+    pub(super) fn polyline(&mut self, points: &[V2], width: f32, color: Rgba) {
         let mut b = PathBuilder::stroke(px(width));
         for (i, p) in points.iter().enumerate() {
             if i == 0 {
@@ -166,13 +166,13 @@ impl<'a> Painter<'a> {
         }
     }
 
-    pub fn image(&mut self, r: Rect, image: &Arc<RenderImage>) {
+    pub(super) fn image(&mut self, r: Rect, image: &Arc<RenderImage>) {
         let b = r.bounds();
         let _ = self.window.paint_image(b, b, Corners::default(), image.clone(), 0, false);
     }
 
     /// `text` shaped at `size` (cached by content).
-    pub fn shape(&mut self, text: &str, size: Size, color: Rgba) -> ShapedLine {
+    pub(super) fn shape(&mut self, text: &str, size: Size, color: Rgba) -> ShapedLine {
         let mut h = std::collections::hash_map::DefaultHasher::new();
         text.hash(&mut h);
         let hash = h.finish();
@@ -191,21 +191,21 @@ impl<'a> Painter<'a> {
     }
 
     /// Width of `c` at `size` (middle ellipsis).
-    pub fn glyph_width(&self, c: char, size: Size) -> f32 {
+    pub(super) fn glyph_width(&self, c: char, size: Size) -> f32 {
         let ts = self.window.text_system();
         let id = ts.resolve_font(&self.font_of(size));
         ts.advance(id, self.font_size(size), c).map_or(0.0, |s| f32::from(s.width))
     }
 
     /// Paints a shaped line with its left edge at `x` and vertically centered on `y`.
-    pub fn line(&mut self, line: &ShapedLine, x: f32, y: f32, size: Size) {
+    pub(super) fn line(&mut self, line: &ShapedLine, x: f32, y: f32, size: Size) {
         let h = self.line_height(size);
         let origin = point(px(x), px(y - h / 2.0));
         let _ = line.paint(origin, px(h), TextAlign::Left, None, self.window, self.cx);
     }
 
     /// Paints a shaped line running upward from `bottom`, centered on the vertical line at `x` (a book's spine).
-    pub fn line_up(&mut self, line: &ShapedLine, x: f32, bottom: f32, size: Size) {
+    pub(super) fn line_up(&mut self, line: &ShapedLine, x: f32, bottom: f32, size: Size) {
         let h = self.line_height(size);
         let cx = &mut *self.cx;
         let turn = gpui::radians(-std::f32::consts::FRAC_PI_2);
@@ -215,7 +215,7 @@ impl<'a> Painter<'a> {
     }
 
     /// Paints `text` anchored at `pos` (vertically centered); returns its width.
-    pub fn text(&mut self, pos: V2, align: Align, text: &str, size: Size, color: Rgba) -> f32 {
+    pub(super) fn text(&mut self, pos: V2, align: Align, text: &str, size: Size, color: Rgba) -> f32 {
         if text.is_empty() {
             return 0.0;
         }
@@ -231,12 +231,12 @@ impl<'a> Painter<'a> {
     }
 
     /// The name shaped for `max` width, shortened in the middle if needed; the flag says whether it was shortened.
-    pub fn name_line(&mut self, name: &str, color: Rgba, max: f32) -> (ShapedLine, bool) {
+    pub(super) fn name_line(&mut self, name: &str, color: Rgba, max: f32) -> (ShapedLine, bool) {
         self.name_line_in(name, Size::Body, color, max)
     }
 
     /// [`Painter::name_line`] at `size`.
-    pub fn name_line_in(&mut self, name: &str, size: Size, color: Rgba, max: f32) -> (ShapedLine, bool) {
+    pub(super) fn name_line_in(&mut self, name: &str, size: Size, color: Rgba, max: f32) -> (ShapedLine, bool) {
         let full = self.shape(name, size, color);
         if f32::from(full.width()) <= max {
             return (full, false);
@@ -276,7 +276,7 @@ impl<'a> Painter<'a> {
     }
 
     /// `prefix` followed by "…", shaped (without an allocation once the scratch text is large enough).
-    pub fn shape_with_ellipsis(&mut self, prefix: &str, size: Size, color: Rgba) -> ShapedLine {
+    pub(super) fn shape_with_ellipsis(&mut self, prefix: &str, size: Size, color: Rgba) -> ShapedLine {
         SCRATCH.with_borrow_mut(|text| {
             text.clear();
             text.push_str(prefix);
@@ -287,6 +287,6 @@ impl<'a> Painter<'a> {
 }
 
 /// `c` with its alpha multiplied by `a`.
-pub fn faded(c: Rgba, a: f32) -> Rgba {
+pub(super) fn faded(c: Rgba, a: f32) -> Rgba {
     Rgba { a: c.a * a, ..c }
 }

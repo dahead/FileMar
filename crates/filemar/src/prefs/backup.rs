@@ -26,7 +26,7 @@ const BEFORE_IMPORT: &str = "settings.before-import.toml";
 /// The file name the export dialog suggests.
 const EXPORT_NAME: &str = "filemar-settings.toml";
 
-pub enum Done {
+pub(crate) enum Done {
     Exported(PathBuf),
     /// The file was read: its settings and the values this version could not read.
     Read(Box<Settings>, PathBuf, Vec<String>),
@@ -41,7 +41,7 @@ pub enum Done {
 struct Replace(Box<Settings>, PathBuf, Vec<String>);
 
 #[derive(Default)]
-pub struct Backup {
+pub(super) struct Backup {
     /// A file dialog or a worker is busy.
     running: bool,
     question: Option<Replace>,
@@ -50,7 +50,7 @@ pub struct Backup {
 }
 
 impl Backup {
-    pub fn rows(
+    pub(super) fn rows(
         &mut self,
         r: &mut Rows,
         settings: &Settings,
@@ -182,7 +182,7 @@ impl Backup {
     }
 
     /// A file dialog or a worker finished. Returns true when settings were imported.
-    pub fn done(&mut self, done: Done, cx: &mut Context<SettingsDialog>) -> bool {
+    pub(super) fn done(&mut self, done: Done, cx: &mut Context<SettingsDialog>) -> bool {
         self.running = false;
         let imported = matches!(done, Done::Imported(..));
         self.message = match done {
@@ -215,7 +215,7 @@ fn dialog_failed(e: impl std::fmt::Display) -> Done {
 }
 
 /// Where the settings live, with a button that opens the folder.
-pub fn folder_rows(r: &mut Rows, cx: &mut Context<SettingsDialog>) {
+pub(super) fn folder_rows(r: &mut Rows, cx: &mut Context<SettingsDialog>) {
     let p = r.p;
     let shared = Shared::get(cx);
     let (platform, config_dir) = (filemar_platform::current(), shared.config_dir.clone());

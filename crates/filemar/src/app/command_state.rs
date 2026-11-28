@@ -8,7 +8,7 @@ use filemar_core::navigation::Favorites as _;
 use gpui::{App, Window};
 
 impl Root {
-    pub fn command_enabled(&self, cmd: Cmd, cx: &App) -> bool {
+    pub(crate) fn command_enabled(&self, cmd: Cmd, cx: &App) -> bool {
         // An item command started from the navigation pane acts on its row, whatever the tab shows.
         if let Some(on) = self.pane_target().and_then(|row| self.row_command_enabled(cmd, row, cx)) {
             return on;
@@ -96,7 +96,7 @@ impl Root {
     }
 
     /// `Some(state)` for toggles and choices, shown as a check mark.
-    pub fn command_checked(&self, cmd: Cmd, window: &Window, cx: &App) -> Option<bool> {
+    pub(crate) fn command_checked(&self, cmd: Cmd, window: &Window, cx: &App) -> Option<bool> {
         if let Some(on) = self
             .shell_command_checked(cmd, cx)
             .or_else(|| self.previews.command_checked(cmd, cx))

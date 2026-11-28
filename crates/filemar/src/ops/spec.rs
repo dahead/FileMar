@@ -18,7 +18,7 @@ use std::path::{Path, PathBuf};
 
 /// One file operation.
 #[derive(Clone, Debug)]
-pub enum JobSpec {
+pub(crate) enum JobSpec {
     /// Copy, move, trash or delete (`target`: the folder copy and move go to); made by [`JobSpec::transfer`].
     Transfer { kind: OpKind, sources: Vec<ItemPath>, target: Option<ItemPath> },
     /// A new archive `target` of `format` (`level` 0–9, `None`: the default).
@@ -43,13 +43,13 @@ pub enum JobSpec {
 
 /// The work of a job that another module defines (an rsync run), called once on the job's thread.
 #[derive(Clone)]
-pub struct JobBody(std::sync::Arc<JobWork>);
+pub(crate) struct JobBody(std::sync::Arc<JobWork>);
 
 /// What a [`JobBody`] runs: the work with the job's control and progress.
 type JobWork = dyn Fn(&Control, &Progress) -> JobResult + Send + Sync;
 
 impl JobBody {
-    pub fn new(work: impl Fn(&Control, &Progress) -> JobResult + Send + Sync + 'static) -> Self {
+    pub(crate) fn new(work: impl Fn(&Control, &Progress) -> JobResult + Send + Sync + 'static) -> Self {
         JobBody(std::sync::Arc::new(work))
     }
 }
@@ -61,16 +61,16 @@ impl std::fmt::Debug for JobBody {
 }
 
 /// The texts of a task's card.
-pub struct TaskText {
-    pub running: String,
-    pub done: String,
-    pub detail: String,
-    pub icon: Icon,
-    pub kind: JobKind,
+pub(crate) struct TaskText {
+    pub(crate) running: String,
+    pub(crate) done: String,
+    pub(crate) detail: String,
+    pub(crate) icon: Icon,
+    pub(crate) kind: JobKind,
     /// Folders the operation changes: lists showing them reload when it ends.
-    pub folders: Vec<PathBuf>,
+    pub(crate) folders: Vec<PathBuf>,
     /// A comparison's result (set when it ends).
-    pub compare: Option<crate::compared::SharedResult>,
+    pub(crate) compare: Option<crate::compared::SharedResult>,
 }
 
 /// The place rules for an operation's items: a name like an archive is a real folder, as items leave an archive as
@@ -91,7 +91,7 @@ impl PlaceRules for ItemRules {
 impl JobSpec {
     /// A copy, move, trash or delete of `sources` (into `target`), their paths read here once; `None` when one is
     /// neither on this computer nor on a server.
-    pub fn transfer(kind: OpKind, sources: Vec<PathBuf>, target: Option<PathBuf>) -> Option<JobSpec> {
+    pub(crate) fn transfer(kind: OpKind, sources: Vec<PathBuf>, target: Option<PathBuf>) -> Option<JobSpec> {
         let item = |p: &PathBuf| ItemPath::of(p, &ItemRules);
         let target = match target {
             Some(target) => Some(item(&target)?),
@@ -102,7 +102,7 @@ impl JobSpec {
     }
 
     /// Nothing to do (no sources).
-    pub fn is_empty(&self) -> bool {
+    pub(crate) fn is_empty(&self) -> bool {
         match self {
             JobSpec::Transfer { sources, .. } => sources.is_empty(),
             JobSpec::Compress { sources, .. } | JobSpec::Links { sources, .. } => sources.is_empty(),
@@ -115,7 +115,7 @@ impl JobSpec {
     }
 
     /// A source that a copy or move would put into itself (found by the paths, before anything starts).
-    pub fn folder_into_itself(&self, case: PathCase) -> Option<&ItemPath> {
+    pub(crate) fn folder_into_itself(&self, case: PathCase) -> Option<&ItemPath> {
         match self {
             JobSpec::Transfer { kind: OpKind::Copy | OpKind::Move, sources, target: Some(target) } => {
                 transfer::into_itself(sources, target, case)
@@ -125,7 +125,7 @@ impl JobSpec {
     }
 
     /// What the job does (its icon, whether it waits for other jobs on its drives).
-    pub fn kind(&self) -> JobKind {
+    pub(crate) fn kind(&self) -> JobKind {
         match self {
             JobSpec::Transfer { kind: OpKind::Copy, .. } => JobKind::Copy,
             JobSpec::Transfer { kind: OpKind::Move, .. } => JobKind::Move,
@@ -141,7 +141,7 @@ impl JobSpec {
     }
 
     /// The paths whose drives the job reads or writes.
-    pub fn drive_paths(&self) -> Vec<PathBuf> {
+    pub(crate) fn drive_paths(&self) -> Vec<PathBuf> {
         let mut paths = match self {
             JobSpec::Transfer { sources, .. } => sources.iter().map(ItemPath::to_path_buf).collect(),
             JobSpec::Compress { sources, .. } | JobSpec::Links { sources, .. } => sources.clone(),
@@ -165,7 +165,7 @@ impl JobSpec {
 
     /// The local items to count while the job waits, so a small one can start at once (`None`: nothing to count
     /// here, e.g. a server is involved or the job has no sources).
-    pub fn counted_paths(&self) -> Option<Vec<LocalPath>> {
+    pub(crate) fn counted_paths(&self) -> Option<Vec<LocalPath>> {
         let local: Option<Vec<LocalPath>> = match self {
             JobSpec::Transfer { sources, .. } => sources.iter().map(|s| s.local().cloned()).collect(),
             JobSpec::Compress { sources, .. } => sources.iter().map(|p| local_path(p)).collect(),
@@ -177,7 +177,7 @@ impl JobSpec {
     }
 
     /// Starts the job on its own thread. `ctx` answers the conflicts of copies and moves.
-    pub fn start(self, ctx: OpContext) -> std::io::Result<Job> {
+    pub(crate) fn start(self, ctx: OpContext) -> std::io::Result<Job> {
         let platform = filemar_platform::current();
         match self {
             JobSpec::Transfer { kind, sources, target } => job::start(OpRequest { kind, sources, target }, ctx),
@@ -237,7 +237,7 @@ impl JobSpec {
     }
 
     /// The card's texts; `trash` is the platform's name of the trash.
-    pub fn text(&self, trash: &'static str) -> TaskText {
+    pub(crate) fn text(&self, trash: &'static str) -> TaskText {
         // A server path's folder as the lists show it (the server's root is `sftp://host/`).
         let parent = |p: &PathBuf| Place::parent_of(p, false, &ItemRules);
         let (running, done, detail, folders) = match self {

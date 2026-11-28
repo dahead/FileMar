@@ -8,7 +8,7 @@ use filemar_core::folder_colors::{Rgb, next_group_color};
 
 impl Tabs {
     /// Index range of the members of group `id` (empty if it has none).
-    pub fn group_span(&self, id: &str) -> std::ops::Range<usize> {
+    pub(crate) fn group_span(&self, id: &str) -> std::ops::Range<usize> {
         let start = self.tabs.iter().position(|t| t.group.as_deref() == Some(id));
         let Some(start) = start else { return 0..0 };
         let len = self.tabs[start..].iter().take_while(|t| t.group.as_deref() == Some(id)).count();
@@ -16,12 +16,12 @@ impl Tabs {
     }
 
     /// Ids of the member tabs of group `id`.
-    pub fn group_tab_ids(&self, id: &str) -> Vec<u64> {
+    pub(crate) fn group_tab_ids(&self, id: &str) -> Vec<u64> {
         self.tabs[self.group_span(id)].iter().map(|t| t.id).collect()
     }
 
     /// The groups in tab bar order with their tab counts (for the other windows).
-    pub fn group_infos(&self) -> Vec<crate::window_list::GroupInfo> {
+    pub(crate) fn group_infos(&self) -> Vec<crate::window_list::GroupInfo> {
         (self.group_order().iter().filter_map(|id| self.group(id)))
             .map(|g| crate::window_list::GroupInfo {
                 id: g.id.clone(),
@@ -33,7 +33,7 @@ impl Tabs {
     }
 
     /// Moves group `id` before the previous group (`up`) or after the next one; tabs without a group stay.
-    pub fn reorder_group(&mut self, id: &str, up: bool) {
+    pub(crate) fn reorder_group(&mut self, id: &str, up: bool) {
         let order = self.group_order();
         let Some(k) = order.iter().position(|g| g == id) else { return };
         let Some(other) = (if up { k.checked_sub(1).map(|p| &order[p]) } else { order.get(k + 1) }) else { return };
@@ -52,14 +52,14 @@ impl Tabs {
     }
 
     /// Ends every group but `ids` (a window's tabs were replaced); their tabs leave them.
-    pub fn keep_groups(&mut self, ids: &[String]) {
+    pub(crate) fn keep_groups(&mut self, ids: &[String]) {
         self.groups.retain(|g| ids.contains(&g.id));
         self.normalize();
         self.changed = true;
     }
 
     /// A new group without tabs at the end of the bar; returns its id.
-    pub fn new_empty_group(&mut self) -> String {
+    pub(crate) fn new_empty_group(&mut self) -> String {
         let id = self.push_group();
         let end = self.tabs.len();
         self.set_empty_slot(&id, end);
@@ -78,7 +78,7 @@ impl Tabs {
     }
 
     /// Puts tab `index` into a new group (with the other half of its split view); returns the group id.
-    pub fn add_to_new_group(&mut self, index: usize) -> Option<String> {
+    pub(crate) fn add_to_new_group(&mut self, index: usize) -> Option<String> {
         if index >= self.tabs.len() {
             return None;
         }
@@ -101,7 +101,7 @@ impl Tabs {
     /// it); next to a group with tabs it joins at the group's nearer end, since members stand together. A tab
     /// leaving another group first steps right behind that group, a pinned tab right behind the pinned tabs. A split
     /// view joins as a whole.
-    pub fn add_to_group(&mut self, index: usize, id: &str) {
+    pub(crate) fn add_to_group(&mut self, index: usize, id: &str) {
         let Some(tab) = self.tabs.get(index) else { return };
         if self.group(id).is_none() || tab.group.as_deref() == Some(id) {
             return;
@@ -128,7 +128,7 @@ impl Tabs {
 
     /// Opens `paths` as new tabs in the background at the end of group `id`, or (`None`) in a new group right
     /// behind the active tab (behind its group, if it has one). Returns the group's id.
-    pub fn open_in_group(&mut self, paths: &[std::path::PathBuf], id: Option<&str>) -> Option<String> {
+    pub(crate) fn open_in_group(&mut self, paths: &[std::path::PathBuf], id: Option<&str>) -> Option<String> {
         if paths.is_empty() {
             return None;
         }
@@ -159,7 +159,7 @@ impl Tabs {
     }
 
     /// Takes tab `index` (with the other half of its split view) out of its group and puts it right behind the group.
-    pub fn remove_from_group(&mut self, index: usize) {
+    pub(crate) fn remove_from_group(&mut self, index: usize) {
         let Some(gid) = self.tabs.get(index).and_then(|t| t.group.clone()) else { return };
         let ids = self.unit_ids(index);
         let span = self.group_span(&gid);
@@ -174,7 +174,7 @@ impl Tabs {
     }
 
     /// Dissolves group `id`; its tabs stay.
-    pub fn ungroup(&mut self, id: &str) {
+    pub(crate) fn ungroup(&mut self, id: &str) {
         for tab in &mut self.tabs {
             if tab.group.as_deref() == Some(id) {
                 tab.group = None;
@@ -187,7 +187,7 @@ impl Tabs {
 
     /// Collapses or expands group `id`: its tabs disappear into the chip. Collapsing the group of the active tab shows the
     /// nearest tab outside it, if there is one.
-    pub fn toggle_collapsed(&mut self, id: &str) {
+    pub(crate) fn toggle_collapsed(&mut self, id: &str) {
         let span = self.group_span(id);
         if span.is_empty() {
             return;
@@ -208,14 +208,14 @@ impl Tabs {
         self.changed = true;
     }
 
-    pub fn rename_group(&mut self, id: &str, name: &str) {
+    pub(crate) fn rename_group(&mut self, id: &str, name: &str) {
         if let Some(group) = self.group_mut(id) {
             group.name = name.trim().to_owned();
             self.changed = true;
         }
     }
 
-    pub fn recolor_group(&mut self, id: &str, color: Rgb) {
+    pub(crate) fn recolor_group(&mut self, id: &str, color: Rgb) {
         if let Some(group) = self.group_mut(id) {
             group.color = color;
             self.changed = true;
@@ -223,7 +223,7 @@ impl Tabs {
     }
 
     /// Moves group `id` past the neighboring unit on the right (`right`) or left: a tab, a split view or a whole group.
-    pub fn move_group(&mut self, id: &str, right: bool) {
+    pub(crate) fn move_group(&mut self, id: &str, right: bool) {
         let span = self.group_span(id);
         if span.is_empty() {
             self.move_empty_group(id, right);
@@ -246,7 +246,7 @@ impl Tabs {
     }
 
     /// Opens a new tab for `path` at the end of group `id` and shows it; returns its index.
-    pub fn new_tab_in_group(&mut self, id: &str, path: std::path::PathBuf) -> usize {
+    pub(crate) fn new_tab_in_group(&mut self, id: &str, path: std::path::PathBuf) -> usize {
         let at = self.group_end(id);
         self.open(path, Some(at), Some(id.to_owned()), true)
     }

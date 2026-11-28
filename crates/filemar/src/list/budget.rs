@@ -12,11 +12,11 @@ use gpui::{App, EntityId, Global, WeakEntity};
 use std::time::Instant;
 
 /// Bytes the listings that are not on screen may keep, all lists of the process together.
-pub const RETAINED_BYTES: usize = 32 << 20;
+pub(crate) const RETAINED_BYTES: usize = 32 << 20;
 
 /// The lists of the process.
 #[derive(Default)]
-pub struct ListBudget {
+pub(crate) struct ListBudget {
     lists: Vec<WeakEntity<FileList>>,
     scheduled: bool,
     /// The lists every window shows now (the window layer's, [`count_shown_with`]).
@@ -24,7 +24,7 @@ pub struct ListBudget {
 }
 
 /// Installs how the budget learns which lists the windows show (once, at the start).
-pub fn count_shown_with(shown: fn(&App) -> Vec<EntityId>, cx: &mut App) {
+pub(crate) fn count_shown_with(shown: fn(&App) -> Vec<EntityId>, cx: &mut App) {
     cx.default_global::<ListBudget>().shown = Some(shown);
 }
 
@@ -141,7 +141,7 @@ impl FileList {
     }
 
     /// Whether the listing was dropped for the budget and is read again when the list is shown.
-    pub fn is_unloaded(&self) -> bool {
+    pub(crate) fn is_unloaded(&self) -> bool {
         self.unloaded.is_some()
     }
 

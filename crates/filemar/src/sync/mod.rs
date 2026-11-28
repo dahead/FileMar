@@ -3,7 +3,7 @@
 //! to a foreground task that keeps it as the pair's last run in the session. filemar asks for no password: ssh runs
 //! with `BatchMode=yes`, so a server without the user's SSH key fails with a message saying so.
 
-pub mod job;
+pub(crate) mod job;
 
 use crate::shared::Shared;
 use filemar_core::cloud::SyncRun;
@@ -16,13 +16,13 @@ use std::sync::{Mutex, OnceLock};
 
 /// The rsync program as last looked for.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Rsync {
+pub(crate) struct Rsync {
     /// The setting it was found for ("": looked up).
-    pub setting: String,
-    pub program: Option<PathBuf>,
+    pub(crate) setting: String,
+    pub(crate) program: Option<PathBuf>,
     /// The first line of `rsync --version`.
-    pub version: Option<String>,
-    pub style: PathStyle,
+    pub(crate) version: Option<String>,
+    pub(crate) style: PathStyle,
 }
 
 #[derive(Default)]
@@ -44,7 +44,7 @@ fn state() -> std::sync::MutexGuard<'static, State> {
     STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
-pub fn version() -> u64 {
+pub(crate) fn version() -> u64 {
     VERSION.load(Ordering::Relaxed)
 }
 
@@ -56,7 +56,7 @@ fn changed(repaint: Option<&crate::worker::Repaint>) {
 }
 
 /// Starts the task that keeps finished runs in the session and looks for rsync (once per process).
-pub fn init(cx: &mut App) {
+pub(crate) fn init(cx: &mut App) {
     if DONE.get().is_some() {
         return;
     }
@@ -80,7 +80,7 @@ pub fn init(cx: &mut App) {
 }
 
 /// The rsync program for the `setting`; `None` while it is being looked for (a worker looks, then repaints).
-pub fn rsync(setting: &str, repaint: &crate::worker::Repaint) -> Option<Rsync> {
+pub(crate) fn rsync(setting: &str, repaint: &crate::worker::Repaint) -> Option<Rsync> {
     let mut s = state();
     if let Some(found) = s.rsync.as_ref().filter(|r| r.setting == setting) {
         return Some(found.clone());
@@ -122,12 +122,12 @@ fn find(setting: &str) -> Rsync {
     Rsync { setting: setting.to_owned(), program, version, style }
 }
 
-pub fn is_running(pair: &str) -> bool {
+pub(crate) fn is_running(pair: &str) -> bool {
     state().running.iter().any(|p| p == pair)
 }
 
 /// Starts a run of `pair` in the operations panel (nothing when it already runs or rsync is missing).
-pub fn start(pair: &SyncPair, origin: &str, cx: &mut App) -> Result<(), String> {
+pub(crate) fn start(pair: &SyncPair, origin: &str, cx: &mut App) -> Result<(), String> {
     init(cx);
     let shared = Shared::get(cx);
     if let Some(problem) = pair.problem() {

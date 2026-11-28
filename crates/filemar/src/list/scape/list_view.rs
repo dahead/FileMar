@@ -101,12 +101,12 @@ impl FileList {
     }
 
     /// Whether the landscape's camera is in (or flying to) the bird's-eye view.
-    pub fn in_birds_eye(&self) -> bool {
+    pub(crate) fn in_birds_eye(&self) -> bool {
         self.read_views(|v, vcx| v.scape.in_birds_eye(vcx))
     }
 
     /// The number of the FSN view's matches of the filter's text (`None`: not filtering in the FSN view).
-    pub fn fsn_found(&self) -> Option<usize> {
+    pub(crate) fn fsn_found(&self) -> Option<usize> {
         self.read_views(|v, vcx| v.scape.found(vcx))
     }
 
@@ -116,7 +116,7 @@ impl FileList {
     }
 
     /// File operations changed `folders`: the landscape's scanned folders among them are read again.
-    pub fn scape_folders_changed(&mut self, folders: &[PathBuf], cx: &mut Context<Self>) {
+    pub(crate) fn scape_folders_changed(&mut self, folders: &[PathBuf], cx: &mut Context<Self>) {
         self.with_views(cx, |v, vcx, cx| v.scape.made_mut().map(|s| s.folders_changed(vcx, folders, cx)));
     }
 

@@ -115,7 +115,7 @@ impl EntityInputHandler for TextInput {
 }
 
 /// The field's line; drawn inside whatever frame the owner puts around it.
-pub struct TextElement {
+pub(crate) struct TextElement {
     input: Entity<TextInput>,
     palette: &'static Palette,
 }
@@ -131,7 +131,7 @@ pub(super) fn scroll_for(scroll: f32, caret: f32, line: f32, field: f32) -> f32 
     scroll.min(line + CARET - field).max(0.0)
 }
 
-pub struct Prepainted {
+pub(crate) struct Prepainted {
     /// Where the line starts: the field's left edge, moved by the scroll offset.
     origin: gpui::Point<Pixels>,
     line: Option<ShapedLine>,

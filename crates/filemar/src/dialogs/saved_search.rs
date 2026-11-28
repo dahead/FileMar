@@ -18,7 +18,7 @@ use std::path::PathBuf;
 /// Largest count of a relative date range.
 const MAX_COUNT: i64 = 9999;
 
-pub enum SavedSearchEvent {
+pub(crate) enum SavedSearchEvent {
     Cancel,
     Save(Box<SavedSearch>),
 }
@@ -40,7 +40,7 @@ pub(super) enum FolderState {
     Missing,
 }
 
-pub struct SavedSearchDialog {
+pub(crate) struct SavedSearchDialog {
     /// The search being edited (its id stays), or a new one's id.
     pub(super) id: String,
     pub(super) editing: bool,
@@ -79,7 +79,7 @@ impl Focusable for SavedSearchDialog {
 
 impl SavedSearchDialog {
     /// Filled with `search`; `editing` says whether it is stored already (title and Save's text follow).
-    pub fn new(search: SavedSearch, editing: bool, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub(crate) fn new(search: SavedSearch, editing: bool, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let field = |text: &str, placeholder: &str, window: &mut Window, cx: &mut Context<Self>| {
             let placeholder = placeholder.to_owned();
             let input = cx.new(|cx| TextInput::new(window, cx).with_placeholder(placeholder));

@@ -36,32 +36,32 @@ const LINES_PER_NOTCH: f32 = 3.0;
 pub(super) struct Board {
     /// The whole board (title band included) and its rows' area in window coordinates, in the last paint (`None`:
     /// not shown).
-    pub rect: Option<Rect>,
-    pub body: Rect,
+    pub(crate) rect: Option<Rect>,
+    pub(crate) body: Rect,
     /// The divider is dragged: the pointer's x and the board's width at the press, and the width it has now (it
     /// reaches the settings on release).
     resize: Option<(f32, f32)>,
     live: Option<f32>,
     /// The left button went down on the board: its moves and release go to the list's own handling.
-    pub pressed: bool,
+    pub(crate) pressed: bool,
     /// The keyboard is on the board (Tab), not on the map.
-    pub focus: bool,
+    pub(crate) focus: bool,
 }
 
 impl Board {
     /// The pointer belongs to the board (a press on it or on its divider is held).
-    pub fn busy(&self) -> bool {
+    pub(super) fn busy(&self) -> bool {
         self.pressed || self.resize.is_some()
     }
 
     /// Whether the keyboard is on the shown board.
-    pub fn has_keys(&self) -> bool {
+    pub(super) fn has_keys(&self) -> bool {
         self.focus && self.rect.is_some()
     }
 
     /// Splits the view `whole` into the map and the board at the right (as wide as `setting`, 0: the default);
     /// returns the map's area.
-    pub fn split(&mut self, whole: Rect, setting: f32) -> Rect {
+    pub(super) fn split(&mut self, whole: Rect, setting: f32) -> Rect {
         if whole.width() < tm::BOARD_VIEW_MIN {
             self.rect = None;
             return whole;
@@ -74,18 +74,18 @@ impl Board {
     }
 
     /// Whether `p` is on the board's divider (or the divider is dragged).
-    pub fn on_divider(&self, p: V2) -> bool {
+    pub(super) fn on_divider(&self, p: V2) -> bool {
         self.resize.is_some()
             || self.rect.is_some_and(|r| (p.x - r.left()).abs() <= tm::BOARD_GRIP && p.y >= r.top() && p.y < r.bottom())
     }
 
     /// Whether the board's rows hold window point `p`.
-    pub fn holds(&self, p: V2) -> bool {
+    pub(super) fn holds(&self, p: V2) -> bool {
         self.rect.is_some() && self.body.contains(p)
     }
 
     /// The row of the board under window point `p`.
-    pub fn row_at(&self, core: &ListCore, p: V2) -> Option<usize> {
+    pub(super) fn row_at(&self, core: &ListCore, p: V2) -> Option<usize> {
         if !self.holds(p) || core.scroll.on_bar(p) {
             return None;
         }

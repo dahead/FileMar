@@ -20,7 +20,7 @@ const OPTION_PURGE_DELAY: libmimalloc_sys::mi_option_t = 15;
 const PURGE_DELAY_MS: std::ffi::c_long = 10;
 
 /// Sets the allocator up; first thing in `main`.
-pub fn configure() {
+pub(crate) fn configure() {
     #[cfg(feature = "mimalloc")]
     // SAFETY: a plain option setter of mimalloc; any value is valid, it only changes when memory is purged.
     unsafe {
@@ -39,7 +39,7 @@ thread_local! {
 
 /// Called by every frame (`Root::render`): [`IDLE_RELEASE`] after the last one, freed memory goes back to the OS
 /// ([`release_free_memory`], once per pause; an idle filemar wakes for nothing).
-pub fn activity(cx: &gpui::App) {
+pub(crate) fn activity(cx: &gpui::App) {
     let now = std::time::Instant::now();
     LAST_ACTIVITY.set(Some(now));
     if RELEASE_PENDING.replace(true) {
@@ -65,7 +65,7 @@ pub fn activity(cx: &gpui::App) {
 
 /// Gives the memory freed so far back to the OS at once: the empty pages the calling thread's heap still keeps,
 /// and the freed ranges of every arena without waiting for their purge delay. Once per pause on the UI thread.
-pub fn release_free_memory() {
+pub(crate) fn release_free_memory() {
     #[cfg(feature = "mimalloc")]
     // SAFETY: mimalloc's collect of the calling thread's heap; no pointers are passed.
     unsafe {

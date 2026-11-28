@@ -19,7 +19,7 @@ use gpui::{
 };
 
 /// The two sliders of the page; they save when released (not on every step of a drag).
-pub struct Sliders {
+pub(super) struct Sliders {
     large_icons: Entity<Slider>,
     scroll_lines: Entity<Slider>,
     _subs: [Subscription; 2],
@@ -47,7 +47,7 @@ impl Sliders {
 
 /// The Files and folders page: deleting, the operation cards, the search box. Hidden items and thumbnails are
 /// switched where they show (View menu, command bar, shortcut, palette), not here.
-pub fn files(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
+pub(super) fn files(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
     r.section(t("prefs.items"));
     r.toggle(
         t("prefs.confirm_delete_permanently"),
@@ -68,7 +68,7 @@ pub fn files(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
 }
 
 /// The View page: the default view, icon size and scrolling, sorting, the details view's columns.
-pub fn view(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, cx: &mut Context<SettingsDialog>) {
+pub(super) fn view(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, cx: &mut Context<SettingsDialog>) {
     r.section(t("common.view"));
     let views = [
         ViewMode::Details,
@@ -213,7 +213,7 @@ fn columns(r: &mut Rows, s: &Settings) {
 }
 
 /// The Layout page's panes (the navigation pane's sections follow).
-pub fn panes(r: &mut Rows, s: &Settings) {
+pub(super) fn panes(r: &mut Rows, s: &Settings) {
     r.section(t("prefs.panes"));
     r.toggle(Command::get(Cmd::Sidebar).text(), "", s.show_sidebar, |s, v| s.show_sidebar = v);
     r.toggle(Command::get(Cmd::PreviewPane).text(), "", s.show_preview, |s, v| s.show_preview = v);
@@ -251,7 +251,7 @@ fn column_label(c: Column) -> &'static str {
     })
 }
 
-pub fn shell(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
+pub(super) fn shell(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
     r.section(t("common.default_shell"));
     let shells = Shared::get(cx).shell_list().unwrap_or_default();
     if shells.is_empty() {

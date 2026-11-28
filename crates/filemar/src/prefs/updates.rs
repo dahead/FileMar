@@ -19,7 +19,7 @@ use std::rc::Rc;
 
 /// Where the update stands.
 #[derive(Clone, Debug, Default)]
-pub enum UpdatePhase {
+pub(crate) enum UpdatePhase {
     #[default]
     Idle,
     Checking,
@@ -40,15 +40,15 @@ pub enum UpdatePhase {
 }
 
 #[derive(Clone, Debug, Default)]
-pub struct UpdateState {
-    pub phase: UpdatePhase,
+pub(crate) struct UpdateState {
+    pub(crate) phase: UpdatePhase,
     /// "14:05" of the last check.
-    pub checked_at: Option<String>,
+    pub(crate) checked_at: Option<String>,
 }
 
 /// What the updates page needs from the self-update. The host refreshes the windows when its state changes
 /// (download progress), so the page follows.
-pub trait UpdateHost {
+pub(crate) trait UpdateHost {
     fn state(&self, cx: &App) -> UpdateState;
     /// Installed by a package manager: filemar only points to the new version.
     fn managed(&self, cx: &App) -> bool;
@@ -65,7 +65,13 @@ pub trait UpdateHost {
 
 /// The state of the update with the buttons for the next step, the automatic checks, then where else filemar looks
 /// for new versions.
-pub fn rows(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, window: &mut Window, cx: &mut Context<SettingsDialog>) {
+pub(crate) fn rows(
+    r: &mut Rows,
+    s: &Settings,
+    d: &mut SettingsDialog,
+    window: &mut Window,
+    cx: &mut Context<SettingsDialog>,
+) {
     let host = d.update_host.clone();
     r.section(t("prefs.updates"));
     if r.visible(&[t("prefs.check_now"), t("prefs.update_now"), t("prefs.version"), t("prefs.skip_version")]) {

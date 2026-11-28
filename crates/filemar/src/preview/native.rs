@@ -7,14 +7,14 @@ use filemar_platform::preview_host::{NativePreview, PixelRect};
 use gpui::{Bounds, Context, Pixels, Task, Window};
 
 /// The host and the task that repaints the owner on its state changes. Dropping it removes the native window.
-pub struct NativeSlot {
+pub(super) struct NativeSlot {
     host: Box<dyn NativePreview>,
     _pump: Task<()>,
 }
 
 impl NativeSlot {
     /// Attaches the system's preview host to `window`; `None` where the system has none.
-    pub fn attach<V: 'static>(window: &mut Window, cx: &mut Context<V>) -> Option<NativeSlot> {
+    pub(super) fn attach<V: 'static>(window: &mut Window, cx: &mut Context<V>) -> Option<NativeSlot> {
         use futures::StreamExt as _;
         use raw_window_handle::{HasDisplayHandle as _, HasWindowHandle as _};
         let chrome = filemar_platform::ui_thread();
@@ -39,7 +39,7 @@ impl NativeSlot {
     /// Puts the native preview of `preview`'s target over the reserved area while `visible`, else hides it, and
     /// hands the host's state to the body. Call after the body was built this frame: until the area is known (the
     /// first frame of a native preview) this asks for one more frame.
-    pub fn place(&mut self, preview: &mut Preview, visible: bool, window: &mut Window) {
+    pub(super) fn place(&mut self, preview: &mut Preview, visible: bool, window: &mut Window) {
         preview.native_state = self.host.state();
         let area = preview.native_area();
         if area.is_none() && matches!(preview.content, Content::Native(_)) {
@@ -53,7 +53,7 @@ impl NativeSlot {
         }
     }
 
-    pub fn hide(&mut self) {
+    pub(super) fn hide(&mut self) {
         self.host.hide();
     }
 }

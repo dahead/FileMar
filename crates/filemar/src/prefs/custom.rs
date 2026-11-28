@@ -42,7 +42,7 @@ const FIELDS: [(&str, &str, FieldAccess); 5] = [
 ];
 
 #[derive(Default)]
-pub struct CustomPage {
+pub(super) struct CustomPage {
     /// The command whose details are shown.
     expanded: Option<usize>,
     /// The last deleted command and where it was (offered for undo).
@@ -52,7 +52,7 @@ pub struct CustomPage {
 
 impl CustomPage {
     /// Drops the text fields and closes the details (the settings were replaced).
-    pub fn forget_fields(&mut self) {
+    pub(super) fn forget_fields(&mut self) {
         self.fields = None;
         self.expanded = None;
         self.deleted = None;
@@ -96,7 +96,13 @@ impl CustomPage {
     }
 }
 
-pub fn rows(d: &mut SettingsDialog, r: &mut Rows, s: &Settings, window: &mut Window, cx: &mut Context<SettingsDialog>) {
+pub(super) fn rows(
+    d: &mut SettingsDialog,
+    r: &mut Rows,
+    s: &Settings,
+    window: &mut Window,
+    cx: &mut Context<SettingsDialog>,
+) {
     let p = r.p;
     r.section(t("common.custom_commands"));
     let run_as_admin = filemar_platform::current().launcher().elevation().is_some();

@@ -18,7 +18,7 @@ struct Account {
     folders: Vec<String>,
 }
 
-pub fn rows(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
+pub(super) fn rows(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
     r.section(t("prefs.cloud_navigation_pane"));
     let found = found(cx);
     let help = t("prefs.cloud_supported_clients");

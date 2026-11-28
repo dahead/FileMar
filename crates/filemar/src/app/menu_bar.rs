@@ -22,7 +22,7 @@ use gpui::{
 
 /// Menu bar state of a window.
 #[derive(Default)]
-pub struct MenuBarState {
+pub(super) struct MenuBarState {
     /// Shown with Alt/F10 while `always_show_menu` is off.
     open: bool,
     /// The open menu of the bar.
@@ -236,7 +236,7 @@ impl Root {
 
     /// The entries of `menu`: its commands in table order, separators between groups, submenus; what cannot run now
     /// is left out (`menu::prune`).
-    pub fn menu_entries(&self, menu: Menu, window: &Window, cx: &mut Context<Self>) -> Vec<MenuEntry> {
+    pub(crate) fn menu_entries(&self, menu: Menu, window: &Window, cx: &mut Context<Self>) -> Vec<MenuEntry> {
         let items: Vec<&Command> = COMMANDS.iter().filter(|c| c.shown() && c.menu == menu).collect();
         let mut out = Vec::with_capacity(items.len() + 8);
         let mut last_group = None;
@@ -274,7 +274,7 @@ impl Root {
     }
 
     /// A menu entry that runs `cmd`, with its shortcut, check mark and enabled state.
-    pub fn command_entry(&self, cmd: Cmd, window: &Window, cx: &mut Context<Self>) -> MenuEntry {
+    pub(crate) fn command_entry(&self, cmd: Cmd, window: &Window, cx: &mut Context<Self>) -> MenuEntry {
         let entity = cx.entity();
         let command = Command::get(cmd);
         let mut entry = MenuEntry::item(command.text(), move |window, cx| {

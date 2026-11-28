@@ -12,7 +12,7 @@ use gpui::{
 
 /// A container that scrolls vertically; put it in a parent with a bounded height (`flex_1().min_h_0()`). A control
 /// inside it that gets the keyboard focus by Tab is scrolled into view.
-pub fn scroll_y(id: impl Into<ElementId>, handle: &ScrollHandle) -> Stateful<Div> {
+pub(crate) fn scroll_y(id: impl Into<ElementId>, handle: &ScrollHandle) -> Stateful<Div> {
     div()
         .on_children_prepainted(super::focus::reveal_listener(handle.clone()))
         .id(id)
@@ -25,7 +25,7 @@ pub fn scroll_y(id: impl Into<ElementId>, handle: &ScrollHandle) -> Stateful<Div
 /// `children` scrolling vertically with an overlay scroll bar on the right (`right` keeps space for it); fills its
 /// parent. The children sit directly in the scrolling container, so [`ScrollHandle::scroll_to_top_of_item`] finds
 /// each one by its index.
-pub fn scroll_area(
+pub(crate) fn scroll_area(
     id: impl Into<ElementId>,
     handle: &ScrollHandle,
     children: Vec<AnyElement>,
@@ -82,7 +82,7 @@ impl Bar {
 
 /// A vertical overlay scroll bar for `handle`, or `None` when everything fits. Dragging the thumb scrolls (the drag
 /// goes on outside the bar until the button is released); a press beside the thumb moves it there.
-pub fn scrollbar(handle: &ScrollHandle, p: &Palette) -> Option<AnyElement> {
+pub(crate) fn scrollbar(handle: &ScrollHandle, p: &Palette) -> Option<AnyElement> {
     Bar::of(handle)?;
     let (rest, active) = (mix(p.layer, p.text, 0.35), mix(p.layer, p.text, 0.55));
     let handle = handle.clone();

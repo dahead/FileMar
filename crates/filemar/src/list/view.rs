@@ -26,25 +26,25 @@ pub(super) enum KeyUse {
 /// What a drag over the list found.
 pub(super) struct DragOver {
     /// The folder a drop goes to; `None` refuses it.
-    pub target: Option<PathBuf>,
+    pub(crate) target: Option<PathBuf>,
     /// The view's own drop highlight changed (the list's drop row is compared by the list).
-    pub changed: bool,
+    pub(crate) changed: bool,
 }
 
 /// A view's own tooltip: where it points (window coordinates), an id that tells tips apart, and its text.
 pub(super) struct ViewTip {
-    pub rect: Rect,
-    pub id: (&'static str, usize),
-    pub text: SharedString,
+    pub(crate) rect: Rect,
+    pub(crate) id: (&'static str, usize),
+    pub(crate) text: SharedString,
 }
 
 /// What [`ListView::advance`] leaves for the [`ListView::paint`] of the same frame.
 #[derive(Clone, Copy)]
 pub(super) struct FrameInfo {
     /// The frame's time ([`crate::anim::now`]).
-    pub now: f64,
+    pub(crate) now: f64,
     /// Another frame follows already (something moved or arrived while advancing).
-    pub more: bool,
+    pub(crate) more: bool,
 }
 
 pub(super) trait ListView {
@@ -281,12 +281,12 @@ impl FileList {
     }
 
     /// Runs `cmd` if it is a command of the shown view; returns whether it was.
-    pub fn view_command(&mut self, cmd: Cmd, cx: &mut Context<Self>) -> bool {
+    pub(crate) fn view_command(&mut self, cmd: Cmd, cx: &mut Context<Self>) -> bool {
         self.with_view(cx, |v, vcx, cx| v.command(vcx, cmd, cx))
     }
 
     /// Whether `cmd`, a command of the shown view, can run now (`None`: not one of its commands).
-    pub fn view_command_state(&self, cmd: Cmd) -> Option<bool> {
+    pub(crate) fn view_command_state(&self, cmd: Cmd) -> Option<bool> {
         self.read_view(|v, vcx| v.command_state(vcx, cmd))
     }
 

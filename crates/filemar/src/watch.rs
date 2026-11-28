@@ -25,7 +25,7 @@ const MAX_DELAY: Duration = Duration::from_millis(500);
 const MAX_ENTRIES: usize = 20_000;
 
 #[derive(Clone)]
-pub enum Changed {
+pub(crate) enum Changed {
     /// These entries of the folder changed, appeared or disappeared.
     Entries(Vec<OsString>),
     /// Read the whole folder again.
@@ -34,7 +34,7 @@ pub enum Changed {
 
 /// What hears of the changes of the folder a list shows, with the list it belongs to (dropped once that is gone).
 #[derive(Clone)]
-pub struct Listener {
+pub(crate) struct Listener {
     owner: AnyWeakEntity,
     hear: Rc<Hear>,
 }
@@ -44,7 +44,7 @@ type Hear = dyn Fn(&Changed, &mut App);
 
 impl Listener {
     /// Calls `hear` on `owner` (while it lives) with each change.
-    pub fn new<T: 'static>(owner: WeakEntity<T>, hear: fn(&mut T, Changed, &mut Context<T>)) -> Self {
+    pub(crate) fn new<T: 'static>(owner: WeakEntity<T>, hear: fn(&mut T, Changed, &mut Context<T>)) -> Self {
         let weak = owner.clone();
         let hear = Rc::new(move |what: &Changed, cx: &mut App| {
             let _ = weak.update(cx, |t, cx| hear(t, what.clone(), cx));
@@ -60,7 +60,7 @@ struct EveryChange(fn(&Path, Option<&[OsString]>, &mut App));
 impl Global for EveryChange {}
 
 /// Installs how every window hears of a folder's change (once, at the start).
-pub fn on_every_change(tell: fn(&Path, Option<&[OsString]>, &mut App), cx: &mut App) {
+pub(crate) fn on_every_change(tell: fn(&Path, Option<&[OsString]>, &mut App), cx: &mut App) {
     cx.set_global(EveryChange(tell));
 }
 
@@ -86,7 +86,7 @@ struct Wanted {
     of_lists: Vec<PathBuf>,
 }
 
-pub struct FolderWatch {
+pub(crate) struct FolderWatch {
     /// To the thread that owns the OS watcher: adding a watch is I/O (an unreachable share blocks for its
     /// timeout), never done on the UI thread. `None` when the watcher could not be made.
     requests: Option<Sender<Wanted>>,
@@ -161,7 +161,7 @@ impl FolderWatch {
     }
 
     /// The list of `list` now shows `folder` (`None`: nothing, or a folder that cannot be watched: ZIP, virtual).
-    pub fn show(list: Listener, folder: Option<&filemar_fs::path::LocalPath>, cx: &mut App) {
+    pub(crate) fn show(list: Listener, folder: Option<&filemar_fs::path::LocalPath>, cx: &mut App) {
         FolderWatch::ensure(cx);
         cx.update_global::<FolderWatch, _>(|w, _| {
             let id = list.owner.entity_id();
@@ -174,7 +174,7 @@ impl FolderWatch {
     }
 
     /// `window` now has `folders` expanded in its navigation pane (all of them, replacing the ones before).
-    pub fn watch_for_window(window: AnyWeakEntity, folders: Vec<PathBuf>, cx: &mut App) {
+    pub(crate) fn watch_for_window(window: AnyWeakEntity, folders: Vec<PathBuf>, cx: &mut App) {
         FolderWatch::ensure(cx);
         cx.update_global::<FolderWatch, _>(|w, _| {
             w.windows.retain(|(other, _)| other.entity_id() != window.entity_id() && other.is_upgradable());
@@ -186,7 +186,7 @@ impl FolderWatch {
     }
 
     /// The list `id` went away (its tab closed).
-    pub fn forget(id: gpui::EntityId, cx: &mut App) {
+    pub(crate) fn forget(id: gpui::EntityId, cx: &mut App) {
         if cx.has_global::<FolderWatch>() {
             cx.update_global::<FolderWatch, _>(|w, _| {
                 w.lists.retain(|(l, _)| l.owner.entity_id() != id);

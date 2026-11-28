@@ -12,7 +12,7 @@ use gpui::{
     KeyDownEvent, ParentElement as _, Render, StatefulInteractiveElement as _, Styled as _, Window, div, px,
 };
 
-pub enum TagEditEvent {
+pub(crate) enum TagEditEvent {
     Cancel,
     /// The tag `old` (`None`: a new one) is now called `name` and has `color`.
     Done {
@@ -22,7 +22,7 @@ pub enum TagEditEvent {
     },
 }
 
-pub struct TagEdit {
+pub(crate) struct TagEdit {
     old: Option<String>,
     color: Rgb,
     input: Entity<TextInput>,
@@ -40,7 +40,13 @@ impl Focusable for TagEdit {
 
 impl TagEdit {
     /// Edits the tag `old` (or makes a new one with `old = None`) starting with `name` and `color`.
-    pub fn new(old: Option<String>, name: &str, color: Rgb, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub(crate) fn new(
+        old: Option<String>,
+        name: &str,
+        color: Rgb,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let input = cx.new(|cx| {
             let mut input = TextInput::new(window, cx).with_placeholder(t("tags.e_g_project"));
             input.set_text(name, cx);

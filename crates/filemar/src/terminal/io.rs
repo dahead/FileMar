@@ -12,7 +12,7 @@ use std::sync::mpsc::{self, Sender};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 /// Messages to the starter/writer thread.
-pub enum Ctl {
+pub(super) enum Ctl {
     Write(Vec<u8>),
     /// A command for the shell itself (`cd`): written only while the shell has the terminal, never into a program
     /// running in it (a Python prompt, ssh, a password question).
@@ -22,32 +22,32 @@ pub enum Ctl {
 }
 
 /// State shared between a session and its threads.
-pub struct IoShared {
+pub(super) struct IoShared {
     /// Wakes the session on the UI thread (it merges wake-ups and redraws once).
     wake: super::Wake,
     /// The shell's output ended (it exited or was killed).
-    pub exited: AtomicBool,
+    pub(crate) exited: AtomicBool,
     /// The shell could not be started; the terminal shows why.
-    pub failed: AtomicBool,
+    pub(crate) failed: AtomicBool,
 }
 
 impl IoShared {
-    pub fn new(wake: super::Wake) -> Arc<IoShared> {
+    pub(super) fn new(wake: super::Wake) -> Arc<IoShared> {
         Arc::new(IoShared { wake, exited: AtomicBool::new(false), failed: AtomicBool::new(false) })
     }
 
-    pub fn repaint(&self) {
+    pub(super) fn repaint(&self) {
         (self.wake)();
     }
 }
 
-pub fn lock(term: &Mutex<Term>) -> MutexGuard<'_, Term> {
+pub(super) fn lock(term: &Mutex<Term>) -> MutexGuard<'_, Term> {
     // A panic while parsing leaves a usable grid behind; keep showing it.
     term.lock().unwrap_or_else(|e| e.into_inner())
 }
 
 /// Starts `shell` in `dir` on a background thread; returns the channel for input, resizes and ending it.
-pub fn start(
+pub(super) fn start(
     shell: ShellInfo,
     dir: LocalPath,
     size: PtySize,
@@ -145,7 +145,7 @@ fn read_output(mut reader: Box<dyn Read + Send>, term: Arc<Mutex<Term>>, shared:
 }
 
 /// Shows `message` in the terminal and marks the session as failed (it stays open so the message can be read).
-pub fn fail(term: &Mutex<Term>, shared: &IoShared, message: &str) {
+pub(super) fn fail(term: &Mutex<Term>, shared: &IoShared, message: &str) {
     lock(term).feed(format!("\x1b[31m{message}\x1b[0m\r\n").as_bytes());
     fail_now(shared);
 }

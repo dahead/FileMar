@@ -23,14 +23,14 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Mode {
+pub(crate) enum Mode {
     Flyout,
     Panel,
 }
 
 /// The window a shelf view is in, as the view needs it: running a command, showing an item in its folder, the folder
 /// the shelf's actions would go to. The window makes it with its own handle.
-pub trait ShelfWindow {
+pub(crate) trait ShelfWindow {
     /// The window's view (an icon that is not ready yet draws it again when it is).
     fn id(&self) -> EntityId;
     fn command(&self, cmd: Cmd, window: &mut Window, cx: &mut App);
@@ -40,9 +40,9 @@ pub trait ShelfWindow {
     fn target(&self, cx: &App) -> Option<PathBuf>;
 }
 
-pub struct ShelfView {
+pub(crate) struct ShelfView {
     pub(super) window: Rc<dyn ShelfWindow>,
-    pub mode: Mode,
+    pub(crate) mode: Mode,
     rows: Rows,
     scroll: ScrollHandle,
     drag: FileDrag,
@@ -61,7 +61,7 @@ impl DragSource for ShelfView {
 }
 
 impl ShelfView {
-    pub fn new(window: Rc<dyn ShelfWindow>) -> Self {
+    pub(crate) fn new(window: Rc<dyn ShelfWindow>) -> Self {
         ShelfView {
             window,
             mode: Mode::Flyout,
@@ -286,7 +286,7 @@ impl ShelfView {
 
 impl ShelfView {
     /// How tall the view wants to be for the shelf as it is (the flyout takes this, up to its share of the window).
-    pub fn wanted_height(&self, cx: &App) -> f32 {
+    pub(crate) fn wanted_height(&self, cx: &App) -> f32 {
         let shelf = crate::shelf::get(cx);
         let header = m::TOOL_BUTTON + 4.0;
         if shelf.is_empty() {
@@ -342,7 +342,7 @@ impl Render for ShelfView {
 }
 
 /// The folder's name for a caption: its last part, or the whole path for a root.
-pub fn folder_name(folder: &Path) -> String {
+pub(super) fn folder_name(folder: &Path) -> String {
     folder.file_name().map_or_else(|| folder.to_string_lossy(), |n| n.to_string_lossy()).into_owned()
 }
 

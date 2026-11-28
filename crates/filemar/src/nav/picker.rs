@@ -10,32 +10,32 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 #[derive(Clone, Debug, PartialEq)]
-pub enum Subfolders {
+pub(crate) enum Subfolders {
     Ready(Arc<Vec<String>>),
     Failed(String),
 }
 
 #[derive(Default)]
-pub struct Picker {
+pub(crate) struct Picker {
     last: Option<(PathBuf, bool, Subfolders)>,
     /// The chevron whose picker is open (index of its crumb) and its folder.
-    pub open: Option<(usize, PathBuf)>,
+    pub(crate) open: Option<(usize, PathBuf)>,
 }
 
 impl Picker {
     /// The cached subfolders of `folder`, if they were read last.
-    pub fn cached(&self, folder: &Path, hidden: bool) -> Option<Subfolders> {
+    pub(crate) fn cached(&self, folder: &Path, hidden: bool) -> Option<Subfolders> {
         self.last.as_ref().filter(|(f, h, _)| f == folder && *h == hidden).map(|(_, _, s)| s.clone())
     }
 
-    pub fn store(&mut self, folder: PathBuf, hidden: bool, result: Subfolders) {
+    pub(crate) fn store(&mut self, folder: PathBuf, hidden: bool, result: Subfolders) {
         self.last = Some((folder, hidden, result));
     }
 }
 
 /// Reads the subfolder names of `folder` on a thread of its own: an unreachable server blocks only that thread,
 /// not GPUI's shared background pool.
-pub fn read_in_thread(
+pub(crate) fn read_in_thread(
     folder: PathBuf,
     hidden: bool,
     reader: Arc<dyn DirReader>,

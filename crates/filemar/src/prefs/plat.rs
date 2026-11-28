@@ -33,7 +33,7 @@ fn action_label(a: Action) -> &'static str {
     })
 }
 
-pub fn view(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
+pub(super) fn view(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
     r.section(Command::get(Cmd::View(ViewMode::Platformer)).text());
     let p = &s.plat;
     let pixels = [
@@ -47,7 +47,7 @@ pub fn view(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
 }
 
 /// The key of every action (Keyboard shortcuts page).
-pub fn keys(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
+pub(super) fn keys(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
     let p = &s.plat;
     r.section(t("plat.keys"));
     r.help(t("plat.keys_help"));

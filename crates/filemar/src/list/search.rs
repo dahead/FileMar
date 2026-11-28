@@ -18,7 +18,7 @@ use std::time::{Duration, Instant};
 
 /// What the search box does with its text.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub enum Scope {
+pub(crate) enum Scope {
     /// Filter the shown folder (live, per keystroke).
     #[default]
     Folder,
@@ -29,7 +29,7 @@ pub enum Scope {
 }
 
 impl Scope {
-    pub fn label(self) -> &'static str {
+    pub(crate) fn label(self) -> &'static str {
         match self {
             Scope::Folder => filemar_i18n::t("common.this_folder"),
             Scope::Subfolders => filemar_i18n::t("common.subfolders"),
@@ -40,25 +40,25 @@ impl Scope {
 
 /// The search results shown by a list.
 pub(super) struct Results {
-    pub scope: Scope,
-    pub query: String,
+    pub(crate) scope: Scope,
+    pub(crate) query: String,
     /// The folder searched below (the shown folder, or a saved search's folder): a local folder lends the hits'
     /// paths to the system.
-    pub root: Place,
+    pub(crate) root: Place,
     /// The saved search these are the results of, as it was when the search started.
-    pub saved: Option<Box<SavedSearch>>,
+    pub(crate) saved: Option<Box<SavedSearch>>,
     /// The folder the running search is in.
-    pub current: Option<PathBuf>,
+    pub(crate) current: Option<PathBuf>,
     /// Folders of the hits, relative to the searched folder ("" = the folder itself).
-    pub dirs: Vec<String>,
+    pub(crate) dirs: Vec<String>,
     /// Folder id per item.
-    pub item_dir: ItemVec<u32>,
+    pub(crate) item_dir: ItemVec<u32>,
     /// First matching line per item ("12: text"); empty for a search by name.
-    pub matches: ItemVec<String>,
+    pub(crate) matches: ItemVec<String>,
     rx: Option<Receiver<Msg>>,
     control: Control,
-    pub started: Instant,
-    pub elapsed: Option<Duration>,
+    pub(crate) started: Instant,
+    pub(crate) elapsed: Option<Duration>,
 }
 
 impl Drop for Results {
@@ -68,28 +68,28 @@ impl Drop for Results {
 }
 
 impl Results {
-    pub fn is_running(&self) -> bool {
+    pub(super) fn is_running(&self) -> bool {
         self.rx.is_some()
     }
 }
 
 impl FileList {
-    pub fn search_scope(&self) -> Option<Scope> {
+    pub(crate) fn search_scope(&self) -> Option<Scope> {
         self.search.as_ref().map(|r| r.scope)
     }
 
     /// How long the finished search took.
-    pub fn search_elapsed(&self) -> Option<Duration> {
+    pub(crate) fn search_elapsed(&self) -> Option<Duration> {
         self.search.as_ref().and_then(|r| r.elapsed)
     }
 
-    pub fn is_search_running(&self) -> bool {
+    pub(crate) fn is_search_running(&self) -> bool {
         self.info().is_search_running()
     }
 
     /// The folder the running search is in, for the text beside the hit count: below the searched folder relative
     /// to it (its own name for the folder itself).
-    pub fn search_location(&self) -> Option<String> {
+    pub(crate) fn search_location(&self) -> Option<String> {
         let r = self.search.as_ref()?;
         let current = r.current.as_deref()?;
         let shown = match current.strip_prefix(r.root.path()) {
@@ -100,7 +100,7 @@ impl FileList {
     }
 
     /// Starts (or restarts) a search below the shown folder; an empty query leaves the search.
-    pub fn start_search(&mut self, scope: Scope, query: &str, cx: &mut Context<Self>) {
+    pub(crate) fn start_search(&mut self, scope: Scope, query: &str, cx: &mut Context<Self>) {
         if scope == Scope::Folder || query.trim().is_empty() {
             self.leave_search(cx);
             return;
@@ -187,7 +187,7 @@ impl FileList {
     }
 
     /// Shows the folder again instead of the search results (from the cache, at once); the search box keeps its text.
-    pub fn leave_search(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn leave_search(&mut self, cx: &mut Context<Self>) {
         // A saved search's view is its results: the search box only filters them.
         if self.search.is_none() || self.in_saved_search() {
             return;
@@ -200,7 +200,7 @@ impl FileList {
     }
 
     /// Stops a running search, keeping the hits found so far.
-    pub fn stop_search(&mut self) {
+    pub(crate) fn stop_search(&mut self) {
         if let Some(r) = &mut self.search {
             r.control.cancel();
         }

@@ -6,7 +6,7 @@ use filemar_core::session::{TabGroup, TabState};
 use std::path::PathBuf;
 
 /// The saved state of a tab. Fields this port does not model yet (terminals) come from the restored state.
-pub fn tab_state(tab: &Tab) -> TabState {
+pub(crate) fn tab_state(tab: &Tab) -> TabState {
     TabState {
         path: tab.path().to_string_lossy().into_owned(),
         group_id: tab.group.clone(),
@@ -21,7 +21,7 @@ pub fn tab_state(tab: &Tab) -> TabState {
 
 /// The saved states of `tabs` in order; a split view is saved as its left half marked `split` (only when its
 /// right half is the next tab of `tabs`).
-pub fn tab_states<'a>(tabs: impl IntoIterator<Item = &'a Tab>) -> Vec<TabState> {
+pub(crate) fn tab_states<'a>(tabs: impl IntoIterator<Item = &'a Tab>) -> Vec<TabState> {
     let tabs: Vec<&Tab> = tabs.into_iter().collect();
     let mut states: Vec<TabState> = tabs.iter().map(|t| tab_state(t)).collect();
     for (i, pair) in tabs.windows(2).enumerate() {
@@ -33,7 +33,7 @@ pub fn tab_states<'a>(tabs: impl IntoIterator<Item = &'a Tab>) -> Vec<TabState> 
 /// Tabs from saved states, with their split views paired again, and the index of the active one (`active` among
 /// `states`). Tabs with an empty folder are left out: a split view loses its pairing with such a half, and when the
 /// active tab is one of them, the next tab kept (else the one before) is active.
-pub fn tabs_from_states(states: Vec<TabState>, active: usize) -> (Vec<Tab>, usize) {
+pub(crate) fn tabs_from_states(states: Vec<TabState>, active: usize) -> (Vec<Tab>, usize) {
     let mut tabs: Vec<Tab> = states.into_iter().map(tab_from_state).collect();
     for i in 1..tabs.len() {
         if tabs[i - 1].saved.split {
@@ -68,7 +68,7 @@ pub fn tabs_from_states(states: Vec<TabState>, active: usize) -> (Vec<Tab>, usiz
 }
 
 /// A tab from its saved state; its folder is read when the tab is first shown.
-pub fn tab_from_state(state: TabState) -> Tab {
+pub(crate) fn tab_from_state(state: TabState) -> Tab {
     Tab {
         id: new_tab_id(),
         place: crate::archive::place(PathBuf::from(&state.path)),
@@ -97,13 +97,13 @@ fn compare_results(tabs: &[TabState]) -> Vec<crate::compared::SharedResult> {
 
 impl Tabs {
     /// Tabs from a saved window or a bundle moved from another window.
-    pub fn from_bundle(bundle: TabBundle) -> Tabs {
+    pub(crate) fn from_bundle(bundle: TabBundle) -> Tabs {
         let (tabs, active) = tabs_from_states(bundle.tabs, bundle.active);
         Tabs::new(tabs, bundle.groups.into_iter().map(Group::from).collect(), active)
     }
 
     /// All tabs as a bundle (session saving, a window merging into another one).
-    pub fn bundle(&self) -> TabBundle {
+    pub(crate) fn bundle(&self) -> TabBundle {
         let tabs = tab_states(&self.tabs);
         TabBundle {
             results: compare_results(&tabs),
@@ -116,7 +116,7 @@ impl Tabs {
     /// Removes the tabs `ids` and returns them as a bundle (moving them to another window). A group goes along
     /// with its name and color when all its tabs move – a dragged group, or a tab that is its group's only member;
     /// a tab leaving a group that keeps other tabs leaves the group. A group without tabs stays.
-    pub fn take_bundle(&mut self, ids: &[u64]) -> TabBundle {
+    pub(crate) fn take_bundle(&mut self, ids: &[u64]) -> TabBundle {
         let groups: Vec<TabGroup> = self
             .groups
             .iter()
@@ -140,7 +140,7 @@ impl Tabs {
     /// Inserts the tabs of `bundle` at `at` and shows the bundle's active one (a loaded tab session shows the tab
     /// that was active when it was saved). Groups keep their id when this window has no group with that id, else
     /// the tabs join the existing group. Returns the new tabs' ids in the bundle's order.
-    pub fn insert_bundle(&mut self, bundle: TabBundle, at: usize) -> Vec<u64> {
+    pub(crate) fn insert_bundle(&mut self, bundle: TabBundle, at: usize) -> Vec<u64> {
         let at = at.min(self.tabs.len());
         for group in bundle.groups {
             if self.group(&group.id).is_none() {

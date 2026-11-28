@@ -11,26 +11,26 @@ use std::path::{Path, PathBuf};
 
 /// What a cloud row stands for (hiding, its tooltip, the rsync pair's actions).
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct CloudTag {
-    pub provider: CloudProvider,
-    pub id: CloudId,
+pub(crate) struct CloudTag {
+    pub(crate) provider: CloudProvider,
+    pub(crate) id: CloudId,
     /// The account (`alice@cloud.example.com`) or, for an rsync pair, the remote side.
-    pub account: Option<String>,
+    pub(crate) account: Option<String>,
     /// An rsync pair: whether it runs, and its last run.
-    pub pair: Option<PairState>,
+    pub(crate) pair: Option<PairState>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct PairState {
-    pub id: String,
-    pub busy: bool,
-    pub last: Option<filemar_core::cloud::SyncRun>,
+pub(crate) struct PairState {
+    pub(crate) id: String,
+    pub(crate) busy: bool,
+    pub(crate) last: Option<filemar_core::cloud::SyncRun>,
     /// Both sides, as the tooltip shows them (`/home/me/site → me@web:/srv/site`).
-    pub sides: String,
+    pub(crate) sides: String,
 }
 
 /// One row per rsync pair (local folder missing: dimmed).
-pub fn pair_rows(settings: &Settings, sources: &super::Sources) -> Vec<Row> {
+pub(super) fn pair_rows(settings: &Settings, sources: &super::Sources) -> Vec<Row> {
     let missing = &sources.net.missing_folders;
     let row = |pair: &filemar_core::cloud::SyncPair| {
         let path = PathBuf::from(&pair.local);
@@ -59,7 +59,7 @@ pub fn pair_rows(settings: &Settings, sources: &super::Sources) -> Vec<Row> {
 }
 
 /// The shown cloud rows, grouped and sorted.
-pub fn arrange(rows: Vec<Row>, settings: &Settings, home: Option<&Path>) -> Vec<Row> {
+pub(super) fn arrange(rows: Vec<Row>, settings: &Settings, home: Option<&Path>) -> Vec<Row> {
     let shown = |r: &Row| r.cloud.as_ref().is_none_or(|c| settings.cloud.is_shown(c.provider, Some(&c.id)));
     // Blocks: a top row and the rows indented below it (OneDrive's organization and its libraries).
     let mut blocks: Vec<Vec<Row>> = Vec::new();

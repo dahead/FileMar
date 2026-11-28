@@ -134,7 +134,7 @@ impl Root {
 
     /// Symbolic links to `sources` in `target` (a drop with Alt or Ctrl+Shift), as a job of the operations panel; the new links can be undone like
     /// a copy.
-    pub fn make_links(&mut self, sources: Vec<PathBuf>, target: PathBuf, cx: &mut Context<Self>) {
+    pub(crate) fn make_links(&mut self, sources: Vec<PathBuf>, target: PathBuf, cx: &mut Context<Self>) {
         let spec = ops::JobSpec::Links { sources, target, names: Vec::new() };
         ops::start_job(spec, filemar_fs::transfer::ConflictPolicy::Ask, &self.id, cx);
     }

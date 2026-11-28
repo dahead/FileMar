@@ -8,7 +8,7 @@
 #![allow(clippy::multiple_inherent_impl, clippy::partial_pub_fields, reason = "migrated in M7")]
 
 mod actions;
-pub mod budget;
+pub(crate) mod budget;
 mod built;
 mod calendar;
 mod canvas;
@@ -23,7 +23,7 @@ mod deep;
 mod details;
 mod drag;
 mod events;
-pub use events::ListEvent;
+pub(crate) use events::ListEvent;
 mod filtering;
 mod folder_sizes;
 mod geom;
@@ -36,7 +36,7 @@ mod links;
 mod list_info;
 mod loader;
 mod look;
-pub use look::FolderViewState;
+pub(crate) use look::FolderViewState;
 mod fps;
 mod media;
 mod metro;
@@ -45,16 +45,16 @@ mod ops_api;
 mod paint;
 mod picks;
 mod plat;
-pub use paint::ERROR;
+pub(crate) use paint::ERROR;
 mod pointer;
-pub mod prefetch;
+pub(crate) mod prefetch;
 mod receive;
 mod rename;
 mod saved_view;
 mod scan_job;
 mod scape;
 mod scroll;
-pub mod search;
+pub(crate) mod search;
 mod search_live;
 mod search_worker;
 mod selection;
@@ -73,10 +73,10 @@ mod view_cx;
 mod view_states;
 
 // The list's API for the window code (status bar, drag & drop, clipboard, search box).
-pub use compare::{CompareShow, FILTER_MARKS, color as mark_color};
-pub use content::ListingStamp;
-pub use filtering::FindState;
-pub use search::Scope;
+pub(crate) use compare::{CompareShow, FILTER_MARKS, color as mark_color};
+pub(crate) use content::ListingStamp;
+pub(crate) use filtering::FindState;
+pub(crate) use search::Scope;
 
 use crate::shared::Shared;
 use filemar_core::settings::ViewMode;
@@ -98,7 +98,7 @@ use std::sync::{Arc, OnceLock};
 /// arrival order and sort once at the end (a few ms instead of one sort per batch).
 const SORT_EACH_BATCH: usize = 4096;
 
-pub struct FileList {
+pub(crate) struct FileList {
     /// What the views read and change (`core.rs`).
     core: core::ListCore,
     /// The views left since the last paint, one bit each (`view.rs`).
@@ -184,7 +184,7 @@ pub struct FileList {
 }
 
 impl FileList {
-    pub fn new(settings: &filemar_core::settings::Settings, cx: &mut Context<Self>) -> Self {
+    pub(crate) fn new(settings: &filemar_core::settings::Settings, cx: &mut Context<Self>) -> Self {
         let (tx, mut rx) = futures::channel::mpsc::unbounded::<()>();
         let wake: Wake = Arc::new(move || {
             let _ = tx.unbounded_send(());
@@ -275,30 +275,30 @@ impl FileList {
         }
     }
 
-    pub fn focus_handle(&self) -> &FocusHandle {
+    pub(crate) fn focus_handle(&self) -> &FocusHandle {
         &self.core.focus
     }
 
-    pub fn folder(&self) -> &Path {
+    pub(crate) fn folder(&self) -> &Path {
         self.core.folder()
     }
 
     /// The shown folder with its kind.
-    pub fn place(&self) -> &filemar_fs::path::Place {
+    pub(crate) fn place(&self) -> &filemar_fs::path::Place {
         self.core.place()
     }
 
     /// The name shown for `item`: a drive's label in This PC, else its name.
-    pub fn display_name(&self, item: ItemIx) -> &str {
+    pub(crate) fn display_name(&self, item: ItemIx) -> &str {
         self.info().display_name(&self.core, item)
     }
 
-    pub fn mode(&self) -> ViewMode {
+    pub(crate) fn mode(&self) -> ViewMode {
         self.core.mode()
     }
 
     /// The items are being read, or will be when the list is shown (dropped for the memory budget).
-    pub fn is_loading(&self) -> bool {
+    pub(crate) fn is_loading(&self) -> bool {
         self.info().is_loading(&self.core)
     }
 
@@ -325,12 +325,12 @@ impl FileList {
     }
 
     /// The list's sort order.
-    pub fn sort(&self) -> SortOrder {
+    pub(crate) fn sort(&self) -> SortOrder {
         self.core.sort
     }
 
     /// Sorts the list by `sort` for this list only ([`Self::sort_by_user`] remembers it for the folder).
-    pub fn set_sort(&mut self, sort: SortOrder, cx: &mut Context<Self>) {
+    pub(crate) fn set_sort(&mut self, sort: SortOrder, cx: &mut Context<Self>) {
         if self.core.sort != sort {
             self.core.sort = sort;
             self.resort();
@@ -373,7 +373,7 @@ impl FileList {
     }
 
     /// Selects these names once the running reload is done (new items from extract or compress).
-    pub fn reselect_names(&mut self, names: Vec<String>) {
+    pub(crate) fn reselect_names(&mut self, names: Vec<String>) {
         if !names.is_empty() {
             self.reselect = Some(names);
         }

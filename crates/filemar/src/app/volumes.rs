@@ -14,7 +14,7 @@ use gpui::{App, Context, WeakEntity};
 use std::path::{Path, PathBuf};
 
 #[derive(Clone, Debug)]
-pub enum VolumeOp {
+pub(super) enum VolumeOp {
     /// Mount the device and show it.
     Mount(String),
     /// Unmount the volume at this folder.

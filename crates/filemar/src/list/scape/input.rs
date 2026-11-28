@@ -29,7 +29,7 @@ const LINES_PER_NOTCH: f32 = 3.0;
 
 /// Walking keys held down (bits: forward, back, left, right, down, up).
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
-pub struct KeysHeld(u8);
+pub(super) struct KeysHeld(u8);
 
 impl KeysHeld {
     fn bit(key: &str) -> Option<u8> {

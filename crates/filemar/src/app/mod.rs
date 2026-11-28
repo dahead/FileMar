@@ -27,7 +27,7 @@ mod find_box;
 mod focus;
 mod folder_open_with;
 mod frame;
-pub mod group_host;
+pub(crate) mod group_host;
 mod half_header;
 mod items;
 mod keyboard;
@@ -43,7 +43,7 @@ mod ops_view;
 mod outside;
 mod overlay;
 mod palette;
-pub mod parts;
+pub(crate) mod parts;
 mod preview;
 mod remote_clip;
 mod remote_connect;
@@ -66,7 +66,7 @@ mod tab_actions;
 mod tab_bar;
 mod tab_drag;
 mod tab_drag_out;
-pub mod tab_sessions;
+pub(crate) mod tab_sessions;
 mod tagging;
 mod terminal;
 mod terminal_actions;
@@ -91,10 +91,10 @@ use gpui::{
     Subscription, Window,
 };
 
-pub struct Root {
+pub(crate) struct Root {
     /// Session id of the window.
-    pub id: String,
-    pub tabs: Tabs,
+    pub(crate) id: String,
+    pub(crate) tabs: Tabs,
     /// The open popup menu (context menu, menu bar) and where it is shown.
     menu: Option<(Entity<PopupMenu>, Point<Pixels>, Subscription)>,
     focus: FocusHandle,
@@ -135,7 +135,12 @@ pub struct Root {
 }
 
 impl Root {
-    pub fn new(session: WindowSession, font: Option<String>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub(crate) fn new(
+        session: WindowSession,
+        font: Option<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let chrome = chrome::Chrome::new(&session, cx);
         let bundle = crate::window_list::TabBundle {
             tabs: session.tabs,
@@ -288,7 +293,7 @@ impl Root {
         cx.notify();
     }
 
-    pub fn focus_list(&self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn focus_list(&self, window: &mut Window, cx: &mut Context<Self>) {
         // An open dialog keeps the focus: tab commands from the settings (a group's name, typed key by key) must not
         // take it away from the dialog's field.
         if self.has_dialog() {
@@ -303,7 +308,7 @@ impl Root {
     }
 
     /// Shows tab `index`, creating its list on first show.
-    pub fn activate_tab(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn activate_tab(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
         self.tabs.activate(index);
         self.ensure_list(window, cx);
         self.focus_list(window, cx);
@@ -312,7 +317,7 @@ impl Root {
 
     /// Opens a popup menu at window position `at`; it closes itself when an entry is chosen or on a click outside.
     /// What cannot be chosen now is left out (`menu::prune`), and a menu left with nothing does not open.
-    pub fn open_menu(
+    pub(crate) fn open_menu(
         &mut self,
         entries: Vec<MenuEntry>,
         at: Point<Pixels>,

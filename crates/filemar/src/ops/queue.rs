@@ -21,9 +21,9 @@ pub(super) struct Waiting {
     spec: JobSpec,
     ctx: OpContext,
     /// Held by the user: it neither starts nor blocks other jobs.
-    pub held: bool,
+    pub(crate) held: bool,
     /// The job it waits for.
-    pub behind: Option<u64>,
+    pub(crate) behind: Option<u64>,
     /// Bytes and items of its sources, when they are small (counted while it waits): it starts at once.
     counted: Option<(u64, u64)>,
     /// The count running on a worker.
@@ -147,7 +147,7 @@ impl Operations {
     }
 
     /// Pause / Resume of task `id` (a waiting one is held or let go).
-    pub fn toggle_pause(&mut self, id: u64) {
+    pub(crate) fn toggle_pause(&mut self, id: u64) {
         if let Some(task) = self.task_mut(id) {
             task.toggle_pause();
         }
@@ -156,7 +156,7 @@ impl Operations {
     }
 
     /// Cancel of task `id`.
-    pub fn cancel(&mut self, id: u64) {
+    pub(crate) fn cancel(&mut self, id: u64) {
         if let Some(task) = self.task_mut(id) {
             task.cancel();
         }
@@ -164,7 +164,7 @@ impl Operations {
     }
 
     /// "Start now": the waiting task `id` starts without waiting for its drives.
-    pub fn start_now(&mut self, id: u64) {
+    pub(crate) fn start_now(&mut self, id: u64) {
         if let Some(index) = self.tasks.iter().position(|t| t.id == id) {
             self.launch(index);
             self.schedule();
@@ -173,7 +173,7 @@ impl Operations {
     }
 
     /// Moves the waiting task `id` before the waiting task in front of it (`up`) or after the one behind it.
-    pub fn move_waiting(&mut self, id: u64, up: bool) {
+    pub(crate) fn move_waiting(&mut self, id: u64, up: bool) {
         let Some(at) = self.tasks.iter().position(|t| t.id == id && t.is_waiting()) else { return };
         let other = if up {
             self.tasks[..at].iter().rposition(Task::is_waiting)
@@ -187,7 +187,7 @@ impl Operations {
     }
 
     /// Whether the waiting task `id` can move up (`up`) or down.
-    pub fn can_move_waiting(&self, id: u64, up: bool) -> bool {
+    pub(crate) fn can_move_waiting(&self, id: u64, up: bool) -> bool {
         let Some(at) = self.tasks.iter().position(|t| t.id == id && t.is_waiting()) else { return false };
         if up {
             self.tasks[..at].iter().any(Task::is_waiting)
@@ -197,7 +197,7 @@ impl Operations {
     }
 
     /// Jobs still waiting for their turn (held ones included).
-    pub fn waiting_count(&self) -> usize {
+    pub(crate) fn waiting_count(&self) -> usize {
         self.tasks.iter().filter(|t| t.is_waiting() && !t.is_finished()).count()
     }
 }

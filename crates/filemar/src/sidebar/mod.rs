@@ -11,8 +11,8 @@ mod cloud;
 mod servers;
 mod tree;
 
-pub use cloud::CloudTag;
-pub use tree::Tree;
+pub(crate) use cloud::CloudTag;
+pub(crate) use tree::Tree;
 
 use filemar_core::settings::Settings;
 use filemar_fs::path::PathCase;
@@ -24,7 +24,7 @@ use std::collections::HashSet;
 use std::path::PathBuf;
 
 #[derive(Clone, Debug)]
-pub enum SideAction {
+pub(crate) enum SideAction {
     Go(PathBuf),
     GoNewTab(PathBuf),
     /// A favorite file: open it, show it in its folder.
@@ -61,7 +61,7 @@ pub enum SideAction {
 }
 
 /// A section of the pane (order and visibility are settings).
-pub use filemar_core::navigation::SidebarSection as Section;
+pub(crate) use filemar_core::navigation::SidebarSection as Section;
 
 /// The platform's location group listed in `section` (`None` for the favorites).
 fn location_group(section: Section) -> Option<LocationGroup> {
@@ -75,32 +75,32 @@ fn location_group(section: Section) -> Option<LocationGroup> {
 }
 
 #[derive(Clone, Debug)]
-pub struct Row {
-    pub section: Section,
-    pub name: SharedString,
-    pub path: PathBuf,
-    pub indent: u8,
+pub(crate) struct Row {
+    pub(crate) section: Section,
+    pub(crate) name: SharedString,
+    pub(crate) path: PathBuf,
+    pub(crate) indent: u8,
     /// Grayed out (disconnected network drive, unreachable location).
-    pub dim: bool,
+    pub(crate) dim: bool,
     /// A network location that did not answer (red mark).
-    pub unreachable: bool,
+    pub(crate) unreachable: bool,
     /// Network locations: whether connected, and the share (`\\\\server\\share`).
-    pub network: Option<(bool, Option<String>)>,
+    pub(crate) network: Option<(bool, Option<String>)>,
     /// A favorite file (opens with its application; no drop target).
-    pub file: bool,
+    pub(crate) file: bool,
     /// A subfolder shown by expanding a row (the folder tree), not an entry of the section itself.
-    pub sub: bool,
+    pub(crate) sub: bool,
     /// A tag (the Tags section): its color; the row shows the items carrying it.
-    pub tag: Option<filemar_core::folder_colors::Rgb>,
+    pub(crate) tag: Option<filemar_core::folder_colors::Rgb>,
     /// A saved search (its section): the row shows its results.
-    pub saved_search: bool,
+    pub(crate) saved_search: bool,
     /// The kind of place, which picks the icon (`None`: a plain folder or a file).
-    pub place: Option<PlaceIcon>,
+    pub(crate) place: Option<PlaceIcon>,
     /// A cloud folder or rsync pair: provider, account.
-    pub cloud: Option<Box<CloudTag>>,
+    pub(crate) cloud: Option<Box<CloudTag>>,
     /// What a click does instead of showing a place (a volume to mount, a server to connect); the row's path is
     /// then only its key in the pane.
-    pub action: Option<RowAction>,
+    pub(crate) action: Option<RowAction>,
 }
 
 /// Start of the path of a row that mounts a volume (`::Mount:/dev/sdb1`): only the row's key in the pane, never shown
@@ -112,7 +112,7 @@ pub(super) const SERVER_KEY: &str = "::Server:";
 
 /// A row that stands for an action instead of a place.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum RowAction {
+pub(crate) enum RowAction {
     /// A volume that is not mounted (its device): mount it.
     Mount(String),
     /// A remembered server that is not connected (its address): connect it.
@@ -121,12 +121,12 @@ pub enum RowAction {
 
 impl Row {
     /// No folder of the file system: a virtual folder (This PC, the trash, a tag, a saved search) or an action.
-    pub fn is_virtual(&self) -> bool {
+    pub(crate) fn is_virtual(&self) -> bool {
         self.action.is_some() || crate::archive::kind_of(&self.path).is_virtual()
     }
 
     /// What a click (or Open) on the row does: its action, open its file, or show its folder.
-    pub fn open_action(&self) -> SideAction {
+    pub(crate) fn open_action(&self) -> SideAction {
         match &self.action {
             Some(RowAction::Mount(device)) => SideAction::Mount(device.clone()),
             Some(RowAction::Connect(address)) => SideAction::ConnectRemembered(address.clone()),
@@ -138,7 +138,7 @@ impl Row {
 
 /// A header or a row of the pane.
 #[derive(Clone, Debug)]
-pub enum Entry {
+pub(crate) enum Entry {
     Header(Section),
     Row(Row),
     /// The line of a list the user fills (favorites, tags, saved searches) while it is empty.
@@ -150,37 +150,37 @@ type BuiltFrom = (u64, bool, u64, u64, u64, u64);
 
 /// What the pane's rows are built from besides the settings.
 #[derive(Clone, Copy)]
-pub struct Sources<'a> {
+pub(crate) struct Sources<'a> {
     /// The locations read at start (`None` while they are read).
-    pub locations: Option<&'a [Location]>,
-    pub net: &'a std::sync::Arc<crate::network::NetSnapshot>,
-    pub case: PathCase,
+    pub(crate) locations: Option<&'a [Location]>,
+    pub(crate) net: &'a std::sync::Arc<crate::network::NetSnapshot>,
+    pub(crate) case: PathCase,
     /// The rsync pairs' last runs (session).
-    pub runs: &'a std::collections::BTreeMap<String, filemar_core::cloud::SyncRun>,
+    pub(crate) runs: &'a std::collections::BTreeMap<String, filemar_core::cloud::SyncRun>,
 }
 
 #[derive(Default)]
-pub struct Sidebar {
-    pub collapsed: HashSet<Section>,
+pub(crate) struct Sidebar {
+    pub(crate) collapsed: HashSet<Section>,
     /// Keyboard focus (F6): index of the highlighted row among the visible rows.
-    pub focus: Option<usize>,
+    pub(crate) focus: Option<usize>,
     /// What the entries were built from: settings version, whether the locations were known, the network
     /// snapshot's version, the tree's version and the rsync pairs' state (`sync::version`).
     built: Option<BuiltFrom>,
-    pub entries: Vec<Entry>,
+    pub(crate) entries: Vec<Entry>,
     /// The pane's width is being dragged.
-    pub resizing: bool,
+    pub(crate) resizing: bool,
     /// Waiting for the locations (read in the background).
-    pub waiting: bool,
+    pub(crate) waiting: bool,
     /// Expanded folders and their subfolders.
-    pub tree: Tree,
+    pub(crate) tree: Tree,
     /// [`Tree::expanded_version`] of the folders the watcher was last given.
-    pub watched_version: u64,
+    pub(crate) watched_version: u64,
 }
 
 impl Sidebar {
     /// Rebuilds the entries when the settings, the locations or the network changed.
-    pub fn sync(&mut self, settings: &Settings, version: u64, sources: &Sources) {
+    pub(crate) fn sync(&mut self, settings: &Settings, version: u64, sources: &Sources) {
         let Sources { locations, net, case, .. } = *sources;
         let servers = filemar_remote::hub().version();
         let key = (version, locations.is_some(), net.version, self.tree.version, crate::sync::version(), servers);
@@ -233,19 +233,19 @@ impl Sidebar {
     }
 
     /// Whether `section` is in the pane (shown, and not empty unless it is a list the user fills).
-    pub fn has_section(&self, section: Section) -> bool {
+    pub(crate) fn has_section(&self, section: Section) -> bool {
         self.entries.iter().any(|e| matches!(e, Entry::Header(s) if *s == section))
     }
 
     /// Collapses or expands `section`.
-    pub fn toggle(&mut self, section: Section) {
+    pub(crate) fn toggle(&mut self, section: Section) {
         if !self.collapsed.remove(&section) {
             self.collapsed.insert(section);
         }
     }
 
     /// The rows that are visible (not in a collapsed section), in order.
-    pub fn visible_rows(&self) -> impl Iterator<Item = &Row> {
+    pub(crate) fn visible_rows(&self) -> impl Iterator<Item = &Row> {
         self.entries.iter().filter_map(|e| match e {
             Entry::Row(r) if !self.collapsed.contains(&r.section) => Some(r),
             _ => None,
@@ -253,7 +253,7 @@ impl Sidebar {
     }
 
     /// Moves the keyboard highlight; `page` rows for Page Up / Page Down.
-    pub fn move_focus(&mut self, mv: crate::widgets::cursor::Move, page: usize) {
+    pub(crate) fn move_focus(&mut self, mv: crate::widgets::cursor::Move, page: usize) {
         let rows = crate::widgets::cursor::Rows::new(self.visible_rows().count(), page);
         if let Some(next) = rows.step(self.focus, mv) {
             self.focus = Some(next);
@@ -261,7 +261,7 @@ impl Sidebar {
     }
 
     /// The path of the highlighted row.
-    pub fn focused_row(&self) -> Option<&Row> {
+    pub(crate) fn focused_row(&self) -> Option<&Row> {
         let focus = self.focus?;
         self.visible_rows().nth(focus)
     }

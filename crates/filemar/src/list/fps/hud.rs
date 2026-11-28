@@ -18,13 +18,13 @@ use std::path::PathBuf;
 /// The clickable parts of the last frame's overlays.
 #[derive(Default)]
 pub(super) struct Hits {
-    pub crumbs: Vec<(Rect, PathBuf)>,
+    pub(crate) crumbs: Vec<(Rect, PathBuf)>,
     /// Rows and buttons of an open panel: their rectangle and what they stand for.
-    pub rows: Vec<(Rect, usize)>,
+    pub(crate) rows: Vec<(Rect, usize)>,
     /// The open panel's frame (a click inside it keeps it open).
-    pub panel: Rect,
+    pub(crate) panel: Rect,
     /// The automap's visited folders.
-    pub places: Vec<(Rect, PathBuf)>,
+    pub(crate) places: Vec<(Rect, PathBuf)>,
 }
 
 /// The folders from the top down to `folder`.

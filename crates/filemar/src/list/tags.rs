@@ -284,7 +284,7 @@ impl FileList {
     }
 
     /// How many items are selected and, per tag list position, how many of them carry that tag (as read so far).
-    pub fn selection_tag_counts(&self) -> (usize, Vec<usize>) {
+    pub(crate) fn selection_tag_counts(&self) -> (usize, Vec<usize>) {
         let mut counts = vec![0; self.tags.colors.len()];
         let mut total = 0;
         for i in self.core.sel.in_order(self.core.view()) {
@@ -301,7 +301,7 @@ impl FileList {
     }
 
     /// filemar wrote the tags of `paths`: the items among them shown here are read again.
-    pub fn tags_written(&mut self, paths: &[PathBuf]) {
+    pub(crate) fn tags_written(&mut self, paths: &[PathBuf]) {
         if self.in_tag_view() {
             self.read_item_tags(self.all_tagged_items());
             return;

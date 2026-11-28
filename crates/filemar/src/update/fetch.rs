@@ -7,12 +7,12 @@ use filemar_i18n::t;
 use std::io::{self, Read, Write};
 
 /// Manifests, release descriptions and update files are small; anything larger is not one.
-pub const MAX_TEXT: u64 = 4 << 20;
+pub(crate) const MAX_TEXT: u64 = 4 << 20;
 /// A signature is a few hundred bytes.
 const MAX_SIGNATURE: u64 = 1 << 16;
 
 /// The text at `location`: a https address or a file path. At most `limit` bytes.
-pub fn read_text(location: &str, limit: u64) -> Result<String, UpdateError> {
+pub(crate) fn read_text(location: &str, limit: u64) -> Result<String, UpdateError> {
     let platform = filemar_platform::current();
     update::check_address(location)?;
     let mut bytes = Vec::new();
@@ -31,7 +31,11 @@ pub fn read_text(location: &str, limit: u64) -> Result<String, UpdateError> {
 
 /// Checks `text`, read from `location`, against its signature at `signature_location` and the publisher's `keys`.
 /// Call it before anything in `text` is trusted (package addresses, checksums).
-pub fn verify_signed(text: &str, signature_location: Option<&str>, keys: &[PublicKey]) -> Result<(), UpdateError> {
+pub(crate) fn verify_signed(
+    text: &str,
+    signature_location: Option<&str>,
+    keys: &[PublicKey],
+) -> Result<(), UpdateError> {
     if keys.is_empty() {
         return Err(update::SignatureError::NoKey.into());
     }
@@ -41,7 +45,7 @@ pub fn verify_signed(text: &str, signature_location: Option<&str>, keys: &[Publi
 }
 
 /// Where the signature of the file at `location` lies: the same address with `.sig`.
-pub fn signature_location(location: &str) -> String {
+pub(crate) fn signature_location(location: &str) -> String {
     match location.split_once(['?', '#']) {
         Some((address, _)) => format!("{address}{}", update::SIGNATURE_SUFFIX),
         None => format!("{location}{}", update::SIGNATURE_SUFFIX),
@@ -53,13 +57,13 @@ fn too_large() -> io::Error {
 }
 
 /// Passes at most `limit` bytes on: a server cannot fill the disk or the memory.
-pub struct Limited<W> {
+pub(crate) struct Limited<W> {
     out: W,
     left: u64,
 }
 
 impl<W: Write> Limited<W> {
-    pub fn new(out: W, limit: u64) -> Limited<W> {
+    pub(crate) fn new(out: W, limit: u64) -> Limited<W> {
         Limited { out, left: limit }
     }
 }

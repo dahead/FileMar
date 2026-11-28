@@ -20,15 +20,15 @@ use std::path::{Path, PathBuf};
 /// The clickable parts of the last frame's overlays.
 #[derive(Default)]
 pub(super) struct Hits {
-    pub crumbs: Vec<(Rect, PathBuf)>,
+    pub(crate) crumbs: Vec<(Rect, PathBuf)>,
     /// The progress strip and the list length it stands for.
-    pub strip: Rect,
+    pub(crate) strip: Rect,
     /// Rows and buttons of an open panel: their rectangle and what they stand for.
-    pub rows: Vec<(Rect, usize)>,
+    pub(crate) rows: Vec<(Rect, usize)>,
     /// The open panel's frame (a click inside it keeps it open).
-    pub panel: Rect,
+    pub(crate) panel: Rect,
     /// The world map's folders.
-    pub places: Vec<(Rect, PathBuf)>,
+    pub(crate) places: Vec<(Rect, PathBuf)>,
 }
 
 /// The folders from the top down to `folder`.

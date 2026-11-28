@@ -12,13 +12,13 @@ const MIN_RATIO: f32 = 0.15;
 
 impl Tabs {
     /// The other half of tab `index`'s split view.
-    pub fn partner(&self, index: usize) -> Option<usize> {
+    pub(crate) fn partner(&self, index: usize) -> Option<usize> {
         let id = self.tabs.get(index)?.split?;
         [index.wrapping_sub(1), index + 1].into_iter().find(|&j| self.tabs.get(j).is_some_and(|t| t.id == id))
     }
 
     /// The split view tab `index` is in: (left, right).
-    pub fn pair_of(&self, index: usize) -> Option<(usize, usize)> {
+    pub(crate) fn pair_of(&self, index: usize) -> Option<(usize, usize)> {
         let other = self.partner(index)?;
         Some((index.min(other), index.max(other)))
     }
@@ -42,21 +42,21 @@ impl Tabs {
     }
 
     /// The shown tab's other half (the tab shown beside the active one).
-    pub fn active_partner(&self) -> Option<usize> {
+    pub(crate) fn active_partner(&self) -> Option<usize> {
         self.partner(self.active)
     }
 
     /// The active tab is the right half of a split view.
-    pub fn active_is_right(&self) -> bool {
+    pub(crate) fn active_is_right(&self) -> bool {
         self.pair_of(self.active).is_some_and(|(_, right)| right == self.active)
     }
 
     /// Share of the width the left half of tab `index`'s split view takes.
-    pub fn split_ratio(&self, index: usize) -> f32 {
+    pub(crate) fn split_ratio(&self, index: usize) -> f32 {
         self.pair_of(index).map_or(SPLIT_RATIO, |(left, _)| self.tabs[left].split_ratio)
     }
 
-    pub fn set_split_ratio(&mut self, index: usize, ratio: f32) {
+    pub(crate) fn set_split_ratio(&mut self, index: usize, ratio: f32) {
         if let Some((left, _)) = self.pair_of(index) {
             self.tabs[left].split_ratio = ratio.clamp(MIN_RATIO, 1.0 - MIN_RATIO);
             self.changed = true;
@@ -65,7 +65,7 @@ impl Tabs {
 
     /// Splits tab `index`: a new tab for `path` opens right of it as the other half (focused); a pinned tab is
     /// unpinned first. Returns the new tab's index (`None`: already split).
-    pub fn split(&mut self, index: usize, path: PathBuf) -> Option<usize> {
+    pub(crate) fn split(&mut self, index: usize, path: PathBuf) -> Option<usize> {
         if index >= self.tabs.len() || self.partner(index).is_some() {
             return None;
         }
@@ -91,7 +91,7 @@ impl Tabs {
     /// Pairs tab `a` with tab `b`: `b` moves beside `a` (right of it, or left with `b_left`) into `a`'s group, and the
     /// two become a split view showing `a`. Split views either was in end first; both are unpinned. Returns `a`'s
     /// new index (`None`: the same tab or a tab that is gone).
-    pub fn pair_with(&mut self, a: usize, b: usize, b_left: bool) -> Option<usize> {
+    pub(crate) fn pair_with(&mut self, a: usize, b: usize, b_left: bool) -> Option<usize> {
         if a == b || a >= self.tabs.len() || b >= self.tabs.len() {
             return None;
         }
@@ -119,7 +119,7 @@ impl Tabs {
     }
 
     /// Ends tab `index`'s split view: both tabs stay, side by side.
-    pub fn separate(&mut self, index: usize) {
+    pub(crate) fn separate(&mut self, index: usize) {
         let Some((left, right)) = self.pair_of(index) else { return };
         self.tabs[left].split = None;
         self.tabs[right].split = None;

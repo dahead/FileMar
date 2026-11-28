@@ -17,9 +17,9 @@ use gpui::{
 };
 
 /// The chosen button (index into the buttons; the last one is also Esc and a click outside).
-pub struct Chosen(pub usize);
+pub(crate) struct Chosen(pub(crate) usize);
 
-pub struct Confirm {
+pub(crate) struct Confirm {
     title: SharedString,
     text: SharedString,
     /// Default first, cancel last.
@@ -39,7 +39,7 @@ impl Focusable for Confirm {
 }
 
 impl Confirm {
-    pub fn new(
+    pub(crate) fn new(
         title: impl Into<SharedString>,
         text: impl Into<SharedString>,
         buttons: Vec<SharedString>,
@@ -56,18 +56,18 @@ impl Confirm {
     }
 
     /// The answer cannot be undone (deleting for good): Enter chooses the cancel button.
-    pub fn dangerous(mut self) -> Self {
+    pub(crate) fn dangerous(mut self) -> Self {
         self.default = self.cancel_index();
         self
     }
 
     /// The index of the cancel button.
-    pub fn cancel_index(&self) -> usize {
+    pub(crate) fn cancel_index(&self) -> usize {
         self.buttons.len().saturating_sub(1)
     }
 
     /// "Open 42 files?" – 0 opens, 1 cancels.
-    pub fn open_files(count: usize, cx: &mut Context<Self>) -> Self {
+    pub(crate) fn open_files(count: usize, cx: &mut Context<Self>) -> Self {
         Self::new(
             tf!("dialog.open_files_confirm", count),
             t("dialog.each_file_opens_default"),
@@ -77,7 +77,7 @@ impl Confirm {
     }
 
     /// Quitting while file operations run – 0 quits when they are done, 1 cancels them and quits, 2 stays.
-    pub fn exit_while_busy(running: usize, cx: &mut Context<Self>) -> Self {
+    pub(crate) fn exit_while_busy(running: usize, cx: &mut Context<Self>) -> Self {
         let title = if running == 1 {
             t("dialog.file_operation_still_running").to_owned()
         } else {

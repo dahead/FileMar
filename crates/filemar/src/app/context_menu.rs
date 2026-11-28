@@ -115,7 +115,7 @@ impl MenuBuilder<'_> {
 impl Root {
     /// Right click (or the Menu key) in the file list at window position `at`: the item menu with a selection,
     /// the folder menu without; Shift+right click on items opens the system's menu where there is one.
-    pub fn show_list_context_menu(&mut self, at: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn show_list_context_menu(&mut self, at: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
         let shift = window.modifiers().shift;
         self.list_menu(at, shift, window, cx);
     }

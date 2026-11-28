@@ -12,27 +12,27 @@ use gpui::{
 use std::rc::Rc;
 
 /// Text color on an accent fill.
-pub fn on_accent(p: &Palette) -> Rgba {
+pub(crate) fn on_accent(p: &Palette) -> Rgba {
     if p.dark { gpui::black().into() } else { gpui::white().into() }
 }
 
 /// Error text (red that reads on light and dark backgrounds).
-pub fn error_color(p: &Palette) -> Rgba {
+pub(crate) fn error_color(p: &Palette) -> Rgba {
     if p.dark { crate::theme::palettes::c(0xFF99A4) } else { crate::theme::palettes::c(0xC42B1C) }
 }
 
 /// Warning text.
-pub fn warn_color(p: &Palette) -> Rgba {
+pub(crate) fn warn_color(p: &Palette) -> Rgba {
     if p.dark { crate::theme::palettes::c(0xFCE100) } else { crate::theme::palettes::c(0x9D5D00) }
 }
 
 /// Success text ("the hashes match", valid signature).
-pub fn good_color(_: &Palette) -> Rgba {
+pub(crate) fn good_color(_: &Palette) -> Rgba {
     crate::theme::palettes::c(0x3CA05A)
 }
 
 /// A radio button with its label; the caller adds `on_click`. A Tab stop that Space chooses.
-pub fn radio(id: impl Into<ElementId>, selected: bool, label: impl Into<SharedString>, p: &Palette) -> Control {
+pub(crate) fn radio(id: impl Into<ElementId>, selected: bool, label: impl Into<SharedString>, p: &Palette) -> Control {
     let ring = div()
         .flex()
         .flex_none()
@@ -56,7 +56,7 @@ pub fn radio(id: impl Into<ElementId>, selected: bool, label: impl Into<SharedSt
 }
 
 /// A row of radio buttons for `options`; `on_pick` gets the chosen value.
-pub fn radio_group<T: Copy + PartialEq + 'static>(
+pub(crate) fn radio_group<T: Copy + PartialEq + 'static>(
     id: &str,
     value: T,
     options: &[(T, &str)],
@@ -75,7 +75,7 @@ pub fn radio_group<T: Copy + PartialEq + 'static>(
 }
 
 /// A row of selectable chips: the chosen one is filled.
-pub fn chip_group<T: Copy + PartialEq + 'static>(
+pub(crate) fn chip_group<T: Copy + PartialEq + 'static>(
     id: &str,
     value: T,
     options: &[(T, &str)],
@@ -106,13 +106,13 @@ pub fn chip_group<T: Copy + PartialEq + 'static>(
 }
 
 /// A group box: a card (Windows 11 settings) around related setting rows; the rows bring their own padding.
-pub fn group_box(p: &Palette) -> Div {
+pub(crate) fn group_box(p: &Palette) -> Div {
     div().flex().flex_col().rounded(px(m::RADIUS_CONTROL as f32)).bg(p.content).border_1().border_color(p.divider)
 }
 
 /// A Fluent toggle switch with "On" / "Off" left of it; the caller adds `on_click`. A Tab stop that Space toggles.
 /// `enabled: false` dims it and takes no clicks.
-pub fn switch(id: impl Into<ElementId>, on: bool, enabled: bool, p: &Palette) -> Control {
+pub(crate) fn switch(id: impl Into<ElementId>, on: bool, enabled: bool, p: &Palette) -> Control {
     let knob_inset = (m::SWITCH_HEIGHT - m::SWITCH_KNOB) / 2.0 - 1.0;
     let off_line = mix(p.divider, p.text, 0.55);
     let (track, knob) = match (on, enabled) {
@@ -162,7 +162,7 @@ pub fn switch(id: impl Into<ElementId>, on: bool, enabled: bool, p: &Palette) ->
 }
 
 /// An entry of a page list (Fluent navigation view): an icon, the label, a short accent pill on the selected page.
-pub fn nav_item(
+pub(crate) fn nav_item(
     id: impl Into<ElementId>,
     icon: impl IntoElement,
     label: impl Into<SharedString>,
@@ -193,14 +193,19 @@ pub fn nav_item(
 }
 
 /// A text link (Undo, breadcrumb parts).
-pub fn link(id: impl Into<ElementId>, label: impl Into<SharedString>, p: &Palette) -> Control {
+pub(crate) fn link(id: impl Into<ElementId>, label: impl Into<SharedString>, p: &Palette) -> Control {
     let id = id.into();
     let inner = div().id(id.clone()).text_color(p.accent).cursor_pointer().hover(|s| s.underline()).child(label.into());
     control(id, inner, Kind::Button, p)
 }
 
 /// A small flat button with a glyph or short text (↑, ↓, ✕, ↺); the caller adds `on_click` and a tooltip.
-pub fn small_button(id: impl Into<ElementId>, label: impl Into<SharedString>, enabled: bool, p: &Palette) -> Control {
+pub(crate) fn small_button(
+    id: impl Into<ElementId>,
+    label: impl Into<SharedString>,
+    enabled: bool,
+    p: &Palette,
+) -> Control {
     let id = id.into();
     let inner = div()
         .id(id.clone())
@@ -221,7 +226,7 @@ pub fn small_button(id: impl Into<ElementId>, label: impl Into<SharedString>, en
 }
 
 /// A round color swatch (group colors); `selected` draws a ring around it.
-pub fn swatch(id: impl Into<ElementId>, color: Rgba, size: f32, selected: bool, p: &Palette) -> Control {
+pub(crate) fn swatch(id: impl Into<ElementId>, color: Rgba, size: f32, selected: bool, p: &Palette) -> Control {
     let ring = size + 8.0;
     let id = id.into();
     let inner = div()
@@ -240,7 +245,7 @@ pub fn swatch(id: impl Into<ElementId>, color: Rgba, size: f32, selected: bool, 
 }
 
 /// A determinate progress bar (`fraction` 0…1).
-pub fn progress_bar(fraction: f32, width: f32, p: &Palette) -> Div {
+pub(crate) fn progress_bar(fraction: f32, width: f32, p: &Palette) -> Div {
     div()
         .flex_none()
         .w(px(width))
@@ -252,7 +257,7 @@ pub fn progress_bar(fraction: f32, width: f32, p: &Palette) -> Div {
 
 /// A calm indeterminate indicator (work of unknown length): a short segment sliding along a track. It only asks
 /// for frames while it is shown.
-pub fn busy_indicator(width: f32, p: &Palette) -> AnyElement {
+pub(crate) fn busy_indicator(width: f32, p: &Palette) -> AnyElement {
     let accent = p.accent;
     let segment = width * 0.3;
     div()
@@ -273,7 +278,7 @@ pub fn busy_indicator(width: f32, p: &Palette) -> AnyElement {
 
 /// A left-aligned label in a column of fixed width; a label that does not fit ends in "…" and shows itself in full
 /// as a tooltip.
-pub fn label_column(text: impl Into<SharedString>, width: f32) -> Stateful<Div> {
+pub(crate) fn label_column(text: impl Into<SharedString>, width: f32) -> Stateful<Div> {
     let text = text.into();
     div()
         .id(SharedString::from(format!("label:{text}")))
@@ -288,12 +293,12 @@ pub fn label_column(text: impl Into<SharedString>, width: f32) -> Stateful<Div> 
 }
 
 /// Secondary text below a setting or field (wraps).
-pub fn help_text(text: impl Into<SharedString>, p: &Palette) -> Div {
+pub(crate) fn help_text(text: impl Into<SharedString>, p: &Palette) -> Div {
     div().text_size(px(m::FONT_SMALL)).text_color(p.text_secondary).child(text.into())
 }
 
 /// A dialog or page heading.
-pub fn heading(text: impl Into<SharedString>, size: f32) -> Div {
+pub(crate) fn heading(text: impl Into<SharedString>, size: f32) -> Div {
     div()
         .text_size(px(size))
         .font_weight(FontWeight::SEMIBOLD)
@@ -304,13 +309,13 @@ pub fn heading(text: impl Into<SharedString>, size: f32) -> Div {
 }
 
 /// A horizontal divider line.
-pub fn separator(p: &Palette) -> Div {
+pub(crate) fn separator(p: &Palette) -> Div {
     div().h(px(1.0)).w_full().my(px(6.0)).bg(p.divider)
 }
 
 /// A push button that cannot be used now: no hover or press feedback, dimmed text. Give it a tooltip with the
 /// reason where one helps (Fluent: disable only together with the reason).
-pub fn disabled_button(id: impl Into<ElementId>, label: impl Into<SharedString>, p: &Palette) -> Control {
+pub(crate) fn disabled_button(id: impl Into<ElementId>, label: impl Into<SharedString>, p: &Palette) -> Control {
     let id = id.into();
     let inner = super::button_base(id.clone(), label, p).bg(mix(p.layer, p.text, 0.02)).text_color(p.text_tertiary);
     control(id, inner, Kind::Button, p).passive()

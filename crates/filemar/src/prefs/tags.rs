@@ -21,7 +21,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 /// What the tags page needs from the window: changes that reach the files.
-pub trait TagHost {
+pub(crate) trait TagHost {
     /// The tag `old` is called `new` now, in the list and in every file carrying it.
     fn rename(&self, old: &str, new: &str, cx: &mut App);
     /// The tag `name` leaves the list and every file carrying it.
@@ -29,7 +29,7 @@ pub trait TagHost {
 }
 
 #[derive(Default)]
-pub struct TagsPage {
+pub(crate) struct TagsPage {
     /// Name fields by the tag's name when the field was made.
     names: HashMap<String, (Entity<TextInput>, Subscription)>,
     /// Why a typed name was not taken, by tag.
@@ -98,7 +98,7 @@ impl TagsPage {
         cx.notify();
     }
 
-    pub fn rows(
+    pub(crate) fn rows(
         &mut self,
         r: &mut Rows,
         s: &Settings,

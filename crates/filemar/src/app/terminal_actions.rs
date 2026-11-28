@@ -122,7 +122,7 @@ impl Root {
     }
 
     /// Whether a Shell command can run now (`None` for other commands).
-    pub fn shell_command_enabled(&self, cmd: Cmd) -> Option<bool> {
+    pub(crate) fn shell_command_enabled(&self, cmd: Cmd) -> Option<bool> {
         let terms = &self.tabs.active_tab().terms;
         let has = terms.active_session().is_some();
         Some(match cmd {
@@ -135,7 +135,7 @@ impl Root {
     }
 
     /// Check marks of the Shell commands (`None` for other commands).
-    pub fn shell_command_checked(&self, cmd: Cmd, cx: &gpui::App) -> Option<bool> {
+    pub(crate) fn shell_command_checked(&self, cmd: Cmd, cx: &gpui::App) -> Option<bool> {
         let terms = &self.tabs.active_tab().terms;
         let s = &Shared::get(cx).settings;
         match cmd {

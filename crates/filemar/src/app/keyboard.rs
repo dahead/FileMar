@@ -98,6 +98,6 @@ pub(super) fn field_key(shortcut: KeyboardShortcut, types_character: bool) -> bo
 }
 
 /// A text field has the keyboard focus (its key context is on the focus path).
-pub fn typing(window: &Window) -> bool {
+pub(super) fn typing(window: &Window) -> bool {
     window.context_stack().iter().any(|c| c.contains("TextInput"))
 }

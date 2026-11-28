@@ -9,13 +9,13 @@ use crate::window_list::Windows;
 use gpui::App;
 use std::rc::Rc;
 
-pub struct WindowGroups {
+pub(crate) struct WindowGroups {
     /// Session id of the window the settings are open in.
     own: String,
 }
 
 impl WindowGroups {
-    pub fn shared(own: &str) -> Rc<dyn GroupHost> {
+    pub(crate) fn shared(own: &str) -> Rc<dyn GroupHost> {
         Rc::new(WindowGroups { own: own.to_owned() })
     }
 }
@@ -49,7 +49,7 @@ impl GroupHost for WindowGroups {
 }
 
 /// Runs `cmd` in this process' window `window` (the window tells the other processes when its groups changed).
-pub fn apply_local(window: &str, cmd: GroupCmd, cx: &mut App) {
+pub(crate) fn apply_local(window: &str, cmd: GroupCmd, cx: &mut App) {
     let Some(handle) = Windows::get(cx).handle_of(window).and_then(|h| h.downcast::<Root>()) else { return };
     // The settings run inside a window's update: the command runs right after it.
     cx.defer(move |cx| {

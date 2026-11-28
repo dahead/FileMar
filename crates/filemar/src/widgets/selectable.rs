@@ -13,7 +13,7 @@ use gpui::{
 use std::ops::Range;
 
 /// The selection of a group of labels.
-pub struct Selectable {
+pub(crate) struct Selectable {
     /// The label with the selection, its text and the selected byte range.
     active: Option<(SharedString, SharedString, Range<usize>)>,
     /// Where the drag started (byte offset) while the button is down.
@@ -21,12 +21,12 @@ pub struct Selectable {
 }
 
 impl Selectable {
-    pub fn new(_: &mut Context<Self>) -> Self {
+    pub(crate) fn new(_: &mut Context<Self>) -> Self {
         Selectable { active: None, anchor: None }
     }
 
     /// Drops the selection.
-    pub fn clear(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn clear(&mut self, cx: &mut Context<Self>) {
         if self.active.take().is_some() {
             cx.notify();
         }
@@ -56,7 +56,7 @@ fn offset_at(layout: &TextLayout, text: &str, position: gpui::Point<gpui::Pixels
 }
 
 /// A selectable label showing `text`; `id` tells the labels of one [`Selectable`] apart (stable across frames).
-pub fn label(
+pub(crate) fn label(
     selection: &Entity<Selectable>,
     id: impl Into<SharedString>,
     text: impl Into<SharedString>,
@@ -109,7 +109,7 @@ pub fn label(
 
 /// Ctrl+C / Ctrl+Insert copies the selected text, Ctrl+A selects all of the label with the selection; returns
 /// whether the key was used (the caller then stops its propagation).
-pub fn handle_key(selection: &Entity<Selectable>, e: &KeyDownEvent, cx: &mut App) -> bool {
+pub(crate) fn handle_key(selection: &Entity<Selectable>, e: &KeyDownEvent, cx: &mut App) -> bool {
     let m = e.keystroke.modifiers;
     if !m.control || m.alt || m.shift {
         return false;

@@ -27,19 +27,19 @@ pub(super) struct Marks {
 }
 
 /// The marks the compare chips filter by, in chip order.
-pub const FILTER_MARKS: [CompareMark; 4] =
+pub(crate) const FILTER_MARKS: [CompareMark; 4] =
     [CompareMark::OnlyHere, CompareMark::Newer, CompareMark::Older, CompareMark::Different];
 
 /// Which items a list shows while comparing: with marks chosen only those, and without same items when asked.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct CompareShow {
+pub(crate) struct CompareShow {
     /// Chosen marks, by index in [`FILTER_MARKS`] (none chosen: every mark).
-    pub only: [bool; 4],
-    pub hide_same: bool,
+    pub(crate) only: [bool; 4],
+    pub(crate) hide_same: bool,
 }
 
 impl CompareShow {
-    pub fn is_active(self) -> bool {
+    pub(crate) fn is_active(self) -> bool {
         self.hide_same || self.only.contains(&true)
     }
 
@@ -65,7 +65,11 @@ impl Marks {
 impl FileList {
     /// Sets (or with `None` removes, which also shows every item again) the compare marks, computed from the
     /// listing `stamp` describes.
-    pub fn set_compare(&mut self, marks: Option<(ListingStamp, ItemVec<CompareMark>)>, cx: &mut gpui::Context<Self>) {
+    pub(crate) fn set_compare(
+        &mut self,
+        marks: Option<(ListingStamp, ItemVec<CompareMark>)>,
+        cx: &mut gpui::Context<Self>,
+    ) {
         let filtering = self.compare.show.is_active();
         if marks.is_none() {
             self.compare.show = CompareShow::default();
@@ -88,12 +92,12 @@ impl FileList {
         self.marks().map(|marks| marks.iter().map(|m| u64::from(m.rank())).collect()).unwrap_or_default()
     }
 
-    pub fn compare_show(&self) -> CompareShow {
+    pub(crate) fn compare_show(&self) -> CompareShow {
         self.compare.show
     }
 
     /// Shows only the items `show` keeps (the compare chips).
-    pub fn set_compare_show(&mut self, show: CompareShow, cx: &mut gpui::Context<Self>) {
+    pub(crate) fn set_compare_show(&mut self, show: CompareShow, cx: &mut gpui::Context<Self>) {
         if self.compare.show != show {
             self.compare.show = show;
             self.compare.version += 1;
@@ -122,17 +126,17 @@ impl FileList {
     }
 
     /// Totals of the marks over the shown items, for the compare chips.
-    pub fn compare_totals(&self) -> Option<CompareCounts> {
+    pub(crate) fn compare_totals(&self) -> Option<CompareCounts> {
         self.compare_counts()
     }
 
     /// `(done, total)` of a running byte comparison.
-    pub fn compare_progress(&self) -> Option<(usize, usize)> {
+    pub(crate) fn compare_progress(&self) -> Option<(usize, usize)> {
         self.compare.progress
     }
 
     /// Shows how far the byte comparison is (`None` when it is not running).
-    pub fn set_compare_progress(&mut self, progress: Option<(usize, usize)>, cx: &mut gpui::Context<Self>) {
+    pub(crate) fn set_compare_progress(&mut self, progress: Option<(usize, usize)>, cx: &mut gpui::Context<Self>) {
         if self.compare.progress != progress {
             self.compare.progress = progress;
             self.compare.version += 1;
@@ -142,7 +146,7 @@ impl FileList {
 
     /// The shown folder when its files can be read directly (not in an archive, a virtual folder or search
     /// results): what the folder watcher and the byte comparison work on.
-    pub fn plain_folder(&self) -> Option<&filemar_fs::path::LocalPath> {
+    pub(crate) fn plain_folder(&self) -> Option<&filemar_fs::path::LocalPath> {
         self.core.place().local_folder().filter(|_| self.search.is_none())
     }
 
@@ -152,7 +156,7 @@ impl FileList {
         self.info().compare_marks(&self.core)
     }
 
-    pub fn is_comparing(&self) -> bool {
+    pub(crate) fn is_comparing(&self) -> bool {
         self.marks().is_some()
     }
 
@@ -163,7 +167,7 @@ impl FileList {
 
     /// Selects the next (`forward`) or previous shown item that differs from the other list, counted from the cursor
     /// (from the start or end without one), and scrolls it into view; says so in the status bar when there is none.
-    pub fn go_to_difference(&mut self, forward: bool, cx: &mut gpui::Context<Self>) {
+    pub(crate) fn go_to_difference(&mut self, forward: bool, cx: &mut gpui::Context<Self>) {
         let Some(marks) = self.marks() else { return };
         let differs = |r: &usize| marks.get(self.core.view()[*r]).is_some_and(|&k| k != CompareMark::Same);
         let at = self.core.sel.cursor.and_then(|item| super::selection::row_of(self.core.view(), item));
@@ -185,21 +189,21 @@ impl FileList {
     }
 
     /// This folder's subfolder called `name` (the case as the platform's paths compare), for navigating together.
-    pub fn subfolder_named(&self, name: &str, case: filemar_fs::path::PathCase) -> Option<std::path::PathBuf> {
+    pub(crate) fn subfolder_named(&self, name: &str, case: filemar_fs::path::PathCase) -> Option<std::path::PathBuf> {
         let l = &self.core.listing;
         let i = l.ixs().find(|&i| l[i].is_dir() && !l[i].is_removed() && case.eq(l.name(i), name))?;
         Some(self.core.folder().join(l.os_name(i)))
     }
 
     /// Paths of the shown items worth copying to the other side (only here, newer, different).
-    pub fn difference_paths(&self) -> Vec<std::path::PathBuf> {
+    pub(crate) fn difference_paths(&self) -> Vec<std::path::PathBuf> {
         let Some(marks) = self.marks() else { return Vec::new() };
         let differs = |i: &ItemIx| marks.get(*i).is_some_and(|k| k.differs());
         self.core.view().iter().copied().filter(differs).map(|i| self.item_path(i)).collect()
     }
 
     /// Selects the items that are only here, newer or different (the ones to copy to the other list).
-    pub fn select_differences(&mut self, cx: &mut gpui::Context<Self>) {
+    pub(crate) fn select_differences(&mut self, cx: &mut gpui::Context<Self>) {
         let Some(marks) = self.marks() else { return };
         let items: Vec<ItemIx> =
             self.core.view().iter().copied().filter(|&i| marks.get(i).is_some_and(|k| k.differs())).collect();
@@ -248,7 +252,7 @@ pub(super) fn mark_text(mark: CompareMark) -> &'static str {
 }
 
 /// Color of a compare mark (none for items that are the same).
-pub fn color(mark: CompareMark, p: &Palette) -> Option<Rgba> {
+pub(crate) fn color(mark: CompareMark, p: &Palette) -> Option<Rgba> {
     match mark {
         CompareMark::Same => None,
         CompareMark::OnlyHere => Some(p.success),

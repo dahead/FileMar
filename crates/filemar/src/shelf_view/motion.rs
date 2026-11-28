@@ -8,30 +8,30 @@ use filemar_fs::path::PathCase;
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-pub struct Row {
-    pub item: ShelfItem,
+pub(super) struct Row {
+    pub(crate) item: ShelfItem,
     /// 1 = full height, 0 = gone.
-    pub size: Anim,
+    pub(crate) size: Anim,
     /// Taken off the shelf: shrinking away, then dropped.
-    pub leaving: bool,
+    pub(crate) leaving: bool,
 }
 
 #[derive(Default)]
-pub struct Rows {
-    pub shown: Vec<Row>,
+pub(super) struct Rows {
+    pub(crate) shown: Vec<Row>,
     /// The first sync shows what is there without animation.
     synced: bool,
 }
 
 /// The rows of one folder: the folder and indexes into [`Rows::shown`].
-pub struct Group {
-    pub folder: PathBuf,
-    pub rows: Vec<usize>,
+pub(super) struct Group {
+    pub(crate) folder: PathBuf,
+    pub(crate) rows: Vec<usize>,
 }
 
 impl Rows {
     /// Follows the shelf's `items` at time `now`; `duration` 0 (reduced motion) jumps.
-    pub fn sync(&mut self, items: &[ShelfItem], now: f64, duration: f32) {
+    pub(super) fn sync(&mut self, items: &[ShelfItem], now: f64, duration: f32) {
         let duration = if self.synced { duration } else { 0.0 };
         self.synced = true;
         let mut wanted: HashMap<&PathBuf, &ShelfItem> = items.iter().map(|i| (&i.path, i)).collect();
@@ -60,12 +60,12 @@ impl Rows {
     }
 
     /// Whether a row is still growing or shrinking.
-    pub fn moving(&self, now: f64, duration: f32) -> bool {
+    pub(super) fn moving(&self, now: f64, duration: f32) -> bool {
         self.shown.iter().any(|r| r.leaving || r.size.is_moving(now, duration))
     }
 
     /// The rows by folder, the folders in the order their first row stands.
-    pub fn groups(&self, case: PathCase) -> Vec<Group> {
+    pub(super) fn groups(&self, case: PathCase) -> Vec<Group> {
         let mut groups: Vec<(String, Group)> = Vec::new();
         for (index, row) in self.shown.iter().enumerate() {
             let folder = row.item.folder();

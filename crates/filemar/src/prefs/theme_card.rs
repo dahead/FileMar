@@ -52,7 +52,7 @@ fn preview(pal: &Palette, offset: f32) -> Div {
         .child(div().absolute().left(px(7.0)).top(px(4.0)).size(px(6.0)).rounded(px(3.0)).bg(pal.accent))
 }
 
-pub fn theme_card(th: Theme, name: &str, selected: bool, p: &Palette) -> Stateful<Div> {
+pub(super) fn theme_card(th: Theme, name: &str, selected: bool, p: &Palette) -> Stateful<Div> {
     let (w, h) = (m::THEME_CARD_WIDTH, m::THEME_CARD_HEIGHT);
     let picture = div().relative().w(px(w)).h(px(h)).rounded(px(m::RADIUS_CONTROL as f32)).overflow_hidden();
     let picture = match theme::palettes::of(th) {

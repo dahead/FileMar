@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 /// The UI follows the progress at most this often.
 const PROGRESS_INTERVAL: Duration = Duration::from_millis(100);
 
-pub fn run(inner: &Inner, id: u64, release: Release, inst: Installation, control: Control) {
+pub(super) fn run(inner: &Inner, id: u64, release: Release, inst: Installation, control: Control) {
     // A cancelled download may still be running: wait until it has stopped and cleaned up its files.
     let _files = inner.files.lock().unwrap_or_else(|e| e.into_inner());
     let pid = std::process::id();

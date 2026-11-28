@@ -12,8 +12,8 @@
 mod entry;
 mod view;
 
-pub use entry::{MenuEntry, prune};
-pub use view::overlay;
+pub(crate) use entry::{MenuEntry, prune};
+pub(crate) use view::overlay;
 
 use crate::commands::key::Key;
 use crate::theme::metrics as m;
@@ -26,7 +26,7 @@ use gpui::{
 use std::rc::Rc;
 use std::time::Duration;
 
-pub enum MenuEvent {
+pub(crate) enum MenuEvent {
     /// Closed: an entry was chosen, Esc in the menu itself (not a menu of the menu bar), a click outside.
     Dismissed,
     /// Esc in a menu of the menu bar: it closes, the bar keeps the keyboard with its title highlighted.
@@ -37,7 +37,7 @@ pub enum MenuEvent {
     Neighbor(bool),
 }
 
-pub struct PopupMenu {
+pub(crate) struct PopupMenu {
     entries: Rc<Vec<MenuEntry>>,
     focus: FocusHandle,
     /// Highlighted entry (pointer or keyboard).
@@ -70,7 +70,7 @@ impl Focusable for PopupMenu {
 }
 
 impl PopupMenu {
-    pub fn new(entries: Vec<MenuEntry>, cx: &mut Context<Self>) -> Self {
+    pub(crate) fn new(entries: Vec<MenuEntry>, cx: &mut Context<Self>) -> Self {
         PopupMenu {
             entries: Rc::new(entries),
             focus: cx.focus_handle(),
@@ -88,34 +88,34 @@ impl PopupMenu {
     }
 
     /// Scrolls beyond `height`; at least `width` wide.
-    pub fn set_size(&mut self, width: Pixels, height: Option<Pixels>) {
+    pub(crate) fn set_size(&mut self, width: Pixels, height: Option<Pixels>) {
         self.min_width = width;
         self.max_height = height;
     }
 
     /// A menu of the menu bar: Left / Right report [`MenuEvent::Neighbor`], Esc [`MenuEvent::Escape`].
-    pub fn set_neighbors(&mut self) {
+    pub(crate) fn set_neighbors(&mut self) {
         self.neighbors = true;
     }
 
     /// Opened while a button is held down: releasing over an item chooses it, like a browser's history menu.
-    pub fn choose_on_release(&mut self) {
+    pub(crate) fn choose_on_release(&mut self) {
         self.release_chooses = true;
     }
 
     /// Highlights entry `index` (the current item of a picker).
-    pub fn highlight(&mut self, index: usize) {
+    pub(crate) fn highlight(&mut self, index: usize) {
         self.hovered = Some(index);
         self.scroll.scroll_to_item(index);
     }
 
     /// Highlights the first entry that can be chosen (a menu opened by keyboard).
-    pub fn highlight_first(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn highlight_first(&mut self, cx: &mut Context<Self>) {
         self.step(Move::First, cx);
     }
 
     /// Creates the menu and gives it the keyboard focus.
-    pub fn open(entries: Vec<MenuEntry>, window: &mut Window, cx: &mut App) -> Entity<PopupMenu> {
+    pub(crate) fn open(entries: Vec<MenuEntry>, window: &mut Window, cx: &mut App) -> Entity<PopupMenu> {
         let menu = cx.new(|cx| PopupMenu::new(entries, cx));
         let focus = menu.read(cx).focus.clone();
         window.focus(&focus, cx);

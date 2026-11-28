@@ -95,13 +95,13 @@ fn ask_in_window(cx: &mut App) {
 }
 
 /// Quits the process; the session is written by [`exiting`].
-pub fn quit(cx: &mut App) {
+pub(super) fn quit(cx: &mut App) {
     cx.quit();
 }
 
 /// The exit itself (GPUI's quit observer): the session with every window and the settings are written, the tray
 /// icon goes, the other filemar processes are told. A watchdog ends a hanging exit (`trace`).
-pub fn exiting(cx: &mut App) {
+pub(super) fn exiting(cx: &mut App) {
     let watch = crate::trace::ExitWatch::start();
     windows::session::collect(super::hidden_sessions(cx), cx);
     cx.update_global::<Shared, _>(|s, _| s.finish());
@@ -147,7 +147,7 @@ fn restart_args() -> [String; 2] {
 /// Starts filemar again with administrator rights (the new process waits for this one to quit, then restores the
 /// saved windows and tabs) and quits; stays when the user declines the prompt. Called from a window, it runs
 /// after the window's update, so the session gets that window's state too.
-pub fn restart_elevated(cx: &mut App) {
+pub(super) fn restart_elevated(cx: &mut App) {
     cx.defer(restart_elevated_now);
 }
 
@@ -178,7 +178,7 @@ fn restart_elevated_now(cx: &mut App) {
 /// Puts the downloaded update in place of the program, starts it (it waits for this process to quit, then restores
 /// the saved windows and tabs) and quits. On failure the old program stays and the settings' about page says why. Runs
 /// deferred like [`restart_elevated`].
-pub fn install_update(cx: &mut App) {
+pub(super) fn install_update(cx: &mut App) {
     cx.defer(install_update_now);
 }
 

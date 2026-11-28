@@ -19,7 +19,7 @@ use gpui::{
 /// Lines of the exclude field shown without scrolling.
 const EXCLUDE_ROWS: usize = 4;
 
-pub enum SyncPairEvent {
+pub(crate) enum SyncPairEvent {
     Cancel,
     Save(SyncPair),
 }
@@ -32,7 +32,7 @@ enum Preview {
     Done(Result<DryRun, String>),
 }
 
-pub struct SyncPairDialog {
+pub(crate) struct SyncPairDialog {
     /// The pair's id (kept when editing, new for a new pair).
     id: String,
     name: Entity<TextInput>,
@@ -58,7 +58,7 @@ impl Focusable for SyncPairDialog {
 
 impl SyncPairDialog {
     /// Filled with `pair`; `editing` says whether it is stored already (the title and Save's text follow).
-    pub fn new(pair: SyncPair, editing: bool, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub(crate) fn new(pair: SyncPair, editing: bool, window: &mut Window, cx: &mut Context<Self>) -> Self {
         // `rows` above 1: a multi-line field, where Enter starts a line and Ctrl+Enter saves.
         let field = |text: &str, placeholder: &str, rows: usize, window: &mut Window, cx: &mut Context<Self>| {
             let placeholder = placeholder.to_owned();

@@ -5,7 +5,7 @@
 
 pub(super) mod entries;
 mod ops;
-pub mod transfer;
+pub(super) mod transfer;
 
 use super::SettingsDialog;
 use super::rows::Rows;
@@ -23,7 +23,7 @@ use std::rc::Rc;
 use transfer::Done;
 
 #[derive(Default)]
-pub struct FavoritesPage {
+pub(super) struct FavoritesPage {
     /// An import or export is running.
     busy: bool,
     /// The last result: text, whether it is an error.
@@ -39,7 +39,7 @@ impl FavoritesPage {
     }
 
     /// An import or export finished.
-    pub fn done(&mut self, done: Done, cx: &mut Context<SettingsDialog>) {
+    pub(super) fn done(&mut self, done: Done, cx: &mut Context<SettingsDialog>) {
         self.busy = false;
         self.message = match done {
             Done::Exported(path, n) => Some((tf!("prefs.entries_saved", n, path.display()), false)),
@@ -70,7 +70,7 @@ fn name(favorite: &Favorite) -> String {
 }
 
 /// Settings → Favorites.
-pub fn favorites(d: &mut SettingsDialog, r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
+pub(super) fn favorites(d: &mut SettingsDialog, r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
     let p = r.p;
     r.section(t("common.favorites"));
     let help = t("prefs.add_folders_files_add");

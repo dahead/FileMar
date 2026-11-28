@@ -9,7 +9,7 @@ use std::path::PathBuf;
 
 impl FileList {
     /// The list shows the trash.
-    pub fn in_trash(&self) -> bool {
+    pub(crate) fn in_trash(&self) -> bool {
         self.core.in_trash()
     }
 
@@ -19,12 +19,12 @@ impl FileList {
     }
 
     /// The ids of the selected trash items.
-    pub fn selected_trash_ids(&self) -> Vec<OsString> {
+    pub(crate) fn selected_trash_ids(&self) -> Vec<OsString> {
         self.core.sel.in_order(self.core.view()).filter_map(|i| self.trash_entry(i)).map(|e| e.id.clone()).collect()
     }
 
     /// The original paths of the selected trash items (what the card of deleting them names).
-    pub fn selected_trash_originals(&self) -> Vec<PathBuf> {
+    pub(crate) fn selected_trash_originals(&self) -> Vec<PathBuf> {
         self.core
             .sel
             .in_order(self.core.view())

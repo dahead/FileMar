@@ -7,7 +7,11 @@ use crate::commands::{Cmd, Command};
 /// Submenu `label` holding `cmds` (the commands of one registry submenu, in table order), each made by `entry`, with
 /// a separator where their part changes. A submenu of views is checked while it holds the view shown, so the menu
 /// tells where that view is.
-pub fn submenu(label: &'static str, cmds: &[&Command], mut entry: impl FnMut(&Command) -> MenuEntry) -> MenuEntry {
+pub(crate) fn submenu(
+    label: &'static str,
+    cmds: &[&Command],
+    mut entry: impl FnMut(&Command) -> MenuEntry,
+) -> MenuEntry {
     let mut entries = Vec::with_capacity(cmds.len() + 2);
     let mut current_view = false;
     for (i, c) in cmds.iter().enumerate() {
@@ -23,7 +27,7 @@ pub fn submenu(label: &'static str, cmds: &[&Command], mut entry: impl FnMut(&Co
 
 /// The entries of `cmds` (`None`: a separator), each made by `entry`; a run of commands of one registry submenu
 /// becomes that submenu.
-pub fn fold(cmds: &[Option<&Command>], mut entry: impl FnMut(&Command) -> MenuEntry) -> Vec<MenuEntry> {
+pub(crate) fn fold(cmds: &[Option<&Command>], mut entry: impl FnMut(&Command) -> MenuEntry) -> Vec<MenuEntry> {
     let mut out = Vec::with_capacity(cmds.len());
     let mut i = 0;
     while i < cmds.len() {

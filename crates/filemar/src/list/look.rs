@@ -15,30 +15,30 @@ use std::collections::BTreeMap;
 /// The parts of the look the list keeps beside its view, sort order and grouping.
 #[derive(Default)]
 pub(super) struct LookState {
-    pub zoom: u32,
-    pub columns: Vec<Column>,
-    pub widths: BTreeMap<String, f32>,
+    pub(crate) zoom: u32,
+    pub(crate) columns: Vec<Column>,
+    pub(crate) widths: BTreeMap<String, f32>,
     /// The timeline's unit (`None`: the fitting one).
-    pub timeline_unit: Option<filemar_scenes::timeline::TimeUnit>,
+    pub(crate) timeline_unit: Option<filemar_scenes::timeline::TimeUnit>,
     /// The saved look of the shown folder as last read, and the settings version it was read at.
     saved: Option<Look>,
     seen_version: u64,
     /// A preset of its own: the settings are neither read nor written.
-    pub fixed: bool,
+    pub(crate) fixed: bool,
     /// The list's own look while a preset is shown.
     aside: Option<Look>,
 }
 
 impl LookState {
     /// The parts of `look` the list keeps here (a new list, before it shows a folder).
-    pub fn new(look: Look) -> LookState {
+    pub(super) fn new(look: Look) -> LookState {
         LookState { zoom: look.zoom, columns: look.columns, widths: look.widths, ..Default::default() }
     }
 }
 
 /// Whether the shown folder has a saved look, and whether the list still shows it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum FolderViewState {
+pub(crate) enum FolderViewState {
     /// A preset of its own (the compare result): nothing can be saved.
     Unavailable,
     Unsaved,
@@ -49,7 +49,7 @@ pub enum FolderViewState {
 
 impl FileList {
     /// The look the list shows now.
-    pub fn current_look(&self) -> Look {
+    pub(crate) fn current_look(&self) -> Look {
         Look {
             view: self.core.mode(),
             zoom: self.look.zoom,
@@ -62,7 +62,7 @@ impl FileList {
     }
 
     /// The list's own look (a preset of its own aside), as its tab keeps it.
-    pub fn own_look(&self) -> Look {
+    pub(crate) fn own_look(&self) -> Look {
         self.look.aside.clone().filter(|_| self.look.fixed).unwrap_or_else(|| self.current_look())
     }
 
@@ -87,7 +87,7 @@ impl FileList {
     }
 
     /// The look the tab had when it was saved (a restored tab, before it shows a folder).
-    pub fn set_tab_look(&mut self, look: Look, cx: &mut Context<Self>) {
+    pub(crate) fn set_tab_look(&mut self, look: Look, cx: &mut Context<Self>) {
         let view = self.take_look(look);
         // Before the first folder: entering does not start any work yet.
         self.switch_mode(view, true, cx);
@@ -210,7 +210,7 @@ impl FileList {
     }
 
     /// Whether the shown folder has a saved look and whether the list shows it.
-    pub fn folder_view_state(&self) -> FolderViewState {
+    pub(crate) fn folder_view_state(&self) -> FolderViewState {
         match &self.look.saved {
             _ if self.look.fixed => FolderViewState::Unavailable,
             None => FolderViewState::Unsaved,
@@ -220,7 +220,7 @@ impl FileList {
     }
 
     /// Saves the list's look for the shown folder: from now on the folder opens with it.
-    pub fn save_folder_view(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn save_folder_view(&mut self, cx: &mut Context<Self>) {
         if self.look.fixed {
             return;
         }
@@ -235,7 +235,7 @@ impl FileList {
     }
 
     /// Forgets the shown folder's saved look: it shows the look of the tab browsing into it again.
-    pub fn forget_folder_view(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn forget_folder_view(&mut self, cx: &mut Context<Self>) {
         if self.look.fixed {
             return;
         }
@@ -250,7 +250,7 @@ impl FileList {
     }
 
     /// Switches the view.
-    pub fn set_mode(&mut self, mode: ViewMode, cx: &mut Context<Self>) {
+    pub(crate) fn set_mode(&mut self, mode: ViewMode, cx: &mut Context<Self>) {
         if self.core.mode() == mode {
             return;
         }
@@ -271,7 +271,7 @@ impl FileList {
 
     /// The sort order the user chose (header click, sort command); sorting by compare marks belongs to this
     /// comparison.
-    pub fn sort_by_user(&mut self, sort: SortOrder, cx: &mut Context<Self>) {
+    pub(crate) fn sort_by_user(&mut self, sort: SortOrder, cx: &mut Context<Self>) {
         if sort.key == SortKey::Compare {
             return self.set_sort(sort, cx);
         }
@@ -282,7 +282,7 @@ impl FileList {
 
     /// One zoom step of the current view (`true` = larger icons and rows). In the landscape the camera moves
     /// forward or back instead; the timeline scales its lane and cards, the metro map zooms around its middle.
-    pub fn zoom(&mut self, larger: bool, cx: &mut Context<Self>) {
+    pub(crate) fn zoom(&mut self, larger: bool, cx: &mut Context<Self>) {
         if self.with_view(cx, |v, vcx, cx| v.zoom(vcx, larger, cx)) {
             return;
         }
@@ -296,7 +296,7 @@ impl FileList {
 
     /// Whether [`FileList::zoom`] in that direction changes anything: not at the end of the range, not in views
     /// without zoom (treemap, sunburst, first person, platformer, calendar, library).
-    pub fn can_zoom(&self, larger: bool) -> bool {
+    pub(crate) fn can_zoom(&self, larger: bool) -> bool {
         if let Some(can) = self.read_view(|v, vcx| v.can_zoom(vcx, larger)) {
             return can;
         }
@@ -309,17 +309,17 @@ impl FileList {
     }
 
     /// "Group by" of the shown folder.
-    pub fn group_by(&self) -> filemar_fs::listing::GroupBy {
+    pub(crate) fn group_by(&self) -> filemar_fs::listing::GroupBy {
         self.group_by
     }
 
     /// Groups the details view by `by`.
-    pub fn set_group_by(&mut self, by: filemar_fs::listing::GroupBy, cx: &mut Context<Self>) {
+    pub(crate) fn set_group_by(&mut self, by: filemar_fs::listing::GroupBy, cx: &mut Context<Self>) {
         self.edit_look(cx, |l| l.group_by = by);
     }
 
     /// Shows or hides column `c` of the details view (Name stays).
-    pub fn toggle_column(&mut self, c: Column, cx: &mut Context<Self>) {
+    pub(crate) fn toggle_column(&mut self, c: Column, cx: &mut Context<Self>) {
         if c == Column::Name {
             return;
         }
@@ -330,12 +330,12 @@ impl FileList {
     }
 
     /// Whether the user gave any column a width of its own (else every column has its auto width).
-    pub fn has_column_widths(&self) -> bool {
+    pub(crate) fn has_column_widths(&self) -> bool {
         !self.look.widths.is_empty()
     }
 
     /// Every column gets its auto width again (Size all columns to fit).
-    pub fn size_columns_to_fit(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn size_columns_to_fit(&mut self, cx: &mut Context<Self>) {
         self.edit_look(cx, |l| l.widths.clear());
     }
 }

@@ -13,11 +13,11 @@ use filemar_scenes::fps::Room;
 /// The image, the depth of every column's wall and the depth of every pixel.
 #[derive(Default)]
 pub(super) struct Canvas {
-    pub w: usize,
-    pub h: usize,
-    pub px: Vec<u32>,
-    pub z: Vec<f32>,
-    pub zb: Vec<f32>,
+    pub(crate) w: usize,
+    pub(crate) h: usize,
+    pub(crate) px: Vec<u32>,
+    pub(crate) z: Vec<f32>,
+    pub(crate) zb: Vec<f32>,
 }
 
 impl Canvas {
@@ -43,11 +43,11 @@ impl Canvas {
 /// How a door is drawn.
 #[derive(Clone, Copy)]
 pub(super) struct DoorLook {
-    pub kind: DoorKind,
+    pub(crate) kind: DoorKind,
     /// The opening's height (fraction of the wall).
-    pub height: f32,
-    pub tagged: bool,
-    pub aimed: bool,
+    pub(crate) height: f32,
+    pub(crate) tagged: bool,
+    pub(crate) aimed: bool,
 }
 
 /// Looks of a file sprite.
@@ -60,39 +60,39 @@ pub(super) const OLD: u8 = 16;
 /// A file standing in the room (or fading out of it), as drawn this frame.
 #[derive(Clone, Copy)]
 pub(super) struct SpriteDraw {
-    pub x: f32,
-    pub y: f32,
+    pub(crate) x: f32,
+    pub(crate) y: f32,
     /// The floor it stands on.
-    pub z: f32,
-    pub art: u8,
+    pub(crate) z: f32,
+    pub(crate) art: u8,
     /// Height (fraction of a wall).
-    pub scale: f32,
-    pub look: u8,
+    pub(crate) scale: f32,
+    pub(crate) look: u8,
     /// 1: solid; less: fading in or out.
-    pub alpha: f32,
+    pub(crate) alpha: f32,
     /// The list item (`None`: a removed file fading).
-    pub item: Option<ItemIx>,
-    pub depth: f32,
+    pub(crate) item: Option<ItemIx>,
+    pub(crate) depth: f32,
 }
 
 pub(super) struct Scene<'a> {
-    pub room: &'a Room,
-    pub player: Player,
+    pub(crate) room: &'a Room,
+    pub(crate) player: Player,
     /// Horizontal field of view (radians).
-    pub fov: f32,
-    pub theme: usize,
+    pub(crate) fov: f32,
+    pub(crate) theme: usize,
     /// How far the light reaches (cells).
-    pub light: f32,
-    pub doors: &'a [DoorLook],
+    pub(crate) light: f32,
+    pub(crate) doors: &'a [DoorLook],
     /// Vertical offset of the view from walking (fraction of the height).
-    pub bob: f32,
+    pub(crate) bob: f32,
     /// The weapon's flash (1 just fired, 0 none), the held weapon (`None`: not drawn), the beam gun's beam (1 just
     /// fired, 0 none) and how far the crosshair picks things (cells).
-    pub flash: f32,
-    pub weapon: Option<usize>,
-    pub beam: f32,
-    pub reach: f32,
-    pub accent: u32,
+    pub(crate) flash: f32,
+    pub(crate) weapon: Option<usize>,
+    pub(crate) beam: f32,
+    pub(crate) reach: f32,
+    pub(crate) accent: u32,
 }
 
 /// What the crosshair is on.
@@ -107,15 +107,15 @@ pub(super) enum Aim {
 /// Camera values shared by the passes.
 #[derive(Clone, Copy)]
 pub(super) struct Camera {
-    pub dir: (f32, f32),
-    pub plane: (f32, f32),
-    pub focal: f32,
-    pub horizon: f32,
-    pub w: f32,
+    pub(crate) dir: (f32, f32),
+    pub(crate) plane: (f32, f32),
+    pub(crate) focal: f32,
+    pub(crate) horizon: f32,
+    pub(crate) w: f32,
     /// The eye's height.
-    pub eye: f32,
+    pub(crate) eye: f32,
     /// How far the light reaches (cells).
-    pub range: f32,
+    pub(crate) range: f32,
 }
 
 impl Camera {

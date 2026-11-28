@@ -31,7 +31,7 @@ fn action_label(a: Action) -> &'static str {
     })
 }
 
-pub fn view(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
+pub(super) fn view(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
     r.section(Command::get(Cmd::View(ViewMode::Fps)).text());
     let f = &s.fps;
     let fovs: Vec<(u16, String)> = FOVS.iter().map(|&d| (d, tf!("fps.degrees", d))).collect();
@@ -61,7 +61,7 @@ pub fn view(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
 }
 
 /// The key of every action (Keyboard shortcuts page).
-pub fn keys(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
+pub(super) fn keys(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
     let f = &s.fps;
     r.section(t("fps.keys"));
     r.help(t("fps.keys_help"));

@@ -9,16 +9,16 @@ use filemar_scenes::scape::FileClass;
 use std::sync::OnceLock;
 
 /// Texture side (pixels).
-pub const TEX: usize = 32;
+pub(crate) const TEX: usize = 32;
 /// Sprite side (pixels).
-pub const SPRITE: usize = 16;
+pub(crate) const SPRITE: usize = 16;
 /// The color the tagger's stripe and the marker get from the theme's accent (replaced when drawing).
-pub const ACCENT_KEY: u32 = 0xFF00FF01;
+pub(crate) const ACCENT_KEY: u32 = 0xFF00FF01;
 
-pub struct Tex {
-    pub px: Vec<u32>,
-    pub w: usize,
-    pub h: usize,
+pub(crate) struct Tex {
+    pub(crate) px: Vec<u32>,
+    pub(crate) w: usize,
+    pub(crate) h: usize,
 }
 
 impl Tex {
@@ -32,16 +32,16 @@ impl Tex {
 }
 
 /// The world themes (a room's dominant kind of file picks one).
-pub const THEMES: usize = 5;
-pub const STONE: usize = 0;
-pub const BRICK: usize = 1;
-pub const TECH: usize = 2;
-pub const WOOD: usize = 3;
-pub const STEEL: usize = 4;
+pub(crate) const THEMES: usize = 5;
+pub(crate) const STONE: usize = 0;
+pub(crate) const BRICK: usize = 1;
+pub(crate) const TECH: usize = 2;
+pub(crate) const WOOD: usize = 3;
+pub(crate) const STEEL: usize = 4;
 
 /// The kinds of doors.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum DoorKind {
+pub(crate) enum DoorKind {
     Folder,
     /// A hidden folder: a door that looks almost like the wall.
     Secret,
@@ -54,29 +54,29 @@ pub enum DoorKind {
     Back,
 }
 
-pub struct Art {
-    pub walls: [Tex; THEMES],
-    pub floors: [Tex; THEMES],
-    pub ceilings: [Tex; THEMES],
-    pub door: Tex,
-    pub exit: Tex,
-    pub arch: Tex,
-    pub portal: Tex,
-    pub elevator: Tex,
+pub(crate) struct Art {
+    pub(crate) walls: [Tex; THEMES],
+    pub(crate) floors: [Tex; THEMES],
+    pub(crate) ceilings: [Tex; THEMES],
+    pub(crate) door: Tex,
+    pub(crate) exit: Tex,
+    pub(crate) arch: Tex,
+    pub(crate) portal: Tex,
+    pub(crate) elevator: Tex,
     /// By [`class_index`].
-    pub sprites: [Tex; 8],
+    pub(crate) sprites: [Tex; 8],
     /// What the player holds, by `Weapon::index`.
-    pub weapons: [Tex; 4],
-    pub marker: Tex,
+    pub(crate) weapons: [Tex; 4],
+    pub(crate) marker: Tex,
 }
 
-pub fn art() -> &'static Art {
+pub(crate) fn art() -> &'static Art {
     static ART: OnceLock<Art> = OnceLock::new();
     ART.get_or_init(build)
 }
 
 /// The theme of a room whose files are mostly of class `c` (`None`: no files).
-pub fn theme_of(c: Option<FileClass>) -> usize {
+pub(crate) fn theme_of(c: Option<FileClass>) -> usize {
     match c {
         Some(FileClass::Document) => BRICK,
         Some(FileClass::Code | FileClass::Binary) => TECH,
@@ -86,7 +86,7 @@ pub fn theme_of(c: Option<FileClass>) -> usize {
     }
 }
 
-pub fn class_index(c: FileClass) -> usize {
+pub(crate) fn class_index(c: FileClass) -> usize {
     match c {
         FileClass::Document => 0,
         FileClass::Code => 1,
@@ -100,7 +100,7 @@ pub fn class_index(c: FileClass) -> usize {
 }
 
 /// A value 0..1 that looks random but is the same for the same arguments.
-pub fn noise(x: usize, y: usize, seed: u32) -> f32 {
+pub(crate) fn noise(x: usize, y: usize, seed: u32) -> f32 {
     let mut h =
         (x as u32).wrapping_mul(0x9E37_79B1) ^ (y as u32).wrapping_mul(0x85EB_CA77) ^ seed.wrapping_mul(0xC2B2_AE3D);
     h ^= h >> 15;
@@ -110,21 +110,21 @@ pub fn noise(x: usize, y: usize, seed: u32) -> f32 {
 }
 
 /// `rgb` with each channel times `f`.
-pub fn scale(rgb: u32, f: f32) -> u32 {
+pub(crate) fn scale(rgb: u32, f: f32) -> u32 {
     let c = |s: u32| ((((rgb >> s) & 0xFF) as f32 * f).clamp(0.0, 255.0) as u32) << s;
     0xFF00_0000 | c(16) | c(8) | c(0)
 }
 
 /// `rgb` with each channel times `f / 256` (integer math, for the per-pixel passes).
 #[inline]
-pub fn shade(rgb: u32, f: u32) -> u32 {
+pub(crate) fn shade(rgb: u32, f: u32) -> u32 {
     let rb = (((rgb & 0x00FF_00FF) * f) >> 8) & 0x00FF_00FF;
     let g = (((rgb & 0x0000_FF00) * f) >> 8) & 0x0000_FF00;
     0xFF00_0000 | rb | g
 }
 
 /// `a` mixed towards `b` by `t`.
-pub fn mix(a: u32, b: u32, t: f32) -> u32 {
+pub(crate) fn mix(a: u32, b: u32, t: f32) -> u32 {
     let c = |s: u32| {
         let (x, y) = (((a >> s) & 0xFF) as f32, ((b >> s) & 0xFF) as f32);
         ((x + (y - x) * t).clamp(0.0, 255.0) as u32) << s
@@ -332,7 +332,7 @@ fn color(c: u8) -> u32 {
     }
 }
 
-pub fn pixel_art(rows: &[&str], w: usize) -> Tex {
+pub(crate) fn pixel_art(rows: &[&str], w: usize) -> Tex {
     let mut px = Vec::with_capacity(w * rows.len());
     for row in rows {
         let bytes = row.as_bytes();

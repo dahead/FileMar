@@ -6,7 +6,7 @@
 
 mod check;
 mod download;
-pub mod fetch;
+pub(crate) mod fetch;
 
 use filemar_core::settings::Settings;
 use filemar_core::update::{self, PackageKind, Release};
@@ -17,10 +17,10 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant};
 
 /// Repaints every window (set by the runner).
-pub type Waker = Box<dyn Fn() + Send + Sync>;
+pub(crate) type Waker = Box<dyn Fn() + Send + Sync>;
 
 #[derive(Clone, Debug, Default)]
-pub enum Phase {
+pub(crate) enum Phase {
     /// Not checked yet.
     #[default]
     Idle,
@@ -45,10 +45,10 @@ pub enum Phase {
 }
 
 #[derive(Default)]
-pub struct State {
-    pub phase: Phase,
+pub(crate) struct State {
+    pub(crate) phase: Phase,
     /// Local time of the last finished check ("14:32").
-    pub checked_at: Option<String>,
+    pub(crate) checked_at: Option<String>,
     /// Id and control of the running download.
     download: Option<(u64, Control)>,
     next_download: u64,
@@ -102,12 +102,12 @@ impl Inner {
     }
 }
 
-pub struct Updater {
+pub(crate) struct Updater {
     inner: Arc<Inner>,
 }
 
 impl Updater {
-    pub fn new(settings: &Settings) -> Self {
+    pub(crate) fn new(settings: &Settings) -> Self {
         let platform = filemar_platform::current();
         let inner = Arc::new(Inner {
             installation: platform.system().installation(),
@@ -124,7 +124,7 @@ impl Updater {
 
     /// Starts the checking thread and removes leftovers of an earlier update (once, by the runner); `leftovers`
     /// `None` while other filemar processes run and this one replaced none of them (their files are theirs).
-    pub fn start(&self, waker: Waker, leftovers: Option<update::Leftovers>) {
+    pub(crate) fn start(&self, waker: Waker, leftovers: Option<update::Leftovers>) {
         if self.inner.waker.set(waker).is_err() {
             return;
         }
@@ -144,7 +144,7 @@ impl Updater {
     }
 
     /// Follows changed settings (automatic checks, sources, skipped version).
-    pub fn configure(&self, settings: &Settings) {
+    pub(crate) fn configure(&self, settings: &Settings) {
         let mut config = self.inner.config.lock().unwrap_or_else(|e| e.into_inner());
         config.enabled = settings.check_for_updates;
         config.sources.clone_from(&settings.update_url);
@@ -152,17 +152,17 @@ impl Updater {
         self.inner.trigger.notify_all();
     }
 
-    pub fn state(&self) -> MutexGuard<'_, State> {
+    pub(crate) fn state(&self) -> MutexGuard<'_, State> {
         self.inner.lock()
     }
 
     /// The program file an update replaces; `None` when a package manager updates filemar.
-    pub fn installation(&self) -> Option<&Installation> {
+    pub(crate) fn installation(&self) -> Option<&Installation> {
         self.inner.installation.as_ref()
     }
 
     /// Checks all sources now (also when automatic checks are off, and including a skipped version).
-    pub fn check_now(&self) {
+    pub(crate) fn check_now(&self) {
         let busy = matches!(self.state().phase, Phase::Checking | Phase::Downloading { .. } | Phase::Ready { .. });
         if busy {
             return;
@@ -172,7 +172,7 @@ impl Updater {
     }
 
     /// Downloads the available update (or retries a failed download).
-    pub fn download(&self) {
+    pub(crate) fn download(&self) {
         let Some(inst) = self.inner.installation.clone() else { return };
         let mut state = self.state();
         let release = match &state.phase {
@@ -194,7 +194,7 @@ impl Updater {
     }
 
     /// Stops the download; the update stays available.
-    pub fn cancel(&self) {
+    pub(crate) fn cancel(&self) {
         let mut state = self.state();
         if let Some((_, control)) = state.download.take() {
             control.cancel();
@@ -205,7 +205,7 @@ impl Updater {
     }
 
     /// Hides the available version from automatic checks (the caller saves the settings).
-    pub fn skip(&self, settings: &mut Settings) {
+    pub(crate) fn skip(&self, settings: &mut Settings) {
         let mut state = self.state();
         if let Phase::Available(release) = &state.phase {
             settings.skipped_update = release.version.to_string();
@@ -214,7 +214,7 @@ impl Updater {
     }
 
     /// Program file and the downloaded new one, when an update is ready to be installed.
-    pub fn ready(&self) -> Option<(PathBuf, PathBuf)> {
+    pub(crate) fn ready(&self) -> Option<(PathBuf, PathBuf)> {
         let exe = self.inner.installation.as_ref()?.exe.clone();
         match &self.state().phase {
             Phase::Ready { new_exe, .. } => Some((exe, new_exe.clone())),
@@ -223,7 +223,7 @@ impl Updater {
     }
 
     /// Installing failed; the update can be downloaded again.
-    pub fn install_failed(&self, message: String) {
+    pub(crate) fn install_failed(&self, message: String) {
         let mut state = self.state();
         let release = match &state.phase {
             Phase::Ready { release, .. } => Some(release.clone()),

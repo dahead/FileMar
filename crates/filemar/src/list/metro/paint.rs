@@ -24,12 +24,12 @@ pub(super) const CULL: f32 = 240.0;
 
 /// What the map's frame leaves for the board painted beside it.
 pub(in crate::list) struct MapFrame {
-    pub colors: MetroColors,
+    pub(crate) colors: MetroColors,
     /// The map glides into a new layout: more frames follow.
-    pub moving: bool,
+    pub(crate) moving: bool,
     /// The station whose tooltip shows, and the list's tooltip (a shortened name on the board), before this frame.
-    pub old_tip: Option<u32>,
-    pub old_list_tip: Option<ItemIx>,
+    pub(crate) old_tip: Option<u32>,
+    pub(crate) old_list_tip: Option<ItemIx>,
 }
 
 impl Metro {

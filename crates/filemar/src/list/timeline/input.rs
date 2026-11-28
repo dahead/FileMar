@@ -50,7 +50,7 @@ struct Press {
 pub(super) struct InputState {
     press: Option<Press>,
     /// The range being dragged along the axis (lane positions: start, end).
-    pub range: Option<(f32, f32)>,
+    pub(crate) range: Option<(f32, f32)>,
     /// Time of the last edge-scroll step.
     edge_tick: Option<f64>,
 }

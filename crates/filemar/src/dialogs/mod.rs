@@ -8,25 +8,25 @@
 //! ([`pump`]); no dialog does I/O on the UI thread.
 #![allow(clippy::multiple_inherent_impl, clippy::partial_pub_fields, reason = "migrated in M6")]
 
-pub mod batch_rename;
-pub mod confirm;
-pub mod connect_server;
-pub mod disconnect;
-pub mod disk_usage;
-pub mod open_with;
-pub mod pattern_select;
-pub mod properties;
+pub(crate) mod batch_rename;
+pub(crate) mod confirm;
+pub(crate) mod connect_server;
+pub(crate) mod disconnect;
+pub(crate) mod disk_usage;
+pub(crate) mod open_with;
+pub(crate) mod pattern_select;
+pub(crate) mod properties;
 mod props_details;
 mod props_view;
 mod rename_view;
-pub mod saved_search;
+pub(crate) mod saved_search;
 mod saved_search_view;
-pub mod sync_pair;
-pub mod tab_sessions;
-pub mod tag_edit;
+pub(crate) mod sync_pair;
+pub(crate) mod tab_sessions;
+pub(crate) mod tag_edit;
 mod treemap;
 
-pub use properties::Properties;
+pub(crate) use properties::Properties;
 
 use futures::StreamExt as _;
 use futures::channel::mpsc::UnboundedSender;
@@ -34,13 +34,13 @@ use gpui::{Context, Task};
 
 /// The common answer of dialogs that only close (properties, open with).
 #[derive(Clone, Debug)]
-pub enum DialogEvent {
+pub(crate) enum DialogEvent {
     Close,
 }
 
 /// A channel for worker threads and the foreground task that applies their messages to the dialog `V` (the task
 /// ends with the dialog). Workers send with the returned sender; `apply` runs on the UI thread.
-pub fn pump<V: 'static, M: Send + 'static>(
+pub(crate) fn pump<V: 'static, M: Send + 'static>(
     cx: &mut Context<V>,
     apply: fn(&mut V, M, &mut Context<V>),
 ) -> (UnboundedSender<M>, Task<()>) {

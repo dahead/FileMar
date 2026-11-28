@@ -13,40 +13,40 @@ const SEARCH_DELAY: Duration = Duration::from_millis(250);
 const CONTENT_SEARCH_DELAY: Duration = Duration::from_millis(450);
 
 #[derive(Default)]
-pub struct FindState {
-    pub text: String,
-    pub scope: Scope,
+pub(crate) struct FindState {
+    pub(crate) text: String,
+    pub(crate) scope: Scope,
     /// Subfolders are searched too (the box's subfolders button): names are searched below the folder instead of
     /// filtering it, file contents in the subfolders as well.
-    pub recursive: bool,
-    pub quick: QuickFilter,
+    pub(crate) recursive: bool,
+    pub(crate) quick: QuickFilter,
     /// Give the search box the keyboard in the next frame.
-    pub focus_request: bool,
+    pub(crate) focus_request: bool,
     /// Time of the last edit that has not started a search yet.
     pending_since: Option<Instant>,
 }
 
 impl FindState {
     /// Empty, searching the subfolders too or only this folder as the settings say.
-    pub fn new(settings: &filemar_core::settings::Settings) -> Self {
+    pub(crate) fn new(settings: &filemar_core::settings::Settings) -> Self {
         let recursive = settings.search_recursive;
         let scope = if recursive { Scope::Subfolders } else { Scope::Folder };
         FindState { scope, recursive, ..Default::default() }
     }
 
     /// Whether the filter with its chips stays open: a filter, quick filter or search is active.
-    pub fn is_active(&self) -> bool {
+    pub(crate) fn is_active(&self) -> bool {
         !self.text.trim().is_empty() || !self.quick.is_empty()
     }
 }
 
 impl FileList {
-    pub fn find(&self) -> &FindState {
+    pub(crate) fn find(&self) -> &FindState {
         &self.find
     }
 
     /// Focuses the search box with `scope` (Ctrl+F, Ctrl+Shift+F, Ctrl+Shift+I).
-    pub fn focus_find(&mut self, scope: Scope, cx: &mut Context<Self>) {
+    pub(crate) fn focus_find(&mut self, scope: Scope, cx: &mut Context<Self>) {
         self.find.focus_request = true;
         if self.find.scope != scope {
             self.set_find_scope(scope, cx);
@@ -54,11 +54,11 @@ impl FileList {
         cx.notify();
     }
 
-    pub fn take_find_focus(&mut self) -> bool {
+    pub(crate) fn take_find_focus(&mut self) -> bool {
         std::mem::take(&mut self.find.focus_request)
     }
 
-    pub fn set_find_scope(&mut self, scope: Scope, cx: &mut Context<Self>) {
+    pub(crate) fn set_find_scope(&mut self, scope: Scope, cx: &mut Context<Self>) {
         // A saved search's view only filters its results.
         if self.in_saved_search() && scope != Scope::Folder {
             return;
@@ -75,7 +75,7 @@ impl FileList {
     }
 
     /// The search box text changed: a filter applies at once, a search starts after a short pause in typing.
-    pub fn set_find_text(&mut self, text: &str, cx: &mut Context<Self>) {
+    pub(crate) fn set_find_text(&mut self, text: &str, cx: &mut Context<Self>) {
         if self.find.text == text {
             return;
         }
@@ -100,7 +100,7 @@ impl FileList {
 
     /// The search box's subfolders button: names are searched in the subfolders or filtered in this folder; a
     /// content search runs again with or without the subfolders.
-    pub fn set_find_recursive(&mut self, recursive: bool, cx: &mut Context<Self>) {
+    pub(crate) fn set_find_recursive(&mut self, recursive: bool, cx: &mut Context<Self>) {
         match self.find.scope {
             Scope::Contents => {
                 self.find.recursive = recursive;
@@ -112,7 +112,7 @@ impl FileList {
     }
 
     /// Shows the results of a search started in another tab (setting "Search results in a new tab").
-    pub fn search_here(&mut self, scope: Scope, recursive: bool, query: &str, cx: &mut Context<Self>) {
+    pub(crate) fn search_here(&mut self, scope: Scope, recursive: bool, query: &str, cx: &mut Context<Self>) {
         self.find.text = query.to_owned();
         self.find.scope = scope;
         self.find.recursive = recursive;
@@ -120,7 +120,7 @@ impl FileList {
     }
 
     /// Enter in the search box: search now instead of after the delay.
-    pub fn submit_find(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn submit_find(&mut self, cx: &mut Context<Self>) {
         self.find.pending_since = None;
         self.find_timer = None;
         self.apply_find(cx);
@@ -164,7 +164,7 @@ impl FileList {
     }
 
     /// Esc in the search box: clears the text and the quick filters, shows the folder again.
-    pub fn clear_find(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn clear_find(&mut self, cx: &mut Context<Self>) {
         self.find.text.clear();
         self.find.quick = QuickFilter::default();
         self.find.pending_since = None;
@@ -174,7 +174,7 @@ impl FileList {
         cx.notify();
     }
 
-    pub fn set_quick(&mut self, quick: QuickFilter, cx: &mut Context<Self>) {
+    pub(crate) fn set_quick(&mut self, quick: QuickFilter, cx: &mut Context<Self>) {
         if self.find.quick != quick {
             self.find.quick = quick;
             self.rebuild_view();
@@ -183,17 +183,17 @@ impl FileList {
     }
 
     /// The most frequent file types of the shown items, for the "Type" chip.
-    pub fn top_extensions(&self) -> Vec<(String, usize)> {
+    pub(crate) fn top_extensions(&self) -> Vec<(String, usize)> {
         listing::top_extensions(&self.core.listing, 12)
     }
 
     /// Shown items (after hiding and filtering).
-    pub fn shown_count(&self) -> usize {
+    pub(crate) fn shown_count(&self) -> usize {
         self.core.view().len()
     }
 
     /// Down arrow in the search box: the list takes over with the first item focused.
-    pub fn focus_items(&mut self, window: &mut gpui::Window, cx: &mut Context<Self>) {
+    pub(crate) fn focus_items(&mut self, window: &mut gpui::Window, cx: &mut Context<Self>) {
         if self.core.sel.cursor.is_none()
             && let Some(&first) = self.core.view().first()
         {
@@ -206,7 +206,7 @@ impl FileList {
     }
 
     /// Items before filtering (for "12 of 340 items").
-    pub fn unfiltered_count(&self) -> usize {
+    pub(crate) fn unfiltered_count(&self) -> usize {
         self.order.len()
     }
 

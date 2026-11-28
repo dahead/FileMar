@@ -216,6 +216,6 @@ fn header(label: SharedString, color: Option<Rgba>, gap: bool, p: &Palette) -> A
 }
 
 /// Shows `menu` at window position `at` above everything else (snapped into the window).
-pub fn overlay(menu: &Entity<PopupMenu>, at: Point<Pixels>) -> impl IntoElement {
+pub(crate) fn overlay(menu: &Entity<PopupMenu>, at: Point<Pixels>) -> impl IntoElement {
     deferred(anchored().position(at).snap_to_window_with_margin(px(WINDOW_MARGIN)).child(menu.clone())).with_priority(1)
 }

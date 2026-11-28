@@ -6,7 +6,7 @@ use filemar_fs::listing::{FolderPlacement, SortKey};
 use filemar_i18n::tr_mark;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum Cmd {
+pub(crate) enum Cmd {
     // File
     NewWindow,
     NewTab,
@@ -278,11 +278,11 @@ pub enum Cmd {
 }
 
 /// [`Cmd::FolderColor`] value that removes the color.
-pub const NO_FOLDER_COLOR: u8 = u8::MAX;
+pub(crate) const NO_FOLDER_COLOR: u8 = u8::MAX;
 
 impl Cmd {
     /// The color a [`Cmd::FolderColor`] command gives (menus show it as a dot); `None` for every other command.
-    pub fn folder_color(self) -> Option<filemar_core::folder_colors::Rgb> {
+    pub(crate) fn folder_color(self) -> Option<filemar_core::folder_colors::Rgb> {
         match self {
             Cmd::FolderColor(i) if i != NO_FOLDER_COLOR => {
                 filemar_core::folder_colors::PALETTE.get(i as usize).map(|(_, c)| *c)
@@ -294,7 +294,7 @@ impl Cmd {
 
 /// Top-level menus of the menu bar, in order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Menu {
+pub(crate) enum Menu {
     File,
     Edit,
     View,
@@ -307,7 +307,7 @@ pub enum Menu {
 }
 
 impl Menu {
-    pub const ALL: [Menu; 9] = [
+    pub(crate) const ALL: [Menu; 9] = [
         Menu::File,
         Menu::Edit,
         Menu::View,
@@ -320,7 +320,7 @@ impl Menu {
     ];
 
     /// The menu's name in the UI language.
-    pub fn label(self) -> &'static str {
+    pub(crate) fn label(self) -> &'static str {
         filemar_i18n::t(match self {
             Menu::File => tr_mark!("common.file"),
             Menu::Edit => tr_mark!("cmd.edit"),

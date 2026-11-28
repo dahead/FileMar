@@ -24,7 +24,7 @@ const DRAG_THRESHOLD: f32 = 4.0;
 #[derive(Default)]
 pub(super) struct HeaderState {
     /// Shown columns: (column, x offset from the left content edge, width).
-    pub cols: Vec<(Column, f32, f32)>,
+    pub(crate) cols: Vec<(Column, f32, f32)>,
     /// Column pressed (x where it was pressed, pointer offset inside it), until released or dragged.
     press: Option<(Column, f32, f32)>,
     /// Column being dragged to a new position, with the pointer offset inside it.
@@ -36,23 +36,23 @@ pub(super) struct HeaderState {
     /// The shown widths while a border is dragged (empty otherwise); they reach the settings on release.
     live: Vec<(Column, f32)>,
     /// The header bar in window coordinates and the x of the content's left edge (last paint).
-    pub bar: Rect,
+    pub(crate) bar: Rect,
     left: f32,
     /// The trash is shown: "Folder" is the original location, "Date modified" the date of deletion.
     trash: bool,
     /// Width the columns fit into (last paint).
     avail: f32,
     /// The columns' auto widths (measured from their contents).
-    pub auto: auto::AutoWidths,
+    pub(crate) auto: auto::AutoWidths,
 }
 
 impl HeaderState {
-    pub fn total_width(&self) -> f32 {
+    pub(super) fn total_width(&self) -> f32 {
         self.cols.last().map_or(0.0, |&(_, x, w)| x + w)
     }
 
     /// The pointer is busy with the header (resize or move): the body ignores it.
-    pub fn is_busy(&self) -> bool {
+    pub(super) fn is_busy(&self) -> bool {
         self.press.is_some() || self.drag.is_some() || self.resize.is_some()
     }
 
@@ -72,7 +72,7 @@ impl HeaderState {
     }
 
     /// Whether the pointer at `p` is on a border grip (resize cursor).
-    pub fn on_grip(&self, p: V2) -> bool {
+    pub(super) fn on_grip(&self, p: V2) -> bool {
         self.resize.is_some() || (self.bar.contains(p) && self.grip_at(p).is_some())
     }
 }
@@ -312,7 +312,7 @@ impl FileList {
 
     /// Entries of the column menu (right click on the header) of `list`: every column with a check mark, the file's
     /// own columns first, then media, then the cloud sync state, separated by kind; Name stays.
-    pub fn column_menu_entries(list: &gpui::Entity<FileList>, cx: &gpui::App) -> Vec<MenuEntry> {
+    pub(crate) fn column_menu_entries(list: &gpui::Entity<FileList>, cx: &gpui::App) -> Vec<MenuEntry> {
         let columns = &list.read(cx).look.columns;
         let mut entries = Vec::with_capacity(Column::ALL.len() + 2);
         for (i, &c) in Column::ALL.iter().enumerate() {

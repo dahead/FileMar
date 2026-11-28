@@ -17,7 +17,7 @@ use gpui::{
 
 /// Shortcuts that stay with the app while a terminal has the keyboard: Ctrl+Shift combinations (except copy, paste
 /// and history scrolling), tab switching, the shell toggle and closing the window. Everything else goes to the shell.
-pub fn reserved(ks: &Keystroke) -> bool {
+pub(crate) fn reserved(ks: &Keystroke) -> bool {
     let m = ks.modifiers;
     let key = Key::of(ks);
     m.platform
@@ -76,18 +76,18 @@ impl TermSession {
     }
 
     /// The selected text, if any.
-    pub fn selected_text(&self) -> Option<String> {
+    pub(crate) fn selected_text(&self) -> Option<String> {
         let (a, b) = self.view.selection?.range();
         Some(self.term().text(a, b))
     }
 
-    pub fn copy(&self, cx: &mut Context<Self>) {
+    pub(crate) fn copy(&self, cx: &mut Context<Self>) {
         if let Some(text) = self.selected_text() {
             cx.write_to_clipboard(ClipboardItem::new_string(text));
         }
     }
 
-    pub fn paste(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn paste(&mut self, cx: &mut Context<Self>) {
         let Some(text) = cx.read_from_clipboard().and_then(|c| c.text()) else { return };
         let mut out = Vec::new();
         terminal::encode_paste(&text, &self.modes(), &mut out);

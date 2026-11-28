@@ -9,7 +9,7 @@ use gpui::{Hsla, IntoElement};
 use std::f32::consts::TAU;
 
 /// The icon of `page` in `color`.
-pub fn page_icon(page: Page, color: impl Into<Hsla>) -> impl IntoElement {
+pub(super) fn page_icon(page: Page, color: impl Into<Hsla>) -> impl IntoElement {
     pen::icon(m::SETTINGS_NAV_ICON, color, move |p| paint(p, page))
 }
 

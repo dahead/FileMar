@@ -36,12 +36,12 @@ impl SizedDirs {
 
 impl FileList {
     /// Whether the view shows a folder (Calculate folder sizes has something to do).
-    pub fn shows_folders(&self) -> bool {
+    pub(crate) fn shows_folders(&self) -> bool {
         self.core.view().iter().any(|&i| self.core.listing.item(i).is_dir())
     }
 
     /// Starts computing the sizes of the shown folders.
-    pub fn calculate_folder_sizes(&mut self) {
+    pub(crate) fn calculate_folder_sizes(&mut self) {
         let dirs: Vec<(ItemIx, OsString, PathBuf)> = self
             .core
             .view()

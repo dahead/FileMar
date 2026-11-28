@@ -12,14 +12,14 @@
 
 mod evicted;
 mod item_at;
-pub mod place_glyph;
+pub(crate) mod place_glyph;
 mod worker;
 
 use filemar_core::folder_colors::Rgb;
 use filemar_platform::PlaceIcon;
 use futures::StreamExt as _;
 use gpui::{App, EntityId, Global, RenderImage, Window, WindowId};
-pub use item_at::{ItemAt, LocalItem};
+pub(crate) use item_at::{ItemAt, LocalItem};
 use std::collections::HashMap;
 use std::collections::hash_map::Entry;
 use std::hash::{DefaultHasher, Hash, Hasher};
@@ -51,14 +51,14 @@ enum Slot {
 }
 
 #[derive(Clone)]
-pub struct Icon {
-    pub image: Arc<RenderImage>,
+pub(crate) struct Icon {
+    pub(crate) image: Arc<RenderImage>,
     /// Size in pixels.
-    pub width: u32,
-    pub height: u32,
+    pub(crate) width: u32,
+    pub(crate) height: u32,
 }
 
-pub struct Icons {
+pub(crate) struct Icons {
     queue: Arc<Queue>,
     /// Thumbnails wait in a queue of their own (slow, see [`worker`]).
     thumbs: Arc<Queue>,
@@ -91,7 +91,7 @@ impl Global for Icons {}
 
 impl Icons {
     /// The process's cache, started on first use (worker threads and the task that takes their results).
-    pub fn ensure(cx: &mut App) {
+    pub(crate) fn ensure(cx: &mut App) {
         if cx.has_global::<Icons>() {
             return;
         }
@@ -224,7 +224,7 @@ impl Icons {
 
     /// A list shows another folder: `old` (its previous generation, 0 for none) is dropped with its waiting
     /// requests; returns the generation for the new folder's requests. What is ready stays.
-    pub fn new_folder(&mut self, old: u64) -> u64 {
+    pub(crate) fn new_folder(&mut self, old: u64) -> u64 {
         let generation = self.next_generation;
         self.next_generation += 1;
         {
@@ -242,7 +242,7 @@ impl Icons {
     }
 
     /// The list owning generation `generation` went away.
-    pub fn release(&mut self, generation: u64) {
+    pub(crate) fn release(&mut self, generation: u64) {
         self.live.lock().unwrap_or_else(|e| e.into_inner()).remove(&generation);
         self.queue.drop_generation(generation);
         self.thumbs.drop_generation(generation);
@@ -252,30 +252,30 @@ impl Icons {
 
     /// How many type names have arrived so far: when it changes, names [`Self::type_name`] did not have yet may be
     /// there now.
-    pub fn names_received(&self) -> u64 {
+    pub(crate) fn names_received(&self) -> u64 {
         self.names_received
     }
 
     /// Whether a lookup since the last call found nothing ready (the caller registers with [`Self::wait`]).
-    pub fn take_missed(&mut self) -> bool {
+    pub(crate) fn take_missed(&mut self) -> bool {
         std::mem::take(&mut self.missed)
     }
 
-    pub fn wait(&mut self, list: EntityId) {
+    pub(crate) fn wait(&mut self, list: EntityId) {
         if !self.waiting.contains(&list) {
             self.waiting.push(list);
         }
     }
 
     /// A window drew an icon that is not ready yet: it is drawn again when results arrive.
-    pub fn wait_window(&mut self, window: EntityId) {
+    pub(crate) fn wait_window(&mut self, window: EntityId) {
         if !self.waiting_windows.contains(&window) {
             self.waiting_windows.push(window);
         }
     }
 
     /// Frees the sprite atlas space of the images evicted since `window` last did so.
-    pub fn drop_evicted(&mut self, window: &mut Window, cx: &App) {
+    pub(crate) fn drop_evicted(&mut self, window: &mut Window, cx: &App) {
         let id = window.window_handle().window_id();
         let alive = |w: WindowId| cx.windows().iter().any(|h| h.window_id() == w);
         self.evicted.drop_in(id, alive, |image| {
@@ -283,38 +283,38 @@ impl Icons {
         });
     }
 
-    pub fn type_icon(&mut self, ext: &str, dir: bool, px: u32) -> Option<Icon> {
+    pub(crate) fn type_icon(&mut self, ext: &str, dir: bool, px: u32) -> Option<Icon> {
         let key = hash_key(KIND_TYPE, |h| (ext, dir, px).hash(h));
         self.lookup(key, 0, || Job::Type { ext: ext.to_owned(), dir, px })
     }
 
-    pub fn item_icon(&mut self, item: LocalItem, px: u32, generation: u64) -> Option<Icon> {
+    pub(crate) fn item_icon(&mut self, item: LocalItem, px: u32, generation: u64) -> Option<Icon> {
         let key = hash_key(KIND_ITEM, |h| (item.at(), px).hash(h));
         self.lookup(key, generation, || Job::Item { path: item.path(), px })
     }
 
     /// The icon of a custom command's program (valid everywhere, like type icons).
-    pub fn program_icon(&mut self, program: &str, px: u32) -> Option<Icon> {
+    pub(crate) fn program_icon(&mut self, program: &str, px: u32) -> Option<Icon> {
         let key = hash_key(KIND_TYPE, |h| ("program", program, px).hash(h));
         self.lookup(key, 0, || Job::Program { program: program.to_owned(), px })
     }
 
     /// The thumbnail of a file as it is now: `stamp` is its modification time and size, so a file that was
     /// overwritten gets a new picture (the old one ages out of the cache).
-    pub fn thumbnail(&mut self, item: LocalItem, stamp: (i64, u64), px: u32, generation: u64) -> Option<Icon> {
+    pub(crate) fn thumbnail(&mut self, item: LocalItem, stamp: (i64, u64), px: u32, generation: u64) -> Option<Icon> {
         let key = hash_key(KIND_THUMB, |h| (item.at(), stamp, px).hash(h));
         self.lookup(key, generation, || Job::Thumb { path: item.path(), px })
     }
 
     /// The folder icon painted in `color` (folder colors).
-    pub fn folder_icon(&mut self, color: Rgb, px: u32) -> Option<Icon> {
+    pub(crate) fn folder_icon(&mut self, color: Rgb, px: u32) -> Option<Icon> {
         let key = hash_key(KIND_FOLDER, |h| (color, px).hash(h));
         self.lookup(key, 0, || Job::Folder { color, px })
     }
 
     /// The icon of a place (drive, user folder, This PC, …); valid for the whole session like type icons. `path`
     /// only counts where the platform's icon depends on it ([`PlaceIcon::per_path`]).
-    pub fn place_icon(&mut self, place: PlaceIcon, at: ItemAt, px: u32) -> Option<Icon> {
+    pub(crate) fn place_icon(&mut self, place: PlaceIcon, at: ItemAt, px: u32) -> Option<Icon> {
         let at = if place.per_path() { at } else { ItemAt::nowhere() };
         let key = hash_key(KIND_PLACE, |h| (place, at, px).hash(h));
         self.lookup(key, 0, || Job::Place { place, path: at.path(), px })
@@ -322,7 +322,13 @@ impl Icons {
 
     /// The icon of a folder shown by its path if it is ready – without asking for it: the icon of `place` (as
     /// [`Icons::place_icon`]), else the folder icon painted in `color`, else the plain one.
-    pub fn ready_path_icon(&self, place: Option<PlaceIcon>, path: &Path, color: Option<Rgb>, px: u32) -> Option<Icon> {
+    pub(crate) fn ready_path_icon(
+        &self,
+        place: Option<PlaceIcon>,
+        path: &Path,
+        color: Option<Rgb>,
+        px: u32,
+    ) -> Option<Icon> {
         let key = match (place, color) {
             (Some(place), _) => {
                 let at = if place.per_path() { ItemAt::of(path) } else { ItemAt::nowhere() };
@@ -338,7 +344,7 @@ impl Icons {
     }
 
     /// Display name of a file type ("Text Document"); `None` while loading or if the system has none.
-    pub fn type_name(&mut self, ext: &str, dir: bool) -> Option<&str> {
+    pub(crate) fn type_name(&mut self, ext: &str, dir: bool) -> Option<&str> {
         let key = hash_key(KIND_NAME, |h| (ext, dir).hash(h));
         match self.names.entry(key) {
             Entry::Occupied(e) => e.into_mut().as_deref(),

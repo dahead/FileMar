@@ -7,7 +7,7 @@ use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
 
 #[derive(Clone, Copy)]
-pub enum ItemAt<'a> {
+pub(crate) enum ItemAt<'a> {
     /// `name` in `folder`.
     In(&'a Path, &'a OsStr),
     /// `name` in the folder `dir` below `root` (a search hit; `dir` "" is `root` itself).
@@ -16,12 +16,12 @@ pub enum ItemAt<'a> {
 
 impl<'a> ItemAt<'a> {
     /// No item: the key of an icon that does not depend on a path (its path is empty).
-    pub fn nowhere() -> Self {
+    pub(crate) fn nowhere() -> Self {
         ItemAt::In(Path::new(""), OsStr::new(""))
     }
 
     /// An item known by its full path (the trash, tag and compare views): the same key as in its folder's view.
-    pub fn of(path: &'a Path) -> Self {
+    pub(crate) fn of(path: &'a Path) -> Self {
         match (path.parent(), path.file_name()) {
             (Some(folder), Some(name)) => ItemAt::In(folder, name),
             // A root has no name: an empty folder joined with it gives it back.
@@ -30,7 +30,7 @@ impl<'a> ItemAt<'a> {
     }
 
     /// The item's path (one allocation of the right size).
-    pub fn path(&self) -> PathBuf {
+    pub(crate) fn path(&self) -> PathBuf {
         match *self {
             ItemAt::In(folder, name) => folder.join(name),
             ItemAt::Below(root, dir, name) => {
@@ -64,7 +64,7 @@ impl Hash for ItemAt<'_> {
 /// An item on this computer, whose own icon or thumbnail the system can read: where it lies, borrowed from a local
 /// folder (or the item's own path) of its list.
 #[derive(Clone, Copy)]
-pub enum LocalItem<'a> {
+pub(crate) enum LocalItem<'a> {
     /// The item's own path (the trash, tag and compare views).
     At(&'a LocalPath),
     /// `name` in `folder`.
@@ -75,7 +75,7 @@ pub enum LocalItem<'a> {
 
 impl<'a> LocalItem<'a> {
     /// Where the item lies, for the cache key: the same key as the item's [`ItemAt`] in its list.
-    pub fn at(self) -> ItemAt<'a> {
+    pub(crate) fn at(self) -> ItemAt<'a> {
         match self {
             LocalItem::At(path) => ItemAt::of(path),
             LocalItem::In(folder, name) => ItemAt::In(folder, name),
@@ -84,7 +84,7 @@ impl<'a> LocalItem<'a> {
     }
 
     /// The item's path.
-    pub fn path(self) -> LocalPath {
+    pub(crate) fn path(self) -> LocalPath {
         match self {
             LocalItem::At(path) => path.clone(),
             LocalItem::In(folder, name) => folder.join(name),

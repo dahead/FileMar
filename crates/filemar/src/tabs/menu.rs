@@ -13,10 +13,10 @@ use std::rc::Rc;
 
 /// A tab's id ([`super::Tab::id`]): commands address tabs by id, so a menu opened before another tab closed still
 /// acts on the tab it was opened for.
-pub type TabId = u64;
+pub(crate) type TabId = u64;
 
 #[derive(Clone, Debug)]
-pub enum TabCmd {
+pub(crate) enum TabCmd {
     Activate(TabId),
     Close(TabId),
     CloseOthers(TabId),
@@ -65,7 +65,7 @@ pub enum TabCmd {
 
 /// What the tab bar asks of its window.
 #[derive(Debug)]
-pub enum BarAction {
+pub(crate) enum BarAction {
     /// The last tab was closed.
     CloseWindow,
     /// A new tab was opened with Ctrl+T or "+": the address bar takes the focus.
@@ -90,7 +90,7 @@ pub enum BarAction {
 
 /// Applies `cmd`; what needs the window or other windows goes to `out`. A command for a tab that is gone does
 /// nothing.
-pub fn apply(tabs: &mut Tabs, cmd: TabCmd, out: &mut Vec<BarAction>) {
+pub(crate) fn apply(tabs: &mut Tabs, cmd: TabCmd, out: &mut Vec<BarAction>) {
     let at = |tabs: &Tabs, id: TabId| tabs.position_of(id);
     match cmd {
         TabCmd::Activate(id) => {
@@ -231,7 +231,7 @@ pub fn apply(tabs: &mut Tabs, cmd: TabCmd, out: &mut Vec<BarAction>) {
 }
 
 /// Closing this many tabs at once asks first (when the setting is on).
-pub const CONFIRM_CLOSE_FROM: usize = 3;
+pub(crate) const CONFIRM_CLOSE_FROM: usize = 3;
 
 /// Closes the tabs `ids` – or asks first when they are many and the user wants to be asked.
 /// Closes the tabs `ids` and ends `group` with them – or asks first when they are many and the user wants to be
@@ -246,7 +246,7 @@ fn close_or_ask(tabs: &mut Tabs, ids: Vec<u64>, group: Option<String>, out: &mut
 
 /// Closes the tabs `ids` and ends `group` (its tabs that stayed open – a file with unsaved changes – leave it);
 /// closing every tab closes the window.
-pub fn close_now(tabs: &mut Tabs, ids: &[u64], group: Option<&str>, out: &mut Vec<BarAction>) {
+pub(crate) fn close_now(tabs: &mut Tabs, ids: &[u64], group: Option<&str>, out: &mut Vec<BarAction>) {
     if !ids.is_empty() && ids.len() >= tabs.tabs.len() {
         out.push(BarAction::CloseWindow);
     } else {
@@ -258,9 +258,9 @@ pub fn close_now(tabs: &mut Tabs, ids: &[u64], group: Option<&str>, out: &mut Ve
 }
 
 /// Sends a tab command to the window the menu belongs to.
-pub type Send = Rc<dyn Fn(TabCmd, &mut Window, &mut App)>;
+pub(crate) type Send = Rc<dyn Fn(TabCmd, &mut Window, &mut App)>;
 
-pub use crate::window_list::OtherWindows;
+pub(crate) use crate::window_list::OtherWindows;
 
 fn item(send: &Send, label: &'static str, shortcut: Option<Cmd>, enabled: bool, cmd: TabCmd, cx: &App) -> MenuEntry {
     item_with(send, label, shortcut.and_then(|c| crate::commands::keymap::shortcut_label(c, cx)), enabled, cmd)
@@ -272,7 +272,7 @@ fn item_with(send: &Send, label: &'static str, keys: Option<String>, enabled: bo
 }
 
 /// Context menu of tab `i`.
-pub fn tab_menu(tabs: &Tabs, i: usize, others: &OtherWindows, send: &Send, cx: &App) -> Vec<MenuEntry> {
+pub(crate) fn tab_menu(tabs: &Tabs, i: usize, others: &OtherWindows, send: &Send, cx: &App) -> Vec<MenuEntry> {
     let n = tabs.tabs.len();
     let (id, pinned) = (tabs.tabs[i].id, tabs.tabs[i].pinned);
     let mut entries = vec![
@@ -375,7 +375,7 @@ fn other_windows(entries: &mut Vec<MenuEntry>, others: &OtherWindows, send: &Sen
 }
 
 /// Context menu of the chip of group `id`.
-pub fn group_menu(tabs: &Tabs, id: &str, others: &OtherWindows, send: &Send, cx: &App) -> Vec<MenuEntry> {
+pub(crate) fn group_menu(tabs: &Tabs, id: &str, others: &OtherWindows, send: &Send, cx: &App) -> Vec<MenuEntry> {
     let Some(group) = tabs.group(id) else { return Vec::new() };
     let members = tabs.group_span(id).len();
     let gid = || id.to_owned();
@@ -441,7 +441,7 @@ fn folder_color_menu(id: TabId, send: &Send, cx: &App) -> MenuEntry {
 
 /// "Tabs ▸" of a folder's context menu: `entries` (the menu's own "Open in new tab", "Open in new tab group"), then
 /// "Open in tab group ▸" with every group of the window, in bar order, that opens `paths` in it.
-pub fn folder_tabs_menu(
+pub(crate) fn folder_tabs_menu(
     tabs: &Tabs,
     paths: &[std::path::PathBuf],
     mut entries: Vec<MenuEntry>,
@@ -463,10 +463,10 @@ pub fn folder_tabs_menu(
 }
 
 /// "Work", or "Unnamed group" for a group without a name.
-pub fn group_label(name: &str) -> String {
+pub(crate) fn group_label(name: &str) -> String {
     if name.is_empty() { t("tabs.unnamed_group").to_owned() } else { name.to_owned() }
 }
 
-pub fn rgb(c: Rgb) -> Rgba {
+pub(crate) fn rgb(c: Rgb) -> Rgba {
     gpui::rgb(((c.0 as u32) << 16) | ((c.1 as u32) << 8) | c.2 as u32)
 }

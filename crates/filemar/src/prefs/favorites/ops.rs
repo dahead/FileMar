@@ -8,10 +8,10 @@ use gpui::App;
 use std::rc::Rc;
 
 /// An entry the user removed, for "Undo".
-pub struct Removed {
-    pub favorite: Favorite,
-    pub index: usize,
-    pub hidden: bool,
+pub(super) struct Removed {
+    pub(crate) favorite: Favorite,
+    pub(crate) index: usize,
+    pub(crate) hidden: bool,
 }
 
 /// Removes the favorite at `index` (and forgets that it was hidden, so adding it again shows it).
@@ -29,7 +29,7 @@ fn remove(index: usize, cx: &mut App) -> Option<Removed> {
 }
 
 /// Puts a removed entry back where it was.
-pub fn restore(removed: &Removed, cx: &mut App) {
+pub(super) fn restore(removed: &Removed, cx: &mut App) {
     let case = filemar_platform::current().path_case();
     let (favorite, index, hidden) = (removed.favorite.clone(), removed.index, removed.hidden);
     update_settings(cx, move |s| {
@@ -41,7 +41,7 @@ pub fn restore(removed: &Removed, cx: &mut App) {
 }
 
 /// Adds the favorites that are missing; returns how many were added.
-pub fn add(new: Vec<Favorite>, cx: &mut App) -> usize {
+pub(super) fn add(new: Vec<Favorite>, cx: &mut App) -> usize {
     let case = filemar_platform::current().path_case();
     let mut added = 0;
     update_settings(cx, |s| added = new.into_iter().filter(|f| s.favorites.add(f.clone(), case)).count());
@@ -49,7 +49,7 @@ pub fn add(new: Vec<Favorite>, cx: &mut App) -> usize {
 }
 
 /// What the rows do: `paths` are the entries as shown (the whole list, in its order).
-pub fn apply(paths: Rc<[String]>) -> Apply {
+pub(super) fn apply(paths: Rc<[String]>) -> Apply {
     Rc::new(move |op, d, _, cx| {
         let case = filemar_platform::current().path_case();
         match op {

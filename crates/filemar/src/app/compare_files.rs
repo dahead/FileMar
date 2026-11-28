@@ -13,7 +13,7 @@ use gpui::{App, Context, PathPromptOptions, Window};
 use std::path::PathBuf;
 
 /// "Details…" of comparison `id`: its result as a tab of `window`.
-pub fn show_compare_result(id: u64, window: &mut Window, cx: &mut App) {
+pub(crate) fn show_compare_result(id: u64, window: &mut Window, cx: &mut App) {
     if let Some(root) = window.root::<Root>().flatten() {
         root.update(cx, |root, cx| root.open_compare_result(id, window, cx));
     }
@@ -78,7 +78,7 @@ impl Root {
     }
 
     /// Shows the result of comparison `id`: the tab that shows it, else a new one next to the current tab.
-    pub fn open_compare_result(&mut self, id: u64, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn open_compare_result(&mut self, id: u64, window: &mut Window, cx: &mut Context<Self>) {
         let path = filemar_fs::path::Place::compare(id).into_path();
         let index = match self.tabs.tabs.iter().position(|t| t.path() == path && !t.terms.shell_tab) {
             Some(index) => index,

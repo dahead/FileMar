@@ -105,7 +105,7 @@ impl ListView for Plat {
 }
 
 impl FileList {
-    pub fn is_plat(&self) -> bool {
+    pub(crate) fn is_plat(&self) -> bool {
         self.core.mode() == ViewMode::Platformer
     }
 }

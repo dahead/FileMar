@@ -69,7 +69,7 @@ impl ShelfWindow for ShelfHost {
 }
 
 impl ShelfUi {
-    pub fn new(cx: &mut Context<Root>) -> Self {
+    pub(super) fn new(cx: &mut Context<Root>) -> Self {
         let host = Rc::new(ShelfHost(cx.weak_entity()));
         ShelfUi {
             view: cx.new(|_| ShelfView::new(host)),
@@ -256,7 +256,7 @@ fn pinned(cx: &gpui::App) -> bool {
 
 impl Root {
     /// The folder the shelf's items go to: the active list's, when it takes files.
-    pub fn shelf_target(&self, cx: &gpui::App) -> Option<PathBuf> {
+    pub(crate) fn shelf_target(&self, cx: &gpui::App) -> Option<PathBuf> {
         let tab = self.tabs.active_tab();
         if tab.is_jobs() || tab.terms.shell_tab {
             return None;
@@ -268,7 +268,7 @@ impl Root {
     }
 
     /// Shows `folder` in the active tab, with the item `select` selected.
-    pub fn shelf_reveal(
+    pub(crate) fn shelf_reveal(
         &mut self,
         folder: PathBuf,
         select: Option<String>,

@@ -23,7 +23,7 @@ static PREFETCHED: Mutex<Vec<Prefetch>> = Mutex::new(Vec::new());
 
 /// Starts reading the shown tab of each start window and the other half of its split view. Only plain local
 /// folders: virtual folders, archives and servers need the running app.
-pub fn start(windows: &[WindowSession]) {
+pub(crate) fn start(windows: &[WindowSession]) {
     let platform = filemar_platform::current();
     let Ok(mut prefetched) = PREFETCHED.lock() else { return };
     for window in windows {
@@ -58,7 +58,7 @@ fn worth_reading(folder: &Path) -> bool {
 }
 
 /// The running read of `folder`, now waking the list through `wake`; `None` if it was not read ahead.
-pub fn take(folder: &Path, case: PathCase, wake: Wake) -> Option<Loader> {
+pub(crate) fn take(folder: &Path, case: PathCase, wake: Wake) -> Option<Loader> {
     let mut prefetched = PREFETCHED.lock().ok()?;
     let index = prefetched.iter().position(|p| case.same_path(&p.folder, folder))?;
     let prefetch = prefetched.swap_remove(index);
@@ -71,7 +71,7 @@ pub fn take(folder: &Path, case: PathCase, wake: Wake) -> Option<Loader> {
 }
 
 /// Cancels the reads no list took over (their tabs were not shown after all).
-pub fn clear() {
+pub(crate) fn clear() {
     if let Ok(mut prefetched) = PREFETCHED.lock() {
         prefetched.clear();
     }

@@ -21,7 +21,7 @@ use std::time::Duration;
 const MESSAGE_TIME: Duration = Duration::from_secs(8);
 
 /// The modal dialogs of the file operations.
-pub enum OpsDialog {
+pub(super) enum OpsDialog {
     /// "Extract to": the archives, the target folder field and the subscription to its Enter / Esc.
     ExtractTo(
         Vec<PathBuf>,
@@ -37,7 +37,7 @@ pub enum OpsDialog {
     ),
 }
 
-pub struct FileOpsState {
+pub(super) struct FileOpsState {
     /// With three or more cards: the single cards are folded out above the summary card.
     stack_open: bool,
     /// The fold-out as it animates (0 = folded in), and the height of the single cards, measured while painting.
@@ -67,7 +67,7 @@ pub struct FileOpsState {
 }
 
 impl FileOpsState {
-    pub fn new(cx: &mut Context<Root>) -> Self {
+    pub(super) fn new(cx: &mut Context<Root>) -> Self {
         FileOpsState {
             stack_open: false,
             stack_anim: crate::anim::Anim::new(0.0),
@@ -259,7 +259,7 @@ impl FileOpsState {
 
 impl Root {
     /// Connects the window to the operations and the cut mark (once, when the window opens).
-    pub fn init_file_ops(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn init_file_ops(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         ops::init(cx);
         crate::sync::init(cx);
         self.fops.seen_finished(Operations::get(cx).finished);
@@ -510,7 +510,7 @@ impl Root {
 
     /// An undoable change made by this window (rename, new folder, extract, a finished operation). Folder colors,
     /// favorites and the window's tabs showing them follow renamed folders.
-    pub fn record_undo(&mut self, entry: UndoEntry, cx: &mut Context<Self>) {
+    pub(crate) fn record_undo(&mut self, entry: UndoEntry, cx: &mut Context<Self>) {
         fn renames(entry: &UndoEntry, out: &mut Vec<(PathBuf, PathBuf)>) {
             match entry {
                 UndoEntry::Rename { folder, pairs } => {
@@ -544,7 +544,7 @@ impl Root {
     }
 
     /// Shows a message in the status bar for a few seconds (`error`: in the error color).
-    pub fn show_message(&mut self, text: String, error: bool, cx: &mut Context<Self>) {
+    pub(crate) fn show_message(&mut self, text: String, error: bool, cx: &mut Context<Self>) {
         self.fops.show_message(text, error, cx);
     }
 }

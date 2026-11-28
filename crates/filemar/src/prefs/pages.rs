@@ -18,7 +18,7 @@ use gpui::{
     prelude::FluentBuilder as _, px,
 };
 
-pub const THEMES: [Theme; 11] = [
+pub(super) const THEMES: [Theme; 11] = [
     Theme::System,
     Theme::Light,
     Theme::Dark,
@@ -32,7 +32,7 @@ pub const THEMES: [Theme; 11] = [
     Theme::Miami,
 ];
 
-pub fn general(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, cx: &mut Context<SettingsDialog>) {
+pub(super) fn general(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, cx: &mut Context<SettingsDialog>) {
     r.section(t("prefs.startup_background"));
     r.toggle(t("prefs.restore_open_windows_tabs"), "", s.restore_tabs, |s, v| s.restore_tabs = v);
     let label = t("prefs.start_filemar_when_sign");
@@ -68,7 +68,7 @@ fn theme_name(theme: Theme) -> &'static str {
     })
 }
 
-pub fn appearance(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
+pub(super) fn appearance(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
     r.section(t("common.theme"));
     let names: Vec<&str> = THEMES.iter().map(|&th| theme_name(th)).collect();
     let mut texts = names.clone();
@@ -106,7 +106,7 @@ pub fn appearance(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) 
 }
 
 /// Motion and rendering (Expert page).
-pub fn motion(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
+pub(super) fn motion(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
     r.section(t("prefs.motion_rendering"));
     let motion = [
         (ReduceMotion::Automatic, t("prefs.automatic_fewer_frames_without")),
@@ -125,7 +125,7 @@ pub fn motion(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
 }
 
 /// How many folders keep a saved view (Expert page); lowering it forgets the surplus at once.
-pub fn folder_views(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
+pub(super) fn folder_views(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
     r.section(t("prefs.views_per_folder"));
     let labels = filemar_core::folder_view::MAX_FOLDER_VIEWS_CHOICES.map(|n| {
         let mut text = String::new();
@@ -189,7 +189,7 @@ fn background(r: &mut Rows, s: &Settings) {
     );
 }
 
-pub fn windows(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
+pub(super) fn windows(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
     r.section(t("common.tabs"));
     let positions = [
         (NewTabPosition::NextToCurrent, t("prefs.next_current_tab")),
@@ -216,7 +216,7 @@ pub fn windows(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
 }
 
 /// One filemar for every start or one per start (Windows page, below the tab groups).
-pub fn instances(r: &mut Rows, s: &Settings) {
+pub(super) fn instances(r: &mut Rows, s: &Settings) {
     r.section(t("prefs.instances"));
     r.toggle(
         t("prefs.single_instance_further_starts"),

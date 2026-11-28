@@ -17,7 +17,7 @@ const IMAGE_MAX: u32 = 2048;
 const MAX_LINES: usize = 3000;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Syntax {
+pub(super) enum Syntax {
     Plain,
     Json,
     Markdown,
@@ -30,7 +30,7 @@ pub enum Syntax {
     Hex,
 }
 
-pub enum Loaded {
+pub(super) enum Loaded {
     Text {
         doc: TextDoc,
         truncated: bool,
@@ -120,7 +120,7 @@ fn syntax_of(ext: &str) -> Syntax {
 
 /// Loads the preview of `path` (blocking). `native`: a type with a system preview handler is left to it (after
 /// images and known text types).
-pub fn load(path: &Path, is_dir: bool, native: bool) -> Loaded {
+pub(super) fn load(path: &Path, is_dir: bool, native: bool) -> Loaded {
     if crate::archive::kind_of(path).is_remote() {
         // A server's file through a local copy (kept while the file stays the same); its folders are not read.
         if is_dir {
@@ -187,7 +187,7 @@ fn load_file(path: &LocalPath, native: bool) -> Loaded {
 }
 
 /// Styled lines for `text`.
-pub fn build(text: &str, syntax: Syntax) -> TextDoc {
+pub(super) fn build(text: &str, syntax: Syntax) -> TextDoc {
     match syntax {
         Syntax::Plain => doc::plain(text),
         Syntax::Json => doc::json(text),
@@ -261,7 +261,7 @@ mod image_size {
     use std::io::Read;
     use std::path::Path;
 
-    pub fn size(path: &Path) -> Option<(u32, u32)> {
+    pub(super) fn size(path: &Path) -> Option<(u32, u32)> {
         let mut head = [0u8; 64 * 1024];
         let mut file = std::fs::File::open(path).ok()?;
         let n = file.read(&mut head).ok()?;

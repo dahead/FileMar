@@ -8,7 +8,7 @@ use super::menu::{Send, TabCmd, rgb};
 use crate::widgets::menu::MenuEntry;
 
 /// The menu's entries: a header per group, one entry per tab.
-pub fn entries(tabs: &Tabs, send: &Send, cx: &gpui::App) -> Vec<MenuEntry> {
+pub(crate) fn entries(tabs: &Tabs, send: &Send, cx: &gpui::App) -> Vec<MenuEntry> {
     let mut entries = Vec::with_capacity(tabs.tabs.len() + tabs.groups.len());
     let mut open_group: Option<&str> = None;
     for (i, tab) in tabs.tabs.iter().enumerate() {
@@ -38,7 +38,7 @@ pub fn entries(tabs: &Tabs, send: &Send, cx: &gpui::App) -> Vec<MenuEntry> {
 }
 
 /// Tooltip of the button: "List all tabs  Ctrl+Shift+A".
-pub fn tooltip(cx: &gpui::App) -> String {
+pub(crate) fn tooltip(cx: &gpui::App) -> String {
     let label = filemar_i18n::t("common.list_all_tabs");
     match crate::commands::keymap::shortcut_label(crate::commands::Cmd::ListAllTabs, cx) {
         Some(s) => format!("{label}  {s}"),

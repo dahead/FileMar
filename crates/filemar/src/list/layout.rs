@@ -10,10 +10,10 @@ use std::ops::Range;
 use std::sync::Arc;
 
 /// Height of a group header in grouped details.
-pub const GROUP_HEAD: f32 = 34.0;
+pub(super) const GROUP_HEAD: f32 = 34.0;
 
 #[derive(Clone, Debug)]
-pub enum Layout {
+pub(super) enum Layout {
     /// One row per item below the column header; `groups` holds the first row of each group (empty: no groups).
     Details { row_h: f32, top: f32, width: f32, groups: Arc<[u32]> },
     /// Columns filled top to bottom, scrolling sideways (Explorer's list view).
@@ -23,7 +23,7 @@ pub enum Layout {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Nav {
+pub(super) enum Nav {
     Up,
     Down,
     Left,
@@ -39,13 +39,13 @@ const GAP: f32 = m::GRID_GAP;
 
 impl Layout {
     /// Details rows for icons of `icon` points (zoom).
-    pub fn details(width: f32, icon: f32, groups: Arc<[u32]>) -> Layout {
+    pub(super) fn details(width: f32, icon: f32, groups: Arc<[u32]>) -> Layout {
         let row_h = (icon + m::ZOOM_ROW_PAD).max(m::LIST_ROW_HEIGHT);
         Layout::Details { row_h, top: m::LIST_HEADER_HEIGHT, width, groups }
     }
 
     /// Top of the header of group `g` (grouped details).
-    pub fn group_top(&self, g: usize) -> f32 {
+    pub(super) fn group_top(&self, g: usize) -> f32 {
         match self {
             Layout::Details { row_h, top, groups, .. } => top + groups[g] as f32 * row_h + g as f32 * GROUP_HEAD,
             _ => 0.0,
@@ -75,7 +75,7 @@ impl Layout {
     }
 
     /// List columns for icons of `icon` points (zoom).
-    pub fn list(viewport: V2, icon: f32) -> Layout {
+    pub(super) fn list(viewport: V2, icon: f32) -> Layout {
         let row_h = (icon + m::ZOOM_ROW_PAD).max(m::LIST_ITEM_HEIGHT);
         let col_w = m::LIST_COLUMN_WIDTH + (icon - m::ICON_SMALL).max(0.0) * 4.0;
         let rows = (((viewport.y - 2.0 * M) / row_h).floor() as usize).max(1);
@@ -83,18 +83,18 @@ impl Layout {
     }
 
     /// Tiles for icons of `icon` points (zoom).
-    pub fn tiles(viewport: V2, icon: f32) -> Layout {
+    pub(super) fn tiles(viewport: V2, icon: f32) -> Layout {
         let w = m::TILE_WIDTH + (icon - m::TILE_ICON) * 2.0;
         let h = (icon + 2.0 * m::ZOOM_ROW_PAD).max(m::TILE_HEIGHT);
         Layout::grid(v2(w, h), viewport)
     }
 
-    pub fn grid(cell: V2, viewport: V2) -> Layout {
+    pub(super) fn grid(cell: V2, viewport: V2) -> Layout {
         let cols = (((viewport.x - 2.0 * M + GAP) / (cell.x + GAP)).floor() as usize).max(1);
         Layout::Grid { cell, cols }
     }
 
-    pub fn content_size(&self, n: usize, viewport: V2) -> V2 {
+    pub(super) fn content_size(&self, n: usize, viewport: V2) -> V2 {
         match *self {
             Layout::Details { row_h, top, width, ref groups } => {
                 v2(width + 2.0 * M, top + n as f32 * row_h + groups.len() as f32 * GROUP_HEAD + M)
@@ -104,7 +104,7 @@ impl Layout {
         }
     }
 
-    pub fn item_rect(&self, row: usize) -> Rect {
+    pub(super) fn item_rect(&self, row: usize) -> Rect {
         match *self {
             Layout::Details { row_h, top, width, ref groups } => {
                 let heads = Self::heads_through(groups, row) as f32 * GROUP_HEAD;
@@ -122,7 +122,7 @@ impl Layout {
     }
 
     /// Rows that may overlap `area` (a superset; check [`Self::item_rect`] for exact hits).
-    pub fn visible(&self, area: Rect, n: usize) -> Range<usize> {
+    pub(super) fn visible(&self, area: Rect, n: usize) -> Range<usize> {
         let clamp = |a: f32, b: f32, unit: f32, per: usize| {
             let first = ((a / unit).floor().max(0.0) as usize).saturating_mul(per);
             let last = ((b / unit).floor().max(0.0) as usize + 1).saturating_mul(per);
@@ -140,7 +140,7 @@ impl Layout {
     }
 
     /// The row under `p`, if any.
-    pub fn hit(&self, p: V2, n: usize) -> Option<usize> {
+    pub(super) fn hit(&self, p: V2, n: usize) -> Option<usize> {
         let row = match *self {
             Layout::Details { row_h, top, width, ref groups } => {
                 if p.y < top || p.x < M || p.x > M + width {
@@ -173,7 +173,7 @@ impl Layout {
     }
 
     /// Calls `f` for every row whose rectangle intersects `area` (rubber band).
-    pub fn rows_in(&self, area: Rect, n: usize, mut f: impl FnMut(usize)) {
+    pub(super) fn rows_in(&self, area: Rect, n: usize, mut f: impl FnMut(usize)) {
         for row in self.visible(area, n) {
             if self.item_rect(row).intersects(area) {
                 f(row);
@@ -184,7 +184,7 @@ impl Layout {
     /// Distance of one mouse wheel notch with `lines` rows per notch (Settings → Scroll speed): rows of the
     /// details and list views; the icon views move one row of cells per three rows, so the default of 3 moves one
     /// row of cells like Explorer.
-    pub fn notch(&self, lines: u32) -> f32 {
+    pub(super) fn notch(&self, lines: u32) -> f32 {
         let lines = lines.max(1) as f32;
         match *self {
             Layout::Details { row_h, .. } | Layout::List { row_h, .. } => row_h * lines,
@@ -193,7 +193,7 @@ impl Layout {
     }
 
     /// Rows per page for Page Up / Page Down.
-    pub fn page(&self, viewport: V2) -> usize {
+    pub(super) fn page(&self, viewport: V2) -> usize {
         match *self {
             Layout::Details { row_h, top, .. } => (((viewport.y - top) / row_h).floor() as usize).max(1),
             Layout::List { rows, .. } => rows,
@@ -202,7 +202,7 @@ impl Layout {
     }
 
     /// Where a navigation key leads from `row`; `None` if the key does nothing in this view.
-    pub fn step(&self, row: usize, nav: Nav, page: usize, n: usize) -> Option<usize> {
+    pub(super) fn step(&self, row: usize, nav: Nav, page: usize, n: usize) -> Option<usize> {
         if n == 0 {
             return None;
         }

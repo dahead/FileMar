@@ -44,7 +44,7 @@ pub(super) enum ListRequest {
 /// A view's context: `C` is `&mut ListCore` in a call that may change the list ([`ViewMut`]), `&ListCore` in one
 /// that only reads it ([`ViewRead`]).
 pub(super) struct ViewCx<'a, C> {
-    pub core: C,
+    pub(crate) core: C,
     info: ListInfo<'a>,
     requests: Vec<ListRequest>,
 }
@@ -54,19 +54,19 @@ pub(super) type ViewRead<'a> = ViewCx<'a, &'a ListCore>;
 
 impl<'a> ViewMut<'a> {
     /// Asks the list to do `request` after the view's call.
-    pub fn request(&mut self, request: ListRequest) {
+    pub(super) fn request(&mut self, request: ListRequest) {
         self.requests.push(request);
     }
 
     /// The same context for reading only.
-    pub fn read(&self) -> ViewRead<'_> {
+    pub(super) fn read(&self) -> ViewRead<'_> {
         ViewCx { core: &*self.core, info: self.info, requests: Vec::new() }
     }
 
     /// The drop target in a grid of rows (`row_at` finds the row under a window point, after the edge scroll): a
     /// folder row under the pointer (marked as the drop row), else the shown folder; `None` outside the list and
     /// for a folder dropped onto itself.
-    pub fn grid_drop_target(
+    pub(super) fn grid_drop_target(
         &mut self,
         p: V2,
         dragged: &[PathBuf],
@@ -93,141 +93,141 @@ impl<'a> ViewMut<'a> {
 
 impl<C: Deref<Target = ListCore>> ViewCx<'_, C> {
     /// The name shown for `item`: a drive's label in This PC, else its name.
-    pub fn display_name(&self, item: ItemIx) -> &str {
+    pub(super) fn display_name(&self, item: ItemIx) -> &str {
         self.info.display_name(&self.core, item)
     }
 
     /// Full path of item `i`: search hits lie in subfolders.
-    pub fn item_path(&self, i: ItemIx) -> PathBuf {
+    pub(super) fn item_path(&self, i: ItemIx) -> PathBuf {
         self.info.item_path(&self.core, i)
     }
 
     /// Where item `i` lies, without building its path (for the icon cache).
-    pub fn item_at(&self, i: ItemIx) -> crate::icons::ItemAt<'_> {
+    pub(super) fn item_at(&self, i: ItemIx) -> crate::icons::ItemAt<'_> {
         self.info.item_at(&self.core, i)
     }
 
     /// Item `i` as a file on this computer, for its own icon or thumbnail; `None` on a server, inside an archive and
     /// in This PC.
-    pub fn local_item(&self, i: ItemIx) -> Option<crate::icons::LocalItem<'_>> {
+    pub(super) fn local_item(&self, i: ItemIx) -> Option<crate::icons::LocalItem<'_>> {
         self.info.local_item(&self.core, i)
     }
 
     /// The place an item is (drive, user folder), which picks its icon.
-    pub fn place(&self, item: ItemIx) -> Option<filemar_platform::PlaceIcon> {
+    pub(super) fn place(&self, item: ItemIx) -> Option<filemar_platform::PlaceIcon> {
         self.info.place(&self.core, item)
     }
 
     /// A network drive of This PC that does not answer.
-    pub fn is_unreachable(&self, item: ItemIx) -> bool {
+    pub(super) fn is_unreachable(&self, item: ItemIx) -> bool {
         self.info.is_unreachable(item)
     }
 
     /// Opacity of an item: hidden, cut, unreachable and (while comparing) unchanged items are faded.
-    pub fn fade(&self, item: ItemIx, it: &FileItem) -> f32 {
+    pub(super) fn fade(&self, item: ItemIx, it: &FileItem) -> f32 {
         self.info.fade(&self.core, item, it)
     }
 
-    pub fn is_cut(&self, item: ItemIx) -> bool {
+    pub(super) fn is_cut(&self, item: ItemIx) -> bool {
         self.info.is_cut(item)
     }
 
     /// The compare marks, while their item indices still mean the shown items.
-    pub fn compare_marks(&self) -> Option<&ItemVec<CompareMark>> {
+    pub(super) fn compare_marks(&self) -> Option<&ItemVec<CompareMark>> {
         self.info.compare_marks(&self.core)
     }
 
-    pub fn folder_color(&self, item: ItemIx) -> Option<Rgb> {
+    pub(super) fn folder_color(&self, item: ItemIx) -> Option<Rgb> {
         self.info.folder_color(&self.core, item)
     }
 
     /// The tags of `item` as bits by tag list position.
-    pub fn tag_mask(&self, item: ItemIx) -> TagMask {
+    pub(super) fn tag_mask(&self, item: ItemIx) -> TagMask {
         self.info.tag_mask(item)
     }
 
     /// Colors of the tag list positions.
-    pub fn tag_colors(&self) -> &[Rgba] {
+    pub(super) fn tag_colors(&self) -> &[Rgba] {
         self.info.tag_colors()
     }
 
     /// Per item: its duplicate group's index + 1, 0 for unique files.
-    pub fn duplicate_marks(&self) -> ItemVec<u64> {
+    pub(super) fn duplicate_marks(&self) -> ItemVec<u64> {
         self.info.duplicate_marks(&self.core)
     }
 
     /// Whether the size of folder `item` was calculated.
-    pub fn folder_size_known(&self, item: ItemIx) -> bool {
+    pub(super) fn folder_size_known(&self, item: ItemIx) -> bool {
         self.info.folder_size_known(&self.core, item)
     }
 
     /// Number of folders whose size is known.
-    pub fn sized_count(&self) -> usize {
+    pub(super) fn sized_count(&self) -> usize {
         self.info.sized_count()
     }
 
     /// The search box filters the shown items (its text in the folder scope, or a quick filter).
-    pub fn is_filtered(&self) -> bool {
+    pub(super) fn is_filtered(&self) -> bool {
         self.info.is_filtered()
     }
 
     /// The search box's text while it filters the folder (it may be blank).
-    pub fn filter_text(&self) -> Option<&str> {
+    pub(super) fn filter_text(&self) -> Option<&str> {
         self.info.filter_text()
     }
 
     /// A quick filter chip is on.
-    pub fn has_quick_filter(&self) -> bool {
+    pub(super) fn has_quick_filter(&self) -> bool {
         self.info.has_quick_filter()
     }
 
     /// Search results are shown instead of the folder's items.
-    pub fn in_search(&self) -> bool {
+    pub(super) fn in_search(&self) -> bool {
         self.info.in_search()
     }
 
     /// The items are being read, or will be when the list is shown; a running saved search counts too.
-    pub fn is_loading(&self) -> bool {
+    pub(super) fn is_loading(&self) -> bool {
         self.info.is_loading(&self.core)
     }
 
     /// What a view built once from the items stands for (the index stamp and a running search's growth).
-    pub fn built_stamp(&self) -> BuiltStamp {
+    pub(super) fn built_stamp(&self) -> BuiltStamp {
         self.info.built_stamp(&self.core)
     }
 
     /// The folder could not be read.
-    pub fn has_error(&self) -> bool {
+    pub(super) fn has_error(&self) -> bool {
         self.info.has_error()
     }
 
     /// The status bar's message, if it is an error.
-    pub fn error_message(&self) -> Option<&str> {
+    pub(super) fn error_message(&self) -> Option<&str> {
         self.info.error_message()
     }
 
     /// Space on the shown folder's drive, if known.
-    pub fn disk(&self) -> Option<DiskSpace> {
+    pub(super) fn disk(&self) -> Option<DiskSpace> {
         self.info.disk()
     }
 
     /// What type-ahead collected while it is being typed.
-    pub fn type_ahead(&self) -> Option<&str> {
+    pub(super) fn type_ahead(&self) -> Option<&str> {
         self.info.type_ahead()
     }
 
     /// The text the search marks look for and whether it is a prefix (type-ahead), else the filter's text.
-    pub fn beam_query(&self) -> Option<(&str, bool)> {
+    pub(super) fn beam_query(&self) -> Option<(&str, bool)> {
         self.info.beam_query()
     }
 
     /// The timeline's unit saved with the folder's look (`None`: automatic).
-    pub fn timeline_unit(&self) -> Option<TimeUnit> {
+    pub(super) fn timeline_unit(&self) -> Option<TimeUnit> {
         self.info.timeline_unit()
     }
 
     /// Paints why the list shows nothing (empty folder, no search results, an error) at the top of `clip`.
-    pub fn empty_message(&self, painter: &mut Painter, clip: Rect) {
+    pub(super) fn empty_message(&self, painter: &mut Painter, clip: Rect) {
         self.info.empty_message(&self.core, painter, clip);
     }
 }

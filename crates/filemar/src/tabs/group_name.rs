@@ -12,12 +12,12 @@ use gpui::{
     StatefulInteractiveElement as _, Styled as _, Window, div, px,
 };
 
-pub enum GroupNameEvent {
+pub(crate) enum GroupNameEvent {
     Cancel,
     Done { group: String, name: String, color: Rgb },
 }
 
-pub struct GroupName {
+pub(crate) struct GroupName {
     group: String,
     color: Rgb,
     /// The group was just created (the title says so; cancelling keeps it unnamed).
@@ -28,7 +28,7 @@ pub struct GroupName {
 impl EventEmitter<GroupNameEvent> for GroupName {}
 
 impl GroupName {
-    pub fn new(
+    pub(crate) fn new(
         group: String,
         name: String,
         color: Rgb,
@@ -110,7 +110,7 @@ impl Render for GroupName {
 }
 
 /// The card of a small dialog (Fluent 2: overlay radius, popup color, shadow).
-pub fn dialog_card(p: &Palette) -> gpui::Div {
+pub(crate) fn dialog_card(p: &Palette) -> gpui::Div {
     div()
         .w(px(m::CONFIRM_WIDTH))
         .flex()
