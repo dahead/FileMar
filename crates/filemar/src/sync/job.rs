@@ -2,8 +2,7 @@
 //! [`Progress`], Cancel ends the process, rsync's (or ssh's) error text goes into the card. The dry run of the
 //! sync pair dialog's preview runs the same way without progress and counts what would happen.
 
-use filemar_core::cloud::rsync::{self, DryRun, PathStyle, SyncPair};
-use filemar_core::cloud::{SyncRun, rsync::Direction};
+use filemar_core::cloud::{self, Direction, DryRun, PathStyle, SyncPair, SyncRun};
 use filemar_core::control::Control;
 use filemar_core::file_ops::{OpError, OpOutcome, Phase, Progress};
 use filemar_core::i18n::t;
@@ -75,7 +74,7 @@ fn read_output(child: &mut Child, lines: mpsc::Sender<String>) -> std::thread::J
 /// What the run said when it failed: ssh's refused login as "needs an SSH key", else rsync's last error lines.
 fn failure(pair: &SyncPair, code: Option<i32>, stderr: &str) -> String {
     let refused = ["Permission denied", "Host key verification failed", "Too many authentication failures"];
-    if rsync::is_remote(&pair.remote) && refused.iter().any(|r| stderr.contains(r)) {
+    if cloud::is_rsync_remote(&pair.remote) && refused.iter().any(|r| stderr.contains(r)) {
         let host = pair.remote.split(':').next().unwrap_or_default();
         return filemar_core::tf!("cloud.needs_ssh_key", host);
     }
@@ -127,7 +126,7 @@ fn run_process(
     loop {
         match rx.recv_timeout(CANCEL_POLL) {
             Ok(line) => {
-                if let Some(p) = rsync::parse_progress(&line) {
+                if let Some(p) = cloud::parse_rsync_progress(&line) {
                     // progress2 gives the bytes so far and the share of the whole: the total follows from both.
                     if p.percent > 0 {
                         progress.set_counting(false);
@@ -165,5 +164,5 @@ pub fn dry_run(program: &Path, pair: &SyncPair, style: PathStyle) -> Result<DryR
     if !out.status.success() {
         return Err(failure(pair, out.status.code(), &String::from_utf8_lossy(&out.stderr)));
     }
-    Ok(rsync::parse_dry_run(&String::from_utf8_lossy(&out.stdout)))
+    Ok(cloud::parse_rsync_dry_run(&String::from_utf8_lossy(&out.stdout)))
 }

@@ -7,7 +7,7 @@ pub mod job;
 
 use crate::shared::Shared;
 use filemar_core::cloud::SyncRun;
-use filemar_core::cloud::rsync::{PathStyle, SyncPair};
+use filemar_core::cloud::{PathStyle, SyncPair};
 use futures::StreamExt as _;
 use gpui::{App, BorrowAppContext as _};
 use std::path::PathBuf;

@@ -69,7 +69,7 @@ pub const SIZE_GROUPS: [(u64, &str); 7] = [
 ];
 
 /// The index of the size group of `size` in [`SIZE_GROUPS`].
-pub(crate) fn size_group(size: u64) -> usize {
+pub fn size_group(size: u64) -> usize {
     SIZE_GROUPS.iter().position(|&(max, _)| size <= max).unwrap_or(SIZE_GROUPS.len() - 1)
 }
 
@@ -91,13 +91,8 @@ fn date_starts(today: NaiveDate) -> [i64; 7] {
     ]
 }
 
-/// Reorders `view` into groups (stable) and returns the groups in display order. `view` holds item indices of
-/// `l`; nothing happens for [`GroupBy::None`].
-pub fn group(l: &Listing, view: &mut [ItemIx], by: GroupBy, today: NaiveDate) -> Vec<GroupHead> {
-    group_tagged(l, view, by, FolderPlacement::First, today, &ItemVec::new(), &[])
-}
-
-/// [`group`] with a mark per item index: for [`GroupBy::Tags`] the tag masks (bits by tag list position), for
+/// Reorders `view` (item indices of `l`) into groups (stable) and returns the groups in display order, nothing for
+/// [`GroupBy::None`]; with a mark per item index: for [`GroupBy::Tags`] the tag masks (bits by tag list position), for
 /// [`GroupBy::Duplicates`] the duplicate group's index + 1 (0: unique). Grouped by type, the folders' group comes
 /// first or last as `folders` says, and `types` holds the group of each extension id: extensions with the same type
 /// name ("jpg", "jpeg") share one group, the groups ordered by type name. Without one entry per extension of `l`

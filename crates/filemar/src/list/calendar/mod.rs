@@ -22,7 +22,7 @@ use super::geom::Rect;
 use super::scan_job::Source;
 use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::shared::Shared;
-use filemar_core::calendar::days::{self, Day};
+use filemar_core::calendar::{self, Day};
 use filemar_core::calendar::{DateKind, Table};
 use filemar_core::listing::ItemIx;
 use filemar_core::settings::ViewMode;
@@ -212,7 +212,7 @@ impl Calendar {
         self.files_version += 1;
         match source {
             Some(t) => {
-                t.files_in(self.kind, days::start(range.0), days::start(range.1 + 1), &mut self.files);
+                t.files_in(self.kind, calendar::day_start(range.0), calendar::day_start(range.1 + 1), &mut self.files);
                 repick(&t, &self.files, &mut self.repick, &mut self.picked);
             }
             None if !self.scan.range_for(key) => self.scan_range(vcx, key),

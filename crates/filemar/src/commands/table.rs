@@ -6,8 +6,8 @@ use super::{Cmd, Command, Menu, NO_FOLDER_COLOR, alt, ctrl, ctrl_alt, ctrl_shift
 use filemar_core::calendar::DateKind;
 use filemar_core::compare::CompareMode;
 use filemar_core::compare_files::Keep;
-use filemar_core::listing::group::GroupBy;
-use filemar_core::listing::sort::{FolderPlacement, SortKey};
+use filemar_core::listing::GroupBy;
+use filemar_core::listing::{FolderPlacement, SortKey};
 use filemar_core::settings::ViewMode;
 use filemar_core::tr_mark;
 

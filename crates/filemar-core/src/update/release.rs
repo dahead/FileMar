@@ -68,10 +68,10 @@ pub struct Package {
     #[serde(default)]
     pub size: u64,
     /// SHA-256 of the package (lowercase hex; compared case-insensitively).
-    pub(crate) sha256: String,
+    pub sha256: String,
     /// Path of the program inside the package (empty for an AppImage, which is the program).
     #[serde(default)]
     pub exe: String,
     /// SHA-256 of the program file.
-    pub(crate) exe_sha256: String,
+    pub exe_sha256: String,
 }

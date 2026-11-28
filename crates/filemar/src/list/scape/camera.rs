@@ -6,8 +6,8 @@ use super::Scape;
 use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::shared::Shared;
 use crate::theme::scape as sm;
-use filemar_core::scape::camera::{Camera, Flight};
-use filemar_core::scape::view;
+use filemar_core::scape;
+use filemar_core::scape::{Camera, Flight};
 use filemar_core::settings::ViewMode;
 use gpui::Context;
 
@@ -59,7 +59,7 @@ impl Scape {
             self.glide = None;
         }
         let dir = self.input.walk_direction(&self.camera);
-        let walking = dir != filemar_core::scape::math::Vec3::ZERO;
+        let walking = dir != filemar_core::scape::Vec3::ZERO;
         if walking {
             let dt = self.last_step.map_or(0.0, |t| (now - t) as f32).min(0.1);
             let speed = sm::WALK_SPEED * if shift { sm::SPRINT_FACTOR } else { 1.0 };
@@ -75,11 +75,11 @@ impl Scape {
     /// The overview of the shown folder: the landscape's, or the FSN view's fitted to the view's width.
     pub(super) fn overview_pose(&self, vcx: &ViewRead<'_>) -> Camera {
         if vcx.core.mode() != ViewMode::Fsn {
-            return view::overview(&self.scene);
+            return scape::overview(&self.scene);
         }
         let a = self.area;
         let aspect = if a.height() > 0.0 { a.width() / a.height() } else { 1.6 };
-        view::fsn_overview(&self.scene, aspect)
+        scape::fsn_overview(&self.scene, aspect)
     }
 
     /// Zoom in the landscape: the camera moves forward (`true`) or back one step.
@@ -109,7 +109,7 @@ impl Scape {
         if self.birds_eye {
             return self.overview(vcx, cx);
         }
-        let to = view::birds_eye(&self.scene);
+        let to = scape::birds_eye(&self.scene);
         self.fly(to, cx);
         self.birds_eye = true;
         cx.notify();

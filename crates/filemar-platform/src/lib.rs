@@ -62,7 +62,7 @@ pub use areas::*;
 pub use types::*;
 
 use filemar_core::dir_reader::DirReader;
-use filemar_core::file_ops::attrs::Attributes;
+use filemar_core::file_ops::Attributes;
 use filemar_core::naming::NameRules;
 use filemar_core::paths::PathCase;
 use std::io;

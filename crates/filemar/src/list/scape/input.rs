@@ -15,9 +15,9 @@ use crate::commands::key::Key;
 use crate::list::view_cx::{ListRequest, ViewMut, ViewRead};
 use crate::theme::scape as sm;
 use filemar_core::listing::ItemIx;
-use filemar_core::scape::camera::Camera;
-use filemar_core::scape::math::{Vec3, vec3};
-use filemar_core::scape::scene::Owner;
+use filemar_core::scape::Camera;
+use filemar_core::scape::Owner;
+use filemar_core::scape::{Vec3, vec3};
 use filemar_core::settings::ViewMode;
 use gpui::{
     Context, DispatchPhase, Hitbox, Keystroke, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ScrollDelta,

@@ -191,7 +191,7 @@ impl FileList {
                 tr_mark!("list.new_text_document_txt")
             });
             if remote {
-                let created = filemar_core::remote::items::create(filemar_remote::hub(), &dir, name, folder, &[]);
+                let created = filemar_core::remote::create(filemar_remote::hub(), &dir, name, folder, &[]);
                 return send(remote_created(&dir, name, created));
             }
             let path = unique_name(&dir, name, folder, None);
@@ -207,7 +207,7 @@ impl FileList {
         let _ = std::thread::Builder::new().name("create".into()).spawn(move || {
             use std::io::Write as _;
             if remote {
-                let created = filemar_core::remote::items::create(filemar_remote::hub(), &dir, name, false, &bytes);
+                let created = filemar_core::remote::create(filemar_remote::hub(), &dir, name, false, &bytes);
                 return send(remote_created(&dir, name, created));
             }
             let path = unique_name(&dir, name, false, None);
@@ -257,14 +257,14 @@ impl FileList {
     }
 
     /// How many shown items match `patterns`.
-    pub fn count_pattern(&self, patterns: &filemar_core::listing::filter::NamePatterns) -> usize {
+    pub fn count_pattern(&self, patterns: &filemar_core::listing::NamePatterns) -> usize {
         self.core.view().iter().filter(|&&i| patterns.matches(self.core.listing.lower(i))).count()
     }
 
     /// Selects (or with `select = false` deselects) the shown items whose names match `patterns`. The cursor moves to the first match, so it is in view.
     pub fn select_by_pattern(
         &mut self,
-        patterns: &filemar_core::listing::filter::NamePatterns,
+        patterns: &filemar_core::listing::NamePatterns,
         select: bool,
         cx: &mut Context<Self>,
     ) {

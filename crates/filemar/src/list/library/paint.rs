@@ -19,7 +19,7 @@ use crate::widgets::controls::rgb;
 use filemar_core::i18n::t;
 use filemar_core::library::Volume;
 use filemar_core::place::LocalPath;
-use filemar_core::scape::class::FileClass;
+use filemar_core::scape::FileClass;
 use gpui::{BorrowAppContext as _, Bounds, Context, Hitbox, Pixels, Rgba, Window};
 
 /// What a volume is painted from.

@@ -6,7 +6,7 @@ use serde_json::{Map, Value};
 
 /// Removes from `value` what `T` cannot read and returns the paths of the removed values ("theme",
 /// "saved_views./data", "custom_commands[2]"). `value` reads as `T` afterwards unless everything had to go.
-pub fn prune<T: DeserializeOwned>(value: &mut Value) -> Vec<String> {
+pub(crate) fn prune<T: DeserializeOwned>(value: &mut Value) -> Vec<String> {
     let mut dropped = Vec::new();
     let reads = |v: Value| serde_json::from_value::<T>(v).is_ok();
     if !fix(value, "", &reads, &mut dropped) {

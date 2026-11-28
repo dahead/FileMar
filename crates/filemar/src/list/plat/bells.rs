@@ -5,8 +5,8 @@
 use super::super::fps::art::{mix, scale};
 use super::render::{Canvas, ObjDraw, put};
 use crate::theme::plat as tp;
-use filemar_core::plat::bell::{RISE, SIZE};
-use filemar_core::plat::level::TILE_PX;
+use filemar_core::plat::TILE_PX;
+use filemar_core::plat::{BELL_RISE as RISE, BELL_SIZE as SIZE};
 
 const T: f32 = TILE_PX as f32;
 /// How far left of the file's middle the post stands, and how far over the bell its arm runs (pixels).

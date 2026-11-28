@@ -3,7 +3,7 @@
 //! stay the truth. It learns from what filemar writes and from every folder whose tags a list reads. Paths that
 //! are not valid Unicode are not indexed.
 
-use super::{has, names};
+use super::tag::{has, names};
 use crate::paths::PathCase;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::collections::BTreeMap;

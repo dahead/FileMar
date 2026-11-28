@@ -13,17 +13,21 @@ mod cursor;
 mod emulator;
 mod grid;
 mod host;
-pub mod input;
+mod input;
 mod marks;
 mod modes;
 mod reflow;
 mod row;
 mod screen;
-pub mod shell;
+mod shell;
 mod term;
 mod writer;
 
 pub use cell::{Cell, Color};
+pub use input::{Key, Mods, MouseButton, MouseEvent, encode_key, encode_mouse, encode_paste};
 pub use modes::{CursorShape, Modes, MouseMode};
 pub use row::Row;
+pub use shell::{
+    CustomShell, ShellFamily, ShellInfo, cd_command, find as find_shell, with_custom as with_custom_shells,
+};
 pub use term::{DEFAULT_SCROLLBACK, Term};

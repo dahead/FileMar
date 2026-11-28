@@ -471,7 +471,7 @@ impl Root {
     pub(super) fn trash_thrown(
         &mut self,
         paths: Vec<PathBuf>,
-        ask: Option<filemar_core::plat::discard::Measured>,
+        ask: Option<filemar_core::plat::Measured>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {

@@ -31,7 +31,7 @@ use crate::shared::Shared;
 use crate::theme::metro as tm;
 use filemar_core::listing::ItemIx;
 use filemar_core::metro::{Map, Orientation};
-use filemar_core::scape::scan::{NONE, Tree};
+use filemar_core::scape::{NONE, Tree};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 

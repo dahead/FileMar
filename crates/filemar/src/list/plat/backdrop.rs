@@ -8,8 +8,8 @@ use super::super::fps::art::{mix, noise, scale};
 use super::art::Theme;
 use super::render::{Canvas, Scene};
 use crate::theme::plat as tp;
-use filemar_core::plat::kind::Family;
-use filemar_core::plat::level::{GROUND, TILE_PX};
+use filemar_core::plat::Family;
+use filemar_core::plat::{GROUND, TILE_PX};
 
 const T: f32 = TILE_PX as f32;
 

@@ -1,8 +1,6 @@
 //! Rays through a room's grid (digital differential analysis): from the player's position along one direction,
 //! cell boundary by cell boundary. [`March`] yields every boundary crossed (the renderer draws the floors, steps and
-//! ceilings in between), [`cast`] goes on to the first cell that is not floor.
-
-use super::room::{Cell, Room};
+//! ceilings in between).
 
 /// Which kind of grid line a ray crossed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -83,22 +81,4 @@ impl Iterator for March {
         }
         Some(Crossing { dist: dist.max(1e-4), x: self.x, y: self.y, side, u })
     }
-}
-
-/// The first cell along the ray that is not floor (at most `max` cells away).
-#[derive(Clone, Copy, Debug)]
-pub struct Hit {
-    pub at: Crossing,
-    pub cell: Cell,
-}
-
-/// Casts a ray from `(px, py)` along `(dx, dy)` to the first wall or door, at most `max` cells.
-pub fn cast(room: &Room, px: f32, py: f32, dx: f32, dy: f32, max: f32) -> Hit {
-    for at in March::new(px, py, dx, dy) {
-        let cell = room.cell(at.x, at.y);
-        if cell != Cell::Floor || at.dist > max {
-            return Hit { at, cell };
-        }
-    }
-    unreachable!("a march never ends")
 }

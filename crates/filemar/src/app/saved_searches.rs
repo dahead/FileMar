@@ -12,7 +12,7 @@ use crate::shared::Shared;
 use crate::sidebar::Row;
 use crate::widgets::menu::MenuEntry;
 use filemar_core::i18n::t;
-use filemar_core::listing::filter::{Age, MinSize};
+use filemar_core::listing::{Age, MinSize};
 use filemar_core::place::Place;
 use filemar_core::saved_search::{self, Modified, Period, SavedSearch, SizeLimit, SizeUnit};
 use filemar_core::undo::UndoEntry;

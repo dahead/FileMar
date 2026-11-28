@@ -8,7 +8,7 @@ use super::TermSession;
 use super::view::Selection;
 use crate::commands::key::Key;
 use crate::widgets::drag;
-use filemar_core::terminal::input::{self as enc, Mods, MouseButton, MouseEvent};
+use filemar_core::terminal::{self, Mods, MouseButton, MouseEvent};
 use filemar_core::terminal::{Modes, MouseMode};
 use gpui::{
     AnyElement, ClipboardItem, Context, KeyDownEvent, Keystroke, MouseDownEvent, MouseMoveEvent, Pixels, Point,
@@ -33,8 +33,8 @@ fn mods(m: gpui::Modifiers) -> Mods {
 }
 
 /// GPUI key → terminal key. Plain characters come as text instead; AltGr (Ctrl+Alt on Windows) too.
-fn map_key(ks: &Keystroke, m: gpui::Modifiers) -> Option<enc::Key> {
-    use enc::Key as K;
+fn map_key(ks: &Keystroke, m: gpui::Modifiers) -> Option<terminal::Key> {
+    use terminal::Key as K;
     Some(match Key::of(ks) {
         Some(Key::Enter) => K::Enter,
         Some(Key::Tab) => K::Tab,
@@ -90,7 +90,7 @@ impl TermSession {
     pub fn paste(&mut self, cx: &mut Context<Self>) {
         let Some(text) = cx.read_from_clipboard().and_then(|c| c.text()) else { return };
         let mut out = Vec::new();
-        enc::encode_paste(&text, &self.modes(), &mut out);
+        terminal::encode_paste(&text, &self.modes(), &mut out);
         self.typed(out);
         cx.notify();
     }
@@ -121,7 +121,7 @@ impl TermSession {
             }
             _ => {
                 if let Some(k) = map_key(ks, m) {
-                    enc::encode_key(k, mods(m), &modes, &mut out);
+                    terminal::encode_key(k, mods(m), &modes, &mut out);
                 } else if m.alt && !m.control {
                     // Alt+character: ESC in front (the platform sends no text for Alt combinations).
                     let text = ks.key_char.clone().unwrap_or_else(|| ks.key.clone());
@@ -156,7 +156,7 @@ impl TermSession {
         if self.reporting(e.modifiers.shift) {
             let Some(b) = mouse_button(e.button) else { return };
             let mut out = Vec::new();
-            enc::encode_mouse(MouseEvent::Press(b), col, row, mods(e.modifiers), &self.modes(), &mut out);
+            terminal::encode_mouse(MouseEvent::Press(b), col, row, mods(e.modifiers), &self.modes(), &mut out);
             self.view.mouse_down = Some(b);
             self.view.last_cell = (row, col);
             self.write(out);
@@ -211,7 +211,7 @@ impl TermSession {
         }
         self.view.last_cell = (row, col);
         let mut out = Vec::new();
-        enc::encode_mouse(MouseEvent::Motion(held), col, row, mods(m), &self.modes(), &mut out);
+        terminal::encode_mouse(MouseEvent::Motion(held), col, row, mods(m), &self.modes(), &mut out);
         self.write(out);
     }
 
@@ -221,7 +221,7 @@ impl TermSession {
         if let Some(b) = self.view.mouse_down.take() {
             let (row, col) = self.view.last_cell;
             let mut out = Vec::new();
-            enc::encode_mouse(MouseEvent::Release(b), col, row, Mods::default(), &self.modes(), &mut out);
+            terminal::encode_mouse(MouseEvent::Release(b), col, row, Mods::default(), &self.modes(), &mut out);
             self.write(out);
         }
         cx.notify();
@@ -263,10 +263,10 @@ impl TermSession {
             let up = steps > 0;
             if modes.mouse != MouseMode::Off {
                 let ev = if up { MouseEvent::WheelUp } else { MouseEvent::WheelDown };
-                enc::encode_mouse(ev, col, row, m, &modes, &mut out);
+                terminal::encode_mouse(ev, col, row, m, &modes, &mut out);
             } else if modes.alt_screen {
-                let key = if up { enc::Key::Up } else { enc::Key::Down };
-                enc::encode_key(key, Mods::default(), &modes, &mut out);
+                let key = if up { terminal::Key::Up } else { terminal::Key::Down };
+                terminal::encode_key(key, Mods::default(), &modes, &mut out);
             } else {
                 let history = self.term().history_len();
                 self.view.scroll =

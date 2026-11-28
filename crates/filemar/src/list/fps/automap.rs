@@ -12,7 +12,7 @@ use super::{Overlay, Target};
 use crate::list::view_cx::{ListRequest, ViewMut, ViewRead};
 use crate::shared::Shared;
 use crate::theme::fps as tf;
-use filemar_core::fps::room::{Cell, Opening};
+use filemar_core::fps::{Cell, Opening};
 use filemar_core::i18n::t;
 use gpui::Rgba;
 

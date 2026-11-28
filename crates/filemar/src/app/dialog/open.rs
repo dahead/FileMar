@@ -13,7 +13,7 @@ use crate::dialogs::tab_sessions::{SessionAction, TabSessions};
 use crate::dialogs::{DialogEvent, Properties};
 use crate::prefs::{Page, SettingsDialog, SettingsEvent};
 use crate::shared::Shared;
-use filemar_core::listing::filter::NamePatterns;
+use filemar_core::listing::NamePatterns;
 use filemar_core::rename::{RenameResult, RenameSource};
 use gpui::{AppContext as _, BorrowAppContext as _, Context, Entity, Window};
 use std::collections::HashSet;

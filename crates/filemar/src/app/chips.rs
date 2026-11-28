@@ -13,7 +13,7 @@ use crate::theme::{Palette, metrics as m, mix};
 use crate::widgets::Tooltip;
 use crate::widgets::menu::MenuEntry;
 use filemar_core::i18n::t;
-use filemar_core::listing::filter::QuickFilter;
+use filemar_core::listing::QuickFilter;
 use gpui::{
     AnyElement, ClickEvent, Context, Div, Entity, InteractiveElement as _, IntoElement, MouseButton,
     ParentElement as _, StatefulInteractiveElement as _, Styled as _, Window, div, point, prelude::FluentBuilder as _,

@@ -13,7 +13,7 @@ use crate::shared::Shared;
 use crate::theme::mix;
 use crate::theme::space::{self as ts, SpaceColors};
 use filemar_core::disk_usage::{NodeKind, UsageTree};
-use filemar_core::scape::class::FileClass;
+use filemar_core::scape::FileClass;
 use filemar_core::settings::ViewMode;
 use gpui::{Bounds, Context, Hitbox, Pixels, Rgba, Window};
 

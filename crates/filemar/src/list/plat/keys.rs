@@ -13,7 +13,7 @@ use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::shared::Shared;
 use crate::theme::plat as tp;
 use filemar_core::listing::ItemIx;
-use filemar_core::plat::settings::Action;
+use filemar_core::plat::Action;
 use filemar_core::settings::ViewMode;
 use filemar_core::tf;
 use gpui::{Context, KeyDownEvent, Keystroke};

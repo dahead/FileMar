@@ -6,9 +6,9 @@
 
 use crate::control::Control;
 use crate::dir_reader::DirReader;
-use crate::listing::sort::{FolderPlacement, SortOrder, sort_indices};
+use crate::listing::{FolderPlacement, SortOrder, sort_indices};
 use crate::listing::{ItemIx, ItemVec, Listing};
-use crate::scape::class::FileClass;
+use crate::scape::FileClass;
 use std::io;
 use std::path::Path;
 

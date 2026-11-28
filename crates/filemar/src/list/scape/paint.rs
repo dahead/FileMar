@@ -20,10 +20,10 @@ use super::looks::{self, Body, State};
 use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::theme::mix;
 use crate::theme::scape::{self as sm, ScapeColors};
-use filemar_core::scape::math::vec3;
-use filemar_core::scape::project::{P2, Poly, Projector, Side, faces};
-use filemar_core::scape::scene::{Look, Owner};
-use filemar_core::scape::view;
+use filemar_core::scape;
+use filemar_core::scape::vec3;
+use filemar_core::scape::{Look, Owner};
+use filemar_core::scape::{P2, Poly, Projector, Side, faces};
 use filemar_core::settings::ViewMode;
 use gpui::{Bounds, Context, Hitbox, Path, Pixels, Rgba, Window, point, px};
 
@@ -60,7 +60,7 @@ impl Scape {
         let budget = if crate::anim::software_rendering() { sm::BLOCK_BUDGET_SOFTWARE } else { sm::BLOCK_BUDGET };
         let mut visible = std::mem::take(&mut self.visible);
         let mut labels = std::mem::take(&mut self.labels);
-        view::visible(&self.scene, &pr, sm::DRAW_DISTANCE, budget, &mut visible);
+        scape::visible_blocks(&self.scene, &pr, sm::DRAW_DISTANCE, budget, &mut visible);
         let camera = self.camera;
         let mut painter = Painter::new(window, cx);
         painter.clipped(area, |pt| {

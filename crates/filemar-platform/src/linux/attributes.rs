@@ -3,7 +3,7 @@
 //! leading dot, so the hidden flag and the creation time (which no call can set) are unsupported. Symbolic links
 //! are followed, as `chmod` does.
 
-use filemar_core::file_ops::attrs::{AttrChange, AttrState, Attributes, HIDDEN, READONLY};
+use filemar_core::file_ops::{AttrChange, AttrState, Attributes, HIDDEN, READONLY};
 use rustix::fs::{AtFlags, CWD, Timestamps, UTIME_OMIT};
 use std::io;
 use std::os::unix::fs::{MetadataExt, PermissionsExt};

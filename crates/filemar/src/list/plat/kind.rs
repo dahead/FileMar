@@ -9,8 +9,8 @@ use super::Plat;
 use super::art;
 use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::shared::Shared;
-use filemar_core::plat::kind::{self, Content, Family};
-use filemar_core::scape::class::FileClass;
+use filemar_core::plat::{self, Content, Family};
+use filemar_core::scape::FileClass;
 use filemar_platform::LocationKind;
 use gpui::{BorrowAppContext, Context};
 use std::path::Path;
@@ -32,7 +32,7 @@ impl Plat {
         let content = self.content(&vcx.read(), cx);
         let shared = Shared::get(cx);
         let before = shared.session.plat_kinds.get(&path_key);
-        let family = kind::classify(&content, before);
+        let family = plat::classify(&content, before);
         if before != Some(family) {
             cx.update_global::<Shared, _>(|s, _| {
                 if s.session.plat_kinds.set(&path_key, family) {

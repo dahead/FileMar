@@ -9,8 +9,8 @@ use crate::theme::metrics as m;
 use crate::widgets::slider::{Slider, SliderEvent};
 use crate::widgets::{Tooltip, button, checkbox};
 use filemar_core::i18n::t;
-use filemar_core::listing::group::GroupBy;
-use filemar_core::listing::sort::{FolderPlacement, SortKey};
+use filemar_core::listing::GroupBy;
+use filemar_core::listing::{FolderPlacement, SortKey};
 use filemar_core::settings::{Column, Settings, ViewMode};
 use filemar_core::{tf, tr_mark};
 use gpui::{
@@ -260,7 +260,7 @@ pub fn shell(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
             r.add(div().text_color(p.text_tertiary).child(t("prefs.looking_installed_shells")));
         }
     } else {
-        let current = filemar_core::terminal::shell::find(&shells, &s.default_shell);
+        let current = filemar_core::terminal::find_shell(&shells, &s.default_shell);
         let index = current.and_then(|c| shells.iter().position(|x| x.id == c.id)).unwrap_or(0);
         let options: Vec<(usize, &str)> = shells.iter().enumerate().map(|(i, sh)| (i, sh.name.as_str())).collect();
         let help = match Command::get(Cmd::ToggleShell).shortcut_label(cx) {

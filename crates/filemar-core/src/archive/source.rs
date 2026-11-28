@@ -18,7 +18,7 @@ pub(super) struct Source<'a> {
 
 impl<'a> Source<'a> {
     /// At most `len` bytes of `file`; `fill`: exactly `len` bytes, zeros after an error or an early end.
-    pub fn new(file: File, len: u64, fill: bool, failed: &'a Cell<Option<io::Error>>) -> Self {
+    pub(super) fn new(file: File, len: u64, fill: bool, failed: &'a Cell<Option<io::Error>>) -> Self {
         Source { file, left: len, fill, failed }
     }
 

@@ -208,7 +208,7 @@ pub enum NewTabPosition {
 /// Zoomed icon size per view (the rows and cells of a view grow with its icons).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
-pub(crate) struct IconSizes {
+pub struct IconSizes {
     pub details: u32,
     pub list: u32,
     pub tiles: u32,

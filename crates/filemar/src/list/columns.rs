@@ -14,7 +14,7 @@ use super::{FileList, ListEvent};
 use crate::theme::{Palette, metrics as m, mix};
 use crate::widgets::menu::MenuEntry;
 use filemar_core::i18n::t;
-use filemar_core::listing::sort::SortKey;
+use filemar_core::listing::SortKey;
 use filemar_core::settings::Column;
 use gpui::Context;
 

@@ -5,8 +5,8 @@
 //! Hidden items and thumbnails are no part of it: they decide what filemar shows at all.
 
 use crate::kinds::{Column, IconSizes, ViewMode};
-use crate::listing::group::GroupBy;
-use crate::listing::sort::SortOrder;
+use crate::listing::GroupBy;
+use crate::listing::SortOrder;
 use crate::timeline::TimeUnit;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;

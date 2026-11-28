@@ -12,7 +12,7 @@ use super::Space;
 use super::{Hit, NONE};
 use crate::list::view_cx::ViewMut;
 use crate::theme::space::{self as ts, SpaceColors};
-use filemar_core::space::icicle::{self, Frame};
+use filemar_core::space::{self, IcicleFrame as Frame};
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
 /// An arc around the chart's center: radii from the center (`r0` = 0: a disc or a slice of it) and angles in radians
@@ -91,7 +91,7 @@ impl Space {
         self.hits.clear();
         let Some(tree) = self.tree.clone() else { return false };
         // The sunburst does not zoom along its rings: it always shows the focus whole.
-        self.window = icicle::window_of(&self.spans, self.focus);
+        self.window = space::icicle_window_of(&self.spans, self.focus);
         let (window, top, gliding) = self.current(now, duration);
         let base = self.base(gliding);
         let base_depth = f32::from(self.depth(base));
@@ -100,7 +100,7 @@ impl Space {
         self.center = chart.center();
         let levels = (top - base_depth).ceil() as u16 + ts::RINGS + 1;
         let frame = Frame { base, levels, window, width: TAU, min: ts::ARC_MIN };
-        icicle::layout(&tree, &self.spans, frame, &mut self.bars);
+        space::icicle_layout(&tree, &self.spans, frame, &mut self.bars);
         for b in &self.bars {
             // Rings counted from the center disc (0), sliding while the chart glides.
             let q = base_depth + f32::from(b.level) - top;

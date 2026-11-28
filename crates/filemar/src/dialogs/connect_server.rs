@@ -12,7 +12,7 @@ use crate::shared::Shared;
 use crate::theme::metrics as m;
 use crate::widgets::dropdown::{DropdownSlot, choice_entries, dropdown};
 use crate::widgets::{self, InputEvent, TextInput, controls, modal};
-use filemar_core::cloud::server::ServerAddress;
+use filemar_core::cloud::ServerAddress;
 use filemar_core::i18n::t;
 use filemar_core::tr_mark;
 use filemar_platform::ConnectRequest;
@@ -212,8 +212,8 @@ impl ConnectServer {
 }
 
 /// "SMB, WebDAV" as the user reads it.
-fn supported(schemes: &[filemar_core::cloud::server::Scheme]) -> String {
-    use filemar_core::cloud::server::Scheme;
+fn supported(schemes: &[filemar_core::cloud::Scheme]) -> String {
+    use filemar_core::cloud::Scheme;
     let mut names: Vec<&str> = Vec::new();
     for s in schemes {
         let name = match s {
@@ -247,7 +247,7 @@ impl Render for ConnectServer {
             .on_click(cx.listener(|_, _, _, cx| cx.emit(ConnectEvent::Cancel)));
         let mut schemes = filemar_platform::current().network().server_schemes().to_vec();
         {
-            use filemar_core::cloud::server::Scheme;
+            use filemar_core::cloud::Scheme;
             schemes.extend([Scheme::Sftp, Scheme::Ftp, Scheme::Ftps]);
         }
         let schemes = supported(&schemes);

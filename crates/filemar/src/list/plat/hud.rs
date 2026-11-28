@@ -13,7 +13,7 @@ use crate::list::view_cx::{ListRequest, ViewMut};
 use crate::shared::Shared;
 use crate::theme::plat as tp;
 use filemar_core::i18n::t;
-use filemar_core::plat::settings::Action;
+use filemar_core::plat::Action;
 use filemar_core::{tf, tn};
 use std::path::{Path, PathBuf};
 
@@ -149,7 +149,7 @@ impl Plat {
         let x_of = |pos: f32| inner.left() + inner.width() * (pos / n).clamp(0.0, 1.0);
         let y = strip.center().y;
         for p in 1..self.parts(&vcx.read()) {
-            let x = x_of((p * filemar_core::plat::level::PART_ITEMS) as f32);
+            let x = x_of((p * filemar_core::plat::PART_ITEMS) as f32);
             pt.rect(Rect::from_min_size(v2(x, strip.top() + 4.0), v2(1.0, tp::STRIP_HEIGHT - 8.0)), 0.0, tp::OUTLINE);
         }
         let mut free_from = f32::MIN;
@@ -166,7 +166,7 @@ impl Plat {
         }
         let at = self.at.and_then(|k| self.level.objects.get(k)).map(|o| o.pos);
         let here = at.or_else(|| self.house.and_then(|k| self.level.houses.get(k)).map(|h| h.pos)).map_or_else(
-            || (self.part * filemar_core::plat::level::PART_ITEMS) as f32 + self.progress_in_part(),
+            || (self.part * filemar_core::plat::PART_ITEMS) as f32 + self.progress_in_part(),
             |pos| pos as f32,
         );
         let x = x_of(here);
@@ -178,7 +178,7 @@ impl Plat {
     /// The legend of the size classes at the bottom left, over the strip: a bar as high as each class's pedestal
     /// with the sizes it stands for.
     fn paint_legend(&self, pt: &mut Painter) {
-        use filemar_core::plat::terrain::{CLASS_LIMITS, TOP_CLASS};
+        use filemar_core::plat::{CLASS_LIMITS, TOP_CLASS};
         let a = self.area;
         let (fill, text, dim) = self.label_colors(pt.cx);
         let mut labels: Vec<String> = Vec::with_capacity(TOP_CLASS as usize + 1);

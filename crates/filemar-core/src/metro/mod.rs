@@ -8,9 +8,10 @@
 //! Coordinates are `(d, b)`: `d` the depth (grows with the folder level), `b` the breadth across it. The view maps
 //! them to the screen per [`Orientation`].
 
-pub mod layout;
-pub mod live;
+mod layout;
+mod live;
 mod metrics;
 
 pub use layout::{Map, NO_LINE, Side, Station, StationKind, layout};
+pub use live::{remap, with_changes};
 pub use metrics::{Metrics, Orientation};

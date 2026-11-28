@@ -3,7 +3,7 @@
 
 use super::FileList;
 use super::core::ListCore;
-use filemar_core::listing::{ItemIx, Listing, changes};
+use filemar_core::listing::{self, ItemIx, Listing};
 use std::sync::Arc;
 
 impl FileList {
@@ -70,7 +70,7 @@ impl ListCore {
 
     /// The hash of item `ix`'s name that the listing's name index is keyed by.
     pub(super) fn name_key(&self, ix: ItemIx) -> u64 {
-        changes::name_hash(self.listing.os_name(ix))
+        listing::name_hash(self.listing.os_name(ix))
     }
 
     /// `ix` as it is now and its name, to keep past this call and find again after a refresh renumbers the items.

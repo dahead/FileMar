@@ -28,7 +28,7 @@ use filemar_core::disk_usage::UsageTree;
 use filemar_core::folder_colors::Rgb;
 use filemar_core::listing::ItemIx;
 use filemar_core::settings::ViewMode;
-use filemar_core::space::{self, NONE, Spans, icicle::Bar};
+use filemar_core::space::{self, Bar, NONE, Spans};
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -105,7 +105,7 @@ pub(super) struct Space {
     drop: Option<u32>,
     /// The treemap's layout (in the area's own coordinates) and what it was made for, and its zoom into a folder or
     /// out of it.
-    cells: Vec<filemar_core::space::treemap::Cell>,
+    cells: Vec<filemar_core::space::TreemapCell>,
     cells_key: Option<(u64, u32, u32, u32)>,
     zoom: Option<treemap::Zoom>,
     /// The sunburst's center, the reused points of one arc, and its side list (the folder it lists, how far it is
@@ -153,7 +153,7 @@ impl Space {
         self.zoom = treemap::Zoom::begin(&tree, &self.hits, self.focus, node, now, duration);
         self.focus = node;
         (self.listed, self.list_scroll) = (node, 0.0);
-        self.window = space::icicle::window_of(&self.spans, node);
+        self.window = space::icicle_window_of(&self.spans, node);
     }
 
     /// The node the rows are laid out from in this frame.
@@ -163,7 +163,7 @@ impl Space {
 
     /// Keeps the window inside the focus's span, `width` wide at most.
     fn clamp_window(&mut self, mut a: f64, mut b: f64) {
-        let (fa, fb) = space::icicle::window_of(&self.spans, self.focus);
+        let (fa, fb) = space::icicle_window_of(&self.spans, self.focus);
         let min = (fb - fa) / ts::ZOOM_MAX;
         if b - a > fb - fa {
             (a, b) = (fa, fb);

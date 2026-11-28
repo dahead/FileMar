@@ -4,7 +4,7 @@
 
 use super::FileList;
 use super::search::Scope;
-use filemar_core::listing::filter::{self, Filter, QuickFilter};
+use filemar_core::listing::{self, Filter, QuickFilter};
 use gpui::Context;
 use std::time::{Duration, Instant};
 
@@ -184,7 +184,7 @@ impl FileList {
 
     /// The most frequent file types of the shown items, for the "Type" chip.
     pub fn top_extensions(&self) -> Vec<(String, usize)> {
-        filter::top_extensions(&self.core.listing, 12)
+        listing::top_extensions(&self.core.listing, 12)
     }
 
     /// Shown items (after hiding and filtering).

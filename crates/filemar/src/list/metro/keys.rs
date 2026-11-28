@@ -11,7 +11,7 @@ use super::Metro;
 use crate::commands::key::Key;
 use crate::list::view_cx::ViewMut;
 use filemar_core::metro::Orientation;
-use filemar_core::scape::scan::NONE;
+use filemar_core::scape::NONE;
 use gpui::{Context, Keystroke, Modifiers};
 
 #[derive(Clone, Copy)]

@@ -6,8 +6,8 @@
 
 use super::super::fps::art::{mix, noise, scale};
 use super::render::{Canvas, Scene};
-use filemar_core::plat::level::{GROUND, TERRACE, TILE_PX};
-use filemar_core::plat::terrain::FloorKind;
+use filemar_core::plat::FloorKind;
+use filemar_core::plat::{GROUND, TERRACE, TILE_PX};
 
 const T: f32 = TILE_PX as f32;
 /// A fanned-out stack's rim, the terrace's stone and its rim.

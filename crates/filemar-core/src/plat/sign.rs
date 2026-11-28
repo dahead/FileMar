@@ -2,7 +2,7 @@
 //! are first letters, by a date the years, by type the extensions, by size the size classes of "Group by" (Tiny up
 //! to 16 KB, Small up to 1 MB, …); folders form a group of their own wherever the sort puts them together.
 
-use crate::listing::sort::SortKey;
+use crate::listing::SortKey;
 use crate::listing::{ItemIx, Listing};
 use chrono::TimeZone;
 
@@ -24,7 +24,7 @@ pub enum Sign {
     NoDate,
     /// An interned extension id (0: none).
     Ext(u16),
-    /// The size class: an index of [`crate::listing::group::SIZE_GROUPS`].
+    /// The size class: an index of [`crate::listing::SIZE_GROUPS`].
     Size(u8),
 }
 
@@ -77,7 +77,7 @@ impl Signer {
             SortKey::Changed => self.year(l.changed(i)),
             SortKey::Type | SortKey::Size if it.is_dir() => Sign::Folders,
             SortKey::Type => Sign::Ext(it.ext_id),
-            SortKey::Size => Sign::Size(crate::listing::group::size_group(it.size) as u8),
+            SortKey::Size => Sign::Size(crate::listing::size_group(it.size) as u8),
             SortKey::Compare | SortKey::Tags => Sign::None,
         }
     }

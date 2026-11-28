@@ -66,8 +66,8 @@ impl Launcher for WindowsPlatform {
         command.creation_flags(0x0800_0000);
     }
 
-    fn rsync_path_style(&self, program: &Path) -> filemar_core::cloud::rsync::PathStyle {
-        use filemar_core::cloud::rsync::PathStyle;
+    fn rsync_path_style(&self, program: &Path) -> filemar_core::cloud::PathStyle {
+        use filemar_core::cloud::PathStyle;
         // MSYS2 (and Git for Windows, an MSYS2 build) take `/c/…`; cwRsync and other Cygwin builds `/cygdrive/c/…`.
         let text = program.to_string_lossy().to_lowercase();
         let msys = text.contains("msys") || text.contains(r"\git\") || program.with_file_name("msys-2.0.dll").exists();
@@ -170,13 +170,13 @@ impl System for WindowsPlatform {
 }
 
 impl Shells for WindowsPlatform {
-    fn shells(&self) -> Vec<filemar_core::terminal::shell::ShellInfo> {
+    fn shells(&self) -> Vec<filemar_core::terminal::ShellInfo> {
         pty::shells()
     }
 
     fn spawn_shell(
         &self,
-        shell: &filemar_core::terminal::shell::ShellInfo,
+        shell: &filemar_core::terminal::ShellInfo,
         dir: &LocalPath,
         size: crate::pty::PtySize,
     ) -> io::Result<crate::pty::SpawnedPty> {

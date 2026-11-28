@@ -45,7 +45,7 @@ pub fn folder(path: &Path) -> Loaded {
     if entries.is_empty() && files + folders == 0 {
         return Loaded::Message(filemar_core::i18n::t("common.folder_empty").into());
     }
-    entries.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| filemar_core::listing::sort::natural_cmp(&a.1, &b.1)));
+    entries.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| filemar_core::listing::natural_cmp(&a.1, &b.1)));
     let mut out = String::new();
     let mut size = String::new();
     for (dir, name, len) in &entries {

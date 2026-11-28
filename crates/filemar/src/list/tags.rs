@@ -249,8 +249,8 @@ impl FileList {
 
     /// The list sorts or groups by tags.
     fn uses_tag_order(&self) -> bool {
-        self.core.sort.key == filemar_core::listing::sort::SortKey::Tags
-            || self.group_by == filemar_core::listing::group::GroupBy::Tags
+        self.core.sort.key == filemar_core::listing::SortKey::Tags
+            || self.group_by == filemar_core::listing::GroupBy::Tags
     }
 
     /// Follows a changed tag list (names, colors, order): masks and colors again.
@@ -364,9 +364,9 @@ impl FileList {
         masks
     }
 
-    /// Per item index: the sort ranks by tags ([`filemar_core::listing::sort::tag_rank`]).
+    /// Per item index: the sort ranks by tags ([`filemar_core::listing::tag_rank`]).
     pub(super) fn tag_ranks(&self) -> ItemVec<u64> {
-        self.tag_masks().into_iter().map(filemar_core::listing::sort::tag_rank).collect()
+        self.tag_masks().into_iter().map(filemar_core::listing::tag_rank).collect()
     }
 }
 

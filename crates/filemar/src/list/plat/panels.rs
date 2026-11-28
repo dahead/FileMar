@@ -19,7 +19,7 @@ use crate::theme::mix;
 use crate::theme::plat as tp;
 use filemar_core::i18n::t;
 use filemar_core::listing::ItemIx;
-use filemar_core::plat::settings::Action;
+use filemar_core::plat::Action;
 use filemar_core::tn;
 use gpui::{Context, Keystroke, MouseButton};
 use std::path::PathBuf;

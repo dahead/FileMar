@@ -16,7 +16,7 @@ use crate::list::view_cx::{ListRequest, ViewMut};
 use crate::shared::Shared;
 use crate::theme::fps as tf;
 use crate::theme::mix;
-use filemar_core::fps::settings::Action;
+use filemar_core::fps::Action;
 use filemar_core::i18n::t;
 use filemar_core::listing::ItemIx;
 use filemar_core::tn;

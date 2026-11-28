@@ -11,8 +11,8 @@ use super::Timeline;
 use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::theme::timeline as tm;
 use filemar_core::listing::ItemIx;
-use filemar_core::listing::sort::SortKey;
-use filemar_core::scape::class::FileClass;
+use filemar_core::listing::SortKey;
+use filemar_core::scape::FileClass;
 use filemar_core::timeline;
 use gpui::Context;
 

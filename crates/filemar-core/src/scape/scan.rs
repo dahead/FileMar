@@ -10,7 +10,7 @@
 use super::class::FileClass;
 use crate::control::{Cancelled, Control};
 use crate::dir_reader::DirReader;
-use crate::listing::sort::natural_cmp;
+use crate::listing::natural_cmp;
 use crate::listing::{ATTR_DIRECTORY, ATTR_HIDDEN, ATTR_LINK, ATTR_REPARSE};
 use rayon::prelude::*;
 use rayon::{ThreadPool, ThreadPoolBuilder};
@@ -61,7 +61,7 @@ pub enum NodeKind {
 #[derive(Clone, Copy, Debug)]
 pub struct Node {
     /// Where its names are in [`Tree::names`].
-    pub(super) name: NameSpan,
+    pub name: NameSpan,
     pub parent: u32,
     pub kind: NodeKind,
     /// Bytes of a file; of a folder, the sum of all files read in it and below (also those not placed).
@@ -86,7 +86,7 @@ pub struct Node {
 
 /// A node's name in the tree's name arena: the name, then its lowercase form.
 #[derive(Clone, Copy, Debug)]
-pub(super) struct NameSpan {
+pub struct NameSpan {
     start: u32,
     len: u32,
     /// Length of the lowercase name, which follows the name.
@@ -250,6 +250,21 @@ impl Tree {
             flags: 0,
         });
         (self.nodes.len() - 1) as u32
+    }
+
+    /// Adds each folder's size and newest change to its parent's, deepest first (a child always comes after its
+    /// parent), so a folder holds the totals of everything read below it.
+    fn sum_up(&mut self) {
+        for i in (0..self.nodes.len()).rev() {
+            let n = self.nodes[i];
+            if !n.is_folder() || n.parent == NONE {
+                continue;
+            }
+            let p = &mut self.nodes[n.parent as usize];
+            p.size += n.size;
+            p.modified = p.modified.max(n.modified);
+            p.complete &= n.complete;
+        }
     }
 }
 
@@ -427,25 +442,8 @@ pub fn scan(
     Ok(tree)
 }
 
-/// The [`flags`] an entry's attributes give.
+/// The flags (`Node::HIDDEN` …) an entry's attributes give.
 fn entry_flags(attrs: u32) -> u8 {
     let hidden = if attrs & ATTR_HIDDEN != 0 { Node::HIDDEN } else { 0 };
     hidden | if attrs & ATTR_LINK != 0 { Node::LINK } else { 0 }
-}
-
-impl Tree {
-    /// Adds each folder's size and newest change to its parent's, deepest first (a child always comes after its
-    /// parent), so a folder holds the totals of everything read below it.
-    fn sum_up(&mut self) {
-        for i in (0..self.nodes.len()).rev() {
-            let n = self.nodes[i];
-            if !n.is_folder() || n.parent == NONE {
-                continue;
-            }
-            let p = &mut self.nodes[n.parent as usize];
-            p.size += n.size;
-            p.modified = p.modified.max(n.modified);
-            p.complete &= n.complete;
-        }
-    }
 }

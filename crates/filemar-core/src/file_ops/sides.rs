@@ -2,7 +2,7 @@
 //! the hub), else this computer.
 
 use crate::place::ItemPath;
-use crate::remote::vfs::RemoteVfs;
+use crate::remote::RemoteVfs;
 use crate::remote::{RemoteHub, Server};
 use crate::vfs::{LocalFs, Vfs};
 use std::io;

@@ -94,7 +94,7 @@ impl FileList {
         let meta = ItemMeta { size: size.bytes, ..self.core.listing.meta(item) };
         self.listing_mut().set_meta(item, meta);
         self.sized.items.insert(item);
-        if self.core.sort.key == filemar_core::listing::sort::SortKey::Size {
+        if self.core.sort.key == filemar_core::listing::SortKey::Size {
             self.resort();
         }
     }

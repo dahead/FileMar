@@ -63,6 +63,7 @@ impl Report {
 
 /// Reads `path`; a missing file gives `T::default()`, values that cannot be read give their field's default.
 /// What was left out goes to stderr, since no caller shows it.
+#[allow(clippy::print_stderr, reason = "core has no log of its own; the app's trace module is above it")]
 pub fn load<T: DeserializeOwned + Default>(path: &Path) -> T {
     let (value, report) = load_reporting(path);
     if report.unreadable {

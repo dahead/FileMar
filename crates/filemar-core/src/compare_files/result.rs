@@ -56,7 +56,7 @@ pub struct CompareResult {
     /// Files without a duplicate (also when they are not listed).
     pub unique_count: usize,
     /// Unique files are listed in [`CompareResult::unique`] (no folder was searched).
-    pub(crate) lists_unique: bool,
+    pub lists_unique: bool,
     /// Given files that could not be read (without folders only; [`CompareResult::errors`] has them all).
     pub failed: Vec<u32>,
     pub errors: Vec<OpError>,

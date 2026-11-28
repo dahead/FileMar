@@ -1,7 +1,8 @@
 //! Single items on a server: rename one, create a folder or a file with the first free name. Blocking: workers only.
 
-use super::{RemoteHub, RemotePath};
+use super::port::RemoteHub;
 use crate::naming::free_name;
+use crate::place::RemotePath;
 use std::ffi::OsStr;
 use std::io::{self, Write as _};
 use std::path::{Path, PathBuf};

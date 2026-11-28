@@ -19,11 +19,11 @@
 //!   file under a temporary name first, so a cancelled or failed copy leaves the old file as it was.
 //! - What the file system keeps with a file travels with it through the platform's [`Files`].
 
-pub mod attrs;
+mod attrs;
 mod conflict;
 mod count;
 mod engine;
-pub mod links;
+mod links;
 mod op;
 mod progress;
 mod run;
@@ -32,11 +32,13 @@ mod sides;
 mod totals;
 mod trash;
 
+pub use attrs::{AttrChange, AttrState, Attributes, HIDDEN, READONLY};
 pub use conflict::{
     Conflict, ConflictHandler, ConflictPolicy, ConflictRequest, Decision, FixedDecision, Resolution, channel_handler,
     same_content,
 };
 pub(crate) use engine::move_as;
+pub use links::links_job;
 pub use op::{OpContext, OpError, OpKind, OpOutcome, OpRequest, Trash, into_itself};
 pub use progress::{Phase, Progress, ProgressSnapshot};
 pub use run::run;

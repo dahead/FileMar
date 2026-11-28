@@ -3,7 +3,7 @@
 
 use super::entry::UndoEntry;
 use crate::control::Control;
-use crate::file_ops::attrs::Attributes;
+use crate::file_ops::Attributes;
 use crate::file_ops::{self, FixedDecision, OpContext, OpError, Progress, Resolution, Trash};
 use crate::folder_colors::FolderColors;
 use crate::paths::PathCase;

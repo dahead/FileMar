@@ -6,7 +6,7 @@
 use filemar_core::control::Control;
 use filemar_core::dir_reader::DirReader;
 use filemar_core::i18n::t;
-use filemar_core::listing::sort::{self, FolderPlacement, SortOrder};
+use filemar_core::listing::{self, FolderPlacement, SortOrder};
 use filemar_core::listing::{ATTR_DIRECTORY, Listing};
 use filemar_core::listing::{ItemIx, ItemVec};
 use filemar_core::place::{LocalPath, Place, PlaceKind};
@@ -138,7 +138,7 @@ impl Loader {
             match sorted {
                 Some((order_by, folders)) if result.is_ok() => {
                     let mut order: Vec<ItemIx> = batch.ixs().collect();
-                    sort::sort_indices(&batch, &mut order, order_by, folders);
+                    listing::sort_indices(&batch, &mut order, order_by, folders);
                     let _ = tx.send(Msg::Complete { listing: batch, order, sort: order_by, folders });
                 }
                 _ if !batch.is_empty() => {
@@ -220,7 +220,7 @@ fn read_zip(
             match sorted {
                 Some((order_by, folders)) => {
                     let mut order: Vec<ItemIx> = listing.ixs().collect();
-                    sort::sort_indices(&listing, &mut order, order_by, folders);
+                    listing::sort_indices(&listing, &mut order, order_by, folders);
                     let _ = tx.send(Msg::Complete { listing, order, sort: order_by, folders });
                 }
                 None if !listing.is_empty() => {
@@ -258,7 +258,7 @@ fn read_trash(sorted: Option<Sorting>, tx: &std::sync::mpsc::Sender<Msg>) {
     match sorted {
         Some((order_by, folders)) => {
             let mut order: Vec<ItemIx> = listing.ixs().collect();
-            sort::sort_indices(&listing, &mut order, order_by, folders);
+            listing::sort_indices(&listing, &mut order, order_by, folders);
             let _ = tx.send(Msg::Complete { listing, order, sort: order_by, folders });
         }
         None if !listing.is_empty() => {
@@ -299,7 +299,7 @@ fn read_tagged(tag: &str, sorted: Option<Sorting>, tx: &std::sync::mpsc::Sender<
     match sorted {
         Some((order_by, folders)) => {
             let mut order: Vec<ItemIx> = listing.ixs().collect();
-            sort::sort_indices(&listing, &mut order, order_by, folders);
+            listing::sort_indices(&listing, &mut order, order_by, folders);
             let _ = tx.send(Msg::Complete { listing, order, sort: order_by, folders });
         }
         None if !listing.is_empty() => {
@@ -354,7 +354,7 @@ fn read_compared(id: u64, sorted: Option<Sorting>, tx: &std::sync::mpsc::Sender<
     match sorted {
         Some((order_by, folders)) => {
             let mut order: Vec<ItemIx> = listing.ixs().collect();
-            sort::sort_indices(&listing, &mut order, order_by, folders);
+            listing::sort_indices(&listing, &mut order, order_by, folders);
             let _ = tx.send(Msg::Complete { listing, order, sort: order_by, folders });
         }
         None if !listing.is_empty() => {

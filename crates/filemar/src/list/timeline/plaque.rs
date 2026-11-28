@@ -9,7 +9,7 @@ use super::Hit;
 use super::Timeline;
 use crate::list::view_cx::ViewMut;
 use crate::theme::timeline::{self as tm, SkyColors};
-use filemar_core::timeline::{TimeUnit, calendar};
+use filemar_core::timeline::{self, TimeUnit};
 
 /// The summary last made: the range and the build of the towers it is for, its date and the rest (count, size).
 #[derive(Default)]
@@ -27,7 +27,7 @@ impl Timeline {
             return;
         }
         let unit = self.unit;
-        let shown = if calendar::next(from, unit) == to { unit } else { unit.coarser().unwrap_or(unit) };
+        let shown = if timeline::next_unit(from, unit) == to { unit } else { unit.coarser().unwrap_or(unit) };
         let range = self.sky.between(from, to);
         let count = range.len();
         let by_pos = self.order(&vcx.read()).map_or(&[][..], |o| &o.by_pos[..]);
@@ -38,12 +38,12 @@ impl Timeline {
         let mut buf = String::new();
         if shown == TimeUnit::Hours {
             // An hour alone does not say which day.
-            calendar::label(from, TimeUnit::Days, true, &format, &mut date);
-            calendar::label(from, TimeUnit::Hours, false, &format, &mut buf);
+            timeline::unit_label(from, TimeUnit::Days, true, &format, &mut date);
+            timeline::unit_label(from, TimeUnit::Hours, false, &format, &mut buf);
             date.push(' ');
             date.push_str(&buf);
         } else {
-            calendar::label(from, shown, true, &format, &mut date);
+            timeline::unit_label(from, shown, true, &format, &mut date);
         }
         buf.clear();
         format::thousands(count as u64, &mut buf);
@@ -78,11 +78,11 @@ impl Timeline {
                     let y = f.axis + tm::LABEL_OFFSET;
                     Rect::from_min_max(v2(along - 0.5, y), v2(along + 0.5, y + small))
                 };
-                (tower.start, calendar::next(tower.start, self.unit), (hot, false))
+                (tower.start, timeline::next_unit(tower.start, self.unit), (hot, false))
             }
             Some(Hit::Label(from, to)) => {
                 let Some(&(hot, ..)) = self.labels.iter().find(|l| l.1 == from && l.2 == to) else { return };
-                (from, to, (hot, calendar::next(from, self.unit) != to))
+                (from, to, (hot, timeline::next_unit(from, self.unit) != to))
             }
             Some(Hit::Gap(_)) | None => return,
         };

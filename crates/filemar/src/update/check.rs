@@ -3,8 +3,7 @@
 //! fails. The newest version wins.
 
 use super::fetch::{self, MAX_TEXT};
-use filemar_core::update::signature::{self, PublicKey};
-use filemar_core::update::{self, PackageKind, Release, UpdateError, Version};
+use filemar_core::update::{self, PackageKind, PublicKey, Release, UpdateError, Version};
 use std::sync::{Mutex, mpsc};
 use std::time::{Duration, Instant};
 
@@ -57,7 +56,7 @@ pub fn run(user_sources: &str, kind: PackageKind) -> Result<Option<Release>, Upd
     let mut sources = vec![Source::Codeberg];
     sources.extend(update::split_sources(user_sources).into_iter().map(Source::User));
     let current = Version::current();
-    let keys = signature::release_keys();
+    let keys = update::release_keys();
     let (tx, rx) = mpsc::channel();
     let (mut releases, mut errors, mut reached, mut asked) = (Vec::new(), Vec::new(), 0, 0);
     for source in &sources {
@@ -111,7 +110,7 @@ fn fetch(
             };
             let name = update::manifest_name(target);
             match update::release_asset(&release, &name)? {
-                Some(url) => (url, update::release_asset(&release, &format!("{name}{}", signature::SUFFIX))?),
+                Some(url) => (url, update::release_asset(&release, &format!("{name}{}", update::SIGNATURE_SUFFIX))?),
                 // The latest release has no package for this platform (yet).
                 None => return Ok(None),
             }

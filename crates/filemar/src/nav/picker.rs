@@ -4,7 +4,7 @@
 //! that a folder changed.
 
 use filemar_core::dir_reader::DirReader;
-use filemar_core::listing::sort::natural_cmp;
+use filemar_core::listing::natural_cmp;
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;

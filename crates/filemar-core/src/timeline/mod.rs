@@ -3,8 +3,8 @@
 //! time span and chosen by [`automatic`] from the [`Shape`] each unit gives the items; [`calendar`] finds the local
 //! calendar boundaries of a unit; [`skyline`] builds the towers.
 
-pub mod calendar;
-pub mod skyline;
+mod calendar;
+mod skyline;
 mod unit;
 pub use unit::TimeUnit;
 
@@ -65,3 +65,5 @@ pub fn automatic(shapes: &[(TimeUnit, Shape)], items: usize, fits: impl Fn(&Shap
         .or_else(|| shapes.first().map(|s| s.0))
         .unwrap_or(TimeUnit::Hours)
 }
+pub use calendar::{count as count_units, floor as floor_to_unit, label as unit_label, next as next_unit};
+pub use skyline::Skyline;

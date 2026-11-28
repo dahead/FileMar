@@ -132,13 +132,13 @@ impl System for LinuxPlatform {
 }
 
 impl Shells for LinuxPlatform {
-    fn shells(&self) -> Vec<filemar_core::terminal::shell::ShellInfo> {
+    fn shells(&self) -> Vec<filemar_core::terminal::ShellInfo> {
         pty::shells()
     }
 
     fn spawn_shell(
         &self,
-        shell: &filemar_core::terminal::shell::ShellInfo,
+        shell: &filemar_core::terminal::ShellInfo,
         dir: &LocalPath,
         size: crate::pty::PtySize,
     ) -> io::Result<crate::pty::SpawnedPty> {

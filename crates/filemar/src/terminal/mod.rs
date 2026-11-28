@@ -16,7 +16,7 @@ pub mod tab;
 pub mod view;
 
 use filemar_core::place::LocalPath;
-use filemar_core::terminal::shell::{self, ShellFamily, ShellInfo};
+use filemar_core::terminal::{self, ShellFamily, ShellInfo};
 use filemar_core::terminal::{DEFAULT_SCROLLBACK, Modes, Term};
 use filemar_platform::pty::PtySize;
 use gpui::{
@@ -130,7 +130,7 @@ impl TermSession {
             return;
         }
         let Some(shells) = shells else { return };
-        let Some(info) = shell::find(shells, &self.shell_id).cloned() else {
+        let Some(info) = terminal::find_shell(shells, &self.shell_id).cloned() else {
             io::fail(&self.term, &self.shared, filemar_core::i18n::t("terminal.no_shell_found"));
             return;
         };
@@ -195,14 +195,14 @@ impl TermSession {
 
     /// Changes the shell's folder (a shell tab navigated by the user). Skipped while a program runs in the shell (the
     /// writer thread asks the platform; a full-screen program is known here) and for a path that cannot be typed
-    /// safely ([`shell::cd_command`], which also empties the input line first).
+    /// safely ([`terminal::cd_command`], which also empties the input line first).
     pub fn follow(&mut self, path: &LocalPath) {
         let family = self.shell.as_ref().map_or(ShellFamily::Other, |s| s.family);
         if self.tx.is_none() || self.modes().alt_screen {
             self.dir = path.clone();
             return;
         }
-        if let (Some(cmd), Some(tx)) = (shell::cd_command(family, path), &self.tx) {
+        if let (Some(cmd), Some(tx)) = (terminal::cd_command(family, path), &self.tx) {
             let _ = tx.send(Ctl::Command(cmd.into_bytes()));
         }
     }

@@ -1,6 +1,6 @@
 //! A saved search's definition: where, what (name, kinds, extensions, size, date) and how it is shown.
 
-use crate::listing::filter::Kind;
+use crate::listing::Kind;
 use serde::{Deserialize, Serialize};
 
 /// A size limit as entered: a number and its unit.

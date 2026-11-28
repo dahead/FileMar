@@ -3,8 +3,8 @@
 //! reader that feeds the shell's output into the emulator (parsing stays off the UI thread) and wakes the session.
 
 use filemar_core::place::LocalPath;
+use filemar_core::terminal::ShellInfo;
 use filemar_core::terminal::Term;
-use filemar_core::terminal::shell::ShellInfo;
 use filemar_platform::pty::{PtyControl, PtySize, SpawnedPty};
 use std::io::{Read, Write};
 use std::sync::atomic::{AtomicBool, Ordering};

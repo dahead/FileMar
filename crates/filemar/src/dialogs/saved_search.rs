@@ -9,7 +9,7 @@ use crate::widgets::dropdown::DropdownSlot;
 use crate::widgets::number_field::{NumberEvent, NumberField};
 use crate::widgets::{InputEvent, TextInput};
 use filemar_core::i18n::t;
-use filemar_core::listing::filter::Kind;
+use filemar_core::listing::Kind;
 use filemar_core::saved_search::{self, Modified, Period, SavedSearch, SizeLimit, SizeUnit};
 use filemar_core::tr_mark;
 use gpui::{App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, PathPromptOptions, Window};

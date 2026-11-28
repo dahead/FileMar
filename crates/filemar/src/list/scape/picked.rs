@@ -8,7 +8,7 @@
 use super::super::geom::V2;
 use super::Scape;
 use crate::list::view_cx::{ViewMut, ViewRead};
-use filemar_core::scape::scene::Owner;
+use filemar_core::scape::Owner;
 use std::path::PathBuf;
 
 impl Scape {

@@ -13,7 +13,7 @@ use crate::list::view_cx::{ViewMut, ViewRead};
 use filemar_core::control::Control;
 use filemar_core::i18n::t;
 use filemar_core::listing::ItemIx;
-use filemar_core::plat::discard::{self, Measured};
+use filemar_core::plat::{self, Measured};
 use filemar_core::settings::ViewMode;
 use filemar_core::{tf, tn};
 use gpui::Context;
@@ -79,10 +79,10 @@ impl Plat {
         let control = self.discarding.clone().unwrap_or_default();
         let (send, platform) = (vcx.core.sender(), filemar_platform::current());
         let _ = std::thread::Builder::new().name("plat-trash".into()).spawn(move || {
-            let room = discard::room(&paths, |p| {
+            let room = plat::discard_room(&paths, |p| {
                 crate::archive::local_path(p).and_then(|p| platform.trash_bin().trash_room(&p))
             });
-            let measured = room.map_or_else(Measured::default, |r| discard::measure(&paths, r, &control));
+            let measured = room.map_or_else(Measured::default, |r| plat::measure_discard(&paths, r, &control));
             if !control.is_cancelled() {
                 send(Async::PlatTrash(Box::new(Checked { paths, room, measured, from_backpack })));
             }

@@ -4,8 +4,8 @@
 use super::definition::{Modified, Period, SavedSearch};
 use crate::control::Control;
 use crate::dir_reader::DirReader;
-use crate::listing::filter::{Kind, TextFilter};
 use crate::listing::{ATTR_DIRECTORY, ItemMeta};
+use crate::listing::{Kind, TextFilter};
 use crate::search::{SearchOptions, content_search_where, walk};
 use chrono::{DateTime, Local, Months, NaiveDate};
 use std::ffi::OsStr;
@@ -37,7 +37,7 @@ pub(crate) struct Criteria {
 
 impl Criteria {
     /// Compiles `search`'s criteria; relative date ranges count back from `now`.
-    pub fn new(search: &SavedSearch, now: DateTime<Local>) -> Self {
+    pub(super) fn new(search: &SavedSearch, now: DateTime<Local>) -> Self {
         let (since, until) = date_range(&search.modified, now);
         Self {
             name: TextFilter::new(&search.name_pattern),
@@ -52,7 +52,7 @@ impl Criteria {
     }
 
     /// Whether an entry matches; `lower` is a buffer for its lowercase name.
-    pub fn matches(&self, name: &OsStr, meta: &ItemMeta, lower: &mut String) -> bool {
+    pub(super) fn matches(&self, name: &OsStr, meta: &ItemMeta, lower: &mut String) -> bool {
         let dir = meta.attrs & ATTR_DIRECTORY != 0;
         match self.kind {
             Kind::Files if dir => return false,

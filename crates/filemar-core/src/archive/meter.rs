@@ -15,7 +15,7 @@ pub(super) struct Meter<'a> {
 }
 
 impl<'a> Meter<'a> {
-    pub fn reader<R: Read>(self, inner: R) -> Metered<'a, R> {
+    pub(super) fn reader<R: Read>(self, inner: R) -> Metered<'a, R> {
         Metered { inner, meter: self }
     }
 }

@@ -2,7 +2,7 @@
 //! or junction is changed itself, not its target, like Explorer's properties do.
 
 use crate::windows::util::WinIo;
-use filemar_core::file_ops::attrs::{AttrChange, AttrState, Attributes, HIDDEN, READONLY};
+use filemar_core::file_ops::{AttrChange, AttrState, Attributes, HIDDEN, READONLY};
 use std::fs::{FileTimes, OpenOptions};
 use std::io;
 use std::os::windows::fs::{FileTimesExt, MetadataExt, OpenOptionsExt};

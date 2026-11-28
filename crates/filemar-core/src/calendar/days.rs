@@ -104,7 +104,7 @@ impl DayCache {
     /// Quarter hours kept at most (about 6 MB); the cache starts over beyond.
     const MAX: usize = 1 << 18;
 
-    pub fn day(&mut self, t: i64) -> Option<Day> {
+    pub(super) fn day(&mut self, t: i64) -> Option<Day> {
         let q = t.div_euclid(Self::QUARTER);
         if let Some((last, day)) = self.last
             && last == q

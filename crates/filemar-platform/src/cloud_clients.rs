@@ -4,7 +4,7 @@
 //! (one `stat` per file), so the cloud folders are read again only then.
 
 use crate::{Location, LocationGroup, LocationKind};
-use filemar_core::cloud::{CloudFolder, CloudProvider, clients};
+use filemar_core::cloud::{self, CloudFolder, CloudProvider};
 use std::hash::{Hash, Hasher};
 use std::path::PathBuf;
 
@@ -41,8 +41,8 @@ pub fn folders() -> Vec<CloudFolder> {
     for (file, provider) in sources() {
         let Ok(text) = std::fs::read_to_string(&file) else { continue };
         let found = match provider {
-            Some(provider) => clients::parse_nextcloud_cfg(&text, provider),
-            None => clients::parse_dropbox_info(&text),
+            Some(provider) => cloud::parse_nextcloud_cfg(&text, provider),
+            None => cloud::parse_dropbox_info(&text),
         };
         result.extend(found.into_iter().filter(|f| f.path.is_dir()));
     }

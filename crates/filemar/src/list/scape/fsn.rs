@@ -13,12 +13,12 @@ use crate::commands::key::Key;
 use crate::list::view_cx::{ListRequest, ViewMut, ViewRead};
 use crate::shared::Shared;
 use crate::theme::scape as sm;
-use filemar_core::scape::camera::Travel;
-use filemar_core::scape::glide::Glide;
-use filemar_core::scape::math::length;
-use filemar_core::scape::scene::{Owner, Scene};
-use filemar_core::scape::steps::Step;
-use filemar_core::scape::view;
+use filemar_core::scape;
+use filemar_core::scape::Glide;
+use filemar_core::scape::Step;
+use filemar_core::scape::Travel;
+use filemar_core::scape::length;
+use filemar_core::scape::{Owner, Scene};
 use filemar_core::settings::ViewMode;
 use gpui::Context;
 use std::collections::HashSet;
@@ -41,7 +41,7 @@ impl Scape {
     /// view, looking the same way.
     pub(super) fn go_to(&mut self, vcx: &mut ViewMut<'_>, b: u32, cx: &mut Context<FileList>) {
         self.select(vcx, b);
-        let to = view::fsn_focus(&self.scene, b, &self.camera);
+        let to = scape::fsn_focus(&self.scene, b, &self.camera);
         self.fly(to, cx);
         cx.notify();
     }
@@ -100,7 +100,7 @@ impl Scape {
         } else {
             m.block
         };
-        let to = view::fsn_focus(scene, target, &self.camera);
+        let to = scape::fsn_focus(scene, target, &self.camera);
         let base = (sm::TRAVEL_BASE + length(&way) * sm::TRAVEL_PER_UNIT).min(sm::TRAVEL_MAX);
         let duration = crate::anim::duration(base, &Shared::get(cx).settings);
         if let (Some(folder), Some(sub)) = (self.block_path(&vcx.read(), parent), self.block_path(&vcx.read(), m.block))
@@ -200,7 +200,7 @@ impl Scape {
     /// The FSN view's scene of the shown items.
     pub(super) fn build(&self, vcx: &ViewRead<'_>, now: i64) -> Scene {
         let shown = super::Shown { list: vcx };
-        filemar_core::scape::fsn::build(&shown, self.tree.as_deref(), now, &self.pruned_owners(vcx))
+        filemar_core::scape::build_fsn(&shown, self.tree.as_deref(), now, &self.pruned_owners(vcx))
     }
 
     /// The scene was rebuilt after a prune or unprune: the tree glides from where it stood in `old` into its new

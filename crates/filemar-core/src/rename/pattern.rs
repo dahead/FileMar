@@ -1,7 +1,7 @@
 //! Expansion of rename patterns: `{name}`, `{n}`, `{date}` and `{today}` (tokens are case-insensitive;
 //! unknown `{...}` text stays as typed).
 
-pub fn expand(pattern: &str, name: &str, counter: u32, digits: u8, date: &str, today: &str) -> String {
+pub(super) fn expand(pattern: &str, name: &str, counter: u32, digits: u8, date: &str, today: &str) -> String {
     let mut out = String::with_capacity(pattern.len() + name.len());
     let mut rest = pattern;
     while let Some(open) = rest.find('{') {

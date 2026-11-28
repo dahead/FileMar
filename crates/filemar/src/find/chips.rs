@@ -2,7 +2,7 @@
 //! its name and opens its choices; an active one shows the choice and has its own remove button.
 
 use filemar_core::i18n::t;
-use filemar_core::listing::filter::{Age, Kind, MinSize, QuickFilter};
+use filemar_core::listing::{Age, Kind, MinSize, QuickFilter};
 use filemar_core::tr_mark;
 
 pub const KINDS: [(Kind, &str); 3] = [

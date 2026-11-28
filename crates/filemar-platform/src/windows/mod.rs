@@ -89,7 +89,7 @@ impl Platform for WindowsPlatform {
         Arc::new(files::WindowsFiles)
     }
 
-    fn attributes(&self) -> Arc<dyn filemar_core::file_ops::attrs::Attributes> {
+    fn attributes(&self) -> Arc<dyn filemar_core::file_ops::Attributes> {
         Arc::new(attributes::WindowsAttributes)
     }
 

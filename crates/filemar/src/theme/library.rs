@@ -5,7 +5,7 @@
 use super::scape::class_color;
 use super::{Palette, mix};
 use filemar_core::library::Volume;
-use filemar_core::scape::class::FileClass;
+use filemar_core::scape::FileClass;
 use gpui::{Rgba, hsla};
 
 /// Space around the bookcase, and a shelf's height (books, the room above them and the board below).

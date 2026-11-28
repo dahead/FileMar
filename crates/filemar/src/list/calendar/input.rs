@@ -14,7 +14,7 @@ use super::Spot;
 use crate::commands::key::Key;
 use crate::list::view_cx::{ListRequest, ViewMut};
 use crate::theme::calendar as ts;
-use filemar_core::calendar::days::{self, Day};
+use filemar_core::calendar::{self, Day};
 use gpui::{
     Context, DispatchPhase, Hitbox, Keystroke, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ScrollDelta,
     ScrollWheelEvent, WeakEntity, Window,
@@ -142,8 +142,8 @@ impl Calendar {
             Some(Key::ArrowDown) => cur + 1,
             Some(Key::ArrowLeft) => cur - 7,
             Some(Key::ArrowRight) => cur + 7,
-            Some(Key::PageUp) => days::add_months(cur, -1),
-            Some(Key::PageDown) => days::add_months(cur, 1),
+            Some(Key::PageUp) => calendar::add_months(cur, -1),
+            Some(Key::PageDown) => calendar::add_months(cur, 1),
             Some(Key::Home) => first,
             Some(Key::End) => last,
             Some(Key::Escape) => {
@@ -174,14 +174,14 @@ impl Calendar {
 /// `to` where its year is shown (holds days with files), else the nearest shown year's day in the direction moved:
 /// the last day of an earlier year, the first day of a later one; `from` where there is none.
 fn shown_day(years: &[i32], from: Day, to: Day) -> Day {
-    let year = days::year(to);
+    let year = calendar::day_year(to);
     if years.contains(&year) {
         return to;
     }
     let near = if to < from {
-        years.iter().copied().filter(|&y| y < year).max().map(|y| days::year_span(y).1)
+        years.iter().copied().filter(|&y| y < year).max().map(|y| calendar::year_span(y).1)
     } else {
-        years.iter().copied().filter(|&y| y > year).min().map(|y| days::year_span(y).0)
+        years.iter().copied().filter(|&y| y > year).min().map(|y| calendar::year_span(y).0)
     };
     near.unwrap_or(from)
 }

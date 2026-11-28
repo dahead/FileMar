@@ -35,20 +35,20 @@ impl CursorShape {
 #[derive(Clone, Copy, Debug)]
 pub struct Modes {
     /// Cursor keys send `ESC O A` instead of `ESC [ A` (DECCKM).
-    pub(crate) app_cursor: bool,
-    pub(crate) app_keypad: bool,
-    pub(crate) autowrap: bool,
+    pub app_cursor: bool,
+    pub app_keypad: bool,
+    pub autowrap: bool,
     /// Cursor addressing relative to the scroll region (DECOM).
     pub origin: bool,
     pub insert: bool,
     /// Line feed also returns the carriage (LNM).
-    pub(crate) newline: bool,
-    pub(crate) bracketed_paste: bool,
+    pub newline: bool,
+    pub bracketed_paste: bool,
     pub cursor_visible: bool,
     pub mouse: MouseMode,
     /// Mouse reports in the SGR format (1006).
-    pub(crate) sgr_mouse: bool,
-    pub(crate) focus_events: bool,
+    pub sgr_mouse: bool,
+    pub focus_events: bool,
     pub alt_screen: bool,
 }
 

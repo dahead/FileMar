@@ -8,10 +8,10 @@
 use super::super::scape::NodeTags;
 use super::Metro;
 use crate::list::view_cx::ViewMut;
+use filemar_core::listing::Applied;
 use filemar_core::listing::ItemIx;
-use filemar_core::listing::changes::Applied;
-use filemar_core::metro::live::{remap, with_changes};
-use filemar_core::scape::scan::{NONE, Tree};
+use filemar_core::metro::{remap, with_changes};
+use filemar_core::scape::{NONE, Tree};
 use filemar_core::settings::ViewMode;
 use std::ffi::OsStr;
 use std::sync::Arc;

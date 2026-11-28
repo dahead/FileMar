@@ -11,7 +11,7 @@ use super::super::geom::V2;
 use super::Metro;
 use crate::list::view_cx::{ViewMut, ViewRead};
 use filemar_core::listing::ItemIx;
-use filemar_core::scape::scan::{NONE, Node, NodeKind};
+use filemar_core::scape::{NONE, Node, NodeKind};
 use gpui::Context;
 use std::collections::HashMap;
 use std::ffi::OsStr;
@@ -250,7 +250,7 @@ impl Metro {
         }
         let Some(s) = self.station_at(p) else { return Some(vcx.core.folder().to_path_buf()) };
         let node = self.map.stations[s as usize].node;
-        if self.flag(node, filemar_core::scape::scan::Node::DENIED) {
+        if self.flag(node, filemar_core::scape::Node::DENIED) {
             return None;
         }
         let path = self.path(node).filter(|path| !dragged.contains(path))?;

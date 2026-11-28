@@ -36,9 +36,9 @@ pub struct Style {
     /// The rise of each terrace.
     pub terrace: f32,
     /// The gallery's ceiling over its floor.
-    pub(crate) vault: f32,
+    pub vault: f32,
     /// Pillars stand along the gallery's walls between the doors.
-    pub(crate) pillars: bool,
+    pub pillars: bool,
 }
 
 impl Style {

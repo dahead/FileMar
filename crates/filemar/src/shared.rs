@@ -6,7 +6,7 @@
 use crate::persist::{self, Saver};
 use filemar_core::session::Session;
 use filemar_core::settings::Settings;
-use filemar_core::terminal::shell::ShellInfo;
+use filemar_core::terminal::ShellInfo;
 use filemar_platform::Location;
 use gpui::{App, Global};
 use std::path::PathBuf;
@@ -168,7 +168,7 @@ impl Shared {
     pub fn shell_list(&self) -> Option<Vec<ShellInfo>> {
         let detected = self.shells.get()?;
         let style = filemar_core::copy_path::PathStyle::native();
-        Some(filemar_core::terminal::shell::with_custom(detected, &self.settings.custom_shells, style))
+        Some(filemar_core::terminal::with_custom_shells(detected, &self.settings.custom_shells, style))
     }
 
     /// Records a visited folder for the recent folders list.

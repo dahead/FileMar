@@ -1,7 +1,7 @@
 //! One undoable step: what a finished operation or change can be reverted by.
 
 use crate::compare_files::LinkPair;
-use crate::file_ops::attrs::AttrChange;
+use crate::file_ops::AttrChange;
 use crate::file_ops::{OpKind, OpOutcome};
 use crate::saved_search::SavedSearch;
 use std::ffi::OsString;

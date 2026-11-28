@@ -4,9 +4,9 @@
 
 use super::loader::{Loader, Msg};
 use super::{FileList, ListEvent, SORT_EACH_BATCH};
+use filemar_core::listing;
+use filemar_core::listing::Change;
 use filemar_core::listing::ItemIx;
-use filemar_core::listing::changes::Change;
-use filemar_core::listing::sort;
 use filemar_core::undo::UndoEntry;
 use filemar_platform::DiskSpace;
 use gpui::Context;
@@ -36,15 +36,15 @@ pub(super) enum Async {
     /// Total size of a folder item.
     FolderSize(super::folder_sizes::FolderSize),
     /// The landscape's subfolder scan (load generation, tree, the FSN view's tags of its nodes).
-    Scape(u64, std::sync::Arc<filemar_core::scape::scan::Tree>, super::scape::NodeTags),
+    Scape(u64, std::sync::Arc<filemar_core::scape::Tree>, super::scape::NodeTags),
     /// The landscape's parent folder (load generation, hinterland).
-    ScapeBehind(u64, std::sync::Arc<filemar_core::scape::behind::Hinterland>),
+    ScapeBehind(u64, std::sync::Arc<filemar_core::scape::Hinterland>),
     /// The timeline's folder scan (load generation and refresh, tree, the folder items of its top nodes).
-    Timeline((u64, u64), std::sync::Arc<filemar_core::scape::scan::Tree>, Vec<std::ffi::OsString>),
+    Timeline((u64, u64), std::sync::Arc<filemar_core::scape::Tree>, Vec<std::ffi::OsString>),
     /// The metro map's folder scan (its run, the top folder it is for, tree, the tags of its folders).
-    Metro(u64, PathBuf, std::sync::Arc<filemar_core::scape::scan::Tree>, super::scape::NodeTags),
+    Metro(u64, PathBuf, std::sync::Arc<filemar_core::scape::Tree>, super::scape::NodeTags),
     /// The first-person view's entry counts of the folder's subfolders (load generation, tree, folder names).
-    Fps(u64, std::sync::Arc<filemar_core::scape::scan::Tree>, Vec<std::ffi::OsString>),
+    Fps(u64, std::sync::Arc<filemar_core::scape::Tree>, Vec<std::ffi::OsString>),
     /// What the platformer view's worker found out about the folder (load generation, findings).
     Plat(u64, Box<super::plat::PlatFound>),
     /// The platformer view checked files to throw away (whether the trash takes them, how many and how large).
@@ -192,8 +192,8 @@ impl FileList {
                     self.order = order;
                     self.core.sel.reset(self.core.listing.len());
                     let resort = sort != self.core.sort || folders != self.folders;
-                    if resort || (sizes && self.core.sort.key == sort::SortKey::Size) {
-                        sort::sort_indices(&self.core.listing, &mut self.order, self.core.sort, self.folders);
+                    if resort || (sizes && self.core.sort.key == listing::SortKey::Size) {
+                        listing::sort_indices(&self.core.listing, &mut self.order, self.core.sort, self.folders);
                     }
                     self.rebuild_view();
                     changed = true;

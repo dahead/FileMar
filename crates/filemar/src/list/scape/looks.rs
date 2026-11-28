@@ -10,10 +10,10 @@ use super::paint::{fill, outline};
 use crate::list::view_cx::ViewRead;
 use crate::theme::scape::{self as sm, ScapeColors};
 use crate::widgets::controls::rgb;
-use filemar_core::scape::math::{Aabb, vec3};
-use filemar_core::scape::project::{Poly, Projector, faces};
-use filemar_core::scape::scan::Node;
-use filemar_core::scape::scene::Block;
+use filemar_core::scape::Block;
+use filemar_core::scape::Node;
+use filemar_core::scape::{Aabb, vec3};
+use filemar_core::scape::{Poly, Projector, faces};
 use filemar_core::tags::TagMask;
 use gpui::{BorderStyle, Bounds, Edges, Pixels, Rgba, Window, px};
 

@@ -202,12 +202,12 @@ pub const KEYS: &[&str] = &[
 pub struct FpsKeys {
     pub forward: String,
     pub back: String,
-    pub(crate) strafe_left: String,
-    pub(crate) strafe_right: String,
-    pub(crate) turn_left: String,
-    pub(crate) turn_right: String,
+    pub strafe_left: String,
+    pub strafe_right: String,
+    pub turn_left: String,
+    pub turn_right: String,
     #[serde(rename = "use")]
-    pub(crate) use_item: String,
+    pub use_item: String,
     pub fire: String,
     pub pick_up: String,
     pub automap: String,

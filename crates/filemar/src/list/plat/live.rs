@@ -12,10 +12,10 @@ use super::Plat;
 use super::render::{ObjDraw, Pic};
 use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::theme::plat as tp;
+use filemar_core::listing::Applied;
 use filemar_core::listing::ItemIx;
-use filemar_core::listing::changes::Applied;
-use filemar_core::plat::level::TILE_PX;
-use filemar_core::scape::scan::{Limits, Node, NodeKind, Tree, scan};
+use filemar_core::plat::TILE_PX;
+use filemar_core::scape::{Limits, Node, NodeKind, Tree, scan};
 use filemar_core::settings::ViewMode;
 use std::collections::{HashMap, HashSet};
 use std::ffi::OsString;
@@ -140,11 +140,11 @@ impl Plat {
                 return Pic::Critter(DUPLICATE);
             }
         }
-        let class = filemar_core::scape::class::FileClass::of(vcx.core.listing.ext(item));
+        let class = filemar_core::scape::FileClass::of(vcx.core.listing.ext(item));
         Pic::File(super::super::fps::art::class_index(class) as u8)
     }
 
-    fn node(&self, vcx: &ViewRead<'_>, item: ItemIx) -> Option<&filemar_core::scape::scan::Node> {
+    fn node(&self, vcx: &ViewRead<'_>, item: ItemIx) -> Option<&filemar_core::scape::Node> {
         let node = *self.scan.nodes.get(vcx.core.listing.os_name(item))?;
         self.scan.found.tree.as_deref()?.nodes().get(node as usize)
     }
@@ -263,8 +263,8 @@ fn next_beside(folder: &Path, reader: &dyn filemar_core::dir_reader::DirReader, 
             names.push(name.to_string_lossy().into_owned());
         }
     });
-    names.sort_by(|a, b| filemar_core::listing::sort::natural_cmp(&a.to_lowercase(), &b.to_lowercase()));
+    names.sort_by(|a, b| filemar_core::listing::natural_cmp(&a.to_lowercase(), &b.to_lowercase()));
     let lower = own.to_lowercase();
-    let next = names.iter().find(|n| filemar_core::listing::sort::natural_cmp(&n.to_lowercase(), &lower).is_gt())?;
+    let next = names.iter().find(|n| filemar_core::listing::natural_cmp(&n.to_lowercase(), &lower).is_gt())?;
     Some(parent.join(next))
 }

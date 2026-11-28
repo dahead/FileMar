@@ -9,13 +9,23 @@
 //! measures files thrown away into the trash, [`kind`] picks a folder's theme family, [`sign`] names the sort
 //! groups, [`settings`] holds the view's preferences and keys.
 
-pub mod bell;
-pub mod body;
-pub mod discard;
-pub mod house;
-pub mod kind;
-pub mod level;
-pub mod reach;
-pub mod settings;
-pub mod sign;
-pub mod terrain;
+mod bell;
+mod body;
+mod discard;
+mod house;
+mod kind;
+mod level;
+mod reach;
+mod settings;
+mod sign;
+mod terrain;
+pub use bell::{RISE as BELL_RISE, SIZE as BELL_SIZE, rung as bell_rung};
+pub use body::{Body, HALF_W, Input};
+pub use discard::{Measured, measure as measure_discard, room as discard_room};
+pub use house::{HOUSE_W, height as house_height, lit as house_lit};
+pub use kind::{Content, Family, Remembered, classify};
+pub use level::{Entry, FILE_W, GROUND, Level, PART_ITEMS, TERRACE, TILE_PX, WAY_REACH, WAY_UP_X};
+pub use reach::check as check_reach;
+pub use settings::{Action, PlatPixels, PlatSettings};
+pub use sign::{Sign, Signer};
+pub use terrain::{CLASS_LIMITS, EPS as TERRAIN_EPS, FloorKind, TOP_CLASS};

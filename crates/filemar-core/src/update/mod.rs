@@ -11,7 +11,7 @@
 mod error;
 mod install;
 mod release;
-pub mod signature;
+mod signature;
 mod tar;
 
 pub use error::UpdateError;
@@ -56,7 +56,7 @@ pub(crate) struct Manifest {
     #[serde(default)]
     pub notes: String,
     #[serde(default)]
-    pub(crate) packages: BTreeMap<String, Package>,
+    pub packages: BTreeMap<String, Package>,
 }
 
 /// A newer release found at a source, with the package for this install (address already resolved).
@@ -191,3 +191,4 @@ pub fn release_asset(json: &str, name: &str) -> Result<Option<String>, UpdateErr
     let release: ReleaseJson = serde_json::from_str(json).map_err(UpdateError::ReleaseJson)?;
     Ok(release.assets.into_iter().find(|a| a.name == name).map(|a| a.browser_download_url))
 }
+pub use signature::{PublicKey, SUFFIX as SIGNATURE_SUFFIX, SignatureError, release_keys, verify as verify_signature};

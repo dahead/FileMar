@@ -72,7 +72,7 @@ impl FileList {
         }
         self.compare.marks = marks;
         self.compare.version += 1;
-        if self.core.sort.key == filemar_core::listing::sort::SortKey::Compare {
+        if self.core.sort.key == filemar_core::listing::SortKey::Compare {
             self.resort();
         } else if filtering {
             self.rebuild_view();
@@ -82,7 +82,7 @@ impl FileList {
 
     /// Sort ranks of the marks by item index while sorted by them (else empty: sorting by them is by name).
     pub(super) fn compare_ranks(&self) -> ItemVec<u64> {
-        if self.core.sort.key != filemar_core::listing::sort::SortKey::Compare {
+        if self.core.sort.key != filemar_core::listing::SortKey::Compare {
             return ItemVec::new();
         }
         self.marks().map(|marks| marks.iter().map(|m| u64::from(m.rank())).collect()).unwrap_or_default()

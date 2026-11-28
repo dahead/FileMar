@@ -31,7 +31,7 @@ pub(crate) const ATTR_REMOVED: u32 = 0x8000_0000;
 /// [`Listing`] ([`NameText`]).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct FileItem {
-    pub(crate) text: NameText,
+    pub text: NameText,
     /// Interned lowercase extension, see [`Extensions`]; 0 = none.
     pub ext_id: u16,
     pub attrs: u32,
@@ -41,7 +41,7 @@ pub struct FileItem {
     /// Creation time, seconds since the Unix epoch (0 if the file system does not record it).
     pub created: i64,
     /// Prefix key for fast natural sorting, see [`super::sort::natural_key`].
-    pub(crate) name_key: [u64; 2],
+    pub name_key: [u64; 2],
 }
 
 // The size the doc above promises: the items of a large folder are its largest table.
@@ -50,7 +50,7 @@ const _: () = assert!(size_of::<FileItem>() == 56);
 /// Where an item's name is in its listing's text arena: at `off`, its lowercase form right after it. Only the
 /// listing reads and moves it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(crate) struct NameText {
+pub struct NameText {
     off: u32,
     /// Bytes of the name and of its lowercase form (file names have at most 255 UTF-16 units / bytes).
     len: u16,

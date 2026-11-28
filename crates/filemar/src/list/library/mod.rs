@@ -127,7 +127,7 @@ pub(super) struct Library {
     refreshes: u64,
     seen_refreshes: u64,
     /// The sort order the shelves were read with (another one reads them again once in view).
-    sorted: Option<filemar_core::listing::sort::SortOrder>,
+    sorted: Option<filemar_core::listing::SortOrder>,
     /// The first shelf's items and the subfolders, for the list's items and whether subfolders get shelves; and how
     /// many subfolders there are (for the boards' layout).
     shelved: Built<ShelvedKey, Shelved>,

@@ -13,9 +13,9 @@ use crate::list::view_cx::{ListRequest, ViewMut};
 use crate::theme::plat as tp;
 use filemar_core::i18n::t;
 use filemar_core::listing::ItemIx;
-use filemar_core::plat::body::Input;
-use filemar_core::plat::level::{GROUND, WAY_REACH, WAY_UP_X};
-use filemar_core::plat::settings::Action;
+use filemar_core::plat::Action;
+use filemar_core::plat::Input;
+use filemar_core::plat::{GROUND, WAY_REACH, WAY_UP_X};
 use filemar_core::{tf, tn};
 use gpui::Context;
 
@@ -52,7 +52,7 @@ impl Plat {
         }
         let y_before = self.body.y();
         let ev = self.body.step(&self.level, input, dt);
-        if let Some(k) = filemar_core::plat::bell::rung(&self.level, y_before, &self.body) {
+        if let Some(k) = filemar_core::plat::bell_rung(&self.level, y_before, &self.body) {
             let item = self.level.objects[k].item;
             self.toggle(vcx, item);
             self.rang = Some((vcx.core.item_ref(item), now));

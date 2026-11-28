@@ -32,7 +32,7 @@ fn fold(c: char) -> impl Iterator<Item = char> {
 
 impl Needle {
     /// `lower`: the search text in lowercase.
-    pub fn new(lower: &str) -> Needle {
+    pub(super) fn new(lower: &str) -> Needle {
         let ascii = lower.is_ascii();
         let folded: String = if ascii { String::new() } else { lower.chars().flat_map(fold).collect() };
         Needle {
@@ -55,7 +55,7 @@ pub(crate) struct Scanner {
 
 impl Scanner {
     /// The first line of `file` containing the needle, as (1-based line number, snippet).
-    pub fn find(&mut self, file: &mut impl BufRead, needle: &Needle) -> io::Result<Option<(usize, String)>> {
+    pub(super) fn find(&mut self, file: &mut impl BufRead, needle: &Needle) -> io::Result<Option<(usize, String)>> {
         // Room for a piece and the overlap, so the buffers never grow past it by doubling.
         self.line.reserve(PIECE + needle.overlap);
         if needle.ascii {
@@ -143,7 +143,7 @@ pub(crate) struct Utf16Reader<R> {
 }
 
 impl<R: BufRead> Utf16Reader<R> {
-    pub fn new(inner: R, big_endian: bool) -> Self {
+    pub(super) fn new(inner: R, big_endian: bool) -> Self {
         Utf16Reader { inner, big_endian, raw: Vec::new(), out: Vec::new(), pos: 0 }
     }
 

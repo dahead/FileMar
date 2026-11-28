@@ -11,9 +11,9 @@ use super::Calendar;
 use super::Spot;
 use crate::list::view_cx::ViewRead;
 use crate::theme::calendar::{self as ts, CalendarColors};
-use filemar_core::calendar::days;
+use filemar_core::calendar;
 use filemar_core::i18n::t;
-use filemar_core::scape::class::FileClass;
+use filemar_core::scape::FileClass;
 
 impl Calendar {
     /// Splits the view into the years and the day list; returns the years' part.
@@ -140,9 +140,9 @@ impl Calendar {
         let list = self.list_area;
         let format = filemar_core::datetime::current();
         let (mut text, mut other) = (String::new(), String::new());
-        format.write_date(days::start(from), &mut text);
+        format.write_date(calendar::day_start(from), &mut text);
         if to != from {
-            format.write_date(days::start(to), &mut other);
+            format.write_date(calendar::day_start(to), &mut other);
             text.push_str(" – ");
             text.push_str(&other);
         }

@@ -8,7 +8,7 @@
 
 use super::FileList;
 use super::receive::Async;
-use filemar_core::listing::sort::natural_cmp;
+use filemar_core::listing::natural_cmp;
 use std::collections::HashMap;
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};

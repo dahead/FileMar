@@ -3,7 +3,7 @@
 
 use super::FileList;
 use filemar_core::control::Control;
-use filemar_core::listing::filter::TextFilter;
+use filemar_core::listing::TextFilter;
 use filemar_core::listing::{ItemVec, Listing};
 use filemar_core::saved_search::SavedSearch;
 use filemar_core::search::{self, SearchOptions};

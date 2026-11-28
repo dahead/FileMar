@@ -13,7 +13,7 @@ use super::grid::month_short;
 use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::theme::calendar::{self as ts, CalendarColors};
 use chrono::Datelike;
-use filemar_core::calendar::days::{self, Day};
+use filemar_core::calendar::{self, Day};
 use filemar_core::i18n::t;
 use filemar_core::tr_mark;
 use gpui::{Bounds, Context, Hitbox, Pixels, Window};
@@ -71,12 +71,12 @@ impl Calendar {
         let Some(table) = self.table.as_deref() else { return };
         let counts = table.counts(self.kind);
         let now = filemar_core::dir_reader::unix_secs(std::time::SystemTime::now());
-        let today = days::of_time(now).unwrap_or(Day::MAX);
+        let today = calendar::day_of_time(now).unwrap_or(Day::MAX);
         let hovered = self.hovered.and_then(Self::spot_days);
         let inside = |range: Option<(Day, Day)>, day: Day| range.is_some_and(|(a, z)| (a..=z).contains(&day));
         let (mut buf, mut num) = (String::new(), String::new());
         for b in &self.blocks {
-            let (first, last) = days::year_span(b.year);
+            let (first, last) = calendar::year_span(b.year);
             let y = b.top + ts::YEAR_HEAD * 0.45;
             buf.clear();
             let _ = write!(buf, "{}", b.year);
@@ -90,16 +90,16 @@ impl Calendar {
                 let square = self.square(b.top, 0, row);
                 pt.text(v2(self.chart.left(), square.center().y), Align::Left, t(id), Size::Small, colors.text_dim);
             }
-            for (r, first) in self.months.iter().filter(|(_, f)| days::year(*f) == b.year) {
-                let m0 = days::date(*first).map_or(0, |d| d.month0());
+            for (r, first) in self.months.iter().filter(|(_, f)| calendar::day_year(*f) == b.year) {
+                let m0 = calendar::day_date(*first).map_or(0, |d| d.month0());
                 month_short(m0, &mut buf);
                 let on = self.hovered == Some(Spot::Month(*first));
                 let color = if on { colors.text } else { colors.text_dim };
                 pt.text(v2(r.left(), r.center().y), Align::Left, &buf, Size::Small, color);
             }
-            for col in 0..days::weeks(b.year) {
+            for col in 0..calendar::weeks_of_year(b.year) {
                 for row in 0..7 {
-                    let Some(day) = days::day_at(b.year, col, row) else { continue };
+                    let Some(day) = calendar::day_at(b.year, col, row) else { continue };
                     let r = self.square(b.top, col, row);
                     if r.bottom() < self.chart.top() || r.top() > self.chart.bottom() {
                         continue;

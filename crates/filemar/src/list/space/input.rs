@@ -213,7 +213,7 @@ impl Space {
     /// Zooms out along the rows where `node` lies outside the zoomed part.
     fn reveal(&mut self, node: u32) {
         let (a, b) = self.window;
-        let (start, end) = filemar_core::space::icicle::window_of(&self.spans, node);
+        let (start, end) = filemar_core::space::icicle_window_of(&self.spans, node);
         if start < a || end > b {
             let w = (b - a).max(end - start);
             let mid = (start + end) / 2.0;

@@ -5,7 +5,7 @@ use super::store::ImportError;
 use crate::folder_colors::FolderColors;
 use crate::folder_view::{Look, SavedView};
 use crate::kinds::*;
-use crate::listing::sort::SortOrder;
+use crate::listing::SortOrder;
 use crate::paths::PathCase;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -35,16 +35,16 @@ pub struct Settings {
     /// The FSN view shows its overview map.
     pub fsn_map: bool,
     /// The first-person view's preferences.
-    pub fps: crate::fps::settings::FpsSettings,
+    pub fps: crate::fps::FpsSettings,
     /// The platformer view's preferences.
-    pub plat: crate::plat::settings::PlatSettings,
+    pub plat: crate::plat::PlatSettings,
     /// Algorithm of "Copy hash" and the properties dialog.
     pub hash_algorithm: crate::hash::HashAlgorithm,
     /// How dates and times are shown.
     pub dates: crate::datetime::DateSettings,
     pub large_icon_size: u32,
     /// Icon sizes (zoom) of the other views; large icons use `large_icon_size`.
-    pub(crate) icon_sizes: IconSizes,
+    pub icon_sizes: IconSizes,
     pub always_show_menu: bool,
     pub address_bar: AddressBar,
     /// The tab bar stays in full screen (F11).
@@ -54,12 +54,12 @@ pub struct Settings {
     pub default_view: ViewMode,
     pub sort: SortOrder,
     /// Folders before or after the files, in every list and view (not part of a folder's saved look).
-    pub folder_placement: crate::listing::sort::FolderPlacement,
+    pub folder_placement: crate::listing::FolderPlacement,
     /// The details view shades every other row.
     pub alternating_rows: bool,
     /// "Group by" of the details view.
-    pub group_by: crate::listing::group::GroupBy,
-    pub(crate) column_widths: BTreeMap<String, f32>,
+    pub group_by: crate::listing::GroupBy,
+    pub column_widths: BTreeMap<String, f32>,
     /// Visible columns of the details view, in display order (Name is always among them).
     pub columns: Vec<Column>,
     /// The looks the user saved for folders (path key -> entry, `crate::folder_view`); every other folder shows the
@@ -134,7 +134,7 @@ pub struct Settings {
     pub default_shell: String,
     pub terminal_below: bool,
     /// The user's own shells, offered after the detected ones.
-    pub custom_shells: Vec<crate::terminal::shell::CustomShell>,
+    pub custom_shells: Vec<crate::terminal::CustomShell>,
 
     /// The user's own commands (Tools → Custom commands).
     pub custom_commands: Vec<crate::custom_commands::CustomCommand>,

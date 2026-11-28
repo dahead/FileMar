@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 /// Files kept in the table at most (about 80 MB); past it the days are still counted.
-pub const KEEP: usize = 1_000_000;
+pub(super) const KEEP: usize = 1_000_000;
 const PROGRESS_INTERVAL: Duration = Duration::from_millis(200);
 
 /// What a walk does with each file it finds.

@@ -239,7 +239,7 @@ pub fn read_subfolders(reader: &dyn DirReader, folder: &Path, show_hidden: bool)
             }
         });
     }
-    names.sort_by(|a, b| filemar_core::listing::sort::natural_cmp(&a.0, &b.0));
+    names.sort_by(|a, b| filemar_core::listing::natural_cmp(&a.0, &b.0));
     names.into_iter().map(|(_, name)| name).collect()
 }
 
@@ -264,7 +264,7 @@ fn merge_subfolders(
     if names.len() > before {
         let mut keyed: Vec<(String, OsString)> =
             names.into_iter().map(|name| (name.to_string_lossy().to_lowercase(), name)).collect();
-        keyed.sort_by(|a, b| filemar_core::listing::sort::natural_cmp(&a.0, &b.0));
+        keyed.sort_by(|a, b| filemar_core::listing::natural_cmp(&a.0, &b.0));
         names = keyed.into_iter().map(|(_, name)| name).collect();
     }
     names

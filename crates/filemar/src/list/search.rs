@@ -244,8 +244,8 @@ impl FileList {
             // long search quadratic on the UI thread.
             let mut new: Vec<ItemIx> = self.core.listing.ixs().skip(first_new).collect();
             let (sort, folders) = (self.core.sort, self.folders);
-            filemar_core::listing::sort::sort_indices(&self.core.listing, &mut new, sort, folders);
-            filemar_core::listing::sort::merge_sorted(&self.core.listing, &mut self.order, &new, sort, folders);
+            filemar_core::listing::sort_indices(&self.core.listing, &mut new, sort, folders);
+            filemar_core::listing::merge_sorted(&self.core.listing, &mut self.order, &new, sort, folders);
             self.rebuild_view();
         }
         changed

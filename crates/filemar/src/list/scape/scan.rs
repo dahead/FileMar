@@ -9,10 +9,7 @@ use super::super::receive::Async;
 use super::super::scan_job::ScanJob;
 use super::Scape;
 use crate::list::view_cx::{ListRequest, ViewMut};
-use filemar_core::scape::behind::{self, Hinterland};
-use filemar_core::scape::fsn;
-use filemar_core::scape::scan::{Limits, Tree, scan};
-use filemar_core::scape::scene::MAX_ROOT_DIRS;
+use filemar_core::scape::{self, Hinterland, Limits, MAX_ROOT_DIRS, Tree, scan};
 use filemar_core::settings::ViewMode;
 use std::path::Path;
 use std::sync::Arc;
@@ -73,11 +70,13 @@ impl Scape {
             return;
         }
         let (_, control) = self.scan.job.start();
-        let limits = Limits { show_hidden: vcx.core.show_hidden, ..if fsn { fsn::LIMITS } else { Limits::default() } };
+        let limits =
+            Limits { show_hidden: vcx.core.show_hidden, ..if fsn { scape::LIMITS } else { Limits::default() } };
         let (send, reader, root) =
             (vcx.core.sender(), filemar_platform::current().dir_reader(), vcx.core.folder().to_path_buf());
         let _ = std::thread::Builder::new().name("scape-scan".into()).spawn(move || {
-            if parent && let Ok(Some(h)) = behind::read(&root, reader.as_ref(), limits.show_hidden, &control) {
+            if parent && let Ok(Some(h)) = scape::read_hinterland(&root, reader.as_ref(), limits.show_hidden, &control)
+            {
                 send(Async::ScapeBehind(generation, Arc::new(h)));
             }
             if !tops.is_empty()

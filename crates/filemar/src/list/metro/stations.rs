@@ -16,7 +16,7 @@ use crate::theme::metrics as m;
 use crate::theme::metro::{self as tm, MetroColors};
 use filemar_core::i18n::t;
 use filemar_core::metro::{Orientation, Side, StationKind};
-use filemar_core::scape::scan::Node;
+use filemar_core::scape::Node;
 use std::f32::consts::TAU;
 
 /// Opacity of the halo around "YOU".

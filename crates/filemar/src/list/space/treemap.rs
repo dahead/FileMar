@@ -13,8 +13,8 @@ use crate::list::view_cx::ViewMut;
 use crate::theme::mix;
 use crate::theme::space::{self as ts, SpaceColors};
 use filemar_core::disk_usage::{NodeKind, UsageTree};
-use filemar_core::scape::class::FileClass;
-use filemar_core::space::{is_below, treemap};
+use filemar_core::scape::FileClass;
+use filemar_core::space::{self, is_below};
 
 /// The zoom from the old focus to a new one: into a folder below it (it grows out of where it was drawn) or out to
 /// one above it (the old focus shrinks into its place in the new layout).
@@ -71,14 +71,14 @@ impl Space {
         let area = self.area;
         let key = (self.trees, self.focus, area.width().to_bits(), area.height().to_bits());
         if self.cells_key != Some(key) {
-            let frame = treemap::Frame {
+            let frame = space::TreemapFrame {
                 levels: ts::TREEMAP_LEVELS,
                 strip: ts::STRIP,
                 pad: ts::FRAME,
                 open_min: ts::OPEN_MIN,
                 area_min: ts::AREA_MIN,
             };
-            treemap::layout(&tree, self.focus, [0.0, 0.0, area.width(), area.height()], frame, &mut self.cells);
+            space::treemap_layout(&tree, self.focus, [0.0, 0.0, area.width(), area.height()], frame, &mut self.cells);
             self.cells_key = Some(key);
         }
         // Screen point of layout point p: origin + p * scale.

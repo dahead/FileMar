@@ -13,7 +13,7 @@ use crate::list::view_cx::ViewMut;
 use crate::theme::library as ts;
 use filemar_core::control::Control;
 use filemar_core::library::{Shelf, read_shelf};
-use filemar_core::listing::sort::SortOrder;
+use filemar_core::listing::SortOrder;
 use std::ffi::OsString;
 use std::path::PathBuf;
 use std::sync::Arc;

@@ -6,9 +6,15 @@
 //! scanned (a server folder, search results) gets a table of the list's items ([`Table::flat`]). A change in the
 //! root folder itself is patched in without walking everything again ([`patch`]).
 
-pub mod days;
-pub mod patch;
-pub mod scan;
+mod days;
+mod patch;
+mod scan;
 mod table;
 
+pub use days::{
+    Day, add_months, cell as day_cell, date as day_date, day_at, month_span, of_date as day_of_date,
+    of_time as day_of_time, start as day_start, weeks as weeks_of_year, year as day_year, year_span,
+};
+pub use patch::patch_root;
+pub use scan::{scan, scan_range};
 pub use table::{DateKind, FileRow, Table, dates_of};

@@ -7,8 +7,8 @@ use super::Plat;
 use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::theme::plat as tp;
 use filemar_core::listing::ItemIx;
-use filemar_core::plat::body::{HALF_W, Input};
-use filemar_core::plat::terrain::EPS;
+use filemar_core::plat::TERRAIN_EPS as EPS;
+use filemar_core::plat::{HALF_W, Input};
 
 /// Where the character runs to.
 #[derive(Clone, Copy, Debug)]

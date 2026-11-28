@@ -16,7 +16,7 @@ pub fn rename_item(
     if !on_server {
         return filemar_core::rename::rename_one(folder, original, new, case_only);
     }
-    filemar_core::remote::items::rename(filemar_remote::hub(), from, new).map_err(|e| {
+    filemar_core::remote::rename(filemar_remote::hub(), from, new).map_err(|e| {
         if e.kind() == std::io::ErrorKind::AlreadyExists {
             RenameError::Exists { new: new.to_owned() }
         } else {

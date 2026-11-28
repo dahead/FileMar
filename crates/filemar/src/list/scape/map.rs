@@ -13,11 +13,11 @@ use super::ground::{self, line_quad};
 use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::shared::Shared;
 use crate::theme::scape::{self as sm, ScapeColors};
-use filemar_core::scape::camera::FOV_Y;
-use filemar_core::scape::map::{MapFrame, platform_at};
-use filemar_core::scape::math::Vec3;
-use filemar_core::scape::project::P2;
-use filemar_core::scape::view;
+use filemar_core::scape;
+use filemar_core::scape::FOV_Y;
+use filemar_core::scape::P2;
+use filemar_core::scape::Vec3;
+use filemar_core::scape::{MapFrame, platform_at};
 use filemar_core::settings::ViewMode;
 use gpui::{Context, MouseButton, Path, Pixels, point, px};
 
@@ -132,7 +132,7 @@ impl Scape {
         if moved >= sm::DRAG_THRESHOLD
             && let Some(spot) = self.map_ground(p)
         {
-            let to = view::fsn_look_at(spot, &self.camera);
+            let to = scape::fsn_look_at(spot, &self.camera);
             self.user_moved();
             self.camera = to;
             cx.notify();
@@ -160,7 +160,7 @@ impl Scape {
         match platform_at(&self.scene, spot, sm::MAP_HIT_PIXELS / frame.scale()).filter(|_| current) {
             Some(b) => self.go_to(vcx, b, cx),
             None => {
-                let to = view::fsn_look_at(spot, &self.camera);
+                let to = scape::fsn_look_at(spot, &self.camera);
                 self.fly(to, cx);
                 cx.notify();
             }

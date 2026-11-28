@@ -144,8 +144,8 @@ pub struct Link {
 pub struct Road {
     /// The folder's platform block.
     pub parent: u32,
-    pub(super) links: (u32, u32),
-    pub(super) members: (u32, u32),
+    pub links: (u32, u32),
+    pub members: (u32, u32),
 }
 
 /// A subfolder along a road: its platform block, where its name stands on the road (on its stub) and its way from
@@ -154,7 +154,7 @@ pub struct Road {
 pub struct Member {
     pub block: u32,
     pub sign: Vec3,
-    pub(super) way: (u32, u32),
+    pub way: (u32, u32),
 }
 
 #[derive(Default, Debug)]
@@ -323,7 +323,7 @@ pub(crate) fn platform_height(size: Option<u64>) -> f32 {
 /// The patina of something last changed at `modified` as of `now` (seconds since the Unix epoch): 0 for now (and
 /// for an unknown time), rising with the logarithm of the age to 1 after five years, so the last days and weeks
 /// stand apart while years blend.
-pub fn patina(modified: i64, now: i64) -> f32 {
+pub(super) fn patina(modified: i64, now: i64) -> f32 {
     if modified <= 0 {
         return 0.0;
     }

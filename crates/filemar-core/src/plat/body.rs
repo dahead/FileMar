@@ -38,7 +38,7 @@ pub struct Input {
 /// What happened in a step.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Events {
-    pub(crate) jumped: bool,
+    pub jumped: bool,
     pub landed: bool,
     /// The character pushes against the left (-1) or right (1) end of the level.
     pub edge: i8,

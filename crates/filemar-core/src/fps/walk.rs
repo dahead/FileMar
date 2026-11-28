@@ -8,7 +8,7 @@ use std::f32::consts::{PI, TAU};
 /// The player's radius (cells): how close a wall can come.
 const RADIUS: f32 = 0.24;
 /// How far up or down the view can look (fraction of half the screen height).
-pub const PITCH_MAX: f32 = 0.6;
+pub(super) const PITCH_MAX: f32 = 0.6;
 /// The eye over the feet (wall heights).
 pub(crate) const EYE: f32 = 0.5;
 /// The highest step the player climbs, and the least room between floor and ceiling to walk through.

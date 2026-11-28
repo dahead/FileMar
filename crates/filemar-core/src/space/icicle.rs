@@ -4,7 +4,7 @@
 //! one: as they come largest first, the first too narrow one and all after it become one tail bar ([`super::NONE`])
 //! at the end of their parent. Only bars that reach into the width are laid out.
 
-use super::{NONE, Spans};
+use super::tree::{NONE, Spans};
 use crate::disk_usage::UsageTree;
 
 #[derive(Clone, Copy, Debug, PartialEq)]

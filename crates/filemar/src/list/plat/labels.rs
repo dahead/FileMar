@@ -9,10 +9,10 @@ use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::shared::Shared;
 use crate::theme::plat as tp;
 use filemar_core::i18n::t;
-use filemar_core::listing::group::SIZE_GROUPS;
-use filemar_core::plat::house::HOUSE_W;
-use filemar_core::plat::level::{GROUND, TERRACE, TILE_PX, WAY_UP_X};
-use filemar_core::plat::sign::Sign;
+use filemar_core::listing::SIZE_GROUPS;
+use filemar_core::plat::HOUSE_W;
+use filemar_core::plat::Sign;
+use filemar_core::plat::{GROUND, TERRACE, TILE_PX, WAY_UP_X};
 use filemar_core::tf;
 use gpui::Rgba;
 use std::borrow::Cow;
@@ -142,7 +142,7 @@ impl Plat {
             if h.x1 * T < cam_x || h.x0 * T > cam_x + w || self.house == Some(k) {
                 continue;
             }
-            let top = GROUND - TERRACE - filemar_core::plat::house::height(self.count(vcx, h.item));
+            let top = GROUND - TERRACE - filemar_core::plat::house_height(self.count(vcx, h.item));
             let at = self.to_screen(h.x * T, top * T - 2.0);
             let color = if h.hidden { dim } else { text };
             plate(pt, at, &[(vcx.display_name(h.item), Size::Small, color)], fill, true, room);

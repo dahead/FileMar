@@ -102,7 +102,7 @@ impl Calendar {
         let (send, reader) = (vcx.core.sender(), filemar_platform::current().dir_reader());
         let _ = std::thread::Builder::new().name("calendar-scan".into()).spawn(move || {
             let mut progress = |p| send(Async::Calendar(id, CalendarMsg::Progress(p)));
-            if let Ok(table) = calendar::scan::scan(&root, reader.as_ref(), &control, &mut progress) {
+            if let Ok(table) = calendar::scan(&root, reader.as_ref(), &control, &mut progress) {
                 send(Async::Calendar(id, CalendarMsg::Done(Arc::new(table))));
             }
         });
@@ -129,9 +129,9 @@ impl Calendar {
                 let path = table.root().join(name);
                 let enters = (attrs & ATTR_REPARSE == 0 && volumes.mount_points.is_empty())
                     || volumes.enters(reader.as_ref(), &path, attrs);
-                enters.then(|| calendar::scan::scan(&path, reader.as_ref(), &control, &mut |_| {}).ok()).flatten()
+                enters.then(|| calendar::scan(&path, reader.as_ref(), &control, &mut |_| {}).ok()).flatten()
             };
-            let patched = calendar::patch::patch_root(&table, items, &mut scan_new);
+            let patched = calendar::patch_root(&table, items, &mut scan_new);
             if control.is_cancelled() {
                 return;
             }
@@ -153,7 +153,7 @@ impl Calendar {
         let (id, send, reader) = (sc.job.run(), vcx.core.sender(), filemar_platform::current().dir_reader());
         let _ = std::thread::Builder::new().name("calendar-days".into()).spawn(move || {
             let (_, kind, days) = key;
-            if let Ok(table) = calendar::scan::scan_range(&root, reader.as_ref(), &control, kind, days) {
+            if let Ok(table) = calendar::scan_range(&root, reader.as_ref(), &control, kind, days) {
                 send(Async::Calendar(id, CalendarMsg::Range(key, Arc::new(table))));
             }
         });

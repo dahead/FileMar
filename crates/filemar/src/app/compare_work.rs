@@ -5,8 +5,8 @@
 //! window's own file operations below the folders drop them: changes deep inside leave a folder's own times as
 //! they were).
 
-use filemar_core::compare::tree::{BytePair, FileStamp, TreeCompare};
 use filemar_core::compare::{self, CompareOptions, Comparison};
+use filemar_core::compare::{BytePair, FileStamp, TreeCompare};
 use filemar_core::control::Control;
 use filemar_core::dir_reader::DirReader;
 use filemar_core::listing::Listing;

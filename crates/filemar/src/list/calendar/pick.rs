@@ -10,7 +10,7 @@ use super::Calendar;
 use super::Spot;
 use crate::list::view_cx::{ListRequest, ViewMut, ViewRead};
 use crate::theme::{calendar as ts, metrics as m};
-use filemar_core::calendar::days;
+use filemar_core::calendar;
 use filemar_core::listing::ItemIx;
 use gpui::Context;
 use std::path::PathBuf;
@@ -202,7 +202,7 @@ impl Calendar {
                 let Some(table) = self.table.as_deref() else { return String::new() };
                 let count = table.counts(self.kind).get(day);
                 let (mut text, mut buf) = (String::new(), String::new());
-                filemar_core::datetime::current().write_date(days::start(day), &mut text);
+                filemar_core::datetime::current().write_date(calendar::day_start(day), &mut text);
                 thousands(u64::from(count.files), &mut buf);
                 text.push_str("  ·  ");
                 text.push_str(&filemar_core::tn!("space.files", count.files as usize, buf));

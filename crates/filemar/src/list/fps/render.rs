@@ -6,8 +6,8 @@
 
 use super::art::{self, ACCENT_KEY, Art, DoorKind, Tex};
 use crate::theme::fps as tf;
-use filemar_core::fps::room::Room;
-use filemar_core::fps::walk::Player;
+use filemar_core::fps::Player;
+use filemar_core::fps::Room;
 use filemar_core::listing::ItemIx;
 
 /// The image, the depth of every column's wall and the depth of every pixel.

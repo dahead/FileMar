@@ -12,12 +12,12 @@ use super::super::geom::v2;
 use super::Scape;
 use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::theme::scape as sm;
+use filemar_core::listing::Applied;
 use filemar_core::listing::ItemIx;
-use filemar_core::listing::changes::Applied;
-use filemar_core::scape::math::{Aabb, Vec3, along, vec3};
-use filemar_core::scape::route;
-use filemar_core::scape::scan::Tree;
-use filemar_core::scape::scene::{Look, Owner};
+use filemar_core::scape;
+use filemar_core::scape::Tree;
+use filemar_core::scape::{Aabb, Vec3, along, vec3};
+use filemar_core::scape::{Look, Owner};
 use std::ffi::OsString;
 use std::path::{Component, PathBuf};
 
@@ -259,16 +259,16 @@ impl Scape {
         let road = match scene.blocks()[to as usize].owner {
             Owner::Behind(i) => {
                 // Out of the shown folder's front along the hinterland's road: back to its lane, then on.
-                let (_, root_leg) = route::leg(scene, 0)?;
+                let (_, root_leg) = scape::leg(scene, 0)?;
                 let mut way: Vec<Vec3> = root_leg.iter().rev().copied().collect();
                 if i != 0 {
-                    let (_, leg) = route::leg(scene, to)?;
+                    let (_, leg) = scape::leg(scene, to)?;
                     way.truncate(2);
                     way.extend_from_slice(&leg[leg.len().saturating_sub(2)..]);
                 }
                 way
             }
-            _ => route::route(scene, to)?,
+            _ => scape::route(scene, to)?,
         };
         let block = scene.blocks()[from as usize].aabb;
         let target = scene.blocks()[to as usize].aabb;

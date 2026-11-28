@@ -12,7 +12,7 @@ use super::scene::{
 use super::view;
 use crate::control::{Cancelled, Control};
 use crate::dir_reader::DirReader;
-use crate::listing::sort::natural_cmp;
+use crate::listing::natural_cmp;
 use crate::listing::{ATTR_DIRECTORY, ATTR_HIDDEN};
 use std::cmp::Ordering;
 use std::ffi::OsString;
@@ -35,7 +35,7 @@ pub enum BehindKind {
 }
 
 #[derive(Clone, Debug)]
-pub struct BehindEntry {
+pub(super) struct BehindEntry {
     pub name: String,
     pub os_name: OsString,
     pub kind: BehindKind,

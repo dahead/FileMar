@@ -1,12 +1,5 @@
 //! filemar core logic: settings, session, listing model, sorting, filtering, file operation engine.
-//! No UI and no platform-specific code; everything here is unit-tested.
-#![allow(
-    clippy::multiple_inherent_impl,
-    clippy::partial_pub_fields,
-    clippy::print_stderr,
-    unreachable_pub,
-    reason = "migrated in M2"
-)]
+//! No UI and no platform-specific code.
 
 pub mod address;
 pub mod archive;

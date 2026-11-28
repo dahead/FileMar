@@ -8,7 +8,7 @@ use super::Timeline;
 use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::theme::timeline as tm;
 use filemar_core::listing::ItemIx;
-use filemar_core::scape::scan::{Limits, NodeKind, Tree, scan};
+use filemar_core::scape::{Limits, NodeKind, Tree, scan};
 use std::ffi::OsString;
 use std::sync::Arc;
 

@@ -3,9 +3,9 @@
 
 use super::Palette;
 use super::mix;
-use filemar_core::scape::class::FileClass;
-use filemar_core::scape::project::Side;
-use filemar_core::scape::sky::Daylight;
+use filemar_core::scape::Daylight;
+use filemar_core::scape::FileClass;
+use filemar_core::scape::Side;
 use gpui::Rgba;
 
 /// Blocks farther away than this (world units) are not drawn; the fog reaches the horizon color there.

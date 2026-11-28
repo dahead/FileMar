@@ -10,7 +10,7 @@ mod table;
 
 pub use table::{ALIASES, COMMANDS};
 
-use filemar_core::listing::sort::{FolderPlacement, SortKey};
+use filemar_core::listing::{FolderPlacement, SortKey};
 use filemar_core::settings::ViewMode;
 use filemar_core::tr_mark;
 use key::{Key, KeyboardShortcut, Modifiers};
@@ -190,7 +190,7 @@ pub enum Cmd {
     /// Folders before or after the files, in every list and view (a setting).
     FolderPlacement(FolderPlacement),
     /// Groups of the details view.
-    GroupBy(filemar_core::listing::group::GroupBy),
+    GroupBy(filemar_core::listing::GroupBy),
     CalculateFolderSizes,
     /// Every column of the details view gets its auto width again (forgets the sizes the user gave them).
     SizeColumnsToFit,

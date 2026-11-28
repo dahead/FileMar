@@ -12,7 +12,7 @@ use super::Space;
 use super::{Hit, NONE};
 use crate::list::view_cx::ViewMut;
 use crate::theme::space::{self as ts, SpaceColors};
-use filemar_core::space::icicle::{self, Frame};
+use filemar_core::space::{self, IcicleFrame as Frame};
 
 impl Space {
     /// Lays out this frame's bars into the hit list; returns whether a glide still runs.
@@ -26,7 +26,7 @@ impl Space {
         let rows = ((area.height() / ts::ROW).floor() as u16).max(ts::LEVELS_MIN);
         let levels = (top - base_depth).ceil() as u16 + rows + 1;
         let frame = Frame { base, levels, window, width: area.width(), min: ts::BAR_MIN };
-        icicle::layout(&tree, &self.spans, frame, &mut self.bars);
+        space::icicle_layout(&tree, &self.spans, frame, &mut self.bars);
         for b in &self.bars {
             let y = area.top() + (base_depth + f32::from(b.level) - top) * ts::ROW;
             if y + ts::ROW <= area.top() || y >= area.bottom() {

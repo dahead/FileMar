@@ -128,7 +128,7 @@ pub struct ClipboardFiles {
 /// What "Connect to server" connects.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ConnectRequest {
-    pub address: filemar_core::cloud::server::ServerAddress,
+    pub address: filemar_core::cloud::ServerAddress,
     /// Both empty: anonymously (Linux) or with the signed-in user's credentials (Windows).
     pub user: String,
     pub password: String,

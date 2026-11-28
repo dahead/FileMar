@@ -53,9 +53,9 @@ use super::content::{IndexStamp, ItemRef};
 use super::geom::Rect;
 use crate::list::view_cx::{ViewMut, ViewRead};
 use filemar_core::listing::ItemIx;
-use filemar_core::plat::body::Body;
-use filemar_core::plat::level::{GROUND, Level, PART_ITEMS, WAY_UP_X};
-use filemar_core::plat::sign::{Sign, Signer};
+use filemar_core::plat::Body;
+use filemar_core::plat::{GROUND, Level, PART_ITEMS, WAY_UP_X};
+use filemar_core::plat::{Sign, Signer};
 use filemar_core::settings::ViewMode;
 use gpui::RenderImage;
 use std::hash::{Hash, Hasher};
@@ -257,7 +257,7 @@ impl Plat {
             self.body.set_x(x);
         }
         if let Some(cam) = &mut self.cam {
-            cam.0 += (x - old) * filemar_core::plat::level::TILE_PX as f32;
+            cam.0 += (x - old) * filemar_core::plat::TILE_PX as f32;
         }
     }
 

@@ -8,8 +8,8 @@ use super::super::fps::art::{mix, noise, scale};
 use super::Plat;
 use super::render::{Canvas, Pic};
 use crate::list::view_cx::ViewRead;
-use filemar_core::plat::house::{self, HOUSE_W};
-use filemar_core::plat::level::{GROUND, TERRACE, TILE_PX};
+use filemar_core::plat::{self, HOUSE_W};
+use filemar_core::plat::{GROUND, TERRACE, TILE_PX};
 
 const T: f32 = TILE_PX as f32;
 /// The house's width inside its slot, the roof's height and overhang, the door's size, a window's size (pixels).
@@ -62,9 +62,9 @@ impl Plat {
             };
             out.push(HouseDraw {
                 x,
-                h: house::height(self.count(vcx, h.item)) * T - ROOF as f32,
+                h: plat::house_height(self.count(vcx, h.item)) * T - ROOF as f32,
                 pic: self.pic(vcx, h.item),
-                lit: house::lit(newest, now),
+                lit: plat::house_lit(newest, now),
                 focused: self.house == Some(k) && self.at.is_none(),
                 alpha: if h.hidden { 0.6 } else { 1.0 },
                 wall,

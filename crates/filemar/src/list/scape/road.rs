@@ -10,9 +10,9 @@ use super::super::text::Painter;
 use super::Scape;
 use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::theme::scape::{self as sm, ScapeColors};
-use filemar_core::scape::project::Projector;
-use filemar_core::scape::scene::Owner;
-use filemar_core::scape::view;
+use filemar_core::scape;
+use filemar_core::scape::Owner;
+use filemar_core::scape::Projector;
 use gpui::Context;
 
 /// The folder a chosen road starts at.
@@ -45,13 +45,13 @@ impl Scape {
     /// The road with a line under the window point `p`.
     pub(super) fn pick_road(&self, p: V2) -> Option<u32> {
         let pr = self.projector();
-        view::pick_road(&self.scene, &pr, [p.x, p.y], sm::ROAD_PICK_PIXELS, sm::DRAW_DISTANCE)
+        scape::pick_road(&self.scene, &pr, [p.x, p.y], sm::ROAD_PICK_PIXELS, sm::DRAW_DISTANCE)
     }
 
     /// The FSN view's wire under the window point `p`: road and member.
     pub(super) fn pick_way(&self, p: V2) -> Option<(u32, usize)> {
         let pr = self.projector();
-        view::pick_way(&self.scene, &pr, [p.x, p.y], sm::ROAD_PICK_PIXELS, sm::DRAW_DISTANCE)
+        scape::pick_way(&self.scene, &pr, [p.x, p.y], sm::ROAD_PICK_PIXELS, sm::DRAW_DISTANCE)
     }
 
     /// Chooses `road` (`None`: lets the chosen one go) and flies to show it.
@@ -59,7 +59,7 @@ impl Scape {
         self.roads.chosen = road;
         self.roads.start = road.and_then(|r| self.road_start(&vcx.read(), r));
         if let Some(r) = road {
-            let to = view::road(&self.scene, r);
+            let to = scape::road_view(&self.scene, r);
             self.fly(to, cx);
         }
         cx.notify();

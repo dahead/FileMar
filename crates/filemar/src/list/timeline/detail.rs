@@ -10,7 +10,7 @@ use super::Timeline;
 use crate::list::view_cx::ViewRead;
 use crate::theme::timeline::{self as tm, SkyColors};
 use filemar_core::listing::ItemIx;
-use filemar_core::scape::class::FileClass;
+use filemar_core::scape::FileClass;
 use gpui::Rgba;
 
 impl Timeline {

@@ -10,7 +10,7 @@ use crate::list::view_cx::ViewRead;
 use crate::theme::timeline as tm;
 use filemar_core::listing::ItemIx;
 use filemar_core::settings::ViewMode;
-use filemar_core::timeline::{TimeUnit, calendar};
+use filemar_core::timeline::{self, TimeUnit};
 use filemar_core::{tf, tn};
 
 impl Timeline {
@@ -92,7 +92,12 @@ impl Timeline {
                 else {
                     return String::new();
                 };
-                let n = calendar::count(calendar::next(prev.start, self.unit), t.start - 1, self.unit, usize::MAX);
+                let n = timeline::count_units(
+                    timeline::next_unit(prev.start, self.unit),
+                    t.start - 1,
+                    self.unit,
+                    usize::MAX,
+                );
                 format::thousands(n as u64, &mut buf);
                 match self.unit {
                     TimeUnit::Years => tn!("timeline.empty_years", n, buf),

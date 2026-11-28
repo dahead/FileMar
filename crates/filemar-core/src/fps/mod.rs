@@ -6,10 +6,17 @@
 //! rays through its cells, [`walk`] moves the player with collision, [`settings`] holds the view's preferences
 //! (field of view, mouse, key bindings) and [`weapon`] what the player holds.
 
-pub mod layout;
-pub mod plan;
-pub mod ray;
-pub mod room;
-pub mod settings;
-pub mod walk;
-pub mod weapon;
+mod layout;
+mod plan;
+mod ray;
+mod room;
+mod settings;
+mod walk;
+mod weapon;
+pub use layout::Style;
+pub use plan::{Plan, Wing, guide_word, plan};
+pub use ray::{March, Side};
+pub use room::{Cell, Opening, Room};
+pub use settings::{Action, CrosshairColor, CrosshairSize, FOVS, FpsSettings, KEYS, PixelSize};
+pub use walk::{Glide, Player};
+pub use weapon::Weapon;

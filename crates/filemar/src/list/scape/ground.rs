@@ -7,11 +7,11 @@ use super::super::geom::{Rect, v2};
 use super::super::text::{Painter, faded};
 use crate::theme::mix;
 use crate::theme::scape::{self as sm, ScapeColors};
-use filemar_core::scape::camera::Camera;
-use filemar_core::scape::math::{Vec3, vec3};
-use filemar_core::scape::project::{P2, Projector};
-use filemar_core::scape::scene::{Link, Scene};
-use filemar_core::scape::sky;
+use filemar_core::scape;
+use filemar_core::scape::Camera;
+use filemar_core::scape::{Link, Scene};
+use filemar_core::scape::{P2, Projector};
+use filemar_core::scape::{Vec3, vec3};
 use gpui::{Path, Pixels, Rgba, Window, linear_color_stop, linear_gradient, point, px};
 
 /// One path per fog band, nearest first.
@@ -55,7 +55,7 @@ fn stars(pt: &mut Painter, pr: &Projector, camera: &Camera, sky: Rect, c: &Scape
         return;
     }
     for i in 0..sm::STARS {
-        let (dir, size, bright) = sky::star(i);
+        let (dir, size, bright) = scape::star(i);
         let Some(p) = pr.point(camera.pos + dir * 1000.0) else { continue };
         let at = v2(p[0], p[1]);
         if !sky.contains(at) {

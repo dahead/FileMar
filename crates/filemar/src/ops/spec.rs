@@ -3,7 +3,7 @@
 
 use super::look::Icon;
 use filemar_core::archive::{self, ArchiveFormat};
-use filemar_core::file_ops::links::links_job;
+use filemar_core::file_ops::links_job;
 use filemar_core::file_ops::{self, OpContext, OpKind, OpRequest};
 use filemar_core::i18n::t;
 use filemar_core::job::{self, Job, JobResult};
@@ -31,7 +31,7 @@ pub enum JobSpec {
     /// everything in the trash.
     Purge { ids: Option<Vec<std::ffi::OsString>>, names: Vec<PathBuf> },
     /// Runs an rsync sync pair with `program`.
-    Rsync { pair: filemar_core::cloud::SyncPair, program: PathBuf, style: filemar_core::cloud::rsync::PathStyle },
+    Rsync { pair: filemar_core::cloud::SyncPair, program: PathBuf, style: filemar_core::cloud::PathStyle },
     /// Compares `files` and the files below `folders` (core `compare_files`; hidden ones below the folders with
     /// `hidden`); the result is set into `result` when it ends.
     Compare { files: Vec<PathBuf>, folders: Vec<PathBuf>, hidden: bool, result: crate::compared::SharedResult },
@@ -297,7 +297,7 @@ impl JobSpec {
                 // A download changes the local folder: lists showing it reload.
                 let folders = match pair.direction {
                     filemar_core::cloud::Direction::Download => vec![PathBuf::from(&pair.local)],
-                    filemar_core::cloud::Direction::Upload if !filemar_core::cloud::rsync::is_remote(&pair.remote) => {
+                    filemar_core::cloud::Direction::Upload if !filemar_core::cloud::is_rsync_remote(&pair.remote) => {
                         vec![PathBuf::from(&pair.remote)]
                     }
                     filemar_core::cloud::Direction::Upload => Vec::new(),

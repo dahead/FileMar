@@ -10,7 +10,7 @@ use super::labels::plate;
 use crate::list::view_cx::{ListRequest, ViewMut, ViewRead};
 use crate::shared::Shared;
 use crate::theme::fps as tf;
-use filemar_core::fps::settings::Action;
+use filemar_core::fps::Action;
 use filemar_core::i18n::t;
 use filemar_core::{tf, tn};
 use std::path::PathBuf;

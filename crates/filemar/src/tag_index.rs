@@ -4,7 +4,7 @@
 
 use filemar_core::paths::PathCase;
 use filemar_core::store;
-use filemar_core::tags::index::{INDEX_FILE, TagIndex};
+use filemar_core::tags::{INDEX_FILE, TagIndex};
 use std::path::PathBuf;
 use std::sync::OnceLock;
 use std::sync::mpsc::{RecvTimeoutError, Sender, channel};

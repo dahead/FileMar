@@ -9,8 +9,8 @@ use crate::list::text::{Painter, Size, faded};
 use crate::list::view_cx::ViewRead;
 use crate::theme::scape::{self as sm, ScapeColors};
 use filemar_core::i18n::t;
-use filemar_core::scape::project::Projector;
-use filemar_core::scape::scene::{Look, Owner};
+use filemar_core::scape::Projector;
+use filemar_core::scape::{Look, Owner};
 use filemar_core::settings::ViewMode;
 use gpui::Rgba;
 

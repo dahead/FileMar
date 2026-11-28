@@ -8,8 +8,8 @@
 use serde::{Deserialize, Serialize};
 
 /// The share of a kind's files a folder needs to become that kind, and the share below which it stops being it.
-pub const ENTER: f32 = 0.6;
-pub const LEAVE: f32 = 0.4;
+pub(super) const ENTER: f32 = 0.6;
+pub(super) const LEAVE: f32 = 0.4;
 /// The fewest files a folder needs to be judged by its content.
 pub(crate) const MIN_FILES: u32 = 3;
 /// The most folders whose kind the session remembers (the least recently shown are forgotten).

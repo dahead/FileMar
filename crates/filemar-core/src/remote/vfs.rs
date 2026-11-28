@@ -2,9 +2,10 @@
 //! after its [`Server::key`]. With `memo`, each folder's listing is kept from its first read to its second, so an
 //! operation that counts before it works lists every server folder once.
 
-use super::{RemoteFs, RemoteWriter, Server};
+use super::port::{RemoteFs, RemoteWriter};
 use crate::control::{Cancelled, Control};
 use crate::listing::{ATTR_DIRECTORY, ItemMeta};
+use crate::place::Server;
 use crate::vfs::{Entry, EntryKind, Vfs, VfsWriter};
 use std::collections::HashMap;
 use std::ffi::OsStr;

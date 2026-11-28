@@ -13,8 +13,8 @@ use crate::toolbar::{self, Glyph, Item};
 use crate::widgets::menu::{MenuEntry, MenuEvent, PopupMenu};
 use filemar_core::compare::CompareMode;
 use filemar_core::i18n::t;
-use filemar_core::listing::group::GroupBy;
-use filemar_core::listing::sort::{FolderPlacement, SortKey};
+use filemar_core::listing::GroupBy;
+use filemar_core::listing::{FolderPlacement, SortKey};
 use filemar_core::settings::ViewMode;
 use filemar_core::tr_mark;
 use gpui::{

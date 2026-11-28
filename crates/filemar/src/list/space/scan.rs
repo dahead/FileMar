@@ -83,7 +83,7 @@ impl Space {
                     || volumes.enters(reader.as_ref(), &path, attrs);
                 enters.then(|| disk_usage::scan(&path, reader.as_ref(), &control, &mut |_| {}).ok()).flatten()
             };
-            filemar_core::space::patch::patch_level(&mut tree, folder, items, &mut scan_new);
+            filemar_core::space::patch_level(&mut tree, folder, items, &mut scan_new);
             if !control.is_cancelled() {
                 send(Async::Space(id, SpaceMsg::Done(Arc::new(tree))));
             }
@@ -143,7 +143,7 @@ impl Space {
         self.focus = filemar_core::space::node_of(&tree, vcx.core.folder()).unwrap_or(0);
         let below = |n: &u32| filemar_core::space::is_below(&tree, *n, self.focus);
         self.listed = listed.as_deref().and_then(find).filter(below).unwrap_or(self.focus);
-        self.window = filemar_core::space::icicle::window_of(&self.spans, self.focus);
+        self.window = filemar_core::space::icicle_window_of(&self.spans, self.focus);
         (self.glide.active, self.hovered, self.tip, self.colors_key) = (false, None, None, None);
         self.items.forget();
         self.hits.clear();

@@ -35,13 +35,13 @@ use super::content::{IndexStamp, ItemRef};
 use super::geom::Rect;
 use crate::list::view_cx::{ViewMut, ViewRead};
 use art::DoorKind;
-use filemar_core::fps::layout::Style;
-use filemar_core::fps::plan::{self, Plan};
-use filemar_core::fps::room::{Opening, Room};
-use filemar_core::fps::walk::{Glide, Player};
-use filemar_core::fps::weapon::Weapon;
+use filemar_core::fps::Style;
+use filemar_core::fps::Weapon;
+use filemar_core::fps::{self, Plan};
+use filemar_core::fps::{Glide, Player};
+use filemar_core::fps::{Opening, Room};
 use filemar_core::listing::ItemIx;
-use filemar_core::scape::class::FileClass;
+use filemar_core::scape::FileClass;
 use filemar_core::settings::ViewMode;
 use gpui::RenderImage;
 use std::path::PathBuf;
@@ -157,7 +157,7 @@ impl Fps {
         // names after a refresh that renumbered the items.
         let same_wing = self.built.is_some_and(|b| b.2 == self.wing && vcx.core.same_load(b.0.index)) && !new_folder;
         let renumbered = self.built.map(|b| b.0.index).filter(|&s| same_wing && !vcx.core.accepts(s));
-        self.plan = plan::plan(vcx.core.view().len());
+        self.plan = fps::plan(vcx.core.view().len());
         if new_folder {
             self.folder = vcx.core.folder().to_path_buf();
             self.visit(vcx);
@@ -211,7 +211,7 @@ impl Fps {
     }
 
     /// The doors of a wing besides its way out: its own wings, or its folders.
-    fn door_openings(&self, vcx: &ViewRead<'_>, w: &plan::Wing) -> Vec<Opening> {
+    fn door_openings(&self, vcx: &ViewRead<'_>, w: &fps::Wing) -> Vec<Opening> {
         if !w.children.is_empty() {
             return w.children.iter().map(|&c| Opening::Wing(c)).collect();
         }
@@ -268,7 +268,7 @@ impl Fps {
 
     /// How far the light reaches in a wing: further when something in it changed lately, less when all of it is
     /// old, so busy folders are bright and forgotten ones dim.
-    fn light(&self, vcx: &ViewRead<'_>, w: &plan::Wing) -> f32 {
+    fn light(&self, vcx: &ViewRead<'_>, w: &fps::Wing) -> f32 {
         let newest = vcx.core.view()[w.range.clone()].iter().map(|&i| vcx.core.listing.item(i).modified).max();
         let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
         let ages = crate::theme::fps::LIGHT_AGE;
@@ -348,8 +348,8 @@ impl Fps {
         let name = |pos: usize| vcx.display_name(vcx.core.view()[pos]);
         let before = (r.start > 0).then(|| name(r.start - 1));
         let after = (r.end < vcx.core.view().len()).then(|| name(r.end));
-        let first = plan::guide_word(name(r.start), before, crate::theme::fps::GUIDE_MAX);
-        let last = plan::guide_word(name(r.end - 1), after, crate::theme::fps::GUIDE_MAX);
+        let first = fps::guide_word(name(r.start), before, crate::theme::fps::GUIDE_MAX);
+        let last = fps::guide_word(name(r.end - 1), after, crate::theme::fps::GUIDE_MAX);
         filemar_core::tf!("fps.wing_range", first, last)
     }
 

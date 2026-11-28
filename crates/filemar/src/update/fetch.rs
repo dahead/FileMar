@@ -3,8 +3,7 @@
 
 use filemar_core::control::Control;
 use filemar_core::i18n::t;
-use filemar_core::update::signature::{self, PublicKey};
-use filemar_core::update::{self, UpdateError};
+use filemar_core::update::{self, PublicKey, UpdateError};
 use std::io::{self, Read, Write};
 
 /// Manifests, release descriptions and update files are small; anything larger is not one.
@@ -34,18 +33,18 @@ pub fn read_text(location: &str, limit: u64) -> Result<String, UpdateError> {
 /// Call it before anything in `text` is trusted (package addresses, checksums).
 pub fn verify_signed(text: &str, signature_location: Option<&str>, keys: &[PublicKey]) -> Result<(), UpdateError> {
     if keys.is_empty() {
-        return Err(signature::SignatureError::NoKey.into());
+        return Err(update::SignatureError::NoKey.into());
     }
     let location = signature_location.ok_or(UpdateError::Unsigned(None))?;
     let signature = read_text(location, MAX_SIGNATURE).map_err(|e| UpdateError::Unsigned(Some(Box::new(e))))?;
-    Ok(signature::verify(text.as_bytes(), &signature, keys)?)
+    Ok(update::verify_signature(text.as_bytes(), &signature, keys)?)
 }
 
 /// Where the signature of the file at `location` lies: the same address with `.sig`.
 pub fn signature_location(location: &str) -> String {
     match location.split_once(['?', '#']) {
-        Some((address, _)) => format!("{address}{}", signature::SUFFIX),
-        None => format!("{location}{}", signature::SUFFIX),
+        Some((address, _)) => format!("{address}{}", update::SIGNATURE_SUFFIX),
+        None => format!("{location}{}", update::SIGNATURE_SUFFIX),
     }
 }
 

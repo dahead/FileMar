@@ -21,7 +21,7 @@ pub const GROUND: f32 = 11.0;
 /// How far the houses' terrace lies above the baseline (as high as the highest pedestal).
 pub const TERRACE: f32 = 4.0;
 /// The space at the start (with the way up in its middle) and at the end (with the way on).
-pub const START: f32 = 7.0;
+pub(super) const START: f32 = 7.0;
 pub(crate) const END: f32 = 7.0;
 pub const WAY_UP_X: f32 = 3.0;
 /// The width of a file's slot (its pedestal) and of the gap with a signpost.
@@ -86,7 +86,7 @@ pub struct Level {
     pub houses: Vec<House>,
     pub posts: Vec<Post>,
     /// Where each zone (sort group) starts, from the left; the first starts at 0.
-    pub(crate) zones: Vec<f32>,
+    pub zones: Vec<f32>,
     /// The x ranges of the secret areas (runs of hidden files).
     pub secrets: Vec<(f32, f32)>,
 }

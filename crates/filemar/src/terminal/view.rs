@@ -57,7 +57,7 @@ pub struct ViewState {
     /// Fractional wheel lines not applied yet.
     pub wheel: f32,
     /// Button held for mouse reporting, and the cell last reported.
-    pub mouse_down: Option<filemar_core::terminal::input::MouseButton>,
+    pub mouse_down: Option<filemar_core::terminal::MouseButton>,
     pub last_cell: (usize, usize),
     /// Unit under the press that started a selection drag.
     pub drag_anchor: Option<((u64, usize), (u64, usize))>,

@@ -4,7 +4,7 @@
 use super::SettingsDialog;
 use super::rows::Rows;
 use crate::commands::{Cmd, Command};
-use filemar_core::fps::settings::{Action, CrosshairColor, CrosshairSize, FOVS, KEYS, PixelSize};
+use filemar_core::fps::{Action, CrosshairColor, CrosshairSize, FOVS, KEYS, PixelSize};
 use filemar_core::i18n::t;
 use filemar_core::settings::{Settings, ViewMode};
 use filemar_core::{tf, tr_mark};

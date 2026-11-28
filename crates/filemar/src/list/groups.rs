@@ -12,7 +12,7 @@ use crate::icons::Icons;
 use crate::theme::{Palette, metrics as m};
 use filemar_core::i18n::t;
 use filemar_core::listing::ItemVec;
-use filemar_core::listing::group::{self, GroupBy, GroupLabel};
+use filemar_core::listing::{self, GroupBy, GroupLabel};
 use filemar_core::settings::ViewMode;
 use std::fmt::Write as _;
 use std::sync::Arc;
@@ -45,7 +45,7 @@ impl FileList {
             let types: &[u32] =
                 if self.type_groups.stamp.0 == self.core.index_stamp() { &self.type_groups.ranks } else { &[] };
             let mut view = std::mem::take(self.core.view_mut());
-            self.groups = group::group_tagged(&self.core.listing, &mut view, by, folders, today, &masks, types);
+            self.groups = listing::group_tagged(&self.core.listing, &mut view, by, folders, today, &masks, types);
             *self.core.view_mut() = view;
         }
         self.group_rows = self.groups.iter().map(|g| g.first_row).collect::<Vec<_>>().into();

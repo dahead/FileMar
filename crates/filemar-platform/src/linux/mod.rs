@@ -78,7 +78,7 @@ impl Platform for LinuxPlatform {
         Arc::new(files::LinuxFiles)
     }
 
-    fn attributes(&self) -> Arc<dyn filemar_core::file_ops::attrs::Attributes> {
+    fn attributes(&self) -> Arc<dyn filemar_core::file_ops::Attributes> {
         Arc::new(attributes::UnixAttributes)
     }
 

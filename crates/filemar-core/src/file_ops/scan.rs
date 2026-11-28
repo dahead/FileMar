@@ -12,7 +12,7 @@ use std::sync::{Arc, OnceLock};
 
 /// Totals of one path including everything below it; once `control` is cancelled it ends early with what it
 /// counted so far ([`Completion::Stopped`]).
-pub fn totals(path: &Path, control: &Control) -> (Totals, Completion) {
+pub(crate) fn totals(path: &Path, control: &Control) -> (Totals, Completion) {
     let mut t = Totals::default();
     let completion = add_totals(path, &mut t, control, &|_| false);
     (t, completion)
@@ -39,6 +39,6 @@ fn local() -> &'static LocalFs {
 }
 
 /// True for symbolic links and (on Windows) junctions, also when they point to folders.
-pub fn is_link(meta: &fs::Metadata) -> bool {
+pub(crate) fn is_link(meta: &fs::Metadata) -> bool {
     meta.file_type().is_symlink()
 }

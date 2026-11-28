@@ -7,7 +7,7 @@ use crate::commands::key::Key;
 use crate::shared::Shared;
 use crate::theme::metrics as m;
 use crate::widgets::{self, InputEvent, TextInput, controls, modal};
-use filemar_core::cloud::rsync::{Direction, DryRun, SyncPair};
+use filemar_core::cloud::{Direction, DryRun, SyncPair};
 use filemar_core::i18n::t;
 use filemar_core::tr_mark;
 use gpui::{

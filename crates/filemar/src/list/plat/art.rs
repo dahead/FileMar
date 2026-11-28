@@ -7,7 +7,7 @@
 
 use super::super::fps::art::{ACCENT_KEY, Tex, mix, noise, scale};
 use super::pixels::{AIR, BLINK, BODY, CRITTER, PACK, PASS, STAND, STRIDE};
-use filemar_core::plat::kind::Family;
+use filemar_core::plat::Family;
 use std::sync::OnceLock;
 
 /// The color a critter's body gets from its problem (replaced when drawing).

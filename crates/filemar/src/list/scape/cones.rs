@@ -7,8 +7,8 @@ use super::Scape;
 use super::live::LIVE_BASE;
 use crate::list::view_cx::ViewMut;
 use crate::theme::scape::{self as sm, ScapeColors};
-use filemar_core::scape::math::{Aabb, vec3};
-use filemar_core::scape::project::{P2, Projector};
+use filemar_core::scape::{Aabb, vec3};
+use filemar_core::scape::{P2, Projector};
 use filemar_core::settings::ViewMode;
 use gpui::{Path, Pixels, Rgba, Window, point, px};
 

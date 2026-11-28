@@ -75,7 +75,7 @@ impl Candidates<'_> {
         &self.distinct
     }
 
-    pub fn path(&self, e: u32) -> PathBuf {
+    pub(super) fn path(&self, e: u32) -> PathBuf {
         match self.entries[e as usize].origin {
             Origin::Given(i) => self.given[i as usize].clone(),
             Origin::Found { dir, name, len } => {

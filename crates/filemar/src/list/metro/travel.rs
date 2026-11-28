@@ -8,7 +8,7 @@
 use super::super::geom::V2;
 use super::Metro;
 use filemar_core::metro::Map;
-use filemar_core::scape::scan::{NONE, Tree};
+use filemar_core::scape::{NONE, Tree};
 
 /// A point of the way "YOU" travels: a station of the new map, or the place (layout coordinates) of a folder the
 /// new map leaves out.
