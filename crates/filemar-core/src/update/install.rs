@@ -2,11 +2,9 @@
 //! A running program file may be renamed on Windows and Linux but not overwritten on Windows, so the running one
 //! becomes `<program>.old` and the new one takes its place; the next start removes the leftovers.
 
-use super::{Package, PackageKind};
+use super::{Package, PackageKind, UpdateError};
 use crate::control::Control;
 use crate::hash::sha256_file;
-use crate::i18n::t;
-use crate::tf;
 use std::fs::{self, File};
 use std::io::{self, BufReader, BufWriter, Write};
 use std::path::{Path, PathBuf};
@@ -26,7 +24,7 @@ pub fn prepare(
     package: &Package,
     new_exe: &Path,
     control: &Control,
-) -> Result<(), String> {
+) -> Result<(), UpdateError> {
     let result = prepare_inner(download, kind, package, new_exe, control);
     if result.is_err() {
         let _ = fs::remove_file(new_exe);
@@ -40,64 +38,57 @@ fn prepare_inner(
     package: &Package,
     new_exe: &Path,
     control: &Control,
-) -> Result<(), String> {
-    let cancelled = || t("update.update_was_cancelled").to_owned();
+) -> Result<(), UpdateError> {
+    // An error after a cancel is the cancel.
+    let io = |e: io::Error| if control.is_cancelled() { UpdateError::Cancelled } else { UpdateError::from(e) };
     let hash = |path: &Path| sha256_file(path, control, &mut |_| {});
-    let got = hash(download).map_err(|e| io_text(&e, control))?;
+    let got = hash(download).map_err(io)?;
     if !got.eq_ignore_ascii_case(package.sha256.trim()) {
-        return Err(t("update.downloaded_package_damaged_has").to_owned());
+        return Err(UpdateError::PackageDamaged);
     }
     let _ = fs::remove_file(new_exe);
     match kind {
-        PackageKind::AppImage => fs::rename(download, new_exe).map_err(|e| e.to_string())?,
+        PackageKind::AppImage => fs::rename(download, new_exe).map_err(UpdateError::Io)?,
         PackageKind::Zip => extract_zip(download, &package.exe, new_exe)?,
         PackageKind::Tarball => extract_tarball(download, &package.exe, new_exe)?,
     }
     if control.is_cancelled() {
-        return Err(cancelled());
+        return Err(UpdateError::Cancelled);
     }
-    let got = hash(new_exe).map_err(|e| io_text(&e, control))?;
+    let got = hash(new_exe).map_err(io)?;
     if !got.eq_ignore_ascii_case(package.exe_sha256.trim()) {
-        return Err(t("update.program_package_does_not").to_owned());
+        return Err(UpdateError::ProgramMismatch);
     }
     Ok(())
 }
 
-fn io_text(e: &io::Error, control: &Control) -> String {
-    if control.is_cancelled() { t("update.update_was_cancelled").to_owned() } else { e.to_string() }
-}
-
-fn missing(exe: &str) -> String {
-    tf!("update.package_does_not_contain", exe)
-}
-
-fn extract_zip(download: &Path, exe: &str, new_exe: &Path) -> Result<(), String> {
-    let file = File::open(download).map_err(|e| e.to_string())?;
-    let mut zip = zip::ZipArchive::new(BufReader::new(file)).map_err(|e| e.to_string())?;
+fn extract_zip(download: &Path, exe: &str, new_exe: &Path) -> Result<(), UpdateError> {
+    let file = File::open(download).map_err(UpdateError::Io)?;
+    let mut zip = zip::ZipArchive::new(BufReader::new(file)).map_err(UpdateError::Archive)?;
     let mut entry = match zip.by_name(exe) {
         Ok(entry) => entry,
-        Err(zip::result::ZipError::FileNotFound) => return Err(missing(exe)),
-        Err(e) => return Err(e.to_string()),
+        Err(zip::result::ZipError::FileNotFound) => return Err(UpdateError::Missing(exe.to_owned())),
+        Err(e) => return Err(UpdateError::Archive(e)),
     };
     write_new(new_exe, |out| io::copy(&mut entry, out).map(|_| ()))
 }
 
-fn extract_tarball(download: &Path, exe: &str, new_exe: &Path) -> Result<(), String> {
-    let file = File::open(download).map_err(|e| e.to_string())?;
+fn extract_tarball(download: &Path, exe: &str, new_exe: &Path) -> Result<(), UpdateError> {
+    let file = File::open(download).map_err(UpdateError::Io)?;
     let mut gz = flate2::read::GzDecoder::new(BufReader::new(file));
     let mut found = false;
     write_new(new_exe, |out| {
         found = super::tar::extract_one(&mut gz, exe, out)?;
         Ok(())
     })?;
-    if found { Ok(()) } else { Err(missing(exe)) }
+    if found { Ok(()) } else { Err(UpdateError::Missing(exe.to_owned())) }
 }
 
-fn write_new(path: &Path, fill: impl FnOnce(&mut dyn Write) -> io::Result<()>) -> Result<(), String> {
-    let file = File::create_new(path).map_err(|e| e.to_string())?;
+fn write_new(path: &Path, fill: impl FnOnce(&mut dyn Write) -> io::Result<()>) -> Result<(), UpdateError> {
+    let file = File::create_new(path).map_err(UpdateError::Io)?;
     let mut out = BufWriter::with_capacity(1 << 16, file);
-    fill(&mut out).and_then(|()| out.flush()).map_err(|e| e.to_string())?;
-    out.into_inner().map_err(|e| e.to_string())?.sync_all().map_err(|e| e.to_string())
+    fill(&mut out).and_then(|()| out.flush()).map_err(UpdateError::Io)?;
+    out.into_inner().map_err(|e| UpdateError::Io(e.into_error()))?.sync_all().map_err(UpdateError::Io)
 }
 
 /// Puts `new_exe` in the place of `target`; the old program becomes `<target>.old`. The new file gets the

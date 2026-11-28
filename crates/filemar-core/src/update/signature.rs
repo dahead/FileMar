@@ -83,6 +83,8 @@ impl fmt::Display for SignatureError {
     }
 }
 
+impl std::error::Error for SignatureError {}
+
 /// Checks that `signature` (the text of a `.sig` file) is a signature over `file` made with one of `keys`.
 pub fn verify(file: &[u8], signature: &str, keys: &[PublicKey]) -> Result<(), SignatureError> {
     if keys.is_empty() {

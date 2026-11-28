@@ -100,7 +100,9 @@ pub fn download(url: &str, out: &mut dyn Write, control: &Control) -> io::Result
         )
         .map_err(os_error)?;
         if !(200..300).contains(&status) {
-            return Err(io::Error::other(filemar_core::tf!("platform.http_status", status)));
+            // 404 as NotFound: the update check reads it as "no release published yet".
+            let kind = if status == 404 { io::ErrorKind::NotFound } else { io::ErrorKind::Other };
+            return Err(io::Error::new(kind, filemar_core::tf!("platform.http_status", status)));
         }
         let mut buf = vec![0u8; 1 << 16];
         loop {

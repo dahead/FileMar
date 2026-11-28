@@ -4,9 +4,7 @@
 use super::fetch::Limited;
 use super::{Inner, Phase};
 use filemar_core::control::Control;
-use filemar_core::i18n::t;
-use filemar_core::tf;
-use filemar_core::update::{self, Release};
+use filemar_core::update::{self, Release, UpdateError};
 use filemar_platform::Installation;
 use std::fs::File;
 use std::io::{self, BufWriter, Read, Write};
@@ -34,19 +32,18 @@ pub fn run(inner: &Inner, id: u64, release: Release, inst: Installation, control
     state.download = None;
     state.phase = match result {
         Ok(()) => Phase::Ready { release, new_exe },
-        Err(message) => Phase::Failed { message, release: Some(release) },
+        Err(e) => Phase::Failed { message: e.to_string(), release: Some(release) },
     };
     drop(state);
     inner.wake();
 }
 
-fn fetch(inner: &Inner, id: u64, release: &Release, download: &Path, control: &Control) -> Result<(), String> {
+fn fetch(inner: &Inner, id: u64, release: &Release, download: &Path, control: &Control) -> Result<(), UpdateError> {
     let file = File::create(download).map_err(|e| {
         if e.kind() == io::ErrorKind::PermissionDenied || e.kind() == io::ErrorKind::ReadOnlyFilesystem {
-            let folder = download.parent().unwrap_or(download);
-            tf!("update.no_write_permission_program", folder.display())
+            UpdateError::NoWritePermission(download.parent().unwrap_or(download).to_path_buf())
         } else {
-            e.to_string()
+            UpdateError::Io(e)
         }
     })?;
     let progress =
@@ -62,8 +59,8 @@ fn fetch(inner: &Inner, id: u64, release: &Release, download: &Path, control: &C
     let result = result.and_then(|()| out.flush());
     match result {
         Ok(()) => Ok(()),
-        Err(_) if control.is_cancelled() => Err(t("update.update_was_cancelled").to_owned()),
-        Err(e) => Err(tf!("update.download_failed", e)),
+        Err(_) if control.is_cancelled() => Err(UpdateError::Cancelled),
+        Err(e) => Err(UpdateError::Download(e)),
     }
 }
 

@@ -3,9 +3,8 @@
 //! fails. The newest version wins.
 
 use super::fetch::{self, MAX_TEXT};
-use filemar_core::i18n::t;
 use filemar_core::update::signature::{self, PublicKey};
-use filemar_core::update::{self, PackageKind, Release, Version};
+use filemar_core::update::{self, PackageKind, Release, UpdateError, Version};
 use filemar_platform::Platform;
 use std::sync::{Mutex, mpsc};
 use std::time::{Duration, Instant};
@@ -54,7 +53,11 @@ impl Source {
     }
 }
 
-pub fn run(platform: &'static dyn Platform, user_sources: &str, kind: PackageKind) -> Result<Option<Release>, String> {
+pub fn run(
+    platform: &'static dyn Platform,
+    user_sources: &str,
+    kind: PackageKind,
+) -> Result<Option<Release>, UpdateError> {
     let mut sources = vec![Source::Codeberg];
     sources.extend(update::split_sources(user_sources).into_iter().map(Source::User));
     let current = Version::current();
@@ -63,13 +66,13 @@ pub fn run(platform: &'static dyn Platform, user_sources: &str, kind: PackageKin
     let (mut releases, mut errors, mut reached, mut asked) = (Vec::new(), Vec::new(), 0, 0);
     for source in &sources {
         let Some(probe) = Probe::start(source) else {
-            errors.push(format!("{}: {}", source.label(), t("update.source_still_not_answering")));
+            errors.push(UpdateError::Source(source.label().to_owned(), Box::new(UpdateError::StillProbing)));
             continue;
         };
         let (tx, source, keys) = (tx.clone(), source.clone(), keys.clone());
         let spawned = std::thread::Builder::new().name("update-source".into()).spawn(move || {
             let result = fetch(platform, &source, &update::target(), kind, current, &keys)
-                .map_err(|e| format!("{}: {e}", source.label()));
+                .map_err(|e| UpdateError::Source(source.label().to_owned(), Box::new(e)));
             drop(probe);
             let _ = tx.send(result);
         });
@@ -89,12 +92,7 @@ pub fn run(platform: &'static dyn Platform, user_sources: &str, kind: PackageKin
         }
     }
     if reached == 0 {
-        let mut text = t("update.no_update_source_could").to_owned();
-        for e in errors {
-            text.push('\n');
-            text.push_str(&e);
-        }
-        return Err(text);
+        return Err(UpdateError::NoSource(errors));
     }
     Ok(update::newest(releases))
 }
@@ -107,13 +105,13 @@ fn fetch(
     kind: PackageKind,
     current: Version,
     keys: &[PublicKey],
-) -> Result<Option<Release>, String> {
+) -> Result<Option<Release>, UpdateError> {
     let (location, signed) = match source {
         Source::Codeberg => {
             let release = match fetch::read_text(platform, update::CODEBERG_LATEST, MAX_TEXT) {
                 Ok(text) => text,
-                // No release published yet.
-                Err(e) if e.contains("404") => return Ok(None),
+                // No release published yet (HTTP 404).
+                Err(UpdateError::Io(e)) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
                 Err(e) => return Err(e),
             };
             let name = update::manifest_name(target);

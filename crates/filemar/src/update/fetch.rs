@@ -3,8 +3,8 @@
 
 use filemar_core::control::Control;
 use filemar_core::i18n::t;
-use filemar_core::update;
 use filemar_core::update::signature::{self, PublicKey};
+use filemar_core::update::{self, UpdateError};
 use filemar_platform::Platform;
 use std::io::{self, Read, Write};
 
@@ -14,20 +14,20 @@ pub const MAX_TEXT: u64 = 4 << 20;
 const MAX_SIGNATURE: u64 = 1 << 16;
 
 /// The text at `location`: a https address or a file path. At most `limit` bytes.
-pub fn read_text(platform: &dyn Platform, location: &str, limit: u64) -> Result<String, String> {
+pub fn read_text(platform: &dyn Platform, location: &str, limit: u64) -> Result<String, UpdateError> {
     update::check_address(location)?;
     let mut bytes = Vec::new();
     if update::is_web(location) {
         let mut out = Limited::new(&mut bytes, limit);
-        platform.download(location, &mut out, &Control::new()).map_err(|e| e.to_string())?;
+        platform.download(location, &mut out, &Control::new())?;
     } else {
-        let file = std::fs::File::open(location).map_err(|e| e.to_string())?;
-        file.take(limit + 1).read_to_end(&mut bytes).map_err(|e| e.to_string())?;
+        let file = std::fs::File::open(location)?;
+        file.take(limit + 1).read_to_end(&mut bytes)?;
         if bytes.len() as u64 > limit {
-            return Err(too_large().to_string());
+            return Err(UpdateError::Io(too_large()));
         }
     }
-    String::from_utf8(bytes).map_err(|e| e.to_string())
+    String::from_utf8(bytes).map_err(UpdateError::NotText)
 }
 
 /// Checks `text`, read from `location`, against its signature at `signature_location` and the publisher's `keys`.
@@ -37,16 +37,14 @@ pub fn verify_signed(
     text: &str,
     signature_location: Option<&str>,
     keys: &[PublicKey],
-) -> Result<(), String> {
+) -> Result<(), UpdateError> {
     if keys.is_empty() {
-        return Err(signature::SignatureError::NoKey.to_string());
+        return Err(signature::SignatureError::NoKey.into());
     }
-    let unsigned = || t("update.update_has_no_signature").to_owned();
-    let signature = read_text(platform, signature_location.ok_or_else(unsigned)?, MAX_SIGNATURE).map_err(|e| {
-        // Unreachable is not the same as unsigned, but the update is refused either way: say why.
-        format!("{} ({e})", unsigned())
-    })?;
-    signature::verify(text.as_bytes(), &signature, keys).map_err(|e| e.to_string())
+    let location = signature_location.ok_or(UpdateError::Unsigned(None))?;
+    let signature =
+        read_text(platform, location, MAX_SIGNATURE).map_err(|e| UpdateError::Unsigned(Some(Box::new(e))))?;
+    Ok(signature::verify(text.as_bytes(), &signature, keys)?)
 }
 
 /// Where the signature of the file at `location` lies: the same address with `.sig`.

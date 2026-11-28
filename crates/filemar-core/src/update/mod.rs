@@ -8,10 +8,12 @@
 //! manifest names its target too, and a manifest of another target is refused: a validly signed manifest of another
 //! architecture would install a program that cannot run here.
 
+mod error;
 mod install;
 pub mod signature;
 mod tar;
 
+pub use error::UpdateError;
 pub use install::{
     Leftovers, START_MARKER_ENV, cleanup, confirm_start, download_file, new_program, prepare, rollback, sibling,
     started_marker, swap,
@@ -146,27 +148,21 @@ pub fn parse_manifest(
     target: &str,
     kind: PackageKind,
     current: Version,
-) -> Result<Option<Release>, String> {
-    use crate::i18n::t;
-    let manifest: Manifest = serde_json::from_str(text).map_err(|e| crate::tf!("update.release_notes_damaged", e))?;
-    let version = Version::parse(&manifest.version)
-        .ok_or_else(|| crate::tf!("update.invalid_version_release_notes", manifest.version))?;
+) -> Result<Option<Release>, UpdateError> {
+    let manifest: Manifest = serde_json::from_str(text).map_err(UpdateError::Damaged)?;
+    let version = Version::parse(&manifest.version).ok_or_else(|| UpdateError::BadVersion(manifest.version.clone()))?;
     if version <= current {
         return Ok(None);
     }
     if manifest.target != target {
-        return Err(crate::tf!("update.manifest_other_target", manifest.target, target));
+        return Err(UpdateError::OtherTarget(manifest.target, target.to_owned()));
     }
-    let mut package = manifest
-        .packages
-        .get(kind.key())
-        .cloned()
-        .ok_or_else(|| crate::tf!("update.version_has_no_package", version))?;
+    let mut package = manifest.packages.get(kind.key()).cloned().ok_or(UpdateError::NoPackage(version))?;
     if package.url.trim().is_empty() || package.sha256.trim().is_empty() || package.exe_sha256.trim().is_empty() {
-        return Err(t("update.release_notes_contain_no").to_owned());
+        return Err(UpdateError::Incomplete);
     }
     if kind != PackageKind::AppImage && package.exe.trim().is_empty() {
-        return Err(t("update.release_notes_do_not").to_owned());
+        return Err(UpdateError::NoProgramName);
     }
     package.url = resolve(location, package.url.trim());
     check_package_address(location, &package.url)?;
@@ -189,9 +185,9 @@ pub fn is_https(location: &str) -> bool {
 }
 
 /// Refuses web addresses that are not `https://` (file paths pass).
-pub fn check_address(location: &str) -> Result<(), String> {
+pub fn check_address(location: &str) -> Result<(), UpdateError> {
     if is_web(location) && !is_https(location) {
-        return Err(crate::tf!("update.updates_only_downloaded_over", location));
+        return Err(UpdateError::NotHttps(location.to_owned()));
     }
     Ok(())
 }
@@ -199,9 +195,9 @@ pub fn check_address(location: &str) -> Result<(), String> {
 /// A package named by the update file at `location` must come over https; only an update file on a share or
 /// disk may name a file path. A file from the web that sends filemar to a local or network path is refused (a
 /// path like `\\server\share` would send the user's login to that server).
-pub fn check_package_address(location: &str, package: &str) -> Result<(), String> {
+pub fn check_package_address(location: &str, package: &str) -> Result<(), UpdateError> {
     if is_web(location) && !is_web(package) {
-        return Err(crate::tf!("update.updates_only_downloaded_over", package));
+        return Err(UpdateError::NotHttps(package.to_owned()));
     }
     check_address(package)
 }
@@ -253,7 +249,7 @@ pub fn split_sources(setting: &str) -> Vec<String> {
 }
 
 /// Download address of the asset `name` in a Forgejo/Gitea release (JSON of `releases/latest`).
-pub fn release_asset(json: &str, name: &str) -> Result<Option<String>, String> {
+pub fn release_asset(json: &str, name: &str) -> Result<Option<String>, UpdateError> {
     #[derive(Deserialize)]
     struct Asset {
         name: String,
@@ -264,6 +260,6 @@ pub fn release_asset(json: &str, name: &str) -> Result<Option<String>, String> {
         #[serde(default)]
         assets: Vec<Asset>,
     }
-    let release: ReleaseJson = serde_json::from_str(json).map_err(|e| e.to_string())?;
+    let release: ReleaseJson = serde_json::from_str(json).map_err(UpdateError::ReleaseJson)?;
     Ok(release.assets.into_iter().find(|a| a.name == name).map(|a| a.browser_download_url))
 }

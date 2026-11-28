@@ -97,6 +97,9 @@ fn copy_output(mut child: Child, out: &mut dyn Write, control: &Control) -> io::
             let code = status.code().map_or_else(|| status.to_string(), |code| code.to_string());
             return Err(io::Error::other(filemar_core::tf!("platform.download_program_failed", code)));
         }
-        Err(io::Error::other(text.to_owned()))
+        // curl's "--fail" says "The requested URL returned error: 404"; 404 as NotFound: the update check reads it
+        // as "no release published yet".
+        let kind = if text.contains(" 404") { io::ErrorKind::NotFound } else { io::ErrorKind::Other };
+        Err(io::Error::new(kind, text.to_owned()))
     }
 }

@@ -264,7 +264,7 @@ fn check_loop(inner: &Inner) {
         let phase = match result {
             Ok(Some(release)) if manual || release.version.to_string() != skipped => Phase::Available(release),
             Ok(_) => Phase::UpToDate,
-            Err(message) => Phase::Failed { message, release: None },
+            Err(e) => Phase::Failed { message: e.to_string(), release: None },
         };
         let mut state = inner.lock();
         state.checked_at = Some(chrono::Local::now().format("%H:%M").to_string());
