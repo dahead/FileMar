@@ -1,0 +1,180 @@
+//! Bringing the 3D view's scene up to date before a frame: rebuilt when the shown items or the scan changed, its
+//! blocks indexed by item and by scan node, the camera placed for a new folder and sent to the cursor item.
+
+use super::super::FileList;
+use super::super::core::ListCore;
+use super::super::geom::v2;
+use super::super::layout::Layout;
+use super::{NO_BLOCK, Scape, SceneKey, road, unix_now};
+use crate::list::view_cx::{ViewMut, ViewRead};
+use filemar_core::listing::ItemIx;
+use filemar_core::scape::scan::flags;
+use filemar_core::scape::scene::{Owner, RootEntries, RootEntry, Scene};
+use filemar_core::scape::view;
+use filemar_core::settings::ViewMode;
+use gpui::Context;
+
+/// The shown items as the scene reads them: names only of the items it places.
+pub(super) struct Shown<'a, 'b> {
+    pub(super) list: &'a ViewRead<'b>,
+}
+
+impl RootEntries for Shown<'_, '_> {
+    fn count(&self) -> usize {
+        self.list.core.view().len()
+    }
+
+    fn is_folder(&self, row: usize) -> bool {
+        self.list.core.listing.item(self.list.core.view()[row]).is_dir()
+    }
+
+    fn entry(&self, row: usize) -> RootEntry<'_> {
+        let i = self.list.core.view()[row];
+        let it = self.list.core.listing.item(i);
+        // A folder's size is its total only once it was calculated.
+        let size = if !it.is_dir() || self.list.folder_size_known(i) { it.size } else { 0 };
+        let hidden = if it.is_hidden() { flags::HIDDEN } else { 0 };
+        let flags = hidden | if it.is_link() { flags::LINK } else { 0 };
+        let name = self.list.core.listing.name(i);
+        RootEntry { name, size, modified: it.modified, folder: it.is_dir(), flags }
+    }
+}
+
+impl Scape {
+    /// Indexes a new scene's blocks by item (`view`: the shown items it was built from) and by scan node, and
+    /// counts the columns of the shown folder's file field (the arrow keys move through it).
+    pub(super) fn index_blocks(&mut self, key: SceneKey, view: &[ItemIx]) {
+        let mut item_blocks = self.item_blocks.rebuild(key);
+        if let Some(blocks) = item_blocks.as_mut() {
+            blocks.clear();
+        }
+        self.node_blocks.clear();
+        let mut files = 0usize;
+        for (b, block) in self.scene.blocks.iter().enumerate() {
+            match block.owner {
+                Owner::Row(row) => {
+                    files += usize::from(!block.is_platform());
+                    if let (Some(&item), Some(blocks)) = (view.get(row as usize), item_blocks.as_mut()) {
+                        blocks.entry(item).or_insert(b as u32);
+                    }
+                }
+                Owner::Node(n) => {
+                    let n = n as usize;
+                    if self.node_blocks.len() <= n {
+                        self.node_blocks.resize(n + 1, NO_BLOCK);
+                    }
+                    if self.node_blocks[n] == NO_BLOCK {
+                        self.node_blocks[n] = b as u32;
+                    }
+                }
+                Owner::Root | Owner::Behind(_) => {}
+            }
+        }
+        self.root_cols = (files as f32).sqrt().ceil().max(1.0) as usize;
+    }
+
+    /// The camera counts the cursor item as followed (it flies there, or the user put it there).
+    pub(super) fn follows_cursor(&mut self, core: &ListCore) {
+        self.followed = core.sel.cursor.map(|c| core.item_ref(c));
+    }
+
+    /// Brings the scene and the camera up to date before a frame: rebuilds the scene when the shown items or the
+    /// scan changed, places the camera for a new folder, and flies to the cursor item when it moved out of sight.
+    pub(super) fn sync(&mut self, vcx: &mut ViewMut<'_>, cx: &mut Context<FileList>) {
+        let new_folder = self.placed_for != vcx.core.folder() || self.placed_fsn != (vcx.core.mode() == ViewMode::Fsn);
+        if new_folder {
+            self.placed_for = vcx.core.folder().to_path_buf();
+            self.placed_fsn = vcx.core.mode() == ViewMode::Fsn;
+            self.roads = road::RoadState::default();
+            self.forget_scan();
+        }
+        if vcx.core.has_selection() {
+            self.picked.clear();
+        }
+        self.scan(vcx);
+        let key = self.scene_key(&vcx.read());
+        let rebuilt = self.built != Some(key);
+        if rebuilt {
+            // Only a prune changed: the tree glides into its new layout.
+            let pruning = self
+                .built
+                .is_some_and(|k| k.5 != key.5 && (k.0, k.1, k.2, k.3, k.4) == (key.0, key.1, key.2, key.3, key.4));
+            self.built = Some(key);
+            self.glide = None;
+            let now = unix_now();
+            let scene = if vcx.core.mode() == ViewMode::Fsn {
+                self.build(&vcx.read(), now)
+            } else {
+                let mut scene = Scene::build(&Shown { list: &vcx.read() }, self.tree.as_deref(), now);
+                if let Some(h) = self.behind.as_deref() {
+                    scene.add_hinterland(h, now);
+                }
+                scene
+            };
+            let old = std::mem::replace(&mut self.scene, scene);
+            self.index_blocks(key, vcx.core.view());
+            if pruning {
+                self.glide_from(&old, cx);
+            }
+            (self.hovered, self.drop_block) = (None, None);
+            self.roads_rebuilt(vcx);
+            self.trail_rebuilt(vcx);
+            self.live_rebuilt(&vcx.read());
+            if !self.moved {
+                // Unmoved, the camera keeps to the overview while items stream in (a flight heads for it).
+                let to = self.overview_pose(&vcx.read());
+                match self.flight {
+                    Some(f) => self.flight = Some(f.retarget(to, crate::anim::now())),
+                    None => self.camera = to,
+                }
+            }
+        }
+        if new_folder {
+            self.camera = self.overview_pose(&vcx.read());
+            (self.flight, self.travel, self.moved, self.birds_eye) = (None, None, false, false);
+            self.follows_cursor(vcx.core);
+        }
+        if rebuilt || new_folder {
+            self.arrive(vcx, cx);
+        }
+        self.update_beams(vcx, cx);
+        if vcx.core.mode() == ViewMode::Fsn {
+            self.sync_states(vcx, cx);
+        }
+        let moved = match self.followed.map(|r| vcx.core.resolve(r)) {
+            // Renumbered by a refresh (the cursor is the same file again) or removed: not a move of the cursor.
+            Some(None) => {
+                self.follows_cursor(vcx.core);
+                false
+            }
+            followed => followed.flatten() != vcx.core.sel.cursor,
+        };
+        if moved {
+            self.follows_cursor(vcx.core);
+            if let Some(b) = vcx.core.sel.cursor.and_then(|item| self.block_of_item(&vcx.read(), item))
+                && !self.shows(b)
+            {
+                let to = if vcx.core.mode() == ViewMode::Fsn {
+                    view::fsn_focus(&self.scene, b, &self.camera)
+                } else {
+                    view::focus(&self.scene, b)
+                };
+                self.fly(to, cx);
+            }
+        }
+        vcx.core.layout = Layout::Grid { cell: v2(1.0, 1.0), cols: self.root_cols.max(1) };
+        vcx.core.scroll.to_item = None;
+    }
+
+    /// What the scene is built from.
+    pub(super) fn scene_key(&self, vcx: &ViewRead<'_>) -> SceneKey {
+        (
+            vcx.core.view_version,
+            vcx.core.index_stamp(),
+            self.tree_version,
+            vcx.sized_count(),
+            vcx.core.mode() == ViewMode::Fsn,
+            self.prune_version,
+        )
+    }
+}
