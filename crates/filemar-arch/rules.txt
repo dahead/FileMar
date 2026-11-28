@@ -184,6 +184,7 @@ static filemar_remote::runtime::RUNTIME the tokio runtime of the SSH connections
 static filemar::allocator::GLOBAL the global allocator (mimalloc), which Rust requires as a static
 static filemar::allocator::LAST_ACTIVITY the UI thread's last frame, read by its idle release timer (thread-local)
 static filemar::allocator::RELEASE_PENDING whether the UI thread's idle release is waiting (thread-local)
+static filemar::archive::REAL_FOLDERS the real folders named like archives, written by every folder reader thread and read by path parsing on every thread, also by code without a context (paint code, the list and its loader)
 static filemar::anim::PENDING the UI thread's delayed frames per view, so a frame asks for at most one (thread-local)
 static filemar::anim::PROBED UI-thread-only cache: the first window's adapter is read once, during its render
 static filemar::anim::SOFTWARE UI-thread-only cache: whether rendering is software, read by paint code that has no context
@@ -194,10 +195,12 @@ static filemar::commands::table::INDEX the command table's index, built once fro
 static filemar::commands::table::MISSING the constant answer for an id not in the table
 static filemar::commands::table::TRASH_NAME UI-thread-only cache: the trash's name, set once at the start, read by labels that have no context
 static filemar::commands::table::UNAVAILABLE UI-thread-only cache: the platform's missing commands, set once at the start, read without a context
+static filemar::compared::REGISTRY the compare results by job id: registered with an operation, read by the list loader on its worker and by the list and tab records, which have no context
 static filemar::ops::progress::EPOCH UI-thread-only cache: the indeterminate bar's clock origin, read by its paint code that has no context
 static filemar::ops::progress::MOVING the UI thread's "a bar painted this frame still moves", from the bars' paint to the window's frame request (thread-local)
 static filemar::notice::SENDER the message channel, set once by the UI thread, used by every worker thread that tells the user something
 static filemar::remote_files::COPIES the opened copies of server files and the sender of their orphaned changes, set once by the UI thread, used by the workers that open copies (some started by view code without a context) and by the thread that checks them
+static filemar::tag_index::WORKERS the tag index thread's address, used by the folder loaders, the metro and landscape scans started by view code without a context, and the tag rewrite worker (like filemar_remote's HUB)
 static filemar::theme::UI_FONT UI-thread-only cache: the UI font, set once at the start, read by paint code that has no context
 static filemar::theme::mono::FAMILY UI-thread-only cache: the monospace font found on the first paint, read by paint code
 static filemar::theme::palettes::SYSTEM_ACCENT UI-thread-only cache: the system accent palettes, set on the UI thread once read, read by paint code that has no context
@@ -246,4 +249,7 @@ clean filemar::sync
 clean filemar::runner
 clean filemar::drop
 clean filemar::remote_files
+clean filemar::archive
+clean filemar::compared
+clean filemar::tag_index
 clean filemar::update
