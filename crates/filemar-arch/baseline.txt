@@ -249,7 +249,6 @@ mixed-fields filemar::Stacks 3
 mixed-fields filemar::Trail 1
 mixed-fields filemar::ViewCx 1
 mixed-fields filemar::Windows 4
-mixed-fields filemar::drop::Drag 4
 mixed-fields filemar::list::calendar::scan::ScanState 1
 mixed-fields filemar::list::metro::board::Board 4
 mixed-fields filemar::list::metro::travel::Ghost 3
@@ -290,7 +289,6 @@ open-object filemar::list::selection::Selection 3
 open-object filemar_i18n_bin::Catalog 3
 static filemar::archive::REAL_FOLDERS 1
 static filemar::compared::REGISTRY 1
-static filemar::drop::HOVER 1
 static filemar::list::compare_view::RUNS 1
 static filemar::list::fps::art::ART 1
 static filemar::list::plat::art::ART 1

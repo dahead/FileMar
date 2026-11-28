@@ -896,3 +896,7 @@ marked (W).
 - Installing an update (`runner`, M6s2):
   - [ ] Update now, then Restart twice quickly (the second request is ignored); a failed installation (the reason on
     the updates page) and a new try afterwards – **as before**.
+- Drag and drop (`drop`, M6s3):
+  - [ ] Drag items over folders, tabs, the navigation pane, breadcrumbs, the shelf and a tag (the badge names the
+    effect and the target, Ctrl / Shift change it), drop; items of a ZIP file; files from another program; items
+    out of the shelf; a drag out to another program – **as before**.

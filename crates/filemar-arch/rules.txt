@@ -243,4 +243,5 @@ clean filemar::nav
 clean filemar::jobs
 clean filemar::sync
 clean filemar::runner
+clean filemar::drop
 clean filemar::update

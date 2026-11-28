@@ -70,9 +70,9 @@ impl FileList {
     }
 
     fn track_drop(&mut self, d: &Drag, pos: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
-        let folder = self.drop_target(pos, &d.paths, cx);
+        let folder = self.drop_target(pos, d.paths(), cx);
         if let Some(folder) = &folder {
-            crate::drop::hover_folder(d, folder, window);
+            crate::drop::hover_folder(d, folder, window, cx);
         }
         self.drop_folder = folder;
     }

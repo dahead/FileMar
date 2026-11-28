@@ -12,9 +12,7 @@
 //!
 //! The badge next to the pointer ("Move to Documents · 3 items") is the drag's view ([`DragBadge`]); it shows the
 //! target found while painting the previous frame ([`begin_frame`] hands it over, a changed target asks for
-//! one more frame).
-#![allow(clippy::partial_pub_fields, reason = "migrated in M6")]
-
+//! one more frame); both live in the GPUI global `DropHover`.
 use filemar_fs::path::PathCase;
 use filemar_fs::transfer::OpKind;
 use filemar_platform::dnd::{DragKeys, DropEffect};
@@ -180,13 +178,13 @@ impl FileDrag {
 
 /// A file drag: the items, where they come from and what is needed for the move-or-copy rule.
 pub(crate) struct Drag {
-    pub(crate) paths: Arc<[PathBuf]>,
+    paths: Arc<[PathBuf]>,
     /// Folder flags of `paths` (filled for drags started in filemar).
-    pub(crate) dirs: Vec<bool>,
+    dirs: Vec<bool>,
     /// Items from a ZIP file: their extracted copies, filled by a worker started with the drag.
-    pub(crate) prepared: Option<Prepared>,
+    prepared: Option<Prepared>,
     /// Dragged out of the shelf: a drop takes them off it.
-    pub(crate) from_shelf: bool,
+    from_shelf: bool,
     volumes: Arc<Vec<PathBuf>>,
     case: PathCase,
     /// Dragged in from another program ([`ExternalPaths`]): moved only with Shift.
@@ -202,10 +200,14 @@ pub(crate) struct Target {
     pub(crate) to_shelf: bool,
 }
 
-thread_local! {
-    /// The target found while painting this frame, and the one the badge shows (found in the previous frame).
-    static HOVER: RefCell<(Option<Target>, Option<Target>)> = const { RefCell::new((None, None)) };
+/// The target found while painting this frame, and the one the badge shows (found in the previous frame).
+#[derive(Default)]
+struct DropHover {
+    found: Option<Target>,
+    shown: Option<Target>,
 }
+
+impl gpui::Global for DropHover {}
 
 impl Drag {
     pub(crate) fn new(paths: Arc<[PathBuf]>, cx: &App) -> Self {
@@ -219,6 +221,21 @@ impl Drag {
             case,
             external: false,
         }
+    }
+
+    /// The dragged items.
+    pub(crate) fn paths(&self) -> &Arc<[PathBuf]> {
+        &self.paths
+    }
+
+    /// Items from a ZIP file: their extracted copies.
+    pub(crate) fn prepared(&self) -> Option<&Prepared> {
+        self.prepared.as_ref()
+    }
+
+    /// Dragged out of the shelf: a drop takes them off it.
+    pub(crate) fn is_from_shelf(&self) -> bool {
+        self.from_shelf
     }
 
     /// Files dragged in from another program.
@@ -294,39 +311,37 @@ pub(crate) fn start_drag<S: DragSource + 'static>(
         let source = source.read(cx);
         let (items, in_archive) = source.drag_items(cx);
         let filled = drag.fill(items, in_archive, source.is_shelf(), cx);
-        HOVER.with_borrow_mut(|h| *h = (None, None));
+        *cx.default_global::<DropHover>() = DropHover::default();
         let font = host(cx).and_then(|h| h.ui_font(window, cx));
         cx.new(|_| DragBadge { drag: Some(filled), offset, font })
     }
 }
 
 /// Start of a window's frame: the target found while painting the last frame goes to the badge.
-pub(crate) fn begin_frame() {
-    HOVER.with_borrow_mut(|(found, shown)| *shown = found.take());
+pub(crate) fn begin_frame(cx: &mut App) {
+    let hover = cx.default_global::<DropHover>();
+    hover.shown = hover.found.take();
 }
 
 /// A drag over a target whose folder is found by the target itself (the file list): the badge shows the effect.
 /// Called from an event handler (not while painting), so it asks for a new frame with `refresh`.
-pub(crate) fn hover_folder(drag: &Drag, folder: &Path, window: &mut Window) {
+pub(crate) fn hover_folder(drag: &Drag, folder: &Path, window: &mut Window, cx: &mut App) {
     let target =
         Target { folder: folder.to_path_buf(), effect: drag.effect_into(folder, keys(window)), to_shelf: false };
-    let changed = HOVER.with_borrow_mut(|(found, shown)| {
-        let changed = shown.as_ref() != Some(&target);
-        *found = Some(target);
-        changed
-    });
+    let hover = cx.default_global::<DropHover>();
+    let changed = hover.shown.as_ref() != Some(&target);
+    hover.found = Some(target);
     if changed {
         window.refresh();
     }
 }
 
-fn hover(target: Target, window: &Window) {
-    HOVER.with_borrow_mut(|(found, shown)| {
-        if shown.as_ref() != Some(&target) {
-            window.request_animation_frame();
-        }
-        *found = Some(target);
-    });
+fn hover(target: Target, window: &Window, cx: &mut App) {
+    let hover = cx.default_global::<DropHover>();
+    if hover.shown.as_ref() != Some(&target) {
+        window.request_animation_frame();
+    }
+    hover.found = Some(target);
 }
 
 /// Makes `element` a drop target for files into `folder`: highlighted with `highlight` while a drop there would do
@@ -336,9 +351,9 @@ pub(crate) fn target<E: InteractiveElement>(element: E, folder: Option<PathBuf>,
     let folder: Rc<Option<PathBuf>> = Rc::new(folder);
     let (f1, f2, f3, f4) = (folder.clone(), folder.clone(), folder.clone(), folder);
     element
-        .drag_over::<FileDrag>(move |style, drag, window, _| {
+        .drag_over::<FileDrag>(move |style, drag, window, cx| {
             let Some(d) = drag.current() else { return style };
-            over(&d, f1.as_ref().as_deref(), style, highlight, window)
+            over(&d, f1.as_ref().as_deref(), style, highlight, window, cx)
         })
         .drag_over::<ExternalPaths>(move |style, paths, window, cx| {
             // Tabs another window's drag carries are no files.
@@ -346,7 +361,7 @@ pub(crate) fn target<E: InteractiveElement>(element: E, folder: Option<PathBuf>,
                 return style;
             }
             let d = Drag::external(paths, cx);
-            over(&d, f2.as_ref().as_deref(), style, highlight, window)
+            over(&d, f2.as_ref().as_deref(), style, highlight, window, cx)
         })
         .on_drop::<FileDrag>(move |drag, window, cx| {
             if let (Some(d), Some(folder)) = (drag.current(), f3.as_ref()) {
@@ -392,13 +407,13 @@ pub(crate) fn tag_target<E: InteractiveElement>(element: E, tag: String, highlig
 /// itself are refused.
 pub(crate) fn shelf_target<E: InteractiveElement>(element: E, highlight: Rgba) -> E {
     let takes = |d: &Drag| d.prepared.is_none() && !d.from_shelf && !d.paths.is_empty();
-    let shelf = |window: &Window| {
-        hover(Target { folder: PathBuf::new(), effect: DropEffect::Copy, to_shelf: true }, window);
+    let shelf = |window: &Window, cx: &mut App| {
+        hover(Target { folder: PathBuf::new(), effect: DropEffect::Copy, to_shelf: true }, window, cx);
     };
     element
-        .drag_over::<FileDrag>(move |style, drag, window, _| match drag.current() {
+        .drag_over::<FileDrag>(move |style, drag, window, cx| match drag.current() {
             Some(d) if takes(&d) => {
-                shelf(window);
+                shelf(window, cx);
                 style.bg(highlight)
             }
             _ => style,
@@ -407,7 +422,7 @@ pub(crate) fn shelf_target<E: InteractiveElement>(element: E, highlight: Rgba) -
             if host(cx).is_some_and(|h| h.carries_tabs(paths)) {
                 return style;
             }
-            shelf(window);
+            shelf(window, cx);
             style.bg(highlight)
         })
         .on_drop::<FileDrag>(move |drag, _, cx| {
@@ -436,9 +451,11 @@ fn over(
     style: gpui::StyleRefinement,
     highlight: Rgba,
     window: &Window,
+    cx: &mut App,
 ) -> gpui::StyleRefinement {
     let effect = folder.map_or(DropEffect::None, |f| drag.effect_into(f, keys(window)));
-    hover(Target { folder: folder.map(Path::to_path_buf).unwrap_or_default(), effect, to_shelf: false }, window);
+    let target = Target { folder: folder.map(Path::to_path_buf).unwrap_or_default(), effect, to_shelf: false };
+    hover(target, window, cx);
     if effect == DropEffect::None { style } else { style.bg(highlight) }
 }
 
@@ -486,7 +503,7 @@ pub(crate) struct DragBadge {
 
 impl Render for DragBadge {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let target = HOVER.with_borrow(|(_, shown)| shown.clone());
+        let target = cx.try_global::<DropHover>().and_then(|h| h.shown.clone());
         let n = self.drag.as_ref().map_or(0, |d| d.paths.len());
         let label = target.and_then(|t| match t.to_shelf {
             true => Some(filemar_i18n::t("shelf.drop_label").to_owned()),

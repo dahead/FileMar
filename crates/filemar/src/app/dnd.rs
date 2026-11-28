@@ -36,15 +36,15 @@ impl DropHost for WindowDrops {
 
     fn link(&self, drag: &Drag, folder: PathBuf, window: &mut Window, cx: &mut App) {
         let Some(root) = window.root::<Root>().flatten() else { return };
-        let paths = drag.paths.to_vec();
+        let paths = drag.paths().to_vec();
         root.update(cx, |root, cx| root.make_links(paths, folder, cx));
     }
 
     fn transfer(&self, kind: OpKind, drag: &Drag, folder: PathBuf, window: &mut Window, cx: &mut App) {
         let Some(root) = window.root::<Root>().flatten() else { return };
         let origin = root.read(cx).id.clone();
-        let Some(prepared) = drag.prepared.clone() else {
-            crate::ops::start(kind, drag.paths.to_vec(), Some(folder), &origin, cx);
+        let Some(prepared) = drag.prepared().cloned() else {
+            crate::ops::start(kind, drag.paths().to_vec(), Some(folder), &origin, cx);
             return;
         };
         prepared.keep();
@@ -72,21 +72,21 @@ impl Root {
         let inside = Bounds::new(Point::default(), window.viewport_size()).contains(&e.event.position);
         let Some(drag) = e.drag(cx).current() else { return };
         // The shelf's drop zone shows for files it could take (not its own, nor items inside a ZIP file).
-        self.shelf.drag_moved(!drag.from_shelf && drag.prepared.is_none() && !drag.paths.is_empty(), cx);
+        self.shelf.drag_moved(!drag.is_from_shelf() && drag.prepared().is_none() && !drag.paths().is_empty(), cx);
         let key = Arc::as_ptr(&drag) as usize;
         if inside || self.fops.drag_out_tried(key) {
             return;
         }
         // Items on a server stay inside filemar: other programs could not read their paths.
-        if drag.paths.iter().any(|p| filemar_fs::server::is_remote(p)) {
+        if drag.paths().iter().any(|p| filemar_fs::server::is_remote(p)) {
             self.fops.set_drag_out_tried(key);
             return;
         }
         // ZIP items leave as their extracted copies, once these are ready (copy only).
-        let (paths, allowed) = match drag.prepared.as_ref().map(|p| p.get()) {
-            None => (drag.paths.to_vec(), DropEffects::COPY_MOVE),
+        let (paths, allowed) = match drag.prepared().map(|p| p.get()) {
+            None => (drag.paths().to_vec(), DropEffects::COPY_MOVE),
             Some(Some(Ok(paths))) => {
-                if let Some(p) = &drag.prepared {
+                if let Some(p) = drag.prepared() {
                     p.keep();
                 }
                 (paths.clone(), DropEffects { copy: true, move_: false, link: false })
@@ -112,7 +112,7 @@ impl Root {
                 // A target that moved the files: the lists showing their folder read it again.
                 let folders: Vec<_> = paths.iter().filter_map(|p| p.parent().map(|f| f.to_path_buf())).collect();
                 // Items dragged out of the shelf leave it once another program took them.
-                let shelf_items = drag.from_shelf.then(|| drag.paths.to_vec());
+                let shelf_items = drag.is_from_shelf().then(|| drag.paths().to_vec());
                 cx.spawn(async move |root, cx| {
                     let effect = rx.await;
                     if let (Some(items), Ok(DropEffect::Copy | DropEffect::Move)) = (&shelf_items, &effect) {
