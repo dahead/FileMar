@@ -20,13 +20,11 @@ measured at commit `0d0e358e` (2026-11-28).
 | M8 | the window: Root's parts, command routing | open | `done-arch-window` | – |
 | M9 | final: this document, CLAUDE.md summary, test plan | open | `done-arch` | – |
 
-Where to pick up: M7 is stopped after (a0) (`55d27e60`) by the timing rule, waiting for the user's decision: two
-cases stayed more than 5 % slower in the paired comparison and its repeat (part E, below the M7 timing table), from
-the timing tool's own new cases and code layout, not from a change to the code they time. Still open for (a0): the
-list's comparison harness in the notify mode (the model comparison is done: identical). Every M7 substep: the timing
-harness before and after, paired (ABBA, six rounds; a case more than 5 % slower is measured again alone, and stops
-the work when it stays above 5 %), and a comparison harness in the notify mode for the list and each view. Each
-finished substep adds its commit here and lowers the baseline.
+Where to pick up: M7 after (a0) (`55d27e60`, accepted by the user): the list's comparison harness in the notify mode
+for (a0) (the model comparison is done: identical), then (a). Every M7 substep: the timing harness before and after,
+paired (ABBA, six rounds), and against the start of M7 (h0's libraries with the same tool source: stop above 10 % in
+any case, above 5 % in a target case); a comparison harness in the notify mode for the list and each view. Each finished substep adds its commit here and
+lowers the baseline.
 
 Decisions of the approval (2026-11-28):
 - Crate splits: filemar-fs, filemar-scenes, filemar-term, and the translation runtime into filemar-i18n.
@@ -130,6 +128,23 @@ Decisions before M7 (2026-11-28):
   notify mode (result in the comparison table of part E).
 - M7 follow-up: `compared::REGISTRY` and `remote_files`' `COPIES` stayed statics because the list had no context to
   reach a GPUI global (M6s4, M6s5); once the list's parts have their context in M7, both are revisited (substep (r)).
+
+Decisions after M7a0 (2026-11-29):
+- (a0) is accepted as it is (its two cases above 5 % came from the timing tool's new cases and code layout).
+- A change to the timing tool gets its own commit before a substep, never inside one.
+- A case under 0.1 ms is reported but does not stop the work (`compare --floor`, default 0.1 ms, the before side's
+  median).
+- Small regressions must not add up: after every substep the timing is also run against the start of M7 (h0's
+  libraries with the same tool source, `compare --total`); the work stops when a case is more than 10 % slower in
+  total, or a case of the performance targets (first rows: listing build and shown order; the sorts; the filter
+  keystroke; the watcher batch) more than 5 %. Both numbers, against the substep before and against h0, are recorded
+  with the M7 timing table.
+- The notify mode has a known gap: a missing `cx.notify()` after a click on an element with hover or pressed styles
+  cannot show, because GPUI redraws the window then anyway.
+- The watcher batch (12.1 ms at 100k items against the 5 ms target, already at h0, `listing::apply_changes`) is not
+  part of the migration: its own item after M7.
+- "Open folders with filemar" (xdg-mime reports Thunar although `mimeapps.list` lists filemar first) is checked and
+  recorded as a bug with the findings; its fix is its own commit after the user's OK.
 
 ## Principles (normative)
 
@@ -1776,8 +1791,22 @@ case's change is the median of its six pairs' ratios (`filemar-timing compare`).
 way: every value within −3.0 % and +4.7 %, none above 5 %. A case above 5 % is measured again alone (`--only`) in six
 more paired rounds; the work stops when it stays above 5 %.
 
-Found by the harness, not part of the migration: the watcher batch of 1,000 changes takes 12.1 ms at 100k items
-(`listing::apply_changes` alone, copy and name index outside the clock), over the target of 5 ms.
+Found during M7, not part of the migration (each its own item after M7):
+- Watcher batch: 1,000 changes take 12.1 ms at 100k items (`listing::apply_changes` alone, copy and name index outside
+  the clock, already at h0), over the target of 5 ms.
+- Bug, "Open folders with filemar" (2026-11-29, Linux, Hyprland): `~/.config/mimeapps.list` has
+  `inode/directory=filemar.desktop;thunar.desktop;` under `[Default Applications]`, but `xdg-mime query default
+  inode/directory` answers `thunar.desktop`. Not a desktop-specific list: `$XDG_CURRENT_DESKTOP` is `Hyprland`, and
+  there is no `hyprland-mimeapps.list` nor any other `mimeapps.list` in the config or data folders, so filemar writes
+  the file xdg-mime reads first. The cause is the desktop entry: xdg-mime takes the first entry of the line whose
+  `Exec` program it finds, by the first word of `Exec` given to `command -v`, quotes included;
+  `~/.local/share/applications/filemar.desktop`, written by `scripts/install.sh`, has
+  `Exec="/home/dh/.local/bin/filemar" %U`, and `command -v '"/home/dh/.local/bin/filemar"'` fails, so xdg-mime skips
+  filemar and answers Thunar (and `xdg-open` on a folder, which asks xdg-mime on a desktop it does not know, opens
+  Thunar). `install.sh`'s `exec_arg` always quotes, while the platform's `desktop_entry::exec_arg` (the entry
+  `default_fm` writes when none is installed, and autostart's) quotes only a path with reserved characters, as the
+  desktop entry specification asks. Fix: `install.sh` quotes only then too (a path with a space stays quoted, which
+  xdg-mime cannot read either; noted, not fixable on filemar's side), and the next install rewrites the entry.
 
 M7 timing (ms, median of 12 runs at h0); each later substep adds a line below the table with its paired comparison's
 largest change:
