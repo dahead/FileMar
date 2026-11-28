@@ -4,8 +4,8 @@ Covers every commit from `434f33c8` (A1 step 1a) to `c7f76f2a` (self-test leftov
 fixes in sections 1–12, A8, N1/A6, A5 and the cleanups after them in section 13. Known-good base for `git bisect`:
 tag `pre-a1` (`5058b4e2`, the code of `224e1f03` plus the review document). Section 14 covers A3 steps 1–5 and
 its fixes, `b45997b5` … `54cba3c1`; their base for `git bisect` is `454f4875`. Section 17 covers A3 step 6 and
-the fixes after it, `c8d8ea9f` … `c80886be`. Section 18 covers B11 (`194319ee`), section 19 B12, B13 and A4,
-`c79cbf92` … `b9248254`.
+the fixes after it, `c8d8ea9f` … `c80886be`. Section 18 covers B11 (`194319ee`), section 19 B12, B13, A4 and B14,
+`c79cbf92` … `bfc62125`.
 
 Result 2026-11-27: sections 1–13 passed; the tested state is tag `tested-a1-a2` (`454f4875`).
 
@@ -407,9 +407,9 @@ exists on both computers with different files, e.g. `/tmp/b11` (locally `local.t
 - [ ] Restart the shell (context menu) after an ssh session ended in a server folder – **it starts in the last local
   folder**.
 
-## 19. One way to cancel (B12, B13, A4)
+## 19. One way to cancel (B12, B13, A4, B14)
 
-Covers `c79cbf92` (B12), `2aa9ac82` (B13) and A4 `121570a6` … `b9248254`; their base for `git bisect` is
+Covers `c79cbf92` (B12), `2aa9ac82` (B13), A4 `121570a6` … `b9248254` and `bfc62125` (B14); their base for `git bisect` is
 `194319ee`. Every cancel below must end the same way: the card (and the jobs tab) says **Cancelled**, no error
 line, no "Cancelled" listed as a failed item, and no file half written. A **large file** is one that takes 10 s or
 more to copy (several GB; on the VM a few hundred MB on a slow disk); cancel with the × of the card while its bar
@@ -453,4 +453,10 @@ Linux (the Windows checks above, then):
   in one byte but has the same size and time (`touch -r`). Compare the lists with
   **Content** and **Compare subfolders**, press × of the progress chip while the large file is read, then compare
   again – **`s` is shown different once the large file is read**, never "same" from the stopped run.
+- [ ] B14: two folders `A` and `B`, each with a subfolder `s` holding one file of the same size and time in both
+  (`touch -r`) whose bytes differ, the file in `B/s` not readable (Linux: `chmod 000`; Windows VM: Properties →
+  Security, deny Read for your user). Compare the lists with **Content** and **Compare subfolders** – **`s` is
+  shown same** (the times stand in for the unreadable bytes). Make the file readable again (`chmod 644`, or remove
+  the deny entry; this leaves the folder's times as they were) and compare again without F5 – **`s` is shown
+  different**, never "same" kept from the first run.
 - B13 (a read interrupted by a signal is retried) cannot be provoked by hand; nothing to check.

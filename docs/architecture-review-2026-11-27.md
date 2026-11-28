@@ -221,11 +221,14 @@ Suggestion:
 - APIs take `&Control` everywhere (closures and flags go).
 - Partial results say so: `Result<Completion, io::Error>` with `Completion::{Done, Stopped}`.
 
-Status: done (2026-11-27), `121570a6` … `b9248254`; not yet tested by hand (test plan section 19).
+Status: done (2026-11-27), `121570a6` … `b9248254`; not yet tested by hand (`docs/test-plan.md` section 19).
 - Bugs found in the inventory, fixed first: B12 `c79cbf92` (a folder compare by content stopped while reading a
   subfolder's last file decided that pair by its times and cached the verdict as if read), B13 `2aa9ac82` (hashing
   and the conflict's content compare did not retry a read interrupted by a signal, and Properties took it as a
   cancel).
+- Found after the steps: B14 `bfc62125` (a folder compare by content whose "same" rested on a file that could not
+  be read, its times standing in for its bytes, was cached as a content result, so comparing again never read the
+  file again).
 - Step 2, core `control`: `Cancelled` (shown "Cancelled", an `std::error::Error`, carried in `io::Error` as
   `io::Error::other(Cancelled)`), `Cancelled::is` (also through wrapping errors and their sources), `Completion`,
   `Control::child` (cancelled with its parent or alone, pauses with the root) and `Control::never` (one shared
@@ -262,6 +265,10 @@ values `Pair::Cancelled`, `hash_file`'s `None` and `ConflictHandler::resolve`'s 
 callbacks that return "go on" (`Platform::trash_restore_each`, `trash_purge_each`). The updater's
 `Result<_, String>` with "update was cancelled" goes with A5: an area error enum gets a `Cancelled` variant, and its
 `From<io::Error>` maps an error that carries `Cancelled` to it.
+
+Open question (product decision, not built): should the compare view mark a pair whose verdict rests on a file
+that could not be read ("content not readable"), at the top level and for a subfolder (B14), instead of showing
+the verdict by the times like any other?
 
 ### A5 – Error handling is inconsistent
 
