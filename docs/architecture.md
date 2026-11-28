@@ -12,7 +12,7 @@ measured at commit `0d0e358e` (2026-11-28).
 | M0 | architecture check, baseline, lints | done 2026-11-28 | `done-arch-check` | `ddfa962e` |
 | M1 | core: cycles and leaf contexts | done 2026-11-28 | `done-arch-core-graph` | (a) `50ebe2aa`, (b) `de3d1785`, (c) `ecb9a11e`, (d) `692daadb`, (e) `66f6fdda`, (f) `343eac60`, (g) `296ac0ea`, `f34406f4`, (h) `bade45e6` |
 | M2 | core: objects (Term, Engine, Scene, …), facades, `pub` | done 2026-11-28 | `done-arch-core` | (a) `14cfddf7`, (b) `487a0c03`, (c) `cc4af68a`, (d) `eb22947a`, `9097dcb9`, `51d27811`, `79164433`, (e) `cbf03bd1`, (f) `c81438cb`; fixes `ec83bf6a`, `9baa50fc`, `c06d0e03` |
-| M3 | crate splits: i18n runtime, filemar-term, filemar-fs (with its ports), filemar-scenes; then ports, fs's contexts | in progress: (a)–(e) done | `done-arch-crates` | before M3: `de4abacc`, `c294446a`, `168e2860`; (a) `c75b8729`; (b) `fda2f66b`, `980d7bed`, `4da90c23`; before (c): `9b56ff11`; (c) `8bfcea43`, `0423de26`; after (c): `f2903c2b`; (d) `5f1303c7` |
+| M3 | crate splits: i18n runtime, filemar-term, filemar-fs (with its ports), filemar-scenes; then ports, fs's contexts | done 2026-11-28 | `done-arch-crates` | before M3: `de4abacc`, `c294446a`, `168e2860`; (a) `c75b8729`; (b) `fda2f66b`, `980d7bed`, `4da90c23`; before (c): `9b56ff11`; (c) `8bfcea43`, `0423de26`; after (c): `f2903c2b`; (d) `5f1303c7`; (e) `9d24f22b`; (f) `84ff97c4` |
 | M4 | platform and remote adapters | open | `done-arch-adapters` | – |
 | M5 | app module cycles first, then app base: theme, anim, widgets, commands, shared, workers, `pub(crate)` | open | `done-arch-app-base` | – |
 | M6 | app services and feature UIs (ops, icons, tabs, terminal, dialogs, prefs, …) | open | `done-arch-services` | – |
@@ -20,7 +20,7 @@ measured at commit `0d0e358e` (2026-11-28).
 | M8 | the window: Root's parts, command routing | open | `done-arch-window` | – |
 | M9 | final: this document, CLAUDE.md summary, test plan | open | `done-arch` | – |
 
-Where to pick up: M3f (fs's contexts, part E), then the `done-arch-crates` tag; in general the first open step, at its first open substep (part E lists them). Each finished substep adds its
+Where to pick up: M4 (platform and remote adapters, part E); in general the first open step, at its first open substep (part E lists them). Each finished substep adds its
 commit here and lowers the baseline.
 
 Decisions of the approval (2026-11-28):
@@ -427,20 +427,22 @@ it defines no object types itself). Only facades are `pub mod` in a library crat
 
 | context | from core | facade (public API) | objects and what they own |
 |---|---|---|---|
+| `ids` | `ids` | window, group and pair ids, temporary names | values only |
 | `control` | `control` | `Control`, `Cancelled`, `Completion`, `Progress` | `Control`: the cancel/pause flags of one job |
-| `path` | `paths`, `naming`, `place` (values), `remote::url` | `LocalPath`, `ItemPath`, `Place`, `PlaceKind`, `PlaceRules`, `RemotePath`, `PathCase`, `NameRules`, `unique_name`, `free_name`, archive names by extension | values only; `Place` owns a path and its parsed kind |
-| `listing` | `listing`, `dir_reader`, `datetime`, `stack` (file stacks: files that belong together by name) | `Listing`, `FileItem`, `ItemIx`, `ItemVec`, `NameIndex`, `sort`, `filter`, `group`, `changes`, `DirReader` (port), `DateFormat` | `Listing`: names arena + items; `NameIndex`; `DateFormat` (the current format, one allowed static) |
+| `path` | `paths`, `naming`, `place` (with `RemotePath` in its `remote_url` leaf) | `LocalPath`, `ItemPath`, `Place`, `PlaceKind`, `PlaceRules` (port), `Rules`, `RemotePath`, `Server`, `Protocol`, `PathCase`, `NameRules`, `unique_name`, `free_name`, `ArchiveFormat` | values only; `Place` owns a path and its parsed kind |
+| `listing` | `listing`, `dir_reader`, `datetime`, `stack` (file stacks: files that belong together by name) | `Listing`, `FileItem`, `ItemIx`, `ItemVec`, `NameIndex`, `sort_indices`, `Filter`, `GroupBy`, `apply_changes`, `DirReader` (port), `DateFormat`, `date_format`, `unix_now`, `stack_key` | `Listing`: names arena + items; `NameIndex`; `DateFormat` (the current format, one static) |
+| `search` | `search`, `saved_search` (the child `saved`) | `SearchOptions`, `walk`, `content_search`, `SavedSearch`, `run_saved_search`, `saved_by_name`, `upsert_saved` | the walk and the content search (functions over a `Control`) |
+| `usage` | `disk_usage`, `folder_sizes`, `hash`, `media` | `UsageTree`, `scan_usage`, `squarify`, `folder_sizes`, `HashAlgorithm`, `file_hash`, `MediaInfo`, `read_media` | `UsageTree` |
 | `vfs` | `vfs` (without `resolve`), the `Files` port and `FileIdentity` from `file_ops` | `Vfs`, `VfsWriter`, `Entry`, `EntryKind`, `LocalFs`, `Files` (port) | `LocalFs` over the platform's `Files` |
-| `server` | `remote`, `cloud::server` (`Scheme`, `ServerAddress`) | `RemoteFs`, `RemoteHub`, `RemoteWriter` (ports), `Server`, `ServerAddress`, `Scheme`, `RemoteVfs`, transfer helpers | `RemoteVfs`: a `Vfs` over a `RemoteFs` |
-| `transfer` | `file_ops`, `job_queue`, `vfs::resolve` | `OpRequest`, `start_transfer`, `OpKind`, `OpOutcome`, `OpError`, `Conflict`, `Trash` (port), `Sides`, `JobQueue` | `Engine` (one transfer; split in M2 into `Planner`, `Copier`, `Remover`, `ConflictAsk`, each owning its part of the state), `JobQueue` (per-drive rules) |
+| `server` | `remote` (with `Scheme`, `ServerAddress` from `cloud::server` since M3c) | `RemoteFs`, `RemoteHub`, `RemoteWriter` (ports), `Server`, `ServerAddress`, `Scheme`, `RemoteVfs`, `create`, `rename` | `RemoteVfs`: a `Vfs` over a `RemoteFs` |
+| `transfer` | `file_ops` (with `vfs::resolve` as its `sides` since M1d), `job_queue` | `OpRequest`, `run`, `OpKind`, `OpOutcome`, `OpError`, `Conflict`, `ConflictHandler`, `Trash` (ports), `JobKind`, `plan_queue`, `queue_drives`, `small_totals` | `Engine` (one transfer; split in M2 into `ConflictAsk`, `Planner`, `Copier` and the function `remove_copied`), the queue's rules as functions |
 | `archive` | `archive` | `ArchiveIndex`, `open_index`, `browse`, `extract`, `compress`, `ArchiveFormat` | `ArchiveIndex`; the index cache (allowed static) |
-| `compare` | `compare`, `compare_files` | `CompareMode`, `Comparison`, `CompareResult`, `Keep`, `LinkPair`, `link`, `unlink` | `Comparison` (folder compare), `CompareResult` (duplicates, content) |
+| `compare` | `compare`, `compare_files` (the child `files`) | `CompareMode`, `Comparison`, `compare`, `CompareResult`, `compare_files`, `current_presence`, `Keep`, `LinkPair`, `link`, `unlink` | `Comparison` (folder compare), `CompareResult` (duplicates, content) |
 | `rename` | `rename` | `RenamePlan`, `RenameProblem`, `execute` | `RenamePlan` |
-| `search` | `search`, `saved_search` | `Search`, `Scope`, `content_search`, `SavedSearch` | `Search` (one running search) |
-| `usage` | `disk_usage`, `folder_sizes`, `hash`, `media` | `DiskUsage`, `FolderSizes`, `hash_file`, `MediaInfo` | `DiskUsage` tree |
 
-Edges inside fs follow the dependency order written in the rules file (`layer filemar_core …`, by band: base, fs,
-term, scenes, application model); the M1 changes that made the cycle go are listed in part E. M1 moved `undo`, `job`
+Edges inside fs follow the contexts' order written in the rules file (since M3f: `ids`; `control`, `path`; `listing`;
+`search`, `usage`, `vfs`; `server`; `transfer`; `archive`, `compare`, `rename`); the M1 changes that made fs's cycle
+go are listed in part E. M1 moved `undo`, `job`
 and `tags` to the application model (undo also reverts tags, folder colors and saved searches; only core's undo and
 the app call `TagStore`). `folder_colors` was put into fs in M1f and moved back to the application model after the
 review of M1 (below the `core` table).
@@ -811,7 +813,7 @@ the guard now refuses. Those four uses, all planned to go in M3b:
 | 2026-11-28 | M3c: the file system modules moved from core into filemar-fs; the same statics and thread places under the new crate's paths | crate-edge 2 → 1 (lines 2 → 1) | `0423de26` |
 | 2026-11-28 | app/settings_notice.rs renamed to app/store_notice.rs (the cards of all stored files) | mixed-fields 388 → 387 (lines 70 → 70); open-object 277 → 276 (lines 46 → 46); settings-write 62 → 61 (lines 36 → 35) | `f2903c2b` |
 | 2026-11-28 | M3d: the scene models moved from core into filemar-scenes; the same static under the new crate's path | keys only | `5f1303c7` |
-| 2026-11-28 | M3f: fs's modules grouped into contexts moved datetime's, scan's and count's files, re-keying their static and thread findings | keys only | pending |
+| 2026-11-28 | M3f: fs's modules grouped into contexts moved datetime's, scan's and count's files, re-keying their static and thread findings | keys only | `84ff97c4` |
 
 ### Lints
 
@@ -996,6 +998,21 @@ context `system` is left in this document or the rules file. Three allowed crate
 the rules file and B.1: core → term (since M3b), scenes → i18n and term → i18n (neither shows a text). The
 platform → core edge stays: the platform implements `TagStore` and uses core's `launch`, `cloud`, `machine`, `store`
 and `update` values in the area traits.
+(f) fs's 23 modules are 12 contexts, each a facade over private children: `path` (`paths`, `naming`, `place`),
+`listing` (with `datetime`, `dir_reader`, `stack`), `usage` (`disk_usage`, `folder_sizes`, `hash`, `media`), `server`
+(the former `remote`), `transfer` (`file_ops`, `job_queue`), `compare` (with `compare_files` as `files`), `search`
+(with `saved_search` as `saved`); `ids`, `control`, `vfs`, `archive`, `rename` stayed. The children are unchanged
+inside but for their `crate::` paths. Names that would be unclear or clash at the context level are re-exported
+under a longer one: `date_format`, `set_date_format`, `unix_now`, `date_pattern_valid`, `DATE_PATTERN_EXAMPLE`,
+`stack_key`, `stack_leaders` (listing); `scan_usage`, `folder_sizes`, `read_media` (usage); `plan_queue`,
+`queue_drives` (transfer); `compare_files`, `current_presence`, `CompareFile`, `CompareGroup`, `CompareSearch`,
+`CompareHash` (compare; `compare_files::compare` clashed with the folder `compare`); `run_saved_search`, `SavedHit`,
+`saved_by_name`, `saved_by_id`, `upsert_saved`, `saved_name_taken`, `suggest_saved_name` (search). The rules file
+has fs's context layers instead of its module layers; `baseline --accept` re-keyed the static `datetime::CURRENT`,
+`scan::LOCAL` and the thread place `count.rs` (683 findings before and after). Every crate's imports were rewritten
+by a throwaway script over the `use` trees and the paths in code (237 files), then the comments naming the old
+modules by hand; the Windows cross-check of the platform crate is clean. String literals of all crates before and
+after: identical; the catalogs did not change.
 
 Tags: `done-arch-check` (M0), `done-arch-core-graph` (M1), `done-arch-core` (M2), `done-arch-crates` (M3),
 `done-arch-adapters` (M4), `done-arch-app-base` (M5), `done-arch-services` (M6), `done-arch-list` (M7),
