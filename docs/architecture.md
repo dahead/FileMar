@@ -12,7 +12,7 @@ measured at commit `0d0e358e` (2026-11-28).
 | M0 | architecture check, baseline, lints | done 2026-11-28 | `done-arch-check` | `ddfa962e` |
 | M1 | core: cycles and leaf contexts | done 2026-11-28 | `done-arch-core-graph` | (a) `50ebe2aa`, (b) `de3d1785`, (c) `ecb9a11e`, (d) `692daadb`, (e) `66f6fdda`, (f) `343eac60`, (g) `296ac0ea`, `f34406f4`, (h) `bade45e6` |
 | M2 | core: objects (Term, Engine, Scene, …), facades, `pub` | done 2026-11-28 | `done-arch-core` | (a) `14cfddf7`, (b) `487a0c03`, (c) `cc4af68a`, (d) `eb22947a`, `9097dcb9`, `51d27811`, `79164433`, (e) `cbf03bd1`, (f) `c81438cb`; fixes `ec83bf6a`, `9baa50fc`, `c06d0e03` |
-| M3 | crate splits: i18n runtime, filemar-term, filemar-fs (with its ports), filemar-scenes | in progress: (a) done | `done-arch-crates` | before M3: `de4abacc`, `c294446a`, `168e2860`; (a) pending |
+| M3 | crate splits: i18n runtime, filemar-term, filemar-fs (with its ports), filemar-scenes | in progress: (a) done | `done-arch-crates` | before M3: `de4abacc`, `c294446a`, `168e2860`; (a) `c75b8729` |
 | M4 | platform and remote adapters | open | `done-arch-adapters` | – |
 | M5 | app module cycles first, then app base: theme, anim, widgets, commands, shared, workers, `pub(crate)` | open | `done-arch-app-base` | – |
 | M6 | app services and feature UIs (ops, icons, tabs, terminal, dialogs, prefs, …) | open | `done-arch-services` | – |
@@ -795,7 +795,7 @@ the guard now refuses. Those four uses, all planned to go in M3b:
 | 2026-11-28 | M1f: core's modules get layers in the rules file (a rules change); the four new uses: `terminal` → `copy_path` 1, `terminal` → `custom_commands` 1, `terminal` → `launch` 2 (all go in M3b, above) | edge 336 → 340 (lines 47 → 50) | `343eac60` |
 | 2026-11-28 | M1g: `open-field-use` counted per type instead of per type and file | cycle 327 → 312 (lines 53 → 46); object-with-children 362 → 361 (lines 33 → 32); open-field-use 900 → 900 (lines 354 → 35) | `296ac0ea` |
 | 2026-11-28 | M1g: type findings keyed `crate::Name` (467 lines re-keyed), `open-field-use` within the type's context | cycle 312 → 302 (lines 46 → 43); object-with-children 361 → 355 (lines 32 → 31); open-field-use 900 → 209 (lines 35 → 22) | `f34406f4` |
-| 2026-11-28 | M3a: the gettext catalog model moved from the i18n library into its binary (Catalog re-keyed) | static 80 → 78 (lines 80 → 78) | pending |
+| 2026-11-28 | M3a: the gettext catalog model moved from the i18n library into its binary (Catalog re-keyed) | static 80 → 78 (lines 80 → 78) | `c75b8729` |
 
 ### Lints
 
