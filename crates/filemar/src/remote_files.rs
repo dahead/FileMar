@@ -106,6 +106,17 @@ pub fn start_folder(mut remote: RemotePath) -> io::Result<PathBuf> {
     Ok(remote.to_path())
 }
 
+/// "Disconnect" of a server's entry: closes its connection (true when `path` is on a server).
+pub fn disconnect(path: &Path) -> bool {
+    match RemotePath::parse(path) {
+        Some(remote) => {
+            filemar_remote::hub().disconnect(&remote.server);
+            true
+        }
+        None => false,
+    }
+}
+
 /// How often the opened copies are checked.
 const POLL: std::time::Duration = std::time::Duration::from_secs(2);
 

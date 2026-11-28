@@ -3,10 +3,8 @@
 //! reason; "Disconnect" closes the connection.
 
 use super::Root;
-use filemar_fs::server::RemotePath;
 use filemar_fs::server::ServerAddress;
 use gpui::{Context, Window};
-use std::path::Path;
 
 impl Root {
     /// A remembered server's entry was clicked: connects SFTP / FTP servers directly (on a worker); the others,
@@ -27,16 +25,5 @@ impl Root {
             Some(Err(_)) => root.open_connect_server(Some((address, user)), window, cx),
         });
         true
-    }
-}
-
-/// "Disconnect" of a server's entry: closes its connection (true when `path` is on a server).
-pub(super) fn disconnect(path: &Path) -> bool {
-    match RemotePath::parse(path) {
-        Some(remote) => {
-            filemar_remote::hub().disconnect(&remote.server);
-            true
-        }
-        None => false,
     }
 }

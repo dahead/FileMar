@@ -1,6 +1,6 @@
 # filemar-arch baseline: <kind> <key> <count>. Written by `cargo run -p filemar-arch -- baseline`.
 cycle filemar::anim 2
-cycle filemar::app 26
+cycle filemar::app 21
 cycle filemar::app::shelf 2
 cycle filemar::commands 3
 cycle filemar::dialogs 6
@@ -17,7 +17,7 @@ cycle filemar::list::scape 13
 cycle filemar::list::space 6
 cycle filemar::list::timeline 11
 cycle filemar::nav 2
-cycle filemar::ops 7
+cycle filemar::ops 5
 cycle filemar::prefs 16
 cycle filemar::preview 7
 cycle filemar::runner 6

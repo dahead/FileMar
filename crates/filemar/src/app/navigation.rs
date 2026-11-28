@@ -206,7 +206,7 @@ impl Root {
                 let shared = Shared::get(cx);
                 shared.network.connect(path, Some(remote));
             }
-            SideAction::Disconnect(path) if super::remote_connect::disconnect(&path) => {}
+            SideAction::Disconnect(path) if crate::remote_files::disconnect(&path) => {}
             SideAction::Disconnect(path) => {
                 let shared = Shared::get(cx);
                 shared.network.connect(path, None);

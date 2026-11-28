@@ -80,6 +80,15 @@ pub struct Operations {
 
 impl Global for Operations {}
 
+/// Runs `f` on task `id` of the global (a button of its card was pressed).
+pub(super) fn with_task(id: u64, cx: &mut App, f: impl FnOnce(&mut Task)) {
+    cx.update_global::<Operations, _>(|ops, _| {
+        if let Some(task) = ops.task_mut(id) {
+            f(task);
+        }
+    });
+}
+
 /// Makes sure the global and its poll task exist (called by every window when it opens).
 pub fn init(cx: &mut App) {
     if cx.has_global::<Operations>() {

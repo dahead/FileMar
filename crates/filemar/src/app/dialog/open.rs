@@ -277,7 +277,7 @@ impl Root {
             |_| Some(DisconnectEvent::Close),
             |root, e: &DisconnectEvent, window, cx| match e {
                 DisconnectEvent::Close => root.close_dialog(window, cx),
-                DisconnectEvent::Disconnect(path) if super::super::remote_connect::disconnect(path) => {}
+                DisconnectEvent::Disconnect(path) if crate::remote_files::disconnect(path) => {}
                 DisconnectEvent::Disconnect(path) => {
                     let shared = Shared::get(cx);
                     shared.network.connect(path.clone(), None);

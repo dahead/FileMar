@@ -3,7 +3,6 @@
 //! small accent tags), for files of the same size a link that compares the contents byte by byte on a worker, and
 //! the decision: Replace (the default button), Skip, Keep both, and "For all remaining conflicts".
 
-use super::card::with_task;
 use super::look;
 use super::task::{Compare, PendingConflict};
 use super::{Operations, Task};
@@ -44,7 +43,7 @@ pub fn view(id: u64, pending: &PendingConflict, p: &Palette) -> AnyElement {
             if e.click_count() > 1 {
                 return;
             }
-            with_task(id, cx, |task: &mut Task| {
+            super::with_task(id, cx, |task: &mut Task| {
                 if task.conflict.as_ref().is_some_and(|c| c.conflict.target == *shown) {
                     task.decide(resolution);
                 }
@@ -54,7 +53,7 @@ pub fn view(id: u64, pending: &PendingConflict, p: &Palette) -> AnyElement {
     let both = t("ops.keep_existing_file_save");
     let all = checkbox(("conflict-all", id), pending.for_all, t("ops.all_remaining_conflicts"), p).passive().on_click(
         move |_, _, cx| {
-            with_task(id, cx, |task| {
+            super::with_task(id, cx, |task| {
                 if let Some(c) = &mut task.conflict {
                     c.for_all = !c.for_all;
                 }

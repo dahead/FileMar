@@ -19,15 +19,6 @@ use gpui::{
 };
 use std::rc::Rc;
 
-/// Runs `f` on task `id` of the global (a button of its card was pressed).
-pub(super) fn with_task(id: u64, cx: &mut App, f: impl FnOnce(&mut Task)) {
-    cx.update_global::<Operations, _>(|ops, _| {
-        if let Some(task) = ops.task_mut(id) {
-            f(task);
-        }
-    });
-}
-
 /// Undoes an operation (the window's Undo).
 pub type Undo = Rc<dyn Fn(&mut Window, &mut App)>;
 
@@ -174,7 +165,7 @@ pub fn sub_line(task: &Task, p: &Palette, cx: &App) -> gpui::Div {
         let failed = filemar_i18n::tn!("ops.items_failed", errors);
         let list = if task.errors_open { t("ops.hide_list") } else { t("ops.show_list") };
         let toggle = look::link(("op-errors", id), list, p)
-            .on_click(move |_, _, cx| with_task(id, cx, |t| t.errors_open = !t.errors_open));
+            .on_click(move |_, _, cx| super::with_task(id, cx, |t| t.errors_open = !t.errors_open));
         // The text is put together on the click, not copied into the link on every frame.
         let copy = look::link(("op-copy", id), t("common.copy"), p)
             .tooltip(Tooltip::text(t("ops.copy_errors_clipboard")))
@@ -220,7 +211,7 @@ fn compare_line(task: &Task, result: &filemar_fs::compare::CompareResult, line: 
     if !result.errors.is_empty() {
         let list = if task.errors_open { t("ops.hide_list") } else { t("ops.show_list") };
         let toggle = look::link(("op-errors", id), list, p)
-            .on_click(move |_, _, cx| with_task(id, cx, |t| t.errors_open = !t.errors_open));
+            .on_click(move |_, _, cx| super::with_task(id, cx, |t| t.errors_open = !t.errors_open));
         line =
             line.child("·").child(filemar_i18n::tn!("ops.items_failed", result.errors.len())).child("·").child(toggle);
     }

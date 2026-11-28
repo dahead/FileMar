@@ -3,16 +3,9 @@
 //! The choices and their order are the ones of the button's menu, so both stay alike.
 
 use super::Root;
+use super::toolbar::Cycle;
 use crate::commands::{Cmd, Command};
 use gpui::{Context, ScrollWheelEvent, Window};
-
-/// What a button steps through.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Cycle {
-    Sort,
-    Group,
-    View,
-}
 
 impl Root {
     /// One step to the next (`forward`) or previous choice of `what`, wrapping around at the ends.

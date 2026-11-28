@@ -11,7 +11,6 @@ pub mod peer_answers;
 pub mod peers;
 mod tray;
 
-
 use filemar_core::launch::Target;
 use filemar_core::session::WindowSession;
 use filemar_platform::instance::Primary;

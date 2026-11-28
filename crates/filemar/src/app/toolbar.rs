@@ -5,7 +5,6 @@
 //! states are the same as in the menus.
 
 use super::Root;
-use super::tool_cycle::Cycle;
 use crate::commands::{Cmd, Command, Menu};
 use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m};
@@ -22,6 +21,14 @@ use gpui::{
     ScrollDelta, ScrollWheelEvent, StatefulInteractiveElement as _, Styled as _, Subscription, Window, anchored,
     deferred, div, prelude::FluentBuilder as _, px,
 };
+
+/// What a button steps through (`tool_cycle.rs`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Cycle {
+    Sort,
+    Group,
+    View,
+}
 
 const NEW_MENU: &[Option<Cmd>] =
     &[Some(Cmd::NewFolder), Some(Cmd::NewTextDocument), None, Some(Cmd::NewTab), Some(Cmd::NewWindow)];

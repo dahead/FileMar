@@ -14,12 +14,12 @@ mod command_state;
 mod commands;
 mod compare;
 mod compare_bar;
-mod compare_files;
+pub(crate) mod compare_files;
 mod compare_result_bar;
 mod compare_work;
 mod context_menu;
 mod dialog;
-mod dnd;
+pub(crate) mod dnd;
 mod external;
 mod file_ops;
 mod filter_field;
@@ -80,9 +80,6 @@ mod update_host;
 mod update_status;
 mod volumes;
 mod window_ops;
-
-pub use compare_files::show_compare_result;
-pub(crate) use dnd::WindowDrops;
 
 use crate::list::{FileList, ListEvent};
 use crate::shared::Shared;
