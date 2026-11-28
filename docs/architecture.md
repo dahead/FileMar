@@ -20,11 +20,9 @@ measured at commit `0d0e358e` (2026-11-28).
 | M8 | the window: Root's parts, command routing | open | `done-arch-window` | – |
 | M9 | final: this document, CLAUDE.md summary, test plan | open | `done-arch` | – |
 
-Where to pick up: M6 after (r) `update`: every service of M6's list is done (part E, M6 notes (a)–(r)). Still
-open in M6's scope before its tag: the statics of L2 services (`archive::REAL_FOLDERS`, `compared::REGISTRY`,
-`drop::HOVER`, `remote_files` `ORPHANS`/`POLLER`/`WATCHED`, `tag_index::WORKERS`, `runner::exit::INSTALLING`) and
-`runner`'s module cycle; then M7. Each finished substep adds its
-commit here and lowers the baseline.
+Where to pick up: M6 (s), the L2 services' statics, `drop` and `runner` (design in part E, M6 notes (s)): the
+first open substep of (s1)–(s6); then the `done-arch-services` tag and M7. Each finished substep adds its commit here
+and lowers the baseline.
 
 Decisions of the approval (2026-11-28):
 - Crate splits: filemar-fs, filemar-scenes, filemar-term, and the translation runtime into filemar-i18n.
@@ -93,6 +91,16 @@ Decisions after M6j (2026-11-28):
   test context (switches, choices, sliders with their release, typed fields with their pause, reset buttons,
   shortcut recording, import and export through answered file dialogs), comparing the settings TOML and what the
   dialog shows after each step, with a sensitivity check; not committed, the result in part E.
+
+Decisions after M6r (2026-11-28):
+- The prefs comparison is run to the end (the code before M6k's code commit against it, with sensitivity checks).
+  Harness sources are kept in the ignored `target/harness-src/`, since the scratch folder is lost with a reboot.
+- Comparison harnesses get a notify mode: a frame is drawn only when GPUI marked the window dirty (a view was
+  notified, the window refreshed), not every step, so a state change without `cx.notify()` leaves the old frame and
+  shows up as a difference. Every comparison from now on runs in this mode (the list and each view in M7, the
+  window's parts in M8), with a sensitivity check that drops one `cx.notify()`.
+- Checks and harness runs are gated on their exit codes: run without pipes or with `set -o pipefail`, so a failing
+  check cannot be hidden.
 
 ## Principles (normative)
 
@@ -1661,6 +1669,40 @@ As built (`update`, M6r): the design above; `Inner` got private fields too (it w
 `phase()` and `checked_at()`. A finished download computes its phase before it takes the lock (nothing else
 happens in between). Order of effects: unchanged. `update` has no findings and is a clean area. Test plan: section
 31.
+
+(s) The L2 services' statics, `drop` and `runner`, design (2026-11-28). A static stays (on the allow list with its
+reason) where threads started without a context must reach it; the others become state that the UI thread owns or
+that is handed to the threads it starts. One commit each:
+- (s1) `runner`: the module cycle of 6 (the children use `Runner`, `Inbound` and the queries in `mod.rs`; `exit` and
+  `tray` call each other). `peers.rs` becomes a leaf: `Peers::start` takes a sender of `PeerEvent`s (a closure)
+  instead of the `Inbox`. `state.rs` (over `peers`): `Runner` with private fields and the methods the children use,
+  `Inbound`, `Inbox`, and the queries `windows_changed`, `refresh_peers`, `hidden_sessions`, `peer_windows`.
+  `tray.rs` over `state`; its menu's events (new window, exit) go to the dispatch in `mod.rs`, so `tray` no longer
+  calls `exit` and `outside`. `outside` over `tray`, `exit` over `tray`, `outside` and `state`, with
+  `last_window_gone`; `peer_answers` over `peers`, `state` and `exit`; `link` (the `Process` port) and `mod.rs`
+  (`start`, the dispatch, a facade) on top. The module's lint allow goes.
+- (s2) `runner::exit::INSTALLING` (only the UI thread reads and writes it): a field of `Runner` (`installing`,
+  `set_installing`).
+- (s3) `drop`: `HOVER` (a thread_local of the UI thread: the target found while painting and the one the badge
+  shows) becomes the GPUI global `DropHover`; every place that reads or writes it has a context (the frame's start
+  in the window's render, the drag-over handlers, the drag's start, the badge's render). `Drag`'s four open fields
+  become private with reads (`paths`, `dirs`, `prepared`, `from_shelf`). The module's lint allow goes.
+- (s4) `compared::REGISTRY` (registered and read on the UI thread, read by the list's loader on its worker): the
+  GPUI global `Compared` (no lock). The loader no longer looks the result up: `Loader::start` takes it for a compare
+  view, looked up by the list on the UI thread when it starts the read (the read ahead of the session's folders
+  reads local folders only and passes none).
+- (s5) `remote_files` (`WATCHED` and `POLLER`: the opened copies of server files and their checking thread;
+  `ORPHANS`: the sender of saved changes whose list is gone): one `EditedCopies` object (an `Arc` of the watched
+  copies and the orphans' sender; its thread starts with the first watched copy), held by the GPUI global made by
+  `start`. `Notify` becomes `EditWatch`, which carries the list's callback and a clone of the `Arc`; the windows make
+  it on the UI thread as they made the callback, and `open_path` on the worker registers the copy through it.
+- (s6) Statics that stay, on the allow list: `archive::REAL_FOLDERS` (the real folders named like archives, written
+  by every folder reader thread and read by path parsing on every thread, also by paint code without a context) and
+  `tag_index::WORKERS` (the tag index thread's address, used by the folder loaders, the metro and landscape scans
+  started from view code without a context, and the tag rewrite worker, like `filemar_remote`'s `HUB`).
+Changes in behavior: none intended. The compare view's result is looked up when its read starts instead of a moment
+later on the worker (the registry changes only on the UI thread, so it holds the same results then). `runner`,
+`drop`, `archive`, `compared`, `remote_files` and `tag_index` become clean areas. Test plan: section 31.
 
 Tags: `done-arch-check` (M0), `done-arch-core-graph` (M1), `done-arch-core` (M2), `done-arch-crates` (M3),
 `done-arch-adapters` (M4), `done-arch-app-base` (M5), `done-arch-services` (M6), `done-arch-list` (M7),
