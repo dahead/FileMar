@@ -8,7 +8,7 @@ use super::super::layout::Layout;
 use super::{NO_BLOCK, Scape, SceneKey, road, unix_now};
 use crate::list::view_cx::{ViewMut, ViewRead};
 use filemar_core::listing::ItemIx;
-use filemar_core::scape::scan::flags;
+use filemar_core::scape::scan::Node;
 use filemar_core::scape::scene::{Owner, RootEntries, RootEntry, Scene};
 use filemar_core::scape::view;
 use filemar_core::settings::ViewMode;
@@ -33,8 +33,8 @@ impl RootEntries for Shown<'_, '_> {
         let it = self.list.core.listing.item(i);
         // A folder's size is its total only once it was calculated.
         let size = if !it.is_dir() || self.list.folder_size_known(i) { it.size } else { 0 };
-        let hidden = if it.is_hidden() { flags::HIDDEN } else { 0 };
-        let flags = hidden | if it.is_link() { flags::LINK } else { 0 };
+        let hidden = if it.is_hidden() { Node::HIDDEN } else { 0 };
+        let flags = hidden | if it.is_link() { Node::LINK } else { 0 };
         let name = self.list.core.listing.name(i);
         RootEntry { name, size, modified: it.modified, folder: it.is_dir(), flags }
     }

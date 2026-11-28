@@ -100,14 +100,14 @@ pub fn layout(
     m: &Metrics,
 ) -> Map {
     let mut map = Map::default();
-    let n = tree.nodes.len();
+    let n = tree.nodes().len();
     if n == 0 {
         return map;
     }
     // Folders below each node; a child always comes after its parent.
     let mut below = vec![0u32; n];
     for i in (1..n).rev() {
-        let node = &tree.nodes[i];
+        let node = &tree.nodes()[i];
         if node.is_folder() && node.parent != NONE {
             below[node.parent as usize] += below[i] + 1;
         }
@@ -117,7 +117,7 @@ pub fn layout(
     let mut w = here.unwrap_or(NONE);
     while w != NONE && (w as usize) < n {
         way[w as usize] = true;
-        w = tree.nodes[w as usize].parent;
+        w = tree.nodes()[w as usize].parent;
     }
     let pick = Pick { tree, below: &below, way: &way, here, unfolded, orientation, m };
     pick.stations(&mut map);
@@ -179,10 +179,10 @@ impl Pick<'_> {
             if st.node == NONE {
                 continue;
             }
-            let node = self.tree.nodes[st.node as usize];
+            let node = self.tree.nodes()[st.node as usize];
             let range = node.first + node.files..node.first + node.files + node.dirs;
             dirs.clear();
-            dirs.extend(range.filter(|&c| self.tree.nodes[c as usize].is_folder()));
+            dirs.extend(range.filter(|&c| self.tree.nodes()[c as usize].is_folder()));
             let Some(&main) = dirs.iter().min_by_key(|&&c| self.bigger(c)) else { continue };
             let all = self.unfolded.contains(&st.node);
             let open = all || st.level == 0 || Some(st.node) == self.here;

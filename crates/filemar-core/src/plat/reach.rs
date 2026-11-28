@@ -47,7 +47,7 @@ pub fn check(level: &Level) -> Vec<Problem> {
     if MAX_RISE + EPS >= JUMP_HEIGHT || !bell::reachable() {
         out.push(Problem::JumpTooLow);
     }
-    for pair in level.terrain.floors.windows(2) {
+    for pair in level.terrain.floors().windows(2) {
         let rise = (pair[1].y - pair[0].y).abs();
         if rise > MAX_RISE + EPS {
             out.push(Problem::Step { x: pair[1].x0, rise });

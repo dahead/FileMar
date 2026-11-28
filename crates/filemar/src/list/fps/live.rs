@@ -113,7 +113,7 @@ impl Fps {
     pub(super) fn count(&self, vcx: &ViewRead<'_>, item: ItemIx) -> Option<u32> {
         let c = &self.counts;
         let node = *c.nodes.get(vcx.core.listing.os_name(item))?;
-        let n = &c.tree.as_deref()?.nodes[node as usize];
+        let n = &c.tree.as_deref()?.nodes()[node as usize];
         (n.kind == NodeKind::Folder { read: true }).then_some(n.entries)
     }
 

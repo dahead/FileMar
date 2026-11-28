@@ -151,7 +151,7 @@ impl Scape {
             }
             Owner::Node(n) => {
                 let Some(tree) = &self.tree else { return };
-                let node = &tree.nodes[n as usize];
+                let node = &tree.nodes()[n as usize];
                 match block.look {
                     Look::File(_) => format::size_human(node.size, &mut out[0]),
                     Look::Platform { read: true } => {

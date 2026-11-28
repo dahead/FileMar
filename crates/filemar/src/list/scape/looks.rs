@@ -12,7 +12,7 @@ use crate::theme::scape::{self as sm, ScapeColors};
 use crate::widgets::controls::rgb;
 use filemar_core::scape::math::{Aabb, vec3};
 use filemar_core::scape::project::{Poly, Projector, faces};
-use filemar_core::scape::scan::flags;
+use filemar_core::scape::scan::Node;
 use filemar_core::scape::scene::Block;
 use filemar_core::tags::TagMask;
 use gpui::{BorderStyle, Bounds, Edges, Pixels, Rgba, Window, px};
@@ -52,17 +52,17 @@ impl Scape {
         let f = block.flags;
         let body = if self.cut(vcx, block.owner) {
             Body::Wire
-        } else if f & flags::LINK != 0 {
+        } else if f & Node::LINK != 0 {
             Body::Shell
-        } else if f & flags::HIDDEN != 0 {
+        } else if f & Node::HIDDEN != 0 {
             Body::Glass
         } else {
             Body::Solid
         };
-        let denied = f & flags::DENIED != 0;
+        let denied = f & Node::DENIED != 0;
         let material = if denied {
             Some(c.denied)
-        } else if f & flags::FOREIGN != 0 {
+        } else if f & Node::FOREIGN != 0 {
             Some(c.foreign)
         } else {
             None

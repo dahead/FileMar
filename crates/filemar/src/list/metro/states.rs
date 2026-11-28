@@ -15,7 +15,7 @@ use crate::ops::clip::CutMark;
 use crate::shared::Shared;
 use filemar_core::folder_colors::Rgb;
 use filemar_core::listing::filter::TextFilter;
-use filemar_core::scape::scan::{NONE, flags};
+use filemar_core::scape::scan::{NONE, Node};
 use filemar_core::settings::ViewMode;
 use filemar_core::tags::{self, TagMask};
 use gpui::{Context, Modifiers};
@@ -79,8 +79,8 @@ impl Metro {
             s.colors.clear();
             if !colors.is_empty() {
                 // A parent always comes before its children, so its path and color are there when they come.
-                let mut paths: Vec<std::path::PathBuf> = Vec::with_capacity(tree.nodes.len());
-                for (i, n) in tree.nodes.iter().enumerate() {
+                let mut paths: Vec<std::path::PathBuf> = Vec::with_capacity(tree.nodes().len());
+                for (i, n) in tree.nodes().iter().enumerate() {
                     let (path, parent) = match n.parent {
                         NONE => (anchor.to_path_buf(), colors.inherited(anchor)),
                         p => (paths[p as usize].join(tree.os_name(i as u32)), s.colors[p as usize]),
@@ -128,13 +128,13 @@ impl Metro {
                     filter.as_ref().is_some_and(|f| f.matches(lower))
                 }
             };
-            sr.marks.resize(tree.nodes.len(), 0);
+            sr.marks.resize(tree.nodes().len(), 0);
             // Children come after their parents: one pass from the end carries "leads to a match" up.
-            for i in (1..tree.nodes.len()).rev() {
+            for i in (1..tree.nodes().len()).rev() {
                 if matches(tree.lower(i as u32)) {
                     sr.marks[i] |= MATCHES | LEADS;
                 }
-                let parent = tree.nodes[i].parent;
+                let parent = tree.nodes()[i].parent;
                 if sr.marks[i] != 0 && parent != NONE {
                     sr.marks[parent as usize] |= LEADS;
                 }
@@ -195,12 +195,12 @@ impl Metro {
     /// Whether node `node` carries the scan's flag `flag`.
     pub(super) fn flag(&self, node: u32, flag: u8) -> bool {
         let tree = self.tree.as_deref();
-        tree.and_then(|t| t.nodes.get(node as usize)).is_some_and(|n| n.flags & flag != 0)
+        tree.and_then(|t| t.nodes().get(node as usize)).is_some_and(|n| n.flags & flag != 0)
     }
 
     /// Whether node `node` is hidden.
     pub(super) fn hidden(&self, node: u32) -> bool {
-        self.flag(node, flags::HIDDEN)
+        self.flag(node, Node::HIDDEN)
     }
 
     /// The search leaves node `node` out: it neither matches nor leads to a match.

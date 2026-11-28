@@ -22,18 +22,6 @@ use std::sync::OnceLock;
 /// No node (the parent of a top folder).
 pub const NONE: u32 = u32::MAX;
 
-/// Bits of [`Node::flags`] (and of a scene block's flags, which add those of the shown items).
-pub mod flags {
-    /// A hidden item (only in the tree when hidden items are shown).
-    pub const HIDDEN: u8 = 1;
-    /// A symbolic link or junction (a folder one is not entered).
-    pub const LINK: u8 = 2;
-    /// A folder that could not be read for lack of permission.
-    pub const DENIED: u8 = 4;
-    /// A folder where another file system is mounted (another disk, a network share): not entered.
-    pub const FOREIGN: u8 = 8;
-}
-
 #[derive(Clone, Copy, Debug)]
 pub struct Limits {
     /// Folder levels read below the shown folder (its subfolders are level 1).
@@ -72,10 +60,8 @@ pub enum NodeKind {
 
 #[derive(Clone, Copy, Debug)]
 pub struct Node {
-    name_start: u32,
-    name_len: u32,
-    /// Length of the lowercase name, which follows the name in [`Tree::names`].
-    lower_len: u32,
+    /// Where its names are in [`Tree::names`].
+    pub(super) name: NameSpan,
     pub parent: u32,
     pub kind: NodeKind,
     /// Bytes of a file; of a folder, the sum of all files read in it and below (also those not placed).
@@ -94,11 +80,30 @@ pub struct Node {
     pub dirs: u32,
     /// Entries of a folder that was read (the shown ones and those left out).
     pub entries: u32,
-    /// What it is beyond its kind ([`flags`]).
+    /// What it is beyond its kind ([`Node::HIDDEN`] …).
     pub flags: u8,
 }
 
+/// A node's name in the tree's name arena: the name, then its lowercase form.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct NameSpan {
+    start: u32,
+    len: u32,
+    /// Length of the lowercase name, which follows the name.
+    lower: u32,
+}
+
 impl Node {
+    // Bits of `flags` (and of a scene block's flags, which add those of the shown items).
+    /// A hidden item (only in the tree when hidden items are shown).
+    pub const HIDDEN: u8 = 1;
+    /// A symbolic link or junction (a folder one is not entered).
+    pub const LINK: u8 = 2;
+    /// A folder that could not be read for lack of permission.
+    pub const DENIED: u8 = 4;
+    /// A folder where another file system is mounted (another disk, a network share): not entered.
+    pub const FOREIGN: u8 = 8;
+
     pub fn is_folder(&self) -> bool {
         matches!(self.kind, NodeKind::Folder { .. })
     }
@@ -107,8 +112,9 @@ impl Node {
 /// The scanned subfolders: node `i < tops` is the shown folder's `i`-th subfolder as passed to [`scan`].
 #[derive(Clone, Debug, Default)]
 pub struct Tree {
-    pub nodes: Vec<Node>,
-    pub tops: u32,
+    nodes: Vec<Node>,
+    /// Node `i < tops` is the shown folder's `i`-th subfolder.
+    tops: u32,
     /// Every name followed by its lowercase form.
     names: String,
     /// Original names that are not valid Unicode (rare), by node. `names` holds a lossy copy.
@@ -116,17 +122,35 @@ pub struct Tree {
 }
 
 impl Tree {
+    pub fn nodes(&self) -> &[Node] {
+        &self.nodes
+    }
+
+    /// The shown folder's subfolders: nodes `0..tops`.
+    pub fn tops(&self) -> u32 {
+        self.tops
+    }
+
+    /// Node `i`, to change its values (a tree built from another one).
+    pub(crate) fn node_mut(&mut self, i: u32) -> &mut Node {
+        &mut self.nodes[i as usize]
+    }
+
+    pub(crate) fn set_tops(&mut self, tops: u32) {
+        self.tops = tops;
+    }
+
     pub fn name(&self, node: u32) -> &str {
-        let n = &self.nodes[node as usize];
-        &self.names[n.name_start as usize..(n.name_start + n.name_len) as usize]
+        let n = &self.nodes[node as usize].name;
+        &self.names[n.start as usize..(n.start + n.len) as usize]
     }
 
     /// The name of `node` in lowercase (per character, as the listing lowercases names, so the filter's text
     /// matches it alike).
     pub fn lower(&self, node: u32) -> &str {
-        let n = &self.nodes[node as usize];
-        let start = (n.name_start + n.name_len) as usize;
-        &self.names[start..start + n.lower_len as usize]
+        let n = &self.nodes[node as usize].name;
+        let start = (n.start + n.len) as usize;
+        &self.names[start..start + n.lower as usize]
     }
 
     /// The name of `node` on disk (differs from [`Tree::name`] only for names that are not valid Unicode).
@@ -212,9 +236,7 @@ impl Tree {
             self.raw_names.push((self.nodes.len() as u32, raw.to_owned()));
         }
         self.nodes.push(Node {
-            name_start,
-            name_len: name.len() as u32,
-            lower_len,
+            name: NameSpan { start: name_start, len: name.len() as u32, lower: lower_len },
             parent,
             kind,
             size,
@@ -337,7 +359,7 @@ pub fn scan(
     for (i, name) in tops.iter().enumerate() {
         let path = root.join(name.as_ref());
         if !limits.mounted_tops && volumes.mount_points.contains(&path) {
-            tree.nodes[i].flags = flags::FOREIGN;
+            tree.nodes[i].flags = Node::FOREIGN;
         } else {
             queue.push_back((i as u32, path, 1));
         }
@@ -360,7 +382,7 @@ pub fn scan(
                 Ok(folder) => folder,
                 Err(e) => {
                     if e.kind() == std::io::ErrorKind::PermissionDenied {
-                        tree.nodes[node as usize].flags |= flags::DENIED;
+                        tree.nodes[node as usize].flags |= Node::DENIED;
                     }
                     continue;
                 }
@@ -384,9 +406,9 @@ pub fn scan(
                     let child_path = path.join(e.raw.as_deref().unwrap_or(OsStr::new(name)));
                     if e.attrs & ATTR_REPARSE == 0 && volumes.enters(reader, &child_path, e.attrs) {
                         queue.push_back((child, child_path, level + 1));
-                    } else if bits & flags::LINK == 0 {
+                    } else if bits & Node::LINK == 0 {
                         // Not a link, yet not entered: a mount point (or a volume mounted in a folder on Windows).
-                        bits |= flags::FOREIGN;
+                        bits |= Node::FOREIGN;
                     }
                 }
                 tree.nodes[child as usize].flags = bits;
@@ -407,8 +429,8 @@ pub fn scan(
 
 /// The [`flags`] an entry's attributes give.
 fn entry_flags(attrs: u32) -> u8 {
-    let hidden = if attrs & ATTR_HIDDEN != 0 { flags::HIDDEN } else { 0 };
-    hidden | if attrs & ATTR_LINK != 0 { flags::LINK } else { 0 }
+    let hidden = if attrs & ATTR_HIDDEN != 0 { Node::HIDDEN } else { 0 };
+    hidden | if attrs & ATTR_LINK != 0 { Node::LINK } else { 0 }
 }
 
 impl Tree {

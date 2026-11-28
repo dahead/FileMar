@@ -96,10 +96,10 @@ impl Scape {
             return self.platform_of(vcx, &names).filter(|&(_, depth)| depth == names.len()).map(|(b, _)| b);
         }
         let h = self.behind.as_deref()?;
-        if path == h.parent {
+        if path == h.parent() {
             return scene.block_of(Owner::Behind(0));
         }
-        let sibling = h.sibling(path.file_name()?).filter(|_| path.parent() == Some(h.parent.as_path()))?;
+        let sibling = h.sibling(path.file_name()?).filter(|_| path.parent() == Some(h.parent()))?;
         scene.block_of(Owner::Behind(sibling))
     }
 }

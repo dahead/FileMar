@@ -98,10 +98,11 @@ impl Live {
 /// The node of `tree` that the folder names `down` lead to below the shown folder.
 pub(super) fn find_node(tree: &Tree, down: &[OsString]) -> Option<u32> {
     let (first, rest) = down.split_first()?;
-    let mut node = (0..tree.tops).find(|&n| tree.os_name(n) == first.as_os_str())?;
+    let mut node = (0..tree.tops()).find(|&n| tree.os_name(n) == first.as_os_str())?;
     for name in rest {
-        node =
-            tree.children(node).find(|&c| tree.nodes[c as usize].is_folder() && tree.os_name(c) == name.as_os_str())?;
+        node = tree
+            .children(node)
+            .find(|&c| tree.nodes()[c as usize].is_folder() && tree.os_name(c) == name.as_os_str())?;
     }
     Some(node)
 }

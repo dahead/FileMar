@@ -115,8 +115,8 @@ impl Scape {
 /// The color of every node of `tree` below `root`: a folder's own, else its parent's (`inherited` above the top
 /// folders); a parent always comes before its children.
 fn node_colors(tree: &Tree, root: &Path, colors: &FolderColors, inherited: Option<Rgb>) -> Vec<Option<Rgb>> {
-    let mut out: Vec<Option<Rgb>> = Vec::with_capacity(tree.nodes.len());
-    for (i, n) in tree.nodes.iter().enumerate() {
+    let mut out: Vec<Option<Rgb>> = Vec::with_capacity(tree.nodes().len());
+    for (i, n) in tree.nodes().iter().enumerate() {
         let parent = if n.parent == NONE { inherited } else { out[n.parent as usize] };
         let own = if n.is_folder() { colors.get(&tree.path(root, i as u32)) } else { None };
         out.push(own.or(parent));

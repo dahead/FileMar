@@ -16,7 +16,7 @@ use crate::theme::metrics as m;
 use crate::theme::metro::{self as tm, MetroColors};
 use filemar_core::i18n::t;
 use filemar_core::metro::{Orientation, Side, StationKind};
-use filemar_core::scape::scan::flags;
+use filemar_core::scape::scan::Node;
 use std::f32::consts::TAU;
 
 /// Opacity of the halo around "YOU".
@@ -148,11 +148,11 @@ impl Metro {
     ) {
         let z = self.camera.zoom;
         let (p, r) = (shape.center(), shape.width() / 2.0);
-        let denied = self.flag(node, flags::DENIED);
+        let denied = self.flag(node, Node::DENIED);
         let (fill, rim) = match () {
             _ if selected => (c.selected, ring.0),
             _ if denied => (c.denied_fill, c.denied),
-            _ if self.flag(node, flags::LINK) => (c.ground, ring.0),
+            _ if self.flag(node, Node::LINK) => (c.ground, ring.0),
             _ => (c.station, ring.0),
         };
         let width = ring.1;

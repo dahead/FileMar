@@ -15,7 +15,7 @@ use crate::theme::plat as tp;
 use filemar_core::listing::ItemIx;
 use filemar_core::listing::changes::Applied;
 use filemar_core::plat::level::TILE_PX;
-use filemar_core::scape::scan::{Limits, NodeKind, Tree, flags, scan};
+use filemar_core::scape::scan::{Limits, Node, NodeKind, Tree, scan};
 use filemar_core::settings::ViewMode;
 use std::collections::{HashMap, HashSet};
 use std::ffi::OsString;
@@ -146,12 +146,12 @@ impl Plat {
 
     fn node(&self, vcx: &ViewRead<'_>, item: ItemIx) -> Option<&filemar_core::scape::scan::Node> {
         let node = *self.scan.nodes.get(vcx.core.listing.os_name(item))?;
-        self.scan.found.tree.as_deref()?.nodes.get(node as usize)
+        self.scan.found.tree.as_deref()?.nodes().get(node as usize)
     }
 
     /// Whether folder `item` denied reading it.
     fn denied(&self, vcx: &ViewRead<'_>, item: ItemIx) -> bool {
-        self.node(vcx, item).is_some_and(|n| n.flags & flags::DENIED != 0)
+        self.node(vcx, item).is_some_and(|n| n.flags & Node::DENIED != 0)
     }
 
     /// The entry count of folder `item`, once read.

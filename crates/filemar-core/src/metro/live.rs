@@ -18,11 +18,11 @@ enum Kid<'a> {
 
 /// Copies node `old` of `tree` into `out` below `parent` (its children are added by the caller).
 fn copy(tree: &Tree, out: &mut Tree, old: u32, parent: u32) -> u32 {
-    let n = tree.nodes[old as usize];
+    let n = tree.nodes()[old as usize];
     let (name, os) = (tree.name(old), tree.os_name(old));
     let raw = (os != OsStr::new(name)).then_some(os);
     let new = out.push(name, raw, parent, n.kind, n.size, n.modified);
-    let m = &mut out.nodes[new as usize];
+    let m = out.node_mut(new);
     (m.own, m.complete, m.entries, m.flags) = (n.own, n.complete, n.entries, n.flags);
     new
 }
@@ -31,10 +31,10 @@ fn copy(tree: &Tree, out: &mut Tree, old: u32, parent: u32) -> u32 {
 /// comes again as a new folder). Nodes keep their order: breadth first, a folder's files before its folders.
 pub fn with_changes(tree: &Tree, node: u32, removed: &[&OsStr], added: &[&OsStr]) -> Tree {
     let mut out = Tree::default();
-    let len = tree.nodes.len() as u32;
-    out.tops = tree.tops.min(len);
+    let len = tree.nodes().len() as u32;
+    out.set_tops(tree.tops().min(len));
     let mut queue = VecDeque::new();
-    for top in 0..out.tops {
+    for top in 0..out.tops() {
         let new = copy(tree, &mut out, top, NONE);
         queue.push_back((top, new));
     }
@@ -46,8 +46,8 @@ pub fn with_changes(tree: &Tree, node: u32, removed: &[&OsStr], added: &[&OsStr]
         }
     }
     while let Some((old, new)) = queue.pop_front() {
-        let o = tree.nodes[old as usize];
-        let first = out.nodes.len() as u32;
+        let o = tree.nodes()[old as usize];
+        let first = out.nodes().len() as u32;
         for c in o.first..o.first + o.files {
             copy(tree, &mut out, c, new);
         }
@@ -78,7 +78,7 @@ pub fn with_changes(tree: &Tree, node: u32, removed: &[&OsStr], added: &[&OsStr]
                 }
             }
         }
-        let m = &mut out.nodes[new as usize];
+        let m = out.node_mut(new);
         (m.first, m.files, m.dirs) = (first, o.files, kids.len() as u32);
         if old == node {
             m.entries = (m.entries + m.dirs).saturating_sub(o.dirs);
@@ -89,10 +89,10 @@ pub fn with_changes(tree: &Tree, node: u32, removed: &[&OsStr], added: &[&OsStr]
 
 /// The node of `new` that stands for each node of `old` (found by its names from the top; `NONE`: gone).
 pub fn remap(old: &Tree, new: &Tree) -> Vec<u32> {
-    let mut map = vec![NONE; old.nodes.len()];
-    let tops = 0..new.tops.min(new.nodes.len() as u32);
-    for i in 0..old.nodes.len() {
-        let parent = old.nodes[i].parent;
+    let mut map = vec![NONE; old.nodes().len()];
+    let tops = 0..new.tops().min(new.nodes().len() as u32);
+    for i in 0..old.nodes().len() {
+        let parent = old.nodes()[i].parent;
         let mut among = match parent {
             NONE => tops.clone(),
             p if map[p as usize] == NONE => continue,

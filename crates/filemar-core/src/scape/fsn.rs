@@ -9,7 +9,7 @@
 
 use super::math::{Aabb, vec3};
 use super::scan::Tree;
-use super::scan::{Limits, NodeKind, flags};
+use super::scan::{Limits, Node, NodeKind};
 use super::scene::{
     BLOCK, Block, CELL, Ctx, Dir, Group, LINK_Y, Link, Look, MARGIN, MIN_PLATFORM, Member, Owner, Road, RootEntries,
     Scene, Stub, file_height, patina,
@@ -120,7 +120,7 @@ fn place<E: RootEntries + ?Sized>(scene: &mut Scene, ctx: &Ctx<E>, dir: Dir, m: 
             let child_cx = x + cm.sub_w / 2.0;
             let front = vec3(child_cx, LINK_Y, row_near);
             // The wire to a link or to another file system is dashed.
-            lines.push(([fan, front], ctx.flags(*child) & (flags::LINK | flags::FOREIGN) != 0));
+            lines.push(([fan, front], ctx.flags(*child) & (Node::LINK | Node::FOREIGN) != 0));
             let mut way = vec![origin];
             if k > 0 {
                 way.extend([vec3(spine, LINK_Y, back), fan]);
@@ -213,6 +213,6 @@ fn own_size<E: RootEntries + ?Sized>(ctx: &Ctx<E>, dir: Dir) -> Option<u64> {
         let e = ctx.entries;
         return Some((0..e.count()).filter(|&r| !e.is_folder(r)).map(|r| e.entry(r).size).sum());
     }
-    let node = &ctx.tree?.nodes[dir.node? as usize];
+    let node = &ctx.tree?.nodes()[dir.node? as usize];
     (node.kind == NodeKind::Folder { read: true }).then_some(node.own)
 }

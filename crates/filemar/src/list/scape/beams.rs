@@ -172,21 +172,21 @@ impl Scape {
         let applies = self.is_landscape(vcx) && vcx.core.mode() != ViewMode::Fsn && text.is_some();
         let Some(tree) = self.tree.as_deref().filter(|_| applies) else { return kept };
         let Some(filter) = TextFilter::new(text.unwrap_or_default()) else { return kept };
-        let mut hit = vec![false; tree.tops as usize];
+        let mut hit = vec![false; tree.tops() as usize];
         let mut lower = String::new();
-        for n in tree.tops..tree.nodes.len() as u32 {
+        for n in tree.tops()..tree.nodes().len() as u32 {
             lower.clear();
             lower.extend(tree.name(n).chars().flat_map(char::to_lowercase));
             if !filter.matches(&lower) {
                 continue;
             }
             let mut top = n;
-            while tree.nodes[top as usize].parent != NONE {
-                top = tree.nodes[top as usize].parent;
+            while tree.nodes()[top as usize].parent != NONE {
+                top = tree.nodes()[top as usize].parent;
             }
             hit[top as usize] = true;
         }
-        kept.extend((0..tree.tops).filter(|&t| hit[t as usize]).map(|t| tree.name(t).to_owned()));
+        kept.extend((0..tree.tops()).filter(|&t| hit[t as usize]).map(|t| tree.name(t).to_owned()));
         kept
     }
 }

@@ -11,7 +11,7 @@ use super::super::geom::V2;
 use super::Metro;
 use crate::list::view_cx::{ViewMut, ViewRead};
 use filemar_core::listing::ItemIx;
-use filemar_core::scape::scan::{NONE, NodeKind, flags};
+use filemar_core::scape::scan::{NONE, Node, NodeKind};
 use gpui::Context;
 use std::collections::HashMap;
 use std::ffi::OsStr;
@@ -132,15 +132,15 @@ impl Metro {
     /// The tooltip of the station of tree node `node`: its name, whether it is a link, without access or another file
     /// system, and of a read folder its entries, size and newest change.
     pub(in crate::list) fn tip_text(&self, node: u32) -> String {
-        let Some(tree) = self.tree.as_deref().filter(|t| (node as usize) < t.nodes.len()) else {
+        let Some(tree) = self.tree.as_deref().filter(|t| (node as usize) < t.nodes().len()) else {
             return String::new();
         };
         let mut text = if node == 0 { self.top_name().to_owned() } else { tree.name(node).to_owned() };
-        let n = tree.nodes[node as usize];
+        let n = tree.nodes()[node as usize];
         let states = [
-            (flags::LINK, filemar_core::tr_mark!("metro.link")),
-            (flags::DENIED, filemar_core::tr_mark!("metro.denied")),
-            (flags::FOREIGN, filemar_core::tr_mark!("metro.foreign")),
+            (Node::LINK, filemar_core::tr_mark!("metro.link")),
+            (Node::DENIED, filemar_core::tr_mark!("metro.denied")),
+            (Node::FOREIGN, filemar_core::tr_mark!("metro.foreign")),
         ];
         for (flag, id) in states {
             if n.flags & flag != 0 {
@@ -250,7 +250,7 @@ impl Metro {
         }
         let Some(s) = self.station_at(p) else { return Some(vcx.core.folder().to_path_buf()) };
         let node = self.map.stations[s as usize].node;
-        if self.flag(node, filemar_core::scape::scan::flags::DENIED) {
+        if self.flag(node, filemar_core::scape::scan::Node::DENIED) {
             return None;
         }
         let path = self.path(node).filter(|path| !dragged.contains(path))?;

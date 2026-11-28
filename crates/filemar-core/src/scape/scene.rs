@@ -62,7 +62,7 @@ pub struct Block {
     pub look: Look,
     /// How old it looks: 0 (changed just now) to 1 (years ago), see [`patina`].
     pub patina: f32,
-    /// Hidden, link, no access, another file system (`scan::flags`).
+    /// Hidden, link, no access, another file system (`scan::Node::HIDDEN` …).
     pub flags: u8,
 }
 
@@ -107,7 +107,7 @@ pub struct RootEntry<'a> {
     /// Last write time, seconds since the Unix epoch (0 = unknown).
     pub modified: i64,
     pub folder: bool,
-    /// Hidden or a link (`scan::flags`).
+    /// Hidden or a link (`scan::Node::HIDDEN` …).
     pub flags: u8,
 }
 
@@ -308,7 +308,7 @@ impl Scene {
         let max = vec3(cx + m.w / 2.0, m.h, near);
         let read = dir.owner == Owner::Root
             || dir.node.is_some_and(|n| {
-                ctx.tree.is_some_and(|t| t.nodes[n as usize].kind != NodeKind::Folder { read: false })
+                ctx.tree.is_some_and(|t| t.nodes()[n as usize].kind != NodeKind::Folder { read: false })
             });
         let first = self.blocks.len() as u32;
         let platform = Aabb { min, max };
@@ -397,7 +397,7 @@ impl Scene {
 
 impl<'a, E: RootEntries + ?Sized> Ctx<'a, E> {
     pub(super) fn new(entries: &'a E, tree: Option<&'a Tree>, now: i64) -> Self {
-        let tops = tree.map_or_else(HashMap::new, |t| (0..t.tops).map(|n| (t.name(n), n)).collect());
+        let tops = tree.map_or_else(HashMap::new, |t| (0..t.tops()).map(|n| (t.name(n), n)).collect());
         let root_files = (0..entries.count()).filter(|&row| !entries.is_folder(row)).count();
         Ctx { entries, root_files, tree, tops, now }
     }
@@ -413,9 +413,9 @@ impl<'a, E: RootEntries + ?Sized> Ctx<'a, E> {
                 }
             }
             (_, Some(node), Some(t)) => {
-                let n = &t.nodes[node as usize];
+                let n = &t.nodes()[node as usize];
                 for c in n.first..n.first + n.files {
-                    let child = &t.nodes[c as usize];
+                    let child = &t.nodes()[c as usize];
                     if let NodeKind::File(class) = child.kind {
                         f(Owner::Node(c), child.size, child.modified, class, child.flags);
                     }
@@ -432,14 +432,14 @@ impl<'a, E: RootEntries + ?Sized> Ctx<'a, E> {
             Owner::Row(row) => self.entries.entry(row as usize).flags,
             _ => 0,
         };
-        item | dir.node.zip(self.tree).map_or(0, |(n, t)| t.nodes[n as usize].flags)
+        item | dir.node.zip(self.tree).map_or(0, |(n, t)| t.nodes()[n as usize].flags)
     }
 
     /// The size and newest change of `dir` as far as known: the root sums its items (a folder by its calculated
     /// total, else by the scan), a subfolder takes its calculated total or the scan's sum.
     pub(super) fn facts(&self, dir: Dir) -> Facts {
         let scanned =
-            |n: u32| self.tree.map(|t| &t.nodes[n as usize]).filter(|n| n.kind != NodeKind::Folder { read: false });
+            |n: u32| self.tree.map(|t| &t.nodes()[n as usize]).filter(|n| n.kind != NodeKind::Folder { read: false });
         match dir.owner {
             Owner::Root => {
                 let mut facts = Facts { size: Some(0), exact: true, modified: 0 };
@@ -474,7 +474,7 @@ impl<'a, E: RootEntries + ?Sized> Ctx<'a, E> {
                 }
             }
             Owner::Node(n) => {
-                let modified = self.tree.map_or(0, |t| t.nodes[n as usize].modified);
+                let modified = self.tree.map_or(0, |t| t.nodes()[n as usize].modified);
                 match scanned(n) {
                     Some(node) => Facts { size: Some(node.size), exact: node.complete, modified },
                     None => Facts { size: None, exact: false, modified },
@@ -487,7 +487,7 @@ impl<'a, E: RootEntries + ?Sized> Ctx<'a, E> {
     pub(super) fn file_count(&self, dir: Dir) -> usize {
         match (dir.owner, dir.node, self.tree) {
             (Owner::Root, _, _) => self.root_files.min(MAX_ROOT_FILES),
-            (_, Some(node), Some(t)) => t.nodes[node as usize].files as usize,
+            (_, Some(node), Some(t)) => t.nodes()[node as usize].files as usize,
             _ => 0,
         }
     }
@@ -500,7 +500,7 @@ impl<'a, E: RootEntries + ?Sized> Ctx<'a, E> {
                 (files.saturating_sub(MAX_ROOT_FILES) + dirs.saturating_sub(MAX_ROOT_DIRS)) as u32
             }
             (_, Some(node), Some(t)) => {
-                let n = &t.nodes[node as usize];
+                let n = &t.nodes()[node as usize];
                 n.entries.saturating_sub(n.files + n.dirs)
             }
             _ => 0,
@@ -518,7 +518,7 @@ impl<'a, E: RootEntries + ?Sized> Ctx<'a, E> {
                 })
                 .collect(),
             (_, Some(node), Some(t)) => {
-                let n = &t.nodes[node as usize];
+                let n = &t.nodes()[node as usize];
                 (n.first + n.files..n.first + n.files + n.dirs)
                     .map(|c| Dir { owner: Owner::Node(c), node: Some(c) })
                     .collect()

@@ -20,13 +20,13 @@ impl Scape {
     /// The picked scanned items: path and whether it is a folder.
     pub(in crate::list) fn picked_paths(&self, vcx: &ViewRead<'_>) -> Vec<(PathBuf, bool)> {
         let Some(tree) = self.tree.as_deref() else { return Vec::new() };
-        self.picked.iter().map(|&n| (tree.path(vcx.core.folder(), n), tree.nodes[n as usize].is_folder())).collect()
+        self.picked.iter().map(|&n| (tree.path(vcx.core.folder(), n), tree.nodes()[n as usize].is_folder())).collect()
     }
 
     /// Number of picked scanned folders.
     pub(in crate::list) fn picked_folders(&self) -> usize {
         let Some(tree) = self.tree.as_deref() else { return 0 };
-        self.picked.iter().filter(|&&n| tree.nodes[n as usize].is_folder()).count()
+        self.picked.iter().filter(|&&n| tree.nodes()[n as usize].is_folder()).count()
     }
 
     /// Picks the scanned item `node` alone, or (`toggle`) adds or removes it; the list's selection goes.

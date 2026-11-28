@@ -224,7 +224,7 @@ impl Scape {
                 let dragging_items = press.button == MouseButton::Left && matches!(press.owner, Some(Owner::Row(_)));
                 if press.moved >= sm::DRAG_THRESHOLD && !dragging_items {
                     self.user_moved();
-                    self.camera.turn(d.x * sm::LOOK_PER_PIXEL, -d.y * sm::LOOK_PER_PIXEL);
+                    self.camera = self.camera.turned(d.x * sm::LOOK_PER_PIXEL, -d.y * sm::LOOK_PER_PIXEL);
                     cx.notify();
                 }
                 return;

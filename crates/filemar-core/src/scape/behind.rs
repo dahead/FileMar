@@ -47,17 +47,27 @@ pub struct BehindEntry {
 /// siblings after it (nearest first) and the parent's files (largest first).
 #[derive(Clone, Debug, Default)]
 pub struct Hinterland {
-    pub parent: PathBuf,
-    pub entries: Vec<BehindEntry>,
+    parent: PathBuf,
+    entries: Vec<BehindEntry>,
     before: usize,
     after: usize,
     /// Entries of the parent not shown (limits, hidden items).
-    pub more: u32,
+    more: u32,
     /// Bytes of all the parent's own files (also those not placed).
-    pub(crate) files_size: u64,
+    files_size: u64,
 }
 
 impl Hinterland {
+    /// The parent folder.
+    pub fn parent(&self) -> &Path {
+        &self.parent
+    }
+
+    /// Bytes of entry `i`.
+    pub fn size(&self, i: u32) -> u64 {
+        self.entries[i as usize].size
+    }
+
     pub fn name(&self, i: u32) -> &str {
         &self.entries[i as usize].name
     }

@@ -45,14 +45,17 @@ impl Camera {
         self.right().cross(self.forward())
     }
 
-    pub fn turn(&mut self, d_yaw: f32, d_pitch: f32) {
-        self.yaw = (self.yaw + d_yaw).rem_euclid(TAU);
-        self.pitch = (self.pitch + d_pitch).clamp(-MAX_PITCH, MAX_PITCH);
+    /// This pose turned by `d_yaw` and `d_pitch` (the pitch kept short of straight up and down).
+    pub fn turned(self, d_yaw: f32, d_pitch: f32) -> Camera {
+        let yaw = (self.yaw + d_yaw).rem_euclid(TAU);
+        Camera { yaw, pitch: (self.pitch + d_pitch).clamp(-MAX_PITCH, MAX_PITCH), ..self }
     }
 
-    pub fn translate(&mut self, delta: Vec3) {
-        self.pos = self.pos + delta;
-        self.pos.y = self.pos.y.max(MIN_EYE_HEIGHT);
+    /// This pose moved by `delta` (never below the lowest eye height).
+    pub fn moved(self, delta: Vec3) -> Camera {
+        let mut pos = self.pos + delta;
+        pos.y = pos.y.max(MIN_EYE_HEIGHT);
+        Camera { pos, ..self }
     }
 
     /// The pose a fraction `t` (0..=1) of the way from `self` to `to` (the shorter way round for the yaw).

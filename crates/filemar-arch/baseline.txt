@@ -398,13 +398,9 @@ mixed-fields filemar_core::Comparison 4
 mixed-fields filemar_core::Ctx 3
 mixed-fields filemar_core::FileItem 6
 mixed-fields filemar_core::FileRow 2
-mixed-fields filemar_core::Hinterland 4
-mixed-fields filemar_core::MapFrame 1
 mixed-fields filemar_core::Skyline 11
 mixed-fields filemar_core::Table 5
-mixed-fields filemar_core::Tree 2
 mixed-fields filemar_core::compare_files::collect::Entry 2
-mixed-fields filemar_core::scape::scan::Node 11
 object-with-children filemar::Anim 1
 object-with-children filemar::Calendar 7
 object-with-children filemar::Dialogs 1
@@ -433,7 +429,6 @@ object-with-children filemar::Timeline 16
 object-with-children filemar::preview::Preview 9
 object-with-children filemar_core::Builder 3
 object-with-children filemar_core::Comparison 1
-object-with-children filemar_core::Tree 1
 open-field-use filemar::BarState 26
 open-field-use filemar::NavBar 28
 open-field-use filemar::Operations 7
@@ -498,7 +493,6 @@ open-object filemar::shelf::motion::Rows 1
 open-object filemar::tabs::drag::Drag 7
 open-object filemar::widgets::pen::Pen 3
 open-object filemar_core::Body 8
-open-object filemar_core::Camera 3
 open-object filemar_core::Candidates 4
 open-object filemar_core::CompareResult 10
 open-object filemar_core::Comparison 4
@@ -506,8 +500,6 @@ open-object filemar_core::Player 6
 open-object filemar_core::Room 10
 open-object filemar_core::Scene 7
 open-object filemar_core::Skyline 11
-open-object filemar_core::Terrain 1
-open-object filemar_core::Tree 2
 open-object filemar_i18n::Catalog 3
 pub-mod filemar_core::calendar::days 1
 pub-mod filemar_core::calendar::patch 1
@@ -555,7 +547,6 @@ pub-mod filemar_core::scape::math 1
 pub-mod filemar_core::scape::project 1
 pub-mod filemar_core::scape::route 1
 pub-mod filemar_core::scape::scan 1
-pub-mod filemar_core::scape::scan::flags 1
 pub-mod filemar_core::scape::scene 1
 pub-mod filemar_core::scape::sky 1
 pub-mod filemar_core::scape::steps 1
@@ -767,7 +758,6 @@ type-fields filemar::list::plat::render::Scene 18
 type-fields filemar::prefs::rows::Rows 13
 type-fields filemar::sidebar::Row 14
 type-fields filemar_core::Skyline 13
-type-fields filemar_core::scape::scan::Node 14
 type-methods filemar::Calendar 54
 type-methods filemar::Chrome 35
 type-methods filemar::FileList 339

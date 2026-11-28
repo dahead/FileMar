@@ -52,10 +52,15 @@ pub struct Floor {
 /// The floors of a level, built from left to right without gaps.
 #[derive(Clone, Debug, Default)]
 pub struct Terrain {
-    pub floors: Vec<Floor>,
+    floors: Vec<Floor>,
 }
 
 impl Terrain {
+    /// The floors from left to right.
+    pub fn floors(&self) -> &[Floor] {
+        &self.floors
+    }
+
     /// Where the next floor starts.
     pub fn end(&self) -> f32 {
         self.floors.last().map_or(0.0, |f| f.x1)

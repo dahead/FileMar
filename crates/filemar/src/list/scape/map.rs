@@ -37,7 +37,7 @@ impl Scape {
         let max = sm::MAP_MAX.min(area.width().min(area.height()) * sm::MAP_SHARE) - 2.0 * sm::MAP_PAD;
         let frame = on.then(|| MapFrame::fit(&self.scene, max, sm::MAP_MIN_SIDE)).flatten();
         self.map.shown = frame.filter(|_| max >= sm::MAP_MIN_SIDE).map(|f| {
-            let size = v2(f.size[0], f.size[1]);
+            let size = v2(f.size()[0], f.size()[1]);
             let min = v2(area.right() - sm::MAP_MARGIN - size.x - 2.0 * sm::MAP_PAD, area.top() + sm::MAP_MARGIN);
             let panel = Rect::from_min_size(min, size + v2(2.0, 2.0) * sm::MAP_PAD);
             (panel, Rect::from_min_size(min + v2(sm::MAP_PAD, sm::MAP_PAD), size), f)

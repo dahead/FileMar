@@ -98,7 +98,7 @@ impl Timeline {
     /// The count of entries of folder `item`, once its scan read it.
     pub(super) fn folder_count(&self, vcx: &ViewRead<'_>, item: ItemIx) -> Option<u32> {
         let node = *self.folder_nodes.get(vcx.core.listing.os_name(item))?;
-        let n = &self.folders.as_deref()?.nodes[node as usize];
+        let n = &self.folders.as_deref()?.nodes()[node as usize];
         (n.kind == NodeKind::Folder { read: true }).then_some(n.entries)
     }
 }

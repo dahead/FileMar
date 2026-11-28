@@ -260,7 +260,7 @@ impl Metro {
         let mut n = node;
         while n != 0 && n != NONE {
             chain.push(n);
-            n = tree.nodes[n as usize].parent;
+            n = tree.nodes()[n as usize].parent;
         }
         let mut path = anchor.clone();
         for &n in chain.iter().rev() {
@@ -273,7 +273,7 @@ impl Metro {
     pub(super) fn node_of(tree: &Tree, anchor: &Path, path: &Path) -> Option<u32> {
         let mut node = 0;
         for part in path.strip_prefix(anchor).ok()?.iter() {
-            let n = &tree.nodes[node as usize];
+            let n = &tree.nodes()[node as usize];
             let dirs = n.first + n.files..n.first + n.files + n.dirs;
             node = dirs.into_iter().find(|&c| tree.os_name(c) == part)?;
         }

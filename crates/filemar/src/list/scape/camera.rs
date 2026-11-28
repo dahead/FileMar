@@ -64,7 +64,7 @@ impl Scape {
             let dt = self.last_step.map_or(0.0, |t| (now - t) as f32).min(0.1);
             let speed = sm::WALK_SPEED * if shift { sm::SPRINT_FACTOR } else { 1.0 };
             self.user_moved();
-            self.camera.translate(dir * (speed * dt));
+            self.camera = self.camera.moved(dir * (speed * dt));
             self.last_step = Some(now);
         } else {
             self.last_step = None;
@@ -89,7 +89,7 @@ impl Scape {
 
     pub(in crate::list) fn dolly(&mut self, notches: f32, cx: &mut Context<FileList>) {
         self.user_moved();
-        self.camera.translate(self.camera.forward() * (notches * sm::WHEEL_STEP));
+        self.camera = self.camera.moved(self.camera.forward() * (notches * sm::WHEEL_STEP));
         cx.notify();
     }
 

@@ -12,7 +12,7 @@ pub struct MapFrame {
     /// The ground point at the panel's top left corner.
     origin: [f32; 2],
     scale: f32,
-    pub size: [f32; 2],
+    size: [f32; 2],
 }
 
 impl MapFrame {
@@ -31,6 +31,11 @@ impl MapFrame {
     }
 
     /// Pixels per world unit.
+    /// Width and height of the map.
+    pub fn size(&self) -> [f32; 2] {
+        self.size
+    }
+
     pub fn scale(&self) -> f32 {
         self.scale
     }

@@ -113,15 +113,15 @@ impl Level {
             let class = class_of(e.size);
             let y = GROUND - f32::from(class);
             if e.sign != Sign::None && last != Some(e.sign) {
-                let gap_y = t.floors.last().map_or(GROUND, |f| f.y).max(y);
+                let gap_y = t.floors().last().map_or(GROUND, |f| f.y).max(y);
                 t.push(GAP_W, gap_y, FloorKind::Gap, GROUND);
-                let f = t.floors[t.floors.len() - 1];
+                let f = t.floors()[t.floors().len() - 1];
                 l.posts.push(Post { x: f32::midpoint(f.x0, f.x1), sign: e.sign, pos });
                 l.zones.push(f.x0);
             }
             last = Some(e.sign);
             t.push(FILE_W, y, FloorKind::Pedestal, GROUND);
-            let f = t.floors[t.floors.len() - 1];
+            let f = t.floors()[t.floors().len() - 1];
             if e.hidden {
                 match l.secrets.last_mut() {
                     Some(prev) if (prev.1 - f.x0).abs() < 0.01 => prev.1 = f.x1,

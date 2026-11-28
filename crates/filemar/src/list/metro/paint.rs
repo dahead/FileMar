@@ -16,7 +16,7 @@ use crate::theme::metro::{self as tm, MetroColors};
 use crate::theme::{metrics as m, mix};
 use filemar_core::listing::ItemIx;
 use filemar_core::metro::{Orientation, layout};
-use filemar_core::scape::scan::flags;
+use filemar_core::scape::scan::Node;
 use gpui::{BorrowAppContext as _, Context, Hitbox, Window};
 
 /// Screen room around the view in which stations and lines are still drawn (names reach out).
@@ -127,7 +127,7 @@ impl Metro {
             let max = if horizontal { tm::LABEL_MAX_HORIZONTAL } else { tm::LABEL_MAX };
             self.labels.clear();
             self.labels.extend(
-                (0..tree.nodes.len() as u32)
+                (0..tree.nodes().len() as u32)
                     .map(|n| tree.name(n).chars().map(|c| pt.glyph_width(c, Size::Map)).sum::<f32>().min(max)),
             );
         }
@@ -190,10 +190,10 @@ impl Metro {
             if !view.intersects(Rect::from_two_pos(a, b)) {
                 continue;
             }
-            let foreign = self.flag(st.node, flags::FOREIGN);
+            let foreign = self.flag(st.node, Node::FOREIGN);
             let color = if foreign { c.foreign } else { c.line_in(st.line, self.color(st.node)) };
             let color = faded(color, self.alpha(st.node));
-            if foreign || self.flag(st.node, flags::LINK) {
+            if foreign || self.flag(st.node, Node::LINK) {
                 dashed(pt, a, b, width, color, z);
             } else {
                 pt.polyline(&[a, b], width, color);

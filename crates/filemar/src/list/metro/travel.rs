@@ -52,12 +52,12 @@ impl Glide {
         if duration <= 0.0 || old.stations.is_empty() {
             return None;
         }
-        let n = tree.nodes.len();
+        let n = tree.nodes().len();
         let mut was: Vec<Option<(f32, f32)>> = vec![None; n];
         for st in old.stations.iter().filter(|st| (st.node as usize) < n) {
             was[st.node as usize] = Some((st.d, st.b));
         }
-        let parent = |node: u32| tree.nodes[node as usize].parent;
+        let parent = |node: u32| tree.nodes()[node as usize].parent;
         let place = |mut node: u32| {
             while node != NONE && (node as usize) < n {
                 if let Some(p) = was[node as usize] {
