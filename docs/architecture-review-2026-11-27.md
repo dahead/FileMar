@@ -563,6 +563,28 @@ between, say, the platformer and the selection. The view modules touch `sel`, `l
 Suggestion: when a file is split for the limit, split out a type with its own interface where the code allows it
 (A1 and A6 are the main candidates), so the limit also bounds coupling.
 
+Design (2026-11-28), for `Root` (A1 already split `FileList`):
+- `Root` holds its parts as fields (`fops`, `chrome`, `dialogs`, `previews`, `compare`, `find`, `split`, `shelf`,
+  `side`, the menus). Behavior that reads and changes one part only moves into that part's own `impl`, in the
+  part's module, taking the `cx: &mut Context<Root>` (or `&App`) it needs as a parameter: GPUI hands the context
+  separately, so `self.compare.cancel(cx)` borrows one field and nothing else. The part's fields become private to
+  its module, so the other `impl Root` files can only use its methods; that is the narrow interface. What
+  coordinates several parts (a command that touches the list, the chrome and the operations) stays an `impl Root`
+  method: the window glue.
+- One part per commit, smallest first: split, side column, shelf, compare, find, previews, menus (menu bar, tool
+  menu, palette), chrome, dialogs, file operations. A Root method that calls only one part's methods after the move
+  may stay as a thin forward where commands or other modules call it by name; otherwise its callers call the part.
+- `FileList`'s view command wrappers (`fps_show_automap`, `plat_pick_up_selection`, `fsn_prune`, … 31 methods in
+  the views' `list_view.rs`, `across.rs`, `metro/board.rs`): `ListView` gets `fn command(&mut self, vcx, cmd: Cmd,
+  cx) -> bool` (handled) and `fn command_state(&self, vcx, cmd: Cmd) -> Option<bool>` (enabled; `None` = not this
+  view's command); `FileList::view_command(cmd, cx)` and `view_command_state(cmd)` call the active view through
+  `with_view` / `read_view`, and `app/list_glue.rs` / `command_state.rs` send the views' commands there. Queries
+  used for other things than commands (`plat_carries` for a drag, …) stay readers through `read_views`.
+- Numbers to report: `impl Root` files and methods, fields of each part visible outside its module, `FileList`'s
+  view wrappers.
+- Risks: behavior stays; the parts' private fields will expose places where another module reached in, which then
+  get a method (or stay glue).
+
 ## Minor items
 
 - N1 – Unused `pub` functions (rustc does not report unused `pub` items of a workspace crate): `filter_indices`,
