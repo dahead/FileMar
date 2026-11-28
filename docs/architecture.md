@@ -15,7 +15,7 @@ measured at commit `0d0e358e` (2026-11-28).
 | M3 | crate splits: i18n runtime, filemar-term, filemar-fs (with its ports), filemar-scenes; then ports, fs's contexts | done 2026-11-28 | `done-arch-crates` | before M3: `de4abacc`, `c294446a`, `168e2860`; (a) `c75b8729`; (b) `fda2f66b`, `980d7bed`, `4da90c23`; before (c): `9b56ff11`; (c) `8bfcea43`, `0423de26`; after (c): `f2903c2b`; (d) `5f1303c7`; (e) `9d24f22b`; (f) `84ff97c4` |
 | M4 | platform and remote adapters | done 2026-11-28 | `done-arch-adapters` | (a) `9a9afe12`, (b) `7c7aca05`, (c) `31a62317`, (d) `6ce2e7d8` |
 | M5 | app module cycles first, then app base: theme, anim, widgets, commands, shared, workers, `pub(crate)` | done 2026-11-28 | `done-arch-app-base` | (0a) `55b9b9a8`, (0b) `b94738e5`, (0c) `afc27aa0`, (0d) `672c28b0`, (0e) `19971134`; (a) `a387a7a0`; (b) in (0a); (c) `1cd85f2d`; (d) `ba197c53`; (e) `11be69c8` |
-| M6 | app services and feature UIs (ops, icons, tabs, terminal, dialogs, prefs, …) | in progress | `done-arch-services` | (a) `2f779c64`, (b) `ba6f8c87`, (c) `48ad6c53`, (d) `acf0ad10`, (e) `499c4770`, (f) `7eb44013` |
+| M6 | app services and feature UIs (ops, icons, tabs, terminal, dialogs, prefs, …) | in progress | `done-arch-services` | (a) `2f779c64`, (b) `ba6f8c87`, (c) `48ad6c53`, (d) `acf0ad10`, (e) `499c4770`, (f) `7eb44013`, `7637c4ad` |
 | M7 | the file list: timing harness, ListCore, FileList, the eight views | open | `done-arch-list` | – |
 | M8 | the window: Root's parts, command routing | open | `done-arch-window` | – |
 | M9 | final: this document, CLAUDE.md summary, test plan | open | `done-arch` | – |
@@ -1232,7 +1232,7 @@ index where they need them) instead of `&TabStrip`, so neither depends on the st
 methods, 6 fields; `TabBar` 28 and 11; `Tab` 27 and 8; `TabStrip` 27 and 5; no file over 400 lines. The bar's
 layout is a `BarFrame` record (items, units, chip widths, ghost, strip, tab width, the tab dropped onto), read through
 `TabBar::frame`; the tab bar's elements borrow its items instead of taking and returning the buffer. The tab id
-counter `NEXT_ID` first moved with `Tab` into `tabs/tab.rs` as a baseline finding; afterwards (`TABIDCOMMIT`) tabs take
+counter `NEXT_ID` first moved with `Tab` into `tabs/tab.rs` as a baseline finding; afterwards (`7637c4ad`) tabs take
 their ids from fs's `ids` context (`ids::next_number`, a `u64` from the same process-wide counter as `ids::new_id`,
 never 0), which keeps them unique across the windows of the process, so the static is gone and `tabs` is a clean
 area. Order of effects that changed: renaming or recoloring a group that does not exist marks the tabs changed (one
