@@ -178,8 +178,8 @@ impl Network for LinuxPlatform {
         None
     }
 
-    fn server_schemes(&self) -> &'static [filemar_core::cloud::Scheme] {
-        use filemar_core::cloud::Scheme;
+    fn server_schemes(&self) -> &'static [filemar_core::remote::Scheme] {
+        use filemar_core::remote::Scheme;
         // SFTP and FTP are not mounted: filemar speaks them itself on both systems (`filemar-remote`).
         &[Scheme::Smb, Scheme::Dav, Scheme::Davs]
     }

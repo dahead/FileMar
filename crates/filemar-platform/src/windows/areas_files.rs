@@ -155,8 +155,8 @@ impl Network for WindowsPlatform {
         Ok(Box::new(pipe))
     }
 
-    fn server_schemes(&self) -> &'static [filemar_core::cloud::Scheme] {
-        use filemar_core::cloud::Scheme;
+    fn server_schemes(&self) -> &'static [filemar_core::remote::Scheme] {
+        use filemar_core::remote::Scheme;
         &[Scheme::Smb, Scheme::Dav, Scheme::Davs]
     }
 

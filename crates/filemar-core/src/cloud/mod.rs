@@ -14,4 +14,3 @@ pub use rsync::{
     Direction, DryRun, PathStyle, SyncPair, SyncRun, is_remote as is_rsync_remote,
     parse_dry_run as parse_rsync_dry_run, parse_progress as parse_rsync_progress,
 };
-pub use server::{Scheme, ServerAddress};

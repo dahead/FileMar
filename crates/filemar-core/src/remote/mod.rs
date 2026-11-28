@@ -4,14 +4,16 @@
 //! the file operations' engine, which sees a server as a [`RemoteVfs`]. Paths on the server are absolute and
 //! `/` separated (`RemotePath::path`).
 
+mod address;
 mod items;
 mod port;
 mod ssh_config;
 mod vfs;
 
 pub use crate::place::{Protocol, RemotePath, Server, is_remote};
+pub use address::{Scheme, ServerAddress};
 pub use items::{create, rename};
-pub(crate) use port::NEEDS_HOST;
+use port::NEEDS_HOST;
 pub use port::{RemoteFs, RemoteHub, RemoteMeta, RemoteWriter, bad_address, is_plain_name, secs};
 pub use ssh_config::{HostConfig, for_host as ssh_config_for_host};
 pub use vfs::RemoteVfs;
