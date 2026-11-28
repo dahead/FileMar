@@ -45,9 +45,10 @@ CARGO_FEATURE_PURE=1 cargo clippy --target x86_64-pc-windows-msvc -p filemar-pla
 ```
 
 - There are no tests or benchmarks: they, the self-test and the scripts' test steps were removed on purpose.
-  Check a change before each commit with `cargo clippy --workspace --all-targets`,
-  `cargo run -p filemar-i18n -- check`, `cargo run -p filemar-arch -- check` and a build. A finding the arch check
-  reports as lowered goes out of the baseline in the same commit (`-- baseline`).
+  The gate before every commit is `scripts/gate.sh` (Linux): clippy on the workspace with `-D warnings`, the rustfmt
+  check of every crate, `filemar-i18n -- check`, `filemar-arch -- check` and a build, stopping at the first failure;
+  `scripts/gate.sh "<message>"` then commits what is staged and pushes to `origin` and `forgejo`, only when all
+  passed. A finding the arch check reports as lowered goes out of the baseline in the same commit (`-- baseline`).
 - Workspace lints (`[workspace.lints]`, every crate has `[lints] workspace = true`): `unreachable_pub`,
   `clippy::multiple_inherent_impl`, `partial_pub_fields`, `allow_attributes_without_reason`, `print_stderr`. Every
   `#[allow]`/`#[expect]` gives a `reason`; modules not migrated yet allow the others with
@@ -74,8 +75,12 @@ CARGO_FEATURE_PURE=1 cargo clippy --target x86_64-pc-windows-msvc -p filemar-pla
   compiled in by core `update::signature`).
 - Environment: `FILEMAR_CONFIG_DIR` overrides the config folder (`~/.config/filemar`, `%APPDATA%\filemar`),
   `FILEMAR_TRACE=<file>` writes start/exit and timing diagnostics.
-- Never launch filemar on the user's desktop. Performance numbers come only from the user's real Linux hardware,
-  never from the Windows VM.
+- Never launch filemar on the user's desktop. Every filemar binary, harness or timing run Claude starts on Linux
+  goes through `scripts/sandbox.sh -- <command>`: HOME, the XDG folders, TMPDIR and `FILEMAR_CONFIG_DIR` in a temp
+  folder, no display, no D-Bus, logging stubs first on PATH for every opener, browser, terminal, elevation, desktop
+  database and network tool filemar starts by name (add a stub there when filemar learns to start a new one); it
+  fails (exit 3) when the real `mimeapps.list`, autostart entries, desktop entries, GTK bookmarks or filemar settings
+  changed. Performance numbers come only from the user's real Linux hardware, never from the Windows VM.
 - Windows is built, debugged and tested on a Proxmox Windows VM (no GPU: GPUI runs on the WARP software adapter
   there). It is only for building, debugging and functional tests.
 

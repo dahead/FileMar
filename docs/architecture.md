@@ -20,8 +20,8 @@ measured at commit `0d0e358e` (2026-11-28).
 | M8 | the window: Root's parts, command routing | open | `done-arch-window` | – |
 | M9 | final: this document, CLAUDE.md summary, test plan | open | `done-arch` | – |
 
-Where to pick up: M7 (h0), the timing harness `filemar-timing` (part E), its numbers before any list change; then
-(a0). Every M7 substep: the timing harness before and after (a case more than 5 % slower stops the work), and a
+Where to pick up: M7, the notify mode's sensitivity check (before (h0)); then (h0), the timing harness
+`filemar-timing` (part E), its numbers before any list change; then (a0). Every M7 substep: the timing harness before and after (a case more than 5 % slower stops the work), and a
 comparison harness in the notify mode for the list and each view. Each finished substep adds its commit here and
 lowers the baseline.
 
@@ -102,6 +102,31 @@ Decisions after M6r (2026-11-28):
   window's parts in M8), with a sensitivity check that drops one `cx.notify()`.
 - Checks and harness runs are gated on their exit codes: run without pipes or with `set -o pipefail`, so a failing
   check cannot be hidden.
+
+Decisions before M7 (2026-11-28):
+- Side-effect audit of the prefs harness (M6k): from the settings pages, these calls reach outside the process: "Start
+  with the system" (`System::set_autostart`, on Linux `$XDG_CONFIG_HOME/autostart/filemar.desktop`), "Open folders with
+  filemar" (`System::set_default_file_manager`: `inode/directory` in `$XDG_CONFIG_HOME/mimeapps.list`, and a desktop
+  entry in `$XDG_DATA_HOME/applications` when none is installed), "Open download page" (`Launcher::open_url`, `xdg-open`
+  or `gio open`) and "Open settings folder" (`Launcher::open`); reading only: the two switches' states, folder programs,
+  the system's bookmarks, accent colors (portal over D-Bus), fonts (`fc-match`), shells, rsync's version. Every run had
+  HOME, `XDG_CONFIG_HOME`, `XDG_DATA_HOME` and `XDG_CACHE_HOME` in throwaway folders and its own settings folder, and
+  never clicked "Open settings folder", so the 338 switch clicks of a run wrote only there; the real `mimeapps.list`
+  (last written 2026-11-15, folders: `filemar.desktop;thunar.desktop`, `xdg-mime query default inode/directory` =
+  `thunar.desktop` before and after), `~/.config/autostart` (no filemar entry),
+  `~/.local/share/applications/filemar.desktop` (the installed one, 2026-11-27) and `~/.config/filemar` were unchanged;
+  nothing to restore. From 20:47 to 22:11 the real `xdg-open` ran: the release page button opened browser windows
+  (Firefox and Chromium, with throwaway profiles in the run's home: the real profile's history has no visit that day) on
+  the desktop. From now on every harness and timing run goes through `scripts/sandbox.sh`: HOME, the XDG folders, TMPDIR
+  and `FILEMAR_CONFIG_DIR` in a temp folder, no display, no D-Bus, logging stubs for every opener, browser, terminal,
+  elevation, desktop database and network tool filemar starts, and a guard that fails when the real associations,
+  autostart, desktop entries, bookmarks or settings changed.
+- The gate before every commit is the committed `scripts/gate.sh`: every check, then the commit and the push to both
+  remotes, only when all passed.
+- M7 starts by proving the notify mode: a comparison against a variant without one `cx.notify()` must differ in the
+  notify mode (result in the comparison table of part E).
+- M7 follow-up: `compared::REGISTRY` and `remote_files`' `COPIES` stayed statics because the list had no context to
+  reach a GPUI global (M6s4, M6s5); once the list's parts have their context in M7, both are revisited (substep (r)).
 
 ## Principles (normative)
 
@@ -889,7 +914,7 @@ noted here, not built. The platform crate gets the Windows cross-check whenever 
 | M4 | platform: `common/`, no adapter → facade edge, `pub` minimal, statics with reasons; remote: same, and its edge to platform goes (the SSH agent comes in as remote's `AgentSocket` port, which the app wires to `network().ssh_agent()`) | S–M | low (Windows cross-check) | platform, remote |
 | M5 | (0) first the app's module cycles (R2): the back edges of A.5 at the top level, then inside `app::app`, `app::ops`, `app::tabs` (the `app::list` cycle ends with M7); app base: (a) `pub` → `pub(crate)` crate-wide, `unreachable_pub` on; (b) back edges of L0/L1 (`anim→shared`, `theme→widgets`, `widgets→shared/commands`, `commands→widgets`, `notice→windows`); (c) `Shared` private fields, `settings()`/`change_settings()` (62 write sites, 177 reads); (d) direct thread spawns through `worker` (35 files); (e) `eprintln!` through `trace` | M (wide, mechanical) | low–medium | app L0–L1, `settings-write`, `thread` |
 | M6 | services and feature UIs, one per commit: `ops` (`Operations`, `Task`), `icons`, `tabs` (`Tabs`, `TabBar`, `ClosedTabs`, `TabGroups`), `terminal`, `widgets::TextInput`, `widgets::PopupMenu`, `dialogs` (`Properties`, `SavedSearchDialog`, `BatchRename`), `prefs` (`SettingsDialog` and its pages), `preview`, `shelf`, `sidebar`, `nav`, `jobs`, `sync`, `update`, back edges of L2/L3 (`icons→app`, `drop→app`, `ops→list`, `compared→list`, `tabs→windows`, `watch→app`, …) | L | medium | app L2–L3 |
-| M7 | the list: (h0) timing harness `filemar-timing` (below); (a0) the list's GPUI-free model (`Selection`, the shown order's rebuild, grouping input) into fs `listing::shown`, so the harness measures it; (a) `ListCore` → `Content`, `Shown`, `Viewport`, private fields (349 outside uses); (b) `Browsing`; (c) `Grouping`; (d) `Finding`; (e) `Annotations` with `ItemFacts`, `Marks`, `PlaceItems`, `VirtualItems`, `TagMasks`, `Summaries`, `FolderColors` (one commit per part); (f) `RenameEditor`; (g) `Interaction`; (h) `view_parts` (`ScanSlot`, `Glide`, `Picks`, `Hover`, `HitMap`, `DropState`); (i–p) one view per commit: library, calendar, space, metro, timeline, fps, scape, plat; (q) `FileList` facade, the `list` submodule cycle gone | XL | high: the hot paths (paint, sort, filter, watcher) and the indices' stamps; timing harness before and after each substep, a comparison harness for (a0), (a), (b), (c), (d) | `filemar::list` |
+| M7 | the list: (h0) timing harness `filemar-timing` (below); (a0) the list's GPUI-free model (`Selection`, the shown order's rebuild, grouping input) into fs `listing::shown`, so the harness measures it; (a) `ListCore` → `Content`, `Shown`, `Viewport`, private fields (349 outside uses); (b) `Browsing`; (c) `Grouping`; (d) `Finding`; (e) `Annotations` with `ItemFacts`, `Marks`, `PlaceItems`, `VirtualItems`, `TagMasks`, `Summaries`, `FolderColors` (one commit per part); (f) `RenameEditor`; (g) `Interaction`; (h) `view_parts` (`ScanSlot`, `Glide`, `Picks`, `Hover`, `HitMap`, `DropState`); (i–p) one view per commit: library, calendar, space, metro, timeline, fps, scape, plat; (q) `FileList` facade, the `list` submodule cycle gone; (r) `compared::REGISTRY` and `remote_files`' `COPIES` revisited: with the list's parts holding a context, each becomes a GPUI global or stays an allowed static with its reason | XL | high: the hot paths (paint, sort, filter, watcher) and the indices' stamps; timing harness before and after each substep, a comparison harness for (a0), (a), (b), (c), (d) | `filemar::list` |
 | M8 | the window: (a) `owner` column, `CommandTarget`, `WinCx`, `WindowRequest`, `Root::with_part`; then one part per commit, smallest first: `StatusBar`, `PreviewPart`, `ShelfPart`, `Palette`, `SearchUi`, `CompareSession`, `Terminals`, `ItemActions`, `DialogHost`, `Menus`, `Frame`, `NavPane`, `Navigator`, `Transfers`, `WindowLink`, `Workspace`; (y) the aggregates `Bars`, `SidePanes`, `Actions`; (z) `Root` composition, render, routing only | XL | high: command enablement, focus, menus | `filemar::app`, `windows`, `runner` |
 | M9 | this document final; CLAUDE.md's structure sections replaced by a summary of B and C; one test plan section per area, ordered by risk | S | – | – |
 
