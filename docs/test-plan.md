@@ -1,11 +1,12 @@
-# Manual test plan: A1, A2, A3, A5, A6, A8 and the stale-index fixes
+# Manual test plan: the architecture review and its fixes
 
 Covers every commit from `434f33c8` (A1 step 1a) to `c7f76f2a` (self-test leftovers): A1, A2 and the stale-index
 fixes in sections 1–12, A8, N1/A6, A5 and the cleanups after them in section 13. Known-good base for `git bisect`:
 tag `pre-a1` (`5058b4e2`, the code of `224e1f03` plus the review document). Section 14 covers A3 steps 1–5 and
 its fixes, `b45997b5` … `54cba3c1`; their base for `git bisect` is `454f4875`. Section 17 covers A3 step 6 and
 the fixes after it, `c8d8ea9f` … `c80886be`. Section 18 covers B11 (`194319ee`), section 19 B12, B13, A4 and B14,
-`c79cbf92` … `bfc62125`.
+`c79cbf92` … `bfc62125`. Sections 20–27 cover the run of 2026-11-28 (B15, A5, A9, the small items, A6, A10, the
+follow-ups, A7), each with its commits and `done-*` tag; section 28 says what to test first.
 
 Result 2026-11-27: sections 1–13 passed; the tested state is tag `tested-a1-a2` (`454f4875`).
 
@@ -409,9 +410,9 @@ exists on both computers with different files, e.g. `/tmp/b11` (locally `local.t
 
 ## 19. One way to cancel (B12, B13, A4, B14)
 
-Covers `c79cbf92` (B12), `2aa9ac82` (B13), A4 `121570a6` … `b9248254` and `bfc62125` (B14); their base for `git bisect` is
-`194319ee`. Every cancel below must end the same way: the card (and the jobs tab) says **Cancelled**, no error
-line, no "Cancelled" listed as a failed item, and no file half written. A **large file** is one that takes 10 s or
+Covers `c79cbf92` (B12), `2aa9ac82` (B13), A4 `121570a6` … `b9248254` and `bfc62125` (B14); their base for
+`git bisect` is `194319ee`. Every cancel below must end the same way: the card (and the jobs tab) says
+**Cancelled**, no error line, no "Cancelled" listed as a failed item, and no file half written. A **large file** is one that takes 10 s or
 more to copy (several GB; on the VM a few hundred MB on a slow disk); cancel with the × of the card while its bar
 moves. Before each check note the size and a checksum (Properties, hash) of any file that must stay as it was.
 
@@ -460,3 +461,173 @@ Linux (the Windows checks above, then):
   the deny entry; this leaves the folder's times as they were) and compare again without F5 – **`s` is shown
   different**, never "same" kept from the first run.
 - B13 (a read interrupted by a signal is retried) cannot be provoked by hand; nothing to check.
+
+## 20. Folder compare and unreadable subfolders (B15)
+
+Covers `3e3f77aa`, tag `done-b15`; bisect from `bfc62125` (B14).
+- [ ] Two folders `A` and `B`, each with a subfolder `s` holding `t/x.txt` that differs in content (not in size).
+  `chmod 000 B/s/t` (Windows VM: deny Read on `B\s\t`). Compare the lists with **Compare subfolders** in each mode
+  (time and size, size, content) – **`s` is shown same** (the unreadable folder is left out). `chmod 755 B/s/t`,
+  compare again without F5 – **`s` is shown different in content mode** (and in the other modes when size or time
+  differ), never "same" kept from the first run.
+
+## 21. Typed errors and messages (A5)
+
+Covers `6e298747` … `7db42afc`, tag `done-a5`; bisect from `b9a51d28`. Expected texts in English; switch to German
+once for the new texts (they have German translations).
+- [ ] Inline rename (F2) of `a.txt` to an existing `b.txt` – **"Cannot rename: “b.txt” already exists in this
+  folder."**; to a name in a read-only folder – **"Cannot rename “a.txt”: …"** with the system's reason.
+- [ ] The same in the navigation pane (rename a favorite's folder or a tag) – **the same texts in the status bar**.
+- [ ] Batch rename two files where one target exists – **"… not renamed: …"** names the failed file.
+- [ ] Undo of a delete to the trash after putting a new file at the original path – **the undo message names the
+  path and "already exists"**.
+- [ ] Trash view: restore an item whose original place is taken – **error card names the path**; empty the trash
+  – **works, card counts**.
+- [ ] Settings → Backup → Import a text file that is not TOML – **"That did not work: …" with the TOML reader's
+  reason**; a TOML file of another program – **"This is not a settings file of filemar."**; a filemar settings file
+  whose `tags` contain an entry with an empty name – **the question says "This version cannot read: tags without a
+  name."** (`0072e0cc`).
+- [ ] Compare files → Replace with hard links across two drives – **"The kept file is on another drive: a hard link
+  cannot reach it"**; a duplicate changed since comparing – **"Changed since the comparison, left as it is"**.
+- [ ] Settings → Updates with an update source `http://example.com` – **"Updates are only downloaded over https:
+  …"**; check with no network – **"No update source could be reached." plus one line per source**; with the
+  Codeberg source and no published release for this platform – **"up to date"** (HTTP 404 read as no release,
+  `4bbab37f`).
+- [ ] SFTP to a host that drops packets (firewall) – **"The server did not answer in time."**; FTP to a name that does
+  not resolve – **"No address was found for the server's name."**; SFTP with key login while no SSH agent runs
+  (Linux: `env -u SSH_AUTH_SOCK filemar`) – **"No SSH agent is running (SSH_AUTH_SOCK is not set)."** or the
+  password prompt as before.
+- [ ] Linux: mount a volume that was just unplugged from the navigation pane – **"The drive was not found."**
+- [ ] Windows VM: eject on a non-drive path is not reachable from the UI; skip.
+
+## 22. Background work, keymap, platform access, keys (A9)
+
+Covers `85d3cf01` … `c2cabc22`, tag `done-a9`; bisect from `done-a5`.
+- [ ] Background work, each once (`85d3cf01`): Open with (Linux menu), Create shortcut, Copy of an archive item to
+  the clipboard, Paste, typing a path in the address bar and Enter, a path that does not exist, tag a file (Ctrl+1),
+  rename in the navigation pane, unmount a volume (Linux), undo, connect to an SFTP server from a server path,
+  Connect to server dialog (test connection), sync pair dry run, saved search folder pick, Open with dialog
+  (Windows), batch rename preview, drop files from another program, the accent color after changing the system
+  accent, the shelf's missing-item check – **each works as before, no hang**.
+- [ ] Keymap (`3a453111`): Settings → Shortcuts, give New tab `ctrl-alt-n` – **the menu, tooltip and palette show
+  it at once; Ctrl+Alt+N opens a tab; Ctrl+T does not**; give it a shortcut another command has – **the conflict
+  text**; reset – **Ctrl+T again**. Restart – **kept**.
+- [ ] Platform access (`2c6c2452`): nothing to see; covered by every other check.
+- [ ] Keys (`8637dbcb`, `c2cabc22`): in each view (details, list, icons, landscape, timeline, metro, first-person,
+  platformer, treemap, calendar, library) the arrow keys, Page Up/Down, Home/End, Enter, Esc and Tab do what they
+  did. Text fields: palette Up/Down/Page Up/Down move the selection; address bar completion Tab and Shift+Tab;
+  Ctrl+V in the address bar pastes; number fields Up/Down step; Down in the search box and filter field goes to
+  the list. Terminal: arrows, F-keys, Ctrl+C, the backtick toggle.
+
+## 23. Small items (N1, N2, N4, N5, i18n)
+
+Covers `a4172f2d` … `0072e0cc` and N1 `52ed5907` … `f40f9dff`, tag `done-small`; bisect from `done-a9`.
+- [ ] `FILEMAR_TRACE=/tmp/t.log filemar` – **the log has start and first render marks as before** (N2).
+- [ ] Platformer: signposts (letters, years, "0–9", "#", extensions), the ways up/on labels; first-person: door
+  signs (exit, back to hall, wings, folders) – **texts as before** (N4).
+- [ ] Compare files (duplicates) on a folder with several groups – **same groups as before**; SFTP copy of a folder
+  – **works** (N5).
+- [ ] N1 removed dead code only; covered by every other check.
+
+## 24. The split platform trait (A6)
+
+Covers `b694aa5c` … `1eab8220`, tag `done-a6`; bisect from `done-small`. Windows VM first.
+- [ ] Windows VM: Run as administrator on an `.exe` (UAC); Restart as administrator (command) – **the restarted
+  window comes up elevated; declining UAC keeps the old one**; Shell as other user; a custom command with "run as
+  administrator" – **UAC, then runs**; the same command without it – **runs normally**.
+- [ ] Windows VM: Show more options (native context menu); window border color follows the active window;
+  maximize by the button and by double click on the title bar; drag the window by the title bar; drop a mail
+  attachment or a zip entry from Explorer (virtual files); the preview pane with a PDF (preview handler).
+- [ ] Windows VM: Connect to server with a drive letter (letters offered); Settings shows the Windows-only
+  options (run as admin in custom commands, preview handlers) – **present**; on Linux – **absent**.
+- [ ] Both: open a file, Open with (Linux: the list; Windows: the system dialog), open a folder in a folder
+  program (Settings → Open with for folders), open terminal here, copy and paste files through the clipboard,
+  trash and restore, icons and thumbnails, the navigation pane's places, eject a USB drive, reconnect and
+  disconnect a network drive, tray icon, autostart toggle, default file manager toggle (Windows), the update check,
+  the embedded shell.
+- [ ] Linux: mount and unmount a volume (UDisks2), Open with of a file on an SFTP server – **apps by the name's
+  type**.
+
+## 25. Root's parts and the views' commands (A10)
+
+Covers `7721c2ae` … `e92f752a`, tag `done-a10`; bisect from `done-a6`.
+- [ ] View commands (`7721c2ae`), by shortcut and by menu: landscape bird's-eye (check mark), FSN prune/unprune and
+  next/previous match; first-person automap, find, teleporters, inventory, pick up, drop (copy/move), empty
+  inventory; platformer map, overview, find, travel, backpack, pick up, drop, empty backpack, throw away (also
+  Delete in the platformer) – **each works; disabled in other views and when not possible**.
+- [ ] Split view: drag the splitter, drop a tab on the edge to split, toggle split (`5f16aa8d`). Right column:
+  resize the preview and the shelf panel (`b3550a0a`). Shelf: button, flyout, drop zone while dragging, items
+  flying in, pinned panel (`6f28f011`). Compare the two lists: bar animation, stop a content compare (`c1513bd5`).
+- [ ] Search box and filter field focus (Ctrl+F, Ctrl+E), chips, the filter bar animation (`f06d680c`); preview
+  pane and quick look (Space) (`9f8c4424`); menu bar with Alt alone and Alt+letter, the Sort/View drop-downs with
+  the mouse wheel, the command palette (`9897eeb3`).
+- [ ] Title bar, full screen (F11), navigation pane focus and resize, hover over a detached tab (`1e31aeb2`);
+  every dialog opens, Esc closes, the backdrop click (`db230afa`, `e92f752a`); operation cards, undo/redo, the
+  status message (`187e139e`).
+
+## 26. Review follow-ups (splits, references by name, icon key)
+
+Covers `8b6013bf` … `30c5015d`, tag `done-followups`; bisect from `done-a10`. A "renumbering refresh": `touch
+new.txt` in the shown folder from a terminal, then F5.
+- [ ] Landscape: choose a road (click a file), renumbering refresh – **the road stays chosen**. Timeline and
+  landscape: the cursor on a file (followed), renumbering refresh – **still on that file**.
+- [ ] Platformer: click a far file to walk there, renumbering refresh while walking – **the walk goes on to it**.
+- [ ] First-person: note where two files stand, renumbering refresh – **they keep their spots and you keep your
+  place**; delete one of them from outside, F5 – **its spot is empty, the rest stay**.
+- [ ] Search with picture results, then open their folder – **thumbnails show in both** (one cache entry).
+- [ ] Timeline and landscape zoom, labels and painting as before (the splits).
+
+## 27. One file system interface and one transfer engine (A7)
+
+Covers `cf1beb9c` … `6abfb36c` (steps 1–10, with the fixes `331dfe80` and `9aa90614`), tag `done-a7`; bisect from
+tag `pre-a7`. Linux first, then the Windows VM (local only; servers
+from Linux). Before each copy note size and checksum (Properties → hash) of files that must stay as they were.
+Copy speed (one large file; a folder of 100,000 small files) only on the Linux machine, against `pre-a7`.
+- Local (step 5–8: `087f8e11`, `529ad9bb`, `c5fcbbe7`, `98332587`):
+  - [ ] Copy a file and a folder into another folder; into the same folder – **"name - Copy"** (German UI:
+    **"name - Kopie"**, `6d02667c`); again – **"name - Copy (2)"**.
+  - [ ] Copy onto an existing file: Replace, Skip, Keep both, with "for all" on several – **as before**; Replace
+    of a read-only file – **replaced**.
+  - [ ] Copy a folder into itself, by path and through a link – **refused**; a hard link onto its other name –
+    **"same item"**; a folder onto a file of that name – **error**.
+  - [ ] Move on one drive (instant), across drives (copy + delete), a folder onto an existing folder (merges) –
+    **as before**; undo each – **back where it was**.
+  - [ ] Delete to the trash and permanently, a read-only folder, a link to a folder (the link goes, not the
+    target) – **as before**; undo the trash delete – **restored**.
+  - [ ] Cancel a large copy, move across drives and permanent delete midway – **Cancelled, nothing half written**.
+  - [ ] Linux: a folder `$'\xff'` and `$'\xfe'` – move a file from one into the other – **moves** (`331dfe80`; before:
+    nothing happened).
+  - [ ] Job queue: a large copy, then a small one on the same drive – **the small one starts at once**.
+  - [ ] Compress a folder to `.zip` – **progress counts as before**.
+- Servers (step 4: `6535c732`), SFTP and FTP:
+  - [ ] Download a file and a folder, upload both, copy within one server, between two servers – **work**; cancel
+    midway – **nothing left behind (no `.tmp`)**.
+  - [ ] Replace, Skip, Keep both on a server – **as before**; copy in place on a server – **"name - Copy"**.
+  - [ ] Move within one server onto an existing folder – **merges and asks about conflicts** (new: before it failed
+    with "target exists"; veto here if unwanted).
+  - [ ] Delete a server folder – **counts items with a scanning phase, then deletes** (new).
+  - [ ] Upload a folder containing a named pipe (`mkfifo p`) – **"special file" reported, the rest uploaded**
+    (new: before it blocked).
+  - [ ] Open a server file (local copy), edit, save, upload offered – **works** (`remote_files::download`).
+- Typed item paths (steps 9–10: `a55fd1b3`, `6abfb36c`; `9aa90614`):
+  - [ ] Inline rename on a server – **works**; the conflict card's "compare contents" for local files – **works**,
+    for a server file – **not offered as before**.
+  - [ ] Paste into a server folder's root (`sftp://host/`) – **lands on the server**, not in a local folder
+    `sftp:/host` (`9aa90614`).
+  - [ ] Drag a tag view's or a search's items, the shelf's items and the trash's items as sources – **work as
+    before** (all go through `ops::start_transfer` now).
+
+## 28. Test first, ordered by risk
+
+The run of 2026-11-28 (B15, A5, A9, small items, A6, A10, follow-ups, A7) was not tested in between. Test in this
+order; each line names the sections. The last tested state is tag `tested-a3`; sections 18–19 (B11, A4, B12–B14)
+are still open too. Every later section names the commits it covers and the `done-*` tag to bisect from.
+
+1. Section 27 (A7, file operations) on Linux, then on the Windows VM: copy, move, delete, rename and undo, local
+   and on a server. Bisect from `pre-a7`.
+2. Sections 18 and 19 (B11, A4, B12–B14) and section 20 (B15). Bisect from `tested-a3` (B11 … B14) and
+   `bfc62125` (B15).
+3. Section 24 (A6, the split platform trait) on the Windows VM first (elevation, native menu, preview handlers,
+   drive letters, window chrome are Windows-only), then on Linux. Bisect from `done-small`.
+4. Section 21 (A5, typed errors and messages), section 22 (A9, background work, keymap, keys).
+5. Section 25 (A10, Root's parts and view commands), section 26 (follow-ups), section 23 (small items).
