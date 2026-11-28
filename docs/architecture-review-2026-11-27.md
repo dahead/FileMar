@@ -464,6 +464,35 @@ Design (2026-11-28), one convention each, written into `CLAUDE.md` when done:
 - Risks: mechanical and wide; behavior stays (only the thread-start failure is now told). After each rename step
   the string literals of the changed files are compared, apart from the key names that became variants.
 
+Status: done (2026-11-28), `85d3cf01` … `c2cabc22`, tag `done-a9`; conventions in `CLAUDE.md` (GPUI rules); not
+yet tested by hand.
+- Step 1 `85d3cf01`: `worker.rs`, 24 sites converted, `dialogs::spawn_worker` became `worker::spawn`; theme and
+  shelf left the background executor (threads "accent", "shelf-check"). `3b325f13`: a thread that cannot start is
+  told with a notice by every helper. Deviation: `done` gets `Option<T>` (not `T`): `None` is what a failed
+  `rx.await` meant before, so the sites that reset state then (clipboard paste) keep doing it.
+- Step 2: the kept statics say why `2a55f465`; `Keymap` global `3a453111` (`Shared::save_settings(cx)` applies the
+  keymap, as the settings' global did before).
+- Step 3 `2c6c2452`: `Shared::platform` and 8 per-struct fields gone, 49 parameters dropped.
+- Step 4 `8637dbcb`: `Key::of`, 248 key names became variants; `c2cabc22`: the text field's
+  `InputEvent::Key(&str)` became `Key(Key)`, `BackTab`, `Paste`.
+- Numbers (before = `858fa2cb`, after = `c2cabc22`):
+
+  | Check | before | after |
+  |---|---:|---:|
+  | inline `thread + oneshot + cx.spawn` sites | 28 | 4 (below) |
+  | `background_executor().spawn` with blocking work | 2 | 0 |
+  | process-wide `static` locks in the app crate | 7 | 6 (each says why) |
+  | `Shared::get(cx).platform` and similar | 132 | 0 |
+  | stored `platform` fields / parameters in the app crate | 9 / 49 | 0 / 0 |
+  | raw key-string matches | ~230 | 6 (below) |
+
+- Left on purpose: four oneshot uses are not one-off work: the folder picker's read returns a `Future` awaited
+  inside other tasks; the compare keeps its `Task` to cancel it and ticks progress; the compare export starts after
+  the save dialog inside its own task (going through the entity first would drop the write when the window closes
+  meanwhile); drag and drop's sender is the platform's drag-ended callback. Key strings left: `"menu"` (the
+  context-menu key) and the dead keys `"~"`, `"^"`, `"°"`, `"dead_circumflex"` have no `Key` (adding them would
+  make them bindable), and the fps/platformer panels look up their user-set keys by name.
+
 ### A10 – The 600-line rule splits files, not responsibilities
 
 Finding: `Root` is implemented in 73 `impl Root` files (22 fields, about 555 methods), `FileList` in 129 files. All of

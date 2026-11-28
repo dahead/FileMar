@@ -100,7 +100,7 @@ Crates under `crates/`:
   local-only features take a `LocalPath`, which a server path never becomes.
 - `filemar`: the GPUI binary.
   - `shared.rs` – the `Shared` GPUI global (settings, session, locations, shells, updater, network): read with
-    `Shared::get(cx)`, change with `cx.update_global::<Shared, _>(..)` then `s.save_settings()`. `persist.rs`
+    `Shared::get(cx)`, change with `cx.update_global::<Shared, _>(..)` then `s.save_settings(cx)`. `persist.rs`
     saves on background threads (only the newest state is written).
   - `app/` – one window, `Root`: layout, bars, menus, palette, keyboard, dialog host. What a command does is
     `Root::run_command` in `app/commands.rs`; enabled/checked state is `app/command_state.rs`. GPUI renders `Root`
@@ -136,6 +136,13 @@ Crates under `crates/`:
 ## GPUI rules
 
 - Background threads never touch GPUI state: they send a message and wake a foreground task (`cx.spawn`).
+- One-off background work goes through `worker::run` / `run_in` / `run_app` (a named thread, its result handed to
+  a `done` on the UI thread as `Option<T>`, `None` when the thread could not start or died) or `worker::spawn` (no
+  result); streams use the list's `Async` pump. Never block GPUI's background executor.
+- Shared state lives in GPUI globals (`Shared`, `Keymap`, `Operations`, `Icons`). A process-wide `static` lock only
+  where a worker thread or code before GPUI runs must reach it, with a comment saying which.
+- The platform only through `filemar_platform::current()`; no fields or parameters carry it in the app crate.
+- Keys are matched as `commands::key::Key` (`Key::of(keystroke)`), never by GPUI's key strings.
 - Animations go through `anim::request_frame` (only while animating), looping indicators through `anim::looping`;
   never `window.request_animation_frame()` or GPUI's `with_animation` directly. "Reduce motion" jumps to the end.
   From event handlers use `window.refresh()`.
