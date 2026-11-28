@@ -8,7 +8,7 @@ use crate::control::{Cancelled, Control};
 use crate::file_ops::{OpContext, OpOutcome, Phase, Progress};
 use crate::i18n::t;
 use crate::remote::is_remote;
-use crate::vfs::{Entry, EntryKind, Vfs};
+use crate::vfs::{EntryKind, Vfs};
 use std::path::{Path, PathBuf};
 
 /// Deletes `sources` with everything below them, counted first (items).
@@ -34,39 +34,51 @@ pub fn delete(sources: &[PathBuf], ctx: &OpContext, control: &Control, progress:
                 continue;
             }
         };
-        if remove_tree(&**fs, src, entry, control, progress, outcome) {
+        if remove_tree(&**fs, src, entry.kind(), control, progress, outcome) {
             outcome.deleted.push(src.clone());
         }
     }
 }
 
-/// Deletes `path` (`entry`) with everything below it: files first, then folders deepest first. Links are removed
+/// Deletes `path` (`kind`) with everything below it: files first, then folders deepest first. Links are removed
 /// without entering them. Continues after errors; returns true if everything was removed.
 fn remove_tree(
     fs: &dyn Vfs,
     path: &Path,
-    entry: Entry,
+    kind: EntryKind,
     control: &Control,
     progress: &Progress,
     outcome: &mut OpOutcome,
 ) -> bool {
+    let local = fs.local();
     let mut ok = true;
     let mut folders: Vec<PathBuf> = Vec::new();
-    let mut stack: Vec<(PathBuf, Entry)> = vec![(path.to_path_buf(), entry)];
-    while let Some((p, meta)) = stack.pop() {
+    let mut stack: Vec<PathBuf> = vec![path.to_path_buf()];
+    // What each of `stack` is, on a server; this computer looks at each item at its turn (unlocking needs that).
+    let mut kinds: Vec<EntryKind> = if local.is_some() { Vec::new() } else { vec![kind] };
+    while let Some(p) = stack.pop() {
         if control.checkpoint().is_err() {
             return false;
         }
-        if let (Some(local), Some(std)) = (fs.local(), meta.std()) {
-            local.files().unlock(&p, std);
-        }
-        if meta.is_dir() {
-            let listed = fs.list(
+        let kind = match local {
+            Some(local) => {
+                let Ok(Some(entry)) = fs.stat(&p) else { continue };
+                if let Some(meta) = entry.std() {
+                    local.files().unlock(&p, meta);
+                }
+                entry.kind()
+            }
+            None => match kinds.pop() {
+                Some(kind) => kind,
+                None => break,
+            },
+        };
+        if kind == EntryKind::Dir {
+            let listed = fs.list_paths(
                 &p,
-                &mut |child, entry| {
-                    if let Ok(entry) = entry {
-                        stack.push((child.to_path_buf(), entry));
-                    }
+                &mut |child, kind| {
+                    stack.push(child);
+                    kinds.extend(kind);
                 },
                 control,
             );
@@ -82,7 +94,7 @@ fn remove_tree(
             continue;
         }
         progress.set_current(&p);
-        if let Err(e) = fs.remove(&p, meta.kind()) {
+        if let Err(e) = fs.remove(&p, kind) {
             outcome.error(&p, e.to_string());
             ok = false;
         }

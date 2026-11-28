@@ -53,6 +53,21 @@ impl Vfs for LocalFs {
         Ok(())
     }
 
+    fn list_paths(
+        &self,
+        dir: &Path,
+        visit: &mut dyn FnMut(PathBuf, Option<EntryKind>),
+        control: &Control,
+    ) -> io::Result<()> {
+        for entry in fs::read_dir(dir)?.filter_map(Result::ok) {
+            if control.is_cancelled() {
+                return Err(Cancelled.into());
+            }
+            visit(entry.path(), None);
+        }
+        Ok(())
+    }
+
     fn stat(&self, path: &Path) -> io::Result<Option<Entry>> {
         match path.symlink_metadata() {
             Ok(meta) => Ok(Some(Entry::local(meta))),

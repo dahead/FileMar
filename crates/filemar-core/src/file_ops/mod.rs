@@ -24,8 +24,8 @@ mod files;
 mod job;
 pub mod links;
 mod progress;
-mod remove;
 pub(crate) mod scan;
+mod trash;
 
 pub use conflict::{
     Conflict, ConflictHandler, ConflictPolicy, ConflictRequest, Decision, FixedDecision, Resolution, channel_handler,
@@ -162,15 +162,14 @@ pub fn run(request: &OpRequest, ctx: &OpContext, control: &Control, progress: &P
             Some(target) => engine::run(request, target, ctx, control, progress, &mut outcome),
             None => outcome.error(Path::new(""), crate::i18n::t("ops.no_target_folder")),
         },
-        OpKind::Delete if server => engine::delete(&request.sources, ctx, control, progress, &mut outcome),
-        OpKind::Delete => remove::delete(&request.sources, &*ctx.files, control, progress, &mut outcome),
+        OpKind::Delete => engine::delete(&request.sources, ctx, control, progress, &mut outcome),
         // Servers have no trash.
         OpKind::Trash if server => {
             for source in &request.sources {
                 outcome.error(source, crate::i18n::t("remote.no_trash"));
             }
         }
-        OpKind::Trash => remove::trash(&request.sources, ctx, control, progress, &mut outcome),
+        OpKind::Trash => trash::trash(&request.sources, ctx, control, progress, &mut outcome),
     }
     outcome.cancelled = control.is_cancelled();
     progress.set_phase(if outcome.cancelled { Phase::Cancelled } else { Phase::Done });

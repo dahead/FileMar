@@ -112,6 +112,26 @@ pub trait Vfs: Send + Sync {
     /// lock is held while `visit` runs, so it may list other folders.
     fn list(&self, dir: &Path, visit: &mut dyn FnMut(&Path, io::Result<Entry>), control: &Control) -> io::Result<()>;
 
+    /// [`Vfs::list`] for a walk that looks at each item later: the full path and what the item is where the listing
+    /// says it anyway (a server), `None` where that would take a call per item (this computer). Items that cannot
+    /// be read may be left out.
+    fn list_paths(
+        &self,
+        dir: &Path,
+        visit: &mut dyn FnMut(PathBuf, Option<EntryKind>),
+        control: &Control,
+    ) -> io::Result<()> {
+        self.list(
+            dir,
+            &mut |path, entry| {
+                if let Ok(entry) = entry {
+                    visit(path.to_path_buf(), Some(entry.kind()));
+                }
+            },
+            control,
+        )
+    }
+
     /// What `path` is (a link itself); `Ok(None)` when it is missing.
     fn stat(&self, path: &Path) -> io::Result<Option<Entry>>;
 
