@@ -1,8 +1,9 @@
 //! Opening files through the shell: default application, "Open with" dialog, run as administrator.
 
 use super::util::{ensure_com, wide, wide_shell};
-use crate::ParentWindow;
 use crate::windows::util::win32_error;
+use crate::{ParentWindow, Started};
+use std::ffi::OsStr;
 use std::io;
 use std::path::Path;
 use windows::Win32::Foundation::{ERROR_CANCELLED, ERROR_NO_ASSOCIATION, HWND};
@@ -18,16 +19,7 @@ fn hwnd(parent: ParentWindow) -> HWND {
 }
 
 fn execute(path: &Path, verb: Option<&str>, parent: ParentWindow) -> windows::core::Result<()> {
-    execute_with(path, verb, None, parent)
-}
-
-fn execute_with(
-    path: &Path,
-    verb: Option<&str>,
-    args: Option<&str>,
-    parent: ParentWindow,
-) -> windows::core::Result<()> {
-    execute_in(path, verb, args, path.parent(), parent)
+    execute_in(path, verb, None, path.parent(), parent)
 }
 
 fn execute_in(
@@ -56,23 +48,34 @@ fn execute_in(
     unsafe { ShellExecuteExW(&mut info) }
 }
 
-/// Starts `program` (resolved on the `PATH` with `PATHEXT`, or a document / URL) through the shell.
-pub fn launch(program: &str, args: &[String], dir: &Path, elevated: bool) -> io::Result<()> {
+/// Starts `program` (resolved on the `PATH` with `PATHEXT`, or a document / URL) through the shell in `dir`
+/// (`None`: filemar's own folder); `elevated` asks for administrator rights.
+pub fn launch(program: &OsStr, args: &[String], dir: Option<&Path>, elevated: bool) -> io::Result<Started> {
     let resolved = resolve_program(program);
+    start(&resolved, elevated.then_some("runas"), args, dir)
+}
+
+/// Starts `exe` as another user (the system's credential prompt) in `dir`, without looking it up on the `PATH`.
+pub fn run_as_user(exe: &Path, args: &[String], dir: Option<&Path>) -> io::Result<Started> {
+    start(exe, Some("runasuser"), args, dir)
+}
+
+/// Starts `program` with `verb` and `args` in `dir`; [`Started::Declined`] when the user declined the prompt.
+fn start(program: &Path, verb: Option<&str>, args: &[String], dir: Option<&Path>) -> io::Result<Started> {
     // A batch file (`code` is `code.cmd`) is run by cmd.exe, which needs other quoting than a program.
-    let line = filemar_core::command_line::windows_line(&resolved, args)?;
-    let verb = elevated.then_some("runas");
+    let line = filemar_core::command_line::windows_line(program, args)?;
     let params = (!line.is_empty()).then_some(line.as_str());
-    match execute_in(&resolved, verb, params, Some(dir), ParentWindow(0)) {
-        Err(e) if !cancelled(&e) => Err(win32_error(&e)),
-        _ => Ok(()),
+    match execute_in(program, verb, params, dir, ParentWindow(0)) {
+        Ok(()) => Ok(Started::Running),
+        Err(e) if cancelled(&e) => Ok(Started::Declined),
+        Err(e) => Err(win32_error(&e)),
     }
 }
 
 /// A program name without a folder, looked up on the `PATH` (`code` -> `…\code.cmd`); else unchanged.
-fn resolve_program(program: &str) -> std::path::PathBuf {
+fn resolve_program(program: &OsStr) -> std::path::PathBuf {
     let path = Path::new(program);
-    if program.contains(['\\', '/', ':']) {
+    if program.as_encoded_bytes().iter().any(|b| matches!(b, b'\\' | b'/' | b':')) {
         return path.to_path_buf();
     }
     let exts: Vec<String> = if path.extension().is_some() {
@@ -88,7 +91,9 @@ fn resolve_program(program: &str) -> std::path::PathBuf {
     let dirs = std::env::var_os("PATH").unwrap_or_default();
     for dir in std::env::split_paths(&dirs) {
         for ext in &exts {
-            let candidate = dir.join(format!("{program}{ext}"));
+            let mut name = program.to_owned();
+            name.push(ext);
+            let candidate = dir.join(name);
             if candidate.is_file() {
                 return candidate;
             }
@@ -99,7 +104,7 @@ fn resolve_program(program: &str) -> std::path::PathBuf {
 
 /// `program` (with extension) found in a folder of the `PATH`.
 pub(crate) fn find_on_path(program: &str) -> Option<std::path::PathBuf> {
-    let found = resolve_program(program);
+    let found = resolve_program(OsStr::new(program));
     found.is_absolute().then_some(found)
 }
 
@@ -120,23 +125,6 @@ pub fn run_as_admin(path: &Path, parent: ParentWindow) -> io::Result<()> {
     match execute(path, Some("runas"), parent) {
         Err(e) if !cancelled(&e) => Err(win32_error(&e)),
         _ => Ok(()), // started, or the UAC prompt was declined
-    }
-}
-
-/// Starts `exe` elevated (UAC prompt); `Ok(false)` when the prompt was declined.
-pub fn run_elevated(exe: &Path, args: &str) -> io::Result<bool> {
-    match execute_with(exe, Some("runas"), Some(args), ParentWindow(0)) {
-        Ok(()) => Ok(true),
-        Err(e) if cancelled(&e) => Ok(false),
-        Err(e) => Err(win32_error(&e)),
-    }
-}
-
-/// Starts `exe` as another user (the system's credential prompt).
-pub fn run_as_user(exe: &Path) -> io::Result<()> {
-    match execute(exe, Some("runasuser"), ParentWindow(0)) {
-        Err(e) if !cancelled(&e) => Err(win32_error(&e)),
-        _ => Ok(()),
     }
 }
 

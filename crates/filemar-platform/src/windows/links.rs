@@ -44,10 +44,11 @@ pub fn shortcut_target(link: &Path) -> Option<PathBuf> {
 /// Opens Windows Terminal in `dir`, or PowerShell where it is not installed.
 pub fn open_terminal(dir: &Path) -> io::Result<()> {
     let dir_arg = dir.to_string_lossy().into_owned();
+    use std::ffi::OsStr;
     if super::shell::find_on_path("wt.exe").is_some() {
-        return super::shell::launch("wt.exe", &["-d".into(), dir_arg], dir, false);
+        return super::shell::launch(OsStr::new("wt.exe"), &["-d".into(), dir_arg], Some(dir), false).map(drop);
     }
-    super::shell::launch("powershell.exe", &["-NoExit".into()], dir, false)
+    super::shell::launch(OsStr::new("powershell.exe"), &["-NoExit".into()], Some(dir), false).map(drop)
 }
 
 /// A symbolic link to a file or folder. Without Developer Mode or elevation Windows refuses

@@ -1,6 +1,8 @@
 //! Data types exchanged between the platform layer and the app.
 
 pub use filemar_core::cloud::{CloudId, CloudProvider};
+use filemar_core::place::LocalPath;
+use std::ffi::OsString;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -23,6 +25,38 @@ impl Image {}
 /// Native handle of the window that owns a dialog (Windows `HWND`); 0 = none.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ParentWindow(pub isize);
+
+/// A program to start ([`crate::Launcher::launch`], [`crate::Launcher::capture`]).
+#[derive(Clone, Debug)]
+pub struct LaunchRequest {
+    /// A path or a program on the `PATH`; for [`RunAs::Normal`] and [`RunAs::Admin`] also a document or URL to open.
+    pub program: OsString,
+    pub args: Vec<OsString>,
+    /// The working folder; `None`: filemar's own.
+    pub dir: Option<LocalPath>,
+    pub run_as: RunAs,
+}
+
+/// With whose rights a [`LaunchRequest`] starts its program. Other than `Normal` only where
+/// [`crate::Launcher::elevation`] is `Some`; elsewhere starting fails with `Unsupported`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum RunAs {
+    /// With filemar's rights.
+    #[default]
+    Normal,
+    /// With administrator rights (Windows: the UAC prompt).
+    Admin,
+    /// As another user the system asks for (Windows "Run as different user"), not with filemar's rights.
+    Unelevated,
+}
+
+/// What became of a started program.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Started {
+    Running,
+    /// The user declined the system's prompt (elevation, account); nothing started.
+    Declined,
+}
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Capabilities {

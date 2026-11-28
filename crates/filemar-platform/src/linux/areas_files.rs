@@ -6,12 +6,13 @@ use super::{
 };
 use crate::trash::SystemTrash;
 use crate::{
-    Clipboard, ClipboardFiles, DiskSpace, Icons, Image, Items, Launcher, Location, Network, PlaceIcon, Places,
-    Platform, TrashBin,
+    Clipboard, ClipboardFiles, DiskSpace, Icons, Image, Items, LaunchRequest, Launcher, Location, Network, PlaceIcon,
+    Places, Platform, RunAs, TrashBin,
 };
 use filemar_core::file_ops::Trash;
 use filemar_core::paths::PathCase;
 use filemar_core::place::LocalPath;
+use std::ffi::{OsStr, OsString};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
@@ -185,10 +186,13 @@ impl Network for LinuxPlatform {
 
     fn disconnect_network(&self, path: &Path) -> io::Result<()> {
         // GVFS mounts (and most user mounts) unmount with gio; system mounts need umount (and rights).
-        let dir = &LocalPath::from_system("/");
-        let arg = path.to_string_lossy();
-        self.run_capture("gio", &["mount", "-u", &arg], dir)
-            .or_else(|_| self.run_capture("umount", &[&arg], dir))
-            .map(drop)
+        let dir = Some(LocalPath::from_system("/"));
+        let arg = OsString::from(path.to_string_lossy().into_owned());
+        let run = |program: &str, args: &[&OsStr]| {
+            let args = args.iter().map(|&a| a.to_owned()).collect();
+            let request = LaunchRequest { program: program.into(), args, dir: dir.clone(), run_as: RunAs::Normal };
+            self.capture(&request)
+        };
+        run("gio", &["mount".as_ref(), "-u".as_ref(), &arg]).or_else(|_| run("umount", &[&arg])).map(drop)
     }
 }

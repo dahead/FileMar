@@ -70,12 +70,12 @@ fn open_failure(code: Option<i32>) -> Option<String> {
     }
 }
 
-/// Starts `program` with `args` in `dir`; a program that cannot be started without arguments (a document, a URL)
+/// Starts `program` with `args` in `dir` (`None`: filemar's own); a program that cannot be started without arguments (a document, a URL)
 /// is opened with its default application instead.
-pub fn launch(program: &str, args: &[String], dir: &Path) -> io::Result<()> {
-    match spawn_detached(program, args, Some(dir)) {
+pub fn launch(program: &OsStr, args: &[OsString], dir: Option<&Path>) -> io::Result<()> {
+    match spawn_detached(program, args, dir) {
         Err(e) if args.is_empty() && matches!(e.kind(), io::ErrorKind::NotFound | io::ErrorKind::PermissionDenied) => {
-            spawn_detached("xdg-open", &[program.to_owned()], Some(dir))
+            spawn_detached("xdg-open", &[program], dir)
         }
         result => result,
     }

@@ -4,7 +4,9 @@ use super::{
     LinuxPlatform, accent, autostart, default_fm, desktop_entry, folder_programs, fonts, pty, shell, terminal, tray,
     unsupported, update,
 };
-use crate::{AppInfo, Launcher, ParentWindow, Shells, System, TrayCallback, TrayHandle, TraySpec};
+use crate::{
+    AppInfo, LaunchRequest, Launcher, ParentWindow, RunAs, Shells, Started, System, TrayCallback, TrayHandle, TraySpec,
+};
 use filemar_core::machine::FontFace;
 use filemar_core::place::LocalPath;
 use std::io;
@@ -38,20 +40,23 @@ impl Launcher for LinuxPlatform {
         None
     }
 
-    fn run_capture(&self, program: &str, args: &[&str], dir: &LocalPath) -> io::Result<Vec<u8>> {
-        let command = std::process::Command::new(program);
-        crate::capture(command, args, dir)
+    fn capture(&self, request: &LaunchRequest) -> io::Result<Vec<u8>> {
+        if request.run_as != RunAs::Normal {
+            return Err(crate::unsupported());
+        }
+        let command = std::process::Command::new(&request.program);
+        crate::capture(command, &request.args, request.dir.as_deref())
     }
 
     fn find_program(&self, name: &str) -> Option<PathBuf> {
         crate::programs::find(name, "", &[])
     }
 
-    fn launch(&self, program: &str, args: &[String], dir: &LocalPath, elevated: bool) -> io::Result<()> {
-        if elevated {
+    fn launch(&self, request: &LaunchRequest) -> io::Result<Started> {
+        if request.run_as != RunAs::Normal {
             return Err(unsupported(tr_mark!("common.not_supported_system")));
         }
-        shell::launch(program, args, dir)
+        shell::launch(&request.program, &request.args, request.dir.as_deref()).map(|()| Started::Running)
     }
 
     fn open_terminal(&self, dir: &LocalPath) -> io::Result<()> {

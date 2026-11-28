@@ -163,10 +163,13 @@ pub fn place_rules() -> filemar_core::place::Rules {
     filemar_core::place::Rules { slash_share_lists: current().capabilities().slash_share_lists }
 }
 
-/// Runs `command` with `args` in `dir` and returns its standard output (shared by the platforms' `run_capture`).
-fn capture(mut command: std::process::Command, args: &[&str], dir: &Path) -> io::Result<Vec<u8>> {
+/// Runs `command` with `args` in `dir` and returns its standard output (shared by the platforms' `capture`).
+fn capture(mut command: std::process::Command, args: &[std::ffi::OsString], dir: Option<&Path>) -> io::Result<Vec<u8>> {
     use std::process::Stdio;
-    let output = command.args(args).current_dir(dir).stdin(Stdio::null()).stderr(Stdio::piped()).output()?;
+    if let Some(dir) = dir {
+        command.current_dir(dir);
+    }
+    let output = command.args(args).stdin(Stdio::null()).stderr(Stdio::piped()).output()?;
     if output.status.success() {
         Ok(output.stdout)
     } else {

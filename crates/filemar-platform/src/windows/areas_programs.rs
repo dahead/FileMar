@@ -3,7 +3,9 @@
 use super::{
     WindowsPlatform, autostart, default_fm, explorer_args, folder_programs, fonts, links, pty, shell, tray, update,
 };
-use crate::{AppInfo, Launcher, ParentWindow, Shells, System, TrayCallback, TrayHandle, TraySpec};
+use crate::{
+    AppInfo, LaunchRequest, Launcher, ParentWindow, RunAs, Shells, Started, System, TrayCallback, TrayHandle, TraySpec,
+};
 use filemar_core::machine::FontFace;
 use filemar_core::place::LocalPath;
 use std::io;
@@ -34,12 +36,15 @@ impl Launcher for WindowsPlatform {
         Some(self)
     }
 
-    fn run_capture(&self, program: &str, args: &[&str], dir: &LocalPath) -> io::Result<Vec<u8>> {
+    fn capture(&self, request: &LaunchRequest) -> io::Result<Vec<u8>> {
         use std::os::windows::process::CommandExt;
+        if request.run_as != RunAs::Normal {
+            return Err(crate::unsupported());
+        }
         // CREATE_NO_WINDOW: a console tool started from the GUI must not flash a console window.
-        let mut command = std::process::Command::new(program);
+        let mut command = std::process::Command::new(&request.program);
         command.creation_flags(0x0800_0000);
-        crate::capture(command, args, dir)
+        crate::capture(command, &request.args, request.dir.as_deref())
     }
 
     fn find_program(&self, name: &str) -> Option<PathBuf> {
@@ -69,8 +74,15 @@ impl Launcher for WindowsPlatform {
         if msys { PathStyle::Msys } else { PathStyle::Cygwin }
     }
 
-    fn launch(&self, program: &str, args: &[String], dir: &LocalPath, elevated: bool) -> io::Result<()> {
-        shell::launch(program, args, dir, elevated)
+    fn launch(&self, request: &LaunchRequest) -> io::Result<Started> {
+        // The callers' arguments are strings (custom commands, switches): the lossy conversion changes none.
+        let args: Vec<String> = request.args.iter().map(|a| a.to_string_lossy().into_owned()).collect();
+        let dir = request.dir.as_deref();
+        match request.run_as {
+            RunAs::Normal => shell::launch(&request.program, &args, dir, false),
+            RunAs::Admin => shell::launch(&request.program, &args, dir, true),
+            RunAs::Unelevated => shell::run_as_user(Path::new(&request.program), &args, dir),
+        }
     }
 
     fn open_terminal(&self, dir: &LocalPath) -> io::Result<()> {
@@ -85,14 +97,6 @@ impl Launcher for WindowsPlatform {
 impl crate::Elevation for WindowsPlatform {
     fn run_as_admin(&self, path: &LocalPath, parent: ParentWindow) -> io::Result<()> {
         shell::run_as_admin(path, parent)
-    }
-
-    fn run_elevated(&self, exe: &Path, args: &str) -> io::Result<bool> {
-        shell::run_elevated(exe, args)
-    }
-
-    fn run_as_user(&self, exe: &LocalPath) -> io::Result<()> {
-        shell::run_as_user(exe)
     }
 }
 

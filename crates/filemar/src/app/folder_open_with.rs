@@ -9,6 +9,7 @@ use crate::widgets::menu::MenuEntry;
 use filemar_core::copy_path::PathStyle;
 use filemar_core::i18n::t;
 use filemar_core::tf;
+use filemar_platform::RunAs;
 use gpui::{Context, Window};
 use std::path::{Path, PathBuf};
 
@@ -69,8 +70,9 @@ impl Root {
         let platform = filemar_platform::current();
         let name = app.name;
         super::external::on_worker("open-folder-with", cx, move || {
-            let result = crate::archive::require_local(Path::new(&launch.working_dir))
-                .and_then(|dir| platform.launcher().launch(&launch.program, &launch.args, &dir, false));
+            let result = crate::archive::require_local(Path::new(&launch.working_dir)).and_then(|dir| {
+                platform.launcher().launch(&super::external::launch_request(launch, dir, RunAs::Normal))
+            });
             result.err().map(|e| tf!("app.cannot_run", name, e))
         });
     }

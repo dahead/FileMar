@@ -15,7 +15,7 @@ use filemar_core::file_ops::OpKind;
 use filemar_core::i18n::t;
 use filemar_core::naming::unique_name;
 use filemar_core::tf;
-use filemar_platform::{AppInfo, ParentWindow};
+use filemar_platform::{AppInfo, LaunchRequest, ParentWindow, RunAs};
 use gpui::{Context, Window};
 use std::path::{Path, PathBuf};
 
@@ -26,6 +26,16 @@ pub(super) fn on_worker(name: &str, cx: &mut Context<Root>, work: impl FnOnce() 
             root.show_message(error, true, cx);
         }
     });
+}
+
+/// The start of a custom command's or folder program's `launch` in `dir`.
+pub(super) fn launch_request(
+    launch: filemar_core::custom_commands::Launch,
+    dir: filemar_core::place::LocalPath,
+    run_as: RunAs,
+) -> LaunchRequest {
+    let args = launch.args.into_iter().map(Into::into).collect();
+    LaunchRequest { program: launch.program.into(), args, dir: Some(dir), run_as }
 }
 
 fn extension(path: &Path) -> String {
@@ -260,11 +270,12 @@ impl Root {
         let env = |var: &str| std::env::var(var).ok();
         let launches = command.launches(&items, &folder, PathStyle::native(), &env);
         let platform = filemar_platform::current();
-        let (name, elevated) = (command.name.clone(), command.run_as_admin);
+        let name = command.name.clone();
+        let run_as = if command.run_as_admin { RunAs::Admin } else { RunAs::Normal };
         on_worker("custom-command", cx, move || {
             for launch in launches {
                 let result = require_local(Path::new(&launch.working_dir))
-                    .and_then(|dir| platform.launcher().launch(&launch.program, &launch.args, &dir, elevated));
+                    .and_then(|dir| platform.launcher().launch(&launch_request(launch, dir, run_as)));
                 if let Err(e) = result {
                     return Some(tf!("app.cannot_run", name, e));
                 }

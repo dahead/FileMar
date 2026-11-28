@@ -11,6 +11,7 @@ use crate::terminal::area::{AreaAction, MenuKind};
 use crate::widgets::menu::MenuEntry;
 use filemar_core::i18n::t;
 use filemar_core::place::LocalPath;
+use filemar_platform::{LaunchRequest, RunAs};
 use gpui::{BorrowAppContext as _, Context, Entity, Pixels, Point, Window};
 
 /// The terminal's own copy and paste keys (fixed, not commands), shown in its context menu in the UI language.
@@ -368,13 +369,15 @@ impl Root {
         let Some(shells) = shared.shell_list() else { return };
         let Some(shell) = filemar_core::terminal::shell::find(&shells, &shared.settings.default_shell) else { return };
         // A shell program the system has installed.
-        let (platform, exe) = (filemar_platform::current(), LocalPath::from_system(shell.program.clone()));
+        let (platform, exe) = (filemar_platform::current(), shell.program.clone());
+        let request = LaunchRequest {
+            program: exe.clone().into_os_string(),
+            args: Vec::new(),
+            dir: exe.parent().map(LocalPath::from_system),
+            run_as: RunAs::Unelevated,
+        };
         let _ = std::thread::Builder::new().name("run-as-user".into()).spawn(move || {
-            let started = match platform.launcher().elevation() {
-                Some(elevation) => elevation.run_as_user(&exe),
-                None => Err(filemar_platform::unsupported()),
-            };
-            if let Err(e) = started {
+            if let Err(e) = platform.launcher().launch(&request) {
                 crate::notice::error(filemar_core::tf!("terminal.cannot_start_another_user", exe.display(), e));
             }
         });

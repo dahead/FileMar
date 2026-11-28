@@ -176,13 +176,16 @@ fn restart_elevated_now(cx: &mut App) {
     }
     let Ok(exe) = std::env::current_exe() else { return };
     let shared = Shared::get(cx);
-    let started = match filemar_platform::current().launcher().elevation() {
-        Some(elevation) => elevation.run_elevated(&exe, &restart_args().join(" ")),
-        None => Err(filemar_platform::unsupported()),
+    // In the program's own folder.
+    let request = filemar_platform::LaunchRequest {
+        program: exe.clone().into_os_string(),
+        args: restart_args().map(Into::into).into(),
+        dir: exe.parent().map(filemar_core::place::LocalPath::from_system),
+        run_as: filemar_platform::RunAs::Admin,
     };
-    match started {
-        Ok(true) => quit(cx),
-        Ok(false) => remove_handoff(&shared.config_dir), // the user declined
+    match filemar_platform::current().launcher().launch(&request) {
+        Ok(filemar_platform::Started::Running) => quit(cx),
+        Ok(filemar_platform::Started::Declined) => remove_handoff(&shared.config_dir),
         Err(e) => {
             remove_handoff(&shared.config_dir);
             crate::notice::error(filemar_core::tf!("app.cannot_restart_administrator_rights", e));
