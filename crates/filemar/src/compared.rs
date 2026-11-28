@@ -21,6 +21,7 @@ pub struct Shown {
     pub origin: ItemVec<u32>,
 }
 
+/// A static, not a GPUI global: the list loader reads compare views from it on its worker thread.
 static REGISTRY: Mutex<Vec<(u64, Weak<OnceLock<CompareResult>>)>> = Mutex::new(Vec::new());
 
 /// Makes the result of job `id` findable.

@@ -14,6 +14,7 @@ const SOURCE_TIMEOUT: Duration = Duration::from_secs(40);
 
 /// The sources whose probe has not returned yet. A probe of a dead hard-mounted share may block its thread for good:
 /// such a source is not asked again (and counts as unreachable) until it returns, so checks do not pile up threads.
+/// A static, not a GPUI global: the probe threads remove their source.
 static IN_FLIGHT: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
 /// Marks a source as being probed; the probe's thread drops it when the probe returns.

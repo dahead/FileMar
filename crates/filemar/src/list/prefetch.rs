@@ -18,6 +18,7 @@ struct Prefetch {
     wake: WakeSlot,
 }
 
+/// A static, not a GPUI global: `main` starts the reads before GPUI runs.
 static PREFETCHED: Mutex<Vec<Prefetch>> = Mutex::new(Vec::new());
 
 /// Starts reading the shown tab of each start window and the other half of its split view. Only plain local

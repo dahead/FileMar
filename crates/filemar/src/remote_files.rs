@@ -108,6 +108,7 @@ struct Watched {
     notify: Notify,
 }
 
+/// A static, not a GPUI global: the watcher thread checks the copies.
 static WATCHED: std::sync::Mutex<Vec<Watched>> = std::sync::Mutex::new(Vec::new());
 
 fn stamp(path: &Path) -> Option<(u64, std::time::SystemTime)> {

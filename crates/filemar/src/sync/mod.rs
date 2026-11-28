@@ -34,6 +34,7 @@ struct State {
     running: Vec<String>,
 }
 
+/// A static, not a GPUI global: the thread that looks for the rsync program records it.
 static STATE: Mutex<State> = Mutex::new(State { rsync: None, looking: None, running: Vec::new() });
 /// Bumped when the program was found or a pair started or ended (the navigation pane rebuilds its rows).
 static VERSION: AtomicU64 = AtomicU64::new(0);

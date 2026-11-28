@@ -12,7 +12,8 @@ use std::io;
 use std::path::{Component, Path, PathBuf};
 use std::sync::{LazyLock, Mutex};
 
-/// Real folders whose name has an archive ending (`backup.zip/`), as the folder readers found them.
+/// Real folders whose name has an archive ending (`backup.zip/`), as the folder readers found them. A static, not a
+/// GPUI global: the folder readers record them on their worker threads.
 static REAL_FOLDERS: LazyLock<Mutex<HashSet<PathBuf>>> = LazyLock::new(Default::default);
 
 fn real_folders() -> std::sync::MutexGuard<'static, HashSet<PathBuf>> {
