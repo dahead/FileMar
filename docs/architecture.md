@@ -11,7 +11,7 @@ measured at commit `0d0e358e` (2026-11-28).
 | Phase 1 | analysis, target, rules, plan (this document) | done 2026-11-28, approved with changes, amended after the review (below) | – | `566a7767`, `d288bdf4`, `c260cd7d` |
 | M0 | architecture check, baseline, lints | done 2026-11-28 | `done-arch-check` | `ddfa962e` |
 | M1 | core: cycles and leaf contexts | done 2026-11-28 | `done-arch-core-graph` | (a) `50ebe2aa`, (b) `de3d1785`, (c) `ecb9a11e`, (d) `692daadb`, (e) `66f6fdda`, (f) `343eac60`, (g) `296ac0ea`, `f34406f4`, (h) `bade45e6` |
-| M2 | core: objects (Term, Engine, Scene, …), facades, `pub` | open | `done-arch-core` | – |
+| M2 | core: objects (Term, Engine, Scene, …), facades, `pub` | in progress | `done-arch-core` | (a) `14cfddf7` |
 | M3 | crate splits: i18n runtime, filemar-term, filemar-fs (with its ports), filemar-scenes | open | `done-arch-crates` | – |
 | M4 | platform and remote adapters | open | `done-arch-adapters` | – |
 | M5 | app module cycles first, then app base: theme, anim, widgets, commands, shared, workers, `pub(crate)` | open | `done-arch-app-base` | – |
@@ -839,6 +839,14 @@ M2a). The check changed on the way: R5 counts only objects with private fields; 
 within the type's context (a leaf's parent); `baseline --accept` takes findings a rules or check change re-keys
 (since the review after M1 it refuses a rising total and logs each use in part D).
 
+M2 notes: (a) `Term` is the interface over `vtparse` and three parts it owns: `Screen` (primary and alternate `Grid`,
+`Modes`, scroll region, tab stops, stamps), `Writer` (cursor, saved cursors, character sets, printing) and `Host` (title,
+folder, replies); an `Emulator` borrows the three for one `feed` and dispatches the sequences. `Row`, `Grid` and `Marks`
+have private fields, `reflow` works on rows only, the cell attribute flags are `Cell::BOLD` … instead of the nested
+`attrs` module. `Term`'s `bell` flag (set by BEL, read nowhere) is gone. Found on the way: RIS (`ESC c`) also forgets
+this computer's host names, so after `reset` a shell's folder report naming the host is ignored (fixed in its own
+commit).
+
 Tags: `done-arch-check` (M0), `done-arch-core-graph` (M1), `done-arch-core` (M2), `done-arch-crates` (M3),
 `done-arch-adapters` (M4), `done-arch-app-base` (M5), `done-arch-services` (M6), `done-arch-list` (M7),
 `done-arch-window` (M8), `done-arch` (M9).
@@ -874,6 +882,7 @@ difference stops the substep. The result (inputs, cases, "identical" or the diff
 
 | substep | inputs | cases | result |
 |---|---|---:|---|
+| M2a `Term` | 5 recorded streams (`ls` with colors and combining marks, `nvim`, `less`, `top`, `bash` with OSC 0/7 and cursor queries), each at 3 sizes and scrollbacks, fed in random chunks with resizes; 400 generated streams (text, wide and combining characters, emoji sequences, C0, ESC, CSI with random parameters, SGR, all modes, OSC) with resizes | 2,478 dumps of rows, stamps, cursor, modes, title, folder, replies, `text` and `word_at` (119 MB) | identical; a one-character change in backspace made it differ |
 
 Risks and how they are contained:
 - Hot paths in M7: the timing harness runs before and after each list substep; the plan does not change data layout,
