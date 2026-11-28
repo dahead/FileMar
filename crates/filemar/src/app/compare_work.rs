@@ -76,8 +76,7 @@ fn lock(cache: &Mutex<ContentCache>) -> std::sync::MutexGuard<'_, ContentCache> 
 /// Runs on a worker thread.
 pub(super) fn run(job: Job, control: &Control, progress: &Progress, cache: &Mutex<ContentCache>) -> Comparison {
     let mut result = compare::compare(&job.a, &job.b, job.case, job.options);
-    let pending = std::mem::take(&mut result.pending);
-    let folders = std::mem::take(&mut result.pending_folders);
+    let compare::Pending { files: pending, folders } = result.take_pending();
     let Some((dir_a, dir_b)) = job.folders.as_ref() else { return result };
     if pending.is_empty() && folders.is_empty() {
         return result;

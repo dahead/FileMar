@@ -3,7 +3,7 @@
 //! empty. Running totals arrive about five times a second.
 
 use super::days::Day;
-use super::{Builder, DateKind, Table, dates_of_meta};
+use super::table::{Builder, DateKind, Table, dates_of_meta};
 use crate::control::{Cancelled, Control};
 use crate::dir_reader::DirReader;
 use crate::disk_usage::ScanProgress;

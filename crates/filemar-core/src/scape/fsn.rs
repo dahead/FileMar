@@ -76,7 +76,7 @@ fn place<E: RootEntries + ?Sized>(scene: &mut Scene, ctx: &Ctx<E>, dir: Dir, m: 
     let back = near - m.d;
     let pedestal = Aabb { min: vec3(cx - m.w / 2.0, 0.0, back), max: vec3(cx + m.w / 2.0, m.h, near) };
     let first = scene.blocks().len() as u32;
-    let aged = patina(ctx.facts(dir).modified, ctx.now);
+    let aged = patina(ctx.facts(dir).modified, ctx.now());
     let (read, flags) = (m.own.is_some(), ctx.flags(dir));
     let look = Look::Platform { read };
     scene.add_block(Block { aabb: pedestal, owner: dir.owner, look, patina: aged, flags });
@@ -92,7 +92,7 @@ fn place<E: RootEntries + ?Sized>(scene: &mut Scene, ctx: &Ctx<E>, dir: Dir, m: 
             max: vec3(x + BLOCK / 2.0, m.h + file_height(size), z + BLOCK / 2.0),
         };
         bounds = bounds.union(&aabb);
-        let aged = patina(modified, ctx.now);
+        let aged = patina(modified, ctx.now());
         scene.add_block(Block { aabb, owner, look: Look::File(class), patina: aged, flags });
         i += 1;
     });
@@ -206,9 +206,9 @@ fn arrange(children: &[(Dir, Measure)], target: f32, rows: &mut Vec<(usize, f32)
 /// Bytes of the own files of `dir` (`None`: not read).
 fn own_size<E: RootEntries + ?Sized>(ctx: &Ctx<E>, dir: Dir) -> Option<u64> {
     if dir.owner == Owner::Root {
-        let e = ctx.entries;
+        let e = ctx.entries();
         return Some((0..e.count()).filter(|&r| !e.is_folder(r)).map(|r| e.entry(r).size).sum());
     }
-    let node = &ctx.tree?.nodes()[dir.node? as usize];
+    let node = &ctx.tree()?.nodes()[dir.node? as usize];
     (node.kind == NodeKind::Folder { read: true }).then_some(node.own)
 }

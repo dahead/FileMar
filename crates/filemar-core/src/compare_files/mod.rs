@@ -16,6 +16,9 @@ pub use current::{Presence, current};
 pub use keep::{Candidate, Keep, kept};
 pub(crate) use link::unlink;
 pub use link::{LinkPair, link};
+mod result;
 mod search;
 
-pub use search::{CompareResult, File, Group, Hash, Pairing, Search, compare};
+pub use read::Hash;
+pub use result::{CompareResult, File, Group, Pairing, Search};
+pub use search::compare;

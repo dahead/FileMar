@@ -45,14 +45,14 @@ struct Measure {
 }
 
 pub(super) struct Ctx<'a, E: ?Sized> {
-    pub(super) entries: &'a E,
+    entries: &'a E,
     /// Files among the shown items (all of them, placed or not).
     root_files: usize,
-    pub(super) tree: Option<&'a Tree>,
+    tree: Option<&'a Tree>,
     /// Scan node of each of the shown folder's subfolders (by name).
     tops: HashMap<&'a str, u32>,
     /// Now, seconds since the Unix epoch (for the patina).
-    pub(super) now: i64,
+    now: i64,
 }
 
 /// The landscape of the shown items `entries`, with the subfolder scan `tree` where it is ready, aged as of
@@ -153,6 +153,21 @@ fn place<E: RootEntries + ?Sized>(scene: &mut Scene, ctx: &Ctx<E>, dir: Dir, m: 
 }
 
 impl<'a, E: RootEntries + ?Sized> Ctx<'a, E> {
+    /// The shown items.
+    pub(super) fn entries(&self) -> &'a E {
+        self.entries
+    }
+
+    /// The subfolder scan, where it is ready.
+    pub(super) fn tree(&self) -> Option<&'a Tree> {
+        self.tree
+    }
+
+    /// Now, seconds since the Unix epoch (for the patina).
+    pub(super) fn now(&self) -> i64 {
+        self.now
+    }
+
     pub(super) fn new(entries: &'a E, tree: Option<&'a Tree>, now: i64) -> Self {
         let tops = tree.map_or_else(HashMap::new, |t| (0..t.tops()).map(|n| (t.name(n), n)).collect());
         let root_files = (0..entries.count()).filter(|&row| !entries.is_folder(row)).count();

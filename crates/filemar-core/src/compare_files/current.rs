@@ -2,7 +2,7 @@
 //! leave it, and a duplicate group left with fewer than two files (or with one file under several names) leaves
 //! it too; its remaining files become unique (listed where the result lists unique files).
 
-use super::{CompareResult, Group};
+use super::result::{CompareResult, Group};
 use crate::vfs::FileIdentity;
 
 /// What is at a compared file's path now.

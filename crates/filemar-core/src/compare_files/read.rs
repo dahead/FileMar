@@ -1,11 +1,13 @@
 //! Reading for the comparison: two files side by side in large blocks, and BLAKE3 hashes of a file's start or
 //! whole. Every block checks the control (pause, cancel) and reports its bytes.
 
-use super::Hash;
 use crate::control::Control;
 use crate::file_ops::Progress;
 use std::io::{self, Read};
 use std::path::Path;
+
+/// A BLAKE3 hash.
+pub type Hash = [u8; 32];
 
 /// Bytes read per file and step.
 const BLOCK: usize = 1 << 20;

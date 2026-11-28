@@ -27,14 +27,11 @@ pub const ATTR_LINK: u32 = 0x4000_0000;
 /// stay in the arena but leave every index vector.
 pub(crate) const ATTR_REMOVED: u32 = 0x8000_0000;
 
-/// One item of a folder (56 bytes: a 100k folder's items take 5.6 MB). The name is at `text_off` in the arena of
-/// the owning [`Listing`], its lowercase form right after it.
+/// One item of a folder (56 bytes: a 100k folder's items take 5.6 MB). Its name is in the arena of the owning
+/// [`Listing`] ([`NameText`]).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct FileItem {
-    text_off: u32,
-    /// Bytes of the name and of its lowercase form (file names have at most 255 UTF-16 units / bytes).
-    name_len: u16,
-    lower_len: u16,
+    pub(crate) text: NameText,
     /// Interned lowercase extension, see [`Extensions`]; 0 = none.
     pub ext_id: u16,
     pub attrs: u32,
@@ -45,6 +42,19 @@ pub struct FileItem {
     pub created: i64,
     /// Prefix key for fast natural sorting, see [`super::sort::natural_key`].
     pub(crate) name_key: [u64; 2],
+}
+
+// The size the doc above promises: the items of a large folder are its largest table.
+const _: () = assert!(size_of::<FileItem>() == 56);
+
+/// Where an item's name is in its listing's text arena: at `off`, its lowercase form right after it. Only the
+/// listing reads and moves it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct NameText {
+    off: u32,
+    /// Bytes of the name and of its lowercase form (file names have at most 255 UTF-16 units / bytes).
+    len: u16,
+    lower: u16,
 }
 
 impl FileItem {
@@ -179,15 +189,15 @@ impl Listing {
     /// Display name (lossy for names that are not valid Unicode).
     pub fn name(&self, i: ItemIx) -> &str {
         let e = &self.items[i.as_usize()];
-        let start = e.text_off as usize;
-        &self.text[start..start + e.name_len as usize]
+        let start = e.text.off as usize;
+        &self.text[start..start + e.text.len as usize]
     }
 
     /// Lowercase name, used for sorting, filtering and type-ahead.
     pub fn lower(&self, i: ItemIx) -> &str {
         let e = &self.items[i.as_usize()];
-        let start = e.text_off as usize + e.name_len as usize;
-        &self.text[start..start + e.lower_len as usize]
+        let start = e.text.off as usize + e.text.len as usize;
+        &self.text[start..start + e.text.lower as usize]
     }
 
     /// Lowercase extension without the dot ("" for folders and files without one).
@@ -260,9 +270,7 @@ impl Listing {
         let name_key = super::natural::natural_key(lower);
         let lower_len = lower.len() as u16;
         self.items.push(FileItem {
-            text_off,
-            name_len: name_len as u16,
-            lower_len,
+            text: NameText { off: text_off, len: name_len as u16, lower: lower_len },
             ext_id,
             attrs: meta.attrs & !ATTR_REMOVED,
             size: meta.size,
@@ -280,7 +288,7 @@ impl Listing {
         let ext_map = self.extensions.merge(&other.extensions);
         self.text.push_str(&other.text);
         self.items.extend(other.items.into_iter().map(|mut e| {
-            e.text_off += text_base;
+            e.text.off += text_base;
             e.ext_id = ext_map[e.ext_id as usize];
             e
         }));

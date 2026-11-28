@@ -293,14 +293,15 @@ impl Root {
         self.compare_progress(None, cx);
         let Some(result) = result else { return };
         let (tab_id, stamp_a, stamp_b, _) = key;
+        let (marks_a, marks_b) = result.into_marks();
         if let Some((left, right)) = self.compare.pair.filter(|p| p.0 == tab_id)
             && let (Some(a), Some(b)) = (self.list_of(left), self.list_of(right))
         {
             if a.read(cx).accepts(stamp_a) {
-                a.update(cx, |l, cx| l.set_compare(Some((stamp_a, result.a)), cx));
+                a.update(cx, |l, cx| l.set_compare(Some((stamp_a, marks_a)), cx));
             }
             if b.read(cx).accepts(stamp_b) {
-                b.update(cx, |l, cx| l.set_compare(Some((stamp_b, result.b)), cx));
+                b.update(cx, |l, cx| l.set_compare(Some((stamp_b, marks_b)), cx));
             }
             self.compare.done = Some(key);
         }

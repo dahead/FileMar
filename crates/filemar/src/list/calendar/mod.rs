@@ -147,7 +147,7 @@ impl Calendar {
     /// The table the day list's files come from: the whole one, or the selected days' own.
     fn list_table(&self) -> Option<&Arc<Table>> {
         let table = self.table.as_ref()?;
-        if table.complete {
+        if table.complete() {
             return Some(table);
         }
         self.range_table.as_ref().filter(|(key, _)| self.files_key == Some(*key)).map(|(_, t)| t)
@@ -200,7 +200,7 @@ impl Calendar {
             return;
         }
         let own = self.range_table.as_ref().filter(|r| r.0 == key).map(|r| r.1.clone());
-        let source = if table.complete { Some(table) } else { own };
+        let source = if table.complete() { Some(table) } else { own };
         let same_days = self.files_key.is_some_and(|k| (k.1, k.2) == (key.1, key.2));
         if !same_days {
             self.list_scroll = 0.0;
@@ -239,8 +239,8 @@ impl Calendar {
             return Some(filemar_core::tf!("disk.scanning_files", size, files));
         }
         let table = self.table.as_deref()?;
-        size_human(table.total_bytes, &mut size);
-        thousands(table.total_files, &mut files);
+        size_human(table.total_bytes(), &mut size);
+        thousands(table.total_files(), &mut files);
         Some(filemar_core::tf!("disk.size_in_files", size, files))
     }
 }

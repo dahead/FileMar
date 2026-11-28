@@ -1,11 +1,11 @@
-//! Comparing two folders by everything below them (with [`super::CompareOptions::subfolders`]): they are the same
+//! Comparing two folders by everything below them (with [`CompareOptions::subfolders`]): they are the same
 //! when both hold the same names, of the same kind, and every pair of files is the same under the options (time and
 //! size, size alone, or bytes). The walk reads both folders level by level and ends at the first difference;
 //! byte comparisons wait until the whole tree matched by names and sizes, so a cheap difference spares them.
 //! Linked folders and mounted file systems below are not entered (they compare by existence), and a folder that
 //! cannot be read on either side is left out (a "same" verdict then says [`Verdict::unread`]).
 
-use super::{CompareMode, CompareOptions};
+use super::listings::{self, CompareMode, CompareOptions};
 use crate::control::{Cancelled, Control};
 use crate::dir_reader::{DirReader, Volumes};
 use crate::listing::{ItemIx, ItemVec, Listing};
@@ -112,11 +112,11 @@ impl<'a> TreeCompare<'a> {
             return false;
         }
         let case = self.case;
-        let by_name: HashMap<&str, ItemIx> = lb.ixs().map(|j| (super::key(&lb, j, case), j)).collect();
+        let by_name: HashMap<&str, ItemIx> = lb.ixs().map(|j| (listings::key(&lb, j, case), j)).collect();
         // Two names that match one (only where names differing in case can share a folder) are no pair.
         let mut matched = ItemVec::filled(lb.len(), false);
         for i in la.ixs() {
-            let name = super::key(&la, i, case);
+            let name = listings::key(&la, i, case);
             let Some(&j) = by_name.get(name) else { return false };
             if std::mem::replace(&mut matched[j], true) {
                 return false;

@@ -33,7 +33,7 @@ impl Calendar {
             return;
         }
         for (k, &f) in self.files.iter().enumerate() {
-            if table.files[f as usize].folder != 0 {
+            if table.files()[f as usize].folder() != 0 {
                 continue;
             }
             let item = vcx.core.names.lookup(&vcx.core.listing, table.os_name(f));
@@ -138,7 +138,7 @@ impl Calendar {
     fn row_folder(&self, k: usize) -> Option<PathBuf> {
         let table = self.list_table()?;
         let &f = self.files.get(k)?;
-        Some(table.folder_path(table.files[f as usize].folder))
+        Some(table.folder_path(table.files()[f as usize].folder()))
     }
 
     /// A double click on row `k`'s name: the file opens (one of the list's items as the list opens it, a deeper one

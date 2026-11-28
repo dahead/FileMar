@@ -3,9 +3,9 @@
 //! file with several names (hard links) is asked for its identity. Names found by the walk live in one arena, and
 //! a path is built only when a file is read or shown. Below a folder, empty files, links, cloud files without their
 //! content on the disk and other file systems are left out; hidden items only with
-//! [`super::Search::include_hidden`].
+//! [`Search::include_hidden`].
 
-use super::{CompareResult, Search};
+use super::result::{CompareResult, Search, fail};
 use crate::control::Control;
 use crate::dir_reader::DirReader;
 use crate::file_ops::Progress;
@@ -23,9 +23,19 @@ const SKIPPED: u32 = ATTR_LINK | ATTR_OFFLINE | ATTR_RECALL_ON_DATA_ACCESS | ATT
 /// One file to compare.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Entry {
-    pub size: u64,
-    pub modified: i64,
+    size: u64,
+    modified: i64,
     origin: Origin,
+}
+
+impl Entry {
+    pub(super) fn size(&self) -> u64 {
+        self.size
+    }
+
+    pub(super) fn modified(&self) -> i64 {
+        self.modified
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -41,16 +51,30 @@ pub(super) struct Candidates<'a> {
     given: &'a [PathBuf],
     dirs: Vec<PathBuf>,
     names: Vec<u8>,
-    pub entries: Vec<Entry>,
+    entries: Vec<Entry>,
     /// The entry of each given file (`None`: it could not be read).
-    pub(crate) given_entry: Vec<Option<u32>>,
+    given_entry: Vec<Option<u32>>,
     /// One entry per distinct file, in the order found.
-    pub(crate) distinct: Vec<u32>,
+    distinct: Vec<u32>,
     /// Other entries that lead to the file of a distinct entry (hard links).
-    pub(crate) aliases: HashMap<u32, Vec<u32>>,
+    aliases: HashMap<u32, Vec<u32>>,
 }
 
 impl Candidates<'_> {
+    pub(super) fn entries(&self) -> &[Entry] {
+        &self.entries
+    }
+
+    /// The entry of each given file (`None`: it could not be read).
+    pub(super) fn given_entry(&self) -> &[Option<u32>] {
+        &self.given_entry
+    }
+
+    /// One entry per distinct file, in the order found.
+    pub(super) fn distinct(&self) -> &[u32] {
+        &self.distinct
+    }
+
     pub fn path(&self, e: u32) -> PathBuf {
         match self.entries[e as usize].origin {
             Origin::Given(i) => self.given[i as usize].clone(),
@@ -116,12 +140,12 @@ pub(super) fn collect<'a>(
         let meta = match std::fs::metadata(path) {
             Ok(meta) if meta.is_file() => crate::dir_reader::meta_from_std(&meta),
             Ok(_) => {
-                result.fail(Some(i as u32), path, crate::i18n::t("common.not_regular_file"));
+                fail(result, Some(i as u32), path, crate::i18n::t("common.not_regular_file"));
                 c.given_entry.push(None);
                 continue;
             }
             Err(e) => {
-                result.fail(Some(i as u32), path, &e.to_string());
+                fail(result, Some(i as u32), path, &e.to_string());
                 c.given_entry.push(None);
                 continue;
             }
@@ -199,7 +223,7 @@ fn walk(
             found.push((Entry { size: meta.size, modified: meta.modified, origin }, meta.hard_link_id));
         });
         if let Err(e) = read {
-            result.fail(None, &dir, &e.to_string());
+            fail(result, None, &dir, &e.to_string());
         }
         if found.is_empty() {
             continue;
@@ -221,4 +245,9 @@ fn walk(
         c.register(e, identity, seen);
     }
     Ok(())
+}
+
+/// Notes in `result` that the file of entry `e` could not be read.
+pub(super) fn fail_entry(result: &mut CompareResult, c: &Candidates<'_>, e: u32, message: &str) {
+    fail(result, c.given_index(e), &c.path(e), message);
 }

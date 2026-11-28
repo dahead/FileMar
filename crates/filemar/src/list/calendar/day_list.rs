@@ -56,7 +56,7 @@ impl Calendar {
         let file = *self.files.get(k)?;
         let table = self.list_table()?;
         let lower = p.y - self.row_rect(k).top() > ts::LIST_ROW / 2.0;
-        Some(if lower && table.files[file as usize].folder != 0 { Spot::Folder(k) } else { Spot::Row(k) })
+        Some(if lower && table.files()[file as usize].folder() != 0 { Spot::Folder(k) } else { Spot::Row(k) })
     }
 
     /// The wheel moved by `dy` pixels over `p`: over the list it scrolls; returns whether it did.
@@ -91,7 +91,7 @@ impl Calendar {
         let now = filemar_core::dir_reader::unix_secs(std::time::SystemTime::now());
         let format = filemar_core::datetime::current();
         let (mut buf, mut folder) = (String::new(), String::new());
-        let root_name = table.root.file_name().map(|n| n.to_string_lossy()).unwrap_or_default();
+        let root_name = table.root().file_name().map(|n| n.to_string_lossy()).unwrap_or_default();
         pt.clipped(body, |pt| {
             let first = (self.list_scroll / ts::LIST_ROW).floor() as usize;
             for (k, &file) in self.files.iter().enumerate().skip(first) {
@@ -105,7 +105,7 @@ impl Calendar {
                     ..ItemState::default()
                 };
                 background(pt, row.shrink2(v2(2.0, 1.0)), st, vcx.core.palette);
-                let f = &table.files[file as usize];
+                let f = &table.files()[file as usize];
                 let (top, bottom) = (row.top() + ts::LIST_ROW * 0.32, row.top() + ts::LIST_ROW * 0.7);
                 let left = row.left() + ts::TEXT_PAD;
                 let swatch = Rect::from_center_size(v2(left + ts::SWATCH / 2.0, top), v2(ts::SWATCH, ts::SWATCH));
@@ -114,15 +114,15 @@ impl Calendar {
                 let (left, right) = (swatch.right() + ts::TEXT_PAD, row.right() - ts::TEXT_PAD);
                 format.write(f.date(self.kind), now, &mut buf);
                 let date_w = pt.text(v2(right, top), Align::Right, &buf, Size::Small, colors.text_dim);
-                size_human(f.size, &mut buf);
+                size_human(f.size(), &mut buf);
                 let size_w = pt.text(v2(right, bottom), Align::Right, &buf, Size::Small, colors.text_dim);
                 let room = right - left - date_w - ts::TEXT_PAD;
                 if room >= ts::TEXT_MIN {
                     let (line, _) = pt.name_line(table.name(file), colors.text, room);
                     pt.line(&line, left, top, Size::Body);
                 }
-                table.folder_below_root(f.folder, &mut folder);
-                let (name, link) = if f.folder == 0 { (&*root_name, false) } else { (folder.as_str(), true) };
+                table.folder_below_root(f.folder(), &mut folder);
+                let (name, link) = if f.folder() == 0 { (&*root_name, false) } else { (folder.as_str(), true) };
                 let on = link && self.hovered == Some(Spot::Folder(k));
                 let room = right - left - size_w - ts::TEXT_PAD;
                 if room >= ts::TEXT_MIN {

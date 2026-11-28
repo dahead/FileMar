@@ -112,21 +112,21 @@ impl Calendar {
     /// (the watcher saw a change there), walking only subfolders that are new; a table that did not keep every file
     /// is walked again.
     pub(super) fn patch(&mut self, vcx: &mut ViewMut<'_>) {
-        let Some(table) = self.table.clone().filter(|t| t.complete && t.root == vcx.core.folder()) else {
+        let Some(table) = self.table.clone().filter(|t| t.complete() && t.root() == vcx.core.folder()) else {
             return self.scan(vcx, true);
         };
         let (id, control) = self.scan.job.start_patch();
         let (send, listing, reader) =
             (vcx.core.sender(), vcx.core.listing.clone(), filemar_platform::current().dir_reader());
         let _ = std::thread::Builder::new().name("calendar-patch".into()).spawn(move || {
-            let volumes = reader.volumes(&table.root);
+            let volumes = reader.volumes(table.root());
             let items = listing.ixs().filter(|&i| !listing[i].is_removed()).map(|i| {
                 let it = listing.item(i);
                 let dates = calendar::dates_of(it.modified, it.created, listing.accessed(i));
                 (listing.os_name(i), it.size, it.attrs, dates)
             });
             let mut scan_new = |name: &std::ffi::OsStr, attrs: u32| {
-                let path = table.root.join(name);
+                let path = table.root().join(name);
                 let enters = (attrs & ATTR_REPARSE == 0 && volumes.mount_points.is_empty())
                     || volumes.enters(reader.as_ref(), &path, attrs);
                 enters.then(|| calendar::scan::scan(&path, reader.as_ref(), &control, &mut |_| {}).ok()).flatten()
