@@ -49,7 +49,7 @@ pub fn parse(line: &str, mlsd: bool) -> Option<(String, ItemMeta)> {
 }
 
 /// The answer of `MLST` for one item.
-pub fn parse_mlst(line: &str) -> Option<RemoteMeta> {
+pub(crate) fn parse_mlst(line: &str) -> Option<RemoteMeta> {
     let file = ListParser::parse_mlst(line).ok()?;
     Some(RemoteMeta {
         meta: meta(&file),

@@ -14,7 +14,7 @@ use russh_sftp::protocol::StatusCode;
 use std::io::{self, Read, Write};
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 
-pub struct SftpFs {
+pub(crate) struct SftpFs {
     session: SftpSession,
     /// `None` only while dropping.
     handle: Option<Handle<Client>>,

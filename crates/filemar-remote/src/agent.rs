@@ -12,7 +12,7 @@ use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 /// Longest answer accepted (the agent client's own limit).
 const MAX_FRAME: usize = 256 * 1024;
 
-pub struct AgentPipe {
+pub(crate) struct AgentPipe {
     stream: Box<dyn Duplex>,
     /// The request written so far (length prefix included).
     request: Vec<u8>,

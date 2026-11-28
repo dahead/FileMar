@@ -31,7 +31,7 @@ struct Login {
     tls: bool,
 }
 
-pub struct FtpFs {
+pub(crate) struct FtpFs {
     login: Login,
     idle: Arc<Mutex<Vec<Stream>>>,
     home: String,
