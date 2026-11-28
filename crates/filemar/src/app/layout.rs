@@ -135,7 +135,7 @@ impl Render for Root {
             .child(self.previews.quick_look_element())
             .children(self.palette.overlay(window))
             .children(self.menu.as_ref().map(|(menu, at, _)| menu::overlay(menu, *at)))
-            .children(self.dialog_overlay(p, cx))
+            .children(self.dialogs.overlay(p, cx))
             .children(self.drag_ghost(p, window, cx))
             .children(self.overlay(p, cx))
             .children(self.window_border(p, window, cx))
