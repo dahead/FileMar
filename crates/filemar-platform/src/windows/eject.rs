@@ -21,12 +21,10 @@ const IOCTL_STORAGE_EJECT_MEDIA: u32 = 0x002D_4808;
 
 /// Ejects the drive whose root is `path` (`E:\`).
 pub fn eject(path: &Path) -> io::Result<()> {
-    let letter = path
-        .to_string_lossy()
-        .chars()
-        .next()
-        .filter(char::is_ascii_alphabetic)
-        .ok_or_else(|| io::Error::from(io::ErrorKind::InvalidInput))?;
+    let letter =
+        path.to_string_lossy().chars().next().filter(char::is_ascii_alphabetic).ok_or_else(|| {
+            io::Error::new(io::ErrorKind::InvalidInput, filemar_core::i18n::t("platform.not_a_drive"))
+        })?;
     let name = wide(format!(r"\\.\{letter}:"));
     let handle = unsafe {
         CreateFileW(

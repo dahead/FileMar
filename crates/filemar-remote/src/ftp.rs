@@ -96,7 +96,7 @@ fn give(idle: &Mutex<Vec<Stream>>, stream: Stream) {
 /// A new logged-in connection in binary mode. `has_password`: a refused login is a wrong password, not a missing one.
 fn open(login: &Login, has_password: bool) -> io::Result<Stream> {
     // Every address the name has, in turn (`localhost` is `::1` first, a server may listen on IPv4 alone).
-    let mut last = io::Error::from(io::ErrorKind::NotFound);
+    let mut last = io::Error::new(io::ErrorKind::NotFound, filemar_core::i18n::t("remote.address_not_resolved"));
     let mut tcp = None;
     for address in (login.host.as_str(), login.port).to_socket_addrs()? {
         match TcpStream::connect_timeout(&address, CONNECT_TIMEOUT) {
@@ -199,7 +199,7 @@ impl RemoteFs for FtpFs {
         }
         if self.mlsd {
             let line = self.with(|s| s.mlst(Some(path)))?;
-            return ftp_list::parse_mlst(&line).ok_or_else(|| io::ErrorKind::NotFound.into());
+            return ftp_list::parse_mlst(&line).ok_or_else(not_found);
         }
         // Without MLST: the item's line in its folder's listing.
         let (folder, name) = path.rsplit_once('/').unwrap_or(("", path));
@@ -214,7 +214,7 @@ impl RemoteFs for FtpFs {
             },
             Control::never(),
         )?;
-        found.map(|meta| RemoteMeta { meta, ..Default::default() }).ok_or_else(|| io::ErrorKind::NotFound.into())
+        found.map(|meta| RemoteMeta { meta, ..Default::default() }).ok_or_else(not_found)
     }
 
     fn open_read(&self, path: &str) -> io::Result<Box<dyn Read + Send>> {
@@ -312,4 +312,8 @@ impl<S: Finish> RemoteWriter for Transfer<S> {
     fn finish(mut self: Box<Self>) -> io::Result<()> {
         self.end()
     }
+}
+
+fn not_found() -> io::Error {
+    io::Error::new(io::ErrorKind::NotFound, filemar_core::i18n::t("common.not_found"))
 }

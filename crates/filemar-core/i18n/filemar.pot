@@ -3259,6 +3259,9 @@ msgstr ""
 msgid "platform.already_exists_move_away"
 msgstr ""
 
+msgid "platform.clipboard_no_answer"
+msgstr ""
+
 msgid "platform.company"
 msgstr ""
 
@@ -3269,6 +3272,9 @@ msgid "platform.copyright"
 msgstr ""
 
 msgid "platform.desktop_entry_no_command"
+msgstr ""
+
+msgid "platform.device_not_found"
 msgstr ""
 
 msgid "platform.download_no_output"
@@ -3340,10 +3346,16 @@ msgstr ""
 msgid "platform.no_open_with_dialog"
 msgstr ""
 
+msgid "platform.no_ssh_agent"
+msgstr ""
+
 msgid "platform.no_terminal_emulator"
 msgstr ""
 
 msgid "platform.no_unix_permissions"
+msgstr ""
+
+msgid "platform.not_a_drive"
 msgstr ""
 
 msgid "platform.not_found_trash"
@@ -3386,6 +3398,9 @@ msgid "platform.system_reconnects_network"
 msgstr ""
 
 msgid "platform.systems_opener_ended_error"
+msgstr ""
+
+msgid "platform.time_out_of_range"
 msgstr ""
 
 msgid "platform.tray_icon_cannot_created"
@@ -4288,6 +4303,9 @@ msgstr ""
 msgid "props.valid_signed"
 msgstr ""
 
+msgid "remote.address_not_resolved"
+msgstr ""
+
 msgid "remote.agent_answer_too_long"
 msgstr ""
 
@@ -4310,6 +4328,9 @@ msgid "remote.no_trash"
 msgstr ""
 
 msgid "remote.not_now"
+msgstr ""
+
+msgid "remote.server_no_answer"
 msgstr ""
 
 msgid "remote.target_exists"

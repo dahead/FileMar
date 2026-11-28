@@ -3259,6 +3259,9 @@ msgstr "World map"
 msgid "platform.already_exists_move_away"
 msgstr "“{}” already exists – move it away first"
 
+msgid "platform.clipboard_no_answer"
+msgstr "The clipboard did not answer in time."
+
 msgid "platform.company"
 msgstr "Company"
 
@@ -3270,6 +3273,9 @@ msgstr "Copyright"
 
 msgid "platform.desktop_entry_no_command"
 msgstr "The application's desktop entry has no command"
+
+msgid "platform.device_not_found"
+msgstr "The drive was not found."
 
 msgid "platform.download_no_output"
 msgstr "The download program gives no output"
@@ -3340,11 +3346,17 @@ msgstr "No items"
 msgid "platform.no_open_with_dialog"
 msgstr "Linux has no system \"Open with\" dialog"
 
+msgid "platform.no_ssh_agent"
+msgstr "No SSH agent is running (SSH_AUTH_SOCK is not set)."
+
 msgid "platform.no_terminal_emulator"
 msgstr "No terminal emulator found (set $TERMINAL)"
 
 msgid "platform.no_unix_permissions"
 msgstr "Windows has no Unix permissions"
+
+msgid "platform.not_a_drive"
+msgstr "This is not a drive that can be ejected."
 
 msgid "platform.not_found_trash"
 msgstr "Not found in the trash"
@@ -3387,6 +3399,9 @@ msgstr "On Linux the system reconnects network mounts itself"
 
 msgid "platform.systems_opener_ended_error"
 msgstr "the system's opener ended with error {}"
+
+msgid "platform.time_out_of_range"
+msgstr "The time is out of range."
 
 msgid "platform.tray_icon_cannot_created"
 msgstr "The tray icon cannot be created"
@@ -4288,6 +4303,9 @@ msgstr "Valid"
 msgid "props.valid_signed"
 msgstr "Valid – signed by {}"
 
+msgid "remote.address_not_resolved"
+msgstr "No address was found for the server's name."
+
 msgid "remote.agent_answer_too_long"
 msgstr "The SSH agent's answer is too long"
 
@@ -4311,6 +4329,9 @@ msgstr "Servers have no trash: delete the item instead"
 
 msgid "remote.not_now"
 msgstr "Not now"
+
+msgid "remote.server_no_answer"
+msgstr "The server did not answer in time."
 
 msgid "remote.target_exists"
 msgstr "An item with this name already exists in the target folder"

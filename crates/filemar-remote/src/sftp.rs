@@ -64,7 +64,7 @@ fn sftp_error(e: SftpError) -> io::Error {
                 if status.error_message.is_empty() { status.status_code.to_string() } else { status.error_message };
             io::Error::new(kind, text)
         }
-        SftpError::Timeout => io::ErrorKind::TimedOut.into(),
+        SftpError::Timeout => crate::timed_out(),
         e => other(e),
     }
 }

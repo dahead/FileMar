@@ -119,7 +119,7 @@ fn call(conn: &Connection, object: &OwnedObjectPath, iface: &str, method: &str) 
 pub fn mount(device: &str) -> io::Result<PathBuf> {
     let conn = Connection::system().map_err(other)?;
     let objects = objects(&conn)?;
-    let (object, _) = find(&objects, Some(device), None).ok_or_else(|| io::Error::from(io::ErrorKind::NotFound))?;
+    let (object, _) = find(&objects, Some(device), None).ok_or_else(not_found)?;
     let reply = call(&conn, &object, FILESYSTEM, "Mount")?;
     reply.body().deserialize::<String>().map(PathBuf::from).map_err(other)
 }
@@ -128,7 +128,7 @@ pub fn mount(device: &str) -> io::Result<PathBuf> {
 pub fn unmount(path: &Path, eject: bool) -> io::Result<()> {
     let conn = Connection::system().map_err(other)?;
     let objects = objects(&conn)?;
-    let (object, ifaces) = find(&objects, None, Some(path)).ok_or_else(|| io::Error::from(io::ErrorKind::NotFound))?;
+    let (object, ifaces) = find(&objects, None, Some(path)).ok_or_else(not_found)?;
     call(&conn, &object, FILESYSTEM, "Unmount")?;
     if !eject {
         return Ok(());
@@ -163,4 +163,8 @@ pub fn watch(changed: Box<dyn Fn() + Send>) {
     if let Err(e) = spawned {
         eprintln!("filemar: cannot watch the volumes: {e}");
     }
+}
+
+fn not_found() -> io::Error {
+    io::Error::new(io::ErrorKind::NotFound, filemar_core::i18n::t("platform.device_not_found"))
 }

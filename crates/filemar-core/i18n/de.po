@@ -3259,6 +3259,9 @@ msgstr "Weltkarte"
 msgid "platform.already_exists_move_away"
 msgstr "„{}“ existiert bereits – zuerst verschieben"
 
+msgid "platform.clipboard_no_answer"
+msgstr "Die Zwischenablage hat nicht rechtzeitig geantwortet."
+
 msgid "platform.company"
 msgstr "Firma"
 
@@ -3270,6 +3273,9 @@ msgstr "Copyright"
 
 msgid "platform.desktop_entry_no_command"
 msgstr "Der Desktop-Eintrag der Anwendung enthält keinen Befehl"
+
+msgid "platform.device_not_found"
+msgstr "Das Laufwerk wurde nicht gefunden."
 
 msgid "platform.download_no_output"
 msgstr "Das Download-Programm liefert keine Ausgabe"
@@ -3340,11 +3346,17 @@ msgstr "Keine Elemente"
 msgid "platform.no_open_with_dialog"
 msgstr "Linux hat keinen systemeigenen „Öffnen mit“-Dialog"
 
+msgid "platform.no_ssh_agent"
+msgstr "Es läuft kein SSH-Agent (SSH_AUTH_SOCK ist nicht gesetzt)."
+
 msgid "platform.no_terminal_emulator"
 msgstr "Kein Terminal-Emulator gefunden ($TERMINAL setzen)"
 
 msgid "platform.no_unix_permissions"
 msgstr "Windows kennt keine Unix-Berechtigungen"
+
+msgid "platform.not_a_drive"
+msgstr "Das ist kein Laufwerk, das ausgeworfen werden kann."
 
 msgid "platform.not_found_trash"
 msgstr "Nicht im Papierkorb gefunden"
@@ -3387,6 +3399,9 @@ msgstr "Unter Linux verbindet das System Netzwerkfreigaben selbst wieder"
 
 msgid "platform.systems_opener_ended_error"
 msgstr "das Öffnen durch das System endete mit Fehler {}"
+
+msgid "platform.time_out_of_range"
+msgstr "Die Zeit liegt außerhalb des gültigen Bereichs."
 
 msgid "platform.tray_icon_cannot_created"
 msgstr "Das Symbol im Infobereich kann nicht erstellt werden"
@@ -4288,6 +4303,9 @@ msgstr "Gültig"
 msgid "props.valid_signed"
 msgstr "Gültig – signiert von {}"
 
+msgid "remote.address_not_resolved"
+msgstr "Zum Namen des Servers wurde keine Adresse gefunden."
+
 msgid "remote.agent_answer_too_long"
 msgstr "Die Antwort des SSH-Agenten ist zu lang"
 
@@ -4311,6 +4329,9 @@ msgstr "Server haben keinen Papierkorb: Element stattdessen löschen"
 
 msgid "remote.not_now"
 msgstr "Nicht jetzt"
+
+msgid "remote.server_no_answer"
+msgstr "Der Server hat nicht rechtzeitig geantwortet."
 
 msgid "remote.target_exists"
 msgstr "Im Zielordner gibt es bereits ein Element mit diesem Namen"

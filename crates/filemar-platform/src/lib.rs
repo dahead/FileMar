@@ -178,11 +178,11 @@ pub trait Platform: Send + Sync {
     /// Ejects the removable or optical drive at `path` ("Safely remove": Linux unmounts it and powers the
     /// drive off or ejects the medium). Blocking: workers only.
     fn eject(&self, _path: &Path) -> io::Result<()> {
-        Err(io::ErrorKind::Unsupported.into())
+        Err(unsupported())
     }
     /// Unmounts the volume mounted at `path` ([`Capabilities::mount_volumes`]). Blocking: workers only.
     fn unmount(&self, _path: &Path) -> io::Result<()> {
-        Err(io::ErrorKind::Unsupported.into())
+        Err(unsupported())
     }
     /// Volumes that are present but not mounted ([`Capabilities::mount_volumes`]). Blocking: workers only.
     fn mountable_volumes(&self) -> Vec<Volume> {
@@ -190,7 +190,7 @@ pub trait Platform: Send + Sync {
     }
     /// Mounts the volume `device` and returns where. Blocking: workers only.
     fn mount(&self, _device: &str) -> io::Result<PathBuf> {
-        Err(io::ErrorKind::Unsupported.into())
+        Err(unsupported())
     }
     /// Connects the server share of `request` and returns the folder it appears in. Blocking: workers only.
     fn connect_server(&self, request: &ConnectRequest) -> io::Result<PathBuf>;
@@ -199,7 +199,7 @@ pub trait Platform: Send + Sync {
     /// A connection to the user's SSH agent (Linux `SSH_AUTH_SOCK`, Windows the OpenSSH agent's pipe);
     /// `NotFound` when none runs. The agent answers each request before the next one is sent. Blocking.
     fn ssh_agent(&self) -> io::Result<Box<dyn Duplex>> {
-        Err(io::ErrorKind::Unsupported.into())
+        Err(unsupported())
     }
     /// Drive letters free for a new connection ([`Capabilities::drive_letters`]).
     fn free_drive_letters(&self) -> Vec<char> {
@@ -276,7 +276,7 @@ pub trait Platform: Send + Sync {
         _allowed: dnd::DropEffects,
         _ended: dnd::DragEnded,
     ) -> io::Result<()> {
-        Err(io::ErrorKind::Unsupported.into())
+        Err(unsupported())
     }
     /// Shows the system's own context menu for `paths` (all in one folder) at screen position `at` (physical
     /// pixels) and runs the chosen entry ([`Capabilities::native_menu`]). Returns at once; the menu runs on its
@@ -412,4 +412,9 @@ fn capture(mut command: std::process::Command, args: &[&str], dir: &Path) -> io:
         let message = String::from_utf8_lossy(&output.stderr).trim().to_owned();
         Err(io::Error::other(if message.is_empty() { output.status.to_string() } else { message }))
     }
+}
+
+/// `Unsupported` with the text the user reads.
+pub(crate) fn unsupported() -> io::Error {
+    io::Error::new(io::ErrorKind::Unsupported, filemar_core::i18n::t("common.not_supported_system"))
 }

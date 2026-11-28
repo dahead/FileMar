@@ -93,9 +93,7 @@ pub async fn connect(
         ..Default::default()
     });
     let connecting = client::connect(config, (target.host.as_str(), target.port), handler);
-    let connected = tokio::time::timeout(CONNECT_TIMEOUT, connecting)
-        .await
-        .map_err(|_| io::Error::from(io::ErrorKind::TimedOut))?;
+    let connected = tokio::time::timeout(CONNECT_TIMEOUT, connecting).await.map_err(|_| crate::timed_out())?;
     let mut handle = match connected {
         Ok(handle) => handle,
         Err(e) => {

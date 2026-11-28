@@ -99,3 +99,8 @@ impl Env {
 fn other(e: impl fmt::Display) -> io::Error {
     io::Error::other(e.to_string())
 }
+
+/// `TimedOut` with the text the user reads.
+fn timed_out() -> io::Error {
+    io::Error::new(io::ErrorKind::TimedOut, filemar_core::i18n::t("remote.server_no_answer"))
+}

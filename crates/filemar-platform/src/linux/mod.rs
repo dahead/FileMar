@@ -207,7 +207,9 @@ impl Platform for LinuxPlatform {
     }
 
     fn ssh_agent(&self) -> io::Result<Box<dyn crate::Duplex>> {
-        let socket = std::env::var_os("SSH_AUTH_SOCK").filter(|s| !s.is_empty()).ok_or(io::ErrorKind::NotFound)?;
+        let socket = std::env::var_os("SSH_AUTH_SOCK")
+            .filter(|s| !s.is_empty())
+            .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, filemar_core::i18n::t("platform.no_ssh_agent")))?;
         Ok(Box::new(std::os::unix::net::UnixStream::connect(socket)?))
     }
 
@@ -279,7 +281,7 @@ impl Platform for LinuxPlatform {
     }
 
     fn show_native_menu(&self, _paths: &[PathBuf], _parent: ParentWindow, _at: (i32, i32)) -> io::Result<()> {
-        Err(io::ErrorKind::Unsupported.into())
+        Err(crate::unsupported())
     }
 
     fn clipboard_files(&self) -> io::Result<Option<ClipboardFiles>> {

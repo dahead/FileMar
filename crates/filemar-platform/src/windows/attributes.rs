@@ -81,7 +81,7 @@ fn system_time(seconds: i64) -> io::Result<SystemTime> {
     let span = Duration::from_secs(seconds.unsigned_abs());
     let time =
         if seconds >= 0 { SystemTime::UNIX_EPOCH.checked_add(span) } else { SystemTime::UNIX_EPOCH.checked_sub(span) };
-    time.ok_or_else(|| io::Error::from(io::ErrorKind::InvalidInput))
+    time.ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, filemar_core::i18n::t("platform.time_out_of_range")))
 }
 
 fn unix_seconds(time: SystemTime) -> Option<i64> {
