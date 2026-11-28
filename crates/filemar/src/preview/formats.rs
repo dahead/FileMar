@@ -1,7 +1,7 @@
 //! More preview formats, read on the preview worker: folder contents, the table of contents of ZIP files, CSV/TSV as
 //! an aligned table, and a hex dump of the beginning of other binary files.
 
-use super::load::{Loaded, Syntax};
+use super::loaded::{Loaded, Syntax, build};
 use crate::format;
 use filemar_fs::listing::{ATTR_DIRECTORY, ATTR_HIDDEN};
 use std::fmt::Write;
@@ -19,7 +19,7 @@ const MAX_COLUMNS: usize = 40;
 const HEX_BYTES: usize = 4096;
 
 fn text(text: String, syntax: Syntax, truncated: bool, caption: String) -> Loaded {
-    Loaded::Text { doc: super::load::build(&text, syntax), truncated, caption: Some(caption) }
+    Loaded::Text { doc: build(&text, syntax), truncated, caption: Some(caption) }
 }
 
 /// The folder's items, folders first, with a summary as the caption.

@@ -236,3 +236,4 @@ clean filemar::windows
 clean filemar::tabs
 clean filemar::terminal
 clean filemar::prefs
+clean filemar::preview

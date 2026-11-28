@@ -2,8 +2,6 @@
 //! toggles between fit and actual pixels, Ctrl+wheel zooms around the pointer, dragging or the wheel pans a zoomed
 //! image.
 
-use super::HasPreview;
-use crate::preview::Content;
 use gpui::{
     AnyElement, Bounds, Context, Corners, CursorStyle, InteractiveElement as _, IntoElement, MouseButton,
     MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement as _, Pixels, Point, RenderImage, ScrollDelta,
@@ -61,11 +59,11 @@ impl Geometry {
 }
 
 pub(crate) struct ImageView {
-    pub(crate) image: Arc<RenderImage>,
+    image: Arc<RenderImage>,
     /// Decoded size (px).
-    pub(crate) size: (u32, u32),
+    size: (u32, u32),
     /// The file's own size when the preview was scaled down.
-    pub(crate) original: Option<(u32, u32)>,
+    original: Option<(u32, u32)>,
     geo: Geometry,
     /// The press of a click or drag: where it started, the offset then and whether it became a drag.
     press: Option<(Point<Pixels>, Point<Pixels>, bool)>,
@@ -78,6 +76,21 @@ impl ImageView {
         let last = Rc::new(Cell::new((Bounds::default(), 1.0)));
         let geo = Geometry { size, zoom: None, offset: Point::default() };
         ImageView { image, size, original, geo, press: None, last }
+    }
+
+    /// Decoded size (px).
+    pub(crate) fn size(&self) -> (u32, u32) {
+        self.size
+    }
+
+    /// The file's own size when the preview was scaled down.
+    pub(crate) fn original(&self) -> Option<(u32, u32)> {
+        self.original
+    }
+
+    /// The image, given up (to be freed from the texture atlas).
+    pub(crate) fn into_image(self) -> Arc<RenderImage> {
+        self.image
     }
 
     fn clamp(&mut self) {
@@ -110,7 +123,12 @@ impl ImageView {
         }
     }
 
-    pub(crate) fn element<V: HasPreview>(&self, cx: &mut Context<V>) -> AnyElement {
+    /// The image with its pointer handling; `image_of` finds this view in the owner `V`.
+    pub(crate) fn element<V: 'static>(
+        &self,
+        image_of: fn(&mut V) -> Option<&mut ImageView>,
+        cx: &mut Context<V>,
+    ) -> AnyElement {
         let image = self.image.clone();
         let last = self.last.clone();
         let zoomed = self.geo.zoom.is_some();
@@ -134,12 +152,12 @@ impl ImageView {
             )
             .on_mouse_down(
                 MouseButton::Left,
-                cx.listener(|owner, e: &MouseDownEvent, _, _| {
-                    with_image(owner, |v| v.press = Some((e.position, v.geo.offset, false)));
+                cx.listener(move |owner, e: &MouseDownEvent, _, _| {
+                    with_image(owner, image_of, |v| v.press = Some((e.position, v.geo.offset, false)));
                 }),
             )
-            .on_mouse_move(cx.listener(|owner, e: &MouseMoveEvent, _, cx| {
-                let moved = with_image(owner, |v| {
+            .on_mouse_move(cx.listener(move |owner, e: &MouseMoveEvent, _, cx| {
+                let moved = with_image(owner, image_of, |v| {
                     // Released outside the preview (or the window): the press is over, nothing pans.
                     if e.pressed_button != Some(MouseButton::Left) {
                         v.press = None;
@@ -163,8 +181,8 @@ impl ImageView {
             }))
             .on_mouse_up(
                 MouseButton::Left,
-                cx.listener(|owner, e: &MouseUpEvent, _, cx| {
-                    with_image(owner, |v| {
+                cx.listener(move |owner, e: &MouseUpEvent, _, cx| {
+                    with_image(owner, image_of, |v| {
                         if let Some((_, _, false)) = v.press.take() {
                             v.toggle(e.position);
                         }
@@ -174,17 +192,17 @@ impl ImageView {
             )
             .on_mouse_up_out(
                 MouseButton::Left,
-                cx.listener(|owner, _: &MouseUpEvent, _, _| {
-                    with_image(owner, |v| v.press = None);
+                cx.listener(move |owner, _: &MouseUpEvent, _, _| {
+                    with_image(owner, image_of, |v| v.press = None);
                 }),
             )
-            .on_scroll_wheel(cx.listener(|owner, e: &ScrollWheelEvent, _, cx| {
+            .on_scroll_wheel(cx.listener(move |owner, e: &ScrollWheelEvent, _, cx| {
                 let line = px(40.0);
                 let delta = match e.delta {
                     ScrollDelta::Pixels(p) => p,
                     ScrollDelta::Lines(l) => point(line * l.x, line * l.y),
                 };
-                let handled = with_image(owner, |v| {
+                let handled = with_image(owner, image_of, |v| {
                     if e.modifiers.control {
                         v.zoom_at(if delta.y > px(0.0) { STEP } else { 1.0 / STEP }, e.position);
                         true
@@ -206,9 +224,10 @@ impl ImageView {
 }
 
 /// Runs `f` on the owner's image view, if it shows an image.
-fn with_image<V: HasPreview, R>(owner: &mut V, f: impl FnOnce(&mut ImageView) -> R) -> Option<R> {
-    match &mut owner.preview().content {
-        Content::Image(view) => Some(f(view)),
-        _ => None,
-    }
+fn with_image<V, R>(
+    owner: &mut V,
+    image_of: fn(&mut V) -> Option<&mut ImageView>,
+    f: impl FnOnce(&mut ImageView) -> R,
+) -> Option<R> {
+    image_of(owner).map(f)
 }

@@ -852,3 +852,10 @@ marked (W).
   - [ ] Settings page: export, import (the question names what this version cannot read; replacing keeps a copy),
     Cancel; after an import the fields show the imported values. General page: "Start filemar when you sign in" and
     "Open folders with filemar" – **as before**.
+- Previews (`preview`, M6l):
+  - [ ] Preview pane (Alt+P) and quick look (Space) of an image (click: fit ↔ actual pixels, Ctrl+wheel zooms at
+    the pointer, drag and wheel pan a zoomed image), text, JSON, Markdown, source code, a CSV table, a folder, a ZIP,
+    a binary file (hex), a file too long (the note at the end), and while moving quickly through a folder – **as
+    before**; Ctrl+wheel over a text in the pane zooms it, not over an image.
+  - [ ] Windows: with "System previews in the pane" on, a PDF or an Office file in the pane and in quick look (the
+    native preview hides under menus and dialogs) – **as before**.

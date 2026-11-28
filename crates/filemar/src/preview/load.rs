@@ -2,7 +2,7 @@
 //! text is read up to a limit and recognized as plain text, JSON (pretty-printed) or Markdown. Everything the UI
 //! thread needs is prepared here: styled lines ([`TextDoc`]) and images in GPUI's BGRA format.
 
-use super::doc::{self, TextDoc};
+use super::loaded::{Loaded, Syntax, build};
 use crate::theme::metrics as m;
 use filemar_fs::path::LocalPath;
 use filemar_platform::Image;
@@ -15,41 +15,6 @@ use std::sync::Arc;
 const IMAGE_MAX: u32 = 2048;
 /// Text previews show at most this many lines.
 const MAX_LINES: usize = 3000;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Syntax {
-    Plain,
-    Json,
-    Markdown,
-    /// Source code with this comment style.
-    Code(super::highlight::CommentStyle),
-    /// Folder or archive contents (folders highlighted).
-    Listing,
-    /// An aligned table (the first line is the header).
-    Table,
-    Hex,
-}
-
-pub(super) enum Loaded {
-    Text {
-        doc: TextDoc,
-        truncated: bool,
-        /// Shown under the name (e.g. "3 folders, 12 files").
-        caption: Option<String>,
-    },
-    Image {
-        image: Arc<RenderImage>,
-        /// Size of the decoded image (px).
-        size: (u32, u32),
-        /// Size of the file's image when it was scaled down for the preview.
-        original: Option<(u32, u32)>,
-    },
-    /// Nothing to show; the text says why.
-    Message(String),
-    /// The system's preview handler shows the file at this path (quick look on Windows,
-    /// [`filemar_platform::preview_host`]): the item itself, or the local copy of a server's file.
-    Native(LocalPath),
-}
 
 const TEXT_EXTENSIONS: &[&str] = &[
     "txt",
@@ -183,19 +148,6 @@ fn load_file(path: &LocalPath, native: bool) -> Loaded {
             None => super::formats::hex(path),
         },
         Err(e) => Loaded::Message(filemar_i18n::tf!("common.cannot_read_file", e)),
-    }
-}
-
-/// Styled lines for `text`.
-pub(super) fn build(text: &str, syntax: Syntax) -> TextDoc {
-    match syntax {
-        Syntax::Plain => doc::plain(text),
-        Syntax::Json => doc::json(text),
-        Syntax::Markdown => doc::markdown(text),
-        Syntax::Code(style) => super::highlight::code(text, style),
-        Syntax::Listing => doc::listing(text),
-        Syntax::Table => doc::table(text),
-        Syntax::Hex => doc::hex(text),
     }
 }
 

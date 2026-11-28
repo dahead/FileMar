@@ -2,7 +2,7 @@
 //! reserves ([`filemar_platform::preview_host`], Windows preview handlers). The window repaints the owner when the
 //! host's state changes (loading, shown, failed), so the body can draw a spinner or a message below it.
 
-use super::{Content, Preview};
+use super::model::Preview;
 use filemar_platform::preview_host::{NativePreview, PixelRect};
 use gpui::{Bounds, Context, Pixels, Task, Window};
 
@@ -40,9 +40,9 @@ impl NativeSlot {
     /// hands the host's state to the body. Call after the body was built this frame: until the area is known (the
     /// first frame of a native preview) this asks for one more frame.
     pub(super) fn place(&mut self, preview: &mut Preview, visible: bool, window: &mut Window) {
-        preview.native_state = self.host.state();
+        preview.set_native_state(self.host.state());
         let area = preview.native_area();
-        if area.is_none() && matches!(preview.content, Content::Native(_)) {
+        if area.is_none() && preview.shows_native() {
             window.request_animation_frame();
         }
         // The file the load handed over: the item, or a server file's local copy (the system knows nothing of a

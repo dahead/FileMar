@@ -3,8 +3,8 @@
 //! `app/preview.rs`). Opening and closing fade and grow quickly unless Reduce motion is on. Types with a system
 //! preview handler (Windows: PDF, Office, mail) are shown by it in a native window over the preview area.
 
+use super::model::{HasPreview, Preview};
 use super::native::NativeSlot;
-use super::{HasPreview, Preview};
 use crate::commands::{Cmd, with_shortcut};
 use crate::shared::Shared;
 use crate::theme::{self, metrics as m, mix};

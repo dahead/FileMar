@@ -1545,6 +1545,11 @@ Changes in behavior: none intended; every handler and the drawing do what they d
 harness (the plan names none for `preview`; the code only moves): checked by reading each moved function against the
 old one. The module's lint allow goes; `preview` becomes a clean area. Test plan: section 31.
 
+As built (`preview`, M6l): the design above, and one more leaf: `loaded.rs` takes `Loaded`, `Syntax` and `build`
+out of `load.rs`, since `load` and `formats` used each other through them (a cycle of 2 that the cycle of 7 hid).
+Sizes: `Preview` 12 fields and 18 methods, `TextView` 4 and 2, `ImageView` 6 and 8; `model.rs` 294 lines. Order of
+effects: unchanged. `preview` has no findings and is a clean area. Test plan: section 31.
+
 Tags: `done-arch-check` (M0), `done-arch-core-graph` (M1), `done-arch-core` (M2), `done-arch-crates` (M3),
 `done-arch-adapters` (M4), `done-arch-app-base` (M5), `done-arch-services` (M6), `done-arch-list` (M7),
 `done-arch-window` (M8), `done-arch` (M9).

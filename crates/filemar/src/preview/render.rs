@@ -3,15 +3,36 @@
 //! and the loading indicator.
 
 use super::doc::{DocLine, LineStyle, TextDoc, Tok};
-use super::{Content, HasPreview, Preview, TextView};
 use crate::theme::{Palette, metrics as m, mix, mono::mono_font};
 use filemar_i18n::t;
-use filemar_platform::preview_host::HostState;
 use gpui::{
-    AnyElement, App, Context, Font, InteractiveElement as _, IntoElement, ParentElement as _, Rgba,
-    StatefulInteractiveElement as _, Styled as _, StyledText, TextRun, Window, canvas, div, list, px, relative, rgb,
+    AnyElement, App, Font, InteractiveElement as _, IntoElement, ListAlignment, ListState, ParentElement as _, Rgba,
+    StatefulInteractiveElement as _, Styled as _, StyledText, TextRun, Window, div, list, px, relative, rgb,
 };
 use std::rc::Rc;
+
+/// A loaded text: its styled lines, the caption, the virtual list showing them.
+pub(crate) struct TextView {
+    doc: Rc<TextDoc>,
+    caption: Option<String>,
+    list: ListState,
+    /// The zoom its lines were measured at (another zoom measures them again).
+    zoom: f32,
+}
+
+impl TextView {
+    /// `truncated`: only the beginning of the file was read (a note follows the lines).
+    pub(crate) fn new(doc: TextDoc, truncated: bool, caption: Option<String>, zoom: f32) -> Self {
+        let rows = doc.lines.len() + usize::from(truncated);
+        let list = ListState::new(rows, ListAlignment::Top, px(400.0));
+        TextView { doc: Rc::new(doc), caption, list, zoom }
+    }
+
+    /// The summary of a folder, archive or table.
+    pub(crate) fn caption(&self) -> Option<String> {
+        self.caption.clone()
+    }
+}
 
 /// Syntax colors (VS Code's Dark+ / Light+).
 struct SyntaxColors {
@@ -92,7 +113,7 @@ fn line_element(line: &DocLine, p: &Palette, body: &Font, mono: &Font, zoom: f32
         .into_any_element()
 }
 
-fn text_view(view: &mut TextView, zoom: f32, p: &'static Palette, window: &Window) -> AnyElement {
+pub(crate) fn text_view(view: &mut TextView, zoom: f32, p: &'static Palette, window: &Window) -> AnyElement {
     if view.zoom != zoom {
         view.zoom = zoom;
         view.list.remeasure();
@@ -134,7 +155,7 @@ fn text_view(view: &mut TextView, zoom: f32, p: &'static Palette, window: &Windo
 }
 
 /// A centered message (no preview, folder, error).
-pub(super) fn message(text: impl Into<gpui::SharedString>, p: &Palette) -> AnyElement {
+pub(crate) fn message(text: impl Into<gpui::SharedString>, p: &Palette) -> AnyElement {
     div()
         .size_full()
         .flex()
@@ -147,7 +168,7 @@ pub(super) fn message(text: impl Into<gpui::SharedString>, p: &Palette) -> AnyEl
 }
 
 /// The loading indicator: three dots pulsing in turn (animation frames only while it is shown).
-pub(super) fn spinner(p: &Palette) -> AnyElement {
+pub(crate) fn spinner(p: &Palette) -> AnyElement {
     let dot = |i: usize| {
         let color = p.text_tertiary;
         crate::anim::looping(div().size(px(6.0)).rounded_full().bg(color), m::SPINNER_PERIOD, move |d, t| {
@@ -165,40 +186,4 @@ pub(super) fn spinner(p: &Palette) -> AnyElement {
         .child(dot(1))
         .child(dot(2))
         .into_any_element()
-}
-
-impl Preview {
-    /// The preview itself, filling its parent; `empty` is shown when nothing is selected.
-    pub(crate) fn body<V: HasPreview>(
-        &mut self,
-        empty: &str,
-        p: &'static Palette,
-        window: &mut Window,
-        cx: &mut Context<V>,
-    ) -> AnyElement {
-        self.free_retired(window);
-        let zoom = self.zoom;
-        match &mut self.content {
-            Content::Nothing => message(empty.to_owned(), p),
-            Content::Loading => spinner(p),
-            Content::Message(text) => message(text.clone(), p),
-            Content::Image(view) => div().size_full().p(px(8.0)).child(view.element(cx)).into_any_element(),
-            Content::Text(view) => text_view(view, zoom, p, window),
-            Content::Native(_) => {
-                let area = self.native_area.clone();
-                let below = match self.native_state {
-                    HostState::Failed => message(t("preview.no_preview_available"), p),
-                    HostState::Shown => div().into_any_element(),
-                    HostState::Hidden | HostState::Loading => spinner(p),
-                };
-                // The canvas reports where the native window goes.
-                div()
-                    .size_full()
-                    .relative()
-                    .child(below)
-                    .child(canvas(move |bounds, _, _| area.set(Some(bounds)), |_, _, _, _| {}).absolute().size_full())
-                    .into_any_element()
-            }
-        }
-    }
 }

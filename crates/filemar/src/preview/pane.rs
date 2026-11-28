@@ -4,8 +4,8 @@
 //! a native window over the pane; that window hides while something of filemar's covers the pane (quick look,
 //! dialogs, menus, the command palette), since a native window would stay on top of it.
 
+use super::model::{HasPreview, Preview};
 use super::native::NativeSlot;
-use super::{Content, HasPreview, Preview};
 use crate::shared::Shared;
 use crate::theme::{self, metrics as m};
 use filemar_i18n::t;
@@ -85,9 +85,9 @@ impl Render for PreviewPane {
         self.sync_native(window, cx);
         let p = theme::palette(Shared::get(cx).settings().theme, window);
         let zoom = Shared::get(cx).settings().preview_zoom;
-        self.preview.zoom = zoom;
+        self.preview.set_zoom(zoom);
         // Images zoom themselves (Ctrl+wheel over the image); a system preview draws itself.
-        let zoomable = !matches!(self.preview.content, Content::Image(_) | Content::Native(_));
+        let zoomable = self.preview.zoomable();
         let name = self
             .preview
             .target()
