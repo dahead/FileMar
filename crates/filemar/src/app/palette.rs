@@ -326,10 +326,33 @@ fn action(entry: &Entry) -> PaletteAction {
     }
 }
 
+/// The window's open command palette / quick jump.
+#[derive(Default)]
+pub(super) struct PaletteUi {
+    open: Option<(Entity<CommandPalette>, Subscription)>,
+}
+
+impl PaletteUi {
+    /// Whether the palette is open.
+    pub(super) fn is_open(&self) -> bool {
+        self.open.is_some()
+    }
+
+    /// Closes the palette.
+    pub(super) fn close(&mut self) {
+        self.open = None;
+    }
+
+    /// The open palette, centered below the title bar.
+    pub(super) fn overlay(&self, window: &Window) -> Option<impl IntoElement + use<>> {
+        self.open.as_ref().map(|(palette, _)| overlay(palette, window))
+    }
+}
+
 impl super::Root {
     /// Opens the palette in `mode`, or closes it when it already shows that mode.
     pub(super) fn toggle_palette(&mut self, mode: PaletteMode, window: &mut Window, cx: &mut Context<Self>) {
-        if self.palette.as_ref().is_some_and(|(p, _)| p.read(cx).mode == mode) {
+        if self.palette.open.as_ref().is_some_and(|(p, _)| p.read(cx).mode == mode) {
             self.close_palette(window, cx);
             return;
         }
@@ -351,12 +374,12 @@ impl super::Root {
                 root.palette_action(action, window, cx);
             }
         });
-        self.palette = Some((palette, sub));
+        self.palette.open = Some((palette, sub));
         cx.notify();
     }
 
     fn close_palette(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.palette = None;
+        self.palette.close();
         self.focus_list(window, cx);
         cx.notify();
     }
@@ -432,7 +455,7 @@ fn search_names(cx: &gpui::App) -> Vec<String> {
 }
 
 /// Shows the palette centered below the title bar.
-pub(super) fn overlay(palette: &Entity<CommandPalette>, window: &Window) -> impl IntoElement {
+fn overlay(palette: &Entity<CommandPalette>, window: &Window) -> impl IntoElement + use<> {
     let x = (window.viewport_size().width - px(WIDTH)) / 2.0;
     gpui::deferred(gpui::anchored().position(gpui::point(x, px(m::TITLE_BAR_HEIGHT + 16.0))).child(palette.clone()))
         .with_priority(1)

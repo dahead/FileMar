@@ -122,11 +122,7 @@ impl Root {
     /// Something of filemar's may lie over the preview pane, where the system's native preview would stay on top:
     /// quick look, a dialog or question, a popup menu, a menu of the menu bar, the command palette.
     fn covers_pane(&self, quick_look_open: bool) -> bool {
-        quick_look_open
-            || self.is_modal()
-            || self.menu.is_some()
-            || self.menu_bar.menu.is_some()
-            || self.palette.is_some()
+        quick_look_open || self.is_modal() || self.menu.is_some() || self.menu_bar.menu_open() || self.palette.is_open()
     }
 
     /// Whether a preview command can run now (`None` for other commands): quick look needs a selection to open.

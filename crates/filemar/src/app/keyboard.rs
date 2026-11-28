@@ -30,7 +30,7 @@ impl Root {
         if self.terminal_keeps_key(e, window, cx) {
             return;
         }
-        self.alt_used();
+        self.menu_bar.alt_used();
         let ks = &e.keystroke;
         let m = ks.modifiers;
         let exact = |key: Key| Key::of(ks) == Some(key) && !m.control && !m.alt && !m.shift && !m.platform;
@@ -40,8 +40,7 @@ impl Root {
             self.toggle_bar_keyboard(window, cx);
             return;
         }
-        if exact(Key::Escape) && self.menu_bar.open && !typing(window) {
-            self.menu_bar.open = false;
+        if exact(Key::Escape) && !typing(window) && self.menu_bar.hide() {
             cx.stop_propagation();
             cx.notify();
             return;

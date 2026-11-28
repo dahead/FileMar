@@ -19,8 +19,8 @@ use filemar_core::settings::ViewMode;
 use filemar_core::tr_mark;
 use gpui::{
     AnyElement, Context, Entity, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent, ParentElement as _,
-    ScrollWheelEvent, StatefulInteractiveElement as _, Styled as _, Subscription, Window, anchored, deferred, div,
-    prelude::FluentBuilder as _, px,
+    ScrollDelta, ScrollWheelEvent, StatefulInteractiveElement as _, Styled as _, Subscription, Window, anchored,
+    deferred, div, prelude::FluentBuilder as _, px,
 };
 
 const NEW_MENU: &[Option<Cmd>] =
@@ -109,8 +109,37 @@ const TOGGLES: &[Option<(&str, Glyph, Cmd, &str)>] = &[
     Some(("shell", Glyph::Terminal, Cmd::ToggleShell, tr_mark!("toolbar.show_hide_shell"))),
 ];
 
-/// The drop-down menu open under a command bar button.
-pub type ToolMenu = Option<(&'static str, Entity<PopupMenu>, Subscription)>;
+/// The command bar's drop-down menus: the one open under a button and the wheel stepping through a button's choices.
+#[derive(Default)]
+pub(super) struct ToolMenu {
+    /// The drop-down menu open under a command bar button.
+    open: Option<(&'static str, Entity<PopupMenu>, Subscription)>,
+    /// Wheel movement over the Sort / View button not yet turned into a step (touchpads scroll in pixels).
+    wheel: f32,
+}
+
+impl ToolMenu {
+    /// Closes the open drop-down.
+    pub(super) fn close(&mut self) {
+        self.open = None;
+    }
+
+    /// Steps the wheel `delta` over a button makes: one per notch, for touchpads one per row height scrolled.
+    pub(super) fn wheel_steps(&mut self, delta: ScrollDelta) -> i32 {
+        match delta {
+            ScrollDelta::Lines(lines) => {
+                self.wheel = 0.0;
+                -lines.y.signum() as i32
+            }
+            ScrollDelta::Pixels(_) => {
+                self.wheel -= f32::from(delta.pixel_delta(px(m::LIST_ROW_HEIGHT)).y);
+                let steps = (self.wheel / m::LIST_ROW_HEIGHT).trunc();
+                self.wheel -= steps * m::LIST_ROW_HEIGHT;
+                steps as i32
+            }
+        }
+    }
+}
 
 /// Which drop-down a button opens.
 #[derive(Clone, Copy)]
@@ -298,7 +327,7 @@ impl Root {
         p: &Palette,
         cx: &mut Context<Self>,
     ) -> gpui::Stateful<gpui::Div> {
-        let open = self.tool_menu.as_ref().filter(|(i, _, _)| *i == id).map(|(_, e, _)| e.clone());
+        let open = self.tool_menu.open.as_ref().filter(|(i, _, _)| *i == id).map(|(_, e, _)| e.clone());
         toolbar::button(item, p)
             .relative()
             .on_mouse_down(
@@ -306,10 +335,10 @@ impl Root {
                 cx.listener(move |root, e: &MouseDownEvent, window, cx| {
                     cx.stop_propagation();
                     if let Some(what) = cycle.filter(|_| e.modifiers.control) {
-                        root.tool_menu = None;
+                        root.tool_menu.close();
                         root.cycle(what, !e.modifiers.shift, window, cx);
-                    } else if root.tool_menu.as_ref().is_some_and(|(i, _, _)| *i == id) {
-                        root.tool_menu = None;
+                    } else if root.tool_menu.open.as_ref().is_some_and(|(i, _, _)| *i == id) {
+                        root.tool_menu.close();
                     } else {
                         root.open_tool_menu(id, menu, window, cx);
                     }
@@ -357,11 +386,11 @@ impl Root {
         };
         let popup = PopupMenu::open(entries, window, cx);
         let sub = cx.subscribe_in(&popup, window, |root, _, _: &MenuEvent, window, cx| {
-            root.tool_menu = None;
+            root.tool_menu.close();
             root.focus_list(window, cx);
             cx.notify();
         });
-        self.tool_menu = Some((id, popup, sub));
+        self.tool_menu.open = Some((id, popup, sub));
     }
 }
 

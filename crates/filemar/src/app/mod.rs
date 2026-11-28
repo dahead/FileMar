@@ -106,12 +106,10 @@ pub struct Root {
     /// UI font family (from the machine cache).
     font: Option<SharedString>,
     menu_bar: menu_bar::MenuBarState,
-    /// The drop-down open under a command bar button.
+    /// The drop-downs of the command bar's buttons (`toolbar.rs`).
     tool_menu: toolbar::ToolMenu,
-    /// Wheel movement over the Sort / View button not yet turned into a step (touchpads scroll in pixels).
-    tool_wheel: f32,
-    /// The open command palette / quick jump.
-    palette: Option<(Entity<palette::CommandPalette>, Subscription)>,
+    /// The open command palette / quick jump (`palette.rs`).
+    palette: palette::PaletteUi,
     /// Subscriptions to the tabs' lists, by tab id.
     list_subs: Vec<(u64, Subscription)>,
     /// The active tab swapped its list for the jobs view or back: the new one takes the focus once it exists.
@@ -159,10 +157,9 @@ impl Root {
             font: font.map(SharedString::from),
             list_subs: Vec::new(),
             refocus: false,
-            palette: None,
+            palette: Default::default(),
             menu_bar: Default::default(),
-            tool_menu: None,
-            tool_wheel: 0.0,
+            tool_menu: Default::default(),
             fops: file_ops::FileOpsState::new(cx),
             previews: preview::Previews::new(window, cx),
             dialogs: Default::default(),
@@ -197,7 +194,10 @@ impl Root {
     /// them: dropped here, or a window closed with a menu open would never be freed (nor its shells end).
     /// Its operations' cards and undo entries go too (`Operations::window_closed`).
     fn window_closed(&mut self, cx: &mut Context<Self>) {
-        (self.menu, self.tool_menu, self.palette, self.menu_bar.menu) = (None, None, None, None);
+        self.menu = None;
+        self.tool_menu.close();
+        self.palette.close();
+        self.menu_bar.drop_menu();
         self.dialogs.clear();
         self.closed = None;
         let id = self.id.clone();
@@ -255,7 +255,7 @@ impl Root {
 
     fn list_event(&mut self, tab_id: u64, event: &ListEvent, window: &mut Window, cx: &mut Context<Self>) {
         if matches!(event, ListEvent::AltUsed) {
-            return self.alt_used();
+            return self.menu_bar.alt_used();
         }
         let Some(tab) = self.tabs.tabs.iter_mut().find(|t| t.id == tab_id) else { return };
         match event {

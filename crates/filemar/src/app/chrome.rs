@@ -97,7 +97,7 @@ impl Root {
             windows::session::schedule_save(cx);
         });
         let activation = cx.observe_window_activation(window, |root, window, cx| {
-            root.alt_reset(window);
+            root.menu_bar.alt_reset(window);
             if window.is_window_active() {
                 windows::activated(&root.id, cx);
             }

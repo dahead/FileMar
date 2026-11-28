@@ -4,8 +4,7 @@
 
 use super::Root;
 use crate::commands::{Cmd, Command};
-use crate::theme::metrics as m;
-use gpui::{Context, ScrollDelta, ScrollWheelEvent, Window, px};
+use gpui::{Context, ScrollWheelEvent, Window};
 
 /// What a button steps through.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -50,18 +49,7 @@ impl Root {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let steps = match e.delta {
-            ScrollDelta::Lines(lines) => {
-                self.tool_wheel = 0.0;
-                -lines.y.signum() as i32
-            }
-            ScrollDelta::Pixels(_) => {
-                self.tool_wheel -= f32::from(e.delta.pixel_delta(px(m::LIST_ROW_HEIGHT)).y);
-                let steps = (self.tool_wheel / m::LIST_ROW_HEIGHT).trunc();
-                self.tool_wheel -= steps * m::LIST_ROW_HEIGHT;
-                steps as i32
-            }
-        };
+        let steps = self.tool_menu.wheel_steps(e.delta);
         for _ in 0..steps.unsigned_abs() {
             self.cycle(what, steps > 0, window, cx);
         }

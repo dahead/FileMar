@@ -57,8 +57,8 @@ impl Render for Root {
             .capture_any_mouse_down(cx.listener(|root, _, _, cx| {
                 root.fops.selection.update(cx, |s, cx| s.clear(cx));
                 // Alt+click is not "Alt alone"; a click leaves the menu bar's keyboard mode.
-                root.alt_used();
-                root.menu_bar.keyboard = None;
+                root.menu_bar.alt_used();
+                root.menu_bar.leave_keyboard();
             }))
             // Mouse back / forward buttons; a press over a half of a split view focuses it first (its capture
             // handler), so Back / Forward act on that half.
@@ -73,7 +73,7 @@ impl Render for Root {
             .capture_key_down(cx.listener(|root, e: &KeyDownEvent, _, cx| {
                 // A key with Alt is a shortcut, also when a focused view (the jobs view) takes it: no menu bar.
                 if e.keystroke.modifiers.alt {
-                    root.alt_used();
+                    root.menu_bar.alt_used();
                 }
                 if Key::of(&e.keystroke) == Some(Key::Escape) && (root.cancel_drag(cx) || root.shelf.close_flyout(cx)) {
                     cx.stop_propagation();
@@ -133,7 +133,7 @@ impl Render for Root {
             .children(self.shelf.flights(p, window, cx))
             .children(self.ops_layers(p, window, cx))
             .child(self.previews.quick_look_element())
-            .children(self.palette.as_ref().map(|(palette, _)| super::palette::overlay(palette, window)))
+            .children(self.palette.overlay(window))
             .children(self.menu.as_ref().map(|(menu, at, _)| menu::overlay(menu, *at)))
             .children(self.dialog_overlay(p, cx))
             .children(self.drag_ghost(p, window, cx))
