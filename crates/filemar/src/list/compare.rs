@@ -8,8 +8,8 @@ use super::core::ListCore;
 use super::geom::{Rect, V2, v2};
 use super::text::Painter;
 use crate::theme::{Palette, metrics as m};
-use filemar_core::compare::{self, CompareCounts, CompareMark};
-use filemar_core::listing::{ItemIx, ItemVec};
+use filemar_fs::compare::{self, CompareCounts, CompareMark};
+use filemar_fs::listing::{ItemIx, ItemVec};
 use gpui::Rgba;
 
 /// The compare marks of a list and the listing they were computed from.
@@ -72,7 +72,7 @@ impl FileList {
         }
         self.compare.marks = marks;
         self.compare.version += 1;
-        if self.core.sort.key == filemar_core::listing::SortKey::Compare {
+        if self.core.sort.key == filemar_fs::listing::SortKey::Compare {
             self.resort();
         } else if filtering {
             self.rebuild_view();
@@ -82,7 +82,7 @@ impl FileList {
 
     /// Sort ranks of the marks by item index while sorted by them (else empty: sorting by them is by name).
     pub(super) fn compare_ranks(&self) -> ItemVec<u64> {
-        if self.core.sort.key != filemar_core::listing::SortKey::Compare {
+        if self.core.sort.key != filemar_fs::listing::SortKey::Compare {
             return ItemVec::new();
         }
         self.marks().map(|marks| marks.iter().map(|m| u64::from(m.rank())).collect()).unwrap_or_default()
@@ -142,7 +142,7 @@ impl FileList {
 
     /// The shown folder when its files can be read directly (not in an archive, a virtual folder or search
     /// results): what the folder watcher and the byte comparison work on.
-    pub fn plain_folder(&self) -> Option<&filemar_core::place::LocalPath> {
+    pub fn plain_folder(&self) -> Option<&filemar_fs::place::LocalPath> {
         self.core.place().local_folder().filter(|_| self.search.is_none())
     }
 
@@ -185,7 +185,7 @@ impl FileList {
     }
 
     /// This folder's subfolder called `name` (the case as the platform's paths compare), for navigating together.
-    pub fn subfolder_named(&self, name: &str, case: filemar_core::paths::PathCase) -> Option<std::path::PathBuf> {
+    pub fn subfolder_named(&self, name: &str, case: filemar_fs::paths::PathCase) -> Option<std::path::PathBuf> {
         let l = &self.core.listing;
         let i = l.ixs().find(|&i| l[i].is_dir() && !l[i].is_removed() && case.eq(l.name(i), name))?;
         Some(self.core.folder().join(l.os_name(i)))

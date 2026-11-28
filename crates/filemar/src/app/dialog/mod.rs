@@ -7,7 +7,7 @@ use super::Root;
 use crate::dialogs::tab_sessions::TabSessions;
 use crate::prefs::{Page, SettingsDialog};
 use crate::theme::Palette;
-use filemar_core::rename::RenameOptions;
+use filemar_fs::rename::RenameOptions;
 use gpui::{
     AnyView, App, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, Render, Subscription, Window,
 };

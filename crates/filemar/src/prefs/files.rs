@@ -8,9 +8,9 @@ use crate::shared::Shared;
 use crate::theme::metrics as m;
 use crate::widgets::slider::{Slider, SliderEvent};
 use crate::widgets::{Tooltip, button, checkbox};
-use filemar_core::listing::GroupBy;
-use filemar_core::listing::{FolderPlacement, SortKey};
 use filemar_core::settings::{Column, Settings, ViewMode};
+use filemar_fs::listing::GroupBy;
+use filemar_fs::listing::{FolderPlacement, SortKey};
 use filemar_i18n::t;
 use filemar_i18n::{tf, tr_mark};
 use gpui::{

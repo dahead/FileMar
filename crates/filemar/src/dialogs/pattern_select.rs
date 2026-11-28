@@ -7,7 +7,7 @@ use crate::list::FileList;
 use crate::shared::Shared;
 use crate::theme::metrics as m;
 use crate::widgets::{self, InputEvent, TextInput, controls, modal};
-use filemar_core::listing::NamePatterns;
+use filemar_fs::listing::NamePatterns;
 use filemar_i18n::t;
 use gpui::{
     App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, InteractiveElement as _, IntoElement,

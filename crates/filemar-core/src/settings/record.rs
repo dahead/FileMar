@@ -5,8 +5,8 @@ use super::store::ImportError;
 use crate::folder_colors::FolderColors;
 use crate::folder_view::{Look, SavedView};
 use crate::kinds::*;
-use crate::listing::SortOrder;
-use crate::paths::PathCase;
+use filemar_fs::listing::SortOrder;
+use filemar_fs::paths::PathCase;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -39,9 +39,9 @@ pub struct Settings {
     /// The platformer view's preferences.
     pub plat: crate::plat::PlatSettings,
     /// Algorithm of "Copy hash" and the properties dialog.
-    pub hash_algorithm: crate::hash::HashAlgorithm,
+    pub hash_algorithm: filemar_fs::hash::HashAlgorithm,
     /// How dates and times are shown.
-    pub dates: crate::datetime::DateSettings,
+    pub dates: filemar_fs::datetime::DateSettings,
     pub large_icon_size: u32,
     /// Icon sizes (zoom) of the other views; large icons use `large_icon_size`.
     pub icon_sizes: IconSizes,
@@ -54,11 +54,11 @@ pub struct Settings {
     pub default_view: ViewMode,
     pub sort: SortOrder,
     /// Folders before or after the files, in every list and view (not part of a folder's saved look).
-    pub folder_placement: crate::listing::FolderPlacement,
+    pub folder_placement: filemar_fs::listing::FolderPlacement,
     /// The details view shades every other row.
     pub alternating_rows: bool,
     /// "Group by" of the details view.
-    pub group_by: crate::listing::GroupBy,
+    pub group_by: filemar_fs::listing::GroupBy,
     pub column_widths: BTreeMap<String, f32>,
     /// Visible columns of the details view, in display order (Name is always among them).
     pub columns: Vec<Column>,
@@ -77,9 +77,9 @@ pub struct Settings {
     /// A search shows its results in a new tab instead of the current one.
     pub search_new_tab: bool,
     /// The saved searches in the navigation pane's order (`saved_search`).
-    pub saved_searches: Vec<crate::saved_search::SavedSearch>,
+    pub saved_searches: Vec<filemar_fs::saved_search::SavedSearch>,
     /// How "Compare the two lists" tells files apart.
-    pub compare: crate::compare::CompareOptions,
+    pub compare: filemar_fs::compare::CompareOptions,
     /// While comparing, opening a subfolder (or the parent) in one list does the same in the other.
     pub compare_navigate_together: bool,
     /// Rows scrolled per mouse wheel notch (1–10).

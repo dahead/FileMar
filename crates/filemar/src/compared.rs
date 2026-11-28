@@ -4,8 +4,8 @@
 //! record goes and no open compare view keeps it. Also the result's texts: the one-line summary of the card and
 //! the bar, and the plain text of Copy and "Export as .txt…".
 
-use filemar_core::compare_files::{CompareResult, Pairing};
-use filemar_core::listing::ItemVec;
+use filemar_fs::compare_files::{CompareResult, Pairing};
+use filemar_fs::listing::ItemVec;
 use filemar_i18n::t;
 use filemar_i18n::{tf, tn};
 use std::sync::{Arc, Mutex, OnceLock, Weak};
@@ -93,7 +93,7 @@ pub fn export_text(result: &CompareResult, checksums: Option<(&str, &[Option<Str
 pub fn group_title(hash: &[u8; 32], files: usize, size: u64) -> String {
     let mut bytes = String::new();
     crate::list::format::size_human(size, &mut bytes);
-    tf!("compare.group_title", filemar_core::hash::to_hex(hash), tn!("compare.n_files", files), bytes)
+    tf!("compare.group_title", filemar_fs::hash::to_hex(hash), tn!("compare.n_files", files), bytes)
 }
 
 fn number(n: u64) -> String {

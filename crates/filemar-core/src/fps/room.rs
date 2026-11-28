@@ -4,7 +4,7 @@
 //! [`Style::lay_out`](super::layout::Style::lay_out) lays a room out; files stand on the floor and are not solid, the player walks
 //! through them.
 
-use crate::listing::ItemIx;
+use filemar_fs::listing::ItemIx;
 
 /// What a door leads to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

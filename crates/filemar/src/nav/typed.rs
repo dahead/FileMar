@@ -57,8 +57,8 @@ fn local(path: PathBuf, is_dir: bool) -> Target {
     }
 }
 
-fn probe_remote(remote: &filemar_core::remote::RemotePath, path: PathBuf) -> Target {
-    use filemar_core::remote::RemoteHub as _;
+fn probe_remote(remote: &filemar_fs::remote::RemotePath, path: PathBuf) -> Target {
+    use filemar_fs::remote::RemoteHub as _;
     // Not connected (a password is missing): the list asks for the login when it reads the folder.
     let Ok(fs) = filemar_remote::hub().connect(&remote.server) else { return Target::Folder(path) };
     match fs.stat(&remote.path) {

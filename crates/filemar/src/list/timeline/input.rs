@@ -14,7 +14,7 @@ use crate::commands::key::Key;
 use crate::list::view_cx::{ListRequest, ViewMut};
 use crate::shared::Shared;
 use crate::theme::timeline as tm;
-use filemar_core::listing::ItemIx;
+use filemar_fs::listing::ItemIx;
 use gpui::{
     Context, DispatchPhase, Hitbox, Keystroke, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ScrollDelta,
     ScrollWheelEvent, WeakEntity, Window,

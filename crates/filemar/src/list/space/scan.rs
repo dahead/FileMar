@@ -11,9 +11,9 @@ use super::super::receive::Async;
 use super::super::scan_job::Source;
 use super::Space;
 use crate::list::view_cx::ViewMut;
-use filemar_core::disk_usage::{self, ScanProgress, UsageTree};
-use filemar_core::listing::ATTR_REPARSE;
-use filemar_core::listing::ItemIx;
+use filemar_fs::disk_usage::{self, ScanProgress, UsageTree};
+use filemar_fs::listing::ATTR_REPARSE;
+use filemar_fs::listing::ItemIx;
 use std::sync::Arc;
 
 /// What a scan sends back.

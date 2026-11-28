@@ -3,12 +3,12 @@
 //! folder) collects everything and sorts it on the worker, so the UI thread only swaps the result in.
 //! Dropping the [`Loader`] cancels the read: the folder reader stops at its next chunk of entries.
 
-use filemar_core::control::Control;
-use filemar_core::dir_reader::DirReader;
-use filemar_core::listing::{self, FolderPlacement, SortOrder};
-use filemar_core::listing::{ATTR_DIRECTORY, Listing};
-use filemar_core::listing::{ItemIx, ItemVec};
-use filemar_core::place::{LocalPath, Place, PlaceKind};
+use filemar_fs::control::Control;
+use filemar_fs::dir_reader::DirReader;
+use filemar_fs::listing::{self, FolderPlacement, SortOrder};
+use filemar_fs::listing::{ATTR_DIRECTORY, Listing};
+use filemar_fs::listing::{ItemIx, ItemVec};
+use filemar_fs::place::{LocalPath, Place, PlaceKind};
 use filemar_i18n::t;
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
@@ -77,13 +77,13 @@ impl Loader {
             let zip = match place.kind() {
                 PlaceKind::Archive { .. } => crate::archive::resolve_nested(folder)
                     .ok()
-                    .and_then(|real| filemar_core::archive::split_archive_path(&real)),
+                    .and_then(|real| filemar_fs::archive::split_archive_path(&real)),
                 _ => None,
             };
             let streamed = sorted.is_none();
             let mut batch = Listing::with_capacity(FIRST_BATCH);
             let mut limit = FIRST_BATCH;
-            let mut visit = |name: &std::ffi::OsStr, meta: filemar_core::listing::ItemMeta| {
+            let mut visit = |name: &std::ffi::OsStr, meta: filemar_fs::listing::ItemMeta| {
                 if stop.is_cancelled() {
                     return;
                 }
@@ -127,7 +127,7 @@ impl Loader {
                     result
                 }
                 PlaceKind::Remote(remote) => read_remote(remote, &mut visit, &stop),
-                PlaceKind::BadRemote => Err(filemar_core::remote::bad_address()),
+                PlaceKind::BadRemote => Err(filemar_fs::remote::bad_address()),
                 // A local folder or a share list (the platform's reader lists the shares). Leaving the folder stops
                 // the read itself (no `statx` for the rest of a slow folder).
                 _ => reader.read_dir_until(folder, &mut visit, &stop),
@@ -214,7 +214,7 @@ fn read_zip(
     stop: &Control,
 ) {
     // A compressed tar is read to its end for its list: leaving the folder meanwhile stops that.
-    let result = filemar_core::archive::open_cached(archive, stop).and_then(|index| index.listing(inner));
+    let result = filemar_fs::archive::open_cached(archive, stop).and_then(|index| index.listing(inner));
     match result {
         Ok(listing) => {
             match sorted {
@@ -231,7 +231,7 @@ fn read_zip(
             let _ = tx.send(Msg::Done(Ok(())));
         }
         // Left while the index was read: the list that wanted it is gone.
-        Err(e) if filemar_core::control::Cancelled::is(&e) => {}
+        Err(e) if filemar_fs::control::Cancelled::is(&e) => {}
         Err(e) => {
             let _ = tx.send(Msg::Done(Err(filemar_i18n::tf!("list.archive_cannot_read", e))));
         }
@@ -249,8 +249,8 @@ fn read_trash(sorted: Option<Sorting>, tx: &std::sync::mpsc::Sender<Msg>) {
     };
     let mut listing = Listing::with_capacity(entries.len());
     for e in &entries {
-        let attrs = if e.is_dir { filemar_core::listing::ATTR_DIRECTORY } else { 0 };
-        let meta = filemar_core::listing::ItemMeta { attrs, size: e.size, modified: e.deleted, ..Default::default() };
+        let attrs = if e.is_dir { filemar_fs::listing::ATTR_DIRECTORY } else { 0 };
+        let meta = filemar_fs::listing::ItemMeta { attrs, size: e.size, modified: e.deleted, ..Default::default() };
         listing.push_os(&e.name, meta);
     }
     // Pushed in the entries' order: entry `k` is item `k`.
@@ -291,7 +291,7 @@ fn read_tagged(tag: &str, sorted: Option<Sorting>, tx: &std::sync::mpsc::Sender<
             continue;
         }
         let Some(name) = path.file_name() else { continue };
-        listing.push_os(name, filemar_core::dir_reader::meta_from_std(&meta));
+        listing.push_os(name, filemar_fs::dir_reader::meta_from_std(&meta));
         // The tag index names files on this computer (the tags are stored with them).
         paths.push(LocalPath::from_system(path));
     }
@@ -313,7 +313,7 @@ fn read_tagged(tag: &str, sorted: Option<Sorting>, tx: &std::sync::mpsc::Sender<
 /// Lists the files of the result of compare job `id` as it stands now (core `compare_files::current`: files that
 /// are gone and groups left with one file leave it): item `i` is file `i` of that result.
 fn read_compared(id: u64, sorted: Option<Sorting>, tx: &std::sync::mpsc::Sender<Msg>) {
-    use filemar_core::compare_files::Presence;
+    use filemar_fs::compare_files::Presence;
     let Some(result) = crate::compared::get(id).filter(|r| r.get().is_some()) else {
         let _ = tx.send(Msg::Done(Err(t("compare.result_gone").to_owned())));
         return;
@@ -326,7 +326,7 @@ fn read_compared(id: u64, sorted: Option<Sorting>, tx: &std::sync::mpsc::Sender<
         .iter()
         .map(|file| match std::fs::symlink_metadata(&file.path) {
             Ok(meta) if meta.is_file() => {
-                metas.push(Some(filemar_core::dir_reader::meta_from_std(&meta)));
+                metas.push(Some(filemar_fs::dir_reader::meta_from_std(&meta)));
                 Presence::Here(files.identity(&file.path))
             }
             // Gone, or no longer a file.
@@ -336,12 +336,11 @@ fn read_compared(id: u64, sorted: Option<Sorting>, tx: &std::sync::mpsc::Sender<
             }
         })
         .collect();
-    let (now, origin) = filemar_core::compare_files::current(compared, &presence);
+    let (now, origin) = filemar_fs::compare_files::current(compared, &presence);
     let mut listing = Listing::with_capacity(now.files.len());
     let mut paths = ItemVec::with_capacity(now.files.len());
     for (file, &i) in now.files.iter().zip(&origin) {
-        let meta =
-            metas[i as usize].unwrap_or(filemar_core::listing::ItemMeta { size: file.size, ..Default::default() });
+        let meta = metas[i as usize].unwrap_or(filemar_fs::listing::ItemMeta { size: file.size, ..Default::default() });
         let name = file.path.file_name().unwrap_or(file.path.as_os_str());
         listing.push_os(name, meta);
         // A compare job compares files on this computer.
@@ -368,11 +367,11 @@ fn read_compared(id: u64, sorted: Option<Sorting>, tx: &std::sync::mpsc::Sender<
 /// A user-facing message for a failed folder read: what happened, in plain words.
 /// Lists a folder on a server (connected through the shared connection; a login the user must give fails).
 fn read_remote(
-    remote: &filemar_core::remote::RemotePath,
-    visit: &mut dyn FnMut(&std::ffi::OsStr, filemar_core::listing::ItemMeta),
+    remote: &filemar_fs::remote::RemotePath,
+    visit: &mut dyn FnMut(&std::ffi::OsStr, filemar_fs::listing::ItemMeta),
     stop: &Control,
 ) -> std::io::Result<()> {
-    use filemar_core::remote::RemoteHub as _;
+    use filemar_fs::remote::RemoteHub as _;
     let fs = filemar_remote::hub().connect(&remote.server)?;
     fs.list(&remote.path, &mut |name, meta| visit(std::ffi::OsStr::new(name), meta), stop)
 }

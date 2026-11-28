@@ -1,5 +1,5 @@
 use crate::{DiskSpace, Location, Volume};
-use filemar_core::place::LocalPath;
+use filemar_fs::place::LocalPath;
 use std::io;
 use std::path::{Path, PathBuf};
 

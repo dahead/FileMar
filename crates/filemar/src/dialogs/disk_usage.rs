@@ -10,8 +10,8 @@ use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m};
 use crate::widgets::controls::{self, link};
 use crate::widgets::{button, modal, primary_button};
-use filemar_core::control::Control;
-use filemar_core::disk_usage::{self, NodeKind, ScanProgress, UsageTree};
+use filemar_fs::control::Control;
+use filemar_fs::disk_usage::{self, NodeKind, ScanProgress, UsageTree};
 use filemar_i18n::t;
 use filemar_i18n::tf;
 use gpui::{

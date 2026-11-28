@@ -130,7 +130,7 @@ impl FolderWatch {
     }
 
     /// `list` now shows `folder` (`None`: nothing, or a folder that cannot be watched: ZIP, virtual).
-    pub fn show(list: WeakEntity<FileList>, folder: Option<&filemar_core::place::LocalPath>, cx: &mut App) {
+    pub fn show(list: WeakEntity<FileList>, folder: Option<&filemar_fs::place::LocalPath>, cx: &mut App) {
         FolderWatch::ensure(cx);
         cx.update_global::<FolderWatch, _>(|w, _| {
             w.lists.retain(|(l, _)| l.entity_id() != list.entity_id() && l.upgrade().is_some());

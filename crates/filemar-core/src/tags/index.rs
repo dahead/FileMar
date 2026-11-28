@@ -4,7 +4,7 @@
 //! are not valid Unicode are not indexed.
 
 use super::tag::{has, names};
-use crate::paths::PathCase;
+use filemar_fs::paths::PathCase;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};

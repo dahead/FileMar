@@ -1,7 +1,7 @@
 //! The table of one calendar scan: every file below the folder (folder, name, size, dates) and the day counts.
 
 use super::days::{Day, DayCache, DayCounts};
-use crate::listing::ItemMeta;
+use filemar_fs::listing::ItemMeta;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::ffi::OsStr;

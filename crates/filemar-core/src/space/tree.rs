@@ -1,8 +1,8 @@
 //! The size tree of the space views: spans, node lookups, folder colors, flat trees.
 
-use crate::disk_usage::{Node, NodeKind, UsageTree};
-use crate::paths::PathCase;
 use crate::scape::FileClass;
+use filemar_fs::disk_usage::{Node, NodeKind, UsageTree};
+use filemar_fs::paths::PathCase;
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 

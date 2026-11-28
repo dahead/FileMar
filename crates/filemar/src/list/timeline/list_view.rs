@@ -5,8 +5,8 @@ use super::super::geom::V2;
 use super::super::view::{DragOver, FrameInfo, KeyUse, ListView, ViewTip};
 use super::super::view_cx::{ViewMut, ViewRead};
 use super::Timeline;
-use filemar_core::listing::ItemIx;
 use filemar_core::settings::ViewMode;
+use filemar_fs::listing::ItemIx;
 use gpui::{Bounds, Context, Hitbox, KeyDownEvent, Modifiers, Pixels, SharedString, Window};
 use std::path::PathBuf;
 

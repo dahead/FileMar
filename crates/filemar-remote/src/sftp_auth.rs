@@ -3,8 +3,8 @@
 
 use crate::agent::AgentPipe;
 use crate::{Env, Problem, other};
-use filemar_core::remote::Server;
-use filemar_core::remote::{self, HostConfig};
+use filemar_fs::remote::Server;
+use filemar_fs::remote::{self, HostConfig};
 use russh::client::{self, AuthResult, Handle, KeyboardInteractiveAuthResponse};
 use russh::keys::agent::client::AgentClient;
 use russh::keys::{HashAlg, PrivateKeyWithHashAlg, PublicKey, PublicKeyOrCertificate, known_hosts};

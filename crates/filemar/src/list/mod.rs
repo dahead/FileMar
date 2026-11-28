@@ -80,10 +80,10 @@ pub use filtering::FindState;
 pub use search::Scope;
 
 use crate::shared::Shared;
-use filemar_core::listing::{FolderPlacement, SortOrder};
-use filemar_core::listing::{ItemIx, ItemVec};
-use filemar_core::place::LocalPath;
 use filemar_core::settings::ViewMode;
+use filemar_fs::listing::{FolderPlacement, SortOrder};
+use filemar_fs::listing::{ItemIx, ItemVec};
+use filemar_fs::place::LocalPath;
 use filemar_platform::{DiskSpace, Location};
 use futures::StreamExt as _;
 use gpui::{Context, FocusHandle, Task};
@@ -115,8 +115,8 @@ pub struct FileList {
     /// The result a compare view shows (`compare_view.rs`).
     compared: compare_view::Compared,
     /// "Group by" (the folder's look) and the groups of the view with their first rows.
-    group_by: filemar_core::listing::GroupBy,
-    groups: Vec<filemar_core::listing::GroupHead>,
+    group_by: filemar_fs::listing::GroupBy,
+    groups: Vec<filemar_fs::listing::GroupHead>,
     /// Grouped by type: the group of each extension id and what it was made from (see `groups::type_groups_stale`).
     type_groups: groups::TypeGroups,
     group_rows: Arc<[u32]>,
@@ -285,7 +285,7 @@ impl FileList {
     }
 
     /// The shown folder with its kind.
-    pub fn place(&self) -> &filemar_core::place::Place {
+    pub fn place(&self) -> &filemar_fs::place::Place {
         self.core.place()
     }
 
@@ -341,11 +341,11 @@ impl FileList {
 
     pub(super) fn resort(&mut self) {
         let ranks = match self.core.sort.key {
-            filemar_core::listing::SortKey::Tags => self.tag_ranks(),
+            filemar_fs::listing::SortKey::Tags => self.tag_ranks(),
             _ => self.compare_ranks(),
         };
         let (sort, folders) = (self.core.sort, self.folders);
-        filemar_core::listing::sort_indices_ranked(&self.core.listing, &mut self.order, sort, folders, &ranks);
+        filemar_fs::listing::sort_indices_ranked(&self.core.listing, &mut self.order, sort, folders, &ranks);
         self.rebuild_view();
     }
 

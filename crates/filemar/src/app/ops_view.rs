@@ -9,8 +9,8 @@ use crate::ops::{Operations, look, progress};
 use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m, mix};
 use crate::widgets::{Tooltip, button, primary_button, text_field};
-use filemar_core::file_ops::OpKind;
 use filemar_core::settings::ReduceMotion;
+use filemar_fs::file_ops::OpKind;
 use filemar_i18n::t;
 use gpui::{
     AnyElement, Context, FontWeight, InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton,

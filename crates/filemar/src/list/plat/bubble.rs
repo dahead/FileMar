@@ -10,9 +10,9 @@ use super::labels::plate;
 use super::render::Pic;
 use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::theme::plat as tp;
-use filemar_core::listing::ItemIx;
 use filemar_core::plat::Action;
 use filemar_core::plat::{GROUND, TERRACE, TILE_PX, WAY_REACH, WAY_UP_X};
+use filemar_fs::listing::ItemIx;
 use filemar_i18n::t;
 use filemar_i18n::{tf, tn};
 

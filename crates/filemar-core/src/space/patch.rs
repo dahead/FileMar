@@ -6,8 +6,8 @@
 //! folder above it change by the difference, and the children of each are sorted largest first again. The nodes
 //! of the folder's old files are reused; gone subfolders stay in the node list unreachable, until the next scan.
 
-use crate::disk_usage::{FILES_PER_FOLDER, Node, NodeKind, UsageTree};
-use crate::listing::ATTR_DIRECTORY;
+use filemar_fs::disk_usage::{FILES_PER_FOLDER, Node, NodeKind, UsageTree};
+use filemar_fs::listing::ATTR_DIRECTORY;
 use std::collections::HashMap;
 use std::ffi::OsStr;
 

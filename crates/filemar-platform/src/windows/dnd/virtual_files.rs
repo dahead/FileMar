@@ -5,7 +5,7 @@
 
 use super::data::{registered, with_hglobal};
 use crate::windows::util::WinIo;
-use filemar_core::naming::NameRules;
+use filemar_fs::naming::NameRules;
 use std::io::{self, Write};
 use std::path::{Component, Path, PathBuf};
 use windows::Win32::Foundation::HGLOBAL;

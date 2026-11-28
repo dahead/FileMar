@@ -4,7 +4,7 @@
 use super::FileList;
 use super::receive::Async;
 
-use filemar_core::naming::unique_name;
+use filemar_fs::naming::unique_name;
 use gpui::Context;
 use std::path::PathBuf;
 
@@ -53,9 +53,7 @@ impl FileList {
         let (link, send) = (self.item_path(i), self.sender());
         let _ = std::thread::Builder::new().name("link-target".into()).spawn(move || {
             let target = match std::fs::read_link(&link) {
-                Ok(target) => {
-                    filemar_core::paths::normalize(&link.parent().map_or(target.clone(), |d| d.join(&target)))
-                }
+                Ok(target) => filemar_fs::paths::normalize(&link.parent().map_or(target.clone(), |d| d.join(&target))),
                 Err(e) => return send(Async::Error(e.to_string())),
             };
             let (Some(folder), Some(name)) = (target.parent(), target.file_name()) else {

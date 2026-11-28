@@ -2,7 +2,7 @@
 
 use super::release::Version;
 use super::signature::SignatureError;
-use crate::control::Cancelled;
+use filemar_fs::control::Cancelled;
 use filemar_i18n::t;
 use filemar_i18n::tf;
 use std::fmt;

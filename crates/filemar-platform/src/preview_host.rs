@@ -3,7 +3,7 @@
 //! reserves the area (quick look), tells the host where it is each frame and draws a spinner or a message below it
 //! while the host loads or after it failed.
 
-use filemar_core::place::LocalPath;
+use filemar_fs::place::LocalPath;
 
 /// An area of the window's client area in physical pixels.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

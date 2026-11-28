@@ -72,7 +72,7 @@ impl Tabs {
     pub(super) fn push_group(&mut self) -> String {
         let used: Vec<Rgb> = self.groups.iter().map(|g| g.color).collect();
         let color = next_group_color(&used, self.tabs.len());
-        let id = filemar_core::ids::new_id();
+        let id = filemar_fs::ids::new_id();
         self.groups.push(Group::new(id.clone(), String::new(), color));
         id
     }

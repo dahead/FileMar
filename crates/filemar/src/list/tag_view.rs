@@ -4,7 +4,7 @@
 //! items can be opened, copied and tagged or untagged (untagged items leave the view when it is read again).
 
 use super::FileList;
-use filemar_core::listing::ItemIx;
+use filemar_fs::listing::ItemIx;
 
 impl FileList {
     /// The list shows the items carrying a tag.
@@ -13,7 +13,7 @@ impl FileList {
     }
 
     /// The real path of item `i` of a tag view or a compare view.
-    pub(super) fn tagged_path(&self, i: ItemIx) -> Option<&filemar_core::place::LocalPath> {
+    pub(super) fn tagged_path(&self, i: ItemIx) -> Option<&filemar_fs::place::LocalPath> {
         self.info().tagged_path(&self.core, i)
     }
 

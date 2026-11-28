@@ -10,8 +10,8 @@ use super::{Operations, Task};
 use crate::list::format;
 use crate::theme::{Palette, metrics as m, mix};
 use crate::widgets::{Tooltip, checkbox};
-use filemar_core::file_ops::Resolution;
-use filemar_core::listing::ItemMeta;
+use filemar_fs::file_ops::Resolution;
+use filemar_fs::listing::ItemMeta;
 use filemar_i18n::t;
 use filemar_i18n::tf;
 use gpui::{

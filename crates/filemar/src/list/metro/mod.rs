@@ -29,9 +29,9 @@ use super::geom::{Rect, V2, v2};
 use crate::list::view_cx::ViewMut;
 use crate::shared::Shared;
 use crate::theme::metro as tm;
-use filemar_core::listing::ItemIx;
 use filemar_core::metro::{Map, Orientation};
 use filemar_core::scape::{NONE, Tree};
+use filemar_fs::listing::ItemIx;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 

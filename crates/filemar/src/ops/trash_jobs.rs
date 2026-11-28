@@ -1,9 +1,9 @@
 //! Jobs on the trash that need the platform: restoring items by their ids (undoable: undo moves them to the trash
 //! again) and deleting items or all of it for good (not undoable; the caller asked the user).
 
-use filemar_core::control::Control;
-use filemar_core::file_ops::{OpError, OpOutcome, Phase, Progress};
 use filemar_core::job::JobResult;
+use filemar_fs::control::Control;
+use filemar_fs::file_ops::{OpError, OpOutcome, Phase, Progress};
 use filemar_i18n::t;
 use filemar_platform::{TrashPurged, TrashRestored};
 use std::ffi::OsString;

@@ -1,6 +1,6 @@
 //! Navigation history per tab (back / forward) and recent folders.
 
-use crate::paths::PathCase;
+use filemar_fs::paths::PathCase;
 use serde::{Deserialize, Serialize, Serializer};
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};

@@ -1,7 +1,7 @@
 //! Background file operations of the whole process (copy, move, delete, move to trash, and the other jobs of
 //! [`JobSpec`]: archives, links, new items, renames), as a GPUI global: started by any window ([`start`],
 //! [`start_job`]), each shown as a card at the bottom of one window's file list ([`card`], [`Task::card`]) and
-//! summarized in every window's status bar. Each operation runs on its own thread (`filemar_core::file_ops`); one
+//! summarized in every window's status bar. Each operation runs on its own thread (`filemar_fs::file_ops`); one
 //! foreground task polls their progress while something runs and sleeps otherwise (workers wake it through
 //! [`Wake`], and every job when it ends, so a finished job is reported at once and not with the next poll). Windows
 //! observe the global; finished operations hand their undo entry to the window that started them
@@ -28,10 +28,10 @@ pub use spec::JobSpec;
 pub use task::Task;
 pub use visible::expire;
 
-use filemar_core::file_ops::{self, ConflictPolicy, FixedDecision, OpContext, OpKind};
-use filemar_core::job_queue;
-use filemar_core::paths::PathCase;
 use filemar_core::undo::UndoEntry;
+use filemar_fs::file_ops::{self, ConflictPolicy, FixedDecision, OpContext, OpKind};
+use filemar_fs::job_queue;
+use filemar_fs::paths::PathCase;
 use filemar_i18n::t;
 use filemar_i18n::tf;
 use futures::StreamExt as _;

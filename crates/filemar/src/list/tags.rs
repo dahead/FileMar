@@ -12,9 +12,9 @@ use super::text::Painter;
 use crate::shared::Shared;
 use crate::theme::metrics as m;
 use crate::widgets::controls::rgb;
-use filemar_core::listing::Listing;
-use filemar_core::listing::{ItemIx, ItemVec};
 use filemar_core::tags::{self, TagMask};
+use filemar_fs::listing::Listing;
+use filemar_fs::listing::{ItemIx, ItemVec};
 use gpui::{BorrowAppContext as _, Context, Rgba};
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -249,8 +249,7 @@ impl FileList {
 
     /// The list sorts or groups by tags.
     fn uses_tag_order(&self) -> bool {
-        self.core.sort.key == filemar_core::listing::SortKey::Tags
-            || self.group_by == filemar_core::listing::GroupBy::Tags
+        self.core.sort.key == filemar_fs::listing::SortKey::Tags || self.group_by == filemar_fs::listing::GroupBy::Tags
     }
 
     /// Follows a changed tag list (names, colors, order): masks and colors again.
@@ -364,9 +363,9 @@ impl FileList {
         masks
     }
 
-    /// Per item index: the sort ranks by tags ([`filemar_core::listing::tag_rank`]).
+    /// Per item index: the sort ranks by tags ([`filemar_fs::listing::tag_rank`]).
     pub(super) fn tag_ranks(&self) -> ItemVec<u64> {
-        self.tag_masks().into_iter().map(filemar_core::listing::tag_rank).collect()
+        self.tag_masks().into_iter().map(filemar_fs::listing::tag_rank).collect()
     }
 }
 

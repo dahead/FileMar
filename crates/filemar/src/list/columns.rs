@@ -13,8 +13,8 @@ use super::text::{Align, Painter, Size};
 use super::{FileList, ListEvent};
 use crate::theme::{Palette, metrics as m, mix};
 use crate::widgets::menu::MenuEntry;
-use filemar_core::listing::SortKey;
 use filemar_core::settings::Column;
+use filemar_fs::listing::SortKey;
 use filemar_i18n::t;
 use gpui::Context;
 

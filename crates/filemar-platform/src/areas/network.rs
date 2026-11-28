@@ -11,7 +11,7 @@ pub trait Network: Send + Sync {
     /// Connects the server share of `request` and returns the folder it appears in. Blocking: workers only.
     fn connect_server(&self, request: &ConnectRequest) -> io::Result<PathBuf>;
     /// The protocols [`Network::connect_server`] connects here (SMB and WebDAV everywhere).
-    fn server_schemes(&self) -> &'static [filemar_core::remote::Scheme];
+    fn server_schemes(&self) -> &'static [filemar_fs::remote::Scheme];
     /// A connection to the user's SSH agent (Linux `SSH_AUTH_SOCK`, Windows the OpenSSH agent's pipe);
     /// `NotFound` when none runs. The agent answers each request before the next one is sent. Blocking.
     fn ssh_agent(&self) -> io::Result<Box<dyn Duplex>> {

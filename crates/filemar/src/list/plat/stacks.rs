@@ -8,9 +8,9 @@
 use super::Plat;
 use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::theme::plat as tp;
-use filemar_core::listing::{ItemIx, ItemVec};
 use filemar_core::plat::Signer;
 use filemar_core::plat::{Entry, FILE_W, Level, PART_ITEMS};
+use filemar_fs::listing::{ItemIx, ItemVec};
 use std::collections::HashMap;
 
 /// The stacks of related files of the shown part and its duplicates, by list item.
@@ -106,7 +106,7 @@ impl Plat {
             .map(|pos| (pos, vcx.core.view()[pos]))
             .filter(|&(_, i)| !vcx.core.listing.item(i).is_dir())
             .collect();
-        let leaders = filemar_core::stack::leaders(files.iter().map(|&(_, i)| vcx.core.listing.name(i)));
+        let leaders = filemar_fs::stack::leaders(files.iter().map(|&(_, i)| vcx.core.listing.name(i)));
         let mut groups: HashMap<usize, Vec<(usize, ItemIx)>> = HashMap::new();
         for (k, &leader) in leaders.iter().enumerate() {
             groups.entry(leader).or_default().push(files[k]);

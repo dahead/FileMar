@@ -84,9 +84,9 @@ pub fn disconnect(path: &Path) -> io::Result<()> {
 /// The disk shares of `server` (`\\server`), as folders named by the share (hidden `$` shares left out).
 pub(crate) fn list_shares(
     server: &str,
-    visit: &mut dyn FnMut(&std::ffi::OsStr, filemar_core::listing::ItemMeta),
+    visit: &mut dyn FnMut(&std::ffi::OsStr, filemar_fs::listing::ItemMeta),
 ) -> io::Result<()> {
-    use filemar_core::listing::{ATTR_DIRECTORY, ItemMeta};
+    use filemar_fs::listing::{ATTR_DIRECTORY, ItemMeta};
     use windows::Win32::NetworkManagement::NetManagement::NetApiBufferFree;
     use windows::Win32::Storage::FileSystem::{NetShareEnum, SHARE_INFO_1, STYPE_DISKTREE, STYPE_MASK};
     const MAX_PREFERRED_LENGTH: u32 = u32::MAX;

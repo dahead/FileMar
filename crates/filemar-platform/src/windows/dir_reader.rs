@@ -3,10 +3,10 @@
 
 use super::util::{OwnedHandle, wide_path};
 use crate::windows::util::{WinIo, win32_error};
-use filemar_core::control::{Cancelled, Control};
-use filemar_core::dir_reader::DirReader;
-use filemar_core::listing::{ATTR_LINK, ATTR_REPARSE, ItemMeta};
-use filemar_core::place::PlaceKind;
+use filemar_fs::control::{Cancelled, Control};
+use filemar_fs::dir_reader::DirReader;
+use filemar_fs::listing::{ATTR_LINK, ATTR_REPARSE, ItemMeta};
+use filemar_fs::place::PlaceKind;
 use std::ffi::{OsStr, OsString};
 use std::io;
 use std::os::windows::ffi::OsStringExt;
@@ -143,7 +143,7 @@ impl DirReader for WindowsDirReader {
                     if attrs & ATTR_REPARSE != 0 && is_link_tag(read_u32(buf, at + EA_SIZE)) {
                         attrs |= ATTR_LINK;
                     }
-                    let is_dir = attrs & filemar_core::listing::ATTR_DIRECTORY != 0;
+                    let is_dir = attrs & filemar_fs::listing::ATTR_DIRECTORY != 0;
                     let meta = ItemMeta {
                         attrs,
                         size: if is_dir { 0 } else { read_i64(buf, at + END_OF_FILE) as u64 },
@@ -180,7 +180,7 @@ impl DirReader for WindowsDirReader {
                 if attrs & ATTR_REPARSE != 0 && reparse_tag(&dir.join(name)).is_some_and(is_link_tag) {
                     attrs |= ATTR_LINK;
                 }
-                let is_dir = attrs & filemar_core::listing::ATTR_DIRECTORY != 0;
+                let is_dir = attrs & filemar_fs::listing::ATTR_DIRECTORY != 0;
                 ItemMeta {
                     attrs,
                     size: if is_dir { 0 } else { m.file_size() },

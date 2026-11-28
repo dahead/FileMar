@@ -2,8 +2,8 @@
 //! proxy settings and certificate store, and keep a TLS stack with C code out of filemar.
 
 use crate::Installation;
-use filemar_core::control::Control;
 use filemar_core::update::PackageKind;
+use filemar_fs::control::Control;
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
@@ -72,7 +72,7 @@ fn copy_output(mut child: Child, out: &mut dyn Write, control: &Control) -> io::
     let copied = loop {
         if control.is_cancelled() {
             let _ = child.kill();
-            break Err(filemar_core::control::Cancelled.into());
+            break Err(filemar_fs::control::Cancelled.into());
         }
         match stdout.read(&mut buf) {
             Ok(0) => break Ok(()),

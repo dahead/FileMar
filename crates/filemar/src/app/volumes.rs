@@ -90,7 +90,7 @@ impl Root {
     /// background and the other halves of split views.
     pub(crate) fn leave_volume(&mut self, volume: &Path, cx: &mut Context<Self>) {
         let case = filemar_platform::current().path_case();
-        let this_pc = || filemar_core::place::Place::this_pc().into_path();
+        let this_pc = || filemar_fs::place::Place::this_pc().into_path();
         let active = self.tabs.active;
         for (index, tab) in self.tabs.tabs.iter_mut().enumerate() {
             if !case.is_under(tab.path(), volume) {

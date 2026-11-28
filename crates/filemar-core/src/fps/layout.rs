@@ -15,7 +15,7 @@
 //! adds pillars, so rooms differ from folder to folder.
 
 use super::room::{Door, FLOOR, Opening, Room, Sign, Spot, WALL};
-use crate::listing::ItemIx;
+use filemar_fs::listing::ItemIx;
 
 /// One step of the stairs, the hall's and the gallery's floor below the landing.
 const STEP: f32 = 0.25;

@@ -16,4 +16,5 @@ mod start;
 mod transfer;
 
 pub(crate) use delete::delete;
-pub(crate) use start::{move_as, run};
+pub use start::move_as;
+pub(crate) use start::run;

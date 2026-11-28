@@ -10,8 +10,8 @@ mod table;
 
 pub use table::{ALIASES, COMMANDS};
 
-use filemar_core::listing::{FolderPlacement, SortKey};
 use filemar_core::settings::ViewMode;
+use filemar_fs::listing::{FolderPlacement, SortKey};
 use filemar_i18n::tr_mark;
 use key::{Key, KeyboardShortcut, Modifiers};
 
@@ -89,7 +89,7 @@ pub enum Cmd {
     /// Select what differs from the other list (while comparing).
     SelectDifferences,
     /// In a compare view: every duplicate but the file this rule keeps per group.
-    SelectDuplicates(filemar_core::compare_files::Keep),
+    SelectDuplicates(filemar_fs::compare_files::Keep),
     /// In a compare view: the selected duplicates become hard links to the files kept from their groups.
     ReplaceWithHardLinks,
     /// The next / previous item that differs from the other list (`true` = next).
@@ -168,7 +168,7 @@ pub enum Cmd {
     /// Mark what differs between the two lists.
     CompareLists,
     /// How the two lists' files are told apart.
-    CompareMode(filemar_core::compare::CompareMode),
+    CompareMode(filemar_fs::compare::CompareMode),
     /// Times one hour apart count as equal when comparing the two lists.
     CompareIgnoreHour,
     /// Folders of the same name compare by everything below them when comparing the two lists.
@@ -190,7 +190,7 @@ pub enum Cmd {
     /// Folders before or after the files, in every list and view (a setting).
     FolderPlacement(FolderPlacement),
     /// Groups of the details view.
-    GroupBy(filemar_core::listing::GroupBy),
+    GroupBy(filemar_fs::listing::GroupBy),
     CalculateFolderSizes,
     /// Every column of the details view gets its auto width again (forgets the sizes the user gave them).
     SizeColumnsToFit,

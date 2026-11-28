@@ -1,5 +1,4 @@
 # filemar-arch baseline: <kind> <key> <count>. Written by `cargo run -p filemar-arch -- baseline`.
-crate-edge filemar-remote filemar-core 1
 crate-edge filemar-remote filemar-platform 1
 cycle filemar 35
 cycle filemar::anim 2
@@ -552,13 +551,13 @@ static filemar::trace::TRACE 1
 static filemar::update::check::IN_FLIGHT 1
 static filemar::widgets::focus::REVEAL 1
 static filemar::widgets::wheel_zoom::REST 1
-static filemar_core::archive::cache::CACHE 1
-static filemar_core::control::NEVER 1
-static filemar_core::datetime::CURRENT 1
-static filemar_core::file_ops::scan::LOCAL 1
-static filemar_core::ids::COUNTER 1
 static filemar_core::scape::scan::POOL 1
 static filemar_core::store::SEQUENCE 1
+static filemar_fs::archive::cache::CACHE 1
+static filemar_fs::control::NEVER 1
+static filemar_fs::datetime::CURRENT 1
+static filemar_fs::file_ops::scan::LOCAL 1
+static filemar_fs::ids::COUNTER 1
 static filemar_platform::UI_THREAD 1
 static filemar_platform::failure::HANDLER 1
 static filemar_platform::linux::areas_files::TRASH 1
@@ -586,9 +585,9 @@ static filemar_platform::windows::tray::REGISTERED 1
 static filemar_platform::windows::util::COM 1
 static filemar_remote::pool::HUB 1
 static filemar_remote::runtime::RUNTIME 1
-thread crates/filemar-core/src/archive/write_tar.rs 2
-thread crates/filemar-core/src/file_ops/count.rs 2
-thread crates/filemar-core/src/search/content.rs 1
+thread crates/filemar-fs/src/archive/write_tar.rs 2
+thread crates/filemar-fs/src/file_ops/count.rs 2
+thread crates/filemar-fs/src/search/content.rs 1
 thread crates/filemar-platform/src/socket_serve.rs 2
 thread crates/filemar-platform/src/temp.rs 1
 thread crates/filemar-remote/src/pool.rs 1

@@ -10,11 +10,11 @@ use super::selection::Selection;
 use super::{FileList, ListEvent};
 use crate::shared::Shared;
 use crate::watch::{Changed, FolderWatch};
-use filemar_core::listing::Listing;
-use filemar_core::listing::{self, Change, NameIndex};
-use filemar_core::listing::{FolderPlacement, SortOrder};
-use filemar_core::listing::{ItemIx, ItemVec};
-use filemar_core::place::LocalPath;
+use filemar_fs::listing::Listing;
+use filemar_fs::listing::{self, Change, NameIndex};
+use filemar_fs::listing::{FolderPlacement, SortOrder};
+use filemar_fs::listing::{ItemIx, ItemVec};
+use filemar_fs::place::LocalPath;
 use filemar_platform::DiskSpace;
 use gpui::Context;
 use std::path::PathBuf;
@@ -123,7 +123,7 @@ impl FileList {
             self.load_look(cx);
             self.disk = None;
             self.core.scroll.reset_to = Some(V2::ZERO);
-            if *self.core.place().kind() == filemar_core::place::PlaceKind::Search {
+            if *self.core.place().kind() == filemar_fs::place::PlaceKind::Search {
                 // A saved search's view is searched again whenever it is shown.
                 self.open_saved_search(cx);
             } else {

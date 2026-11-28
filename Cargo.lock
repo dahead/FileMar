@@ -2087,6 +2087,7 @@ version = "0.1.13"
 dependencies = [
  "chrono",
  "filemar-core",
+ "filemar-fs",
  "filemar-i18n",
  "filemar-platform",
  "filemar-remote",
@@ -2119,10 +2120,26 @@ name = "filemar-core"
 version = "0.1.13"
 dependencies = [
  "base64 0.23.1",
- "blake3",
  "chrono",
  "dirs 7.0.0",
  "ed25519-dalek",
+ "filemar-fs",
+ "filemar-i18n",
+ "flate2",
+ "rayon",
+ "serde",
+ "serde_json",
+ "sha2 0.11.0",
+ "toml 1.2.0+spec-1.1.0",
+ "zip",
+]
+
+[[package]]
+name = "filemar-fs"
+version = "0.1.13"
+dependencies = [
+ "blake3",
+ "chrono",
  "filemar-i18n",
  "filetime",
  "flate2",
@@ -2134,12 +2151,10 @@ dependencies = [
  "regex",
  "ruzstd",
  "serde",
- "serde_json",
  "sevenz-rust2",
  "sha1_smol",
  "sha2 0.11.0",
  "tar",
- "toml 1.2.0+spec-1.1.0",
  "zip",
 ]
 
@@ -2153,6 +2168,7 @@ version = "0.1.13"
 dependencies = [
  "dirs 7.0.0",
  "filemar-core",
+ "filemar-fs",
  "filemar-i18n",
  "freedesktop-icons",
  "image",
@@ -2177,7 +2193,7 @@ name = "filemar-remote"
 version = "0.1.13"
 dependencies = [
  "chrono",
- "filemar-core",
+ "filemar-fs",
  "filemar-i18n",
  "filemar-platform",
  "russh",

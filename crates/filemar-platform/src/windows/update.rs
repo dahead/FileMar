@@ -1,7 +1,7 @@
 //! Updates on Windows: downloads over WinHTTP (system proxy settings, automatic logon on intranet servers).
 
 use super::util::wide;
-use filemar_core::control::Control;
+use filemar_fs::control::Control;
 use std::ffi::c_void;
 use std::io::{self, Write};
 use windows::Win32::Networking::WinHttp::*;
@@ -107,7 +107,7 @@ pub fn download(url: &str, out: &mut dyn Write, control: &Control) -> io::Result
         let mut buf = vec![0u8; 1 << 16];
         loop {
             if control.is_cancelled() {
-                return Err(filemar_core::control::Cancelled.into());
+                return Err(filemar_fs::control::Cancelled.into());
             }
             let mut read = 0u32;
             WinHttpReadData(request.0, buf.as_mut_ptr().cast(), buf.len() as u32, &mut read).map_err(os_error)?;

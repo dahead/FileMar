@@ -2,8 +2,8 @@
 //! differences. On Windows the crate initializes COM single-threaded (STA) per thread; the other COM users of
 //! this crate use the same model.
 
-use filemar_core::file_ops::{OpError, Trash};
-use filemar_core::paths::PathCase;
+use filemar_fs::file_ops::{OpError, Trash};
+use filemar_fs::paths::PathCase;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 

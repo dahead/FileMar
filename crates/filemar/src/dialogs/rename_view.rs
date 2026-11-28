@@ -8,7 +8,7 @@ use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m};
 use crate::widgets::controls::{self, chip_group, error_color, label_column, warn_color};
 use crate::widgets::{Tooltip, button, checkbox, modal, primary_button, text_field};
-use filemar_core::rename::{CaseChange, Scope};
+use filemar_fs::rename::{CaseChange, Scope};
 use filemar_i18n::t;
 use gpui::{
     AnyElement, Context, Div, FontWeight, InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement as _,
@@ -61,7 +61,7 @@ impl BatchRename {
             |label: &str| div().flex().items_center().gap(px(12.0)).child(label_column(label.to_owned(), LABEL_WIDTH));
         let o = self.options.clone();
         let entity = cx.entity();
-        let set = move |f: fn(&mut filemar_core::rename::RenameOptions, bool), value: bool| {
+        let set = move |f: fn(&mut filemar_fs::rename::RenameOptions, bool), value: bool| {
             let entity = entity.clone();
             move |_: &gpui::ClickEvent, _: &mut Window, cx: &mut gpui::App| {
                 entity.update(cx, |d, cx| d.change(|o| f(o, value), cx));

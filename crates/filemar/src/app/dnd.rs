@@ -22,7 +22,7 @@ impl Root {
             return;
         }
         // Items on a server stay inside filemar: other programs could not read their paths.
-        if drag.paths.iter().any(|p| filemar_core::remote::is_remote(p)) {
+        if drag.paths.iter().any(|p| filemar_fs::remote::is_remote(p)) {
             self.fops.set_drag_out_tried(key);
             return;
         }

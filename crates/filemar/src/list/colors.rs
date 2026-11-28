@@ -6,7 +6,7 @@ use super::content::IndexStamp;
 use super::core::ListCore;
 use crate::shared::Shared;
 use filemar_core::folder_colors::Rgb;
-use filemar_core::listing::ItemIx;
+use filemar_fs::listing::ItemIx;
 use gpui::Context;
 use std::collections::HashMap;
 

@@ -5,8 +5,8 @@ use super::Root;
 use crate::commands::Cmd;
 use crate::list::{FileList, FolderViewState, ListEvent};
 use crate::shared::Shared;
-use filemar_core::listing::SortOrder;
 use filemar_core::navigation::{Favorite, Favorites as _};
+use filemar_fs::listing::SortOrder;
 use gpui::{AppContext as _, BorrowAppContext as _, Context, Entity, Window};
 
 impl Root {
@@ -150,7 +150,7 @@ impl Root {
     }
 
     /// "Group by" of the active tab's list (the default grouping while it has none).
-    pub fn active_group_by(&self, cx: &gpui::App) -> filemar_core::listing::GroupBy {
+    pub fn active_group_by(&self, cx: &gpui::App) -> filemar_fs::listing::GroupBy {
         match self.active_list() {
             Some(list) => list.read(cx).group_by(),
             None => Shared::get(cx).settings.group_by,
@@ -217,7 +217,7 @@ impl Root {
             Cmd::Open => l.has_selection() || l.has_picked(),
             Cmd::SelectDuplicates(_) => l.has_duplicate_groups(),
             Cmd::ReplaceWithHardLinks => l.in_compare_view() && l.has_selection(),
-            Cmd::SelectDifferences | Cmd::GoToDifference(_) | Cmd::SortBy(filemar_core::listing::SortKey::Compare) => {
+            Cmd::SelectDifferences | Cmd::GoToDifference(_) | Cmd::SortBy(filemar_fs::listing::SortKey::Compare) => {
                 l.is_comparing()
             }
             Cmd::OpenFileLocation => l.can_open_location(),

@@ -12,11 +12,11 @@ use super::Plat;
 use super::render::{ObjDraw, Pic};
 use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::theme::plat as tp;
-use filemar_core::listing::Applied;
-use filemar_core::listing::ItemIx;
 use filemar_core::plat::TILE_PX;
 use filemar_core::scape::{Limits, Node, NodeKind, Tree, scan};
 use filemar_core::settings::ViewMode;
+use filemar_fs::listing::Applied;
+use filemar_fs::listing::ItemIx;
 use std::collections::{HashMap, HashSet};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -253,18 +253,18 @@ impl Plat {
 }
 
 /// The folder after `folder` among its parent's folders, by name (hidden ones only when shown).
-fn next_beside(folder: &Path, reader: &dyn filemar_core::dir_reader::DirReader, hidden: bool) -> Option<PathBuf> {
+fn next_beside(folder: &Path, reader: &dyn filemar_fs::dir_reader::DirReader, hidden: bool) -> Option<PathBuf> {
     let (parent, own) = (folder.parent()?, folder.file_name()?.to_string_lossy().into_owned());
     let mut names = Vec::new();
     let _ = reader.read_dir(parent, &mut |name, meta| {
-        let is_dir = meta.attrs & filemar_core::listing::ATTR_DIRECTORY != 0;
-        let is_hidden = meta.attrs & filemar_core::listing::ATTR_HIDDEN != 0;
+        let is_dir = meta.attrs & filemar_fs::listing::ATTR_DIRECTORY != 0;
+        let is_hidden = meta.attrs & filemar_fs::listing::ATTR_HIDDEN != 0;
         if is_dir && (hidden || !is_hidden) {
             names.push(name.to_string_lossy().into_owned());
         }
     });
-    names.sort_by(|a, b| filemar_core::listing::natural_cmp(&a.to_lowercase(), &b.to_lowercase()));
+    names.sort_by(|a, b| filemar_fs::listing::natural_cmp(&a.to_lowercase(), &b.to_lowercase()));
     let lower = own.to_lowercase();
-    let next = names.iter().find(|n| filemar_core::listing::natural_cmp(&n.to_lowercase(), &lower).is_gt())?;
+    let next = names.iter().find(|n| filemar_fs::listing::natural_cmp(&n.to_lowercase(), &lower).is_gt())?;
     Some(parent.join(next))
 }

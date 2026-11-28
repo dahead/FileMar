@@ -53,9 +53,9 @@ use windows::WindowsPlatform as Native;
 pub use areas::*;
 pub use types::*;
 
-use filemar_core::dir_reader::DirReader;
-use filemar_core::naming::NameRules;
-use filemar_core::paths::PathCase;
+use filemar_fs::dir_reader::DirReader;
+use filemar_fs::naming::NameRules;
+use filemar_fs::paths::PathCase;
 use std::io;
 use std::path::Path;
 use std::sync::Arc;
@@ -100,8 +100,8 @@ pub trait Platform: Send + Sync {
     /// Fast native folder enumeration with full attributes.
     fn dir_reader(&self) -> Arc<dyn DirReader>;
     /// What copying, moving and deleting need from the file system: file identity, a copy that keeps what the
-    /// file system stores with a file, links as links (`filemar_core::vfs::Files`).
-    fn files(&self) -> Arc<dyn filemar_core::vfs::Files>;
+    /// file system stores with a file, links as links (`filemar_fs::vfs::Files`).
+    fn files(&self) -> Arc<dyn filemar_fs::vfs::Files>;
     /// Reads and writes the tags stored in items (`filemar_core::tags`: Linux extended attribute, Windows alternate
     /// data stream). Blocking: call it from a worker.
     fn tags(&self) -> Arc<dyn filemar_core::tags::TagStore>;
@@ -154,8 +154,8 @@ pub fn ui_thread() -> &'static dyn WindowChrome {
 }
 
 /// How this system writes places, for reading a path's kind (core `place`), without the folders the app learned.
-pub fn place_rules() -> filemar_core::place::Rules {
-    filemar_core::place::Rules { slash_share_lists: current().capabilities().slash_share_lists }
+pub fn place_rules() -> filemar_fs::place::Rules {
+    filemar_fs::place::Rules { slash_share_lists: current().capabilities().slash_share_lists }
 }
 
 /// Runs `command` with `args` in `dir` and returns its standard output (shared by the platforms' `capture`).

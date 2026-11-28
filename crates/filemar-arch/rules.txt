@@ -56,17 +56,20 @@ same-layer filemar prefs dialogs
 same-layer filemar shelf drop
 same-layer filemar preview list
 
-# R1: core's layers, by the crate each module goes to in M3 (0 base, 10 fs, 30 scenes, 40 the application model;
-# the terminal emulator is filemar-term since M3b) and, inside each band, by the dependency order of today's code.
-# `self`: the crate root's constants.
-layer filemar_core 0 ids self
-layer filemar_core 10 control datetime naming paths place media stack
-layer filemar_core 11 hash listing
-layer filemar_core 12 dir_reader
-layer filemar_core 13 compare disk_usage folder_sizes search vfs
-layer filemar_core 14 remote saved_search
-layer filemar_core 15 file_ops
-layer filemar_core 16 archive compare_files job_queue rename
+# R1: filemar-fs's layers (since M3c), by the dependency order of its modules (0: the base every module may use).
+layer filemar_fs 0 ids
+layer filemar_fs 10 control datetime naming paths place media stack
+layer filemar_fs 11 hash listing
+layer filemar_fs 12 dir_reader
+layer filemar_fs 13 compare disk_usage folder_sizes search vfs
+layer filemar_fs 14 remote saved_search
+layer filemar_fs 15 file_ops
+layer filemar_fs 16 archive compare_files job_queue rename
+
+# R1: core's layers, by the crate each module goes to in M3 (0 base, 30 scenes, 40 the application model; the file
+# system is filemar-fs since M3c, the terminal emulator filemar-term since M3b) and, inside each band, by the
+# dependency order of today's code. `self`: the crate root's constants.
+layer filemar_core 0 self
 layer filemar_core 30 calendar fps plat scape timeline
 layer filemar_core 31 library metro space
 # folder_colors is a saved map in Settings (path → color), not file-system metadata: application model. The space
@@ -111,4 +114,4 @@ except type-fields filemar::theme::library::LibraryColors theme color record
 # R8: allowed statics, each with the thread that needs it.
 static filemar_i18n::runtime::CURRENT the current language, read by every thread that formats a text
 static filemar_i18n::runtime::RULES each language's plural rule and number marks, made once and read by every thread
-static filemar_core::vfs::copy::NEXT temp names unique across the transfer workers of this process
+static filemar_fs::vfs::copy::NEXT temp names unique across the transfer workers of this process

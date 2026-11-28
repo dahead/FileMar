@@ -3,8 +3,8 @@
 
 use super::fetch::Limited;
 use super::{Inner, Phase};
-use filemar_core::control::Control;
 use filemar_core::update::{self, Release, UpdateError};
+use filemar_fs::control::Control;
 use filemar_platform::Installation;
 use std::fs::File;
 use std::io::{self, BufWriter, Read, Write};
@@ -70,7 +70,7 @@ fn copy_file(path: &Path, out: &mut dyn Write, control: &Control) -> io::Result<
     let mut buf = vec![0u8; 1 << 16];
     loop {
         if control.is_cancelled() {
-            return Err(filemar_core::control::Cancelled.into());
+            return Err(filemar_fs::control::Cancelled.into());
         }
         let n = file.read(&mut buf)?;
         if n == 0 {

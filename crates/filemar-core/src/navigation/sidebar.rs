@@ -17,7 +17,7 @@ pub enum SidebarSection {
     Network,
     /// The tags (`crate::tags`): each one shows the items carrying it.
     Tags,
-    /// The saved searches (`crate::saved_search`): each one shows its results.
+    /// The saved searches (`filemar_fs::saved_search`): each one shows its results.
     SavedSearches,
 }
 

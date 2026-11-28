@@ -3,8 +3,8 @@
 //! read yet, in the scan's order by name), and the nodes of an old tree found again in a new one by their names
 //! ([`remap`]), so the map keeps what it unfolded, picked and focused and glides from the old layout to the new one.
 
-use crate::listing::natural_cmp;
 use crate::scape::{NONE, NodeKind, Tree};
+use filemar_fs::listing::natural_cmp;
 use std::borrow::Cow;
 use std::collections::VecDeque;
 use std::ffi::OsStr;

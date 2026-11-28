@@ -1,6 +1,6 @@
 use crate::{TrashEntry, TrashPurged, TrashRestored, trash_folder};
-use filemar_core::file_ops::Trash;
-use filemar_core::place::LocalPath;
+use filemar_fs::file_ops::Trash;
+use filemar_fs::place::LocalPath;
 use std::io;
 use std::path::PathBuf;
 use std::sync::Arc;

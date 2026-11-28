@@ -2,11 +2,11 @@
 //! interned, and report the folder they are in, so the window shows that the search is still running and where.
 
 use super::FileList;
-use filemar_core::control::Control;
-use filemar_core::listing::TextFilter;
-use filemar_core::listing::{ItemVec, Listing};
-use filemar_core::saved_search::SavedSearch;
-use filemar_core::search::{self, SearchOptions};
+use filemar_fs::control::Control;
+use filemar_fs::listing::TextFilter;
+use filemar_fs::listing::{ItemVec, Listing};
+use filemar_fs::saved_search::SavedSearch;
+use filemar_fs::search::{self, SearchOptions};
 use std::collections::HashMap;
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
@@ -60,7 +60,7 @@ struct Collector {
 
 impl Collector {
     /// Adds the hit `name` in folder `parent`.
-    fn add(&mut self, parent: &Path, name: &OsStr, meta: filemar_core::listing::ItemMeta, matched: Option<String>) {
+    fn add(&mut self, parent: &Path, name: &OsStr, meta: filemar_fs::listing::ItemMeta, matched: Option<String>) {
         // Looked up by reference: most hits share a folder seen before, which costs no allocation.
         let dir = match self.dirs.get(parent) {
             Some(&dir) => dir,
@@ -158,7 +158,7 @@ pub(super) fn spawn(
                 }
             }
             Job::Contents(query) => {
-                let mut accept = |dir: &Path, _: &OsStr, _: &filemar_core::listing::ItemMeta| {
+                let mut accept = |dir: &Path, _: &OsStr, _: &filemar_fs::listing::ItemMeta| {
                     entered(dir);
                     true
                 };
@@ -169,7 +169,7 @@ pub(super) fn spawn(
             }
             Job::Saved(saved) => {
                 let mut progress = |dir: &Path| lock().entered(dir);
-                filemar_core::saved_search::run(
+                filemar_fs::saved_search::run(
                     &saved,
                     reader.as_ref(),
                     options.max_results,

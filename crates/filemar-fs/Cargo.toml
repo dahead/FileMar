@@ -1,0 +1,31 @@
+[package]
+name = "filemar-fs"
+description = "filemar's file system domain: places, listings, the virtual file system, file operations, archives, compare, rename, search; no UI, no platform code"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+chrono = { version = "0.4.45", default-features = false, features = ["clock", "std"] }
+filetime = "0.2.29"
+memchr = "2"
+rayon = "1.12"
+regex = "1.13.1"
+serde = { version = "1.0.229", features = ["derive"] }
+zip = { version = "9.4.1", default-features = false, features = ["deflate"] }
+flate2 = { version = "1.1", default-features = false, features = ["zlib-rs"] }
+sha2 = "0.11.0"
+blake3 = "1.8.5"
+md-5 = "0.11.0"
+sha1_smol = "1.0.1"
+tar = { version = "0.4.46", default-features = false }
+lzma-rust2 = { version = "0.25.0", default-features = false, features = ["std", "xz", "encoder"] }
+ruzstd = "0.9"
+sevenz-rust2 = { version = "0.25.0", default-features = false, features = ["bzip2", "deflate", "ppmd"] }
+imagesize = "0.15"
+filemar-i18n.workspace = true
+
+[lints]
+workspace = true

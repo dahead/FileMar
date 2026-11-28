@@ -11,10 +11,10 @@ use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m};
 use crate::toolbar::{self, Glyph, Item};
 use crate::widgets::menu::{MenuEntry, MenuEvent, PopupMenu};
-use filemar_core::compare::CompareMode;
-use filemar_core::listing::GroupBy;
-use filemar_core::listing::{FolderPlacement, SortKey};
 use filemar_core::settings::ViewMode;
+use filemar_fs::compare::CompareMode;
+use filemar_fs::listing::GroupBy;
+use filemar_fs::listing::{FolderPlacement, SortKey};
 use filemar_i18n::t;
 use filemar_i18n::tr_mark;
 use gpui::{

@@ -11,7 +11,7 @@ pub mod picker;
 pub mod typed;
 
 use crate::widgets::TextInput;
-use filemar_core::place::{Place, PlaceKind};
+use filemar_fs::place::{Place, PlaceKind};
 use gpui::{Entity, Subscription};
 use std::path::{Path, PathBuf};
 
@@ -107,7 +107,7 @@ pub fn expand(text: &str, folder: &Path) -> PathBuf {
     if crate::archive::kind_of(Path::new(text)).is_virtual() {
         return PathBuf::from(text);
     }
-    if let Some(remote) = filemar_core::remote::RemotePath::parse_str(text) {
+    if let Some(remote) = filemar_fs::remote::RemotePath::parse_str(text) {
         return remote.to_path();
     }
     let path = match text.strip_prefix('~') {

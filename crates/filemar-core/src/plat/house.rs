@@ -2,7 +2,7 @@
 //! one entry is a small cottage, one of a thousand the tallest house), and its windows are lit when something in
 //! it changed within the last week.
 
-use crate::listing::ItemIx;
+use filemar_fs::listing::ItemIx;
 
 /// The width of a house's slot (tiles; the house itself is drawn a little narrower, the rest is the gap).
 pub const HOUSE_W: f32 = 2.5;

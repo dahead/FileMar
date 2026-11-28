@@ -8,9 +8,9 @@ use super::receive::Async;
 use super::selection::row_of;
 use crate::theme::metrics as m;
 use crate::widgets::{InputEvent, TextInput};
-use filemar_core::listing::ItemIx;
-use filemar_core::listing::Listing;
 use filemar_core::settings::{Column, ViewMode};
+use filemar_fs::listing::ItemIx;
+use filemar_fs::listing::Listing;
 use gpui::{AppContext as _, Context, Entity, Focusable as _, Subscription, Window};
 
 pub(super) struct Rename {

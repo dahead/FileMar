@@ -1,7 +1,7 @@
 //! The choices and texts of the quick filter chips: kind, size, date modified and file type. An inactive chip shows
 //! its name and opens its choices; an active one shows the choice and has its own remove button.
 
-use filemar_core::listing::{Age, Kind, MinSize, QuickFilter};
+use filemar_fs::listing::{Age, Kind, MinSize, QuickFilter};
 use filemar_i18n::t;
 use filemar_i18n::tr_mark;
 

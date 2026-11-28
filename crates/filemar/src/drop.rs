@@ -15,8 +15,8 @@
 //! one more frame).
 #![allow(clippy::partial_pub_fields, reason = "migrated in M6")]
 
-use filemar_core::file_ops::OpKind;
-use filemar_core::paths::PathCase;
+use filemar_fs::file_ops::OpKind;
+use filemar_fs::paths::PathCase;
 use filemar_platform::dnd::{DragKeys, DropEffect};
 use filemar_platform::{Location, LocationGroup};
 use gpui::{
@@ -37,7 +37,7 @@ pub type Prepared = Arc<Extraction>;
 #[derive(Default)]
 pub struct Extraction {
     copies: Arc<Copies>,
-    control: filemar_core::control::Control,
+    control: filemar_fs::control::Control,
     used: std::sync::atomic::AtomicBool,
 }
 
@@ -280,7 +280,7 @@ impl Drag {
 
 /// Both paths are on one server (a move there is a rename, like on one volume).
 fn same_server(a: &Path, b: &Path) -> bool {
-    use filemar_core::remote::RemotePath;
+    use filemar_fs::remote::RemotePath;
     matches!((RemotePath::parse(a), RemotePath::parse(b)), (Some(a), Some(b)) if a.server == b.server)
 }
 

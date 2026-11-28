@@ -83,9 +83,10 @@ CARGO_FEATURE_PURE=1 cargo clippy --target x86_64-pc-windows-msvc -p filemar-pla
 
 Crates under `crates/`:
 
-- `filemar-core`: pure logic, no UI, no `#[cfg(target_os)]`. Platform differences come in as values/traits:
-  `paths::PathCase` (case-insensitive paths on Windows), `naming::NameRules`, `dir_reader::DirReader` (native
-  enumeration), `file_ops::Trash`. Background work takes a `control::Control` (cancel/pause checkpoints);
+- `filemar-fs`: the file system domain, pure logic, no UI, no `#[cfg(target_os)]`, no application model (settings,
+  session). Platform differences come in as values/ports: `paths::PathCase` (case-insensitive paths on Windows),
+  `naming::NameRules`, `dir_reader::DirReader` (native enumeration), `vfs::Files`, `file_ops::Trash`,
+  `remote::RemoteFs`. Background work takes a `control::Control` (cancel/pause checkpoints);
   cancellation is `Control` and `control::Cancelled` (in an `io::Error` as `Cancelled.into()`, found with
   `Cancelled::is`; partial counts say `Completion::Stopped`), never `ErrorKind::Interrupted`, which means EINTR.
   File operations (copy, move, delete, local and on servers) run on one engine, `file_ops/engine/`, over
@@ -93,12 +94,16 @@ Crates under `crates/`:
   `remote::vfs::RemoteVfs` on `RemoteFs`); `OpRequest` holds `place::ItemPath`s parsed once at `ops::start_transfer`.
   Folders are `listing::Listing` (names in string arenas, flat fixed-size items, no per-item allocation); sorting and
   filtering work on index vectors (`listing::sort`, `listing::filter`). `FileItem::name_key` is a precomputed
-  natural-sort prefix key that must agree with `natural_cmp`. Also holds the models of compare, archives, search,
-  rename, tags, cloud/rsync, remote paths, the job queue rules, undo, shells (`launch`), the 3D landscape
-  (`scape`), the timeline's skyline (`timeline`), settings/session stores. No migration code for any file
-  format. `place::Place`: a list's or tab's path with its kind parsed once, one setter per holder
-  (`ListCore::set_folder`, `Tab::set_path`). The `Platform` trait takes `place::LocalPath`: `LocalPath::of` for
-  outside input (typed, settings, session), `LocalPath::from_system` only where the system hands out the path.
+  natural-sort prefix key that must agree with `natural_cmp`. Also holds archives, compare, search, saved searches,
+  rename, disk usage, hashes, server addresses and paths, the job queue rules. `place::Place`: a list's or tab's path
+  with its kind parsed once, one setter per holder (`ListCore::set_folder`, `Tab::set_path`). The `Platform` trait
+  takes `place::LocalPath`: `LocalPath::of` for outside input (typed, settings, session), `LocalPath::from_system`
+  only where the system hands out the path.
+- `filemar-core`: the application model over filemar-fs, no UI, no `#[cfg(target_os)]`: settings/session stores,
+  navigation (favorites, history, recent folders), tags, folder colors, undo, jobs, cloud/rsync, shells and launching
+  (`launch`), update, and (until they get their own crate) the scene models: the 3D landscape (`scape`), the
+  timeline's skyline (`timeline`), metro, first person, platformer, space, calendar, library. No migration code for
+  any file format.
 - `filemar-arch` (tool, `syn`): the architecture check; `rules.txt` holds the limits, crate edges, the app's layers,
   allowed statics and thread places, exceptions and clean areas; `baseline.txt` the findings that existed when it was
   written (`<kind> <key> <count>`).
@@ -119,7 +124,7 @@ Crates under `crates/`:
   folder directly. Icons, thumbnails, clipboard and locations may block: call them from workers. Windows COM is
   single-threaded per thread (`util::ensure_com`). Linux dependencies are pure Rust.
 - `filemar-remote`: SFTP (`russh`/`russh-sftp` on a two-thread tokio runtime) and FTP/FTPS (`suppaftp`, rustls)
-  as core `remote::RemoteFs`; `hub()` is the process-wide pool (one connection per server, passwords in memory
+  as fs `remote::RemoteFs`; `hub()` is the process-wide pool (one connection per server, passwords in memory
   only). Server paths (`sftp://user@host:port/path`) travel as `PathBuf`s; a place's kind tells them apart, and
   local-only features take a `LocalPath`, which a server path never becomes.
 - `filemar`: the GPUI binary.
@@ -140,7 +145,7 @@ Crates under `crates/`:
     `FileList::with_view`/`with_views`/`read_view`, which hand it a `ViewCx` (the mutable `core::ListCore` plus the
     read-only `list_info::ListInfo`) and run the `ListRequest`s it made afterwards. View code never gets the
     `FileList`; only the classic views' rows and metro's departures board are painted by the list itself.
-    Item indices are core `listing::ItemIx` (tables by item: `ItemVec`), rows stay `usize`. An index kept past
+    Item indices are fs `listing::ItemIx` (tables by item: `ItemVec`), rows stay `usize`. An index kept past
     the current call carries the `content::IndexStamp` it was made for: one item as an `ItemRef`, read through
     `ListCore::resolve`; a worker's batch or a table with one stamp, applied or read only if `ListCore::accepts`.
   - `tabs/` tabs, groups and split pairs with the animated tab bar; `windows/` open windows and session saving;

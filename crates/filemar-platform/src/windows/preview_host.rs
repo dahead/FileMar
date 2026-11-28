@@ -10,7 +10,7 @@ use super::registry;
 use super::util::{ensure_com, wide_shell};
 use crate::preview_host::{HostState, NativePreview, PixelRect};
 use crate::{NativeWindow, Repaint};
-use filemar_core::place::LocalPath;
+use filemar_fs::place::LocalPath;
 use raw_window_handle::RawWindowHandle;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;

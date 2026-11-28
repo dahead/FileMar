@@ -37,8 +37,8 @@ pub trait System: Send + Sync {
     /// How filemar is installed; `None` when a package manager owns the program (it updates it, not filemar).
     fn installation(&self) -> Option<Installation>;
     /// Downloads `url` (https only, also after redirects) into `out`, checking `control` between chunks (a cancel
-    /// ends it with [`Cancelled`](filemar_core::control::Cancelled) in the error). Blocks: call it from a worker.
-    fn download(&self, url: &str, out: &mut dyn io::Write, control: &filemar_core::control::Control) -> io::Result<()>;
+    /// ends it with [`Cancelled`](filemar_fs::control::Cancelled) in the error). Blocks: call it from a worker.
+    fn download(&self, url: &str, out: &mut dyn io::Write, control: &filemar_fs::control::Control) -> io::Result<()>;
     /// Keeps the process' memory small (called first thing in `main`): on Linux, no transparent huge pages – with
     /// THP "always", every touched 4 KiB of the allocator's arenas can pull in a 2 MiB page. Nothing on Windows.
     fn limit_memory(&self);

@@ -8,8 +8,8 @@ use crate::shared::Shared;
 use crate::widgets::dropdown::DropdownSlot;
 use crate::widgets::number_field::{NumberEvent, NumberField};
 use crate::widgets::{InputEvent, TextInput};
-use filemar_core::listing::Kind;
-use filemar_core::saved_search::{self, Modified, Period, SavedSearch, SizeLimit, SizeUnit};
+use filemar_fs::listing::Kind;
+use filemar_fs::saved_search::{self, Modified, Period, SavedSearch, SizeLimit, SizeUnit};
 use filemar_i18n::t;
 use filemar_i18n::tr_mark;
 use gpui::{App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, PathPromptOptions, Window};
@@ -116,7 +116,7 @@ impl SavedSearchDialog {
         cx.observe(&folder, |this, _, cx| this.check_folder(cx)).detach();
         let others = Shared::get(cx).settings.saved_searches.iter().filter(|s| s.id != search.id).cloned().collect();
         let mut this = Self {
-            id: if search.id.is_empty() { filemar_core::ids::new_id() } else { search.id.clone() },
+            id: if search.id.is_empty() { filemar_fs::ids::new_id() } else { search.id.clone() },
             editing,
             others,
             name: field(&search.name, "", window, cx),
@@ -159,7 +159,7 @@ impl SavedSearchDialog {
         // The placeholder follows the folder while no name of its own is typed.
         let suggestion = self.suggested_name(cx);
         self.name.update(cx, |i, _| i.set_placeholder(suggestion));
-        if text.is_empty() || filemar_core::remote::is_remote(std::path::Path::new(&text)) {
+        if text.is_empty() || filemar_fs::remote::is_remote(std::path::Path::new(&text)) {
             return;
         }
         let path = PathBuf::from(&text);
@@ -225,7 +225,7 @@ impl SavedSearchDialog {
         if folder.is_empty() {
             return Some(tr_mark!("saved_search.folder_needed"));
         }
-        if filemar_core::remote::is_remote(std::path::Path::new(folder)) {
+        if filemar_fs::remote::is_remote(std::path::Path::new(folder)) {
             return Some(tr_mark!("list.search_not_on_server"));
         }
         if self.checked.1 == FolderState::Missing {

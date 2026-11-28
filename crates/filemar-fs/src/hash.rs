@@ -110,7 +110,7 @@ pub fn to_hex(bytes: &[u8]) -> String {
 }
 
 /// SHA-256 of a file as lowercase hex; `progress` gets the bytes read so far.
-pub(crate) fn sha256_file(path: &Path, control: &Control, progress: &mut dyn FnMut(u64)) -> io::Result<String> {
+pub fn sha256_file(path: &Path, control: &Control, progress: &mut dyn FnMut(u64)) -> io::Result<String> {
     file_hash(path, HashAlgorithm::Sha256, control, progress)
 }
 

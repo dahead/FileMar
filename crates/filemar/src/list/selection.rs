@@ -1,7 +1,7 @@
 //! Selection of the file list, by item index (it survives sorting and filtering). The cursor is the focused item
 //! (keyboard navigation, type-ahead); the anchor is where Shift ranges start.
 
-use filemar_core::listing::{ItemIx, ItemVec};
+use filemar_fs::listing::{ItemIx, ItemVec};
 
 #[derive(Default)]
 pub struct Selection {

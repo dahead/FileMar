@@ -147,7 +147,7 @@ pub fn start(pair: &SyncPair, origin: &str, cx: &mut App) -> Result<(), String> 
     }
     changed(None);
     let spec = crate::ops::JobSpec::Rsync { pair: pair.clone(), program, style: rsync.style };
-    crate::ops::start_job(spec, filemar_core::file_ops::ConflictPolicy::Ask, origin, cx);
+    crate::ops::start_job(spec, filemar_fs::file_ops::ConflictPolicy::Ask, origin, cx);
     cx.refresh_windows();
     Ok(())
 }

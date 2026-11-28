@@ -6,11 +6,11 @@
 
 use super::FileList;
 use super::search_worker::{self, Job, Msg};
-use filemar_core::control::Control;
-use filemar_core::listing::{ItemIx, ItemVec};
-use filemar_core::place::Place;
-use filemar_core::saved_search::SavedSearch;
-use filemar_core::search::SearchOptions;
+use filemar_fs::control::Control;
+use filemar_fs::listing::{ItemIx, ItemVec};
+use filemar_fs::place::Place;
+use filemar_fs::saved_search::SavedSearch;
+use filemar_fs::search::SearchOptions;
 use gpui::Context;
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
@@ -244,8 +244,8 @@ impl FileList {
             // long search quadratic on the UI thread.
             let mut new: Vec<ItemIx> = self.core.listing.ixs().skip(first_new).collect();
             let (sort, folders) = (self.core.sort, self.folders);
-            filemar_core::listing::sort_indices(&self.core.listing, &mut new, sort, folders);
-            filemar_core::listing::merge_sorted(&self.core.listing, &mut self.order, &new, sort, folders);
+            filemar_fs::listing::sort_indices(&self.core.listing, &mut new, sort, folders);
+            filemar_fs::listing::merge_sorted(&self.core.listing, &mut self.order, &new, sort, folders);
             self.rebuild_view();
         }
         changed

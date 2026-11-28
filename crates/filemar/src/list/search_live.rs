@@ -6,7 +6,7 @@
 use super::FileList;
 use super::content::IndexStamp;
 use super::receive::Async;
-use filemar_core::listing::ItemIx;
+use filemar_fs::listing::ItemIx;
 use std::path::{Path, PathBuf};
 
 impl FileList {

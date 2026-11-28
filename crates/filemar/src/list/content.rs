@@ -3,7 +3,7 @@
 
 use super::FileList;
 use super::core::ListCore;
-use filemar_core::listing::{self, ItemIx, Listing};
+use filemar_fs::listing::{self, ItemIx, Listing};
 use std::sync::Arc;
 
 impl FileList {

@@ -4,7 +4,7 @@
 //! (their folder's ground shows through); an empty folder's children share it equally. Rectangles are
 //! `[x, y, width, height]`.
 
-use crate::disk_usage::{NodeKind, Rect, UsageTree, squarify};
+use filemar_fs::disk_usage::{NodeKind, Rect, UsageTree, squarify};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Cell {

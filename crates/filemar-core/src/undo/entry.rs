@@ -1,8 +1,8 @@
 //! One undoable step: what a finished operation or change can be reverted by.
 
-use crate::compare_files::LinkPair;
-use crate::file_ops::{OpKind, OpOutcome};
-use crate::saved_search::SavedSearch;
+use filemar_fs::compare_files::LinkPair;
+use filemar_fs::file_ops::{OpKind, OpOutcome};
+use filemar_fs::saved_search::SavedSearch;
 use std::ffi::OsString;
 use std::path::PathBuf;
 
@@ -77,7 +77,7 @@ impl UndoEntry {
             UndoEntry::Created { paths } => paths.iter().filter_map(parent).collect(),
             // Undo takes the items out of the trash, redo puts them back: a list showing the trash reads it again.
             UndoEntry::Trashed { paths } => {
-                let trash = crate::place::Place::trash().into_path();
+                let trash = filemar_fs::place::Place::trash().into_path();
                 paths.iter().filter_map(parent).chain(std::iter::once(trash)).collect()
             }
             UndoEntry::Batch(entries) => entries.iter().flat_map(UndoEntry::folders).collect(),

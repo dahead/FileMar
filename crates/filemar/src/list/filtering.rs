@@ -4,7 +4,7 @@
 
 use super::FileList;
 use super::search::Scope;
-use filemar_core::listing::{self, Filter, QuickFilter};
+use filemar_fs::listing::{self, Filter, QuickFilter};
 use gpui::Context;
 use std::time::{Duration, Instant};
 

@@ -2,7 +2,7 @@
 //! them are operations' tasks; the list reads the trash again when one ends).
 
 use super::FileList;
-use filemar_core::listing::ItemIx;
+use filemar_fs::listing::ItemIx;
 use filemar_platform::TrashEntry;
 use std::ffi::OsString;
 use std::path::PathBuf;

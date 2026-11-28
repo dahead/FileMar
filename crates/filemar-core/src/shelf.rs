@@ -3,7 +3,7 @@
 //! shelf at most once, and nothing lies below a folder that is already on it (copying both would copy the inner
 //! item twice); adding a folder takes the items below it off.
 
-use crate::paths::PathCase;
+use filemar_fs::paths::PathCase;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 

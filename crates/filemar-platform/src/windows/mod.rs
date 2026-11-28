@@ -44,10 +44,10 @@ mod util;
 
 use crate::dnd::DragEnded;
 use crate::{Capabilities, NativeWindow, ParentWindow, Platform};
-use filemar_core::dir_reader::DirReader;
-use filemar_core::naming::NameRules;
-use filemar_core::paths::PathCase;
-use filemar_core::place::LocalPath;
+use filemar_fs::dir_reader::DirReader;
+use filemar_fs::naming::NameRules;
+use filemar_fs::paths::PathCase;
+use filemar_fs::place::LocalPath;
 use std::io;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -84,7 +84,7 @@ impl Platform for WindowsPlatform {
         Arc::new(WindowsDirReader)
     }
 
-    fn files(&self) -> Arc<dyn filemar_core::vfs::Files> {
+    fn files(&self) -> Arc<dyn filemar_fs::vfs::Files> {
         Arc::new(files::WindowsFiles)
     }
 

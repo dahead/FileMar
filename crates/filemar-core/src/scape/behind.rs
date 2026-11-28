@@ -10,10 +10,10 @@ use super::scene::{
     patina, platform_height,
 };
 use super::view;
-use crate::control::{Cancelled, Control};
-use crate::dir_reader::DirReader;
-use crate::listing::natural_cmp;
-use crate::listing::{ATTR_DIRECTORY, ATTR_HIDDEN};
+use filemar_fs::control::{Cancelled, Control};
+use filemar_fs::dir_reader::DirReader;
+use filemar_fs::listing::natural_cmp;
+use filemar_fs::listing::{ATTR_DIRECTORY, ATTR_HIDDEN};
 use std::cmp::Ordering;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};

@@ -1,7 +1,7 @@
 //! Where an item lies, borrowed from its list: the cache key is hashed from the pieces, and the item's path is built
 //! only when its icon or thumbnail is not cached yet and has to be asked for.
 
-use filemar_core::place::LocalPath;
+use filemar_fs::place::LocalPath;
 use std::ffi::OsStr;
 use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};

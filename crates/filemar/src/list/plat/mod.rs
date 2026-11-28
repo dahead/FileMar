@@ -52,11 +52,11 @@ use super::built::{Built, ViewStamp};
 use super::content::{IndexStamp, ItemRef};
 use super::geom::Rect;
 use crate::list::view_cx::{ViewMut, ViewRead};
-use filemar_core::listing::ItemIx;
 use filemar_core::plat::Body;
 use filemar_core::plat::{GROUND, Level, PART_ITEMS, WAY_UP_X};
 use filemar_core::plat::{Sign, Signer};
 use filemar_core::settings::ViewMode;
+use filemar_fs::listing::ItemIx;
 use gpui::RenderImage;
 use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
@@ -158,7 +158,7 @@ pub(super) struct Plat {
     /// The load and content the theme was picked for.
     theme_for: Option<(u64, u64)>,
     /// The worker checking files to throw away.
-    discarding: Option<filemar_core::control::Control>,
+    discarding: Option<filemar_fs::control::Control>,
     /// The bell rung last (its item) and when.
     rang: Option<(ItemRef, f64)>,
 }

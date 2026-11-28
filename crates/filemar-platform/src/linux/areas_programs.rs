@@ -9,7 +9,7 @@ use crate::{
     TraySpec,
 };
 use filemar_core::machine::FontFace;
-use filemar_core::place::LocalPath;
+use filemar_fs::place::LocalPath;
 use std::io;
 use std::path::{Path, PathBuf};
 
@@ -97,7 +97,7 @@ impl System for LinuxPlatform {
         update::installation()
     }
 
-    fn download(&self, url: &str, out: &mut dyn io::Write, control: &filemar_core::control::Control) -> io::Result<()> {
+    fn download(&self, url: &str, out: &mut dyn io::Write, control: &filemar_fs::control::Control) -> io::Result<()> {
         update::download(url, out, control)
     }
 

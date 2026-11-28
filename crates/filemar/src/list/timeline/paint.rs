@@ -19,7 +19,7 @@ use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::shared::Shared;
 use crate::theme::mix;
 use crate::theme::timeline::{self as tm, SkyColors};
-use filemar_core::listing::ItemIx;
+use filemar_fs::listing::ItemIx;
 use gpui::{BorrowAppContext, Bounds, Context, Hitbox, Pixels, Rgba, Window};
 
 impl Timeline {

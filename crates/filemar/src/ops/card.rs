@@ -216,7 +216,7 @@ pub fn sub_line(task: &Task, p: &Palette, cx: &App) -> gpui::Div {
 /// A finished comparison: its answer and "Details…" (the result as a tab), then failed files like other jobs.
 fn compare_line(
     task: &Task,
-    result: &filemar_core::compare_files::CompareResult,
+    result: &filemar_fs::compare_files::CompareResult,
     line: gpui::Div,
     p: &Palette,
 ) -> gpui::Div {

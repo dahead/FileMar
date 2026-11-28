@@ -10,8 +10,8 @@ use super::super::format::{size_human, thousands};
 use super::super::geom::V2;
 use super::Metro;
 use crate::list::view_cx::{ViewMut, ViewRead};
-use filemar_core::listing::ItemIx;
 use filemar_core::scape::{NONE, Node, NodeKind};
+use filemar_fs::listing::ItemIx;
 use gpui::Context;
 use std::collections::HashMap;
 use std::ffi::OsStr;
@@ -164,7 +164,7 @@ impl Metro {
         size_human(n.size, &mut buf);
         add(&buf);
         buf.clear();
-        filemar_core::datetime::current().write(n.modified, filemar_core::datetime::now(), &mut buf);
+        filemar_fs::datetime::current().write(n.modified, filemar_fs::datetime::now(), &mut buf);
         add(&buf);
         text
     }

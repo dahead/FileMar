@@ -7,8 +7,8 @@
 use super::{FileList, ListEvent};
 use crate::shared::Shared;
 use filemar_core::folder_view::Look;
-use filemar_core::listing::{SortKey, SortOrder};
 use filemar_core::settings::{Column, ViewMode};
+use filemar_fs::listing::{SortKey, SortOrder};
 use gpui::{BorrowAppContext as _, Context};
 use std::collections::BTreeMap;
 
@@ -309,12 +309,12 @@ impl FileList {
     }
 
     /// "Group by" of the shown folder.
-    pub fn group_by(&self) -> filemar_core::listing::GroupBy {
+    pub fn group_by(&self) -> filemar_fs::listing::GroupBy {
         self.group_by
     }
 
     /// Groups the details view by `by`.
-    pub fn set_group_by(&mut self, by: filemar_core::listing::GroupBy, cx: &mut Context<Self>) {
+    pub fn set_group_by(&mut self, by: filemar_fs::listing::GroupBy, cx: &mut Context<Self>) {
         self.edit_look(cx, |l| l.group_by = by);
     }
 

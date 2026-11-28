@@ -8,9 +8,9 @@ mod check;
 mod download;
 pub mod fetch;
 
-use filemar_core::control::Control;
 use filemar_core::settings::Settings;
 use filemar_core::update::{self, PackageKind, Release};
+use filemar_fs::control::Control;
 use filemar_platform::Installation;
 use std::path::PathBuf;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock};

@@ -184,7 +184,7 @@ pub fn start_windows(
 /// The command line's lookups on this system: shell folders from the platform, files on the disk.
 struct SystemLookup<R>(R);
 
-impl<R: filemar_core::place::PlaceRules> launch::LaunchLookup for SystemLookup<R> {
+impl<R: filemar_fs::place::PlaceRules> launch::LaunchLookup for SystemLookup<R> {
     fn style(&self) -> filemar_core::copy_path::PathStyle {
         filemar_core::copy_path::PathStyle::native()
     }
@@ -197,7 +197,7 @@ impl<R: filemar_core::place::PlaceRules> launch::LaunchLookup for SystemLookup<R
         path.is_file()
     }
 
-    fn rules(&self) -> &dyn filemar_core::place::PlaceRules {
+    fn rules(&self) -> &dyn filemar_fs::place::PlaceRules {
         &self.0
     }
 }

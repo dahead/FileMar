@@ -7,8 +7,8 @@ use super::text::{Align, Painter, Size, faded};
 use super::{FileList, format, tags};
 use crate::icons::Icons;
 use crate::theme::metrics as m;
-use filemar_core::listing::ItemIx;
 use filemar_core::settings::Column;
+use filemar_fs::listing::ItemIx;
 
 /// Smallest zoomed icon of the details and list views that shows thumbnails.
 pub(super) const THUMBNAIL_MIN: f32 = 32.0;
@@ -123,7 +123,7 @@ fn cell_text(
     icons: &mut Icons,
     c: Column,
     item: ItemIx,
-    it: &filemar_core::listing::FileItem,
+    it: &filemar_fs::listing::FileItem,
 ) -> bool {
     let buf = &mut list.buf;
     match c {
@@ -171,7 +171,7 @@ fn cell_text(
             let duration = list.media_info(item).and_then(|m| m.duration);
             list.buf.clear();
             if let Some(seconds) = duration {
-                filemar_core::media::format_duration(seconds, &mut list.buf);
+                filemar_fs::media::format_duration(seconds, &mut list.buf);
             }
             return true;
         }

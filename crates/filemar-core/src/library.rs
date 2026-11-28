@@ -4,11 +4,11 @@
 //! e-book, a box for a folder) follows its kind ([`Volume::of`]). [`fill`] finds how many volumes one shelf holds,
 //! [`rows`] breaks a long row of volumes into shelves.
 
-use crate::control::Control;
-use crate::dir_reader::DirReader;
-use crate::listing::{FolderPlacement, SortOrder, sort_indices};
-use crate::listing::{ItemIx, ItemVec, Listing};
 use crate::scape::FileClass;
+use filemar_fs::control::Control;
+use filemar_fs::dir_reader::DirReader;
+use filemar_fs::listing::{FolderPlacement, SortOrder, sort_indices};
+use filemar_fs::listing::{ItemIx, ItemVec, Listing};
 use std::io;
 use std::path::Path;
 
@@ -100,7 +100,7 @@ impl Shelf {
 }
 
 /// Reads the shelf of the folder `dir`, sorted by `sort`; stops early (an error carrying
-/// [`Cancelled`](crate::control::Cancelled), from the reader) once `control` is cancelled, so a slow folder that left
+/// [`Cancelled`](filemar_fs::control::Cancelled), from the reader) once `control` is cancelled, so a slow folder that left
 /// the view is not read to its end.
 pub fn read_shelf(dir: &Path, reader: &dyn DirReader, control: &Control, sort: SortOrder) -> io::Result<Shelf> {
     let mut listing = Listing::default();

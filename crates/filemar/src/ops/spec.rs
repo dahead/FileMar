@@ -2,13 +2,13 @@
 //! title while it runs and when it is done, where it works, its icon, and which folders it changes.
 
 use super::look::Icon;
-use filemar_core::archive::{self, ArchiveFormat};
-use filemar_core::file_ops::links_job;
-use filemar_core::file_ops::{self, OpContext, OpKind, OpRequest};
 use filemar_core::job::{self, Job, JobResult};
-use filemar_core::job_queue::JobKind;
-use filemar_core::paths::PathCase;
-use filemar_core::place::{ItemPath, LocalPath, Place, PlaceRules};
+use filemar_fs::archive::{self, ArchiveFormat};
+use filemar_fs::file_ops::links_job;
+use filemar_fs::file_ops::{self, OpContext, OpKind, OpRequest};
+use filemar_fs::job_queue::JobKind;
+use filemar_fs::paths::PathCase;
+use filemar_fs::place::{ItemPath, LocalPath, Place, PlaceRules};
 use filemar_i18n::t;
 use filemar_i18n::tf;
 use filemar_i18n::tr_mark;
@@ -36,7 +36,7 @@ pub enum JobSpec {
     /// `hidden`); the result is set into `result` when it ends.
     Compare { files: Vec<PathBuf>, folders: Vec<PathBuf>, hidden: bool, result: crate::compared::SharedResult },
     /// Replaces duplicates with hard links to the files kept from their groups (core `compare_files::link`).
-    HardLinks { pairs: Vec<filemar_core::compare_files::LinkPair> },
+    HardLinks { pairs: Vec<filemar_fs::compare_files::LinkPair> },
 }
 
 /// The texts of a task's card.
@@ -190,8 +190,7 @@ impl JobSpec {
             JobSpec::HardLinks { pairs } => {
                 let (files, trash) = (ctx.files, ctx.trash);
                 Job::spawn(tr_mark!("cmd.replace_with_hard_links"), move |c, p| {
-                    let (done, errors) =
-                        filemar_core::compare_files::link(&pairs, files.as_ref(), trash.as_ref(), c, p);
+                    let (done, errors) = filemar_fs::compare_files::link(&pairs, files.as_ref(), trash.as_ref(), c, p);
                     let outcome = file_ops::OpOutcome { errors, cancelled: c.is_cancelled(), ..Default::default() };
                     // Undo restores the duplicates from the trash.
                     let undo = (!done.is_empty()).then_some(filemar_core::undo::UndoEntry::Linked { pairs: done });
@@ -202,13 +201,10 @@ impl JobSpec {
                 let identity = ctx.files;
                 let reader = platform.dir_reader();
                 Job::spawn(tr_mark!("cmd.compare_files"), move |c, p| {
-                    let search = filemar_core::compare_files::Search {
-                        files: &files,
-                        folders: &folders,
-                        include_hidden: hidden,
-                    };
+                    let search =
+                        filemar_fs::compare_files::Search { files: &files, folders: &folders, include_hidden: hidden };
                     let compared =
-                        filemar_core::compare_files::compare(&search, reader.as_ref(), identity.as_ref(), c, p);
+                        filemar_fs::compare_files::compare(&search, reader.as_ref(), identity.as_ref(), c, p);
                     let outcome = file_ops::OpOutcome {
                         errors: compared.errors.clone(),
                         cancelled: compared.cancelled,

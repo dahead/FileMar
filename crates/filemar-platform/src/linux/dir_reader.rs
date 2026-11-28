@@ -4,10 +4,10 @@
 //! is small so the first rows appear early. The getdents buffer is kept per thread, so recursive walks do not
 //! allocate it per folder.
 
-use filemar_core::control::{Cancelled, Control};
-use filemar_core::dir_reader::DirReader;
-use filemar_core::listing::{ATTR_DIRECTORY, ATTR_HIDDEN, ATTR_LINK, ATTR_READONLY, ATTR_REPARSE, ItemMeta};
-use filemar_core::place::PlaceKind;
+use filemar_fs::control::{Cancelled, Control};
+use filemar_fs::dir_reader::DirReader;
+use filemar_fs::listing::{ATTR_DIRECTORY, ATTR_HIDDEN, ATTR_LINK, ATTR_READONLY, ATTR_REPARSE, ItemMeta};
+use filemar_fs::place::PlaceKind;
 use rayon::prelude::*;
 use rustix::fd::{AsFd, OwnedFd};
 use rustix::fs::{AtFlags, CWD, FileType, Mode, OFlags, RawDir, StatxFlags, openat, statx};
@@ -62,7 +62,7 @@ struct Chunk {
 }
 
 impl DirReader for LinuxDirReader {
-    fn volumes(&self, root: &Path) -> filemar_core::dir_reader::Volumes {
+    fn volumes(&self, root: &Path) -> filemar_fs::dir_reader::Volumes {
         super::locations::volumes(root)
     }
 
@@ -101,7 +101,7 @@ impl DirReader for LinuxDirReader {
     /// types) cost a `statx`.
     fn read_subfolders(&self, dir: &Path, visit: &mut dyn FnMut(&OsStr, bool)) -> io::Result<()> {
         if PlaceKind::of(dir, &crate::place_rules()).is_this_pc() {
-            return filemar_core::dir_reader::subfolders_of(self, dir, visit);
+            return filemar_fs::dir_reader::subfolders_of(self, dir, visit);
         }
         let fd: OwnedFd = openat(CWD, dir, OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC, Mode::empty())?;
         let mut buf = DIR_BUFFER

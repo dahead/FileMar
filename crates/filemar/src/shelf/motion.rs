@@ -3,8 +3,8 @@
 //! takes items off without reordering the rest, so the shown order is the old rows, then the new items.
 
 use crate::anim::Anim;
-use filemar_core::paths::PathCase;
 use filemar_core::shelf::ShelfItem;
+use filemar_fs::paths::PathCase;
 use std::collections::HashMap;
 use std::path::PathBuf;
 

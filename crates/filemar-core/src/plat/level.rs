@@ -12,7 +12,7 @@
 use super::house::{HOUSE_W, House};
 use super::sign::Sign;
 use super::terrain::{FloorKind, Terrain, class_of};
-use crate::listing::ItemIx;
+use filemar_fs::listing::ItemIx;
 
 /// Pixels per tile.
 pub const TILE_PX: usize = 16;

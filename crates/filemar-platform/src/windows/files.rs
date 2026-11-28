@@ -4,8 +4,8 @@
 //! file id, and the read-only attribute is taken off before an item is deleted or replaced.
 
 use super::util::{wide_path, win32_error};
-use filemar_core::control::Cancelled;
-use filemar_core::vfs::{FileIdentity, Files, Tick};
+use filemar_fs::control::Cancelled;
+use filemar_fs::vfs::{FileIdentity, Files, Tick};
 use std::ffi::c_void;
 use std::fs::{self, FileTimes, Metadata, OpenOptions};
 use std::io;

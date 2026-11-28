@@ -14,7 +14,7 @@ use super::hud::chain;
 use super::render::Pic;
 use crate::list::view_cx::{ListRequest, ViewMut, ViewRead};
 use crate::theme::plat as tp;
-use filemar_core::listing::ItemIx;
+use filemar_fs::listing::ItemIx;
 use filemar_i18n::t;
 use filemar_i18n::{tf, tn};
 use gpui::Rgba;

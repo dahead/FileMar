@@ -10,7 +10,7 @@ use crate::shared::Shared;
 use crate::shelf::view::{Mode, ShelfView};
 use crate::theme::{Palette, metrics as m, mix};
 use crate::toolbar::{self, Glyph, Item};
-use filemar_core::file_ops::OpKind;
+use filemar_fs::file_ops::OpKind;
 use filemar_i18n::t;
 use filemar_i18n::tn;
 use gpui::{

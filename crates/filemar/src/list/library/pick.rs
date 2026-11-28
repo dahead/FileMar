@@ -14,7 +14,7 @@ use super::Library;
 use super::Spot;
 use crate::list::view_cx::{ListRequest, ViewMut, ViewRead};
 use crate::theme::{library as ts, metrics as m};
-use filemar_core::listing::ItemIx;
+use filemar_fs::listing::ItemIx;
 use gpui::Context;
 use std::path::PathBuf;
 
@@ -226,8 +226,8 @@ impl Library {
                 }
                 if modified != 0 {
                     buf.clear();
-                    let now = filemar_core::dir_reader::unix_secs(std::time::SystemTime::now());
-                    filemar_core::datetime::current().write(modified, now, &mut buf);
+                    let now = filemar_fs::dir_reader::unix_secs(std::time::SystemTime::now());
+                    filemar_fs::datetime::current().write(modified, now, &mut buf);
                     text.push_str("  ·  ");
                     text.push_str(&buf);
                 }

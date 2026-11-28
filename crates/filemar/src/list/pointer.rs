@@ -6,7 +6,7 @@
 use super::geom::{Rect, V2};
 use super::{FileList, ListEvent};
 use crate::theme::metrics as m;
-use filemar_core::listing::ItemIx;
+use filemar_fs::listing::ItemIx;
 use gpui::{Context, Modifiers, MouseButton, Window};
 use std::time::Instant;
 

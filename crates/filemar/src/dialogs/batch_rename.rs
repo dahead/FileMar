@@ -6,7 +6,7 @@
 use crate::widgets::number_field::{NumberEvent, NumberField};
 use crate::widgets::{InputEvent, TextInput};
 
-use filemar_core::rename::{self, FolderContext, RenameOptions, RenamePreview, RenameResult, RenameSource};
+use filemar_fs::rename::{self, FolderContext, RenameOptions, RenamePreview, RenameResult, RenameSource};
 use filemar_i18n::t;
 use gpui::{App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, Subscription, Window};
 use std::collections::HashSet;
@@ -52,7 +52,7 @@ impl Focusable for BatchRename {
 /// `{date}` / `{today}`: the date part of the date format chosen in the settings.
 fn date(unix: i64) -> String {
     let mut out = String::new();
-    filemar_core::datetime::current().write_date(unix, &mut out);
+    filemar_fs::datetime::current().write_date(unix, &mut out);
     out
 }
 
@@ -149,7 +149,7 @@ impl BatchRename {
             case,
             exists: &exists,
             date: &date,
-            today: date(filemar_core::datetime::now()),
+            today: date(filemar_fs::datetime::now()),
         };
         self.previews = rename::preview(&self.sources, &self.options, &ctx);
         self.computed = Some(self.options.clone());

@@ -17,8 +17,8 @@ use crate::theme::library::{self as ts, LibraryColors};
 use crate::theme::mix;
 use crate::widgets::controls::rgb;
 use filemar_core::library::Volume;
-use filemar_core::place::LocalPath;
 use filemar_core::scape::FileClass;
+use filemar_fs::place::LocalPath;
 use filemar_i18n::t;
 use gpui::{BorrowAppContext as _, Bounds, Context, Hitbox, Pixels, Rgba, Window};
 

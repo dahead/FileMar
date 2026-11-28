@@ -3,8 +3,8 @@
 //! reason; "Disconnect" closes the connection.
 
 use super::Root;
-use filemar_core::remote::ServerAddress;
-use filemar_core::remote::{RemoteHub as _, RemotePath};
+use filemar_fs::remote::ServerAddress;
+use filemar_fs::remote::{RemoteHub as _, RemotePath};
 use gpui::{Context, Window};
 use std::path::{Path, PathBuf};
 

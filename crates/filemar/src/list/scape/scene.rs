@@ -7,11 +7,11 @@ use super::super::geom::v2;
 use super::super::layout::Layout;
 use super::{NO_BLOCK, Scape, SceneKey, road, unix_now};
 use crate::list::view_cx::{ViewMut, ViewRead};
-use filemar_core::listing::ItemIx;
 use filemar_core::scape;
 use filemar_core::scape::Node;
 use filemar_core::scape::{Owner, RootEntries, RootEntry};
 use filemar_core::settings::ViewMode;
+use filemar_fs::listing::ItemIx;
 use gpui::Context;
 
 /// The shown items as the scene reads them: names only of the items it places.

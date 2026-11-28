@@ -12,9 +12,9 @@ use crate::shared::Shared;
 use crate::sidebar::{Row, Section};
 use crate::theme::{Palette, metrics as m};
 use crate::widgets::{self, InputEvent, TextInput};
-use filemar_core::saved_search::{self, SavedSearch};
 use filemar_core::tags;
 use filemar_core::undo::UndoEntry;
+use filemar_fs::saved_search::{self, SavedSearch};
 use filemar_i18n::t;
 use gpui::{
     AnyElement, AppContext as _, Context, Entity, Focusable as _, InteractiveElement as _, IntoElement, KeyDownEvent,

@@ -6,7 +6,7 @@
 use super::Root;
 use crate::commands::{Cmd, Command};
 use crate::ops::{self, clip::CutMark};
-use filemar_core::file_ops::OpKind;
+use filemar_fs::file_ops::OpKind;
 use filemar_i18n::t;
 use filemar_i18n::tf;
 use filemar_i18n::tr_mark;
@@ -47,7 +47,7 @@ impl Root {
             (false, None) => tf!("clipboard.copied", what),
         };
         self.show_message(message, false, cx);
-        if paths.iter().any(|p| filemar_core::remote::is_remote(p)) {
+        if paths.iter().any(|p| filemar_fs::remote::is_remote(p)) {
             super::remote_clip::put(paths, cut, cx);
             return;
         }
@@ -136,7 +136,7 @@ impl Root {
     /// a copy.
     pub fn make_links(&mut self, sources: Vec<PathBuf>, target: PathBuf, cx: &mut Context<Self>) {
         let spec = ops::JobSpec::Links { sources, target, names: Vec::new() };
-        ops::start_job(spec, filemar_core::file_ops::ConflictPolicy::Ask, &self.id, cx);
+        ops::start_job(spec, filemar_fs::file_ops::ConflictPolicy::Ask, &self.id, cx);
     }
 
     fn paste_files(&mut self, files: ClipboardFiles, target: PathBuf, cx: &mut Context<Self>) {

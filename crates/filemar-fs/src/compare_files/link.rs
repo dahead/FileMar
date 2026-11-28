@@ -51,7 +51,7 @@ pub fn link(
 
 /// Takes back [`link`]: each link that is still a name of its kept file goes, and the duplicate comes back from
 /// the trash; returns the pairs taken back and the errors of the others.
-pub(crate) fn unlink(pairs: &[LinkPair], files: &dyn Files, trash: &dyn Trash) -> (Vec<LinkPair>, Vec<OpError>) {
+pub fn unlink(pairs: &[LinkPair], files: &dyn Files, trash: &dyn Trash) -> (Vec<LinkPair>, Vec<OpError>) {
     let mut done = Vec::new();
     let mut errors = Vec::new();
     for pair in pairs.iter().rev() {

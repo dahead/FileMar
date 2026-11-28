@@ -4,9 +4,9 @@
 //! a job starts or ends, is paused, held, resumed, cancelled, started now or moved.
 
 use super::{JobSpec, Operations, Task};
-use filemar_core::control::Control;
-use filemar_core::file_ops::OpContext;
-use filemar_core::job_queue::{self, QueueEntry, Verdict};
+use filemar_fs::control::Control;
+use filemar_fs::file_ops::OpContext;
+use filemar_fs::job_queue::{self, QueueEntry, Verdict};
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::time::{Duration, Instant};
 

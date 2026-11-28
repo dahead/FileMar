@@ -12,9 +12,9 @@ use super::{Hit, NONE};
 use crate::list::view_cx::ViewMut;
 use crate::theme::mix;
 use crate::theme::space::{self as ts, SpaceColors};
-use filemar_core::disk_usage::{NodeKind, UsageTree};
 use filemar_core::scape::FileClass;
 use filemar_core::space::{self, is_below};
+use filemar_fs::disk_usage::{NodeKind, UsageTree};
 
 /// The zoom from the old focus to a new one: into a folder below it (it grows out of where it was drawn) or out to
 /// one above it (the old focus shrinks into its place in the new layout).

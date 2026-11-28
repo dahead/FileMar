@@ -1,7 +1,7 @@
 //! Text formatting for the file list: sizes, dates, attributes and names shortened in the middle. Everything
 //! writes into a caller-provided buffer, so formatting the visible rows does not allocate per frame.
 
-use filemar_core::listing::{ATTR_ARCHIVE, ATTR_HIDDEN, ATTR_READONLY, ATTR_REPARSE, ATTR_SYSTEM, FileItem};
+use filemar_fs::listing::{ATTR_ARCHIVE, ATTR_HIDDEN, ATTR_READONLY, ATTR_REPARSE, ATTR_SYSTEM, FileItem};
 use filemar_i18n::{language, t};
 use std::fmt::Write;
 
@@ -68,7 +68,7 @@ pub fn date(unix_secs: i64, out: &mut String) {
         out.clear();
         return;
     }
-    filemar_core::datetime::current().write(unix_secs, filemar_core::datetime::now(), out);
+    filemar_fs::datetime::current().write(unix_secs, filemar_fs::datetime::now(), out);
 }
 
 /// Attribute letters like Explorer's column: R(ead-only) H(idden) S(ystem) A(rchive) L(ink).

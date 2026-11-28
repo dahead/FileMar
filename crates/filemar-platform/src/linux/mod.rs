@@ -35,9 +35,9 @@ mod update;
 mod xdg;
 
 use crate::{Capabilities, Platform};
-use filemar_core::dir_reader::DirReader;
-use filemar_core::naming::NameRules;
-use filemar_core::paths::PathCase;
+use filemar_fs::dir_reader::DirReader;
+use filemar_fs::naming::NameRules;
+use filemar_fs::paths::PathCase;
 use std::io;
 use std::sync::Arc;
 
@@ -73,7 +73,7 @@ impl Platform for LinuxPlatform {
         Arc::new(LinuxDirReader)
     }
 
-    fn files(&self) -> Arc<dyn filemar_core::vfs::Files> {
+    fn files(&self) -> Arc<dyn filemar_fs::vfs::Files> {
         Arc::new(files::LinuxFiles)
     }
 

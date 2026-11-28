@@ -3,7 +3,7 @@
 
 use super::load::{Loaded, Syntax};
 use crate::list::format;
-use filemar_core::listing::{ATTR_DIRECTORY, ATTR_HIDDEN};
+use filemar_fs::listing::{ATTR_DIRECTORY, ATTR_HIDDEN};
 use std::fmt::Write;
 use std::io::Read;
 use std::path::Path;
@@ -45,7 +45,7 @@ pub fn folder(path: &Path) -> Loaded {
     if entries.is_empty() && files + folders == 0 {
         return Loaded::Message(filemar_i18n::t("common.folder_empty").into());
     }
-    entries.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| filemar_core::listing::natural_cmp(&a.1, &b.1)));
+    entries.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| filemar_fs::listing::natural_cmp(&a.1, &b.1)));
     let mut out = String::new();
     let mut size = String::new();
     for (dir, name, len) in &entries {
@@ -63,7 +63,7 @@ pub fn folder(path: &Path) -> Loaded {
 
 /// The paths inside a ZIP file with their sizes.
 pub fn zip(path: &Path) -> Loaded {
-    let index = match filemar_core::archive::ArchiveIndex::open(path, filemar_core::control::Control::never()) {
+    let index = match filemar_fs::archive::ArchiveIndex::open(path, filemar_fs::control::Control::never()) {
         Ok(index) => index,
         Err(e) => return Loaded::Message(filemar_i18n::tf!("preview.cannot_read_zip_file", e)),
     };

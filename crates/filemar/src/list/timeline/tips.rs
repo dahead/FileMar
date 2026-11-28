@@ -8,9 +8,9 @@ use super::super::geom::{Rect, v2};
 use super::{Hit, Timeline};
 use crate::list::view_cx::ViewRead;
 use crate::theme::timeline as tm;
-use filemar_core::listing::ItemIx;
 use filemar_core::settings::ViewMode;
 use filemar_core::timeline::{self, TimeUnit};
+use filemar_fs::listing::ItemIx;
 use filemar_i18n::{tf, tn};
 
 impl Timeline {
@@ -47,7 +47,7 @@ impl Timeline {
         let i = item;
         let mut text = vcx.display_name(i).to_owned();
         let mut buf = String::new();
-        filemar_core::datetime::current().write(self.time(vcx, i), filemar_core::datetime::now(), &mut buf);
+        filemar_fs::datetime::current().write(self.time(vcx, i), filemar_fs::datetime::now(), &mut buf);
         if !buf.is_empty() {
             text.push_str("  ·  ");
             text.push_str(&buf);

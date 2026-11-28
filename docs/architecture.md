@@ -12,7 +12,7 @@ measured at commit `0d0e358e` (2026-11-28).
 | M0 | architecture check, baseline, lints | done 2026-11-28 | `done-arch-check` | `ddfa962e` |
 | M1 | core: cycles and leaf contexts | done 2026-11-28 | `done-arch-core-graph` | (a) `50ebe2aa`, (b) `de3d1785`, (c) `ecb9a11e`, (d) `692daadb`, (e) `66f6fdda`, (f) `343eac60`, (g) `296ac0ea`, `f34406f4`, (h) `bade45e6` |
 | M2 | core: objects (Term, Engine, Scene, …), facades, `pub` | done 2026-11-28 | `done-arch-core` | (a) `14cfddf7`, (b) `487a0c03`, (c) `cc4af68a`, (d) `eb22947a`, `9097dcb9`, `51d27811`, `79164433`, (e) `cbf03bd1`, (f) `c81438cb`; fixes `ec83bf6a`, `9baa50fc`, `c06d0e03` |
-| M3 | crate splits: i18n runtime, filemar-term, filemar-fs (with its ports), filemar-scenes | in progress: (a), (b) done | `done-arch-crates` | before M3: `de4abacc`, `c294446a`, `168e2860`; (a) `c75b8729`; (b) `fda2f66b`, `980d7bed`, `4da90c23` |
+| M3 | crate splits: i18n runtime, filemar-term, filemar-fs (with its ports), filemar-scenes | in progress: (a), (b), (c) done | `done-arch-crates` | before M3: `de4abacc`, `c294446a`, `168e2860`; (a) `c75b8729`; (b) `fda2f66b`, `980d7bed`, `4da90c23`; before (c): `9b56ff11`; (c) `8bfcea43`, `PENDING_C2` |
 | M4 | platform and remote adapters | open | `done-arch-adapters` | – |
 | M5 | app module cycles first, then app base: theme, anim, widgets, commands, shared, workers, `pub(crate)` | open | `done-arch-app-base` | – |
 | M6 | app services and feature UIs (ops, icons, tabs, terminal, dialogs, prefs, …) | open | `done-arch-services` | – |
@@ -20,7 +20,7 @@ measured at commit `0d0e358e` (2026-11-28).
 | M8 | the window: Root's parts, command routing | open | `done-arch-window` | – |
 | M9 | final: this document, CLAUDE.md summary, test plan | open | `done-arch` | – |
 
-Where to pick up: M3c (`cloud::server` addresses into `remote`, then filemar-fs with its ports); in general the first open step, at its first open substep (part E lists them). Each finished substep adds its
+Where to pick up: M3d (filemar-scenes with its preference records and `RootEntries`; core's `Settings`/`Session` embed the records); in general the first open step, at its first open substep (part E lists them). Each finished substep adds its
 commit here and lowers the baseline.
 
 Decisions of the approval (2026-11-28):
@@ -795,6 +795,7 @@ the guard now refuses. Those four uses, all planned to go in M3b:
 | 2026-11-28 | M1g: `open-field-use` counted per type instead of per type and file | cycle 327 → 312 (lines 53 → 46); object-with-children 362 → 361 (lines 33 → 32); open-field-use 900 → 900 (lines 354 → 35) | `296ac0ea` |
 | 2026-11-28 | M1g: type findings keyed `crate::Name` (467 lines re-keyed), `open-field-use` within the type's context | cycle 312 → 302 (lines 46 → 43); object-with-children 361 → 355 (lines 32 → 31); open-field-use 900 → 209 (lines 35 → 22) | `f34406f4` |
 | 2026-11-28 | M3a: the gettext catalog model moved from the i18n library into its binary (Catalog re-keyed) | static 80 → 78 (lines 80 → 78) | `c75b8729` |
+| 2026-11-28 | M3c: the file system modules moved from core into filemar-fs; the same statics and thread places under the new crate's paths | crate-edge 2 → 1 (lines 2 → 1) | pending |
 
 ### Lints
 
@@ -932,6 +933,22 @@ saying that none could be made and the next save replaces the file), and an unre
 start. The trace log named neither the copy nor any settings problem; `trace::load_report` now names the copy and is
 called for settings too. Product decision left open: whether the other stores (session, tag index, machine cache)
 also get a notice; today only the trace log reports them.
+(c) `Scheme` and `ServerAddress` (with their parse errors) are `remote::address`; `cloud::server` keeps only
+`RememberedServer`, the saved record. With that, `remote` used nothing above it, and the file system modules are the
+crate filemar-fs, unchanged inside (`git mv`, `crate::` paths stay): `control`, `datetime`, `naming`, `paths`,
+`place`, `media`, `stack`, `hash`, `listing`, `dir_reader`, `compare`, `disk_usage`, `folder_sizes`, `search`,
+`vfs`, `remote`, `saved_search`, `file_ops`, `archive`, `compare_files`, `job_queue`, `rename`, and `ids` (the base
+layer: rename's temporary names use it; core and the app take window, group and pair ids from it). The ports came
+along: `DirReader`, `Files`, `Trash`, `PlaceRules`, `RemoteFs`, `RemoteHub`, `RemoteWriter` (and `Vfs`,
+`ConflictHandler`); core keeps `TagStore`, `LaunchLookup`, `Favorites`, and `RootEntries` until M3d. fs takes the
+archive, hash and file time crates, `regex`, `memchr` and `imagesize` along; core keeps `zip`, `flate2` and `sha2`
+for the update package, `chrono` and `rayon` for the scenes. Six items core's remaining modules use became `pub`
+(`day_start`, `local_day_start`, `sha256_file`, `FILES_PER_FOLDER`, `compare_files::unlink`, `file_ops::move_as`).
+filemar-remote depends on fs instead of core (its `crate-edge` to core is gone); the platform crate on both. The
+rules file has fs's layers (the former core bands 0 and 10–16, unchanged); the statics and thread places were
+re-keyed by `baseline --accept`. String literals of all crates before and after: identical; the catalogs did not
+change. Not done in M3 (it is no crate split): grouping fs's 23 modules into the contexts of B.2 (`path`, `listing`,
+`server`, `transfer`, `compare`, `search`, `usage`), which changes every import path of fs's API.
 
 Tags: `done-arch-check` (M0), `done-arch-core-graph` (M1), `done-arch-core` (M2), `done-arch-crates` (M3),
 `done-arch-adapters` (M4), `done-arch-app-base` (M5), `done-arch-services` (M6), `done-arch-list` (M7),

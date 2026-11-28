@@ -5,9 +5,9 @@
 use super::FileList;
 use super::content::IndexStamp;
 use super::receive::Async;
-use filemar_core::listing::ItemIx;
-use filemar_core::media::{self, MediaInfo};
 use filemar_core::settings::Column;
+use filemar_fs::listing::ItemIx;
+use filemar_fs::media::{self, MediaInfo};
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 use std::path::PathBuf;

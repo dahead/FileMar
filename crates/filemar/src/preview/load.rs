@@ -4,7 +4,7 @@
 
 use super::doc::{self, TextDoc};
 use crate::theme::metrics as m;
-use filemar_core::place::LocalPath;
+use filemar_fs::place::LocalPath;
 use filemar_platform::Image;
 use gpui::RenderImage;
 use std::io::Read;

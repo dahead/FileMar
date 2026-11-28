@@ -8,9 +8,9 @@ use crate::trash::SystemTrash;
 use crate::{
     Clipboard, ClipboardFiles, DiskSpace, Icons, Image, Items, Location, Network, PlaceIcon, Places, TrashBin,
 };
-use filemar_core::file_ops::Trash;
-use filemar_core::paths::PathCase;
-use filemar_core::place::LocalPath;
+use filemar_fs::file_ops::Trash;
+use filemar_fs::paths::PathCase;
+use filemar_fs::place::LocalPath;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
@@ -118,7 +118,7 @@ impl Places for WindowsPlatform {
         // OneDrive's own reading first (grouped by organization), then the other sync roots, then the clients'
         // configuration files; a folder found twice keeps its first entry.
         let onedrive = locations::cloud_folders();
-        let case = filemar_core::paths::PathCase::Insensitive;
+        let case = filemar_fs::paths::PathCase::Insensitive;
         let mut others = sync_roots::sync_roots();
         others.extend(sync_roots::google_drive());
         others.extend(crate::cloud_clients::folders());
@@ -155,8 +155,8 @@ impl Network for WindowsPlatform {
         Ok(Box::new(pipe))
     }
 
-    fn server_schemes(&self) -> &'static [filemar_core::remote::Scheme] {
-        use filemar_core::remote::Scheme;
+    fn server_schemes(&self) -> &'static [filemar_fs::remote::Scheme] {
+        use filemar_fs::remote::Scheme;
         &[Scheme::Smb, Scheme::Dav, Scheme::Davs]
     }
 

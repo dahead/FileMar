@@ -3,7 +3,7 @@
 //! [`ASK_FILES`] files or [`ASK_BYTES`] bytes are asked about first, and where the trash cannot take them (no trash
 //! on that drive, or more than it holds) nothing happens and the view says to use the classic view instead.
 
-use crate::control::Control;
+use filemar_fs::control::Control;
 use std::path::{Path, PathBuf};
 
 /// Above this many files or bytes, throwing away asks first.

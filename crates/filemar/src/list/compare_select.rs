@@ -4,8 +4,8 @@
 //! (each selected file becomes a name of its group's first unselected file in the list's order).
 
 use super::FileList;
-use filemar_core::compare_files::{Candidate, Keep, LinkPair, kept};
-use filemar_core::listing::{ItemIx, ItemVec};
+use filemar_fs::compare_files::{Candidate, Keep, LinkPair, kept};
+use filemar_fs::listing::{ItemIx, ItemVec};
 use gpui::Context;
 
 impl FileList {

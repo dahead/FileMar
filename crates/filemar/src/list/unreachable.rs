@@ -5,7 +5,7 @@ use super::FileList;
 use super::geom::{Rect, V2, v2};
 use super::text::Painter;
 use crate::shared::Shared;
-use filemar_core::listing::ItemIx;
+use filemar_fs::listing::ItemIx;
 use gpui::Context;
 
 /// The unreachable items of This PC, by item index.

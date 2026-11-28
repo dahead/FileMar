@@ -5,7 +5,7 @@ use super::FileList;
 use super::geom::{Rect, V2, v2};
 use super::text::Painter;
 use crate::theme::{Palette, mix};
-use filemar_core::listing::ItemIx;
+use filemar_fs::listing::ItemIx;
 
 /// Thickness of a scroll bar (the thumb is drawn a little thinner until hovered).
 pub(super) const BAR: f32 = 10.0;

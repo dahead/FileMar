@@ -55,7 +55,7 @@ impl Scape {
             return;
         }
         // The FSN view enters no links (their pedestals stay empty).
-        let entered = |it: &filemar_core::listing::FileItem| it.is_dir() && !(fsn && it.is_link());
+        let entered = |it: &filemar_fs::listing::FileItem| it.is_dir() && !(fsn && it.is_link());
         let tops: Vec<std::ffi::OsString> = vcx
             .core
             .view()

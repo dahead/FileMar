@@ -9,8 +9,8 @@ use super::super::text::{Painter, Size};
 use super::Timeline;
 use crate::list::view_cx::ViewRead;
 use crate::theme::timeline::{self as tm, SkyColors};
-use filemar_core::listing::ItemIx;
 use filemar_core::scape::FileClass;
+use filemar_fs::listing::ItemIx;
 use gpui::Rgba;
 
 impl Timeline {

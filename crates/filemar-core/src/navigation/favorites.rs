@@ -2,7 +2,7 @@
 //! Favorites manages it). Entries can be left out of the pane (kept in the list), and the list is exported to and
 //! imported from a plain text file (one path per line).
 
-use crate::paths::PathCase;
+use filemar_fs::paths::PathCase;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 

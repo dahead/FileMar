@@ -14,7 +14,7 @@ mod link;
 mod read;
 pub use current::{Presence, current};
 pub use keep::{Candidate, Keep, kept};
-pub(crate) use link::unlink;
+pub use link::unlink;
 pub use link::{LinkPair, link};
 mod result;
 mod search;

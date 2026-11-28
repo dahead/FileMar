@@ -12,7 +12,7 @@ use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m, mix};
 use crate::widgets::Tooltip;
 use crate::widgets::menu::MenuEntry;
-use filemar_core::listing::QuickFilter;
+use filemar_fs::listing::QuickFilter;
 use filemar_i18n::t;
 use gpui::{
     AnyElement, ClickEvent, Context, Div, Entity, InteractiveElement as _, IntoElement, MouseButton,

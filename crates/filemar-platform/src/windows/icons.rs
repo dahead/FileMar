@@ -3,7 +3,7 @@
 use super::gdi::{take_bitmap, take_icon};
 use super::util::{ensure_com, from_wide_string, wide, wide_shell};
 use crate::Image;
-use filemar_core::listing::{ATTR_DIRECTORY, ATTR_READONLY, ATTR_SYSTEM};
+use filemar_fs::listing::{ATTR_DIRECTORY, ATTR_READONLY, ATTR_SYSTEM};
 use std::path::Path;
 use windows::Win32::Foundation::SIZE;
 use windows::Win32::Storage::FileSystem::{FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_NORMAL, FILE_FLAGS_AND_ATTRIBUTES};

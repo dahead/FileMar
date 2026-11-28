@@ -6,8 +6,8 @@
 
 use super::{FileList, ListEvent, Scope};
 use crate::shared::Shared;
-use filemar_core::place::Place;
-use filemar_core::saved_search::{self, SavedSearch};
+use filemar_fs::place::Place;
+use filemar_fs::saved_search::{self, SavedSearch};
 use filemar_i18n::t;
 use filemar_i18n::tr_mark;
 use gpui::Context;
@@ -40,7 +40,7 @@ impl FileList {
         let found = saved_search::by_name(&Shared::get(cx).settings.saved_searches, name).cloned();
         self.only_filter_find();
         match found {
-            Some(saved) if !filemar_core::remote::is_remote(Path::new(&saved.folder)) => self.run_saved(saved),
+            Some(saved) if !filemar_fs::remote::is_remote(Path::new(&saved.folder)) => self.run_saved(saved),
             other => {
                 self.search = None;
                 self.loader = None;

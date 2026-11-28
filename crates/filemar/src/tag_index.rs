@@ -2,9 +2,9 @@
 //! the lists read and what filemar writes, answers which items carry a tag, and is written back a few seconds
 //! after the last change and at exit. The UI thread only sends messages and never waits for the file.
 
-use filemar_core::paths::PathCase;
 use filemar_core::store;
 use filemar_core::tags::{INDEX_FILE, TagIndex};
+use filemar_fs::paths::PathCase;
 use std::path::PathBuf;
 use std::sync::OnceLock;
 use std::sync::mpsc::{RecvTimeoutError, Sender, channel};

@@ -5,8 +5,8 @@
 use super::disk_usage::MapLayout;
 use crate::list::format;
 use crate::theme::{Palette, metrics as m, mix};
-use filemar_core::disk_usage::{self, NodeKind, UsageTree};
 use filemar_core::folder_colors::PALETTE;
+use filemar_fs::disk_usage::{self, NodeKind, UsageTree};
 use filemar_i18n::tf;
 use gpui::{
     App, Bounds, Hsla, Pixels, Point, Rgba, SharedString, TextAlign, TextRun, TruncateFrom, Window, fill, outline,

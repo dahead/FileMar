@@ -6,7 +6,7 @@
 //! or deleted subfolder shows without expanding again.
 
 use super::{Row, Section, Sidebar};
-use filemar_core::dir_reader::DirReader;
+use filemar_fs::dir_reader::DirReader;
 use std::collections::{HashMap, HashSet};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -217,14 +217,14 @@ pub fn read_subfolders(reader: &dyn DirReader, folder: &Path, show_hidden: bool)
     let mut names: Vec<(String, OsString)> = Vec::new();
     let mut links: Vec<OsString> = Vec::new();
     let keep = |name: &std::ffi::OsStr, attrs: u32, names: &mut Vec<(String, OsString)>| {
-        let hidden = attrs & filemar_core::listing::ATTR_HIDDEN != 0;
-        if attrs & filemar_core::listing::ATTR_DIRECTORY != 0 && (show_hidden || !hidden) {
+        let hidden = attrs & filemar_fs::listing::ATTR_HIDDEN != 0;
+        if attrs & filemar_fs::listing::ATTR_DIRECTORY != 0 && (show_hidden || !hidden) {
             names.push((name.to_string_lossy().to_lowercase(), name.to_owned()));
         }
     };
     let _ = reader.read_dir(folder, &mut |name, meta| {
-        if meta.attrs & (filemar_core::listing::ATTR_REPARSE | filemar_core::listing::ATTR_DIRECTORY)
-            == filemar_core::listing::ATTR_REPARSE
+        if meta.attrs & (filemar_fs::listing::ATTR_REPARSE | filemar_fs::listing::ATTR_DIRECTORY)
+            == filemar_fs::listing::ATTR_REPARSE
         {
             // A link: whether it leads to a folder needs a look at its target.
             links.push(name.to_owned());
@@ -239,7 +239,7 @@ pub fn read_subfolders(reader: &dyn DirReader, folder: &Path, show_hidden: bool)
             }
         });
     }
-    names.sort_by(|a, b| filemar_core::listing::natural_cmp(&a.0, &b.0));
+    names.sort_by(|a, b| filemar_fs::listing::natural_cmp(&a.0, &b.0));
     names.into_iter().map(|(_, name)| name).collect()
 }
 
@@ -256,15 +256,15 @@ fn merge_subfolders(
     let before = names.len();
     reader.stat_names(folder, changed, &mut |name, meta| {
         let Some(meta) = meta else { return };
-        let hidden = meta.attrs & filemar_core::listing::ATTR_HIDDEN != 0;
-        if meta.attrs & filemar_core::listing::ATTR_DIRECTORY != 0 && (show_hidden || !hidden) {
+        let hidden = meta.attrs & filemar_fs::listing::ATTR_HIDDEN != 0;
+        if meta.attrs & filemar_fs::listing::ATTR_DIRECTORY != 0 && (show_hidden || !hidden) {
             names.push(name.to_owned());
         }
     });
     if names.len() > before {
         let mut keyed: Vec<(String, OsString)> =
             names.into_iter().map(|name| (name.to_string_lossy().to_lowercase(), name)).collect();
-        keyed.sort_by(|a, b| filemar_core::listing::natural_cmp(&a.0, &b.0));
+        keyed.sort_by(|a, b| filemar_fs::listing::natural_cmp(&a.0, &b.0));
         names = keyed.into_iter().map(|(_, name)| name).collect();
     }
     names

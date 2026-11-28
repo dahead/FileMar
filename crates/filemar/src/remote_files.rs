@@ -3,10 +3,10 @@
 //! which the window offers to upload: `app/remote_edit.rs`). They live in filemar's own temporary folder, closed to other users and removed at exit;
 //! a copy keeps the file's name, so applications see the right type.
 
-use filemar_core::control::Control;
-use filemar_core::file_ops::{self, FixedDecision, OpContext, OpKind, OpRequest, Progress, Resolution};
-use filemar_core::place::{ItemPath, LocalPath, PlaceKind};
-use filemar_core::remote::{RemoteHub as _, RemotePath};
+use filemar_fs::control::Control;
+use filemar_fs::file_ops::{self, FixedDecision, OpContext, OpKind, OpRequest, Progress, Resolution};
+use filemar_fs::place::{ItemPath, LocalPath, PlaceKind};
+use filemar_fs::remote::{RemoteHub as _, RemotePath};
 use filemar_i18n::t;
 use std::hash::{Hash, Hasher};
 use std::io;
@@ -18,7 +18,7 @@ pub const PREVIEW_MAX: u64 = 32 * 1024 * 1024;
 /// The cached preview copy of the server file `path` (downloaded when missing or changed); `Ok(None)` when the
 /// file is larger than `max`. Blocking: workers only.
 pub fn preview_copy(path: &Path, max: u64) -> io::Result<Option<LocalPath>> {
-    let remote = RemotePath::parse(path).ok_or_else(filemar_core::remote::bad_address)?;
+    let remote = RemotePath::parse(path).ok_or_else(filemar_fs::remote::bad_address)?;
     let fs = filemar_remote::hub().connect(&remote.server)?;
     let meta = fs.stat(&remote.path)?.meta;
     if meta.size > max {
@@ -39,7 +39,7 @@ pub fn preview_copy(path: &Path, max: u64) -> io::Result<Option<LocalPath>> {
 
 /// Fresh copies of the server files `paths` in a new temporary folder, in the order given. Blocking.
 pub fn open_copies(paths: &[PathBuf]) -> io::Result<Vec<LocalPath>> {
-    let remote = |p: &PathBuf| RemotePath::parse(p).ok_or_else(filemar_core::remote::bad_address);
+    let remote = |p: &PathBuf| RemotePath::parse(p).ok_or_else(filemar_fs::remote::bad_address);
     let sources = paths.iter().map(remote).collect::<io::Result<_>>()?;
     // In filemar's own temporary folder.
     let folder = LocalPath::from_system(filemar_platform::temp::subfolder("remote")?);

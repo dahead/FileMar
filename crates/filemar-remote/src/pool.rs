@@ -3,7 +3,7 @@
 //! a password given earlier in this session; [`Hub::login`] is the connect of the "Connect to server" dialog.
 
 use crate::{Env, Login, ftp, sftp};
-use filemar_core::remote::{Protocol, RemoteFs, RemoteHub, Server};
+use filemar_fs::remote::{Protocol, RemoteFs, RemoteHub, Server};
 use std::collections::HashMap;
 use std::io;
 use std::sync::{Arc, LazyLock, Mutex, MutexGuard};

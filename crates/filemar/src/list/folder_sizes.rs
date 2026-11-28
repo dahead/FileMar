@@ -6,10 +6,10 @@
 use super::FileList;
 use super::content::ListingStamp;
 use super::receive::Async;
-use filemar_core::control::Control;
-use filemar_core::folder_sizes;
-use filemar_core::listing::ItemIx;
-use filemar_core::listing::{ItemMeta, Listing};
+use filemar_fs::control::Control;
+use filemar_fs::folder_sizes;
+use filemar_fs::listing::ItemIx;
+use filemar_fs::listing::{ItemMeta, Listing};
 use std::collections::{HashMap, HashSet};
 use std::ffi::OsString;
 use std::path::PathBuf;
@@ -94,7 +94,7 @@ impl FileList {
         let meta = ItemMeta { size: size.bytes, ..self.core.listing.meta(item) };
         self.listing_mut().set_meta(item, meta);
         self.sized.items.insert(item);
-        if self.core.sort.key == filemar_core::listing::SortKey::Size {
+        if self.core.sort.key == filemar_fs::listing::SortKey::Size {
             self.resort();
         }
     }

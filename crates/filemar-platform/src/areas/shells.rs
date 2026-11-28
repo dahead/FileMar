@@ -1,5 +1,5 @@
 use crate::pty;
-use filemar_core::place::LocalPath;
+use filemar_fs::place::LocalPath;
 use std::io;
 
 /// The embedded terminal's shells ([`crate::Platform::shells`]).

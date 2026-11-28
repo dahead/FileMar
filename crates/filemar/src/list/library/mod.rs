@@ -21,12 +21,12 @@ use super::built::{Built, ViewStamp};
 use super::geom::Rect;
 use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::shared::Shared;
-use filemar_core::control::Control;
 use filemar_core::folder_colors::Rgb;
 use filemar_core::library::{Shelf, Volume};
-use filemar_core::listing::ItemIx;
-use filemar_core::place::LocalPath;
 use filemar_core::settings::ViewMode;
+use filemar_fs::control::Control;
+use filemar_fs::listing::ItemIx;
+use filemar_fs::place::LocalPath;
 use std::collections::HashMap;
 use std::ffi::OsString;
 use std::path::PathBuf;
@@ -127,7 +127,7 @@ pub(super) struct Library {
     refreshes: u64,
     seen_refreshes: u64,
     /// The sort order the shelves were read with (another one reads them again once in view).
-    sorted: Option<filemar_core::listing::SortOrder>,
+    sorted: Option<filemar_fs::listing::SortOrder>,
     /// The first shelf's items and the subfolders, for the list's items and whether subfolders get shelves; and how
     /// many subfolders there are (for the boards' layout).
     shelved: Built<ShelvedKey, Shelved>,

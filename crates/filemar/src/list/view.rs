@@ -8,8 +8,8 @@ use super::geom::{Rect, V2};
 use super::view_cx::{ViewMut, ViewRead};
 use super::view_states::{Lazy, ViewStates};
 use crate::commands::Cmd;
-use filemar_core::listing::ItemIx;
 use filemar_core::settings::ViewMode;
+use filemar_fs::listing::ItemIx;
 use gpui::{Bounds, Context, Hitbox, KeyDownEvent, Keystroke, Modifiers, Pixels, Point, SharedString, Window};
 use std::path::PathBuf;
 

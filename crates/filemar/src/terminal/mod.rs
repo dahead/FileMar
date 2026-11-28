@@ -16,7 +16,7 @@ pub mod tab;
 pub mod view;
 
 use filemar_core::launch::{self, ShellFamily, ShellInfo};
-use filemar_core::place::LocalPath;
+use filemar_fs::place::LocalPath;
 use filemar_platform::pty::PtySize;
 use filemar_term::{DEFAULT_SCROLLBACK, Modes, Term};
 use gpui::{

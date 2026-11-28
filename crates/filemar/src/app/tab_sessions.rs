@@ -41,7 +41,7 @@ impl Root {
             SessionAction::Open(i, mode) => {
                 let saved = Shared::get(cx).session.tab_sessions.get(i).cloned();
                 let Some(saved) = saved else { return false };
-                let (mut tabs, groups, active) = saved.instantiate(&mut filemar_core::ids::new_id);
+                let (mut tabs, groups, active) = saved.instantiate(&mut filemar_fs::ids::new_id);
                 // A saved session's shells start anew; a stale parked id must never take over another shell.
                 for tab in &mut tabs {
                     tab.terminals.iter_mut().for_each(|t| t.live = 0);

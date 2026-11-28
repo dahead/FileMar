@@ -2,13 +2,13 @@
 //! failed undo can still be redone for the part that worked.
 
 use super::entry::UndoEntry;
-use crate::control::Control;
-use crate::file_ops::{self, FixedDecision, OpContext, OpError, Progress, Resolution, Trash};
 use crate::folder_colors::FolderColors;
-use crate::paths::PathCase;
-use crate::place::LocalPath;
 use crate::tags::TagStore;
-use crate::vfs::Files;
+use filemar_fs::control::Control;
+use filemar_fs::file_ops::{self, FixedDecision, OpContext, OpError, Progress, Resolution, Trash};
+use filemar_fs::paths::PathCase;
+use filemar_fs::place::LocalPath;
+use filemar_fs::vfs::Files;
 use std::ffi::OsString;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -89,14 +89,14 @@ impl Env<'_> {
                 Some(UndoEntry::Tags { previous: inverse })
             }
             UndoEntry::Linked { pairs } => {
-                let (done, errors) = crate::compare_files::unlink(pairs, self.files.as_ref(), self.trash.as_ref());
+                let (done, errors) = filemar_fs::compare_files::unlink(pairs, self.files.as_ref(), self.trash.as_ref());
                 self.errors.extend(errors);
                 Some(UndoEntry::Unlinked { pairs: done })
             }
             UndoEntry::Unlinked { pairs } => {
                 let (files, trash) = (self.files.as_ref(), self.trash.as_ref());
                 let (done, errors) =
-                    crate::compare_files::link(pairs, files, trash, &Control::new(), &Progress::default());
+                    filemar_fs::compare_files::link(pairs, files, trash, &Control::new(), &Progress::default());
                 self.errors.extend(errors);
                 Some(UndoEntry::Linked { pairs: done })
             }
@@ -109,7 +109,7 @@ impl Env<'_> {
     fn rename(&mut self, folder: &Path, pairs: &[(OsString, OsString)]) -> UndoEntry {
         let reversed: Vec<(OsString, OsString)> =
             pairs.iter().rev().map(|(old, new)| (new.clone(), old.clone())).collect();
-        let result = crate::rename::execute(folder, &reversed, self.case);
+        let result = filemar_fs::rename::execute(folder, &reversed, self.case);
         self.errors.extend(result.errors);
         if let Some(colors) = self.colors.as_deref_mut() {
             for (from, to) in &result.done {

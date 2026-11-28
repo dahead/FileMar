@@ -86,7 +86,7 @@ impl SyncPairDialog {
             "/home/me/site"
         };
         Self {
-            id: if pair.id.is_empty() { filemar_core::ids::new_id() } else { pair.id.clone() },
+            id: if pair.id.is_empty() { filemar_fs::ids::new_id() } else { pair.id.clone() },
             name: field(&pair.name, t("cloud.pair_name_placeholder"), 1, window, cx),
             local: field(&pair.local, example_local, 1, window, cx),
             remote: field(&pair.remote, "user@host:/srv/site", 1, window, cx),

@@ -10,7 +10,7 @@ use super::{Hit, Spot};
 use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::theme::library as ts;
 use filemar_core::library::{Volume, fill, rows};
-use filemar_core::listing::ItemIx;
+use filemar_fs::listing::ItemIx;
 
 /// A board's place: its shelf and (the first shelf) its row.
 #[derive(Clone, Copy, PartialEq, Eq)]

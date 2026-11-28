@@ -1,7 +1,7 @@
 //! FTP listing lines (`MLSD` / `MLST` facts, Unix `ls -l` and DOS `LIST` lines) to filemar's item data.
 
-use filemar_core::listing::{ATTR_DIRECTORY, ATTR_HIDDEN, ATTR_LINK, ItemMeta};
-use filemar_core::remote::RemoteMeta;
+use filemar_fs::listing::{ATTR_DIRECTORY, ATTR_HIDDEN, ATTR_LINK, ItemMeta};
+use filemar_fs::remote::RemoteMeta;
 use suppaftp::list::{File, ListParser, PosixPexQuery};
 
 fn meta(file: &File) -> ItemMeta {

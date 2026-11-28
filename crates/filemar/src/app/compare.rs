@@ -8,8 +8,8 @@ use crate::commands::Cmd;
 use crate::list::{FileList, ListingStamp};
 use crate::shared::Shared;
 use crate::theme::metrics as m;
-use filemar_core::compare::{CompareOptions, Comparison};
-use filemar_core::control::Control;
+use filemar_fs::compare::{CompareOptions, Comparison};
+use filemar_fs::control::Control;
 use futures::future::Either;
 use gpui::{Context, Task, Window};
 use std::path::Path;
@@ -153,7 +153,7 @@ impl Root {
             (Some(fa), Some(fb)) => Some((fa.to_path_buf(), fb.to_path_buf())),
             _ => None,
         };
-        let reads_files = options.mode == filemar_core::compare::CompareMode::Content || options.subfolders;
+        let reads_files = options.mode == filemar_fs::compare::CompareMode::Content || options.subfolders;
         let job = Job {
             a: a.read(cx).listing_handle().0,
             b: b.read(cx).listing_handle().0,
@@ -249,7 +249,7 @@ impl Root {
             let from = from.read(cx);
             (from.difference_paths(), from.is_read_only())
         };
-        self.transfer_paths_to(filemar_core::file_ops::OpKind::Copy, paths, read_only, target, cx);
+        self.transfer_paths_to(filemar_fs::file_ops::OpKind::Copy, paths, read_only, target, cx);
     }
 
     /// Navigate together: the left half (with `second` the right one) went from `from` to `to`; while comparing,

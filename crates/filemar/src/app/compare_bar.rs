@@ -11,7 +11,7 @@ use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m, mix};
 use crate::toolbar::{self, Glyph, Item};
 use crate::widgets::Tooltip;
-use filemar_core::compare::{CompareCounts, CompareMark, CompareMode};
+use filemar_fs::compare::{CompareCounts, CompareMark, CompareMode};
 use filemar_i18n::t;
 use gpui::{
     AnyElement, ClickEvent, Context, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _,

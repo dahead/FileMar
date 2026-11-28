@@ -151,7 +151,7 @@ impl Root {
         };
         let find = crate::find::FindUi::new(window, cx, Self::find_event, Self::filter_event);
         let mut root = Root {
-            id: if session.id.is_empty() { filemar_core::ids::new_id() } else { session.id },
+            id: if session.id.is_empty() { filemar_fs::ids::new_id() } else { session.id },
             tabs: Tabs::from_bundle(bundle),
             menu: None,
             focus: cx.focus_handle(),

@@ -15,7 +15,7 @@ use filemar_core::calendar::{self, Day};
 /// The short name of month `m0` (0 = January): its first three letters in the UI language.
 pub(super) fn month_short(m0: u32, out: &mut String) {
     out.clear();
-    let format = filemar_core::datetime::current();
+    let format = filemar_fs::datetime::current();
     out.extend(format.month_name(m0 as usize).chars().take(3));
 }
 

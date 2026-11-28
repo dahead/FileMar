@@ -24,7 +24,7 @@ pub(crate) fn sync_roots() -> Vec<CloudFolder> {
     for id in manager.subkeys() {
         let Ok(root) = manager.open_sub(&id) else { continue };
         let Some(path) = root.open_sub("UserSyncRoots").ok().and_then(|u| u.string(&sid)) else { continue };
-        let path = filemar_core::paths::trim_trailing_separator(Path::new(&path));
+        let path = filemar_fs::paths::trim_trailing_separator(Path::new(&path));
         if !path.is_dir() {
             continue;
         }

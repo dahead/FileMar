@@ -8,7 +8,7 @@
 //! Images are converted to GPUI's [`RenderImage`] (BGRA) here, so the UI thread only stores the result.
 
 use filemar_core::folder_colors::Rgb;
-use filemar_core::place::LocalPath;
+use filemar_fs::place::LocalPath;
 use filemar_platform::{Image, PlaceIcon};
 use gpui::RenderImage;
 use std::collections::HashSet;

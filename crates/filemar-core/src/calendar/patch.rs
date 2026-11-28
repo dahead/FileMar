@@ -7,7 +7,7 @@
 
 use super::scan::KEEP;
 use super::table::{Builder, Table};
-use crate::listing::ATTR_DIRECTORY;
+use filemar_fs::listing::ATTR_DIRECTORY;
 use std::collections::{HashMap, HashSet};
 use std::ffi::OsStr;
 

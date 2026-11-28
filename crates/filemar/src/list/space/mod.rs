@@ -24,11 +24,11 @@ use super::scan_job::{ScanJob, Source};
 use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::shared::Shared;
 use crate::theme::space as ts;
-use filemar_core::disk_usage::UsageTree;
 use filemar_core::folder_colors::Rgb;
-use filemar_core::listing::ItemIx;
 use filemar_core::settings::ViewMode;
 use filemar_core::space::{self, Bar, NONE, Spans};
+use filemar_fs::disk_usage::UsageTree;
+use filemar_fs::listing::ItemIx;
 use std::path::PathBuf;
 use std::sync::Arc;
 

@@ -7,7 +7,7 @@
 
 use super::Root;
 use crate::ops::{self, JobSpec};
-use filemar_core::file_ops::{ConflictPolicy, Resolution};
+use filemar_fs::file_ops::{ConflictPolicy, Resolution};
 use filemar_i18n::t;
 use gpui::{App, Context, PathPromptOptions, Window};
 use std::path::PathBuf;
@@ -79,7 +79,7 @@ impl Root {
 
     /// Shows the result of comparison `id`: the tab that shows it, else a new one next to the current tab.
     pub fn open_compare_result(&mut self, id: u64, window: &mut Window, cx: &mut Context<Self>) {
-        let path = filemar_core::place::Place::compare(id).into_path();
+        let path = filemar_fs::place::Place::compare(id).into_path();
         let index = match self.tabs.tabs.iter().position(|t| t.path() == path && !t.terms.shell_tab) {
             Some(index) => index,
             None => {

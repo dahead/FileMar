@@ -3,9 +3,9 @@
 //! ([`start`]) are one kind of job; compress, extract, links, new items, attributes and renames are the
 //! others. The work runs as a closure, so the UI layer can also run jobs that need the platform.
 
-use crate::control::Control;
-use crate::file_ops::{self, OpContext, OpError, OpOutcome, OpRequest, Phase, Progress};
 use crate::undo::UndoEntry;
+use filemar_fs::control::Control;
+use filemar_fs::file_ops::{self, OpContext, OpError, OpOutcome, OpRequest, Phase, Progress};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;

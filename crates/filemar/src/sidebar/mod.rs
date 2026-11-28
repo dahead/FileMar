@@ -14,9 +14,9 @@ mod tree;
 pub use cloud::CloudTag;
 pub use tree::Tree;
 
-use filemar_core::paths::PathCase;
-use filemar_core::place::Place;
 use filemar_core::settings::Settings;
+use filemar_fs::paths::PathCase;
+use filemar_fs::place::Place;
 use filemar_i18n::t;
 use filemar_platform::{Location, LocationGroup, LocationKind, PlaceIcon};
 use gpui::SharedString;
@@ -298,7 +298,7 @@ fn tag_rows(settings: &Settings) -> Vec<Row> {
 
 /// One row per saved search, in their order.
 fn saved_search_rows(settings: &Settings) -> Vec<Row> {
-    let row = |s: &filemar_core::saved_search::SavedSearch| {
+    let row = |s: &filemar_fs::saved_search::SavedSearch| {
         let path = Place::saved_search(&s.name).into_path();
         Row { saved_search: true, ..plain_row(Section::SavedSearches, s.name.clone().into(), path) }
     };

@@ -12,9 +12,9 @@ use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::shared::Shared;
 use crate::theme::mix;
 use crate::theme::space::{self as ts, SpaceColors};
-use filemar_core::disk_usage::{NodeKind, UsageTree};
 use filemar_core::scape::FileClass;
 use filemar_core::settings::ViewMode;
+use filemar_fs::disk_usage::{NodeKind, UsageTree};
 use gpui::{Bounds, Context, Hitbox, Pixels, Rgba, Window};
 
 impl Space {

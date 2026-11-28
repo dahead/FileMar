@@ -11,8 +11,8 @@ use super::Overlay;
 use super::Plat;
 use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::theme::plat as tp;
-use filemar_core::listing::ItemIx;
 use filemar_core::plat::{GROUND, TERRACE, TILE_PX};
+use filemar_fs::listing::ItemIx;
 use gpui::{
     Context, DispatchPhase, Hitbox, MouseButton, MouseDownEvent, ScrollDelta, ScrollWheelEvent, WeakEntity, Window,
 };

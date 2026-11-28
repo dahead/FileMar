@@ -76,12 +76,7 @@ fn renames(fs: &dyn Vfs, src: &Path, dst: &dyn Vfs, target: &Path) -> bool {
 /// Moves every `(source, destination)` pair on this computer (undo's): the destination is the new full path
 /// (another name, also in the source's own folder). Conflicts, folder merging and the into-itself rule are as for a
 /// move. The destination's folder must exist.
-pub(crate) fn move_as(
-    pairs: &[(LocalPath, LocalPath)],
-    ctx: &OpContext,
-    control: &Control,
-    progress: &Progress,
-) -> OpOutcome {
+pub fn move_as(pairs: &[(LocalPath, LocalPath)], ctx: &OpContext, control: &Control, progress: &Progress) -> OpOutcome {
     let mut outcome = OpOutcome::default();
     let fs = LocalFs::new(ctx.files.clone(), ctx.case);
     progress.set_totals(0, 0);

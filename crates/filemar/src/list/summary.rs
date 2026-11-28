@@ -3,7 +3,7 @@
 //! folder each count walked the whole view.
 
 use super::FileList;
-use filemar_core::compare::{self, CompareCounts};
+use filemar_fs::compare::{self, CompareCounts};
 use std::cell::Cell;
 
 /// What the selection holds.

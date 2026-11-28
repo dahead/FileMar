@@ -3,8 +3,8 @@
 //! closed tab) cancels what still runs.
 
 use super::content::BuiltStamp;
-use filemar_core::control::Control;
-use filemar_core::disk_usage::ScanProgress;
+use filemar_fs::control::Control;
+use filemar_fs::disk_usage::ScanProgress;
 
 pub(in crate::list) struct ScanJob<S> {
     /// What the running or last scan is for.

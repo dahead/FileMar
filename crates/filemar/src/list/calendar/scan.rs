@@ -12,10 +12,10 @@ use super::Calendar;
 use super::RangeKey;
 use crate::list::view_cx::ViewMut;
 use filemar_core::calendar::{self, Table};
-use filemar_core::control::Control;
-use filemar_core::disk_usage::ScanProgress;
-use filemar_core::listing::ATTR_REPARSE;
-use filemar_core::listing::ItemIx;
+use filemar_fs::control::Control;
+use filemar_fs::disk_usage::ScanProgress;
+use filemar_fs::listing::ATTR_REPARSE;
+use filemar_fs::listing::ItemIx;
 use std::sync::Arc;
 
 /// What a scan sends back.

@@ -206,5 +206,5 @@ fn apply_global(settings: &Settings, system_language: &str) {
     use filemar_i18n::{self as i18n, Language};
     let language = Language::resolve(&settings.language, system_language);
     i18n::set_language(language);
-    filemar_core::datetime::set_format(filemar_core::datetime::DateFormat::new(&settings.dates, language));
+    filemar_fs::datetime::set_format(filemar_fs::datetime::DateFormat::new(&settings.dates, language));
 }

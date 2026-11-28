@@ -5,8 +5,8 @@ use super::Root;
 use super::file_ops::OpsDialog;
 use crate::ops::{self, JobSpec};
 use crate::widgets::InputEvent;
-use filemar_core::archive::{self, ArchiveFormat};
-use filemar_core::file_ops::ConflictPolicy;
+use filemar_fs::archive::{self, ArchiveFormat};
+use filemar_fs::file_ops::ConflictPolicy;
 use gpui::{AppContext as _, Context, Window};
 use std::path::PathBuf;
 

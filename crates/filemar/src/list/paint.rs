@@ -7,8 +7,8 @@ use super::text::{Align, Painter, Size, faded};
 use super::view_cx::ViewRead;
 use crate::icons::{Icon, Icons};
 use crate::theme::{Palette, metrics as m, mix};
-use filemar_core::listing::ItemIx;
-use filemar_core::listing::{ATTR_PINNED, FileItem};
+use filemar_fs::listing::ItemIx;
+use filemar_fs::listing::{ATTR_PINNED, FileItem};
 use gpui::Rgba;
 
 /// Error text (Fluent's critical red; the palettes have no error color yet).

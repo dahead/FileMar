@@ -35,7 +35,7 @@ pub use conflict::{
     Conflict, ConflictHandler, ConflictPolicy, ConflictRequest, Decision, FixedDecision, Resolution, channel_handler,
     same_content,
 };
-pub(crate) use engine::move_as;
+pub use engine::move_as;
 pub use links::links_job;
 pub use op::{OpContext, OpError, OpKind, OpOutcome, OpRequest, Trash, into_itself};
 pub use progress::{Phase, Progress, ProgressSnapshot};
