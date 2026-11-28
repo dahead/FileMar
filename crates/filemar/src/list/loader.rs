@@ -214,7 +214,7 @@ fn read_zip(
     stop: &Control,
 ) {
     // A compressed tar is read to its end for its list: leaving the folder meanwhile stops that.
-    let result = filemar_core::archive::ArchiveIndex::open_cached(archive, stop).and_then(|index| index.listing(inner));
+    let result = filemar_core::archive::open_cached(archive, stop).and_then(|index| index.listing(inner));
     match result {
         Ok(listing) => {
             match sorted {

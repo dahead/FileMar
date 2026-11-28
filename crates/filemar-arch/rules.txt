@@ -88,9 +88,9 @@ thread crates/filemar-core/src/job.rs one worker thread per background job (copy
 
 # Exceptions (part C): saved records are plain data with public fields, their formats are frozen; they keep their
 # fields and setters, and reading their fields is allowed.
-except type-fields filemar_core::settings::Settings saved record, the TOML format is frozen
-except open-object filemar_core::settings::Settings saved record, the TOML format is frozen
-except open-field-use filemar_core::settings::Settings saved record, fields are its interface
+except type-fields filemar_core::settings::record::Settings saved record, the TOML format is frozen
+except open-object filemar_core::settings::record::Settings saved record, the TOML format is frozen
+except open-field-use filemar_core::settings::record::Settings saved record, fields are its interface
 except type-fields filemar_core::session::TabState saved record
 except open-object filemar_core::session::Session saved record
 except open-field-use filemar_core::session saved records, fields are their interface

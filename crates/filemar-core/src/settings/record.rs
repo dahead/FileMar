@@ -1,0 +1,407 @@
+//! The settings record: every preference with its default, how it is loaded, imported, exported and saved, and the
+//! clean-up every read settings get.
+
+use super::store::ImportError;
+use crate::folder_colors::FolderColors;
+use crate::folder_view::{Look, SavedView};
+use crate::kinds::*;
+use crate::listing::sort::SortOrder;
+use crate::paths::PathCase;
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+use std::path::Path;
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Settings {
+    // Appearance
+    pub theme: Theme,
+    /// "" = follow the operating system.
+    pub language: String,
+    /// No UI and no effect: GPUI picks the graphics adapter itself (wgpu on Linux, the first Direct3D 11
+    /// adapter on Windows) and offers no choice.
+    pub renderer: RendererChoice,
+    pub reduce_motion: ReduceMotion,
+    pub show_hidden: bool,
+    pub show_thumbnails: bool,
+    /// The timeline runs from top to bottom instead of from left to right.
+    pub timeline_vertical: bool,
+    /// The metro map hangs from top to bottom instead of running from left to right.
+    pub metro_vertical: bool,
+    /// Width of the metro map's departures board (0 = default).
+    pub metro_board_width: f32,
+    /// Which date of the files the calendar heatmap counts.
+    pub calendar_date: crate::calendar::DateKind,
+    /// The FSN view shows its overview map.
+    pub fsn_map: bool,
+    /// The first-person view's preferences.
+    pub fps: crate::fps::settings::FpsSettings,
+    /// The platformer view's preferences.
+    pub plat: crate::plat::settings::PlatSettings,
+    /// Algorithm of "Copy hash" and the properties dialog.
+    pub hash_algorithm: crate::hash::HashAlgorithm,
+    /// How dates and times are shown.
+    pub dates: crate::datetime::DateSettings,
+    pub large_icon_size: u32,
+    /// Icon sizes (zoom) of the other views; large icons use `large_icon_size`.
+    pub(crate) icon_sizes: IconSizes,
+    pub always_show_menu: bool,
+    pub address_bar: AddressBar,
+    /// The tab bar stays in full screen (F11).
+    pub fullscreen_show_tabs: bool,
+
+    // File list
+    pub default_view: ViewMode,
+    pub sort: SortOrder,
+    /// Folders before or after the files, in every list and view (not part of a folder's saved look).
+    pub folder_placement: crate::listing::sort::FolderPlacement,
+    /// The details view shades every other row.
+    pub alternating_rows: bool,
+    /// "Group by" of the details view.
+    pub group_by: crate::listing::group::GroupBy,
+    pub(crate) column_widths: BTreeMap<String, f32>,
+    /// Visible columns of the details view, in display order (Name is always among them).
+    pub columns: Vec<Column>,
+    /// The looks the user saved for folders (path key -> entry, `crate::folder_view`); every other folder shows the
+    /// look of the tab browsing into it.
+    pub saved_views: BTreeMap<String, crate::folder_view::SavedView>,
+    /// Folders with a saved look at most (the ones saved longest ago go first).
+    pub max_folder_views: usize,
+    pub folder_colors: FolderColors,
+    /// The tag list in display order (`tags`); `None` until the UI first starts, which fills in Finder's seven color
+    /// tags in the UI language.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tags: Option<Vec<crate::tags::TagDef>>,
+    /// The search box of a new tab searches subfolders too instead of filtering the folder.
+    pub search_recursive: bool,
+    /// A search shows its results in a new tab instead of the current one.
+    pub search_new_tab: bool,
+    /// The saved searches in the navigation pane's order (`saved_search`).
+    pub saved_searches: Vec<crate::saved_search::SavedSearch>,
+    /// How "Compare the two lists" tells files apart.
+    pub compare: crate::compare::CompareOptions,
+    /// While comparing, opening a subfolder (or the parent) in one list does the same in the other.
+    pub compare_navigate_together: bool,
+    /// Rows scrolled per mouse wheel notch (1–10).
+    pub scroll_lines: u32,
+    /// Preview pane right of the list, and the width of the right column it shares with the pinned shelf
+    /// (0 = default).
+    pub show_preview: bool,
+    pub preview_width: f32,
+    /// The shelf is pinned as a panel in the right column (below the preview pane), instead of opening as a flyout
+    /// from its command bar button; and the panel's height while the preview pane is shown too (0 = default).
+    pub shelf_pinned: bool,
+    pub shelf_height: f32,
+    /// Zoom factor of the preview pane's text (Ctrl+mouse wheel over it; `zoom::PANE_ZOOMS`).
+    pub preview_zoom: f32,
+    /// The preview pane lets the system's preview handlers show the types they handle (Windows: PDF, Office, mail);
+    /// off by default because they start a program per file. Quick look always uses them.
+    pub pane_system_previews: bool,
+
+    // Sidebar
+    pub show_sidebar: bool,
+    /// Zoom factor of the navigation pane (Ctrl+mouse wheel over it, Ctrl+Plus / Ctrl+Minus while it has the
+    /// keyboard; `zoom::PANE_ZOOMS`).
+    pub sidebar_zoom: f32,
+    pub show_status_bar: bool,
+    pub show_command_bar: bool,
+    /// The favorite folders and files, in the navigation pane's order.
+    pub favorites: Vec<crate::navigation::Favorite>,
+    /// Favorites the navigation pane leaves out (kept in the list; Settings → Favorites).
+    pub hidden_favorites: Vec<String>,
+    /// Order and visibility of the navigation pane's sections.
+    pub sidebar_sections: crate::navigation::SectionLayout,
+
+    // Startup and windows
+    pub restore_tabs: bool,
+    pub single_instance: bool,
+    /// filemar keeps running in the background with its icon in the notification area: closing the last window
+    /// leaves it running, and started at sign-in its windows wait there.
+    pub run_in_background: bool,
+    /// Ask before deleting permanently (Shift+Del, deleting in the trash, emptying it); moving to the trash never asks.
+    pub confirm_delete_permanently: bool,
+    /// Ask before closing three or more tabs at once (close other tabs, tabs to the right, close group).
+    pub confirm_close_tabs: bool,
+    /// Where new tabs open.
+    pub new_tab_position: NewTabPosition,
+    /// Tab titles show the folder's full path instead of its name (shortened in the middle when it does not fit).
+    pub tab_title_full_path: bool,
+    /// A finished file operation's card goes away by itself 5 s after it ended (not after errors).
+    pub ops_panel_auto_close: bool,
+
+    // Terminal
+    /// Shell id as detected by the platform layer ("" = platform default).
+    pub default_shell: String,
+    pub terminal_below: bool,
+    /// The user's own shells, offered after the detected ones.
+    pub custom_shells: Vec<crate::terminal::shell::CustomShell>,
+
+    /// The user's own commands (Tools → Custom commands).
+    pub custom_commands: Vec<crate::custom_commands::CustomCommand>,
+    /// The programs "Open with ▸" offers for folders (other file managers, terminals, editors).
+    pub folder_apps: Vec<crate::folder_apps::FolderApp>,
+    /// Cloud section and rsync pairs (phase 27).
+    pub cloud: crate::cloud::CloudSettings,
+
+    // Keyboard
+    /// Changed shortcuts: command id -> shortcut in GPUI's keystroke notation ("ctrl-shift-t"; "" = none). Others keep
+    /// their default.
+    pub shortcuts: BTreeMap<String, String>,
+
+    // Updates
+    pub check_for_updates: bool,
+    pub update_url: String,
+    pub skipped_update: String,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            theme: Theme::System,
+            language: String::new(),
+            renderer: RendererChoice::Automatic,
+            reduce_motion: ReduceMotion::Automatic,
+            show_hidden: false,
+            show_thumbnails: false,
+            timeline_vertical: false,
+            metro_vertical: false,
+            calendar_date: Default::default(),
+            metro_board_width: 0.0,
+            fsn_map: true,
+            fps: Default::default(),
+            plat: Default::default(),
+            hash_algorithm: Default::default(),
+            dates: Default::default(),
+            large_icon_size: 96,
+            scroll_lines: 3,
+            icon_sizes: IconSizes::default(),
+            always_show_menu: false,
+            address_bar: AddressBar::Breadcrumbs,
+            fullscreen_show_tabs: true,
+            default_view: ViewMode::Details,
+            sort: SortOrder::default(),
+            folder_placement: Default::default(),
+            alternating_rows: false,
+            group_by: Default::default(),
+            column_widths: BTreeMap::new(),
+            columns: Column::DEFAULT.to_vec(),
+            saved_views: BTreeMap::new(),
+            max_folder_views: crate::folder_view::DEFAULT_MAX_FOLDER_VIEWS,
+            folder_colors: FolderColors::default(),
+            tags: None,
+            search_recursive: true,
+            search_new_tab: false,
+            saved_searches: Vec::new(),
+            compare: Default::default(),
+            compare_navigate_together: true,
+            show_preview: false,
+            preview_width: 0.0,
+            shelf_pinned: false,
+            shelf_height: 0.0,
+            preview_zoom: 1.0,
+            pane_system_previews: false,
+            show_sidebar: true,
+            sidebar_zoom: 1.0,
+            show_status_bar: true,
+            show_command_bar: true,
+            favorites: Vec::new(),
+            hidden_favorites: Vec::new(),
+            sidebar_sections: Default::default(),
+            restore_tabs: true,
+            single_instance: false,
+            run_in_background: false,
+            confirm_delete_permanently: true,
+            confirm_close_tabs: false,
+            new_tab_position: NewTabPosition::Right,
+            tab_title_full_path: true,
+            ops_panel_auto_close: true,
+            default_shell: String::new(),
+            terminal_below: true,
+            custom_shells: Vec::new(),
+            custom_commands: Vec::new(),
+            folder_apps: Vec::new(),
+            cloud: Default::default(),
+            shortcuts: BTreeMap::new(),
+            check_for_updates: true,
+            update_url: String::new(),
+            skipped_update: String::new(),
+        }
+    }
+}
+
+impl Settings {
+    /// The look a new tab starts with.
+    pub fn default_look(&self) -> Look {
+        Look {
+            view: self.default_view,
+            zoom: self.icon_size(self.default_view),
+            sort: self.sort,
+            group_by: self.group_by,
+            columns: self.columns.clone(),
+            widths: self.column_widths.clone(),
+            timeline_unit: None,
+        }
+    }
+
+    /// The look the user saved for `folder` (`None`: the folder shows the look of the tab browsing into it).
+    pub fn saved_look(&self, folder: &Path, case: PathCase) -> Option<&Look> {
+        if self.saved_views.is_empty() {
+            return None;
+        }
+        self.saved_views.get(&case.path_key(folder)).map(|v| &v.look)
+    }
+
+    /// Saves `look` as the look of `folder`.
+    pub fn save_look(&mut self, folder: &Path, case: PathCase, look: Look) {
+        let used = self.saved_views.values().map(|e| e.used).max().unwrap_or(0) + 1;
+        self.saved_views.insert(case.path_key(folder), SavedView { look, used });
+        self.trim_folder_views();
+    }
+
+    /// Forgets the saved look of `folder`; false when it had none.
+    pub fn forget_look(&mut self, folder: &Path, case: PathCase) -> bool {
+        self.saved_views.remove(&case.path_key(folder)).is_some()
+    }
+
+    /// Drops the entries saved longest ago until at most `max_folder_views` are left.
+    pub fn trim_folder_views(&mut self) {
+        while self.saved_views.len() > self.max_folder_views.max(1) {
+            let oldest = self.saved_views.iter().min_by_key(|(_, e)| e.used).map(|(k, _)| k.clone());
+            match oldest {
+                Some(key) => _ = self.saved_views.remove(&key),
+                None => break,
+            }
+        }
+    }
+
+    /// Whether the tray icon is shown: while filemar keeps running in the background. There is no setting of its
+    /// own, like in Teams, Slack or Discord.
+    pub fn tray_icon(&self) -> bool {
+        self.run_in_background
+    }
+
+    /// Icon size of `view` in points (its zoom).
+    pub fn icon_size(&self, view: ViewMode) -> u32 {
+        match view {
+            ViewMode::Details => self.icon_sizes.details,
+            ViewMode::List => self.icon_sizes.list,
+            ViewMode::Tiles => self.icon_sizes.tiles,
+            ViewMode::MediumIcons => self.icon_sizes.medium,
+            ViewMode::LargeIcons => self.large_icon_size,
+            ViewMode::Landscape
+            | ViewMode::Timeline
+            | ViewMode::Fsn
+            | ViewMode::Metro
+            | ViewMode::Fps
+            | ViewMode::Platformer
+            | ViewMode::Icicle
+            | ViewMode::Treemap
+            | ViewMode::Sunburst
+            | ViewMode::Calendar
+            | ViewMode::Library => 0,
+        }
+    }
+
+    /// Sets the icon size of `view`, limited to its zoom range.
+    pub(crate) fn set_icon_size(&mut self, view: ViewMode, size: u32) {
+        let size = crate::zoom::clamp(view, size);
+        match view {
+            ViewMode::Details => self.icon_sizes.details = size,
+            ViewMode::List => self.icon_sizes.list = size,
+            ViewMode::Tiles => self.icon_sizes.tiles = size,
+            ViewMode::MediumIcons => self.icon_sizes.medium = size,
+            ViewMode::LargeIcons => self.large_icon_size = size,
+            ViewMode::Landscape
+            | ViewMode::Timeline
+            | ViewMode::Fsn
+            | ViewMode::Metro
+            | ViewMode::Fps
+            | ViewMode::Platformer
+            | ViewMode::Icicle
+            | ViewMode::Treemap
+            | ViewMode::Sunburst
+            | ViewMode::Calendar
+            | ViewMode::Library => {}
+        }
+    }
+
+    // Loading, importing, exporting and saving the settings file, and the clean-up every read settings get.
+
+    /// newer version, a typo – costs its own field only; the report names those.
+    pub fn load(dir: &Path, case: PathCase) -> (Settings, crate::store::Report) {
+        let (mut s, mut report) = crate::store::load_reporting::<Settings>(&dir.join(crate::store::SETTINGS_FILE));
+        report.unusable = s.drop_nameless();
+        (s.normalized(case), report)
+    }
+
+    /// Settings exported with [`Settings::export`]. Unlike [`Settings::load`] a file that is no TOML is an error;
+    /// values that cannot be read are left out and named (second part).
+    pub fn import(path: &Path, case: PathCase) -> Result<(Settings, Vec<String>), ImportError> {
+        let text = std::fs::read_to_string(path).map_err(ImportError::Read)?;
+        // The exact reason comes from the TOML reader; the value-by-value reader only says "unreadable".
+        toml::from_str::<toml::Table>(&text).map_err(ImportError::Toml)?;
+        let (mut s, mut report) = crate::store::parse::<Settings>(&text, crate::store::Format::Toml);
+        if report.unreadable {
+            return Err(ImportError::NotSettings);
+        }
+        // The question names them in words; the other fields it lists by their names in the file.
+        report.dropped.extend(s.drop_nameless().iter().map(|field| match field.as_str() {
+            "tags" => crate::i18n::t("prefs.tags_without_name").to_owned(),
+            _ => crate::i18n::t("prefs.searches_without_name").to_owned(),
+        }));
+        Ok((s.normalized(case), report.dropped))
+    }
+
+    /// Writes the settings to `path` (a backup the user keeps).
+    pub fn export(&self, path: &Path) -> std::io::Result<()> {
+        crate::store::save(path, self)
+    }
+
+    /// Leaves out the tags and saved searches without a name (only a hand-edited file has them: the dialogs refuse
+    /// empty names, and a view of such a tag or search would have no path of its own); returns the fields that lost
+    /// entries.
+    fn drop_nameless(&mut self) -> Vec<String> {
+        let mut fields = Vec::new();
+        if let Some(tags) = &mut self.tags {
+            let before = tags.len();
+            tags.retain(|d| !d.name.is_empty());
+            if tags.len() < before {
+                fields.push("tags".to_owned());
+            }
+        }
+        let before = self.saved_searches.len();
+        self.saved_searches.retain(|s| !s.name.is_empty());
+        if self.saved_searches.len() < before {
+            fields.push("saved_searches".to_owned());
+        }
+        fields
+    }
+
+    fn normalized(mut self, case: PathCase) -> Settings {
+        self.folder_colors.set_case(case);
+        self.large_icon_size = crate::zoom::clamp(ViewMode::LargeIcons, self.large_icon_size);
+        self.scroll_lines = self.scroll_lines.clamp(1, 10);
+        self.trim_folder_views();
+        self.sidebar_zoom = crate::zoom::pane_clamp(self.sidebar_zoom);
+        self.preview_zoom = crate::zoom::pane_clamp(self.preview_zoom);
+        for view in [ViewMode::Details, ViewMode::List, ViewMode::Tiles, ViewMode::MediumIcons] {
+            self.set_icon_size(view, self.icon_size(view));
+        }
+        // Keeps the first of each column, wherever the duplicates are (the list is a handful long).
+        let mut seen: Vec<Column> = Vec::with_capacity(self.columns.len());
+        self.columns.retain(|c| {
+            !seen.contains(c) && {
+                seen.push(*c);
+                true
+            }
+        });
+        if !self.columns.contains(&Column::Name) {
+            self.columns.insert(0, Column::Name);
+        }
+        self
+    }
+
+    pub fn save(&self, dir: &Path) -> std::io::Result<()> {
+        crate::store::save(&dir.join(crate::store::SETTINGS_FILE), self)
+    }
+}

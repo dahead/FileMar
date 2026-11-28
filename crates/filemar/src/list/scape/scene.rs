@@ -107,7 +107,7 @@ impl Scape {
             } else {
                 let mut scene = Scene::build(&Shown { list: &vcx.read() }, self.tree.as_deref(), now);
                 if let Some(h) = self.behind.as_deref() {
-                    scene.add_hinterland(h, now);
+                    h.place(&mut scene, now);
                 }
                 scene
             };

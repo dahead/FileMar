@@ -2,9 +2,10 @@
 //! start, so listing reads every header once (the list caches the index) and extracting streams through the
 //! archive again, writing the selected entries. Devices and pipes inside a tar are not shown or extracted.
 
-use super::extract::{DiskLinks, ExtractResult, Job, safe_join, write_from};
+use super::entry::{ArchiveEntry, Link};
 use super::meter::Meter;
-use super::{ArchiveEntry, Link, normalize};
+use super::path::normalize;
+use super::write::{DiskLinks, ExtractResult, Job, safe_join, write_from};
 use crate::place::ArchiveFormat;
 use std::collections::HashMap;
 use std::fs::{self, File};

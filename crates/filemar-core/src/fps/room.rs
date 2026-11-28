@@ -1,7 +1,7 @@
 //! Rooms of the first-person view. Cells run `x` to the east and `y` to the south; a room is `w` by `h` cells, its
 //! outer ring walls. Every cell has a floor and a ceiling height (in wall heights, the entrance's floor at 0), so a
 //! room has stairs, terraces and lower parts; walls and doors stand on whole cells from the ground to the sky.
-//! [`Room::build`] (in `layout`) lays a room out; files stand on the floor and are not solid, the player walks
+//! [`Style::lay_out`](super::layout::Style::lay_out) lays a room out; files stand on the floor and are not solid, the player walks
 //! through them.
 
 use crate::listing::ItemIx;

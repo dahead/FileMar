@@ -51,7 +51,7 @@ impl Scape {
         if !same {
             beams.blocks.clear();
             beams.query.clear();
-            beams.found.bright.clear();
+            beams.found.clear();
             beams.wires.clear();
             if let Some((text, prefix)) = query {
                 (beams.prefix, beams.scene) = (prefix, key);
@@ -103,8 +103,8 @@ impl Scape {
     /// The FSN view's ways to the matches: what stays bright and the lines of the lit wires.
     fn find_ways(&self, beams: &mut Beams) {
         let scene = &self.scene;
-        scene.find_ways(&beams.blocks, &mut beams.found);
-        for &m in &beams.found.wires {
+        beams.found.find(scene, &beams.blocks);
+        for &m in beams.found.wires() {
             let way = scene.way(&scene.members[m as usize]);
             beams.wires.extend(way.windows(2).map(|w| (w[0], w[1])));
         }
@@ -112,7 +112,7 @@ impl Scape {
 
     /// Whether block `b` fades in the FSN view's search: it neither matches nor leads to a match.
     pub(super) fn search_faded(&self, b: u32) -> bool {
-        self.beams.found.bright.get(b as usize).is_some_and(|&bright| !bright)
+        self.beams.found.faded(b)
     }
 
     /// Whether the FSN view's search has a match to go to.

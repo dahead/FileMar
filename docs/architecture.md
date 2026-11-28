@@ -857,6 +857,14 @@ computer none of, so the bar passed its total (`9baa50fc`); a top-level source r
 itself was not settled in the count, so the bar ended at 0 of its items (`c06d0e03`). Left as it is: the count thread
 can read a source after the transfer has moved it away and count it as nothing, so a move's items can end above the
 total; that is the parallel count's design (the first byte is copied at once), not a booking error.
+(c) Each inherent impl is in its type's file. `Scene`'s foreign impls went to the types their files own:
+`Hinterland::place` (behind), `Found::find` (found, now with private fields), `Step::take` (steps, its helpers
+functions over `&Scene`), `route::leg`/`route::route` and `fsn::build` (functions; the FSN layout writes the scene's
+geometry like the default layout). `Room::build` is `Style::lay_out`. `archive` is a facade over leaves (`path`,
+`entry`, `index`, `write` for extraction's writing, `walk` for compression's source walk, `cache::open_cached` instead
+of `ArchiveIndex::open_cached`), which ended its sibling cycles `extract` ↔ `tar` and `compress` ↔ `write_tar`.
+`Settings` and all its methods are in `settings::record` (the rules' exceptions name that path now), `store` keeps
+`ImportError`.
 
 Tags: `done-arch-check` (M0), `done-arch-core-graph` (M1), `done-arch-core` (M2), `done-arch-crates` (M3),
 `done-arch-adapters` (M4), `done-arch-app-base` (M5), `done-arch-services` (M6), `done-arch-list` (M7),

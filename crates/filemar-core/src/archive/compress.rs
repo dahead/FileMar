@@ -8,11 +8,11 @@
 
 use super::meter::Meter;
 use super::source::Source;
-use super::unix_to_dos;
+use super::walk::{Item, Skipped, Walk};
 use crate::control::Control;
 use crate::dir_reader::unix_secs;
 use crate::file_ops::scan::totals;
-use crate::file_ops::{OpError, OpOutcome, Phase, Progress};
+use crate::file_ops::{OpOutcome, Phase, Progress};
 use crate::naming::split_name;
 use crate::place::ArchiveFormat;
 use crate::vfs::Files;
@@ -20,7 +20,6 @@ use std::cell::Cell;
 use std::fs::{self, File};
 use std::io::{self, BufWriter, Write};
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
 use zip::write::SimpleFileOptions;
 
 /// The level used when none is given.
@@ -48,9 +47,6 @@ pub fn archive_name(dir: &Path, sources: &[PathBuf], format: ArchiveFormat) -> P
 /// Bytes a tar stream adds per item at most: its header block and the padding of its data to a whole block.
 const TAR_ITEM_OVERHEAD: u64 = 1024;
 
-/// Items that are not in the archive, each with the reason.
-pub type Skipped = Vec<OpError>;
-
 /// Writes `sources` into the new archive `target` (`level` 0–9, `None`: [`DEFAULT_LEVEL`]), reporting bytes read to
 /// `progress`. Returns what had to be left out. A partial archive is deleted on error or cancellation. 7z cannot
 /// be written.
@@ -73,7 +69,7 @@ pub(crate) fn compress(
     let file = File::options().write(true).create_new(true).open(target)?;
     let level = level.unwrap_or(DEFAULT_LEVEL).min(9);
     let meter = Meter { control, progress, files };
-    let walk = Walk { sources, target, meter, skipped: Mutex::default() };
+    let walk = Walk::new(sources, target, meter);
     let result = match format {
         ArchiveFormat::Zip => write_zip(&walk, file, level),
         _ => super::write_tar::write(format, &walk, file, level, bytes + items * TAR_ITEM_OVERHEAD),
@@ -82,7 +78,7 @@ pub(crate) fn compress(
         let _ = fs::remove_file(target);
         return Err(e);
     }
-    Ok(walk.skipped.into_inner().unwrap_or_else(std::sync::PoisonError::into_inner))
+    Ok(walk.into_skipped())
 }
 
 /// [`compress`] as the work of a job; its outcome lists the archive (undone by moving it to the trash).
@@ -107,101 +103,6 @@ pub fn compress_job(
     outcome
 }
 
-/// The items to write and where their progress goes.
-pub(super) struct Walk<'a> {
-    pub sources: &'a [PathBuf],
-    /// The archive itself is never written into itself.
-    pub target: &'a Path,
-    pub(crate) meter: Meter<'a>,
-    /// What was left out so far (the tar.zst writer walks on a thread of its own).
-    skipped: Mutex<Skipped>,
-}
-
-/// One item to write: its path on disk, its name in the archive and its metadata.
-pub(super) enum Item {
-    Dir(String, fs::Metadata),
-    /// An opened file and its path: an item that cannot be read never starts an entry.
-    File(File, PathBuf, String, fs::Metadata),
-    /// A symbolic link and its target text.
-    Link(PathBuf, String, fs::Metadata),
-}
-
-impl Walk<'_> {
-    /// Leaves `path` out of the archive and remembers why.
-    pub fn skip(&self, path: &Path, reason: impl ToString) {
-        let mut skipped = self.skipped.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        skipped.push(OpError::new(path.to_path_buf(), reason.to_string()));
-    }
-
-    /// Visits every folder, file and link below the sources, depth first in name order. An error of `visit` ends
-    /// the walk (the archive cannot be written); an item that cannot be read is skipped.
-    pub fn each(&self, mut visit: impl FnMut(Item) -> io::Result<()>) -> io::Result<()> {
-        // (path on disk, name in the archive)
-        let mut stack: Vec<(PathBuf, String)> = self.sources.iter().map(|p| (p.clone(), source_name(p))).collect();
-        stack.reverse();
-        while let Some((path, name)) = stack.pop() {
-            self.meter.control.checkpoint()?;
-            if path == self.target {
-                continue;
-            }
-            self.meter.progress.set_current(&path);
-            self.meter.progress.add_items(1);
-            let meta = match fs::symlink_metadata(&path) {
-                Ok(meta) => meta,
-                Err(e) => {
-                    self.skip(&path, e);
-                    continue;
-                }
-            };
-            if meta.is_dir() {
-                // A folder that cannot be read is stored empty.
-                let mut children: Vec<_> = match fs::read_dir(&path) {
-                    Ok(entries) => entries.filter_map(Result::ok).map(|e| e.file_name()).collect(),
-                    Err(e) => {
-                        self.skip(&path, e);
-                        Vec::new()
-                    }
-                };
-                children.sort();
-                for child in children.into_iter().rev() {
-                    let child_name = format!("{name}/{}", child.to_string_lossy());
-                    stack.push((path.join(child), child_name));
-                }
-                visit(Item::Dir(name, meta))?;
-            } else if meta.is_file() {
-                match File::open(&path) {
-                    Ok(file) => visit(Item::File(file, path, name, meta))?,
-                    Err(e) => self.skip(&path, e),
-                }
-            } else if meta.file_type().is_symlink() {
-                visit(Item::Link(path, name, meta))?;
-            } else {
-                // A pipe, a socket, a device: reading one would never end.
-                self.skip(&path, crate::i18n::t("archive.not_file_folder_not"));
-            }
-        }
-        Ok(())
-    }
-}
-
-/// The name of a source in the archive: its file name, for a drive or share root the drive letter or share name.
-/// (A root has no file name; its entries got absolute paths, `/Windows/...`.)
-pub(super) fn source_name(path: &Path) -> String {
-    use std::path::{Component, Prefix};
-    if let Some(name) = path.file_name() {
-        return name.to_string_lossy().into_owned();
-    }
-    let prefix = path.components().find_map(|c| match c {
-        Component::Prefix(p) => match p.kind() {
-            Prefix::Disk(d) | Prefix::VerbatimDisk(d) => Some(char::from(d).to_string()),
-            Prefix::UNC(_, share) | Prefix::VerbatimUNC(_, share) => Some(share.to_string_lossy().into_owned()),
-            _ => None,
-        },
-        _ => None,
-    });
-    prefix.unwrap_or_else(|| "root".to_owned())
-}
-
 fn write_zip(walk: &Walk, file: File, level: u32) -> io::Result<()> {
     let mut zip = zip::ZipWriter::new(BufWriter::new(file));
     let base = match level {
@@ -219,7 +120,8 @@ fn write_zip(walk: &Walk, file: File, level: u32) -> io::Result<()> {
             Item::File(file, path, name, meta) => {
                 zip.start_file(name, options).map_err(io::Error::other)?;
                 let failed = Cell::new(None);
-                let copied = io::copy(&mut walk.meter.reader(Source::new(file, meta.len(), false, &failed)), &mut zip);
+                let copied =
+                    io::copy(&mut walk.meter().reader(Source::new(file, meta.len(), false, &failed)), &mut zip);
                 match (copied, failed.take()) {
                     (Ok(_), _) => Ok(()),
                     // The file itself failed: its entry goes, the archive goes on.
@@ -241,4 +143,23 @@ fn write_zip(walk: &Walk, file: File, level: u32) -> io::Result<()> {
         }
     })?;
     zip.finish().map_err(io::Error::other)?.flush()
+}
+
+fn unix_to_dos(secs: i64) -> zip::DateTime {
+    use chrono::{Datelike, Local, TimeZone, Timelike};
+    Local
+        .timestamp_opt(secs, 0)
+        .single()
+        .and_then(|t| {
+            zip::DateTime::from_date_and_time(
+                t.year().clamp(1980, 2107) as u16,
+                t.month() as u8,
+                t.day() as u8,
+                t.hour() as u8,
+                t.minute() as u8,
+                t.second() as u8,
+            )
+            .ok()
+        })
+        .unwrap_or_default()
 }

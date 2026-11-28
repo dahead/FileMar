@@ -6,6 +6,7 @@ use super::Scape;
 use crate::list::view_cx::{ViewMut, ViewRead};
 use crate::theme::scape as sm;
 use filemar_core::scape::math::Vec3;
+use filemar_core::scape::route;
 use filemar_core::scape::scene::Owner;
 use std::ffi::OsString;
 use std::path::{Component, Path, PathBuf};
@@ -70,7 +71,7 @@ impl Scape {
                 continue;
             };
             let scene = &self.scene;
-            let Some((road, points)) = scene.leg(child) else { continue };
+            let Some((road, points)) = route::leg(scene, child) else { continue };
             if scene.roads[road as usize].parent == parent {
                 lines.extend(points.windows(2).map(|w| (w[0], w[1])));
             }

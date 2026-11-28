@@ -78,6 +78,95 @@ impl Hinterland {
         let siblings = 1..1 + self.before + self.after;
         siblings.map(|i| i as u32).find(|&i| self.entries[i as usize].os_name == name)
     }
+
+    /// Places this hinterland in `scene` (aged as of `now`): the parent's platform centered behind the overview
+    /// pose, the siblings in the shown folder's row beyond both sides of everything placed so far.
+    pub fn place(&self, scene: &mut Scene, now: i64) {
+        let Some(root) = scene.blocks.first().copied() else { return };
+        let (x0, x1) = scene
+            .blocks
+            .iter()
+            .fold((f32::INFINITY, f32::NEG_INFINITY), |(lo, hi), b| (lo.min(b.aabb.min.x), hi.max(b.aabb.max.x)));
+        let files = self.entries.len() - 1 - self.before - self.after;
+        let cols = (files as f32).sqrt().ceil().max(1.0) as usize;
+        let rows = files.div_ceil(cols).max(1);
+        let (w, d) = (
+            (cols as f32 * CELL + 2.0 * MARGIN).max(MIN_PLATFORM),
+            (rows as f32 * CELL + 2.0 * MARGIN).max(MIN_PLATFORM),
+        );
+        let front = root.aabb.max.z;
+        let back = (view::overview(scene).pos.z + BEHIND_GAP).max(front + MIN_BEHIND);
+        let cx = (root.aabb.min.x + root.aabb.max.x) * 0.5;
+        let ph = platform_height(Some(self.files_size));
+        let parent = scene.blocks.len() as u32;
+        let platform = Aabb { min: vec3(cx - w / 2.0, 0.0, back), max: vec3(cx + w / 2.0, ph, back + d) };
+        let aged = |i: usize| patina(self.entries[i].modified, now);
+        scene.blocks.push(Block {
+            aabb: platform,
+            owner: Owner::Behind(0),
+            look: Look::Platform { read: true },
+            patina: aged(0),
+            flags: 0,
+        });
+        let mut bounds = platform;
+        let first_file = 1 + self.before + self.after;
+        for (k, i) in (first_file..self.entries.len()).enumerate() {
+            let BehindKind::File(class) = self.entries[i].kind else { continue };
+            let (col, row) = (k % cols, k / cols);
+            let x = platform.min.x + MARGIN + CELL * (col as f32 + 0.5);
+            let z = platform.min.z + MARGIN + CELL * (row as f32 + 0.5);
+            let top = ph + file_height(self.entries[i].size);
+            let aabb = Aabb {
+                min: vec3(x - BLOCK / 2.0, ph, z - BLOCK / 2.0),
+                max: vec3(x + BLOCK / 2.0, top, z + BLOCK / 2.0),
+            };
+            bounds = bounds.union(&aabb);
+            let (owner, look) = (Owner::Behind(i as u32), Look::File(class));
+            scene.blocks.push(Block { aabb, owner, look, patina: aged(i), flags: 0 });
+        }
+        let (size, more) = (Some(self.files_size), self.more);
+        scene.groups.push(Group { bounds, first: parent, end: scene.blocks.len() as u32, more, size, exact: false });
+
+        // The siblings before the shown folder stand left of everything (the nearest closest), those after it right.
+        let lane = (front + back) * 0.5;
+        let sign_z = (lane + front) * 0.5;
+        let (start, lane_at) = (vec3(cx, LINK_Y, back), |x: f32| vec3(x, LINK_Y, lane));
+        let way = |scene: &mut Scene, x: f32| scene.add_way(&[start, lane_at(cx), lane_at(x), vec3(x, LINK_Y, front)]);
+        let way0 = way(scene, cx);
+        let mut members = vec![Member { block: 0, sign: vec3(cx, LINK_Y, sign_z), way: way0 }];
+        let (mut lo, mut hi) = (cx.min(x0), cx.max(x1));
+        let step = MIN_PLATFORM + SIBLING_GAP;
+        let left = (1..1 + self.before)
+            .rev()
+            .enumerate()
+            .map(|(k, i)| (i, x0 - SIBLING_GAP - step * k as f32 - MIN_PLATFORM / 2.0));
+        let right = (1 + self.before..first_file)
+            .enumerate()
+            .map(|(k, i)| (i, x1 + SIBLING_GAP + step * k as f32 + MIN_PLATFORM / 2.0));
+        let sibling_h = platform_height(None);
+        for (i, x) in left.chain(right) {
+            let aabb = Aabb {
+                min: vec3(x - MIN_PLATFORM / 2.0, 0.0, front - MIN_PLATFORM),
+                max: vec3(x + MIN_PLATFORM / 2.0, sibling_h, front),
+            };
+            let b = scene.blocks.len() as u32;
+            let look = Look::Platform { read: false };
+            scene.blocks.push(Block { aabb, owner: Owner::Behind(i as u32), look, patina: aged(i), flags: 0 });
+            scene.groups.push(Group { bounds: aabb, first: b, end: b + 1, more: 0, size: None, exact: false });
+            let way = way(scene, x);
+            members.push(Member { block: b, sign: vec3(x, LINK_Y, sign_z), way });
+            (lo, hi) = (lo.min(x), hi.max(x));
+        }
+        let mut lines = vec![[vec3(cx, LINK_Y, back), vec3(cx, LINK_Y, lane)]];
+        lines.extend(members.iter().map(|m| [vec3(m.sign.x, LINK_Y, lane), vec3(m.sign.x, LINK_Y, front)]));
+        lines.push([vec3(lo, LINK_Y, lane), vec3(hi, LINK_Y, lane)]);
+        let road = scene.roads.len() as u32;
+        let links = (scene.links.len() as u32, (scene.links.len() + lines.len()) as u32);
+        scene.links.extend(lines.into_iter().map(|[a, b]| Link { a, b, road, dashed: false }));
+        let member_range = (scene.members.len() as u32, (scene.members.len() + members.len()) as u32);
+        scene.members.extend(members);
+        scene.roads.push(Road { parent, links, members: member_range });
+    }
 }
 
 /// Reads the parent of `folder` (`None`: it has none, or it cannot be read).
@@ -131,95 +220,4 @@ pub fn read(
     entries.extend(after);
     entries.extend(files);
     Ok(Some(Hinterland { parent: parent.to_path_buf(), entries, before: b, after: a, more, files_size }))
-}
-
-impl Scene {
-    /// Places the hinterland `h` (aged as of `now`): the parent's platform centered behind the overview pose, the
-    /// siblings in the shown folder's row beyond both sides of everything placed so far.
-    pub fn add_hinterland(&mut self, h: &Hinterland, now: i64) {
-        let Some(root) = self.blocks.first().copied() else { return };
-        let (x0, x1) = self
-            .blocks
-            .iter()
-            .fold((f32::INFINITY, f32::NEG_INFINITY), |(lo, hi), b| (lo.min(b.aabb.min.x), hi.max(b.aabb.max.x)));
-        let files = h.entries.len() - 1 - h.before - h.after;
-        let cols = (files as f32).sqrt().ceil().max(1.0) as usize;
-        let rows = files.div_ceil(cols).max(1);
-        let (w, d) = (
-            (cols as f32 * CELL + 2.0 * MARGIN).max(MIN_PLATFORM),
-            (rows as f32 * CELL + 2.0 * MARGIN).max(MIN_PLATFORM),
-        );
-        let front = root.aabb.max.z;
-        let back = (view::overview(self).pos.z + BEHIND_GAP).max(front + MIN_BEHIND);
-        let cx = (root.aabb.min.x + root.aabb.max.x) * 0.5;
-        let ph = platform_height(Some(h.files_size));
-        let parent = self.blocks.len() as u32;
-        let platform = Aabb { min: vec3(cx - w / 2.0, 0.0, back), max: vec3(cx + w / 2.0, ph, back + d) };
-        let aged = |i: usize| patina(h.entries[i].modified, now);
-        self.blocks.push(Block {
-            aabb: platform,
-            owner: Owner::Behind(0),
-            look: Look::Platform { read: true },
-            patina: aged(0),
-            flags: 0,
-        });
-        let mut bounds = platform;
-        let first_file = 1 + h.before + h.after;
-        for (k, i) in (first_file..h.entries.len()).enumerate() {
-            let BehindKind::File(class) = h.entries[i].kind else { continue };
-            let (col, row) = (k % cols, k / cols);
-            let x = platform.min.x + MARGIN + CELL * (col as f32 + 0.5);
-            let z = platform.min.z + MARGIN + CELL * (row as f32 + 0.5);
-            let top = ph + file_height(h.entries[i].size);
-            let aabb = Aabb {
-                min: vec3(x - BLOCK / 2.0, ph, z - BLOCK / 2.0),
-                max: vec3(x + BLOCK / 2.0, top, z + BLOCK / 2.0),
-            };
-            bounds = bounds.union(&aabb);
-            let (owner, look) = (Owner::Behind(i as u32), Look::File(class));
-            self.blocks.push(Block { aabb, owner, look, patina: aged(i), flags: 0 });
-        }
-        let (size, more) = (Some(h.files_size), h.more);
-        self.groups.push(Group { bounds, first: parent, end: self.blocks.len() as u32, more, size, exact: false });
-
-        // The siblings before the shown folder stand left of everything (the nearest closest), those after it right.
-        let lane = (front + back) * 0.5;
-        let sign_z = (lane + front) * 0.5;
-        let (start, lane_at) = (vec3(cx, LINK_Y, back), |x: f32| vec3(x, LINK_Y, lane));
-        let way = |scene: &mut Scene, x: f32| scene.add_way(&[start, lane_at(cx), lane_at(x), vec3(x, LINK_Y, front)]);
-        let way0 = way(self, cx);
-        let mut members = vec![Member { block: 0, sign: vec3(cx, LINK_Y, sign_z), way: way0 }];
-        let (mut lo, mut hi) = (cx.min(x0), cx.max(x1));
-        let step = MIN_PLATFORM + SIBLING_GAP;
-        let left = (1..1 + h.before)
-            .rev()
-            .enumerate()
-            .map(|(k, i)| (i, x0 - SIBLING_GAP - step * k as f32 - MIN_PLATFORM / 2.0));
-        let right = (1 + h.before..first_file)
-            .enumerate()
-            .map(|(k, i)| (i, x1 + SIBLING_GAP + step * k as f32 + MIN_PLATFORM / 2.0));
-        let sibling_h = platform_height(None);
-        for (i, x) in left.chain(right) {
-            let aabb = Aabb {
-                min: vec3(x - MIN_PLATFORM / 2.0, 0.0, front - MIN_PLATFORM),
-                max: vec3(x + MIN_PLATFORM / 2.0, sibling_h, front),
-            };
-            let b = self.blocks.len() as u32;
-            let look = Look::Platform { read: false };
-            self.blocks.push(Block { aabb, owner: Owner::Behind(i as u32), look, patina: aged(i), flags: 0 });
-            self.groups.push(Group { bounds: aabb, first: b, end: b + 1, more: 0, size: None, exact: false });
-            let way = way(self, x);
-            members.push(Member { block: b, sign: vec3(x, LINK_Y, sign_z), way });
-            (lo, hi) = (lo.min(x), hi.max(x));
-        }
-        let mut lines = vec![[vec3(cx, LINK_Y, back), vec3(cx, LINK_Y, lane)]];
-        lines.extend(members.iter().map(|m| [vec3(m.sign.x, LINK_Y, lane), vec3(m.sign.x, LINK_Y, front)]));
-        lines.push([vec3(lo, LINK_Y, lane), vec3(hi, LINK_Y, lane)]);
-        let road = self.roads.len() as u32;
-        let links = (self.links.len() as u32, (self.links.len() + lines.len()) as u32);
-        self.links.extend(lines.into_iter().map(|[a, b]| Link { a, b, road, dashed: false }));
-        let member_range = (self.members.len() as u32, (self.members.len() + members.len()) as u32);
-        self.members.extend(members);
-        self.roads.push(Road { parent, links, members: member_range });
-    }
 }

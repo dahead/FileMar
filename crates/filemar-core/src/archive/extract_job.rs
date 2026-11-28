@@ -2,8 +2,9 @@
 //! every archive is extracted with byte progress. The created top-level items are undone by moving them to the
 //! trash.
 
+use super::cache::open_cached;
 use super::extract::{extract_here, extract_with};
-use super::{ArchiveIndex, ExtractResult};
+use super::write::ExtractResult;
 use crate::control::Control;
 use crate::file_ops::{OpOutcome, Phase, Progress};
 use crate::place::ArchiveFormat;
@@ -19,7 +20,7 @@ pub(crate) fn extracted_size(archive: &Path, control: &Control) -> io::Result<u6
             .map_err(io::Error::other)?;
         return Ok(reader.archive().files.iter().filter(|f| !f.is_directory()).map(|f| f.size()).sum());
     }
-    let index = ArchiveIndex::open_cached(archive, control)?;
+    let index = open_cached(archive, control)?;
     Ok(index.entries.iter().filter(|e| !e.is_dir).map(|e| e.size).sum())
 }
 

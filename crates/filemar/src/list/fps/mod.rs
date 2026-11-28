@@ -231,7 +231,7 @@ impl Fps {
             Vec::new()
         };
         let style = Style::new(self.seed(&vcx.read()), files.len());
-        self.room = Room::build(out, &doors, &files, style, keep);
+        self.room = style.lay_out(out, &doors, &files, keep);
         self.spot_names.clear();
         self.spot_names.extend(self.room.spots.iter().map(|s| vcx.core.name_key(s.item)));
         self.light = self.light(&vcx.read(), &w);

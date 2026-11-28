@@ -78,7 +78,7 @@ impl Scape {
         vcx.request(ListRequest::EndTypeAhead);
         // A scene older than the view would name other items; the next frame builds the current one.
         if self.built == Some(self.scene_key(&vcx.read()))
-            && let Some(b) = self.scene.step(self.current(&vcx.read()), step)
+            && let Some(b) = step.take(&self.scene, self.current(&vcx.read()))
         {
             vcx.core.keyboard_focus = true;
             self.go_to(vcx, b, cx);
@@ -200,7 +200,7 @@ impl Scape {
     /// The FSN view's scene of the shown items.
     pub(super) fn build(&self, vcx: &ViewRead<'_>, now: i64) -> Scene {
         let shown = super::Shown { list: vcx };
-        Scene::build_fsn(&shown, self.tree.as_deref(), now, &self.pruned_owners(vcx))
+        filemar_core::scape::fsn::build(&shown, self.tree.as_deref(), now, &self.pruned_owners(vcx))
     }
 
     /// The scene was rebuilt after a prune or unprune: the tree glides from where it stood in `old` into its new

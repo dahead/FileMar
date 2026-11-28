@@ -32,9 +32,7 @@ cycle filemar::update 2
 cycle filemar::widgets 3
 cycle filemar::widgets::menu 2
 cycle filemar::windows 3
-cycle filemar_core::archive 6
 cycle filemar_core::compare_files 3
-cycle filemar_core::settings 2
 cycle filemar_platform 10
 cycle filemar_platform::linux 6
 cycle filemar_platform::linux::clipboard 3
@@ -324,14 +322,6 @@ impl-outside filemar::Timeline crates/filemar/src/list/timeline/tips.rs 6
 impl-outside filemar::Timeline crates/filemar/src/list/timeline/zoom.rs 8
 impl-outside filemar::ViewStates crates/filemar/src/list/view.rs 3
 impl-outside filemar::preview::Preview crates/filemar/src/preview/render.rs 1
-impl-outside filemar_core::ArchiveIndex crates/filemar-core/src/archive/cache.rs 1
-impl-outside filemar_core::Room crates/filemar-core/src/fps/layout.rs 3
-impl-outside filemar_core::Scene crates/filemar-core/src/scape/behind.rs 1
-impl-outside filemar_core::Scene crates/filemar-core/src/scape/found.rs 1
-impl-outside filemar_core::Scene crates/filemar-core/src/scape/fsn.rs 2
-impl-outside filemar_core::Scene crates/filemar-core/src/scape/route.rs 2
-impl-outside filemar_core::Scene crates/filemar-core/src/scape/steps.rs 6
-impl-outside filemar_core::Settings crates/filemar-core/src/settings/store.rs 6
 mixed-fields filemar::Area 3
 mixed-fields filemar::BarState 17
 mixed-fields filemar::BatchRename 10
@@ -413,7 +403,6 @@ mixed-fields filemar_core::MapFrame 1
 mixed-fields filemar_core::Skyline 11
 mixed-fields filemar_core::Table 5
 mixed-fields filemar_core::Tree 2
-mixed-fields filemar_core::Walk 3
 mixed-fields filemar_core::compare_files::collect::Entry 2
 mixed-fields filemar_core::scape::scan::Node 11
 object-with-children filemar::Anim 1

@@ -2,8 +2,8 @@
 //! zstd encoder only pulls its input from a reader, so for tar.zst the tar stream is written on a second thread into
 //! a pipe that the encoder reads.
 
-use super::compress::{Item, Walk};
 use super::source::Source;
+use super::walk::{Item, Walk};
 use crate::place::ArchiveFormat;
 use std::cell::Cell;
 use std::fs::File;
@@ -55,7 +55,7 @@ fn tar_into<W: Write>(walk: &Walk, out: W) -> io::Result<W> {
             // Exactly the size the header announces: a file that grows meanwhile is cut, one that shrinks or fails
             // to read is filled with zeros (and reported), so the archive stays readable.
             let failed = Cell::new(None);
-            let data = walk.meter.reader(Source::new(file, meta.len(), true, &failed));
+            let data = walk.meter().reader(Source::new(file, meta.len(), true, &failed));
             tar.append_data(&mut header, name, data)?;
             if let Some(e) = failed.take() {
                 walk.skip(&path, crate::tf!("archive.stored_incomplete_rest_filled", e));
