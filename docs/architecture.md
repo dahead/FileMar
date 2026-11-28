@@ -14,13 +14,13 @@ measured at commit `0d0e358e` (2026-11-28).
 | M2 | core: objects (Term, Engine, Scene, …), facades, `pub` | done 2026-11-28 | `done-arch-core` | (a) `14cfddf7`, (b) `487a0c03`, (c) `cc4af68a`, (d) `eb22947a`, `9097dcb9`, `51d27811`, `79164433`, (e) `cbf03bd1`, (f) `c81438cb`; fixes `ec83bf6a`, `9baa50fc`, `c06d0e03` |
 | M3 | crate splits: i18n runtime, filemar-term, filemar-fs (with its ports), filemar-scenes; then ports, fs's contexts | done 2026-11-28 | `done-arch-crates` | before M3: `de4abacc`, `c294446a`, `168e2860`; (a) `c75b8729`; (b) `fda2f66b`, `980d7bed`, `4da90c23`; before (c): `9b56ff11`; (c) `8bfcea43`, `0423de26`; after (c): `f2903c2b`; (d) `5f1303c7`; (e) `9d24f22b`; (f) `84ff97c4` |
 | M4 | platform and remote adapters | done 2026-11-28 | `done-arch-adapters` | (a) `9a9afe12`, (b) `7c7aca05`, (c) `31a62317`, (d) `6ce2e7d8` |
-| M5 | app module cycles first, then app base: theme, anim, widgets, commands, shared, workers, `pub(crate)` | open | `done-arch-app-base` | – |
+| M5 | app module cycles first, then app base: theme, anim, widgets, commands, shared, workers, `pub(crate)` | done 2026-11-28 | `done-arch-app-base` | (0a) `55b9b9a8`, (0b) `b94738e5`, (0c) `afc27aa0`, (0d) `672c28b0`, (0e) `19971134`; (a) `a387a7a0`; (b) in (0a); (c) `1cd85f2d`; (d) `ba197c53`; (e) `11be69c8` |
 | M6 | app services and feature UIs (ops, icons, tabs, terminal, dialogs, prefs, …) | open | `done-arch-services` | – |
 | M7 | the file list: timing harness, ListCore, FileList, the eight views | open | `done-arch-list` | – |
 | M8 | the window: Root's parts, command routing | open | `done-arch-window` | – |
 | M9 | final: this document, CLAUDE.md summary, test plan | open | `done-arch` | – |
 
-Where to pick up: M5 (the app's module cycles first, then the app base, part E); in general the first open step, at its first open substep (part E lists them). Each finished substep adds its
+Where to pick up: M6 (the app's services and feature UIs, part E); in general the first open step, at its first open substep (part E lists them). Each finished substep adds its
 commit here and lowers the baseline.
 
 Decisions of the approval (2026-11-28):
@@ -519,21 +519,26 @@ One pattern per kind of collaboration:
 
 | layer | modules | may use |
 |---|---|---|
-| L0 base | `allocator`, `trace`, `notice`, `worker`, `persist`, `glyphs`, `theme`, `anim` | std, GPUI, core crates |
+| L0 base | `allocator`, `trace`, `notice`, `worker`, `persist`, `glyphs`, `theme`, `anim`, `format` | std, GPUI, core crates |
 | L1 controls | `commands` (registry, keys, keymap), `widgets` | L0 |
-| L2 services | `shared`, `network`, `places`, `tag_index`, `watch`, `remote_files`, `archive`, `compared`, `icons`, `launch`, `update`, `sync`, `ops` | L0–L1, listed L2 edges |
-| L3 features | `list`, `tabs`, `nav`, `find`, `sidebar`, `preview`, `shelf`, `terminal`, `jobs`, `dialogs`, `prefs`, `toolbar`, `drop` | L0–L2, listed L3 edges |
+| L2 services | `shared`, `network`, `places`, `tag_index`, `watch`, `remote_files`, `archive`, `compared`, `icons`, `launch`, `update`, `sync`, `ops`, `shelf` (the shelf's items), `window_list` (the open windows, the `Process` port) | L0–L1, listed L2 edges |
+| L3 features | `list`, `tabs`, `nav`, `find`, `sidebar`, `preview`, `shelf_view`, `terminal`, `jobs`, `dialogs`, `prefs`, `toolbar`, `drop` | L0–L2, listed L3 edges |
 | L4 window | `app` | L0–L3 |
 | L5 process | `windows`, `runner`, crate root (`main`) | everything |
 
-Allowed same-layer edges (the rest is forbidden): L0 `theme→worker`, `notice→trace`, `persist→notice`,
-`worker→notice`, `anim→theme`; L2 `shared→{places, update, network, tag_index}`, `ops→{compared, archive}`, `sync→ops`
-(today also `ops→sync`: the rsync job body becomes a job closure that `sync` hands to `ops`), `archive→remote_files`; L3
-`list→{drop, icons}`, `tabs→{list, terminal, jobs}`, `prefs→dialogs`, `shelf→drop`, `preview→list` (read-only
-facade). The back edges of A.5 become calls in the other direction: a service emits an event or takes a callback
-the window registers (e.g. `icons→app` becomes an `Icons` event the window subscribes to; `drop→app` becomes a
-`DropTarget` the window hands to the list); `widgets` gets shortcut texts and the reduce-motion flag as parameters
-instead of reading `commands` and `shared`; `notice→windows` becomes a channel the runner drains.
+Allowed same-layer edges as built in M5 (the rest is forbidden; the rules file lists them): L0 `theme→worker`,
+`notice→trace`, `persist→{notice, worker}`, `worker→{notice, trace}`, `anim→theme`; L1 `widgets→commands`; L2
+`shared→{places, update, network, tag_index}`, `places→network`, `ops→{compared, archive, shared}`, `sync→{ops,
+shared}`, `remote_files→archive`, `shelf→{shared, ops, archive, window_list}`, `window_list→compared`; L3
+`list→{drop, icons}`, `tabs→{list, terminal, jobs}`, `prefs→{dialogs, toolbar}`, `dialogs→list`, `find→list`,
+`shelf_view→{drop, toolbar}`, `preview→list` (read-only facade); L5 `runner→windows`. The back edges of A.5 became
+calls in the other direction: a lower module takes a callback or a port the layer above installs at the start (B.3
+pattern 7): `theme::read_settings_with` (the settings the base layers read, installed by `Shared`'s creator),
+`notice::start` and `remote_files::start` (the function that shows a message, asks about an upload),
+`watch::on_every_change` and the lists' `watch::Listener`s, `ops::card::on_details`,
+`list::budget::count_shown_with`, `drop::DropHost`, `shelf_view::ShelfWindow`, `window_list::Process` (what a
+window asks of the process: opening windows, the other processes, the tray, quitting; the runner implements it);
+icons wait by entity id; the rsync job is a closure `sync` hands to `ops` (`JobBody`).
 
 #### The window: Root's parts
 
@@ -694,12 +699,12 @@ session + `TermView`; `Icons` → cache + worker pool; `Shared` → see B.5.
 
 | concern | the one mechanism | checked by |
 |---|---|---|
-| background work | `worker::run`/`run_in`/`run_app`/`spawn`, streams through an owned channel and pump; long-lived service threads through a new `worker::service(name, f)` | R10 (thread spawns only in `worker.rs`, the platform adapters and the core pools) |
+| background work | `worker::run`/`run_in`/`run_app`/`spawn`/`start`, streams through an owned channel and pump; long-lived service threads through `worker::service(name, f)` | R10 (thread spawns only in `worker.rs`, the platform adapters and the core pools; the app's exit watchdog in `trace`) |
 | errors | `io::Error` with translated text; typed enums per area whose `Display` uses `t()`; one per-path `OpError` | review |
 | cancellation | `Control` and `Cancelled` | review |
 | commands and keys | registry `Cmd` → owner → `CommandTarget`; keys as `commands::key::Key` | R11 (`Key::of`), review |
-| settings | read: `Shared::settings(cx) -> &Settings`; write: `Shared::change_settings(cx, |s| …)`, which saves and bumps the version; `Shared`'s fields private | R11 (`update_global::<Shared` only in `shared.rs`) |
-| logging | `trace` (start/exit/timing) and a `log` function next to it; no `eprintln!` elsewhere | clippy `print_stderr` |
+| settings | read: `Shared::get(cx).settings()`; write: `Shared::change_settings(cx, |s| …)` (or `change_settings_if`), which applies, bumps the version and writes once per burst on the saver thread; the session through `Shared::change_session`; `Shared`'s fields private | R11 (`update_global::<Shared` only in `shared.rs`) |
+| logging | `trace` (start/exit/timing) and `trace::log` next to it, the app's one console write; the platform's `common::diagnostic` forwards to the `DiagnosticSink` the app installs (`trace::PlatformLog`); no `eprintln!` elsewhere | clippy `print_stderr` |
 | i18n | message ids with `t`/`tf!`/`tn!`/`tr_mark!` from filemar-i18n's runtime | the i18n check |
 | platform access | `filemar_platform::current()` (app only), ports passed to core | review |
 
@@ -707,7 +712,7 @@ session + `TermView`; `Icons` → cache + worker pool; `Shared` → see B.5.
 
 - platform (as built in M4), layers bottom up: `types`, `window`, `dnd`, `pty`, `preview_host` (the ports' value
   types); `common` (cfg-free, what both adapters share: `capture`, `unsupported`, `report`/`on_failure`,
-  `diagnostic` (the crate's one console write), `temp_dir` with its `TempRules` port, `trash`, `trash_folder`,
+  `diagnostic` (forwarded to the `DiagnosticSink` the app installs, `log_to`; the console before that), `temp_dir` with its `TempRules` port, `trash`, `trash_folder`,
   `thumbnail` with its decode gate, `image_util`, `virtual_folders`, `cloud_clients`, `programs`); `areas` (the app's
   OS ports: `Platform`, the area traits, `WindowChrome`; their default methods may use `common`); `linux` and
   `windows` (one `Native` adapter each, implementing the `areas` traits, fs's ports and `TempRules`); `socket_serve`
@@ -822,8 +827,8 @@ the guard now refuses. Those four uses, all planned to go in M3b:
 | 2026-11-28 | M3d: the scene models moved from core into filemar-scenes; the same static under the new crate's path | keys only | `5f1303c7` |
 | 2026-11-28 | M3f: fs's modules grouped into contexts moved datetime's, scan's and count's files, re-keying their static and thread findings | keys only | `84ff97c4` |
 | 2026-11-28 | M4b: the platform's shared modules moved into common, re-keying the statics of failure, temp and thumbnail and temp's thread place | cycle 277 → 267 (lines 36 → 35) | `7c7aca05` |
-| 2026-11-28 | M5-0c: the shelf's view moved into shelf_view and the session save into the runner's Process implementation | cycle 228 → 215 (lines 31 → 29); edge 182 → 0 (lines 19 → 0); settings-write 61 → 60 (lines 35 → 35) | pending |
-| 2026-11-28 | M5-0e: commands became a facade over cmd, table and keymap; its statics moved with Command into table | cycle 208 → 201 (lines 29 → 26); object-with-children 338 → 337 (lines 26 → 25) | pending |
+| 2026-11-28 | M5-0c: the shelf's view moved into shelf_view and the session save into the runner's Process implementation | cycle 228 → 215 (lines 31 → 29); edge 182 → 0 (lines 19 → 0); settings-write 61 → 60 (lines 35 → 35) | `afc27aa0` |
+| 2026-11-28 | M5-0e: commands became a facade over cmd, table and keymap; its statics moved with Command into table | cycle 208 → 201 (lines 29 → 26); object-with-children 338 → 337 (lines 26 → 25) | `19971134` |
 
 ### Lints
 
@@ -1054,6 +1059,63 @@ areas; neither has a baseline line left. Windows files changed beyond moved path
 `dnd/source.rs` and `dnd/wrap.rs` only import them from there), `netwatch.rs`, `drive_watch.rs` and
 `areas_programs.rs` (console output through `diagnostic`); the Windows cross-check is clean after each substep. Test
 plan: section 29.
+
+M5 notes: the baseline went from 647 lines (weight 5,921) to 510 (5,366): `edge` 336 → 0, `cycle` 253 → 201,
+`settings-write` 61 → 0, `thread` 66 → 5 (all outside the app), and `Shared`'s `type-fields`, `mixed-fields` and
+`open-object` lines are gone. The app's modules without findings are clean areas in the rules file (`format`,
+`glyphs`, `persist`, `worker`, `shared`, `network`, `places`, `watch`, `launch`, `shelf`, `windows`).
+(0) The app's top-level cycle of 35 modules is gone and every app module uses only lower layers or listed same-layer
+edges (B.4 as built). Changes against the plan: the window registry (`Windows`, `WindowInfo` with a type-erased
+`AnyWindowHandle`, `TabBundle`, `GroupInfo`, `GroupCmd`, `PeerWindow`) is the L2 service `window_list` with the
+`Process` port; `windows` (L5) keeps opening windows, the session's windows and the window side of the lower
+services' callbacks, `runner::link::ThisProcess` implements `Process`. The shelf is split into its items (`shelf`,
+L2) and its view (`shelf_view`, L3, reaching its window through `ShelfWindow`). `widgets` keeps using `commands`
+(it matches keys as `commands::key::Key`, the one key mechanism) as an allowed same-layer edge instead of getting
+shortcut texts as parameters; `commands` no longer uses `widgets` (menu folding is `widgets::menu_fold`). Moved
+down: `list::format` is the L0 module `format` (with `folder_title`), `Repaint` and `repaint_waker` are `worker`'s,
+`materialize`, `start_folder` and `disconnect` are `remote_files`'s, `takes_items` is `archive`'s,
+`current_volumes` and `update_settings` are `shared`'s, `fixed_use` is `commands::keymap`'s, the build number is the
+about page's. Order of effects that changed: a quit asked from the tray or after the last window (operations
+running) opens the question in a deferred call that reads the running count then instead of when asked (same
+frame); the lower services' callbacks run inside the same update as before. Inner cycles: `app` 26 → 21 (the 20
+children left are `Root`'s parts and the files with `impl Root` that use them; they end with M8), `ops` 7 → 5
+(`Operations`' impls in `history`, `queue`, `visible`; M6), `tabs` 4 unchanged (`Tabs`' impl in `session`, the bar
+state knowing `Tabs`; M6), `list` (M7); among the base modules `commands` (a facade over `cmd`, `table`, `keymap`;
+`Command::shortcut_label` is `keymap::shortcut_label`, `Cmd::acts_on_items` is `Command::acts_on_items`), `anim`
+(the looping indicator joined `anim.rs`) and `theme::palettes` (the table is associated constants) have none left;
+`widgets` (`TextInput`'s files) and `widgets::menu` (`PopupMenu`'s view) end with their objects in M6.
+(a) Every item and field of the app crate is `pub(crate)` (`cargo fix` with `unreachable_pub`, the fields and items
+the lint did not flag by a script), and `unreachable_pub` is on for the app.
+(c) `Shared`'s fields are private: `settings()`, `session()`, `settings_version()`, `locations()`, `config_dir()`,
+`update()`, `network()`, `tag_index()`, `is_separate()`, `system_language()`. The 61 `update_global::<Shared` sites
+outside `shared.rs` and the 44 calls of the settings window's `update_settings` were checked one by one: settings
+writes became `Shared::change_settings` (or `change_settings_if` where the old code saved only after a real change),
+session writes `Shared::change_session`. Writers that fire often: the navigation pane's and the preview's zoom
+(Ctrl+wheel, Ctrl+Plus/Minus) wrote the file once per step; the column, shelf and metro board drags write once at
+the end; the settings window's sliders commit on release and its typed fields wait 300 ms; the window geometry and
+tab changes go through the session's 1.5 s schedule. How saving works now: `change_settings` changes the settings,
+applies what follows from them (language and dates, shortcuts, sync pair folders, update checks) and bumps the
+version on the UI thread, then schedules one save 500 ms later; changes until then join it; the save hands one
+clone to the `save-settings` thread, which writes only the newest state it has; the exit writes what is pending.
+Restart as administrator and installing an update wrote the session on the UI thread before starting the new
+process; the session (and for an update the program swap) is now written on a worker, and the new process starts
+when it is done. `Shared::session_dirty` and `Shared::tray` were written but never read: gone. Left on the UI
+thread: the machine cache's first write before the event loop runs.
+(d) The app's 61 thread starts go through `worker`: `start` (the handle back; for threads whose failure the caller
+handles or ignores, as before), `spawn` (a failure is told), `service` for the long-lived ones (`save-settings`,
+`save-session`, `tag-index`, `watch`, `network-monitor`, `update-check`, `peer-requests`, `preview`, `remote-edits`,
+`tags`, `media-info`, the icon and thumbnail workers, a shell's `terminal`, `terminal-read`, `terminal-write`).
+Every name stayed; no thread had its own stack size or priority, so all keep the defaults. Different from before:
+three threads had no name and now have one (`rsync-output`, `rsync-errors`, `open-file`), and where they panicked
+when the thread could not start, an rsync run now fails with the reason and the palette's file opening tells the
+user. The exit watchdog stays in `trace` (an allowed thread place: `trace` is below `worker`).
+(e) `trace::log` is the app's one console write (also into the `FILEMAR_TRACE` log); the app's eight `eprintln!`s go
+through it with the same texts, and the platform's `common::diagnostic` forwards to the `DiagnosticSink`
+(`filemar_platform::log_to`) that `main` installs right after `trace::init` (`trace::PlatformLog`); before that it
+writes to the console. The sink is held in the platform's existing failure static, so no static was added. Left
+open: the base modules' statics (UI-thread state and render caches such as `anim::SOFTWARE`, `theme::UI_FONT`,
+`widgets::focus::REVEAL`) stay in the baseline; by the rules they would become GPUI globals, which no step plans
+yet. Test plan: section 30.
 
 Tags: `done-arch-check` (M0), `done-arch-core-graph` (M1), `done-arch-core` (M2), `done-arch-crates` (M3),
 `done-arch-adapters` (M4), `done-arch-app-base` (M5), `done-arch-services` (M6), `done-arch-list` (M7),

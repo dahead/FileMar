@@ -133,9 +133,11 @@ Crates under `crates/`:
   only). Server paths (`sftp://user@host:port/path`) travel as `PathBuf`s; a place's kind tells them apart, and
   local-only features take a `LocalPath`, which a server path never becomes.
 - `filemar`: the GPUI binary.
-  - `shared.rs` – the `Shared` GPUI global (settings, session, locations, shells, updater, network): read with
-    `Shared::get(cx)`, change with `cx.update_global::<Shared, _>(..)` then `s.save_settings(cx)`. `persist.rs`
-    saves on background threads (only the newest state is written).
+  - `shared.rs` – the `Shared` GPUI global (settings, session, locations, shells, updater, network), private
+    fields: read with `Shared::get(cx).settings()` / `.session()`, change with `Shared::change_settings(cx, |s| ..)`
+    (or `change_settings_if` when the closure says whether anything changed) and `Shared::change_session`;
+    `update_global::<Shared` only in `shared.rs`. Settings are written half a second after a change, once for a
+    burst, by `persist.rs`'s saver threads (only the newest state is written); never on the UI thread.
   - `app/` – one window, `Root`: layout, bars, menus, palette, keyboard, dialog host. What a command does is
     `Root::run_command` in `app/commands.rs`; enabled/checked state is `app/command_state.rs`. GPUI renders `Root`
     every frame, so the bars are cached views (`app/parts.rs`) rebuilt only when `Root` is notified or the window
@@ -153,7 +155,9 @@ Crates under `crates/`:
     Item indices are fs `listing::ItemIx` (tables by item: `ItemVec`), rows stay `usize`. An index kept past
     the current call carries the `content::IndexStamp` it was made for: one item as an `ItemRef`, read through
     `ListCore::resolve`; a worker's batch or a table with one stamp, applied or read only if `ListCore::accepts`.
-  - `tabs/` tabs, groups and split pairs with the animated tab bar; `windows/` open windows and session saving;
+  - `tabs/` tabs, groups and split pairs with the animated tab bar; `window_list` the open windows'
+    registry and the `Process` port (what a window asks of the process, implemented by `runner/`); `windows/`
+    opening windows, the session's windows, the window side of lower services' callbacks;
     `runner/` single instance, tray, peers (other filemar processes), exit/restart; `ops/` background file
     operations, conflicts, undo and the per-drive job queue; `jobs/` the jobs tab (`::Jobs`); `terminal/` embedded
     shells (emulator in filemar-term, PTY/ConPTY via `Platform::spawn_shell`); `icons/` icon/thumbnail cache on workers;
@@ -161,7 +165,8 @@ Crates under `crates/`:
     palettes and `theme::metrics` (all sizes and durations); `anim.rs` the interruptible ease-out animation.
   - `nav/` the navigation bar (address breadcrumbs, folder picker, typed paths); `sidebar/` the navigation pane;
     `find/` search box, filter field and quick filter chips; `prefs/` the settings window (instant-apply pages);
-    `dialogs/` modal dialogs; `preview/` preview pane and quick look; `shelf/` the session-wide shelf; `sync/`
+    `dialogs/` modal dialogs; `preview/` preview pane and quick look; `shelf/` the session-wide shelf,
+    `shelf_view/` the shelf as a window shows it; `sync/`
     rsync pairs; `update/` self-update.
   - Virtual tabs use `::` paths: `::Jobs`, `::Compare:<id>`, `::Tag:<name>`.
 - Windows resources (icon, version info) are embedded by `crates/filemar/build.rs` from `assets/windows/`; the
@@ -170,9 +175,12 @@ Crates under `crates/`:
 ## GPUI rules
 
 - Background threads never touch GPUI state: they send a message and wake a foreground task (`cx.spawn`).
-- One-off background work goes through `worker::run` / `run_in` / `run_app` (a named thread, its result handed to
-  a `done` on the UI thread as `Option<T>`, `None` when the thread could not start or died) or `worker::spawn` (no
-  result); streams use the list's `Async` pump. Never block GPUI's background executor.
+- Every app thread starts in `worker.rs`: one-off work through `worker::run` / `run_in` / `run_app` (a named
+  thread, its result handed to a `done` on the UI thread as `Option<T>`, `None` when the thread could not start or
+  died), `worker::spawn` (no result, a failure is told) or `worker::start` (the handle back); long-lived threads
+  through `worker::service`; streams use the list's `Async` pump. Never block GPUI's background executor.
+- Logging: `trace::log` (the app's one console write, also into the `FILEMAR_TRACE` log); no `eprintln!` elsewhere.
+  The platform's diagnostics reach it through the `DiagnosticSink` installed at the start.
 - Shared state lives in GPUI globals (`Shared`, `Keymap`, `Operations`, `Icons`). A process-wide `static` lock only
   where a worker thread or code before GPUI runs must reach it, with a comment saying which.
 - The platform only through `filemar_platform::current()`; no fields or parameters carry it in the app crate.

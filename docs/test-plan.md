@@ -678,3 +678,53 @@ app wires to the platform at start; the agent itself is found as before.
   - [ ] Extract a file from an archive and open it, then quit – **the private temporary folder
     (`/tmp/filemar-<pid>-…`) is gone**; kill a running filemar (`kill -9`), start another – **the killed one's
     folder is removed** (`common/temp_dir.rs`).
+
+## 30. The app's base: cycles, `Shared`, threads, logging (M5 of the architecture migration)
+
+Covers `55b9b9a8` … the M5 record commit, tag `done-arch-app-base`; bisect from `done-arch-adapters`. Nothing the user
+sees was meant to change; these are the paths whose wiring did. Linux first, then the Windows VM for the items
+marked (W).
+- Settings are written once per burst, half a second after the first change, on the saver thread (`1cd85f2d`):
+  - [ ] Ctrl+mouse wheel over the navigation pane and over the preview's text, several quick steps, then quit at
+    once – **the last size comes back after a restart**; `settings.toml` changes about twice a second while
+    the wheel turns (`ls -l --time-style=full-iso` in the config folder), not once per step.
+  - [ ] Change a setting in the settings window (a checkbox, a theme, a typed field) and kill filemar within half a
+    second (`kill -9`) – the change may be lost (expected); a normal quit right after it – **kept**.
+  - [ ] Drag the right column's width, the shelf's height, the metro board's width – **kept after a restart**;
+    drag without changing anything – **no write** (the file's time stays).
+  - [ ] Settings with values the file could not hold at the start (an unknown key in `settings.toml`) – **the card
+    says so, and the file is written clean right after the start**.
+  - [ ] Help → Restart as administrator (W) and installing a downloaded update – **every window and tab comes
+    back** (the session is now written on a worker before the new process starts); an update whose program file
+    cannot be replaced (W: open the exe's folder read-only) – **the updates page says why, filemar stays**.
+- Windows and processes (`afc27aa0`):
+  - [ ] Drag a tab out into a new window, onto another window, onto a window of a second filemar process (single
+    instance off), merge a window into another – **as before**; "Move to window" menus list this process' and the
+    other process' windows.
+  - [ ] The settings' tab groups page: rename, recolor, move groups in this window, another window and a window of
+    the other process – **applied there**.
+  - [ ] Close the last window with a copy running – **asks "Quit when finished" / "Cancel and quit"**; both
+    answers work; File → Exit the same.
+  - [ ] Close windows into the tray (W, run in background on), reopen from the tray, Reopen closed window –
+    **as before**; quit and start – **every window and the tray windows come back**.
+  - [ ] A message from a worker (a failed copy into a read-only folder) – **shown in the window used last**.
+  - [ ] Edit a file opened from an SFTP server, close its tab, save it in the editor – **the window used last asks
+    whether to upload**.
+  - [ ] Expand folders in the navigation pane, create and delete files in them from a terminal – **the pane's rows
+    follow**; a file list showing the folder follows as well.
+  - [ ] Open a dozen large folders in background tabs (memory budget) – **tabs on screen keep their listing,
+    background ones read again when shown**.
+- Drag and drop and the shelf (`afc27aa0`):
+  - [ ] Drop files on a folder (copy, move with Shift, a link where the keys ask for one), on a tag in the navigation pane, on
+    the shelf's button, drop zone and panel, drag items out of a ZIP file onto a folder – **as before**; drag a
+    tab of another window over a folder – **no highlight, the tab moves**.
+  - [ ] The shelf panel: its commands (Copy here, Move here, Clear), double click on an item (shows it in its
+    folder), the footer's target folder, icons appearing – **as before**.
+  - [ ] Details… on a finished comparison's card and in the jobs view – **opens the result as a tab**.
+  - [ ] A sync pair (rsync): run it, cancel it, a failing run – **card, progress and the pair's last run as before**.
+- Threads and logging (`ba197c53`, `11be69c8`):
+  - [ ] A debug build started from a terminal: the console shows the same lines as before (e.g. start with a
+    second instance and single instance off: "single instance unavailable …" when the socket is taken).
+  - [ ] `FILEMAR_TRACE=/tmp/trace.log`: the trace has the start steps and now also every logged line (a failed
+    copy's notice, the platform's diagnostics).
+  - [ ] Open a file from Recent files in the command palette – **opens** (its thread has a name now).
