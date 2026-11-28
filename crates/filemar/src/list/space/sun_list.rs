@@ -13,7 +13,7 @@ use super::Space;
 use super::{Hit, NONE};
 use crate::list::view_cx::ViewRead;
 use crate::theme::space::{self as ts, SpaceColors};
-use filemar_fs::disk_usage::{NodeKind, UsageTree};
+use filemar_fs::usage::{NodeKind, UsageTree};
 
 impl Space {
     /// Splits the view into the chart and the side list; returns the chart's area.

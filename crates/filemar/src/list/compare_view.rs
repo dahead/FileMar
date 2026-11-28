@@ -1,6 +1,6 @@
 //! The result of "Compare files" as a folder (`::Compare:12`, opened by "Details…"): the compared files themselves
 //! in the normal list, item `i` being file `i` of the result as it stands now (files deleted, moved or replaced
-//! with hard links leave it when it is read again; core `compare_files::current`), with their real paths (Folder
+//! with hard links leave it when it is read again; fs's `compare::current_presence`), with their real paths (Folder
 //! column), grouped by
 //! duplicate group with "Group by" (the view's own grouping: each header names the group's hash, count and size,
 //! the unique files form the last group) and a Hash column. The view has a fixed look of its own that is never
@@ -12,12 +12,12 @@ use super::receive::Async;
 use crate::compared::{SharedResult, Shown};
 use filemar_core::folder_view::Look;
 use filemar_core::settings::{Column, ViewMode};
-use filemar_fs::compare_files::CompareResult;
+use filemar_fs::compare::CompareResult;
 use filemar_fs::control::Control;
-use filemar_fs::hash::HashAlgorithm;
 use filemar_fs::listing::GroupBy;
 use filemar_fs::listing::{ItemIx, ItemVec};
 use filemar_fs::listing::{SortKey, SortOrder};
+use filemar_fs::usage::HashAlgorithm;
 use gpui::Context;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -140,7 +140,7 @@ impl FileList {
     pub(super) fn compared_hash(&self, i: ItemIx, out: &mut String) {
         out.clear();
         if let Some(hash) = self.compare_result().and_then(|r| r.files.get(i.as_usize())).and_then(|f| f.hash) {
-            out.push_str(&filemar_fs::hash::to_hex(&hash[..8]));
+            out.push_str(&filemar_fs::usage::to_hex(&hash[..8]));
             out.push('…');
         }
     }
@@ -196,7 +196,7 @@ impl FileList {
         let send = self.sender();
         let spawned = std::thread::Builder::new().name("checksums".into()).spawn(move || {
             for (i, path) in paths {
-                let value = filemar_fs::hash::file_hash(&path, algorithm, &control, &mut |_| {});
+                let value = filemar_fs::usage::file_hash(&path, algorithm, &control, &mut |_| {});
                 if control.is_cancelled() {
                     return;
                 }

@@ -13,7 +13,7 @@ use crate::theme::metrics as m;
 use crate::widgets::cursor::{Move, page_rows};
 use crate::windows::{self, TabBundle, WindowInfo};
 use filemar_core::session::{WindowGeometry, WindowSession};
-use filemar_fs::place::Place;
+use filemar_fs::path::Place;
 use gpui::{App, Context, Entity, FocusHandle, Pixels, Subscription, Window, WindowBounds, WindowHandle};
 use std::path::PathBuf;
 

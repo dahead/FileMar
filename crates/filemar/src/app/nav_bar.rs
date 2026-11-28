@@ -143,7 +143,7 @@ impl Root {
 
     fn address_bar(
         &mut self,
-        place: &filemar_fs::place::Place,
+        place: &filemar_fs::path::Place,
         width: f32,
         p: &'static Palette,
         window: &mut Window,
@@ -186,7 +186,7 @@ impl Root {
             crate::ops::look::Icon::Jobs.element(m::ICON_SMALL, p.text_secondary).into_any_element()
         } else if kind.compare_job().is_some() {
             crate::ops::look::Icon::Compare.element(m::ICON_SMALL, p.text_secondary).into_any_element()
-        } else if *kind == filemar_fs::place::PlaceKind::Search {
+        } else if *kind == filemar_fs::path::PlaceKind::Search {
             crate::ops::look::Icon::Search.element(m::ICON_SMALL, p.text_secondary).into_any_element()
         } else {
             match super::sidebar::cached_path_icon(folder, color, m::ICON_SMALL, window, cx) {
@@ -329,7 +329,7 @@ impl Root {
 
 /// The folder's path as text (address bar style "Path as text"), shortened in the middle when it does not fit.
 fn address_path(
-    folder: &filemar_fs::place::Place,
+    folder: &filemar_fs::path::Place,
     width: f32,
     font: Option<&gpui::SharedString>,
     p: &Palette,

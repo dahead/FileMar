@@ -6,7 +6,7 @@
 use super::scan::{Needle, Scanner, Utf16Reader};
 use super::{SearchOptions, walk};
 use crate::control::Control;
-use crate::dir_reader::DirReader;
+use crate::listing::DirReader;
 use crate::listing::{ATTR_DIRECTORY, ATTR_OFFLINE, ATTR_RECALL_ON_DATA_ACCESS, ItemMeta};
 use std::ffi::OsStr;
 use std::fs::File;

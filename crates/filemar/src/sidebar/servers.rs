@@ -4,8 +4,8 @@
 
 use super::{Row, RowAction, Section, plain_row};
 use filemar_core::settings::Settings;
-use filemar_fs::remote::ServerAddress;
-use filemar_fs::remote::{RemotePath, Server};
+use filemar_fs::server::ServerAddress;
+use filemar_fs::server::{RemotePath, Server};
 use filemar_platform::PlaceIcon;
 use std::path::PathBuf;
 

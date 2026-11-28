@@ -164,7 +164,7 @@ impl Metro {
         size_human(n.size, &mut buf);
         add(&buf);
         buf.clear();
-        filemar_fs::datetime::current().write(n.modified, filemar_fs::datetime::now(), &mut buf);
+        filemar_fs::listing::date_format().write(n.modified, filemar_fs::listing::unix_now(), &mut buf);
         add(&buf);
         text
     }

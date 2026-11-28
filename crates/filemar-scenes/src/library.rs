@@ -6,7 +6,7 @@
 
 use crate::scape::FileClass;
 use filemar_fs::control::Control;
-use filemar_fs::dir_reader::DirReader;
+use filemar_fs::listing::DirReader;
 use filemar_fs::listing::{FolderPlacement, SortOrder, sort_indices};
 use filemar_fs::listing::{ItemIx, ItemVec, Listing};
 use std::io;

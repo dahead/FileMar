@@ -1,7 +1,7 @@
 //! Background file operations of the whole process (copy, move, delete, move to trash, and the other jobs of
 //! [`JobSpec`]: archives, links, new items, renames), as a GPUI global: started by any window ([`start`],
 //! [`start_job`]), each shown as a card at the bottom of one window's file list ([`card`], [`Task::card`]) and
-//! summarized in every window's status bar. Each operation runs on its own thread (`filemar_fs::file_ops`); one
+//! summarized in every window's status bar. Each operation runs on its own thread (`filemar_fs::transfer`); one
 //! foreground task polls their progress while something runs and sleeps otherwise (workers wake it through
 //! [`Wake`], and every job when it ends, so a finished job is reported at once and not with the next poll). Windows
 //! observe the global; finished operations hand their undo entry to the window that started them
@@ -29,9 +29,8 @@ pub use task::Task;
 pub use visible::expire;
 
 use filemar_core::undo::UndoEntry;
-use filemar_fs::file_ops::{self, ConflictPolicy, FixedDecision, OpContext, OpKind};
-use filemar_fs::job_queue;
-use filemar_fs::paths::PathCase;
+use filemar_fs::path::PathCase;
+use filemar_fs::transfer::{self, ConflictPolicy, FixedDecision, OpContext, OpKind};
 use filemar_i18n::t;
 use filemar_i18n::tf;
 use futures::StreamExt as _;
@@ -181,7 +180,7 @@ impl Operations {
         }
         let (conflicts, receiver) = match conflict {
             ConflictPolicy::Ask => {
-                let (handler, receiver) = file_ops::channel_handler();
+                let (handler, receiver) = transfer::channel_handler();
                 (handler, Some(receiver))
             }
             ConflictPolicy::Fixed(resolution) => {
@@ -192,7 +191,7 @@ impl Operations {
         let ctx = OpContext { case: self.case, trash, files, conflicts, hub: Some(filemar_remote::hub()) };
         let text = spec.text(filemar_platform::current().capabilities().trash_name);
         let paths = spec.drive_paths();
-        let drives = job_queue::drives(paths.iter().map(PathBuf::as_path), mounts, self.case);
+        let drives = transfer::queue_drives(paths.iter().map(PathBuf::as_path), mounts, self.case);
         let mut task = Task::new(self.next_id, origin.to_owned(), text, drives, receiver);
         if task.kind.queues(&task.drives) {
             task.waiting = Some(queue::Waiting::new(spec, ctx));
@@ -357,7 +356,7 @@ impl Operations {
 
     /// Still counting what to do (no totals yet).
     pub fn is_indeterminate(&self) -> bool {
-        self.running().all(|t| t.snapshot.phase == file_ops::Phase::Scanning)
+        self.running().all(|t| t.snapshot.phase == transfer::Phase::Scanning)
     }
 
     /// One line for the status bar.

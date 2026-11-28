@@ -1,10 +1,10 @@
 //! The treemap layout: the focus folder fills the area, its children share it as squarified rectangles whose areas
-//! are their sizes (`disk_usage::squarify`), and every folder is divided the same way inside a frame with a name
+//! are their sizes (`usage::squarify`), and every folder is divided the same way inside a frame with a name
 //! strip at its top, down to a level limit or until a folder gets too small. Children too small to see are left out
 //! (their folder's ground shows through); an empty folder's children share it equally. Rectangles are
 //! `[x, y, width, height]`.
 
-use filemar_fs::disk_usage::{NodeKind, Rect, UsageTree, squarify};
+use filemar_fs::usage::{NodeKind, Rect, UsageTree, squarify};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Cell {

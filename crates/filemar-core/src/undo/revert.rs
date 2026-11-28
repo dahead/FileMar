@@ -5,9 +5,9 @@ use super::entry::UndoEntry;
 use crate::folder_colors::FolderColors;
 use crate::tags::TagStore;
 use filemar_fs::control::Control;
-use filemar_fs::file_ops::{self, FixedDecision, OpContext, OpError, Progress, Resolution, Trash};
-use filemar_fs::paths::PathCase;
-use filemar_fs::place::LocalPath;
+use filemar_fs::path::LocalPath;
+use filemar_fs::path::PathCase;
+use filemar_fs::transfer::{self, FixedDecision, OpContext, OpError, Progress, Resolution, Trash};
 use filemar_fs::vfs::Files;
 use std::ffi::OsString;
 use std::io;
@@ -89,14 +89,14 @@ impl Env<'_> {
                 Some(UndoEntry::Tags { previous: inverse })
             }
             UndoEntry::Linked { pairs } => {
-                let (done, errors) = filemar_fs::compare_files::unlink(pairs, self.files.as_ref(), self.trash.as_ref());
+                let (done, errors) = filemar_fs::compare::unlink(pairs, self.files.as_ref(), self.trash.as_ref());
                 self.errors.extend(errors);
                 Some(UndoEntry::Unlinked { pairs: done })
             }
             UndoEntry::Unlinked { pairs } => {
                 let (files, trash) = (self.files.as_ref(), self.trash.as_ref());
                 let (done, errors) =
-                    filemar_fs::compare_files::link(pairs, files, trash, &Control::new(), &Progress::default());
+                    filemar_fs::compare::link(pairs, files, trash, &Control::new(), &Progress::default());
                 self.errors.extend(errors);
                 Some(UndoEntry::Linked { pairs: done })
             }
@@ -171,7 +171,7 @@ fn move_back(
     let ctx = OpContext { case, trash: trash.clone(), files: files.clone(), conflicts, hub: None };
     // Undo entries come only from operations on this computer.
     let pair = [(LocalPath::from_system(current), LocalPath::from_system(original))];
-    let outcome = file_ops::move_as(&pair, &ctx, &Control::new(), &Progress::default());
+    let outcome = transfer::move_as(&pair, &ctx, &Control::new(), &Progress::default());
     if let Some(e) = outcome.errors.first() {
         return Err(io::Error::other(e.message.clone()));
     }

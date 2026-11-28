@@ -3,7 +3,7 @@
 //! so opening the same picker again shows it at once – and reads the folder again, since nothing tells the picker
 //! that a folder changed.
 
-use filemar_fs::dir_reader::DirReader;
+use filemar_fs::listing::DirReader;
 use filemar_fs::listing::natural_cmp;
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
@@ -77,11 +77,11 @@ fn read(folder: &Path, hidden: bool, reader: &dyn DirReader) -> Subfolders {
 
 /// The subfolders of a folder on a server (through the shared connection).
 fn remote_subfolders(
-    remote: &filemar_fs::remote::RemotePath,
+    remote: &filemar_fs::server::RemotePath,
     add: &mut dyn FnMut(&OsStr, bool),
 ) -> std::io::Result<()> {
     use filemar_fs::listing::{ATTR_DIRECTORY, ATTR_HIDDEN};
-    use filemar_fs::remote::RemoteHub as _;
+    use filemar_fs::server::RemoteHub as _;
     let fs = filemar_remote::hub().connect(&remote.server)?;
     fs.list(
         &remote.path,

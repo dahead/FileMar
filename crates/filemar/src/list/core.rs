@@ -15,7 +15,7 @@ use filemar_core::settings::ViewMode;
 use filemar_fs::listing::NameIndex;
 use filemar_fs::listing::SortOrder;
 use filemar_fs::listing::{ItemIx, Listing};
-use filemar_fs::place::{Place, PlaceKind};
+use filemar_fs::path::{Place, PlaceKind};
 use filemar_platform::ParentWindow;
 use gpui::FocusHandle;
 use std::path::{Path, PathBuf};

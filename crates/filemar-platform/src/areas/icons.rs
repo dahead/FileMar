@@ -1,5 +1,5 @@
 use crate::{Image, PlaceIcon};
-use filemar_fs::place::LocalPath;
+use filemar_fs::path::LocalPath;
 use std::path::Path;
 
 /// Icons and thumbnails ([`crate::Platform::icons`]). Blocking: call them from workers.

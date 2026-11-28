@@ -10,3 +10,10 @@ mod tree;
 
 pub use listings::{CompareCounts, CompareMark, CompareMode, CompareOptions, Comparison, Pending, compare, counts};
 pub use tree::{BytePair, FileStamp, TreeCompare};
+
+mod files;
+
+pub use files::{
+    Candidate, CompareResult, File as CompareFile, Group as CompareGroup, Hash as CompareHash, Keep, LinkPair, Pairing,
+    Presence, Search as CompareSearch, compare as compare_files, current as current_presence, kept, link, unlink,
+};

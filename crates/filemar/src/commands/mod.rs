@@ -89,7 +89,7 @@ pub enum Cmd {
     /// Select what differs from the other list (while comparing).
     SelectDifferences,
     /// In a compare view: every duplicate but the file this rule keeps per group.
-    SelectDuplicates(filemar_fs::compare_files::Keep),
+    SelectDuplicates(filemar_fs::compare::Keep),
     /// In a compare view: the selected duplicates become hard links to the files kept from their groups.
     ReplaceWithHardLinks,
     /// The next / previous item that differs from the other list (`true` = next).

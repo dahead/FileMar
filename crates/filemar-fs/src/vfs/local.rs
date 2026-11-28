@@ -5,7 +5,7 @@
 
 use super::entry::{Entry, EntryKind};
 use crate::control::{Cancelled, Control};
-use crate::paths::PathCase;
+use crate::path::PathCase;
 use crate::vfs::{FileIdentity, Files, remove_entry};
 use std::ffi::OsStr;
 use std::fs::{self, File, OpenOptions};

@@ -6,7 +6,7 @@
 //! or deleted subfolder shows without expanding again.
 
 use super::{Row, Section, Sidebar};
-use filemar_fs::dir_reader::DirReader;
+use filemar_fs::listing::DirReader;
 use std::collections::{HashMap, HashSet};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};

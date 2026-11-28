@@ -1,6 +1,6 @@
 //! A directory entry as an operation sees it: its kind, size, times and the local metadata where there is one.
 
-use crate::dir_reader::meta_from_std;
+use crate::listing::meta_from_std;
 use crate::listing::{ATTR_DIRECTORY, ATTR_LINK, ItemMeta};
 use std::fs::Metadata;
 
@@ -62,7 +62,7 @@ impl Entry {
     /// Last modified, seconds since 1970 (0: unknown).
     pub fn modified(&self) -> i64 {
         match &self.0 {
-            Repr::Local(m) => m.modified().map_or(0, crate::dir_reader::unix_secs),
+            Repr::Local(m) => m.modified().map_or(0, crate::listing::unix_secs),
             Repr::Remote(m) => m.modified,
         }
     }

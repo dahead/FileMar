@@ -4,7 +4,7 @@
 
 use filemar_core::store;
 use filemar_core::tags::{INDEX_FILE, TagIndex};
-use filemar_fs::paths::PathCase;
+use filemar_fs::path::PathCase;
 use futures::channel::oneshot;
 use std::path::PathBuf;
 use std::sync::OnceLock;

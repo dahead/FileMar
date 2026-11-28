@@ -4,7 +4,7 @@
 use super::registry::Key;
 use super::util::{from_wide_string, wide, wide_shell};
 use crate::{CloudId, CloudProvider, Location, LocationGroup, LocationKind};
-use filemar_fs::paths::PathCase;
+use filemar_fs::path::PathCase;
 use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
 use windows::Win32::Storage::FileSystem::{FILE_FLAGS_AND_ATTRIBUTES, GetDriveTypeW};
@@ -132,7 +132,7 @@ pub(crate) fn cloud_folders() -> Vec<Location> {
                 let Ok(tenant) = tenants.open_sub(&tenant_name) else { continue };
                 // The value names are the local paths of the synced libraries.
                 for folder in tenant.value_names() {
-                    let folder = filemar_fs::paths::trim_trailing_separator(Path::new(&folder));
+                    let folder = filemar_fs::path::trim_trailing_separator(Path::new(&folder));
                     let inside_user = user_folder.as_ref().is_some_and(|u| case.is_under(&folder, u));
                     if folder.as_os_str().len() >= 3 && !inside_user && folder.is_dir() {
                         libraries.push((folder, id.clone()));

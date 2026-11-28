@@ -5,7 +5,7 @@
 
 use super::loader::{Loader, Wake};
 use filemar_core::session::WindowSession;
-use filemar_fs::paths::PathCase;
+use filemar_fs::path::PathCase;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
@@ -53,8 +53,8 @@ pub fn start(windows: &[WindowSession]) {
 
 fn worth_reading(folder: &Path) -> bool {
     // Not even a real folder named like an archive (`backup.zip/`): every such name counts as an archive here.
-    let kind = filemar_fs::place::PlaceKind::of(folder, &filemar_platform::place_rules());
-    folder.is_absolute() && kind == filemar_fs::place::PlaceKind::Local
+    let kind = filemar_fs::path::PlaceKind::of(folder, &filemar_platform::place_rules());
+    folder.is_absolute() && kind == filemar_fs::path::PlaceKind::Local
 }
 
 /// The running read of `folder`, now waking the list through `wake`; `None` if it was not read ahead.

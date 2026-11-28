@@ -4,8 +4,8 @@
 //! built again only when they change; lookups compare paths component by component without allocating.
 
 use crate::network::NetSnapshot;
-use filemar_fs::paths::PathCase;
-use filemar_fs::place::PlaceKind;
+use filemar_fs::path::PathCase;
+use filemar_fs::path::PlaceKind;
 use filemar_platform::{Location, LocationGroup, PlaceIcon};
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};

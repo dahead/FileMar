@@ -12,7 +12,7 @@ use crate::shared::Shared;
 use crate::theme::metrics as m;
 use crate::widgets::dropdown::{DropdownSlot, choice_entries, dropdown};
 use crate::widgets::{self, InputEvent, TextInput, controls, modal};
-use filemar_fs::remote::ServerAddress;
+use filemar_fs::server::ServerAddress;
 use filemar_i18n::t;
 use filemar_i18n::tr_mark;
 use filemar_platform::ConnectRequest;
@@ -152,7 +152,7 @@ impl ConnectServer {
 
     /// SFTP / FTP: logs in with filemar's own connection and shows the address's folder (or where the login
     /// starts).
-    fn connect_remote(&mut self, remote: filemar_fs::remote::RemotePath, cx: &mut Context<Self>) {
+    fn connect_remote(&mut self, remote: filemar_fs::server::RemotePath, cx: &mut Context<Self>) {
         let password = self.password.read(cx).text().to_owned();
         let login = filemar_remote::Login {
             password: (!password.is_empty()).then_some(password),
@@ -212,8 +212,8 @@ impl ConnectServer {
 }
 
 /// "SMB, WebDAV" as the user reads it.
-fn supported(schemes: &[filemar_fs::remote::Scheme]) -> String {
-    use filemar_fs::remote::Scheme;
+fn supported(schemes: &[filemar_fs::server::Scheme]) -> String {
+    use filemar_fs::server::Scheme;
     let mut names: Vec<&str> = Vec::new();
     for s in schemes {
         let name = match s {
@@ -247,7 +247,7 @@ impl Render for ConnectServer {
             .on_click(cx.listener(|_, _, _, cx| cx.emit(ConnectEvent::Cancel)));
         let mut schemes = filemar_platform::current().network().server_schemes().to_vec();
         {
-            use filemar_fs::remote::Scheme;
+            use filemar_fs::server::Scheme;
             schemes.extend([Scheme::Sftp, Scheme::Ftp, Scheme::Ftps]);
         }
         let schemes = supported(&schemes);

@@ -2,7 +2,7 @@
 //! order, with what had to be left out.
 
 use super::meter::Meter;
-use crate::file_ops::OpError;
+use crate::transfer::OpError;
 use std::fs::{self, File};
 use std::io;
 use std::path::{Path, PathBuf};

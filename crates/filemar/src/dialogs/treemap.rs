@@ -6,7 +6,7 @@ use super::disk_usage::MapLayout;
 use crate::list::format;
 use crate::theme::{Palette, metrics as m, mix};
 use filemar_core::folder_colors::PALETTE;
-use filemar_fs::disk_usage::{self, NodeKind, UsageTree};
+use filemar_fs::usage::{self, NodeKind, UsageTree};
 use filemar_i18n::tf;
 use gpui::{
     App, Bounds, Hsla, Pixels, Point, Rgba, SharedString, TextAlign, TextRun, TruncateFrom, Window, fill, outline,
@@ -62,7 +62,7 @@ fn node(
     base: Option<Rgba>,
     p: &Palette,
     cells: &mut Vec<Cell>,
-    scratch: &mut Vec<(Vec<u64>, Vec<disk_usage::Rect>)>,
+    scratch: &mut Vec<(Vec<u64>, Vec<usage::Rect>)>,
 ) {
     let children = &tree.nodes[index as usize].children;
     if children.is_empty() || area[2] < 2.0 || area[3] < 2.0 {
@@ -74,7 +74,7 @@ fn node(
     let (mut sizes, mut rects) = std::mem::take(&mut scratch[depth as usize]);
     sizes.clear();
     sizes.extend(children.iter().map(|&c| tree.nodes[c as usize].size));
-    disk_usage::squarify(&sizes, area, &mut rects);
+    usage::squarify(&sizes, area, &mut rects);
     for (k, (&child, r)) in children.iter().zip(rects.iter()).enumerate() {
         if r[2] < 1.0 || r[3] < 1.0 {
             continue;

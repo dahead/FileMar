@@ -9,9 +9,9 @@ use crate::{
     Clipboard, ClipboardFiles, DiskSpace, Icons, Image, Items, LaunchRequest, Launcher, Location, Network, PlaceIcon,
     Places, Platform, RunAs, TrashBin,
 };
-use filemar_fs::file_ops::Trash;
-use filemar_fs::paths::PathCase;
-use filemar_fs::place::LocalPath;
+use filemar_fs::path::LocalPath;
+use filemar_fs::path::PathCase;
+use filemar_fs::transfer::Trash;
 use std::ffi::{OsStr, OsString};
 use std::io;
 use std::path::{Path, PathBuf};
@@ -178,8 +178,8 @@ impl Network for LinuxPlatform {
         None
     }
 
-    fn server_schemes(&self) -> &'static [filemar_fs::remote::Scheme] {
-        use filemar_fs::remote::Scheme;
+    fn server_schemes(&self) -> &'static [filemar_fs::server::Scheme] {
+        use filemar_fs::server::Scheme;
         // SFTP and FTP are not mounted: filemar speaks them itself on both systems (`filemar-remote`).
         &[Scheme::Smb, Scheme::Dav, Scheme::Davs]
     }

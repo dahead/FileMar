@@ -214,12 +214,7 @@ pub fn sub_line(task: &Task, p: &Palette, cx: &App) -> gpui::Div {
 }
 
 /// A finished comparison: its answer and "Details…" (the result as a tab), then failed files like other jobs.
-fn compare_line(
-    task: &Task,
-    result: &filemar_fs::compare_files::CompareResult,
-    line: gpui::Div,
-    p: &Palette,
-) -> gpui::Div {
+fn compare_line(task: &Task, result: &filemar_fs::compare::CompareResult, line: gpui::Div, p: &Palette) -> gpui::Div {
     let id = task.id;
     let mut line = line.child(crate::compared::summary(result)).child("·").child(details_link(id, p));
     if !result.errors.is_empty() {

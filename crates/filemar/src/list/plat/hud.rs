@@ -36,7 +36,7 @@ pub(super) fn chain(folder: &Path) -> Vec<PathBuf> {
     let mut out = vec![folder.to_path_buf()];
     while out.len() < 64 {
         let last = out.last().map_or(folder, |p| p.as_path());
-        let Some(parent) = filemar_fs::place::Place::parent_of(last, true, &filemar_platform::place_rules()) else {
+        let Some(parent) = filemar_fs::path::Place::parent_of(last, true, &filemar_platform::place_rules()) else {
             break;
         };
         out.push(parent);

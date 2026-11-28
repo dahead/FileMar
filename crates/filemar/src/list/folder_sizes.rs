@@ -7,9 +7,9 @@ use super::FileList;
 use super::content::ListingStamp;
 use super::receive::Async;
 use filemar_fs::control::Control;
-use filemar_fs::folder_sizes;
 use filemar_fs::listing::ItemIx;
 use filemar_fs::listing::{ItemMeta, Listing};
+use filemar_fs::usage;
 use std::collections::{HashMap, HashSet};
 use std::ffi::OsString;
 use std::path::PathBuf;
@@ -65,7 +65,7 @@ impl FileList {
         );
         let _ = std::thread::Builder::new().name("folder-sizes".into()).spawn(move || {
             for (item, name, path) in dirs {
-                let Ok(size) = folder_sizes::compute(&path, reader.as_ref(), &control, &mut |_| {}) else { return };
+                let Ok(size) = usage::folder_sizes(&path, reader.as_ref(), &control, &mut |_| {}) else { return };
                 if tx.send(Async::FolderSize(FolderSize { stamp, item, name, bytes: size.bytes })).is_err() {
                     return;
                 }

@@ -249,7 +249,7 @@ impl Root {
             let from = from.read(cx);
             (from.difference_paths(), from.is_read_only())
         };
-        self.transfer_paths_to(filemar_fs::file_ops::OpKind::Copy, paths, read_only, target, cx);
+        self.transfer_paths_to(filemar_fs::transfer::OpKind::Copy, paths, read_only, target, cx);
     }
 
     /// Navigate together: the left half (with `second` the right one) went from `from` to `to`; while comparing,

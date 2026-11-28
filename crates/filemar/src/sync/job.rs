@@ -5,7 +5,7 @@
 use filemar_core::cloud::{self, Direction, DryRun, PathStyle, SyncPair, SyncRun};
 use filemar_core::job::JobResult;
 use filemar_fs::control::Control;
-use filemar_fs::file_ops::{OpError, OpOutcome, Phase, Progress};
+use filemar_fs::transfer::{OpError, OpOutcome, Phase, Progress};
 use filemar_i18n::t;
 use std::io::Read as _;
 use std::path::{Path, PathBuf};

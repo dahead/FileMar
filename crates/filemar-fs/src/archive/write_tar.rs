@@ -4,7 +4,7 @@
 
 use super::source::Source;
 use super::walk::{Item, Walk};
-use crate::place::ArchiveFormat;
+use crate::path::ArchiveFormat;
 use std::cell::Cell;
 use std::fs::File;
 use std::io::{self, BufWriter, Read, Write};

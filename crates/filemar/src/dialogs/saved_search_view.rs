@@ -8,7 +8,7 @@ use crate::theme::{Palette, metrics as m};
 use crate::widgets::dropdown::{choice_entries, dropdown};
 use crate::widgets::{self, TextInput, controls, modal};
 use filemar_fs::listing::Kind;
-use filemar_fs::saved_search::{Period, SizeUnit};
+use filemar_fs::search::{Period, SizeUnit};
 use filemar_i18n::t;
 use filemar_i18n::tr_mark;
 use gpui::{

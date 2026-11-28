@@ -253,7 +253,7 @@ impl Plat {
 }
 
 /// The folder after `folder` among its parent's folders, by name (hidden ones only when shown).
-fn next_beside(folder: &Path, reader: &dyn filemar_fs::dir_reader::DirReader, hidden: bool) -> Option<PathBuf> {
+fn next_beside(folder: &Path, reader: &dyn filemar_fs::listing::DirReader, hidden: bool) -> Option<PathBuf> {
     let (parent, own) = (folder.parent()?, folder.file_name()?.to_string_lossy().into_owned());
     let mut names = Vec::new();
     let _ = reader.read_dir(parent, &mut |name, meta| {

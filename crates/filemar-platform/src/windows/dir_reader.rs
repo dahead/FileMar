@@ -4,9 +4,9 @@
 use super::util::{OwnedHandle, wide_path};
 use crate::windows::util::{WinIo, win32_error};
 use filemar_fs::control::{Cancelled, Control};
-use filemar_fs::dir_reader::DirReader;
+use filemar_fs::listing::DirReader;
 use filemar_fs::listing::{ATTR_LINK, ATTR_REPARSE, ItemMeta};
-use filemar_fs::place::PlaceKind;
+use filemar_fs::path::PlaceKind;
 use std::ffi::{OsStr, OsString};
 use std::io;
 use std::os::windows::ffi::OsStringExt;

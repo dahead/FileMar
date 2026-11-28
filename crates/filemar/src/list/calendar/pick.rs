@@ -202,7 +202,7 @@ impl Calendar {
                 let Some(table) = self.table.as_deref() else { return String::new() };
                 let count = table.counts(self.kind).get(day);
                 let (mut text, mut buf) = (String::new(), String::new());
-                filemar_fs::datetime::current().write_date(calendar::day_start(day), &mut text);
+                filemar_fs::listing::date_format().write_date(calendar::day_start(day), &mut text);
                 thousands(u64::from(count.files), &mut buf);
                 text.push_str("  ·  ");
                 text.push_str(&filemar_i18n::tn!("space.files", count.files as usize, buf));

@@ -1,7 +1,7 @@
 //! Paths into archives: a virtual path split into the archive file and the folder inside it, and an archive's own
 //! names in one spelling.
 
-use crate::place::ArchiveFormat;
+use crate::path::ArchiveFormat;
 use std::path::{Path, PathBuf};
 
 /// Splits a virtual path into the archive file and the folder inside it (`/`-separated, no leading or

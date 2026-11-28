@@ -9,7 +9,7 @@ use crate::widgets::dropdown::DropdownSlot;
 use crate::widgets::number_field::{NumberEvent, NumberField};
 use crate::widgets::{InputEvent, TextInput};
 use filemar_fs::listing::Kind;
-use filemar_fs::saved_search::{self, Modified, Period, SavedSearch, SizeLimit, SizeUnit};
+use filemar_fs::search::{self, Modified, Period, SavedSearch, SizeLimit, SizeUnit};
 use filemar_i18n::t;
 use filemar_i18n::tr_mark;
 use gpui::{App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, PathPromptOptions, Window};
@@ -146,7 +146,7 @@ impl SavedSearchDialog {
     /// The name a search without a name of its own gets (the name field's placeholder).
     pub(super) fn suggested_name(&self, cx: &App) -> String {
         let folder = self.folder.read(cx).text();
-        saved_search::suggest_name(&self.others, folder, &self.id, t("saved_search.default_name"))
+        search::suggest_saved_name(&self.others, folder, &self.id, t("saved_search.default_name"))
     }
 
     /// Looks the typed folder up on a worker (it may be on a slow drive) unless that text was looked up already.
@@ -159,7 +159,7 @@ impl SavedSearchDialog {
         // The placeholder follows the folder while no name of its own is typed.
         let suggestion = self.suggested_name(cx);
         self.name.update(cx, |i, _| i.set_placeholder(suggestion));
-        if text.is_empty() || filemar_fs::remote::is_remote(std::path::Path::new(&text)) {
+        if text.is_empty() || filemar_fs::server::is_remote(std::path::Path::new(&text)) {
             return;
         }
         let path = PathBuf::from(&text);
@@ -215,7 +215,7 @@ impl SavedSearchDialog {
     /// Why the name field's text cannot be taken (a message id), shown beside the field.
     pub(super) fn name_problem(&self, cx: &App) -> Option<&'static str> {
         let name = self.name.read(cx).text().trim();
-        (!name.is_empty() && saved_search::name_taken(&self.others, name, &self.id))
+        (!name.is_empty() && search::saved_name_taken(&self.others, name, &self.id))
             .then_some(tr_mark!("saved_search.name_taken"))
     }
 
@@ -225,7 +225,7 @@ impl SavedSearchDialog {
         if folder.is_empty() {
             return Some(tr_mark!("saved_search.folder_needed"));
         }
-        if filemar_fs::remote::is_remote(std::path::Path::new(folder)) {
+        if filemar_fs::server::is_remote(std::path::Path::new(folder)) {
             return Some(tr_mark!("list.search_not_on_server"));
         }
         if self.checked.1 == FolderState::Missing {
@@ -245,7 +245,7 @@ impl SavedSearchDialog {
         if self.date_mode == DateMode::Between {
             let date = |e: &Entity<TextInput>| {
                 let text = e.read(cx).text().trim();
-                text.is_empty() || saved_search::parse_date(text).is_some()
+                text.is_empty() || search::parse_date(text).is_some()
             };
             let both_empty = self.from.read(cx).text().trim().is_empty() && self.to.read(cx).text().trim().is_empty();
             if !date(&self.from) || !date(&self.to) || both_empty {

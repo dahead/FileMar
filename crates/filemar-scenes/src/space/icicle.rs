@@ -5,7 +5,7 @@
 //! at the end of their parent. Only bars that reach into the width are laid out.
 
 use super::tree::{NONE, Spans};
-use filemar_fs::disk_usage::UsageTree;
+use filemar_fs::usage::UsageTree;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Bar {

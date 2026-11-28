@@ -1,4 +1,4 @@
-//! The space views' scan on a worker (core `disk_usage::scan`): every folder below the root, complete sizes, the
+//! The space views' scan on a worker (core `usage::scan_usage`): every folder below the root, complete sizes, the
 //! largest files per folder and the rest summed up; other file systems are counted as a folder and not entered.
 //! Running totals arrive about five times a second for the status bar. Started when the root changes or the list
 //! is refreshed, cancelled when another starts. A change the watcher saw in the tab's folder patches that level of the
@@ -11,9 +11,9 @@ use super::super::receive::Async;
 use super::super::scan_job::Source;
 use super::Space;
 use crate::list::view_cx::ViewMut;
-use filemar_fs::disk_usage::{self, ScanProgress, UsageTree};
 use filemar_fs::listing::ATTR_REPARSE;
 use filemar_fs::listing::ItemIx;
+use filemar_fs::usage::{self, ScanProgress, UsageTree};
 use std::sync::Arc;
 
 /// What a scan sends back.
@@ -52,7 +52,7 @@ impl Space {
         let (send, reader) = (vcx.core.sender(), filemar_platform::current().dir_reader());
         let _ = std::thread::Builder::new().name("self-scan".into()).spawn(move || {
             let mut progress = |p| send(Async::Space(id, SpaceMsg::Progress(p)));
-            if let Ok(tree) = disk_usage::scan(&root, reader.as_ref(), &control, &mut progress) {
+            if let Ok(tree) = usage::scan_usage(&root, reader.as_ref(), &control, &mut progress) {
                 send(Async::Space(id, SpaceMsg::Done(Arc::new(tree))));
             }
         });
@@ -81,7 +81,7 @@ impl Space {
                 let path = dir.join(name);
                 let enters = (attrs & ATTR_REPARSE == 0 && volumes.mount_points.is_empty())
                     || volumes.enters(reader.as_ref(), &path, attrs);
-                enters.then(|| disk_usage::scan(&path, reader.as_ref(), &control, &mut |_| {}).ok()).flatten()
+                enters.then(|| usage::scan_usage(&path, reader.as_ref(), &control, &mut |_| {}).ok()).flatten()
             };
             filemar_scenes::space::patch_level(&mut tree, folder, items, &mut scan_new);
             if !control.is_cancelled() {

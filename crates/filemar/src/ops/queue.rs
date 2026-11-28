@@ -1,12 +1,12 @@
-//! The automatic job queue at run time (its rules are core `job_queue`): a job that queues starts only when no
-//! earlier job uses one of its drives; until then it has no worker, only what starts it. While it waits its sources
-//! are counted on a worker, and a small job starts at once. The queue decides again whenever something changes:
-//! a job starts or ends, is paused, held, resumed, cancelled, started now or moved.
+//! The automatic job queue at run time (its rules are fs's `transfer::plan_queue`): a job that queues starts only when
+//! no earlier job uses one of its drives; until then it has no worker, only what starts it. While it waits its sources
+//! are counted on a worker, and a small job starts at once. The queue decides again whenever something changes: a job
+//! starts or ends, is paused, held, resumed, cancelled, started now or moved.
 
 use super::{JobSpec, Operations, Task};
 use filemar_fs::control::Control;
-use filemar_fs::file_ops::OpContext;
-use filemar_fs::job_queue::{self, QueueEntry, Verdict};
+use filemar_fs::transfer::OpContext;
+use filemar_fs::transfer::{self, QueueEntry, Verdict};
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::time::{Duration, Instant};
 
@@ -82,7 +82,7 @@ impl Waiting {
         let (control, (tx, rx)) = (Control::new(), channel());
         let (stop, wake) = (control.clone(), wake.clone());
         let spawned = std::thread::Builder::new().name("filemar queue count".into()).spawn(move || {
-            let _ = tx.send(job_queue::small_totals(&paths, &stop).ok().flatten());
+            let _ = tx.send(transfer::small_totals(&paths, &stop).ok().flatten());
             let _ = wake.unbounded_send(());
         });
         match spawned {
@@ -101,7 +101,7 @@ impl Operations {
             let states: Vec<_> = self.tasks.iter().map(Task::queue_state).collect();
             let entries: Vec<QueueEntry> =
                 self.tasks.iter().zip(&states).map(|(t, &state)| QueueEntry { state, drives: &t.drives }).collect();
-            job_queue::plan(&entries)
+            transfer::plan_queue(&entries)
         };
         let ids: Vec<u64> = self.tasks.iter().map(|t| t.id).collect();
         for (i, verdict) in verdicts.into_iter().enumerate() {

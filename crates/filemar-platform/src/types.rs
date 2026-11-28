@@ -1,7 +1,7 @@
 //! Data types exchanged between the platform layer and the app.
 
 pub use filemar_core::cloud::{CloudId, CloudProvider};
-use filemar_fs::place::LocalPath;
+use filemar_fs::path::LocalPath;
 use std::ffi::{OsStr, OsString};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -128,7 +128,7 @@ pub struct ClipboardFiles {
 /// What "Connect to server" connects.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ConnectRequest {
-    pub address: filemar_fs::remote::ServerAddress,
+    pub address: filemar_fs::server::ServerAddress,
     /// Both empty: anonymously (Linux) or with the signed-in user's credentials (Windows).
     pub user: String,
     pub password: String,
@@ -335,7 +335,7 @@ pub struct TrashEntry {
     /// Where it was (full path).
     pub original: PathBuf,
     /// Its content inside the trash (open, preview, copy out).
-    pub real: filemar_fs::place::LocalPath,
+    pub real: filemar_fs::path::LocalPath,
     /// When it was deleted, Unix seconds.
     pub deleted: i64,
     /// Bytes of a file (0 for folders).
@@ -349,7 +349,7 @@ pub enum TrashRestored {
     /// Back at this path.
     Done(PathBuf),
     /// Not restored: its original path and why (the place is taken, the move failed).
-    Failed(filemar_fs::file_ops::OpError),
+    Failed(filemar_fs::transfer::OpError),
     /// No item with this id is in the trash (any more).
     NotFound,
 }
@@ -364,7 +364,7 @@ pub enum TrashPurged {
     /// Deleted the item that was at this path.
     Done(PathBuf),
     /// Not deleted: the item's original path and why.
-    Failed(filemar_fs::file_ops::OpError),
+    Failed(filemar_fs::transfer::OpError),
 }
 
 /// Extra facts about one file or folder for the properties dialog (read on a worker).

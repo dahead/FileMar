@@ -4,7 +4,7 @@
 
 use super::content::BuiltStamp;
 use filemar_fs::control::Control;
-use filemar_fs::disk_usage::ScanProgress;
+use filemar_fs::usage::ScanProgress;
 
 pub(in crate::list) struct ScanJob<S> {
     /// What the running or last scan is for.

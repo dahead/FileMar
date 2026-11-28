@@ -12,9 +12,9 @@ use super::Calendar;
 use super::RangeKey;
 use crate::list::view_cx::ViewMut;
 use filemar_fs::control::Control;
-use filemar_fs::disk_usage::ScanProgress;
 use filemar_fs::listing::ATTR_REPARSE;
 use filemar_fs::listing::ItemIx;
+use filemar_fs::usage::ScanProgress;
 use filemar_scenes::calendar::{self, Table};
 use std::sync::Arc;
 

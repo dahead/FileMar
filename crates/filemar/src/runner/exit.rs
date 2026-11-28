@@ -180,7 +180,7 @@ fn restart_elevated_now(cx: &mut App) {
     let request = filemar_platform::LaunchRequest {
         program: exe.clone().into_os_string(),
         args: restart_args().map(Into::into).into(),
-        dir: exe.parent().map(filemar_fs::place::LocalPath::from_system),
+        dir: exe.parent().map(filemar_fs::path::LocalPath::from_system),
         run_as: filemar_platform::RunAs::Admin,
     };
     match filemar_platform::current().launcher().launch(&request) {

@@ -18,7 +18,7 @@ mod walk;
 mod write;
 mod write_tar;
 
-pub use crate::place::ArchiveFormat;
+pub use crate::path::ArchiveFormat;
 pub use cache::open_cached;
 pub use compress::{archive_name, compress_job};
 pub use entry::{ArchiveEntry, Link};

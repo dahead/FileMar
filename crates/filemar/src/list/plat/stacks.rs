@@ -1,4 +1,4 @@
-//! Building the shown part's level from the list, with related files (core `stack`: one name with several
+//! Building the shown part's level from the list, with related files (fs's `listing::stack_key`: one name with several
 //! extensions, versions of one name) as one stack on one pedestal: the newest file in front, a count badge, the
 //! pedestal as high as the size class of all its files together. Interacting with a stack fans it out: its files
 //! stand side by side on pedestals of their own (the level makes room, the character stays where it is) until the
@@ -106,7 +106,7 @@ impl Plat {
             .map(|pos| (pos, vcx.core.view()[pos]))
             .filter(|&(_, i)| !vcx.core.listing.item(i).is_dir())
             .collect();
-        let leaders = filemar_fs::stack::leaders(files.iter().map(|&(_, i)| vcx.core.listing.name(i)));
+        let leaders = filemar_fs::listing::stack_leaders(files.iter().map(|&(_, i)| vcx.core.listing.name(i)));
         let mut groups: HashMap<usize, Vec<(usize, ItemIx)>> = HashMap::new();
         for (k, &leader) in leaders.iter().enumerate() {
             groups.entry(leader).or_default().push(files[k]);

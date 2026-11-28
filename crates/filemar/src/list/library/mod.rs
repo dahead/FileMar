@@ -25,7 +25,7 @@ use filemar_core::folder_colors::Rgb;
 use filemar_core::settings::ViewMode;
 use filemar_fs::control::Control;
 use filemar_fs::listing::ItemIx;
-use filemar_fs::place::LocalPath;
+use filemar_fs::path::LocalPath;
 use filemar_scenes::library::{Shelf, Volume};
 use std::collections::HashMap;
 use std::ffi::OsString;

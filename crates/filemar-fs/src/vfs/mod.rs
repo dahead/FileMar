@@ -1,5 +1,5 @@
 //! One file system interface for copying, moving and deleting: this computer ([`LocalFs`]) and a server
-//! ([`RemoteVfs`](crate::remote::RemoteVfs)). Paths are `&Path` in filemar's own text form, read by the file
+//! ([`RemoteVfs`](crate::server::RemoteVfs)). Paths are `&Path` in filemar's own text form, read by the file
 //! system they belong to: a local path byte for byte, a server path as `sftp://user@host:port/a/b`; the transfer
 //! engine picks the file system of a path. Links are never followed, except where a method says so.
 

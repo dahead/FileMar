@@ -1,10 +1,10 @@
 //! "Select duplicates" in a compare view: per duplicate group, the file a rule keeps (core
-//! `compare_files::kept`, among the group's files the list shows, in its order; times as the list shows them)
+//! `compare::kept`, among the group's files the list shows, in its order; times as the list shows them)
 //! stays unselected and every other one is selected, ready for Delete, Cut, Move to… or "Replace with hard links"
 //! (each selected file becomes a name of its group's first unselected file in the list's order).
 
 use super::FileList;
-use filemar_fs::compare_files::{Candidate, Keep, LinkPair, kept};
+use filemar_fs::compare::{Candidate, Keep, LinkPair, kept};
 use filemar_fs::listing::{ItemIx, ItemVec};
 use gpui::Context;
 

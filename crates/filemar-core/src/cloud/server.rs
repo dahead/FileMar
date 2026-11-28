@@ -1,5 +1,5 @@
 //! The servers the user asked to remember in "Connect to server": the address as typed and the user, never a
-//! password. The address itself is parsed by `remote::ServerAddress`.
+//! password. The address itself is parsed by fs's `server::ServerAddress`.
 
 use serde::{Deserialize, Serialize};
 

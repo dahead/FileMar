@@ -19,7 +19,7 @@ mod render;
 pub use pane::PreviewPane;
 pub use quick_look::{QuickLook, QuickLookEvent};
 
-use filemar_fs::place::LocalPath;
+use filemar_fs::path::LocalPath;
 use filemar_platform::preview_host::HostState;
 use gpui::{Bounds, Context, ListAlignment, ListState, Pixels, RenderImage, SharedString, Task, Window, px};
 use load::Loaded;

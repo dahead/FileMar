@@ -9,7 +9,7 @@ use crate::commands::Cmd;
 use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m};
 use crate::widgets::Tooltip;
-use filemar_fs::compare_files::Keep;
+use filemar_fs::compare::Keep;
 use filemar_i18n::t;
 use filemar_i18n::tf;
 use gpui::{

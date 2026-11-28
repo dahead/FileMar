@@ -62,13 +62,13 @@ pub fn size_human(bytes: u64, out: &mut String) {
     out.push_str(UNITS[unit]);
 }
 
-/// Local date and time in the format chosen in the settings (core `datetime`); empty for unknown times.
+/// Local date and time in the format chosen in the settings (fs's `listing::DateFormat`); empty for unknown times.
 pub fn date(unix_secs: i64, out: &mut String) {
     if unix_secs == 0 {
         out.clear();
         return;
     }
-    filemar_fs::datetime::current().write(unix_secs, filemar_fs::datetime::now(), out);
+    filemar_fs::listing::date_format().write(unix_secs, filemar_fs::listing::unix_now(), out);
 }
 
 /// Attribute letters like Explorer's column: R(ead-only) H(idden) S(ystem) A(rchive) L(ink).

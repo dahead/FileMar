@@ -135,7 +135,7 @@ impl Operations {
     /// A comparison's card stays until it is closed: it holds the answer.
     fn expired(&self, t: &Task, auto_hide: bool, now: Instant) -> bool {
         let done = t.finished_at.is_some_and(|at| now.saturating_duration_since(at) >= DONE_SHOWN);
-        let kept = t.kind == filemar_fs::job_queue::JobKind::Compare && !t.is_cancelled();
+        let kept = t.kind == filemar_fs::transfer::JobKind::Compare && !t.is_cancelled();
         let shown = t.card.is_some() && (!auto_hide || kept || t.card == self.hover);
         done && t.error_count() == 0 && !shown
     }

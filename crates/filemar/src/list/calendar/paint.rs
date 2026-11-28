@@ -70,7 +70,7 @@ impl Calendar {
     fn paint_calendar_years(&self, vcx: &ViewRead<'_>, pt: &mut Painter, colors: &CalendarColors) {
         let Some(table) = self.table.as_deref() else { return };
         let counts = table.counts(self.kind);
-        let now = filemar_fs::dir_reader::unix_secs(std::time::SystemTime::now());
+        let now = filemar_fs::listing::unix_secs(std::time::SystemTime::now());
         let today = calendar::day_of_time(now).unwrap_or(Day::MAX);
         let hovered = self.hovered.and_then(Self::spot_days);
         let inside = |range: Option<(Day, Day)>, day: Day| range.is_some_and(|(a, z)| (a..=z).contains(&day));

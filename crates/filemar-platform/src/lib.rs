@@ -53,9 +53,9 @@ use windows::WindowsPlatform as Native;
 pub use areas::*;
 pub use types::*;
 
-use filemar_fs::dir_reader::DirReader;
-use filemar_fs::naming::NameRules;
-use filemar_fs::paths::PathCase;
+use filemar_fs::listing::DirReader;
+use filemar_fs::path::NameRules;
+use filemar_fs::path::PathCase;
 use std::io;
 use std::path::Path;
 use std::sync::Arc;
@@ -153,9 +153,10 @@ pub fn ui_thread() -> &'static dyn WindowChrome {
     &Native
 }
 
-/// How this system writes places, for reading a path's kind (core `place`), without the folders the app learned.
-pub fn place_rules() -> filemar_fs::place::Rules {
-    filemar_fs::place::Rules { slash_share_lists: current().capabilities().slash_share_lists }
+/// How this system writes places, for reading a path's kind (fs's `path::PlaceKind`), without the folders the app
+/// learned.
+pub fn place_rules() -> filemar_fs::path::Rules {
+    filemar_fs::path::Rules { slash_share_lists: current().capabilities().slash_share_lists }
 }
 
 /// Runs `command` with `args` in `dir` and returns its standard output (shared by the platforms' `capture`).

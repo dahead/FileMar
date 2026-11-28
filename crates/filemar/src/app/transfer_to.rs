@@ -5,7 +5,7 @@
 use super::Root;
 use super::file_ops::OpsDialog;
 use crate::widgets::{InputEvent, TextInput};
-use filemar_fs::file_ops::OpKind;
+use filemar_fs::transfer::OpKind;
 use filemar_i18n::t;
 use gpui::{AppContext as _, Context, Entity, Focusable as _, PathPromptOptions, Window};
 

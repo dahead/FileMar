@@ -12,7 +12,7 @@ use super::{Hit, NONE};
 use crate::list::view_cx::ViewMut;
 use crate::theme::mix;
 use crate::theme::space::{self as ts, SpaceColors};
-use filemar_fs::disk_usage::{NodeKind, UsageTree};
+use filemar_fs::usage::{NodeKind, UsageTree};
 use filemar_scenes::scape::FileClass;
 use filemar_scenes::space::{self, is_below};
 

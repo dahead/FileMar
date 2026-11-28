@@ -11,7 +11,7 @@ use crate::theme::metrics as m;
 use crate::widgets::button;
 use crate::widgets::controls::{help_text, link};
 use filemar_core::settings::Settings;
-use filemar_fs::saved_search::SavedSearch;
+use filemar_fs::search::SavedSearch;
 use filemar_i18n::t;
 use filemar_i18n::tf;
 use gpui::{App, Context, ParentElement as _, StatefulInteractiveElement as _, Styled as _, Window, div, px};

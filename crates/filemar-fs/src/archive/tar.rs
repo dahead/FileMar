@@ -6,7 +6,7 @@ use super::entry::{ArchiveEntry, Link};
 use super::meter::Meter;
 use super::path::normalize;
 use super::write::{DiskLinks, ExtractResult, Job, record, safe_join, write_from};
-use crate::place::ArchiveFormat;
+use crate::path::ArchiveFormat;
 use std::collections::HashMap;
 use std::fs::{self, File};
 use std::io::{self, BufReader, Read};

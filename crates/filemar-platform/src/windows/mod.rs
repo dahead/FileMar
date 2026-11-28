@@ -44,10 +44,10 @@ mod util;
 
 use crate::dnd::DragEnded;
 use crate::{Capabilities, NativeWindow, ParentWindow, Platform};
-use filemar_fs::dir_reader::DirReader;
-use filemar_fs::naming::NameRules;
-use filemar_fs::paths::PathCase;
-use filemar_fs::place::LocalPath;
+use filemar_fs::listing::DirReader;
+use filemar_fs::path::LocalPath;
+use filemar_fs::path::NameRules;
+use filemar_fs::path::PathCase;
 use std::io;
 use std::path::PathBuf;
 use std::sync::Arc;

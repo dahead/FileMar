@@ -811,6 +811,7 @@ the guard now refuses. Those four uses, all planned to go in M3b:
 | 2026-11-28 | M3c: the file system modules moved from core into filemar-fs; the same statics and thread places under the new crate's paths | crate-edge 2 → 1 (lines 2 → 1) | `0423de26` |
 | 2026-11-28 | app/settings_notice.rs renamed to app/store_notice.rs (the cards of all stored files) | mixed-fields 388 → 387 (lines 70 → 70); open-object 277 → 276 (lines 46 → 46); settings-write 62 → 61 (lines 36 → 35) | `f2903c2b` |
 | 2026-11-28 | M3d: the scene models moved from core into filemar-scenes; the same static under the new crate's path | keys only | `5f1303c7` |
+| 2026-11-28 | M3f: fs's modules grouped into contexts moved datetime's, scan's and count's files, re-keying their static and thread findings | keys only | pending |
 
 ### Lints
 

@@ -1,6 +1,6 @@
 //! Remote folders spoken by filemar itself, on Linux and Windows alike: SFTP (`russh`, `russh-sftp`) and FTP / FTPS
 //! (`suppaftp` with rustls). [`hub`] keeps one connection per server, shared by every tab and job, and closes it
-//! when it has been idle for a while; core `remote` holds the paths, the `RemoteFs` interface and the transfers.
+//! when it has been idle for a while; fs's `server` holds the paths, the `RemoteFs` interface and the transfers.
 //!
 //! Logins: SSH keys from the SSH agent (`Network::ssh_agent`) and from `~/.ssh` (`~/.ssh/config` host entries
 //! apply), then a password. Host keys are checked against `~/.ssh/known_hosts` like `ssh` does: an unknown key is a

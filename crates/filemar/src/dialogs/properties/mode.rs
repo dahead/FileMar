@@ -99,7 +99,7 @@ impl Properties {
         let (platform, tx, path, generation) =
             (filemar_platform::current(), self.tx.clone(), self.paths[page.index].clone(), self.generation);
         crate::worker::spawn("chmod", move || {
-            let result = match filemar_fs::remote::RemotePath::parse(&path) {
+            let result = match filemar_fs::server::RemotePath::parse(&path) {
                 Some(remote) => remote_fs(&remote).and_then(|fs| fs.set_mode(&remote.path, mode)),
                 None => crate::archive::require_local(&path)
                     .and_then(|local| platform.items().set_permissions(&local, mode)),

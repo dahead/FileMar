@@ -2,7 +2,7 @@
 //! the work is cancelled (and waits while it is paused).
 
 use crate::control::Control;
-use crate::file_ops::Progress;
+use crate::transfer::Progress;
 use crate::vfs::Files;
 use std::io::{self, Read};
 

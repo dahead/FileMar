@@ -97,7 +97,7 @@ impl Root {
         let index = match self.tabs.tabs.iter().position(|t| t.is_jobs()) {
             Some(index) => index,
             None => {
-                let path = filemar_fs::place::Place::jobs().into_path();
+                let path = filemar_fs::path::Place::jobs().into_path();
                 self.tabs.open(path, None, None, true)
             }
         };

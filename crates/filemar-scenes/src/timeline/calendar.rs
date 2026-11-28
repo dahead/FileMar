@@ -5,7 +5,7 @@
 
 use super::unit::TimeUnit;
 use chrono::{DateTime, Datelike, Local, NaiveDate, TimeZone, Timelike, Weekday};
-use filemar_fs::datetime::{DateFormat, day_start};
+use filemar_fs::listing::{DateFormat, day_start};
 use std::fmt::Write;
 
 /// The local time of `t`.

@@ -4,7 +4,7 @@
 //! and copied out like any file.
 
 use crate::{TrashEntry, TrashPurged, TrashRestored};
-use filemar_fs::file_ops::OpError;
+use filemar_fs::transfer::OpError;
 use std::collections::{HashMap, HashSet};
 use std::ffi::{OsStr, OsString};
 use std::io;
@@ -17,7 +17,7 @@ pub fn list(content: &dyn Fn(&OsStr) -> std::path::PathBuf) -> io::Result<Vec<Tr
         .into_iter()
         .map(|item| {
             // The system's own folder of trashed files.
-            let real = filemar_fs::place::LocalPath::from_system(content(&item.id));
+            let real = filemar_fs::path::LocalPath::from_system(content(&item.id));
             let meta = real.symlink_metadata().ok();
             let is_dir = meta.as_ref().is_some_and(std::fs::Metadata::is_dir);
             TrashEntry {

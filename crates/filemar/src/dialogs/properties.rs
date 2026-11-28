@@ -10,9 +10,9 @@ mod mode;
 use super::{DialogEvent, pump};
 use crate::widgets::{InputEvent, TextInput};
 use filemar_fs::control::Control;
-use filemar_fs::folder_sizes::{self, FolderSize};
-use filemar_fs::hash::HashAlgorithm;
 use filemar_fs::listing::{ATTR_DIRECTORY, ATTR_LINK, ItemMeta};
+use filemar_fs::usage::HashAlgorithm;
+use filemar_fs::usage::{self, FolderSize};
 use filemar_platform::{DiskSpace, FileDetails};
 use futures::channel::mpsc::UnboundedSender;
 use gpui::{App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, Subscription, Task, Window};
@@ -249,7 +249,7 @@ impl Properties {
     /// True when the shown page is a file on this computer (the hash section is shown).
     pub(super) fn page_is_file(&self) -> bool {
         let Some(page) = &self.page else { return false };
-        !filemar_fs::remote::is_remote(&self.paths[page.index])
+        !filemar_fs::server::is_remote(&self.paths[page.index])
             && self.meta(page.index).is_some_and(|m| m.attrs & ATTR_DIRECTORY == 0)
     }
 
@@ -269,7 +269,7 @@ impl Properties {
             let send = |msg| {
                 let _ = tx.unbounded_send(Msg::Page(generation, msg));
             };
-            let result = filemar_fs::hash::file_hash(&path, algorithm, &control, &mut |done| {
+            let result = filemar_fs::usage::file_hash(&path, algorithm, &control, &mut |done| {
                 if last.elapsed() >= Duration::from_millis(100) {
                     last = Instant::now();
                     send(PageMsg::HashProgress(run, done));
@@ -323,11 +323,11 @@ impl Properties {
 /// from and is read directly.
 fn stat(path: &Path) -> Option<ItemMeta> {
     let platform = filemar_platform::current();
-    if let Some(remote) = filemar_fs::remote::RemotePath::parse(path) {
+    if let Some(remote) = filemar_fs::server::RemotePath::parse(path) {
         return remote_fs(&remote).and_then(|fs| fs.stat(&remote.path)).ok().map(|m| m.meta);
     }
     let (Some(dir), Some(name)) = (path.parent(), path.file_name()) else {
-        return filemar_fs::dir_reader::stat_std(path);
+        return filemar_fs::listing::stat_std(path);
     };
     let mut meta = None;
     platform.dir_reader().stat_names(dir, &[OsString::from(name)], &mut |_, m| meta = m);
@@ -346,7 +346,7 @@ fn read_all(paths: Vec<PathBuf>, volumes: bool, control: Control, tx: UnboundedS
         }
         metas.push(stat(path));
     }
-    if paths.iter().any(|p| filemar_fs::remote::is_remote(p)) {
+    if paths.iter().any(|p| filemar_fs::server::is_remote(p)) {
         // A server's folders are not walked for their totals (one listing per folder over the network).
         let _ = tx.unbounded_send(Msg::Meta(metas));
         return;
@@ -378,7 +378,7 @@ fn read_all(paths: Vec<PathBuf>, volumes: bool, control: Control, tx: UnboundedS
     let mut total = FolderSize::default();
     for dir in dirs {
         let base = total;
-        let result = folder_sizes::compute(&dir, reader.as_ref(), &control, &mut |s| {
+        let result = usage::folder_sizes(&dir, reader.as_ref(), &control, &mut |s| {
             let _ = tx.unbounded_send(Msg::Total(add(base, s), false));
         });
         let Ok(size) = result else { return };
@@ -393,7 +393,7 @@ fn read_page(path: &Path, volume: bool, generation: u64, control: &Control, tx: 
     let send = |msg| {
         let _ = tx.unbounded_send(Msg::Page(generation, msg));
     };
-    if let Some(remote) = filemar_fs::remote::RemotePath::parse(path) {
+    if let Some(remote) = filemar_fs::server::RemotePath::parse(path) {
         return read_remote_page(&remote, send);
     }
     // An item inside an archive has nothing the system can read.
@@ -427,7 +427,7 @@ fn read_page(path: &Path, volume: bool, generation: u64, control: &Control, tx: 
         return;
     }
     let reader = platform.dir_reader();
-    let result = folder_sizes::compute(&path, reader.as_ref(), control, &mut |s| {
+    let result = usage::folder_sizes(&path, reader.as_ref(), control, &mut |s| {
         send(PageMsg::Contents(s, false));
     });
     if let Ok(size) = result {
@@ -437,14 +437,14 @@ fn read_page(path: &Path, volume: bool, generation: u64, control: &Control, tx: 
 
 /// The shared connection of a server.
 fn remote_fs(
-    remote: &filemar_fs::remote::RemotePath,
-) -> std::io::Result<std::sync::Arc<dyn filemar_fs::remote::RemoteFs>> {
-    use filemar_fs::remote::RemoteHub as _;
+    remote: &filemar_fs::server::RemotePath,
+) -> std::io::Result<std::sync::Arc<dyn filemar_fs::server::RemoteFs>> {
+    use filemar_fs::server::RemoteHub as _;
     filemar_remote::hub().connect(&remote.server)
 }
 
 /// The page of an item on a server: its type, owner, group and permissions as the server reports them.
-fn read_remote_page(remote: &filemar_fs::remote::RemotePath, send: impl Fn(PageMsg)) {
+fn read_remote_page(remote: &filemar_fs::server::RemotePath, send: impl Fn(PageMsg)) {
     let platform = filemar_platform::current();
     let Ok(meta) = remote_fs(remote).and_then(|fs| fs.stat(&remote.path)) else { return };
     let ext = remote.name().rsplit_once('.').map(|(_, e)| e.to_lowercase()).unwrap_or_default();

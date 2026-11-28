@@ -7,7 +7,7 @@ use crate::{
     AppInfo, LaunchRequest, Launcher, ParentWindow, RunAs, Shells, Started, System, TrayCallback, TrayHandle, TraySpec,
 };
 use filemar_core::machine::FontFace;
-use filemar_fs::place::LocalPath;
+use filemar_fs::path::LocalPath;
 use std::io;
 use std::path::{Path, PathBuf};
 

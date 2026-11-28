@@ -52,7 +52,7 @@ impl Focusable for BatchRename {
 /// `{date}` / `{today}`: the date part of the date format chosen in the settings.
 fn date(unix: i64) -> String {
     let mut out = String::new();
-    filemar_fs::datetime::current().write_date(unix, &mut out);
+    filemar_fs::listing::date_format().write_date(unix, &mut out);
     out
 }
 
@@ -149,7 +149,7 @@ impl BatchRename {
             case,
             exists: &exists,
             date: &date,
-            today: date(filemar_fs::datetime::now()),
+            today: date(filemar_fs::listing::unix_now()),
         };
         self.previews = rename::preview(&self.sources, &self.options, &ctx);
         self.computed = Some(self.options.clone());

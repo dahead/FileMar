@@ -83,7 +83,7 @@ use crate::shared::Shared;
 use filemar_core::settings::ViewMode;
 use filemar_fs::listing::{FolderPlacement, SortOrder};
 use filemar_fs::listing::{ItemIx, ItemVec};
-use filemar_fs::place::LocalPath;
+use filemar_fs::path::LocalPath;
 use filemar_platform::{DiskSpace, Location};
 use futures::StreamExt as _;
 use gpui::{Context, FocusHandle, Task};
@@ -285,7 +285,7 @@ impl FileList {
     }
 
     /// The shown folder with its kind.
-    pub fn place(&self) -> &filemar_fs::place::Place {
+    pub fn place(&self) -> &filemar_fs::path::Place {
         self.core.place()
     }
 

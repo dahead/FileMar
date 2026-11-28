@@ -35,9 +35,9 @@ mod update;
 mod xdg;
 
 use crate::{Capabilities, Platform};
-use filemar_fs::dir_reader::DirReader;
-use filemar_fs::naming::NameRules;
-use filemar_fs::paths::PathCase;
+use filemar_fs::listing::DirReader;
+use filemar_fs::path::NameRules;
+use filemar_fs::path::PathCase;
 use std::io;
 use std::sync::Arc;
 

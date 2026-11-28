@@ -27,7 +27,7 @@ pub fn of_time(t: i64) -> Option<Day> {
 /// at midnight; UTC midnight for a date the time zone cannot place.
 pub fn start(day: Day) -> i64 {
     let Some(d) = date(day) else { return 0 };
-    filemar_fs::datetime::local_day_start(d)
+    filemar_fs::listing::local_day_start(d)
         .unwrap_or_else(|| d.and_hms_opt(0, 0, 0).map_or(0, |t| t.and_utc().timestamp()))
 }
 

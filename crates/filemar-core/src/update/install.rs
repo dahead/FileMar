@@ -5,7 +5,7 @@
 use super::UpdateError;
 use super::release::{Package, PackageKind};
 use filemar_fs::control::Control;
-use filemar_fs::hash::sha256_file;
+use filemar_fs::usage::sha256_file;
 use std::fs::{self, File};
 use std::io::{self, BufReader, BufWriter, Write};
 use std::path::{Path, PathBuf};

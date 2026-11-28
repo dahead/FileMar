@@ -5,7 +5,7 @@ use super::FileList;
 use filemar_fs::control::Control;
 use filemar_fs::listing::TextFilter;
 use filemar_fs::listing::{ItemVec, Listing};
-use filemar_fs::saved_search::SavedSearch;
+use filemar_fs::search::SavedSearch;
 use filemar_fs::search::{self, SearchOptions};
 use std::collections::HashMap;
 use std::ffi::OsStr;
@@ -169,7 +169,7 @@ pub(super) fn spawn(
             }
             Job::Saved(saved) => {
                 let mut progress = |dir: &Path| lock().entered(dir);
-                filemar_fs::saved_search::run(
+                filemar_fs::search::run_saved_search(
                     &saved,
                     reader.as_ref(),
                     options.max_results,

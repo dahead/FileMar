@@ -4,7 +4,7 @@
 use super::Root;
 use crate::dialogs::confirm::Confirm;
 use crate::ops;
-use filemar_fs::file_ops::{ConflictPolicy, OpKind, Resolution};
+use filemar_fs::transfer::{ConflictPolicy, OpKind, Resolution};
 use filemar_i18n::t;
 use gpui::{AppContext as _, Context, Window};
 use std::path::PathBuf;
@@ -12,7 +12,7 @@ use std::path::PathBuf;
 impl Root {
     /// Asks whether to upload the saved copy `local` over the server file `remote`.
     pub(crate) fn ask_upload(&mut self, local: PathBuf, remote: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(folder) = filemar_fs::place::Place::parent_of(&remote, false, &filemar_platform::place_rules()) else {
+        let Some(folder) = filemar_fs::path::Place::parent_of(&remote, false, &filemar_platform::place_rules()) else {
             return;
         };
         let name = remote.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();

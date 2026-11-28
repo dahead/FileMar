@@ -57,7 +57,7 @@ pub fn parse_nextcloud_cfg(text: &str, provider: CloudProvider) -> Vec<CloudFold
         };
         let id = CloudId::new(provider.key(), &label);
         for path in account.folders.into_values() {
-            let path = filemar_fs::paths::trim_trailing_separator(&path);
+            let path = filemar_fs::path::trim_trailing_separator(&path);
             result.push(CloudFolder {
                 provider,
                 id: id.clone(),

@@ -4,7 +4,7 @@
 
 use filemar_fs::archive::{self, ArchiveFormat, split_archive_path};
 use filemar_fs::control::Control;
-use filemar_fs::place::LocalPath;
+use filemar_fs::path::LocalPath;
 use filemar_i18n::t;
 use std::collections::{BTreeMap, HashSet};
 use std::ffi::OsStr;
@@ -38,14 +38,14 @@ fn archive_named(c: Component) -> bool {
 /// server. No I/O.
 pub fn looks_archived(path: &Path) -> bool {
     // An archive on a server is a file there (opened through a temporary copy).
-    !filemar_fs::remote::is_remote(path) && path.components().any(archive_named)
+    !filemar_fs::server::is_remote(path) && path.components().any(archive_named)
 }
 
 /// The system's rules for places with the folders named like archives that the folder readers found to be real
 /// ([`learn`], [`note_folder`]), for telling archives from folders when a path's kind is parsed.
 pub struct LearnedFolders;
 
-impl filemar_fs::place::PlaceRules for LearnedFolders {
+impl filemar_fs::path::PlaceRules for LearnedFolders {
     fn is_real_folder(&self, path: &Path) -> bool {
         real_folders().contains(path)
     }
@@ -56,8 +56,8 @@ impl filemar_fs::place::PlaceRules for LearnedFolders {
 }
 
 /// The place `path` names, archives told from real folders by what the folder readers learned. No I/O.
-pub fn place(path: PathBuf) -> filemar_fs::place::Place {
-    filemar_fs::place::Place::parse(path, &LearnedFolders)
+pub fn place(path: PathBuf) -> filemar_fs::path::Place {
+    filemar_fs::path::Place::parse(path, &LearnedFolders)
 }
 
 /// `path` as a path on this computer the system can open: a local folder or an item in one (also an archive file
@@ -74,8 +74,8 @@ pub fn require_local(path: &Path) -> io::Result<LocalPath> {
 
 /// The kind of place `path` names (an item's or a row's path, not kept), archives told from real folders by what the
 /// folder readers learned. No I/O.
-pub fn kind_of(path: &Path) -> filemar_fs::place::PlaceKind {
-    filemar_fs::place::PlaceKind::of(path, &LearnedFolders)
+pub fn kind_of(path: &Path) -> filemar_fs::path::PlaceKind {
+    filemar_fs::path::PlaceKind::of(path, &LearnedFolders)
 }
 
 /// Checks the components of `path` with an archive ending on disk: real folders are remembered, an archive file ends
@@ -117,7 +117,7 @@ pub fn materialize_with(
     control: &Control,
     made: &mut dyn FnMut(&Path),
 ) -> io::Result<Vec<LocalPath>> {
-    if paths.iter().any(|p| filemar_fs::remote::is_remote(p)) {
+    if paths.iter().any(|p| filemar_fs::server::is_remote(p)) {
         // Files on a server (one folder's selection): fresh local copies.
         return crate::remote_files::open_copies(paths);
     }

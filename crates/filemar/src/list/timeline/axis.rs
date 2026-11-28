@@ -19,7 +19,7 @@ impl Timeline {
             self.labels = labels;
             return;
         }
-        let format = filemar_fs::datetime::current();
+        let format = filemar_fs::listing::date_format();
         let (body, small) = (pt.line_height(Size::Body), pt.line_height(Size::Small));
         let (u0, u1) = f.lane_range();
         let w = self.bar();

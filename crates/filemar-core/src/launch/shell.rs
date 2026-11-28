@@ -2,7 +2,7 @@
 //! ([`CustomShell`]) and the command that changes a shell's folder (used when the shell follows the tab's folder).
 
 use crate::copy_path::PathStyle;
-use filemar_fs::place::LocalPath;
+use filemar_fs::path::LocalPath;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 

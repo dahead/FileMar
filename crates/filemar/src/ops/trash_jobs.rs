@@ -3,7 +3,7 @@
 
 use filemar_core::job::JobResult;
 use filemar_fs::control::Control;
-use filemar_fs::file_ops::{OpError, OpOutcome, Phase, Progress};
+use filemar_fs::transfer::{OpError, OpOutcome, Phase, Progress};
 use filemar_i18n::t;
 use filemar_platform::{TrashPurged, TrashRestored};
 use std::ffi::OsString;

@@ -6,7 +6,7 @@ use super::Root;
 use crate::commands::{Cmd, NO_FOLDER_COLOR};
 use crate::shared::Shared;
 use filemar_core::folder_colors::PALETTE;
-use filemar_fs::file_ops::OpKind;
+use filemar_fs::transfer::OpKind;
 use gpui::{BorrowAppContext as _, Context, Window};
 
 impl Root {

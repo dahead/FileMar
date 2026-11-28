@@ -6,8 +6,8 @@ mod pattern;
 
 pub use execute::{RenameError, RenameResult, execute, rename_one};
 
-use crate::naming::{NameRules, split_name};
-use crate::paths::PathCase;
+use crate::path::PathCase;
+use crate::path::{NameRules, split_name};
 use regex::{NoExpand, Regex, RegexBuilder};
 use std::collections::HashMap;
 
@@ -140,9 +140,9 @@ pub fn preview(sources: &[RenameSource], options: &RenameOptions, ctx: &FolderCo
         .map(|(index, src)| {
             let new = new_name(src, index, options, search.as_ref(), ctx);
             let problem = ctx.rules.problem(&new).map(|p| match p {
-                crate::naming::NameProblem::Empty => RenameProblem::EmptyName,
-                crate::naming::NameProblem::InvalidCharacters => RenameProblem::InvalidCharacters,
-                crate::naming::NameProblem::Reserved => RenameProblem::ReservedName,
+                crate::path::NameProblem::Empty => RenameProblem::EmptyName,
+                crate::path::NameProblem::InvalidCharacters => RenameProblem::InvalidCharacters,
+                crate::path::NameProblem::Reserved => RenameProblem::ReservedName,
             });
             RenamePreview { old: src.name.clone(), new, problem }
         })

@@ -3,7 +3,7 @@
 //! a folder are built once (labels measured once) and kept until the folder changes.
 
 use crate::theme::metrics as m;
-use filemar_fs::place::{Place, PlaceKind};
+use filemar_fs::path::{Place, PlaceKind};
 use std::path::{Component, PathBuf};
 
 pub const CRUMB_PAD: f32 = 6.0;
@@ -57,7 +57,7 @@ impl Crumbs {
         }
         // A server: its address, then its folders.
         if let Some(remote) = kind.remote_path() {
-            let mut at = filemar_fs::remote::RemotePath { server: remote.server.clone(), path: "/".into() };
+            let mut at = filemar_fs::server::RemotePath { server: remote.server.clone(), path: "/".into() };
             let label = remote.server.key();
             self.list.push(Crumb { path: at.to_path(), width: measure(&label), label, drop: true });
             for part in remote.path.split('/').filter(|p| !p.is_empty()) {

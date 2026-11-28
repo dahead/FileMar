@@ -6,7 +6,7 @@
 use super::Root;
 use crate::shared::Shared;
 use filemar_core::undo::{self, UndoEntry};
-use filemar_fs::file_ops::OpError;
+use filemar_fs::transfer::OpError;
 use filemar_i18n::t;
 use filemar_i18n::{tf, tn};
 use gpui::{BorrowAppContext as _, Context, Window};

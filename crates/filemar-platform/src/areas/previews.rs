@@ -1,5 +1,5 @@
 use crate::{NativeWindow, Repaint, preview_host};
-use filemar_fs::place::LocalPath;
+use filemar_fs::path::LocalPath;
 
 /// The system's preview handlers, as far as worker threads ask about them ([`crate::Platform::previews`]; Windows:
 /// PDF, Office, mail as in Explorer's preview pane).

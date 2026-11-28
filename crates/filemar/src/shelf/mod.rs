@@ -12,7 +12,7 @@ pub mod view;
 
 use crate::shared::Shared;
 use filemar_core::shelf::{Added, Shelf, ShelfItem};
-use filemar_fs::file_ops::OpKind;
+use filemar_fs::transfer::OpKind;
 use gpui::{App, BorrowAppContext as _, Global};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -127,7 +127,7 @@ pub fn transfer(kind: OpKind, target: PathBuf, origin: &str, cx: &mut App) -> St
         };
     }
     let (remote, local): (Vec<PathBuf>, Vec<PathBuf>) =
-        plan.sources.into_iter().partition(|p| filemar_fs::remote::is_remote(p));
+        plan.sources.into_iter().partition(|p| filemar_fs::server::is_remote(p));
     for sources in [local, remote].into_iter().filter(|s| !s.is_empty()) {
         crate::ops::start(kind, sources, Some(target.clone()), origin, cx);
     }
@@ -181,7 +181,7 @@ pub fn check(cx: &mut App) {
     let work = move || {
         paths
             .into_iter()
-            .filter(|p| !filemar_fs::remote::is_remote(p) && std::fs::symlink_metadata(p).is_err())
+            .filter(|p| !filemar_fs::server::is_remote(p) && std::fs::symlink_metadata(p).is_err())
             .collect::<HashSet<PathBuf>>()
     };
     crate::worker::run_app(cx, "shelf-check", work, |missing, cx| {

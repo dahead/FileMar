@@ -142,7 +142,7 @@ impl FileList {
 
     /// The shown folder when its files can be read directly (not in an archive, a virtual folder or search
     /// results): what the folder watcher and the byte comparison work on.
-    pub fn plain_folder(&self) -> Option<&filemar_fs::place::LocalPath> {
+    pub fn plain_folder(&self) -> Option<&filemar_fs::path::LocalPath> {
         self.core.place().local_folder().filter(|_| self.search.is_none())
     }
 
@@ -185,7 +185,7 @@ impl FileList {
     }
 
     /// This folder's subfolder called `name` (the case as the platform's paths compare), for navigating together.
-    pub fn subfolder_named(&self, name: &str, case: filemar_fs::paths::PathCase) -> Option<std::path::PathBuf> {
+    pub fn subfolder_named(&self, name: &str, case: filemar_fs::path::PathCase) -> Option<std::path::PathBuf> {
         let l = &self.core.listing;
         let i = l.ixs().find(|&i| l[i].is_dir() && !l[i].is_removed() && case.eq(l.name(i), name))?;
         Some(self.core.folder().join(l.os_name(i)))

@@ -5,7 +5,7 @@ use super::key::{Key, KeyboardShortcut, Modifiers};
 use super::{Cmd, Command, Menu, NO_FOLDER_COLOR, alt, ctrl, ctrl_alt, ctrl_shift, key, shift};
 use filemar_core::settings::ViewMode;
 use filemar_fs::compare::CompareMode;
-use filemar_fs::compare_files::Keep;
+use filemar_fs::compare::Keep;
 use filemar_fs::listing::GroupBy;
 use filemar_fs::listing::{FolderPlacement, SortKey};
 use filemar_i18n::tr_mark;

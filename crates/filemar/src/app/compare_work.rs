@@ -8,9 +8,9 @@
 use filemar_fs::compare::{self, CompareOptions, Comparison};
 use filemar_fs::compare::{BytePair, FileStamp, TreeCompare};
 use filemar_fs::control::Control;
-use filemar_fs::dir_reader::DirReader;
+use filemar_fs::listing::DirReader;
 use filemar_fs::listing::Listing;
-use filemar_fs::paths::PathCase;
+use filemar_fs::path::PathCase;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -155,7 +155,7 @@ fn same_bytes(pair: &BytePair, control: &Control, cache: &Mutex<ContentCache>) -
     {
         return Some(same);
     }
-    let same = filemar_fs::file_ops::same_content(pair.a, pair.b, control).ok()?;
+    let same = filemar_fs::transfer::same_content(pair.a, pair.b, control).ok()?;
     lock(cache).files.insert(pair.key.to_owned(), (pair.stamp, same));
     Some(same)
 }

@@ -21,7 +21,7 @@ pub enum GroupBy {
     Changed,
     /// By the item's first tag in tag list order (`crate::tags`), items without tags last.
     Tags,
-    /// By duplicate group of a compare result (`crate::compare_files`), unique files last; only that view uses it.
+    /// By duplicate group of a compare result (`crate::compare`), unique files last; only that view uses it.
     Duplicates,
 }
 
@@ -75,7 +75,7 @@ pub fn size_group(size: u64) -> usize {
 
 /// Start (Unix seconds, local time) of each date group but "A long time ago", newest first.
 fn date_starts(today: NaiveDate) -> [i64; 7] {
-    let midnight = |d: NaiveDate| crate::datetime::local_day_start(d).unwrap_or(i64::MIN);
+    let midnight = |d: NaiveDate| crate::listing::datetime::local_day_start(d).unwrap_or(i64::MIN);
     let monday = today - chrono::Days::new(today.weekday().num_days_from_monday().into());
     let month = today.with_day(1).unwrap_or(today);
     let last_month = (month - chrono::Days::new(1)).with_day(1).unwrap_or(month);

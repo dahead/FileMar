@@ -11,7 +11,7 @@ use super::scene::{
 };
 use super::view;
 use filemar_fs::control::{Cancelled, Control};
-use filemar_fs::dir_reader::DirReader;
+use filemar_fs::listing::DirReader;
 use filemar_fs::listing::natural_cmp;
 use filemar_fs::listing::{ATTR_DIRECTORY, ATTR_HIDDEN};
 use std::cmp::Ordering;

@@ -7,7 +7,7 @@ use crate::terminal::tab::TabTerminals;
 use crate::terminal::{TermEvent, TermSession, input};
 use crate::theme::{Palette, metrics as m};
 use crate::widgets::drag;
-use filemar_fs::place::LocalPath;
+use filemar_fs::path::LocalPath;
 use gpui::{
     AnyElement, Bounds, Context, Entity, InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton,
     MouseDownEvent, ParentElement as _, Pixels, Point, Styled as _, Window, canvas, div, prelude::FluentBuilder as _,

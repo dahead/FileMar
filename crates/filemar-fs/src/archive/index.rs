@@ -4,7 +4,7 @@ use super::entry::{ArchiveEntry, Link};
 use super::path::normalize;
 use super::tar;
 use crate::listing::{ATTR_DIRECTORY, ItemMeta, Listing};
-use crate::place::ArchiveFormat;
+use crate::path::ArchiveFormat;
 use std::collections::HashSet;
 use std::fs::File;
 use std::io::{self, BufReader, Read};

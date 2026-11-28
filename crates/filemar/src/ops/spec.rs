@@ -4,11 +4,11 @@
 use super::look::Icon;
 use filemar_core::job::{self, Job, JobResult};
 use filemar_fs::archive::{self, ArchiveFormat};
-use filemar_fs::file_ops::links_job;
-use filemar_fs::file_ops::{self, OpContext, OpKind, OpRequest};
-use filemar_fs::job_queue::JobKind;
-use filemar_fs::paths::PathCase;
-use filemar_fs::place::{ItemPath, LocalPath, Place, PlaceRules};
+use filemar_fs::path::PathCase;
+use filemar_fs::path::{ItemPath, LocalPath, Place, PlaceRules};
+use filemar_fs::transfer::JobKind;
+use filemar_fs::transfer::links_job;
+use filemar_fs::transfer::{self, OpContext, OpKind, OpRequest};
 use filemar_i18n::t;
 use filemar_i18n::tf;
 use filemar_i18n::tr_mark;
@@ -32,11 +32,11 @@ pub enum JobSpec {
     Purge { ids: Option<Vec<std::ffi::OsString>>, names: Vec<PathBuf> },
     /// Runs an rsync sync pair with `program`.
     Rsync { pair: filemar_core::cloud::SyncPair, program: PathBuf, style: filemar_core::cloud::PathStyle },
-    /// Compares `files` and the files below `folders` (core `compare_files`; hidden ones below the folders with
+    /// Compares `files` and the files below `folders` (fs's `compare`; hidden ones below the folders with
     /// `hidden`); the result is set into `result` when it ends.
     Compare { files: Vec<PathBuf>, folders: Vec<PathBuf>, hidden: bool, result: crate::compared::SharedResult },
-    /// Replaces duplicates with hard links to the files kept from their groups (core `compare_files::link`).
-    HardLinks { pairs: Vec<filemar_fs::compare_files::LinkPair> },
+    /// Replaces duplicates with hard links to the files kept from their groups (fs's `compare::link`).
+    HardLinks { pairs: Vec<filemar_fs::compare::LinkPair> },
 }
 
 /// The texts of a task's card.
@@ -97,7 +97,7 @@ impl JobSpec {
     pub fn folder_into_itself(&self, case: PathCase) -> Option<&ItemPath> {
         match self {
             JobSpec::Transfer { kind: OpKind::Copy | OpKind::Move, sources, target: Some(target) } => {
-                file_ops::into_itself(sources, target, case)
+                transfer::into_itself(sources, target, case)
             }
             _ => None,
         }
@@ -190,8 +190,8 @@ impl JobSpec {
             JobSpec::HardLinks { pairs } => {
                 let (files, trash) = (ctx.files, ctx.trash);
                 Job::spawn(tr_mark!("cmd.replace_with_hard_links"), move |c, p| {
-                    let (done, errors) = filemar_fs::compare_files::link(&pairs, files.as_ref(), trash.as_ref(), c, p);
-                    let outcome = file_ops::OpOutcome { errors, cancelled: c.is_cancelled(), ..Default::default() };
+                    let (done, errors) = filemar_fs::compare::link(&pairs, files.as_ref(), trash.as_ref(), c, p);
+                    let outcome = transfer::OpOutcome { errors, cancelled: c.is_cancelled(), ..Default::default() };
                     // Undo restores the duplicates from the trash.
                     let undo = (!done.is_empty()).then_some(filemar_core::undo::UndoEntry::Linked { pairs: done });
                     JobResult { outcome, undo }
@@ -202,10 +202,10 @@ impl JobSpec {
                 let reader = platform.dir_reader();
                 Job::spawn(tr_mark!("cmd.compare_files"), move |c, p| {
                     let search =
-                        filemar_fs::compare_files::Search { files: &files, folders: &folders, include_hidden: hidden };
+                        filemar_fs::compare::CompareSearch { files: &files, folders: &folders, include_hidden: hidden };
                     let compared =
-                        filemar_fs::compare_files::compare(&search, reader.as_ref(), identity.as_ref(), c, p);
-                    let outcome = file_ops::OpOutcome {
+                        filemar_fs::compare::compare_files(&search, reader.as_ref(), identity.as_ref(), c, p);
+                    let outcome = transfer::OpOutcome {
                         errors: compared.errors.clone(),
                         cancelled: compared.cancelled,
                         ..Default::default()

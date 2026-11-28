@@ -23,7 +23,7 @@ use filemar_core::folder_colors::Rgb;
 use filemar_core::navigation::History;
 use filemar_core::session::{TabGroup, TabState};
 use filemar_core::settings::NewTabPosition;
-use filemar_fs::place::{Place, PlaceKind};
+use filemar_fs::path::{Place, PlaceKind};
 use gpui::{App, Entity};
 use std::borrow::Cow;
 use std::path::{Path, PathBuf};

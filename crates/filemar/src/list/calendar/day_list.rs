@@ -88,8 +88,8 @@ impl Calendar {
             return;
         }
         let Some(table) = self.list_table().cloned() else { return };
-        let now = filemar_fs::dir_reader::unix_secs(std::time::SystemTime::now());
-        let format = filemar_fs::datetime::current();
+        let now = filemar_fs::listing::unix_secs(std::time::SystemTime::now());
+        let format = filemar_fs::listing::date_format();
         let (mut buf, mut folder) = (String::new(), String::new());
         let root_name = table.root().file_name().map(|n| n.to_string_lossy()).unwrap_or_default();
         pt.clipped(body, |pt| {
@@ -138,7 +138,7 @@ impl Calendar {
     fn paint_calendar_head(&self, pt: &mut Painter, colors: &CalendarColors) {
         let (Some((from, to)), Some(table)) = (self.range, self.table.as_deref()) else { return };
         let list = self.list_area;
-        let format = filemar_fs::datetime::current();
+        let format = filemar_fs::listing::date_format();
         let (mut text, mut other) = (String::new(), String::new());
         format.write_date(calendar::day_start(from), &mut text);
         if to != from {

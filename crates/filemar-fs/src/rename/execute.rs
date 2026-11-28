@@ -1,8 +1,8 @@
 //! Executing renames in one folder, including swaps (A -> B, B -> A) and case-only changes: every target
 //! that is also a source name first goes to a temporary name, then to its target.
 
-use crate::file_ops::OpError;
-use crate::paths::PathCase;
+use crate::path::PathCase;
+use crate::transfer::OpError;
 use std::ffi::{OsStr, OsString};
 use std::io;
 use std::path::Path;

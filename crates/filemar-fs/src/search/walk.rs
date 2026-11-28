@@ -1,7 +1,7 @@
 //! Walking a folder tree for a search: every item below a folder, with the options that decide what is visited.
 
 use crate::control::Control;
-use crate::dir_reader::DirReader;
+use crate::listing::DirReader;
 use crate::listing::{ATTR_DIRECTORY, ATTR_HIDDEN, ATTR_REPARSE, ItemMeta};
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};

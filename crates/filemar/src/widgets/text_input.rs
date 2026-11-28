@@ -133,11 +133,11 @@ impl TextInput {
     }
 
     /// A file or folder name to rename: sets it and selects the name without its extension; further
-    /// [`Self::next_name_part`] calls (F2) cycle the selection (`naming::rename_selection`).
+    /// [`Self::next_name_part`] calls (F2) cycle the selection (`path::rename_selection`).
     pub fn set_name(&mut self, name: impl Into<String>, is_dir: bool, cx: &mut Context<Self>) {
         self.set_text(name, cx);
         self.name_is_dir = Some(is_dir);
-        let range = filemar_fs::naming::rename_selection(&self.content, is_dir, None);
+        let range = filemar_fs::path::rename_selection(&self.content, is_dir, None);
         self.select(range, cx);
     }
 
@@ -145,7 +145,7 @@ impl TextInput {
     /// stays. Nothing for other fields.
     pub fn next_name_part(&mut self, cx: &mut Context<Self>) {
         let Some(is_dir) = self.name_is_dir else { return };
-        let range = filemar_fs::naming::rename_selection(&self.content, is_dir, Some(self.selected.clone()));
+        let range = filemar_fs::path::rename_selection(&self.content, is_dir, Some(self.selected.clone()));
         self.select(range, cx);
     }
 

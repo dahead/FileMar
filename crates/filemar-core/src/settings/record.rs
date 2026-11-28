@@ -6,7 +6,7 @@ use crate::folder_colors::FolderColors;
 use crate::folder_view::{Look, SavedView};
 use crate::kinds::*;
 use filemar_fs::listing::SortOrder;
-use filemar_fs::paths::PathCase;
+use filemar_fs::path::PathCase;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -39,9 +39,9 @@ pub struct Settings {
     /// The platformer view's preferences.
     pub plat: filemar_scenes::plat::PlatSettings,
     /// Algorithm of "Copy hash" and the properties dialog.
-    pub hash_algorithm: filemar_fs::hash::HashAlgorithm,
+    pub hash_algorithm: filemar_fs::usage::HashAlgorithm,
     /// How dates and times are shown.
-    pub dates: filemar_fs::datetime::DateSettings,
+    pub dates: filemar_fs::listing::DateSettings,
     pub large_icon_size: u32,
     /// Icon sizes (zoom) of the other views; large icons use `large_icon_size`.
     pub icon_sizes: IconSizes,
@@ -77,7 +77,7 @@ pub struct Settings {
     /// A search shows its results in a new tab instead of the current one.
     pub search_new_tab: bool,
     /// The saved searches in the navigation pane's order (`saved_search`).
-    pub saved_searches: Vec<filemar_fs::saved_search::SavedSearch>,
+    pub saved_searches: Vec<filemar_fs::search::SavedSearch>,
     /// How "Compare the two lists" tells files apart.
     pub compare: filemar_fs::compare::CompareOptions,
     /// While comparing, opening a subfolder (or the parent) in one list does the same in the other.

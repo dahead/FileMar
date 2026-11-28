@@ -11,7 +11,7 @@ use crate::theme::{Palette, metrics as m};
 use crate::widgets::controls::{self, link};
 use crate::widgets::{button, modal, primary_button};
 use filemar_fs::control::Control;
-use filemar_fs::disk_usage::{self, NodeKind, ScanProgress, UsageTree};
+use filemar_fs::usage::{self, NodeKind, ScanProgress, UsageTree};
 use filemar_i18n::t;
 use filemar_i18n::tf;
 use gpui::{
@@ -40,7 +40,7 @@ pub(super) struct MapLayout {
     pub bounds: Bounds<Pixels>,
     pub cells: Vec<Cell>,
     /// Layout scratch per depth: sizes and rectangles (no allocation per frame once grown).
-    pub scratch: Vec<(Vec<u64>, Vec<disk_usage::Rect>)>,
+    pub scratch: Vec<(Vec<u64>, Vec<usage::Rect>)>,
 }
 
 pub struct DiskUsage {
@@ -84,7 +84,7 @@ impl DiskUsage {
         let (worker_control, worker_root) = (control.clone(), root.clone());
         crate::worker::spawn("disk-usage", move || {
             let reader = platform.dir_reader();
-            let result = disk_usage::scan(&worker_root, reader.as_ref(), &worker_control, &mut |p| {
+            let result = usage::scan_usage(&worker_root, reader.as_ref(), &worker_control, &mut |p| {
                 let _ = tx.unbounded_send(Msg::Progress(p));
             });
             if let Ok(tree) = result {

@@ -12,9 +12,9 @@ use crate::widgets::controls::{self, error_color, good_color};
 use crate::widgets::dropdown::{choice_entries, dropdown};
 use crate::widgets::selectable;
 use crate::widgets::{Tooltip, button, modal, text_field};
-use filemar_fs::folder_sizes::FolderSize;
-use filemar_fs::hash::HashAlgorithm;
 use filemar_fs::listing::{ATTR_DIRECTORY, ATTR_HIDDEN, ATTR_READONLY, ATTR_REPARSE, ItemMeta};
+use filemar_fs::usage::FolderSize;
+use filemar_fs::usage::HashAlgorithm;
 use filemar_i18n::t;
 use filemar_i18n::tr_mark;
 use gpui::{
@@ -112,7 +112,7 @@ impl Properties {
         }
         let nfolders = counted.folders;
         // A server's folders are not walked for their totals: no size that would stay "counting" for good.
-        if nfolders > 0 && self.paths.iter().any(|p| filemar_fs::remote::is_remote(p)) {
+        if nfolders > 0 && self.paths.iter().any(|p| filemar_fs::server::is_remote(p)) {
             return grid;
         }
         let total = self.total.or((nfolders == 0).then_some((FolderSize::default(), true)));
@@ -148,7 +148,7 @@ impl Properties {
         };
         let contents = if dir { page.and_then(|p| p.contents) } else { Some((FolderSize::default(), true)) };
         // A folder on a server is not walked for its total (see the summary).
-        if !(dir && filemar_fs::remote::is_remote(&self.paths[index])) {
+        if !(dir && filemar_fs::server::is_remote(&self.paths[index])) {
             grid = self.size_rows(grid, counted, contents, dir, p, cx);
         }
         grid = dates(grid, &meta, &self.selection, p, cx);

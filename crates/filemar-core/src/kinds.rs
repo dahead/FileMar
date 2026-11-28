@@ -62,7 +62,7 @@ pub enum Column {
     Compare,
     /// The item's tags (`crate::tags`) as color dots and names.
     Tags,
-    /// The BLAKE3 hash of a compared file (`filemar_fs::compare_files`); shown only in a compare result.
+    /// The BLAKE3 hash of a compared file (`filemar_fs::compare`); shown only in a compare result.
     Hash,
     /// A checksum of a compared file computed on demand (the algorithm of "Copy hash"); shown only once computed.
     Checksum,

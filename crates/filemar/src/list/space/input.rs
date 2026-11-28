@@ -14,7 +14,7 @@ use crate::commands::key::Key;
 use crate::list::view_cx::{ListRequest, ViewMut};
 use crate::theme::space as ts;
 use filemar_core::settings::ViewMode;
-use filemar_fs::disk_usage::NodeKind;
+use filemar_fs::usage::NodeKind;
 use gpui::{
     Context, DispatchPhase, Hitbox, Keystroke, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ScrollDelta,
     ScrollWheelEvent, WeakEntity, Window,

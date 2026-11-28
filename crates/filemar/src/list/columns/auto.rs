@@ -66,7 +66,7 @@ impl FileList {
         trash.hash(&mut h);
         // The date format and the language (a sample date and the headers in the current one).
         let mut sample = String::new();
-        format::date(filemar_fs::datetime::now(), &mut sample);
+        format::date(filemar_fs::listing::unix_now(), &mut sample);
         sample.hash(&mut h);
         for c in AUTO {
             header_label(c, trash).hash(&mut h);
@@ -84,7 +84,7 @@ impl FileList {
         let mut pending = false;
         let mut widths = Vec::with_capacity(AUTO.len());
         let dates = {
-            let now = filemar_fs::datetime::now();
+            let now = filemar_fs::listing::unix_now();
             let day = 86_400;
             let mut widest: f32 = 0.0;
             // Today, yesterday, this week (relative dates) and a day in every month (month names).
@@ -109,7 +109,7 @@ impl FileList {
                 Column::Attributes => measure("RHSAL"),
                 Column::Dimensions => measure("8888 × 8888"),
                 Column::Duration => {
-                    filemar_fs::media::format_duration(35_999.0, &mut text);
+                    filemar_fs::usage::format_duration(35_999.0, &mut text);
                     measure(&text)
                 }
                 _ => STATUS_WIDTH - 2.0 * m::CELL_PAD,

@@ -33,7 +33,7 @@ impl Timeline {
         let by_pos = self.order(&vcx.read()).map_or(&[][..], |o| &o.by_pos[..]);
         let bytes: u64 =
             by_pos[range].iter().map(|&i| vcx.core.listing.item(i)).filter(|it| !it.is_dir()).map(|it| it.size).sum();
-        let format = filemar_fs::datetime::current();
+        let format = filemar_fs::listing::date_format();
         let mut date = std::mem::take(&mut self.plaque.date);
         let mut buf = String::new();
         if shown == TimeUnit::Hours {

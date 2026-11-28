@@ -1,7 +1,7 @@
 //! Comparing the listings of two folders: a mark per item on each side, by name, then by size, time or content.
 
 use crate::listing::{ItemIx, ItemVec, Listing};
-use crate::paths::PathCase;
+use crate::path::PathCase;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 

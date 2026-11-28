@@ -84,21 +84,23 @@ CARGO_FEATURE_PURE=1 cargo clippy --target x86_64-pc-windows-msvc -p filemar-pla
 Crates under `crates/`:
 
 - `filemar-fs`: the file system domain, pure logic, no UI, no `#[cfg(target_os)]`, no application model (settings,
-  session). Platform differences come in as values/ports: `paths::PathCase` (case-insensitive paths on Windows),
-  `naming::NameRules`, `dir_reader::DirReader` (native enumeration), `vfs::Files`, `file_ops::Trash`,
-  `remote::RemoteFs`. Background work takes a `control::Control` (cancel/pause checkpoints);
+  session). Its top-level modules are contexts, each a facade re-exporting its API over private children, in layer
+  order: `ids`; `control`, `path`; `listing`; `search`, `usage`, `vfs`; `server`; `transfer`; `archive`, `compare`,
+  `rename`. Platform differences come in as values/ports: `path::PathCase` (case-insensitive paths on Windows),
+  `path::NameRules`, `listing::DirReader` (native enumeration), `vfs::Files`, `transfer::Trash`,
+  `server::RemoteFs`. Background work takes a `control::Control` (cancel/pause checkpoints);
   cancellation is `Control` and `control::Cancelled` (in an `io::Error` as `Cancelled.into()`, found with
   `Cancelled::is`; partial counts say `Completion::Stopped`), never `ErrorKind::Interrupted`, which means EINTR.
-  File operations (copy, move, delete, local and on servers) run on one engine, `file_ops/engine/`, over
+  File operations (copy, move, delete, local and on servers) run on one engine, `transfer/file_ops/engine/`, over
   `vfs::Vfs` (`LocalFs` on the platform's `Files`, whose fast copy paths it calls when both sides are local;
-  `remote::vfs::RemoteVfs` on `RemoteFs`); `OpRequest` holds `place::ItemPath`s parsed once at `ops::start_transfer`.
+  `server::RemoteVfs` on `RemoteFs`); `OpRequest` holds `path::ItemPath`s parsed once at `ops::start_transfer`.
   Folders are `listing::Listing` (names in string arenas, flat fixed-size items, no per-item allocation); sorting and
-  filtering work on index vectors (`listing::sort`, `listing::filter`). `FileItem::name_key` is a precomputed
-  natural-sort prefix key that must agree with `natural_cmp`. Also holds archives, compare, search, saved searches,
-  rename, disk usage, hashes, server addresses and paths, the job queue rules. `place::Place`: a list's or tab's path
-  with its kind parsed once, one setter per holder (`ListCore::set_folder`, `Tab::set_path`). The `Platform` trait
-  takes `place::LocalPath`: `LocalPath::of` for outside input (typed, settings, session), `LocalPath::from_system`
-  only where the system hands out the path.
+  filtering work on index vectors (`listing::sort_indices`, `listing::Filter`). `FileItem::name_key` is a precomputed
+  natural-sort prefix key that must agree with `natural_cmp`. Also holds archives, compare (folders and files),
+  search and saved searches, rename, disk usage, folder sizes, hashes, media details, server addresses and paths, the
+  job queue rules. `path::Place`: a list's or tab's path with its kind parsed once, one setter per holder
+  (`ListCore::set_folder`, `Tab::set_path`). The `Platform` trait takes `path::LocalPath`: `LocalPath::of` for
+  outside input (typed, settings, session), `LocalPath::from_system` only where the system hands out the path.
 - `filemar-core`: the application model over filemar-fs, no UI, no `#[cfg(target_os)]`: settings/session stores,
   navigation (favorites, history, recent folders), tags, folder colors, undo, jobs, cloud/rsync, shells and launching
   (`launch`), update; `Settings`/`Session` embed the scene preferences of filemar-scenes. No migration code for any
@@ -127,7 +129,7 @@ Crates under `crates/`:
   folder directly. Icons, thumbnails, clipboard and locations may block: call them from workers. Windows COM is
   single-threaded per thread (`util::ensure_com`). Linux dependencies are pure Rust.
 - `filemar-remote`: SFTP (`russh`/`russh-sftp` on a two-thread tokio runtime) and FTP/FTPS (`suppaftp`, rustls)
-  as fs `remote::RemoteFs`; `hub()` is the process-wide pool (one connection per server, passwords in memory
+  as fs `server::RemoteFs`; `hub()` is the process-wide pool (one connection per server, passwords in memory
   only). Server paths (`sftp://user@host:port/path`) travel as `PathBuf`s; a place's kind tells them apart, and
   local-only features take a `LocalPath`, which a server path never becomes.
 - `filemar`: the GPUI binary.

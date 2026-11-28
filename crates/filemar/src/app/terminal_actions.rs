@@ -9,7 +9,7 @@ use crate::shared::Shared;
 use crate::terminal::TermSession;
 use crate::terminal::area::{AreaAction, MenuKind};
 use crate::widgets::menu::MenuEntry;
-use filemar_fs::place::LocalPath;
+use filemar_fs::path::LocalPath;
 use filemar_i18n::t;
 use filemar_platform::{LaunchRequest, RunAs};
 use gpui::{BorrowAppContext as _, Context, Entity, Pixels, Point, Window};

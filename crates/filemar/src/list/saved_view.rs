@@ -6,8 +6,8 @@
 
 use super::{FileList, ListEvent, Scope};
 use crate::shared::Shared;
-use filemar_fs::place::Place;
-use filemar_fs::saved_search::{self, SavedSearch};
+use filemar_fs::path::Place;
+use filemar_fs::search::{self, SavedSearch};
 use filemar_i18n::t;
 use filemar_i18n::tr_mark;
 use gpui::Context;
@@ -37,10 +37,10 @@ impl FileList {
     /// Searches the saved search the list's path names (again); a saved search that is gone leaves a note.
     pub(super) fn open_saved_search(&mut self, cx: &mut Context<Self>) {
         let Some(name) = self.core.place().search_name() else { return };
-        let found = saved_search::by_name(&Shared::get(cx).settings.saved_searches, name).cloned();
+        let found = search::saved_by_name(&Shared::get(cx).settings.saved_searches, name).cloned();
         self.only_filter_find();
         match found {
-            Some(saved) if !filemar_fs::remote::is_remote(Path::new(&saved.folder)) => self.run_saved(saved),
+            Some(saved) if !filemar_fs::server::is_remote(Path::new(&saved.folder)) => self.run_saved(saved),
             other => {
                 self.search = None;
                 self.loader = None;
@@ -81,7 +81,7 @@ impl FileList {
         let Some(shown) = self.shown_saved_search() else { return };
         let list = &Shared::get(cx).settings.saved_searches;
         // A deleted search's results stay until the view is shown again.
-        let Some(now) = saved_search::by_id(list, &shown.id).filter(|now| *now != shown) else { return };
+        let Some(now) = search::saved_by_id(list, &shown.id).filter(|now| *now != shown) else { return };
         let (renamed, changed) = (now.name != shown.name, !now.same_criteria(shown));
         let now = now.clone();
         if renamed {

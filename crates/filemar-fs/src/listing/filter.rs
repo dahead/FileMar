@@ -136,7 +136,7 @@ impl Age {
             Age::ThisMonth => today.with_day(1)?,
             Age::ThisYear => today.with_ordinal(1)?,
         };
-        crate::datetime::local_day_start(start)
+        crate::listing::datetime::local_day_start(start)
     }
 }
 

@@ -53,15 +53,14 @@ same-layer filemar prefs dialogs
 same-layer filemar shelf drop
 same-layer filemar preview list
 
-# R1: filemar-fs's layers (since M3c), by the dependency order of its modules (0: the base every module may use).
+# R1: filemar-fs's contexts (since M3f), in dependency order (0: the base every context may use).
 layer filemar_fs 0 ids
-layer filemar_fs 10 control datetime naming paths place media stack
-layer filemar_fs 11 hash listing
-layer filemar_fs 12 dir_reader
-layer filemar_fs 13 compare disk_usage folder_sizes search vfs
-layer filemar_fs 14 remote saved_search
-layer filemar_fs 15 file_ops
-layer filemar_fs 16 archive compare_files job_queue rename
+layer filemar_fs 10 control path
+layer filemar_fs 11 listing
+layer filemar_fs 12 search usage vfs
+layer filemar_fs 13 server
+layer filemar_fs 14 transfer
+layer filemar_fs 15 archive compare rename
 
 # R1: filemar-scenes' layers (since M3d), by the dependency order of its views (metro, space and library use the
 # landscape's scan tree and file classes).

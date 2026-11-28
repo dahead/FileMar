@@ -16,7 +16,7 @@ use crate::shared::Shared;
 use crate::theme::library::{self as ts, LibraryColors};
 use crate::theme::mix;
 use crate::widgets::controls::rgb;
-use filemar_fs::place::LocalPath;
+use filemar_fs::path::LocalPath;
 use filemar_i18n::t;
 use filemar_scenes::library::Volume;
 use filemar_scenes::scape::FileClass;

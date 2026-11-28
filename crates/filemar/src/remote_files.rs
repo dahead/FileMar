@@ -4,9 +4,9 @@
 //! a copy keeps the file's name, so applications see the right type.
 
 use filemar_fs::control::Control;
-use filemar_fs::file_ops::{self, FixedDecision, OpContext, OpKind, OpRequest, Progress, Resolution};
-use filemar_fs::place::{ItemPath, LocalPath, PlaceKind};
-use filemar_fs::remote::{RemoteHub as _, RemotePath};
+use filemar_fs::path::{ItemPath, LocalPath, PlaceKind};
+use filemar_fs::server::{RemoteHub as _, RemotePath};
+use filemar_fs::transfer::{self, FixedDecision, OpContext, OpKind, OpRequest, Progress, Resolution};
 use filemar_i18n::t;
 use std::hash::{Hash, Hasher};
 use std::io;
@@ -18,7 +18,7 @@ pub const PREVIEW_MAX: u64 = 32 * 1024 * 1024;
 /// The cached preview copy of the server file `path` (downloaded when missing or changed); `Ok(None)` when the
 /// file is larger than `max`. Blocking: workers only.
 pub fn preview_copy(path: &Path, max: u64) -> io::Result<Option<LocalPath>> {
-    let remote = RemotePath::parse(path).ok_or_else(filemar_fs::remote::bad_address)?;
+    let remote = RemotePath::parse(path).ok_or_else(filemar_fs::server::bad_address)?;
     let fs = filemar_remote::hub().connect(&remote.server)?;
     let meta = fs.stat(&remote.path)?.meta;
     if meta.size > max {
@@ -39,7 +39,7 @@ pub fn preview_copy(path: &Path, max: u64) -> io::Result<Option<LocalPath>> {
 
 /// Fresh copies of the server files `paths` in a new temporary folder, in the order given. Blocking.
 pub fn open_copies(paths: &[PathBuf]) -> io::Result<Vec<LocalPath>> {
-    let remote = |p: &PathBuf| RemotePath::parse(p).ok_or_else(filemar_fs::remote::bad_address);
+    let remote = |p: &PathBuf| RemotePath::parse(p).ok_or_else(filemar_fs::server::bad_address);
     let sources = paths.iter().map(remote).collect::<io::Result<_>>()?;
     // In filemar's own temporary folder.
     let folder = LocalPath::from_system(filemar_platform::temp::subfolder("remote")?);
@@ -61,7 +61,7 @@ fn download(sources: Vec<RemotePath>, folder: &LocalPath) -> io::Result<()> {
         conflicts: std::sync::Arc::new(FixedDecision(Resolution::Replace)),
         hub: Some(filemar_remote::hub()),
     };
-    let outcome = file_ops::run(&request, &ctx, &Control::new(), &Progress::default());
+    let outcome = transfer::run(&request, &ctx, &Control::new(), &Progress::default());
     match outcome.errors.first() {
         Some(e) => Err(io::Error::other(format!("{}: {}", e.path.display(), e.message))),
         None => Ok(()),

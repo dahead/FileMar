@@ -15,8 +15,8 @@
 //! one more frame).
 #![allow(clippy::partial_pub_fields, reason = "migrated in M6")]
 
-use filemar_fs::file_ops::OpKind;
-use filemar_fs::paths::PathCase;
+use filemar_fs::path::PathCase;
+use filemar_fs::transfer::OpKind;
 use filemar_platform::dnd::{DragKeys, DropEffect};
 use filemar_platform::{Location, LocationGroup};
 use gpui::{
@@ -280,7 +280,7 @@ impl Drag {
 
 /// Both paths are on one server (a move there is a rename, like on one volume).
 fn same_server(a: &Path, b: &Path) -> bool {
-    use filemar_fs::remote::RemotePath;
+    use filemar_fs::server::RemotePath;
     matches!((RemotePath::parse(a), RemotePath::parse(b)), (Some(a), Some(b)) if a.server == b.server)
 }
 

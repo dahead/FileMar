@@ -1,10 +1,10 @@
-//! Results of "Compare files" (core `compare_files`): each lives in memory with its job (the operation, then its
+//! Results of "Compare files" (fs's `compare`): each lives in memory with its job (the operation, then its
 //! record in the jobs view) and is found by the job's id, also from worker threads (the list's loader reads a
 //! compare view `::Compare:<id>` from it). The registry holds weak references only: a result goes when its job
 //! record goes and no open compare view keeps it. Also the result's texts: the one-line summary of the card and
 //! the bar, and the plain text of Copy and "Export as .txt…".
 
-use filemar_fs::compare_files::{CompareResult, Pairing};
+use filemar_fs::compare::{CompareResult, Pairing};
 use filemar_fs::listing::ItemVec;
 use filemar_i18n::t;
 use filemar_i18n::{tf, tn};
@@ -13,7 +13,7 @@ use std::sync::{Arc, Mutex, OnceLock, Weak};
 /// A comparison's result, set once when its job ends.
 pub type SharedResult = Arc<OnceLock<CompareResult>>;
 
-/// A result as a compare view shows it now (core `compare_files::current`): `origin[i]` is the index in the job's
+/// A result as a compare view shows it now (fs's `compare::current_presence`): `origin[i]` is the index in the job's
 /// result of item `i`, which is file `i` of `result`.
 #[derive(Debug, Default)]
 pub struct Shown {
@@ -93,7 +93,7 @@ pub fn export_text(result: &CompareResult, checksums: Option<(&str, &[Option<Str
 pub fn group_title(hash: &[u8; 32], files: usize, size: u64) -> String {
     let mut bytes = String::new();
     crate::list::format::size_human(size, &mut bytes);
-    tf!("compare.group_title", filemar_fs::hash::to_hex(hash), tn!("compare.n_files", files), bytes)
+    tf!("compare.group_title", filemar_fs::usage::to_hex(hash), tn!("compare.n_files", files), bytes)
 }
 
 fn number(n: u64) -> String {

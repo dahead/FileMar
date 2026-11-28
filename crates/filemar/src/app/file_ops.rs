@@ -9,7 +9,7 @@ use crate::dialogs::confirm::Confirm;
 use crate::ops::{self, Operations};
 use crate::shared::Shared;
 use filemar_core::undo::{UndoEntry, UndoStack};
-use filemar_fs::file_ops::OpKind;
+use filemar_fs::transfer::OpKind;
 use filemar_i18n::t;
 use filemar_platform::AppInfo;
 use gpui::{App, AppContext as _, BorrowAppContext as _, Context, Entity, FocusHandle, Window};

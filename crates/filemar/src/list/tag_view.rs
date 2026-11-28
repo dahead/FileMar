@@ -13,7 +13,7 @@ impl FileList {
     }
 
     /// The real path of item `i` of a tag view or a compare view.
-    pub(super) fn tagged_path(&self, i: ItemIx) -> Option<&filemar_fs::place::LocalPath> {
+    pub(super) fn tagged_path(&self, i: ItemIx) -> Option<&filemar_fs::path::LocalPath> {
         self.info().tagged_path(&self.core, i)
     }
 

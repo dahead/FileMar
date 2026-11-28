@@ -8,7 +8,7 @@ use crate::theme::metrics as m;
 use crate::widgets::controls::{error_color, help_text};
 use crate::widgets::{InputEvent, TextInput, text_field};
 use filemar_core::settings::Settings;
-use filemar_fs::datetime::{self, DateFormat, DateStyle, PATTERN_EXAMPLE};
+use filemar_fs::listing::{self, DATE_PATTERN_EXAMPLE, DateFormat, DateStyle};
 use filemar_i18n::{language, t};
 use gpui::{
     AppContext as _, Context, Entity, IntoElement as _, ParentElement as _, Styled as _, Subscription, Window, div, px,
@@ -28,7 +28,7 @@ pub fn rows(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, window: &mut Win
         if r.visible(&[label, help]) {
             let field = pattern_field(&mut d.date_pattern, s, window, cx);
             let mut notes = Vec::new();
-            if !s.dates.pattern.is_empty() && !datetime::pattern_valid(&s.dates.pattern) {
+            if !s.dates.pattern.is_empty() && !listing::date_pattern_valid(&s.dates.pattern) {
                 let error = t("prefs.pattern_not_valid_iso");
                 notes.push(help_text(error, p).text_color(error_color(p)).into_any_element());
             }
@@ -40,7 +40,7 @@ pub fn rows(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, window: &mut Win
     let label = t("prefs.example");
     if r.visible(&[label]) {
         // A fixed moment a little earlier today shows what the list will look like.
-        let now = datetime::now();
+        let now = listing::unix_now();
         let mut example = String::new();
         DateFormat::new(&s.dates, language()).write(now - 7 * 60, now, &mut example);
         r.setting(label, "", div().text_color(p.text_secondary).child(example));
@@ -56,7 +56,7 @@ fn pattern_field(
     if let Some((field, _)) = slot {
         return field.clone();
     }
-    let field = cx.new(|cx| TextInput::new(window, cx).with_placeholder(PATTERN_EXAMPLE));
+    let field = cx.new(|cx| TextInput::new(window, cx).with_placeholder(DATE_PATTERN_EXAMPLE));
     field.update(cx, |f, cx| f.set_text(s.dates.pattern.clone(), cx));
     let sub = cx.subscribe(&field, |d, field, e: &InputEvent, cx| match e {
         InputEvent::Changed => {

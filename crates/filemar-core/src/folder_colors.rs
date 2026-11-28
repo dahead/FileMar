@@ -1,6 +1,6 @@
 //! Folder colors: a color per folder path, inherited by all subfolders. Tabs show the inherited color.
 
-use filemar_fs::paths::PathCase;
+use filemar_fs::path::PathCase;
 use filemar_i18n::tr_mark;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::collections::BTreeMap;

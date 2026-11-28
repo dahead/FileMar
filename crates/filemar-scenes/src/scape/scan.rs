@@ -9,7 +9,7 @@
 
 use super::class::FileClass;
 use filemar_fs::control::{Cancelled, Control};
-use filemar_fs::dir_reader::DirReader;
+use filemar_fs::listing::DirReader;
 use filemar_fs::listing::natural_cmp;
 use filemar_fs::listing::{ATTR_DIRECTORY, ATTR_HIDDEN, ATTR_LINK, ATTR_REPARSE};
 use rayon::prelude::*;

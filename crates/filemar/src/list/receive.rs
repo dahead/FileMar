@@ -32,7 +32,7 @@ pub(super) enum Async {
     /// Search hits (of this load generation) that no longer exist.
     ResultsGone(super::content::IndexStamp, Vec<ItemIx>),
     /// Media facts of items (what the indices mean, (item, facts)).
-    Media(super::content::IndexStamp, Vec<(ItemIx, filemar_fs::media::MediaInfo)>),
+    Media(super::content::IndexStamp, Vec<(ItemIx, filemar_fs::usage::MediaInfo)>),
     /// Total size of a folder item.
     FolderSize(super::folder_sizes::FolderSize),
     /// The landscape's subfolder scan (load generation, tree, the FSN view's tags of its nodes).
@@ -106,7 +106,7 @@ impl FileList {
                     self.reselect = Some(vec![new.clone()]);
                 }
                 // Nothing on a server can be undone (the undo steps work on this computer's files).
-                if !filemar_fs::remote::is_remote(&folder) {
+                if !filemar_fs::server::is_remote(&folder) {
                     cx.emit(ListEvent::Undo(UndoEntry::Rename { folder, pairs: vec![(old.into(), new.into())] }));
                 }
             }
@@ -119,7 +119,7 @@ impl FileList {
                     self.reselect = Some(vec![name]);
                     self.rename_after_reselect = true;
                 }
-                if !filemar_fs::remote::is_remote(&path) {
+                if !filemar_fs::server::is_remote(&path) {
                     cx.emit(ListEvent::Undo(UndoEntry::Created { paths: vec![path] }));
                 }
             }

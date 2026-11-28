@@ -4,7 +4,7 @@
 
 use crate::anim::Anim;
 use filemar_core::shelf::ShelfItem;
-use filemar_fs::paths::PathCase;
+use filemar_fs::path::PathCase;
 use std::collections::HashMap;
 use std::path::PathBuf;
 

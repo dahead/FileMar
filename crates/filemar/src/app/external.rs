@@ -11,8 +11,8 @@ use crate::shared::Shared;
 use crate::widgets::menu::MenuEntry;
 use filemar_core::copy_path::PathStyle;
 use filemar_core::custom_commands::CustomCommand;
-use filemar_fs::file_ops::OpKind;
-use filemar_fs::naming::unique_name;
+use filemar_fs::path::unique_name;
+use filemar_fs::transfer::OpKind;
 use filemar_i18n::t;
 use filemar_i18n::tf;
 use filemar_platform::{AppInfo, AppsFor, LaunchRequest, ParentWindow, RunAs};
@@ -31,7 +31,7 @@ pub(super) fn on_worker(name: &str, cx: &mut Context<Root>, work: impl FnOnce() 
 /// The start of a custom command's or folder program's `launch` in `dir`.
 pub(super) fn launch_request(
     launch: filemar_core::custom_commands::Launch,
-    dir: filemar_fs::place::LocalPath,
+    dir: filemar_fs::path::LocalPath,
     run_as: RunAs,
 ) -> LaunchRequest {
     let args = launch.args.into_iter().map(Into::into).collect();

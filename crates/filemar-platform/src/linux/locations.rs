@@ -108,8 +108,8 @@ const PSEUDO_FS: &[&str] = &[
 /// The file systems at and below `root`, from the text of `/proc/self/mountinfo`: the mount points below it, and
 /// whether `root` itself lies in a file system with invented sizes (the mount with the longest path that holds
 /// it; of two mounts at one path the later one covers the earlier).
-pub(crate) fn parse_volumes(text: &str, root: &Path) -> filemar_fs::dir_reader::Volumes {
-    let mut volumes = filemar_fs::dir_reader::Volumes::default();
+pub(crate) fn parse_volumes(text: &str, root: &Path) -> filemar_fs::listing::Volumes {
+    let mut volumes = filemar_fs::listing::Volumes::default();
     let mut holder = 0;
     for line in text.lines() {
         let Some((left, right)) = line.split_once(" - ") else { continue };
@@ -130,7 +130,7 @@ pub(crate) fn parse_volumes(text: &str, root: &Path) -> filemar_fs::dir_reader::
 }
 
 /// [`parse_volumes`] of the mounts as they are now.
-pub fn volumes(root: &Path) -> filemar_fs::dir_reader::Volumes {
+pub fn volumes(root: &Path) -> filemar_fs::listing::Volumes {
     parse_volumes(&std::fs::read_to_string("/proc/self/mountinfo").unwrap_or_default(), root)
 }
 

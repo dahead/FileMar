@@ -7,7 +7,7 @@ use super::content::IndexStamp;
 use super::receive::Async;
 use filemar_core::settings::Column;
 use filemar_fs::listing::ItemIx;
-use filemar_fs::media::{self, MediaInfo};
+use filemar_fs::usage::{self, MediaInfo};
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 use std::path::PathBuf;
@@ -49,7 +49,7 @@ impl FileList {
         for &item in &self.core.view()[rows] {
             let it = self.core.listing.item(item);
             let ext = self.core.listing.ext(item);
-            if it.is_dir() || it.is_cloud_only() || !media::has_media_info(ext) || !self.media.requested.insert(item) {
+            if it.is_dir() || it.is_cloud_only() || !usage::has_media_info(ext) || !self.media.requested.insert(item) {
                 continue;
             }
             batch.push((item, self.item_path(item), ext.to_owned()));
@@ -78,7 +78,8 @@ impl FileList {
             .name("media-info".into())
             .spawn(move || {
                 for (key, items) in rx {
-                    let read = items.into_iter().map(|(item, path, ext)| (item, media::read(&path, &ext))).collect();
+                    let read =
+                        items.into_iter().map(|(item, path, ext)| (item, usage::read_media(&path, &ext))).collect();
                     send(Async::Media(key, read));
                 }
             })

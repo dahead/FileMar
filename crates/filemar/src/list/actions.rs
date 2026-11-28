@@ -3,7 +3,7 @@
 use super::receive::Async;
 use super::{FileList, ListEvent};
 use filemar_fs::listing::ItemIx;
-use filemar_fs::naming::unique_name;
+use filemar_fs::path::unique_name;
 use filemar_fs::rename::RenameSource;
 use filemar_i18n::tr_mark;
 use gpui::Context;
@@ -191,7 +191,7 @@ impl FileList {
                 tr_mark!("list.new_text_document_txt")
             });
             if remote {
-                let created = filemar_fs::remote::create(filemar_remote::hub(), &dir, name, folder, &[]);
+                let created = filemar_fs::server::create(filemar_remote::hub(), &dir, name, folder, &[]);
                 return send(remote_created(&dir, name, created));
             }
             let path = unique_name(&dir, name, folder, None);
@@ -207,7 +207,7 @@ impl FileList {
         let _ = std::thread::Builder::new().name("create".into()).spawn(move || {
             use std::io::Write as _;
             if remote {
-                let created = filemar_fs::remote::create(filemar_remote::hub(), &dir, name, false, &bytes);
+                let created = filemar_fs::server::create(filemar_remote::hub(), &dir, name, false, &bytes);
                 return send(remote_created(&dir, name, created));
             }
             let path = unique_name(&dir, name, false, None);

@@ -5,9 +5,9 @@
 use super::days::Day;
 use super::table::{Builder, DateKind, Table, dates_of_meta};
 use filemar_fs::control::{Cancelled, Control};
-use filemar_fs::dir_reader::DirReader;
-use filemar_fs::disk_usage::ScanProgress;
+use filemar_fs::listing::DirReader;
 use filemar_fs::listing::{ATTR_DIRECTORY, ATTR_REPARSE};
+use filemar_fs::usage::ScanProgress;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};

@@ -10,10 +10,10 @@ use super::spec::TaskText;
 use filemar_core::job::Job;
 use filemar_core::undo::UndoEntry;
 use filemar_fs::control::Control;
-use filemar_fs::file_ops::{
+use filemar_fs::transfer::{
     Conflict, ConflictRequest, Decision, OpOutcome, Phase, Progress, ProgressSnapshot, Resolution, same_content,
 };
-use filemar_fs::job_queue::{JobKind, QueueState};
+use filemar_fs::transfer::{JobKind, QueueState};
 use filemar_i18n::t;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -35,7 +35,7 @@ pub struct Task {
     /// The line icon of its card.
     pub icon: Icon,
     pub kind: JobKind,
-    /// The drives it uses (`filemar_fs::job_queue::drive_key`).
+    /// The drives it uses (`filemar_fs::transfer::drive_key`).
     pub drives: Vec<String>,
     /// Not started yet: what starts it, and what it waits for.
     pub(super) waiting: Option<Waiting>,
@@ -155,7 +155,7 @@ impl Task {
     /// Its job could not start: it ends with `message` as its one error.
     pub(super) fn fail(&mut self, message: String) {
         self.waiting = None;
-        let error = filemar_fs::file_ops::OpError { path: PathBuf::new(), message };
+        let error = filemar_fs::transfer::OpError { path: PathBuf::new(), message };
         self.end(OpOutcome { errors: vec![error], ..OpOutcome::default() }, Instant::now());
     }
 
@@ -194,7 +194,7 @@ impl Task {
     }
 
     /// The result of a finished comparison.
-    pub fn compare_result(&self) -> Option<&filemar_fs::compare_files::CompareResult> {
+    pub fn compare_result(&self) -> Option<&filemar_fs::compare::CompareResult> {
         self.compare.as_ref().and_then(|r| r.get()).filter(|_| !self.is_cancelled())
     }
 

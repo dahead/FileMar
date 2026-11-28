@@ -3,7 +3,7 @@
 use super::args::Args;
 use super::url::file_url_to_path;
 use crate::copy_path::PathStyle;
-use filemar_fs::place::{Place, PlaceKind, PlaceRules};
+use filemar_fs::path::{Place, PlaceKind, PlaceRules};
 use std::path::{Path, PathBuf};
 
 /// Explorer's name for "This PC".
@@ -56,7 +56,7 @@ pub fn resolve(args: &Args, lookup: &dyn LaunchLookup) -> Target {
 
 /// The folder of `item` with `item` to select; a drive or file system root is selected in "This PC".
 fn select_target(item: &Path, rules: &dyn PlaceRules) -> Target {
-    let item = filemar_fs::paths::trim_trailing_separator(item);
+    let item = filemar_fs::path::trim_trailing_separator(item);
     let Some(folder) = Place::parent_of(&item, true, rules) else {
         return Target::Folder { folder: item, select: None };
     };
@@ -76,7 +76,7 @@ fn resolve_path(input: &str, lookup: &dyn LaunchLookup) -> Option<PathBuf> {
     if input.eq_ignore_ascii_case(THIS_PC_CLSID) || input.eq_ignore_ascii_case("shell:MyComputerFolder") {
         return Some(Place::this_pc().into_path());
     }
-    if let Some(remote) = filemar_fs::remote::RemotePath::parse_str(input) {
+    if let Some(remote) = filemar_fs::server::RemotePath::parse_str(input) {
         return Some(remote.to_path());
     }
     if let Some(path) = file_url_to_path(input, lookup.style()) {

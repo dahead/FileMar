@@ -18,13 +18,13 @@ impl Root {
         match cmd {
             Cmd::OpenTrash => {
                 if let Some(list) = list {
-                    let trash = filemar_fs::place::Place::trash().into_path();
+                    let trash = filemar_fs::path::Place::trash().into_path();
                     list.update(cx, |l, cx| l.navigate(trash, cx));
                 }
             }
             Cmd::RestoreFromTrash if in_trash => {
                 let ids = list.map(|l| l.read(cx).selected_trash_ids()).unwrap_or_default();
-                let policy = filemar_fs::file_ops::ConflictPolicy::Ask;
+                let policy = filemar_fs::transfer::ConflictPolicy::Ask;
                 crate::ops::start_job(crate::ops::JobSpec::Restore { ids }, policy, &self.id, cx);
             }
             // Not while Delete acts on a row of the navigation pane.
@@ -93,7 +93,7 @@ impl Root {
             }
             None => crate::ops::JobSpec::Purge { ids: None, names: Vec::new() },
         };
-        let policy = filemar_fs::file_ops::ConflictPolicy::Ask;
+        let policy = filemar_fs::transfer::ConflictPolicy::Ask;
         crate::ops::start_job(spec, policy, &self.id, cx);
     }
 }

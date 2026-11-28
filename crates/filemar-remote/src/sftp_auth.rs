@@ -3,8 +3,8 @@
 
 use crate::agent::AgentPipe;
 use crate::{Env, Problem, other};
-use filemar_fs::remote::Server;
-use filemar_fs::remote::{self, HostConfig};
+use filemar_fs::server::Server;
+use filemar_fs::server::{self, HostConfig};
 use russh::client::{self, AuthResult, Handle, KeyboardInteractiveAuthResponse};
 use russh::keys::agent::client::AgentClient;
 use russh::keys::{HashAlg, PrivateKeyWithHashAlg, PublicKey, PublicKeyOrCertificate, known_hosts};
@@ -60,7 +60,7 @@ pub struct Target {
 
 impl Target {
     pub fn of(server: &Server, env: &Env) -> Target {
-        let config = remote::ssh_config_for_host(&env.ssh_dir(), &env.home, &server.host);
+        let config = server::ssh_config_for_host(&env.ssh_dir(), &env.home, &server.host);
         let host = config.host_name.clone().unwrap_or_else(|| server.host.clone());
         let port = server.port.or(config.port).unwrap_or(22);
         let user = Some(server.user.clone())

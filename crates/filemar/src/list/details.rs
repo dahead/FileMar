@@ -171,7 +171,7 @@ fn cell_text(
             let duration = list.media_info(item).and_then(|m| m.duration);
             list.buf.clear();
             if let Some(seconds) = duration {
-                filemar_fs::media::format_duration(seconds, &mut list.buf);
+                filemar_fs::usage::format_duration(seconds, &mut list.buf);
             }
             return true;
         }

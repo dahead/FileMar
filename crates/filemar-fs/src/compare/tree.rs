@@ -7,9 +7,9 @@
 
 use super::listings::{self, CompareMode, CompareOptions};
 use crate::control::{Cancelled, Control};
-use crate::dir_reader::{DirReader, Volumes};
+use crate::listing::{DirReader, Volumes};
 use crate::listing::{ItemIx, ItemVec, Listing};
-use crate::paths::PathCase;
+use crate::path::PathCase;
 use std::cmp::Ordering;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};

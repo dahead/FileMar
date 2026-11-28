@@ -7,7 +7,7 @@ use crate::ftp_list;
 use crate::{Problem, other};
 use filemar_fs::control::{Cancelled, Control};
 use filemar_fs::listing::ItemMeta;
-use filemar_fs::remote::{Protocol, RemoteFs, RemoteMeta, RemoteWriter, Server};
+use filemar_fs::server::{Protocol, RemoteFs, RemoteMeta, RemoteWriter, Server};
 use std::io::{self, Read, Write};
 use std::net::{TcpStream, ToSocketAddrs};
 use std::sync::{Arc, Mutex};
@@ -185,7 +185,7 @@ impl RemoteFs for FtpFs {
                 return Err(Cancelled.into());
             }
             if let Some((name, meta)) = ftp_list::parse(line, self.mlsd)
-                && filemar_fs::remote::is_plain_name(&name)
+                && filemar_fs::server::is_plain_name(&name)
             {
                 visit(&name, meta);
             }
