@@ -731,7 +731,7 @@ crates, so the lock gains no crate:
 ```sh
 cargo run -p filemar-arch -- check        # fails on any violation that is not in the baseline, or above its count
 cargo run -p filemar-arch -- baseline     # rewrites the baseline after violations were removed (never raises a count)
-cargo run -p filemar-arch -- baseline --accept   # takes the findings a rules change brought (new layers), never a code change's
+cargo run -p filemar-arch -- baseline --accept "<reason>"   # takes re-keyed findings; refuses if any kind's total rises
 cargo run -p filemar-arch -- report       # the measurements of part A (types, spread, edges, statics)
 ```
 
@@ -762,6 +762,20 @@ How it works:
   is the level, the count the nodes in cycles, so a shrinking cycle lowers it and a new one raises it.
 - What the check reads: every file reached through `mod` declarations from each target's root (`lib.rs`, `main.rs`;
   `filemar-i18n`'s binary is `filemar_i18n_bin`), not build scripts and not `3rdparty/`. A run takes about 0.6 s.
+
+### Baseline accept log
+
+`baseline --accept "<reason>"` takes findings whose keys changed (a type moved, a rule keys its findings differently,
+new layers whose findings are fixed in the same commit). It refuses when the total count of any kind would rise, so it
+never lets a finding through, and it appends a row here itself; the commit cell says `pending` until the hash is filled
+in with the next update of this document. The first three uses came before the guard; `343eac60` raised `edge`, which
+the guard now refuses (the four `terminal` → `launch`/`copy_path`/`custom_commands` uses go in M3b).
+
+| date | reason | totals that changed (count before → after, lines before → after) | commit |
+|---|---|---|---|
+| 2026-11-28 | M1f: core's modules get layers in the rules file (a rules change) | edge 336 → 340 (lines 47 → 50) | `343eac60` |
+| 2026-11-28 | M1g: `open-field-use` counted per type instead of per type and file | cycle 327 → 312 (lines 53 → 46); object-with-children 362 → 361 (lines 33 → 32); open-field-use 900 → 900 (lines 354 → 35) | `296ac0ea` |
+| 2026-11-28 | M1g: type findings keyed `crate::Name` (467 lines re-keyed), `open-field-use` within the type's context | cycle 312 → 302 (lines 46 → 43); object-with-children 361 → 355 (lines 32 → 31); open-field-use 900 → 209 (lines 35 → 22) | `f34406f4` |
 
 ### Lints
 
@@ -809,7 +823,8 @@ core, each inside an object M2 reshapes: `archive` (`ArchiveIndex` and its cache
 and `file_ops::engine` (`Engine`; M2b), `settings` (`Settings`' impl in `store`; M2c), `terminal` (`grid` ↔ `marks`;
 M2a). The check changed on the way: R5 counts only objects with private fields; type findings are keyed
 `crate::Name` when the name is unique in its crate (so moving a type keeps its line), `open-field-use` per type and
-within the type's context (a leaf's parent); `baseline --accept` takes findings a rules or check change brings.
+within the type's context (a leaf's parent); `baseline --accept` takes findings a rules or check change re-keys
+(since the review after M1 it refuses a rising total and logs each use in part D).
 
 Tags: `done-arch-check` (M0), `done-arch-core-graph` (M1), `done-arch-core` (M2), `done-arch-crates` (M3),
 `done-arch-adapters` (M4), `done-arch-app-base` (M5), `done-arch-services` (M6), `done-arch-list` (M7),
