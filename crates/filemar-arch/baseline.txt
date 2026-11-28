@@ -296,9 +296,6 @@ static filemar::list::plat::sprites::SPRITES 1
 static filemar::list::prefetch::PREFETCHED 1
 static filemar::list::text::ELIDED 1
 static filemar::list::text::SCRATCH 1
-static filemar::remote_files::ORPHANS 1
-static filemar::remote_files::POLLER 1
-static filemar::remote_files::WATCHED 1
 static filemar::tag_index::WORKERS 1
 static filemar_core::store::SEQUENCE 1
 static filemar_fs::archive::cache::CACHE 1

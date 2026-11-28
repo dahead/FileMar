@@ -197,6 +197,7 @@ static filemar::commands::table::UNAVAILABLE UI-thread-only cache: the platform'
 static filemar::ops::progress::EPOCH UI-thread-only cache: the indeterminate bar's clock origin, read by its paint code that has no context
 static filemar::ops::progress::MOVING the UI thread's "a bar painted this frame still moves", from the bars' paint to the window's frame request (thread-local)
 static filemar::notice::SENDER the message channel, set once by the UI thread, used by every worker thread that tells the user something
+static filemar::remote_files::COPIES the opened copies of server files and the sender of their orphaned changes, set once by the UI thread, used by the workers that open copies (some started by view code without a context) and by the thread that checks them
 static filemar::theme::UI_FONT UI-thread-only cache: the UI font, set once at the start, read by paint code that has no context
 static filemar::theme::mono::FAMILY UI-thread-only cache: the monospace font found on the first paint, read by paint code
 static filemar::theme::palettes::SYSTEM_ACCENT UI-thread-only cache: the system accent palettes, set on the UI thread once read, read by paint code that has no context
@@ -244,4 +245,5 @@ clean filemar::jobs
 clean filemar::sync
 clean filemar::runner
 clean filemar::drop
+clean filemar::remote_files
 clean filemar::update

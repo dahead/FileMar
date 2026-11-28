@@ -900,3 +900,6 @@ marked (W).
   - [ ] Drag items over folders, tabs, the navigation pane, breadcrumbs, the shelf and a tag (the badge names the
     effect and the target, Ctrl / Shift change it), drop; items of a ZIP file; files from another program; items
     out of the shelf; a drag out to another program – **as before**.
+- Opened copies of server files (`remote_files`, M6s5):
+  - [ ] Open a file on an SFTP server, change and save it (the window offers to upload it), the same with its tab
+    closed before saving (the window used last asks), Open with on a server file – **as before**.

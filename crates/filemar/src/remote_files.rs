@@ -14,6 +14,7 @@ use std::collections::BTreeMap;
 use std::hash::{Hash, Hasher};
 use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, Once, OnceLock};
 
 /// Largest file the preview downloads.
 pub(crate) const PREVIEW_MAX: u64 = 32 * 1024 * 1024;
@@ -74,18 +75,28 @@ fn download(sources: Vec<RemotePath>, folder: &LocalPath) -> io::Result<()> {
 /// Hears that the local copy (first path) of a server file (second path) was saved with changes. Called on the
 /// watch thread.
 /// Tells the list a file was opened from that its copy changed; false when that list is gone (its tab closed).
-pub(crate) type Notify = std::sync::Arc<dyn Fn(PathBuf, PathBuf) -> bool + Send + Sync>;
+pub(crate) type Notify = Arc<dyn Fn(PathBuf, PathBuf) -> bool + Send + Sync>;
 
-/// Saved changes whose list is gone, for the window used last ([`start`]): an edit is never left unasked.
-static ORPHANS: std::sync::OnceLock<futures::channel::mpsc::UnboundedSender<(PathBuf, PathBuf)>> =
-    std::sync::OnceLock::new();
+/// The opened copies of server files, checked for saved changes by one thread of their own, and where saved changes
+/// whose list is gone go: the window used last asks about them ([`start`]), so an edit is never left unasked.
+struct Copies {
+    watched: Mutex<Vec<Watched>>,
+    orphans: futures::channel::mpsc::UnboundedSender<(PathBuf, PathBuf)>,
+    /// The checking thread starts with the first watched copy.
+    poller: Once,
+}
+
+/// The process' copies, made by [`start`]. A static, not a GPUI global: the workers that open copies are also started
+/// by view code without a context (the list's open), and the checking thread reads them.
+static COPIES: OnceLock<Copies> = OnceLock::new();
 
 /// Starts the foreground task that hands saved changes no list took to `ask`, which asks about the upload in the
 /// window used last.
 pub(crate) fn start(ask: fn(PathBuf, PathBuf, &mut gpui::App), cx: &mut gpui::App) {
     use futures::StreamExt as _;
     let (tx, mut rx) = futures::channel::mpsc::unbounded();
-    if ORPHANS.set(tx).is_err() {
+    let copies = Copies { watched: Mutex::new(Vec::new()), orphans: tx, poller: Once::new() };
+    if COPIES.set(copies).is_err() {
         return;
     }
     cx.spawn(async move |cx| {
@@ -131,9 +142,6 @@ struct Watched {
     notify: Notify,
 }
 
-/// A static, not a GPUI global: the watcher thread checks the copies.
-static WATCHED: std::sync::Mutex<Vec<Watched>> = std::sync::Mutex::new(Vec::new());
-
 fn stamp(path: &Path) -> Option<(u64, std::time::SystemTime)> {
     let meta = std::fs::metadata(path).ok()?;
     Some((meta.len(), meta.modified().ok()?))
@@ -155,22 +163,29 @@ pub(crate) fn open_path(path: &Path, notify: Option<&Notify>) -> io::Result<Loca
     Ok(copy)
 }
 
+/// Watches the copy `local` of `remote` (not before [`start`]).
 fn watch(local: PathBuf, remote: PathBuf, notify: Notify) {
-    static POLLER: std::sync::Once = std::sync::Once::new();
+    let Some(copies) = COPIES.get() else { return };
     let stamp = stamp(&local);
-    WATCHED.lock().unwrap_or_else(|e| e.into_inner()).push(Watched { local, remote, stamp, pending: None, notify });
-    POLLER.call_once(|| {
-        let _ = crate::worker::service("remote-edits", poll);
+    copies.watched.lock().unwrap_or_else(|e| e.into_inner()).push(Watched {
+        local,
+        remote,
+        stamp,
+        pending: None,
+        notify,
+    });
+    copies.poller.call_once(|| {
+        let _ = crate::worker::service("remote-edits", move || poll(copies));
     });
 }
 
 /// Checks the opened copies forever (one thread; nothing to do while none is open).
-fn poll() {
+fn poll(copies: &Copies) {
     loop {
         std::thread::sleep(POLL);
         let mut changed = Vec::new();
         {
-            let mut watched = WATCHED.lock().unwrap_or_else(|e| e.into_inner());
+            let mut watched = copies.watched.lock().unwrap_or_else(|e| e.into_inner());
             // A copy that is gone (filemar's temporary folder is removed at exit) is not watched any more.
             watched.retain(|w| w.local.exists());
             for w in watched.iter_mut() {
@@ -187,10 +202,8 @@ fn poll() {
             }
         }
         for (local, remote, notify) in changed {
-            if !notify(local.clone(), remote.clone())
-                && let Some(orphans) = ORPHANS.get()
-            {
-                let _ = orphans.unbounded_send((local, remote));
+            if !notify(local.clone(), remote.clone()) {
+                let _ = copies.orphans.unbounded_send((local, remote));
             }
         }
     }
