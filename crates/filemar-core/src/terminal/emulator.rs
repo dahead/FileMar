@@ -265,7 +265,7 @@ impl<'a> Emulator<'a> {
     fn reset(&mut self) {
         self.screen.reset();
         *self.writer = Writer::new();
-        *self.host = Host::default();
+        self.host.reset();
     }
 }
 

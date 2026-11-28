@@ -54,6 +54,13 @@ impl Host {
     pub(crate) fn take_responses(&mut self) -> Vec<u8> {
         std::mem::take(&mut self.responses)
     }
+
+    /// RIS: the program's title and folder are forgotten; this computer's host names (filemar's, not the
+    /// program's) and the replies already due stay.
+    pub(crate) fn reset(&mut self) {
+        self.title.clear();
+        self.cwd = None;
+    }
 }
 
 /// The path of a `file://host/path` URL (OSC 7), percent-decoded; `None` unless the host is empty, `localhost` or
