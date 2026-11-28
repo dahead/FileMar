@@ -630,6 +630,22 @@ Status: done (2026-11-28), `7721c2ae` … `e92f752a`, tag `done-a10`; not yet te
   vectors for parameters that are only read (`compare_files/mod.rs:160, 232`, `remote/transfer.rs:162`),
   `&self` instead of `&mut self` where nothing is changed (`remote/transfer.rs:306`).
 
+Follow-ups (item 7 of the 2026-11-28 run), design:
+- Splits below 400 lines, by responsibility and with the same string literals: `list/timeline/mod.rs` (551),
+  `list/scape/mod.rs` (491), `list/scape/paint.rs` (451); `settings.rs` was split during A5.
+- References the user sees, found again after a renumbering refresh (A2's follow-up): a `NamedRef` beside
+  `ItemRef` that also keeps a 64-bit hash of the item's name (case folded like the listing's name index), and
+  `ListCore::resolve_named(&mut NamedRef) -> Option<ItemIx>`: the `ItemRef` when it still resolves, else the item
+  of that name in the new listing (looked up the way folder sizes are carried over a reload), re-stamped in place.
+  Used by the landscape's chosen road, the platformer's walk goal, the timeline's and landscape's followed cursor
+  and the first-person room's spots. Cost: 8 bytes per kept reference and one lookup per reference after a
+  renumbering refresh; nothing on a frame where the stamp still matches. Two items of one name cannot exist in a
+  folder, so a hit is the same item unless it was replaced by another of that name (then it is the new one, as
+  Explorer keeps a selection by name).
+- The search-hit icon and thumbnail key: `ItemAt`'s `Hash` hashes the folder's components and then the name, so
+  `Below(root, dir, name)` (components of `root`, then of `dir`) and `In(root/dir, name)` give one key without
+  building the path; the image is asked for once. The keys are in-memory only (no cache file changes).
+
 Small items, status (2026-11-28; these were small enough that each commit carries its own design in its message):
 - N2 done `a4172f2d`: the commented-out startup measurement (`trace.rs`, `main.rs`, `Root::new`, `open_window`,
   the list's receiver) removed; `trace::first_frame` lost its unused window parameter.
