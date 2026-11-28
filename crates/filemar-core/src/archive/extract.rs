@@ -322,7 +322,7 @@ pub fn extract_here(
         "" => "Archive",
         stem => stem,
     };
-    let folder = unique_name(parent, stem, true, "");
+    let folder = unique_name(parent, stem, true, None);
     let mut result = match extract_with(archive, &[], &folder, false, control, progress, files) {
         Ok(result) => result,
         Err(e) => {

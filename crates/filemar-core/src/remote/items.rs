@@ -2,6 +2,7 @@
 
 use super::{RemoteHub, RemotePath};
 use crate::naming::free_name;
+use std::ffi::OsStr;
 use std::io::{self, Write as _};
 use std::path::{Path, PathBuf};
 
@@ -28,8 +29,9 @@ pub fn rename(hub: &dyn RemoteHub, from: &Path, name: &str) -> io::Result<()> {
 pub fn create(hub: &dyn RemoteHub, folder: &Path, name: &str, is_folder: bool, content: &[u8]) -> io::Result<PathBuf> {
     let folder = parse(folder)?;
     let fs = hub.connect(&folder.server)?;
-    let name = free_name(name, is_folder, "", |n| fs.stat(&folder.join(n).path).is_ok());
-    let item = folder.join(&name);
+    let exists = |n: &OsStr| fs.stat(&folder.join(&n.to_string_lossy()).path).is_ok();
+    let name = free_name(OsStr::new(name), is_folder, None, exists);
+    let item = folder.join(&name.to_string_lossy());
     if is_folder {
         fs.make_dir(&item.path)?;
     } else {

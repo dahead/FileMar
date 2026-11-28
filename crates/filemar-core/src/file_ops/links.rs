@@ -28,7 +28,7 @@ pub(crate) fn create_links(
         let given = names.get(i).filter(|n| !n.is_empty()).map(OsString::from);
         let Some(name) = given.or_else(|| source.file_name().map(ToOwned::to_owned)) else { continue };
         let is_dir = source.is_dir();
-        let link = unique_name(target, &name, is_dir, "");
+        let link = unique_name(target, &name, is_dir, None);
         match symlink(source, &link) {
             Ok(()) => out.created.push(link),
             Err(e) => out.errors.push((name, e.to_string())),

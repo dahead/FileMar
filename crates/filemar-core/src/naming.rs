@@ -1,4 +1,4 @@
-//! File name rules: splitting into stem and extension, unique names ("name (2).ext", "name - Copy.ext")
+//! File name rules: splitting into stem and extension, free names ("name (2).ext", "name - Copy.ext")
 //! and validity checks. The platform layer chooses the [`NameRules`].
 
 use std::ffi::{OsStr, OsString};
@@ -29,42 +29,61 @@ pub fn rename_selection(name: &str, is_dir: bool, current: Option<Range<usize>>)
     steps.iter().cycle().skip(next).take(steps.len()).find(|s| **s != current).unwrap_or(&steps[0]).clone()
 }
 
-/// First free name in `dir` for `name`: the name itself, else `stem{suffix}ext`, then `stem{suffix} (2)ext`, ...
-/// With `suffix = ""` this gives "name (2).ext"; with " - Copy" it gives "name - Copy.ext", "name - Copy (2).ext".
-/// The name may be an OS name that is not valid Unicode (Linux); it is kept byte for byte.
-pub fn unique_name(dir: &Path, name: impl AsRef<OsStr>, is_dir: bool, suffix: &str) -> PathBuf {
-    let name = name.as_ref();
-    let candidate = dir.join(name);
-    if suffix.is_empty() && !exists(&candidate) {
-        return candidate;
-    }
-    let (stem, ext) = split_os_name(name, is_dir);
-    let join = |number: &str| {
-        let mut joined = OsString::with_capacity(name.len() + suffix.len() + number.len());
-        joined.push(stem);
-        joined.push(suffix);
-        joined.push(number);
-        joined.push(ext);
-        dir.join(joined)
-    };
-    let first = join("");
-    if !suffix.is_empty() && !exists(&first) {
-        return first;
-    }
-    (2u32..).map(|n| join(&format!(" ({n})"))).find(|p| !exists(p)).expect("an unused name exists")
+/// How a copy in the same folder is named: the text around the original name's stem, from `ops.copy_name`
+/// ("{} - Copy").
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CopyMark {
+    pub before: &'static str,
+    pub after: &'static str,
 }
 
-/// [`unique_name`] for a folder that is not on this computer (a server): `exists` tells whether a name is taken.
-pub(crate) fn free_name(name: &str, is_dir: bool, suffix: &str, mut exists: impl FnMut(&str) -> bool) -> String {
-    if suffix.is_empty() && !exists(name) {
+impl CopyMark {
+    /// The mark of the current language (a text without `{}` goes after the stem).
+    pub fn current() -> CopyMark {
+        let text = crate::i18n::t("ops.copy_name");
+        match text.split_once("{}") {
+            Some((before, after)) => CopyMark { before, after },
+            None => CopyMark { before: "", after: text },
+        }
+    }
+}
+
+/// First free name for `name` (`exists` tells whether one is taken): without `mark` the name itself, else
+/// `stem (2)ext`, `stem (3)ext`, ...; with `mark` `{before}stem{after}ext`, then `{before}stem{after} (2)ext`, ...
+/// ("name - Copy.ext", "name - Copy (2).ext"). The name may be an OS name that is not valid Unicode (Linux); it is
+/// kept byte for byte.
+pub fn free_name(
+    name: &OsStr,
+    is_dir: bool,
+    mark: Option<CopyMark>,
+    mut exists: impl FnMut(&OsStr) -> bool,
+) -> OsString {
+    if mark.is_none() && !exists(name) {
         return name.to_owned();
     }
-    let (stem, ext) = split_name(name, is_dir);
-    let first = format!("{stem}{suffix}{ext}");
-    if !suffix.is_empty() && !exists(&first) {
-        return first;
+    let CopyMark { before, after } = mark.unwrap_or(CopyMark { before: "", after: "" });
+    let (stem, ext) = split_os_name(name, is_dir);
+    let join = |number: &str| {
+        let mut joined = OsString::with_capacity(name.len() + before.len() + after.len() + number.len());
+        joined.push(before);
+        joined.push(stem);
+        joined.push(after);
+        joined.push(number);
+        joined.push(ext);
+        joined
+    };
+    if mark.is_some() {
+        let first = join("");
+        if !exists(&first) {
+            return first;
+        }
     }
-    (2u32..).map(|n| format!("{stem}{suffix} ({n}){ext}")).find(|n| !exists(n)).expect("an unused name exists")
+    (2u32..).map(|n| join(&format!(" ({n})"))).find(|n| !exists(n)).expect("an unused name exists")
+}
+
+/// [`free_name`] in the local folder `dir`, as its full path.
+pub fn unique_name(dir: &Path, name: impl AsRef<OsStr>, is_dir: bool, mark: Option<CopyMark>) -> PathBuf {
+    dir.join(free_name(name.as_ref(), is_dir, mark, |n| exists(&dir.join(n))))
 }
 
 /// [`split_name`] for an OS name: split at its last ASCII dot, which is a dot whatever the rest of the name is.

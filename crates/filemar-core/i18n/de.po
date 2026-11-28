@@ -2534,6 +2534,9 @@ msgstr "Alle Fehler kopieren"
 msgid "ops.copy_errors_clipboard"
 msgstr "Die Fehler in die Zwischenablage kopieren"
 
+msgid "ops.copy_name"
+msgstr "{} - Kopie"
+
 msgid "ops.copy_to"
 msgstr "Kopieren nach"
 

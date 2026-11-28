@@ -2534,6 +2534,9 @@ msgstr ""
 msgid "ops.copy_errors_clipboard"
 msgstr ""
 
+msgid "ops.copy_name"
+msgstr ""
+
 msgid "ops.copy_to"
 msgstr ""
 

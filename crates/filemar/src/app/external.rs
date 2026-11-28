@@ -182,9 +182,9 @@ impl Root {
             for (target, is_dir) in targets {
                 let name = target.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
                 let link = if lnk {
-                    unique_name(&dir, tf!("common.shortcut_lnk", name), false, "")
+                    unique_name(&dir, tf!("common.shortcut_lnk", name), false, None)
                 } else {
-                    unique_name(&dir, tf!("common.link_to", name), is_dir, "")
+                    unique_name(&dir, tf!("common.link_to", name), is_dir, None)
                 };
                 match require_local(&link).and_then(|local| platform.items().create_link(&target, &local)) {
                     Ok(()) => created.push(link),

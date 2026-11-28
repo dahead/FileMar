@@ -81,9 +81,9 @@ impl FileList {
             for target in targets {
                 let name = target.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
                 let free: PathBuf = if lnk {
-                    unique_name(&dir, filemar_core::tf!("common.shortcut_lnk", name), false, "")
+                    unique_name(&dir, filemar_core::tf!("common.shortcut_lnk", name), false, None)
                 } else {
-                    unique_name(&dir, filemar_core::tf!("common.link_to", name), target.is_dir(), "")
+                    unique_name(&dir, filemar_core::tf!("common.link_to", name), target.is_dir(), None)
                 };
                 let link = dir.join(free.file_name().unwrap_or_default());
                 if let Err(e) = platform.items().create_link(&target, &link) {

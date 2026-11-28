@@ -194,7 +194,7 @@ impl FileList {
                 let created = filemar_core::remote::items::create(filemar_remote::hub(), &dir, name, folder, &[]);
                 return send(remote_created(&dir, name, created));
             }
-            let path = unique_name(&dir, name, folder, "");
+            let path = unique_name(&dir, name, folder, None);
             let result = if folder { std::fs::create_dir(&path) } else { std::fs::File::create_new(&path).map(drop) };
             send(created_result(path, result));
         });
@@ -210,7 +210,7 @@ impl FileList {
                 let created = filemar_core::remote::items::create(filemar_remote::hub(), &dir, name, false, &bytes);
                 return send(remote_created(&dir, name, created));
             }
-            let path = unique_name(&dir, name, false, "");
+            let path = unique_name(&dir, name, false, None);
             let result = std::fs::File::create_new(&path).and_then(|mut f| f.write_all(&bytes));
             send(created_result(path, result));
         });

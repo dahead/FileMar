@@ -2534,6 +2534,9 @@ msgstr "Copy all errors"
 msgid "ops.copy_errors_clipboard"
 msgstr "Copy the errors to the clipboard"
 
+msgid "ops.copy_name"
+msgstr "{} - Copy"
+
 msgid "ops.copy_to"
 msgstr "Copy to"
 

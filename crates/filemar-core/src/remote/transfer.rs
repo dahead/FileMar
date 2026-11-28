@@ -11,7 +11,8 @@ use crate::control::{Cancelled, Control};
 use crate::file_ops::{Conflict, ConflictHandler, OpKind, OpOutcome, OpRequest, Phase, Progress, Resolution};
 use crate::i18n::t;
 use crate::listing::{ATTR_DIRECTORY, ItemMeta};
-use crate::naming::free_name;
+use crate::naming::{CopyMark, free_name};
+use std::ffi::OsStr;
 use std::io::{self, Read, Write};
 use std::path::Path;
 use std::sync::Arc;
@@ -181,7 +182,8 @@ impl Work<'_> {
         }
         let dest = if in_place {
             let is_dir = nodes.first().is_some_and(Node::is_dir);
-            target.join(&free_name(&name, is_dir, " - Copy", |n| target.join(n).meta().ok().flatten().is_some()))
+            let exists = |n: &OsStr| target.join(&n.to_string_lossy()).meta().ok().flatten().is_some();
+            target.join(&free_name(OsStr::new(&name), is_dir, Some(CopyMark::current()), exists).to_string_lossy())
         } else {
             target.join(&name)
         };
@@ -263,8 +265,8 @@ impl Work<'_> {
                 }
                 Some(Resolution::KeepBoth) => {
                     let folder = to.parent().unwrap_or_else(|| to.clone());
-                    let name = free_name(&to.name(), false, "", |n| folder.join(n).meta().ok().flatten().is_some());
-                    dest = folder.join(&name);
+                    let exists = |n: &OsStr| folder.join(&n.to_string_lossy()).meta().ok().flatten().is_some();
+                    dest = folder.join(&free_name(OsStr::new(&to.name()), false, None, exists).to_string_lossy());
                 }
                 Some(Resolution::Replace) => replace = true,
             }
