@@ -169,7 +169,7 @@ impl FileList {
             let result = crate::ops::rename::rename_item(&folder, &from, &original, &new, case_only);
             send(match result {
                 Ok(()) => Async::Renamed { folder, old: original, new },
-                Err(e) => Async::Error(e),
+                Err(e) => Async::Error(e.to_string()),
             });
         });
     }

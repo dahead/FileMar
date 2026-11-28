@@ -239,7 +239,7 @@ impl Root {
                     root.refresh_folders(&[folder], cx);
                     cx.refresh_windows();
                 }
-                Err(e) => root.show_message(e, true, cx),
+                Err(e) => root.show_message(e.to_string(), true, cx),
             });
         })
         .detach();
