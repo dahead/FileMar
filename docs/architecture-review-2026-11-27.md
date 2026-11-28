@@ -585,6 +585,32 @@ Design (2026-11-28), for `Root` (A1 already split `FileList`):
 - Risks: behavior stays; the parts' private fields will expose places where another module reached in, which then
   get a method (or stay glue).
 
+Status: done (2026-11-28), `7721c2ae` … `e92f752a`, tag `done-a10`; not yet tested by hand.
+- Step 1 `7721c2ae`: `ListView::command` / `command_state`, `FileList::view_command` / `view_command_state`; 35
+  wrappers gone (`across.rs` deleted). Kept, as they are not commands: `is_plat` (Delete's target),
+  `holds_pointer`, `in_birds_eye` (a check mark; `ListView` has no checked state), `fsn_found`, the folder-change
+  notifications, `timeline_unit`, metro's board pointer handlers and the scape's readers.
+- Parts with their own impl and private fields: `SplitUi` `5f16aa8d`, `SideColumn` `b3550a0a`, `ShelfUi`
+  `6f28f011` (then a folder module `a5802b81`), `CompareState` `c1513bd5`, `FindUi` `f06d680c`, `Previews`
+  `9f8c4424`, `MenuBarState` / `ToolMenu` (a struct now, holding the wheel) / `PaletteUi` `9897eeb3`, `Chrome`
+  `1e31aeb2` (17 fields private), `Dialogs` `db230afa`, `FileOpsState` `187e139e` (no longer `pub(crate)` on
+  `Root`, 15 fields private); `app/dialog.rs` split into host and entry points `e92f752a`.
+- Where it stopped: `Chrome`'s `nav` (`crate::nav::NavBar`) and `sidebar` (`crate::sidebar::Sidebar`) keep public
+  fields used about 70 times across the app; hiding them means changing those modules' design, not moving code.
+  `Dialogs`' three remembered values are read by the entry points in the same module.
+- Numbers (before = `d6b7d16f`, after = `e92f752a`):
+
+  | Check | before | after |
+  |---|---:|---:|
+  | `fn` in `impl Root` blocks | 479 | 420 |
+  | files with `impl Root` | 72 | 71 |
+  | Root parts whose fields other app files can touch | 10 of 10 | 1 (`Chrome::nav`/`sidebar` sub-parts) |
+  | `FileList` view command wrappers | 35 | 0 |
+
+- What this does and does not do: the parts now have interfaces, but most of `Root`'s 420 methods are glue that
+  coordinates tabs, lists and parts; they are still one type over 71 files. Taking that further means a
+  different window structure (parts as their own GPUI entities), which A10's suggestion did not ask for.
+
 ## Minor items
 
 - N1 – Unused `pub` functions (rustc does not report unused `pub` items of a workspace crate): `filter_indices`,
