@@ -140,8 +140,9 @@ impl Shared {
     }
 
     /// Saves the settings in the background; call `cx.refresh_windows()` afterwards so every window follows.
-    pub fn save_settings(&mut self) {
+    pub fn save_settings(&mut self, cx: &mut App) {
         apply_global(&self.settings, &self.system_language);
+        crate::commands::keymap::apply(&self.settings.shortcuts, cx);
         self.network.set_pair_folders(pair_folders(&self.settings));
         self.update.configure(&self.settings);
         self.settings_saver.send(self.settings.clone());
@@ -206,11 +207,10 @@ fn pair_folders(settings: &Settings) -> Vec<PathBuf> {
     pairs.iter().filter(|p| !p.local.is_empty()).map(|p| PathBuf::from(&p.local)).collect()
 }
 
-/// Settings that live in process-wide state: the UI language and the keymap.
+/// Settings that live in process-wide state: the UI language and the date format.
 fn apply_global(settings: &Settings, system_language: &str) {
     use filemar_core::i18n::{self, Language};
     let language = Language::resolve(&settings.language, system_language);
     i18n::set_language(language);
     filemar_core::datetime::set_format(filemar_core::datetime::DateFormat::new(&settings.dates, language));
-    crate::commands::keymap::apply(&settings.shortcuts);
 }

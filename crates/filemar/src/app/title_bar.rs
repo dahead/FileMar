@@ -103,7 +103,7 @@ impl Root {
             }
             Caption::Maximize => (Glyph::Maximize, WindowControlArea::Max, t("window.maximize").to_owned()),
             Caption::Close => {
-                (Glyph::Close, WindowControlArea::Close, with_shortcut(t("common.close"), Cmd::CloseWindow))
+                (Glyph::Close, WindowControlArea::Close, with_shortcut(t("common.close"), Cmd::CloseWindow, cx))
             }
         };
         div()

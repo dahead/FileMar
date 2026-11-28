@@ -41,7 +41,7 @@ impl Root {
         let folder = paths[0].parent().map_or(shown, |p| p.to_path_buf());
         CutMark::set(cut.then_some((folder, names)), cx);
         let what = filemar_core::tn!("common.items", count);
-        let message = match (cut, Command::get(Cmd::Paste).shortcut_label()) {
+        let message = match (cut, Command::get(Cmd::Paste).shortcut_label(cx)) {
             (true, Some(keys)) => tf!("clipboard.cut_paste", what, keys),
             (false, Some(keys)) => tf!("clipboard.copied_paste", what, keys),
             (true, None) => tf!("clipboard.cut", what),

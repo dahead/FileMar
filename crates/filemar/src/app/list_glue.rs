@@ -98,16 +98,16 @@ impl Root {
             Cmd::ShowThumbnails => toggle(cx, |s| &mut s.show_thumbnails),
             Cmd::AlternatingRows => toggle(cx, |s| &mut s.alternating_rows),
             // Every list sorts again before the next frame (`FileList::sync_settings`).
-            Cmd::FolderPlacement(placement) => cx.update_global::<Shared, _>(|s, _| {
+            Cmd::FolderPlacement(placement) => cx.update_global::<Shared, _>(|s, cx| {
                 s.settings.folder_placement = placement;
-                s.save_settings();
+                s.save_settings(cx);
             }),
             Cmd::TimelineVertical => toggle(cx, |s| &mut s.timeline_vertical),
             Cmd::MetroVertical => toggle(cx, |s| &mut s.metro_vertical),
             // Every calendar counts by the new date before the next frame (`calendar_sync`).
-            Cmd::CalendarDate(kind) => cx.update_global::<Shared, _>(|s, _| {
+            Cmd::CalendarDate(kind) => cx.update_global::<Shared, _>(|s, cx| {
                 s.settings.calendar_date = kind;
-                s.save_settings();
+                s.save_settings(cx);
             }),
             Cmd::FsnMap => toggle(cx, |s| &mut s.fsn_map),
             Cmd::PlatCleanup => toggle(cx, |s| &mut s.plat.cleanup),
@@ -115,9 +115,9 @@ impl Root {
             Cmd::CompareSubfolders => toggle(cx, |s| &mut s.compare.subfolders),
             Cmd::CompareNavigateTogether => toggle(cx, |s| &mut s.compare_navigate_together),
             // Comparing again with the new options happens before the next frame (`sync_compare`).
-            Cmd::CompareMode(mode) => cx.update_global::<Shared, _>(|s, _| {
+            Cmd::CompareMode(mode) => cx.update_global::<Shared, _>(|s, cx| {
                 s.settings.compare.mode = mode;
-                s.save_settings();
+                s.save_settings(cx);
             }),
             Cmd::SortBy(_) | Cmd::SortDescending(_) => {
                 let mut sort = self.active_sort(cx);
@@ -160,7 +160,7 @@ impl Root {
     /// Adds the files and folders an item command acts on to the favorites (`add`) or removes them.
     pub(super) fn favorite_selection(&mut self, add: bool, cx: &mut Context<Self>) {
         let Some(items) = self.picked(cx).map(|p| p.items) else { return };
-        cx.update_global::<Shared, _>(|s, _| {
+        cx.update_global::<Shared, _>(|s, cx| {
             let case = s.platform.path_case();
             for (path, dir) in &items {
                 let (list, path) = (&mut s.settings.favorites, path.to_string_lossy());
@@ -170,7 +170,7 @@ impl Root {
                     list.remove_path(&path, case);
                 }
             }
-            s.save_settings();
+            s.save_settings(cx);
         });
     }
 
@@ -275,10 +275,10 @@ impl Root {
 
 /// Flips a boolean setting and saves it (every list follows the settings).
 fn toggle(cx: &mut Context<Root>, field: impl FnOnce(&mut filemar_core::settings::Settings) -> &mut bool) {
-    cx.update_global::<Shared, _>(|s, _| {
+    cx.update_global::<Shared, _>(|s, cx| {
         let value = field(&mut s.settings);
         *value = !*value;
-        s.save_settings();
+        s.save_settings(cx);
     });
 }
 

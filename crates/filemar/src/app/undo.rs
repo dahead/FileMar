@@ -75,13 +75,13 @@ impl Root {
         let mut back = Vec::new();
         moved_back(&entry, &errors, &mut back);
         if !back.is_empty() {
-            cx.update_global::<Shared, _>(|shared, _| {
+            cx.update_global::<Shared, _>(|shared, cx| {
                 let colored = !shared.settings.folder_colors.is_empty();
                 for (from, to) in back.iter().filter(|_| colored) {
                     shared.settings.folder_colors.move_path(from, to);
                 }
                 if super::file_ops::favorites_follow(shared, &back) || colored {
-                    shared.save_settings();
+                    shared.save_settings(cx);
                 }
             });
             self.lists_follow(&back, cx);

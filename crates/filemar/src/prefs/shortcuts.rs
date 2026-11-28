@@ -55,12 +55,12 @@ pub fn capture(editor: &mut Editor, ks: &Keystroke, cx: &mut App) -> bool {
     }
     // Keys the window handles before the keymap would never run the command.
     let zoom_in = Cmd::Zoom(true);
-    let zoom_default = keymap::shortcut(zoom_in) == Command::get(zoom_in).default_shortcut;
+    let zoom_default = keymap::shortcut(zoom_in, cx) == Command::get(zoom_in).default_shortcut;
     if let Some(why) = crate::app::fixed_use(shortcut, zoom_default && cmd != zoom_in) {
         editor.refused = Some((cmd, tf!("prefs.filemar_keeps_itself", keymap::label(shortcut), why)));
         return true;
     }
-    match keymap::rival(cmd, shortcut) {
+    match keymap::rival(cmd, shortcut, cx) {
         Some(other) => editor.conflict = Some(Conflict { cmd, shortcut, other: other.id }),
         None => assign(cx, cmd, Some(shortcut)),
     }
@@ -86,7 +86,7 @@ fn reset(editor: &mut Editor, cx: &mut App, cmd: Cmd) {
     editor.refused = None;
     editor.conflict = None;
     let default = Command::get(cmd).default_shortcut;
-    match default.and_then(|shortcut| keymap::rival(cmd, shortcut).map(|other| (shortcut, other.id))) {
+    match default.and_then(|shortcut| keymap::rival(cmd, shortcut, cx).map(|other| (shortcut, other.id))) {
         Some((shortcut, other)) => editor.conflict = Some(Conflict { cmd, shortcut, other }),
         None => assign(cx, cmd, default),
     }
@@ -109,7 +109,7 @@ pub fn rows(
     if !r.searching() {
         let intro = tf!(
             "prefs.click_shortcut_change_then",
-            Command::get(Cmd::CommandPalette).shortcut_label().unwrap_or_default()
+            Command::get(Cmd::CommandPalette).shortcut_label(cx).unwrap_or_default()
         );
         r.add(div().text_color(p.text_secondary).child(intro));
         // Always there (disabled without changes), so the rows below never move when it becomes useful.
@@ -140,7 +140,7 @@ fn row(
     p: &'static Palette,
     cx: &mut Context<SettingsDialog>,
 ) {
-    let current = keymap::shortcut(command.id);
+    let current = keymap::shortcut(command.id, cx);
     let current_label = current.map(keymap::label);
     let label = match command.submenu_text() {
         Some(sub) => format!("{sub} › {}", command.text()),

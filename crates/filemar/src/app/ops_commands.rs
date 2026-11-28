@@ -65,11 +65,11 @@ impl Root {
         let Some(picked) = self.picked(cx) else { return };
         let folders: Vec<_> = picked.items.into_iter().filter(|(_, dir)| *dir).map(|(p, _)| p).collect();
         let color = (index != NO_FOLDER_COLOR).then(|| PALETTE[index as usize % PALETTE.len()].1);
-        cx.update_global::<Shared, _>(|shared, _| {
+        cx.update_global::<Shared, _>(|shared, cx| {
             for path in &folders {
                 shared.settings.folder_colors.set(path, color);
             }
-            shared.save_settings();
+            shared.save_settings(cx);
         });
     }
 }

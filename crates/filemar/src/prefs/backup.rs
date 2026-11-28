@@ -192,9 +192,9 @@ impl Backup {
                 None
             }
             Done::Imported(settings, path, copy) => {
-                cx.update_global::<Shared, _>(|s, _| {
+                cx.update_global::<Shared, _>(|s, cx| {
                     s.settings = *settings;
-                    s.save_settings();
+                    s.save_settings(cx);
                 });
                 cx.refresh_windows();
                 Some((tf!("prefs.settings_use_now_previous", path.display(), copy.display()), false))

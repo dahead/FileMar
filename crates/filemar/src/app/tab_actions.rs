@@ -54,9 +54,9 @@ impl Root {
             BarAction::Detach { ids, pointer } => self.detach_tabs(ids, pointer, window, cx),
             BarAction::MergeWindow(pointer) => self.merge_at(pointer, window, cx),
             BarAction::NameGroup { group, new } => self.name_group(group, new, window, cx),
-            BarAction::FolderColor { path, color } => cx.update_global::<Shared, _>(|s, _| {
+            BarAction::FolderColor { path, color } => cx.update_global::<Shared, _>(|s, cx| {
                 s.settings.folder_colors.set(&path, color);
-                s.save_settings();
+                s.save_settings(cx);
             }),
         }
         cx.notify();

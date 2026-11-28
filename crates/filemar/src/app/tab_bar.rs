@@ -136,6 +136,7 @@ impl Root {
             .tooltip(Tooltip::text(crate::nav::tooltip(
                 filemar_core::i18n::t("common.new_tab"),
                 crate::commands::Cmd::NewTab,
+                cx,
             )))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_click(cx.listener(|root, _, window, cx| root.tab_cmd(TabCmd::NewTab, window, cx)))
@@ -144,7 +145,7 @@ impl Root {
             .absolute()
             .left(px(area.right - m::NEW_TAB_BUTTON))
             .top(px(button_top))
-            .tooltip(Tooltip::text(list_menu::tooltip()))
+            .tooltip(Tooltip::text(list_menu::tooltip(cx)))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_click(cx.listener(|root, _, window, cx| root.open_tab_list(window, cx)))
             .child(glyphs::glyph(Glyph::Down, 12.0, p.text_secondary));
@@ -215,7 +216,7 @@ impl Root {
                     let Some(i) = root.tabs.position_of(id) else { return };
                     let others = Windows::others_with_peers(&root.id, cx);
                     let send = root.tab_sender(cx);
-                    let entries = crate::tabs::menu::tab_menu(&root.tabs, i, &others, &send);
+                    let entries = crate::tabs::menu::tab_menu(&root.tabs, i, &others, &send, cx);
                     root.open_menu(entries, e.position, window, cx);
                 }),
             );
@@ -328,7 +329,7 @@ impl Root {
                     let Some(i) = root.tabs.position_of(id) else { return };
                     let others = Windows::others_with_peers(&root.id, cx);
                     let send = root.tab_sender(cx);
-                    let entries = crate::tabs::menu::tab_menu(&root.tabs, i, &others, &send);
+                    let entries = crate::tabs::menu::tab_menu(&root.tabs, i, &others, &send, cx);
                     root.open_menu(entries, e.position, window, cx);
                 }),
             )
@@ -410,7 +411,7 @@ impl Root {
                     cx.stop_propagation();
                     let others = Windows::others_with_peers(&root.id, cx);
                     let send = root.tab_sender(cx);
-                    let entries = crate::tabs::menu::group_menu(&root.tabs, &menu_id, &others, &send);
+                    let entries = crate::tabs::menu::group_menu(&root.tabs, &menu_id, &others, &send, cx);
                     root.open_menu(entries, e.position, window, cx);
                 }),
             );

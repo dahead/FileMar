@@ -226,9 +226,9 @@ impl FileList {
         let (folder, case, look) =
             (self.core.folder().to_path_buf(), self.core.platform.path_case(), self.current_look());
         self.look.saved = Some(look.clone());
-        cx.update_global::<Shared, _>(|s, _| {
+        cx.update_global::<Shared, _>(|s, cx| {
             s.settings.save_look(&folder, case, look);
-            s.save_settings();
+            s.save_settings(cx);
         });
         cx.notify();
     }
@@ -240,9 +240,9 @@ impl FileList {
         }
         let (folder, case) = (self.core.folder().to_path_buf(), self.core.platform.path_case());
         self.look.saved = None;
-        cx.update_global::<Shared, _>(|s, _| {
+        cx.update_global::<Shared, _>(|s, cx| {
             if s.settings.forget_look(&folder, case) {
-                s.save_settings();
+                s.save_settings(cx);
             }
         });
         cx.notify();

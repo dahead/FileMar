@@ -107,7 +107,7 @@ impl Plat {
         cx.emit(ListEvent::Trash { paths: c.paths, ask });
         if ask.is_none() {
             let done = tn!("plat.thrown_away", n, n);
-            let text = match Command::get(Cmd::Undo).shortcut_label() {
+            let text = match Command::get(Cmd::Undo).shortcut_label(cx) {
                 Some(keys) => format!("{done}  ·  {}", tf!("plat.undo_with", keys)),
                 None => done,
             };

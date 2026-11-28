@@ -47,7 +47,7 @@ impl Entries {
         let mut entry = MenuEntry::item(command.text(), move |window, cx| {
             let _ = weak.update(cx, |root, cx| root.run_on_row(cmd, row.clone(), window, cx));
         })
-        .shortcut(command.shortcut_label());
+        .shortcut(command.shortcut_label(cx));
         if let Some(color) = cmd.folder_color() {
             entry = entry.dot(crate::tabs::menu::rgb(color));
         }
@@ -230,7 +230,7 @@ impl Root {
                 let _ = root.update(cx, |root, cx| root.run_on_row(Cmd::Delete, row.clone(), window, cx));
             }
         })
-        .shortcut(Command::get(Cmd::Delete).shortcut_label());
+        .shortcut(Command::get(Cmd::Delete).shortcut_label(cx));
         m.push(3, delete);
         m.out
     }

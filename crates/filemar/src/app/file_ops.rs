@@ -150,12 +150,12 @@ impl Root {
         }
         if moved {
             let moved = cx.update_global::<Operations, _>(|ops, _| std::mem::take(&mut ops.moved));
-            cx.update_global::<Shared, _>(|shared, _| {
+            cx.update_global::<Shared, _>(|shared, cx| {
                 if !shared.settings.folder_colors.is_empty() {
                     for (from, to) in &moved {
                         shared.settings.folder_colors.move_path(from, to);
                     }
-                    shared.save_settings();
+                    shared.save_settings(cx);
                 }
                 for (from, to) in moved {
                     shared.tag_index.send(crate::tag_index::Msg::Move(from, to));
@@ -364,15 +364,15 @@ impl Root {
         let mut renamed = Vec::new();
         renames(&entry, &mut renamed);
         if !renamed.is_empty() {
-            cx.update_global::<Shared, _>(|shared, _| {
+            cx.update_global::<Shared, _>(|shared, cx| {
                 if !shared.settings.folder_colors.is_empty() {
                     for (old, new) in &renamed {
                         shared.settings.folder_colors.move_path(old, new);
                     }
-                    shared.save_settings();
+                    shared.save_settings(cx);
                 }
                 if favorites_follow(shared, &renamed) {
-                    shared.save_settings();
+                    shared.save_settings(cx);
                 }
                 for (old, new) in &renamed {
                     shared.tag_index.send(crate::tag_index::Msg::Move(old.clone(), new.clone()));

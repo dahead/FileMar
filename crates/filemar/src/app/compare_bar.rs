@@ -86,9 +86,11 @@ impl Root {
             if id == "compare_copy_right" {
                 row = row.child(toolbar::divider(p));
             }
-            let item = Item::icon(id, glyph)
-                .enabled(self.command_enabled(cmd, cx))
-                .tooltip(toolbar::tooltip(Command::get(cmd).text(), Some(cmd)));
+            let item = Item::icon(id, glyph).enabled(self.command_enabled(cmd, cx)).tooltip(toolbar::tooltip(
+                Command::get(cmd).text(),
+                Some(cmd),
+                cx,
+            ));
             row = row.child(self.run_button(item, cmd, p, cx));
         }
         row = row.child(div().flex_1());

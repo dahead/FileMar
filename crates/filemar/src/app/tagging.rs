@@ -46,7 +46,7 @@ pub(super) fn tags_menu(root: &Root, entity: &Entity<Root>, cx: &App) -> MenuEnt
         if let Ok(n) = u8::try_from(pos + 1)
             && n <= 9
         {
-            entry = entry.shortcut(Command::get(Cmd::ToggleTag(n)).shortcut_label());
+            entry = entry.shortcut(Command::get(Cmd::ToggleTag(n)).shortcut_label(cx));
         }
         entries.push(entry);
     }
@@ -59,7 +59,7 @@ pub(super) fn tags_menu(root: &Root, entity: &Entity<Root>, cx: &App) -> MenuEnt
             MenuEntry::item(command.text(), move |window, cx| {
                 entity.update(cx, |root, cx| root.run_command(cmd, window, cx))
             })
-            .shortcut(command.shortcut_label()),
+            .shortcut(command.shortcut_label(cx)),
         );
     }
     MenuEntry::submenu(t("common.tags"), entries)
@@ -197,11 +197,11 @@ impl Root {
 
     /// The tag `name` leaves the tag list and every file the tag index knows to carry it.
     pub(super) fn delete_tag(&mut self, name: &str, cx: &mut Context<Self>) {
-        cx.update_global::<Shared, _>(|s, _| {
+        cx.update_global::<Shared, _>(|s, cx| {
             if let Some(defs) = s.settings.tags.as_mut() {
                 defs.retain(|d| d.name != name);
             }
-            s.save_settings();
+            s.save_settings(cx);
         });
         cx.refresh_windows();
         self.rewrite_tag(name, None, cx);
@@ -253,13 +253,13 @@ impl Root {
     /// "New tag" / "Edit tag" was answered: the tag list takes the tag (renamed and recolored in place); a new tag
     /// goes to the selection right away.
     pub(super) fn tag_edited(&mut self, old: Option<&str>, name: &str, color: Rgb, cx: &mut Context<Self>) {
-        cx.update_global::<Shared, _>(|s, _| {
+        cx.update_global::<Shared, _>(|s, cx| {
             let defs = s.settings.tags.get_or_insert_with(Vec::new);
             match old.and_then(|o| tags::position(defs, o)) {
                 Some(pos) => defs[pos] = TagDef { name: name.to_owned(), color },
                 None => defs.push(TagDef { name: name.to_owned(), color }),
             }
-            s.save_settings();
+            s.save_settings(cx);
         });
         cx.refresh_windows();
         match old {

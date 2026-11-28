@@ -383,10 +383,10 @@ impl Root {
     /// One zoom step of the navigation pane (Ctrl+mouse wheel over it, Ctrl+Plus / Ctrl+Minus while it has the
     /// keyboard); saved in the settings.
     pub(super) fn zoom_sidebar(&mut self, larger: bool, cx: &mut Context<Self>) {
-        gpui::BorrowAppContext::update_global::<Shared, _>(cx, |s, _| {
+        gpui::BorrowAppContext::update_global::<Shared, _>(cx, |s, cx| {
             if let Some(zoom) = filemar_core::zoom::pane_step(s.settings.sidebar_zoom, larger) {
                 s.settings.sidebar_zoom = zoom;
-                s.save_settings();
+                s.save_settings(cx);
             }
         });
         cx.notify();

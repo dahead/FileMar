@@ -17,9 +17,9 @@ use gpui::{
 
 /// Changes the settings, saves them and lets every window follow.
 pub fn update_settings(cx: &mut App, f: impl FnOnce(&mut Settings)) {
-    cx.update_global::<Shared, _>(|s, _| {
+    cx.update_global::<Shared, _>(|s, cx| {
         f(&mut s.settings);
-        s.save_settings();
+        s.save_settings(cx);
     });
     cx.refresh_windows();
 }

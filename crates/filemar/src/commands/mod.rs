@@ -453,15 +453,15 @@ impl Command {
     }
 
     /// The shortcut in effect, as the user reads it.
-    pub fn shortcut_label(&self) -> Option<String> {
-        keymap::applying(self.id).map(keymap::label)
+    pub fn shortcut_label(&self, cx: &gpui::App) -> Option<String> {
+        keymap::applying(self.id, cx).map(keymap::label)
     }
 }
 
 /// `text` and the shortcut that runs `cmd` now, from the keymap (a tooltip: "Open  Enter"); `text` alone when the
 /// command has no shortcut.
-pub fn with_shortcut(text: &str, cmd: Cmd) -> String {
-    match Command::get(cmd).shortcut_label() {
+pub fn with_shortcut(text: &str, cmd: Cmd, cx: &gpui::App) -> String {
+    match Command::get(cmd).shortcut_label(cx) {
         Some(keys) => format!("{text}  {keys}"),
         None => text.to_owned(),
     }
@@ -470,15 +470,19 @@ pub fn with_shortcut(text: &str, cmd: Cmd) -> String {
 /// The command a second shortcut ([`ALIASES`]: Ctrl+F4, F3, Ctrl+R …) stands for: only while that command keeps its
 /// default shortcut and no command took the keys; of several, the first that is `enabled` now (F3 goes to the FSN
 /// view's next match while it has one, else to the filter).
-pub fn alias_command(shortcut: KeyboardShortcut, enabled: impl Fn(Cmd) -> bool) -> Option<&'static Command> {
-    if keymap::command_for(shortcut).is_some() {
+pub fn alias_command(
+    shortcut: KeyboardShortcut,
+    enabled: impl Fn(Cmd) -> bool,
+    cx: &gpui::App,
+) -> Option<&'static Command> {
+    if keymap::command_for(shortcut, cx).is_some() {
         return None;
     }
     ALIASES
         .iter()
         .filter(|(_, alias)| *alias == shortcut)
         .map(|(cmd, _)| Command::get(*cmd))
-        .find(|c| c.shown() && keymap::shortcut(c.id) == c.default_shortcut && enabled(c.id))
+        .find(|c| c.shown() && keymap::shortcut(c.id, cx) == c.default_shortcut && enabled(c.id))
 }
 
 pub(crate) const fn key(k: Key) -> Option<KeyboardShortcut> {

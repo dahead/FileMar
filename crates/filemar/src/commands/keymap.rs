@@ -1,10 +1,11 @@
 //! The shortcuts in effect: the table's defaults with the user's changes from the settings applied. One keymap for
-//! the whole process (all windows run on the UI thread; the lock is never contended).
+//! the whole process, the [`Keymap`] GPUI global, set at the start before any window exists.
 
 use super::key::{Key, KeyboardShortcut, Modifiers};
 use super::{COMMANDS, Cmd, Command};
+use gpui::{App, Global};
 use std::collections::{BTreeMap, HashMap};
-use std::sync::{LazyLock, RwLock};
+use std::sync::LazyLock;
 
 /// Position of every command in [`COMMANDS`].
 static INDEX: LazyLock<HashMap<Cmd, u16>> =
@@ -40,10 +41,20 @@ impl Table {
     }
 }
 
-static KEYMAP: LazyLock<RwLock<Table>> = LazyLock::new(|| RwLock::new(Table::build(&BTreeMap::new())));
+/// The keymap of the process.
+pub struct Keymap(Table);
 
-fn table() -> std::sync::RwLockReadGuard<'static, Table> {
-    KEYMAP.read().unwrap_or_else(|e| e.into_inner())
+impl Global for Keymap {}
+
+impl Keymap {
+    /// The keymap of the defaults with `overrides` applied.
+    pub fn new(overrides: &BTreeMap<String, String>) -> Self {
+        Keymap(Table::build(overrides))
+    }
+}
+
+fn table(cx: &App) -> &Table {
+    &cx.global::<Keymap>().0
 }
 
 /// Stable id of a command for the settings file, e.g. `NewTab`, `View(Details)`, `SwitchTab(3)`.
@@ -58,39 +69,42 @@ pub(super) fn index(cmd: Cmd) -> Option<usize> {
 
 /// Builds the keymap from the defaults and `overrides` (command id -> shortcut text, "" = none); nothing to do
 /// when they did not change.
-pub fn apply(overrides: &BTreeMap<String, String>) {
-    if table().overrides == *overrides {
+pub fn apply(overrides: &BTreeMap<String, String>, cx: &mut App) {
+    if table(cx).overrides == *overrides {
         return;
     }
-    let built = Table::build(overrides);
-    *KEYMAP.write().unwrap_or_else(|e| e.into_inner()) = built;
+    cx.set_global(Keymap::new(overrides));
 }
 
 /// The shortcut of `cmd` in effect.
-pub fn shortcut(cmd: Cmd) -> Option<KeyboardShortcut> {
-    index(cmd).and_then(|i| table().by_command[i])
+pub fn shortcut(cmd: Cmd, cx: &App) -> Option<KeyboardShortcut> {
+    index(cmd).and_then(|i| table(cx).by_command[i])
 }
 
 /// The ready commands using `shortcut`, in table order.
-fn with_using<R>(shortcut: KeyboardShortcut, f: impl FnOnce(&mut dyn Iterator<Item = &'static Command>) -> R) -> R {
-    let table = table();
+fn with_using<R>(
+    shortcut: KeyboardShortcut,
+    cx: &App,
+    f: impl FnOnce(&mut dyn Iterator<Item = &'static Command>) -> R,
+) -> R {
+    let table = table(cx);
     let found = table.by_shortcut.get(&shortcut).map_or(&[][..], Vec::as_slice);
     f(&mut found.iter().map(|&i| &COMMANDS[i as usize]).filter(|c| c.shown()))
 }
 
 /// The ready command `shortcut` runs (the first in table order, should two share it).
-pub fn command_for(shortcut: KeyboardShortcut) -> Option<&'static Command> {
-    with_using(shortcut, |using| using.next())
+pub fn command_for(shortcut: KeyboardShortcut, cx: &App) -> Option<&'static Command> {
+    with_using(shortcut, cx, |using| using.next())
 }
 
 /// A ready command other than `cmd` using `shortcut`: the one a new shortcut of `cmd` would collide with.
-pub fn rival(cmd: Cmd, shortcut: KeyboardShortcut) -> Option<&'static Command> {
-    with_using(shortcut, |mut using| Iterator::find(&mut using, |c| c.id != cmd))
+pub fn rival(cmd: Cmd, shortcut: KeyboardShortcut, cx: &App) -> Option<&'static Command> {
+    with_using(shortcut, cx, |mut using| Iterator::find(&mut using, |c| c.id != cmd))
 }
 
 /// The shortcut of `cmd` when pressing it runs `cmd`: what menus and tooltips show.
-pub fn applying(cmd: Cmd) -> Option<KeyboardShortcut> {
-    shortcut(cmd).filter(|&s| command_for(s).is_some_and(|c| c.id == cmd))
+pub fn applying(cmd: Cmd, cx: &App) -> Option<KeyboardShortcut> {
+    shortcut(cmd, cx).filter(|&s| command_for(s, cx).is_some_and(|c| c.id == cmd))
 }
 
 /// Shortcut text for the settings file in GPUI's keystroke notation: "ctrl-alt-shift-<key>" with [`Key::name`]s

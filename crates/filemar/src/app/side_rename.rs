@@ -257,7 +257,7 @@ impl Root {
         if renaming && super::keyboard::field_key(shortcut, e.prefer_character_input) {
             return false;
         }
-        let Some(command) = keymap::command_for(shortcut) else { return false };
+        let Some(command) = keymap::command_for(shortcut, cx) else { return false };
         if !command.id.acts_on_items() {
             return false;
         }

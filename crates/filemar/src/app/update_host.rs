@@ -54,11 +54,11 @@ impl UpdateHost for SharedUpdates {
     }
 
     fn skip(&self, cx: &mut App) {
-        cx.update_global::<Shared, _>(|s, _| {
+        cx.update_global::<Shared, _>(|s, cx| {
             let mut settings = s.settings.clone();
             s.update.skip(&mut settings);
             s.settings = settings;
-            s.save_settings();
+            s.save_settings(cx);
         });
     }
 

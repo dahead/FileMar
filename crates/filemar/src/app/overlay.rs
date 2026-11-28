@@ -33,7 +33,7 @@ impl Root {
     }
 
     fn confirm_close_card(&self, count: usize, p: &'static Palette, cx: &mut Context<Self>) -> AnyElement {
-        let reopen = crate::commands::Command::get(crate::commands::Cmd::ReopenClosedTab).shortcut_label();
+        let reopen = crate::commands::Command::get(crate::commands::Cmd::ReopenClosedTab).shortcut_label(cx);
         let hint = match reopen {
             Some(keys) => tf!("app.closed_tabs_reopen_hint_key", keys),
             None => t("app.closed_tabs_reopen_hint").to_owned(),

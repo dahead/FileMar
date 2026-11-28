@@ -150,9 +150,11 @@ impl Root {
             ("rename", Glyph::Rename, Cmd::Rename),
             ("delete", Glyph::Delete, Cmd::Delete),
         ] {
-            let item = Item::icon(id, glyph)
-                .enabled(self.command_enabled(cmd, cx))
-                .tooltip(toolbar::tooltip(Command::get(cmd).text(), Some(cmd)));
+            let item = Item::icon(id, glyph).enabled(self.command_enabled(cmd, cx)).tooltip(toolbar::tooltip(
+                Command::get(cmd).text(),
+                Some(cmd),
+                cx,
+            ));
             left = left.child(self.run_button(item, cmd, p, cx));
         }
         left = left.child(toolbar::divider(p));
@@ -204,7 +206,7 @@ impl Root {
             let item = Item::icon(id, glyph)
                 .checked(checked)
                 .enabled(self.command_enabled(cmd, cx))
-                .tooltip(toolbar::tooltip(t(tip), Some(cmd)));
+                .tooltip(toolbar::tooltip(t(tip), Some(cmd), cx));
             if cmd == Cmd::ToggleShell {
                 // The click took the keyboard from the shell, so Ctrl+`'s "hide when focused" does not apply here.
                 right = right.child(toolbar::button(item, p).on_click(cx.listener(|root, _, window, cx| {
@@ -222,8 +224,11 @@ impl Root {
                 .min_w(px(m::TOOL_CHEVRON + 8.0)),
         );
         right = right.child(toolbar::divider(p)).child(self.shelf_button(p, window, cx));
-        let gear =
-            Item::icon("settings", Glyph::Gear).tooltip(toolbar::tooltip(t("toolbar.settings"), Some(Cmd::Settings)));
+        let gear = Item::icon("settings", Glyph::Gear).tooltip(toolbar::tooltip(
+            t("toolbar.settings"),
+            Some(Cmd::Settings),
+            cx,
+        ));
         right = right.child(self.run_button(gear, Cmd::Settings, p, cx));
 
         div()
@@ -256,7 +261,7 @@ impl Root {
         let item = Item::icon("folder_view", glyph)
             .checked(state == State::Saved)
             .enabled(state != State::Unavailable)
-            .tooltip(toolbar::tooltip(t(tip), Some(cmd)));
+            .tooltip(toolbar::tooltip(t(tip), Some(cmd), cx));
         self.run_button(item, cmd, p, cx)
     }
 

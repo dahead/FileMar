@@ -132,9 +132,9 @@ impl Root {
     pub(super) fn run_preview_command(&mut self, cmd: Cmd, cx: &mut Context<Self>) -> bool {
         match cmd {
             Cmd::QuickLook => self.toggle_quick_look(cx),
-            Cmd::PreviewPane => cx.update_global::<Shared, _>(|s, _| {
+            Cmd::PreviewPane => cx.update_global::<Shared, _>(|s, cx| {
                 s.settings.show_preview = !s.settings.show_preview;
-                s.save_settings();
+                s.save_settings(cx);
             }),
             _ => return false,
         }

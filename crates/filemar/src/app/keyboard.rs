@@ -23,7 +23,7 @@ impl Root {
         if self.menu_bar_key(e, window, cx) {
             return;
         }
-        if let Some(cmd) = Self::backtick_command(e) {
+        if let Some(cmd) = Self::backtick_command(e, cx) {
             cx.stop_propagation();
             return self.run_command(cmd, window, cx);
         }
@@ -52,7 +52,7 @@ impl Root {
             && m.control
             && !m.shift
             && !m.alt
-            && keymap::shortcut(zoom_in) == crate::commands::Command::get(zoom_in).default_shortcut
+            && keymap::shortcut(zoom_in, cx) == crate::commands::Command::get(zoom_in).default_shortcut
         {
             cx.stop_propagation();
             self.run_command(zoom_in, window, cx);
@@ -69,8 +69,8 @@ impl Root {
         }
         let Some(shortcut) = KeyboardShortcut::from_keystroke(&e.keystroke) else { return };
         let text_input = typing(window) && field_key(shortcut, e.prefer_character_input);
-        let command = keymap::command_for(shortcut)
-            .or_else(|| crate::commands::alias_command(shortcut, |cmd| self.command_enabled(cmd, cx)));
+        let command = keymap::command_for(shortcut, cx)
+            .or_else(|| crate::commands::alias_command(shortcut, |cmd| self.command_enabled(cmd, cx), cx));
         let Some(command) = command else {
             return;
         };

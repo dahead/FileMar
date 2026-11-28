@@ -70,10 +70,10 @@ impl PreviewPane {
 
     /// One zoom step of the text (Ctrl+mouse wheel over the pane); saved in the settings.
     fn zoom(&mut self, larger: bool, cx: &mut Context<Self>) {
-        cx.update_global::<Shared, _>(|s, _| {
+        cx.update_global::<Shared, _>(|s, cx| {
             if let Some(zoom) = filemar_core::zoom::pane_step(s.settings.preview_zoom, larger) {
                 s.settings.preview_zoom = zoom;
-                s.save_settings();
+                s.save_settings(cx);
             }
         });
         cx.notify();

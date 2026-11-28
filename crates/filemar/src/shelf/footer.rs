@@ -28,6 +28,7 @@ impl ShelfView {
             .tooltip(Tooltip::text(crate::commands::with_shortcut(
                 Command::get(Cmd::ShelfCopyHere).text(),
                 Cmd::ShelfCopyHere,
+                cx,
             )))
             .on_click(cx.listener(move |view, _, window, cx| {
                 if enabled {
@@ -39,6 +40,7 @@ impl ShelfView {
             .tooltip(Tooltip::text(crate::commands::with_shortcut(
                 Command::get(Cmd::ShelfMoveHere).text(),
                 Cmd::ShelfMoveHere,
+                cx,
             )))
             .on_click(cx.listener(move |view, _, window, cx| {
                 if enabled {

@@ -46,9 +46,9 @@ impl Root {
             |_| Some(SyncPairEvent::Cancel),
             move |root, e: &SyncPairEvent, window, cx| {
                 if let SyncPairEvent::Save(pair) = e {
-                    cx.update_global::<Shared, _>(|s, _| {
+                    cx.update_global::<Shared, _>(|s, cx| {
                         s.settings.cloud.put_pair(pair.clone());
-                        s.save_settings();
+                        s.save_settings(cx);
                     });
                     Shared::get(cx).network.check_now();
                 }
@@ -78,11 +78,11 @@ impl Root {
                 root.open_settings(crate::prefs::Page::Cloud, window, cx);
             }
             if answer == 0 {
-                cx.update_global::<Shared, _>(|s, _| {
+                cx.update_global::<Shared, _>(|s, cx| {
                     s.settings.cloud.remove_pair(&id);
                     s.session.sync_runs.remove(&id);
                     s.session_dirty = true;
-                    s.save_settings();
+                    s.save_settings(cx);
                 });
                 cx.refresh_windows();
             }

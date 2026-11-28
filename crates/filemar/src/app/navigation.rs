@@ -132,9 +132,9 @@ impl Root {
 
     pub(super) fn side_action(&mut self, action: SideAction, window: &mut Window, cx: &mut Context<Self>) {
         let settings = |cx: &mut Context<Self>, f: &dyn Fn(&mut filemar_core::settings::Settings)| {
-            cx.update_global::<Shared, _>(|s, _| {
+            cx.update_global::<Shared, _>(|s, cx| {
                 f(&mut s.settings);
-                s.save_settings();
+                s.save_settings(cx);
             });
         };
         match action {

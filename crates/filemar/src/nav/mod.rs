@@ -122,8 +122,8 @@ pub fn expand(text: &str, folder: &Path) -> PathBuf {
 }
 
 /// "Back  Alt+Left" from the command registry.
-pub fn tooltip(label: &str, cmd: crate::commands::Cmd) -> String {
-    match crate::commands::Command::get(cmd).shortcut_label() {
+pub fn tooltip(label: &str, cmd: crate::commands::Cmd, cx: &gpui::App) -> String {
+    match crate::commands::Command::get(cmd).shortcut_label(cx) {
         Some(s) => format!("{label}  {s}"),
         None => label.to_owned(),
     }

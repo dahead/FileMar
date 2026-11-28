@@ -95,7 +95,7 @@ impl Root {
         let Some(list) = open else {
             let item = Item::icon("filter", Glyph::Filter)
                 .enabled(self.tabs.active_list().is_some())
-                .tooltip(toolbar::tooltip(t("toolbar.filter_folder"), Some(Cmd::Filter)));
+                .tooltip(toolbar::tooltip(t("toolbar.filter_folder"), Some(Cmd::Filter), cx));
             let button =
                 toolbar::button(item, p).on_click(cx.listener(|root, _, window, cx| root.focus_filter(window, cx)));
             return section.min_w(px(m::TOOL_BUTTON)).child(button).into_any_element();
@@ -184,6 +184,6 @@ impl Root {
 
 /// The shortcut shown for the search box's scope "This folder": Ctrl+F belongs to the command bar's filter while
 /// that is shown.
-pub(super) fn folder_scope_shortcut(command_bar: bool) -> Option<String> {
-    if command_bar { None } else { Command::get(Cmd::Filter).shortcut_label() }
+pub(super) fn folder_scope_shortcut(command_bar: bool, cx: &gpui::App) -> Option<String> {
+    if command_bar { None } else { Command::get(Cmd::Filter).shortcut_label(cx) }
 }

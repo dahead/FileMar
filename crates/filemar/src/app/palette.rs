@@ -236,14 +236,14 @@ impl CommandPalette {
     }
 
     /// Prefix (menu path, kind), label and right-aligned text of an entry.
-    fn texts(entry: &Entry) -> (String, String, Option<String>) {
+    fn texts(entry: &Entry, cx: &gpui::App) -> (String, String, Option<String>) {
         match entry {
             Entry::Command(cmd) => {
                 let path = match cmd.submenu {
                     Some(_) => format!("{} › {} › ", cmd.menu.label(), cmd.submenu_text().unwrap_or("")),
                     None => format!("{} › ", cmd.menu.label()),
                 };
-                (path, cmd.text().to_owned(), cmd.shortcut_label())
+                (path, cmd.text().to_owned(), cmd.shortcut_label(cx))
             }
             Entry::Tab { title, path, .. } => (format!("{} › ", t("palette.tab")), title.clone(), Some(path.clone())),
             Entry::Folder { path, kind } => (format!("{} › ", t(kind)), path.clone(), None),
@@ -276,7 +276,7 @@ impl Render for CommandPalette {
         }
         let first = self.selected.saturating_sub(MAX_ROWS - 1);
         for (row, &index) in self.matches.iter().enumerate().skip(first).take(MAX_ROWS) {
-            let (prefix, label, right) = Self::texts(&self.haystack[index].1);
+            let (prefix, label, right) = Self::texts(&self.haystack[index].1, cx);
             let selected = row == self.selected;
             list = list.child(
                 div()

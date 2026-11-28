@@ -202,7 +202,7 @@ impl Root {
 
     fn side_drag_end(&mut self, _: &mut Window, cx: &mut Context<Self>) {
         let Some(drag) = self.side.drag.take() else { return };
-        cx.update_global::<Shared, _>(|s, _| {
+        cx.update_global::<Shared, _>(|s, cx| {
             match drag {
                 Drag::Width { now, .. } if (s.settings.preview_width - now).abs() > 0.5 => {
                     s.settings.preview_width = now
@@ -212,7 +212,7 @@ impl Root {
                 }
                 _ => return,
             }
-            s.save_settings();
+            s.save_settings(cx);
         });
         cx.notify();
     }

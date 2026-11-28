@@ -99,9 +99,11 @@ impl ShelfView {
             .when(count > 0, |d| d.child(div().text_color(p.text_secondary).child(tn!("shelf.n_items", count, count))));
         let pinned = self.mode == Mode::Panel;
         let pin_tip = if pinned { t("shelf.unpin") } else { t("shelf.pin") };
-        let pin = toolbar::Item::icon("shelf-pin", Glyph::Pin)
-            .checked(pinned)
-            .tooltip(toolbar::tooltip(pin_tip, Some(Cmd::PinShelf)));
+        let pin = toolbar::Item::icon("shelf-pin", Glyph::Pin).checked(pinned).tooltip(toolbar::tooltip(
+            pin_tip,
+            Some(Cmd::PinShelf),
+            cx,
+        ));
         let pin = toolbar::button(pin, p).on_click(cx.listener(|view, _, window, cx| {
             view.command(Cmd::PinShelf, window, cx);
         }));

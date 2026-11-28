@@ -280,10 +280,10 @@ impl FileList {
         let b = &mut self.views.metro.board;
         b.resize = None;
         let Some(width) = b.live.take().and(b.rect.map(|r| r.width())) else { return };
-        cx.update_global::<Shared, _>(|s, _| {
+        cx.update_global::<Shared, _>(|s, cx| {
             if (s.settings.metro_board_width - width).abs() > 0.5 {
                 s.settings.metro_board_width = width;
-                s.save_settings();
+                s.save_settings(cx);
             }
         });
         cx.notify();

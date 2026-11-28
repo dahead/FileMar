@@ -38,7 +38,7 @@ impl Root {
         };
         let mut entries = Vec::with_capacity(shells.len() + 1);
         let first = default.as_deref().and_then(|d| shells.iter().find(|s| s.id == d)).unwrap_or(&shells[0]);
-        entries.push(entry(first).shortcut(command.shortcut_label()));
+        entries.push(entry(first).shortcut(command.shortcut_label(cx)));
         let others: Vec<MenuEntry> = shells.iter().filter(|s| s.id != first.id).map(entry).collect();
         if !others.is_empty() {
             entries.push(MenuEntry::Separator);
@@ -58,9 +58,9 @@ impl Root {
             .map(|shell| {
                 let id = shell.id.clone();
                 MenuEntry::item(shell.name.clone(), move |_, cx| {
-                    cx.update_global::<Shared, _>(|s, _| {
+                    cx.update_global::<Shared, _>(|s, cx| {
                         s.settings.default_shell = id.clone();
-                        s.save_settings();
+                        s.save_settings(cx);
                     });
                 })
                 .checked(default.as_deref() == Some(shell.id.as_str()))

@@ -263,8 +263,8 @@ pub type Send = Rc<dyn Fn(TabCmd, &mut Window, &mut App)>;
 /// The other windows for "Move … to window": ("Window 2", session id, active tab title).
 pub type OtherWindows = Vec<(String, String, String)>;
 
-fn item(send: &Send, label: &'static str, shortcut: Option<Cmd>, enabled: bool, cmd: TabCmd) -> MenuEntry {
-    item_with(send, label, shortcut.and_then(|c| Command::get(c).shortcut_label()), enabled, cmd)
+fn item(send: &Send, label: &'static str, shortcut: Option<Cmd>, enabled: bool, cmd: TabCmd, cx: &App) -> MenuEntry {
+    item_with(send, label, shortcut.and_then(|c| Command::get(c).shortcut_label(cx)), enabled, cmd)
 }
 
 fn item_with(send: &Send, label: &'static str, keys: Option<String>, enabled: bool, cmd: TabCmd) -> MenuEntry {
@@ -273,26 +273,27 @@ fn item_with(send: &Send, label: &'static str, keys: Option<String>, enabled: bo
 }
 
 /// Context menu of tab `i`.
-pub fn tab_menu(tabs: &Tabs, i: usize, others: &OtherWindows, send: &Send) -> Vec<MenuEntry> {
+pub fn tab_menu(tabs: &Tabs, i: usize, others: &OtherWindows, send: &Send, cx: &App) -> Vec<MenuEntry> {
     let n = tabs.tabs.len();
     let (id, pinned) = (tabs.tabs[i].id, tabs.tabs[i].pinned);
     let mut entries = vec![
-        item(send, tr_mark!("common.new_tab"), Some(Cmd::NewTab), true, TabCmd::NewTab),
-        item(send, tr_mark!("common.duplicate_tab"), None, true, TabCmd::Duplicate(id)),
-        item(send, tr_mark!("common.refresh"), Some(Cmd::Refresh), true, TabCmd::Refresh(id)),
+        item(send, tr_mark!("common.new_tab"), Some(Cmd::NewTab), true, TabCmd::NewTab, cx),
+        item(send, tr_mark!("common.duplicate_tab"), None, true, TabCmd::Duplicate(id), cx),
+        item(send, tr_mark!("common.refresh"), Some(Cmd::Refresh), true, TabCmd::Refresh(id), cx),
         item(
             send,
             if pinned { tr_mark!("tabs.unpin_tab") } else { tr_mark!("common.pin_tab") },
             Some(Cmd::PinTab),
             true,
             TabCmd::Pin(id, !pinned),
+            cx,
         ),
-        folder_color_menu(id, send),
+        folder_color_menu(id, send, cx),
         MenuEntry::Separator,
     ];
-    split_entries(&mut entries, tabs, i, send);
+    split_entries(&mut entries, tabs, i, send, cx);
     entries.push(MenuEntry::Separator);
-    entries.push(item(send, tr_mark!("common.add_tab_new_group"), None, true, TabCmd::AddToNewGroup(id)));
+    entries.push(item(send, tr_mark!("common.add_tab_new_group"), None, true, TabCmd::AddToNewGroup(id), cx));
     let own = tabs.tabs[i].group.clone();
     let others_groups: Vec<MenuEntry> = tabs
         .groups
@@ -311,28 +312,29 @@ pub fn tab_menu(tabs: &Tabs, i: usize, others: &OtherWindows, send: &Send) -> Ve
         entries.push(MenuEntry::submenu(t("tabs.add_tab_group"), others_groups));
     }
     if let Some(group) = own {
-        entries.push(item(send, tr_mark!("common.rename_group"), None, true, TabCmd::StartRename(group)));
-        entries.push(item(send, tr_mark!("tabs.remove_group"), None, true, TabCmd::RemoveFromGroup(id)));
+        entries.push(item(send, tr_mark!("common.rename_group"), None, true, TabCmd::StartRename(group), cx));
+        entries.push(item(send, tr_mark!("tabs.remove_group"), None, true, TabCmd::RemoveFromGroup(id), cx));
     }
     entries.push(MenuEntry::Separator);
     if others.is_empty() {
-        entries.push(item(send, tr_mark!("common.move_tab_new_window"), None, n > 1, TabCmd::MoveToNewWindow(id)));
+        entries.push(item(send, tr_mark!("common.move_tab_new_window"), None, n > 1, TabCmd::MoveToNewWindow(id), cx));
     } else {
-        let mut sub = vec![item(send, tr_mark!("common.new_window"), None, n > 1, TabCmd::MoveToNewWindow(id))];
+        let mut sub = vec![item(send, tr_mark!("common.new_window"), None, n > 1, TabCmd::MoveToNewWindow(id), cx)];
         other_windows(&mut sub, others, send, move |w| TabCmd::MoveToWindow(id, w));
         entries.push(MenuEntry::submenu(t("tabs.move_tab_window"), sub));
     }
     entries.extend([
         MenuEntry::Separator,
-        item(send, tr_mark!("common.close_tab"), Some(Cmd::CloseTab), true, TabCmd::Close(id)),
-        item(send, tr_mark!("common.close_other_tabs"), None, n > 1, TabCmd::CloseOthers(id)),
-        item(send, tr_mark!("common.close_tabs_right"), None, i + 1 < n, TabCmd::CloseRight(id)),
+        item(send, tr_mark!("common.close_tab"), Some(Cmd::CloseTab), true, TabCmd::Close(id), cx),
+        item(send, tr_mark!("common.close_other_tabs"), None, n > 1, TabCmd::CloseOthers(id), cx),
+        item(send, tr_mark!("common.close_tabs_right"), None, i + 1 < n, TabCmd::CloseRight(id), cx),
         item(
             send,
             tr_mark!("common.reopen_closed_tab"),
             Some(Cmd::ReopenClosedTab),
             tabs.can_reopen(),
             TabCmd::ReopenClosed,
+            cx,
         ),
     ]);
     entries
@@ -340,13 +342,13 @@ pub fn tab_menu(tabs: &Tabs, i: usize, others: &OtherWindows, send: &Send) -> Ve
 
 /// The split view entries of tab `i`'s menu: "Separate split view" for a half; else "Split view" (a new half in its
 /// folder) and "Split with tab ▸" listing the other tabs (only when there are any).
-fn split_entries(entries: &mut Vec<MenuEntry>, tabs: &Tabs, i: usize, send: &Send) {
+fn split_entries(entries: &mut Vec<MenuEntry>, tabs: &Tabs, i: usize, send: &Send, cx: &App) {
     let id = tabs.tabs[i].id;
     if tabs.partner(i).is_some() {
-        entries.push(item(send, tr_mark!("tabs.separate_split"), Some(Cmd::SplitView), true, TabCmd::Separate(id)));
+        entries.push(item(send, tr_mark!("tabs.separate_split"), Some(Cmd::SplitView), true, TabCmd::Separate(id), cx));
         return;
     }
-    entries.push(item(send, tr_mark!("cmd.split_view"), Some(Cmd::SplitView), true, TabCmd::Split(id)));
+    entries.push(item(send, tr_mark!("cmd.split_view"), Some(Cmd::SplitView), true, TabCmd::Split(id), cx));
     let others: Vec<MenuEntry> = (tabs.tabs.iter().enumerate())
         .filter(|&(j, _)| j != i)
         .map(|(_, tab)| {
@@ -374,7 +376,7 @@ fn other_windows(entries: &mut Vec<MenuEntry>, others: &OtherWindows, send: &Sen
 }
 
 /// Context menu of the chip of group `id`.
-pub fn group_menu(tabs: &Tabs, id: &str, others: &OtherWindows, send: &Send) -> Vec<MenuEntry> {
+pub fn group_menu(tabs: &Tabs, id: &str, others: &OtherWindows, send: &Send, cx: &App) -> Vec<MenuEntry> {
     let Some(group) = tabs.group(id) else { return Vec::new() };
     let members = tabs.group_span(id).len();
     let gid = || id.to_owned();
@@ -396,13 +398,14 @@ pub fn group_menu(tabs: &Tabs, id: &str, others: &OtherWindows, send: &Send) -> 
         None,
         members < tabs.tabs.len(),
         TabCmd::MoveGroupToNewWindow(gid()),
+        cx,
     )];
     other_windows(&mut move_to, others, send, |w| TabCmd::MoveGroupToWindow(gid(), w));
     let (start, end) = (span.start, span.end);
     vec![
-        item(send, tr_mark!("common.rename_group"), None, true, TabCmd::StartRename(gid())),
+        item(send, tr_mark!("common.rename_group"), None, true, TabCmd::StartRename(gid()), cx),
         MenuEntry::submenu(t("tabs.color"), colors),
-        item(send, collapse, None, true, TabCmd::ToggleGroup(gid())),
+        item(send, collapse, None, true, TabCmd::ToggleGroup(gid()), cx),
         MenuEntry::Separator,
         item(
             send,
@@ -410,19 +413,20 @@ pub fn group_menu(tabs: &Tabs, id: &str, others: &OtherWindows, send: &Send) -> 
             None,
             start > tabs.pinned_count(),
             TabCmd::MoveGroup(gid(), false),
+            cx,
         ),
-        item(send, tr_mark!("tabs.move_group_right"), None, end < tabs.tabs.len(), TabCmd::MoveGroup(gid(), true)),
+        item(send, tr_mark!("tabs.move_group_right"), None, end < tabs.tabs.len(), TabCmd::MoveGroup(gid(), true), cx),
         MenuEntry::Separator,
-        item(send, tr_mark!("tabs.new_tab_group"), None, true, TabCmd::NewTabInGroup(gid())),
+        item(send, tr_mark!("tabs.new_tab_group"), None, true, TabCmd::NewTabInGroup(gid()), cx),
         MenuEntry::submenu(t("tabs.move_group_window"), move_to),
         MenuEntry::Separator,
-        item(send, tr_mark!("common.ungroup"), None, true, TabCmd::Ungroup(gid())),
-        item(send, tr_mark!("common.close_group"), None, true, TabCmd::CloseGroup(gid())),
+        item(send, tr_mark!("common.ungroup"), None, true, TabCmd::Ungroup(gid()), cx),
+        item(send, tr_mark!("common.close_group"), None, true, TabCmd::CloseGroup(gid()), cx),
     ]
 }
 
 /// "Folder color" of a tab: colors the tab (and its folder everywhere), like the list's "Folder color".
-fn folder_color_menu(id: TabId, send: &Send) -> MenuEntry {
+fn folder_color_menu(id: TabId, send: &Send, cx: &App) -> MenuEntry {
     let mut entries: Vec<MenuEntry> = PALETTE
         .iter()
         .map(|(name, color)| {
@@ -432,7 +436,7 @@ fn folder_color_menu(id: TabId, send: &Send) -> MenuEntry {
         })
         .collect();
     entries.push(MenuEntry::Separator);
-    entries.push(item(send, tr_mark!("common.no_color"), None, true, TabCmd::FolderColor(id, None)));
+    entries.push(item(send, tr_mark!("common.no_color"), None, true, TabCmd::FolderColor(id, None), cx));
     MenuEntry::submenu(t("common.folder_color"), entries)
 }
 

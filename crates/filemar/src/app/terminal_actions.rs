@@ -171,13 +171,13 @@ impl Root {
                 self.focus_list(window, cx);
             }
             AreaAction::ToggleBelow | AreaAction::Below(_) => {
-                let below = cx.update_global::<Shared, _>(|s, _| {
+                let below = cx.update_global::<Shared, _>(|s, cx| {
                     let now = if terms.sessions.is_empty() { s.settings.terminal_below } else { terms.below };
                     s.settings.terminal_below = match action {
                         AreaAction::Below(below) => below,
                         _ => !now,
                     };
-                    s.save_settings();
+                    s.save_settings(cx);
                     s.settings.terminal_below
                 });
                 let terms = &mut self.tabs.active_tab_mut().terms;

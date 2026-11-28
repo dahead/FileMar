@@ -124,11 +124,11 @@ impl Root {
     pub(super) fn store_saved_search(&mut self, search: SavedSearch, editing: bool, cx: &mut Context<Self>) {
         let path = Place::saved_search(&search.name).into_path();
         let (mut before, mut index) = (None, 0);
-        cx.update_global::<Shared, _>(|s, _| {
+        cx.update_global::<Shared, _>(|s, cx| {
             let list = &mut s.settings.saved_searches;
             before = saved_search::by_id(list, &search.id).cloned().map(Box::new);
             index = saved_search::upsert(list, search.clone());
-            s.save_settings();
+            s.save_settings(cx);
         });
         self.record_undo(UndoEntry::SavedSearch { before, after: Some(Box::new(search)), index }, cx);
         cx.refresh_windows();
@@ -140,17 +140,17 @@ impl Root {
     /// Deletes the saved search `name` (undoable, the status bar says how).
     pub(super) fn delete_saved_search(&mut self, name: &str, cx: &mut Context<Self>) {
         let mut removed = None;
-        cx.update_global::<Shared, _>(|s, _| {
+        cx.update_global::<Shared, _>(|s, cx| {
             let list = &mut s.settings.saved_searches;
             if let Some(i) = list.iter().position(|x| x.name == name) {
                 removed = Some((i, list.remove(i)));
-                s.save_settings();
+                s.save_settings(cx);
             }
         });
         let Some((index, search)) = removed else { return };
         self.record_undo(UndoEntry::SavedSearch { before: Some(Box::new(search)), after: None, index }, cx);
         cx.refresh_windows();
-        let undo = Command::get(Cmd::Undo).shortcut_label().unwrap_or_else(|| Command::get(Cmd::Undo).text().into());
+        let undo = Command::get(Cmd::Undo).shortcut_label(cx).unwrap_or_else(|| Command::get(Cmd::Undo).text().into());
         self.show_message(filemar_core::tf!("saved_search.deleted", name, undo), false, cx);
     }
 
@@ -162,7 +162,7 @@ impl Root {
         index: usize,
         cx: &mut Context<Self>,
     ) {
-        cx.update_global::<Shared, _>(|s, _| {
+        cx.update_global::<Shared, _>(|s, cx| {
             let list = &mut s.settings.saved_searches;
             let at = after.and_then(|a| list.iter().position(|x| x.id == a.id));
             if let Some(i) = at {
@@ -171,7 +171,7 @@ impl Root {
             if let Some(b) = before.filter(|b| saved_search::by_id(list, &b.id).is_none()) {
                 list.insert(at.unwrap_or(index).min(list.len()), b.clone());
             }
-            s.save_settings();
+            s.save_settings(cx);
         });
         cx.refresh_windows();
     }
@@ -270,7 +270,7 @@ impl Root {
             MenuEntry::item(Command::get(Cmd::Rename).text(), move |window, cx| {
                 rename.update(cx, |root, cx| root.start_side_rename(&renamed, window, cx));
             })
-            .shortcut(Command::get(Cmd::Rename).shortcut_label()),
+            .shortcut(Command::get(Cmd::Rename).shortcut_label(cx)),
             MenuEntry::item(
                 Command::get(Cmd::EditSavedSearch).text(),
                 run(|root, name, window, cx| {
@@ -287,7 +287,7 @@ impl Root {
                     root.delete_saved_search(name, cx);
                 }),
             )
-            .shortcut(Command::get(Cmd::Delete).shortcut_label()),
+            .shortcut(Command::get(Cmd::Delete).shortcut_label(cx)),
         );
         entries
     }

@@ -86,7 +86,7 @@ impl Plat {
             (None, false) => tn!("plat.dropped_copy", n, n),
             (None, true) => tn!("plat.dropped_move", n, n),
         };
-        let text = match Command::get(Cmd::Undo).shortcut_label() {
+        let text = match Command::get(Cmd::Undo).shortcut_label(cx) {
             Some(keys) => format!("{done}  ·  {}", tf!("plat.undo_with", keys)),
             None => done,
         };

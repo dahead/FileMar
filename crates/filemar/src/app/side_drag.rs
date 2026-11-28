@@ -101,9 +101,9 @@ impl Root {
         el.on_drag(HeaderDrag { section, position }, move |_, _, _, cx| cx.new(|_| DragLabel { name: name.clone(), p }))
             .drag_over::<HeaderDrag>(move |style, drag, _, _| landing(style, true, drag.position, position, p))
             .on_drop(cx.listener(move |_, drag: &HeaderDrag, _, cx| {
-                cx.update_global::<Shared, _>(|s, _| {
+                cx.update_global::<Shared, _>(|s, cx| {
                     if s.settings.sidebar_sections.move_to(drag.section, section) {
-                        s.save_settings();
+                        s.save_settings(cx);
                     }
                 });
                 cx.refresh_windows();
@@ -113,7 +113,7 @@ impl Root {
     /// Moves the entry at `from` of the list behind `section` to `to` (drag and drop, Move up / Move down).
     pub(super) fn move_side_row(&mut self, section: Section, from: usize, to: usize, cx: &mut Context<Self>) {
         let mut moved = false;
-        cx.update_global::<Shared, _>(|s, _| {
+        cx.update_global::<Shared, _>(|s, cx| {
             let settings = &mut s.settings;
             moved = match section {
                 Section::Favorites => move_entry(&mut settings.favorites, from, to),
@@ -122,7 +122,7 @@ impl Root {
                 Section::QuickAccess | Section::Cloud | Section::Drives | Section::Network => false,
             };
             if moved {
-                s.save_settings();
+                s.save_settings(cx);
             }
         });
         if moved {

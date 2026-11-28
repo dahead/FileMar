@@ -218,9 +218,9 @@ impl FileList {
             self.tags.values.insert(i, Tagged { mask, value: value.into() });
         }
         if missing {
-            cx.update_global::<Shared, _>(|s, _| {
+            cx.update_global::<Shared, _>(|s, cx| {
                 s.settings.tags = Some(list);
-                s.save_settings();
+                s.save_settings(cx);
             });
             cx.refresh_windows();
         }

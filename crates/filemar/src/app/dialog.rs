@@ -413,9 +413,9 @@ impl Root {
                 root.dialogs.server = entity.read(cx).address(cx);
                 if let ConnectEvent::Connected { folder, remember } = e {
                     if let Some((address, user)) = remember {
-                        cx.update_global::<Shared, _>(|s, _| {
+                        cx.update_global::<Shared, _>(|s, cx| {
                             s.settings.cloud.remember_server(address, user);
-                            s.save_settings();
+                            s.save_settings(cx);
                         });
                     }
                     Shared::get(cx).network.check_now();
@@ -444,9 +444,9 @@ impl Root {
                     let shared = Shared::get(cx);
                     shared.network.connect(shared.platform, path.clone(), None);
                 }
-                DisconnectEvent::Forget(address) => cx.update_global::<Shared, _>(|s, _| {
+                DisconnectEvent::Forget(address) => cx.update_global::<Shared, _>(|s, cx| {
                     s.settings.cloud.forget_server(address);
-                    s.save_settings();
+                    s.save_settings(cx);
                 }),
             },
             window,

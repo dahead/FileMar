@@ -31,7 +31,7 @@ impl Root {
 
     /// Ctrl+` / Ctrl+Shift+` also as the shifted character and by the key left of 1 on layouts without a backtick
     /// key (German: ^ and °), while the commands keep their default shortcuts.
-    pub(super) fn backtick_command(e: &KeyDownEvent) -> Option<crate::commands::Cmd> {
+    pub(super) fn backtick_command(e: &KeyDownEvent, cx: &gpui::App) -> Option<crate::commands::Cmd> {
         use crate::commands::{Cmd, Command, keymap};
         let m = e.keystroke.modifiers;
         if !m.control
@@ -42,7 +42,7 @@ impl Root {
             return None;
         }
         let cmd = if m.shift { Cmd::NewShellTab } else { Cmd::ToggleShell };
-        (keymap::shortcut(cmd) == Command::get(cmd).default_shortcut).then_some(cmd)
+        (keymap::shortcut(cmd, cx) == Command::get(cmd).default_shortcut).then_some(cmd)
     }
 
     /// Redraws the window when a shell's title changes or it exits; exited shells leave their tabs.
@@ -109,7 +109,7 @@ impl Root {
         });
         let hide_tip = filemar_core::tf!(
             "terminal.hide_shells",
-            crate::commands::keymap::shortcut(crate::commands::Cmd::ToggleShell)
+            crate::commands::keymap::shortcut(crate::commands::Cmd::ToggleShell, cx)
                 .map(crate::commands::keymap::label)
                 .unwrap_or_default()
         );

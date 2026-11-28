@@ -102,12 +102,12 @@ impl Root {
             Cmd::AddToFavorites | Cmd::RemoveFromFavorites => self.favorite_selection(cmd == Cmd::AddToFavorites, cx),
             Cmd::ToggleFavorite => {
                 let path = self.tabs.active_tab().path().to_string_lossy().into_owned();
-                cx.update_global::<Shared, _>(|s, _| {
+                cx.update_global::<Shared, _>(|s, cx| {
                     let case = s.platform.path_case();
                     if !s.settings.favorites.remove_path(&path, case) {
                         s.settings.favorites.add(Favorite::new(&path, false), case);
                     }
-                    s.save_settings();
+                    s.save_settings(cx);
                 });
             }
             // For the active tab, kept while it browses (details views regroup).
@@ -123,9 +123,9 @@ impl Root {
             Cmd::QuickJump => self.toggle_palette(super::palette::PaletteMode::Jump, window, cx),
             Cmd::RecentFiles => self.toggle_palette(super::palette::PaletteMode::Files, window, cx),
             Cmd::ShowJobs => self.show_jobs(window, cx),
-            Cmd::AlwaysShowMenuBar => cx.update_global::<Shared, _>(|s, _| {
+            Cmd::AlwaysShowMenuBar => cx.update_global::<Shared, _>(|s, cx| {
                 s.settings.always_show_menu = !s.settings.always_show_menu;
-                s.save_settings();
+                s.save_settings(cx);
             }),
             Cmd::Undo
             | Cmd::Redo
@@ -254,9 +254,9 @@ fn m_nav_bottom() -> f32 {
 
 /// Flips a boolean setting and saves it.
 fn toggle(cx: &mut Context<Root>, field: fn(&mut filemar_core::settings::Settings) -> &mut bool) {
-    cx.update_global::<Shared, _>(|s, _| {
+    cx.update_global::<Shared, _>(|s, cx| {
         let value = field(&mut s.settings);
         *value = !*value;
-        s.save_settings();
+        s.save_settings(cx);
     });
 }

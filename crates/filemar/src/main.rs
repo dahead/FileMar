@@ -117,6 +117,7 @@ fn main() {
     gpui_platform::application().run(move |cx: &mut App| {
         trace::mark("event loop running");
         let repaint = shared::repaint_waker(cx);
+        cx.set_global(commands::keymap::Keymap::new(&settings.shortcuts));
         let mut shared = shared::Shared::new(platform, settings, session, config_dir, repaint.clone());
         if separate {
             shared.separate();
@@ -139,13 +140,13 @@ fn main() {
         // trace::mark("window services ready");
         filemar_platform::failure::on_failure(notice::error);
         if let Some(problem) = settings_problem(&settings_report) {
-            cx.update_global::<shared::Shared, _>(|s, _| {
+            cx.update_global::<shared::Shared, _>(|s, cx| {
                 s.settings_notice = Some(problem);
                 // Values left out are saved away at once (the file as it was stays as `settings.bad`), so the
                 // next start reads a clean file instead of reporting them again. An unreadable file is left for the
                 // user to repair: saving would replace it with the defaults.
                 if !settings_report.unreadable {
-                    s.save_settings();
+                    s.save_settings(cx);
                 }
             });
         }

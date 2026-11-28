@@ -212,9 +212,11 @@ impl Root {
     pub(super) fn shelf_button(&self, p: &'static Palette, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let count = crate::shelf::get(cx).len();
         let checked = self.shelf.open || pinned(cx);
-        let item = Item::icon("shelf", Glyph::Shelf)
-            .checked(checked)
-            .tooltip(toolbar::tooltip(t("shelf.title"), Some(Cmd::ShowShelf)));
+        let item = Item::icon("shelf", Glyph::Shelf).checked(checked).tooltip(toolbar::tooltip(
+            t("shelf.title"),
+            Some(Cmd::ShowShelf),
+            cx,
+        ));
         let spot = self.shelf.button.clone();
         let scale = self.badge_scale(window, cx);
         let badge = (count > 0).then(|| {
@@ -344,9 +346,9 @@ impl Root {
 }
 
 fn set_pinned(on: bool, cx: &mut gpui::App) {
-    cx.update_global::<Shared, _>(|s, _| {
+    cx.update_global::<Shared, _>(|s, cx| {
         s.settings.shelf_pinned = on;
-        s.save_settings();
+        s.save_settings(cx);
     });
     if on {
         crate::shelf::check(cx);
