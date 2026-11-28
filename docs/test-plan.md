@@ -6,7 +6,8 @@ tag `pre-a1` (`5058b4e2`, the code of `224e1f03` plus the review document). Sect
 its fixes, `b45997b5` … `54cba3c1`; their base for `git bisect` is `454f4875`. Section 17 covers A3 step 6 and
 the fixes after it, `c8d8ea9f` … `c80886be`. Section 18 covers B11 (`194319ee`), section 19 B12, B13, A4 and B14,
 `c79cbf92` … `bfc62125`. Sections 20–27 cover the run of 2026-11-28 (B15, A5, A9, the small items, A6, A10, the
-follow-ups, A7), each with its commits and `done-*` tag; section 28 says what to test first.
+follow-ups, A7), each with its commits and `done-*` tag; section 28 says what to test first. Section 29 covers M4
+of the architecture migration (the platform and remote adapters).
 
 Result 2026-11-27: sections 1–13 passed; the tested state is tag `tested-a1-a2` (`454f4875`).
 
@@ -635,3 +636,45 @@ are still open too. Every later section names the commits it covers and the `don
    drive letters, window chrome are Windows-only), then on Linux. Bisect from `done-small`.
 4. Section 21 (A5, typed errors and messages), section 22 (A9, background work, keymap, keys).
 5. Section 25 (A10, Root's parts and view commands), section 26 (follow-ups), section 23 (small items).
+
+## 29. The platform and remote adapters (M4 of the architecture migration)
+
+Covers `9a9afe12` … `6ce2e7d8`, tag `done-arch-adapters`; bisect from `done-arch-crates`. Needs an SFTP server
+that accepts your key, the key loaded into an agent and its file passphrase-protected (so only the agent can
+log in with it without asking). The SSH agent now reaches filemar-remote through the `AgentSocket` port, which the
+app wires to the platform at start; the agent itself is found as before.
+- SSH agent (`9a9afe12`):
+  - [ ] Linux: agent running (`ssh-add -l` lists the key, `SSH_AUTH_SOCK` set), Connect to server with SFTP and
+    no password – **logs in with the agent's key, no password asked**.
+  - [ ] Windows VM: the "OpenSSH Authentication Agent" service running with the key added (`ssh-add`), the same
+    connect – **logs in with the agent's key, no password asked**.
+  - [ ] Linux: no agent (`env -u SSH_AUTH_SOCK cargo run`), the same connect – **asks for a password** (or logs
+    in with an unprotected key file from `~/.ssh`), no error about the agent.
+  - [ ] Windows VM: the agent service stopped, the same connect – **asks for a password**, no error about the
+    agent.
+  - [ ] A host entry with `IdentitiesOnly yes` and `IdentityFile` in `~/.ssh/config` – **only that key is
+    offered** (as before).
+- Windows VM first, the files that changed beyond moved paths (`7c7aca05`, `31a62317`, `6ce2e7d8`):
+  - [ ] This PC: open it, type `This PC` and go up from a drive root – **lists the drives and network drives with
+    their labels** (`windows/dir_reader.rs`, `windows/mod.rs`: the place rules are now one constant).
+  - [ ] Drag an Outlook attachment (or a file from a remote desktop session) onto a folder – **written there**;
+    copy one with Ctrl+C and paste – **pasted** (`windows/dnd/virtual_files.rs`, `windows/temp_folder.rs`: the
+    temporary folder through its new port).
+  - [ ] Copy and cut files in filemar, paste in Explorer and back; copy in Explorer, paste in filemar – **copies,
+    cut moves** (`windows/clipboard.rs`, `windows/hdrop.rs`: the `CF_HDROP` helpers moved).
+  - [ ] Drag files from filemar to Explorer and to the desktop, with and without Shift and Ctrl – **copy, move
+    and link as before**; a second drag while one runs – **refused as before** (`windows/dnd/`: the drop effect
+    helpers moved).
+  - [ ] Start a debug build from a console with the network cable unplugged or the drive watcher failing (hard to
+    force; optional) – **the same console lines as before** (`windows/netwatch.rs`, `windows/drive_watch.rs`,
+    `windows/areas_programs.rs`: console output through one function).
+- Linux (`7c7aca05`, `31a62317`, `6ce2e7d8`):
+  - [ ] Thumbnails of videos and PDFs with the desktop's thumbnailers – **made, stored in `~/.cache/thumbnails`,
+    shown again after a restart without a new run** (`linux/thumb_cache.rs`).
+  - [ ] Open with: an application list with icons; a terminal application (vim, htop) – **opens in the
+    terminal**; Open terminal here – **opens** (`linux/read.rs`, `linux/spawn.rs`).
+  - [ ] Copy and cut files in filemar, paste in Nautilus or Dolphin and back, on Wayland and on X11 – **copies,
+    cut moves** (`linux/clipboard/formats.rs`).
+  - [ ] Extract a file from an archive and open it, then quit – **the private temporary folder
+    (`/tmp/filemar-<pid>-…`) is gone**; kill a running filemar (`kill -9`), start another – **the killed one's
+    folder is removed** (`common/temp_dir.rs`).

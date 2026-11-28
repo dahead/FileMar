@@ -13,14 +13,14 @@ measured at commit `0d0e358e` (2026-11-28).
 | M1 | core: cycles and leaf contexts | done 2026-11-28 | `done-arch-core-graph` | (a) `50ebe2aa`, (b) `de3d1785`, (c) `ecb9a11e`, (d) `692daadb`, (e) `66f6fdda`, (f) `343eac60`, (g) `296ac0ea`, `f34406f4`, (h) `bade45e6` |
 | M2 | core: objects (Term, Engine, Scene, …), facades, `pub` | done 2026-11-28 | `done-arch-core` | (a) `14cfddf7`, (b) `487a0c03`, (c) `cc4af68a`, (d) `eb22947a`, `9097dcb9`, `51d27811`, `79164433`, (e) `cbf03bd1`, (f) `c81438cb`; fixes `ec83bf6a`, `9baa50fc`, `c06d0e03` |
 | M3 | crate splits: i18n runtime, filemar-term, filemar-fs (with its ports), filemar-scenes; then ports, fs's contexts | done 2026-11-28 | `done-arch-crates` | before M3: `de4abacc`, `c294446a`, `168e2860`; (a) `c75b8729`; (b) `fda2f66b`, `980d7bed`, `4da90c23`; before (c): `9b56ff11`; (c) `8bfcea43`, `0423de26`; after (c): `f2903c2b`; (d) `5f1303c7`; (e) `9d24f22b`; (f) `84ff97c4` |
-| M4 | platform and remote adapters | open | `done-arch-adapters` | – |
+| M4 | platform and remote adapters | done 2026-11-28 | `done-arch-adapters` | (a) `9a9afe12`, (b) `7c7aca05`, (c) `31a62317`, (d) `6ce2e7d8` |
 | M5 | app module cycles first, then app base: theme, anim, widgets, commands, shared, workers, `pub(crate)` | open | `done-arch-app-base` | – |
 | M6 | app services and feature UIs (ops, icons, tabs, terminal, dialogs, prefs, …) | open | `done-arch-services` | – |
 | M7 | the file list: timing harness, ListCore, FileList, the eight views | open | `done-arch-list` | – |
 | M8 | the window: Root's parts, command routing | open | `done-arch-window` | – |
 | M9 | final: this document, CLAUDE.md summary, test plan | open | `done-arch` | – |
 
-Where to pick up: M4 (platform and remote adapters, part E); in general the first open step, at its first open substep (part E lists them). Each finished substep adds its
+Where to pick up: M5 (the app's module cycles first, then the app base, part E); in general the first open step, at its first open substep (part E lists them). Each finished substep adds its
 commit here and lowers the baseline.
 
 Decisions of the approval (2026-11-28):
@@ -346,7 +346,7 @@ depend on i18n; core has not used term since M3b.)
 
 Where a port lives: in the crate that calls it (the client owns the interface). As applied (checked in M3e): core's
 own ports are `LaunchLookup` and `TagStore`; fs's are `DirReader`, `Files`, `Trash`, `PlaceRules`, `ConflictHandler`,
-`RemoteFs`, `RemoteWriter` and `RemoteHub`; scenes' is `RootEntries`; remote's `AgentSocket` comes with M4. No other
+`RemoteFs`, `RemoteWriter` and `RemoteHub`; scenes' is `RootEntries`; remote's is `AgentSocket` (since M4). No other
 library crate calls the platform crate, so its area traits, which only the app calls, stay its API (below). Every port, with the modules that
 call it (today's core module names, the fs/scenes context in brackets) and who implements it:
 
@@ -361,7 +361,7 @@ call it (today's core module names, the fs/scenes context in brackets) and who i
 | `RemoteFs`, `RemoteWriter` | fs `server` | `remote::vfs::RemoteVfs` | remote (`sftp`, `ftp`) |
 | `RemoteHub` | fs `server` | `vfs::resolve`, `file_ops` (server sides), `remote::items` | remote (`pool::Hub`) |
 | `RootEntries` | scenes `scape` | `scape::fsn` (scene build reads the shown items on demand) | the app (`list::scape::scene`) |
-| `AgentSocket` | remote `agent` | `sftp_auth` (agent authentication) | the app, over platform's `network().ssh_agent()`; today remote calls `filemar_platform::current()` itself (M4) |
+| `AgentSocket` | remote `agent` | `sftp_auth` (agent authentication) | the app (`shared::SystemAgent`, handed to `Hub::use_agent` at start) over platform's `network().ssh_agent()` |
 | `LaunchLookup` | core `launch` | `launch::resolve` (path style, shell folders, "is a file", place rules) | the app's `launch.rs` (`SystemLookup`) over the platform; a trait since M2e |
 
 Not ports: `Vfs`/`VfsWriter` (fs-internal trait with its two implementations `LocalFs`, `RemoteVfs`), `Favorites`
@@ -705,15 +705,22 @@ session + `TermView`; `Icons` → cache + worker pool; `Shared` → see B.5.
 
 ### B.6 Platform and remote
 
-- platform: `lib.rs` is the facade (`current()`, `ui_thread()`, `place_rules()`), `areas/` the app's OS ports
-  (`Platform`, the area traits, `WindowChrome`) with their value types; `common/` holds what both adapters share
-  (`capture`, `unsupported`, `temp`, `trash_folder`, `thumbnail` gate, `image_util`, `virtual_folders`, `cloud_clients`,
-  socket helpers); `linux/` and `windows/` each hold one `Native` adapter whose area impls implement the `areas` traits
-  and fs's ports. Edges: facade → adapters, adapters → common, common → core/fs; never adapter → facade. The 24 statics
-  stay (OS registration flags, caches, the COM thread_local), each in the allow list with its reason.
-- remote: `lib.rs` facade (`hub()`, `Env`); `pool` (the `Hub` implementing `RemoteHub`), `sftp`, `ftp` (each
-  implementing `RemoteFs`), `runtime` (the tokio runtime), `common` (shared helpers). The two statics (`HUB`,
-  `RUNTIME`) stay allowed.
+- platform (as built in M4), layers bottom up: `types`, `window`, `dnd`, `pty`, `preview_host` (the ports' value
+  types); `common` (cfg-free, what both adapters share: `capture`, `unsupported`, `report`/`on_failure`,
+  `diagnostic` (the crate's one console write), `temp_dir` with its `TempRules` port, `trash`, `trash_folder`,
+  `thumbnail` with its decode gate, `image_util`, `virtual_folders`, `cloud_clients`, `programs`); `areas` (the app's
+  OS ports: `Platform`, the area traits, `WindowChrome`; their default methods may use `common`); `linux` and
+  `windows` (one `Native` adapter each, implementing the `areas` traits, fs's ports and `TempRules`); `socket_serve`
+  and `temp`, then `instance` and `peers` (cfg-free services over the adapter's local socket and temporary folder);
+  `lib.rs` is the facade (`current()`, `ui_thread()`, `place_rules()`, the re-exports), which no module uses. The
+  value types sit below `common` and not inside `areas`, because `common` produces them and `areas`' defaults call
+  `common`. The 25 statics (OS registration flags, caches, the COM and buffer thread-locals, the temporary folder,
+  the decode gate) are on the allow list with their reasons; threads start only in the adapters, `temp_dir` (one
+  sweep per process) and `socket_serve`.
+- remote: `lib.rs` facade (`hub()`, `Hub`, `Login`, `Problem`, `problem`, `AgentSocket`, `AgentStream`); layers
+  bottom up: `agent` (the port and the async pipe over it), `common` (`Env`, error helpers), `login`, `ftp_list`,
+  `runtime` (the tokio runtime); `ftp`, `sftp_auth`; `sftp`; `pool` (the `Hub` implementing `RemoteHub`, with its
+  idle reaper thread). The two statics (`HUB`, `RUNTIME`) are allowed.
 
 ---
 
@@ -814,7 +821,7 @@ the guard now refuses. Those four uses, all planned to go in M3b:
 | 2026-11-28 | app/settings_notice.rs renamed to app/store_notice.rs (the cards of all stored files) | mixed-fields 388 → 387 (lines 70 → 70); open-object 277 → 276 (lines 46 → 46); settings-write 62 → 61 (lines 36 → 35) | `f2903c2b` |
 | 2026-11-28 | M3d: the scene models moved from core into filemar-scenes; the same static under the new crate's path | keys only | `5f1303c7` |
 | 2026-11-28 | M3f: fs's modules grouped into contexts moved datetime's, scan's and count's files, re-keying their static and thread findings | keys only | `84ff97c4` |
-| 2026-11-28 | M4b: the platform's shared modules moved into common, re-keying the statics of failure, temp and thumbnail and temp's thread place | cycle 277 → 267 (lines 36 → 35) | pending |
+| 2026-11-28 | M4b: the platform's shared modules moved into common, re-keying the statics of failure, temp and thumbnail and temp's thread place | cycle 277 → 267 (lines 36 → 35) | `7c7aca05` |
 
 ### Lints
 
@@ -1014,6 +1021,37 @@ has fs's context layers instead of its module layers; `baseline --accept` re-key
 by a throwaway script over the `use` trees and the paths in code (237 files), then the comments naming the old
 modules by hand; the Windows cross-check of the platform crate is clean. String literals of all crates before and
 after: identical; the catalogs did not change.
+
+M4 notes: (a) filemar-remote no longer depends on the platform crate. The SSH agent comes in through remote's
+`AgentSocket` port (`connect() -> Box<dyn AgentStream>`, `AgentStream` = `Read + Write + Send`); the app implements it
+as `shared::SystemAgent` over `network().ssh_agent()` (Linux `SSH_AUTH_SOCK`, Windows `\\.\pipe\openssh-ssh-agent`,
+unchanged) and hands it to `Hub::use_agent` in `Shared::new`, before anything connects; logins before that, or with no
+agent running, go on with the key files and the password as before. `Env` lost its `agent` flag (only the removed
+tests turned it off) and is crate-internal like `Hub::new`. `Problem`, `problem` and `Login` are `login`, `Env` and
+the error helpers `common`, so no module uses the crate root (that was the 5-node cycle); the pool's idle reaper is an
+allowed thread place (closing an SSH connection waits for the server, so it stays off the runtime).
+(b) The platform crate's layout of B.6. The adapters name what they use where it is defined (`crate::types::…`,
+`crate::areas::…`, `crate::common::…`) instead of the root's re-exports. The temporary folder's system part
+(`create_private`, `process_runs`, `is_own_folder`) is `common::temp_dir::TempRules`, implemented by each adapter's
+`temp_folder::NativeTemp`; the app keeps `filemar_platform::temp::{dir, subfolder, remove}`. Each adapter's
+`dir_reader::PLACE_RULES` replaces its calls of the facade's `place_rules()` and gives `Capabilities` its
+`slash_share_lists`. App paths that changed: `failure::on_failure`, `image_util::decode`, `thumbnail::{is_image_ext,
+image_thumbnail}` are `on_failure`, `decode_image`, `is_image_ext`, `image_thumbnail` at the root (three files).
+(c) The adapters' inner cycles went by moving the shared helpers into leaves: Linux `read` (`read_regular`, used by
+icons, desktop entries and folder programs), `spawn` (`spawn_detached`, shell ↔ terminal), `thumb_cache` (the cache's
+names and `Thumb::MTime`, thumbnails ↔ thumbnailers), `clipboard::formats` (the file list formats the Wayland and X11
+sides decode); Windows `hdrop` (the `CF_HDROP` and global memory helpers, clipboard ↔ drag & drop) and `dnd::effect`
+(the drop effect conversions the drag source uses).
+(d) The four lints are on in both crates (their `migrated in M4` allows are gone): `pub` is minimal (clippy's
+`pub(crate)` fixes, applied on both targets), `AppInfo::exec` and `DesktopEntry::exec` became `pub` like their
+records' other fields, and the twelve `eprintln!`s (watchers that did not start, the failure handler's fallback) go
+through `common::diagnostic`, the one expected console write, with the same texts. platform and remote are clean
+areas; neither has a baseline line left. Windows files changed beyond moved paths and visibility: `dir_reader.rs` and
+`mod.rs` (the place rules constant), `temp_folder.rs` and `dnd/virtual_files.rs` (the temporary folder's port),
+`clipboard.rs` and `dnd/mod.rs` with the new `hdrop.rs` and `dnd/effect.rs` (helpers moved out; `dnd/data.rs`,
+`dnd/source.rs` and `dnd/wrap.rs` only import them from there), `netwatch.rs`, `drive_watch.rs` and
+`areas_programs.rs` (console output through `diagnostic`); the Windows cross-check is clean after each substep. Test
+plan: section 29.
 
 Tags: `done-arch-check` (M0), `done-arch-core-graph` (M1), `done-arch-core` (M2), `done-arch-crates` (M3),
 `done-arch-adapters` (M4), `done-arch-app-base` (M5), `done-arch-services` (M6), `done-arch-list` (M7),
