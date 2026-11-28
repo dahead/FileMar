@@ -71,6 +71,7 @@ fn main() {
     let config_dir = filemar_core::store::config_dir();
     // Small files read once before the window exists; everything later stays off the UI thread.
     let (settings, settings_report) = Settings::load(&config_dir, platform.path_case());
+    trace::load_report("settings", &settings_report);
     for field in &settings_report.unusable {
         trace::mark(&format!("settings: entries without a name left out of {field}"));
     }

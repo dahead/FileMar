@@ -921,6 +921,18 @@ takes `vtparse`, `unicode-width` and `unicode-normalization` along, which core n
 depend on filemar-term (session's `TerminalState` is a record of its own); the app does. String literals before and
 after the crate move: identical.
 
+Before M3c (two checks): (1) the translation workflow with the catalog check in the tool's build: a new id used in
+code (also a plural one), then `update`, builds and adds it to `filemar.pot` and every `.po` with empty texts; `check`
+names it as having no English text. The build checks only the catalogs (syntax, header, plural forms, placeholders),
+never whether an id has a text, so the tool is not blocked by the problem it reports; nothing changed. (2) Unreadable
+stores (settings, session, machine cache, tag index, restart handoff) all go through `store::load`: a file that cannot
+be read, or values that cannot, give the defaults, and the file as it was is copied next to it with the extension
+`.bad` (`settings.bad`) before anything is saved. For settings the user already sees a card naming the copy (or
+saying that none could be made and the next save replaces the file), and an unreadable settings file is not saved at
+start. The trace log named neither the copy nor any settings problem; `trace::load_report` now names the copy and is
+called for settings too. Product decision left open: whether the other stores (session, tag index, machine cache)
+also get a notice; today only the trace log reports them.
+
 Tags: `done-arch-check` (M0), `done-arch-core-graph` (M1), `done-arch-core` (M2), `done-arch-crates` (M3),
 `done-arch-adapters` (M4), `done-arch-app-base` (M5), `done-arch-services` (M6), `done-arch-list` (M7),
 `done-arch-window` (M8), `done-arch` (M9).

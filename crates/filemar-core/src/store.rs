@@ -4,7 +4,8 @@
 //! - Writes are atomic: a temporary file next to the file is written, flushed and then renamed over it.
 //! - A missing file gives the defaults. A value that cannot be read gives the default of its field only; a file
 //!   that is no TOML / JSON at all, or that cannot be read (not UTF-8, locked, no permission), gives the defaults.
-//!   In each case the file is kept as `<file>.bad` (when it can be copied) and the report says so.
+//!   In each case the file is kept next to it with the extension `.bad` (`settings.bad`, `session.bad`; when it can
+//!   be copied) and the report says so.
 
 pub(crate) mod lenient;
 
