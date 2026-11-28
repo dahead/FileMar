@@ -15,6 +15,8 @@ pub const CATALOGS: &str = "crates/filemar-core/i18n";
 pub const TEMPLATE: &str = "filemar.pot";
 /// Language code of the English catalog.
 pub const ENGLISH: &str = "en";
+/// Language code of the German catalog, which the project keeps complete next to English.
+pub const GERMAN: &str = "de";
 
 /// Crates whose texts are not filemar's (the extractor itself).
 const SKIPPED: &[&str] = &["filemar-i18n", "target"];
@@ -272,6 +274,13 @@ pub fn problems(c: &Catalog, code: &str, english: &Catalog) -> Vec<String> {
 /// The English catalog of the repository.
 pub fn english(root: &Path) -> Result<Catalog, String> {
     read(&root.join(CATALOGS).join(format!("{ENGLISH}.po")))
+}
+
+/// The ids of `english` that catalog `c` has no translated text for.
+pub fn untranslated<'a>(c: &Catalog, english: &'a Catalog) -> Vec<&'a str> {
+    let done: std::collections::HashSet<&str> =
+        c.entries.iter().filter(|e| e.translated()).map(|e| e.id.as_str()).collect();
+    english.entries.iter().map(|e| e.id.as_str()).filter(|id| !done.contains(id)).collect()
 }
 
 /// Number of translated entries and of all entries.

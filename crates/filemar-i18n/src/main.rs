@@ -4,12 +4,13 @@
 //! cargo run -p filemar-i18n -- update        # extract the message ids: rewrite filemar.pot and every <code>.po
 //! cargo run -p filemar-i18n -- check         # exit code 1 when the code uses an id without English text, a
 //!                                            # catalog is broken or a call fills another number of placeholders
-//!                                            # than English has; warns about ids no code uses and stale files
+//!                                            # than English has; warns about ids no code uses, ids without a
+//!                                            # German text and stale files
 //! cargo run -p filemar-i18n -- status        # translated texts per language
 //! cargo run -p filemar-i18n -- new fr Français "nplurals=2; plural=(n > 1);"   # a new language
 //! ```
 
-use filemar_i18n::workspace::{self, CATALOGS, ENGLISH};
+use filemar_i18n::workspace::{self, CATALOGS, ENGLISH, GERMAN};
 use filemar_i18n::{Catalog, PluralRule};
 use std::path::Path;
 use std::process::ExitCode;
@@ -58,6 +59,10 @@ fn check(root: &Path) -> Result<(), String> {
         .into_iter()
         .map(|id| format!("\"{id}\" is in {ENGLISH}.po but no code uses it"))
         .collect();
+    let german = workspace::read(&root.join(CATALOGS).join(format!("{GERMAN}.po")))?;
+    for id in workspace::untranslated(&german, &english) {
+        warnings.push(format!("\"{id}\" has no German text in {GERMAN}.po"));
+    }
     for (path, text) in workspace::wanted(root, &uses)? {
         if std::fs::read_to_string(&path).ok().as_deref() != Some(text.as_str()) {
             warnings.push(format!("{} is out of date", path.strip_prefix(root).unwrap_or(&path).display()));

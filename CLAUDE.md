@@ -30,7 +30,7 @@ cargo clippy --workspace --all-targets        # --workspace: without it only fil
 cargo fmt                                     # rustfmt.toml: max_width 120; never --all (it takes 3rdparty/)
 cargo run -p filemar-i18n -- update           # extract new message ids into filemar.pot and every .po
 cargo run -p filemar-i18n -- status           # how many ids each language has translated
-cargo run -p filemar-i18n -- check            # fails on an id without English text; warns about unused ids
+cargo run -p filemar-i18n -- check            # fails on an id without English text; warns: unused ids, no German text
 cargo run -p filemar-i18n -- new <code> <name> "<plural forms>"   # new language, copied from English, fuzzy
 # cross checks of the platform crate; CARGO_FEATURE_PURE=1 builds blake3 without its C code, which would need the
 # other system's C compiler
