@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 /// Folder of the core catalogs, relative to the repository root.
 pub const CATALOGS: &str = "crates/filemar-core/i18n";
 /// File name of the template.
-pub const TEMPLATE: &str = "filemar.pot";
+pub(crate) const TEMPLATE: &str = "filemar.pot";
 /// Language code of the English catalog.
 pub const ENGLISH: &str = "en";
 /// Language code of the German catalog, which the project keeps complete next to English.
@@ -22,7 +22,7 @@ pub const GERMAN: &str = "de";
 const SKIPPED: &[&str] = &["filemar-i18n", "target"];
 
 /// Every Rust file under `crates/` but build scripts, sorted.
-pub fn source_files(root: &Path) -> Vec<PathBuf> {
+pub(crate) fn source_files(root: &Path) -> Vec<PathBuf> {
     let mut out = Vec::new();
     collect(&root.join("crates"), &mut out);
     out.sort();
@@ -65,7 +65,7 @@ pub fn uses(root: &Path) -> Result<Vec<Use>, String> {
 }
 
 /// Whether `id` is a message id: lowercase words (`a-z`, digits, `_`) joined by dots, at least two (`area.name`).
-pub fn valid_id(id: &str) -> bool {
+pub(crate) fn valid_id(id: &str) -> bool {
     let word = |w: &str| !w.is_empty() && w.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_');
     id.contains('.') && id.split('.').all(word)
 }
@@ -83,7 +83,7 @@ pub fn template(root: &Path) -> Result<Catalog, String> {
 }
 
 /// The template of the calls `uses`.
-pub fn template_of(uses: &[Use]) -> Result<Catalog, String> {
+pub(crate) fn template_of(uses: &[Use]) -> Result<Catalog, String> {
     let mut ids: BTreeMap<&str, Collected> = BTreeMap::new();
     for Use { found, at } in uses {
         if !valid_id(&found.id) {
