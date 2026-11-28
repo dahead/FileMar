@@ -151,6 +151,7 @@ except type-fields filemar::theme::library::LibraryColors theme color record
 static filemar_i18n::runtime::CURRENT the current language, read by every thread that formats a text
 static filemar_i18n::runtime::RULES each language's plural rule and number marks, made once and read by every thread
 static filemar_fs::vfs::copy::NEXT temp names unique across the transfer workers of this process
+static filemar_fs::ids::COUNTER the process-wide atomic id source (the next number, no other state), used by worker code such as rename's temporary names and by every window's tab and terminal ids
 static filemar_platform::UI_THREAD the UI thread's id, which `ui_thread()` checks every caller's thread against (debug builds)
 static filemar_platform::common::failure::FAILURE_AND_LOG the failure handler and the log sink: registered once by the app, called from the worker and service threads that notice a failure or write a diagnostic
 static filemar_platform::common::temp_dir::DIR the process' temporary folder, created by the first thread that needs it and read by all

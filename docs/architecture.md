@@ -1289,6 +1289,9 @@ ratio arithmetic is `TabTerminals::drag_to`. Sizes: `TermSession` 6 fields, 22 m
 7 and 15; `TabTerminals` 8 and 22; no file over 300 lines. Order of effects that changed: an event locks the emulator
 once instead of once per read, so the reader thread can no longer change the grid between two reads of one event;
 the shell is ended when `Shell` drops (as designed). `terminal` is a clean area. Test plan: section 31.
+After (g): fs's `ids::COUNTER` is on the rules file's allow list (a process-wide atomic id source with no state
+beyond the next number, needed by worker code such as rename's temporary names and by the tab and terminal ids), so
+its baseline finding is gone.
 
 Tags: `done-arch-check` (M0), `done-arch-core-graph` (M1), `done-arch-core` (M2), `done-arch-crates` (M3),
 `done-arch-adapters` (M4), `done-arch-app-base` (M5), `done-arch-services` (M6), `done-arch-list` (M7),

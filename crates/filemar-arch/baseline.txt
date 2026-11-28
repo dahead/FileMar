@@ -381,7 +381,6 @@ static filemar::update::check::IN_FLIGHT 1
 static filemar_core::store::SEQUENCE 1
 static filemar_fs::archive::cache::CACHE 1
 static filemar_fs::control::NEVER 1
-static filemar_fs::ids::COUNTER 1
 static filemar_fs::listing::datetime::CURRENT 1
 static filemar_fs::transfer::file_ops::scan::LOCAL 1
 static filemar_scenes::scape::scan::POOL 1
