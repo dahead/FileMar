@@ -75,8 +75,10 @@ impl Root {
                 list.update(cx, |l, cx| l.set_find_text("", cx));
             }
             InputEvent::Cancel => self.focus_list(window, cx),
-            InputEvent::Submit | InputEvent::Key("down") => list.update(cx, |l, cx| l.focus_items(window, cx)),
-            InputEvent::Key(_) | InputEvent::Blur => {}
+            InputEvent::Submit | InputEvent::Key(crate::commands::key::Key::ArrowDown) => {
+                list.update(cx, |l, cx| l.focus_items(window, cx))
+            }
+            InputEvent::Key(_) | InputEvent::BackTab | InputEvent::Paste | InputEvent::Blur => {}
         }
         cx.notify();
     }

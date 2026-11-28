@@ -25,9 +25,13 @@ pub enum InputEvent {
     Cancel,
     /// The field lost the keyboard focus.
     Blur,
-    /// Up / Down / Page Up / Page Down / Tab ("tab", "shift-tab") while the field has the focus, with
-    /// `forward_keys` (lists under a field: palette, suggestions); "paste" with `owner_pastes`.
-    Key(&'static str),
+    /// Up / Down / Page Up / Page Down / Tab while the field has the focus, with `forward_keys` (lists under a
+    /// field: palette, suggestions).
+    Key(Key),
+    /// Shift+Tab, with `forward_keys`.
+    BackTab,
+    /// Ctrl+V / Shift+Insert with `owner_pastes`: the owner inserts the text.
+    Paste,
 }
 
 pub struct TextInput {
@@ -50,7 +54,7 @@ pub struct TextInput {
     pub forward_keys: bool,
     /// A password: shown as stars, never copied.
     pub masked: bool,
-    /// Ctrl+V / Shift+Insert are reported as `InputEvent::Key("paste")` and the owner inserts the text
+    /// Ctrl+V / Shift+Insert are reported as `InputEvent::Paste` and the owner inserts the text
     /// ([`TextInput::insert_pasted`]), e.g. the address bar cleaning up a pasted path.
     pub owner_pastes: bool,
     /// Several lines ([`TextInput::multiline`]).
@@ -346,14 +350,7 @@ impl TextInput {
             Some(key @ (Key::ArrowUp | Key::ArrowDown | Key::Tab | Key::PageUp | Key::PageDown))
                 if self.forward_keys =>
             {
-                cx.emit(InputEvent::Key(match key {
-                    Key::ArrowUp => "up",
-                    Key::ArrowDown => "down",
-                    Key::Tab if m.shift => "shift-tab",
-                    Key::Tab => "tab",
-                    Key::PageUp => "pageup",
-                    _ => "pagedown",
-                }));
+                cx.emit(if key == Key::Tab && m.shift { InputEvent::BackTab } else { InputEvent::Key(key) });
             }
             // Everything else: typed text arrives through the input handler; commands bubble up.
             _ => return,
@@ -369,7 +366,7 @@ impl TextInput {
 
     fn paste(&mut self, cx: &mut Context<Self>) {
         if self.owner_pastes {
-            cx.emit(InputEvent::Key("paste"));
+            cx.emit(InputEvent::Paste);
             return;
         }
         if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {

@@ -56,8 +56,8 @@ impl NumberField {
                 }
                 cx.notify();
             }
-            InputEvent::Key("up") => this.step(1, cx),
-            InputEvent::Key("down") => this.step(-1, cx),
+            InputEvent::Key(crate::commands::key::Key::ArrowUp) => this.step(1, cx),
+            InputEvent::Key(crate::commands::key::Key::ArrowDown) => this.step(-1, cx),
             InputEvent::Submit => cx.emit(NumberEvent::Submit),
             InputEvent::Cancel => cx.emit(NumberEvent::Cancel),
             InputEvent::Blur => {
@@ -68,7 +68,7 @@ impl NumberField {
                     this.input.update(cx, |i, cx| i.set_text(text, cx));
                 }
             }
-            InputEvent::Key(_) => {}
+            InputEvent::Key(_) | InputEvent::BackTab | InputEvent::Paste => {}
         });
         NumberField { input, value: value.clamp(min, max), min, max, invalid: false, width: 120.0, _sub: sub }
     }

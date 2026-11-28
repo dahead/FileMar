@@ -112,7 +112,7 @@ impl Root {
                 }
             }
             InputEvent::Changed => root.check_side_rename(cx),
-            InputEvent::Key(_) => {}
+            InputEvent::Key(_) | InputEvent::BackTab | InputEvent::Paste => {}
         });
         // Focused once the field is part of the drawn frame.
         let focus = input.read(cx).focus_handle(cx);

@@ -44,10 +44,10 @@ impl Root {
         let Some(edit) = self.chrome.nav.edit.as_mut() else { return };
         match e {
             InputEvent::Changed => self.update_completion(cx),
-            InputEvent::Key("down") | InputEvent::Key("up") => {
-                edit.completion.step(matches!(e, InputEvent::Key("down")))
+            InputEvent::Key(crate::commands::key::Key::ArrowDown | crate::commands::key::Key::ArrowUp) => {
+                edit.completion.step(matches!(e, InputEvent::Key(crate::commands::key::Key::ArrowDown)))
             }
-            InputEvent::Key("tab") => {
+            InputEvent::Key(crate::commands::key::Key::Tab) => {
                 // Takes the chosen folder and goes on with its subfolders; without a suggestion Tab moves on to
                 // the next pane.
                 if let Some(chosen) = edit.completion.chosen().cloned() {
@@ -59,8 +59,8 @@ impl Root {
                     self.cycle_focus(true, window, cx);
                 }
             }
-            InputEvent::Key("shift-tab") => self.cycle_focus(false, window, cx),
-            InputEvent::Key("paste") => self.address_paste(cx),
+            InputEvent::BackTab => self.cycle_focus(false, window, cx),
+            InputEvent::Paste => self.address_paste(cx),
             InputEvent::Submit => self.address_submit(window, cx),
             InputEvent::Cancel => {
                 self.chrome.nav.edit = None;

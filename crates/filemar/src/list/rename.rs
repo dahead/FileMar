@@ -100,7 +100,7 @@ impl FileList {
                 }
             }
             InputEvent::Changed => list.check_rename(cx),
-            InputEvent::Key(_) => {}
+            InputEvent::Key(_) | InputEvent::BackTab | InputEvent::Paste => {}
         });
         // Focused once the field is part of the drawn frame.
         let focus = input.read(cx).focus_handle(cx);
