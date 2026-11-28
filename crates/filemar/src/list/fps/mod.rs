@@ -181,11 +181,11 @@ impl Fps {
         let r = &self.room;
         match arrival {
             Some((_, door)) => {
-                let d = r.doors[door];
+                let d = r.doors()[door];
                 let (x, y) = d.front(0.7);
                 self.player = Player::at(r, x, y, d.facing() + std::f32::consts::PI);
             }
-            None if new_folder || !same_wing => self.player = Player::at(r, r.spawn.0, r.spawn.1, r.spawn.2),
+            None if new_folder || !same_wing => self.player = Player::at(r, r.spawn().0, r.spawn().1, r.spawn().2),
             None => {
                 self.player.keep_inside(r);
                 self.player.settle(r, 0.0);
@@ -233,7 +233,7 @@ impl Fps {
         let style = Style::new(self.seed(&vcx.read()), files.len());
         self.room = style.lay_out(out, &doors, &files, keep);
         self.spot_names.clear();
-        self.spot_names.extend(self.room.spots.iter().map(|s| vcx.core.name_key(s.item)));
+        self.spot_names.extend(self.room.spots().iter().map(|s| vcx.core.name_key(s.item)));
         self.light = self.light(&vcx.read(), &w);
         let mut counts = [0usize; 8];
         for &(_, zone) in &files {
@@ -248,7 +248,7 @@ impl Fps {
     /// them, found by name; the spot of a file that is gone is dropped.
     fn renumber_spots(&self, vcx: &mut ViewMut<'_>, room: &mut Room, stamp: IndexStamp) {
         let mut names = self.spot_names.iter();
-        room.spots.retain_mut(|s| {
+        room.keep_spots(|s| {
             let found = names.next().and_then(|&name| vcx.core.resolve_named(&mut stamp.named(s.item, name)));
             if let Some(item) = found {
                 s.item = item;
@@ -297,7 +297,7 @@ impl Fps {
 
     /// The kind of door `d` of the room.
     fn door_kind(&self, vcx: &ViewRead<'_>, d: usize) -> DoorKind {
-        match self.room.doors[d].opening {
+        match self.room.doors()[d].opening {
             Opening::Exit => DoorKind::Exit,
             Opening::Back => DoorKind::Back,
             Opening::Wing(_) => DoorKind::Wing,
@@ -331,7 +331,7 @@ impl Fps {
     fn target_item(&self, t: Target) -> Option<ItemIx> {
         match t {
             Target::File(i) => Some(i),
-            Target::Door(d) => match self.room.doors.get(d as usize)?.opening {
+            Target::Door(d) => match self.room.doors().get(d as usize)?.opening {
                 Opening::Folder(i) => Some(i),
                 _ => None,
             },
@@ -376,10 +376,10 @@ impl Fps {
         }
         self.glide = None;
         let r = &self.room;
-        if let Some(s) = r.spot_of(item).map(|s| r.spots[s]) {
+        if let Some(s) = r.spot_of(item).map(|s| r.spots()[s]) {
             let (x, y, angle) = r.view_of(&s);
             self.player = Player::at(r, x, y, angle);
-        } else if let Some(d) = r.door_of(Opening::Folder(item)).map(|d| r.doors[d]) {
+        } else if let Some(d) = r.door_of(Opening::Folder(item)).map(|d| r.doors()[d]) {
             let (x, y) = d.front(1.3);
             self.player = Player::at(r, x, y, d.facing());
         }

@@ -19,7 +19,7 @@ impl MapFrame {
     /// The frame showing all of `scene`'s folders with the longer side `max` pixels long and the shorter at least
     /// `min_side` (`None`: an empty scene).
     pub fn fit(scene: &Scene, max: f32, min_side: f32) -> Option<MapFrame> {
-        let mut groups = scene.groups.iter();
+        let mut groups = scene.groups().iter();
         let first = groups.next()?.bounds;
         let b = groups.fold(first, |acc, g| acc.union(&g.bounds));
         let (w, d) = ((b.max.x - b.min.x).max(1.0), (b.max.z - b.min.z).max(1.0));
@@ -55,8 +55,8 @@ impl MapFrame {
 /// (the smallest footprint among several holding it).
 pub fn platform_at(scene: &Scene, p: Vec3, slack: f32) -> Option<u32> {
     let mut best = (f32::INFINITY, f32::INFINITY, None);
-    for g in &scene.groups {
-        let a = &scene.blocks[g.first as usize].aabb;
+    for g in scene.groups() {
+        let a = &scene.blocks()[g.first as usize].aabb;
         let dx = (a.min.x - p.x).max(p.x - a.max.x).max(0.0);
         let dz = (a.min.z - p.z).max(p.z - a.max.z).max(0.0);
         let dist = dx.max(dz);

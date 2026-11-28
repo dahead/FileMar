@@ -29,11 +29,11 @@ pub const fn reachable() -> bool {
 
 /// The object whose bell the step that moved `body` from feet height `y_before` rang, if any.
 pub fn rung(level: &Level, y_before: f32, body: &Body) -> Option<usize> {
-    let (tx, ty) = body.takeoff?;
+    let (tx, ty) = body.takeoff()?;
     let k = level.object_at(tx, ty)?;
     let o = &level.objects[k];
     let b = bottom(o);
-    let (head_before, head) = (y_before - HEAD, body.y - HEAD);
+    let (head_before, head) = (y_before - HEAD, body.y() - HEAD);
     let crossed = head_before > b && head <= b;
-    (crossed && (body.x - o.x).abs() <= HALF && body.vx.abs() <= STILL).then_some(k)
+    (crossed && (body.x() - o.x).abs() <= HALF && body.vx().abs() <= STILL).then_some(k)
 }

@@ -6,8 +6,8 @@
 use super::class::FileClass;
 use super::math::{Aabb, vec3};
 use super::scene::{
-    BLOCK, Block, CELL, Group, LINK_Y, Link, Look, MARGIN, MIN_PLATFORM, Member, Owner, Road, SIBLING_GAP, Scene,
-    file_height, patina, platform_height,
+    BLOCK, Block, CELL, Group, LINK_Y, Look, MARGIN, MIN_PLATFORM, Member, Owner, SIBLING_GAP, Scene, file_height,
+    patina, platform_height,
 };
 use super::view;
 use crate::control::{Cancelled, Control};
@@ -92,9 +92,9 @@ impl Hinterland {
     /// Places this hinterland in `scene` (aged as of `now`): the parent's platform centered behind the overview
     /// pose, the siblings in the shown folder's row beyond both sides of everything placed so far.
     pub fn place(&self, scene: &mut Scene, now: i64) {
-        let Some(root) = scene.blocks.first().copied() else { return };
+        let Some(root) = scene.blocks().first().copied() else { return };
         let (x0, x1) = scene
-            .blocks
+            .blocks()
             .iter()
             .fold((f32::INFINITY, f32::NEG_INFINITY), |(lo, hi), b| (lo.min(b.aabb.min.x), hi.max(b.aabb.max.x)));
         let files = self.entries.len() - 1 - self.before - self.after;
@@ -108,10 +108,10 @@ impl Hinterland {
         let back = (view::overview(scene).pos.z + BEHIND_GAP).max(front + MIN_BEHIND);
         let cx = (root.aabb.min.x + root.aabb.max.x) * 0.5;
         let ph = platform_height(Some(self.files_size));
-        let parent = scene.blocks.len() as u32;
+        let parent = scene.blocks().len() as u32;
         let platform = Aabb { min: vec3(cx - w / 2.0, 0.0, back), max: vec3(cx + w / 2.0, ph, back + d) };
         let aged = |i: usize| patina(self.entries[i].modified, now);
-        scene.blocks.push(Block {
+        scene.add_block(Block {
             aabb: platform,
             owner: Owner::Behind(0),
             look: Look::Platform { read: true },
@@ -132,10 +132,10 @@ impl Hinterland {
             };
             bounds = bounds.union(&aabb);
             let (owner, look) = (Owner::Behind(i as u32), Look::File(class));
-            scene.blocks.push(Block { aabb, owner, look, patina: aged(i), flags: 0 });
+            scene.add_block(Block { aabb, owner, look, patina: aged(i), flags: 0 });
         }
         let (size, more) = (Some(self.files_size), self.more);
-        scene.groups.push(Group { bounds, first: parent, end: scene.blocks.len() as u32, more, size, exact: false });
+        scene.add_group(Group { bounds, first: parent, end: scene.blocks().len() as u32, more, size, exact: false });
 
         // The siblings before the shown folder stand left of everything (the nearest closest), those after it right.
         let lane = (front + back) * 0.5;
@@ -159,10 +159,10 @@ impl Hinterland {
                 min: vec3(x - MIN_PLATFORM / 2.0, 0.0, front - MIN_PLATFORM),
                 max: vec3(x + MIN_PLATFORM / 2.0, sibling_h, front),
             };
-            let b = scene.blocks.len() as u32;
+            let b = scene.blocks().len() as u32;
             let look = Look::Platform { read: false };
-            scene.blocks.push(Block { aabb, owner: Owner::Behind(i as u32), look, patina: aged(i), flags: 0 });
-            scene.groups.push(Group { bounds: aabb, first: b, end: b + 1, more: 0, size: None, exact: false });
+            scene.add_block(Block { aabb, owner: Owner::Behind(i as u32), look, patina: aged(i), flags: 0 });
+            scene.add_group(Group { bounds: aabb, first: b, end: b + 1, more: 0, size: None, exact: false });
             let way = way(scene, x);
             members.push(Member { block: b, sign: vec3(x, LINK_Y, sign_z), way });
             (lo, hi) = (lo.min(x), hi.max(x));
@@ -170,12 +170,7 @@ impl Hinterland {
         let mut lines = vec![[vec3(cx, LINK_Y, back), vec3(cx, LINK_Y, lane)]];
         lines.extend(members.iter().map(|m| [vec3(m.sign.x, LINK_Y, lane), vec3(m.sign.x, LINK_Y, front)]));
         lines.push([vec3(lo, LINK_Y, lane), vec3(hi, LINK_Y, lane)]);
-        let road = scene.roads.len() as u32;
-        let links = (scene.links.len() as u32, (scene.links.len() + lines.len()) as u32);
-        scene.links.extend(lines.into_iter().map(|[a, b]| Link { a, b, road, dashed: false }));
-        let member_range = (scene.members.len() as u32, (scene.members.len() + members.len()) as u32);
-        scene.members.extend(members);
-        scene.roads.push(Road { parent, links, members: member_range });
+        scene.add_road(parent, lines.into_iter().map(|line| (line, false)), members);
     }
 }
 

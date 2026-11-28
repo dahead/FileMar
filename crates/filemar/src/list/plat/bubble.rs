@@ -58,7 +58,7 @@ impl Plat {
         let (fill, text, dim) = self.label_colors(pt.cx);
         let k = |a| key_label(pt.cx, a);
         let b = self.body;
-        let on_ground = b.grounded && b.y >= GROUND - 0.01;
+        let on_ground = b.grounded() && b.y() >= GROUND - 0.01;
         let house = self.house.and_then(|h| self.level.houses.get(h)).copied();
         // The house behind a file: its key and whole name on a line of its own.
         let mut behind = String::new();
@@ -93,7 +93,7 @@ impl Plat {
             let top = GROUND - TERRACE - filemar_core::plat::house::height(self.count(&vcx.read(), h.item));
             let name = vcx.display_name(h.item).to_owned();
             (name, self.detail(&vcx.read(), h.item), hint, self.to_screen(h.x * T, top * T - 4.0))
-        } else if on_ground && (b.x - WAY_UP_X).abs() < WAY_REACH {
+        } else if on_ground && (b.x() - WAY_UP_X).abs() < WAY_REACH {
             let title = if self.part > 0 {
                 tf!("plat.back_to_part", self.part)
             } else {
@@ -102,7 +102,7 @@ impl Plat {
             let at = self.to_screen(WAY_UP_X * T, GROUND * T - super::art::DOOR_H as f32 - 30.0);
             (title, String::new(), tf!("plat.way_hint", k(Action::Interact)), at)
         } else if let Some(on) =
-            self.way_on_text(&vcx.read()).filter(|_| on_ground && (b.x - self.level.way_on_x()).abs() < WAY_REACH)
+            self.way_on_text(&vcx.read()).filter(|_| on_ground && (b.x() - self.level.way_on_x()).abs() < WAY_REACH)
         {
             let x = self.level.way_on_x() * T;
             let at = self.to_screen(x, GROUND * T - super::art::DOOR_H as f32 - 30.0);

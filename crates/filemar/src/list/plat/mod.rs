@@ -228,7 +228,7 @@ impl Plat {
     /// Where the character stands relative to the files and houses: the list position of the nearest one at or
     /// left of it and how far right of that one's middle (a rebuilt level puts it there again).
     fn anchor(&self) -> Option<(usize, f32)> {
-        let (l, x) = (&self.level, self.body.x);
+        let (l, x) = (&self.level, self.body.x());
         let file = l.objects.iter().rev().find(|o| o.x <= x).map(|o| (o.pos, o.x));
         let house = l.houses.iter().rev().find(|h| h.x <= x).map(|h| (h.pos, h.x));
         let (pos, at) = match (file, house) {
@@ -247,14 +247,14 @@ impl Plat {
     /// Puts the character back where `anchor` says after the level was rebuilt (the camera moves along), else
     /// keeps it inside the level.
     fn keep_place(&mut self, vcx: &mut ViewMut<'_>, anchor: Option<(usize, f32)>) {
-        let old = self.body.x;
+        let old = self.body.x();
         let x = anchor.and_then(|(pos, dx)| self.spot(&vcx.read(), pos).map(|x| x + dx)).unwrap_or(old);
         let l = &self.level;
         let x = x.clamp(1.0, (l.width - 1.0).max(1.0));
-        if self.body.grounded {
+        if self.body.grounded() {
             self.body.place_on(l, x);
         } else {
-            self.body.x = x;
+            self.body.set_x(x);
         }
         if let Some(cam) = &mut self.cam {
             cam.0 += (x - old) * filemar_core::plat::level::TILE_PX as f32;

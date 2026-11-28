@@ -58,18 +58,18 @@ impl Scape {
         let camera = self.camera;
         let sibling = self
             .block_of_path(&vcx.read(), to)
-            .filter(|&b| matches!(self.scene.blocks[b as usize].owner, Owner::Behind(_)));
+            .filter(|&b| matches!(self.scene.blocks()[b as usize].owner, Owner::Behind(_)));
         let arrival = if let Some(b) = sibling.filter(|_| to.parent() == vcx.core.folder().parent()) {
-            let front = self.scene.blocks[b as usize].front();
+            let front = self.scene.blocks()[b as usize].front();
             Some(Arrival::Into(shifted(camera, -front)))
         } else if let Ok(rel) = to.strip_prefix(vcx.core.folder()) {
             self.platform_of(&vcx.read(), &names(rel)).map(|(b, _)| {
-                let front = self.scene.blocks[b as usize].front();
+                let front = self.scene.blocks()[b as usize].front();
                 Arrival::Into(shifted(camera, -front))
             })
         } else if let Ok(rel) = vcx.core.folder().strip_prefix(to) {
             let down = names(rel);
-            let root = self.scene.blocks.first().filter(|_| !down.is_empty());
+            let root = self.scene.blocks().first().filter(|_| !down.is_empty());
             root.map(|root| Arrival::Out { camera: shifted(camera, -root.front()), down })
         } else {
             None
@@ -84,12 +84,12 @@ impl Scape {
         let Some(pending) = self.arrival.take().filter(|p| p.to == vcx.core.folder()) else { return };
         let scene = &self.scene;
         let start = match &pending.arrival {
-            Arrival::Into(camera) => match scene.blocks.first() {
+            Arrival::Into(camera) => match scene.blocks().first() {
                 Some(root) => shifted(*camera, root.front()),
                 None => return,
             },
             Arrival::Out { camera, down } => match self.platform_of(&vcx.read(), down) {
-                Some((b, _)) => shifted(*camera, self.scene.blocks[b as usize].front()),
+                Some((b, _)) => shifted(*camera, self.scene.blocks()[b as usize].front()),
                 None => {
                     if vcx.is_loading() {
                         self.arrival = Some(pending);
@@ -116,7 +116,7 @@ impl Scape {
             vcx.core.view().get(row as usize).is_some_and(|&i| vcx.core.listing.os_name(i) == first.as_os_str())
         };
         let mut found =
-            scene.blocks.iter().position(|b| b.is_platform() && matches!(b.owner, Owner::Row(r) if row_named(r)))?
+            scene.blocks().iter().position(|b| b.is_platform() && matches!(b.owner, Owner::Row(r) if row_named(r)))?
                 as u32;
         let mut depth = 1;
         let Some(tree) = self.tree.as_deref() else { return Some((found, depth)) };

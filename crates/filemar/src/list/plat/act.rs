@@ -50,7 +50,7 @@ impl Plat {
         } else if let Some(auto) = self.auto_input(vcx, now) {
             input = auto;
         }
-        let y_before = self.body.y;
+        let y_before = self.body.y();
         let ev = self.body.step(&self.level, input, dt);
         if let Some(k) = filemar_core::plat::bell::rung(&self.level, y_before, &self.body) {
             let item = self.level.objects[k].item;
@@ -68,8 +68,8 @@ impl Plat {
         }
         self.gather(vcx, cx);
         let b = self.body;
-        let at = if b.grounded { self.level.object_at(b.x, b.y) } else { self.at };
-        let house = self.level.house_at(b.x);
+        let at = if b.grounded() { self.level.object_at(b.x(), b.y()) } else { self.at };
+        let house = self.level.house_at(b.x());
         if (at, house) != (self.at, self.house) {
             (self.at, self.house) = (at, house);
             if let Some(item) = self.focus_item(&vcx.read()) {
@@ -134,11 +134,11 @@ impl Plat {
     /// Takes the way up or on when the character stands on the ground at one; returns whether it did.
     fn take_way(&mut self, vcx: &mut ViewMut<'_>, cx: &mut Context<FileList>) -> bool {
         let b = self.body;
-        if !b.grounded || b.y < GROUND - 0.01 {
+        if !b.grounded() || b.y() < GROUND - 0.01 {
             return false;
         }
         let part = self.part;
-        if (b.x - WAY_UP_X).abs() < WAY_REACH {
+        if (b.x() - WAY_UP_X).abs() < WAY_REACH {
             if part > 0 {
                 self.show_part(vcx, part - 1, true, cx);
             } else {
@@ -146,7 +146,7 @@ impl Plat {
             }
             return true;
         }
-        if (b.x - self.level.way_on_x()).abs() < WAY_REACH {
+        if (b.x() - self.level.way_on_x()).abs() < WAY_REACH {
             if part + 1 < self.parts(&vcx.read()) {
                 self.show_part(vcx, part + 1, false, cx);
             } else if let Some(next) = self.next_folder() {

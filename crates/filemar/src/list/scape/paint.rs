@@ -68,7 +68,7 @@ impl Scape {
             // Geometry in layers: inside one, GPUI keeps the painting order without working out overlaps one by one
             // (most of a primitive's cost), but paints all its rectangles before its paths. So the ground's lines and
             // the platforms come first, then the files: small (far) ones as rectangles under the near ones' paths.
-            let platforms = visible.partition_point(|v| self.scene.blocks[v.0 as usize].is_platform());
+            let platforms = visible.partition_point(|v| self.scene.blocks()[v.0 as usize].is_platform());
             if changing {
                 self.live_entries(&mut visible, platforms, camera.pos, now);
             }
@@ -117,7 +117,7 @@ impl Scape {
                 self.paint_live_block(vcx, window, pr, b - LIVE_BASE, dist, c, now, &mut poly);
                 continue;
             }
-            let block = &self.scene.blocks[b as usize];
+            let block = &self.scene.blocks()[b as usize];
             let state = if fsn { self.state(vcx, block, c) } else { State::PLAIN };
             let (selected, focused, faded_out) = match block.owner {
                 Owner::Row(row) => {

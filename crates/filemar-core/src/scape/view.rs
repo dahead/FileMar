@@ -12,12 +12,12 @@ use super::scene::{Owner, PLATFORM_HEIGHT, Scene};
 pub fn visible(scene: &Scene, pr: &Projector, max_dist: f32, budget: usize, out: &mut Vec<(u32, f32)>) {
     out.clear();
     let eye = pr.eye();
-    for g in &scene.groups {
+    for g in scene.groups() {
         if g.bounds.center().distance(eye) - g.bounds.radius() > max_dist || !pr.may_see(&g.bounds) {
             continue;
         }
         for b in g.first..g.end {
-            let aabb = &scene.blocks[b as usize].aabb;
+            let aabb = &scene.blocks()[b as usize].aabb;
             let dist = aabb.center().distance(eye);
             if dist - aabb.radius() <= max_dist && pr.may_see(aabb) {
                 out.push((b, dist));
@@ -28,7 +28,7 @@ pub fn visible(scene: &Scene, pr: &Projector, max_dist: f32, budget: usize, out:
         out.select_nth_unstable_by(budget, |a, b| a.1.total_cmp(&b.1));
         out.truncate(budget);
     }
-    let platform = |b: u32| scene.blocks[b as usize].is_platform();
+    let platform = |b: u32| scene.blocks()[b as usize].is_platform();
     out.sort_unstable_by(|a, b| platform(b.0).cmp(&platform(a.0)).then(b.1.total_cmp(&a.1)));
 }
 
@@ -37,10 +37,10 @@ const MAX_OVERVIEW_DISTANCE: f32 = 150.0;
 
 /// The camera in front of the shown folder's platform, looking down at it and at its subfolders' platforms.
 pub fn overview(scene: &Scene) -> Camera {
-    let Some(root) = scene.blocks.first() else {
+    let Some(root) = scene.blocks().first() else {
         return Camera { pos: vec3(0.0, 9.0, 14.0), yaw: 0.0, pitch: -0.45 };
     };
-    let first_level = scene.blocks.iter().filter(|b| b.is_platform() && matches!(b.owner, Owner::Row(_)));
+    let first_level = scene.blocks().iter().filter(|b| b.is_platform() && matches!(b.owner, Owner::Row(_)));
     let bounds = first_level.fold(root.aabb, |acc, b| acc.union(&b.aabb));
     let (lo, hi) = (bounds.min, bounds.max);
     let (w, d) = (hi.x - lo.x, hi.z - lo.z);
@@ -60,8 +60,8 @@ const FSN_PITCH: f32 = 0.45;
 /// folder, looking down the tree towards the horizon, from high enough that the shown folder and its children's
 /// rows fit the view's width, with the shown folder's front edge at the bottom of the view.
 pub fn fsn_overview(scene: &Scene, aspect: f32) -> Camera {
-    let Some(root) = scene.blocks.first() else { return overview(scene) };
-    let first_level = scene.blocks.iter().filter(|b| b.is_platform() && matches!(b.owner, Owner::Row(_)));
+    let Some(root) = scene.blocks().first() else { return overview(scene) };
+    let first_level = scene.blocks().iter().filter(|b| b.is_platform() && matches!(b.owner, Owner::Row(_)));
     let bounds = first_level.fold(root.aabb, |acc, b| acc.union(&b.aabb));
     let (lo, hi) = (root.aabb.min, root.aabb.max);
     let (sp, cp) = FSN_PITCH.sin_cos();
@@ -78,10 +78,10 @@ pub fn fsn_overview(scene: &Scene, aspect: f32) -> Camera {
 /// The camera high above the shown folder, looking straight down at it and its subfolders with their contents
 /// like at a map (the bird's-eye view), from high enough to see all of them (up to the overview's limit).
 pub fn birds_eye(scene: &Scene) -> Camera {
-    let Some(root) = scene.blocks.first() else { return overview(scene) };
+    let Some(root) = scene.blocks().first() else { return overview(scene) };
     let first_level =
-        |g: &&super::scene::Group| matches!(scene.blocks[g.first as usize].owner, Owner::Root | Owner::Row(_));
-    let bounds = scene.groups.iter().filter(first_level).fold(root.aabb, |acc, g| acc.union(&g.bounds));
+        |g: &&super::scene::Group| matches!(scene.blocks()[g.first as usize].owner, Owner::Root | Owner::Row(_));
+    let bounds = scene.groups().iter().filter(first_level).fold(root.aabb, |acc, g| acc.union(&g.bounds));
     let (lo, hi) = (bounds.min, bounds.max);
     let (w, d) = (hi.x - lo.x, hi.z - lo.z);
     // The view is wider than high: the depth decides more often than the width.
@@ -95,7 +95,7 @@ pub fn birds_eye(scene: &Scene) -> Camera {
 
 /// The camera looking at block `block`: a platform from above its front edge, a file from close by.
 pub fn focus(scene: &Scene, block: u32) -> Camera {
-    let b = &scene.blocks[block as usize];
+    let b = &scene.blocks()[block as usize];
     let (lo, hi) = (b.aabb.min, b.aabb.max);
     let cx = (lo.x + hi.x) * 0.5;
     if b.is_platform() {
@@ -114,7 +114,7 @@ const FSN_PLATFORM_DISTANCE: f32 = 6.0;
 /// the middle of the view (the view does not turn), a platform's top from far enough to see all of it, a box from
 /// close by.
 pub fn fsn_focus(scene: &Scene, block: u32, from: &Camera) -> Camera {
-    let b = &scene.blocks[block as usize];
+    let b = &scene.blocks()[block as usize];
     let (lo, hi) = (b.aabb.min, b.aabb.max);
     let (target, dist) = if b.is_platform() {
         let size = (hi.x - lo.x).max(hi.z - lo.z);
@@ -159,7 +159,7 @@ fn frame(b: &Aabb) -> Camera {
 pub fn pick_road(scene: &Scene, pr: &Projector, p: P2, max_px: f32, max_dist: f32) -> Option<u32> {
     let eye = pr.eye();
     let mut best = (max_px, None);
-    for l in &scene.links {
+    for l in scene.links() {
         if eye.distance_to_segment(l.a, l.b) > max_dist {
             continue;
         }

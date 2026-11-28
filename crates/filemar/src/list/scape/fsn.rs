@@ -47,7 +47,7 @@ impl Scape {
     }
 
     fn select(&mut self, vcx: &mut ViewMut<'_>, b: u32) {
-        match self.scene.blocks[b as usize].owner {
+        match self.scene.blocks()[b as usize].owner {
             Owner::Row(row) => {
                 self.picked.clear();
                 if let Some(&item) = vcx.core.view().get(row as usize) {
@@ -91,7 +91,7 @@ impl Scape {
     pub(super) fn travel(&mut self, vcx: &mut ViewMut<'_>, road: u32, member: usize, cx: &mut Context<FileList>) {
         let scene = &self.scene;
         let Some(&m) = scene.road_members(road).get(member) else { return };
-        let parent = scene.roads[road as usize].parent;
+        let parent = scene.roads()[road as usize].parent;
         let back = scene.group_of(self.current(&vcx.read())).is_some_and(|g| g.first == m.block);
         let mut way = scene.way(&m).to_vec();
         let target = if back {
@@ -116,7 +116,7 @@ impl Scape {
 
     /// The path of the folder or file block `b` stands for.
     pub(super) fn block_path(&self, vcx: &ViewRead<'_>, b: u32) -> Option<PathBuf> {
-        match self.scene.blocks.get(b as usize)?.owner {
+        match self.scene.blocks().get(b as usize)?.owner {
             Owner::Root => Some(vcx.core.folder().to_path_buf()),
             Owner::Row(row) => vcx.core.view().get(row as usize).map(|&i| vcx.item_path(i)),
             Owner::Node(n) => self.tree.as_deref().map(|t| t.path(vcx.core.folder(), n)),
@@ -129,7 +129,7 @@ impl Scape {
         let scene = &self.scene;
         // In the landscape, picks count only without a selection (as the commands see them).
         let picked = self.is_landscape(vcx) && self.has_picks() && !vcx.core.has_selection();
-        scene.groups.iter().map(|g| g.first).filter(move |&b| match scene.blocks[b as usize].owner {
+        scene.groups().iter().map(|g| g.first).filter(move |&b| match scene.blocks()[b as usize].owner {
             Owner::Row(row) => vcx.core.view().get(row as usize).is_some_and(|&i| vcx.core.sel.is_selected(i)),
             Owner::Node(n) => picked && self.picked.contains(&n),
             Owner::Root | Owner::Behind(_) => false,

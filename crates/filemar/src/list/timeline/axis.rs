@@ -29,10 +29,10 @@ impl Timeline {
         // The unit's labels, each centered on its tower where it does not touch the one before.
         let mut last_end = f32::MIN;
         for i in visible.clone() {
-            let tower = self.sky.towers[i];
+            let tower = self.sky.towers()[i];
             let along = f.zero + tower.u + w / 2.0;
             if tower.after_jump && i > 0 {
-                let gap_mid = f.zero + (self.sky.towers[i - 1].u + w + tower.u) / 2.0;
+                let gap_mid = f.zero + (self.sky.towers()[i - 1].u + w + tower.u) / 2.0;
                 for d in [-2.0, 2.0] {
                     pt.circle_filled(f.point(gap_mid + d - f.zero, 0.0), 1.0, faded(c.axis, 0.7));
                 }
@@ -68,7 +68,7 @@ impl Timeline {
         if let Some(coarse) = unit.coarser() {
             let mut groups: Vec<(i64, f32, f32)> = Vec::new();
             for i in visible {
-                let tower = self.sky.towers[i];
+                let tower = self.sky.towers()[i];
                 let g = calendar::floor(tower.start, coarse);
                 let (a, b) = (f.zero + tower.u, f.zero + tower.u + w);
                 match groups.last_mut() {

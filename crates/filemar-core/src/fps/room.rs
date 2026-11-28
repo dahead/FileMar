@@ -76,21 +76,65 @@ pub(super) const FLOOR: u16 = u16::MAX - 1;
 
 #[derive(Clone, Debug, Default)]
 pub struct Room {
-    pub w: i32,
-    pub h: i32,
-    pub(super) cells: Vec<u16>,
-    pub(super) floors: Vec<f32>,
-    pub(super) ceilings: Vec<f32>,
-    pub doors: Vec<Door>,
-    pub spots: Vec<Spot>,
-    pub signs: Vec<Sign>,
+    w: i32,
+    h: i32,
+    cells: Vec<u16>,
+    floors: Vec<f32>,
+    ceilings: Vec<f32>,
+    doors: Vec<Door>,
+    spots: Vec<Spot>,
+    signs: Vec<Sign>,
     /// Where the player arrives (x, y, angle).
-    pub spawn: (f32, f32, f32),
+    spawn: (f32, f32, f32),
     /// The aisle's middle (x of its cells' centers): where the player stands to look at a file.
-    pub(crate) aisle: f32,
+    aisle: f32,
 }
 
 impl Room {
+    /// A room of `w` by `h` wall cells with ceilings at `ceiling` and the aisle at `aisle`, to be laid out.
+    pub(super) fn new(w: i32, h: i32, ceiling: f32, aisle: f32) -> Room {
+        let n = (w * h) as usize;
+        Room {
+            w,
+            h,
+            cells: vec![WALL; n],
+            floors: vec![0.0; n],
+            ceilings: vec![ceiling; n],
+            aisle,
+            ..Default::default()
+        }
+    }
+
+    pub fn w(&self) -> i32 {
+        self.w
+    }
+
+    pub fn h(&self) -> i32 {
+        self.h
+    }
+
+    pub fn doors(&self) -> &[Door] {
+        &self.doors
+    }
+
+    pub fn spots(&self) -> &[Spot] {
+        &self.spots
+    }
+
+    pub fn signs(&self) -> &[Sign] {
+        &self.signs
+    }
+
+    /// Where the player arrives (x, y, angle).
+    pub fn spawn(&self) -> (f32, f32, f32) {
+        self.spawn
+    }
+
+    /// The aisle's middle (x of its cells' centers): where the player stands to look at a file.
+    pub fn aisle(&self) -> f32 {
+        self.aisle
+    }
+
     #[inline]
     fn index(&self, x: i32, y: i32) -> Option<usize> {
         (x >= 0 && y >= 0 && x < self.w && y < self.h).then(|| (y * self.w + x) as usize)
@@ -151,6 +195,30 @@ impl Room {
         if let Some(i) = self.index(x, y) {
             self.cells[i] = v;
         }
+    }
+
+    /// Puts door `d` into its wall cell.
+    pub(super) fn add_door(&mut self, d: Door) {
+        let i = self.doors.len() as u16;
+        self.set(d.x, d.y, i);
+        self.doors.push(d);
+    }
+
+    /// Keeps the spots `keep` returns true for; it may change them (the files' indices after a refresh).
+    pub fn keep_spots(&mut self, keep: impl FnMut(&mut Spot) -> bool) {
+        self.spots.retain_mut(keep);
+    }
+
+    pub(super) fn add_spot(&mut self, spot: Spot) {
+        self.spots.push(spot);
+    }
+
+    pub(super) fn add_sign(&mut self, sign: Sign) {
+        self.signs.push(sign);
+    }
+
+    pub(super) fn set_spawn(&mut self, spawn: (f32, f32, f32)) {
+        self.spawn = spawn;
     }
 
     pub(super) fn set_heights(&mut self, x: i32, y: i32, floor: f32, ceiling: f32) {

@@ -22,7 +22,8 @@ impl Fps {
     fn walk_to(&mut self, (x, y, angle): (f32, f32, f32), duration: f32, then: Then, cx: &mut Context<FileList>) {
         let d = crate::anim::duration(duration, &Shared::get(cx).settings);
         let p = self.player;
-        let glide = Glide { from: (p.x, p.y, p.angle), to: (x, y, angle), start: crate::anim::now(), duration: d };
+        let glide =
+            Glide { from: (p.x(), p.y(), p.angle()), to: (x, y, angle), start: crate::anim::now(), duration: d };
         self.glide = Some((glide, then));
         self.held = 0;
         cx.notify();
@@ -52,12 +53,12 @@ impl Fps {
                 self.build_room(vcx, None);
                 self.built = Some((vcx.core.view_stamp(), vcx.core.content_version, w));
                 let r = &self.room;
-                self.player = match r.door_of(Opening::Wing(from)).map(|d| r.doors[d]) {
+                self.player = match r.door_of(Opening::Wing(from)).map(|d| r.doors()[d]) {
                     Some(d) => {
                         let (x, y) = d.front(0.7);
                         Player::at(r, x, y, d.facing() + std::f32::consts::PI)
                     }
-                    None => Player::at(r, r.spawn.0, r.spawn.1, r.spawn.2),
+                    None => Player::at(r, r.spawn().0, r.spawn().1, r.spawn().2),
                 };
             }
         }
@@ -69,7 +70,7 @@ impl Fps {
         let Some(target) = self.aimed(&vcx.read()) else { return };
         match target {
             Target::Door(d) => {
-                let door = self.room.doors[d as usize];
+                let door = self.room.doors()[d as usize];
                 if door.opening == Opening::Exit {
                     return self.parent(vcx, cx);
                 }
@@ -115,15 +116,15 @@ impl Fps {
         let item = target.and_then(|t| self.target_item(t));
         if area {
             let center = match target {
-                Some(Target::File(i)) => self.room.spot_of(i).map(|s| (self.room.spots[s].x, self.room.spots[s].y)),
-                Some(Target::Door(d)) => Some(self.room.doors[d as usize].front(0.5)),
+                Some(Target::File(i)) => self.room.spot_of(i).map(|s| (self.room.spots()[s].x, self.room.spots()[s].y)),
+                Some(Target::Door(d)) => Some(self.room.doors()[d as usize].front(0.5)),
                 None => None,
             };
             if let Some((cx0, cy0)) = center {
                 let r2 = tf::AREA_RADIUS * tf::AREA_RADIUS;
                 let near: Vec<ItemIx> = self
                     .room
-                    .spots
+                    .spots()
                     .iter()
                     .filter(|s| (s.x - cx0).powi(2) + (s.y - cy0).powi(2) <= r2)
                     .map(|s| s.item)

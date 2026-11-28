@@ -139,7 +139,7 @@ impl Scape {
                 continue;
             }
             let Some(b) = self.block_of_item(&vcx.read(), *item) else { continue };
-            let block = self.scene.blocks[b as usize];
+            let block = self.scene.blocks()[b as usize];
             let moving = |path| Moving { start: now, aabb: block.aabb, look: block.look, patina: block.patina, path };
             match target.filter(|_| !block.is_platform() && self.in_view(b)).and_then(|t| self.glide_path(b, t)) {
                 Some(path) => glides.push(moving(path)),
@@ -202,7 +202,7 @@ impl Scape {
                     continue;
                 }
                 if let Some(b) = self.block_of_node(o) {
-                    let block = self.scene.blocks[b as usize];
+                    let block = self.scene.blocks()[b as usize];
                     let (aabb, look, patina) = (block.aabb, block.look, block.patina);
                     self.live.sinks.push(Moving { start: now, aabb, look, patina, path: Vec::new() });
                 }
@@ -236,16 +236,18 @@ impl Scape {
                 .core
                 .resolve(r)
                 .and_then(|item| self.block_of_item(vcx, item))
-                .filter(|&b| scene.blocks[b as usize].is_platform()),
+                .filter(|&b| scene.blocks()[b as usize].is_platform()),
             DropHint::Node(n, version) if version == self.tree_version => self.block_of_node(n),
             DropHint::Node(..) => None,
-            DropHint::Behind(i) => scene.block_of(Owner::Behind(i)).filter(|&b| scene.blocks[b as usize].is_platform()),
+            DropHint::Behind(i) => {
+                scene.block_of(Owner::Behind(i)).filter(|&b| scene.blocks()[b as usize].is_platform())
+            }
         }
     }
 
     /// Whether the middle of block `b` is on the screen.
     fn in_view(&self, b: u32) -> bool {
-        let center = self.scene.blocks[b as usize].aabb.center();
+        let center = self.scene.blocks()[b as usize].aabb.center();
         self.projector().point(center).is_some_and(|p| self.area.contains(v2(p[0], p[1])))
     }
 
@@ -254,7 +256,7 @@ impl Scape {
     fn glide_path(&self, from: u32, to: u32) -> Option<Vec<Vec3>> {
         let scene = &self.scene;
         let lift = |p: Vec3| vec3(p.x, p.y + sm::GLIDE_LIFT, p.z);
-        let road = match scene.blocks[to as usize].owner {
+        let road = match scene.blocks()[to as usize].owner {
             Owner::Behind(i) => {
                 // Out of the shown folder's front along the hinterland's road: back to its lane, then on.
                 let (_, root_leg) = route::leg(scene, 0)?;
@@ -268,8 +270,8 @@ impl Scape {
             }
             _ => route::route(scene, to)?,
         };
-        let block = scene.blocks[from as usize].aabb;
-        let target = scene.blocks[to as usize].aabb;
+        let block = scene.blocks()[from as usize].aabb;
+        let target = scene.blocks()[to as usize].aabb;
         let top = |b: Aabb| vec3((b.min.x + b.max.x) * 0.5, b.max.y, (b.min.z + b.max.z) * 0.5);
         let mut path = vec![top(block), lift(top(block))];
         path.extend(road.into_iter().map(lift));
@@ -321,7 +323,7 @@ impl Scape {
     /// Notes where a drag over the landscape would drop (the platform `b`).
     pub(super) fn note_drop(&mut self, vcx: &mut ViewMut<'_>, b: Option<u32>) {
         let Some(b) = b else { return };
-        let hint = match self.scene.blocks[b as usize].owner {
+        let hint = match self.scene.blocks()[b as usize].owner {
             Owner::Row(row) => vcx.core.view().get(row as usize).map(|&i| DropHint::Item(vcx.core.item_ref(i))),
             Owner::Node(n) => Some(DropHint::Node(n, self.tree_version)),
             Owner::Behind(i) => Some(DropHint::Behind(i)),

@@ -69,7 +69,7 @@ impl Timeline {
         let (from, to, hot) = match self.hovered {
             Some(Hit::Segment(pos) | Hit::Cut { pos, .. }) => {
                 let Some(i) = self.sky.tower_of(pos) else { return };
-                let tower = self.sky.towers[i];
+                let tower = self.sky.towers()[i];
                 let along = f.zero + tower.u + self.bar() / 2.0;
                 let hot = if f.vertical {
                     let right = f.axis - tm::LABEL_OFFSET + 3.0;

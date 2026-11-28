@@ -19,19 +19,43 @@ const SETTLE: f32 = 14.0;
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Player {
-    pub x: f32,
-    pub y: f32,
+    x: f32,
+    y: f32,
     /// The height of the feet.
-    pub z: f32,
+    z: f32,
     /// Heading in radians: 0 east, increasing clockwise (towards south).
-    pub angle: f32,
+    angle: f32,
     /// Vertical look, -[`PITCH_MAX`]..[`PITCH_MAX`] (positive: up).
-    pub pitch: f32,
+    pitch: f32,
     /// Distance walked (cells), for the head bob.
-    pub walked: f32,
+    walked: f32,
 }
 
 impl Player {
+    pub fn x(&self) -> f32 {
+        self.x
+    }
+
+    pub fn y(&self) -> f32 {
+        self.y
+    }
+
+    pub fn z(&self) -> f32 {
+        self.z
+    }
+
+    pub fn angle(&self) -> f32 {
+        self.angle
+    }
+
+    pub fn pitch(&self) -> f32 {
+        self.pitch
+    }
+
+    pub fn walked(&self) -> f32 {
+        self.walked
+    }
+
     /// A player standing on the floor of `room` at `(x, y)`.
     pub fn at(room: &Room, x: f32, y: f32, angle: f32) -> Self {
         Player { x, y, z: room.ground(x, y), angle, ..Default::default() }
@@ -54,6 +78,12 @@ impl Player {
 
     pub fn dir(&self) -> (f32, f32) {
         (self.angle.cos(), self.angle.sin())
+    }
+
+    /// Moves to `x`, `y` facing `angle` (a glide), counting the distance as walked (for the head bob).
+    pub fn glide_to(&mut self, x: f32, y: f32, angle: f32) {
+        self.walked += ((x - self.x).powi(2) + (y - self.y).powi(2)).sqrt();
+        (self.x, self.y, self.angle) = (x, y, angle);
     }
 
     pub fn turn(&mut self, by: f32) {
@@ -82,8 +112,8 @@ impl Player {
 
     /// Keeps the player on the floor of `room` (a room that changed size around them).
     pub fn keep_inside(&mut self, room: &Room) {
-        self.x = self.x.clamp(1.0 + RADIUS, room.w as f32 - 1.0 - RADIUS);
-        self.y = self.y.clamp(1.0 + RADIUS, room.h as f32 - 1.0 - RADIUS);
+        self.x = self.x.clamp(1.0 + RADIUS, room.w() as f32 - 1.0 - RADIUS);
+        self.y = self.y.clamp(1.0 + RADIUS, room.h() as f32 - 1.0 - RADIUS);
     }
 }
 

@@ -55,8 +55,8 @@ impl Fps {
         let plan =
             Rect::from_min_max(a.min, v2((a.right() - tf::MAP_TREE_W - tf::MAP_MARGIN).max(a.left()), a.bottom()));
         let r = &self.room;
-        let cell = (plan.width() / r.w.max(1) as f32).min(plan.height() / r.h.max(1) as f32).max(1.0);
-        let size = v2(cell * r.w as f32, cell * r.h as f32);
+        let cell = (plan.width() / r.w().max(1) as f32).min(plan.height() / r.h().max(1) as f32).max(1.0);
+        let size = v2(cell * r.w() as f32, cell * r.h() as f32);
         (Rect::from_center_size(plan.center(), size), cell)
     }
 
@@ -66,8 +66,8 @@ impl Fps {
         let r = &self.room;
         let at = |x: f32, y: f32| v2(plan.left() + x * cell, plan.top() + y * cell);
         let mut rows = Vec::new();
-        for y in 0..r.h {
-            for x in 0..r.w {
+        for y in 0..r.h() {
+            for x in 0..r.w() {
                 let sq = Rect::from_min_size(at(x as f32, y as f32), v2(cell, cell));
                 match r.cell(x, y) {
                     Cell::Floor => {
@@ -83,7 +83,7 @@ impl Fps {
             }
         }
         let dot = (cell * 0.22).max(2.0);
-        for s in &r.spots {
+        for s in r.spots() {
             let c = at(s.x, s.y);
             if vcx.core.sel.is_selected(s.item) {
                 pt.circle_filled(c, dot * 1.7, vcx.core.palette.accent);
@@ -93,10 +93,10 @@ impl Fps {
         self.paint_map_names(&vcx.read(), pt, plan, cell);
         let p = self.player;
         let (dx, dy) = p.dir();
-        let c = at(p.x, p.y);
+        let c = at(p.x(), p.y());
         let half = (Shared::get(pt.cx).settings.fps.fov as f32).to_radians() / 2.0;
         let reach = cell * 6.0;
-        let ray = |a: f32| c + v2((p.angle + a).cos() * reach, (p.angle + a).sin() * reach);
+        let ray = |a: f32| c + v2((p.angle() + a).cos() * reach, (p.angle() + a).sin() * reach);
         let cone = [c, ray(-half), ray(-half / 3.0), ray(half / 3.0), ray(half)];
         pt.polygon(&cone, Rgba { a: 0.18, ..vcx.core.palette.accent });
         let k = (cell * 0.6).max(6.0);
@@ -118,7 +118,7 @@ impl Fps {
         let (_, text, _) = self.label_colors(pt.cx);
         let r = &self.room;
         let at = |x: f32, y: f32| v2(plan.left() + x * cell, plan.top() + y * cell);
-        for (k, d) in r.doors.iter().enumerate() {
+        for (k, d) in r.doors().iter().enumerate() {
             let name = match d.opening {
                 Opening::Folder(i) => vcx.display_name(i).to_owned(),
                 Opening::Wing(w) => self.wing_range(vcx, w),
@@ -136,7 +136,7 @@ impl Fps {
             pt.rect(bg, tf::PLATE_RADIUS, tf::PLATE);
             pt.line(&line, x, y, Size::Small);
         }
-        for sign in &r.signs {
+        for sign in r.signs() {
             let label = t(super::labels::zone_name(sign.zone));
             let c = at(sign.x, sign.y);
             pt.text(c, Align::Center, label, Size::Small, tf::ZONE_SIGN);

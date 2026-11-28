@@ -56,12 +56,12 @@ impl Step {
 /// The platform of the folder whose road leads to platform `platform`.
 fn parent_platform(scene: &Scene, platform: u32) -> Option<u32> {
     let (road, _) = member_of(scene, platform)?;
-    Some(scene.roads[road as usize].parent)
+    Some(scene.roads()[road as usize].parent)
 }
 
 /// The road along which platform `platform` stands, and its index among the road's members.
 fn member_of(scene: &Scene, platform: u32) -> Option<(u32, usize)> {
-    (0..scene.roads.len() as u32).find_map(|r| {
+    (0..scene.roads().len() as u32).find_map(|r| {
         let members = scene.road_members(r);
         members.binary_search_by_key(&platform, |m| m.block).ok().map(|i| (r, i))
     })
@@ -80,9 +80,9 @@ fn sibling(scene: &Scene, platform: u32, next: bool) -> Option<u32> {
 
 /// Columns of group `g`'s field: the boxes of its back row (the first ones) stand at the same depth.
 fn field_cols(scene: &Scene, g: &Group) -> u32 {
-    let Some(first) = scene.blocks.get(g.first as usize + 1).filter(|_| g.end > g.first + 1) else { return 1 };
+    let Some(first) = scene.blocks().get(g.first as usize + 1).filter(|_| g.end > g.first + 1) else { return 1 };
     let z = first.aabb.min.z;
     let same =
-        scene.blocks[g.first as usize + 1..g.end as usize].iter().take_while(|b| (b.aabb.min.z - z).abs() < 0.01);
+        scene.blocks()[g.first as usize + 1..g.end as usize].iter().take_while(|b| (b.aabb.min.z - z).abs() < 0.01);
     (same.count() as u32).max(1)
 }

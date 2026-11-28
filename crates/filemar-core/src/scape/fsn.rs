@@ -7,12 +7,13 @@
 //! subfolders and has a cut wire stub at its back instead. The result is an ordinary [`Scene`], so picking, flights,
 //! roads and painting work as in the landscape.
 
+use super::layout::{Ctx, Dir};
 use super::math::{Aabb, vec3};
 use super::scan::Tree;
 use super::scan::{Limits, Node, NodeKind};
 use super::scene::{
-    BLOCK, Block, CELL, Ctx, Dir, Group, LINK_Y, Link, Look, MARGIN, MIN_PLATFORM, Member, Owner, Road, RootEntries,
-    Scene, Stub, file_height, patina,
+    BLOCK, Block, CELL, Group, LINK_Y, Look, MARGIN, MIN_PLATFORM, Member, Owner, RootEntries, Scene, Stub,
+    file_height, patina,
 };
 use std::collections::HashSet;
 
@@ -74,11 +75,11 @@ pub fn build<E: RootEntries + ?Sized>(entries: &E, tree: Option<&Tree>, now: i64
 fn place<E: RootEntries + ?Sized>(scene: &mut Scene, ctx: &Ctx<E>, dir: Dir, m: &Measure, cx: f32, near: f32) {
     let back = near - m.d;
     let pedestal = Aabb { min: vec3(cx - m.w / 2.0, 0.0, back), max: vec3(cx + m.w / 2.0, m.h, near) };
-    let first = scene.blocks.len() as u32;
+    let first = scene.blocks().len() as u32;
     let aged = patina(ctx.facts(dir).modified, ctx.now);
     let (read, flags) = (m.own.is_some(), ctx.flags(dir));
     let look = Look::Platform { read };
-    scene.blocks.push(Block { aabb: pedestal, owner: dir.owner, look, patina: aged, flags });
+    scene.add_block(Block { aabb: pedestal, owner: dir.owner, look, patina: aged, flags });
     let mut bounds = pedestal;
     let mut i = 0;
     // Rows from the back left, read like a page from the camera (the arrow keys move through them so).
@@ -92,14 +93,14 @@ fn place<E: RootEntries + ?Sized>(scene: &mut Scene, ctx: &Ctx<E>, dir: Dir, m: 
         };
         bounds = bounds.union(&aabb);
         let aged = patina(modified, ctx.now);
-        scene.blocks.push(Block { aabb, owner, look: Look::File(class), patina: aged, flags });
+        scene.add_block(Block { aabb, owner, look: Look::File(class), patina: aged, flags });
         i += 1;
     });
     let more = ctx.more(dir);
-    scene.groups.push(Group { bounds, first, end: scene.blocks.len() as u32, more, size: m.own, exact: read });
+    scene.add_group(Group { bounds, first, end: scene.blocks().len() as u32, more, size: m.own, exact: read });
     if m.pruned {
         let (a, b) = (vec3(cx, LINK_Y, back), vec3(cx, LINK_Y, back - STUB));
-        scene.stubs.push(Stub { platform: first, a, b });
+        scene.add_stub(Stub { platform: first, a, b });
     }
     if m.children.is_empty() {
         return;
@@ -128,10 +129,10 @@ fn place<E: RootEntries + ?Sized>(scene: &mut Scene, ctx: &Ctx<E>, dir: Dir, m: 
             way.push(front);
             let way = scene.add_way(&way);
             let sign = fan.lerp(front, 0.75);
-            members.push(Member { block: scene.blocks.len() as u32, sign, way });
-            let before = scene.blocks.len();
+            members.push(Member { block: scene.blocks().len() as u32, sign, way });
+            let before = scene.blocks().len();
             place(scene, ctx, *child, cm, child_cx, row_near);
-            row_far = scene.blocks[before..].iter().fold(row_far, |z, b| z.min(b.aabb.min.z));
+            row_far = scene.blocks()[before..].iter().fold(row_far, |z, b| z.min(b.aabb.min.z));
             x += cm.sub_w + GAP;
         }
         (start, far) = (end, row_far);
@@ -141,12 +142,7 @@ fn place<E: RootEntries + ?Sized>(scene: &mut Scene, ctx: &Ctx<E>, dir: Dir, m: 
             lines.push(([vec3(spine, LINK_Y, back), fan], false));
         }
     }
-    let road = scene.roads.len() as u32;
-    let links = (scene.links.len() as u32, (scene.links.len() + lines.len()) as u32);
-    scene.links.extend(lines.into_iter().map(|([a, b], dashed)| Link { a, b, road, dashed }));
-    let member_range = (scene.members.len() as u32, (scene.members.len() + members.len()) as u32);
-    scene.members.extend(members);
-    scene.roads.push(Road { parent: first, links, members: member_range });
+    scene.add_road(first, lines.into_iter(), members);
 }
 
 fn measure<E: RootEntries + ?Sized>(ctx: &Ctx<E>, dir: Dir, pruned: &HashSet<Owner>) -> Measure {

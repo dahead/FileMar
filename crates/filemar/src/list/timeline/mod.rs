@@ -208,7 +208,7 @@ impl Timeline {
             return None;
         }
         let pos = self.hit(p)?.segment()?;
-        self.sky.order.get(pos).map(|&row| row as usize)
+        self.sky.order().get(pos).map(|&row| row as usize)
     }
 
     /// The view counts the cursor item as followed (it scrolls there, or the user put it there).

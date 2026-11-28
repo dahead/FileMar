@@ -72,8 +72,8 @@ impl Plat {
         let frame = match pose {
             Some((_, true)) => art::BLINKING,
             Some(_) => INTERACTING,
-            None if !b.grounded => IN_AIR,
-            None if b.vx.abs() > 0.5 => RUNNING + ((b.walked * 1.4) as usize % 4),
+            None if !b.grounded() => IN_AIR,
+            None if b.vx().abs() > 0.5 => RUNNING + ((b.walked() * 1.4) as usize % 4),
             None => STANDING,
         };
         let theme = art::THEMES[self.theme];
@@ -102,9 +102,9 @@ impl Plat {
             houses: &houses,
             fanned,
             thumbs: &thumbs,
-            player: (b.x * T, b.y * T),
+            player: (b.x() * T, b.y() * T),
             frame,
-            facing: b.facing,
+            facing: b.facing(),
             carrying: !self.backpack.is_empty(),
             way_on,
             iris,
@@ -166,12 +166,12 @@ impl Plat {
         let (w, h) = (c.w as f32, c.h as f32);
         let b = self.body;
         let width = self.level.width * T;
-        let ahead = if b.vx.abs() > 0.5 { b.facing * tp::LOOK_AHEAD * T } else { 0.0 };
-        let mut tx = b.x * T + ahead - w / 2.0;
+        let ahead = if b.vx().abs() > 0.5 { b.facing() * tp::LOOK_AHEAD * T } else { 0.0 };
+        let mut tx = b.x() * T + ahead - w / 2.0;
         tx = if width <= w { (width - w) / 2.0 } else { tx.clamp(0.0, width - w) };
         let px = self.px.max(0.01);
         let resting = filemar_core::plat::level::GROUND * T + T + tp::STRIP_HEIGHT / px - h;
-        let head_room = b.y * T - tp::HEAD_ROOM * T - tp::HUD_HEIGHT / px;
+        let head_room = b.y() * T - tp::HEAD_ROOM * T - tp::HUD_HEIGHT / px;
         let ty = resting.min(head_room);
         let dt = self.cam_at.map_or(1.0 / 60.0, |t| ((now - t) as f32).clamp(0.0, tp::STEP_MAX));
         let (cx, cy) = match self.cam {
@@ -272,7 +272,7 @@ impl Plat {
     /// The character's feet in window coordinates.
     pub(super) fn player_screen(&self) -> V2 {
         let b = self.body;
-        self.to_screen(b.x * T, b.y * T)
+        self.to_screen(b.x() * T, b.y() * T)
     }
 
     /// Window position of level pixel `(x, y)`.

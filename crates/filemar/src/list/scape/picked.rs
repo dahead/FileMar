@@ -70,8 +70,8 @@ impl Scape {
         let Some(b) = self.pick(p).filter(|_| current) else { return Some(vcx.core.folder().to_path_buf()) };
         let scene = &self.scene;
         let platform =
-            if scene.blocks[b as usize].is_platform() { b } else { scene.group_of(b).map_or(0, |g| g.first) };
-        let path = match scene.blocks[platform as usize].owner {
+            if scene.blocks()[b as usize].is_platform() { b } else { scene.group_of(b).map_or(0, |g| g.first) };
+        let path = match scene.blocks()[platform as usize].owner {
             Owner::Root => return Some(vcx.core.folder().to_path_buf()),
             Owner::Row(row) => {
                 let item = *vcx.core.view().get(row as usize)?;

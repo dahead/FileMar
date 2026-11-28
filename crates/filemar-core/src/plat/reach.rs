@@ -57,7 +57,7 @@ pub fn check(level: &Level) -> Vec<Problem> {
         for style in STYLES {
             let mut rung = |body: &Body, y_before: f32| {
                 if let Some(object) = bell::rung(level, y_before, body) {
-                    out.push(Problem::Rung { x: body.x, object, dir, style });
+                    out.push(Problem::Rung { x: body.x(), object, dir, style });
                 }
             };
             if let Some(x) = traverse(level, dir, style, &mut rung) {
@@ -79,13 +79,13 @@ fn rings_from_below(level: &Level, k: usize, x: f32) -> bool {
     body.place_on(level, x);
     let mut input = Input { dir: 0.0, run: false, jump_held: true, jump_pressed: true };
     for _ in 0..(2.0 / DT) as usize {
-        let y_before = body.y;
+        let y_before = body.y();
         body.step(level, input, DT);
         input.jump_pressed = false;
         if bell::rung(level, y_before, &body) == Some(k) {
             return true;
         }
-        if body.grounded && body.takeoff.is_none() {
+        if body.grounded() && body.takeoff().is_none() {
             break;
         }
     }
@@ -103,21 +103,21 @@ fn traverse(level: &Level, dir: i8, style: Style, each_step: &mut impl FnMut(&Bo
     let steps = (level.width * SECONDS_PER_TILE / DT) as usize + 600;
     let hop = matches!(style, Style::Hop | Style::RunHop);
     for _ in 0..steps {
-        let ahead = body.x + d * (super::body::HALF_W + 0.3);
-        let blocked = level.top(ahead, ahead) < body.y - EPS;
-        let press = body.grounded && (hop || blocked);
+        let ahead = body.x() + d * (super::body::HALF_W + 0.3);
+        let blocked = level.top(ahead, ahead) < body.y() - EPS;
+        let press = body.grounded() && (hop || blocked);
         let input = Input {
             dir: d,
             run: matches!(style, Style::Run | Style::RunHop),
-            jump_held: press || hop || (!body.grounded && body.vy < 0.0),
+            jump_held: press || hop || (!body.grounded() && body.vy() < 0.0),
             jump_pressed: press,
         };
-        let y_before = body.y;
+        let y_before = body.y();
         body.step(level, input, DT);
         each_step(&body, y_before);
-        if (body.x - to) * d >= 0.0 {
+        if (body.x() - to) * d >= 0.0 {
             return None;
         }
     }
-    Some(body.x)
+    Some(body.x())
 }

@@ -125,7 +125,7 @@ pub(super) fn links(
     let eye = pr.eye();
     let mut bands = Bands::default();
     let (mut hover, mut road) = (None, None);
-    for l in &scene.links {
+    for l in scene.links() {
         if Some(l.road) == chosen {
             for (a, b) in dashes(l) {
                 if let Some((a, b)) = pr.segment(a, b) {
@@ -158,7 +158,7 @@ pub(super) fn links(
             line_quad(path, sa, sb, width);
         }
     }
-    for s in &scene.stubs {
+    for s in scene.stubs() {
         let dist = eye.distance_to_segment(s.a, s.b);
         if dist <= sm::DRAW_DISTANCE
             && let Some((sa, sb)) = pr.segment(s.a, s.b)

@@ -76,7 +76,7 @@ impl Timeline {
             !it.is_dir() && it.modified >= since
         }));
         r.towers.clear();
-        r.towers.extend(self.sky.towers.iter().map(|t| r.by_pos[t.positions()].contains(&true)));
+        r.towers.extend(self.sky.towers().iter().map(|t| r.by_pos[t.positions()].contains(&true)));
         self.recent = r;
     }
 
@@ -119,18 +119,18 @@ impl Timeline {
     /// tallest group's, growing with the towers in a time travel. None where there is only one group.
     pub(super) fn paint_backdrop(&self, pt: &mut Painter, c: &SkyColors, now: f64) {
         let sky = &self.sky;
-        if sky.groups.len() < 2 || sky.group_max <= 0.0 {
+        if sky.groups().len() < 2 || sky.group_max() <= 0.0 {
             return;
         }
         let f = self.frame;
         let (u0, u1) = f.lane_range();
         let w = self.bar();
         let side = (sky.pitch() - w).max(0.0) * tm::BACKDROP_SIDE;
-        for g in &sky.groups[sky.groups_of(sky.visible(u0 - w, u1))] {
+        for g in &sky.groups()[sky.groups_of(sky.visible(u0 - w, u1))] {
             let r = g.tower_range();
-            let (a, b) = (sky.towers[r.start].u - side, sky.towers[r.end - 1].u + w + side);
+            let (a, b) = (sky.towers()[r.start].u - side, sky.towers()[r.end - 1].u + w + side);
             let grow = self.fx.grow(f.zero + (a + b) / 2.0, &f, now);
-            let h = g.units / sky.group_max * f.sky * tm::BACKDROP_SHARE * grow;
+            let h = g.units / sky.group_max() * f.sky * tm::BACKDROP_SHARE * grow;
             if h >= 1.0 {
                 pt.rect(f.rect(a, b, 0.0, h), 2.0, c.backdrop);
             }
@@ -148,7 +148,7 @@ impl Timeline {
         // The run under way: the middles of its first and last tower.
         let mut run: Option<(f32, f32)> = None;
         for i in self.sky.visible(u0 - p, u1 + p) {
-            let t = self.sky.towers[i];
+            let t = self.sky.towers()[i];
             let mid = t.u + w / 2.0;
             run = match (run, t.rest) {
                 (Some((a, _)), true) if !t.after_jump => Some((a, mid)),

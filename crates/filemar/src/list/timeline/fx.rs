@@ -105,9 +105,9 @@ impl Timeline {
             .cursor
             .and_then(|c| self.pos_of(&vcx.read(), c))
             .and_then(|p| self.sky.tower_of(p))
-            .or_else(|| self.sky.towers.len().checked_sub(1));
+            .or_else(|| self.sky.towers().len().checked_sub(1));
         let at = landing
-            .or_else(|| tower.map(|i| f.zero + self.sky.towers[i].u + self.bar() / 2.0))
+            .or_else(|| tower.map(|i| f.zero + self.sky.towers()[i].u + self.bar() / 2.0))
             .unwrap_or((f.start() + f.end()) / 2.0)
             .clamp(f.start(), f.end());
         let now = crate::anim::now();

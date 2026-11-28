@@ -93,7 +93,7 @@ impl Timeline {
             self.placed += 1;
             if let Some(order) = self.order.rebuild((self.placed, vcx.core.view_stamp())) {
                 order.by_pos.clear();
-                order.by_pos.extend(self.sky.order.iter().map(|&row| vcx.core.view()[row as usize]));
+                order.by_pos.extend(self.sky.order().iter().map(|&row| vcx.core.view()[row as usize]));
                 order.item_pos.clear();
                 order.item_pos.resize(vcx.core.listing.len(), u32::MAX);
                 for (pos, &item) in order.by_pos.iter().enumerate() {
@@ -117,13 +117,13 @@ impl Timeline {
             self.pitch = self.fit_pitch(unit);
         }
         self.sky.place(self.pitch, self.pitch * tm::JUMP_SHARE);
-        frame.unit = (frame.sky / self.sky.reference.max(1.0)).min(tm::UNIT_MAX);
+        frame.unit = (frame.sky / self.sky.reference().max(1.0)).min(tm::UNIT_MAX);
         let landing = self.pending_anchor.map(|(_, at)| at);
         if let Some((t, at)) = self.pending_anchor.take()
             && let Some(i) = self.sky.tower_near_time(t)
         {
             // The new unit lands with the anchor's tower where the anchor was.
-            let u = self.sky.towers[i].u + self.bar() / 2.0;
+            let u = self.sky.towers()[i].u + self.bar() / 2.0;
             let offset = frame.start() + self.lead() + u - at;
             self.set_offset(vcx, offset);
         }

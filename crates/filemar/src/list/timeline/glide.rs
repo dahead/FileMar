@@ -22,7 +22,7 @@ impl Timeline {
     /// Brings tower `i` into view with the least scroll (as far as the skyline reaches), gliding where the way is
     /// long. Returns whether a glide started (another frame is needed).
     pub(super) fn show_tower(&mut self, vcx: &mut ViewMut<'_>, i: usize, cx: &gpui::App) -> bool {
-        let Some(tower) = self.sky.towers.get(i) else { return false };
+        let Some(tower) = self.sky.towers().get(i) else { return false };
         let (u, bar) = (tower.u, self.bar());
         let view = self.frame.length() - 2.0 * tm::LANE_PAD;
         // Where the view goes: a glide under way counts with its end.

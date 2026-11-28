@@ -9,7 +9,7 @@ use super::{NO_BLOCK, Scape, SceneKey, road, unix_now};
 use crate::list::view_cx::{ViewMut, ViewRead};
 use filemar_core::listing::ItemIx;
 use filemar_core::scape::scan::Node;
-use filemar_core::scape::scene::{Owner, RootEntries, RootEntry, Scene};
+use filemar_core::scape::scene::{Owner, RootEntries, RootEntry};
 use filemar_core::scape::view;
 use filemar_core::settings::ViewMode;
 use gpui::Context;
@@ -50,7 +50,7 @@ impl Scape {
         }
         self.node_blocks.clear();
         let mut files = 0usize;
-        for (b, block) in self.scene.blocks.iter().enumerate() {
+        for (b, block) in self.scene.blocks().iter().enumerate() {
             match block.owner {
                 Owner::Row(row) => {
                     files += usize::from(!block.is_platform());
@@ -105,7 +105,7 @@ impl Scape {
             let scene = if vcx.core.mode() == ViewMode::Fsn {
                 self.build(&vcx.read(), now)
             } else {
-                let mut scene = Scene::build(&Shown { list: &vcx.read() }, self.tree.as_deref(), now);
+                let mut scene = filemar_core::scape::build(&Shown { list: &vcx.read() }, self.tree.as_deref(), now);
                 if let Some(h) = self.behind.as_deref() {
                     h.place(&mut scene, now);
                 }

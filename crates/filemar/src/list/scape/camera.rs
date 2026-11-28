@@ -26,7 +26,7 @@ impl Scape {
 
     /// Whether block `b` is well inside the view and not far away.
     pub(super) fn shows(&self, b: u32) -> bool {
-        let block = &self.scene.blocks[b as usize];
+        let block = &self.scene.blocks()[b as usize];
         let center = block.aabb.center();
         if center.distance(self.camera.pos) > 60.0 {
             return false;

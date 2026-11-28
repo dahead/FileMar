@@ -171,7 +171,7 @@ impl Scape {
             return None;
         }
         let b = self.pick(p)?;
-        match self.scene.blocks[b as usize].owner {
+        match self.scene.blocks()[b as usize].owner {
             Owner::Row(row) => Some(row as usize).filter(|&r| r < vcx.core.view().len()),
             _ => None,
         }
@@ -204,7 +204,7 @@ impl Scape {
     /// Where the rename field goes in the landscape: over the label of the renamed item.
     pub(super) fn rename_rect(&self, vcx: &ViewRead<'_>, item: ItemIx, height: f32) -> Option<Rect> {
         let b = self.block_of_item(vcx, item)?;
-        let anchor = self.scene.blocks[b as usize].label_anchor();
+        let anchor = self.scene.blocks()[b as usize].label_anchor();
         let p = self.projector().point(anchor)?;
         let r = Rect::from_center_size(v2(p[0], p[1] - height / 2.0), v2(sm::RENAME_WIDTH, height));
         self.area.contains(r.center()).then_some(r)

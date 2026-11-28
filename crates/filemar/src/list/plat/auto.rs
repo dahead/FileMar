@@ -60,14 +60,14 @@ impl Plat {
             self.auto = Some(g);
         }
         let b = self.body;
-        let dx = g.x - b.x;
+        let dx = g.x - b.x();
         if (now - g.started) as f32 > tp::AUTO_MAX {
             self.auto = None;
             return None;
         }
-        if dx.abs() < tp::AUTO_NEAR && b.grounded {
+        if dx.abs() < tp::AUTO_NEAR && b.grounded() {
             self.auto = None;
-            self.body.vx = 0.0;
+            self.body.halt();
             if let Some(item) = target.flatten() {
                 vcx.core.sel.cursor = Some(item);
                 if g.then_use {
@@ -77,9 +77,9 @@ impl Plat {
             return None;
         }
         let dir = if dx.abs() > tp::AUTO_NEAR { dx.signum() } else { 0.0 };
-        let ahead = b.x + dir * (HALF_W + tp::AUTO_JUMP);
-        let blocked = dir != 0.0 && self.level.top(ahead, ahead) < b.y - EPS;
-        let jump = blocked && b.grounded;
-        Some(Input { dir, run: dx.abs() > 3.0, jump_held: jump || (!b.grounded && b.vy < 0.0), jump_pressed: jump })
+        let ahead = b.x() + dir * (HALF_W + tp::AUTO_JUMP);
+        let blocked = dir != 0.0 && self.level.top(ahead, ahead) < b.y() - EPS;
+        let jump = blocked && b.grounded();
+        Some(Input { dir, run: dx.abs() > 3.0, jump_held: jump || (!b.grounded() && b.vy() < 0.0), jump_pressed: jump })
     }
 }

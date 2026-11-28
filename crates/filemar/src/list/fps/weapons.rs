@@ -127,7 +127,7 @@ impl Fps {
 
     /// What going through door `d` of the room leads to (`None`: a way back with nothing behind it).
     pub(super) fn door_then(&self, vcx: &ViewRead<'_>, d: usize) -> Option<Then> {
-        Some(match self.room.doors.get(d)?.opening {
+        Some(match self.room.doors().get(d)?.opening {
             Opening::Exit => Then::Parent,
             Opening::Back => Then::Wing(self.plan.wings[self.wing as usize].parent?),
             Opening::Wing(w) => Then::Wing(w),

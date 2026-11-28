@@ -83,7 +83,7 @@ impl Fps {
         let (fill, text, dim) = self.label_colors(pt.cx);
         let p = self.player;
         let mut buf = String::new();
-        for (d, door) in self.room.doors.iter().enumerate() {
+        for (d, door) in self.room.doors().iter().enumerate() {
             let (fx, fy) = (door.x as f32 + 0.5 + door.nx as f32 * 0.5, door.y as f32 + 0.5 + door.ny as f32 * 0.5);
             let Some((sx, depth)) = cam.project(&p, fx, fy) else { continue };
             if depth > tf::DOOR_FAR_RANGE || !self.column_clear(sx, depth) {
@@ -135,7 +135,7 @@ impl Fps {
             }
             plate(pt, at, &lines, fill, true, tf::LABEL_MAX);
         }
-        for sign in &self.room.signs {
+        for sign in self.room.signs() {
             let Some((sx, depth)) = cam.project(&p, sign.x, sign.y) else { continue };
             if depth > tf::SIGN_LABEL_RANGE || !self.column_clear(sx, depth) {
                 continue;
@@ -225,7 +225,7 @@ impl Fps {
                 let path = vcx.item_path(item).to_string_lossy().into_owned();
                 (vcx.display_name(item).to_owned(), detail, path)
             }
-            (Target::Door(d), None) => match self.room.doors[d as usize].opening {
+            (Target::Door(d), None) => match self.room.doors()[d as usize].opening {
                 Opening::Exit => {
                     let parent = vcx.core.place().parent(true);
                     let path = parent.as_deref().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();

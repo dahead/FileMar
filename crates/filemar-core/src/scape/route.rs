@@ -11,12 +11,11 @@ const MAX_LEGS: usize = 16;
 /// The road platform `block` is a subfolder along, and the way to it from its folder's platform (on the ground,
 /// first point at the folder's platform, last at the front edge of `block`).
 pub fn leg(scene: &Scene, block: u32) -> Option<(u32, Vec<Vec3>)> {
-    let (road, member) = (0..scene.roads.len() as u32).find_map(|r| {
+    let (road, member) = (0..scene.roads().len() as u32).find_map(|r| {
         let members = scene.road_members(r);
         members.binary_search_by_key(&block, |m| m.block).ok().map(|i| (r, members[i]))
     })?;
-    let (a, b) = member.way;
-    Some((road, scene.ways[a as usize..b as usize].to_vec()))
+    Some((road, scene.way(&member).to_vec()))
 }
 
 /// The way from the shown folder's platform to platform `block` below it, leg by leg (`None`: not below it).
@@ -29,7 +28,7 @@ pub fn route(scene: &Scene, block: u32) -> Option<Vec<Vec3>> {
         }
         let (road, points) = leg(scene, b)?;
         legs.push(points);
-        b = scene.roads[road as usize].parent;
+        b = scene.roads()[road as usize].parent;
     }
     Some(legs.into_iter().rev().flatten().collect())
 }

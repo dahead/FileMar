@@ -61,13 +61,13 @@ impl Scape {
         pt.clipped(panel, |pt| {
             let window = &mut *pt.window;
             let mut wires = None;
-            for (a, b) in scene.links.iter().map(|l| (l.a, l.b)).chain(scene.stubs.iter().map(|s| (s.a, s.b))) {
+            for (a, b) in scene.links().iter().map(|l| (l.a, l.b)).chain(scene.stubs().iter().map(|s| (s.a, s.b))) {
                 line_quad(&mut wires, at(a), at(b), sm::MAP_LINE);
             }
             ground::paint(window, wires, c.map_link);
             let (mut bright, mut faded) = (None, None);
-            for g in &scene.groups {
-                let a = &scene.blocks[g.first as usize].aabb;
+            for g in scene.groups() {
+                let a = &scene.blocks()[g.first as usize].aabb;
                 let path = if self.search_faded(g.first) { &mut faded } else { &mut bright };
                 square(path, at(a.min), at(a.max), sm::MAP_PLATFORM_MIN);
             }
@@ -75,13 +75,13 @@ impl Scape {
             ground::paint(window, bright, c.map_platform);
             let mut matches = None;
             for &b in &self.beams.blocks {
-                let center = at(scene.blocks[b as usize].aabb.center());
+                let center = at(scene.blocks()[b as usize].aabb.center());
                 square(&mut matches, center, center, sm::MAP_MATCH);
             }
             ground::paint(window, matches, c.beam);
             self.paint_map_camera(window, at, c);
         });
-        if let Some(block) = scene.blocks.get(self.current(vcx) as usize) {
+        if let Some(block) = scene.blocks().get(self.current(vcx) as usize) {
             let (lo, hi) = (at(block.aabb.min), at(block.aabb.max));
             let r = Rect::from_two_pos(v2(lo[0], lo[1]), v2(hi[0], hi[1]));
             let size = v2(r.width().max(sm::MAP_CURRENT), r.height().max(sm::MAP_CURRENT));

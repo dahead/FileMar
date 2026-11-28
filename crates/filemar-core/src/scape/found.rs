@@ -35,16 +35,16 @@ impl Found {
     /// Fills this for the matching blocks `hits` of `scene`; with no hits everything fades.
     pub fn find(&mut self, scene: &Scene, hits: &[u32]) {
         self.bright.clear();
-        self.bright.resize(scene.blocks.len(), false);
+        self.bright.resize(scene.blocks().len(), false);
         self.wires.clear();
         // Per platform: the member whose wire arrives at it and the platform that wire comes from.
-        let mut arrival = vec![(NONE, NONE); scene.blocks.len()];
-        for road in &scene.roads {
+        let mut arrival = vec![(NONE, NONE); scene.blocks().len()];
+        for road in scene.roads() {
             for i in road.members.0..road.members.1 {
-                arrival[scene.members[i as usize].block as usize] = (i, road.parent);
+                arrival[scene.members()[i as usize].block as usize] = (i, road.parent);
             }
         }
-        let mut lit = vec![false; scene.members.len()];
+        let mut lit = vec![false; scene.members().len()];
         for &hit in hits {
             self.bright[hit as usize] = true;
             let Some(group) = scene.group_of(hit) else { continue };

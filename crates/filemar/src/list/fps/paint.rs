@@ -51,7 +51,7 @@ impl Fps {
         let walking = self.held != 0 || self.glide.is_some();
         let p = self.player;
         let bob = if bob_on && walking {
-            (p.walked * tf::BOB_RATE * std::f32::consts::PI).sin().abs() * tf::BOB_HEIGHT
+            (p.walked() * tf::BOB_RATE * std::f32::consts::PI).sin().abs() * tf::BOB_HEIGHT
         } else {
             0.0
         };
@@ -156,10 +156,8 @@ impl Fps {
         let dt = self.last.map_or(0.0, |t| ((now - t) as f32).min(tf::STEP_MAX));
         let Some((glide, _)) = &self.glide else { return };
         let ((x, y, angle), _) = glide.at(now);
-        let p = &mut self.player;
-        let d = ((x - p.x).powi(2) + (y - p.y).powi(2)).sqrt();
-        (p.x, p.y, p.angle, p.walked) = (x, y, angle, p.walked + d);
-        p.settle(&self.room, dt);
+        self.player.glide_to(x, y, angle);
+        self.player.settle(&self.room, dt);
         self.last = Some(now);
     }
 
@@ -174,8 +172,8 @@ impl Fps {
         let forward = held(Action::Forward) - held(Action::Back);
         let right = held(Action::StrafeRight) - held(Action::StrafeLeft);
         let turn = held(Action::TurnRight) - held(Action::TurnLeft);
-        let ground = self.room.ground(self.player.x, self.player.y);
-        if forward == 0.0 && right == 0.0 && turn == 0.0 && self.player.z == ground {
+        let ground = self.room.ground(self.player.x(), self.player.y());
+        if forward == 0.0 && right == 0.0 && turn == 0.0 && self.player.z() == ground {
             self.last = None;
             return false;
         }
@@ -194,7 +192,7 @@ impl Fps {
         let aimed = self.aim;
         let mut doors = std::mem::take(&mut self.doors);
         doors.clear();
-        for (d, door) in self.room.doors.iter().enumerate() {
+        for (d, door) in self.room.doors().iter().enumerate() {
             let item = match door.opening {
                 Opening::Folder(i) => Some(i),
                 _ => None,
@@ -216,7 +214,7 @@ impl Fps {
         let today =
             std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
         let mut animating = false;
-        for s in &self.room.spots {
+        for s in self.room.spots() {
             let it = vcx.core.listing.item(s.item);
             let mut look = 0;
             if vcx.core.sel.is_selected(s.item) {

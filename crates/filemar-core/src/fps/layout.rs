@@ -77,15 +77,7 @@ impl Style {
         let entry_step = hall_top + hall_rows;
         let landing = entry_step + 1;
         let h = landing + 3;
-        let mut room = Room {
-            w,
-            h,
-            cells: vec![WALL; (w * h) as usize],
-            floors: vec![0.0; (w * h) as usize],
-            ceilings: vec![style.ceiling; (w * h) as usize],
-            aisle: cx as f32 + 0.5,
-            ..Default::default()
-        };
+        let mut room = Room::new(w, h, style.ceiling, cx as f32 + 0.5);
         for y in 1..h - 1 {
             for x in 1..w - 1 {
                 room.set(x, y, FLOOR);
@@ -113,13 +105,13 @@ impl Style {
                 room.set(x, 1, WALL);
             }
         }
-        add_door(&mut room, Door { x: cx, y: h - 1, nx: 0, ny: -1, z: 0.0, opening: out });
+        room.add_door(Door { x: cx, y: h - 1, nx: 0, ny: -1, z: 0.0, opening: out });
         for (&(x, y, nx, ny), &opening) in gallery_slots(w, g, doors.len()).iter().zip(doors) {
-            add_door(&mut room, Door { x, y, nx, ny, z: GALLERY, opening });
+            room.add_door(Door { x, y, nx, ny, z: GALLERY, opening });
         }
-        room.spawn = (cx as f32 + 0.5, (h - 2) as f32 + 0.5, -std::f32::consts::FRAC_PI_2);
+        room.set_spawn((cx as f32 + 0.5, (h - 2) as f32 + 0.5, -std::f32::consts::FRAC_PI_2));
         let slots = file_slots(cx, k, rows, hall_top + hall_rows - 2);
-        place_files(&mut room, &order, &slots, keep.filter(|r| r.w == w && r.h == h));
+        place_files(&mut room, &order, &slots, keep.filter(|r| r.w() == w && r.h() == h));
         room
     }
 }
@@ -128,12 +120,6 @@ impl Default for Style {
     fn default() -> Self {
         Style::new(0, 0)
     }
-}
-
-fn add_door(room: &mut Room, d: Door) {
-    let i = room.doors.len() as u16;
-    room.set(d.x, d.y, i);
-    room.doors.push(d);
 }
 
 /// Puts the files (in zone order) on the slots, each zone on its own stretch of them, and a sign where a zone
@@ -148,7 +134,7 @@ fn place_files(room: &mut Room, order: &[(ItemIx, u8)], slots: &[(i32, i32)], ke
         let mut at: Vec<Option<usize>> = vec![None; end - start];
         if let Some(old) = keep {
             for (k, &(item, _)) in order[start..end].iter().enumerate() {
-                let Some(s) = old.spots.iter().find(|s| s.item == item && s.zone == zone) else { continue };
+                let Some(s) = old.spots().iter().find(|s| s.item == item && s.zone == zone) else { continue };
                 let cell = (s.x.floor() as i32, s.y.floor() as i32);
                 if let Some(i) = stretch.iter().position(|&p| p == cell).filter(|&i| !taken[i]) {
                     taken[i] = true;
@@ -162,16 +148,16 @@ fn place_files(room: &mut Room, order: &[(ItemIx, u8)], slots: &[(i32, i32)], ke
         for (k, &(item, _)) in order[start..end].iter().enumerate() {
             let Some(i) = at[k].or_else(|| free.next()) else { continue };
             let (x, y) = stretch[i];
-            room.spots.push(Spot { item, x: x as f32 + 0.5, y: y as f32 + 0.5, zone });
+            room.add_spot(Spot { item, x: x as f32 + 0.5, y: y as f32 + 0.5, zone });
         }
         // The signs go where the zone's stretch begins and where it crosses to the other side.
         for &(x, y) in stretch {
-            let s = (x - room.aisle as i32).signum();
+            let s = (x - room.aisle() as i32).signum();
             if s != side {
                 side = s;
-                let sx = room.aisle + s as f32 * 1.0;
+                let sx = room.aisle() + s as f32 * 1.0;
                 let z = room.floor_at(x, y) + SIGN_Z;
-                room.signs.push(Sign { zone, count, x: sx, y: y as f32 + 0.5, z });
+                room.add_sign(Sign { zone, count, x: sx, y: y as f32 + 0.5, z });
             }
         }
         start = end;

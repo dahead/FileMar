@@ -80,7 +80,7 @@ impl Scape {
             if prefix { lower.starts_with(text) } else { filter.as_ref().is_some_and(|f| f.matches(lower)) }
         };
         let tree = self.tree.as_deref();
-        for (b, block) in self.scene.blocks.iter().enumerate() {
+        for (b, block) in self.scene.blocks().iter().enumerate() {
             let hit = match block.owner {
                 Owner::Root => false,
                 Owner::Row(row) => {
@@ -105,7 +105,7 @@ impl Scape {
         let scene = &self.scene;
         beams.found.find(scene, &beams.blocks);
         for &m in beams.found.wires() {
-            let way = scene.way(&scene.members[m as usize]);
+            let way = scene.way(&scene.members()[m as usize]);
             beams.wires.extend(way.windows(2).map(|w| (w[0], w[1])));
         }
     }
@@ -146,7 +146,7 @@ impl Scape {
         let (mut glow, mut core, mut upper) = (None, None, None);
         let eye = pr.eye();
         for &b in self.beams.blocks.iter().take(sm::MAX_BEAMS) {
-            let aabb = &self.scene.blocks[b as usize].aabb;
+            let aabb = &self.scene.blocks()[b as usize].aabb;
             let (x, z, y) = ((aabb.min.x + aabb.max.x) * 0.5, (aabb.min.z + aabb.max.z) * 0.5, aabb.max.y);
             let (base, mid, top) =
                 (vec3(x, y, z), vec3(x, y + sm::BEAM_HEIGHT * 0.25, z), vec3(x, y + sm::BEAM_HEIGHT, z));

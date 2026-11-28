@@ -33,7 +33,7 @@ impl Scape {
         cones.clear();
         let scene = &self.scene;
         cones.extend(visible.iter().copied().filter(|&(b, _)| {
-            b < LIVE_BASE && (b == current || self.is_selected(&vcx.read(), scene.blocks[b as usize].owner))
+            b < LIVE_BASE && (b == current || self.is_selected(&vcx.read(), scene.blocks()[b as usize].owner))
         }));
         if cones.len() > sm::MAX_CONES {
             cones.select_nth_unstable_by(sm::MAX_CONES, |a, b| a.1.total_cmp(&b.1));
@@ -41,7 +41,7 @@ impl Scape {
         }
         cones.sort_unstable_by(|a, b| b.1.total_cmp(&a.1));
         for &(b, _) in &cones {
-            let block = &scene.blocks[b as usize];
+            let block = &scene.blocks()[b as usize];
             let (cone, spot) = if b == current { (c.cone_strong, c.spot_strong) } else { (c.cone, c.spot) };
             paint_cone(window, pr, &block.aabb, block.is_platform(), (cone, spot));
         }

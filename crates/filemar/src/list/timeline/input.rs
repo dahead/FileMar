@@ -105,7 +105,7 @@ impl Timeline {
         let toggle = self.input.press.is_some_and(|pr| pr.command);
         let Some(order) = self.order(&vcx.read()) else { return };
         let towers = self.sky.visible(a, b);
-        let items = towers.flat_map(|i| order.by_pos[self.sky.towers[i].positions()].iter().copied());
+        let items = towers.flat_map(|i| order.by_pos[self.sky.towers()[i].positions()].iter().copied());
         vcx.core.sel.apply_band(items, toggle);
     }
 
@@ -318,26 +318,26 @@ impl Timeline {
             _ => return false,
         };
         let sky = &self.sky;
-        let n = sky.towers.len();
+        let n = sky.towers().len();
         let Some(order) = self.order(&vcx.read()).filter(|_| n > 0) else { return true };
         vcx.request(ListRequest::EndTypeAhead);
         let current = vcx.core.sel.cursor.and_then(|c| order.pos_of(c));
         let target = match current.and_then(|pos| Some((pos, sky.tower_of(pos)?))) {
             None => {
                 if along < 0 {
-                    sky.towers[n - 1].first as usize
+                    sky.towers()[n - 1].first as usize
                 } else {
                     0
                 }
             }
             Some((pos, i)) if across != 0 => {
-                let r = sky.towers[i].positions();
+                let r = sky.towers()[i].positions();
                 (pos as i64 + across).clamp(r.start as i64, r.end as i64 - 1) as usize
             }
             Some((pos, i)) => {
                 let to = (i as i64 + along).clamp(0, n as i64 - 1) as usize;
-                let level = pos - sky.towers[i].first as usize;
-                let t = sky.towers[to];
+                let level = pos - sky.towers()[i].first as usize;
+                let t = sky.towers()[to];
                 t.first as usize + level.min(t.count as usize - 1)
             }
         };

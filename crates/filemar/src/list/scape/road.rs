@@ -66,8 +66,8 @@ impl Scape {
     }
 
     fn road_start(&self, vcx: &ViewRead<'_>, road: u32) -> Option<RoadStart> {
-        let parent = self.scene.roads[road as usize].parent;
-        Some(match self.scene.blocks[parent as usize].owner {
+        let parent = self.scene.roads()[road as usize].parent;
+        Some(match self.scene.blocks()[parent as usize].owner {
             Owner::Root => RoadStart::Root,
             Owner::Row(row) => RoadStart::Item(vcx.core.named_ref(*vcx.core.view().get(row as usize)?)),
             Owner::Node(node) => RoadStart::Node { node, tree: self.tree_version },
@@ -102,7 +102,7 @@ impl Scape {
 
     /// Whether block `b` is the platform of the folder the chosen road starts at.
     pub(super) fn road_parent(&self, b: u32) -> bool {
-        self.roads.chosen.is_some_and(|r| self.scene.roads[r as usize].parent == b)
+        self.roads.chosen.is_some_and(|r| self.scene.roads()[r as usize].parent == b)
     }
 
     /// The names of the chosen road's subfolders on their stubs, far ones first so near ones stay readable;
@@ -129,7 +129,7 @@ impl Scape {
         for &(i, _) in order.iter() {
             let m = members[i as usize];
             let Some(p) = pr.point(m.sign).filter(|p| self.area.contains(v2(p[0], p[1]))) else { continue };
-            let owner = self.scene.blocks[m.block as usize].owner;
+            let owner = self.scene.blocks()[m.block as usize].owner;
             let marked = self.hovered == Some(m.block) || self.is_selected(vcx, owner);
             let text = if marked { c.accent } else { c.label_text };
             super::paint::label(pt, self.name(vcx, owner), v2(p[0], p[1]), text, c.label_bg, Some(c.road));

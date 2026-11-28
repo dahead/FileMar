@@ -164,7 +164,7 @@ impl Plat {
     /// Gathers the fanned stack again once the character is a slot away from its files.
     pub(super) fn gather(&mut self, vcx: &mut ViewMut<'_>, cx: &gpui::App) {
         let Some((x0, x1)) = self.fanned_range() else { return };
-        let x = self.body.x;
+        let x = self.body.x();
         if x < x0 - FILE_W * tp::GATHER_SLOTS || x > x1 + FILE_W * tp::GATHER_SLOTS {
             self.fanned = None;
             self.built = None;

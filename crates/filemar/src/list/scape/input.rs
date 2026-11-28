@@ -141,7 +141,7 @@ impl Scape {
         // The scene is rebuilt on paint: a row of a scene older than the view would name another item (or none).
         let scene = self.scene_key(&vcx.read());
         let current = self.built == Some(scene);
-        let owner = self.pick(p).filter(|_| current).map(|b| self.scene.blocks[b as usize].owner);
+        let owner = self.pick(p).filter(|_| current).map(|b| self.scene.blocks()[b as usize].owner);
         let (shift, pending_single) = (mods.shift, None);
         let mut press = Press { button: e.button, last: p, moved: 0.0, owner, command, shift, pending_single, scene };
         match e.button {

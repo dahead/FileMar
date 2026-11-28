@@ -31,7 +31,7 @@ impl Scape {
         let mut path: Option<Path<Pixels>> = None;
         let mut poly = Poly::default();
         for b in g.first + 1..g.end {
-            let aabb = &scene.blocks[b as usize].aabb;
+            let aabb = &scene.blocks()[b as usize].aabb;
             let dist = aabb.center().distance(eye);
             if pr.pixels(aabb.radius() * 2.0, dist) < sm::DETAIL_PIXELS || !pr.may_see(aabb) {
                 continue;

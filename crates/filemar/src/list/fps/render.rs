@@ -124,13 +124,13 @@ impl Camera {
         let k = (fov / 2.0).tan();
         let w = w as f32;
         let focal = (w / 2.0) / k;
-        let horizon = h as f32 / 2.0 + p.pitch * h as f32 / 2.0 + bob * h as f32;
+        let horizon = h as f32 / 2.0 + p.pitch() * h as f32 / 2.0 + bob * h as f32;
         Camera { dir, plane: (-dir.1 * k, dir.0 * k), focal, horizon, w, eye: p.eye(), range: tf::LIGHT_RANGE }
     }
 
     /// Screen x and depth of world point `(x, y)` seen from `p` (`None`: behind).
     pub(in crate::list) fn project(&self, p: &Player, x: f32, y: f32) -> Option<(f32, f32)> {
-        let (rx, ry) = (x - p.x, y - p.y);
+        let (rx, ry) = (x - p.x(), y - p.y());
         let (d, pl) = (self.dir, self.plane);
         let inv = 1.0 / (pl.0 * d.1 - d.0 * pl.1);
         let tx = inv * (d.1 * rx - d.0 * ry);
@@ -259,7 +259,7 @@ fn draw_weapon(c: &mut Canvas, s: &Scene, a: &Art, weapon: usize) {
     let t = &a.weapons[weapon];
     let px = (c.h / 64).max(2);
     let (tw, th) = (t.w * px, t.h * px);
-    let sway = (s.player.walked * tf::BOB_RATE * std::f32::consts::PI).sin() * s.bob.abs().min(0.02) * 400.0;
+    let sway = (s.player.walked() * tf::BOB_RATE * std::f32::consts::PI).sin() * s.bob.abs().min(0.02) * 400.0;
     let left = (c.w as i32 - tw as i32) / 2 + sway as i32;
     let top = c.h as i32 - th as i32 + (s.bob.abs() * c.h as f32 * 2.0) as i32;
     for ty in 0..th {

@@ -72,7 +72,7 @@ impl Scape {
             };
             let scene = &self.scene;
             let Some((road, points)) = route::leg(scene, child) else { continue };
-            if scene.roads[road as usize].parent == parent {
+            if scene.roads()[road as usize].parent == parent {
                 lines.extend(points.windows(2).map(|w| (w[0], w[1])));
             }
         }
@@ -91,7 +91,7 @@ impl Scape {
                 })
                 .collect();
             if names.is_empty() {
-                return (!scene.blocks.is_empty()).then_some(0);
+                return (!scene.blocks().is_empty()).then_some(0);
             }
             return self.platform_of(vcx, &names).filter(|&(_, depth)| depth == names.len()).map(|(b, _)| b);
         }

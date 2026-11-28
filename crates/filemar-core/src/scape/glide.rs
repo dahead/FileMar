@@ -29,21 +29,21 @@ impl Glide {
             return None;
         }
         let was: HashMap<Owner, Vec3> =
-            old.groups.iter().map(|g| old.blocks[g.first as usize]).map(|b| (b.owner, b.aabb.min)).collect();
+            old.groups().iter().map(|g| old.blocks()[g.first as usize]).map(|b| (b.owner, b.aabb.min)).collect();
         let offsets: Vec<(Vec3, bool)> = new
-            .groups
+            .groups()
             .iter()
             .map(|g| {
-                let b = &new.blocks[g.first as usize];
+                let b = &new.blocks()[g.first as usize];
                 was.get(&b.owner).map_or((Vec3::ZERO, true), |&at| (at - b.aabb.min, false))
             })
             .collect();
         let group_offset = |block: u32| {
-            let i = new.groups.partition_point(|g| g.end <= block);
+            let i = new.groups().partition_point(|g| g.end <= block);
             offsets.get(i).map_or(Vec3::ZERO, |o| o.0)
         };
-        let mut link_offsets = Vec::with_capacity(new.links.len());
-        for (r, road) in new.roads.iter().enumerate() {
+        let mut link_offsets = Vec::with_capacity(new.links().len());
+        for (r, road) in new.roads().iter().enumerate() {
             let parent = group_offset(road.parent);
             let members = new.road_members(r as u32);
             for l in new.road_links(r as u32) {
@@ -52,16 +52,16 @@ impl Glide {
                 link_offsets.push((parent, child.unwrap_or(parent)));
             }
         }
-        if offsets.iter().all(|o| o.0 == Vec3::ZERO && !o.1) || link_offsets.len() != new.links.len() {
+        if offsets.iter().all(|o| o.0 == Vec3::ZERO && !o.1) || link_offsets.len() != new.links().len() {
             return None;
         }
         Some(Glide {
             start,
             duration,
-            blocks: new.blocks.iter().map(|b| b.aabb).collect(),
-            bounds: new.groups.iter().map(|g| g.bounds).collect(),
-            links: new.links.clone(),
-            stubs: new.stubs.clone(),
+            blocks: new.blocks().iter().map(|b| b.aabb).collect(),
+            bounds: new.groups().iter().map(|g| g.bounds).collect(),
+            links: new.links().to_vec(),
+            stubs: new.stubs().to_vec(),
             offsets,
             link_offsets,
         })
@@ -70,7 +70,7 @@ impl Glide {
     /// Writes the positions at time `now` into `scene` (the one the glide was made for); returns whether it still
     /// moves (once over, the scene has its exact layout again).
     pub fn apply(&self, scene: &mut Scene, now: f64) -> bool {
-        if scene.blocks.len() != self.blocks.len() || scene.groups.len() != self.bounds.len() {
+        if scene.blocks().len() != self.blocks.len() || scene.groups().len() != self.bounds.len() {
             return false;
         }
         let t = (((now - self.start) as f32) / self.duration).clamp(0.0, 1.0);
@@ -78,7 +78,8 @@ impl Glide {
         let k = 1.0 - (1.0 - t).powi(3);
         let left = 1.0 - k;
         let shift = |a: &Aabb, d: Vec3| Aabb { min: a.min + d, max: a.max + d };
-        for (gi, g) in scene.groups.iter_mut().enumerate() {
+        let (blocks, groups, links, stubs) = scene.positions_mut();
+        for (gi, g) in groups.iter_mut().enumerate() {
             let (offset, grows) = self.offsets[gi];
             let d = offset * left;
             g.bounds = shift(&self.bounds[gi], d);
@@ -87,14 +88,14 @@ impl Glide {
                 if grows {
                     aabb.max.y = aabb.min.y + (aabb.max.y - aabb.min.y) * k.max(0.02);
                 }
-                scene.blocks[b as usize].aabb = aabb;
+                blocks[b as usize].aabb = aabb;
             }
         }
-        for ((l, base), (da, db)) in scene.links.iter_mut().zip(&self.links).zip(&self.link_offsets) {
+        for ((l, base), (da, db)) in links.iter_mut().zip(&self.links).zip(&self.link_offsets) {
             (l.a, l.b) = (base.a + *da * left, base.b + *db * left);
         }
-        for (s, base) in scene.stubs.iter_mut().zip(&self.stubs) {
-            let i = scene.groups.partition_point(|g| g.end <= base.platform);
+        for (s, base) in stubs.iter_mut().zip(&self.stubs) {
+            let i = groups.partition_point(|g| g.end <= base.platform);
             let d = self.offsets.get(i).map_or(Vec3::ZERO, |o| o.0) * left;
             (s.a, s.b) = (base.a + d, base.b + d);
         }

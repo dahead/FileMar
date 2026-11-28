@@ -124,7 +124,7 @@ impl Timeline {
         let spot = light.0 > 0.0;
         let window = |lit: bool, sky: Rgba| light.tint(c.window, lit, c, sky);
         for i in self.sky.visible(u0 - w, u1) {
-            let tower = self.sky.towers[i];
+            let tower = self.sky.towers()[i];
             let grow = self.fx.grow(f.zero + tower.u + w / 2.0, &f, now);
             let st = self.stand(i, grow);
             let (h, cut, s) = (st.h, st.cut, st.scale);
@@ -142,14 +142,14 @@ impl Timeline {
             let windows = self.tower_lit(i);
             if detailed {
                 for pos in tower.positions() {
-                    let v0 = self.sky.base[pos] * s;
+                    let v0 = self.sky.base()[pos] * s;
                     if v0 >= h {
                         break;
                     }
-                    let v1 = ((self.sky.base[pos] + self.sky.weight[pos]) * s).min(h);
+                    let v1 = ((self.sky.base()[pos] + self.sky.weight()[pos]) * s).min(h);
                     let gap = if v1 - v0 >= tm::SEGMENT_MIN && v1 < h { 1.0 } else { 0.0 };
                     let item = order.by_pos[pos];
-                    let class = self.sky.classes[pos];
+                    let class = self.sky.classes()[pos];
                     let folder = class == tm::FOLDER_RANK;
                     let color = match () {
                         _ if vcx.core.sel.is_selected(item) => selected,
@@ -180,7 +180,7 @@ impl Timeline {
                     }
                 }
             } else {
-                for run in &self.sky.runs[tower.run_range()] {
+                for run in &self.sky.runs()[tower.run_range()] {
                     let v0 = run.base * s;
                     if v0 >= h {
                         break;
@@ -191,8 +191,8 @@ impl Timeline {
                 if windows {
                     // Too thin to tell apart: the lit windows over their runs, at least a line each.
                     for pos in tower.positions().filter(|&pos| self.window_at(pos)) {
-                        let v0 = self.sky.base[pos] * s;
-                        let v1 = (v0 + (self.sky.weight[pos] * s).max(1.5)).min(h);
+                        let v0 = self.sky.base()[pos] * s;
+                        let v1 = (v0 + (self.sky.weight()[pos] * s).max(1.5)).min(h);
                         if v0 < h {
                             let color = lit(window(self.lit(pos), sky));
                             scenery::paint_window(pt, &f, (a, b), (v0, v1), color, (false, false));
@@ -202,13 +202,13 @@ impl Timeline {
                 if spot {
                     // Too thin to tell apart: the lit ones over their dimmed runs, at least a line each.
                     for pos in tower.positions().filter(|&pos| self.lit(pos)) {
-                        let v0 = self.sky.base[pos] * s;
-                        let v1 = (v0 + (self.sky.weight[pos] * s).max(1.5)).min(h);
+                        let v0 = self.sky.base()[pos] * s;
+                        let v1 = (v0 + (self.sky.weight()[pos] * s).max(1.5)).min(h);
                         if v0 < h {
                             pt.rect(
                                 f.rect(a, b, v0, v1),
                                 0.0,
-                                lit(light.tint(c.segment(self.sky.classes[pos]), true, c, sky)),
+                                lit(light.tint(c.segment(self.sky.classes()[pos]), true, c, sky)),
                             );
                         }
                     }
@@ -216,8 +216,8 @@ impl Timeline {
                 if any_selected {
                     for pos in tower.positions() {
                         if vcx.core.sel.is_selected(order.by_pos[pos]) {
-                            let v0 = self.sky.base[pos] * s;
-                            let v1 = (v0 + (self.sky.weight[pos] * s).max(1.5)).min(h);
+                            let v0 = self.sky.base()[pos] * s;
+                            let v1 = (v0 + (self.sky.weight()[pos] * s).max(1.5)).min(h);
                             if v0 < h {
                                 pt.rect(f.rect(a, b, v0, v1), 0.0, lit(selected));
                             }
@@ -278,7 +278,7 @@ impl Timeline {
     /// The keyboard's item and a folder a drag would drop into: a ring around their segment, or around the tower's
     /// mark where the fade of a cut tower hides it.
     fn paint_marks(&self, vcx: &ViewRead<'_>, pt: &mut Painter, f: &Frame, i: usize, st: Stand, c: &SkyColors) {
-        let tower = self.sky.towers[i];
+        let tower = self.sky.towers()[i];
         let ring = |pt: &mut Painter, pos: usize, color: Rgba| {
             let (v0, v1) = self.span(pos, st);
             let r = f.rect(tower.u, tower.u + self.bar(), v0, v1.max(v0 + 2.0));
@@ -291,7 +291,7 @@ impl Timeline {
             ring(pt, pos, c.accent);
         }
         if let Some(row) = vcx.core.drop_row
-            && let Some(&pos) = self.sky.position.get(row)
+            && let Some(&pos) = self.sky.position().get(row)
             && tower.positions().contains(&(pos as usize))
         {
             ring(pt, pos as usize, c.selected);

@@ -51,12 +51,12 @@ pub(super) fn world(c: &mut Canvas, s: &Scene, cam: &Camera, a: &Art) -> Option<
         let (rx, ry) = (dx + qx * k, dy + qy * k);
         let (mut top, mut bottom) = (0.0f32, h as f32);
         let (mut fz, mut cz) = {
-            let (px, py) = (p.x.floor() as i32, p.y.floor() as i32);
+            let (px, py) = (p.x().floor() as i32, p.y().floor() as i32);
             (room.floor_at(px, py), room.ceiling_at(px, py))
         };
         c.z[x] = MAX_DIST;
-        let column = Column { x, w, h, rx, ry, px: p.x, py: p.y };
-        for at in March::new(p.x, p.y, rx, ry) {
+        let column = Column { x, w, h, rx, ry, px: p.x(), py: p.y() };
+        for at in March::new(p.x(), p.y(), rx, ry) {
             let d = at.dist;
             if fz < eye {
                 let y = cam.y_at(fz, d).max(top);
@@ -107,7 +107,7 @@ pub(super) fn world(c: &mut Canvas, s: &Scene, cam: &Camera, a: &Art) -> Option<
                 }
                 Cell::Door(i) if s.doors.get(i as usize).is_some() => {
                     let look = s.doors[i as usize];
-                    let base = room.doors[i as usize].z;
+                    let base = room.doors()[i as usize].z;
                     for y in rows(top, bottom, h) {
                         let z = eye - (y as f32 + 0.5 - cam.horizon) * d / cam.focal;
                         let idx = y * w + x;

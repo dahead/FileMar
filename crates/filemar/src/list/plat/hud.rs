@@ -215,7 +215,7 @@ impl Plat {
     /// How many items into the shown part the character is, by the files and houses left of it.
     fn progress_in_part(&self) -> f32 {
         let l = &self.level;
-        let x = self.body.x;
+        let x = self.body.x();
         (l.objects.partition_point(|o| o.x < x) + l.houses.partition_point(|h| h.x < x)) as f32
     }
 

@@ -46,19 +46,19 @@ pub struct Events {
 
 #[derive(Clone, Copy, Debug)]
 pub struct Body {
-    pub x: f32,
+    x: f32,
     /// The feet.
-    pub y: f32,
-    pub vx: f32,
-    pub vy: f32,
+    y: f32,
+    vx: f32,
+    vy: f32,
     /// Standing on a floor.
-    pub grounded: bool,
+    grounded: bool,
     /// 1 facing right, -1 left.
-    pub facing: f32,
+    facing: f32,
     /// Tiles walked (for the run animation).
-    pub walked: f32,
+    walked: f32,
     /// Where the feet were when the jump in progress started (`None`: not jumping).
-    pub(crate) takeoff: Option<(f32, f32)>,
+    takeoff: Option<(f32, f32)>,
     coyote: f32,
     buffer: f32,
 }
@@ -70,6 +70,39 @@ impl Default for Body {
 }
 
 impl Body {
+    pub fn x(&self) -> f32 {
+        self.x
+    }
+
+    pub fn y(&self) -> f32 {
+        self.y
+    }
+
+    pub fn vx(&self) -> f32 {
+        self.vx
+    }
+
+    pub fn vy(&self) -> f32 {
+        self.vy
+    }
+
+    pub fn grounded(&self) -> bool {
+        self.grounded
+    }
+
+    pub fn facing(&self) -> f32 {
+        self.facing
+    }
+
+    pub fn walked(&self) -> f32 {
+        self.walked
+    }
+
+    /// Where the feet were when the jump in progress started (`None`: not jumping).
+    pub(crate) fn takeoff(&self) -> Option<(f32, f32)> {
+        self.takeoff
+    }
+
     pub fn at(x: f32, y: f32) -> Self {
         Body {
             x,
@@ -162,6 +195,16 @@ impl Body {
     }
 
     /// Puts the character down standing at `(x, y)`.
+    /// Stops the horizontal motion.
+    pub fn halt(&mut self) {
+        self.vx = 0.0;
+    }
+
+    /// Moves the character sideways to `x` (in the air: it keeps falling from there).
+    pub fn set_x(&mut self, x: f32) {
+        self.x = x;
+    }
+
     pub fn place(&mut self, x: f32, y: f32) {
         (self.x, self.y, self.vx, self.vy, self.grounded) = (x, y, 0.0, 0.0, true);
         (self.coyote, self.buffer, self.takeoff) = (0.0, 0.0, None);
