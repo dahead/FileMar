@@ -26,14 +26,8 @@ impl Root {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
-        let comparing = self.compare.on && self.tabs.active_partner().is_some();
-        let now = crate::anim::now();
-        let duration = crate::anim::duration(m::MOTION_MOVE, &Shared::get(cx).settings);
-        self.compare.bar.set(if comparing { 1.0 } else { 0.0 }, now, duration);
-        let shown = self.compare.bar.get(now, duration);
-        if self.compare.bar.is_moving(now, duration) {
-            crate::anim::request_frame(window, cx);
-        }
+        let comparing = self.compare.is_on() && self.tabs.active_partner().is_some();
+        let shown = self.compare.bar_shown(comparing, window, cx);
         // Closing keeps the last row while it slides away (the lists may have no marks any more).
         if shown <= 0.0 {
             return None;
@@ -171,7 +165,7 @@ impl Root {
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                     .on_click(cx.listener(|root, _, _, cx| {
                         cx.stop_propagation();
-                        root.stop_content_compare(cx);
+                        root.compare.stop_content(cx);
                     }))
                     .child(crate::find::cross(p.accent)),
             )

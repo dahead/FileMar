@@ -250,7 +250,7 @@ impl Root {
             Cmd::SortDescending(descending) => Some(self.active_sort(cx).descending == descending),
             Cmd::View(mode) => self.active_list().map(|l| l.read(cx).mode() == mode),
             Cmd::SplitView => Some(self.tabs.active_partner().is_some()),
-            Cmd::CompareLists => Some(self.compare.on && self.tabs.active_partner().is_some()),
+            Cmd::CompareLists => Some(self.compare.is_on() && self.tabs.active_partner().is_some()),
             Cmd::CompareMode(mode) => Some(s.compare.mode == mode),
             Cmd::CompareIgnoreHour => Some(s.compare.ignore_hour),
             Cmd::CompareSubfolders => Some(s.compare.subfolders),

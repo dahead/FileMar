@@ -7,6 +7,7 @@ use super::compare_work::{ContentCache, Job, Progress};
 use crate::commands::Cmd;
 use crate::list::{FileList, ListingStamp};
 use crate::shared::Shared;
+use crate::theme::metrics as m;
 use filemar_core::compare::{CompareOptions, Comparison};
 use filemar_core::control::Control;
 use futures::future::Either;
@@ -23,7 +24,7 @@ const PROGRESS_INTERVAL: Duration = Duration::from_millis(250);
 
 #[derive(Default)]
 pub(super) struct CompareState {
-    pub on: bool,
+    on: bool,
     /// What the marks on screen were computed from.
     done: Option<CompareKey>,
     /// The comparison running on a worker (one at a time; a newer state is compared once it is done).
@@ -36,7 +37,7 @@ pub(super) struct CompareState {
     /// lists look the same.
     stale: bool,
     /// How far the compare bar is open (0 … 1, animated).
-    pub bar: crate::anim::Anim,
+    bar: crate::anim::Anim,
     /// Where navigating together just sent the other list (its navigation event is not followed back).
     echo: Option<std::path::PathBuf>,
 }
@@ -52,6 +53,34 @@ impl Drop for Running {
     /// A comparison no longer wanted stops reading files.
     fn drop(&mut self) {
         self.control.cancel();
+    }
+}
+
+impl CompareState {
+    /// Whether comparing is on (it shows only while a split view is shown).
+    pub(super) fn is_on(&self) -> bool {
+        self.on
+    }
+
+    /// How far the compare bar is open (0 … 1), animated towards open while `comparing`.
+    pub(super) fn bar_shown(&mut self, comparing: bool, window: &mut Window, cx: &mut Context<Root>) -> f32 {
+        let now = crate::anim::now();
+        let duration = crate::anim::duration(m::MOTION_MOVE, &Shared::get(cx).settings);
+        self.bar.set(if comparing { 1.0 } else { 0.0 }, now, duration);
+        let shown = self.bar.get(now, duration);
+        if self.bar.is_moving(now, duration) {
+            crate::anim::request_frame(window, cx);
+        }
+        shown
+    }
+
+    /// The × of the progress chip: the byte comparison stops, the times decide for the files left (until the lists
+    /// change and they are compared again).
+    pub(super) fn stop_content(&self, cx: &mut Context<Root>) {
+        if let Some(running) = &self.running {
+            running.control.cancel();
+            cx.notify();
+        }
     }
 }
 
@@ -252,15 +281,6 @@ impl Root {
         let Some(target) = target else { return };
         self.compare.echo = Some(target.clone());
         other.update(cx, |l, cx| l.navigate(target, cx));
-    }
-
-    /// The × of the progress chip: the byte comparison stops, the times decide for the files left (until the lists
-    /// change and they are compared again).
-    pub(super) fn stop_content_compare(&mut self, cx: &mut Context<Self>) {
-        if let Some(running) = &self.compare.running {
-            running.control.cancel();
-            cx.notify();
-        }
     }
 
     /// A comparison is done (`None`: its worker ended without a result): its marks go to every list whose item indices still mean the same
