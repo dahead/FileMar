@@ -19,10 +19,19 @@ pub(crate) enum Subfolders {
 pub(crate) struct Picker {
     last: Option<(PathBuf, bool, Subfolders)>,
     /// The chevron whose picker is open (index of its crumb) and its folder.
-    pub(crate) open: Option<(usize, PathBuf)>,
+    open: Option<(usize, PathBuf)>,
 }
 
 impl Picker {
+    /// The chevron whose picker is open (index of its crumb) and its folder.
+    pub(crate) fn open(&self) -> Option<&(usize, PathBuf)> {
+        self.open.as_ref()
+    }
+
+    pub(crate) fn set_open(&mut self, open: Option<(usize, PathBuf)>) {
+        self.open = open;
+    }
+
     /// The cached subfolders of `folder`, if they were read last.
     pub(crate) fn cached(&self, folder: &Path, hidden: bool) -> Option<Subfolders> {
         self.last.as_ref().filter(|(f, h, _)| f == folder && *h == hidden).map(|(_, _, s)| s.clone())

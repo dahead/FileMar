@@ -1604,6 +1604,10 @@ and `Picker` with one open field each.
 Changes in behavior: none intended. No comparison harness (the window's uses become calls in the same order). The
 module's lint allow goes; `nav` becomes a clean area. Test plan: section 31.
 
+As built (`nav`, M6o): the design above; `NavBar` 5 fields and 15 methods. The window's 28 uses are calls in the
+same order (`start_hold` clears the held flag before it keeps the new task, as the inline code did). `nav` has no
+findings and is a clean area. Test plan: section 31.
+
 Tags: `done-arch-check` (M0), `done-arch-core-graph` (M1), `done-arch-core` (M2), `done-arch-crates` (M3),
 `done-arch-adapters` (M4), `done-arch-app-base` (M5), `done-arch-services` (M6), `done-arch-list` (M7),
 `done-arch-window` (M8), `done-arch` (M9).

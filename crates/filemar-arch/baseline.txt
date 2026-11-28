@@ -12,7 +12,6 @@ cycle filemar::list::plat 13
 cycle filemar::list::scape 13
 cycle filemar::list::space 6
 cycle filemar::list::timeline 11
-cycle filemar::nav 2
 cycle filemar::runner 6
 cycle filemar::update 2
 impl-outside filemar::Calendar crates/filemar/src/list/calendar/day_list.rs 7
@@ -231,7 +230,6 @@ impl-outside filemar::ViewStates crates/filemar/src/list/view.rs 3
 mixed-fields filemar::Beams 2
 mixed-fields filemar::Chrome 3
 mixed-fields filemar::CommandPalette 1
-mixed-fields filemar::Crumbs 1
 mixed-fields filemar::CutItems 1
 mixed-fields filemar::DeepSelection 1
 mixed-fields filemar::Effects 2
@@ -245,7 +243,6 @@ mixed-fields filemar::Marks 1
 mixed-fields filemar::Order 1
 mixed-fields filemar::Painter 2
 mixed-fields filemar::Peers 3
-mixed-fields filemar::Picker 1
 mixed-fields filemar::PointerState 6
 mixed-fields filemar::Rename 2
 mixed-fields filemar::Results 10
@@ -280,18 +277,14 @@ object-with-children filemar::Scape 20
 object-with-children filemar::ShelfUi 1
 object-with-children filemar::Space 9
 object-with-children filemar::Timeline 16
-open-field-use filemar::NavBar 28
 open-object filemar::Chrome 3
 open-object filemar::CommandPalette 1
 open-object filemar::Completion 5
-open-object filemar::Crumbs 1
 open-object filemar::DeepSelection 1
 open-object filemar::Effects 2
 open-object filemar::ListCore 24
-open-object filemar::NavBar 5
 open-object filemar::Painter 2
 open-object filemar::Peers 3
-open-object filemar::Picker 1
 open-object filemar::PointerState 6
 open-object filemar::Root 2
 open-object filemar::ScrollState 4

@@ -38,7 +38,7 @@ impl Root {
             return;
         }
         // The command bar acts on the tab's list.
-        self.chrome.nav.edit = None;
+        self.chrome.nav.end_edit();
         self.find.select_filter_field(window, cx);
         cx.notify();
     }

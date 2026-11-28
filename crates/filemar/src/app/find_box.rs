@@ -31,7 +31,7 @@ impl Root {
             l.focus_find(scope, cx);
             l.take_find_focus();
         });
-        self.chrome.nav.edit = None;
+        self.chrome.nav.end_edit();
         self.find.select_search_box(window, cx);
         cx.notify();
     }

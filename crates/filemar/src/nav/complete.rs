@@ -2,7 +2,7 @@
 //! typed part, below the field. Up/Down choose, Tab takes the choice (and goes on with its subfolders), Enter goes
 //! to the chosen folder. The folder's names are read in the background once per folder.
 
-use super::expand;
+use super::typed::expand;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 

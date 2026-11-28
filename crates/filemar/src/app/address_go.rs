@@ -40,7 +40,7 @@ impl Root {
         let style = PathStyle::native();
         let mut paths = address::clean_pasted(text, style).into_iter();
         let Some(first) = paths.next() else { return false };
-        let Some(edit) = self.chrome.nav.edit.as_mut() else { return false };
+        let Some(edit) = self.chrome.nav.edit_mut() else { return false };
         let mut replaced = Vec::new();
         let expanded = expand_into(&first, &mut replaced);
         edit.more = paths.map(|p| expand_into(&p, &mut replaced)).collect();
@@ -67,12 +67,12 @@ impl Root {
     /// Enter in the address field: the chosen suggestion, else the typed address and the further pasted ones.
     pub(super) fn address_submit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let folder = self.tabs.strip().active_tab().path().to_path_buf();
-        let Some(edit) = self.chrome.nav.edit.as_mut() else { return };
+        let Some(edit) = self.chrome.nav.edit_mut() else { return };
         if edit.checking {
             return;
         }
         if let Some(path) = edit.completion.chosen().cloned() {
-            self.chrome.nav.edit = None;
+            self.chrome.nav.end_edit();
             self.nav_action(crate::nav::NavAction::Go(path), window, cx);
             return;
         }
@@ -80,7 +80,7 @@ impl Root {
         let typed: Vec<PathBuf> =
             std::iter::once(&text).chain(&edit.more).filter(|t| !t.is_empty()).map(|t| expand(t, &folder)).collect();
         if typed.is_empty() {
-            self.chrome.nav.edit = None;
+            self.chrome.nav.end_edit();
             self.focus_list(window, cx);
             return;
         }
@@ -106,7 +106,7 @@ impl Root {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if let Some(edit) = self.chrome.nav.edit.as_mut() {
+        if let Some(edit) = self.chrome.nav.edit_mut() {
             edit.checking = false;
         }
         // The paths were typed for this tab: when another tab is shown by now, nothing happens.
@@ -126,13 +126,13 @@ impl Root {
             }
         }
         if missing.is_empty() {
-            self.chrome.nav.edit = None;
+            self.chrome.nav.end_edit();
             self.focus_list(window, cx);
             cx.notify();
             return;
         }
         let lines = typed::missing_note(&messages);
-        let Some(edit) = self.chrome.nav.edit.as_mut() else {
+        let Some(edit) = self.chrome.nav.edit_mut() else {
             // The field was left while the paths were checked: the status bar says it.
             self.show_message(lines.join("  "), true, cx);
             return;
@@ -204,7 +204,7 @@ impl Root {
             return;
         }
         self.begin_address_edit(window, cx);
-        if self.chrome.nav.edit.is_some() {
+        if self.chrome.nav.editing() {
             if !self.paste_into_address(&text, cx) {
                 self.address_submit(window, cx);
             }

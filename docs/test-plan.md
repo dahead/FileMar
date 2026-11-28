@@ -869,3 +869,8 @@ marked (W).
     width; disconnected network drives grayed with Reconnect, unreachable ones marked; cloud accounts and rsync pairs
     (run, edit, remove); favorites reorder by dragging; a start where the locations come late fills in – **as
     before**.
+- Navigation bar (`nav`, M6o):
+  - [ ] Breadcrumbs with the subfolder picker behind each chevron and the "…" menu of the leading ones; Ctrl+L or a
+    click on free space types a path (completion, a paste of several lines, Enter on a wrong path shows why, Esc),
+    the search or filter field taking the focus ends the typing; hold Back or Forward (or right click) for the
+    history menu, and its release is no click – **as before**.

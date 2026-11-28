@@ -28,10 +28,15 @@ impl Crumb {
 #[derive(Default)]
 pub(crate) struct Crumbs {
     of: PathBuf,
-    pub(crate) list: Vec<Crumb>,
+    list: Vec<Crumb>,
 }
 
 impl Crumbs {
+    /// The crumbs, the root first.
+    pub(crate) fn list(&self) -> &[Crumb] {
+        &self.list
+    }
+
     /// Builds the crumbs of `folder` (unless they are built already); `measure` gives a label's width.
     pub(crate) fn rebuild(&mut self, place: &Place, measure: &mut dyn FnMut(&str) -> f32) {
         let folder = place.path();

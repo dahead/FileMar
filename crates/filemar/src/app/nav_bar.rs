@@ -151,7 +151,7 @@ impl Root {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let folder = place.path();
-        let editing = self.chrome.nav.edit.is_some();
+        let editing = self.chrome.nav.editing();
         let frame = div()
             .id("address")
             .relative()
@@ -172,7 +172,7 @@ impl Root {
         } else {
             self.chrome
                 .nav
-                .crumbs
+                .crumbs_mut()
                 .rebuild(place, &mut |s| super::tab_bar::text_width(window, font.as_ref(), s, m::FONT_BODY));
             self.crumbs(area, p, cx)
         };
@@ -246,15 +246,15 @@ impl Root {
     fn crumbs(&mut self, width: f32, p: &'static Palette, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let menu_open = self.menu.is_some();
         let nav = &self.chrome.nav;
-        let crumbs = &nav.crumbs;
+        let crumbs = nav.crumbs();
         let first = crumbs.first_shown(width);
-        let last = crumbs.list.len().saturating_sub(1);
-        let open = nav.picker.open.as_ref().map(|(i, _)| *i).filter(|_| menu_open);
-        let mut out = Vec::with_capacity(crumbs.list.len() * 2 + 1);
+        let last = crumbs.list().len().saturating_sub(1);
+        let open = nav.picker().open().map(|(i, _)| *i).filter(|_| menu_open);
+        let mut out = Vec::with_capacity(crumbs.list().len() * 2 + 1);
         let hover = mix(p.content, p.text, 0.09);
         if first > 0 {
             let hidden: Vec<(String, std::path::PathBuf)> =
-                crumbs.list[..first].iter().rev().map(|c| (c.label.clone(), c.path.clone())).collect();
+                crumbs.list()[..first].iter().rev().map(|c| (c.label.clone(), c.path.clone())).collect();
             out.push(
                 crumb_box("crumb_overflow", hover)
                     .w(px(OVERFLOW_WIDTH))
@@ -280,7 +280,7 @@ impl Root {
             );
         }
         let mut used = if first > 0 { OVERFLOW_WIDTH } else { 0.0 };
-        for (i, crumb) in crumbs.list.iter().enumerate().skip(first) {
+        for (i, crumb) in crumbs.list().iter().enumerate().skip(first) {
             let w = (crumb.width + 2.0 * CRUMB_PAD).min(width - used - m::CRUMB_CHEVRON).max(0.0);
             used += w + m::CRUMB_CHEVRON;
             let (go, tab) = (crumb.path.clone(), crumb.path.clone());

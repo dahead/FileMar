@@ -239,3 +239,4 @@ clean filemar::prefs
 clean filemar::preview
 clean filemar::shelf_view
 clean filemar::sidebar
+clean filemar::nav

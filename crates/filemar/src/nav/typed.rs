@@ -2,9 +2,10 @@
 //! (its folder is shown with it selected) or nothing, in which case the address bar stays open and says why, so a
 //! mistyped or mangled path never changes the tab.
 
+use filemar_fs::path::Place;
 use filemar_i18n::tf;
 use std::io::ErrorKind;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// What an address leads to.
 #[derive(Clone, Debug)]
@@ -86,4 +87,28 @@ pub(crate) fn missing_note(messages: &[String]) -> Vec<String> {
         lines.push(filemar_i18n::tn!("nav.more_paths_not_found", messages.len() - 3));
     }
     lines
+}
+
+/// A typed path: `~` is the home folder, a relative path is relative to the shown folder, quotes are dropped.
+/// "This PC" (also translated) is the virtual folder of the drives; virtual folder paths (`::Trash`) stay as typed.
+pub(crate) fn expand(text: &str, folder: &Path) -> PathBuf {
+    let text = text.trim().trim_matches('"');
+    let this_pc = filemar_i18n::t("common.this_pc");
+    if text.eq_ignore_ascii_case("This PC") || text.to_lowercase() == this_pc.to_lowercase() {
+        return Place::this_pc().into_path();
+    }
+    if crate::archive::kind_of(Path::new(text)).is_virtual() {
+        return PathBuf::from(text);
+    }
+    if let Some(remote) = filemar_fs::server::RemotePath::parse_str(text) {
+        return remote.to_path();
+    }
+    let path = match text.strip_prefix('~') {
+        Some(rest) if rest.is_empty() || rest.starts_with(['/', '\\']) => {
+            let home = std::env::home_dir().unwrap_or_default();
+            home.join(rest.trim_start_matches(['/', '\\']))
+        }
+        _ => PathBuf::from(text),
+    };
+    if path.is_absolute() { path } else { folder.join(path) }
 }

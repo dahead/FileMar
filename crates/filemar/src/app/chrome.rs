@@ -353,13 +353,11 @@ impl Chrome {
     /// The back (`true`) or forward button is pressed: held for `metrics::LONG_PRESS`, it opens its history menu
     /// below the bar at `x` (the release then is no click, and releasing over an entry chooses it).
     pub(super) fn hold_start(&mut self, back: bool, x: Pixels, window: &mut Window, cx: &mut Context<Root>) {
-        self.nav.held = false;
         let at = gpui::point(x - gpui::px(8.0), gpui::px(m::TITLE_BAR_HEIGHT + m::NAV_BAR_HEIGHT - 4.0));
-        self.nav.hold = Some(cx.spawn_in(window, async move |root, cx| {
+        self.nav.start_hold(cx.spawn_in(window, async move |root, cx| {
             cx.background_executor().timer(std::time::Duration::from_secs_f32(m::LONG_PRESS)).await;
             let _ = root.update_in(cx, |root, window, cx| {
-                root.chrome.nav.hold = None;
-                root.chrome.nav.held = true;
+                root.chrome.nav.hold_fired();
                 root.open_history_menu(back, at, true, window, cx);
             });
         }));
@@ -367,12 +365,12 @@ impl Chrome {
 
     /// The press on back or forward ended before its history menu opened.
     pub(super) fn hold_end(&mut self) {
-        self.nav.hold = None;
+        self.nav.end_hold();
     }
 
     /// The press on back or forward opened its history menu: its click is swallowed (once).
     pub(super) fn hold_consumed(&mut self) -> bool {
-        std::mem::take(&mut self.nav.held)
+        self.nav.take_held()
     }
 }
 
