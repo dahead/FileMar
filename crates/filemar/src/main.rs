@@ -74,7 +74,7 @@ fn main() {
     for field in &settings_report.unusable {
         trace::mark(&format!("settings: entries without a name left out of {field}"));
     }
-    let Some(command_line) = launch::command_line(platform) else { return };
+    let Some(command_line) = launch::command_line() else { return };
     let instance = match settings.single_instance {
         true => launch::single_instance(&command_line, &config_dir),
         false => launch::Instance::Alone,
@@ -103,14 +103,14 @@ fn main() {
     if let launch::Replaced::Windows(windows) = replaced {
         session.windows.extend(windows);
     }
-    let font = ui_font_family(platform, &config_dir);
+    let font = ui_font_family(&config_dir);
     trace::mark("session and fonts loaded");
     // Started at sign-in while filemar runs in the background: the windows wait in the tray.
     let autostart = command_line.has_switch(filemar_platform::AUTOSTART_SWITCH);
     let visible = !(autostart && settings.run_in_background);
     let windows = launch::start_windows(&settings, &session, command_line.folder(), command_line.restart());
     if visible {
-        list::prefetch::start(&windows, platform);
+        list::prefetch::start(&windows);
     }
     let target = command_line.target;
 
@@ -118,7 +118,7 @@ fn main() {
         trace::mark("event loop running");
         let repaint = shared::repaint_waker(cx);
         cx.set_global(commands::keymap::Keymap::new(&settings.shortcuts));
-        let mut shared = shared::Shared::new(platform, settings, session, config_dir, repaint.clone());
+        let mut shared = shared::Shared::new(settings, session, config_dir, repaint.clone());
         if separate {
             shared.separate();
         }
@@ -131,7 +131,7 @@ fn main() {
         // Update checks start 20 s after the start and wake every window when their state changes.
         cx.global::<shared::Shared>().update.start(Box::new(move || repaint()), leftovers);
         // trace::mark("updater started");
-        theme::load_system_accent(platform, cx);
+        theme::load_system_accent(cx);
         // trace::mark("system accent read");
         theme::set_ui_font(font.clone());
         windows::init(font, cx);
@@ -174,7 +174,8 @@ fn settings_problem(report: &filemar_core::store::Report) -> Option<shared::Sett
 }
 
 /// The UI font's family from the machine cache, or looked up (~10 ms, first start only) and cached.
-fn ui_font_family(platform: &dyn filemar_platform::Platform, config_dir: &Path) -> Option<String> {
+fn ui_font_family(config_dir: &Path) -> Option<String> {
+    let platform = filemar_platform::current();
     let mut machine = MachineCache::load(config_dir);
     if let Some(face) = machine.ui_font.as_ref().filter(|f| !f.family.is_empty()) {
         return Some(face.family.clone());

@@ -4,7 +4,6 @@
 
 use super::SettingsDialog;
 use super::rows::{Rows, update_settings, update_settings_typed};
-use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m, mix};
 use crate::widgets::controls::{help_text, label_column, link, radio_group, small_button};
 use crate::widgets::{InputEvent, TextInput, Tooltip, checkbox, primary_button, text_field};
@@ -100,7 +99,7 @@ impl CustomPage {
 pub fn rows(d: &mut SettingsDialog, r: &mut Rows, s: &Settings, window: &mut Window, cx: &mut Context<SettingsDialog>) {
     let p = r.p;
     r.section(t("common.custom_commands"));
-    let run_as_admin = Shared::get(cx).platform.capabilities().run_as_admin;
+    let run_as_admin = filemar_platform::current().capabilities().run_as_admin;
     let commands = &s.custom_commands;
     let page = &mut d.custom;
     if !r.searching() {

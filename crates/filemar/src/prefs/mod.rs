@@ -231,7 +231,6 @@ impl SettingsDialog {
         let observe = cx.observe_global::<Shared>(|_, cx| cx.notify());
         // What was typed last is not lost when the window closes before the pause.
         let release = cx.on_release(|d, cx| d.flush_typed(cx));
-        let platform = Shared::get(cx).platform;
         SettingsDialog {
             page,
             anchor: None,
@@ -254,8 +253,8 @@ impl SettingsDialog {
             sync_host: None,
             rsync_program: None,
             date_pattern: None,
-            autostart: autostart::OsSwitch::autostart(platform, tx.clone()),
-            default_fm: autostart::OsSwitch::default_file_manager(platform, tx.clone()),
+            autostart: autostart::OsSwitch::autostart(tx.clone()),
+            default_fm: autostart::OsSwitch::default_file_manager(tx.clone()),
             sliders: None,
             update_url: None,
             renderer,

@@ -19,7 +19,7 @@ pub fn on_launch(target: Target, new_window: bool, cx: &mut App) {
     let (folder, select) = match target {
         Target::Folder { folder, select } => (folder, select),
         Target::File(path) => {
-            let platform = crate::shared::Shared::get(cx).platform;
+            let platform = filemar_platform::current();
             let _ = std::thread::Builder::new().name("open-file".into()).spawn(move || {
                 let opened = crate::archive::require_local(&path)
                     .and_then(|local| platform.open(&local, filemar_platform::ParentWindow(0)));

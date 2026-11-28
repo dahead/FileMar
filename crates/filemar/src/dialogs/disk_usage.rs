@@ -13,7 +13,6 @@ use filemar_core::control::Control;
 use filemar_core::disk_usage::{self, NodeKind, ScanProgress, UsageTree};
 use filemar_core::i18n::t;
 use filemar_core::tf;
-use filemar_platform::Platform;
 use gpui::{
     App, Bounds, Context, Div, EventEmitter, FocusHandle, Focusable, InteractiveElement as _, IntoElement,
     KeyDownEvent, MouseButton, ParentElement as _, Pixels, Point, Render, StatefulInteractiveElement as _, Styled as _,
@@ -71,7 +70,8 @@ impl Drop for DiskUsage {
 }
 
 impl DiskUsage {
-    pub fn new(platform: &'static dyn Platform, root: PathBuf, cx: &mut Context<Self>) -> Self {
+    pub fn new(root: PathBuf, cx: &mut Context<Self>) -> Self {
+        let platform = filemar_platform::current();
         let (tx, task) = pump(cx, |this: &mut Self, msg, cx| {
             match msg {
                 Msg::Progress(progress) => this.progress = progress,

@@ -111,7 +111,7 @@ impl Root {
         if paths.is_empty() {
             return;
         }
-        let store = Shared::get(cx).platform.tags();
+        let store = filemar_platform::current().tags();
         let name = name.to_owned();
         let work = move || -> Tagged {
             let (mut before, mut now, mut errors) = (Vec::new(), Vec::new(), Vec::new());
@@ -210,7 +210,7 @@ impl Root {
     /// Renames the tag `old` to `new` (`None`: removes it) in every file the tag index knows to carry it, on a
     /// worker.
     fn rewrite_tag(&mut self, old: &str, new: Option<String>, cx: &mut Context<Self>) {
-        let store = Shared::get(cx).platform.tags();
+        let store = filemar_platform::current().tags();
         let old = old.to_owned();
         let work = move || -> Tagged {
             let (mut now, mut errors) = (Vec::new(), Vec::new());

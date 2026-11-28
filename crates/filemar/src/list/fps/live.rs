@@ -166,7 +166,8 @@ impl Fps {
             show_hidden: vcx.core.show_hidden,
             mounted_tops: true,
         };
-        let (send, reader, root) = (vcx.core.sender(), vcx.core.platform.dir_reader(), vcx.core.folder().to_path_buf());
+        let (send, reader, root) =
+            (vcx.core.sender(), filemar_platform::current().dir_reader(), vcx.core.folder().to_path_buf());
         let _ = std::thread::Builder::new().name("fps-count".into()).spawn(move || {
             if let Ok(tree) = scan(&root, &tops, reader.as_ref(), limits, &control) {
                 send(Async::Fps(generation, Arc::new(tree), tops));

@@ -46,7 +46,7 @@ pub fn missing_count(cx: &App) -> usize {
 /// Adds `items` (path, is folder); every window shows it at once and the session is saved soon.
 pub fn add(items: Vec<(PathBuf, bool)>, cx: &mut App) -> Added {
     let added = cx.update_global::<Shared, _>(|s, _| {
-        let case = s.platform.path_case();
+        let case = filemar_platform::current().path_case();
         s.session.shelf.add(items, case)
     });
     if added.added > 0 {
@@ -70,7 +70,7 @@ pub fn add_unknown(paths: Vec<PathBuf>, cx: &mut App) {
 /// Takes `paths` off the shelf.
 pub fn remove(paths: &[PathBuf], cx: &mut App) {
     let removed = cx.update_global::<Shared, _>(|s, _| {
-        let case = s.platform.path_case();
+        let case = filemar_platform::current().path_case();
         s.session.shelf.remove(paths, case)
     });
     if removed > 0 {
@@ -116,7 +116,7 @@ pub enum Started {
 /// Copies or moves the shelf into `target` as one operation for the window `origin` (a second one for items on a
 /// server, which have their own engine). The shelf empties, except for folders the target lies in.
 pub fn transfer(kind: OpKind, target: PathBuf, origin: &str, cx: &mut App) -> Started {
-    let case = Shared::get(cx).platform.path_case();
+    let case = filemar_platform::current().path_case();
     let plan = get(cx).plan(&target, case, |i| !is_missing(i, cx));
     if plan.sources.is_empty() {
         return if plan.already_there > 0 && plan.refused.is_empty() {

@@ -4,7 +4,6 @@
 
 use super::SettingsDialog;
 use super::rows::{Rows, update_settings_typed};
-use crate::shared::Shared;
 use crate::theme::metrics as m;
 use crate::widgets::controls::{busy_indicator, error_color, help_text, progress_bar};
 use crate::widgets::{InputEvent, TextInput, button, primary_button, text_field};
@@ -141,7 +140,7 @@ fn state(host: &Rc<dyn UpdateHost>, p: &crate::theme::Palette, cx: &mut Context<
         UpdatePhase::Available(release) => {
             let mut block = release_view(release, p);
             if managed {
-                let platform = Shared::get(cx).platform;
+                let platform = filemar_platform::current();
                 block = block.child(help_text(t("prefs.copy_filemar_was_installed"), p)).child(div().flex().child(
                     button("download-page", t("prefs.open_download_page"), p).on_click(move |_, _, _| {
                         crate::worker::spawn("open-releases", move || {

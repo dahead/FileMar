@@ -89,7 +89,7 @@ use filemar_core::listing::sort::{FolderPlacement, SortOrder};
 use filemar_core::listing::{ItemIx, ItemVec};
 use filemar_core::place::LocalPath;
 use filemar_core::settings::ViewMode;
-use filemar_platform::{DiskSpace, Location, Platform};
+use filemar_platform::{DiskSpace, Location};
 use futures::StreamExt as _;
 use gpui::{Context, FocusHandle, Task};
 use loader::{Loader, Wake};
@@ -190,11 +190,7 @@ pub struct FileList {
 }
 
 impl FileList {
-    pub fn new(
-        platform: &'static dyn Platform,
-        settings: &filemar_core::settings::Settings,
-        cx: &mut Context<Self>,
-    ) -> Self {
+    pub fn new(settings: &filemar_core::settings::Settings, cx: &mut Context<Self>) -> Self {
         let (tx, mut rx) = futures::channel::mpsc::unbounded::<()>();
         let wake: Wake = Arc::new(move || {
             let _ = tx.unbounded_send(());
@@ -227,7 +223,6 @@ impl FileList {
         let defaults = settings.default_look();
         FileList {
             core: core::ListCore::new(
-                platform,
                 defaults.view,
                 defaults.sort,
                 settings.show_hidden,

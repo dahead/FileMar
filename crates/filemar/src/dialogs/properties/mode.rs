@@ -97,7 +97,7 @@ impl Properties {
     fn send_mode(&self, mode: u32) {
         let Some(page) = &self.page else { return };
         let (platform, tx, path, generation) =
-            (self.platform, self.tx.clone(), self.paths[page.index].clone(), self.generation);
+            (filemar_platform::current(), self.tx.clone(), self.paths[page.index].clone(), self.generation);
         crate::worker::spawn("chmod", move || {
             let result = match filemar_core::remote::RemotePath::parse(&path) {
                 Some(remote) => remote_fs(&remote).and_then(|fs| fs.set_mode(&remote.path, mode)),

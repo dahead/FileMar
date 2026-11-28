@@ -25,7 +25,7 @@ pub enum VolumeOp {
 
 impl Root {
     pub(super) fn volume_op(&mut self, op: VolumeOp, cx: &mut Context<Self>) {
-        let platform = Shared::get(cx).platform;
+        let platform = filemar_platform::current();
         let job = op.clone();
         let work = move || match &job {
             VolumeOp::Mount(device) => platform.mount(device).map(Some),
@@ -89,7 +89,7 @@ impl Root {
     /// Every list of this window that showed the removed volume goes to This PC: the active tab, the tabs in the
     /// background and the other halves of split views.
     pub(crate) fn leave_volume(&mut self, volume: &Path, cx: &mut Context<Self>) {
-        let case = Shared::get(cx).platform.path_case();
+        let case = filemar_platform::current().path_case();
         let this_pc = || filemar_core::place::Place::this_pc().into_path();
         let active = self.tabs.active;
         for (index, tab) in self.tabs.tabs.iter_mut().enumerate() {
@@ -126,7 +126,7 @@ impl Root {
             entries.push(volume_entry(tr_mark!("drive.eject"), VolumeOp::Eject(path.to_path_buf()), root));
         }
         // The system's root cannot be unmounted; other volumes can (Linux).
-        if shared.platform.capabilities().mount_volumes && path != Path::new("/") {
+        if filemar_platform::current().capabilities().mount_volumes && path != Path::new("/") {
             entries.push(volume_entry(tr_mark!("drive.unmount"), VolumeOp::Unmount(path.to_path_buf()), root));
         }
         entries

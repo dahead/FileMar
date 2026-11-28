@@ -4,7 +4,6 @@
 use super::load::{Loaded, Syntax};
 use crate::list::format;
 use filemar_core::listing::{ATTR_DIRECTORY, ATTR_HIDDEN};
-use filemar_platform::Platform;
 use std::fmt::Write;
 use std::io::Read;
 use std::path::Path;
@@ -24,7 +23,8 @@ fn text(text: String, syntax: Syntax, truncated: bool, caption: String) -> Loade
 }
 
 /// The folder's items, folders first, with a summary as the caption.
-pub fn folder(platform: &dyn Platform, path: &Path) -> Loaded {
+pub fn folder(path: &Path) -> Loaded {
+    let platform = filemar_platform::current();
     let mut entries: Vec<(bool, String, u64)> = Vec::new();
     let (mut files, mut folders, mut bytes) = (0u64, 0u64, 0u64);
     let result = platform.dir_reader().read_dir(path, &mut |name, meta| {

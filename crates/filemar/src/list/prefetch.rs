@@ -23,7 +23,8 @@ static PREFETCHED: Mutex<Vec<Prefetch>> = Mutex::new(Vec::new());
 
 /// Starts reading the shown tab of each start window and the other half of its split view. Only plain local
 /// folders: virtual folders, archives and servers need the running app.
-pub fn start(windows: &[WindowSession], platform: &'static dyn filemar_platform::Platform) {
+pub fn start(windows: &[WindowSession]) {
+    let platform = filemar_platform::current();
     let Ok(mut prefetched) = PREFETCHED.lock() else { return };
     for window in windows {
         let active = window.active_tab.min(window.tabs.len().saturating_sub(1));

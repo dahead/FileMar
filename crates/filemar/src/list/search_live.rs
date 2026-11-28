@@ -50,7 +50,7 @@ impl FileList {
         if r.is_running() || changed.is_empty() {
             return;
         }
-        let case = self.core.platform.path_case();
+        let case = filemar_platform::current().path_case();
         let touched: Vec<bool> = r
             .dirs
             .iter()
@@ -103,7 +103,7 @@ impl FileList {
     /// The cut items among the hits: the cut folder relative to the searched one (`root`) is one of the hit folders.
     pub(super) fn cut_in_results(&mut self, cut: &super::CutMark) {
         let Some(r) = &self.search else { return };
-        let case = self.core.platform.path_case();
+        let case = filemar_platform::current().path_case();
         let (cut_key, folder_key) = (case.path_key(&cut.folder), case.path_key(r.root.path()));
         let Ok(rel) = Path::new(&cut_key).strip_prefix(&folder_key) else { return };
         let rel = rel.to_string_lossy();

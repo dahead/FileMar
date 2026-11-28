@@ -5,7 +5,7 @@
 use super::doc::{self, TextDoc};
 use crate::theme::metrics as m;
 use filemar_core::place::LocalPath;
-use filemar_platform::{Image, Platform};
+use filemar_platform::Image;
 use gpui::RenderImage;
 use std::io::Read;
 use std::path::Path;
@@ -120,30 +120,31 @@ fn syntax_of(ext: &str) -> Syntax {
 
 /// Loads the preview of `path` (blocking). `native`: a type with a system preview handler is left to it (after
 /// images and known text types).
-pub fn load(platform: &dyn Platform, path: &Path, is_dir: bool, native: bool) -> Loaded {
+pub fn load(path: &Path, is_dir: bool, native: bool) -> Loaded {
     if crate::archive::kind_of(path).is_remote() {
         // A server's file through a local copy (kept while the file stays the same); its folders are not read.
         if is_dir {
             return Loaded::Message(filemar_core::i18n::t("preview.server_folder").into());
         }
         return match crate::remote_files::preview_copy(path, crate::remote_files::PREVIEW_MAX) {
-            Ok(Some(copy)) => load_file(platform, &copy, native),
+            Ok(Some(copy)) => load_file(&copy, native),
             Ok(None) => Loaded::Message(filemar_core::i18n::t("preview.server_file_too_large").into()),
             Err(e) => Loaded::Message(filemar_core::tf!("common.cannot_read_file", e)),
         };
     }
     if is_dir {
-        return super::formats::folder(platform, path);
+        return super::formats::folder(path);
     }
     match crate::archive::local_path(path) {
-        Some(path) => load_file(platform, &path, native),
+        Some(path) => load_file(&path, native),
         // Inside an archive: no file the system can read.
         None => Loaded::Message(filemar_core::i18n::t("preview.archive_item").into()),
     }
 }
 
 /// [`load`] for a file on this computer.
-fn load_file(platform: &dyn Platform, path: &LocalPath, native: bool) -> Loaded {
+fn load_file(path: &LocalPath, native: bool) -> Loaded {
+    let platform = filemar_platform::current();
     // A named pipe or a device would block every reader (thumbnailers too) until something writes.
     match std::fs::metadata(path) {
         Ok(meta) if !meta.is_file() => {

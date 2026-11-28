@@ -119,7 +119,7 @@ impl Root {
             Cmd::PreviewPane => Some(s.show_preview),
             Cmd::ToggleFavorite => {
                 let path = self.tabs.active_tab().path().to_string_lossy();
-                let case = Shared::get(cx).platform.path_case();
+                let case = filemar_platform::current().path_case();
                 Some(s.favorites.contains_path(&path, case))
             }
             Cmd::SortBy(key) => Some(self.active_sort(cx).key == key),

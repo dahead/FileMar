@@ -18,7 +18,7 @@ impl Root {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let case = crate::shared::Shared::get(cx).platform.path_case();
+        let case = filemar_platform::current().path_case();
         let showing = self.tabs.tabs.iter().position(|t| {
             let shown = t.list.as_ref().map_or(t.path().to_path_buf(), |l| l.read(cx).folder().to_path_buf());
             t.shows_folder() && case.same_path(&shown, &folder)

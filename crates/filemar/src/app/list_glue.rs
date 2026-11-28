@@ -43,7 +43,7 @@ impl Root {
             }
             ListEvent::Opened(files) => {
                 cx.update_global::<Shared, _>(|s, _| {
-                    let case = s.platform.path_case();
+                    let case = filemar_platform::current().path_case();
                     for file in files {
                         s.session.recent_files.visit(&file.to_string_lossy(), case);
                     }
@@ -161,7 +161,7 @@ impl Root {
     pub(super) fn favorite_selection(&mut self, add: bool, cx: &mut Context<Self>) {
         let Some(items) = self.picked(cx).map(|p| p.items) else { return };
         cx.update_global::<Shared, _>(|s, cx| {
-            let case = s.platform.path_case();
+            let case = filemar_platform::current().path_case();
             for (path, dir) in &items {
                 let (list, path) = (&mut s.settings.favorites, path.to_string_lossy());
                 if add {

@@ -31,7 +31,7 @@ pub(super) fn create(cx: &mut App) {
     let on_event = Arc::new(move |event| {
         let _ = inbox.unbounded_send(Inbound::Tray(event));
     });
-    match Shared::get(cx).platform.create_tray(spec, on_event) {
+    match filemar_platform::current().create_tray(spec, on_event) {
         Ok(tray) => {
             cx.global_mut::<Runner>().tray = Some(tray);
             cx.update_global::<Shared, _>(|s, _| s.tray = true);

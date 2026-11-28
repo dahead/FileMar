@@ -9,7 +9,6 @@
 use super::Root;
 use crate::nav::typed::{self, Target};
 use crate::nav::{Note, expand};
-use crate::shared::Shared;
 use filemar_core::address::{self, Replaced};
 use filemar_core::copy_path::PathStyle;
 use filemar_core::i18n::t;
@@ -168,7 +167,7 @@ impl Root {
             self.clip_arrived(select_in_folder(&paths), window, cx);
             return;
         }
-        let platform = Shared::get(cx).platform;
+        let platform = filemar_platform::current();
         let work = move || match platform.clipboard_files() {
             Ok(Some(files)) if files.paths.len() == 1 && files.paths[0].is_dir() => {
                 Clip::Folder(files.paths[0].clone())

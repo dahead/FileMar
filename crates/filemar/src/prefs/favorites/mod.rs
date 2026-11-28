@@ -9,7 +9,6 @@ pub mod transfer;
 
 use super::SettingsDialog;
 use super::rows::Rows;
-use crate::shared::Shared;
 use crate::theme::metrics as m;
 use crate::widgets::button;
 use crate::widgets::controls::{disabled_button, error_color, help_text, link};
@@ -78,7 +77,7 @@ pub fn favorites(d: &mut SettingsDialog, r: &mut Rows, s: &Settings, cx: &mut Co
     if r.visible(&[t("common.favorites"), help]) {
         r.add(help_text(help, p));
     }
-    let case = Shared::get(cx).platform.path_case();
+    let case = filemar_platform::current().path_case();
     let shown: Vec<Entry> = s
         .favorites
         .iter()

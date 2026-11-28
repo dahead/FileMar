@@ -148,7 +148,7 @@ impl FileList {
     /// After file operations that changed `changed` folders: the items selected in them are looked for on a
     /// worker; the gone ones leave the selection.
     pub fn deep_recheck(&mut self, changed: &[PathBuf]) {
-        let case = self.core.platform.path_case();
+        let case = filemar_platform::current().path_case();
         let paths: Vec<PathBuf> = self
             .core
             .deep

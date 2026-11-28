@@ -13,7 +13,7 @@ use filemar_core::control::Control;
 use filemar_core::folder_sizes::{self, FolderSize};
 use filemar_core::hash::HashAlgorithm;
 use filemar_core::listing::{ATTR_DIRECTORY, ATTR_LINK, ItemMeta};
-use filemar_platform::{DiskSpace, FileDetails, Platform};
+use filemar_platform::{DiskSpace, FileDetails};
 use futures::channel::mpsc::UnboundedSender;
 use gpui::{App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, Subscription, Task, Window};
 use std::ffi::OsString;
@@ -91,7 +91,6 @@ impl Drop for Page {
 }
 
 pub struct Properties {
-    pub(super) platform: &'static dyn Platform,
     pub(super) paths: Vec<PathBuf>,
     pub(super) metas: Option<Vec<Option<ItemMeta>>>,
     /// Totals of the summary page (several items).
@@ -131,22 +130,13 @@ impl Drop for Properties {
 impl Properties {
     /// Properties of `paths` (at least one).
     /// Properties of `paths` (at least one); `volumes`: they are drives.
-    pub fn new(
-        platform: &'static dyn Platform,
-        paths: Vec<PathBuf>,
-        volumes: bool,
-        hash_algorithm: HashAlgorithm,
-        cx: &mut Context<Self>,
-    ) -> Self {
+    pub fn new(paths: Vec<PathBuf>, volumes: bool, hash_algorithm: HashAlgorithm, cx: &mut Context<Self>) -> Self {
         let (tx, task) = pump(cx, Self::apply);
         let control = Control::new();
         let (worker_tx, worker_paths, worker_control) = (tx.clone(), paths.clone(), control.clone());
-        crate::worker::spawn("properties", move || {
-            read_all(platform, worker_paths, volumes, worker_control, worker_tx)
-        });
+        crate::worker::spawn("properties", move || read_all(worker_paths, volumes, worker_control, worker_tx));
         let single = paths.len() == 1;
         let mut this = Properties {
-            platform,
             paths,
             metas: None,
             total: None,
@@ -216,12 +206,9 @@ impl Properties {
         self.selection = cx.new(crate::widgets::selectable::Selectable::new);
         self.page = index.map(|index| {
             let control = Control::new();
-            let (platform, tx, path, worker_control) =
-                (self.platform, self.tx.clone(), self.paths[index].clone(), control.clone());
+            let (tx, path, worker_control) = (self.tx.clone(), self.paths[index].clone(), control.clone());
             let (generation, volume) = (self.generation, self.volumes);
-            crate::worker::spawn("properties-item", move || {
-                read_page(platform, &path, volume, generation, &worker_control, &tx)
-            });
+            crate::worker::spawn("properties-item", move || read_page(&path, volume, generation, &worker_control, &tx));
             Page {
                 index,
                 type_name: None,
@@ -334,7 +321,8 @@ impl Properties {
 
 /// Metadata of one item (`None`: it does not exist). A drive root (`/`, `C:\`) has no parent folder to read it
 /// from and is read directly.
-fn stat(platform: &'static dyn Platform, path: &Path) -> Option<ItemMeta> {
+fn stat(path: &Path) -> Option<ItemMeta> {
+    let platform = filemar_platform::current();
     if let Some(remote) = filemar_core::remote::RemotePath::parse(path) {
         return remote_fs(&remote).and_then(|fs| fs.stat(&remote.path)).ok().map(|m| m.meta);
     }
@@ -348,20 +336,15 @@ fn stat(platform: &'static dyn Platform, path: &Path) -> Option<ItemMeta> {
 
 /// The first worker: metadata of every item; with several items the totals of the folders among them (of drives:
 /// their capacity and free space).
-fn read_all(
-    platform: &'static dyn Platform,
-    paths: Vec<PathBuf>,
-    volumes: bool,
-    control: Control,
-    tx: UnboundedSender<Msg>,
-) {
+fn read_all(paths: Vec<PathBuf>, volumes: bool, control: Control, tx: UnboundedSender<Msg>) {
+    let platform = filemar_platform::current();
     // One round trip per item on a server: a closed dialog stops it.
     let mut metas: Vec<Option<ItemMeta>> = Vec::with_capacity(paths.len());
     for path in &paths {
         if control.is_cancelled() {
             return;
         }
-        metas.push(stat(platform, path));
+        metas.push(stat(path));
     }
     if paths.iter().any(|p| filemar_core::remote::is_remote(p)) {
         // A server's folders are not walked for their totals (one listing per folder over the network).
@@ -405,23 +388,17 @@ fn read_all(
 }
 
 /// The worker of one page: type name, link target, details, then the folder's contents.
-fn read_page(
-    platform: &'static dyn Platform,
-    path: &Path,
-    volume: bool,
-    generation: u64,
-    control: &Control,
-    tx: &UnboundedSender<Msg>,
-) {
+fn read_page(path: &Path, volume: bool, generation: u64, control: &Control, tx: &UnboundedSender<Msg>) {
+    let platform = filemar_platform::current();
     let send = |msg| {
         let _ = tx.unbounded_send(Msg::Page(generation, msg));
     };
     if let Some(remote) = filemar_core::remote::RemotePath::parse(path) {
-        return read_remote_page(platform, &remote, send);
+        return read_remote_page(&remote, send);
     }
     // An item inside an archive has nothing the system can read.
     let Some(path) = crate::archive::local_path(path) else { return };
-    let Some(meta) = stat(platform, &path) else { return };
+    let Some(meta) = stat(&path) else { return };
     let is_dir = meta.attrs & ATTR_DIRECTORY != 0;
     let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
     if let Some(name) = platform.type_name(if is_dir { "" } else { &ext }, is_dir) {
@@ -467,11 +444,8 @@ fn remote_fs(
 }
 
 /// The page of an item on a server: its type, owner, group and permissions as the server reports them.
-fn read_remote_page(
-    platform: &'static dyn Platform,
-    remote: &filemar_core::remote::RemotePath,
-    send: impl Fn(PageMsg),
-) {
+fn read_remote_page(remote: &filemar_core::remote::RemotePath, send: impl Fn(PageMsg)) {
+    let platform = filemar_platform::current();
     let Ok(meta) = remote_fs(remote).and_then(|fs| fs.stat(&remote.path)) else { return };
     let ext = remote.name().rsplit_once('.').map(|(_, e)| e.to_lowercase()).unwrap_or_default();
     if let Some(name) = platform.type_name(if meta.is_dir() { "" } else { &ext }, meta.is_dir()) {

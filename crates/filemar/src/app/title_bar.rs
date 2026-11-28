@@ -40,7 +40,7 @@ impl Root {
         };
         let tabs = self.tab_bar(area, p, window, cx);
         let maximized = window.is_maximized();
-        let system_caption = system_caption(cx);
+        let system_caption = system_caption();
         // The title bar is the system's caption area only where no tab, chip or split handle is under the pointer and
         // no tab is pressed: Windows sends presses in a caption area as non-client messages, without capturing the
         // pointer and without the held button in later moves, so a tab drag ended at once there.
@@ -63,10 +63,10 @@ impl Root {
                     window.start_window_move();
                 }
             }))
-            .on_click(move |e: &ClickEvent, window, cx| {
+            .on_click(move |e: &ClickEvent, window, _| {
                 // Where the system handles the title bar, its double click already toggled the window.
                 if e.click_count() == 2 && !system_caption {
-                    toggle_maximized(window, cx);
+                    toggle_maximized(window);
                 }
             })
             .on_mouse_down(MouseButton::Right, |e: &MouseDownEvent, window, _| window.show_window_menu(e.position))
@@ -134,7 +134,7 @@ impl Root {
             .on_click(cx.listener(move |root, _, window, cx| match caption {
                 // Into the taskbar, also while filemar runs in the background (like Teams or Slack).
                 Caption::Minimize => window.minimize_window(),
-                Caption::Maximize => toggle_maximized(window, cx),
+                Caption::Maximize => toggle_maximized(window),
                 Caption::Close => root.close_window(window, cx),
             }))
             .child(glyphs::glyph(glyph, 12.0, glyph_color))

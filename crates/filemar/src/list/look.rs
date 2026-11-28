@@ -114,7 +114,8 @@ impl FileList {
         }
         let shared = Shared::get(cx);
         self.look.seen_version = shared.settings_version;
-        self.look.saved = shared.settings.saved_look(self.core.folder(), self.core.platform.path_case()).cloned();
+        self.look.saved =
+            shared.settings.saved_look(self.core.folder(), filemar_platform::current().path_case()).cloned();
         match self.look.saved.clone() {
             Some(look) => {
                 let saved = self.take_look(look);
@@ -136,7 +137,7 @@ impl FileList {
             return;
         }
         self.look.seen_version = shared.settings_version;
-        let saved = shared.settings.saved_look(self.core.folder(), self.core.platform.path_case());
+        let saved = shared.settings.saved_look(self.core.folder(), filemar_platform::current().path_case());
         if saved == self.look.saved.as_ref() {
             return;
         }
@@ -224,7 +225,7 @@ impl FileList {
             return;
         }
         let (folder, case, look) =
-            (self.core.folder().to_path_buf(), self.core.platform.path_case(), self.current_look());
+            (self.core.folder().to_path_buf(), filemar_platform::current().path_case(), self.current_look());
         self.look.saved = Some(look.clone());
         cx.update_global::<Shared, _>(|s, cx| {
             s.settings.save_look(&folder, case, look);
@@ -238,7 +239,7 @@ impl FileList {
         if self.look.fixed {
             return;
         }
-        let (folder, case) = (self.core.folder().to_path_buf(), self.core.platform.path_case());
+        let (folder, case) = (self.core.folder().to_path_buf(), filemar_platform::current().path_case());
         self.look.saved = None;
         cx.update_global::<Shared, _>(|s, cx| {
             if s.settings.forget_look(&folder, case) {

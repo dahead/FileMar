@@ -168,7 +168,7 @@ impl SettingsDialog {
             Page::General => pages::general(r, s, self, cx),
             Page::Appearance => {
                 pages::appearance(r, s, cx);
-                files::panes(r, s, cx);
+                files::panes(r, s);
             }
             Page::Files => {
                 files::files(r, s, cx);
@@ -223,7 +223,7 @@ impl SettingsDialog {
                 super::backup::folder_rows(r, cx);
             }
             Page::About => {
-                about::rows(r, &self.renderer, cx);
+                about::rows(r, &self.renderer);
             }
         }
     }

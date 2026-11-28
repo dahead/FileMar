@@ -19,7 +19,6 @@ pub use pane::PreviewPane;
 pub use quick_look::{QuickLook, QuickLookEvent};
 
 use filemar_core::place::LocalPath;
-use filemar_platform::Platform;
 use filemar_platform::preview_host::HostState;
 use gpui::{Bounds, Context, ListAlignment, ListState, Pixels, RenderImage, SharedString, Task, Window, px};
 use load::Loaded;
@@ -63,7 +62,6 @@ pub trait HasPreview: 'static {
 }
 
 pub struct Preview {
-    platform: &'static dyn Platform,
     target: Option<(PathBuf, bool)>,
     content: Content,
     requests: Option<Sender<Request>>,
@@ -85,7 +83,7 @@ pub struct Preview {
 
 impl Preview {
     /// `native`: let the system's preview handlers show the types they handle. Finished loads notify the owner.
-    pub fn new<V: HasPreview>(platform: &'static dyn Platform, native: bool, cx: &mut Context<V>) -> Self {
+    pub fn new<V: HasPreview>(native: bool, cx: &mut Context<V>) -> Self {
         use futures::StreamExt as _;
         let (tx, mut rx) = futures::channel::mpsc::unbounded::<()>();
         let wake: Wake = Arc::new(move || {
@@ -100,7 +98,6 @@ impl Preview {
             }
         });
         Self {
-            platform,
             target: None,
             content: Content::Nothing,
             requests: None,
@@ -176,14 +173,14 @@ impl Preview {
     fn spawn_worker(&mut self) {
         let (req_tx, req_rx) = channel::<Request>();
         let (res_tx, res_rx) = channel();
-        let (platform, wake) = (self.platform, self.wake.clone());
+        let wake = self.wake.clone();
         let spawned = std::thread::Builder::new().name("preview".into()).spawn(move || {
             while let Ok(mut request) = req_rx.recv() {
                 // Only the newest request matters.
                 while let Ok(newer) = req_rx.try_recv() {
                     request = newer;
                 }
-                let loaded = load::load(platform, &request.path, request.is_dir, request.native);
+                let loaded = load::load(&request.path, request.is_dir, request.native);
                 if res_tx.send((request.id, loaded)).is_err() {
                     return;
                 }

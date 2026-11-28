@@ -17,7 +17,7 @@ impl NativeSlot {
     pub fn attach<V: 'static>(window: &mut Window, cx: &mut Context<V>) -> Option<NativeSlot> {
         use futures::StreamExt as _;
         use raw_window_handle::{HasDisplayHandle as _, HasWindowHandle as _};
-        let platform = crate::shared::Shared::get(cx).platform;
+        let platform = filemar_platform::current();
         let (Ok(w), Ok(d)) = (window.window_handle(), window.display_handle()) else { return None };
         let native = filemar_platform::NativeWindow { window: w.as_raw(), display: d.as_raw() };
         let (tx, mut rx) = futures::channel::mpsc::unbounded::<()>();

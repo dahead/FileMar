@@ -5,7 +5,6 @@
 use filemar_core::place::LocalPath;
 use filemar_core::terminal::Term;
 use filemar_core::terminal::shell::ShellInfo;
-use filemar_platform::Platform;
 use filemar_platform::pty::{PtyControl, PtySize, SpawnedPty};
 use std::io::{Read, Write};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -49,13 +48,13 @@ pub fn lock(term: &Mutex<Term>) -> MutexGuard<'_, Term> {
 
 /// Starts `shell` in `dir` on a background thread; returns the channel for input, resizes and ending it.
 pub fn start(
-    platform: &'static dyn Platform,
     shell: ShellInfo,
     dir: LocalPath,
     size: PtySize,
     term: Arc<Mutex<Term>>,
     shared: Arc<IoShared>,
 ) -> Sender<Ctl> {
+    let platform = filemar_platform::current();
     let (tx, rx) = mpsc::channel();
     let replies = tx.clone();
     let thread_shared = shared.clone();

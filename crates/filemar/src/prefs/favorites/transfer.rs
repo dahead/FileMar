@@ -96,7 +96,7 @@ pub fn import(d: &mut SettingsDialog, cx: &mut Context<SettingsDialog>) {
 /// Reads the folders pinned in the system's file manager (Explorer's Quick access, the GTK bookmarks) and adds them.
 pub fn import_system(d: &mut SettingsDialog, cx: &mut Context<SettingsDialog>) {
     d.favorites.start();
-    let (platform, tx) = (crate::shared::Shared::get(cx).platform, d.tx.clone());
+    let (platform, tx) = (filemar_platform::current(), d.tx.clone());
     crate::worker::spawn("favorites-system", move || {
         let found = platform.system_pinned_folders();
         let favorites = found.iter().map(|p| Favorite::new(&p.to_string_lossy(), false)).collect();

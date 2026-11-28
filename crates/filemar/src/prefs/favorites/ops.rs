@@ -16,7 +16,7 @@ pub struct Removed {
 
 /// Removes the favorite at `index` (and forgets that it was hidden, so adding it again shows it).
 fn remove(index: usize, cx: &mut App) -> Option<Removed> {
-    let case = Shared::get(cx).platform.path_case();
+    let case = filemar_platform::current().path_case();
     let settings = &Shared::get(cx).settings;
     let favorite = settings.favorites.get(index)?.clone();
     let hidden = filemar_core::places::is_hidden(&settings.hidden_favorites, favorite.path(), case);
@@ -30,7 +30,7 @@ fn remove(index: usize, cx: &mut App) -> Option<Removed> {
 
 /// Puts a removed entry back where it was.
 pub fn restore(removed: &Removed, cx: &mut App) {
-    let case = Shared::get(cx).platform.path_case();
+    let case = filemar_platform::current().path_case();
     let (favorite, index, hidden) = (removed.favorite.clone(), removed.index, removed.hidden);
     update_settings(cx, move |s| {
         if !s.favorites.contains_path(favorite.path(), case) {
@@ -42,7 +42,7 @@ pub fn restore(removed: &Removed, cx: &mut App) {
 
 /// Adds the favorites that are missing; returns how many were added.
 pub fn add(new: Vec<Favorite>, cx: &mut App) -> usize {
-    let case = Shared::get(cx).platform.path_case();
+    let case = filemar_platform::current().path_case();
     let mut added = 0;
     update_settings(cx, |s| added = new.into_iter().filter(|f| s.favorites.add(f.clone(), case)).count());
     added
@@ -51,7 +51,7 @@ pub fn add(new: Vec<Favorite>, cx: &mut App) -> usize {
 /// What the rows do: `paths` are the entries as shown (the whole list, in its order).
 pub fn apply(paths: Rc<[String]>) -> Apply {
     Rc::new(move |op, d, _, cx| {
-        let case = Shared::get(cx).platform.path_case();
+        let case = filemar_platform::current().path_case();
         match op {
             Op::Show(i, show) => {
                 if let Some(path) = paths.get(i) {

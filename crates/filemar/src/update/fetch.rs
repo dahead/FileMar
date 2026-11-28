@@ -5,7 +5,6 @@ use filemar_core::control::Control;
 use filemar_core::i18n::t;
 use filemar_core::update::signature::{self, PublicKey};
 use filemar_core::update::{self, UpdateError};
-use filemar_platform::Platform;
 use std::io::{self, Read, Write};
 
 /// Manifests, release descriptions and update files are small; anything larger is not one.
@@ -14,7 +13,8 @@ pub const MAX_TEXT: u64 = 4 << 20;
 const MAX_SIGNATURE: u64 = 1 << 16;
 
 /// The text at `location`: a https address or a file path. At most `limit` bytes.
-pub fn read_text(platform: &dyn Platform, location: &str, limit: u64) -> Result<String, UpdateError> {
+pub fn read_text(location: &str, limit: u64) -> Result<String, UpdateError> {
+    let platform = filemar_platform::current();
     update::check_address(location)?;
     let mut bytes = Vec::new();
     if update::is_web(location) {
@@ -32,18 +32,12 @@ pub fn read_text(platform: &dyn Platform, location: &str, limit: u64) -> Result<
 
 /// Checks `text`, read from `location`, against its signature at `signature_location` and the publisher's `keys`.
 /// Call it before anything in `text` is trusted (package addresses, checksums).
-pub fn verify_signed(
-    platform: &dyn Platform,
-    text: &str,
-    signature_location: Option<&str>,
-    keys: &[PublicKey],
-) -> Result<(), UpdateError> {
+pub fn verify_signed(text: &str, signature_location: Option<&str>, keys: &[PublicKey]) -> Result<(), UpdateError> {
     if keys.is_empty() {
         return Err(signature::SignatureError::NoKey.into());
     }
     let location = signature_location.ok_or(UpdateError::Unsigned(None))?;
-    let signature =
-        read_text(platform, location, MAX_SIGNATURE).map_err(|e| UpdateError::Unsigned(Some(Box::new(e))))?;
+    let signature = read_text(location, MAX_SIGNATURE).map_err(|e| UpdateError::Unsigned(Some(Box::new(e))))?;
     Ok(signature::verify(text.as_bytes(), &signature, keys)?)
 }
 

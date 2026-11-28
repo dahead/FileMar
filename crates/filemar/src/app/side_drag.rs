@@ -53,7 +53,7 @@ impl Root {
         let settings = &shared.settings;
         match row.section {
             Section::Favorites => {
-                let (case, path) = (shared.platform.path_case(), row.path.to_string_lossy());
+                let (case, path) = (filemar_platform::current().path_case(), row.path.to_string_lossy());
                 settings.favorites.iter().position(|f| case.eq(f.path(), &path))
             }
             Section::Tags if row.tag.is_some() => settings.tags.as_deref()?.iter().position(|d| d.name == *row.name),

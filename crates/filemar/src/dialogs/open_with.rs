@@ -10,7 +10,7 @@ use crate::widgets::cursor::{Move, Rows, page_rows};
 use crate::widgets::{button, modal, primary_button};
 use filemar_core::i18n::t;
 use filemar_core::tf;
-use filemar_platform::{AppInfo, ParentWindow, Platform};
+use filemar_platform::{AppInfo, ParentWindow};
 use gpui::{
     App, Context, EventEmitter, FocusHandle, Focusable, InteractiveElement as _, IntoElement, KeyDownEvent,
     ParentElement as _, Render, ScrollHandle, StatefulInteractiveElement as _, Styled as _, Window, div,
@@ -19,7 +19,6 @@ use gpui::{
 use std::path::PathBuf;
 
 pub struct OpenWith {
-    platform: &'static dyn Platform,
     path: PathBuf,
     /// For a file on a server: hears saved changes of the opened copy.
     notify: Option<crate::remote_files::Notify>,
@@ -39,12 +38,8 @@ impl Focusable for OpenWith {
 }
 
 impl OpenWith {
-    pub fn new(
-        platform: &'static dyn Platform,
-        path: PathBuf,
-        notify: Option<crate::remote_files::Notify>,
-        cx: &mut Context<Self>,
-    ) -> Self {
+    pub fn new(path: PathBuf, notify: Option<crate::remote_files::Notify>, cx: &mut Context<Self>) -> Self {
+        let platform = filemar_platform::current();
         let file = path.clone();
         let work = move || {
             let mut apps = platform.apps_for(&file);
@@ -57,13 +52,13 @@ impl OpenWith {
             cx.notify();
         });
         let scroll = ScrollHandle::new();
-        OpenWith { platform, path, notify, apps: None, selected: 0, scroll, focus: cx.focus_handle() }
+        OpenWith { path, notify, apps: None, selected: 0, scroll, focus: cx.focus_handle() }
     }
 
     /// Opens the file with application `index` (on a worker) and closes the dialog.
     fn open(&mut self, index: usize, cx: &mut Context<Self>) {
         let Some(app) = self.apps.as_ref().and_then(|a| a.get(index)).cloned() else { return };
-        let (platform, path, notify) = (self.platform, self.path.clone(), self.notify.clone());
+        let (platform, path, notify) = (filemar_platform::current(), self.path.clone(), self.notify.clone());
         crate::worker::spawn("open-with", move || {
             let opened = crate::remote_files::open_path(&path, notify.as_ref())
                 .and_then(|local| platform.open_with(&local, Some(&app), ParentWindow(0)));

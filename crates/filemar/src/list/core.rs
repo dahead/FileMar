@@ -17,7 +17,6 @@ use filemar_core::listing::{ItemIx, Listing};
 use filemar_core::place::{Place, PlaceKind};
 use filemar_core::settings::ViewMode;
 use filemar_platform::ParentWindow;
-use filemar_platform::Platform;
 use gpui::FocusHandle;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -28,7 +27,6 @@ use std::time::Instant;
 const DRAG_SCROLL_EDGE: f32 = 28.0;
 
 pub(super) struct ListCore {
-    pub platform: &'static dyn Platform,
     /// The shown place: read through [`Self::folder`] / [`Self::place`], set only through [`Self::set_folder`], so
     /// the path and its kind stay in step.
     folder: Place,
@@ -107,7 +105,6 @@ impl ListCore {
     }
 
     pub fn new(
-        platform: &'static dyn Platform,
         mode: ViewMode,
         sort: SortOrder,
         show_hidden: bool,
@@ -116,7 +113,6 @@ impl ListCore {
         focus: FocusHandle,
     ) -> Self {
         ListCore {
-            platform,
             folder: Place::default(),
             mode,
             listing: Arc::default(),
@@ -263,7 +259,7 @@ impl ListCore {
     /// Opens `files` with their default applications on a worker (items of a ZIP file are extracted first);
     /// errors show in the status bar.
     pub(super) fn open_files(&self, files: Vec<PathBuf>) {
-        let (platform, send) = (self.platform, self.sender());
+        let (platform, send) = (filemar_platform::current(), self.sender());
         // Files on a server open as local copies; saving one offers to upload it again.
         let notify = self.is_remote().then(|| self.remote_edit_notify());
         let _ = std::thread::Builder::new().name("open".into()).spawn(move || {

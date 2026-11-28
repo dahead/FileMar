@@ -110,7 +110,8 @@ pub(super) fn icon(
     if let Some(item) = local.filter(|_| c.thumbnails && !it.is_dir() && !it.is_cloud_only()) {
         found = c.icons.thumbnail(item, (it.modified, it.size), px, generation);
     }
-    if let Some(item) = local.filter(|_| found.is_none() && list.core.platform.needs_item_icon(ext, it.attrs)) {
+    if let Some(item) = local.filter(|_| found.is_none() && filemar_platform::current().needs_item_icon(ext, it.attrs))
+    {
         found = c.icons.item_icon(item, px, generation);
     }
     let color = if it.is_dir() { list.folder_color(item) } else { None };

@@ -33,7 +33,6 @@ use filemar_core::job_queue;
 use filemar_core::paths::PathCase;
 use filemar_core::tf;
 use filemar_core::undo::UndoEntry;
-use filemar_platform::Platform;
 use futures::StreamExt as _;
 use futures::channel::mpsc::{UnboundedReceiver, UnboundedSender, unbounded};
 use gpui::{App, BorrowAppContext as _, Global};
@@ -55,7 +54,6 @@ const MAX_CHANGED: usize = 64;
 pub type Wake = UnboundedSender<()>;
 
 pub struct Operations {
-    platform: &'static dyn Platform,
     case: PathCase,
     pub tasks: Vec<Task>,
     /// Finished operations whose card is gone, newest first (the jobs view lists them).
@@ -87,10 +85,9 @@ pub fn init(cx: &mut App) {
     if cx.has_global::<Operations>() {
         return;
     }
-    let platform = crate::shared::Shared::get(cx).platform;
+    let platform = filemar_platform::current();
     let (wake, rx) = unbounded();
     cx.set_global(Operations {
-        platform,
         case: platform.path_case(),
         tasks: Vec::new(),
         history: Default::default(),
@@ -170,9 +167,9 @@ impl Operations {
                 (std::sync::Arc::new(FixedDecision(resolution)) as std::sync::Arc<_>, None)
             }
         };
-        let (trash, files) = (self.platform.trash(), self.platform.files());
+        let (trash, files) = (filemar_platform::current().trash(), filemar_platform::current().files());
         let ctx = OpContext { case: self.case, trash, files, conflicts };
-        let text = spec.text(self.platform.capabilities().trash_name);
+        let text = spec.text(filemar_platform::current().capabilities().trash_name);
         let paths = spec.drive_paths();
         let drives = job_queue::drives(paths.iter().map(PathBuf::as_path), mounts, self.case);
         let mut task = Task::new(self.next_id, origin.to_owned(), text, drives, receiver);
@@ -200,7 +197,7 @@ impl Operations {
 
     /// Starts `spec`'s worker; its end wakes the poll task.
     fn spawn(&self, spec: JobSpec, ctx: OpContext) -> std::io::Result<file_ops::Job> {
-        let job = spec.start(ctx, self.platform)?;
+        let job = spec.start(ctx)?;
         let wake = self.wake.clone();
         job.on_end(move || {
             let _ = wake.unbounded_send(());

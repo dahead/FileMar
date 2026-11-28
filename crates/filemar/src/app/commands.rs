@@ -103,7 +103,7 @@ impl Root {
             Cmd::ToggleFavorite => {
                 let path = self.tabs.active_tab().path().to_string_lossy().into_owned();
                 cx.update_global::<Shared, _>(|s, cx| {
-                    let case = s.platform.path_case();
+                    let case = filemar_platform::current().path_case();
                     if !s.settings.favorites.remove_path(&path, case) {
                         s.settings.favorites.add(Favorite::new(&path, false), case);
                     }

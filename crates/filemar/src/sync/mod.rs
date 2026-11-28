@@ -8,7 +8,6 @@ pub mod job;
 use crate::shared::Shared;
 use filemar_core::cloud::SyncRun;
 use filemar_core::cloud::rsync::{PathStyle, SyncPair};
-use filemar_platform::Platform;
 use futures::StreamExt as _;
 use gpui::{App, BorrowAppContext as _};
 use std::path::PathBuf;
@@ -62,7 +61,7 @@ pub fn init(cx: &mut App) {
         return;
     }
     let shared = Shared::get(cx);
-    let _ = rsync(shared.platform, &shared.settings.cloud.rsync.program, &shared.network.repaint());
+    let _ = rsync(&shared.settings.cloud.rsync.program, &shared.network.repaint());
     let (tx, mut rx) = futures::channel::mpsc::unbounded::<(String, SyncRun)>();
     let _ = DONE.set(tx);
     cx.spawn(async move |cx| {
@@ -81,7 +80,7 @@ pub fn init(cx: &mut App) {
 }
 
 /// The rsync program for the `setting`; `None` while it is being looked for (a worker looks, then repaints).
-pub fn rsync(platform: &'static dyn Platform, setting: &str, repaint: &crate::shared::Repaint) -> Option<Rsync> {
+pub fn rsync(setting: &str, repaint: &crate::shared::Repaint) -> Option<Rsync> {
     let mut s = state();
     if let Some(found) = s.rsync.as_ref().filter(|r| r.setting == setting) {
         return Some(found.clone());
@@ -90,7 +89,7 @@ pub fn rsync(platform: &'static dyn Platform, setting: &str, repaint: &crate::sh
         s.looking = Some(setting.to_owned());
         let (setting, repaint) = (setting.to_owned(), repaint.clone());
         let _ = std::thread::Builder::new().name("rsync-find".into()).spawn(move || {
-            let found = find(platform, &setting);
+            let found = find(&setting);
             let mut s = state();
             if s.looking.as_deref() == Some(setting.as_str()) {
                 s.looking = None;
@@ -104,7 +103,8 @@ pub fn rsync(platform: &'static dyn Platform, setting: &str, repaint: &crate::sh
 }
 
 /// Looks for rsync (blocking) and asks it for its version.
-fn find(platform: &'static dyn Platform, setting: &str) -> Rsync {
+fn find(setting: &str) -> Rsync {
+    let platform = filemar_platform::current();
     let program = match setting.trim() {
         "" => platform.find_program("rsync"),
         path => Some(PathBuf::from(path)).filter(|p| p.is_file()),
@@ -134,7 +134,7 @@ pub fn start(pair: &SyncPair, origin: &str, cx: &mut App) -> Result<(), String> 
         return Err(filemar_core::i18n::t(problem).to_owned());
     }
     let repaint = shared.network.repaint();
-    let Some(rsync) = rsync(shared.platform, &shared.settings.cloud.rsync.program, &repaint) else {
+    let Some(rsync) = rsync(&shared.settings.cloud.rsync.program, &repaint) else {
         return Err(filemar_core::i18n::t("cloud.rsync_looking").to_owned());
     };
     let Some(program) = rsync.program else { return Err(filemar_core::i18n::t("cloud.rsync_missing").to_owned()) };

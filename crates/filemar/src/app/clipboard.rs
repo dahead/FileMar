@@ -6,7 +6,6 @@
 use super::Root;
 use crate::commands::{Cmd, Command};
 use crate::ops::{self, clip::CutMark};
-use crate::shared::Shared;
 use filemar_core::file_ops::OpKind;
 use filemar_core::i18n::t;
 use filemar_core::tf;
@@ -52,7 +51,7 @@ impl Root {
             super::remote_clip::put(paths, cut, cx);
             return;
         }
-        let platform = Shared::get(cx).platform;
+        let platform = filemar_platform::current();
         let work = move || {
             let paths: Vec<PathBuf> = match crate::archive::materialize(&paths) {
                 Ok(paths) => paths.into_iter().map(PathBuf::from).collect(),
@@ -87,7 +86,7 @@ impl Root {
             return;
         }
         self.fops.clip_reading = true;
-        let platform = Shared::get(cx).platform;
+        let platform = filemar_platform::current();
         let work = move || platform.clipboard_files().map_err(|e| e.to_string());
         crate::worker::run_in(window, cx, "clipboard", work, move |root, files, _, cx| {
             let files = files.unwrap_or_else(|| Err(t("clipboard.read_failed").to_owned()));
@@ -142,7 +141,7 @@ impl Root {
         if files.cut {
             // Cut items can be pasted once (Explorer empties the clipboard after moving them).
             CutMark::set(None, cx);
-            let platform = Shared::get(cx).platform;
+            let platform = filemar_platform::current();
             let _ = std::thread::Builder::new().name("clipboard".into()).spawn(move || {
                 let _ = platform.set_clipboard_files(&[], false);
             });

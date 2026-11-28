@@ -79,8 +79,11 @@ impl SyncPairDialog {
             input
         };
         let excludes = pair.excludes.join("\n");
-        let example_local =
-            if Shared::get(cx).platform.capabilities().drive_letters { r"C:\Users\me\site" } else { "/home/me/site" };
+        let example_local = if filemar_platform::current().capabilities().drive_letters {
+            r"C:\Users\me\site"
+        } else {
+            "/home/me/site"
+        };
         Self {
             id: if pair.id.is_empty() { filemar_core::ids::new_id() } else { pair.id.clone() },
             name: field(&pair.name, t("cloud.pair_name_placeholder"), 1, window, cx),
@@ -125,9 +128,8 @@ impl SyncPairDialog {
     fn preview(&mut self, cx: &mut Context<Self>) {
         let pair = self.pair(cx);
         let shared = Shared::get(cx);
-        let platform = shared.platform;
         let repaint = shared.network.repaint();
-        let Some(rsync) = crate::sync::rsync(platform, &shared.settings.cloud.rsync.program, &repaint) else { return };
+        let Some(rsync) = crate::sync::rsync(&shared.settings.cloud.rsync.program, &repaint) else { return };
         let Some(program) = rsync.program else {
             self.preview = Preview::Done(Err(t("cloud.rsync_missing").to_owned()));
             cx.notify();
@@ -136,7 +138,7 @@ impl SyncPairDialog {
         self.runs += 1;
         let run = self.runs;
         self.preview = Preview::Running(run);
-        let work = move || crate::sync::job::dry_run(platform, &program, &pair, rsync.style);
+        let work = move || crate::sync::job::dry_run(&program, &pair, rsync.style);
         crate::worker::run(cx, "rsync-preview", work, move |this, result, cx| {
             let Some(result) = result else { return };
             // Only the newest run's result: an older one counted with other options (`--delete` off).

@@ -136,7 +136,7 @@ impl FileList {
     fn start_tag_worker(&self) -> Option<Sender<Job>> {
         let (tx, rx) = channel::<Job>();
         let send = self.sender();
-        let store = self.core.platform.tags();
+        let store = filemar_platform::current().tags();
         let current = self.tags.current.clone();
         std::thread::Builder::new()
             .name("tags".into())
@@ -307,7 +307,7 @@ impl FileList {
             self.read_item_tags(self.all_tagged_items());
             return;
         }
-        let case = self.core.platform.path_case();
+        let case = filemar_platform::current().path_case();
         let folder = case.path_key(self.core.folder());
         let mut items = Vec::new();
         for path in paths {

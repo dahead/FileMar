@@ -5,7 +5,6 @@
 use super::fetch::{self, MAX_TEXT};
 use filemar_core::update::signature::{self, PublicKey};
 use filemar_core::update::{self, PackageKind, Release, UpdateError, Version};
-use filemar_platform::Platform;
 use std::sync::{Mutex, mpsc};
 use std::time::{Duration, Instant};
 
@@ -54,11 +53,7 @@ impl Source {
     }
 }
 
-pub fn run(
-    platform: &'static dyn Platform,
-    user_sources: &str,
-    kind: PackageKind,
-) -> Result<Option<Release>, UpdateError> {
+pub fn run(user_sources: &str, kind: PackageKind) -> Result<Option<Release>, UpdateError> {
     let mut sources = vec![Source::Codeberg];
     sources.extend(update::split_sources(user_sources).into_iter().map(Source::User));
     let current = Version::current();
@@ -72,7 +67,7 @@ pub fn run(
         };
         let (tx, source, keys) = (tx.clone(), source.clone(), keys.clone());
         let spawned = std::thread::Builder::new().name("update-source".into()).spawn(move || {
-            let result = fetch(platform, &source, &update::target(), kind, current, &keys)
+            let result = fetch(&source, &update::target(), kind, current, &keys)
                 .map_err(|e| UpdateError::Source(source.label().to_owned(), Box::new(e)));
             drop(probe);
             let _ = tx.send(result);
@@ -100,7 +95,6 @@ pub fn run(
 
 /// The newest release at `source` for `target` (this build's [`update::target`]).
 fn fetch(
-    platform: &dyn Platform,
     source: &Source,
     target: &str,
     kind: PackageKind,
@@ -109,7 +103,7 @@ fn fetch(
 ) -> Result<Option<Release>, UpdateError> {
     let (location, signed) = match source {
         Source::Codeberg => {
-            let release = match fetch::read_text(platform, update::CODEBERG_LATEST, MAX_TEXT) {
+            let release = match fetch::read_text(update::CODEBERG_LATEST, MAX_TEXT) {
                 Ok(text) => text,
                 // No release published yet (HTTP 404).
                 Err(UpdateError::Io(e)) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
@@ -128,9 +122,9 @@ fn fetch(
             (location, Some(signed))
         }
     };
-    let text = fetch::read_text(platform, &location, MAX_TEXT)?;
+    let text = fetch::read_text(&location, MAX_TEXT)?;
     // Reading the version needs no trust; everything else in the manifest counts only once it is verified.
     let Some(release) = update::parse_manifest(&text, &location, target, kind, current)? else { return Ok(None) };
-    fetch::verify_signed(platform, &text, signed.as_deref(), keys)?;
+    fetch::verify_signed(&text, signed.as_deref(), keys)?;
     Ok(Some(release))
 }

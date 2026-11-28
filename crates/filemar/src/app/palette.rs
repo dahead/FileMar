@@ -372,7 +372,7 @@ impl super::Root {
         let folders = s.favorites.iter().filter(|f| !f.is_file());
         sources.folders.extend(folders.map(|f| (f.path().to_owned(), tr_mark!("common.favorite"))));
         let current = self.tabs.active_tab().path().to_string_lossy();
-        let case = shared.platform.path_case();
+        let case = filemar_platform::current().path_case();
         sources.folders.extend(
             shared.session.recent_folders.menu(&current, 30, case).map(|f| (f.to_owned(), tr_mark!("palette.recent"))),
         );
@@ -394,7 +394,7 @@ impl super::Root {
             // Also from a shell tab or the jobs view, which have no list.
             PaletteAction::Folder(path) => self.go(path.clone(), cx),
             PaletteAction::File(path) => {
-                let (platform, path) = (Shared::get(cx).platform, path.clone());
+                let (platform, path) = (filemar_platform::current(), path.clone());
                 // Opening may block (file associations); never on the UI thread.
                 std::thread::spawn(move || {
                     let opened = crate::archive::require_local(&path)

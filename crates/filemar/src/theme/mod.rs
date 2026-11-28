@@ -33,7 +33,8 @@ pub fn mix(a: Rgba, b: Rgba, t: f32) -> Rgba {
 
 /// Reads the system's accent color on a worker (the registry on Windows) and uses it in the System, Light and Dark
 /// themes; every window repaints once it is known.
-pub fn load_system_accent(platform: &'static dyn filemar_platform::Platform, cx: &mut gpui::App) {
+pub fn load_system_accent(cx: &mut gpui::App) {
+    let platform = filemar_platform::current();
     crate::worker::run_app(
         cx,
         "accent",

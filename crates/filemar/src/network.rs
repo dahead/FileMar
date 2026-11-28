@@ -6,7 +6,7 @@
 //! re-reads the local drives and the volumes that can be mounted, so plugged-in sticks appear in the sidebar, and
 //! the cloud folders when the sync clients' configuration changed (`Platform::cloud_stamp`).
 
-use filemar_platform::{Location, LocationGroup, LocationKind, Platform};
+use filemar_platform::{Location, LocationGroup, LocationKind};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -62,7 +62,8 @@ pub struct NetworkMonitor {
 }
 
 impl NetworkMonitor {
-    pub fn start(platform: &'static dyn Platform, repaint: crate::shared::Repaint) -> Self {
+    pub fn start(repaint: crate::shared::Repaint) -> Self {
+        let platform = filemar_platform::current();
         let snapshot: Arc<Mutex<Arc<NetSnapshot>>> = Arc::default();
         let (wake, rx) = channel();
         // A network change (Wi-Fi joined, VPN up, cable plugged) checks again at once, once the addresses settled.
@@ -81,12 +82,13 @@ impl NetworkMonitor {
         let (wanted, folders) = (cloud_wanted.clone(), pair_folders.clone());
         let _ = std::thread::Builder::new()
             .name("network-monitor".into())
-            .spawn(move || run(platform, &shared, &ctxs, (&wanted, &folders), &rx));
+            .spawn(move || run(&shared, &ctxs, (&wanted, &folders), &rx));
         Self { snapshot, wake, repaint, message: Arc::default(), cloud_wanted, pair_folders }
     }
 
     /// Reconnects (`Some(remote)`) or disconnects the drive or mount at `path` on a worker, then checks again.
-    pub fn connect(&self, platform: &'static dyn Platform, path: PathBuf, remote: Option<String>) {
+    pub fn connect(&self, path: PathBuf, remote: Option<String>) {
+        let platform = filemar_platform::current();
         let (wake, message, repaint) = (self.wake.clone(), self.message.clone(), self.repaint.clone());
         let _ = std::thread::Builder::new().name("network-connect".into()).spawn(move || {
             let result = match &remote {
@@ -166,12 +168,12 @@ fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 }
 
 fn run(
-    platform: &'static dyn Platform,
     snapshot: &Mutex<Arc<NetSnapshot>>,
     repaint: &crate::shared::Repaint,
     (cloud_wanted, pair_folders): (&std::sync::atomic::AtomicBool, &Mutex<Vec<PathBuf>>),
     wake: &Receiver<()>,
 ) {
+    let platform = filemar_platform::current();
     // Probes that did not answer in time keep running; a location is not probed again until its probe returns.
     let in_flight: Arc<Mutex<HashSet<PathBuf>>> = Arc::default();
     let mut cloud_stamp = None;
@@ -188,7 +190,7 @@ fn run(
         let volumes = platform.mountable_volumes();
         let folders = lock(pair_folders).clone();
         let missing_folders: Vec<PathBuf> = folders.into_iter().filter(|f| !f.is_dir()).collect();
-        let states = probe_all(platform, &locations, &in_flight);
+        let states = probe_all(&locations, &in_flight);
         let changed = {
             let mut current = lock(snapshot);
             let other_drives = current.locations != locations || current.drives != drives;
@@ -226,11 +228,8 @@ fn run(
 }
 
 /// Checks all `locations` in parallel; remembered drives that answer are reconnected.
-fn probe_all(
-    platform: &'static dyn Platform,
-    locations: &[Location],
-    in_flight: &Arc<Mutex<HashSet<PathBuf>>>,
-) -> HashMap<PathBuf, NetState> {
+fn probe_all(locations: &[Location], in_flight: &Arc<Mutex<HashSet<PathBuf>>>) -> HashMap<PathBuf, NetState> {
+    let platform = filemar_platform::current();
     let (tx, rx) = channel::<(PathBuf, bool)>();
     let mut pending = 0;
     let mut states = HashMap::new();

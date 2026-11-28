@@ -154,7 +154,7 @@ impl FileList {
                 RenameSource { name: self.core.listing.name(i).to_owned(), is_dir: it.is_dir(), modified: it.modified }
             })
             .collect();
-        let case = self.core.platform.path_case();
+        let case = filemar_platform::current().path_case();
         let existing = self
             .core
             .listing

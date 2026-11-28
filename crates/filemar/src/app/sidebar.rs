@@ -29,7 +29,8 @@ impl Root {
         let locations = shared.locations.get().map(Vec::as_slice);
         let net = shared.network.snapshot();
         let runs = &shared.session.sync_runs;
-        let sources = crate::sidebar::Sources { locations, net: &net, case: shared.platform.path_case(), runs };
+        let sources =
+            crate::sidebar::Sources { locations, net: &net, case: filemar_platform::current().path_case(), runs };
         self.chrome.sidebar.sync(&shared.settings, shared.settings_version, &sources);
         if locations.is_none() && !self.chrome.sidebar.waiting {
             // The locations are read in the background: look again shortly.
@@ -43,7 +44,7 @@ impl Root {
             })
             .detach();
         }
-        let case = shared.platform.path_case();
+        let case = filemar_platform::current().path_case();
         self.read_tree_folders(cx);
         let current = self.tabs.active_tab().path().to_path_buf();
         let focused = self.chrome.sidebar_focus.is_focused(window);
@@ -356,7 +357,7 @@ impl Root {
     /// Reads the subfolders of newly expanded folders on a worker; the rows follow when they are there.
     fn read_tree_folders(&mut self, cx: &mut Context<Self>) {
         let shared = Shared::get(cx);
-        let (reader, hidden) = (shared.platform.dir_reader(), shared.settings.show_hidden);
+        let (reader, hidden) = (filemar_platform::current().dir_reader(), shared.settings.show_hidden);
         let (wanted, batch) = self.chrome.sidebar.tree.take_wanted(hidden);
         // The expanded folders are watched, so their rows follow what happens in them.
         let expanded = self.chrome.sidebar.tree.expanded_version;

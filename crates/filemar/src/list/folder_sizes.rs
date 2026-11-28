@@ -57,8 +57,12 @@ impl FileList {
         }
         let control = Control::new();
         self.sized.job = Some(control.clone());
-        let (tx, wake, stamp, reader) =
-            (self.core.async_tx.clone(), self.core.wake.clone(), self.listing_stamp(), self.core.platform.dir_reader());
+        let (tx, wake, stamp, reader) = (
+            self.core.async_tx.clone(),
+            self.core.wake.clone(),
+            self.listing_stamp(),
+            filemar_platform::current().dir_reader(),
+        );
         let _ = std::thread::Builder::new().name("folder-sizes".into()).spawn(move || {
             for (item, name, path) in dirs {
                 let Ok(size) = folder_sizes::compute(&path, reader.as_ref(), &control, &mut |_| {}) else { return };

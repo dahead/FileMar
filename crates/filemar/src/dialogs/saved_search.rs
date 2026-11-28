@@ -107,8 +107,11 @@ impl SavedSearchDialog {
             NumberEvent::Changed(_) => cx.notify(),
         })
         .detach();
-        let example_folder =
-            if Shared::get(cx).platform.capabilities().drive_letters { r"C:\Users\me\Documents" } else { "/home/me" };
+        let example_folder = if filemar_platform::current().capabilities().drive_letters {
+            r"C:\Users\me\Documents"
+        } else {
+            "/home/me"
+        };
         let folder = field(&search.folder, example_folder, window, cx);
         cx.observe(&folder, |this, _, cx| this.check_folder(cx)).detach();
         let others = Shared::get(cx).settings.saved_searches.iter().filter(|s| s.id != search.id).cloned().collect();

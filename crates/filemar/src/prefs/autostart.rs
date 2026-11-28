@@ -3,16 +3,14 @@
 //! check box shows the state once it is known.
 
 use super::Msg;
-use filemar_platform::Platform;
 use futures::channel::mpsc::UnboundedSender;
 use std::io;
 use std::path::Path;
 
-type Get = fn(&'static dyn Platform, &Path) -> bool;
-type Set = fn(&'static dyn Platform, Option<&Path>) -> io::Result<()>;
+type Get = fn(&Path) -> bool;
+type Set = fn(Option<&Path>) -> io::Result<()>;
 
 pub struct OsSwitch {
-    platform: &'static dyn Platform,
     get: Get,
     set: Set,
     /// Wraps a worker's answer into the settings window's message.
@@ -27,37 +25,35 @@ pub struct OsSwitch {
 
 impl OsSwitch {
     /// "Start filemar when you sign in".
-    pub fn autostart(platform: &'static dyn Platform, tx: UnboundedSender<Msg>) -> Self {
-        Self::start(platform, tx, |p, _| p.autostart_enabled(), |p, exe| p.set_autostart(exe), Msg::Autostart)
+    pub fn autostart(tx: UnboundedSender<Msg>) -> Self {
+        Self::start(
+            tx,
+            |_| filemar_platform::current().autostart_enabled(),
+            |exe| filemar_platform::current().set_autostart(exe),
+            Msg::Autostart,
+        )
     }
 
     /// "Open folders with filemar".
-    pub fn default_file_manager(platform: &'static dyn Platform, tx: UnboundedSender<Msg>) -> Self {
+    pub fn default_file_manager(tx: UnboundedSender<Msg>) -> Self {
         Self::start(
-            platform,
             tx,
-            |p, exe| p.default_file_manager(exe),
-            |p, exe| p.set_default_file_manager(exe),
+            |exe| filemar_platform::current().default_file_manager(exe),
+            |exe| filemar_platform::current().set_default_file_manager(exe),
             Msg::DefaultFm,
         )
     }
 
-    fn start(
-        platform: &'static dyn Platform,
-        tx: UnboundedSender<Msg>,
-        get: Get,
-        set: Set,
-        wrap: fn(Result<bool, String>) -> Msg,
-    ) -> Self {
-        let this = OsSwitch { platform, get, set, wrap, tx, enabled: None, error: None, failed: false };
-        this.run(move |p, exe| Ok(get(p, exe)));
+    fn start(tx: UnboundedSender<Msg>, get: Get, set: Set, wrap: fn(Result<bool, String>) -> Msg) -> Self {
+        let this = OsSwitch { get, set, wrap, tx, enabled: None, error: None, failed: false };
+        this.run(move |exe| Ok(get(exe)));
         this
     }
 
-    fn run(&self, job: impl FnOnce(&'static dyn Platform, &Path) -> Result<bool, String> + Send + 'static) {
-        let (tx, platform, wrap) = (self.tx.clone(), self.platform, self.wrap);
+    fn run(&self, job: impl FnOnce(&Path) -> Result<bool, String> + Send + 'static) {
+        let (tx, wrap) = (self.tx.clone(), self.wrap);
         crate::worker::spawn("os-setting", move || {
-            let result = std::env::current_exe().map_err(|e| e.to_string()).and_then(|exe| job(platform, &exe));
+            let result = std::env::current_exe().map_err(|e| e.to_string()).and_then(|exe| job(&exe));
             let _ = tx.unbounded_send(wrap(result));
         });
     }
@@ -79,7 +75,7 @@ impl OsSwitch {
                 self.error = Some(e);
                 self.failed = true;
                 let get = self.get;
-                self.run(move |p, exe| Ok(get(p, exe)));
+                self.run(move |exe| Ok(get(exe)));
             }
         }
     }
@@ -90,9 +86,9 @@ impl OsSwitch {
         self.error = None;
         self.failed = false;
         let (get, set) = (self.get, self.set);
-        self.run(move |p, exe| {
-            set(p, on.then_some(exe)).map_err(|e| e.to_string())?;
-            Ok(get(p, exe))
+        self.run(move |exe| {
+            set(on.then_some(exe)).map_err(|e| e.to_string())?;
+            Ok(get(exe))
         });
     }
 }

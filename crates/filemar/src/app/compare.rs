@@ -130,8 +130,8 @@ impl Root {
             b: b.read(cx).listing_handle().0,
             folders: folders.filter(|_| reads_files),
             loads: (key.1.index.load, key.2.index.load),
-            reader: Shared::get(cx).platform.dir_reader(),
-            case: Shared::get(cx).platform.path_case(),
+            reader: filemar_platform::current().dir_reader(),
+            case: filemar_platform::current().path_case(),
             options,
         };
         let (control, progress, cache) = (Control::new(), Arc::new(Progress::default()), self.compare.contents.clone());
@@ -236,7 +236,7 @@ impl Root {
         }
         let Some((left, right)) = self.compared_lists() else { return };
         let other = if second { left } else { right };
-        let case = Shared::get(cx).platform.path_case();
+        let case = filemar_platform::current().path_case();
         let same = |a: &Path, b: &Path| case.same_path(a, b);
         let target = {
             let o = other.read(cx);

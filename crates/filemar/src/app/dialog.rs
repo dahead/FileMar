@@ -228,9 +228,8 @@ impl Root {
         if paths.is_empty() {
             return;
         }
-        let shared = Shared::get(cx);
-        let (platform, algorithm) = (shared.platform, shared.settings.hash_algorithm);
-        let dialog = cx.new(|cx| Properties::new(platform, paths, volumes, algorithm, cx));
+        let algorithm = Shared::get(cx).settings.hash_algorithm;
+        let dialog = cx.new(|cx| Properties::new(paths, volumes, algorithm, cx));
         self.show_dialog(
             dialog,
             Kind::Other,
@@ -265,9 +264,8 @@ impl Root {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let platform = Shared::get(cx).platform;
         let options = self.dialogs.rename_options.clone();
-        let dialog = cx.new(|cx| BatchRename::new(platform, folder, sources, existing, options, window, cx));
+        let dialog = cx.new(|cx| BatchRename::new(folder, sources, existing, options, window, cx));
         self.show_dialog(
             dialog,
             Kind::Other,
@@ -310,8 +308,7 @@ impl Root {
 
     /// Disk usage of `folder`; "Show in list" opens the zoomed folder in the active tab.
     pub fn open_disk_usage(&mut self, folder: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
-        let platform = Shared::get(cx).platform;
-        let dialog = cx.new(|cx| DiskUsage::new(platform, folder, cx));
+        let dialog = cx.new(|cx| DiskUsage::new(folder, cx));
         self.show_dialog(
             dialog,
             Kind::Other,
@@ -330,9 +327,8 @@ impl Root {
 
     /// "Open with …" for `file` where the system has no dialog of its own (`!capabilities().open_with_dialog`).
     pub fn open_open_with(&mut self, file: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
-        let platform = Shared::get(cx).platform;
         let notify = self.edit_notify(cx);
-        let dialog = cx.new(|cx| OpenWith::new(platform, file, notify, cx));
+        let dialog = cx.new(|cx| OpenWith::new(file, notify, cx));
         self.show_dialog(
             dialog,
             Kind::Other,
@@ -442,7 +438,7 @@ impl Root {
                 DisconnectEvent::Disconnect(path) if super::remote_connect::disconnect(path) => {}
                 DisconnectEvent::Disconnect(path) => {
                     let shared = Shared::get(cx);
-                    shared.network.connect(shared.platform, path.clone(), None);
+                    shared.network.connect(path.clone(), None);
                 }
                 DisconnectEvent::Forget(address) => cx.update_global::<Shared, _>(|s, cx| {
                     s.settings.cloud.forget_server(address);

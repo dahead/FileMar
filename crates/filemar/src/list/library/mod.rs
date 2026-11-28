@@ -211,7 +211,7 @@ impl Library {
         cx: &mut gpui::Context<FileList>,
     ) {
         let Some(root) = self.root.clone() else { return };
-        let case = vcx.core.platform.path_case();
+        let case = filemar_platform::current().path_case();
         let mut any = false;
         for f in folders {
             let Some(parent) = f.parent() else { continue };

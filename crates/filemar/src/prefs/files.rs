@@ -213,11 +213,11 @@ fn columns(r: &mut Rows, s: &Settings) {
 }
 
 /// The Layout page's panes (the navigation pane's sections follow).
-pub fn panes(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
+pub fn panes(r: &mut Rows, s: &Settings) {
     r.section(t("prefs.panes"));
     r.toggle(Command::get(Cmd::Sidebar).text(), "", s.show_sidebar, |s, v| s.show_sidebar = v);
     r.toggle(Command::get(Cmd::PreviewPane).text(), "", s.show_preview, |s, v| s.show_preview = v);
-    if Shared::get(cx).platform.capabilities().preview_handlers {
+    if filemar_platform::current().capabilities().preview_handlers {
         r.toggle(
             t("prefs.use_windows_previews_preview"),
             t("prefs.pdf_office_documents_mail"),

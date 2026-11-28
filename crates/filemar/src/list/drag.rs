@@ -39,7 +39,7 @@ impl FileList {
             self.cut_in_results(cut);
             return;
         }
-        let case = self.core.platform.path_case();
+        let case = filemar_platform::current().path_case();
         if case.path_key(&cut.folder) != case.path_key(self.core.folder()) {
             return;
         }

@@ -79,7 +79,7 @@ impl ConnectServer {
             .detach();
             input
         };
-        let example = if Shared::get(cx).platform.capabilities().drive_letters {
+        let example = if filemar_platform::current().capabilities().drive_letters {
             r"\\server\share"
         } else {
             "smb://server/share"
@@ -92,7 +92,7 @@ impl ConnectServer {
         let user_field = field(t("connect.optional"), false, window, cx);
         user_field.update(cx, |u, cx| u.set_text(user, cx));
         let password = field(t("connect.optional"), true, window, cx);
-        let letters = Shared::get(cx).platform.free_drive_letters();
+        let letters = filemar_platform::current().free_drive_letters();
         Self {
             address: address_field,
             user: user_field,
@@ -110,7 +110,7 @@ impl ConnectServer {
     /// The parsed address, or why it cannot be connected here (a message).
     fn parsed(&self, cx: &App) -> Result<ServerAddress, String> {
         let address = ServerAddress::parse(self.address.read(cx).text()).map_err(|id| t(id).to_owned())?;
-        let schemes = Shared::get(cx).platform.server_schemes();
+        let schemes = filemar_platform::current().server_schemes();
         if address.remote("").is_none() && !schemes.contains(&address.scheme) {
             return Err(filemar_core::tf!("connect.scheme_not_here", address.scheme.name(), supported(schemes)));
         }
@@ -128,7 +128,7 @@ impl ConnectServer {
             self.connect_remote(remote, cx);
             return;
         }
-        let platform = Shared::get(cx).platform;
+        let platform = filemar_platform::current();
         let typed = self.address.read(cx).text().trim().to_owned();
         let request = ConnectRequest {
             address,
@@ -247,7 +247,7 @@ impl Render for ConnectServer {
         };
         let cancel = widgets::button("connect_cancel", t("common.cancel"), p)
             .on_click(cx.listener(|_, _, _, cx| cx.emit(ConnectEvent::Cancel)));
-        let mut schemes = Shared::get(cx).platform.server_schemes().to_vec();
+        let mut schemes = filemar_platform::current().server_schemes().to_vec();
         {
             use filemar_core::cloud::server::Scheme;
             schemes.extend([Scheme::Sftp, Scheme::Ftp, Scheme::Ftps]);
@@ -270,7 +270,7 @@ impl Render for ConnectServer {
                 cx.notify();
             }),
         );
-        let drives = Shared::get(cx).platform.capabilities().drive_letters;
+        let drives = filemar_platform::current().capabilities().drive_letters;
         let mut frame = modal::dialog_frame(m::CONFIRM_WIDTH + 60.0, p)
             .id("connect_server")
             .on_key_down(cx.listener(|_, e: &KeyDownEvent, _, cx| {

@@ -1,14 +1,12 @@
 //! About page: name, version, build number, platform and renderer.
 
-use super::SettingsDialog;
 use super::rows::Rows;
-use crate::shared::Shared;
 use crate::theme::metrics as m;
 use crate::widgets::controls::heading;
 use filemar_core::i18n::t;
-use gpui::{Context, FontWeight, ParentElement as _, Styled as _, div, px};
+use gpui::{FontWeight, ParentElement as _, Styled as _, div, px};
 
-pub fn rows(r: &mut Rows, renderer: &str, cx: &mut Context<SettingsDialog>) {
+pub fn rows(r: &mut Rows, renderer: &str) {
     let p = r.p;
     let name = filemar_core::APP_NAME;
     let version = filemar_core::VERSION;
@@ -22,7 +20,7 @@ pub fn rows(r: &mut Rows, renderer: &str, cx: &mut Context<SettingsDialog>) {
                 .child(div().text_color(p.text_secondary).child(t("prefs.fast_lightweight_file_manager"))),
         );
     }
-    let platform = Shared::get(cx).platform;
+    let platform = filemar_platform::current();
     r.section(t("prefs.version"));
     fact(r, t("prefs.version"), version);
     if !crate::BUILD.is_empty() {

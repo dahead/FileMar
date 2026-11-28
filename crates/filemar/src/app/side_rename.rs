@@ -144,7 +144,7 @@ impl Root {
         let shared = Shared::get(cx);
         let problem = match &r.target {
             Target::Item(_) => {
-                let rules = shared.platform.name_rules();
+                let rules = filemar_platform::current().name_rules();
                 rules.problem(rules.clean(text)).map(|p| p.message())
             }
             Target::Tag(old) => {
@@ -213,7 +213,7 @@ impl Root {
 
     /// Renames the folder or file at `path` from `original` to `text` on a worker; done, it goes on the undo stack.
     fn rename_side_item(&mut self, path: &Path, original: &str, text: &str, cx: &mut Context<Self>) {
-        let platform = Shared::get(cx).platform;
+        let platform = filemar_platform::current();
         let rules = platform.name_rules();
         let new = rules.clean(text).to_owned();
         let Some(folder) = path.parent().map(Path::to_path_buf) else { return };

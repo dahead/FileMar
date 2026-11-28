@@ -212,7 +212,7 @@ pub(crate) fn current_volumes(cx: &App) -> Arc<Vec<PathBuf>> {
 
 impl Drag {
     pub fn new(paths: Arc<[PathBuf]>, cx: &App) -> Self {
-        let case = crate::shared::Shared::get(cx).platform.path_case();
+        let case = filemar_platform::current().path_case();
         Drag {
             paths,
             dirs: Vec::new(),

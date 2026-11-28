@@ -61,7 +61,7 @@ impl Root {
             self.purge(n, cx);
             return;
         }
-        let trash = t(Shared::get(cx).platform.capabilities().trash_name);
+        let trash = t(filemar_platform::current().capabilities().trash_name);
         let (title, button) = match n {
             Some(1) => (t("ops.delete_item_permanently").to_owned(), t("common.delete").to_owned()),
             Some(n) => (tn!("ops.delete_these_items_permanently", n), tn!("ops.delete_items", n)),

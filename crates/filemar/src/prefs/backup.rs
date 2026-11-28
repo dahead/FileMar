@@ -134,7 +134,7 @@ impl Backup {
     /// Asks for an exported file and reads it; the question to replace the settings follows.
     fn import(&mut self, tx: UnboundedSender<Msg>, cx: &mut Context<SettingsDialog>) {
         self.start();
-        let case = Shared::get(cx).platform.path_case();
+        let case = filemar_platform::current().path_case();
         let options = PathPromptOptions {
             files: true,
             directories: false,
@@ -218,7 +218,7 @@ fn dialog_failed(e: impl std::fmt::Display) -> Done {
 pub fn folder_rows(r: &mut Rows, cx: &mut Context<SettingsDialog>) {
     let p = r.p;
     let shared = Shared::get(cx);
-    let (platform, config_dir) = (shared.platform, shared.config_dir.clone());
+    let (platform, config_dir) = (filemar_platform::current(), shared.config_dir.clone());
     r.section(t("prefs.settings_folder"));
     let folder = config_dir.to_string_lossy().into_owned();
     let label = t("prefs.open_settings_folder");

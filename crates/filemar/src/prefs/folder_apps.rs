@@ -4,7 +4,6 @@
 
 use super::rows::{Rows, update_settings, update_settings_typed};
 use super::{Msg, SettingsDialog};
-use crate::shared::Shared;
 use crate::theme::metrics as m;
 use crate::widgets::controls::{help_text, small_button};
 use crate::widgets::{InputEvent, TextInput, text_field};
@@ -93,7 +92,7 @@ pub fn rows(d: &mut SettingsDialog, r: &mut Rows, s: &Settings, window: &mut Win
     r.add(help_text(t("prefs.open_with_folders_help"), p));
     if d.folder_apps.found.is_none() && !d.folder_apps.looking {
         d.folder_apps.looking = true;
-        let (platform, tx) = (Shared::get(cx).platform, d.tx.clone());
+        let (platform, tx) = (filemar_platform::current(), d.tx.clone());
         crate::worker::spawn("folder-programs", move || {
             let _ = tx.unbounded_send(Msg::FolderPrograms(platform.folder_programs()));
         });

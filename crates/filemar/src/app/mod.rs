@@ -238,10 +238,9 @@ impl Root {
         let select = tab.pending_select.take();
         // The look the tab had (restored, duplicated); a new tab starts with the defaults.
         let look = tab.saved.look.clone();
-        let platform = Shared::get(cx).platform;
         let list = cx.new(|cx| {
             let settings = Shared::get(cx).settings.clone();
-            let mut list = FileList::new(platform, &settings, cx);
+            let mut list = FileList::new(&settings, cx);
             if let Some(look) = look {
                 list.set_tab_look(look, cx);
             }
@@ -265,7 +264,7 @@ impl Root {
         let Some(tab) = self.tabs.tabs.iter_mut().find(|t| t.id == tab_id) else { return };
         match event {
             ListEvent::Navigated { from, to } => {
-                let case = Shared::get(cx).platform.path_case();
+                let case = filemar_platform::current().path_case();
                 tab.history.navigated(from, to, case);
                 tab.set_path(to.clone());
                 cx.update_global::<Shared, _>(|shared, _| shared.visited(to));

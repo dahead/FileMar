@@ -66,7 +66,7 @@ impl Root {
         let folder_text = folder.to_string_lossy().into_owned();
         let env = |var: &str| std::env::var(var).ok();
         let Some(launch) = app.launch(&folder_text, PathStyle::native(), &env) else { return };
-        let platform = Shared::get(cx).platform;
+        let platform = filemar_platform::current();
         let name = app.name;
         super::external::on_worker("open-folder-with", cx, move || {
             let result = crate::archive::require_local(Path::new(&launch.working_dir))

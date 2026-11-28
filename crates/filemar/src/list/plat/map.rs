@@ -138,7 +138,7 @@ impl Plat {
             let current = p.path == vcx.core.folder();
             let visited = self.visited.contains(&p.path);
             if visited {
-                let fill = super::art::THEMES[self.theme_of(&vcx.read(), &p.path, pt.cx)].top;
+                let fill = super::art::THEMES[self.theme_of(&p.path, pt.cx)].top;
                 pt.circle_filled(c, tp::MAP_NODE, gpui::rgb(fill & 0xFF_FFFF));
             } else {
                 pt.circle_filled(c, tp::MAP_NODE, tp::PLATE_SOLID);

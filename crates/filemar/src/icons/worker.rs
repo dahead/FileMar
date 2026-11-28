@@ -9,7 +9,7 @@
 
 use filemar_core::folder_colors::Rgb;
 use filemar_core::place::LocalPath;
-use filemar_platform::{Image, PlaceIcon, Platform};
+use filemar_platform::{Image, PlaceIcon};
 use gpui::RenderImage;
 use std::collections::HashSet;
 use std::path::PathBuf;
@@ -87,15 +87,7 @@ impl Queue {
 }
 
 /// Starts `count` threads named `name-<n>` serving `queue`.
-pub fn spawn(
-    name: &str,
-    count: usize,
-    platform: &'static dyn Platform,
-    queue: Arc<Queue>,
-    live: Live,
-    tx: Sender<Done>,
-    wake: Wake,
-) {
+pub fn spawn(name: &str, count: usize, queue: Arc<Queue>, live: Live, tx: Sender<Done>, wake: Wake) {
     for n in 0..count {
         let (queue, live, tx, wake) = (queue.clone(), live.clone(), tx.clone(), wake.clone());
         let spawned = std::thread::Builder::new().name(format!("{name}-{n}")).spawn(move || {
@@ -103,7 +95,7 @@ pub fn spawn(
                 let request = queue.pop();
                 let stale = request.generation != 0
                     && !live.lock().unwrap_or_else(|e| e.into_inner()).contains(&request.generation);
-                let out = if stale { Output::Skipped } else { run_guarded(platform, request.job) };
+                let out = if stale { Output::Skipped } else { run_guarded(request.job) };
                 if tx.send(Done { key: request.key, generation: request.generation, out }).is_err() {
                     return;
                 }
@@ -117,16 +109,17 @@ pub fn spawn(
 }
 
 /// [`run`], turning a panic into "nothing found" so the thread survives it.
-fn run_guarded(platform: &dyn Platform, job: Job) -> Output {
+fn run_guarded(job: Job) -> Output {
     let name = matches!(job, Job::TypeName { .. });
-    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(platform, job))).unwrap_or(if name {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(job))).unwrap_or(if name {
         Output::Name(None)
     } else {
         Output::Image(None)
     })
 }
 
-fn run(platform: &dyn Platform, job: Job) -> Output {
+fn run(job: Job) -> Output {
+    let platform = filemar_platform::current();
     let image = match job {
         Job::Type { ext, dir, px } => platform.type_icon(&ext, dir, px),
         Job::Item { path, px } => platform.item_icon(&path, px),

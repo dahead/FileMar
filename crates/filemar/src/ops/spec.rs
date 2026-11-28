@@ -10,7 +10,6 @@ use filemar_core::job_queue::JobKind;
 use filemar_core::paths::PathCase;
 use filemar_core::tf;
 use filemar_core::tr_mark;
-use filemar_platform::Platform;
 use std::path::{Path, PathBuf};
 
 /// One file operation.
@@ -130,7 +129,8 @@ impl JobSpec {
     }
 
     /// Starts the job on its own thread. `ctx` answers the conflicts of copies and moves.
-    pub fn start(self, ctx: OpContext, platform: &'static dyn Platform) -> std::io::Result<Job> {
+    pub fn start(self, ctx: OpContext) -> std::io::Result<Job> {
+        let platform = filemar_platform::current();
         match self {
             JobSpec::Transfer { kind, sources, target } => {
                 let request = OpRequest { kind, sources, target };
@@ -163,13 +163,13 @@ impl JobSpec {
                 links_job(&sources, &target, &names, &symlink, p)
             }),
             JobSpec::Restore { ids } => {
-                Job::spawn(tr_mark!("common.restore"), move |c, p| super::trash_jobs::restore(&ids, platform, c, p))
+                Job::spawn(tr_mark!("common.restore"), move |c, p| super::trash_jobs::restore(&ids, c, p))
             }
-            JobSpec::Purge { ids, .. } => Job::spawn(tr_mark!("common.empty_trash"), move |c, p| {
-                super::trash_jobs::purge(ids.as_deref(), platform, c, p)
-            }),
+            JobSpec::Purge { ids, .. } => {
+                Job::spawn(tr_mark!("common.empty_trash"), move |c, p| super::trash_jobs::purge(ids.as_deref(), c, p))
+            }
             JobSpec::Rsync { pair, program, style } => {
-                Job::spawn("rsync", move |c, p| crate::sync::job::run(platform, &program, &pair, style, c, p))
+                Job::spawn("rsync", move |c, p| crate::sync::job::run(&program, &pair, style, c, p))
             }
             JobSpec::HardLinks { pairs } => {
                 let (files, trash) = (ctx.files, ctx.trash);

@@ -182,7 +182,7 @@ impl Root {
     /// The tabs showing a renamed or moved folder (`(from, to)`) or one below it show it under its new path, a tab
     /// not shown yet reads it there, and Back / Forward follow it.
     pub(super) fn lists_follow(&mut self, moved: &[(PathBuf, PathBuf)], cx: &mut Context<Self>) {
-        let case = Shared::get(cx).platform.path_case();
+        let case = filemar_platform::current().path_case();
         let rebase = |path: &Path| moved.iter().find_map(|(from, to)| case.rebase(path, from, to));
         for tab in &mut self.tabs.tabs {
             for (from, to) in moved {
@@ -206,7 +206,7 @@ impl Root {
     /// target may be on a file system the watcher does not see), and subfolders compared below them are compared
     /// again (undo and redo may change files deep inside).
     pub(super) fn refresh_folders(&mut self, folders: &[PathBuf], cx: &mut Context<Self>) {
-        let case = Shared::get(cx).platform.path_case();
+        let case = filemar_platform::current().path_case();
         for list in self.all_lists() {
             let shown = list.read(cx).folder().to_path_buf();
             if folders.iter().any(|f| case.path_key(f) == case.path_key(&shown)) {
@@ -240,7 +240,7 @@ impl Root {
     pub(super) fn reload_selecting(&mut self, created: &[&Path], cx: &mut Context<Self>) -> Option<PathBuf> {
         let first = created.first()?;
         let folder = first.parent()?;
-        let case = Shared::get(cx).platform.path_case();
+        let case = filemar_platform::current().path_case();
         let name = first.file_name().map(|n| n.to_os_string());
         for list in self.all_lists() {
             if case.path_key(list.read(cx).folder()) == case.path_key(folder) {
@@ -406,7 +406,7 @@ impl Root {
 
 /// The favorites at or below the renamed or moved paths (`(from, to)`) follow them; returns whether any changed.
 pub(super) fn favorites_follow(shared: &mut Shared, moved: &[(PathBuf, PathBuf)]) -> bool {
-    let case = shared.platform.path_case();
+    let case = filemar_platform::current().path_case();
     let settings = &mut shared.settings;
     let mut changed = false;
     for (from, to) in moved {

@@ -10,7 +10,7 @@ pub mod fetch;
 use filemar_core::control::Control;
 use filemar_core::settings::Settings;
 use filemar_core::update::{self, PackageKind, Release};
-use filemar_platform::{Installation, Platform};
+use filemar_platform::Installation;
 use std::path::PathBuf;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant};
@@ -63,7 +63,6 @@ struct Config {
 }
 
 struct Inner {
-    platform: &'static dyn Platform,
     /// How filemar is installed (`None`: a package manager owns it), looked up once.
     installation: Option<Installation>,
     state: Mutex<State>,
@@ -107,9 +106,9 @@ pub struct Updater {
 }
 
 impl Updater {
-    pub fn new(platform: &'static dyn Platform, settings: &Settings) -> Self {
+    pub fn new(settings: &Settings) -> Self {
+        let platform = filemar_platform::current();
         let inner = Arc::new(Inner {
-            platform,
             installation: platform.installation(),
             state: Mutex::new(State::default()),
             config: Mutex::new(Config::default()),
@@ -260,7 +259,7 @@ fn check_loop(inner: &Inner) {
             continue;
         }
         inner.set_phase(Phase::Checking);
-        let result = check::run(inner.platform, &sources, inner.package_kind());
+        let result = check::run(&sources, inner.package_kind());
         let phase = match result {
             Ok(Some(release)) if manual || release.version.to_string() != skipped => Phase::Available(release),
             Ok(_) => Phase::UpToDate,

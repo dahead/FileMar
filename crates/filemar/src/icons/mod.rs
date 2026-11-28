@@ -16,7 +16,7 @@ mod worker;
 
 use crate::list::FileList;
 use filemar_core::folder_colors::Rgb;
-use filemar_platform::{PlaceIcon, Platform};
+use filemar_platform::PlaceIcon;
 use futures::StreamExt as _;
 use gpui::{App, Global, RenderImage, WeakEntity, Window, WindowId};
 pub use item_at::{ItemAt, LocalItem};
@@ -95,12 +95,11 @@ impl Icons {
         if cx.has_global::<Icons>() {
             return;
         }
-        let platform = crate::shared::Shared::get(cx).platform;
         let (wake_tx, mut wake_rx) = futures::channel::mpsc::unbounded::<()>();
         let wake: worker::Wake = Arc::new(move || {
             let _ = wake_tx.unbounded_send(());
         });
-        let icons = Icons::new(platform, wake);
+        let icons = Icons::new(wake);
         cx.set_global(icons);
         cx.spawn(async move |cx| {
             while wake_rx.next().await.is_some() {
@@ -122,14 +121,14 @@ impl Icons {
         .detach();
     }
 
-    fn new(platform: &'static dyn Platform, wake: worker::Wake) -> Self {
+    fn new(wake: worker::Wake) -> Self {
         let queue = Arc::new(Queue::default());
         let thumbs = Arc::new(Queue::default());
         let live = Live::default();
         let (tx, rx) = channel();
         let (n, t) = (worker::ICON_WORKERS, worker::THUMB_WORKERS);
-        worker::spawn("icons", n, platform, queue.clone(), live.clone(), tx.clone(), wake.clone());
-        worker::spawn("thumbs", t, platform, thumbs.clone(), live.clone(), tx, wake);
+        worker::spawn("icons", n, queue.clone(), live.clone(), tx.clone(), wake.clone());
+        worker::spawn("thumbs", t, thumbs.clone(), live.clone(), tx, wake);
         Self {
             queue,
             thumbs,

@@ -121,7 +121,7 @@ impl Root {
     fn list_menu(&mut self, at: Point<Pixels>, native: bool, window: &mut Window, cx: &mut Context<Self>) {
         let Some(list) = self.active_list() else { return };
         let (has_selection, read_only) = (list.read(cx).has_selection(), list.read(cx).is_read_only());
-        if has_selection && native && !read_only && Shared::get(cx).platform.capabilities().native_menu {
+        if has_selection && native && !read_only && filemar_platform::current().capabilities().native_menu {
             self.show_native_menu(window, cx);
             return;
         }
@@ -258,7 +258,7 @@ impl MenuBuilder<'_> {
         }
         self.custom_submenu(5);
         self.network_entry(6);
-        if Shared::get(self.cx).platform.capabilities().native_menu {
+        if filemar_platform::current().capabilities().native_menu {
             self.entry(6, Cmd::ShowMoreOptions);
         }
         self.entry(6, Cmd::Properties);
@@ -304,12 +304,12 @@ impl MenuBuilder<'_> {
         let entry = match remote {
             Some(remote) if disconnected => MenuEntry::item(t("common.reconnect"), move |_, cx| {
                 let shared = Shared::get(cx);
-                shared.network.connect(shared.platform, path.clone(), Some(remote.clone()));
+                shared.network.connect(path.clone(), Some(remote.clone()));
             }),
             _ if disconnected => return,
             _ => MenuEntry::item(t("common.disconnect"), move |_, cx| {
                 let shared = Shared::get(cx);
-                shared.network.connect(shared.platform, path.clone(), None);
+                shared.network.connect(path.clone(), None);
             }),
         };
         self.push(group, entry);

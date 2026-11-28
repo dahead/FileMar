@@ -6,7 +6,7 @@ use crate::persist::{self, Saver};
 use filemar_core::session::Session;
 use filemar_core::settings::Settings;
 use filemar_core::terminal::shell::ShellInfo;
-use filemar_platform::{Location, Platform};
+use filemar_platform::Location;
 use gpui::{App, Global};
 use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
@@ -15,7 +15,6 @@ use std::sync::{Arc, OnceLock};
 pub type Repaint = Arc<dyn Fn() + Send + Sync>;
 
 pub struct Shared {
-    pub platform: &'static dyn Platform,
     pub settings: Settings,
     settings_saver: Saver<Settings>,
     /// Bumped with every settings change, so every window can follow it.
@@ -66,13 +65,8 @@ pub struct SettingsNotice {
 impl Global for Shared {}
 
 impl Shared {
-    pub fn new(
-        platform: &'static dyn Platform,
-        mut settings: Settings,
-        session: Session,
-        config_dir: PathBuf,
-        repaint: Repaint,
-    ) -> Self {
+    pub fn new(mut settings: Settings, session: Session, config_dir: PathBuf, repaint: Repaint) -> Self {
+        let platform = filemar_platform::current();
         let locations = Arc::new(OnceLock::new());
         let cell = locations.clone();
         let _ = std::thread::Builder::new().name("locations".into()).spawn(move || {
@@ -83,19 +77,18 @@ impl Shared {
         let _ = std::thread::Builder::new().name("shells".into()).spawn(move || {
             let _ = cell.set(platform.shells());
         });
-        crate::commands::set_platform(platform);
+        crate::commands::set_platform();
         let system_language = platform.ui_language();
         apply_global(&settings, &system_language);
         // The first start names Finder's color tags in the UI language; they are saved with the next change.
         settings.tags.get_or_insert_with(filemar_core::tags::defaults);
-        let update = crate::update::Updater::new(platform, &settings);
+        let update = crate::update::Updater::new(&settings);
         // Servers coming and going redraw the windows (the navigation pane's Network section).
         let redraw = repaint.clone();
         filemar_remote::hub().on_change(move || redraw());
-        let network = crate::network::NetworkMonitor::start(platform, repaint);
+        let network = crate::network::NetworkMonitor::start(repaint);
         network.set_pair_folders(pair_folders(&settings));
         Self {
-            platform,
             settings,
             settings_saver: persist::settings_saver(config_dir.clone()),
             settings_version: 0,
@@ -129,7 +122,7 @@ impl Shared {
         let mut cache = self.places.borrow_mut();
         if cache.built != Some(key) {
             cache.built = Some(key);
-            let case = self.platform.path_case();
+            let case = filemar_platform::current().path_case();
             let places = crate::places::Places::build(locations.map_or(&[][..], Vec::as_slice), &net, case);
             if places != *cache.places {
                 cache.places = Arc::new(places);
@@ -179,7 +172,7 @@ impl Shared {
 
     /// Records a visited folder for the recent folders list.
     pub fn visited(&mut self, folder: &std::path::Path) {
-        let case = self.platform.path_case();
+        let case = filemar_platform::current().path_case();
         self.session.recent_folders.visit(&folder.to_string_lossy(), case);
     }
 }

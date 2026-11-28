@@ -5,7 +5,6 @@
 
 use super::Root;
 use crate::drop::FileDrag;
-use crate::shared::Shared;
 use filemar_platform::dnd::{DropEffect, DropEffects};
 use gpui::{App, Bounds, Context, DragMoveEvent, ExternalDragPayload, FileDragPaths, Point, Window};
 use std::sync::{Arc, Mutex};
@@ -51,7 +50,7 @@ impl Root {
                 let _ = tx.send(effect);
             }
         });
-        match Shared::get(cx).platform.start_file_drag(&paths, allowed, ended) {
+        match filemar_platform::current().start_file_drag(&paths, allowed, ended) {
             Ok(()) => {
                 cx.stop_active_drag(window);
                 // A target that moved the files: the lists showing their folder read it again.

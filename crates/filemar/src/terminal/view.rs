@@ -159,7 +159,6 @@ impl Element for TerminalElement {
         let (font, cell) = metrics(window);
         let (cols, rows) = grid_size(bounds, cell);
         let shared = Shared::get(cx);
-        let platform = shared.platform;
         // Only a session that has not started yet needs the shells.
         let shells = if self.session.read(cx).started() { None } else { shared.shell_list() };
         let colors = Colors::new(self.palette);
@@ -172,7 +171,7 @@ impl Element for TerminalElement {
                 }
                 s.view.size = Some(size);
             }
-            s.ensure_started(platform, shells.as_deref(), size);
+            s.ensure_started(shells.as_deref(), size);
             let scale = window.scale_factor();
             let snap = |v: Pixels| px((f32::from(v) * scale).round() / scale);
             let origin =

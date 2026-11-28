@@ -29,7 +29,7 @@ impl Root {
         }
         let now: Vec<(String, String)> =
             shared.settings.saved_searches.iter().map(|s| (s.id.clone(), s.name.clone())).collect();
-        let case = shared.platform.path_case();
+        let case = filemar_platform::current().path_case();
         let old = std::mem::replace(&mut self.chrome.searches_seen, (shared.settings_version, now)).1;
         let seen = &self.chrome.searches_seen.1;
         let renamed = old.iter().filter_map(|(id, name)| {

@@ -34,7 +34,7 @@ impl Root {
         // The jobs view becomes a folder tab, a folder tab the jobs view (its list or view is made before the next
         // frame), as with Back and Forward.
         if self.tabs.active_tab().is_jobs() || crate::archive::kind_of(&path).is_jobs() {
-            let case = Shared::get(cx).platform.path_case();
+            let case = filemar_platform::current().path_case();
             let tab = self.tabs.active_tab_mut();
             let from = tab.path().to_path_buf();
             tab.history.navigated(&from, &path, case);
@@ -204,12 +204,12 @@ impl Root {
             // On a worker, then the monitor checks again; an error goes to the status bar.
             SideAction::Reconnect(path, remote) => {
                 let shared = Shared::get(cx);
-                shared.network.connect(shared.platform, path, Some(remote));
+                shared.network.connect(path, Some(remote));
             }
             SideAction::Disconnect(path) if super::remote_connect::disconnect(&path) => {}
             SideAction::Disconnect(path) => {
                 let shared = Shared::get(cx);
-                shared.network.connect(shared.platform, path, None);
+                shared.network.connect(path, None);
             }
             SideAction::HideCloud(id) => settings(cx, &|s| s.cloud.set_account_hidden(&id, true)),
             SideAction::RefreshCloud => Shared::get(cx).network.refresh_cloud(),
@@ -283,7 +283,7 @@ impl Root {
     /// The recent folders drop-down at the right end of the address bar (Alt+Down).
     pub(super) fn open_recent_menu(&mut self, at: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
         let shared = Shared::get(cx);
-        let case = shared.platform.path_case();
+        let case = filemar_platform::current().path_case();
         let current = self.tabs.active_tab().path().to_string_lossy().into_owned();
         let recent: Vec<String> =
             shared.session.recent_folders.menu(&current, MENU_FOLDERS, case).map(str::to_owned).collect();

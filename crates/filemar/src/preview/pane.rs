@@ -33,7 +33,7 @@ impl PreviewPane {
     pub fn new(cx: &mut Context<Self>) -> Self {
         let shared = Shared::get(cx);
         let native = shared.settings.pane_system_previews;
-        PreviewPane { preview: Preview::new(shared.platform, native, cx), native: None, covered: false }
+        PreviewPane { preview: Preview::new(native, cx), native: None, covered: false }
     }
 
     /// Whether something of filemar's lies over the pane (the native preview hides meanwhile).

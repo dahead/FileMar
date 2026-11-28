@@ -45,7 +45,7 @@ impl Root {
 
     fn revert(&mut self, entry: UndoEntry, redo: bool, window: &mut Window, cx: &mut Context<Self>) {
         self.fops.undo_running = true;
-        let platform = Shared::get(cx).platform;
+        let platform = filemar_platform::current();
         let name = if redo { "redo" } else { "undo" };
         let work = move || {
             let (attrs, tags) = (platform.attributes(), platform.tags());

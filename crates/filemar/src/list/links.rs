@@ -75,7 +75,7 @@ impl FileList {
     pub fn create_shortcuts(&mut self) {
         let targets = self.selected_paths();
         let Some(dir) = self.core.place().local_folder().filter(|_| !targets.is_empty()).cloned() else { return };
-        let (platform, send) = (self.core.platform, self.sender());
+        let (platform, send) = (filemar_platform::current(), self.sender());
         let lnk = platform.capabilities().shell_links;
         let _ = std::thread::Builder::new().name("create-link".into()).spawn(move || {
             for target in targets {
@@ -109,7 +109,7 @@ impl FileList {
             [one] => one.clone(),
             _ => self.core.folder().to_path_buf(),
         };
-        let (platform, send) = (self.core.platform, self.sender());
+        let (platform, send) = (filemar_platform::current(), self.sender());
         let _ = std::thread::Builder::new().name("open-terminal".into()).spawn(move || {
             let opened = crate::archive::require_local(&dir).and_then(|dir| platform.open_terminal(&dir));
             if let Err(e) = opened {

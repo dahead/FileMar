@@ -7,7 +7,6 @@ use filemar_core::cloud::{SyncRun, rsync::Direction};
 use filemar_core::control::Control;
 use filemar_core::file_ops::{JobResult, OpError, OpOutcome, Phase, Progress};
 use filemar_core::i18n::t;
-use filemar_platform::Platform;
 use std::io::Read as _;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
@@ -19,7 +18,8 @@ const CANCEL_POLL: Duration = Duration::from_millis(100);
 
 /// The rsync process of `pair` (`dry_run`: the preview), with the program's folder first in the `PATH` so a
 /// Windows build finds its own ssh.
-fn command(platform: &dyn Platform, program: &Path, pair: &SyncPair, dry_run: bool, style: PathStyle) -> Command {
+fn command(program: &Path, pair: &SyncPair, dry_run: bool, style: PathStyle) -> Command {
+    let platform = filemar_platform::current();
     let mut command = Command::new(program);
     platform.hide_console(&mut command);
     if let Some(dir) = program.parent() {
@@ -91,17 +91,10 @@ fn failure(pair: &SyncPair, code: Option<i32>, stderr: &str) -> String {
 }
 
 /// Runs `pair` as an operations-panel job; records the run as the pair's last one.
-pub fn run(
-    platform: &'static dyn Platform,
-    program: &Path,
-    pair: &SyncPair,
-    style: PathStyle,
-    control: &Control,
-    progress: &Progress,
-) -> JobResult {
+pub fn run(program: &Path, pair: &SyncPair, style: PathStyle, control: &Control, progress: &Progress) -> JobResult {
     let target = PathBuf::from(if pair.direction == Direction::Upload { &pair.remote } else { &pair.local });
     let mut outcome = OpOutcome::default();
-    let result = run_process(platform, program, pair, style, control, progress);
+    let result = run_process(program, pair, style, control, progress);
     let message = match &result {
         Ok(()) => String::new(),
         Err(e) => e.clone(),
@@ -117,15 +110,13 @@ pub fn run(
 }
 
 fn run_process(
-    platform: &'static dyn Platform,
     program: &Path,
     pair: &SyncPair,
     style: PathStyle,
     control: &Control,
     progress: &Progress,
 ) -> Result<(), String> {
-    let mut child =
-        command(platform, program, pair, false, style).spawn().map_err(|e| format!("{}: {e}", program.display()))?;
+    let mut child = command(program, pair, false, style).spawn().map_err(|e| format!("{}: {e}", program.display()))?;
     progress.set_phase(Phase::Running);
     progress.set_counting(true);
     progress.set_current(Path::new(&pair.local));
@@ -167,8 +158,8 @@ fn run_process(
 }
 
 /// The preview: a dry run of `pair` (blocking, on a worker).
-pub fn dry_run(platform: &dyn Platform, program: &Path, pair: &SyncPair, style: PathStyle) -> Result<DryRun, String> {
-    let mut command = command(platform, program, pair, true, style);
+pub fn dry_run(program: &Path, pair: &SyncPair, style: PathStyle) -> Result<DryRun, String> {
+    let mut command = command(program, pair, true, style);
     let out = command.output().map_err(|e| format!("{}: {e}", program.display()))?;
     if !out.status.success() {
         return Err(failure(pair, out.status.code(), &String::from_utf8_lossy(&out.stderr)));

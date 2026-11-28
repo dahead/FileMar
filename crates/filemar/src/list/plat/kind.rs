@@ -24,11 +24,11 @@ impl Plat {
         }
         if vcx.is_loading() {
             // Until the folder is read, the kind it had the last time.
-            self.theme = self.theme_of(&vcx.read(), vcx.core.folder(), cx);
+            self.theme = self.theme_of(vcx.core.folder(), cx);
             return;
         }
         self.theme_for = Some(key);
-        let path_key = vcx.core.platform.path_case().path_key(vcx.core.folder());
+        let path_key = filemar_platform::current().path_case().path_key(vcx.core.folder());
         let content = self.content(&vcx.read(), cx);
         let shared = Shared::get(cx);
         let before = shared.session.plat_kinds.get(&path_key);
@@ -68,12 +68,12 @@ impl Plat {
                 _ => {}
             }
         }
-        content.downloads = self.is_downloads(vcx, vcx.core.folder(), cx);
+        content.downloads = self.is_downloads(vcx.core.folder(), cx);
         content
     }
 
-    fn is_downloads(&self, vcx: &ViewRead<'_>, folder: &Path, cx: &gpui::App) -> bool {
-        let case = vcx.core.platform.path_case();
+    fn is_downloads(&self, folder: &Path, cx: &gpui::App) -> bool {
+        let case = filemar_platform::current().path_case();
         let key = case.path_key(folder);
         let locations = Shared::get(cx).locations.get();
         locations
@@ -81,8 +81,8 @@ impl Plat {
     }
 
     /// The theme a folder the view showed before has (its remembered kind, else the default family).
-    pub(super) fn theme_of(&self, vcx: &ViewRead<'_>, path: &Path, cx: &gpui::App) -> usize {
-        let key = vcx.core.platform.path_case().path_key(path);
+    pub(super) fn theme_of(&self, path: &Path, cx: &gpui::App) -> usize {
+        let key = filemar_platform::current().path_case().path_key(path);
         let family = Shared::get(cx).session.plat_kinds.get(&key).unwrap_or(Family::Outdoor);
         art::theme_for(family, super::hash_of(path) as u32)
     }

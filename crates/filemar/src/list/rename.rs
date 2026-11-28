@@ -119,7 +119,7 @@ impl FileList {
     }
 
     fn check_rename(&mut self, cx: &mut Context<Self>) {
-        let rules = self.core.platform.name_rules();
+        let rules = filemar_platform::current().name_rules();
         let Some(r) = &mut self.rename else { return };
         let Some((input, _)) = &r.input else { return };
         let text = input.read(cx).text();
@@ -156,14 +156,14 @@ impl FileList {
     }
 
     fn commit_rename(&mut self, item: ItemIx, original: String, text: &str) {
-        let rules = self.core.platform.name_rules();
+        let rules = filemar_platform::current().name_rules();
         let new = rules.clean(text).to_owned();
         if new == original || rules.problem(&new).is_some() {
             return;
         }
         let folder = self.item_folder(item);
         let from = self.item_path(item);
-        let case_only = self.core.platform.path_case().eq(&new, &original);
+        let case_only = filemar_platform::current().path_case().eq(&new, &original);
         let send = self.sender();
         let _ = std::thread::Builder::new().name("rename".into()).spawn(move || {
             let result = crate::ops::rename::rename_item(&folder, &from, &original, &new, case_only);

@@ -47,7 +47,8 @@ impl CommandLine {
 
 /// The command line, read like Explorer's and resolved; `None` when it was handed to the system's file manager
 /// (Control Panel and other locations filemar cannot show), so this process ends.
-pub fn command_line(platform: &dyn filemar_platform::Platform) -> Option<CommandLine> {
+pub fn command_line() -> Option<CommandLine> {
+    let platform = filemar_platform::current();
     let raw = platform.raw_command_line();
     let argv = || std::env::args_os().skip(1).map(|a| a.to_string_lossy().into_owned());
     let tokens = match &raw {

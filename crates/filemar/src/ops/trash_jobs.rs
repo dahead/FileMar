@@ -4,7 +4,7 @@
 use filemar_core::control::Control;
 use filemar_core::file_ops::{JobResult, OpError, OpOutcome, Phase, Progress};
 use filemar_core::i18n::t;
-use filemar_platform::{Platform, TrashPurged, TrashRestored};
+use filemar_platform::{TrashPurged, TrashRestored};
 use std::ffi::OsString;
 use std::path::PathBuf;
 
@@ -14,7 +14,8 @@ fn error(outcome: &mut OpOutcome, path: PathBuf, message: impl Into<String>) {
 
 /// Restores the trash items whose ids are in `ids`, one by one, so each failure is reported for its item, with one
 /// listing of the trash for all of them. An item whose original place is taken stays in the trash.
-pub fn restore(ids: &[OsString], platform: &dyn Platform, control: &Control, progress: &Progress) -> JobResult {
+pub fn restore(ids: &[OsString], control: &Control, progress: &Progress) -> JobResult {
+    let platform = filemar_platform::current();
     let mut outcome = OpOutcome::default();
     progress.set_totals(0, ids.len() as u64);
     progress.set_phase(Phase::Running);
@@ -41,7 +42,8 @@ pub fn restore(ids: &[OsString], platform: &dyn Platform, control: &Control, pro
 
 /// Deletes the trash items `ids` for good (`None`: everything, empties the trash), one by one, so the card shows
 /// how far it is and Cancel stops between items.
-pub fn purge(ids: Option<&[OsString]>, platform: &dyn Platform, control: &Control, progress: &Progress) -> JobResult {
+pub fn purge(ids: Option<&[OsString]>, control: &Control, progress: &Progress) -> JobResult {
+    let platform = filemar_platform::current();
     let mut outcome = OpOutcome::default();
     // Until the trash is listed the card shows it is still looking (scanning).
     let listed = platform.trash_purge_each(ids, &mut |what| {

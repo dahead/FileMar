@@ -236,7 +236,7 @@ impl Root {
     fn shell_to_folder_tab(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
         let Some(session) = self.tabs.active_tab_mut().terms.remove(index) else { return };
         let folder = session.read(cx).folder();
-        let target = self.folder_tab_for(&folder, cx);
+        let target = self.folder_tab_for(&folder);
         let target_id = self.tabs.tabs[target].id;
         let terms = &mut self.tabs.tabs[target].terms;
         terms.add(session.clone());
@@ -251,8 +251,8 @@ impl Root {
 
     /// The folder tab a shell from a shell tab moves to: the one showing `folder`, else the nearest folder tab to the
     /// left (then right) of the active tab, else a new folder tab for `folder` next to it.
-    fn folder_tab_for(&mut self, folder: &std::path::Path, cx: &Context<Self>) -> usize {
-        let case = Shared::get(cx).platform.path_case();
+    fn folder_tab_for(&mut self, folder: &std::path::Path) -> usize {
+        let case = filemar_platform::current().path_case();
         let key = case.path_key(folder);
         let tabs = &self.tabs.tabs;
         let is_folder_tab = |i: usize| !tabs[i].terms.shell_tab;
@@ -368,7 +368,7 @@ impl Root {
         let Some(shells) = shared.shell_list() else { return };
         let Some(shell) = filemar_core::terminal::shell::find(&shells, &shared.settings.default_shell) else { return };
         // A shell program the system has installed.
-        let (platform, exe) = (shared.platform, LocalPath::from_system(shell.program.clone()));
+        let (platform, exe) = (filemar_platform::current(), LocalPath::from_system(shell.program.clone()));
         let _ = std::thread::Builder::new().name("run-as-user".into()).spawn(move || {
             if let Err(e) = platform.run_as_user(&exe) {
                 crate::notice::error(filemar_core::tf!("terminal.cannot_start_another_user", exe.display(), e));

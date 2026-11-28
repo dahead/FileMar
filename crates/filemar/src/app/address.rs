@@ -81,7 +81,8 @@ impl Root {
         let text = edit.input.read(cx).text().to_owned();
         let Some(dir) = edit.completion.update(&text, &folder) else { return };
         let shared = Shared::get(cx);
-        let task = picker::read_in_thread(dir.clone(), shared.settings.show_hidden, shared.platform.dir_reader());
+        let task =
+            picker::read_in_thread(dir.clone(), shared.settings.show_hidden, filemar_platform::current().dir_reader());
         cx.spawn(async move |root, cx| {
             let result = task.await;
             let _ = root.update(cx, |root, cx| {
@@ -182,7 +183,7 @@ impl Root {
                 self.open_menu(vec![loading], at, window, cx);
             }
         }
-        let task = picker::read_in_thread(folder.clone(), hidden, Shared::get(cx).platform.dir_reader());
+        let task = picker::read_in_thread(folder.clone(), hidden, filemar_platform::current().dir_reader());
         cx.spawn_in(window, async move |root, cx| {
             let result = task.await;
             let _ = root.update_in(cx, |root, window, cx| {

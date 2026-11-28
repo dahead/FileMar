@@ -58,7 +58,7 @@ impl FileList {
         }
         let here = places.children(self.core.folder());
         if !here.is_empty() {
-            let case = self.core.platform.path_case();
+            let case = filemar_platform::current().path_case();
             for i in self.core.listing.ixs() {
                 let name = self.core.listing.os_name(i);
                 if self.core.listing.item(i).is_dir()
@@ -101,7 +101,7 @@ impl FileList {
             return cloud;
         }
         let Some(locations) = (if net.ready { Some(&net.cloud) } else { self.locations.get() }) else { return false };
-        let case = self.core.platform.path_case();
+        let case = filemar_platform::current().path_case();
         let cloud = locations.iter().any(|l| l.sync_state && case.is_under(self.core.folder(), &l.path));
         self.cloud = Some((cloud, version));
         cloud

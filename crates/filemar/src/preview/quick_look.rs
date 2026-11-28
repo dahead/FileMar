@@ -45,7 +45,7 @@ impl QuickLook {
     /// Quick look of one window; attaches the system's preview host to `window` where there is one.
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let native = NativeSlot::attach(window, cx);
-        QuickLook { open: false, preview: Preview::new(Shared::get(cx).platform, true, cx), anim: None, t: 0.0, native }
+        QuickLook { open: false, preview: Preview::new(true, cx), anim: None, t: 0.0, native }
     }
 
     pub fn is_open(&self) -> bool {

@@ -17,7 +17,6 @@ pub mod view;
 use filemar_core::place::LocalPath;
 use filemar_core::terminal::shell::{self, ShellFamily, ShellInfo};
 use filemar_core::terminal::{DEFAULT_SCROLLBACK, Modes, Term};
-use filemar_platform::Platform;
 use filemar_platform::pty::PtySize;
 use gpui::{
     App, AppContext as _, Context, CursorStyle, Entity, EventEmitter, FocusHandle, Global, InteractiveElement as _,
@@ -125,7 +124,7 @@ impl TermSession {
     }
 
     /// Starts the shell once the shells are known and the view has its size (called when the view is laid out).
-    pub fn ensure_started(&mut self, platform: &'static dyn Platform, shells: Option<&[ShellInfo]>, size: PtySize) {
+    pub fn ensure_started(&mut self, shells: Option<&[ShellInfo]>, size: PtySize) {
         if self.started() {
             return;
         }
@@ -136,7 +135,7 @@ impl TermSession {
         };
         self.shell_id = info.id.clone();
         io::lock(&self.term).resize(size.cols as usize, size.rows as usize);
-        let tx = io::start(platform, info.clone(), self.dir.clone(), size, self.term.clone(), self.shared.clone());
+        let tx = io::start(info.clone(), self.dir.clone(), size, self.term.clone(), self.shared.clone());
         self.shell = Some(info);
         self.tx = Some(tx);
     }

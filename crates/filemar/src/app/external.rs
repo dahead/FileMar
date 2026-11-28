@@ -63,7 +63,7 @@ impl Root {
             }
             return;
         };
-        let platform = Shared::get(cx).platform;
+        let platform = filemar_platform::current();
         if platform.capabilities().open_with_dialog {
             let notify = self.edit_notify(cx);
             on_worker("open-with", cx, move || {
@@ -81,7 +81,7 @@ impl Root {
     /// as a submenu next time.
     pub(super) fn prefetch_open_with(&mut self, cx: &mut Context<Self>) {
         let Some(path) = self.single_selected_file(cx) else { return };
-        let platform = Shared::get(cx).platform;
+        let platform = filemar_platform::current();
         let ext = extension(&path);
         if platform.capabilities().open_with_dialog || self.fops.open_with.contains_key(&ext) {
             return;
@@ -89,7 +89,7 @@ impl Root {
         crate::worker::run(
             cx,
             "open-with",
-            move || sorted_apps(platform, &path),
+            move || sorted_apps(&path),
             |root, apps, _| {
                 if let Some(apps) = apps {
                     root.fops.open_with.insert(ext, apps);
@@ -102,15 +102,14 @@ impl Root {
     pub(super) fn open_with_submenu(&self, cx: &mut Context<Self>) -> Option<MenuEntry> {
         let path = self.single_selected_file(cx)?;
         let apps = self.fops.open_with.get(&extension(&path))?;
-        let platform = Shared::get(cx).platform;
-        let entries = app_entries(&path, apps, platform, self.edit_notify(cx), cx.entity());
+        let entries = app_entries(&path, apps, self.edit_notify(cx), cx.entity());
         Some(MenuEntry::submenu(t("app.open_with"), entries))
     }
 
     /// Run as administrator / Open in the system file manager.
     pub(super) fn run_as_admin(&mut self, cx: &mut Context<Self>) {
         let Some(path) = self.single_selected_file(cx) else { return };
-        let platform = Shared::get(cx).platform;
+        let platform = filemar_platform::current();
         on_worker("open-external", cx, move || {
             let result = require_local(&path).and_then(|local| platform.run_as_admin(&local, ParentWindow(0)));
             result.err().map(|e| tf!("common.cannot_open", path.display(), e))
@@ -126,7 +125,7 @@ impl Root {
 
     /// Opens `folder` with the system's file manager (on a worker; errors in the status bar).
     pub(super) fn open_folder_externally(&mut self, folder: PathBuf, cx: &mut Context<Self>) {
-        let platform = Shared::get(cx).platform;
+        let platform = filemar_platform::current();
         on_worker("open-external", cx, move || {
             let result = require_local(&folder).and_then(|local| platform.open(&local, ParentWindow(0)));
             result.err().map(|e| tf!("common.cannot_open", folder.display(), e))
@@ -145,7 +144,7 @@ impl Root {
 
     /// Opens the system's terminal in `dir`.
     pub(super) fn terminal_at(&mut self, dir: PathBuf, cx: &mut Context<Self>) {
-        let platform = Shared::get(cx).platform;
+        let platform = filemar_platform::current();
         on_worker("open-terminal", cx, move || {
             let result = require_local(&dir).and_then(|local| platform.open_terminal(&local));
             result.err().map(|e| tf!("common.cannot_open_terminal", e))
@@ -162,7 +161,7 @@ impl Root {
             return;
         }
         let dir = list.folder().to_path_buf();
-        let platform = Shared::get(cx).platform;
+        let platform = filemar_platform::current();
         let lnk = platform.capabilities().shell_links;
         let work = move || {
             let mut created = Vec::new();
@@ -212,7 +211,7 @@ impl Root {
         let scale = window.scale_factor();
         let at = window.bounds().origin + window.mouse_position();
         let at = ((f32::from(at.x) * scale).round() as i32, (f32::from(at.y) * scale).round() as i32);
-        let platform = Shared::get(cx).platform;
+        let platform = filemar_platform::current();
         let parent = match super::frame::native_window(window).map(|native| native.window) {
             Some(raw_window_handle::RawWindowHandle::Win32(handle)) => ParentWindow(handle.hwnd.get()),
             _ => ParentWindow::default(),
@@ -254,7 +253,7 @@ impl Root {
         let items: Vec<(&str, bool)> = targets.iter().map(|(p, d)| (p.as_str(), *d)).collect();
         let env = |var: &str| std::env::var(var).ok();
         let launches = command.launches(&items, &folder, PathStyle::native(), &env);
-        let platform = Shared::get(cx).platform;
+        let platform = filemar_platform::current();
         let (name, elevated) = (command.name.clone(), command.run_as_admin);
         on_worker("custom-command", cx, move || {
             for launch in launches {
@@ -318,7 +317,8 @@ impl Root {
 }
 
 /// The applications for `path`, the default one first.
-fn sorted_apps(platform: &'static dyn filemar_platform::Platform, path: &Path) -> Vec<AppInfo> {
+fn sorted_apps(path: &Path) -> Vec<AppInfo> {
+    let platform = filemar_platform::current();
     let mut apps = platform.apps_for(path);
     apps.sort_by_key(|a| (!a.is_default, a.name.to_lowercase()));
     apps
@@ -328,10 +328,10 @@ fn sorted_apps(platform: &'static dyn filemar_platform::Platform, path: &Path) -
 fn app_entries(
     path: &Path,
     apps: &[AppInfo],
-    platform: &'static dyn filemar_platform::Platform,
     notify: Option<crate::remote_files::Notify>,
     root: gpui::Entity<Root>,
 ) -> Vec<MenuEntry> {
+    let platform = filemar_platform::current();
     if apps.is_empty() {
         return vec![MenuEntry::note(t("common.no_application_file_type"))];
     }

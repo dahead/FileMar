@@ -52,7 +52,7 @@ fn fetch(inner: &Inner, id: u64, release: &Release, download: &Path, control: &C
     let mut out = Limited::new(progress, update::size_limit(release.package.size));
     let url = &release.package.url;
     let result = if update::is_web(url) {
-        inner.platform.download(url, &mut out, control)
+        filemar_platform::current().download(url, &mut out, control)
     } else {
         copy_file(Path::new(url), &mut out, control)
     };

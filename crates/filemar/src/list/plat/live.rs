@@ -207,8 +207,12 @@ impl Plat {
             show_hidden: vcx.core.show_hidden,
             mounted_tops: true,
         };
-        let (send, reader, root, hidden) =
-            (vcx.core.sender(), vcx.core.platform.dir_reader(), vcx.core.folder().to_path_buf(), vcx.core.show_hidden);
+        let (send, reader, root, hidden) = (
+            vcx.core.sender(),
+            filemar_platform::current().dir_reader(),
+            vcx.core.folder().to_path_buf(),
+            vcx.core.show_hidden,
+        );
         let _ = std::thread::Builder::new().name("plat-scan".into()).spawn(move || {
             let mut found = Found::default();
             if !tops.is_empty() {

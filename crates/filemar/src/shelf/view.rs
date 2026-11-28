@@ -288,7 +288,7 @@ impl ShelfView {
         if shelf.is_empty() {
             return header + EMPTY_HEIGHT;
         }
-        let groups = shelf.groups(Shared::get(cx).platform.path_case()).len() as f32;
+        let groups = shelf.groups(filemar_platform::current().path_case()).len() as f32;
         let rows = groups * m::SHELF_GROUP_HEIGHT + shelf.len() as f32 * m::SHELF_ROW_HEIGHT + 4.0;
         let note = if super::missing_count(cx) > 0 { FOOTER_LINE + FOOTER_GAP } else { 0.0 };
         let footer = 2.0 * m::SHELF_PAD + FOOTER_LINE + FOOTER_GAP + m::CONTROL_HEIGHT + note + 1.0;
@@ -306,7 +306,7 @@ impl Render for ShelfView {
         let settings = &Shared::get(cx).settings;
         let p = theme::palette(settings.theme, window);
         let duration = crate::anim::duration(m::MOTION_MOVE, settings);
-        let case = Shared::get(cx).platform.path_case();
+        let case = filemar_platform::current().path_case();
         let now = crate::anim::now();
         let items = super::get(cx).items().to_vec();
         self.rows.sync(&items, now, duration);

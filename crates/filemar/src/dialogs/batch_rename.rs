@@ -8,7 +8,6 @@ use crate::widgets::{InputEvent, TextInput};
 
 use filemar_core::i18n::t;
 use filemar_core::rename::{self, FolderContext, RenameOptions, RenamePreview, RenameResult, RenameSource};
-use filemar_platform::Platform;
 use gpui::{App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, Subscription, Window};
 use std::collections::HashSet;
 use std::path::PathBuf;
@@ -24,7 +23,6 @@ pub enum RenameOutcome {
 }
 
 pub struct BatchRename {
-    platform: &'static dyn Platform,
     folder: PathBuf,
     pub(super) sources: Vec<RenameSource>,
     /// Name keys (case rules of the platform) of everything in the folder.
@@ -70,7 +68,6 @@ impl BatchRename {
     /// Renames `sources` in `folder`; `existing` holds the name keys of everything in the folder (conflicts),
     /// `options` the last used options.
     pub fn new(
-        platform: &'static dyn Platform,
         folder: PathBuf,
         sources: Vec<RenameSource>,
         existing: HashSet<String>,
@@ -121,7 +118,6 @@ impl BatchRename {
             }));
         }
         let mut this = BatchRename {
-            platform,
             folder,
             sources,
             existing,
@@ -146,10 +142,10 @@ impl BatchRename {
         if self.computed.as_ref() == Some(&self.options) {
             return;
         }
-        let case = self.platform.path_case();
+        let case = filemar_platform::current().path_case();
         let exists = |name: &str| self.existing.contains(&case.key(name).into_owned());
         let ctx = FolderContext {
-            rules: self.platform.name_rules(),
+            rules: filemar_platform::current().name_rules(),
             case,
             exists: &exists,
             date: &date,
@@ -183,7 +179,7 @@ impl BatchRename {
             .map(|r| (r.old.clone().into(), r.new.clone().into()))
             .collect();
         let folder = self.folder.clone();
-        let case = self.platform.path_case();
+        let case = filemar_platform::current().path_case();
         crate::worker::run(
             cx,
             "batch-rename",

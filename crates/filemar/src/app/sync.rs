@@ -104,15 +104,14 @@ impl Root {
         let list = self.active_list()?;
         let shared = Shared::get(cx);
         let folder: &Path = list.read(cx).folder();
-        shared.settings.cloud.pair_of(folder, shared.platform.path_case()).map(|p| p.id.clone())
+        shared.settings.cloud.pair_of(folder, filemar_platform::current().path_case()).map(|p| p.id.clone())
     }
 
     /// rsync was found (the sync commands are unavailable until then, and when it is missing).
     pub(super) fn rsync_found(&self, cx: &gpui::App) -> bool {
         let shared = Shared::get(cx);
         let repaint = shared.network.repaint();
-        crate::sync::rsync(shared.platform, &shared.settings.cloud.rsync.program, &repaint)
-            .is_some_and(|r| r.program.is_some())
+        crate::sync::rsync(&shared.settings.cloud.rsync.program, &repaint).is_some_and(|r| r.program.is_some())
     }
 }
 

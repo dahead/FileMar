@@ -83,7 +83,7 @@ impl Metro {
             (Some(parent), Some(name)) => (parent.to_path_buf(), name.to_owned()),
             _ => (anchor.clone(), Default::default()),
         };
-        let (send, reader) = (vcx.core.sender(), vcx.core.platform.dir_reader());
+        let (send, reader) = (vcx.core.sender(), filemar_platform::current().dir_reader());
         let _ = std::thread::Builder::new().name("metro-scan".into()).spawn(move || {
             if let Ok(tree) = scan(&root, &[top], reader.as_ref(), limits, &control) {
                 let tags = node_tags(&tree, &anchor);

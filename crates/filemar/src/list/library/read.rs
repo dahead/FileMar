@@ -83,7 +83,7 @@ impl Library {
         let control = Control::new();
         let path: PathBuf = vcx.core.folder().join(&name);
         let (id, send, reader, sort) =
-            (self.generation, vcx.core.sender(), vcx.core.platform.dir_reader(), vcx.core.sort);
+            (self.generation, vcx.core.sender(), filemar_platform::current().dir_reader(), vcx.core.sort);
         let frame = self.frame;
         // A stale shelf keeps its books while it is read again: it is only marked as no longer stale.
         match self.shelves.get_mut(&name) {

@@ -71,7 +71,7 @@ impl FileList {
         self.restore_find_scope();
         self.reset_find();
         // Browsing elsewhere lets the books selected below the folder go.
-        if !self.core.platform.path_case().same_path(self.core.folder(), &folder) {
+        if !filemar_platform::current().path_case().same_path(self.core.folder(), &folder) {
             self.deep_clear();
         }
         let unloaded = self.forget_unloaded();
@@ -90,7 +90,7 @@ impl FileList {
         // dropping it cancels it, so none of its batches reach the next folder's items.
         self.loader = None;
         self.reloading = false;
-        let case = self.core.platform.path_case();
+        let case = filemar_platform::current().path_case();
         self.reselect = None;
         self.cloud = None;
         self.stale = false;
@@ -221,7 +221,8 @@ impl FileList {
                 return;
             }
         };
-        let (reader, folder, send) = (self.core.platform.dir_reader(), self.core.folder().to_path_buf(), self.sender());
+        let (reader, folder, send) =
+            (filemar_platform::current().dir_reader(), self.core.folder().to_path_buf(), self.sender());
         let _ = std::thread::Builder::new().name("watch-stat".into()).spawn(move || {
             let mut changes = Vec::with_capacity(names.len());
             reader.stat_names(&folder, &names, &mut |name, meta| changes.push(Change { name: name.to_owned(), meta }));
@@ -315,11 +316,15 @@ impl FileList {
         }
         let ahead = match keep {
             true => None,
-            false => super::prefetch::take(self.core.folder(), self.core.platform.path_case(), self.core.wake.clone()),
+            false => super::prefetch::take(
+                self.core.folder(),
+                filemar_platform::current().path_case(),
+                self.core.wake.clone(),
+            ),
         };
         let took = ahead.is_some();
         self.loader = Some(ahead.unwrap_or_else(|| {
-            let reader = self.core.platform.dir_reader();
+            let reader = filemar_platform::current().dir_reader();
             Loader::start(
                 self.core.place().clone(),
                 reader,
@@ -335,7 +340,7 @@ impl FileList {
         if self.is_remote() {
             return; // servers do not tell (SFTP's statvfs is an OpenSSH extension; not worth a round trip)
         }
-        let (platform, folder, send) = (self.core.platform, self.core.folder().to_path_buf(), self.sender());
+        let (platform, folder, send) = (filemar_platform::current(), self.core.folder().to_path_buf(), self.sender());
         // Only a folder on this computer lies on a volume the system can measure.
         let local = self.core.place().local_folder().cloned();
         let _ = std::thread::Builder::new().name("disk-space".into()).spawn(move || {
