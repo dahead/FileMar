@@ -81,7 +81,7 @@ impl Waiting {
         };
         let (control, (tx, rx)) = (Control::new(), channel());
         let (stop, wake) = (control.clone(), wake.clone());
-        let spawned = std::thread::Builder::new().name("filemar queue count".into()).spawn(move || {
+        let spawned = crate::worker::start("filemar queue count", move || {
             let _ = tx.send(transfer::small_totals(&paths, &stop).ok().flatten());
             let _ = wake.unbounded_send(());
         });

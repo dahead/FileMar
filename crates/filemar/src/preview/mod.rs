@@ -175,7 +175,7 @@ impl Preview {
         let (req_tx, req_rx) = channel::<Request>();
         let (res_tx, res_rx) = channel();
         let wake = self.wake.clone();
-        let spawned = std::thread::Builder::new().name("preview".into()).spawn(move || {
+        let spawned = crate::worker::service("preview", move || {
             while let Ok(mut request) = req_rx.recv() {
                 // Only the newest request matters.
                 while let Ok(newer) = req_rx.try_recv() {

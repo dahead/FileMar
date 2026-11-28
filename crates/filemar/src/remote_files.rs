@@ -160,7 +160,7 @@ fn watch(local: PathBuf, remote: PathBuf, notify: Notify) {
     let stamp = stamp(&local);
     WATCHED.lock().unwrap_or_else(|e| e.into_inner()).push(Watched { local, remote, stamp, pending: None, notify });
     POLLER.call_once(|| {
-        let _ = std::thread::Builder::new().name("remote-edits".into()).spawn(poll);
+        let _ = crate::worker::service("remote-edits", poll);
     });
 }
 

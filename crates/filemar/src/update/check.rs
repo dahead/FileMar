@@ -65,7 +65,7 @@ pub(super) fn run(user_sources: &str, kind: PackageKind) -> Result<Option<Releas
             continue;
         };
         let (tx, source, keys) = (tx.clone(), source.clone(), keys.clone());
-        let spawned = std::thread::Builder::new().name("update-source".into()).spawn(move || {
+        let spawned = crate::worker::start("update-source", move || {
             let result = fetch(&source, &update::target(), kind, current, &keys)
                 .map_err(|e| UpdateError::Source(source.label().to_owned(), Box::new(e)));
             drop(probe);

@@ -93,7 +93,7 @@ impl Library {
             }
         }
         self.running += 1;
-        let _ = std::thread::Builder::new().name("library-shelf".into()).spawn(move || {
+        let _ = crate::worker::start("library-shelf", move || {
             let result = read_shelf(&path, reader.as_ref(), &control, sort);
             if control.is_cancelled() {
                 return;

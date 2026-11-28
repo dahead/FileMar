@@ -213,7 +213,7 @@ impl Plat {
             vcx.core.folder().to_path_buf(),
             vcx.core.show_hidden,
         );
-        let _ = std::thread::Builder::new().name("plat-scan".into()).spawn(move || {
+        let _ = crate::worker::start("plat-scan", move || {
             let mut found = Found::default();
             if !tops.is_empty() {
                 let Ok(tree) = scan(&root, &tops, reader.as_ref(), limits, &control) else { return };

@@ -134,7 +134,7 @@ impl FolderWatch {
             watcher.map_err(|e| crate::notice::error(filemar_i18n::tf!("list.changes_folders_do_not", e))).ok();
         let requests = watcher.and_then(|watcher| {
             let (requests, wanted) = channel();
-            let thread = std::thread::Builder::new().name("watch".into()).spawn(move || keep_watching(watcher, wanted));
+            let thread = crate::worker::service("watch", move || keep_watching(watcher, wanted));
             thread.ok().map(|_| requests)
         });
         cx.set_global(FolderWatch {

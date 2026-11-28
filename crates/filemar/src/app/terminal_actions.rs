@@ -375,7 +375,7 @@ impl Root {
             dir: exe.parent().map(LocalPath::from_system),
             run_as: RunAs::Unelevated,
         };
-        let _ = std::thread::Builder::new().name("run-as-user".into()).spawn(move || {
+        let _ = crate::worker::start("run-as-user", move || {
             if let Err(e) = platform.launcher().launch(&request) {
                 crate::notice::error(filemar_i18n::tf!("terminal.cannot_start_another_user", exe.display(), e));
             }

@@ -369,7 +369,7 @@ impl PendingConflict {
         let (tx, rx) = channel();
         let (a, b, c, wake) =
             (self.conflict.source.clone(), self.conflict.target.clone(), control.clone(), wake.clone());
-        let spawned = std::thread::Builder::new().name("compare".into()).spawn(move || {
+        let spawned = crate::worker::start("compare", move || {
             let _ = tx.send(same_content(&a, &b, &c).map_err(|e| e.to_string()));
             let _ = wake.unbounded_send(());
         });

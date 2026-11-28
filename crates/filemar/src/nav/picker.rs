@@ -41,7 +41,7 @@ pub(crate) fn read_in_thread(
     reader: Arc<dyn DirReader>,
 ) -> impl Future<Output = Subfolders> + Send + 'static {
     let (tx, rx) = futures::channel::oneshot::channel();
-    let spawned = std::thread::Builder::new().name("subfolders".into()).spawn(move || {
+    let spawned = crate::worker::start("subfolders", move || {
         let _ = tx.send(read(&folder, hidden, &*reader));
     });
     let not_started = spawned.err().map(|e| failed(&e));

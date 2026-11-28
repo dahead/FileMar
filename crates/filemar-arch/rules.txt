@@ -34,6 +34,7 @@ layer filemar 5 windows runner
 same-layer filemar theme worker
 same-layer filemar notice trace
 same-layer filemar persist notice
+same-layer filemar persist worker
 same-layer filemar worker notice
 same-layer filemar anim theme
 same-layer filemar widgets commands
@@ -114,6 +115,7 @@ layer filemar_core 45 settings
 
 # R10: where threads may be started.
 thread crates/filemar/src/worker.rs the one place the app starts threads
+thread crates/filemar/src/trace.rs the exit watchdog, which ends a hanging exit: trace is below worker (worker reports a failure through notice, which logs through trace)
 thread crates/filemar-platform/src/linux/ OS adapters run their own service threads
 thread crates/filemar-platform/src/windows/ OS adapters run their own service threads
 thread crates/filemar-platform/src/common/temp_dir.rs the sweep of crashed processes' temporary folders, once per process, off the caller's time

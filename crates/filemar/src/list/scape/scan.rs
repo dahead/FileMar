@@ -74,7 +74,7 @@ impl Scape {
             Limits { show_hidden: vcx.core.show_hidden, ..if fsn { scape::LIMITS } else { Limits::default() } };
         let (send, reader, root) =
             (vcx.core.sender(), filemar_platform::current().dir_reader(), vcx.core.folder().to_path_buf());
-        let _ = std::thread::Builder::new().name("scape-scan".into()).spawn(move || {
+        let _ = crate::worker::start("scape-scan", move || {
             if parent && let Ok(Some(h)) = scape::read_hinterland(&root, reader.as_ref(), limits.show_hidden, &control)
             {
                 send(Async::ScapeBehind(generation, Arc::new(h)));

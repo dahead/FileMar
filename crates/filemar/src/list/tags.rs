@@ -138,50 +138,48 @@ impl FileList {
         let send = self.sender();
         let store = filemar_platform::current().tags();
         let current = self.tags.current.clone();
-        std::thread::Builder::new()
-            .name("tags".into())
-            .spawn(move || {
-                for job in rx {
-                    match job {
-                        Job::All { key, id, listing, folder, order } => {
-                            let mut path = folder;
-                            let mut read = TagRead { key, found: Vec::new(), untagged: Vec::new(), done: None };
-                            let mut since = Instant::now();
-                            for (n, &i) in order.iter().enumerate() {
-                                if current.load(Ordering::Relaxed) != id {
-                                    break;
-                                }
-                                path.push(listing.os_name(i));
-                                match store.read(&path) {
-                                    Ok(Some(value)) => read.found.push((i, value)),
-                                    _ => read.untagged.push(i),
-                                }
-                                path.pop();
-                                let last = n + 1 == order.len();
-                                if last {
-                                    read.done = Some(id);
-                                }
-                                if last || read.untagged.len() >= BATCH_ITEMS || since.elapsed() >= BATCH_TIME {
-                                    let next = TagRead { key, found: Vec::new(), untagged: Vec::new(), done: None };
-                                    send(Async::Tags(std::mem::replace(&mut read, next)));
-                                    since = Instant::now();
-                                }
+        crate::worker::service("tags", move || {
+            for job in rx {
+                match job {
+                    Job::All { key, id, listing, folder, order } => {
+                        let mut path = folder;
+                        let mut read = TagRead { key, found: Vec::new(), untagged: Vec::new(), done: None };
+                        let mut since = Instant::now();
+                        for (n, &i) in order.iter().enumerate() {
+                            if current.load(Ordering::Relaxed) != id {
+                                break;
                             }
-                        }
-                        Job::Items { key, items } => {
-                            let mut read = TagRead { key, found: Vec::new(), untagged: Vec::new(), done: None };
-                            for (i, path) in items {
-                                match store.read(&path) {
-                                    Ok(Some(value)) => read.found.push((i, value)),
-                                    _ => read.untagged.push(i),
-                                }
+                            path.push(listing.os_name(i));
+                            match store.read(&path) {
+                                Ok(Some(value)) => read.found.push((i, value)),
+                                _ => read.untagged.push(i),
                             }
-                            send(Async::Tags(read));
+                            path.pop();
+                            let last = n + 1 == order.len();
+                            if last {
+                                read.done = Some(id);
+                            }
+                            if last || read.untagged.len() >= BATCH_ITEMS || since.elapsed() >= BATCH_TIME {
+                                let next = TagRead { key, found: Vec::new(), untagged: Vec::new(), done: None };
+                                send(Async::Tags(std::mem::replace(&mut read, next)));
+                                since = Instant::now();
+                            }
                         }
                     }
+                    Job::Items { key, items } => {
+                        let mut read = TagRead { key, found: Vec::new(), untagged: Vec::new(), done: None };
+                        for (i, path) in items {
+                            match store.read(&path) {
+                                Ok(Some(value)) => read.found.push((i, value)),
+                                _ => read.untagged.push(i),
+                            }
+                        }
+                        send(Async::Tags(read));
+                    }
                 }
-            })
-            .ok()?;
+            }
+        })
+        .ok()?;
         Some(tx)
     }
 

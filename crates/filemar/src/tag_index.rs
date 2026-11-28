@@ -78,7 +78,7 @@ impl TagIndexService {
         let (tx, rx) = channel::<Msg>();
         let (report_tx, report) = oneshot::channel();
         let _ = WORKERS.set(tx.clone());
-        let spawned = std::thread::Builder::new().name("tag-index".into()).spawn(move || {
+        let spawned = crate::worker::service("tag-index", move || {
             let file = dir.join(INDEX_FILE);
             let (mut index, report): (TagIndex, _) = store::load(&file);
             crate::trace::load_report("tag index", &report);

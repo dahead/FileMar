@@ -129,7 +129,7 @@ impl Updater {
             return;
         }
         if let (Some(inst), Some(leftovers)) = (self.inner.installation.clone(), leftovers) {
-            let _ = std::thread::Builder::new().name("update-cleanup".into()).spawn(move || {
+            let _ = crate::worker::start("update-cleanup", move || {
                 // Right after an update the old program may still be locked for a moment (Windows).
                 for _ in 0..20 {
                     if update::cleanup(&inst.exe, leftovers) {
@@ -140,7 +140,7 @@ impl Updater {
             });
         }
         let inner = self.inner.clone();
-        let _ = std::thread::Builder::new().name("update-check".into()).spawn(move || check_loop(&inner));
+        let _ = crate::worker::service("update-check", move || check_loop(&inner));
     }
 
     /// Follows changed settings (automatic checks, sources, skipped version).
@@ -187,9 +187,7 @@ impl Updater {
         state.phase = Phase::Downloading { release: release.clone(), done: 0, total };
         drop(state);
         let inner = self.inner.clone();
-        let _ = std::thread::Builder::new()
-            .name("update-download".into())
-            .spawn(move || download::run(&inner, id, release, inst, control));
+        let _ = crate::worker::start("update-download", move || download::run(&inner, id, release, inst, control));
         self.inner.wake();
     }
 

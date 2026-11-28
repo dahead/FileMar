@@ -63,7 +63,7 @@ impl FileList {
             self.listing_stamp(),
             filemar_platform::current().dir_reader(),
         );
-        let _ = std::thread::Builder::new().name("folder-sizes".into()).spawn(move || {
+        let _ = crate::worker::start("folder-sizes", move || {
             for (item, name, path) in dirs {
                 let Ok(size) = usage::folder_sizes(&path, reader.as_ref(), &control, &mut |_| {}) else { return };
                 if tx.send(Async::FolderSize(FolderSize { stamp, item, name, bytes: size.bytes })).is_err() {

@@ -65,7 +65,7 @@ impl Timeline {
         };
         let (send, reader, root) =
             (vcx.core.sender(), filemar_platform::current().dir_reader(), vcx.core.folder().to_path_buf());
-        let _ = std::thread::Builder::new().name("timeline-scan".into()).spawn(move || {
+        let _ = crate::worker::start("timeline-scan", move || {
             if let Ok(tree) = scan(&root, &tops, reader.as_ref(), limits, &control) {
                 send(Async::Timeline(key, Arc::new(tree), tops));
             }

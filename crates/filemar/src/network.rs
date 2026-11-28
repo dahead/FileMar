@@ -80,9 +80,7 @@ impl NetworkMonitor {
         let cloud_wanted: Arc<std::sync::atomic::AtomicBool> = Arc::default();
         let pair_folders: Arc<Mutex<Vec<PathBuf>>> = Arc::default();
         let (wanted, folders) = (cloud_wanted.clone(), pair_folders.clone());
-        let _ = std::thread::Builder::new()
-            .name("network-monitor".into())
-            .spawn(move || run(&shared, &ctxs, (&wanted, &folders), &rx));
+        let _ = crate::worker::service("network-monitor", move || run(&shared, &ctxs, (&wanted, &folders), &rx));
         Self { snapshot, wake, repaint, message: Arc::default(), cloud_wanted, pair_folders }
     }
 
@@ -90,7 +88,7 @@ impl NetworkMonitor {
     pub(crate) fn connect(&self, path: PathBuf, remote: Option<String>) {
         let platform = filemar_platform::current();
         let (wake, message, repaint) = (self.wake.clone(), self.message.clone(), self.repaint.clone());
-        let _ = std::thread::Builder::new().name("network-connect".into()).spawn(move || {
+        let _ = crate::worker::start("network-connect", move || {
             let result = match &remote {
                 Some(remote) => platform.network().reconnect_network(&path, remote, true),
                 None => platform.network().disconnect_network(&path),
@@ -247,7 +245,7 @@ fn probe_all(locations: &[Location], in_flight: &Arc<Mutex<HashSet<PathBuf>>>) -
         }
         pending += 1;
         let (tx, key, flight) = (tx.clone(), loc.path.clone(), in_flight.clone());
-        let spawned = std::thread::Builder::new().name("network-probe".into()).spawn(move || {
+        let spawned = crate::worker::start("network-probe", move || {
             let ok = std::fs::metadata(&target).is_ok();
             lock(&flight).remove(&key);
             let _ = tx.send((key, ok));

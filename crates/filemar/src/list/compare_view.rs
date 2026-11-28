@@ -194,7 +194,7 @@ impl FileList {
         let (left, total) = (paths.len(), paths.len());
         self.compared.running = Some(Running { run, control: control.clone(), done: done.clone(), left, total });
         let send = self.sender();
-        let spawned = std::thread::Builder::new().name("checksums".into()).spawn(move || {
+        let spawned = crate::worker::start("checksums", move || {
             for (i, path) in paths {
                 let value = filemar_fs::usage::file_hash(&path, algorithm, &control, &mut |_| {});
                 if control.is_cancelled() {

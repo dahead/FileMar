@@ -85,7 +85,7 @@ pub(crate) fn rsync(setting: &str, repaint: &crate::worker::Repaint) -> Option<R
     if s.looking.as_deref() != Some(setting) {
         s.looking = Some(setting.to_owned());
         let (setting, repaint) = (setting.to_owned(), repaint.clone());
-        let _ = std::thread::Builder::new().name("rsync-find".into()).spawn(move || {
+        let _ = crate::worker::start("rsync-find", move || {
             let found = find(&setting);
             let mut s = state();
             if s.looking.as_deref() == Some(setting.as_str()) {

@@ -74,16 +74,13 @@ impl FileList {
     fn start_media_worker(&self) -> Option<Sender<Job>> {
         let (tx, rx) = channel::<Job>();
         let send = self.sender();
-        std::thread::Builder::new()
-            .name("media-info".into())
-            .spawn(move || {
-                for (key, items) in rx {
-                    let read =
-                        items.into_iter().map(|(item, path, ext)| (item, usage::read_media(&path, &ext))).collect();
-                    send(Async::Media(key, read));
-                }
-            })
-            .ok()?;
+        crate::worker::service("media-info", move || {
+            for (key, items) in rx {
+                let read = items.into_iter().map(|(item, path, ext)| (item, usage::read_media(&path, &ext))).collect();
+                send(Async::Media(key, read));
+            }
+        })
+        .ok()?;
         Some(tx)
     }
 

@@ -423,7 +423,7 @@ impl super::Root {
             PaletteAction::File(path) => {
                 let (platform, path) = (filemar_platform::current(), path.clone());
                 // Opening may block (file associations); never on the UI thread.
-                std::thread::spawn(move || {
+                crate::worker::spawn("open-file", move || {
                     let opened = crate::archive::require_local(&path)
                         .and_then(|local| platform.launcher().open(&local, filemar_platform::ParentWindow(0)));
                     if let Err(e) = opened {

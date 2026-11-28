@@ -103,7 +103,7 @@ impl Peers {
             serde_json::to_vec(&answer).unwrap_or_default()
         });
         let (jobs, rx) = channel();
-        std::thread::Builder::new().name("peer-requests".into()).spawn(move || work(dir, rx, inbox)).ok()?;
+        crate::worker::service("peer-requests", move || work(dir, rx, inbox)).ok()?;
         Some(Peers { _server: server, jobs, windows: Vec::new(), hover: None, giving: 0 })
     }
 

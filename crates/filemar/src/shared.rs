@@ -115,12 +115,12 @@ impl Shared {
         let platform = filemar_platform::current();
         let locations = Arc::new(OnceLock::new());
         let cell = locations.clone();
-        let _ = std::thread::Builder::new().name("locations".into()).spawn(move || {
+        let _ = crate::worker::start("locations", move || {
             let _ = cell.set(platform.places().locations());
         });
         let shells = Arc::new(OnceLock::new());
         let cell = shells.clone();
-        let _ = std::thread::Builder::new().name("shells".into()).spawn(move || {
+        let _ = crate::worker::start("shells", move || {
             let _ = cell.set(platform.shells().shells());
         });
         crate::commands::set_platform();

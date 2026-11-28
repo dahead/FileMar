@@ -262,7 +262,7 @@ impl ListCore {
         let (platform, send) = (filemar_platform::current(), self.sender());
         // Files on a server open as local copies; saving one offers to upload it again.
         let notify = self.is_remote().then(|| self.remote_edit_notify());
-        let _ = std::thread::Builder::new().name("open".into()).spawn(move || {
+        let _ = crate::worker::start("open", move || {
             let copies = match &notify {
                 Some(notify) => files.iter().map(|f| crate::remote_files::open_path(f, Some(notify))).collect(),
                 None => crate::remote_files::materialize(&files),

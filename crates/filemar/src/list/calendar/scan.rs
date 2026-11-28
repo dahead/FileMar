@@ -100,7 +100,7 @@ impl Calendar {
         sc.job.set_source(Some(Source::Disk { refreshes: self.refreshes }));
         let (id, control) = sc.job.start();
         let (send, reader) = (vcx.core.sender(), filemar_platform::current().dir_reader());
-        let _ = std::thread::Builder::new().name("calendar-scan".into()).spawn(move || {
+        let _ = crate::worker::start("calendar-scan", move || {
             let mut progress = |p| send(Async::Calendar(id, CalendarMsg::Progress(p)));
             if let Ok(table) = calendar::scan(&root, reader.as_ref(), &control, &mut progress) {
                 send(Async::Calendar(id, CalendarMsg::Done(Arc::new(table))));
@@ -118,7 +118,7 @@ impl Calendar {
         let (id, control) = self.scan.job.start_patch();
         let (send, listing, reader) =
             (vcx.core.sender(), vcx.core.listing.clone(), filemar_platform::current().dir_reader());
-        let _ = std::thread::Builder::new().name("calendar-patch".into()).spawn(move || {
+        let _ = crate::worker::start("calendar-patch", move || {
             let volumes = reader.volumes(table.root());
             let items = listing.ixs().filter(|&i| !listing[i].is_removed()).map(|i| {
                 let it = listing.item(i);
@@ -151,7 +151,7 @@ impl Calendar {
         let control = Control::new();
         sc.range = Some((key, control.clone()));
         let (id, send, reader) = (sc.job.run(), vcx.core.sender(), filemar_platform::current().dir_reader());
-        let _ = std::thread::Builder::new().name("calendar-days".into()).spawn(move || {
+        let _ = crate::worker::start("calendar-days", move || {
             let (_, kind, days) = key;
             if let Ok(table) = calendar::scan_range(&root, reader.as_ref(), &control, kind, days) {
                 send(Async::Calendar(id, CalendarMsg::Range(key, Arc::new(table))));

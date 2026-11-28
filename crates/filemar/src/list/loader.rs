@@ -63,7 +63,7 @@ impl Loader {
         let (tx, rx) = channel();
         let control = Control::new();
         let stop = control.clone();
-        let spawned = std::thread::Builder::new().name("list-folder".into()).spawn(move || {
+        let spawned = crate::worker::start("list-folder", move || {
             let place = match crate::archive::looks_archived(place.path()) {
                 true => {
                     // The disk tells archives from folders named like them: the kind is parsed again after that.

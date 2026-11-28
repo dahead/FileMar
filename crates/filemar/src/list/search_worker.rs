@@ -129,7 +129,7 @@ pub(super) fn spawn(
 ) {
     let reader = filemar_platform::current().dir_reader();
     let wake = list.core.wake.clone();
-    let _ = std::thread::Builder::new().name("search".into()).spawn(move || {
+    let _ = crate::worker::start("search", move || {
         let collector = Arc::new(Mutex::new(Collector {
             root: root.clone(),
             dirs: HashMap::new(),

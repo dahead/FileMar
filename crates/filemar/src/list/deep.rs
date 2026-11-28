@@ -161,7 +161,7 @@ impl FileList {
             return;
         }
         let send = self.sender();
-        let _ = std::thread::Builder::new().name("deep-recheck".into()).spawn(move || {
+        let _ = crate::worker::start("deep-recheck", move || {
             let gone: Vec<PathBuf> = paths.into_iter().filter(|p| std::fs::symlink_metadata(p).is_err()).collect();
             if !gone.is_empty() {
                 send(Async::DeepGone(gone));

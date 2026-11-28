@@ -16,7 +16,7 @@ impl<T: Send + 'static> Saver<T> {
     fn new(name: &str, dir: PathBuf, save: fn(&T, &Path) -> std::io::Result<()>) -> Self {
         let (tx, rx) = channel::<T>();
         let what = name.to_owned();
-        let spawned = std::thread::Builder::new().name(format!("save-{name}")).spawn(move || {
+        let spawned = crate::worker::service(format!("save-{name}"), move || {
             while let Ok(mut value) = rx.recv() {
                 while let Ok(newer) = rx.try_recv() {
                     value = newer;

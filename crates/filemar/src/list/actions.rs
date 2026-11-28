@@ -184,7 +184,7 @@ impl FileList {
     /// worker; the new item is then selected and renamed.
     pub(crate) fn create_new(&mut self, folder: bool) {
         let (dir, remote, send) = (self.core.folder().to_path_buf(), self.is_remote(), self.sender());
-        let _ = std::thread::Builder::new().name("create".into()).spawn(move || {
+        let _ = crate::worker::start("create", move || {
             let name = filemar_i18n::t(if folder {
                 tr_mark!("common.new_folder")
             } else {
@@ -204,7 +204,7 @@ impl FileList {
     /// renamed like a new text document (pasted images and text).
     pub(crate) fn create_file_with(&mut self, name: &'static str, bytes: Vec<u8>) {
         let (dir, remote, send) = (self.core.folder().to_path_buf(), self.is_remote(), self.sender());
-        let _ = std::thread::Builder::new().name("create".into()).spawn(move || {
+        let _ = crate::worker::start("create", move || {
             use std::io::Write as _;
             if remote {
                 let created = filemar_fs::server::create(filemar_remote::hub(), &dir, name, false, &bytes);

@@ -146,7 +146,7 @@ impl Root {
             // Cut items can be pasted once (Explorer empties the clipboard after moving them).
             CutMark::set(None, cx);
             let platform = filemar_platform::current();
-            let _ = std::thread::Builder::new().name("clipboard".into()).spawn(move || {
+            let _ = crate::worker::start("clipboard", move || {
                 let _ = platform.clipboard().set_clipboard_files(&[], false);
             });
         }

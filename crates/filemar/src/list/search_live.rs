@@ -70,7 +70,7 @@ impl FileList {
             return;
         }
         let (send, stamp) = (self.sender(), self.core.index_stamp());
-        let _ = std::thread::Builder::new().name("search-recheck".into()).spawn(move || {
+        let _ = crate::worker::start("search-recheck", move || {
             let gone: Vec<ItemIx> =
                 hits.into_iter().filter(|(_, p)| p.symlink_metadata().is_err()).map(|(i, _)| i).collect();
             if !gone.is_empty() {

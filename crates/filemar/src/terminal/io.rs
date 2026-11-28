@@ -58,7 +58,7 @@ pub(super) fn start(
     let (tx, rx) = mpsc::channel();
     let replies = tx.clone();
     let thread_shared = shared.clone();
-    let spawned = std::thread::Builder::new().name("terminal".into()).spawn(move || {
+    let spawned = crate::worker::service("terminal", move || {
         let shared = thread_shared;
         let SpawnedPty { reader, writer, control } = match platform.shells().spawn_shell(&shell, &dir, size) {
             Ok(pty) => pty,
@@ -68,9 +68,7 @@ pub(super) fn start(
             }
         };
         let (out_term, out_shared) = (term.clone(), shared.clone());
-        let read = std::thread::Builder::new()
-            .name("terminal-read".into())
-            .spawn(move || read_output(reader, out_term, out_shared, replies));
+        let read = crate::worker::service("terminal-read", move || read_output(reader, out_term, out_shared, replies));
         if read.is_err() {
             fail(&term, &shared, filemar_i18n::t("terminal.could_not_read_shells"));
             return;
@@ -88,7 +86,7 @@ pub(super) fn start(
 /// get through.
 fn serve(rx: mpsc::Receiver<Ctl>, mut writer: Box<dyn Write + Send>, control: &dyn PtyControl) {
     let (input, pending) = mpsc::channel::<Vec<u8>>();
-    let spawned = std::thread::Builder::new().name("terminal-write".into()).spawn(move || {
+    let spawned = crate::worker::service("terminal-write", move || {
         for bytes in pending {
             if writer.write_all(&bytes).and_then(|_| writer.flush()).is_err() {
                 break;

@@ -90,7 +90,7 @@ impl Queue {
 pub(super) fn spawn(name: &str, count: usize, queue: Arc<Queue>, live: Live, tx: Sender<Done>, wake: Wake) {
     for n in 0..count {
         let (queue, live, tx, wake) = (queue.clone(), live.clone(), tx.clone(), wake.clone());
-        let spawned = std::thread::Builder::new().name(format!("{name}-{n}")).spawn(move || {
+        let spawned = crate::worker::service(format!("{name}-{n}"), move || {
             loop {
                 let request = queue.pop();
                 let stale = request.generation != 0

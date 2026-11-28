@@ -39,10 +39,10 @@ fn command(program: &Path, pair: &SyncPair, dry_run: bool, style: PathStyle) -> 
 }
 
 /// Reads `child`'s output on threads: stdout in pieces split at `\r` and `\n` (progress lines) to `lines`, all of
-/// stderr at the end.
-fn read_output(child: &mut Child, lines: mpsc::Sender<String>) -> std::thread::JoinHandle<String> {
+/// stderr at the end. A reader that cannot start fails the run (the process would block on a full pipe).
+fn read_output(child: &mut Child, lines: mpsc::Sender<String>) -> std::io::Result<std::thread::JoinHandle<String>> {
     if let Some(mut out) = child.stdout.take() {
-        std::thread::spawn(move || {
+        crate::worker::start("rsync-output", move || {
             let (mut buf, mut line) = ([0u8; 4096], Vec::new());
             while let Ok(n) = out.read(&mut buf) {
                 if n == 0 {
@@ -59,10 +59,10 @@ fn read_output(child: &mut Child, lines: mpsc::Sender<String>) -> std::thread::J
                     }
                 }
             }
-        });
+        })?;
     }
     let mut err = child.stderr.take();
-    std::thread::spawn(move || {
+    crate::worker::start("rsync-errors", move || {
         let mut text = String::new();
         if let Some(err) = err.as_mut() {
             let _ = err.read_to_string(&mut text);
@@ -126,7 +126,14 @@ fn run_process(
     progress.set_counting(true);
     progress.set_current(Path::new(&pair.local));
     let (tx, rx) = mpsc::channel();
-    let stderr = read_output(&mut child, tx);
+    let stderr = match read_output(&mut child, tx) {
+        Ok(stderr) => stderr,
+        Err(e) => {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err(e.to_string());
+        }
+    };
     let mut sent = 0u64;
     loop {
         match rx.recv_timeout(CANCEL_POLL) {

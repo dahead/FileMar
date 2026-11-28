@@ -91,7 +91,7 @@ impl Extraction {
     fn start(items: Vec<PathBuf>) -> Arc<Extraction> {
         let extraction = Arc::new(Extraction::default());
         let (copies, control) = (extraction.copies.clone(), extraction.control.clone());
-        let spawned = std::thread::Builder::new().name("zip-drag".into()).spawn(move || {
+        let spawned = crate::worker::start("zip-drag", move || {
             let mut made = |temp: &Path| *copies.temp.lock().unwrap_or_else(|e| e.into_inner()) = Some(temp.into());
             let result = crate::remote_files::materialize_with(&items, &control, &mut made);
             let result = result.map(|paths| paths.into_iter().map(PathBuf::from).collect());
@@ -133,7 +133,7 @@ impl Drop for Extraction {
         self.control.cancel();
         if self.copies.result.get().is_some() {
             let copies = self.copies.clone();
-            let _ = std::thread::Builder::new().name("zip-drag-clean".into()).spawn(move || copies.remove_temp());
+            let _ = crate::worker::start("zip-drag-clean", move || copies.remove_temp());
         }
     }
 }

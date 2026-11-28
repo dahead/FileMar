@@ -50,7 +50,7 @@ impl Space {
         sc.set_source(Some(Source::Disk { refreshes: self.refreshes }));
         let (id, control) = sc.start();
         let (send, reader) = (vcx.core.sender(), filemar_platform::current().dir_reader());
-        let _ = std::thread::Builder::new().name("self-scan".into()).spawn(move || {
+        let _ = crate::worker::start("self-scan", move || {
             let mut progress = |p| send(Async::Space(id, SpaceMsg::Progress(p)));
             if let Ok(tree) = usage::scan_usage(&root, reader.as_ref(), &control, &mut progress) {
                 send(Async::Space(id, SpaceMsg::Done(Arc::new(tree))));
@@ -70,7 +70,7 @@ impl Space {
         let (id, control) = self.scan.start_patch();
         let (send, listing, reader) =
             (vcx.core.sender(), vcx.core.listing.clone(), filemar_platform::current().dir_reader());
-        let _ = std::thread::Builder::new().name("space-patch".into()).spawn(move || {
+        let _ = crate::worker::start("space-patch", move || {
             let mut tree = UsageTree::clone(&tree);
             let (dir, volumes) = (tree.path(folder), reader.volumes(&tree.root));
             let items = listing.ixs().filter(|&i| !listing[i].is_removed()).map(|i| {
