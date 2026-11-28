@@ -53,7 +53,7 @@ impl Root {
         }
         let platform = filemar_platform::current();
         let work = move || {
-            let paths: Vec<PathBuf> = match crate::archive::materialize(&paths) {
+            let paths: Vec<PathBuf> = match crate::remote_files::materialize(&paths) {
                 Ok(paths) => paths.into_iter().map(PathBuf::from).collect(),
                 Err(e) => return Some(tf!("common.cannot_extract_archive", e)),
             };

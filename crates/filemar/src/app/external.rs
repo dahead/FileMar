@@ -311,7 +311,7 @@ impl Root {
             if kind == OpKind::Copy {
                 // Extracted first, then copied (like a drop of ZIP items).
                 let items = paths;
-                let work = move || crate::archive::materialize(&items).map_err(|e| e.to_string());
+                let work = move || crate::remote_files::materialize(&items).map_err(|e| e.to_string());
                 crate::worker::run(cx, "zip-copy", work, |root, result, cx| match result {
                     None => {}
                     Some(Ok(paths)) => {

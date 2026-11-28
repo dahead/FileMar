@@ -4,9 +4,11 @@
 use super::look::Icon;
 use filemar_core::job::{self, Job, JobResult};
 use filemar_fs::archive::{self, ArchiveFormat};
+use filemar_fs::control::Control;
 use filemar_fs::path::PathCase;
 use filemar_fs::path::{ItemPath, LocalPath, Place, PlaceRules};
 use filemar_fs::transfer::JobKind;
+use filemar_fs::transfer::Progress;
 use filemar_fs::transfer::links_job;
 use filemar_fs::transfer::{self, OpContext, OpKind, OpRequest};
 use filemar_i18n::t;
@@ -30,13 +32,32 @@ pub enum JobSpec {
     /// Deletes the trash items with `ids` for good (`names`: their original paths, for the card), or (`ids` `None`)
     /// everything in the trash.
     Purge { ids: Option<Vec<std::ffi::OsString>>, names: Vec<PathBuf> },
-    /// Runs an rsync sync pair with `program`.
-    Rsync { pair: filemar_core::cloud::SyncPair, program: PathBuf, style: filemar_core::cloud::PathStyle },
+    /// Runs the rsync sync pair `pair`: `run` is the run itself (the sync module's).
+    Rsync { pair: filemar_core::cloud::SyncPair, run: JobBody },
     /// Compares `files` and the files below `folders` (fs's `compare`; hidden ones below the folders with
     /// `hidden`); the result is set into `result` when it ends.
     Compare { files: Vec<PathBuf>, folders: Vec<PathBuf>, hidden: bool, result: crate::compared::SharedResult },
     /// Replaces duplicates with hard links to the files kept from their groups (fs's `compare::link`).
     HardLinks { pairs: Vec<filemar_fs::compare::LinkPair> },
+}
+
+/// The work of a job that another module defines (an rsync run), called once on the job's thread.
+#[derive(Clone)]
+pub struct JobBody(std::sync::Arc<JobWork>);
+
+/// What a [`JobBody`] runs: the work with the job's control and progress.
+type JobWork = dyn Fn(&Control, &Progress) -> JobResult + Send + Sync;
+
+impl JobBody {
+    pub fn new(work: impl Fn(&Control, &Progress) -> JobResult + Send + Sync + 'static) -> Self {
+        JobBody(std::sync::Arc::new(work))
+    }
+}
+
+impl std::fmt::Debug for JobBody {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("JobBody")
+    }
 }
 
 /// The texts of a task's card.
@@ -184,9 +205,7 @@ impl JobSpec {
             JobSpec::Purge { ids, .. } => {
                 Job::spawn(tr_mark!("common.empty_trash"), move |c, p| super::trash_jobs::purge(ids.as_deref(), c, p))
             }
-            JobSpec::Rsync { pair, program, style } => {
-                Job::spawn("rsync", move |c, p| crate::sync::job::run(&program, &pair, style, c, p))
-            }
+            JobSpec::Rsync { run, .. } => Job::spawn("rsync", move |c, p| (run.0)(c, p)),
             JobSpec::HardLinks { pairs } => {
                 let (files, trash) = (ctx.files, ctx.trash);
                 Job::spawn(tr_mark!("cmd.replace_with_hard_links"), move |c, p| {

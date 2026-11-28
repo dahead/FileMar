@@ -3,10 +3,10 @@
 //! reason; "Disconnect" closes the connection.
 
 use super::Root;
+use filemar_fs::server::RemotePath;
 use filemar_fs::server::ServerAddress;
-use filemar_fs::server::{RemoteHub as _, RemotePath};
 use gpui::{Context, Window};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 impl Root {
     /// A remembered server's entry was clicked: connects SFTP / FTP servers directly (on a worker); the others,
@@ -20,7 +20,7 @@ impl Root {
     ) -> bool {
         let Some(remote) = ServerAddress::parse(address).ok().and_then(|a| a.remote(user)) else { return false };
         let (address, user) = (address.to_owned(), user.to_owned());
-        let work = move || start_folder(remote).map_err(|e| e.to_string());
+        let work = move || crate::remote_files::start_folder(remote).map_err(|e| e.to_string());
         crate::worker::run_in(window, cx, "connect-server", work, |root, result, window, cx| match result {
             None => {}
             Some(Ok(folder)) => root.go(folder, cx),
@@ -28,15 +28,6 @@ impl Root {
         });
         true
     }
-}
-
-/// Connects (without the user) and returns the folder to show: the address's folder, or where the login starts.
-pub(crate) fn start_folder(mut remote: RemotePath) -> std::io::Result<PathBuf> {
-    let fs = filemar_remote::hub().connect(&remote.server)?;
-    if remote.is_root() {
-        remote.path = fs.home()?;
-    }
-    Ok(remote.to_path())
 }
 
 /// "Disconnect" of a server's entry: closes its connection (true when `path` is on a server).

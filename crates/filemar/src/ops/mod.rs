@@ -24,7 +24,7 @@ mod trash_jobs;
 mod visible;
 
 pub use history::JobRecord;
-pub use spec::JobSpec;
+pub use spec::{JobBody, JobSpec};
 pub use task::Task;
 pub use visible::expire;
 
@@ -159,7 +159,7 @@ pub fn start_transfer(
 /// Starts `spec` on the undo stack of window `origin`; `conflict` answers its conflicts.
 pub fn start_job(spec: JobSpec, conflict: ConflictPolicy, origin: &str, cx: &mut App) {
     init(cx);
-    let mounts = crate::drop::current_volumes(cx);
+    let mounts = crate::shared::current_volumes(cx);
     cx.update_global::<Operations, _>(|ops, _| ops.start(spec, conflict, origin, &mounts));
 }
 

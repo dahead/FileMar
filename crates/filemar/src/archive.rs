@@ -1,12 +1,12 @@
 //! Archives (ZIP, tar, tar.gz/xz/zst) as read-only folders: recognizing paths that lead into an archive (by name, so
 //! the UI thread does no I/O, corrected by the real folders with an archive ending the folder readers have seen), and
-//! extracting items to a temporary folder when they leave the archive (open, copy).
+//! extracting nested archives to a cache folder so one archive level is left.
 
 use filemar_fs::archive::{self, ArchiveFormat, split_archive_path};
 use filemar_fs::control::Control;
 use filemar_fs::path::LocalPath;
 use filemar_i18n::t;
-use std::collections::{BTreeMap, HashSet};
+use std::collections::HashSet;
 use std::ffi::OsStr;
 use std::io;
 use std::path::{Component, Path, PathBuf};
@@ -102,54 +102,6 @@ pub fn note_folder(folder: &Path, name: &OsStr) {
     if name.to_str().is_some_and(is_archive_name) {
         real_folders().insert(folder.join(name));
     }
-}
-
-/// Extracts `paths` that lie inside archives into a new temporary folder and returns the real paths (others are
-/// returned unchanged); files on a server are downloaded there. Blocking; call it from a worker.
-pub fn materialize(paths: &[PathBuf]) -> io::Result<Vec<LocalPath>> {
-    materialize_with(paths, &Control::new(), &mut |_| {})
-}
-
-/// [`materialize`], stopped by `control` (then failing with `Cancelled`); `made` hears of the temporary folder as
-/// soon as it exists (whoever started it removes it when the copies are not needed after all).
-pub fn materialize_with(
-    paths: &[PathBuf],
-    control: &Control,
-    made: &mut dyn FnMut(&Path),
-) -> io::Result<Vec<LocalPath>> {
-    if paths.iter().any(|p| filemar_fs::server::is_remote(p)) {
-        // Files on a server (one folder's selection): fresh local copies.
-        return crate::remote_files::open_copies(paths);
-    }
-    let mut by_archive: BTreeMap<PathBuf, Vec<String>> = BTreeMap::new();
-    let mut out = Vec::with_capacity(paths.len());
-    for path in paths {
-        let path = &resolve_nested(path)?;
-        match split_archive_path(path) {
-            Some((archive, inner)) if !inner.is_empty() => by_archive.entry(archive).or_default().push(inner),
-            _ => out.push(require_local(path)?),
-        }
-    }
-    if by_archive.is_empty() {
-        return Ok(out);
-    }
-    // In filemar's own temporary folder: closed to other users, removed when filemar exits.
-    let temp = filemar_platform::temp::subfolder("zip")?;
-    made(&temp);
-    for (archive, items) in by_archive {
-        let files = filemar_platform::current().files();
-        let result = archive::extract(&archive, &items, &temp, false, control, files.as_ref())?;
-        // Stopped, the copies are partial: no result rather than one that looks whole.
-        if result.cancelled {
-            return Err(filemar_fs::control::Cancelled.into());
-        }
-        if let Some((name, e)) = result.errors.first() {
-            return Err(io::Error::other(format!("{name}: {e}")));
-        }
-        // Extracted into filemar's own temporary folder.
-        out.extend(result.created.into_iter().map(LocalPath::from_system));
-    }
-    Ok(out)
 }
 
 /// A path through nested archives (`outer.zip/inner.zip/docs`) with every archive but the innermost extracted to a

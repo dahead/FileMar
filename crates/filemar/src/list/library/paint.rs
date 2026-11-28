@@ -71,7 +71,7 @@ impl Library {
                 self.paint_library_volumes(&vcx.read(), pt, &colors, icons, scale);
             });
             if icons.take_missed() {
-                icons.wait(this.clone());
+                icons.wait(this.entity_id());
             }
         });
         if self.tip_spot(&vcx.read()).map(|t| t.1) != old_tip {

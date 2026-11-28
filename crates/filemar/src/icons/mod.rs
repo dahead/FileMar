@@ -15,11 +15,10 @@ mod item_at;
 pub mod place_glyph;
 mod worker;
 
-use crate::list::FileList;
 use filemar_core::folder_colors::Rgb;
 use filemar_platform::PlaceIcon;
 use futures::StreamExt as _;
-use gpui::{App, Global, RenderImage, WeakEntity, Window, WindowId};
+use gpui::{App, EntityId, Global, RenderImage, Window, WindowId};
 pub use item_at::{ItemAt, LocalItem};
 use std::collections::HashMap;
 use std::collections::hash_map::Entry;
@@ -75,9 +74,9 @@ pub struct Icons {
     /// Bytes of the ready item icons (per file, e.g. programs and shortcuts on Windows).
     item_icons: usize,
     /// Lists that looked up something not ready yet: notified when results arrive.
-    waiting: Vec<WeakEntity<FileList>>,
+    waiting: Vec<EntityId>,
     /// Windows (tab and navigation pane icons) waiting the same way.
-    waiting_windows: Vec<WeakEntity<crate::app::Root>>,
+    waiting_windows: Vec<EntityId>,
     /// A lookup since [`Icons::take_missed`] found nothing ready.
     missed: bool,
     /// Type names received from the workers so far ([`Icons::names_received`]).
@@ -110,11 +109,8 @@ impl Icons {
                     (lists, std::mem::take(&mut icons.waiting_windows))
                 });
                 cx.update(|cx| {
-                    for list in waiting {
-                        let _ = list.update(cx, |_, cx| cx.notify());
-                    }
-                    for window in windows {
-                        let _ = window.update(cx, |_, cx| cx.notify());
+                    for view in waiting.into_iter().chain(windows) {
+                        cx.notify(view);
                     }
                 });
             }
@@ -151,7 +147,7 @@ impl Icons {
     }
 
     /// Takes finished work from the workers; returns the lists waiting for it.
-    fn receive(&mut self) -> Vec<WeakEntity<FileList>> {
+    fn receive(&mut self) -> Vec<EntityId> {
         self.frame += 1;
         while let Ok(done) = self.rx.try_recv() {
             self.accept(done);
@@ -265,15 +261,15 @@ impl Icons {
         std::mem::take(&mut self.missed)
     }
 
-    pub fn wait(&mut self, list: WeakEntity<FileList>) {
-        if !self.waiting.iter().any(|w| w.entity_id() == list.entity_id()) {
+    pub fn wait(&mut self, list: EntityId) {
+        if !self.waiting.contains(&list) {
             self.waiting.push(list);
         }
     }
 
     /// A window drew an icon that is not ready yet: it is drawn again when results arrive.
-    pub fn wait_window(&mut self, window: WeakEntity<crate::app::Root>) {
-        if !self.waiting_windows.iter().any(|w| w.entity_id() == window.entity_id()) {
+    pub fn wait_window(&mut self, window: EntityId) {
+        if !self.waiting_windows.contains(&window) {
             self.waiting_windows.push(window);
         }
     }

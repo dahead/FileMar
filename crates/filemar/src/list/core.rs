@@ -265,7 +265,7 @@ impl ListCore {
         let _ = std::thread::Builder::new().name("open".into()).spawn(move || {
             let copies = match &notify {
                 Some(notify) => files.iter().map(|f| crate::remote_files::open_path(f, Some(notify))).collect(),
-                None => crate::archive::materialize(&files),
+                None => crate::remote_files::materialize(&files),
             };
             let files = match copies {
                 Ok(files) => files,

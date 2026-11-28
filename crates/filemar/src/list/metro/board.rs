@@ -112,7 +112,7 @@ impl FileList {
             let mut ic = IconCtx { icons, scale, thumbnails: false, palette: self.core.palette };
             self.paint_metro_board(&mut pt, &mut ic, &frame.colors, pointer, over, stripes);
             if ic.icons.take_missed() {
-                ic.icons.wait(this.clone());
+                ic.icons.wait(this.entity_id());
             }
         });
         let tip = self.views.metro.tip_node();

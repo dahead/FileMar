@@ -18,7 +18,6 @@
 use filemar_fs::path::PathCase;
 use filemar_fs::transfer::OpKind;
 use filemar_platform::dnd::{DragKeys, DropEffect};
-use filemar_platform::{Location, LocationGroup};
 use gpui::{
     App, AppContext as _, Context, Entity, ExternalPaths, InteractiveElement, IntoElement, ParentElement as _, Pixels,
     Point, Render, Rgba, Styled as _, Window, div, prelude::FluentBuilder as _, px,
@@ -63,7 +62,7 @@ impl Extraction {
         let (copies, control) = (extraction.copies.clone(), extraction.control.clone());
         let spawned = std::thread::Builder::new().name("zip-drag".into()).spawn(move || {
             let mut made = |temp: &Path| *copies.temp.lock().unwrap_or_else(|e| e.into_inner()) = Some(temp.into());
-            let result = crate::archive::materialize_with(&items, &control, &mut made);
+            let result = crate::remote_files::materialize_with(&items, &control, &mut made);
             let result = result.map(|paths| paths.into_iter().map(PathBuf::from).collect());
             let _ = copies.result.set(result.map_err(|e| e.to_string()));
             // The drag ended unused while this ran (see `Drop`): the copies go.
@@ -179,36 +178,9 @@ pub fn takes_items(folder: &Path) -> bool {
     !folder.as_os_str().is_empty() && crate::archive::kind_of(folder).takes_items()
 }
 
-/// Mount points of drives and network locations, longest first, so the first prefix match is the volume.
-pub fn volumes(locations: &[Location]) -> Vec<PathBuf> {
-    let mut v: Vec<PathBuf> = locations
-        .iter()
-        .filter(|l| matches!(l.group, LocationGroup::Drives | LocationGroup::Network))
-        .map(|l| l.path.clone())
-        .collect();
-    v.sort_by_key(|p| std::cmp::Reverse(p.as_os_str().len()));
-    v
-}
-
 thread_local! {
     /// The target found while painting this frame, and the one the badge shows (found in the previous frame).
     static HOVER: RefCell<(Option<Target>, Option<Target>)> = const { RefCell::new((None, None)) };
-}
-
-/// The volumes as they are now, read when a drag starts: a stick mounted a minute ago is a volume of its own
-/// (a drop there copies), one that is gone is none any more. The drives come from the network monitor, which
-/// follows mounts; the locations read at the start only add what it does not list.
-pub(crate) fn current_volumes(cx: &App) -> Arc<Vec<PathBuf>> {
-    let shared = crate::shared::Shared::get(cx);
-    let net = shared.network.snapshot();
-    let mut found = volumes(&net.drives);
-    found.extend(volumes(&net.locations));
-    if !net.ready {
-        found.extend(volumes(shared.locations.get().map(Vec::as_slice).unwrap_or_default()));
-    }
-    found.sort_by_key(|p| std::cmp::Reverse(p.as_os_str().len()));
-    found.dedup();
-    Arc::new(found)
 }
 
 impl Drag {
@@ -219,7 +191,7 @@ impl Drag {
             dirs: Vec::new(),
             prepared: None,
             from_shelf: false,
-            volumes: current_volumes(cx),
+            volumes: crate::shared::current_volumes(cx),
             case,
             external: false,
         }

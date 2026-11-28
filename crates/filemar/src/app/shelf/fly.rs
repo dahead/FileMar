@@ -187,7 +187,7 @@ fn type_icon(item: &(PathBuf, bool), size: f32, window: &Window, cx: &mut Contex
     gpui::BorrowAppContext::update_global::<crate::icons::Icons, _>(cx, |icons, _| {
         let icon = icons.type_icon(&ext, *dir, px_size);
         if icon.is_none() {
-            icons.wait_window(weak);
+            icons.wait_window(weak.entity_id());
         }
         icon
     })

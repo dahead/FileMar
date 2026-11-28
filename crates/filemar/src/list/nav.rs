@@ -9,7 +9,7 @@ use super::receive::Async;
 use super::selection::Selection;
 use super::{FileList, ListEvent};
 use crate::shared::Shared;
-use crate::watch::{Changed, FolderWatch};
+use crate::watch::{Changed, FolderWatch, Listener};
 use filemar_fs::listing::Listing;
 use filemar_fs::listing::{self, Change, NameIndex};
 use filemar_fs::listing::{FolderPlacement, SortOrder};
@@ -141,7 +141,8 @@ impl FileList {
 
     /// Registers the shown folder with the folder watcher (ZIP and virtual folders are not watched).
     pub(super) fn watch_folder(&self, cx: &mut Context<Self>) {
-        FolderWatch::show(cx.entity().downgrade(), self.plain_folder(), cx);
+        let listener = Listener::new(cx.entity().downgrade(), Self::folder_changed);
+        FolderWatch::show(listener, self.plain_folder(), cx);
     }
 
     /// Moves the shown folder into the cache (only a complete listing is worth keeping).

@@ -219,7 +219,7 @@ impl Chrome {
         if self.sidebar.watched_version != expanded {
             self.sidebar.watched_version = expanded;
             let folders = self.sidebar.tree.watched();
-            crate::watch::FolderWatch::watch_for_window(cx.weak_entity(), folders, cx);
+            crate::watch::FolderWatch::watch_for_window(cx.weak_entity().into(), folders, cx);
         }
         if wanted.is_empty() {
             return;

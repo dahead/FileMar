@@ -1,21 +1,20 @@
 //! Folder watcher (`notify`, non-recursive), one per process as a GPUI global: every file list registers the folder
-//! it shows ([`FolderWatch::show`]), every window the folders expanded in its navigation pane
+//! it shows with its [`Listener`] ([`FolderWatch::show`]), every window the folders expanded in its navigation pane
 //! ([`FolderWatch::watch_for_window`]). This is the one path on which "a folder changed" travels: the lists showing
-//! the folder merge the change, and every window hears of it (`Root::folder_contents_changed`) for what it keeps
-//! of folders besides the lists. The changed entries of a folder are reported once its events have been quiet
+//! the folder merge the change, and every window hears of it (the window layer installs how:
+//! [`on_every_change`]) for what it keeps of folders besides the lists. The changed entries of a folder are reported once its events have been quiet
 //! for [`DEBOUNCE`], so a burst of changes (copying 1,000 files) is applied in one go. Only the named entries are
 //! read again ([`Changed::Entries`]); a full reload ([`Changed::All`]) happens only when the folder itself changed,
 //! the watcher lost events, or too much changed. Access events (opening and reading files – including filemar's own
 //! thumbnails) are ignored.
 
-use crate::app::Root;
-use crate::list::FileList;
 use futures::StreamExt as _;
-use gpui::{App, BorrowAppContext as _, Global, WeakEntity};
+use gpui::{AnyWeakEntity, App, BorrowAppContext as _, Context, Global, WeakEntity};
 use notify::{EventKind, RecommendedWatcher, RecursiveMode, Watcher};
 use std::collections::HashSet;
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::{Duration, Instant};
 
@@ -31,6 +30,38 @@ pub enum Changed {
     Entries(Vec<OsString>),
     /// Read the whole folder again.
     All,
+}
+
+/// What hears of the changes of the folder a list shows, with the list it belongs to (dropped once that is gone).
+#[derive(Clone)]
+pub struct Listener {
+    owner: AnyWeakEntity,
+    hear: Rc<Hear>,
+}
+
+/// What a [`Listener`] does with a change.
+type Hear = dyn Fn(&Changed, &mut App);
+
+impl Listener {
+    /// Calls `hear` on `owner` (while it lives) with each change.
+    pub fn new<T: 'static>(owner: WeakEntity<T>, hear: fn(&mut T, Changed, &mut Context<T>)) -> Self {
+        let weak = owner.clone();
+        let hear = Rc::new(move |what: &Changed, cx: &mut App| {
+            let _ = weak.update(cx, |t, cx| hear(t, what.clone(), cx));
+        });
+        Listener { owner: owner.into(), hear }
+    }
+}
+
+/// How every window hears of a folder's change (`entries`: the changed names, `None`: anything may have changed);
+/// installed once by the window layer ([`on_every_change`]).
+struct EveryChange(fn(&Path, Option<&[OsString]>, &mut App));
+
+impl Global for EveryChange {}
+
+/// Installs how every window hears of a folder's change (once, at the start).
+pub fn on_every_change(tell: fn(&Path, Option<&[OsString]>, &mut App), cx: &mut App) {
+    cx.set_global(EveryChange(tell));
 }
 
 enum Event {
@@ -61,16 +92,16 @@ pub struct FolderWatch {
     requests: Option<Sender<Wanted>>,
     rx: Receiver<Event>,
     /// The lists and the folder each shows (empty: nothing to watch).
-    lists: Vec<(WeakEntity<FileList>, PathBuf)>,
+    lists: Vec<(Listener, PathBuf)>,
     /// The windows and the folders expanded in the navigation pane of each.
-    windows: Vec<(WeakEntity<Root>, Vec<PathBuf>)>,
+    windows: Vec<(AnyWeakEntity, Vec<PathBuf>)>,
     /// Folders asked of the watcher thread (the events of others are ignored).
     watched: Vec<PathBuf>,
     dirty: Vec<Dirty>,
 }
 
 /// A settled change: the folder, the lists showing it and what changed.
-type Settled = (PathBuf, Vec<WeakEntity<FileList>>, Changed);
+type Settled = (PathBuf, Vec<Listener>, Changed);
 
 impl Global for FolderWatch {}
 
@@ -129,11 +160,12 @@ impl FolderWatch {
         .detach();
     }
 
-    /// `list` now shows `folder` (`None`: nothing, or a folder that cannot be watched: ZIP, virtual).
-    pub fn show(list: WeakEntity<FileList>, folder: Option<&filemar_fs::path::LocalPath>, cx: &mut App) {
+    /// The list of `list` now shows `folder` (`None`: nothing, or a folder that cannot be watched: ZIP, virtual).
+    pub fn show(list: Listener, folder: Option<&filemar_fs::path::LocalPath>, cx: &mut App) {
         FolderWatch::ensure(cx);
         cx.update_global::<FolderWatch, _>(|w, _| {
-            w.lists.retain(|(l, _)| l.entity_id() != list.entity_id() && l.upgrade().is_some());
+            let id = list.owner.entity_id();
+            w.lists.retain(|(l, _)| l.owner.entity_id() != id && l.owner.is_upgradable());
             if let Some(folder) = folder {
                 w.lists.push((list, folder.to_path_buf()));
             }
@@ -142,10 +174,10 @@ impl FolderWatch {
     }
 
     /// `window` now has `folders` expanded in its navigation pane (all of them, replacing the ones before).
-    pub fn watch_for_window(window: WeakEntity<Root>, folders: Vec<PathBuf>, cx: &mut App) {
+    pub fn watch_for_window(window: AnyWeakEntity, folders: Vec<PathBuf>, cx: &mut App) {
         FolderWatch::ensure(cx);
         cx.update_global::<FolderWatch, _>(|w, _| {
-            w.windows.retain(|(other, _)| other.entity_id() != window.entity_id() && other.upgrade().is_some());
+            w.windows.retain(|(other, _)| other.entity_id() != window.entity_id() && other.is_upgradable());
             if !folders.is_empty() {
                 w.windows.push((window, folders));
             }
@@ -157,7 +189,7 @@ impl FolderWatch {
     pub fn forget(id: gpui::EntityId, cx: &mut App) {
         if cx.has_global::<FolderWatch>() {
             cx.update_global::<FolderWatch, _>(|w, _| {
-                w.lists.retain(|(l, _)| l.entity_id() != id);
+                w.lists.retain(|(l, _)| l.owner.entity_id() != id);
                 w.sync();
             });
         }
@@ -167,7 +199,7 @@ impl FolderWatch {
     /// and lists that went away are dropped here).
     fn sync(&mut self) {
         let Some(requests) = &self.requests else { return };
-        self.windows.retain(|(w, _)| w.upgrade().is_some());
+        self.windows.retain(|(w, _)| w.is_upgradable());
         let mut wanted: Vec<PathBuf> = Vec::with_capacity(self.lists.len());
         let of_lists = self.lists.iter().map(|(_, folder)| folder);
         for folder in of_lists.chain(self.windows.iter().flat_map(|(_, folders)| folders)) {
@@ -293,22 +325,22 @@ fn keep_watching(mut watcher: RecommendedWatcher, requests: Receiver<Wanted>) {
 }
 
 /// Hands the changes to the lists showing the folders – each list merges the entries itself (a list in a
-/// background tab re-reads when it is shown again, see `FileList::folder_changed`) – and to every window.
+/// background tab re-reads when it is shown again) – and to every window.
 fn deliver(changed: Vec<Settled>, cx: &mut App) {
     if changed.is_empty() {
         return;
     }
-    let windows: Vec<_> = crate::windows::Windows::get(cx).list.iter().map(|w| w.handle).collect();
+    let every = cx.try_global::<EveryChange>().map(|e| e.0);
     for (folder, lists, what) in changed {
         for list in lists {
-            let _ = list.update(cx, |l, cx| l.folder_changed(what.clone(), cx));
+            (list.hear)(&what, cx);
         }
         let entries = match &what {
             Changed::Entries(names) => Some(names.as_slice()),
             Changed::All => None,
         };
-        for window in &windows {
-            let _ = window.update(cx, |root, _, cx| root.folder_contents_changed(&folder, entries, cx));
+        if let Some(tell) = every {
+            tell(&folder, entries, cx);
         }
     }
 }

@@ -160,8 +160,9 @@ impl ConnectServer {
         };
         let typed = self.address.read(cx).text().trim().to_owned();
         let remember = self.remember.then(|| (typed, self.user.read(cx).text().trim().to_owned()));
-        let work =
-            move || filemar_remote::hub().login(&remote.server, &login).and_then(|_| crate::app::start_folder(remote));
+        let work = move || {
+            filemar_remote::hub().login(&remote.server, &login).and_then(|_| crate::remote_files::start_folder(remote))
+        };
         crate::worker::run(cx, "connect-server", work, move |this, result, cx| {
             let Some(result) = result else { return };
             this.busy = false;

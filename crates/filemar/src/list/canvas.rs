@@ -180,7 +180,7 @@ impl FileList {
                 self.core.scroll.paint(pt, self.core.body, pointer, self.core.palette);
             });
             if ic.icons.take_missed() {
-                ic.icons.wait(this.clone());
+                ic.icons.wait(this.entity_id());
             }
         });
         if self.core.pointer.tip.map(|t| t.1) != old_tip {

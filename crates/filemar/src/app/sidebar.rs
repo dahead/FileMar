@@ -417,7 +417,7 @@ pub(super) fn cached_folder_icon(
             None => icons.type_icon("", true, px),
         };
         if icon.is_none() {
-            icons.wait_window(weak);
+            icons.wait_window(weak.entity_id());
         }
         icon
     })
@@ -438,7 +438,7 @@ pub(super) fn cached_place_icon(
     gpui::BorrowAppContext::update_global::<crate::icons::Icons, _>(cx, |icons, _| {
         let icon = icons.place_icon(place, crate::icons::ItemAt::of(path), px);
         if icon.is_none() {
-            icons.wait_window(weak);
+            icons.wait_window(weak.entity_id());
         }
         icon
     })
@@ -484,7 +484,7 @@ fn cached_file_icon(
     gpui::BorrowAppContext::update_global::<crate::icons::Icons, _>(cx, |icons, _| {
         let icon = icons.type_icon(&ext, false, px);
         if icon.is_none() {
-            icons.wait_window(weak);
+            icons.wait_window(weak.entity_id());
         }
         icon
     })

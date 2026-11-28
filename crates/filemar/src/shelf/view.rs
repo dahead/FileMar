@@ -272,7 +272,7 @@ impl ShelfView {
         let icon = gpui::BorrowAppContext::update_global::<crate::icons::Icons, _>(cx, |icons, _| {
             let icon = icons.type_icon(&ext, item.dir, px_size);
             if icon.is_none() {
-                icons.wait_window(root);
+                icons.wait_window(root.entity_id());
             }
             icon
         })?;

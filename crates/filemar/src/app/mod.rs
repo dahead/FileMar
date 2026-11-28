@@ -83,7 +83,6 @@ mod window_ops;
 
 pub use compare_files::show_compare_result;
 pub use dnd::external_payload;
-pub(crate) use remote_connect::start_folder;
 pub use tab_drag_out::{carries_tabs, drop_carried_tabs};
 
 use crate::list::{FileList, ListEvent};

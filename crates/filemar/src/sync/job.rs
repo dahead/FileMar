@@ -90,8 +90,14 @@ fn failure(pair: &SyncPair, code: Option<i32>, stderr: &str) -> String {
     }
 }
 
-/// Runs `pair` as an operations-panel job; records the run as the pair's last one.
-pub fn run(program: &Path, pair: &SyncPair, style: PathStyle, control: &Control, progress: &Progress) -> JobResult {
+/// Runs `pair` as an operations-panel job: the job's result and the run to record as the pair's last one.
+pub fn run(
+    program: &Path,
+    pair: &SyncPair,
+    style: PathStyle,
+    control: &Control,
+    progress: &Progress,
+) -> (JobResult, SyncRun) {
     let target = PathBuf::from(if pair.direction == Direction::Upload { &pair.remote } else { &pair.local });
     let mut outcome = OpOutcome::default();
     let result = run_process(program, pair, style, control, progress);
@@ -105,8 +111,7 @@ pub fn run(program: &Path, pair: &SyncPair, style: PathStyle, control: &Control,
     let ok = result.is_ok();
     let at = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
     let message = if control.is_cancelled() { t("cloud.sync_cancelled").to_owned() } else { message };
-    super::finished(&pair.id, SyncRun { at, ok, message });
-    JobResult { outcome, undo: None }
+    (JobResult { outcome, undo: None }, SyncRun { at, ok, message })
 }
 
 fn run_process(

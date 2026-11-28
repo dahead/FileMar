@@ -403,7 +403,7 @@ fn custom_icon(program: &str, window: &Window, cx: &mut Context<Root>) -> Option
     gpui::BorrowAppContext::update_global::<crate::icons::Icons, _>(cx, |icons, _| {
         let icon = icons.program_icon(program, px);
         if icon.is_none() {
-            icons.wait_window(weak);
+            icons.wait_window(weak.entity_id());
         }
         icon
     })

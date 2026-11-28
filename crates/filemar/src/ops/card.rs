@@ -227,11 +227,26 @@ fn compare_line(task: &Task, result: &filemar_fs::compare::CompareResult, line: 
     line
 }
 
+/// What "Details…" of a finished comparison does: the window layer shows the result as a tab of the window the
+/// link is in. Installed once at the start ([`on_details`]).
+struct ShowDetails(fn(u64, &mut Window, &mut App));
+
+impl gpui::Global for ShowDetails {}
+
+/// Installs what "Details…" does with comparison `id` (once, at the start).
+pub fn on_details(show: fn(u64, &mut Window, &mut App), cx: &mut App) {
+    cx.set_global(ShowDetails(show));
+}
+
 /// "Details…": the result of comparison `id` as a tab of the window the link is in.
 pub fn details_link(id: u64, p: &Palette) -> gpui::Stateful<gpui::Div> {
-    look::link(("op-details", id), t("compare.details"), p)
-        .tooltip(Tooltip::text(t("compare.details_tip")))
-        .on_click(move |_, window, cx| crate::app::show_compare_result(id, window, cx))
+    look::link(("op-details", id), t("compare.details"), p).tooltip(Tooltip::text(t("compare.details_tip"))).on_click(
+        move |_, window, cx| {
+            if let Some(show) = cx.try_global::<ShowDetails>().map(|s| s.0) {
+                show(id, window, cx);
+            }
+        },
+    )
 }
 
 /// "Waiting for “Copying 3 items to …”", "Held".

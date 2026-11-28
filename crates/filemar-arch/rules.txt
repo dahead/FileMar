@@ -41,10 +41,13 @@ same-layer filemar shared places
 same-layer filemar shared update
 same-layer filemar shared network
 same-layer filemar shared tag_index
+same-layer filemar places network
 same-layer filemar ops compared
 same-layer filemar ops archive
+same-layer filemar ops shared
 same-layer filemar sync ops
-same-layer filemar archive remote_files
+same-layer filemar sync shared
+same-layer filemar remote_files archive
 same-layer filemar list drop
 same-layer filemar list icons
 same-layer filemar tabs list

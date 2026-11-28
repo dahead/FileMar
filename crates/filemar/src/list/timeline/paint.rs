@@ -91,7 +91,7 @@ impl Timeline {
                 vcx.core.scroll.paint(pt, area, pointer, vcx.core.palette);
             });
             if ic.icons.take_missed() {
-                ic.icons.wait(this);
+                ic.icons.wait(this.entity_id());
             }
         });
         self.buf = buf;

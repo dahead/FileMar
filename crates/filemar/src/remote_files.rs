@@ -1,13 +1,16 @@
 //! Local copies of files on servers, for what needs a file on this computer: the preview (kept and reused while
 //! the file on the server stays the same) and opening a file (a fresh copy per open, watched for saved changes,
-//! which the window offers to upload: `app/remote_edit.rs`). They live in filemar's own temporary folder, closed to other users and removed at exit;
-//! a copy keeps the file's name, so applications see the right type.
+//! which the window offers to upload). They live in filemar's own temporary folder, closed to other users and
+//! removed at exit; a copy keeps the file's name, so applications see the right type. Items inside archives are
+//! extracted there the same way when they leave the archive (open, copy: [`materialize`]).
 
+use filemar_fs::archive::split_archive_path;
 use filemar_fs::control::Control;
 use filemar_fs::path::{ItemPath, LocalPath, PlaceKind};
 use filemar_fs::server::{RemoteHub as _, RemotePath};
 use filemar_fs::transfer::{self, FixedDecision, OpContext, OpKind, OpRequest, Progress, Resolution};
 use filemar_i18n::t;
+use std::collections::BTreeMap;
 use std::hash::{Hash, Hasher};
 use std::io;
 use std::path::{Path, PathBuf};
@@ -73,12 +76,13 @@ fn download(sources: Vec<RemotePath>, folder: &LocalPath) -> io::Result<()> {
 /// Tells the list a file was opened from that its copy changed; false when that list is gone (its tab closed).
 pub type Notify = std::sync::Arc<dyn Fn(PathBuf, PathBuf) -> bool + Send + Sync>;
 
-/// Saved changes whose list is gone, for the window focused last ([`start`]): an edit is never left unasked.
+/// Saved changes whose list is gone, for the window used last ([`start`]): an edit is never left unasked.
 static ORPHANS: std::sync::OnceLock<futures::channel::mpsc::UnboundedSender<(PathBuf, PathBuf)>> =
     std::sync::OnceLock::new();
 
-/// Starts the foreground task that asks in the window focused last about saved changes no list took.
-pub fn start(cx: &mut gpui::App) {
+/// Starts the foreground task that hands saved changes no list took to `ask`, which asks about the upload in the
+/// window used last.
+pub fn start(ask: fn(PathBuf, PathBuf, &mut gpui::App), cx: &mut gpui::App) {
     use futures::StreamExt as _;
     let (tx, mut rx) = futures::channel::mpsc::unbounded();
     if ORPHANS.set(tx).is_err() {
@@ -86,17 +90,20 @@ pub fn start(cx: &mut gpui::App) {
     }
     cx.spawn(async move |cx| {
         while let Some((local, remote)) = rx.next().await {
-            let handle = cx.update(|cx| {
-                let windows = crate::windows::Windows::get(cx);
-                let focused = windows.focus_order.last().and_then(|id| windows.handle_of(id));
-                focused.or(windows.list.last().map(|w| w.handle))
-            });
-            if let Some(handle) = handle {
-                let _ = handle.update(cx, |root, window, cx| root.ask_upload(local, remote, window, cx));
-            }
+            cx.update(|cx| ask(local, remote, cx));
         }
     })
     .detach();
+}
+
+/// Connects (without the user) and returns the folder to show for `remote`: its folder, or where the login starts.
+/// Blocking.
+pub fn start_folder(mut remote: RemotePath) -> io::Result<PathBuf> {
+    let fs = filemar_remote::hub().connect(&remote.server)?;
+    if remote.is_root() {
+        remote.path = fs.home()?;
+    }
+    Ok(remote.to_path())
 }
 
 /// How often the opened copies are checked.
@@ -176,4 +183,52 @@ fn poll() {
             }
         }
     }
+}
+
+/// Extracts `paths` that lie inside archives into a new temporary folder and returns the real paths (others are
+/// returned unchanged); files on a server are downloaded there. Blocking; call it from a worker.
+pub fn materialize(paths: &[PathBuf]) -> io::Result<Vec<LocalPath>> {
+    materialize_with(paths, &Control::new(), &mut |_| {})
+}
+
+/// [`materialize`], stopped by `control` (then failing with `Cancelled`); `made` hears of the temporary folder as
+/// soon as it exists (whoever started it removes it when the copies are not needed after all).
+pub fn materialize_with(
+    paths: &[PathBuf],
+    control: &Control,
+    made: &mut dyn FnMut(&Path),
+) -> io::Result<Vec<LocalPath>> {
+    if paths.iter().any(|p| filemar_fs::server::is_remote(p)) {
+        // Files on a server (one folder's selection): fresh local copies.
+        return open_copies(paths);
+    }
+    let mut by_archive: BTreeMap<PathBuf, Vec<String>> = BTreeMap::new();
+    let mut out = Vec::with_capacity(paths.len());
+    for path in paths {
+        let path = &crate::archive::resolve_nested(path)?;
+        match split_archive_path(path) {
+            Some((archive, inner)) if !inner.is_empty() => by_archive.entry(archive).or_default().push(inner),
+            _ => out.push(crate::archive::require_local(path)?),
+        }
+    }
+    if by_archive.is_empty() {
+        return Ok(out);
+    }
+    // In filemar's own temporary folder: closed to other users, removed when filemar exits.
+    let temp = filemar_platform::temp::subfolder("zip")?;
+    made(&temp);
+    for (archive, items) in by_archive {
+        let files = filemar_platform::current().files();
+        let result = filemar_fs::archive::extract(&archive, &items, &temp, false, control, files.as_ref())?;
+        // Stopped, the copies are partial: no result rather than one that looks whole.
+        if result.cancelled {
+            return Err(filemar_fs::control::Cancelled.into());
+        }
+        if let Some((name, e)) = result.errors.first() {
+            return Err(io::Error::other(format!("{name}: {e}")));
+        }
+        // Extracted into filemar's own temporary folder.
+        out.extend(result.created.into_iter().map(LocalPath::from_system));
+    }
+    Ok(out)
 }

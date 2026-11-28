@@ -57,7 +57,7 @@ impl Plat {
                 }
             }
             if icons.take_missed() {
-                icons.wait(this);
+                icons.wait(this.entity_id());
             }
         });
         more

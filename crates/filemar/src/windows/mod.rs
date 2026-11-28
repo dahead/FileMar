@@ -129,6 +129,23 @@ pub fn show_notice(text: String, error: bool, cx: &mut App) -> bool {
     handle.update(cx, |root, _, cx| root.show_message(text, error, cx)).is_ok()
 }
 
+/// Asks in the window used last whether to upload the saved changes of `local` (a copy of `remote`) that no list
+/// took ([`crate::remote_files`]).
+pub fn ask_upload(local: std::path::PathBuf, remote: std::path::PathBuf, cx: &mut App) {
+    if let Some(handle) = Windows::get(cx).last_used() {
+        let _ = handle.update(cx, |root, window, cx| root.ask_upload(local, remote, window, cx));
+    }
+}
+
+/// Every window hears that `folder` changed (`entries`: the changed names, `None`: anything may have changed), for
+/// what it keeps of folders besides its lists ([`crate::watch`]).
+pub fn folder_changed(folder: &std::path::Path, entries: Option<&[std::ffi::OsString]>, cx: &mut App) {
+    let windows: Vec<_> = Windows::get(cx).list.iter().map(|w| w.handle).collect();
+    for window in windows {
+        let _ = window.update(cx, |root, _, cx| root.folder_contents_changed(folder, entries, cx));
+    }
+}
+
 /// Creates the registry (once, before the first window).
 pub fn init(font: Option<String>, cx: &mut App) {
     let positions_known = cx.compositor_name() != "Wayland";

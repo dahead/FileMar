@@ -141,7 +141,9 @@ fn main() {
         theme::set_ui_font(font.clone());
         windows::init(font, cx);
         notice::start(windows::show_notice, cx);
-        remote_files::start(cx);
+        remote_files::start(windows::ask_upload, cx);
+        ops::card::on_details(app::show_compare_result, cx);
+        watch::on_every_change(windows::folder_changed, cx);
         filemar_platform::on_failure(notice::error);
         if let Some(notice) = shared::StoreNotice::of(shared::Store::Settings, &settings_report) {
             shared::Shared::show_store_notice(notice, cx);

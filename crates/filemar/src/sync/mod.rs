@@ -146,14 +146,20 @@ pub fn start(pair: &SyncPair, origin: &str, cx: &mut App) -> Result<(), String> 
         s.running.push(pair.id.clone());
     }
     changed(None);
-    let spec = crate::ops::JobSpec::Rsync { pair: pair.clone(), program, style: rsync.style };
+    let (run_pair, style) = (pair.clone(), rsync.style);
+    let run = crate::ops::JobBody::new(move |c, p| {
+        let (result, run) = job::run(&program, &run_pair, style, c, p);
+        finished(&run_pair.id, run);
+        result
+    });
+    let spec = crate::ops::JobSpec::Rsync { pair: pair.clone(), run };
     crate::ops::start_job(spec, filemar_fs::transfer::ConflictPolicy::Ask, origin, cx);
     cx.refresh_windows();
     Ok(())
 }
 
 /// A run ended (called by the job on its thread).
-pub fn finished(pair: &str, run: SyncRun) {
+fn finished(pair: &str, run: SyncRun) {
     state().running.retain(|p| p != pair);
     changed(None);
     if let Some(tx) = DONE.get() {

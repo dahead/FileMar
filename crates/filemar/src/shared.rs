@@ -267,3 +267,32 @@ fn apply_global(settings: &Settings, system_language: &str) {
     i18n::set_language(language);
     filemar_fs::listing::set_date_format(filemar_fs::listing::DateFormat::new(&settings.dates, language));
 }
+
+/// The volumes as they are now, read when a drag starts: a stick mounted a minute ago is a volume of its own
+/// (a drop there copies), one that is gone is none any more. The drives come from the network monitor, which
+/// follows mounts; the locations read at the start only add what it does not list.
+pub fn current_volumes(cx: &App) -> Arc<Vec<PathBuf>> {
+    let shared = Shared::get(cx);
+    let net = shared.network.snapshot();
+    let mut found = volumes(&net.drives);
+    found.extend(volumes(&net.locations));
+    if !net.ready {
+        found.extend(volumes(shared.locations.get().map(Vec::as_slice).unwrap_or_default()));
+    }
+    found.sort_by_key(|p| std::cmp::Reverse(p.as_os_str().len()));
+    found.dedup();
+    Arc::new(found)
+}
+
+/// Mount points of drives and network locations, longest first, so the first prefix match is the volume.
+fn volumes(locations: &[Location]) -> Vec<PathBuf> {
+    let mut v: Vec<PathBuf> = locations
+        .iter()
+        .filter(|l| {
+            matches!(l.group, filemar_platform::LocationGroup::Drives | filemar_platform::LocationGroup::Network)
+        })
+        .map(|l| l.path.clone())
+        .collect();
+    v.sort_by_key(|p| std::cmp::Reverse(p.as_os_str().len()));
+    v
+}
