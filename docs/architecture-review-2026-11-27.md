@@ -330,6 +330,29 @@ Design of the rest (2026-11-28):
 - Risks: only types and texts change; a missed `to_string()` would show a debug text, so every `Display` is
   written by hand.
 
+Status: done (2026-11-28), `6e298747` … `7db42afc`, tag `done-a5`; not yet tested by hand.
+- Step 1 `6e298747`: `OpError::new` and `Display`; the trash, undo, unlinking, batch renames (`RenameResult` by
+  path), skipped archive items and `TrashRestored::Failed` / `TrashPurged::Failed` carry `OpError`.
+- Step 2: `RenameError` `077afb33`; `settings.rs` split first (574 lines; `settings/{mod,kinds,store}.rs`, same
+  paths and string literals) `6c4a474a`, then `ImportError` and the private `LinkError` `2b76f486`; `UpdateError`
+  `4bbab37f` (both platforms' `download` give `NotFound` for HTTP 404, the check matches the kind).
+- Step 3 `ea2fc967`: `trash_purge_each -> io::Result<()>`. Step 4 `7db42afc`: 7 new ids (en, de), `Unsupported`
+  through one `unsupported()` with `common.not_supported_system`.
+- Numbers (before = `b9a51d28`, after = `7db42afc`):
+
+  | Check | before | after |
+  |---|---:|---:|
+  | `Result<_, String>` in core / platform / remote | 14 / 4 / 0 | 0 / 1 / 0 |
+  | `Result<_, String>` in the app crate | 26 | 20 (UI channels, see "Stays") |
+  | `(PathBuf, String)` / `(OsString, String)` error lists | 11 types and signatures | 0 (`OpError`) |
+  | error enums in core | 1 (`SignatureError`) | 5 (+ `RenameError`, `ImportError`, `UpdateError`, private `LinkError`) |
+  | std kind-only errors in platform and remote | 26 | 8 |
+
+- Left on purpose: platform's one `Result<_, String>` is the cached pipe identity of the socket between filemar
+  processes (log only); of the 8 kind-only errors, the sockets' `AddrInUse` / `TimedOut` and the temp folder's
+  `AlreadyExists` stay internal, and the SSH agent's `UnexpectedEof` and the transfers' `BrokenPipe` (a write
+  after the end) cannot happen in use.
+
 ### A6 – The `Platform` trait: 92 methods, mixed concerns, mixed conventions
 
 Finding (`filemar-platform/src/lib.rs:90–408`):
