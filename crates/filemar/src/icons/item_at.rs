@@ -46,13 +46,18 @@ impl<'a> ItemAt<'a> {
     }
 }
 
+/// The folder's components, then the name: a search hit (`Below(root, dir, name)`: the components of `root`, then
+/// those of `dir`) has the key of the same file in its folder's view (`In(root/dir, name)`) without the joined path.
 impl Hash for ItemAt<'_> {
     fn hash<H: Hasher>(&self, h: &mut H) {
-        match *self {
-            ItemAt::In(folder, name) | ItemAt::Below(folder, "", name) => (folder, name).hash(h),
-            // Keyed apart from the same file in its folder's view: that key needs the joined folder.
-            ItemAt::Below(root, dir, name) => (root, dir, name).hash(h),
+        let (folder, dir, name) = match *self {
+            ItemAt::In(folder, name) => (folder, "", name),
+            ItemAt::Below(root, dir, name) => (root, dir, name),
+        };
+        for c in folder.components().chain(Path::new(dir).components()) {
+            c.as_os_str().hash(h);
         }
+        name.hash(h);
     }
 }
 
