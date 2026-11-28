@@ -10,17 +10,17 @@ mod delete;
 mod item;
 mod totals;
 
-pub(super) use copy::temp_name;
 pub use delete::delete;
 pub(super) use totals::add_totals;
 
 use super::count::{Counts, counted};
 use super::scan::Totals;
-use super::{ConflictHandler, FileIdentity, OpContext, OpKind, OpOutcome, OpRequest, Phase, Progress, Resolution};
+use super::{ConflictHandler, OpContext, OpKind, OpOutcome, OpRequest, Phase, Progress, Resolution};
 use crate::control::Control;
 use crate::i18n::t;
 use crate::naming::{CopyMark, free_name};
 use crate::place::{ItemPath, LocalPath};
+use crate::vfs::FileIdentity;
 use crate::vfs::{Entry, EntryKind, LocalFs, Sides, Vfs, same_fs};
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};

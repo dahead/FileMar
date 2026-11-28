@@ -8,9 +8,10 @@
 use super::{CompareResult, Search};
 use crate::control::Control;
 use crate::dir_reader::DirReader;
-use crate::file_ops::{FileIdentity, Files, Progress};
+use crate::file_ops::Progress;
 use crate::listing::{ATTR_DIRECTORY, ATTR_HIDDEN, ATTR_LINK, ATTR_OFFLINE, ATTR_RECALL_ON_DATA_ACCESS};
 use crate::listing::{ATTR_RECALL_ON_OPEN, ItemMeta};
+use crate::vfs::{FileIdentity, Files};
 use std::collections::HashMap;
 use std::collections::hash_map::Entry as Slot;
 use std::ffi::OsStr;

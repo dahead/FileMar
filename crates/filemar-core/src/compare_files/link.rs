@@ -5,8 +5,9 @@
 //! removes the link and restores the duplicate from the trash; doing it again ([`link`], redo) checks the same.
 
 use crate::control::Control;
-use crate::file_ops::{Files, OpError, Progress, Trash};
+use crate::file_ops::{OpError, Progress, Trash};
 use crate::i18n::t;
+use crate::vfs::Files;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};

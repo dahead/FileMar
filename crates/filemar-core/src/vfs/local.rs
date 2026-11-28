@@ -3,8 +3,8 @@
 
 use super::{Entry, EntryKind, Vfs, VfsWriter};
 use crate::control::{Cancelled, Control};
-use crate::file_ops::{FileIdentity, Files, remove_entry};
 use crate::paths::PathCase;
+use crate::vfs::{FileIdentity, Files, remove_entry};
 use std::ffi::OsStr;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Write};

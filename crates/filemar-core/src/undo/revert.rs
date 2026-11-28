@@ -4,11 +4,12 @@
 use super::UndoEntry;
 use crate::control::Control;
 use crate::file_ops::attrs::Attributes;
-use crate::file_ops::{self, Files, FixedDecision, OpContext, OpError, Progress, Resolution, Trash};
+use crate::file_ops::{self, FixedDecision, OpContext, OpError, Progress, Resolution, Trash};
 use crate::folder_colors::FolderColors;
 use crate::paths::PathCase;
 use crate::place::LocalPath;
 use crate::tags::TagStore;
+use crate::vfs::Files;
 use std::ffi::OsString;
 use std::io;
 use std::path::{Path, PathBuf};

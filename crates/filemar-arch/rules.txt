@@ -80,3 +80,6 @@ except type-fields filemar::theme::scape::ScapeColors theme color record
 except type-fields filemar::theme::metro::MetroColors theme color record
 except type-fields filemar::theme::timeline::SkyColors theme color record
 except type-fields filemar::theme::library::LibraryColors theme color record
+
+# R8: allowed statics, each with the thread that needs it.
+static filemar_core::vfs::copy::NEXT temp names unique across the transfer workers of this process

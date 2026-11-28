@@ -85,7 +85,7 @@ impl Platform for WindowsPlatform {
         Arc::new(WindowsDirReader)
     }
 
-    fn files(&self) -> Arc<dyn filemar_core::file_ops::Files> {
+    fn files(&self) -> Arc<dyn filemar_core::vfs::Files> {
         Arc::new(files::WindowsFiles)
     }
 

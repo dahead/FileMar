@@ -3,9 +3,14 @@
 //! system they belong to: a local path byte for byte, a server path as `sftp://user@host:port/a/b`. [`Sides`] picks
 //! the file system of a path. Links are never followed, except where a method says so.
 
+mod copy;
+mod files;
 mod local;
 mod resolve;
 
+pub use copy::{Tick, copy_data};
+pub(crate) use copy::{remove_entry, temp_name, temp_sibling};
+pub use files::{FileIdentity, Files};
 pub use local::LocalFs;
 pub use resolve::Sides;
 
@@ -88,7 +93,7 @@ impl Entry {
         }
     }
 
-    /// The local metadata ([`Files`](crate::file_ops::Files) takes it); `None` on a server.
+    /// The local metadata ([`Files`](crate::vfs::Files) takes it); `None` on a server.
     pub fn std(&self) -> Option<&Metadata> {
         match &self.0 {
             Repr::Local(m) => Some(m),

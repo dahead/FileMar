@@ -5,24 +5,16 @@
 use super::Engine;
 use crate::control::{Cancelled, Control};
 use crate::file_ops::scan::is_link;
-use crate::file_ops::temp_sibling;
 use crate::i18n::t;
 use crate::vfs::{Entry, EntryKind, LocalFs};
+use crate::vfs::{temp_name, temp_sibling};
 use std::ffi::OsStr;
 use std::fs::Metadata;
 use std::io::{self, Read, Write};
 use std::path::Path;
-use std::sync::atomic::{AtomicU32, Ordering};
 
 /// Bytes per read and write of a streamed copy.
 const CHUNK: usize = 256 * 1024;
-
-/// A name for a file that takes another one's place once complete, unused by any other copy of this process.
-pub(crate) fn temp_name() -> String {
-    static NEXT: AtomicU32 = AtomicU32::new(0);
-    let n = NEXT.fetch_add(1, Ordering::Relaxed);
-    format!(".filemar-{:x}-{n:x}.tmp", std::process::id())
-}
 
 impl Engine<'_> {
     /// Copies `src` over the existing `dest` (`old`): to a temporary name next to it, which then takes its place.

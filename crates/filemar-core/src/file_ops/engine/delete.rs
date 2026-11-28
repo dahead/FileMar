@@ -1,5 +1,5 @@
 //! Permanent delete on any file system. Links are removed as links; their targets are never touched. On this
-//! computer a read-only flag in the way is taken off through [`Files::unlock`](crate::file_ops::Files), which
+//! computer a read-only flag in the way is taken off through [`Files::unlock`](crate::vfs::Files), which
 //! opens nothing to other users. Servers have no trash: their items always go for good.
 
 use super::totals::totals;

@@ -6,7 +6,7 @@
 //! set-group-id bits only together with that owner / group. Nothing is ever opened wider than the source: a copy
 //! starts with the owner's bits alone and gets its mode at the end.
 
-use filemar_core::file_ops::{FileIdentity, Files, Tick, copy_data};
+use filemar_core::vfs::{FileIdentity, Files, Tick, copy_data};
 use rustix::fs::{AtFlags, CWD, Mode, OFlags, Timespec, Timestamps, XattrFlags};
 use rustix::io::Errno;
 use std::fs::{self, DirBuilder, File, Metadata, OpenOptions};

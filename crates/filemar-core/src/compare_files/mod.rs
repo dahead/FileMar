@@ -15,7 +15,8 @@ mod read;
 
 use crate::control::Control;
 use crate::dir_reader::DirReader;
-use crate::file_ops::{Files, OpError, Phase, Progress};
+use crate::file_ops::{OpError, Phase, Progress};
+use crate::vfs::Files;
 use collect::Candidates;
 pub use current::{Presence, current};
 pub use keep::{Candidate, Keep, kept};

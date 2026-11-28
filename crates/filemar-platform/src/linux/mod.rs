@@ -74,7 +74,7 @@ impl Platform for LinuxPlatform {
         Arc::new(LinuxDirReader)
     }
 
-    fn files(&self) -> Arc<dyn filemar_core::file_ops::Files> {
+    fn files(&self) -> Arc<dyn filemar_core::vfs::Files> {
         Arc::new(files::LinuxFiles)
     }
 

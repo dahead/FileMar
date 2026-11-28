@@ -109,8 +109,8 @@ pub trait Platform: Send + Sync {
     /// Fast native folder enumeration with full attributes.
     fn dir_reader(&self) -> Arc<dyn DirReader>;
     /// What copying, moving and deleting need from the file system: file identity, a copy that keeps what the
-    /// file system stores with a file, links as links (`filemar_core::file_ops::Files`).
-    fn files(&self) -> Arc<dyn filemar_core::file_ops::Files>;
+    /// file system stores with a file, links as links (`filemar_core::vfs::Files`).
+    fn files(&self) -> Arc<dyn filemar_core::vfs::Files>;
     /// Reads and changes the read-only / hidden flags and the times of items (set attributes and its undo).
     /// Blocking: call it from a worker.
     fn attributes(&self) -> Arc<dyn Attributes>;

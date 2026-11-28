@@ -6,7 +6,7 @@
 use super::attributes::SETTABLE;
 use super::util::{wide_path, win32_error};
 use filemar_core::control::Cancelled;
-use filemar_core::file_ops::{FileIdentity, Files, Tick};
+use filemar_core::vfs::{FileIdentity, Files, Tick};
 use std::ffi::c_void;
 use std::fs::{self, FileTimes, Metadata, OpenOptions};
 use std::io;

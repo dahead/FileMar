@@ -21,10 +21,8 @@
 
 pub mod attrs;
 mod conflict;
-mod copy;
 mod count;
 mod engine;
-mod files;
 mod job;
 pub mod links;
 mod progress;
@@ -35,16 +33,14 @@ pub use conflict::{
     Conflict, ConflictHandler, ConflictPolicy, ConflictRequest, Decision, FixedDecision, Resolution, channel_handler,
     same_content,
 };
-pub use copy::copy_data;
-pub(crate) use copy::{remove_entry, temp_sibling};
 pub(crate) use engine::move_as;
-pub use files::{FileIdentity, Files, Tick};
 pub use job::{Job, JobResult};
 pub use progress::{Phase, Progress, ProgressSnapshot};
 
 use crate::control::Control;
 use crate::paths::PathCase;
 use crate::place::ItemPath;
+use crate::vfs::Files;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 

@@ -3,7 +3,7 @@
 //! it too; its remaining files become unique (listed where the result lists unique files).
 
 use super::{CompareResult, Group};
-use crate::file_ops::FileIdentity;
+use crate::vfs::FileIdentity;
 
 /// What is at a compared file's path now.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

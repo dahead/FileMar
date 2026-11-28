@@ -6,7 +6,8 @@ use super::extract::{extract_here, extract_with};
 use super::format::ArchiveFormat;
 use super::{ArchiveIndex, ExtractResult};
 use crate::control::Control;
-use crate::file_ops::{Files, JobResult, OpOutcome, Phase, Progress};
+use crate::file_ops::{JobResult, OpOutcome, Phase, Progress};
+use crate::vfs::Files;
 use std::io;
 use std::path::{Path, PathBuf};
 

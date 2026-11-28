@@ -2,7 +2,8 @@
 //! the work is cancelled (and waits while it is paused).
 
 use crate::control::Control;
-use crate::file_ops::{Files, Progress};
+use crate::file_ops::Progress;
+use crate::vfs::Files;
 use std::io::{self, Read};
 
 #[derive(Clone, Copy)]

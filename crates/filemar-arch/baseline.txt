@@ -35,8 +35,8 @@ cycle filemar::windows 3
 cycle filemar_core 9
 cycle filemar_core::archive 6
 cycle filemar_core::compare_files 4
-cycle filemar_core::file_ops 8
-cycle filemar_core::file_ops::engine 3
+cycle filemar_core::file_ops 6
+cycle filemar_core::file_ops::engine 2
 cycle filemar_core::launch 2
 cycle filemar_core::listing 2
 cycle filemar_core::metro 2
@@ -466,7 +466,7 @@ object-with-children filemar_core::calendar::Builder 3
 object-with-children filemar_core::cloud::CloudSettings 3
 object-with-children filemar_core::compare::Comparison 1
 object-with-children filemar_core::compare_files::CompareResult 5
-object-with-children filemar_core::file_ops::OpOutcome 11
+object-with-children filemar_core::file_ops::OpOutcome 9
 object-with-children filemar_core::file_ops::engine::Engine 4
 object-with-children filemar_core::listing::Listing 6
 object-with-children filemar_core::scape::scan::Tree 1
@@ -1040,7 +1040,6 @@ static filemar::widgets::wheel_zoom::REST 1
 static filemar_core::archive::cache::CACHE 1
 static filemar_core::control::NEVER 1
 static filemar_core::datetime::CURRENT 1
-static filemar_core::file_ops::engine::copy::NEXT 1
 static filemar_core::file_ops::scan::LOCAL 1
 static filemar_core::i18n::CURRENT 1
 static filemar_core::i18n::RULES 1

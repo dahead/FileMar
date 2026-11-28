@@ -1,9 +1,9 @@
 //! Scan phase: totals of bytes and items on this computer for the progress display and the job queue. Linked
 //! folders are not entered.
 
-use super::Files;
 use crate::control::{Completion, Control};
 use crate::paths::PathCase;
+use crate::vfs::Files;
 use crate::vfs::LocalFs;
 use std::fs;
 use std::path::Path;

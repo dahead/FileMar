@@ -2,13 +2,18 @@
 //! read / write loop that reports every chunk, keeps times and permissions, and removes a partial target on error
 //! or cancellation. The platforms use the loop ([`copy_data`]) where the system has no faster way.
 
-use super::files::Tick;
+use crate::control::Cancelled;
 use filetime::FileTime;
 use std::fs::{self, File, Metadata, OpenOptions};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU32, Ordering};
 
 const CHUNK: usize = 1 << 20;
+
+/// Called by a copy with the bytes written since the last call (0 at a mere checkpoint); may block while the
+/// operation is paused. `Err` cancels the copy, which then ends with that error (carried in its `io::Error`).
+pub type Tick<'a> = dyn FnMut(u64) -> Result<(), Cancelled> + 'a;
 
 /// Copies the regular file `src` (`meta`) to the new file `dst` with its times and permissions.
 pub(crate) fn copy_portable(src: &Path, dst: &Path, meta: &Metadata, tick: &mut Tick) -> io::Result<()> {
@@ -51,9 +56,16 @@ pub fn copy_data(input: &mut File, output: &mut File, len: u64, tick: &mut Tick)
     Ok(())
 }
 
+/// A name for a file that takes another one's place once complete, unused by any other copy of this process.
+pub(crate) fn temp_name() -> String {
+    static NEXT: AtomicU32 = AtomicU32::new(0);
+    let n = NEXT.fetch_add(1, Ordering::Relaxed);
+    format!(".filemar-{:x}-{n:x}.tmp", std::process::id())
+}
+
 /// A free name next to `dest` for the copy that replaces it: the new content is complete before the old file goes.
 pub(crate) fn temp_sibling(dest: &Path) -> PathBuf {
-    dest.with_file_name(super::engine::temp_name())
+    dest.with_file_name(temp_name())
 }
 
 /// Removes a file or a link, also a link to a folder (a directory entry on Windows).
