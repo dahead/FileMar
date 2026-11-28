@@ -102,7 +102,7 @@ impl Root {
     }
 
     pub(super) fn sidebar_part(&mut self, cx: &mut Context<Self>) -> AnyElement {
-        let width = self.chrome.sidebar_width;
+        let width = self.chrome.sidebar_width();
         let style = StyleRefinement::default().flex_none().h_full().w(px(width));
         self.parts(cx).sidebar.clone().cached(style).into_any_element()
     }

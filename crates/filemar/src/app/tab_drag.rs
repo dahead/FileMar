@@ -61,8 +61,7 @@ impl Root {
         }
         let pos = point(f32::from(e.position.x), f32::from(e.position.y));
         if self.chrome.sidebar.resizing {
-            let max = (f32::from(window.viewport_size().width) - 200.0).max(m::SIDEBAR_MIN_WIDTH);
-            self.chrome.sidebar_width = pos.x.clamp(m::SIDEBAR_MIN_WIDTH, max.min(600.0));
+            self.chrome.resize_sidebar(pos.x, window);
             cx.notify();
             return;
         }
@@ -93,7 +92,7 @@ impl Root {
         }
         if self.edge_drop_release(window, cx) {
             self.tabs.bar.suppress_click = true;
-            self.clear_hover_target(cx);
+            self.chrome.clear_hover_target(cx);
             cx.notify();
             return;
         }
@@ -108,7 +107,7 @@ impl Root {
             DragEnd::Detach { ids, pointer } => self.bar_action(BarAction::Detach { ids, pointer }, window, cx),
             DragEnd::MergeWindow(pointer) => self.bar_action(BarAction::MergeWindow(pointer), window, cx),
         }
-        self.clear_hover_target(cx);
+        self.chrome.clear_hover_target(cx);
         cx.notify();
     }
 
@@ -119,20 +118,9 @@ impl Root {
         if self.tabs.bar.drag.take().is_none() {
             return false;
         }
-        self.clear_hover_target(cx);
+        self.chrome.clear_hover_target(cx);
         cx.notify();
         true
-    }
-
-    /// A tab drag ended (dropped, cancelled, taken): no window shows its gap any more, also not one of another
-    /// process (a drop on that one already told it).
-    pub(super) fn clear_hover_target(&mut self, cx: &mut Context<Self>) {
-        crate::runner::hover_peer(None, 0, cx);
-        if let Some(old) = self.chrome.hover_target.take() {
-            cx.defer(move |cx| {
-                let _ = old.update(cx, |root, _, cx| root.tab_hover(None, cx));
-            });
-        }
     }
 
     /// The dragged tabs under the pointer (in the bar, or floating when detached); none while the pointer is outside

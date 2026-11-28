@@ -160,7 +160,7 @@ impl Root {
         }
         m.cmd(0, Cmd::OpenInNewWindow, self, cx);
         m.push(0, self.tabs_submenu(m, path, cx));
-        if self.expandable(row) {
+        if self.chrome.expandable(row) {
             let open = self.chrome.sidebar.tree.is_expanded(row.section, path);
             let (section, tree_path) = (row.section, path.clone());
             m.label(0, if open { t("sidebar.collapse") } else { t("sidebar.expand") }, move |root, _, cx| {

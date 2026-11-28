@@ -78,7 +78,7 @@ impl Root {
                     .tooltip(Tooltip::text(tip))
                     .when(enabled, |d| {
                         d.on_click(cx.listener(move |root, _, window, cx| {
-                            if !root.hold_consumed() {
+                            if !root.chrome.hold_consumed() {
                                 root.nav_action(action.clone(), window, cx);
                             }
                         }))
@@ -87,11 +87,11 @@ impl Root {
                         d.on_mouse_down(
                             MouseButton::Left,
                             cx.listener(move |root, e: &MouseDownEvent, window, cx| {
-                                root.hold_start(back, e.position.x, window, cx)
+                                root.chrome.hold_start(back, e.position.x, window, cx)
                             }),
                         )
-                        .on_mouse_up(MouseButton::Left, cx.listener(|root, _, _, _| root.hold_end()))
-                        .on_mouse_up_out(MouseButton::Left, cx.listener(|root, _, _, _| root.hold_end()))
+                        .on_mouse_up(MouseButton::Left, cx.listener(|root, _, _, _| root.chrome.hold_end()))
+                        .on_mouse_up_out(MouseButton::Left, cx.listener(|root, _, _, _| root.chrome.hold_end()))
                     })
                     .when_some(history, |d, back| {
                         d.on_mouse_down(

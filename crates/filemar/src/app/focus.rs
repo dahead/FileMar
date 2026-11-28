@@ -24,7 +24,7 @@ impl Root {
             Pane::Address
         } else if self.find.search_focused(window, cx) || self.find.filter_focused(window, cx) {
             Pane::Filter
-        } else if self.chrome.sidebar_focus.is_focused(window) {
+        } else if self.chrome.sidebar_focus().is_focused(window) {
             Pane::Sidebar
         } else if self.focused_terminal(window, cx).is_some() {
             Pane::Shell
@@ -37,7 +37,7 @@ impl Root {
 
     fn pane_available(&self, pane: Pane, cx: &gpui::App) -> bool {
         let tab = self.tabs.active_tab();
-        let tab_only = self.chrome.tab_only;
+        let tab_only = self.chrome.tab_only();
         match pane {
             Pane::Address => !tab_only,
             Pane::Filter => !tab_only && tab.list.is_some(),
@@ -74,7 +74,7 @@ impl Root {
                     self.focus_search(scope, window, cx);
                 }
             }
-            Pane::Sidebar => self.focus_sidebar(window, cx),
+            Pane::Sidebar => self.chrome.focus_sidebar(window, cx),
             Pane::List => match halves {
                 Some((left, _)) => self.focus_half(left, window, cx),
                 None => self.focus_list(window, cx),

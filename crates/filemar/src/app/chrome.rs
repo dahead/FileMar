@@ -3,15 +3,19 @@
 //! title and a session save.
 
 use super::Root;
+use super::title_bar::Caption;
 use crate::nav::NavBar;
 use crate::shared::Shared;
-use crate::sidebar::Sidebar;
+use crate::sidebar::{Row, Sidebar};
 use crate::tabs::group_name::GroupName;
 use crate::tabs::menu::BarAction;
 use crate::theme::metrics as m;
+use crate::widgets::cursor::{Move, page_rows};
 use crate::windows::{self, TabBundle, WindowInfo};
+use filemar_core::place::Place;
 use filemar_core::session::{WindowGeometry, WindowSession};
-use gpui::{Context, Entity, FocusHandle, Subscription, Window, WindowBounds};
+use gpui::{App, Context, Entity, FocusHandle, Pixels, Subscription, Window, WindowBounds, WindowHandle};
+use std::path::PathBuf;
 
 /// A small dialog of the tab bar over the window.
 pub enum Overlay {
@@ -21,39 +25,39 @@ pub enum Overlay {
 }
 
 pub struct Chrome {
-    pub nav: NavBar,
-    pub sidebar: Sidebar,
-    pub sidebar_focus: FocusHandle,
+    pub(super) nav: NavBar,
+    pub(super) sidebar: Sidebar,
+    sidebar_focus: FocusHandle,
     /// Scrolling of the pane's rows; the keyboard highlight is scrolled into view with it.
-    pub sidebar_scroll: gpui::ScrollHandle,
+    sidebar_scroll: gpui::ScrollHandle,
     /// The keyboard highlight moved: the next draw scrolls it into view.
-    pub sidebar_reveal: bool,
+    sidebar_reveal: bool,
     /// A row of the pane being renamed in place (F2).
-    pub side_rename: Option<super::side_rename::SideRename>,
+    pub(super) side_rename: Option<super::side_rename::SideRename>,
     /// The pane's row the running item command acts on instead of the list's selection (`Root::run_on_row`).
-    pub pane_target: Option<crate::sidebar::Row>,
-    pub sidebar_width: f32,
+    pane_target: Option<Row>,
+    sidebar_width: f32,
     /// Last known position and size, saved with the session.
-    pub geometry: WindowGeometry,
+    geometry: WindowGeometry,
     /// Full screen with the current tab only (Shift+F11): no title, menu, navigation, command or status bar.
-    pub tab_only: bool,
-    pub overlay: Option<Overlay>,
+    tab_only: bool,
+    overlay: Option<Overlay>,
     /// Keyboard focus of the confirmation (Enter, Esc).
-    pub overlay_focus: FocusHandle,
+    overlay_focus: FocusHandle,
     /// The title bar was pressed: moving the pointer starts moving the window (Linux; Windows does it itself).
-    pub title_move: bool,
+    title_move: bool,
     /// The caption button under the pointer (the close glyph turns white on red).
-    pub caption_hover: Option<super::title_bar::Caption>,
+    caption_hover: Option<Caption>,
     /// The OS window title last set.
-    pub title: String,
+    title: String,
     /// The window under a detached tab drag, which shows a gap for the tabs.
-    pub hover_target: Option<gpui::WindowHandle<Root>>,
+    hover_target: Option<WindowHandle<Root>>,
     /// The border color last given to the system (Windows 11 draws the border; `None` = nothing sent yet).
-    pub border_sent: Option<Option<[u8; 3]>>,
+    border_sent: Option<Option<[u8; 3]>>,
     /// [`crate::network::NetSnapshot::drives_changed`] as last seen: a new value reads "This PC" again.
-    pub drives_seen: u64,
+    drives_seen: u64,
     /// The settings version and the saved searches (id, name) as last seen: a rename moves tabs not shown yet.
-    pub searches_seen: (u64, Vec<(String, String)>),
+    searches_seen: (u64, Vec<(String, String)>),
     _observers: Vec<Subscription>,
 }
 
@@ -82,6 +86,297 @@ impl Chrome {
             _observers: Vec::new(),
         }
     }
+
+    /// Remembers position and size of a window that is neither maximized nor full screen.
+    fn track_geometry(&mut self, window: &Window, cx: &App) {
+        let known = windows::Windows::get(cx).positions_known;
+        let g = &mut self.geometry;
+        match window.window_bounds() {
+            WindowBounds::Windowed(b) => {
+                g.maximized = false;
+                g.width = f32::from(b.size.width).round() as u32;
+                g.height = f32::from(b.size.height).round() as u32;
+                // Wayland does not tell the position: let the compositor place the window next time.
+                g.x = known.then(|| f32::from(b.origin.x).round() as i32);
+                g.y = known.then(|| f32::from(b.origin.y).round() as i32);
+            }
+            WindowBounds::Maximized(_) => g.maximized = true,
+            WindowBounds::Fullscreen(_) => {}
+        }
+    }
+
+    /// Per frame: a full screen the system ended ends the tab-only mode, and the OS window title follows the active
+    /// tab's `name`. True when the title changed.
+    fn sync_frame(&mut self, name: &str, window: &mut Window) -> bool {
+        if self.tab_only && !window.is_fullscreen() {
+            self.tab_only = false;
+        }
+        // Compared in place: this runs for every frame of the window.
+        let shown = self.title.strip_suffix(filemar_core::APP_NAME).and_then(|t| t.strip_suffix(" – "));
+        let title_changed = shown != Some(name);
+        if title_changed {
+            let title = format!("{name} – {}", filemar_core::APP_NAME);
+            window.set_window_title(&title);
+            self.title = title;
+        }
+        title_changed
+    }
+
+    /// Full screen with the current tab only.
+    pub(super) fn tab_only(&self) -> bool {
+        self.tab_only
+    }
+
+    /// F11: full screen on or off (always with the tab bar).
+    pub(super) fn toggle_full_screen(&mut self, window: &mut Window) {
+        self.tab_only = false;
+        window.toggle_fullscreen();
+    }
+
+    /// Shift+F11: window → full screen with the tab bar → full screen with the current tab only → window.
+    pub(super) fn cycle_full_screen(&mut self, window: &mut Window) {
+        if !window.is_fullscreen() {
+            self.tab_only = false;
+            window.toggle_fullscreen();
+        } else if !self.tab_only {
+            self.tab_only = true;
+            self.nav.end_edit();
+            self.sidebar.focus = None;
+        } else {
+            self.tab_only = false;
+            window.toggle_fullscreen();
+        }
+    }
+
+    pub(super) fn sidebar_width(&self) -> f32 {
+        self.sidebar_width
+    }
+
+    /// The pane's splitter dragged to window x `x`.
+    pub(super) fn resize_sidebar(&mut self, x: f32, window: &Window) {
+        let max = (f32::from(window.viewport_size().width) - 200.0).max(m::SIDEBAR_MIN_WIDTH);
+        self.sidebar_width = x.clamp(m::SIDEBAR_MIN_WIDTH, max.min(600.0));
+    }
+
+    pub(super) fn sidebar_focus(&self) -> &FocusHandle {
+        &self.sidebar_focus
+    }
+
+    pub(super) fn sidebar_scroll(&self) -> &gpui::ScrollHandle {
+        &self.sidebar_scroll
+    }
+
+    /// The next draw scrolls the pane's keyboard highlight into view.
+    pub(super) fn reveal_sidebar(&mut self) {
+        self.sidebar_reveal = true;
+    }
+
+    /// Scrolls the pane's child `child` (the highlighted row) into view when the highlight moved.
+    pub(super) fn scroll_to_revealed(&mut self, child: Option<usize>) {
+        if std::mem::take(&mut self.sidebar_reveal)
+            && let Some(child) = child
+        {
+            self.sidebar_scroll.scroll_to_item(child);
+        }
+    }
+
+    /// Moves the pane's keyboard highlight by `mv` (rows at `zoom`) and scrolls it into view.
+    pub(super) fn move_sidebar_focus(&mut self, mv: Move, zoom: f32) {
+        let page = page_rows(self.sidebar_scroll.bounds().size.height, m::SIDEBAR_ROW_HEIGHT * zoom);
+        self.sidebar.move_focus(mv, page);
+        self.sidebar_reveal = true;
+    }
+
+    /// Gives the keyboard to the pane, starting at its first row (F6).
+    pub(super) fn focus_sidebar(&mut self, window: &mut Window, cx: &mut Context<Root>) {
+        if !Shared::get(cx).settings.show_sidebar || self.tab_only {
+            return;
+        }
+        self.sidebar.focus = Some(0);
+        self.sidebar_reveal = true;
+        window.focus(&self.sidebar_focus, cx);
+        cx.notify();
+    }
+
+    /// Whether `row` can expand into its subfolders: folders on this computer (not virtual, on a server or inside an
+    /// archive, which the platform cannot list) not known to have none.
+    pub(super) fn expandable(&self, row: &Row) -> bool {
+        !row.file
+            && !row.dim
+            && !row.unreachable
+            && row.action.is_none()
+            && crate::archive::kind_of(&row.path).items_local()
+            && !self.sidebar.tree.is_leaf(&row.path)
+    }
+
+    /// Reads the subfolders of newly expanded folders on a worker; the rows follow when they are there.
+    pub(super) fn read_tree_folders(&mut self, cx: &mut Context<Root>) {
+        let shared = Shared::get(cx);
+        let (reader, hidden) = (filemar_platform::current().dir_reader(), shared.settings.show_hidden);
+        let (wanted, batch) = self.sidebar.tree.take_wanted(hidden);
+        // The expanded folders are watched, so their rows follow what happens in them.
+        let expanded = self.sidebar.tree.expanded_version;
+        if self.sidebar.watched_version != expanded {
+            self.sidebar.watched_version = expanded;
+            let folders = self.sidebar.tree.watched();
+            crate::watch::FolderWatch::watch_for_window(cx.weak_entity(), folders, cx);
+        }
+        if wanted.is_empty() {
+            return;
+        }
+        let work =
+            move || -> Vec<_> { wanted.into_iter().map(|w| (w.read(reader.as_ref(), hidden), w.folder)).collect() };
+        crate::worker::run(cx, "folder-tree", work, move |root, read, cx| {
+            let Some(read) = read else { return };
+            for (names, folder) in read {
+                root.chrome.sidebar.tree.apply_read(folder, names, batch);
+            }
+            cx.notify();
+        });
+    }
+
+    /// The pane's row the running item command acts on.
+    pub(super) fn pane_target(&self) -> Option<&Row> {
+        self.pane_target.as_ref()
+    }
+
+    /// Sets the pane's row item commands act on; returns the one before.
+    pub(super) fn set_pane_target(&mut self, row: Option<Row>) -> Option<Row> {
+        std::mem::replace(&mut self.pane_target, row)
+    }
+
+    pub(super) fn overlay(&self) -> Option<&Overlay> {
+        self.overlay.as_ref()
+    }
+
+    pub(super) fn overlay_focus(&self) -> &FocusHandle {
+        &self.overlay_focus
+    }
+
+    pub(super) fn open_overlay(&mut self, overlay: Overlay) {
+        self.overlay = Some(overlay);
+    }
+
+    pub(super) fn take_overlay(&mut self) -> Option<Overlay> {
+        self.overlay.take()
+    }
+
+    /// The title bar (or the status bar) was pressed or released: moving the pointer meanwhile moves the window.
+    pub(super) fn press_title(&mut self, pressed: bool) {
+        self.title_move = pressed;
+    }
+
+    /// Whether the pointer moves with the title bar pressed (once per press).
+    pub(super) fn take_title_press(&mut self) -> bool {
+        std::mem::take(&mut self.title_move)
+    }
+
+    pub(super) fn caption_hovered(&self, caption: Caption) -> bool {
+        self.caption_hover == Some(caption)
+    }
+
+    /// The pointer is over caption button `caption` (`None`: over none); true when that changed.
+    pub(super) fn hover_caption(&mut self, caption: Option<Caption>) -> bool {
+        let changed = self.caption_hover != caption;
+        self.caption_hover = caption;
+        changed
+    }
+
+    /// The window under a detached tab drag is now `target` (with the drop x and the number of tabs): the one before
+    /// stops showing the gap, the new one shows it.
+    pub(super) fn set_hover_target(
+        &mut self,
+        target: Option<(WindowHandle<Root>, f32, usize)>,
+        cx: &mut Context<Root>,
+    ) {
+        let previous = self.hover_target.take();
+        if let Some(old) = previous.filter(|old| target.as_ref().is_none_or(|(h, _, _)| h != old)) {
+            cx.defer(move |cx| {
+                let _ = old.update(cx, |root, _, cx| root.tab_hover(None, cx));
+            });
+        }
+        if let Some((handle, x, n)) = target {
+            self.hover_target = Some(handle);
+            cx.defer(move |cx| {
+                let _ = handle.update(cx, |root, _, cx| root.tab_hover(Some((x, n)), cx));
+            });
+        }
+    }
+
+    /// The dragged tabs landed: the window under them took them (it shows no gap any more).
+    pub(super) fn forget_hover_target(&mut self) {
+        self.hover_target = None;
+    }
+
+    /// A tab drag ended (dropped, cancelled, taken): no window shows its gap any more, also not one of another
+    /// process (a drop on that one already told it).
+    pub(super) fn clear_hover_target(&mut self, cx: &mut Context<Root>) {
+        crate::runner::hover_peer(None, 0, cx);
+        if let Some(old) = self.hover_target.take() {
+            cx.defer(move |cx| {
+                let _ = old.update(cx, |root, _, cx| root.tab_hover(None, cx));
+            });
+        }
+    }
+
+    /// Gives the system the border color `wanted` (where it draws the border) when it changed.
+    pub(super) fn send_border(&mut self, wanted: Option<[u8; 3]>, window: &Window) {
+        if self.border_sent != Some(wanted)
+            && let Some(native) = super::frame::native_window(window)
+        {
+            self.border_sent = Some(wanted);
+            filemar_platform::ui_thread().set_window_border_color(native, wanted);
+        }
+    }
+
+    /// The network snapshot's `drives_changed` is `seen`: true when drives came or went since the last call.
+    pub(super) fn drives_changed(&mut self, seen: u64) -> bool {
+        std::mem::replace(&mut self.drives_seen, seen) != seen
+    }
+
+    /// The saved searches renamed since the last call (here, in another window or by undo) as (old, new) paths.
+    /// Runs every frame: compares the settings version first.
+    pub(super) fn renamed_searches(&mut self, cx: &App) -> Vec<(PathBuf, PathBuf)> {
+        let shared = Shared::get(cx);
+        if self.searches_seen.0 == shared.settings_version {
+            return Vec::new();
+        }
+        let now: Vec<(String, String)> =
+            shared.settings.saved_searches.iter().map(|s| (s.id.clone(), s.name.clone())).collect();
+        let old = std::mem::replace(&mut self.searches_seen, (shared.settings_version, now)).1;
+        let seen = &self.searches_seen.1;
+        (old.iter())
+            .filter_map(|(id, name)| {
+                let (_, new) = seen.iter().find(|(i, n)| i == id && n != name)?;
+                Some((Place::saved_search(name).into_path(), Place::saved_search(new).into_path()))
+            })
+            .collect()
+    }
+
+    /// The back (`true`) or forward button is pressed: held for `metrics::LONG_PRESS`, it opens its history menu
+    /// below the bar at `x` (the release then is no click, and releasing over an entry chooses it).
+    pub(super) fn hold_start(&mut self, back: bool, x: Pixels, window: &mut Window, cx: &mut Context<Root>) {
+        self.nav.held = false;
+        let at = gpui::point(x - gpui::px(8.0), gpui::px(m::TITLE_BAR_HEIGHT + m::NAV_BAR_HEIGHT - 4.0));
+        self.nav.hold = Some(cx.spawn_in(window, async move |root, cx| {
+            cx.background_executor().timer(std::time::Duration::from_secs_f32(m::LONG_PRESS)).await;
+            let _ = root.update_in(cx, |root, window, cx| {
+                root.chrome.nav.hold = None;
+                root.chrome.nav.held = true;
+                root.open_history_menu(back, at, true, window, cx);
+            });
+        }));
+    }
+
+    /// The press on back or forward ended before its history menu opened.
+    pub(super) fn hold_end(&mut self) {
+        self.nav.hold = None;
+    }
+
+    /// The press on back or forward opened its history menu: its click is swallowed (once).
+    pub(super) fn hold_consumed(&mut self) -> bool {
+        std::mem::take(&mut self.nav.held)
+    }
 }
 
 impl Root {
@@ -92,7 +387,7 @@ impl Root {
             weak.update(cx, |root, cx| root.close_requested(window, cx)).unwrap_or(true)
         });
         let bounds = cx.observe_window_bounds(window, |root, window, cx| {
-            root.track_geometry(window, cx);
+            root.chrome.track_geometry(window, cx);
             root.publish(window, cx);
             windows::session::schedule_save(cx);
         });
@@ -108,26 +403,8 @@ impl Root {
         if let Some(native) = super::frame::native_window(window) {
             filemar_platform::ui_thread().accept_virtual_files(native);
         }
-        self.track_geometry(window, cx);
+        self.chrome.track_geometry(window, cx);
         self.publish(window, cx);
-    }
-
-    /// Remembers position and size of a window that is neither maximized nor full screen.
-    fn track_geometry(&mut self, window: &Window, cx: &gpui::App) {
-        let known = windows::Windows::get(cx).positions_known;
-        let g = &mut self.chrome.geometry;
-        match window.window_bounds() {
-            WindowBounds::Windowed(b) => {
-                g.maximized = false;
-                g.width = f32::from(b.size.width).round() as u32;
-                g.height = f32::from(b.size.height).round() as u32;
-                // Wayland does not tell the position: let the compositor place the window next time.
-                g.x = known.then(|| f32::from(b.origin.x).round() as i32);
-                g.y = known.then(|| f32::from(b.origin.y).round() as i32);
-            }
-            WindowBounds::Maximized(_) => g.maximized = true,
-            WindowBounds::Fullscreen(_) => {}
-        }
     }
 
     /// Refreshes this window's entry in the registry.
@@ -176,18 +453,8 @@ impl Root {
         self.ensure_list(window, cx);
         let tabs = &self.tabs.tabs;
         self.list_subs.retain(|(id, _)| tabs.iter().any(|t| t.id == *id));
-        if self.chrome.tab_only && !window.is_fullscreen() {
-            self.chrome.tab_only = false;
-        }
-        // Compared in place: this runs for every frame of the window.
         let name = self.tabs.active_tab().title(cx);
-        let shown = self.chrome.title.strip_suffix(filemar_core::APP_NAME).and_then(|t| t.strip_suffix(" – "));
-        let title_changed = shown != Some(&*name);
-        if title_changed {
-            let title = format!("{name} – {}", filemar_core::APP_NAME);
-            window.set_window_title(&title);
-            self.chrome.title = title;
-        }
+        let title_changed = self.chrome.sync_frame(&name, window);
         if std::mem::take(&mut self.tabs.changed) || title_changed {
             self.publish(window, cx);
             windows::session::schedule_save(cx);

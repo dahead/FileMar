@@ -67,12 +67,7 @@ impl Root {
         };
         if filemar_platform::current().capabilities().system_border {
             let wanted = if window.is_fullscreen() { None } else { color.map(|c| [c.0, c.1, c.2]) };
-            if self.chrome.border_sent != Some(wanted)
-                && let Some(native) = native_window(window)
-            {
-                self.chrome.border_sent = Some(wanted);
-                filemar_platform::ui_thread().set_window_border_color(native, wanted);
-            }
+            self.chrome.send_border(wanted, window);
             return None;
         }
         if !framed(window) {
@@ -92,10 +87,10 @@ impl Root {
         if window.is_fullscreen() {
             return bar;
         }
-        bar.on_mouse_down(MouseButton::Left, cx.listener(|root, _, _, _| root.chrome.title_move = true))
-            .on_mouse_up(MouseButton::Left, cx.listener(|root, _, _, _| root.chrome.title_move = false))
+        bar.on_mouse_down(MouseButton::Left, cx.listener(|root, _, _, _| root.chrome.press_title(true)))
+            .on_mouse_up(MouseButton::Left, cx.listener(|root, _, _, _| root.chrome.press_title(false)))
             .on_mouse_move(cx.listener(|root, _, window, _| {
-                if std::mem::take(&mut root.chrome.title_move) {
+                if root.chrome.take_title_press() {
                     drag(window, WindowDrag::Move, |window| window.start_window_move());
                 }
             }))

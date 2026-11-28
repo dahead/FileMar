@@ -176,7 +176,7 @@ impl Root {
             let text = r.input.read(cx).text().to_owned();
             self.apply_side_rename(r.target, &r.original, &text, cx);
         }
-        window.focus(&self.chrome.sidebar_focus, cx);
+        window.focus(self.chrome.sidebar_focus(), cx);
         cx.notify();
     }
 

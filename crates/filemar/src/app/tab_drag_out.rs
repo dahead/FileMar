@@ -149,7 +149,7 @@ impl Root {
     /// meanwhile (or does so shortly); the ones still here open in a new window.
     pub(super) fn system_drag_ended(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(end) = self.tabs.release_drag() else { return };
-        self.clear_hover_target(cx);
+        self.chrome.clear_hover_target(cx);
         cx.notify();
         let DragEnd::Detach { ids, .. } = end else { return };
         cx.spawn_in(window, async move |root, cx| {

@@ -11,7 +11,7 @@ use crate::shared::Shared;
 use crate::sidebar::{Entry, Row, Section, SideAction};
 use crate::theme::{Palette, metrics as m, mix};
 use crate::widgets::Tooltip;
-use crate::widgets::cursor::{Move, page_rows};
+use crate::widgets::cursor::Move;
 use filemar_core::i18n::t;
 use filemar_core::place::PlaceKind;
 use gpui::{
@@ -46,14 +46,14 @@ impl Root {
             .detach();
         }
         let case = filemar_platform::current().path_case();
-        self.read_tree_folders(cx);
+        self.chrome.read_tree_folders(cx);
         let current = self.tabs.active_tab().path().to_path_buf();
-        let focused = self.chrome.sidebar_focus.is_focused(window);
+        let focused = self.chrome.sidebar_focus().is_focused(window);
         let zoom = Shared::get(cx).settings.sidebar_zoom;
         let root = cx.weak_entity();
         let mut list = div()
             .id("sidebar_rows")
-            .track_scroll(&self.chrome.sidebar_scroll)
+            .track_scroll(self.chrome.sidebar_scroll())
             .flex()
             .flex_col()
             .flex_1()
@@ -89,11 +89,7 @@ impl Root {
                 Entry::Row(_) | Entry::Empty(_) => {}
             }
         }
-        if std::mem::take(&mut self.chrome.sidebar_reveal)
-            && let Some(child) = reveal
-        {
-            self.chrome.sidebar_scroll.scroll_to_item(child);
-        }
+        self.chrome.scroll_to_revealed(reveal);
         let splitter = div()
             .id("sidebar_splitter")
             .absolute()
@@ -112,14 +108,14 @@ impl Root {
             );
         div()
             .id("sidebar")
-            .track_focus(&self.chrome.sidebar_focus)
+            .track_focus(self.chrome.sidebar_focus())
             .key_context("Sidebar")
             .on_key_down(cx.listener(Self::sidebar_key))
             .relative()
             .flex()
             .flex_col()
             .flex_none()
-            .w(px(self.chrome.sidebar_width))
+            .w(px(self.chrome.sidebar_width()))
             .h_full()
             .bg(p.content)
             .border_r_1()
@@ -312,22 +308,11 @@ impl Root {
         }
     }
 
-    /// Whether `row` can expand into its subfolders: folders on this computer (not virtual, on a server or inside an
-    /// archive, which the platform cannot list) not known to have none.
-    pub(super) fn expandable(&self, row: &Row) -> bool {
-        !row.file
-            && !row.dim
-            && !row.unreachable
-            && row.action.is_none()
-            && crate::archive::kind_of(&row.path).items_local()
-            && !self.chrome.sidebar.tree.is_leaf(&row.path)
-    }
-
     /// The chevron in front of a folder row that expands or collapses its subfolders.
     fn expander(&self, row: &Row, index: usize, zoom: f32, p: &Palette, cx: &mut Context<Self>) -> AnyElement {
         let slot =
             div().id(("side_expand", index)).flex().flex_none().items_center().justify_center().size(px(12.0 * zoom));
-        if !self.expandable(row) {
+        if !self.chrome.expandable(row) {
             return slot.into_any_element();
         }
         let open = self.chrome.sidebar.tree.is_expanded(row.section, &row.path);
@@ -355,33 +340,6 @@ impl Root {
         }
     }
 
-    /// Reads the subfolders of newly expanded folders on a worker; the rows follow when they are there.
-    fn read_tree_folders(&mut self, cx: &mut Context<Self>) {
-        let shared = Shared::get(cx);
-        let (reader, hidden) = (filemar_platform::current().dir_reader(), shared.settings.show_hidden);
-        let (wanted, batch) = self.chrome.sidebar.tree.take_wanted(hidden);
-        // The expanded folders are watched, so their rows follow what happens in them.
-        let expanded = self.chrome.sidebar.tree.expanded_version;
-        if self.chrome.sidebar.watched_version != expanded {
-            self.chrome.sidebar.watched_version = expanded;
-            let folders = self.chrome.sidebar.tree.watched();
-            crate::watch::FolderWatch::watch_for_window(cx.weak_entity(), folders, cx);
-        }
-        if wanted.is_empty() {
-            return;
-        }
-        let work =
-            move || -> Vec<_> { wanted.into_iter().map(|w| (w.read(reader.as_ref(), hidden), w.folder)).collect() };
-        crate::worker::run(cx, "folder-tree", work, move |root, read, cx| {
-            let Some(read) = read else { return };
-            for (names, folder) in read {
-                root.chrome.sidebar.tree.apply_read(folder, names, batch);
-            }
-            cx.notify();
-        });
-    }
-
-    /// Gives the keyboard to the pane, starting at its first row (F6).
     /// One zoom step of the navigation pane (Ctrl+mouse wheel over it, Ctrl+Plus / Ctrl+Minus while it has the
     /// keyboard); saved in the settings.
     pub(super) fn zoom_sidebar(&mut self, larger: bool, cx: &mut Context<Self>) {
@@ -391,16 +349,6 @@ impl Root {
                 s.save_settings(cx);
             }
         });
-        cx.notify();
-    }
-
-    pub fn focus_sidebar(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if !Shared::get(cx).settings.show_sidebar || self.chrome.tab_only {
-            return;
-        }
-        self.chrome.sidebar.focus = Some(0);
-        self.chrome.sidebar_reveal = true;
-        window.focus(&self.chrome.sidebar_focus, cx);
         cx.notify();
     }
 
@@ -415,9 +363,7 @@ impl Root {
         }
         if let Some(mv) = Move::of_keystroke(&e.keystroke) {
             let zoom = Shared::get(cx).settings.sidebar_zoom;
-            let page = page_rows(self.chrome.sidebar_scroll.bounds().size.height, m::SIDEBAR_ROW_HEIGHT * zoom);
-            self.chrome.sidebar.move_focus(mv, page);
-            self.chrome.sidebar_reveal = true;
+            self.chrome.move_sidebar_focus(mv, zoom);
             cx.stop_propagation();
             cx.notify();
             return;
@@ -428,7 +374,7 @@ impl Root {
             Some(Key::ArrowRight | Key::ArrowLeft) => {
                 let open = Key::of(&e.keystroke) == Some(Key::ArrowRight);
                 if let Some(row) = side.focused_row().cloned()
-                    && (!open || self.expandable(&row))
+                    && (!open || self.chrome.expandable(&row))
                 {
                     self.chrome.sidebar.tree.set_expanded(row.section, &row.path, open);
                 }
@@ -445,7 +391,7 @@ impl Root {
             }
             _ => return,
         }
-        self.chrome.sidebar_reveal = true;
+        self.chrome.reveal_sidebar();
         cx.stop_propagation();
         cx.notify();
     }

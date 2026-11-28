@@ -12,12 +12,12 @@ use gpui::{BorrowAppContext as _, Context, Window, point, px};
 
 impl Root {
     pub fn run_command(&mut self, cmd: Cmd, window: &mut Window, cx: &mut Context<Self>) {
-        if self.chrome.overlay.is_some() {
+        if self.chrome.overlay().is_some() {
             return;
         }
         // Zoom acts on the pane with the keyboard: the navigation pane zooms whatever the list could do.
         if let Cmd::Zoom(larger) = cmd
-            && self.chrome.sidebar_focus.is_focused(window)
+            && self.chrome.sidebar_focus().is_focused(window)
         {
             self.zoom_sidebar(larger, cx);
             return;
@@ -90,8 +90,8 @@ impl Root {
             }
             Cmd::ReopenClosedWindow => cx.defer(windows::reopen_closed),
             Cmd::CloseWindow => self.close_window(window, cx),
-            Cmd::FullScreen => self.toggle_full_screen(window),
-            Cmd::FullScreenCycle => self.cycle_full_screen(window),
+            Cmd::FullScreen => self.chrome.toggle_full_screen(window),
+            Cmd::FullScreenCycle => self.chrome.cycle_full_screen(window),
             Cmd::FocusNextPane => self.cycle_focus(true, window, cx),
             Cmd::FocusPreviousPane => self.cycle_focus(false, window, cx),
             Cmd::ConnectToServer => self.open_connect_server(None, window, cx),

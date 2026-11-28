@@ -56,10 +56,10 @@ impl Root {
             .h(px(m::TITLE_BAR_HEIGHT))
             .bg(p.window)
             .when(caption_area, |d| d.window_control_area(WindowControlArea::Drag))
-            .on_mouse_down(MouseButton::Left, cx.listener(|root, _, _, _| root.chrome.title_move = true))
-            .on_mouse_up(MouseButton::Left, cx.listener(|root, _, _, _| root.chrome.title_move = false))
+            .on_mouse_down(MouseButton::Left, cx.listener(|root, _, _, _| root.chrome.press_title(true)))
+            .on_mouse_up(MouseButton::Left, cx.listener(|root, _, _, _| root.chrome.press_title(false)))
             .on_mouse_move(cx.listener(|root, _, window, _| {
-                if std::mem::take(&mut root.chrome.title_move) {
+                if root.chrome.take_title_press() {
                     window.start_window_move();
                 }
             }))
@@ -87,7 +87,7 @@ impl Root {
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let close = caption == Caption::Close;
-        let hovered = self.chrome.caption_hover == Some(caption);
+        let hovered = self.chrome.caption_hovered(caption);
         let red: Rgba = gpui::rgb(0xC42B1C);
         // Windows 11: neutral overlay on hover, red for close; pressed is a little dimmer.
         let (hover_fill, press_fill) = if close {
@@ -120,8 +120,7 @@ impl Root {
             .tooltip(Tooltip::text(tip))
             .on_hover(cx.listener(move |root, over: &bool, _, cx| {
                 let now = if *over { Some(caption) } else { None };
-                if root.chrome.caption_hover != now {
-                    root.chrome.caption_hover = now;
+                if root.chrome.hover_caption(now) {
                     cx.notify();
                 }
             }))

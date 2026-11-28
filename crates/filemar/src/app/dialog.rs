@@ -76,7 +76,7 @@ impl Root {
 
     /// Something modal has the keyboard: a dialog, the tab bar's overlays, the delete / extract question.
     pub(super) fn is_modal(&self) -> bool {
-        self.has_dialog() || self.chrome.overlay.is_some() || self.fops.dialog.is_some()
+        self.has_dialog() || self.chrome.overlay().is_some() || self.fops.dialog.is_some()
     }
 
     /// Shows `dialog` and gives it the keyboard focus; `on_event` handles its answers. `cancel` is the answer of the

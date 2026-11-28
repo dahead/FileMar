@@ -42,27 +42,6 @@ impl Root {
         }
     }
 
-    /// F11: full screen on or off (always with the tab bar).
-    pub(super) fn toggle_full_screen(&mut self, window: &mut Window) {
-        self.chrome.tab_only = false;
-        window.toggle_fullscreen();
-    }
-
-    /// Shift+F11: window → full screen with the tab bar → full screen with the current tab only → window.
-    pub(super) fn cycle_full_screen(&mut self, window: &mut Window) {
-        if !window.is_fullscreen() {
-            self.chrome.tab_only = false;
-            window.toggle_fullscreen();
-        } else if !self.chrome.tab_only {
-            self.chrome.tab_only = true;
-            self.chrome.nav.end_edit();
-            self.chrome.sidebar.focus = None;
-        } else {
-            self.chrome.tab_only = false;
-            window.toggle_fullscreen();
-        }
-    }
-
     /// A window point as a screen point (logical pixels).
     fn to_screen(window: &Window, p: Point<f32>) -> Point<Pixels> {
         let origin = window.bounds().origin;
@@ -85,18 +64,7 @@ impl Root {
         let known = Self::positions_known(cx);
         let screen = hover.filter(|_| target.is_none() && known).map(|(p, _)| screen_xy(Self::to_screen(window, p)));
         crate::runner::hover_peer(screen, hover.map_or(1, |(_, n)| n), cx);
-        let previous = self.chrome.hover_target.take();
-        if let Some(old) = previous.filter(|old| target.as_ref().is_none_or(|(h, _, _)| h != old)) {
-            cx.defer(move |cx| {
-                let _ = old.update(cx, |root, _, cx| root.tab_hover(None, cx));
-            });
-        }
-        if let Some((handle, x, n)) = target {
-            self.chrome.hover_target = Some(handle);
-            cx.defer(move |cx| {
-                let _ = handle.update(cx, |root, _, cx| root.tab_hover(Some((x, n)), cx));
-            });
-        }
+        self.chrome.set_hover_target(target, cx);
     }
 
     /// Tabs `ids` were dragged out and released at `pointer`: they move to the window under the pointer, or to a
@@ -108,7 +76,7 @@ impl Root {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.chrome.hover_target = None;
+        self.chrome.forget_hover_target();
         let screen = Self::to_screen(window, pointer);
         let known = Self::positions_known(cx);
         let target = Windows::get(cx).window_at(screen, &self.id);
@@ -131,7 +99,7 @@ impl Root {
     /// Every tab was dragged out and released at `pointer`: they join the window under the pointer and this window
     /// closes (nothing happens without a window there).
     pub(super) fn merge_at(&mut self, pointer: Point<f32>, window: &mut Window, cx: &mut Context<Self>) {
-        self.chrome.hover_target = None;
+        self.chrome.forget_hover_target();
         let screen = Self::to_screen(window, pointer);
         if let Some((handle, x)) = Windows::get(cx).window_at(screen, &self.id) {
             self.merge_into(handle, Some(x), window, cx);
@@ -177,7 +145,7 @@ impl Root {
         }
         // Taken by a drop while the system still carries their drag (Wayland): that drag is over.
         if self.tabs.bar.drag.take().is_some() {
-            self.clear_hover_target(cx);
+            self.chrome.clear_hover_target(cx);
         }
         let handle = Windows::get(cx).handle_of(target);
         let all = ids.len() >= self.tabs.tabs.len();

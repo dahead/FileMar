@@ -23,7 +23,7 @@ impl Root {
     /// Ctrl+F / Ctrl+Shift+F / Ctrl+Shift+I and the scope menu: the box gets the keyboard with `scope`.
     pub(super) fn focus_search(&mut self, scope: Scope, window: &mut Window, cx: &mut Context<Self>) {
         let Some(list) = self.tabs.active_list().cloned() else { return };
-        if self.chrome.tab_only {
+        if self.chrome.tab_only() {
             return;
         }
         // The tab's bar acts on the tab's list.

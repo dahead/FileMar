@@ -158,14 +158,14 @@ pub(super) struct Picked {
 impl Root {
     /// The pane's row an item command acts on while it runs from the pane.
     pub(super) fn pane_target(&self) -> Option<&Row> {
-        self.chrome.pane_target.as_ref()
+        self.chrome.pane_target()
     }
 
     /// Runs `cmd` on the pane's `row` instead of the list's selection (the row's menu, its keys).
     pub(super) fn run_on_row(&mut self, cmd: Cmd, row: Row, window: &mut Window, cx: &mut Context<Self>) {
-        let before = self.chrome.pane_target.replace(row);
+        let before = self.chrome.set_pane_target(Some(row));
         self.run_command(cmd, window, cx);
-        self.chrome.pane_target = before;
+        self.chrome.set_pane_target(before);
     }
 
     /// Whether `cmd` can run on the pane's `row` (the row's menu leaves out what cannot).

@@ -23,19 +23,8 @@ impl Root {
     /// A saved search was renamed (here, in another window or by undo): tabs not shown yet open it under its new
     /// name, and Back / Forward follow it (shown views follow on their own). Runs every frame: compares a version.
     pub(super) fn follow_saved_renames(&mut self, cx: &Context<Self>) {
-        let shared = Shared::get(cx);
-        if self.chrome.searches_seen.0 == shared.settings_version {
-            return;
-        }
-        let now: Vec<(String, String)> =
-            shared.settings.saved_searches.iter().map(|s| (s.id.clone(), s.name.clone())).collect();
+        let renamed = self.chrome.renamed_searches(cx);
         let case = filemar_platform::current().path_case();
-        let old = std::mem::replace(&mut self.chrome.searches_seen, (shared.settings_version, now)).1;
-        let seen = &self.chrome.searches_seen.1;
-        let renamed = old.iter().filter_map(|(id, name)| {
-            let (_, new) = seen.iter().find(|(i, n)| i == id && n != name)?;
-            Some((Place::saved_search(name).into_path(), Place::saved_search(new).into_path()))
-        });
         for (from, to) in renamed {
             for tab in &mut self.tabs.tabs {
                 tab.history.moved(&from, &to, case);

@@ -21,7 +21,7 @@ impl Root {
     /// Whether the command bar is shown (a shell tab, the jobs view and the full screen of one tab have none).
     pub(super) fn command_bar_shown(&self, cx: &gpui::App) -> bool {
         let tab = self.tabs.active_tab();
-        !self.chrome.tab_only && !tab.terms.shell_tab && !tab.is_jobs() && Shared::get(cx).settings.show_command_bar
+        !self.chrome.tab_only() && !tab.terms.shell_tab && !tab.is_jobs() && Shared::get(cx).settings.show_command_bar
     }
 
     /// Ctrl+F and the filter button: the field gets the keyboard; without the command bar the search box does, in the

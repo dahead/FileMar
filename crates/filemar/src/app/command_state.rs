@@ -109,7 +109,7 @@ impl Root {
         match cmd {
             Cmd::AlwaysShowMenuBar => Some(s.always_show_menu),
             Cmd::FullScreen => Some(window.is_fullscreen()),
-            Cmd::FullScreenCycle => Some(self.chrome.tab_only),
+            Cmd::FullScreenCycle => Some(self.chrome.tab_only()),
             Cmd::PinTab => Some(self.tabs.active_tab().pinned),
             Cmd::HiddenItems => Some(s.show_hidden),
             Cmd::ShowThumbnails => Some(s.show_thumbnails),
