@@ -603,6 +603,10 @@ Copy speed (one large file; a folder of 100,000 small files) only on the Linux m
   - [ ] Download a file and a folder, upload both, copy within one server, between two servers – **work**; cancel
     midway – **nothing left behind (no `.tmp`)**.
   - [ ] Replace, Skip, Keep both on a server – **as before**; copy in place on a server – **"name - Copy"**.
+  - [ ] FTP replace on a server whose rename does not overwrite (ProFTPD with `AllowOverwrite off`, IIS FTP):
+    upload a changed file over an existing one with Replace – **replaced with the new content, no `.filemar-*.tmp`
+    left** (the upload goes to `.filemar-*.tmp`, then the old file is deleted and the temp renamed). In a folder
+    where delete is not allowed – **error, the old file unchanged** (a `.filemar-*.tmp` left there is a known gap).
   - [ ] Move within one server onto an existing folder – **merges and asks about conflicts** (new: before it failed
     with "target exists"; veto here if unwanted).
   - [ ] Delete a server folder – **counts items with a scanning phase, then deletes** (new).
