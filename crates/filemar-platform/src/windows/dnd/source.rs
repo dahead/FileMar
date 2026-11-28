@@ -30,7 +30,12 @@ use windows::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
 use windows::Win32::UI::Shell::SHDoDragDrop;
 
 /// Starts the drag on its own thread; `ended` follows.
-pub fn start(paths: &[PathBuf], allowed: DROPEFFECT, dragging: &Arc<AtomicBool>, ended: &DragEnded) -> io::Result<()> {
+pub(super) fn start(
+    paths: &[PathBuf],
+    allowed: DROPEFFECT,
+    dragging: &Arc<AtomicBool>,
+    ended: &DragEnded,
+) -> io::Result<()> {
     if paths.is_empty() {
         return Err(io::Error::new(io::ErrorKind::InvalidInput, filemar_i18n::t("platform.nothing_to_drag")));
     }

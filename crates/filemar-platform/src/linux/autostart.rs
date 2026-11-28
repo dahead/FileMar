@@ -13,7 +13,7 @@ pub(crate) fn is_enabled() -> bool {
     is_enabled_at(&entry_path())
 }
 
-pub fn set(exe: Option<&Path>) -> io::Result<()> {
+pub(super) fn set(exe: Option<&Path>) -> io::Result<()> {
     set_at(&entry_path(), exe)
 }
 

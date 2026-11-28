@@ -21,7 +21,7 @@ pub(crate) fn set_files(paths: &[PathBuf], cut: bool) -> io::Result<()> {
     x11::set(formats)
 }
 
-pub fn files() -> io::Result<Option<ClipboardFiles>> {
+pub(super) fn files() -> io::Result<Option<ClipboardFiles>> {
     if on_wayland()
         && let Ok(result) = wayland::get()
     {

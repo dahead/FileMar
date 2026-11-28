@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 /// The sticky bit a shared `.Trash` folder must have.
 const STICKY: u32 = 0o1000;
 
-pub fn room(path: &Path) -> Option<u64> {
+pub(super) fn room(path: &Path) -> Option<u64> {
     // A link goes to the trash as itself, so the folder holding the entry decides.
     let folder = path.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(path);
     let dev = std::fs::metadata(folder).ok()?.dev();

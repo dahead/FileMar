@@ -26,13 +26,13 @@ thread_local! {
 }
 
 /// Calls `changed` (from the watch thread) when drive letters come or go or a volume's medium changes.
-pub fn watch(changed: Box<dyn Fn() + Send>) {
+pub(super) fn watch(changed: Box<dyn Fn() + Send>) {
     let spawned = std::thread::Builder::new().name("volume-watch".into()).spawn(move || {
         CHANGED.set(Some(changed));
         // SAFETY: a plain query.
         LAST_MASK.set(unsafe { GetLogicalDrives() });
         if !register_class() {
-            eprintln!("filemar: cannot watch the drives (window class)");
+            crate::common::diagnostic(format_args!("filemar: cannot watch the drives (window class)"));
             return;
         }
         // A hidden top-level window: message-only windows get no broadcasts. A tool window has no taskbar button.
@@ -41,7 +41,7 @@ pub fn watch(changed: Box<dyn Fn() + Send>) {
             CreateWindowExW(WS_EX_TOOLWINDOW, CLASS_NAME, w!(""), WS_POPUP, 0, 0, 0, 0, None, None, None, None)
         };
         if let Err(e) = created {
-            eprintln!("filemar: cannot watch the drives: {e}");
+            crate::common::diagnostic(format_args!("filemar: cannot watch the drives: {e}"));
             return;
         }
         let mut msg = MSG::default();
@@ -55,7 +55,7 @@ pub fn watch(changed: Box<dyn Fn() + Send>) {
         }
     });
     if let Err(e) = spawned {
-        eprintln!("filemar: cannot watch the drives: {e}");
+        crate::common::diagnostic(format_args!("filemar: cannot watch the drives: {e}"));
     }
 }
 

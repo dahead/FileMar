@@ -46,7 +46,7 @@ fn from_env() -> Option<Vec<String>> {
     (!parts.is_empty()).then_some(parts)
 }
 
-pub fn open(dir: &Path) -> io::Result<()> {
+pub(super) fn open(dir: &Path) -> io::Result<()> {
     if let Some(parts) = from_env() {
         return super::spawn::spawn_detached(&parts[0], &parts[1..], Some(dir));
     }

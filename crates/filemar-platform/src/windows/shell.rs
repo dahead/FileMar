@@ -50,13 +50,13 @@ fn execute_in(
 
 /// Starts `program` (resolved on the `PATH` with `PATHEXT`, or a document / URL) through the shell in `dir`
 /// (`None`: filemar's own folder); `elevated` asks for administrator rights.
-pub fn launch(program: &OsStr, args: &[String], dir: Option<&Path>, elevated: bool) -> io::Result<Started> {
+pub(super) fn launch(program: &OsStr, args: &[String], dir: Option<&Path>, elevated: bool) -> io::Result<Started> {
     let resolved = resolve_program(program);
     start(&resolved, elevated.then_some("runas"), args, dir)
 }
 
 /// Starts `exe` as another user (the system's credential prompt) in `dir`, without looking it up on the `PATH`.
-pub fn run_as_user(exe: &Path, args: &[String], dir: Option<&Path>) -> io::Result<Started> {
+pub(super) fn run_as_user(exe: &Path, args: &[String], dir: Option<&Path>) -> io::Result<Started> {
     start(exe, Some("runasuser"), args, dir)
 }
 
@@ -112,7 +112,7 @@ fn cancelled(e: &windows::core::Error) -> bool {
     e.code() == ERROR_CANCELLED.to_hresult()
 }
 
-pub fn open(path: &Path, parent: ParentWindow) -> io::Result<()> {
+pub(super) fn open(path: &Path, parent: ParentWindow) -> io::Result<()> {
     match execute(path, None, parent) {
         Ok(()) => Ok(()),
         Err(e) if e.code() == ERROR_NO_ASSOCIATION.to_hresult() => open_with_dialog(path, parent),
@@ -121,7 +121,7 @@ pub fn open(path: &Path, parent: ParentWindow) -> io::Result<()> {
     }
 }
 
-pub fn run_as_admin(path: &Path, parent: ParentWindow) -> io::Result<()> {
+pub(super) fn run_as_admin(path: &Path, parent: ParentWindow) -> io::Result<()> {
     match execute(path, Some("runas"), parent) {
         Err(e) if !cancelled(&e) => Err(win32_error(&e)),
         _ => Ok(()), // started, or the UAC prompt was declined
@@ -129,7 +129,7 @@ pub fn run_as_admin(path: &Path, parent: ParentWindow) -> io::Result<()> {
 }
 
 /// Whether the process token is elevated.
-pub fn is_elevated() -> bool {
+pub(super) fn is_elevated() -> bool {
     use windows::Win32::Foundation::{CloseHandle, HANDLE};
     use windows::Win32::Security::{GetTokenInformation, TOKEN_ELEVATION, TOKEN_QUERY, TokenElevation};
     use windows::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
@@ -155,7 +155,7 @@ pub fn is_elevated() -> bool {
 }
 
 /// The system "Open with" dialog; it also starts the chosen application.
-pub fn open_with_dialog(path: &Path, parent: ParentWindow) -> io::Result<()> {
+pub(super) fn open_with_dialog(path: &Path, parent: ParentWindow) -> io::Result<()> {
     ensure_com();
     let file = wide_shell(path);
     let info = OPENASINFO {

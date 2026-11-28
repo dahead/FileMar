@@ -5,7 +5,7 @@
 use std::path::{Path, PathBuf};
 
 /// `name` in the `PATH`, else in `extra` folders; `suffix` is the executable suffix (`.exe` on Windows).
-pub fn find(name: &str, suffix: &str, extra: &[PathBuf]) -> Option<PathBuf> {
+pub(crate) fn find(name: &str, suffix: &str, extra: &[PathBuf]) -> Option<PathBuf> {
     let file = format!("{name}{suffix}");
     let path = std::env::var_os("PATH").unwrap_or_default();
     std::env::split_paths(&path).chain(extra.iter().cloned()).map(|dir| dir.join(&file)).find(|p| is_program(p))

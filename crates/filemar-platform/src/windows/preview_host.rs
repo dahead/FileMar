@@ -83,7 +83,7 @@ struct Started {
     host: HWND,
 }
 
-pub struct Host {
+pub(super) struct Host {
     parent: isize,
     repaint: Repaint,
     started: Option<Started>,
@@ -95,7 +95,7 @@ pub struct Host {
 }
 
 impl Host {
-    pub fn attach(window: NativeWindow, repaint: Repaint) -> Option<Host> {
+    pub(super) fn attach(window: NativeWindow, repaint: Repaint) -> Option<Host> {
         let RawWindowHandle::Win32(handle) = window.window else { return None };
         let (state, refocus) = (Arc::new(AtomicU64::new(0)), Arc::new(AtomicBool::new(false)));
         Some(Host { parent: handle.hwnd.get(), repaint, started: None, state, refocus, generation: 0, shown: None })

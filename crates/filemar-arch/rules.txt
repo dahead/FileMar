@@ -102,6 +102,8 @@ layer filemar_core 45 settings
 thread crates/filemar/src/worker.rs the one place the app starts threads
 thread crates/filemar-platform/src/linux/ OS adapters run their own service threads
 thread crates/filemar-platform/src/windows/ OS adapters run their own service threads
+thread crates/filemar-platform/src/common/temp_dir.rs the sweep of crashed processes' temporary folders, once per process, off the caller's time
+thread crates/filemar-platform/src/socket_serve.rs the local sockets' accept loop and one time-limited reader per client (at most 8), so a silent client blocks nobody
 thread crates/filemar-remote/src/runtime.rs the tokio runtime of the server connections
 thread crates/filemar-remote/src/pool.rs the pool's idle reaper, one thread per process (closing an SSH connection waits for the server, so not on the runtime)
 thread crates/filemar-core/src/job.rs one worker thread per background job (copy, move, archives, links)
@@ -133,8 +135,34 @@ except type-fields filemar::theme::library::LibraryColors theme color record
 static filemar_i18n::runtime::CURRENT the current language, read by every thread that formats a text
 static filemar_i18n::runtime::RULES each language's plural rule and number marks, made once and read by every thread
 static filemar_fs::vfs::copy::NEXT temp names unique across the transfer workers of this process
+static filemar_platform::UI_THREAD the UI thread's id, which `ui_thread()` checks every caller's thread against (debug builds)
+static filemar_platform::common::failure::HANDLER where failures go: registered once by the app, called from the worker and service threads that notice them
+static filemar_platform::common::temp_dir::DIR the process' temporary folder, created by the first thread that needs it and read by all
+static filemar_platform::common::temp_dir::NEXT the numbers of its subfolders, unique across the threads that make them
+static filemar_platform::common::temp_dir::SWEPT the sweep of crashed processes' folders starts once, from whichever thread creates the folder first
+static filemar_platform::common::thumbnail::GATE the decode budget every decoding thread (thumbnail workers, the preview) shares
+static filemar_platform::linux::areas_files::TRASH the system trash, made once and handed to every transfer worker
+static filemar_platform::linux::dir_reader::DIR_BUFFER each reading thread's getdents buffer, reused across its folder reads (thread-local)
+static filemar_platform::linux::dir_reader::POOL the statx thread pool every folder read shares
+static filemar_platform::linux::icons::THEME the icon theme's name, read once for every icon worker
+static filemar_platform::linux::mime::DB the MIME database, read once for every icon and type worker
+static filemar_platform::linux::thumbnailer_sandbox::AVAILABLE whether the bwrap sandbox works here, tried once for every thumbnail worker
+static filemar_platform::linux::thumbnailers::ALL the installed thumbnailers, read once for every thumbnail worker
+static filemar_platform::linux::thumbnailers::NEXT the thumbnailer runs' folder numbers, unique across the thumbnail workers
+static filemar_platform::windows::areas_files::TRASH the Recycle Bin, made once and handed to every transfer worker
+static filemar_platform::windows::context_menu::MENU the menu thread's open shell menu, which its window procedure (a plain callback) forwards messages to (thread-local)
+static filemar_platform::windows::context_menu::REGISTERED the menu window's class, registered once per process by whichever thread opens a menu first
+static filemar_platform::windows::dnd::DRAGGING a drag out is running: set by the UI thread, cleared by the drag thread, so a second drag waits for the first
+static filemar_platform::windows::drive_watch::CHANGED the drive watcher thread's callback, read by its window procedure (a plain callback; thread-local)
+static filemar_platform::windows::drive_watch::LAST_MASK the drive letters the watcher thread's window procedure saw last (thread-local)
+static filemar_platform::windows::drive_watch::REGISTERED the watcher window's class, registered once per process
+static filemar_platform::windows::icons::INIT the shell's icon cache, initialized by one icon worker while the others wait
+static filemar_platform::windows::pipe_security::IDENTITY this user's SID and session, read once for the pipes every thread creates or connects
+static filemar_platform::windows::tray::REGISTERED the tray window's class, registered once per process
+static filemar_platform::windows::util::COM COM's single-threaded apartment, entered once on each thread that calls a COM API (thread-local)
 static filemar_remote::pool::HUB the connections of the process, shared by the worker threads of every tab and job
 static filemar_remote::runtime::RUNTIME the tokio runtime of the SSH connections, entered by every worker thread that calls a server
 
 # Clean areas: migrated, so a finding there fails even if the baseline has it.
+clean filemar_platform
 clean filemar_remote

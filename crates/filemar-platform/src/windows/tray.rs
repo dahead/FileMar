@@ -63,7 +63,7 @@ impl Drop for WindowsTray {
     }
 }
 
-pub fn create(spec: TraySpec, on_event: TrayCallback) -> io::Result<Box<dyn TrayHandle>> {
+pub(super) fn create(spec: TraySpec, on_event: TrayCallback) -> io::Result<Box<dyn TrayHandle>> {
     let tooltip = Arc::new(Mutex::new(spec.tooltip.clone()));
     let (tx, rx) = mpsc::channel();
     let shared = tooltip.clone();

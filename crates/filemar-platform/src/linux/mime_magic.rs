@@ -36,7 +36,7 @@ struct Rule {
 
 impl Magic {
     /// The rules of the `magic` files (most important first).
-    pub fn load<'a>(files: impl IntoIterator<Item = &'a Path>) -> Magic {
+    pub(super) fn load<'a>(files: impl IntoIterator<Item = &'a Path>) -> Magic {
         let mut magic = Magic::default();
         for file in files {
             if let Ok(data) = std::fs::read(file) {
@@ -48,7 +48,7 @@ impl Magic {
     }
 
     /// Adds the sections of one `magic` file (ends at the first damaged rule; what was read stays).
-    pub fn add(&mut self, data: &[u8]) {
+    pub(super) fn add(&mut self, data: &[u8]) {
         let Some(mut rest) = data.strip_prefix(b"MIME-Magic\0\n") else { return };
         while !rest.is_empty() {
             if rest[0] == b'[' {

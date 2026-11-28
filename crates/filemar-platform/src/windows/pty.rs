@@ -33,7 +33,7 @@ fn on_path(name: &str) -> Option<PathBuf> {
     std::env::split_paths(&std::env::var_os("PATH")?).map(|dir| dir.join(name)).find(|p| p.is_file())
 }
 
-pub fn shells() -> Vec<ShellInfo> {
+pub(super) fn shells() -> Vec<ShellInfo> {
     let system = env_path("SystemRoot", r"C:\Windows").join("System32");
     let programs = env_path("ProgramFiles", r"C:\Program Files");
     let shell = |id: &str, name: &str, program: PathBuf, args: &[&str], family| ShellInfo {
@@ -137,7 +137,7 @@ impl Drop for Console {
     }
 }
 
-pub fn spawn(shell: &ShellInfo, dir: &Path, size: PtySize) -> io::Result<SpawnedPty> {
+pub(super) fn spawn(shell: &ShellInfo, dir: &Path, size: PtySize) -> io::Result<SpawnedPty> {
     let (input_read, input_write) = pipe()?;
     let (output_read, output_write) = pipe()?;
     // SAFETY: the pipe handles are valid; the console duplicates them, ours are closed when they drop below.
@@ -259,7 +259,7 @@ impl Drop for ConPty {
 
 /// The DNS host name and the NetBIOS name (`%COMPUTERNAME%`), as shells write them in their `file://host/path`
 /// folder reports.
-pub fn host_names() -> Vec<String> {
+pub(super) fn host_names() -> Vec<String> {
     use windows::Win32::System::SystemInformation::{
         COMPUTER_NAME_FORMAT, ComputerNameDnsHostname, ComputerNameNetBIOS, GetComputerNameExW,
     };

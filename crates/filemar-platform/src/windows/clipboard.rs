@@ -105,7 +105,7 @@ pub(crate) fn set_files(paths: &[PathBuf], cut: bool) -> io::Result<()> {
     set_data(drop_effect_format(), &effect.to_le_bytes())
 }
 
-pub fn files() -> io::Result<Option<ClipboardFiles>> {
+pub(super) fn files() -> io::Result<Option<ClipboardFiles>> {
     if unsafe { IsClipboardFormatAvailable(CF_HDROP.0 as u32) }.is_err() {
         return virtual_files();
     }

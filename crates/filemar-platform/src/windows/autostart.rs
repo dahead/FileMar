@@ -17,7 +17,7 @@ pub(crate) fn is_enabled() -> bool {
     is_enabled_in(RUN_KEY, VALUE_NAME)
 }
 
-pub fn set(exe: Option<&Path>) -> io::Result<()> {
+pub(super) fn set(exe: Option<&Path>) -> io::Result<()> {
     set_in(RUN_KEY, VALUE_NAME, exe)
 }
 

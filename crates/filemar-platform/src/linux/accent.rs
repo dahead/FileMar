@@ -5,7 +5,7 @@ use super::xdg;
 use crate::types::AccentColors;
 use zbus::zvariant::{OwnedValue, Value};
 
-pub fn accent_colors() -> Option<AccentColors> {
+pub(super) fn accent_colors() -> Option<AccentColors> {
     let rgb = portal().or_else(kde)?;
     Some(shades(rgb))
 }

@@ -5,7 +5,7 @@ use filemar_core::machine::FontFace;
 use std::process::Command;
 
 /// Iosevka if installed, otherwise the desktop's default sans-serif font.
-pub fn ui_font() -> Option<FontFace> {
+pub(super) fn ui_font() -> Option<FontFace> {
     match_font("Iosevka:style=Regular")
         .filter(|(_, family)| family.contains("Iosevka"))
         .or_else(|| match_font("sans-serif"))
@@ -31,7 +31,7 @@ fn match_font(pattern: &str) -> Option<(FontFace, String)> {
 }
 
 /// The message language from the environment (`LC_ALL`, `LC_MESSAGES`, `LANGUAGE`, `LANG`), e.g. "de_DE.UTF-8".
-pub fn ui_language() -> String {
+pub(super) fn ui_language() -> String {
     ["LC_ALL", "LC_MESSAGES", "LANGUAGE", "LANG"]
         .iter()
         .filter_map(|var| std::env::var(var).ok())

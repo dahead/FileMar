@@ -33,7 +33,7 @@ impl<T> WinIo<T> for windows::core::Result<T> {
 }
 
 /// NUL-terminated UTF-16 copy of a path or string.
-pub fn wide(s: impl AsRef<std::ffi::OsStr>) -> Vec<u16> {
+pub(super) fn wide(s: impl AsRef<std::ffi::OsStr>) -> Vec<u16> {
     s.as_ref().encode_wide().chain(std::iter::once(0)).collect()
 }
 
@@ -102,7 +102,7 @@ pub(crate) fn ensure_com() -> bool {
 pub(crate) struct Ole;
 
 impl Ole {
-    pub fn init() -> io::Result<Self> {
+    pub(super) fn init() -> io::Result<Self> {
         // SAFETY: called once per thread, balanced by `OleUninitialize` in `drop`.
         unsafe { OleInitialize(None) }.io()?;
         Ok(Self)

@@ -31,7 +31,7 @@ use windows::core::{AgileReference, BOOL, HRESULT, Interface, Ref, Result, imple
 
 /// Puts the virtual-file target in front of the drop target the toolkit registered for `window`. Call once per
 /// window on its (UI) thread after the toolkit created it; returns whether it worked.
-pub fn accept_virtual_files(window: NativeWindow) -> bool {
+pub(crate) fn accept_virtual_files(window: NativeWindow) -> bool {
     let RawWindowHandle::Win32(handle) = window.window else { return false };
     let hwnd = HWND(handle.hwnd.get() as *mut _);
     // OLE keeps the registered target in this window property (since Windows 95; the only way to reach a target

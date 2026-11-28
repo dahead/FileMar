@@ -19,7 +19,7 @@ use windows::core::PCWSTR;
 const PER_FILE_EXTENSIONS: &[&str] =
     &["exe", "lnk", "ico", "cur", "ani", "url", "msc", "cpl", "scr", "appref-ms", "website", "msi"];
 
-pub fn needs_item_icon(ext: &str, attrs: u32) -> bool {
+pub(super) fn needs_item_icon(ext: &str, attrs: u32) -> bool {
     if attrs & ATTR_DIRECTORY != 0 {
         // Folders with a desktop.ini icon are marked read-only or system.
         return attrs & (ATTR_READONLY | ATTR_SYSTEM) != 0;
@@ -46,7 +46,7 @@ fn file_info(name: &[u16], attrs: FILE_FLAGS_AND_ATTRIBUTES, flags: SHGFI_FLAGS)
     (ok != 0).then_some(info)
 }
 
-pub fn type_name(ext: &str, is_dir: bool) -> Option<String> {
+pub(super) fn type_name(ext: &str, is_dir: bool) -> Option<String> {
     let (name, attrs) = type_probe(ext, is_dir);
     let info = file_info(&name, attrs, SHGFI_TYPENAME | SHGFI_USEFILEATTRIBUTES)?;
     Some(from_wide_string(&info.szTypeName)).filter(|s| !s.is_empty())
@@ -68,20 +68,20 @@ pub(super) fn init_shell_icons() {
     });
 }
 
-pub fn type_icon(ext: &str, is_dir: bool, size: u32) -> Option<Image> {
+pub(super) fn type_icon(ext: &str, is_dir: bool, size: u32) -> Option<Image> {
     ensure_com();
     let (name, attrs) = type_probe(ext, is_dir);
     icon(&name, attrs, SHGFI_USEFILEATTRIBUTES, size)
 }
 
-pub fn item_icon(path: &Path, size: u32) -> Option<Image> {
+pub(super) fn item_icon(path: &Path, size: u32) -> Option<Image> {
     ensure_com();
     icon(&wide_shell(path), FILE_FLAGS_AND_ATTRIBUTES(0), SHGFI_FLAGS(0), size)
 }
 
 /// A custom command's program: the executable's own icon, found through `PATH` (and `PATHEXT`) when it is not an
 /// absolute path; the generic program icon when it cannot be found.
-pub fn program_icon(program: &str, size: u32) -> Option<Image> {
+pub(super) fn program_icon(program: &str, size: u32) -> Option<Image> {
     let path = Path::new(program);
     let found = if path.is_absolute() { Some(path.to_path_buf()) } else { find_on_path(program) };
     match found {
@@ -145,7 +145,7 @@ fn covered_width(image: &Image) -> u32 {
 }
 
 /// Shell thumbnail (images, videos, documents with a preview handler); falls back to the own image decoder.
-pub fn thumbnail(path: &Path, size: u32) -> Option<Image> {
+pub(super) fn thumbnail(path: &Path, size: u32) -> Option<Image> {
     ensure_com();
     let name = wide_shell(path);
     let shell = (|| {

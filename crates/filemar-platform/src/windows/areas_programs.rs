@@ -106,7 +106,7 @@ impl System for WindowsPlatform {
         // SAFETY: a valid NUL-terminated string; only restarts after a system restart or update, not after a
         // crash or hang.
         if let Err(e) = unsafe { RegisterApplicationRestart(&args, RESTART_NO_CRASH | RESTART_NO_HANG) } {
-            eprintln!("cannot register for restart after a Windows restart: {e}");
+            crate::common::diagnostic(format_args!("cannot register for restart after a Windows restart: {e}"));
         }
     }
 

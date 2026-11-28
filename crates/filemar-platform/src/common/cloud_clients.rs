@@ -36,7 +36,7 @@ pub(crate) fn config_files() -> Vec<PathBuf> {
 }
 
 /// The synced folders of all clients found (folders that do not exist are left out).
-pub fn folders() -> Vec<CloudFolder> {
+pub(crate) fn folders() -> Vec<CloudFolder> {
     let mut result = Vec::new();
     for (file, provider) in sources() {
         let Ok(text) = std::fs::read_to_string(&file) else { continue };
@@ -50,7 +50,7 @@ pub fn folders() -> Vec<CloudFolder> {
 }
 
 /// A number that changes when one of the configuration files appears, disappears or is written.
-pub fn stamp() -> u64 {
+pub(crate) fn stamp() -> u64 {
     let mut hasher = std::hash::DefaultHasher::new();
     for file in config_files() {
         let meta = std::fs::metadata(&file).ok();
@@ -60,7 +60,7 @@ pub fn stamp() -> u64 {
 }
 
 /// The navigation pane's entry of a synced folder; the account is shown in its tooltip (`remote`).
-pub fn location(folder: CloudFolder) -> Location {
+pub(crate) fn location(folder: CloudFolder) -> Location {
     let kind = LocationKind::Cloud(folder.provider);
     Location {
         remote: Some(folder.account).filter(|a| !a.is_empty()),

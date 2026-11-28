@@ -8,13 +8,6 @@
 //!
 //! Everything that may block (icons, thumbnails, locations, clipboard, disk space) is meant to run on worker
 //! threads, never on the UI thread.
-#![allow(
-    clippy::multiple_inherent_impl,
-    clippy::partial_pub_fields,
-    clippy::print_stderr,
-    unreachable_pub,
-    reason = "migrated in M4"
-)]
 
 mod areas;
 mod common;

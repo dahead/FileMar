@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 /// until the application it started ends, and that application's own end is not ours to report.
 const OPEN_FAILURE_TIME: Duration = Duration::from_secs(10);
 
-pub fn open(path: &Path) -> io::Result<()> {
+pub(super) fn open(path: &Path) -> io::Result<()> {
     // An address (`https://…`) is no path to look for.
     let address = path.to_str().is_some_and(|text| text.contains("://"));
     if !address && path.symlink_metadata().is_err() {
@@ -57,7 +57,7 @@ fn open_failure(code: Option<i32>) -> Option<String> {
 
 /// Starts `program` with `args` in `dir` (`None`: filemar's own); a program that cannot be started without arguments (a document, a URL)
 /// is opened with its default application instead.
-pub fn launch(program: &OsStr, args: &[OsString], dir: Option<&Path>) -> io::Result<()> {
+pub(super) fn launch(program: &OsStr, args: &[OsString], dir: Option<&Path>) -> io::Result<()> {
     match spawn_detached(program, args, dir) {
         Err(e) if args.is_empty() && matches!(e.kind(), io::ErrorKind::NotFound | io::ErrorKind::PermissionDenied) => {
             spawn_detached("xdg-open", &[program], dir)
@@ -66,7 +66,7 @@ pub fn launch(program: &OsStr, args: &[OsString], dir: Option<&Path>) -> io::Res
     }
 }
 
-pub fn open_with(path: &Path, app: &AppInfo) -> io::Result<()> {
+pub(super) fn open_with(path: &Path, app: &AppInfo) -> io::Result<()> {
     let terminal = match app.terminal {
         true => Some(super::terminal::run_prefix().ok_or_else(|| {
             io::Error::new(io::ErrorKind::NotFound, filemar_i18n::t("platform.no_terminal_emulator"))

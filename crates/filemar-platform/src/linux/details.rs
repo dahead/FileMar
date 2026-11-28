@@ -8,7 +8,7 @@ use std::path::Path;
 
 /// Details of `path`; for a symbolic link those of its target (a link's own mode is always 0777 and changing
 /// the mode changes the target's). A link whose target is missing has none.
-pub fn file_details(path: &Path) -> FileDetails {
+pub(super) fn file_details(path: &Path) -> FileDetails {
     let Ok(meta) = std::fs::metadata(path) else { return FileDetails::default() };
     FileDetails {
         owner: Some(name_of("/etc/passwd", meta.uid())),
@@ -18,7 +18,7 @@ pub fn file_details(path: &Path) -> FileDetails {
     }
 }
 
-pub fn set_permissions(path: &Path, mode: u32) -> io::Result<()> {
+pub(super) fn set_permissions(path: &Path, mode: u32) -> io::Result<()> {
     std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode & 0o7777))
 }
 

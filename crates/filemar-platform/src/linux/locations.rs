@@ -130,7 +130,7 @@ pub(crate) fn parse_volumes(text: &str, root: &Path) -> filemar_fs::listing::Vol
 }
 
 /// [`parse_volumes`] of the mounts as they are now.
-pub fn volumes(root: &Path) -> filemar_fs::listing::Volumes {
+pub(super) fn volumes(root: &Path) -> filemar_fs::listing::Volumes {
     parse_volumes(&std::fs::read_to_string("/proc/self/mountinfo").unwrap_or_default(), root)
 }
 
@@ -185,7 +185,7 @@ pub(crate) fn parse_mountinfo(text: &str) -> Vec<Location> {
     result
 }
 
-pub fn mounts() -> Vec<Location> {
+pub(super) fn mounts() -> Vec<Location> {
     let mut result = parse_mountinfo(&std::fs::read_to_string("/proc/self/mountinfo").unwrap_or_default());
     name_by_label(&mut result);
     result.extend(gvfs_mounts());
@@ -252,7 +252,7 @@ pub(crate) fn gvfs_location(name: &str, path: PathBuf) -> Location {
     loc
 }
 
-pub fn disk_space(path: &Path) -> Option<DiskSpace> {
+pub(super) fn disk_space(path: &Path) -> Option<DiskSpace> {
     let st = rustix::fs::statvfs(path).ok()?;
     Some(DiskSpace { total: st.f_blocks * st.f_frsize, free: st.f_bavail * st.f_frsize })
 }

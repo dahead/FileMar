@@ -69,7 +69,7 @@ fn network_drive(letter: char, remote: String, connected: bool) -> Location {
     loc
 }
 
-pub fn drives() -> Vec<Location> {
+pub(super) fn drives() -> Vec<Location> {
     let mask = unsafe { GetLogicalDrives() };
     let mut result = Vec::new();
     for (bit, letter) in ('A'..='Z').enumerate() {
@@ -131,7 +131,7 @@ fn remembered_mappings() -> Vec<(char, String)> {
     result
 }
 
-pub fn disk_space(path: &Path) -> Option<DiskSpace> {
+pub(super) fn disk_space(path: &Path) -> Option<DiskSpace> {
     let wide = super::util::wide_path(path);
     let (mut free, mut total) = (0u64, 0u64);
     unsafe { GetDiskFreeSpaceExW(PCWSTR(wide.as_ptr()), Some(&mut free), Some(&mut total), None) }.ok()?;

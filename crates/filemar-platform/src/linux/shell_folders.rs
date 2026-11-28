@@ -4,7 +4,7 @@ use super::{locations, xdg};
 use std::path::PathBuf;
 
 /// The folder of a `shell:` name, `None` for names without a folder here (and for `::{CLSID}`).
-pub fn shell_folder(name: &str) -> Option<PathBuf> {
+pub(super) fn shell_folder(name: &str) -> Option<PathBuf> {
     let name = name.get(..6).filter(|s| s.eq_ignore_ascii_case("shell:")).map(|_| &name[6..])?;
     let home = xdg::home();
     let key = match name.to_ascii_lowercase().as_str() {

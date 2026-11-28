@@ -21,7 +21,8 @@ pub(crate) const DECODE_BUDGET: u64 = 128 * 1024 * 1024;
 const DECODER_SLACK: u64 = 16 * 1024 * 1024;
 
 /// Extensions (lowercase) the own decoder handles.
-pub const IMAGE_EXTENSIONS: &[&str] = &["png", "jpg", "jpeg", "jfif", "gif", "bmp", "webp", "ico", "tif", "tiff"];
+pub(crate) const IMAGE_EXTENSIONS: &[&str] =
+    &["png", "jpg", "jpeg", "jfif", "gif", "bmp", "webp", "ico", "tif", "tiff"];
 
 pub fn is_image_ext(ext: &str) -> bool {
     IMAGE_EXTENSIONS.iter().any(|e| e.eq_ignore_ascii_case(ext))

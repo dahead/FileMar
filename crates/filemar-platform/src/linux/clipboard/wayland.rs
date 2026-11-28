@@ -17,7 +17,7 @@ fn err(e: impl std::fmt::Display) -> io::Error {
 
 /// Offers the formats; a background thread (started by `wl-clipboard-rs`) serves paste requests until another
 /// application takes over the clipboard.
-pub fn set(formats: &[(&'static str, Vec<u8>)]) -> io::Result<()> {
+pub(super) fn set(formats: &[(&'static str, Vec<u8>)]) -> io::Result<()> {
     let sources = formats
         .iter()
         .map(|(mime, data)| copy::MimeSource {
@@ -28,7 +28,7 @@ pub fn set(formats: &[(&'static str, Vec<u8>)]) -> io::Result<()> {
     copy::Options::new().copy_multi(sources).map_err(err)
 }
 
-pub fn get() -> io::Result<Option<ClipboardFiles>> {
+pub(super) fn get() -> io::Result<Option<ClipboardFiles>> {
     let (clipboard, seat) = (paste::ClipboardType::Regular, paste::Seat::Unspecified);
     let offered: Vec<String> = match paste::get_mime_types(clipboard, seat) {
         Ok(types) => types.into_iter().collect(),

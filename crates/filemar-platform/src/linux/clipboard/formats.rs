@@ -32,7 +32,7 @@ fn parse_uris<'a>(lines: impl Iterator<Item = &'a str>) -> Vec<PathBuf> {
 }
 
 /// Reads the file list from the offered formats; `read` fetches the data of one MIME type.
-pub fn decode(offered: &[String], read: &mut dyn FnMut(&str) -> Option<Vec<u8>>) -> Option<ClipboardFiles> {
+pub(super) fn decode(offered: &[String], read: &mut dyn FnMut(&str) -> Option<Vec<u8>>) -> Option<ClipboardFiles> {
     let has = |m: &str| offered.iter().any(|o| o == m);
     if has(GNOME_FILES)
         && let Some(data) = read(GNOME_FILES)

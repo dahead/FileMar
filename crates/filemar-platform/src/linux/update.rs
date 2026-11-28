@@ -11,7 +11,7 @@ use std::process::{Child, Command, Stdio};
 /// Folders owned by a package manager (or a sandbox): such installs are updated from there, never by filemar.
 const MANAGED: [&str; 5] = ["/usr/", "/nix/", "/snap/", "/app/", "/gnu/"];
 
-pub fn installation() -> Option<Installation> {
+pub(super) fn installation() -> Option<Installation> {
     // An AppImage runs from a mount; `$APPIMAGE` is the file to replace.
     if let Some(image) = std::env::var_os("APPIMAGE").map(PathBuf::from).filter(|p| p.is_file()) {
         return Some(Installation { exe: image, kind: PackageKind::AppImage });
@@ -21,7 +21,7 @@ pub fn installation() -> Option<Installation> {
     (!managed).then_some(Installation { exe, kind: PackageKind::Tarball })
 }
 
-pub fn download(url: &str, out: &mut dyn Write, control: &Control) -> io::Result<()> {
+pub(super) fn download(url: &str, out: &mut dyn Write, control: &Control) -> io::Result<()> {
     if !filemar_core::update::is_https(url) {
         return Err(io::Error::new(io::ErrorKind::InvalidInput, filemar_i18n::t("platform.https_only")));
     }

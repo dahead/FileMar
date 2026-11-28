@@ -75,7 +75,7 @@ impl Drop for LinuxTray {
     }
 }
 
-pub fn create(spec: TraySpec, on_event: TrayCallback) -> io::Result<Box<dyn TrayHandle>> {
+pub(super) fn create(spec: TraySpec, on_event: TrayCallback) -> io::Result<Box<dyn TrayHandle>> {
     let tray = SniTray { tooltip: spec.tooltip, icon: spec.icon, menu: spec.menu, on_event };
     let handle = tray.spawn().map_err(|e| io::Error::other(e.to_string()))?;
     Ok(Box::new(LinuxTray(handle)))

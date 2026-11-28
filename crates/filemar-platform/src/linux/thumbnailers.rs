@@ -91,7 +91,7 @@ fn cache_folder(size: u32) -> (&'static str, u32) {
 /// Creates the thumbnail of `path` with the desktop's thumbnailer for its type and stores it in the shared cache
 /// (`root`/<size folder>/<md5>.png). Returns the stored file, or `None` when there is no thumbnailer, it failed
 /// or took too long (failures are remembered in `root`/fail/, as the standard asks).
-pub fn create(root: &Path, path: &Path, size: u32) -> Option<PathBuf> {
+pub(super) fn create(root: &Path, path: &Path, size: u32) -> Option<PathBuf> {
     // Never thumbnail the thumbnail cache itself.
     if path.starts_with(root) {
         return None;

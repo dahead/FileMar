@@ -10,7 +10,7 @@ use std::ffi::{OsStr, OsString};
 use std::io;
 
 /// Every item in the trash, newest first. Blocking: call it from a worker.
-pub fn list(content: &dyn Fn(&OsStr) -> std::path::PathBuf) -> io::Result<Vec<TrashEntry>> {
+pub(crate) fn list(content: &dyn Fn(&OsStr) -> std::path::PathBuf) -> io::Result<Vec<TrashEntry>> {
     let mut items = trash::os_limited::list().map_err(|e| io::Error::other(e.to_string()))?;
     items.sort_by_key(|i| std::cmp::Reverse(i.time_deleted));
     Ok(items

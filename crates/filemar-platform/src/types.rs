@@ -111,7 +111,7 @@ pub struct AppInfo {
     pub id: String,
     pub name: String,
     /// `Exec` line with field codes (`%f`, `%u`, ...).
-    pub(crate) exec: String,
+    pub exec: String,
     pub icon: Option<String>,
     /// The default application for this file type.
     pub is_default: bool,

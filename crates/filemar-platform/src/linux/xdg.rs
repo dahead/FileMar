@@ -5,7 +5,7 @@ use std::ffi::OsStr;
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 
-pub fn home() -> PathBuf {
+pub(super) fn home() -> PathBuf {
     std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/"))
 }
 
@@ -92,7 +92,7 @@ pub(crate) fn uri_to_path(uri: &str) -> Option<PathBuf> {
 }
 
 /// The user's language for localized keys (`de_DE.UTF-8` -> `de_DE`, `de`).
-pub fn languages() -> Vec<String> {
+pub(super) fn languages() -> Vec<String> {
     let raw = ["LC_ALL", "LC_MESSAGES", "LANG"].iter().find_map(|v| std::env::var(v).ok().filter(|s| !s.is_empty()));
     let Some(raw) = raw else { return Vec::new() };
     let base = raw.split(['.', '@']).next().unwrap_or("");

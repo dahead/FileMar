@@ -20,7 +20,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 const NOT_SHELLS: &[&str] =
     &["nologin", "false", "true", "git-shell", "rbash", "tmux", "screen", "sync", "systemd-home-fallback-shell"];
 
-pub fn shells() -> Vec<ShellInfo> {
+pub(super) fn shells() -> Vec<ShellInfo> {
     let mut paths: Vec<PathBuf> = std::env::var_os("SHELL").map(PathBuf::from).into_iter().collect();
     let listed = std::fs::read_to_string("/etc/shells").unwrap_or_default();
     paths.extend(listed.lines().map(str::trim).filter(|l| l.starts_with('/')).map(PathBuf::from));
@@ -62,7 +62,7 @@ fn open_slave(master: &OwnedFd) -> io::Result<OwnedFd> {
     Ok(rustix::fs::open(name.as_c_str(), oflags, rustix::fs::Mode::empty())?)
 }
 
-pub fn spawn(shell: &ShellInfo, dir: &Path, size: PtySize) -> io::Result<SpawnedPty> {
+pub(super) fn spawn(shell: &ShellInfo, dir: &Path, size: PtySize) -> io::Result<SpawnedPty> {
     let master = rustix::pty::openpt(OpenptFlags::RDWR | OpenptFlags::NOCTTY | OpenptFlags::CLOEXEC)?;
     rustix::pty::grantpt(&master)?;
     rustix::pty::unlockpt(&master)?;
@@ -154,7 +154,7 @@ impl io::Read for EioIsEof {
 }
 
 /// The kernel's host name (what `$HOSTNAME` holds and shells write in their `file://host/path` folder reports).
-pub fn host_names() -> Vec<String> {
+pub(super) fn host_names() -> Vec<String> {
     let name = rustix::system::uname().nodename().to_string_lossy().into_owned();
     if name.is_empty() { Vec::new() } else { vec![name] }
 }

@@ -39,7 +39,7 @@ pub(crate) struct Virtual {
 }
 
 /// The data object's virtual files, with their future paths in a fresh temporary folder (nothing is written yet).
-pub fn describe(data: &IDataObject) -> Option<Virtual> {
+pub(crate) fn describe(data: &IDataObject) -> Option<Virtual> {
     let items = items(data)?;
     // In filemar's own temporary folder, which is removed when filemar exits.
     let dir = crate::common::temp_dir::subfolder(&crate::windows::temp_folder::NativeTemp, "virtual").ok()?;
@@ -55,7 +55,7 @@ pub fn describe(data: &IDataObject) -> Option<Virtual> {
 
 /// Writes every item of the data object below `dir` (call while the data object is valid: during the drop). An
 /// item that cannot be written does not stop the others: they come back with their errors.
-pub fn write(data: &IDataObject, dir: &Path) -> io::Result<Vec<(PathBuf, io::Error)>> {
+pub(crate) fn write(data: &IDataObject, dir: &Path) -> io::Result<Vec<(PathBuf, io::Error)>> {
     let items = items(data).ok_or_else(|| io::Error::other(filemar_i18n::t("platform.dropped_files_gone")))?;
     let format = registered(w!("FileContents")).ok_or_else(io::Error::last_os_error)?;
     std::fs::create_dir_all(dir)?;

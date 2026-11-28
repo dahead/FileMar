@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct DesktopEntry {
     pub name: String,
-    pub(crate) exec: Option<String>,
+    pub exec: Option<String>,
     pub icon: Option<String>,
     /// `Hidden=true`: the entry counts as deleted. (`NoDisplay` only keeps it out of menus; "Open with" lists it.)
     pub hidden: bool,
@@ -23,7 +23,7 @@ pub(crate) struct DesktopEntry {
 pub(super) const ENTRY_LIMIT: u64 = 256 * 1024;
 
 impl DesktopEntry {
-    pub fn load(path: &Path) -> Option<DesktopEntry> {
+    pub(super) fn load(path: &Path) -> Option<DesktopEntry> {
         // Any listed `*.desktop` item gets here: a regular file of sensible size only.
         let data = super::read::read_regular(path, ENTRY_LIMIT)?;
         Some(parse(&String::from_utf8_lossy(&data), &xdg::languages()))
@@ -31,7 +31,7 @@ impl DesktopEntry {
 }
 
 /// Parses the `[Desktop Entry]` group, preferring `Name[<lang>]` over `Name`.
-pub fn parse(text: &str, langs: &[String]) -> DesktopEntry {
+pub(super) fn parse(text: &str, langs: &[String]) -> DesktopEntry {
     let mut entry = DesktopEntry::default();
     let mut in_group = false;
     let mut name_rank = usize::MAX;
@@ -161,13 +161,13 @@ fn find_in(dir: &Path, id: &str) -> Option<PathBuf> {
 
 /// Applications for the local file `path` (its type from its name, else from its content): the default first, then
 /// the other associations of its type and parent types.
-pub fn apps_for(path: &Path) -> Vec<AppInfo> {
+pub(super) fn apps_for(path: &Path) -> Vec<AppInfo> {
     let db = MimeDb::get();
     apps_for_type(db, db.type_for_path(path))
 }
 
 /// Applications for a file known by its name only, like [`apps_for`] without reading anything of the file.
-pub fn apps_for_name(name: &OsStr) -> Vec<AppInfo> {
+pub(super) fn apps_for_name(name: &OsStr) -> Vec<AppInfo> {
     let db = MimeDb::get();
     let mime = if name.is_empty() { super::mime::UNKNOWN } else { db.type_for_name(&name.to_string_lossy()) };
     apps_for_type(db, mime)
@@ -300,7 +300,7 @@ pub(super) fn shell_quote(out: &mut Vec<u8>, value: &[u8]) {
 /// terminal with its option for a command to run, [`super::terminal::run_prefix`]). A code inside a quoted command
 /// string (`sh -c "convert %f out.png"`) expands shell-quoted, as in GLib, so a file name cannot add commands.
 /// The arguments are built from bytes, so a file name that is no UTF-8 reaches the program unchanged.
-pub fn command_line(app: &AppInfo, file: &Path, terminal: Option<Vec<String>>) -> Vec<OsString> {
+pub(super) fn command_line(app: &AppInfo, file: &Path, terminal: Option<Vec<String>>) -> Vec<OsString> {
     let path = file.as_os_str().as_bytes();
     let uri = xdg::file_uri(file);
     let mut used_file = false;

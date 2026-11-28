@@ -70,7 +70,7 @@ pub(crate) fn user_sid() -> Option<String> {
 }
 
 /// The Windows session (an RDP session or the console) of this process.
-pub fn session() -> u32 {
+pub(super) fn session() -> u32 {
     identity().map_or(0, |id| id.session)
 }
 
@@ -82,7 +82,7 @@ unsafe impl Send for PipeSecurity {}
 unsafe impl Sync for PipeSecurity {}
 
 impl PipeSecurity {
-    pub fn new() -> io::Result<PipeSecurity> {
+    pub(super) fn new() -> io::Result<PipeSecurity> {
         let sid = &identity()?.text;
         // Protected DACL (no inherited entries), full access for this user only.
         let sddl = wide(format!("O:{sid}D:P(A;;GA;;;{sid})"));
@@ -101,7 +101,7 @@ impl PipeSecurity {
     }
 
     /// Attributes for `CreateNamedPipeW`; valid while `self` lives.
-    pub fn attributes(&self) -> SECURITY_ATTRIBUTES {
+    pub(super) fn attributes(&self) -> SECURITY_ATTRIBUTES {
         SECURITY_ATTRIBUTES {
             nLength: size_of::<SECURITY_ATTRIBUTES>() as u32,
             lpSecurityDescriptor: self.0.0,

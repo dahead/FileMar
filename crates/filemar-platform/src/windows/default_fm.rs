@@ -22,7 +22,7 @@ fn shell_key(class: &str) -> String {
 }
 
 /// Enabled and pointing to `exe` (a moved program counts as off, so turning it on registers it again).
-pub fn is_default(exe: &Path) -> bool {
+pub(super) fn is_default(exe: &Path) -> bool {
     let exe = exe.to_string_lossy().to_lowercase();
     CLASSES.iter().all(|(class, _)| {
         let key = shell_key(class);
@@ -32,7 +32,7 @@ pub fn is_default(exe: &Path) -> bool {
     })
 }
 
-pub fn set(exe: Option<&Path>) -> io::Result<()> {
+pub(super) fn set(exe: Option<&Path>) -> io::Result<()> {
     for (class, arg) in CLASSES {
         let key = shell_key(class);
         let current = registry::user_string(&key, "");

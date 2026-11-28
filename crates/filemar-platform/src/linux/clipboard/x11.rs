@@ -75,7 +75,7 @@ impl Client {
     }
 }
 
-pub fn get() -> io::Result<Option<ClipboardFiles>> {
+pub(super) fn get() -> io::Result<Option<ClipboardFiles>> {
     let client = Client::connect()?;
     let targets_atom = client.atom("TARGETS")?;
     let Some((_, raw)) = client.fetch(targets_atom) else { return Ok(None) };
@@ -90,7 +90,7 @@ pub fn get() -> io::Result<Option<ClipboardFiles>> {
     Ok(super::formats::decode(&offered, &mut read))
 }
 
-pub fn set(formats: Vec<(&'static str, Vec<u8>)>) -> io::Result<()> {
+pub(super) fn set(formats: Vec<(&'static str, Vec<u8>)>) -> io::Result<()> {
     let client = Client::connect()?;
     let mut offers: Vec<(Atom, Vec<u8>)> = Vec::new();
     for (mime, data) in formats {

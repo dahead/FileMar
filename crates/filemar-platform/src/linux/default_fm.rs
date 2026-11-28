@@ -15,12 +15,12 @@ fn mimeapps() -> PathBuf {
     xdg::config_home().join("mimeapps.list")
 }
 
-pub fn is_default() -> bool {
+pub(super) fn is_default() -> bool {
     let text = std::fs::read_to_string(mimeapps()).unwrap_or_default();
     list_entries(&text, GROUP, MIME).first().is_some_and(|id| id == DESKTOP_ID)
 }
 
-pub fn set(exe: Option<&Path>) -> io::Result<()> {
+pub(super) fn set(exe: Option<&Path>) -> io::Result<()> {
     let path = mimeapps();
     // Only a missing file starts empty: one that cannot be read (not UTF-8, no permission) would be replaced with
     // filemar's line alone, and every other association of the user would be gone.

@@ -42,7 +42,7 @@ pub(super) fn with_hglobal<R>(data: &IDataObject, format: u16, read: impl FnOnce
 }
 
 /// The dragged file list, `None` if the data object carries no files.
-pub fn paths(data: &IDataObject) -> Option<Vec<PathBuf>> {
+pub(super) fn paths(data: &IDataObject) -> Option<Vec<PathBuf>> {
     with_hglobal(data, CF_HDROP.0, |global| paths_from_hdrop(HDROP(global.0))).filter(|paths| !paths.is_empty())
 }
 

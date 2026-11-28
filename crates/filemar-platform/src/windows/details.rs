@@ -26,7 +26,7 @@ use windows::core::{PCWSTR, PWSTR};
 const SIGNABLE: &[&str] =
     &["exe", "dll", "sys", "msi", "msix", "appx", "cab", "cat", "ocx", "ps1", "psm1", "psd1", "vbs", "js", "wsf"];
 
-pub fn file_details(path: &Path) -> FileDetails {
+pub(super) fn file_details(path: &Path) -> FileDetails {
     let mut details = FileDetails::default();
     security(path, &mut details);
     details.version = version(path);

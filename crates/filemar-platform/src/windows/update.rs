@@ -29,7 +29,7 @@ fn os_error(e: windows::core::Error) -> io::Error {
     io::Error::other(e.message())
 }
 
-pub fn download(url: &str, out: &mut dyn Write, control: &Control) -> io::Result<()> {
+pub(super) fn download(url: &str, out: &mut dyn Write, control: &Control) -> io::Result<()> {
     // WinHTTP follows redirects from https to https only (its default policy), so this covers them too.
     if !filemar_core::update::is_https(url) {
         return Err(io::Error::new(io::ErrorKind::InvalidInput, filemar_i18n::t("platform.https_only")));

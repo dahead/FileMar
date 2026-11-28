@@ -10,7 +10,7 @@ use std::path::Path;
 /// Categories of desktop entries that make sense for a folder.
 const CATEGORIES: [&str; 4] = ["FileManager", "TerminalEmulator", "TextEditor", "IDE"];
 
-pub fn find() -> Vec<FolderProgram> {
+pub(super) fn find() -> Vec<FolderProgram> {
     let mut scan = Scan { langs: xdg::languages(), seen: HashSet::new(), found: Vec::new() };
     // The user's own entries come first in the data folders and win over the system's of the same id.
     for dir in xdg::data_dirs().into_iter().map(|d| d.join("applications")) {

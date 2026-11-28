@@ -33,7 +33,7 @@ fn find_cached(root: &Path, path: &Path, size: u32, big_enough: bool) -> Option<
 
 /// The thumbnail of `path` at up to `size` px. A cached one of a smaller size folder is taken only when no big
 /// one can be made: other programs fill the 128 px folder, and large icons would show it small.
-pub fn thumbnail(path: &Path, size: u32) -> Option<Image> {
+pub(super) fn thumbnail(path: &Path, size: u32) -> Option<Image> {
     let root = xdg::cache_home().join("thumbnails");
     if let Some(img) = find_cached(&root, path, size, true).and_then(|data| decode(&data, size)) {
         return Some(img);

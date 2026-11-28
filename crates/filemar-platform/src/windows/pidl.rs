@@ -36,7 +36,7 @@ pub(crate) struct FolderItems {
 
 impl FolderItems {
     /// Parses `paths` (at least one). Needs COM on the calling thread.
-    pub fn new(paths: &[PathBuf]) -> io::Result<Self> {
+    pub(super) fn new(paths: &[PathBuf]) -> io::Result<Self> {
         if paths.is_empty() {
             return Err(io::Error::new(io::ErrorKind::InvalidInput, filemar_i18n::t("platform.no_items")));
         }
@@ -88,7 +88,7 @@ impl FolderItems {
 
     /// The items' context menu, as Explorer creates it. Items of several folders get the shell's default menu
     /// over the desktop with their absolute IDs; the first item's file type decides the menu's handlers.
-    pub fn context_menu(&self, owner: HWND) -> io::Result<IContextMenu> {
+    pub(super) fn context_menu(&self, owner: HWND) -> io::Result<IContextMenu> {
         if let Some(folder) = &self.folder {
             let children = self.children();
             // SAFETY: the child PIDLs stay valid during the call (they point into `self.pidls`).

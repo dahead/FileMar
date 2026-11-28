@@ -42,7 +42,7 @@ fn question(output: &str) -> Option<Question> {
 }
 
 /// Mounts `address` (user and password may be empty: an anonymous login) and returns its local folder.
-pub fn connect(address: &str, user: &str, password: &str) -> io::Result<PathBuf> {
+pub(super) fn connect(address: &str, user: &str, password: &str) -> io::Result<PathBuf> {
     let mut command = Command::new("gio");
     command.arg("mount");
     if user.is_empty() && password.is_empty() {

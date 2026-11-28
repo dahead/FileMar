@@ -60,7 +60,7 @@ struct Keys {
     ctrl: bool,
 }
 
-pub fn show(paths: &[PathBuf], parent: ParentWindow, at: (i32, i32)) -> io::Result<()> {
+pub(super) fn show(paths: &[PathBuf], parent: ParentWindow, at: (i32, i32)) -> io::Result<()> {
     if paths.is_empty() {
         return Ok(());
     }

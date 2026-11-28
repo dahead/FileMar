@@ -15,7 +15,7 @@ use windows::Win32::UI::Shell::{
     SIID_DRIVEREMOVE, SIID_FOLDER, SIID_RECYCLER,
 };
 
-pub fn place_icon(place: PlaceIcon, path: &Path, size: u32) -> Option<Image> {
+pub(super) fn place_icon(place: PlaceIcon, path: &Path, size: u32) -> Option<Image> {
     if place.own_glyph() {
         return None;
     }

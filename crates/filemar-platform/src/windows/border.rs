@@ -16,7 +16,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 const DWMWA_COLOR_DEFAULT: u32 = 0xFFFF_FFFF;
 
 /// The color of the thin border Windows 11 draws around `window`; `None` = the system's default.
-pub fn set_window_border_color(window: NativeWindow, rgb: Option<[u8; 3]>) {
+pub(super) fn set_window_border_color(window: NativeWindow, rgb: Option<[u8; 3]>) {
     let RawWindowHandle::Win32(handle) = window.window else { return };
     let hwnd = HWND(handle.hwnd.get() as *mut _);
     // COLORREF 0x00BBGGRR. Windows 10 ignores the attribute.
@@ -28,7 +28,7 @@ pub fn set_window_border_color(window: NativeWindow, rgb: Option<[u8; 3]>) {
 }
 
 /// Maximizes `window`, or restores it when it is maximized (the toolkit's own call only ever maximizes here).
-pub fn toggle_maximized(window: NativeWindow) -> bool {
+pub(super) fn toggle_maximized(window: NativeWindow) -> bool {
     let RawWindowHandle::Win32(handle) = window.window else { return false };
     let hwnd = HWND(handle.hwnd.get() as *mut _);
     // SAFETY: `hwnd` is a live window of this process.
@@ -42,7 +42,7 @@ pub fn toggle_maximized(window: NativeWindow) -> bool {
 /// Starts the system's move / size loop for `window` with the pressed left button, as a drag on the system's own
 /// frame does. `WM_SYSCOMMAND` instead of `WM_NCLBUTTONDOWN`: the toolkit hands the latter to the app as a mouse
 /// down again. The low four bits of `SC_SIZE` name the edge (the `WMSZ_*` values), `SC_MOVE | 2` moves by mouse.
-pub fn begin_window_drag(window: NativeWindow, drag: WindowDrag) -> bool {
+pub(super) fn begin_window_drag(window: NativeWindow, drag: WindowDrag) -> bool {
     let RawWindowHandle::Win32(handle) = window.window else { return false };
     let hwnd = HWND(handle.hwnd.get() as *mut _);
     let command = match drag {

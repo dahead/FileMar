@@ -14,7 +14,7 @@ const KNOWN: [(&str, &str, &str); 6] = [
     ("Visual Studio Code", "code.cmd", "{path}"),
 ];
 
-pub fn find() -> Vec<FolderProgram> {
+pub(super) fn find() -> Vec<FolderProgram> {
     KNOWN
         .iter()
         .filter_map(|&(name, file, arguments)| {

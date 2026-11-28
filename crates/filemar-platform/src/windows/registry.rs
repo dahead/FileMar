@@ -17,7 +17,7 @@ fn check(err: WIN32_ERROR) -> io::Result<()> {
 }
 
 /// An open registry key, closed on drop.
-pub struct Key(HKEY);
+pub(super) struct Key(HKEY);
 
 impl Key {
     pub(crate) fn open_user(path: &str) -> io::Result<Key> {
@@ -43,7 +43,7 @@ impl Key {
         Ok(Key(key))
     }
 
-    pub fn open_sub(&self, name: &str) -> io::Result<Key> {
+    pub(super) fn open_sub(&self, name: &str) -> io::Result<Key> {
         let name = wide(name);
         let mut key = HKEY::default();
         check(unsafe { RegOpenKeyExW(self.0, PCWSTR(name.as_ptr()), None, KEY_READ, &mut key) })?;
@@ -65,7 +65,7 @@ impl Key {
     }
 
     /// A `REG_SZ` value, or a `REG_EXPAND_SZ` one with its `%VARIABLES%` expanded.
-    pub fn string(&self, value: &str) -> Option<String> {
+    pub(super) fn string(&self, value: &str) -> Option<String> {
         get_string(self.0, value)
     }
 

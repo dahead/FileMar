@@ -17,7 +17,7 @@ pub(crate) struct SystemTrash {
 
 impl SystemTrash {
     /// `precise` breaks ties of two items deleted in the same second (Windows: the `$I` file's time).
-    pub fn new(case: PathCase, precise: Option<PreciseTime>) -> Self {
+    pub(crate) fn new(case: PathCase, precise: Option<PreciseTime>) -> Self {
         Self { case, precise }
     }
 

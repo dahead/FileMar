@@ -29,7 +29,7 @@ fn device(path: &Path) -> io::Result<Vec<u16>> {
 }
 
 /// Connects the share of `request` (SMB or WebDAV) and returns its folder: the drive root or the UNC path.
-pub fn connect(request: &crate::types::ConnectRequest) -> io::Result<PathBuf> {
+pub(super) fn connect(request: &crate::types::ConnectRequest) -> io::Result<PathBuf> {
     let unc = request.address.unc().ok_or_else(crate::common::unsupported)?;
     let mut remote = wide(&unc);
     let mut local = request.drive.map(|d| wide(format!("{d}:")));
@@ -52,7 +52,7 @@ pub fn connect(request: &crate::types::ConnectRequest) -> io::Result<PathBuf> {
 }
 
 /// Letters no drive uses, D to Z (A and B are the floppy drives', C the system's).
-pub fn free_drive_letters() -> Vec<char> {
+pub(super) fn free_drive_letters() -> Vec<char> {
     // SAFETY: plain call.
     let used = unsafe { GetLogicalDrives() };
     ('D'..='Z').filter(|&l| used & (1 << (l as u8 - b'A')) == 0).collect()
@@ -60,7 +60,7 @@ pub fn free_drive_letters() -> Vec<char> {
 
 /// Connects the remembered drive `path` (`S:\`) to `remote` again; `interactive` lets the system ask for a
 /// password.
-pub fn reconnect(path: &Path, remote: &str, interactive: bool) -> io::Result<()> {
+pub(super) fn reconnect(path: &Path, remote: &str, interactive: bool) -> io::Result<()> {
     let mut local = device(path)?;
     let mut remote = wide(remote);
     let resource = NETRESOURCEW {
@@ -75,7 +75,7 @@ pub fn reconnect(path: &Path, remote: &str, interactive: bool) -> io::Result<()>
 }
 
 /// Disconnects the drive `path` (`S:\`) or the share `\\server\share` and forgets it.
-pub fn disconnect(path: &Path) -> io::Result<()> {
+pub(super) fn disconnect(path: &Path) -> io::Result<()> {
     let local = if path.to_string_lossy().starts_with(r"\\") { wide(path.as_os_str()) } else { device(path)? };
     // SAFETY: NUL-terminated name.
     check(unsafe { WNetCancelConnection2W(PCWSTR(local.as_ptr()), CONNECT_UPDATE_PROFILE, false) })

@@ -9,7 +9,7 @@ use windows::Win32::UI::Shell::{IShellLinkW, ShellLink};
 use windows::core::{HSTRING, Interface};
 
 /// Writes the shell link `link` (a `.lnk` file) pointing to `target`. Blocking: call it from a worker.
-pub fn create_shortcut(target: &Path, link: &Path) -> io::Result<()> {
+pub(super) fn create_shortcut(target: &Path, link: &Path) -> io::Result<()> {
     ensure_com();
     // SAFETY: plain COM calls on interfaces created here; the strings outlive the calls.
     unsafe {
@@ -26,7 +26,7 @@ pub fn create_shortcut(target: &Path, link: &Path) -> io::Result<()> {
 
 /// The target of the shell link `link` (environment variables expanded); `None` if it cannot be read or points to
 /// no file system path (a link to a virtual item). Blocking: call it from a worker.
-pub fn shortcut_target(link: &Path) -> Option<PathBuf> {
+pub(super) fn shortcut_target(link: &Path) -> Option<PathBuf> {
     ensure_com();
     let mut buf = [0u16; 1024];
     // SAFETY: plain COM calls on interfaces created here; `buf` outlives the call and its length is passed.
@@ -42,7 +42,7 @@ pub fn shortcut_target(link: &Path) -> Option<PathBuf> {
 }
 
 /// Opens Windows Terminal in `dir`, or PowerShell where it is not installed.
-pub fn open_terminal(dir: &Path) -> io::Result<()> {
+pub(super) fn open_terminal(dir: &Path) -> io::Result<()> {
     let dir_arg = dir.to_string_lossy().into_owned();
     use std::ffi::OsStr;
     if super::shell::find_on_path("wt.exe").is_some() {
@@ -53,7 +53,7 @@ pub fn open_terminal(dir: &Path) -> io::Result<()> {
 
 /// A symbolic link to a file or folder. Without Developer Mode or elevation Windows refuses
 /// (`ERROR_PRIVILEGE_NOT_HELD`); the error then tells the user how to allow it.
-pub fn create_symlink(target: &Path, link: &Path) -> io::Result<()> {
+pub(super) fn create_symlink(target: &Path, link: &Path) -> io::Result<()> {
     let result = if target.is_dir() {
         std::os::windows::fs::symlink_dir(target, link)
     } else {

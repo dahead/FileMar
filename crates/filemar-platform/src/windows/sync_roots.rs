@@ -93,7 +93,7 @@ pub(crate) fn google_drive() -> Vec<CloudFolder> {
 }
 
 /// Changes when a sync root was registered, changed or removed (the manager key's last write).
-pub fn stamp() -> u64 {
+pub(super) fn stamp() -> u64 {
     Key::open_machine(SYNC_ROOT_MANAGER)
         .ok()
         .and_then(|k| k.last_write())

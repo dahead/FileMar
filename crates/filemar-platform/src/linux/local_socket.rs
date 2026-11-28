@@ -20,7 +20,7 @@ pub(crate) fn session_tag() -> String {
 }
 
 /// A listening socket; its file is removed on drop.
-pub struct Listener {
+pub(crate) struct Listener {
     inner: UnixListener,
     path: PathBuf,
 }
@@ -33,7 +33,7 @@ impl Listener {
     }
 
     /// The next connection of a process of this user (others are closed unanswered).
-    pub fn accept(&self) -> io::Result<Stream> {
+    pub(crate) fn accept(&self) -> io::Result<Stream> {
         loop {
             let (stream, _) = self.inner.accept()?;
             // A listener that does not block hands its mode to the connections on some systems; ours block.

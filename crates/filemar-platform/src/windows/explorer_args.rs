@@ -10,7 +10,7 @@ use windows::Win32::UI::Shell::{GPFIDL_DEFAULT, ILFree, SHGetPathFromIDListEx, S
 use windows::core::PCWSTR;
 
 /// The command line after the program name, unsplit.
-pub fn raw_command_line() -> Option<String> {
+pub(super) fn raw_command_line() -> Option<String> {
     // SAFETY: the returned pointer is the process's NUL-terminated command line, valid for the process' lifetime.
     let line = unsafe { GetCommandLineW().to_string() }.ok()?;
     Some(after_program(&line).to_owned())
@@ -27,7 +27,7 @@ fn after_program(line: &str) -> &str {
 }
 
 /// The file system path of a shell location, `None` when it is no file system folder (Control Panel, …).
-pub fn shell_folder(name: &str) -> Option<PathBuf> {
+pub(super) fn shell_folder(name: &str) -> Option<PathBuf> {
     ensure_com();
     let name = wide(name);
     let mut pidl = std::ptr::null_mut();

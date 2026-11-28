@@ -41,7 +41,7 @@ pub(crate) fn session_tag() -> String {
 }
 
 /// A listening pipe.
-pub struct Listener {
+pub(crate) struct Listener {
     name: Vec<u16>,
     security: PipeSecurity,
     /// The instance the next client connects to (made ahead, so a client never finds no instance).
@@ -57,7 +57,7 @@ impl Listener {
     }
 
     /// The next connection.
-    pub fn accept(&self) -> io::Result<Stream> {
+    pub(crate) fn accept(&self) -> io::Result<Stream> {
         let mut next = self.next.lock().unwrap_or_else(|e| e.into_inner());
         let pipe = match next.take() {
             Some(pipe) => pipe,

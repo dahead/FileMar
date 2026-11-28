@@ -30,7 +30,7 @@ pub(crate) struct MimeDb {
 }
 
 impl MimeDb {
-    pub fn get() -> &'static MimeDb {
+    pub(super) fn get() -> &'static MimeDb {
         static DB: OnceLock<MimeDb> = OnceLock::new();
         DB.get_or_init(|| {
             let mut db = MimeDb::default();
@@ -141,7 +141,7 @@ impl MimeDb {
     }
 
     /// Direct parent types (`text/x-rust` -> `text/plain`); every `text/*` is also `text/plain`.
-    pub fn parents(&self, mime: &str) -> Vec<&str> {
+    pub(super) fn parents(&self, mime: &str) -> Vec<&str> {
         let mut result: Vec<&str> =
             self.parents.get(mime).map(|p| p.iter().map(String::as_str).collect()).unwrap_or_default();
         if mime.starts_with("text/") && mime != "text/plain" && !result.contains(&"text/plain") {
@@ -170,7 +170,7 @@ impl MimeDb {
     }
 
     /// Description of a type in the user's language ("Rust source code", "Rust-Quelltext").
-    pub fn comment(&self, mime: &str) -> Option<String> {
+    pub(super) fn comment(&self, mime: &str) -> Option<String> {
         if let Some(known) = self.comments.lock().unwrap().get(mime) {
             return known.clone();
         }

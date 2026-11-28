@@ -116,7 +116,7 @@ fn call(conn: &Connection, object: &OwnedObjectPath, iface: &str, method: &str) 
 }
 
 /// Mounts `device` where UDisks2 puts it (`/run/media/<user>/<label>`).
-pub fn mount(device: &str) -> io::Result<PathBuf> {
+pub(super) fn mount(device: &str) -> io::Result<PathBuf> {
     let conn = Connection::system().map_err(other)?;
     let objects = objects(&conn)?;
     let (object, _) = find(&objects, Some(device), None).ok_or_else(not_found)?;
@@ -125,7 +125,7 @@ pub fn mount(device: &str) -> io::Result<PathBuf> {
 }
 
 /// Unmounts the file system mounted at `path`; with `eject` also powers off or ejects its drive.
-pub fn unmount(path: &Path, eject: bool) -> io::Result<()> {
+pub(super) fn unmount(path: &Path, eject: bool) -> io::Result<()> {
     let conn = Connection::system().map_err(other)?;
     let objects = objects(&conn)?;
     let (object, ifaces) = find(&objects, None, Some(path)).ok_or_else(not_found)?;
@@ -147,7 +147,7 @@ pub fn unmount(path: &Path, eject: bool) -> io::Result<()> {
 }
 
 /// Calls `changed` whenever the mounts change (a thread waiting for `POLLPRI` on `/proc/self/mountinfo`).
-pub fn watch(changed: Box<dyn Fn() + Send>) {
+pub(super) fn watch(changed: Box<dyn Fn() + Send>) {
     let spawned = std::thread::Builder::new().name("volume-watch".into()).spawn(move || {
         use rustix::event::{PollFd, PollFlags, poll};
         let Ok(file) = std::fs::File::open("/proc/self/mountinfo") else { return };
@@ -161,7 +161,7 @@ pub fn watch(changed: Box<dyn Fn() + Send>) {
         }
     });
     if let Err(e) = spawned {
-        eprintln!("filemar: cannot watch the volumes: {e}");
+        crate::common::diagnostic(format_args!("filemar: cannot watch the volumes: {e}"));
     }
 }
 

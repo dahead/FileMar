@@ -20,7 +20,7 @@ const IOCTL_STORAGE_MEDIA_REMOVAL: u32 = 0x002D_4804;
 const IOCTL_STORAGE_EJECT_MEDIA: u32 = 0x002D_4808;
 
 /// Ejects the drive whose root is `path` (`E:\`).
-pub fn eject(path: &Path) -> io::Result<()> {
+pub(super) fn eject(path: &Path) -> io::Result<()> {
     let letter = path
         .to_string_lossy()
         .chars()

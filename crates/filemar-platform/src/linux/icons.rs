@@ -106,7 +106,7 @@ fn first_icon<'a>(names: impl IntoIterator<Item = &'a str>, size: u32) -> Option
     names.into_iter().find_map(|name| find_icon(name, size)).and_then(|path| load_icon(&path, size))
 }
 
-pub fn type_icon(ext: &str, is_dir: bool, size: u32) -> Option<Image> {
+pub(super) fn type_icon(ext: &str, is_dir: bool, size: u32) -> Option<Image> {
     let db = MimeDb::get();
     let mime = if is_dir { DIRECTORY } else { db.type_for_ext(ext) };
     let names = db.icon_names(mime);
@@ -152,23 +152,23 @@ fn cloud_icon_names(provider: CloudProvider) -> &'static [&'static str] {
 }
 
 /// The theme's icon of a place (the kind decides; Linux icons do not depend on the path).
-pub fn place_icon(place: PlaceIcon, size: u32) -> Option<Image> {
+pub(super) fn place_icon(place: PlaceIcon, size: u32) -> Option<Image> {
     first_icon(place_icon_names(place).iter().copied(), size)
 }
 
 /// Desktop entries show the icon of the application they start.
-pub fn needs_item_icon(ext: &str) -> bool {
+pub(super) fn needs_item_icon(ext: &str) -> bool {
     ext == "desktop"
 }
 
-pub fn item_icon(path: &Path, size: u32) -> Option<Image> {
+pub(super) fn item_icon(path: &Path, size: u32) -> Option<Image> {
     let entry = DesktopEntry::load(path)?;
     first_icon([entry.icon.as_deref()?, "application-x-executable"], size)
 }
 
 /// A custom command's program: a desktop entry shows its application's icon; an executable has none of its own,
 /// so the icon theme's icon of its name (`gimp`, `code`, …) stands in, else the generic executable icon.
-pub fn program_icon(program: &str, size: u32) -> Option<Image> {
+pub(super) fn program_icon(program: &str, size: u32) -> Option<Image> {
     let path = Path::new(program);
     if path.extension().is_some_and(|e| e == "desktop") {
         return item_icon(path, size);
@@ -177,7 +177,7 @@ pub fn program_icon(program: &str, size: u32) -> Option<Image> {
     first_icon([name, &name.to_lowercase(), "application-x-executable"], size)
 }
 
-pub fn type_name(ext: &str, is_dir: bool) -> Option<String> {
+pub(super) fn type_name(ext: &str, is_dir: bool) -> Option<String> {
     let db = MimeDb::get();
     db.comment(if is_dir { DIRECTORY } else { db.type_for_ext(ext) })
 }

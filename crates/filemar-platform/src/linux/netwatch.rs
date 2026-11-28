@@ -7,15 +7,15 @@ use rustix::net::{AddressFamily, RecvFlags, SocketType, bind, recv, socket};
 const GROUPS: u32 = 0x1 | 0x10 | 0x100;
 
 /// Calls `changed` after every batch of network changes, from a thread of its own, for the process' lifetime.
-pub fn watch(changed: Box<dyn Fn() + Send>) {
+pub(super) fn watch(changed: Box<dyn Fn() + Send>) {
     let spawned = std::thread::Builder::new().name("network-watch".into()).spawn(move || {
         // Protocol `None` = `NETLINK_ROUTE`.
         let fd = match socket(AddressFamily::NETLINK, SocketType::RAW, None) {
             Ok(fd) => fd,
-            Err(e) => return eprintln!("network changes: no netlink socket: {e}"),
+            Err(e) => return crate::common::diagnostic(format_args!("network changes: no netlink socket: {e}")),
         };
         if let Err(e) = bind(&fd, &SocketAddrNetlink::new(0, GROUPS)) {
-            return eprintln!("network changes: cannot listen: {e}");
+            return crate::common::diagnostic(format_args!("network changes: cannot listen: {e}"));
         }
         let mut buf = vec![0u8; 8192];
         loop {
@@ -32,6 +32,6 @@ pub fn watch(changed: Box<dyn Fn() + Send>) {
         }
     });
     if let Err(e) = spawned {
-        eprintln!("network changes: {e}");
+        crate::common::diagnostic(format_args!("network changes: {e}"));
     }
 }

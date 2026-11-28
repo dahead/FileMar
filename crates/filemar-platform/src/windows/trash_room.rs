@@ -12,7 +12,7 @@ const DRIVE_FIXED: u32 = 3;
 /// Where Explorer keeps the bin's settings per volume (by its GUID).
 const BIT_BUCKET: &str = r"Software\Microsoft\Windows\CurrentVersion\Explorer\BitBucket\Volume";
 
-pub fn room(path: &Path) -> Option<u64> {
+pub(super) fn room(path: &Path) -> Option<u64> {
     let full = wide_path(path);
     let mut root = [0u16; 512];
     // SAFETY: NUL-terminated input, the output buffer's length is passed along.

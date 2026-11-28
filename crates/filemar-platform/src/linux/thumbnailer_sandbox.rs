@@ -12,7 +12,7 @@ use std::sync::OnceLock;
 const BWRAP: &str = "bwrap";
 
 /// Whether the sandbox works on this system (tried once: a container or a kernel setting may forbid it).
-pub fn available() -> bool {
+pub(super) fn available() -> bool {
     static AVAILABLE: OnceLock<bool> = OnceLock::new();
     *AVAILABLE.get_or_init(|| {
         let root = Path::new("/");
@@ -23,7 +23,7 @@ pub fn available() -> bool {
 }
 
 /// `program` inside the sandbox; it reads `input` and writes only into `out_dir`. The caller adds the arguments.
-pub fn command(program: &OsStr, input: &Path, out_dir: &Path) -> Command {
+pub(super) fn command(program: &OsStr, input: &Path, out_dir: &Path) -> Command {
     let mut command = Command::new(BWRAP);
     command
         // No network, no access to other processes, their shared memory or the session's terminal.
