@@ -522,6 +522,24 @@ Suggestion: when a file is split for the limit, split out a type with its own in
   vectors for parameters that are only read (`compare_files/mod.rs:160, 232`, `remote/transfer.rs:162`),
   `&self` instead of `&mut self` where nothing is changed (`remote/transfer.rs:306`).
 
+Small items, status (2026-11-28; these were small enough that each commit carries its own design in its message):
+- N2 done `a4172f2d`: the commented-out startup measurement (`trace.rs`, `main.rs`, `Root::new`, `open_window`,
+  the list's receiver) removed; `trace::first_frame` lost its unused window parameter.
+- N4 done `08706675`: the platformer's sign texts, both views' folder names and the first-person door titles are
+  `Cow`; a `String` is made only for formatted texts.
+- N5 done `a6f03e61`: `f32::midpoint` in the platformer level; `split` and `finish` of the duplicate search and
+  the server transfer's `top_level` take slices (the duplicate search copies one group fewer); `stream` takes
+  `&self`. The other pedantic hits (scape midpoints, calendar, compress, revert) were not in the list; left.
+- The i18n check warns about ids without a German text: `a1e9b72d`.
+- Nameless tags and saved searches left out of an import are named by message ids: `0072e0cc`.
+- N1 design: in the four library crates (`filemar-core`, `filemar-platform`, `filemar-remote`, `filemar-i18n`)
+  every `pub` item (functions, methods, types, constants, fields, modules) that no other crate names becomes
+  `pub(crate)` (or private where its own module is the only user). Found by a name search over the other crates
+  (conservative: a name used elsewhere for anything stays `pub`), then confirmed by the compiler. Items the
+  compiler then reports as dead are removed when nothing uses them, listed here. Re-exports (`pub use`) stay where
+  another crate uses the path. The app crate is a binary, where `pub` is crate-wide already and rustc reports dead
+  items; it is not changed.
+
 ## Suggested order
 
 1. A2 (`ItemIx`, `ItemRef`, one stamp type), then A3 (`Location`): most type safety for the effort, can be done step
