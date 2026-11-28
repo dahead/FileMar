@@ -163,12 +163,12 @@ impl Work<'_> {
                 return;
             }
             if let Some(nodes) = nodes {
-                self.top_level(source, nodes, target, moving);
+                self.top_level(source, &nodes, target, moving);
             }
         }
     }
 
-    fn top_level(&mut self, source: &Endpoint, nodes: Vec<Node>, target: &Endpoint, moving: bool) {
+    fn top_level(&mut self, source: &Endpoint, nodes: &[Node], target: &Endpoint, moving: bool) {
         let src_path = source.path();
         if target.is_under(source) {
             self.outcome.error(&src_path, t("ops.cannot_copy_move_folder"));
@@ -189,9 +189,9 @@ impl Work<'_> {
             self.rename(source, &dest);
             return;
         }
-        let Some(copied) = self.copy_tree(source, &nodes, &dest) else { return };
+        let Some(copied) = self.copy_tree(source, nodes, &dest) else { return };
         if moving {
-            self.remove_copied(source, &nodes, &copied);
+            self.remove_copied(source, nodes, &copied);
             self.outcome.moved.push((src_path, dest.path()));
         } else {
             self.outcome.created.push(dest.path());
@@ -312,7 +312,7 @@ impl Work<'_> {
     }
 
     /// The content of `from` into the new file `to`, with progress, pause and cancel.
-    fn stream(&mut self, from: &Endpoint, to: &Endpoint) -> io::Result<()> {
+    fn stream(&self, from: &Endpoint, to: &Endpoint) -> io::Result<()> {
         let mut input = from.open_read()?;
         let mut output = to.create()?;
         let mut buf = vec![0u8; CHUNK];

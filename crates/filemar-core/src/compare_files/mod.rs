@@ -128,7 +128,7 @@ pub fn compare(
         if n > 1 {
             // Bytes a group did not have to read (a difference found early) count as done.
             let start = progress.snapshot().done_bytes;
-            result.split(&c, size, run.to_vec(), &mut found, &mut unique, control, progress);
+            result.split(&c, size, run, &mut found, &mut unique, control, progress);
             let read = progress.snapshot().done_bytes - start;
             progress.add_bytes((size * n).saturating_sub(read));
         } else {
@@ -136,7 +136,7 @@ pub fn compare(
         }
         progress.add_items(n);
     }
-    result.finish(&c, search, found, unique);
+    result.finish(&c, search, found, &unique);
     result
 }
 
@@ -157,7 +157,7 @@ impl CompareResult {
         &mut self,
         c: &Candidates<'_>,
         size: u64,
-        group: Vec<u32>,
+        group: &[u32],
         found: &mut Vec<(Hash, u64, Vec<u32>)>,
         unique: &mut Vec<u32>,
         control: &Control,
@@ -181,12 +181,12 @@ impl CompareResult {
         }
         // Three or more: the first 64 KiB of each, then the whole of the files still alike.
         let small = size <= PREFIX;
-        let Some(by_prefix) = self.hash_all(c, &group, PREFIX.min(size), 0, control, progress) else { return };
+        let Some(by_prefix) = self.hash_all(c, group, PREFIX.min(size), 0, control, progress) else { return };
         for (hash, members) in by_prefix {
             match members.len() {
                 1 => unique.extend(members),
                 _ if small => found.push((hash, size, members)),
-                2 => self.split(c, size, members, found, unique, control, progress),
+                2 => self.split(c, size, &members, found, unique, control, progress),
                 _ => {
                     // The first 64 KiB were counted by the first pass.
                     let Some(by_hash) = self.hash_all(c, &members, size, PREFIX, control, progress) else { return };
@@ -229,12 +229,12 @@ impl CompareResult {
     }
 
     /// Builds the files and groups from the entries (other names of a file stand with it) and orders the groups.
-    fn finish(&mut self, c: &Candidates<'_>, search: &Search<'_>, found: Vec<(Hash, u64, Vec<u32>)>, unique: Vec<u32>) {
+    fn finish(&mut self, c: &Candidates<'_>, search: &Search<'_>, found: Vec<(Hash, u64, Vec<u32>)>, unique: &[u32]) {
         let listed = search.folders.is_empty();
         self.lists_unique = listed;
         let paths = |members: &[u32]| members.iter().map(|&e| c.with_aliases(e).count()).sum::<usize>();
         self.compared = paths(&c.distinct);
-        self.unique_count = paths(&unique);
+        self.unique_count = paths(unique);
         let mut found = found;
         // Largest first; then in the order given or found.
         found.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.2.iter().min().cmp(&b.2.iter().min())));
@@ -267,7 +267,7 @@ impl CompareResult {
                 self.groups.push(Group { hash, size, files });
             }
             // Other names of a unique file (hard links) stand with it: one file, counted once.
-            self.unique = expand(&unique);
+            self.unique = expand(unique);
             self.failed.sort_unstable();
         } else {
             for (hash, size, members) in found {

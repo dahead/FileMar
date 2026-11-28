@@ -107,7 +107,7 @@ impl Level {
                 let x0 = x.max(houses_end);
                 houses_end = x0 + HOUSE_W;
                 let x1 = houses_end;
-                l.houses.push(House { item: e.item, hidden: e.hidden, x0, x1, x: (x0 + x1) / 2.0, pos });
+                l.houses.push(House { item: e.item, hidden: e.hidden, x0, x1, x: f32::midpoint(x0, x1), pos });
                 continue;
             }
             let class = class_of(e.size);
@@ -116,7 +116,7 @@ impl Level {
                 let gap_y = t.floors.last().map_or(GROUND, |f| f.y).max(y);
                 t.push(GAP_W, gap_y, FloorKind::Gap, GROUND);
                 let f = t.floors[t.floors.len() - 1];
-                l.posts.push(Post { x: (f.x0 + f.x1) / 2.0, sign: e.sign, pos });
+                l.posts.push(Post { x: f32::midpoint(f.x0, f.x1), sign: e.sign, pos });
                 l.zones.push(f.x0);
             }
             last = Some(e.sign);
@@ -131,7 +131,7 @@ impl Level {
             l.objects.push(Object {
                 item: e.item,
                 hidden: e.hidden,
-                x: (f.x0 + f.x1) / 2.0,
+                x: f32::midpoint(f.x0, f.x1),
                 y,
                 x0: f.x0,
                 x1: f.x1,
