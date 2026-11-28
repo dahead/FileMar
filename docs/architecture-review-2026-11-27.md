@@ -277,6 +277,7 @@ B/s/t`, compare with **Compare subfolders** (any mode): `s` same; `chmod 755 B/s
 still same. Design: `same_level` reports an unreadable folder through the walk's `unread` flag (the one B14 added
 to `Verdict`), so a "same" verdict that skipped a folder says `unread` and is not cached; a difference found
 elsewhere stays a cached result, as for files. No other change; the compare view still shows the pair as before.
+Status: done (2026-11-28), `3e3f77aa`, tag `done-b15`; not yet tested by hand.
 
 ### A5 – Error handling is inconsistent
 
