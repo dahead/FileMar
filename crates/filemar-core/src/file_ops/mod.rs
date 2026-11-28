@@ -1,13 +1,17 @@
-//! File operation engine: copy, move, delete and move to trash, each on its own thread with a count of the
-//! totals (for copy and move on a thread of its own while the copy already runs), progress, pause / resume /
-//! cancel and conflict decisions. They run as [`Job`]s, like the other
-//! operations of the panel (copy to new names, new items, links, attributes, archives).
+//! File operations: copy, move, delete and move to trash, each on its own thread with a count of the totals (for
+//! copy and move on this computer on a thread of its own while the copy already runs), progress, pause / resume /
+//! cancel and conflict decisions. They run as [`Job`]s, like the other operations of the panel (copy to new names,
+//! new items, links, attributes, archives).
+//!
+//! Copy, move and delete have one engine on [`Vfs`](crate::vfs::Vfs), for this computer and servers alike: on this
+//! computer it works through the platform's [`Files`], between file systems it streams the content. Only this
+//! computer has a trash and undo.
 //!
 //! Rules:
 //! - The operation always continues after an error; errors are collected as (path, message).
 //! - Copying into the same folder creates "name - Copy.ext"; moving into the same folder does nothing.
 //! - A folder is never copied or moved into itself or a subfolder of itself.
-//! - Moving tries a rename first and falls back to copy + delete across volumes.
+//! - Moving tries a rename first within one file system and falls back to copy + delete across volumes.
 //! - Existing folders are merged; existing files are a conflict (replace, skip, keep both).
 //! - Links are never followed: delete removes only the link, copy makes a link to the same target.
 //! - Pipes, sockets and devices are not copied; each is reported.
@@ -19,7 +23,7 @@ pub mod attrs;
 mod conflict;
 mod copy;
 mod count;
-pub mod engine;
+mod engine;
 mod files;
 mod job;
 pub mod links;
@@ -62,7 +66,7 @@ pub struct OpRequest {
 }
 
 impl OpRequest {
-    /// A source or the target is on a server: the operation runs on the [`engine`], without trash and undo.
+    /// A source or the target is on a server: the operation runs without trash and undo.
     pub fn involves_server(&self) -> bool {
         self.target.as_deref().is_some_and(crate::remote::is_remote)
             || self.sources.iter().any(|s| crate::remote::is_remote(s))

@@ -10,7 +10,9 @@ mod delete;
 mod item;
 mod totals;
 
+pub(super) use copy::temp_name;
 pub use delete::delete;
+pub(super) use totals::add_totals;
 
 use super::count::{Counts, counted};
 use super::scan::Totals;

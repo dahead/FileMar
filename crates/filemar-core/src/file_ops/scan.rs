@@ -1,8 +1,13 @@
-//! Scan phase: totals of bytes and items for the progress display. Linked folders are not entered.
+//! Scan phase: totals of bytes and items on this computer for the progress display and the job queue. Linked
+//! folders are not entered.
 
+use super::Files;
 use crate::control::{Completion, Control};
+use crate::paths::PathCase;
+use crate::vfs::LocalFs;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
+use std::sync::{Arc, OnceLock};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Totals {
@@ -18,30 +23,24 @@ pub fn totals(path: &Path, control: &Control) -> (Totals, Completion) {
     (t, completion)
 }
 
-/// Adds the totals of `path` and everything below it to `t`; ends early ([`Completion::Stopped`], `t` partial) once
-/// `control` is cancelled or `limit` (it sees the totals counted so far) says enough.
+/// Adds the totals of `path` and everything below it to `t`; ends early ([`Completion::Stopped`], `t` partial) when
+/// an item is left to count once `control` is cancelled or `limit` (it sees the totals counted so far, after each
+/// item) says enough.
 pub(crate) fn add_totals(
     path: &Path,
     t: &mut Totals,
     control: &Control,
     limit: &dyn Fn(&Totals) -> bool,
 ) -> Completion {
-    let mut stack: Vec<PathBuf> = vec![path.to_path_buf()];
-    while let Some(p) = stack.pop() {
-        if control.is_cancelled() || limit(t) {
-            return Completion::Stopped;
-        }
-        let Ok(meta) = p.symlink_metadata() else { continue };
-        t.items += 1;
-        if meta.is_dir() {
-            if let Ok(entries) = fs::read_dir(&p) {
-                stack.extend(entries.filter_map(Result::ok).map(|e| e.path()));
-            }
-        } else if !meta.file_type().is_symlink() {
-            t.bytes += meta.len();
-        }
-    }
-    Completion::Done
+    super::engine::add_totals(local(), path, t, control, limit)
+}
+
+/// This computer's file system for counting, which needs nothing of the platform's [`Files`].
+fn local() -> &'static LocalFs {
+    struct Portable;
+    impl Files for Portable {}
+    static LOCAL: OnceLock<LocalFs> = OnceLock::new();
+    LOCAL.get_or_init(|| LocalFs::new(Arc::new(Portable), PathCase::default()))
 }
 
 /// True for symbolic links and (on Windows) junctions, also when they point to folders.
