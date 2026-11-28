@@ -1450,6 +1450,15 @@ Changes in behavior: none intended; every handler does what it did, in the same 
 moves into `Page::apply` unchanged). No comparison harness: the plan names none for the dialogs, whose logic only
 moves; checked by reading each moved handler against the old one. The module's lint allow goes; `dialogs` becomes a
 clean area. Test plan: section 31.
+As built (`dialogs`, M6j): the design above, with three differences. The two `Inputs` records are built in their
+dialog's `new` (an `Inputs::new` taking the dialog's context would have made `inputs` and `dialog` use each other);
+`Items` takes the first worker's three messages through `set_metas`, `set_total` and `set_total_space` instead of one
+`apply`; `PageHash` cancels a running hash in its own `Drop`, which runs right after `Page`'s (the same order as
+before). `BatchRename::start` no longer computes the preview first: the options change only through
+`RenamePlan::change`, which computes it, so that call never did anything. Sizes: `Properties` 10 fields and 19
+methods, `Page` 7 and 14, `Items` 5 and 13, `SavedSearchDialog` 7 and 15, `BatchRename` 5 and 7, `RenamePlan` 6 and
+10; no file over 270 lines. Order of effects: unchanged. `dialogs` has no findings and is a clean area. Test plan:
+section 31.
 
 Tags: `done-arch-check` (M0), `done-arch-core-graph` (M1), `done-arch-core` (M2), `done-arch-crates` (M3),
 `done-arch-adapters` (M4), `done-arch-app-base` (M5), `done-arch-services` (M6), `done-arch-list` (M7),

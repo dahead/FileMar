@@ -1,0 +1,256 @@
+//! The properties dialog's entity: the items, the shown page, the workers' channel and the page's actions (pager,
+//! hash, permissions).
+
+use super::hash::Hash;
+use super::items::Items;
+use super::msg::{Msg, PageMsg};
+use super::page::Page;
+use super::read::{read_all, read_page, remote_fs};
+use crate::dialogs::base::{DialogEvent, pump};
+use crate::widgets::dropdown::DropdownSlot;
+use crate::widgets::selectable::Selectable;
+use crate::widgets::{InputEvent, TextInput};
+use filemar_fs::control::Control;
+use filemar_fs::listing::ATTR_DIRECTORY;
+use filemar_fs::usage::HashAlgorithm;
+use futures::channel::mpsc::UnboundedSender;
+use gpui::{App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, Task, Window};
+use std::path::PathBuf;
+use std::time::{Duration, Instant};
+
+pub(crate) struct Properties {
+    items: Items,
+    /// The shown item; `None` is the summary of several items.
+    page: Option<Page>,
+    generation: u64,
+    control: Control,
+    tx: UnboundedSender<Msg>,
+    _pump: Task<()>,
+    focus: FocusHandle,
+    /// Selection of the values (they can be selected and copied); new for every page.
+    selection: Entity<Selectable>,
+    /// Algorithm of the hash, chosen next to it (remembered in the settings).
+    hash_algorithm: HashAlgorithm,
+    /// The open drop-down (hash algorithm).
+    menus: DropdownSlot,
+}
+
+impl EventEmitter<DialogEvent> for Properties {}
+
+impl Focusable for Properties {
+    fn focus_handle(&self, _: &App) -> FocusHandle {
+        self.focus.clone()
+    }
+}
+
+impl Drop for Properties {
+    fn drop(&mut self) {
+        self.control.cancel();
+    }
+}
+
+impl Properties {
+    /// Properties of `paths` (at least one); `volumes`: they are drives.
+    pub(crate) fn new(
+        paths: Vec<PathBuf>,
+        volumes: bool,
+        hash_algorithm: HashAlgorithm,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let (tx, task) = pump(cx, Self::apply);
+        let control = Control::new();
+        let (worker_tx, worker_paths, worker_control) = (tx.clone(), paths.clone(), control.clone());
+        crate::worker::spawn("properties", move || read_all(worker_paths, volumes, worker_control, worker_tx));
+        let single = paths.len() == 1;
+        let mut this = Properties {
+            items: Items::new(paths, volumes),
+            page: None,
+            generation: 0,
+            control,
+            tx,
+            _pump: task,
+            focus: cx.focus_handle(),
+            selection: cx.new(Selectable::new),
+            hash_algorithm,
+            menus: Default::default(),
+        };
+        if single {
+            this.show(Some(0), cx);
+        }
+        this
+    }
+
+    fn apply(&mut self, msg: Msg, cx: &mut Context<Self>) {
+        match msg {
+            Msg::Meta(metas) => self.items.set_metas(metas),
+            Msg::Total(size, done) => self.items.set_total(size, done),
+            Msg::TotalSpace(space) => self.items.set_total_space(space),
+            Msg::Page(generation, PageMsg::Mode(result)) if generation == self.generation => self.mode_answered(result),
+            Msg::Page(generation, msg) => {
+                let Some(page) = self.page.as_mut().filter(|_| generation == self.generation) else { return };
+                if !page.apply(msg) {
+                    return;
+                }
+            }
+        }
+        cx.notify();
+    }
+
+    pub(super) fn items(&self) -> &Items {
+        &self.items
+    }
+
+    pub(super) fn page(&self) -> Option<&Page> {
+        self.page.as_ref()
+    }
+
+    pub(super) fn focus(&self) -> &FocusHandle {
+        &self.focus
+    }
+
+    pub(super) fn selection(&self) -> &Entity<Selectable> {
+        &self.selection
+    }
+
+    pub(super) fn hash_algorithm(&self) -> HashAlgorithm {
+        self.hash_algorithm
+    }
+
+    pub(super) fn menus(&self) -> &DropdownSlot {
+        &self.menus
+    }
+
+    /// The drop-down's slot, for the drop-down widget.
+    pub(super) fn menus_mut(&mut self) -> &mut DropdownSlot {
+        &mut self.menus
+    }
+
+    /// Shows item `index` (`None`: the summary) and starts reading what its page shows.
+    pub(super) fn show(&mut self, index: Option<usize>, cx: &mut Context<Self>) {
+        self.generation += 1;
+        self.selection = cx.new(Selectable::new);
+        self.page = index.map(|index| {
+            let control = Control::new();
+            let (tx, path, worker_control) = (self.tx.clone(), self.items.path(index).to_owned(), control.clone());
+            let (generation, volume) = (self.generation, self.items.volumes());
+            crate::worker::spawn("properties-item", move || read_page(&path, volume, generation, &worker_control, &tx));
+            Page::new(index, control)
+        });
+        cx.notify();
+    }
+
+    /// Previous (`-1`) or next (`1`) page; the summary comes before the first item.
+    pub(super) fn step(&mut self, delta: isize, cx: &mut Context<Self>) {
+        if !self.items.paged() {
+            return;
+        }
+        // Positions: 0 = summary, 1.. = items.
+        let at = self.page.as_ref().map_or(0, |p| p.index() + 1) as isize;
+        let to = (at + delta).clamp(0, self.items.len() as isize);
+        if to != at {
+            self.show((to > 0).then(|| to as usize - 1), cx);
+        }
+    }
+
+    /// True when the shown page is a file on this computer (the hash section is shown).
+    pub(super) fn page_is_file(&self) -> bool {
+        let Some(page) = &self.page else { return false };
+        !filemar_fs::server::is_remote(self.items.path(page.index()))
+            && self.items.meta(page.index()).is_some_and(|m| m.attrs & ATTR_DIRECTORY == 0)
+    }
+
+    pub(super) fn start_hash(&mut self, cx: &mut Context<Self>) {
+        let Some(page) = &mut self.page else { return };
+        let (run, control) = page.start_hash();
+        let (tx, path, algorithm, generation) =
+            (self.tx.clone(), self.items.path(page.index()).to_owned(), self.hash_algorithm, self.generation);
+        crate::worker::spawn("file-hash", move || {
+            let mut last = Instant::now();
+            let send = |msg| {
+                let _ = tx.unbounded_send(Msg::Page(generation, msg));
+            };
+            let result = filemar_fs::usage::file_hash(&path, algorithm, &control, &mut |done| {
+                if last.elapsed() >= Duration::from_millis(100) {
+                    last = Instant::now();
+                    send(PageMsg::HashProgress(run, done));
+                }
+            });
+            send(PageMsg::Hash(run, result));
+        });
+        cx.notify();
+    }
+
+    /// Chooses the hash algorithm and remembers it; a hash that runs or is shown is calculated again with it.
+    pub(super) fn set_hash_algorithm(&mut self, algorithm: HashAlgorithm, cx: &mut Context<Self>) {
+        if algorithm == self.hash_algorithm {
+            return;
+        }
+        self.hash_algorithm = algorithm;
+        crate::shared::update_settings(cx, |s| s.hash_algorithm = algorithm);
+        let Some(page) = &mut self.page else { return };
+        if !matches!(page.hash(), Hash::Idle) {
+            page.clear_compare();
+            self.start_hash(cx);
+        }
+        cx.notify();
+    }
+
+    pub(super) fn cancel_hash(&mut self, cx: &mut Context<Self>) {
+        if let Some(page) = &self.page {
+            page.cancel_hash();
+        }
+        cx.notify();
+    }
+
+    /// The compare field below a finished hash (created when first shown).
+    pub(super) fn compare_field(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<Entity<TextInput>> {
+        let page = self.page.as_mut()?;
+        if let Some(field) = page.compare() {
+            return Some(field.clone());
+        }
+        let placeholder = filemar_i18n::t("props.paste_hash_compare");
+        let field = cx.new(|cx| TextInput::new(window, cx).with_placeholder(placeholder));
+        let sub = cx.subscribe(&field, |_, _, e: &InputEvent, cx| match e {
+            InputEvent::Cancel | InputEvent::Submit => cx.emit(DialogEvent::Close),
+            _ => cx.notify(),
+        });
+        page.set_compare(field.clone(), sub);
+        Some(field)
+    }
+
+    /// Flips the permission bits `mask` of the shown item.
+    pub(super) fn toggle_mode(&mut self, mask: u32, cx: &mut Context<Self>) {
+        let Some(page) = &mut self.page else { return };
+        if !page.has_mode() {
+            return;
+        }
+        if let Some(send) = page.toggle_mode(mask) {
+            self.send_mode(send);
+        }
+        cx.notify();
+    }
+
+    /// The item answered the running change (`Ok`: the bits it has now).
+    fn mode_answered(&mut self, result: Result<u32, String>) {
+        let Some(page) = &mut self.page else { return };
+        if let Some(next) = page.mode_answered(result) {
+            self.send_mode(next);
+        }
+    }
+
+    /// Sets the shown item's bits to `mode` on a worker; the answer comes as [`PageMsg::Mode`].
+    fn send_mode(&self, mode: u32) {
+        let Some(page) = &self.page else { return };
+        let (platform, tx, path, generation) =
+            (filemar_platform::current(), self.tx.clone(), self.items.path(page.index()).to_owned(), self.generation);
+        crate::worker::spawn("chmod", move || {
+            let result = match filemar_fs::server::RemotePath::parse(&path) {
+                Some(remote) => remote_fs(&remote).and_then(|fs| fs.set_mode(&remote.path, mode)),
+                None => crate::archive::require_local(&path)
+                    .and_then(|local| platform.items().set_permissions(&local, mode)),
+            };
+            let result = result.map(|()| mode).map_err(|e| filemar_i18n::tf!("props.cannot_change_permissions", e));
+            let _ = tx.unbounded_send(Msg::Page(generation, PageMsg::Mode(result)));
+        });
+    }
+}

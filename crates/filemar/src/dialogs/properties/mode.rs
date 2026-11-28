@@ -2,11 +2,8 @@
 //! boxes follow at once; the changes reach the item one after another (a slow server answers the first before the
 //! next is sent, only the newest waiting one is kept), and an error puts back the bits the item last had.
 
-use super::{Msg, PageMsg, Properties, remote_fs};
-use gpui::Context;
-
 #[derive(Default)]
-pub(in crate::dialogs) struct ModeChange {
+pub(super) struct ModeChange {
     /// The bits the item had at its last answer (put back on an error).
     known: Option<u32>,
     /// A change is on its way to the item.
@@ -17,7 +14,7 @@ pub(in crate::dialogs) struct ModeChange {
 
 /// What to do after the item answered a change.
 #[derive(Debug, PartialEq, Eq)]
-enum Answered {
+pub(super) enum Answered {
     /// Nothing waits.
     Done,
     /// Send these bits next.
@@ -34,7 +31,7 @@ impl ModeChange {
 
     /// The user wants the item to have `wanted`: the bits to send now, or `None` while a change is on its way (they
     /// follow its answer).
-    fn want(&mut self, wanted: u32) -> Option<u32> {
+    pub(super) fn want(&mut self, wanted: u32) -> Option<u32> {
         if self.running {
             self.next = Some(wanted);
             return None;
@@ -44,7 +41,7 @@ impl ModeChange {
     }
 
     /// The running change's answer (`Ok`: the bits the item has now).
-    fn answer(&mut self, result: Result<u32, ()>) -> Answered {
+    pub(super) fn answer(&mut self, result: Result<u32, ()>) -> Answered {
         match result {
             Ok(mode) => {
                 self.known = Some(mode);
@@ -61,51 +58,5 @@ impl ModeChange {
                 Answered::PutBack(self.known)
             }
         }
-    }
-}
-
-impl Properties {
-    /// Flips the permission bits `mask` of the shown item.
-    pub(in crate::dialogs) fn toggle_mode(&mut self, mask: u32, cx: &mut Context<Self>) {
-        let Some(page) = &mut self.page else { return };
-        let Some(mode) = page.details.as_mut().and_then(|d| d.mode.as_mut()) else { return };
-        *mode ^= mask;
-        page.mode_error = None;
-        if let Some(send) = page.mode_change.want(*mode) {
-            self.send_mode(send);
-        }
-        cx.notify();
-    }
-
-    /// The item answered the running change (`Ok`: the bits it has now).
-    pub(super) fn mode_answered(&mut self, result: Result<u32, String>) {
-        let Some(page) = &mut self.page else { return };
-        let error = result.as_ref().err().cloned();
-        match page.mode_change.answer(result.map_err(drop)) {
-            Answered::Done => {}
-            Answered::Send(next) => self.send_mode(next),
-            Answered::PutBack(known) => {
-                if let Some(details) = &mut page.details {
-                    details.mode = known;
-                }
-                page.mode_error = error;
-            }
-        }
-    }
-
-    /// Sets the shown item's bits to `mode` on a worker; the answer comes as [`PageMsg::Mode`].
-    fn send_mode(&self, mode: u32) {
-        let Some(page) = &self.page else { return };
-        let (platform, tx, path, generation) =
-            (filemar_platform::current(), self.tx.clone(), self.paths[page.index].clone(), self.generation);
-        crate::worker::spawn("chmod", move || {
-            let result = match filemar_fs::server::RemotePath::parse(&path) {
-                Some(remote) => remote_fs(&remote).and_then(|fs| fs.set_mode(&remote.path, mode)),
-                None => crate::archive::require_local(&path)
-                    .and_then(|local| platform.items().set_permissions(&local, mode)),
-            };
-            let result = result.map(|()| mode).map_err(|e| filemar_i18n::tf!("props.cannot_change_permissions", e));
-            let _ = tx.unbounded_send(Msg::Page(generation, PageMsg::Mode(result)));
-        });
     }
 }

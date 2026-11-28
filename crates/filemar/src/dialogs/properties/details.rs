@@ -1,7 +1,7 @@
 //! The details part of the properties dialog for one item: owner and group, Unix permissions (changeable with
 //! check boxes), the Windows access list, the version resource and the Authenticode signature.
 
-use super::props_view::row;
+use super::rows::row;
 use crate::theme::{Palette, metrics as m};
 use crate::widgets::controls::{self, error_color, good_color};
 use crate::widgets::selectable::{self, Selectable};

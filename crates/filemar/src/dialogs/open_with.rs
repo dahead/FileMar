@@ -2,7 +2,7 @@
 //! the desktop entries, read on a worker), the default one first and selected; Up/Down choose, Enter or a double
 //! click opens, Esc cancels.
 
-use super::DialogEvent;
+use super::base::DialogEvent;
 use crate::keys::Key;
 use crate::shared::Shared;
 use crate::theme::{metrics as m, mix};

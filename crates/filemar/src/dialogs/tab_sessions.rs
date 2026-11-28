@@ -52,7 +52,7 @@ pub(crate) struct TabSessions {
     /// The session being renamed and its field.
     renaming: Option<(usize, Entity<TextInput>, Subscription)>,
     /// The last deleted session (offered for undo).
-    pub(crate) deleted: Option<SavedTabSession>,
+    deleted: Option<SavedTabSession>,
     tab_count: usize,
     /// "Replace tabs" of a session waits for confirmation: the session (by name and save time, not by its index,
     /// which a delete or a save shifts) and the question.

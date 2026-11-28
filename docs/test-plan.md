@@ -814,3 +814,20 @@ marked (W).
     outside closes the menu, but with a submenu open only the submenu; the back button's history menu held down
     chooses on release; middle click in "List all tabs" closes a tab; a long menu (subfolders) scrolls –
     **as before**.
+- Dialogs (`dialogs`, M6j):
+  - [ ] Properties (Alt+Enter) of a file, a folder (the size counts up), a link, a drive (capacity and free
+    space), a server item, and of several items: the summary, then Previous / Next and PgUp / PgDn through the
+    pages; select and copy a value – **as before**.
+  - [ ] Properties of a file: Calculate the hash, Cancel it, change the algorithm while it runs and after it is
+    done (calculated again, remembered next time), Copy, paste a hash into the compare field (match, differ);
+    page away while it runs – **as before**.
+  - [ ] Permissions (Linux, a server): click several check boxes quickly – **every click is kept**; on an item
+    you may not change – **the old bits come back with the message** – **as before**.
+  - [ ] Batch rename (F2 on several items): find and replace (regex, match case, all matches), apply to name /
+    extension / both, a pattern with `{name}_{n}`, start and digits, case; the preview marks conflicts; Rename,
+    Esc, undo; reopen – **the last options are filled in** – **as before**.
+  - [ ] New and Edit saved search: a missing folder, a name already taken, a size range the wrong way round, an
+    invalid date (Save disabled with the reason), the name's placeholder following the folder, Browse, the kind,
+    size units, date modes and period – **saved and found as before**.
+  - [ ] Disk usage (the treemap: hover, click into a folder, back) and Tab sessions (save, rename, delete with
+    undo, replace tabs asks first) – **as before**.

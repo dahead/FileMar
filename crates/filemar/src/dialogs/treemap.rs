@@ -2,7 +2,6 @@
 //! (`layout`), painting them with quads and truncated labels (`paint`) and hit tests for hover and click (`hit`).
 //! A folder's children share its base color from the folder color palette, deeper levels are lighter.
 
-use super::disk_usage::MapLayout;
 use crate::format;
 use crate::theme::{Palette, metrics as m, mix};
 use filemar_core::folder_colors::PALETTE;
@@ -17,6 +16,15 @@ use gpui::{
 const DEPTH: u32 = 3;
 /// Height of a folder's name strip inside the map.
 const LABEL: f32 = 16.0;
+
+/// The map's layout of the last frame: its bounds and the cells (for hit tests between frames).
+#[derive(Default)]
+pub(super) struct MapLayout {
+    pub(crate) bounds: Bounds<Pixels>,
+    pub(crate) cells: Vec<Cell>,
+    /// Layout scratch per depth: sizes and rectangles (no allocation per frame once grown).
+    pub(crate) scratch: Vec<(Vec<u64>, Vec<usage::Rect>)>,
+}
 
 /// Where a cell's label goes.
 #[derive(Clone, Copy, PartialEq)]

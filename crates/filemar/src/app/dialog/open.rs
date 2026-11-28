@@ -118,7 +118,7 @@ impl Root {
             dialog,
             Kind::Other,
             false,
-            |d: &BatchRename| (!d.running).then_some(RenameOutcome::Cancelled),
+            |d: &BatchRename| (!d.running()).then_some(RenameOutcome::Cancelled),
             |root, e: &RenameOutcome, window, cx| {
                 if let RenameOutcome::Done { folder, result, options } = e {
                     root.dialogs.rename_options = options.clone();

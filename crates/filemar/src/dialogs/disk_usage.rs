@@ -2,8 +2,8 @@
 //! (`treemap`). Clicking a folder zooms into it, the path above goes back up; "Show in list" opens the zoomed
 //! folder. Esc closes it.
 
-use super::pump;
-use super::treemap::{self, Cell};
+use super::base::pump;
+use super::treemap::{self, MapLayout};
 use crate::format;
 use crate::keys::Key;
 use crate::shared::Shared;
@@ -15,9 +15,9 @@ use filemar_fs::usage::{self, NodeKind, ScanProgress, UsageTree};
 use filemar_i18n::t;
 use filemar_i18n::tf;
 use gpui::{
-    App, Bounds, Context, Div, EventEmitter, FocusHandle, Focusable, InteractiveElement as _, IntoElement,
-    KeyDownEvent, MouseButton, ParentElement as _, Pixels, Point, Render, StatefulInteractiveElement as _, Styled as _,
-    Task, Window, canvas, div, prelude::FluentBuilder as _, px,
+    App, Context, Div, EventEmitter, FocusHandle, Focusable, InteractiveElement as _, IntoElement, KeyDownEvent,
+    MouseButton, ParentElement as _, Pixels, Point, Render, StatefulInteractiveElement as _, Styled as _, Task, Window,
+    canvas, div, prelude::FluentBuilder as _, px,
 };
 use std::cell::RefCell;
 use std::path::PathBuf;
@@ -32,15 +32,6 @@ pub(crate) enum UsageAction {
     Close,
     /// Show this folder in the list.
     Go(PathBuf),
-}
-
-/// The map's layout of the last frame: its bounds and the cells (for hit tests between frames).
-#[derive(Default)]
-pub(super) struct MapLayout {
-    pub(crate) bounds: Bounds<Pixels>,
-    pub(crate) cells: Vec<Cell>,
-    /// Layout scratch per depth: sizes and rectangles (no allocation per frame once grown).
-    pub(crate) scratch: Vec<(Vec<u64>, Vec<usage::Rect>)>,
 }
 
 pub(crate) struct DiskUsage {

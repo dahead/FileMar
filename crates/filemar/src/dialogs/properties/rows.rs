@@ -1,0 +1,99 @@
+//! The rows of the properties dialog's grids: a label column with the value beside it, and the value rows the
+//! summary and the item pages share (drive space, times, sizes, tags).
+
+use crate::format;
+use crate::theme::{Palette, metrics as m};
+use crate::widgets::{controls, selectable};
+use filemar_fs::listing::ItemMeta;
+use filemar_i18n::{t, tr_mark};
+use gpui::{Div, IntoElement, ParentElement as _, Styled as _, div, px};
+
+/// One row of a properties grid: secondary label in a fixed column, the value beside it.
+pub(super) fn row(label: &str, value: impl IntoElement, p: &Palette) -> Div {
+    div()
+        .flex()
+        .items_start()
+        .gap(px(12.0))
+        .min_h(px(m::PROPERTIES_ROW))
+        .child(div().flex_none().w(px(m::PROPERTIES_LABEL_WIDTH)).text_color(p.text_secondary).child(label.to_owned()))
+        .child(div().flex_1().min_w_0().overflow_hidden().child(value))
+}
+
+/// A drive: capacity, used and free space with a bar of how full it is ("…" until read).
+pub(super) fn space_rows(
+    grid: Div,
+    space: Option<filemar_platform::DiskSpace>,
+    selection: &gpui::Entity<selectable::Selectable>,
+    p: &Palette,
+    cx: &gpui::App,
+) -> Div {
+    let Some(space) = space else {
+        return grid.child(row(t("props.capacity"), "…", p));
+    };
+    let used = space.total.saturating_sub(space.free);
+    let mut text = String::new();
+    let mut grid = grid;
+    for (id, label, bytes) in [
+        ("capacity", tr_mark!("props.capacity"), space.total),
+        ("used", tr_mark!("props.used_space"), used),
+        ("free", tr_mark!("props.free_space"), space.free),
+    ] {
+        size_text(bytes, &mut text);
+        grid = grid.child(row(t(label), selectable::label(selection, id, text.clone(), p, cx), p));
+    }
+    let fraction = if space.total > 0 { used as f32 / space.total as f32 } else { 0.0 };
+    grid.child(
+        row("", controls::progress_bar(fraction, m::PROPERTIES_WIDTH - m::PROPERTIES_LABEL_WIDTH - 72.0, p), p)
+            .items_center(),
+    )
+}
+
+/// Created, Modified, Accessed and Changed; unknown times are left out.
+pub(super) fn dates(
+    mut grid: Div,
+    meta: &ItemMeta,
+    selection: &gpui::Entity<selectable::Selectable>,
+    p: &Palette,
+    cx: &gpui::App,
+) -> Div {
+    let mut text = String::new();
+    for (id, label, time) in [
+        ("created", tr_mark!("props.created"), meta.created),
+        ("modified", tr_mark!("props.modified"), meta.modified),
+        ("accessed", tr_mark!("props.accessed"), meta.accessed),
+        ("changed", tr_mark!("props.changed"), meta.changed),
+    ] {
+        format::date(time, &mut text);
+        if !text.is_empty() {
+            grid = grid.child(row(t(label), selectable::label(selection, id, text.clone(), p, cx), p));
+        }
+    }
+    grid
+}
+
+/// "1.4 MB (1,468,006 bytes)".
+pub(super) fn size_text(bytes: u64, out: &mut String) {
+    out.clear();
+    let (mut human, mut exact) = (String::new(), String::new());
+    format::size_human(bytes, &mut human);
+    format::thousands(bytes, &mut exact);
+    out.push_str(&filemar_i18n::tf!("props.size_bytes", human, exact));
+}
+
+/// The tags of a stored value, each with its color dot (gray for a tag not in the list), like the Tags column.
+pub(super) fn tag_line(value: &str, cx: &gpui::App) -> Div {
+    let defs = crate::shared::Shared::get(cx).settings().tags.as_deref().unwrap_or_default();
+    let mut line = div().flex().flex_wrap().items_center().gap(px(10.0));
+    for name in filemar_core::tags::names(value) {
+        let color = defs.iter().find(|d| d.name == name).map_or_else(filemar_core::tags::gray, |d| d.color);
+        line = line.child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(5.0))
+                .child(div().size(px(m::TAG_DOT)).rounded_full().bg(crate::theme::rgb(color)))
+                .child(name.to_owned()),
+        );
+    }
+    line
+}

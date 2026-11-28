@@ -1,14 +1,12 @@
-//! Batch rename (F2 with several items selected): search and replace (literal or regex), a name pattern with
-//! `{name}`, `{n}`, `{date}`, `{today}`, case conversion, and a live preview that marks conflicts. The preview is
-//! computed on the UI thread from names in memory (no I/O); the renames run on a worker and come back as one
-//! [`RenameOutcome::Done`] for the undo stack. The drawing is in `rename_view`.
+//! The batch rename dialog's entity: its plan, its fields and the worker that renames.
 
+use super::inputs::Inputs;
+use super::plan::RenamePlan;
 use crate::widgets::number_field::{NumberEvent, NumberField};
 use crate::widgets::{InputEvent, TextInput};
-
-use filemar_fs::rename::{self, FolderContext, RenameOptions, RenamePreview, RenameResult, RenameSource};
+use filemar_fs::rename::{self, RenameOptions, RenameResult, RenameSource};
 use filemar_i18n::t;
-use gpui::{App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, Subscription, Window};
+use gpui::{App, AppContext as _, Context, EventEmitter, FocusHandle, Focusable, Subscription, Window};
 use std::collections::HashSet;
 use std::path::PathBuf;
 
@@ -23,20 +21,10 @@ pub(crate) enum RenameOutcome {
 }
 
 pub(crate) struct BatchRename {
-    folder: PathBuf,
-    pub(super) sources: Vec<RenameSource>,
-    /// Name keys (case rules of the platform) of everything in the folder.
-    existing: HashSet<String>,
-    pub(crate) options: RenameOptions,
-    computed: Option<RenameOptions>,
-    pub(super) previews: Vec<RenamePreview>,
-    pub(crate) running: bool,
-    pub(super) search: Entity<TextInput>,
-    pub(super) replace: Entity<TextInput>,
-    pub(super) pattern: Entity<TextInput>,
-    pub(super) start: Entity<NumberField>,
-    pub(super) digits: Entity<NumberField>,
-    pub(super) focus: FocusHandle,
+    plan: RenamePlan,
+    running: bool,
+    inputs: Inputs,
+    focus: FocusHandle,
     _subs: Vec<Subscription>,
 }
 
@@ -45,15 +33,8 @@ impl EventEmitter<RenameOutcome> for BatchRename {}
 /// The dialog opens with the Find field focused.
 impl Focusable for BatchRename {
     fn focus_handle(&self, cx: &App) -> FocusHandle {
-        self.search.read(cx).focus_handle(cx)
+        self.inputs.search.read(cx).focus_handle(cx)
     }
-}
-
-/// `{date}` / `{today}`: the date part of the date format chosen in the settings.
-fn date(unix: i64) -> String {
-    let mut out = String::new();
-    filemar_fs::listing::date_format().write_date(unix, &mut out);
-    out
 }
 
 /// Which text field an input belongs to.
@@ -83,12 +64,11 @@ impl BatchRename {
             subs.push(cx.subscribe(&input, move |this, input, e: &InputEvent, cx| match e {
                 InputEvent::Changed => {
                     let text = input.read(cx).text().to_owned();
-                    match field {
-                        Field::Search => this.options.search = text,
-                        Field::Replace => this.options.replace = text,
-                        Field::Pattern => this.options.pattern = text,
-                    }
-                    this.recompute();
+                    this.plan.change(|o| match field {
+                        Field::Search => o.search = text,
+                        Field::Replace => o.replace = text,
+                        Field::Pattern => o.pattern = text,
+                    });
                     cx.notify();
                 }
                 InputEvent::Submit => this.start(cx),
@@ -105,80 +85,58 @@ impl BatchRename {
         for (field, is_start) in [(&start, true), (&digits, false)] {
             subs.push(cx.subscribe(field, move |this, _, e: &NumberEvent, cx| match e {
                 NumberEvent::Changed(v) => {
-                    if is_start {
-                        this.options.start = *v as u32;
-                    } else {
-                        this.options.digits = *v as u8;
-                    }
-                    this.recompute();
+                    this.plan.change(|o| {
+                        if is_start {
+                            o.start = *v as u32;
+                        } else {
+                            o.digits = *v as u8;
+                        }
+                    });
                     cx.notify();
                 }
                 NumberEvent::Submit => this.start(cx),
                 NumberEvent::Cancel => cx.emit(RenameOutcome::Cancelled),
             }));
         }
-        let mut this = BatchRename {
-            folder,
-            sources,
-            existing,
-            options,
-            computed: None,
-            previews: Vec::new(),
+        BatchRename {
+            plan: RenamePlan::new(folder, sources, existing, options),
             running: false,
-            search,
-            replace,
-            pattern,
-            start,
-            digits,
+            inputs: Inputs { search, replace, pattern, start, digits },
             focus: cx.focus_handle(),
             _subs: subs,
-        };
-        this.recompute();
-        this
+        }
     }
 
-    /// Recomputes the preview when the options changed.
-    pub(super) fn recompute(&mut self) {
-        if self.computed.as_ref() == Some(&self.options) {
-            return;
-        }
-        let case = filemar_platform::current().path_case();
-        let exists = |name: &str| self.existing.contains(&case.key(name).into_owned());
-        let ctx = FolderContext {
-            rules: filemar_platform::current().name_rules(),
-            case,
-            exists: &exists,
-            date: &date,
-            today: date(filemar_fs::listing::unix_now()),
-        };
-        self.previews = rename::preview(&self.sources, &self.options, &ctx);
-        self.computed = Some(self.options.clone());
+    pub(super) fn plan(&self) -> &RenamePlan {
+        &self.plan
+    }
+
+    pub(super) fn inputs(&self) -> &Inputs {
+        &self.inputs
+    }
+
+    pub(super) fn focus(&self) -> &FocusHandle {
+        &self.focus
+    }
+
+    /// The renames run (the dialog shows only that and cannot be cancelled).
+    pub(crate) fn running(&self) -> bool {
+        self.running
     }
 
     /// Changes an option from a check box or choice and updates the preview.
     pub(super) fn change(&mut self, f: impl FnOnce(&mut RenameOptions), cx: &mut Context<Self>) {
-        f(&mut self.options);
-        self.recompute();
+        self.plan.change(f);
         cx.notify();
-    }
-
-    pub(super) fn changes(&self) -> usize {
-        self.previews.iter().filter(|r| r.is_change()).count()
     }
 
     /// Starts the renames on a worker ("Rename n items" or Enter); does nothing without changes.
     pub(super) fn start(&mut self, cx: &mut Context<Self>) {
-        self.recompute();
-        if self.running || self.changes() == 0 {
+        if self.running || self.plan.changes() == 0 {
             return;
         }
-        let pairs: Vec<(std::ffi::OsString, std::ffi::OsString)> = self
-            .previews
-            .iter()
-            .filter(|r| r.is_change())
-            .map(|r| (r.old.clone().into(), r.new.clone().into()))
-            .collect();
-        let folder = self.folder.clone();
+        let pairs = self.plan.pairs();
+        let folder = self.plan.folder().to_owned();
         let case = filemar_platform::current().path_case();
         crate::worker::run(
             cx,
@@ -186,7 +144,7 @@ impl BatchRename {
             move || rename::execute(&folder, &pairs, case),
             |this, result, cx| {
                 let Some(result) = result else { return };
-                let (folder, options) = (this.folder.clone(), this.options.clone());
+                let (folder, options) = (this.plan.folder().to_owned(), this.plan.options().clone());
                 cx.emit(RenameOutcome::Done { folder, result, options });
             },
         );
