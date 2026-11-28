@@ -39,7 +39,7 @@ pub(crate) fn file_url_to_path(url: &str, style: PathStyle) -> Option<String> {
 }
 
 /// `%xx` escapes replaced by their bytes; anything else (also a malformed escape) stays as it is.
-pub(crate) fn percent_decode(text: &[u8]) -> Vec<u8> {
+fn percent_decode(text: &[u8]) -> Vec<u8> {
     let hex = |b: u8| (b as char).to_digit(16);
     let mut out = Vec::with_capacity(text.len());
     let mut i = 0;

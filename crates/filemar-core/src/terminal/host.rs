@@ -68,7 +68,7 @@ impl Host {
 fn file_url_path(url: &[u8], local_hosts: &[String]) -> Option<String> {
     let rest = url.strip_prefix(b"file://")?;
     let slash = rest.iter().position(|&b| b == b'/')?;
-    let host = crate::launch::percent_decode(&rest[..slash]);
+    let host = percent_decode(&rest[..slash]);
     let local = host.is_empty()
         || host.eq_ignore_ascii_case(b"localhost")
         || local_hosts.iter().any(|h| host.eq_ignore_ascii_case(h.as_bytes()));
@@ -76,8 +76,28 @@ fn file_url_path(url: &[u8], local_hosts: &[String]) -> Option<String> {
         return None;
     }
     let path = &rest[slash..];
-    let path = String::from_utf8(crate::launch::percent_decode(path)).ok()?;
+    let path = String::from_utf8(percent_decode(path)).ok()?;
     // Windows shells report `/C:/Users/…`.
     let windows = path.len() > 2 && path.as_bytes()[2] == b':';
     Some(if windows { path[1..].replace('/', "\\") } else { path })
+}
+
+/// `%xx` escapes replaced by their bytes; anything else (also a malformed escape) stays as it is. The emulator's own
+/// copy of `launch`'s decoder: the terminal crate depends on nothing but the translations.
+fn percent_decode(text: &[u8]) -> Vec<u8> {
+    let hex = |b: u8| (b as char).to_digit(16);
+    let mut out = Vec::with_capacity(text.len());
+    let mut i = 0;
+    while i < text.len() {
+        if text[i] == b'%'
+            && let (Some(h), Some(l)) = (text.get(i + 1).and_then(|&b| hex(b)), text.get(i + 2).and_then(|&b| hex(b)))
+        {
+            out.push((h * 16 + l) as u8);
+            i += 3;
+            continue;
+        }
+        out.push(text[i]);
+        i += 1;
+    }
+    out
 }

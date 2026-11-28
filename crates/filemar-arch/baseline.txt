@@ -85,7 +85,6 @@ edge filemar watch->windows 1
 edge filemar widgets->commands 80
 edge filemar widgets->shared 5
 edge filemar windows->runner 6
-edge filemar_core terminal->launch 2
 impl-outside filemar::BatchRename crates/filemar/src/dialogs/rename_view.rs 4
 impl-outside filemar::Calendar crates/filemar/src/list/calendar/day_list.rs 7
 impl-outside filemar::Calendar crates/filemar/src/list/calendar/grid.rs 7

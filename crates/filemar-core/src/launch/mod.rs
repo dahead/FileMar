@@ -22,4 +22,4 @@ pub use shell::{
     CustomShell, ShellFamily, ShellInfo, cd_command, find as find_shell, with_custom as with_custom_shells,
 };
 pub use tokens::{from_argv, from_raw, parse};
-pub(crate) use url::{file_url_to_path, percent_decode};
+pub(crate) use url::file_url_to_path;
