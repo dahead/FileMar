@@ -37,7 +37,6 @@ cycle filemar_core::compare_files 3
 cycle filemar_core::file_ops 5
 cycle filemar_core::file_ops::engine 2
 cycle filemar_core::settings 2
-cycle filemar_core::terminal 2
 cycle filemar_platform 10
 cycle filemar_platform::linux 6
 cycle filemar_platform::linux::clipboard 3
@@ -328,19 +327,15 @@ impl-outside filemar::Timeline crates/filemar/src/list/timeline/zoom.rs 8
 impl-outside filemar::ViewStates crates/filemar/src/list/view.rs 3
 impl-outside filemar::preview::Preview crates/filemar/src/preview/render.rs 1
 impl-outside filemar_core::ArchiveIndex crates/filemar-core/src/archive/cache.rs 1
-impl-outside filemar_core::CursorShape crates/filemar-core/src/terminal/perform.rs 1
 impl-outside filemar_core::Engine crates/filemar-core/src/file_ops/engine/copy.rs 9
 impl-outside filemar_core::Engine crates/filemar-core/src/file_ops/engine/item.rs 5
 impl-outside filemar_core::Room crates/filemar-core/src/fps/layout.rs 3
-impl-outside filemar_core::Row crates/filemar-core/src/terminal/marks.rs 5
 impl-outside filemar_core::Scene crates/filemar-core/src/scape/behind.rs 1
 impl-outside filemar_core::Scene crates/filemar-core/src/scape/found.rs 1
 impl-outside filemar_core::Scene crates/filemar-core/src/scape/fsn.rs 2
 impl-outside filemar_core::Scene crates/filemar-core/src/scape/route.rs 2
 impl-outside filemar_core::Scene crates/filemar-core/src/scape/steps.rs 6
 impl-outside filemar_core::Settings crates/filemar-core/src/settings/store.rs 6
-impl-outside filemar_core::Term crates/filemar-core/src/terminal/csi.rs 9
-impl-outside filemar_core::Term crates/filemar-core/src/terminal/perform.rs 19
 mixed-fields filemar::Area 3
 mixed-fields filemar::BarState 17
 mixed-fields filemar::BatchRename 10
@@ -421,7 +416,6 @@ mixed-fields filemar_core::Hinterland 4
 mixed-fields filemar_core::MapFrame 1
 mixed-fields filemar_core::Skyline 11
 mixed-fields filemar_core::Table 5
-mixed-fields filemar_core::Term 16
 mixed-fields filemar_core::Tree 2
 mixed-fields filemar_core::Walk 3
 mixed-fields filemar_core::compare_files::collect::Entry 2
@@ -455,7 +449,6 @@ object-with-children filemar::preview::Preview 9
 object-with-children filemar_core::Builder 3
 object-with-children filemar_core::Comparison 1
 object-with-children filemar_core::Engine 4
-object-with-children filemar_core::Term 7
 object-with-children filemar_core::Tree 1
 open-field-use filemar::BarState 26
 open-field-use filemar::NavBar 28
@@ -473,11 +466,9 @@ open-field-use filemar_core::Body 12
 open-field-use filemar_core::CloudSettings 2
 open-field-use filemar_core::CompareResult 5
 open-field-use filemar_core::Comparison 1
-open-field-use filemar_core::Grid 2
 open-field-use filemar_core::OpOutcome 1
 open-field-use filemar_core::Player 4
 open-field-use filemar_core::Room 17
-open-field-use filemar_core::Row 8
 open-field-use filemar_core::Skyline 12
 open-object filemar::BarState 17
 open-object filemar::BatchRename 10
@@ -531,18 +522,15 @@ open-object filemar_core::CloudSettings 4
 open-object filemar_core::CompareResult 10
 open-object filemar_core::Comparison 4
 open-object filemar_core::ExtractResult 5
-open-object filemar_core::Grid 5
 open-object filemar_core::History 2
 open-object filemar_core::OpOutcome 6
 open-object filemar_core::Player 6
 open-object filemar_core::RecentFolders 1
 open-object filemar_core::Remembered 1
 open-object filemar_core::Room 10
-open-object filemar_core::Row 5
 open-object filemar_core::Scene 7
 open-object filemar_core::SectionLayout 2
 open-object filemar_core::Skyline 11
-open-object filemar_core::Term 16
 open-object filemar_core::Terrain 1
 open-object filemar_core::Tree 2
 open-object filemar_i18n::Catalog 3
@@ -601,7 +589,6 @@ pub-mod filemar_core::space::icicle 1
 pub-mod filemar_core::space::patch 1
 pub-mod filemar_core::space::treemap 1
 pub-mod filemar_core::tags::index 1
-pub-mod filemar_core::terminal::grid::attrs 1
 pub-mod filemar_core::terminal::input 1
 pub-mod filemar_core::terminal::shell 1
 pub-mod filemar_core::timeline::calendar 1
@@ -805,7 +792,6 @@ type-fields filemar::list::plat::render::Scene 18
 type-fields filemar::prefs::rows::Rows 13
 type-fields filemar::sidebar::Row 14
 type-fields filemar_core::Skyline 13
-type-fields filemar_core::Term 20
 type-fields filemar_core::scape::scan::Node 14
 type-methods filemar::Calendar 54
 type-methods filemar::Chrome 35
@@ -824,4 +810,3 @@ type-methods filemar::Tabs 64
 type-methods filemar::TermSession 33
 type-methods filemar::TextInput 44
 type-methods filemar::Timeline 88
-type-methods filemar_core::Term 51

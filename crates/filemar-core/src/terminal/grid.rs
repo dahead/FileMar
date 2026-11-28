@@ -1,135 +1,57 @@
 //! The cell grid of one screen with its scrollback: rows of [`Cell`]s, scrolling inside a region, resizing.
-//!
-//! Rows carry a `dirty` flag instead of a version: setting a bool is the cheapest possible bookkeeping in the print
-//! path; the UI turns dirty rows into new stamps when it draws them ([`Row::stamp`]).
 
+use super::cell::Cell;
+use super::reflow;
+use super::row::Row;
 use std::collections::VecDeque;
-
-use super::marks::Marks;
-
-/// Cell attributes (bit flags).
-pub mod attrs {
-    pub const BOLD: u16 = 1;
-    pub const DIM: u16 = 1 << 1;
-    pub const ITALIC: u16 = 1 << 2;
-    pub const UNDERLINE: u16 = 1 << 3;
-    pub const BLINK: u16 = 1 << 4;
-    pub const INVERSE: u16 = 1 << 5;
-    pub const HIDDEN: u16 = 1 << 6;
-    pub const STRIKE: u16 = 1 << 7;
-    /// First half of a double-width character.
-    pub const WIDE: u16 = 1 << 8;
-    /// Second half of a double-width character (holds no character of its own).
-    pub const SPACER: u16 = 1 << 9;
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub enum Color {
-    #[default]
-    Default,
-    /// 0–15 the ANSI colors, 16–231 the color cube, 232–255 the gray ramp.
-    Indexed(u8),
-    Rgb(u8, u8, u8),
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Cell {
-    pub ch: char,
-    pub fg: Color,
-    pub bg: Color,
-    pub attrs: u16,
-    /// Zero-width characters drawn with `ch` (combining marks, the rest of an emoji sequence): 0 for none, else
-    /// the 1-based index into the row's marks ([`Row::marks`]). It fills the cell's padding: a cell stays 16 bytes.
-    pub marks: u16,
-}
-
-impl Cell {
-    pub(crate) const BLANK: Cell = Cell { ch: ' ', fg: Color::Default, bg: Color::Default, attrs: 0, marks: 0 };
-
-    /// An empty cell with the background `bg` (erasing keeps the current background, like xterm).
-    pub(crate) const fn blank(bg: Color) -> Cell {
-        Cell { bg, ..Cell::BLANK }
-    }
-}
-
-impl Default for Cell {
-    fn default() -> Self {
-        Cell::BLANK
-    }
-}
-
-#[derive(Clone, Debug)]
-pub struct Row {
-    pub cells: Vec<Cell>,
-    /// The line continues in the next row (automatic wrap): copying joins them without a line break.
-    pub(crate) wrapped: bool,
-    /// Changed since the UI last drew it.
-    pub dirty: bool,
-    /// Identity of the row's content, assigned by [`super::Term::stamp_rows`]; equal stamps mean equal content.
-    pub stamp: u64,
-    /// The zero-width characters of the row's cells, reached through [`Cell::marks`].
-    pub(super) marks: Marks,
-}
-
-impl Row {
-    pub fn new(cols: usize, blank: Cell) -> Row {
-        Row { cells: vec![blank; cols], wrapped: false, dirty: true, stamp: 0, marks: Marks::default() }
-    }
-
-    /// Clears the row for reuse with `cols` columns (keeps the allocation).
-    fn reset(&mut self, cols: usize, blank: Cell) {
-        self.cells.clear();
-        self.cells.resize(cols, blank);
-        self.wrapped = false;
-        self.dirty = true;
-        self.marks = Marks::default();
-    }
-
-    /// Drops trailing blank cells (with the default background and no attributes) and their memory: a history row
-    /// keeps only what it shows. A wrapped row stays whole – its blanks are part of the line that goes on.
-    pub(super) fn trim(&mut self) {
-        if self.wrapped {
-            return;
-        }
-        let len = self.cells.iter().rposition(|c| *c != Cell::BLANK).map_or(0, |i| i + 1);
-        self.cells.truncate(len);
-        if self.cells.capacity() - len >= TRIM_SLACK {
-            self.cells.shrink_to_fit();
-        }
-        self.compact_marks();
-    }
-
-    /// The text of the row without trailing blanks.
-    pub(crate) fn text_len(&self) -> usize {
-        self.cells
-            .iter()
-            .rposition(|c| c.ch != ' ' || c.attrs & attrs::SPACER != 0 || c.marks != 0)
-            .map_or(0, |i| i + 1)
-    }
-}
-
-/// Unused cells a trimmed row may keep allocated (16 bytes each) before its memory is given back.
-const TRIM_SLACK: usize = 8;
 
 /// One screen: `rows` visible rows of `cols` cells and (primary screen only) the lines scrolled off the top. History
 /// rows may be shorter than `cols` (the missing cells are blank).
-pub struct Grid {
-    pub rows: Vec<Row>,
-    pub history: VecDeque<Row>,
-    pub cols: usize,
-    pub(crate) max_history: usize,
+pub(crate) struct Grid {
+    rows: Vec<Row>,
+    history: VecDeque<Row>,
+    cols: usize,
+    max_history: usize,
     /// Lines dropped from the front of the history since the start: absolute line numbers stay stable.
-    pub dropped: u64,
+    dropped: u64,
 }
 
 impl Grid {
-    pub fn new(cols: usize, lines: usize, max_history: usize) -> Grid {
+    pub(crate) fn new(cols: usize, lines: usize, max_history: usize) -> Grid {
         let rows = (0..lines).map(|_| Row::new(cols, Cell::BLANK)).collect();
         Grid { rows, history: VecDeque::new(), cols, max_history, dropped: 0 }
     }
 
-    pub fn lines(&self) -> usize {
+    pub(crate) fn cols(&self) -> usize {
+        self.cols
+    }
+
+    pub(crate) fn lines(&self) -> usize {
         self.rows.len()
+    }
+
+    pub(crate) fn history_len(&self) -> usize {
+        self.history.len()
+    }
+
+    /// Visible row `row`.
+    pub(crate) fn row(&self, row: usize) -> &Row {
+        &self.rows[row]
+    }
+
+    pub(crate) fn row_mut(&mut self, row: usize) -> &mut Row {
+        &mut self.rows[row]
+    }
+
+    /// The visible rows.
+    pub(crate) fn rows_mut(&mut self) -> &mut [Row] {
+        &mut self.rows
+    }
+
+    /// Blank visible rows (RIS); the history stays.
+    pub(crate) fn reset_screen(&mut self) {
+        let (cols, lines) = (self.cols, self.rows.len());
+        self.rows = (0..lines).map(|_| Row::new(cols, Cell::BLANK)).collect();
     }
 
     /// A fresh row, reusing the oldest history row's allocation when the history is full.
@@ -200,24 +122,25 @@ impl Grid {
         self.split_wide(row, from);
         self.split_wide(row, to);
         let r = &mut self.rows[row];
-        r.cells[from..to].fill(blank);
-        r.dirty = true;
+        r.cells_mut()[from..to].fill(blank);
+        r.touch();
         if to == self.cols {
-            r.wrapped = false;
+            r.set_wrapped(false);
         }
     }
 
     /// Makes `col` a clean cell boundary: a double-width character crossing it is replaced by blanks.
     pub(crate) fn split_wide(&mut self, row: usize, col: usize) {
         let r = &mut self.rows[row];
-        if col == 0 || col >= r.cells.len() {
+        if col == 0 || col >= r.cells().len() {
             return;
         }
-        if r.cells[col].attrs & attrs::SPACER != 0 {
-            let bg = r.cells[col - 1].bg;
-            r.cells[col - 1] = Cell::blank(bg);
-            r.cells[col] = Cell::blank(bg);
-            r.dirty = true;
+        if r.cells()[col].attrs & Cell::SPACER != 0 {
+            let cells = r.cells_mut();
+            let bg = cells[col - 1].bg;
+            cells[col - 1] = Cell::blank(bg);
+            cells[col] = Cell::blank(bg);
+            r.touch();
         }
     }
 
@@ -230,9 +153,10 @@ impl Grid {
         self.split_wide(row, col);
         let n = n.min(cols - col);
         let r = &mut self.rows[row];
-        r.cells[col..].rotate_right(n);
-        r.cells[col..col + n].fill(blank);
-        r.dirty = true;
+        let cells = r.cells_mut();
+        cells[col..].rotate_right(n);
+        cells[col..col + n].fill(blank);
+        r.touch();
         self.split_wide(row, cols - 1);
         self.fix_edge(row);
     }
@@ -247,16 +171,16 @@ impl Grid {
         let n = n.min(cols - col);
         self.split_wide(row, col + n);
         let r = &mut self.rows[row];
-        r.cells[col..].rotate_left(n);
-        r.cells[cols - n..].fill(blank);
-        r.dirty = true;
+        let cells = r.cells_mut();
+        cells[col..].rotate_left(n);
+        cells[cols - n..].fill(blank);
+        r.touch();
     }
 
     /// A double-width character's first half alone in the last column becomes a blank.
     fn fix_edge(&mut self, row: usize) {
-        let r = &mut self.rows[row];
-        if let Some(last) = r.cells.last_mut()
-            && last.attrs & attrs::WIDE != 0
+        if let Some(last) = self.rows[row].cells_mut().last_mut()
+            && last.attrs & Cell::WIDE != 0
         {
             *last = Cell::blank(last.bg);
         }
@@ -270,12 +194,12 @@ impl Grid {
         }
         self.cols = cols;
         for row in &mut self.rows {
-            row.cells.resize(cols, Cell::BLANK);
-            row.dirty = true;
+            row.cells_mut().resize(cols, Cell::BLANK);
+            row.touch();
         }
-        for row in self.history.iter_mut().filter(|r| r.cells.len() > cols) {
-            row.cells.truncate(cols);
-            row.dirty = true;
+        for row in self.history.iter_mut().filter(|r| r.cells().len() > cols) {
+            row.cells_mut().truncate(cols);
+            row.touch();
         }
         for i in 0..self.rows.len() {
             self.fix_edge(i);
@@ -305,8 +229,8 @@ impl Grid {
             while add > 0 && history {
                 let Some(mut row) = self.history.pop_back() else { break };
                 // History rows may be shorter than the screen (reflow keeps them as they are).
-                row.cells.resize(self.cols, Cell::BLANK);
-                row.dirty = true;
+                row.cells_mut().resize(self.cols, Cell::BLANK);
+                row.touch();
                 self.rows.insert(0, row);
                 shift += 1;
                 add -= 1;
@@ -317,20 +241,70 @@ impl Grid {
         shift
     }
 
+    /// Rewraps history and screen to `cols` columns and `lines` rows ([`reflow::rewrap`]); `cursor` is (row, column)
+    /// on the screen. Returns the cursor's new position.
+    pub(crate) fn reflow(&mut self, cols: usize, lines: usize, cursor: (usize, usize)) -> (usize, usize) {
+        let history_len = self.history.len();
+        let mut old: Vec<Row> = self.history.drain(..).collect();
+        old.append(&mut self.rows);
+        let rewrapped = reflow::rewrap(old, (history_len + cursor.0, cursor.1), cols, lines);
+        let excess = rewrapped.above.len().saturating_sub(self.max_history);
+        self.dropped += excess as u64;
+        self.history = rewrapped
+            .above
+            .into_iter()
+            .skip(excess)
+            .map(|mut row| {
+                row.trim();
+                row
+            })
+            .collect();
+        self.rows = rewrapped.screen;
+        self.cols = cols;
+        rewrapped.cursor
+    }
+
     /// Absolute number of the first history line (lines are numbered from the start of the session).
     pub(crate) fn first_line(&self) -> u64 {
         self.dropped
     }
 
     /// The row with absolute line number `abs` (history first, then the visible rows).
-    pub fn line(&self, abs: u64) -> Option<&Row> {
+    pub(crate) fn line(&self, abs: u64) -> Option<&Row> {
         let i = usize::try_from(abs.checked_sub(self.dropped)?).ok()?;
         let h = self.history.len();
         if i < h { self.history.get(i) } else { self.rows.get(i - h) }
     }
 
     /// Absolute line number of visible row `row` when the view is scrolled back by `scroll` lines.
-    pub fn view_line(&self, scroll: usize, row: usize) -> u64 {
+    pub(crate) fn view_line(&self, scroll: usize, row: usize) -> u64 {
         self.dropped + (self.history.len() - scroll.min(self.history.len()) + row) as u64
+    }
+
+    /// Visible row `row` with the view scrolled back by `scroll` lines.
+    pub(crate) fn view_row(&self, scroll: usize, row: usize) -> &Row {
+        let abs = self.view_line(scroll, row);
+        self.line(abs).unwrap_or(&self.rows[row.min(self.rows.len() - 1)])
+    }
+
+    /// Gives every dirty row among the visible ones (scrolled back by `scroll`) a new stamp, counting from `next`;
+    /// returns the next free stamp.
+    pub(crate) fn stamp_rows(&mut self, scroll: usize, mut next: u64) -> u64 {
+        let h = self.history.len();
+        let start = h - scroll.min(h);
+        let lines = self.rows.len();
+        for i in start..start + lines {
+            let row = if i < h { &mut self.history[i] } else { &mut self.rows[i - h] };
+            if row.restamp(next) {
+                next += 1;
+            }
+        }
+        next
+    }
+
+    /// Drops the scrollback.
+    pub(crate) fn clear_history(&mut self) {
+        self.dropped += self.history.len() as u64;
+        self.history.clear();
     }
 }

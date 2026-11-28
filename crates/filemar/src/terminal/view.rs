@@ -9,7 +9,7 @@ use super::TermSession;
 use super::colors::Colors;
 use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m, mono::mono_font};
-use filemar_core::terminal::{CursorShape, Row, attrs};
+use filemar_core::terminal::{Cell, CursorShape, Row};
 use filemar_platform::pty::PtySize;
 use gpui::{
     App, Bounds, Element, ElementId, ElementInputHandler, Entity, Font, FontStyle, FontWeight, GlobalElementId,
@@ -274,9 +274,9 @@ fn build_frame(
     let mut selected = Vec::with_capacity(lines);
     for (i, cache) in rows.iter_mut().enumerate() {
         let row = t.view_row(scroll, i);
-        if cache.stamp != row.stamp {
+        if cache.stamp != row.stamp() {
             build_row(row, colors, font, cell.width, cache, window);
-            cache.stamp = row.stamp;
+            cache.stamp = row.stamp();
         }
         selected.push(selection.and_then(|(a, b)| {
             let line = t.view_line(scroll, i);
@@ -292,8 +292,8 @@ fn build_frame(
     if scroll == 0 && t.modes().cursor_visible {
         let (row, col, shape) = t.cursor();
         let line = t.view_row(0, row);
-        let here = line.cells[col];
-        let width = if here.attrs & attrs::WIDE != 0 { 2.0 } else { 1.0 };
+        let here = line.cells()[col];
+        let width = if here.attrs & Cell::WIDE != 0 { 2.0 } else { 1.0 };
         let glyph = (focused && shape == CursorShape::Block && here.ch != ' ').then(|| {
             let (_, bg) = colors.resolve(&here);
             let text: String = std::iter::once(here.ch).chain(line.marks(&here).chars()).collect();
@@ -343,15 +343,15 @@ fn build_row(row: &Row, colors: &Colors, font: &Font, cell_width: Pixels, cache:
         Placing::Font => None,
         Placing::Cells(cells) => Some(cell_width * cells as f32),
     };
-    let cells = &row.cells;
+    let cells = row.cells();
     let mut col = 0;
     while col < cells.len() {
         let cell = &cells[col];
-        if cell.attrs & attrs::SPACER != 0 {
+        if cell.attrs & Cell::SPACER != 0 {
             col += 1;
             continue;
         }
-        let width = if cell.attrs & attrs::WIDE != 0 { 2 } else { 1 };
+        let width = if cell.attrs & Cell::WIDE != 0 { 2 } else { 1 };
         let (fg, bg) = colors.resolve(cell);
         if bg != colors.bg {
             match cache.bgs.last_mut() {
@@ -361,10 +361,10 @@ fn build_row(row: &Row, colors: &Colors, font: &Font, cell_width: Pixels, cache:
         }
         let style = RunStyle {
             fg,
-            bold: cell.attrs & attrs::BOLD != 0,
-            underline: cell.attrs & attrs::UNDERLINE != 0,
-            strike: cell.attrs & attrs::STRIKE != 0,
-            italic: cell.attrs & attrs::ITALIC != 0,
+            bold: cell.attrs & Cell::BOLD != 0,
+            underline: cell.attrs & Cell::UNDERLINE != 0,
+            strike: cell.attrs & Cell::STRIKE != 0,
+            italic: cell.attrs & Cell::ITALIC != 0,
         };
         let marks = row.marks(cell);
         let marked = !marks.is_empty();

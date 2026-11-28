@@ -3,7 +3,7 @@
 //! Printable text is sent as it is typed (UTF-8, with ESC in front while Alt is held); this module covers the keys
 //! without text of their own and Ctrl/Alt combinations.
 
-use super::{Modes, MouseMode};
+use super::modes::{Modes, MouseMode};
 use std::io::Write;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
