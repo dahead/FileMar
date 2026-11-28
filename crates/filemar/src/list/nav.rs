@@ -6,11 +6,11 @@ use super::colors::FolderColorMap;
 use super::geom::V2;
 use super::loader::Loader;
 use super::receive::Async;
-use super::selection::Selection;
 use super::{FileList, ListEvent};
 use crate::shared::Shared;
 use crate::watch::{Changed, FolderWatch, Listener};
 use filemar_fs::listing::Listing;
+use filemar_fs::listing::Selection;
 use filemar_fs::listing::{self, Change, NameIndex};
 use filemar_fs::listing::{FolderPlacement, SortOrder};
 use filemar_fs::listing::{ItemIx, ItemVec};
@@ -260,11 +260,11 @@ impl FileList {
         }
         for &i in &applied.removed {
             self.core.sel.set(i, false);
-            if self.core.sel.cursor == Some(i) {
-                self.core.sel.cursor = None;
+            if self.core.sel.cursor() == Some(i) {
+                self.core.sel.set_cursor(None);
             }
-            if self.core.sel.anchor == Some(i) {
-                self.core.sel.anchor = None;
+            if self.core.sel.anchor() == Some(i) {
+                self.core.sel.set_anchor(None);
             }
         }
         self.removed += applied.removed.len();

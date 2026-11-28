@@ -5,12 +5,12 @@
 use super::FileList;
 use super::geom::{Rect, V2, v2};
 use super::receive::Async;
-use super::selection::row_of;
 use crate::theme::metrics as m;
 use crate::widgets::{InputEvent, TextInput};
 use filemar_core::settings::{Column, ViewMode};
 use filemar_fs::listing::ItemIx;
 use filemar_fs::listing::Listing;
+use filemar_fs::listing::row_of;
 use gpui::{AppContext as _, Context, Entity, Focusable as _, Subscription, Window};
 
 pub(super) struct Rename {
@@ -38,7 +38,7 @@ impl FileList {
         let item = self
             .core
             .sel
-            .cursor
+            .cursor()
             .filter(|&c| self.core.sel.is_selected(c))
             .or_else(|| self.core.sel.in_order(self.core.view()).next());
         let Some(item) = item else { return };

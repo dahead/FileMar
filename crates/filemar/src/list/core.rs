@@ -7,12 +7,12 @@ use super::geom::{self, V2};
 use super::layout::Layout;
 use super::loader::Wake;
 use super::receive::Async;
-use super::selection::Selection;
 use super::{deep, pointer, scroll};
 use crate::theme::Palette;
 use crate::theme::metrics as m;
 use filemar_core::settings::ViewMode;
 use filemar_fs::listing::NameIndex;
+use filemar_fs::listing::Selection;
 use filemar_fs::listing::SortOrder;
 use filemar_fs::listing::{ItemIx, Listing};
 use filemar_fs::path::{Place, PlaceKind};
@@ -307,8 +307,8 @@ impl ListCore {
 
     /// Below the start of the cursor item in the list's grid, if it is in view.
     pub(super) fn cursor_anchor(&self) -> Option<gpui::Point<gpui::Pixels>> {
-        let cursor = self.sel.cursor?;
-        let row = super::selection::row_of(&self.view, cursor)?;
+        let cursor = self.sel.cursor()?;
+        let row = filemar_fs::listing::row_of(&self.view, cursor)?;
         let rect = self.layout.item_rect(row).translate(self.origin);
         let at = super::geom::v2(rect.left() + 24.0, rect.bottom());
         self.body.contains(at).then(|| at.to_point())

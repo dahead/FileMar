@@ -213,7 +213,7 @@ impl Timeline {
 
     /// The view counts the cursor item as followed (it scrolls there, or the user put it there).
     fn follows_cursor(&mut self, core: &ListCore) {
-        self.followed = core.sel.cursor.map(|c| core.named_ref(c));
+        self.followed = core.sel.cursor().map(|c| core.named_ref(c));
     }
 
     /// The position of `item` in the skyline's order, while it is the one of the items shown now.

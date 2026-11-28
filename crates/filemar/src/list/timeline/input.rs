@@ -158,7 +158,8 @@ impl Timeline {
                         vcx.core.sel.toggle(item);
                     } else if vcx.core.sel.is_selected(item) {
                         press.pending_single = Some(item);
-                        (vcx.core.sel.cursor, vcx.core.sel.anchor) = (Some(item), Some(item));
+                        vcx.core.sel.set_cursor(Some(item));
+                        vcx.core.sel.set_anchor(Some(item));
                     } else {
                         vcx.core.sel.select_only(item);
                     }
@@ -245,7 +246,7 @@ impl Timeline {
                             return cx.notify();
                         };
                         if vcx.core.sel.is_selected(item) {
-                            vcx.core.sel.cursor = Some(item);
+                            vcx.core.sel.set_cursor(Some(item));
                         } else {
                             vcx.core.sel.select_only(item);
                         }
@@ -280,7 +281,8 @@ impl Timeline {
                 }
                 if !range.is_empty() {
                     let (first, last) = (order.by_pos[range.start], order.by_pos[range.end - 1]);
-                    (vcx.core.sel.anchor, vcx.core.sel.cursor) = (Some(first), Some(last));
+                    vcx.core.sel.set_anchor(Some(first));
+                    vcx.core.sel.set_cursor(Some(last));
                     self.follows_cursor(vcx.core);
                     // A range starting out of view (the coarser label kept at the edge) comes into view.
                     if let Some(i) = self.sky.tower_of(range.start) {
@@ -321,7 +323,7 @@ impl Timeline {
         let n = sky.towers().len();
         let Some(order) = self.order(&vcx.read()).filter(|_| n > 0) else { return true };
         vcx.request(ListRequest::EndTypeAhead);
-        let current = vcx.core.sel.cursor.and_then(|c| order.pos_of(c));
+        let current = vcx.core.sel.cursor().and_then(|c| order.pos_of(c));
         let target = match current.and_then(|pos| Some((pos, sky.tower_of(pos)?))) {
             None => {
                 if along < 0 {
@@ -346,7 +348,7 @@ impl Timeline {
         if m.shift {
             vcx.core.sel.select_range(&order.by_pos, target, command);
         } else if command {
-            vcx.core.sel.cursor = Some(item);
+            vcx.core.sel.set_cursor(Some(item));
         } else {
             vcx.core.sel.select_only(item);
         }

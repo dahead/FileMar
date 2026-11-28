@@ -194,7 +194,7 @@ impl FileList {
 
     /// Down arrow in the search box: the list takes over with the first item focused.
     pub(crate) fn focus_items(&mut self, window: &mut gpui::Window, cx: &mut Context<Self>) {
-        if self.core.sel.cursor.is_none()
+        if self.core.sel.cursor().is_none()
             && let Some(&first) = self.core.view().first()
         {
             self.core.sel.select_only(first);

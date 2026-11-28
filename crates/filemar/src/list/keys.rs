@@ -5,10 +5,10 @@
 
 use super::FileList;
 use super::layout::Nav;
-use super::selection::row_of;
 use super::view::KeyUse;
 use crate::keys::Key;
 use crate::theme::metrics as m;
+use filemar_fs::listing::row_of;
 use gpui::{Context, KeyDownEvent, Modifiers, Window};
 use std::time::{Duration, Instant};
 
@@ -68,7 +68,7 @@ impl FileList {
             Some(Key::Home) => Nav::Home,
             Some(Key::End) => Nav::End,
             Some(Key::Space) if command && !mods.alt => {
-                if let Some(item) = self.core.sel.cursor {
+                if let Some(item) = self.core.sel.cursor() {
                     self.core.sel.toggle(item);
                     self.core.keyboard_focus = true;
                     cx.notify();
@@ -124,7 +124,7 @@ impl FileList {
         }
         self.type_ahead.reset();
         let page = self.core.layout.page(self.core.scroll.viewport());
-        let target = match self.core.sel.cursor.and_then(|c| row_of(self.core.view(), c)) {
+        let target = match self.core.sel.cursor().and_then(|c| row_of(self.core.view(), c)) {
             None => 0,
             Some(row) => match self.core.layout.step(row, nav, page, n) {
                 Some(t) => t,
@@ -141,7 +141,7 @@ impl FileList {
             let (view, sel) = self.core.view_and_sel();
             sel.select_range(view, row, command);
         } else if command {
-            self.core.sel.cursor = Some(item);
+            self.core.sel.set_cursor(Some(item));
         } else {
             self.core.sel.select_only(item);
         }
@@ -178,7 +178,8 @@ impl FileList {
             return true;
         }
         self.type_ahead_typed(cx);
-        let start = self.core.sel.cursor.and_then(|c| row_of(self.core.view(), c)).unwrap_or(0) + skip_current as usize;
+        let start =
+            self.core.sel.cursor().and_then(|c| row_of(self.core.view(), c)).unwrap_or(0) + skip_current as usize;
         let found = (0..n)
             .map(|k| (start + k) % n)
             .find(|&row| self.core.listing.lower(self.core.view()[row]).starts_with(&prefix));

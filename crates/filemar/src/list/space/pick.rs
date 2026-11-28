@@ -77,9 +77,9 @@ impl Space {
 
     /// The keyboard focus follows the list's cursor where it moved without the view (type-ahead, select all).
     pub(super) fn follow_cursor(&mut self, vcx: &mut ViewMut<'_>) {
-        if vcx.core.sel.cursor != self.seen_cursor {
-            self.seen_cursor = vcx.core.sel.cursor;
-            if let Some(node) = vcx.core.sel.cursor.and_then(|i| self.node_of_item(&vcx.read(), i)) {
+        if vcx.core.sel.cursor() != self.seen_cursor {
+            self.seen_cursor = vcx.core.sel.cursor();
+            if let Some(node) = vcx.core.sel.cursor().and_then(|i| self.node_of_item(&vcx.read(), i)) {
                 self.cursor = Some(node);
             }
         }
@@ -118,11 +118,11 @@ impl Space {
                 vcx.core.sel.toggle(item);
             } else if add {
                 vcx.core.sel.set(item, true);
-                vcx.core.sel.cursor = Some(item);
+                vcx.core.sel.set_cursor(Some(item));
             } else {
                 vcx.core.sel.select_only(item);
             }
-            self.seen_cursor = vcx.core.sel.cursor;
+            self.seen_cursor = vcx.core.sel.cursor();
             return;
         }
         vcx.core.sel.clear();

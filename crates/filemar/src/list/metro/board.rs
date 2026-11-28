@@ -13,7 +13,6 @@ use super::super::details;
 use super::super::geom::{Rect, V2, v2};
 use super::super::layout::Layout;
 use super::super::paint::IconCtx;
-use super::super::selection::row_of;
 use super::super::text::{Painter, Size, faded};
 use super::super::{FileList, scroll};
 use crate::icons::Icons;
@@ -21,6 +20,7 @@ use crate::shared::Shared;
 use crate::theme::metrics as m;
 use crate::theme::metro::{self as tm, MetroColors};
 use filemar_core::settings::Column;
+use filemar_fs::listing::row_of;
 use filemar_i18n::t;
 use gpui::{
     BorrowAppContext as _, Context, CursorStyle, Hitbox, MouseButton, MouseDownEvent, MouseMoveEvent, ScrollWheelEvent,

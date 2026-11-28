@@ -44,7 +44,7 @@ impl Metro {
             }
             self.board.focus = board;
             vcx.core.keyboard_focus = true;
-            if let Some(item) = vcx.core.sel.cursor.filter(|_| board) {
+            if let Some(item) = vcx.core.sel.cursor().filter(|_| board) {
                 vcx.core.scroll.to_item = Some(item);
             }
             cx.notify();

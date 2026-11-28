@@ -189,7 +189,7 @@ impl Plat {
                 vcx.core.sel.toggle(m);
             }
         }
-        vcx.core.sel.cursor = Some(item);
+        vcx.core.sel.set_cursor(Some(item));
     }
 
     /// Whether every file of item `item` is selected (a stack's flag shows then).

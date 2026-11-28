@@ -109,7 +109,7 @@ impl Scape {
     ) {
         let eye = pr.eye();
         let mut poly = Poly::default();
-        let focus = if vcx.core.keyboard_focus { vcx.core.sel.cursor } else { None };
+        let focus = if vcx.core.keyboard_focus { vcx.core.sel.cursor() } else { None };
         let now = crate::anim::now();
         let fsn = vcx.core.mode() == ViewMode::Fsn;
         for &(b, dist) in visible {

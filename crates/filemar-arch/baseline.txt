@@ -255,11 +255,10 @@ mixed-fields filemar::list::metro::travel::Ghost 3
 mixed-fields filemar::list::metro::travel::Glide 1
 mixed-fields filemar::list::nav::Snapshot 1
 mixed-fields filemar::list::scape::live::Live 2
-mixed-fields filemar::list::selection::Selection 3
 mixed-fields filemar::list::timeline::input::InputState 1
 object-with-children filemar::Calendar 7
 object-with-children filemar::Dialogs 1
-object-with-children filemar::FileList 61
+object-with-children filemar::FileList 60
 object-with-children filemar::FindUi 1
 object-with-children filemar::Fps 15
 object-with-children filemar::Library 6
@@ -285,7 +284,6 @@ open-object filemar::list::fps::render::Canvas 5
 open-object filemar::list::metro::board::Board 4
 open-object filemar::list::plat::render::Canvas 3
 open-object filemar::list::scape::live::Live 2
-open-object filemar::list::selection::Selection 3
 open-object filemar_i18n_bin::Catalog 3
 static filemar::list::compare_view::RUNS 1
 static filemar::list::fps::art::ART 1

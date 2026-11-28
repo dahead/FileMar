@@ -383,7 +383,7 @@ impl Fps {
             let (x, y) = d.front(1.3);
             self.player = Player::at(r, x, y, d.facing());
         }
-        vcx.core.sel.cursor = Some(item);
+        vcx.core.sel.set_cursor(Some(item));
     }
 
     /// Where the rename field shows: under the aimed item's panel.

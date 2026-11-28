@@ -171,7 +171,7 @@ impl Plat {
         self.folder = PathBuf::new();
         self.overlay = Overlay::None;
         (self.held, self.pressed) = (0, 0);
-        self.start_at = vcx.core.sel.cursor.map(|c| vcx.core.item_ref(c));
+        self.start_at = vcx.core.sel.cursor().map(|c| vcx.core.item_ref(c));
     }
 
     /// The view Esc returns to.
@@ -337,7 +337,7 @@ impl Plat {
             self.body.place_on(&self.level, x);
             self.cam = None;
         }
-        vcx.core.sel.cursor = Some(item);
+        vcx.core.sel.set_cursor(Some(item));
     }
 
     /// The x where the character stands at the item at list position `pos` of the shown part: its file's (or its

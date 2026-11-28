@@ -122,8 +122,8 @@ impl FileList {
                             self.core.sel.toggle(item);
                         } else if self.core.sel.is_selected(item) {
                             self.core.pointer.pending_single = Some(item);
-                            self.core.sel.cursor = Some(item);
-                            self.core.sel.anchor = Some(item);
+                            self.core.sel.set_cursor(Some(item));
+                            self.core.sel.set_anchor(Some(item));
                         } else {
                             self.core.sel.select_only(item);
                         }
@@ -147,7 +147,7 @@ impl FileList {
                     Some(row) if !self.core.sel.is_selected(self.core.view()[row]) => {
                         self.core.sel.select_only(self.core.view()[row])
                     }
-                    Some(row) => self.core.sel.cursor = Some(self.core.view()[row]),
+                    Some(row) => self.core.sel.set_cursor(Some(self.core.view()[row])),
                     None if !command => self.core.sel.clear(),
                     None => {}
                 }

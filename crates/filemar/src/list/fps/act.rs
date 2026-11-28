@@ -146,7 +146,7 @@ impl Fps {
             vcx.core.sel.toggle(item);
         }
         if let Some(item) = item {
-            vcx.core.sel.cursor = Some(item);
+            vcx.core.sel.set_cursor(Some(item));
         }
         cx.notify();
     }
@@ -218,7 +218,7 @@ impl Fps {
     pub(super) fn context_menu(&mut self, vcx: &mut ViewMut<'_>, window: &mut Window, cx: &mut Context<FileList>) {
         self.unlock(window);
         match self.aimed_item(&vcx.read()) {
-            Some(item) if vcx.core.sel.is_selected(item) => vcx.core.sel.cursor = Some(item),
+            Some(item) if vcx.core.sel.is_selected(item) => vcx.core.sel.set_cursor(Some(item)),
             Some(item) => vcx.core.sel.select_only(item),
             None => vcx.core.sel.clear(),
         }

@@ -83,7 +83,7 @@ impl Scape {
             Some(RoadStart::Item(r)) => vcx
                 .core
                 .resolve_named(r)
-                .and_then(|item| super::super::selection::row_of(vcx.core.view(), item))
+                .and_then(|item| filemar_fs::listing::row_of(vcx.core.view(), item))
                 .map(|row| Owner::Row(row as u32)),
             Some(RoadStart::Node { node, tree }) if *tree == self.tree_version => Some(Owner::Node(*node)),
             Some(RoadStart::Parent) => Some(Owner::Behind(0)),

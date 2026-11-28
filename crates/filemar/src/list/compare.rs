@@ -170,7 +170,7 @@ impl FileList {
     pub(crate) fn go_to_difference(&mut self, forward: bool, cx: &mut gpui::Context<Self>) {
         let Some(marks) = self.marks() else { return };
         let differs = |r: &usize| marks.get(self.core.view()[*r]).is_some_and(|&k| k != CompareMark::Same);
-        let at = self.core.sel.cursor.and_then(|item| super::selection::row_of(self.core.view(), item));
+        let at = self.core.sel.cursor().and_then(|item| filemar_fs::listing::row_of(self.core.view(), item));
         let found = if forward {
             (at.map_or(0, |r| r + 1)..self.core.view().len()).find(differs)
         } else {

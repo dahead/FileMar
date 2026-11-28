@@ -161,13 +161,13 @@ impl FileList {
             if fsn != self.is_fsn() && self.is_filtered() {
                 self.rebuild_view();
             }
-            if let Some(item) = self.core.sel.cursor {
+            if let Some(item) = self.core.sel.cursor() {
                 self.core.scroll.to_item = Some(item);
             }
         }
         if look.zoom != before.zoom {
             self.look.zoom = look.zoom;
-            if let Some(item) = self.core.sel.cursor {
+            if let Some(item) = self.core.sel.cursor() {
                 self.core.scroll.to_item = Some(item);
             }
         }
@@ -250,7 +250,7 @@ impl FileList {
             return;
         }
         self.edit_look(cx, |l| l.view = mode);
-        if let Some(item) = self.core.sel.cursor {
+        if let Some(item) = self.core.sel.cursor() {
             self.core.scroll.to_item = Some(item);
         }
         // The books selected below the folder stay in the classic views and the library only.

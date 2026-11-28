@@ -7,9 +7,11 @@ mod filter;
 mod group;
 mod ix;
 mod natural;
+mod shown;
 mod sort;
 pub use extensions::Extensions;
 pub use ix::{ItemIx, ItemVec};
+pub use shown::{Selection, row_of, shown_order};
 mod items;
 
 pub use changes::{Applied, Change, NameIndex, apply as apply_changes, name_hash};

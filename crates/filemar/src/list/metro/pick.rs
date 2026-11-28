@@ -76,7 +76,7 @@ impl Metro {
                 vcx.core.sel.toggle(item);
             } else if add {
                 vcx.core.sel.set(item, true);
-                vcx.core.sel.cursor = Some(item);
+                vcx.core.sel.set_cursor(Some(item));
             } else {
                 vcx.core.sel.select_only(item);
             }

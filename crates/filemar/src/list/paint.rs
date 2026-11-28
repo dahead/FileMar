@@ -33,7 +33,7 @@ impl FileList {
             selected: self.core.sel.is_selected(item),
             hovered: self.core.pointer.hovered == Some(row) && self.core.pointer.band.is_none(),
             pressed: self.core.pointer.pressed == Some(row),
-            focused: self.core.keyboard_focus && self.core.sel.cursor == Some(item),
+            focused: self.core.keyboard_focus && self.core.sel.cursor() == Some(item),
             drop_target: self.core.drop_row == Some(row),
             inactive: self.core.inactive,
         }

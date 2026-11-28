@@ -95,7 +95,7 @@ impl Calendar {
                 self.picked.clear();
                 vcx.core.sel.set(item, on);
                 if on {
-                    vcx.core.sel.cursor = Some(item);
+                    vcx.core.sel.set_cursor(Some(item));
                 }
             }
             None => {

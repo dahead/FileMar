@@ -48,7 +48,7 @@ impl FileList {
             self.core.sel.set(item, true);
         }
         if let Some(first) = selected.iter().copied().min_by_key(|&i| rank[i]) {
-            self.core.sel.cursor = Some(first);
+            self.core.sel.set_cursor(Some(first));
             self.core.scroll.to_item = Some(first);
         }
         // Feedback where the user looks: how many were selected.

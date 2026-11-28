@@ -133,7 +133,7 @@ impl FileList {
         let item = self
             .core
             .sel
-            .cursor
+            .cursor()
             .filter(|&c| self.core.sel.is_selected(c))
             .or_else(|| self.core.sel.in_order(self.core.view()).next())?;
         Some((self.item_path(item), self.core.listing.item(item).is_dir()))
@@ -278,8 +278,8 @@ impl FileList {
             }
         }
         if let (Some(item), true) = (first, select) {
-            self.core.sel.cursor = Some(item);
-            self.core.sel.anchor = Some(item);
+            self.core.sel.set_cursor(Some(item));
+            self.core.sel.set_anchor(Some(item));
             self.core.scroll.to_item = Some(item);
         }
         cx.notify();

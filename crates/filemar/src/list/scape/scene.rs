@@ -75,7 +75,7 @@ impl Scape {
 
     /// The camera counts the cursor item as followed (it flies there, or the user put it there).
     pub(super) fn follows_cursor(&mut self, core: &ListCore) {
-        self.followed = core.sel.cursor.map(|c| core.named_ref(c));
+        self.followed = core.sel.cursor().map(|c| core.named_ref(c));
     }
 
     /// Brings the scene and the camera up to date before a frame: rebuilds the scene when the shown items or the
@@ -148,11 +148,11 @@ impl Scape {
                 self.follows_cursor(vcx.core);
                 false
             }
-            followed => followed.flatten() != vcx.core.sel.cursor,
+            followed => followed.flatten() != vcx.core.sel.cursor(),
         };
         if moved {
             self.follows_cursor(vcx.core);
-            if let Some(b) = vcx.core.sel.cursor.and_then(|item| self.block_of_item(&vcx.read(), item))
+            if let Some(b) = vcx.core.sel.cursor().and_then(|item| self.block_of_item(&vcx.read(), item))
                 && !self.shows(b)
             {
                 let to = if vcx.core.mode() == ViewMode::Fsn {

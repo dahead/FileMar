@@ -29,7 +29,7 @@ impl Scape {
     /// something is selected, else the last picked item's, else the shown folder's platform.
     pub(super) fn current(&self, vcx: &ViewRead<'_>) -> u32 {
         if vcx.core.has_selection()
-            && let Some(b) = vcx.core.sel.cursor.and_then(|i| self.block_of_item(vcx, i))
+            && let Some(b) = vcx.core.sel.cursor().and_then(|i| self.block_of_item(vcx, i))
         {
             return b;
         }

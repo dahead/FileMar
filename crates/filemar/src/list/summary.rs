@@ -33,7 +33,7 @@ pub(super) struct Summaries {
 impl FileList {
     /// Files, folders, archives and the size of the files in the selection.
     pub(crate) fn selection_summary(&self) -> SelectionSummary {
-        let key = (self.core.load_generation, self.core.view_version, self.core.sel.version, self.core.deep.version);
+        let key = (self.core.load_generation, self.core.view_version, self.core.sel.version(), self.core.deep.version);
         if let Some((k, s)) = self.summaries.selection.get()
             && k == key
         {

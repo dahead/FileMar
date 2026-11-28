@@ -124,7 +124,7 @@ impl FileList {
         let before = self.core.scroll.offset;
         self.core.scroll.update(layout.content_size(self.core.view().len(), area.size()), area.size());
         if let Some(item) = self.core.scroll.to_item.take()
-            && let Some(row) = super::selection::row_of(self.core.view(), item)
+            && let Some(row) = filemar_fs::listing::row_of(self.core.view(), item)
         {
             self.core.scroll.show(layout.item_rect(row), top);
         }

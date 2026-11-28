@@ -285,7 +285,7 @@ impl Timeline {
             pt.stroke(Rect::from_min_max(r.min - v2(2.0, 2.0), r.max + v2(2.0, 2.0)), 2.0, 1.5, color);
         };
         if vcx.core.keyboard_focus
-            && let Some(pos) = vcx.core.sel.cursor.and_then(|c| self.pos_of(vcx, c))
+            && let Some(pos) = vcx.core.sel.cursor().and_then(|c| self.pos_of(vcx, c))
             && tower.positions().contains(&pos)
         {
             ring(pt, pos, c.accent);

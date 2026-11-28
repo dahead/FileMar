@@ -73,7 +73,7 @@ impl Plat {
         if (at, house) != (self.at, self.house) {
             (self.at, self.house) = (at, house);
             if let Some(item) = self.focus_item(&vcx.read()) {
-                vcx.core.sel.cursor = Some(item);
+                vcx.core.sel.set_cursor(Some(item));
             }
         }
         let keys = keys_bit(Action::Left) | keys_bit(Action::Right) | keys_bit(Action::Jump);
@@ -220,7 +220,7 @@ impl Plat {
         cx: &mut Context<FileList>,
     ) {
         match item {
-            Some(item) if vcx.core.sel.is_selected(item) => vcx.core.sel.cursor = Some(item),
+            Some(item) if vcx.core.sel.is_selected(item) => vcx.core.sel.set_cursor(Some(item)),
             Some(item) => {
                 vcx.core.sel.clear();
                 self.toggle(vcx, item);

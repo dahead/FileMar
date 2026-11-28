@@ -79,8 +79,8 @@ impl Library {
         if let Some(item) = self.item(&vcx.read(), spot) {
             vcx.core.sel.set(item, on);
             if on {
-                vcx.core.sel.cursor = Some(item);
-                self.seen_cursor = vcx.core.sel.cursor;
+                vcx.core.sel.set_cursor(Some(item));
+                self.seen_cursor = vcx.core.sel.cursor();
             }
             return;
         }
@@ -140,11 +140,11 @@ impl Library {
 
     /// The keyboard follows the list's cursor where it moved without the view (type-ahead, select all).
     pub(super) fn follow_cursor(&mut self, vcx: &mut ViewMut<'_>) {
-        if vcx.core.sel.cursor == self.seen_cursor {
+        if vcx.core.sel.cursor() == self.seen_cursor {
             return;
         }
-        self.seen_cursor = vcx.core.sel.cursor;
-        let Some(item) = vcx.core.sel.cursor else { return };
+        self.seen_cursor = vcx.core.sel.cursor();
+        let Some(item) = vcx.core.sel.cursor() else { return };
         let Some(sh) = self.shelved(&vcx.read()) else { return };
         let spot = match sh.files.iter().position(|&i| i == item) {
             Some(k) => Some(Spot::Book(0, k as u32)),

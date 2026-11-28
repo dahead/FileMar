@@ -24,7 +24,7 @@ impl Plat {
     /// Runs to the file (or stack) or house of list item `item` (`then_use`: opens or enters it there).
     pub(super) fn run_to_item(&mut self, vcx: &mut ViewMut<'_>, item: ItemIx, then_use: bool) {
         let Some(x) = self.item_x(&vcx.read(), item) else { return };
-        vcx.core.sel.cursor = Some(item);
+        vcx.core.sel.set_cursor(Some(item));
         self.run_to(x, Some(vcx.core.named_ref(item)), then_use);
     }
 
@@ -69,7 +69,7 @@ impl Plat {
             self.auto = None;
             self.body.halt();
             if let Some(item) = target.flatten() {
-                vcx.core.sel.cursor = Some(item);
+                vcx.core.sel.set_cursor(Some(item));
                 if g.then_use {
                     self.pending_use = Some(item);
                 }

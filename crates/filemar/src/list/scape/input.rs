@@ -175,7 +175,8 @@ impl Scape {
                         vcx.core.sel.toggle(item);
                     } else if vcx.core.sel.is_selected(item) {
                         press.pending_single = Some(item);
-                        (vcx.core.sel.cursor, vcx.core.sel.anchor) = (Some(item), Some(item));
+                        vcx.core.sel.set_cursor(Some(item));
+                        vcx.core.sel.set_anchor(Some(item));
                     } else {
                         vcx.core.sel.select_only(item);
                     }
@@ -307,7 +308,7 @@ impl Scape {
                             self.picked.clear();
                             let item = vcx.core.view()[row as usize];
                             if vcx.core.sel.is_selected(item) {
-                                vcx.core.sel.cursor = Some(item);
+                                vcx.core.sel.set_cursor(Some(item));
                             } else {
                                 vcx.core.sel.select_only(item);
                             }

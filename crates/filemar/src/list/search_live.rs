@@ -36,8 +36,8 @@ impl FileList {
         self.core.sel.resize(self.core.listing.len());
         self.core.sel.clear();
         self.core.sel.set(new_i, true);
-        self.core.sel.cursor = Some(new_i);
-        self.core.sel.anchor = Some(new_i);
+        self.core.sel.set_cursor(Some(new_i));
+        self.core.sel.set_anchor(Some(new_i));
         self.resort();
         true
     }
@@ -93,8 +93,8 @@ impl FileList {
         }
         // The removed mark answers "gone?" in constant time (a search of `gone` per hit was quadratic).
         let listing = &self.core.listing;
-        if self.core.sel.cursor.is_some_and(|c| listing.item(c).is_removed()) {
-            self.core.sel.cursor = None;
+        if self.core.sel.cursor().is_some_and(|c| listing.item(c).is_removed()) {
+            self.core.sel.set_cursor(None);
         }
         self.order.retain(|&i| !listing.item(i).is_removed());
         self.rebuild_view();

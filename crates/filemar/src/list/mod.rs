@@ -56,7 +56,6 @@ mod scroll;
 pub(crate) mod search;
 mod search_live;
 mod search_worker;
-mod selection;
 mod show;
 mod space;
 mod stamp;
@@ -354,15 +353,8 @@ impl FileList {
         // The landscape keeps subfolders with matches below them (their search beams).
         let deep = if filter.is_some() { self.scape_deep_matches() } else { HashSet::new() };
         let (listing, show_hidden) = (&self.core.listing, self.core.show_hidden || self.saved_shows_hidden());
-        let visible = |&i: &ItemIx| show_hidden || !listing[i].is_hidden();
         let kept = |i: ItemIx| !deep.is_empty() && listing[i].is_dir() && deep.contains(listing.name(i));
-        match &filter {
-            None if show_hidden => view.extend_from_slice(&self.order),
-            None => view.extend(self.order.iter().copied().filter(visible)),
-            Some(f) => {
-                view.extend(self.order.iter().copied().filter(|&i| visible(&i) && (f.matches(listing, i) || kept(i))))
-            }
-        }
+        filemar_fs::listing::shown_order(listing, &self.order, show_hidden, filter.as_ref(), kept, &mut view);
         *self.core.view_mut() = view;
         self.apply_compare_filter();
         self.apply_tag_filter();
@@ -393,8 +385,8 @@ impl FileList {
                 first.get_or_insert(item);
             }
         }
-        self.core.sel.cursor = first;
-        self.core.sel.anchor = first;
+        self.core.sel.set_cursor(first);
+        self.core.sel.set_anchor(first);
         self.core.scroll.to_item = first;
         if rename && first.is_some() {
             self.begin_rename(cx);

@@ -174,7 +174,7 @@ impl Timeline {
                 self.pending_anchor = None;
                 self.followed = None;
                 // A new folder opens at its newest items unless an item is to be shown.
-                if vcx.core.sel.cursor.is_none() {
+                if vcx.core.sel.cursor().is_none() {
                     self.set_offset(vcx, f32::MAX);
                 }
                 Some(true)
@@ -206,10 +206,10 @@ impl Timeline {
                 self.follows_cursor(vcx.core);
                 return false;
             }
-            followed if followed.flatten() == vcx.core.sel.cursor => return false,
+            followed if followed.flatten() == vcx.core.sel.cursor() => return false,
             _ => self.follows_cursor(vcx.core),
         }
-        let Some(pos) = vcx.core.sel.cursor.and_then(|item| self.pos_of(&vcx.read(), item)) else { return false };
+        let Some(pos) = vcx.core.sel.cursor().and_then(|item| self.pos_of(&vcx.read(), item)) else { return false };
         let Some(i) = self.sky.tower_of(pos) else { return false };
         let glide = self.show_tower(vcx, i, cx);
         // A jump shows in this frame already.
