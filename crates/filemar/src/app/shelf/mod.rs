@@ -1,7 +1,7 @@
 //! The shelf in the window: its command bar button with the count (a drop target that puts files on the shelf), the
 //! flyout that opens under it, the drop zone that slides in at the list's upper right while files are dragged, the
 //! pinned panel in the right column (`side_column.rs`), and the shelf's commands. Added items fly into the button or
-//! the panel (`shelf_fly.rs`). The shelf itself is the process's (`crate::shelf`).
+//! the panel (`fly.rs`). The shelf itself is the process's (`crate::shelf`).
 
 use super::Root;
 use crate::anim::Anim;
@@ -23,8 +23,7 @@ use std::path::PathBuf;
 use std::rc::Rc;
 
 // A child module, so the flights see the shelf's fields.
-#[path = "shelf_fly.rs"]
-mod shelf_fly;
+mod fly;
 
 /// Where something is on screen, written while painting and read by the next frame.
 pub(super) type Spot = Rc<Cell<Option<Bounds<Pixels>>>>;
@@ -36,8 +35,8 @@ pub(super) struct ShelfUi {
     /// The command bar button and the pinned panel: where added items fly to.
     button: Spot,
     panel: Spot,
-    /// Items flying into the shelf (`shelf_fly.rs`), and when the last one landed (the count bumps).
-    flights: Vec<shelf_fly::Flight>,
+    /// Items flying into the shelf (`fly.rs`), and when the last one landed (the count bumps).
+    flights: Vec<fly::Flight>,
     landed: Option<f64>,
     /// Files that could go on the shelf are being dragged over the window: the drop zone shows.
     dragging: bool,
