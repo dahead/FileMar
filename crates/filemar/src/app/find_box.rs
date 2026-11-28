@@ -5,45 +5,21 @@
 //! the list the keyboard. Ctrl+F / Ctrl+Shift+F / Ctrl+Shift+I focus it with their scope.
 
 use super::Root;
-use crate::anim::Anim;
 use crate::commands::{Cmd, Command};
-use crate::find::{self, FindUi};
+use crate::find;
 use crate::list::Scope;
 use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m, mix};
 use crate::widgets::menu::MenuEntry;
-use crate::widgets::{InputEvent, TextInput, Tooltip, pen};
+use crate::widgets::{InputEvent, Tooltip, pen};
 use filemar_core::i18n::t;
 use gpui::{
-    AnyElement, AppContext as _, ClickEvent, Context, InteractiveElement as _, IntoElement, MouseButton,
-    ParentElement as _, StatefulInteractiveElement as _, Styled as _, Window, div, point, prelude::FluentBuilder as _,
-    px,
+    AnyElement, ClickEvent, Context, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _,
+    StatefulInteractiveElement as _, Styled as _, Window, div, point, prelude::FluentBuilder as _, px,
 };
 use std::f32::consts::TAU;
 
 impl Root {
-    /// The search UI's state with its text field (created with the window).
-    pub(super) fn new_find(window: &mut Window, cx: &mut Context<Self>) -> FindUi {
-        let input = cx.new(|cx| {
-            let mut input = TextInput::new(window, cx).with_placeholder(find::placeholder(Scope::Folder));
-            input.forward_keys = true;
-            input
-        });
-        let subscription =
-            cx.subscribe_in(&input, window, |root, _, e: &InputEvent, window, cx| root.find_event(e, window, cx));
-        let (filter, filter_subscription) = Self::new_filter_field(window, cx);
-        FindUi {
-            input,
-            _subscription: subscription,
-            placeholder_scope: Some(Scope::Folder),
-            saved: false,
-            filter,
-            _filter_subscription: filter_subscription,
-            bar_hovered: false,
-            bar: Anim::new(0.0),
-        }
-    }
-
     /// Ctrl+F / Ctrl+Shift+F / Ctrl+Shift+I and the scope menu: the box gets the keyboard with `scope`.
     pub(super) fn focus_search(&mut self, scope: Scope, window: &mut Window, cx: &mut Context<Self>) {
         let Some(list) = self.tabs.active_list().cloned() else { return };
@@ -56,22 +32,15 @@ impl Root {
             l.take_find_focus();
         });
         self.chrome.nav.edit = None;
-        let input = self.find.input.clone();
-        input.update(cx, |i, cx| i.select_all(cx));
-        TextInput::focus(&input, window, cx);
+        self.find.select_search_box(window, cx);
         cx.notify();
     }
 
-    /// The search box has the keyboard.
-    pub(super) fn search_focused(&self, window: &Window, cx: &gpui::App) -> bool {
-        self.find.input.read(cx).is_focused(window)
-    }
-
-    fn find_event(&mut self, e: &InputEvent, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn find_event(&mut self, e: &InputEvent, window: &mut Window, cx: &mut Context<Self>) {
         let Some(list) = self.tabs.active_list().cloned() else { return };
         match e {
             InputEvent::Changed => {
-                let text = self.find.input.read(cx).text().to_owned();
+                let text = self.find.search_text(cx);
                 list.update(cx, |l, cx| l.set_find_text(&text, cx));
             }
             InputEvent::Submit => list.update(cx, |l, cx| l.submit_find(cx)),
@@ -102,19 +71,7 @@ impl Root {
             let l = list.read(cx);
             (l.find().text.clone(), l.find().scope, l.find().recursive, l.is_search_running(), l.in_saved_search())
         };
-        // The list changes its text itself too (a new folder resets it, Esc clears it).
-        let input = self.find.input.clone();
-        if input.read(cx).text() != text || self.find.placeholder_scope != Some(scope) || self.find.saved != saved {
-            self.find.placeholder_scope = Some(scope);
-            self.find.saved = saved;
-            input.update(cx, |i, cx| {
-                if i.text() != text {
-                    i.set_text(text.clone(), cx);
-                }
-                // A saved search's view only filters its results.
-                i.set_placeholder(if saved { t("find.filter_results_placeholder") } else { find::placeholder(scope) });
-            });
-        }
+        let input = self.find.search_box_input(&text, scope, saved, cx);
         let focused = input.read(cx).is_focused(window);
         let hover = mix(p.content, p.text, 0.07);
         let pressed = mix(p.content, p.text, 0.12);
@@ -196,7 +153,7 @@ impl Root {
             .border_color(if focused { p.accent } else { p.divider })
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_click(cx.listener(|root, _, window, cx| {
-                TextInput::focus(&root.find.input, window, cx);
+                root.find.focus_search_box(window, cx);
             }))
             .child(scope_button)
             .child(field)

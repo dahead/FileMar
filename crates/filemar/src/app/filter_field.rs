@@ -10,35 +10,18 @@ use crate::list::Scope;
 use crate::shared::Shared;
 use crate::theme::{Palette, metrics as m, mix};
 use crate::toolbar::{self, Glyph, Item};
-use crate::widgets::{InputEvent, TextInput, Tooltip};
+use crate::widgets::{InputEvent, Tooltip};
 use filemar_core::i18n::t;
 use gpui::{
-    AnyElement, AppContext as _, Context, Entity, InteractiveElement as _, IntoElement, MouseButton,
-    ParentElement as _, StatefulInteractiveElement as _, Styled as _, Subscription, Window, div, px,
+    AnyElement, Context, Entity, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _,
+    StatefulInteractiveElement as _, Styled as _, Window, div, px,
 };
 
 impl Root {
-    /// The filter field with its subscription (made with the window).
-    pub(super) fn new_filter_field(window: &mut Window, cx: &mut Context<Self>) -> (Entity<TextInput>, Subscription) {
-        let input = cx.new(|cx| {
-            let mut input = TextInput::new(window, cx).with_placeholder(t("find.filter_placeholder"));
-            input.forward_keys = true;
-            input
-        });
-        let subscription =
-            cx.subscribe_in(&input, window, |root, _, e: &InputEvent, window, cx| root.filter_event(e, window, cx));
-        (input, subscription)
-    }
-
     /// Whether the command bar is shown (a shell tab, the jobs view and the full screen of one tab have none).
     pub(super) fn command_bar_shown(&self, cx: &gpui::App) -> bool {
         let tab = self.tabs.active_tab();
         !self.chrome.tab_only && !tab.terms.shell_tab && !tab.is_jobs() && Shared::get(cx).settings.show_command_bar
-    }
-
-    /// The filter field has the keyboard.
-    pub(super) fn filter_focused(&self, window: &Window, cx: &gpui::App) -> bool {
-        self.find.filter.read(cx).is_focused(window)
     }
 
     /// Ctrl+F and the filter button: the field gets the keyboard; without the command bar the search box does, in the
@@ -53,17 +36,15 @@ impl Root {
         }
         // The command bar acts on the tab's list.
         self.chrome.nav.edit = None;
-        let input = self.find.filter.clone();
-        input.update(cx, |i, cx| i.select_all(cx));
-        TextInput::focus(&input, window, cx);
+        self.find.select_filter_field(window, cx);
         cx.notify();
     }
 
-    fn filter_event(&mut self, e: &InputEvent, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn filter_event(&mut self, e: &InputEvent, window: &mut Window, cx: &mut Context<Self>) {
         let Some(list) = self.tabs.active_list().cloned() else { return };
         match e {
             InputEvent::Changed => {
-                let text = self.find.filter.read(cx).text().to_owned();
+                let text = self.find.filter_text(cx);
                 list.update(cx, |l, cx| {
                     if l.find().scope != Scope::Folder {
                         l.set_find_scope(Scope::Folder, cx);
@@ -71,7 +52,7 @@ impl Root {
                     l.set_find_text(&text, cx);
                 });
             }
-            InputEvent::Cancel if !self.find.filter.read(cx).text().is_empty() => {
+            InputEvent::Cancel if !self.find.filter_text(cx).is_empty() => {
                 list.update(cx, |l, cx| l.set_find_text("", cx));
             }
             InputEvent::Cancel => self.focus_list(window, cx),
@@ -93,7 +74,7 @@ impl Root {
     ) -> AnyElement {
         let (list, shown) = self.filter_open(window, cx);
         let section = div().flex().flex_1().h_full().items_center().justify_end().overflow_hidden();
-        let open = list.filter(|_| shown > 0.0 || self.find.bar.target() > 0.0);
+        let open = list.filter(|_| shown > 0.0 || self.find.bar_opening());
         let Some(list) = open else {
             let item = Item::icon("filter", Glyph::Filter)
                 .enabled(self.tabs.active_list().is_some())
@@ -116,7 +97,7 @@ impl Root {
             .id("filter_section")
             .min_w(px(field_width))
             .on_hover(cx.listener(|root, hovered: &bool, _, cx| {
-                root.find.bar_hovered = *hovered;
+                root.find.set_bar_hovered(*hovered);
                 cx.notify();
             }))
             .child(field)
@@ -139,10 +120,7 @@ impl Root {
             let find = list.read(cx).find();
             if find.scope == Scope::Folder { find.text.clone() } else { String::new() }
         };
-        let input = self.find.filter.clone();
-        if input.read(cx).text() != text {
-            input.update(cx, |i, cx| i.set_text(text.clone(), cx));
-        }
+        let input = self.find.filter_input(&text, cx);
         let focused = input.read(cx).is_focused(window);
         let (hover, pressed) = (mix(p.content, p.text, 0.07), mix(p.content, p.text, 0.12));
         let clear = (!text.is_empty()).then(|| {
@@ -177,7 +155,7 @@ impl Root {
             .border_1()
             .border_color(if focused { p.accent } else { p.divider })
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-            .on_click(cx.listener(|root, _, window, cx| TextInput::focus(&root.find.filter, window, cx)))
+            .on_click(cx.listener(|root, _, window, cx| root.find.focus_filter_field(window, cx)))
             .child(div().flex_none().pl(px(6.0)).child(toolbar::glyphs::icon(Glyph::Filter, glyph, false)))
             .child(div().flex_1().min_w_0().px(px(4.0)).child(input))
             .children(clear)

@@ -8,34 +8,166 @@
 pub mod chips;
 
 use crate::anim::Anim;
+use crate::app::Root;
 use crate::commands::Cmd;
 use crate::list::{FileList, Scope};
-use crate::widgets::TextInput;
+use crate::shared::Shared;
+use crate::theme::metrics as m;
 use crate::widgets::pen;
+use crate::widgets::{InputEvent, TextInput};
 use filemar_core::i18n::t;
 use filemar_core::tr_mark;
-use gpui::{Entity, Hsla, IntoElement, Subscription};
+use gpui::{App, AppContext as _, Context, Entity, Hsla, IntoElement, Subscription, Window};
 
 /// Window-level state of the search UI.
 pub struct FindUi {
     /// The search box's text field (one per window, it edits the active tab's list).
-    pub input: Entity<TextInput>,
-    pub _subscription: Subscription,
+    input: Entity<TextInput>,
+    _subscription: Subscription,
     /// The scope whose placeholder the field shows.
-    pub placeholder_scope: Option<Scope>,
+    placeholder_scope: Option<Scope>,
     /// The field shows the placeholder of a saved search's view (it filters the results).
-    pub saved: bool,
+    saved: bool,
     /// The command bar's filter field (it filters the active tab's list in the scope "This folder").
-    pub filter: Entity<TextInput>,
-    pub _filter_subscription: Subscription,
+    filter: Entity<TextInput>,
+    _filter_subscription: Subscription,
     /// The pointer is over the open filter with its chips (it stays while it is used).
-    pub bar_hovered: bool,
+    bar_hovered: bool,
     /// How far the filter with its chips is open (0 a button … 1 field and chips), animated; without the command bar
     /// the height share of the chips bar.
-    pub bar: Anim,
+    bar: Anim,
 }
 
+/// What the window does with an event of the search box or the filter field.
+pub type InputHandler = fn(&mut Root, &InputEvent, &mut Window, &mut Context<Root>);
+
 impl FindUi {
+    /// The search UI's state with its two text fields (created with the window); their events go to `on_search` and
+    /// `on_filter`.
+    pub fn new(window: &mut Window, cx: &mut Context<Root>, on_search: InputHandler, on_filter: InputHandler) -> Self {
+        let input = cx.new(|cx| {
+            let mut input = TextInput::new(window, cx).with_placeholder(placeholder(Scope::Folder));
+            input.forward_keys = true;
+            input
+        });
+        let subscription =
+            cx.subscribe_in(&input, window, move |root, _, e: &InputEvent, window, cx| on_search(root, e, window, cx));
+        let filter = cx.new(|cx| {
+            let mut input = TextInput::new(window, cx).with_placeholder(t("find.filter_placeholder"));
+            input.forward_keys = true;
+            input
+        });
+        let filter_subscription =
+            cx.subscribe_in(&filter, window, move |root, _, e: &InputEvent, window, cx| on_filter(root, e, window, cx));
+        FindUi {
+            input,
+            _subscription: subscription,
+            placeholder_scope: Some(Scope::Folder),
+            saved: false,
+            filter,
+            _filter_subscription: filter_subscription,
+            bar_hovered: false,
+            bar: Anim::new(0.0),
+        }
+    }
+
+    /// The search box has the keyboard.
+    pub fn search_focused(&self, window: &Window, cx: &App) -> bool {
+        self.input.read(cx).is_focused(window)
+    }
+
+    /// The filter field has the keyboard.
+    pub fn filter_focused(&self, window: &Window, cx: &App) -> bool {
+        self.filter.read(cx).is_focused(window)
+    }
+
+    /// The search box gets the keyboard.
+    pub fn focus_search_box(&self, window: &mut Window, cx: &mut App) {
+        TextInput::focus(&self.input, window, cx);
+    }
+
+    /// The search box gets the keyboard with its text selected.
+    pub fn select_search_box(&self, window: &mut Window, cx: &mut App) {
+        let input = self.input.clone();
+        input.update(cx, |i, cx| i.select_all(cx));
+        TextInput::focus(&input, window, cx);
+    }
+
+    /// The filter field gets the keyboard.
+    pub fn focus_filter_field(&self, window: &mut Window, cx: &mut App) {
+        TextInput::focus(&self.filter, window, cx);
+    }
+
+    /// The filter field gets the keyboard with its text selected.
+    pub fn select_filter_field(&self, window: &mut Window, cx: &mut App) {
+        let input = self.filter.clone();
+        input.update(cx, |i, cx| i.select_all(cx));
+        TextInput::focus(&input, window, cx);
+    }
+
+    /// The search box's text.
+    pub fn search_text(&self, cx: &App) -> String {
+        self.input.read(cx).text().to_owned()
+    }
+
+    /// The filter field's text.
+    pub fn filter_text(&self, cx: &App) -> String {
+        self.filter.read(cx).text().to_owned()
+    }
+
+    /// The search box's field showing the list's `text` with the placeholder of `scope` (`saved`: a saved search's
+    /// view), to draw.
+    pub fn search_box_input(&mut self, text: &str, scope: Scope, saved: bool, cx: &mut App) -> Entity<TextInput> {
+        // The list changes its text itself too (a new folder resets it, Esc clears it).
+        let input = self.input.clone();
+        if input.read(cx).text() != text || self.placeholder_scope != Some(scope) || self.saved != saved {
+            self.placeholder_scope = Some(scope);
+            self.saved = saved;
+            input.update(cx, |i, cx| {
+                if i.text() != text {
+                    i.set_text(text.to_owned(), cx);
+                }
+                // A saved search's view only filters its results.
+                i.set_placeholder(if saved { t("find.filter_results_placeholder") } else { placeholder(scope) });
+            });
+        }
+        input
+    }
+
+    /// The filter field showing `text`, to draw.
+    pub fn filter_input(&self, text: &str, cx: &mut App) -> Entity<TextInput> {
+        let input = self.filter.clone();
+        if input.read(cx).text() != text {
+            input.update(cx, |i, cx| i.set_text(text.to_owned(), cx));
+        }
+        input
+    }
+
+    /// Whether the filter with its chips is open or opening.
+    pub fn bar_opening(&self) -> bool {
+        self.bar.target() > 0.0
+    }
+
+    /// The pointer came over the open filter with its chips or left it.
+    pub fn set_bar_hovered(&mut self, hovered: bool) {
+        self.bar_hovered = hovered;
+    }
+
+    /// Opens (`wanted`) or closes the filter with its chips and returns how far it is open (0 … 1, animated).
+    pub fn animate_bar(&mut self, wanted: bool, window: &mut Window, cx: &mut Context<Root>) -> f32 {
+        let now = crate::anim::now();
+        let duration = crate::anim::duration(m::MOTION_MOVE, &Shared::get(cx).settings);
+        self.bar.set(if wanted { 1.0 } else { 0.0 }, now, duration);
+        let shown = self.bar.get(now, duration);
+        if self.bar.is_moving(now, duration) {
+            crate::anim::request_frame(window, cx);
+        }
+        if shown <= 0.0 {
+            self.bar_hovered = false;
+        }
+        shown
+    }
+
     /// Whether the filter with its chips is open for `list` (`box_focused`: the search box or the filter field has
     /// the keyboard; `menu_open`: a popup menu is open, a chip's menu keeps it).
     pub fn wants_bar(&self, list: &FileList, box_focused: bool, menu_open: bool) -> bool {

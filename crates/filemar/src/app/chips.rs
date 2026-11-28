@@ -28,19 +28,10 @@ impl Root {
         cx: &mut Context<Self>,
     ) -> (Option<Entity<FileList>>, f32) {
         let list = self.tabs.active_list().cloned();
-        let focused = self.search_focused(window, cx) || self.filter_focused(window, cx);
+        let focused = self.find.search_focused(window, cx) || self.find.filter_focused(window, cx);
         let menu_open = self.menu.is_some();
         let wanted = list.as_ref().is_some_and(|l| self.find.wants_bar(l.read(cx), focused, menu_open));
-        let now = crate::anim::now();
-        let duration = crate::anim::duration(m::MOTION_MOVE, &Shared::get(cx).settings);
-        self.find.bar.set(if wanted { 1.0 } else { 0.0 }, now, duration);
-        let shown = self.find.bar.get(now, duration);
-        if self.find.bar.is_moving(now, duration) {
-            crate::anim::request_frame(window, cx);
-        }
-        if shown <= 0.0 {
-            self.find.bar_hovered = false;
-        }
+        let shown = self.find.animate_bar(wanted, window, cx);
         (list, shown)
     }
 
@@ -66,7 +57,7 @@ impl Root {
             .overflow_hidden()
             .bg(p.layer)
             .on_hover(cx.listener(|root, hovered: &bool, _, cx| {
-                root.find.bar_hovered = *hovered;
+                root.find.set_bar_hovered(*hovered);
                 cx.notify();
             }))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())

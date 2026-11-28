@@ -33,7 +33,7 @@ impl Root {
                     list.update(cx, |l, cx| l.search_here(*scope, *recursive, query, cx));
                 }
                 // Typing goes on in the search box, now for the new tab.
-                crate::widgets::TextInput::focus(&self.find.input, window, cx);
+                self.find.focus_search_box(window, cx);
             }
             ListEvent::OpenInNewTab(path) => {
                 // Like a browser's middle click: the new tab opens behind the current one, browsing on in the look

@@ -22,7 +22,7 @@ impl Root {
     fn current_pane(&self, window: &Window, cx: &gpui::App) -> Pane {
         if self.chrome.nav.editing() {
             Pane::Address
-        } else if self.search_focused(window, cx) || self.filter_focused(window, cx) {
+        } else if self.find.search_focused(window, cx) || self.find.filter_focused(window, cx) {
             Pane::Filter
         } else if self.chrome.sidebar_focus.is_focused(window) {
             Pane::Sidebar
