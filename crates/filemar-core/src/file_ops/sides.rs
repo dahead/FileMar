@@ -1,16 +1,16 @@
 //! Which file system a path of an operation is on: a server path's server (connected once per operation through
 //! the hub), else this computer.
 
-use super::{LocalFs, Vfs};
 use crate::place::ItemPath;
 use crate::remote::vfs::RemoteVfs;
 use crate::remote::{RemoteHub, Server};
+use crate::vfs::{LocalFs, Vfs};
 use std::io;
 use std::path::PathBuf;
 use std::sync::Arc;
 
 /// The file systems of one operation.
-pub struct Sides {
+pub(crate) struct Sides {
     local: Arc<LocalFs>,
     hub: Option<&'static dyn RemoteHub>,
     servers: Vec<(Server, Arc<RemoteVfs>)>,
@@ -20,16 +20,12 @@ pub struct Sides {
 
 impl Sides {
     /// `hub`: `None` where servers cannot be reached (their paths then fail).
-    pub fn new(local: Arc<LocalFs>, hub: Option<&'static dyn RemoteHub>, memo: bool) -> Sides {
+    pub(crate) fn new(local: Arc<LocalFs>, hub: Option<&'static dyn RemoteHub>, memo: bool) -> Sides {
         Sides { local, hub, servers: Vec::new(), memo }
     }
 
-    pub fn local(&self) -> &Arc<LocalFs> {
-        &self.local
-    }
-
     /// The file system of `path` and the path as that file system reads it (a server path normalized).
-    pub fn resolve(&mut self, path: &ItemPath) -> io::Result<(Arc<dyn Vfs>, PathBuf)> {
+    pub(crate) fn resolve(&mut self, path: &ItemPath) -> io::Result<(Arc<dyn Vfs>, PathBuf)> {
         let remote = match path {
             ItemPath::Local(path) => return Ok((self.local.clone(), path.to_path_buf())),
             ItemPath::Remote(remote) => remote,

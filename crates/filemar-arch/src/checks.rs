@@ -112,7 +112,7 @@ fn types(model: &Model, rules: &Rules, out: &mut Vec<Finding>) {
             out.push(finding("mixed-fields", path.clone(), open, at.clone(), path.clone()));
         }
         let children = file.facts.mods.iter().filter(|m| m.parent == file.module).count();
-        if ty.mutates && children > 0 {
+        if ty.mutates && open < ty.fields.len() && children > 0 {
             out.push(finding("object-with-children", path.clone(), children, at.clone(), path.clone()));
         }
         if ty.fields.len() > rules.max_fields {

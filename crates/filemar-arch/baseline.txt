@@ -32,7 +32,7 @@ cycle filemar::update 2
 cycle filemar::widgets 3
 cycle filemar::widgets::menu 2
 cycle filemar::windows 3
-cycle filemar_core 6
+cycle filemar_core 5
 cycle filemar_core::archive 6
 cycle filemar_core::compare_files 4
 cycle filemar_core::file_ops 5
@@ -48,7 +48,7 @@ cycle filemar_core::terminal 2
 cycle filemar_core::timeline 2
 cycle filemar_core::undo 2
 cycle filemar_core::update 3
-cycle filemar_core::vfs 3
+cycle filemar_core::vfs 2
 cycle filemar_platform 10
 cycle filemar_platform::linux 6
 cycle filemar_platform::linux::clipboard 3
@@ -451,7 +451,6 @@ object-with-children filemar::list::plat::Plat 25
 object-with-children filemar::list::scape::Scape 20
 object-with-children filemar::list::space::Space 9
 object-with-children filemar::list::timeline::Timeline 16
-object-with-children filemar::nav::NavBar 4
 object-with-children filemar::ops::Operations 12
 object-with-children filemar::prefs::SettingsDialog 24
 object-with-children filemar::prefs::favorites::FavoritesPage 3
@@ -462,17 +461,11 @@ object-with-children filemar::tabs::Tabs 11
 object-with-children filemar::terminal::TermSession 7
 object-with-children filemar::widgets::menu::PopupMenu 2
 object-with-children filemar_core::calendar::Builder 3
-object-with-children filemar_core::cloud::CloudSettings 3
 object-with-children filemar_core::compare::Comparison 1
-object-with-children filemar_core::compare_files::CompareResult 5
-object-with-children filemar_core::file_ops::OpOutcome 8
 object-with-children filemar_core::file_ops::engine::Engine 4
 object-with-children filemar_core::listing::Listing 6
 object-with-children filemar_core::scape::scan::Tree 1
-object-with-children filemar_core::settings::Settings 1
 object-with-children filemar_core::terminal::Term 7
-object-with-children filemar_core::terminal::grid::Grid 1
-object-with-children filemar_core::terminal::grid::Row 1
 object-with-children filemar_core::undo::UndoStack 1
 open-field-use filemar::app::chrome::Chrome crates/filemar/src/app/side_rename.rs 12
 open-field-use filemar::app::chrome::Chrome crates/filemar/src/app/sidebar.rs 1

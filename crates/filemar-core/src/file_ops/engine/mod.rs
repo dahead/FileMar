@@ -15,13 +15,14 @@ pub(super) use totals::add_totals;
 
 use super::count::{Counts, counted};
 use super::scan::Totals;
+use super::sides::Sides;
 use super::{ConflictHandler, OpContext, OpKind, OpOutcome, OpRequest, Phase, Progress, Resolution};
 use crate::control::Control;
 use crate::i18n::t;
 use crate::naming::{CopyMark, free_name};
 use crate::place::{ItemPath, LocalPath};
 use crate::vfs::FileIdentity;
-use crate::vfs::{Entry, EntryKind, LocalFs, Sides, Vfs, same_fs};
+use crate::vfs::{Entry, EntryKind, LocalFs, Vfs, same_fs};
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;

@@ -26,6 +26,7 @@ mod engine;
 pub mod links;
 mod progress;
 pub(crate) mod scan;
+mod sides;
 mod trash;
 
 pub use conflict::{

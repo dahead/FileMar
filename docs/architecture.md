@@ -10,7 +10,7 @@ measured at commit `0d0e358e` (2026-11-28).
 |---|---|---|---|---|
 | Phase 1 | analysis, target, rules, plan (this document) | done 2026-11-28, approved with changes, amended after the review (below) | – | `566a7767`, `d288bdf4`, `c260cd7d` |
 | M0 | architecture check, baseline, lints | done 2026-11-28 | `done-arch-check` | `ddfa962e` |
-| M1 | core: cycles and leaf contexts | in progress: (a)–(c) done | `done-arch-core-graph` | (a) `50ebe2aa`, (b) `de3d1785`, (c) this commit |
+| M1 | core: cycles and leaf contexts | in progress: (a)–(d) done | `done-arch-core-graph` | (a) `50ebe2aa`, (b) `de3d1785`, (c) `ecb9a11e`, (d) this commit |
 | M2 | core: objects (Term, Engine, Scene, …), facades, `pub` | open | `done-arch-core` | – |
 | M3 | crate splits: i18n runtime, filemar-term, filemar-fs (with its ports), filemar-scenes | open | `done-arch-crates` | – |
 | M4 | platform and remote adapters | open | `done-arch-adapters` | – |
@@ -693,7 +693,7 @@ session + `TermView`; `Icons` → cache + worker pool; `Shared` → see B.5.
 | R2 | No cycle between top-level modules of a crate, nor between the direct children of one module | 0 cycles | arch check: `cycle` |
 | R3 | An inherent `impl T` only in the file that defines `T` | 0 | arch check `impl-outside`; clippy `multiple_inherent_impl` |
 | R4 | An object (struct with an inherent `&mut self` method) has only private fields; a record (all fields non-private) has no `&mut self` methods; no struct mixes private and non-private fields | 0 | arch check `open-object`; clippy `partial_pub_fields` |
-| R5 | An object's private fields are reachable only from its own file: a file that defines an object declares no child modules (facade `mod.rs` files define no objects) | 0 | arch check `object-with-children` |
+| R5 | An object's private fields are reachable only from its own file: a file that defines an object with private fields declares no child modules (facade `mod.rs` files define no objects); an object without private fields is an R4 finding instead | 0 | arch check `object-with-children` |
 | R6 | Size: fields per struct ≤ 12; inherent methods per type ≤ 30; lines per file ≤ 600 (aim 400; > 400 is reported, not failed) | 12 / 30 / 600 | arch check `type-fields`, `type-methods`, `file-lines` |
 | R7 | Visibility: the app crate uses no bare `pub`; library crates declare `pub mod` only for facades (top-level contexts) and `pub` items only where re-exported from a facade | – | rustc `unreachable_pub`; arch check `pub-mod` |
 | R8 | Statics (`static`, `thread_local!`) only from the allow list, each with a reason | today's 78, no new | arch check `static` |
